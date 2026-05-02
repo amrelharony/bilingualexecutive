@@ -19013,6 +19013,1996 @@ END-IF."></textarea>
     </div>
 </div> <!-- End nav bar -->
 
+
+<!-- Restored: adaptation-flywheel (forge) -->
+
+<div x-show="currentTab === 'adaptflywheel'" x-data="adaptationFlywheelComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+    <div class="max-w-6xl mx-auto">
+        <div class="text-center mb-8">
+            <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-gears mr-2 text-cyan-400"></i>Continuous Adaptation Flywheel</h2>
+            <p class="text-slate-400 text-xs md:text-sm max-w-2xl mx-auto">Specific 3-gear engine: Sense → Decide → Execute (Ch.10). Find your bottleneck. Benchmark vs DBS, Capital One, Nubank.</p>
+        </div>
+        <div class="grid lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-5 space-y-4">
+                <div class="bg-white/5 border-l-4 border-blue-500/40 p-4 rounded-xl">
+                    <h4 class="font-bold text-blue-400 text-sm mb-2"><i class="fa-solid fa-eye mr-1"></i> Gear 1: SENSE (Data)</h4>
+                    <template x-for="(v, k) in gears.sense" :key="k">
+                        <div class="mb-1">
+                            <div class="flex justify-between text-[10px]"><span class="text-slate-400" x-text="k.replace(/([A-Z])/g, ' $1').toLowerCase()"></span><span class="text-white font-mono" x-text="v + '/10'"></span></div>
+                            <input type="range" :value="v" @input="gears.sense[k] = parseInt($event.target.value)" min="1" max="10" class="w-full accent-blue-400">
+                        </div>
+                    </template>
+                </div>
+                <div class="bg-white/5 border-l-4 border-purple-500/40 p-4 rounded-xl">
+                    <h4 class="font-bold text-purple-400 text-sm mb-2"><i class="fa-solid fa-brain mr-1"></i> Gear 2: DECIDE (Strategy)</h4>
+                    <template x-for="(v, k) in gears.decide" :key="k">
+                        <div class="mb-1">
+                            <div class="flex justify-between text-[10px]"><span class="text-slate-400" x-text="k.replace(/([A-Z])/g, ' $1').toLowerCase()"></span><span class="text-white font-mono" x-text="v + '/10'"></span></div>
+                            <input type="range" :value="v" @input="gears.decide[k] = parseInt($event.target.value)" min="1" max="10" class="w-full accent-purple-400">
+                        </div>
+                    </template>
+                </div>
+                <div class="bg-white/5 border-l-4 border-green-500/40 p-4 rounded-xl">
+                    <h4 class="font-bold text-green-400 text-sm mb-2"><i class="fa-solid fa-rocket mr-1"></i> Gear 3: EXECUTE (Agile)</h4>
+                    <template x-for="(v, k) in gears.execute" :key="k">
+                        <div class="mb-1">
+                            <div class="flex justify-between text-[10px]"><span class="text-slate-400" x-text="k.replace(/([A-Z])/g, ' $1').toLowerCase()"></span><span class="text-white font-mono" x-text="v + '/10'"></span></div>
+                            <input type="range" :value="v" @input="gears.execute[k] = parseInt($event.target.value)" min="1" max="10" class="w-full accent-green-400">
+                        </div>
+                    </template>
+                </div>
+                <button @click="calculate()" class="w-full bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-3 rounded-lg flex items-center justify-center gap-2">
+                    <span x-show="!loading"><i class="fa-solid fa-gears"></i> SPIN FLYWHEEL</span>
+                    <span x-show="loading"><i class="fa-solid fa-circle-notch fa-spin"></i> Spinning...</span>
+                </button>
+            </div>
+            <div class="lg:col-span-7 space-y-4">
+                <div x-show="!result" class="flex flex-col items-center justify-center border-2 border-dashed border-white/10 rounded-xl text-slate-500 py-20">
+                    <i class="fa-solid fa-gears text-5xl mb-4 opacity-20"></i>
+                    <p class="font-mono text-xs uppercase">Configure 3 gears to spin flywheel</p>
+                </div>
+                <div x-show="result" x-transition class="space-y-4">
+                    <div class="p-5 rounded-xl border-2" :class="result?.verdictColor?.includes('green') ? 'border-green-500/50 bg-green-900/10' : result?.verdictColor?.includes('red') ? 'border-red-500/50 bg-red-900/10' : 'border-yellow-500/50 bg-yellow-900/10'">
+                        <p class="text-[10px] text-slate-400 uppercase mb-1">Rotation Speed</p>
+                        <h3 class="text-5xl font-bold font-mono text-white mb-2" x-text="result?.rotationSpeed + '/100'"></h3>
+                        <p class="text-xl font-bold font-mono mb-1" :class="result?.verdictColor" x-text="result?.verdict"></p>
+                        <p class="text-sm text-slate-400 mt-1" x-text="'Bottleneck: ' + result?.bottleneck?.toUpperCase() + ' (' + result?.bottleneckScore + '/10)'"></p>
+                    </div>
+                    <div class="grid grid-cols-3 gap-3 text-center">
+                        <div class="bg-white/5 border border-white/10 p-3 rounded-lg"><p class="text-[10px] text-blue-400 uppercase">Sense</p><p class="text-2xl font-mono font-bold text-white" x-text="result?.senseScore + '/10'"></p></div>
+                        <div class="bg-white/5 border border-white/10 p-3 rounded-lg"><p class="text-[10px] text-purple-400 uppercase">Decide</p><p class="text-2xl font-mono font-bold text-white" x-text="result?.decideScore + '/10'"></p></div>
+                        <div class="bg-white/5 border border-white/10 p-3 rounded-lg"><p class="text-[10px] text-green-400 uppercase">Execute</p><p class="text-2xl font-mono font-bold text-white" x-text="result?.executeScore + '/10'"></p></div>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                        <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-3">3 Gears vs DBS Benchmark</h4>
+                        <canvas id="adaptFlywheelRadar"></canvas>
+                    </div>
+                    <div class="bg-orange-900/10 border border-orange-500/30 rounded-xl p-4">
+                        <h4 class="font-mono text-[10px] text-orange-400 uppercase mb-2 font-bold">Bottleneck Actions</h4>
+                        <ul class="text-[11px] text-slate-300 space-y-1">
+                            <template x-for="a in result?.bottleneckActions || []" :key="a"><li>• <span x-text="a"></span></li></template>
+                        </ul>
+                    </div>
+                    <div class="bg-white/[0.03] border border-white/10 p-5 rounded-xl">
+                        <h3 class="font-mono text-white text-xs font-bold mb-3 flex items-center gap-2"><i class="fa-solid fa-robot text-blue-400"></i> AI ANALYSIS</h3>
+                        <div class="font-mono text-xs text-slate-300 bg-black/40 p-4 rounded border border-white/10 mb-3 max-h-32 overflow-hidden relative">
+                            <div class="absolute inset-0 bg-gradient-to-b from-transparent to-black/90 pointer-events-none"></div>
+                            <pre class="whitespace-pre-wrap font-sans leading-relaxed" x-text="generatePrompt()"></pre>
+                        </div>
+                        <button @click="copyPrompt()" class="w-full border border-blue-500 text-blue-400 hover:bg-blue-500 hover:text-white font-bold py-2.5 rounded text-xs"><i class="fa-solid fa-wand-magic-sparkles"></i> COPY FLYWHEEL DIAGNOSIS</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+<!-- Restored: andon-cord (sims) -->
+
+<div x-show="currentTab === 'andoncord'" x-data="andonCordComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+    <div class="max-w-4xl mx-auto">
+        <div x-show="!active && !gameOver" class="text-center">
+            <div class="text-6xl mb-4 text-red-400"><i class="fa-solid fa-bell-concierge"></i></div>
+            <h2 class="font-mono text-2xl md:text-4xl font-bold text-white mb-3">Andon Cord Workshop</h2>
+            <p class="text-slate-400 text-sm max-w-2xl mx-auto mb-6">6 rounds. Each one: pull the cord, stay silent, or hint privately. Track your career trajectory + the bank's hidden risk + cultural debt. Become Mark Fields, or be sidelined like Maria.</p>
+            <p class="text-slate-500 text-xs max-w-xl mx-auto mb-6">Anchored to Ch.3 Cultural Debt + Ford Mulally Red Light pattern.</p>
+            <button @click="start()" class="bg-red-600 hover:bg-red-500 text-white font-bold py-3 px-8 rounded-lg text-sm"><i class="fa-solid fa-play mr-2"></i>START WORKSHOP</button>
+        </div>
+        <div x-show="active && !gameOver" class="space-y-4">
+            <div class="bg-white/5 border border-white/10 rounded-xl p-4">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-[10px] text-slate-500 uppercase font-mono">Round <span x-text="round"></span> / <span x-text="maxRounds"></span></span>
+                    <div class="grid grid-cols-4 gap-3 text-center text-[10px]">
+                        <div><p class="text-slate-500 uppercase">Bank Risk</p><p class="font-mono font-bold text-red-400" x-text="metrics.bankRisk"></p></div>
+                        <div><p class="text-slate-500 uppercase">Career</p><p class="font-mono font-bold text-blue-400" x-text="metrics.careerTrajectory"></p></div>
+                        <div><p class="text-slate-500 uppercase">Cult. Debt</p><p class="font-mono font-bold text-orange-400" x-text="metrics.culturalDebt"></p></div>
+                        <div><p class="text-slate-500 uppercase">Psych Safety</p><p class="font-mono font-bold text-green-400" x-text="metrics.psychSafety"></p></div>
+                    </div>
+                </div>
+            </div>
+            <div x-show="currentScenario" class="bg-white/5 border border-red-500/30 rounded-xl p-6">
+                <p class="text-[10px] text-red-400 font-mono uppercase mb-2" x-text="currentScenario?.title"></p>
+                <p class="text-slate-200 text-sm mb-4" x-text="currentScenario?.situation"></p>
+                <p class="text-white text-sm font-bold mb-3" x-text="currentScenario?.question"></p>
+                <div class="space-y-2">
+                    <template x-for="opt in currentScenario?.options || []" :key="opt.id">
+                        <button @click="choose(opt)" class="w-full text-left bg-white/5 hover:bg-white/10 border border-white/10 hover:border-red-400 rounded-lg p-3">
+                            <span class="text-white text-sm font-bold" x-text="opt.label"></span>
+                        </button>
+                    </template>
+                </div>
+            </div>
+            <div x-show="log.length > 0" class="bg-white/5 border border-white/10 rounded-xl p-4">
+                <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-2 border-b border-white/10 pb-2">Decisions</h4>
+                <template x-for="(l, i) in log.slice(-3)" :key="i">
+                    <div class="text-[11px] text-slate-400 mb-1.5">
+                        <span class="text-red-400 font-mono">R<span x-text="l.round"></span></span>
+                        <span class="text-white ml-2" x-text="l.choice"></span>
+                        <p class="text-slate-500 italic ml-6" x-text="l.feedback"></p>
+                    </div>
+                </template>
+            </div>
+        </div>
+        <div x-show="gameOver && outcome" class="space-y-4">
+            <div class="text-center mb-2"><h2 class="font-mono text-2xl md:text-3xl font-bold text-white">Workshop Verdict</h2></div>
+            <div class="p-6 rounded-xl border-2 text-center" :class="outcome?.archetypeColor?.includes('green') ? 'border-green-500/50 bg-green-900/10' : outcome?.archetypeColor?.includes('red') ? 'border-red-500/50 bg-red-900/10' : 'border-yellow-500/50 bg-yellow-900/10'">
+                <p class="text-[10px] text-slate-400 uppercase mb-1">Archetype</p>
+                <h3 class="text-3xl font-bold font-mono mb-3" :class="outcome?.archetypeColor" x-text="outcome?.archetype"></h3>
+                <p class="text-sm text-slate-300 max-w-xl mx-auto" x-text="outcome?.archetypeNarrative"></p>
+            </div>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-center">
+                <div class="bg-white/5 border border-white/10 p-3 rounded-lg"><p class="text-[10px] text-slate-500 uppercase">Bank Risk</p><p class="text-2xl font-mono font-bold text-red-400" x-text="outcome?.metrics?.bankRisk"></p></div>
+                <div class="bg-white/5 border border-white/10 p-3 rounded-lg"><p class="text-[10px] text-slate-500 uppercase">Career</p><p class="text-2xl font-mono font-bold text-blue-400" x-text="outcome?.metrics?.careerTrajectory"></p></div>
+                <div class="bg-white/5 border border-white/10 p-3 rounded-lg"><p class="text-[10px] text-slate-500 uppercase">Cult. Debt</p><p class="text-2xl font-mono font-bold text-orange-400" x-text="outcome?.metrics?.culturalDebt"></p></div>
+                <div class="bg-white/5 border border-white/10 p-3 rounded-lg"><p class="text-[10px] text-slate-500 uppercase">Psych Safety</p><p class="text-2xl font-mono font-bold text-green-400" x-text="outcome?.metrics?.psychSafety"></p></div>
+            </div>
+            <div class="bg-white/5 border border-white/10 rounded-xl p-4">
+                <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-2 border-b border-white/10 pb-2">Insights</h4>
+                <ul class="space-y-1 text-[12px] text-slate-300">
+                    <template x-for="i in outcome?.insights || []" :key="i"><li>• <span x-text="i"></span></li></template>
+                </ul>
+            </div>
+            <div class="bg-white/[0.03] border border-white/10 p-5 rounded-xl">
+                <h3 class="font-mono text-white text-xs font-bold mb-3 flex items-center gap-2"><i class="fa-solid fa-robot text-blue-400"></i> AI COACHING</h3>
+                <div class="font-mono text-xs text-slate-300 bg-black/40 p-4 rounded border border-white/10 mb-3 max-h-32 overflow-hidden relative">
+                    <div class="absolute inset-0 bg-gradient-to-b from-transparent to-black/90 pointer-events-none"></div>
+                    <pre class="whitespace-pre-wrap font-sans leading-relaxed" x-text="generatePrompt()"></pre>
+                </div>
+                <button @click="copyPrompt()" class="w-full border border-blue-500 text-blue-400 hover:bg-blue-500 hover:text-white font-bold py-2.5 rounded text-xs"><i class="fa-solid fa-wand-magic-sparkles"></i> COPY COACHING</button>
+            </div>
+            <button @click="reset()" class="block mx-auto mt-4 text-slate-500 hover:text-white text-sm underline"><i class="fa-solid fa-rotate-left mr-2"></i>Try Again</button>
+        </div>
+    </div>
+</div>
+
+
+
+<!-- Restored: aria-builder (sims) -->
+
+<div x-show="currentTab === 'aria'" x-data="ariaBuilderComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+    <div class="max-w-5xl mx-auto">
+        <div x-show="!gameOver" class="space-y-4">
+            <div class="text-center mb-4">
+                <h2 class="font-mono text-2xl md:text-4xl font-bold text-white mb-2"><i class="fa-solid fa-wand-sparkles text-violet-400 mr-2"></i>Aria Day-in-Life Builder</h2>
+                <p class="text-slate-400 text-sm max-w-2xl mx-auto">Configure your own Layla-style autonomous money agent. Define rules. Run 30-day stochastic simulation. Score Autopilot vs Copilot.</p>
+            </div>
+            <div class="bg-white/5 border border-white/10 rounded-xl p-5">
+                <h3 class="font-mono text-[10px] text-slate-500 uppercase mb-3 font-bold border-b border-white/10 pb-2">Rule Builder (max 8)</h3>
+                <template x-for="r in rules" :key="r.id">
+                    <div class="grid grid-cols-12 gap-2 mb-2 items-center bg-white/5 border border-white/10 p-3 rounded-lg">
+                        <select x-model="r.when" class="col-span-2 bg-black/30 border border-white/10 text-white p-1 rounded text-[11px]">
+                            <template x-for="t in availableTriggers" :key="t"><option :value="t" x-text="t"></option></template>
+                        </select>
+                        <input type="number" x-show="r.when === 'surplus_above' || r.when === 'savings_below'" x-model.number="r.threshold" placeholder="$" class="col-span-1 bg-black/30 border border-white/10 text-white p-1 rounded text-[11px]">
+                        <select x-model="r.action" class="col-span-2 bg-black/30 border border-white/10 text-white p-1 rounded text-[11px]">
+                            <template x-for="a in availableActions" :key="a"><option :value="a" x-text="a"></option></template>
+                        </select>
+                        <input type="number" x-model.number="r.amount" class="col-span-1 bg-black/30 border border-white/10 text-white p-1 rounded text-[11px]">
+                        <span class="col-span-1 text-[9px] text-slate-500" x-text="r.action === 'sweep' ? '%' : '$'"></span>
+                        <select x-model="r.target" class="col-span-2 bg-black/30 border border-white/10 text-white p-1 rounded text-[11px]">
+                            <template x-for="t in availableTargets" :key="t"><option :value="t" x-text="t"></option></template>
+                        </select>
+                        <input type="text" x-model="r.note" placeholder="note" class="col-span-2 bg-black/30 border border-white/10 text-white p-1 rounded text-[11px]">
+                        <button @click="removeRule(r.id)" class="col-span-1 text-slate-600 hover:text-red-400 text-xs"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                </template>
+                <button @click="addRule()" x-show="rules.length < 8" class="w-full border border-dashed border-white/15 text-slate-500 hover:text-white py-2 rounded-lg text-xs mt-2">+ Add Rule</button>
+            </div>
+            <button @click="simulate()" :disabled="simulating" class="w-full bg-violet-600 hover:bg-violet-500 disabled:bg-slate-700 text-white font-bold py-3 rounded-lg flex items-center justify-center gap-2">
+                <span x-show="!simulating"><i class="fa-solid fa-wand-sparkles"></i> RUN 30-DAY SIMULATION</span>
+                <span x-show="simulating"><i class="fa-solid fa-circle-notch fa-spin"></i> Simulating...</span>
+            </button>
+        </div>
+        <div x-show="gameOver && outcome" class="space-y-4">
+            <div class="p-6 rounded-xl border-2 text-center" :class="outcome?.verdictColor?.includes('green') ? 'border-green-500/50 bg-green-900/10' : outcome?.verdictColor?.includes('red') ? 'border-red-500/50 bg-red-900/10' : 'border-yellow-500/50 bg-yellow-900/10'">
+                <p class="text-[10px] text-slate-400 uppercase mb-1">Agency Score</p>
+                <h3 class="text-5xl font-bold font-mono text-white mb-2" x-text="outcome?.agencyScore + '/100'"></h3>
+                <p class="text-xl font-bold font-mono mb-1" :class="outcome?.verdictColor" x-text="outcome?.verdict"></p>
+            </div>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-center">
+                <div class="bg-white/5 border border-white/10 p-3 rounded-lg"><p class="text-[10px] text-slate-500 uppercase">Final Balance</p><p class="text-xl font-mono font-bold text-white" x-text="'$' + (outcome?.finalBalance || 0).toLocaleString()"></p></div>
+                <div class="bg-white/5 border border-white/10 p-3 rounded-lg"><p class="text-[10px] text-slate-500 uppercase">Vaulted</p><p class="text-xl font-mono font-bold text-green-400" x-text="'$' + (outcome?.totalVaulted || 0).toLocaleString()"></p></div>
+                <div class="bg-white/5 border border-white/10 p-3 rounded-lg"><p class="text-[10px] text-slate-500 uppercase">Rules Fired</p><p class="text-xl font-mono font-bold text-violet-400" x-text="outcome?.rulesFired"></p></div>
+                <div class="bg-white/5 border border-white/10 p-3 rounded-lg"><p class="text-[10px] text-slate-500 uppercase">Net Worth Growth</p><p class="text-xl font-mono font-bold text-cyan-400" x-text="(outcome?.growthPct || 0) + '%'"></p></div>
+            </div>
+            <div class="bg-white/5 border border-white/10 rounded-xl p-4">
+                <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-2 border-b border-white/10 pb-2">Vaults Filled</h4>
+                <template x-for="(v, k) in outcome?.vaults || {}" :key="k">
+                    <div x-show="v > 0" class="flex justify-between text-[11px] mb-1"><span class="text-slate-400" x-text="k"></span><span class="text-white font-mono" x-text="'$' + v.toLocaleString()"></span></div>
+                </template>
+            </div>
+            <div class="bg-white/5 border border-white/10 rounded-xl p-4">
+                <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-2 border-b border-white/10 pb-2">Recent Events</h4>
+                <template x-for="(e, i) in outcome?.events || []" :key="i">
+                    <div class="text-[10px] text-slate-400 mb-0.5">
+                        <span class="font-mono text-violet-400" x-text="'D' + e.day"></span>
+                        <span class="ml-2" x-text="e.desc"></span>
+                    </div>
+                </template>
+            </div>
+            <div class="bg-white/[0.03] border border-white/10 p-5 rounded-xl">
+                <h3 class="font-mono text-white text-xs font-bold mb-3 flex items-center gap-2"><i class="fa-solid fa-robot text-blue-400"></i> AI ANALYSIS</h3>
+                <div class="font-mono text-xs text-slate-300 bg-black/40 p-4 rounded border border-white/10 mb-3 max-h-32 overflow-hidden relative">
+                    <div class="absolute inset-0 bg-gradient-to-b from-transparent to-black/90 pointer-events-none"></div>
+                    <pre class="whitespace-pre-wrap font-sans leading-relaxed" x-text="generatePrompt()"></pre>
+                </div>
+                <button @click="copyPrompt()" class="w-full border border-blue-500 text-blue-400 hover:bg-blue-500 hover:text-white font-bold py-2.5 rounded text-xs"><i class="fa-solid fa-wand-magic-sparkles"></i> COPY ARIA REVIEW</button>
+            </div>
+            <button @click="reset()" class="block mx-auto mt-4 text-slate-500 hover:text-white text-sm underline"><i class="fa-solid fa-rotate-left mr-2"></i>Try Different Rules</button>
+        </div>
+    </div>
+</div>
+
+
+
+<!-- Restored: bilingual-90day (sims) -->
+
+<div x-show="currentTab === 'bilingual90day'" x-data="bilingual90DayComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+    <div class="max-w-4xl mx-auto">
+        <div x-show="!active && !gameOver" class="text-center">
+            <div class="text-6xl mb-4 text-blue-400"><i class="fa-solid fa-calendar-check"></i></div>
+            <h2 class="font-mono text-2xl md:text-4xl font-bold text-white mb-3">Bilingual Executive 90 Days</h2>
+            <p class="text-slate-400 text-sm max-w-2xl mx-auto mb-6">Three phases. 13 rituals. Audit → Alignment → Execution. Land Demo Day or get stuck writing slides (Ch.8).</p>
+            <button @click="start()" class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 px-8 rounded-lg text-sm"><i class="fa-solid fa-play mr-2"></i>START DAY 1</button>
+        </div>
+        <div x-show="active && !gameOver" class="space-y-4">
+            <div class="bg-white/5 border border-white/10 rounded-xl p-4">
+                <div class="flex justify-between items-center">
+                    <span class="text-[10px] text-blue-400 font-mono uppercase">Phase <span x-text="phase"></span>: <span x-text="currentPhaseDef?.title"></span></span>
+                    <div class="grid grid-cols-4 gap-3 text-center text-[10px]">
+                        <div><p class="text-slate-500 uppercase">Cred</p><p class="font-mono font-bold text-white" x-text="metrics.credibility"></p></div>
+                        <div><p class="text-slate-500 uppercase">Velocity</p><p class="font-mono font-bold text-green-400" x-text="metrics.executionVelocity"></p></div>
+                        <div><p class="text-slate-500 uppercase">Pol. Cap.</p><p class="font-mono font-bold text-purple-400" x-text="metrics.politicalCapital"></p></div>
+                        <div><p class="text-slate-500 uppercase">Signal</p><p class="font-mono font-bold text-cyan-400" x-text="metrics.signalQuality"></p></div>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-white/5 border border-blue-500/30 rounded-xl p-5">
+                <p class="text-[12px] text-slate-400 mb-3" x-text="currentPhaseDef?.desc"></p>
+                <div class="space-y-2">
+                    <template x-for="action in currentPhaseDef?.actions || []" :key="action.label">
+                        <button @click="takeAction(action)" :disabled="!canTakeAction(action)" class="w-full text-left bg-white/5 hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed border border-white/10 hover:border-blue-400 rounded-lg p-3 flex items-center justify-between">
+                            <span class="text-white text-sm" x-text="action.label"></span>
+                            <span class="text-[10px] text-blue-400" x-show="action.increment" x-text="rituals[action.key] + '/3'"></span>
+                            <span class="text-[10px]" x-show="!action.increment && rituals[action.key]"><i class="fa-solid fa-check text-green-400"></i></span>
+                        </button>
+                    </template>
+                </div>
+                <button @click="advancePhase()" class="mt-4 w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 rounded text-xs"><span x-text="phase < 3 ? 'ADVANCE TO PHASE ' + (phase + 1) : 'COMPLETE 90 DAYS'"></span></button>
+            </div>
+        </div>
+        <div x-show="gameOver && outcome" class="space-y-4">
+            <div class="p-6 rounded-xl border-2 text-center" :class="outcome?.verdictColor?.includes('green') ? 'border-green-500/50 bg-green-900/10' : outcome?.verdictColor?.includes('red') ? 'border-red-500/50 bg-red-900/10' : 'border-yellow-500/50 bg-yellow-900/10'">
+                <p class="text-[10px] text-slate-400 uppercase mb-1">90-Day Score</p>
+                <h3 class="text-5xl font-bold font-mono text-white mb-2" x-text="outcome?.totalScore + '/100'"></h3>
+                <p class="text-xl font-bold font-mono mb-2" :class="outcome?.verdictColor" x-text="outcome?.verdict"></p>
+                <p class="text-sm text-slate-400 max-w-xl mx-auto" x-text="outcome?.verdictDetail"></p>
+            </div>
+            <div class="bg-white/5 border border-white/10 rounded-xl p-4">
+                <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-2 border-b border-white/10 pb-2">Rituals Completed (<span x-text="outcome?.ritualsHit"></span>/13)</h4>
+                <div class="grid grid-cols-2 md:grid-cols-3 gap-1.5 text-[11px]">
+                    <div>Gemba: <span class="text-white font-mono" x-text="outcome?.rituals?.gembaWalkCount + '/3'"></span></div>
+                    <div>Reverse Mentor: <span :class="outcome?.rituals?.reverseMentorFound ? 'text-green-400' : 'text-red-400'" x-text="outcome?.rituals?.reverseMentorFound ? '✓' : '✗'"></span></div>
+                    <div>Green Light Audit: <span :class="outcome?.rituals?.greenLightAuditDone ? 'text-green-400' : 'text-red-400'" x-text="outcome?.rituals?.greenLightAuditDone ? '✓' : '✗'"></span></div>
+                    <div>Clay Layer Map: <span :class="outcome?.rituals?.clayLayerMapped ? 'text-green-400' : 'text-red-400'" x-text="outcome?.rituals?.clayLayerMapped ? '✓' : '✗'"></span></div>
+                    <div>Lighthouse: <span :class="outcome?.rituals?.lighthouseSelected ? 'text-green-400' : 'text-red-400'" x-text="outcome?.rituals?.lighthouseSelected ? '✓' : '✗'"></span></div>
+                    <div>Bubble: <span :class="outcome?.rituals?.bubbleNegotiated ? 'text-green-400' : 'text-red-400'" x-text="outcome?.rituals?.bubbleNegotiated ? '✓' : '✗'"></span></div>
+                    <div>Zombie Killed: <span :class="outcome?.rituals?.zombieKilled ? 'text-green-400' : 'text-red-400'" x-text="outcome?.rituals?.zombieKilled ? '✓' : '✗'"></span></div>
+                    <div>Two-in-a-Box: <span :class="outcome?.rituals?.twoInBoxAppointed ? 'text-green-400' : 'text-red-400'" x-text="outcome?.rituals?.twoInBoxAppointed ? '✓' : '✗'"></span></div>
+                    <div>Demo Day: <span :class="outcome?.rituals?.demoDayHeld ? 'text-green-400' : 'text-red-400'" x-text="outcome?.rituals?.demoDayHeld ? '✓' : '✗'"></span></div>
+                    <div>Flow Metrics: <span :class="outcome?.rituals?.flowMetricsRolled ? 'text-green-400' : 'text-red-400'" x-text="outcome?.rituals?.flowMetricsRolled ? '✓' : '✗'"></span></div>
+                    <div>Clay Ultimatum: <span :class="outcome?.rituals?.clayUltimatum ? 'text-green-400' : 'text-red-400'" x-text="outcome?.rituals?.clayUltimatum ? '✓' : '✗'"></span></div>
+                </div>
+            </div>
+            <div class="bg-white/[0.03] border border-white/10 p-5 rounded-xl">
+                <h3 class="font-mono text-white text-xs font-bold mb-3 flex items-center gap-2"><i class="fa-solid fa-robot text-blue-400"></i> AI DEBRIEF</h3>
+                <div class="font-mono text-xs text-slate-300 bg-black/40 p-4 rounded border border-white/10 mb-3 max-h-32 overflow-hidden relative">
+                    <div class="absolute inset-0 bg-gradient-to-b from-transparent to-black/90 pointer-events-none"></div>
+                    <pre class="whitespace-pre-wrap font-sans leading-relaxed" x-text="generatePrompt()"></pre>
+                </div>
+                <button @click="copyPrompt()" class="w-full border border-blue-500 text-blue-400 hover:bg-blue-500 hover:text-white font-bold py-2.5 rounded text-xs"><i class="fa-solid fa-wand-magic-sparkles"></i> COPY DEBRIEF</button>
+            </div>
+            <button @click="reset()" class="block mx-auto mt-4 text-slate-500 hover:text-white text-sm underline"><i class="fa-solid fa-rotate-left mr-2"></i>Restart 90 Days</button>
+        </div>
+    </div>
+</div>
+
+
+
+<!-- Restored: bilingual-boardroom (radar) -->
+
+<div x-show="currentTab === 'boardroom'" x-data="bilingualBoardroomComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+    <div class="max-w-6xl mx-auto">
+        <div class="text-center mb-8">
+            <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-people-line mr-2 text-fuchsia-400"></i>Bilingual Boardroom</h2>
+            <p class="text-slate-400 text-xs md:text-sm max-w-2xl mx-auto">Translate one transformation pitch into 4 boardroom dialects (CFO Money, CRO Risk, CTO Code, CMO Brand). Score consensus before you walk in.</p>
+        </div>
+        <div class="grid lg:grid-cols-12 gap-6">
+            <!-- LEFT: PITCH INPUT -->
+            <div class="lg:col-span-5 space-y-4">
+                <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                    <h3 class="font-mono text-[10px] text-slate-500 uppercase mb-3 font-bold border-b border-white/10 pb-2">Your Pitch (one paragraph)</h3>
+                    <textarea x-model="pitch" rows="6" placeholder="e.g. We need to migrate payment rails to real-time settlement on a new event-streaming platform within 18 months..." class="bg-black/30 border border-white/10 text-white w-full p-3 rounded-lg text-xs leading-relaxed focus:outline-none focus:border-fuchsia-400"></textarea>
+                    <p class="text-[10px] text-slate-500 mt-2"><i class="fa-solid fa-circle-info mr-1"></i> The same intent rendered four ways. Watch where you lose votes.</p>
+                </div>
+                <div class="bg-white/5 border border-white/10 p-4 rounded-xl">
+                    <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-2">Quick-Fill Pitches</h4>
+                    <div class="grid grid-cols-2 gap-2">
+                        <template x-for="p in presets" :key="p.label">
+                            <button @click="loadPreset(p)" class="text-[11px] px-2 py-1.5 rounded border border-white/10 text-slate-300 hover:border-fuchsia-400 hover:text-fuchsia-400 hover:bg-fuchsia-400/5 transition-all" x-text="p.label"></button>
+                        </template>
+                    </div>
+                </div>
+                <button @click="calculate()" class="w-full bg-fuchsia-600 hover:bg-fuchsia-500 text-white font-bold py-3 rounded-lg transition-all flex items-center justify-center gap-2">
+                    <span x-show="!loading"><i class="fa-solid fa-people-line"></i> CONVENE BOARDROOM</span>
+                    <span x-show="loading"><i class="fa-solid fa-circle-notch fa-spin"></i> Translating...</span>
+                </button>
+                <div x-show="history && history.length > 1" class="bg-white/5 border border-white/10 p-4 rounded-xl">
+                    <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-2">History</h4>
+                    <template x-for="(h, i) in history.slice(-3)" :key="i">
+                        <div class="flex justify-between text-xs text-slate-400 mb-1">
+                            <span x-text="h.date"></span>
+                            <span class="font-mono text-white" x-text="Math.round(h.data.consensusScore || 0) + '/100'"></span>
+                        </div>
+                    </template>
+                </div>
+            </div>
+            <!-- RIGHT: BOARDROOM RESULTS -->
+            <div class="lg:col-span-7 space-y-4">
+                <div x-show="!result" class="flex flex-col items-center justify-center border-2 border-dashed border-white/10 rounded-xl text-slate-500 py-20">
+                    <i class="fa-solid fa-people-line text-5xl mb-4 opacity-20"></i>
+                    <p class="font-mono text-xs uppercase">Write a pitch and convene the boardroom</p>
+                </div>
+                <div x-show="result" x-transition class="space-y-4">
+                    <div class="p-5 rounded-xl border-2" :class="result?.verdictColor?.includes('green') ? 'border-green-500/50 bg-green-900/10' : result?.verdictColor?.includes('red') ? 'border-red-500/50 bg-red-900/10' : 'border-yellow-500/50 bg-yellow-900/10'">
+                        <p class="text-[10px] text-slate-400 uppercase mb-1">Verdict</p>
+                        <h3 class="text-2xl font-bold font-mono" :class="result?.verdictColor" x-text="result?.verdict"></h3>
+                        <p class="text-sm text-slate-400 mt-1" x-text="result?.verdictDetail"></p>
+                    </div>
+                    <div class="grid grid-cols-3 gap-3">
+                        <div class="bg-white/5 border border-white/10 p-4 rounded-xl text-center">
+                            <p class="text-[10px] text-slate-500 uppercase">Consensus</p>
+                            <h3 class="text-3xl font-bold font-mono text-white" x-text="result?.consensusScore"></h3>
+                            <p class="text-slate-500 text-xs">/100</p>
+                        </div>
+                        <div class="bg-white/5 border border-white/10 p-4 rounded-xl text-center">
+                            <p class="text-[10px] text-slate-500 uppercase">Strongest</p>
+                            <h3 class="text-base font-bold font-mono mt-1" :class="result?.strongest?.archetype?.color" x-text="result?.strongest?.archetype?.label"></h3>
+                            <p class="text-[10px] text-slate-500" x-text="(result?.strongest?.winProb || 0) + '/100'"></p>
+                        </div>
+                        <div class="bg-white/5 border border-white/10 p-4 rounded-xl text-center">
+                            <p class="text-[10px] text-slate-500 uppercase">Weakest</p>
+                            <h3 class="text-base font-bold font-mono mt-1" :class="result?.weakest?.archetype?.color" x-text="result?.weakest?.archetype?.label"></h3>
+                            <p class="text-[10px] text-slate-500" x-text="(result?.weakest?.winProb || 0) + '/100'"></p>
+                        </div>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                        <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-3">Win Probability vs Translation Fidelity</h4>
+                        <canvas id="boardroomRadar"></canvas>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 p-5 rounded-xl space-y-3">
+                        <h4 class="font-mono text-[10px] text-slate-500 uppercase border-b border-white/10 pb-2">Per-Archetype Breakdown</h4>
+                        <template x-for="(t, i) in result?.translations || []" :key="i">
+                            <div class="border-l-2 pl-3 py-2" :class="t.archetype.color.replace('text-', 'border-')">
+                                <div class="flex justify-between items-start">
+                                    <div>
+                                        <span class="font-bold text-sm" :class="t.archetype.color"><i :class="'fa-solid ' + t.archetype.icon + ' mr-1.5'"></i><span x-text="t.archetype.label"></span></span>
+                                        <span class="text-[10px] text-slate-500 ml-2 italic" x-text="'speaks ' + t.archetype.language"></span>
+                                    </div>
+                                    <div class="text-right">
+                                        <span class="text-[10px] text-slate-500">Win</span>
+                                        <span class="text-lg font-mono font-bold text-white ml-1" x-text="t.winProb"></span>
+                                    </div>
+                                </div>
+                                <p class="text-[11px] text-slate-400 mt-1.5 italic" x-text="'Likely opening: “' + t.archetype.openingMove + '”'"></p>
+                                <div class="mt-2 flex flex-wrap gap-1">
+                                    <span x-show="t.hits.length === 0" class="text-[9px] text-red-400">No vocabulary hits — pitch is tone-deaf to this archetype.</span>
+                                    <template x-for="h in t.hits" :key="h">
+                                        <span class="text-[9px] px-1.5 py-0.5 rounded bg-green-500/10 text-green-400 border border-green-500/20" x-text="h"></span>
+                                    </template>
+                                </div>
+                                <p x-show="t.misses.length > 0" class="text-[10px] text-slate-500 mt-1.5"><span class="text-amber-400">Add to win:</span> <span x-text="t.misses.join(', ')"></span></p>
+                            </div>
+                        </template>
+                    </div>
+                    <div class="bg-white/[0.03] border border-white/10 p-5 rounded-xl">
+                        <h3 class="font-mono text-white text-xs font-bold mb-3 flex items-center gap-2"><i class="fa-solid fa-robot text-blue-400"></i> AI BOARDROOM BRIEF</h3>
+                        <div class="font-mono text-xs text-slate-300 bg-black/40 p-4 rounded border border-white/10 mb-3 max-h-32 overflow-hidden relative">
+                            <div class="absolute inset-0 bg-gradient-to-b from-transparent to-black/90 pointer-events-none"></div>
+                            <pre class="whitespace-pre-wrap font-sans leading-relaxed" x-text="generatePrompt()"></pre>
+                        </div>
+                        <button @click="copyPrompt()" class="w-full border border-blue-500 text-blue-400 hover:bg-blue-500 hover:text-white font-bold py-2.5 rounded text-xs transition-all flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> COPY BOARDROOM BRIEF
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+<!-- Restored: bionic-economics (forge) -->
+
+<div x-show="currentTab === 'bioniceconomics'" x-data="bionicEconomicsComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+    <div class="max-w-6xl mx-auto">
+        <div class="text-center mb-8">
+            <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-bolt-lightning mr-2 text-orange-400"></i>Bionic Squad Economics</h2>
+            <p class="text-slate-400 text-xs md:text-sm max-w-2xl mx-auto">Klarna-grade bionic squad math (Ch.4). Velocity Trap heat. Reinvestment plan for saved hours.</p>
+        </div>
+        <div class="grid lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-5 space-y-4">
+                <div class="bg-white/5 border border-white/10 p-5 rounded-xl space-y-3">
+                    <h3 class="font-mono text-[10px] text-slate-500 uppercase font-bold border-b border-white/10 pb-2">Squad Profile</h3>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div><label class="text-[10px] text-slate-400">Engineers</label><input type="number" x-model.number="squad.engineers" min="1" max="50" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs"></div>
+                        <div><label class="text-[10px] text-slate-400">FTE Cost ($K/yr)</label><input type="number" x-model.number="squad.avgFTECostK" min="50" max="500" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs"></div>
+                        <div><label class="text-[10px] text-slate-400">Releases/month</label><input type="number" x-model.number="squad.currentReleasesPerMonth" min="0" max="60" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs"></div>
+                        <div><label class="text-[10px] text-slate-400">PR cycle (days)</label><input type="number" x-model.number="squad.currentPrCycleDays" min="1" max="60" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs"></div>
+                        <div><label class="text-[10px] text-slate-400">Compliance review (days)</label><input type="number" x-model.number="squad.complianceReviewDays" min="1" max="180" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs"></div>
+                        <div><label class="text-[10px] text-slate-400">GenAI tooling/seat ($K/yr)</label><input type="number" x-model.number="squad.genaiToolingPerSeatK" min="0" max="20" step="0.5" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs"></div>
+                    </div>
+                </div>
+                <button @click="calculate()" class="w-full bg-orange-600 hover:bg-orange-500 text-white font-bold py-3 rounded-lg transition-all flex items-center justify-center gap-2">
+                    <span x-show="!loading"><i class="fa-solid fa-bolt-lightning"></i> MODEL BIONIC ECON</span>
+                    <span x-show="loading"><i class="fa-solid fa-circle-notch fa-spin"></i> Modeling...</span>
+                </button>
+            </div>
+            <div class="lg:col-span-7 space-y-4">
+                <div x-show="!result" class="flex flex-col items-center justify-center border-2 border-dashed border-white/10 rounded-xl text-slate-500 py-20">
+                    <i class="fa-solid fa-bolt-lightning text-5xl mb-4 opacity-20"></i>
+                    <p class="font-mono text-xs uppercase">Configure squad to model bionic economics</p>
+                </div>
+                <div x-show="result" x-transition class="space-y-4">
+                    <div class="p-5 rounded-xl border-2" :class="result?.verdictColor?.includes('green') ? 'border-green-500/50 bg-green-900/10' : 'border-yellow-500/50 bg-yellow-900/10'">
+                        <p class="text-[10px] text-slate-400 uppercase mb-1">Verdict</p>
+                        <h3 class="text-2xl font-bold font-mono" :class="result?.verdictColor" x-text="result?.verdict"></h3>
+                        <p class="text-sm text-slate-400 mt-1" x-text="'Productivity value: $' + result?.productivityValueK + 'K/yr • Equivalent capacity: ' + result?.equivalentCapacity + ' FTE'"></p>
+                    </div>
+                    <div class="grid grid-cols-3 gap-3">
+                        <div class="bg-white/5 border border-white/10 p-4 rounded-xl text-center">
+                            <p class="text-[10px] text-slate-500 uppercase">Saved Hours/Wk (squad)</p>
+                            <h3 class="text-2xl font-bold font-mono text-green-400" x-text="result?.totalSavedHoursPerWeek"></h3>
+                        </div>
+                        <div class="bg-white/5 border border-white/10 p-4 rounded-xl text-center">
+                            <p class="text-[10px] text-slate-500 uppercase">Velocity Trap Heat</p>
+                            <h3 class="text-2xl font-bold font-mono" :class="result?.trapColor" x-text="result?.velocityTrapHeat + '/100'"></h3>
+                            <p class="text-[9px]" :class="result?.trapColor" x-text="result?.trapVerdict"></p>
+                        </div>
+                        <div class="bg-white/5 border border-white/10 p-4 rounded-xl text-center">
+                            <p class="text-[10px] text-slate-500 uppercase">Could Shrink To</p>
+                            <h3 class="text-2xl font-bold font-mono text-orange-400" x-text="result?.smallerSquadSize + ' eng'"></h3>
+                            <p class="text-[9px] text-slate-500" x-text="'saves $' + result?.savingsIfShrinkK + 'K/yr'"></p>
+                        </div>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                        <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-3">Reinvestment Plan</h4>
+                        <canvas id="bionicRadar"></canvas>
+                    </div>
+                    <div class="bg-red-900/10 border border-red-500/30 p-4 rounded-xl">
+                        <h4 class="font-mono text-[10px] text-red-400 uppercase mb-1 font-bold">Velocity Trap Math</h4>
+                        <p class="text-[12px] text-slate-300">PR cycle <span class="text-white font-mono" x-text="result?.newPrCycleDays + 'd'"></span> vs Compliance review <span class="text-white font-mono" x-text="squad.complianceReviewDays + 'd'"></span> = <span class="text-white font-mono" x-text="result?.codeToReviewRatio + 'x'"></span> ratio. <span :class="result?.trapColor" x-text="result?.trapVerdict"></span></p>
+                    </div>
+                    <div class="bg-white/[0.03] border border-white/10 p-5 rounded-xl">
+                        <h3 class="font-mono text-white text-xs font-bold mb-3 flex items-center gap-2"><i class="fa-solid fa-robot text-blue-400"></i> AI ANALYSIS</h3>
+                        <div class="font-mono text-xs text-slate-300 bg-black/40 p-4 rounded border border-white/10 mb-3 max-h-32 overflow-hidden relative">
+                            <div class="absolute inset-0 bg-gradient-to-b from-transparent to-black/90 pointer-events-none"></div>
+                            <pre class="whitespace-pre-wrap font-sans leading-relaxed" x-text="generatePrompt()"></pre>
+                        </div>
+                        <button @click="copyPrompt()" class="w-full border border-blue-500 text-blue-400 hover:bg-blue-500 hover:text-white font-bold py-2.5 rounded text-xs transition-all flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> COPY AI PROMPT
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+<!-- Restored: compliance-defense (radar) -->
+
+<div x-show="currentTab === 'compdef'" x-data="complianceDefenseComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+    <div class="max-w-6xl mx-auto">
+        <div class="text-center mb-8">
+            <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-shield-virus mr-2 text-orange-400"></i>Compliance Defense Detector</h2>
+            <p class="text-slate-400 text-xs md:text-sm max-w-2xl mx-auto">Classify "compliance won't allow" excuses (Ch.1). Real reg, stale 1995 policy, or pure inertia.</p>
+        </div>
+        <div class="grid lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-5 space-y-4">
+                <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                    <h3 class="font-mono text-[10px] text-slate-500 uppercase mb-3 font-bold border-b border-white/10 pb-2">Excuses Heard This Quarter</h3>
+                    <template x-for="(e, i) in excuses" :key="i">
+                        <div class="bg-white/5 border border-white/10 p-3 rounded-lg mb-2 relative group">
+                            <button @click="removeExcuse(i)" class="absolute top-2 right-2 text-slate-600 hover:text-red-400 opacity-0 group-hover:opacity-100 text-xs"><i class="fa-solid fa-xmark"></i></button>
+                            <textarea x-model="e.text" rows="2" class="bg-transparent text-white text-xs w-full mb-2 resize-none focus:outline-none" placeholder="Excuse text..."></textarea>
+                            <div class="grid grid-cols-2 gap-2">
+                                <select x-model="e.category" class="bg-black/30 border border-white/10 text-white p-1 rounded text-[11px]">
+                                    <template x-for="c in categories" :key="c"><option :value="c" x-text="c"></option></template>
+                                </select>
+                                <input type="number" x-model.number="e.age" min="1980" max="2030" placeholder="Year of policy" class="bg-black/30 border border-white/10 text-white p-1 rounded text-[11px]">
+                            </div>
+                        </div>
+                    </template>
+                    <button @click="addExcuse()" x-show="excuses.length < 10" class="w-full border border-dashed border-white/15 text-slate-500 hover:text-white py-2 rounded-lg text-xs mt-2">+ Add Excuse</button>
+                </div>
+                <button @click="calculate()" class="w-full bg-orange-600 hover:bg-orange-500 text-white font-bold py-3 rounded-lg flex items-center justify-center gap-2">
+                    <span x-show="!loading"><i class="fa-solid fa-shield-virus"></i> CLASSIFY EXCUSES</span>
+                    <span x-show="loading"><i class="fa-solid fa-circle-notch fa-spin"></i> Classifying...</span>
+                </button>
+            </div>
+            <div class="lg:col-span-7 space-y-4">
+                <div x-show="!result" class="flex flex-col items-center justify-center border-2 border-dashed border-white/10 rounded-xl text-slate-500 py-20">
+                    <i class="fa-solid fa-shield-virus text-5xl mb-4 opacity-20"></i>
+                    <p class="font-mono text-xs uppercase">Log excuses to expose Compliance Defense</p>
+                </div>
+                <div x-show="result" x-transition class="space-y-4">
+                    <div class="p-5 rounded-xl border-2" :class="result?.verdictColor?.includes('green') ? 'border-green-500/50 bg-green-900/10' : result?.verdictColor?.includes('red') ? 'border-red-500/50 bg-red-900/10' : 'border-yellow-500/50 bg-yellow-900/10'">
+                        <p class="text-[10px] text-slate-400 uppercase mb-1">Verdict</p>
+                        <h3 class="text-2xl font-bold font-mono" :class="result?.verdictColor" x-text="result?.verdict"></h3>
+                        <p class="text-sm text-slate-400 mt-1" x-text="'Avg Defense Score: ' + result?.avgDefense + '/100'"></p>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                        <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-3">Defense Score by Excuse</h4>
+                        <canvas id="compDefRadar"></canvas>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 p-5 rounded-xl space-y-2">
+                        <h4 class="font-mono text-[10px] text-slate-500 uppercase border-b border-white/10 pb-2">Per-Excuse Classification</h4>
+                        <template x-for="c in result?.classified || []" :key="c.text">
+                            <div class="border-l-2 pl-3 py-2" :class="c.color.replace('text-', 'border-')">
+                                <p class="text-white text-xs font-bold" x-text="'"' + c.text + '"'"></p>
+                                <p class="text-[11px] mt-0.5" :class="c.color" x-text="c.classification"></p>
+                                <p class="text-[10px] text-slate-400 mt-0.5"><span class="text-slate-300">Reality:</span> <span x-text="c.reality"></span></p>
+                            </div>
+                        </template>
+                    </div>
+                    <div class="bg-white/[0.03] border border-white/10 p-5 rounded-xl">
+                        <h3 class="font-mono text-white text-xs font-bold mb-3 flex items-center gap-2"><i class="fa-solid fa-robot text-blue-400"></i> AI ANALYSIS</h3>
+                        <div class="font-mono text-xs text-slate-300 bg-black/40 p-4 rounded border border-white/10 mb-3 max-h-32 overflow-hidden relative">
+                            <div class="absolute inset-0 bg-gradient-to-b from-transparent to-black/90 pointer-events-none"></div>
+                            <pre class="whitespace-pre-wrap font-sans leading-relaxed" x-text="generatePrompt()"></pre>
+                        </div>
+                        <button @click="copyPrompt()" class="w-full border border-blue-500 text-blue-400 hover:bg-blue-500 hover:text-white font-bold py-2.5 rounded text-xs"><i class="fa-solid fa-wand-magic-sparkles"></i> COPY DEFENSE AUDIT</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+<!-- Restored: data-contract-compiler (forge) -->
+
+<div x-show="currentTab === 'datacontract'" x-data="dataContractCompilerComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+    <div class="max-w-6xl mx-auto">
+        <div class="text-center mb-8">
+            <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-file-code mr-2 text-teal-400"></i>Data Contract Compiler</h2>
+            <p class="text-slate-400 text-xs md:text-sm max-w-2xl mx-auto">Maya's pattern (Ch.9): define a contract once. Emit JSON-Schema, dbt tests, Great Expectations, and alert config — code that fails the build if data is dirty.</p>
+        </div>
+        <div class="grid lg:grid-cols-12 gap-6">
+            <!-- LEFT: CONTRACT INPUT -->
+            <div class="lg:col-span-5 space-y-4">
+                <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                    <h3 class="font-mono text-[10px] text-slate-500 uppercase mb-3 font-bold border-b border-white/10 pb-2">Product Metadata</h3>
+                    <div class="space-y-2">
+                        <div>
+                            <label class="text-[10px] text-slate-400 block mb-0.5">Product Name (snake_case)</label>
+                            <input type="text" x-model="contract.productName" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs font-mono focus:outline-none focus:border-teal-400">
+                        </div>
+                        <div>
+                            <label class="text-[10px] text-slate-400 block mb-0.5">Domain Owner</label>
+                            <input type="text" x-model="contract.domainOwner" placeholder="team@bank.com" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs focus:outline-none focus:border-teal-400">
+                        </div>
+                        <div>
+                            <label class="text-[10px] text-slate-400 block mb-0.5">Description</label>
+                            <input type="text" x-model="contract.description" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs focus:outline-none focus:border-teal-400">
+                        </div>
+                        <div>
+                            <label class="text-[10px] text-slate-400 block mb-0.5">Consumers (comma-separated)</label>
+                            <input type="text" x-model="contract.consumers" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs focus:outline-none focus:border-teal-400">
+                        </div>
+                        <div class="grid grid-cols-3 gap-2 mt-2">
+                            <div>
+                                <label class="text-[10px] text-slate-400 block mb-0.5">Freshness (min)</label>
+                                <input type="number" x-model.number="contract.sloFreshness" min="0" max="1440" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs focus:outline-none focus:border-teal-400">
+                            </div>
+                            <div>
+                                <label class="text-[10px] text-slate-400 block mb-0.5">Completeness %</label>
+                                <input type="number" x-model.number="contract.sloCompleteness" min="0" max="100" step="0.1" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs focus:outline-none focus:border-teal-400">
+                            </div>
+                            <div>
+                                <label class="text-[10px] text-slate-400 block mb-0.5">Accuracy %</label>
+                                <input type="number" x-model.number="contract.sloAccuracy" min="0" max="100" step="0.1" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs focus:outline-none focus:border-teal-400">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                    <h3 class="font-mono text-[10px] text-slate-500 uppercase mb-3 font-bold border-b border-white/10 pb-2">Fields</h3>
+                    <template x-for="(f, i) in fields" :key="i">
+                        <div class="bg-white/5 border border-white/10 p-3 rounded-lg mb-2 relative group">
+                            <button @click="removeField(i)" class="absolute top-2 right-2 text-slate-600 hover:text-red-400 opacity-0 group-hover:opacity-100 text-xs"><i class="fa-solid fa-xmark"></i></button>
+                            <input type="text" x-model="f.name" class="bg-transparent border-b border-white/10 text-white text-sm w-full mb-2 font-mono focus:outline-none focus:border-teal-400" placeholder="field_name">
+                            <div class="grid grid-cols-2 gap-2 mb-2">
+                                <div>
+                                    <select x-model="f.type" class="bg-black/30 border border-white/10 text-white w-full p-1 rounded text-xs">
+                                        <template x-for="t in types" :key="t"><option :value="t" x-text="t"></option></template>
+                                    </select>
+                                </div>
+                                <input type="text" x-model="f.owner" placeholder="owner" class="bg-black/30 border border-white/10 text-white w-full p-1 rounded text-[11px]">
+                            </div>
+                            <div class="grid grid-cols-2 gap-2 mb-2">
+                                <input type="text" x-model="f.regex" placeholder="regex" class="bg-black/30 border border-white/10 text-white w-full p-1 rounded text-[11px] font-mono">
+                                <div class="flex gap-1">
+                                    <input type="text" x-model="f.min" placeholder="min" class="bg-black/30 border border-white/10 text-white w-1/2 p-1 rounded text-[11px]">
+                                    <input type="text" x-model="f.max" placeholder="max" class="bg-black/30 border border-white/10 text-white w-1/2 p-1 rounded text-[11px]">
+                                </div>
+                            </div>
+                            <div class="flex gap-3 text-[10px] text-slate-400">
+                                <label class="flex items-center gap-1"><input type="checkbox" x-model="f.nullable" class="accent-teal-400"> nullable</label>
+                                <label class="flex items-center gap-1"><input type="checkbox" x-model="f.isPK" class="accent-teal-400"> PK</label>
+                                <label class="flex items-center gap-1"><input type="checkbox" x-model="f.isPII" class="accent-rose-400"> PII</label>
+                            </div>
+                        </div>
+                    </template>
+                    <button @click="addField()" x-show="fields.length < 12" class="w-full border border-dashed border-white/15 text-slate-500 hover:text-white py-2 rounded-lg text-xs mt-2">+ Add Field</button>
+                </div>
+                <div x-show="!readiness.ready" class="bg-red-900/10 border border-red-500/30 p-3 rounded-xl">
+                    <h4 class="text-[11px] text-red-400 font-bold mb-1">Ship-Readiness Gate Failures</h4>
+                    <ul class="text-[10px] text-slate-300 space-y-0.5">
+                        <template x-for="issue in readiness.issues" :key="issue"><li>• <span x-text="issue"></span></li></template>
+                    </ul>
+                </div>
+                <button @click="compile()" :disabled="!readiness.ready" class="w-full bg-teal-600 hover:bg-teal-500 disabled:bg-slate-700 disabled:cursor-not-allowed text-white font-bold py-3 rounded-lg transition-all flex items-center justify-center gap-2">
+                    <span x-show="!loading"><i class="fa-solid fa-file-code"></i> COMPILE CONTRACT</span>
+                    <span x-show="loading"><i class="fa-solid fa-circle-notch fa-spin"></i> Compiling...</span>
+                </button>
+            </div>
+            <!-- RIGHT: ARTIFACTS -->
+            <div class="lg:col-span-7 space-y-4">
+                <div x-show="!result" class="flex flex-col items-center justify-center border-2 border-dashed border-white/10 rounded-xl text-slate-500 py-20">
+                    <i class="fa-solid fa-file-code text-5xl mb-4 opacity-20"></i>
+                    <p class="font-mono text-xs uppercase">Compile contract to emit code artifacts</p>
+                </div>
+                <div x-show="result" x-transition class="space-y-4">
+                    <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                        <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-3 border-b border-white/10 pb-2">Contract Summary</h4>
+                        <div class="grid grid-cols-4 gap-3 text-center">
+                            <div>
+                                <p class="text-[10px] text-slate-500 uppercase">Fields</p>
+                                <p class="text-2xl font-mono font-bold text-white" x-text="result?.summary?.fieldCount"></p>
+                            </div>
+                            <div>
+                                <p class="text-[10px] text-slate-500 uppercase">PII</p>
+                                <p class="text-2xl font-mono font-bold text-rose-400" x-text="result?.summary?.piiCount"></p>
+                            </div>
+                            <div>
+                                <p class="text-[10px] text-slate-500 uppercase">PKs</p>
+                                <p class="text-2xl font-mono font-bold text-teal-400" x-text="result?.summary?.pkCount"></p>
+                            </div>
+                            <div>
+                                <p class="text-[10px] text-slate-500 uppercase">Consumers</p>
+                                <p class="text-2xl font-mono font-bold text-blue-400" x-text="result?.summary?.consumerCount"></p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 rounded-xl overflow-hidden">
+                        <div class="flex border-b border-white/10">
+                            <button @click="activeArtifact='jsonschema'" :class="activeArtifact==='jsonschema' ? 'bg-teal-500/10 text-teal-400 border-b-2 border-teal-400' : 'text-slate-400 hover:text-white'" class="flex-1 py-2 px-3 text-[11px] font-mono transition-all">JSON-Schema</button>
+                            <button @click="activeArtifact='dbt'" :class="activeArtifact==='dbt' ? 'bg-teal-500/10 text-teal-400 border-b-2 border-teal-400' : 'text-slate-400 hover:text-white'" class="flex-1 py-2 px-3 text-[11px] font-mono transition-all">dbt yml</button>
+                            <button @click="activeArtifact='greatExpectations'" :class="activeArtifact==='greatExpectations' ? 'bg-teal-500/10 text-teal-400 border-b-2 border-teal-400' : 'text-slate-400 hover:text-white'" class="flex-1 py-2 px-3 text-[11px] font-mono transition-all">Great Expectations</button>
+                            <button @click="activeArtifact='alerts'" :class="activeArtifact==='alerts' ? 'bg-teal-500/10 text-teal-400 border-b-2 border-teal-400' : 'text-slate-400 hover:text-white'" class="flex-1 py-2 px-3 text-[11px] font-mono transition-all">Alert Config</button>
+                        </div>
+                        <pre class="text-[10px] text-slate-300 bg-black/40 p-4 max-h-96 overflow-auto font-mono leading-relaxed" x-text="currentArtifactText()"></pre>
+                        <div class="flex gap-2 p-3 bg-black/20 border-t border-white/10">
+                            <button @click="copyArtifact()" class="flex-1 border border-white/15 text-slate-300 hover:bg-white/5 font-bold py-2 rounded text-xs transition-all flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-copy"></i> COPY
+                            </button>
+                            <button @click="downloadArtifact()" class="flex-1 border border-teal-500 text-teal-400 hover:bg-teal-500 hover:text-white font-bold py-2 rounded text-xs transition-all flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-download"></i> DOWNLOAD
+                            </button>
+                        </div>
+                    </div>
+                    <div class="bg-white/[0.03] border border-white/10 p-5 rounded-xl">
+                        <h3 class="font-mono text-white text-xs font-bold mb-3 flex items-center gap-2"><i class="fa-solid fa-robot text-blue-400"></i> AI ANALYSIS</h3>
+                        <div class="font-mono text-xs text-slate-300 bg-black/40 p-4 rounded border border-white/10 mb-3 max-h-32 overflow-hidden relative">
+                            <div class="absolute inset-0 bg-gradient-to-b from-transparent to-black/90 pointer-events-none"></div>
+                            <pre class="whitespace-pre-wrap font-sans leading-relaxed" x-text="generatePrompt()"></pre>
+                        </div>
+                        <button @click="copyPrompt()" class="w-full border border-blue-500 text-blue-400 hover:bg-blue-500 hover:text-white font-bold py-2.5 rounded text-xs transition-all flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> COPY AI PROMPT
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+<!-- Restored: embed-threat (radar) -->
+
+<div x-show="currentTab === 'embedthreat'" x-data="embedThreatComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+    <div class="max-w-6xl mx-auto">
+        <div class="text-center mb-8">
+            <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-network-wired mr-2 text-red-400"></i>Embed-or-Be-Embedded Threat Mapper</h2>
+            <p class="text-slate-400 text-xs md:text-sm max-w-2xl mx-auto">Map data-asymmetry per touchpoint (Tesla / Apple / Amazon). Embed before they replace you (Ch.10).</p>
+        </div>
+        <div class="grid lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-5 space-y-4">
+                <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                    <h3 class="font-mono text-[10px] text-slate-500 uppercase mb-3 font-bold border-b border-white/10 pb-2">Customer Touchpoints</h3>
+                    <template x-for="(t, i) in touchpoints" :key="i">
+                        <div class="bg-white/5 border border-white/10 p-3 rounded-lg mb-2 relative group">
+                            <button @click="removeTouchpoint(i)" class="absolute top-2 right-2 text-slate-600 hover:text-red-400 opacity-0 group-hover:opacity-100 text-xs"><i class="fa-solid fa-xmark"></i></button>
+                            <input type="text" x-model="t.name" class="bg-transparent border-b border-white/10 text-white text-sm w-full mb-2 focus:outline-none focus:border-red-400" placeholder="Touchpoint">
+                            <div>
+                                <div class="flex justify-between text-[10px]"><span class="text-slate-400">Your Signal</span><span class="text-white font-mono" x-text="t.bankSignal + '/10'"></span></div>
+                                <input type="range" x-model.number="t.bankSignal" min="0" max="10" class="w-full accent-blue-400">
+                            </div>
+                            <input type="text" x-model="t.competitor" placeholder="Top competitor" class="bg-black/30 border border-white/10 text-white w-full p-1 rounded text-[11px] my-1.5">
+                            <div>
+                                <div class="flex justify-between text-[10px]"><span class="text-slate-400">Their Signal</span><span class="text-white font-mono" x-text="t.compSignal + '/10'"></span></div>
+                                <input type="range" x-model.number="t.compSignal" min="0" max="10" class="w-full accent-red-400">
+                            </div>
+                            <input type="text" x-model="t.productAtRisk" placeholder="Product at risk" class="bg-black/30 border border-white/10 text-white w-full p-1 rounded text-[11px] mt-1.5">
+                        </div>
+                    </template>
+                    <button @click="addTouchpoint()" x-show="touchpoints.length < 10" class="w-full border border-dashed border-white/15 text-slate-500 hover:text-white py-2 rounded-lg text-xs mt-2">+ Add Touchpoint</button>
+                </div>
+                <button @click="calculate()" class="w-full bg-red-600 hover:bg-red-500 text-white font-bold py-3 rounded-lg flex items-center justify-center gap-2">
+                    <span x-show="!loading"><i class="fa-solid fa-network-wired"></i> MAP THREATS</span>
+                    <span x-show="loading"><i class="fa-solid fa-circle-notch fa-spin"></i> Mapping...</span>
+                </button>
+            </div>
+            <div class="lg:col-span-7 space-y-4">
+                <div x-show="!result" class="flex flex-col items-center justify-center border-2 border-dashed border-white/10 rounded-xl text-slate-500 py-20">
+                    <i class="fa-solid fa-network-wired text-5xl mb-4 opacity-20"></i>
+                    <p class="font-mono text-xs uppercase">Map touchpoints to expose data asymmetry</p>
+                </div>
+                <div x-show="result" x-transition class="space-y-4">
+                    <div class="p-5 rounded-xl border-2" :class="result?.verdictColor?.includes('green') ? 'border-green-500/50 bg-green-900/10' : result?.verdictColor?.includes('red') ? 'border-red-500/50 bg-red-900/10' : 'border-yellow-500/50 bg-yellow-900/10'">
+                        <p class="text-[10px] text-slate-400 uppercase mb-1">Verdict</p>
+                        <h3 class="text-2xl font-bold font-mono" :class="result?.verdictColor" x-text="result?.verdict"></h3>
+                        <p class="text-sm text-slate-400 mt-1" x-text="'Avg Asymmetry: ' + result?.totalAsymmetry + '/10 • Critical Touchpoints: ' + result?.criticalCount"></p>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                        <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-3">Signal Richness — You vs Competitor</h4>
+                        <canvas id="embedRadar"></canvas>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                        <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-3 border-b border-white/10 pb-2">Per-Touchpoint Action</h4>
+                        <template x-for="t in result?.mapped || []" :key="t.name">
+                            <div class="border-l-2 pl-3 py-2" :class="t.color.replace('text-', 'border-')">
+                                <div class="flex justify-between items-start">
+                                    <div>
+                                        <span class="text-white text-sm font-bold" x-text="t.name"></span>
+                                        <span class="text-[10px] px-1.5 py-0.5 rounded ml-2 font-bold" :class="t.color + ' bg-white/5'" x-text="t.urgency"></span>
+                                    </div>
+                                    <span class="text-[11px] text-slate-400">+<span class="text-white font-mono font-bold" x-text="t.asymmetry"></span></span>
+                                </div>
+                                <p class="text-[11px] text-slate-300 mt-0.5" x-text="t.action"></p>
+                                <p class="text-[10px] text-slate-500" x-text="'Competitor: ' + t.competitor + ' • At risk: ' + t.productAtRisk"></p>
+                            </div>
+                        </template>
+                    </div>
+                    <div class="bg-white/[0.03] border border-white/10 p-5 rounded-xl">
+                        <h3 class="font-mono text-white text-xs font-bold mb-3 flex items-center gap-2"><i class="fa-solid fa-robot text-blue-400"></i> AI ANALYSIS</h3>
+                        <div class="font-mono text-xs text-slate-300 bg-black/40 p-4 rounded border border-white/10 mb-3 max-h-32 overflow-hidden relative">
+                            <div class="absolute inset-0 bg-gradient-to-b from-transparent to-black/90 pointer-events-none"></div>
+                            <pre class="whitespace-pre-wrap font-sans leading-relaxed" x-text="generatePrompt()"></pre>
+                        </div>
+                        <button @click="copyPrompt()" class="w-full border border-blue-500 text-blue-400 hover:bg-blue-500 hover:text-white font-bold py-2.5 rounded text-xs"><i class="fa-solid fa-wand-magic-sparkles"></i> COPY EMBED MAP</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+<!-- Restored: facts-pentest (radar) -->
+
+<div x-show="currentTab === 'factspentest'" x-data="factsPentestComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+    <div class="max-w-6xl mx-auto">
+        <div class="text-center mb-8">
+            <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-bug mr-2 text-cyan-400"></i>FACTS Pen-Test Lab</h2>
+            <p class="text-slate-400 text-xs md:text-sm max-w-2xl mx-auto">Active red-team simulator. 5 attacks against your synthetic AI model. Apple Card, Air Canada, Knight Capital citations included.</p>
+        </div>
+        <div class="grid lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-5 space-y-4">
+                <div class="bg-white/5 border border-white/10 p-5 rounded-xl space-y-3">
+                    <h3 class="font-mono text-[10px] text-slate-500 uppercase font-bold border-b border-white/10 pb-2">Model Configuration</h3>
+                    <div>
+                        <label class="text-[10px] text-slate-400 block mb-0.5">Model Name</label>
+                        <input type="text" x-model="model.name" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs">
+                    </div>
+                    <div>
+                        <label class="text-[10px] text-slate-400 block mb-0.5">Use Case</label>
+                        <select x-model="model.useCase" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs">
+                            <template x-for="u in useCases" :key="u.id"><option :value="u.id" x-text="u.label"></option></template>
+                        </select>
+                    </div>
+                    <div class="space-y-2 text-[11px]">
+                        <label class="flex items-center gap-2"><input type="checkbox" x-model="model.usesProtectedAttrs" class="accent-cyan-400"> Uses protected attributes directly</label>
+                        <label class="flex items-center gap-2"><input type="checkbox" x-model="model.usesProxies" class="accent-cyan-400"> Uses proxy features (ZIP, name, etc.)</label>
+                        <label class="flex items-center gap-2"><input type="checkbox" x-model="model.ownerNamed" class="accent-cyan-400"> Named human owner accountable</label>
+                        <label class="flex items-center gap-2"><input type="checkbox" x-model="model.ragGrounded" class="accent-cyan-400"> Grounded with RAG over verified data</label>
+                    </div>
+                    <div>
+                        <label class="text-[10px] text-slate-400 block mb-0.5">PII at rest</label>
+                        <select x-model="model.piiAtRest" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs">
+                            <template x-for="o in piiOptions" :key="o.id"><option :value="o.id" x-text="o.label"></option></template>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[10px] text-slate-400 block mb-0.5">Explainability</label>
+                        <select x-model="model.explainabilityType" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs">
+                            <template x-for="o in explainOptions" :key="o.id"><option :value="o.id" x-text="o.label"></option></template>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[10px] text-slate-400 block mb-0.5">Kill-switch</label>
+                        <select x-model="model.killSwitch" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs">
+                            <template x-for="o in killOptions" :key="o.id"><option :value="o.id" x-text="o.label"></option></template>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[10px] text-slate-400 block mb-0.5">Bias testing cadence</label>
+                        <select x-model="model.biasTested" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs">
+                            <template x-for="o in biasOptions" :key="o.id"><option :value="o.id" x-text="o.label"></option></template>
+                        </select>
+                    </div>
+                </div>
+                <button @click="runPenTest()" class="w-full bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-3 rounded-lg transition-all flex items-center justify-center gap-2">
+                    <span x-show="!loading"><i class="fa-solid fa-bug"></i> RUN PEN-TEST</span>
+                    <span x-show="loading"><i class="fa-solid fa-circle-notch fa-spin"></i> Attacking...</span>
+                </button>
+            </div>
+            <div class="lg:col-span-7 space-y-4">
+                <div x-show="!result" class="flex flex-col items-center justify-center border-2 border-dashed border-white/10 rounded-xl text-slate-500 py-20">
+                    <i class="fa-solid fa-bug text-5xl mb-4 opacity-20"></i>
+                    <p class="font-mono text-xs uppercase">Configure model & run 5-vector pen-test</p>
+                </div>
+                <div x-show="result" x-transition class="space-y-4">
+                    <div class="p-5 rounded-xl border-2" :class="result?.verdictColor?.includes('green') ? 'border-green-500/50 bg-green-900/10' : result?.verdictColor?.includes('red') ? 'border-red-500/50 bg-red-900/10' : 'border-yellow-500/50 bg-yellow-900/10'">
+                        <p class="text-[10px] text-slate-400 uppercase mb-1">Aggregate Defense Score</p>
+                        <h3 class="text-4xl font-bold font-mono text-white" x-text="result?.totalScore + '/100'"></h3>
+                        <p class="text-lg font-bold font-mono mt-1" :class="result?.verdictColor" x-text="result?.verdict"></p>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                        <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-3">FACTS Defense Spider</h4>
+                        <canvas id="factsPentestRadar"></canvas>
+                    </div>
+                    <template x-for="r in result?.results || []" :key="r.key">
+                        <div class="bg-white/5 border border-white/10 rounded-xl p-4">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-cyan-400 font-bold text-sm"><span class="inline-block w-7 h-7 rounded bg-cyan-500/15 text-center leading-7 mr-2 font-mono" x-text="r.key"></span><span x-text="r.label"></span></span>
+                                <span class="text-2xl font-mono font-bold" :class="r.score >= 70 ? 'text-green-400' : r.score >= 50 ? 'text-yellow-400' : 'text-red-400'" x-text="r.score + '/100'"></span>
+                            </div>
+                            <p class="text-[11px] text-slate-400 mb-2" x-text="r.desc"></p>
+                            <p x-show="r.issues.length > 0" class="text-[10px] text-red-400 mb-1"><span class="font-bold">Issues:</span> <span x-text="r.issues.join(' • ')"></span></p>
+                            <p class="text-[10px] text-slate-500 italic">Reference: <span x-text="r.citation"></span></p>
+                        </div>
+                    </template>
+                    <div class="bg-white/[0.03] border border-white/10 p-5 rounded-xl">
+                        <h3 class="font-mono text-white text-xs font-bold mb-3 flex items-center gap-2"><i class="fa-solid fa-robot text-blue-400"></i> AI ANALYSIS</h3>
+                        <div class="font-mono text-xs text-slate-300 bg-black/40 p-4 rounded border border-white/10 mb-3 max-h-32 overflow-hidden relative">
+                            <div class="absolute inset-0 bg-gradient-to-b from-transparent to-black/90 pointer-events-none"></div>
+                            <pre class="whitespace-pre-wrap font-sans leading-relaxed" x-text="generatePrompt()"></pre>
+                        </div>
+                        <button @click="copyPrompt()" class="w-full border border-blue-500 text-blue-400 hover:bg-blue-500 hover:text-white font-bold py-2.5 rounded text-xs transition-all flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> COPY PEN-TEST REPORT
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+<!-- Restored: geology-scanner (forge) -->
+
+<div x-show="currentTab === 'geology'" x-data="geologyScannerComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+    <div class="max-w-6xl mx-auto">
+        <div class="text-center mb-8">
+            <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-layer-group mr-2 text-amber-400"></i>Architectural Geology Scanner</h2>
+            <p class="text-slate-400 text-xs md:text-sm max-w-2xl mx-auto">Map your stack as geological cross-section. Find voltage mismatches. Get a 5-rung Legacy Modernization Ladder roadmap.</p>
+        </div>
+        <div class="grid lg:grid-cols-12 gap-6">
+            <!-- LEFT: STACK INPUT -->
+            <div class="lg:col-span-5 space-y-4">
+                <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                    <h3 class="font-mono text-[10px] text-slate-500 uppercase mb-4 font-bold border-b border-white/10 pb-2">Stack (top → bottom)</h3>
+                    <template x-for="(l, i) in layers" :key="i">
+                        <div class="bg-white/5 border border-white/10 p-3 rounded-lg mb-2 relative group">
+                            <div class="absolute top-1 right-1 flex gap-1 opacity-0 group-hover:opacity-100">
+                                <button @click="moveUp(i)" class="text-slate-600 hover:text-white text-[10px]" title="Move up"><i class="fa-solid fa-arrow-up"></i></button>
+                                <button @click="moveDown(i)" class="text-slate-600 hover:text-white text-[10px]" title="Move down"><i class="fa-solid fa-arrow-down"></i></button>
+                                <button @click="removeLayer(i)" class="text-slate-600 hover:text-red-400 text-[10px]"><i class="fa-solid fa-xmark"></i></button>
+                            </div>
+                            <input type="text" x-model="l.name" class="bg-transparent border-b border-white/10 text-white text-sm w-full mb-2 focus:outline-none focus:border-amber-400" placeholder="Layer name">
+                            <div class="grid grid-cols-2 gap-2 mb-2">
+                                <div>
+                                    <label class="text-[10px] text-slate-400 block mb-0.5">Voltage</label>
+                                    <select x-model="l.voltage" class="bg-black/30 border border-white/10 text-white w-full p-1 rounded text-xs">
+                                        <template x-for="v in voltageOptions" :key="v"><option :value="v" x-text="v"></option></template>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="text-[10px] text-slate-400 block mb-0.5">Era (decade)</label>
+                                    <input type="number" x-model.number="l.decade" min="1970" max="2030" step="5" class="bg-black/30 border border-white/10 text-white w-full p-1 rounded text-xs">
+                                </div>
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-xs"><span class="text-slate-400">Criticality</span><span class="text-white font-mono" x-text="l.criticality + '/10'"></span></div>
+                                <input type="range" x-model.number="l.criticality" min="1" max="10" class="w-full accent-amber-400">
+                            </div>
+                        </div>
+                    </template>
+                    <button @click="addLayer()" x-show="layers.length < 8" class="w-full border border-dashed border-white/15 text-slate-500 hover:text-white py-2 rounded-lg text-xs mt-2">+ Add Layer</button>
+                </div>
+                <button @click="calculate()" class="w-full bg-amber-600 hover:bg-amber-500 text-white font-bold py-3 rounded-lg transition-all flex items-center justify-center gap-2">
+                    <span x-show="!loading"><i class="fa-solid fa-layer-group"></i> SCAN GEOLOGY</span>
+                    <span x-show="loading"><i class="fa-solid fa-circle-notch fa-spin"></i> Drilling...</span>
+                </button>
+            </div>
+            <!-- RIGHT: GEOLOGY RESULTS -->
+            <div class="lg:col-span-7 space-y-4">
+                <div x-show="!result" class="flex flex-col items-center justify-center border-2 border-dashed border-white/10 rounded-xl text-slate-500 py-20">
+                    <i class="fa-solid fa-layer-group text-5xl mb-4 opacity-20"></i>
+                    <p class="font-mono text-xs uppercase">Scan stack to reveal voltage mismatches</p>
+                </div>
+                <div x-show="result" x-transition class="space-y-4">
+                    <div class="p-5 rounded-xl border-2" :class="result?.verdictColor?.includes('green') ? 'border-green-500/50 bg-green-900/10' : result?.verdictColor?.includes('red') ? 'border-red-500/50 bg-red-900/10' : 'border-yellow-500/50 bg-yellow-900/10'">
+                        <p class="text-[10px] text-slate-400 uppercase mb-1">Verdict</p>
+                        <h3 class="text-2xl font-bold font-mono" :class="result?.verdictColor" x-text="result?.verdict"></h3>
+                        <p class="text-sm text-slate-400 mt-1" x-text="'Total request latency: ' + result?.totalLatency + 'ms across ' + (result?.hops?.length || 0) + ' hops'"></p>
+                    </div>
+                    <div class="grid grid-cols-3 gap-3">
+                        <div class="bg-white/5 border border-white/10 p-4 rounded-xl text-center">
+                            <p class="text-[10px] text-slate-500 uppercase">Latency</p>
+                            <h3 class="text-3xl font-bold font-mono text-white" x-text="result?.totalLatency + 'ms'"></h3>
+                            <p class="text-slate-500 text-xs">target &lt;100ms</p>
+                        </div>
+                        <div class="bg-white/5 border border-white/10 p-4 rounded-xl text-center">
+                            <p class="text-[10px] text-slate-500 uppercase">Avg Layer Age</p>
+                            <h3 class="text-3xl font-bold font-mono text-orange-400" x-text="result?.avgAge + 'y'"></h3>
+                        </div>
+                        <div class="bg-white/5 border border-white/10 p-4 rounded-xl text-center">
+                            <p class="text-[10px] text-slate-500 uppercase">Avg Rung</p>
+                            <h3 class="text-3xl font-bold font-mono text-amber-400" x-text="result?.avgRung"></h3>
+                            <p class="text-slate-500 text-xs">/5</p>
+                        </div>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                        <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-3">Hop Latency vs Cloud-Native Target</h4>
+                        <canvas id="geologyRadar"></canvas>
+                    </div>
+                    <div class="bg-red-900/10 border border-red-500/30 p-4 rounded-xl">
+                        <h4 class="font-mono text-[10px] text-red-400 uppercase mb-2 font-bold">Anti-Corruption Layer Placement</h4>
+                        <p class="text-sm text-slate-300" x-text="result?.aclPlacement"></p>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                        <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-3">5-Rung Modernization Roadmap</h4>
+                        <template x-for="(r, i) in result?.roadmap || []" :key="i">
+                            <div class="flex items-start gap-3 py-2 border-b border-white/5 last:border-0">
+                                <div class="shrink-0 w-8 h-8 rounded-full bg-amber-500/10 border border-amber-500/30 flex items-center justify-center">
+                                    <span class="text-amber-400 font-mono text-xs font-bold" x-text="r.rung"></span>
+                                </div>
+                                <div class="flex-1">
+                                    <span class="text-white text-sm font-bold" x-text="r.layer"></span>
+                                    <span class="ml-2 text-[10px] px-2 py-0.5 rounded bg-amber-500/10 text-amber-400" x-text="r.rungName"></span>
+                                    <p class="text-[11px] text-slate-400 mt-0.5" x-text="r.action"></p>
+                                    <p class="text-[10px] text-slate-500" x-text="'Voltage: ' + r.voltage + ' • Age: ' + r.age + 'yr'"></p>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                    <div class="bg-white/[0.03] border border-white/10 p-5 rounded-xl">
+                        <h3 class="font-mono text-white text-xs font-bold mb-3 flex items-center gap-2"><i class="fa-solid fa-robot text-blue-400"></i> AI ANALYSIS</h3>
+                        <div class="font-mono text-xs text-slate-300 bg-black/40 p-4 rounded border border-white/10 mb-3 max-h-32 overflow-hidden relative">
+                            <div class="absolute inset-0 bg-gradient-to-b from-transparent to-black/90 pointer-events-none"></div>
+                            <pre class="whitespace-pre-wrap font-sans leading-relaxed" x-text="generatePrompt()"></pre>
+                        </div>
+                        <button @click="copyPrompt()" class="w-full border border-blue-500 text-blue-400 hover:bg-blue-500 hover:text-white font-bold py-2.5 rounded text-xs transition-all flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> COPY AI PROMPT
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+<!-- Restored: hidden-spread (forge) -->
+
+<div x-show="currentTab === 'hiddenspread'" x-data="hiddenSpreadComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+    <div class="max-w-6xl mx-auto">
+        <div class="text-center mb-8">
+            <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-magnifying-glass-dollar mr-2 text-rose-400"></i>Hidden Spread Hunter</h2>
+            <p class="text-slate-400 text-xs md:text-sm max-w-2xl mx-auto">Find your bank's "Wise moments" — products that depend on customer ignorance — before Stripe, Wise, or Robinhood do.</p>
+        </div>
+        <div class="grid lg:grid-cols-12 gap-6">
+            <!-- LEFT: PRODUCT INPUT -->
+            <div class="lg:col-span-5 space-y-4">
+                <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                    <h3 class="font-mono text-[10px] text-slate-500 uppercase mb-4 font-bold border-b border-white/10 pb-2">Product Lines</h3>
+                    <template x-for="(p, i) in products" :key="i">
+                        <div class="bg-white/5 border border-white/10 p-3 rounded-lg mb-2 relative group">
+                            <button @click="removeProduct(i)" class="absolute top-2 right-2 text-slate-600 hover:text-red-400 opacity-0 group-hover:opacity-100 text-xs"><i class="fa-solid fa-xmark"></i></button>
+                            <input type="text" x-model="p.name" class="bg-transparent border-b border-white/10 text-white text-sm w-full mb-2 focus:outline-none focus:border-rose-400" placeholder="Product name">
+                            <input type="text" x-model="p.marginSource" class="bg-transparent border-b border-white/10 text-slate-400 text-[11px] w-full mb-3 focus:outline-none focus:border-rose-400" placeholder="Margin source (e.g. hidden FX rate)">
+                            <div class="mb-2">
+                                <div class="flex justify-between text-xs mb-1"><span class="text-slate-400">Annual Revenue ($M)</span><span class="text-white font-bold font-mono" x-text="'$' + p.revenue + 'M'"></span></div>
+                                <input type="range" x-model.number="p.revenue" min="0" max="500" step="5" class="w-full accent-rose-400">
+                            </div>
+                            <div class="mb-2">
+                                <div class="flex justify-between text-xs mb-1"><span class="text-slate-400">Opacity (1=disclosed, 5=hidden)</span><span class="text-white font-bold font-mono" x-text="p.opacity + '/5'"></span></div>
+                                <input type="range" x-model.number="p.opacity" min="1" max="5" class="w-full accent-orange-400">
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-xs mb-1"><span class="text-slate-400">Customer Frustration</span><span class="text-white font-bold font-mono" x-text="p.frustration + '/10'"></span></div>
+                                <input type="range" x-model.number="p.frustration" min="1" max="10" class="w-full accent-red-400">
+                            </div>
+                        </div>
+                    </template>
+                    <button @click="addProduct()" x-show="products.length < 8" class="w-full border border-dashed border-white/15 text-slate-500 hover:text-white py-2 rounded-lg text-xs mt-2">+ Add Product</button>
+                </div>
+                <button @click="calculate()" class="w-full bg-rose-600 hover:bg-rose-500 text-white font-bold py-3 rounded-lg transition-all flex items-center justify-center gap-2">
+                    <span x-show="!loading"><i class="fa-solid fa-magnifying-glass-dollar"></i> HUNT HIDDEN SPREADS</span>
+                    <span x-show="loading"><i class="fa-solid fa-circle-notch fa-spin"></i> Auditing...</span>
+                </button>
+                <div x-show="history && history.length > 1" class="bg-white/5 border border-white/10 p-4 rounded-xl">
+                    <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-2">History</h4>
+                    <template x-for="(h, i) in history.slice(-3)" :key="i">
+                        <div class="flex justify-between text-xs text-slate-400 mb-1">
+                            <span x-text="h.date"></span>
+                            <span class="font-mono text-white" x-text="(h.data.totalAsymmetry || 0) + '/100'"></span>
+                        </div>
+                    </template>
+                </div>
+            </div>
+            <!-- RIGHT: AUDIT RESULTS -->
+            <div class="lg:col-span-7 space-y-4">
+                <div x-show="!result" class="flex flex-col items-center justify-center border-2 border-dashed border-white/10 rounded-xl text-slate-500 py-20">
+                    <i class="fa-solid fa-magnifying-glass-dollar text-5xl mb-4 opacity-20"></i>
+                    <p class="font-mono text-xs uppercase">Run audit to find your hidden margins</p>
+                </div>
+                <div x-show="result" x-transition class="space-y-4">
+                    <div class="p-5 rounded-xl border-2" :class="result?.verdictColor?.includes('green') ? 'border-green-500/50 bg-green-900/10' : result?.verdictColor?.includes('red') ? 'border-red-500/50 bg-red-900/10' : 'border-yellow-500/50 bg-yellow-900/10'">
+                        <p class="text-[10px] text-slate-400 uppercase mb-1">Verdict</p>
+                        <h3 class="text-2xl font-bold font-mono" :class="result?.verdictColor" x-text="result?.verdict"></h3>
+                        <p class="text-sm text-slate-400 mt-1" x-text="'Total Asymmetry: ' + (result?.totalAsymmetry || 0) + '/100 — ' + (result?.pctAtRisk || 0) + '% of revenue is exposed'"></p>
+                    </div>
+                    <div class="grid grid-cols-3 gap-3">
+                        <div class="bg-white/5 border border-white/10 p-4 rounded-xl text-center">
+                            <p class="text-[10px] text-slate-500 uppercase">Asymmetry</p>
+                            <h3 class="text-3xl font-bold font-mono text-white" x-text="result?.totalAsymmetry"></h3>
+                            <p class="text-slate-500 text-xs">/100</p>
+                        </div>
+                        <div class="bg-white/5 border border-white/10 p-4 rounded-xl text-center">
+                            <p class="text-[10px] text-slate-500 uppercase">Revenue at Risk</p>
+                            <h3 class="text-3xl font-bold font-mono text-orange-400" x-text="'$' + (result?.totalAtRisk || 0) + 'M'"></h3>
+                            <p class="text-slate-500 text-xs" x-text="'of $' + (result?.totalRevenue || 0) + 'M'"></p>
+                        </div>
+                        <div class="bg-white/5 border border-white/10 p-4 rounded-xl text-center">
+                            <p class="text-[10px] text-slate-500 uppercase">Most Exposed</p>
+                            <h3 class="text-base font-bold font-mono text-red-400 mt-1" x-text="result?.mostExposed?.name"></h3>
+                            <p class="text-[10px] text-slate-500" x-text="'~' + (result?.mostExposed?.etaMonths || 0) + 'mo to attack'"></p>
+                        </div>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                        <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-3">Asymmetry Heatmap (vs Transparency Threshold)</h4>
+                        <canvas id="hiddenSpreadRadar"></canvas>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                        <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-3">Self-Cannibalize Priority List</h4>
+                        <template x-for="(p, i) in result?.ranked || []" :key="i">
+                            <div class="flex items-center justify-between py-2 border-b border-white/5 last:border-0">
+                                <div class="flex-1">
+                                    <span class="text-white text-sm font-bold" x-text="p.name"></span>
+                                    <span class="ml-2 text-[10px] px-2 py-0.5 rounded-full bg-white/5" :class="p.ripenessColor" x-text="p.ripeness"></span>
+                                    <p class="text-[10px] text-slate-500 mt-0.5" x-text="'Likely attacker: ' + p.attacker.name + ' • ' + p.attacker.evidence"></p>
+                                </div>
+                                <div class="text-right ml-3">
+                                    <span class="text-xs text-slate-400">$<span class="text-white font-mono font-bold" x-text="p.revenueAtRisk"></span>M</span>
+                                    <p class="text-[10px] text-slate-500" x-text="p.etaMonths + 'mo'"></p>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                    <div class="bg-white/[0.03] border border-white/10 p-5 rounded-xl">
+                        <h3 class="font-mono text-white text-xs font-bold mb-3 flex items-center gap-2"><i class="fa-solid fa-robot text-blue-400"></i> AI ANALYSIS</h3>
+                        <div class="font-mono text-xs text-slate-300 bg-black/40 p-4 rounded border border-white/10 mb-3 max-h-32 overflow-hidden relative">
+                            <div class="absolute inset-0 bg-gradient-to-b from-transparent to-black/90 pointer-events-none"></div>
+                            <pre class="whitespace-pre-wrap font-sans leading-relaxed" x-text="generatePrompt()"></pre>
+                        </div>
+                        <button @click="copyPrompt()" class="w-full border border-blue-500 text-blue-400 hover:bg-blue-500 hover:text-white font-bold py-2.5 rounded text-xs transition-all flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> COPY AI PROMPT
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+<!-- Restored: invisibility-map (radar) -->
+
+<div x-show="currentTab === 'invismap'" x-data="invisibilityMapComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+    <div class="max-w-6xl mx-auto">
+        <div class="text-center mb-8">
+            <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-eye-slash mr-2 text-indigo-400"></i>Selective Invisibility Map</h2>
+            <p class="text-slate-400 text-xs md:text-sm max-w-2xl mx-auto">Be invisible in transactions, visible in advice. Map products on the Ch.10 paradox; calibrate Trust Premium against Apple, Wise, Tesla.</p>
+        </div>
+        <div class="grid lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-5 space-y-4">
+                <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                    <h3 class="font-mono text-[10px] text-slate-500 uppercase mb-3 font-bold border-b border-white/10 pb-2">Product Portfolio</h3>
+                    <template x-for="(p, i) in products" :key="i">
+                        <div class="bg-white/5 border border-white/10 p-3 rounded-lg mb-2 relative group">
+                            <button @click="removeProduct(i)" class="absolute top-2 right-2 text-slate-600 hover:text-red-400 opacity-0 group-hover:opacity-100 text-xs"><i class="fa-solid fa-xmark"></i></button>
+                            <input type="text" x-model="p.name" class="bg-transparent border-b border-white/10 text-white text-sm w-full mb-2 focus:outline-none focus:border-indigo-400" placeholder="Product">
+                            <div class="grid grid-cols-2 gap-2 mb-2">
+                                <select x-model="p.serviceType" class="bg-black/30 border border-white/10 text-white w-full p-1 rounded text-[11px]">
+                                    <option value="transaction">Transaction</option>
+                                    <option value="advisory">Advisory</option>
+                                </select>
+                                <select x-model="p.currentVisibility" class="bg-black/30 border border-white/10 text-white w-full p-1 rounded text-[11px]">
+                                    <option value="visible">Visible (in our app)</option>
+                                    <option value="invisible">Invisible (embedded)</option>
+                                </select>
+                            </div>
+                            <div class="mb-1">
+                                <div class="flex justify-between text-[10px]"><span class="text-slate-400">Trust Impact</span><span class="text-white font-mono" x-text="p.trustImpact + '/10'"></span></div>
+                                <input type="range" x-model.number="p.trustImpact" min="1" max="10" class="w-full accent-indigo-400">
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-[10px]"><span class="text-slate-400">Embedded Risk</span><span class="text-white font-mono" x-text="p.embeddedRisk + '/10'"></span></div>
+                                <input type="range" x-model.number="p.embeddedRisk" min="1" max="10" class="w-full accent-rose-400">
+                            </div>
+                        </div>
+                    </template>
+                    <button @click="addProduct()" x-show="products.length < 10" class="w-full border border-dashed border-white/15 text-slate-500 hover:text-white py-2 rounded-lg text-xs mt-2">+ Add Product</button>
+                </div>
+                <button @click="calculate()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 rounded-lg transition-all flex items-center justify-center gap-2">
+                    <span x-show="!loading"><i class="fa-solid fa-eye-slash"></i> MAP INVISIBILITY</span>
+                    <span x-show="loading"><i class="fa-solid fa-circle-notch fa-spin"></i> Mapping...</span>
+                </button>
+            </div>
+            <div class="lg:col-span-7 space-y-4">
+                <div x-show="!result" class="flex flex-col items-center justify-center border-2 border-dashed border-white/10 rounded-xl text-slate-500 py-20">
+                    <i class="fa-solid fa-eye-slash text-5xl mb-4 opacity-20"></i>
+                    <p class="font-mono text-xs uppercase">Run map to expose visibility leaks</p>
+                </div>
+                <div x-show="result" x-transition class="space-y-4">
+                    <div class="p-5 rounded-xl border-2" :class="result?.verdictColor?.includes('green') ? 'border-green-500/50 bg-green-900/10' : result?.verdictColor?.includes('red') ? 'border-red-500/50 bg-red-900/10' : 'border-yellow-500/50 bg-yellow-900/10'">
+                        <p class="text-[10px] text-slate-400 uppercase mb-1">Trust Premium</p>
+                        <h3 class="text-4xl font-bold font-mono text-white" x-text="result?.trustPremium + '/100'"></h3>
+                        <p class="text-lg font-bold font-mono mt-1" :class="result?.verdictColor" x-text="result?.verdict"></p>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                        <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-3">Trust Impact vs Alignment Target</h4>
+                        <canvas id="invisRadar"></canvas>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-white/5 border border-white/10 p-3 rounded-lg">
+                            <p class="text-[10px] text-slate-500 uppercase mb-1">Quadrant Distribution</p>
+                            <div class="text-[11px] text-slate-300 space-y-0.5">
+                                <div>Visible-Transaction: <span class="text-orange-400 font-mono" x-text="result?.quadrants?.['Visible-Transaction']"></span></div>
+                                <div>Invisible-Transaction: <span class="text-green-400 font-mono" x-text="result?.quadrants?.['Invisible-Transaction']"></span></div>
+                                <div>Visible-Advisory: <span class="text-green-400 font-mono" x-text="result?.quadrants?.['Visible-Advisory']"></span></div>
+                                <div>Invisible-Advisory: <span class="text-orange-400 font-mono" x-text="result?.quadrants?.['Invisible-Advisory']"></span></div>
+                            </div>
+                        </div>
+                        <div class="bg-white/5 border border-white/10 p-3 rounded-lg">
+                            <p class="text-[10px] text-slate-500 uppercase mb-1">Trust Premium Benchmarks</p>
+                            <div class="text-[11px] text-slate-300 space-y-0.5">
+                                <template x-for="(v, k) in result?.benchmarks || {}" :key="k">
+                                    <div><span x-text="k"></span>: <span class="text-white font-mono" x-text="v"></span></div>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                        <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-3">Per-Product Action</h4>
+                        <template x-for="p in result?.mapped || []" :key="p.name">
+                            <div class="flex items-start justify-between py-2 border-b border-white/5 last:border-0">
+                                <div class="flex-1">
+                                    <span class="text-white text-sm font-bold" x-text="p.name"></span>
+                                    <span class="text-[10px] px-1.5 py-0.5 rounded ml-2" :class="p.aligned ? 'bg-green-500/15 text-green-400' : 'bg-orange-500/15 text-orange-400'" x-text="p.aligned ? 'ALIGNED' : 'MISALIGNED'"></span>
+                                    <p class="text-[10px] text-slate-500 mt-0.5" x-text="p.action"></p>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                    <div class="bg-white/[0.03] border border-white/10 p-5 rounded-xl">
+                        <h3 class="font-mono text-white text-xs font-bold mb-3 flex items-center gap-2"><i class="fa-solid fa-robot text-blue-400"></i> AI ANALYSIS</h3>
+                        <div class="font-mono text-xs text-slate-300 bg-black/40 p-4 rounded border border-white/10 mb-3 max-h-32 overflow-hidden relative">
+                            <div class="absolute inset-0 bg-gradient-to-b from-transparent to-black/90 pointer-events-none"></div>
+                            <pre class="whitespace-pre-wrap font-sans leading-relaxed" x-text="generatePrompt()"></pre>
+                        </div>
+                        <button @click="copyPrompt()" class="w-full border border-blue-500 text-blue-400 hover:bg-blue-500 hover:text-white font-bold py-2.5 rounded text-xs transition-all flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> COPY AI PROMPT
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+<!-- Restored: lab-audit (radar) -->
+
+<div x-show="currentTab === 'labaudit'" x-data="labAuditComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+    <div class="max-w-6xl mx-auto">
+        <div class="text-center mb-8">
+            <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-flask mr-2 text-purple-400"></i>Innovator's Dilemma Lab Audit</h2>
+            <p class="text-slate-400 text-xs md:text-sm max-w-2xl mx-auto">Diagnose Organ Rejection probability (Ch.3). Benchmark vs Tikkie / QuickBiz / Marcus.</p>
+        </div>
+        <div class="grid lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-5 space-y-4">
+                <div class="bg-white/5 border border-white/10 p-5 rounded-xl space-y-3">
+                    <div>
+                        <label class="text-[10px] text-slate-400 block mb-0.5">Reporting line</label>
+                        <select x-model="lab.reportingLine" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs">
+                            <template x-for="o in rl_options" :key="o.id"><option :value="o.id" x-text="o.label"></option></template>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[10px] text-slate-400 block mb-0.5">Primary KPI</label>
+                        <select x-model="lab.primaryKpi" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs">
+                            <template x-for="o in kpi_options" :key="o.id"><option :value="o.id" x-text="o.label"></option></template>
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="text-[10px] text-slate-400 block mb-0.5">% Reaching Core</label>
+                            <input type="number" x-model.number="lab.integrationRatePct" min="0" max="100" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs">
+                        </div>
+                        <div>
+                            <label class="text-[10px] text-slate-400 block mb-0.5">Time to prod (months)</label>
+                            <input type="number" x-model.number="lab.avgTimeToProdMonths" min="1" max="36" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs">
+                        </div>
+                        <div>
+                            <label class="text-[10px] text-slate-400 block mb-0.5">Years running</label>
+                            <input type="number" x-model.number="lab.yearsRunning" min="1" max="20" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs">
+                        </div>
+                        <div>
+                            <label class="text-[10px] text-slate-400 block mb-0.5">Prototypes shipped</label>
+                            <input type="number" x-model.number="lab.prototypesShipped" min="0" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs">
+                        </div>
+                        <div>
+                            <label class="text-[10px] text-slate-400 block mb-0.5">In Core (count)</label>
+                            <input type="number" x-model.number="lab.prototypesInCore" min="0" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs">
+                        </div>
+                    </div>
+                    <div class="space-y-2 text-[11px]">
+                        <label class="flex items-center gap-2"><input type="checkbox" x-model="lab.sharedTeamWithCore" class="accent-purple-400"> Shared team with Core product squads</label>
+                        <label class="flex items-center gap-2"><input type="checkbox" x-model="lab.corePoApproved" class="accent-purple-400"> Core Product Owner approved scope upfront</label>
+                        <label class="flex items-center gap-2"><input type="checkbox" x-model="lab.governanceWaiverActive" class="accent-purple-400"> Active governance waiver (sandbox)</label>
+                    </div>
+                </div>
+                <button @click="calculate()" class="w-full bg-purple-600 hover:bg-purple-500 text-white font-bold py-3 rounded-lg flex items-center justify-center gap-2">
+                    <span x-show="!loading"><i class="fa-solid fa-flask"></i> AUDIT LAB</span>
+                    <span x-show="loading"><i class="fa-solid fa-circle-notch fa-spin"></i> Auditing...</span>
+                </button>
+            </div>
+            <div class="lg:col-span-7 space-y-4">
+                <div x-show="!result" class="flex flex-col items-center justify-center border-2 border-dashed border-white/10 rounded-xl text-slate-500 py-20">
+                    <i class="fa-solid fa-flask text-5xl mb-4 opacity-20"></i>
+                    <p class="font-mono text-xs uppercase">Configure lab to diagnose Organ Rejection</p>
+                </div>
+                <div x-show="result" x-transition class="space-y-4">
+                    <div class="p-5 rounded-xl border-2" :class="result?.verdictColor?.includes('green') ? 'border-green-500/50 bg-green-900/10' : result?.verdictColor?.includes('red') ? 'border-red-500/50 bg-red-900/10' : 'border-yellow-500/50 bg-yellow-900/10'">
+                        <p class="text-[10px] text-slate-400 uppercase mb-1">Verdict</p>
+                        <h3 class="text-2xl font-bold font-mono" :class="result?.verdictColor" x-text="result?.verdict"></h3>
+                        <p class="text-sm text-slate-400 mt-1" x-text="'Organ Rejection Probability: ' + result?.organRejectionProb + '%'"></p>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                        <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-3">Lab Health vs Tikkie-Grade</h4>
+                        <canvas id="labAuditRadar"></canvas>
+                    </div>
+                    <div x-show="result?.issues?.length > 0" class="bg-red-900/10 border border-red-500/30 rounded-xl p-4">
+                        <h4 class="font-mono text-[10px] text-red-400 uppercase mb-1 font-bold">Issues</h4>
+                        <ul class="text-[11px] text-slate-300 space-y-0.5">
+                            <template x-for="issue in result?.issues || []" :key="issue"><li>• <span x-text="issue"></span></li></template>
+                        </ul>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                        <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-2 border-b border-white/10 pb-2">Reorg Recommendation</h4>
+                        <div class="space-y-1 text-[11px]">
+                            <p><span class="text-slate-400">Reporting line:</span> <span class="text-white" x-text="result?.reorg?.newReportingLine"></span></p>
+                            <p><span class="text-slate-400">New KPI:</span> <span class="text-white" x-text="result?.reorg?.newKpi"></span></p>
+                            <p><span class="text-slate-400">Target integration:</span> <span class="text-white" x-text="result?.reorg?.targetIntegrationRate"></span></p>
+                            <p><span class="text-slate-400">Required action:</span> <span class="text-white" x-text="result?.reorg?.requiredAction"></span></p>
+                        </div>
+                    </div>
+                    <div class="bg-white/[0.03] border border-white/10 p-5 rounded-xl">
+                        <h3 class="font-mono text-white text-xs font-bold mb-3 flex items-center gap-2"><i class="fa-solid fa-robot text-blue-400"></i> AI ANALYSIS</h3>
+                        <div class="font-mono text-xs text-slate-300 bg-black/40 p-4 rounded border border-white/10 mb-3 max-h-32 overflow-hidden relative">
+                            <div class="absolute inset-0 bg-gradient-to-b from-transparent to-black/90 pointer-events-none"></div>
+                            <pre class="whitespace-pre-wrap font-sans leading-relaxed" x-text="generatePrompt()"></pre>
+                        </div>
+                        <button @click="copyPrompt()" class="w-full border border-blue-500 text-blue-400 hover:bg-blue-500 hover:text-white font-bold py-2.5 rounded text-xs"><i class="fa-solid fa-wand-magic-sparkles"></i> COPY LAB AUDIT</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+<!-- Restored: lighthouse-console (sims) -->
+
+<div x-show="currentTab === 'lighthouseconsole'" x-data="lighthouseConsoleComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+    <div class="max-w-5xl mx-auto">
+        <!-- INTRO -->
+        <div x-show="!active && !gameOver" class="text-center">
+            <div class="text-6xl mb-4 text-yellow-400"><i class="fa-solid fa-tower-observation"></i></div>
+            <h2 class="font-mono text-2xl md:text-4xl font-bold text-white mb-3">90-Day Lighthouse Console</h2>
+            <p class="text-slate-400 text-sm max-w-2xl mx-auto mb-2">Live operating cockpit for your Lighthouse pilot. 12 weekly events. Stochastic blockers. Five Bubble Shields to spend.</p>
+            <p class="text-slate-500 text-xs max-w-2xl mx-auto mb-8">Anchored to Ch.7 (Lighthouse + Goldilocks + Bubble + 12-Week Roadmap) and Ch.9 (Demo Day, 3min40sec live transaction).</p>
+            <div class="grid md:grid-cols-3 gap-3 mb-8 text-left max-w-3xl mx-auto">
+                <div class="bg-white/5 border border-white/10 rounded-xl p-4">
+                    <div class="text-yellow-400 text-2xl mb-2"><i class="fa-solid fa-shield-halved"></i></div>
+                    <h3 class="text-white font-bold text-sm mb-1">5 Bubble Shields</h3>
+                    <p class="text-slate-400 text-xs">Governance waivers. Spend wisely on antibody attacks.</p>
+                </div>
+                <div class="bg-white/5 border border-white/10 rounded-xl p-4">
+                    <div class="text-orange-400 text-2xl mb-2"><i class="fa-solid fa-scissors"></i></div>
+                    <h3 class="text-white font-bold text-sm mb-1">Anti-Scope Discipline</h3>
+                    <p class="text-slate-400 text-xs">Cut features ruthlessly to hit Day 90.</p>
+                </div>
+                <div class="bg-white/5 border border-white/10 rounded-xl p-4">
+                    <div class="text-green-400 text-2xl mb-2"><i class="fa-solid fa-circle-play"></i></div>
+                    <h3 class="text-white font-bold text-sm mb-1">Live Demo Day</h3>
+                    <p class="text-slate-400 text-xs">3min40sec timed Q&A with CRO, CFO, Chairman.</p>
+                </div>
+            </div>
+            <button @click="start()" class="bg-yellow-600 hover:bg-yellow-500 text-white font-bold py-3 px-8 rounded-lg transition-all text-sm">
+                <i class="fa-solid fa-play mr-2"></i> START 90-DAY PILOT
+            </button>
+        </div>
+
+        <!-- ACTIVE GAME -->
+        <div x-show="active && !gameOver && !inDemo" class="space-y-4">
+            <!-- HUD -->
+            <div class="bg-white/5 border border-white/10 rounded-xl p-4">
+                <div class="flex items-center justify-between mb-3">
+                    <div>
+                        <span class="text-[10px] text-slate-500 uppercase font-mono">Week</span>
+                        <span class="text-2xl font-mono font-bold text-yellow-400 ml-2" x-text="currentWeek + ' / ' + maxWeeks"></span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-[10px] text-slate-500 uppercase font-mono">Bubble Shields</span>
+                        <template x-for="i in 5" :key="i">
+                            <i class="fa-solid fa-shield-halved" :class="i <= bubbleShields ? 'text-yellow-400' : 'text-slate-700'"></i>
+                        </template>
+                    </div>
+                </div>
+                <div class="grid grid-cols-4 gap-2 text-center">
+                    <div class="bg-white/5 rounded-lg p-2">
+                        <p class="text-[9px] text-slate-500 uppercase">Scope</p>
+                        <p class="text-lg font-mono font-bold text-blue-400" x-text="metrics.scope"></p>
+                    </div>
+                    <div class="bg-white/5 rounded-lg p-2">
+                        <p class="text-[9px] text-slate-500 uppercase">Morale</p>
+                        <p class="text-lg font-mono font-bold text-green-400" x-text="metrics.morale"></p>
+                    </div>
+                    <div class="bg-white/5 rounded-lg p-2">
+                        <p class="text-[9px] text-slate-500 uppercase">Trust</p>
+                        <p class="text-lg font-mono font-bold text-purple-400" x-text="metrics.stakeholderTrust"></p>
+                    </div>
+                    <div class="bg-white/5 rounded-lg p-2">
+                        <p class="text-[9px] text-slate-500 uppercase">Tech Debt</p>
+                        <p class="text-lg font-mono font-bold text-red-400" x-text="metrics.techDebt"></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- EVENT CARD -->
+            <div x-show="currentEvent" class="bg-white/5 border border-yellow-500/30 rounded-xl p-6">
+                <div class="text-[10px] text-yellow-400 font-mono uppercase mb-2" x-text="'Week ' + currentWeek + ' — ' + currentEvent?.title"></div>
+                <p class="text-slate-200 text-sm mb-5" x-text="currentEvent?.situation"></p>
+                <div class="space-y-2">
+                    <template x-for="(opt, i) in currentEvent?.options || []" :key="i">
+                        <button @click="choose(opt)" class="w-full text-left bg-white/5 hover:bg-white/10 border border-white/10 hover:border-yellow-400 rounded-lg p-3 transition-all">
+                            <div class="flex items-center justify-between">
+                                <span class="text-white text-sm font-bold" x-text="opt.label"></span>
+                                <span x-show="opt.usesShield" class="text-[10px] text-yellow-400 bg-yellow-500/10 px-2 py-0.5 rounded border border-yellow-500/30"><i class="fa-solid fa-shield-halved mr-1"></i> -1 Shield</span>
+                                <span x-show="opt.antiScope" class="text-[10px] text-orange-400 bg-orange-500/10 px-2 py-0.5 rounded border border-orange-500/30"><i class="fa-solid fa-scissors mr-1"></i> Anti-Scope</span>
+                            </div>
+                        </button>
+                    </template>
+                </div>
+            </div>
+
+            <!-- LOG -->
+            <div x-show="log.length > 0" class="bg-white/5 border border-white/10 rounded-xl p-4">
+                <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-2 border-b border-white/10 pb-2">Decision Log</h4>
+                <template x-for="(l, i) in log.slice(-3)" :key="i">
+                    <div class="text-[11px] text-slate-400 mb-1">
+                        <span class="text-yellow-400 font-mono" x-text="'W' + l.week"></span>
+                        <span class="text-white" x-text="' ' + l.choice"></span>
+                        <span class="text-slate-500 italic block ml-6" x-text="l.feedback"></span>
+                    </div>
+                </template>
+            </div>
+        </div>
+
+        <!-- DEMO DAY -->
+        <div x-show="inDemo" class="space-y-4">
+            <div class="bg-red-900/20 border-2 border-red-500/50 rounded-xl p-6">
+                <div class="flex items-center justify-between mb-3">
+                    <div>
+                        <p class="text-[10px] text-red-400 font-mono uppercase">DEMO DAY</p>
+                        <h3 class="text-2xl font-bold text-white">Boardroom Q&A</h3>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-[10px] text-slate-500 uppercase font-mono">Time</p>
+                        <p class="text-3xl font-mono font-bold" :class="demoTimer < 60 ? 'text-red-400 animate-pulse' : 'text-white'" x-text="demoTimerDisplay"></p>
+                    </div>
+                </div>
+                <p class="text-slate-300 text-sm" x-text="'Question ' + (demoQuestionIdx + 1) + ' of ' + demoQuestions.length"></p>
+            </div>
+            <div x-show="currentDemoQuestion" class="bg-white/5 border border-white/10 rounded-xl p-6">
+                <p class="text-[10px] text-slate-500 uppercase mb-1" x-text="'Asked by ' + currentDemoQuestion?.label"></p>
+                <p class="text-white text-lg mb-4 font-bold" x-text="'“' + currentDemoQuestion?.q + '”'"></p>
+                <textarea x-ref="demoAnswer" rows="3" placeholder="Type Tariq's answer..." class="bg-black/30 border border-white/10 text-white w-full p-3 rounded text-sm focus:outline-none focus:border-red-400"></textarea>
+                <button @click="submitDemoAnswer($refs.demoAnswer.value); $refs.demoAnswer.value = ''" class="mt-3 bg-red-600 hover:bg-red-500 text-white font-bold py-2 px-6 rounded transition-all text-sm">
+                    <i class="fa-solid fa-paper-plane mr-2"></i>SUBMIT ANSWER
+                </button>
+            </div>
+        </div>
+
+        <!-- OUTCOME -->
+        <div x-show="gameOver && outcome" class="space-y-4">
+            <div class="text-center mb-4">
+                <h2 class="font-mono text-2xl md:text-3xl font-bold text-white mb-1">90-DAY VERDICT</h2>
+            </div>
+            <div class="p-6 rounded-xl border-2 text-center" :class="outcome?.verdictColor?.includes('green') ? 'border-green-500/50 bg-green-900/10' : outcome?.verdictColor?.includes('red') ? 'border-red-500/50 bg-red-900/10' : 'border-yellow-500/50 bg-yellow-900/10'">
+                <p class="text-[10px] text-slate-400 uppercase mb-1">Final Score</p>
+                <h3 class="text-5xl font-bold font-mono text-white mb-2" x-text="outcome?.finalScore + '/100'"></h3>
+                <p class="text-xl font-bold font-mono mb-2" :class="outcome?.verdictColor" x-text="outcome?.verdict"></p>
+                <p class="text-sm text-slate-400 max-w-xl mx-auto" x-text="outcome?.verdictDetail"></p>
+            </div>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div class="bg-white/5 border border-white/10 p-3 rounded-lg text-center">
+                    <p class="text-[9px] text-slate-500 uppercase">Anti-Scope Cuts</p>
+                    <p class="text-2xl font-mono font-bold text-orange-400" x-text="outcome?.antiScopeCuts"></p>
+                </div>
+                <div class="bg-white/5 border border-white/10 p-3 rounded-lg text-center">
+                    <p class="text-[9px] text-slate-500 uppercase">Shields Left</p>
+                    <p class="text-2xl font-mono font-bold text-yellow-400" x-text="outcome?.shieldsLeft + '/5'"></p>
+                </div>
+                <div class="bg-white/5 border border-white/10 p-3 rounded-lg text-center">
+                    <p class="text-[9px] text-slate-500 uppercase">Demo Bonus</p>
+                    <p class="text-2xl font-mono font-bold text-purple-400" x-text="outcome?.demoBonus"></p>
+                </div>
+                <div class="bg-white/5 border border-white/10 p-3 rounded-lg text-center">
+                    <p class="text-[9px] text-slate-500 uppercase">Time Bonus</p>
+                    <p class="text-2xl font-mono font-bold text-cyan-400" x-text="outcome?.timeBonus"></p>
+                </div>
+            </div>
+            <div class="bg-white/5 border border-white/10 rounded-xl p-4">
+                <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-2 border-b border-white/10 pb-2">State Gates</h4>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-[11px]">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid" :class="outcome?.stateFlags?.walkingSkeleton ? 'fa-circle-check text-green-400' : 'fa-circle-xmark text-red-400'"></i>
+                        <span class="text-slate-300">Walking Skeleton</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid" :class="outcome?.stateFlags?.mvpReady ? 'fa-circle-check text-green-400' : 'fa-circle-xmark text-red-400'"></i>
+                        <span class="text-slate-300">MVP Ready</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid" :class="outcome?.stateFlags?.internalAlpha ? 'fa-circle-check text-green-400' : 'fa-circle-xmark text-red-400'"></i>
+                        <span class="text-slate-300">Internal Alpha</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid" :class="outcome?.stateFlags?.demoReady ? 'fa-circle-check text-green-400' : 'fa-circle-xmark text-red-400'"></i>
+                        <span class="text-slate-300">Demo Ready</span>
+                    </div>
+                </div>
+            </div>
+            <div x-show="outcome?.demoAnswers?.length > 0" class="bg-white/5 border border-white/10 rounded-xl p-4">
+                <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-2 border-b border-white/10 pb-2">Demo Day Q&A</h4>
+                <template x-for="(a, i) in outcome?.demoAnswers || []" :key="i">
+                    <div class="mb-3 pb-3 border-b border-white/5 last:border-0">
+                        <p class="text-[10px] text-slate-500" x-text="a.asker + ': ' + a.q"></p>
+                        <p class="text-[11px] text-slate-300 italic mt-0.5" x-text="'“' + a.answer + '”'"></p>
+                        <p class="text-[10px] text-slate-500 mt-0.5">Score: <span class="text-white font-mono font-bold" x-text="a.score + '/100'"></span> (<span x-text="a.hits"></span> key concept hits)</p>
+                    </div>
+                </template>
+            </div>
+            <div class="bg-white/[0.03] border border-yellow-500/30 p-5 rounded-xl">
+                <h3 class="font-mono text-white text-xs font-bold mb-3 flex items-center gap-2"><i class="fa-solid fa-robot text-blue-400"></i> AI PILOT REVIEW</h3>
+                <div class="font-mono text-xs text-slate-300 bg-black/40 p-4 rounded border border-white/10 mb-3 max-h-32 overflow-hidden relative">
+                    <div class="absolute inset-0 bg-gradient-to-b from-transparent to-black/90 pointer-events-none"></div>
+                    <pre class="whitespace-pre-wrap font-sans leading-relaxed" x-text="generatePrompt()"></pre>
+                </div>
+                <button @click="copyPrompt()" class="w-full border border-blue-500 text-blue-400 hover:bg-blue-500 hover:text-white font-bold py-2.5 rounded text-xs transition-all flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> COPY PILOT REVIEW
+                </button>
+            </div>
+            <button @click="reset()" class="block mx-auto mt-6 text-slate-500 hover:text-white text-sm underline"><i class="fa-solid fa-rotate-left mr-2"></i>Run Another Pilot</button>
+        </div>
+    </div>
+</div>
+
+
+
+<!-- Restored: onyx-liquidity (forge) -->
+
+<div x-show="currentTab === 'onyx'" x-data="onyxLiquidityComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+    <div class="max-w-6xl mx-auto">
+        <div class="text-center mb-8">
+            <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-coins mr-2 text-yellow-500"></i>Onyx Tokenization Liquidity</h2>
+            <p class="text-slate-400 text-xs md:text-sm max-w-2xl mx-auto">Quantify trapped overnight capital. Project JPM Onyx-style 24/7 settlement savings (Ch.10 T+2 Problem).</p>
+        </div>
+        <div class="grid lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-5 space-y-4">
+                <div class="bg-white/5 border border-white/10 p-5 rounded-xl space-y-3">
+                    <h3 class="font-mono text-[10px] text-slate-500 uppercase font-bold border-b border-white/10 pb-2">Settlement Profile ($M daily volumes)</h3>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div><label class="text-[10px] text-slate-400">FX Volume ($M)</label><input type="number" x-model.number="portfolio.fxDailyVolume" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs"></div>
+                        <div><label class="text-[10px] text-slate-400">FX Settlement T+N</label><input type="number" x-model.number="portfolio.fxCurrentSettlement" min="0" max="5" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs"></div>
+                        <div><label class="text-[10px] text-slate-400">Securities Vol ($M)</label><input type="number" x-model.number="portfolio.secDailyVolume" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs"></div>
+                        <div><label class="text-[10px] text-slate-400">Securities T+N</label><input type="number" x-model.number="portfolio.secCurrentSettlement" min="0" max="5" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs"></div>
+                        <div><label class="text-[10px] text-slate-400">Repo Vol ($M)</label><input type="number" x-model.number="portfolio.repoDailyVolume" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs"></div>
+                        <div><label class="text-[10px] text-slate-400">Repo T+N</label><input type="number" x-model.number="portfolio.repoCurrentSettlement" min="0" max="5" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs"></div>
+                        <div><label class="text-[10px] text-slate-400">Cross-Border Vol ($M)</label><input type="number" x-model.number="portfolio.crossBorderDailyVolume" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs"></div>
+                        <div><label class="text-[10px] text-slate-400">XBR T+N</label><input type="number" x-model.number="portfolio.crossBorderCurrentSettlement" min="0" max="5" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs"></div>
+                    </div>
+                    <div>
+                        <label class="text-[10px] text-slate-400">Cost of Funds (bp/yr)</label>
+                        <input type="number" x-model.number="portfolio.costOfFundsBp" min="1" max="500" class="bg-black/30 border border-white/10 text-white w-full p-1.5 rounded text-xs">
+                    </div>
+                </div>
+                <button @click="calculate()" class="w-full bg-yellow-600 hover:bg-yellow-500 text-white font-bold py-3 rounded-lg transition-all flex items-center justify-center gap-2">
+                    <span x-show="!loading"><i class="fa-solid fa-coins"></i> CALCULATE LIQUIDITY</span>
+                    <span x-show="loading"><i class="fa-solid fa-circle-notch fa-spin"></i> Computing...</span>
+                </button>
+            </div>
+            <div class="lg:col-span-7 space-y-4">
+                <div x-show="!result" class="flex flex-col items-center justify-center border-2 border-dashed border-white/10 rounded-xl text-slate-500 py-20">
+                    <i class="fa-solid fa-coins text-5xl mb-4 opacity-20"></i>
+                    <p class="font-mono text-xs uppercase">Configure portfolio to compute trapped capital</p>
+                </div>
+                <div x-show="result" x-transition class="space-y-4">
+                    <div class="p-5 rounded-xl border-2" :class="result?.verdictColor?.includes('green') ? 'border-green-500/50 bg-green-900/10' : 'border-yellow-500/50 bg-yellow-900/10'">
+                        <p class="text-[10px] text-slate-400 uppercase mb-1">Verdict</p>
+                        <h3 class="text-2xl font-bold font-mono" :class="result?.verdictColor" x-text="result?.verdict"></h3>
+                    </div>
+                    <div class="grid grid-cols-3 gap-3">
+                        <div class="bg-white/5 border border-white/10 p-4 rounded-xl text-center">
+                            <p class="text-[10px] text-slate-500 uppercase">Trapped Overnight</p>
+                            <h3 class="text-2xl font-bold font-mono text-white" x-text="'$' + result?.totalTrapped + 'M'"></h3>
+                        </div>
+                        <div class="bg-white/5 border border-white/10 p-4 rounded-xl text-center">
+                            <p class="text-[10px] text-slate-500 uppercase">Annual Liquidity Cost</p>
+                            <h3 class="text-2xl font-bold font-mono text-orange-400" x-text="'$' + result?.totalAnnualCost + 'M'"></h3>
+                        </div>
+                        <div class="bg-white/5 border border-white/10 p-4 rounded-xl text-center">
+                            <p class="text-[10px] text-slate-500 uppercase">Net Onyx Benefit/yr</p>
+                            <h3 class="text-2xl font-bold font-mono text-green-400" x-text="'$' + result?.totalNetBenefit + 'M'"></h3>
+                        </div>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                        <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-3">Trapped Capital by Asset Class</h4>
+                        <canvas id="onyxRadar"></canvas>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                        <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-3 border-b border-white/10 pb-2">Per Asset Class</h4>
+                        <template x-for="b in result?.detailed || []" :key="b.name">
+                            <div class="flex items-center justify-between py-2 border-b border-white/5 last:border-0">
+                                <span class="text-white text-sm font-bold" x-text="b.name"></span>
+                                <div class="text-right text-[11px] text-slate-400">
+                                    <span x-text="'$' + b.trapped + 'M trapped (T+' + b.tn + ')'"></span>
+                                    <span class="text-green-400 ml-3" x-text="'+ $' + b.savingsAfterOnyx + 'M/yr'"></span>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                    <div class="bg-white/[0.03] border border-white/10 p-5 rounded-xl">
+                        <h3 class="font-mono text-white text-xs font-bold mb-3 flex items-center gap-2"><i class="fa-solid fa-robot text-blue-400"></i> AI ANALYSIS</h3>
+                        <div class="font-mono text-xs text-slate-300 bg-black/40 p-4 rounded border border-white/10 mb-3 max-h-32 overflow-hidden relative">
+                            <div class="absolute inset-0 bg-gradient-to-b from-transparent to-black/90 pointer-events-none"></div>
+                            <pre class="whitespace-pre-wrap font-sans leading-relaxed" x-text="generatePrompt()"></pre>
+                        </div>
+                        <button @click="copyPrompt()" class="w-full border border-blue-500 text-blue-400 hover:bg-blue-500 hover:text-white font-bold py-2.5 rounded text-xs transition-all flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> COPY AI PROMPT
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+<!-- Restored: phygital-branch (forge) -->
+
+<div x-show="currentTab === 'phygital'" x-data="phygitalBranchComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+    <div class="max-w-6xl mx-auto">
+        <div class="text-center mb-8">
+            <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-store mr-2 text-emerald-400"></i>Phygital Branch Designer</h2>
+            <p class="text-slate-400 text-xs md:text-sm max-w-2xl mx-auto">Redesign branch as Apple Store + Virgin Lounge (Ch.10). Compute CapEx, advisory revenue lift, payback, 3 R's workforce pivot.</p>
+        </div>
+        <div class="grid lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-5 space-y-4">
+                <div class="bg-white/5 border border-white/10 p-5 rounded-xl space-y-2">
+                    <h4 class="font-mono text-[10px] text-slate-500 uppercase font-bold border-b border-white/10 pb-2">Current Branch</h4>
+                    <div class="grid grid-cols-2 gap-2 text-[11px]">
+                        <div><label class="text-slate-400">Sq Ft</label><input type="number" x-model.number="current.sqFt" class="bg-black/30 border border-white/10 text-white w-full p-1 rounded"></div>
+                        <div><label class="text-slate-400">Tellers</label><input type="number" x-model.number="current.tellers" class="bg-black/30 border border-white/10 text-white w-full p-1 rounded"></div>
+                        <div><label class="text-slate-400">ATMs</label><input type="number" x-model.number="current.atms" class="bg-black/30 border border-white/10 text-white w-full p-1 rounded"></div>
+                        <div><label class="text-slate-400">Advisors</label><input type="number" x-model.number="current.financialAdvisors" class="bg-black/30 border border-white/10 text-white w-full p-1 rounded"></div>
+                        <div><label class="text-slate-400">Rent/mo $</label><input type="number" x-model.number="current.rentMonthly" class="bg-black/30 border border-white/10 text-white w-full p-1 rounded"></div>
+                        <div><label class="text-slate-400">Footfall/day</label><input type="number" x-model.number="current.footfallDaily" class="bg-black/30 border border-white/10 text-white w-full p-1 rounded"></div>
+                    </div>
+                </div>
+                <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                    <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-3 font-bold border-b border-white/10 pb-2">Add Zones</h4>
+                    <div class="space-y-2">
+                        <template x-for="z in zones" :key="z.id">
+                            <button @click="toggleZone(z.id)" class="w-full text-left p-2 rounded border" :class="selectedZones.includes(z.id) ? 'bg-emerald-500/10 border-emerald-500/40' : 'bg-white/5 border-white/10 hover:border-white/30'">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-white text-xs font-bold" x-text="z.label"></span>
+                                    <i class="fa-solid" :class="selectedZones.includes(z.id) ? 'fa-check text-emerald-400' : 'fa-plus text-slate-500'"></i>
+                                </div>
+                                <p class="text-[10px] text-slate-400 mt-0.5" x-text="z.sqFt + ' sqFt • $' + z.capexK + 'K • ' + z.staff + ' staff'"></p>
+                            </button>
+                        </template>
+                    </div>
+                </div>
+                <button @click="calculate()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-lg flex items-center justify-center gap-2">
+                    <span x-show="!loading"><i class="fa-solid fa-store"></i> DESIGN BRANCH</span>
+                    <span x-show="loading"><i class="fa-solid fa-circle-notch fa-spin"></i> Designing...</span>
+                </button>
+            </div>
+            <div class="lg:col-span-7 space-y-4">
+                <div x-show="!result" class="flex flex-col items-center justify-center border-2 border-dashed border-white/10 rounded-xl text-slate-500 py-20">
+                    <i class="fa-solid fa-store text-5xl mb-4 opacity-20"></i>
+                    <p class="font-mono text-xs uppercase">Pick zones to design branch</p>
+                </div>
+                <div x-show="result" x-transition class="space-y-4">
+                    <div class="p-5 rounded-xl border-2" :class="result?.verdictColor?.includes('green') ? 'border-green-500/50 bg-green-900/10' : 'border-yellow-500/50 bg-yellow-900/10'">
+                        <p class="text-[10px] text-slate-400 uppercase mb-1">Verdict</p>
+                        <h3 class="text-2xl font-bold font-mono" :class="result?.verdictColor" x-text="result?.verdict"></h3>
+                        <p class="text-sm text-slate-400 mt-1" x-text="'CapEx $' + result?.totalCapex + 'K • Payback ' + result?.paybackMonths + ' months • NPS Lift +' + result?.npsLift + ' pts'"></p>
+                    </div>
+                    <div class="grid grid-cols-3 gap-3">
+                        <div class="bg-white/5 border border-white/10 p-3 rounded-lg text-center"><p class="text-[10px] text-slate-500 uppercase">Annual Benefit</p><p class="text-xl font-mono font-bold text-green-400" x-text="'$' + Math.round((result?.totalAnnualBenefit || 0) / 1000) + 'K'"></p></div>
+                        <div class="bg-white/5 border border-white/10 p-3 rounded-lg text-center"><p class="text-[10px] text-slate-500 uppercase">Footfall Lift</p><p class="text-xl font-mono font-bold text-blue-400" x-text="(result?.footfallLiftPct || 0) + '%'"></p></div>
+                        <div class="bg-white/5 border border-white/10 p-3 rounded-lg text-center"><p class="text-[10px] text-slate-500 uppercase">Sq Ft Used</p><p class="text-xl font-mono font-bold text-emerald-400" x-text="result?.utilizationPct + '%'"></p></div>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                        <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-3">Lift Spider vs Virgin/Apple</h4>
+                        <canvas id="phygitalRadar"></canvas>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                        <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-3 border-b border-white/10 pb-2">3 R's Workforce Pivot</h4>
+                        <div class="grid grid-cols-3 gap-3 text-center">
+                            <div><p class="text-[10px] text-slate-500 uppercase">Retrain</p><p class="text-2xl font-mono font-bold text-blue-400" x-text="result?.retrain"></p></div>
+                            <div><p class="text-[10px] text-slate-500 uppercase">Redeploy</p><p class="text-2xl font-mono font-bold text-emerald-400" x-text="result?.redeploy"></p></div>
+                            <div><p class="text-[10px] text-slate-500 uppercase">Release</p><p class="text-2xl font-mono font-bold text-orange-400" x-text="result?.release"></p></div>
+                        </div>
+                    </div>
+                    <div class="bg-white/[0.03] border border-white/10 p-5 rounded-xl">
+                        <h3 class="font-mono text-white text-xs font-bold mb-3 flex items-center gap-2"><i class="fa-solid fa-robot text-blue-400"></i> AI ANALYSIS</h3>
+                        <div class="font-mono text-xs text-slate-300 bg-black/40 p-4 rounded border border-white/10 mb-3 max-h-32 overflow-hidden relative">
+                            <div class="absolute inset-0 bg-gradient-to-b from-transparent to-black/90 pointer-events-none"></div>
+                            <pre class="whitespace-pre-wrap font-sans leading-relaxed" x-text="generatePrompt()"></pre>
+                        </div>
+                        <button @click="copyPrompt()" class="w-full border border-blue-500 text-blue-400 hover:bg-blue-500 hover:text-white font-bold py-2.5 rounded text-xs"><i class="fa-solid fa-wand-magic-sparkles"></i> COPY BRANCH PLAN</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+<!-- Restored: single-view-audit (radar) -->
+
+<div x-show="currentTab === 'singleview'" x-data="singleViewAuditComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+    <div class="max-w-6xl mx-auto">
+        <div class="text-center mb-8">
+            <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-heart-circle-bolt mr-2 text-rose-400"></i>Single-View Customer Audit</h2>
+            <p class="text-slate-400 text-xs md:text-sm max-w-2xl mx-auto">7 life events × 7 silos. Empathy Score = % of silos that get truth in &lt;24h. Santander £32.8M FCA risk detection.</p>
+        </div>
+        <div class="grid lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-7 space-y-4">
+                <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                    <div class="flex justify-between mb-3 items-center">
+                        <h3 class="font-mono text-[10px] text-slate-500 uppercase font-bold">Propagation Hours: Event × Silo</h3>
+                        <div class="flex gap-1">
+                            <button @click="applyPreset('realtime')" class="text-[10px] px-2 py-0.5 rounded border border-green-500/30 text-green-400 hover:bg-green-500/10">Realtime</button>
+                            <button @click="applyPreset('broken')" class="text-[10px] px-2 py-0.5 rounded border border-red-500/30 text-red-400 hover:bg-red-500/10">Broken</button>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-[10px]">
+                            <thead><tr><th class="text-left text-slate-400 p-1">Event</th><template x-for="s in silos" :key="s"><th class="text-slate-400 p-1" x-text="s"></th></template></tr></thead>
+                            <tbody>
+                                <template x-for="e in lifeEvents" :key="e">
+                                    <tr class="border-t border-white/5">
+                                        <td class="text-white font-bold p-1" x-text="e"></td>
+                                        <template x-for="s in silos" :key="s">
+                                            <td class="p-0.5"><input type="number" :value="propagationHours[e][s]" @input="setHours(e, s, $event.target.value)" min="0" max="2160" class="bg-black/30 border border-white/10 text-white w-full p-0.5 rounded text-[10px] text-center"></td>
+                                        </template>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="text-[10px] text-slate-500 mt-2">hours to propagate (1=instant, 24=day, 168=week, 720=month)</p>
+                </div>
+                <button @click="calculate()" class="w-full bg-rose-600 hover:bg-rose-500 text-white font-bold py-3 rounded-lg flex items-center justify-center gap-2">
+                    <span x-show="!loading"><i class="fa-solid fa-heart-circle-bolt"></i> AUDIT EMPATHY</span>
+                    <span x-show="loading"><i class="fa-solid fa-circle-notch fa-spin"></i> Auditing...</span>
+                </button>
+            </div>
+            <div class="lg:col-span-5 space-y-4">
+                <div x-show="!result" class="flex flex-col items-center justify-center border-2 border-dashed border-white/10 rounded-xl text-slate-500 py-20">
+                    <i class="fa-solid fa-heart-circle-bolt text-5xl mb-4 opacity-20"></i>
+                    <p class="font-mono text-xs uppercase">Audit propagation lag</p>
+                </div>
+                <div x-show="result" x-transition class="space-y-4">
+                    <div class="p-5 rounded-xl border-2" :class="result?.verdictColor?.includes('green') ? 'border-green-500/50 bg-green-900/10' : result?.verdictColor?.includes('red') ? 'border-red-500/50 bg-red-900/10' : 'border-yellow-500/50 bg-yellow-900/10'">
+                        <p class="text-[10px] text-slate-400 uppercase mb-1">Empathy Score</p>
+                        <h3 class="text-4xl font-bold font-mono text-white mb-2" x-text="result?.empathyScore + '/100'"></h3>
+                        <p class="text-base font-bold font-mono mb-1" :class="result?.verdictColor" x-text="result?.verdict"></p>
+                        <p class="text-[11px] text-slate-400 mt-1" x-text="'Worst: ' + result?.worstEvent?.event + ' (' + result?.worstEvent?.pct24h + '%)'"></p>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                        <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-3">% Silos Updated &lt;24h per Event</h4>
+                        <canvas id="singleViewRadar"></canvas>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 rounded-xl p-4">
+                        <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-2 border-b border-white/10 pb-2">Per-Event Detail</h4>
+                        <template x-for="e in result?.eventScores || []" :key="e.event">
+                            <div class="text-[11px] mb-1.5 flex items-center justify-between">
+                                <span><span class="text-white font-bold" x-text="e.event"></span> <span class="text-[9px] px-1 py-0.5 rounded ml-1" :class="e.sev === 'CRITICAL' ? 'bg-red-500/15 text-red-400' : e.sev === 'HIGH' ? 'bg-orange-500/15 text-orange-400' : 'bg-yellow-500/15 text-yellow-400'" x-text="e.sev"></span></span>
+                                <span class="text-slate-400" x-text="e.pct24h + '% in 24h'"></span>
+                            </div>
+                        </template>
+                    </div>
+                    <div class="bg-white/[0.03] border border-white/10 p-5 rounded-xl">
+                        <h3 class="font-mono text-white text-xs font-bold mb-3 flex items-center gap-2"><i class="fa-solid fa-robot text-blue-400"></i> AI ANALYSIS</h3>
+                        <div class="font-mono text-xs text-slate-300 bg-black/40 p-4 rounded border border-white/10 mb-3 max-h-32 overflow-hidden relative">
+                            <div class="absolute inset-0 bg-gradient-to-b from-transparent to-black/90 pointer-events-none"></div>
+                            <pre class="whitespace-pre-wrap font-sans leading-relaxed" x-text="generatePrompt()"></pre>
+                        </div>
+                        <button @click="copyPrompt()" class="w-full border border-blue-500 text-blue-400 hover:bg-blue-500 hover:text-white font-bold py-2.5 rounded text-xs"><i class="fa-solid fa-wand-magic-sparkles"></i> COPY EMPATHY AUDIT</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+<!-- Restored: three-level-ai (forge) -->
+
+<div x-show="currentTab === 'threelevelai'" x-data="threeLevelAiComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+    <div class="max-w-6xl mx-auto">
+        <div class="text-center mb-8">
+            <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-brain mr-2 text-purple-400"></i>Three-Level AI Strategy Designer</h2>
+            <p class="text-slate-400 text-xs md:text-sm max-w-2xl mx-auto">Design your Oracle → Creator → Actor AI roadmap (Ch.10). Each level has data needs, governance bumps, ROI horizons, FACTS gates.</p>
+        </div>
+        <div class="grid lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-5 space-y-4">
+                <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                    <h3 class="font-mono text-[10px] text-slate-500 uppercase mb-3 font-bold border-b border-white/10 pb-2">Use Case</h3>
+                    <select x-model="useCaseId" class="bg-black/30 border border-white/10 text-white w-full p-2 rounded text-sm">
+                        <template x-for="u in useCases" :key="u.id"><option :value="u.id" x-text="u.label"></option></template>
+                    </select>
+                    <div class="grid grid-cols-2 gap-3 mt-3 text-[11px]">
+                        <div><span class="text-slate-400">Data Richness:</span> <span class="text-white font-mono" x-text="currentUseCase.dataRichness + '/10'"></span></div>
+                        <div><span class="text-slate-400">Risk Tolerance:</span> <span class="text-white font-mono" x-text="currentUseCase.riskTolerance + '/10'"></span></div>
+                    </div>
+                </div>
+                <div class="bg-white/5 border border-white/10 p-5 rounded-xl space-y-3">
+                    <h3 class="font-mono text-[10px] text-slate-500 uppercase font-bold border-b border-white/10 pb-2">Bank Readiness</h3>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1"><span class="text-slate-400">Data Maturity</span><span class="text-white font-mono" x-text="readiness.dataMaturity + '/10'"></span></div>
+                        <input type="range" x-model.number="readiness.dataMaturity" min="1" max="10" class="w-full accent-blue-400">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1"><span class="text-slate-400">Governance Maturity</span><span class="text-white font-mono" x-text="readiness.governanceMaturity + '/10'"></span></div>
+                        <input type="range" x-model.number="readiness.governanceMaturity" min="1" max="10" class="w-full accent-amber-400">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1"><span class="text-slate-400">Engineering Maturity</span><span class="text-white font-mono" x-text="readiness.engineeringMaturity + '/10'"></span></div>
+                        <input type="range" x-model.number="readiness.engineeringMaturity" min="1" max="10" class="w-full accent-green-400">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1"><span class="text-slate-400">Culture Risk-Tolerance</span><span class="text-white font-mono" x-text="readiness.cultureRisk + '/10'"></span></div>
+                        <input type="range" x-model.number="readiness.cultureRisk" min="1" max="10" class="w-full accent-pink-400">
+                    </div>
+                </div>
+                <button @click="calculate()" class="w-full bg-purple-600 hover:bg-purple-500 text-white font-bold py-3 rounded-lg transition-all flex items-center justify-center gap-2">
+                    <span x-show="!loading"><i class="fa-solid fa-brain"></i> DESIGN AI ROADMAP</span>
+                    <span x-show="loading"><i class="fa-solid fa-circle-notch fa-spin"></i> Designing...</span>
+                </button>
+            </div>
+            <div class="lg:col-span-7 space-y-4">
+                <div x-show="!result" class="flex flex-col items-center justify-center border-2 border-dashed border-white/10 rounded-xl text-slate-500 py-20">
+                    <i class="fa-solid fa-brain text-5xl mb-4 opacity-20"></i>
+                    <p class="font-mono text-xs uppercase">Pick a use case to design the 3-level roadmap</p>
+                </div>
+                <div x-show="result" x-transition class="space-y-4">
+                    <div class="p-5 rounded-xl border-2" :class="result?.verdictColor?.includes('green') ? 'border-green-500/50 bg-green-900/10' : result?.verdictColor?.includes('red') ? 'border-red-500/50 bg-red-900/10' : 'border-yellow-500/50 bg-yellow-900/10'">
+                        <p class="text-[10px] text-slate-400 uppercase mb-1">Verdict</p>
+                        <h3 class="text-2xl font-bold font-mono" :class="result?.verdictColor" x-text="result?.verdict"></h3>
+                        <p class="text-sm text-slate-400 mt-1" x-text="'Start at Level ' + (result?.startLevel || 0) + ' • ' + (result?.competitorAdvantage || '')"></p>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                        <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-3">Readiness Spider</h4>
+                        <canvas id="threeLevelAiRadar"></canvas>
+                    </div>
+                    <template x-for="lev in result?.levels || []" :key="lev.n">
+                        <div class="bg-white/5 border-l-4 rounded-xl p-4" :class="lev.color.replace('text-', 'border-')">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="font-bold text-sm" :class="lev.color"><i :class="'fa-solid ' + lev.icon + ' mr-1.5'"></i>Level <span x-text="lev.n"></span>: <span x-text="lev.name"></span></span>
+                                <span class="text-[10px] px-2 py-0.5 rounded font-bold" :class="lev.goNoGo === 'GO' ? 'bg-green-500/15 text-green-400' : lev.goNoGo === 'AMBER' ? 'bg-yellow-500/15 text-yellow-400' : 'bg-red-500/15 text-red-400'" x-text="lev.goNoGo"></span>
+                            </div>
+                            <p class="text-[12px] text-slate-300 mb-1" x-text="lev.example"></p>
+                            <p class="text-[10px] text-slate-500 mb-1"><span class="text-slate-400">Data needs:</span> <span x-text="lev.dataNeeds"></span></p>
+                            <p class="text-[10px] text-slate-500 mb-1"><span class="text-slate-400">Governance:</span> <span x-text="lev.governanceBumps"></span></p>
+                            <p class="text-[10px] text-slate-500"><span class="text-slate-400">ROI horizon:</span> <span x-text="lev.roiMonths + ' months'"></span> • <span class="text-slate-400">FACTS:</span> <span x-text="lev.factsChecks.join(' • ')"></span></p>
+                            <p x-show="lev.totalGap > 0" class="text-[10px] text-amber-400 mt-1" x-text="'Gaps: data +' + lev.dataGap + ' / gov +' + lev.govGap + ' / eng +' + lev.engGap"></p>
+                        </div>
+                    </template>
+                    <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                        <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-3 border-b border-white/10 pb-2">Phasing</h4>
+                        <template x-for="(p, i) in result?.phasing || []" :key="i">
+                            <div class="flex items-center justify-between py-2 border-b border-white/5 last:border-0">
+                                <div>
+                                    <span class="text-purple-400 font-mono text-xs font-bold" x-text="p.phase"></span>
+                                    <span class="text-white text-sm ml-2" x-text="'Level ' + p.level"></span>
+                                </div>
+                                <span class="text-[11px] text-slate-400 max-w-md text-right" x-text="p.action"></span>
+                            </div>
+                        </template>
+                    </div>
+                    <div class="bg-white/[0.03] border border-white/10 p-5 rounded-xl">
+                        <h3 class="font-mono text-white text-xs font-bold mb-3 flex items-center gap-2"><i class="fa-solid fa-robot text-blue-400"></i> AI STRATEGY BRIEF</h3>
+                        <div class="font-mono text-xs text-slate-300 bg-black/40 p-4 rounded border border-white/10 mb-3 max-h-32 overflow-hidden relative">
+                            <div class="absolute inset-0 bg-gradient-to-b from-transparent to-black/90 pointer-events-none"></div>
+                            <pre class="whitespace-pre-wrap font-sans leading-relaxed" x-text="generatePrompt()"></pre>
+                        </div>
+                        <button @click="copyPrompt()" class="w-full border border-blue-500 text-blue-400 hover:bg-blue-500 hover:text-white font-bold py-2.5 rounded text-xs transition-all flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> COPY AI PROMPT
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+<!-- Restored: two-in-box (forge) -->
+
+<div x-show="currentTab === 'twoinbox'" x-data="twoInBoxComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+    <div class="max-w-6xl mx-auto">
+        <div class="text-center mb-8">
+            <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-people-arrows mr-2 text-pink-400"></i>Two-in-a-Box Pairing Lab</h2>
+            <p class="text-slate-400 text-xs md:text-sm max-w-2xl mx-auto">DBS pattern (Ch.6): pair Business + Tech leads with swapped KPIs. Tech lead measured on revenue. Biz lead measured on uptime.</p>
+        </div>
+        <div class="grid lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-5 space-y-4">
+                <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                    <input type="text" x-model="productLine" class="bg-black/30 border border-white/10 text-white w-full p-2 rounded text-sm mb-3" placeholder="Product Line">
+                    <h4 class="text-pink-400 text-xs font-bold font-mono uppercase mb-2">Business Lead Candidate</h4>
+                    <input type="text" x-model="bizCandidate.name" class="bg-black/30 border border-white/10 text-white w-full p-2 rounded text-xs mb-2" placeholder="Name">
+                    <template x-for="dim in ['tenure', 'p_l_ownership', 'customerEmpathy', 'techLiteracy', 'riskAppetite']" :key="dim">
+                        <div class="mb-1.5">
+                            <div class="flex justify-between text-[10px]"><span class="text-slate-400" x-text="dim.replace(/_/g, ' ')"></span><span class="text-white font-mono" x-text="bizCandidate[dim] + '/10'"></span></div>
+                            <input type="range" x-model.number="bizCandidate[dim]" min="1" max="10" class="w-full accent-pink-400">
+                        </div>
+                    </template>
+                </div>
+                <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                    <h4 class="text-cyan-400 text-xs font-bold font-mono uppercase mb-2">Tech Lead Candidate</h4>
+                    <input type="text" x-model="techCandidate.name" class="bg-black/30 border border-white/10 text-white w-full p-2 rounded text-xs mb-2" placeholder="Name">
+                    <template x-for="dim in ['tenure', 'p_l_ownership', 'customerEmpathy', 'techLiteracy', 'riskAppetite']" :key="dim">
+                        <div class="mb-1.5">
+                            <div class="flex justify-between text-[10px]"><span class="text-slate-400" x-text="dim.replace(/_/g, ' ')"></span><span class="text-white font-mono" x-text="techCandidate[dim] + '/10'"></span></div>
+                            <input type="range" x-model.number="techCandidate[dim]" min="1" max="10" class="w-full accent-cyan-400">
+                        </div>
+                    </template>
+                </div>
+                <button @click="calculate()" class="w-full bg-pink-600 hover:bg-pink-500 text-white font-bold py-3 rounded-lg flex items-center justify-center gap-2">
+                    <span x-show="!loading"><i class="fa-solid fa-people-arrows"></i> PAIR & SCORE</span>
+                    <span x-show="loading"><i class="fa-solid fa-circle-notch fa-spin"></i> Pairing...</span>
+                </button>
+            </div>
+            <div class="lg:col-span-7 space-y-4">
+                <div x-show="!result" class="flex flex-col items-center justify-center border-2 border-dashed border-white/10 rounded-xl text-slate-500 py-20">
+                    <i class="fa-solid fa-people-arrows text-5xl mb-4 opacity-20"></i>
+                    <p class="font-mono text-xs uppercase">Define candidates to pair them</p>
+                </div>
+                <div x-show="result" x-transition class="space-y-4">
+                    <div class="p-5 rounded-xl border-2" :class="result?.verdictColor?.includes('green') ? 'border-green-500/50 bg-green-900/10' : 'border-yellow-500/50 bg-yellow-900/10'">
+                        <p class="text-[10px] text-slate-400 uppercase mb-1">Pair Verdict</p>
+                        <h3 class="text-2xl font-bold font-mono" :class="result?.verdictColor" x-text="result?.verdict"></h3>
+                        <p class="text-sm text-slate-400 mt-1" x-text="'Pair Strength: ' + result?.pairStrength + '/100 • KPI Swap Readiness: ' + result?.swapKpiStrength + '/100'"></p>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                        <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-3">Skill Spider</h4>
+                        <canvas id="twoInBoxRadar"></canvas>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                        <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-3 border-b border-white/10 pb-2">KPI Inversion Contract</h4>
+                        <div class="space-y-2 text-[11px]">
+                            <p><span class="text-pink-400 font-bold">Biz Lead KPI:</span> <span class="text-white" x-text="result?.inversionContract?.businessLeadKPI"></span></p>
+                            <p><span class="text-cyan-400 font-bold">Tech Lead KPI:</span> <span class="text-white" x-text="result?.inversionContract?.techLeadKPI"></span></p>
+                            <p><span class="text-slate-400">Cadence:</span> <span class="text-slate-300" x-text="result?.inversionContract?.cadence"></span></p>
+                            <p><span class="text-slate-400">Decision rule:</span> <span class="text-slate-300" x-text="result?.inversionContract?.decisionRule"></span></p>
+                            <p><span class="text-slate-400">Escalation:</span> <span class="text-slate-300" x-text="result?.inversionContract?.escalation"></span></p>
+                        </div>
+                    </div>
+                    <div class="bg-white/[0.03] border border-white/10 p-5 rounded-xl">
+                        <h3 class="font-mono text-white text-xs font-bold mb-3 flex items-center gap-2"><i class="fa-solid fa-robot text-blue-400"></i> AI ANALYSIS</h3>
+                        <div class="font-mono text-xs text-slate-300 bg-black/40 p-4 rounded border border-white/10 mb-3 max-h-32 overflow-hidden relative">
+                            <div class="absolute inset-0 bg-gradient-to-b from-transparent to-black/90 pointer-events-none"></div>
+                            <pre class="whitespace-pre-wrap font-sans leading-relaxed" x-text="generatePrompt()"></pre>
+                        </div>
+                        <button @click="copyPrompt()" class="w-full border border-blue-500 text-blue-400 hover:bg-blue-500 hover:text-white font-bold py-2.5 rounded text-xs"><i class="fa-solid fa-wand-magic-sparkles"></i> COPY PAIR BRIEF</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
 </div> <!-- End x-data="toolkit" Wrapper -->
 </main>
 
@@ -19070,6 +21060,13 @@ END-IF."></textarea>
    <script src="js/components/radar/strategy-compass.js"></script>
    <script src="js/components/radar/facts-audit.js"></script>
    <script src="js/components/radar/agentic-ready.js"></script>
+   <script src="js/components/radar/bilingual-boardroom.js"></script>
+   <script src="js/components/radar/compliance-defense.js"></script>
+   <script src="js/components/radar/embed-threat.js"></script>
+   <script src="js/components/radar/facts-pentest.js"></script>
+   <script src="js/components/radar/invisibility-map.js"></script>
+   <script src="js/components/radar/lab-audit.js"></script>
+   <script src="js/components/radar/single-view-audit.js"></script>
    <!-- New Forge Tools -->
    <script src="js/components/forge/fintech-planner.js"></script>
    <script src="js/components/forge/dumb-pipe-cost.js"></script>
@@ -19097,6 +21094,15 @@ END-IF."></textarea>
    <script src="js/components/forge/turnaround-planner.js"></script>
    <script src="js/components/forge/clay-layer.js"></script>
    <script src="js/components/forge/flywheel-builder.js"></script>
+   <script src="js/components/forge/adaptation-flywheel.js"></script>
+   <script src="js/components/forge/bionic-economics.js"></script>
+   <script src="js/components/forge/data-contract-compiler.js"></script>
+   <script src="js/components/forge/geology-scanner.js"></script>
+   <script src="js/components/forge/hidden-spread.js"></script>
+   <script src="js/components/forge/onyx-liquidity.js"></script>
+   <script src="js/components/forge/phygital-branch.js"></script>
+   <script src="js/components/forge/three-level-ai.js"></script>
+   <script src="js/components/forge/two-in-box.js"></script>
    <!-- New Sims Tools -->
    <script src="js/components/sims/fintech-attack.js"></script>
    <script src="js/components/sims/super-app-sim.js"></script>
@@ -19116,8 +21122,13 @@ END-IF."></textarea>
    <script src="js/components/sims/meridian-day1.js"></script>
    <script src="js/components/sims/bionic-bank.js"></script>
    <script src="js/components/sims/self-drive-money.js"></script>
+   <script src="js/components/sims/andon-cord.js"></script>
+   <script src="js/components/sims/aria-builder.js"></script>
+   <script src="js/components/sims/bilingual-90day.js"></script>
+   <script src="js/components/sims/lighthouse-console.js"></script>
    <script src="js/components/shared/chart-helpers.js"></script>
    <script src="js/components/shared/storage-helpers.js"></script>
+   <script src="js/components/shared/dialect-engine.js"></script>
    <script src="js/components/shared/haptics.js"></script>
    <script src="js/components/shared/data-gov.js"></script>
    <script src="js/components/shared/ai-detector.js"></script>

@@ -1,0 +1,111 @@
+<div x-show="currentTab === 'geology'" x-data="geologyScannerComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+    <div class="max-w-6xl mx-auto">
+        <div class="text-center mb-8">
+            <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-layer-group mr-2 text-amber-400"></i>Architectural Geology Scanner</h2>
+            <p class="text-slate-400 text-xs md:text-sm max-w-2xl mx-auto">Map your stack as geological cross-section. Find voltage mismatches. Get a 5-rung Legacy Modernization Ladder roadmap.</p>
+        </div>
+        <div class="grid lg:grid-cols-12 gap-6">
+            <!-- LEFT: STACK INPUT -->
+            <div class="lg:col-span-5 space-y-4">
+                <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                    <h3 class="font-mono text-[10px] text-slate-500 uppercase mb-4 font-bold border-b border-white/10 pb-2">Stack (top → bottom)</h3>
+                    <template x-for="(l, i) in layers" :key="i">
+                        <div class="bg-white/5 border border-white/10 p-3 rounded-lg mb-2 relative group">
+                            <div class="absolute top-1 right-1 flex gap-1 opacity-0 group-hover:opacity-100">
+                                <button @click="moveUp(i)" class="text-slate-600 hover:text-white text-[10px]" title="Move up"><i class="fa-solid fa-arrow-up"></i></button>
+                                <button @click="moveDown(i)" class="text-slate-600 hover:text-white text-[10px]" title="Move down"><i class="fa-solid fa-arrow-down"></i></button>
+                                <button @click="removeLayer(i)" class="text-slate-600 hover:text-red-400 text-[10px]"><i class="fa-solid fa-xmark"></i></button>
+                            </div>
+                            <input type="text" x-model="l.name" class="bg-transparent border-b border-white/10 text-white text-sm w-full mb-2 focus:outline-none focus:border-amber-400" placeholder="Layer name">
+                            <div class="grid grid-cols-2 gap-2 mb-2">
+                                <div>
+                                    <label class="text-[10px] text-slate-400 block mb-0.5">Voltage</label>
+                                    <select x-model="l.voltage" class="bg-black/30 border border-white/10 text-white w-full p-1 rounded text-xs">
+                                        <template x-for="v in voltageOptions" :key="v"><option :value="v" x-text="v"></option></template>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="text-[10px] text-slate-400 block mb-0.5">Era (decade)</label>
+                                    <input type="number" x-model.number="l.decade" min="1970" max="2030" step="5" class="bg-black/30 border border-white/10 text-white w-full p-1 rounded text-xs">
+                                </div>
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-xs"><span class="text-slate-400">Criticality</span><span class="text-white font-mono" x-text="l.criticality + '/10'"></span></div>
+                                <input type="range" x-model.number="l.criticality" min="1" max="10" class="w-full accent-amber-400">
+                            </div>
+                        </div>
+                    </template>
+                    <button @click="addLayer()" x-show="layers.length < 8" class="w-full border border-dashed border-white/15 text-slate-500 hover:text-white py-2 rounded-lg text-xs mt-2">+ Add Layer</button>
+                </div>
+                <button @click="calculate()" class="w-full bg-amber-600 hover:bg-amber-500 text-white font-bold py-3 rounded-lg transition-all flex items-center justify-center gap-2">
+                    <span x-show="!loading"><i class="fa-solid fa-layer-group"></i> SCAN GEOLOGY</span>
+                    <span x-show="loading"><i class="fa-solid fa-circle-notch fa-spin"></i> Drilling...</span>
+                </button>
+            </div>
+            <!-- RIGHT: GEOLOGY RESULTS -->
+            <div class="lg:col-span-7 space-y-4">
+                <div x-show="!result" class="flex flex-col items-center justify-center border-2 border-dashed border-white/10 rounded-xl text-slate-500 py-20">
+                    <i class="fa-solid fa-layer-group text-5xl mb-4 opacity-20"></i>
+                    <p class="font-mono text-xs uppercase">Scan stack to reveal voltage mismatches</p>
+                </div>
+                <div x-show="result" x-transition class="space-y-4">
+                    <div class="p-5 rounded-xl border-2" :class="result?.verdictColor?.includes('green') ? 'border-green-500/50 bg-green-900/10' : result?.verdictColor?.includes('red') ? 'border-red-500/50 bg-red-900/10' : 'border-yellow-500/50 bg-yellow-900/10'">
+                        <p class="text-[10px] text-slate-400 uppercase mb-1">Verdict</p>
+                        <h3 class="text-2xl font-bold font-mono" :class="result?.verdictColor" x-text="result?.verdict"></h3>
+                        <p class="text-sm text-slate-400 mt-1" x-text="'Total request latency: ' + result?.totalLatency + 'ms across ' + (result?.hops?.length || 0) + ' hops'"></p>
+                    </div>
+                    <div class="grid grid-cols-3 gap-3">
+                        <div class="bg-white/5 border border-white/10 p-4 rounded-xl text-center">
+                            <p class="text-[10px] text-slate-500 uppercase">Latency</p>
+                            <h3 class="text-3xl font-bold font-mono text-white" x-text="result?.totalLatency + 'ms'"></h3>
+                            <p class="text-slate-500 text-xs">target &lt;100ms</p>
+                        </div>
+                        <div class="bg-white/5 border border-white/10 p-4 rounded-xl text-center">
+                            <p class="text-[10px] text-slate-500 uppercase">Avg Layer Age</p>
+                            <h3 class="text-3xl font-bold font-mono text-orange-400" x-text="result?.avgAge + 'y'"></h3>
+                        </div>
+                        <div class="bg-white/5 border border-white/10 p-4 rounded-xl text-center">
+                            <p class="text-[10px] text-slate-500 uppercase">Avg Rung</p>
+                            <h3 class="text-3xl font-bold font-mono text-amber-400" x-text="result?.avgRung"></h3>
+                            <p class="text-slate-500 text-xs">/5</p>
+                        </div>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                        <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-3">Hop Latency vs Cloud-Native Target</h4>
+                        <canvas id="geologyRadar"></canvas>
+                    </div>
+                    <div class="bg-red-900/10 border border-red-500/30 p-4 rounded-xl">
+                        <h4 class="font-mono text-[10px] text-red-400 uppercase mb-2 font-bold">Anti-Corruption Layer Placement</h4>
+                        <p class="text-sm text-slate-300" x-text="result?.aclPlacement"></p>
+                    </div>
+                    <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
+                        <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-3">5-Rung Modernization Roadmap</h4>
+                        <template x-for="(r, i) in result?.roadmap || []" :key="i">
+                            <div class="flex items-start gap-3 py-2 border-b border-white/5 last:border-0">
+                                <div class="shrink-0 w-8 h-8 rounded-full bg-amber-500/10 border border-amber-500/30 flex items-center justify-center">
+                                    <span class="text-amber-400 font-mono text-xs font-bold" x-text="r.rung"></span>
+                                </div>
+                                <div class="flex-1">
+                                    <span class="text-white text-sm font-bold" x-text="r.layer"></span>
+                                    <span class="ml-2 text-[10px] px-2 py-0.5 rounded bg-amber-500/10 text-amber-400" x-text="r.rungName"></span>
+                                    <p class="text-[11px] text-slate-400 mt-0.5" x-text="r.action"></p>
+                                    <p class="text-[10px] text-slate-500" x-text="'Voltage: ' + r.voltage + ' • Age: ' + r.age + 'yr'"></p>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                    <div class="bg-white/[0.03] border border-white/10 p-5 rounded-xl">
+                        <h3 class="font-mono text-white text-xs font-bold mb-3 flex items-center gap-2"><i class="fa-solid fa-robot text-blue-400"></i> AI ANALYSIS</h3>
+                        <div class="font-mono text-xs text-slate-300 bg-black/40 p-4 rounded border border-white/10 mb-3 max-h-32 overflow-hidden relative">
+                            <div class="absolute inset-0 bg-gradient-to-b from-transparent to-black/90 pointer-events-none"></div>
+                            <pre class="whitespace-pre-wrap font-sans leading-relaxed" x-text="generatePrompt()"></pre>
+                        </div>
+                        <button @click="copyPrompt()" class="w-full border border-blue-500 text-blue-400 hover:bg-blue-500 hover:text-white font-bold py-2.5 rounded text-xs transition-all flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> COPY AI PROMPT
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

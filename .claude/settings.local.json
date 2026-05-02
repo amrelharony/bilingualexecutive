@@ -24,7 +24,12 @@
       "Bash(git init *)",
       "Bash(git config *)",
       "Bash(git add *)",
-      "Bash(git commit *)"
+      "Bash(git commit *)",
+      "Bash(grep -o \"currentTab === 'geology'[^}]\\\\{0,200\\\\}\" \"C:/Users/MT/.claude/projects/D--Claude-Desktop-Book-App/df6dcf66-6c8a-48fc-92c8-19740adf76b8.jsonl\")",
+      "Bash(python .tmp_extract.py geology \"C:/Users/MT/.claude/projects/D--Claude-Desktop-Book-App/df6dcf66-6c8a-48fc-92c8-19740adf76b8.jsonl\")",
+      "Bash(python .tmp_integrate.py)",
+      "Bash(node --check \"D:/Claude Desktop/Book App/js/app.js\")",
+      "Bash(echo \"exit:$?\")"
     ]
   }
 }

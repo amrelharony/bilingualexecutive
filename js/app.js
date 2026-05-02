@@ -2507,8 +2507,14 @@ tools: {
         { id: 'resisttype', label: 'Resistance Radar', desc: 'Classify stakeholder resistance archetypes.', icon: 'fa-solid fa-person-circle-exclamation', color: 'text-orange-400' },
         { id: 'stratcompass', label: 'Strategy Compass', desc: 'Map budget across Growth/Cost/Innovation/Compliance.', icon: 'fa-solid fa-compass', color: 'text-blue-500' },
         { id: 'factsaudit', label: 'FACTS Audit', desc: 'Audit AI ethics: Fairness, Accountability, Completeness, Transparency, Security.', icon: 'fa-solid fa-robot', color: 'text-cyan-400', vip: true },
-        { id: 'agenticready', label: 'Agentic Ready', desc: 'Assess readiness for autonomous AI agents.', icon: 'fa-solid fa-microchip', color: 'text-violet-400', vip: true }
-    ],
+        { id: 'agenticready', label: 'Agentic Ready', desc: 'Assess readiness for autonomous AI agents.', icon: 'fa-solid fa-microchip', color: 'text-violet-400', vip: true },
+    { id: 'boardroom', label: 'Bilingual Boardroom', desc: 'Translate one pitch into 4 dialects (CFO/CRO/CTO/CMO) and score consensus.', icon: 'fa-solid fa-people-line', color: 'text-fuchsia-400' },
+    { id: 'compdef', label: 'Compliance Defense', desc: 'Classify "compliance won\'t allow" excuses as real reg, stale 1995 policy, or pure inertia.', icon: 'fa-solid fa-shield-virus', color: 'text-orange-400' },
+    { id: 'embedthreat', label: 'Embed Threat', desc: 'Map data-asymmetry threats per touchpoint (Tesla / Apple / Amazon). Embed-or-be-embedded.', icon: 'fa-solid fa-network-wired', color: 'text-red-400' },
+    { id: 'factspentest', label: 'FACTS Pen-Test', desc: 'Active red-team simulator: 5 attack vectors against an AI model. Get a remediation backlog.', icon: 'fa-solid fa-bug', color: 'text-cyan-400' },
+    { id: 'invismap', label: 'Invisibility Map', desc: 'Map products to Selective Invisibility quadrants (transaction/advisory × visible/invisible). Trust Premium gauge.', icon: 'fa-solid fa-eye-slash', color: 'text-indigo-400' },
+    { id: 'labaudit', label: 'Lab Audit', desc: 'Diagnose Innovation Lab "Organ Rejection" probability vs Tikkie/QuickBiz benchmark.', icon: 'fa-solid fa-flask', color: 'text-purple-400' },
+    { id: 'singleview', label: 'Single-View Audit', desc: '7 life events × 7 silos. Empathy Score. Santander-class FCA risk detection.', icon: 'fa-solid fa-heart-circle-bolt', color: 'text-rose-400' }],
     academy: [
         { id: 'translator', label: 'Translator', desc: 'Decode jargon into business value.', icon: 'fa-solid fa-language', color: 'text-blue-300' },
         { id: 'board', label: 'Board Guide', desc: 'Navigate executive stakeholders.', icon: 'fa-solid fa-chess-king', color: 'text-yellow-400' },
@@ -2555,8 +2561,16 @@ tools: {
         { id: 'jargonbuilder', label: 'Jargon Builder', desc: 'Create No Jargon dictionaries.', icon: 'fa-solid fa-language', color: 'text-blue-300' },
         { id: 'turnaround', label: '90-Day Plan', desc: 'Build transformation turnaround plan.', icon: 'fa-solid fa-rotate', color: 'text-green-400' },
         { id: 'claylayer', label: 'Clay Breaker', desc: 'Strategize against middle management resistance.', icon: 'fa-solid fa-hammer', color: 'text-orange-400' },
-        { id: 'flywheel', label: 'Flywheel Builder', desc: 'Design self-reinforcing transformation cycles.', icon: 'fa-solid fa-circle-notch', color: 'text-cyan-400', vip: true }
-    ],
+        { id: 'flywheel', label: 'Flywheel Builder', desc: 'Design self-reinforcing transformation cycles.', icon: 'fa-solid fa-circle-notch', color: 'text-cyan-400', vip: true },
+    { id: 'adaptflywheel', label: 'Adaptation Flywheel', desc: 'Sense → Decide → Execute 3-gear engine. Find your bottleneck. Benchmark vs DBS, Capital One, Nubank.', icon: 'fa-solid fa-gears', color: 'text-cyan-400' },
+    { id: 'bioniceconomics', label: 'Bionic Squad Econ', desc: 'Klarna-grade bionic squad economics + Velocity Trap heat + reinvestment plan.', icon: 'fa-solid fa-bolt-lightning', color: 'text-orange-400' },
+    { id: 'datacontract', label: 'Data Contract', desc: 'Compile JSON-Schema, dbt tests, Great Expectations & alerts from one contract definition.', icon: 'fa-solid fa-file-code', color: 'text-teal-400' },
+    { id: 'geology', label: 'Geology Scanner', desc: 'Map architectural layers; find voltage mismatches; get a 5-rung Modernization Ladder.', icon: 'fa-solid fa-layer-group', color: 'text-amber-400' },
+    { id: 'hiddenspread', label: 'Hidden Spread Hunter', desc: 'Find your bank\'s hidden-margin products before Wise/Stripe/Robinhood do.', icon: 'fa-solid fa-magnifying-glass-dollar', color: 'text-rose-400' },
+    { id: 'onyx', label: 'Onyx Liquidity', desc: 'Quantify trapped overnight capital. Project JPM Onyx-style 24/7 settlement savings.', icon: 'fa-solid fa-coins', color: 'text-yellow-500' },
+    { id: 'phygital', label: 'Phygital Branch', desc: 'Redesign branch as Apple Store + Virgin Lounge. CapEx, payback, 3 R\'s workforce pivot.', icon: 'fa-solid fa-store', color: 'text-emerald-400' },
+    { id: 'threelevelai', label: '3-Level AI', desc: 'Design Oracle / Creator / Actor AI roadmap per use case with FACTS gates and ROI horizons.', icon: 'fa-solid fa-brain', color: 'text-purple-400' },
+    { id: 'twoinbox', label: 'Two-in-a-Box', desc: 'Pair Business + Tech leads with swapped KPIs (DBS pattern). Score pair strength.', icon: 'fa-solid fa-people-arrows', color: 'text-pink-400' }],
     sims: [
         { id: 'simulator', label: 'Case Study', desc: '90-Day Turnaround Simulation.', icon: 'fa-solid fa-chess-knight', color: 'text-white' },
         { id: 'future', label: 'Future Bank', desc: 'Simulate your strategy to 2030.', icon: 'fa-solid fa-forward', color: 'text-purple-400' },
@@ -2584,8 +2598,11 @@ tools: {
         { id: 'resistneg', label: 'Resist Negotiate', desc: 'Negotiate with resistance archetypes.', icon: 'fa-solid fa-comments', color: 'text-orange-400' },
         { id: 'meridianday1', label: 'Meridian Day 1', desc: 'Play Sarah\'s first day as CDO.', icon: 'fa-solid fa-building-columns', color: 'text-purple-400' },
         { id: 'bionicbank', label: 'Bionic Bank', desc: 'Allocate human vs AI across value chain.', icon: 'fa-solid fa-user-gear', color: 'text-cyan-400' },
-        { id: 'selfdrive', label: 'Self-Drive Money', desc: 'Manage finances with autonomous AI.', icon: 'fa-solid fa-car', color: 'text-green-400' }
-    ]
+        { id: 'selfdrive', label: 'Self-Drive Money', desc: 'Manage finances with autonomous AI.', icon: 'fa-solid fa-car', color: 'text-green-400' },
+    { id: 'andoncord', label: 'Andon Cord', desc: 'Pull cord, stay silent, or hint. 6 rounds. Become Mark Fields or sidelined like Maria.', icon: 'fa-solid fa-bell-concierge', color: 'text-red-400' },
+    { id: 'aria', label: 'Aria Builder', desc: 'Define rules; run 30-day stochastic sim. RBC NOMI baseline. Score Autopilot vs Copilot.', icon: 'fa-solid fa-wand-sparkles', color: 'text-violet-400' },
+    { id: 'bilingual90day', label: 'Bilingual 90-Day', desc: 'Three phases: Audit, Alignment, Execution. 13 rituals. Land Demo Day or stuck in slides.', icon: 'fa-solid fa-calendar-check', color: 'text-blue-400' },
+    { id: 'lighthouseconsole', label: 'Lighthouse Console', desc: '90-day live cockpit: blockers, anti-scope, Demo Day. Score Tikkie vs Olympus.', icon: 'fa-solid fa-tower-observation', color: 'text-yellow-400' }]
 },
 
         
