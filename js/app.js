@@ -2601,6 +2601,7 @@ tools: {
         { id: 'gemba', label: 'Gemba Walk', desc: 'Walk departments, ask the right questions.', icon: 'fa-solid fa-person-walking-arrow-right', color: 'text-teal-400' },
         { id: 'resistneg', label: 'Resist Negotiate', desc: 'Negotiate with resistance archetypes.', icon: 'fa-solid fa-comments', color: 'text-orange-400' },
         { id: 'meridianday1', label: 'Meridian Day 1', desc: 'Play Sarah\'s first day as CDO.', icon: 'fa-solid fa-building-columns', color: 'text-purple-400' },
+        { id: 'instantloanmvp', label: 'Instant Loan MVP', desc: 'Build the Meridian instant-loan Lighthouse over 12 weeks. 4 endings: Tikkie / Mixed / Stalled / Halted.', icon: 'fa-solid fa-tower-broadcast', color: 'text-emerald-400' },
         { id: 'bionicbank', label: 'Bionic Bank', desc: 'Allocate human vs AI across value chain.', icon: 'fa-solid fa-user-gear', color: 'text-cyan-400' },
         { id: 'selfdrive', label: 'Self-Drive Money', desc: 'Manage finances with autonomous AI.', icon: 'fa-solid fa-car', color: 'text-green-400' },
     { id: 'andoncord', label: 'Andon Cord', desc: 'Pull cord, stay silent, or hint. 6 rounds. Become Mark Fields or sidelined like Maria.', icon: 'fa-solid fa-bell-concierge', color: 'text-red-400' },

@@ -35,7 +35,8 @@
       "Bash(node --check \"D:/Claude Desktop/Book App/js/components/radar/board-triage.js\")",
       "Bash(node --check \"D:/Claude Desktop/Book App/js/components/radar/repair-kit.js\")",
       "Bash(node --check \"D:/Claude Desktop/Book App/js/components/forge/ai-killswitch.js\")",
-      "Bash(node --check \"D:/Claude Desktop/Book App/js/components/forge/policy-encoder.js\")"
+      "Bash(node --check \"D:/Claude Desktop/Book App/js/components/forge/policy-encoder.js\")",
+      "Bash(node --check \"D:/Claude Desktop/Book App/js/components/sims/instant-loan-mvp.js\")"
     ]
   }
 }
