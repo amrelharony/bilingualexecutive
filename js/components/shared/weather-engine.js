@@ -1,0 +1,214 @@
+/* ═══════════════════════════════════════════════════════════════
+   LIVE CAIRO WEATHER & TIME-OF-DAY MATRIX (F3 — Ultra Revamp)
+   Single network authority. Fetches:
+     • Open-Meteo forecast (current + 6h hourly + UV + humidity + visibility)
+     • Open-Meteo air-quality (PM10 / PM2.5 / dust)
+   Hides chip silently on forecast failure. AQ failure → aq=null
+   (never falls back to stale — a 6h-old dust reading is worse than none).
+
+   Contracts:
+     • Writes Alpine store `weather`.
+     • Fans out full sensor bundle to subscribers via onUpdate(cb).
+     • Keeps calling window._setWeatherMood(code) for mood-engine.
+   ═══════════════════════════════════════════════════════════════ */
+
+document.addEventListener('alpine:init', () => {
+    const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast'
+        + '?latitude=30.0444&longitude=31.2357'
+        + '&current=temperature_2m,apparent_temperature,relative_humidity_2m,'
+        + 'weather_code,wind_speed_10m,uv_index,visibility,is_day'
+        + '&hourly=temperature_2m,weather_code,precipitation_probability'
+        + '&forecast_days=1'
+        + '&timezone=Africa%2FCairo';
+
+    const AQ_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality'
+        + '?latitude=30.0444&longitude=31.2357'
+        + '&current=pm10,pm2_5,dust'
+        + '&hourly=pm10'
+        + '&forecast_days=1'
+        + '&timezone=Africa%2FCairo';
+
+    function wmoMap(code, isDay) {
+        const night = isDay === 0 || isDay === false;
+        if (code === 0) {
+            return night
+                ? { icon: 'fa-solid fa-moon',      color: '#cbd5e1' }
+                : { icon: 'fa-solid fa-sun',       color: '#fbbf24' };
+        }
+        if (code >= 1 && code <= 3) {
+            return night
+                ? { icon: 'fa-solid fa-cloud-moon', color: '#94a3b8' }
+                : { icon: 'fa-solid fa-cloud-sun',  color: '#94a3b8' };
+        }
+        if (code === 45 || code === 48)     return { icon: 'fa-solid fa-smog',                 color: '#64748b' };
+        if (code >= 51 && code <= 67)       return { icon: 'fa-solid fa-cloud-rain',           color: '#60a5fa' };
+        if (code >= 71 && code <= 77)       return { icon: 'fa-solid fa-snowflake',            color: '#e0f2fe' };
+        if (code >= 80 && code <= 82)       return { icon: 'fa-solid fa-cloud-showers-heavy',  color: '#3b82f6' };
+        if (code >= 95 && code <= 99)       return { icon: 'fa-solid fa-bolt',                 color: '#a78bfa' };
+        return { icon: 'fa-solid fa-cloud', color: '#94a3b8' };
+    }
+
+    function baseStatusLabel() {
+        let hour = new Date().getHours();
+        let weekday = new Date().getDay();
+        try {
+            const parts = new Intl.DateTimeFormat('en-US', {
+                timeZone: 'Africa/Cairo',
+                hour: '2-digit', hour12: false, weekday: 'short'
+            }).formatToParts(new Date());
+            const h = parts.find(p => p.type === 'hour');
+            const w = parts.find(p => p.type === 'weekday');
+            if (h) hour = parseInt(h.value, 10);
+            if (w) {
+                const map = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+                if (map[w.value] != null) weekday = map[w.value];
+            }
+        } catch (_) {}
+        if (weekday === 5 || weekday === 6) return 'WEEKEND MODE';
+        if (hour >= 9 && hour < 17 && weekday >= 1 && weekday <= 4) return 'BUILDING FINTECH';
+        return 'LATE SHIFT';
+    }
+
+    async function fetchJSON(url, ms) {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), ms);
+        try {
+            const res = await fetch(url, { signal: ctrl.signal });
+            if (!res.ok) throw new Error('bad status ' + res.status);
+            return await res.json();
+        } finally {
+            clearTimeout(t);
+        }
+    }
+
+    Alpine.store('weather', {
+        ready: false,
+        tempC: null,
+        apparentC: null,
+        humidity: null,
+        code: null,
+        windKph: null,
+        uv: null,
+        visibility: null,
+        isDay: null,
+        icon: 'fa-solid fa-cloud',
+        color: '#94a3b8',
+        statusLabel: baseStatusLabel(),
+        contextualStatus: baseStatusLabel(),
+        trendArrow: '→',
+        aq: null,
+        hourly: null,
+        sensors: null,
+        _subscribers: [],
+        _timer: null,
+
+        init() {
+            this.refresh();
+            this._timer = setInterval(() => this.refresh(), 60 * 60 * 1000);
+            setInterval(() => {
+                this.statusLabel = baseStatusLabel();
+                if (!this.contextualStatus) this.contextualStatus = this.statusLabel;
+            }, 60 * 1000);
+        },
+
+        onUpdate(cb) {
+            if (typeof cb === 'function') this._subscribers.push(cb);
+            if (this.sensors) {
+                try { cb(this.sensors); } catch (_) {}
+            }
+        },
+
+        async refresh() {
+            let forecast;
+            try {
+                forecast = await fetchJSON(FORECAST_URL, 6000);
+                const c = forecast && forecast.current;
+                if (!c) throw new Error('no current');
+
+                this.tempC      = Math.round(c.temperature_2m);
+                this.apparentC  = c.apparent_temperature != null ? Math.round(c.apparent_temperature) : this.tempC;
+                this.humidity   = c.relative_humidity_2m != null ? Math.round(c.relative_humidity_2m) : null;
+                this.code       = c.weather_code;
+                this.windKph    = Math.round(c.wind_speed_10m);
+                this.uv         = c.uv_index != null ? c.uv_index : null;
+                this.visibility = c.visibility != null ? c.visibility : null;
+                this.isDay      = c.is_day;
+                this.hourly     = forecast.hourly || null;
+
+                const m = wmoMap(this.code, this.isDay);
+                this.icon = m.icon;
+                this.color = m.color;
+                if (this.tempC < 5)  this.color = '#60a5fa';
+                if (this.tempC > 35) this.color = '#ef4444';
+
+                this.trendArrow = this._computeTrend();
+                this.statusLabel = baseStatusLabel();
+                this.ready = true;
+
+                if (typeof window._setWeatherMood === 'function') {
+                    window._setWeatherMood(this.code);
+                }
+            } catch (e) {
+                this.ready = false;
+                return;
+            }
+
+            // AQ is best-effort. Never stale.
+            try {
+                const aq = await fetchJSON(AQ_URL, 6000);
+                const ac = aq && aq.current;
+                if (!ac) throw new Error('no aq current');
+                this.aq = {
+                    pm10: ac.pm10 != null ? Math.round(ac.pm10) : null,
+                    pm25: ac.pm2_5 != null ? Math.round(ac.pm2_5) : null,
+                    dust: ac.dust != null ? Math.round(ac.dust) : null,
+                    hourlyPm10: (aq.hourly && aq.hourly.pm10) || null,
+                    hourlyTime: (aq.hourly && aq.hourly.time) || null,
+                };
+            } catch (_) {
+                this.aq = null;
+            }
+
+            this.sensors = this._buildSensors();
+            this._fanOut();
+        },
+
+        _computeTrend() {
+            try {
+                if (!this.hourly || !this.hourly.time || !this.hourly.temperature_2m) return '→';
+                const nowIso = new Date().toISOString().slice(0, 13);
+                let idx = this.hourly.time.findIndex(t => t.slice(0, 13) >= nowIso);
+                if (idx < 0) idx = 0;
+                const future = this.hourly.temperature_2m[idx + 3];
+                if (future == null) return '→';
+                const delta = future - this.tempC;
+                if (delta >= 2) return '↑';
+                if (delta <= -2) return '↓';
+                return '→';
+            } catch (_) { return '→'; }
+        },
+
+        _buildSensors() {
+            return {
+                tempC: this.tempC,
+                apparentC: this.apparentC,
+                humidity: this.humidity,
+                wmo: this.code,
+                windKph: this.windKph,
+                uv: this.uv,
+                visibility: this.visibility,
+                hourly: this.hourly,
+                aq: this.aq,
+                now: new Date(),
+            };
+        },
+
+        _fanOut() {
+            for (const cb of this._subscribers) {
+                try { cb(this.sensors); } catch (e) { console.warn('[weather] subscriber failed', e); }
+            }
+        },
+    });
+
+    Alpine.store('weather').init();
+});

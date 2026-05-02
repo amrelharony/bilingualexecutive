@@ -1,0 +1,12 @@
+{"sessionId":"3bf8f8","location":"app.js:_installApp:entry","message":"_installApp called","data":{},"timestamp":1772246103819,"hypothesisId":"A"}
+{"sessionId":"3bf8f8","location":"app.js:_installApp:state","message":"toolkit state before action","data":{"hasDeferredPrompt":false,"pwaInstructionsVisibleBefore":false,"showPwaPrompt":false},"timestamp":1772246103819,"hypothesisId":"C"}
+{"sessionId":"3bf8f8","location":"app.js:_installApp:after-set","message":"set _pwaInstructionsVisible","data":{"pwaInstructionsVisibleAfter":true},"timestamp":1772246103820,"hypothesisId":"C"}
+{"sessionId":"3bf8f8","location":"app.js:_installApp:entry","message":"_installApp called","data":{},"timestamp":1772246118579,"hypothesisId":"A"}
+{"sessionId":"3bf8f8","location":"app.js:_installApp:after-set","message":"set _pwaInstructionsVisible","data":{"pwaInstructionsVisibleAfter":true},"timestamp":1772246118579,"hypothesisId":"C"}
+{"sessionId":"3bf8f8","location":"app.js:_installApp:state","message":"toolkit state before action","data":{"hasDeferredPrompt":false,"pwaInstructionsVisibleBefore":false,"showPwaPrompt":false},"timestamp":1772246118579,"hypothesisId":"C"}
+{"sessionId":"3bf8f8","location":"app.js:_installApp:entry","message":"_installApp called","data":{},"timestamp":1772246181024,"hypothesisId":"A"}
+{"sessionId":"3bf8f8","location":"app.js:_installApp:after-set","message":"set _pwaInstructionsVisible","data":{"pwaInstructionsVisibleAfter":true},"timestamp":1772246181025,"hypothesisId":"C"}
+{"sessionId":"3bf8f8","location":"app.js:_installApp:state","message":"toolkit state before action","data":{"hasDeferredPrompt":false,"pwaInstructionsVisibleBefore":false,"showPwaPrompt":false},"timestamp":1772246181025,"hypothesisId":"C"}
+{"sessionId":"3bf8f8","location":"app.js:_installApp:entry","message":"_installApp called","data":{},"timestamp":1772246220715,"hypothesisId":"A"}
+{"sessionId":"3bf8f8","location":"app.js:_installApp:after-set","message":"set _pwaInstructionsVisible","data":{"pwaInstructionsVisibleAfter":true},"timestamp":1772246220716,"hypothesisId":"C"}
+{"sessionId":"3bf8f8","location":"app.js:_installApp:state","message":"toolkit state before action","data":{"hasDeferredPrompt":false,"pwaInstructionsVisibleBefore":false,"showPwaPrompt":false},"timestamp":1772246220715,"hypothesisId":"C"}
