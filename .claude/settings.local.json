@@ -29,7 +29,13 @@
       "Bash(python .tmp_extract.py geology \"C:/Users/MT/.claude/projects/D--Claude-Desktop-Book-App/df6dcf66-6c8a-48fc-92c8-19740adf76b8.jsonl\")",
       "Bash(python .tmp_integrate.py)",
       "Bash(node --check \"D:/Claude Desktop/Book App/js/app.js\")",
-      "Bash(echo \"exit:$?\")"
+      "Bash(echo \"exit:$?\")",
+      "Bash(rm -f .tmp_geology.html)",
+      "Bash(git rm *)",
+      "Bash(node --check \"D:/Claude Desktop/Book App/js/components/radar/board-triage.js\")",
+      "Bash(node --check \"D:/Claude Desktop/Book App/js/components/radar/repair-kit.js\")",
+      "Bash(node --check \"D:/Claude Desktop/Book App/js/components/forge/ai-killswitch.js\")",
+      "Bash(node --check \"D:/Claude Desktop/Book App/js/components/forge/policy-encoder.js\")"
     ]
   }
 }
