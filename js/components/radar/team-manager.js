@@ -1,3 +1,7 @@
+// NOTE (P3 hygiene): `teamManagerComponent` is defined here (Supabase team-codes +
+// leaderboards) but no x-data binding exists in index.html. Functional code that's
+// not currently wired into a tab. To activate: add a tab section with `x-data="teamManagerComponent"`
+// and a slug + nav entry. Otherwise, delete to remove dead code.
 document.addEventListener('alpine:init', () => {
     Alpine.data('teamManagerComponent', () => ({
         activeTeam: null, // { id, name, code }

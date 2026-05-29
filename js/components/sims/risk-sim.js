@@ -1,3 +1,4 @@
+// Ch.5 — CRO objection handler (Marcus / Cloud / AI / Speed)
 document.addEventListener('alpine:init', () => {
     Alpine.data('riskSimComponent', () => ({
         active: false,

@@ -1,3 +1,4 @@
+// Ch.8 — Empathy Engineering (Risk Wall / Territorial / Burned Veteran)
 document.addEventListener('alpine:init', () => {
     Alpine.data('resistanceNegotiateComponent', () => ({
         active: false,
@@ -13,13 +14,20 @@ document.addEventListener('alpine:init', () => {
         roundAttempts: 0,
         cumulativeTrust: 0,
 
+        // Canonical book scenarios (Ch.8, lines 4763-4819) wired to the game's three archetypes:
+        //   gatekeeper → "Risk Wall" (CRO David)
+        //   defender   → "Territorial Defense" (Ops Head Sarah)
+        //   veteran    → "Burned Veteran"
         archetypes: [
             {
-                id: 'defender', name: 'The Defender',
-                title: 'Margaret Chen, VP of Operations (22 years at the bank)',
+                id: 'defender', name: 'The Defender (Territorial Defense)',
+                title: 'Sarah Chen, Head of Operations (22 years at the bank)',
                 portrait: 'A meticulous woman in her 50s with reading glasses. Her office wall displays every operational excellence award the bank has won.',
-                fear: 'Loss of control and relevance',
-                argument: '"I\'ve spent two decades building these processes. Every edge case, every regulatory nuance is embedded in how we work. You want to replace that with some agile framework? My team processes 50,000 transactions daily at 99.97% accuracy. Show me your digital platform that can match that."',
+                fear: 'Loss of control over her team and her processes',
+                argument: '"You want to take MY team and embed them in some "Squad"? They report to me. I have spent two decades building these processes. My team processes 50,000 transactions daily at 99.97% accuracy. Show me your agile framework that can match that."',
+                bookScenario: 'Scenario 2 — "The Territorial Defense"',
+                bookScript: '"Sarah, I\'m not trying to steal your headcount. I\'m trying to steal your headaches. Right now, your team spends 60% of their time fixing data errors from IT. If we embed them in the Squad, they can fix the code BEFORE it breaks. They still report to you for their career growth, but we give them a chance to stop the fire rather than just fight it. Let\'s try it for 90 days. If it hurts your operation, we revert."',
+                bookShift: 'Acknowledge their ownership, then reframe the change as "pain relief" rather than "loss of control."',
                 resistanceMeter: 80,
                 effectivenessMatrix: { empathize: 25, evidence: 35, incentivize: 5, involve: 30 },
                 strategies: {
@@ -36,7 +44,10 @@ document.addEventListener('alpine:init', () => {
                 title: 'Dave Kowalski, Senior Technology Manager (survived 4 transformation programs)',
                 portrait: 'A tired-looking man with a dry sense of humor. His desk has a graveyard of branded mugs: "Project Phoenix," "Digital First," "Transformation 2020," and "OneBank."',
                 fear: 'Wasted effort on yet another doomed initiative',
-                argument: '"Oh, another transformation. Let me guess -- this one\'s different? I\'ve heard that four times now. Project Phoenix? Dead in 18 months. Digital First? The sponsor got promoted and nobody picked it up. Come back when you\'re still here in a year."',
+                argument: '"Oh, another transformation. Let me guess -- this one\'s different? We tried this in 2015. It failed. We tried again in 2018. It failed. Come back when you\'re still here in a year."',
+                bookScenario: 'Scenario 3 — "The Burned Veteran"',
+                bookScript: '"You are right. It DID fail in 2015. And it failed in 2018. I\'ve read the post-mortems. The reason it failed then was that we tried a \'Big Bang\' without changing the governance. That\'s why this time, we are starting with just one Lighthouse team, and we aren\'t scaling it until we prove it works. I need your institutional memory to tell me: what was the SPECIFIC landmine that killed the 2015 project, so I don\'t step on it today?"',
+                bookShift: 'Validate their experience. Convert their cynicism into "Strategic Foresight" by asking them to name the landmine.',
                 resistanceMeter: 80,
                 effectivenessMatrix: { empathize: 40, evidence: 10, incentivize: 15, involve: 15 },
                 strategies: {
@@ -49,11 +60,14 @@ document.addEventListener('alpine:init', () => {
                 coaching: 'The Burned Veteran carries organizational scar tissue. Data fails because they have seen data weaponized before. Empathy works because it acknowledges the history and shows you understand WHY past efforts failed. Only then will they believe this time is different.'
             },
             {
-                id: 'gatekeeper', name: 'The Gatekeeper',
-                title: 'Robert Thornton, Head of Enterprise Data (controls access to all core systems)',
-                portrait: 'A precise man who speaks in acronyms and architectural diagrams. His whiteboard shows a complex system diagram with himself at the center of every data flow.',
-                fear: 'Loss of information monopoly and organizational power',
-                argument: '"You want direct API access to the customer data lake? Every data request goes through my team for a reason -- quality, lineage, compliance, PII protection. Last team that got direct access caused a $2M breach. Submit a request through intake. Current wait: eight weeks."',
+                id: 'gatekeeper', name: 'The Risk Wall',
+                title: 'David Thornton, Chief Risk Officer (58, survived 3 recessions and the 2008 crash)',
+                portrait: 'A 58-year-old CRO who has kept this bank out of the newspaper for 20 years. His office wall has framed regulatory decision letters going back to 2003.',
+                fear: 'Becoming the person who let a breach happen on his watch',
+                argument: '"You want to deploy on the public cloud? It\'s not secure. Mainframes have been running for 40 years without a major incident. Submit a security assessment. Current wait: eight weeks."',
+                bookScenario: 'Scenario 1 — "The Risk Wall"',
+                bookScript: '"David, I know your job is to keep us out of the newspaper, and you\'ve done that successfully for 20 years. I am not asking you to lower the standards. I am asking you to help me MODERNIZE the shield. If we stay on the mainframe, we can\'t patch security flaws fast enough. If we move to the cloud, we can patch automatically. I need YOUR expertise to define the security rules for that environment. Will you help me build the guardrails?"',
+                bookShift: 'Move them from "Blocker" to "Co-Designer." You are not asking them to lower standards — you are asking them to design the new shield.',
                 resistanceMeter: 80,
                 effectivenessMatrix: { empathize: 10, evidence: 20, incentivize: 40, involve: 20 },
                 strategies: {

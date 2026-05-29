@@ -1,3 +1,4 @@
+// Ch.10 — Continuous Adaptation plasticity (5 dimensions)
 document.addEventListener('alpine:init', () => {
     Alpine.data('adaptMonitorComponent', () => ({
         // The 5 Dimensions of Plasticity

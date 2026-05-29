@@ -1,3 +1,4 @@
+// Ch.4 — Zombie Scrum ceremony debugger
 document.addEventListener('alpine:init', () => {
     Alpine.data('zombieRoomComponent', () => ({
         active: false,

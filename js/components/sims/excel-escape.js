@@ -1,3 +1,4 @@
+// Ch.2 — Excel Factory escape room (legacy modernisation)
 document.addEventListener('alpine:init', () => {
     Alpine.data('excelEscapeComponent', () => ({
         active: false,

@@ -1,3 +1,4 @@
+// Ch.5 — Regulatory impact (PSD3 / EU AI Act / DORA / Basel IV)
 document.addEventListener('alpine:init', () => {
     Alpine.data('regSimulatorComponent', () => ({
         selectedReg: null,

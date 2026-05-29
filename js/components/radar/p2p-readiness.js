@@ -1,3 +1,4 @@
+// Ch.6 — Project-to-Product readiness
 document.addEventListener('alpine:init', () => {
     Alpine.data('p2pReadinessComponent', () => ({
         result: null,

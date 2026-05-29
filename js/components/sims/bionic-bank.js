@@ -1,3 +1,4 @@
+// Ch.10 — Bionic Banking (AI engine + Human pilot)
 document.addEventListener('alpine:init', () => {
     Alpine.data('bionicBankComponent', () => ({
         active: false,

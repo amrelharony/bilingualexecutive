@@ -1,3 +1,4 @@
+// Ch.4 — Psychological Safety (Edmondson stages)
 document.addEventListener('alpine:init', () => {
     Alpine.data('psychSafetyComponent', () => ({
         result: null,

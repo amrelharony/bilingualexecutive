@@ -1,3 +1,4 @@
+// Ch.2 — Cross-silo information routing
 document.addEventListener('alpine:init', () => {
     Alpine.data('siloBreakerComponent', () => ({
         active: false,

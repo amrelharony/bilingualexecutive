@@ -1,3 +1,4 @@
+// Ch.4 — Sprint completion forecasting
 document.addEventListener('alpine:init', () => {
     Alpine.data('sprintHealthComponent', () => ({
         inputs: {

@@ -1,3 +1,4 @@
+// Ch.5 — Shadow IT exposure (Cisco 730 services pattern)
 document.addEventListener('alpine:init', () => {
     Alpine.data('shadowRiskDeepComponent', () => ({
         result: null,

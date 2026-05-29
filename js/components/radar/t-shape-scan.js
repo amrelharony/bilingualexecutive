@@ -1,3 +1,4 @@
+// Ch.8 — T-shaped vs I-shaped skill profiles
 document.addEventListener('alpine:init', () => {
     Alpine.data('tShapeScanComponent', () => ({
         result: null,

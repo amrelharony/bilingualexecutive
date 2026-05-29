@@ -36,7 +36,23 @@
       "Bash(node --check \"D:/Claude Desktop/Book App/js/components/radar/repair-kit.js\")",
       "Bash(node --check \"D:/Claude Desktop/Book App/js/components/forge/ai-killswitch.js\")",
       "Bash(node --check \"D:/Claude Desktop/Book App/js/components/forge/policy-encoder.js\")",
-      "Bash(node --check \"D:/Claude Desktop/Book App/js/components/sims/instant-loan-mvp.js\")"
+      "Bash(node --check \"D:/Claude Desktop/Book App/js/components/sims/instant-loan-mvp.js\")",
+      "Bash(node --check \"D:/Claude Desktop/Book App/js/components/radar/water-scrum-fall.js\")",
+      "Bash(node --check \"D:/Claude Desktop/Book App/js/components/radar/empiricism-test.js\")",
+      "Bash(node --check \"D:/Claude Desktop/Book App/js/components/radar/cloud-bill-shock.js\")",
+      "Bash(node --check \"D:/Claude Desktop/Book App/js/components/radar/ai-lockin.js\")",
+      "Bash(node --check \"D:/Claude Desktop/Book App/js/components/radar/esg-chain.js\")",
+      "Bash(node --check \"D:/Claude Desktop/Book App/js/components/radar/excel-fragility.js\")",
+      "Bash(node --check \"D:/Claude Desktop/Book App/js/components/radar/feature-factory.js\")",
+      "Bash(node --check \"D:/Claude Desktop/Book App/js/components/forge/bubble-kit.js\")",
+      "Bash(node --check \"D:/Claude Desktop/Book App/js/components/forge/scale-roadmap.js\")",
+      "Bash(node --check \"D:/Claude Desktop/Book App/js/components/forge/three-phase-roadmap.js\")",
+      "Bash(sed \"s/currentTab === '//; s/'//\")",
+      "Read(//tmp/**)",
+      "Bash(cat)",
+      "Bash(bash /tmp/add_headers.sh)",
+      "Bash(gh auth *)",
+      "Bash(echo \"---GH EXIT: $?---\")"
     ]
   }
 }

@@ -1,28 +1,75 @@
 document.addEventListener('alpine:init', () => {
     Alpine.data('libraryManagerComponent', () => ({
-        view: 'books', // 'books' or 'stack'
+        // Tool B — Recommended Reading & Tools (book lines 6559-6616)
+        // Canonical 9 books in 3 themes + 8 tech-stack tools in 3 stacks (Delivery, Data, Collaboration).
+        view: 'books',          // 'books' | 'stack'
+        themeFilter: 'all',     // 'all' | 'agile' | 'data' | 'leadership'
+        stackFilter: 'all',     // 'all' | 'delivery' | 'data' | 'collab'
         literacyScore: 0,
-        
-        // User State
+
         readBooks: [],
         knownTools: [],
 
-        // 1. THE BOOKSHELF
+        // ── 1. THE BOOKSHELF — 9 canonical books in 3 themes ──────────
         books: [
-            { id: 'p2p', title: 'Project to Product', author: 'Mik Kersten', domain: 'Strategy', impact: 'High', summary: "Stop funding 'projects' that end. Fund 'products' that live. Measures 'Flow' instead of hours." },
-            { id: 'team', title: 'Team Topologies', author: 'Skelton & Pais', domain: 'Org Design', impact: 'High', summary: "Conway's Law applied. Don't let your org chart break your architecture. Define interaction modes." },
-            { id: 'accelerate', title: 'Accelerate', author: 'Nicole Forsgren', domain: 'DevOps', impact: 'Critical', summary: "The science of DORA metrics. Speed leads to stability, not the other way around." },
-            { id: 'phoenix', title: 'The Phoenix Project', author: 'Gene Kim', domain: 'Culture', impact: 'Medium', summary: "A novel about IT Ops. Helps you empathize with the people keeping the lights on." },
-            { id: 'inspired', title: 'Inspired', author: 'Marty Cagan', domain: 'Product', impact: 'High', summary: "How to build products customers love. Moves from 'Feature Factory' to 'Problem Solving'." }
+            // Theme: Agile Strategy (Chapters 4, 6, 7)
+            { id: 'p2p',          theme: 'agile',      themeLabel: 'Agile Strategy',     chapters: 'Ch.4, 6, 7',
+              title: 'Project to Product', author: 'Mik Kersten', impact: 'High',
+              summary: 'Definitive guide to the Flow Framework. Mechanics of shifting from tracking hours to tracking value.' },
+            { id: 'team',         theme: 'agile',      themeLabel: 'Agile Strategy',     chapters: 'Ch.2, 7',
+              title: 'Team Topologies', author: 'Skelton & Pais', impact: 'High',
+              summary: "Conway's Law applied. Don't let your org chart break your architecture. Defines interaction modes for fast flow." },
+            { id: 'sooner',       theme: 'agile',      themeLabel: 'Agile Strategy',     chapters: 'Ch.4, 5',
+              title: 'Sooner Safer Happier', author: 'Jonathan Smart', impact: 'Critical',
+              summary: 'Written by the former lead of Ways of Working at Barclays. The rare Agile book written for highly-regulated banking.' },
+
+            // Theme: Data Governance & Mastery (Chapters 2, 5)
+            { id: 'mesh',         theme: 'data',       themeLabel: 'Data Governance',    chapters: 'Ch.5',
+              title: 'Data Mesh: Delivering Data-Driven Value at Scale', author: 'Zhamak Dehghani', impact: 'Critical',
+              summary: 'The core inspiration for "Data as a Product." Mandatory for CDOs and Data Architects on decentralised data governance.' },
+            { id: 'dama',         theme: 'data',       themeLabel: 'Data Governance',    chapters: 'Ch.2, 5',
+              title: 'DAMA-DMBOK (Data Management Body of Knowledge)', author: 'DAMA International', impact: 'High',
+              summary: 'The encyclopedia of data. Reference manual for defining standards on quality, lineage, and security.' },
+            { id: 'infonomics',   theme: 'data',       themeLabel: 'Data Governance',    chapters: 'Ch.2',
+              title: 'Infonomics', author: 'Doug Laney', impact: 'High',
+              summary: 'Treats data as an actual asset class on the balance sheet. Excellent for explaining data-governance value to a CFO.' },
+
+            // Theme: Leadership & Culture (Chapters 3, 8)
+            { id: 'hitrefresh',   theme: 'leadership', themeLabel: 'Leadership & Culture', chapters: 'Ch.3, 8',
+              title: 'Hit Refresh', author: 'Satya Nadella', impact: 'Critical',
+              summary: "Microsoft's cultural turnaround — the best case study on moving from a Know-It-All to a Learn-It-All culture." },
+            { id: 'fearless',     theme: 'leadership', themeLabel: 'Leadership & Culture', chapters: 'Ch.3',
+              title: 'The Fearless Organization', author: 'Amy Edmondson', impact: 'Critical',
+              summary: 'Academic foundation for Psychological Safety. Proves why speaking up is crucial for risk management in banking.' },
+            { id: 'banking',      theme: 'leadership', themeLabel: 'Leadership & Culture', chapters: 'Ch.8',
+              title: 'Banking On It', author: 'Anne Boden', impact: 'High',
+              summary: 'Memoir of the founder of Starling Bank — a Bilingual Executive (career banker who learned tech) who built a bank from scratch.' }
         ],
 
-        // 2. THE TECH STACK
+        // ── 2. THE TECH STACK — 8 canonical tools in 3 stacks ─────────
+        // From book lines 6603-6616: Delivery (Engine), Data (Fuel), Collaboration (Glue).
         techStack: [
-            { id: 'kafka', name: 'Kafka', category: 'Data', analogy: "The Central Nervous System", desc: "Real-time event streaming. It lets systems 'react' instead of 'ask'." },
-            { id: 'k8s', name: 'Kubernetes', category: 'Infra', analogy: "The Container Ship Captain", desc: "Automates the deployment and scaling of software containers. Prevents manual server management." },
-            { id: 'api', name: 'REST/GraphQL API', category: 'Integration', analogy: "The Universal Adapter", desc: "The standardized plug that allows different software to talk without knowing how the other works." },
-            { id: 'cicd', name: 'CI/CD Pipeline', category: 'Process', analogy: "The Assembly Line", desc: "Automated testing and delivery. The factory floor that turns code into value." },
-            { id: 'snowflake', name: 'Snowflake/Databricks', category: 'Data', analogy: "The Brain", desc: "Separates storage from compute. Allows massive data analysis without slowing down the bank." }
+            // The Delivery Stack (The Engine)
+            { id: 'jira',      stack: 'delivery', stackLabel: 'Delivery Stack — The Engine',  name: 'Jira / Azure DevOps',
+              analogy: 'The Production Floor', desc: 'Tracking work and backlog management. Where Stories live until they ship.' },
+            { id: 'github',    stack: 'delivery', stackLabel: 'Delivery Stack — The Engine',  name: 'GitHub / GitLab',
+              analogy: 'The Vault Where Code Lives', desc: 'Version-controlled source repository. Where the bank\'s real intellectual property is stored.' },
+            { id: 'cicd',      stack: 'delivery', stackLabel: 'Delivery Stack — The Engine',  name: 'Jenkins / CircleCI',
+              analogy: 'The Assembly Line', desc: 'CI/CD pipeline tools that automate testing and deployment. Turn code into value safely and continuously.' },
+
+            // The Data Stack (The Fuel)
+            { id: 'snowflake', stack: 'data',     stackLabel: 'Data Stack — The Fuel',         name: 'Snowflake / Databricks',
+              analogy: 'The Brain', desc: 'Modern cloud data platforms that separate storage from compute — essential for escaping the Data Swamp.' },
+            { id: 'collibra',  stack: 'data',     stackLabel: 'Data Stack — The Fuel',         name: 'Collibra / Alation',
+              analogy: 'The Map of Your Data', desc: 'Data Catalog tools. They tell you what data exists, where it lives, and who owns it.' },
+            { id: 'kafka',     stack: 'data',     stackLabel: 'Data Stack — The Fuel',         name: 'Kafka',
+              analogy: 'The Central Nervous System', desc: 'Event Streaming. Real-time data movement so systems react instead of ask.' },
+
+            // The Collaboration Stack (The Glue)
+            { id: 'slack',     stack: 'collab',   stackLabel: 'Collaboration Stack — The Glue', name: 'Slack / Microsoft Teams',
+              analogy: 'The Watercooler That Scales', desc: 'Breaking silos and enabling asynchronous communication across distributed squads.' },
+            { id: 'miro',      stack: 'collab',   stackLabel: 'Collaboration Stack — The Glue', name: 'Miro / Mural',
+              analogy: 'The Whiteboard That Never Fills Up', desc: 'Digital whiteboards for remote agile collaboration — story mapping, retros, storyboard audits.' }
         ],
 
         init() {
@@ -30,7 +77,25 @@ document.addEventListener('alpine:init', () => {
             this.readBooks = saved.readBooks || [];
             this.knownTools = saved.knownTools || [];
             this.calculateScore();
-            Alpine.store('gamification').trackToolUse('library', 'academy');
+            try { Alpine.store('gamification')?.trackToolUse('library', 'academy'); } catch (_) {}
+        },
+
+        get filteredBooks() {
+            if (this.themeFilter === 'all') return this.books;
+            return this.books.filter(b => b.theme === this.themeFilter);
+        },
+
+        get filteredStack() {
+            if (this.stackFilter === 'all') return this.techStack;
+            return this.techStack.filter(t => t.stack === this.stackFilter);
+        },
+
+        booksByTheme(theme) {
+            return this.books.filter(b => b.theme === theme);
+        },
+
+        toolsByStack(stack) {
+            return this.techStack.filter(t => t.stack === stack);
         },
 
         toggleBook(id) {
@@ -38,7 +103,7 @@ document.addEventListener('alpine:init', () => {
                 this.readBooks = this.readBooks.filter(b => b !== id);
             } else {
                 this.readBooks.push(id);
-                Alpine.store('gamification').trackBookRead();
+                try { Alpine.store('gamification')?.trackBookRead(); } catch (_) {}
             }
             this.save();
         },
@@ -66,36 +131,51 @@ document.addEventListener('alpine:init', () => {
             this.literacyScore = Math.round((completed / totalItems) * 100);
         },
 
-        // --- ADVANCED PROMPT GENERATOR ---
+        // Per-theme / per-stack progress for the UI.
+        themeProgress(theme) {
+            const items = this.books.filter(b => b.theme === theme);
+            const done = items.filter(b => this.readBooks.includes(b.id)).length;
+            return { done, total: items.length, pct: items.length ? Math.round((done / items.length) * 100) : 0 };
+        },
+
+        stackProgress(stack) {
+            const items = this.techStack.filter(t => t.stack === stack);
+            const done = items.filter(t => this.knownTools.includes(t.id)).length;
+            return { done, total: items.length, pct: items.length ? Math.round((done / items.length) * 100) : 0 };
+        },
+
         generateCurriculumPrompt() {
-            // Identify Gaps
             const unread = this.books.filter(b => !this.readBooks.includes(b.id));
             const unknown = this.techStack.filter(t => !this.knownTools.includes(t.id));
-            
-            let focusArea = "Generalist";
-            if (unread.some(b => b.domain === 'DevOps') && unknown.some(t => t.category === 'Infra')) focusArea = "Engineering Maturity";
-            if (unread.some(b => b.domain === 'Product')) focusArea = "Product Thinking";
 
-            const gapList = unread.map(b => `- Book: "${b.title}" (${b.domain})`).join("\n") + "\n" + 
-                            unknown.map(t => `- Tech: ${t.name} (${t.category})`).join("\n");
+            // Identify the heaviest-gap theme.
+            const themeGaps = ['agile', 'data', 'leadership'].map(t => ({ t, gap: this.themeProgress(t).total - this.themeProgress(t).done }));
+            themeGaps.sort((a, b) => b.gap - a.gap);
+            const focusTheme = themeGaps[0].gap > 0 ? themeGaps[0].t : 'balanced';
+            const focusLabel = { agile: 'Agile Strategy', data: 'Data Governance', leadership: 'Leadership & Culture', balanced: 'No primary gap' }[focusTheme];
 
-            return `ACT AS: A Chief of Staff and Executive Tutor.
+            const gapList = [
+                ...unread.map(b => `- BOOK [${b.themeLabel}]: "${b.title}" by ${b.author} — ${b.summary}`),
+                ...unknown.map(t => `- TECH [${t.stackLabel}]: ${t.name} — analogy: ${t.analogy}`)
+            ].join('\n');
 
-## MY KNOWLEDGE AUDIT
-I have assessed my "Bilingual Fluency".
-- **Current Literacy Score:** ${this.literacyScore}%
-- **Primary Knowledge Gap:** ${focusArea}
+            return `ACT AS: A Chief of Staff and Executive Tutor for a Bilingual Executive in banking.
 
-## MISSING CONCEPTS (I have NOT read/understood these yet)
-${gapList || "No gaps! I have completed the core curriculum."}
+## MY KNOWLEDGE AUDIT (from Tool B — Recommended Reading & Tools)
+- **Current Bilingual Literacy Score**: ${this.literacyScore}%
+- **Primary Knowledge Gap**: ${focusLabel}
+- **Books read**: ${this.readBooks.length}/${this.books.length} | **Tech tools known**: ${this.knownTools.length}/${this.techStack.length}
+
+## MISSING CONCEPTS
+${gapList || 'No gaps — full canonical curriculum complete.'}
 
 ## YOUR MISSION
-Create a **"Cheat Sheet"** for me to bridge these specific gaps immediately.
-1. **The 2-Minute Drill:** For the unread books, give me the single most important "Mental Model" from each (e.g. from Team Topologies -> "Conway's Law").
-2. **The Tech Analogy:** For the unknown tools, explain them using non-technical banking metaphors (e.g. "Kubernetes is like...").
-3. **The Boardroom Question:** Give me one smart question to ask my CTO to prove I understand these specific missing concepts.
+1. **The 2-Minute Drill**: For each unread book, give me the single most important Mental Model in one sentence (e.g. Team Topologies → "Conway's Law applies to data, not just code").
+2. **The Tech Analogy**: For each unknown tool, explain it using a banking metaphor a CFO would understand in 30 seconds.
+3. **The Boardroom Question**: Give me one smart question I can ask my CTO this week that will prove I now understand my biggest gap (${focusLabel}).
+4. **30-Day Reading Plan**: Sequence the unread books in the order I should tackle them, with one sentence on why each comes when it does.
 
-TONE: Concise, executive-level, high-signal.`;
+TONE: Concise, executive-level, high-signal. Assume the reader has 90 seconds per response.`;
         }
     }));
 });

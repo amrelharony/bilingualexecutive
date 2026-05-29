@@ -42,6 +42,10 @@
         if (!ctx) return null;
 
         const max = (opts && opts.max) || 5;
+        // Adaptive tick step so radars with max=100 don't render 100 labels.
+        // 0..5 → step 1   |   0..10 → step 2   |   0..100 → step 20   |   else max/5
+        const stepSize = (opts && opts.stepSize) ||
+            (max <= 5 ? 1 : max <= 10 ? 2 : max <= 100 ? 20 : Math.round(max / 5));
         const datasets = [{
             label: (opts && opts.label) || 'Your Score',
             data: values,
@@ -78,7 +82,7 @@
                     r: {
                         min: 0,
                         max: max,
-                        ticks: { stepSize: 1, color: CHART_COLORS.tickLabel, backdropColor: 'transparent', font: { size: 8 } },
+                        ticks: { stepSize: stepSize, color: CHART_COLORS.tickLabel, backdropColor: 'transparent', font: { size: 8 } },
                         grid: { color: CHART_COLORS.gridLine },
                         angleLines: { color: CHART_COLORS.gridLine },
                         pointLabels: { color: CHART_COLORS.tickLabel, font: { size: 9, family: BASE_FONT.family } },
@@ -97,6 +101,19 @@
      * @param {object} opts - { horizontal, stacked, yMax }
      * @returns {Chart}
      */
+    // If the canvas's parent has no bounded height (no inline style.height
+    // and not inside a `.h-*` Tailwind utility), Chart.js with
+    // maintainAspectRatio:false grows unboundedly on hover/tooltip. Fall back
+    // to a fixed aspect ratio in that case so the chart self-bounds.
+    function _aspectGuard(canvas) {
+        const p = canvas && canvas.parentElement;
+        if (!p) return false;
+        if (p.style && p.style.height) return false;
+        const cls = (p.className && typeof p.className === 'string') ? p.className : '';
+        if (/\bh-(?:\d+|full|screen|\[)/.test(cls)) return false;
+        return true;
+    }
+
     function renderBarChart(canvasId, labels, datasets, existing, opts) {
         existing = destroyIfExists(existing);
         const ctx = document.getElementById(canvasId);
@@ -104,12 +121,15 @@
 
         const horizontal = opts && opts.horizontal;
         const stacked = opts && opts.stacked;
+        const needAspect = _aspectGuard(ctx);
 
         const chartDatasets = datasets.map(function (ds, i) {
             const colors = [CHART_COLORS.primary, CHART_COLORS.accent, CHART_COLORS.accent2, CHART_COLORS.warn, CHART_COLORS.risk, CHART_COLORS.info];
             return {
                 label: ds.label || 'Series ' + (i + 1),
-                data: ds.data,
+                // Accept both `data` (canonical) and `values` (legacy) — 5 older
+                // tools pass `values:` so without this fallback their charts render empty.
+                data: ds.data || ds.values,
                 backgroundColor: ds.color || colors[i % colors.length],
                 borderColor: 'transparent',
                 borderRadius: 4,
@@ -123,13 +143,15 @@
             options: {
                 indexAxis: horizontal ? 'y' : 'x',
                 responsive: true,
-                maintainAspectRatio: false,
+                maintainAspectRatio: needAspect,
+                aspectRatio: needAspect ? 2 : undefined,
                 plugins: {
                     legend: { display: datasets.length > 1, labels: { color: CHART_COLORS.tickLabel, font: BASE_FONT } },
                 },
                 scales: {
                     x: {
                         stacked: !!stacked,
+                        max: (opts && opts.xMax) || undefined,
                         ticks: { color: CHART_COLORS.tickLabel, font: { size: 9 } },
                         grid: { color: CHART_COLORS.gridLine },
                     },
@@ -157,6 +179,7 @@
         existing = destroyIfExists(existing);
         const ctx = document.getElementById(canvasId);
         if (!ctx) return null;
+        const needAspect = _aspectGuard(ctx);
 
         const chartDatasets = datasets.map(function (ds, i) {
             const colors = [CHART_COLORS.primary, CHART_COLORS.accent2, CHART_COLORS.risk, CHART_COLORS.warn];
@@ -179,7 +202,8 @@
             data: { labels, datasets: chartDatasets },
             options: {
                 responsive: true,
-                maintainAspectRatio: false,
+                maintainAspectRatio: needAspect,
+                aspectRatio: needAspect ? 2 : undefined,
                 plugins: {
                     legend: { display: datasets.length > 1, labels: { color: CHART_COLORS.tickLabel, font: BASE_FONT } },
                 },
@@ -196,11 +220,82 @@
         });
     }
 
+    // ──────────────────────────────────────────────────────────────────
+    // ADAPTERS — bar/line/radar (object-config style)
+    // 10+ tools (flywheel-builder, jargon-builder, ias38-classifier,
+    // turnaround-planner, value-stream-mapper, vendor-pyramid, franchise-
+    // scaler, reverse-mentor, roadmap-12week, skills-matrix) call
+    // ChartHelpers.bar/line/radar with one of two signatures:
+    //   • (el, { labels, datasets, options })  — Pattern A
+    //   • (canvas, { labels, datasets }, 'title')  — Pattern B
+    // These adapters translate either form into the canonical helper API
+    // so the existing call-sites work without per-tool changes.
+    // ──────────────────────────────────────────────────────────────────
+    let _autoIdSeq = 0;
+    function _resolveId(canvasOrId) {
+        if (typeof canvasOrId === 'string') return canvasOrId;
+        if (!canvasOrId) return '';
+        // Tools that pass via $refs may give us a canvas with no `id`; the
+        // helper looks up by document.getElementById, so synthesize one.
+        if (!canvasOrId.id) canvasOrId.id = 'ch-auto-' + (++_autoIdSeq);
+        return canvasOrId.id;
+    }
+    function bar(canvasOrId, data, title) {
+        const id = _resolveId(canvasOrId);
+        const labels = (data && data.labels) || [];
+        const ds = ((data && data.datasets) || []).map(function (d) {
+            return { label: d.label, data: d.data, color: d.backgroundColor || d.borderColor || d.color };
+        });
+        const opts = {};
+        if (title) opts.title = title;
+        return renderBarChart(id, labels, ds, null, opts);
+    }
+    function line(canvasOrId, data, title) {
+        const id = _resolveId(canvasOrId);
+        const labels = (data && data.labels) || [];
+        const ds = ((data && data.datasets) || []).map(function (d) {
+            return {
+                label: d.label, data: d.data,
+                color: d.borderColor || d.color,
+                fill: !!d.fill,
+                dashed: !!(d.borderDash && d.borderDash.length)
+            };
+        });
+        const opts = {};
+        if (title) opts.title = title;
+        return renderLineChart(id, labels, ds, null, opts);
+    }
+    function radar(canvasOrId, data, title) {
+        const id = _resolveId(canvasOrId);
+        const labels = (data && data.labels) || [];
+        const datasets = (data && data.datasets) || [];
+        const values = (datasets[0] && datasets[0].data) || [];
+        const benchmarks = (datasets[1] && datasets[1].data) || null;
+        // Auto-detect max from data: 0-5 → 5, 0-10 → 10, 0-100 → 100.
+        let max = 5;
+        const flat = datasets.reduce(function (a, d) { return a.concat((d && d.data) || []); }, [])
+            .filter(function (v) { return typeof v === 'number' && isFinite(v); });
+        if (flat.length) {
+            const peak = Math.max.apply(null, flat);
+            if (peak > 10) max = 100;
+            else if (peak > 5) max = 10;
+        }
+        const opts = { max: max };
+        if (datasets[0] && datasets[0].label) opts.label = datasets[0].label;
+        if (datasets[1] && datasets[1].label) opts.benchmarkLabel = datasets[1].label;
+        if (title) opts.title = title;
+        return renderRadarChart(id, labels, values, benchmarks, null, opts);
+    }
+
     // Expose globally
     window.ChartHelpers = {
         renderRadarChart: renderRadarChart,
         renderBarChart: renderBarChart,
         renderLineChart: renderLineChart,
+        // Object-config adapters used by older tools:
+        bar: bar,
+        line: line,
+        radar: radar,
         destroyChart: destroyIfExists,
         COLORS: CHART_COLORS,
     };

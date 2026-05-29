@@ -1,3 +1,4 @@
+// Ch.10 — Future Bank 2026-2030 strategic path
 document.addEventListener('alpine:init', () => {
     Alpine.data('futureBankComponent', () => ({
         activeScenario: null,

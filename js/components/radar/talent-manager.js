@@ -1,3 +1,7 @@
+// NOTE (P3 hygiene): `talentManagerComponent` is defined here but the `talent` tab in
+// index.html (line ~4014) uses parent `toolkit()` data, not this component. Loaded for
+// historical reasons. The canonical Agile Talent Radar is in radar/agile-talent-radar.js
+// (P1.3, slug `talent-radar`). Either rebind the `talent` tab to this component or delete.
 document.addEventListener('alpine:init', () => {
     Alpine.data('talentManagerComponent', () => ({
         // 1. Behaviors (Matrix of descriptions)

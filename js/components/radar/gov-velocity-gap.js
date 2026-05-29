@@ -1,3 +1,4 @@
+// Ch.4 — Approval-gate drag on velocity
 document.addEventListener('alpine:init', () => {
     Alpine.data('govVelocityGapComponent', () => ({
         result: null,

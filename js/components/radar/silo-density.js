@@ -1,3 +1,4 @@
+// Ch.2 — Conway's Law silo density (Wells Fargo pattern)
 document.addEventListener('alpine:init', () => {
     Alpine.data('siloDensityComponent', () => ({
         result: null,

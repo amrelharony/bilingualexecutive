@@ -11,39 +11,10 @@ document.addEventListener('alpine:init', () => {
     const FEED_MAX = 80;
     const SESSION_KEY = 'bilingual_presence_session';
 
-    const TOOL_LABELS = {
-        dashboard: 'Dashboard', assessment: 'Assessment', talent: 'Talent Matrix',
-        matrix: 'Matrix Builder', compass: 'Strategic Compass', lighthouse: 'Lighthouse',
-        strategy: 'Strategy Forge', governance: 'Governance', compliance: 'Compliance',
-        library: 'Library', flashcards: 'Flashcards', culture: 'Cultural Radar',
-        daily: 'Daily Feed', datagov: 'Data Governance', excel: 'Excel Factory',
-        case: 'Case Study', wargames: 'War Games', escape: 'Excel Escape',
-        architect: 'Solution Architect', risk: 'Risk Engine', benchmark: 'Benchmark',
-        canvas: 'Canvas Builder', auditor: 'Excel Auditor', feed: 'News Feed',
-        ebook: 'E-Book Reader',
-        fintechimmune: 'Immune Response', expgap: 'Experience Gap', marginrisk: 'Margin Erosion',
-        superapp: 'Super App Risk', dataswamp: 'Swamp Detector', hippo: 'HIPPO Index',
-        watermelonscan: 'Watermelon Scan', batchgauge: 'Batch Gauge', psysafety: 'Psych Safety',
-        silodensity: 'Silo Scanner', blameidx: 'Blame Index', zombiescrum: 'Zombie Scrum',
-        govgap: 'Gov Velocity Gap', dodaudit: 'DoD Audit', govquadrant: 'Gov Quadrant',
-        shadowrisk: 'Shadow IT Deep', p2pready: 'P2P Readiness', tshape: 'T-Shape Scan',
-        maturity: 'Maturity Level', zombieproj: 'Zombie Projects', resisttype: 'Resistance Radar',
-        stratcompass: 'Strategy Compass', factsaudit: 'FACTS Audit', agenticready: 'Agentic Ready',
-        fintechplan: 'Response Plan', dumbpipecost: 'Dumb Pipe Cost', unbundle: 'Unbundling Calc',
-        lineage: 'Lineage Builder', dpcanvas: 'Data Canvas', excelfactory: 'Excel Factory',
-        safetyplan: 'Safety Playbook', greenlight: 'Green Light Kit', agilecompliance: 'Compliance Bridge',
-        velvalue: 'Velocity Value', aivelocity: 'AI Multiplier', dataslo: 'Data SLO',
-        guardrails: 'Guardrail Builder', datamesh: 'Mesh Builder', vsm: 'Value Stream',
-        ias38: 'IAS 38 Calc', vendorpyramid: 'Vendor Pyramid', charter: 'Charter Builder',
-        roadmap12: '12-Week Plan', franchise: 'Franchise Scaler', skillmatrix: 'Skills Matrix',
-        reversementor: 'Reverse Mentor', jargonbuilder: 'Jargon Builder', turnaround: '90-Day Plan',
-        claylayer: 'Clay Breaker', flywheel: 'Flywheel Builder',
-        fintechattack: 'Fintech Attack', superbuilder: 'Super App Sim', swampescape: 'Swamp Escape',
-        hipposim: 'HIPPO Battle', redscreen: 'Red Screen', silobreaker: 'Silo Breaker',
-        zombieroom: 'Zombie Room', auditgame: 'Audit Quest', govtightrope: 'Gov Tightrope',
-        hirefire: 'Hire-Fire Sim', strangler: 'Strangler Sim', lighthousescale: 'Lighthouse Scale',
-        bubblesim: 'Bubble Shield', gemba: 'Gemba Walk', resistneg: 'Resist Negotiate',
-        meridianday1: 'Meridian Day 1', bionicbank: 'Bionic Bank', selfdrive: 'Self-Drive Money'
+    // P3.4 — TOOL_LABELS now sourced from `shared/tab-registry.js` (single source of truth).
+    // Falls back to a tiny inline map for the few critical keys if the registry didn't load.
+    const TOOL_LABELS = (window.TAB_LABELS) || {
+        dashboard: 'Dashboard', ebook: 'E-Book Reader'
     };
 
     const STATUS_META = {

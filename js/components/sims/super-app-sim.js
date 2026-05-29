@@ -1,3 +1,4 @@
+// Ch.10 — Super-App platform builder (network effects)
 document.addEventListener('alpine:init', () => {
     Alpine.data('superAppSimComponent', () => ({
         active: false,

@@ -1,3 +1,4 @@
+// Ch.10 — Agentic AI readiness (Three-Level AI / FACTS framework)
 document.addEventListener('alpine:init', () => {
     Alpine.data('agenticReadyComponent', () => ({
         result: null,

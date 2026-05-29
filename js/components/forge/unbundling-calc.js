@@ -147,7 +147,7 @@ document.addEventListener('alpine:init', () => {
                     tension: 0.4
                 }));
                 this._chart = window.ChartHelpers.renderLineChart('unbundlingChart', labels, datasets, this._chart, {
-                    scales: { y: { title: { display: true, text: 'Fintech Penetration %' }, max: 100 } }
+                    yMax: 100
                 });
             });
 

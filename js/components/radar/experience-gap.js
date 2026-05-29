@@ -1,3 +1,4 @@
+// Ch.1 — CX gap vs fintech benchmark + Ch.10 Time-Saved anti-metric
 document.addEventListener('alpine:init', () => {
     Alpine.data('experienceGapComponent', () => ({
         touchpoints: [
@@ -10,6 +11,23 @@ document.addEventListener('alpine:init', () => {
             { name: 'Mobile', score: 6, benchmark: 9, impactWeight: 1.9 },
             { name: 'Speed', score: 5, benchmark: 8, impactWeight: 1.4 }
         ],
+
+        // ── Time-Saved vs Time-Spent anti-metric (book Ch.10 lines 6334-6353) ────────────────
+        // The Head-of-Design archetype's argument: engagement (DAU, session time) is a vanity metric
+        // borrowed from social media. The right metric for a bank is TIME SAVED. The best interface is
+        // No Interface. Aria 2030 doesn't make Layla open the app — it just moves the money.
+        view: 'gap',  // 'gap' | 'time'
+        timeMetric: [
+            // Per task: minutes the customer SPENDS using your bank (negative = bad) and minutes
+            // SAVED by your tool (positive = good). Net = time saved.
+            // Examples seeded; user edits.
+            { task: 'Check balance',                spendMin: 2,    saveMin: 0.5, sessions: 30, label: 'Open app, log in, look. Most banks: 2 min. Best banks: pushed via widget, 0 min.' },
+            { task: 'Pay a bill',                   spendMin: 4,    saveMin: 1,   sessions: 6,  label: 'Open app, find biller, type amount. Best: AI agent does it on autopilot.' },
+            { task: 'Reconcile cashflow / budget', spendMin: 25,   saveMin: 20,  sessions: 1,  label: 'Manual download to spreadsheet vs AI-generated insight.' },
+            { task: 'Apply for a loan',              spendMin: 90,   saveMin: 87,  sessions: 0.1, label: 'Form filling + branch visit vs API-instant approval (Rocket-Mortgage style).' },
+            { task: 'Resolve a dispute',             spendMin: 30,   saveMin: 25,  sessions: 0.2, label: 'Phone hold + form vs in-app one-click + bot triage.' }
+        ],
+
         result: null,
         loading: false,
         chartInstance: null,
@@ -43,6 +61,48 @@ document.addEventListener('alpine:init', () => {
             if (weightedGap <= 5) return 'Lagging';
             if (weightedGap <= 8) return 'Critical Gap';
             return 'Severe Gap';
+        },
+
+        // ── P2.5 — Time-Saved-vs-Spent anti-metric (book Ch.10) ─────────────────
+        // The book argues engagement metrics (DAU, session time) are vanity metrics.
+        // The right metric is TIME SAVED. This calculates the time-savings score per touchpoint.
+        analyzeTimeMetric() {
+            const tasks = this.timeMetric.map(t => {
+                const spend  = parseFloat(t.spendMin)  || 0;
+                const save   = parseFloat(t.saveMin)   || 0;
+                const sess   = parseFloat(t.sessions)  || 0;
+                const netSavedPerSession = save - spend; // positive = saves customer time vs traditional bank
+                const annualMinutesSaved = netSavedPerSession * sess * 12;
+                return { ...t, spend, save, sess, netSavedPerSession, annualMinutesSaved };
+            });
+            const totalAnnualMinutesSaved = tasks.reduce((s, t) => s + t.annualMinutesSaved, 0);
+            const totalAnnualMinutesSpent = tasks.reduce((s, t) => s + (t.spend * t.sess * 12), 0);
+            const ratio = totalAnnualMinutesSpent > 0 ? Math.round((totalAnnualMinutesSaved / totalAnnualMinutesSpent) * 100) / 100 : 0;
+            const hoursSaved = Math.round(totalAnnualMinutesSaved / 60 * 10) / 10;
+
+            // Verdict bands
+            let verdict, color, bg, title, desc, action;
+            if (ratio >= 5) {
+                verdict = 'NO-INTERFACE'; color = 'text-green-400'; bg = 'bg-green-500/15 border-green-500/40';
+                title = `No-Interface ideal — saving ${hoursSaved} customer hours/yr.`;
+                desc  = `Time-saved-to-time-spent ratio ${ratio}× — your tools save more time than they consume. This is the Aria 2030 / "best interface is no interface" pattern.`;
+                action = 'Defend this position. Add the saved-hours metric to the Board pack alongside revenue.';
+            } else if (ratio >= 1) {
+                verdict = 'NET-POSITIVE'; color = 'text-blue-400'; bg = 'bg-blue-500/15 border-blue-500/40';
+                title = `Net-positive (${ratio}×) — but you still demand attention.`;
+                desc  = `You save customers time, but they still spend ${Math.round(totalAnnualMinutesSpent / 60)} hours/yr opening the app. Engagement is masquerading as value.`;
+                action = 'Pick the highest-engagement task and design its NoUI version: which task should require zero customer time in 12 months?';
+            } else {
+                verdict = 'ATTENTION-EXTRACTION'; color = 'text-red-400'; bg = 'bg-red-500/15 border-red-500/40';
+                title = `Attention-Extraction trap — ratio ${ratio}× < 1.`;
+                desc  = `Your tools cost customers more time than they save. You are running a "social-media-style engagement" playbook on a banking app. The book is explicit: this is the wrong metric.`;
+                action = 'Banner-ban the words DAU and "session time" from the OKRs. Replace with: "Hours of customer attention SAVED per quarter."';
+            }
+            return { tasks, totalAnnualMinutesSaved, totalAnnualMinutesSpent, ratio, hoursSaved, verdict, color, bg, title, desc, action };
+        },
+
+        get timeMetricResult() {
+            return this.analyzeTimeMetric();
         },
 
         runAnalysis() {

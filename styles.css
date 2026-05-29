@@ -54,6 +54,50 @@ main.flex-1 {
     --ambient-particle-rgb: 51, 65, 85;     /* slate-700 — readable dots on light bg */
     --ambient-particle-opacity: 0.70;
 }
+/* Particle bleed-through inside tools.
+   Tool panels normally render with opaque dark backgrounds (`bg-dark/90` on
+   the flow-content wrapper, inline `background:#0b1120` on overlay tools)
+   which fully cover the #particle-bg layer behind them. Soften both so the
+   ambient particle drift remains subtly visible inside any tool view. */
+/* Tool panels: dark tint with NO backdrop-blur (heavy blur smooths the
+   ambient particles into a flat gradient, killing their visibility).
+   At 0.40 opacity the underlying particle layer reads as gentle drifting
+   dots, while text + card content remain readable because cards have
+   their own bg-white/5 wash on top. */
+.fixed.inset-0.z-50.bg-dark\/90 {
+    background: rgba(11, 17, 32, 0.40) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+/* Browser normalizes inline `z-index:55` → `z-index: 55` and
+   `background:#0b1120` → `background: rgb(11, 17, 32)`. */
+[style*="z-index: 55"][style*="rgb(11, 17, 32)"] {
+    background: rgba(11, 17, 32, 0.40) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+[data-theme="light"] .fixed.inset-0.z-50.bg-dark\/90,
+[data-theme="light"] [style*="z-index: 55"][style*="rgb(11, 17, 32)"] {
+    background: rgba(220, 228, 240, 0.5) !important;
+}
+
+/* Inside tool panels: keep CARDS opaque so text reads cleanly while
+   particles only animate in the gaps between cards.
+   Targets `bg-white/5` and `bg-white/10` boxes that have a border —
+   the standard card pattern across the toolkit. */
+.fixed.inset-0.z-50.bg-dark\/90 .bg-white\/5.border,
+.fixed.inset-0.z-50.bg-dark\/90 .bg-white\/10.border,
+[style*="z-index: 55"][style*="rgb(11, 17, 32)"] .bg-white\/5.border,
+[style*="z-index: 55"][style*="rgb(11, 17, 32)"] .bg-white\/10.border {
+    background-color: rgb(15, 23, 42) !important;  /* slate-900 — solid */
+}
+[data-theme="light"] .fixed.inset-0.z-50.bg-dark\/90 .bg-white\/5.border,
+[data-theme="light"] .fixed.inset-0.z-50.bg-dark\/90 .bg-white\/10.border,
+[data-theme="light"] [style*="z-index: 55"][style*="rgb(11, 17, 32)"] .bg-white\/5.border,
+[data-theme="light"] [style*="z-index: 55"][style*="rgb(11, 17, 32)"] .bg-white\/10.border {
+    background-color: rgb(241, 245, 249) !important;  /* slate-100 — solid for light mode */
+}
+
 #particle-bg {
     position: fixed;
     inset: 0;

@@ -1,3 +1,4 @@
+// Ch.3 — Blameless postmortem culture (Cultural Debt)
 document.addEventListener('alpine:init', () => {
     Alpine.data('blameIndexComponent', () => ({
         result: null,

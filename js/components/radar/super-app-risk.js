@@ -1,3 +1,4 @@
+// Ch.10 — Super-App displacement risk (WeChat / Grab / Paytm)
 document.addEventListener('alpine:init', () => {
     Alpine.data('superAppRiskComponent', () => ({
         dimensions: [

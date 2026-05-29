@@ -1,3 +1,4 @@
+// Ch.2 — Conway's Law topology builder
 document.addEventListener('alpine:init', () => {
     Alpine.data('conwaySimComponent', () => ({
         teams: [],

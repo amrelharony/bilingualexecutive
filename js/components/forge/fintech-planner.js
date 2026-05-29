@@ -123,10 +123,10 @@ document.addEventListener('alpine:init', () => {
                     [{
                         label: 'Response Urgency',
                         data: competitors.map(c => c.urgency),
-                        backgroundColor: ['#EF4444', '#6B7280', '#3B82F6', '#F59E0B']
+                        color: '#EF4444'
                     }],
                     this._chart,
-                    { indexAxis: 'y', scales: { x: { max: 10, title: { display: true, text: 'Urgency Score' } } } }
+                    { horizontal: true, xMax: 10 }
                 );
             });
 

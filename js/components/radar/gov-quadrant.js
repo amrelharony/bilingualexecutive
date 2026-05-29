@@ -1,3 +1,4 @@
+// Ch.5 — Agile Data Governance Matrix (Velocity × Control 2×2)
 document.addEventListener('alpine:init', () => {
     Alpine.data('govQuadrantComponent', () => ({
         result: null,

@@ -1177,6 +1177,18 @@ _applyZoom() {
                 }
             });
 
+            // 4. CURRENT-TAB → VIEW-MODE AUTO-SYNC
+            // Older flow-content tools live inside the viewMode==='tools'
+            // wrapper. If currentTab gets set to a tool ID while viewMode is
+            // still 'ebook' or 'academy', that wrapper stays display:none and
+            // the tool's content is invisible (only its top bar overlay shows).
+            // Force viewMode='tools' whenever a non-dashboard tab is active.
+            this.$watch('currentTab', (val) => {
+                if (val && val !== 'dashboard' && this.viewMode !== 'tools') {
+                    this.viewMode = 'tools';
+                }
+            });
+
         
 
         
@@ -2472,206 +2484,300 @@ navGroups: [
         // Group the tools
 tools: {
     radar: [
-        { id: 'assessment', label: 'Agile Audit', desc: 'Assess maturity across Data/Delivery.', icon: 'fa-solid fa-stethoscope', color: 'text-primary' },
-        { id: 'culture', label: 'Debt Monitor', desc: 'Track organizational friction.', icon: 'fa-solid fa-heart-pulse', color: 'text-risk' },
-        { id: 'talent', label: 'Talent Radar', desc: 'Identify skill gaps in leadership.', icon: 'fa-solid fa-fingerprint', color: 'text-hotpink' },
-        { id: 'dumbpipe', label: 'Utility Risk', desc: 'Calculate the probability of losing the customer interface.', icon: 'fa-solid fa-link-slash', color: 'text-red-400' },
-        { id: 'datagov', label: 'Data Health', desc: 'Monitor SLOs, Lineage, and Quality in real-time.', icon: 'fa-solid fa-traffic-light', color: 'text-blue-500' },
-        { id: 'shadow', label: 'Shadow IT', desc: 'Audit SaaS sprawl and calculate the "Integration Tax".', icon: 'fa-solid fa-ghost', color: 'text-purple-400' },
-        { id: 'detector', label: 'AI Risk Scan', desc: 'Mathematically verify AI outputs against Golden Source data.', icon: 'fa-solid fa-shield-cat', color: 'text-risk' },
-        { id: 'cognitive', label: 'Brain Load', desc: 'Measure team mental overhead and burnout risk.', icon: 'fa-solid fa-brain', color: 'text-purple-400' },
-        { id: 'sprintcheck', label: 'Sprint Check', desc: '60-second pulse check on velocity, creep, and morale.', icon: 'fa-solid fa-stopwatch', color: 'text-orange-400' },
-        { id: 'adaptation', label: 'Adaptability', desc: 'Measure organizational plasticity and rigidity.', icon: 'fa-solid fa-dna', color: 'text-cyan-400' },
-        { id: 'dt_tracker', label: 'ROI Tracker', desc: 'Track the J-Curve: Hard costs vs. Soft value realization.', icon: 'fa-solid fa-chart-line', color: 'text-green-400' },
-        { id: 'stats', label: 'Visitor Stats', desc: 'Live platform analytics & visitor intelligence.', icon: 'fa-solid fa-chart-column', color: 'text-indigo-400' },
+        // === Ch.1 — The Fintech Tsunami ===
         { id: 'fintechimmune', label: 'Immune Response', desc: 'Rate fintech threats on Build/Buy/Partner/Ignore matrix.', icon: 'fa-solid fa-shield-virus', color: 'text-red-400' },
+        { id: 'compdef', label: 'Compliance Defense', desc: 'Classify "compliance won\'t allow" excuses as real reg, stale 1995 policy, or pure inertia.', icon: 'fa-solid fa-shield-virus', color: 'text-orange-400' },
         { id: 'expgap', label: 'Experience Gap', desc: 'Score digital UX across 8 touchpoints vs fintech.', icon: 'fa-solid fa-mobile-screen-button', color: 'text-pink-400' },
         { id: 'marginrisk', label: 'Margin Erosion', desc: 'Quantify revenue at risk from unbundling.', icon: 'fa-solid fa-chart-pie', color: 'text-orange-400' },
-        { id: 'superapp', label: 'Super App Risk', desc: 'Assess vulnerability to platform lock-out.', icon: 'fa-solid fa-layer-group', color: 'text-violet-400' },
+        { id: 'dumbpipe', label: 'Utility Risk', desc: 'Calculate the probability of losing the customer interface.', icon: 'fa-solid fa-link-slash', color: 'text-red-400' },
+
+        // === Ch.2 — Data: Millstone or Engine ===
         { id: 'dataswamp', label: 'Swamp Detector', desc: 'Diagnose if your data lake is a swamp.', icon: 'fa-solid fa-water', color: 'text-emerald-400' },
+        { id: 'batchgauge', label: 'Batch Gauge', desc: 'Measure real-time readiness of data flows.', icon: 'fa-solid fa-gauge-high', color: 'text-cyan-400' },
+        { id: 'singleview', label: 'Single-View Audit', desc: '7 life events × 7 silos. Empathy Score. Santander-class FCA risk detection.', icon: 'fa-solid fa-heart-circle-bolt', color: 'text-rose-400' },
+        { id: 'silodensity', label: 'Silo Scanner', desc: 'Map inter-departmental collaboration gaps.', icon: 'fa-solid fa-cubes-stacked', color: 'text-slate-400' },
+        { id: 'excelfragility', label: 'Excel Fragility', desc: 'Per-spreadsheet 0-100 fragility score (volume × regulatory criticality × key-person risk). London-Whale-grade risk view.', icon: 'fa-solid fa-file-excel', color: 'text-red-400' },
+        { id: 'esgchain', label: 'ESG Evidence Chain', desc: 'Audit each ESG KPI on lineage, assurance, automation, recompute. Greenwash risk + audit-ready ranking.', icon: 'fa-solid fa-leaf', color: 'text-green-400' },
+
+        // === Ch.3 — The Cultural Debt ===
+        { id: 'cultural-debt', label: 'Cultural Debt Audit', desc: 'Ch.3 5-Q diagnostic (HIPPO / Green-Light / Bad-News / Silo / Innovation tests). Score 5-25 → Toxic / Transitioning / Agile Culture.', icon: 'fa-solid fa-temperature-three-quarters', color: 'text-rose-400' },
         { id: 'hippo', label: 'HIPPO Index', desc: 'Measure decision-making by seniority vs data.', icon: 'fa-solid fa-hippo', color: 'text-amber-400' },
         { id: 'watermelonscan', label: 'Watermelon Scan', desc: 'Detect reports hiding real problems.', icon: 'fa-solid fa-circle-half-stroke', color: 'text-green-400' },
-        { id: 'batchgauge', label: 'Batch Gauge', desc: 'Measure real-time readiness of data flows.', icon: 'fa-solid fa-gauge-high', color: 'text-cyan-400' },
-        { id: 'psysafety', label: 'Psych Safety', desc: 'Assess team psychological safety (Edmondson).', icon: 'fa-solid fa-shield-heart', color: 'text-rose-400' },
-        { id: 'silodensity', label: 'Silo Scanner', desc: 'Map inter-departmental collaboration gaps.', icon: 'fa-solid fa-cubes-stacked', color: 'text-slate-400' },
         { id: 'blameidx', label: 'Blame Index', desc: 'Quantify blame culture via incident patterns.', icon: 'fa-solid fa-hand-point-right', color: 'text-red-400' },
-        { id: 'zombiescrum', label: 'Zombie Scrum', desc: 'Detect if agile ceremonies are alive or dead.', icon: 'fa-solid fa-skull', color: 'text-gray-400' },
-        { id: 'govgap', label: 'Gov Velocity Gap', desc: 'Measure governance drag on delivery speed.', icon: 'fa-solid fa-arrows-left-right', color: 'text-yellow-400' },
+        { id: 'labaudit', label: 'Lab Audit', desc: 'Diagnose Innovation Lab "Organ Rejection" probability vs Tikkie/QuickBiz benchmark.', icon: 'fa-solid fa-flask', color: 'text-purple-400' },
+        { id: 'culture', label: 'Debt Monitor', desc: 'Track organizational friction.', icon: 'fa-solid fa-heart-pulse', color: 'text-risk' },
+
+        // === Ch.4 — Beyond Sprints ===
+        { id: 'psysafety', label: 'Psych Safety', desc: 'Assess team psychological safety (Edmondson).', icon: 'fa-solid fa-shield-heart', color: 'text-rose-400' },
+        { id: 'empiricism', label: 'Empiricism Test', desc: 'Diagnose Predictive vs Empirical planning. 8 questions, persona + Scrum-ceremony fixes.', icon: 'fa-solid fa-flask-vial', color: 'text-cyan-400' },
         { id: 'dodaudit', label: 'DoD Audit', desc: 'Audit Definition of Done for compliance gaps.', icon: 'fa-solid fa-clipboard-check', color: 'text-teal-400' },
+        { id: 'zombiescrum', label: 'Zombie Scrum', desc: 'Detect if agile ceremonies are alive or dead.', icon: 'fa-solid fa-skull', color: 'text-gray-400' },
+        { id: 'waterscrumfall', label: 'Water-Scrum-Fall', desc: 'Measure sprint speed wasted in upstream/downstream waterfall gates. Embed-or-eliminate guidance.', icon: 'fa-solid fa-water', color: 'text-blue-400' },
+        { id: 'featurefactory', label: 'Feature Factory', desc: 'Anti-pattern diagnostic. Tests if sprint output is decoupled from business outcomes. 12 questions, 4 axes.', icon: 'fa-solid fa-industry', color: 'text-rose-400' },
+        { id: 'govgap', label: 'Gov Velocity Gap', desc: 'Measure governance drag on delivery speed.', icon: 'fa-solid fa-arrows-left-right', color: 'text-yellow-400' },
+
+        // === Ch.5 — Governing the Goldmine ===
         { id: 'govquadrant', label: 'Gov Quadrant', desc: 'Plot on Agile Data Governance Matrix.', icon: 'fa-solid fa-border-all', color: 'text-blue-400' },
         { id: 'shadowrisk', label: 'Shadow IT Deep', desc: 'Deep-dive shadow IT governance risk.', icon: 'fa-solid fa-user-secret', color: 'text-purple-500' },
+        { id: 'cloudbillshock', label: 'Cloud Bill Shock', desc: 'FinOps health scan: tagging, idle, auto-shutdown, Reserved coverage. Bill-shock probability + savings.', icon: 'fa-solid fa-cloud-bolt', color: 'text-sky-400' },
+        { id: 'shadow', label: 'Shadow IT', desc: 'Audit SaaS sprawl and calculate the "Integration Tax".', icon: 'fa-solid fa-ghost', color: 'text-purple-400' },
+        { id: 'datagov', label: 'Data Health', desc: 'Monitor SLOs, Lineage, and Quality in real-time.', icon: 'fa-solid fa-traffic-light', color: 'text-blue-500' },
+
+        // === Ch.6 — Project to Product ===
         { id: 'p2pready', label: 'P2P Readiness', desc: 'Assess project-to-product shift readiness.', icon: 'fa-solid fa-arrows-rotate', color: 'text-blue-400' },
-        { id: 'tshape', label: 'T-Shape Scan', desc: 'Assess I-shaped vs T-shaped skill profiles.', icon: 'fa-solid fa-t', color: 'text-indigo-400' },
+
+        // === Ch.7 — Digital Transformation Playbook ===
         { id: 'maturity', label: 'Maturity Level', desc: '5-level maturity assessment across 6 capabilities.', icon: 'fa-solid fa-stairs', color: 'text-emerald-400' },
         { id: 'zombieproj', label: 'Zombie Projects', desc: 'Score projects on zombie indicators.', icon: 'fa-solid fa-ghost', color: 'text-gray-400' },
+        { id: 'assessment', label: 'Agile Audit', desc: 'Assess maturity across Data/Delivery.', icon: 'fa-solid fa-stethoscope', color: 'text-primary' },
+        { id: 'dt_tracker', label: 'ROI Tracker', desc: 'Track the J-Curve: Hard costs vs. Soft value realization.', icon: 'fa-solid fa-chart-line', color: 'text-green-400' },
+        { id: 'adaptation', label: 'Adaptability', desc: 'Measure organizational plasticity and rigidity.', icon: 'fa-solid fa-dna', color: 'text-cyan-400' },
+
+        // === Ch.8 — The New Leader ===
+        { id: 'bilingual-compass', label: 'Bilingual Compass', desc: 'Ch.8 N/S/E/W executive time compass — Value Creation / Op Excellence / Innovation Velocity / Risk Intelligence. Detects Trad-Banker SW trap and Reckless-Fintech NE trap.', icon: 'fa-solid fa-compass', color: 'text-emerald-400' },
+        { id: 'talent-radar', label: 'Agile Talent Radar', desc: 'Ch.8 5-axis spider chart for hiring. Hire for Spikes, not 3/5 generalists. Tech / Business / Data / EQ / Change Tolerance.', icon: 'fa-solid fa-chart-radar', color: 'text-indigo-400' },
+        { id: 'tshape', label: 'T-Shape Scan', desc: 'Assess I-shaped vs T-shaped skill profiles.', icon: 'fa-solid fa-t', color: 'text-indigo-400' },
+        { id: 'talent', label: 'Talent Radar', desc: 'Identify skill gaps in leadership.', icon: 'fa-solid fa-fingerprint', color: 'text-hotpink' },
+        { id: 'boardroom', label: 'Bilingual Boardroom', desc: 'Translate one pitch into 4 dialects (CFO/CRO/CTO/CMO) and score consensus.', icon: 'fa-solid fa-people-line', color: 'text-fuchsia-400' },
         { id: 'resisttype', label: 'Resistance Radar', desc: 'Classify stakeholder resistance archetypes.', icon: 'fa-solid fa-person-circle-exclamation', color: 'text-orange-400' },
         { id: 'stratcompass', label: 'Strategy Compass', desc: 'Map budget across Growth/Cost/Innovation/Compliance.', icon: 'fa-solid fa-compass', color: 'text-blue-500' },
-        { id: 'factsaudit', label: 'FACTS Audit', desc: 'Audit AI ethics: Fairness, Accountability, Completeness, Transparency, Security.', icon: 'fa-solid fa-robot', color: 'text-cyan-400', vip: true },
+
+        // === Ch.10 — Future Bank ===
         { id: 'agenticready', label: 'Agentic Ready', desc: 'Assess readiness for autonomous AI agents.', icon: 'fa-solid fa-microchip', color: 'text-violet-400', vip: true },
+        { id: 'factsaudit', label: 'FACTS Audit', desc: 'Audit AI ethics: Fairness, Accountability, Completeness, Transparency, Security.', icon: 'fa-solid fa-robot', color: 'text-cyan-400', vip: true },
+        { id: 'factspentest', label: 'FACTS Pen-Test', desc: 'Active red-team simulator: 5 attack vectors against an AI model. Get a remediation backlog.', icon: 'fa-solid fa-bug', color: 'text-cyan-400' },
+        { id: 'ailockin', label: 'AI Lock-In', desc: 'Score exposure to a single AI vendor. Abstraction tier, exit cost, migration urgency.', icon: 'fa-solid fa-link', color: 'text-purple-400' },
+        { id: 'invismap', label: 'Invisibility Map', desc: 'Map products to Selective Invisibility quadrants (transaction/advisory × visible/invisible). Trust Premium gauge.', icon: 'fa-solid fa-eye-slash', color: 'text-indigo-400' },
+        { id: 'superapp', label: 'Super App Risk', desc: 'Assess vulnerability to platform lock-out.', icon: 'fa-solid fa-layer-group', color: 'text-violet-400' },
+        { id: 'embedthreat', label: 'Embed Threat', desc: 'Map data-asymmetry threats per touchpoint (Tesla / Apple / Amazon). Embed-or-be-embedded.', icon: 'fa-solid fa-network-wired', color: 'text-red-400' },
+        { id: 'detector', label: 'AI Risk Scan', desc: 'Mathematically verify AI outputs against Golden Source data.', icon: 'fa-solid fa-shield-cat', color: 'text-risk' },
+
+        // === TOOLKIT (canonical Tool A → F order) ===
+        { id: 'readiness', label: 'Tool A — Readiness', desc: 'Canonical 15-Q Agile Data Readiness Assessment with Manual Drag (Q9) and Safety Veto (Q12) modifiers. Toxic / Transitioning / Agile Bank verdict + chapter pointer.', icon: 'fa-solid fa-gauge-high', color: 'text-amber-400' },
         { id: 'boardtriage', label: 'Board Triage', desc: '90-second board-director read on Dumb Pipe / Data Swamp / Missing Bench risks.', icon: 'fa-solid fa-stamp', color: 'text-fuchsia-400' },
-        { id: 'repairkit', label: 'Repair Kit', desc: '5-pattern transformation diagnostic: Feature Factory, Cloud Bill Shock, Water-Scrum-Fall, Zombie Scrum, Innovation Theater.', icon: 'fa-solid fa-toolbox', color: 'text-emerald-400' },
-    { id: 'boardroom', label: 'Bilingual Boardroom', desc: 'Translate one pitch into 4 dialects (CFO/CRO/CTO/CMO) and score consensus.', icon: 'fa-solid fa-people-line', color: 'text-fuchsia-400' },
-    { id: 'compdef', label: 'Compliance Defense', desc: 'Classify "compliance won\'t allow" excuses as real reg, stale 1995 policy, or pure inertia.', icon: 'fa-solid fa-shield-virus', color: 'text-orange-400' },
-    { id: 'embedthreat', label: 'Embed Threat', desc: 'Map data-asymmetry threats per touchpoint (Tesla / Apple / Amazon). Embed-or-be-embedded.', icon: 'fa-solid fa-network-wired', color: 'text-red-400' },
-    { id: 'factspentest', label: 'FACTS Pen-Test', desc: 'Active red-team simulator: 5 attack vectors against an AI model. Get a remediation backlog.', icon: 'fa-solid fa-bug', color: 'text-cyan-400' },
-    { id: 'invismap', label: 'Invisibility Map', desc: 'Map products to Selective Invisibility quadrants (transaction/advisory × visible/invisible). Trust Premium gauge.', icon: 'fa-solid fa-eye-slash', color: 'text-indigo-400' },
-    { id: 'labaudit', label: 'Lab Audit', desc: 'Diagnose Innovation Lab "Organ Rejection" probability vs Tikkie/QuickBiz benchmark.', icon: 'fa-solid fa-flask', color: 'text-purple-400' },
-    { id: 'singleview', label: 'Single-View Audit', desc: '7 life events × 7 silos. Empathy Score. Santander-class FCA risk detection.', icon: 'fa-solid fa-heart-circle-bolt', color: 'text-rose-400' }],
+        { id: 'repairkit', label: 'Tool F — Repair Kit', desc: 'Canonical 5-scenario Transformation Repair Kit: Feature Factory, Cloud Bill Shock, Water-Scrum-Fall, Zombie Agile, Innovation Theater (book Tool F).', icon: 'fa-solid fa-toolbox', color: 'text-emerald-400' },
+
+        // === Cross-cutting infrastructure ===
+        { id: 'sprintcheck', label: 'Sprint Check', desc: '60-second pulse check on velocity, creep, and morale.', icon: 'fa-solid fa-stopwatch', color: 'text-orange-400' },
+        { id: 'cognitive', label: 'Brain Load', desc: 'Measure team mental overhead and burnout risk.', icon: 'fa-solid fa-brain', color: 'text-purple-400' },
+        { id: 'stats', label: 'Visitor Stats', desc: 'Live platform analytics & visitor intelligence.', icon: 'fa-solid fa-chart-column', color: 'text-indigo-400' }
+    ],
     academy: [
+        // Ordered by daily learning flow (book Toolkit pattern: fluency → translation → board)
+        { id: 'feed', label: 'Daily Insight', desc: 'AI-generated micro-lessons.', icon: 'fa-solid fa-lightbulb', color: 'text-yellow-400' },
+        { id: 'glossary', label: 'Glossary', desc: 'Tech terms explained simply.', icon: 'fa-solid fa-book', color: 'text-slate-400' },
         { id: 'translator', label: 'Translator', desc: 'Decode jargon into business value.', icon: 'fa-solid fa-language', color: 'text-blue-300' },
         { id: 'board', label: 'Board Guide', desc: 'Navigate executive stakeholders.', icon: 'fa-solid fa-chess-king', color: 'text-yellow-400' },
-        { id: 'glossary', label: 'Glossary', desc: 'Tech terms explained simply.', icon: 'fa-solid fa-book', color: 'text-slate-400' },
-        { id: 'feed', label: 'Daily Insight', desc: 'AI-generated micro-lessons.', icon: 'fa-solid fa-lightbulb', color: 'text-yellow-400' },
         { id: 'library', label: 'Exec Library', desc: 'Curated books & tech stack definitions.', icon: 'fa-solid fa-book-open-reader', color: 'text-cyan-300' }
     ],
     forge: [
-        { id: 'kpi', label: 'Outcome Gen', desc: 'Turn Project Outputs into Business Outcomes.', icon: 'fa-solid fa-wand-magic-sparkles', color: 'text-green-400' },
-        { id: 'lighthouse', label: 'Lighthouse', desc: 'Checklist for pilot success.', icon: 'fa-solid fa-lightbulb', color: 'text-yellow-400' },
-        { id: 'canvas', label: 'Data Product', desc: 'Define data product contracts.', icon: 'fa-solid fa-file-contract', color: 'text-blue-500' },
-        { id: 'roi', label: 'Pilot ROI', desc: 'Calculate NPV & Cost of Delay.', icon: 'fa-solid fa-calculator', color: 'text-green-500' },
-        { id: 'excel', label: 'Excel Auditor', desc: 'Calculate OpEx waste & risk liability.', icon: 'fa-solid fa-file-excel', color: 'text-green-400' },
-        { id: 'squad', label: 'Squad Builder', desc: 'Design teams using Brooks Law.', icon: 'fa-solid fa-people-group', color: 'text-indigo-400' },
-        { id: 'repair', label: 'Repair Kit', desc: 'Fix stalled transformations.', icon: 'fa-solid fa-toolbox', color: 'text-red-400' },
-        { id: 'vendor', label: 'Vendor Coach', desc: 'Shift contracts to Shared Outcomes.', icon: 'fa-solid fa-handshake', color: 'text-yellow-400' },
-        { id: 'capex', label: 'FinOps Audit', desc: 'Audit tickets against IAS 38.', icon: 'fa-solid fa-file-invoice-dollar', color: 'text-green-400' },
-        { id: 'legacy', label: 'Legacy Code', desc: 'Scan COBOL/SQL for business logic risks.', icon: 'fa-solid fa-microchip', color: 'text-slate-400' },
-        { id: 'flow', label: 'Flow Efficiency', desc: 'Measure hidden waste in processes.', icon: 'fa-solid fa-water', color: 'text-blue-400' },
-        { id: 'adr', label: 'Decision Log', desc: 'Create weighted decision matrices.', icon: 'fa-solid fa-book-journal-whills', color: 'text-indigo-300' },
-        { id: 'ticker', label: 'Meeting Tax', desc: 'Calculate real-time cash burn of meetings.', icon: 'fa-solid fa-money-bill-wave', color: 'text-green-500' },
-        { id: 'fintechplan', label: 'Response Plan', desc: 'Build fintech response strategy.', icon: 'fa-solid fa-chess', color: 'text-red-400' },
-        { id: 'dumbpipecost', label: 'Dumb Pipe Cost', desc: 'Calculate utility infrastructure impact.', icon: 'fa-solid fa-faucet-drip', color: 'text-orange-400' },
+        // === Ch.1 — The Fintech Tsunami ===
+        { id: 'mysteryshop', label: 'Mystery-Shop Test', desc: 'Ch.1 First-Call-Monday side-by-side click-counter for our app vs a fintech rival. Computes friction ratio + Burning-Platform verdict.', icon: 'fa-solid fa-user-secret', color: 'text-red-400' },
         { id: 'unbundle', label: 'Unbundling Calc', desc: 'Model 5-year revenue erosion.', icon: 'fa-solid fa-puzzle-piece', color: 'text-rose-400' },
-        { id: 'lineage', label: 'Lineage Builder', desc: 'Build data lineage maps.', icon: 'fa-solid fa-diagram-project', color: 'text-blue-400' },
-        { id: 'dpcanvas', label: 'Data Canvas', desc: 'Design data product contracts.', icon: 'fa-solid fa-file-signature', color: 'text-teal-400' },
+        { id: 'fintechplan', label: 'Response Plan', desc: 'Build fintech response strategy.', icon: 'fa-solid fa-chess', color: 'text-red-400' },
+        { id: 'hiddenspread', label: 'Hidden Spread Hunter', desc: 'Find your bank\'s hidden-margin products before Wise/Stripe/Robinhood do.', icon: 'fa-solid fa-magnifying-glass-dollar', color: 'text-rose-400' },
+        { id: 'dumbpipecost', label: 'Dumb Pipe Cost', desc: 'Calculate utility infrastructure impact.', icon: 'fa-solid fa-faucet-drip', color: 'text-orange-400' },
+
+        // === Ch.2 — Data: Millstone or Engine ===
+        { id: 'piicarry', label: 'PII Cost-of-Carry', desc: 'Ch.2 Equifax pattern. Quantifies expected annual loss of holding ungoverned PII; computes deletion-policy ROI.', icon: 'fa-solid fa-radiation', color: 'text-violet-400' },
+        { id: 'excel', label: 'Excel Auditor', desc: 'Calculate OpEx waste & risk liability.', icon: 'fa-solid fa-file-excel', color: 'text-green-400' },
         { id: 'excelfactory', label: 'Excel Factory', desc: 'Calculate hidden spreadsheet dependency cost.', icon: 'fa-solid fa-industry', color: 'text-green-400' },
-        { id: 'safetyplan', label: 'Safety Playbook', desc: 'Generate psychological safety plan.', icon: 'fa-solid fa-heart-circle-check', color: 'text-rose-400' },
+        { id: 'legacy', label: 'Legacy Code', desc: 'Scan COBOL/SQL for business logic risks.', icon: 'fa-solid fa-microchip', color: 'text-slate-400' },
+        { id: 'geology', label: 'Geology Scanner', desc: 'Map architectural layers; find voltage mismatches; get a 5-rung Modernization Ladder.', icon: 'fa-solid fa-layer-group', color: 'text-amber-400' },
+
+        // === Ch.3 — The Cultural Debt ===
         { id: 'greenlight', label: 'Green Light Kit', desc: 'Design protocol for surfacing bad news.', icon: 'fa-solid fa-traffic-light', color: 'text-green-400' },
+
+        // === Ch.4 — Beyond Sprints ===
+        { id: 'safetyplan', label: 'Safety Playbook', desc: 'Generate psychological safety plan.', icon: 'fa-solid fa-heart-circle-check', color: 'text-rose-400' },
         { id: 'agilecompliance', label: 'Compliance Bridge', desc: 'Map regulations to sprint ceremonies.', icon: 'fa-solid fa-bridge', color: 'text-indigo-400' },
-        { id: 'velvalue', label: 'Velocity Value', desc: 'Correlate velocity with business value.', icon: 'fa-solid fa-arrow-trend-up', color: 'text-green-400' },
+        { id: 'squad', label: 'Squad Builder', desc: 'Design teams using Brooks Law.', icon: 'fa-solid fa-people-group', color: 'text-indigo-400' },
+        { id: 'bioniceconomics', label: 'Bionic Squad Econ', desc: 'Klarna-grade bionic squad economics + Velocity Trap heat + reinvestment plan.', icon: 'fa-solid fa-bolt-lightning', color: 'text-orange-400' },
         { id: 'aivelocity', label: 'AI Multiplier', desc: 'Estimate AI productivity gains.', icon: 'fa-solid fa-bolt', color: 'text-yellow-400' },
-        { id: 'dataslo', label: 'Data SLO', desc: 'Define data quality SLOs.', icon: 'fa-solid fa-bullseye', color: 'text-blue-400' },
+        { id: 'velvalue', label: 'Velocity Value', desc: 'Correlate velocity with business value.', icon: 'fa-solid fa-arrow-trend-up', color: 'text-green-400' },
+        { id: 'ticker', label: 'Meeting Tax', desc: 'Calculate real-time cash burn of meetings.', icon: 'fa-solid fa-money-bill-wave', color: 'text-green-500' },
+
+        // === Ch.5 — Governing the Goldmine ===
         { id: 'guardrails', label: 'Guardrail Builder', desc: 'Convert gates to automated guardrails.', icon: 'fa-solid fa-road-barrier', color: 'text-amber-400' },
+        { id: 'canvas', label: 'Data Product', desc: 'Define data product contracts.', icon: 'fa-solid fa-file-contract', color: 'text-blue-500' },
+        { id: 'dpcanvas', label: 'Data Canvas', desc: 'Design data product contracts.', icon: 'fa-solid fa-file-signature', color: 'text-teal-400' },
+        { id: 'datacontract', label: 'Data Contract', desc: 'Compile JSON-Schema, dbt tests, Great Expectations & alerts from one contract definition.', icon: 'fa-solid fa-file-code', color: 'text-teal-400' },
         { id: 'datamesh', label: 'Mesh Builder', desc: 'Design data mesh domain architecture.', icon: 'fa-solid fa-circle-nodes', color: 'text-cyan-400' },
+        { id: 'lineage', label: 'Lineage Builder', desc: 'Build data lineage maps.', icon: 'fa-solid fa-diagram-project', color: 'text-blue-400' },
+        { id: 'dataslo', label: 'Data SLO', desc: 'Define data quality SLOs.', icon: 'fa-solid fa-bullseye', color: 'text-blue-400' },
+        { id: 'capex', label: 'FinOps Audit', desc: 'Audit tickets against IAS 38.', icon: 'fa-solid fa-file-invoice-dollar', color: 'text-green-400' },
+
+        // === Ch.6 — Project to Product ===
+        { id: 'vsfunding', label: 'Value Stream Funding', desc: 'Convert project funding to persistent squad budgets. Multi-year P&L delta + CFO defense memo.', icon: 'fa-solid fa-coins', color: 'text-amber-400' },
         { id: 'vsm', label: 'Value Stream', desc: 'Map end-to-end value streams.', icon: 'fa-solid fa-timeline', color: 'text-blue-400' },
         { id: 'ias38', label: 'IAS 38 Calc', desc: 'Classify sprint work as CapEx vs OpEx.', icon: 'fa-solid fa-receipt', color: 'text-green-400' },
+        { id: 'twoinbox', label: 'Two-in-a-Box', desc: 'Pair Business + Tech leads with swapped KPIs (DBS pattern). Score pair strength.', icon: 'fa-solid fa-people-arrows', color: 'text-pink-400' },
+        { id: 'vendor', label: 'Vendor Coach', desc: 'Shift contracts to Shared Outcomes.', icon: 'fa-solid fa-handshake', color: 'text-yellow-400' },
         { id: 'vendorpyramid', label: 'Vendor Pyramid', desc: 'Classify vendor partnership levels.', icon: 'fa-solid fa-ranking-star', color: 'text-yellow-400' },
+        { id: 'vested', label: 'Vested Outsourcing', desc: 'Ch.6 Microsoft+Accenture pattern. Bonus Pool / Stability Malus / automation-savings split calculator for Outcome-based vendor contracts.', icon: 'fa-solid fa-handshake', color: 'text-amber-400' },
+
+        // === Ch.7 — Digital Transformation Playbook ===
+        { id: 'goldilocks', label: 'Tool C — Goldilocks Gate', desc: 'Canonical 10-Q Lighthouse Selection in 3 parts (Value / Feasibility / Ecosystem). Green / Amber / Red Light verdict + Goldilocks 2×2 zone per book Tool C.', icon: 'fa-solid fa-traffic-light', color: 'text-amber-400' },
+        { id: 'bubblekit', label: 'Bubble Kit', desc: 'Protective measures around a Lighthouse pilot. 24 protections + auto-generated bubble charter.', icon: 'fa-solid fa-shield-halved', color: 'text-cyan-400' },
+        { id: 'shields', label: 'Sandbox Shields', desc: 'Ch.7 three Regulatory Sandbox shields: Volume Cap / Manual Fallback / Parallel Run. Calculates fiduciary exposure, fallback cost, and parallel-run ROI.', icon: 'fa-solid fa-shield-halved', color: 'text-cyan-400' },
         { id: 'charter', label: 'Charter Builder', desc: 'Create Lighthouse pilot charters.', icon: 'fa-solid fa-scroll', color: 'text-amber-400' },
         { id: 'roadmap12', label: '12-Week Plan', desc: 'Generate phased transformation roadmap.', icon: 'fa-solid fa-map', color: 'text-blue-400' },
+        { id: 'lighthouse', label: 'Lighthouse', desc: 'Checklist for pilot success.', icon: 'fa-solid fa-lightbulb', color: 'text-yellow-400' },
+        { id: 'roi', label: 'Pilot ROI', desc: 'Calculate NPV & Cost of Delay.', icon: 'fa-solid fa-calculator', color: 'text-green-500' },
+        { id: 'flow', label: 'Flow Efficiency', desc: 'Measure hidden waste in processes.', icon: 'fa-solid fa-water', color: 'text-blue-400' },
         { id: 'franchise', label: 'Franchise Scaler', desc: 'Calculate pilot-to-enterprise scaling.', icon: 'fa-solid fa-sitemap', color: 'text-indigo-400' },
-        { id: 'skillmatrix', label: 'Skills Matrix', desc: 'Build bilingual leadership skills map.', icon: 'fa-solid fa-th', color: 'text-purple-400' },
-        { id: 'reversementor', label: 'Reverse Mentor', desc: 'Design reverse mentoring programs.', icon: 'fa-solid fa-people-arrows', color: 'text-pink-400' },
-        { id: 'jargonbuilder', label: 'Jargon Builder', desc: 'Create No Jargon dictionaries.', icon: 'fa-solid fa-language', color: 'text-blue-300' },
+        { id: 'scaleroadmap', label: 'Scale Roadmap', desc: 'Lighthouse → Colony → Tribe → Enterprise scaling plan. Stage-gates, durations, risks per appetite.', icon: 'fa-solid fa-chart-gantt', color: 'text-indigo-400' },
         { id: 'turnaround', label: '90-Day Plan', desc: 'Build transformation turnaround plan.', icon: 'fa-solid fa-rotate', color: 'text-green-400' },
+        { id: 'adr', label: 'Decision Log', desc: 'Create weighted decision matrices.', icon: 'fa-solid fa-book-journal-whills', color: 'text-indigo-300' },
+        { id: 'kpi', label: 'Outcome Gen', desc: 'Turn Project Outputs into Business Outcomes.', icon: 'fa-solid fa-wand-magic-sparkles', color: 'text-green-400' },
+        { id: 'repair', label: 'Repair Kit', desc: 'Fix stalled transformations.', icon: 'fa-solid fa-toolbox', color: 'text-red-400' },
+
+        // === Ch.8 — The New Leader ===
+        { id: 'skillmatrix', label: 'Skills Matrix', desc: 'Build bilingual leadership skills map.', icon: 'fa-solid fa-th', color: 'text-purple-400' },
+        { id: 'reskill', label: 'Reskilling Planner', desc: 'Ch.8 OCBC "Future Smart" pattern — plan a reskilling program with curriculum modules, budget benchmark, and per-head cost vs OCBC.', icon: 'fa-solid fa-graduation-cap', color: 'text-lime-400' },
+        { id: 'jargonbuilder', label: 'Jargon Builder', desc: 'Create No Jargon dictionaries.', icon: 'fa-solid fa-language', color: 'text-blue-300' },
         { id: 'claylayer', label: 'Clay Breaker', desc: 'Strategize against middle management resistance.', icon: 'fa-solid fa-hammer', color: 'text-orange-400' },
-        { id: 'flywheel', label: 'Flywheel Builder', desc: 'Design self-reinforcing transformation cycles.', icon: 'fa-solid fa-circle-notch', color: 'text-cyan-400', vip: true },
-        { id: 'aikillswitch', label: 'AI Kill-Switch', desc: 'Generate a model-rollback runbook: auto-triggers, fallbacks, regulator notice template.', icon: 'fa-solid fa-power-off', color: 'text-red-400' },
+        { id: 'nbc', label: 'Next-Best-Conversation', desc: 'Ch.8 CommBank CEE. AI-augmentation planner — pick conversation triggers, project churn-prevention. 157B data points / 35M decisions/day benchmark.', icon: 'fa-solid fa-brain', color: 'text-sky-400' },
+        { id: 'eagles', label: 'Digital Eagles', desc: 'Ch.8 Barclays 2013. Volunteer-ambassador program designer — staff TEACH digital fluency, not sell. Detects compliance-failure when KPIs drift toward sales.', icon: 'fa-solid fa-feather', color: 'text-purple-400' },
+        { id: 'mmr', label: 'MMR Wizard', desc: 'Ch.8 Special Dispatch — Middle-Manager Reinvention. Audit yourself across 3 canonical shifts: Approver→Designer · Controller→Blocker-Buster · Hoarder→Connector. Plus DBS RED benchmark.', icon: 'fa-solid fa-hammer', color: 'text-orange-400' },
+        { id: 'storyboard', label: 'Storyboard Audit', desc: 'Ch.8 Airbnb Snow White pattern. Storyboard a customer journey frame-by-frame; surface "broken frames" where dashboard says Green but customer feels Red.', icon: 'fa-solid fa-film', color: 'text-pink-400' },
+        { id: 'reversementor', label: 'Reverse Mentor', desc: 'Design reverse mentoring programs.', icon: 'fa-solid fa-people-arrows', color: 'text-pink-400' },
+        { id: 'memo', label: 'Six-Page Memo', desc: 'Ch.8 Amazon / JPMC rule. Grades a decision memo on length, bullet density, narrative paragraphs, jargon, and decision anchors.', icon: 'fa-solid fa-file-lines', color: 'text-yellow-400' },
+
+        // === Ch.9 — Meridian Trust (case study) ===
         { id: 'policyencoder', label: 'Policy-as-Code', desc: 'Compile English risk policy into DMN-JSON + auto-generated test cases + auditor gloss (Meridian).', icon: 'fa-solid fa-scroll', color: 'text-teal-400' },
-    { id: 'adaptflywheel', label: 'Adaptation Flywheel', desc: 'Sense → Decide → Execute 3-gear engine. Find your bottleneck. Benchmark vs DBS, Capital One, Nubank.', icon: 'fa-solid fa-gears', color: 'text-cyan-400' },
-    { id: 'bioniceconomics', label: 'Bionic Squad Econ', desc: 'Klarna-grade bionic squad economics + Velocity Trap heat + reinvestment plan.', icon: 'fa-solid fa-bolt-lightning', color: 'text-orange-400' },
-    { id: 'datacontract', label: 'Data Contract', desc: 'Compile JSON-Schema, dbt tests, Great Expectations & alerts from one contract definition.', icon: 'fa-solid fa-file-code', color: 'text-teal-400' },
-    { id: 'geology', label: 'Geology Scanner', desc: 'Map architectural layers; find voltage mismatches; get a 5-rung Modernization Ladder.', icon: 'fa-solid fa-layer-group', color: 'text-amber-400' },
-    { id: 'hiddenspread', label: 'Hidden Spread Hunter', desc: 'Find your bank\'s hidden-margin products before Wise/Stripe/Robinhood do.', icon: 'fa-solid fa-magnifying-glass-dollar', color: 'text-rose-400' },
-    { id: 'onyx', label: 'Onyx Liquidity', desc: 'Quantify trapped overnight capital. Project JPM Onyx-style 24/7 settlement savings.', icon: 'fa-solid fa-coins', color: 'text-yellow-500' },
-    { id: 'phygital', label: 'Phygital Branch', desc: 'Redesign branch as Apple Store + Virgin Lounge. CapEx, payback, 3 R\'s workforce pivot.', icon: 'fa-solid fa-store', color: 'text-emerald-400' },
-    { id: 'threelevelai', label: '3-Level AI', desc: 'Design Oracle / Creator / Actor AI roadmap per use case with FACTS gates and ROI horizons.', icon: 'fa-solid fa-brain', color: 'text-purple-400' },
-    { id: 'twoinbox', label: 'Two-in-a-Box', desc: 'Pair Business + Tech leads with swapped KPIs (DBS pattern). Score pair strength.', icon: 'fa-solid fa-people-arrows', color: 'text-pink-400' }],
+
+        // === Ch.10 — Future Bank ===
+        { id: 'threelevelai', label: '3-Level AI', desc: 'Design Oracle / Creator / Actor AI roadmap per use case with FACTS gates and ROI horizons.', icon: 'fa-solid fa-brain', color: 'text-purple-400' },
+        { id: 'aikillswitch', label: 'AI Kill-Switch', desc: 'Generate a model-rollback runbook: auto-triggers, fallbacks, regulator notice template.', icon: 'fa-solid fa-power-off', color: 'text-red-400' },
+        { id: 'adaptflywheel', label: 'Adaptation Flywheel', desc: 'Sense → Decide → Execute 3-gear engine. Find your bottleneck. Benchmark vs DBS, Capital One, Nubank.', icon: 'fa-solid fa-gears', color: 'text-cyan-400' },
+        { id: 'flywheel', label: 'Flywheel Builder', desc: 'Design self-reinforcing transformation cycles.', icon: 'fa-solid fa-circle-notch', color: 'text-cyan-400', vip: true },
+        { id: 'threephaseroadmap', label: 'Three-Phase Roadmap', desc: 'Now / +2yr Bionic / +5yr Invisible long-horizon plan. Coherence score + CEO board defense.', icon: 'fa-solid fa-route', color: 'text-fuchsia-400' },
+        { id: 'three-r', label: '3 R\'s Workforce Plan', desc: 'Ch.10 workforce-transition planner — Retrain / Redeploy / Release per role. Honest plan with Nordea/OCBC benchmarks.', icon: 'fa-solid fa-people-arrows', color: 'text-teal-400' },
+        { id: 'phygital', label: 'Phygital Branch', desc: 'Redesign branch as Apple Store + Virgin Lounge. CapEx, payback, 3 R\'s workforce pivot.', icon: 'fa-solid fa-store', color: 'text-emerald-400' },
+        { id: 'onyx', label: 'Onyx Liquidity', desc: 'Quantify trapped overnight capital. Project JPM Onyx-style 24/7 settlement savings.', icon: 'fa-solid fa-coins', color: 'text-yellow-500' }
+    ],
     sims: [
-        { id: 'simulator', label: 'Case Study', desc: '90-Day Turnaround Simulation.', icon: 'fa-solid fa-chess-knight', color: 'text-white' },
-        { id: 'future', label: 'Future Bank', desc: 'Simulate your strategy to 2030.', icon: 'fa-solid fa-forward', color: 'text-purple-400' },
-        { id: 'roleplay', label: 'Negotiation', desc: 'Spar against skeptical stakeholders.', icon: 'fa-solid fa-user-tie', color: 'text-orange-400' },
-        { id: 'conway', label: 'Conway Sim', desc: 'Simulate how Org Chart breaks Architecture.', icon: 'fa-solid fa-project-diagram', color: 'text-indigo-400' },
-        { id: 'whatif', label: 'War Games', desc: 'Strategic Pre-Mortem & Risk Analysis.', icon: 'fa-solid fa-chess-rook', color: 'text-purple-500' },
-        { id: 'risksim', label: 'Risk Dojo', desc: 'Simulate a high-stakes Go/No-Go meeting.', icon: 'fa-solid fa-scale-balanced', color: 'text-risk' },
-        { id: 'escaperoom', label: 'Excel Escape', desc: 'Gamified technical debt simulation.', icon: 'fa-solid fa-dungeon', color: 'text-green-500' },
-        { id: 'bingo', label: 'Bingo', desc: 'Gamify cultural transformation.', icon: 'fa-solid fa-table-cells', color: 'text-pink-500' },
-        { id: 'regsim', label: 'Reg Impact', desc: 'Simulate cost of PSD3, AI Act, DORA.', icon: 'fa-solid fa-gavel', color: 'text-yellow-500' },
+        // === Prologue — A Tale of Two Decades ===
+        { id: 'omar2015', label: 'Omar 2015', desc: 'Prologue counterpart to Aria. You are Omar — the supplier discount expires Friday. Beat Day 23.', icon: 'fa-solid fa-clock-rotate-left', color: 'text-orange-400' },
+
+        // === Ch.1 — The Fintech Tsunami ===
         { id: 'fintechattack', label: 'Fintech Attack', desc: 'Play as fintech attacking a bank.', icon: 'fa-solid fa-burst', color: 'text-red-500' },
-        { id: 'superbuilder', label: 'Super App Sim', desc: 'Build a super app platform.', icon: 'fa-solid fa-rocket', color: 'text-violet-400' },
-        { id: 'swampescape', label: 'Swamp Escape', desc: 'Navigate out of a data swamp.', icon: 'fa-solid fa-route', color: 'text-emerald-400' },
-        { id: 'hipposim', label: 'HIPPO Battle', desc: 'Convince executives to follow the data.', icon: 'fa-solid fa-hippo', color: 'text-amber-400' },
-        { id: 'redscreen', label: 'Red Screen', desc: 'Crisis response reveals your culture.', icon: 'fa-solid fa-triangle-exclamation', color: 'text-red-500' },
+
+        // === Ch.2 — Data: Millstone or Engine ===
+        { id: 'conway', label: 'Conway Sim', desc: 'Simulate how Org Chart breaks Architecture.', icon: 'fa-solid fa-project-diagram', color: 'text-indigo-400' },
+        { id: 'escaperoom', label: 'Excel Escape', desc: 'Gamified technical debt simulation.', icon: 'fa-solid fa-dungeon', color: 'text-green-500' },
         { id: 'silobreaker', label: 'Silo Breaker', desc: 'Route info between siloed departments.', icon: 'fa-solid fa-arrows-split-up-and-left', color: 'text-blue-400' },
-        { id: 'zombieroom', label: 'Zombie Room', desc: 'Fix broken agile ceremonies.', icon: 'fa-solid fa-door-open', color: 'text-gray-400' },
-        { id: 'auditgame', label: 'Audit Quest', desc: 'Balance audit prep vs delivery velocity.', icon: 'fa-solid fa-magnifying-glass-chart', color: 'text-indigo-400' },
-        { id: 'govtightrope', label: 'Gov Tightrope', desc: 'Balance governance vs innovation speed.', icon: 'fa-solid fa-person-walking', color: 'text-yellow-400' },
-        { id: 'hirefire', label: 'Hire-Fire Sim', desc: 'Compare project vs product team costs.', icon: 'fa-solid fa-people-group', color: 'text-orange-400' },
         { id: 'strangler', label: 'Strangler Sim', desc: 'Migrate from monolithic vendor contracts.', icon: 'fa-solid fa-code-branch', color: 'text-green-400' },
-        { id: 'lighthousescale', label: 'Lighthouse Scale', desc: 'Scale a pilot to enterprise.', icon: 'fa-solid fa-tower-broadcast', color: 'text-yellow-400' },
+        { id: 'swampescape', label: 'Swamp Escape', desc: 'Navigate out of a data swamp.', icon: 'fa-solid fa-route', color: 'text-emerald-400' },
+        { id: 'national-rails', label: 'National Rails', desc: 'Pix / InstaPay. 4 quarters. Become the default channel, or the Post Office of the rail era.', icon: 'fa-solid fa-network-wired', color: 'text-emerald-400' },
+
+        // === Ch.3 — The Cultural Debt ===
+        { id: 'andoncord', label: 'Andon Cord', desc: 'Pull cord, stay silent, or hint. 6 rounds. Become Mark Fields or sidelined like Maria.', icon: 'fa-solid fa-bell-concierge', color: 'text-red-400' },
+        { id: 'workingsoftware', label: 'Working Software', desc: 'Hertz vs Accenture. 8 quarters / $32M. Pick docs vs live demos. Spot the Watermelon before it bursts.', icon: 'fa-solid fa-display', color: 'text-blue-400' },
+        { id: 'clapforred', label: 'Clap for Red Light', desc: 'Ford / Mulally. 5 BPRs. Will you clap when Mark Fields raises the Red?', icon: 'fa-solid fa-traffic-light', color: 'text-red-400' },
+        { id: 'redscreen', label: 'Red Screen', desc: 'Crisis response reveals your culture.', icon: 'fa-solid fa-triangle-exclamation', color: 'text-red-500' },
+        { id: 'bingo', label: 'Bingo', desc: 'Gamify cultural transformation.', icon: 'fa-solid fa-table-cells', color: 'text-pink-500' },
+
+        // === Ch.4 — Beyond Sprints ===
+        { id: 'zombieroom', label: 'Zombie Room', desc: 'Fix broken agile ceremonies.', icon: 'fa-solid fa-door-open', color: 'text-gray-400' },
+
+        // === Ch.5 — Governing the Goldmine ===
+        { id: 'auditgame', label: 'Audit Quest', desc: 'Balance audit prep vs delivery velocity.', icon: 'fa-solid fa-magnifying-glass-chart', color: 'text-indigo-400' },
+        { id: 'regsim', label: 'Reg Impact', desc: 'Simulate cost of PSD3, AI Act, DORA.', icon: 'fa-solid fa-gavel', color: 'text-yellow-500' },
+        { id: 'risksim', label: 'Risk Dojo', desc: 'Simulate a high-stakes Go/No-Go meeting.', icon: 'fa-solid fa-scale-balanced', color: 'text-risk' },
+        { id: 'govtightrope', label: 'Gov Tightrope', desc: 'Balance governance vs innovation speed.', icon: 'fa-solid fa-person-walking', color: 'text-yellow-400' },
+
+        // === Ch.6 — Project to Product ===
+        { id: 'hirefire', label: 'Hire-Fire Sim', desc: 'Compare project vs product team costs.', icon: 'fa-solid fa-people-group', color: 'text-orange-400' },
+
+        // === Ch.7 — Digital Transformation Playbook ===
         { id: 'bubblesim', label: 'Bubble Shield', desc: 'Protect your pilot from org antibodies.', icon: 'fa-solid fa-shield-halved', color: 'text-blue-400' },
+        { id: 'lighthousescale', label: 'Lighthouse Scale', desc: 'Scale a pilot to enterprise.', icon: 'fa-solid fa-tower-broadcast', color: 'text-yellow-400' },
+        { id: 'lighthouseconsole', label: 'Lighthouse Console', desc: '90-day live cockpit: blockers, anti-scope, Demo Day. Score Tikkie vs Olympus.', icon: 'fa-solid fa-tower-observation', color: 'text-yellow-400' },
+
+        // === Ch.8 — The New Leader ===
         { id: 'gemba', label: 'Gemba Walk', desc: 'Walk departments, ask the right questions.', icon: 'fa-solid fa-person-walking-arrow-right', color: 'text-teal-400' },
+        { id: 'hipposim', label: 'HIPPO Battle', desc: 'Convince executives to follow the data.', icon: 'fa-solid fa-hippo', color: 'text-amber-400' },
         { id: 'resistneg', label: 'Resist Negotiate', desc: 'Negotiate with resistance archetypes.', icon: 'fa-solid fa-comments', color: 'text-orange-400' },
+        { id: 'bilingual90day', label: 'Bilingual 90-Day', desc: 'Three phases: Audit, Alignment, Execution. 13 rituals. Land Demo Day or stuck in slides.', icon: 'fa-solid fa-calendar-check', color: 'text-blue-400' },
+        { id: 'roleplay', label: 'Negotiation', desc: 'Spar against skeptical stakeholders.', icon: 'fa-solid fa-user-tie', color: 'text-orange-400' },
+        { id: 'whatif', label: 'War Games', desc: 'Strategic Pre-Mortem & Risk Analysis.', icon: 'fa-solid fa-chess-rook', color: 'text-purple-500' },
+
+        // === Ch.9 — Meridian Trust (case study) ===
         { id: 'meridianday1', label: 'Meridian Day 1', desc: 'Play Sarah\'s first day as CDO.', icon: 'fa-solid fa-building-columns', color: 'text-purple-400' },
         { id: 'instantloanmvp', label: 'Instant Loan MVP', desc: 'Build the Meridian instant-loan Lighthouse over 12 weeks. 4 endings: Tikkie / Mixed / Stalled / Halted.', icon: 'fa-solid fa-tower-broadcast', color: 'text-emerald-400' },
-        { id: 'bionicbank', label: 'Bionic Bank', desc: 'Allocate human vs AI across value chain.', icon: 'fa-solid fa-user-gear', color: 'text-cyan-400' },
+        { id: 'simulator', label: 'Case Study', desc: '90-Day Turnaround Simulation.', icon: 'fa-solid fa-chess-knight', color: 'text-white' },
+
+        // === Ch.10 — Future Bank ===
+        { id: 'future', label: 'Future Bank', desc: 'Simulate your strategy to 2030.', icon: 'fa-solid fa-forward', color: 'text-purple-400' },
+        { id: 'aria', label: 'Aria Builder', desc: 'Define rules; run 30-day stochastic sim. RBC NOMI baseline. Score Autopilot vs Copilot.', icon: 'fa-solid fa-wand-sparkles', color: 'text-violet-400' },
         { id: 'selfdrive', label: 'Self-Drive Money', desc: 'Manage finances with autonomous AI.', icon: 'fa-solid fa-car', color: 'text-green-400' },
-    { id: 'andoncord', label: 'Andon Cord', desc: 'Pull cord, stay silent, or hint. 6 rounds. Become Mark Fields or sidelined like Maria.', icon: 'fa-solid fa-bell-concierge', color: 'text-red-400' },
-    { id: 'aria', label: 'Aria Builder', desc: 'Define rules; run 30-day stochastic sim. RBC NOMI baseline. Score Autopilot vs Copilot.', icon: 'fa-solid fa-wand-sparkles', color: 'text-violet-400' },
-    { id: 'bilingual90day', label: 'Bilingual 90-Day', desc: 'Three phases: Audit, Alignment, Execution. 13 rituals. Land Demo Day or stuck in slides.', icon: 'fa-solid fa-calendar-check', color: 'text-blue-400' },
-    { id: 'lighthouseconsole', label: 'Lighthouse Console', desc: '90-day live cockpit: blockers, anti-scope, Demo Day. Score Tikkie vs Olympus.', icon: 'fa-solid fa-tower-observation', color: 'text-yellow-400' }]
+        { id: 'bionicbank', label: 'Bionic Bank', desc: 'Allocate human vs AI across value chain.', icon: 'fa-solid fa-user-gear', color: 'text-cyan-400' },
+        { id: 'superbuilder', label: 'Super App Sim', desc: 'Build a super app platform.', icon: 'fa-solid fa-rocket', color: 'text-violet-400' }
+    ]
 },
 
         
-       dashboardTools: [ 
-            // 1. Simulations & Games
-            { id: 'simulator', label: 'Case Simulator', desc: '90-Day Turnaround Simulation.', icon: 'fa-solid fa-chess-knight', color: 'text-primary' },
-           { id: 'future', label: 'Future Bank 2030', desc: 'Simulate your strategy to 2030.', icon: 'fa-solid fa-forward', color: 'text-purple-400', vip: false }, 
-            { id: 'whatif', label: 'War Games', desc: 'Strategic Pre-Mortem & Risk Analysis.', icon: 'fa-solid fa-chess-rook', color: 'text-purple-500' },
-            { id: 'roleplay', label: 'Negotiation Dojo', desc: 'Spar against skeptical stakeholders.', icon: 'fa-solid fa-user-tie', color: 'text-orange-400' },
-           { id: 'conway', label: 'Org Mirror', desc: 'Simulate how Org Chart breaks Architecture.', icon: 'fa-solid fa-sitemap', color: 'text-indigo-400', vip: false },
-            { id: 'escaperoom', label: 'Excel Escape', desc: 'Gamified technical debt simulation.', icon: 'fa-solid fa-dungeon', color: 'text-green-500' },
-           { id: 'risksim', label: 'Risk Negotiator', desc: 'Simulate a high-stakes "Go/No-Go" meeting with a CRO.', icon: 'fa-solid fa-gavel', color: 'text-risk', vip: false },
-           { id: 'escaperoom', label: 'Escape the Factory', desc: 'Gamified technical debt simulation.', icon: 'fa-solid fa-dungeon', color: 'text-green-500', vip: false },
-           { id: 'bingo', label: 'Meeting Bingo', desc: 'Gamify cultural transformation during actual meetings.', icon: 'fa-solid fa-table-cells', color: 'text-pink-500', vip: false },
-           { id: 'regsim', label: 'Regulation Impact', desc: 'Simulate the cost & tech blast radius of PSD3, AI Act, and DORA.', icon: 'fa-solid fa-scale-balanced', color: 'text-yellow-500', vip: false },
-           { id: 'feed', label: 'Daily Wisdom', desc: 'AI-generated micro-lessons to build tech fluency.', icon: 'fa-solid fa-mug-hot', color: 'text-yellow-400', vip: false },
+       dashboardTools: [
+            // 1. Simulations & Games — within section, ordered by book chapter
+            { id: 'conway', label: 'Org Mirror', desc: 'Simulate how Org Chart breaks Architecture.', icon: 'fa-solid fa-sitemap', color: 'text-indigo-400', vip: false },           // Ch.2
+            { id: 'escaperoom', label: 'Excel Escape', desc: 'Gamified technical debt simulation.', icon: 'fa-solid fa-dungeon', color: 'text-green-500' },                          // Ch.2
+            { id: 'bingo', label: 'Meeting Bingo', desc: 'Gamify cultural transformation during actual meetings.', icon: 'fa-solid fa-table-cells', color: 'text-pink-500', vip: false }, // Ch.3
+            { id: 'risksim', label: 'Risk Negotiator', desc: 'Simulate a high-stakes "Go/No-Go" meeting with a CRO.', icon: 'fa-solid fa-gavel', color: 'text-risk', vip: false },    // Ch.5
+            { id: 'regsim', label: 'Regulation Impact', desc: 'Simulate the cost & tech blast radius of PSD3, AI Act, and DORA.', icon: 'fa-solid fa-scale-balanced', color: 'text-yellow-500', vip: false }, // Ch.5
+            { id: 'whatif', label: 'War Games', desc: 'Strategic Pre-Mortem & Risk Analysis.', icon: 'fa-solid fa-chess-rook', color: 'text-purple-500' },                            // Ch.8
+            { id: 'roleplay', label: 'Negotiation Dojo', desc: 'Spar against skeptical stakeholders.', icon: 'fa-solid fa-user-tie', color: 'text-orange-400' },                       // Ch.8
+            { id: 'simulator', label: 'Case Simulator', desc: '90-Day Turnaround Simulation.', icon: 'fa-solid fa-chess-knight', color: 'text-primary' },                              // Ch.9
+            { id: 'future', label: 'Future Bank 2030', desc: 'Simulate your strategy to 2030.', icon: 'fa-solid fa-forward', color: 'text-purple-400', vip: false },                  // Ch.10
+            { id: 'feed', label: 'Daily Wisdom', desc: 'AI-generated micro-lessons to build tech fluency.', icon: 'fa-solid fa-mug-hot', color: 'text-yellow-400', vip: false },        // Academy
 
 
 
 
 
 
-            // 2. Calculators & Builders (Forge)
-            { id: 'squad', label: 'Squad Builder', desc: 'Design teams using Brooks Law.', icon: 'fa-solid fa-people-group', color: 'text-indigo-400' },
-            { id: 'excel', label: 'Excel Auditor', desc: 'Calculate OpEx waste & risk liability.', icon: 'fa-solid fa-file-excel', color: 'text-green-400' },
-            { id: 'roi', label: 'Lighthouse ROI', desc: 'Calculate NPV & Cost of Delay.', icon: 'fa-solid fa-chart-pie', color: 'text-green-400', vip: false },
-            { id: 'kpi', label: 'Outcome Gen',  desc: 'Turn Project Outputs into Business Outcomes.',  icon: 'fa-solid fa-wand-magic-sparkles', color: 'text-green-400'},
-            { id: 'sandbox', label: 'API Sandbox', desc: 'Visualize architecture latency.', icon: 'fa-solid fa-shapes', color: 'text-cyan-400' },
-           { id: 'vendor', label: 'Vendor Negotiator', desc: 'Shift contracts from "Time & Materials" to "Shared Outcomes".', icon: 'fa-solid fa-file-signature', color: 'text-yellow-400', vip: false },
-           { id: 'capex', label: 'CapEx Classifier', desc: 'Audit agile tickets against IAS 38 Accounting Standards.', icon: 'fa-solid fa-scale-balanced', color: 'text-green-400', vip: false },
-           { id: 'legacy', label: 'Legacy Translator', desc: 'Scan COBOL/SQL for business logic risks.', icon: 'fa-solid fa-code', color: 'text-slate-400', vip: false },
-           { id: 'flow', label: 'Value Stream Calc', desc: 'Measure the hidden waste (Wait Time) in your processes.', icon: 'fa-solid fa-stopwatch', color: 'text-blue-400', vip: false },
-           { id: 'adr', label: 'ADR Builder', desc: 'Create weighted decision matrices and generate Architecture Decision Records.', icon: 'fa-solid fa-scale-unbalanced-flip', color: 'text-indigo-300', vip: false },
-           { id: 'library', label: 'Bilingual Library', desc: 'Curated books & tech stack definitions for leaders.', icon: 'fa-solid fa-book-bookmark', color: 'text-cyan-300', vip: false },
-           { id: 'ticker', label: 'Meeting Tax', desc: 'Calculate the real-time cash burn of your meetings.', icon: 'fa-solid fa-money-bill-wave',  color: 'text-green-500', vip: false },
+            // 2. Calculators & Builders (Forge) — within section, ordered by book chapter
+            { id: 'excel', label: 'Excel Auditor', desc: 'Calculate OpEx waste & risk liability.', icon: 'fa-solid fa-file-excel', color: 'text-green-400' },                          // Ch.2
+            { id: 'legacy', label: 'Legacy Translator', desc: 'Scan COBOL/SQL for business logic risks.', icon: 'fa-solid fa-code', color: 'text-slate-400', vip: false },              // Ch.2
+            { id: 'squad', label: 'Squad Builder', desc: 'Design teams using Brooks Law.', icon: 'fa-solid fa-people-group', color: 'text-indigo-400' },                                // Ch.4
+            { id: 'ticker', label: 'Meeting Tax', desc: 'Calculate the real-time cash burn of your meetings.', icon: 'fa-solid fa-money-bill-wave', color: 'text-green-500', vip: false }, // Ch.4
+            { id: 'capex', label: 'CapEx Classifier', desc: 'Audit agile tickets against IAS 38 Accounting Standards.', icon: 'fa-solid fa-scale-balanced', color: 'text-green-400', vip: false }, // Ch.5/6
+            { id: 'vendor', label: 'Vendor Negotiator', desc: 'Shift contracts from "Time & Materials" to "Shared Outcomes".', icon: 'fa-solid fa-file-signature', color: 'text-yellow-400', vip: false }, // Ch.6
+            { id: 'roi', label: 'Lighthouse ROI', desc: 'Calculate NPV & Cost of Delay.', icon: 'fa-solid fa-chart-pie', color: 'text-green-400', vip: false },                         // Ch.7
+            { id: 'flow', label: 'Value Stream Calc', desc: 'Measure the hidden waste (Wait Time) in your processes.', icon: 'fa-solid fa-stopwatch', color: 'text-blue-400', vip: false }, // Ch.7
+            { id: 'adr', label: 'ADR Builder', desc: 'Create weighted decision matrices and generate Architecture Decision Records.', icon: 'fa-solid fa-scale-unbalanced-flip', color: 'text-indigo-300', vip: false }, // Ch.7
+            { id: 'kpi', label: 'Outcome Gen', desc: 'Turn Project Outputs into Business Outcomes.', icon: 'fa-solid fa-wand-magic-sparkles', color: 'text-green-400' },                // Ch.7
+            { id: 'sandbox', label: 'API Sandbox', desc: 'Visualize architecture latency.', icon: 'fa-solid fa-shapes', color: 'text-cyan-400' },                                       // cross-cut
+            { id: 'library', label: 'Bilingual Library', desc: 'Curated books & tech stack definitions for leaders.', icon: 'fa-solid fa-book-bookmark', color: 'text-cyan-300', vip: false }, // Toolkit B
 
 
 
 
 
 
-            // 3. Diagnostics (Radar)
-            { id: 'culture', label: 'Debt Monitor', desc: 'Track organizational friction.', icon: 'fa-solid fa-heart-pulse', color: 'text-risk' },
-            { id: 'assessment', label: 'Agile Audit', desc: 'Assess maturity across Data/Delivery.', icon: 'fa-solid fa-stethoscope', color: 'text-primary' }, 
-            { id: 'talent', label: 'Talent Radar', desc: 'Identify skill gaps in leadership.', icon: 'fa-solid fa-fingerprint', color: 'text-hotpink' }, 
-           { id: 'dumbpipe', label: 'Utility Risk', desc: 'Calculate the probability of losing the customer interface.', icon: 'fa-solid fa-link-slash', color: 'text-red-400', vip: false },
-           { id: 'datagov', label: 'Live Data Governance', desc: 'Monitor SLOs, Lineage, and Quality in real-time.', icon: 'fa-solid fa-server', color: 'text-blue-500', vip: false },
-           { id: 'shadow', label: 'Shadow IT Scanner', desc: 'Audit SaaS sprawl and calculate the "Integration Tax".', icon: 'fa-solid fa-ghost', color: 'text-purple-400', vip: false },
-           { id: 'detector', label: 'AI Risk Scanner', desc: 'Mathematically verify AI outputs against Golden Source data.', icon: 'fa-solid fa-user-secret', color: 'text-risk', vip: false },
-           { id: 'cognitive', label: 'Brain Bandwidth', desc: 'Measure team mental overhead and burnout risk.', icon: 'fa-solid fa-brain', color: 'text-purple-400', vip: false },
-           { id: 'sprintcheck', label: 'Sprint Diagnostic', desc: '60-second pulse check on velocity, creep, and morale.', icon: 'fa-solid fa-heart-pulse', color: 'text-orange-400', vip: false },
-         { id: 'adaptation', label: 'Adaptation Health', desc: 'Measure organizational plasticity and rigidity.', icon: 'fa-solid fa-dna', color: 'text-cyan-400', vip: false },
-           { id: 'dt_tracker', label: 'Transformation ROI', desc: 'Track the J-Curve: Hard costs vs. Soft value realization.', icon: 'fa-solid fa-chart-line', color: 'text-green-400', vip: false },
+            // 3. Diagnostics (Radar) — within section, ordered by book chapter
+            { id: 'dumbpipe', label: 'Utility Risk', desc: 'Calculate the probability of losing the customer interface.', icon: 'fa-solid fa-link-slash', color: 'text-red-400', vip: false }, // Ch.1
+            { id: 'culture', label: 'Debt Monitor', desc: 'Track organizational friction.', icon: 'fa-solid fa-heart-pulse', color: 'text-risk' },                                      // Ch.3
+            { id: 'cognitive', label: 'Brain Bandwidth', desc: 'Measure team mental overhead and burnout risk.', icon: 'fa-solid fa-brain', color: 'text-purple-400', vip: false },      // Ch.4
+            { id: 'sprintcheck', label: 'Sprint Diagnostic', desc: '60-second pulse check on velocity, creep, and morale.', icon: 'fa-solid fa-heart-pulse', color: 'text-orange-400', vip: false }, // Ch.4
+            { id: 'datagov', label: 'Live Data Governance', desc: 'Monitor SLOs, Lineage, and Quality in real-time.', icon: 'fa-solid fa-server', color: 'text-blue-500', vip: false }, // Ch.5
+            { id: 'shadow', label: 'Shadow IT Scanner', desc: 'Audit SaaS sprawl and calculate the "Integration Tax".', icon: 'fa-solid fa-ghost', color: 'text-purple-400', vip: false }, // Ch.5
+            { id: 'assessment', label: 'Agile Audit', desc: 'Assess maturity across Data/Delivery.', icon: 'fa-solid fa-stethoscope', color: 'text-primary' },                          // Ch.7
+            { id: 'dt_tracker', label: 'Transformation ROI', desc: 'Track the J-Curve: Hard costs vs. Soft value realization.', icon: 'fa-solid fa-chart-line', color: 'text-green-400', vip: false }, // Ch.7
+            { id: 'talent', label: 'Talent Radar', desc: 'Identify skill gaps in leadership.', icon: 'fa-solid fa-fingerprint', color: 'text-hotpink' },                                // Ch.8
+            { id: 'detector', label: 'AI Risk Scanner', desc: 'Mathematically verify AI outputs against Golden Source data.', icon: 'fa-solid fa-user-secret', color: 'text-risk', vip: false }, // Ch.10
+            { id: 'adaptation', label: 'Adaptation Health', desc: 'Measure organizational plasticity and rigidity.', icon: 'fa-solid fa-dna', color: 'text-cyan-400', vip: false },     // Ch.10
 
 
 
             
-            // 4. Strategy Tools
-            { id: 'matrix', label: 'Strategy Matrix', desc: 'Build vs Buy decision framework.', icon: 'fa-solid fa-chess-board', color: 'text-purple-400' }, 
-            { id: 'lighthouse', label: 'Lighthouse', desc: 'Checklist for pilot success.', icon: 'fa-solid fa-lightbulb', color: 'text-warn' }, 
-            { id: 'translator', label: 'Translator', desc: 'Decode jargon into business value.', icon: 'fa-solid fa-language', color: 'text-blue-400' }, 
-            { id: 'repair', label: 'Repair Kit', desc: 'Fix stalled transformations.', icon: 'fa-solid fa-toolbox', color: 'text-risk' }, 
-            { id: 'architect', label: 'Architect Console', desc: 'Access High-Level Scripts.', icon: 'fa-solid fa-terminal', color: 'text-[#00ff41]', vip: true },
-           { id: 'watermelon', label: 'Green Light Detector', desc: 'Detect the "Watermelon Effect" in status reports.', icon: 'fa-solid fa-user-secret', color: 'text-red-500', vip: false }
+            // 4. Strategy Tools — within section, ordered by book chapter
+            { id: 'matrix', label: 'Strategy Matrix', desc: 'Build vs Buy decision framework.', icon: 'fa-solid fa-chess-board', color: 'text-purple-400' },                            // Ch.1
+            { id: 'watermelon', label: 'Green Light Detector', desc: 'Detect the "Watermelon Effect" in status reports.', icon: 'fa-solid fa-user-secret', color: 'text-red-500', vip: false }, // Ch.3
+            { id: 'lighthouse', label: 'Lighthouse', desc: 'Checklist for pilot success.', icon: 'fa-solid fa-lightbulb', color: 'text-warn' },                                         // Ch.7
+            { id: 'translator', label: 'Translator', desc: 'Decode jargon into business value.', icon: 'fa-solid fa-language', color: 'text-blue-400' },                                // Toolkit D
+            { id: 'architect', label: 'Architect Console', desc: 'Access High-Level Scripts.', icon: 'fa-solid fa-terminal', color: 'text-[#00ff41]', vip: true }                       // cross-cut
         ],
         
         // ------------------------------------------------------------------
@@ -4085,7 +4191,7 @@ TONE: Objective, high-standards, focused on resource efficiency.`;
             {title:"3. Talent Risk", subtitle:"The Missing Bench", lie:"'Hiring top talent.'", truth:"Hiring mercenaries. Missionaries are leaving.", question:"% of Change budget spent on vendors?"}
         ],
 
-                reportingData: [
+        reportingData: [
             { metric: "Velocity", financial: "Time-to-Revenue", script: "We reduced 'Time-to-Revenue' from 6 months to 2 weeks. We start earning interest 170 days earlier." },
             { metric: "Cycle Time", financial: "Cost of Delay", script: "By cutting cycle time, we avoided the $2M 'Cost of Delay' associated with missing the Q4 window." },
             { metric: "Tech Debt", financial: "Risk Exposure", script: "We retired a legacy liability. We reduced the probability of a 24-hour outage (valued at $10M) to near zero." },
@@ -4093,18 +4199,157 @@ TONE: Objective, high-standards, focused on resource efficiency.`;
             { metric: "Flow Efficiency", financial: "OpEx Ratio", script: "We identified that 80% of labor cost was wasted on 'Waiting'. We increased the ROI of every dev hour by 4x." }
         ],
 
+        // ── Tool D — Board Rosetta Stone (book lines 6678-6697) ──────────────────────────
+        // "Never present a technical metric without translating it into a financial outcome." (Book line 6689)
+        // Three canonical categories from book lines 6685-6688:
+        //   1. Money ↔ Code            (CIO-speak ↔ CFO-speak)
+        //   2. Strategy ↔ Architecture (CEO-speak ↔ CTO-speak)
+        //   3. Management ↔ Delivery   (PMO-speak ↔ Product-speak)
+        boardFilter: 'all',
+        boardPairings: [
+            { category: 'money',      categoryLabel: '1 · Money ↔ Code',
+              tech: 'Microservices',                   boardSpeak: 'We are unbundling our products so we can sell them faster, and price each one independently.',
+              metric: '# microservices in production', financialOutcome: 'Time-to-market for a new product line; gross margin per product.' },
+            { category: 'money',      categoryLabel: '1 · Money ↔ Code',
+              tech: 'Cloud OPEX (variable)',            boardSpeak: 'We replaced fixed-cost data centres with pay-per-use compute. Costs now scale with revenue, not with capex amortisation.',
+              metric: 'Cloud spend / month',            financialOutcome: 'OPEX flexibility; cash-conversion cycle; ability to throttle costs if revenue dips.' },
+            { category: 'money',      categoryLabel: '1 · Money ↔ Code',
+              tech: 'Technical Debt',                   boardSpeak: "We have unpaid interest on past code-quality shortcuts. Like financial debt, it compounds — every quarter we don't pay it down, our cost-of-change goes up.",
+              metric: 'Story points spent on rework',   financialOutcome: 'Future cost-to-deliver any new feature; eventual write-off if not addressed.' },
+            { category: 'money',      categoryLabel: '1 · Money ↔ Code',
+              tech: 'API Layer (Open Banking)',         boardSpeak: 'We are turning our customer data — currently a defended moat — into a sharable commodity. We must monetise it before regulators force us to give it away free.',
+              metric: 'API calls / month',              financialOutcome: 'New revenue stream from partner integrations; customer-lock-in metric.' },
 
-        glossaryData: [
-            {term:"Agentic AI",def:"AI that takes action (moves funds), not just generates text."}, 
-            {term:"API",def:"Digital glue allowing systems to talk. Enables Open Banking."}, 
-            {term:"Data Mesh",def:"Decentralized ownership; domains own their data products."}, 
-            {term:"FinOps",def:"Bringing financial accountability to Cloud spend."}, 
-            {term:"Tech Debt",def:"Implied cost of rework from choosing easy solutions."}
+            { category: 'strategy',   categoryLabel: '2 · Strategy ↔ Architecture',
+              tech: 'Data Mesh',                        boardSpeak: 'We are decentralising data ownership. Each business line will own its own data quality the way it owns its own P&L.',
+              metric: '# domains with certified data products', financialOutcome: 'Speed of analytics; risk of data-quality fines (Westpac, Equifax category).' },
+            { category: 'strategy',   categoryLabel: '2 · Strategy ↔ Architecture',
+              tech: 'Strangler Fig Pattern',            boardSpeak: 'We are not replacing the mainframe. We are slowly choking it by routing more traffic each quarter to the new platform until the old one starves.',
+              metric: '% traffic on new platform',       financialOutcome: 'Avoided risk of a TSB-style Big Bang failure (£330M); compound speed gains.' },
+            { category: 'strategy',   categoryLabel: '2 · Strategy ↔ Architecture',
+              tech: 'Zero Trust Architecture',           boardSpeak: 'We assume the breach has already happened. Every internal request is authenticated as if from the public internet.',
+              metric: 'Mean-Time-to-Detect a breach',    financialOutcome: 'Capital-at-risk per breach event; regulatory readiness for a major incident.' },
+            { category: 'strategy',   categoryLabel: '2 · Strategy ↔ Architecture',
+              tech: 'AI Gateway / Model Agnosticism',    boardSpeak: 'We can swap our underlying AI model in under 24 hours. No single AI vendor can hold us hostage.',
+              metric: 'Days to swap model provider',     financialOutcome: 'Vendor-lock-in exit cost; AI strategy resilience under regulator action (Apple Card, Air Canada precedent).' },
+
+            { category: 'management', categoryLabel: '3 · Management ↔ Delivery',
+              tech: 'Story Points / Sprint Velocity',    boardSpeak: 'We are accelerating throughput. But velocity does not equal value — we also track outcomes (NPS, conversion).',
+              metric: 'Story points / sprint',           financialOutcome: 'Throughput is a leading indicator only — pair with lagging indicators (revenue, churn) to avoid Feature-Factory risk.' },
+            { category: 'management', categoryLabel: '3 · Management ↔ Delivery',
+              tech: 'DORA Metrics (DF / LT / MTTR / CFR)', boardSpeak: 'Four numbers tell us if we are an Elite delivery org. Industry research shows Elite performers have higher revenue growth than Low performers.',
+              metric: 'Deploy frequency; Lead time; MTTR; Change-failure rate', financialOutcome: 'Predictable delivery → predictable revenue; lower incident-driven OPEX.' },
+            { category: 'management', categoryLabel: '3 · Management ↔ Delivery',
+              tech: 'Definition of Done (regulated)',     boardSpeak: 'A feature is not "Done" until it is coded, tested, AND compliant. Compliance is built in, not added at the end.',
+              metric: '% features blocked at compliance', financialOutcome: 'Compliance-fine risk; time-to-launch; auditor-confidence rating.' },
+            { category: 'management', categoryLabel: '3 · Management ↔ Delivery',
+              tech: 'Value Stream Funding (vs Project)', boardSpeak: 'We are funding persistent teams, not 12-month projects. The team accumulates institutional knowledge instead of resetting every December.',
+              metric: 'Cost-per-feature, year-over-year', financialOutcome: 'Compound efficiency: cost-per-feature drops 15-30% per year as team learning compounds.' }
         ],
-        
-        get filteredGlossary() { 
-            const q = this.glossarySearch.toLowerCase(); 
-            return !q ? this.glossaryData : this.glossaryData.filter(i=>i.term.toLowerCase().includes(q)||i.def.toLowerCase().includes(q)); 
+
+        get filteredBoard() {
+            let items = this.boardPairings;
+            if (this.boardFilter && this.boardFilter !== 'all') items = items.filter(p => p.category === this.boardFilter);
+            const q = (this.glossarySearch || '').toLowerCase().trim();
+            if (!q) return items;
+            return items.filter(p =>
+                p.tech.toLowerCase().includes(q) ||
+                p.boardSpeak.toLowerCase().includes(q) ||
+                (p.metric || '').toLowerCase().includes(q) ||
+                (p.financialOutcome || '').toLowerCase().includes(q)
+            );
+        },
+
+        copyBoardPairing(p) {
+            const text = `${p.tech}\n→ ${p.boardSpeak}\nMetric: ${p.metric}\nFinancial outcome: ${p.financialOutcome}`;
+            navigator.clipboard.writeText(text).then(() => {
+                if (typeof _toast === 'function') _toast(`Copied: ${p.tech}`, 'success');
+            });
+        },
+
+        // ── Canonical 25-term Glossary (book lines 6822-6904) ────────────────────────────
+        // Verbatim wording from the book's Bilingual Dictionary.
+        glossaryData: [
+            { term: 'Agile Data Governance',
+              def: 'A framework that replaces rigid, manual control (Gatekeepers) with automated, embedded rules (Guardrails). It allows teams to access and use data rapidly without sacrificing compliance or security.',
+              ref: 'See Chapter 5' },
+            { term: 'Agentic AI',
+              def: "Artificial Intelligence that doesn't just generate text (like ChatGPT) but takes autonomous action to achieve a goal (e.g., negotiating a refund, moving funds).",
+              ref: 'See Chapter 10' },
+            { term: 'API (Application Programming Interface)',
+              def: 'The "digital glue" that allows two different software systems to talk to each other. In banking, APIs are the mechanism that allows a Fintech app to show a customer their balance from your bank without logging into your website.',
+              ref: '' },
+            { term: 'Bilingual Executive',
+              def: 'A leader who possesses "Vertical" depth in traditional banking (Risk, Finance, Ops) and "Horizontal" fluency in technology and data. They can translate business strategy into technical execution and vice versa.',
+              ref: 'See Chapter 8' },
+            { term: 'Center of Excellence (CoE)',
+              def: 'A centralized team of experts (e.g., Cloud, Agile, or Data) who provide standards, tools, and coaching to the rest of the organization. Unlike a traditional "governance body," a CoE is a service provider, not a police force.',
+              ref: 'See Chapter 7' },
+            { term: 'CI/CD (Continuous Integration / Continuous Deployment)',
+              def: 'The automated pipeline that allows developers to push code to production safely and quickly. High-performing banks deploy code daily using CI/CD; low-performing banks deploy quarterly using manual releases.',
+              ref: '' },
+            { term: 'Clay Layer',
+              def: 'The "Frozen Middle" of management (usually SVPs/Directors) who resist change not out of malice, but because they are incentivized to protect stability and headcount.',
+              ref: 'See Chapter 8' },
+            { term: 'Data Lake vs. Data Swamp',
+              def: 'Data Lake: A centralized repository where raw data is stored in its native format. Data Swamp: A Data Lake that lacks governance, metadata, or quality standards. It is full of data that no one can find, trust, or use.',
+              ref: 'See Chapter 2' },
+            { term: 'Data Mesh',
+              def: 'An architectural and organizational shift where data ownership is decentralized to the business domains (e.g., the Lending Team owns Lending Data), rather than being owned by a central IT function. Data is treated as a product.',
+              ref: 'See Chapter 5' },
+            { term: 'Data Product',
+              def: 'A dataset that is managed like a consumer product. It has a defined owner, documented quality standards (SLOs), and "customers" (other internal teams) who rely on it.',
+              ref: 'See Chapter 5' },
+            { term: 'Definition of Done (DoD)',
+              def: 'A shared agreement on what "Finished" means. In an Agile Bank, a feature is not "Done" until it is coded, tested, documented, and compliant with regulatory standards.',
+              ref: 'See Chapter 4' },
+            { term: 'Gemba Walk',
+              def: "A management practice (borrowed from Lean Manufacturing) where leaders go to the place where the work is done (e.g., the developer's desk or the call center) to observe reality, rather than relying on status reports.",
+              ref: 'See Chapter 8' },
+            { term: 'HIPPO Effect',
+              def: "An acronym for the Highest Paid Person's Opinion. A decision-making failure where strategy is driven by the gut feeling of a senior leader rather than data or customer feedback.",
+              ref: 'See Chapter 3' },
+            { term: 'FinOps (Financial Operations)',
+              def: 'The practice of bringing financial accountability to the variable spend model of the Cloud. Instead of a fixed budget, developers see the cost of their code in real-time.',
+              ref: 'See Chapter 8' },
+            { term: 'Lighthouse Project',
+              def: 'A small, high-visibility pilot project used to demonstrate the value of a new way of working. It serves as a "beacon" to inspire the rest of the organization to transform.',
+              ref: 'See Chapter 7' },
+            { term: 'Minimum Viable Product (MVP)',
+              def: 'The smallest version of a product that can be released to customers to gather feedback. It is not a "bad" version; it is a "focused" version. It solves one core problem well, rather than fifty problems poorly.',
+              ref: 'See Chapter 7' },
+            { term: 'Open Banking',
+              def: 'A regulatory framework (such as PSD2) that forces banks to share customer data with third parties (via APIs) if the customer consents. It turns data from a proprietary asset into a shared commodity.',
+              ref: 'See Chapter 1' },
+            { term: 'Product Owner (PO)',
+              def: 'The "Mini-CEO" of a squad. They are responsible for maximizing the value of the product. They decide what to build (the backlog) and define the priority.',
+              ref: 'See Chapter 6' },
+            { term: 'Technical Debt',
+              def: "The implied cost of additional rework caused by choosing an easy or limited solution now instead of a better approach that would take longer. Like financial debt, if you don't pay down the interest (refactor the code), it eventually bankrupts your ability to innovate.",
+              ref: '' },
+            { term: 'Value Stream',
+              def: 'The end-to-end sequence of activities required to deliver value to a customer (e.g., "Concept to Cash" for a loan). Agile Banks fund Value Streams, not Projects.',
+              ref: 'See Chapter 6' },
+            { term: 'Zero Trust',
+              def: 'A security model that assumes a breach has already occurred. Instead of a hard perimeter ("Castle and Moat"), it requires verification for every user and device accessing every resource.',
+              ref: '' },
+            { term: 'Zombie Project',
+              def: 'A project that is technically alive (still spending money) but strategically dead (will never deliver value). These must be killed to free up resources for innovation.',
+              ref: 'See Chapter 7' }
+        ],
+
+        get filteredGlossary() {
+            const q = (this.glossarySearch || '').toLowerCase();
+            return !q ? this.glossaryData : this.glossaryData.filter(i =>
+                i.term.toLowerCase().includes(q) || i.def.toLowerCase().includes(q)
+            );
+        },
+
+        copyGlossaryTerm(term) {
+            const text = `${term.term}\n${term.def}${term.ref ? '\n(' + term.ref + ')' : ''}`;
+            navigator.clipboard.writeText(text).then(() => {
+                if (typeof _toast === 'function') _toast(`Copied: ${term.term}`, 'success');
+            });
         },
         
 // ------------------------------------------------------------------

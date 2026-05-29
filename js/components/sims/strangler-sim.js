@@ -1,3 +1,4 @@
+// Ch.2 — Strangler Fig legacy migration
 document.addEventListener('alpine:init', () => {
     Alpine.data('stranglerSimComponent', () => ({
         active: false,

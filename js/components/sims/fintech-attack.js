@@ -1,3 +1,4 @@
+// Ch.1 — Fintech disruption tactics (attacker's playbook)
 document.addEventListener('alpine:init', () => {
     Alpine.data('fintechAttackComponent', () => ({
         active: false,

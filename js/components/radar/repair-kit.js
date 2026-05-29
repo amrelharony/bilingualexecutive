@@ -48,10 +48,10 @@ document.addEventListener('alpine:init', () => {
                 cureRoi: 5
             },
             zombieScrum: {
-                label: 'Zombie Scrum',
+                label: 'Zombie Agile',
                 icon: 'fa-skull',
                 color: 'text-gray-400',
-                blurb: 'Ceremonies are alive but the spirit is dead.',
+                blurb: 'Ceremonies are alive but the spirit is dead. Agile has become a synonym for "more meetings."',
                 questions: [
                     { q: 'Are retros a check-the-box ritual with no follow-through actions?',       dir: 'yes-bad' },
                     { q: 'Is the Product Owner unable to say "no" to senior stakeholders?',         dir: 'yes-bad' },

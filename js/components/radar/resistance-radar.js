@@ -1,3 +1,4 @@
+// Ch.8 — Stakeholder resistance archetypes
 document.addEventListener('alpine:init', () => {
     Alpine.data('resistanceRadarComponent', () => ({
         result: null,

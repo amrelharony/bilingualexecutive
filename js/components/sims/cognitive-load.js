@@ -1,3 +1,4 @@
+// Ch.4 — Team cognitive load (context-switch tax)
 document.addEventListener('alpine:init', () => {
     Alpine.data('cognitiveLoadComponent', () => ({
         inputs: {

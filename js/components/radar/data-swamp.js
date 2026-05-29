@@ -1,3 +1,4 @@
+// Ch.2 — Data Swamp diagnostic (lineage / metadata / governance)
 document.addEventListener('alpine:init', () => {
     Alpine.data('dataSwampComponent', () => ({
         dimensions: [

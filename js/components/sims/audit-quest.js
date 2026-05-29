@@ -1,3 +1,4 @@
+// Ch.5 — Audit-vs-velocity trade-off under regulator pressure
 document.addEventListener('alpine:init', () => {
     Alpine.data('auditQuestComponent', () => ({
         active: false,

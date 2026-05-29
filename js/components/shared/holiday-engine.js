@@ -34,8 +34,13 @@
     //  • Honor prefers-reduced-motion → skip the engine entirely.
     const _isMobileUA = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
     const _isLowPower = (navigator.hardwareConcurrency || 4) <= 4 || _isMobileUA;
-    const MAX_PARTICLES = _isLowPower ? 60 : 120;
+    // Lowered Apr-2026 — leaf storm felt distracting on the main UI.
+    // Goal: ambient backdrop, not a focal animation.
+    const MAX_PARTICLES = _isLowPower ? 30 : 55;
     const MAX_DPR = _isLowPower ? 1 : 1.5;
+    // Whole-canvas softening — particles render at 60% opacity so they
+    // recede into the background instead of competing with content.
+    const CANVAS_OPACITY = 0.6;
     const _prefersReducedMotion = (() => {
         try { return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
         catch (_) { return false; }
@@ -190,7 +195,7 @@
         create() {
             this.canvas = document.createElement('canvas');
             this.canvas.id = CANVAS_ID;
-            this.canvas.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:90;';
+            this.canvas.style.cssText = `position:fixed;inset:0;pointer-events:none;z-index:90;opacity:${CANVAS_OPACITY};`;
             document.body.appendChild(this.canvas);
             this.ctx = this.canvas.getContext('2d');
             this.resize();
@@ -995,9 +1000,9 @@
                 type: 'leaf',
                 x: rand(-40, Engine.width + 40),
                 y: -40,
-                vx: 0, vy: rand(25, 50),
+                vx: 0, vy: rand(15, 28),
                 life: 0, maxLife: 30,
-                size: rand(7, 12),
+                size: rand(6, 10),
                 species,
                 color: pick(AUTUMN),
                 rotation: rand(0, Math.PI * 2),
@@ -1023,7 +1028,7 @@
         let gustForce = 0;
         Engine.themeTick = function(dt) {
             const count = Engine.particles.filter(p => p.type === 'leaf').length;
-            if (count < 24 && Math.random() < dt * 3) spawn();
+            if (count < 10 && Math.random() < dt) spawn();
 
             // Apply active gust force to all leaves
             if (Math.abs(gustForce) > 0.1) {
@@ -1036,13 +1041,13 @@
                 gustForce *= Math.pow(0.5, dt * 1.2);
             }
         };
-        for (let i = 0; i < 8; i++) setTimeout(spawn, i * 350);
+        for (let i = 0; i < 4; i++) setTimeout(spawn, i * 600);
 
-        // ── GSAP-choreographed WIND GUSTS every 12-18s ──
+        // ── GSAP-choreographed WIND GUSTS every 35-55s (was 12-18s) ──
         if (typeof gsap !== 'undefined') {
             Choreo.timeline = gsap.timeline({ repeat: -1 });
             function scheduleGust() {
-                const delay = rand(12, 18);
+                const delay = rand(35, 55);
                 Choreo.timeline.to({}, {
                     duration: delay,
                     onComplete: () => {
@@ -1060,8 +1065,8 @@
                                 });
                             }
                         });
-                        // Spawn extra leaves during gust
-                        for (let i = 0; i < 6; i++) setTimeout(spawn, i * 120);
+                        // Spawn 1-2 extra leaves during gust (was 6)
+                        for (let i = 0; i < 2; i++) setTimeout(spawn, i * 200);
                         scheduleGust();
                     }
                 });
