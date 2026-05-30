@@ -35,12 +35,15 @@
     const _isMobileUA = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
     const _isLowPower = (navigator.hardwareConcurrency || 4) <= 4 || _isMobileUA;
     // Lowered Apr-2026 — leaf storm felt distracting on the main UI.
-    // Goal: ambient backdrop, not a focal animation.
-    const MAX_PARTICLES = _isLowPower ? 30 : 55;
+    // Minimal pass May-2026 ("too noisy"): fewer particles, lower opacity, and
+    // every loud choreographed "event" below (camera shake, screen flashes,
+    // grand finales, starbursts, bat swarms, salute waves, wind-gust streaks)
+    // was stripped out. The engine is now a quiet ambient backdrop only.
+    const MAX_PARTICLES = _isLowPower ? 18 : 30;
     const MAX_DPR = _isLowPower ? 1 : 1.5;
-    // Whole-canvas softening — particles render at 60% opacity so they
-    // recede into the background instead of competing with content.
-    const CANVAS_OPACITY = 0.6;
+    // Whole-canvas softening — particles render faintly so they recede into
+    // the background instead of competing with content.
+    const CANVAS_OPACITY = 0.4;
     const _prefersReducedMotion = (() => {
         try { return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
         catch (_) { return false; }
@@ -388,29 +391,6 @@
         });
     }
 
-    /**
-     * Wind gust visual indicator — a subtle horizontal streak
-     * that sweeps across screen using GSAP tween.
-     */
-    function showWindGust(direction) {
-        if (typeof gsap === 'undefined') return;
-        const gust = document.createElement('div');
-        gust.style.cssText = `
-            position:fixed;top:${rand(20, 80)}%;left:${direction === 1 ? -100 : window.innerWidth + 100}px;
-            width:100px;height:3px;z-index:89;pointer-events:none;
-            background:linear-gradient(${direction === 1 ? 'to right' : 'to left'},
-                transparent, rgba(156,163,175,0.35), transparent);
-            border-radius:3px;
-            filter:blur(2px);
-        `;
-        document.body.appendChild(gust);
-        gsap.to(gust, {
-            left: direction === 1 ? window.innerWidth + 100 : -100,
-            duration: 1.8, ease: 'power2.inOut',
-            onComplete: () => gust.remove()
-        });
-    }
-
     // ──────────────────────────────────────────────────────────────────
     // THEME 1: FIREWORKS — crisp sparks with polyline trails, 4 burst types
     // ──────────────────────────────────────────────────────────────────
@@ -475,7 +455,8 @@
         }
 
         function explode(cx, cy, color, burstType) {
-            Engine.shake(4, 0.4);
+            // No camera shake — viewport jitter is the loudest thing the engine
+            // can do, and it has no place in an ambient backdrop.
             let sparkCount, speed, life, drag, vyBias = 0, secondary = false;
             if (burstType === 'peony') {
                 sparkCount = 32; speed = 160; life = 1.4; drag = 0.5;
@@ -544,34 +525,18 @@
             }
         }
 
+        // One rocket at a time, well-spaced — a quiet sparkle, not a barrage.
         let spawnTimer = 0;
         Engine.themeTick = function(dt) {
             spawnTimer -= dt;
             if (spawnTimer <= 0) {
                 spawnRocket();
-                if (Math.random() > 0.5) setTimeout(spawnRocket, 250);
-                spawnTimer = rand(1.2, 2.0);
+                spawnTimer = rand(4, 7);
             }
         };
 
-        // ── GSAP-choreographed GRAND FINALE every 25s ──
-        if (typeof gsap !== 'undefined') {
-            Choreo.timeline = gsap.timeline({ repeat: -1, repeatDelay: 20 });
-            Choreo.timeline.call(() => {
-                // Flash screen + camera shake
-                Engine.shake(8, 1.2);
-                // Flash overlay via DOM
-                const flash = document.createElement('div');
-                flash.style.cssText = 'position:fixed;inset:0;background:radial-gradient(circle,rgba(251,191,36,0.25),transparent);z-index:88;pointer-events:none;opacity:0;';
-                document.body.appendChild(flash);
-                gsap.to(flash, { opacity: 1, duration: 0.3, yoyo: true, repeat: 1,
-                                 onComplete: () => flash.remove() });
-                // Fire 10 rockets in staggered rapid succession
-                for (let i = 0; i < 10; i++) {
-                    setTimeout(() => spawnRocket(), i * 140);
-                }
-            }, null, 5);
-        }
+        // Grand finale (screen flash + camera shake + 10-rocket barrage)
+        // removed May-2026 — far too noisy for an ambient backdrop.
     }
 
     // ──────────────────────────────────────────────────────────────────
@@ -833,9 +798,8 @@
                 shouldDie() { return this.y < -80; },
                 draw(ctx) {
                     this.flickerPhase += 0.4;
-                    let flicker = 0.85 + Math.sin(this.flickerPhase * 2.3) * 0.08
-                                       + Math.sin(this.flickerPhase * 4.7) * 0.04;
-                    if (this._chorusBoost) flicker += this._chorusBoost * 0.4;
+                    const flicker = 0.85 + Math.sin(this.flickerPhase * 2.3) * 0.08
+                                         + Math.sin(this.flickerPhase * 4.7) * 0.04;
                     drawLantern(ctx, this.x, this.y, this.size, this.depth, flicker);
                 }
             });
@@ -844,7 +808,6 @@
         // Register the beautiful night sky (crescent + stars + ornament) as backdrop
         Engine.backdrops = [drawNightSky];
 
-        let chorusGlow = 0;   // 0-1, syncs all lanterns' flicker intensity
         Engine.themeTick = function(dt) {
             gustTimer -= dt;
             if (gustTimer <= 0) {
@@ -853,42 +816,16 @@
             }
             gustForce *= Math.pow(0.5, dt * 0.8);
             const lanternCount = Engine.particles.filter(p => p.type === 'lantern').length;
-            if (lanternCount < 9 && Math.random() < dt * 1.5) spawn();
-
-            // Apply chorus glow boost to all lanterns
-            if (chorusGlow > 0) {
-                for (const p of Engine.particles) {
-                    if (p.type === 'lantern') {
-                        p._chorusBoost = chorusGlow;
-                    }
-                }
-            }
+            if (lanternCount < 5 && Math.random() < dt * 1.5) spawn();
         };
 
-        // ── GSAP-choreographed OPENING CEREMONY (first 3s) ──
+        // Gentle staggered rise on entry; the periodic "chorus glow" pulse
+        // (all lanterns brightening in unison) was removed May-2026 — minimal.
         if (typeof gsap !== 'undefined') {
-            // Staggered opening: 8 lanterns rise with elastic timing
             Choreo.timeline = gsap.timeline();
-            for (let i = 0; i < 8; i++) {
-                Choreo.timeline.call(spawn, null, i * 0.4);
+            for (let i = 0; i < 5; i++) {
+                Choreo.timeline.call(spawn, null, i * 0.6);
             }
-
-            // Periodic chorus glow — all lanterns pulse together every 12s
-            Choreo.timeline.to({}, { duration: 12 });
-            Choreo.timeline.call(function loop() {
-                const target = { g: 0 };
-                gsap.to(target, {
-                    g: 1, duration: 0.8, ease: 'power2.inOut',
-                    onUpdate: () => { chorusGlow = target.g; },
-                    onComplete: () => {
-                        gsap.to(target, {
-                            g: 0, duration: 1.2, ease: 'power2.out',
-                            onUpdate: () => { chorusGlow = target.g; },
-                            onComplete: () => setTimeout(loop, 10000)
-                        });
-                    }
-                });
-            });
         } else {
             for (let i = 0; i < 5; i++) setTimeout(spawn, i * 600);
         }
@@ -1025,54 +962,14 @@
             });
         }
 
-        let gustForce = 0;
         Engine.themeTick = function(dt) {
             const count = Engine.particles.filter(p => p.type === 'leaf').length;
-            if (count < 10 && Math.random() < dt) spawn();
-
-            // Apply active gust force to all leaves
-            if (Math.abs(gustForce) > 0.1) {
-                for (const p of Engine.particles) {
-                    if (p.type === 'leaf') {
-                        p.vx += gustForce * dt * 40;
-                        p.rotSpeed += gustForce * dt * 0.5;
-                    }
-                }
-                gustForce *= Math.pow(0.5, dt * 1.2);
-            }
+            if (count < 7 && Math.random() < dt) spawn();
         };
         for (let i = 0; i < 4; i++) setTimeout(spawn, i * 600);
 
-        // ── GSAP-choreographed WIND GUSTS every 35-55s (was 12-18s) ──
-        if (typeof gsap !== 'undefined') {
-            Choreo.timeline = gsap.timeline({ repeat: -1 });
-            function scheduleGust() {
-                const delay = rand(35, 55);
-                Choreo.timeline.to({}, {
-                    duration: delay,
-                    onComplete: () => {
-                        const dir = Math.random() > 0.5 ? 1 : -1;
-                        showWindGust(dir);
-                        // Ramp gust force up then down via GSAP
-                        const target = { f: 0 };
-                        gsap.to(target, {
-                            f: dir * 3, duration: 0.6, ease: 'power2.in',
-                            onUpdate: () => { gustForce = target.f; },
-                            onComplete: () => {
-                                gsap.to(target, {
-                                    f: 0, duration: 2, ease: 'power2.out',
-                                    onUpdate: () => { gustForce = target.f; }
-                                });
-                            }
-                        });
-                        // Spawn 1-2 extra leaves during gust (was 6)
-                        for (let i = 0; i < 2; i++) setTimeout(spawn, i * 200);
-                        scheduleGust();
-                    }
-                });
-            }
-            scheduleGust();
-        }
+        // Periodic wind gusts (sweeping streak + force ramp + extra leaves)
+        // removed May-2026 — leaves now just drift down quietly. Minimal.
     }
 
     // ──────────────────────────────────────────────────────────────────
@@ -1198,61 +1095,20 @@
             ctx.restore();
         }
 
-        // Radial starburst — 12 stars explode outward from a center point
-        function radialStarburst() {
-            const cx = rand(Engine.width * 0.25, Engine.width * 0.75);
-            const cy = rand(Engine.height * 0.25, Engine.height * 0.6);
-            const baseColor = pick(COLORS);
-            for (let i = 0; i < 12; i++) {
-                const angle = (i / 12) * Math.PI * 2;
-                const speed = rand(100, 160);
-                Engine.add({
-                    type: 'burst-star',
-                    x: cx, y: cy,
-                    vx: Math.cos(angle) * speed,
-                    vy: Math.sin(angle) * speed,
-                    life: 0, maxLife: 1.8,
-                    size: rand(6, 10),
-                    rotation: rand(0, Math.PI * 2),
-                    rotSpeed: rand(2, 5),
-                    color: baseColor,
-                    update(dt) {
-                        this.vx *= 0.96; this.vy *= 0.96;
-                        this.vy += 60 * dt;
-                        this.x += this.vx * dt; this.y += this.vy * dt;
-                        this.rotation += this.rotSpeed * dt;
-                    },
-                    draw(ctx) {
-                        const t = this.life / this.maxLife;
-                        const a = easeOutQuad(1 - t);
-                        drawStar(ctx, this.x, this.y, this.size * (1 - t * 0.3), this.rotation, this.color, a);
-                    }
-                });
-            }
-        }
-
         let starTimer = 0;
         let confettiTimer = 0;
         // Eid no longer shows the crescent — clean starry sky only
         Engine.backdrops = [];
+        // Sparse drift — a handful of stars and confetti, not a downpour.
         Engine.themeTick = function(dt) {
             starTimer -= dt;
-            if (starTimer <= 0) { spawnStar(); starTimer = rand(0.9, 1.5); }
+            if (starTimer <= 0) { spawnStar(); starTimer = rand(2.5, 4); }
             confettiTimer -= dt;
-            if (confettiTimer <= 0) { spawnConfetti(); confettiTimer = rand(0.3, 0.6); }
+            if (confettiTimer <= 0) { spawnConfetti(); confettiTimer = rand(1.5, 2.5); }
         };
 
-        // ── GSAP-choreographed RADIAL STARBURSTS every 7-10s ──
-        if (typeof gsap !== 'undefined') {
-            Choreo.timeline = gsap.timeline({ repeat: -1 });
-            function scheduleBurst() {
-                Choreo.timeline.to({}, {
-                    duration: rand(7, 10),
-                    onComplete: () => { radialStarburst(); scheduleBurst(); }
-                });
-            }
-            scheduleBurst();
-        }
+        // Periodic radial starbursts (12 stars exploding outward every 7-10s)
+        // removed May-2026 — too noisy for an ambient backdrop.
     }
 
     // ──────────────────────────────────────────────────────────────────
@@ -1260,9 +1116,6 @@
     // ──────────────────────────────────────────────────────────────────
 
     function themeSpooky() {
-        let lightningTimer = rand(12, 20);
-        let lightningFlash = 0;
-
         function drawFog(ctx, t) {
             ctx.save();
             const cols = 14, rows = 8;
@@ -1296,18 +1149,6 @@
             grad.addColorStop(1, 'rgba(0,0,0,0.35)');
             ctx.fillStyle = grad;
             ctx.fillRect(0, 0, Engine.width, Engine.height);
-        }
-
-        function drawLightning(ctx) {
-            if (lightningFlash > 0) {
-                ctx.fillStyle = `rgba(200,220,255,${lightningFlash * 0.4})`;
-                ctx.fillRect(0, 0, Engine.width, Engine.height);
-            }
-        }
-
-        function triggerLightning() {
-            lightningFlash = 1;
-            setTimeout(() => { lightningFlash = 0.5; setTimeout(() => { lightningFlash = 0; }, 100); }, 150);
         }
 
         function spawnGhost() {
@@ -1436,93 +1277,24 @@
             });
         }
 
-        Engine.backdrops = [drawFog, drawVignette, drawLightning];
+        // Lightning removed from the backdrop list May-2026 — a full-screen
+        // white flash is the opposite of "minimal". Just fog + vignette mood.
+        Engine.backdrops = [drawFog, drawVignette];
 
-        let ghostTimer = 2, batTimer = rand(6, 10);
+        let ghostTimer = 2, batTimer = rand(10, 16);
         Engine.themeTick = function(dt) {
             ghostTimer -= dt;
             if (ghostTimer <= 0) {
-                if (Engine.particles.filter(p => p.type === 'ghost').length < 3) spawnGhost();
-                ghostTimer = rand(4, 7);
+                if (Engine.particles.filter(p => p.type === 'ghost').length < 2) spawnGhost();
+                ghostTimer = rand(7, 11);
             }
             batTimer -= dt;
-            if (batTimer <= 0) { spawnBat(); batTimer = rand(8, 14); }
-            lightningTimer -= dt;
-            if (lightningTimer <= 0) { triggerLightning(); lightningTimer = rand(15, 25); }
+            if (batTimer <= 0) { spawnBat(); batTimer = rand(14, 22); }
         };
         for (let i = 0; i < 2; i++) setTimeout(spawnGhost, i * 2500);
 
-        // ── GSAP-choreographed BAT SWARM every 18-25s ──
-        if (typeof gsap !== 'undefined') {
-            Choreo.timeline = gsap.timeline({ repeat: -1 });
-            function scheduleSwarm() {
-                Choreo.timeline.to({}, {
-                    duration: rand(18, 25),
-                    onComplete: () => {
-                        // Stagger 7 bats in formation
-                        const direction = Math.random() > 0.5 ? 1 : -1;
-                        const baseY = rand(80, Engine.height * 0.4);
-                        for (let i = 0; i < 7; i++) {
-                            setTimeout(() => {
-                                const startX = direction === 1 ? -30 : Engine.width + 30;
-                                Engine.add({
-                                    type: 'bat',
-                                    x: startX, y: baseY + (i - 3) * 8,
-                                    vx: direction * rand(140, 200), vy: 0,
-                                    life: 0, maxLife: 10,
-                                    direction, wingPhase: 0, baseY: null,
-                                    update: spawnBat.__proto__.update,
-                                    shouldDie() {
-                                        return (this.direction === 1 && this.x > Engine.width + 40) ||
-                                               (this.direction === -1 && this.x < -40);
-                                    },
-                                    draw: (function() {
-                                        return function(ctx) {
-                                            ctx.save();
-                                            ctx.translate(this.x, this.y);
-                                            ctx.scale(this.direction, 1);
-                                            if (this.baseY == null) this.baseY = this.y;
-                                            this.wingPhase += 0.25;
-                                            const flap = Math.sin(this.wingPhase);
-                                            ctx.fillStyle = 'rgba(20,20,30,0.85)';
-                                            ctx.beginPath();
-                                            ctx.ellipse(0, 0, 3, 5, 0, 0, Math.PI * 2);
-                                            ctx.fill();
-                                            ctx.beginPath();
-                                            ctx.arc(0, -6, 3, 0, Math.PI * 2);
-                                            ctx.fill();
-                                            ctx.beginPath();
-                                            ctx.moveTo(-2, -8); ctx.lineTo(-3, -12); ctx.lineTo(-1, -9);
-                                            ctx.moveTo(2, -8); ctx.lineTo(3, -12); ctx.lineTo(1, -9);
-                                            ctx.fill();
-                                            ctx.beginPath();
-                                            ctx.moveTo(-2, -1);
-                                            ctx.quadraticCurveTo(-10, -2 + flap * 4, -16, 1 + flap * 3);
-                                            ctx.quadraticCurveTo(-13, 2, -10, 2 + flap * 2);
-                                            ctx.quadraticCurveTo(-8, 3, -5, 2);
-                                            ctx.quadraticCurveTo(-3, 3, -2, 2);
-                                            ctx.closePath();
-                                            ctx.fill();
-                                            ctx.beginPath();
-                                            ctx.moveTo(2, -1);
-                                            ctx.quadraticCurveTo(10, -2 + flap * 4, 16, 1 + flap * 3);
-                                            ctx.quadraticCurveTo(13, 2, 10, 2 + flap * 2);
-                                            ctx.quadraticCurveTo(8, 3, 5, 2);
-                                            ctx.quadraticCurveTo(3, 3, 2, 2);
-                                            ctx.closePath();
-                                            ctx.fill();
-                                            ctx.restore();
-                                        };
-                                    })(),
-                                });
-                            }, i * 150);
-                        }
-                        scheduleSwarm();
-                    }
-                });
-            }
-            scheduleSwarm();
-        }
+        // Periodic 7-bat swarm removed May-2026 — too busy for an ambient
+        // backdrop. A lone bat drifts past occasionally (batTimer above).
     }
 
     // ──────────────────────────────────────────────────────────────────
@@ -1608,47 +1380,14 @@
             });
         }
 
-        let saluteBoost = 0;   // 0-1: when 1, all flags wave harder
         Engine.themeTick = function(dt) {
             const count = Engine.particles.filter(p => p.type === 'flag').length;
-            if (count < 5 && Math.random() < dt * 0.7) spawn();
-            // Apply salute wave speed boost
-            if (saluteBoost > 0) {
-                for (const p of Engine.particles) {
-                    if (p.type === 'flag') {
-                        p.wavePhase += dt * saluteBoost * 8;
-                    }
-                }
-            }
+            if (count < 4 && Math.random() < dt * 0.7) spawn();
         };
         for (let i = 0; i < 3; i++) setTimeout(spawn, i * 1000);
 
-        // ── GSAP-choreographed SALUTE MOMENT every 14-20s ──
-        if (typeof gsap !== 'undefined') {
-            Choreo.timeline = gsap.timeline({ repeat: -1 });
-            function scheduleSalute() {
-                Choreo.timeline.to({}, {
-                    duration: rand(14, 20),
-                    onComplete: () => {
-                        const target = { s: 0 };
-                        gsap.to(target, {
-                            s: 1, duration: 0.4, ease: 'power2.in',
-                            onUpdate: () => { saluteBoost = target.s; },
-                            onComplete: () => {
-                                gsap.to(target, {
-                                    s: 0, duration: 2, ease: 'power2.out',
-                                    onUpdate: () => { saluteBoost = target.s; }
-                                });
-                            }
-                        });
-                        // Spawn a few extra flags during salute
-                        for (let i = 0; i < 3; i++) setTimeout(spawn, i * 250);
-                        scheduleSalute();
-                    }
-                });
-            }
-            scheduleSalute();
-        }
+        // Periodic "salute moment" (all flags whipping harder + extra spawns)
+        // removed May-2026 — flags now just drift up and wave gently. Minimal.
     }
 
     // ──────────────────────────────────────────────────────────────────
