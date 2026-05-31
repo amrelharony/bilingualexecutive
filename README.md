@@ -1,0 +1,40 @@
+# The Bilingual Executive — companion app
+
+Static SPA (Tailwind + Alpine + GSAP, Supabase, `<model-viewer>`) deployed on Vercel.
+
+## Book Companion mascot + AI chat
+
+A floating 3D mascot ("Book Companion") with an AI chat about the book. It lazy-loads
+after the user enters the app.
+
+- `js/mascot/mascot-loader.js` — idle-loads the chain after app entry; mirrors the app's
+  `data-theme="light"` onto a `light-mode` class so the mascot restyles with the theme.
+- `js/mascot/ai3d-core.js` — Three.js loader + helpers (`window._AI3D`).
+- `js/mascot/mascot-assistant.js` — the 3D engine + chat panel UI (`assets/mascot.glb`).
+- `js/mascot/book-chat.js` — `window._BookChat`: a local keyword knowledge base (authored from
+  the book) **and** the streaming client for `/api/chat`.
+- `api/chat.js` — Vercel **Edge** function that proxies an OpenAI-compatible chat gateway and
+  streams the response. Rate-limited per-IP + globally via a Supabase RPC.
+
+The chat tries the server first and **falls back to the local KB** on any error, so the mascot
+works even with no key configured (KB-only mode, zero cost).
+
+### Environment variables (Vercel)
+
+| Variable | Required | Default | Purpose |
+|---|---|---|---|
+| `CHAT_API_KEY` | **yes** | — | Bearer token for the chat gateway. If unset, `/api/chat` returns 503 and the client uses the local KB. |
+| `CHAT_BASE_URL` | no | `https://chat.amrelharony.com/v1` | Gateway base URL (`/chat/completions` is appended). For Z.AI GLM: `https://api.z.ai/api/paas/v4`. |
+| `CHAT_MODEL` | no | `openclaw` | Model name. For Z.AI GLM: `glm-4.6` or `glm-5.1`. |
+| `CHAT_DAILY_PER_IP` | no | `25` | Max chat requests per IP per day. |
+| `CHAT_DAILY_GLOBAL` | no | `500` | Max chat requests across all users per day (cost ceiling). |
+| `SUPABASE_URL` / `SUPABASE_ANON_KEY` | no | app's public values | Used by the rate-limit RPC. |
+
+> Note: setting env vars through the plugin-wrapped `vercel env add` CLI has stored **empty**
+> values here — prefer the Vercel dashboard or REST API, and verify the stored value.
+
+### Rate-limit setup
+
+`/api/chat` calls the Supabase RPC `chat_rate_check` (a `SECURITY DEFINER` function backed by the
+`chat_usage` table). Apply `supabase/migrations/20260531120000_chat_rate_limit.sql`. Without it,
+rate-limiting fails open (chat still works, but the per-IP/global caps aren't enforced).

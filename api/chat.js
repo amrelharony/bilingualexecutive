@@ -54,7 +54,7 @@ async function rateCheck(ip) {
     };
   } catch (e) {
     // Fail open: don't block legitimate users if the counter is unreachable
-    // (e.g. migration not yet applied). The deliberate GLM_API_KEY gate is the
+    // (e.g. migration not yet applied). The deliberate CHAT_API_KEY gate is the
     // primary cost control.
     return { allowed: true, ipCount: 0, ipMax: perIp, degraded: true };
   }

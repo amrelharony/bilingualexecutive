@@ -2,7 +2,7 @@
 // Exposes window._BookChat with the interface the mascot expects:
 //   matchQuery, getFollowUps, TOPICS, llmReady, llmLoading, serverAvailable,
 //   rateLimits, chatHistory, clearHistory, streamChat.
-// Strategy: server LLM (/api/chat, Z.AI GLM) → fallback to local keyword KB.
+// Strategy: server LLM (/api/chat → OpenClaw gateway) → fallback to local keyword KB.
 // No login required; the server enforces rate limits. Adapted from the
 // personal-site chatbot-llm.js (KB + scoring + SSE streaming reused verbatim).
 (function () {
@@ -177,7 +177,7 @@
   }
 
   // ═══════════════════════════════════════════════════
-  // SERVER-SIDE STREAMING (primary path → Z.AI GLM via /api/chat)
+  // SERVER-SIDE STREAMING (primary path → OpenClaw via /api/chat)
   // ═══════════════════════════════════════════════════
   var _serverAvailable = true; // assume up until proven otherwise
   var _rateLimits = { daily: 0, dailyMax: 25, weekly: 0, weeklyMax: 100, monthly: 0, monthlyMax: 300 };
@@ -368,7 +368,7 @@
     get chatHistory() { return _chatHistory; },
     clearHistory: _clearHistory,
 
-    // Primary: server streaming (Z.AI GLM) → fallback: local KB
+    // Primary: server streaming (OpenClaw) → fallback: local KB
     streamChat: async function (question, onChunk, onDone, onError) {
       if (_serverAvailable) {
         await streamServerLLM(question, onChunk, onDone, function (err) {
