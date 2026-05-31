@@ -1,0 +1,384 @@
+// book-chat.js — "Book Companion" chat engine for The Bilingual Executive.
+// Exposes window._BookChat with the interface the mascot expects:
+//   matchQuery, getFollowUps, TOPICS, llmReady, llmLoading, serverAvailable,
+//   rateLimits, chatHistory, clearHistory, streamChat.
+// Strategy: server LLM (/api/chat, Z.AI GLM) → fallback to local keyword KB.
+// No login required; the server enforces rate limits. Adapted from the
+// personal-site chatbot-llm.js (KB + scoring + SSE streaming reused verbatim).
+(function () {
+  'use strict';
+
+  // ═══════════════════════════════════════════════════
+  // KNOWLEDGE BASE — The Bilingual Executive
+  // (keys = match terms; cat = category for follow-ups; answer = HTML)
+  // ═══════════════════════════════════════════════════
+  var H = function (s) { return s; }; // answers are trusted HTML literals
+  var KB = [
+    // ── BOOK OVERVIEW ──
+    { keys: ['book', 'about', 'overview', 'what is', 'bilingual executive', 'summary', 'premise', 'thesis'], cat: 'overview', answer: H('<strong>The Bilingual Executive</strong> — <em>How to Build the Agile Bank and Survive the Fintech Tsunami</em>, by Amr Elharony. It\'s a field manual for bank and fintech leaders on closing the gap between <span class="highlight">Bankers</span> and <span class="highlight">Technologists</span>. Its core promise: you don\'t have to choose between <strong>Speed and Control</strong> — you can have both.') },
+    { keys: ['bilingual', 'translator', 'two languages', 'balance sheet', 'data schema', 'fluent', 'translation'], cat: 'concept', answer: H('A <strong>Bilingual Executive</strong> is a leader who can read a <span class="highlight">balance sheet and a data schema with equal fluency</span>. The book argues the future belongs to translators who bridge the two tribes — bankers who treat tech as a cost center, and engineers who treat regulation as a nuisance.') },
+    { keys: ['digital lipstick', 'transformation theater', 'theater', 'fake', 'dress up', 'costumes'], cat: 'concept', answer: H('The book calls most bank transformations <span class="highlight">"Transformation Theater"</span> — shiny mobile apps ("digital lipstick") plastered over decaying legacy infrastructure. Banks adopt the <em>costumes</em> of the digital age without the <em>capability</em>.') },
+    { keys: ['three truths', 'big ideas', 'key ideas', 'core ideas', 'main points'], cat: 'overview', answer: H('Three convictions run through the book: <strong>1)</strong> Data is not a byproduct — it is <span class="highlight">the product</span>. <strong>2)</strong> Agile is not morning stand-ups — it is a <span class="highlight">strategy of empiricism</span>. <strong>3)</strong> Risk is not managed by slowing down — it is managed by <span class="highlight">automated guardrails</span> that let you move fast.') },
+    { keys: ['speed', 'control', 'speed and control', 'speed vs control', 'both'], cat: 'concept', answer: H('The central promise: <strong>you do not have to choose between Speed and Control.</strong> Traditional banks think safety means going slow; the book shows how automated guardrails give you both velocity and safety at once.') },
+
+    // ── AUDIENCE / WHY ──
+    { keys: ['who', 'audience', 'who for', 'who should read', 'reader', 'for whom', 'target'], cat: 'audience', answer: H('It\'s written for <strong>bank and fintech leaders</strong> caught in the middle: executives, transformation leads, delivery/project managers, risk officers, and data & analytics leaders who need to translate between business and technology.') },
+    { keys: ['why read', 'why', 'learn', 'takeaway', 'benefit', 'value', 'worth'], cat: 'audience', answer: H('You\'ll learn how to implement the <span class="highlight">Agile Data Governance Matrix</span>, fund <strong>value streams instead of projects</strong>, treat <strong>data as a product</strong>, and lead a bank in the era of Autonomous Finance. It\'s a field manual — read it with a highlighter and a specific problem in mind.') },
+    { keys: ['author', 'amr', 'elharony', 'who wrote', 'writer'], cat: 'author', answer: H('<strong>Amr Elharony</strong> — a Delivery Lead & Scrum Master in banking data & analytics, based in Cairo, Egypt. He merges a <span class="highlight">Doctorate in Business Administration</span> with a <span class="highlight">Certified Data Management Professional (CDMP)</span> background, and has spent ~9+ years standing in the middle of the business/technology divide.') },
+
+    // ── STRUCTURE ──
+    { keys: ['structure', 'parts', 'how organized', 'layout', 'sections', 'three parts'], cat: 'overview', answer: H('Three parts: <strong>Part 1 — The Burning Platform</strong> (why you\'re stuck, Ch.1–3), <strong>Part 2 — The Framework</strong> (the tools, Ch.4–7), and <strong>Part 3 — Execution</strong> (leadership & the future, Ch.8–10), plus a hands-on <span class="highlight">Toolkit</span>.') },
+    { keys: ['chapters', 'chapter list', 'contents', 'table of contents', 'toc', 'how many chapters'], cat: 'chapter', answer: H('Ten chapters: <strong>1)</strong> The Fintech Tsunami · <strong>2)</strong> Data — Millstone or Engine? · <strong>3)</strong> The Cultural Debt · <strong>4)</strong> Beyond Sprints · <strong>5)</strong> Governing the Goldmine · <strong>6)</strong> Project to Product · <strong>7)</strong> The Digital Transformation Playbook · <strong>8)</strong> The New Leader · <strong>9)</strong> Case Study: Meridian Trust · <strong>10)</strong> The Future Bank.') },
+
+    // ── CHAPTERS ──
+    { keys: ['chapter 1', 'fintech tsunami', 'tsunami', 'chapter one', 'ch1', 'burning platform'], cat: 'chapter', answer: H('<strong>Ch.1 — The Fintech Tsunami:</strong> the "Universal Bank" fortress is dead, dismantled by fintechs, super-apps, and an approaching wave of <span class="highlight">Agentic AI</span>. The real enemy isn\'t the startup with a shiny app — it\'s the internal war inside your own building.') },
+    { keys: ['chapter 2', 'data', 'millstone', 'engine', 'data swamp', 'chapter two', 'ch2'], cat: 'chapter', answer: H('<strong>Ch.2 — Data: Millstone or the Engine?</strong> Most banks sit on a <span class="highlight">Data Swamp</span> — data quality is a business problem, not an IT problem. Includes the Air Canada chatbot case: bad data, not malice, caused the failure.') },
+    { keys: ['chapter 3', 'cultural debt', 'culture', 'psychological safety', 'invisible war', 'chapter three', 'ch3'], cat: 'chapter', answer: H('<strong>Ch.3 — The Cultural Debt:</strong> the "Invisible War" between bankers and engineers. They speak different languages, can\'t trust each other, and build committees to protect themselves. The fix starts with <span class="highlight">psychological safety</span>.') },
+    { keys: ['chapter 4', 'agile', 'beyond sprints', 'empiricism', 'strategic mindset', 'chapter four', 'ch4'], cat: 'chapter', answer: H('<strong>Ch.4 — Beyond Sprints:</strong> Agile is a <span class="highlight">strategy of empiricism</span>, not a morning ritual. To make teams actually think, you must decouple funding from scope (see Ch.6).') },
+    { keys: ['chapter 5', 'governing', 'goldmine', 'governance', 'data contracts', 'data governance', 'chapter five', 'ch5'], cat: 'chapter', answer: H('<strong>Ch.5 — Governing the Goldmine:</strong> Agile Data Governance. Define <span class="highlight">Data Contracts</span> so producers and consumers agree on quality, and govern the goldmine without strangling speed.') },
+    { keys: ['chapter 6', 'project to product', 'product', 'flow framework', 'value stream', 'flow', 'chapter six', 'ch6'], cat: 'chapter', answer: H('<strong>Ch.6 — Project to Product:</strong> stop funding temporary projects; fund persistent <span class="highlight">value streams</span> and teams. Uses the <strong>Flow Framework</strong> to organize for fast flow of value.') },
+    { keys: ['chapter 7', 'playbook', 'digital transformation', 'lighthouse', 'lighthouse strategy', 'chapter seven', 'ch7'], cat: 'chapter', answer: H('<strong>Ch.7 — The Digital Transformation Playbook:</strong> the <span class="highlight">Lighthouse Strategy</span> — prove value with one beacon project, protected by three shields (Volume Cap, Manual Fallback, Parallel Run) to win regulator trust.') },
+    { keys: ['chapter 8', 'new leader', 'leadership', 'digital eagle', 'gemba', 'gemba walk', 'chapter eight', 'ch8'], cat: 'chapter', answer: H('<strong>Ch.8 — The New Leader:</strong> how to <em>be</em> and how to <em>hire</em> the Bilingual Executive. Introduces the <span class="highlight">Digital Eagle</span> (who teaches customers) and the <strong>Gemba Walk</strong> (go see the real work). Change the incentives for middle management.') },
+    { keys: ['chapter 9', 'case study', 'meridian', 'meridian trust', 'sarah', 'resurrection', 'chapter nine', 'ch9'], cat: 'chapter', answer: H('<strong>Ch.9 — The Resurrection of Meridian Trust:</strong> a story-driven case study. Sarah inherits a textbook <span class="highlight">Data Swamp</span> and Waterfall disaster, then applies the whole playbook — Gemba Walk, Lighthouse, Data Contracts, value-stream squads — to turn it around.') },
+    { keys: ['chapter 10', 'future bank', 'future', 'continuous adaptation', 'autonomous finance', 'aria', 'chapter ten', 'ch10'], cat: 'chapter', answer: H('<strong>Ch.10 — The Future Bank:</strong> a <span class="highlight">Continuous Adaptation Machine</span> built on real-time data, trusted data, API connectivity, and automated compliance — the architecture behind "Aria," the AI agent from the prologue.') },
+
+    // ── KEY FRAMEWORKS / TOOLS ──
+    { keys: ['green light', 'goldilocks', 'value test', 'feasibility', 'ecosystem', 'project filter', 'which project'], cat: 'framework', answer: H('The <strong>Green Light Test</strong> is a 10-point Goldilocks-Zone filter in three parts: <span class="highlight">Value</span> (does it matter?), <span class="highlight">Feasibility</span> (can we build it?), and <span class="highlight">Ecosystem</span> (can we protect it?). 10/10 = green light, 8–9 = amber, &lt;8 = red. If you can\'t check all 10, choose a different project.') },
+    { keys: ['three risks', 'existential', 'dumb pipe', 'missing bench', 'board risks', 'risks'], cat: 'framework', answer: H('The board must monitor three existential risks: <span class="highlight">Dumb Pipe</span> (you become invisible infrastructure others profit on), <span class="highlight">Data Swamp</span> (your goldmine is unusable), and <span class="highlight">Missing Bench</span> (you lack the talent to adapt).') },
+    { keys: ['data as a product', 'data product', 'product thinking', 'data is the product'], cat: 'framework', answer: H('Treat <strong>Data as a Product</strong>: it has owners, consumers, SLAs, and quality contracts — not a byproduct dumped in a warehouse. This is the antidote to the Data Swamp.') },
+    { keys: ['data contracts', 'contract', 'sla', 'producer consumer'], cat: 'framework', answer: H('<strong>Data Contracts</strong> are explicit agreements between data producers and consumers on schema, quality, and SLAs. They let governance scale without becoming a bottleneck (Ch.5).') },
+    { keys: ['agile data governance', 'governance matrix', 'matrix'], cat: 'framework', answer: H('The <strong>Agile Data Governance Matrix</strong> applies agile principles to governance — enough control to be safe, light enough to stay fast. It\'s the bridge between "the cloud is dangerous" and "ship it now."') },
+    { keys: ['value stream', 'value streams', 'fund', 'funding', 'decouple', 'budget'], cat: 'framework', answer: H('Fund <strong>persistent value streams</strong>, not temporary projects. Decoupling funding from scope is what lets agile teams actually use their brains instead of burning down a fixed plan (Ch.4 & 6).') },
+    { keys: ['lighthouse', 'shields', 'volume cap', 'manual fallback', 'parallel run', 'regulator', 'waiver'], cat: 'framework', answer: H('The <strong>Lighthouse Strategy</strong> proves value with one high-visibility pilot, protected by three shields to earn a regulator waiver: <span class="highlight">Volume Cap</span> (fiduciary), <span class="highlight">Manual Fallback</span> (compliance), and <span class="highlight">Parallel Run</span> (core-system).') },
+    { keys: ['digital eagle', 'eagle', 'teach customers'], cat: 'framework', answer: H('The <strong>Digital Eagle</strong> is the new front-line role: instead of doing the transaction <em>for</em> the customer, they stand next to the customer and teach them how to self-serve (Ch.8).') },
+    { keys: ['gemba', 'gemba walk', 'go see'], cat: 'framework', answer: H('A <strong>Gemba Walk</strong> means going to where the real work happens — the basement, the Excel Factory, the queue — to see the truth instead of the slide-deck version of it (Ch.8 & 9).') },
+
+    // ── TOOLKIT / ASSESSMENT ──
+    { keys: ['toolkit', 'tools', 'assessment', 'maturity', 'self assessment', 'score', 'diagnostic'], cat: 'toolkit', answer: H('The book\'s <strong>Toolkit</strong> includes a maturity self-assessment scored across three weighted parts: <span class="highlight">Data Velocity & Governance</span> (30%), <span class="highlight">Agile Delivery & Flow</span> (30%), and <span class="highlight">Leadership & Culture</span> (40%) — with a tailored action plan for your score.') },
+    { keys: ['app', 'this app', 'companion', 'interactive', 'website', 'tools app'], cat: 'app', answer: H('This companion app turns the book\'s frameworks into interactive tools — diagnostics (the Radar), builders (the Forge), and simulations — so you can assess your bank\'s maturity and apply the playbook right now.') },
+
+    // ── PRACTICAL ──
+    { keys: ['where start', 'start', 'begin', 'first step', 'how to start', 'get started'], cat: 'practical', answer: H('Start by diagnosing your <span class="highlight">cultural debt</span> (Ch.3) and your <span class="highlight">data</span> (Ch.2) before buying more AI tools. Then run the maturity assessment in the Toolkit to find your weakest of the three pillars and focus there.') },
+    { keys: ['agentic', 'agentic ai', 'ai agents', 'autonomous', 'autonomous finance'], cat: 'concept', answer: H('The book warns of <strong>Agentic AI</strong> that will negotiate with bank APIs faster than any human committee can approve. Surviving it requires real-time, trusted, well-governed data and an API-first architecture (Ch.10).') }
+  ];
+
+  // Light synonym expansion (term → canonical KB keys)
+  var SYNONYMS = {
+    'writer': ['author'], 'wrote': ['author'],
+    'agile': ['agile', 'empiricism'], 'culture': ['cultural debt'],
+    'data quality': ['data swamp'], 'governance': ['data governance'],
+    'pilot': ['lighthouse'], 'project': ['project to product'],
+    'leader': ['leadership'], 'leaders': ['leadership'],
+    'who should i read': ['audience'], 'what is it about': ['overview']
+  };
+
+  // ═══════════════════════════════════════════════════
+  // KEYWORD MATCHER (reused from the original chatbot)
+  // ═══════════════════════════════════════════════════
+  var _keyFreq = {};
+  KB.forEach(function (e) { e.keys.forEach(function (k) { _keyFreq[k] = (_keyFreq[k] || 0) + 1; }); });
+  var _maxFreq = Math.max.apply(null, [1].concat(Object.keys(_keyFreq).map(function (k) { return _keyFreq[k]; })));
+
+  function scoreEntry(entry, words, ngrams, q) {
+    var score = 0;
+    for (var i = 0; i < words.length; i++) {
+      var w = words[i];
+      if (w.length < 2) continue;
+      for (var j = 0; j < entry.keys.length; j++) {
+        var key = entry.keys[j];
+        if (key === w) {
+          score += 5 * (1 + Math.log(_maxFreq / (_keyFreq[key] || 1)));
+        } else if (key.length > 2 && (key.indexOf(w) >= 0 || w.indexOf(key) >= 0)) {
+          score += 2;
+        }
+      }
+    }
+    for (var n = 0; n < ngrams.length; n++) {
+      var syns = SYNONYMS[ngrams[n]];
+      if (syns) {
+        for (var s = 0; s < syns.length; s++) {
+          if (entry.keys.indexOf(syns[s]) >= 0) { score += 4; break; }
+        }
+      }
+    }
+    for (var k2 = 0; k2 < entry.keys.length; k2++) {
+      var key2 = entry.keys[k2];
+      if (key2.length > 2 && q.indexOf(key2) >= 0) score += 6;
+    }
+    if (entry.cat && q.indexOf(entry.cat) >= 0) score += 3;
+    return score;
+  }
+
+  function matchQuery(query) {
+    if (!query || !query.trim()) return { matches: [], confidence: 'welcome', topScore: 0 };
+    var q = query.toLowerCase().replace(/[?!.,;:'"]/g, '').trim();
+    var words = q.split(/\s+/).filter(function (w) { return w.length >= 2; });
+    var ngrams = words.slice();
+    for (var i = 0; i < words.length - 1; i++) ngrams.push(words[i] + ' ' + words[i + 1]);
+    for (var j = 0; j < words.length - 2; j++) ngrams.push(words[j] + ' ' + words[j + 1] + ' ' + words[j + 2]);
+
+    var scored = KB.map(function (entry) { return { entry: entry, score: scoreEntry(entry, words, ngrams, q) }; })
+      .filter(function (s) { return s.score > 0; })
+      .sort(function (a, b) { return b.score - a.score; });
+
+    if (!scored.length || scored[0].score < 8) {
+      return { matches: scored.slice(0, 1), confidence: 'low', topScore: scored[0] ? scored[0].score : 0 };
+    }
+    var topScore = scored[0].score;
+    var confidence = topScore >= 15 ? 'high' : 'good';
+    var seen = {};
+    var matches = [];
+    for (var k = 0; k < scored.length; k++) {
+      if (matches.length >= 3) break;
+      var sig = scored[k].entry.answer.substring(0, 80);
+      if (seen[sig]) continue;
+      seen[sig] = true;
+      matches.push(scored[k]);
+    }
+    return { matches: matches, confidence: confidence, topScore: topScore };
+  }
+
+  // ═══════════════════════════════════════════════════
+  // TOPICS & FOLLOW-UPS
+  // ═══════════════════════════════════════════════════
+  var TOPICS = [
+    'What is the book about?',
+    'Who should read it?',
+    'Key frameworks',
+    'The three big ideas',
+    'Data as a product',
+    'Cultural debt',
+    'The Green Light test',
+    'The Lighthouse strategy',
+    'Chapter list',
+    'The Toolkit',
+    'About the author'
+  ];
+
+  var CAT_FOLLOW_UPS = {
+    overview: ['Who should read it?', 'Chapter list', 'Key frameworks', 'About the author'],
+    concept: ['The three big ideas', 'Cultural debt', 'Data as a product', 'Chapter list'],
+    audience: ['What is the book about?', 'The Toolkit', 'Key frameworks', 'About the author'],
+    author: ['What is the book about?', 'Who should read it?', 'Chapter list'],
+    chapter: ['Key frameworks', 'Chapter list', 'The Green Light test', 'The Toolkit'],
+    framework: ['The Green Light test', 'The Lighthouse strategy', 'Data as a product', 'Chapter list'],
+    toolkit: ['What is the book about?', 'Key frameworks', 'Where do I start?'],
+    app: ['The Toolkit', 'Key frameworks', 'What is the book about?'],
+    practical: ['The Toolkit', 'Cultural debt', 'Key frameworks']
+  };
+
+  function getFollowUps(cats) {
+    var all = [];
+    var seen = {};
+    cats.forEach(function (c) {
+      (CAT_FOLLOW_UPS[c] || []).forEach(function (f) { if (!seen[f]) { seen[f] = true; all.push(f); } });
+    });
+    return all.slice(0, 4);
+  }
+
+  // ═══════════════════════════════════════════════════
+  // SERVER-SIDE STREAMING (primary path → Z.AI GLM via /api/chat)
+  // ═══════════════════════════════════════════════════
+  var _serverAvailable = true; // assume up until proven otherwise
+  var _rateLimits = { daily: 0, dailyMax: 25, weekly: 0, weeklyMax: 100, monthly: 0, monthlyMax: 300 };
+  var _chatHistory = [];
+  var MAX_HISTORY = 10;
+  var _historyStorageKey = 'bilingual_book_chat_history';
+
+  function _loadHistory() {
+    try {
+      var stored = localStorage.getItem(_historyStorageKey);
+      if (stored) {
+        var parsed = JSON.parse(stored);
+        if (parsed && Array.isArray(parsed.messages)) {
+          if (parsed.timestamp && Date.now() - parsed.timestamp > 7 * 24 * 60 * 60 * 1000) {
+            localStorage.removeItem(_historyStorageKey);
+            return;
+          }
+          _chatHistory = parsed.messages.slice(-MAX_HISTORY * 2);
+        }
+      }
+    } catch (_) {}
+  }
+
+  function _saveHistory() {
+    try {
+      localStorage.setItem(_historyStorageKey, JSON.stringify({ messages: _chatHistory.slice(-MAX_HISTORY * 2), timestamp: Date.now() }));
+    } catch (_) {}
+  }
+
+  function _clearHistory() {
+    _chatHistory = [];
+    try { localStorage.removeItem(_historyStorageKey); } catch (_) {}
+  }
+
+  function _parseRateLimitHeaders(headers) {
+    _rateLimits = {
+      daily: parseInt(headers.get('x-ratelimit-daily') || '0', 10),
+      dailyMax: parseInt(headers.get('x-ratelimit-daily-max') || '25', 10),
+      weekly: parseInt(headers.get('x-ratelimit-weekly') || '0', 10),
+      weeklyMax: parseInt(headers.get('x-ratelimit-weekly-max') || '100', 10),
+      monthly: parseInt(headers.get('x-ratelimit-monthly') || '0', 10),
+      monthlyMax: parseInt(headers.get('x-ratelimit-monthly-max') || '300', 10)
+    };
+  }
+
+  function _detectRepetition(text) {
+    var tail = text.slice(-80);
+    for (var len = 2; len <= 20; len++) {
+      var pat = tail.slice(-len);
+      var count = 0;
+      for (var i = tail.length - len; i >= 0; i -= len) {
+        if (tail.slice(i, i + len) === pat) count++; else break;
+      }
+      if (count >= 4) return true;
+    }
+    return false;
+  }
+
+  function _trimRepetition(text) {
+    var tail = text.slice(-80);
+    for (var len = 2; len <= 20; len++) {
+      var pat = tail.slice(-len);
+      var count = 0;
+      for (var i = tail.length - len; i >= 0; i -= len) {
+        if (tail.slice(i, i + len) === pat) count++; else break;
+      }
+      if (count >= 4) {
+        var cutFrom = text.length - (count * len);
+        var trimmed = text.slice(0, cutFrom).replace(/\s+$/, '');
+        if (trimmed.charAt(trimmed.length - 1) === ',') trimmed = trimmed.slice(0, -1).replace(/\s+$/, '');
+        return trimmed + '.';
+      }
+    }
+    return text;
+  }
+
+  // Build grounding context from the local KB so the LLM has book facts
+  function _buildContext(kbResult) {
+    var context = '';
+    if (kbResult.matches.length) {
+      kbResult.matches.forEach(function (m) {
+        context += m.entry.answer.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim() + '\n\n';
+      });
+    }
+    return context.trim();
+  }
+
+  function _kbFallback(question, onDone) {
+    var result = matchQuery(question);
+    var html;
+    if (result.matches.length) {
+      html = result.matches.map(function (m) { return m.entry.answer; }).join('<br><br>');
+    } else {
+      html = "I don't have a specific answer for that yet. Try asking about the book's <strong>chapters</strong>, <strong>frameworks</strong>, the <strong>Green Light test</strong>, or <strong>who it's for</strong>.";
+    }
+    if (onDone) onDone(html, result, { source: 'kb' });
+  }
+
+  async function streamServerLLM(question, onChunk, onDone, onError) {
+    var kbResult = matchQuery(question);
+    var body = {
+      message: question.slice(0, 500),
+      history: _chatHistory.slice(-MAX_HISTORY),
+      context: _buildContext(kbResult)
+    };
+
+    var controller = new AbortController();
+    var timeoutId = setTimeout(function () { controller.abort(); }, 35000);
+
+    try {
+      var res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: controller.signal
+      });
+      clearTimeout(timeoutId);
+
+      _parseRateLimitHeaders(res.headers);
+
+      if (res.status === 429) { if (onError) onError(new Error('rate_limited')); return; }
+      if (res.status === 503 || res.status === 502) { _serverAvailable = false; if (onError) onError(new Error('server_unavailable')); return; }
+      if (!res.ok || !res.body) { if (onError) onError(new Error('server_error_' + res.status)); return; }
+
+      var reader = res.body.getReader();
+      var decoder = new TextDecoder();
+      var fullText = '';
+      var tokenCount = 0;
+      var buffer = '';
+      var t0 = performance.now();
+
+      while (true) {
+        var chunk = await reader.read();
+        if (chunk.done) break;
+        buffer += decoder.decode(chunk.value, { stream: true });
+        var lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+        for (var i = 0; i < lines.length; i++) {
+          var line = lines[i].trim();
+          if (!line || line.indexOf('data: ') !== 0) continue;
+          var data = line.slice(6);
+          if (data === '[DONE]') continue;
+          try {
+            var parsed = JSON.parse(data);
+            var content = parsed.choices && parsed.choices[0] && parsed.choices[0].delta && parsed.choices[0].delta.content;
+            if (content) {
+              fullText += content;
+              tokenCount++;
+              if (_detectRepetition(fullText)) { fullText = _trimRepetition(fullText); break; }
+              if (onChunk) onChunk(fullText, tokenCount);
+            }
+          } catch (_) {}
+        }
+      }
+
+      var elapsed = (performance.now() - t0) / 1000;
+      var tokPerSec = elapsed > 0 ? Math.round(tokenCount / elapsed) : 0;
+
+      if (!fullText.trim()) { if (onError) onError(new Error('empty_response')); return; }
+
+      _chatHistory.push({ role: 'user', content: question });
+      _chatHistory.push({ role: 'assistant', content: fullText });
+      if (_chatHistory.length > MAX_HISTORY * 2) _chatHistory = _chatHistory.slice(-MAX_HISTORY * 2);
+      _saveHistory();
+
+      _serverAvailable = true;
+      if (onDone) onDone(fullText, kbResult, { tokenCount: tokenCount, tokPerSec: tokPerSec, model: 'OpenClaw', source: 'server' });
+    } catch (err) {
+      clearTimeout(timeoutId);
+      _serverAvailable = false;
+      if (onError) onError(err && err.name === 'AbortError' ? new Error('server_timeout') : err);
+    }
+  }
+
+  _loadHistory();
+
+  // ═══════════════════════════════════════════════════
+  // PUBLIC API (consumed by mascot-assistant.js)
+  // ═══════════════════════════════════════════════════
+  window._BookChat = {
+    matchQuery: matchQuery,
+    getFollowUps: getFollowUps,
+    TOPICS: TOPICS,
+    get llmReady() { return false; },     // no in-browser LLM in the Book App
+    get llmLoading() { return false; },
+    get serverAvailable() { return _serverAvailable; },
+    get rateLimits() { return _rateLimits; },
+    get chatHistory() { return _chatHistory; },
+    clearHistory: _clearHistory,
+
+    // Primary: server streaming (Z.AI GLM) → fallback: local KB
+    streamChat: async function (question, onChunk, onDone, onError) {
+      if (_serverAvailable) {
+        await streamServerLLM(question, onChunk, onDone, function (err) {
+          if (err && err.message === 'rate_limited') { if (onError) onError(err); return; }
+          // Any other server failure → silently fall back to the KB
+          _kbFallback(question, onDone);
+        });
+        return;
+      }
+      _kbFallback(question, onDone);
+    }
+  };
+})();

@@ -3,3 +3,8 @@ replace_tools.py
 _replace_forge.py
 book.txt
 The Bilingual Executive_Ebook.pdf
+
+# Secrets / local env — never commit API keys (GLM_API_KEY, etc.)
+.env
+.env.*
+.vercel
