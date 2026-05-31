@@ -332,6 +332,99 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel { display: none !import
   document.head.appendChild(css);
 
   // ══════════════════════════════════════════════════════
+  // CHAT PANEL SKIN — mirror the "ElharonyClaw" widget (light/blue).
+  // Overrides the ported cyan panel styles; the 3D float is left untouched.
+  // ══════════════════════════════════════════════════════
+  var skin = document.createElement('style');
+  skin.id = 'mascot-widget-skin';
+  skin.textContent = `
+.mascot-panel {
+  background: #fff !important; border: none !important;
+  width: 380px !important; height: 520px !important; max-height: calc(100vh - 316px) !important;
+  box-shadow: 0 8px 32px rgba(0,0,0,.18) !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+.mascot-panel::before { display: none !important; }
+.mascot-header {
+  flex-direction: row !important; align-items: center !important; gap: 12px !important;
+  padding: 16px 20px !important; border-bottom: none !important; backdrop-filter: none !important;
+  background: linear-gradient(135deg, #1a5276, #2e86c1) !important;
+}
+.mascot-header-avatar {
+  width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,.2);
+  display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0;
+}
+.mascot-header-info { display: flex; flex-direction: column; min-width: 0; }
+.mascot-header-title {
+  font-family: 'Inter', system-ui, sans-serif !important; font-size: 15px !important;
+  font-weight: 600 !important; letter-spacing: 0 !important; text-transform: none !important;
+  color: #fff !important; text-shadow: none !important; margin: 0 !important;
+}
+.mascot-header-sub {
+  font-family: 'Inter', system-ui, sans-serif !important; font-size: 12px !important;
+  color: rgba(255,255,255,.85) !important; line-height: 1.3; margin-top: 2px !important;
+}
+.mascot-close-btn {
+  margin-left: auto !important; background: none !important; border: none !important;
+  color: #fff !important; font-size: 20px !important; line-height: 1 !important;
+  opacity: .8; padding: 4px !important; cursor: pointer;
+}
+.mascot-close-btn:hover { opacity: 1 !important; color: #fff !important; background: none !important; border: none !important; }
+.mascot-chat {
+  background: #f5f7fa !important; padding: 16px !important; gap: 8px !important;
+  scrollbar-color: #cbd5e1 transparent !important;
+}
+.mascot-chat::-webkit-scrollbar-thumb { background: #cbd5e1 !important; }
+.mascot-msg { font-size: 14px !important; padding: 10px 14px !important; border-radius: 12px !important; line-height: 1.5 !important; }
+.mascot-msg-bot {
+  background: #fff !important; color: #1f2937 !important; border-left: none !important;
+  border-bottom-left-radius: 4px !important; max-width: 80% !important;
+  box-shadow: 0 1px 3px rgba(0,0,0,.06) !important;
+}
+.mascot-msg-bot strong { color: #0f172a !important; }
+.mascot-msg-bot .highlight { color: #2e86c1 !important; text-shadow: none !important; font-weight: 600; }
+.mascot-msg-bot a { color: #2e86c1 !important; }
+.mascot-msg-bot code { background: #eef2f6 !important; border-color: #e2e8f0 !important; color: #1a5276 !important; }
+.mascot-msg-user {
+  background: #2e86c1 !important; color: #fff !important; border-left: none !important;
+  border-bottom-right-radius: 4px !important; max-width: 80% !important; box-shadow: none !important;
+}
+.mascot-typing span { background: #bbb !important; box-shadow: none !important; width: 8px !important; height: 8px !important; }
+.mascot-status-msg { color: #94a3b8 !important; font-family: 'Inter', system-ui, sans-serif !important; }
+.mascot-cursor { background: #2e86c1 !important; box-shadow: none !important; }
+.mascot-input-wrap {
+  background: #fff !important; border-top: 1px solid #e8ecf0 !important;
+  padding: 12px 16px !important; gap: 8px !important; align-items: center !important;
+}
+.mascot-input {
+  background: #fff !important; border: 1px solid #ddd !important; border-radius: 20px !important;
+  padding: 10px 16px !important; font-family: 'Inter', system-ui, sans-serif !important;
+  font-size: 14px !important; color: #333 !important; box-shadow: none !important;
+}
+.mascot-input::placeholder { color: #999 !important; }
+.mascot-input:focus { border-color: #2e86c1 !important; box-shadow: none !important; }
+.mascot-send {
+  width: 40px !important; height: 40px !important; border-radius: 50% !important;
+  background: #2e86c1 !important; border: none !important; color: #fff !important;
+}
+.mascot-send:hover { background: #1a5276 !important; box-shadow: none !important; }
+.mascot-send svg { width: 18px; height: 18px; fill: currentColor; }
+.mascot-voice-btn {
+  width: 40px !important; height: 40px !important; border-radius: 50% !important;
+  background: #f0f0f0 !important; border: none !important; color: #555 !important; font-size: 16px !important;
+}
+.mascot-voice-btn:hover { background: #e0e0e0 !important; }
+.mascot-voice-btn.recording { background: #e74c3c !important; color: #fff !important; }
+/* hide the personal-site-only chrome to match the widget's clean look */
+.mascot-header-meta, .mascot-rate-limit, .mascot-newchat-btn,
+.mascot-topics, .mascot-badge, .mascot-confidence { display: none !important; }
+@media(max-width:600px) {
+  .mascot-panel { width: 100vw !important; height: 100dvh !important; max-height: 100dvh !important; }
+}
+`;
+  document.head.appendChild(skin);
+
+  // ══════════════════════════════════════════════════════
   // SECTION 2: THREE.JS SCENE MANAGER
   // ══════════════════════════════════════════════════════
   var scene, camera, renderer, controls, clock;
@@ -2300,25 +2393,18 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel { display: none !import
     panel.setAttribute('aria-label', 'Mascot Chat');
     panel.innerHTML =
       '<div class="mascot-header">' +
-        '<div class="mascot-header-top">' +
-          '<span class="mascot-header-title">\u2726 Book Companion</span>' +
-          '<div class="mascot-header-actions">' +
-            '<button class="mascot-header-btn mascot-newchat-btn" aria-label="New chat" title="New Chat">+</button>' +
-            '<button class="mascot-header-btn mascot-close-btn" aria-label="Close chat">\u00d7</button>' +
-          '</div>' +
+        '<div class="mascot-header-avatar">\ud83d\udcd6</div>' +
+        '<div class="mascot-header-info">' +
+          '<h3 class="mascot-header-title">Book Companion</h3>' +
+          '<p class="mascot-header-sub">Ask about The Bilingual Executive</p>' +
         '</div>' +
-        '<div class="mascot-header-sub">Your guide to The Bilingual Executive</div>' +
-        '<div class="mascot-header-meta">' +
-          '<span><span class="mascot-status-dot online"></span> <span class="mascot-status-text">AI Online</span></span>' +
-          '<span class="mascot-model-label">OpenClaw</span>' +
-        '</div>' +
+        '<button class="mascot-close-btn" aria-label="Close chat">\u00d7</button>' +
       '</div>' +
-      '<div class="mascot-rate-limit" style="display:none"><span class="mascot-rate-text"></span></div>' +
       '<div class="mascot-chat"></div>' +
       '<div class="mascot-input-wrap">' +
-        '<input class="mascot-input" type="text" placeholder="Ask about the book..." autocomplete="off" maxlength="500">' +
         '<button class="mascot-voice-btn" aria-label="Voice input" title="Voice Input" style="display:none">\ud83c\udf99</button>' +
-        '<button class="mascot-send" aria-label="Send">\u27a4</button>' +
+        '<input class="mascot-input" type="text" placeholder="Type a message..." autocomplete="off" maxlength="500">' +
+        '<button class="mascot-send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg></button>' +
       '</div>';
     document.body.appendChild(panel);
 
@@ -2337,18 +2423,6 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel { display: none !import
       sendBtn.classList.add('pulse');
       setTimeout(function() { sendBtn.classList.remove('pulse'); }, 300);
       submitQuestion();
-    });
-
-    // New Chat button
-    panel.querySelector('.mascot-newchat-btn').addEventListener('click', function(e) {
-      e.stopPropagation();
-      if (isStreaming) return;
-      if (API.clearHistory) API.clearHistory();
-      chatArea.innerHTML = '';
-      showWelcome();
-      updateStatusUI();
-      A.Haptic.tap();
-      playSound('click');
     });
 
     // Voice input (Web Speech API)
@@ -2469,6 +2543,7 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel { display: none !import
     var modelLabel = panel.querySelector('.mascot-model-label');
     var rateLimitEl = panel.querySelector('.mascot-rate-limit');
     var rateTextEl = panel.querySelector('.mascot-rate-text');
+    if (!dot) return; // widget skin removes the status dot / model / rate-limit chrome
 
     if (API.serverAvailable) {
       dot.className = 'mascot-status-dot online';
@@ -2502,14 +2577,7 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel { display: none !import
 
   // ── Welcome ──
   function showWelcome() {
-    var mode;
-    if (API.serverAvailable) mode = '\u2726 <strong>Book Companion</strong> \u00b7 AI Assistant';
-    else if (API.llmReady) mode = '\u2726 <strong>Book Companion</strong> \u00b7 Local AI';
-    else if (API.llmLoading) mode = '\u23f3 AI loading...';
-    else mode = '\ud83d\udcda Knowledge Base';
-    var html = mode + '<br>Hi! Ask me anything about <strong>The Bilingual Executive</strong> \u2014 its chapters, frameworks, and key ideas.';
-    html += buildTopicChips(API.TOPICS.slice(0, 10));
-    appendBotMsg(html);
+    appendBotMsg("Hi! I'm your <strong>Book Companion</strong>. Ask me anything about <em>The Bilingual Executive</em> \u2014 its chapters, frameworks, and key ideas. What would you like to know?");
     queueReaction('wave');
   }
 
