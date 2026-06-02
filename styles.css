@@ -2072,3 +2072,19 @@ table, th, td, tr {
     #weather-ambience { display: none !important; }
 }
 
+/* ── Accessibility: visible keyboard focus (WCAG 2.4.7 Focus Visible) ──
+   :focus-visible only matches keyboard / assistive-tech focus, so mouse and
+   touch interactions stay visually clean while keyboard users get a clear ring. */
+:focus-visible {
+    outline: 2px solid #4ade80;
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+[data-theme="light"] :focus-visible {
+    outline-color: #2563eb;
+}
+/* Suppress the default ring for non-keyboard focus, now that :focus-visible covers a11y. */
+:focus:not(:focus-visible) {
+    outline: none;
+}
+

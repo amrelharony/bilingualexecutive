@@ -1223,9 +1223,9 @@ if (hasEnteredBefore) {
             this.isMobile = window.innerWidth < 768;
             window.addEventListener('resize', () => { this.isMobile = window.innerWidth < 768; });
 
-            // Initialize Supabase Client
-const supabaseUrl = 'https://qbgfduhsgrdfonxpqywu.supabase.co';
-const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFiZ2ZkdWhzZ3JkZm9ueHBxeXd1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjczNjQ0MzcsImV4cCI6MjA4Mjk0MDQzN30.0FGzq_Vg2oYwl8JZXBrAqNmqTBWUnzJTEAdgPap7up4';
+            // Initialize Supabase Client (single source of truth: the app store)
+const supabaseUrl = Alpine.store('app').supabaseUrl;
+const supabaseKey = Alpine.store('app').supabaseKey;
     
 if (window.supabase) {
     this.supabase = window.supabase.createClient(supabaseUrl, supabaseKey);
@@ -6406,8 +6406,8 @@ TONE: Constructive, psychological, tactical.`;
                 
                 // Ensure Supabase Client exists
                 if (!this.supabase && window.supabase) {
-                     const supabaseUrl = 'https://qbgfduhsgrdfonxpqywu.supabase.co';
-                     const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFiZ2ZkdWhzZ3JkZm9ueHBxeXd1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjczNjQ0MzcsImV4cCI6MjA4Mjk0MDQzN30.0FGzq_Vg2oYwl8JZXBrAqNmqTBWUnzJTEAdgPap7up4';
+                     const supabaseUrl = Alpine.store('app').supabaseUrl;
+                     const supabaseKey = Alpine.store('app').supabaseKey;
                      this.supabase = window.supabase.createClient(supabaseUrl, supabaseKey);
                 }
 
@@ -6427,8 +6427,8 @@ TONE: Constructive, psychological, tactical.`;
 
             async fetchLeaderboard() {
                 if (!this.supabase && window.supabase) {
-                     const supabaseUrl = 'https://qbgfduhsgrdfonxpqywu.supabase.co';
-                     const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFiZ2ZkdWhzZ3JkZm9ueHBxeXd1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjczNjQ0MzcsImV4cCI6MjA4Mjk0MDQzN30.0FGzq_Vg2oYwl8JZXBrAqNmqTBWUnzJTEAdgPap7up4';
+                     const supabaseUrl = Alpine.store('app').supabaseUrl;
+                     const supabaseKey = Alpine.store('app').supabaseKey;
                      this.supabase = window.supabase.createClient(supabaseUrl, supabaseKey);
                 }
 

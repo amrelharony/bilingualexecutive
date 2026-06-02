@@ -24972,5 +24972,39 @@ END-IF."></textarea>
    <script src="js/app.js"></script>
    <!-- Floating 3D Book Companion mascot + AI chat (lazy-loads after app entry) -->
    <script src="js/mascot/mascot-loader.js" defer></script>
+
+   <!-- A11y: Font Awesome glyphs are decorative; hide them from the accessibility
+        tree unless the author gave the icon its own label/role/title. Covers both
+        the initial DOM and icons rendered dynamically (tabs, sims, chat). -->
+   <script>
+   (function () {
+     function decorative(el) {
+       return el.nodeType === 1 && el.matches && el.matches('i[class*="fa-"]') &&
+         !el.hasAttribute('aria-hidden') && !el.hasAttribute('aria-label') &&
+         !el.hasAttribute('role') && !el.hasAttribute('title');
+     }
+     function markWithin(root) {
+       if (!root || !root.querySelectorAll) return;
+       var icons = root.querySelectorAll('i[class*="fa-"]:not([aria-hidden]):not([aria-label]):not([role]):not([title])');
+       for (var i = 0; i < icons.length; i++) icons[i].setAttribute('aria-hidden', 'true');
+     }
+     function run() { try { markWithin(document.body); } catch (e) {} }
+     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
+     else run();
+     try {
+       new MutationObserver(function (muts) {
+         for (var m = 0; m < muts.length; m++) {
+           var added = muts[m].addedNodes;
+           for (var n = 0; n < added.length; n++) {
+             var node = added[n];
+             if (node.nodeType !== 1) continue;
+             if (decorative(node)) node.setAttribute('aria-hidden', 'true');
+             markWithin(node);
+           }
+         }
+       }).observe(document.documentElement, { childList: true, subtree: true });
+     } catch (e) {}
+   })();
+   </script>
 </body>
 </html>

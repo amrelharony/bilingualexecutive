@@ -119,7 +119,42 @@
         try { localStorage.removeItem(PREFIX + toolId); } catch (e) {}
     }
 
+    // ─────────────────────────────────────────────────────────────
+    // safeStorage — a localStorage wrapper that never throws.
+    // Reads/writes can throw in storage-restricted contexts (sandboxed
+    // iframes, strict privacy modes, quota exceeded). These helpers swallow
+    // those errors and return a sensible fallback so a blocked Storage API
+    // can never break feature init.
+    // ─────────────────────────────────────────────────────────────
+    var safeStorage = {
+        get: function (key, fallback) {
+            try {
+                var v = localStorage.getItem(key);
+                return v === null ? (fallback === undefined ? null : fallback) : v;
+            } catch (e) {
+                return fallback === undefined ? null : fallback;
+            }
+        },
+        set: function (key, value) {
+            try { localStorage.setItem(key, value); return true; } catch (e) { return false; }
+        },
+        remove: function (key) {
+            try { localStorage.removeItem(key); return true; } catch (e) { return false; }
+        },
+        getJSON: function (key, fallback) {
+            try {
+                var raw = localStorage.getItem(key);
+                if (raw === null || raw === undefined) return fallback;
+                return JSON.parse(raw);
+            } catch (e) { return fallback; }
+        },
+        setJSON: function (key, obj) {
+            try { localStorage.setItem(key, JSON.stringify(obj)); return true; } catch (e) { return false; }
+        }
+    };
+
     // Expose globally
+    window.safeStorage = safeStorage;
     window.StorageHelpers = {
         save: saveToolResult,
         load: loadToolHistory,
@@ -127,5 +162,6 @@
         trendArrow: trendArrow,
         trendColor: trendColor,
         clear: clearToolHistory,
+        storage: safeStorage,
     };
 })();

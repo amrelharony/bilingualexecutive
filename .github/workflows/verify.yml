@@ -1,0 +1,30 @@
+name: verify
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  static-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Syntax-check all application JavaScript
+        run: |
+          err=0
+          for f in $(find api js -name '*.js' -type f); do
+            if ! node --check "$f"; then
+              echo "::error file=$f::JavaScript syntax error"
+              err=1
+            fi
+          done
+          exit $err
+
+      - name: Validate JSON config + SEO/a11y invariants
+        run: node .github/scripts/validate.mjs
