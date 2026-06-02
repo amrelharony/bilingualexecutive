@@ -1,0 +1,8 @@
+# The Bilingual Executive — companion app
+User-agent: *
+Allow: /
+
+# Keep crawlers out of the serverless API surface
+Disallow: /api/
+
+Sitemap: https://bilingualexecutive.amrelharony.com/sitemap.xml

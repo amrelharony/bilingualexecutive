@@ -42,10 +42,11 @@ document.addEventListener('alpine:init', () => {
     }
 
     function getDeviceId() {
-        let id = localStorage.getItem('bilingual_device_id');
+        var store = window.safeStorage;
+        let id = store ? store.get('bilingual_device_id') : null;
         if (!id) {
             id = 'dev_' + Date.now().toString(36) + Math.random().toString(36).substr(2, 9);
-            localStorage.setItem('bilingual_device_id', id);
+            if (store) store.set('bilingual_device_id', id);
         }
         return id;
     }

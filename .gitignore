@@ -4,6 +4,11 @@ _replace_forge.py
 book.txt
 The Bilingual Executive_Ebook.pdf
 
+# Build tooling — node_modules is restored via `npm ci`.
+# NOTE: dist/ IS committed on purpose so the site stays styled on pure-static
+# hosts (e.g. the GitHub Pages mirror) that don't run `npm run build`.
+node_modules/
+
 # Secrets / local env — never commit API keys (GLM_API_KEY, etc.)
 .env
 .env.*

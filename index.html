@@ -2,12 +2,46 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <title>The Bilingual Executive Toolkit v0.1</title>
-    
+    <title>The Bilingual Executive — Interactive Toolkit for the Agile Bank</title>
+
+    <!-- SEO / discovery -->
+    <meta name="description" content="The interactive companion to Amr Elharony's book 'The Bilingual Executive' — assess your bank's maturity with diagnostics, builders, and simulations to build the agile bank and survive the fintech tsunami.">
+    <meta name="author" content="Amr Elharony">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="https://bilingualexecutive.amrelharony.com/">
+
+    <!-- Open Graph / social cards -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="The Bilingual Executive">
+    <meta property="og:title" content="The Bilingual Executive — Interactive Toolkit for the Agile Bank">
+    <meta property="og:description" content="Diagnostics, builders, and simulations from Amr Elharony's field manual for bank and fintech leaders. Build the agile bank and survive the fintech tsunami.">
+    <meta property="og:url" content="https://bilingualexecutive.amrelharony.com/">
+    <meta property="og:image" content="https://bilingualexecutive.amrelharony.com/assets/book-cover.png">
+    <meta property="og:image:alt" content="The Bilingual Executive — book cover">
+    <meta property="og:locale" content="en_US">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="The Bilingual Executive — Interactive Toolkit for the Agile Bank">
+    <meta name="twitter:description" content="Diagnostics, builders, and simulations from Amr Elharony's field manual for bank and fintech leaders.">
+    <meta name="twitter:image" content="https://bilingualexecutive.amrelharony.com/assets/book-cover.png">
+
+    <!-- Structured data: the book this app accompanies -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Book",
+      "name": "The Bilingual Executive: How to Build the Agile Bank and Survive the Fintech Tsunami",
+      "author": { "@type": "Person", "name": "Amr Elharony", "url": "https://amrelharony.com" },
+      "inLanguage": "en",
+      "url": "https://bilingualexecutive.amrelharony.com/",
+      "image": "https://bilingualexecutive.amrelharony.com/assets/book-cover.png",
+      "description": "A field manual for bank and fintech leaders on closing the gap between Bankers and Technologists — treating data as a product, agile as empiricism, and risk as automated guardrails."
+    }
+    </script>
+
     <meta name="theme-color" content="#0f172a">
     <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 
@@ -17,7 +51,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
 
    <!-- Libraries -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tailwind: precompiled at build time (`npm run build` → dist/tailwind.css).
+         Replaces the Play CDN so visitors no longer download + run the compiler at runtime. -->
+    <link rel="stylesheet" href="dist/tailwind.css">
     <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.3/dist/cdn.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -45,30 +81,15 @@
     <!-- YOUR LOCAL FILES -->
     <link rel="stylesheet" href="styles.css">
 
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        dark: '#0f172a', card: '#1e293b', primary: '#4ade80', risk: '#f87171', warn: '#fbbf24', hotpink: '#f472b6', textMain: '#f1f5f9', textMuted: '#94a3b8',
-                        glass: 'rgba(255,255,255,0.05)', 'glass-border': 'rgba(255,255,255,0.1)',
-                    },
-                    fontFamily: { mono: ['"JetBrains Mono"', 'monospace'], sans: ['"Inter"', 'sans-serif'], },
-                    boxShadow: {
-                        'glow': '0 0 15px rgba(74, 222, 128, 0.1)',
-                        'glow-vip': '0 0 20px rgba(244, 114, 182, 0.2)',
-                        'glass': '0 8px 32px rgba(0, 0, 0, 0.3)',
-                        'glass-lg': '0 12px 48px rgba(0, 0, 0, 0.4)',
-                        'glass-glow': '0 0 30px rgba(74, 222, 128, 0.08), 0 8px 32px rgba(0, 0, 0, 0.3)',
-                    },
-                    animation: { 'glitch': 'glitch 1s linear infinite' }
-                }
-            }
-        }
-    </script>
+    <!-- Tailwind theme (colors/shadows/fonts/animations) now lives in tailwind.config.js
+         and is compiled into dist/tailwind.css. -->
+
     <script>
         (function(){
-            var mode = localStorage.getItem('bilingual_theme') || 'auto';
+            var mode = 'auto';
+            // localStorage access can throw in storage-restricted contexts
+            // (sandboxed iframes, strict privacy modes) — never let it break theming.
+            try { mode = localStorage.getItem('bilingual_theme') || 'auto'; } catch (e) {}
             var theme = mode;
             if (mode === 'auto') {
                 var h = new Date().getHours();
@@ -316,7 +337,7 @@
     
 </head>
 <body class="bg-dark text-textMain font-sans h-screen overflow-hidden flex flex-col md:flex-row selection:bg-primary selection:text-dark">
-<script>document.body.style.background = window.__initialTheme === 'light' ? '#cdd9ea' : '#0f172a';console.log('%c[DEBUG] Code version: v8-debug','color:lime;font-size:14px');window._dbg=[];window._dbgLog=function(m,d){window._dbg.push(m);console.log('%c[DBG] '+m,'color:lime',d||'');document.title='[DBG] '+m;};</script>
+<script>document.body.style.background = window.__initialTheme === 'light' ? '#cdd9ea' : '#0f172a';</script>
 
     <!-- Weather Ambience canvas (F3) — rain/dust/sun/shimmer layer above #particle-bg -->
     <canvas id="weather-ambience" aria-hidden="true"></canvas>
@@ -24747,193 +24768,51 @@ END-IF."></textarea>
 
     
    <!-- Component Modules (loaded before main app) -->
-   <script src="js/components/radar/case-study.js"></script>
-   <script src="js/components/radar/negotiation-dojo.js"></script>
-   <script src="js/components/radar/cultural-monitor.js"></script>
-   <script src="js/components/radar/war-games.js"></script>
-   <script src="js/components/radar/team-manager.js"></script>
-   <script src="js/components/radar/talent-manager.js"></script>
-   <script src="js/components/forge/kpi-designer.js"></script>
-   <script src="js/components/forge/squad-builder.js"></script>
-   <script src="js/components/forge/excel-calc.js"></script>
-   <script src="js/components/forge/lighthouse-roi.js"></script>
-   <script src="js/components/forge/vendor-negotiator.js"></script>
-   <script src="js/components/forge/finops-auditor.js"></script>
-   <script src="js/components/forge/legacy-scanner.js"></script>
-   <script src="js/components/forge/flow-calc.js"></script>
-   <script src="js/components/forge/adr-builder.js"></script>
-   <script src="js/components/forge/meeting-ticker.js"></script>
-   <script src="js/components/forge/translator.js"></script>
-   <script src="js/components/sims/future-bank.js"></script>
-   <script src="js/components/sims/conway-sim.js"></script>
-   <script src="js/components/sims/risk-sim.js"></script>
-   <script src="js/components/sims/interrogation.js"></script>
-   <script src="js/components/sims/excel-escape.js"></script>
-   <script src="js/components/sims/meeting-bingo.js"></script>
-   <script src="js/components/sims/cognitive-load.js"></script>
-   <script src="js/components/sims/sprint-health.js"></script>
-   <script src="js/components/sims/adapt-monitor.js"></script>
-   <script src="js/components/sims/reg-simulator.js"></script>
+   <script src="dist/app.bundle.js"></script>
    <!-- New Radar Tools -->
-   <script src="js/components/radar/fintech-immune.js"></script>
-   <script src="js/components/radar/experience-gap.js"></script>
-   <script src="js/components/radar/margin-erosion.js"></script>
-   <script src="js/components/radar/super-app-risk.js"></script>
-   <script src="js/components/radar/data-swamp.js"></script>
-   <script src="js/components/radar/hippo-index.js"></script>
-   <script src="js/components/radar/watermelon-scan.js"></script>
-   <script src="js/components/radar/batch-gauge.js"></script>
-   <script src="js/components/radar/psych-safety.js"></script>
-   <script src="js/components/radar/silo-density.js"></script>
-   <script src="js/components/radar/blame-index.js"></script>
-   <script src="js/components/radar/zombie-scrum.js"></script>
-   <script src="js/components/radar/gov-velocity-gap.js"></script>
-   <script src="js/components/radar/dod-audit.js"></script>
-   <script src="js/components/radar/gov-quadrant.js"></script>
-   <script src="js/components/radar/shadow-risk-deep.js"></script>
-   <script src="js/components/radar/p2p-readiness.js"></script>
-   <script src="js/components/radar/t-shape-scan.js"></script>
-   <script src="js/components/radar/maturity-level.js"></script>
-   <script src="js/components/radar/agile-readiness.js"></script>
-   <script src="js/components/forge/lighthouse-gate.js"></script>
    <!-- P1 chapter-framework gap closures -->
-   <script src="js/components/radar/cultural-debt-audit.js"></script>
-   <script src="js/components/radar/bilingual-compass.js"></script>
-   <script src="js/components/radar/agile-talent-radar.js"></script>
-   <script src="js/components/forge/middle-manager-reinvention.js"></script>
-   <script src="js/components/forge/storyboard-audit.js"></script>
-   <script src="js/components/forge/three-r-planner.js"></script>
-   <script src="js/components/forge/six-page-memo.js"></script>
-   <script src="js/components/forge/mystery-shop.js"></script>
-   <script src="js/components/forge/sandbox-shields.js"></script>
-   <script src="js/components/forge/reskilling-planner.js"></script>
-   <script src="js/components/forge/vested-clauses.js"></script>
-   <script src="js/components/forge/pii-cost-of-carry.js"></script>
    <!-- P2 enrichment tools -->
-   <script src="js/components/sims/omar-2015.js"></script>
-   <script src="js/components/sims/working-software.js"></script>
-   <script src="js/components/forge/next-best-convo.js"></script>
-   <script src="js/components/forge/digital-eagles.js"></script>
-   <script src="js/components/sims/clap-for-red.js"></script>
-   <script src="js/components/sims/national-rails.js"></script>
-   <script src="js/components/radar/zombie-projects.js"></script>
-   <script src="js/components/radar/resistance-radar.js"></script>
-   <script src="js/components/radar/strategy-compass.js"></script>
-   <script src="js/components/radar/facts-audit.js"></script>
-   <script src="js/components/radar/agentic-ready.js"></script>
-   <script src="js/components/radar/board-triage.js"></script>
-   <script src="js/components/radar/repair-kit.js"></script>
-   <script src="js/components/radar/water-scrum-fall.js"></script>
-   <script src="js/components/radar/empiricism-test.js"></script>
-   <script src="js/components/radar/cloud-bill-shock.js"></script>
-   <script src="js/components/radar/ai-lockin.js"></script>
-   <script src="js/components/radar/esg-chain.js"></script>
-   <script src="js/components/forge/vs-funding.js"></script>
-   <script src="js/components/radar/excel-fragility.js"></script>
-   <script src="js/components/radar/feature-factory.js"></script>
-   <script src="js/components/forge/bubble-kit.js"></script>
-   <script src="js/components/forge/scale-roadmap.js"></script>
-   <script src="js/components/forge/three-phase-roadmap.js"></script>
-   <script src="js/components/radar/bilingual-boardroom.js"></script>
-   <script src="js/components/radar/compliance-defense.js"></script>
-   <script src="js/components/radar/embed-threat.js"></script>
-   <script src="js/components/radar/facts-pentest.js"></script>
-   <script src="js/components/radar/invisibility-map.js"></script>
-   <script src="js/components/radar/lab-audit.js"></script>
-   <script src="js/components/radar/single-view-audit.js"></script>
    <!-- New Forge Tools -->
-   <script src="js/components/forge/fintech-planner.js"></script>
-   <script src="js/components/forge/dumb-pipe-cost.js"></script>
-   <script src="js/components/forge/unbundling-calc.js"></script>
-   <script src="js/components/forge/lineage-builder.js"></script>
-   <script src="js/components/forge/data-product-canvas.js"></script>
-   <script src="js/components/forge/excel-factory-cost.js"></script>
-   <script src="js/components/forge/safety-playbook.js"></script>
-   <script src="js/components/forge/green-light.js"></script>
-   <script src="js/components/forge/agile-compliance.js"></script>
-   <script src="js/components/forge/velocity-value.js"></script>
-   <script src="js/components/forge/ai-velocity.js"></script>
-   <script src="js/components/forge/data-slo.js"></script>
-   <script src="js/components/forge/guardrails-builder.js"></script>
-   <script src="js/components/forge/data-mesh-builder.js"></script>
-   <script src="js/components/forge/value-stream-mapper.js"></script>
-   <script src="js/components/forge/ias38-classifier.js"></script>
-   <script src="js/components/forge/vendor-pyramid.js"></script>
-   <script src="js/components/forge/charter-builder.js"></script>
-   <script src="js/components/forge/roadmap-12week.js"></script>
-   <script src="js/components/forge/franchise-scaler.js"></script>
-   <script src="js/components/forge/skills-matrix.js"></script>
-   <script src="js/components/forge/reverse-mentor.js"></script>
-   <script src="js/components/forge/jargon-builder.js"></script>
-   <script src="js/components/forge/turnaround-planner.js"></script>
-   <script src="js/components/forge/clay-layer.js"></script>
-   <script src="js/components/forge/flywheel-builder.js"></script>
-   <script src="js/components/forge/ai-killswitch.js"></script>
-   <script src="js/components/forge/policy-encoder.js"></script>
-   <script src="js/components/forge/adaptation-flywheel.js"></script>
-   <script src="js/components/forge/bionic-economics.js"></script>
-   <script src="js/components/forge/data-contract-compiler.js"></script>
-   <script src="js/components/forge/geology-scanner.js"></script>
-   <script src="js/components/forge/hidden-spread.js"></script>
-   <script src="js/components/forge/onyx-liquidity.js"></script>
-   <script src="js/components/forge/phygital-branch.js"></script>
-   <script src="js/components/forge/three-level-ai.js"></script>
-   <script src="js/components/forge/two-in-box.js"></script>
    <!-- New Sims Tools -->
-   <script src="js/components/sims/fintech-attack.js"></script>
-   <script src="js/components/sims/super-app-sim.js"></script>
-   <script src="js/components/sims/swamp-escape.js"></script>
-   <script src="js/components/sims/hippo-battle.js"></script>
-   <script src="js/components/sims/red-screen.js"></script>
-   <script src="js/components/sims/silo-breaker.js"></script>
-   <script src="js/components/sims/zombie-room.js"></script>
-   <script src="js/components/sims/audit-quest.js"></script>
-   <script src="js/components/sims/gov-tightrope.js"></script>
-   <script src="js/components/sims/hire-fire-sim.js"></script>
-   <script src="js/components/sims/strangler-sim.js"></script>
-   <script src="js/components/sims/lighthouse-scale.js"></script>
-   <script src="js/components/sims/bubble-sim.js"></script>
-   <script src="js/components/sims/gemba-walk.js"></script>
-   <script src="js/components/sims/resistance-negotiate.js"></script>
-   <script src="js/components/sims/meridian-day1.js"></script>
-   <script src="js/components/sims/bionic-bank.js"></script>
-   <script src="js/components/sims/self-drive-money.js"></script>
-   <script src="js/components/sims/instant-loan-mvp.js"></script>
-   <script src="js/components/sims/andon-cord.js"></script>
-   <script src="js/components/sims/aria-builder.js"></script>
-   <script src="js/components/sims/bilingual-90day.js"></script>
-   <script src="js/components/sims/lighthouse-console.js"></script>
-   <script src="js/components/shared/tab-registry.js"></script>
-   <script src="js/components/shared/chart-helpers.js"></script>
-   <script src="js/components/shared/storage-helpers.js"></script>
-   <script src="js/components/shared/dialect-engine.js"></script>
-   <script src="js/components/shared/haptics.js"></script>
-   <script src="js/components/shared/data-gov.js"></script>
-   <script src="js/components/shared/ai-detector.js"></script>
-   <script src="js/components/shared/daily-feed.js"></script>
-   <script src="js/components/shared/library-manager.js"></script>
-   <script src="js/components/shared/cfo-report.js"></script>
-   <script src="js/components/shared/academy-advanced.js"></script>
-   <script src="js/components/shared/gamification.js"></script>
-   <script src="js/components/shared/holiday-engine.js"></script>
-   <script src="js/components/shared/presence.js"></script>
-   <script src="js/components/shared/guestbook.js"></script>
-   <script src="js/components/shared/visitor-stats.js"></script>
    <!-- Synesthetic UX Layer -->
-   <script src="js/components/shared/mood-profiles.js"></script>
-   <script src="js/components/shared/mood-engine.js"></script>
-   <script src="js/components/shared/weather-engine.js"></script>
-   <script src="js/components/shared/cairo-solar.js"></script>
-   <script src="js/components/shared/cairo-vibe.js"></script>
-   <script src="js/components/shared/weather-ambience.js"></script>
-   <script src="js/components/shared/audio-engine.js"></script>
-   <script src="js/components/shared/particle-bg.js"></script>
    <!-- Fluid sim disabled: replaced by the single, theme-aware, interactive
         particle-bg engine. The file is kept on disk for future reference. -->
    <!-- <script src="js/components/shared/fluid-bg.js"></script> -->
-   <script src="js/animations.js"></script>
-   <script src="js/app.js"></script>
    <!-- Floating 3D Book Companion mascot + AI chat (lazy-loads after app entry) -->
    <script src="js/mascot/mascot-loader.js" defer></script>
+
+   <!-- A11y: Font Awesome glyphs are decorative; hide them from the accessibility
+        tree unless the author gave the icon its own label/role/title. Covers both
+        the initial DOM and icons rendered dynamically (tabs, sims, chat). -->
+   <script>
+   (function () {
+     function decorative(el) {
+       return el.nodeType === 1 && el.matches && el.matches('i[class*="fa-"]') &&
+         !el.hasAttribute('aria-hidden') && !el.hasAttribute('aria-label') &&
+         !el.hasAttribute('role') && !el.hasAttribute('title');
+     }
+     function markWithin(root) {
+       if (!root || !root.querySelectorAll) return;
+       var icons = root.querySelectorAll('i[class*="fa-"]:not([aria-hidden]):not([aria-label]):not([role]):not([title])');
+       for (var i = 0; i < icons.length; i++) icons[i].setAttribute('aria-hidden', 'true');
+     }
+     function run() { try { markWithin(document.body); } catch (e) {} }
+     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
+     else run();
+     try {
+       new MutationObserver(function (muts) {
+         for (var m = 0; m < muts.length; m++) {
+           var added = muts[m].addedNodes;
+           for (var n = 0; n < added.length; n++) {
+             var node = added[n];
+             if (node.nodeType !== 1) continue;
+             if (decorative(node)) node.setAttribute('aria-hidden', 'true');
+             markWithin(node);
+           }
+         }
+       }).observe(document.documentElement, { childList: true, subtree: true });
+     } catch (e) {}
+   })();
+   </script>
 </body>
 </html>

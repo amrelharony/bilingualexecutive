@@ -1,0 +1,17 @@
+{
+  "name": "bilingual-executive-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Bilingual Executive — companion app (static SPA). Build step precompiles Tailwind so the runtime Play CDN compiler is no longer shipped to visitors.",
+  "scripts": {
+    "build:css": "tailwindcss -i ./src/input.css -o ./dist/tailwind.css --minify",
+    "build:js": "node scripts/build-js-bundle.mjs",
+    "build": "npm run build:css && npm run build:js",
+    "watch": "tailwindcss -i ./src/input.css -o ./dist/tailwind.css --watch"
+  },
+  "devDependencies": {
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17"
+  }
+}
