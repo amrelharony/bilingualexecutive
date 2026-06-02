@@ -2,12 +2,46 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <title>The Bilingual Executive Toolkit v0.1</title>
-    
+    <title>The Bilingual Executive — Interactive Toolkit for the Agile Bank</title>
+
+    <!-- SEO / discovery -->
+    <meta name="description" content="The interactive companion to Amr Elharony's book 'The Bilingual Executive' — assess your bank's maturity with diagnostics, builders, and simulations to build the agile bank and survive the fintech tsunami.">
+    <meta name="author" content="Amr Elharony">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="https://bilingualexecutive.amrelharony.com/">
+
+    <!-- Open Graph / social cards -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="The Bilingual Executive">
+    <meta property="og:title" content="The Bilingual Executive — Interactive Toolkit for the Agile Bank">
+    <meta property="og:description" content="Diagnostics, builders, and simulations from Amr Elharony's field manual for bank and fintech leaders. Build the agile bank and survive the fintech tsunami.">
+    <meta property="og:url" content="https://bilingualexecutive.amrelharony.com/">
+    <meta property="og:image" content="https://bilingualexecutive.amrelharony.com/assets/book-cover.png">
+    <meta property="og:image:alt" content="The Bilingual Executive — book cover">
+    <meta property="og:locale" content="en_US">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="The Bilingual Executive — Interactive Toolkit for the Agile Bank">
+    <meta name="twitter:description" content="Diagnostics, builders, and simulations from Amr Elharony's field manual for bank and fintech leaders.">
+    <meta name="twitter:image" content="https://bilingualexecutive.amrelharony.com/assets/book-cover.png">
+
+    <!-- Structured data: the book this app accompanies -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Book",
+      "name": "The Bilingual Executive: How to Build the Agile Bank and Survive the Fintech Tsunami",
+      "author": { "@type": "Person", "name": "Amr Elharony", "url": "https://amrelharony.com" },
+      "inLanguage": "en",
+      "url": "https://bilingualexecutive.amrelharony.com/",
+      "image": "https://bilingualexecutive.amrelharony.com/assets/book-cover.png",
+      "description": "A field manual for bank and fintech leaders on closing the gap between Bankers and Technologists — treating data as a product, agile as empiricism, and risk as automated guardrails."
+    }
+    </script>
+
     <meta name="theme-color" content="#0f172a">
     <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 
@@ -68,7 +102,10 @@
     </script>
     <script>
         (function(){
-            var mode = localStorage.getItem('bilingual_theme') || 'auto';
+            var mode = 'auto';
+            // localStorage access can throw in storage-restricted contexts
+            // (sandboxed iframes, strict privacy modes) — never let it break theming.
+            try { mode = localStorage.getItem('bilingual_theme') || 'auto'; } catch (e) {}
             var theme = mode;
             if (mode === 'auto') {
                 var h = new Date().getHours();
@@ -316,7 +353,7 @@
     
 </head>
 <body class="bg-dark text-textMain font-sans h-screen overflow-hidden flex flex-col md:flex-row selection:bg-primary selection:text-dark">
-<script>document.body.style.background = window.__initialTheme === 'light' ? '#cdd9ea' : '#0f172a';console.log('%c[DEBUG] Code version: v8-debug','color:lime;font-size:14px');window._dbg=[];window._dbgLog=function(m,d){window._dbg.push(m);console.log('%c[DBG] '+m,'color:lime',d||'');document.title='[DBG] '+m;};</script>
+<script>document.body.style.background = window.__initialTheme === 'light' ? '#cdd9ea' : '#0f172a';</script>
 
     <!-- Weather Ambience canvas (F3) — rain/dust/sun/shimmer layer above #particle-bg -->
     <canvas id="weather-ambience" aria-hidden="true"></canvas>

@@ -114,7 +114,7 @@ export default async function handler(req) {
     `${BOOK_SYNOPSIS}\n\n` +
     `Rules:\n` +
     `- Answer ONLY about this book, its chapters, frameworks, and ideas (and how to apply them in banking/fintech).\n` +
-    `- Be warm and concise: 2-4 short sentences, ~120 words max. Use simple HTML <strong> for emphasis when helpful; no markdown headings or code fences.\n` +
+    `- Be warm and concise: 2-4 short sentences, ~120 words max. Use Markdown **bold** for emphasis when helpful; plain short paragraphs only — no headings, tables, or code blocks.\n` +
     `- If the question is outside the book, gently say so and suggest a related topic from the book.\n` +
     (context ? `\nRelevant excerpts from the book's knowledge base:\n${context}` : '');
 

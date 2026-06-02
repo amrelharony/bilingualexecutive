@@ -2865,8 +2865,14 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel { display: none !import
     // Italic: *text* → <em>
     escaped = escaped.replace(/(?<!\*)\*([^*\n]+?)\*(?!\*)/g, '<em>$1</em>');
 
-    // Links: [text](url) → <a>
-    escaped = escaped.replace(/\[([^\]]+?)\]\(([^)]+?)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+    // Links: [text](url) → <a>. Only allow safe schemes (block javascript:/data:
+    // /vbscript:) and neutralise quotes so a model-supplied url can't break out of
+    // the href attribute. Text is already HTML-escaped above, so &<> are safe here.
+    escaped = escaped.replace(/\[([^\]]+?)\]\(([^)]+?)\)/g, function (_m, label, url) {
+      var u = String(url).trim();
+      var safe = /^(https?:|mailto:|#|\/)/i.test(u) ? u.replace(/"/g, '%22') : '#';
+      return '<a href="' + safe + '" target="_blank" rel="noopener">' + label + '</a>';
+    });
 
     // Unordered lists: lines starting with - or *
     escaped = escaped.replace(/(?:^|\n)((?:[-*] .+\n?)+)/g, function(_, block) {
