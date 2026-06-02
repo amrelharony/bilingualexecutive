@@ -51,7 +51,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
 
    <!-- Libraries -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tailwind: precompiled at build time (`npm run build` → dist/tailwind.css).
+         Replaces the Play CDN so visitors no longer download + run the compiler at runtime. -->
+    <link rel="stylesheet" href="dist/tailwind.css">
     <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.3/dist/cdn.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -79,27 +81,9 @@
     <!-- YOUR LOCAL FILES -->
     <link rel="stylesheet" href="styles.css">
 
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        dark: '#0f172a', card: '#1e293b', primary: '#4ade80', risk: '#f87171', warn: '#fbbf24', hotpink: '#f472b6', textMain: '#f1f5f9', textMuted: '#94a3b8',
-                        glass: 'rgba(255,255,255,0.05)', 'glass-border': 'rgba(255,255,255,0.1)',
-                    },
-                    fontFamily: { mono: ['"JetBrains Mono"', 'monospace'], sans: ['"Inter"', 'sans-serif'], },
-                    boxShadow: {
-                        'glow': '0 0 15px rgba(74, 222, 128, 0.1)',
-                        'glow-vip': '0 0 20px rgba(244, 114, 182, 0.2)',
-                        'glass': '0 8px 32px rgba(0, 0, 0, 0.3)',
-                        'glass-lg': '0 12px 48px rgba(0, 0, 0, 0.4)',
-                        'glass-glow': '0 0 30px rgba(74, 222, 128, 0.08), 0 8px 32px rgba(0, 0, 0, 0.3)',
-                    },
-                    animation: { 'glitch': 'glitch 1s linear infinite' }
-                }
-            }
-        }
-    </script>
+    <!-- Tailwind theme (colors/shadows/fonts/animations) now lives in tailwind.config.js
+         and is compiled into dist/tailwind.css. -->
+
     <script>
         (function(){
             var mode = 'auto';

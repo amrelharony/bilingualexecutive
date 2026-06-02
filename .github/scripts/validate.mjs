@@ -48,6 +48,22 @@ if (!vp) fail('no viewport meta tag');
 else if (/user-scalable\s*=\s*no|maximum-scale/.test(vp[0])) fail('viewport disables zoom: ' + vp[0]);
 else pass('viewport allows user zoom');
 
+// 5) Tailwind must be precompiled, not the runtime Play CDN.
+if (html.includes('cdn.tailwindcss.com')) fail('index.html still loads the Tailwind Play CDN');
+else pass('Tailwind Play CDN removed');
+if (html.includes('dist/tailwind.css')) pass('index.html links the precompiled stylesheet');
+else fail('index.html does not link dist/tailwind.css');
+
+// 6) The precompiled stylesheet must exist and contain a known custom-theme class.
+try {
+  const css = readFileSync('dist/tailwind.css', 'utf8');
+  if (css.length < 50000) fail(`dist/tailwind.css is suspiciously small (${css.length} bytes)`);
+  else if (!css.includes('.bg-dark')) fail('dist/tailwind.css is missing the custom .bg-dark class');
+  else pass(`dist/tailwind.css built (${(css.length / 1024).toFixed(0)} KB, has custom theme)`);
+} catch (e) {
+  fail('dist/tailwind.css not found — run `npm run build`');
+}
+
 if (failures) {
   console.error(`\n${failures} check(s) failed.`);
   process.exit(1);
