@@ -4,26 +4,41 @@ Static SPA (Tailwind + Alpine + GSAP, Supabase, `<model-viewer>`) deployed on Ve
 
 ## Build
 
-Tailwind is **precompiled** at build time instead of shipping the runtime Play CDN
-(which downloaded the compiler and rebuilt the CSS in every visitor's browser).
+`npm run build` produces two artifacts in `dist/`:
 
 ```bash
-npm install        # restores the Tailwind toolchain (dev dependency only)
-npm run build      # src/input.css + tailwind.config.js → dist/tailwind.css
-npm run watch      # rebuild on change while developing
+npm install        # restores the build toolchain (dev dependencies only)
+npm run build      # build:css (Tailwind) + build:js (script bundle)
+npm run watch      # rebuild Tailwind on change while developing
 ```
 
-- `index.html` loads the result via `<link rel="stylesheet" href="dist/tailwind.css">`.
+### `dist/tailwind.css` — precompiled Tailwind
+Replaces the runtime Play CDN (which downloaded the compiler and rebuilt the CSS in
+every visitor's browser).
+- `index.html` loads it via `<link rel="stylesheet" href="dist/tailwind.css">`.
 - `tailwind.config.js` holds the theme (formerly the inline `tailwind.config`) and a
   `safelist` for the classes built dynamically in JS (e.g. `'bg-' + color`).
-- **`dist/tailwind.css` is committed** so the site stays styled on pure-static hosts
-  that don't run a build (e.g. the GitHub Pages mirror). Rebuild and commit it after
-  changing markup/classes or the Tailwind config.
-- On Vercel, `npm run build` runs automatically (`buildCommand` in `vercel.json`), so
-  production always gets a fresh stylesheet.
 
-Everything else (the app's own JS in `js/`, third-party libraries on CDN, the `api/`
-Edge functions) is unchanged and needs no build.
+### `dist/app.bundle.js` — concatenated app scripts
+The ~177 local `js/**` scripts are concatenated (in load order) into one file, so the
+browser makes a single request instead of ~177.
+- **Load order is defined by `scripts/js-bundle.manifest.json`** — the single source of
+  truth. When you add or remove a `js/**` file, update the manifest (and rebuild).
+- The deferred, lazy `js/mascot/mascot-loader.js` is intentionally **not** bundled and
+  still loads via its own `<script defer>` tag.
+- Files are concatenated verbatim (no minification, no module wrapping) joined by `;`,
+  so execution order and global scope are byte-for-byte identical to the old separate
+  tags. Regenerate the manifest with:
+  `node -e "..."` — or just keep it in sync by hand; `npm run build` then bundles it.
+
+**Both `dist/*` files are committed** so the site stays styled and functional on
+pure-static hosts that don't run a build (e.g. the GitHub Pages mirror). Rebuild and
+commit them after changing markup/classes, the Tailwind config, or any `js/**` file.
+On Vercel, `npm run build` runs automatically (`buildCommand` in `vercel.json`), so
+production always gets fresh artifacts.
+
+Third-party libraries (Alpine, Supabase, GSAP, Chart.js, …) stay on CDN, and the `api/`
+Edge functions need no build.
 
 ## Book Companion mascot + AI chat
 

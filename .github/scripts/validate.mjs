@@ -64,6 +64,28 @@ try {
   fail('dist/tailwind.css not found — run `npm run build`');
 }
 
+// 7) The JS bundle must be wired in: index.html links it and no longer loads the
+// individual component scripts (only the deferred mascot-loader stays separate).
+if (html.includes('dist/app.bundle.js')) pass('index.html links the JS bundle');
+else fail('index.html does not link dist/app.bundle.js');
+// Ignore commented-out tags (e.g. the disabled fluid-bg.js) when checking for strays.
+const htmlActive = html.replace(/<!--[\s\S]*?-->/g, '');
+const strayComponentTags = (htmlActive.match(/<script src="js\/components\//g) || []).length;
+if (strayComponentTags > 0) fail(`${strayComponentTags} un-bundled js/components script tag(s) remain in index.html`);
+else pass('individual component <script> tags removed (bundled)');
+
+// 8) The bundle must exist, be substantial, and match the manifest file count.
+try {
+  const bundle = readFileSync('dist/app.bundle.js', 'utf8');
+  const manifest = JSON.parse(readFileSync('scripts/js-bundle.manifest.json', 'utf8'));
+  const markers = (bundle.match(/\/\* ===== js\//g) || []).length;
+  if (bundle.length < 100000) fail(`dist/app.bundle.js is suspiciously small (${bundle.length} bytes)`);
+  else if (markers !== manifest.length) fail(`bundle has ${markers} files but manifest lists ${manifest.length}`);
+  else pass(`dist/app.bundle.js built (${(bundle.length / 1024).toFixed(0)} KB, ${markers} files)`);
+} catch (e) {
+  fail('dist/app.bundle.js not found — run `npm run build`');
+}
+
 if (failures) {
   console.error(`\n${failures} check(s) failed.`);
   process.exit(1);
