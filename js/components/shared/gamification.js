@@ -314,11 +314,14 @@ document.addEventListener('alpine:init', () => {
             const toast = { ...t, id: Date.now() + Math.random() };
             // Route notifications through the mascot when it's on-screen — it speaks
             // them in a bubble below itself, so they can never cover the character.
-            // Fall back to the toast stack only when the mascot isn't available.
-            if (window.bookMascot && window.bookMascot.isAvailable && window.bookMascot.isAvailable()) {
-                window.bookMascot.notify(toast);
-                return;
-            }
+            // Any mascot-side failure must never break this pipeline (it also awards
+            // XP, etc.), so fall back to the toast stack on error or when unavailable.
+            try {
+                if (window.bookMascot && window.bookMascot.isAvailable && window.bookMascot.isAvailable()) {
+                    window.bookMascot.notify(toast);
+                    return;
+                }
+            } catch (e) { /* fall through to the toast stack */ }
             this.pendingToasts.push(toast);
             if (this.pendingToasts.length > 5) this.pendingToasts = this.pendingToasts.slice(-5);
         },
