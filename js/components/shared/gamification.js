@@ -311,7 +311,15 @@ document.addEventListener('alpine:init', () => {
 
         _notify(t) {
             if (this.quietMode && !t.big) return;
-            this.pendingToasts.push({ ...t, id: Date.now() + Math.random() });
+            const toast = { ...t, id: Date.now() + Math.random() };
+            // Route notifications through the mascot when it's on-screen — it speaks
+            // them in a bubble below itself, so they can never cover the character.
+            // Fall back to the toast stack only when the mascot isn't available.
+            if (window.bookMascot && window.bookMascot.isAvailable && window.bookMascot.isAvailable()) {
+                window.bookMascot.notify(toast);
+                return;
+            }
+            this.pendingToasts.push(toast);
             if (this.pendingToasts.length > 5) this.pendingToasts = this.pendingToasts.slice(-5);
         },
 
