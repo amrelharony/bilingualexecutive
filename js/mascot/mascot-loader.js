@@ -9,7 +9,9 @@
   window.__mascotLoaderStarted = true;
 
   var BASE = 'js/mascot/';
-  var CHAIN = ['ai3d-core.js', 'book-chat.js', 'mascot-assistant.js'];
+  // sono-engine defines window._sono / window._spatialAudio, which the assistant's
+  // audio layer needs; it must load before mascot-assistant.js.
+  var CHAIN = ['ai3d-core.js', 'book-chat.js', 'sono-engine.js', 'mascot-assistant.js'];
 
   // ── Theme adapter: data-theme="light" → .light-mode on <html> ──
   function syncTheme() {
