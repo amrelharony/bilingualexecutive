@@ -319,8 +319,8 @@
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 /* ── Zen / Print ── */
-body.zen-mode .mascot-float, body.zen-mode .mascot-panel { display: none !important; }
-@media print { .mascot-float, .mascot-panel { display: none !important; } }
+body.zen-mode .mascot-float, body.zen-mode .mascot-panel, body.zen-mode .mascot-notify-bubble { display: none !important; }
+@media print { .mascot-float, .mascot-panel, .mascot-notify-bubble { display: none !important; } }
 /* ── Reduced Motion ── */
 @media(prefers-reduced-motion:reduce) {
   .mascot-msg { animation: none; }
@@ -2543,6 +2543,8 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel { display: none !import
     isAnimating = true;
     suppressAutoBehavior(10);
     hideAutoBubble();
+    hideNotifyBubble();
+    clearNotifyBadge();
     A.Haptic.doubleTap();
     playSound('open');
     panel.classList.add('open');
@@ -2955,6 +2957,55 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel { display: none !import
   background: rgba(255,255,255,.95); color: #334155;
   border-color: rgba(0,0,0,.08); box-shadow: 0 8px 32px rgba(0,0,0,.1);
 }
+/* ── Notification bubble: the mascot "speaks" gamification notifications ── */
+.mascot-notify-bubble {
+  position: fixed; top: 300px; right: 24px; z-index: 151;
+  display: flex; align-items: center; gap: 10px;
+  max-width: 270px; padding: 9px 13px;
+  background: rgba(6,9,16,.94); backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid rgba(0,225,255,.2);
+  border-radius: 14px 14px 4px 14px;
+  box-shadow: 0 10px 36px rgba(0,0,0,.5);
+  opacity: 0; transform: translateY(8px) scale(0.96);
+  transition: opacity .35s ease, transform .35s cubic-bezier(.16,1,.3,1);
+  pointer-events: auto; cursor: pointer;
+}
+.mascot-notify-bubble.show { opacity: 1; transform: translateY(0) scale(1); }
+.mascot-notify-icon {
+  flex-shrink: 0; width: 30px; height: 30px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; font-size: 13px;
+}
+.mascot-notify-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.mascot-notify-title {
+  font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 700;
+  letter-spacing: 1.5px; text-transform: uppercase;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mascot-notify-msg {
+  font-family: 'Inter', system-ui, sans-serif; font-size: 11px;
+  color: #c9d1d9; line-height: 1.35;
+  overflow: hidden; text-overflow: ellipsis;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+.light-mode .mascot-notify-bubble {
+  background: rgba(255,255,255,.96); box-shadow: 0 10px 36px rgba(0,0,0,.12);
+}
+.light-mode .mascot-notify-msg { color: #334155; }
+/* ── Unseen-count badge pinned to the floating mascot ── */
+.mascot-notify-badge {
+  position: absolute; top: 6px; right: 6px; z-index: 5;
+  min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box;
+  display: none; align-items: center; justify-content: center;
+  font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 700;
+  color: #06121b; background: #00e1ff; border-radius: 999px;
+  box-shadow: 0 0 10px rgba(0,225,255,.6); pointer-events: none;
+}
+.mascot-notify-badge.show { display: flex; animation: mascotBadgePop .3s ease-out; }
+@keyframes mascotBadgePop { from { transform: scale(0); } 60% { transform: scale(1.25); } to { transform: scale(1); } }
+@media(max-width:600px) {
+  .mascot-notify-bubble { top: 208px; right: 12px; max-width: calc(100vw - 24px); }
+}
 .mascot-drag-active { cursor: grabbing !important; transition: none !important; }
 .mascot-trail-dot {
   position: fixed; width: 6px; height: 6px; border-radius: 50%;
@@ -3113,6 +3164,126 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel { display: none !import
   function hideAutoBubble() {
     if (autoBubbleEl) autoBubbleEl.classList.remove('show');
   }
+
+  // ══════════════════════════════════════════════════════
+  // NOTIFICATIONS — routed through the mascot
+  // The mascot is the notification channel: it pulses for attention and
+  // "speaks" the notification in a bubble *below* itself, so a notification
+  // can never cover the character. gamification._notify() calls this via the
+  // window.bookMascot bridge; when the mascot isn't on-screen it falls back to
+  // the legacy toast stack instead.
+  // ══════════════════════════════════════════════════════
+  var notifyBubbleEl = null, notifyBadgeEl = null, notifyHideTimer = null;
+  var notifyQueue = [], notifyActive = false, notifyUnseen = 0;
+
+  function mascotAvailable() {
+    if (!floatEl) return false;
+    if (floatEl.classList.contains('hidden')) return false;
+    if (document.body.classList.contains('zen-mode')) return false;
+    var cs = getComputedStyle(floatEl);
+    if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+    if (parseFloat(cs.opacity || '1') < 0.15) return false;
+    return true;
+  }
+
+  function ensureNotifyBadge() {
+    if (!floatEl) return null;
+    if (notifyBadgeEl && notifyBadgeEl.parentNode === floatEl) return notifyBadgeEl;
+    notifyBadgeEl = document.createElement('span');
+    notifyBadgeEl.className = 'mascot-notify-badge';
+    floatEl.appendChild(notifyBadgeEl);
+    return notifyBadgeEl;
+  }
+
+  function bumpNotifyBadge() {
+    notifyUnseen++;
+    var b = ensureNotifyBadge();
+    if (!b) return;
+    b.textContent = notifyUnseen > 9 ? '9+' : String(notifyUnseen);
+    b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
+  }
+
+  function clearNotifyBadge() {
+    notifyUnseen = 0;
+    if (notifyBadgeEl) notifyBadgeEl.classList.remove('show');
+  }
+
+  function enqueueNotify(t) {
+    if (!t) return;
+    notifyQueue.push(t);
+    if (notifyQueue.length > 3) notifyQueue.shift();
+    bumpNotifyBadge();
+    // Attention pulse on the mascot itself (reuses the mood-flash + excited
+    // reaction + emissive glow that already exist).
+    if (floatEl) {
+      floatEl.classList.remove('mascot-mood-flash');
+      void floatEl.offsetWidth;
+      floatEl.classList.add('mascot-mood-flash');
+    }
+    try { queueReaction('excited'); } catch (e) {}
+    if (animUniforms && animUniforms.uEmissionPulse) animUniforms.uEmissionPulse.value = 1.0;
+    if (!notifyActive) processNotifyQueue();
+  }
+
+  function processNotifyQueue() {
+    if (!notifyQueue.length) { notifyActive = false; return; }
+    notifyActive = true;
+    // While the chat panel is open it occupies the bubble's area — keep the
+    // pulse + badge but defer the bubble until the panel closes.
+    if (isOpen) { setTimeout(processNotifyQueue, 500); return; }
+    var t = notifyQueue.shift();
+    var dur = t.big ? 4200 : (t.subtle ? 2200 : 3000);
+    showNotifyBubble(t);
+    clearTimeout(notifyHideTimer);
+    notifyHideTimer = setTimeout(function() {
+      hideNotifyBubble();
+      setTimeout(processNotifyQueue, 380); // let the exit transition finish first
+    }, dur);
+  }
+
+  function showNotifyBubble(t) {
+    hideAutoBubble();          // don't let a casual idle tip fight the notification
+    suppressAutoBehavior(6);
+    if (!notifyBubbleEl) {
+      notifyBubbleEl = document.createElement('div');
+      notifyBubbleEl.className = 'mascot-notify-bubble';
+      notifyBubbleEl.addEventListener('click', function() {
+        hideNotifyBubble();
+        clearNotifyBadge();
+        openPanel();
+      });
+      document.body.appendChild(notifyBubbleEl);
+    }
+    var color = t.color || '#4ade80';
+    var icon = t.icon || 'fa-star';
+    // Accent styling follows the existing toast pattern (hex + 8-digit alpha).
+    notifyBubbleEl.style.borderColor = color + '55';
+    notifyBubbleEl.style.boxShadow = '0 10px 36px rgba(0,0,0,.5), 0 0 22px ' + color + '33';
+    notifyBubbleEl.innerHTML =
+      '<span class="mascot-notify-icon" style="color:' + color + ';background:' + color + '1f;border:1px solid ' + color + '66;">' +
+        '<i class="fa-solid ' + esc(icon) + '"></i>' +
+      '</span>' +
+      '<span class="mascot-notify-text">' +
+        (t.title ? '<span class="mascot-notify-title" style="color:' + color + ';">' + esc(t.title) + '</span>' : '') +
+        (t.message ? '<span class="mascot-notify-msg">' + esc(t.message) + '</span>' : '') +
+      '</span>';
+    notifyBubbleEl.classList.remove('show');
+    void notifyBubbleEl.offsetWidth;
+    notifyBubbleEl.classList.add('show');
+    try { playSound('mood'); } catch (e) {}
+  }
+
+  function hideNotifyBubble() {
+    if (notifyBubbleEl) notifyBubbleEl.classList.remove('show');
+  }
+
+  // Bridge consumed by gamification._notify(). Defined as a function declaration
+  // (hoisted), so the API is live as soon as the module finishes initializing.
+  window.bookMascot = {
+    isAvailable: mascotAvailable,
+    notify: enqueueNotify,
+    clearBadge: clearNotifyBadge
+  };
 
   function getTimeGreeting() {
     var h = new Date().getHours();
@@ -3932,6 +4103,7 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel { display: none !import
     }
     document.removeEventListener('moodchange', onMoodChange);
     window.removeEventListener('AmrOS:XPChanged', onXPChanged);
+    if (window.bookMascot) window.bookMascot = null;
     window.removeEventListener('resize', onResize);
     document.removeEventListener('mousemove', onGlobalMouseMove);
     document.removeEventListener('touchmove', onGlobalTouchMove);
