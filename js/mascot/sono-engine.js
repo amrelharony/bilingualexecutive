@@ -82,7 +82,8 @@
 
   // ── One-shot voices ──────────────────────────────────────────────
 
-  // Glassy bell: fundamental sine + a quiet 2× partial, fast attack, exp decay.
+  // Soft chime: a pure sine that rings out with a linear attack + exponential
+  // decay — the same envelope/timbre the page sonification (audio-engine.js) uses.
   function chime(freq, duration, gain, pan) {
     var c = ensureCtx(); if (!c) return;
     try {
@@ -90,18 +91,15 @@
       var now = c.currentTime;
       var out = makePanner(pan);
       var env = c.createGain();
-      env.gain.setValueAtTime(0.0001, now);
-      env.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), now + 0.006);
+      env.gain.setValueAtTime(0, now);
+      env.gain.linearRampToValueAtTime(Math.max(0.0002, gain), now + 0.008);
       env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
       env.connect(out);
-      [[freq, 1], [freq * 2, 0.35]].forEach(function (p) {
-        var o = c.createOscillator();
-        o.type = 'sine';
-        o.frequency.setValueAtTime(p[0], now);
-        var g = c.createGain(); g.gain.value = p[1];
-        o.connect(g); g.connect(env);
-        o.start(now); o.stop(now + duration + 0.05);
-      });
+      var o = c.createOscillator();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(freq, now);
+      o.connect(env);
+      o.start(now); o.stop(now + duration + 0.05);
       cleanup(out, now + duration + 0.1);
     } catch (_) {}
   }
@@ -113,11 +111,11 @@
     try {
       duration = duration || 0.1; gain = gain == null ? 0.02 : gain;
       var now = c.currentTime;
-      var attack = Math.min(0.012, duration * 0.3);
+      var attack = Math.min(0.01, duration * 0.3);
       var out = makePanner(pan);
       var env = c.createGain();
-      env.gain.setValueAtTime(0.0001, now);
-      env.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), now + attack);
+      env.gain.setValueAtTime(0, now);
+      env.gain.linearRampToValueAtTime(Math.max(0.0002, gain), now + attack);
       env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
       env.connect(out);
       var o = c.createOscillator();
@@ -137,8 +135,8 @@
       var now = c.currentTime;
       var out = makePanner(0);
       var env = c.createGain();
-      env.gain.setValueAtTime(0.0001, now);
-      env.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), now + Math.min(0.02, duration * 0.3));
+      env.gain.setValueAtTime(0, now);
+      env.gain.linearRampToValueAtTime(Math.max(0.0002, gain), now + Math.min(0.012, duration * 0.3));
       env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
       env.connect(out);
       var o = c.createOscillator();
@@ -151,7 +149,7 @@
     } catch (_) {}
   }
 
-  // Bell timbre that also glides its pitch — used for mood/spin flourishes.
+  // A chime that also glides its pitch — used for mood/spin flourishes.
   function chimeSweep(f0, f1, duration, gain, pan) {
     var c = ensureCtx(); if (!c) return;
     try {
@@ -159,19 +157,16 @@
       var now = c.currentTime;
       var out = makePanner(pan);
       var env = c.createGain();
-      env.gain.setValueAtTime(0.0001, now);
-      env.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), now + 0.008);
+      env.gain.setValueAtTime(0, now);
+      env.gain.linearRampToValueAtTime(Math.max(0.0002, gain), now + 0.008);
       env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
       env.connect(out);
-      [[1, 1], [2, 0.3]].forEach(function (h) {
-        var o = c.createOscillator();
-        o.type = 'sine';
-        o.frequency.setValueAtTime(Math.max(1, f0 * h[0]), now);
-        o.frequency.exponentialRampToValueAtTime(Math.max(1, f1 * h[0]), now + duration);
-        var g = c.createGain(); g.gain.value = h[1];
-        o.connect(g); g.connect(env);
-        o.start(now); o.stop(now + duration + 0.05);
-      });
+      var o = c.createOscillator();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(Math.max(1, f0), now);
+      o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), now + duration);
+      o.connect(env);
+      o.start(now); o.stop(now + duration + 0.05);
       cleanup(out, now + duration + 0.1);
     } catch (_) {}
   }
