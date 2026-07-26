@@ -4146,7 +4146,7 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel, body.zen-mode .mascot-
     loadThreeExtensions().then(function() {
       initScene(floatEl);
       // Bump ?v= whenever Assets/mascot.glb changes — it's cached immutably for 1 year (see vercel.json)
-      return loadGLB('assets/mascot.glb?v=1', function(pct) {
+      return loadGLB('assets/mascot.glb?v=2', function(pct) {
         // Loading progress available if needed
       });
     }).then(function(gltf) {
