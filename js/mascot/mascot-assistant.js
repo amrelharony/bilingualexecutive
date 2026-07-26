@@ -2433,7 +2433,7 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel, body.zen-mode .mascot-
     floatEl.className = 'mascot-float';
     floatEl.setAttribute('aria-label', 'Mascot assistant — click to chat');
     floatEl.setAttribute('title', 'Click to chat about The Bilingual Executive');
-    floatEl.innerHTML = '<span class="mascot-float-label">ASK THE BOOK</span>';
+    floatEl.innerHTML = '<span class="mascot-float-label">ASK ELHARONYCLAW</span>';
     floatEl.addEventListener('click', onMascotClick);
     document.body.appendChild(floatEl);
 
@@ -4170,11 +4170,11 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel, body.zen-mode .mascot-
     }).catch(function(err) {
       console.warn('[Mascot] Load failed:', err);
       // Fallback: show emoji placeholder
-      floatEl.innerHTML = '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:48px;opacity:.6;">\ud83e\udd16</div><span class="mascot-float-label">ASK THE BOOK</span>';
+      floatEl.innerHTML = '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:48px;opacity:.6;">\ud83e\udd16</div><span class="mascot-float-label">ASK ELHARONYCLAW</span>';
     });
   } else {
     // Reduced motion: emoji-only
-    floatEl.innerHTML = '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:48px;opacity:.6;">\ud83e\udd16</div><span class="mascot-float-label">ASK THE BOOK</span>';
+    floatEl.innerHTML = '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:48px;opacity:.6;">\ud83e\udd16</div><span class="mascot-float-label">ASK ELHARONYCLAW</span>';
   }
 
   console.log('%c\ud83e\udd16 Mascot Assistant Loaded (Ultra Advanced: Physics + Emotions + Autonomy + Interactions)', 'background:#00e1ff;color:#000;padding:2px 5px;border-radius:3px;');
