@@ -36,7 +36,11 @@
   filter: drop-shadow(0 8px 24px rgba(0,225,255,.18)) drop-shadow(0 20px 40px rgba(0,0,0,.25));
 }
 .mascot-float-label {
-  position: absolute; bottom: -4px; left: 50%; transform: translateX(-50%);
+  /* The auto-fit (see initScene) lands the model in the middle of the 280px box
+     with its feet at ~194px, so the old bottom:-4px stranded the label ~90px
+     below them. 62px tucks it just under the feet, keeping ~8px clearance even
+     at the lowest frame of any animation combined with a full downward bob. */
+  position: absolute; bottom: 62px; left: 50%; transform: translateX(-50%);
   font-family: 'JetBrains Mono', monospace; font-size: 7px;
   letter-spacing: 1.5px; text-transform: uppercase;
   color: rgba(0,225,255,.45); text-shadow: 0 0 8px rgba(0,225,255,.2);
@@ -299,6 +303,9 @@
 /* ── Mobile ── */
 @media(max-width:600px) {
   .mascot-float { width: 100px; height: 180px; top: 16px; right: 8px; }
+  /* Shorter box re-frames the model (feet land at ~124px, not ~194px), so the
+     label needs its own offset or it sits on the legs. */
+  .mascot-float-label { bottom: 35px; }
   .mascot-panel {
     position: fixed; top: 0; bottom: 0; right: 0; left: 0;
     width: 100vw; height: 100vh; height: 100dvh;
