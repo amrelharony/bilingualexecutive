@@ -4152,7 +4152,9 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel, body.zen-mode .mascot-
   if (!A.RM) {
     loadThreeExtensions().then(function() {
       initScene(floatEl);
-      // Bump ?v= whenever Assets/mascot.glb changes — it's cached immutably for 1 year (see vercel.json)
+      // The ?v= is load-bearing: vercel.json serves this immutably for 1 year, but
+      // only when the query is present. Bump it whenever assets/mascot.glb changes
+      // or returning visitors keep the old file for a year.
       return loadGLB('assets/mascot.glb?v=2', function(pct) {
         // Loading progress available if needed
       });
