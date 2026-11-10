@@ -1,0 +1,1301 @@
+﻿id,pack,pack_name,caption,franco,meaning_en,shot,filename
+S101,P05,Classic Cinema,سيداتي آنساتي سادتي,Sayedaty anesaty sadaty,"Ladies and gentlemen, big announcement",H,s101-sayedaty-anesaty-sadaty
+S102,P05,Classic Cinema,يا جرسون!,Ya garsoon!,"Calling for service, pasha style",H,s102-ya-garsoon
+S103,P05,Classic Cinema,أفندم؟,Afandem?,Pardon? Come again?,F,s103-afandem
+S104,P05,Classic Cinema,جاي من البلد,Gay men el balad,"New in town, wide-eyed",B,s104-gay-men-el-balad
+S105,P05,Classic Cinema,يا جميل!,Ya gameel!,Serenading someone lovely,H,s105-ya-gameel
+S106,P05,Classic Cinema,مش هتفلت مني,Mesh hateflat menny,You won't get away from me,F,s106-mesh-hateflat-menny
+S107,P05,Classic Cinema,حرام عليكم!,7aram 3aleiko!,Have mercy! Pure melodrama,B,s107-7aram-3aleiko
+S108,P05,Classic Cinema,القضية اتحلت,El 2adeya et7alet,Case solved,H,s108-el-2adeya-et7alet
+S109,P05,Classic Cinema,هستناك,Hastannak,I'll wait for you,B,s109-hastannak
+S110,P05,Classic Cinema,حكمت المحكمة,7akamet el ma7kama,The verdict is in,H,s110-7akamet-el-ma7kama
+S111,P05,Classic Cinema,الدنيا حلوة,El donya 7elwa,Life is beautiful,B,s111-el-donya-7elwa
+S112,P05,Classic Cinema,سعادة البيه وصل,Sa3adet el beih wesel,His Excellency has arrived,B,s112-sa3adet-el-beih-wesel
+S113,P05,Classic Cinema,ألو.. مين معايا؟,Alo.. meen ma3aya?,Hello? Who's this?,F,s113-alo-meen-ma3aya
+S114,P05,Classic Cinema,من أول نظرة,Men awel nazra,Love at first sight,F,s114-men-awel-nazra
+S115,P05,Classic Cinema,أنا مش حرامي,Ana mesh 7aramy,I didn't do it!,H,s115-ana-mesh-7aramy
+S116,P05,Classic Cinema,أكشن!,Action!,"Let's go, cameras rolling",B,s116-action
+S117,P05,Classic Cinema,استراحة,Estera7a,"Intermission, back soon",H,s117-estera7a
+S118,P05,Classic Cinema,النهاية,El nehaya,"The end, conversation over",B,s118-el-nehaya
+S119,P05,Classic Cinema,أنا راجل على قد حالي,Ana ragel 3ala 2ad 7aly,I'm just a simple man,H,s119-ana-ragel-3ala-2ad-7aly
+S120,P05,Classic Cinema,يا هانم!,Ya hanem!,"Gallant greeting, my lady",H,s120-ya-hanem
+S121,P05,Classic Cinema,ابن الذوات,Ebn el zawat,Posh rich-kid energy,H,s121-ebn-el-zawat
+S122,P05,Classic Cinema,فين الورث؟,Fein el wers?,Where's my inheritance?,H,s122-fein-el-wers
+S123,P05,Classic Cinema,دوس يا أسطى!,Dous ya osta!,"Step on it, driver!",H,s123-dous-ya-osta
+S124,P05,Classic Cinema,الحب عذاب,El 7ob 3azab,Lovesick drama,F,s124-el-7ob-3azab
+S125,P05,Classic Cinema,عايز إيه من بنتي؟,3ayez eh men benty?,"Protective dad, state your intentions",F,s125-3ayez-eh-men-benty
+S126,P06,Hara Characters,حاضر يا بيه,7ader ya beih,"Right away, sir",H,s126-7ader-ya-beih
+S127,P06,Hara Characters,مين طالع؟,Meen tale3?,Who's coming up?,F,s127-meen-tale3
+S128,P06,Hara Characters,كلمتي ما تنزلش الأرض,Kelmety ma tenzalsh el ard,My word is final,H,s128-kelmety-ma-tenzalsh-el-ard
+S129,P06,Hara Characters,الفول سخن,El fool sokhn,Breakfast is ready,B,s129-el-fool-sokhn
+S130,P06,Hara Characters,نعيماً,Na3eeman,"Fresh haircut, looking sharp",H,s130-na3eeman
+S131,P06,Hara Characters,على الزيرو؟,3ala el zero?,Buzz it all off?,F,s131-3ala-el-zero
+S132,P06,Hara Characters,على سنجة عشرة,3ala sengha 3ashara,Dressed to perfection,H,s132-3ala-sengha-3ashara
+S133,P06,Hara Characters,اكتبها على النوتة,Ekteb-ha 3ala el nota,Put it on my tab,H,s133-ekteb-ha-3ala-el-nota
+S134,P06,Hara Characters,مفيش فكة,Mafeesh fakka,"No change, take a candy",H,s134-mafeesh-fakka
+S135,P06,Hara Characters,قالولي إن…,2aloly en…,Gossip incoming,F,s135-2aloly-en
+S136,P06,Hara Characters,مين اللي جه عندهم؟,Meen elly ga 3andohom?,Who visited the neighbors?,F,s136-meen-elly-ga-3andohom
+S137,P06,Hara Characters,الشارع نضف,El share3 nedef,All cleaned up,B,s137-el-share3-nedef
+S138,P06,Hara Characters,رجّع رجّع,Rage3 rage3,"Back up, back up, stop!",B,s138-rage3-rage3
+S139,P06,Hara Characters,روبابيكيا,Robabikya,Out with the old junk,B,s139-robabikya
+S140,P06,Hara Characters,الحارة في حمايتي,El 7ara fi 7emayty,The neighborhood's in safe hands,B,s140-el-7ara-fi-7emayty
+S141,P06,Hara Characters,تعالى اشرب شاي,Ta3ala eshrab shay,"Come have tea, stay a while",H,s141-ta3ala-eshrab-shay
+S142,P06,Hara Characters,على مقاسك,3ala ma2asak,Made just for you,H,s142-3ala-ma2asak
+S143,P06,Hara Characters,العيش وصل,El 3eish wesel,Delivery's here,B,s143-el-3eish-wesel
+S144,P06,Hara Characters,خمس دقايق وتخلص,Khamas da2aye2 w tekhlas,"Five minutes, tops (it won't be)",H,s144-khamas-da2aye2-w-tekhlas
+S145,P06,Hara Characters,اتفضل يا أستاذ,Etfadal ya ostaz,"Please, come on in",H,s145-etfadal-ya-ostaz
+S146,P06,Hara Characters,مش أنا!,Mesh ana!,Wasn't me!,B,s146-mesh-ana
+S147,P06,Hara Characters,عندكم شوية سكر؟,3andoko shewayet sokkar?,Asking the neighbors a favor,F,s147-3andoko-shewayet-sokkar
+S148,P06,Hara Characters,اسمع مني,Esma3 menny,Take my advice,F,s148-esma3-menny
+S149,P06,Hara Characters,جواب ليك,Gawab leek,Got something for you,H,s149-gawab-leek
+S150,P06,Hara Characters,الخلطة السرية,El khalta el serreya,The secret recipe,H,s150-el-khalta-el-serreya
+S151,P07,Pharaonic Remix,يا فرعون مين فرعنك؟,Ya far3oon meen far3anak?,Who made you so bossy?,H,s151-ya-far3oon-meen-far3anak
+S152,P07,Pharaonic Remix,أوامر ملكية,Awamer malakeya,"Royal orders, do it now",H,s152-awamer-malakeya
+S153,P07,Pharaonic Remix,سجّلت عندي,Sagelt 3andy,"Noted, it's on record",H,s153-sagelt-3andy
+S154,P07,Pharaonic Remix,لسه صاحي,Lessa sa7y,Just woke up,F,s154-lessa-sa7y
+S155,P07,Pharaonic Remix,دقة قديمة,De2a 2adeema,So old-fashioned,F,s155-de2a-2adeema
+S156,P07,Pharaonic Remix,مستنيك من أيام الفراعنة,Mestanneek men ayam el fara3na,Been waiting forever,B,s156-mestanneek-men-ayam-el-fara3na
+S157,P07,Pharaonic Remix,هنسحب بهدوء,Hansa7ab b hedoo2,Quietly slipping away,B,s157-hansa7ab-b-hedoo2
+S158,P07,Pharaonic Remix,شغل تقيل,Shoghl te2eel,Heavy workload,B,s158-shoghl-te2eel
+S159,P07,Pharaonic Remix,طوبة طوبة,Tooba tooba,Brick by brick,H,s159-tooba-tooba
+S160,P07,Pharaonic Remix,النيل رايق,El Nil ray2,Calm Nile vibes,B,s160-el-nil-ray2
+S161,P07,Pharaonic Remix,محدش يكلمني,Ma7adesh yekallemny,Do not disturb,F,s161-ma7adesh-yekallemny
+S162,P07,Pharaonic Remix,عيشة الملوك,3eeshet el molook,Living like royalty,H,s162-3eeshet-el-molook
+S163,P07,Pharaonic Remix,أول محاسب في التاريخ,Awel mo7aseb fel tareekh,The first accountant ever,H,s163-awel-mo7aseb-fel-tareekh
+S164,P07,Pharaonic Remix,Legacy system,Legacy system,"Old system, still running",H,s164-legacy-system
+S165,P07,Pharaonic Remix,قطعة أثرية,2et3a asareya,I'm a vintage classic,F,s165-2et3a-asareya
+S166,P07,Pharaonic Remix,جاي على طول,Gay 3ala tool,Coming right away,B,s166-gay-3ala-tool
+S167,P07,Pharaonic Remix,بس بس,Bss bss,"Psst, here kitty",H,s167-bss-bss
+S168,P07,Pharaonic Remix,لعنة الفراعنة,La3net el fara3na,Cursed luck today,F,s168-la3net-el-fara3na
+S169,P07,Pharaonic Remix,لقيت الكنز,La2eet el kanz,Found the treasure,B,s169-la2eet-el-kanz
+S170,P07,Pharaonic Remix,فين مناخيري؟,Fein manakhiry?,Lost something obvious,F,s170-fein-manakhiry
+S171,P07,Pharaonic Remix,الهرم في إيدي,El haram fi 2eedy,Got it in the palm of my hand,B,s171-el-haram-fi-2eedy
+S172,P07,Pharaonic Remix,حضارة ٧٠٠٠ سنة,7adara 7000 sana,"7,000 years of class",H,s172-7adara-7000-sana
+S173,P07,Pharaonic Remix,جسمي مكسر,Gesmy mkasar,Everything aches,H,s173-gesmy-mkasar
+S174,P07,Pharaonic Remix,المشروع ده هيكسر الدنيا,El mashroo3 da hayaksar el donya,This project will be huge,H,s174-el-mashroo3-da-hayaksar-el-donya
+S175,P07,Pharaonic Remix,على القمة,3ala el 2emma,On top of the world,B,s175-3ala-el-2emma
+S176,P08,Street Life,وعندك!,W 3andak!,Coming right up!,H,s176-w-3andak
+S177,P08,Street Life,شيش بيش!,Sheesh beesh!,Lucky roll!,H,s177-sheesh-beesh
+S178,P08,Street Life,دورك,Dorak,Your turn,F,s178-dorak
+S179,P08,Street Life,دومينو!,Domino!,"Game over, I win",H,s179-domino
+S180,P08,Street Life,قصب ساقع,2asab sa23,Ice-cold cane juice,F,s180-2asab-sa23
+S181,P08,Street Life,على السكين يا بطيخ,3ala el sekkeen ya bateekh,"Guaranteed, try it first",B,s181-3ala-el-sekkeen-ya-bateekh
+S182,P08,Street Life,بطاطا سخنة,Batata sokhna,Hot sweet potato,B,s182-batata-sokhna
+S183,P08,Street Life,ترمس!,Termis!,Lupini snack time,H,s183-termis
+S184,P08,Street Life,رمسيس رمسيس!,Ramsees Ramsees!,"Calling the route, hop in",B,s184-ramsees-ramsees
+S185,P08,Street Life,على جنب يا أسطى,3ala ganb ya osta,"Drop me here, I'm out",H,s185-3ala-ganb-ya-osta
+S186,P08,Street Life,هو أنا هعدي إزاي؟,Howa ana ha3ady ezzay?,How am I supposed to cross?,B,s186-howa-ana-ha3ady-ezzay
+S187,P08,Street Life,عندك كارت شحن؟,3andak kart sha7n?,Got a top-up card?,H,s187-3andak-kart-sha7n
+S188,P08,Street Life,حاجة ساقعة؟,7aga sa23a?,Something cold?,F,s188-7aga-sa23a
+S189,P08,Street Life,كبدة وسجق,Kebda w sogo2,Street sandwich craving,H,s189-kebda-w-sogo2
+S190,P08,Street Life,بكام ده؟,Bkam da?,How much is this?,F,s190-bkam-da
+S191,P08,Street Life,أحلى قعدة,A7la 2a3da,Best hangout ever,H,s191-a7la-2a3da
+S192,P08,Street Life,مكانك محجوز,Makanak ma7gooz,Saved you a seat,H,s192-makanak-ma7gooz
+S193,P08,Street Life,عرقسوس!,3er2soos!,Ice-cold street drink,B,s193-3er2soos
+S194,P08,Street Life,الأتوبيس فاتني,El otobees fatny,Missed the bus,B,s194-el-otobees-fatny
+S195,P08,Street Life,حاسب!,7aseb!,Watch out!,F,s195-7aseb
+S196,P08,Street Life,ريحة البن,Re7et el bonn,That fresh coffee smell,F,s196-re7et-el-bonn
+S197,P08,Street Life,تلميع يا باشا؟,Talmee3 ya basha?,"Shoe shine, sir?",H,s197-talmee3-ya-basha
+S198,P08,Street Life,الكاوتش نام,El kawetsh nam,"Flat tire, stuck",B,s198-el-kawetsh-nam
+S199,P08,Street Life,دور طاولة؟,Dor tawla?,Up for a game?,H,s199-dor-tawla
+S200,P08,Street Life,كله بعشرة,Kollo b 3ashara,Everything's a bargain,H,s200-kollo-b-3ashara
+S201,P09,Music & Tarab,يا ليل يا عين,Ya leil ya 3ein,Singing my heart out,H,s201-ya-leil-ya-3ein
+S202,P09,Music & Tarab,يا عيني!,Ya 3eeny!,"Ooh, so beautiful",F,s202-ya-3eeny
+S203,P09,Music & Tarab,اتسلطنت,Etsaltant,Lost in the music,H,s203-etsaltant
+S204,P09,Music & Tarab,تاني تاني!,Tany tany!,Encore! One more time,B,s204-tany-tany
+S205,P09,Music & Tarab,وتر حساس,Watar 7assas,You touched a nerve,H,s205-watar-7assas
+S206,P09,Music & Tarab,دُم تك تك,Dom tak tak,Feel the beat,H,s206-dom-tak-tak
+S207,P09,Music & Tarab,ولّعها!,Walla3ha!,Light up the party,B,s207-walla3ha
+S208,P09,Music & Tarab,إيه الحركات دي؟,Eh el 7arakat di?,Nice moves!,B,s208-eh-el-7arakat-di
+S209,P09,Music & Tarab,سلام مربع,Salam mrab3a,Huge shout-out,H,s209-salam-mrab3a
+S210,P09,Music & Tarab,نقطة!,No2ta!,Showering the singer with tips,H,s210-no2ta
+S211,P09,Music & Tarab,صوتي حلو؟,Sooty 7elw?,Rate my singing,H,s211-sooty-7elw
+S212,P09,Music & Tarab,نشاز,Nashaz,"Off-key, ouch",F,s212-nashaz
+S213,P09,Music & Tarab,سيبوني أرقص,Seboony ar2os,Let me dance,B,s213-seboony-ar2os
+S214,P09,Music & Tarab,مزاجي عالي,Mazagy 3aly,In a great mood,F,s214-mazagy-3aly
+S215,P09,Music & Tarab,رجّع الشريط,Rage3 el shereet,"Rewind, say that again",H,s215-rage3-el-shereet
+S216,P09,Music & Tarab,معايا!,Ma3aya!,Sing along with me!,H,s216-ma3aya
+S217,P09,Music & Tarab,علّي الصوت,3alli el soot,Turn it up!,B,s217-3alli-el-soot
+S218,P09,Music & Tarab,وطّي الصوت,Watty el soot,Turn it down!,F,s218-watty-el-soot
+S219,P09,Music & Tarab,قلّبت عليا المواجع,2allebt 3alaya el mawage3,That brought back the feels,F,s219-2allebt-3alaya-el-mawage3
+S220,P09,Music & Tarab,سقفة!,Sa2fa!,Round of applause!,H,s220-sa2fa
+S221,P09,Music & Tarab,الدنيا بتلف بيا,El donya betleff beya,My head is spinning,B,s221-el-donya-betleff-beya
+S222,P09,Music & Tarab,دي أغنيتي!,Di oghneyty!,That's my song!,B,s222-di-oghneyty
+S223,P09,Music & Tarab,الحفلة الليلة,El 7afla el leila,Party's tonight,H,s223-el-7afla-el-leila
+S224,P09,Music & Tarab,الأغنية لازقة في دماغي,El oghneya laz2a fi demaghy,Song stuck in my head,F,s224-el-oghneya-laz2a-fi-demaghy
+S225,P09,Music & Tarab,بدندن,Badandin,Humming along,H,s225-badandin
+S226,P10,Idioms Illustrated,دمه خفيف,Damo khafeef,Such a funny person,H,s226-damo-khafeef
+S227,P10,Idioms Illustrated,دمه تقيل,Damo te2eel,"Annoying, not funny",B,s227-damo-te2eel
+S228,P10,Idioms Illustrated,قلبه أبيض,2albo abyad,"Pure-hearted, holds no grudges",H,s228-2albo-abyad
+S229,P10,Idioms Illustrated,قلبه حجر,2albo 7agar,"Heartless, cold",H,s229-2albo-7agar
+S230,P10,Idioms Illustrated,إيده مخرومة,Eido makhrooma,Spends money like water,H,s230-eido-makhrooma
+S231,P10,Idioms Illustrated,عينه فارغة,3eino fargha,Never satisfied,F,s231-3eino-fargha
+S232,P10,Idioms Illustrated,على عيني وراسي,3ala 3eeny w rasy,"With pleasure, anything for you",H,s232-3ala-3eeny-w-rasy
+S233,P10,Idioms Illustrated,لسانه طويل,Lesano taweel,"Mouthy, always talking back",F,s233-lesano-taweel
+S234,P10,Idioms Illustrated,نفسه طويل,Nafaso taweel,"Patient, never gives up",H,s234-nafaso-taweel
+S235,P10,Idioms Illustrated,دماغه ناشفة,Demagho nashfa,Stubborn as a rock,F,s235-demagho-nashfa
+S236,P10,Idioms Illustrated,ودن من طين وودن من عجين,Weden men teen w weden men 3ageen,Not listening at all,F,s236-weden-men-teen-w-weden-men-3ageen
+S237,P10,Idioms Illustrated,إيده تتلف في حرير,Eedo tetlaf fi 7areer,Seriously skilled hands,H,s237-eedo-tetlaf-fi-7areer
+S238,P10,Idioms Illustrated,حط في بطنك بطيخة صيفي,7ott fi batnak bateekha seify,"Relax, don't worry",B,s238-7ott-fi-batnak-bateekha-seify
+S239,P10,Idioms Illustrated,امشي جنب الحيط,Emshy ganb el 7eit,Stay out of trouble,B,s239-emshy-ganb-el-7eit
+S240,P10,Idioms Illustrated,شايل هم الدنيا,Shayel ham el donya,Carrying the world's worries,B,s240-shayel-ham-el-donya
+S241,P10,Idioms Illustrated,عامل من الحبة قبة,3amel men el 7abba 2obba,Making a big deal of nothing,H,s241-3amel-men-el-7abba-2obba
+S242,P10,Idioms Illustrated,طاير من الفرحة,Tayer men el far7a,Over the moon,B,s242-tayer-men-el-far7a
+S243,P10,Idioms Illustrated,شربت المقلب,Shrebt el ma2lab,Got totally pranked,F,s243-shrebt-el-ma2lab
+S244,P10,Idioms Illustrated,شفت النجوم في عز الضهر,Shoft el negoom fi 3ezz el dohr,It was a rough one,F,s244-shoft-el-negoom-fi-3ezz-el-dohr
+S245,P10,Idioms Illustrated,أكل الجو,Akal el gaw,Stole the show,H,s245-akal-el-gaw
+S246,P10,Idioms Illustrated,ركبي سابت,Rokaby sabet,My knees gave out,B,s246-rokaby-sabet
+S247,P10,Idioms Illustrated,مش فاضي أهرش,Mesh fady ahrosh,Too busy to even scratch,H,s247-mesh-fady-ahrosh
+S248,P10,Idioms Illustrated,قاعد على نار,2a3ed 3ala nar,Anxiously waiting,B,s248-2a3ed-3ala-nar
+S249,P10,Idioms Illustrated,بيلعب بالبيضة والحجر,Beyel3ab bel beida wel 7agar,A smooth operator,H,s249-beyel3ab-bel-beida-wel-7agar
+S250,P10,Idioms Illustrated,ملفوف في ورق سوليفان,Malfoof fi wara2 solofan,"Flawless, a perfect catch",B,s250-malfoof-fi-wara2-solofan
+S251,P11,Cairo Places,القاهرة مبتنامش,El Qahera mabtenamsh,Cairo never sleeps,F,s251-el-qahera-mabtenamsh
+S252,P11,Cairo Places,ليك سعر خاص,Leek se3r khas,"Special price, just for you",H,s252-leek-se3r-khas
+S253,P11,Cairo Places,هدية من الخان,Hedeya men el khan,Got you a souvenir,H,s253-hedeya-men-el-khan
+S254,P11,Cairo Places,شايف القاهرة كلها,Shayef el Qahera kollaha,Seeing the big picture,B,s254-shayef-el-qahera-kollaha
+S255,P11,Cairo Places,نتمشى على الكورنيش؟,Netmasha 3ala el korneesh?,Walk by the Nile?,B,s255-netmasha-3ala-el-korneesh
+S256,P11,Cairo Places,دُرة مشوي,Dora mashwy,Grilled corn by the river,F,s256-dora-mashwy
+S257,P11,Cairo Places,ليلة في النيل,Leila fel Nil,Night out on the Nile,B,s257-leila-fel-nil
+S258,P11,Cairo Places,نشم هوا,Neshem hawa,Let's get some fresh air,B,s258-neshem-hawa
+S259,P11,Cairo Places,منظر يجنن,Manzar yegannen,What a view,H,s259-manzar-yegannen
+S260,P11,Cairo Places,نتقابل وسط البلد,Net2abel west el balad,Meet me downtown,H,s260-net2abel-west-el-balad
+S261,P11,Cairo Places,ويك إند في الزمالك,Weekend fel Zamalek,Leafy weekend vibes,H,s261-weekend-fel-zamalek
+S262,P11,Cairo Places,الخضرة تفتح النفس,El khodra tefta7 el nefs,Greenery lifts the mood,B,s262-el-khodra-tefta7-el-nefs
+S263,P11,Cairo Places,تهت في الحواري,Toht fel 7awary,Lost in the alleys,B,s263-toht-fel-7awary
+S264,P11,Cairo Places,ريحة زمان,Re7et zaman,Pure nostalgia,F,s264-re7et-zaman
+S265,P11,Cairo Places,رايح الأوبرا,Raye7 el obera,Off to a cultured night,H,s265-raye7-el-obera
+S266,P11,Cairo Places,القصر ده مسكون؟,El 2asr da maskoon?,Is this place haunted?,F,s266-el-2asr-da-maskoon
+S267,P11,Cairo Places,فيو على النيل,View 3ala el Nil,Nile-view brag,H,s267-view-3ala-el-nil
+S268,P11,Cairo Places,لقيت كتاب نادر,La2eet ketab nader,Found a rare gem,H,s268-la2eet-ketab-nader
+S269,P11,Cairo Places,سايح في بلدي,Saye7 fi baladi,Tourist in my own city,H,s269-saye7-fi-baladi
+S270,P11,Cairo Places,سهرة في المعز,Sahra fel Mo3ez,Evening in old Cairo,B,s270-sahra-fel-mo3ez
+S271,P11,Cairo Places,مستني السمكة,Mestanny el samaka,Waiting for a bite,H,s271-mestanny-el-samaka
+S272,P11,Cairo Places,قعدة السطوح,2a3det el sotoo7,Rooftop chill session,B,s272-2a3det-el-sotoo7
+S273,P11,Cairo Places,نركب حنطور؟,Nerkab 7antoor?,"Carriage ride, anyone?",B,s273-nerkab-7antoor
+S274,P11,Cairo Places,من ورا المشربية,Men wara el mashrabeya,Watching from the sidelines,F,s274-men-wara-el-mashrabeya
+S275,P11,Cairo Places,القاهرة وحشتني,El Qahera wa7ashetny,Missing Cairo,H,s275-el-qahera-wa7ashetny
+S276,P12,Folklore & Superstitions,عين الحسود فيها عود,3ein el 7asood feeha 3ood,"Envy, bounce right off!",H,s276-3ein-el-7asood-feeha-3ood
+S277,P12,Folklore & Superstitions,اتحسدت,Et7asadt,Someone jinxed me,F,s277-et7asadt
+S278,P12,Folklore & Superstitions,شايف في فنجانك سفر,Shayef fi fengalak safar,I see travel in your future,F,s278-shayef-fi-fengalak-safar
+S279,P12,Folklore & Superstitions,دلق القهوة خير,Dal2 el 2ahwa kheir,Spilled coffee? Good luck!,H,s279-dal2-el-2ahwa-kheir
+S280,P12,Folklore & Superstitions,رشّوا ملح,Rosho mal7,"Sprinkle some salt, quick",H,s280-rosho-mal7
+S281,P12,Folklore & Superstitions,محتاج أتبخر,Me7tag atbakhar,I need a good-luck cleanse,H,s281-me7tag-atbakhar
+S282,P12,Folklore & Superstitions,امسك الخشب,Emsek el khashab,Knock on wood,H,s282-emsek-el-khashab
+S283,P12,Folklore & Superstitions,أبو رجل مسلوخة جاي!,Abu regl maslookha gay!,The boogeyman's coming!,B,s283-abu-regl-maslookha-gay
+S284,P12,Folklore & Superstitions,أمنا الغولة,Omena el ghoula,Here comes the monster,B,s284-omena-el-ghoula
+S285,P12,Folklore & Superstitions,النداهة ندهتني,El nadaha nadahetny,Something's calling me away,B,s285-el-nadaha-nadahetny
+S286,P12,Folklore & Superstitions,شبيك لبيك,Shobbeik lobbeik,Your wish is my command,H,s286-shobbeik-lobbeik
+S287,P12,Folklore & Superstitions,اعدل الشبشب,E3dal el shebsheb,Flip that slipper back!,B,s287-e3dal-el-shebsheb
+S288,P12,Folklore & Superstitions,إيدي بتاكلني,Eedy bet akolny,"Itchy palm, money's coming",F,s288-eedy-bet-akolny
+S289,P12,Folklore & Superstitions,حد بيجيب في سيرتي,7add beygeeb fi seerty,Someone's talking about me,F,s289-7add-beygeeb-fi-seerty
+S290,P12,Folklore & Superstitions,قطة سودة!,2otta sooda!,Bad-luck alert,B,s290-2otta-sooda
+S291,P12,Folklore & Superstitions,برجلك اليمين,Be reglak el yemeen,Off to a good start,B,s291-be-reglak-el-yemeen
+S292,P12,Folklore & Superstitions,ده فال خير,Da fal kheir,That's a good sign,F,s292-da-fal-kheir
+S293,P12,Folklore & Superstitions,اسمع كلام أمك,Esma3 kalam ommak,Listen to your mother,H,s293-esma3-kalam-ommak
+S294,P12,Folklore & Superstitions,يا شمس يا شموسة,Ya shams ya shamoosa,Childhood tooth-toss ritual,B,s294-ya-shams-ya-shamoosa
+S295,P12,Folklore & Superstitions,هدلق وراك مية,Hadla2 warak maya,"Safe travels, come back soon",B,s295-hadla2-warak-maya
+S296,P12,Folklore & Superstitions,ما تقصش ضوافرك بالليل,Ma t2osesh dawafrak bel leil,Grandma's night-time rules,H,s296-ma-t2osesh-dawafrak-bel-leil
+S297,P12,Folklore & Superstitions,علقلها خرزة زرقا,3alla2laha kharaza zar2a,"So nice, protect it",H,s297-3alla2laha-kharaza-zar2a
+S298,P12,Folklore & Superstitions,بخ!,Bakh!,Boo! Gotcha,B,s298-bakh
+S299,P12,Folklore & Superstitions,اتمنى أمنية,Etmanna omneya,Make a wish,F,s299-etmanna-omneya
+S300,P12,Folklore & Superstitions,العصفورة قالتلي,El 3asfoura 2aletly,A little bird told me,F,s300-el-3asfoura-2aletly
+S301,P13,Morning Routine,صباح النشاط,Saba7 el nashat,"Rise and shine, full energy",H,s301-saba7-el-nashat
+S302,P13,Morning Routine,المنبه رن,El monabeh ran,The alarm is ringing,F,s302-el-monabeh-ran
+S303,P13,Morning Routine,سنوز للمرة العاشرة,Snooze lel marra el 3ashra,Hitting snooze for the tenth time,H,s303-snooze-lel-marra-el-3ashra
+S304,P13,Morning Routine,خمس منبهات ومصحيتش,Khamas monabehat w mas7eetsh,"Five alarms, still asleep",B,s304-khamas-monabehat-w-mas7eetsh
+S305,P13,Morning Routine,مين اخترع المنبه؟,Meen ekhtara3 el monabeh?,Cursing whoever invented alarms,F,s305-meen-ekhtara3-el-monabeh
+S306,P13,Morning Routine,صحيت متأخر,Se7eet met2akhar,I overslept,F,s306-se7eet-met2akhar
+S307,P13,Morning Routine,لسه بفوق,Lessa bafoo2,"Still waking up, give me a minute",F,s307-lessa-bafoo2
+S308,P13,Morning Routine,زومبي الصبح,Zombie el sob7,Morning zombie mode,B,s308-zombie-el-sob7
+S309,P13,Morning Routine,الحمام مشغول!,El 7ammam mashghool!,"Bathroom's taken, hurry up!",B,s309-el-7ammam-mashghool
+S310,P13,Morning Routine,نازل حالاً,Nazel 7alan,Coming down right now (a lie),H,s310-nazel-7alan
+S311,P13,Morning Routine,فوقت!,Fo2t!,"Okay, now I'm awake",H,s311-fo2t
+S312,P13,Morning Routine,أول كوباية شاي,Awel kobayet shay,First tea of the day,H,s312-awel-kobayet-shay
+S313,P13,Morning Routine,مش هتكلم قبل الشاي,Mesh hatkallem 2abl el shay,No talking before my tea,F,s313-mesh-hatkallem-2abl-el-shay
+S314,P13,Morning Routine,شكلك حلو النهاردة,Shaklak 7elw el naharda,Looking sharp today (mirror talk),H,s314-shaklak-7elw-el-naharda
+S315,P13,Morning Routine,النهاردة يومك,El naharda yomak,Today is your day (pep talk),H,s315-el-naharda-yomak
+S316,P13,Morning Routine,الكرافتة دي بتتربط إزاي؟,El karafatta di betetrebet ezay?,How do you even tie this?,H,s316-el-karafatta-di-betetrebet-ezay
+S317,P13,Morning Routine,القميص محتاج مكوة,El 2amees me7tag makwa,This shirt needs ironing,H,s317-el-2amees-me7tag-makwa
+S318,P13,Morning Routine,حرقت القميص,7ara2t el 2amees,I burned my shirt,B,s318-7ara2t-el-2amees
+S319,P13,Morning Routine,لبست بالمقلوب,Lebest bel ma2loob,Wore it inside out,H,s319-lebest-bel-ma2loob
+S320,P13,Morning Routine,فين الفردة التانية؟,Fein el farda el tanya?,Where's my other sock?,B,s320-fein-el-farda-el-tanya
+S321,P13,Morning Routine,فين المفاتيح؟,Fein el mafatee7?,Where are my keys?!,B,s321-fein-el-mafatee7
+S322,P13,Morning Routine,المفاتيح كانت في إيدي,El mafatee7 kanet f 2eedy,The keys were in my hand,H,s322-el-mafatee7-kanet-f-2eedy
+S323,P13,Morning Routine,اتأخرت!,Et2akhart!,I'm late!,B,s323-et2akhart
+S324,P13,Morning Routine,خمسة وأكون عندك,Khamsa w akoon 3andak,There in five (I'm not),F,s324-khamsa-w-akoon-3andak
+S325,P13,Morning Routine,فطار على السريع,Fetar 3al saree3,Breakfast on the run,B,s325-fetar-3al-saree3
+S326,P14,Night Owl & Sleep,Night owl 🦉,Night owl 🦉,Up late and wide awake,F,s326-night-owl
+S327,P14,Night Owl & Sleep,مش جايلي نوم,Mesh gayly noom,Can't fall asleep,H,s327-mesh-gayly-noom
+S328,P14,Night Owl & Sleep,بعد الخرفان,Ba3ed el khirfan,"Counting sheep, not working",B,s328-ba3ed-el-khirfan
+S329,P14,Night Owl & Sleep,دماغي مش راضية تنام,Demaghy mesh radya tenam,My brain won't switch off,H,s329-demaghy-mesh-radya-tenam
+S330,P14,Night Owl & Sleep,شربت قهوة بالليل,Shrebt 2ahwa bel leil,"Had coffee at night, big mistake",F,s330-shrebt-2ahwa-bel-leil
+S331,P14,Night Owl & Sleep,فيديو كمان وأنام,Video kaman w anam,"One more video, then sleep",H,s331-video-kaman-w-anam
+S332,P14,Night Owl & Sleep,الساعة تلاتة الفجر,El sa3a talata el fagr,It's 3 am and I'm still up,F,s332-el-sa3a-talata-el-fagr
+S333,P14,Night Owl & Sleep,صاحي ليه؟,Sa7y leih?,Why are you still awake?,H,s333-sa7y-leih
+S334,P14,Night Owl & Sleep,هنام بدري النهاردة,Hanam badry el naharda,Sleeping early tonight (sure),H,s334-hanam-badry-el-naharda
+S335,P14,Night Owl & Sleep,هجمة على التلاجة,Hagma 3al tallaga,The midnight fridge raid,B,s335-hagma-3al-tallaga
+S336,P14,Night Owl & Sleep,محدش شافني,Ma7adsh shafny,"Nobody saw me, right?",H,s336-ma7adsh-shafny
+S337,P14,Night Owl & Sleep,الجيران سهرانين,El geeran sahraneen,Neighbors partying at 2 am,H,s337-el-geeran-sahraneen
+S338,P14,Night Owl & Sleep,وطّوا الصوت!,Watto el soot!,Keep it down up there!,B,s338-watto-el-soot
+S339,P14,Night Owl & Sleep,ناموسة في الأوضة!,Namoosa fel 2oda!,A mosquito in the room!,B,s339-namoosa-fel-2oda
+S340,P14,Night Owl & Sleep,مبشخرش!,Mabashakharsh!,I do NOT snore!,F,s340-mabashakharsh
+S341,P14,Night Owl & Sleep,حلمت حلم غريب,7elmet 7elm ghareeb,Had the weirdest dream,H,s341-7elmet-7elm-ghareeb
+S342,P14,Night Owl & Sleep,كان كابوس,Kan kaboos,It was a nightmare,F,s342-kan-kaboos
+S343,P14,Night Owl & Sleep,حلمت إني في امتحان,7elmet enny f emte7an,Dreamt I had an exam again,H,s343-7elmet-enny-f-emte7an
+S344,P14,Night Owl & Sleep,صحيت قبل المنبه بدقيقة,Se7eet 2abl el monabeh b de2ee2a,Woke a minute before the alarm,F,s344-se7eet-2abl-el-monabeh-b-de2ee2a
+S345,P14,Night Owl & Sleep,خمس دقايق كمان,Khamas da2aye2 kaman,"Five more minutes, please",B,s345-khamas-da2aye2-kaman
+S346,P14,Night Owl & Sleep,نمت لحد الضهر,Nemt le7ad el dohr,Slept in till noon,B,s346-nemt-le7ad-el-dohr
+S347,P14,Night Owl & Sleep,محدش يصحيني,Ma7adsh yesa7eeny,Do not wake me up,H,s347-ma7adsh-yesa7eeny
+S348,P14,Night Owl & Sleep,وحشتني يا سرير,Wa7ashtny ya sereer,"Missed you, my bed",B,s348-wa7ashtny-ya-sereer
+S349,P14,Night Owl & Sleep,تعسيلة صغيرة,Ta3seela soghayara,Just a little nap,B,s349-ta3seela-soghayara
+S350,P14,Night Owl & Sleep,النوم سلطان,El noom soltan,Sleep always wins,H,s350-el-noom-soltan
+S351,P15,Home & Chores,يوم التنضيف,Yom el tandeef,"Cleaning day, let's go",B,s351-yom-el-tandeef
+S352,P15,Home & Chores,إيه الكركبة دي؟,Eh el karkaba di?,What is this mess?!,F,s352-eh-el-karkaba-di
+S353,P15,Home & Chores,هنضف بكرة,Hanaddaf bokra,I'll clean tomorrow,H,s353-hanaddaf-bokra
+S354,P15,Home & Chores,الضيوف على السلم!,El deyoof 3al sellem!,"Guests arriving, hide the mess!",B,s354-el-deyoof-3al-sellem
+S355,P15,Home & Chores,تراب تاني؟!,Torab tany?!,Dust again?!,F,s355-torab-tany
+S356,P15,Home & Chores,البيت بيلمع,El beit beylamma3,The house is sparkling,H,s356-el-beit-beylamma3
+S357,P15,Home & Chores,صرصار!!,Sorsar!!,A cockroach!,B,s357-sorsar
+S358,P15,Home & Chores,الغسالة بترقص,El ghassala betor2os,The washing machine is dancing,B,s358-el-ghassala-betor2os
+S359,P15,Home & Chores,الغسيل كله بقى بمبي,El ghaseel kollo ba2a bamby,All my laundry turned pink,H,s359-el-ghaseel-kollo-ba2a-bamby
+S360,P15,Home & Chores,الغسيل وقع عند الجيران,El ghaseel we2e3 3and el geeran,Laundry fell to the neighbors' balcony,H,s360-el-ghaseel-we2e3-3and-el-geeran
+S361,P15,Home & Chores,الأنبوبة خلصت,El anbooba khelset,Gas ran out mid-cooking,H,s361-el-anbooba-khelset
+S362,P15,Home & Chores,يا أنبوبجي!,Ya anboobgy!,Calling the gas-cylinder guy,H,s362-ya-anboobgy
+S363,P15,Home & Chores,طالع بالأنبوبة,Tale3 bel anbooba,Hauling the gas cylinder upstairs,B,s363-tale3-bel-anbooba
+S364,P15,Home & Chores,المية قطعت,El maya 2at3et,The water's cut off,F,s364-el-maya-2at3et
+S365,P15,Home & Chores,خزّنت مية,Khazzant maya,Stocked up on water,H,s365-khazzant-maya
+S366,P15,Home & Chores,المية رجعت!,El maya rege3et!,The water is back!,H,s366-el-maya-rege3et
+S367,P15,Home & Chores,هصلحها بنفسي,Hasalla7ha be nafsy,I'll fix it myself,H,s367-hasalla7ha-be-nafsy
+S368,P15,Home & Chores,صباعي!,Saba3y!,"Ow, my finger!",F,s368-saba3y
+S369,P15,Home & Chores,جيت أكحلها عميتها,Geet akah7alha 3amaitha,"Tried to fix it, made it worse",B,s369-geet-akah7alha-3amaitha
+S370,P15,Home & Chores,هات السباك,Hat el sabbak,Just call the plumber,F,s370-hat-el-sabbak
+S371,P15,Home & Chores,اللمبة اتحرقت,El lamba et7ara2et,The bulb burned out,B,s371-el-lamba-et7ara2et
+S372,P15,Home & Chores,الصنايعي جاي بكرة,El sanay3y gay bokra,"The handyman is ""coming tomorrow""",H,s372-el-sanay3y-gay-bokra
+S373,P15,Home & Chores,فين الريموت؟,Fein el remote?,Where's the remote?!,B,s373-fein-el-remote
+S374,P15,Home & Chores,محدش يلمس الريموت,Ma7adsh yelmes el remote,Nobody touches my remote,F,s374-ma7adsh-yelmes-el-remote
+S375,P15,Home & Chores,كيس الأكياس,Kees el akyas,The famous bag of bags,H,s375-kees-el-akyas
+S376,P16,Cooking & Kitchen,الشيف عمرو,El chef 3amr,Chef Amr is in the kitchen,B,s376-el-chef-3amr
+S377,P16,Cooking & Kitchen,محدش يدخل المطبخ,Ma7adsh yedkhol el matbakh,Nobody enters my kitchen,B,s377-ma7adsh-yedkhol-el-matbakh
+S378,P16,Cooking & Kitchen,قوليلي تاني يا ماما,2ooleely tany ya mama,"Mom, tell me the recipe again",H,s378-2ooleely-tany-ya-mama
+S379,P16,Cooking & Kitchen,حبة من ده وحبة من ده,7abba men da w 7abba men da,Mom's vague recipe measurements,H,s379-7abba-men-da-w-7abba-men-da
+S380,P16,Cooking & Kitchen,البصل بيعيطني,El basal bey3ayatny,Onions are making me cry,F,s380-el-basal-bey3ayatny
+S381,P16,Cooking & Kitchen,شهقة الملوخية,Shah2et el molokheya,The ritual molokhia gasp,H,s381-shah2et-el-molokheya
+S382,P16,Cooking & Kitchen,ده ملح ولا سكر؟,Da mal7 walla sokkar?,Is this salt or sugar?,F,s382-da-mal7-walla-sokkar
+S383,P16,Cooking & Kitchen,غطا الملاحة وقع,Ghata el malla7a we2e3,The salt lid fell in,H,s383-ghata-el-malla7a-we2e3
+S384,P16,Cooking & Kitchen,دوق كده,Doo2 keda,"Here, taste this",H,s384-doo2-keda
+S385,P16,Cooking & Kitchen,ريحة شياط,Ree7et shayat,Something's burning,F,s385-ree7et-shayat
+S386,P16,Cooking & Kitchen,اتحرق!,Et7ara2!,It got burned!,B,s386-et7ara2
+S387,P16,Cooking & Kitchen,الرز اتعجن,El roz et3agan,The rice turned to mush,H,s387-el-roz-et3agan
+S388,P16,Cooking & Kitchen,الحلة فارت!,El 7alla faret!,The pot boiled over!,B,s388-el-7alla-faret
+S389,P16,Cooking & Kitchen,الكيكة هبطت,El keika hebtet,My cake sank,H,s389-el-keika-hebtet
+S390,P16,Cooking & Kitchen,المطبخ اتقلب,El matbakh et2alab,The kitchen is a war zone,B,s390-el-matbakh-et2alab
+S391,P16,Cooking & Kitchen,أول طبخة ليا,Awel tabkha leya,My first time cooking,H,s391-awel-tabkha-leya
+S392,P16,Cooking & Kitchen,الوصفة سر,El wasfa ser,It's a secret recipe,F,s392-el-wasfa-ser
+S393,P16,Cooking & Kitchen,طابخ من الفيديو,Tabekh men el video,Cooking along with a video,H,s393-tabekh-men-el-video
+S394,P16,Cooking & Kitchen,استوى ولا لسه؟,Estewa walla lessa?,Is it ready yet?,B,s394-estewa-walla-lessa
+S395,P16,Cooking & Kitchen,عامل أكل يكفي جيش,3amel akl yekfy gesh,Cooked enough for an army,B,s395-3amel-akl-yekfy-gesh
+S396,P16,Cooking & Kitchen,ده طقم الضيوف!,Da ta2m el deyoof!,That's the good guest china!,H,s396-da-ta2m-el-deyoof
+S397,P16,Cooking & Kitchen,بلف ورق عنب,Balef wara2 3enab,Rolling grape leaves forever,H,s397-balef-wara2-3enab
+S398,P16,Cooking & Kitchen,مفيش زي أكل ماما,Mafeesh zay akl mama,Nothing beats Mom's cooking,F,s398-mafeesh-zay-akl-mama
+S399,P16,Cooking & Kitchen,مين عليه المواعين؟,Meen 3aleih el mawa3een?,Whose turn for the dishes?,F,s399-meen-3aleih-el-mawa3een
+S400,P16,Cooking & Kitchen,المواعين مش بتخلص,El mawa3een mesh betekhlas,The dishes never end,B,s400-el-mawa3een-mesh-betekhlas
+S401,P17,Building & Neighbors,صباح الخير يا جار,Saba7 el kheir ya gar,"Good morning, neighbor",H,s401-saba7-el-kheir-ya-gar
+S402,P17,Building & Neighbors,الطبق ميرجعش فاضي,El taba2 mayerga3sh fady,A plate never goes back empty,H,s402-el-taba2-mayerga3sh-fady
+S403,P17,Building & Neighbors,الجيران يقولوا إيه؟,El geeran ye2oolo eh?,What will the neighbors say?,F,s403-el-geeran-ye2oolo-eh
+S404,P17,Building & Neighbors,مين على الباب؟,Meen 3al bab?,Who's at the door?,F,s404-meen-3al-bab
+S405,P17,Building & Neighbors,يا عم عبده!,Ya 3am 3abdo!,Calling the bawab,H,s405-ya-3am-3abdo
+S406,P17,Building & Neighbors,البواب مش موجود,El bawab mesh mawgood,The bawab is never around,B,s406-el-bawab-mesh-mawgood
+S407,P17,Building & Neighbors,نزّل السبت,Nazzel el sabat,Lower the basket!,B,s407-nazzel-el-sabat
+S408,P17,Building & Neighbors,الأسانسير عطلان,El asanseer 3atlan,The elevator's broken again,H,s408-el-asanseer-3atlan
+S409,P17,Building & Neighbors,طالع العاشر على رجلي,Tale3 el 3asher 3ala regly,Climbing ten floors on foot,B,s409-tale3-el-3asher-3ala-regly
+S410,P17,Building & Neighbors,اتحبست في الأسانسير,Et7abast fel asanseer,Stuck in the elevator,H,s410-et7abast-fel-asanseer
+S411,P17,Building & Neighbors,سكوت الأسانسير,Skoot el asanseer,Awkward elevator silence,F,s411-skoot-el-asanseer
+S412,P17,Building & Neighbors,نور السلم فصل,Noor el sellem fasal,The stairwell light timed out,B,s412-noor-el-sellem-fasal
+S413,P17,Building & Neighbors,شنيور يوم الجمعة,Shanyoor yom el gom3a,Neighbor drilling on Friday morning,F,s413-shanyoor-yom-el-gom3a
+S414,P17,Building & Neighbors,هو بيبني هرم؟,Howa bayebny haram?,Is he building a pyramid?,H,s414-howa-bayebny-haram
+S415,P17,Building & Neighbors,هما بيعملوا إيه فوق؟,Homma bey3melo eh fo2?,What are they doing upstairs?!,F,s415-homma-bey3melo-eh-fo2
+S416,P17,Building & Neighbors,تكييف اللي فوق,Takyeef elly fo2,Upstairs AC is dripping on me,H,s416-takyeef-elly-fo2
+S417,P17,Building & Neighbors,جت الصورة؟,Gat el soora?,Is the TV signal back?,B,s417-gat-el-soora
+S418,P17,Building & Neighbors,عمو الكورة!,3amo el kora!,The kids want their ball back,B,s418-3amo-el-kora
+S419,P17,Building & Neighbors,جروب العمارة,Group el 3omara,The building group chat,H,s419-group-el-3omara
+S420,P17,Building & Neighbors,اقفلوا باب العمارة,E2felo bab el 3omara,Please close the building door,F,s420-e2felo-bab-el-3omara
+S421,P17,Building & Neighbors,فلوس الصيانة يا جماعة,Felous el seyana ya gama3a,"Building maintenance fees, people!",H,s421-felous-el-seyana-ya-gama3a
+S422,P17,Building & Neighbors,ده مكاني!,Da makany!,That's my parking spot!,B,s422-da-makany
+S423,P17,Building & Neighbors,مين قافل عليا؟,Meen 2afel 3alaya?,Who double-parked me in?,H,s423-meen-2afel-3alaya
+S424,P17,Building & Neighbors,محجوزة,Ma7gooza,"Reserved, don't even try",B,s424-ma7gooza
+S425,P17,Building & Neighbors,سيبها على الفاضي,Seebha 3al fady,Leave the car in neutral,H,s425-seebha-3al-fady
+S426,P18,Pets & Street Animals,بس بس بس,Bss bss bss,"Here, kitty kitty",H,s426-bss-bss-bss
+S427,P18,Pets & Street Animals,كيوت أوي!,Cute awi!,Too cute to handle,F,s427-cute-awi
+S428,P18,Pets & Street Animals,القطة اختارتني,El 2otta ekhtaretny,The street cat chose me,H,s428-el-2otta-ekhtaretny
+S429,P18,Pets & Street Animals,هاخدها البيت؟,Hakhodha el beit?,Can I take her home?,F,s429-hakhodha-el-beit
+S430,P18,Pets & Street Animals,سميتها مشمش,Sammeitha Meshmesh,I named the cat Apricot,H,s430-sammeitha-meshmesh
+S431,P18,Pets & Street Animals,عشا قطط الشارع,3asha 2otat el share3,Dinner time for street cats,B,s431-3asha-2otat-el-share3
+S432,P18,Pets & Street Animals,القطط ماشية ورايا,El 2otat mashya warraya,The cats follow me everywhere,B,s432-el-2otat-mashya-warraya
+S433,P18,Pets & Street Animals,مية للقطط والكلاب,Maya lel 2otat wel kelab,Leave water out for strays,H,s433-maya-lel-2otat-wel-kelab
+S434,P18,Pets & Street Animals,القطة ولدت في البلكونة,El 2otta weldet fel balakona,The cat had kittens on my balcony,B,s434-el-2otta-weldet-fel-balakona
+S435,P18,Pets & Street Animals,زميلتي الجديدة,Zemeelty el gedeeda,Meet my new coworker,H,s435-zemeelty-el-gedeeda
+S436,P18,Pets & Street Animals,القطة بعتت الإيميل,El 2otta ba3atet el email,The cat sent the email,F,s436-el-2otta-ba3atet-el-email
+S437,P18,Pets & Street Animals,لأ.. متوقعهاش,La2.. matwa2a3haash,No... don't knock it over,H,s437-la2-matwa2a3haash
+S438,P18,Pets & Street Animals,مش هقدر أقوم,Mesh ha2dar a2oom,"Can't move, cat asleep on me",B,s438-mesh-ha2dar-a2oom
+S439,P18,Pets & Street Animals,البليزر كله شعر قطط,El blazer kollo sha3r 2otat,My blazer is covered in cat hair,H,s439-el-blazer-kollo-sha3r-2otat
+S440,P18,Pets & Street Animals,القطة بتبصلي كده ليه؟,El 2otta betbossely keda leih?,Why is the cat staring at me?,F,s440-el-2otta-betbossely-keda-leih
+S441,P18,Pets & Street Animals,رايحين للبيطري,Ray7een lel beytary,Off to the vet,B,s441-ray7een-lel-beytary
+S442,P18,Pets & Street Animals,مياو,Meyaw,"Meow, playful cat mode",F,s442-meyaw
+S443,P18,Pets & Street Animals,كلب بلدي أصيل,Kalb balady aseel,Proud of my baladi dog,H,s443-kalb-balady-aseel
+S444,P18,Pets & Street Animals,اتبنّى متشتريش,Etbanna matshtereesh,"Adopt, don't shop",H,s444-etbanna-matshtereesh
+S445,P18,Pets & Street Animals,مستنيني كل يوم,Mestanneeny kol yom,He waits for me every day,B,s445-mestanneeny-kol-yom
+S446,P18,Pets & Street Animals,هو بيعض؟,Howa bey3od?,Does he bite?,F,s446-howa-bey3od
+S447,P18,Pets & Street Animals,الكلب بيجري ورايا!,El kalb bayegry warraya!,A dog is chasing me!,B,s447-el-kalb-bayegry-warraya
+S448,P18,Pets & Street Animals,بأكّل الحمام,Ba2akkel el 7amam,Feeding the pigeons,H,s448-ba2akkel-el-7amam
+S449,P18,Pets & Street Animals,الحمام ساكن عندي,El 7amam saken 3andy,Pigeons moved into my balcony,B,s449-el-7amam-saken-3andy
+S450,P18,Pets & Street Animals,ديك الجيران,Deek el geeran,The neighbors' rooster at dawn,H,s450-deek-el-geeran
+S451,P19,Tea & Coffee Culture,شاي تقيل,Shay te2eel,"Strong dark tea, please",H,s451-shay-te2eel
+S452,P19,Tea & Coffee Culture,شاي كشري,Shay koshary,Loose-leaf tea in the glass,H,s452-shay-koshary
+S453,P19,Tea & Coffee Culture,تلات معالق سكر,Talat ma3ale2 sokkar,Three spoons of sugar,F,s453-talat-ma3ale2-sokkar
+S454,P19,Tea & Coffee Culture,شاي بالنعناع,Shay bel ne3na3,Tea with fresh mint,H,s454-shay-bel-ne3na3
+S455,P19,Tea & Coffee Culture,شاي العصاري,Shay el 3asary,Afternoon tea on the balcony,B,s455-shay-el-3asary
+S456,P19,Tea & Coffee Culture,الشاي برد,El shay berd,My tea went cold,F,s456-el-shay-berd
+S457,P19,Tea & Coffee Culture,الشاي خلص!,El shay khelos!,We're out of tea!,B,s457-el-shay-khelos
+S458,P19,Tea & Coffee Culture,واحد شاي لو سمحت,Wa7ed shay law sama7t,"One tea, please",H,s458-wa7ed-shay-law-sama7t
+S459,P19,Tea & Coffee Culture,عم البوفيه نسيني,3am el bofeih nesyny,The office tea man forgot me,F,s459-3am-el-bofeih-nesyny
+S460,P19,Tea & Coffee Culture,تعالى نشرب شاي,Ta3ala neshrab shay,Come have tea with me,H,s460-ta3ala-neshrab-shay
+S461,P19,Tea & Coffee Culture,شاي بدوي,Shay badawy,Bedouin tea on the fire,B,s461-shay-badawy
+S462,P19,Tea & Coffee Culture,قهوة بوش,2ahwa b wesh,Turkish coffee with perfect foam,H,s462-2ahwa-b-wesh
+S463,P19,Tea & Coffee Culture,عيني على الكنكة,3eny 3al kanaka,Watching the coffee pot closely,F,s463-3eny-3al-kanaka
+S464,P19,Tea & Coffee Culture,شربت التفل,Shrebt el tefl,Drank the coffee grounds,F,s464-shrebt-el-tefl
+S465,P19,Tea & Coffee Culture,تلاتة في واحد,Talata f wa7ed,Instant 3-in-1 coffee again,H,s465-talata-f-wa7ed
+S466,P19,Tea & Coffee Culture,القهوة دي اسمها قهوة؟,El 2ahwa di esmaha 2ahwa?,You call this coffee?,F,s466-el-2ahwa-di-esmaha-2ahwa
+S467,P19,Tea & Coffee Culture,محتاج قهوة حالاً,Me7tag 2ahwa 7alan,"I need coffee, now",B,s467-me7tag-2ahwa-7alan
+S468,P19,Tea & Coffee Culture,القهوة بتفهمني,El 2ahwa betefhamny,Coffee understands me,B,s468-el-2ahwa-betefhamny
+S469,P19,Tea & Coffee Culture,القهوة علاج,El 2ahwa 3elag,Coffee is my therapy,B,s469-el-2ahwa-3elag
+S470,P19,Tea & Coffee Culture,شاي ولا قهوة؟,Shay walla 2ahwa?,Tea or coffee? Tough call,H,s470-shay-walla-2ahwa
+S471,P19,Tea & Coffee Culture,قهوة فرنساوي,2ahwa faransawy,Milky French-style coffee,H,s471-2ahwa-faransawy
+S472,P19,Tea & Coffee Culture,الشاي بيظبط الدماغ,El shay beyzabbat el demagh,Tea sets my head straight,H,s472-el-shay-beyzabbat-el-demagh
+S473,P19,Tea & Coffee Culture,كركديه ساقع,Karkadeh sa2e3,"Iced hibiscus, the summer cure",H,s473-karkadeh-sa2e3
+S474,P19,Tea & Coffee Culture,هقوم أعمل شاي,Ha2oom a3mel shay,I'll go make tea (escaping),B,s474-ha2oom-a3mel-shay
+S475,P19,Tea & Coffee Culture,الشاي جاهز يا جماعة,El shay gahez ya gama3a,"Tea's ready, everyone",B,s475-el-shay-gahez-ya-gama3a
+S476,P20,Weekend & Hangouts,الخميس يا جدعان,El khamees ya ged3an,"It's Thursday, weekend's here!",B,s476-el-khamees-ya-ged3an
+S477,P20,Weekend & Hangouts,نعمل إيه الجمعة؟,Ne3mel eh el gom3a?,What's the plan for Friday?,H,s477-ne3mel-eh-el-gom3a
+S478,P20,Weekend & Hangouts,هنخرج ولا إيه؟,Hanokhrog walla eh?,Are we going out or what?,F,s478-hanokhrog-walla-eh
+S479,P20,Weekend & Hangouts,لازم نتقابل قريب,Lazem net2abel 2oryeb,We must meet up soon,H,s479-lazem-net2abel-2oryeb
+S480,P20,Weekend & Hangouts,فطار الجمعة,Fetar el gom3a,Friday family breakfast,H,s480-fetar-el-gom3a
+S481,P20,Weekend & Hangouts,كافيه جديد,Kafeih gedeed,Found a new café,H,s481-kafeih-gedeed
+S482,P20,Weekend & Hangouts,تاني كافيه النهاردة,Tany kafeih el naharda,Second café of the day,B,s482-tany-kafeih-el-naharda
+S483,P20,Weekend & Hangouts,القعدة حلوة,El 2a3da 7elwa,"Great company, great vibes",H,s483-el-2a3da-7elwa
+S484,P20,Weekend & Hangouts,نقسم الحساب؟,Ne2assem el 7esab?,Shall we split the bill?,F,s484-ne2assem-el-7esab
+S485,P20,Weekend & Hangouts,جالي ظرف,Galy zarf,"Something came up, sorry",H,s485-galy-zarf
+S486,P20,Weekend & Hangouts,سينما الليلة؟,Cinema el leila?,Cinema tonight?,H,s486-cinema-el-leila
+S487,P20,Weekend & Hangouts,متحرقليش الفيلم,Mat7ra2leesh el film,"No spoilers, please!",F,s487-mat7ra2leesh-el-film
+S488,P20,Weekend & Hangouts,نمت في الفيلم,Nemt fel film,Fell asleep during the movie,B,s488-nemt-fel-film
+S489,P20,Weekend & Hangouts,دور كوتشينة,Dor kotsheena,A round of cards,H,s489-dor-kotsheena
+S490,P20,Weekend & Hangouts,إنت بتغش!,Enta betghesh!,You're cheating!,F,s490-enta-betghesh
+S491,P20,Weekend & Hangouts,نلعب طاولة؟,Nel3ab tawla?,Fancy a game of backgammon?,H,s491-nel3ab-tawla
+S492,P20,Weekend & Hangouts,أنا البنك,Ana el bank,I'm the banker at game night,H,s492-ana-el-bank
+S493,P20,Weekend & Hangouts,متفقين عليها من سنة,Mettefe2een 3aleiha men sana,We planned this a year ago,H,s493-mettefe2een-3aleiha-men-sana
+S494,P20,Weekend & Hangouts,فسحة في الجنينة,Fos7a fel gneina,Picnic in the park,B,s494-fos7a-fel-gneina
+S495,P20,Weekend & Hangouts,نركب عجل؟,Nerkab 3agal?,Shall we ride bikes?,B,s495-nerkab-3agal
+S496,P20,Weekend & Hangouts,فلوكة؟,Felooka?,Felucca ride on the Nile?,B,s496-felooka
+S497,P20,Weekend & Hangouts,تمشية على الكورنيش,Tamsheya 3al korneesh,A stroll on the Corniche,B,s497-tamsheya-3al-korneesh
+S498,P20,Weekend & Hangouts,قاعد في البيت ومبسوط,2a3ed fel beit w mabsoot,Staying home and loving it,B,s498-2a3ed-fel-beit-w-mabsoot
+S499,P20,Weekend & Hangouts,قلنا هنخرج,2olna hanokhrog,We said we'd go out!,F,s499-2olna-hanokhrog
+S500,P20,Weekend & Hangouts,الويك إند طار,El weekend tar,The weekend flew by,F,s500-el-weekend-tar
+S501,P21,Office Life 2,موسم التقييم,Mosem el ta2yeem,Appraisal season is here,H,s501-mosem-el-ta2yeem
+S502,P21,Office Life 2,بمدح في نفسي,Bamda7 fi nafsy,Writing my own self-appraisal,H,s502-bamda7-fi-nafsy
+S503,P21,Office Life 2,Meets expectations بس؟!,Meets expectations bas?!,"Rated merely average, again",F,s503-meets-expectations-bas
+S504,P21,Office Life 2,الـ Bell curve ظلمني,El bell curve zalamny,The forced ranking got me,B,s504-el-bell-curve-zalamny
+S505,P21,Office Life 2,إيميل من الـ HR,Email men el HR,Dreaded email from HR,F,s505-email-men-el-hr
+S506,P21,Office Life 2,الـ HR عايزينك,El HR 3ayzeenak,HR wants to see you,H,s506-el-hr-3ayzeenak
+S507,P21,Office Life 2,تورتة في البانتري!,Torta fel pantry!,Birthday cake in the pantry!,B,s507-torta-fel-pantry
+S508,P21,Office Life 2,أكتب إيه في الكارت؟,Akteb eh fel card?,Signing a colleague's birthday card,H,s508-akteb-eh-fel-card
+S509,P21,Office Life 2,الهدية بكام على الفرد؟,El hedeya bekam 3al fard?,How much each for the gift?,H,s509-el-hedeya-bekam-3al-fard
+S510,P21,Office Life 2,البرينتر علّق,El printer 3alla2,The printer jammed again,B,s510-el-printer-3alla2
+S511,P21,Office Life 2,مين آخر واحد طبع؟,Meen akher wa7ed taba3?,Who jammed the printer?,H,s511-meen-akher-wa7ed-taba3
+S512,P21,Office Life 2,بعمل نفسي مشغول,Ba3mel nafsy mashghoul,Pretending to look busy,H,s512-ba3mel-nafsy-mashghoul
+S513,P21,Office Life 2,رايح جاي بالفايل,Raye7 gaay bel file,Carrying a file to look busy,B,s513-raye7-gaay-bel-file
+S514,P21,Office Life 2,المدير معدّي,El modeer me3addy,"Heads up, boss walking by",H,s514-el-modeer-me3addy
+S515,P21,Office Life 2,الكلام ده بيننا,El kalam da beinna,Keep this between us,F,s515-el-kalam-da-beinna
+S516,P21,Office Life 2,أنا محايد,Ana me7ayed,Staying out of office politics,H,s516-ana-me7ayed
+S517,P21,Office Life 2,خد الكريديت,Khad el credit,Someone took credit for my work,F,s517-khad-el-credit
+S518,P21,Office Life 2,اجتماع قبل الاجتماع,Egtema3 2abl el egtema3,The pre-meeting meeting,H,s518-egtema3-2abl-el-egtema3
+S519,P21,Office Life 2,حرب التكييف,7arb el takyeef,The office AC war,B,s519-7arb-el-takyeef
+S520,P21,Office Life 2,مين خد كوبايتي؟,Meen khad kobayty?,Who took my mug?,H,s520-meen-khad-kobayty
+S521,P21,Office Life 2,الخميس بعد الضهر,El khamees ba3d el dohr,"Thursday afternoon, mentally gone",B,s521-el-khamees-ba3d-el-dohr
+S522,P21,Office Life 2,ميتنج الخميس الساعة أربعة؟!,Meeting el khamees el sa3a arba3a?!,A Thursday 4 pm meeting?!,F,s522-meeting-el-khamees-el-sa3a-arba3a
+S523,P21,Office Life 2,فاضل خمس دقايق,Fadel khamas da2aye2,Five minutes till home time,B,s523-fadel-khamas-da2aye2
+S524,P21,Office Life 2,مش هرد لحد الأحد,Msh harod le7ad el 7ad,Offline till Sunday,H,s524-msh-harod-le7ad-el-7ad
+S525,P21,Office Life 2,عملت Reply All,3amalt reply all,I hit Reply All by mistake,F,s525-3amalt-reply-all
+S526,P22,Banking Life,خد نمرة واستنى,Khod nemra w estanna,Take a ticket and wait,B,s526-khod-nemra-w-estanna
+S527,P22,Banking Life,لسه قدامي ٤٠ واحد,Lessa 2oddamy 40 wa7ed,Still forty people ahead of me,F,s527-lessa-2oddamy-40-wa7ed
+S528,P22,Banking Life,الشباك اللي جنبه,El shebbak elly gambo,Try the next window,B,s528-el-shebbak-elly-gambo
+S529,P22,Banking Life,صورة البطاقة وش وضهر,Soret el beta2a wesh w dahr,"ID copy, front and back",H,s529-soret-el-beta2a-wesh-w-dahr
+S530,P22,Banking Life,إيصال نور حديث,Eesal nour 7ades,"A recent electricity bill, please",H,s530-eesal-nour-7ades
+S531,P22,Banking Life,ناقص ورقة واحدة,Na2es wara2a wa7da,Just one document missing,F,s531-na2es-wara2a-wa7da
+S532,P22,Banking Life,لازم الأصل مش صورة,Lazem el asl msh sora,"Originals only, no copies",H,s532-lazem-el-asl-msh-sora
+S533,P22,Banking Life,الكومبلاينس قال لأ,El compliance 2al la2,Compliance said no,H,s533-el-compliance-2al-la2
+S534,P22,Banking Life,ده ضد البوليسي,Da ded el policy,That's against policy,F,s534-da-ded-el-policy
+S535,P22,Banking Life,بوليسي من سنة ٩٥,Policy men sanat 95,A policy from 1995,H,s535-policy-men-sanat-95
+S536,P22,Banking Life,أسبوع الأوديت,Osbou3 el audit,Audit week survival mode,B,s536-osbou3-el-audit
+S537,P22,Banking Life,التفتيش جاي!,El tafteesh gaay!,The inspectors are coming!,H,s537-el-tafteesh-gaay
+S538,P22,Banking Life,فين الإيفيدنس؟,Fein el evidence?,Show me the evidence,F,s538-fein-el-evidence
+S539,P22,Banking Life,الإمضا مش مطابقة,El emda msh motab2a,Signature doesn't match,H,s539-el-emda-msh-motab2a
+S540,P22,Banking Life,امضي هنا.. وهنا.. وهنا,Emdy hena.. w hena.. w hena,"Sign here, and here, and here",B,s540-emdy-hena-w-hena-w-hena
+S541,P22,Banking Life,بالقلم الأزرق بس,Bel 2alam el azra2 bas,"Blue ink only, please",F,s541-bel-2alam-el-azra2-bas
+S542,P22,Banking Life,السيستم تقيل النهاردة,El system te2eel el naharda,The system is slow today,H,s542-el-system-te2eel-el-naharda
+S543,P22,Banking Life,السيستم واقع.. تعالى بكرة,El system wa2e3.. ta3ala bokra,"System's down, come back tomorrow",B,s543-el-system-wa2e3-ta3ala-bokra
+S544,P22,Banking Life,مدير الفرع شخصياً,Modeer el far3 shakhsyan,The branch manager himself,B,s544-modeer-el-far3-shakhsyan
+S545,P22,Banking Life,عدّي على مكتبي,3addy 3ala maktaby,Drop by my office,H,s545-3addy-3ala-maktaby
+S546,P22,Banking Life,التارجت يا جماعة!,El target ya gama3a!,"Hit the targets, people!",B,s546-el-target-ya-gama3a
+S547,P22,Banking Life,تاخد كريدت كارد؟,Takhod credit card?,Fancy a credit card?,H,s547-takhod-credit-card
+S548,P22,Banking Life,استنى أعدّهم تاني,Estanna a3edhom tany,Let me count it again,H,s548-estanna-a3edhom-tany
+S549,P22,Banking Life,عجز في الخزنة!,3agz fel khazna!,The cash drawer is short!,F,s549-3agz-fel-khazna
+S550,P22,Banking Life,الشيك رجع,El sheek rege3,The cheque bounced,B,s550-el-sheek-rege3
+S551,P23,Fintech & Payments,محفظتي في الموبايل,Ma7fazty fel mobile,My wallet lives in my phone,H,s551-ma7fazty-fel-mobile
+S552,P23,Fintech & Payments,ابعتلي على المحفظة,Eb3atly 3al ma7faza,Send it to my wallet,H,s552-eb3atly-3al-ma7faza
+S553,P23,Fintech & Payments,مفيش فكة؟ امسح الـ QR,Mafeesh fakka? Emsa7 el QR,No change? Scan the code,H,s553-mafeesh-fakka-emsa7-el-qr
+S554,P23,Fintech & Payments,الـ QR مش راضي يقرا,El QR msh rady ye2ra,The QR won't scan,B,s554-el-qr-msh-rady-ye2ra
+S555,P23,Fintech & Payments,Tap وخلاص,Tap w khalas,Just tap and go,H,s555-tap-w-khalas
+S556,P23,Fintech & Payments,دفعت بالساعة,Dafa3t bel sa3a,Paid with my watch,F,s556-dafa3t-bel-sa3a
+S557,P23,Fintech & Payments,ادّيني API,Eddeeny API,Just give me an API,F,s557-eddeeny-api
+S558,P23,Fintech & Payments,الـ API هو الحل,El API howa el 7al,The API is the answer,H,s558-el-api-howa-el-7al
+S559,P23,Fintech & Payments,كل حساباتي في مكان واحد,Kol 7esabaty fi makan wa7ed,"All my accounts, one app",B,s559-kol-7esabaty-fi-makan-wa7ed
+S560,P23,Fintech & Payments,اشتري دلوقتي وادفع بعدين,Eshtery delwa2ty w edfa3 ba3dein,"Buy now, pay later",B,s560-eshtery-delwa2ty-w-edfa3-ba3dein
+S561,P23,Fintech & Payments,الـ Pay later جه,El pay later geh,The pay-later bills arrived,F,s561-el-pay-later-geh
+S562,P23,Fintech & Payments,٤ أقساط بس,4 a2sat bas,Only four installments!,H,s562-4-a2sat-bas
+S563,P23,Fintech & Payments,بيتكوين؟ لأ شكراً,Bitcoin? La2 shokran,Crypto? No thanks,H,s563-bitcoin-la2-shokran
+S564,P23,Fintech & Payments,الكريبتو وقع تاني,El crypto we2e3 tany,Crypto crashed again,B,s564-el-crypto-we2e3-tany
+S565,P23,Fintech & Payments,هتخليني مليونير يعني؟,Hatkhalleeny millionaire ya3ny?,So this makes me rich?,F,s565-hatkhalleeny-millionaire-ya3ny
+S566,P23,Fintech & Payments,سيلفي للبنك,Selfie lel bank,The onboarding selfie,H,s566-selfie-lel-bank
+S567,P23,Fintech & Payments,ارمش من فضلك,Ermesh men fadlak,Please blink for verification,F,s567-ermesh-men-fadlak
+S568,P23,Fintech & Payments,فتحت حساب من السرير,Fata7t 7esab men el sereer,Opened an account from bed,B,s568-fata7t-7esab-men-el-sereer
+S569,P23,Fintech & Payments,التحويل وصل في ثانية,El ta7weel wesel fi sanya,Transfer landed instantly,B,s569-el-ta7weel-wesel-fi-sanya
+S570,P23,Fintech & Payments,ابعتلي سكرين التحويل,Eb3atly screen el ta7weel,Send me the transfer screenshot,H,s570-eb3atly-screen-el-ta7weel
+S571,P23,Fintech & Payments,ما تقولش الـ OTP لحد,Mat2oulsh el OTP le7ad,Never share your OTP,F,s571-mat2oulsh-el-otp-le7ad
+S572,P23,Fintech & Payments,العمولة كام؟,El 3omola kam?,What's the fee?,F,s572-el-3omola-kam
+S573,P23,Fintech & Payments,العملية فشلت والفلوس اتخصمت,El 3amaleya feshlet wel felous etkhasamet,Payment failed but I got charged,H,s573-el-3amaleya-feshlet-wel-felous-etkhasame
+S574,P23,Fintech & Payments,الكاش خلاص راح عليه,El cash khalas ra7 3aleih,Cash has had its day,B,s574-el-cash-khalas-ra7-3aleih
+S575,P23,Fintech & Payments,حصّالة ديجيتال,7assala digital,My digital piggy bank,H,s575-7assala-digital
+S576,P24,Startup Life,عندي فكرة ستارت أب,3andy fekret startup,I have a startup idea,H,s576-3andy-fekret-startup
+S577,P24,Startup Life,هنغير العالم,Hanghayyar el 3alam,We're going to change the world,B,s577-hanghayyar-el-3alam
+S578,P24,Startup Life,آخر سلايد.. وعد,Akher slide.. wa3d,"Last slide, I promise",H,s578-akher-slide-wa3d
+S579,P24,Startup Life,النمو هوكي ستيك,El nomow hockey stick,Hockey-stick growth projections,H,s579-el-nomow-hockey-stick
+S580,P24,Startup Life,Elevator pitch,Elevator pitch,Pitching in sixty seconds,H,s580-elevator-pitch
+S581,P24,Startup Life,بدري علينا شوية,Badry 3aleina shewaya,Investor says it's too early,F,s581-badry-3aleina-shewaya
+S582,P24,Startup Life,هات traction وتعالى,Hat traction w ta3ala,Come back with traction,H,s582-hat-traction-w-ta3ala
+S583,P24,Startup Life,الـ No رقم ٣٠,El no ra2am 30,Investor rejection number thirty,B,s583-el-no-ra2am-30
+S584,P24,Startup Life,الرانواي فاضله شهرين,El runway fadlo shahrein,Two months of runway left,B,s584-el-runway-fadlo-shahrein
+S585,P24,Startup Life,الفلوس بتتحرق,El felous betet7ere2,Watching the burn rate,H,s585-el-felous-betet7ere2
+S586,P24,Startup Life,هنعمل بيفوت,Han3mel pivot,We're pivoting,B,s586-han3mel-pivot
+S587,P24,Startup Life,البيفوت التالت,El pivot el talet,Our third pivot this year,F,s587-el-pivot-el-talet
+S588,P24,Startup Life,يوم اللونش,Youm el launch,Launch day!,B,s588-youm-el-launch
+S589,P24,Startup Life,ماما أول يوزر,Mama awel user,Mom is our first user,H,s589-mama-awel-user
+S590,P24,Startup Life,عايزين فول ستاك نينجا,3ayzeen full-stack ninja,Hiring a full-stack ninja,B,s590-3ayzeen-full-stack-ninja
+S591,P24,Startup Life,٢٢ سنة وخبرة ١٠ سنين,22 sana w khebra 10 sneen,Job ads asking the impossible,F,s591-22-sana-w-khebra-10-sneen
+S592,P24,Startup Life,هنديك equity,Handdeek equity,We'll pay you in equity,H,s592-handdeek-equity
+S593,P24,Startup Life,اليونيكورن الجاي,El unicorn el gaay,The next unicorn,B,s593-el-unicorn-el-gaay
+S594,P24,Startup Life,يونيكورن.. في الأحلام,Unicorn.. fel a7lam,"A unicorn, in my dreams",H,s594-unicorn-fel-a7lam
+S595,P24,Startup Life,الفاليويشن كام؟,El valuation kam?,So what's the valuation?,F,s595-el-valuation-kam
+S596,P24,Startup Life,شغالين من الكافيه,Shaghaleen men el café,Our HQ is a café,B,s596-shaghaleen-men-el-caf
+S597,P24,Startup Life,النوم ده للضعفاء,El nom da lel do3afa,Sleep is for the weak,F,s597-el-nom-da-lel-do3afa
+S598,P24,Startup Life,قفلنا الراوند!,2afalna el round!,We closed the funding round!,B,s598-2afalna-el-round
+S599,P24,Startup Life,الكو-فاوندر فركش,El co-founder farkesh,My co-founder bailed,H,s599-el-co-founder-farkesh
+S600,P24,Startup Life,الشركة أنا واللابتوب,El sherka ana wel laptop,The whole company: me and a laptop,H,s600-el-sherka-ana-wel-laptop
+S601,P25,Data & AI,ده مش Data Lake.. ده مستنقع,Da msh data lake.. da mostan2a3,"That's not a lake, it's a swamp",B,s601-da-msh-data-lake-da-mostan2a3
+S602,P25,Data & AI,الداتا مش نضيفة,El data msh nedeefa,The data is dirty,H,s602-el-data-msh-nedeefa
+S603,P25,Data & AI,"Garbage in, garbage out","Garbage in, garbage out","Bad data in, bad results out",B,s603-garbage-in-garbage-out
+S604,P25,Data & AI,Pie chart بـ ٢٠ لون,Pie chart b 20 loon,The chart nobody can read,H,s604-pie-chart-b-20-loon
+S605,P25,Data & AI,داشبورد محدش بيفتحه,Dashboard ma7adesh beyefta7o,The dashboard nobody opens,B,s605-dashboard-ma7adesh-beyefta7o
+S606,P25,Data & AI,الرقم ده جاي منين؟,El ra2am da gaay mnein?,Where did this number come from?,F,s606-el-ra2am-da-gaay-mnein
+S607,P25,Data & AI,كل إدارة عندها رقم,Kol edara 3andaha ra2am,Every department has its own number,H,s607-kol-edara-3andaha-ra2am
+S608,P25,Data & AI,مين الـ Owner بتاع الداتا دي؟,Meen el owner beta3 el data di?,Who owns this data?,F,s608-meen-el-owner-beta3-el-data-di
+S609,P25,Data & AI,مين اداله أكسس؟!,Meen addalo access?!,Who gave him access?!,B,s609-meen-addalo-access
+S610,P25,Data & AI,Shadow IT,Shadow IT,Secret unapproved software,H,s610-shadow-it
+S611,P25,Data & AI,الـ GPU بيولّع,El GPU beywalla3,Model training is overheating,B,s611-el-gpu-beywalla3
+S612,P25,Data & AI,بقيت Prompt Engineer,Ba2eit prompt engineer,I'm a prompt engineer now,H,s612-ba2eit-prompt-engineer
+S613,P25,Data & AI,بقوله من فضلك.. احتياطي,Ba2ollo men fadlak.. e7teyaty,"Being polite to AI, just in case",H,s613-ba2ollo-men-fadlak-e7teyaty
+S614,P25,Data & AI,الـ AI بيألّف,El AI bey2allef,The AI is making things up,F,s614-el-ai-bey2allef
+S615,P25,Data & AI,واثق وغلطان,Wase2 w ghaltan,Confident and totally wrong,F,s615-wase2-w-ghaltan
+S616,P25,Data & AI,الموديل بيتدرب,El model beyetdarrab,The model is training,B,s616-el-model-beyetdarrab
+S617,P25,Data & AI,الموديل حافظ مش فاهم,El model 7afez msh fahem,"Memorized it, didn't learn it",H,s617-el-model-7afez-msh-fahem
+S618,P25,Data & AI,الـ AI هياخد شغلي؟,El AI hayakhod shoghly?,Will AI take my job?,H,s618-el-ai-hayakhod-shoghly
+S619,P25,Data & AI,كوبي بيست من الـ AI,Copy paste men el AI,Copied straight from the AI,F,s619-copy-paste-men-el-ai
+S620,P25,Data & AI,الفورميلا باظت,El formula bazet,The formula broke,F,s620-el-formula-bazet
+S621,P25,Data & AI,الماكرو بتاع ٢٠٠٩,El macro beta3 2009,The ancient macro running everything,H,s621-el-macro-beta3-2009
+S622,P25,Data & AI,من الإكسيل لبايثون,Men el Excel le Python,From Excel to Python,B,s622-men-el-excel-le-python
+S623,P25,Data & AI,بايثون يعني تعبان؟,Python ya3ny ta3ban?,Python? Like the snake?,F,s623-python-ya3ny-ta3ban
+S624,P25,Data & AI,الداتا هي المنتج,El data heya el montag,Data is the product,H,s624-el-data-heya-el-montag
+S625,P25,Data & AI,خلّي الداتا تتكلم,Khally el data tetkallem,Let the data speak,H,s625-khally-el-data-tetkallem
+S626,P26,Leadership 2,وقت الـ One-on-one,Wa2t el one-on-one,Time for our 1:1,H,s626-wa2t-el-one-on-one
+S627,P26,Leadership 2,إزيك بجد؟,Ezzayak begad?,"How are you, really?",F,s627-ezzayak-begad
+S628,P26,Leadership 2,إيه اللي معطلك؟,Eh elly me3attalak?,What's blocking you?,H,s628-eh-elly-me3attalak
+S629,P26,Leadership 2,وإنت شايف إيه؟,W enta shayef eh?,And what do you think?,F,s629-w-enta-shayef-eh
+S630,P26,Leadership 2,الموضوع ده بتاعك,El mawdou3 da beta3ak,This one's yours now,H,s630-el-mawdou3-da-beta3ak
+S631,P26,Leadership 2,مش هتدخل.. مش هتدخل,Msh hadakhal.. msh hadakhal,Resisting the urge to micromanage,H,s631-msh-hadakhal-msh-hadakhal
+S632,P26,Leadership 2,إنت الـ Mini-CEO,Enta el mini-CEO,You own this product,H,s632-enta-el-mini-ceo
+S633,P26,Leadership 2,ساندوتش الفيدباك,Sandwich el feedback,The feedback sandwich,H,s633-sandwich-el-feedback
+S634,P26,Leadership 2,بقولك كده عشان مصلحتك,Ba2ollak keda 3ashan masla7tak,Saying this for your own good,F,s634-ba2ollak-keda-3ashan-masla7tak
+S635,P26,Leadership 2,الغدا على حسابي,El ghada 3ala 7esaby,Team lunch is on me,B,s635-el-ghada-3ala-7esaby
+S636,P26,Leadership 2,النهاردة بنحتفل,El naharda bne7tefel,Today we celebrate,B,s636-el-naharda-bne7tefel
+S637,P26,Leadership 2,نجمة الشهر,Negmet el shahr,Star of the month,H,s637-negmet-el-shahr
+S638,P26,Leadership 2,الكريديت للتيم واللوم عليا,El credit lel team wel loom 3alaya,"Credit to the team, blame on me",B,s638-el-credit-lel-team-wel-loom-3alaya
+S639,P26,Leadership 2,أنا هنا عشانكم,Ana hena 3ashankom,I'm here for you all,H,s639-ana-hena-3ashankom
+S640,P26,Leadership 2,هشيلها من طريقك,Hasheelha men taree2ak,I'll clear the way for you,B,s640-hasheelha-men-taree2ak
+S641,P26,Leadership 2,الباب مفتوح,El bab maftou7,My door is always open,B,s641-el-bab-maftou7
+S642,P26,Leadership 2,الإدارة الوسطى متلجة,El edara el wosta metallega,The frozen middle management,B,s642-el-edara-el-wosta-metallega
+S643,P26,Leadership 2,طول عمرنا بنعملها كده,Tool 3omrena bene3melha keda,We've always done it this way,H,s643-tool-3omrena-bene3melha-keda
+S644,P26,Leadership 2,Gemba walk,Gemba walk,Go see where the work happens,B,s644-gemba-walk
+S645,P26,Leadership 2,عايزين Quick win,3ayzeen quick win,We need a quick win,F,s645-3ayzeen-quick-win
+S646,P26,Leadership 2,غلطتي أنا,Ghalteti ana,"My mistake, I own it",F,s646-ghalteti-ana
+S647,P26,Leadership 2,مفيش سؤال غبي,Mafeesh so2al ghaby,There are no silly questions,H,s647-mafeesh-so2al-ghaby
+S648,P26,Leadership 2,أنا بتعلم منكم,Ana bat3allem mennokom,I'm learning from you all,B,s648-ana-bat3allem-mennokom
+S649,P26,Leadership 2,هيكلة تانية؟!,Haykala tanya?!,Another restructuring?!,F,s649-haykala-tanya
+S650,P26,Leadership 2,جرّب وأنا في ضهرك,Garrab w ana fi dahrak,"Try it, I've got your back",H,s650-garrab-w-ana-fi-dahrak
+S651,P27,Speaking & Events,أهلاً بيكم في البانل,Ahlan beekom fel panel,Welcome to the panel,H,s651-ahlan-beekom-fel-panel
+S652,P27,Speaking & Events,أنا الموديريتور النهاردة,Ana el moderator el naharda,I'm moderating today,B,s652-ana-el-moderator-el-naharda
+S653,P27,Speaking & Events,معلش الوقت خلص,Ma3lesh el wa2t khelles,"Sorry, we're out of time",H,s653-ma3lesh-el-wa2t-khelles
+S654,P27,Speaking & Events,المايك مش شغال,El mic msh shaghal,The mic is dead,H,s654-el-mic-msh-shaghal
+S655,P27,Speaking & Events,تيست.. واحد اتنين,Test.. wa7ed etnein,"Mic check, one two",F,s655-test-wa7ed-etnein
+S656,P27,Speaking & Events,سامعيني اللي ورا؟,Sam3eeny elly wara?,Can the back row hear me?,B,s656-sam3eeny-elly-wara
+S657,P27,Speaking & Events,ده مش سؤال.. ده تعليق,Da msh so2al.. da ta3lee2,"That's a comment, not a question",F,s657-da-msh-so2al-da-ta3lee2
+S658,P27,Speaking & Events,مفيش أسئلة؟,Mafeesh as2ela?,No questions at all?,B,s658-mafeesh-as2ela
+S659,P27,Speaking & Events,السلايد مش راضية تقلب,El slide msh radya te2leb,The slide won't advance,H,s659-el-slide-msh-radya-te2leb
+S660,P27,Speaking & Events,الصف الأول فاضي ليه؟,El saff el awwal fady leih?,Why is the front row empty?,B,s660-el-saff-el-awwal-fady-leih
+S661,P27,Speaking & Events,اتفضل كارتي,Etfaddal karty,Here's my business card,H,s661-etfaddal-karty
+S662,P27,Speaking & Events,الكروت خلصت,El korout khelset,Out of business cards,F,s662-el-korout-khelset
+S663,P27,Speaking & Events,٢٠٠ كارت ومش فاكر حد,200 kart w msh fakker 7ad,Who were all these people?,B,s663-200-kart-w-msh-fakker-7ad
+S664,P27,Speaking & Events,الباج اتقلب تاني,El badge et2alab tany,My badge flipped again,H,s664-el-badge-et2alab-tany
+S665,P27,Speaking & Events,بصّة على الباج,Bassa 3al badge,Sneaking a peek at their badge,F,s665-bassa-3al-badge
+S666,P27,Speaking & Events,رجلي بتترعش,Regly betetra3esh,"Stage fright, knees shaking",B,s666-regly-betetra3esh
+S667,P27,Speaking & Events,قبل ما أطلع بدقيقة,2abl ma atla3 be de2ee2a,One minute before going on stage,H,s667-2abl-ma-atla3-be-de2ee2a
+S668,P27,Speaking & Events,نسيت كنت بقول إيه,Neseet kont ba2ool eh,Lost my train of thought,F,s668-neseet-kont-ba2ool-eh
+S669,P27,Speaking & Events,الكوفي بريك أهم حاجة,El coffee break ahamm 7aga,The coffee break is the real event,B,s669-el-coffee-break-ahamm-7aga
+S670,P27,Speaking & Events,البوست جاب ٣ لايكات,El post gab 3 likes,My post flopped,H,s670-el-post-gab-3-likes
+S671,P27,Speaking & Events,كتبت بوست ومسحته,Katabt post w masa7to,"Wrote a post, then deleted it",H,s671-katabt-post-w-masa7to
+S672,P27,Speaking & Events,Agree? 👇,Agree?,LinkedIn engagement bait,F,s672-agree
+S673,P27,Speaking & Events,درس في القيادة من الطعمية,Dars fel 2eyada men el ta3meya,A leadership lesson from falafel,H,s673-dars-fel-2eyada-men-el-ta3meya
+S674,P27,Speaking & Events,شكراً للمنظمين,Shokran lel monazzemeen,Thank you to the organizers,H,s674-shokran-lel-monazzemeen
+S675,P27,Speaking & Events,لازم نعمل حاجة سوا,Lazem ne3mel 7aga sawa,We should work together sometime,B,s675-lazem-ne3mel-7aga-sawa
+S676,P28,Author Life,بكتب كتاب,Bakteb ketab,I'm writing a book,H,s676-bakteb-ketab
+S677,P28,Author Life,الساعة ٣ الفجر وبكتب,El sa3a 3 el fagr w bakteb,3 a.m. and still writing,B,s677-el-sa3a-3-el-fagr-w-bakteb
+S678,P28,Author Life,الصفحة البيضا,El saf7a el beida,Staring at the blank page,F,s678-el-saf7a-el-beida
+S679,P28,Author Life,هكتب لما الإلهام ييجي,Hakteb lamma el elham yeegy,Waiting for inspiration to strike,B,s679-hakteb-lamma-el-elham-yeegy
+S680,P28,Author Life,مسودة رقم ١٢,Mosawwada ra2am 12,Draft number twelve,H,s680-mosawwada-ra2am-12
+S681,P28,Author Life,فاضل فصل واحد,Fadel fasl wa7ed,Just one chapter left,B,s681-fadel-fasl-wa7ed
+S682,P28,Author Life,ملاحظات المحرر,Mola7zat el mo7arrer,The editor's notes are in,H,s682-mola7zat-el-mo7arrer
+S683,P28,Author Life,المحرر هو أنا,El mo7arrer howa ana,I'm my own editor,H,s683-el-mo7arrer-howa-ana
+S684,P28,Author Life,نسيت أشكر مين؟,Neseet ashkor meen?,Who did I forget to thank?,F,s684-neseet-ashkor-meen
+S685,P28,Author Life,الكتاب نزل!,El ketab nezel!,The book is out!,B,s685-el-ketab-nezel
+S686,P28,Author Life,أول نسخة في إيدي,Awel nos-kha fi 2eidy,First copy in my hands,H,s686-awel-nos-kha-fi-2eidy
+S687,P28,Author Life,ورقي ولا إي بوك؟,Wara2y wala e-book?,Paperback or e-book?,H,s687-wara2y-wala-e-book
+S688,P28,Author Life,حفلة التوقيع,7aflet el tawkee3,Book signing day,H,s688-7aflet-el-tawkee3
+S689,P28,Author Life,الإهداء باسم مين؟,El ehdaa besm meen?,Who should I sign it to?,F,s689-el-ehdaa-besm-meen
+S690,P28,Author Life,إيدي وجعتني من الإمضا,2eidy waga3etni men el emda,My hand hurts from signing,H,s690-2eidy-waga3etni-men-el-emda
+S691,P28,Author Life,حد قرا الكتاب فعلاً!,7ad 2ara el ketab fe3lan!,Someone actually read it!,F,s691-7ad-2ara-el-ketab-fe3lan
+S692,P28,Author Life,رسالة قارئ خلّت يومي,Resalet 2are2 khallet yomy,A reader's message made my day,H,s692-resalet-2are2-khallet-yomy
+S693,P28,Author Life,صوّر الكتاب وابعتهولي,Sawwar el ketab w eb3atholy,Send me a photo with the book,F,s693-sawwar-el-ketab-w-eb3atholy
+S694,P28,Author Life,الكتاب راح الساحل,El ketab ra7 el sa7el,My book went to the beach,B,s694-el-ketab-ra7-el-sa7el
+S695,P28,Author Life,إنت في الكتاب,Enta fel ketab,You made it into the book,H,s695-enta-fel-ketab
+S696,P28,Author Life,ريفيو بخمس نجوم,Review b khamas negoum,A five-star review!,B,s696-review-b-khamas-negoum
+S697,P28,Author Life,ريفيو بنجمة واحدة,Review b negma wa7da,A one-star review,F,s697-review-b-negma-wa7da
+S698,P28,Author Life,بيست سيلر في العيلة,Bestseller fel 3eila,A bestseller within the family,B,s698-bestseller-fel-3eila
+S699,P28,Author Life,الطبعة التانية!,El tab3a el tanya!,Second edition!,B,s699-el-tab3a-el-tanya
+S700,P28,Author Life,كاتب ولا بنكير؟,Kateb wala banker?,Author or banker?,H,s700-kateb-wala-banker
+S701,P29,Friends & Besties,صاحبي الأنتيم,Sa7by el anteem,"My best friend, my person",H,s701-sa7by-el-anteem
+S702,P29,Friends & Besties,إحنا إخوات يا عم,E7na ekhwat ya 3am,We're basically brothers,H,s702-e7na-ekhwat-ya-3am
+S703,P29,Friends & Besties,عشرة عمر,3eshret 3omr,We go way back,H,s703-3eshret-3omr
+S704,P29,Friends & Besties,فاكر لما…؟,Faker lamma…?,Remember when…? Inside joke,F,s704-faker-lamma
+S705,P29,Friends & Besties,الإفيه ده بتاعنا,El efeh da beta3na,That's our inside joke,F,s705-el-efeh-da-beta3na
+S706,P29,Friends & Besties,قصف جبهة 💥,2asf gebha,"Savage roast, burn!",H,s706-2asf-gebha
+S707,P29,Friends & Besties,اتقصفت جبهتي,Et2asafet gebhety,I just got roasted,F,s707-et2asafet-gebhety
+S708,P29,Friends & Besties,يا رخم!,Ya rekhem!,You're so annoying (playful),F,s708-ya-rekhem
+S709,P29,Friends & Besties,يا ندل!,Ya nadl!,Traitor! You ditched me,H,s709-ya-nadl
+S710,P29,Friends & Besties,إنت لسه عايش؟,Enta lessa 3ayesh?,You're alive?! Long-lost friend,F,s710-enta-lessa-3ayesh
+S711,P29,Friends & Besties,من زمان والله!,Men zaman wallahi!,Long time no see!,B,s711-men-zaman-wallahi
+S712,P29,Friends & Besties,الشلة رجعت!,El shella rege3et!,The squad is back together,B,s712-el-shella-rege3et
+S713,P29,Friends & Besties,عجّزت وأنا مستنيك,3aggezt w ana mestaneek,I aged waiting for you,B,s713-3aggezt-w-ana-mestaneek
+S714,P29,Friends & Besties,الطريق كان زحمة والله,El taree2 kan za7ma wallahi,"Traffic, I swear! Late again",H,s714-el-taree2-kan-za7ma-wallahi
+S715,P29,Friends & Besties,رجّعلي الشاحن!,Rag3ly el shahen!,Give my charger back!,H,s715-rag3ly-el-shahen
+S716,P29,Friends & Besties,إيدك بعيد عن أكلي,Eidak be3eed 3an akly,Hands off my food,H,s716-eidak-be3eed-3an-akly
+S717,P29,Friends & Besties,مين هيحاسب؟,Meen hay7aseb?,So… who's paying?,H,s717-meen-hay7aseb
+S718,P29,Friends & Besties,يلا نخرج,Yalla nokhrog,Let's go out tonight,B,s718-yalla-nokhrog
+S719,P29,Friends & Besties,مين نزّل الصورة دي؟!,Meen nazzel el soura di?!,Who posted that photo of me?!,H,s719-meen-nazzel-el-soura-di
+S720,P29,Friends & Besties,سرك في بير,Serrak fe beer,Your secret's safe with me,H,s720-serrak-fe-beer
+S721,P29,Friends & Besties,أنا في ضهرك,Ana fe dahrak,I've got your back,B,s721-ana-fe-dahrak
+S722,P29,Friends & Besties,الصديق وقت الضيق,El sadee2 wa2t el dee2,A friend in need,H,s722-el-sadee2-wa2t-el-dee2
+S723,P29,Friends & Besties,الصاحب ساحب,El sa7eb sa7eb,Friends rub off on you,B,s723-el-sa7eb-sa7eb
+S724,P29,Friends & Besties,صاحب صاحبه,Sa7eb sa7bo,"A loyal, true friend",H,s724-sa7eb-sa7bo
+S725,P29,Friends & Besties,هتيجي ولا لأ؟,Hateegy walla la2?,Coming or not? Decide!,B,s725-hateegy-walla-la2
+S726,P30,Couple & Married Life,ناكل فين؟,Nakol fein?,Where should we eat?,H,s726-nakol-fein
+S727,P30,Couple & Married Life,أي حاجة,Ay 7aga,"""Anything"" (it's never anything)",F,s727-ay-7aga
+S728,P30,Couple & Married Life,لأ مش ده,La2 msh da,"No, not that one",H,s728-la2-msh-da
+S729,P30,Couple & Married Life,هنتفرج على إيه؟,Hanetfarag 3ala eh?,What do we watch tonight?,H,s729-hanetfarag-3ala-eh
+S730,P30,Couple & Married Life,الريموت بتاعي!,El remote beta3y!,The remote is MINE,B,s730-el-remote-beta3y
+S731,P30,Couple & Married Life,عيد جوازنا النهاردة؟!,3eed gawazna ennaharda?!,Our anniversary is TODAY?!,F,s731-3eed-gawazna-ennaharda
+S732,P30,Couple & Married Life,جبتلك ورد 🌹,Gebtelek ward,I brought you flowers,H,s732-gebtelek-ward
+S733,P30,Couple & Married Life,سؤال فخ,So2al fakh,That's a trap question,F,s733-so2al-fakh
+S734,P30,Couple & Married Life,زي القمر,Zay el 2amar,"Gorgeous, as always",H,s734-zay-el-2amar
+S735,P30,Couple & Married Life,ست الكل,Set el kol,The queen of everyone,H,s735-set-el-kol
+S736,P30,Couple & Married Life,نصي التاني,Nossy el tany,My other half,H,s736-nossy-el-tany
+S737,P30,Couple & Married Life,مفيش حاجة 🙂,Mafeesh 7aga,"""Nothing's wrong"" (something is)",F,s737-mafeesh-7aga
+S738,P30,Couple & Married Life,لازم نتكلم؟!,Lazem netkallem?!,"""We need to talk?!"" Gulp",F,s738-lazem-netkallem
+S739,P30,Couple & Married Life,حاضر يا حبيبتي,7ader ya 7abibty,"Yes, my love",H,s739-7ader-ya-7abibty
+S740,P30,Couple & Married Life,أنا شيّال الشنط,Ana sheyal el shonat,I'm just the bag carrier,B,s740-ana-sheyal-el-shonat
+S741,P30,Couple & Married Life,محل كمان؟!,Ma7al kaman?!,One more shop?!,B,s741-ma7al-kaman
+S742,P30,Couple & Married Life,ده ولا ده؟,Da walla da?,This or that? (they're identical),H,s742-da-walla-da
+S743,P30,Couple & Married Life,حماتي بتحبني,7amaty bet7ebeny,Arrived just as food is served,B,s743-7amaty-bet7ebeny
+S744,P30,Couple & Married Life,النهاردة أنا الشيف,Ennaharda ana el chef,I'm cooking tonight,B,s744-ennaharda-ana-el-chef
+S745,P30,Couple & Married Life,أحلى أكل في الدنيا,A7la akl fel donya,Best food in the world,H,s745-a7la-akl-fel-donya
+S746,P30,Couple & Married Life,عايزة حاجة وأنا جاي؟,3ayza 7aga w ana gaai?,Need anything on my way home?,H,s746-3ayza-7aga-w-ana-gaai
+S747,P30,Couple & Married Life,خدي الجاكيت,Khodi el jacket,"Here, take my jacket",H,s747-khodi-el-jacket
+S748,P30,Couple & Married Life,خلّينا في البيت,Khallina fel beit,Let's just stay home,B,s748-khallina-fel-beit
+S749,P30,Couple & Married Life,خلاص أنا الغلطان,Khalas ana el ghaltan,"Fine, I'm the one who's wrong",H,s749-khalas-ana-el-ghaltan
+S750,P30,Couple & Married Life,Date night 🕯️,Date night,Dressed up for date night,B,s750-date-night
+S751,P31,Parenting,ذاكرت؟,Zakert?,Did you study?,H,s751-zakert
+S752,P31,Parenting,ده منهج إيه ده؟!,Da manhag eh da?!,What IS this curriculum?!,H,s752-da-manhag-eh-da
+S753,P31,Parenting,روح اسأل مامتك,Roo7 es2al mamtak,Go ask your mom,H,s753-roo7-es2al-mamtak
+S754,P31,Parenting,سؤال كمان؟!,So2al kaman?!,Another question?!,F,s754-so2al-kaman
+S755,P31,Parenting,عشان أنا قلت كده,3ashan ana 2olt keda,Because I said so,H,s755-3ashan-ana-2olt-keda
+S756,P31,Parenting,اتأخرنا على المدرسة!,Et2akharna 3al madrasa!,We're late for school!,B,s756-et2akharna-3al-madrasa
+S757,P31,Parenting,مجلس الآباء,Maglis el aba2,Parent-teacher meeting,B,s757-maglis-el-aba2
+S758,P31,Parenting,المدرسة بتتصل,El madrasa betetesel,The school is calling…,F,s758-el-madrasa-betetesel
+S759,P31,Parenting,مفيش لعب النهاردة,Mafeesh le3ab ennaharda,No toys today,H,s759-mafeesh-le3ab-ennaharda
+S760,P31,Parenting,نفس عميق,Nafas 3ame2,"Deep breath, stay calm",F,s760-nafas-3ame2
+S761,P31,Parenting,يا ولاد اهدوا بقى,Ya welad ehdo ba2a,"Kids, calm down please!",H,s761-ya-welad-ehdo-ba2a
+S762,P31,Parenting,الهدوء ده مش طبيعي,El hodoo2 da msh tabee3y,This silence is suspicious,F,s762-el-hodoo2-da-msh-tabee3y
+S763,P31,Parenting,آه يا رجلي!,Ah ya regly!,"Stepped on a toy, ouch!",B,s763-ah-ya-regly
+S764,P31,Parenting,بركّب اللعبة,Barakkeb el le3ba,Assembling the toy (send help),B,s764-barakkeb-el-le3ba
+S765,P31,Parenting,افتح بقك.. الطيارة جاية,Efta7 bo22ak.. el tayyara gaya,Here comes the airplane!,H,s765-efta7-bo22ak-el-tayyara-gaya
+S766,P31,Parenting,مصروفك خلص؟!,Masroofak kheles?!,Allowance gone already?!,H,s766-masroofak-kheles
+S767,P31,Parenting,ده ابني!,Da ebny!,That's my kid! Proud parent,B,s767-da-ebny
+S768,P31,Parenting,حبيب بابا,7abib baba,Daddy's sweetheart,H,s768-7abib-baba
+S769,P31,Parenting,فرحتي بيك,Far7ety beek,My heart's full for you,H,s769-far7ety-beek
+S770,P31,Parenting,نكتة بايخة 😎,Nokta baykha,Classic dad joke,H,s770-nokta-baykha
+S771,P31,Parenting,عندنا ثانوية عامة,3andena sanaweya 3amma,"Finals-year kid, everyone hush",B,s771-3andena-sanaweya-3amma
+S772,P31,Parenting,يلا على السرير,Yalla 3al sereer,"Bedtime, right now",B,s772-yalla-3al-sereer
+S773,P31,Parenting,لسه صاحيين؟!,Lessa sa7yeen?!,You're STILL awake?!,F,s773-lessa-sa7yeen
+S774,P31,Parenting,حدوتة قبل النوم,7adoota 2abl el nom,Bedtime story time,H,s774-7adoota-2abl-el-nom
+S775,P31,Parenting,نمت قبل العيال,Nemt 2abl el 3eyal,Fell asleep before the kids,B,s775-nemt-2abl-el-3eyal
+S776,P32,Compliments & Hype,يا ملك 👑,Ya malek,You're the king,H,s776-ya-malek
+S777,P32,Compliments & Hype,إنت أسطورة,Enta ostoora,You're a legend,B,s777-enta-ostoora
+S778,P32,Compliments & Hype,عاش!,3ash!,"Well done, respect!",H,s778-3ash
+S779,P32,Compliments & Hype,طلقة 🔥,Tal2a,Absolute fire,H,s779-tal2a
+S780,P32,Compliments & Hype,يا وحش!,Ya wa7sh!,Beast mode!,H,s780-ya-wa7sh
+S781,P32,Compliments & Hype,Standing ovation 👏,Standing ovation,Standing ovation for you,B,s781-standing-ovation
+S782,P32,Compliments & Hype,برفعلك القبعة 🎩,Barfa3lak el 2ob3a,Hats off to you,H,s782-barfa3lak-el-2ob3a
+S783,P32,Compliments & Hype,Nailed it 🎯,Nailed it,You nailed it,B,s783-nailed-it
+S784,P32,Compliments & Hype,قفلتها!,2afaltaha!,You maxed it out!,F,s784-2afaltaha
+S785,P32,Compliments & Hype,كسّرت الدنيا,Kassart el donya,You smashed it,B,s785-kassart-el-donya
+S786,P32,Compliments & Hype,مستوى تاني خالص,Mostawa tany khales,That's next level,H,s786-mostawa-tany-khales
+S787,P32,Compliments & Hype,أكبر فان ليك,Akbar fan leek,Your biggest fan,B,s787-akbar-fan-leek
+S788,P32,Compliments & Hype,إيه الشياكة دي؟,Eh el shayaka di?,Looking sharp!,F,s788-eh-el-shayaka-di
+S789,P32,Compliments & Hype,لايق عليك,Laye2 3aleek,It really suits you,H,s789-laye2-3aleek
+S790,P32,Compliments & Hype,إنت نجم ⭐,Enta negm,You're a star,F,s790-enta-negm
+S791,P32,Compliments & Hype,يا عبقري,Ya 3ab2ary,You're a genius!,F,s791-ya-3ab2ary
+S792,P32,Compliments & Hype,الله ينوّر,Allah yenawwar,"Brilliant, well said",H,s792-allah-yenawwar
+S793,P32,Compliments & Hype,عظمة على عظمة,3azama 3ala 3azama,Pure greatness,H,s793-3azama-3ala-3azama
+S794,P32,Compliments & Hype,مفيش زيك,Mafeesh zayak,There's no one like you,F,s794-mafeesh-zayak
+S795,P32,Compliments & Hype,رفعت راسنا,Rafa3t rasna,You made us so proud,B,s795-rafa3t-rasna
+S796,P32,Compliments & Hype,يا سيد الناس,Ya sayed el nas,You're the best of people,B,s796-ya-sayed-el-nas
+S797,P32,Compliments & Hype,تستاهل كل خير,Testahel kol kheir,You deserve all the best,H,s797-testahel-kol-kheir
+S798,P32,Compliments & Hype,ما شاء الله عليك,Mashallah 3aleek,"So impressive, bless you",F,s798-mashallah-3aleek
+S799,P32,Compliments & Hype,The GOAT 🐐,The GOAT,Greatest of all time,H,s799-the-goat
+S800,P32,Compliments & Hype,أنا الهايب مان بتاعك,Ana el hype man beta3ak,Your official hype man,B,s800-ana-el-hype-man-beta3ak
+S801,P33,Apologies & Making Up,متزعلش مني,Matez3alsh menny,Don't be mad at me,F,s801-matez3alsh-menny
+S802,P33,Apologies & Making Up,مكانش قصدي,Makansh 2asdy,I didn't mean it,F,s802-makansh-2asdy
+S803,P33,Apologies & Making Up,حقك على راسي,7a22ak 3ala rasy,"My bad, you're right",H,s803-7a22ak-3ala-rasy
+S804,P33,Apologies & Making Up,أبوس راسك,Aboos rasak,"Please, I'm begging you",H,s804-aboos-rasak
+S805,P33,Apologies & Making Up,سامحني 🥺,Sam7ny,Please forgive me,B,s805-sam7ny
+S806,P33,Apologies & Making Up,لو كنت زعّلتك يعني,Law kont za3altak ya3ny,"""If"" I upset you…",F,s806-law-kont-za3altak-ya3ny
+S807,P33,Apologies & Making Up,Sorry not sorry 😏,Sorry not sorry,Not really sorry,B,s807-sorry-not-sorry
+S808,P33,Apologies & Making Up,رسالة اعتذار,Resalet e3tezar,The very long apology,B,s808-resalet-e3tezar
+S809,P33,Apologies & Making Up,مش هتتكرر تاني,Msh hatetkarrar tany,It won't happen again,H,s809-msh-hatetkarrar-tany
+S810,P33,Apologies & Making Up,آسف يا كبير,Asef ya kebeer,"Sorry, boss",H,s810-asef-ya-kebeer
+S811,P33,Apologies & Making Up,عربون محبة 🎁,3arboon ma7abba,A little peace offering,H,s811-3arboon-ma7abba
+S812,P33,Apologies & Making Up,أعزمك على قهوة؟,A3zemak 3ala 2ahwa?,Coffee on me? Truce?,H,s812-a3zemak-3ala-2ahwa
+S813,P33,Apologies & Making Up,عزومة الصلح عليا,3ezoomet el sol7 3alaya,"Make-up dinner, on me",B,s813-3ezoomet-el-sol7-3alaya
+S814,P33,Apologies & Making Up,هدنة؟ 🏳️,Hodna?,Truce? Can we stop fighting?,B,s814-hodna
+S815,P33,Apologies & Making Up,يلا نتصالح,Yalla netsale7,Let's make up,H,s815-yalla-netsale7
+S816,P33,Apologies & Making Up,صافي يا لبن؟,Safy ya laban?,Are we good?,H,s816-safy-ya-laban
+S817,P33,Apologies & Making Up,حليب يا قشطة,7aleeb ya 2eshta,"All good, we're cool",H,s817-7aleeb-ya-2eshta
+S818,P33,Apologies & Making Up,نفتح صفحة جديدة,Nefta7 saf7a gdeeda,"Let's start over, clean slate",H,s818-nefta7-saf7a-gdeeda
+S819,P33,Apologies & Making Up,لسه زعلان؟,Lessa za3lan?,Still mad at me?,F,s819-lessa-za3lan
+S820,P33,Apologies & Making Up,اضحك بقى,Ed7ak ba2a,"Come on, smile",H,s820-ed7ak-ba2a
+S821,P33,Apologies & Making Up,إحنا كويسين؟,E7na kwayseen?,Are we okay now?,F,s821-e7na-kwayseen
+S822,P33,Apologies & Making Up,الدنيا مش مستاهلة,El donya msh mestahla,It's not worth fighting over,B,s822-el-donya-msh-mestahla
+S823,P33,Apologies & Making Up,عدّيها المرة دي,3addeeha el marra di,Let it slide this once,F,s823-3addeeha-el-marra-di
+S824,P33,Apologies & Making Up,المسامح كريم,El mesame7 kareem,Forgiving is noble,H,s824-el-mesame7-kareem
+S825,P33,Apologies & Making Up,مش هنخسر بعض,Msh hanekhsar ba3d,We won't lose each other,B,s825-msh-hanekhsar-ba3d
+S826,P34,Polite Refusals & Boundaries,ربنا يسهل,Rabena yesahhel,We'll see (probably not),H,s826-rabena-yesahhel
+S827,P34,Polite Refusals & Boundaries,نشوف,Nshoof,We'll see…,F,s827-nshoof
+S828,P34,Polite Refusals & Boundaries,مرة تانية,Marra tanya,Maybe another time,H,s828-marra-tanya
+S829,P34,Polite Refusals & Boundaries,مش هينفع,Msh hayenfa3,"Sorry, that won't work",H,s829-msh-hayenfa3
+S830,P34,Polite Refusals & Boundaries,تتعوّض,Tet3awwad,We'll make up for it,H,s830-tet3awwad
+S831,P34,Polite Refusals & Boundaries,عندي ظروف,3andy zoroof,Something came up,F,s831-3andy-zoroof
+S832,P34,Polite Refusals & Boundaries,مش فاضي اليوم ده,Msh fady el yoom da,I'm busy that day,H,s832-msh-fady-el-yoom-da
+S833,P34,Polite Refusals & Boundaries,كنت ناوي آجي بس…,Kont nawy aagy bas…,"I meant to come, but…",F,s833-kont-nawy-aagy-bas
+S834,P34,Polite Refusals & Boundaries,مقدرش أكسفك بس…,Ma2darsh akasfak bas…,"I hate to say no, but…",H,s834-ma2darsh-akasfak-bas
+S835,P34,Polite Refusals & Boundaries,لأ يا حبيبي,La2 ya 7abibi,"No, dear. Firmly.",F,s835-la2-ya-7abibi
+S836,P34,Polite Refusals & Boundaries,لأ شكراً,La2 shokran,"No thanks, I'm good",H,s836-la2-shokran
+S837,P34,Polite Refusals & Boundaries,مش في إيدي,Msh f eidy,It's out of my hands,H,s837-msh-f-eidy
+S838,P34,Polite Refusals & Boundaries,مش هقدر,Msh ha2dar,I can't make it,F,s838-msh-ha2dar
+S839,P34,Polite Refusals & Boundaries,هرجعلك,Harga3lak,I'll get back to you,H,s839-harga3lak
+S840,P34,Polite Refusals & Boundaries,ألو؟ مش سامعك,Alo? Msh sam3ak,Hello? You're breaking up…,F,s840-alo-msh-sam3ak
+S841,P34,Polite Refusals & Boundaries,كان سايلنت والله,Kan silent wallahi,"My phone was on silent, I swear",H,s841-kan-silent-wallahi
+S842,P34,Polite Refusals & Boundaries,وقتي غالي,Wa2ty ghaly,My time is precious,B,s842-wa2ty-ghaly
+S843,P34,Polite Refusals & Boundaries,ممنوع الإزعاج 🔕,Mamnoo3 el ez3ag,Do not disturb,B,s843-mamnoo3-el-ez3ag
+S844,P34,Polite Refusals & Boundaries,لحد هنا وبس,Le7ad hena w bas,This is my limit,B,s844-le7ad-hena-w-bas
+S845,P34,Polite Refusals & Boundaries,ورايا مشوار,Waraya meshwar,"Gotta run, errand",B,s845-waraya-meshwar
+S846,P34,Polite Refusals & Boundaries,مش النهاردة,Msh ennaharda,Not today,B,s846-msh-ennaharda
+S847,P34,Polite Refusals & Boundaries,الإجازة دي بتاعتي,El agaza di beta3ty,This day off is mine,B,s847-el-agaza-di-beta3ty
+S848,P34,Polite Refusals & Boundaries,أنا على الحديدة,Ana 3al 7ededa,"I'm broke, so no",B,s848-ana-3al-7ededa
+S849,P34,Polite Refusals & Boundaries,هعتذر المرة دي,Ha3tezer el marra di,I'll pass this time,H,s849-ha3tezer-el-marra-di
+S850,P34,Polite Refusals & Boundaries,ماليش فيه,Maleesh feeh,Not my thing,F,s850-maleesh-feeh
+S851,P35,Gossip & Tea,قول قول,2ool 2ool,Tell me everything!,F,s851-2ool-2ool
+S852,P35,Gossip & Tea,Spill the tea ☕,Spill the tea,"Spill it, what happened?",H,s852-spill-the-tea
+S853,P35,Gossip & Tea,سمعت آخر خبر؟,Seme3t akher khabar?,Heard the latest?,H,s853-seme3t-akher-khabar
+S854,P35,Gossip & Tea,اسكت مش هتصدق!,Oskot msh hatsada2!,You won't believe this!,F,s854-oskot-msh-hatsada2
+S855,P35,Gossip & Tea,معايا خبر بمليون جنيه,Ma3aya khabar b malyoon geneih,I've got juicy news,H,s855-ma3aya-khabar-b-malyoon-geneih
+S856,P35,Gossip & Tea,بيني وبينك,Beeny w beenak,Just between us,F,s856-beeny-w-beenak
+S857,P35,Gossip & Tea,ما سمعتش مني حاجة,Ma sme3tsh menny 7aga,You didn't hear it from me,H,s857-ma-sme3tsh-menny-7aga
+S858,P35,Gossip & Tea,متقولش لحد,Mat2olsh le7ad,Don't tell anyone,F,s858-mat2olsh-le7ad
+S859,P35,Gossip & Tea,الحيطان ليها ودان,El 7eetan leeha widan,Walls have ears,H,s859-el-7eetan-leeha-widan
+S860,P35,Gossip & Tea,مش قصدي أتصنّت,Msh 2asdy atsannat,"Not eavesdropping, promise",B,s860-msh-2asdy-atsannat
+S861,P35,Gossip & Tea,أنا سامعكم على فكرة,Ana sam3ko 3ala fekra,"I can hear you, by the way",F,s861-ana-sam3ko-3ala-fekra
+S862,P35,Gossip & Tea,بتابع من بعيد,Bataba3 men be3eed,Watching from afar,B,s862-bataba3-men-be3eed
+S863,P35,Gossip & Tea,مصادري الخاصة,Masadry el khassa,My sources are private,H,s863-masadry-el-khassa
+S864,P35,Gossip & Tea,عايز التفاصيل,3ayez el tafaseel,I need ALL the details,H,s864-3ayez-el-tafaseel
+S865,P35,Gossip & Tea,من الآخر,Men el akher,Cut to the chase,B,s865-men-el-akher
+S866,P35,Gossip & Tea,اقعد.. الحكاية طويلة,O23od.. el 7ekaya taweela,"Sit down, it's a long story",B,s866-o23od-el-7ekaya-taweela
+S867,P35,Gossip & Tea,جروب الرغي,Group el raghy,The gossip group chat,H,s867-group-el-raghy
+S868,P35,Gossip & Tea,مش بحب الرغي بس…,Msh ba7eb el raghy bas…,"I don't gossip, but…",F,s868-msh-ba7eb-el-raghy-bas
+S869,P35,Gossip & Tea,الموضوع فيه إنّ,El mawdoo3 feeh enn,There's more to this story,F,s869-el-mawdoo3-feeh-enn
+S870,P35,Gossip & Tea,ده كلام كبير,Da kalam kebeer,"Whoa, that's huge",F,s870-da-kalam-kebeer
+S871,P35,Gossip & Tea,عرفت منين؟!,3eraft mnein?!,How do you know that?!,F,s871-3eraft-mnein
+S872,P35,Gossip & Tea,بلوت تويست 😱,Plot twist,Plot twist!,F,s872-plot-twist
+S873,P35,Gossip & Tea,فضيحة بجلاجل,Fade7a b galagel,A full-blown scandal,B,s873-fade7a-b-galagel
+S874,P35,Gossip & Tea,جبنا سيرة القط جه ينط,"Gebna seret el 2ott, gah yenot",Speak of the devil,B,s874-gebna-seret-el-2ott-gah-yenot
+S875,P35,Gossip & Tea,مش قلتلكم؟!,Msh 2oltelko?!,Didn't I tell you all?!,B,s875-msh-2oltelko
+S876,P36,Shared Occasions,عيد ميلاد مجيد,3eid milad maged,Merry Christmas (7 January),H,s876-3eid-milad-maged
+S877,P36,Shared Occasions,Merry Christmas يا صاحبي,Merry Christmas ya sa7by,Christmas wishes to a friend,F,s877-merry-christmas-ya-sa7by
+S878,P36,Shared Occasions,كل سنة وإنتوا طيبين يا جيران,Kol sana w ento tayebeen ya geran,Holiday wishes to the neighbors,B,s878-kol-sana-w-ento-tayebeen-ya-geran
+S879,P36,Shared Occasions,عيد الحب,3eid el 7ob,Valentine's Day,H,s879-3eid-el-7ob
+S880,P36,Shared Occasions,الوردة بكام؟!,El warda bkam?!,How much for one rose?!,F,s880-el-warda-bkam
+S881,P36,Shared Occasions,الدبدوب الأحمر,El dabdoob el a7mar,The giant red teddy bear,B,s881-el-dabdoob-el-a7mar
+S882,P36,Shared Occasions,كل سنة وإنتي طيبة يا ست الكل,Kol sana w enty tayeba ya set el kol,"Happy Mother's Day, Mom",H,s882-kol-sana-w-enty-tayeba-ya-set-el-kol
+S883,P36,Shared Occasions,ست الحبايب,Set el 7abayeb,"Mom, the dearest of all",F,s883-set-el-7abayeb
+S884,P36,Shared Occasions,إنتي الدنيا كلها,Enty el donya kollaha,"Mom, you're my whole world",F,s884-enty-el-donya-kollaha
+S885,P36,Shared Occasions,أجيب لماما إيه؟,Ageeb le mama eh?,What gift do I get Mom?,H,s885-ageeb-le-mama-eh
+S886,P36,Shared Occasions,فطار لماما في السرير,Fetar le mama fel sereer,Breakfast in bed for Mom,B,s886-fetar-le-mama-fel-sereer
+S887,P36,Shared Occasions,متنساش حماتك,Matensash 7amatak,Don't forget your mother-in-law,H,s887-matensash-7amatak
+S888,P36,Shared Occasions,عيد قيامة مجيد,3eid 2eyama maged,Happy Easter,H,s888-3eid-2eyama-maged
+S889,P36,Shared Occasions,يلا على الجنينة,Yalla 3al genena,Off to the park picnic,B,s889-yalla-3al-genena
+S890,P36,Shared Occasions,فرشنا الحصيرة,Farashna el 7aseera,"Picnic mat's down, come sit",B,s890-farashna-el-7aseera
+S891,P36,Shared Occasions,البيض الملون,El beid el melawwen,Colored eggs for Sham El-Nessim,H,s891-el-beid-el-melawwen
+S892,P36,Shared Occasions,إيدي اتلونت,Eedy etlawwenet,Egg dye all over my hands,H,s892-eedy-etlawwenet
+S893,P36,Shared Occasions,ريحة الفسيخ!,Re7et el feseekh!,That salted-fish smell!,F,s893-re7et-el-feseekh
+S894,P36,Shared Occasions,رنجة ولا فسيخ؟,Renga wala feseekh?,Herring or salted fish?,H,s894-renga-wala-feseekh
+S895,P36,Shared Occasions,الطيارة الورق,El tayyara el wara2,Flying a kite,B,s895-el-tayyara-el-wara2
+S896,P36,Shared Occasions,زحمة الجناين,Za7met el ganayen,The parks are packed,B,s896-za7met-el-ganayen
+S897,P36,Shared Occasions,كل سنة وإنت شقيان,Kol sana w enta sha2yan,"Happy Labor Day, hard worker",H,s897-kol-sana-w-enta-sha2yan
+S898,P36,Shared Occasions,إجازة عيد العمال,Agazet 3eid el 3ommal,Labor Day off,B,s898-agazet-3eid-el-3ommal
+S899,P36,Shared Occasions,شكراً يا أستاذ,Shokran ya ostaz,"Thank you, teacher",H,s899-shokran-ya-ostaz
+S900,P36,Shared Occasions,قم للمعلم وفّه التبجيلا,2om lel mo3allem waffeh el tabgeela,Honor your teacher (Teachers' Day),B,s900-2om-lel-mo3allem-waffeh-el-tabgeela
+S901,P37,Ramadan Scenes,فانوس رمضان,Fanous Ramadan,The Ramadan lantern,H,s901-fanous-ramadan
+S902,P37,Ramadan Scenes,علّقنا الزينة,3alla2na el zeena,Decorations are up,B,s902-3alla2na-el-zeena
+S903,P37,Ramadan Scenes,البيت بقى خيامية,El beit ba2a khayameya,Whole house in Ramadan fabric,B,s903-el-beit-ba2a-khayameya
+S904,P37,Ramadan Scenes,أيام فانوس أبو شمعة,Ayam fanoos abu sham3a,Back in the candle-lantern days,F,s904-ayam-fanoos-abu-sham3a
+S905,P37,Ramadan Scenes,أول يوم هنفطر فين؟,Awel youm hanefter fein?,Where's the first iftar?,H,s905-awel-youm-hanefter-fein
+S906,P37,Ramadan Scenes,متكلمنيش قبل الفطار,Matkallemneesh 2abl el fetar,Don't talk to me before iftar,F,s906-matkallemneesh-2abl-el-fetar
+S907,P37,Ramadan Scenes,ألحق الفطار!,Al7a2 el fetar!,Racing home for iftar,B,s907-al7a2-el-fetar
+S908,P37,Ramadan Scenes,الشوارع فضيت,El shaware3 fedyet,The streets empty at iftar,B,s908-el-shaware3-fedyet
+S909,P37,Ramadan Scenes,دقيقتين ونفطر,De2e2teen w nefter,Two minutes to iftar,H,s909-de2e2teen-w-nefter
+S910,P37,Ramadan Scenes,الأذان أذّن؟,El adan adden?,Has the maghrib call started?,F,s910-el-adan-adden
+S911,P37,Ramadan Scenes,التمر والمية الأول,El tamr wel maya el awel,Dates and water first,F,s911-el-tamr-wel-maya-el-awel
+S912,P37,Ramadan Scenes,السفرة جاهزة,El sofra gahza,The iftar table is ready,B,s912-el-sofra-gahza
+S913,P37,Ramadan Scenes,اتفضل معانا,Etfaddal ma3ana,Join us for iftar,H,s913-etfaddal-ma3ana
+S914,P37,Ramadan Scenes,سمبوسك!,Sambousak!,Sambousek pastries!,F,s914-sambousak
+S915,P37,Ramadan Scenes,قمر الدين,2amar el deen,Apricot drink time,F,s915-2amar-el-deen
+S916,P37,Ramadan Scenes,الكنافة ولا القطايف؟,El konafa wala el 2atayef?,Kunafa or qatayef?,H,s916-el-konafa-wala-el-2atayef
+S917,P37,Ramadan Scenes,الدماغ بتشتغل بعد الفطار,El demagh betshtaghal ba3d el fetar,My brain wakes up after iftar,H,s917-el-demagh-betshtaghal-ba3d-el-fetar
+S918,P37,Ramadan Scenes,مائدة الرحمن,Ma2edet el Ra7man,The charity iftar table,B,s918-ma2edet-el-ra7man
+S919,P37,Ramadan Scenes,فطّر صايم,Fattar sayem,Feed someone who is fasting,B,s919-fattar-sayem
+S920,P37,Ramadan Scenes,شنط رمضان,Shonat Ramadan,Packing Ramadan charity bags,H,s920-shonat-ramadan
+S921,P37,Ramadan Scenes,محتاجين متطوعين,Me7tageen motatawe3een,Volunteers needed,H,s921-me7tageen-motatawe3een
+S922,P37,Ramadan Scenes,سحور برا,So7our barra,Suhoor out with friends,B,s922-so7our-barra
+S923,P37,Ramadan Scenes,صحيني على السحور,Sa7eeny 3al so7our,Wake me up for suhoor,F,s923-sa7eeny-3al-so7our
+S924,P37,Ramadan Scenes,اشرب مية قبل الإمساك,Eshrab maya 2abl el emsak,Hydrate before dawn,H,s924-eshrab-maya-2abl-el-emsak
+S925,P37,Ramadan Scenes,مواعيدي اتقلبت,Mawa3eedy et2alabet,My sleep schedule flipped,B,s925-mawa3eedy-et2alabet
+S926,P38,Eid Scenes,العيال صحوني,El 3eyal sa7oony,The kids woke me at dawn,F,s926-el-3eyal-sa7oony
+S927,P38,Eid Scenes,صباح العيد,Saba7 el 3eid,Eid morning,H,s927-saba7-el-3eid
+S928,P38,Eid Scenes,الكحك وصل,El ka7k wesel,The Eid kahk is here,F,s928-el-ka7k-wesel
+S929,P38,Eid Scenes,عيدكم مبارك,3eedkom mobarak,Blessed Eid to you all,H,s929-3eedkom-mobarak
+S930,P38,Eid Scenes,ينعاد عليكم,Yen3ad 3aleikom,Many happy returns of Eid,F,s930-yen3ad-3aleikom
+S931,P38,Eid Scenes,Eid Mubarak ✨,Eid Mubarak ✨,Festive Eid greeting,B,s931-eid-mubarak
+S932,P38,Eid Scenes,فلوس جديدة من البنك,Feloos gedeeda men el bank,Crisp new notes for Eidiya,H,s932-feloos-gedeeda-men-el-bank
+S933,P38,Eid Scenes,طابور العيدية,Taboor el 3eedeya,The Eid money queue,B,s933-taboor-el-3eedeya
+S934,P38,Eid Scenes,إنت كبرت على العيدية,Enta kebert 3al 3eedeya,You're too old for Eid money,H,s934-enta-kebert-3al-3eedeya
+S935,P38,Eid Scenes,هاتها أشيلهالك,Hatha ashilhalak,"Give it, I'll keep it safe",H,s935-hatha-ashilhalak
+S936,P38,Eid Scenes,حطها في الحصالة,7otaha fel 7assala,Save it in the piggy bank,H,s936-7otaha-fel-7assala
+S937,P38,Eid Scenes,عيدية ديجيتال,3eedeya digital,Sending Eid money digitally,H,s937-3eedeya-digital
+S938,P38,Eid Scenes,حد يصورنا,7ad yesawwarna,Someone take our photo,H,s938-7ad-yesawwarna
+S939,P38,Eid Scenes,قولوا تشيز,2oolo cheese,Say cheese!,F,s939-2oolo-cheese
+S940,P38,Eid Scenes,واحدة كمان,Wa7da kaman,"One more photo, please",F,s940-wa7da-kaman
+S941,P38,Eid Scenes,التايمر شغال!,El timer shaghal!,The camera timer's on!,B,s941-el-timer-shaghal
+S942,P38,Eid Scenes,خروجة العيد,Khrogett el 3eid,The Eid outing,B,s942-khrogett-el-3eid
+S943,P38,Eid Scenes,الملاهي,El malahy,The amusement park,B,s943-el-malahy
+S944,P38,Eid Scenes,مركب في النيل,Markeb fel Nil,A Nile boat ride,B,s944-markeb-fel-nil
+S945,P38,Eid Scenes,فطار الكبدة,Fetar el kebda,Eid al-Adha liver breakfast,H,s945-fetar-el-kebda
+S946,P38,Eid Scenes,غدا العيد,Ghada el 3eid,The Eid al-Adha family lunch,B,s946-ghada-el-3eid
+S947,P38,Eid Scenes,التلاجة اتملت,El tallaga etmallet,The fridge is packed full,B,s947-el-tallaga-etmallet
+S948,P38,Eid Scenes,خد معاك علبة,Khod ma3ak 3elba,Take some food home,H,s948-khod-ma3ak-3elba
+S949,P38,Eid Scenes,نومة العيد,Nomet el 3eid,The post-lunch Eid nap,B,s949-nomet-el-3eid
+S950,P38,Eid Scenes,العيدية خلصت,El 3eedeya khelset,My Eid money's gone,H,s950-el-3eedeya-khelset
+S951,P39,Summer 2,العربية محمّلة,El 3arabeya me7ammela,Car loaded for the beach,B,s951-el-3arabeya-me7ammela
+S952,P39,Summer 2,حجزنا مكان,7agazna makan,Beach spot claimed!,B,s952-7agazna-makan
+S953,P39,Summer 2,الشمسية طارت,El shamseya taret,The umbrella blew away,B,s953-el-shamseya-taret
+S954,P39,Summer 2,الرملة في كل حتة,El ramla f kol 7etta,Sand everywhere,B,s954-el-ramla-f-kol-7etta
+S955,P39,Summer 2,رملة في الساندوتش,Ramla fel sandwich,Sand in my sandwich,F,s955-ramla-fel-sandwich
+S956,P39,Summer 2,حط صن بلوك,7ott sunblock,Put on sunscreen!,H,s956-7ott-sunblock
+S957,P39,Summer 2,عامل زي الشبح,3amel zay el shab7,"Too much sunscreen, ghost face",F,s957-3amel-zay-el-shab7
+S958,P39,Summer 2,حد يدهنلي ضهري,7ad yedhenly dahry,Someone do my back!,B,s958-7ad-yedhenly-dahry
+S959,P39,Summer 2,المية ساقعة!,El maya sa23a!,The water's freezing!,B,s959-el-maya-sa23a
+S960,P39,Summer 2,يلا ننط,Yalla nenot,Let's jump in!,B,s960-yalla-nenot
+S961,P39,Summer 2,سبّاح محترف,Sabba7 mo7taref,"""Pro"" swimmer in floaties",H,s961-sabba7-mo7taref
+S962,P39,Summer 2,ماتخشش جوه أوي,Matkhoshsh gowwa awi,Don't go too deep!,H,s962-matkhoshsh-gowwa-awi
+S963,P39,Summer 2,الموج عالي,El moog 3aly,The waves are huge,B,s963-el-moog-3aly
+S964,P39,Summer 2,فريسكا!,Freska!,The beach wafer seller's call,H,s964-freska
+S965,P39,Summer 2,على السكينة,3al sekkeena,Cut the watermelon first!,H,s965-3al-sekkeena
+S966,P39,Summer 2,طلعت قرعة,Tel3et 2ar3a,The melon turned out a dud,F,s966-tel3et-2ar3a
+S967,P39,Summer 2,بطيخ بالجبنة,Batteekh bel gebna,Watermelon with white cheese,H,s967-batteekh-bel-gebna
+S968,P39,Summer 2,ليمون نعناع,Lamoon ne3na3,Mint lemonade,F,s968-lamoon-ne3na3
+S969,P39,Summer 2,دش ساقع,Dosh sa23,"A cold shower, finally",H,s969-dosh-sa23
+S970,P39,Summer 2,سهرة على البحر,Sahra 3al ba7r,Summer night by the sea,H,s970-sahra-3al-ba7r
+S971,P39,Summer 2,ترمس الكورنيش,Termes el corniche,Lupini beans on the corniche,H,s971-termes-el-corniche
+S972,P39,Summer 2,الناموس!,El namoos!,Mosquito attack at night,B,s972-el-namoos
+S973,P39,Summer 2,الناموسة في ودني,El namoosa f wedny,Mosquito buzzing in my ear,F,s973-el-namoosa-f-wedny
+S974,P39,Summer 2,الناموس أكلني,El namoos akalny,Eaten alive by mosquitoes,H,s974-el-namoos-akalny
+S975,P39,Summer 2,الرملة جت معانا,El ramla gat ma3ana,The sand came home with us,H,s975-el-ramla-gat-ma3ana
+S976,P40,Winter 2,بحب الشتا,Ba7eb el shetta,I love winter,F,s976-ba7eb-el-shetta
+S977,P40,Winter 2,ريحة المطر,Re7et el matar,The smell of rain,F,s977-re7et-el-matar
+S978,P40,Winter 2,لابس تلات طبقات,Labes talat taba2at,Wearing three layers,B,s978-labes-talat-taba2at
+S979,P40,Winter 2,إيدي اتجمدت,Eedy etgammedet,My hands are frozen,H,s979-eedy-etgammedet
+S980,P40,Winter 2,تيتا عملتلي كوفية,Teta 3amaletly kofeya,Grandma knitted me a scarf,H,s980-teta-3amaletly-kofeya
+S981,P40,Winter 2,الدفاية,El daffaya,The heater,B,s981-el-daffaya
+S982,P40,Winter 2,الدفاية بتاعتي,El daffaya beta3ty,The heater is mine,H,s982-el-daffaya-beta3ty
+S983,P40,Winter 2,حاجة بتتحرق!,7aga betet7ere2!,Something's burning!,F,s983-7aga-betet7ere2
+S984,P40,Winter 2,سحلب,Sa7lab,"Sahlab, please",H,s984-sa7lab
+S985,P40,Winter 2,حمص الشام,7ommos el Sham,Hot spiced chickpea drink,H,s985-7ommos-el-sham
+S986,P40,Winter 2,كاكاو سخن,Kakao sokhn,Hot cocoa,F,s986-kakao-sokhn
+S987,P40,Winter 2,اشرب ينسون,Eshrab yansoon,Drink anise tea for that cold,H,s987-eshrab-yansoon
+S988,P40,Winter 2,بطاطا مشوية,Batata mashweya,Roasted sweet potato,H,s988-batata-mashweya
+S989,P40,Winter 2,أبو فروة,Abu farwa,Roasted chestnuts,H,s989-abu-farwa
+S990,P40,Winter 2,شوربة عدس,Shorbet 3ads,Lentil soup weather,H,s990-shorbet-3ads
+S991,P40,Winter 2,قعدة شتوية,2a3da shetweya,A cozy winter evening,B,s991-2a3da-shetweya
+S992,P40,Winter 2,فيلم وبطانية,Film w bataneya,Movie and blanket night,B,s992-film-w-bataneya
+S993,P40,Winter 2,مطر يعني إجازة؟,Matar ya3ny agaza?,Rain means a day off?,F,s993-matar-ya3ny-agaza
+S994,P40,Winter 2,الشمسية اتقلبت,El shamseya et2alabet,Umbrella flipped inside out,B,s994-el-shamseya-et2alabet
+S995,P40,Winter 2,العربية رشت عليا,El 3arabeya rashet 3alaya,A car splashed me,B,s995-el-3arabeya-rashet-3alaya
+S996,P40,Winter 2,بنط فوق البرك,Banot fo2 el berak,Hopping over puddles,B,s996-banot-fo2-el-berak
+S997,P40,Winter 2,الغسيل اتبل,El ghaseel etbal,The laundry got soaked,H,s997-el-ghaseel-etbal
+S998,P40,Winter 2,أرضية الحمام تلج,Ardeyet el 7ammam talg,The bathroom floor is ice,B,s998-ardeyet-el-7ammam-talg
+S999,P40,Winter 2,المية سخنت؟,El maya sokhnet?,Is the water hot yet?,F,s999-el-maya-sokhnet
+S1000,P40,Winter 2,السخان فصل,El sakhan fesel,The water heater died,H,s1000-el-sakhan-fesel
+S1001,P41,School & University,المدارس فتحت,El madares fat7et,"Schools are back, parents cheer",B,s1001-el-madares-fat7et
+S1002,P41,School & University,أول يوم مدرسة,Awel youm madrasa,First day of school,H,s1002-awel-youm-madrasa
+S1003,P41,School & University,طابور الصباح,Taboor el saba7,Morning school assembly,B,s1003-taboor-el-saba7
+S1004,P41,School & University,اليونيفورم ضيق,El uniform dayya2,The uniform's too small,B,s1004-el-uniform-dayya2
+S1005,P41,School & University,دخّل القميص,Dakhkhal el 2amees,Tuck your shirt in!,H,s1005-dakhkhal-el-2amees
+S1006,P41,School & University,تجليد الكتب,Tagleed el kotob,Covering the schoolbooks,H,s1006-tagleed-el-kotob
+S1007,P41,School & University,مصاريف المدرسة,Masareef el madrasa,School fees shock,F,s1007-masareef-el-madrasa
+S1008,P41,School & University,التنسيق,El tanse2,University placement results,F,s1008-el-tanse2
+S1009,P41,School & University,دكتور ولا مهندس؟,Doktor wala mohandes?,Doctor or engineer?,H,s1009-doktor-wala-mohandes
+S1010,P41,School & University,الملف الأخضر,El malaf el akhdar,The green paperwork folder,B,s1010-el-malaf-el-akhdar
+S1011,P41,School & University,أول محاضرة,Awel mo7adra,First lecture,H,s1011-awel-mo7adra
+S1012,P41,School & University,محاضرة ٨ الصبح,Mo7adra 8 el sob7,The 8 a.m. lecture,B,s1012-mo7adra-8-el-sob7
+S1013,P41,School & University,المحاضرة اتلغت!,El mo7adra etlaghet!,Lecture cancelled!,B,s1013-el-mo7adra-etlaghet
+S1014,P41,School & University,جروب الدفعة,Group el daf3a,The class group chat,H,s1014-group-el-daf3a
+S1015,P41,School & University,حد عنده الشيت؟,7ad 3ando el sheet?,Anyone got the handout?,F,s1015-7ad-3ando-el-sheet
+S1016,P41,School & University,الواجب كان فيه إيه؟,El wageb kan feeh eh?,What was the homework?,H,s1016-el-wageb-kan-feeh-eh
+S1017,P41,School & University,جروب أولياء الأمور,Group awleya2 el omour,The parents' class group,H,s1017-group-awleya2-el-omour
+S1018,P41,School & University,مشروع التخرج,Mashroo3 el takharog,The graduation project,B,s1018-mashroo3-el-takharog
+S1019,P41,School & University,أنا اللي شايل التيم,Ana elly shayel el team,I'm carrying the whole team,B,s1019-ana-elly-shayel-el-team
+S1020,P41,School & University,المناقشة بكرة,El mona2sha bokra,Project defense is tomorrow,F,s1020-el-mona2sha-bokra
+S1021,P41,School & University,امتياز!,Emteyaz!,Graded with distinction!,H,s1021-emteyaz
+S1022,P41,School & University,تالتة ثانوي,Talta sanawy,Final year of high school,F,s1022-talta-sanawy
+S1023,P41,School & University,بيت فيه ثانوية عامة,Beit feeh sanaweya 3amma,"Exam-year home, everyone hush",B,s1023-beit-feeh-sanaweya-3amma
+S1024,P41,School & University,الامتحان جه من برا المنهج,El emte7an geh men barra el manhag,The exam was off-syllabus,H,s1024-el-emte7an-geh-men-barra-el-manhag
+S1025,P41,School & University,المجموع كام؟,El magmoo3 kam?,Everyone asking your final score,F,s1025-el-magmoo3-kam
+S1026,P42,New Year & Birthdays,سهرة راس السنة,Sahret ras el sana,New Year's Eve party,B,s1026-sahret-ras-el-sana
+S1027,P42,New Year & Birthdays,العد التنازلي,El 3add el tanazoly,The New Year countdown,B,s1027-el-3add-el-tanazoly
+S1028,P42,New Year & Birthdays,سنة سعيدة,Sana sa3eeda,Happy New Year,H,s1028-sana-sa3eeda
+S1029,P42,New Year & Birthdays,نمت قبل ١٢,Nemt 2abl 12,Fell asleep before midnight,B,s1029-nemt-2abl-12
+S1030,P42,New Year & Birthdays,السنة عدّت بسرعة,El sana 3addet besor3a,The year flew by,F,s1030-el-sana-3addet-besor3a
+S1031,P42,New Year & Birthdays,قرارات السنة الجديدة,2ararat el sana el gedeeda,New Year's resolutions,H,s1031-2ararat-el-sana-el-gedeeda
+S1032,P42,New Year & Birthdays,الأجندة الجديدة,El agenda el gedeeda,The brand-new planner,H,s1032-el-agenda-el-gedeeda
+S1033,P42,New Year & Birthdays,"New year, new me ✨","New year, new me ✨",The big glow-up promise,B,s1033-new-year-new-me
+S1034,P42,New Year & Birthdays,اشتركت في الجيم,Eshtarakt fel gym,I joined the gym,H,s1034-eshtarakt-fel-gym
+S1035,P42,New Year & Birthdays,روحت مرة واحدة,Ro7t marra wa7da,Went to the gym once,F,s1035-ro7t-marra-wa7da
+S1036,P42,New Year & Birthdays,٢ يناير,2 Yanayer,"January 2, resolutions over",H,s1036-2-yanayer
+S1037,P42,New Year & Birthdays,السنة الجاية هتفرق,El sana el gaya hatefre2,Next year will be different,H,s1037-el-sana-el-gaya-hatefre2
+S1038,P42,New Year & Birthdays,هابي بيرث داي,Happy birthday,Happy birthday!,H,s1038-happy-birthday
+S1039,P42,New Year & Birthdays,اطفوا النور.. جه!,Etfo el nour.. geh!,"Lights off, the birthday boy's here!",B,s1039-etfo-el-nour-geh
+S1040,P42,New Year & Birthdays,اتعملي سربرايز,Et3amalli surprise,They threw me a surprise,B,s1040-et3amalli-surprise
+S1041,P42,New Year & Birthdays,عاملين نفسهم ناسيين,3amleen nafsohom naseyeen,Pretending they forgot my birthday,H,s1041-3amleen-nafsohom-naseyeen
+S1042,P42,New Year & Birthdays,طفّي الشمع!,Taffy el sham3!,Blow out the candles!,F,s1042-taffy-el-sham3
+S1043,P42,New Year & Birthdays,التورتة في وشي,El torta f weshy,Cake in my face,F,s1043-el-torta-f-weshy
+S1044,P42,New Year & Birthdays,جبتلك هدية,Gebtelak hedeya,I got you a gift,H,s1044-gebtelak-hedeya
+S1045,P42,New Year & Birthdays,الشمع كتير,El shama3 kteer,Too many candles now,H,s1045-el-shama3-kteer
+S1046,P42,New Year & Birthdays,شعرة بيضا!,Sha3ra beida!,My first grey hair!,F,s1046-sha3ra-beida
+S1047,P42,New Year & Birthdays,نضارة القراية,Naddaret el 2raya,Time for reading glasses,H,s1047-naddaret-el-2raya
+S1048,P42,New Year & Birthdays,لسه شباب,Lessa shabab,Still young!,B,s1048-lessa-shabab
+S1049,P42,New Year & Birthdays,كبرنا يا صاحبي,Kebrna ya sa7by,"We got old, buddy",H,s1049-kebrna-ya-sa7by
+S1050,P42,New Year & Birthdays,الحياة تبدأ بعد الأربعين,El 7aya tebda2 ba3d el arbe3een,Life begins at forty,H,s1050-el-7aya-tebda2-ba3d-el-arbe3een
+S1051,P43,Global Meme Poses 2,ذكاء طبيعي مش اصطناعي,Zaka2 tabee3y msh estena3y,Smug about a clever shortcut,F,s1051-zaka2-tabee3y-msh-estena3y
+S1052,P43,Global Meme Poses 2,مين كان يتوقع؟,Meen kan yetwa2a3?,Fake shock at an obvious outcome,F,s1052-meen-kan-yetwa2a3
+S1053,P43,Global Meme Poses 2,أدوس على أنهي؟,Adous 3ala anhy?,Torn between two choices,H,s1053-adous-3ala-anhy
+S1054,P43,Global Meme Poses 2,ده بج ولا فيتشر؟,Da bug wala feature?,Is this a bug or a feature?,H,s1054-da-bug-wala-feature
+S1055,P43,Global Meme Poses 2,الإزازة وقفت!,El ezaza wa2fet!,Landed the bottle flip!,B,s1055-el-ezaza-wa2fet
+S1056,P43,Global Meme Poses 2,Stonks 📈,Stonks,Profits are up (ironically),H,s1056-stonks
+S1057,P43,Global Meme Poses 2,امسكلي الشاي,Emsekly el shay,"Hold my tea, watch this",H,s1057-emsekly-el-shay
+S1058,P43,Global Meme Poses 2,كله مترابط!,Kollo metrabet!,I've connected all the dots,B,s1058-kollo-metrabet
+S1059,P43,Global Meme Poses 2,ذهنياً أنا في الساحل,Zehneyan ana fel sa7el,"Body at work, mind on vacation",H,s1059-zehneyan-ana-fel-sa7el
+S1060,P43,Global Meme Poses 2,بعزفلك على أصغر كمنجة,Ba3zeflak 3ala asghar kamanga,"Sarcastic ""boo-hoo"" sympathy",F,s1060-ba3zeflak-3ala-asghar-kamanga
+S1061,P43,Global Meme Poses 2,عيني راحت للجديد,3eny ra7et lel gedeed,Tempted by the shiny new thing,H,s1061-3eny-ra7et-lel-gedeed
+S1062,P43,Global Meme Poses 2,مكسب صغير بس حلو,Maksab soghayar bas 7elw,A small win still counts,H,s1062-maksab-soghayar-bas-7elw
+S1063,P43,Global Meme Poses 2,تحدي ولا عقاب؟,Ta7addy wala 3e2ab?,Is this a challenge or punishment?,B,s1063-ta7addy-wala-3e2ab
+S1064,P43,Global Meme Poses 2,الأرض لافا!,El ard lava!,The floor is lava!,B,s1064-el-ard-lava
+S1065,P43,Global Meme Poses 2,محارب الكيبورد,Mo7areb el keyboard,Fighting strangers online,H,s1065-mo7areb-el-keyboard
+S1066,P43,Global Meme Poses 2,وهنا اتولد الشرير,W hena etwalad el shereer,My villain origin story,F,s1066-w-hena-etwalad-el-shereer
+S1067,P43,Global Meme Poses 2,الحسبة مش راكبة,El 7esba msh rakba,The math doesn't add up,F,s1067-el-7esba-msh-rakba
+S1068,P43,Global Meme Poses 2,خد فلوسي حالاً,Khod felousy 7alan,Shut up and take my money,H,s1068-khod-felousy-7alan
+S1069,P43,Global Meme Poses 2,صرخة آخر الشهر,Sarkhet akher el shahr,The end-of-month scream,F,s1069-sarkhet-akher-el-shahr
+S1070,P43,Global Meme Poses 2,وضع الهيبة,Wad3 el hayba,Asserting dominance,B,s1070-wad3-el-hayba
+S1071,P43,Global Meme Poses 2,براجع حساباتي,Barage3 7esabaty,Rethinking my life choices,B,s1071-barage3-7esabaty
+S1072,P43,Global Meme Poses 2,بهرب من المسؤولية,Bahrab men el mas2ouleya,Running from my responsibilities,B,s1072-bahrab-men-el-mas2ouleya
+S1073,P43,Global Meme Poses 2,مشيت ومبصتش ورايا,Mesheit w mabassetsh warraya,"Walked away, never looked back",B,s1073-mesheit-w-mabassetsh-warraya
+S1074,P43,Global Meme Poses 2,ماما تعالي خديني,Mama ta3aly khodeeny,"Mom, come pick me up",H,s1074-mama-ta3aly-khodeeny
+S1075,P43,Global Meme Poses 2,Chef's kiss 🤌,Chef's kiss,Absolutely perfect,F,s1075-chef-s-kiss
+S1076,P44,Gaming,مش لاعب تاني!,Msh la3eb tany!,Rage quit,B,s1076-msh-la3eb-tany
+S1077,P44,Gaming,جيم كمان وأنام,Game kaman w anam,"One more game, then sleep",H,s1077-game-kaman-w-anam
+S1078,P44,Gaming,اللاج قاتلني,El lag 2atelny,The lag is killing me,F,s1078-el-lag-2atelny
+S1079,P44,Gaming,GG يا شباب,GG ya shabab,"Good game, everyone",H,s1079-gg-ya-shabab
+S1080,P44,Gaming,متكلمنيش.. أنا في ماتش,Matkallemneesh.. ana fe match,"Don't talk to me, mid-game",H,s1080-matkallemneesh-ana-fe-match
+S1081,P44,Gaming,جيم صغير في الاجتماع,Game soghayar fel egtema3,Sneaky game during the meeting,H,s1081-game-soghayar-fel-egtema3
+S1082,P44,Gaming,يلا يا سكواد!,Yalla ya squad!,"Squad, assemble!",H,s1082-yalla-ya-squad
+S1083,P44,Gaming,ماما فصلت الراوتر,Mama fasalet el router,Mom cut the internet mid-game,H,s1083-mama-fasalet-el-router
+S1084,P44,Gaming,AFK ثواني,AFK sawany,"Away from keyboard, back soon",B,s1084-afk-sawany
+S1085,P44,Gaming,لسه نوب,Lessa noob,Still a total beginner,F,s1085-lessa-noob
+S1086,P44,Gaming,ليفل أب!,Level up!,Just got better at life,B,s1086-level-up
+S1087,P44,Gaming,جيم أوفر,Game over,"It's over, we lost",B,s1087-game-over
+S1088,P44,Gaming,عملت ريسباون,3amalt respawn,"Back from the dead, back online",B,s1088-3amalt-respawn
+S1089,P44,Gaming,الشاحن قصير,El shahen 2osayar,Gaming chained to the wall,H,s1089-el-shahen-2osayar
+S1090,P44,Gaming,الفاينال بوس,El final boss,Facing the toughest challenge,H,s1090-el-final-boss
+S1091,P44,Gaming,هو الصبح طلع؟!,Howa el sob7 tele3?!,Gamed all night,F,s1091-howa-el-sob7-tele3
+S1092,P44,Gaming,حركة برو,7araka pro,Smooth pro move,H,s1092-7araka-pro
+S1093,P44,Gaming,شايل التيم على ضهري,Shayel el team 3ala dahry,Carrying the whole team,B,s1093-shayel-el-team-3ala-dahry
+S1094,P44,Gaming,مين بيحمّل؟!,Meen bey7ammel?!,Who's hogging the Wi-Fi?!,F,s1094-meen-bey7ammel
+S1095,P44,Gaming,رقصة الفوز,Ra2set el fooz,The victory dance,B,s1095-ra2set-el-fooz
+S1096,P44,Gaming,بدوس على أي زرار,Badous 3ala ay zorar,"Button mashing, winging it",F,s1096-badous-3ala-ay-zorar
+S1097,P44,Gaming,هات أوريك,Hat awareek,"Give it here, I'll show you",H,s1097-hat-awareek
+S1098,P44,Gaming,Achievement unlocked 🏆,Achievement unlocked,Did a small life thing,H,s1098-achievement-unlocked
+S1099,P44,Gaming,Pause! Pause!,Pause! Pause!,"Hold on, pause everything",F,s1099-pause-pause
+S1100,P44,Gaming,مين يلعب معايا؟,Meen yel3ab ma3aya?,Looking for a player two,H,s1100-meen-yel3ab-ma3aya
+S1101,P45,Movies & Streaming,حلقة ورا حلقة,7al2a wara 7al2a,Binge-watching all night,B,s1101-7al2a-wara-7al2a
+S1102,P45,Movies & Streaming,مش هقول.. بس النهاية تجنن,Msh ha2ool.. bas el nehaya tegannen,Teasing without spoiling,F,s1102-msh-ha2ool-bas-el-nehaya-tegannen
+S1103,P45,Movies & Streaming,حلقة كمان مش هتفرق,7al2a kaman msh hatfre2,One more episode won't hurt,H,s1103-7al2a-kaman-msh-hatfre2
+S1104,P45,Movies & Streaming,الفيلم ده عيّطني,El film da 3ayyatny,This movie made me cry,H,s1104-el-film-da-3ayyatny
+S1105,P45,Movies & Streaming,ساعة بقلّب ومش لاقي حاجة,Sa3a ba2alleb w msh la2y 7aga,"An hour browsing, found nothing",H,s1105-sa3a-ba2alleb-w-msh-la2y-7aga
+S1106,P45,Movies & Streaming,خلصت كده؟!,Khelset keda?!,It ended like THAT?!,F,s1106-khelset-keda
+S1107,P45,Movies & Streaming,فاصل ونواصل,Fasel w nwasel,"Quick break, back soon",H,s1107-fasel-w-nwasel
+S1108,P45,Movies & Streaming,الترجمة سبقتني,El targama sab2etny,The subtitles are too fast,H,s1108-el-targama-sab2etny
+S1109,P45,Movies & Streaming,هو ده الطيب ولا الشرير؟,Howa da el tayeb wala el shereer?,Asking questions all movie long,H,s1109-howa-da-el-tayeb-wala-el-shereer
+S1110,P45,Movies & Streaming,بتفرج من ورا المخدة,Batfarrag men wara el makhadda,Watching a horror film,F,s1110-batfarrag-men-wara-el-makhadda
+S1111,P45,Movies & Streaming,مستني الحلقة تنزل,Mestanny el 7al2a tenzel,Waiting for the new episode,B,s1111-mestanny-el-7al2a-tenzel
+S1112,P45,Movies & Streaming,Skip intro ⏩,Skip intro,Get to the point already,H,s1112-skip-intro
+S1113,P45,Movies & Streaming,على حساب ابن خالتي,3ala 7esab ebn khalty,Streaming on a borrowed account,H,s1113-3ala-7esab-ebn-khalty
+S1114,P45,Movies & Streaming,اقفل موبايلك يا أستاذ,E2fel mobaylak ya ostaz,Phones off in the cinema!,H,s1114-e2fel-mobaylak-ya-ostaz
+S1115,P45,Movies & Streaming,استنوا.. فيه مشهد بعد التتر,Estanno.. feeh mashhad ba3d el tetr,"Wait, there's a post-credits scene!",B,s1115-estanno-feeh-mashhad-ba3d-el-tetr
+S1116,P45,Movies & Streaming,عشرة من عشرة,3ashra men 3ashra,"Perfect, highly recommend",H,s1116-3ashra-men-3ashra
+S1117,P45,Movies & Streaming,واخد أكبر من حجمه,Wakhed akbar men 7agmo,"Overrated, not that great",F,s1117-wakhed-akbar-men-7agmo
+S1118,P45,Movies & Streaming,الجزء التاني بوّظه,El goz2 el tany bawwazo,The sequel ruined it,F,s1118-el-goz2-el-tany-bawwazo
+S1119,P45,Movies & Streaming,حافظه صم,7afzo som,"Rewatched it, know every line",H,s1119-7afzo-som
+S1120,P45,Movies & Streaming,لو أنا المخرج..,Law ana el mokhreg..,I'd have done it better,B,s1120-law-ana-el-mokhreg
+S1121,P45,Movies & Streaming,إعادة!,E3ada!,Take two! Let's redo it,B,s1121-e3ada
+S1122,P45,Movies & Streaming,الفشار خلص قبل الفيلم,El feshar khelis 2abl el film,Snacks gone before it starts,H,s1122-el-feshar-khelis-2abl-el-film
+S1123,P45,Movies & Streaming,شفته فين قبل كده؟,Shoftoh fein 2abl keda?,Where do I know that actor from?,F,s1123-shoftoh-fein-2abl-keda
+S1124,P45,Movies & Streaming,سنة لحد الموسم الجديد؟!,Sana le7ad el mawsem el gedeed?!,A whole year till next season?!,F,s1124-sana-le7ad-el-mawsem-el-gedeed
+S1125,P45,Movies & Streaming,غيّر القناة بسرعة!,Ghayyar el 2anah besor3a!,Awkward scene with the family,B,s1125-ghayyar-el-2anah-besor3a
+S1126,P46,Sports Beyond Football,بادل الساعة كام؟,Padel el sa3a kam?,What time is padel?,H,s1126-padel-el-sa3a-kam
+S1127,P46,Sports Beyond Football,البادل هو الجولف الجديد,El padel howa el golf el gedeed,Where the deals happen now,H,s1127-el-padel-howa-el-golf-el-gedeed
+S1128,P46,Sports Beyond Football,استنى ترجع من الإزاز,Estanna terga3 men el ezaz,"Patience, wait for the bounce",B,s1128-estanna-terga3-men-el-ezaz
+S1129,P46,Sports Beyond Football,مفيش كورت فاضي,Mafeesh court fady,Every court is booked,F,s1129-mafeesh-court-fady
+S1130,P46,Sports Beyond Football,الاسكواش مصري,El squash masry,Egypt rules squash,B,s1130-el-squash-masry
+S1131,P46,Sports Beyond Football,عيني على الكورة,3eny 3al kora,"Eyes on the ball, focused",F,s1131-3eny-3al-kora
+S1132,P46,Sports Beyond Football,تمرين ٦ الصبح,Tamreen 6 el sob7,Brutal early swim practice,H,s1132-tamreen-6-el-sob7
+S1133,P46,Sports Beyond Football,يلا نعوم!,Yalla ne3oum!,Let's go swimming!,B,s1133-yalla-ne3oum
+S1134,P46,Sports Beyond Football,آخر كيلو,Akher kilo,"Almost there, push through",B,s1134-akher-kilo
+S1135,P46,Sports Beyond Football,سبقت الزحمة بالعجلة,Sabe2t el za7ma bel 3agala,Beat the traffic on a bike,B,s1135-sabe2t-el-za7ma-bel-3agala
+S1136,P46,Sports Beyond Football,إيس!,Ace!,Nailed it on the first try,B,s1136-ace
+S1137,P46,Sports Beyond Football,كانت آوت!,Kanet out!,"It was out, I saw it!",F,s1137-kanet-out
+S1138,P46,Sports Beyond Football,دانك!,Dunk!,Total slam-dunk win,B,s1138-dunk
+S1139,P46,Sports Beyond Football,سلّة!,Salla!,Nailed the office trash shot,H,s1139-salla
+S1140,P46,Sports Beyond Football,حصة الألعاب!,7esset el al3ab!,"PE class, finally!",H,s1140-7esset-el-al3ab
+S1141,P46,Sports Beyond Football,يلا لفة كمان!,Yalla laffa kaman!,"One more lap, no excuses!",B,s1141-yalla-laffa-kaman
+S1142,P46,Sports Beyond Football,اتنقيت آخر واحد,Etna2eit akher wa7ed,Picked last for the team,H,s1142-etna2eit-akher-wa7ed
+S1143,P46,Sports Beyond Football,ماتش بينج بونج؟,Match ping pong?,Office ping-pong break?,H,s1143-match-ping-pong
+S1144,P46,Sports Beyond Football,ماراثون مش سبرينت,Marathon msh sprint,"Pace yourself, it's a long game",B,s1144-marathon-msh-sprint
+S1145,P46,Sports Beyond Football,تجديف الصبح في النيل,Tagdeef el sob7 fel Nil,Morning rowing on the Nile,H,s1145-tagdeef-el-sob7-fel-nil
+S1146,P46,Sports Beyond Football,سترايك!,Strike!,Knocked them all down,B,s1146-strike
+S1147,P46,Sports Beyond Football,كش ملك,Kesh malek,"Checkmate, I win",H,s1147-kesh-malek
+S1148,P46,Sports Beyond Football,بسخّن الأول,Basakhan el awel,Warming up first,H,s1148-basakhan-el-awel
+S1149,P46,Sports Beyond Football,حزام أسود في الإكسيل,7ezam eswed fel Excel,Black belt in spreadsheets,B,s1149-7ezam-eswed-fel-excel
+S1150,P46,Sports Beyond Football,جسمي مكسّر,Gesmy mekassar,Every muscle hurts,F,s1150-gesmy-mekassar
+S1151,P47,Hero & Fantasy Parody,جاي أنقذ الموقف,Gay an2ez el maw2ef,Here to save the day,B,s1151-gay-an2ez-el-maw2ef
+S1152,P47,Hero & Fantasy Parody,حد نده؟,7ad nadah?,Did somebody call?,B,s1152-7ad-nadah
+S1153,P47,Hero & Fantasy Parody,منقذ الميزانية,Mon2ez el mizaneya,The budget's superhero,B,s1153-mon2ez-el-mizaneya
+S1154,P47,Hero & Fantasy Parody,بانكر بالنهار.. بطل بالليل,Banker bel nahar.. batal bel leil,"Banker by day, hero by night",H,s1154-banker-bel-nahar-batal-bel-leil
+S1155,P47,Hero & Fantasy Parody,حتى الأبطال بيتعبوا,7atta el abtal beyt3abo,Even heroes get tired,H,s1155-7atta-el-abtal-beyt3abo
+S1156,P47,Hero & Fantasy Parody,أبرا كادابرا,Abra kadabra,Fixed it like magic,H,s1156-abra-kadabra
+S1157,P47,Hero & Fantasy Parody,شايف الربع الجاي,Shayef el rob3 el gay,Forecasting next quarter,H,s1157-shayef-el-rob3-el-gay
+S1158,P47,Hero & Fantasy Parody,في الخدمة يا مولاي,Fel khedma ya molay,At your service,B,s1158-fel-khedma-ya-molay
+S1159,P47,Hero & Fantasy Parody,بحارب الليجاسي,Ba7areb el legacy,Battling the legacy system,B,s1159-ba7areb-el-legacy
+S1160,P47,Hero & Fantasy Parody,خارج نطاق التغطية,Khareg neta2 el taghteya,"Unreachable, out of signal",B,s1160-khareg-neta2-el-taghteya
+S1161,P47,Hero & Fantasy Parody,طالعين على القمر,Tal3een 3al 2amar,The numbers are going to the moon,H,s1161-tal3een-3al-2amar
+S1162,P47,Hero & Fantasy Parody,في حاجة مش مظبوطة,Fe 7aga msh mazbouta,Something's not right here,F,s1162-fe-7aga-msh-mazbouta
+S1163,P47,Hero & Fantasy Parody,مين أخد شاحني؟,Meen akhad sha7ny?,Investigating the missing charger,H,s1163-meen-akhad-sha7ny
+S1164,P47,Hero & Fantasy Parody,زوّغت زي النينجا,Zawwaght zay el ninja,Slipped out unnoticed,B,s1164-zawwaght-zay-el-ninja
+S1165,P47,Hero & Fantasy Parody,البونص نزل!,El bonus nezel!,Bonus day!,H,s1165-el-bonus-nezel
+S1166,P47,Hero & Fantasy Parody,شايف الويك إند من هنا,Shayef el weekend men hena,I can see the weekend from here,H,s1166-shayef-el-weekend-men-hena
+S1167,P47,Hero & Fantasy Parody,أنا مش روبوت,Ana msh robot,"I'm human, I need a break",H,s1167-ana-msh-robot
+S1168,P47,Hero & Fantasy Parody,بطاريتي خلصت,Battareyty khelset,Totally drained,F,s1168-battareyty-khelset
+S1169,P47,Hero & Fantasy Parody,حفيد الفراعنة,7afeed el fara3na,Proud of my Egyptian roots,H,s1169-7afeed-el-fara3na
+S1170,P47,Hero & Fantasy Parody,أول يوم بعد الإجازة,Awel youm ba3d el agaza,First day back from vacation,B,s1170-awel-youm-ba3d-el-agaza
+S1171,P47,Hero & Fantasy Parody,الجني في الخدمة,El genny fel khedma,Genie at your service,H,s1171-el-genny-fel-khedma
+S1172,P47,Hero & Fantasy Parody,جاي من ٢٠٥٠,Gay men 2050,"Trust me, I've seen the future",B,s1172-gay-men-2050
+S1173,P47,Hero & Fantasy Parody,سري للغاية,Serry lel ghaya,Top secret,F,s1173-serry-lel-ghaya
+S1174,P47,Hero & Fantasy Parody,التجربة نجحت!,El tagroba nag7et!,The experiment worked!,H,s1174-el-tagroba-nag7et
+S1175,P47,Hero & Fantasy Parody,ملك الكنبة,Malek el kanaba,King of the couch,B,s1175-malek-el-kanaba
+S1176,P48,Emoji IRL,أبوس إيدك 🙏,Abous edak,"Please, I'm begging you",F,s1176-abous-edak
+S1177,P48,Emoji IRL,يخرب عقلك 😂,Yekhreb 3a2lak,You're hilarious!,F,s1177-yekhreb-3a2lak
+S1178,P48,Emoji IRL,نار يا حبيبي 🔥,Nar ya 7abibi,This is fire!,H,s1178-nar-ya-7abibi
+S1179,P48,Emoji IRL,حطيت إيدك على الجرح 💯,7atteit edak 3al gar7,You nailed it exactly,H,s1179-7atteit-edak-3al-gar7
+S1180,P48,Emoji IRL,الصفقة اتقفلت 🤝,El saf2a et2afalet,Deal closed!,H,s1180-el-saf2a-et2afalet
+S1181,P48,Emoji IRL,حاضر يا ريس 🫡,Hader ya rayes,"Yes boss, on it",B,s1181-hader-ya-rayes
+S1182,P48,Emoji IRL,يا فرحتي 🙃,Ya far7ety,Oh great (sarcastic),F,s1182-ya-far7ety
+S1183,P48,Emoji IRL,تعبتني معاك 🤦,Ta3abtny ma3ak,You're wearing me out,F,s1183-ta3abtny-ma3ak
+S1184,P48,Emoji IRL,اللي يريحك 🤷,Elly yree7ak,Whatever suits you,H,s1184-elly-yree7ak
+S1185,P48,Emoji IRL,أنا عارف إني حلو 😎,Ana 3aref enny 7elw,I know I look good,H,s1185-ana-3aref-enny-7elw
+S1186,P48,Emoji IRL,يلا نحتفل 🥳,Yalla ne7tefel,Let's celebrate!,F,s1186-yalla-ne7tefel
+S1187,P48,Emoji IRL,هسكت أحسن 🤐,Haskot a7san,Better keep my mouth shut,F,s1187-haskot-a7san
+S1188,P48,Emoji IRL,إنتوا الأحلى 🫶,Ento el a7la,You're all the best,H,s1188-ento-el-a7la
+S1189,P48,Emoji IRL,حد قال أكل؟ 👀,7ad 2al akl?,Did someone say food?,F,s1189-7ad-2al-akl
+S1190,P48,Emoji IRL,اتضحك عليا 🤡,Etda7ak 3alaya,I got played,F,s1190-etda7ak-3alaya
+S1191,P48,Emoji IRL,شر البلية ما يضحك 🥲,Shar el baleya ma yed7ak,Laughing through the pain,H,s1191-shar-el-baleya-ma-yed7ak
+S1192,P48,Emoji IRL,يووووه 🙄,Yoooooh,"Ugh, not again",F,s1192-yoooooh
+S1193,P48,Emoji IRL,يا فضيحتي 🫢,Ya fade7ty,"Oh no, so embarrassing",F,s1193-ya-fade7ty
+S1194,P48,Emoji IRL,دُبت 🫠,Dobt,Melting from heat or cuteness,B,s1194-dobt
+S1195,P48,Emoji IRL,ريحة فلوس 🤑,Re7et felous,I smell money,H,s1195-re7et-felous
+S1196,P48,Emoji IRL,معلومة على الماشي 🤓,Ma3louma 3al mashy,"Fun fact, by the way",H,s1196-ma3louma-3al-mashy
+S1197,P48,Emoji IRL,ببص على الرصيد 🫣,Babos 3ala el raseed,Scared to check my balance,H,s1197-babos-3ala-el-raseed
+S1198,P48,Emoji IRL,عافية عليك 💪,3afya 3aleik,More power to you,H,s1198-3afya-3aleik
+S1199,P48,Emoji IRL,تأثرت 🥹,Et2assart,I'm genuinely touched,F,s1199-et2assart
+S1200,P48,Emoji IRL,أنا ولا عملت حاجة 😇,Ana wala 3amalt 7aga,"Who, me? Totally innocent",F,s1200-ana-wala-3amalt-7aga
+S1201,P49,Internet Slang,LOL 😐,LOL,"Typed LOL, didn't laugh",F,s1201-lol
+S1202,P49,Internet Slang,BRB.. هاكل وراجع,BRB.. hakol w rage3,"Be right back, eating",H,s1202-brb-hakol-w-rage3
+S1203,P49,Internet Slang,IDK يا صاحبي,IDK ya sa7by,"No idea, buddy",F,s1203-idk-ya-sa7by
+S1204,P49,Internet Slang,FOMO.. أنا جاي!,FOMO.. ana gay!,"Can't miss out, coming!",B,s1204-fomo-ana-gay
+S1205,P49,Internet Slang,GOAT مش معزة,GOAT msh me3za,"Greatest of all time, obviously",H,s1205-goat-msh-me3za
+S1206,P49,Internet Slang,أنا NPC في الاجتماع ده,Ana NPC fel egtema3 da,Just background in this meeting,H,s1206-ana-npc-fel-egtema3-da
+S1207,P49,Internet Slang,TL;DR.. لخّصلي,TL;DR.. lakhasly,"Too long, summarize it",H,s1207-tl-dr-lakhasly
+S1208,P49,Internet Slang,ICYMI.. بفكّرك,ICYMI.. bafakkarak,In case you missed it,H,s1208-icymi-bafakkarak
+S1209,P49,Internet Slang,Main character energy,Main character energy,Living like the movie's star,B,s1209-main-character-energy
+S1210,P49,Internet Slang,It's giving executive,It's giving executive,Total boss vibes,H,s1210-it-s-giving-executive
+S1211,P49,Internet Slang,انزل المس نجيلة,Enzel elmes negeela,"Log off, go outside",B,s1211-enzel-elmes-negeela
+S1212,P49,Internet Slang,IYKYK 😏,IYKYK,"If you know, you know",F,s1212-iykyk
+S1213,P49,Internet Slang,POV: أنا مديرك,POV: ana modeerak,POV: I'm your boss,F,s1213-pov-ana-modeerak
+S1214,P49,Internet Slang,ريد فلاج 🚩,Red flag,"Warning sign, run!",B,s1214-red-flag
+S1215,P49,Internet Slang,ساكن في دماغي ببلاش,Saken fe demaghy bebalash,Living rent-free in my head,F,s1215-saken-fe-demaghy-bebalash
+S1216,P49,Internet Slang,No cap 🧢,No cap,"No lie, for real",H,s1216-no-cap
+S1217,P49,Internet Slang,فاهم المطلوب,Fahem el matloub,Understood the assignment,H,s1217-fahem-el-matloub
+S1218,P49,Internet Slang,الشاي ده hits different,El shay da hits different,This tea just hits different,H,s1218-el-shay-da-hits-different
+S1219,P49,Internet Slang,خدت L,Khadt L,Took a loss,F,s1219-khadt-l
+S1220,P49,Internet Slang,Caught in 4K 📸,Caught in 4K,Caught red-handed,H,s1220-caught-in-4k
+S1221,P49,Internet Slang,Send help,Send help,Drowning in work,B,s1221-send-help
+S1222,P49,Internet Slang,سيبه يطبخ,Seebo yotbokh,Let him work his magic,B,s1222-seebo-yotbokh
+S1223,P49,Internet Slang,-1000 aura,-1000 aura,"Embarrassing moment, cool points lost",B,s1223-1000-aura
+S1224,P49,Internet Slang,أنا في الـ learning era,Ana fel learning era,In my lifelong-learning era,H,s1224-ana-fel-learning-era
+S1225,P49,Internet Slang,عمل فيا جوست 👻,3amal feya ghost,"Got ghosted, no reply",H,s1225-3amal-feya-ghost
+S1226,P50,The Bilingual Executive,Speedboat ولا Supertanker؟,Speedboat wala supertanker?,Are we agile or slow?,H,s1226-speedboat-wala-supertanker
+S1227,P50,The Bilingual Executive,الداتا: رحاية ولا موتور؟,El data: ra7aya wala motor?,Is data a burden or engine?,H,s1227-el-data-ra7aya-wala-motor
+S1228,P50,The Bilingual Executive,Cultural debt,Cultural debt,Old habits are the real debt,H,s1228-cultural-debt
+S1229,P50,The Bilingual Executive,من بروجكت لبرودكت,Men project le product,Shift from project to product,H,s1229-men-project-le-product
+S1230,P50,The Bilingual Executive,الداتا منجم دهب,El data mangam dahab,Our data is a goldmine,H,s1230-el-data-mangam-dahab
+S1231,P50,The Bilingual Executive,بترجملكم,Batargemlokom,Let me translate for you all,F,s1231-batargemlokom
+S1232,P50,The Bilingual Executive,يا نتأقلم يا ننقرض,Ya net2alem ya nen2ered,Adapt or go extinct,H,s1232-ya-net2alem-ya-nen2ered
+S1233,P50,The Bilingual Executive,نبني ولا نشتري ولا نشارك؟,Nebny wala neshtery wala nshaarek?,"Build, buy or partner?",F,s1233-nebny-wala-neshtery-wala-nshaarek
+S1234,P50,The Bilingual Executive,أخضر من برا أحمر من جوا,Akhdar men barra a7mar men gowa,The watermelon status report,H,s1234-akhdar-men-barra-a7mar-men-gowa
+S1235,P50,The Bilingual Executive,الداتا ولا الهيبو؟,El data wala el HIPPO?,Data vs. the boss's opinion,F,s1235-el-data-wala-el-hippo
+S1236,P50,The Bilingual Executive,زومبي سكرم,Zombie Scrum,Agile in name only,H,s1236-zombie-scrum
+S1237,P50,The Bilingual Executive,سباجيتي ولا لازانيا؟,Spaghetti wala lasagna?,Tangled vs. layered architecture,H,s1237-spaghetti-wala-lasagna
+S1238,P50,The Bilingual Executive,AI على عربية كارو,AI 3ala 3arabeyet karo,Shiny AI on an ancient core,B,s1238-ai-3ala-3arabeyet-karo
+S1239,P50,The Bilingual Executive,عفريت المين فريم,3afreet el mainframe,The legacy system haunts us,F,s1239-3afreet-el-mainframe
+S1240,P50,The Bilingual Executive,احرق المراكب,E7ra2 el marakeb,No going back now,F,s1240-e7ra2-el-marakeb
+S1241,P50,The Bilingual Executive,شد الحبل ووقف الخط,Shedd el 7abl w wa22af el khat,"Andon cord, stop the line",H,s1241-shedd-el-7abl-w-wa22af-el-khat
+S1242,P50,The Bilingual Executive,ابدأ بمنارة,Ebda2 be manara,Start with one lighthouse pilot,H,s1242-ebda2-be-manara
+S1243,P50,The Bilingual Executive,"Guardrails, not gates","Guardrails, not gates","Automate control, don't block flow",H,s1243-guardrails-not-gates
+S1244,P50,The Bilingual Executive,هتنزل قبل ما تطلع,Hatenzel 2abl ma tetla3,Things dip before they rise,B,s1244-hatenzel-2abl-ma-tetla3
+S1245,P50,The Bilingual Executive,خدوا الأركان,Khado el arkan,Fintechs took the corner pieces,H,s1245-khado-el-arkan
+S1246,P50,The Bilingual Executive,الكالتشر بيفطر بالاستراتيجية,El culture beyeftar bel strategy,Culture eats strategy for breakfast,F,s1246-el-culture-beyeftar-bel-strategy
+S1247,P50,The Bilingual Executive,نلعب في الساندبوكس,Nel3ab fel sandbox,Safe testing in the sandbox,B,s1247-nel3ab-fel-sandbox
+S1248,P50,The Bilingual Executive,الليجاسي بيتشال حتة حتة,El legacy beyetshal 7etta 7etta,Replace legacy piece by piece,H,s1248-el-legacy-beyetshal-7etta-7etta
+S1249,P50,The Bilingual Executive,بنك من غير ما تروح البنك,Bank men gheir ma terou7 el bank,Banking without the branch,H,s1249-bank-men-gheir-ma-terou7-el-bank
+S1250,P50,The Bilingual Executive,The Bilingual Move ♟️,The Bilingual Move,The smart cross-team play,F,s1250-the-bilingual-move
+S1251,P51,Agile Ceremonies,الستاند أب بدأ,El standup bada2,Daily standup time,B,s1251-el-standup-bada2
+S1252,P51,Agile Ceremonies,عملت إيه امبارح؟,3amalt eh embare7?,Standup question number one,B,s1252-3amalt-eh-embare7
+S1253,P51,Agile Ceremonies,نركنها في الباركينج لوت,Nerkenha fel parking lot,Discuss it after standup,B,s1253-nerkenha-fel-parking-lot
+S1254,P51,Agile Ceremonies,الديمو النهاردة!,El demo el naharda!,Sprint demo day,B,s1254-el-demo-el-naharda
+S1255,P51,Agile Ceremonies,الديمو وقع قدام الكل,El demo we2e3 2odam el kol,The demo crashed live,B,s1255-el-demo-we2e3-2odam-el-kol
+S1256,P51,Agile Ceremonies,حيطة الريترو,7eetet el retro,The retro sticky-note wall,B,s1256-7eetet-el-retro
+S1257,P51,Agile Ceremonies,إيه اللي مشي كويس؟,Eh elly meshy kwayes?,Retro: what went well?,B,s1257-eh-elly-meshy-kwayes
+S1258,P51,Agile Ceremonies,نبطّل إيه؟,Nebattal eh?,Retro: what should we stop?,B,s1258-nebattal-eh
+S1259,P51,Agile Ceremonies,قول اللي في قلبك,2ool elly f 2albak,"Retro: speak freely, it's safe",B,s1259-2ool-elly-f-2albak
+S1260,P51,Agile Ceremonies,بلانينج بوكر,Planning poker,Let's estimate together,B,s1260-planning-poker
+S1261,P51,Agile Ceremonies,اكشفوا الكروت!,Ekshefo el korout!,Reveal your estimates,B,s1261-ekshefo-el-korout
+S1262,P51,Agile Ceremonies,ليه إنت قلت ٢١؟,Leh enta 2olt 21?,Explain that outlier estimate,B,s1262-leh-enta-2olt-21
+S1263,P51,Agile Ceremonies,من To Do لـ Done,Men To Do le Done,Moving a card across the board,B,s1263-men-to-do-le-done
+S1264,P51,Agile Ceremonies,WIP limit يا جماعة,WIP limit ya gama3a,"Stop starting, start finishing",B,s1264-wip-limit-ya-gama3a
+S1265,P51,Agile Ceremonies,البيرن داون نازل,El burndown nazel,Burndown is on track,B,s1265-el-burndown-nazel
+S1266,P51,Agile Ceremonies,البيرن داون نايم,El burndown nayem,"Burndown is flat, stuck",B,s1266-el-burndown-nayem
+S1267,P51,Agile Ceremonies,Inspect & adapt 🔍,Inspect & adapt,"Look, learn, adjust",B,s1267-inspect-adapt
+S1268,P51,Agile Ceremonies,اتفضلوا جربوا,Etfaddalo garrabo,Sprint review: try it yourselves,B,s1268-etfaddalo-garrabo
+S1269,P51,Agile Ceremonies,هدف السبرينت,Hadaf el sprint,Sprint goal locked in,B,s1269-hadaf-el-sprint
+S1270,P51,Agile Ceremonies,الريفاينمنت,El refinement,Backlog refinement session,B,s1270-el-refinement
+S1271,P51,Agile Ceremonies,الـ Definition of Done,El Definition of Done,Is it really done?,B,s1271-el-definition-of-done
+S1272,P51,Agile Ceremonies,آخر يوم في السبرينت,Akher youm fel sprint,The sprint ends today,B,s1272-akher-youm-fel-sprint
+S1273,P51,Agile Ceremonies,التايم بوكس خلص,El timebox khelles,The timebox is over,B,s1273-el-timebox-khelles
+S1274,P51,Agile Ceremonies,PI Planning,PI Planning,Big-room planning day,B,s1274-pi-planning
+S1275,P51,Agile Ceremonies,كودوز للتيم,Kudos lel team,Shoutout to the team,B,s1275-kudos-lel-team
+S1276,P52,Motivational Lines,من جدّ وجد,Man gadda wagad,Hard work pays off,H,s1276-man-gadda-wagad
+S1277,P52,Motivational Lines,قوم تاني,2oum tany,Get back up again,B,s1277-2oum-tany
+S1278,P52,Motivational Lines,"Progress, not perfection","Progress, not perfection","Keep moving, don't overthink",H,s1278-progress-not-perfection
+S1279,P52,Motivational Lines,خلّصها وبعدين جوّدها,Khallasha w ba3deen gawwedha,"Ship it, then improve it",H,s1279-khallasha-w-ba3deen-gawwedha
+S1280,P52,Motivational Lines,الحلم محتاج شغل,El 7elm me7tag shoghl,Dreams need hard work,H,s1280-el-7elm-me7tag-shoghl
+S1281,P52,Motivational Lines,كل يوم حاجة جديدة,Kol youm 7aga gedeeda,Learn something new daily,H,s1281-kol-youm-7aga-gedeeda
+S1282,P52,Motivational Lines,Stay curious,Stay curious,Never stop asking why,F,s1282-stay-curious
+S1283,P52,Motivational Lines,إنت أقوى مما تتخيل,Enta a2wa mema tetkhayel,You're stronger than you think,H,s1283-enta-a2wa-mema-tetkhayel
+S1284,P52,Motivational Lines,"Fail fast, learn faster","Fail fast, learn faster",Mistakes are lessons,H,s1284-fail-fast-learn-faster
+S1285,P52,Motivational Lines,المستقبل بتاعنا,El mosta2bal beta3na,The future is ours,H,s1285-el-mosta2bal-beta3na
+S1286,P52,Motivational Lines,خليك الكوبري,Khallik el kobry,Be the bridge between teams,H,s1286-khallik-el-kobry
+S1287,P52,Motivational Lines,الهمة عالية,El hemma 3alya,Energy and drive are high,H,s1287-el-hemma-3alya
+S1288,P52,Motivational Lines,Small wins count,Small wins count,Celebrate the little victories,F,s1288-small-wins-count
+S1289,P52,Motivational Lines,ارفع راسك,Erfa3 rasak,Hold your head high,F,s1289-erfa3-rasak
+S1290,P52,Motivational Lines,Level up,Level up,Time to grow,H,s1290-level-up
+S1291,P52,Motivational Lines,مفيش حد بيتولد شاطر,Mafeesh 7ad beyetwled shater,Nobody is born an expert,F,s1291-mafeesh-7ad-beyetwled-shater
+S1292,P52,Motivational Lines,التعب ده هيفرق,El ta3ab da hayfre2,This effort will pay off,H,s1292-el-ta3ab-da-hayfre2
+S1293,P52,Motivational Lines,باي باي يا كومفورت زون,Bye bye ya comfort zone,Leaving the comfort zone,B,s1293-bye-bye-ya-comfort-zone
+S1294,P52,Motivational Lines,خليك فاكر ليه بدأت,Khallik faker leh bada2t,Remember why you started,F,s1294-khallik-faker-leh-bada2t
+S1295,P52,Motivational Lines,قوم كسّر الدنيا,2oum kassar el donya,Go crush it today,H,s1295-2oum-kassar-el-donya
+S1296,P52,Motivational Lines,اتعب النهاردة ترتاح بكرة,Et3ab el naharda tarta7 bokra,"Work now, rest later",F,s1296-et3ab-el-naharda-tarta7-bokra
+S1297,P52,Motivational Lines,Dream. Plan. Ship.,Dream. Plan. Ship.,From idea to launch,H,s1297-dream-plan-ship
+S1298,P52,Motivational Lines,العلم نور,El 3elm nour,Knowledge is light,H,s1298-el-3elm-nour
+S1299,P52,Motivational Lines,الشاطر اللي بيكمل,El shater elly beykammel,Winners are the ones who persist,F,s1299-el-shater-elly-beykammel
+S1300,P52,Motivational Lines,Make it happen,Make it happen,Go get it done,F,s1300-make-it-happen
+S1301,P53,Chibi Mini-Me,هاي,Hai,Hi there!,H,s1301-hai
+S1302,P53,Chibi Mini-Me,استنوني!,Estannony!,Wait for me!,B,s1302-estannony
+S1303,P53,Chibi Mini-Me,مكسل,Mekassel,Feeling lazy,B,s1303-mekassel
+S1304,P53,Chibi Mini-Me,عايز حضن,3ayez 7odn,I need a hug,H,s1304-3ayez-7odn
+S1305,P53,Chibi Mini-Me,أنا بريء,Ana baree2,"I'm innocent, I swear",F,s1305-ana-baree2
+S1306,P53,Chibi Mini-Me,أنا كيوت,Ana cute,I'm adorable,F,s1306-ana-cute
+S1307,P53,Chibi Mini-Me,اصحى بقى,Es7a ba2a,Wake up already!,H,s1307-es7a-ba2a
+S1308,P53,Chibi Mini-Me,صباح النعناع,Saba7 el ne3na3,A fresh minty good morning,H,s1308-saba7-el-ne3na3
+S1309,P53,Chibi Mini-Me,نني عيني,Nenny 3eny,You're the apple of my eye,H,s1309-nenny-3eny
+S1310,P53,Chibi Mini-Me,مقموص,Ma2mous,"Sulking, hmph",F,s1310-ma2mous
+S1311,P53,Chibi Mini-Me,متحمس!,Mete7ammes!,So excited!,H,s1311-mete7ammes
+S1312,P53,Chibi Mini-Me,مرعوب,Mar3oub,Totally terrified,H,s1312-mar3oub
+S1313,P53,Chibi Mini-Me,كوباية شاي؟,Kobayet shay?,Fancy a cup of tea?,H,s1313-kobayet-shay
+S1314,P53,Chibi Mini-Me,تعالى,Ta3ala,Come here,H,s1314-ta3ala
+S1315,P53,Chibi Mini-Me,خد بالك من نفسك,Khod balak men nafsak,Take care of yourself,H,s1315-khod-balak-men-nafsak
+S1316,P53,Chibi Mini-Me,أنا جيت,Ana geit,I'm here!,H,s1316-ana-geit
+S1317,P53,Chibi Mini-Me,إنت فين؟,Enta fein?,Where are you?,F,s1317-enta-fein
+S1318,P53,Chibi Mini-Me,شطور,Shatour,"Good job, smarty",H,s1318-shatour
+S1319,P53,Chibi Mini-Me,بموت فيك,Bamoot feek,I adore you,F,s1319-bamoot-feek
+S1320,P53,Chibi Mini-Me,المنبه عدوي,El monabbeh 3adowy,The alarm is my enemy,H,s1320-el-monabbeh-3adowy
+S1321,P53,Chibi Mini-Me,عملت مصيبة,3amalt moseeba,"Oops, I messed up",B,s1321-3amalt-moseeba
+S1322,P53,Chibi Mini-Me,بستخبى,Bastakhabba,"Hiding, don't find me",H,s1322-bastakhabba
+S1323,P53,Chibi Mini-Me,باي باي,Bye bye,"See you later, bye!",B,s1323-bye-bye
+S1324,P53,Chibi Mini-Me,فرحان,Far7an,So happy,F,s1324-far7an
+S1325,P53,Chibi Mini-Me,دمعتي نزلت,Dam3ety nezlet,"Touched, tearing up",F,s1325-dam3ety-nezlet
+S1326,P54,Loop-Ready Poses,أهلاً أهلاً,Ahlan ahlan,"Hey, welcome!",H,s1326-ahlan-ahlan
+S1327,P54,Loop-Ready Poses,معاك معاك,Ma3ak ma3ak,"I'm with you, go on",F,s1327-ma3ak-ma3ak
+S1328,P54,Loop-Ready Poses,ولا في الأحلام,Wala fel a7lam,Not even in your dreams,F,s1328-wala-fel-a7lam
+S1329,P54,Loop-Ready Poses,يلا نرقص,Yalla ner2os,Let's dance!,B,s1329-yalla-ner2os
+S1330,P54,Loop-Ready Poses,تسقيف حار,Tas2eef 7ar,A warm round of applause,H,s1330-tas2eef-7ar
+S1331,P54,Loop-Ready Poses,نطيت من الفرحة,Natteit men el far7a,Jumping for joy,B,s1331-natteit-men-el-far7a
+S1332,P54,Loop-Ready Poses,رايق,Ray2,"Chilling, totally carefree",B,s1332-ray2
+S1333,P54,Loop-Ready Poses,ممتاز,Momtaz,"Excellent, well done!",H,s1333-momtaz
+S1334,P54,Loop-Ready Poses,تاني؟!,Tany?!,Again?! Seriously?,H,s1334-tany
+S1335,P54,Loop-Ready Poses,بوسة في الهوا,Bousa fel hawa,Blowing a kiss,F,s1335-bousa-fel-hawa
+S1336,P54,Loop-Ready Poses,فاهمني؟,Fahemny?,You get me?,F,s1336-fahemny
+S1337,P54,Loop-Ready Poses,يلا بقى,Yalla ba2a,Hurry up already,H,s1337-yalla-ba2a
+S1338,P54,Loop-Ready Poses,اللي حصل حصل,Elly 7asal 7asal,What's done is done,H,s1338-elly-7asal-7asal
+S1339,P54,Loop-Ready Poses,قلبي معاك,2alby ma3ak,My heart's with you,H,s1339-2alby-ma3ak
+S1340,P54,Loop-Ready Poses,شغال أهو,Shaghal aho,"Working on it, see?",H,s1340-shaghal-aho
+S1341,P54,Loop-Ready Poses,رايح الشغل,Raye7 el shoghl,Off to work,B,s1341-raye7-el-shoghl
+S1342,P54,Loop-Ready Poses,مع السلامة,Ma3a el salama,"Goodbye, take care",H,s1342-ma3a-el-salama
+S1343,P54,Loop-Ready Poses,اتفضل,Etfaddal,"After you, please",H,s1343-etfaddal
+S1344,P54,Loop-Ready Poses,إيه رأيك؟,Eh ra2yak?,What do you think?,F,s1344-eh-ra2yak
+S1345,P54,Loop-Ready Poses,المزاج عالي,El mazag 3aly,In a great mood,H,s1345-el-mazag-3aly
+S1346,P54,Loop-Ready Poses,هزوغ,Hazoogh,Sneaking out early,B,s1346-hazoogh
+S1347,P54,Loop-Ready Poses,صحيت,Sa7eit,Just woke up,F,s1347-sa7eit
+S1348,P54,Loop-Ready Poses,علم وينفذ,3elem w yonaffaz,"Copy that, on it",H,s1348-3elem-w-yonaffaz
+S1349,P54,Loop-Ready Poses,احتفلوا!,E7tefelo!,Let's celebrate!,H,s1349-e7tefelo
+S1350,P54,Loop-Ready Poses,إنت!,Enta!,"Yes, you!",F,s1350-enta
+S1351,P55,Professional-Network Greetings,مبروك المنصب الجديد,Mabrouk el mansab el gedeed,Congrats on the new role,H,s1351-mabrouk-el-mansab-el-gedeed
+S1352,P55,Professional-Network Greetings,كل سنة وإنت معانا,Kol sana w enta ma3ana,Happy work anniversary,H,s1352-kol-sana-w-enta-ma3ana
+S1353,P55,Professional-Network Greetings,نورت التيم,Nawwart el team,Welcome to the team,H,s1353-nawwart-el-team
+S1354,P55,Professional-Network Greetings,Launch موفق 🚀,Launch mowaffa2,Good luck on launch day,H,s1354-launch-mowaffa2
+S1355,P55,Professional-Network Greetings,هتوحشنا,Hatew7ashna,We'll miss you,F,s1355-hatew7ashna
+S1356,P55,Professional-Network Greetings,شكراً على الترشيح,Shokran 3ala el tarshee7,Thanks for the referral,F,s1356-shokran-3ala-el-tarshee7
+S1357,P55,Professional-Network Greetings,نتقابل في السميت,Net2abel fel summit,See you at the summit,B,s1357-net2abel-fel-summit
+S1358,P55,Professional-Network Greetings,تستاهلها,Testahelha,You totally earned it,F,s1358-testahelha
+S1359,P55,Professional-Network Greetings,ربنا يكرمك بالأحسن,Rabena ykramak bel a7san,Wishing you a better job soon,F,s1359-rabena-ykramak-bel-a7san
+S1360,P55,Professional-Network Greetings,شهادتي فيك مجروحة,Shahadty feek magrou7a,"I'm biased, you're brilliant",F,s1360-shahadty-feek-magrou7a
+S1361,P55,Professional-Network Greetings,نتواصل؟,Netwasel?,Shall we connect?,H,s1361-netwasel
+S1362,P55,Professional-Network Greetings,بوست جامد,Post gamed,Great post!,F,s1362-post-gamed
+S1363,P55,Professional-Network Greetings,مبروك الشهادة,Mabrouk el shehada,Congrats on the certification,H,s1363-mabrouk-el-shehada
+S1364,P55,Professional-Network Greetings,Happy to share 🙂,Happy to share,Big news announcement,F,s1364-happy-to-share
+S1365,P55,Professional-Network Greetings,Humbled & honored,Humbled & honored,Accepting praise modestly,H,s1365-humbled-honored
+S1366,P55,Professional-Network Greetings,شرفتنا في البانل,Sharraftna fel panel,Thanks for joining the panel,H,s1366-sharraftna-fel-panel
+S1367,P55,Professional-Network Greetings,مبروك الـ Funding,Mabrouk el funding,Congrats on raising funds,H,s1367-mabrouk-el-funding
+S1368,P55,Professional-Network Greetings,ربنا يوفقك,Rabena ywaffa2ak,Wishing you every success,F,s1368-rabena-ywaffa2ak
+S1369,P55,Professional-Network Greetings,تقاعد سعيد,Ta2a3od sa3eed,Happy retirement,H,s1369-ta2a3od-sa3eed
+S1370,P55,Professional-Network Greetings,شكراً على الفرصة,Shokran 3ala el forsa,Thanks for the opportunity,H,s1370-shokran-3ala-el-forsa
+S1371,P55,Professional-Network Greetings,بالتوفيق في الإنترفيو,Bel tawfee2 fel interview,Good luck in your interview,F,s1371-bel-tawfee2-fel-interview
+S1372,P55,Professional-Network Greetings,إنت علمتني كتير,Enta 3allemtny keteer,"Thank you, mentor",H,s1372-enta-3allemtny-keteer
+S1373,P55,Professional-Network Greetings,مستنيكم في الويبينار,Mestaneeko fel webinar,Join my webinar tonight,H,s1373-mestaneeko-fel-webinar
+S1374,P55,Professional-Network Greetings,شكراً إنك قريت الكتاب,Shokran ennak 2areit el ketab,Thanks for reading my book,H,s1374-shokran-ennak-2areit-el-ketab
+S1375,P55,Professional-Network Greetings,حمد الله على السلامة,7amdella 3al salama,Welcome back!,H,s1375-7amdella-3al-salama
+S1376,P56,Mega-Mix Finale,بكل سرور,Bekol sorour,"Yes, with pleasure!",B,s1376-bekol-sorour
+S1377,P56,Mega-Mix Finale,لأ وألف لأ,La2 w alf la2,"No, a thousand times no",B,s1377-la2-w-alf-la2
+S1378,P56,Mega-Mix Finale,تم,Tamm,"Done, OK!",B,s1378-tamm
+S1379,P56,Mega-Mix Finale,متشكر أوي,Metshakker awi,Thanks so much,B,s1379-metshakker-awi
+S1380,P56,Mega-Mix Finale,هايل!,Hayel!,"Wow, simply amazing!",B,s1380-hayel
+S1381,P56,Mega-Mix Finale,بطني وجعتني من الضحك,Batny waga3etny men el da7k,Laughed till it hurt,B,s1381-batny-waga3etny-men-el-da7k
+S1382,P56,Mega-Mix Finale,هلبس وأنزل,Halbes w anzel,"Getting dressed, coming out",B,s1382-halbes-w-anzel
+S1383,P56,Mega-Mix Finale,أحلام سعيدة,A7lam sa3eeda,Sweet dreams,B,s1383-a7lam-sa3eeda
+S1384,P56,Mega-Mix Finale,صباح الخير يا جماعة,Saba7 el kheir ya gama3a,"Morning, everyone!",B,s1384-saba7-el-kheir-ya-gama3a
+S1385,P56,Mega-Mix Finale,يا حبايبي,Ya 7abayby,My dear friends!,B,s1385-ya-7abayby
+S1386,P56,Mega-Mix Finale,آسف جداً,Asef gedan,I'm so sorry,B,s1386-asef-gedan
+S1387,P56,Mega-Mix Finale,استنى عندك,Estanna 3andak,Hold it right there,B,s1387-estanna-3andak
+S1388,P56,Mega-Mix Finale,هو فيه إيه؟!,Howa fih eh?!,What's going on here?!,B,s1388-howa-fih-eh
+S1389,P56,Mega-Mix Finale,مليت,Mallet,So bored,B,s1389-mallet
+S1390,P56,Mega-Mix Finale,عايز آكل,3ayez akol,I want food!,B,s1390-3ayez-akol
+S1391,P56,Mega-Mix Finale,هلكان,Halkan,Totally exhausted,B,s1391-halkan
+S1392,P56,Mega-Mix Finale,يا نهار مش فايت,Ya nahar msh fayet,What a crazy day!,B,s1392-ya-nahar-msh-fayet
+S1393,P56,Mega-Mix Finale,حلو الكلام,7elw el kalam,"Sounds good, deal",B,s1393-7elw-el-kalam
+S1394,P56,Mega-Mix Finale,أنا تحت,Ana ta7t,I'm downstairs,B,s1394-ana-ta7t
+S1395,P56,Mega-Mix Finale,كلمني,Kallemny,Call me,B,s1395-kallemny
+S1396,P56,Mega-Mix Finale,مش فاضي خالص,Msh fady khales,Totally swamped,B,s1396-msh-fady-khales
+S1397,P56,Mega-Mix Finale,ما شاء الله,Mashallah,Sincere admiration and blessing,B,s1397-mashallah
+S1398,P56,Mega-Mix Finale,ألو؟,Alo?,Hello? Anyone there?,B,s1398-alo
+S1399,P56,Mega-Mix Finale,والله ما أعرف,Wallahi ma a3raf,I honestly don't know,B,s1399-wallahi-ma-a3raf
+S1400,P56,Mega-Mix Finale,خلاص خلصت,Khalas khallast,"All done, finished!",B,s1400-khalas-khallast
