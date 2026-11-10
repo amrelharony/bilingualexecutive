@@ -1,0 +1,501 @@
+﻿id,pack,pack_name,caption,franco,meaning_en,filename
+R201,F9,Quick Replies,أيوه,Aywa,Yes,r201-aywa
+R202,F9,Quick Replies,لأ,La2,No,r202-la2
+R203,F9,Quick Replies,تمام,Tamam,OK,r203-tamam
+R204,F9,Quick Replies,ماشي,Mashy,Alright,r204-mashy
+R205,F9,Quick Replies,طبعاً يا باشا,Tab3an ya basha,"Of course, boss",r205-tab3an-ya-basha
+R206,F9,Quick Replies,حاضر,Hader,Will do,r206-hader
+R207,F9,Quick Replies,جاي,Gaai,Coming!,r207-gaai
+R208,F9,Quick Replies,وصلت,Wesselt,I've arrived,r208-wesselt
+R209,F9,Quick Replies,ثواني,Sawany,Just a sec,r209-sawany
+R210,F9,Quick Replies,بعدين,Ba3deen,Later,r210-ba3deen
+R211,F9,Quick Replies,مش دلوقتي,Msh delwa2ty,Not now,r211-msh-delwa2ty
+R212,F9,Quick Replies,اتفقنا,Ettafa2na,Deal,r212-ettafa2na
+R213,F9,Quick Replies,موافق,Mowafe2,Agreed,r213-mowafe2
+R214,F9,Quick Replies,ولا يهمك,Wala yhemmak,No worries,r214-wala-yhemmak
+R215,F9,Quick Replies,العفو,El 3afw,You're welcome,r215-el-3afw
+R216,F9,Quick Replies,تحت أمرك,Ta7t amrak,At your service,r216-ta7t-amrak
+R217,F9,Quick Replies,هكلمك,Hakalemak,I'll call you,r217-hakalemak
+R218,F9,Quick Replies,مشغول,Mashghoul,Busy,r218-mashghoul
+R219,F9,Quick Replies,فاضي,Fady,I'm free,r219-fady
+R220,F9,Quick Replies,تمام التمام,Tamam el tamam,Perfect,r220-tamam-el-tamam
+R221,F9,Quick Replies,صح,Sa7,Correct,r221-sa7
+R222,F9,Quick Replies,غلط,Ghalat,Wrong,r222-ghalat
+R223,F9,Quick Replies,مفيش مشكلة,Mafeesh moshkela,No problem,r223-mafeesh-moshkela
+R224,F9,Quick Replies,نسيتني؟,Neseetny?,Did you forget me?,r224-neseetny
+R225,F9,Quick Replies,خلاص اتحلت,Khalas et7allet,Sorted!,r225-khalas-et7allet
+R226,F10,Group Chat,صباحو,Saba7o,"Morning, guys",r226-saba7o
+R227,F10,Group Chat,مين صاحي؟,Meen sa7y?,Who's awake?,r227-meen-sa7y
+R228,F10,Group Chat,فين الناس؟,Fein el nas?,Where is everyone?,r228-fein-el-nas
+R229,F10,Group Chat,سكتوا ليه؟,Sakatu leh?,Why'd everyone go quiet?,r229-sakatu-leh
+R230,F10,Group Chat,محدش رد,Ma7adesh rad,Nobody replied,r230-ma7adesh-rad
+R231,F10,Group Chat,منشن,Mention,Tagging you,r231-mention
+R232,F10,Group Chat,ردوا عليا,Roddo 3alaya,Answer me!,r232-roddo-3alaya
+R233,F10,Group Chat,أنا بكتب,Ana baktib,I'm typing…,r233-ana-baktib
+R234,F10,Group Chat,مين ضافني هنا؟,Meen dafny hena?,Who added me here?,r234-meen-dafny-hena
+R235,F10,Group Chat,خرجت من الجروب,Kharagt men el group,Leaving the group,r235-kharagt-men-el-group
+R236,F10,Group Chat,حد يشرحلي,7ad yeshra7ly,Someone explain,r236-7ad-yeshra7ly
+R237,F10,Group Chat,إيه الإشاعة دي؟,Eh el esha3a dy?,What's this rumor?,r237-eh-el-esha3a-dy
+R238,F10,Group Chat,سكرين شوت,Screenshot,Screenshotted!,r238-screenshot
+R239,F10,Group Chat,ميمز,Memes,Laughing at memes,r239-memes
+R240,F10,Group Chat,متأخر عليكم,Met2akhar 3aleiko,Running late,r240-met2akhar-3aleiko
+R241,F10,Group Chat,مين جاي؟,Meen gaai?,Who's coming?,r241-meen-gaai
+R242,F10,Group Chat,أنا معاكم,Ana ma3akom,Count me in,r242-ana-ma3akom
+R243,F10,Group Chat,أنا برا,Ana barra,Count me out,r243-ana-barra
+R244,F10,Group Chat,اتفقوا وقولولي,Ettafa2u w 2ouloly,Decide and tell me,r244-ettafa2u-w-2ouloly
+R245,F10,Group Chat,الخروجة اتلغت,El khroga etlaghet,The outing's cancelled,r245-el-khroga-etlaghet
+R246,F10,Group Chat,فين الصور؟,Fein el sowar?,Where are the photos?,r246-fein-el-sowar
+R247,F10,Group Chat,الجروب ده مولع,El group da mewalla3,This group is on fire,r247-el-group-da-mewalla3
+R248,F10,Group Chat,خليكوا في حالكم,Khallouko f 7alko,Mind your business,r248-khallouko-f-7alko
+R249,F10,Group Chat,فاكرين؟,Fakreen?,Remember?,r249-fakreen
+R250,F10,Group Chat,الجروب نام,El group nam,The group fell asleep,r250-el-group-nam
+R251,F11,Work & Meetings,صباح الشغل,Saba7 el shoghl,Workday morning,r251-saba7-el-shoghl
+R252,F11,Work & Meetings,الاجتماع اتأجل,El egtema3 et2agel,Meeting postponed!,r252-el-egtema3-et2agel
+R253,F11,Work & Meetings,اجتماع تاني؟!,Egtema3 tany?!,Another meeting?!,r253-egtema3-tany
+R254,F11,Work & Meetings,افتح الكاميرا,Efta7 el camera,Turn your camera on,r254-efta7-el-camera
+R255,F11,Work & Meetings,النت بيقطع,El net bey2ta3,My connection is breaking up,r255-el-net-bey2ta3
+R256,F11,Work & Meetings,إيميل جديد,Email gedeed,New email…,r256-email-gedeed
+R257,F11,Work & Meetings,ده مش شغلي,Da msh shoghly,Not my job,r257-da-msh-shoghly
+R258,F11,Work & Meetings,هبعتهولك حالاً,Hab3atholak 7alan,Sending it now,r258-hab3atholak-7alan
+R259,F11,Work & Meetings,الديدلاين بكرة,El deadline bokra,Deadline's tomorrow,r259-el-deadline-bokra
+R260,F11,Work & Meetings,أوفر تايم,Overtime,Overtime again,r260-overtime
+R261,F11,Work & Meetings,الويك إند!,El weekend!,Weekend!,r261-el-weekend
+R262,F11,Work & Meetings,يوم الأحد,Youm el 7ad,Sunday (workweek starts),r262-youm-el-7ad
+R263,F11,Work & Meetings,مديري بيتصل,Modeery beyetesel,My boss is calling,r263-modeery-beyetesel
+R264,F11,Work & Meetings,ترقية!,Tar2eya!,Promotion!,r264-tar2eya
+R265,F11,Work & Meetings,زيادة؟,Zeyada?,A raise?,r265-zeyada
+R266,F11,Work & Meetings,تيم ورك,Teamwork,Teamwork!,r266-teamwork
+R267,F11,Work & Meetings,برزنتيشن,Presentation,Presentation time,r267-presentation
+R268,F11,Work & Meetings,أخدت إجازة,Akhadt agaza,I took a day off,r268-akhadt-agaza
+R269,F11,Work & Meetings,استقالة,Este2ala,I quit!,r269-este2ala
+R270,F11,Work & Meetings,شغال من البيت,Shaghal men el beit,Working from home,r270-shaghal-men-el-beit
+R271,F11,Work & Meetings,مين معانا؟,Meen ma3ana?,Who just joined?,r271-meen-ma3ana
+R272,F11,Work & Meetings,الريبورت جاهز,El report gahez,Report's ready,r272-el-report-gahez
+R273,F11,Work & Meetings,فيدباك,Feedback,Some feedback…,r273-feedback
+R274,F11,Work & Meetings,الأرقام مش حلوة,El ar2am msh 7elwa,The numbers don't look good,r274-el-ar2am-msh-7elwa
+R275,F11,Work & Meetings,يوم طويل,Youm taweel,Long day,r275-youm-taweel
+R276,F12,Money & Banking,مفلس,Mefles,Broke,r276-mefles
+R277,F12,Money & Banking,الفيزا اترفضت,El visa etrafadet,Card declined,r277-el-visa-etrafadet
+R278,F12,Money & Banking,سلفني,Sallefny,Lend me some,r278-sallefny
+R279,F12,Money & Banking,هرجعهملك,Harga3homlak,I'll pay you back,r279-harga3homlak
+R280,F12,Money & Banking,الفلوس فين؟,El felous fein?,Where's the money?,r280-el-felous-fein
+R281,F12,Money & Banking,هحوشها,Ha7awwesha,I'll save it,r281-ha7awwesha
+R282,F12,Money & Banking,جمعية,Gam3eya,Savings circle,r282-gam3eya
+R283,F12,Money & Banking,الفاتورة وصلت,El fatoura wesslet,The bill arrived,r283-el-fatoura-wesslet
+R284,F12,Money & Banking,فوايد,Fawayed,Interest!,r284-fawayed
+R285,F12,Money & Banking,قرض؟,2ard?,A loan?,r285-2ard
+R286,F12,Money & Banking,الحساب فاضي,El 7esab fady,Account's empty,r286-el-7esab-fady
+R287,F12,Money & Banking,جالي تحويل,Gally ta7weel,Got a transfer!,r287-gally-ta7weel
+R288,F12,Money & Banking,الدولار بكام؟,El dollar bekam?,What's the dollar at?,r288-el-dollar-bekam
+R289,F12,Money & Banking,استثمار,Estethmar,Investment,r289-estethmar
+R290,F12,Money & Banking,كاش ولا فيزا؟,Cash wala visa?,Cash or card?,r290-cash-wala-visa
+R291,F12,Money & Banking,البقشيش,El ba2sheesh,The tip,r291-el-ba2sheesh
+R292,F12,Money & Banking,مصاريف,Masareef,Expenses…,r292-masareef
+R293,F12,Money & Banking,ادفع إنت المرة دي,Edfa3 enta el marra dy,You pay this time,r293-edfa3-enta-el-marra-dy
+R294,F12,Money & Banking,تحويشة العمر,Ta7weeshet el 3omr,Life savings,r294-ta7weeshet-el-3omr
+R295,F12,Money & Banking,رصيدي خلص,Raseedy khelles,Out of phone credit,r295-raseedy-khelles
+R296,F12,Money & Banking,الكاش باك,Cashback,Cashback!,r296-cashback
+R297,F12,Money & Banking,حسبتها,7asabtaha,I did the math,r297-7asabtaha
+R298,F12,Money & Banking,كله بالحساب,Kollo bel 7esab,Everything has a price,r298-kollo-bel-7esab
+R299,F12,Money & Banking,مرتب ولا مصروف؟,Morattab wala masroof?,Salary or pocket money?,r299-morattab-wala-masroof
+R300,F12,Money & Banking,ربنا يرزقك,Rabena yerza2ak,God bless your income,r300-rabena-yerza2ak
+R301,F13,Phone & Tech,الشاحن فين؟,El shahen fein?,Where's the charger?,r301-el-shahen-fein
+R302,F13,Phone & Tech,الموبايل وقع,El mobile we2e3,Dropped my phone,r302-el-mobile-we2e3
+R303,F13,Phone & Tech,الشاشة اتكسرت,El shasha etkasaret,Screen cracked,r303-el-shasha-etkasaret
+R304,F13,Phone & Tech,مش بترد ليه؟,Msh betrod leh?,Why aren't you answering?,r304-msh-betrod-leh
+R305,F13,Phone & Tech,ابعتهالي واتساب,Eb3athaly WhatsApp,Send it on WhatsApp,r305-eb3athaly-whatsapp
+R306,F13,Phone & Tech,لايك,Like,Liked it,r306-like
+R307,F13,Phone & Tech,شير,Share,Share it!,r307-share
+R308,F13,Phone & Tech,تريند,Trend,Trending!,r308-trend
+R309,F13,Phone & Tech,فلتر,Filter,Filter face,r309-filter
+R310,F13,Phone & Tech,سيلفي,Selfie,Selfie time,r310-selfie
+R311,F13,Phone & Tech,لايف,Live,Going live,r311-live
+R312,F13,Phone & Tech,الأبديت,El update,Phone updating forever,r312-el-update
+R313,F13,Phone & Tech,الباسورد إيه؟,El password eh?,What's the password?,r313-el-password-eh
+R314,F13,Phone & Tech,مسحته بالغلط,Mase7to bel ghalat,Deleted it by mistake,r314-mase7to-bel-ghalat
+R315,F13,Phone & Tech,إنت هكر؟,Enta hacker?,Are you a hacker?,r315-enta-hacker
+R316,F13,Phone & Tech,الذكاء الاصطناعي,El zaka2 el estena3y,AI did it,r316-el-zaka2-el-estena3y
+R317,F13,Phone & Tech,اسأل الـ AI,Es2al el AI,Ask the AI,r317-es2al-el-ai
+R318,F13,Phone & Tech,جوجلها,Googleha,Google it,r318-googleha
+R319,F13,Phone & Tech,مفيش شبكة,Mafeesh shabaka,No signal,r319-mafeesh-shabaka
+R320,F13,Phone & Tech,فيديو كول؟,Video call?,Video call?!,r320-video-call
+R321,F13,Phone & Tech,النوتيفيكيشن,El notifications,Notification overload,r321-el-notifications
+R322,F13,Phone & Tech,بلوك,Block,Blocked!,r322-block
+R323,F13,Phone & Tech,ده فيك,Da fake,That's fake,r323-da-fake
+R324,F13,Phone & Tech,ريستارت,Restart,Tried restarting?,r324-restart
+R325,F13,Phone & Tech,سكرول للصبح,Scroll lel sob7,Scrolling till morning,r325-scroll-lel-sob7
+R326,F14,Family,ماما قالت لأ,Mama 2alet la2,Mom said no,r326-mama-2alet-la2
+R327,F14,Family,جيت يا ماما,Geit ya mama,"I'm home, Mom",r327-geit-ya-mama
+R328,F14,Family,الغدا جاهز,El ghada gahez,Lunch is ready!,r328-el-ghada-gahez
+R329,F14,Family,اتغديت؟,Etghaddeit?,Did you eat?,r329-etghaddeit
+R330,F14,Family,نزلت ليه؟,Nezelt leh?,Why did you go out?,r330-nezelt-leh
+R331,F14,Family,الساعة كام دلوقتي؟!,El sa3a kam delwa2ty?!,Do you know what time it is?!,r331-el-sa3a-kam-delwa2ty
+R332,F14,Family,البس تقيل,Elbes te2eel,Dress warmly,r332-elbes-te2eel
+R333,F14,Family,عريس لقطة,3arees la2ta,A great match!,r333-3arees-la2ta
+R334,F14,Family,إمتى نفرح بيك؟,Emta nefra7 beek?,When will you get married?,r334-emta-nefra7-beek
+R335,F14,Family,بابا جاي,Baba gaai,Dad's coming!,r335-baba-gaai
+R336,F14,Family,خالتو,Khaltou,Auntie!,r336-khaltou
+R337,F14,Family,نصيحة أبويا,Nase7et abouya,Dad's advice,r337-nase7et-abouya
+R338,F14,Family,جدتي بتدعيلي,Gedety bted3eely,Grandma's praying for me,r338-gedety-bted3eely
+R339,F14,Family,أخويا الصغير,Akhoya el soghayyar,My little brother…,r339-akhoya-el-soghayyar
+R340,F14,Family,الزيارة العائلية,El zeyara el 3a2eleya,Family visit,r340-el-zeyara-el-3a2eleya
+R341,F14,Family,لمة العيلة,Lammet el 3eila,Family gathering,r341-lammet-el-3eila
+R342,F14,Family,مش هنزل,Msh hanzel,I'm not going out,r342-msh-hanzel
+R343,F14,Family,اتصل بخالتك,Ettesel be khaltak,Call your aunt,r343-ettesel-be-khaltak
+R344,F14,Family,العيال,El 3eyal,The kids…,r344-el-3eyal
+R345,F14,Family,يا حبيب أمك,Ya 7abib ommak,Mama's boy,r345-ya-7abib-ommak
+R346,F14,Family,ريحة الأكل,Re7et el akl,That cooking smell,r346-re7et-el-akl
+R347,F14,Family,طلعت لأبوك,Tele3t le abouk,Just like your dad,r347-tele3t-le-abouk
+R348,F14,Family,اقفل النور,E2fel el nour,Turn off the lights!,r348-e2fel-el-nour
+R349,F14,Family,بيت العيلة,Beit el 3eila,The family house,r349-beit-el-3eila
+R350,F14,Family,عيلتي حياتي,3elty 7ayaty,Family is my life,r350-3elty-7ayaty
+R351,F15,Food & Cravings,نفسي في محشي,Nefsy f ma7shy,Craving mahshi,r351-nefsy-f-ma7shy
+R352,F15,Food & Cravings,ملوخية,Molokheya,Molokhia!,r352-molokheya
+R353,F15,Food & Cravings,شاورما,Shawerma,Shawarma time,r353-shawerma
+R354,F15,Food & Cravings,بيتزا؟,Pizza?,Pizza?,r354-pizza
+R355,F15,Food & Cravings,دايت من بكرة,Diet men bokra,Diet starts tomorrow,r355-diet-men-bokra
+R356,F15,Food & Cravings,شبعت,Sheb3et,I'm full,r356-sheb3et
+R357,F15,Food & Cravings,لسه جعان,Lessa ga3an,Still hungry,r357-lessa-ga3an
+R358,F15,Food & Cravings,الأكل حادق,El akl 7ade2,Too spicy!,r358-el-akl-7ade2
+R359,F15,Food & Cravings,طعمه وحش,Ta3mo we7esh,Tastes bad,r359-ta3mo-we7esh
+R360,F15,Food & Cravings,يا سلام على الطعم,Ya salam 3ala el ta3m,So tasty!,r360-ya-salam-3ala-el-ta3m
+R361,F15,Food & Cravings,فين الحلو؟,Fein el 7elw?,Where's dessert?,r361-fein-el-7elw
+R362,F15,Food & Cravings,قهوة مظبوط,2ahwa mazbout,"Turkish coffee, medium sweet",r362-2ahwa-mazbout
+R363,F15,Food & Cravings,عصير قصب,3aseer 2asab,Sugarcane juice!,r363-3aseer-2asab
+R364,F15,Food & Cravings,حواوشي,7awawshi,Hawawshi!,r364-7awawshi
+R365,F15,Food & Cravings,بسبوسة,Basbousa,Basbousa,r365-basbousa
+R366,F15,Food & Cravings,كنافة,Konafa,Konafa,r366-konafa
+R367,F15,Food & Cravings,الأكل برد,El akl berred,The food got cold,r367-el-akl-berred
+R368,F15,Food & Cravings,أطلب ديليفري؟,Atlob delivery?,Order delivery?,r368-atlob-delivery
+R369,F15,Food & Cravings,الديليفري اتأخر,El delivery et2akhar,Delivery is late,r369-el-delivery-et2akhar
+R370,F15,Food & Cravings,عزومة,3ozoma,A feast invitation,r370-3ozoma
+R371,F15,Food & Cravings,كفاية أكل,Kefaya akl,"No more food, please",r371-kefaya-akl
+R372,F15,Food & Cravings,خد كمان حتة,Khod kaman 7etta,Have one more piece,r372-khod-kaman-7etta
+R373,F15,Food & Cravings,السلطة دي ليا؟,El salata dy leya?,This salad is for me?,r373-el-salata-dy-leya
+R374,F15,Food & Cravings,مانجا!,Manga!,Mango season!,r374-manga
+R375,F15,Food & Cravings,آيس كريم,Ice cream,Ice cream,r375-ice-cream
+R376,F16,Football,الماتش النهاردة,El match el naharda,Match day!,r376-el-match-el-naharda
+R377,F16,Football,فاول!,Foul!,Foul!,r377-foul
+R378,F16,Football,تسلل,Tasallol,Offside!,r378-tasallol
+R379,F16,Football,بلنتي!,Penalty!,Penalty!,r379-penalty
+R380,F16,Football,الحكم ظالم,El 7akam zalem,The ref is unfair,r380-el-7akam-zalem
+R381,F16,Football,يا خسارة,Ya khosara,So close!,r381-ya-khosara
+R382,F16,Football,عارضة!,3arda!,Hit the crossbar!,r382-3arda
+R383,F16,Football,فزنا!,Fozna!,We won!,r383-fozna
+R384,F16,Football,خسرنا,Khesserna,We lost,r384-khesserna
+R385,F16,Football,تعادل,Ta3adol,A draw,r385-ta3adol
+R386,F16,Football,ريمونتادا,Remontada,Comeback!,r386-remontada
+R387,F16,Football,الدوري بتاعنا,El dawry beta3na,The league is ours,r387-el-dawry-beta3na
+R388,F16,Football,الفار,El VAR,VAR check,r388-el-var
+R389,F16,Football,تحليل الماتش,Ta7leel el match,Match analysis,r389-ta7leel-el-match
+R390,F16,Football,الجمهور,El gomhour,The fans!,r390-el-gomhour
+R391,F16,Football,مش هتفرج تاني,Msh hatfarrag tany,Never watching again,r391-msh-hatfarrag-tany
+R392,F16,Football,الكابتن,El captain,Captain!,r392-el-captain
+R393,F16,Football,قلبي مش مستحمل,2alby msh mesta7mel,My heart can't take it,r393-2alby-msh-mesta7mel
+R394,F16,Football,دقيقة ٩٠,De2ee2a 90,90th minute!,r394-de2ee2a-90
+R395,F16,Football,جون في الوقت الضايع,Goal fel wa2t el daye3,Last-minute goal!,r395-goal-fel-wa2t-el-daye3
+R396,F16,Football,الكورة مدورة,El kora medawara,The ball is round,r396-el-kora-medawara
+R397,F16,Football,منتخب مصر,Montakhab Masr,Go Egypt!,r397-montakhab-masr
+R398,F16,Football,فانتازي,Fantasy,Fantasy league stress,r398-fantasy
+R399,F16,Football,ماتش ودي,Match wedy,Just a friendly,r399-match-wedy
+R400,F16,Football,بكرة نكسب,Bokra nekseb,We'll win next time,r400-bokra-nekseb
+R401,F17,Traffic & Transport,زحمة,Za7ma,Traffic,r401-za7ma
+R402,F17,Traffic & Transport,الكوبري واقف,El kobry wa2ef,The bridge is jammed,r402-el-kobry-wa2ef
+R403,F17,Traffic & Transport,العربية جاية,El 3arabeya gaya,The ride is coming,r403-el-3arabeya-gaya
+R404,F17,Traffic & Transport,السواق لف,El sawwa2 laff,The driver took the long way,r404-el-sawwa2-laff
+R405,F17,Traffic & Transport,ركنت,Rakant,Parked!,r405-rakant
+R406,F17,Traffic & Transport,مفيش ركنة,Mafeesh rokna,No parking anywhere,r406-mafeesh-rokna
+R407,F17,Traffic & Transport,كلاكس,Clax,Honk honk!,r407-clax
+R408,F17,Traffic & Transport,الميكروباص,El microbas,Microbus ride,r408-el-microbas
+R409,F17,Traffic & Transport,المترو زحمة,El metro za7ma,The metro is packed,r409-el-metro-za7ma
+R410,F17,Traffic & Transport,خليك ورايا,Khallik wara,Follow me,r410-khallik-wara
+R411,F17,Traffic & Transport,تاكسي!,Taxi!,Taxi!,r411-taxi
+R412,F17,Traffic & Transport,البنزين خلص,El benzeen khelles,Out of fuel,r412-el-benzeen-khelles
+R413,F17,Traffic & Transport,الرادار,El radar,Speed camera!,r413-el-radar
+R414,F17,Traffic & Transport,مخالفة,Mokhalfa,Traffic ticket,r414-mokhalfa
+R415,F17,Traffic & Transport,هوصلك,Hawasslak,I'll drop you off,r415-hawasslak
+R416,F17,Traffic & Transport,الـ GPS تاه,El GPS tah,The GPS is lost,r416-el-gps-tah
+R417,F17,Traffic & Transport,قريب أوي,2orayeb awi,Very close! (it's not),r417-2orayeb-awi
+R418,F17,Traffic & Transport,سايق زي الصاروخ,Sayek zay el sarookh,Driving like a rocket,r418-sayek-zay-el-sarookh
+R419,F17,Traffic & Transport,حادثة؟,7adsa?,An accident?,r419-7adsa
+R420,F17,Traffic & Transport,التوكتوك,El tuk-tuk,Tuk-tuk ride,r420-el-tuk-tuk
+R421,F17,Traffic & Transport,الطريق مقفول,El taree2 ma2foul,Road closed,r421-el-taree2-ma2foul
+R422,F17,Traffic & Transport,هنوصل إمتى؟,Hanwsal emta?,When do we arrive?,r422-hanwsal-emta
+R423,F17,Traffic & Transport,العربية عطلانة,El 3arabeya 3atlana,The car broke down,r423-el-3arabeya-3atlana
+R424,F17,Traffic & Transport,ساعة ونص في الطريق,Sa3a w nos fel taree2,90 minutes on the road,r424-sa3a-w-nos-fel-taree2
+R425,F17,Traffic & Transport,وصلنا أخيراً,Wesselna akheeran,Finally arrived,r425-wesselna-akheeran
+R426,F18,Weather & Seasons,الدنيا بتمطر,El donya betmatter,It's raining,r426-el-donya-betmatter
+R427,F18,Weather & Seasons,الشوارع غرقت,El shaware3 ghere2et,Streets flooded,r427-el-shaware3-ghere2et
+R428,F18,Weather & Seasons,خماسين,Khamaseen,Sandstorm season,r428-khamaseen
+R429,F18,Weather & Seasons,الشتا جه,El shetta geh,Winter's here,r429-el-shetta-geh
+R430,F18,Weather & Seasons,سقعة,Sa23a,Freezing,r430-sa23a
+R431,F18,Weather & Seasons,الصيف جه,El seif geh,Summer's here,r431-el-seif-geh
+R432,F18,Weather & Seasons,٤٥ درجة,45 daraga,45 degrees!,r432-45-daraga
+R433,F18,Weather & Seasons,رطوبة,Rotouba,Humidity,r433-rotouba
+R434,F18,Weather & Seasons,التكييف!,El takyeef!,The AC!,r434-el-takyeef
+R435,F18,Weather & Seasons,المروحة,El marwa7a,The fan,r435-el-marwa7a
+R436,F18,Weather & Seasons,جو حلو,Gaw 7elw,Lovely weather,r436-gaw-7elw
+R437,F18,Weather & Seasons,شبورة,Shabboura,Fog,r437-shabboura
+R438,F18,Weather & Seasons,البطانية,El bataneya,Blanket time,r438-el-bataneya
+R439,F18,Weather & Seasons,مش طالع من السرير,Msh tale3 men el sereer,Not leaving the bed,r439-msh-tale3-men-el-sereer
+R440,F18,Weather & Seasons,ريح,Ree7,Windy,r440-ree7
+R441,F18,Weather & Seasons,ترابة,Taraba,Dusty,r441-taraba
+R442,F18,Weather & Seasons,الربيع,El rabee3,Spring,r442-el-rabee3
+R443,F18,Weather & Seasons,الخريف,El khareef,Autumn,r443-el-khareef
+R444,F18,Weather & Seasons,الشمس حامية,El shams 7amya,The sun is scorching,r444-el-shams-7amya
+R445,F18,Weather & Seasons,البحر بيندهني,El ba7r beyendahny,The sea is calling me,r445-el-ba7r-beyendahny
+R446,F18,Weather & Seasons,ألبس إيه؟,Albes eh?,What do I wear?,r446-albes-eh
+R447,F18,Weather & Seasons,أتشو!,Atchoo!,Achoo!,r447-atchoo
+R448,F18,Weather & Seasons,دور برد,Dor bard,Caught a cold,r448-dor-bard
+R449,F18,Weather & Seasons,قوس قزح,2os 2oza7,Rainbow,r449-2os-2oza7
+R450,F18,Weather & Seasons,الجو متقلب,El gaw met2aleb,Moody weather,r450-el-gaw-met2aleb
+R451,F19,Ramadan & Eid,صايم,Sayem,Fasting,r451-sayem
+R452,F19,Ramadan & Eid,فاضل ساعة,Fadel sa3a,One hour to iftar,r452-fadel-sa3a
+R453,F19,Ramadan & Eid,السحور,El so7our,Suhoor time,r453-el-so7our
+R454,F19,Ramadan & Eid,المسحراتي,El mesa7aaty,The suhoor drummer,r454-el-mesa7aaty
+R455,F19,Ramadan & Eid,قطايف,2atayef,Qatayef!,r455-2atayef
+R456,F19,Ramadan & Eid,مسلسلات رمضان,Mosalsalat Ramadan,Ramadan TV series,r456-mosalsalat-ramadan
+R457,F19,Ramadan & Eid,زينة رمضان,Zeenet Ramadan,Ramadan decorations,r457-zeenet-ramadan
+R458,F19,Ramadan & Eid,عزومة فطار,3ozoomet fetar,Iftar invitation,r458-3ozoomet-fetar
+R459,F19,Ramadan & Eid,عطشان,3atshan,Thirsty,r459-3atshan
+R460,F19,Ramadan & Eid,ياميش,Yameesh,Ramadan dried fruit,r460-yameesh
+R461,F19,Ramadan & Eid,التراويح,El taraweeh,Taraweeh prayers,r461-el-taraweeh
+R462,F19,Ramadan & Eid,رمضان جانا,Ramadan gana,Ramadan is here!,r462-ramadan-gana
+R463,F19,Ramadan & Eid,وحوي يا وحوي,Wa7awy ya wa7awy,Ramadan song,r463-wa7awy-ya-wa7awy
+R464,F19,Ramadan & Eid,العيدية!,El 3eedeya!,Eid money!,r464-el-3eedeya
+R465,F19,Ramadan & Eid,فين العيدية؟,Fein el 3eedeya?,Where's my Eid money?,r465-fein-el-3eedeya
+R466,F19,Ramadan & Eid,لبس العيد,Lebs el 3eid,New Eid clothes,r466-lebs-el-3eid
+R467,F19,Ramadan & Eid,صلاة العيد,Salat el 3eid,Eid prayer,r467-salat-el-3eid
+R468,F19,Ramadan & Eid,خروف العيد,Kharouf el 3eid,The Eid sheep,r468-kharouf-el-3eid
+R469,F19,Ramadan & Eid,فتة,Fatta,Fatta!,r469-fatta
+R470,F19,Ramadan & Eid,عيد أضحى مبارك,3eid adha mobarak,Blessed Eid al-Adha,r470-3eid-adha-mobarak
+R471,F19,Ramadan & Eid,زيارات العيد,Zeyarat el 3eid,Eid visits,r471-zeyarat-el-3eid
+R472,F19,Ramadan & Eid,بسكويت العيد,Baskoot el 3eid,Eid biscuits,r472-baskoot-el-3eid
+R473,F19,Ramadan & Eid,أول يوم صيام,Awel youm siyam,First day of fasting,r473-awel-youm-siyam
+R474,F19,Ramadan & Eid,رمضان خلص؟!,Ramadan khelles?!,Ramadan's over already?!,r474-ramadan-khelles
+R475,F19,Ramadan & Eid,العيد فرحة,El 3eid far7a,Eid is joy,r475-el-3eid-far7a
+R476,F20,Weddings & Occasions,الفرح بكرة,El far7 bokra,The wedding's tomorrow,r476-el-far7-bokra
+R477,F20,Weddings & Occasions,زغروطة,Zaghrouta,Ululation!,r477-zaghrouta
+R478,F20,Weddings & Occasions,مبروك يا عريس,Mabrouk ya 3arees,"Congrats, groom!",r478-mabrouk-ya-3arees
+R479,F20,Weddings & Occasions,الدي جي,El DJ,"DJ, play it!",r479-el-dj
+R480,F20,Weddings & Occasions,رقصت,Ra2ast,I danced!,r480-ra2ast
+R481,F20,Weddings & Occasions,البدلة ضيقة,El badla dayya2a,The suit is tight,r481-el-badla-dayya2a
+R482,F20,Weddings & Occasions,الشبكة,El shabka,The engagement gold,r482-el-shabka
+R483,F20,Weddings & Occasions,خطوبة,Khotouba,Engagement!,r483-khotouba
+R484,F20,Weddings & Occasions,مين العروسة؟,Meen el 3arousa?,Who's the bride?,r484-meen-el-3arousa
+R485,F20,Weddings & Occasions,فرح شعبي,Far7 sha3by,Street wedding,r485-far7-sha3by
+R486,F20,Weddings & Occasions,الزفة,El zaffa,The wedding procession,r486-el-zaffa
+R487,F20,Weddings & Occasions,البوفيه مفتوح,El buffet maftou7,Open buffet!,r487-el-buffet-maftou7
+R488,F20,Weddings & Occasions,تورتة,Torta,Cake!,r488-torta
+R489,F20,Weddings & Occasions,اتصورنا,Etsawwarna,We took photos,r489-etsawwarna
+R490,F20,Weddings & Occasions,الفرح خلص,El far7 khelles,Party's over,r490-el-far7-khelles
+R491,F20,Weddings & Occasions,عقبالك,3o2balak,You're next!,r491-3o2balak
+R492,F20,Weddings & Occasions,عقبال عندكم,3o2bal 3andoko,Same to you,r492-3o2bal-3andoko
+R493,F20,Weddings & Occasions,سبوع,Sebou3,Baby's 7th-day party,r493-sebou3
+R494,F20,Weddings & Occasions,مولود جديد,Mawloud gedeed,New baby,r494-mawloud-gedeed
+R495,F20,Weddings & Occasions,عيد ميلادي,3eid meelady,My birthday,r495-3eid-meelady
+R496,F20,Weddings & Occasions,هدية؟,Hedeya?,A gift?,r496-hedeya
+R497,F20,Weddings & Occasions,مفاجأة!,Mofag2a!,Surprise!,r497-mofag2a
+R498,F20,Weddings & Occasions,تخرج,Takharog,Graduation,r498-takharog
+R499,F20,Weddings & Occasions,البيت الجديد,El beit el gedeed,New home,r499-el-beit-el-gedeed
+R500,F20,Weddings & Occasions,عقبال المية,3o2bal el meya,To a hundred more!,r500-3o2bal-el-meya
+R501,F21,Study & Learning,بذاكر,Bazaker,Studying,r501-bazaker
+R502,F21,Study & Learning,الامتحان بكرة,El emte7an bokra,Exam's tomorrow,r502-el-emte7an-bokra
+R503,F21,Study & Learning,مذاكرتش,Ma zakertesh,Didn't study,r503-ma-zakertesh
+R504,F21,Study & Learning,نجحت!,Naga7t!,I passed!,r504-naga7t
+R505,F21,Study & Learning,سقطت,Se2ett,I failed,r505-se2ett
+R506,F21,Study & Learning,النتيجة ظهرت,El nateega zaharet,Results are out,r506-el-nateega-zaharet
+R507,F21,Study & Learning,ليلة الامتحان,Leilet el emte7an,Night before the exam,r507-leilet-el-emte7an
+R508,F21,Study & Learning,بغش؟,Baghosh?,Peeking at answers?,r508-baghosh
+R509,F21,Study & Learning,المدرس جاي,El modares gaai,Teacher's coming!,r509-el-modares-gaai
+R510,F21,Study & Learning,درس خصوصي,Dars khosousy,Private lesson,r510-dars-khosousy
+R511,F21,Study & Learning,فهمت!,Fhemt!,I get it now!,r511-fhemt
+R512,F21,Study & Learning,ولا حاجة دخلت دماغي,Wala 7aga dakhalet demaghy,Nothing went in,r512-wala-7aga-dakhalet-demaghy
+R513,F21,Study & Learning,كورس جديد,Course gedeed,New course!,r513-course-gedeed
+R514,F21,Study & Learning,شهادة جديدة,Shehada gedeeda,New certification,r514-shehada-gedeeda
+R515,F21,Study & Learning,اتعلمت حاجة,Et3allemt 7aga,Learned something,r515-et3allemt-7aga
+R516,F21,Study & Learning,كتاب جديد,Ketab gedeed,New book,r516-ketab-gedeed
+R517,F21,Study & Learning,بقرا,Ba2ra,Reading,r517-ba2ra
+R518,F21,Study & Learning,الماجستير,El master,The master's degree,r518-el-master
+R519,F21,Study & Learning,الدكتوراه,El doctorah,The doctorate,r519-el-doctorah
+R520,F21,Study & Learning,مش فاكر حاجة,Msh faker 7aga,Can't remember a thing,r520-msh-faker-7aga
+R521,F21,Study & Learning,سؤال صعب,So2al sa3b,Tough question,r521-so2al-sa3b
+R522,F21,Study & Learning,التعلم مستمر,El ta3allom mostamer,Never stop learning,r522-el-ta3allom-mostamer
+R523,F21,Study & Learning,الإجابة النموذجية,El egaba el namozageya,The model answer,r523-el-egaba-el-namozageya
+R524,F21,Study & Learning,البريك!,El break!,Break time!,r524-el-break
+R525,F21,Study & Learning,آخر يوم امتحانات,Akher youm emte7anat,Last exam day,r525-akher-youm-emte7anat
+R526,F22,Health & Gym,رايح الجيم,Raye7 el gym,Off to the gym,r526-raye7-el-gym
+R527,F22,Health & Gym,مش قادر أتحرك,Msh 2ader at7arrak,Too sore to move,r527-msh-2ader-at7arrak
+R528,F22,Health & Gym,عضلات,3adalat,Muscles!,r528-3adalat
+R529,F22,Health & Gym,بكرة هبدأ,Bokra habda2,I'll start tomorrow,r529-bokra-habda2
+R530,F22,Health & Gym,مشيت ١٠ آلاف خطوة,Masheit 10 alaf khatwa,Walked 10k steps,r530-masheit-10-alaf-khatwa
+R531,F22,Health & Gym,الوزن زاد,El wazn zad,Gained weight,r531-el-wazn-zad
+R532,F22,Health & Gym,خسيت,Khesset,Lost weight,r532-khesset
+R533,F22,Health & Gym,بشرب مية,Bashrab mayya,Drinking water,r533-bashrab-mayya
+R534,F22,Health & Gym,دكتور,Doktor,Doctor's visit,r534-doktor
+R535,F22,Health & Gym,الحقنة,El 7o2na,The injection,r535-el-7o2na
+R536,F22,Health & Gym,فيتامينات,Vitamenat,Vitamins,r536-vitamenat
+R537,F22,Health & Gym,ضغطي علي,Daghty 3ely,My blood pressure's up,r537-daghty-3ely
+R538,F22,Health & Gym,يوجا,Yoga,Yoga calm,r538-yoga
+R539,F22,Health & Gym,جري الصبح,Gary el sob7,Morning run,r539-gary-el-sob7
+R540,F22,Health & Gym,نفسي أنام ٨ ساعات,Nefsy anam 8 sa3at,Dreaming of 8 hours' sleep,r540-nefsy-anam-8-sa3at
+R541,F22,Health & Gym,أكل صحي,Akl se77y,Eating healthy,r541-akl-se77y
+R542,F22,Health & Gym,سكر كتير,Sokkar keteer,Sugar rush,r542-sokkar-keteer
+R543,F22,Health & Gym,ضهري!,Dahry!,My back!,r543-dahry
+R544,F22,Health & Gym,ضرسي,Dersy,Toothache,r544-dersy
+R545,F22,Health & Gym,نضارة جديدة,Nadara gedeeda,New glasses,r545-nadara-gedeeda
+R546,F22,Health & Gym,بروتين,Protein,Protein shake,r546-protein
+R547,F22,Health & Gym,يوم الرجل,Youm el regl,Leg day,r547-youm-el-regl
+R548,F22,Health & Gym,صحتك بالدنيا,Se7tak bel donya,Health is everything,r548-se7tak-bel-donya
+R549,F22,Health & Gym,ألف هنا وشفا,Alf hana w shefa,Bon appétit!,r549-alf-hana-w-shefa
+R550,F22,Health & Gym,إيه النشاط ده!,Eh el nashat da!,Look at all this energy!,r550-eh-el-nashat-da
+R551,F23,Shopping & Prices,غالي أوي,Ghaly awi,Way too expensive,r551-ghaly-awi
+R552,F23,Shopping & Prices,يا بلاش!,Ya balash!,What a bargain!,r552-ya-balash
+R553,F23,Shopping & Prices,أوكازيون,Okazyon,Sale season!,r553-okazyon
+R554,F23,Shopping & Prices,آخر كلام؟,Akher kalam?,Final price?,r554-akher-kalam
+R555,F23,Shopping & Prices,هفاصل,Hafasel,I'll haggle,r555-hafasel
+R556,F23,Shopping & Prices,الأسعار نار,El as3ar nar,Prices are on fire,r556-el-as3ar-nar
+R557,F23,Shopping & Prices,اشتريت,Eshtareit,I bought it!,r557-eshtareit
+R558,F23,Shopping & Prices,مش محتاجه بس عايزه,Msh me7tago bas 3ayzo,"Don't need it, want it",r558-msh-me7tago-bas-3ayzo
+R559,F23,Shopping & Prices,السلة مليانة,El salla malyana,Cart is full,r559-el-salla-malyana
+R560,F23,Shopping & Prices,الأوردر وصل,El order wessel,Order arrived!,r560-el-order-wessel
+R561,F23,Shopping & Prices,الأوردر اتأخر,El order et2akhar,Order is late,r561-el-order-et2akhar
+R562,F23,Shopping & Prices,رجعته,Ragga3to,Returned it,r562-ragga3to
+R563,F23,Shopping & Prices,المقاس مش مظبوط,El ma2as msh mazbout,Wrong size,r563-el-ma2as-msh-mazbout
+R564,F23,Shopping & Prices,الكاشير,El cashier,At the checkout,r564-el-cashier
+R565,F23,Shopping & Prices,العرض ده بجد؟,El 3ard da begad?,Is this offer real?,r565-el-3ard-da-begad
+R566,F23,Shopping & Prices,شنطة جديدة,Shanta gedeeda,New bag,r566-shanta-gedeeda
+R567,F23,Shopping & Prices,المول,El mall,Mall day,r567-el-mall
+R568,F23,Shopping & Prices,العتبة,El 3ataba,Downtown market run,r568-el-3ataba
+R569,F23,Shopping & Prices,هشتري بالتقسيط,Hashtery bel ta2seet,Paying in installments,r569-hashtery-bel-ta2seet
+R570,F23,Shopping & Prices,فلوسي راحت فين؟,Felousy ra7et fein?,Where did my money go?,r570-felousy-ra7et-fein
+R571,F23,Shopping & Prices,الماركة دي أصلي؟,El marka dy asly?,Is this brand genuine?,r571-el-marka-dy-asly
+R572,F23,Shopping & Prices,اللون ده؟,El loon da?,This color?,r572-el-loon-da
+R573,F23,Shopping & Prices,ببص بس,Babos bas,Just looking,r573-babos-bas
+R574,F23,Shopping & Prices,خلاص هاخده,Khalas hakhdo,"Fine, I'll take it",r574-khalas-hakhdo
+R575,F23,Shopping & Prices,كله ببلاش,Kollo b balash,It's all free!,r575-kollo-b-balash
+R576,F24,Travel & Summer,الساحل!,El Sa7el!,North Coast!,r576-el-sa7el
+R577,F24,Travel & Summer,رايحين السخنة,Ray7een el Sokhna,Off to Ain Sokhna,r577-ray7een-el-sokhna
+R578,F24,Travel & Summer,الشنطة مقفلتش,El shanta ma2falletsh,The suitcase won't close,r578-el-shanta-ma2falletsh
+R579,F24,Travel & Summer,الطيارة اتأخرت,El tayyara et2akharet,Flight delayed,r579-el-tayyara-et2akharet
+R580,F24,Travel & Summer,بوردينج,Boarding,Boarding!,r580-boarding
+R581,F24,Travel & Summer,جت لاج,Jet lag,Jet lag,r581-jet-lag
+R582,F24,Travel & Summer,الأقصر وأسوان,El Lu2sor w Aswan,Luxor & Aswan,r582-el-lu2sor-w-aswan
+R583,F24,Travel & Summer,الأهرامات,El Ahramat,The Pyramids,r583-el-ahramat
+R584,F24,Travel & Summer,الغطس,El ghats,Diving,r584-el-ghats
+R585,F24,Travel & Summer,دهب,Dahab,Dahab vibes,r585-dahab
+R586,F24,Travel & Summer,الباسبور,El passport,Passport ready,r586-el-passport
+R587,F24,Travel & Summer,الفيزا اتقبلت؟,El visa et2abalet?,Was the visa approved?,r587-el-visa-et2abalet
+R588,F24,Travel & Summer,فندق,Fondo2,Hotel life,r588-fondo2
+R589,F24,Travel & Summer,شاليه,Chalet,Chalet weekend,r589-chalet
+R590,F24,Travel & Summer,اتحرقت من الشمس,Et7ara2t men el shams,Sunburned,r590-et7ara2t-men-el-shams
+R591,F24,Travel & Summer,البحر حلو,El ba7r 7elw,The sea is lovely,r591-el-ba7r-7elw
+R592,F24,Travel & Summer,راجعين القاهرة,Rag3een el Qahera,Back to Cairo,r592-rag3een-el-qahera
+R593,F24,Travel & Summer,صور السفر,Sowar el safar,Travel pics,r593-sowar-el-safar
+R594,F24,Travel & Summer,الشنطة ضاعت,El shanta da3et,Lost luggage,r594-el-shanta-da3et
+R595,F24,Travel & Summer,مغامرة,Moghamra,Adventure!,r595-moghamra
+R596,F24,Travel & Summer,محتاج إجازة,Me7tag agaza,I need a vacation,r596-me7tag-agaza
+R597,F24,Travel & Summer,الأجازة خلصت,El agaza khelset,Vacation's over,r597-el-agaza-khelset
+R598,F24,Travel & Summer,إسكندرية,Eskendereya,Alexandria!,r598-eskendereya
+R599,F24,Travel & Summer,سيوة,Siwa,Siwa Oasis,r599-siwa
+R600,F24,Travel & Summer,رحلة سعيدة,Re7la sa3eeda,Have a good trip,r600-re7la-sa3eeda
+R601,F25,Egyptian Proverbs,اللي اختشوا ماتوا,Elly ekhtasho mato,The shameless survive,r601-elly-ekhtasho-mato
+R602,F25,Egyptian Proverbs,القرد في عين أمه غزال,El 2erd f 3ein ommo ghazal,Beauty in a mother's eyes,r602-el-2erd-f-3ein-ommo-ghazal
+R603,F25,Egyptian Proverbs,اللي يعيش ياما يشوف,Elly ye3eesh yama yshouf,"Live long, see a lot",r603-elly-ye3eesh-yama-yshouf
+R604,F25,Egyptian Proverbs,الصبر مفتاح الفرج,El sabr mefta7 el farag,Patience is the key,r604-el-sabr-mefta7-el-farag
+R605,F25,Egyptian Proverbs,امشي عدل يحتار عدوك فيك,Emshy 3edel ye7tar 3adowak feek,"Do right, confuse your enemies",r605-emshy-3edel-ye7tar-3adowak-feek
+R606,F25,Egyptian Proverbs,اللي فات مات,Elly fat mat,The past is past,r606-elly-fat-mat
+R607,F25,Egyptian Proverbs,ابن الوز عوام,Ebn el wezz 3awwam,"Like father, like son",r607-ebn-el-wezz-3awwam
+R608,F25,Egyptian Proverbs,إيد لوحدها ما تسقفش,Eid lewa7daha ma tsa22afsh,One hand can't clap,r608-eid-lewa7daha-ma-tsa22afsh
+R609,F25,Egyptian Proverbs,ضربتين في الراس توجع,Darbteen fel ras tewga3,Two blows to the head hurt,r609-darbteen-fel-ras-tewga3
+R610,F25,Egyptian Proverbs,الجار قبل الدار,El gar 2abl el dar,Neighbor before house,r610-el-gar-2abl-el-dar
+R611,F25,Egyptian Proverbs,ياما في الجراب يا حاوي,Yama fel garab ya 7awy,Plenty more tricks,r611-yama-fel-garab-ya-7awy
+R612,F25,Egyptian Proverbs,على قد لحافك مد رجليك,3ala 2add le7afak med regleik,Live within your means,r612-3ala-2add-le7afak-med-regleik
+R613,F25,Egyptian Proverbs,سده واستريح,Seddo w estree7,Shut that door and relax,r613-seddo-w-estree7
+R614,F25,Egyptian Proverbs,كل تأخيرة وفيها خيرة,Kol ta2kheera w feeha kheira,Every delay is for the best,r614-kol-ta2kheera-w-feeha-kheira
+R615,F25,Egyptian Proverbs,الكلام ببلاش,El kalam bebalash,Talk is cheap,r615-el-kalam-bebalash
+R616,F25,Egyptian Proverbs,اللي على راسه بطحة,Elly 3ala raso ba7ta,Guilty conscience,r616-elly-3ala-raso-ba7ta
+R617,F25,Egyptian Proverbs,العين ما تعلاش عن الحاجب,El 3ein ma te3lash 3an el 7aageb,Know your place,r617-el-3ein-ma-te3lash-3an-el-7aageb
+R618,F25,Egyptian Proverbs,اتلم المتعوس على خايب الرجا,Etlamm el mat3ous 3ala khayeb el raga,Two losers teamed up,r618-etlamm-el-mat3ous-3ala-khayeb-el-raga
+R619,F25,Egyptian Proverbs,بسبع أرواح,B sab3 arwa7,Seven lives (like a cat),r619-b-sab3-arwa7
+R620,F25,Egyptian Proverbs,الحلو ما يكملش,El 7elw ma yekmalsh,Nothing's perfect,r620-el-7elw-ma-yekmalsh
+R621,F25,Egyptian Proverbs,ما تقولش فول,Ma t2oulsh foul,Don't count your chickens,r621-ma-t2oulsh-foul
+R622,F25,Egyptian Proverbs,بكرة تشوف,Bokra tshouf,Wait and see,r622-bokra-tshouf
+R623,F25,Egyptian Proverbs,دخول الحمام مش زي خروجه,Dokhool el 7ammam msh zay khrougo,"Easy in, hard out",r623-dokhool-el-7ammam-msh-zay-khrougo
+R624,F25,Egyptian Proverbs,اللي ميعرفش يقول عدس,Elly ma ye3rafsh y2oul 3ads,People assume what they don't know,r624-elly-ma-ye3rafsh-y2oul-3ads
+R625,F25,Egyptian Proverbs,يا واخد القرد على ماله,Ya wakhed el 2erd 3ala malo,Married for money,r625-ya-wakhed-el-2erd-3ala-malo
+R626,F26,Agile & Product,سبرينت جديد,Sprint gedeed,New sprint!,r626-sprint-gedeed
+R627,F26,Agile & Product,البلانينج,El planning,Sprint planning,r627-el-planning
+R628,F26,Agile & Product,الريترو,El retro,Retro time,r628-el-retro
+R629,F26,Agile & Product,بلوكر,Blocker,We have a blocker,r629-blocker
+R630,F26,Agile & Product,دَن,Done,Done!,r630-done
+R631,F26,Agile & Product,مش دَن,Msh done,Not actually done,r631-msh-done
+R632,F26,Agile & Product,ستوري بوينتس,Story points,How many points?,r632-story-points
+R633,F26,Agile & Product,البرودكت أونر,El product owner,The Product Owner,r633-el-product-owner
+R634,F26,Agile & Product,السكرم ماستر,El scrum master,The Scrum Master,r634-el-scrum-master
+R635,F26,Agile & Product,الجيرا مفتوحة,El Jira maftou7a,Jira's open,r635-el-jira-maftou7a
+R636,F26,Agile & Product,تيكت جديد,Ticket gedeed,New ticket,r636-ticket-gedeed
+R637,F26,Agile & Product,بج!,Bug!,Bug found!,r637-bug
+R638,F26,Agile & Product,هوت فيكس,Hotfix,Hotfix!,r638-hotfix
+R639,F26,Agile & Product,ديبلوي يوم الخميس,Deploy youm el khamees,Thursday deploy,r639-deploy-youm-el-khamees
+R640,F26,Agile & Product,البرودكشن واقع,El production wa2e3,Production is down,r640-el-production-wa2e3
+R641,F26,Agile & Product,الكود اشتغل,El code eshtaghal,The code works!,r641-el-code-eshtaghal
+R642,F26,Agile & Product,ريفاكتور,Refactor,Refactoring,r642-refactor
+R643,F26,Agile & Product,تيك ديت,Tech debt,Tech debt,r643-tech-debt
+R644,F26,Agile & Product,إم في بي,MVP,Minimum viable product,r644-mvp
+R645,F26,Agile & Product,البيتا,El beta,Beta launch,r645-el-beta
+R646,F26,Agile & Product,كانبان,Kanban,Kanban flow,r646-kanban
+R647,F26,Agile & Product,الستيك هولدرز,El stakeholders,Stakeholders…,r647-el-stakeholders
+R648,F26,Agile & Product,الأولويات,El awlaweyat,Priorities!,r648-el-awlaweyat
+R649,F26,Agile & Product,سكوب كريب,Scope creep,Scope creep,r649-scope-creep
+R650,F26,Agile & Product,فاليو,Value,Deliver value,r650-value
+R651,F27,Motivation & Leadership,إنت قدها,Enta 2addaha,You've got this,r651-enta-2addaha
+R652,F27,Motivation & Leadership,يلا بينا,Yalla beena,Let's go!,r652-yalla-beena
+R653,F27,Motivation & Leadership,مفيش مستحيل,Mafeesh mosta7eel,Nothing's impossible,r653-mafeesh-mosta7eel
+R654,F27,Motivation & Leadership,خطوة خطوة,Khatwa khatwa,Step by step,r654-khatwa-khatwa
+R655,F27,Motivation & Leadership,فخور بالتيم,Fakhour bel team,Proud of the team,r655-fakhour-bel-team
+R656,F27,Motivation & Leadership,ثقة,The2a,Confidence,r656-the2a
+R657,F27,Motivation & Leadership,ركز على الهدف,Rakkez 3ala el hadaf,Eyes on the goal,r657-rakkez-3ala-el-hadaf
+R658,F27,Motivation & Leadership,مش هنستسلم,Msh hanestaslem,We won't give up,r658-msh-hanestaslem
+R659,F27,Motivation & Leadership,فكر برا الصندوق,Fakkar barra el sandou2,Think outside the box,r659-fakkar-barra-el-sandou2
+R660,F27,Motivation & Leadership,اتعلم من الغلط,Et3allem men el ghalat,Learn from mistakes,r660-et3allem-men-el-ghalat
+R661,F27,Motivation & Leadership,النجاح جاي,El nagah gaai,Success is coming,r661-el-nagah-gaai
+R662,F27,Motivation & Leadership,شكراً على مجهودك,Shokran 3ala maghoudak,Thanks for your effort,r662-shokran-3ala-maghoudak
+R663,F27,Motivation & Leadership,فريق واحد,Faree2 wa7ed,One team,r663-faree2-wa7ed
+R664,F27,Motivation & Leadership,قرار,2arar,Decision made,r664-2arar
+R665,F27,Motivation & Leadership,ابدأ دلوقتي,Ebda2 delwa2ty,Start now,r665-ebda2-delwa2ty
+R666,F27,Motivation & Leadership,اللي جاي أحلى,Elly gaai a7la,The best is yet to come,r666-elly-gaai-a7la
+R667,F27,Motivation & Leadership,بلاش أعذار,Balash a3zar,No excuses,r667-balash-a3zar
+R668,F27,Motivation & Leadership,احلم كبير,E7lam kebeer,Dream big,r668-e7lam-kebeer
+R669,F27,Motivation & Leadership,اتحدى نفسك,Et7adda nafsak,Challenge yourself,r669-et7adda-nafsak
+R670,F27,Motivation & Leadership,إنت مصدر إلهام,Enta masdar elham,You inspire me,r670-enta-masdar-elham
+R671,F27,Motivation & Leadership,القائد بيخدم,El 2a2ed beykhdem,Leaders serve,r671-el-2a2ed-beykhdem
+R672,F27,Motivation & Leadership,التغيير صعب,El taghyeer sa3b,Change is hard,r672-el-taghyeer-sa3b
+R673,F27,Motivation & Leadership,بس ممكن,Bas momken,…but possible,r673-bas-momken
+R674,F27,Motivation & Leadership,إنجاز!,Engaz!,Achievement unlocked!,r674-engaz
+R675,F27,Motivation & Leadership,ما توقفش,Ma two2afsh,Don't stop,r675-ma-two2afsh
+R676,F28,Franco & Bilingual Mix,Ok يا باشا,Ok ya basha,"OK, boss",r676-ok-ya-basha
+R677,F28,Franco & Bilingual Mix,Same يعني,Same ya3ny,"Same, basically",r677-same-ya3ny
+R678,F28,Franco & Bilingual Mix,Literally مش قادر,Literally msh 2ader,Literally can't,r678-literally-msh-2ader
+R679,F28,Franco & Bilingual Mix,Bro إيه ده,Bro eh da,"Bro, what is this",r679-bro-eh-da
+R680,F28,Franco & Bilingual Mix,Chill يا عم,Chill ya 3am,"Chill, man",r680-chill-ya-3am
+R681,F28,Franco & Bilingual Mix,Sorry بجد,Sorry begad,Really sorry,r681-sorry-begad
+R682,F28,Franco & Bilingual Mix,Thanks يا معلم,Thanks ya me3allem,"Thanks, boss",r682-thanks-ya-me3allem
+R683,F28,Franco & Bilingual Mix,Vibes حلوة,Vibes 7elwa,Good vibes,r683-vibes-7elwa
+R684,F28,Franco & Bilingual Mix,Cringe أوي,Cringe awi,So cringe,r684-cringe-awi
+R685,F28,Franco & Bilingual Mix,Fine خلاص,Fine khalas,"Fine, whatever",r685-fine-khalas
+R686,F28,Franco & Bilingual Mix,No comment,No comment,No comment,r686-no-comment
+R687,F28,Franco & Bilingual Mix,Wait يا جماعة,Wait ya gama3a,"Wait, guys",r687-wait-ya-gama3a
+R688,F28,Franco & Bilingual Mix,Deal ولا لأ؟,Deal wala la2?,Deal or no deal?,r688-deal-wala-la2
+R689,F28,Franco & Bilingual Mix,Focus يا بطل,Focus ya batal,"Focus, champ",r689-focus-ya-batal
+R690,F28,Franco & Bilingual Mix,Late كالعادة,Late kal3ada,Late as usual,r690-late-kal3ada
+R691,F28,Franco & Bilingual Mix,Weekend mood,Weekend mood,Weekend mood,r691-weekend-mood
+R692,F28,Franco & Bilingual Mix,Busy شوية,Busy shewaya,A bit busy,r692-busy-shewaya
+R693,F28,Franco & Bilingual Mix,Big مشكلة,Big moshkela,Big problem,r693-big-moshkela
+R694,F28,Franco & Bilingual Mix,Mood النهاردة,Mood el naharda,Today's mood,r694-mood-el-naharda
+R695,F28,Franco & Bilingual Mix,Eh el kalam da?,Eh el kalam da?,What kind of talk is that?,r695-eh-el-kalam-da
+R696,F28,Franco & Bilingual Mix,Yes يا فندم,Yes ya fandem,"Yes, sir",r696-yes-ya-fandem
+R697,F28,Franco & Bilingual Mix,Plan B,Plan B,Plan B,r697-plan-b
+R698,F28,Franco & Bilingual Mix,Bilingual mode,Bilingual mode,Switching languages,r698-bilingual-mode
+R699,F28,Franco & Bilingual Mix,Team يا جماعة,Team ya gama3a,"Team, everyone!",r699-team-ya-gama3a
+R700,F28,Franco & Bilingual Mix,To be continued…,To be continued,More coming…,r700-to-be-continued
