@@ -4,7 +4,7 @@
 > **Image tool:** OpenAI Image 2.5 (ChatGPT or the API)
 > **Platforms:** WhatsApp and Telegram
 > **Total:** 2,900 stickers in 116 packs of 25 (P57–P172), in 14 volumes
-> **Mix:** 667 face · 1340 half-body · 893 full-body
+> **Mix:** 665 face · 1345 half-body · 890 full-body
 > **New in this set:** search tags on every sticker (Emoji + Keywords)
 
 With this set, the library reaches **5,000 stickers**:
@@ -40,7 +40,7 @@ Typing قشطة, 2eshta or cool then finds the same sticker.
 - **Shot H and B (half / full body):** paste the **Character Lock** from `sticker-project.md`, section 3.3, and generate one per image.
 - Then send `S####: ` followed by the Prompt. Start a new chat every ~10 stickers so the face doesn't drift.
 - **Captions:** import [`stickers-2900-captions.csv`](./stickers-2900-captions.csv) into Canva Bulk Create. The CSV also has the emoji and keywords columns for building packs.
-- **Production math:** about 167 grid images for the 667 F stickers, plus about 2233 single images for the H and B stickers.
+- **Production math:** about 167 grid images for the 665 F stickers, plus about 2235 single images for the H and B stickers.
 - **Packs:** WhatsApp allows up to 30 stickers per pack, so this set is 116 WhatsApp packs. Telegram allows 120, so each volume fits in one or two Telegram packs.
 
 ---
