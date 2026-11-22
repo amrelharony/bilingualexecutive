@@ -17,6 +17,8 @@ With this set, the library reaches **5,000 stickers**:
 | 1,300 full stickers | S101–S1400 | [`stickers-1300.md`](./stickers-1300.md) |
 | **2,900 tagged stickers** | **S1401–S4300** | **this file + [`expansion-2900/`](./expansion-2900/)** |
 
+The next set, [5,000 face reactions](./face-reactions-5000.md) (R701–R5700), brings the library to 10,000.
+
 No caption in this set repeats any of the other 2,100. They're compared after normalizing punctuation, spacing, emoji, stretched letters and alef/ya/ta-marbuta spellings.
 
 ---
