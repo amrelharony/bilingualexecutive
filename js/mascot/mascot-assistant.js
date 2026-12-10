@@ -2438,12 +2438,16 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel, body.zen-mode .mascot-
     floatEl.addEventListener('click', onMascotClick);
     var compactLayout = window.matchMedia('(max-width: 1279px)');
     var slot = document.getElementById('companion-assistant-slot');
+    var shell = document.querySelector('.app-shell');
     function placeLauncher() {
-      (compactLayout.matches && slot ? slot : document.body).appendChild(floatEl);
+      var inTool = shell && shell.dataset.toolOpen === 'true';
+      var target = slot && (compactLayout.matches || !inTool) ? slot : document.body;
+      if (floatEl.parentElement !== target) target.appendChild(floatEl);
       onResize();
     }
     placeLauncher();
     compactLayout.addEventListener('change', placeLauncher);
+    if (shell) new MutationObserver(placeLauncher).observe(shell, { attributes: true, attributeFilter: ['data-tool-open'] });
 
     // Chat panel (hidden until click)
     panel = document.createElement('div');

@@ -53,20 +53,22 @@
    <!-- Libraries -->
     <!-- Tailwind: precompiled at build time (`npm run build` → dist/tailwind.css).
          Replaces the Play CDN so visitors no longer download + run the compiler at runtime. -->
-    <link rel="stylesheet" href="dist/tailwind.css?v=mobile-tools-2">
-    <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.3/dist/cdn.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="dist/tailwind.css?v=editorial-1">
+    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.5/dist/purify.min.js"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/dompurify@3.0.5/dist/purify.min.js"></script>
 
     <!-- GSAP Animation Engine -->
-    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/Flip.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/gsap@3/dist/Flip.min.js"></script>
+    <!-- Register app components after their dependencies and before Alpine boots. -->
+    <script defer src="dist/app.bundle.js?v=editorial-1"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.3/dist/cdn.min.js"></script>
 
     <!-- YOUR LOCAL FILES -->
     <link rel="stylesheet" href="styles.css">
@@ -78,7 +80,10 @@
     <link rel="stylesheet" href="assets/immune-response.css">
     <link rel="stylesheet" href="assets/forge-calculator.css">
     <link rel="stylesheet" href="assets/reader-mobile.css">
-    <link rel="stylesheet" href="assets/academy-layout.css">
+    <link rel="stylesheet" href="assets/academy-layout.css?v=editorial-1">
+    <link rel="stylesheet" href="assets/companion-edition.css">
+    <link rel="stylesheet" href="assets/editorial-home.css">
+    <link rel="stylesheet" href="assets/editorial-workspaces.css?v=1">
 
     <!-- Tailwind theme (colors/shadows/fonts/animations) now lives in tailwind.config.js
          and is compiled into dist/tailwind.css. -->
@@ -103,192 +108,18 @@
         [x-cloak] { display: none !important; }
         .gsap-hidden { visibility: hidden; }
 
-        /* App preloader — Book-Split loading animation */
         #app-preloader {
-            position: fixed;
-            inset: 0;
-            z-index: 99999;
-            background: #0f172a;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            animation: preloader-fallback 0s ease 8s forwards;
+            position: fixed; inset: 0; z-index: 99999; display: grid; place-items: center;
+            padding: 22px; background: var(--shell-bg, #11242a); color: var(--shell-ink, #f6f1e7);
         }
-        #app-preloader.done {
-            opacity: 0;
-            visibility: hidden;
-            pointer-events: none;
-            transition: opacity 0.4s ease, visibility 0.4s ease;
-        }
-        @keyframes preloader-fallback {
-            to { opacity: 0; visibility: hidden; pointer-events: none; }
-        }
-
-        #book-loader {
-            position: relative;
-            width: 160px;
-            height: 200px;
-            perspective: 900px;
-            opacity: 0;
-        }
-
-        .book-cover {
-            position: absolute;
-            top: 0;
-            width: 50%;
-            height: 100%;
-            transform-style: preserve-3d;
-        }
-        .book-cover-left {
-            left: 0;
-            transform-origin: right center;
-        }
-        .book-cover-right {
-            right: 0;
-            transform-origin: left center;
-        }
-        .book-cover-inner {
-            position: relative;
-            width: 100%;
-            height: 100%;
-        }
-        .book-cover-face {
-            width: 100%;
-            height: 100%;
-            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
-            border: 1px solid rgba(255,255,255,0.08);
-            border-radius: 3px 0 0 3px;
-            position: relative;
-            overflow: hidden;
-            box-shadow: 0 4px 24px rgba(0,0,0,0.5);
-        }
-        .book-cover-right .book-cover-face {
-            border-radius: 0 3px 3px 0;
-            background: linear-gradient(225deg, #1e293b 0%, #0f172a 100%);
-        }
-        .book-cover-texture {
-            position: absolute;
-            inset: 0;
-            background: repeating-linear-gradient(
-                180deg,
-                transparent 0px,
-                rgba(255,255,255,0.015) 1px,
-                transparent 2px,
-                transparent 8px
-            );
-        }
-        .book-spine-edge {
-            position: absolute;
-            top: 4px;
-            bottom: 4px;
-            width: 3px;
-            border-radius: 1px;
-        }
-        .book-cover-left .book-spine-edge {
-            right: 0;
-            background: linear-gradient(180deg, rgba(74,222,128,0.25), rgba(74,222,128,0.08));
-        }
-        .book-cover-right .book-spine-edge {
-            left: 0;
-            background: linear-gradient(180deg, rgba(74,222,128,0.25), rgba(74,222,128,0.08));
-        }
-        .book-cover-title {
-            position: absolute;
-            top: 30%;
-            left: 16px;
-            right: 8px;
-        }
-        .book-title-line {
-            height: 3px;
-            background: rgba(255,255,255,0.15);
-            border-radius: 2px;
-            margin-bottom: 8px;
-        }
-        .book-title-line.short {
-            width: 60%;
-        }
-        .book-title-accent {
-            width: 24px;
-            height: 2px;
-            background: #4ade80;
-            border-radius: 1px;
-            margin-top: 14px;
-            box-shadow: 0 0 8px rgba(74,222,128,0.4);
-        }
-
-        .book-pages {
-            position: absolute;
-            top: 6px;
-            bottom: 6px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: calc(100% - 16px);
-            perspective: 800px;
-        }
-        .book-page {
-            position: absolute;
-            inset: 0;
-            background: linear-gradient(90deg, #e2e8f0, #f1f5f9);
-            border-radius: 1px;
-            transform-origin: left center;
-            opacity: 0;
-            box-shadow: 1px 0 3px rgba(0,0,0,0.1);
-        }
-
-        .book-glow {
-            position: absolute;
-            bottom: -20px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 120px;
-            height: 40px;
-            background: radial-gradient(ellipse, rgba(74,222,128,0.15) 0%, transparent 70%);
-            border-radius: 50%;
-            opacity: 0;
-            filter: blur(8px);
-        }
-
-        /* ── Book Loader — Daylight theme ────────────────────────── */
-        [data-theme="light"] #app-preloader {
-            background: linear-gradient(160deg, #c9d6e8 0%, #d4dced 40%, #e0e7f2 100%);
-        }
-        [data-theme="light"] .book-cover-face {
-            background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%) !important;
-            border-color: rgba(0,0,0,0.1) !important;
-            box-shadow: 0 4px 24px rgba(0,0,0,0.12);
-        }
-        [data-theme="light"] .book-cover-right .book-cover-face {
-            background: linear-gradient(225deg, #f8fafc 0%, #e2e8f0 100%) !important;
-        }
-        [data-theme="light"] .book-cover-texture {
-            background: repeating-linear-gradient(
-                180deg,
-                transparent 0px,
-                rgba(0,0,0,0.02) 1px,
-                transparent 2px,
-                transparent 8px
-            );
-        }
-        [data-theme="light"] .book-cover-left .book-spine-edge {
-            background: linear-gradient(180deg, rgba(21,128,61,0.35), rgba(21,128,61,0.1));
-        }
-        [data-theme="light"] .book-cover-right .book-spine-edge {
-            background: linear-gradient(180deg, rgba(21,128,61,0.35), rgba(21,128,61,0.1));
-        }
-        [data-theme="light"] .book-title-line {
-            background: rgba(0,0,0,0.12);
-        }
-        [data-theme="light"] .book-title-accent {
-            background: #15803d;
-            box-shadow: 0 0 8px rgba(21,128,61,0.3);
-        }
-        [data-theme="light"] .book-page {
-            background: linear-gradient(90deg, #f1f5f9, #ffffff);
-            box-shadow: 1px 0 3px rgba(0,0,0,0.06);
-        }
-        [data-theme="light"] .book-glow {
-            background: radial-gradient(ellipse, rgba(21,128,61,0.12) 0%, transparent 70%);
-        }
+        #app-preloader.done { opacity: 0; visibility: hidden; pointer-events: none; }
+        .opening-book { text-align: center; }
+        .opening-book .companion-mark { display: block; margin: 0 auto 16px; }
+        .opening-book p { font: 500 clamp(1.55rem, 5vw, 2.5rem)/1.15 Georgia, serif; letter-spacing: -.04em; }
+        .opening-fallback { display: flex; gap: 12px; justify-content: center; margin-top: 14px;
+            visibility: hidden; animation: offer-summary 0s 6s forwards; }
+        .opening-fallback a { min-height: 44px; padding: 10px; color: var(--shell-accent, #9ed8cd); text-decoration: underline; }
+        @keyframes offer-summary { to { visibility: visible; } }
 
         /* 1. Make Range Sliders easier to grab on mobile */
         input[type=range]::-webkit-slider-thumb {
@@ -336,50 +167,13 @@
     
 </head>
 <body class="bg-dark text-textMain font-sans h-screen overflow-hidden flex flex-col md:flex-row selection:bg-primary selection:text-dark">
-<script>document.body.style.background = window.__initialTheme === 'light' ? '#cdd9ea' : '#0f172a';</script>
 
-    <!-- Weather Ambience canvas (F3) — rain/dust/sun/shimmer layer above #particle-bg -->
-    <canvas id="weather-ambience" aria-hidden="true"></canvas>
-
-    <!-- App Preloader — Book-Split loading animation -->
     <div id="app-preloader">
-        <div id="book-loader">
-            <!-- Left Cover -->
-            <div class="book-cover book-cover-left">
-                <div class="book-cover-inner">
-                    <div class="book-spine-edge"></div>
-                    <div class="book-cover-face">
-                        <div class="book-cover-texture"></div>
-                        <div class="book-cover-title">
-                            <div class="book-title-line"></div>
-                            <div class="book-title-line short"></div>
-                            <div class="book-title-accent"></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Pages (visible between covers) -->
-            <div class="book-pages">
-                <div class="book-page" style="--i:0"></div>
-                <div class="book-page" style="--i:1"></div>
-                <div class="book-page" style="--i:2"></div>
-                <div class="book-page" style="--i:3"></div>
-                <div class="book-page" style="--i:4"></div>
-            </div>
-
-            <!-- Right Cover -->
-            <div class="book-cover book-cover-right">
-                <div class="book-cover-inner">
-                    <div class="book-spine-edge"></div>
-                    <div class="book-cover-face">
-                        <div class="book-cover-texture"></div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Glow effect under book -->
-            <div class="book-glow"></div>
+        <div class="opening-book">
+            <span class="companion-mark" aria-hidden="true"></span>
+            <p role="status" aria-label="Opening The Bilingual Executive">The Bilingual Executive</p>
+            <div class="opening-fallback"><a href="assets/book_summary.pdf">Read the summary PDF</a></div>
+            <noscript><style>.opening-fallback { visibility: visible; animation: none; }</style></noscript>
         </div>
     </div>
 
@@ -393,6 +187,8 @@
                 <i class="fa-solid fa-sliders" aria-hidden="true"></i>
             </button>
             <div id="app-options-panel" x-show="open" x-cloak class="app-options-panel">
+                <p class="settings-weather" x-show="$store.weather?.ready"><i :class="$store.weather?.icon" aria-hidden="true"></i><span x-text="'Cairo · ' + ($store.weather?.tempC ?? '') + '°C'"></span></p>
+                <a href="?welcome=1" x-show="viewMode === 'ebook' && !viewer.active" class="sidebar-item"><span class="sidebar-label">Book introduction</span><i class="fa-solid fa-book-open" aria-hidden="true"></i></a>
                 <button type="button" class="sidebar-item" x-show="open && !$store.app.onMainScreen && document.querySelector('.mascot-float')"
                         @click="open = false; document.querySelector('.mascot-float')?.click()">
                     <span class="sidebar-label">Ask ElharonyClaw</span>
@@ -1056,7 +852,7 @@
                     setTimeout(() => { this.toasts = this.toasts.filter(x => x.id !== t.id); }, dur);
                 }
              }"
-             class="toast-stack">
+             class="toast-stack" role="status" aria-live="polite" aria-relevant="additions">
             <template x-for="toast in toasts" :key="toast.id">
                 <div class="toast-v2 flex items-center gap-3 px-4 py-2.5 rounded-xl backdrop-blur-xl border shadow-lg"
                      :class="toast.big ? 'min-w-[260px] md:min-w-[320px]' : 'min-w-[220px]'"
@@ -1393,6 +1189,7 @@
         <!-- VIP TERMINAL GATE + BOOT SEQUENCE -->
         <div x-show="vipTerminal.active" x-cloak x-transition.opacity.duration.300ms
              class="fixed inset-0 z-[100] vip-terminal flex flex-col items-center justify-center overflow-hidden"
+             role="dialog" aria-label="VIP access" aria-modal="true" :class="{ 'edition-access': vipTerminal.phase === 'prompt' }"
              @keydown.escape.window="if (vipTerminal.active && vipTerminal.phase === 'prompt' && !vipTerminal._submitting) dismissVipPrompt()"
              @click="if(vipTerminal.phase === 'boot') skipBoot()">
 
@@ -1401,8 +1198,10 @@
             <div class="relative z-10 w-full max-w-2xl px-6">
 
                 <!-- PHASE: Terminal Prompt -->
-                <div x-show="vipTerminal.phase === 'prompt'" x-cloak class="space-y-4" @click.stop>
+                <div x-show="vipTerminal.phase === 'prompt'" x-cloak class="access-card space-y-4" @click.stop>
+                    <span class="companion-mark" aria-hidden="true"></span>
                     <h2 class="text-2xl font-bold">VIP access</h2>
+                    <p class="access-help">Enter your access code to open the simulations and VIP tools.</p>
                     <form class="vip-access-form" @submit.prevent="submitVipCode()">
                         <label for="vip-access-code">Access code</label>
                         <input id="vip-access-code" type="text" x-ref="vipInput" class="term-input" x-model="vipTerminal.code" required autocomplete="off" autocapitalize="none" spellcheck="false">
@@ -1461,7 +1260,7 @@
                     <div class="relative z-10">
                         <p class="text-[10px] font-mono text-cyan-400/50 tracking-[0.4em] mb-3 uppercase">Architect Tier · Unlocked</p>
                         <h1 class="text-3xl md:text-5xl font-bold font-mono text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-amber-300 to-cyan-300 tracking-tight mb-4" style="filter: drop-shadow(0 0 20px rgba(6,182,212,0.4));">WELCOME, ARCHITECT</h1>
-                        <p class="text-sm md:text-base text-cyan-400/70 font-mono tracking-wider">18 simulations · exclusive tools · command palette</p>
+                        <p class="text-sm md:text-base text-cyan-400/70 font-mono tracking-wider"><span x-text="tools.sims.length"></span> simulations · exclusive tools · command palette</p>
                         <div class="mt-8 flex items-center justify-center gap-2 text-[10px] font-mono text-amber-400/60 tracking-widest">
                             <span class="inline-block w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
                             SESSION ACTIVE
@@ -1505,13 +1304,11 @@
         <div class="hidden" x-show="false"> 
     </div>
         
-        <section x-show="showLanding" x-cloak id="landing-page" aria-labelledby="welcome-title"
-                 class="welcome-page">
+        <section x-show="showLanding" x-cloak id="landing-page" role="main" aria-labelledby="welcome-title"
+                 class="welcome-page editorial-welcome">
             <div class="welcome-inner">
                 <header class="welcome-masthead">
-                    <a href="https://amrelharony.com" target="_blank" rel="noopener" class="welcome-author">
-                        <img src="assets/profile.jpg" alt="" width="36" height="36"> Amr Elharony
-                    </a>
+                    <div class="editorial-imprint"><span class="companion-mark" aria-hidden="true"></span> Book companion</div>
                     <button type="button" class="welcome-theme" @click="$store.app.toggleTheme()"
                             :aria-label="'Change color theme. Current setting: ' + $store.app.themeLabel">
                         <i class="fa-solid" :class="$store.app.themeIcon" aria-hidden="true"></i><span x-text="$store.app.themeLabel"></span>
@@ -1519,21 +1316,22 @@
                 </header>
                 <div class="welcome-hero">
                     <div class="welcome-copy">
-                        <p class="welcome-kicker">Interactive book companion</p>
+                        <a class="editorial-byline" href="https://amrelharony.com" target="_blank" rel="noopener">Amr Elharony</a>
                         <h1 id="welcome-title">The Bilingual <em>Executive</em></h1>
-                        <p class="welcome-subtitle">How to Build the Agile Bank and Survive the Fintech Tsunami</p>
+                        <p class="welcome-subtitle" x-text="bookConfig.subtitle">How to Build the Agile Bank and Survive the Fintech Tsunami</p>
                         <div class="welcome-actions">
-                            <button type="button" class="welcome-enter" @click="enterApp()">Open the toolkit <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
+                            <button type="button" class="welcome-enter" @click="enterApp()">Open book guide <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
                             <button type="button" class="welcome-watch" aria-controls="welcome-trailer" :aria-expanded="trailerOpen"
                                     @click="toggleIntroduction()">
                                 <i class="fa-solid" :class="trailerOpen ? 'fa-chevron-up' : 'fa-circle-play'" aria-hidden="true"></i>
-                                <span x-text="trailerOpen ? 'Hide introduction' : 'Watch introduction'">Watch introduction</span>
+                                <span x-text="trailerOpen ? 'Hide trailer' : 'Watch trailer'">Watch trailer</span>
                             </button>
                         </div>
                     </div>
-                    <div class="welcome-cover-stage" aria-hidden="true">
-                        <div class="welcome-cover"><img src="assets/book-cover.png" width="1600" height="2560" alt="" fetchpriority="high"></div>
-                    </div>
+                    <img class="welcome-studio" src="assets/book-studio.webp"
+                         srcset="assets/book-studio-small.webp 720w, assets/book-studio.webp 1440w"
+                         sizes="(max-width: 679px) calc(100vw - 40px), (max-width: 1450px) 50vw, 680px"
+                         width="1440" height="960" alt="The navy and teal book jacket resting on sunlit stone" fetchpriority="high">
                 </div>
                 <section x-show="trailerOpen" x-cloak id="welcome-trailer" tabindex="-1" x-ref="trailer" aria-label="Video introduction">
                     <header><h2>Video introduction</h2><a href="https://www.youtube.com/watch?v=8GvrODrkQ7M" target="_blank" rel="noopener">Watch on YouTube <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a></header>
@@ -1618,19 +1416,61 @@
 
 </div>
                 </section>
+                <nav class="editorial-paths welcome-paths" aria-label="Explore the book companion">
+                    <button type="button" @click="enterApp(); $nextTick(() => { $refs.bookRead.focus({preventScroll: true}); readBookPdf() })">
+                        <i class="fa-solid fa-book-open path-icon" aria-hidden="true"></i>
+                        <span class="path-copy"><strong>Executive summary</strong><span>Read the book’s central ideas in 21 pages.</span></span>
+                        <i class="fa-solid fa-arrow-right path-arrow" aria-hidden="true"></i>
+                    </button>
+                    <button type="button" @click="enterApp(); navigateToSection('academy')">
+                        <i class="fa-solid fa-graduation-cap path-icon" aria-hidden="true"></i>
+                        <span class="path-copy"><strong>Chapter Academy</strong><span>Study ten chapters with lessons and quizzes.</span></span>
+                        <i class="fa-solid fa-arrow-right path-arrow" aria-hidden="true"></i>
+                    </button>
+                    <button type="button" aria-haspopup="dialog"
+                            @click="enterApp(); $nextTick(() => { document.querySelector('.finder-open')?.focus({preventScroll: true}); $dispatch('open-tool-finder') })">
+                        <i class="fa-solid fa-compass path-icon" aria-hidden="true"></i>
+                        <span class="path-copy"><strong>Find a tool</strong><span>Search all four tool collections.</span></span>
+                        <i class="fa-solid fa-arrow-right path-arrow" aria-hidden="true"></i>
+                    </button>
+                </nav>
             </div>
         </section>
 
         <header class="companion-bar" x-show="!showLanding && $store.app.onMainScreen" :inert="vipTerminal.active" x-cloak>
-            <div class="companion-brand"><i class="fa-solid fa-book-open" aria-hidden="true"></i><span>The Bilingual Executive</span></div>
+            <button type="button" class="companion-brand" @click="navigateToSection('ebook')" aria-label="The Bilingual Executive, book home">
+                <span class="companion-mark" aria-hidden="true"></span><span>The Bilingual Executive</span>
+            </button>
             <div class="companion-extras">
-                <span x-show="$store.weather?.ready" class="companion-weather"><i :class="$store.weather?.icon" aria-hidden="true"></i> <span x-text="($store.weather?.tempC ?? '') + '°C · Cairo'"></span></span>
+                <button type="button" class="finder-open" @click="$dispatch('open-tool-finder')" aria-label="Find a tool across all collections" title="Find a tool (Ctrl or Command + K)" aria-haspopup="dialog">
+                    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><span>Find a tool</span>
+                </button>
                 <div id="companion-assistant-slot"></div>
             </div>
         </header>
+        <div x-data="toolFinder" @open-tool-finder.window="showFinder()" @keydown.window="shortcut($event)">
+            <dialog x-ref="finder" class="tool-finder" aria-labelledby="finder-title" @close="active = false" @keydown.escape.prevent.stop="$refs.finder.close()" @click="if ($event.target === $refs.finder) $refs.finder.close()">
+                <div class="finder-sheet">
+                    <header><h2 id="finder-title">Find a tool</h2><button type="button" aria-label="Close tool finder" @click="$refs.finder.close()"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></header>
+                    <label class="finder-field"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" x-ref="finderInput" x-model="query" aria-label="Search all tools" placeholder="Search a topic or tool" @keydown.enter.prevent="if (matches.length) selectMatch(matches[0])" @keydown.arrow-down.prevent="$refs.finderResults.querySelector('button')?.focus()"></label>
+                    <p class="finder-count" role="status" x-text="query.trim() ? matches.length + (matches.length === 1 ? ' match' : ' matches') : 'Suggested tools'"></p>
+                    <div class="finder-results" x-ref="finderResults">
+                        <template x-for="match in (query.trim() ? matches : matches.slice(0, 6))" :key="match.tool.id">
+                            <button type="button" @click="selectMatch(match)">
+                                <i :class="match.tool.icon" aria-hidden="true"></i>
+                                <span><strong x-text="match.tool.label"></strong><small x-text="match.label"></small></span>
+                                <span class="finder-vip" x-show="match.tool.vip || match.group === 'sims'">VIP</span>
+                                <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                            </button>
+                        </template>
+                        <p x-show="!matches.length">Try another term or a collection name, such as Radar.</p>
+                    </div>
+                </div>
+            </dialog>
+        </div>
 <header x-show="viewMode === 'tools' && currentTab !== 'dashboard'" :inert="vipTerminal.active" x-cloak class="tool-return-bar" aria-label="Tool navigation">
-    <button type="button" class="tool-go-back" @click="returnToDirectory()" :aria-label="'Back to ' + currentGroup + ' directory'">
-        <i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span x-text="currentGroup"></span>
+    <button type="button" class="tool-go-back" @click="returnToDirectory()" :aria-label="toolChapterId ? 'Back to chapter ' + toolChapterId : 'Back to ' + currentGroup + ' directory'">
+        <i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span x-text="toolChapterId ? 'Chapter ' + toolChapterId : currentGroup"></span>
     </button>
     <span id="active-tool-name" tabindex="-1" class="tool-current-name" :title="currentTool?.label" x-text="currentTool?.label || 'Toolkit'"></span>
     <button type="button" class="tool-save" x-show="currentTool" @click="toggleSavedTool()"
@@ -1655,16 +1495,20 @@
     <div x-show="!activeChapterId">
         <div class="academy-layout">
             <header class="academy-heading">
-                <h1>The Academy</h1>
-                <p x-text="metroMap.length + ' parts · ' + $store.academy.totalChapters + ' chapters'"></p>
+                <div>
+                    <p class="academy-edition" x-text="metroMap.length + ' parts  /  ' + $store.academy.totalChapters + ' chapters'"></p>
+                    <h1>The Academy</h1>
+                    <p class="academy-intro">Study the book chapter by chapter, then put each idea to work on a banking decision.</p>
+                </div>
                 <button class="academy-resources" type="button" @click="openLearningDirectory()">Learning tools <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
             </header>
 
             <section class="academy-progress" aria-label="Your learning progress">
                 <template x-for="chapter in metroMap.flatMap(part => part.chapters).filter(ch => ch.status === 'active' && (!ch.vip || isVipMode)).slice(0, 1)" :key="chapter.id">
                     <div class="academy-next">
-                        <div>
-                            <p class="academy-next-label">Up next · Chapter <span x-text="chapter.id"></span></p>
+                        <span class="academy-folio" aria-hidden="true" x-text="String(chapter.id).padStart(2, '0')"></span>
+                        <div class="academy-next-copy">
+                            <p class="academy-next-label">Up next <span aria-hidden="true">/</span> Chapter <span x-text="chapter.id"></span></p>
                             <h2 x-text="chapter.title"></h2>
                         </div>
                         <button type="button" class="academy-continue" @click="openChapter(chapter.id)" :aria-label="($store.academy.completedCount ? 'Continue chapter ' : 'Start chapter ') + chapter.id + ', ' + chapter.title">
@@ -1834,13 +1678,17 @@
             </div>
 
             <div class="academy-curriculum">
-                <template x-for="part in metroMap" :key="part.id">
+                <h2 class="academy-contents-title">Contents</h2>
+                <template x-for="(part, partIndex) in metroMap" :key="part.id">
                     <section class="academy-part">
-                        <h2 class="academy-part-heading" x-text="part.label"></h2>
+                        <h3 class="academy-part-heading">
+                            <span class="academy-part-number" x-text="['Part I', 'Part II', 'Part III'][partIndex]"></span>
+                            <span x-text="part.title"></span>
+                        </h3>
                         <div class="academy-chapters">
                             <template x-for="chapter in part.chapters" :key="chapter.id">
                                 <div class="academy-chapter" :data-status="chapter.vip && !isVipMode ? 'vip' : chapter.status">
-                                    <button type="button" class="academy-chapter-open" :disabled="(chapter.vip && !isVipMode) || chapter.status === 'locked'" @click="openChapter(chapter.id)">
+                                    <button type="button" class="academy-chapter-open" :data-chapter-id="chapter.id" :disabled="(chapter.vip && !isVipMode) || chapter.status === 'locked'" @click="openChapter(chapter.id)">
                                         <span class="academy-chapter-number" aria-hidden="true" x-text="String(chapter.id).padStart(2, '0')"></span>
                                         <span class="academy-chapter-copy">
                                             <span class="sr-only" x-text="'Chapter ' + chapter.id + '. '"></span>
@@ -1866,41 +1714,30 @@
         </div>
     </div>
 
-<!-- 2. CHAPTER DASHBOARD (Detail View) -->
-    <div x-show="activeChapterId" x-cloak 
-         x-transition:enter="transition ease-out duration-300"
-         x-transition:enter-start="opacity-0 scale-95"
-         x-transition:enter-end="opacity-100 scale-100"
-         class="fixed inset-0 z-[100] bg-dark/95 backdrop-blur-xl overflow-y-auto">
-        
+<!-- Chapter workspace -->
+    <div x-show="activeChapterId" x-cloak id="chapter-detail" class="chapter-detail">
         <template x-if="activeChapter">
-            <div class="relative w-full min-h-full">
-                
-                <!-- Tool Header (matches the BACK TO HUB / centered title bar
-                     used by every other tab; replaces the old "NOW PLAYING"
-                     auto-hide chip so academy and tools share one header.) -->
-                <div class="tool-header-bar sticky top-0 z-[60] px-3 py-2.5 md:p-4 border-b border-white/10 flex items-center justify-between bg-slate-900/70 backdrop-blur-xl relative">
-
-                    <!-- Back Button -->
-                    <button @click="$store.haptics?.fire('nav'); closeChapter()" class="relative z-10 text-slate-400 hover:text-white flex items-center gap-1.5 md:gap-2 font-mono text-[11px] md:text-xs uppercase shrink-0">
-                        <i class="fa-solid fa-chevron-left text-[10px]"></i>
-                        <span class="hidden md:inline">Back to Hub</span>
-                        <span class="md:hidden">Back</span>
-                    </button>
-
-                    <!-- Centered title (hidden on small mobile to avoid overlap) -->
-                    <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
-                        <div class="font-bold text-white tracking-tight text-center text-[11px] md:text-base hidden sm:block">THE BILINGUAL EXECUTIVE</div>
-                    </div>
-
-                    <!-- Right Spacer -->
-                    <div class="w-6 md:w-8 shrink-0"></div>
-                </div>
-
-                <div class="max-w-4xl mx-auto p-4 md:p-8 space-y-8 pb-32">
-
-                    <!-- A. Video Player (Custom) -->
-<div class="aspect-video w-full bg-black/30 backdrop-blur-lg rounded-2xl overflow-hidden shadow-glass-lg border border-white/10 relative" id="academy-player-wrapper"
+            <article class="chapter-article">
+                <header class="chapter-bar">
+                    <button type="button" @click="closeChapter()"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Academy</button>
+                    <span x-text="'Chapter ' + activeChapter.id + ' of ' + $store.academy.totalChapters"></span>
+                </header>
+                <div class="chapter-page">
+                    <header class="chapter-opener">
+                        <p class="academy-edition" x-text="metroMap.find(part => part.chapters.some(ch => ch.id === activeChapter.id))?.title"></p>
+                        <h1 id="chapter-heading" tabindex="-1" x-text="activeChapter.title"></h1>
+                        <p class="chapter-deck" x-text="activeChapter.desc"></p>
+                        <button type="button" class="chapter-practice-jump" @click="$refs.exerciseHeading.focus({ preventScroll: true }); $refs.exerciseHeading.scrollIntoView({ block: 'start' })">
+                            Go to field exercises <i aria-hidden="true" class="fa-solid fa-arrow-down"></i>
+                        </button>
+                    </header>
+                    <div class="chapter-columns">
+                        <section class="chapter-study" aria-labelledby="chapter-study-heading">
+                            <h2 id="chapter-study-heading">Study materials</h2>
+                            <details class="chapter-media" @toggle="if (!$el.open && acPlaying) acPlayer?.pauseVideo?.()">
+                                <summary><i class="fa-solid fa-circle-play" aria-hidden="true"></i> Video lesson <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                                <!-- A. Video Player (Custom) -->
+<div class="aspect-video w-full bg-black/30 backdrop-blur-lg rounded-2xl overflow-hidden shadow-glass-lg border border-white/10 relative" id="academy-player-wrapper" aria-label="Chapter video controls"
      tabindex="0" @keydown.prevent.space="acTogglePlay()" @keydown.prevent.left="acSeek(Math.max(0, acCurrentTime - 5))" @keydown.prevent.right="acSeek(Math.min(acDuration, acCurrentTime + 5))" @keydown.prevent.up="acSetVolume(Math.min(100, acVolume + 10))" @keydown.prevent.down="acSetVolume(Math.max(0, acVolume - 10))" @keydown.m="acToggleMute()" @keydown.f="toggleFullscreen('academy-player-wrapper')">
     
     <!-- The YouTube Target Div -->
@@ -1920,7 +1757,7 @@
         <div class="flex items-center gap-3 md:gap-4">
             
             <!-- Play/Pause -->
-            <button @click.stop="acTogglePlay()" class="w-8 h-8 rounded-full flex items-center justify-center text-white hover:bg-white/20 transition-all touch-manipulation active:scale-90">
+            <button type="button" aria-label="Play or pause lesson" @click.stop="acTogglePlay()" class="w-8 h-8 rounded-full flex items-center justify-center text-white hover:bg-white/20 transition-all touch-manipulation active:scale-90">
                 <i class="fa-solid text-xs" :class="acPlaying ? 'fa-pause' : 'fa-play'"></i>
             </button>
             
@@ -1934,7 +1771,7 @@
             <!-- Seek Bar -->
             <div class="flex-1 mx-2 relative flex items-center">
                 <input type="range" 
-                       x-model="acCurrentTime"
+                       aria-label="Lesson playback position" x-model="acCurrentTime"
                        @input="acSeek($event.target.value)"
                        @click.stop
                        :max="acDuration"
@@ -1945,96 +1782,59 @@
             
             <!-- Volume -->
             <div class="flex items-center gap-2">
-                <button @click.stop="acToggleMute()" class="text-white hover:text-hotpink transition-colors touch-manipulation">
+                <button type="button" aria-label="Mute or unmute lesson" @click.stop="acToggleMute()" class="text-white hover:text-hotpink transition-colors touch-manipulation">
                     <i class="fa-solid text-xs" :class="acMuted ? 'fa-volume-xmark' : 'fa-volume-high'"></i>
                 </button>
-                <input type="range" x-model="acVolume" @input="acSetVolume($event.target.value)" @click.stop min="0" max="100" 
+                <input type="range" aria-label="Lesson volume" x-model="acVolume" @input="acSetVolume($event.target.value)" @click.stop min="0" max="100"
                        class="volume-slider"
                        :style="'--volume-level: ' + acVolume + '%'">
             </div>
 
             <!-- Fullscreen -->
-            <button @click.stop="toggleFullscreen('academy-player-wrapper')" class="text-white hover:text-hotpink transition-colors touch-manipulation">
+            <button type="button" aria-label="Toggle lesson fullscreen" @click.stop="toggleFullscreen('academy-player-wrapper')" class="text-white hover:text-hotpink transition-colors touch-manipulation">
                 <i class="fa-solid text-xs" :class="isFullscreen ? 'fa-compress' : 'fa-expand'"></i>
             </button>
         </div>
     </div>
 </div>
-
-
-                    <!-- B. Audio Deep Dive -->
-                    <div class="bg-white/5 backdrop-blur-lg p-6 rounded-2xl border border-white/10 shadow-glass">
-                        <div class="flex items-center gap-4 mb-4">
-                            <div class="w-10 h-10 rounded-full bg-purple-500/20 backdrop-blur-sm border border-purple-500/30 flex items-center justify-center text-purple-400">
-                                <i class="fa-solid fa-headphones"></i>
+                                <a class="chapter-video-link" :href="'https://www.youtube.com/watch?v=' + activeChapter.youtubeId" target="_blank" rel="noopener">Watch on YouTube <i aria-hidden="true" class="fa-solid fa-arrow-up-right-from-square"></i></a>
+                            </details>
+                            <details class="chapter-media" @toggle="if (!$el.open) $el.querySelector('audio')?.pause()">
+                                <summary><i class="fa-solid fa-headphones" aria-hidden="true"></i> Audio deep dive <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+                                <audio controls preload="none" controlsList="nodownload" :src="getAudioUrl(activeChapter)" aria-label="Audio deep dive">Your browser does not support audio playback.</audio>
+                            </details>
+                            <div class="chapter-resources">
+                                <button type="button" @click="viewPdf(activeChapter)"><i aria-hidden="true" class="fa-solid fa-file-pdf"></i><span>View slides</span></button>
+                                <button type="button" @click="launchFlashcards(activeChapter)"><i aria-hidden="true" class="fa-solid fa-layer-group"></i><span>Flashcards</span></button>
+                                <button type="button" @click="viewImage(activeChapter, 'infographic')"><i aria-hidden="true" class="fa-solid fa-image"></i><span>Visual summary</span></button>
+                                <button type="button" @click="viewImage(activeChapter, 'mindmap')"><i aria-hidden="true" class="fa-solid fa-diagram-project"></i><span>Mind map</span></button>
+                                <button type="button" @click="$store.academy.startQuiz(activeChapter.id)"><i aria-hidden="true" class="fa-solid fa-clipboard-question"></i><span>Take quiz</span><small x-show="$store.academy.getQuizScores()[activeChapter.id]" x-text="($store.academy.getQuizScores()[activeChapter.id]?.best ?? 0) + '%'"></small></button>
+                                <button type="button" @click="$store.academy.openNotes(activeChapter.id)"><i aria-hidden="true" class="fa-solid fa-pen-to-square"></i><span>My notes</span><small x-show="$store.academy.hasNotes(activeChapter.id)">Saved</small></button>
+                                <button type="button" @click="$store.academy.openAiTutor(activeChapter.id)"><i aria-hidden="true" class="fa-solid fa-comment-dots"></i><span>AI tutor</span></button>
                             </div>
-                            <div>
-                                <h4 class="text-white font-bold">Audio Deep Dive</h4>
-                                <p class="text-xs text-slate-400">Listen on the go (Background Play)</p>
-                            </div>
-                        </div>
-                        <audio controls controlsList="nodownload" class="w-full h-10 rounded">
-    <source :src="getAudioUrl(activeChapter)" type="audio/mp4">
-    Your browser does not support the audio element.
-</audio>
-                     
+                        </section>
+                        <section class="chapter-practice" aria-labelledby="chapter-practice-heading">
+                            <h2 id="chapter-practice-heading" tabindex="-1" x-ref="exerciseHeading">Field exercises</h2>
+                            <template x-for="exercise in chapterPractice" :key="exercise.id">
+                                <button type="button" class="chapter-exercise" :data-exercise="exercise.id" @click="openChapterPractice(exercise)">
+                                    <span class="chapter-exercise-meta">
+                                        <span x-text="{ radar: 'Diagnostic', forge: 'Builder', sims: 'Simulation' }[exercise.group] || 'Practice'"></span>
+                                        <span x-show="exercise.vip && !isVipMode"><i aria-hidden="true" class="fa-solid fa-lock"></i> VIP</span>
+                                    </span>
+                                    <span class="chapter-exercise-title"><strong x-text="exercise.tool.label"></strong><i aria-hidden="true" class="fa-solid fa-arrow-right"></i></span>
+                                    <span class="chapter-exercise-prompt" x-text="exercise.prompt"></span>
+                                </button>
+                            </template>
+                        </section>
                     </div>
-
-                    <!-- C. Asset Grid — uniform 2-column layout -->
-                    <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
-                        <button @click="viewPdf(activeChapter)" class="asset-btn p-5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 hover:border-blue-400/50 transition-all text-center group flex flex-col items-center justify-center gap-2 min-h-[100px]">
-                            <i class="fa-solid fa-file-pdf text-2xl md:text-3xl text-slate-400 group-hover:text-blue-400 transition-colors"></i>
-                            <span class="text-[11px] md:text-xs font-bold text-white uppercase tracking-wide">View Slides</span>
+                    <footer class="chapter-complete">
+                        <button type="button" @click="activeChapter.status === 'completed' ? closeChapter() : completeActiveChapter()">
+                            <i aria-hidden="true" class="fa-solid" :class="activeChapter?.status === 'completed' ? 'fa-arrow-left' : 'fa-check'"></i>
+                            <span x-text="activeChapter?.status === 'completed' ? 'Return to contents' : 'Complete chapter'"></span>
                         </button>
-                        <button @click="launchFlashcards(activeChapter)" class="asset-btn p-5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 hover:border-yellow-400/50 transition-all text-center group flex flex-col items-center justify-center gap-2 min-h-[100px]">
-                            <i class="fa-solid fa-layer-group text-2xl md:text-3xl text-slate-400 group-hover:text-yellow-400 transition-colors"></i>
-                            <span class="text-[11px] md:text-xs font-bold text-white uppercase tracking-wide">Flashcards</span>
-                        </button>
-                        <button @click="viewImage(activeChapter, 'infographic')" class="asset-btn p-5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 hover:border-green-400/50 transition-all text-center group flex flex-col items-center justify-center gap-2 min-h-[100px]">
-                            <i class="fa-solid fa-image text-2xl md:text-3xl text-slate-400 group-hover:text-green-400 transition-colors"></i>
-                            <span class="text-[11px] md:text-xs font-bold text-white uppercase tracking-wide">Visual Summary</span>
-                        </button>
-                        <button @click="viewImage(activeChapter, 'mindmap')" class="asset-btn p-5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 hover:border-purple-400/50 transition-all text-center group flex flex-col items-center justify-center gap-2 min-h-[100px]">
-                            <i class="fa-solid fa-diagram-project text-2xl md:text-3xl text-slate-400 group-hover:text-purple-400 transition-colors"></i>
-                            <span class="text-[11px] md:text-xs font-bold text-white uppercase tracking-wide">Mind Map</span>
-                        </button>
-                        <button @click="$store.academy.startQuiz(activeChapter.id); $store.haptics?.fire('press')" class="asset-btn p-5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 hover:border-hotpink/50 transition-all text-center group flex flex-col items-center justify-center gap-2 min-h-[100px] relative">
-                            <i class="fa-solid fa-clipboard-question text-2xl md:text-3xl text-slate-400 group-hover:text-hotpink transition-colors"></i>
-                            <span class="text-[11px] md:text-xs font-bold text-white uppercase tracking-wide">Take Quiz</span>
-                            <span x-show="$store.academy.getQuizScores()[activeChapter.id]" class="absolute top-2 right-2 text-[9px] font-mono px-2 py-0.5 rounded bg-primary/20 text-primary border border-primary/20" x-text="($store.academy.getQuizScores()[activeChapter.id]?.best || 0) + '%'"></span>
-                        </button>
-                        <button @click="$store.academy.openNotes(activeChapter.id); $store.haptics?.fire('press')" class="asset-btn p-5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 hover:border-orange-400/50 transition-all text-center group flex flex-col items-center justify-center gap-2 min-h-[100px] relative">
-                            <i class="fa-solid fa-pen-to-square text-2xl md:text-3xl text-slate-400 group-hover:text-orange-400 transition-colors"></i>
-                            <span class="text-[11px] md:text-xs font-bold text-white uppercase tracking-wide">My Notes</span>
-                            <span x-show="$store.academy.hasNotes(activeChapter.id)" class="absolute top-2 right-2 w-2 h-2 rounded-full bg-orange-400"></span>
-                        </button>
-                        <button @click="$store.academy.openAiTutor(activeChapter.id); $store.haptics?.fire('press')" class="asset-btn col-span-2 md:col-span-3 p-5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 hover:border-cyan-400/50 transition-all text-center group flex flex-col md:flex-row items-center justify-center gap-2 min-h-[100px]">
-                            <i class="fa-solid fa-robot text-2xl md:text-3xl text-slate-400 group-hover:text-cyan-400 transition-colors"></i>
-                            <span class="text-[11px] md:text-xs font-bold text-white uppercase tracking-wide">AI Tutor</span>
-                        </button>
-                    </div>
-
-
-                    
-<!-- NEW: COMPLETION FOOTER (Clean Version) -->
-                    <div class="mt-8 pt-8 border-t border-white/10 text-center">
-                        <p class="text-[10px] text-slate-500 uppercase mb-4 tracking-widest">
-                            Ready to advance?
-                        </p>
-                        
-                        <!-- Removed the internal 'shine' div for a flat look -->
-                        <button @click="completeActiveChapter()" 
-                                class="inline-flex items-center justify-center px-8 py-4 font-bold text-dark transition-all duration-200 bg-primary hover:bg-green-400 hover:-translate-y-1 font-mono text-xs rounded-full shadow-glow">
-                            
-                            <span class="mr-2">COMPLETE CHAPTER</span>
-                            <i class="fa-solid fa-check-circle text-lg"></i>
-                            
-                        </button>
-                    </div>
-
-                </div> <!-- End of max-w-4xl container -->                
-
-                        </div> <!-- End of content wrapper -->
+                    </footer>
+                </div>
+            </article>
         </template>
     </div> <!-- End of activeChapterId view -->
   </div>
@@ -2273,11 +2073,11 @@
             <h3 class="text-sm font-mono font-bold text-orange-400 uppercase tracking-widest flex items-center gap-2"><i class="fa-solid fa-pen-to-square"></i> Chapter Notes</h3>
             <div class="flex items-center gap-2">
                 <button @click="$store.academy.notes.preview = !$store.academy.notes.preview" class="text-xs text-slate-400 hover:text-white px-2 py-1 rounded border border-white/10 font-mono" x-text="$store.academy.notes.preview ? 'Edit' : 'Preview'"></button>
-                <button @click="$store.academy.closeNotes(); $store.haptics?.fire('dismiss')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+                <button type="button" aria-label="Close chapter notes" @click="$store.academy.closeNotes(); $store.haptics?.fire('dismiss')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
             </div>
         </div>
         <div class="flex-1 overflow-y-auto p-4">
-            <textarea x-show="!$store.academy.notes.preview" 
+            <textarea aria-label="Chapter notes" x-show="!$store.academy.notes.preview"
                       x-model="$store.academy.notes.content" 
                       @input.debounce.500ms="$store.academy.saveNote()"
                       placeholder="Start typing your notes..."
@@ -2341,11 +2141,11 @@
 </div>
 
     <!-- EBOOK & SUMMARY TAB -->
-    <section x-show="viewMode === 'ebook'" x-cloak class="book-shelf" aria-labelledby="book-title">
+    <section x-show="viewMode === 'ebook'" x-cloak class="book-shelf editorial-book" aria-labelledby="book-title">
         <header class="book-intro">
             <div class="book-heading">
-                <p class="book-byline" x-text="bookConfig.author"></p>
-                <h1 id="book-title">The Bilingual Executive</h1>
+                <p class="editorial-byline" x-text="bookConfig.author"></p>
+                <h1 id="book-title">The Bilingual <em>Executive</em></h1>
                 <p class="book-subtitle" x-text="bookConfig.subtitle"></p>
             </div>
             <div class="book-cover-stage" x-data="bookCoverPreview">
@@ -2380,9 +2180,9 @@
                 </dialog>
             </div>
             <div class="book-intro-body">
-                <p x-text="bookConfig.description"></p>
+                <p class="book-description" x-text="bookConfig.description"></p>
                 <div class="book-actions">
-                    <button type="button" class="book-read" @click="readBookPdf()">
+                    <button type="button" x-ref="bookRead" class="book-read" @click="readBookPdf()">
                         <i class="fa-solid fa-book-open" aria-hidden="true"></i> Read summary
                     </button>
                     <button type="button" class="book-outline-link" aria-label="Book outline" @click="$refs.summaryStart.focus({preventScroll: true}); $refs.summaryStart.scrollIntoView({block: 'start'})">
@@ -2392,20 +2192,48 @@
             </div>
         </header>
 
+        <nav class="editorial-paths book-paths" aria-label="Explore learning and tools">
+            <button type="button" @click="navigateToSection('academy')">
+                <i class="fa-solid fa-graduation-cap path-icon" aria-hidden="true"></i>
+                <span class="path-copy"><strong>Chapter Academy</strong><span>Lessons and quizzes by chapter</span></span>
+                <i class="fa-solid fa-arrow-right path-arrow" aria-hidden="true"></i>
+            </button>
+            <button type="button" @click="navigateToSection('radar')">
+                <i class="fa-solid fa-compass path-icon" aria-hidden="true"></i>
+                <span class="path-copy"><strong>Radar</strong><span>Diagnostics and assessments</span></span>
+                <i class="fa-solid fa-arrow-right path-arrow" aria-hidden="true"></i>
+            </button>
+            <button type="button" @click="navigateToSection('forge')">
+                <i class="fa-solid fa-hammer path-icon" aria-hidden="true"></i>
+                <span class="path-copy"><strong>Forge</strong><span>Calculators and planning tools</span></span>
+                <i class="fa-solid fa-arrow-right path-arrow" aria-hidden="true"></i>
+            </button>
+        </nav>
         <div class="book-resources">
             <section class="book-outline" aria-labelledby="book-outline-title">
-                <h2 id="book-outline-title" x-ref="summaryStart" tabindex="-1">Book outline</h2>
+                <header class="book-outline-head">
+                    <h2 id="book-outline-title" x-ref="summaryStart" tabindex="-1">Book outline</h2>
+                    <span>3 parts · 10 chapters</span>
+                </header>
                 <template x-for="(section, index) in bookConfig.summary" :key="section.title">
                     <div class="book-outline-item">
                         <h3>
                             <button type="button" @click="bookConfig.activeSummarySection = bookConfig.activeSummarySection === index ? null : index"
                                     :aria-expanded="bookConfig.activeSummarySection === index" :aria-controls="'book-outline-' + index">
-                                <span x-text="section.title"></span>
+                                <span class="outline-label" x-text="section.label"></span>
+                                <span class="outline-name" x-text="section.title"></span>
                                 <i class="fa-solid" :class="bookConfig.activeSummarySection === index ? 'fa-minus' : 'fa-plus'" aria-hidden="true"></i>
                             </button>
                         </h3>
                         <div :id="'book-outline-' + index" x-show="bookConfig.activeSummarySection === index" x-collapse x-cloak>
-                            <p x-text="section.content"></p>
+                            <ol class="outline-chapters" role="list" :aria-label="section.title">
+                                <template x-for="(chapter, position) in section.chapters" :key="chapter.title">
+                                    <li>
+                                        <span class="outline-folio" x-text="section.firstChapter ? String(section.firstChapter + position).padStart(2, '0') : (position === 0 ? 'Pro.' : 'Intro.')"></span>
+                                        <div><h4 x-text="chapter.title"></h4><p x-text="chapter.content"></p></div>
+                                    </li>
+                                </template>
+                            </ol>
                         </div>
                     </div>
                 </template>
@@ -2445,14 +2273,19 @@
 <div x-show="viewMode === 'tools'" x-cloak class="pb-8">
     
 <!-- Header Area — only on the tools dashboard, not bleeding through tool panels -->
-    <div x-show="currentTab === 'dashboard'" class="tool-directory-title">
-        <h1 id="directory-heading" tabindex="-1" class="text-4xl font-black text-white mb-2 tracking-tighter uppercase select-none"
+    <div x-show="currentTab === 'dashboard'" class="tool-directory-title edition-collection">
+        <div class="collection-lead">
+        <p class="collection-count"><span x-text="tools[currentGroup]?.length"></span> <span x-text="directoryEdition.noun"></span></p>
+        <h1 id="directory-heading" tabindex="-1"
             @click="if(!isVipMode){ vipTapCount = (vipTapCount||0)+1; clearTimeout(vipTapTimer); vipTapTimer = setTimeout(()=>vipTapCount=0, 800); if(vipTapCount>=3){ vipTapCount=0; openVipTerminal(); }}">
-            <span x-text="currentGroup === 'academy' ? 'Learning tools' : 'The ' + currentGroup"></span>
+            <span x-text="directoryEdition.name"></span>
         </h1>
-        <p class="text-slate-400 font-mono text-xs uppercase tracking-widest">
-            <span x-text="navGroups.find(g => g.id === currentGroup)?.desc || 'Executive Toolkit'"></span>
-        </p>
+        <p class="collection-intro" x-text="directoryEdition.intro"></p>
+        </div>
+        <button type="button" class="collection-feature" x-show="featuredTool" @click="if (featuredTool) openDirectoryTool(featuredTool)" :aria-label="'Open featured tool: ' + (featuredTool?.label || '')">
+            <img src="assets/field-instruments.webp" width="840" height="560" alt="" loading="lazy">
+            <span class="feature-copy"><small>Featured tool</small><strong x-text="featuredTool?.label"></strong></span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+        </button>
     </div>
         
 
@@ -2503,7 +2336,7 @@
         <div class="tool-directory-controls">
         <label class="tool-search">
             <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-            <input id="tool-search" type="search" x-model="toolQuery" :placeholder="'Search ' + (navGroups.find(group => group.id === currentGroup)?.label || '')" aria-label="Search this tool directory">
+            <input id="tool-search" type="search" x-model="toolQuery" :placeholder="'Search ' + (currentGroup === 'academy' ? 'learning tools' : currentGroup)" aria-label="Search this tool directory">
         </label>
         <div class="directory-filters" role="group" aria-label="Filter tools">
             <button type="button" :aria-pressed="toolFilter === 'all'" @click="toolFilter = 'all'">All</button>
@@ -2514,7 +2347,10 @@
             <button type="button" :aria-pressed="toolFilter === 'recent'" @click="toolFilter = 'recent'">Recent</button>
         </div>
         </div>
-        <p class="sr-only" role="status" x-text="matchingTools.length ? matchingTools.length + (matchingTools.length === 1 ? ' tool' : ' tools') : ''"></p>
+        <div class="collection-list-head">
+            <h2 x-text="toolFilter === 'saved' ? 'Saved tools' : (toolFilter === 'recent' ? 'Recently opened' : (toolQuery.trim() ? 'Search results' : 'Tool index'))"></h2>
+            <span role="status" x-text="matchingTools.length + (matchingTools.length === 1 ? ' tool' : ' tools')"></span>
+        </div>
         <p class="tool-search-empty" role="status" x-show="!matchingTools.length">
             <span x-text="toolQuery.trim() ? 'No tools match your search.' : (toolFilter === 'recent' ? 'Tools you open in this section will appear here.' : 'No saved tools in this section yet.')"></span>
             <button type="button" @click="if (toolQuery.trim()) { toolQuery = ''; document.getElementById('tool-search').focus() } else { toolFilter = 'all' }" x-text="toolQuery.trim() ? 'Clear search' : 'Show all tools'"></button>
@@ -2522,10 +2358,10 @@
         <div class="tool-directory-grid">
         <template x-for="tool in matchingTools" :key="tool.id">
             <button type="button" @click="openDirectoryTool(tool)" :data-tool-id="tool.id" class="directory-card">
-                <span class="directory-icon"><i :class="tool.icon + ' ' + tool.color" aria-hidden="true"></i></span>
+                <span class="directory-icon"><i :class="tool.icon" aria-hidden="true"></i></span>
                 <span class="directory-copy"><strong x-text="tool.label"></strong><span x-text="tool.desc"></span></span>
                 <span x-show="tool.vip" class="directory-vip" aria-label="VIP tool">VIP</span>
-                <i class="fa-solid directory-arrow" :class="savedToolIds.includes(tool.id) ? 'fa-bookmark' : 'fa-chevron-right'" aria-hidden="true"></i>
+                <i class="fa-solid directory-arrow" :class="savedToolIds.includes(tool.id) ? 'fa-bookmark' : 'fa-arrow-right'" aria-hidden="true"></i>
             </button>
         </template>
         </div>
@@ -2535,6 +2371,7 @@
     <div x-show="currentTab !== 'dashboard'" x-cloak class="tool-flow-frame">
         <div class="tool-flow-content">
              <!-- SIMULATOR TAB (REDESIGNED) -->
+<template x-if="visitedTools.has('simulator')">
 <div x-show="currentTab === 'simulator'" x-data="caseStudySimulator" x-cloak class="sim-workspace max-w-5xl mx-auto pb-20" x-sim-stage="gameOver ? 'result' : !active ? 'brief' : step">
     
     <!-- Intro Screen -->
@@ -2691,8 +2528,10 @@
     </div>
 
 </div>
+</template>
             
 <!-- NEGOTIATION DOJO (REDESIGNED) -->
+<template x-if="visitedTools.has('roleplay')">
 <div x-show="currentTab === 'roleplay'" x-data="negotiationDojoComponent" x-cloak class="sim-workspace max-w-4xl mx-auto pb-20" x-sim-stage="gameOver ? 'result' : !active ? 'brief' : currentNode">
     
     <!-- PHASE 1: LOBBY -->
@@ -2841,8 +2680,10 @@
     </div>
 
 </div>
+</template>
              
              <!-- CULTURAL DEBT MONITOR TAB -->
+            <template x-if="visitedTools.has('culture')">
             <div x-show="currentTab === 'culture'" x-data="culturalMonitorComponent" x-cloak class="radar-tool max-w-4xl mx-auto">
                 
                 <div class="flex flex-col sm:flex-row justify-between sm:items-end gap-3 mb-5 md:mb-6">
@@ -2990,9 +2831,11 @@
                 </div>
 
             </div>
+            </template>
 
              
              <!-- WAR GAMES TAB (REDESIGNED) -->
+<template x-if="visitedTools.has('whatif')">
 <div x-show="currentTab === 'whatif'" x-data="warGamesComponent" x-cloak class="sim-workspace max-w-5xl mx-auto pb-20" x-sim-stage="gameOver ? 'result' : !active ? 'brief' : currentNode">
     
     <!-- PHASE 1: MISSION SELECT -->
@@ -3145,9 +2988,11 @@
     </div>
 
 </div>
+</template>
 
              
              <!-- ASSESSMENT -->
+            <template x-if="visitedTools.has('assessment')">
             <div x-show="currentTab === 'assessment'" x-cloak class="radar-tool max-w-4xl mx-auto">
 
                                 <!-- TEAM COLLABORATION INTERFACE -->
@@ -3419,9 +3264,11 @@
                         </div>
                     </div>
                  </div>
+            </template>
              </div>
             
 <!-- TRANSLATOR TAB — Tool D (Bilingual Translator + Board Rosetta Stone), book lines 6678-6697 -->
+            <template x-if="visitedTools.has('translator')">
             <div x-show="currentTab === 'translator'" x-cloak class="learning-tool max-w-5xl mx-auto h-full flex flex-col">
 
                 <!-- Header with view toggles -->
@@ -3520,8 +3367,10 @@
                 </div>
 
             </div>
+            </template>
 
 <!-- MATRIX TAB (REDESIGNED) -->
+<template x-if="visitedTools.has('matrix')">
 <div x-show="currentTab === 'matrix'" x-cloak class="max-w-6xl mx-auto pb-20">
     
     <!-- Header -->
@@ -3679,7 +3528,9 @@
     </div>
 
 </div>
+</template>
         <!-- COMPASS TAB (REDESIGNED) -->
+<template x-if="visitedTools.has('compass')">
 <div x-show="currentTab === 'compass'" x-cloak class="max-w-6xl mx-auto pb-20">
     
     <!-- Header Area -->
@@ -3834,11 +3685,15 @@
     </div>
 
 </div>
+</template>
 
             <!-- CANVAS -->
+            <template x-if="visitedTools.has('canvas')">
             <div x-show="currentTab === 'canvas'" x-cloak class="forge-tool max-w-4xl mx-auto"><h2 class="font-mono text-lg md:text-2xl font-bold mb-4 md:mb-6 text-white flex items-center"><i class="fa-solid fa-file-contract mr-2 md:mr-3 text-blue-400"></i>Data Product Canvas</h2><div x-forge-sections="true" class="grid md:grid-cols-2 gap-4 md:gap-8"><div class="space-y-3 md:space-y-4"><div><label for="forge-canvas-canvasdata-name" class="text-xs font-mono text-textMuted">PRODUCT NAME</label><input id="forge-canvas-canvasdata-name" type="text" x-model="canvasData.name" class="w-full bg-white/5 backdrop-blur-lg border border-white/10 rounded p-2 text-white font-mono text-sm"></div><div><label for="forge-canvas-canvasdata-owner" class="text-xs font-mono text-textMuted">OWNER</label><input id="forge-canvas-canvasdata-owner" type="text" x-model="canvasData.owner" class="w-full bg-white/5 backdrop-blur-lg border border-white/10 rounded p-2 text-white font-mono text-sm"></div><div><label for="forge-canvas-canvasdata-jobs" class="text-xs font-mono text-textMuted">JOBS TO BE DONE</label><textarea id="forge-canvas-canvasdata-jobs" x-model="canvasData.jobs" class="w-full bg-white/5 backdrop-blur-lg border border-white/10 rounded p-2 text-white font-mono text-sm h-16 md:h-20"></textarea></div><div><label for="forge-canvas-canvasdata-slo1" class="text-xs font-mono text-textMuted">SLO: FRESHNESS</label><input id="forge-canvas-canvasdata-slo1" type="text" x-model="canvasData.slo1" class="w-full bg-white/5 backdrop-blur-lg border border-white/10 rounded p-2 text-white font-mono text-sm"></div></div><div class="bg-white text-dark p-4 md:p-6 rounded-lg shadow-glass relative font-sans"><div class="absolute top-0 left-0 w-full h-2 bg-blue-500 rounded-t-lg"></div><div class="flex justify-between items-start mb-4 md:mb-6 mt-2"><div class="min-w-0 flex-1"><h3 class="font-bold text-lg md:text-2xl uppercase tracking-tighter truncate" x-text="canvasData.name || 'PRODUCT NAME'"></h3><p class="text-[10px] md:text-xs text-slate-500 font-mono mt-1">OWNER: <span x-text="canvasData.owner || '---'"></span></p></div><div class="bg-blue-100 text-blue-800 text-[10px] md:text-xs font-bold px-1.5 md:px-2 py-0.5 md:py-1 rounded shrink-0 ml-2">CERTIFIED</div></div><div class="grid grid-cols-2 gap-3 md:gap-4 mb-4"><div class="border border-slate-200 p-2 md:p-3 rounded"><p class="text-[9px] md:text-[10px] text-slate-400 font-bold uppercase mb-1">CONSUMER JOB</p><p class="text-xs md:text-sm font-medium leading-tight" x-text="canvasData.jobs || '---'"></p></div><div class="border border-slate-200 p-2 md:p-3 rounded bg-slate-50"><p class="text-[9px] md:text-[10px] text-slate-400 font-bold uppercase mb-1">GUARANTEE (SLO)</p><ul class="text-xs md:text-sm font-mono space-y-1"><li class="flex items-center"><i class="fa-solid fa-clock mr-1.5 md:mr-2 text-blue-500"></i> <span x-text="canvasData.slo1 || '---'"></span></li></ul></div></div></div></div></div>
+            </template>
 
         <!-- TALENT RADAR (Your Fixed Layout) -->
+<template x-if="visitedTools.has('talent')">
 <div x-show="currentTab === 'talent'" x-cloak class="radar-tool max-w-6xl mx-auto w-full pb-10">
     
     <!-- Compact Header -->
@@ -3944,8 +3799,10 @@
         </div>
     </div>
 </div>
+</template>
 
 <!-- LIGHTHOUSE TAB (REDESIGNED) -->
+<template x-if="visitedTools.has('lighthouse')">
 <div x-show="currentTab === 'lighthouse'" x-cloak class="forge-tool max-w-6xl mx-auto pb-20">
     
     <!-- Header -->
@@ -4094,8 +3951,10 @@
     </div>
 
 </div>
+</template>
         
             <!-- BOARD -->
+            <template x-if="visitedTools.has('board')">
             <div x-show="currentTab === 'board'" x-cloak class="learning-tool max-w-4xl mx-auto">
                 <h2 class="font-mono text-lg md:text-2xl font-bold mb-4 md:mb-6 text-risk"><i class="fa-solid fa-chess-king mr-2" aria-hidden="true"></i>Board Director's Guide</h2>
                 <div class="board-risks">
@@ -4113,12 +3972,16 @@
                     </template>
                 </div>
             </div>
+            </template>
 
             <!-- REPAIR -->
+            <template x-if="visitedTools.has('repair')">
             <div x-show="currentTab === 'repair'" x-cloak class="forge-tool max-w-4xl mx-auto"><h2 class="font-mono text-lg md:text-2xl font-bold mb-4 md:mb-6 text-risk flex items-center"><i class="fa-solid fa-toolbox mr-2 md:mr-3"></i>Repair Kit</h2><div class="space-y-3 md:space-y-4"><template x-for="(item, index) in repairKitData" :key="index"><div class="bg-white/5 backdrop-blur-lg border border-white/10 rounded-xl overflow-hidden"><button @click="activeRepair = activeRepair === index ? null : index" :aria-expanded="activeRepair === index" class="w-full flex justify-between items-center p-3.5 md:p-5 text-left hover:bg-white/10 transition-colors"><div class="min-w-0 flex-1"><span class="font-mono text-[9px] md:text-[10px] text-risk mb-0.5 md:mb-1 block">SYMPTOM</span><span class="font-bold text-sm md:text-lg text-slate-200" x-text="item.symptom"></span></div><i class="fa-solid fa-chevron-down text-slate-500 transition-transform duration-300 shrink-0 ml-2" :class="activeRepair === index ? 'rotate-180' : ''"></i></button><div x-show="activeRepair === index" x-collapse><div class="p-3.5 md:p-5 border-t border-white/10 bg-dark/30"><div class="mb-3 md:mb-4"><h4 class="font-mono text-primary text-xs font-bold mb-1.5 md:mb-2">// DIAGNOSIS</h4><p class="text-slate-300 text-xs md:text-sm" x-text="item.diagnosis"></p></div><div class="p-3 md:p-4 bg-white/5 rounded border-l-2 border-primary"><h4 class="font-mono text-white text-xs font-bold mb-1.5 md:mb-2">RX: PRESCRIPTION</h4><ul class="list-disc list-inside text-slate-400 text-xs md:text-sm space-y-1"><template x-for="step in item.prescription" :key="step"><li x-text="step"></li></template></ul></div></div></div></div></template></div></div>
+            </template>
             
             <!-- GLOSSARY -->
             <!-- GLOSSARY TAB — Canonical 25-term Bilingual Dictionary, book lines 6822-6904 -->
+            <template x-if="visitedTools.has('glossary')">
             <div x-show="currentTab === 'glossary'" x-cloak class="learning-tool max-w-5xl mx-auto pb-20">
                 <div class="mb-6">
                     <div class="text-xs font-mono text-purple-300 uppercase tracking-widest mb-1">The Toolkit · Glossary</div>
@@ -4151,11 +4014,15 @@
                     </template>
                 </div>
             </div>
+            </template>
 
             <!-- RESOURCES -->
+            <template x-if="visitedTools.has('resources')">
             <div x-show="currentTab === 'resources'" x-cloak class="max-w-4xl mx-auto"><h2 class="font-mono text-lg md:text-2xl font-bold mb-4 md:mb-6 text-green-300 flex items-center"><i class="fa-solid fa-book-bookmark mr-2 md:mr-3"></i>Resources</h2><div class="bg-white/5 backdrop-blur-lg border border-white/10 rounded-xl p-4 md:p-6"><ul class="space-y-3 md:space-y-4"><li class="p-3 md:p-4 border-b border-white/10 last:border-0"><h4 class="text-white font-bold text-sm md:text-base">Project to Product (Mik Kersten)</h4><p class="text-xs md:text-sm text-textMuted">Definitive guide to the "Flow Framework".</p></li><li class="p-3 md:p-4 border-b border-white/10 last:border-0"><h4 class="text-white font-bold text-sm md:text-base">Team Topologies (Skelton & Pais)</h4><p class="text-xs md:text-sm text-textMuted">Blueprint for structuring squads.</p></li><li class="p-3 md:p-4 border-b border-white/10 last:border-0"><h4 class="text-white font-bold text-sm md:text-base">Sooner Safer Happier (Jonathan Smart)</h4><p class="text-xs md:text-sm text-textMuted">Agile for regulated banks.</p></li><li class="p-3 md:p-4 border-b border-white/10 last:border-0"><h4 class="text-white font-bold text-sm md:text-base">Data Mesh (Zhamak Dehghani)</h4><p class="text-xs md:text-sm text-textMuted">Data as a Product.</p></li></ul></div></div>
+            </template>
 
           <!-- KPI DESIGNER TAB -->
+<template x-if="visitedTools.has('kpi')">
 <div x-show="currentTab === 'kpi'" x-data="kpiDesignerComponent" x-cloak class="forge-tool max-w-3xl mx-auto">
     
     <div class="text-center mb-5 md:mb-8">
@@ -4263,8 +4130,10 @@
 
     </div>
 </div>
+</template>
 
         <!-- SQUAD BUILDER TAB (REDESIGNED) -->
+<template x-if="visitedTools.has('squad')">
 <div x-show="currentTab === 'squad'" x-data="squadBuilderComponent" x-cloak class="forge-tool max-w-6xl mx-auto pb-20">
     
     <div class="text-center mb-5 md:mb-10">
@@ -4410,8 +4279,10 @@
         </div>
     </div>
 </div>
+</template>
 
         <!-- EXCEL CALCULATOR TAB (REDESIGNED) -->
+<template x-if="visitedTools.has('excel')">
 <div x-show="currentTab === 'excel'" x-data="excelCalcComponent" x-cloak class="forge-tool max-w-6xl mx-auto pb-20">
     
     <div class="text-center mb-5 md:mb-10">
@@ -4542,8 +4413,10 @@
         </div>
     </div>
 </div>
+</template>
 
         <!-- LIGHTHOUSE ROI TAB (REDESIGNED) -->
+<template x-if="visitedTools.has('roi')">
 <div x-show="currentTab === 'roi'" x-data="lighthouseRoiComponent" x-cloak class="forge-tool max-w-6xl mx-auto pb-20">
     
     <div class="text-center mb-5 md:mb-10">
@@ -4695,8 +4568,10 @@
         </div>
     </div>
 </div>
+</template>
 
         <!-- FUTURE BANK SCENARIO BUILDER TAB -->
+<template x-if="visitedTools.has('future')">
 <div x-show="currentTab === 'future'" x-data="futureBankComponent" x-cloak class="sim-workspace max-w-6xl mx-auto pb-20" x-sim-stage="activeEvent ? activeEvent.title : activeScenario ? (isPlaying ? 'running' : 'result') : 'brief'">
     
     <div class="text-center mb-5 md:mb-10">
@@ -4863,7 +4738,9 @@
 
     </div>
 </div>
+</template>
         <!-- CONWAY'S LAW VISUALIZER TAB -->
+<template x-if="visitedTools.has('conway')">
 <div x-show="currentTab === 'conway'" x-data="conwaySimComponent" x-cloak class="sim-workspace max-w-6xl mx-auto pb-20">
     
     <div class="text-center mb-5 md:mb-10">
@@ -5037,8 +4914,10 @@
     </div>
 
 </div>
+</template>
 
         <!-- DUMB PIPE RISK CALCULATOR TAB -->
+<template x-if="visitedTools.has('dumbpipe')">
 <div x-show="currentTab === 'dumbpipe'" x-cloak class="radar-tool max-w-6xl mx-auto pb-20">
     
     <div class="text-center mb-5 md:mb-10">
@@ -5169,8 +5048,10 @@
 
     </div>
 </div>
+</template>
 
         <!-- AGILE DATA GOVERNANCE DASHBOARD TAB -->
+<template x-if="visitedTools.has('datagov')">
 <div x-show="currentTab === 'datagov'" x-data="dataGovComponent" x-cloak class="radar-tool max-w-6xl mx-auto pb-20">
     
     <!-- Header: Optimized for Mobile Stacking -->
@@ -5320,8 +5201,10 @@
 
     </div>
 </div>
+</template>
 
         <!-- SHADOW IT AUDIT TAB -->
+<template x-if="visitedTools.has('shadow')">
 <div x-show="currentTab === 'shadow'" x-data="dataGovComponent" x-cloak class="radar-tool max-w-6xl mx-auto pb-20">
     
     <div class="text-center mb-5 md:mb-10">
@@ -5474,8 +5357,10 @@
         </div>
     </div>
 </div>
+</template>
 
         <!-- HALLUCINATION DETECTOR TAB -->
+<template x-if="visitedTools.has('detector')">
 <div x-show="currentTab === 'detector'" x-data="aiDetectorComponent" x-cloak class="radar-tool max-w-6xl mx-auto pb-20">
     
     <div class="text-center mb-5 md:mb-10">
@@ -5591,8 +5476,10 @@
 
     </div>
 </div>
+</template>
 
         <!-- VENDOR COACH TAB -->
+<template x-if="visitedTools.has('vendor')">
 <div x-show="currentTab === 'vendor'" x-data="vendorNegotiatorComponent" x-cloak class="forge-tool max-w-6xl mx-auto pb-20">
     
     <div class="text-center mb-5 md:mb-10">
@@ -5769,9 +5656,11 @@
 
         </div>
     </div>
-</template> </div> 
+</template> </div>
+</template>
 
         <!-- FINOPS AUDITOR TAB -->
+<template x-if="visitedTools.has('capex')">
 <div x-show="currentTab === 'capex'" x-data="finOpsAuditorComponent" x-cloak class="forge-tool max-w-6xl mx-auto pb-20">
     
     <div class="text-center mb-5 md:mb-10">
@@ -5908,8 +5797,10 @@
 
     </div>
 </div>
+</template>
 
         <!-- LEGACY CODE EXPLAINER TAB -->
+<template x-if="visitedTools.has('legacy')">
 <div x-show="currentTab === 'legacy'" x-data="legacyScannerComponent" x-cloak class="forge-tool max-w-6xl mx-auto pb-20">
     
     <div class="text-center mb-5 md:mb-10">
@@ -6054,8 +5945,10 @@ END-IF."></textarea>
 
     </div>
 </div>
+</template>
 
         <!-- WATERMELON DETECTOR TAB -->
+<template x-if="visitedTools.has('watermelon')">
 <div x-show="currentTab === 'watermelon'" x-data="interrogationComponent" x-cloak class="max-w-6xl mx-auto pb-20">
     
     <div class="text-center mb-5 md:mb-10">
@@ -6150,8 +6043,10 @@ END-IF."></textarea>
 
     </div>
 </div>
+</template>
 
         <!-- RISK SIMULATOR TAB -->
+<template x-if="visitedTools.has('risksim')">
 <div x-show="currentTab === 'risksim'" x-data="riskSimComponent" x-cloak class="sim-workspace max-w-5xl mx-auto pb-20" x-sim-stage="outcome ? 'result' : !active ? 'brief' : round">
     
     <div class="text-center mb-5 md:mb-8">
@@ -6312,9 +6207,11 @@ END-IF."></textarea>
 
     </div>
 </div>
+</template>
 
 
         <!-- EXCEL ESCAPE ROOM TAB -->
+<template x-if="visitedTools.has('escaperoom')">
 <div x-show="currentTab === 'escaperoom'" x-data="excelEscapeComponent" x-cloak class="sim-workspace max-w-4xl mx-auto pb-20" x-sim-stage="outcome ? 'result' : !active ? 'brief' : level">
     
     <div class="text-center mb-5 md:mb-8 px-1">
@@ -6497,10 +6394,12 @@ END-IF."></textarea>
     </div>
 
 </div>
+</template>
 
 
 
         <!-- COGNITIVE LOAD CALCULATOR TAB -->
+<template x-if="visitedTools.has('cognitive')">
 <div x-show="currentTab === 'cognitive'" x-data="cognitiveLoadComponent" x-cloak class="radar-tool max-w-6xl mx-auto pb-20">
     
     <div class="text-center mb-5 md:mb-10">
@@ -6654,10 +6553,12 @@ END-IF."></textarea>
 
     </div>
 </div>
+</template>
 
 
 
         <!-- BILINGUAL BINGO TAB -->
+<template x-if="visitedTools.has('bingo')">
 <div x-show="currentTab === 'bingo'" x-data="meetingBingoComponent" x-cloak class="sim-workspace max-w-4xl mx-auto pb-20" x-sim-stage="active ? 'board' : 'brief'">
     
     <div class="text-center mb-5 md:mb-8">
@@ -6767,9 +6668,11 @@ END-IF."></textarea>
         
     </div>
 </div>
+</template>
 
         
         <!-- SPRINT HEALTH CHECK TAB -->
+<template x-if="visitedTools.has('sprintcheck')">
 <div x-show="currentTab === 'sprintcheck'" x-data="sprintHealthComponent" x-cloak class="radar-tool max-w-6xl mx-auto pb-20">
     
     <div class="text-center mb-5 md:mb-10">
@@ -6924,11 +6827,13 @@ END-IF."></textarea>
 
     </div>
 </div>
+</template>
         
 
 
 
 <!-- ADAPTABILITY MONITOR TAB -->
+<template x-if="visitedTools.has('adaptation')">
 <div x-show="currentTab === 'adaptation'" x-data="adaptMonitorComponent" x-cloak class="radar-tool max-w-6xl mx-auto pb-20">
     
     <div class="text-center mb-5 md:mb-10">
@@ -7039,10 +6944,12 @@ END-IF."></textarea>
 
     </div>
 </div>
+</template>
 
 
         
 <!-- REGULATORY IMPACT SIMULATOR TAB -->
+<template x-if="visitedTools.has('regsim')">
 <div x-show="currentTab === 'regsim'" x-data="regSimulatorComponent" x-cloak class="sim-workspace max-w-6xl mx-auto pb-20" x-sim-stage="analysis ? 'result' : 'setup'">
     
     <div class="text-center mb-5 md:mb-10">
@@ -7193,9 +7100,11 @@ END-IF."></textarea>
 
     </div>
 </div>
+</template>
 
 
         <!-- VALUE STREAM CALCULATOR TAB -->
+<template x-if="visitedTools.has('flow')">
 <div x-show="currentTab === 'flow'" x-data="flowCalcComponent" x-cloak class="forge-tool max-w-6xl mx-auto pb-20">
     
     <div class="text-center mb-5 md:mb-10">
@@ -7371,9 +7280,11 @@ END-IF."></textarea>
 
     </div>
 </div>
+</template>
 
 
         <!-- ADR BUILDER TAB -->
+<template x-if="visitedTools.has('adr')">
 <div x-show="currentTab === 'adr'" x-data="adrBuilderComponent" x-cloak class="forge-tool max-w-6xl mx-auto pb-20">
     
     <div class="text-center mb-5 md:mb-10">
@@ -7514,9 +7425,11 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 
         <!-- DAILY FEED TAB -->
+<template x-if="visitedTools.has('feed')">
 <div x-show="currentTab === 'feed'" x-data="dailyFeedComponent" x-cloak class="learning-tool max-w-2xl mx-auto pb-20">
     
     <div class="text-center mb-5 md:mb-8">
@@ -7717,9 +7630,11 @@ END-IF."></textarea>
     </div>
 
 </div>
+</template>
 
 
         <!-- EXECUTIVE LIBRARY TAB -->
+<template x-if="visitedTools.has('library')">
 <div x-show="currentTab === 'library'" x-data="libraryManagerComponent" x-cloak class="learning-tool max-w-6xl mx-auto pb-20">
     
     <div class="text-center mb-5 md:mb-10">
@@ -7870,8 +7785,10 @@ END-IF."></textarea>
     </div>
 
 </div>
+</template>
 
         <!-- DT ROI TRACKER TAB -->
+<template x-if="visitedTools.has('dt_tracker')">
 <div x-show="currentTab === 'dt_tracker'" x-data="cfoReportComponent" x-cloak class="radar-tool max-w-6xl mx-auto pb-20">
     
     <div class="text-center mb-5 md:mb-10">
@@ -8045,10 +7962,12 @@ END-IF."></textarea>
 
     </div>
 </div>
+</template>
 
 
 
         <!-- MEETING TICKER TOOL -->
+<template x-if="visitedTools.has('ticker')">
 <div x-show="currentTab === 'ticker'" x-data="meetingTickerComponent" x-cloak class="forge-tool max-w-2xl mx-auto space-y-6">
     
     <!-- Header -->
@@ -8165,6 +8084,7 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 
 
@@ -8184,6 +8104,7 @@ END-IF."></textarea>
 
 <!-- ===== RADAR TOOLS — original Phase-0 batch (24 sections start here) ===== -->
 <!-- TOOL: Immune Response Matrix -->
+<template x-if="visitedTools.has('fintechimmune')">
 <section x-show="currentTab === 'fintechimmune'" x-data="fintechImmuneComponent" x-cloak
          class="tool-overlay immune-tool" aria-labelledby="immune-title">
     <div class="immune-inner">
@@ -8297,8 +8218,10 @@ END-IF."></textarea>
         </div>
     </div>
 </section>
+</template>
 
 <!-- TOOL: Experience Gap Scanner -->
+<template x-if="visitedTools.has('expgap')">
 <div x-show="currentTab === 'expgap'" x-data="experienceGapComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
@@ -8399,8 +8322,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- TOOL: Margin Erosion Tracker -->
+<template x-if="visitedTools.has('marginrisk')">
 <div x-show="currentTab === 'marginrisk'" x-data="marginErosionComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
@@ -8516,8 +8441,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- TOOL: Super App Risk Index -->
+<template x-if="visitedTools.has('superapp')">
 <div x-show="currentTab === 'superapp'" x-data="superAppRiskComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
@@ -8619,8 +8546,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- TOOL: Data Swamp Detector -->
+<template x-if="visitedTools.has('dataswamp')">
 <div x-show="currentTab === 'dataswamp'" x-data="dataSwampComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
@@ -8735,8 +8664,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- TOOL: HIPPO Index -->
+<template x-if="visitedTools.has('hippo')">
 <div x-show="currentTab === 'hippo'" x-data="hippoIndexComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
@@ -8863,8 +8794,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- TOOL: Watermelon Report Scanner -->
+<template x-if="visitedTools.has('watermelonscan')">
 <div x-show="currentTab === 'watermelonscan'" x-data="watermelonScanComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
@@ -8987,8 +8920,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- TOOL: Batch vs Real-Time Gauge -->
+<template x-if="visitedTools.has('batchgauge')">
 <div x-show="currentTab === 'batchgauge'" x-data="batchGaugeComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
@@ -9123,8 +9058,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- TOOL: Psychological Safety Index -->
+<template x-if="visitedTools.has('psysafety')">
 <div x-show="currentTab === 'psysafety'" x-data="psychSafetyComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
@@ -9228,8 +9165,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- TOOL: Silo Density Scanner -->
+<template x-if="visitedTools.has('silodensity')">
 <div x-show="currentTab === 'silodensity'" x-data="siloDensityComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
@@ -9343,8 +9282,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- TOOL: Blame Culture Index -->
+<template x-if="visitedTools.has('blameidx')">
 <div x-show="currentTab === 'blameidx'" x-data="blameIndexComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
@@ -9465,8 +9406,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- TOOL: Zombie Scrum Detector -->
+<template x-if="visitedTools.has('zombiescrum')">
 <div x-show="currentTab === 'zombiescrum'" x-data="zombieScrumComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
@@ -9569,8 +9512,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- TOOL: Governance Velocity Gap -->
+<template x-if="visitedTools.has('govgap')">
 <div x-show="currentTab === 'govgap'" x-data="govVelocityGapComponent" x-cloak class="radar-tool tool-overlay" class="">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-5 md:mb-10">
@@ -9701,7 +9646,9 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('dodaudit')">
 <div x-show="currentTab === 'dodaudit'" x-data="dodAuditComponent" x-cloak class="radar-tool tool-overlay" class="">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-5 md:mb-10">
@@ -9811,7 +9758,9 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('govquadrant')">
 <div x-show="currentTab === 'govquadrant'" x-data="govQuadrantComponent" x-cloak class="radar-tool tool-overlay" class="">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-5 md:mb-10">
@@ -9951,7 +9900,9 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('shadowrisk')">
 <div x-show="currentTab === 'shadowrisk'" x-data="shadowRiskDeepComponent" x-cloak class="radar-tool tool-overlay" class="">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-5 md:mb-10">
@@ -10117,7 +10068,9 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('p2pready')">
 <div x-show="currentTab === 'p2pready'" x-data="p2pReadinessComponent" x-cloak class="radar-tool tool-overlay" class="">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-5 md:mb-10">
@@ -10228,7 +10181,9 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('tshape')">
 <div x-show="currentTab === 'tshape'" x-data="tShapeScanComponent" x-cloak class="radar-tool tool-overlay" class="">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-5 md:mb-10">
@@ -10398,7 +10353,9 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('maturity')">
 <div x-show="currentTab === 'maturity'" x-data="maturityLevelComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <h2 class="text-2xl font-bold text-white mb-1 flex items-center gap-3">
@@ -10546,8 +10503,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- ===== TOOL C: LIGHTHOUSE SELECTION CHECKLIST (canonical book Tool C, lines 6617-6677) ===== -->
+<template x-if="visitedTools.has('goldilocks')">
 <div x-show="currentTab === 'goldilocks'" x-data="lighthouseGateComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="mb-6">
@@ -10724,8 +10683,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- ===== TOOL A: AGILE DATA READINESS ASSESSMENT (canonical book Tool A, lines 6395-6558) ===== -->
+<template x-if="visitedTools.has('readiness')">
 <div x-show="currentTab === 'readiness'" x-data="agileReadinessComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="mb-6">
@@ -10910,8 +10871,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- ===== P1.1 — CULTURAL DEBT AUDIT (book Ch.3 lines 1674-1720) ===== -->
+<template x-if="visitedTools.has('cultural-debt')">
 <div x-show="currentTab === 'cultural-debt'" x-data="culturalDebtAuditComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="mb-6">
@@ -10996,8 +10959,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- ===== P1.2 — BILINGUAL COMPASS (book Ch.8 lines 4525-4583) ===== -->
+<template x-if="visitedTools.has('bilingual-compass')">
 <div x-show="currentTab === 'bilingual-compass'" x-data="bilingualCompassComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="mb-6">
@@ -11078,8 +11043,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- ===== P1.3 — AGILE TALENT RADAR (book Ch.8 lines 4585-4602) ===== -->
+<template x-if="visitedTools.has('talent-radar')">
 <div x-show="currentTab === 'talent-radar'" x-data="agileTalentRadarComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="mb-6">
@@ -11150,8 +11117,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- ===== P1.5 — MIDDLE-MANAGER REINVENTION (book Ch.8 lines 4861-4942) ===== -->
+<template x-if="visitedTools.has('mmr')">
 <div x-show="currentTab === 'mmr'" x-data="middleManagerReinventionComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="mb-6">
@@ -11254,8 +11223,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- ===== P1.6 — STORYBOARD AUDIT (book Ch.8 lines 4998-5030, Snow White) ===== -->
+<template x-if="visitedTools.has('storyboard')">
 <div x-show="currentTab === 'storyboard'" x-data="storyboardAuditComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-7xl mx-auto">
         <div class="mb-6">
@@ -11346,8 +11317,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- ===== P1.7 — 3 R's WORKFORCE TRANSITION (book Ch.10 lines 6155-6168) ===== -->
+<template x-if="visitedTools.has('three-r')">
 <div x-show="currentTab === 'three-r'" x-data="threeRPlannerComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-7xl mx-auto">
         <div class="mb-6">
@@ -11448,8 +11421,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- ===== P1.8 — SIX-PAGE MEMO ENFORCER (book Ch.8 lines 5176-5200) ===== -->
+<template x-if="visitedTools.has('memo')">
 <div x-show="currentTab === 'memo'" x-data="sixPageMemoComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="mb-6">
@@ -11518,8 +11493,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- ===== P1.9 — MYSTERY-SHOP TEST (book Ch.1 lines 597-604) ===== -->
+<template x-if="visitedTools.has('mysteryshop')">
 <div x-show="currentTab === 'mysteryshop'" x-data="mysteryShopComponent" x-cloak class="tool-overlay mystery-shop">
     <div class="shop-inner">
         <header class="shop-heading">
@@ -11605,8 +11582,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- ===== P1.11 — REGULATORY SANDBOX SHIELDS (book Ch.7 lines 3763-3835) ===== -->
+<template x-if="visitedTools.has('shields')">
 <div x-show="currentTab === 'shields'" x-data="sandboxShieldsComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="mb-6">
@@ -11687,8 +11666,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- ===== P1.12 — RESKILLING PROGRAM PLANNER (book Ch.8 lines 4465-4495, OCBC) ===== -->
+<template x-if="visitedTools.has('reskill')">
 <div x-show="currentTab === 'reskill'" x-data="reskillingPlannerComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="mb-6">
@@ -11765,8 +11746,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- ===== P1.13 — VESTED OUTSOURCING (book Ch.6 lines 3412-3502) ===== -->
+<template x-if="visitedTools.has('vested')">
 <div x-show="currentTab === 'vested'" x-data="vestedClausesComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="mb-6">
@@ -11864,8 +11847,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- ===== P1.14 — PII COST-OF-CARRY (book Ch.2 lines 691-707, Equifax) ===== -->
+<template x-if="visitedTools.has('piicarry')">
 <div x-show="currentTab === 'piicarry'" x-data="piiCostOfCarryComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="mb-6">
@@ -11933,8 +11918,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- ===== P2.1 — OMAR 2015 FRICTION SIM (book Prologue lines 30-51) ===== -->
+<template x-if="visitedTools.has('omar2015')">
 <section x-show="currentTab === 'omar2015'" x-data="omar2015Component" x-cloak class="tool-overlay omar-sim" aria-label="Omar 2015 simulation">
     <div class="omar-workspace">
         <template x-if="!active && !gameOver">
@@ -12001,8 +11988,10 @@ END-IF."></textarea>
         </template>
     </div>
 </section>
+</template>
 
 <!-- ===== P2.2 — WORKING SOFTWARE SIM (book Ch.3 lines 1497-1538, Hertz vs Accenture) ===== -->
+<template x-if="visitedTools.has('workingsoftware')">
 <div x-show="currentTab === 'workingsoftware'" x-data="workingSoftwareSimComponent" x-cloak class="sim-workspace tool-overlay" x-sim-stage="gameOver ? 'result' : !active ? 'brief' : [quarter,!!currentReview].join('-')">
     <div class="max-w-4xl mx-auto">
         <div class="mb-6">
@@ -12083,8 +12072,10 @@ END-IF."></textarea>
         </template>
     </div>
 </div>
+</template>
 
 <!-- ===== P2.3 — NEXT-BEST-CONVERSATION (book Ch.8, CommBank CEE) ===== -->
+<template x-if="visitedTools.has('nbc')">
 <div x-show="currentTab === 'nbc'" x-data="nextBestConvoComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="mb-6">
@@ -12171,8 +12162,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- ===== P2.4 — DIGITAL EAGLES (book Ch.8, Barclays 2013) ===== -->
+<template x-if="visitedTools.has('eagles')">
 <div x-show="currentTab === 'eagles'" x-data="digitalEaglesComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="mb-6">
@@ -12255,8 +12248,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- ===== P2.6 — CLAP FOR RED LIGHT (book Ch.3, Ford / Mulally) ===== -->
+<template x-if="visitedTools.has('clapforred')">
 <div x-show="currentTab === 'clapforred'" x-data="clapForRedComponent" x-cloak class="sim-workspace tool-overlay" x-sim-stage="gameOver ? 'result' : !active ? 'brief' : round">
     <div class="max-w-4xl mx-auto">
         <div class="mb-6">
@@ -12331,8 +12326,10 @@ END-IF."></textarea>
         </template>
     </div>
 </div>
+</template>
 
 <!-- ===== P2.7 — NATIONAL RAILS (book Ch.2, Pix / InstaPay) ===== -->
+<template x-if="visitedTools.has('national-rails')">
 <div x-show="currentTab === 'national-rails'" x-data="nationalRailsComponent" x-cloak class="sim-workspace tool-overlay" x-sim-stage="gameOver ? 'result' : !active ? 'brief' : quarter">
     <div class="max-w-4xl mx-auto">
         <div class="mb-6">
@@ -12400,7 +12397,9 @@ END-IF."></textarea>
         </template>
     </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('zombieproj')">
 <div x-show="currentTab === 'zombieproj'" x-data="zombieProjectsComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <h2 class="text-2xl font-bold text-white mb-1 flex items-center gap-3">
@@ -12586,7 +12585,9 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('resisttype')">
 <div x-show="currentTab === 'resisttype'" x-data="resistanceRadarComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <h2 class="text-2xl font-bold text-white mb-1 flex items-center gap-3">
@@ -12756,7 +12757,9 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('stratcompass')">
 <div x-show="currentTab === 'stratcompass'" x-data="strategyCompassComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <h2 class="text-2xl font-bold text-white mb-1 flex items-center gap-3">
@@ -12901,7 +12904,9 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('factsaudit')">
 <div x-show="currentTab === 'factsaudit'" x-data="factsAuditComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <h2 class="text-2xl font-bold text-white mb-1 flex items-center gap-3">
@@ -13063,7 +13068,9 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('agenticready')">
 <div x-show="currentTab === 'agenticready'" x-data="agenticReadyComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <h2 class="text-2xl font-bold text-white mb-1 flex items-center gap-3">
@@ -13207,7 +13214,9 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('fintechplan')">
 <div x-show="currentTab === 'fintechplan'" x-data="fintechPlannerComponent" x-cloak class="forge-tool tool-overlay">
   <div class="max-w-6xl mx-auto">
     <h2 class="text-xl font-bold text-white mb-6 flex items-center gap-2">
@@ -13371,7 +13380,9 @@ END-IF."></textarea>
     </div>
   </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('dumbpipecost')">
 <div x-show="currentTab === 'dumbpipecost'" x-data="dumbPipeCostComponent" x-cloak class="forge-tool tool-overlay">
   <div class="max-w-6xl mx-auto">
     <h2 class="text-xl font-bold text-white mb-6 flex items-center gap-2">
@@ -13532,7 +13543,9 @@ END-IF."></textarea>
     </div>
   </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('unbundle')">
 <div x-show="currentTab === 'unbundle'" x-data="unbundlingCalcComponent" x-cloak class="forge-tool tool-overlay">
   <div class="max-w-6xl mx-auto">
     <h2 class="text-xl font-bold text-white mb-6 flex items-center gap-2">
@@ -13693,7 +13706,9 @@ END-IF."></textarea>
     </div>
   </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('lineage')">
 <div x-show="currentTab === 'lineage'" x-data="lineageBuilderComponent" x-cloak class="forge-tool tool-overlay">
   <div class="max-w-6xl mx-auto">
     <h2 class="text-xl font-bold text-white mb-6 flex items-center gap-2">
@@ -13917,7 +13932,9 @@ END-IF."></textarea>
     </div>
   </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('dpcanvas')">
 <div x-show="currentTab === 'dpcanvas'" x-data="dataProductCanvasComponent" x-cloak class="forge-tool tool-overlay">
   <div class="max-w-6xl mx-auto">
     <h2 class="text-xl font-bold text-white mb-6 flex items-center gap-2">
@@ -14130,7 +14147,9 @@ END-IF."></textarea>
     </div>
   </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('excelfactory')">
 <div x-show="currentTab === 'excelfactory'" x-data="excelFactoryCostComponent" x-cloak class="forge-tool tool-overlay">
   <div class="max-w-6xl mx-auto">
     <h2 class="text-xl font-bold text-white mb-6 flex items-center gap-2">
@@ -14341,7 +14360,9 @@ END-IF."></textarea>
     </div>
   </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('safetyplan')">
 <div x-show="currentTab === 'safetyplan'" x-data="safetyPlaybookComponent" x-cloak class="forge-tool tool-overlay">
   <div class="max-w-6xl mx-auto">
     <h2 class="text-lg font-bold text-white flex items-center gap-2 mb-6">
@@ -14498,7 +14519,9 @@ END-IF."></textarea>
     </div>
   </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('greenlight')">
 <div x-show="currentTab === 'greenlight'" x-data="greenLightComponent" x-cloak class="forge-tool tool-overlay">
   <div class="max-w-6xl mx-auto">
     <h2 class="text-lg font-bold text-white flex items-center gap-2 mb-6">
@@ -14662,7 +14685,9 @@ END-IF."></textarea>
     </div>
   </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('agilecompliance')">
 <div x-show="currentTab === 'agilecompliance'" x-data="agileComplianceComponent" x-cloak class="forge-tool tool-overlay">
   <div class="max-w-6xl mx-auto">
     <h2 class="text-lg font-bold text-white flex items-center gap-2 mb-6">
@@ -14786,7 +14811,9 @@ END-IF."></textarea>
     </div>
   </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('velvalue')">
 <div x-show="currentTab === 'velvalue'" x-data="velocityValueComponent" x-cloak class="forge-tool tool-overlay">
   <div class="max-w-6xl mx-auto">
     <h2 class="text-lg font-bold text-white flex items-center gap-2 mb-6">
@@ -14940,7 +14967,9 @@ END-IF."></textarea>
     </div>
   </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('aivelocity')">
 <div x-show="currentTab === 'aivelocity'" x-data="aiVelocityComponent" x-cloak class="forge-tool tool-overlay">
   <div class="max-w-6xl mx-auto">
     <h2 class="text-lg font-bold text-white flex items-center gap-2 mb-6">
@@ -15114,7 +15143,9 @@ END-IF."></textarea>
     </div>
   </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('dataslo')">
 <div x-show="currentTab === 'dataslo'" x-data="dataSloComponent" x-cloak class="forge-tool tool-overlay">
   <div class="max-w-6xl mx-auto">
     <h2 class="text-lg font-bold text-white flex items-center gap-2 mb-6">
@@ -15295,7 +15326,9 @@ END-IF."></textarea>
     </div>
   </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('guardrails')">
 <div x-show="currentTab === 'guardrails'" x-data="guardrailsBuilderComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-5 md:mb-10">
@@ -15472,7 +15505,9 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('datamesh')">
 <div x-show="currentTab === 'datamesh'" x-data="dataMeshBuilderComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-5 md:mb-10">
@@ -15664,7 +15699,9 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('vsm')">
 <div x-show="currentTab === 'vsm'" x-data="valueStreamMapperComponent" x-init="loadState()" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-5 md:mb-10">
@@ -15873,7 +15910,9 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('ias38')">
 <div x-show="currentTab === 'ias38'" x-data="ias38ClassifierComponent" x-init="loadState()" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-5 md:mb-10">
@@ -16053,7 +16092,9 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('vendorpyramid')">
 <div x-show="currentTab === 'vendorpyramid'" x-data="vendorPyramidComponent" x-init="loadState()" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-5 md:mb-10">
@@ -16252,7 +16293,9 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('charter')">
 <div x-show="currentTab === 'charter'" x-data="charterBuilderComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-5 md:mb-10">
@@ -16445,7 +16488,9 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('roadmap12')">
 <div x-show="currentTab === 'roadmap12'" x-data="roadmap12WeekComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <h2 class="text-lg font-bold text-white flex items-center gap-2 mb-6">
@@ -16603,7 +16648,9 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('franchise')">
 <div x-show="currentTab === 'franchise'" x-data="franchiseScalerComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <h2 class="text-lg font-bold text-white flex items-center gap-2 mb-6">
@@ -16742,7 +16789,9 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('skillmatrix')">
 <div x-show="currentTab === 'skillmatrix'" x-data="skillsMatrixComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <h2 class="text-lg font-bold text-white flex items-center gap-2 mb-6">
@@ -16872,7 +16921,9 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('reversementor')">
 <div x-show="currentTab === 'reversementor'" x-data="reverseMentorComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <h2 class="text-lg font-bold text-white flex items-center gap-2 mb-6">
@@ -17034,7 +17085,9 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('jargonbuilder')">
 <div x-show="currentTab === 'jargonbuilder'" x-data="jargonBuilderComponent" x-cloak x-init="loadState()" class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <h2 class="text-lg font-bold text-white flex items-center gap-2 mb-6">
@@ -17204,7 +17257,9 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('turnaround')">
 <div x-show="currentTab === 'turnaround'" x-data="turnaroundPlannerComponent" x-cloak x-init="loadState()" class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <h2 class="text-lg font-bold text-white flex items-center gap-2 mb-6">
@@ -17347,7 +17402,9 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('claylayer')">
 <div x-show="currentTab === 'claylayer'" x-data="clayLayerComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <h2 class="text-lg font-bold text-white flex items-center gap-2 mb-6">
@@ -17521,7 +17578,9 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('flywheel')">
 <div x-show="currentTab === 'flywheel'" x-data="flywheelBuilderComponent" x-cloak x-init="loadState()" class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <h2 class="text-lg font-bold text-white flex items-center gap-2 mb-6">
@@ -17683,7 +17742,9 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('fintechattack')">
 <div x-show="currentTab === 'fintechattack'" x-data="fintechAttackComponent" x-cloak class="sim-workspace tool-overlay" x-sim-stage="gameOver ? 'result' : !active ? 'brief' : [phase,round].join('-')">
 
   <!-- INTRO SCREEN -->
@@ -17815,7 +17876,9 @@ END-IF."></textarea>
     </div>
   </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('superbuilder')">
 <div x-show="currentTab === 'superbuilder'" x-data="superAppSimComponent" x-cloak class="sim-workspace tool-overlay" x-sim-stage="gameOver ? 'result' : !active ? 'brief' : turn">
 
   <!-- INTRO SCREEN -->
@@ -17926,7 +17989,9 @@ END-IF."></textarea>
     </div>
   </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('swampescape')">
 <div x-show="currentTab === 'swampescape'" x-data="swampEscapeComponent" x-cloak class="sim-workspace tool-overlay" x-sim-stage="gameOver ? 'result' : !active ? 'brief' : round">
 
   <!-- INTRO SCREEN -->
@@ -18020,7 +18085,9 @@ END-IF."></textarea>
     </div>
   </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('hipposim')">
 <div x-show="currentTab === 'hipposim'" x-data="hippoBattleComponent" x-cloak class="sim-workspace tool-overlay" x-sim-stage="gameOver ? 'result' : !active ? 'brief' : [round,!!lastResult].join('-')">
 
   <!-- INTRO SCREEN -->
@@ -18132,7 +18199,9 @@ END-IF."></textarea>
     </div>
   </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('redscreen')">
 <div x-show="currentTab === 'redscreen'" x-data="redScreenComponent" x-cloak class="sim-workspace tool-overlay" x-sim-stage="gameOver ? 'result' : !active ? 'brief' : round">
 
   <!-- INTRO SCREEN -->
@@ -18243,7 +18312,9 @@ END-IF."></textarea>
     </div>
   </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('silobreaker')">
 <div x-show="currentTab === 'silobreaker'" x-data="siloBreakerComponent" x-cloak class="sim-workspace tool-overlay" x-sim-stage="gameOver ? 'result' : !active ? 'brief' : [round,roundActive].join('-')">
 
   <!-- INTRO SCREEN -->
@@ -18419,7 +18490,9 @@ END-IF."></textarea>
     </div>
   </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('zombieroom')">
 <div x-show="currentTab === 'zombieroom'" x-data="zombieRoomComponent" x-cloak class="sim-workspace tool-overlay" x-sim-stage="gameOver ? 'result' : !active ? 'brief' : [round,phase].join('-')">
 
   <!-- INTRO SCREEN -->
@@ -18560,7 +18633,9 @@ END-IF."></textarea>
     </div>
   </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('auditgame')">
 <div x-show="currentTab === 'auditgame'" x-data="auditQuestComponent" x-cloak class="sim-workspace tool-overlay" x-sim-stage="gameOver ? 'result' : !active ? 'brief' : [round,!!lastAction].join('-')">
 
   <!-- INTRO SCREEN -->
@@ -18703,7 +18778,9 @@ END-IF."></textarea>
     </div>
   </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('govtightrope')">
 <div x-show="currentTab === 'govtightrope'" x-data="govTightropeComponent" x-cloak class="sim-workspace tool-overlay" x-sim-stage="gameOver ? 'result' : !active ? 'brief' : [round,!!lastChoice].join('-')">
 
   <!-- INTRO SCREEN -->
@@ -18851,7 +18928,9 @@ END-IF."></textarea>
     </div>
   </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('hirefire')">
 <div x-show="currentTab === 'hirefire'" x-data="hireFireSimComponent" x-cloak class="sim-workspace tool-overlay" x-sim-stage="gameOver ? 'result' : !active ? 'brief' : [quarter,projectDecisionMade,productDecisionMade].join('-')">
 
   <!-- INTRO SCREEN -->
@@ -19006,7 +19085,9 @@ END-IF."></textarea>
     </div>
   </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('strangler')">
 <div x-show="currentTab === 'strangler'" x-data="stranglerSimComponent" x-cloak class="sim-workspace tool-overlay" x-sim-stage="gameOver ? 'result' : !active ? 'brief' : round">
 
   <!-- INTRO SCREEN -->
@@ -19182,7 +19263,9 @@ END-IF."></textarea>
     </div>
   </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('lighthousescale')">
 <div x-show="currentTab === 'lighthousescale'" x-data="lighthouseScaleComponent" x-cloak class="sim-workspace tool-overlay" x-sim-stage="gameOver ? 'result' : !active ? 'brief' : round">
 
   <!-- INTRO SCREEN -->
@@ -19350,7 +19433,9 @@ END-IF."></textarea>
     </div>
   </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('bubblesim')">
 <div x-show="currentTab === 'bubblesim'" x-data="bubbleSimComponent" x-cloak class="sim-workspace tool-overlay" x-sim-stage="gameOver ? 'result' : !active ? 'brief' : round">
 
     <!-- ── INTRO ── -->
@@ -19508,7 +19593,9 @@ END-IF."></textarea>
         <button @click="restart()" class="text-slate-500 hover:text-white text-sm underline"><i class="fa-solid fa-rotate-left mr-2"></i>Play Again</button>
     </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('gemba')">
 <div x-show="currentTab === 'gemba'" x-data="gembaWalkComponent" x-cloak class="sim-workspace tool-overlay" x-sim-stage="gameOver ? 'result' : !active ? 'brief' : [round,questionRevealed].join('-')">
 
     <!-- ── INTRO ── -->
@@ -19659,7 +19746,9 @@ END-IF."></textarea>
         <button @click="restart()" class="text-slate-500 hover:text-white text-sm underline"><i class="fa-solid fa-rotate-left mr-2"></i>Play Again</button>
     </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('resistneg')">
 <div x-show="currentTab === 'resistneg'" x-data="resistanceNegotiateComponent" x-cloak class="sim-workspace tool-overlay" x-sim-stage="gameOver ? 'result' : !active ? 'brief' : [round,strategyRevealed].join('-')">
 
     <!-- ── INTRO ── -->
@@ -19822,7 +19911,9 @@ END-IF."></textarea>
         <button @click="restart()" class="text-slate-500 hover:text-white text-sm underline"><i class="fa-solid fa-rotate-left mr-2"></i>Play Again</button>
     </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('meridianday1')">
 <div x-show="currentTab === 'meridianday1'" x-data="meridianDay1Component" x-cloak class="sim-workspace tool-overlay" x-sim-stage="gameOver ? 'result' : !active ? 'brief' : round">
 
     <!-- ── INTRO ── -->
@@ -19957,7 +20048,9 @@ END-IF."></textarea>
         <button @click="restart()" class="text-slate-500 hover:text-white text-sm underline"><i class="fa-solid fa-rotate-left mr-2"></i>Play Again</button>
     </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('bionicbank')">
 <div x-show="currentTab === 'bionicbank'" x-data="bionicBankComponent" x-cloak class="sim-workspace tool-overlay" x-sim-stage="gameOver ? 'result' : !active ? 'brief' : 'allocations'">
 
     <!-- ── INTRO ── -->
@@ -20142,7 +20235,9 @@ END-IF."></textarea>
         <button @click="restart()" class="text-slate-500 hover:text-white text-sm underline"><i class="fa-solid fa-rotate-left mr-2"></i>Play Again</button>
     </div>
 </div>
+</template>
 
+<template x-if="visitedTools.has('selfdrive')">
 <div x-show="currentTab === 'selfdrive'" x-data="selfDriveMoneyComponent" x-cloak class="sim-workspace tool-overlay" x-sim-stage="gameOver ? 'result' : !active ? 'brief' : round">
 
     <!-- ── INTRO ── -->
@@ -20299,9 +20394,11 @@ END-IF."></textarea>
         <button @click="restart()" class="text-slate-500 hover:text-white text-sm underline"><i class="fa-solid fa-rotate-left mr-2"></i>Play Again</button>
     </div>
 </div>
+</template>
 
+            <template x-if="visitedTools.has('stats')">
             <div x-show="currentTab === 'stats'" x-cloak class="radar-tool max-w-6xl mx-auto pb-20"
-                 x-init="$watch('currentTab', v => { if (v === 'stats') $store.visitorStats.fetchDashboard(); })">
+                 x-init="$store.visitorStats.fetchDashboard()">
 
                 <!-- Header -->
                 <div class="mb-4 md:mb-6">
@@ -20494,9 +20591,11 @@ END-IF."></textarea>
                     </div><!-- /grid -->
 
                 </div><!-- /dashboardLoaded -->
-            </div><!-- /stats tab -->
+            </div>
+            </template><!-- /stats tab -->
 
             <!-- COMMUNITY -->
+            <template x-if="visitedTools.has('community')">
             <div x-show="currentTab === 'community'" x-cloak class="max-w-3xl mx-auto mt-6 md:mt-12 text-center">
                 <div class="bg-gradient-to-b from-white/[0.07] to-transparent backdrop-blur-lg p-6 md:p-10 rounded-2xl border border-primary/20 shadow-glass relative overflow-hidden">
                     
@@ -20530,9 +20629,11 @@ END-IF."></textarea>
                     </div>
 
                 </div><!-- close community card div -->
-            </div><!-- close community tab div -->
+            </div>
+            </template><!-- close community tab div -->
 
                     <!-- ═══ ARCHITECT CONSOLE v2 (VIP ONLY) — Revamped Dashboard ═══ -->
+            <template x-if="visitedTools.has('architect')">
             <div x-show="currentTab === 'architect'" x-cloak class="relative max-w-6xl mx-auto">
 
                 <!-- Ambient 3D Globe Backdrop (behind everything) -->
@@ -20724,7 +20825,8 @@ END-IF."></textarea>
                 </div>
 
                 </div><!-- End relative z-10 wrapper -->
-            </div><!-- End Architect Console -->
+            </div>
+            </template><!-- End Architect Console -->
 
 
     </div> <!-- End of tools content -->
@@ -20736,7 +20838,7 @@ END-IF."></textarea>
             <button type="button" @click="navigateToSection('ebook')" :aria-current="viewMode === 'ebook' ? 'page' : null">
                 <i class="fa-solid fa-book-open" aria-hidden="true"></i><span>Book</span>
             </button>
-            <button type="button" @click="navigateToSection('academy')" :aria-current="viewMode === 'academy' ? 'page' : null">
+            <button type="button" @click="navigateToSection('academy')" :aria-current="viewMode === 'academy' || (viewMode === 'tools' && currentGroup === 'academy') ? 'page' : null">
                 <i class="fa-solid fa-graduation-cap" aria-hidden="true"></i><span>Academy</span>
             </button>
             <button type="button" @click="navigateToSection('radar')" :aria-current="viewMode === 'tools' && currentGroup === 'radar' ? 'page' : null">
@@ -20754,6 +20856,7 @@ END-IF."></textarea>
 
 <!-- Restored: adaptation-flywheel (forge) -->
 
+<template x-if="visitedTools.has('adaptflywheel')">
 <div x-show="currentTab === 'adaptflywheel'" x-data="adaptationFlywheelComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
@@ -20834,11 +20937,13 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 
 
 <!-- Restored: andon-cord (sims) -->
 
+<template x-if="visitedTools.has('andoncord')">
 <div x-show="currentTab === 'andoncord'" x-data="andonCordComponent" x-cloak class="sim-workspace tool-overlay" x-sim-stage="gameOver ? 'result' : !active ? 'brief' : round">
     <div class="max-w-4xl mx-auto">
         <div x-show="!active && !gameOver" class="sim-briefing text-center">
@@ -20914,11 +21019,13 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 
 
 <!-- Restored: aria-builder (sims) -->
 
+<template x-if="visitedTools.has('aria')">
 <div x-show="currentTab === 'aria'" x-data="ariaBuilderComponent" x-cloak class="sim-workspace tool-overlay" x-sim-stage="gameOver ? 'result' : 'rules'">
     <div class="max-w-5xl mx-auto">
         <div x-show="!gameOver" class="sim-play space-y-4">
@@ -21010,11 +21117,13 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 
 
 <!-- Restored: bilingual-90day (sims) -->
 
+<template x-if="visitedTools.has('bilingual90day')">
 <div x-show="currentTab === 'bilingual90day'" x-data="bilingual90DayComponent" x-cloak class="sim-workspace tool-overlay" x-sim-stage="gameOver ? 'result' : !active ? 'brief' : phase">
     <div class="max-w-4xl mx-auto">
         <div x-show="!active && !gameOver" class="sim-briefing text-center">
@@ -21084,11 +21193,13 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 
 
 <!-- Restored: bilingual-boardroom (radar) -->
 
+<template x-if="visitedTools.has('boardroom')">
 <div x-show="currentTab === 'boardroom'" x-data="bilingualBoardroomComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
@@ -21198,11 +21309,13 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 
 
 <!-- Restored: bionic-economics (forge) -->
 
+<template x-if="visitedTools.has('bioniceconomics')">
 <div x-show="currentTab === 'bioniceconomics'" x-data="bionicEconomicsComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
@@ -21277,11 +21390,13 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 
 
 <!-- Restored: compliance-defense (radar) -->
 
+<template x-if="visitedTools.has('compdef')">
 <div x-show="currentTab === 'compdef'" x-data="complianceDefenseComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
@@ -21349,11 +21464,13 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 
 
 <!-- Restored: data-contract-compiler (forge) -->
 
+<template x-if="visitedTools.has('datacontract')">
 <div x-show="currentTab === 'datacontract'" x-data="dataContractCompilerComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
@@ -21499,11 +21616,13 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 
 
 <!-- Restored: embed-threat (radar) -->
 
+<template x-if="visitedTools.has('embedthreat')">
 <div x-show="currentTab === 'embedthreat'" x-data="embedThreatComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
@@ -21581,11 +21700,13 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 
 
 <!-- Restored: facts-pentest (radar) -->
 
+<template x-if="visitedTools.has('factspentest')">
 <div x-show="currentTab === 'factspentest'" x-data="factsPentestComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
@@ -21683,11 +21804,13 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 
 
 <!-- Restored: geology-scanner (forge) -->
 
+<template x-if="visitedTools.has('geology')">
 <div x-show="currentTab === 'geology'" x-data="geologyScannerComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
@@ -21799,11 +21922,13 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 
 
 <!-- Restored: hidden-spread (forge) -->
 
+<template x-if="visitedTools.has('hiddenspread')">
 <div x-show="currentTab === 'hiddenspread'" x-data="hiddenSpreadComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
@@ -21914,11 +22039,13 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 
 
 <!-- Restored: invisibility-map (radar) -->
 
+<template x-if="visitedTools.has('invismap')">
 <div x-show="currentTab === 'invismap'" x-data="invisibilityMapComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
@@ -22021,11 +22148,13 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 
 
 <!-- Restored: lab-audit (radar) -->
 
+<template x-if="visitedTools.has('labaudit')">
 <div x-show="currentTab === 'labaudit'" x-data="labAuditComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
@@ -22123,11 +22252,13 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 
 
 <!-- Restored: lighthouse-console (sims) -->
 
+<template x-if="visitedTools.has('lighthouseconsole')">
 <div x-show="currentTab === 'lighthouseconsole'" x-data="lighthouseConsoleComponent" x-cloak class="sim-workspace tool-overlay" x-sim-stage="gameOver ? 'result' : !active ? 'brief' : [currentWeek,inDemo,demoQuestionIdx].join('-')">
     <div class="max-w-5xl mx-auto">
         <!-- INTRO -->
@@ -22323,11 +22454,13 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 
 
 <!-- Restored: onyx-liquidity (forge) -->
 
+<template x-if="visitedTools.has('onyx')">
 <div x-show="currentTab === 'onyx'" x-data="onyxLiquidityComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
@@ -22413,11 +22546,13 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 
 
 <!-- Restored: phygital-branch (forge) -->
 
+<template x-if="visitedTools.has('phygital')">
 <div x-show="currentTab === 'phygital'" x-data="phygitalBranchComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
@@ -22497,11 +22632,13 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 
 
 <!-- Restored: single-view-audit (radar) -->
 
+<template x-if="visitedTools.has('singleview')">
 <div x-show="currentTab === 'singleview'" x-data="singleViewAuditComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
@@ -22581,11 +22718,13 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 
 
 <!-- Restored: three-level-ai (forge) -->
 
+<template x-if="visitedTools.has('threelevelai')">
 <div x-show="currentTab === 'threelevelai'" x-data="threeLevelAiComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
@@ -22683,11 +22822,13 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 
 
 <!-- Restored: two-in-box (forge) -->
 
+<template x-if="visitedTools.has('twoinbox')">
 <div x-show="currentTab === 'twoinbox'" x-data="twoInBoxComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
@@ -22760,9 +22901,11 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 
 <!-- Phase 1.3: Board Director's Triage (Tool E) -->
+<template x-if="visitedTools.has('boardtriage')">
 <div x-show="currentTab === 'boardtriage'" x-data="boardTriageComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-6">
@@ -22861,8 +23004,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- Phase 1.2: Transformation Repair Kit (Tool F) -->
+<template x-if="visitedTools.has('repairkit')">
 <div x-show="currentTab === 'repairkit'" x-data="repairKitComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-6">
@@ -22953,8 +23098,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- Phase 1.4: AI Model Kill-Switch Protocol -->
+<template x-if="visitedTools.has('aikillswitch')">
 <div x-show="currentTab === 'aikillswitch'" x-data="aiKillswitchComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-6">
@@ -23145,8 +23292,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- Phase 1.5: Policy-as-Code Encoder -->
+<template x-if="visitedTools.has('policyencoder')">
 <div x-show="currentTab === 'policyencoder'" x-data="policyEncoderComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-6">
@@ -23280,8 +23429,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- Phase 1.1: Instant Loan MVP — Meridian Ch.9 Lighthouse simulator (12 weeks) -->
+<template x-if="visitedTools.has('instantloanmvp')">
 <div x-show="currentTab === 'instantloanmvp'" x-data="instantLoanMvpComponent" x-cloak class="sim-workspace tool-overlay" x-sim-stage="gameOver ? 'result' : !active ? 'brief' : week">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-6">
@@ -23440,8 +23591,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- Phase 2.2: Water-Scrum-Fall Detector -->
+<template x-if="visitedTools.has('waterscrumfall')">
 <div x-show="currentTab === 'waterscrumfall'" x-data="waterScrumFallComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-6">
@@ -23581,8 +23734,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- Phase 2.5: Cloud Bill Shock Diagnostic -->
+<template x-if="visitedTools.has('cloudbillshock')">
 <div x-show="currentTab === 'cloudbillshock'" x-data="cloudBillShockComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-6">
@@ -23684,8 +23839,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- Phase 2.6: AI Vendor Lock-In Risk -->
+<template x-if="visitedTools.has('ailockin')">
 <div x-show="currentTab === 'ailockin'" x-data="aiLockinComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-6">
@@ -23787,8 +23944,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- Phase 2.1: ESG Evidence Chain Audit -->
+<template x-if="visitedTools.has('esgchain')">
 <div x-show="currentTab === 'esgchain'" x-data="esgChainComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-6">
@@ -23888,8 +24047,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- Phase 2.4: Value Stream Funding Converter -->
+<template x-if="visitedTools.has('vsfunding')">
 <div x-show="currentTab === 'vsfunding'" x-data="vsFundingComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-6">
@@ -24002,8 +24163,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- Phase 2.3: Empiricism vs Prediction Test -->
+<template x-if="visitedTools.has('empiricism')">
 <div x-show="currentTab === 'empiricism'" x-data="empiricismTestComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-6">
@@ -24073,8 +24236,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- Phase 3.1: Excel Fragility Score -->
+<template x-if="visitedTools.has('excelfragility')">
 <div x-show="currentTab === 'excelfragility'" x-data="excelFragilityComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-6">
@@ -24182,8 +24347,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- Phase 3.5: Feature Factory Diagnostic -->
+<template x-if="visitedTools.has('featurefactory')">
 <div x-show="currentTab === 'featurefactory'" x-data="featureFactoryComponent" x-cloak class="radar-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-6">
@@ -24270,8 +24437,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- Phase 3.2: Bubble Kit -->
+<template x-if="visitedTools.has('bubblekit')">
 <div x-show="currentTab === 'bubblekit'" x-data="bubbleKitComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-6">
@@ -24370,8 +24539,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- Phase 3.3: Scale Roadmap -->
+<template x-if="visitedTools.has('scaleroadmap')">
 <div x-show="currentTab === 'scaleroadmap'" x-data="scaleRoadmapComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-6">
@@ -24476,8 +24647,10 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 <!-- Phase 3.4: Three-Phase Roadmap -->
+<template x-if="visitedTools.has('threephaseroadmap')">
 <div x-show="currentTab === 'threephaseroadmap'" x-data="threePhaseRoadmapComponent" x-cloak class="forge-tool tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-6">
@@ -24569,6 +24742,7 @@ END-IF."></textarea>
         </div>
     </div>
 </div>
+</template>
 
 
 
@@ -24576,19 +24750,8 @@ END-IF."></textarea>
 </div> <!-- End x-data="toolkit" Wrapper -->
 
     
-   <!-- Component Modules (loaded before main app) -->
-   <script src="dist/app.bundle.js?v=mobile-tools-2"></script>
-   <!-- New Radar Tools -->
-   <!-- P1 chapter-framework gap closures -->
-   <!-- P2 enrichment tools -->
-   <!-- New Forge Tools -->
-   <!-- New Sims Tools -->
-   <!-- Synesthetic UX Layer -->
-   <!-- Fluid sim disabled: replaced by the single, theme-aware, interactive
-        particle-bg engine. The file is kept on disk for future reference. -->
-   <!-- <script src="js/components/shared/fluid-bg.js"></script> -->
    <!-- Floating 3D Book Companion mascot + AI chat (lazy-loads after app entry) -->
-   <script src="js/mascot/mascot-loader.js" defer></script>
+   <script src="js/mascot/mascot-loader.js?v=editorial-1" defer></script>
 
    <!-- A11y: Font Awesome glyphs are decorative; hide them from the accessibility
         tree unless the author gave the icon its own label/role/title. Covers both

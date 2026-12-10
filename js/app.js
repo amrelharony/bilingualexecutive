@@ -155,9 +155,9 @@ document.addEventListener('alpine:init', () => {
 
             // --- NEW: BOOK CONFIGURATION ---
     bookConfig: {
-    title: "The\u2003Bilingual\u2003Executive",
-    subtitle: "Surviving the Fintech Tsunami",
-    description: "The definitive playbook for banking leaders. Learn to bridge the gap between legacy banking (Risk, Capital, Liquidity) and modern technology (Cloud, AI, APIs).",
+    title: "The Bilingual Executive",
+    subtitle: "How to Build the Agile Bank and Survive the Fintech Tsunami",
+    description: "A field manual for leaders who need to read a balance sheet and a data schema with equal fluency.",
     author: "Amr Elharony",
     authorWebsite: "https://amrelharony.com",
     amazonLink: "https://www.amazon.com/dp/B0GKWZKFXC",
@@ -170,35 +170,46 @@ document.addEventListener('alpine:init', () => {
     pdfPath: "assets/book_summary.pdf", 
     // ------------------------
 
-    activeSummarySection: 0,
+    activeSummarySection: 1,
     summary: [
         {
-            title: "INTRODUCTION: The Translation Gap",
-            content: "The modern bank is paralyzed not by technology, but by language. The 'Suits' (Business) and the 'Hoodies' (Tech) are speaking different languages. The Suits optimize for Stability and EBITDA. The Hoodies optimize for Velocity and Agility. This book provides the dictionary to align them."
+            label: "Opening pages",
+            title: "Prologue and introduction",
+            chapters: [
+                { title: "A Tale of Two Decades", content: "Omar waits weeks for a bridge loan. Layla gets a credit offer in seconds. Their stories set up the choices facing a bank." },
+                { title: "The Bilingual Executive", content: "Bankers and technologists make decisions in different languages. The introduction sets out the executive’s role in translating between them." }
+            ]
         },
         {
-            title: "PART 1: THE BURNING PLATFORM",
-            content: "Why the 'Universal Bank' model is dead. We explore the 'Fintech Tsunami'—the unbundling of banking services by agile competitors. The core argument: Digitizing a bad process just creates a faster bad process. You cannot 'buy' transformation; you have to build it."
+            label: "Part I",
+            title: "The Burning Platform",
+            firstChapter: 1,
+            chapters: [
+                { title: "The Fintech Tsunami", content: "How fintech competitors unbundle the universal bank, one customer relationship at a time." },
+                { title: "Data — Millstone or the Engine?", content: "Why scattered spreadsheets and ungoverned data lakes make it hard to see a customer clearly." },
+                { title: "The Cultural Debt", content: "How fear of failure, green status reports and departmental silos hide the real condition of a bank." }
+            ]
         },
         {
-            title: "Chapter 1: The Fintech Tsunami",
-            content: "Deep dive into how Neobanks utilize 'Interchange Zero' strategies to acquire customers cheaply. Traditional banks rely on 'lazy loyalty' which is eroding fast. Action: Identify your 'Dumb Pipe' risk score."
+            label: "Part II",
+            title: "The Framework",
+            firstChapter: 4,
+            chapters: [
+                { title: "Beyond Sprints — Agile as a Strategic Mindset", content: "How teams build psychological safety and use evidence to adapt in a regulated environment." },
+                { title: "Governing the Goldmine", content: "Use the Agile Data Governance Matrix to replace manual approvals with automated checks." },
+                { title: "The Shift from Project to Product", content: "Fund long-lived teams and value streams so knowledge stays with the people delivering the product." },
+                { title: "The Digital Transformation Playbook", content: "Select a lighthouse pilot, protect the team and measure the value of its first releases." }
+            ]
         },
         {
-            title: "Chapter 2: Data as a Liability",
-            content: "Most banks treat data like oil (hoarding it). They should treat it like water (it must flow). We discuss the 'Data Swamp' problem and why monolithic data warehouses fail. Introduction to 'Data Mesh' and domain-oriented ownership."
-        },
-        {
-            title: "PART 2: THE FRAMEWORK",
-            content: "Moving from Project to Product. The 'Project' model (Funding -> Build -> Disband) kills knowledge. The 'Product' model (Long-lived teams -> Iterate -> Own) builds assets. We outline the 'Metro Map' strategy for gradual modernization."
-        },
-        {
-            title: "Chapter 5: Governance as Code",
-            content: "The bottleneck of manual compliance. How to move from 'Gatekeepers' (manual review boards) to 'Guardrails' (automated policy checks in the CI/CD pipeline). If it's not automated, it's not governed."
-        },
-        {
-            title: "PART 3: EXECUTION",
-            content: "The Day 1 Playbook. How to launch a 'Lighthouse Pilot' that actually scales. We cover the specific rituals needed to change culture: changing the questions Board Directors ask, killing 'Zombie Projects', and hiring 'Missionaries' instead of 'Mercenaries'."
+            label: "Part III",
+            title: "Execution and Leadership",
+            firstChapter: 8,
+            chapters: [
+                { title: "The New Leader — The Bilingual Executive", content: "Connect banking expertise with digital fluency, and learn how to hire and lead across disciplines." },
+                { title: "Case Study — The Resurrection of Meridian Trust", content: "Follow Meridian Trust’s instant-loan pilot as the team confronts legacy systems and the risk office." },
+                { title: "The Future Bank — A Continuous Adaptation Machine", content: "Explore how agentic AI, autonomous finance and new forms of oversight change the bank’s role." }
+            ]
         }
     ]
 },
@@ -278,33 +289,36 @@ document.addEventListener('alpine:init', () => {
         metroMap: [
             {
                 id: 'part1',
+                title: 'The Burning Platform',
                 label: 'PART 1: THE BURNING PLATFORM',
                 color: 'border-red-500', 
                 chapters: [
-                    { id: 1, title: 'The Fintech Tsunami', desc: "Why the 'Universal Bank' model is dead.", status: 'active', youtubeId: 'chE__fmgnbE', folder: 'ch01' },
-                    { id: 2, title: 'Data: Millstone or Engine?', desc: "Turning legacy data swamps into a fuel source.", status: 'active', youtubeId: 'Ht2s73CULak', folder: 'ch02' },
-                    { id: 3, title: 'The Cultural Debt', desc: "Why 'Green Light' status reports are killing you.", status: 'locked', youtubeId: 'pRcu6nihR2k', folder: 'ch03' }
+                    { id: 1, title: "The Fintech Tsunami", desc: "Follow the customer relationship as specialist fintechs take apart the universal bank.", status: 'active', youtubeId: 'chE__fmgnbE', folder: 'ch01' },
+                    { id: 2, title: "Data – Millstone or the Engine?", desc: "Trace how an unreliable data lake becomes a liability, and who can turn it into a product.", status: 'active', youtubeId: 'Ht2s73CULak', folder: 'ch02' },
+                    { id: 3, title: "The Cultural Debt", desc: "Look behind green status reports to see which problems people feel safe enough to raise.", status: 'locked', youtubeId: 'pRcu6nihR2k', folder: 'ch03' }
                 ]
             },
             {
                 id: 'part2',
+                title: 'The Framework',
                 label: 'PART 2: THE FRAMEWORK',
                 color: 'border-blue-400',
                 chapters: [
-                    { id: 4, title: 'Agile as Strategy', desc: "Moving from Project to Product.", status: 'locked', youtubeId: 'dcxHBnDhYUw', folder: 'ch04' },
-                    { id: 5, title: 'Governing the Goldmine', desc: "Automated Governance.", status: 'locked', youtubeId: 'wWBIUlHv0W0', folder: 'ch05' },
-                    { id: 6, title: 'The Bilingual Executive', desc: "Speaking Tech & Money.", status: 'locked', youtubeId: 'MZ-HaSQJDzA', folder: 'ch06' }
+                    { id: 4, title: "Beyond Sprints – Agile as a Strategic Mindset", desc: "Use customer evidence to change a plan and test whether a sprint delivered working software.", status: 'locked', youtubeId: 'dcxHBnDhYUw', folder: 'ch04' },
+                    { id: 5, title: "Governing the Goldmine", desc: "Decide which controls need human judgment and which can become automated guardrails.", status: 'locked', youtubeId: 'wWBIUlHv0W0', folder: 'ch05' },
+                    { id: 6, title: "The Shift from Project to Product", desc: "Follow what happens to funding, ownership and team knowledge after a project ships.", status: 'locked', youtubeId: 'MZ-HaSQJDzA', folder: 'ch06' }
                 ]
             },
             {
                 id: 'part3',
+                title: 'Execution',
                 label: 'PART 3: EXECUTION',
                 color: 'border-green-400',
                 chapters: [
-                    { id: 7, title: 'The Lighthouse Strategy', desc: "How to launch a pilot.", status: 'locked', youtubeId: 'Jhn1Dwcd864', folder: 'ch07' },
-                    { id: 8, title: 'Killing Zombies', desc: "Stopping dead projects.", status: 'locked', youtubeId: 'ygsm8hBt_xA', folder: 'ch08' },
-                    { id: 9, title: 'The Future Bank', desc: "AI Agents & Embedded Finance.", status: 'locked', vip: true, youtubeId: 'OWwVtVDTNHs', folder: 'ch09' },
-                    { id: 10, title: 'The Day 1 Playbook', desc: "Your first 90 days.", status: 'locked', vip: true, youtubeId: 'fNLPI6nWCDk', folder: 'ch10' }
+                    { id: 7, title: "The Digital Transformation Playbook", desc: "Choose a lighthouse pilot, protect the team and decide what evidence would justify scaling.", status: 'locked', youtubeId: 'Jhn1Dwcd864', folder: 'ch07' },
+                    { id: 8, title: "The New Leader – The Bilingual Executive", desc: "Translate a technical decision into a business consequence that a board can act on.", status: 'locked', youtubeId: 'ygsm8hBt_xA', folder: 'ch08' },
+                    { id: 9, title: "Case Study – The Resurrection of Meridian Trust", desc: "Follow Sarah’s first decisions as she redirects a stalled transformation into a small-business lending pilot.", status: 'locked', vip: true, youtubeId: 'OWwVtVDTNHs', folder: 'ch09' },
+                    { id: 10, title: "The Future Bank – A Continuous Adaptation Machine", desc: "Explore how a bank senses change, makes decisions and adapts as AI agents enter the customer relationship.", status: 'locked', vip: true, youtubeId: 'fNLPI6nWCDk', folder: 'ch10' }
                 ]
             }
         ],
@@ -319,6 +333,72 @@ document.addEventListener('alpine:init', () => {
                 if (found) return found;
             }
             return null;
+        },
+
+        chapterExercises: {
+            1: [
+                { id: "fintechimmune", prompt: "Choose how your bank should respond to a specific fintech threat." },
+                { id: "fintechattack", prompt: "Take the competitor’s side and choose where to challenge the bank." }
+            ],
+            2: [
+                { id: "dataswamp", prompt: "Rate the quality of one dataset and estimate the time spent cleaning it." },
+                { id: "datamesh", prompt: "Give a business domain responsibility for a data product." }
+            ],
+            3: [
+                { id: "cultural-debt", prompt: "Use a recent decision to assess how safe it was to challenge the prevailing view." },
+                { id: "greenlight", prompt: "Design a reporting routine that brings bad news to the surface." }
+            ],
+            4: [
+                { id: "empiricism", prompt: "Test how often your team changes its backlog in response to customer evidence." },
+                { id: "zombiescrum", prompt: "Inspect your team’s rituals for signs that a sprint has become a status meeting." }
+            ],
+            5: [
+                { id: "govquadrant", prompt: "Place your organization on the governance matrix using its speed and control practices." },
+                { id: "guardrails", prompt: "Choose a manual approval and design an automated check for it." }
+            ],
+            6: [
+                { id: "p2pready", prompt: "Assess the funding and ownership decisions that keep a team tied to project delivery." },
+                { id: "kpi", prompt: "Replace a delivery milestone with a measurable customer or business outcome." }
+            ],
+            7: [
+                { id: "charter", prompt: "Draft a lighthouse charter with a named sponsor, a pilot scope and a success measure." },
+                { id: "lighthouseconsole", prompt: "Steer a pilot through scope pressure and blockers on its way to demo day." }
+            ],
+            8: [
+                { id: "translator", prompt: "Find boardroom language for one technical concept in your next proposal." },
+                { id: "skillmatrix", prompt: "Map the business and technology skills your leadership team needs." }
+            ],
+            9: [
+                { id: "meridianday1", prompt: "Take Sarah’s seat and choose where to spend her first day at Meridian." },
+                { id: "policyencoder", prompt: "Turn a lending policy into a rule that the risk office can test." }
+            ],
+            10: [
+                { id: "adaptflywheel", prompt: "Find the weakest link between sensing change, deciding and executing." },
+                { id: "future", prompt: "Test how a strategic choice changes the bank’s position over time." }
+            ],
+        },
+
+        get chapterPractice() {
+            return (this.chapterExercises[this.activeChapterId] || []).map(exercise => {
+                const group = Object.keys(this.tools).find(key => this.tools[key].some(tool => tool.id === exercise.id));
+                const tool = this.tools[group]?.find(item => item.id === exercise.id);
+                return tool && { ...exercise, tool, group, vip: Boolean(tool.vip || group === 'sims') };
+            }).filter(Boolean);
+        },
+
+        toolChapterId: null,
+
+        openChapterPractice(exercise) {
+            if (!this.activeChapter || this.activeChapter.status === 'locked' || (this.activeChapter.vip && !this.isVipMode)) return;
+            this.currentGroup = exercise.group;
+            this.openDirectoryTool(exercise.tool);
+        },
+
+        clearChapterReturn() {
+            if (!history.state?.bookPracticeReturn) return;
+            const state = { ...history.state };
+            delete state.bookPracticeReturn;
+            history.replaceState(state, '');
         },
 
         // --- PDF.JS RENDERING ENGINE ---
@@ -938,9 +1018,17 @@ _applyZoom() {
         },
 
         // Navigation
-        async openChapter(id) {
+        async openChapter(id, { restoring = false } = {}) {
+    const target = this.metroMap.flatMap(part => part.chapters).find(ch => ch.id === id);
+    if (!target || target.status === 'locked' || (target.vip && !this.isVipMode)) return;
     Alpine.store('haptics')?.fire('heavy');
+    if (!restoring) this.clearChapterReturn();
     this.activeChapterId = id;
+    this.$nextTick(() => {
+        const reader = document.getElementById('chapter-detail');
+        reader?.scrollTo(0, 0);
+        document.getElementById('chapter-heading')?.focus({ preventScroll: true });
+    });
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
     if (this.player && this.player.destroy) {
@@ -1013,7 +1101,12 @@ _applyZoom() {
 },
         closeChapter() {
     Alpine.store('haptics')?.fire('dismiss');
+    const chapterId = this.activeChapterId;
+    this.clearChapterReturn();
     this.activeChapterId = null;
+    this.$nextTick(() => {
+        if (this.viewMode === 'academy') document.querySelector('.academy-chapter-open[data-chapter-id="' + chapterId + '"]')?.focus({ preventScroll: true });
+    });
     
     if (this.acPlayer && this.acPlayer.destroy) {
         this.acPlayer.destroy();
@@ -1027,8 +1120,7 @@ _applyZoom() {
     this.acCurrentTime = 0;
     this.acDuration = 0;
     
-    const audio = document.querySelector('audio');
-    if(audio) audio.pause();
+    document.querySelector('#chapter-detail audio')?.pause();
 },
 
 // --- ACADEMY PROGRESS ENGINE ---
@@ -1061,6 +1153,16 @@ _applyZoom() {
                     console.warn('Corrupt academy progress, resetting', e);
                     localStorage.removeItem('bilingual_academy_progress');
                 }
+            }
+        },
+
+        unlockEarnedVipChapter() {
+            if (!this.isVipMode) return;
+            const chapters = this.metroMap.flatMap(part => part.chapters);
+            const next = chapters.find((chapter, index) => chapter.vip && chapter.status === 'locked' && chapters[index - 1]?.status === 'completed');
+            if (next) {
+                next.status = 'active';
+                this.saveAcademyProgress();
             }
         },
 
@@ -1112,7 +1214,7 @@ _applyZoom() {
 
             try {
                 // FIXED: Use chapter.folder directly (e.g. 'ch01')
-                const csvUrl = `${this.ghBase}/${chapter.folder}/flashcards.csv`;
+                const csvUrl = `assets/${chapter.folder}/flashcards.csv`;
                 
                 const response = await fetch(csvUrl);
                 if (!response.ok) throw new Error("CSV not found");
@@ -1210,6 +1312,7 @@ _applyZoom() {
             }
 
             this.loadAcademyProgress();
+            this.unlockEarnedVipChapter();
             const savedTools = window.safeStorage.getJSON('bilingual_saved_tools', []);
             this.savedToolIds = Array.isArray(savedTools) ? savedTools.filter(id => typeof id === 'string') : [];
             const recent = window.safeStorage.getJSON('bilingual_recent_tools', []);
@@ -1222,15 +1325,17 @@ _applyZoom() {
             // the tool's content is invisible (only its top bar overlay shows).
             // Force viewMode='tools' whenever a non-dashboard tab is active.
             this.$watch('currentTab', (val) => {
-                if (val && val !== 'dashboard' && this.viewMode !== 'tools') {
-                    this.viewMode = 'tools';
-                }
+                if (!val || val === 'dashboard') return;
+                // Mount a tool on its first visit, then keep its form and results for this session.
+                this.visitedTools.add(val);
+                if (this.viewMode !== 'tools') this.viewMode = 'tools';
             });
 
         
 
         
-            this.showLanding = localStorage.getItem('app_entered') !== 'true';
+            this.showLanding = window.safeStorage.get('app_entered') !== 'true'
+                || (!location.hash && new URLSearchParams(location.search).get('welcome') === '1');
             this.$nextTick(() => this._dismissPreloader());
 
             this.isMobile = window.innerWidth < 768;
@@ -1381,7 +1486,7 @@ if (Alpine.store('academy')) {
             this.$watch('viewMode', (val, oldVal) => {
                 if (val !== 'academy' && Alpine.store('academy')) {
                     Alpine.store('academy').closeQuiz();
-                    Alpine.store('academy').closeNotes();
+                    if (Alpine.store('academy').notes.active) Alpine.store('academy').closeNotes();
                     Alpine.store('academy').closeAiTutor();
                 }
                 this.$nextTick(() => {
@@ -1451,7 +1556,16 @@ window.addEventListener('theme-changed', () => {
         },
 
         
+        visitedTools: new Set(),
         savedToolIds: [],
+        directoryEditions: {
+            radar: { name: 'The Radar', noun: 'diagnostics', intro: 'Find the weak spots in your bank’s strategy, teams, and operations.', feature: 'compdef' },
+            forge: { name: 'The Forge', noun: 'builders and calculators', intro: 'Build a business case, model the economics, or turn a plan into a working document.', feature: 'mysteryshop' },
+            sims: { name: 'The Simulations', noun: 'simulations', intro: 'Take a role, make a decision, and see what happens to the bank.', feature: 'omar2015' },
+            academy: { name: 'Learning tools', noun: 'learning tools', intro: 'Translate unfamiliar terms, prepare a board discussion, and build your reading list.', feature: 'board' }
+        },
+        get directoryEdition() { return this.directoryEditions[this.currentGroup] || this.directoryEditions.radar; },
+        get featuredTool() { return this.tools[this.currentGroup]?.find(tool => tool.id === this.directoryEdition.feature); },
         recentToolIds: [],
         toolQuery: '',
         toolFilter: 'all',
@@ -1492,7 +1606,8 @@ window.addEventListener('theme-changed', () => {
         },
 
         openDirectoryTool(tool) {
-            if (!this.isVipMode && (tool.vip || this.currentGroup === 'sims')) {
+            const fromChapter = this.viewMode === 'academy' && Boolean(this.activeChapterId);
+            if (!fromChapter && !this.isVipMode && (tool.vip || this.currentGroup === 'sims')) {
                 Alpine.store('haptics')?.fire('error');
                 this.openVipTerminal('', tool.id);
                 return;
@@ -1500,7 +1615,17 @@ window.addEventListener('theme-changed', () => {
             this.toolDirectoryScroll = document.getElementById('app-content').scrollTop;
             const url = new URL(location.href);
             url.hash = 'tool/' + tool.id;
-            history.pushState({ ...history.state, bookToolFromDirectory: true }, '', url);
+            const state = { ...history.state, bookToolFromDirectory: true };
+            if (fromChapter) {
+                const chapterId = this.activeChapterId;
+                const scroll = document.getElementById('chapter-detail')?.scrollTop || 0;
+                history.replaceState({ ...history.state, bookPracticeReturn: { chapterId, toolId: tool.id, scroll } }, '');
+                state.bookPracticeChapter = chapterId;
+                this.acPlayer?.pauseVideo?.();
+                document.querySelector('#chapter-detail audio')?.pause();
+            }
+            delete state.bookPracticeReturn;
+            history.pushState(state, '', url);
             Alpine.store('haptics')?.fire('nav');
             this.syncToolLocation();
         },
@@ -1510,11 +1635,39 @@ window.addEventListener('theme-changed', () => {
             const id = location.hash.startsWith(prefix) ? location.hash.slice(prefix.length) : '';
             const group = id && Object.keys(this.tools).find(name => this.tools[name].some(tool => tool.id === id));
             if (!group) {
-                if (this.toolRouteId) this.showToolDirectory();
+                const origin = !location.hash && history.state?.bookPracticeReturn;
+                const chapter = origin && this.metroMap.flatMap(part => part.chapters).find(ch => ch.id === origin.chapterId);
+                if (chapter && chapter.status !== 'locked' && (!chapter.vip || this.isVipMode)) {
+                    if (this.vipTerminal.active && this.requestedVipTool) this.dismissVipPrompt();
+                    if (this.toolRouteId) Alpine.store('gamification')?.endToolSession?.(this.toolRouteId);
+                    this.toolRouteId = null;
+                    this.toolChapterId = null;
+                    this.currentTab = 'dashboard';
+                    this.viewMode = 'academy';
+                    this.showLanding = false;
+                    if (this.activeChapterId !== chapter.id) this.openChapter(chapter.id, { restoring: true });
+                    this.$nextTick(() => requestAnimationFrame(() => {
+                        if (this.viewMode !== 'academy' || this.activeChapterId !== chapter.id) return;
+                        document.getElementById('chapter-detail')?.scrollTo(0, origin.scroll);
+                        document.querySelector('.chapter-exercise[data-exercise="' + CSS.escape(origin.toolId) + '"]')?.focus({ preventScroll: true });
+                    }));
+                } else if (this.toolRouteId) this.showToolDirectory();
                 return;
             }
             if (this.toolRouteId === id && this.currentTab === id) return;
             const tool = this.tools[group].find(item => item.id === id);
+            const chapterId = history.state?.bookPracticeChapter;
+            if (chapterId && !this.isVipMode && (tool.vip || group === 'sims')) {
+                const chapter = this.metroMap.flatMap(part => part.chapters).find(ch => ch.id === chapterId);
+                if (chapter && !chapter.vip && chapter.status !== 'locked') {
+                    this.showLanding = false;
+                    this.viewMode = 'academy';
+                    this.currentGroup = group;
+                    if (this.activeChapterId !== chapterId) this.openChapter(chapterId, { restoring: true });
+                    this.openVipTerminal('', id);
+                    return;
+                }
+            }
             this.viewMode = 'tools';
             this.currentGroup = group;
             if (this.showLanding) {
@@ -1527,6 +1680,7 @@ window.addEventListener('theme-changed', () => {
                 this.$nextTick(() => this.openVipTerminal('', id));
                 return;
             }
+            this.toolChapterId = history.state?.bookPracticeChapter || null;
             this.toolRouteId = id;
             this.currentTab = id;
             const recent = window.safeStorage.getJSON('bilingual_recent_tools', this.recentToolIds);
@@ -1554,9 +1708,11 @@ window.addEventListener('theme-changed', () => {
                 url.hash = '';
                 const state = { ...history.state };
                 delete state.bookToolFromDirectory;
+                delete state.bookPracticeChapter;
                 history.replaceState(state, '', url);
             }
             this.toolRouteId = null;
+            this.toolChapterId = null;
         },
 
         returnToDirectory() {
@@ -1608,6 +1764,8 @@ window.addEventListener('theme-changed', () => {
             if (this.vipTerminal.active) this.dismissVipPrompt();
             if (this.currentTab !== 'dashboard') Alpine.store('gamification')?.endToolSession(this.currentTab);
             this.clearToolLocation();
+            this.clearChapterReturn();
+            if (this.activeChapterId) this.closeChapter();
             this.currentTab = 'dashboard';
             if (section === 'academy' || section === 'ebook') {
                 this.viewMode = section;
@@ -3204,7 +3362,12 @@ acShowControls() {
 },
 
   enterApp() {
-    localStorage.setItem('app_entered', 'true');
+    window.safeStorage.set('app_entered', 'true');
+    const entryUrl = new URL(location.href);
+    if (entryUrl.searchParams.has('welcome')) {
+        entryUrl.searchParams.delete('welcome');
+        history.replaceState(history.state, '', entryUrl);
+    }
 
     if (this.player && this.player.destroy) {
         this.player.destroy();
@@ -3280,10 +3443,17 @@ copyToClipboard(text, label = "Content") {
 
         requestedVipTool: null,
         dismissVipPrompt() {
+            if (this.requestedVipTool && history.state?.bookPracticeChapter && !this.toolRouteId && location.hash === '#tool/' + this.requestedVipTool) {
+                history.back();
+                return;
+            }
             this.vipTerminal.active = false;
             this.vipTerminal._submitting = false;
             Alpine.store('app').vipTerminalActive = false;
-            const opener = document.querySelector('.directory-card[data-tool-id="' + CSS.escape(this.requestedVipTool || '') + '"]');
+            const id = CSS.escape(this.requestedVipTool || '');
+            const opener = this.viewMode === 'academy' && this.activeChapterId
+                ? document.querySelector('.chapter-exercise[data-exercise="' + id + '"]')
+                : document.querySelector('.directory-card[data-tool-id="' + id + '"]');
             this.requestedVipTool = null;
             this.$nextTick(() => (opener || document.querySelector('.section-nav button[aria-current="page"]') || document.querySelector('.welcome-enter'))?.focus({ preventScroll: true }));
         },
@@ -3435,18 +3605,20 @@ copyToClipboard(text, label = "Content") {
                     localStorage.setItem('vip_session_start', String(Date.now()));
                 }
             } catch(e) {}
+            this.unlockEarnedVipChapter();
             // Track VIP unlock achievement
             Alpine.store('gamification')?.trackVipUnlock();
             this.vipTerminal.active = false;
             this.vipTerminal._submitting = false;
             Alpine.store('app').vipTerminalActive = false;
-            this.viewMode = 'tools';
             const requested = this.tools[this.currentGroup]?.find(tool => tool.id === this.requestedVipTool);
             this.requestedVipTool = null;
             if (requested) {
-                this.openDirectoryTool(requested);
+                if (history.state?.bookPracticeChapter && location.hash === '#tool/' + requested.id) this.syncToolLocation();
+                else this.openDirectoryTool(requested);
                 return;
             }
+            this.viewMode = 'tools';
             this.currentGroup = 'sims';
             this.currentTab = 'dashboard';
             window.scrollTo({ top: 0, behavior: 'smooth' });

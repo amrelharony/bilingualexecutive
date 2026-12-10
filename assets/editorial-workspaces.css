@@ -1,0 +1,206 @@
+/* The overlay and flow routes share a reading surface. Individual tools keep
+   their layout, selection states, validation colors and chart palettes. */
+#app-content :is(.tool-overlay, .tool-flow-frame) {
+    --work-mark: var(--shell-accent);
+    --work-field: #142c30;
+    --work-field-line: #617875;
+    --work-inset: #20383b;
+    --work-shadow: 0 2px 7px #07191826;
+    color: var(--shell-ink);
+    background: var(--shell-bg);
+    color-scheme: dark;
+    font-variant-numeric: tabular-nums;
+}
+html[data-theme="light"] #app-content :is(.tool-overlay, .tool-flow-frame) {
+    --work-field: #fffef9;
+    --work-field-line: #99aaa1;
+    --work-inset: #efeee5;
+    --work-shadow: 0 2px 7px #26382c09;
+    color-scheme: light;
+}
+#app-content :is(.forge-tool, .mystery-shop) { --work-mark: var(--edition-brass); }
+#app-content :is(.sim-workspace, .omar-sim) { --work-mark: #dfb77c; }
+html[data-theme="light"] #app-content :is(.sim-workspace, .omar-sim) { --work-mark: #805229; }
+
+/* Some early routes are one wrapper deeper than later flow routes. Apply the
+   page gutter to the open sheet so the empty wrapper never creates a blank band. */
+#app-content .tool-flow-content { display: contents; }
+#app-content :is(.tool-flow-frame, .tool-flow-content) > [x-show]:not(.tool-overlay) {
+    padding-block: clamp(1.25rem, 2.6vw, 2.25rem) max(2rem, env(safe-area-inset-bottom));
+    padding-inline: max(clamp(1rem, 2.5vw, 2rem), env(safe-area-inset-left)) max(clamp(1rem, 2.5vw, 2rem), env(safe-area-inset-right));
+}
+
+/* Chapter titles and their existing descriptions form the page heading. */
+#app-content :is(.tool-overlay, .tool-flow-frame) :is(.text-center, .immune-intro, .shop-heading):has(> h2):has(> p):not(.sim-briefing, .sim-outcome) {
+    margin-block: 0 clamp(1.1rem, 2.8vw, 2rem);
+    padding-block-end: clamp(.8rem, 2vw, 1.25rem);
+    border-bottom: 1px solid var(--shell-line);
+    text-align: start;
+}
+#app-content :is(.tool-overlay, .tool-flow-frame) h2 {
+    font: 500 clamp(1.95rem, 4.1vw, 3.3rem)/1.07 var(--edition-serif);
+    letter-spacing: -.042em;
+    color: var(--shell-ink) !important;
+    text-wrap: balance;
+}
+#app-content :is(.tool-overlay, .tool-flow-frame) h2.justify-center { justify-content: flex-start; }
+#app-content :is(.tool-overlay, .tool-flow-frame) h2 > i {
+    margin-inline-end: .48em;
+    color: var(--work-mark) !important;
+    font-size: .56em;
+    vertical-align: .15em;
+}
+#app-content :is(.tool-overlay, .tool-flow-frame) :is(.text-center, .immune-intro, .shop-heading):has(> h2):not(.sim-briefing, .sim-outcome) > p {
+    max-width: 68ch;
+    margin-inline: 0;
+    color: var(--shell-muted) !important;
+    font-size: clamp(.95rem, 1.35vw, 1.06rem);
+    line-height: 1.5;
+}
+#app-content :is(.tool-overlay, .tool-flow-frame) :is(h3.font-mono, h3.uppercase, .immune-heading h3, .shop-result h3, .radar-report-nav h3) {
+    color: var(--shell-ink) !important;
+    font: 550 clamp(1.08rem, 1.55vw, 1.35rem)/1.28 var(--edition-serif);
+    text-transform: none;
+    letter-spacing: -.015em;
+}
+#app-content :is(.tool-overlay, .tool-flow-frame) :is(label.block, .forge-inline-field, .radar-row-field > span) {
+    color: var(--shell-muted);
+    font-size: .83rem;
+    line-height: 1.4;
+    font-weight: 550;
+}
+
+/* Neutral Tailwind surfaces appear throughout the older and newer tool sets. */
+#app-content :is(.tool-overlay, .tool-flow-frame) :is(.bg-white\/5, .bg-white\/10, [class~="bg-white/[0.03]"], .glass-card, .glass-panel) {
+    background-color: var(--shell-fill) !important;
+    box-shadow: none !important;
+}
+#app-content :is(.tool-overlay, .tool-flow-frame) :is(.border-white\/10, .border-white\/20, .border-white\/5, .border-white\/15) {
+    border-color: var(--shell-line) !important;
+}
+#app-content :is(.tool-overlay, .tool-flow-frame) :is(div, article, section, form, aside, details):is(.bg-white\/5, .bg-white\/10, .glass-card, .immune-card, .immune-scorecard, .shop-panel, .omar-card, .board-risk).border,
+#app-content :is(.immune-card, .immune-scorecard, .omar-card, .board-risk, .shop-card) {
+    border-radius: 5px;
+    box-shadow: var(--work-shadow) !important;
+    backdrop-filter: none;
+}
+#app-content :is(.tool-overlay, .tool-flow-frame) :is(.bg-white\/5, .bg-white\/10) > :is(.bg-white\/5, .bg-white\/10).border {
+    background-color: var(--work-inset) !important;
+    box-shadow: none !important;
+}
+#app-content :is(.tool-overlay, .tool-flow-frame) :is(.bg-black\/20, .bg-black\/30, .bg-black\/40, .bg-slate-800\/50, .bg-slate-900\/50, .bg-slate-900\/80):not(button, input, textarea, select, [role="dialog"], .fixed) {
+    background-color: var(--work-inset) !important;
+}
+#app-content :is(.tool-overlay, .tool-flow-frame) :is(.text-white, .text-textMain, .text-gray-100, .text-gray-200, .text-slate-100, .text-slate-200) { color: var(--shell-ink) !important; }
+#app-content :is(.tool-overlay, .tool-flow-frame) :is(.text-textMuted, .text-slate-300, .text-slate-400, .text-slate-500, .text-slate-600, .text-gray-300, .text-gray-400, .text-gray-500, .text-white\/30, .text-white\/40, .text-white\/50, .text-white\/60, .text-white\/70, .text-white\/80) { color: var(--shell-muted) !important; }
+#app-content :is(.tool-overlay, .tool-flow-frame) pre.whitespace-pre-wrap.font-sans {
+    color: var(--shell-ink) !important;
+    background: transparent;
+}
+#app-content :is(.tool-overlay, .tool-flow-frame) :has(> pre.font-sans) > .pointer-events-none.bg-gradient-to-b {
+    background-image: linear-gradient(transparent 55%, var(--work-inset));
+}
+/* Keep the original success, warning and risk distinctions legible on paper. */
+html[data-theme="light"] #app-content :is(.tool-overlay, .tool-flow-frame) :is(.text-green-200, .text-green-300, .text-emerald-200, .text-emerald-300, .text-lime-300, .text-teal-300) { color: #236a4e !important; }
+html[data-theme="light"] #app-content :is(.tool-overlay, .tool-flow-frame) :is(.text-red-200, .text-red-300, .text-rose-200, .text-rose-300, .text-pink-300) { color: #92343d !important; }
+html[data-theme="light"] #app-content :is(.tool-overlay, .tool-flow-frame) :is(.text-amber-200, .text-amber-300, .text-yellow-200, .text-yellow-300, .text-orange-200, .text-orange-300) { color: #805321 !important; }
+html[data-theme="light"] #app-content :is(.tool-overlay, .tool-flow-frame) :is(.text-blue-200, .text-sky-300, .text-cyan-200, .text-cyan-300) { color: #225d74 !important; }
+html[data-theme="light"] #app-content :is(.tool-overlay, .tool-flow-frame) :is(.text-indigo-200, .text-indigo-300, .text-violet-300, .text-purple-200, .text-purple-300, .text-fuchsia-300) { color: #67507b !important; }
+#app-content .library-controls button.bg-cyan-600 { background: var(--shell-action) !important; color: var(--shell-action-ink) !important; }
+
+#app-content :is(.tool-overlay, .tool-flow-frame) :is(input:not([type]), input[type="text"], input[type="number"], input[type="search"], input[type="email"], input[type="date"], select, textarea) {
+    color: var(--shell-ink) !important;
+    background-color: var(--work-field) !important;
+    border: 1px solid var(--work-field-line) !important;
+    border-radius: 4px;
+    padding: .42rem .55rem;
+    box-shadow: none !important;
+}
+#app-content :is(.tool-overlay, .tool-flow-frame) :is(input, textarea)::placeholder { color: var(--shell-muted) !important; opacity: .85; }
+#app-content :is(.tool-overlay, .tool-flow-frame) :is(input, select, textarea, button, summary):focus-visible {
+    outline: 3px solid var(--shell-accent);
+    outline-offset: 2px;
+}
+#app-content :is(.tool-overlay, .tool-flow-frame) :is(input[type="checkbox"], input[type="radio"], input[type="range"], progress) { accent-color: var(--shell-accent); }
+
+/* Prominent actions and primary results receive a consistent visual weight. */
+#app-content :is(.tool-overlay, .tool-flow-frame) :is([data-radar-run], [data-forge-run], .immune-primary, .shop-primary, .omar-action) {
+    color: var(--shell-action-ink) !important;
+    background: var(--shell-action) !important;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    box-shadow: none !important;
+    font: 650 .94rem/1.4 Inter, system-ui, sans-serif;
+    letter-spacing: .005em;
+}
+#app-content :is(.tool-overlay, .tool-flow-frame) :is([data-radar-run], [data-forge-run]) :is(.text-white, i) { color: inherit !important; }
+#app-content :is(.tool-overlay, .tool-flow-frame) :is([data-radar-run], [data-forge-run], .immune-primary, .shop-primary, .omar-action):enabled:hover { filter: brightness(1.09); }
+#app-content :is(.tool-overlay, .tool-flow-frame) :is(.forge-view-switch, .radar-report-nav) { border-color: var(--shell-line); }
+#app-content :is(.tool-overlay, .tool-flow-frame) :is([x-radar-results], .forge-results) > .border-dashed {
+    background-color: var(--work-inset);
+    border: 1px dashed var(--work-field-line);
+    border-radius: 5px;
+}
+#app-content :is(.tool-overlay, .tool-flow-frame) :is([x-radar-results], .forge-results) > .border-dashed > i {
+    color: var(--work-mark);
+    opacity: .65;
+}
+#app-content :is(.tool-overlay, .tool-flow-frame) :is(.immune-scorecard, .shop-result, .omar-metrics) {
+    border-top: 3px solid var(--work-mark);
+}
+#app-content :is(.tool-overlay, .tool-flow-frame) :is(.immune-scorecard dd strong, .shop-verdict strong, .omar-metrics dd) {
+    font-family: var(--edition-serif);
+    font-weight: 550;
+    letter-spacing: -.035em;
+}
+#app-content :is(.tool-overlay, .tool-flow-frame) :is(table th, dt) { font-weight: 600; }
+
+/* Briefings with a single start action read like the opening page of a case. */
+#app-content :is(.tool-overlay, .tool-flow-frame) :is(.sim-briefing, .omar-intro) {
+    text-align: start;
+    align-items: flex-start;
+    border-radius: 5px;
+    max-width: 48rem;
+}
+#app-content :is(.tool-overlay, .tool-flow-frame) :is(.sim-briefing:has(> button):not(:has(input, select, table, .grid)), .omar-intro) {
+    --shell-ink: #fff7e6;
+    --shell-muted: #d2e1d8;
+    --shell-accent: #e2c28b;
+    --shell-action: #f7ecd8;
+    --shell-action-ink: #143b3b;
+    --shell-bg: #24494a;
+    --work-mark: #e0b67c;
+    padding: clamp(1.25rem, 4.8vw, 3.65rem) !important;
+    background: #183a3e !important;
+    color: var(--shell-ink);
+    border: 1px solid #3e5d5d !important;
+    border-top: 4px solid var(--work-mark) !important;
+}
+#app-content :is(.tool-overlay, .tool-flow-frame) .sim-briefing > :is(h2, h3) {
+    font: 500 clamp(1.95rem, 4.5vw, 3.5rem)/1.07 var(--edition-serif);
+    color: var(--shell-ink) !important;
+    letter-spacing: -.045em;
+    margin-block: .55rem .8rem;
+}
+#app-content :is(.tool-overlay, .tool-flow-frame) .sim-briefing > p {
+    max-width: 61ch;
+    margin-inline: 0;
+    font: 450 clamp(.94rem, 1.5vw, 1.1rem)/1.55 Inter, system-ui, sans-serif;
+    color: var(--shell-muted) !important;
+}
+#app-content :is(.tool-overlay, .tool-flow-frame) .sim-briefing > button {
+    background: var(--shell-action) !important;
+    color: var(--shell-action-ink) !important;
+    font: 650 .97rem/1.4 Inter, system-ui, sans-serif;
+    letter-spacing: normal;
+    min-height: 46px;
+    padding: .6rem 1.2rem;
+    border-radius: 4px;
+    box-shadow: none !important;
+}
+#app-content .omar-brief { border-inline-start: 2px solid var(--work-mark); border-radius: 2px; }
+
+@media (max-width: 699px) {
+    #app-content :is(.tool-overlay, .tool-flow-frame) h2 > i { margin-inline-end: .32em; }
+    #app-content :is(.tool-overlay, .tool-flow-frame) .sim-briefing > button { width: 100%; }
+}

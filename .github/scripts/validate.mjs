@@ -70,7 +70,16 @@ if (html.includes('dist/app.bundle.js')) pass('index.html links the JS bundle');
 else fail('index.html does not link dist/app.bundle.js');
 // Ignore commented-out tags (e.g. the disabled fluid-bg.js) when checking for strays.
 const htmlActive = html.replace(/<!--[\s\S]*?-->/g, '');
-const strayComponentTags = (htmlActive.match(/<script src="js\/components\//g) || []).length;
+const scripts = [...htmlActive.matchAll(/<script\b([^>]*?)\bsrc="([^"]+)"([^>]*)>/gi)]
+  .map(([, before, src, after]) => ({ src, deferred: /\bdefer\b/.test(before + ' ' + after) }));
+const bundleIndex = scripts.findIndex(script => script.src.startsWith('dist/app.bundle.js'));
+const alpineIndex = scripts.findIndex(script => /\/alpinejs[@/]/.test(script.src));
+if (bundleIndex >= 0 && alpineIndex > bundleIndex && scripts[bundleIndex].deferred && scripts[alpineIndex].deferred) {
+  pass('deferred app bundle registers components before Alpine initializes');
+} else {
+  fail('load the deferred app bundle before Alpine');
+}
+const strayComponentTags = scripts.filter(script => script.src.startsWith('js/components/')).length;
 if (strayComponentTags > 0) fail(`${strayComponentTags} un-bundled js/components script tag(s) remain in index.html`);
 else pass('individual component <script> tags removed (bundled)');
 

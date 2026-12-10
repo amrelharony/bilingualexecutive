@@ -213,11 +213,11 @@ document.addEventListener('alpine:init', () => {
                 { q: "How does the book recommend making decisions?", opts: ["By committee vote", "By data, not by hierarchy", "By external consultants", "By senior leadership only"], correct: 1, explain: "Data-driven decision making removes bias and hierarchy from the process." }
             ],
             4: [
-                { q: "What's the difference between Project and Product?", opts: ["Budget vs revenue", "Temporary vs long-lived teams that iterate", "Waterfall vs scrum", "Internal vs external"], correct: 1, explain: "Projects disband after delivery; Products have long-lived teams that continuously improve." },
-                { q: "What does 'Fund teams, not projects' mean?", opts: ["Pay people more", "Invest in persistent teams rather than temporary initiatives", "Outsource projects", "Reduce headcount"], correct: 1, explain: "Persistent teams accumulate knowledge; project teams lose it when they disband." },
-                { q: "What is the 'Metro Map' strategy?", opts: ["A subway navigation tool", "Gradual modernization through parallel tracks", "A project management tool", "A testing framework"], correct: 1, explain: "Modernize gradually through parallel tracks rather than risky big-bang rewrites." },
-                { q: "Why do big-bang transformations fail?", opts: ["Too cheap", "Too much risk concentrated in one massive change", "Not enough people", "Too fast"], correct: 1, explain: "Concentrating all risk in one large change creates catastrophic failure potential." },
-                { q: "What is a 'Value Stream'?", opts: ["Revenue forecast", "End-to-end flow of delivering value to customers", "A type of meeting", "Financial reporting"], correct: 1, explain: "A value stream maps the complete flow from concept to customer value delivery." }
+                { q: "What does empiricism ask a team to do when customer evidence challenges its plan?", opts: ["Protect the original forecast", "Move the deadline", "Inspect the evidence and adapt the plan", "Wait for the annual review"], correct: 2, explain: "Empiricism uses observed results to decide what to try next." },
+                { q: "Which demonstration would have exposed the Sterling Bank team's problem?", opts: ["A burndown chart", "A customer transaction running end to end", "A sprint attendance report", "A presentation about the design"], correct: 1, explain: "The team had completed sprints while its feature still could not process a real transaction." },
+                { q: "How can a bank make its Definition of Done safer?", opts: ["Include security and compliance checks", "Defer testing until rollout", "Measure how many meetings were held", "Extend each sprint by a week"], correct: 0, explain: "Teams can verify security and compliance as part of completing each increment." },
+                { q: "Which signal suggests a team is practising Zombie Scrum?", opts: ["Customers attend reviews", "The team tests assumptions", "Leaders welcome bad news", "The plan stays fixed despite new evidence"], correct: 3, explain: "Agile ceremonies lose their purpose when teams cannot act on what they learn." },
+                { q: "What makes it easier for a team to surface bad news early?", opts: ["A larger dashboard", "Psychological safety", "More detailed forecasts", "Individual performance rankings"], correct: 1, explain: "People raise risks sooner when speaking up does not invite blame." }
             ],
             5: [
                 { q: "What is 'Governance as Code'?", opts: ["Writing legal documents", "Automating compliance checks in CI/CD pipelines", "A programming language", "Manual audit processes"], correct: 1, explain: "Embed governance rules as automated checks rather than manual review boards." },
@@ -227,11 +227,11 @@ document.addEventListener('alpine:init', () => {
                 { q: "Where should compliance checks run?", opts: ["In board meetings", "In the CI/CD pipeline", "Annually", "On paper"], correct: 1, explain: "Embedding checks in the pipeline ensures every change is validated automatically." }
             ],
             6: [
-                { q: "What is a 'Bilingual Executive'?", opts: ["Someone who speaks two languages", "A leader fluent in both business and technology", "A translator", "A consultant"], correct: 1, explain: "A leader who can bridge the gap between business strategy and technical execution." },
-                { q: "What is the 'Translation Gap'?", opts: ["Language barrier", "The disconnect between business and technology leaders", "A software bug", "A skills gap"], correct: 1, explain: "Business and tech speak different languages, causing billions in failed transformations." },
-                { q: "What do Bankers optimize for?", opts: ["Speed and agility", "Stability, compliance, and predictable returns", "Innovation", "Market share"], correct: 1, explain: "Bankers prioritize stability and regulatory compliance above all else." },
-                { q: "What do Technologists optimize for?", opts: ["Regulatory compliance", "Speed, cloud-native architecture, and agility", "Cost reduction", "Headcount"], correct: 1, explain: "Tech leaders push for velocity, modern architecture, and iterative delivery." },
-                { q: "How does a Bilingual Executive 'link Code to Cash'?", opts: ["By coding financial software", "By translating technical decisions into business impact metrics", "By reducing IT costs", "By hiring developers"], correct: 1, explain: "They express technical investments in terms of revenue, risk reduction, and ROI." }
+                { q: "What's the difference between Project and Product?", opts: ["Budget vs revenue", "Temporary vs long-lived teams that iterate", "Waterfall vs scrum", "Internal vs external"], correct: 1, explain: "Projects disband after delivery; Products have long-lived teams that continuously improve." },
+                { q: "What does 'Fund teams, not projects' mean?", opts: ["Pay people more", "Invest in persistent teams rather than temporary initiatives", "Outsource projects", "Reduce headcount"], correct: 1, explain: "Persistent teams accumulate knowledge; project teams lose it when they disband." },
+                { q: "What is the 'Metro Map' strategy?", opts: ["A subway navigation tool", "Gradual modernization through parallel tracks", "A project management tool", "A testing framework"], correct: 1, explain: "Modernize gradually through parallel tracks rather than risky big-bang rewrites." },
+                { q: "Why do big-bang transformations fail?", opts: ["Too cheap", "Too much risk concentrated in one massive change", "Not enough people", "Too fast"], correct: 1, explain: "Concentrating all risk in one large change creates catastrophic failure potential." },
+                { q: "What is a 'Value Stream'?", opts: ["Revenue forecast", "End-to-end flow of delivering value to customers", "A type of meeting", "Financial reporting"], correct: 1, explain: "A value stream maps the complete flow from concept to customer value delivery." }
             ],
             7: [
                 { q: "What is a 'Lighthouse Pilot'?", opts: ["A navigation system", "A small, visible project that proves transformation value", "A testing tool", "A hiring program"], correct: 1, explain: "A lighthouse pilot demonstrates value at small scale before organization-wide rollout." },
@@ -241,25 +241,30 @@ document.addEventListener('alpine:init', () => {
                 { q: "What makes a good pilot candidate?", opts: ["The biggest project", "A bounded problem with measurable outcomes and visible impact", "The cheapest option", "A legacy system"], correct: 1, explain: "Choose problems that are bounded, measurable, and visible to leadership." }
             ],
             8: [
+                { q: "What is a 'Bilingual Executive'?", opts: ["Someone who speaks two languages", "A leader fluent in both business and technology", "A translator", "A consultant"], correct: 1, explain: "A leader who can bridge the gap between business strategy and technical execution." },
+                { q: "What is the 'Translation Gap'?", opts: ["Language barrier", "The disconnect between business and technology leaders", "A software bug", "A skills gap"], correct: 1, explain: "Business and tech speak different languages, causing billions in failed transformations." },
+                { q: "What do Bankers optimize for?", opts: ["Speed and agility", "Stability, compliance, and predictable returns", "Innovation", "Market share"], correct: 1, explain: "Bankers prioritize stability and regulatory compliance above all else." },
+                { q: "What do Technologists optimize for?", opts: ["Regulatory compliance", "Speed, cloud-native architecture, and agility", "Cost reduction", "Headcount"], correct: 1, explain: "Tech leaders push for velocity, modern architecture, and iterative delivery." },
+                { q: "How does a Bilingual Executive 'link Code to Cash'?", opts: ["By coding financial software", "By translating technical decisions into business impact metrics", "By reducing IT costs", "By hiring developers"], correct: 1, explain: "They express technical investments in terms of revenue, risk reduction, and ROI." },
+                { q: "What kind of people should you hire?", opts: ["Mercenaries (just for money)", "Missionaries (believe in the mission)", "Only externals", "Only internals"], correct: 1, explain: "Missionaries care about the mission and will fight through obstacles; mercenaries leave when it gets hard." },
+                { q: "What questions should Board Directors ask?", opts: ["How much did we spend on IT?", "How fast can we deliver value to customers?", "How many people are in IT?", "What vendors do we use?"], correct: 1, explain: "Shift board conversations from cost-center thinking to value-delivery speed." },
+                { q: "What is the ultimate sign of transformation success?", opts: ["Cost reduction", "Business and tech speaking the same language at the same table", "New technology", "More headcount"], correct: 1, explain: "True success is when the wall between business and technology disappears." }
+            ],
+            9: [
                 { q: "What is a 'Zombie Project'?", opts: ["A horror game", "A project that is dead but no one will kill it", "An archived repo", "A backup system"], correct: 1, explain: "Zombie projects consume resources but will never deliver value." },
                 { q: "Why do zombie projects survive?", opts: ["They're valuable", "Sunk cost fallacy and political protection", "They're almost done", "Legal requirements"], correct: 1, explain: "People protect their investments even when the project is clearly failing." },
                 { q: "How should you kill a zombie project?", opts: ["Slowly", "Make killing fast, clean, and celebrated", "Secretly", "By committee"], correct: 1, explain: "Celebrate the decision to stop wasting resources — it frees capacity for real value." },
                 { q: "What is the 'Sunk Cost Fallacy'?", opts: ["A financial strategy", "Continuing investment because of past spending, not future value", "A budgeting method", "A cost reduction technique"], correct: 1, explain: "Past investment is irrelevant — only future value matters for continuation decisions." },
-                { q: "What question kills zombie projects?", opts: ["How much did we spend?", "Would we start this project today knowing what we know now?", "Who approved this?", "When will it be done?"], correct: 1, explain: "If you wouldn't start it today, you shouldn't continue it." }
+                { q: "What question kills zombie projects?", opts: ["How much did we spend?", "Would we start this project today knowing what we know now?", "Who approved this?", "When will it be done?"], correct: 1, explain: "If you wouldn't start it today, you shouldn't continue it." },
+                { q: "What does 'Day 1' refer to?", opts: ["Company founding", "Your first 90 days leading transformation", "Monday", "January 1st"], correct: 1, explain: "The playbook for a new leader's first 90 days driving digital transformation." },
+                { q: "What should you do in the first 30 days?", opts: ["Launch a major project", "Listen, observe, and map the political landscape", "Fire underperformers", "Rewrite strategy"], correct: 1, explain: "The first 30 days are for listening, understanding, and building relationships." }
             ],
-            9: [
+            10: [
                 { q: "What technology will reshape banking most?", opts: ["Blockchain only", "AI Agents and embedded finance", "Virtual reality", "Quantum computing"], correct: 1, explain: "AI agents and embedded finance will fundamentally change how banking services are delivered." },
                 { q: "What is 'Embedded Finance'?", opts: ["Finance inside banks", "Financial services embedded in non-financial platforms", "Embedded systems", "Internal tools"], correct: 1, explain: "Banking services delivered where customers already are — inside other apps and platforms." },
                 { q: "What is the risk of not adapting?", opts: ["Lower profits", "Becoming an invisible utility (Dumb Pipe)", "Higher costs", "Losing employees"], correct: 1, explain: "Banks that don't adapt become invisible commodity infrastructure behind fintech interfaces." },
                 { q: "How will AI Agents change banking?", opts: ["Replace all humans", "Automate routine decisions and personalize services at scale", "Eliminate branches", "Reduce security"], correct: 1, explain: "AI agents handle routine work while humans focus on complex, relationship-driven tasks." },
                 { q: "What is the 'Platform' model for banks?", opts: ["A social media strategy", "Banks as platforms enabling third-party services", "A type of core banking system", "A testing environment"], correct: 1, explain: "Banks become platforms that enable an ecosystem of services rather than doing everything internally." }
-            ],
-            10: [
-                { q: "What does 'Day 1' refer to?", opts: ["Company founding", "Your first 90 days leading transformation", "Monday", "January 1st"], correct: 1, explain: "The playbook for a new leader's first 90 days driving digital transformation." },
-                { q: "What should you do in the first 30 days?", opts: ["Launch a major project", "Listen, observe, and map the political landscape", "Fire underperformers", "Rewrite strategy"], correct: 1, explain: "The first 30 days are for listening, understanding, and building relationships." },
-                { q: "What kind of people should you hire?", opts: ["Mercenaries (just for money)", "Missionaries (believe in the mission)", "Only externals", "Only internals"], correct: 1, explain: "Missionaries care about the mission and will fight through obstacles; mercenaries leave when it gets hard." },
-                { q: "What questions should Board Directors ask?", opts: ["How much did we spend on IT?", "How fast can we deliver value to customers?", "How many people are in IT?", "What vendors do we use?"], correct: 1, explain: "Shift board conversations from cost-center thinking to value-delivery speed." },
-                { q: "What is the ultimate sign of transformation success?", opts: ["Cost reduction", "Business and tech speaking the same language at the same table", "New technology", "More headcount"], correct: 1, explain: "True success is when the wall between business and technology disappears." }
             ]
         },
 
@@ -397,13 +402,13 @@ document.addEventListener('alpine:init', () => {
             1: ["How does the fintech tsunami affect my bank specifically?", "What is my bank's dumb pipe risk score?", "How can I identify our lazy loyalty problem?"],
             2: ["How do I start a Data Mesh in my organization?", "What's the first step to fix our data swamp?", "How do I convince leadership to invest in data quality?"],
             3: ["How do I measure cultural debt in my team?", "What rituals can fix watermelon reporting?", "How do I build psychological safety?"],
-            4: ["How do I transition from project to product funding?", "What does a value stream look like in banking?", "How do I convince the CFO to fund teams not projects?"],
+            4: ["How should we respond when customer evidence challenges a sprint plan?", "How can a review demonstrate working software?", "Which compliance checks belong in our Definition of Done?"],
             5: ["How do I automate compliance checks?", "What governance guardrails should we implement first?", "How do I remove manual approval bottlenecks?"],
-            6: ["How do I become a bilingual executive?", "How do I translate tech decisions into business impact?", "What should I learn first — tech or business?"],
+            6: ["How do I transition from project to product funding?", "What does a value stream look like in banking?", "How do I convince the CFO to fund teams not projects?"],
             7: ["What makes a good lighthouse pilot for my bank?", "How do I ensure my pilot scales?", "How do I measure pilot success?"],
-            8: ["How do I identify zombie projects in my portfolio?", "How do I build a zombie-killing process?", "What do I do with freed-up capacity?"],
-            9: ["How should my bank prepare for AI agents?", "What embedded finance opportunities exist for us?", "How do I build a platform banking strategy?"],
-            10: ["What should I do in my first week as transformation lead?", "How do I identify missionaries in my team?", "What questions should I bring to the board?"]
+            8: ["How do I become a bilingual executive?", "How do I translate tech decisions into business impact?", "What should I learn first — tech or business?"],
+            9: ["How do I identify zombie projects in my portfolio?", "How do I build a zombie-killing process?", "What do I do with freed-up capacity?"],
+            10: ["How should my bank prepare for AI agents?", "What embedded finance opportunities exist for us?", "How do I build a platform banking strategy?"]
         },
 
         openAiTutor(chapterId) {
@@ -469,11 +474,11 @@ TONE: Expert but accessible. Use analogies. Be specific to banking, not generic.
             { id: 3, x: 85, y: 15, label: "Cultural Debt", group: 1 },
             { id: 4, x: 15, y: 50, label: "Agile Strategy", group: 2 },
             { id: 5, x: 40, y: 50, label: "Governance", group: 2 },
-            { id: 6, x: 65, y: 50, label: "Bilingual Exec", group: 2 },
-            { id: 7, x: 15, y: 85, label: "Lighthouse", group: 3 },
-            { id: 8, x: 40, y: 85, label: "Kill Zombies", group: 3 },
-            { id: 9, x: 65, y: 85, label: "Future Bank", group: 3 },
-            { id: 10, x: 90, y: 85, label: "Day 1 Playbook", group: 3 }
+            { id: 6, x: 65, y: 50, label: "Project to Product", group: 2 },
+            { id: 7, x: 15, y: 85, label: "Lighthouse Pilot", group: 3 },
+            { id: 8, x: 40, y: 85, label: "Bilingual Executive", group: 3 },
+            { id: 9, x: 65, y: 85, label: "Meridian Trust", group: 3 },
+            { id: 10, x: 90, y: 85, label: "Future Bank", group: 3 }
         ],
 
         graphEdges: [
@@ -483,12 +488,12 @@ TONE: Expert but accessible. Use analogies. Be specific to banking, not generic.
             { from: 3, to: 6, label: "Culture enables" },
             { from: 4, to: 7, label: "Start small" },
             { from: 5, to: 7, label: "Guardrails for pilot" },
-            { from: 6, to: 10, label: "Leadership ready" },
-            { from: 7, to: 8, label: "Free capacity" },
-            { from: 8, to: 9, label: "Invest freed resources" },
+            { from: 6, to: 7, label: "Persistent pilot team" },
+            { from: 7, to: 9, label: "Pilot in practice" },
+            { from: 8, to: 9, label: "Leadership in practice" },
             { from: 9, to: 10, label: "Execute vision" },
             { from: 3, to: 4, label: "Culture before process" },
-            { from: 2, to: 9, label: "Data powers AI" }
+            { from: 2, to: 10, label: "Data powers AI" }
         ],
 
         // ── Feature 9: Activity Heatmap ─────────────────────

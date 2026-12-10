@@ -6,18 +6,34 @@
     'use strict';
 
     const CHART_COLORS = {
-        primary: '#4ade80',
-        accent: '#00e1ff',
-        accent2: '#6366f1',
+        primary: '#329579',
+        accent: '#5496ba',
+        accent2: '#b38548',
         risk: '#ef4444',
         warn: '#fbbf24',
         info: '#3b82f6',
         muted: 'rgba(148, 163, 184, 0.4)',
-        gridLine: 'rgba(255, 255, 255, 0.06)',
-        tickLabel: 'rgba(148, 163, 184, 0.7)',
+        get gridLine() { return chartGridColor(); },
+        get tickLabel() { return chartLabelColor(); },
     };
 
-    const BASE_FONT = { family: "'JetBrains Mono', monospace", size: 10 };
+    const BASE_FONT = { family: 'Inter, system-ui, sans-serif', size: 11 };
+
+    function chartLabelColor() {
+        return document.documentElement.dataset.theme === 'light' ? '#405855' : '#cbdad4';
+    }
+
+    function chartGridColor() {
+        return document.documentElement.dataset.theme === 'light' ? '#c4cdc4' : '#4a6263';
+    }
+
+    // Canvas text does not inherit CSS. Redraw mounted reports when a reader
+    // changes the theme, including reports they can return to with Back.
+    window.addEventListener('theme-changed', () => {
+        for (const chart of Object.values(window.Chart?.instances || {})) {
+            if (chart.canvas?.closest('.tool-overlay, .tool-flow-frame')) chart.update('none');
+        }
+    });
 
     function destroyIfExists(instance) {
         if (instance && typeof instance.destroy === 'function') {
@@ -49,7 +65,7 @@
         const datasets = [{
             label: (opts && opts.label) || 'Your Score',
             data: values,
-            backgroundColor: 'rgba(74, 222, 128, 0.15)',
+            backgroundColor: 'rgba(50, 149, 121, 0.16)',
             borderColor: CHART_COLORS.primary,
             borderWidth: 2,
             pointBackgroundColor: CHART_COLORS.primary,
@@ -60,7 +76,7 @@
             datasets.push({
                 label: (opts && opts.benchmarkLabel) || 'Industry Avg',
                 data: benchmarks,
-                backgroundColor: 'rgba(99, 102, 241, 0.08)',
+                backgroundColor: 'rgba(179, 133, 72, 0.08)',
                 borderColor: CHART_COLORS.accent2,
                 borderWidth: 1.5,
                 borderDash: [4, 4],
@@ -76,16 +92,16 @@
                 responsive: true,
                 maintainAspectRatio: true,
                 plugins: {
-                    legend: { display: benchmarks && benchmarks.length > 0, labels: { color: CHART_COLORS.tickLabel, font: BASE_FONT } },
+                    legend: { display: benchmarks && benchmarks.length > 0, labels: { color: chartLabelColor, font: BASE_FONT } },
                 },
                 scales: {
                     r: {
                         min: 0,
                         max: max,
-                        ticks: { stepSize: stepSize, color: CHART_COLORS.tickLabel, backdropColor: 'transparent', font: { size: 8 } },
-                        grid: { color: CHART_COLORS.gridLine },
-                        angleLines: { color: CHART_COLORS.gridLine },
-                        pointLabels: { color: CHART_COLORS.tickLabel, font: { size: 9, family: BASE_FONT.family } },
+                        ticks: { stepSize: stepSize, color: chartLabelColor, backdropColor: 'transparent', font: { size: 10 } },
+                        grid: { color: chartGridColor },
+                        angleLines: { color: chartGridColor },
+                        pointLabels: { color: chartLabelColor, font: BASE_FONT },
                     },
                 },
             },
@@ -146,20 +162,20 @@
                 maintainAspectRatio: needAspect,
                 aspectRatio: needAspect ? 2 : undefined,
                 plugins: {
-                    legend: { display: datasets.length > 1, labels: { color: CHART_COLORS.tickLabel, font: BASE_FONT } },
+                    legend: { display: datasets.length > 1, labels: { color: chartLabelColor, font: BASE_FONT } },
                 },
                 scales: {
                     x: {
                         stacked: !!stacked,
                         max: (opts && opts.xMax) || undefined,
-                        ticks: { color: CHART_COLORS.tickLabel, font: { size: 9 } },
-                        grid: { color: CHART_COLORS.gridLine },
+                        ticks: { color: chartLabelColor, font: { size: 10 } },
+                        grid: { color: chartGridColor },
                     },
                     y: {
                         stacked: !!stacked,
                         max: (opts && opts.yMax) || undefined,
-                        ticks: { color: CHART_COLORS.tickLabel, font: { size: 9 } },
-                        grid: { color: CHART_COLORS.gridLine },
+                        ticks: { color: chartLabelColor, font: { size: 10 } },
+                        grid: { color: chartGridColor },
                     },
                 },
             },
@@ -205,15 +221,15 @@
                 maintainAspectRatio: needAspect,
                 aspectRatio: needAspect ? 2 : undefined,
                 plugins: {
-                    legend: { display: datasets.length > 1, labels: { color: CHART_COLORS.tickLabel, font: BASE_FONT } },
+                    legend: { display: datasets.length > 1, labels: { color: chartLabelColor, font: BASE_FONT } },
                 },
                 scales: {
-                    x: { ticks: { color: CHART_COLORS.tickLabel, font: { size: 9 } }, grid: { color: CHART_COLORS.gridLine } },
+                    x: { ticks: { color: chartLabelColor, font: { size: 10 } }, grid: { color: chartGridColor } },
                     y: {
                         min: (opts && opts.yMin) || undefined,
                         max: (opts && opts.yMax) || undefined,
-                        ticks: { color: CHART_COLORS.tickLabel, font: { size: 9 } },
-                        grid: { color: CHART_COLORS.gridLine },
+                        ticks: { color: chartLabelColor, font: { size: 10 } },
+                        grid: { color: chartGridColor },
                     },
                 },
             },

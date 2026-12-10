@@ -1,4 +1,5 @@
 [
+  "js/components/shared/tool-finder.js",
   "js/components/radar/mobile-workflow.js",
   "js/components/radar/case-study.js",
   "js/components/radar/negotiation-dojo.js",
@@ -174,9 +175,7 @@
   "js/components/shared/weather-engine.js",
   "js/components/shared/cairo-solar.js",
   "js/components/shared/cairo-vibe.js",
-  "js/components/shared/weather-ambience.js",
   "js/components/shared/audio-engine.js",
-  "js/components/shared/particle-bg.js",
   "js/animations.js",
   "js/app.js"
 ]
