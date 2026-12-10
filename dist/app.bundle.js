@@ -40725,16 +40725,10 @@ if (Alpine.store('academy')) {
 
             
             
-            const teamCode = params.get('team_code');
-            if (teamCode) {
-                console.log("Team Invite Detected:", teamCode); // Debugging line
-                this.currentTab = 'assessment';
-                this.$nextTick(() => {
-                    if(this.teamManager) {
-                        this.teamManager.joinByLink(teamCode);
-                    }
-                });
-            }
+            // Some older invites appended the query after the assessment fragment.
+            const legacyInvite = location.hash.startsWith('#tool/assessment?')
+                ? new URLSearchParams(location.hash.split('?')[1]).get('team_code') : '';
+            const teamCode = (params.get('team_code') || legacyInvite || '').trim();
 
             const challenger = params.get('challenger');
             if (challenger) {
@@ -40758,7 +40752,7 @@ if (Alpine.store('academy')) {
                 }
                 
                 const savedTeam = localStorage.getItem('bilingual_active_team');
-                if (savedTeam) {
+                if (savedTeam && !teamCode) {
                     this.teamManager.activeTeam = JSON.parse(savedTeam);
                     this.teamManager.view = 'dashboard';
                     // We use $nextTick to ensure Supabase client is ready
@@ -40828,8 +40822,16 @@ this.$watch('talentSkills', () => {
 }, { deep: true });
 
             window.addEventListener('hashchange', () => this.syncToolLocation());
-            // Existing team and challenge invitations retain their own entry flow.
-            if (!params.has('team_code') && !params.has('challenger') && !params.has('access')) {
+            if (teamCode) {
+                const inviteUrl = new URL(location.href);
+                inviteUrl.hash = 'tool/assessment';
+                inviteUrl.searchParams.set('team_code', teamCode);
+                history.replaceState(history.state, '', inviteUrl);
+                this.$nextTick(() => {
+                    this.syncToolLocation();
+                    if (this.currentTab === 'assessment') return this.teamManager.joinByLink(teamCode);
+                });
+            } else if (!params.has('challenger') && !params.has('access')) {
                 this.$nextTick(() => this.syncToolLocation());
             }
             this.culturalMonitor.init(); 
@@ -40919,6 +40921,7 @@ window.addEventListener('theme-changed', () => {
         clearToolLocation() {
             if (location.hash.startsWith('#tool/')) {
                 const url = new URL(location.href);
+                if (url.hash === '#tool/assessment') url.searchParams.delete('team_code');
                 url.hash = '';
                 const state = { ...history.state };
                 delete state.bookToolFromDirectory;
@@ -41599,6 +41602,7 @@ TONE: Empathetic, scientifically grounded, but actionable.`;
 teamManager: {
     activeTeam: null, // { id, name, code }
     memberResults: [], // Array of results from DB
+    submission: null,
     isLoading: false,
     view: 'intro', // intro, dashboard
     joinInput: '',
@@ -41606,101 +41610,155 @@ teamManager: {
     
     // 1. Create a Team
     async createTeam() {
-        if (!this.createInput) return _toast("Please enter a team name.", 'warning');
+        if (this.isLoading) return;
+        const name = this.createInput.trim();
+        if (!name) return _toast("Please enter a team name.", 'warning');
         if (!this.supabase) { _toast("Database unavailable.", 'error'); return; }
         this.isLoading = true;
 
         // Generate a simple 6-char code
         const code = Math.random().toString(36).substring(2, 8).toUpperCase();
 
-        const { data, error } = await this.supabase
-            .from('teams')
-            .insert({ name: this.createInput, join_code: code })
-            .select()
-            .single();
-
-        this.isLoading = false;
-
-        if (error) {
-            console.error(error);
-            _toast("Error creating team.", 'error');
-        } else {
+        try {
+            const { data, error } = await this.supabase
+                .from('teams')
+                .insert({ name, join_code: code })
+                .select('id,name,join_code')
+                .single();
+            if (error || !data) throw error || new Error('Missing team');
             this.activeTeam = data;
+            this.memberResults = [];
             this.view = 'dashboard';
             this.createInput = '';
-            // Save to local storage so they stay logged in on refresh
-            localStorage.setItem('bilingual_active_team', JSON.stringify(data));
+            window.safeStorage.setJSON('bilingual_active_team', data);
+        } catch (_) {
+            _toast("Couldn't create the team. Check your connection and try again.", 'error');
+        } finally {
+            this.isLoading = false;
         }
     },
 
     // 2. Join a Team
     async joinByLink(code) {
         this.joinInput = code;
-        await this.joinTeam();
+        return this.joinTeam();
     },
 
     async joinTeam() {
-        if (!this.joinInput) return _toast("Enter a code.", 'warning');
+        if (this.isLoading) return false;
+        const code = this.joinInput.trim().toUpperCase();
+        if (!code) { _toast("Enter a code.", 'warning'); return false; }
         if (!this.supabase) { _toast("Database unavailable.", 'error'); return; }
         this.isLoading = true;
 
-        const { data, error } = await this.supabase
-            .from('teams')
-            .select('*')
-            .eq('join_code', this.joinInput.toUpperCase())
-            .single();
-
-        this.isLoading = false;
-
-        if (error || !data) {
-            _toast("Team not found. Check the code.", 'error');
-        } else {
+        try {
+            const { data, error } = await this.supabase
+                .from('teams')
+                .select('id,name,join_code')
+                .eq('join_code', code)
+                .maybeSingle();
+            if (error) throw error;
+            if (!data) {
+                _toast("Team not found. Check the code.", 'error');
+                return false;
+            }
+            this.memberResults = [];
             this.activeTeam = data;
             this.view = 'dashboard';
-            localStorage.setItem('bilingual_active_team', JSON.stringify(data));
-            this.fetchResults(); // Get existing members
+            window.safeStorage.setJSON('bilingual_active_team', data);
+            const url = new URL(location.href);
+            if (url.searchParams.has('team_code') && url.hash === '#tool/assessment') {
+                url.searchParams.delete('team_code');
+                history.replaceState(history.state, '', url);
+            }
+            this.fetchResults();
+            return true;
+        } catch (_) {
+            _toast("Couldn't join the team. Check your connection and try again.", 'error');
+            return false;
+        } finally {
+            this.isLoading = false;
         }
     },
 
     // 3. Fetch Team Data
     async fetchResults() {
-        if (!this.activeTeam || !this.supabase) return;
-
-        const { data, error } = await this.supabase
-            .from('team_results')
-            .select('*')
-            .eq('team_id', this.activeTeam.id);
-
-        if (data) {
+        if (!this.activeTeam || !this.supabase) return false;
+        const teamId = this.activeTeam.id;
+        try {
+            const { data, error } = await this.supabase
+                .from('team_results')
+                .select('*')
+                .eq('team_id', teamId);
+            if (error || !data || this.activeTeam?.id !== teamId) return false;
             this.memberResults = data;
             this.updateTeamCharts();
+            return true;
+        } catch (_) {
+            return false;
         }
     },
 
     // 4. Submit My Score to the Team
     async submitScore(scores, role, total) {
-        if (!this.activeTeam || !this.supabase) return;
+        if (!this.activeTeam) return;
+        // Keep one UUID for every retry, including a lost response to a successful write.
+        const bytes = crypto.getRandomValues(new Uint8Array(16));
+        bytes[6] = (bytes[6] & 15) | 64;
+        bytes[8] = (bytes[8] & 63) | 128;
+        const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+        const id = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+        this.submission = {
+            status: 'ready',
+            row: { id, team_id: this.activeTeam.id, role: role || 'Anonymous', scores, total_score: total }
+        };
+        await this.saveSubmission();
+    },
 
-        await this.supabase.from('team_results').insert({
-            team_id: this.activeTeam.id,
-            role: role || 'Anonymous',
-            scores: scores,
-            total_score: total
-        });
-        
-        // Refresh view
-        this.fetchResults();
+    async saveSubmission() {
+        const submission = this.submission;
+        if (!submission || !['ready', 'error'].includes(submission.status) || this.activeTeam?.id !== submission.row.team_id) return;
+        submission.status = 'saving';
+        try {
+            const { error } = await this.supabase.from('team_results').upsert(
+                submission.row, { onConflict: 'id', ignoreDuplicates: true }
+            );
+            if (error) throw error;
+        } catch (_) {
+            submission.status = 'error';
+            return;
+        }
+        submission.status = 'saved';
+        if (this.submission?.row.id === submission.row.id) await this.refreshSubmission();
+    },
+
+    async refreshSubmission() {
+        const submission = this.submission;
+        if (!submission || !['saved', 'refresh-error'].includes(submission.status) || this.activeTeam?.id !== submission.row.team_id) return;
+        submission.status = 'refreshing';
+        submission.status = await this.fetchResults() ? 'saved' : 'refresh-error';
+    },
+
+    get submissionMessage() {
+        const team = this.activeTeam?.name;
+        if (!team || this.activeTeam.id !== this.submission?.row.team_id) return '';
+        switch (this.submission.status) {
+            case 'saving': return 'Saving your score to ' + team + '…';
+            case 'error': return 'Couldn’t confirm your score was saved to ' + team + '.';
+            case 'refreshing': return 'Score saved. Refreshing the team dashboard…';
+            case 'refresh-error': return 'Score saved to ' + team + '. The dashboard couldn’t refresh.';
+            case 'saved': return 'Score saved to ' + team + '.';
+            default: return '';
+        }
     },
 
     // 5. Generate Share Link
-        copyInvite() {
-        // 1. Get the clean Base URL (removes any existing ?params)
-        // If you want to force your production domain, replace 'baseUrl' string below with:
-        // const baseUrl = "https://bilingualexecutive.amrelharony.com/";
-        const baseUrl = window.location.href.split('?')[0];
-        
-        // 2. Append the team code
-        const url = `${baseUrl}?team_code=${this.activeTeam.join_code}`;
+    copyInvite() {
+        if (!this.activeTeam) return;
+        const invite = new URL(location.pathname, location.origin);
+        invite.searchParams.set('team_code', this.activeTeam.join_code);
+        invite.hash = 'tool/assessment';
+        const url = invite.href;
         
         // 3. Copy to clipboard
         if (navigator.clipboard && window.isSecureContext) {
@@ -43370,6 +43428,7 @@ TONE: Professional, objective, high-agency.`;
         },
         
         async finishAssessment() { 
+            if (this.assessmentSubmitted) return;
             this.assessmentSubmitted = true; 
             Alpine.store('gamification')?.trackAssessment();
             window.scrollTo({ top: 0, behavior: 'smooth' }); 
@@ -43389,6 +43448,7 @@ TONE: Professional, objective, high-agency.`;
         
         resetAssessment() { 
             this.assessmentSubmitted = false; 
+            this.teamManager.submission = null;
             try { localStorage.removeItem('bilingual_scores'); } catch(e){} 
             this.assessmentData.forEach(s => s.questions.forEach(q => q.score = 3)); 
         },

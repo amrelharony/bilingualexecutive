@@ -3157,16 +3157,18 @@
                             <h3 class="font-mono text-lg md:text-xl font-bold text-white mb-1.5 md:mb-2"><i class="fa-solid fa-users mr-2 text-hotpink"></i>Team Mode</h3>
                             <p class="text-xs md:text-sm text-textMuted">Align your Board. Compare scores to find the "Reality Gap."</p>
                         </div>
-                        <div class="flex flex-col sm:flex-row gap-2 md:gap-3 w-full md:w-auto">
-                            <div class="flex">
-                                <input type="text" x-model="teamManager.joinInput" placeholder="Code" class="bg-dark border border-white/15 rounded-l px-2.5 md:px-3 py-2 w-24 md:w-28 text-sm focus:outline-none uppercase font-mono">
-                                <button @click="teamManager.joinTeam()" class="bg-white/10 hover:bg-white/15 px-3 md:px-4 py-2 rounded-r text-sm font-bold border border-l-0 border-white/15">JOIN</button>
-                            </div>
-                            <div class="text-xs text-slate-500 flex items-center font-mono">OR</div>
-                            <div class="flex">
-                                <input type="text" x-model="teamManager.createInput" placeholder="Team Name" class="bg-dark border border-white/15 rounded-l px-2.5 md:px-3 py-2 w-28 md:w-32 text-sm focus:outline-none">
-                                <button @click="teamManager.createTeam()" class="bg-hotpink hover:bg-pink-600 text-white px-3 md:px-4 py-2 rounded-r text-sm font-bold shadow-glow-vip">CREATE</button>
-                            </div>
+                        <div class="audit-team-entry" :aria-busy="teamManager.isLoading">
+                            <form @submit.prevent="teamManager.joinTeam()">
+                                <label for="audit-team-code">Team code</label>
+                                <input id="audit-team-code" type="text" x-model="teamManager.joinInput" required autocapitalize="characters" spellcheck="false">
+                                <button type="submit" :disabled="teamManager.isLoading">Join team</button>
+                            </form>
+                            <form @submit.prevent="teamManager.createTeam()">
+                                <label for="audit-team-name">New team name</label>
+                                <input id="audit-team-name" type="text" x-model="teamManager.createInput" required>
+                                <button type="submit" :disabled="teamManager.isLoading">Create team</button>
+                            </form>
+                            <span x-show="teamManager.isLoading" role="status">Connecting to your team…</span>
                         </div>
                     </div>
 
@@ -3267,6 +3269,14 @@
                 </div>
 
                 <!-- Results -->
+                <div x-show="assessmentSubmitted && teamManager.submissionMessage" x-cloak
+                     class="mb-4 p-4 rounded-xl border border-white/10 bg-white/5">
+                    <p role="status" aria-live="polite" x-text="teamManager.submissionMessage"></p>
+                    <button type="button" x-show="teamManager.submission?.status === 'error'" @click="teamManager.saveSubmission()"
+                            class="mt-2 px-3 py-2 rounded border border-white/20 font-bold">Retry save</button>
+                    <button type="button" x-show="teamManager.submission?.status === 'refresh-error'" @click="teamManager.refreshSubmission()"
+                            class="mt-2 px-3 py-2 rounded border border-white/20 font-bold">Refresh dashboard</button>
+                </div>
                <div x-show="calculateScore.isSafetyVeto" class="mb-4 p-4 border border-risk bg-risk/10 rounded flex items-start gap-3 text-left max-w-lg mx-auto"><i class="fa-solid fa-ban text-risk mt-1"></i><div><h4 class="font-mono font-bold text-risk text-sm">SAFETY VETO APPLIED</h4><p class="text-xs text-slate-300 mt-1">Low Safety score. Agility is impossible in fear. Score capped at 40.</p></div></div>
                         <div x-show="calculateScore.isManualDrag" class="mb-6 p-4 border border-warn bg-warn/10 rounded flex items-start gap-3 text-left max-w-lg mx-auto"><i class="fa-solid fa-hand text-warn mt-1"></i><div><h4 class="font-mono font-bold text-warn text-sm">MANUAL DRAG PENALTY</h4><p class="text-xs text-slate-300 mt-1">Manual compliance reduces velocity. -20% final score reduction applied.</p></div></div>
 
