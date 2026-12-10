@@ -692,7 +692,7 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel, body.zen-mode .mascot-
   }
 
   function initScene(container) {
-    var W = container.clientWidth || 160;
+    var W = container.parentElement?.id === 'companion-assistant-slot' ? 36 : container.clientWidth || 160;
     var H = container.clientHeight || 200;
     var T = window.THREE;
 
@@ -826,7 +826,7 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel, body.zen-mode .mascot-
 
   function onResize() {
     if (!renderer || !floatEl) return;
-    var W = floatEl.clientWidth || 160;
+    var W = floatEl.parentElement?.id === 'companion-assistant-slot' ? 36 : floatEl.clientWidth || 160;
     var H = floatEl.clientHeight || 200;
     camera.aspect = W / H;
     camera.updateProjectionMatrix();
@@ -2429,13 +2429,21 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel, body.zen-mode .mascot-
 
   function createDOM() {
     // Floating 3D mascot container (always visible)
-    floatEl = document.createElement('div');
+    floatEl = document.createElement('button');
+    floatEl.type = 'button';
     floatEl.className = 'mascot-float';
-    floatEl.setAttribute('aria-label', 'Mascot assistant — click to chat');
+    floatEl.setAttribute('aria-label', 'Ask ElharonyClaw about the book');
     floatEl.setAttribute('title', 'Click to chat about The Bilingual Executive');
     floatEl.innerHTML = '<span class="mascot-float-label">ASK ELHARONYCLAW</span>';
     floatEl.addEventListener('click', onMascotClick);
-    document.body.appendChild(floatEl);
+    var compactLayout = window.matchMedia('(max-width: 1279px)');
+    var slot = document.getElementById('companion-assistant-slot');
+    function placeLauncher() {
+      (compactLayout.matches && slot ? slot : document.body).appendChild(floatEl);
+      onResize();
+    }
+    placeLauncher();
+    compactLayout.addEventListener('change', placeLauncher);
 
     // Chat panel (hidden until click)
     panel = document.createElement('div');
@@ -3696,6 +3704,7 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel, body.zen-mode .mascot-
   function initDragDrop() {
     if (!floatEl || A.isMobile) return;
     floatEl.addEventListener('pointerdown', function(e) {
+      if (floatEl.parentElement?.id === 'companion-assistant-slot') return;
       if (e.button !== 0) return;
       var rect = floatEl.getBoundingClientRect();
       interaction.drag.startX = e.clientX;

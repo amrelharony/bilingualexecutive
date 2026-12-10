@@ -84,7 +84,6 @@ document.addEventListener('alpine:init', () => {
 
         // --- ADVANCED PROMPT GENERATOR ---
         generateADRPrompt() {
-            Alpine.store('gamification').trackToolUse('adr', 'forge'); Alpine.store('gamification').trackPromptGenerated('forge');
             if (!this.winner) return "Complete the matrix first.";
 
             const critList = this.criteria.map(c => `- ${c.label} (Weight: ${c.weight})`).join("\n");

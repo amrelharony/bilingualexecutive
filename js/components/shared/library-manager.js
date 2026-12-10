@@ -77,7 +77,6 @@ document.addEventListener('alpine:init', () => {
             this.readBooks = saved.readBooks || [];
             this.knownTools = saved.knownTools || [];
             this.calculateScore();
-            try { Alpine.store('gamification')?.trackToolUse('library', 'academy'); } catch (_) {}
         },
 
         get filteredBooks() {

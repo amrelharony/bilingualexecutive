@@ -457,7 +457,7 @@ TONE: Expert but accessible. Use analogies. Be specific to banking, not generic.
                 if (ch.title.toLowerCase().includes(q) || ch.desc.toLowerCase().includes(q) || `chapter ${ch.id}`.includes(q)) return true;
                 const quiz = this.quizData[ch.id] || [];
                 return quiz.some(item => item.q.toLowerCase().includes(q) || item.opts.some(o => o.toLowerCase().includes(q)));
-            }).map(ch => ({ id: ch.id, title: ch.title, desc: ch.desc, status: ch.status }));
+            });
         },
 
         // ── Feature 8: Knowledge Graph ──────────────────────
