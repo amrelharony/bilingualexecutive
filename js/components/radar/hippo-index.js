@@ -96,7 +96,8 @@ document.addEventListener('alpine:init', () => {
             const analyzed = this.scenarios.map(s => {
                 let scenarioHippoPoints = 0;
                 let scenarioMaxPoints = 0;
-                const projectValue = Math.max(0, parseFloat(s.avgProjectValue) || 500);
+                const inputValue = parseFloat(s.avgProjectValue);
+                const projectValue = Math.max(0, Number.isFinite(inputValue) ? inputValue : 500);
 
                 // Main question: basis of decision (10 points)
                 const basisIsHippo = s.basis === 'senior';

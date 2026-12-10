@@ -45,24 +45,23 @@ document.addEventListener('alpine:init', () => {
                     const salary = 4500 + Math.round(Math.random() * 200);
                     balance += salary;
                     today.push({ day, type: 'income', desc: 'Salary +$' + salary, balance });
-                    this.fireRules('salary_lands', salary, balance, vaults, today, day);
-                    rulesFired += today.filter(e => e.firedRule).length;
+                    balance = this.fireRules('salary_lands', salary, balance, vaults, today, day);
                 }
                 if (Math.random() < 0.15) {
                     const invoice = 800 + Math.round(Math.random() * 1500);
                     balance += invoice;
                     today.push({ day, type: 'income', desc: 'Invoice +$' + invoice, balance });
-                    this.fireRules('invoice_paid', invoice, balance, vaults, today, day);
+                    balance = this.fireRules('invoice_paid', invoice, balance, vaults, today, day);
                 }
                 if (Math.random() < 0.08) {
                     const bill = 100 + Math.round(Math.random() * 600);
                     balance -= bill;
                     today.push({ day, type: 'expense', desc: 'Bill -$' + bill, balance });
-                    this.fireRules('bill_due', bill, balance, vaults, today, day);
+                    balance = this.fireRules('bill_due', bill, balance, vaults, today, day);
                 }
-                // Surplus check daily
-                if (balance > 1000) this.fireRules('surplus_above', balance, balance, vaults, today, day);
-                if (balance < 1500) this.fireRules('savings_below', balance, balance, vaults, today, day);
+                // Each rule supplies its own threshold against the available balance.
+                balance = this.fireRules('surplus_above', balance, balance, vaults, today, day);
+                balance = this.fireRules('savings_below', balance, balance, vaults, today, day);
 
                 events.push(...today);
                 rulesFired += today.filter(e => e.firedRule).length;
@@ -117,8 +116,8 @@ document.addEventListener('alpine:init', () => {
             this.rules.forEach(rule => {
                 let fires = false;
                 if (rule.when === triggerType) {
-                    if (rule.when === 'surplus_above' && balance < (rule.threshold || 0)) return;
-                    if (rule.when === 'savings_below' && balance > (rule.threshold || 99999)) return;
+                    if (rule.when === 'surplus_above' && balance <= (rule.threshold ?? 0)) return;
+                    if (rule.when === 'savings_below' && balance >= (rule.threshold ?? 0)) return;
                     fires = true;
                 }
                 if (!fires) return;
@@ -134,11 +133,12 @@ document.addEventListener('alpine:init', () => {
                 } else {
                     moveAmount = rule.amount;
                 }
-                if (moveAmount <= 0 || moveAmount > balance) return;
-
-                if (vaults[rule.target] !== undefined) vaults[rule.target] += moveAmount;
+                if (moveAmount <= 0 || moveAmount > balance || !Object.hasOwn(vaults, rule.target)) return;
+                balance -= moveAmount;
+                vaults[rule.target] += moveAmount;
                 todayEvents.push({ day, type: 'auto', desc: `Auto-moved $${moveAmount} to ${rule.target}`, firedRule: true });
             });
+            return balance;
         },
 
         reset() { this.gameOver = false; this.outcome = null; this.simulating = false; },

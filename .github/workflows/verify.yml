@@ -35,3 +35,6 @@ jobs:
 
       - name: Validate JSON config + SEO/a11y invariants
         run: node .github/scripts/validate.mjs
+
+      - name: Verify simulated transfers preserve funds
+        run: node scripts/test-aria-transfers.cjs

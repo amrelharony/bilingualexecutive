@@ -29,10 +29,12 @@ document.addEventListener('alpine:init', () => {
         runAnalysis() {
             const analyzed = this.projects.map(p => {
                 const months = Math.max(0, parseInt(p.monthsSinceValue) || 0);
-                const budget = Math.max(0, Math.min(100, parseInt(p.budgetConsumed) || 50));
+                const inputBudget = parseInt(p.budgetConsumed);
+                const budget = Math.max(0, Math.min(100, Number.isFinite(inputBudget) ? inputBudget : 50));
                 const budgetTotal = Math.max(1, parseInt(p.budgetTotal) || 400);
                 const ftCount = Math.max(1, parseInt(p.ftCount) || 3);
-                const timeRemaining = Math.max(0, parseInt(p.timeRemaining) || 6);
+                const inputMonths = parseInt(p.timeRemaining);
+                const timeRemaining = Math.max(0, Number.isFinite(inputMonths) ? inputMonths : 6);
                 const bizValid = p.businessCaseValid === 'yes' ? 1 : 0;
                 const sponsorActive = p.sponsorEngaged === 'yes' ? 1 : 0;
                 const morale = Math.max(1, Math.min(5, parseInt(p.morale) || 3));

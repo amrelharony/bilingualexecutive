@@ -3,6 +3,8 @@ document.addEventListener('alpine:init', () => {
         // Tool B — Recommended Reading & Tools (book lines 6559-6616)
         // Canonical 9 books in 3 themes + 8 tech-stack tools in 3 stacks (Delivery, Data, Collaboration).
         view: 'books',          // 'books' | 'stack'
+        libraryQuery: '',
+        showRemaining: false,
         themeFilter: 'all',     // 'all' | 'agile' | 'data' | 'leadership'
         stackFilter: 'all',     // 'all' | 'delivery' | 'data' | 'collab'
         literacyScore: 0,
@@ -73,9 +75,10 @@ document.addEventListener('alpine:init', () => {
         ],
 
         init() {
-            const saved = JSON.parse(localStorage.getItem('bilingual_library') || '{}');
-            this.readBooks = saved.readBooks || [];
-            this.knownTools = saved.knownTools || [];
+            let saved;
+            try { saved = JSON.parse(localStorage.getItem('bilingual_library')); } catch {}
+            this.readBooks = this.books.filter(item => Array.isArray(saved?.readBooks) && saved.readBooks.includes(item.id)).map(item => item.id);
+            this.knownTools = this.techStack.filter(item => Array.isArray(saved?.knownTools) && saved.knownTools.includes(item.id)).map(item => item.id);
             this.calculateScore();
         },
 
@@ -90,14 +93,38 @@ document.addEventListener('alpine:init', () => {
         },
 
         booksByTheme(theme) {
-            return this.books.filter(b => b.theme === theme);
+            const query = this.libraryQuery.trim().toLowerCase();
+            return this.books.filter(b => b.theme === theme &&
+                (!this.showRemaining || !this.readBooks.includes(b.id)) &&
+                [b.title, b.author, b.summary, b.themeLabel, b.chapters].some(text => text.toLowerCase().includes(query)));
         },
 
         toolsByStack(stack) {
-            return this.techStack.filter(t => t.stack === stack);
+            const query = this.libraryQuery.trim().toLowerCase();
+            return this.techStack.filter(t => t.stack === stack &&
+                (!this.showRemaining || !this.knownTools.includes(t.id)) &&
+                [t.name, t.analogy, t.desc, t.stackLabel].some(text => text.toLowerCase().includes(query)));
         },
 
-        toggleBook(id) {
+        get visibleCount() {
+            if (this.view === 'books') return ['agile', 'data', 'leadership'].reduce((n, id) => n + this.booksByTheme(id).length, 0);
+            return ['delivery', 'data', 'collab'].reduce((n, id) => n + this.toolsByStack(id).length, 0);
+        },
+
+        keepPlaceAfterMark(button) {
+            if (!this.showRemaining || !button) return;
+            const panel = button.closest('.study-tool');
+            const visibleButtons = () => [...panel.querySelectorAll('.study-mark')].filter(item => item.getClientRects().length);
+            const at = visibleButtons().indexOf(button);
+            this.$nextTick(() => {
+                if (button.getClientRects().length) return;
+                const next = visibleButtons();
+                (next[Math.min(at, next.length - 1)] || this.$refs.remainingFilter).focus();
+            });
+        },
+
+        toggleBook(id, button) {
+            this.keepPlaceAfterMark(button);
             if (this.readBooks.includes(id)) {
                 this.readBooks = this.readBooks.filter(b => b !== id);
             } else {
@@ -107,7 +134,8 @@ document.addEventListener('alpine:init', () => {
             this.save();
         },
 
-        toggleTool(id) {
+        toggleTool(id, button) {
+            this.keepPlaceAfterMark(button);
             if (this.knownTools.includes(id)) {
                 this.knownTools = this.knownTools.filter(t => t !== id);
             } else {

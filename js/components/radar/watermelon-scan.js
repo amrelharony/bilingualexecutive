@@ -34,7 +34,8 @@ document.addEventListener('alpine:init', () => {
                 const budgetVar = Math.max(0, parseFloat(p.budgetVariance) || 0);
                 const morale = Math.max(1, Math.min(5, parseInt(p.teamMorale) || 3));
                 const defects = Math.max(1, Math.min(5, parseInt(p.defectRate) || 2));
-                const budget = Math.max(0, parseFloat(p.budget) || 1000);
+                const inputBudget = parseFloat(p.budget);
+                const budget = Math.max(0, Number.isFinite(inputBudget) ? inputBudget : 1000);
 
                 // Reality sub-scores (0-100 each)
                 const scheduleScore = Math.max(0, 100 - (slip * 3.33));

@@ -54,7 +54,8 @@ document.addEventListener('alpine:init', () => {
                 const batchInterval = Math.max(0.01, parseFloat(df.batchIntervalHours) || 24);
                 const slaTarget = Math.max(0.01, parseFloat(df.slaTargetHours) || 12);
                 const migrationEffort = Math.max(1, Math.min(10, parseInt(df.migrationEffort) || 5));
-                const annualCost = Math.max(0, parseFloat(df.annualCost) || 100);
+                const inputCost = parseFloat(df.annualCost);
+                const annualCost = Math.max(0, Number.isFinite(inputCost) ? inputCost : 100);
 
                 // Latency risk: criticality x (batch_interval / sla_target)
                 const latencyRisk = Math.min(10, Math.round(criticality * (batchInterval / slaTarget) * 10) / 10);

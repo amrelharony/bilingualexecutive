@@ -20,14 +20,14 @@ document.addEventListener('alpine:init', () => {
             
             // 1. COSTS (Investment)
             const laborCost = i.duration_weeks * i.squad_cost_per_week;
-            const totalInvestment = laborCost + parseInt(i.software_cost, 10);
+            const totalInvestment = laborCost + Number(i.software_cost);
             
             // 2. RETURNS (Annualized Value)
-            const annualValue = parseInt(i.revenue_generated, 10) + parseInt(i.cost_avoided, 10);
+            const annualValue = Number(i.revenue_generated) + Number(i.cost_avoided);
             const netProfit1Year = annualValue - totalInvestment;
             
             // 3. ROI %
-            const roiPercent = totalInvestment === 0 ? 0 : Math.round(((annualValue - totalInvestment) / totalInvestment) * 100);
+            const roiPercent = totalInvestment === 0 ? null : Math.round(((annualValue - totalInvestment) / totalInvestment) * 100);
 
             // 4. Payback Period (Months)
             // (Investment / Monthly Value)
@@ -45,7 +45,9 @@ document.addEventListener('alpine:init', () => {
             let verdict = "MARGINAL";
             let color = "text-yellow-500";
             
-            if (roiPercent > 300 && typeof paybackMonths === 'number' && paybackMonths < 6) {
+            if (roiPercent === null) {
+                verdict = "NO UP-FRONT INVESTMENT";
+            } else if (roiPercent > 300 && typeof paybackMonths === 'number' && paybackMonths < 6) {
                 verdict = "NO BRAINER";
                 color = "text-green-400";
             } else if (roiPercent < 0) {
@@ -77,8 +79,8 @@ document.addEventListener('alpine:init', () => {
 ## THE INVESTMENT CASE (DATA)
 I am pitching a technology pilot ("${i.name}"). Here are the hard numbers:
 - **Total Ask (CapEx/OpEx):** $${r.totalInvestment.toLocaleString()}
-- **Projected 1-Year ROI:** ${r.roiPercent}%
-- **Payback Period:** ${r.paybackMonths} Months
+- **Projected 1-Year ROI:** ${r.roiPercent === null ? 'No initial investment; percentage undefined' : r.roiPercent + '%'}
+- **Payback Period:** ${typeof r.paybackMonths === 'number' ? r.paybackMonths + ' months' : 'No annual benefit'}
 - **Agile Velocity Gain:** ${r.speedFactor}x faster than legacy process.
 
 ## THE HIDDEN METRIC: COST OF DELAY

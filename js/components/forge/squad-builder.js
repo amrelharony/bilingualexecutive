@@ -1,6 +1,7 @@
 document.addEventListener('alpine:init', () => {
     Alpine.data('squadBuilderComponent', () => ({
         roster: [],
+        nextMemberId: 1,
         
         // The "Market" of Talent
         catalog: [
@@ -15,7 +16,7 @@ document.addEventListener('alpine:init', () => {
 
         addRole(role) {
             if (this.roster.length >= 12) return _toast("Squad limit reached. Split the team.", 'warning');
-            this.roster.push({ ...role, uid: Date.now() });
+            this.roster.push({ ...role, uid: this.nextMemberId++ });
         },
 
         removeRole(uid) {

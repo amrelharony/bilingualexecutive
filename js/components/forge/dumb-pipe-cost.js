@@ -8,6 +8,13 @@ document.addEventListener('alpine:init', () => {
             annualInfraCosts: 60000000,
             erosionRate: 8
         },
+        moneyScale: 1,
+        displayAmount(dollars) {
+            return dollars === '' ? '' : Number((dollars / this.moneyScale).toFixed(12));
+        },
+        readAmount(entry) {
+            return entry === '' ? '' : Number((Number(entry) * this.moneyScale).toFixed(6));
+        },
         _chart: null,
         result: null,
         loading: false,
@@ -191,7 +198,7 @@ DUMB PIPE SCENARIO:
 - Pipe Revenue (terminal): ${this.formatCurrency(r.dumbPipeState.totalRevenue)}
 - Revenue Loss: ${r.revenueLossPct}% (${this.formatCurrency(r.revenueLoss)})
 - Pipe Margin: ${r.dumbPipeState.marginPct}%
-- Months to Negative Margin: ${r.months_to_negative !== null ? r.months_to_negative + ' months (' + r.yearsToNegative + ' years)' : 'Never (margin stays positive)'}
+- Months to Negative Margin: ${r.months_to_negative !== null ? r.months_to_negative + ' months (' + r.yearsToNegative + ' years)' : 'Beyond the 120-month projection'}
 - Severity: ${r.severity}
 - Erosion Rate: ${this.inputs.erosionRate}% annually
 

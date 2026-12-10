@@ -193,3 +193,70 @@
     .forge-tool .forge-results .grid-cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .forge-tool .forge-inputs .flex:has(> label):has(> input[type="text"]) { flex-wrap: wrap; }
 }
+
+.forge-field-guide, .forge-review-changes, .forge-field-error, .forge-form-note, .forge-outcome-sentence {
+    color: var(--shell-ink);
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+}
+.forge-field-guide { display: none; }
+.forge-field-error, .forge-review-changes, .forge-outcome-sentence {
+    padding: .65rem .8rem;
+    margin-block: .55rem;
+    border-inline-start: 3px solid var(--shell-accent);
+    background: var(--shell-selected);
+    font-size: .94rem;
+}
+.forge-field-error { border-inline-start-color: #ba692a; }
+.forge-tool [aria-invalid="true"] { outline: 2px solid #ba692a; outline-offset: 1px; }
+.forge-review-changes button, .forge-reading-action {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--shell-accent);
+    text-decoration: underline;
+    text-underline-offset: .18em;
+    font-size: .92rem;
+    font-weight: 650;
+}
+.forge-form-note, .shop-example p { margin-block: .45rem .7rem; color: var(--shell-muted); font-size: .9rem; line-height: 1.5; }
+@media (max-width: 699px) {
+    .forge-field-guide {
+        display: grid;
+        gap: .35rem;
+        margin-block-end: .75rem;
+        padding: .3rem 0 .55rem .7rem;
+        border-inline-start: 2px solid var(--shell-accent);
+        font: 450 .92rem/1.5 system-ui, sans-serif;
+    }
+    .forge-field-guide p { margin: 0; }
+    .forge-field-guide select { width: 100%; background: var(--shell-fill); color: var(--shell-ink); border: 1px solid var(--shell-line); border-radius: .5rem; padding: .3rem .5rem; }
+    .forge-field-guide[hidden], .forge-field-guide select[hidden], .forge-review-changes[hidden], .forge-field-error[hidden] { display: none; }
+    .forge-tool :is(h3,h4,div)[tabindex="-1"] { scroll-margin-top: 4.2rem; }
+    .forge-tool button:disabled { cursor: default; }
+}
+.forge-money-scale {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem .8rem;
+    font-weight: 600;
+    color: var(--shell-ink);
+}
+.forge-money-scale select {
+    min-height: 44px;
+    max-width: 100%;
+    border: 1px solid var(--shell-line);
+    border-radius: .5rem;
+    background: var(--shell-fill);
+    color: var(--shell-ink);
+    padding: .35rem .6rem;
+    font-size: 1rem;
+}
+@media (max-width: 430px) {
+    .forge-results .grid.grid-cols-2:has(> div .flex.justify-between) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    [x-data="dumbPipeCostComponent"] .forge-results .flex.justify-between { gap: .7rem; }
+    [x-data="dumbPipeCostComponent"] .forge-results .flex.justify-between > :last-child { text-align: end; }
+}

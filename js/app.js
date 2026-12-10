@@ -2927,7 +2927,7 @@ tools: {
     ],
     academy: [
         // Ordered by daily learning flow (book Toolkit pattern: fluency → translation → board)
-        { id: 'feed', label: 'Daily Insight', desc: 'AI-generated micro-lessons.', icon: 'fa-solid fa-lightbulb', color: 'text-yellow-400' },
+        { id: 'feed', label: 'Daily Insight', desc: 'Learn a banking term and check your understanding with a daily question.', icon: 'fa-solid fa-lightbulb', color: 'text-yellow-400' },
         { id: 'glossary', label: 'Glossary', desc: 'Tech terms explained simply.', icon: 'fa-solid fa-book', color: 'text-slate-400' },
         { id: 'translator', label: 'Translator', desc: 'Decode jargon into business value.', icon: 'fa-solid fa-language', color: 'text-blue-300' },
         { id: 'board', label: 'Board Guide', desc: 'Navigate executive stakeholders.', icon: 'fa-solid fa-chess-king', color: 'text-yellow-400' },
@@ -2986,7 +2986,7 @@ tools: {
         { id: 'charter', label: 'Charter Builder', desc: 'Create Lighthouse pilot charters.', icon: 'fa-solid fa-scroll', color: 'text-amber-400' },
         { id: 'roadmap12', label: '12-Week Plan', desc: 'Generate phased transformation roadmap.', icon: 'fa-solid fa-map', color: 'text-blue-400' },
         { id: 'lighthouse', label: 'Lighthouse', desc: 'Checklist for pilot success.', icon: 'fa-solid fa-lightbulb', color: 'text-yellow-400' },
-        { id: 'roi', label: 'Pilot ROI', desc: 'Calculate NPV & Cost of Delay.', icon: 'fa-solid fa-calculator', color: 'text-green-500' },
+        { id: 'roi', label: 'Pilot ROI', desc: 'Estimate first-year return, payback and the cost of delay.', icon: 'fa-solid fa-calculator', color: 'text-green-500' },
         { id: 'flow', label: 'Flow Efficiency', desc: 'Measure hidden waste in processes.', icon: 'fa-solid fa-water', color: 'text-blue-400' },
         { id: 'franchise', label: 'Franchise Scaler', desc: 'Calculate pilot-to-enterprise scaling.', icon: 'fa-solid fa-sitemap', color: 'text-indigo-400' },
         { id: 'scaleroadmap', label: 'Scale Roadmap', desc: 'Lighthouse → Colony → Tribe → Enterprise scaling plan. Stage-gates, durations, risks per appetite.', icon: 'fa-solid fa-chart-gantt', color: 'text-indigo-400' },
@@ -3093,7 +3093,7 @@ tools: {
             { id: 'roleplay', label: 'Negotiation Dojo', desc: 'Spar against skeptical stakeholders.', icon: 'fa-solid fa-user-tie', color: 'text-orange-400' },                       // Ch.8
             { id: 'simulator', label: 'Case Simulator', desc: '90-Day Turnaround Simulation.', icon: 'fa-solid fa-chess-knight', color: 'text-primary' },                              // Ch.9
             { id: 'future', label: 'Future Bank 2030', desc: 'Simulate your strategy to 2030.', icon: 'fa-solid fa-forward', color: 'text-purple-400', vip: false },                  // Ch.10
-            { id: 'feed', label: 'Daily Wisdom', desc: 'AI-generated micro-lessons to build tech fluency.', icon: 'fa-solid fa-mug-hot', color: 'text-yellow-400', vip: false },        // Academy
+            { id: 'feed', label: 'Daily Insight', desc: 'A daily banking example, question and explanation.', icon: 'fa-solid fa-mug-hot', color: 'text-yellow-400', vip: false },        // Academy
 
 
 
@@ -3107,7 +3107,7 @@ tools: {
             { id: 'ticker', label: 'Meeting Tax', desc: 'Calculate the real-time cash burn of your meetings.', icon: 'fa-solid fa-money-bill-wave', color: 'text-green-500', vip: false }, // Ch.4
             { id: 'capex', label: 'CapEx Classifier', desc: 'Audit agile tickets against IAS 38 Accounting Standards.', icon: 'fa-solid fa-scale-balanced', color: 'text-green-400', vip: false }, // Ch.5/6
             { id: 'vendor', label: 'Vendor Negotiator', desc: 'Shift contracts from "Time & Materials" to "Shared Outcomes".', icon: 'fa-solid fa-file-signature', color: 'text-yellow-400', vip: false }, // Ch.6
-            { id: 'roi', label: 'Lighthouse ROI', desc: 'Calculate NPV & Cost of Delay.', icon: 'fa-solid fa-chart-pie', color: 'text-green-400', vip: false },                         // Ch.7
+            { id: 'roi', label: 'Lighthouse ROI', desc: 'Estimate first-year return, payback and the cost of delay.', icon: 'fa-solid fa-chart-pie', color: 'text-green-400', vip: false },                         // Ch.7
             { id: 'flow', label: 'Value Stream Calc', desc: 'Measure the hidden waste (Wait Time) in your processes.', icon: 'fa-solid fa-stopwatch', color: 'text-blue-400', vip: false }, // Ch.7
             { id: 'adr', label: 'ADR Builder', desc: 'Create weighted decision matrices and generate Architecture Decision Records.', icon: 'fa-solid fa-scale-unbalanced-flip', color: 'text-indigo-300', vip: false }, // Ch.7
             { id: 'kpi', label: 'Outcome Gen', desc: 'Turn Project Outputs into Business Outcomes.', icon: 'fa-solid fa-wand-magic-sparkles', color: 'text-green-400' },                // Ch.7
@@ -4483,7 +4483,7 @@ TONE: Visionary, urgent, but grounded in banking reality.`;
         ],
         
         get filteredDictionary() { 
-            const q = this.searchQuery.toLowerCase(); 
+            const q = this.searchQuery.trim().toLowerCase();
             return this.dictionary.filter(i => i.banker.toLowerCase().includes(q) || i.tech.toLowerCase().includes(q) || i.translation.toLowerCase().includes(q)); 
         },
 
@@ -4721,9 +4721,9 @@ TONE: Objective, high-standards, focused on resource efficiency.`;
         ],
 
         get filteredGlossary() {
-            const q = (this.glossarySearch || '').toLowerCase();
+            const q = (this.glossarySearch || '').trim().toLowerCase();
             return !q ? this.glossaryData : this.glossaryData.filter(i =>
-                i.term.toLowerCase().includes(q) || i.def.toLowerCase().includes(q)
+                [i.term, i.def, i.ref].some(value => (value || '').toLowerCase().includes(q))
             );
         },
 

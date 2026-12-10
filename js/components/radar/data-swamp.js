@@ -35,7 +35,8 @@ document.addEventListener('alpine:init', () => {
 
         runAnalysis() {
             const teamSize = Math.max(1, parseInt(this.teamSize) || 25);
-            const hoursWasted = Math.max(0, parseFloat(this.hoursWasted) || 8);
+            const inputHours = parseFloat(this.hoursWasted);
+            const hoursWasted = Math.max(0, Number.isFinite(inputHours) ? inputHours : 8);
             const hourlyRate = Math.max(10, parseFloat(this.hourlyRate) || 75);
 
             // Score and apply cross-penalty: if Lineage < 3, all other dimensions get 0.8 multiplier

@@ -1,4 +1,6 @@
 [
+  "js/components/shared/learning-copy.js",
+  "js/components/shared/precise-value.js",
   "js/components/shared/tool-finder.js",
   "js/components/radar/mobile-workflow.js",
   "js/components/radar/case-study.js",
@@ -7,6 +9,7 @@
   "js/components/radar/war-games.js",
   "js/components/radar/team-manager.js",
   "js/components/radar/talent-manager.js",
+  "js/components/forge/field-guides.js",
   "js/components/forge/mobile-workbench.js",
   "js/components/forge/kpi-designer.js",
   "js/components/forge/squad-builder.js",
@@ -19,6 +22,7 @@
   "js/components/forge/adr-builder.js",
   "js/components/forge/meeting-ticker.js",
   "js/components/forge/translator.js",
+  "js/components/sims/decision-review.js",
   "js/components/sims/sim-stage.js",
   "js/components/sims/future-bank.js",
   "js/components/sims/conway-sim.js",
