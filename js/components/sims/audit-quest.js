@@ -232,7 +232,9 @@ document.addEventListener('alpine:init', () => {
 
             this.gameOver = true;
             if (window.StorageHelpers) {
-                const stats = window.StorageHelpers.load('audit_quest_stats') || { gamesPlayed: 0, wins: 0, archetypes: {}, bestComposite: 0, auditorsFaced: {} };
+                const previous = window.StorageHelpers.loadLatest('audit_quest_stats');
+                const stats = { gamesPlayed: 0, wins: 0, archetypes: {}, bestComposite: 0, auditorsFaced: {} };
+                if (previous && typeof previous === 'object' && !Array.isArray(previous)) Object.assign(stats, previous);
                 stats.gamesPlayed++;
                 if (won) stats.wins++;
                 stats.archetypes[this.outcome.archetype] = (stats.archetypes[this.outcome.archetype] || 0) + 1;

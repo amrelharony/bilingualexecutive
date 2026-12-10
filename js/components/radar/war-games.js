@@ -96,7 +96,7 @@ document.addEventListener('alpine:init', () => {
             }
 
             // 4. Handle End States
-            if (['shutdown', 'end', 'crash', 'stagnation'].includes(option.next)) {
+            if (['victory', 'shutdown', 'end', 'crash', 'stagnation'].includes(option.next)) {
                 // Map node ID to result type
                 let res = 'victory';
                 if (option.next === 'crash' || option.next === 'shutdown') res = 'regulatory_shutdown';

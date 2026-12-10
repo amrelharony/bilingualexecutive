@@ -214,7 +214,9 @@ document.addEventListener('alpine:init', () => {
 
         _saveStats(won) {
             if (window.StorageHelpers) {
-                const stats = window.StorageHelpers.load('swamp_escape_stats') || { gamesPlayed: 0, wins: 0, endings: {}, bestDQ: 0 };
+                const previous = window.StorageHelpers.loadLatest('swamp_escape_stats');
+                const stats = { gamesPlayed: 0, wins: 0, endings: {}, bestDQ: 0 };
+                if (previous && typeof previous === 'object' && !Array.isArray(previous)) Object.assign(stats, previous);
                 stats.gamesPlayed++;
                 if (won) stats.wins++;
                 const ending = this.outcome?.ending || 'Unknown';

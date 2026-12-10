@@ -1,0 +1,137 @@
+/* Spreadsheet-style editors retain their original column spans on desktop. */
+.radar-tool :is(.radar-name-field, .radar-row-field) { display: contents; }
+.radar-tool :is(.radar-name-field, .radar-row-field) > span {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.radar-tool :is(.radar-event-picker, .radar-section-picker, .radar-next-section, .radar-report-nav, .radar-stat-detail) { display: none; }
+
+@media (max-width: 699px) {
+    .radar-tool {
+        --radar-touch-size: 44px;
+        overflow-wrap: anywhere;
+    }
+    .radar-tool :where(.grid, .flex) > :where(div, label, p, span, select, input, textarea, button) { min-width: 0; }
+    .radar-tool :is([class~="text-[9px]"], [class~="text-[10px]"], [class~="text-[11px]"]) {
+        font-size: .8rem;
+        line-height: 1.4;
+    }
+    .radar-tool :where(p, label, li, button).text-xs,
+    .radar-tool :where(.text-xs) > :is(p, label, li) { font-size: .875rem; line-height: 1.5; }
+    .radar-tool :where(.grid-cols-3, .grid-cols-4, .grid-cols-5) {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.3rem), 1fr));
+    }
+    .radar-tool .grid-cols-5:has(> button) { grid-template-columns: 1fr; gap: .35rem; }
+    .radar-tool .grid-cols-5 > button { text-align: start; padding: .55rem .75rem; }
+    .radar-tool :where(.border.rounded-xl, .border.rounded-2xl).p-5,
+    .radar-tool :where(.border.rounded-xl, .border.rounded-2xl).p-6 { padding: clamp(.75rem, 3.8vw, 1.15rem); }
+    .radar-tool :is(input:not([type]), input[type="text"], input[type="number"], select, textarea) {
+        max-width: 100%;
+        font-size: 1rem;
+        min-height: var(--radar-touch-size);
+    }
+    .radar-tool input[type="range"] {
+        min-width: 0;
+        min-height: var(--radar-touch-size);
+        max-width: 100%;
+        cursor: pointer;
+    }
+    /* Older questionnaires set an explicit height on the track. Keep that track
+       slim inside the larger hit area, even on sliders with appearance: none. */
+    .radar-tool input[type="range"].appearance-none {
+        appearance: auto;
+        background: transparent !important;
+        accent-color: var(--shell-accent);
+    }
+    .radar-tool label:has(> input:is([type="checkbox"], [type="radio"])) {
+        min-height: var(--radar-touch-size);
+        align-items: center;
+        gap: .55rem;
+        padding-block: .4rem;
+    }
+    .radar-tool label > input:is([type="checkbox"], [type="radio"]) { width: 18px; height: 18px; flex: none; }
+    .radar-tool [aria-pressed="true"] { box-shadow: inset 0 0 0 2px currentColor; }
+    .radar-tool button[aria-pressed], .radar-tool button[aria-label="Refresh visitor statistics"] { min-width: var(--radar-touch-size); }
+    .radar-tool[x-data="repairKitComponent"] .justify-between:has(> .whitespace-nowrap) {
+        flex-wrap: wrap; column-gap: .6rem; row-gap: .35rem;
+    }
+    .radar-tool button:where([aria-label^="Remove"], [aria-label^="Add"], [aria-label^="Close"], [aria-label="Leave team"]) {
+        min-width: var(--radar-touch-size);
+        min-height: var(--radar-touch-size);
+    }
+    .radar-tool button[class~="group-hover:opacity-100"] { opacity: 1; }
+    .radar-tool .group:has(> button.absolute[aria-label^="Remove"]) {
+        display: flex; flex-direction: column;
+    }
+    .radar-tool .group > button.absolute[aria-label^="Remove"] {
+        position: static; order: 1; align-self: flex-end; margin-top: .35rem;
+    }
+    .radar-tool button[aria-label^="Remove"]:is(.absolute, [class~="group-hover:opacity-100"])::after {
+        content: "Remove"; margin-inline-start: .35rem;
+    }
+    .radar-tool [data-radar-inputs], .radar-tool .radar-report-nav > h3 { scroll-margin-top: .75rem; }
+    .radar-tool .radar-report-nav:not([hidden]) {
+        display: flex; align-items: center; justify-content: space-between; gap: .7rem;
+        border-bottom: 1px solid var(--shell-line); padding-bottom: .4rem;
+    }
+    .radar-report-nav h3 { font: 600 1.28rem/1.2 Georgia, serif; color: var(--shell-ink); }
+    .radar-report-nav button, .radar-tool .radar-next-section {
+        border: 1px solid var(--shell-line); border-radius: .6rem;
+        color: var(--shell-accent); background: var(--shell-fill); padding: .5rem .85rem; font-weight: 600;
+    }
+    .radar-tool [x-radar-results] { min-height: 0; }
+    .radar-tool [x-radar-results] > [x-show^="!"].absolute { position: relative; min-height: 5rem; }
+    .radar-tool [x-radar-results] > [x-show^="!"].py-20 { padding-block: 1rem; }
+    .radar-tool [x-radar-results] :is(canvas, pre) { max-width: 100%; }
+    .radar-tool pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .radar-tool :is(.radar-event-picker, .radar-section-picker) {
+        display: grid; gap: .3rem; font-size: .9rem; font-weight: 650; color: var(--shell-ink);
+    }
+    .radar-tool :is(.radar-event-picker, .radar-section-picker) select {
+        color: var(--shell-ink); background: var(--shell-fill); border: 1px solid var(--shell-line);
+        border-radius: .55rem; padding-inline: .55rem; width: 100%; text-transform: capitalize;
+    }
+    .radar-tool .radar-section:not([data-visible]) { display: none; }
+    .radar-tool .radar-next-section { display: inline-flex; align-items: center; justify-content: center; }
+    .radar-tool .flex:has(> .radar-next-section) { flex-wrap: wrap; }
+    .radar-tool .radar-event-matrix, .radar-event-matrix tbody, .radar-event-matrix tr { display: block; }
+    .radar-event-matrix thead, .radar-event-matrix tr:not([data-active]), .radar-event-matrix tr > td:first-child { display: none; }
+    .radar-event-matrix td[data-silo] {
+        display: grid; grid-template-columns: minmax(0, 1fr) minmax(5rem, 34%); align-items: center;
+        gap: .65rem; border-bottom: 1px solid var(--shell-line); padding-block: .3rem;
+    }
+    .radar-event-matrix td[data-silo]::before { content: attr(data-silo); text-transform: capitalize; font-size: .9rem; }
+    .radar-tool .radar-editor-head { display: none; }
+    .radar-tool .radar-editor-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem;
+        padding-block: .9rem; border-top: 1px solid var(--shell-line); align-items: end;
+    }
+    .radar-tool .radar-editor-row > * { grid-column: auto; }
+    .radar-tool .radar-editor-row > .radar-name-field { grid-column: 1 / -1; }
+    .radar-tool :is(.radar-name-field, .radar-row-field) { display: grid; gap: .25rem; grid-template-columns: minmax(0,1fr); }
+    .radar-tool :is(.radar-name-field, .radar-row-field) > :is(input, select) { width: 100%; grid-column: 1; }
+    .radar-tool :is(.radar-name-field, .radar-row-field) > span {
+        position: static; width: auto; height: auto; clip-path: none; white-space: normal;
+        font-size: .85rem; line-height: 1.25; color: var(--shell-muted);
+    }
+    .radar-tool .radar-stat-detail {
+        display: flex; flex-wrap: wrap; align-items: end; gap: .5rem .8rem;
+        margin-bottom: .65rem; font-size: .85rem; color: var(--shell-ink);
+    }
+    .radar-stat-detail label { display: grid; gap: .25rem; }
+    .radar-stat-detail select {
+        border-radius: .5rem; border: 1px solid var(--shell-line);
+        background: var(--shell-fill); color: var(--shell-ink); padding: .3rem .5rem;
+    }
+    .radar-stat-detail output { padding-block: .65rem; }
+    .radar-tool .radar-editor-row > button { justify-self: start; padding: 0 .45rem; }
+    .radar-tool .radar-editor-row > button::after { content: "Remove"; margin-inline-start: .35rem; }
+    .radar-tool [role="dialog"][x-show="$data.isCheckinOpen"] {
+        align-items: flex-start; overflow-y: auto; padding-block: .75rem; top: var(--tool-header-height);
+    }
+    .radar-tool [role="dialog"][x-show="$data.isCheckinOpen"] > div { margin-block: auto; }
+}
+
+@media (max-width: 359px) {
+    .radar-tool .grid-cols-2:has(> div > :is(input:not([type="range"]), select)) { grid-template-columns: 1fr; }
+    .radar-tool .flex:has(> h3):has(> .flex > button) { flex-wrap: wrap; gap: .5rem; }
+}

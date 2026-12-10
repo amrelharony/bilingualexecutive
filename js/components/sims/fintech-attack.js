@@ -184,7 +184,9 @@ document.addEventListener('alpine:init', () => {
 
             // StorageHelpers: save game stats
             if (window.StorageHelpers) {
-                const stats = window.StorageHelpers.load('fintech_attack_stats') || { gamesPlayed: 0, wins: 0, archetypes: {}, bestShare: 0 };
+                const previous = window.StorageHelpers.loadLatest('fintech_attack_stats');
+                const stats = { gamesPlayed: 0, wins: 0, archetypes: {}, bestShare: 0 };
+                if (previous && typeof previous === 'object' && !Array.isArray(previous)) Object.assign(stats, previous);
                 stats.gamesPlayed++;
                 if (won) stats.wins++;
                 stats.archetypes[archetype] = (stats.archetypes[archetype] || 0) + 1;

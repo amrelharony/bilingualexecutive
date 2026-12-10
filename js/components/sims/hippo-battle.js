@@ -175,7 +175,9 @@ document.addEventListener('alpine:init', () => {
 
         _saveStats(won) {
             if (window.StorageHelpers) {
-                const stats = window.StorageHelpers.load('hippo_battle_stats') || { gamesPlayed: 0, wins: 0, archetypes: {}, strategyUse: {} };
+                const previous = window.StorageHelpers.loadLatest('hippo_battle_stats');
+                const stats = { gamesPlayed: 0, wins: 0, archetypes: {}, strategyUse: {} };
+                if (previous && typeof previous === 'object' && !Array.isArray(previous)) Object.assign(stats, previous);
                 stats.gamesPlayed++;
                 if (won) stats.wins++;
                 const arch = this.outcome?.archetype || 'Unknown';

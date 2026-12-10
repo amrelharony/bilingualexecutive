@@ -158,6 +158,11 @@
     window.StorageHelpers = {
         save: saveToolResult,
         load: loadToolHistory,
+        loadLatest: function (toolId) {
+            var history = loadToolHistory(toolId);
+            var latest = history[history.length - 1];
+            return latest && latest.data != null ? latest.data : null;
+        },
         getTrend: getTrend,
         trendArrow: trendArrow,
         trendColor: trendColor,

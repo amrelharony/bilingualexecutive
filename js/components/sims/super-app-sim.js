@@ -205,7 +205,9 @@ document.addEventListener('alpine:init', () => {
             this.outcome = { archetype, archetypeDesc, won, totalRevenue, servicesCount: this.services.length, pointsSpent: 100 - this.platformPoints, pointsRemaining: this.platformPoints, lockInEco };
 
             if (window.StorageHelpers) {
-                const stats = window.StorageHelpers.load('super_app_stats') || { gamesPlayed: 0, wins: 0, archetypes: {}, bestRetention: 0 };
+                const previous = window.StorageHelpers.loadLatest('super_app_stats');
+                const stats = { gamesPlayed: 0, wins: 0, archetypes: {}, bestRetention: 0 };
+                if (previous && typeof previous === 'object' && !Array.isArray(previous)) Object.assign(stats, previous);
                 stats.gamesPlayed++;
                 if (won) stats.wins++;
                 stats.archetypes[archetype] = (stats.archetypes[archetype] || 0) + 1;

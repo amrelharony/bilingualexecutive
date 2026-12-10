@@ -1,6 +1,7 @@
 document.addEventListener('alpine:init', () => {
     Alpine.data('meetingBingoComponent', () => ({
         active: false,
+        mobileRow: 1,
         board: [], // The 5x5 grid
         history: [], // Log of clicked items
         metrics: { score: 0, toxicity: 0, status: "LISTENING" },
@@ -25,24 +26,20 @@ document.addEventListener('alpine:init', () => {
             const pos = [...this.library.positive].map(v => ({v, k: Math.random()})).sort((a,b) => a.k - b.k).map(x => x.v);
             const neg = [...this.library.negative].map(v => ({v, k: Math.random()})).sort((a,b) => a.k - b.k).map(x => x.v);
 
-            // 2. Build 5x5 Grid (Mix of Good and Bad)
-            // We want a mix to test the meeting's soul.
-            let deck = [
-                ...pos.slice(0, 13),
-                ...neg.slice(0, 12)
-            ].map(v => ({v, k: Math.random()})).sort((a,b) => a.k - b.k).map(x => x.v);
-
-            // 3. Create Board Objects
-            this.board = deck.map((text, i) => ({
-                id: i,
-                text: text,
-                type: this.library.positive.includes(text) ? 'good' : 'bad',
-                selected: false
+            // The twelve positive and twelve negative behaviors surround a free center.
+            const deck = [...pos.slice(0, 12), ...neg.slice(0, 12)]
+                .map(text => ({ text, key: Math.random() }))
+                .sort((a, b) => a.key - b.key)
+                .map(entry => entry.text);
+            deck.splice(12, 0, "BILINGUAL MINDSET");
+            this.board = deck.map((text, index) => ({
+                id: index,
+                text,
+                type: index === 12 ? 'neutral' : this.library.positive.includes(text) ? 'good' : 'bad',
+                selected: index === 12
             }));
 
-            // 4. Set Free Space (Center)
-            this.board[12] = { id: 12, text: "BILINGUAL MINDSET", type: 'neutral', selected: true };
-
+            this.mobileRow = 1;
             this.metrics = { score: 0, toxicity: 0, status: "IN SESSION" };
             this.history = [];
             this.active = true;

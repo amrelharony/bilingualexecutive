@@ -1,0 +1,119 @@
+/* Compact introductions, decisions and result screens share the host's reading palette. */
+.sim-route-picker, .sim-bingo-rows, .sim-bingo-column, .sim-rule-label { display: none; }
+.sim-rule-field { display: contents; }
+
+@media (max-width: 699px) {
+    .tool-flow-frame > .sim-workspace {
+        padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+        padding-top: 16px;
+    }
+    .sim-workspace { min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+    .sim-workspace .sim-briefing {
+        width: 100%; min-height: 0; align-items: flex-start; padding: clamp(16px, 5vw, 26px) !important;
+        text-align: start; border: 1px solid var(--shell-line); border-radius: 16px;
+        background-color: var(--shell-fill);
+    }
+    .sim-workspace [class~="min-h-[70vh]"]:has(> .sim-briefing) { min-height: 0; }
+    .sim-briefing > :is(h2,h3) {
+        margin: 10px 0; font: 600 clamp(1.5rem, 5vw, 1.9rem)/1.17 Georgia, serif; letter-spacing: -.025em;
+    }
+    .sim-briefing > :is(.text-6xl, .text-5xl, [style*="font-size:4rem"]) {
+        margin: 0 0 8px; font-size: 2rem !important; line-height: 1.1;
+    }
+    .sim-briefing > .rounded-full:not(button) {
+        width: 52px; height: 52px; margin: 0 0 12px; padding: 8px; box-shadow: none;
+    }
+    .sim-briefing > .rounded-full > i { font-size: 1.5rem; }
+    .sim-briefing > p, .sim-outcome > p { font-size: .95rem; line-height: 1.55; }
+    .sim-briefing > .grid.grid-cols-3 { grid-template-columns: 1fr; gap: 5px; width: 100%; }
+    .sim-briefing > .grid.grid-cols-3 > div { padding: 6px 9px; }
+    .sim-briefing > .grid.grid-cols-3 > div > :first-child { display: inline; margin-inline-end: 6px; }
+    .sim-briefing > .grid.grid-cols-3 > div > :last-child { display: inline; }
+    .sim-briefing > button {
+        width: 100%; min-height: 46px; padding: 10px 12px; line-height: 1.35;
+        border-radius: 10px; letter-spacing: normal;
+    }
+    .sim-briefing > .w-64 { width: 100%; }
+    .sim-workspace :where(button, label, input, select, textarea, .flex > *, .grid > *) { min-width: 0; max-width: 100%; }
+    .sim-workspace button { min-height: 44px; white-space: normal; touch-action: manipulation; }
+    .sim-workspace .text-left:is(button) { line-height: 1.45; }
+    .sim-workspace .text-left:is(button) > .flex:has(> span:nth-child(3)) { flex-wrap: wrap; gap: 4px 12px; }
+    .sim-workspace :is(.grid-cols-4, .grid-cols-6) { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .sim-workspace :is([class~="text-[8px]"], [class~="text-[9px]"], [class~="text-[10px]"], [class~="text-[11px]"]) {
+        font-size: .78rem; line-height: 1.4; letter-spacing: normal;
+    }
+    .sim-workspace :is(.text-slate-500, .text-slate-600, .text-gray-500, [class~="text-white/30"], [class~="text-white/40"], [class~="text-white/50"], [class~="text-white/60"]) { color: var(--shell-muted); }
+    .sim-workspace .sim-telemetry {
+        position: static; margin-inline: 0; border: 1px solid var(--shell-line);
+        border-radius: 12px; padding: 10px; background-color: var(--shell-fill);
+    }
+    .sim-workspace .sim-metric-grid {
+        display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,5.1rem),1fr)); gap: 8px 6px;
+    }
+    .sim-workspace .sim-metric-grid > div { margin: 0; padding: 0; border: 0; min-width: 0; }
+    .sim-workspace .sim-metric-grid > div > :first-child { font-size: .75rem; line-height: 1.25; }
+    .sim-workspace .sim-outcome { padding-top: 0 !important; }
+    .sim-workspace .sim-outcome > .flex:has(> button) { flex-wrap: wrap; gap: 8px; }
+    .sim-workspace .sim-outcome > .flex > button { flex: 1 1 12rem; }
+    .sim-workspace :is(input[type="text"], input[type="number"], select, textarea) { min-height: 44px; font-size: 1rem; }
+    .sim-workspace input[type="range"] {
+        flex-shrink: 1; height: 44px; min-height: 44px; min-width: 0; appearance: auto; background: transparent;
+    }
+    .sim-workspace .w-24:has(> [class*="transition-all"]) { max-width: 100%; }
+    .sim-workspace .sim-reg-results { min-height: 145px; }
+    .sim-workspace .sim-team-matrix { min-height: 0; padding: 15px; }
+    .sim-team-matrix > p { position: static; }
+    .sim-team-matrix > .grid { grid-template-columns: 1fr; margin-top: 12px; gap: 8px; }
+    .sim-team-matrix .group { padding-top: 12px; }
+    .sim-team-matrix .group > .flex { min-height: 40px; padding-right: 40px; }
+    .sim-team-matrix .group .truncate { white-space: normal; }
+    .sim-team-matrix .sim-remove-team {
+        top: 5px; right: 5px; width: 44px; height: 44px; opacity: 1; border-radius: 9px;
+        color: var(--shell-ink); background: var(--shell-bg); border: 1px solid var(--shell-line);
+    }
+    .sim-team-matrix + .grid { grid-template-columns: 1fr; gap: 6px; }
+    .sim-team-matrix + .grid > div { display: grid; grid-template-columns: 1fr auto; align-items: baseline; text-align: start; padding: 9px 12px; }
+    .sim-team-matrix + .grid > div > :last-child { grid-column: 1 / -1; }
+    .sim-workspace [class~="group-hover:opacity-100"]:is(button, [class*="font-mono"]) { opacity: 1; }
+    .sim-crisis-open > :not(.sim-crisis) { display: none; }
+    .sim-crisis-open > .sim-crisis { position: relative; padding: 0; }
+    .sim-crisis > .absolute { display: none; }
+    .sim-crisis > .relative { padding: 16px; }
+    .sim-workspace .sim-briefing-options { gap: 10px; }
+    .sim-briefing-options > button { padding: 14px; text-align: start; }
+    .sim-briefing-options > button .rounded-full { float: inline-start; width: 44px; height: 44px; margin: 0 12px 6px 0; }
+    .sim-briefing-options > button .rounded-full > i { font-size: 1.3rem; }
+    .sim-bingo-rows { display: block; margin-bottom: 10px; }
+    .sim-bingo-rows p, .sim-route-picker p { font-weight: 600; font-size: .85rem; margin-bottom: 6px; }
+    .sim-bingo-rows > div { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 4px; }
+    .sim-bingo-rows button, .sim-route-picker button {
+        border: 1px solid var(--shell-line); border-radius: 8px; color: var(--shell-ink); background: var(--shell-fill);
+    }
+    .sim-bingo-rows button[aria-pressed="true"] { color: var(--shell-action-ink); background: var(--shell-action); }
+    .sim-workspace .sim-bingo-board { grid-template-columns: 1fr; aspect-ratio: auto; gap: 6px; }
+    .sim-workspace .sim-bingo-board button { transform: none; justify-content: flex-start; gap: 10px; padding: 8px 24px 8px 10px; text-align: start; }
+    .sim-bingo-board button[data-current-row="false"] { display: none; }
+    .sim-bingo-board button .sim-bingo-column { display: inline-grid; place-items: center; flex: 0 0 28px; min-height: 28px; border: 1px solid currentColor; border-radius: 6px; font-weight: bold; }
+    .sim-bingo-board button .absolute { top: 50%; right: 7px; transform: translateY(-50%); }
+    .sim-workspace .sim-bingo-board button > [x-text="tile.text"] { font-size: .9rem; }
+    .sim-workspace [x-show="$data.active"]:has(.sim-bingo-board) > .flex:first-child { flex-wrap: wrap; gap: 10px; padding: 10px; margin-bottom: 12px; }
+    .sim-workspace .sim-desktop-route { display: none; }
+    .sim-route-picker { display: block; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--shell-line); }
+    .sim-route-picker > div { display: flex; flex-wrap: wrap; gap: 5px; }
+    .sim-route-picker button { flex: 1 0 3.7rem; padding: 5px; font-size: .85rem; }
+    .sim-route-picker button:disabled, .sim-rule button:disabled { opacity: .55; }
+    .sim-workspace .sim-rule { grid-template-columns: repeat(auto-fit,minmax(min(100%,9rem),1fr)); gap: 9px; }
+    .sim-rule .sim-rule-field { display: grid; gap: 3px; }
+    .sim-rule-label { display: inline; color: var(--shell-muted); font-size: .8rem; font-weight: 600; }
+    .sim-rule-field > :is(input,select) { grid-column: auto; width: 100%; padding-inline: 7px; }
+    .sim-rule-unit { display: none; }
+    .sim-rule > button { grid-column: 1/-1; justify-self: start; }
+}
+@media (min-width: 700px) {
+    .sim-rule-field > .sim-rule-label {
+        display: block; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+    }
+}
+@media (hover: none) {
+    .sim-workspace .sim-remove-team, .sim-workspace [class~="group-hover:opacity-100"].font-mono { opacity: 1; }
+}

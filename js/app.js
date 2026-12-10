@@ -1212,6 +1212,8 @@ _applyZoom() {
             this.loadAcademyProgress();
             const savedTools = window.safeStorage.getJSON('bilingual_saved_tools', []);
             this.savedToolIds = Array.isArray(savedTools) ? savedTools.filter(id => typeof id === 'string') : [];
+            const recent = window.safeStorage.getJSON('bilingual_recent_tools', []);
+            this.recentToolIds = Array.isArray(recent) ? recent.filter(id => typeof id === 'string').slice(0, 24) : [];
 
             // 4. CURRENT-TAB → VIEW-MODE AUTO-SYNC
             // Older flow-content tools live inside the viewMode==='tools'
@@ -1391,6 +1393,8 @@ if (Alpine.store('academy')) {
             });
 
             this.$watch('currentGroup', () => {
+                this.toolQuery = '';
+                this.toolFilter = 'all';
                 this.$nextTick(() => {
                     if (this.viewMode === 'tools' && this.currentTab === 'dashboard') APP_ANIM.animateToolCards();
                 });
@@ -1448,8 +1452,26 @@ window.addEventListener('theme-changed', () => {
 
         
         savedToolIds: [],
+        recentToolIds: [],
+        toolQuery: '',
+        toolFilter: 'all',
         toolDirectoryScroll: 0,
         toolRouteId: null,
+
+        get matchingTools() {
+            const tools = this.tools?.[this.currentGroup] || [];
+            if (this.currentGroup === 'sims' && !this.isVipMode) return [];
+            let matches = tools;
+            if (this.toolFilter === 'recent') {
+                matches = this.recentToolIds.map(id => tools.find(tool => tool.id === id)).filter(Boolean);
+            } else if (this.toolFilter === 'saved') {
+                matches = tools.filter(tool => this.savedToolIds.includes(tool.id));
+            } else if (this.toolFilter === 'free') {
+                matches = tools.filter(tool => !tool.vip);
+            }
+            const query = this.toolQuery.trim().toLowerCase();
+            return query ? matches.filter(tool => (tool.label + ' ' + (tool.desc || '')).toLowerCase().includes(query)) : matches;
+        },
 
         get currentTool() {
             return this.tools[this.currentGroup]?.find(tool => tool.id === this.currentTab);
@@ -1507,6 +1529,10 @@ window.addEventListener('theme-changed', () => {
             }
             this.toolRouteId = id;
             this.currentTab = id;
+            const recent = window.safeStorage.getJSON('bilingual_recent_tools', this.recentToolIds);
+            const ids = Array.isArray(recent) ? recent : this.recentToolIds;
+            this.recentToolIds = [id, ...ids.filter(key => typeof key === 'string' && key !== id)].slice(0, 24);
+            window.safeStorage.setJSON('bilingual_recent_tools', this.recentToolIds);
             const focusTitle = (framesLeft) => {
                 if (this.currentTab !== id) return;
                 const title = document.getElementById('active-tool-name');
@@ -1556,6 +1582,19 @@ window.addEventListener('theme-changed', () => {
                 const target = card || document.getElementById('tool-search');
                 target?.focus({ preventScroll: true });
                 if (target && !this.toolDirectoryScroll) target.scrollIntoView({ block: 'nearest' });
+            }));
+        },
+
+        openLearningDirectory() {
+            this.toolDirectoryScroll = 0;
+            this.toolQuery = '';
+            this.toolFilter = 'all';
+            this.currentTab = 'dashboard';
+            this.currentGroup = 'academy';
+            this.viewMode = 'tools';
+            this.$nextTick(() => requestAnimationFrame(() => {
+                document.getElementById('app-content').scrollTop = 0;
+                document.getElementById('directory-heading')?.focus({ preventScroll: true });
             }));
         },
 
@@ -4376,6 +4415,7 @@ TONE: Objective, high-standards, focused on resource efficiency.`;
         //   2. Strategy ↔ Architecture (CEO-speak ↔ CTO-speak)
         //   3. Management ↔ Delivery   (PMO-speak ↔ Product-speak)
         boardFilter: 'all',
+        boardSearch: '',
         boardPairings: [
             { category: 'money',      categoryLabel: '1 · Money ↔ Code',
               tech: 'Microservices',                   boardSpeak: 'We are unbundling our products so we can sell them faster, and price each one independently.',
@@ -4420,7 +4460,7 @@ TONE: Objective, high-standards, focused on resource efficiency.`;
         get filteredBoard() {
             let items = this.boardPairings;
             if (this.boardFilter && this.boardFilter !== 'all') items = items.filter(p => p.category === this.boardFilter);
-            const q = (this.glossarySearch || '').toLowerCase().trim();
+            const q = this.boardSearch.toLowerCase().trim();
             if (!q) return items;
             return items.filter(p =>
                 p.tech.toLowerCase().includes(q) ||

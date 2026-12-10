@@ -136,9 +136,9 @@ document.addEventListener('alpine:init', () => {
                 errorBudgetWindow: budgetWindow, daysElapsed: elapsed
             };
 
-            this.renderChart();
+            this.$nextTick(() => this.renderChart());
             if (window.StorageHelpers) {
-                window.StorageHelpers.saveCalculation('data-slo', {
+                window.StorageHelpers.save('data-slo', {
                     input: this.datasets, output: this.result, timestamp: Date.now()
                 });
             }
@@ -181,7 +181,7 @@ document.addEventListener('alpine:init', () => {
                 'dataslo-chart',
                 dsLabels,
                 barDatasets,
-                this.chartInstance,
+                Alpine.raw(this.chartInstance),
                 {}
             );
         },

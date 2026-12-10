@@ -267,7 +267,9 @@ document.addEventListener('alpine:init', () => {
 
             this.gameOver = true;
             if (window.StorageHelpers) {
-                const stats = window.StorageHelpers.load('gov_tightrope_stats') || { gamesPlayed: 0, wins: 0, verdicts: {}, bestScore: 0, avgSurvived: 0 };
+                const previous = window.StorageHelpers.loadLatest('gov_tightrope_stats');
+                const stats = { gamesPlayed: 0, wins: 0, verdicts: {}, bestScore: 0, avgSurvived: 0 };
+                if (previous && typeof previous === 'object' && !Array.isArray(previous)) Object.assign(stats, previous);
                 stats.gamesPlayed++;
                 if (won) stats.wins++;
                 const v = this.outcome.archetype;

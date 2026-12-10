@@ -109,9 +109,9 @@ document.addEventListener('alpine:init', () => {
                 hourlyRate: rate, sprintsPerYear: sprintsYr
             };
 
-            this.renderChart();
+            this.$nextTick(() => this.renderChart());
             if (window.StorageHelpers) {
-                window.StorageHelpers.saveCalculation('ai-velocity', {
+                window.StorageHelpers.save('ai-velocity', {
                     input: { phases: this.phases, hourlyRate: rate, sprintsPerYear: sprintsYr, toolCost },
                     output: this.result, timestamp: Date.now()
                 });
@@ -131,7 +131,7 @@ document.addEventListener('alpine:init', () => {
                     { label: 'Current Hours', data: currentData, color: '#ef4444' },
                     { label: 'AI-Assisted Hours', data: aiData, color: '#22c55e' }
                 ],
-                this.chartInstance,
+                Alpine.raw(this.chartInstance),
                 {}
             );
         },

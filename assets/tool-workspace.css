@@ -1,11 +1,24 @@
 .app-shell { --tool-header-height: calc(56px + env(safe-area-inset-top)); }
+@media (min-width: 1280px) {
+    .app-shell[data-tool-open="true"] .tool-return-bar { padding-right: 220px; }
+    body:has(.app-shell[data-tool-open="true"]) > .mascot-float:not(.hidden) {
+        position: fixed; inset: 6px 64px auto auto; width: 142px; height: 44px;
+        display: grid; place-items: center; padding: 0 12px; border-radius: 10px;
+        animation: none; transform: none; background: var(--shell-selected);
+    }
+    body:has(.app-shell[data-tool-open="true"]) > .mascot-float > :not(.mascot-float-label) { display: none !important; }
+    body:has(.app-shell[data-tool-open="true"]) > .mascot-float .mascot-float-label {
+        position: static; color: var(--shell-accent); opacity: 1; transform: none;
+        font: 600 .75rem/1.2 Inter, sans-serif; text-shadow: none; letter-spacing: .02em;
+    }
+}
 .tool-return-bar {
     position: fixed; z-index: 100; inset: 0 0 auto;
     display: flex; align-items: center; gap: 8px; height: var(--tool-header-height);
     padding: env(safe-area-inset-top) calc(64px + env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
     background: var(--shell-fill); color: var(--shell-ink); border-bottom: 1px solid var(--shell-line);
 }
-.tool-return-bar button, .saved-tool-filter {
+.tool-return-bar button, .directory-filters button {
     display: inline-flex; align-items: center; justify-content: center; gap: 8px;
     min-height: 44px; min-width: 44px; padding-inline: 10px;
     border-radius: 10px; font-size: .85rem; font-weight: 600;
@@ -26,17 +39,51 @@
 }
 .tool-save { color: var(--shell-muted); }
 .tool-save span { display: none; }
-.tool-save[aria-pressed="true"], .saved-tool-filter[aria-pressed="true"] { background: var(--shell-selected); color: var(--shell-accent); }
+.tool-save[aria-pressed="true"], .directory-filters button[aria-pressed="true"] { background: var(--shell-selected); color: var(--shell-accent); }
 .vip-access-form { display: grid; gap: 8px; max-width: 30rem; }
 .vip-access-form .term-input { border: 1px solid currentColor; border-radius: 8px; padding: 8px 12px; min-height: 44px; min-width: 0; width: 100%; font-size: 1rem; }
 .vip-access-form > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .vip-access-form button { min-height: 44px; padding-inline: 20px; border: 1px solid currentColor; border-radius: 8px; }
 .vip-access-form button[type="submit"] { background: var(--shell-action); color: var(--shell-action-ink); border-color: transparent; }
-.tool-return-bar button:hover, .saved-tool-filter:hover { background: var(--shell-selected); }
-.tool-directory-controls { display: flex; align-items: stretch; gap: 8px; margin-bottom: 16px; }
+.tool-return-bar button:hover, .directory-filters button:hover { background: var(--shell-selected); }
+.tool-directory-controls { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; margin-bottom: 16px; }
 .tool-directory-controls .tool-search { flex: 1; margin: 0; min-width: 0; }
-.saved-tool-filter { color: var(--shell-ink); background: var(--shell-fill); border: 1px solid var(--shell-line); }
+.directory-filters { display: flex; gap: 2px; padding: 2px; border-radius: 12px; color: var(--shell-muted); background: var(--shell-fill); border: 1px solid var(--shell-line); }
+.directory-filters button { flex: 1 1 auto; padding-inline: 10px; }
 .saved-tool-filter span { font-variant-numeric: tabular-nums; }
+.academy-resources { min-height: 44px; padding: 8px 14px; border: 1px solid var(--shell-line); border-radius: 10px; color: var(--shell-accent); background: var(--shell-fill); font-weight: 600; }
+.academy-resources i { margin-inline-start: 6px; }
+.board-risks { display: grid; gap: 12px; }
+.board-risk { border: 1px solid var(--shell-line); background: var(--shell-fill); color: var(--shell-ink); border-radius: 12px; }
+.board-risk summary { position: relative; display: block; list-style: none; padding: 16px 44px 16px 16px; min-height: 48px; cursor: pointer; }
+.board-risk summary::-webkit-details-marker { display: none; }
+.board-risk summary::after { position: absolute; top: 20px; right: 18px; content: ''; width: 9px; height: 9px; border: solid var(--shell-accent); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.board-risk[open] summary::after { transform: rotate(225deg); top: 24px; }
+.board-risk summary span { display: block; color: var(--shell-muted); }
+.board-risk-body { display: grid; gap: 14px; border-top: 1px solid var(--shell-line); padding: 16px; }
+.board-risk-body dt, .board-risk-body h3 { color: var(--shell-accent); font-size: .85rem; font-weight: 650; }
+.board-risk-body dd + dt { margin-top: .75rem; }
+.board-risk-body p, .board-risk-body dd { margin-top: 4px; line-height: 1.55; }
+@media (min-width: 700px) {
+    .board-risk-body { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 699px) {
+    .tool-flow-frame > .learning-tool { padding: 16px max(16px, env(safe-area-inset-right)) 28px max(16px, env(safe-area-inset-left)); }
+    .learning-tool { min-width: 0; overflow-wrap: anywhere; }
+    .learning-tool button, .learning-tool [role="button"], .learning-tool input { min-height: 44px; }
+    .learning-tool input[type="search"] { min-width: 0; font-size: 16px; }
+    .learning-tool button[class~="w-8"], .learning-tool button[class~="w-10"] { min-width: 44px; }
+    .learning-tool [class~="group-hover:opacity-100"] { opacity: 1; }
+    .learning-tool .text-xs { font-size: .875rem; line-height: 1.5; }
+    .learning-tool :is([class~="text-[8px]"],[class~="text-[9px]"],[class~="text-[10px]"]) { font-size: .75rem; letter-spacing: .01em; }
+    .learning-tool.h-full { height: auto; }
+    .learning-tool .library-controls { display: grid; gap: 12px; padding: 14px; }
+    .library-controls button { flex: 1; }
+    .learning-tool :where(.grid,.flex) > * { min-width: 0; }
+}
+@media (max-width: 599px) {
+    .tool-directory-controls { flex-direction: column; }
+}
 .tool-flow-frame, .tool-overlay {
     position: fixed; inset: var(--tool-header-height) 0 0; z-index: 50;
     overflow: auto; overscroll-behavior: contain; scroll-padding-block: 16px;

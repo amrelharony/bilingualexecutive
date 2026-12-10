@@ -251,7 +251,9 @@ document.addEventListener('alpine:init', () => {
 
             this.gameOver = true;
             if (window.StorageHelpers) {
-                const stats = window.StorageHelpers.load('zombie_room_stats') || { gamesPlayed: 0, wins: 0, bestScore: 0, totalHints: 0, verdicts: {} };
+                const previous = window.StorageHelpers.loadLatest('zombie_room_stats');
+                const stats = { gamesPlayed: 0, wins: 0, bestScore: 0, totalHints: 0, verdicts: {} };
+                if (previous && typeof previous === 'object' && !Array.isArray(previous)) Object.assign(stats, previous);
                 stats.gamesPlayed++;
                 if (won) stats.wins++;
                 stats.bestScore = Math.max(stats.bestScore, finalScore);

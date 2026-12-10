@@ -13,8 +13,6 @@ document.addEventListener('alpine:init', () => {
         hourlyRate: 125,
         result: null,
         loading: false,
-        pieChart: null,
-        barChart: null,
 
         addItem() {
             if (this.items.length >= 15) return _toast('Maximum 15 items.', 'warning');
@@ -160,23 +158,26 @@ document.addEventListener('alpine:init', () => {
         },
 
         renderCharts() {
-            if (!this.result || typeof window.ChartHelpers === 'undefined') return;
+            if (!this.result || !window.Chart || !window.ChartHelpers) return;
             this.$nextTick(() => {
                 // Pie chart: CapEx vs OpEx
                 const pieEl = this.$refs.ias38Pie;
                 if (pieEl) {
-                    if (this.pieChart) this.pieChart.destroy();
-                    this.pieChart = window.ChartHelpers.pie(pieEl, {
-                        labels: ['CapEx', 'OpEx'],
-                        datasets: [{ data: [this.result.totalCapex, this.result.totalOpex], backgroundColor: ['rgba(99,102,241,0.8)', 'rgba(239,68,68,0.8)'] }]
+                    Chart.getChart(pieEl)?.destroy();
+                    new Chart(pieEl, {
+                        type: 'pie',
+                        data: {
+                            labels: ['CapEx', 'OpEx'],
+                            datasets: [{ data: [this.result.totalCapex, this.result.totalOpex], backgroundColor: ['rgba(99,102,241,0.8)', 'rgba(239,68,68,0.8)'] }]
+                        }
                     });
                 }
                 // Bar chart: by type
                 const barEl = this.$refs.ias38Bar;
                 if (barEl) {
-                    if (this.barChart) this.barChart.destroy();
+                    Chart.getChart(barEl)?.destroy();
                     const types = Object.keys(this.result.byType);
-                    this.barChart = window.ChartHelpers.bar(barEl, {
+                    window.ChartHelpers.bar(barEl, {
                         labels: types,
                         datasets: [
                             { label: 'CapEx ($)', data: types.map(t => this.result.byType[t].capex), backgroundColor: 'rgba(99,102,241,0.7)' },
@@ -194,7 +195,7 @@ document.addEventListener('alpine:init', () => {
 
         loadState() {
             if (typeof window.StorageHelpers === 'undefined') return;
-            const saved = window.StorageHelpers.load('forge_ias38');
+            const saved = window.StorageHelpers.loadLatest('forge_ias38');
             if (saved && saved.items) {
                 this.items = saved.items;
                 this.hourlyRate = saved.hourlyRate || 125;
@@ -261,8 +262,8 @@ TONE: Precise, audit-ready, with specific IAS 38 paragraph references. Think Big
             ];
             this.hourlyRate = 125;
             this.result = null;
-            if (this.pieChart) { this.pieChart.destroy(); this.pieChart = null; }
-            if (this.barChart) { this.barChart.destroy(); this.barChart = null; }
+            window.Chart?.getChart(this.$refs.ias38Pie)?.destroy();
+            window.Chart?.getChart(this.$refs.ias38Bar)?.destroy();
         }
     }));
 });

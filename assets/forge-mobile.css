@@ -1,0 +1,195 @@
+.forge-view-switch, .forge-phone-only { display: none; }
+.forge-inline-field { display: contents; }
+
+@media (max-width: 699px) {
+    .forge-tool { overflow-wrap: anywhere; }
+    .tool-flow-frame > .forge-tool {
+        padding: 1rem max(1rem, env(safe-area-inset-right)) 2rem max(1rem, env(safe-area-inset-left));
+    }
+    .forge-tool h2 { line-height: 1.2; text-wrap: balance; }
+    .forge-tool h2 > svg, .forge-tool h2 > i { flex: none; }
+    .forge-tool :is(h3, h4, label, li, p, button, th, td, .text-xs) { line-height: 1.45; }
+    .forge-tool :is(.text-\[8px\], .text-\[9px\], .text-\[10px\], .text-\[11px\]) { font-size: .79rem; }
+    .forge-tool :is(p, li).text-xs { font-size: .89rem; }
+    .forge-tool :is(.text-slate-500, .text-slate-600):not(button) { color: var(--shell-muted); }
+    .forge-tool .grid > *, .forge-tool .flex > * { min-width: 0; }
+    .forge-tool :is(input:not([type]), input[type="text"], input[type="number"], select, textarea) {
+        max-width: 100%;
+        min-height: 44px;
+        font-size: 1rem;
+        line-height: 1.4;
+    }
+    .forge-tool textarea { resize: vertical; }
+    .forge-tool input[type="range"] {
+        min-height: 44px;
+        appearance: auto;
+        background: transparent;
+        cursor: pointer;
+    }
+    .forge-tool label:has(input:is([type="checkbox"], [type="radio"])) { min-height: 44px; }
+    .forge-tool label:has(> input:is([type="checkbox"], [type="radio"])) { align-content: center; }
+    .forge-tool label > input.hidden[type="checkbox"] {
+        position: absolute;
+        display: block;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+    }
+    .forge-tool label:has(> input.hidden:focus-visible) { outline: 3px solid var(--shell-accent); }
+    .forge-tool pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .forge-results .overflow-hidden:has(> pre[x-text]) {
+        height: auto;
+        max-height: min(18rem, 55dvh);
+        overflow: auto;
+    }
+    .forge-results .overflow-hidden:has(> pre[x-text]) > .pointer-events-none { display: none; }
+    .forge-tool .forge-icon-action {
+        min-width: 44px;
+        min-height: 44px;
+        flex-shrink: 0;
+        opacity: 1;
+    }
+    .forge-tool .relative:has(> .forge-icon-action.absolute) {
+        /* Reserve an action row, including for long or user-edited field names. */
+        padding-top: 3rem;
+    }
+    .forge-tool .forge-inputs .overflow-y-auto:not(textarea) { max-height: none; }
+    .forge-tool .forge-results :where(.truncate), .forge-tool .forge-inputs .truncate {
+        overflow: visible;
+        white-space: normal;
+    }
+    .forge-tool .forge-inputs .flex:has(> input):has(> select),
+    .forge-tool .flex:has(> button):has(> h3),
+    .forge-tool .flex:has(> .flex):has(> h3) { flex-wrap: wrap; gap: .5rem; }
+    .forge-tool [data-forge-run] { min-height: 48px; line-height: 1.4; }
+
+    /* The report switch sits inside the independently scrolling tool surface. */
+    .forge-view-switch:not([hidden]) {
+        display: flex;
+        position: sticky;
+        z-index: 5;
+        top: 0;
+        gap: .25rem;
+        margin-bottom: .75rem;
+        padding: .25rem;
+        border: 1px solid var(--shell-line);
+        border-radius: .8rem;
+        background: var(--shell-fill);
+    }
+    .forge-view-switch button {
+        flex: 1;
+        min-height: 44px;
+        border-radius: .56rem;
+        color: var(--shell-muted);
+        font-size: .9rem;
+        font-weight: 650;
+    }
+    .forge-view-switch button[aria-pressed="true"] {
+        background: var(--shell-selected);
+        color: var(--shell-accent);
+        box-shadow: inset 0 -2px var(--shell-accent);
+    }
+    .forge-has-results[data-forge-view="inputs"] > .forge-results,
+    .forge-has-results[data-forge-view="results"] > .forge-inputs { display: none; }
+    .forge-tool :is(.forge-results, .forge-inputs) { scroll-margin-block-start: 3.75rem; }
+    .forge-tool :is(.forge-results, .forge-inputs) :is(input, select, textarea, button, summary) { scroll-margin-block: 3.75rem 1rem; }
+    .forge-tool :is(.forge-results, .forge-inputs):focus { outline: none; }
+    .forge-results[class*="min-h-"] { min-height: 9rem; }
+    .forge-results canvas { display: block; max-width: 100%; }
+    .forge-results .grid-cols-4, .forge-results .grid-cols-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .forge-tool .grid.grid-cols-12:has(input), .forge-tool .grid.grid-cols-5:has(select) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .forge-tool .grid.grid-cols-12:has(input) > [class*="col-span-"],
+    .forge-tool .grid.grid-cols-5:has(select) > [class*="col-span-"] { grid-column: auto; }
+    .forge-tool .grid.grid-cols-5:has(select) > button { grid-column: 1 / -1; }
+    .forge-tool .forge-inputs .grid-cols-3:has(select, input) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
+
+    /* Keep a record's values and column names together at phone widths. */
+    .forge-table, .forge-table tbody, .forge-decision-matrix, .forge-decision-matrix :is(thead, tbody, tfoot) {
+        display: block;
+        width: 100%;
+    }
+    .forge-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+    .forge-table tbody tr, .forge-decision-matrix tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: .2rem;
+        padding: .65rem;
+        margin-block: .5rem;
+        border: 1px solid var(--shell-line);
+        border-radius: .65rem;
+    }
+    .forge-table td, .forge-decision-matrix td[data-forge-label] {
+        display: grid;
+        grid-template-columns: minmax(5.25rem, .9fr) minmax(0, 1.15fr);
+        gap: .5rem;
+        align-items: baseline;
+        text-align: start;
+        padding: .28rem 0;
+        font-size: .84rem;
+        white-space: normal;
+    }
+    .forge-table td::before, .forge-decision-matrix td[data-forge-label]::before {
+        content: attr(data-forge-label);
+        color: var(--shell-muted);
+        font: 550 .79rem/1.45 system-ui, sans-serif;
+    }
+    .forge-table td:first-child { border-bottom: 1px solid var(--shell-line); margin-bottom: .15rem; font-weight: 650; }
+    .forge-table td > * { grid-column: 2; }
+    .forge-decision-matrix :is(th, td) { width: auto; border: 0; padding: .2rem 0; text-align: start; }
+    .forge-decision-matrix input[type="text"] { width: 100%; padding-inline: .5rem; background: var(--shell-bg); border-radius: .4rem; text-align: start; }
+    .forge-decision-matrix td[data-forge-label] { align-items: center; grid-template-columns: minmax(0,1fr) auto; }
+    .forge-decision-matrix td input[type="number"] { width: 4rem; }
+    .forge-tool .forge-phone-only { display: inline; }
+    .forge-tool .forge-desktop-only { display: none; }
+    .forge-tool .forge-inline-field {
+        display: grid;
+        align-content: start;
+        gap: .25rem;
+        color: var(--shell-muted);
+        font-size: .81rem;
+        font-weight: 550;
+    }
+    .forge-inline-field > :is(input, select) { width: 100%; font-weight: 400; }
+    .forge-tool .forge-inputs .grid-cols-12:has(.forge-inline-field) {
+        border-bottom: 1px solid var(--shell-line);
+        padding-block: .5rem;
+    }
+    .forge-tool .forge-inputs .grid-cols-12:has(.forge-inline-field) > .forge-inline-field:nth-child(-n+2) { grid-column: 1 / -1; }
+
+    [x-data="legacyScannerComponent"] textarea { padding: .85rem; }
+    [x-data="legacyScannerComponent"] .forge-inputs { height: auto; }
+    [x-data="legacyScannerComponent"] .forge-inputs textarea { display: block; min-height: 11rem; height: 30dvh; }
+    [x-data="legacyScannerComponent"] .forge-inputs .absolute:has(> button) { position: static; padding: .5rem; }
+    [x-data="legacyScannerComponent"] [data-forge-run] { width: 100%; justify-content: center; }
+    [x-data="sixPageMemoComponent"] textarea { min-height: 12rem !important; height: clamp(12rem, 38dvh, 23rem); }
+    [x-data="dataContractCompilerComponent"] .forge-results .flex:has(> button:nth-of-type(4)) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    [x-data="storyboardAuditComponent"] .flex:has(> input):has(> button:nth-of-type(2)) { display: grid; grid-template-columns: 1fr 1fr; }
+    [x-data="storyboardAuditComponent"] .flex:has(> input):has(> button:nth-of-type(2)) > :is(label,input) { grid-column: 1 / -1; width: 100%; }
+    [x-data="squadBuilderComponent"] .min-h-\[500px\] { min-height: 10rem; }
+    [x-data="squadBuilderComponent"] .grid:has(> template[x-for*="roster"]) { grid-template-columns: 1fr; }
+    [x-data="squadBuilderComponent"] .truncate { white-space: normal; }
+    [x-data="charterBuilderComponent"] .flex:has(> .forge-inline-field):has(> button) {
+        display: grid;
+        grid-template-columns: minmax(0,1fr) 44px;
+        padding-block: .5rem;
+        border-bottom: 1px solid var(--shell-line);
+    }
+    [x-data="charterBuilderComponent"] .flex:has(> .forge-inline-field) > button { grid-column: 2; grid-row: 1 / 3; }
+    [x-data="valueStreamMapperComponent"] .forge-inputs .flex:has(> button):has(> input) { flex-wrap: wrap; }
+}
+@media (max-width: 425px) {
+    .forge-tool :is(.forge-inputs, .forge-results) .grid-cols-2:has(input, select, textarea) { grid-template-columns: minmax(0, 1fr); }
+    .forge-tool .forge-results .grid-cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .forge-tool .forge-inputs .flex:has(> label):has(> input[type="text"]) { flex-wrap: wrap; }
+}

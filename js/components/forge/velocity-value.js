@@ -155,9 +155,9 @@ document.addEventListener('alpine:init', () => {
                 last3Val: Math.round(last3Val * 1000) / 1000
             };
 
-            this.renderChart();
+            this.$nextTick(() => this.renderChart());
             if (window.StorageHelpers) {
-                window.StorageHelpers.saveCalculation('velocity-value', {
+                window.StorageHelpers.save('velocity-value', {
                     input: this.sprints, output: this.result, timestamp: Date.now()
                 });
             }
@@ -176,7 +176,7 @@ document.addEventListener('alpine:init', () => {
                     { label: 'Velocity (pts)', data: velData, color: '#3b82f6' },
                     { label: 'Value Composite', data: valData, color: '#10b981', dashed: false }
                 ],
-                this.chartInstance,
+                Alpine.raw(this.chartInstance),
                 { fill: true }
             );
         },

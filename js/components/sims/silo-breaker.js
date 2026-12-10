@@ -242,6 +242,7 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
             this.round++;
+            if (this.round >= this.roundConfigs.length) this.endGame();
         },
 
         nextRound() { this.loadRound(); },
@@ -275,7 +276,9 @@ document.addEventListener('alpine:init', () => {
 
             this.gameOver = true;
             if (window.StorageHelpers) {
-                const stats = window.StorageHelpers.load('silo_breaker_stats') || { gamesPlayed: 0, wins: 0, bestEfficiency: 0, totalCapitalSpent: 0 };
+                const previous = window.StorageHelpers.loadLatest('silo_breaker_stats');
+                const stats = { gamesPlayed: 0, wins: 0, bestEfficiency: 0, totalCapitalSpent: 0 };
+                if (previous && typeof previous === 'object' && !Array.isArray(previous)) Object.assign(stats, previous);
                 stats.gamesPlayed++;
                 if (won) stats.wins++;
                 stats.bestEfficiency = Math.max(stats.bestEfficiency, efficiency);
