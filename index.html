@@ -71,6 +71,9 @@
     <!-- YOUR LOCAL FILES -->
     <link rel="stylesheet" href="styles.css">
     <link rel="stylesheet" href="assets/app-shell.css">
+    <link rel="stylesheet" href="assets/tool-workspace.css">
+    <link rel="stylesheet" href="assets/immune-response.css">
+    <link rel="stylesheet" href="assets/forge-calculator.css">
     <link rel="stylesheet" href="assets/reader-mobile.css">
     <link rel="stylesheet" href="assets/academy-layout.css">
 
@@ -1387,7 +1390,7 @@
         <!-- VIP TERMINAL GATE + BOOT SEQUENCE -->
         <div x-show="vipTerminal.active" x-cloak x-transition.opacity.duration.300ms
              class="fixed inset-0 z-[100] vip-terminal flex flex-col items-center justify-center overflow-hidden"
-             @keydown.escape.window="vipTerminal.phase === 'prompt' && (vipTerminal.active = false, vipTerminal._submitting = false)"
+             @keydown.escape.window="if (vipTerminal.active && vipTerminal.phase === 'prompt' && !vipTerminal._submitting) dismissVipPrompt()"
              @click="if(vipTerminal.phase === 'boot') skipBoot()">
 
             <div class="matrix-rain" x-show="vipTerminal.phase === 'rain' || vipTerminal.phase === 'boot'" x-cloak x-ref="matrixRain"></div>
@@ -1396,27 +1399,16 @@
 
                 <!-- PHASE: Terminal Prompt -->
                 <div x-show="vipTerminal.phase === 'prompt'" x-cloak class="space-y-4" @click.stop>
-                    <div class="text-xs text-[#00ff41]/40 mb-6 tracking-widest">MERIDIAN SECURE TERMINAL v4.2.1</div>
-                    <div class="text-sm leading-relaxed space-y-1">
-                        <p class="text-[#00ff41]/60">Last login: <span x-text="new Date().toUTCString()"></span></p>
-                        <p class="text-[#00ff41]/60">WARNING: Unauthorized access is prohibited.</p>
-                    </div>
-                    <div class="mt-8 flex items-center text-sm">
-                        <span class="text-[#00ff41]/80 mr-2 whitespace-nowrap">root@meridian:~$</span>
-                        <input type="text" x-ref="vipInput" class="term-input flex-1"
-                               x-model="vipTerminal.code"
-                               @keydown.enter="submitVipCode()"
-                               placeholder="enter access code"
-                               autocomplete="off" spellcheck="false">
-                        <span class="term-cursor"></span>
-                    </div>
-                    <div x-show="vipTerminal.result === 'denied'" class="mt-4 text-red-500 text-sm font-bold term-shake">
-                        ACCESS DENIED — INTRUSION LOGGED
-                    </div>
+                    <h2 class="text-2xl font-bold">VIP access</h2>
+                    <form class="vip-access-form" @submit.prevent="submitVipCode()">
+                        <label for="vip-access-code">Access code</label>
+                        <input id="vip-access-code" type="text" x-ref="vipInput" class="term-input" x-model="vipTerminal.code" required autocomplete="off" autocapitalize="none" spellcheck="false">
+                        <div><button type="submit" :disabled="vipTerminal._submitting">Unlock</button><button type="button" :disabled="vipTerminal._submitting" @click="dismissVipPrompt()">Back</button></div>
+                    </form>
+                    <div x-show="vipTerminal.result === 'denied'" role="status" class="mt-4 text-red-500 text-sm font-bold term-shake">That code wasn’t recognized. Try again.</div>
                     <div x-show="vipTerminal.result === 'granted'" class="mt-4 text-[#00ff41] text-lg font-bold glitch-text vip-glow">
                         ACCESS GRANTED
                     </div>
-                    <p class="text-[10px] text-[#00ff41]/20 mt-8">Press ESC to abort</p>
                 </div>
 
                 <!-- PHASE 1: GLITCH CHAOS (before boot) -->
@@ -1626,15 +1618,28 @@
             </div>
         </section>
 
-        <header class="companion-bar" x-show="!showLanding && $store.app.onMainScreen" x-cloak>
+        <header class="companion-bar" x-show="!showLanding && $store.app.onMainScreen" :inert="vipTerminal.active" x-cloak>
             <div class="companion-brand"><i class="fa-solid fa-book-open" aria-hidden="true"></i><span>The Bilingual Executive</span></div>
             <div class="companion-extras">
                 <span x-show="$store.weather?.ready" class="companion-weather"><i :class="$store.weather?.icon" aria-hidden="true"></i> <span x-text="($store.weather?.tempC ?? '') + '°C · Cairo'"></span></span>
                 <div id="companion-assistant-slot"></div>
             </div>
         </header>
+<header x-show="viewMode === 'tools' && currentTab !== 'dashboard'" :inert="vipTerminal.active" x-cloak class="tool-return-bar" aria-label="Tool navigation">
+    <button type="button" class="tool-go-back" @click="returnToDirectory()" :aria-label="'Back to ' + currentGroup + ' directory'">
+        <i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span x-text="currentGroup"></span>
+    </button>
+    <span id="active-tool-name" tabindex="-1" class="tool-current-name" :title="currentTool?.label" x-text="currentTool?.label || 'Toolkit'"></span>
+    <button type="button" class="tool-save" x-show="currentTool" @click="toggleSavedTool()"
+            :aria-pressed="savedToolIds.includes(currentTab).toString()" :aria-label="'Save ' + (currentTool?.label || 'tool')"
+            :title="savedToolIds.includes(currentTab) ? 'Remove from saved tools' : 'Save tool'">
+        <i :class="savedToolIds.includes(currentTab) ? 'fa-solid fa-bookmark' : 'fa-regular fa-bookmark'" aria-hidden="true"></i>
+        <span x-text="savedToolIds.includes(currentTab) ? 'Saved' : 'Save tool'"></span>
+    </button>
+</header>
+
 <!-- Main Content Area -->
-<main id="app-content" tabindex="-1" :inert="showLanding" class="relative flex-1 overflow-y-auto overscroll-contain">
+<main id="app-content" tabindex="-1" :inert="showLanding || vipTerminal.active" class="relative flex-1 overflow-y-auto overscroll-contain">
     <div x-show="$store.app.dbPaused && $store.app.onMainScreen" x-cloak class="community-status">
         <p role="status">Community features are temporarily offline. You can still read the book and explore the toolkit.</p>
         <button type="button" @click="$store.app.dbPaused = false" aria-label="Dismiss community status"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
@@ -2434,12 +2439,13 @@
 
 <!-- TOOLS SECTION -->
 <div x-show="viewMode === 'tools'" x-cloak class="pb-8"
-     x-data="{ toolQuery: '', get matchingTools() {
+     x-data="{ toolQuery: '', savedOnly: false, get matchingTools() {
          const query = this.toolQuery.trim().toLowerCase();
          return (this.tools[this.currentGroup] || []).filter(tool =>
              (this.currentGroup !== 'sims' || !tool.vip || this.isVipMode) &amp;&amp;
+             (!this.savedOnly || this.savedToolIds.includes(tool.id)) &amp;&amp;
              (!query || (tool.label + ' ' + (tool.desc || '')).toLowerCase().includes(query)));
-     } }" x-init="$watch('currentGroup', () => { toolQuery = '' })">
+     } }" x-init="$watch('currentGroup', () => { toolQuery = ''; savedOnly = false })">
     
 <!-- Header Area — only on the tools dashboard, not bleeding through tool panels -->
     <div x-show="currentTab === 'dashboard'" class="tool-directory-title">
@@ -2481,7 +2487,7 @@
         </div>
         <p class="text-[10px] font-mono text-[#00ff41]/40 tracking-[0.3em] mb-2">CLASSIFIED // VAULT_PARTITION</p>
         <h2 class="font-mono text-2xl md:text-4xl font-bold text-[#00ff41] vip-glow mb-3 tracking-tight">
-            18 SIMULATION ENGINES LOCKED
+            <span x-text="tools.sims.length"></span> SIMULATIONS
         </h2>
         <p class="text-sm md:text-base text-[#00ff41]/60 font-mono max-w-xl mx-auto leading-relaxed mb-8">
             Play as a fintech attacker. Escape zombie scrum rooms. Negotiate with HiPPOs.<br>
@@ -2497,41 +2503,35 @@
 
     <!-- 3b. THE GRID — VIP tools stay visible but locked (radar/forge); SIMS uses its own teaser. -->
     <div x-show="tools[currentGroup] && !(currentGroup === 'sims' && !isVipMode)">
+        <div class="tool-directory-controls">
         <label class="tool-search">
             <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-            <input type="search" x-model="toolQuery" :placeholder="'Search ' + (navGroups.find(group => group.id === currentGroup)?.label || '')" aria-label="Search this tool directory">
+            <input id="tool-search" type="search" x-model="toolQuery" :placeholder="'Search ' + (navGroups.find(group => group.id === currentGroup)?.label || '')" aria-label="Search this tool directory">
         </label>
-        <p class="tool-search-empty" role="status" x-show="!matchingTools.length">No tools match your search. <button type="button" @click="toolQuery = ''; $el.closest('.tool-directory').querySelector('input').focus()">Clear search</button></p>
+        <button type="button" class="saved-tool-filter" :aria-pressed="savedOnly.toString()" @click="savedOnly = !savedOnly">
+            <i :class="savedOnly ? 'fa-solid fa-bookmark' : 'fa-regular fa-bookmark'" aria-hidden="true"></i>
+            Saved <span x-text="tools[currentGroup].filter(t => savedToolIds.includes(t.id)).length"></span>
+        </button>
+        </div>
+        <p class="tool-search-empty" role="status" x-show="!matchingTools.length">
+            <span x-text="toolQuery.trim() ? 'No tools match your search.' : 'No saved tools in this section yet.'"></span>
+            <button type="button" @click="if (toolQuery.trim()) { toolQuery = ''; document.getElementById('tool-search').focus() } else { savedOnly = false }" x-text="toolQuery.trim() ? 'Clear search' : 'Show all tools'"></button>
+        </p>
         <div class="tool-directory-grid">
         <template x-for="tool in matchingTools" :key="tool.id">
-            <button @click="(tool.vip && !isVipMode) ? ($store.haptics?.fire('error'), openVipTerminal && openVipTerminal()) : ($store.haptics?.fire('nav'), currentTab = tool.id, document.getElementById('app-content').scrollTo(0, 0))"
-                    class="directory-card">
+            <button type="button" @click="openDirectoryTool(tool)" :data-tool-id="tool.id" class="directory-card">
                 <span class="directory-icon"><i :class="tool.icon + ' ' + tool.color" aria-hidden="true"></i></span>
                 <span class="directory-copy"><strong x-text="tool.label"></strong><span x-text="tool.desc"></span></span>
                 <span x-show="tool.vip" class="directory-vip" aria-label="VIP tool">VIP</span>
-                <i class="fa-solid fa-chevron-right directory-arrow" aria-hidden="true"></i>
+                <i class="fa-solid directory-arrow" :class="savedToolIds.includes(tool.id) ? 'fa-bookmark' : 'fa-chevron-right'" aria-hidden="true"></i>
             </button>
         </template>
         </div>
     </div>
 </div>
     
-    <!-- ACTIVE TOOL RENDERER -->
-    <!-- Only show the specific tool UI if one is selected, overlaying the grid -->
-    <div x-show="currentTab !== 'dashboard'" x-cloak
-     x-transition:enter="transition ease-out duration-200"
-     x-transition:enter-start="opacity-0 scale-95"
-     x-transition:enter-end="opacity-100 scale-100"
-     class="fixed inset-0 z-50 bg-dark/90 backdrop-blur-xl overflow-y-auto touch-pan-y">
-
-
-<!-- Tool Header replaced by global floating top bar near </main>; that one
-     works for both flow-content and overlay-style tool panels. -->
-
-        <!-- Tool Content Container -->
-         <div class="px-3 py-4 md:p-8 pb-20">
-
-             
+    <div x-show="currentTab !== 'dashboard'" x-cloak class="tool-flow-frame">
+        <div class="tool-flow-content">
              <!-- SIMULATOR TAB (REDESIGNED) -->
 <div x-show="currentTab === 'simulator'" x-data="caseStudySimulator" x-cloak class="max-w-5xl mx-auto pb-20">
     
@@ -8144,116 +8144,122 @@ END-IF."></textarea>
 
 <!-- ===== RADAR TOOLS — original Phase-0 batch (24 sections start here) ===== -->
 <!-- TOOL: Immune Response Matrix -->
-<div x-show="currentTab === 'fintechimmune'" x-data="fintechImmuneComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
-    <div class="max-w-6xl mx-auto">
-        <div class="text-center mb-8">
-            <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-shield-virus mr-2 text-red-400"></i>Immune Response Matrix</h2>
-            <p class="text-slate-400 text-xs md:text-sm">Rate fintech threats and classify your Build / Buy / Partner / Ignore response</p>
-        </div>
-        <div class="grid lg:grid-cols-12 gap-6">
-            <!-- LEFT: INPUTS -->
-            <div class="lg:col-span-5 space-y-4">
-                <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
-                    <h3 class="font-mono text-[10px] text-slate-500 uppercase mb-4 font-bold border-b border-white/10 pb-2">Competitor Threats</h3>
-                    <template x-for="(c, i) in competitors" :key="i">
-                        <div class="bg-white/5 border border-white/10 p-3 rounded-lg mb-2 relative group">
-                            <button @click="removeCompetitor(i)" class="absolute top-2 right-2 text-slate-600 hover:text-red-400 opacity-0 group-hover:opacity-100 text-xs"><i class="fa-solid fa-xmark"></i></button>
-                            <input type="text" x-model="c.name" class="bg-transparent border-b border-white/10 text-white text-sm w-full mb-3 focus:outline-none focus:border-red-400" placeholder="Competitor name">
-                            <div class="mb-2">
-                                <div class="flex justify-between text-xs mb-1"><span class="text-slate-400">Threat Level</span><span class="text-white font-bold font-mono" x-text="c.threatLevel + '/10'"></span></div>
-                                <input type="range" x-model.number="c.threatLevel" min="1" max="10" class="w-full accent-red-400">
-                            </div>
-                            <div class="mb-2">
-                                <div class="flex justify-between text-xs mb-1"><span class="text-slate-400">Your Capability</span><span class="text-white font-bold font-mono" x-text="c.capability + '/10'"></span></div>
-                                <input type="range" x-model.number="c.capability" min="1" max="10" class="w-full accent-blue-400">
-                            </div>
-                            <div>
-                                <div class="flex justify-between text-xs mb-1"><span class="text-slate-400">Revenue at Risk %</span><span class="text-white font-bold font-mono" x-text="c.revenueAtRisk + '%'"></span></div>
-                                <input type="range" x-model.number="c.revenueAtRisk" min="0" max="100" class="w-full accent-orange-400">
-                            </div>
-                        </div>
-                    </template>
-                    <button @click="addCompetitor()" x-show="competitors.length < 8" class="w-full border border-dashed border-white/15 text-slate-500 hover:text-white py-2 rounded-lg text-xs mt-2">+ Add Competitor</button>
-                </div>
-                <button @click="calculate()" class="w-full bg-red-600 hover:bg-red-500 text-white font-bold py-3 rounded-lg transition-all flex items-center justify-center gap-2">
-                    <span x-show="!loading"><i class="fa-solid fa-shield-virus"></i> ANALYZE THREATS</span>
-                    <span x-show="loading"><i class="fa-solid fa-circle-notch fa-spin"></i> Processing...</span>
-                </button>
-                <div x-show="history && history.length > 1" class="bg-white/5 border border-white/10 p-4 rounded-xl">
-                    <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-2">History</h4>
-                    <template x-for="(h, i) in history.slice(-3)" :key="i">
-                        <div class="flex justify-between text-xs text-slate-400 mb-1">
-                            <span x-text="h.date"></span>
-                            <span class="font-mono text-white" x-text="Math.round(h.data.immunityScore || 0) + '/100'"></span>
-                        </div>
-                    </template>
-                </div>
-            </div>
-            <!-- RIGHT: RESULTS -->
-            <div class="lg:col-span-7 space-y-4">
-                <div x-show="!result" class="flex flex-col items-center justify-center border-2 border-dashed border-white/10 rounded-xl text-slate-500 py-20">
-                    <i class="fa-solid fa-shield-virus text-5xl mb-4 opacity-20"></i>
-                    <p class="font-mono text-xs uppercase">Run Analysis</p>
-                </div>
-                <div x-show="result" x-transition class="space-y-4">
-                    <div class="p-5 rounded-xl border-2" :class="result?.verdictColor?.includes('green') ? 'border-green-500/50 bg-green-900/10' : result?.verdictColor?.includes('red') ? 'border-red-500/50 bg-red-900/10' : 'border-yellow-500/50 bg-yellow-900/10'">
-                        <p class="text-[10px] text-slate-400 uppercase mb-1">Verdict</p>
-                        <h3 class="text-2xl font-bold font-mono" :class="result?.verdictColor" x-text="result?.verdict"></h3>
-                        <p class="text-sm text-slate-400 mt-1" x-text="result?.bias"></p>
-                    </div>
-                    <div class="grid grid-cols-3 gap-3">
-                        <div class="bg-white/5 border border-white/10 p-4 rounded-xl text-center">
-                            <p class="text-[10px] text-slate-500 uppercase">Immunity Score</p>
-                            <h3 class="text-3xl font-bold font-mono text-white" x-text="result?.immunityScore"></h3>
-                            <p class="text-slate-500 text-xs">/100</p>
-                        </div>
-                        <div class="bg-white/5 border border-white/10 p-4 rounded-xl text-center">
-                            <p class="text-[10px] text-slate-500 uppercase">Avg Threat</p>
-                            <h3 class="text-3xl font-bold font-mono text-red-400" x-text="result?.avgThreat"></h3>
-                            <p class="text-slate-500 text-xs">/10</p>
-                        </div>
-                        <div class="bg-white/5 border border-white/10 p-4 rounded-xl text-center">
-                            <p class="text-[10px] text-slate-500 uppercase">Revenue at Risk</p>
-                            <h3 class="text-3xl font-bold font-mono text-orange-400" x-text="result?.totalRevenueAtRisk + '%'"></h3>
-                        </div>
-                    </div>
-                    <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
-                        <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-3">Threat Radar</h4>
-                        <canvas id="fintechImmuneRadar"></canvas>
-                    </div>
-                    <div x-show="result?.priorityRanked" class="bg-white/5 border border-white/10 p-5 rounded-xl">
-                        <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-3">Priority Ranking (by urgency)</h4>
-                        <template x-for="(c, i) in result?.priorityRanked || []" :key="i">
-                            <div class="flex items-center justify-between py-2 border-b border-white/5 last:border-0">
-                                <div>
-                                    <span class="text-white text-sm font-bold" x-text="c.name"></span>
-                                    <span class="ml-2 text-xs px-2 py-0.5 rounded-full" :class="c.quadrant.color + ' bg-white/5'" x-text="c.quadrant.label"></span>
-                                </div>
-                                <div class="text-right">
-                                    <span class="text-xs text-slate-400">Severity <span class="text-white font-mono" x-text="c.severity"></span></span>
-                                    <span class="text-xs text-slate-400 ml-2">Urgency <span class="text-white font-mono" x-text="c.urgency"></span></span>
-                                </div>
-                            </div>
-                        </template>
-                    </div>
-                    <div class="bg-white/[0.03] border border-white/10 p-5 rounded-xl">
-                        <h3 class="font-mono text-white text-xs font-bold mb-3 flex items-center gap-2"><i class="fa-solid fa-robot text-blue-400"></i> AI ANALYSIS</h3>
-                        <div class="font-mono text-xs text-slate-300 bg-black/40 p-4 rounded border border-white/10 mb-3 max-h-32 overflow-hidden relative">
-                            <div class="absolute inset-0 bg-gradient-to-b from-transparent to-black/90 pointer-events-none"></div>
-                            <pre class="whitespace-pre-wrap font-sans leading-relaxed" x-text="generatePrompt()"></pre>
-                        </div>
-                        <button @click="copyToClipboard(generatePrompt(), 'Analysis')" class="w-full border border-blue-500 text-blue-400 hover:bg-blue-500 hover:text-white font-bold py-2.5 rounded text-xs transition-all flex items-center justify-center gap-2">
-                            <i class="fa-solid fa-wand-magic-sparkles"></i> COPY AI PROMPT
+<section x-show="currentTab === 'fintechimmune'" x-data="fintechImmuneComponent" x-cloak
+         class="tool-overlay immune-tool" aria-labelledby="immune-title">
+    <div class="immune-inner">
+        <header class="immune-intro">
+            <h2 id="immune-title">Immune Response Matrix</h2>
+            <p>Compare fintech threats against your bank’s capabilities and choose where to build, partner, or monitor.</p>
+        </header>
+        <div x-show="!showingResults">
+            <form class="immune-card" @submit.prevent="calculate()" novalidate>
+                <header class="immune-heading">
+                    <h3 tabindex="-1" x-ref="inputTitle">Competitors</h3>
+                    <button type="button" class="immune-secondary" :disabled="competitors.length >= 8" @click="addCompetitor()"
+                            :aria-label="competitors.length >= 8 ? 'Eight competitor limit reached' : 'Add competitor'">
+                        <i class="fa-solid fa-plus" aria-hidden="true"></i> Add
+                    </button>
+                </header>
+                <template x-for="(c, i) in competitors" :key="c.id">
+                    <div class="immune-entry">
+                        <button type="button" class="immune-toggle" :id="'immune-toggle-' + c.id"
+                                :aria-expanded="editingId === c.id" :aria-controls="'immune-editor-' + c.id"
+                                @click="editingId = editingId === c.id ? null : c.id">
+                            <span><strong x-text="c.name || 'New competitor'"></strong>
+                                <small x-text="'Threat ' + c.threatLevel + '/10 · Capability ' + c.capability + '/10'"></small></span>
+                            <i class="fa-solid" :class="editingId === c.id ? 'fa-chevron-up' : 'fa-chevron-down'" aria-hidden="true"></i>
                         </button>
+                        <div class="immune-editor" x-show="editingId === c.id" :id="'immune-editor-' + c.id">
+                            <label>Competitor name
+                                <input type="text" required :id="'immune-name-' + c.id" x-model="c.name"
+                                       @input="$el.setCustomValidity('')" autocomplete="off">
+                            </label>
+                            <label><span>Threat level <b x-text="c.threatLevel + ' / 10'"></b></span>
+                                <input type="range" min="1" max="10" step="1" x-model.number="c.threatLevel" aria-label="Threat level">
+                            </label>
+                            <label><span>Your capability <b x-text="c.capability + ' / 10'"></b></span>
+                                <input type="range" min="1" max="10" step="1" x-model.number="c.capability" aria-label="Your capability">
+                            </label>
+                            <label>Revenue at risk (%)
+                                <input type="number" min="0" max="100" step="any" inputmode="decimal" required
+                                       :id="'immune-exposure-' + c.id" x-model.number="c.revenueAtRisk">
+                            </label>
+                            <button type="button" class="immune-remove" :disabled="competitors.length <= 1"
+                                    @click="removeCompetitor(i)">Remove competitor</button>
+                        </div>
                     </div>
+                </template>
+                <div class="immune-actions">
+                    <button type="submit" class="immune-primary">Analyze threats <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
                 </div>
-            </div>
+            </form>
+            <details class="immune-card immune-history" x-show="history.length">
+                <summary>Saved assessments <span x-text="history.length"></span></summary>
+                <ul>
+                    <template x-for="(entry, i) in history.slice().reverse()" :key="i">
+                        <li><span><strong x-text="entry.date"></strong>
+                            <small x-text="'Immunity score ' + (entry.data?.immunityScore ?? '—') + '/100'"></small></span>
+                            <button type="button" class="immune-secondary" x-show="entry.data?.mapped?.length" @click="restoreInputs(entry)">Use inputs</button>
+                        </li>
+                    </template>
+                </ul>
+            </details>
+        </div>
+        <div x-show="showingResults" class="immune-results">
+            <section class="immune-scorecard">
+                <div class="immune-heading">
+                    <h3 tabindex="-1" x-ref="resultTitle">Assessment results</h3>
+                    <strong class="immune-verdict" x-text="result?.verdict.toLowerCase()"></strong>
+                </div>
+                <dl><div><dt>Immunity score</dt><dd><strong x-text="result?.immunityScore"></strong> / 100</dd></div>
+                    <div><dt>Average threat</dt><dd><strong x-text="result?.avgThreat"></strong> / 10</dd></div>
+                </dl>
+                <p x-text="result?.bias"></p>
+                <details><summary>How scoring works</summary>
+                    <p class="immune-note">Capability contributes up to 60 points, weighted by each competitor’s revenue exposure. Lower average threat contributes up to 40 more. If all exposures are zero, capabilities count equally.</p>
+                </details>
+                <button type="button" class="immune-secondary" @click="editAssessment()">Edit inputs</button>
+            </section>
+            <section class="immune-card">
+                <h3>Response priorities</h3>
+                <p class="immune-note" x-text="result?.priorityRanked[0]?.urgency > 0 ? 'Ranked by threat severity, revenue exposure, and your capability gap.' : 'All urgency scores are zero. Review the exposure and capability estimates before prioritizing.'"></p>
+                <ol class="immune-priorities">
+                    <template x-for="(c, i) in result?.priorityRanked || []" :key="i">
+                        <li><div class="immune-priority-label"><h4 x-text="c.name"></h4><span x-text="c.quadrant.label"></span></div>
+                            <p x-text="c.quadrant.strategy"></p>
+                            <small x-text="'Exposure ' + c.revenueAtRisk + '% · Severity ' + c.severity + ' · Urgency ' + c.urgency"></small>
+                        </li>
+                    </template>
+                </ol>
+                <p class="immune-note">Combined exposure estimates sum to <strong x-text="result?.totalRevenueAtRisk + '%'"></strong>. Multiple competitors can affect the same revenue.</p>
+            </section>
+            <section class="immune-card">
+                <h3>Capability comparison</h3>
+                <ul class="immune-comparison">
+                    <template x-for="(c, i) in result?.mapped || []" :key="i">
+                        <li><strong x-text="c.name"></strong>
+                            <div class="immune-compare-track" aria-hidden="true"><span :style="{ width: (c.capability * 10) + '%' }"></span>
+                                <b x-show="c.benchmark !== null" :style="{ left: (c.benchmark * 10) + '%' }"></b></div>
+                            <small x-text="'Your score ' + c.capability + '/10' + (c.benchmark !== null ? ' · Reference ' + c.benchmark + '/10' : '')"></small></li>
+                    </template>
+                </ul>
+                <details x-ref="radarDetails" @toggle="drawRadar()" x-show="result?.mapped.length >= 3 && !!window.Chart">
+                    <summary>View radar chart</summary><canvas id="fintechImmuneRadar" aria-label="Radar chart of the capability scores listed above" role="img"></canvas>
+                </details>
+            </section>
+            <section class="immune-card">
+                <h3>Analysis prompt</h3>
+                <details><summary>Preview prompt</summary><pre x-text="generatePrompt()"></pre></details>
+                <button type="button" class="immune-secondary" @click="copyToClipboard(generatePrompt(), 'Analysis')">
+                    <i class="fa-regular fa-copy" aria-hidden="true"></i> Copy prompt
+                </button>
+            </section>
         </div>
     </div>
-</div>
+</section>
 
 <!-- TOOL: Experience Gap Scanner -->
-<div x-show="currentTab === 'expgap'" x-data="experienceGapComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'expgap'" x-data="experienceGapComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-mobile-screen-button mr-2 text-pink-400"></i>Experience Gap Scanner</h2>
@@ -8355,7 +8361,7 @@ END-IF."></textarea>
 </div>
 
 <!-- TOOL: Margin Erosion Tracker -->
-<div x-show="currentTab === 'marginrisk'" x-data="marginErosionComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'marginrisk'" x-data="marginErosionComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-chart-pie mr-2 text-orange-400"></i>Margin Erosion Tracker</h2>
@@ -8472,7 +8478,7 @@ END-IF."></textarea>
 </div>
 
 <!-- TOOL: Super App Risk Index -->
-<div x-show="currentTab === 'superapp'" x-data="superAppRiskComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'superapp'" x-data="superAppRiskComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-layer-group mr-2 text-violet-400"></i>Super App Risk Index</h2>
@@ -8575,7 +8581,7 @@ END-IF."></textarea>
 </div>
 
 <!-- TOOL: Data Swamp Detector -->
-<div x-show="currentTab === 'dataswamp'" x-data="dataSwampComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'dataswamp'" x-data="dataSwampComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-water mr-2 text-emerald-400"></i>Data Swamp Detector</h2>
@@ -8691,7 +8697,7 @@ END-IF."></textarea>
 </div>
 
 <!-- TOOL: HIPPO Index -->
-<div x-show="currentTab === 'hippo'" x-data="hippoIndexComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'hippo'" x-data="hippoIndexComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-hippo mr-2 text-amber-400"></i>HIPPO Index</h2>
@@ -8819,7 +8825,7 @@ END-IF."></textarea>
 </div>
 
 <!-- TOOL: Watermelon Report Scanner -->
-<div x-show="currentTab === 'watermelonscan'" x-data="watermelonScanComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'watermelonscan'" x-data="watermelonScanComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-circle-half-stroke mr-2 text-green-400"></i>Watermelon Report Scanner</h2>
@@ -8943,7 +8949,7 @@ END-IF."></textarea>
 </div>
 
 <!-- TOOL: Batch vs Real-Time Gauge -->
-<div x-show="currentTab === 'batchgauge'" x-data="batchGaugeComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'batchgauge'" x-data="batchGaugeComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-gauge-high mr-2 text-cyan-400"></i>Batch vs Real-Time Gauge</h2>
@@ -9079,7 +9085,7 @@ END-IF."></textarea>
 </div>
 
 <!-- TOOL: Psychological Safety Index -->
-<div x-show="currentTab === 'psysafety'" x-data="psychSafetyComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'psysafety'" x-data="psychSafetyComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-shield-heart mr-2 text-rose-400"></i>Psychological Safety Index</h2>
@@ -9184,7 +9190,7 @@ END-IF."></textarea>
 </div>
 
 <!-- TOOL: Silo Density Scanner -->
-<div x-show="currentTab === 'silodensity'" x-data="siloDensityComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'silodensity'" x-data="siloDensityComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-cubes-stacked mr-2 text-slate-400"></i>Silo Density Scanner</h2>
@@ -9299,7 +9305,7 @@ END-IF."></textarea>
 </div>
 
 <!-- TOOL: Blame Culture Index -->
-<div x-show="currentTab === 'blameidx'" x-data="blameIndexComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'blameidx'" x-data="blameIndexComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-hand-point-right mr-2 text-red-400"></i>Blame Culture Index</h2>
@@ -9421,7 +9427,7 @@ END-IF."></textarea>
 </div>
 
 <!-- TOOL: Zombie Scrum Detector -->
-<div x-show="currentTab === 'zombiescrum'" x-data="zombieScrumComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'zombiescrum'" x-data="zombieScrumComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-skull mr-2 text-gray-400"></i>Zombie Scrum Detector</h2>
@@ -9525,7 +9531,7 @@ END-IF."></textarea>
 </div>
 
 <!-- TOOL: Governance Velocity Gap -->
-<div x-show="currentTab === 'govgap'" x-data="govVelocityGapComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px" class="">
+<div x-show="currentTab === 'govgap'" x-data="govVelocityGapComponent" x-cloak class="tool-overlay" class="">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-5 md:mb-10">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-arrows-left-right mr-2 text-yellow-400"></i>Governance Velocity Gap</h2>
@@ -9656,7 +9662,7 @@ END-IF."></textarea>
     </div>
 </div>
 
-<div x-show="currentTab === 'dodaudit'" x-data="dodAuditComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px" class="">
+<div x-show="currentTab === 'dodaudit'" x-data="dodAuditComponent" x-cloak class="tool-overlay" class="">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-5 md:mb-10">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-clipboard-check mr-2 text-indigo-400"></i>Definition of Done Audit</h2>
@@ -9766,7 +9772,7 @@ END-IF."></textarea>
     </div>
 </div>
 
-<div x-show="currentTab === 'govquadrant'" x-data="govQuadrantComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px" class="">
+<div x-show="currentTab === 'govquadrant'" x-data="govQuadrantComponent" x-cloak class="tool-overlay" class="">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-5 md:mb-10">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-chart-scatter mr-2 text-purple-400"></i>Data Governance Quadrant</h2>
@@ -9906,7 +9912,7 @@ END-IF."></textarea>
     </div>
 </div>
 
-<div x-show="currentTab === 'shadowrisk'" x-data="shadowRiskDeepComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px" class="">
+<div x-show="currentTab === 'shadowrisk'" x-data="shadowRiskDeepComponent" x-cloak class="tool-overlay" class="">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-5 md:mb-10">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-ghost mr-2 text-red-400"></i>Shadow IT Deep Risk</h2>
@@ -10072,7 +10078,7 @@ END-IF."></textarea>
     </div>
 </div>
 
-<div x-show="currentTab === 'p2pready'" x-data="p2pReadinessComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px" class="">
+<div x-show="currentTab === 'p2pready'" x-data="p2pReadinessComponent" x-cloak class="tool-overlay" class="">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-5 md:mb-10">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-road mr-2 text-blue-400"></i>Project-to-Product Readiness</h2>
@@ -10183,7 +10189,7 @@ END-IF."></textarea>
     </div>
 </div>
 
-<div x-show="currentTab === 'tshape'" x-data="tShapeScanComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px" class="">
+<div x-show="currentTab === 'tshape'" x-data="tShapeScanComponent" x-cloak class="tool-overlay" class="">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-5 md:mb-10">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-users-between-lines mr-2 text-cyan-400"></i>T-Shape Team Scan</h2>
@@ -10353,7 +10359,7 @@ END-IF."></textarea>
     </div>
 </div>
 
-<div x-show="currentTab === 'maturity'" x-data="maturityLevelComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'maturity'" x-data="maturityLevelComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <h2 class="text-2xl font-bold text-white mb-1 flex items-center gap-3">
             <i class="fa-solid fa-layer-group text-blue-400"></i> Maturity Level Assessment
@@ -10502,7 +10508,7 @@ END-IF."></textarea>
 </div>
 
 <!-- ===== TOOL C: LIGHTHOUSE SELECTION CHECKLIST (canonical book Tool C, lines 6617-6677) ===== -->
-<div x-show="currentTab === 'goldilocks'" x-data="lighthouseGateComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'goldilocks'" x-data="lighthouseGateComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="mb-6">
             <div class="text-xs font-mono text-amber-300 uppercase tracking-widest mb-1">Tool C · The Toolkit</div>
@@ -10680,7 +10686,7 @@ END-IF."></textarea>
 </div>
 
 <!-- ===== TOOL A: AGILE DATA READINESS ASSESSMENT (canonical book Tool A, lines 6395-6558) ===== -->
-<div x-show="currentTab === 'readiness'" x-data="agileReadinessComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'readiness'" x-data="agileReadinessComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="mb-6">
             <div class="text-xs font-mono text-amber-300 uppercase tracking-widest mb-1">Tool A · The Toolkit</div>
@@ -10857,7 +10863,7 @@ END-IF."></textarea>
 </div>
 
 <!-- ===== P1.1 — CULTURAL DEBT AUDIT (book Ch.3 lines 1674-1720) ===== -->
-<div x-show="currentTab === 'cultural-debt'" x-data="culturalDebtAuditComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'cultural-debt'" x-data="culturalDebtAuditComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="mb-6">
             <div class="text-xs font-mono text-rose-300 uppercase tracking-widest mb-1">Chapter 3 · The Cultural Debt</div>
@@ -10943,7 +10949,7 @@ END-IF."></textarea>
 </div>
 
 <!-- ===== P1.2 — BILINGUAL COMPASS (book Ch.8 lines 4525-4583) ===== -->
-<div x-show="currentTab === 'bilingual-compass'" x-data="bilingualCompassComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'bilingual-compass'" x-data="bilingualCompassComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="mb-6">
             <div class="text-xs font-mono text-emerald-300 uppercase tracking-widest mb-1">Chapter 8 · The New Leader</div>
@@ -11025,7 +11031,7 @@ END-IF."></textarea>
 </div>
 
 <!-- ===== P1.3 — AGILE TALENT RADAR (book Ch.8 lines 4585-4602) ===== -->
-<div x-show="currentTab === 'talent-radar'" x-data="agileTalentRadarComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'talent-radar'" x-data="agileTalentRadarComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="mb-6">
             <div class="text-xs font-mono text-indigo-300 uppercase tracking-widest mb-1">Chapter 8 · The New Leader</div>
@@ -11097,7 +11103,7 @@ END-IF."></textarea>
 </div>
 
 <!-- ===== P1.5 — MIDDLE-MANAGER REINVENTION (book Ch.8 lines 4861-4942) ===== -->
-<div x-show="currentTab === 'mmr'" x-data="middleManagerReinventionComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'mmr'" x-data="middleManagerReinventionComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="mb-6">
             <div class="text-xs font-mono text-orange-300 uppercase tracking-widest mb-1">Chapter 8 · Special Dispatch to the Frozen Middle</div>
@@ -11201,7 +11207,7 @@ END-IF."></textarea>
 </div>
 
 <!-- ===== P1.6 — STORYBOARD AUDIT (book Ch.8 lines 4998-5030, Snow White) ===== -->
-<div x-show="currentTab === 'storyboard'" x-data="storyboardAuditComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'storyboard'" x-data="storyboardAuditComponent" x-cloak class="tool-overlay">
     <div class="max-w-7xl mx-auto">
         <div class="mb-6">
             <div class="text-xs font-mono text-pink-300 uppercase tracking-widest mb-1">Chapter 8 · Airbnb's "Snow White"</div>
@@ -11293,7 +11299,7 @@ END-IF."></textarea>
 </div>
 
 <!-- ===== P1.7 — 3 R's WORKFORCE TRANSITION (book Ch.10 lines 6155-6168) ===== -->
-<div x-show="currentTab === 'three-r'" x-data="threeRPlannerComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'three-r'" x-data="threeRPlannerComponent" x-cloak class="tool-overlay">
     <div class="max-w-7xl mx-auto">
         <div class="mb-6">
             <div class="text-xs font-mono text-teal-300 uppercase tracking-widest mb-1">Chapter 10 · The 3 R's Strategy</div>
@@ -11395,7 +11401,7 @@ END-IF."></textarea>
 </div>
 
 <!-- ===== P1.8 — SIX-PAGE MEMO ENFORCER (book Ch.8 lines 5176-5200) ===== -->
-<div x-show="currentTab === 'memo'" x-data="sixPageMemoComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'memo'" x-data="sixPageMemoComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="mb-6">
             <div class="text-xs font-mono text-yellow-300 uppercase tracking-widest mb-1">Chapter 8 · The Amazon Six-Page Memo Rule</div>
@@ -11464,93 +11470,94 @@ END-IF."></textarea>
 </div>
 
 <!-- ===== P1.9 — MYSTERY-SHOP TEST (book Ch.1 lines 597-604) ===== -->
-<div x-show="currentTab === 'mysteryshop'" x-data="mysteryShopComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
-    <div class="max-w-6xl mx-auto">
-        <div class="mb-6">
-            <div class="text-xs font-mono text-red-300 uppercase tracking-widest mb-1">Chapter 1 · Your First Call Monday</div>
-            <h2 class="text-2xl md:text-3xl font-bold text-white mb-2 flex items-center gap-3">
-                <i class="fa-solid fa-user-secret text-red-400"></i> Mystery-Shop Test
-            </h2>
-            <p class="text-slate-400 text-sm max-w-3xl">Open an account on a leading fintech app (Revolut / Wise / Nubank). Count the clicks. Then try the same on YOUR bank's app. The difference in friction is your "Burning Platform."</p>
-        </div>
-        <div class="bg-white/5 border border-white/10 rounded-lg p-3 mb-4 flex items-center gap-3">
-            <label class="text-[10px] font-mono text-slate-500 uppercase shrink-0">Journey:</label>
-            <input type="text" x-model="journeyName" class="flex-1 bg-white/5 border border-white/10 text-white text-sm p-2 rounded" />
-        </div>
-        <div class="grid lg:grid-cols-12 gap-6">
-            <div class="lg:col-span-7 grid md:grid-cols-2 gap-4">
-                <template x-for="side in [{key:'own',color:'red',label:'Our Bank'},{key:'rival',color:'green',label:'Rival (Fintech)'}]" :key="side.key">
-                    <div class="bg-white/5 border border-white/10 rounded-xl p-3 space-y-2">
-                        <div class="font-mono text-[11px] uppercase font-bold pb-2 border-b border-white/10" :class="side.color === 'red' ? 'text-red-300' : 'text-green-300'" x-text="side.label"></div>
-                        <input type="text" x-model="$data[side.key].name" placeholder="Name" class="w-full bg-white/5 border border-white/10 text-white text-xs p-1.5 rounded" />
-                        <div class="grid grid-cols-2 gap-2 text-xs">
-                            <div><label class="text-[9px] font-mono text-slate-500 uppercase">Clicks</label><input type="number" min="0" x-model.number="$data[side.key].clicks" class="w-full bg-white/5 border border-white/10 text-white p-1.5 rounded" /></div>
-                            <div><label class="text-[9px] font-mono text-slate-500 uppercase">Screens</label><input type="number" min="0" x-model.number="$data[side.key].screens" class="w-full bg-white/5 border border-white/10 text-white p-1.5 rounded" /></div>
-                            <div><label class="text-[9px] font-mono text-slate-500 uppercase">Form fields</label><input type="number" min="0" x-model.number="$data[side.key].fields" class="w-full bg-white/5 border border-white/10 text-white p-1.5 rounded" /></div>
-                            <div><label class="text-[9px] font-mono text-slate-500 uppercase">Time (min)</label><input type="number" min="0" x-model.number="$data[side.key].timeMin" class="w-full bg-white/5 border border-white/10 text-white p-1.5 rounded" /></div>
-                        </div>
-                        <div>
-                            <label class="text-[9px] font-mono text-slate-500 uppercase block mb-1">Friction tags</label>
-                            <div class="flex flex-wrap gap-1">
-                                <template x-for="tag in commonFrictionTags" :key="tag">
-                                    <button @click="toggleFriction(side.key, tag)"
-                                            class="text-[10px] px-2 py-0.5 rounded-full border"
-                                            :class="$data[side.key].friction.includes(tag) ? (side.color === 'red' ? 'bg-red-500/20 border-red-500/40 text-red-200' : 'bg-green-500/20 border-green-500/40 text-green-200') : 'bg-white/5 border-white/10 text-slate-400 hover:bg-white/10'"
-                                            x-text="tag"></button>
+<div x-show="currentTab === 'mysteryshop'" x-data="mysteryShopComponent" x-cloak class="tool-overlay mystery-shop">
+    <div class="shop-inner">
+        <header class="shop-heading">
+            <p>Chapter 1 · Your First Call Monday</p>
+            <h2>Mystery-Shop Test</h2>
+            <p>Complete the same task in your bank’s app and a rival app. Record what it takes in each, then compare their friction scores.</p>
+        </header>
+        <div class="shop-workspace">
+            <form class="shop-card shop-form" @submit.prevent="calculate()" @input="clearComparison()">
+                <label class="shop-journey">Customer task
+                    <input type="text" required x-model="journeyName" placeholder="e.g. Open a current account">
+                </label>
+                <table class="shop-measures">
+                    <caption class="sr-only">Customer journey measurements</caption>
+                    <thead><tr>
+                        <th scope="col">Measure</th>
+                        <template x-for="side in sides" :key="side.key"><th scope="col" x-text="side.label"></th></template>
+                    </tr></thead>
+                    <tbody>
+                        <tr>
+                            <th scope="row">App name</th>
+                            <template x-for="side in sides" :key="side.key">
+                                <td><input type="text" required x-model="$data[side.key].name" :aria-label="side.label + ' name'"></td>
+                            </template>
+                        </tr>
+                        <template x-for="metric in metrics" :key="metric.key">
+                            <tr>
+                                <th scope="row" x-text="metric.label"></th>
+                                <template x-for="side in sides" :key="side.key">
+                                    <td><input type="number" min="0" required :step="metric.key === 'timeMin' ? 'any' : '1'"
+                                               :inputmode="metric.key === 'timeMin' ? 'decimal' : 'numeric'"
+                                               :id="'shop-' + side.key + '-' + metric.key"
+                                               :aria-label="side.label + ' ' + metric.label" x-model.number="$data[side.key][metric.key]"></td>
                                 </template>
-                            </div>
-                        </div>
-                    </div>
-                </template>
-                <button @click="calculate()" :disabled="loading"
-                        class="md:col-span-2 w-full bg-red-600 hover:bg-red-500 text-white font-bold py-3 rounded-lg transition-all">
-                    <span x-show="!loading"><i class="fa-solid fa-user-secret mr-2"></i>Compare Friction</span>
-                    <span x-show="loading"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Comparing...</span>
-                </button>
-            </div>
-            <div class="lg:col-span-5 space-y-4">
-                <template x-if="!result">
-                    <div class="bg-white/5 border border-white/10 rounded-xl p-6 text-center">
-                        <i class="fa-solid fa-user-secret text-4xl text-slate-600 mb-3"></i>
-                        <p class="text-slate-500 text-sm">Fill in both apps' click counts and tag the friction. Then compare.</p>
-                    </div>
-                </template>
-                <template x-if="result">
-                    <div class="space-y-4">
-                        <div class="rounded-xl p-5 border" :class="result.verdictBg">
-                            <div class="text-[10px] uppercase font-mono mb-1" :class="result.verdictColor" x-text="result.verdict"></div>
-                            <div class="flex items-baseline gap-2 mb-2">
-                                <span class="text-5xl font-bold" :class="result.verdictColor" x-text="result.ratio + '×'"></span>
-                                <span class="text-slate-400 text-sm">friction ratio</span>
-                            </div>
-                            <div class="text-white font-bold text-base mb-2" x-text="result.verdictTitle"></div>
-                            <p class="text-slate-300 text-xs mb-3" x-text="result.verdictDesc"></p>
-                            <p class="text-red-200 text-xs mt-2" x-text="result.action"></p>
-                        </div>
-                        <template x-if="result.ownExtraFriction.length">
-                            <div class="bg-white/5 border border-white/10 rounded-xl p-4">
-                                <div class="font-mono text-[10px] text-slate-500 uppercase mb-3 font-bold border-b border-white/10 pb-2">Friction tags WE have that the rival does not</div>
-                                <div class="flex flex-wrap gap-1">
-                                    <template x-for="tag in result.ownExtraFriction" :key="tag">
-                                        <span class="text-xs bg-red-500/20 text-red-200 px-2 py-0.5 rounded-full" x-text="tag"></span>
-                                    </template>
-                                </div>
-                            </div>
+                            </tr>
                         </template>
-                        <div class="bg-white/5 border border-white/10 rounded-xl p-4">
-                            <div class="font-mono text-[10px] text-slate-500 uppercase mb-3 font-bold border-b border-white/10 pb-2">AI CX Prompt</div>
-                            <pre class="text-[11px] text-slate-300 whitespace-pre-wrap max-h-48 overflow-y-auto bg-black/30 rounded-lg p-3" x-text="generatePrompt()"></pre>
-                            <button @click="copyPrompt()" class="mt-2 text-xs text-red-400 hover:text-red-300"><i class="fa-solid fa-copy mr-1"></i>Copy Prompt</button>
+                    </tbody>
+                </table>
+                <details class="shop-tags">
+                    <summary>Friction tags <span x-text="(own.friction.length + rival.friction.length) + ' selected'"></span></summary>
+                    <template x-for="side in sides" :key="side.key">
+                        <fieldset class="shop-tag-list">
+                            <legend x-text="$data[side.key].name || side.label"></legend>
+                            <template x-for="tag in commonFrictionTags" :key="tag">
+                                <button type="button" @click="toggleFriction(side.key, tag)" :aria-pressed="$data[side.key].friction.includes(tag).toString()" x-text="tag"></button>
+                            </template>
+                        </fieldset>
+                    </template>
+                </details>
+                <p x-cloak x-show="errorMessage" role="alert" class="shop-feedback" x-text="errorMessage"></p>
+                <button class="shop-primary" type="submit">Compare friction <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
+            </form>
+            <div class="shop-analysis">
+                <section x-show="result" x-cloak class="shop-card shop-result" aria-labelledby="shop-result-title">
+                    <h3 id="shop-result-title" x-ref="comparisonHeading" tabindex="-1">Comparison result</h3>
+                    <template x-if="result">
+                        <div>
+                            <p class="shop-verdict"><strong x-text="formatScore(result.ratio) + '×'"></strong><span x-text="result.verdict"></span></p>
+                            <p class="shop-conclusion" x-text="result.verdictTitle"></p>
+                            <dl class="shop-scores">
+                                <template x-for="side in sides" :key="side.key">
+                                    <div><dt x-text="$data[side.key].name"></dt><dd><strong x-text="formatScore(result[side.key + 'Score'])"></strong> points</dd></div>
+                                </template>
+                            </dl>
+                            <p x-show="result.driver" class="shop-driver"><strong>Largest gap</strong> <span x-text="result.driver"></span></p>
+                            <p class="shop-action" x-text="result.action"></p>
+                            <p x-show="result.ownExtraFriction.length" class="shop-extra"><strong>Only in your app</strong> <span x-text="result.ownExtraFriction.join(', ')"></span></p>
+                            <details class="shop-prompt">
+                                <summary>CX analysis prompt</summary>
+                                <textarea readonly aria-label="CX analysis prompt" x-ref="promptText" :value="generatePrompt()"></textarea>
+                                <button type="button" @click="copyPrompt()">Copy prompt</button>
+                                <p role="status" x-text="copyStatus"></p>
+                            </details>
                         </div>
-                    </div>
-                </template>
+                    </template>
+                </section>
+                <details class="shop-card shop-method">
+                    <summary>How the score works</summary>
+                    <p>A click adds 1 point, a screen adds 2, a form field adds 1.5, a minute adds 2, and each friction tag adds 5.</p>
+                    <p>The ratio divides your bank’s score by the rival app’s score. A ratio of 1 means equal friction.</p>
+                </details>
             </div>
         </div>
     </div>
 </div>
 
 <!-- ===== P1.11 — REGULATORY SANDBOX SHIELDS (book Ch.7 lines 3763-3835) ===== -->
-<div x-show="currentTab === 'shields'" x-data="sandboxShieldsComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'shields'" x-data="sandboxShieldsComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="mb-6">
             <div class="text-xs font-mono text-cyan-300 uppercase tracking-widest mb-1">Chapter 7 · The Bubble — Regulatory Sandbox</div>
@@ -11632,7 +11639,7 @@ END-IF."></textarea>
 </div>
 
 <!-- ===== P1.12 — RESKILLING PROGRAM PLANNER (book Ch.8 lines 4465-4495, OCBC) ===== -->
-<div x-show="currentTab === 'reskill'" x-data="reskillingPlannerComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'reskill'" x-data="reskillingPlannerComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="mb-6">
             <div class="text-xs font-mono text-lime-300 uppercase tracking-widest mb-1">Chapter 8 · OCBC "Future Smart"</div>
@@ -11710,7 +11717,7 @@ END-IF."></textarea>
 </div>
 
 <!-- ===== P1.13 — VESTED OUTSOURCING (book Ch.6 lines 3412-3502) ===== -->
-<div x-show="currentTab === 'vested'" x-data="vestedClausesComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'vested'" x-data="vestedClausesComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="mb-6">
             <div class="text-xs font-mono text-amber-300 uppercase tracking-widest mb-1">Chapter 6 · Microsoft + Accenture Vested Pattern</div>
@@ -11809,7 +11816,7 @@ END-IF."></textarea>
 </div>
 
 <!-- ===== P1.14 — PII COST-OF-CARRY (book Ch.2 lines 691-707, Equifax) ===== -->
-<div x-show="currentTab === 'piicarry'" x-data="piiCostOfCarryComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'piicarry'" x-data="piiCostOfCarryComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="mb-6">
             <div class="text-xs font-mono text-violet-300 uppercase tracking-widest mb-1">Chapter 2 · Equifax 2017 — PII as Uranium</div>
@@ -11878,75 +11885,75 @@ END-IF."></textarea>
 </div>
 
 <!-- ===== P2.1 — OMAR 2015 FRICTION SIM (book Prologue lines 30-51) ===== -->
-<div x-show="currentTab === 'omar2015'" x-data="omar2015Component" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
-    <div class="max-w-4xl mx-auto">
-        <div class="mb-6">
-            <div class="text-xs font-mono text-orange-300 uppercase tracking-widest mb-1">Prologue · A Tale of Two Decades</div>
-            <h2 class="text-2xl md:text-3xl font-bold text-white mb-2 flex items-center gap-3">
-                <i class="fa-solid fa-clock-rotate-left text-orange-400"></i> Omar 2015 — Friction Sim
-            </h2>
-            <p class="text-slate-400 text-sm max-w-2xl">You are Omar, a small business owner. Your supplier offers a 20% inventory discount expiring Friday. You need a bridge loan from your bank. The "Wet Ink" branch process is between you and the cash. Can you beat Day 23?</p>
-        </div>
-
+<section x-show="currentTab === 'omar2015'" x-data="omar2015Component" x-cloak class="tool-overlay omar-sim" aria-label="Omar 2015 simulation">
+    <div class="omar-workspace">
         <template x-if="!active && !gameOver">
-            <div class="bg-white/5 border border-white/10 rounded-xl p-6 text-center">
-                <i class="fa-solid fa-clock-rotate-left text-5xl text-orange-400 mb-3"></i>
-                <p class="text-slate-300 text-sm mb-4">Tuesday, 2:00 PM. You\'re in traffic. You arrive at the branch at 2:15. Ticket #142. You forgot the stamped tax return. The discount expires Friday EOD.</p>
-                <button @click="start()" class="bg-orange-600 hover:bg-orange-500 text-white font-bold py-3 px-6 rounded-lg"><i class="fa-solid fa-play mr-2"></i>Begin the Branch Visit</button>
+            <div class="omar-card omar-intro">
+                <p class="omar-meta">Prologue · A Tale of Two Decades</p>
+                <h2>Omar 2015</h2>
+                <p>Your supplier is offering a 20% inventory discount. As Omar, a small business owner, you need a bridge loan before the offer starts to lose value.</p>
+                <div class="omar-brief"><i class="fa-solid fa-ticket" aria-hidden="true"></i><div><strong>Tuesday, 2:15 PM · Ticket #142</strong><p>You’ve just arrived at the branch. Six decisions will determine how long funding takes and how much of the discount you keep.</p></div></div>
+                <button type="button" class="omar-action" @click="start()">Begin the branch visit <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
             </div>
         </template>
 
         <template x-if="active && !gameOver">
-            <div class="space-y-4">
-                <div class="grid grid-cols-3 gap-3 text-center text-xs">
-                    <div class="bg-white/5 border border-white/10 rounded p-3"><div class="text-[9px] font-mono text-slate-500 uppercase">Day</div><div class="text-2xl font-bold text-orange-400" x-text="day"></div></div>
-                    <div class="bg-white/5 border border-white/10 rounded p-3"><div class="text-[9px] font-mono text-slate-500 uppercase">Stress</div><div class="text-2xl font-bold" :class="state.stress >= 70 ? 'text-red-400' : (state.stress >= 40 ? 'text-amber-400' : 'text-green-400')" x-text="state.stress + '/100'"></div></div>
-                    <div class="bg-white/5 border border-white/10 rounded p-3"><div class="text-[9px] font-mono text-slate-500 uppercase">Discount intact</div><div class="text-2xl font-bold" :class="state.discountIntactPct >= 90 ? 'text-green-400' : (state.discountIntactPct >= 50 ? 'text-amber-400' : 'text-red-400')" x-text="state.discountIntactPct + '%'"></div></div>
-                </div>
-
-                <div class="bg-white/5 border border-orange-500/30 rounded-xl p-5">
-                    <div class="text-[10px] font-mono text-orange-300 uppercase mb-2">Application stage: <span x-text="state.applicationStage"></span></div>
-                    <h3 class="text-white font-bold text-base mb-2" x-text="currentEvent.title"></h3>
-                    <p class="text-slate-300 text-sm mb-4" x-text="currentEvent.desc"></p>
-                    <div class="space-y-2">
-                        <template x-for="c in currentEvent.choices" :key="c.id">
-                            <button @click="applyChoice(c)" class="w-full text-left bg-white/5 hover:bg-orange-500/10 border border-white/10 hover:border-orange-500/40 text-slate-200 text-sm p-3 rounded transition-all">
-                                <i class="fa-solid fa-arrow-right text-orange-400 mr-2"></i><span x-text="c.label"></span>
-                            </button>
-                        </template>
-                    </div>
-                </div>
-
-                <template x-if="history.length > 0">
-                    <div class="bg-white/5 border border-white/10 rounded-xl p-3">
-                        <div class="font-mono text-[10px] text-slate-500 uppercase mb-2">Last action</div>
-                        <p class="text-slate-300 text-xs italic" x-text="history[history.length-1].msg"></p>
-                    </div>
-                </template>
+            <div>
+                <div class="omar-progress"><span x-text="'Decision ' + (feedback ? history.length : history.length + 1) + ' of ' + events.length"></span><progress :max="events.length" :value="history.length" aria-label="Decisions made"></progress></div>
+                <dl class="omar-metrics">
+                    <div><dt>Elapsed</dt><dd x-text="day + (day === 1 ? ' day' : ' days')"></dd></div>
+                    <div><dt>Stress</dt><dd x-text="state.stress + '/100'"></dd></div>
+                    <div><dt>Discount</dt><dd x-text="remainingDiscount + '%'"></dd></div>
+                </dl>
+                <article class="omar-card">
+                    <p class="omar-meta" x-text="'Application · ' + state.applicationStage.replace(/([a-z])([A-Z])/g, '$1 $2')"></p>
+                    <template x-if="!feedback">
+                        <div>
+                            <h2 class="omar-step-title" tabindex="-1" x-text="currentEvent.title"></h2>
+                            <p x-text="currentEvent.desc"></p>
+                            <div class="omar-choices">
+                                <template x-for="choice in currentEvent.choices" :key="choice.id">
+                                    <button type="button" @click="applyChoice(choice)"><span x-text="choice.label"></span><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+                    <template x-if="feedback">
+                        <div>
+                            <p class="omar-meta">Your decision</p>
+                            <h2 class="omar-step-title" tabindex="-1" x-text="feedback.choiceLabel"></h2>
+                            <p x-text="feedback.msg"></p>
+                            <p class="omar-effect" x-text="feedback.elapsed + (feedback.elapsed === 1 ? ' day added' : ' days added') + ' · Stress ' + (feedback.stressChange >= 0 ? '+' : '') + feedback.stressChange"></p>
+                            <button type="button" class="omar-action" @click="nextDecision()">Next decision <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
+                        </div>
+                    </template>
+                </article>
             </div>
         </template>
 
         <template x-if="gameOver && outcome">
-            <div class="space-y-4">
-                <div class="rounded-xl p-5 border" :class="outcome.bg">
-                    <div class="text-[10px] uppercase font-mono mb-1" :class="outcome.color" x-text="outcome.verdictKey"></div>
-                    <h3 class="text-white font-bold text-lg mb-2" x-text="outcome.verdictTitle"></h3>
-                    <p class="text-slate-300 text-sm mb-3" x-text="outcome.verdictDesc"></p>
-                    <div class="text-[10px] font-mono text-slate-500 uppercase mt-3 pt-2 border-t border-white/10">Lesson</div>
-                    <p class="text-orange-200 text-xs mt-1" x-text="outcome.lesson"></p>
-                </div>
-                <div class="bg-white/5 border border-white/10 rounded-xl p-4 text-xs">
-                    <div class="font-mono text-[10px] text-slate-500 uppercase mb-2">Versus a fintech with API-instant credit</div>
-                    <p class="text-slate-300">A modern fintech (Wise, Revolut, Kabbage) would have funded this in <strong class="text-green-400">~4 minutes</strong>. You took <strong class="text-red-400" x-text="outcome.day + ' days'"></strong> — that is <strong class="text-amber-400" x-text="outcome.speedMultiplier.toLocaleString() + '×'"></strong> slower.</p>
-                </div>
-                <button @click="replay()" class="w-full bg-orange-600 hover:bg-orange-500 text-white font-bold py-3 rounded-lg"><i class="fa-solid fa-rotate mr-2"></i>Try Again</button>
-            </div>
+            <article class="omar-card">
+                <p class="omar-meta">Your outcome</p>
+                <h2 class="omar-step-title" tabindex="-1" x-text="outcome.verdictTitle"></h2>
+                <dl class="omar-metrics">
+                    <div><dt>Elapsed</dt><dd x-text="day + ' days'"></dd></div><div><dt>Stress</dt><dd x-text="state.stress + '/100'"></dd></div><div><dt>Discount</dt><dd x-text="remainingDiscount + '%'"></dd></div>
+                </dl>
+                <p x-text="outcome.lesson"></p>
+                <p class="omar-benchmark">This exercise uses a four-minute digital application as its benchmark. Your route took <strong x-text="outcome.speedMultiplier.toLocaleString() + ' times as long.'"></strong></p>
+                <details class="omar-review">
+                    <summary>Review your decisions <span x-text="'(' + history.length + ')'"></span></summary>
+                    <ol><template x-for="step in history" :key="step.eventId">
+                        <li><strong x-text="step.choiceLabel"></strong><span x-text="'Day ' + step.day + ' · ' + step.msg"></span></li>
+                    </template></ol>
+                </details>
+                <button type="button" class="omar-action" @click="replay()"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Try another route</button>
+            </article>
         </template>
     </div>
-</div>
+</section>
 
 <!-- ===== P2.2 — WORKING SOFTWARE SIM (book Ch.3 lines 1497-1538, Hertz vs Accenture) ===== -->
-<div x-show="currentTab === 'workingsoftware'" x-data="workingSoftwareSimComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'workingsoftware'" x-data="workingSoftwareSimComponent" x-cloak class="tool-overlay">
     <div class="max-w-4xl mx-auto">
         <div class="mb-6">
             <div class="text-xs font-mono text-blue-300 uppercase tracking-widest mb-1">Chapter 3 · Hertz vs Accenture ($32M)</div>
@@ -12028,7 +12035,7 @@ END-IF."></textarea>
 </div>
 
 <!-- ===== P2.3 — NEXT-BEST-CONVERSATION (book Ch.8, CommBank CEE) ===== -->
-<div x-show="currentTab === 'nbc'" x-data="nextBestConvoComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'nbc'" x-data="nextBestConvoComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="mb-6">
             <div class="text-xs font-mono text-sky-300 uppercase tracking-widest mb-1">Chapter 8 · CommBank Customer Engagement Engine</div>
@@ -12116,7 +12123,7 @@ END-IF."></textarea>
 </div>
 
 <!-- ===== P2.4 — DIGITAL EAGLES (book Ch.8, Barclays 2013) ===== -->
-<div x-show="currentTab === 'eagles'" x-data="digitalEaglesComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'eagles'" x-data="digitalEaglesComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="mb-6">
             <div class="text-xs font-mono text-purple-300 uppercase tracking-widest mb-1">Chapter 8 · Barclays Digital Eagles 2013</div>
@@ -12200,7 +12207,7 @@ END-IF."></textarea>
 </div>
 
 <!-- ===== P2.6 — CLAP FOR RED LIGHT (book Ch.3, Ford / Mulally) ===== -->
-<div x-show="currentTab === 'clapforred'" x-data="clapForRedComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'clapforred'" x-data="clapForRedComponent" x-cloak class="tool-overlay">
     <div class="max-w-4xl mx-auto">
         <div class="mb-6">
             <div class="text-xs font-mono text-red-300 uppercase tracking-widest mb-1">Chapter 3 · Ford's Mulally Turnaround</div>
@@ -12276,7 +12283,7 @@ END-IF."></textarea>
 </div>
 
 <!-- ===== P2.7 — NATIONAL RAILS (book Ch.2, Pix / InstaPay) ===== -->
-<div x-show="currentTab === 'national-rails'" x-data="nationalRailsComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'national-rails'" x-data="nationalRailsComponent" x-cloak class="tool-overlay">
     <div class="max-w-4xl mx-auto">
         <div class="mb-6">
             <div class="text-xs font-mono text-emerald-300 uppercase tracking-widest mb-1">Chapter 2 · Pix / InstaPay Leapfrog</div>
@@ -12344,7 +12351,7 @@ END-IF."></textarea>
     </div>
 </div>
 
-<div x-show="currentTab === 'zombieproj'" x-data="zombieProjectsComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'zombieproj'" x-data="zombieProjectsComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <h2 class="text-2xl font-bold text-white mb-1 flex items-center gap-3">
             <i class="fa-solid fa-skull text-red-400"></i> Zombie Project Detector
@@ -12530,7 +12537,7 @@ END-IF."></textarea>
     </div>
 </div>
 
-<div x-show="currentTab === 'resisttype'" x-data="resistanceRadarComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'resisttype'" x-data="resistanceRadarComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <h2 class="text-2xl font-bold text-white mb-1 flex items-center gap-3">
             <i class="fa-solid fa-user-shield text-orange-400"></i> Resistance Radar
@@ -12700,7 +12707,7 @@ END-IF."></textarea>
     </div>
 </div>
 
-<div x-show="currentTab === 'stratcompass'" x-data="strategyCompassComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'stratcompass'" x-data="strategyCompassComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <h2 class="text-2xl font-bold text-white mb-1 flex items-center gap-3">
             <i class="fa-solid fa-compass text-cyan-400"></i> Strategy Compass
@@ -12845,7 +12852,7 @@ END-IF."></textarea>
     </div>
 </div>
 
-<div x-show="currentTab === 'factsaudit'" x-data="factsAuditComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'factsaudit'" x-data="factsAuditComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <h2 class="text-2xl font-bold text-white mb-1 flex items-center gap-3">
             <i class="fa-solid fa-scale-balanced text-purple-400"></i> FACTS Audit
@@ -13007,7 +13014,7 @@ END-IF."></textarea>
     </div>
 </div>
 
-<div x-show="currentTab === 'agenticready'" x-data="agenticReadyComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'agenticready'" x-data="agenticReadyComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <h2 class="text-2xl font-bold text-white mb-1 flex items-center gap-3">
             <i class="fa-solid fa-microchip text-green-400"></i> Agentic AI Readiness
@@ -13151,7 +13158,7 @@ END-IF."></textarea>
     </div>
 </div>
 
-<div x-show="currentTab === 'fintechplan'" x-data="fintechPlannerComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'fintechplan'" x-data="fintechPlannerComponent" x-cloak class="tool-overlay">
   <div class="max-w-6xl mx-auto">
     <h2 class="text-xl font-bold text-white mb-6 flex items-center gap-2">
       <svg class="w-6 h-6 text-blue-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
@@ -13315,7 +13322,7 @@ END-IF."></textarea>
   </div>
 </div>
 
-<div x-show="currentTab === 'dumbpipecost'" x-data="dumbPipeCostComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'dumbpipecost'" x-data="dumbPipeCostComponent" x-cloak class="tool-overlay">
   <div class="max-w-6xl mx-auto">
     <h2 class="text-xl font-bold text-white mb-6 flex items-center gap-2">
       <svg class="w-6 h-6 text-red-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 9v2m0 4h.01M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
@@ -13476,7 +13483,7 @@ END-IF."></textarea>
   </div>
 </div>
 
-<div x-show="currentTab === 'unbundle'" x-data="unbundlingCalcComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'unbundle'" x-data="unbundlingCalcComponent" x-cloak class="tool-overlay">
   <div class="max-w-6xl mx-auto">
     <h2 class="text-xl font-bold text-white mb-6 flex items-center gap-2">
       <svg class="w-6 h-6 text-yellow-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h7"/></svg>
@@ -13637,7 +13644,7 @@ END-IF."></textarea>
   </div>
 </div>
 
-<div x-show="currentTab === 'lineage'" x-data="lineageBuilderComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'lineage'" x-data="lineageBuilderComponent" x-cloak class="tool-overlay">
   <div class="max-w-6xl mx-auto">
     <h2 class="text-xl font-bold text-white mb-6 flex items-center gap-2">
       <svg class="w-6 h-6 text-green-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2"/></svg>
@@ -13861,7 +13868,7 @@ END-IF."></textarea>
   </div>
 </div>
 
-<div x-show="currentTab === 'dpcanvas'" x-data="dataProductCanvasComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'dpcanvas'" x-data="dataProductCanvasComponent" x-cloak class="tool-overlay">
   <div class="max-w-6xl mx-auto">
     <h2 class="text-xl font-bold text-white mb-6 flex items-center gap-2">
       <svg class="w-6 h-6 text-purple-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
@@ -14074,7 +14081,7 @@ END-IF."></textarea>
   </div>
 </div>
 
-<div x-show="currentTab === 'excelfactory'" x-data="excelFactoryCostComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'excelfactory'" x-data="excelFactoryCostComponent" x-cloak class="tool-overlay">
   <div class="max-w-6xl mx-auto">
     <h2 class="text-xl font-bold text-white mb-6 flex items-center gap-2">
       <svg class="w-6 h-6 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
@@ -14285,7 +14292,7 @@ END-IF."></textarea>
   </div>
 </div>
 
-<div x-show="currentTab === 'safetyplan'" x-data="safetyPlaybookComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'safetyplan'" x-data="safetyPlaybookComponent" x-cloak class="tool-overlay">
   <div class="max-w-6xl mx-auto">
     <h2 class="text-lg font-bold text-white flex items-center gap-2 mb-6">
       <svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
@@ -14442,7 +14449,7 @@ END-IF."></textarea>
   </div>
 </div>
 
-<div x-show="currentTab === 'greenlight'" x-data="greenLightComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'greenlight'" x-data="greenLightComponent" x-cloak class="tool-overlay">
   <div class="max-w-6xl mx-auto">
     <h2 class="text-lg font-bold text-white flex items-center gap-2 mb-6">
       <svg class="w-5 h-5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -14606,7 +14613,7 @@ END-IF."></textarea>
   </div>
 </div>
 
-<div x-show="currentTab === 'agilecompliance'" x-data="agileComplianceComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'agilecompliance'" x-data="agileComplianceComponent" x-cloak class="tool-overlay">
   <div class="max-w-6xl mx-auto">
     <h2 class="text-lg font-bold text-white flex items-center gap-2 mb-6">
       <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
@@ -14730,7 +14737,7 @@ END-IF."></textarea>
   </div>
 </div>
 
-<div x-show="currentTab === 'velvalue'" x-data="velocityValueComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'velvalue'" x-data="velocityValueComponent" x-cloak class="tool-overlay">
   <div class="max-w-6xl mx-auto">
     <h2 class="text-lg font-bold text-white flex items-center gap-2 mb-6">
       <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
@@ -14884,7 +14891,7 @@ END-IF."></textarea>
   </div>
 </div>
 
-<div x-show="currentTab === 'aivelocity'" x-data="aiVelocityComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'aivelocity'" x-data="aiVelocityComponent" x-cloak class="tool-overlay">
   <div class="max-w-6xl mx-auto">
     <h2 class="text-lg font-bold text-white flex items-center gap-2 mb-6">
       <svg class="w-5 h-5 text-violet-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
@@ -15058,7 +15065,7 @@ END-IF."></textarea>
   </div>
 </div>
 
-<div x-show="currentTab === 'dataslo'" x-data="dataSloComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'dataslo'" x-data="dataSloComponent" x-cloak class="tool-overlay">
   <div class="max-w-6xl mx-auto">
     <h2 class="text-lg font-bold text-white flex items-center gap-2 mb-6">
       <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/></svg>
@@ -15239,7 +15246,7 @@ END-IF."></textarea>
   </div>
 </div>
 
-<div x-show="currentTab === 'guardrails'" x-data="guardrailsBuilderComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'guardrails'" x-data="guardrailsBuilderComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-5 md:mb-10">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-road-barrier mr-2 text-amber-400"></i>Guardrails Automation Builder</h2>
@@ -15416,7 +15423,7 @@ END-IF."></textarea>
     </div>
 </div>
 
-<div x-show="currentTab === 'datamesh'" x-data="dataMeshBuilderComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'datamesh'" x-data="dataMeshBuilderComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-5 md:mb-10">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-circle-nodes mr-2 text-cyan-400"></i>Data Mesh Domain Builder</h2>
@@ -15608,7 +15615,7 @@ END-IF."></textarea>
     </div>
 </div>
 
-<div x-show="currentTab === 'vsm'" x-data="valueStreamMapperComponent" x-init="loadState()" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'vsm'" x-data="valueStreamMapperComponent" x-init="loadState()" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-5 md:mb-10">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-timeline mr-2 text-green-400"></i>Value Stream Mapper</h2>
@@ -15817,7 +15824,7 @@ END-IF."></textarea>
     </div>
 </div>
 
-<div x-show="currentTab === 'ias38'" x-data="ias38ClassifierComponent" x-init="loadState()" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'ias38'" x-data="ias38ClassifierComponent" x-init="loadState()" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-5 md:mb-10">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-scale-balanced mr-2 text-indigo-400"></i>IAS 38 Classifier</h2>
@@ -15997,7 +16004,7 @@ END-IF."></textarea>
     </div>
 </div>
 
-<div x-show="currentTab === 'vendorpyramid'" x-data="vendorPyramidComponent" x-init="loadState()" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'vendorpyramid'" x-data="vendorPyramidComponent" x-init="loadState()" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-5 md:mb-10">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-layer-group mr-2 text-purple-400"></i>Vendor Pyramid Analyzer</h2>
@@ -16196,7 +16203,7 @@ END-IF."></textarea>
     </div>
 </div>
 
-<div x-show="currentTab === 'charter'" x-data="charterBuilderComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'charter'" x-data="charterBuilderComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-5 md:mb-10">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-scroll mr-2 text-blue-400"></i>Lighthouse Charter Builder</h2>
@@ -16389,7 +16396,7 @@ END-IF."></textarea>
     </div>
 </div>
 
-<div x-show="currentTab === 'roadmap12'" x-data="roadmap12WeekComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'roadmap12'" x-data="roadmap12WeekComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <h2 class="text-lg font-bold text-white flex items-center gap-2 mb-6">
             <i class="fa-solid fa-road text-blue-400"></i> 12-Week Roadmap Planner
@@ -16547,7 +16554,7 @@ END-IF."></textarea>
     </div>
 </div>
 
-<div x-show="currentTab === 'franchise'" x-data="franchiseScalerComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'franchise'" x-data="franchiseScalerComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <h2 class="text-lg font-bold text-white flex items-center gap-2 mb-6">
             <i class="fa-solid fa-sitemap text-emerald-400"></i> Franchise Scaler
@@ -16686,7 +16693,7 @@ END-IF."></textarea>
     </div>
 </div>
 
-<div x-show="currentTab === 'skillmatrix'" x-data="skillsMatrixComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'skillmatrix'" x-data="skillsMatrixComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <h2 class="text-lg font-bold text-white flex items-center gap-2 mb-6">
             <i class="fa-solid fa-table-cells text-violet-400"></i> Skills Matrix Assessment
@@ -16816,7 +16823,7 @@ END-IF."></textarea>
     </div>
 </div>
 
-<div x-show="currentTab === 'reversementor'" x-data="reverseMentorComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'reversementor'" x-data="reverseMentorComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <h2 class="text-lg font-bold text-white flex items-center gap-2 mb-6">
             <i class="fa-solid fa-arrows-rotate text-amber-400"></i> Reverse Mentor Program
@@ -16978,7 +16985,7 @@ END-IF."></textarea>
     </div>
 </div>
 
-<div x-show="currentTab === 'jargonbuilder'" x-data="jargonBuilderComponent" x-cloak x-init="loadState()" style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'jargonbuilder'" x-data="jargonBuilderComponent" x-cloak x-init="loadState()" class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <h2 class="text-lg font-bold text-white flex items-center gap-2 mb-6">
             <i class="fa-solid fa-language text-cyan-400"></i> Jargon Builder
@@ -17148,7 +17155,7 @@ END-IF."></textarea>
     </div>
 </div>
 
-<div x-show="currentTab === 'turnaround'" x-data="turnaroundPlannerComponent" x-cloak x-init="loadState()" style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'turnaround'" x-data="turnaroundPlannerComponent" x-cloak x-init="loadState()" class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <h2 class="text-lg font-bold text-white flex items-center gap-2 mb-6">
             <i class="fa-solid fa-rotate text-rose-400"></i> 90-Day Turnaround Planner
@@ -17291,7 +17298,7 @@ END-IF."></textarea>
     </div>
 </div>
 
-<div x-show="currentTab === 'claylayer'" x-data="clayLayerComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'claylayer'" x-data="clayLayerComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <h2 class="text-lg font-bold text-white flex items-center gap-2 mb-6">
             <i class="fa-solid fa-layer-group text-orange-400"></i> Clay Layer Analysis
@@ -17465,7 +17472,7 @@ END-IF."></textarea>
     </div>
 </div>
 
-<div x-show="currentTab === 'flywheel'" x-data="flywheelBuilderComponent" x-cloak x-init="loadState()" style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'flywheel'" x-data="flywheelBuilderComponent" x-cloak x-init="loadState()" class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <h2 class="text-lg font-bold text-white flex items-center gap-2 mb-6">
             <i class="fa-solid fa-circle-notch text-purple-400"></i> Flywheel Builder
@@ -17627,7 +17634,7 @@ END-IF."></textarea>
     </div>
 </div>
 
-<div x-show="currentTab === 'fintechattack'" x-data="fintechAttackComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'fintechattack'" x-data="fintechAttackComponent" x-cloak class="tool-overlay">
 
   <!-- INTRO SCREEN -->
   <div x-show="!active" class="max-w-2xl mx-auto text-center">
@@ -17759,7 +17766,7 @@ END-IF."></textarea>
   </div>
 </div>
 
-<div x-show="currentTab === 'superbuilder'" x-data="superAppSimComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'superbuilder'" x-data="superAppSimComponent" x-cloak class="tool-overlay">
 
   <!-- INTRO SCREEN -->
   <div x-show="!active" class="max-w-2xl mx-auto text-center">
@@ -17870,7 +17877,7 @@ END-IF."></textarea>
   </div>
 </div>
 
-<div x-show="currentTab === 'swampescape'" x-data="swampEscapeComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'swampescape'" x-data="swampEscapeComponent" x-cloak class="tool-overlay">
 
   <!-- INTRO SCREEN -->
   <div x-show="!active" class="max-w-2xl mx-auto text-center">
@@ -17964,7 +17971,7 @@ END-IF."></textarea>
   </div>
 </div>
 
-<div x-show="currentTab === 'hipposim'" x-data="hippoBattleComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'hipposim'" x-data="hippoBattleComponent" x-cloak class="tool-overlay">
 
   <!-- INTRO SCREEN -->
   <div x-show="!active" class="max-w-2xl mx-auto text-center">
@@ -18076,7 +18083,7 @@ END-IF."></textarea>
   </div>
 </div>
 
-<div x-show="currentTab === 'redscreen'" x-data="redScreenComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'redscreen'" x-data="redScreenComponent" x-cloak class="tool-overlay">
 
   <!-- INTRO SCREEN -->
   <div x-show="!active" class="max-w-2xl mx-auto text-center">
@@ -18187,7 +18194,7 @@ END-IF."></textarea>
   </div>
 </div>
 
-<div x-show="currentTab === 'silobreaker'" x-data="siloBreakerComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'silobreaker'" x-data="siloBreakerComponent" x-cloak class="tool-overlay">
 
   <!-- INTRO SCREEN -->
   <div x-show="!active" class="max-w-2xl mx-auto text-center">
@@ -18351,7 +18358,7 @@ END-IF."></textarea>
   </div>
 </div>
 
-<div x-show="currentTab === 'zombieroom'" x-data="zombieRoomComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'zombieroom'" x-data="zombieRoomComponent" x-cloak class="tool-overlay">
 
   <!-- INTRO SCREEN -->
   <div x-show="!active" class="max-w-xl mx-auto text-center" style="padding-top:60px">
@@ -18492,7 +18499,7 @@ END-IF."></textarea>
   </div>
 </div>
 
-<div x-show="currentTab === 'auditgame'" x-data="auditQuestComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'auditgame'" x-data="auditQuestComponent" x-cloak class="tool-overlay">
 
   <!-- INTRO SCREEN -->
   <div x-show="!active" class="max-w-xl mx-auto text-center" style="padding-top:60px">
@@ -18635,7 +18642,7 @@ END-IF."></textarea>
   </div>
 </div>
 
-<div x-show="currentTab === 'govtightrope'" x-data="govTightropeComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'govtightrope'" x-data="govTightropeComponent" x-cloak class="tool-overlay">
 
   <!-- INTRO SCREEN -->
   <div x-show="!active" class="max-w-xl mx-auto text-center" style="padding-top:60px">
@@ -18783,7 +18790,7 @@ END-IF."></textarea>
   </div>
 </div>
 
-<div x-show="currentTab === 'hirefire'" x-data="hireFireSimComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'hirefire'" x-data="hireFireSimComponent" x-cloak class="tool-overlay">
 
   <!-- INTRO SCREEN -->
   <div x-show="!active" class="max-w-xl mx-auto text-center" style="padding-top:60px">
@@ -18938,7 +18945,7 @@ END-IF."></textarea>
   </div>
 </div>
 
-<div x-show="currentTab === 'strangler'" x-data="stranglerSimComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'strangler'" x-data="stranglerSimComponent" x-cloak class="tool-overlay">
 
   <!-- INTRO SCREEN -->
   <div x-show="!active" class="max-w-xl mx-auto text-center" style="padding-top:60px">
@@ -19114,7 +19121,7 @@ END-IF."></textarea>
   </div>
 </div>
 
-<div x-show="currentTab === 'lighthousescale'" x-data="lighthouseScaleComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'lighthousescale'" x-data="lighthouseScaleComponent" x-cloak class="tool-overlay">
 
   <!-- INTRO SCREEN -->
   <div x-show="!active" class="max-w-xl mx-auto text-center" style="padding-top:60px">
@@ -19282,7 +19289,7 @@ END-IF."></textarea>
   </div>
 </div>
 
-<div x-show="currentTab === 'bubblesim'" x-data="bubbleSimComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'bubblesim'" x-data="bubbleSimComponent" x-cloak class="tool-overlay">
 
     <!-- ── INTRO ── -->
     <div x-show="!active" class="flex flex-col items-center justify-center min-h-[70vh]">
@@ -19440,7 +19447,7 @@ END-IF."></textarea>
     </div>
 </div>
 
-<div x-show="currentTab === 'gemba'" x-data="gembaWalkComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'gemba'" x-data="gembaWalkComponent" x-cloak class="tool-overlay">
 
     <!-- ── INTRO ── -->
     <div x-show="!active" class="flex flex-col items-center justify-center min-h-[70vh]">
@@ -19591,7 +19598,7 @@ END-IF."></textarea>
     </div>
 </div>
 
-<div x-show="currentTab === 'resistneg'" x-data="resistanceNegotiateComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'resistneg'" x-data="resistanceNegotiateComponent" x-cloak class="tool-overlay">
 
     <!-- ── INTRO ── -->
     <div x-show="!active" class="flex flex-col items-center justify-center min-h-[70vh]">
@@ -19754,7 +19761,7 @@ END-IF."></textarea>
     </div>
 </div>
 
-<div x-show="currentTab === 'meridianday1'" x-data="meridianDay1Component" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'meridianday1'" x-data="meridianDay1Component" x-cloak class="tool-overlay">
 
     <!-- ── INTRO ── -->
     <div x-show="!active" class="flex flex-col items-center justify-center min-h-[70vh]">
@@ -19889,7 +19896,7 @@ END-IF."></textarea>
     </div>
 </div>
 
-<div x-show="currentTab === 'bionicbank'" x-data="bionicBankComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'bionicbank'" x-data="bionicBankComponent" x-cloak class="tool-overlay">
 
     <!-- ── INTRO ── -->
     <div x-show="!active" class="flex flex-col items-center justify-center min-h-[70vh]">
@@ -20074,7 +20081,7 @@ END-IF."></textarea>
     </div>
 </div>
 
-<div x-show="currentTab === 'selfdrive'" x-data="selfDriveMoneyComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'selfdrive'" x-data="selfDriveMoneyComponent" x-cloak class="tool-overlay">
 
     <!-- ── INTRO ── -->
     <div x-show="!active" class="flex flex-col items-center justify-center min-h-[70vh]">
@@ -20669,7 +20676,7 @@ END-IF."></textarea>
 
 <!-- Restored: adaptation-flywheel (forge) -->
 
-<div x-show="currentTab === 'adaptflywheel'" x-data="adaptationFlywheelComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'adaptflywheel'" x-data="adaptationFlywheelComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-gears mr-2 text-cyan-400"></i>Continuous Adaptation Flywheel</h2>
@@ -20754,7 +20761,7 @@ END-IF."></textarea>
 
 <!-- Restored: andon-cord (sims) -->
 
-<div x-show="currentTab === 'andoncord'" x-data="andonCordComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'andoncord'" x-data="andonCordComponent" x-cloak class="tool-overlay">
     <div class="max-w-4xl mx-auto">
         <div x-show="!active && !gameOver" class="text-center">
             <div class="text-6xl mb-4 text-red-400"><i class="fa-solid fa-bell-concierge"></i></div>
@@ -20834,7 +20841,7 @@ END-IF."></textarea>
 
 <!-- Restored: aria-builder (sims) -->
 
-<div x-show="currentTab === 'aria'" x-data="ariaBuilderComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'aria'" x-data="ariaBuilderComponent" x-cloak class="tool-overlay">
     <div class="max-w-5xl mx-auto">
         <div x-show="!gameOver" class="space-y-4">
             <div class="text-center mb-4">
@@ -20912,7 +20919,7 @@ END-IF."></textarea>
 
 <!-- Restored: bilingual-90day (sims) -->
 
-<div x-show="currentTab === 'bilingual90day'" x-data="bilingual90DayComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'bilingual90day'" x-data="bilingual90DayComponent" x-cloak class="tool-overlay">
     <div class="max-w-4xl mx-auto">
         <div x-show="!active && !gameOver" class="text-center">
             <div class="text-6xl mb-4 text-blue-400"><i class="fa-solid fa-calendar-check"></i></div>
@@ -20986,7 +20993,7 @@ END-IF."></textarea>
 
 <!-- Restored: bilingual-boardroom (radar) -->
 
-<div x-show="currentTab === 'boardroom'" x-data="bilingualBoardroomComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'boardroom'" x-data="bilingualBoardroomComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-people-line mr-2 text-fuchsia-400"></i>Bilingual Boardroom</h2>
@@ -21100,7 +21107,7 @@ END-IF."></textarea>
 
 <!-- Restored: bionic-economics (forge) -->
 
-<div x-show="currentTab === 'bioniceconomics'" x-data="bionicEconomicsComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'bioniceconomics'" x-data="bionicEconomicsComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-bolt-lightning mr-2 text-orange-400"></i>Bionic Squad Economics</h2>
@@ -21179,7 +21186,7 @@ END-IF."></textarea>
 
 <!-- Restored: compliance-defense (radar) -->
 
-<div x-show="currentTab === 'compdef'" x-data="complianceDefenseComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'compdef'" x-data="complianceDefenseComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-shield-virus mr-2 text-orange-400"></i>Compliance Defense Detector</h2>
@@ -21251,7 +21258,7 @@ END-IF."></textarea>
 
 <!-- Restored: data-contract-compiler (forge) -->
 
-<div x-show="currentTab === 'datacontract'" x-data="dataContractCompilerComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'datacontract'" x-data="dataContractCompilerComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-file-code mr-2 text-teal-400"></i>Data Contract Compiler</h2>
@@ -21401,7 +21408,7 @@ END-IF."></textarea>
 
 <!-- Restored: embed-threat (radar) -->
 
-<div x-show="currentTab === 'embedthreat'" x-data="embedThreatComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'embedthreat'" x-data="embedThreatComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-network-wired mr-2 text-red-400"></i>Embed-or-Be-Embedded Threat Mapper</h2>
@@ -21483,7 +21490,7 @@ END-IF."></textarea>
 
 <!-- Restored: facts-pentest (radar) -->
 
-<div x-show="currentTab === 'factspentest'" x-data="factsPentestComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'factspentest'" x-data="factsPentestComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-bug mr-2 text-cyan-400"></i>FACTS Pen-Test Lab</h2>
@@ -21585,7 +21592,7 @@ END-IF."></textarea>
 
 <!-- Restored: geology-scanner (forge) -->
 
-<div x-show="currentTab === 'geology'" x-data="geologyScannerComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'geology'" x-data="geologyScannerComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-layer-group mr-2 text-amber-400"></i>Architectural Geology Scanner</h2>
@@ -21701,7 +21708,7 @@ END-IF."></textarea>
 
 <!-- Restored: hidden-spread (forge) -->
 
-<div x-show="currentTab === 'hiddenspread'" x-data="hiddenSpreadComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'hiddenspread'" x-data="hiddenSpreadComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-magnifying-glass-dollar mr-2 text-rose-400"></i>Hidden Spread Hunter</h2>
@@ -21816,7 +21823,7 @@ END-IF."></textarea>
 
 <!-- Restored: invisibility-map (radar) -->
 
-<div x-show="currentTab === 'invismap'" x-data="invisibilityMapComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'invismap'" x-data="invisibilityMapComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-eye-slash mr-2 text-indigo-400"></i>Selective Invisibility Map</h2>
@@ -21923,7 +21930,7 @@ END-IF."></textarea>
 
 <!-- Restored: lab-audit (radar) -->
 
-<div x-show="currentTab === 'labaudit'" x-data="labAuditComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'labaudit'" x-data="labAuditComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-flask mr-2 text-purple-400"></i>Innovator's Dilemma Lab Audit</h2>
@@ -22025,7 +22032,7 @@ END-IF."></textarea>
 
 <!-- Restored: lighthouse-console (sims) -->
 
-<div x-show="currentTab === 'lighthouseconsole'" x-data="lighthouseConsoleComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'lighthouseconsole'" x-data="lighthouseConsoleComponent" x-cloak class="tool-overlay">
     <div class="max-w-5xl mx-auto">
         <!-- INTRO -->
         <div x-show="!active && !gameOver" class="text-center">
@@ -22225,7 +22232,7 @@ END-IF."></textarea>
 
 <!-- Restored: onyx-liquidity (forge) -->
 
-<div x-show="currentTab === 'onyx'" x-data="onyxLiquidityComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'onyx'" x-data="onyxLiquidityComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-coins mr-2 text-yellow-500"></i>Onyx Tokenization Liquidity</h2>
@@ -22315,7 +22322,7 @@ END-IF."></textarea>
 
 <!-- Restored: phygital-branch (forge) -->
 
-<div x-show="currentTab === 'phygital'" x-data="phygitalBranchComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'phygital'" x-data="phygitalBranchComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-store mr-2 text-emerald-400"></i>Phygital Branch Designer</h2>
@@ -22399,7 +22406,7 @@ END-IF."></textarea>
 
 <!-- Restored: single-view-audit (radar) -->
 
-<div x-show="currentTab === 'singleview'" x-data="singleViewAuditComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'singleview'" x-data="singleViewAuditComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-heart-circle-bolt mr-2 text-rose-400"></i>Single-View Customer Audit</h2>
@@ -22480,7 +22487,7 @@ END-IF."></textarea>
 
 <!-- Restored: three-level-ai (forge) -->
 
-<div x-show="currentTab === 'threelevelai'" x-data="threeLevelAiComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'threelevelai'" x-data="threeLevelAiComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-brain mr-2 text-purple-400"></i>Three-Level AI Strategy Designer</h2>
@@ -22582,7 +22589,7 @@ END-IF."></textarea>
 
 <!-- Restored: two-in-box (forge) -->
 
-<div x-show="currentTab === 'twoinbox'" x-data="twoInBoxComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'twoinbox'" x-data="twoInBoxComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-8">
             <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2"><i class="fa-solid fa-people-arrows mr-2 text-pink-400"></i>Two-in-a-Box Pairing Lab</h2>
@@ -22657,7 +22664,7 @@ END-IF."></textarea>
 
 
 <!-- Phase 1.3: Board Director's Triage (Tool E) -->
-<div x-show="currentTab === 'boardtriage'" x-data="boardTriageComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'boardtriage'" x-data="boardTriageComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-6">
             <h2 class="text-2xl md:text-3xl font-bold text-white mb-2 flex items-center justify-center gap-3">
@@ -22757,7 +22764,7 @@ END-IF."></textarea>
 </div>
 
 <!-- Phase 1.2: Transformation Repair Kit (Tool F) -->
-<div x-show="currentTab === 'repairkit'" x-data="repairKitComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'repairkit'" x-data="repairKitComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-6">
             <h2 class="text-2xl md:text-3xl font-bold text-white mb-2 flex items-center justify-center gap-3">
@@ -22849,7 +22856,7 @@ END-IF."></textarea>
 </div>
 
 <!-- Phase 1.4: AI Model Kill-Switch Protocol -->
-<div x-show="currentTab === 'aikillswitch'" x-data="aiKillswitchComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'aikillswitch'" x-data="aiKillswitchComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-6">
             <h2 class="text-2xl md:text-3xl font-bold text-white mb-2 flex items-center justify-center gap-3">
@@ -23041,7 +23048,7 @@ END-IF."></textarea>
 </div>
 
 <!-- Phase 1.5: Policy-as-Code Encoder -->
-<div x-show="currentTab === 'policyencoder'" x-data="policyEncoderComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'policyencoder'" x-data="policyEncoderComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-6">
             <h2 class="text-2xl md:text-3xl font-bold text-white mb-2 flex items-center justify-center gap-3">
@@ -23176,7 +23183,7 @@ END-IF."></textarea>
 </div>
 
 <!-- Phase 1.1: Instant Loan MVP — Meridian Ch.9 Lighthouse simulator (12 weeks) -->
-<div x-show="currentTab === 'instantloanmvp'" x-data="instantLoanMvpComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'instantloanmvp'" x-data="instantLoanMvpComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-6">
             <h2 class="text-2xl md:text-3xl font-bold text-white mb-2 flex items-center justify-center gap-3">
@@ -23336,7 +23343,7 @@ END-IF."></textarea>
 </div>
 
 <!-- Phase 2.2: Water-Scrum-Fall Detector -->
-<div x-show="currentTab === 'waterscrumfall'" x-data="waterScrumFallComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'waterscrumfall'" x-data="waterScrumFallComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-6">
             <h2 class="text-2xl md:text-3xl font-bold text-white mb-2 flex items-center justify-center gap-3">
@@ -23477,7 +23484,7 @@ END-IF."></textarea>
 </div>
 
 <!-- Phase 2.5: Cloud Bill Shock Diagnostic -->
-<div x-show="currentTab === 'cloudbillshock'" x-data="cloudBillShockComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'cloudbillshock'" x-data="cloudBillShockComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-6">
             <h2 class="text-2xl md:text-3xl font-bold text-white mb-2 flex items-center justify-center gap-3">
@@ -23580,7 +23587,7 @@ END-IF."></textarea>
 </div>
 
 <!-- Phase 2.6: AI Vendor Lock-In Risk -->
-<div x-show="currentTab === 'ailockin'" x-data="aiLockinComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'ailockin'" x-data="aiLockinComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-6">
             <h2 class="text-2xl md:text-3xl font-bold text-white mb-2 flex items-center justify-center gap-3">
@@ -23683,7 +23690,7 @@ END-IF."></textarea>
 </div>
 
 <!-- Phase 2.1: ESG Evidence Chain Audit -->
-<div x-show="currentTab === 'esgchain'" x-data="esgChainComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'esgchain'" x-data="esgChainComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-6">
             <h2 class="text-2xl md:text-3xl font-bold text-white mb-2 flex items-center justify-center gap-3">
@@ -23784,7 +23791,7 @@ END-IF."></textarea>
 </div>
 
 <!-- Phase 2.4: Value Stream Funding Converter -->
-<div x-show="currentTab === 'vsfunding'" x-data="vsFundingComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'vsfunding'" x-data="vsFundingComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-6">
             <h2 class="text-2xl md:text-3xl font-bold text-white mb-2 flex items-center justify-center gap-3">
@@ -23898,7 +23905,7 @@ END-IF."></textarea>
 </div>
 
 <!-- Phase 2.3: Empiricism vs Prediction Test -->
-<div x-show="currentTab === 'empiricism'" x-data="empiricismTestComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'empiricism'" x-data="empiricismTestComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-6">
             <h2 class="text-2xl md:text-3xl font-bold text-white mb-2 flex items-center justify-center gap-3">
@@ -23969,7 +23976,7 @@ END-IF."></textarea>
 </div>
 
 <!-- Phase 3.1: Excel Fragility Score -->
-<div x-show="currentTab === 'excelfragility'" x-data="excelFragilityComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'excelfragility'" x-data="excelFragilityComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-6">
             <h2 class="text-2xl md:text-3xl font-bold text-white mb-2 flex items-center justify-center gap-3">
@@ -24078,7 +24085,7 @@ END-IF."></textarea>
 </div>
 
 <!-- Phase 3.5: Feature Factory Diagnostic -->
-<div x-show="currentTab === 'featurefactory'" x-data="featureFactoryComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'featurefactory'" x-data="featureFactoryComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-6">
             <h2 class="text-2xl md:text-3xl font-bold text-white mb-2 flex items-center justify-center gap-3">
@@ -24166,7 +24173,7 @@ END-IF."></textarea>
 </div>
 
 <!-- Phase 3.2: Bubble Kit -->
-<div x-show="currentTab === 'bubblekit'" x-data="bubbleKitComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'bubblekit'" x-data="bubbleKitComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-6">
             <h2 class="text-2xl md:text-3xl font-bold text-white mb-2 flex items-center justify-center gap-3">
@@ -24266,7 +24273,7 @@ END-IF."></textarea>
 </div>
 
 <!-- Phase 3.3: Scale Roadmap -->
-<div x-show="currentTab === 'scaleroadmap'" x-data="scaleRoadmapComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'scaleroadmap'" x-data="scaleRoadmapComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-6">
             <h2 class="text-2xl md:text-3xl font-bold text-white mb-2 flex items-center justify-center gap-3">
@@ -24372,7 +24379,7 @@ END-IF."></textarea>
 </div>
 
 <!-- Phase 3.4: Three-Phase Roadmap -->
-<div x-show="currentTab === 'threephaseroadmap'" x-data="threePhaseRoadmapComponent" x-cloak style="position:fixed;inset:0;z-index:55;background:#0b1120;overflow-y:auto;padding:64px 16px 80px">
+<div x-show="currentTab === 'threephaseroadmap'" x-data="threePhaseRoadmapComponent" x-cloak class="tool-overlay">
     <div class="max-w-6xl mx-auto">
         <div class="text-center mb-6">
             <h2 class="text-2xl md:text-3xl font-bold text-white mb-2 flex items-center justify-center gap-3">
@@ -24464,19 +24471,7 @@ END-IF."></textarea>
     </div>
 </div>
 
-<!-- Return from a tool to its directory. -->
-<div x-show="viewMode === 'tools' && currentTab !== 'dashboard'" x-cloak class="tool-header-bar tool-return-bar fixed top-0 left-0 right-0 z-[100] flex items-center justify-between px-4 md:px-8 bg-slate-900/85 backdrop-blur-md border-b border-white/10">
-    <button @click="$store.haptics?.fire('nav'); $store.gamification?.endToolSession?.(currentTab); currentTab = 'dashboard'"
-            class="pointer-events-auto text-slate-300 hover:text-white flex items-center gap-2 md:gap-3 font-mono text-xs md:text-sm uppercase tracking-wider">
-        <i class="fa-solid fa-chevron-left text-[11px] md:text-sm"></i>
-        <span class="hidden sm:inline">Back to Hub</span>
-        <span class="sm:hidden">Back</span>
-    </button>
-    <div class="font-bold text-white tracking-tight text-sm md:text-base uppercase truncate px-3">
-        <span x-text="(tools.radar.find(t=>t.id===currentTab) || tools.forge.find(t=>t.id===currentTab) || tools.sims.find(t=>t.id===currentTab) || {}).label || ''"></span>
-    </div>
-    <div class="w-16 md:w-24 shrink-0"></div>
-</div>
+
 
 </main>
 </div> <!-- End x-data="toolkit" Wrapper -->

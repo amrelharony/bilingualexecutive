@@ -3524,6 +3524,10 @@ TONE: Urgent, strategic, turning "Red Tape" into "Transformation".`;
 ;
 /* ===== js/components/radar/fintech-immune.js ===== */
 document.addEventListener('alpine:init', () => {
+    const benchmarkByName = new Map([
+        ['stripe / adyen', 8], ['revolut / neobank', 7], ['buy now pay later', 3],
+        ['embedded finance', 9], ['defi / crypto rails', 4]
+    ]);
     Alpine.data('fintechImmuneComponent', () => ({
         competitors: [
             { name: 'Stripe / Adyen', threatLevel: 7, capability: 3, revenueAtRisk: 15 },
@@ -3533,17 +3537,14 @@ document.addEventListener('alpine:init', () => {
             { name: 'DeFi / Crypto Rails', threatLevel: 4, capability: 2, revenueAtRisk: 8 }
         ],
         result: null,
-        loading: false,
-        chartInstance: null,
+        showingResults: false,
+        editingId: null,
+        nextId: 1,
         history: [],
-
-        benchmarks: {
-            tier1Bank: [5, 4, 6, 3, 7],
-            fintechAvg: [8, 7, 3, 9, 4]
-        },
 
         init() {
             this.history = window.StorageHelpers.load('fintechimmune');
+            this.competitors.forEach(c => { c.id = this.nextId++; });
         },
 
         get historyTrend() {
@@ -3553,19 +3554,63 @@ document.addEventListener('alpine:init', () => {
 
         addCompetitor() {
             if (this.competitors.length >= 8) return;
-            this.competitors.push({ name: 'New Threat', threatLevel: 5, capability: 5, revenueAtRisk: 10 });
+            const id = this.nextId++;
+            this.competitors.push({ id, name: '', threatLevel: 5, capability: 5, revenueAtRisk: 10 });
+            this.editingId = id;
+            this.$nextTick(() => document.getElementById('immune-name-' + id)?.focus());
         },
 
         removeCompetitor(index) {
             if (this.competitors.length <= 1) return;
             this.competitors.splice(index, 1);
+            this.editingId = null;
+            const next = this.competitors[Math.min(index, this.competitors.length - 1)];
+            this.$nextTick(() => document.getElementById('immune-toggle-' + next.id)?.focus());
         },
 
         calculate() {
-            Alpine.store('gamification').trackToolUse('fintechimmune', 'radar');
-            this.loading = true;
-            this.result = null;
-            setTimeout(() => { this.runAnalysis(); this.loading = false; }, 600);
+            for (const c of this.competitors) {
+                const name = document.getElementById('immune-name-' + c.id);
+                const exposure = document.getElementById('immune-exposure-' + c.id);
+                name.setCustomValidity(c.name.trim() ? '' : 'Enter a competitor name.');
+                const invalid = [name, exposure].find(input => !input.validity.valid);
+                if (invalid) {
+                    this.editingId = c.id;
+                    this.$nextTick(() => { invalid.focus(); invalid.reportValidity(); });
+                    return;
+                }
+            }
+            this.runAnalysis();
+            this.showingResults = true;
+            Alpine.store('gamification')?.trackToolUse('fintechimmune', 'radar');
+            this.$nextTick(() => this.$refs.resultTitle.focus());
+        },
+
+        editAssessment() {
+            this.$refs.radarDetails.open = false;
+            this.showingResults = false;
+            this.$nextTick(() => this.$refs.inputTitle.focus());
+        },
+
+        drawRadar() {
+            if (!this.$refs.radarDetails.open || !this.result || !window.Chart) return;
+            const rows = this.result.mapped;
+            const benchmarks = rows.map(row => row.benchmark);
+            window.ChartHelpers.renderRadarChart('fintechImmuneRadar', rows.map(row => row.name),
+                rows.map(row => row.capability), benchmarks.some(value => value !== null) ? benchmarks : null,
+                window.Chart.getChart('fintechImmuneRadar'),
+                { max: 10, label: 'Your capability', benchmarkLabel: 'Reference capability' });
+        },
+
+        restoreInputs(entry) {
+            const saved = entry?.data?.mapped;
+            if (!Array.isArray(saved) || !saved.length) return;
+            this.competitors = saved.slice(0, 8).map(c => ({
+                id: this.nextId++, name: String(c.name ?? ''),
+                threatLevel: c.threatLevel, capability: c.capability, revenueAtRisk: c.revenueAtRisk
+            }));
+            this.editingId = null;
+            this.editAssessment();
         },
 
         getQuadrant(threat, capability) {
@@ -3581,7 +3626,7 @@ document.addEventListener('alpine:init', () => {
             const mapped = this.competitors.map(c => {
                 const threat = Math.max(1, Math.min(10, parseInt(c.threatLevel) || 5));
                 const cap = Math.max(1, Math.min(10, parseInt(c.capability) || 5));
-                const revRisk = Math.max(0, Math.min(100, parseFloat(c.revenueAtRisk) || 10));
+                const revRisk = Number(c.revenueAtRisk);
                 const quadrant = this.getQuadrant(threat, cap);
 
                 // Multi-factor severity: threat intensity weighted by financial exposure
@@ -3591,7 +3636,9 @@ document.addEventListener('alpine:init', () => {
                 // Revenue weight for weighted immunity calculation
                 const revenueWeight = revRisk / 100;
 
-                return { ...c, threatLevel: threat, capability: cap, revenueAtRisk: revRisk, quadrant, severity: Math.round(severity * 100) / 100, urgency: Math.round(urgency * 100) / 100, revenueWeight };
+                return { name: c.name.trim(), threatLevel: threat, capability: cap, revenueAtRisk: revRisk,
+                    benchmark: benchmarkByName.get(c.name.trim().toLowerCase()) ?? null, quadrant,
+                    severity: Math.round(severity * 100) / 100, urgency: Math.round(urgency * 100) / 100, revenueWeight };
             });
 
             // Weighted immunity: sum(capability * revenue_weight) / sum(revenue_weight)
@@ -3623,7 +3670,7 @@ document.addEventListener('alpine:init', () => {
             const existentialThreat = [...mapped].sort((a, b) => b.severity - a.severity)[0];
 
             // Total revenue at risk across all competitors
-            const totalRevenueAtRisk = mapped.reduce((s, c) => s + c.revenueAtRisk, 0);
+            const totalRevenueAtRisk = Number(mapped.reduce((s, c) => s + c.revenueAtRisk, 0).toFixed(2));
 
             this.result = {
                 mapped,
@@ -3641,17 +3688,6 @@ document.addEventListener('alpine:init', () => {
                 verdictColor: immunityScore >= 70 ? 'text-green-400' : immunityScore >= 40 ? 'text-yellow-400' : 'text-red-400'
             };
 
-            // Render radar chart: capability spider with benchmarks
-            const labels = mapped.map(c => c.name);
-            const values = mapped.map(c => c.capability);
-            const benchValues = this.benchmarks.fintechAvg.slice(0, mapped.length);
-            this.$nextTick(() => {
-                this.chartInstance = window.ChartHelpers.renderRadarChart(
-                    'fintechImmuneRadar', labels, values, benchValues, this.chartInstance,
-                    { max: 10, label: 'Your Capability', benchmarkLabel: 'Fintech Avg' }
-                );
-            });
-
             // Persist to localStorage
             window.StorageHelpers.save('fintechimmune', this.result, 10);
             this.history = window.StorageHelpers.load('fintechimmune');
@@ -3660,7 +3696,7 @@ document.addEventListener('alpine:init', () => {
         generatePrompt() {
             if (!this.result) return 'Run the analysis first.';
             const r = this.result;
-            const competitorLines = r.mapped.map(c =>
+            const competitorLines = r.priorityRanked.map(c =>
                 `- ${c.name}: Threat=${c.threatLevel}/10, Capability=${c.capability}/10, Revenue@Risk=${c.revenueAtRisk}%, Severity=${c.severity}, Urgency=${c.urgency} => ${c.quadrant.label}`
             ).join('\n');
             const et = r.existentialThreat;
@@ -3672,15 +3708,15 @@ document.addEventListener('alpine:init', () => {
 - **Weighted Immunity (by revenue exposure):** ${r.weightedImmunity}/10
 - **Avg Threat Level:** ${r.avgThreat}/10
 - **Avg Internal Capability:** ${r.avgCap}/10
-- **Total Revenue at Risk:** ${r.totalRevenueAtRisk}%
+- **Sum of exposure estimates:** ${r.totalRevenueAtRisk}% (the same revenue may be exposed to multiple competitors).
 - **Strategic Bias:** ${r.bias}
 ${this.historyTrend.label !== 'insufficient' ? `- **Trend:** ${this.historyTrend.arrow} ${this.historyTrend.label} vs last assessment` : ''}
 
 ## COMPETITOR MATRIX (ranked by urgency)
 ${competitorLines}
 
-## EXISTENTIAL THREAT ANALYSIS
-**${et.name}** has the highest severity score (${et.severity}) combining threat level ${et.threatLevel}/10 with ${et.revenueAtRisk}% revenue at risk. Your internal capability against this threat is only ${et.capability}/10.
+## HIGHEST ESTIMATED SEVERITY
+${et.severity > 0 ? `**${et.name}** scores ${et.severity} for severity, combining a threat level of ${et.threatLevel}/10 with ${et.revenueAtRisk}% revenue at risk. Internal capability is ${et.capability}/10.` : 'All competitors have zero estimated revenue exposure.'}
 
 ## QUADRANT DISTRIBUTION
 - BUY/PARTNER: ${r.quadrants['BUY / PARTNER'].join(', ') || 'None'}
@@ -3689,7 +3725,7 @@ ${competitorLines}
 - IGNORE: ${r.quadrants['IGNORE'].join(', ') || 'None'}
 
 ## MISSION
-1. Explain specifically WHY **${et.name}** is the existential threat: what market dynamics, customer behaviors, and technology trends make this competitor category uniquely dangerous to ${et.revenueAtRisk}% of revenue.
+1. ${et.severity > 0 ? `Review the exposure estimate for **${et.name}** and identify evidence that would confirm or change the priority.` : 'Identify evidence to check the zero revenue exposure estimates before allocating resources.'}
 2. For each BUY/PARTNER threat, recommend a specific partnership or acquisition target with estimated deal size.
 3. For each BUILD area, outline a 90-day sprint to close the capability gap with specific team composition and budget.
 4. Given the weighted immunity of ${r.weightedImmunity}/10, propose a "Fintech Immunity Roadmap" with quarterly milestones to reach 8.0+.
@@ -8696,142 +8732,152 @@ TONE: Editorial, ruthless about clarity, honest about strengths. End with: "Here
 /* ===== js/components/forge/mystery-shop.js ===== */
 document.addEventListener('alpine:init', () => {
     Alpine.data('mysteryShopComponent', () => ({
-        // Mystery-Shop Test (book lines 597-604, Ch.1 "Your First Call Monday")
-        // The exercise: download a leading fintech app (Revolut, Wise, or local competitor),
-        // open an account with your own money. Count the clicks. Then try to open an account
-        // on your own bank's app. The difference in friction is your "Burning Platform."
-        //
-        // This tool turns that exercise into a structured side-by-side comparison.
-
         journeyName: 'Open a current account',
-        own:        { name: 'Our Bank',     clicks: 0, screens: 0, fields: 0, timeMin: 0, friction: [], dropOff: [] },
-        rival:      { name: 'Revolut / Wise / Nubank', clicks: 0, screens: 0, fields: 0, timeMin: 0, friction: [], dropOff: [] },
-        loading: false,
-        result: null,
-
+        own: { name: 'Our Bank', clicks: 0, screens: 0, fields: 0, timeMin: 0, friction: [], dropOff: [] },
+        rival: { name: 'Rival app', clicks: 0, screens: 0, fields: 0, timeMin: 0, friction: [], dropOff: [] },
+        sides: [{ key: 'own', label: 'Our bank' }, { key: 'rival', label: 'Rival app' }],
+        metrics: [
+            { key: 'clicks', label: 'Clicks', weight: 1 },
+            { key: 'screens', label: 'Screens', weight: 2 },
+            { key: 'fields', label: 'Form fields', weight: 1.5 },
+            { key: 'timeMin', label: 'Minutes', weight: 2 }
+        ],
         commonFrictionTags: [
             'Manual ID upload', 'Photocopier required', 'Branch visit needed', 'Paper signature',
             'Phone-call verification', 'Form re-entry', 'Email back-and-forth', 'Wet ink',
             '5+ business days wait', 'Hidden fees disclosed late', 'No biometric auth'
         ],
+        errorMessage: '',
+        copyStatus: '',
+        result: null,
 
         init() {
-            try {
-                const saved = window.StorageHelpers?.load('mystery-shop');
-                if (Array.isArray(saved) && saved.length && saved[0].own) {
-                    Object.assign(this.own,   saved[0].own);
-                    Object.assign(this.rival, saved[0].rival);
-                    this.journeyName = saved[0].journeyName || this.journeyName;
-                }
-            } catch (_) {}
+            const history = window.StorageHelpers?.load('mystery-shop') || [];
+            // StorageHelpers appends timestamped {data} entries; older snapshots can be unwrapped.
+            const saved = history.slice().reverse().map(entry => entry?.data || entry)
+                .find(entry => entry?.own && entry.rival);
+            if (!saved) return;
+            this.journeyName = saved.journeyName || this.journeyName;
+            for (const { key } of this.sides) {
+                const side = this[key];
+                const source = saved[key];
+                side.name = source.name || side.name;
+                for (const metric of this.metrics) side[metric.key] = source[metric.key] ?? 0;
+                if (Array.isArray(source.friction)) side.friction = [...new Set(source.friction.filter(tag => typeof tag === 'string'))];
+                if (Array.isArray(source.dropOff)) side.dropOff = source.dropOff;
+            }
+            if (!this.validateInputs()) this.result = this.compare();
+        },
+
+        clearComparison() {
+            this.result = null;
+            this.errorMessage = '';
+            this.copyStatus = '';
         },
 
         toggleFriction(side, tag) {
-            const list = this[side].friction;
-            const i = list.indexOf(tag);
-            if (i >= 0) list.splice(i, 1);
-            else list.push(tag);
+            const tags = this[side].friction;
+            const index = tags.indexOf(tag);
+            if (index === -1) tags.push(tag);
+            else tags.splice(index, 1);
+            this.clearComparison();
+        },
+
+        validateInputs() {
+            if (!String(this.journeyName || '').trim()) return 'Enter the customer task you measured.';
+            for (const { key, label } of this.sides) {
+                const side = this[key];
+                if (!String(side.name || '').trim()) return 'Enter an app name for ' + label.toLowerCase() + '.';
+                for (const metric of this.metrics) {
+                    const value = side[metric.key];
+                    const n = Number(value);
+                    if (value === null || value === '' || !Number.isFinite(n) || n < 0 ||
+                        (metric.key !== 'timeMin' && !Number.isInteger(n))) {
+                        return 'Check ' + metric.label.toLowerCase() + ' for ' + side.name + '.';
+                    }
+                }
+                const total = this.score(side);
+                if (total === 0) return 'Record a measurement or select a friction tag for ' + side.name + '.';
+                if (!Number.isFinite(total)) return 'Use smaller measurements for ' + side.name + '.';
+            }
+            return '';
+        },
+
+        score(side) {
+            return this.metrics.reduce((sum, metric) => sum + Number(side[metric.key]) * metric.weight, side.friction.length * 5);
+        },
+
+        formatScore(value) {
+            return Number(value).toLocaleString(undefined, { maximumSignificantDigits: 6 });
+        },
+
+        compare() {
+            const ownScore = this.score(this.own);
+            const rivalScore = this.score(this.rival);
+            const ratio = ownScore / rivalScore;
+            const delta = ownScore - rivalScore;
+            let verdict, action;
+            if (ratio >= 3) {
+                verdict = 'Burning platform';
+                action = 'Pilot a shorter version of the step that contributes the most friction, then repeat the same task.';
+            } else if (ratio >= 1.5) {
+                verdict = 'Competitive gap';
+                action = 'Prioritize the biggest source of extra friction and measure the same journey after the change.';
+            } else if (ratio <= 1) {
+                verdict = 'Fintech parity';
+                action = 'Keep this comparison as a baseline and repeat the task after either app changes.';
+            } else {
+                verdict = 'Close';
+                action = 'Look for one extra step you can remove, then compare the journey again.';
+            }
+            const differences = this.metrics.map(metric => ({
+                label: metric.label,
+                difference: (this.own[metric.key] - this.rival[metric.key]) * metric.weight
+            }));
+            differences.push({ label: 'Friction tags', difference: (this.own.friction.length - this.rival.friction.length) * 5 });
+            const largest = differences.reduce((best, row) => Math.abs(row.difference) > Math.abs(best.difference) ? row : best);
+            const driver = largest.difference === 0 ? '' : largest.label + ' add ' + this.formatScore(Math.abs(largest.difference)) +
+                ' more points for ' + (largest.difference > 0 ? this.own.name : this.rival.name) + '.';
+            const verdictTitle = delta === 0 ? 'Both apps have the same weighted friction score.' :
+                this.own.name + ' scored ' + this.formatScore(Math.abs(delta)) + (delta > 0 ? ' points higher than ' : ' points lower than ') + this.rival.name + '.';
+            return { ownScore, rivalScore, delta, ratio, verdict, verdictTitle, driver, action,
+                ownExtraFriction: this.own.friction.filter(tag => !this.rival.friction.includes(tag)) };
         },
 
         calculate() {
-            try {
-                Alpine.store('gamification')?.trackToolUse('mysteryshop', 'forge');
-                Alpine.store('gamification')?.trackCalculation('Mystery-Shop Test');
-            } catch (_) {}
-
-            this.loading = true;
-            this.result = null;
-            setTimeout(() => { this.runMath(); this.loading = false; }, 400);
-        },
-
-        runMath() {
-            const o = this.own;
-            const r = this.rival;
-
-            // Friction Score per side: simple weighted aggregate.
-            // Each click = 1 point, each screen = 2, each field = 1.5, each minute = 2, each friction tag = 5.
-            const score = side => {
-                const c = parseInt(side.clicks)   || 0;
-                const s = parseInt(side.screens)  || 0;
-                const f = parseInt(side.fields)   || 0;
-                const t = parseInt(side.timeMin)  || 0;
-                return Math.round(c * 1 + s * 2 + f * 1.5 + t * 2 + side.friction.length * 5);
-            };
-
-            const ownScore   = score(o);
-            const rivalScore = score(r);
-            const ratio      = rivalScore > 0 ? Math.round((ownScore / rivalScore) * 10) / 10 : 0;
-            const delta      = ownScore - rivalScore;
-
-            // Burning Platform classification.
-            let verdict, verdictColor, verdictBg, verdictTitle, verdictDesc, action;
-            if (rivalScore === 0 || ownScore === 0) {
-                verdict = 'INCOMPLETE'; verdictColor = 'text-slate-400'; verdictBg = 'bg-slate-500/10';
-                verdictTitle = 'Both apps need real measurements.'; verdictDesc = ''; action = '';
-            } else if (ratio >= 3) {
-                verdict = 'BURNING PLATFORM';
-                verdictTitle = `Burning Platform — your bank is ${ratio}× the friction of the rival.`;
-                verdictDesc  = `For the same outcome, your customer endures ${o.clicks} clicks vs ${r.clicks}, ${o.screens} screens vs ${r.screens}, and ${o.timeMin} minutes vs ${r.timeMin}. The book is explicit: "the difference in friction is your Burning Platform."`;
-                action       = 'Take this storyboard to the next ExCo. Demand a Lighthouse pilot to fix the worst 3 friction points within 90 days.';
-                verdictColor = 'text-red-400';
-                verdictBg    = 'bg-red-500/15 border-red-500/40';
-            } else if (ratio >= 1.5) {
-                verdict = 'COMPETITIVE GAP';
-                verdictTitle = `Competitive Gap — you are ${ratio}× the friction of the rival.`;
-                verdictDesc  = 'Your bank is materially worse but not catastrophic. You will lose net-new customer acquisition over the next 12 months.';
-                action       = 'Identify the top 3 friction tags below and put them on the Q1 backlog. Re-shop in 90 days.';
-                verdictColor = 'text-amber-400';
-                verdictBg    = 'bg-amber-500/15 border-amber-500/40';
-            } else if (ratio < 1) {
-                verdict = 'FINTECH-PARITY';
-                verdictTitle = 'You are at or beyond fintech parity.';
-                verdictDesc  = 'Your friction is lower than the rival. This is the Anne-Boden / Starling pattern: a regulated bank that out-competes the fintechs on speed.';
-                action       = 'Defend this position. Run the Mystery-Shop quarterly to detect drift.';
-                verdictColor = 'text-green-400';
-                verdictBg    = 'bg-green-500/15 border-green-500/40';
-            } else {
-                verdict = 'CLOSE';
-                verdictTitle = `Close — ${ratio}× friction. Watching distance.`;
-                verdictDesc  = 'You are competitive but not winning. Small wins by the rival compound over 12 months.';
-                action       = 'Pick the 1 friction tag the rival doesn\'t have and eliminate it this sprint.';
-                verdictColor = 'text-amber-400';
-                verdictBg    = 'bg-amber-500/15 border-amber-500/40';
-            }
-
-            // Friction-tag delta: tags YOU have that rival does not.
-            const ownExtraFriction = o.friction.filter(t => !r.friction.includes(t));
-
-            this.result = {
-                ownScore, rivalScore, ratio, delta,
-                ownExtraFriction,
-                verdict, verdictTitle, verdictDesc, action, verdictColor, verdictBg
-            };
-
-            try {
-                window.StorageHelpers?.save('mystery-shop', {
-                    journeyName: this.journeyName,
-                    own: { ...this.own, friction: [...this.own.friction] },
-                    rival: { ...this.rival, friction: [...this.rival.friction] },
-                    ownScore, rivalScore, ratio,
-                    timestamp: Date.now()
-                }, 5);
-            } catch (_) {}
+            this.clearComparison();
+            this.errorMessage = this.validateInputs();
+            if (this.errorMessage) return;
+            this.result = this.compare();
+            const { ownScore, rivalScore, ratio } = this.result;
+            window.StorageHelpers?.save('mystery-shop', {
+                journeyName: this.journeyName, own: this.own, rival: this.rival,
+                ownScore, rivalScore, ratio, timestamp: Date.now()
+            }, 5);
+            const rewards = Alpine.store('gamification');
+            rewards?.trackToolUse('mysteryshop', 'forge');
+            rewards?.trackCalculation('Mystery-Shop Test');
+            this.$nextTick(() => {
+                const heading = this.$refs.comparisonHeading;
+                heading.focus();
+                if (window.matchMedia('(max-width: 859px)').matches) heading.scrollIntoView({ block: 'start' });
+            });
         },
 
         generatePrompt() {
             if (!this.result) return '';
             const r = this.result;
-            const extras = r.ownExtraFriction.length ? r.ownExtraFriction.join(', ') : '(none — friction tags identical)';
+            const extras = r.ownExtraFriction.length ? r.ownExtraFriction.join(', ') : 'None';
 
             return `ACT AS: A CX strategist applying the Mystery-Shop Test (book Ch.1 "Your First Call Monday") to a customer onboarding journey.
 
 ## DATA
 - **Journey**: ${this.journeyName}
-- **Our bank score**: ${r.ownScore} (${this.own.clicks} clicks, ${this.own.screens} screens, ${this.own.fields} fields, ${this.own.timeMin} min)
-- **Rival score**:    ${r.rivalScore} (${this.rival.clicks} clicks, ${this.rival.screens} screens, ${this.rival.fields} fields, ${this.rival.timeMin} min)
-- **Friction ratio**: ${r.ratio}× (1.0 = parity)
+- **Our bank score (${this.own.name})**: ${r.ownScore} (${this.own.clicks} clicks, ${this.own.screens} screens, ${this.own.fields} fields, ${this.own.timeMin} min)
+- **Rival score (${this.rival.name})**:    ${r.rivalScore} (${this.rival.clicks} clicks, ${this.rival.screens} screens, ${this.rival.fields} fields, ${this.rival.timeMin} min)
+- **Friction ratio**: ${this.formatScore(r.ratio)}× (1.0 = parity)
 - **Friction tags WE have that the rival does NOT**: ${extras}
-- **Verdict**: ${r.verdictTitle}
+- **Verdict**: ${r.verdict}. ${r.verdictTitle}
 
 ## YOUR MISSION
 1. **Honest verdict** (3 sentences): Translate the friction ratio into customer-acquisition-cost language for the CFO.
@@ -8843,11 +8889,18 @@ document.addEventListener('alpine:init', () => {
 TONE: Sharp, customer-centric, executive-ready. End with: "If we don't close this gap in 90 days, here is the cohort of customers we lose first."`;
         },
 
-        copyPrompt() {
-            navigator.clipboard.writeText(this.generatePrompt()).then(() => {
-                try { Alpine.store('gamification')?.trackPromptGenerated('forge'); } catch (_) {}
-                if (typeof _toast === 'function') _toast('Mystery-Shop prompt copied.', 'success');
-            });
+        async copyPrompt() {
+            const prompt = this.generatePrompt();
+            if (!prompt) return;
+            try {
+                await navigator.clipboard.writeText(prompt);
+                Alpine.store('gamification')?.trackPromptGenerated('forge');
+                this.copyStatus = 'Prompt copied.';
+            } catch (_) {
+                this.copyStatus = 'Copy the selected prompt using your device’s copy command.';
+                this.$refs.promptText.focus();
+                this.$refs.promptText.select();
+            }
         }
     }));
 });
@@ -9588,6 +9641,11 @@ document.addEventListener('alpine:init', () => {
         history: [],
         currentEvent: null,
         outcome: null,
+        feedback: null,
+
+        get remainingDiscount() {
+            return Math.round(20 * this.state.discountIntactPct / 100);
+        },
 
         // Hidden state — visible to player but each action moves multiple dimensions.
         state: {
@@ -9620,7 +9678,7 @@ document.addEventListener('alpine:init', () => {
                 ]
             },
             {
-                id: 'queue', title: 'Day 3 — The application sits in "Scanning Queue"',
+                id: 'queue', title: 'Your application enters the scanning queue',
                 desc: 'You call the branch. The manager says it\'s waiting to be scanned into the central system.',
                 choices: [
                     { id: 'wait3',     label: 'Wait patiently',                                    fx: { stress: 8,  day: 1, applicationStage: 'ScanningQueue' }, msg: 'You wait. The discount window is closing.' },
@@ -9629,7 +9687,7 @@ document.addEventListener('alpine:init', () => {
                 ]
             },
             {
-                id: 'risk-vacation', title: 'Day 7 — Risk Analyst is on vacation',
+                id: 'risk-vacation', title: 'The risk analyst is on leave',
                 desc: 'The application reached the Credit Risk Analyst desk. The analyst is on annual leave for one more week.',
                 choices: [
                     { id: 'wait-back',   label: 'Wait for the analyst to return',                  fx: { stress: 12, day: 7, riskAnalystAvailable: true, applicationStage: 'RiskQueued' }, msg: 'You wait 7 more days for the analyst to return.' },
@@ -9638,7 +9696,7 @@ document.addEventListener('alpine:init', () => {
                 ]
             },
             {
-                id: 'query', title: 'Day 14 — A query comes back',
+                id: 'query', title: 'The analyst asks for clarification',
                 desc: 'The analyst flags a transaction from March that doesn\'t match the tax return. They want clarification — by post.',
                 choices: [
                     { id: 'reply-post',  label: 'Reply by post (only option)',                      fx: { stress: 18, day: 7, applicationStage: 'Queried' }, msg: '7 days lost in the post and re-queue.' },
@@ -9646,16 +9704,21 @@ document.addEventListener('alpine:init', () => {
                 ]
             },
             {
-                id: 'approval', title: 'Day 21 — Approval issued',
+                id: 'approval', title: 'Your loan is approved',
                 desc: 'The loan is approved. Now it must move from approval to funded.',
                 choices: [
-                    { id: 'wait-fund',   label: 'Wait for funding (2-3 business days)',             fx: { stress: 10, day: 2, applicationStage: 'Funded' }, msg: 'Funds hit your account. Day 23 total.' },
+                    { id: 'wait-fund',   label: 'Wait for funding (2–3 business days)',             fx: { stress: 10, day: 2, applicationStage: 'Funded' }, msg: 'The funds reach your account two days later.' },
                     { id: 'cash-cheque', label: 'Ask for a cashier\'s cheque so you can take it directly to the supplier', fx: { stress: 15, day: 1, applicationStage: 'Funded' }, msg: 'Branch manager prepares a cheque you can hand over today.' }
                 ]
             }
         ],
 
-        init() {},
+        focusStep() {
+            this.$nextTick(() => {
+                const heading = document.querySelector('.omar-sim .omar-step-title');
+                if (heading?.getClientRects().length) heading.focus();
+            });
+        },
 
         start() {
             try { Alpine.store('gamification')?.trackToolUse('omar2015', 'sims'); } catch (_) {}
@@ -9664,14 +9727,18 @@ document.addEventListener('alpine:init', () => {
             this.day = 0;
             this.history = [];
             this.outcome = null;
+            this.feedback = null;
             this.state = {
                 applicationStage: 'NotStarted', stress: 30, discountIntactPct: 100,
                 documentsReady: false, paperBacklog: 0, riskAnalystAvailable: false, attemptsLeft: 6
             };
             this.currentEvent = this.events[0];
+            this.focusStep();
         },
 
         applyChoice(c) {
+            if (!this.active || this.gameOver || this.feedback || !this.currentEvent.choices.some(choice => choice.id === c.id)) return;
+            const previousStress = this.state.stress;
             const fx = c.fx || {};
             for (const k of Object.keys(fx)) {
                 if (k === 'applicationStage') {
@@ -9694,16 +9761,24 @@ document.addEventListener('alpine:init', () => {
             this.history.push({
                 day: this.day, eventId: this.currentEvent.id,
                 choiceLabel: c.label, msg: c.msg,
+                elapsed: fx.day || 0, stressChange: this.state.stress - previousStress,
                 stress: this.state.stress, stage: this.state.applicationStage
             });
 
             // Advance to next event in sequence (or end)
-            const nextIdx = this.events.findIndex(e => e.id === this.currentEvent.id) + 1;
-            if (this.state.applicationStage === 'Funded' || nextIdx >= this.events.length || this.day >= this.maxDays || this.state.attemptsLeft <= 0) {
+            if (this.state.applicationStage === 'Funded' || this.history.length >= this.events.length || this.day >= this.maxDays || this.state.attemptsLeft <= 0) {
                 this.endGame();
             } else {
-                this.currentEvent = this.events[nextIdx];
+                this.feedback = this.history[this.history.length - 1];
             }
+            this.focusStep();
+        },
+
+        nextDecision() {
+            if (!this.feedback || this.gameOver) return;
+            this.currentEvent = this.events[this.history.length];
+            this.feedback = null;
+            this.focusStep();
         },
 
         endGame() {
@@ -9721,11 +9796,11 @@ document.addEventListener('alpine:init', () => {
                 verdictKey = 'TYPICAL_OUTCOME';
                 verdictTitle = 'Typical Outcome — late but funded.';
                 verdictDesc = `Day ${this.day}. The supplier\'s discount has eroded to ${this.state.discountIntactPct}% intact. You got the cash, but Omar\'s 20% discount has compressed to ${Math.max(0, 20 * (this.state.discountIntactPct / 100)).toFixed(1)}%. The bank "served" you but failed you.`;
-                lesson = 'This is the common middle-class banking experience pre-fintech: you get the loan, but you pay full price for the inventory because the timing window has closed.';
+                lesson = 'The bank approved the loan. Each day spent in its queues reduced the value of that approval to Omar.';
                 color = 'text-orange-400'; bg = 'bg-orange-500/15 border-orange-500/40';
             } else if (this.state.applicationStage === 'Funded') {
                 verdictKey = 'OMAR_OUTCOME';
-                verdictTitle = 'The Omar Outcome — Day 23 / discount expired.';
+                verdictTitle = 'Funded on day ' + this.day + ' · discount expired';
                 verdictDesc = `Day ${this.day}. The supplier\'s 20% discount is gone (${this.state.discountIntactPct}% intact). You pay full price. This is verbatim the book\'s prologue.`;
                 lesson = 'A fintech with API-driven instant credit could have funded this in 4 minutes. The bank\'s legacy process — paper, scanning queue, vacation-coupled risk analyst, postal queries — costs Omar 20% of his order regardless of his creditworthiness.';
                 color = 'text-red-400'; bg = 'bg-red-500/15 border-red-500/40';
@@ -9748,7 +9823,7 @@ document.addEventListener('alpine:init', () => {
                 fintechMinutes, omarMinutesLost, speedMultiplier
             };
 
-            try { Alpine.store('gamification')?.trackGameComplete?.('omar2015', this.day); } catch (_) {}
+            try { Alpine.store('gamification')?.trackGameComplete?.(verdictKey === 'BEAT_THE_BANK'); } catch (_) {}
             try {
                 window.StorageHelpers?.save('omar2015', {
                     day: this.day, verdict: verdictKey, stress: this.state.stress,
@@ -40525,13 +40600,15 @@ _applyZoom() {
 
             if (storedVip) {
                 this.isVipMode = true;
-                this.showVipWelcomeBack();
+                if (!location.hash.startsWith('#tool/')) this.showVipWelcomeBack();
                 this._loadVipHistory();
             } else if (urlCode === 'vip_nfc_001') {
                 this.openVipTerminal(urlCode);
             }
 
-             this.loadAcademyProgress(); 
+            this.loadAcademyProgress();
+            const savedTools = window.safeStorage.getJSON('bilingual_saved_tools', []);
+            this.savedToolIds = Array.isArray(savedTools) ? savedTools.filter(id => typeof id === 'string') : [];
 
             // 4. CURRENT-TAB → VIEW-MODE AUTO-SYNC
             // Older flow-content tools live inside the viewMode==='tools'
@@ -40633,19 +40710,8 @@ if (Alpine.store('academy')) {
         const onMain = isOnMainScreen();
         if (Alpine.store('app')) Alpine.store('app').onMainScreen = onMain;
     };
-    // Dismiss the VIP terminal overlay whenever the user navigates to another
-    // tab. Without this the overlay (z:100, inset:0) stays on top and swallows
-    // all clicks, so tapping ACADEMY/BOOK/RADAR/FORGE from the VIP gate
-    // appears to "do nothing" even though currentGroup updates underneath.
-    const dismissVipTerminalOnNav = () => {
-        if (this.vipTerminal && this.vipTerminal.active) {
-            this.vipTerminal.active = false;
-            this.vipTerminal._submitting = false;
-            if (Alpine.store('app')) Alpine.store('app').vipTerminalActive = false;
-        }
-    };
-    this.$watch('viewMode',        () => { updateNavForRoute(); dismissVipTerminalOnNav(); });
-    this.$watch('currentGroup',    () => { updateNavForRoute(); dismissVipTerminalOnNav(); });
+    this.$watch('viewMode',        updateNavForRoute);
+    this.$watch('currentGroup',    updateNavForRoute);
     this.$watch('currentTab',      () => updateNavForRoute());
     this.$watch('activeChapterId', () => updateNavForRoute());
     // Mirror toolkit.showLanding into $store.app so floating widgets (weather chip)
@@ -40761,6 +40827,11 @@ this.$watch('talentSkills', () => {
     }
 }, { deep: true });
 
+            window.addEventListener('hashchange', () => this.syncToolLocation());
+            // Existing team and challenge invitations retain their own entry flow.
+            if (!params.has('team_code') && !params.has('challenger') && !params.has('access')) {
+                this.$nextTick(() => this.syncToolLocation());
+            }
             this.culturalMonitor.init(); 
           this.initYouTubePlayer(); 
 
@@ -40771,6 +40842,117 @@ window.addEventListener('theme-changed', () => {
         },
 
         
+        savedToolIds: [],
+        toolDirectoryScroll: 0,
+        toolRouteId: null,
+
+        get currentTool() {
+            return this.tools[this.currentGroup]?.find(tool => tool.id === this.currentTab);
+        },
+
+        toggleSavedTool() {
+            if (!this.currentTool) return;
+            const id = this.currentTab;
+            const stored = window.safeStorage.getJSON('bilingual_saved_tools', this.savedToolIds);
+            const ids = Array.isArray(stored) ? stored : this.savedToolIds;
+            const next = this.savedToolIds.includes(id) ? ids.filter(key => key !== id) : [...new Set([...ids, id])];
+            if (window.safeStorage.setJSON('bilingual_saved_tools', next)) {
+                this.savedToolIds = next;
+                Alpine.store('haptics')?.fire('tap');
+            } else {
+                _toast('This browser could not save the tool.', 'warning');
+            }
+        },
+
+        openDirectoryTool(tool) {
+            if (!this.isVipMode && (tool.vip || this.currentGroup === 'sims')) {
+                Alpine.store('haptics')?.fire('error');
+                this.openVipTerminal('', tool.id);
+                return;
+            }
+            this.toolDirectoryScroll = document.getElementById('app-content').scrollTop;
+            const url = new URL(location.href);
+            url.hash = 'tool/' + tool.id;
+            history.pushState({ ...history.state, bookToolFromDirectory: true }, '', url);
+            Alpine.store('haptics')?.fire('nav');
+            this.syncToolLocation();
+        },
+
+        syncToolLocation() {
+            const prefix = '#tool/';
+            const id = location.hash.startsWith(prefix) ? location.hash.slice(prefix.length) : '';
+            const group = id && Object.keys(this.tools).find(name => this.tools[name].some(tool => tool.id === id));
+            if (!group) {
+                if (this.toolRouteId) this.showToolDirectory();
+                return;
+            }
+            if (this.toolRouteId === id && this.currentTab === id) return;
+            const tool = this.tools[group].find(item => item.id === id);
+            this.viewMode = 'tools';
+            this.currentGroup = group;
+            if (this.showLanding) {
+                this.showLanding = false;
+                window.safeStorage.set('app_entered', 'true');
+            }
+            if (!this.isVipMode && (tool.vip || group === 'sims')) {
+                this.clearToolLocation();
+                this.currentTab = 'dashboard';
+                this.$nextTick(() => this.openVipTerminal('', id));
+                return;
+            }
+            this.toolRouteId = id;
+            this.currentTab = id;
+            const focusTitle = (framesLeft) => {
+                if (this.currentTab !== id) return;
+                const title = document.getElementById('active-tool-name');
+                if (!title?.getClientRects().length) {
+                    if (framesLeft > 0) requestAnimationFrame(() => focusTitle(framesLeft - 1));
+                    return;
+                }
+                const panel = document.querySelector('.tool-overlay[x-show="currentTab === \'' + CSS.escape(id) + '\'"]');
+                (panel || document.querySelector('.tool-flow-frame'))?.scrollTo(0, 0);
+                title.focus({ preventScroll: true });
+            };
+            this.$nextTick(() => requestAnimationFrame(() => focusTitle(4)));
+        },
+
+        clearToolLocation() {
+            if (location.hash.startsWith('#tool/')) {
+                const url = new URL(location.href);
+                url.hash = '';
+                const state = { ...history.state };
+                delete state.bookToolFromDirectory;
+                history.replaceState(state, '', url);
+            }
+            this.toolRouteId = null;
+        },
+
+        returnToDirectory() {
+            Alpine.store('haptics')?.fire('nav');
+            if (this.toolRouteId && history.state?.bookToolFromDirectory) {
+                history.back();
+                return;
+            }
+            this.clearToolLocation();
+            this.showToolDirectory();
+        },
+
+        showToolDirectory() {
+            const id = this.currentTab;
+            if (id !== 'dashboard') Alpine.store('gamification')?.endToolSession?.(id);
+            this.toolRouteId = null;
+            this.currentTab = 'dashboard';
+            // The directory's x-show reflows on the frame after Alpine's DOM flush.
+            this.$nextTick(() => requestAnimationFrame(() => {
+                if (this.currentTab !== 'dashboard') return;
+                document.getElementById('app-content').scrollTop = this.toolDirectoryScroll;
+                const card = document.querySelector('.directory-card[data-tool-id="' + CSS.escape(id) + '"]');
+                const target = card || document.getElementById('tool-search');
+                target?.focus({ preventScroll: true });
+                if (target && !this.toolDirectoryScroll) target.scrollIntoView({ block: 'nearest' });
+            }));
+        },
+
         navigateToSection(section) {
             if (section === 'sims' && !this.isVipMode) {
                 Alpine.store('haptics')?.fire('press');
@@ -40778,7 +40960,9 @@ window.addEventListener('theme-changed', () => {
                 return;
             }
             Alpine.store('haptics')?.fire('nav');
+            if (this.vipTerminal.active) this.dismissVipPrompt();
             if (this.currentTab !== 'dashboard') Alpine.store('gamification')?.endToolSession(this.currentTab);
+            this.clearToolLocation();
             this.currentTab = 'dashboard';
             if (section === 'academy' || section === 'ebook') {
                 this.viewMode = section;
@@ -42394,7 +42578,17 @@ copyToClipboard(text, label = "Content") {
 },
 
 
-        openVipTerminal(prefill) {
+        requestedVipTool: null,
+        dismissVipPrompt() {
+            this.vipTerminal.active = false;
+            this.vipTerminal._submitting = false;
+            Alpine.store('app').vipTerminalActive = false;
+            const opener = document.querySelector('.directory-card[data-tool-id="' + CSS.escape(this.requestedVipTool || '') + '"]');
+            this.requestedVipTool = null;
+            this.$nextTick(() => (opener || document.querySelector('.section-nav button[aria-current="page"]') || document.querySelector('.welcome-enter'))?.focus({ preventScroll: true }));
+        },
+        openVipTerminal(prefill, toolId = null) {
+            this.requestedVipTool = toolId;
             this.vipTerminal.active = true;
             Alpine.store('app').vipTerminalActive = true;
             this.vipTerminal.phase = 'prompt';
@@ -42547,6 +42741,12 @@ copyToClipboard(text, label = "Content") {
             this.vipTerminal._submitting = false;
             Alpine.store('app').vipTerminalActive = false;
             this.viewMode = 'tools';
+            const requested = this.tools[this.currentGroup]?.find(tool => tool.id === this.requestedVipTool);
+            this.requestedVipTool = null;
+            if (requested) {
+                this.openDirectoryTool(requested);
+                return;
+            }
             this.currentGroup = 'sims';
             this.currentTab = 'dashboard';
             window.scrollTo({ top: 0, behavior: 'smooth' });

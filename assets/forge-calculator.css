@@ -1,0 +1,54 @@
+.mystery-shop {
+    color: var(--shell-ink);
+    background-color: var(--shell-bg);
+}
+.shop-inner { max-width: 68rem; margin-inline: auto; }
+.shop-heading { max-width: 43rem; margin: .5rem 0 1.4rem; }
+.shop-heading p:first-child { color: var(--shell-accent); font-size: .8rem; font-weight: 650; margin: 0 0 .4rem; }
+.shop-heading h2 { margin: 0 0 .4rem; font-size: clamp(1.8rem, 5vw, 2.7rem); font-weight: 750; line-height: 1.1; letter-spacing: -.04em; }
+.shop-heading p:last-child, .shop-method p, .shop-action { color: var(--shell-muted); line-height: 1.55; }
+.shop-workspace, .shop-analysis { display: grid; align-items: start; gap: 1rem; }
+.shop-card { min-width: 0; background: var(--shell-fill); border: 1px solid var(--shell-line); border-radius: 16px; padding: clamp(.8rem, 2.2vw, 1.4rem); }
+.shop-form { display: grid; gap: 1rem; }
+.shop-journey { display: grid; gap: .4rem; font-weight: 650; }
+.mystery-shop input, .shop-prompt textarea { width: 100%; min-width: 0; background: var(--shell-bg); color: var(--shell-ink); border: 1px solid var(--shell-line); border-radius: 8px; font: inherit; font-size: 1rem; padding: .55rem; }
+.mystery-shop input { min-height: 44px; }
+.mystery-shop :is(input,button,textarea,summary):focus-visible { outline: 3px solid var(--shell-accent); outline-offset: 2px; }
+.shop-measures { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.shop-measures th, .shop-measures td { overflow-wrap: anywhere; padding: .35rem .18rem; text-align: left; vertical-align: middle; }
+.shop-measures th:first-child { width: 30%; padding-left: 0; }
+.shop-measures thead th { color: var(--shell-muted); font-size: .8rem; padding-bottom: .55rem; border-bottom: 1px solid var(--shell-line); }
+.shop-measures tbody th { font-size: .88rem; font-weight: 600; }
+.shop-measures tbody tr:first-child td { padding-top: .65rem; }
+.shop-tags { border-block: 1px solid var(--shell-line); }
+.mystery-shop summary { cursor: pointer; padding: .65rem 0; min-height: 44px; font-weight: 650; }
+.shop-tags summary span { color: var(--shell-muted); font-weight: 450; margin-left: .4rem; font-size: .83rem; }
+.shop-tag-list { min-width: 0; margin: 0 0 .8rem; }
+.shop-tag-list legend { padding: .35rem 0; font-size: .9rem; font-weight: 650; }
+.shop-tag-list button, .shop-prompt button { min-height: 44px; border-radius: 9px; border: 1px solid var(--shell-line); padding: .35rem .65rem; font-size: .86rem; margin: 2px; }
+.shop-tag-list button[aria-pressed="true"] { border-color: var(--shell-accent); background: var(--shell-selected); color: var(--shell-accent); }
+.shop-tag-list button[aria-pressed="true"]::before { content: '✓ '; }
+.shop-primary { min-height: 46px; background: var(--shell-action); color: var(--shell-action-ink); border-radius: 10px; font-size: .98rem; font-weight: 700; }
+.shop-primary i { margin-left: .5rem; }
+.shop-feedback { color: var(--shell-ink); padding-left: .7rem; border-left: 3px solid var(--shell-accent); }
+.shop-result h3 { margin: 0; font-weight: 650; font-size: 1.1rem; scroll-margin-top: 1rem; }
+.shop-verdict { color: var(--shell-accent); display: flex; flex-wrap: wrap; align-items: baseline; gap: .6rem; margin: .6rem 0; }
+.shop-verdict strong { font-size: clamp(2.2rem, 5vw, 3rem); line-height: 1; letter-spacing: -.04em; overflow-wrap: anywhere; }
+.shop-verdict span { font-size: .92rem; font-weight: 700; }
+.shop-conclusion, .shop-scores, .shop-driver, .shop-extra { overflow-wrap: anywhere; }
+.shop-scores { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin: .9rem 0; }
+.shop-scores > div { padding: .65rem; background: var(--shell-bg); border-radius: 9px; }
+.shop-scores dt { font-size: .83rem; color: var(--shell-muted); }
+.shop-scores dd { margin: .25rem 0 0; font-size: .85rem; }
+.shop-scores dd strong { font-size: 1.2rem; }
+.shop-driver, .shop-extra, .shop-action { margin-top: .6rem; font-size: .93rem; }
+.shop-driver strong, .shop-extra strong { display: block; font-weight: 650; }
+.shop-prompt { margin-top: 1rem; border-top: 1px solid var(--shell-line); }
+.shop-prompt textarea { display: block; height: 8.5rem; line-height: 1.45; }
+.shop-prompt button { margin: .6rem 0 0; }
+.shop-prompt p { margin-top: .3rem; color: var(--shell-accent); }
+.shop-method { padding-block: .15rem; }
+.shop-method p { font-size: .9rem; margin-bottom: .7rem; }
+@media (min-width: 860px) {
+    .shop-workspace { grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr); }
+}

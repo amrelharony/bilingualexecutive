@@ -13,6 +13,11 @@ document.addEventListener('alpine:init', () => {
         history: [],
         currentEvent: null,
         outcome: null,
+        feedback: null,
+
+        get remainingDiscount() {
+            return Math.round(20 * this.state.discountIntactPct / 100);
+        },
 
         // Hidden state — visible to player but each action moves multiple dimensions.
         state: {
@@ -45,7 +50,7 @@ document.addEventListener('alpine:init', () => {
                 ]
             },
             {
-                id: 'queue', title: 'Day 3 — The application sits in "Scanning Queue"',
+                id: 'queue', title: 'Your application enters the scanning queue',
                 desc: 'You call the branch. The manager says it\'s waiting to be scanned into the central system.',
                 choices: [
                     { id: 'wait3',     label: 'Wait patiently',                                    fx: { stress: 8,  day: 1, applicationStage: 'ScanningQueue' }, msg: 'You wait. The discount window is closing.' },
@@ -54,7 +59,7 @@ document.addEventListener('alpine:init', () => {
                 ]
             },
             {
-                id: 'risk-vacation', title: 'Day 7 — Risk Analyst is on vacation',
+                id: 'risk-vacation', title: 'The risk analyst is on leave',
                 desc: 'The application reached the Credit Risk Analyst desk. The analyst is on annual leave for one more week.',
                 choices: [
                     { id: 'wait-back',   label: 'Wait for the analyst to return',                  fx: { stress: 12, day: 7, riskAnalystAvailable: true, applicationStage: 'RiskQueued' }, msg: 'You wait 7 more days for the analyst to return.' },
@@ -63,7 +68,7 @@ document.addEventListener('alpine:init', () => {
                 ]
             },
             {
-                id: 'query', title: 'Day 14 — A query comes back',
+                id: 'query', title: 'The analyst asks for clarification',
                 desc: 'The analyst flags a transaction from March that doesn\'t match the tax return. They want clarification — by post.',
                 choices: [
                     { id: 'reply-post',  label: 'Reply by post (only option)',                      fx: { stress: 18, day: 7, applicationStage: 'Queried' }, msg: '7 days lost in the post and re-queue.' },
@@ -71,16 +76,21 @@ document.addEventListener('alpine:init', () => {
                 ]
             },
             {
-                id: 'approval', title: 'Day 21 — Approval issued',
+                id: 'approval', title: 'Your loan is approved',
                 desc: 'The loan is approved. Now it must move from approval to funded.',
                 choices: [
-                    { id: 'wait-fund',   label: 'Wait for funding (2-3 business days)',             fx: { stress: 10, day: 2, applicationStage: 'Funded' }, msg: 'Funds hit your account. Day 23 total.' },
+                    { id: 'wait-fund',   label: 'Wait for funding (2–3 business days)',             fx: { stress: 10, day: 2, applicationStage: 'Funded' }, msg: 'The funds reach your account two days later.' },
                     { id: 'cash-cheque', label: 'Ask for a cashier\'s cheque so you can take it directly to the supplier', fx: { stress: 15, day: 1, applicationStage: 'Funded' }, msg: 'Branch manager prepares a cheque you can hand over today.' }
                 ]
             }
         ],
 
-        init() {},
+        focusStep() {
+            this.$nextTick(() => {
+                const heading = document.querySelector('.omar-sim .omar-step-title');
+                if (heading?.getClientRects().length) heading.focus();
+            });
+        },
 
         start() {
             try { Alpine.store('gamification')?.trackToolUse('omar2015', 'sims'); } catch (_) {}
@@ -89,14 +99,18 @@ document.addEventListener('alpine:init', () => {
             this.day = 0;
             this.history = [];
             this.outcome = null;
+            this.feedback = null;
             this.state = {
                 applicationStage: 'NotStarted', stress: 30, discountIntactPct: 100,
                 documentsReady: false, paperBacklog: 0, riskAnalystAvailable: false, attemptsLeft: 6
             };
             this.currentEvent = this.events[0];
+            this.focusStep();
         },
 
         applyChoice(c) {
+            if (!this.active || this.gameOver || this.feedback || !this.currentEvent.choices.some(choice => choice.id === c.id)) return;
+            const previousStress = this.state.stress;
             const fx = c.fx || {};
             for (const k of Object.keys(fx)) {
                 if (k === 'applicationStage') {
@@ -119,16 +133,24 @@ document.addEventListener('alpine:init', () => {
             this.history.push({
                 day: this.day, eventId: this.currentEvent.id,
                 choiceLabel: c.label, msg: c.msg,
+                elapsed: fx.day || 0, stressChange: this.state.stress - previousStress,
                 stress: this.state.stress, stage: this.state.applicationStage
             });
 
             // Advance to next event in sequence (or end)
-            const nextIdx = this.events.findIndex(e => e.id === this.currentEvent.id) + 1;
-            if (this.state.applicationStage === 'Funded' || nextIdx >= this.events.length || this.day >= this.maxDays || this.state.attemptsLeft <= 0) {
+            if (this.state.applicationStage === 'Funded' || this.history.length >= this.events.length || this.day >= this.maxDays || this.state.attemptsLeft <= 0) {
                 this.endGame();
             } else {
-                this.currentEvent = this.events[nextIdx];
+                this.feedback = this.history[this.history.length - 1];
             }
+            this.focusStep();
+        },
+
+        nextDecision() {
+            if (!this.feedback || this.gameOver) return;
+            this.currentEvent = this.events[this.history.length];
+            this.feedback = null;
+            this.focusStep();
         },
 
         endGame() {
@@ -146,11 +168,11 @@ document.addEventListener('alpine:init', () => {
                 verdictKey = 'TYPICAL_OUTCOME';
                 verdictTitle = 'Typical Outcome — late but funded.';
                 verdictDesc = `Day ${this.day}. The supplier\'s discount has eroded to ${this.state.discountIntactPct}% intact. You got the cash, but Omar\'s 20% discount has compressed to ${Math.max(0, 20 * (this.state.discountIntactPct / 100)).toFixed(1)}%. The bank "served" you but failed you.`;
-                lesson = 'This is the common middle-class banking experience pre-fintech: you get the loan, but you pay full price for the inventory because the timing window has closed.';
+                lesson = 'The bank approved the loan. Each day spent in its queues reduced the value of that approval to Omar.';
                 color = 'text-orange-400'; bg = 'bg-orange-500/15 border-orange-500/40';
             } else if (this.state.applicationStage === 'Funded') {
                 verdictKey = 'OMAR_OUTCOME';
-                verdictTitle = 'The Omar Outcome — Day 23 / discount expired.';
+                verdictTitle = 'Funded on day ' + this.day + ' · discount expired';
                 verdictDesc = `Day ${this.day}. The supplier\'s 20% discount is gone (${this.state.discountIntactPct}% intact). You pay full price. This is verbatim the book\'s prologue.`;
                 lesson = 'A fintech with API-driven instant credit could have funded this in 4 minutes. The bank\'s legacy process — paper, scanning queue, vacation-coupled risk analyst, postal queries — costs Omar 20% of his order regardless of his creditworthiness.';
                 color = 'text-red-400'; bg = 'bg-red-500/15 border-red-500/40';
@@ -173,7 +195,7 @@ document.addEventListener('alpine:init', () => {
                 fintechMinutes, omarMinutesLost, speedMultiplier
             };
 
-            try { Alpine.store('gamification')?.trackGameComplete?.('omar2015', this.day); } catch (_) {}
+            try { Alpine.store('gamification')?.trackGameComplete?.(verdictKey === 'BEAT_THE_BANK'); } catch (_) {}
             try {
                 window.StorageHelpers?.save('omar2015', {
                     day: this.day, verdict: verdictKey, stress: this.state.stress,

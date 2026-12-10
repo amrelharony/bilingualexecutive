@@ -1,0 +1,58 @@
+.immune-tool { color: var(--shell-ink); }
+.immune-inner { max-width: 52rem; margin-inline: auto; }
+.immune-intro { margin-bottom: 1.25rem; }
+.immune-intro h2 { font: 500 clamp(1.9rem, 5vw, 2.9rem)/1.1 Georgia, serif; letter-spacing: -.045em; }
+.immune-intro p, .immune-note, .immune-priorities p { color: var(--shell-muted); line-height: 1.5; }
+.immune-intro p { max-width: 58ch; margin-top: .55rem; font-size: 1rem; }
+.immune-card, .immune-scorecard { padding: clamp(.9rem, 3vw, 1.5rem); border: 1px solid var(--shell-line); border-radius: 16px; background: var(--shell-fill); }
+.immune-card + .immune-card, .immune-results > * + * { margin-top: .85rem; }
+.immune-tool h3 { color: var(--shell-ink); font-size: 1.15rem; font-weight: 700; line-height: 1.35; }
+.immune-heading, .immune-toggle, .immune-actions, .immune-priority-label, .immune-history li, .immune-editor label > span {
+    display: flex; align-items: center; justify-content: space-between; gap: .65rem;
+}
+.immune-heading { margin-bottom: .65rem; }
+.immune-tool small, .immune-note { font-size: .84rem; color: var(--shell-muted); }
+.immune-tool strong, .immune-tool h4 { font-weight: 650; }
+.immune-entry { border-top: 1px solid var(--shell-line); }
+.immune-toggle { width: 100%; min-height: 58px; padding: .6rem .15rem; text-align: left; }
+.immune-toggle > span, .immune-priority-label h4, .immune-comparison strong { min-width: 0; overflow-wrap: anywhere; }
+.immune-toggle strong, .immune-tool small { display: block; }
+.immune-toggle i, .immune-editor label b { color: var(--shell-accent); }
+.immune-editor { display: grid; gap: .7rem; padding: .85rem; margin-bottom: .75rem; border-radius: 10px; background: var(--shell-bg); }
+.immune-editor label { min-width: 0; font-size: .875rem; font-weight: 600; }
+.immune-editor input { display: block; width: 100%; accent-color: var(--shell-accent); }
+.immune-editor input:not([type="range"]) { min-height: 44px; margin-top: .25rem; padding: .45rem .65rem; background: var(--shell-fill); border: 1px solid var(--shell-line); color: var(--shell-ink); border-radius: 7px; font-size: 1rem; }
+.immune-editor input[type="range"] { min-height: 44px; margin: 0; }
+.immune-actions { margin-top: .9rem; flex-wrap: wrap; }
+.immune-primary, .immune-secondary, .immune-remove { display: inline-flex; gap: .45rem; align-items: center; justify-content: center; min-height: 44px; border-radius: 9px; padding: .45rem .8rem; font-weight: 650; font-size: .875rem; }
+.immune-primary { width: 100%; background: var(--shell-action); color: var(--shell-action-ink); }
+.immune-secondary { color: var(--shell-accent); background: var(--shell-fill); border: 1px solid var(--shell-line); }
+.immune-remove { justify-self: start; text-decoration: underline; color: var(--shell-muted); }
+.immune-tool button:disabled { opacity: .5; cursor: default; }
+.immune-tool :focus-visible { outline: 3px solid var(--shell-accent); outline-offset: 2px; }
+.immune-tool summary { min-height: 44px; padding: .65rem 0; cursor: pointer; color: var(--shell-accent); font-weight: 600; }
+.immune-history { margin-top: .85rem; padding-block: .3rem; }
+.immune-history summary span { font-size: .85rem; padding-inline: .4rem; }
+.immune-history li { border-top: 1px solid var(--shell-line); padding-block: .5rem; }
+.immune-scorecard { background: var(--shell-selected); }
+.immune-verdict { font-size: .875rem; color: var(--shell-accent); text-transform: capitalize; }
+.immune-scorecard details { margin-bottom: .5rem; }
+.immune-scorecard dl { display: flex; flex-wrap: wrap; gap: 1rem 2.5rem; margin-block: 1rem; }
+.immune-scorecard dt { color: var(--shell-muted); font-size: .85rem; }
+.immune-scorecard dd { color: var(--shell-accent); }
+.immune-scorecard dd strong { font-size: 1.8rem; }
+.immune-scorecard > p { margin-bottom: .7rem; font-size: .875rem; }
+.immune-note { margin-top: .5rem; }
+.immune-priorities li, .immune-comparison li { border-top: 1px solid var(--shell-line); margin-top: .7rem; padding-top: .7rem; }
+.immune-priority-label { flex-wrap: wrap; }
+.immune-priority-label span { color: var(--shell-accent); font-size: .75rem; font-weight: 700; }
+.immune-priorities p { margin-block: .2rem; font-size: .9rem; }
+.immune-compare-track { position: relative; height: .5rem; background: var(--shell-line); border-radius: 10px; margin-block: .45rem; }
+.immune-compare-track span { display: block; height: 100%; background: var(--shell-accent); border-radius: inherit; }
+.immune-compare-track b { position: absolute; top: -.15rem; height: .8rem; width: 2px; background: var(--shell-ink); }
+.immune-tool pre { max-height: 18rem; margin-block: .4rem .8rem; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: .875rem/1.5 'Inter', sans-serif; color: var(--shell-muted); }
+@media (min-width: 640px) {
+    .immune-editor, .immune-comparison { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); column-gap: 1rem; }
+    .immune-editor label:first-child, .immune-editor label:nth-child(4), .immune-editor .immune-remove { grid-column: 1 / -1; }
+    .immune-editor input[type="number"] { max-width: 11rem; }
+}

@@ -1203,13 +1203,15 @@ _applyZoom() {
 
             if (storedVip) {
                 this.isVipMode = true;
-                this.showVipWelcomeBack();
+                if (!location.hash.startsWith('#tool/')) this.showVipWelcomeBack();
                 this._loadVipHistory();
             } else if (urlCode === 'vip_nfc_001') {
                 this.openVipTerminal(urlCode);
             }
 
-             this.loadAcademyProgress(); 
+            this.loadAcademyProgress();
+            const savedTools = window.safeStorage.getJSON('bilingual_saved_tools', []);
+            this.savedToolIds = Array.isArray(savedTools) ? savedTools.filter(id => typeof id === 'string') : [];
 
             // 4. CURRENT-TAB → VIEW-MODE AUTO-SYNC
             // Older flow-content tools live inside the viewMode==='tools'
@@ -1311,19 +1313,8 @@ if (Alpine.store('academy')) {
         const onMain = isOnMainScreen();
         if (Alpine.store('app')) Alpine.store('app').onMainScreen = onMain;
     };
-    // Dismiss the VIP terminal overlay whenever the user navigates to another
-    // tab. Without this the overlay (z:100, inset:0) stays on top and swallows
-    // all clicks, so tapping ACADEMY/BOOK/RADAR/FORGE from the VIP gate
-    // appears to "do nothing" even though currentGroup updates underneath.
-    const dismissVipTerminalOnNav = () => {
-        if (this.vipTerminal && this.vipTerminal.active) {
-            this.vipTerminal.active = false;
-            this.vipTerminal._submitting = false;
-            if (Alpine.store('app')) Alpine.store('app').vipTerminalActive = false;
-        }
-    };
-    this.$watch('viewMode',        () => { updateNavForRoute(); dismissVipTerminalOnNav(); });
-    this.$watch('currentGroup',    () => { updateNavForRoute(); dismissVipTerminalOnNav(); });
+    this.$watch('viewMode',        updateNavForRoute);
+    this.$watch('currentGroup',    updateNavForRoute);
     this.$watch('currentTab',      () => updateNavForRoute());
     this.$watch('activeChapterId', () => updateNavForRoute());
     // Mirror toolkit.showLanding into $store.app so floating widgets (weather chip)
@@ -1439,6 +1430,11 @@ this.$watch('talentSkills', () => {
     }
 }, { deep: true });
 
+            window.addEventListener('hashchange', () => this.syncToolLocation());
+            // Existing team and challenge invitations retain their own entry flow.
+            if (!params.has('team_code') && !params.has('challenger') && !params.has('access')) {
+                this.$nextTick(() => this.syncToolLocation());
+            }
             this.culturalMonitor.init(); 
           this.initYouTubePlayer(); 
 
@@ -1449,6 +1445,117 @@ window.addEventListener('theme-changed', () => {
         },
 
         
+        savedToolIds: [],
+        toolDirectoryScroll: 0,
+        toolRouteId: null,
+
+        get currentTool() {
+            return this.tools[this.currentGroup]?.find(tool => tool.id === this.currentTab);
+        },
+
+        toggleSavedTool() {
+            if (!this.currentTool) return;
+            const id = this.currentTab;
+            const stored = window.safeStorage.getJSON('bilingual_saved_tools', this.savedToolIds);
+            const ids = Array.isArray(stored) ? stored : this.savedToolIds;
+            const next = this.savedToolIds.includes(id) ? ids.filter(key => key !== id) : [...new Set([...ids, id])];
+            if (window.safeStorage.setJSON('bilingual_saved_tools', next)) {
+                this.savedToolIds = next;
+                Alpine.store('haptics')?.fire('tap');
+            } else {
+                _toast('This browser could not save the tool.', 'warning');
+            }
+        },
+
+        openDirectoryTool(tool) {
+            if (!this.isVipMode && (tool.vip || this.currentGroup === 'sims')) {
+                Alpine.store('haptics')?.fire('error');
+                this.openVipTerminal('', tool.id);
+                return;
+            }
+            this.toolDirectoryScroll = document.getElementById('app-content').scrollTop;
+            const url = new URL(location.href);
+            url.hash = 'tool/' + tool.id;
+            history.pushState({ ...history.state, bookToolFromDirectory: true }, '', url);
+            Alpine.store('haptics')?.fire('nav');
+            this.syncToolLocation();
+        },
+
+        syncToolLocation() {
+            const prefix = '#tool/';
+            const id = location.hash.startsWith(prefix) ? location.hash.slice(prefix.length) : '';
+            const group = id && Object.keys(this.tools).find(name => this.tools[name].some(tool => tool.id === id));
+            if (!group) {
+                if (this.toolRouteId) this.showToolDirectory();
+                return;
+            }
+            if (this.toolRouteId === id && this.currentTab === id) return;
+            const tool = this.tools[group].find(item => item.id === id);
+            this.viewMode = 'tools';
+            this.currentGroup = group;
+            if (this.showLanding) {
+                this.showLanding = false;
+                window.safeStorage.set('app_entered', 'true');
+            }
+            if (!this.isVipMode && (tool.vip || group === 'sims')) {
+                this.clearToolLocation();
+                this.currentTab = 'dashboard';
+                this.$nextTick(() => this.openVipTerminal('', id));
+                return;
+            }
+            this.toolRouteId = id;
+            this.currentTab = id;
+            const focusTitle = (framesLeft) => {
+                if (this.currentTab !== id) return;
+                const title = document.getElementById('active-tool-name');
+                if (!title?.getClientRects().length) {
+                    if (framesLeft > 0) requestAnimationFrame(() => focusTitle(framesLeft - 1));
+                    return;
+                }
+                const panel = document.querySelector('.tool-overlay[x-show="currentTab === \'' + CSS.escape(id) + '\'"]');
+                (panel || document.querySelector('.tool-flow-frame'))?.scrollTo(0, 0);
+                title.focus({ preventScroll: true });
+            };
+            this.$nextTick(() => requestAnimationFrame(() => focusTitle(4)));
+        },
+
+        clearToolLocation() {
+            if (location.hash.startsWith('#tool/')) {
+                const url = new URL(location.href);
+                url.hash = '';
+                const state = { ...history.state };
+                delete state.bookToolFromDirectory;
+                history.replaceState(state, '', url);
+            }
+            this.toolRouteId = null;
+        },
+
+        returnToDirectory() {
+            Alpine.store('haptics')?.fire('nav');
+            if (this.toolRouteId && history.state?.bookToolFromDirectory) {
+                history.back();
+                return;
+            }
+            this.clearToolLocation();
+            this.showToolDirectory();
+        },
+
+        showToolDirectory() {
+            const id = this.currentTab;
+            if (id !== 'dashboard') Alpine.store('gamification')?.endToolSession?.(id);
+            this.toolRouteId = null;
+            this.currentTab = 'dashboard';
+            // The directory's x-show reflows on the frame after Alpine's DOM flush.
+            this.$nextTick(() => requestAnimationFrame(() => {
+                if (this.currentTab !== 'dashboard') return;
+                document.getElementById('app-content').scrollTop = this.toolDirectoryScroll;
+                const card = document.querySelector('.directory-card[data-tool-id="' + CSS.escape(id) + '"]');
+                const target = card || document.getElementById('tool-search');
+                target?.focus({ preventScroll: true });
+                if (target && !this.toolDirectoryScroll) target.scrollIntoView({ block: 'nearest' });
+            }));
+        },
+
         navigateToSection(section) {
             if (section === 'sims' && !this.isVipMode) {
                 Alpine.store('haptics')?.fire('press');
@@ -1456,7 +1563,9 @@ window.addEventListener('theme-changed', () => {
                 return;
             }
             Alpine.store('haptics')?.fire('nav');
+            if (this.vipTerminal.active) this.dismissVipPrompt();
             if (this.currentTab !== 'dashboard') Alpine.store('gamification')?.endToolSession(this.currentTab);
+            this.clearToolLocation();
             this.currentTab = 'dashboard';
             if (section === 'academy' || section === 'ebook') {
                 this.viewMode = section;
@@ -3072,7 +3181,17 @@ copyToClipboard(text, label = "Content") {
 },
 
 
-        openVipTerminal(prefill) {
+        requestedVipTool: null,
+        dismissVipPrompt() {
+            this.vipTerminal.active = false;
+            this.vipTerminal._submitting = false;
+            Alpine.store('app').vipTerminalActive = false;
+            const opener = document.querySelector('.directory-card[data-tool-id="' + CSS.escape(this.requestedVipTool || '') + '"]');
+            this.requestedVipTool = null;
+            this.$nextTick(() => (opener || document.querySelector('.section-nav button[aria-current="page"]') || document.querySelector('.welcome-enter'))?.focus({ preventScroll: true }));
+        },
+        openVipTerminal(prefill, toolId = null) {
+            this.requestedVipTool = toolId;
             this.vipTerminal.active = true;
             Alpine.store('app').vipTerminalActive = true;
             this.vipTerminal.phase = 'prompt';
@@ -3225,6 +3344,12 @@ copyToClipboard(text, label = "Content") {
             this.vipTerminal._submitting = false;
             Alpine.store('app').vipTerminalActive = false;
             this.viewMode = 'tools';
+            const requested = this.tools[this.currentGroup]?.find(tool => tool.id === this.requestedVipTool);
+            this.requestedVipTool = null;
+            if (requested) {
+                this.openDirectoryTool(requested);
+                return;
+            }
             this.currentGroup = 'sims';
             this.currentTab = 'dashboard';
             window.scrollTo({ top: 0, behavior: 'smooth' });

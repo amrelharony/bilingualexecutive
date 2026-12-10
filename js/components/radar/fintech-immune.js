@@ -1,4 +1,8 @@
 document.addEventListener('alpine:init', () => {
+    const benchmarkByName = new Map([
+        ['stripe / adyen', 8], ['revolut / neobank', 7], ['buy now pay later', 3],
+        ['embedded finance', 9], ['defi / crypto rails', 4]
+    ]);
     Alpine.data('fintechImmuneComponent', () => ({
         competitors: [
             { name: 'Stripe / Adyen', threatLevel: 7, capability: 3, revenueAtRisk: 15 },
@@ -8,17 +12,14 @@ document.addEventListener('alpine:init', () => {
             { name: 'DeFi / Crypto Rails', threatLevel: 4, capability: 2, revenueAtRisk: 8 }
         ],
         result: null,
-        loading: false,
-        chartInstance: null,
+        showingResults: false,
+        editingId: null,
+        nextId: 1,
         history: [],
-
-        benchmarks: {
-            tier1Bank: [5, 4, 6, 3, 7],
-            fintechAvg: [8, 7, 3, 9, 4]
-        },
 
         init() {
             this.history = window.StorageHelpers.load('fintechimmune');
+            this.competitors.forEach(c => { c.id = this.nextId++; });
         },
 
         get historyTrend() {
@@ -28,19 +29,63 @@ document.addEventListener('alpine:init', () => {
 
         addCompetitor() {
             if (this.competitors.length >= 8) return;
-            this.competitors.push({ name: 'New Threat', threatLevel: 5, capability: 5, revenueAtRisk: 10 });
+            const id = this.nextId++;
+            this.competitors.push({ id, name: '', threatLevel: 5, capability: 5, revenueAtRisk: 10 });
+            this.editingId = id;
+            this.$nextTick(() => document.getElementById('immune-name-' + id)?.focus());
         },
 
         removeCompetitor(index) {
             if (this.competitors.length <= 1) return;
             this.competitors.splice(index, 1);
+            this.editingId = null;
+            const next = this.competitors[Math.min(index, this.competitors.length - 1)];
+            this.$nextTick(() => document.getElementById('immune-toggle-' + next.id)?.focus());
         },
 
         calculate() {
-            Alpine.store('gamification').trackToolUse('fintechimmune', 'radar');
-            this.loading = true;
-            this.result = null;
-            setTimeout(() => { this.runAnalysis(); this.loading = false; }, 600);
+            for (const c of this.competitors) {
+                const name = document.getElementById('immune-name-' + c.id);
+                const exposure = document.getElementById('immune-exposure-' + c.id);
+                name.setCustomValidity(c.name.trim() ? '' : 'Enter a competitor name.');
+                const invalid = [name, exposure].find(input => !input.validity.valid);
+                if (invalid) {
+                    this.editingId = c.id;
+                    this.$nextTick(() => { invalid.focus(); invalid.reportValidity(); });
+                    return;
+                }
+            }
+            this.runAnalysis();
+            this.showingResults = true;
+            Alpine.store('gamification')?.trackToolUse('fintechimmune', 'radar');
+            this.$nextTick(() => this.$refs.resultTitle.focus());
+        },
+
+        editAssessment() {
+            this.$refs.radarDetails.open = false;
+            this.showingResults = false;
+            this.$nextTick(() => this.$refs.inputTitle.focus());
+        },
+
+        drawRadar() {
+            if (!this.$refs.radarDetails.open || !this.result || !window.Chart) return;
+            const rows = this.result.mapped;
+            const benchmarks = rows.map(row => row.benchmark);
+            window.ChartHelpers.renderRadarChart('fintechImmuneRadar', rows.map(row => row.name),
+                rows.map(row => row.capability), benchmarks.some(value => value !== null) ? benchmarks : null,
+                window.Chart.getChart('fintechImmuneRadar'),
+                { max: 10, label: 'Your capability', benchmarkLabel: 'Reference capability' });
+        },
+
+        restoreInputs(entry) {
+            const saved = entry?.data?.mapped;
+            if (!Array.isArray(saved) || !saved.length) return;
+            this.competitors = saved.slice(0, 8).map(c => ({
+                id: this.nextId++, name: String(c.name ?? ''),
+                threatLevel: c.threatLevel, capability: c.capability, revenueAtRisk: c.revenueAtRisk
+            }));
+            this.editingId = null;
+            this.editAssessment();
         },
 
         getQuadrant(threat, capability) {
@@ -56,7 +101,7 @@ document.addEventListener('alpine:init', () => {
             const mapped = this.competitors.map(c => {
                 const threat = Math.max(1, Math.min(10, parseInt(c.threatLevel) || 5));
                 const cap = Math.max(1, Math.min(10, parseInt(c.capability) || 5));
-                const revRisk = Math.max(0, Math.min(100, parseFloat(c.revenueAtRisk) || 10));
+                const revRisk = Number(c.revenueAtRisk);
                 const quadrant = this.getQuadrant(threat, cap);
 
                 // Multi-factor severity: threat intensity weighted by financial exposure
@@ -66,7 +111,9 @@ document.addEventListener('alpine:init', () => {
                 // Revenue weight for weighted immunity calculation
                 const revenueWeight = revRisk / 100;
 
-                return { ...c, threatLevel: threat, capability: cap, revenueAtRisk: revRisk, quadrant, severity: Math.round(severity * 100) / 100, urgency: Math.round(urgency * 100) / 100, revenueWeight };
+                return { name: c.name.trim(), threatLevel: threat, capability: cap, revenueAtRisk: revRisk,
+                    benchmark: benchmarkByName.get(c.name.trim().toLowerCase()) ?? null, quadrant,
+                    severity: Math.round(severity * 100) / 100, urgency: Math.round(urgency * 100) / 100, revenueWeight };
             });
 
             // Weighted immunity: sum(capability * revenue_weight) / sum(revenue_weight)
@@ -98,7 +145,7 @@ document.addEventListener('alpine:init', () => {
             const existentialThreat = [...mapped].sort((a, b) => b.severity - a.severity)[0];
 
             // Total revenue at risk across all competitors
-            const totalRevenueAtRisk = mapped.reduce((s, c) => s + c.revenueAtRisk, 0);
+            const totalRevenueAtRisk = Number(mapped.reduce((s, c) => s + c.revenueAtRisk, 0).toFixed(2));
 
             this.result = {
                 mapped,
@@ -116,17 +163,6 @@ document.addEventListener('alpine:init', () => {
                 verdictColor: immunityScore >= 70 ? 'text-green-400' : immunityScore >= 40 ? 'text-yellow-400' : 'text-red-400'
             };
 
-            // Render radar chart: capability spider with benchmarks
-            const labels = mapped.map(c => c.name);
-            const values = mapped.map(c => c.capability);
-            const benchValues = this.benchmarks.fintechAvg.slice(0, mapped.length);
-            this.$nextTick(() => {
-                this.chartInstance = window.ChartHelpers.renderRadarChart(
-                    'fintechImmuneRadar', labels, values, benchValues, this.chartInstance,
-                    { max: 10, label: 'Your Capability', benchmarkLabel: 'Fintech Avg' }
-                );
-            });
-
             // Persist to localStorage
             window.StorageHelpers.save('fintechimmune', this.result, 10);
             this.history = window.StorageHelpers.load('fintechimmune');
@@ -135,7 +171,7 @@ document.addEventListener('alpine:init', () => {
         generatePrompt() {
             if (!this.result) return 'Run the analysis first.';
             const r = this.result;
-            const competitorLines = r.mapped.map(c =>
+            const competitorLines = r.priorityRanked.map(c =>
                 `- ${c.name}: Threat=${c.threatLevel}/10, Capability=${c.capability}/10, Revenue@Risk=${c.revenueAtRisk}%, Severity=${c.severity}, Urgency=${c.urgency} => ${c.quadrant.label}`
             ).join('\n');
             const et = r.existentialThreat;
@@ -147,15 +183,15 @@ document.addEventListener('alpine:init', () => {
 - **Weighted Immunity (by revenue exposure):** ${r.weightedImmunity}/10
 - **Avg Threat Level:** ${r.avgThreat}/10
 - **Avg Internal Capability:** ${r.avgCap}/10
-- **Total Revenue at Risk:** ${r.totalRevenueAtRisk}%
+- **Sum of exposure estimates:** ${r.totalRevenueAtRisk}% (the same revenue may be exposed to multiple competitors).
 - **Strategic Bias:** ${r.bias}
 ${this.historyTrend.label !== 'insufficient' ? `- **Trend:** ${this.historyTrend.arrow} ${this.historyTrend.label} vs last assessment` : ''}
 
 ## COMPETITOR MATRIX (ranked by urgency)
 ${competitorLines}
 
-## EXISTENTIAL THREAT ANALYSIS
-**${et.name}** has the highest severity score (${et.severity}) combining threat level ${et.threatLevel}/10 with ${et.revenueAtRisk}% revenue at risk. Your internal capability against this threat is only ${et.capability}/10.
+## HIGHEST ESTIMATED SEVERITY
+${et.severity > 0 ? `**${et.name}** scores ${et.severity} for severity, combining a threat level of ${et.threatLevel}/10 with ${et.revenueAtRisk}% revenue at risk. Internal capability is ${et.capability}/10.` : 'All competitors have zero estimated revenue exposure.'}
 
 ## QUADRANT DISTRIBUTION
 - BUY/PARTNER: ${r.quadrants['BUY / PARTNER'].join(', ') || 'None'}
@@ -164,7 +200,7 @@ ${competitorLines}
 - IGNORE: ${r.quadrants['IGNORE'].join(', ') || 'None'}
 
 ## MISSION
-1. Explain specifically WHY **${et.name}** is the existential threat: what market dynamics, customer behaviors, and technology trends make this competitor category uniquely dangerous to ${et.revenueAtRisk}% of revenue.
+1. ${et.severity > 0 ? `Review the exposure estimate for **${et.name}** and identify evidence that would confirm or change the priority.` : 'Identify evidence to check the zero revenue exposure estimates before allocating resources.'}
 2. For each BUY/PARTNER threat, recommend a specific partnership or acquisition target with estimated deal size.
 3. For each BUILD area, outline a 90-day sprint to close the capability gap with specific team composition and budget.
 4. Given the weighted immunity of ${r.weightedImmunity}/10, propose a "Fintech Immunity Roadmap" with quarterly milestones to reach 8.0+.

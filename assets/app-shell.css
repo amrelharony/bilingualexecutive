@@ -125,8 +125,6 @@ html[data-theme="light"] {
 .section-nav button > i { font-size: 1rem; }
 .section-nav button span i { font-size: .53rem; margin-left: 3px; vertical-align: .12em; }
 .section-nav button:hover, .section-nav button[aria-current="page"] { color: var(--shell-accent); background: var(--shell-selected); }
-.tool-return-bar { min-height: calc(56px + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); }
-.tool-return-bar > button { min-height: 44px; }
 .tool-directory-title, .tool-directory { max-width: 68rem; margin-inline: auto; }
 .tool-directory-title { margin-block: 12px 18px; }
 .tool-directory-title h1 { color: var(--shell-ink); font: 500 clamp(2.4rem, 6vw, 3.75rem)/1 Georgia, serif; text-transform: capitalize; letter-spacing: -.05em; }

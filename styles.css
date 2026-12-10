@@ -54,47 +54,20 @@ main.flex-1 {
     --ambient-particle-rgb: 51, 65, 85;     /* slate-700 — readable dots on light bg */
     --ambient-particle-opacity: 0.70;
 }
-/* Particle bleed-through inside tools.
-   Tool panels normally render with opaque dark backgrounds (`bg-dark/90` on
-   the flow-content wrapper, inline `background:#0b1120` on overlay tools)
-   which fully cover the #particle-bg layer behind them. Soften both so the
-   ambient particle drift remains subtly visible inside any tool view. */
-/* Tool panels: dark tint with NO backdrop-blur (heavy blur smooths the
-   ambient particles into a flat gradient, killing their visibility).
-   At 0.40 opacity the underlying particle layer reads as gentle drifting
-   dots, while text + card content remain readable because cards have
-   their own bg-white/5 wash on top. */
-.fixed.inset-0.z-50.bg-dark\/90 {
-    background: rgba(11, 17, 32, 0.40) !important;
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
-}
-/* Browser normalizes inline `z-index:55` → `z-index: 55` and
-   `background:#0b1120` → `background: rgb(11, 17, 32)`. */
-[style*="z-index: 55"][style*="rgb(11, 17, 32)"] {
-    background: rgba(11, 17, 32, 0.40) !important;
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
-}
-[data-theme="light"] .fixed.inset-0.z-50.bg-dark\/90,
-[data-theme="light"] [style*="z-index: 55"][style*="rgb(11, 17, 32)"] {
-    background: rgba(220, 228, 240, 0.5) !important;
-}
-
 /* Inside tool panels: keep CARDS opaque so text reads cleanly while
    particles only animate in the gaps between cards.
    Targets `bg-white/5` and `bg-white/10` boxes that have a border —
    the standard card pattern across the toolkit. */
-.fixed.inset-0.z-50.bg-dark\/90 .bg-white\/5.border,
-.fixed.inset-0.z-50.bg-dark\/90 .bg-white\/10.border,
-[style*="z-index: 55"][style*="rgb(11, 17, 32)"] .bg-white\/5.border,
-[style*="z-index: 55"][style*="rgb(11, 17, 32)"] .bg-white\/10.border {
+.tool-flow-frame .bg-white\/5.border,
+.tool-flow-frame .bg-white\/10.border,
+.tool-overlay .bg-white\/5.border,
+.tool-overlay .bg-white\/10.border {
     background-color: rgb(15, 23, 42) !important;  /* slate-900 — solid */
 }
-[data-theme="light"] .fixed.inset-0.z-50.bg-dark\/90 .bg-white\/5.border,
-[data-theme="light"] .fixed.inset-0.z-50.bg-dark\/90 .bg-white\/10.border,
-[data-theme="light"] [style*="z-index: 55"][style*="rgb(11, 17, 32)"] .bg-white\/5.border,
-[data-theme="light"] [style*="z-index: 55"][style*="rgb(11, 17, 32)"] .bg-white\/10.border {
+[data-theme="light"] .tool-flow-frame .bg-white\/5.border,
+[data-theme="light"] .tool-flow-frame .bg-white\/10.border,
+[data-theme="light"] .tool-overlay .bg-white\/5.border,
+[data-theme="light"] .tool-overlay .bg-white\/10.border {
     background-color: rgb(241, 245, 249) !important;  /* slate-100 — solid for light mode */
 }
 
@@ -153,43 +126,34 @@ main.flex-1 {
     box-shadow: 0 4px 20px rgba(21, 128, 61, 0.12) !important;
 }
 
-/* ── Light-mode polish for "new tool" overlays ─────────────────────────────
-   Most new tools use an inline-styled wrapper:
-     style="position:fixed;inset:0;z-index:55;background:#0b1120;..."
-   Override the hardcoded dark bg and swap in readable foregrounds for the
-   inner cards / panels so the content doesn't read as a dark-mode island
-   floating on a light page. */
-[data-theme="light"] div[style*="11, 17, 32"] {
-    background: #e2e8f0 !important;
-    color: #0f172a !important;
-}
-[data-theme="light"] div[style*="11, 17, 32"] .bg-slate-900\/70,
-[data-theme="light"] div[style*="11, 17, 32"] .bg-slate-900\/80,
-[data-theme="light"] div[style*="11, 17, 32"] .bg-slate-900\/90,
-[data-theme="light"] div[style*="11, 17, 32"] .bg-slate-800\/70,
-[data-theme="light"] div[style*="11, 17, 32"] .bg-slate-800\/80,
-[data-theme="light"] div[style*="11, 17, 32"] [class*="bg-slate-900"],
-[data-theme="light"] div[style*="11, 17, 32"] [class*="bg-slate-800"] {
+/* Light-theme surfaces for tool cards and fields. */
+[data-theme="light"] .tool-overlay .bg-slate-900\/70,
+[data-theme="light"] .tool-overlay .bg-slate-900\/80,
+[data-theme="light"] .tool-overlay .bg-slate-900\/90,
+[data-theme="light"] .tool-overlay .bg-slate-800\/70,
+[data-theme="light"] .tool-overlay .bg-slate-800\/80,
+[data-theme="light"] .tool-overlay [class*="bg-slate-900"],
+[data-theme="light"] .tool-overlay [class*="bg-slate-800"] {
     background-color: rgba(255, 255, 255, 0.9) !important;
     border-color: rgba(15, 23, 42, 0.12) !important;
     color: #0f172a !important;
 }
-[data-theme="light"] div[style*="11, 17, 32"] .bg-white\/5,
-[data-theme="light"] div[style*="11, 17, 32"] .bg-white\/10,
-[data-theme="light"] div[style*="11, 17, 32"] [class*="bg-white/5"],
-[data-theme="light"] div[style*="11, 17, 32"] [class*="bg-white/10"] {
+[data-theme="light"] .tool-overlay .bg-white\/5,
+[data-theme="light"] .tool-overlay .bg-white\/10,
+[data-theme="light"] .tool-overlay [class*="bg-white/5"],
+[data-theme="light"] .tool-overlay [class*="bg-white/10"] {
     background-color: rgba(15, 23, 42, 0.04) !important;
     border-color: rgba(15, 23, 42, 0.08) !important;
 }
-[data-theme="light"] div[style*="11, 17, 32"] .border-white\/10,
-[data-theme="light"] div[style*="11, 17, 32"] [class*="border-white/10"],
-[data-theme="light"] div[style*="11, 17, 32"] .border-white\/20,
-[data-theme="light"] div[style*="11, 17, 32"] [class*="border-white/20"] {
+[data-theme="light"] .tool-overlay .border-white\/10,
+[data-theme="light"] .tool-overlay [class*="border-white/10"],
+[data-theme="light"] .tool-overlay .border-white\/20,
+[data-theme="light"] .tool-overlay [class*="border-white/20"] {
     border-color: rgba(15, 23, 42, 0.15) !important;
 }
-[data-theme="light"] div[style*="11, 17, 32"] input,
-[data-theme="light"] div[style*="11, 17, 32"] textarea,
-[data-theme="light"] div[style*="11, 17, 32"] select {
+[data-theme="light"] .tool-overlay input,
+[data-theme="light"] .tool-overlay textarea,
+[data-theme="light"] .tool-overlay select {
     background-color: rgba(255, 255, 255, 0.8) !important;
     color: #0f172a !important;
     border-color: rgba(15, 23, 42, 0.2) !important;
