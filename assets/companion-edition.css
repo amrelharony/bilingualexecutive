@@ -39,7 +39,7 @@ html[data-theme] { background: var(--shell-bg) !important; }
     background: linear-gradient(90deg, #152c40 0 48%, #d2bc83 48% 53%, #277b73 53%);
     border-radius: 1px 3px 3px 1px; box-shadow: 2px 2px 0 var(--shell-line); transform: rotate(-5deg);
 }
-.companion-extras { gap: 6px; }
+.companion-extras { flex: none; gap: 6px; }
 .finder-open, .app-options-toggle {
     display: inline-flex; align-items: center; justify-content: center; gap: 9px;
     min-width: 44px; min-height: 44px; border-radius: 7px;
@@ -50,7 +50,6 @@ html[data-theme] { background: var(--shell-bg) !important; }
 .app-options { top: calc(8px + env(safe-area-inset-top)); }
 .app-options-panel { padding: 6px; border-radius: 9px; background: var(--shell-fill); }
 .settings-weather { display: flex; align-items: center; gap: 8px; color: var(--shell-muted); padding: 10px; border-bottom: 1px solid var(--shell-line); font-size: .8rem; }
-#companion-assistant-slot .mascot-float { border-radius: 7px; width: 67px; height: 44px; padding-right: 7px; }
 .section-nav { background: var(--shell-fill); border-color: var(--shell-line); }
 .section-nav button { gap: 5px; border-radius: 4px; }
 .section-nav button[aria-current="page"] { position: relative; color: var(--shell-accent); background: var(--shell-selected); }
@@ -148,9 +147,6 @@ html[data-theme] { background: var(--shell-bg) !important; }
 @media (max-width: 410px) {
     .companion-brand { gap: 6px; }
     .companion-extras { gap: 3px; }
-    #companion-assistant-slot .mascot-float { width: 44px; padding: 0; border: 1px solid var(--shell-line); }
-    #companion-assistant-slot .mascot-float-label { position: absolute; width: 1px; height: 1px; overflow: hidden; }
-    #companion-assistant-slot canvas, #companion-assistant-slot .mascot-float > div[style*="font-size"] { left: 3px; }
 }
 @media (min-width: 700px) {
     .edition-collection { grid-template-columns: minmax(0, 1.25fr) minmax(0, .75fr); gap: clamp(20px, 4vw, 64px); padding-block: 12px 24px; }
@@ -162,7 +158,6 @@ html[data-theme] { background: var(--shell-bg) !important; }
     .directory-card { padding-inline: 8px; }
     .finder-open { padding: 0 12px; }
     .finder-open span { display: inline; font-size: .83rem; font-weight: 600; }
-    #companion-assistant-slot .mascot-float { width: 140px; }
     .section-nav { border-radius: 8px; }
 }
 @media (min-width: 1150px) {

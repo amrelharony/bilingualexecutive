@@ -478,7 +478,7 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel, body.zen-mode .mascot-
   // ══════════════════════════════════════════════════════
   // SECTION 2: THREE.JS SCENE MANAGER
   // ══════════════════════════════════════════════════════
-  var scene, camera, renderer, controls, clock;
+  var scene, camera, renderer, controls, clock, avatarObserver;
   var mascotRoot, mascotMesh, mascotMaterial;
   var baseY = 0, baseScale = 1;
   var alive = false, paused = false, sceneReady = false;
@@ -692,8 +692,8 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel, body.zen-mode .mascot-
   }
 
   function initScene(container) {
-    var W = container.parentElement?.id === 'companion-assistant-slot' ? 36 : container.clientWidth || 160;
-    var H = container.clientHeight || 200;
+    var W = container.clientWidth || 32;
+    var H = container.clientHeight || 32;
     var T = window.THREE;
 
     animUniforms.uFresnelColor = { value: new T.Color(0x00e1ff) };
@@ -708,7 +708,7 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel, body.zen-mode .mascot-
       alpha: true,
       powerPreference: 'default'
     });
-    renderer.setSize(W, H);
+    renderer.setSize(W, H, false);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.toneMapping = T.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.6;
@@ -721,12 +721,12 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel, body.zen-mode .mascot-
 
     renderer.domElement.addEventListener('webglcontextlost', function(e) {
       e.preventDefault(); alive = false;
-      if (floatEl) floatEl.style.display = 'none';
+      container.classList.remove('has-model');
     });
     renderer.domElement.addEventListener('webglcontextrestored', function() {
       if (renderer && scene && camera && !alive) {
         alive = true;
-        if (floatEl) floatEl.style.display = '';
+        container.classList.toggle('has-model', modelLoaded);
         animate();
       }
     });
@@ -786,7 +786,10 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel, body.zen-mode .mascot-
     initUltraParticles();
     initWeatherParticles();
 
-    window.addEventListener('resize', onResize);
+    if (window.ResizeObserver) {
+      avatarObserver = new ResizeObserver(onResize);
+      avatarObserver.observe(container);
+    } else window.addEventListener('resize', onResize);
 
     alive = true;
     paused = false;
@@ -825,12 +828,12 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel, body.zen-mode .mascot-
   }
 
   function onResize() {
-    if (!renderer || !floatEl) return;
-    var W = floatEl.parentElement?.id === 'companion-assistant-slot' ? 36 : floatEl.clientWidth || 160;
-    var H = floatEl.clientHeight || 200;
+    if (!renderer || !avatarEl) return;
+    var W = avatarEl.clientWidth, H = avatarEl.clientHeight;
+    if (!W || !H) return;
     camera.aspect = W / H;
     camera.updateProjectionMatrix();
-    renderer.setSize(W, H);
+    renderer.setSize(W, H, false);
   }
 
   // ── GLB Loading with XHR progress ──
@@ -2424,7 +2427,7 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel, body.zen-mode .mascot-
   // SECTION 5: CHAT UI
   // ══════════════════════════════════════════════════════
   var isOpen = false, modelLoaded = false, modelError = false;
-  var panel, floatEl, chatArea, inputEl;
+  var panel, floatEl, avatarEl, chatArea, inputEl;
   var isStreaming = false;
 
   function createDOM() {
@@ -2433,15 +2436,19 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel, body.zen-mode .mascot-
     floatEl.type = 'button';
     floatEl.className = 'mascot-float';
     floatEl.setAttribute('aria-label', 'Ask ElharonyClaw about the book');
-    floatEl.setAttribute('title', 'Click to chat about The Bilingual Executive');
-    floatEl.innerHTML = '<span class="mascot-float-label">ASK ELHARONYCLAW</span>';
+    floatEl.setAttribute('title', 'Ask ElharonyClaw about the book');
+    floatEl.setAttribute('aria-haspopup', 'dialog');
+    floatEl.innerHTML = '<span class="mascot-launcher-avatar" aria-hidden="true"><span class="mascot-avatar-fallback">🤖</span></span>' +
+      '<span class="mascot-float-label" aria-hidden="true">Ask<span class="mascot-launcher-name"> ElharonyClaw</span></span>';
+    avatarEl = floatEl.querySelector('.mascot-launcher-avatar');
     floatEl.addEventListener('click', onMascotClick);
     var compactLayout = window.matchMedia('(max-width: 1279px)');
     var slot = document.getElementById('companion-assistant-slot');
+    var toolSlot = document.getElementById('tool-assistant-slot');
     var shell = document.querySelector('.app-shell');
     function placeLauncher() {
       var inTool = shell && shell.dataset.toolOpen === 'true';
-      var target = slot && (compactLayout.matches || !inTool) ? slot : document.body;
+      var target = (!compactLayout.matches && inTool && toolSlot) || slot || document.body;
       if (floatEl.parentElement !== target) target.appendChild(floatEl);
       onResize();
     }
@@ -3210,6 +3217,7 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel, body.zen-mode .mascot-
     if (notifyBadgeEl && notifyBadgeEl.parentNode === floatEl) return notifyBadgeEl;
     notifyBadgeEl = document.createElement('span');
     notifyBadgeEl.className = 'mascot-notify-badge';
+    notifyBadgeEl.setAttribute('aria-hidden', 'true');
     floatEl.appendChild(notifyBadgeEl);
     return notifyBadgeEl;
   }
@@ -3219,11 +3227,14 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel, body.zen-mode .mascot-
     var b = ensureNotifyBadge();
     if (!b) return;
     b.textContent = notifyUnseen > 9 ? '9+' : String(notifyUnseen);
+    floatEl.setAttribute('aria-label', 'Ask ElharonyClaw about the book, ' + notifyUnseen +
+      (notifyUnseen === 1 ? ' unread notification' : ' unread notifications'));
     b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
   }
 
   function clearNotifyBadge() {
     notifyUnseen = 0;
+    if (floatEl) floatEl.setAttribute('aria-label', 'Ask ElharonyClaw about the book');
     if (notifyBadgeEl) notifyBadgeEl.classList.remove('show');
   }
 
@@ -3708,7 +3719,7 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel, body.zen-mode .mascot-
   function initDragDrop() {
     if (!floatEl || A.isMobile) return;
     floatEl.addEventListener('pointerdown', function(e) {
-      if (floatEl.parentElement?.id === 'companion-assistant-slot') return;
+      if (floatEl.closest('.assistant-slot')) return;
       if (e.button !== 0) return;
       var rect = floatEl.getBoundingClientRect();
       interaction.drag.startX = e.clientX;
@@ -4124,6 +4135,7 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel, body.zen-mode .mascot-
     document.removeEventListener('moodchange', onMoodChange);
     window.removeEventListener('AmrOS:XPChanged', onXPChanged);
     if (window.bookMascot) window.bookMascot = null;
+    if (avatarObserver) avatarObserver.disconnect();
     window.removeEventListener('resize', onResize);
     document.removeEventListener('mousemove', onGlobalMouseMove);
     document.removeEventListener('touchmove', onGlobalTouchMove);
@@ -4143,7 +4155,7 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel, body.zen-mode .mascot-
     // RAF-driven tween is throttled (e.g. background tab). GSAP then handles
     // only the scale/position flourish.
     floatEl.style.opacity = '1';
-    if (window.gsap && !A.RM) {
+    if (window.gsap && !A.RM && !floatEl.closest('.assistant-slot')) {
       window.gsap.fromTo(floatEl,
         { scale: 0.6, y: -30 },
         { scale: 1, y: 0, duration: 0.7, ease: 'back.out(1.7)', delay: 0.15 }
@@ -4164,7 +4176,7 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel, body.zen-mode .mascot-
   // Load Three.js + model right away (no waiting for click)
   if (!A.RM) {
     loadThreeExtensions().then(function() {
-      initScene(floatEl);
+      initScene(avatarEl);
       // The ?v= is load-bearing: vercel.json serves this immutably for 1 year, but
       // only when the query is present. Bump it whenever assets/mascot.glb changes
       // or returning visitors keep the old file for a year.
@@ -4173,6 +4185,7 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel, body.zen-mode .mascot-
       });
     }).then(function(gltf) {
       onModelLoaded(gltf);
+      avatarEl.classList.add('has-model');
       queueReaction('wave');
       // Initialize advanced systems
       initEmotionalIntelligence();
@@ -4182,12 +4195,8 @@ body.zen-mode .mascot-float, body.zen-mode .mascot-panel, body.zen-mode .mascot-
       initAppearance();
     }).catch(function(err) {
       console.warn('[Mascot] Load failed:', err);
-      // Fallback: show emoji placeholder
-      floatEl.innerHTML = '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:48px;opacity:.6;">\ud83e\udd16</div><span class="mascot-float-label">ASK ELHARONYCLAW</span>';
+      avatarEl.classList.remove('has-model');
     });
-  } else {
-    // Reduced motion: emoji-only
-    floatEl.innerHTML = '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:48px;opacity:.6;">\ud83e\udd16</div><span class="mascot-float-label">ASK ELHARONYCLAW</span>';
   }
 
   console.log('%c\ud83e\udd16 Mascot Assistant Loaded (Ultra Advanced: Physics + Emotions + Autonomy + Interactions)', 'background:#00e1ff;color:#000;padding:2px 5px;border-radius:3px;');

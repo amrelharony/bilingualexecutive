@@ -39088,6 +39088,11 @@ document.addEventListener('alpine:init', () => {
 
     function semis(root, s) { return root * Math.pow(2, s / 12); }
 
+    function savedSoundEnabled() {
+        try { return localStorage.getItem('audio.enabled') === '1'; }
+        catch (_) { return false; }
+    }
+
     Alpine.store('audio', {
         enabled: false,
         ready: false,
@@ -39104,9 +39109,13 @@ document.addEventListener('alpine:init', () => {
         _scrollTimer: null,
 
         init() {
-            try {
-                this.enabled = localStorage.getItem('audio.enabled') !== '0';
-            } catch (_) { this.enabled = true; }
+            this.enabled = savedSoundEnabled();
+
+            window.addEventListener('storage', event => {
+                if (event.key !== 'audio.enabled' && event.key !== null) return;
+                this.enabled = savedSoundEnabled();
+                if (!this.enabled) this._teardown();
+            });
 
             const boot = () => {
                 if (this.ctx) return;
@@ -39187,12 +39196,14 @@ document.addEventListener('alpine:init', () => {
         enable() {
             this.enabled = true;
             try { localStorage.setItem('audio.enabled', '1'); } catch (_) {}
+            window.dispatchEvent(new CustomEvent('app-sound-change', { detail: true }));
             this._boot();
         },
 
         disable() {
             this.enabled = false;
             try { localStorage.setItem('audio.enabled', '0'); } catch (_) {}
+            window.dispatchEvent(new CustomEvent('app-sound-change', { detail: false }));
             this._teardown();
         },
 
@@ -39251,6 +39262,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         _boot() {
+            if (!this.enabled || this.ctx) return;
             try {
                 const Ctx = window.AudioContext || window.webkitAudioContext;
                 if (!Ctx) return;
@@ -39352,7 +39364,6 @@ document.addEventListener('alpine:init', () => {
         },
     });
 
-    Alpine.store('audio').init();
 });
 
 ;

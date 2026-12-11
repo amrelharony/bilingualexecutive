@@ -19,19 +19,13 @@
   var PREF_KEY = 'audio.enabled';
 
   // ── Enabled preference (shared with the page sonification store) ──
-  // Default ON; off only when explicitly muted ('0'). Cached and re-read at most
-  // once a second so the per-frame drone updates never thrash localStorage.
-  var enabledPref = true, prefCheckedAt = 0;
-  function readPref() {
-    try { enabledPref = localStorage.getItem(PREF_KEY) !== '0'; }
-    catch (_) { enabledPref = true; }
+  // Settings can change before this script is lazy-loaded, or in another tab.
+  function savedSoundEnabled() {
+    try { return localStorage.getItem(PREF_KEY) === '1'; }
+    catch (_) { return false; }
   }
-  readPref();
-  function isEnabled() {
-    var now = Date.now();
-    if (now - prefCheckedAt > 1000) { readPref(); prefCheckedAt = now; applyMasterMute(); }
-    return enabledPref;
-  }
+  var enabledPref = window.Alpine?.store('audio')?.enabled ?? savedSoundEnabled();
+  function isEnabled() { return enabledPref; }
 
   // ── Audio graph (created lazily) ──
   var ctx = null, master = null, comp = null, hasPanner = false;
@@ -64,7 +58,8 @@
     try {
       var t = ctx.currentTime;
       master.gain.cancelScheduledValues(t);
-      master.gain.setTargetAtTime(enabledPref ? MASTER : 0.0001, t, 0.05);
+      if (enabledPref) master.gain.setTargetAtTime(MASTER, t, 0.05);
+      else master.gain.setValueAtTime(0, t);
     } catch (_) {}
   }
 
@@ -241,13 +236,19 @@
     document.addEventListener(ev, boot, { capture: true, passive: true });
   });
   document.addEventListener('visibilitychange', function () {
-    if (ctx && document.visibilityState === 'visible' && ctx.state === 'suspended') {
+    if (enabledPref && ctx && document.visibilityState === 'visible' && ctx.state === 'suspended') {
       try { ctx.resume(); } catch (_) {}
     }
   });
-  // Cross-tab mute changes take effect immediately.
+  window.addEventListener('app-sound-change', function (e) {
+    enabledPref = e.detail === true;
+    if (enabledPref) ensureCtx();
+    applyMasterMute();
+  });
   window.addEventListener('storage', function (e) {
-    if (e && e.key === PREF_KEY) { readPref(); prefCheckedAt = Date.now(); applyMasterMute(); }
+    if (e.key !== PREF_KEY && e.key !== null) return;
+    enabledPref = savedSoundEnabled();
+    applyMasterMute();
   });
 
   // ── Publish the globals the mascot expects ──
@@ -257,7 +258,9 @@
     panFromElement: panFromElement,
     // Programmatic control, kept in sync with the shared preference.
     setEnabled: function (on) {
-      enabledPref = !!on; prefCheckedAt = Date.now();
+      var audio = window.Alpine?.store('audio');
+      if (audio) { on ? audio.enable() : audio.disable(); return; }
+      enabledPref = !!on;
       try { localStorage.setItem(PREF_KEY, on ? '1' : '0'); } catch (_) {}
       if (on) ensureCtx();
       applyMasterMute();

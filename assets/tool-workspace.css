@@ -1,17 +1,6 @@
 .app-shell { --tool-header-height: calc(56px + env(safe-area-inset-top)); }
-@media (min-width: 1280px) {
-    .app-shell[data-tool-open="true"] .tool-return-bar { padding-right: 220px; }
-    body:has(.app-shell[data-tool-open="true"]) > .mascot-float:not(.hidden) {
-        position: fixed; inset: 6px 64px auto auto; width: 142px; height: 44px;
-        display: grid; place-items: center; padding: 0 12px; border-radius: 10px;
-        animation: none; transform: none; background: var(--shell-selected);
-    }
-    body:has(.app-shell[data-tool-open="true"]) > .mascot-float > :not(.mascot-float-label) { display: none !important; }
-    body:has(.app-shell[data-tool-open="true"]) > .mascot-float .mascot-float-label {
-        position: static; color: var(--shell-accent); opacity: 1; transform: none;
-        font: 600 .75rem/1.2 Inter, sans-serif; text-shadow: none; letter-spacing: .02em;
-    }
-}
+.tool-assistant-slot { display: none; }
+@media (min-width: 1280px) { .tool-assistant-slot { display: block; } }
 .tool-return-bar {
     position: fixed; z-index: 100; inset: 0 0 auto;
     display: flex; align-items: center; gap: 8px; height: var(--tool-header-height);

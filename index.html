@@ -66,14 +66,14 @@
     <script defer src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/gsap@3/dist/Flip.min.js"></script>
     <!-- Register app components after their dependencies and before Alpine boots. -->
-    <script defer src="dist/app.bundle.js?v=tool-flows-1"></script>
+    <script defer src="dist/app.bundle.js?v=quiet-1"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.3/dist/cdn.min.js"></script>
 
     <!-- YOUR LOCAL FILES -->
     <link rel="stylesheet" href="styles.css">
-    <link rel="stylesheet" href="assets/app-shell.css">
-    <link rel="stylesheet" href="assets/tool-workspace.css?v=mobile-tools-2">
+    <link rel="stylesheet" href="assets/app-shell.css?v=launcher-2">
+    <link rel="stylesheet" href="assets/tool-workspace.css?v=launcher-2">
     <link rel="stylesheet" href="assets/radar-mobile.css?v=tool-flows-1">
     <link rel="stylesheet" href="assets/forge-mobile.css?v=tool-flows-1">
     <link rel="stylesheet" href="assets/sims-mobile.css?v=tool-flows-1">
@@ -81,7 +81,7 @@
     <link rel="stylesheet" href="assets/forge-calculator.css?v=tool-flows-1">
     <link rel="stylesheet" href="assets/reader-mobile.css">
     <link rel="stylesheet" href="assets/academy-layout.css?v=editorial-1">
-    <link rel="stylesheet" href="assets/companion-edition.css">
+    <link rel="stylesheet" href="assets/companion-edition.css?v=launcher-2">
     <link rel="stylesheet" href="assets/editorial-home.css">
     <link rel="stylesheet" href="assets/editorial-workspaces.css?v=1">
     <link rel="stylesheet" href="assets/tool-inputs.css?v=1">
@@ -191,7 +191,7 @@
                 <p class="settings-weather" x-show="$store.weather?.ready"><i :class="$store.weather?.icon" aria-hidden="true"></i><span x-text="'Cairo · ' + ($store.weather?.tempC ?? '') + '°C'"></span></p>
                 <a href="?welcome=1" x-show="viewMode === 'ebook' && !viewer.active" class="sidebar-item"><span class="sidebar-label">Book introduction</span><i class="fa-solid fa-book-open" aria-hidden="true"></i></a>
                 <button type="button" class="sidebar-item" x-show="open && !$store.app.onMainScreen && document.querySelector('.mascot-float')"
-                        @click="open = false; document.querySelector('.mascot-float')?.click()">
+                        @click.stop="open = false; $nextTick(() => document.querySelector('.mascot-float')?.click())">
                     <span class="sidebar-label">Ask ElharonyClaw</span>
                     <span class="sidebar-icon"><i class="fa-solid fa-comment" aria-hidden="true"></i></span>
                 </button>
@@ -217,7 +217,8 @@
                 </button>
 
                 <!-- Audio (F1/F7 — sonification engine) -->
-                <button @click="$store.audio.toggle(); $store.haptics?.fire('press')"
+                <button type="button" @click="$store.audio.toggle(); $store.haptics?.fire('press')"
+                        aria-label="Interface sounds" :aria-pressed="$store.audio.enabled"
                         class="sidebar-item group" :title="$store.audio?.enabled ? 'Sound On' : 'Sound Off'">
                     <span class="sidebar-label" x-text="$store.audio?.enabled ? 'Sound on' : 'Sound off'"></span>
                     <div class="sidebar-icon">
@@ -1446,7 +1447,7 @@
                 <button type="button" class="finder-open" @click="$dispatch('open-tool-finder')" aria-label="Find a tool across all collections" title="Find a tool (Ctrl or Command + K)" aria-haspopup="dialog">
                     <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><span>Find a tool</span>
                 </button>
-                <div id="companion-assistant-slot"></div>
+                <div id="companion-assistant-slot" class="assistant-slot"></div>
             </div>
         </header>
         <div x-data="toolFinder" @open-tool-finder.window="showFinder()" @keydown.window="shortcut($event)">
@@ -1480,6 +1481,7 @@
         <i :class="savedToolIds.includes(currentTab) ? 'fa-solid fa-bookmark' : 'fa-regular fa-bookmark'" aria-hidden="true"></i>
         <span x-text="savedToolIds.includes(currentTab) ? 'Saved' : 'Save tool'"></span>
     </button>
+    <div id="tool-assistant-slot" class="assistant-slot tool-assistant-slot"></div>
 </header>
 
 <dialog id="precise-value-dialog" aria-labelledby="precision-heading">
@@ -24549,7 +24551,7 @@ END-IF."></textarea>
 
     
    <!-- Floating 3D Book Companion mascot + AI chat (lazy-loads after app entry) -->
-   <script src="js/mascot/mascot-loader.js?v=editorial-1" defer></script>
+   <script src="js/mascot/mascot-loader.js?v=launcher-2" defer></script>
 
    <!-- A11y: Font Awesome glyphs are decorative; hide them from the accessibility
         tree unless the author gave the icon its own label/role/title. Covers both
