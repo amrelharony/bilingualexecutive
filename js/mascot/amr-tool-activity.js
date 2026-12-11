@@ -1,4 +1,4 @@
-/* Reactions use the active tool's committed output. They stay in this page session. */
+/* Reactions use committed output. Device memory restores a saved receipt independently of a draft. */
 (() => {
     'use strict';
     const shell = document.querySelector('.app-shell');
@@ -13,8 +13,8 @@
     let resultTimer;
     let latest;
     let currentResult;
-    // Each tab keeps only the last completed snapshot for a given tool and task.
-    const histories = new Map();
+    const editedPanels = new WeakSet();
+    let finishPending;
     let receiver;
     let observingRoute = false;
     let lastInput;
@@ -25,8 +25,8 @@
         return !app.showLanding && !app.vipTerminal?.active && app.viewMode === 'tools' && app.currentTab !== 'dashboard'
             ? app.currentTab : '';
     }
-    function workspace(target) {
-        if (!target?.closest || document.hidden || target.closest('[inert]')) return null;
+    function workspace(target, leaving = false) {
+        if (!target?.closest || (document.hidden && !leaving) || target.closest('[inert]')) return null;
         const id = route();
         if (!id) return null;
         const panel = target.closest('[x-show="currentTab === \'' + CSS.escape(id) + '\'"]');
@@ -40,7 +40,7 @@
     function stopPending() {
         clearTimeout(resultTimer);
         stopObserving();
-        intent = latest = lastInput = null;
+        intent = latest = lastInput = finishPending = null;
     }
     function setCurrent(record) {
         if (!record && !currentResult) return;
@@ -56,8 +56,8 @@
             if (id !== previous) { stopPending(); previous = id; setCurrent(null); }
         });
     }
-    function validIntent(action) {
-        return action && intent === action && action.id === route() && workspace(action.panel) === action.panel;
+    function validIntent(action, leaving = false) {
+        return action && intent === action && action.id === route() && workspace(action.panel, leaving) === action.panel;
     }
     function publish(action, kind, outcome) {
         if (!validIntent(action)) return;
@@ -77,19 +77,19 @@
         const origin = action.liveOutput || action.origin;
         const api = window.AmrComparisons;
         const snapshot = api?.snapshot(action.id, action.panel, origin, outcome);
-        let comparison = null, repeated = false;
+        const previous = snapshot && window.AmrResultMemory?.get(action.id, snapshot.taskKey);
+        const comparison = previous ? api.compare(previous.snapshot, snapshot) : null;
+        const repeated = Boolean(previous && previous.snapshot.fingerprint === snapshot.fingerprint);
+        const savedAt = Date.now();
+        const previousAt = previous?.savedAt;
+        let persisted = false;
         if (snapshot) {
-            let tasks = histories.get(action.id);
-            if (!tasks) { tasks = new Map(); histories.set(action.id, tasks); }
-            const previous = tasks.get(snapshot.taskKey);
-            if (previous) {
-                comparison = api.compare(previous, snapshot);
-                repeated = previous.fingerprint === snapshot.fingerprint;
-            }
-            tasks.set(snapshot.taskKey, snapshot);
+            persisted = window.AmrResultMemory?.save({snapshot, savedAt, previousAt, comparison, repeated}) || false;
         }
+        editedPanels.delete(action.panel);
         const detail = Object.freeze({tool:action.id, tone:outcome.tone || 'neutral', caption:outcome.caption,
-            taskKey:snapshot?.taskKey, comparison, nextStep:snapshot?.nextStep || '', repeated});
+            taskKey:snapshot?.taskKey, comparison, nextStep:snapshot?.nextStep || '', repeated, savedAt, previousAt,
+            persisted, historical:false});
         setCurrent({action, detail, snapshot});
         if (repeated) {
             latest = null;
@@ -100,6 +100,7 @@
         const id = route();
         const lastEdit = intent?.panel === panel && intent.id === id ? intent.lastEdit : 0;
         clearTimeout(resultTimer);
+        finishPending = null;
         stopObserving();
         intent = { panel, id, lastEdit, time: Date.now(), completed: false };
         return intent;
@@ -112,15 +113,17 @@
         if (!validIntent(action) || action.completed || !validFields(action.panel)) return;
         clearTimeout(resultTimer);
         const delay = Math.max(0, 700 - (Date.now() - action.lastEdit));
-        resultTimer = setTimeout(() => {
-            if (!validIntent(action) || !validFields(action.panel) || !ready()) return;
+        finishPending = (leaving = false) => {
+            if (!validIntent(action, leaving) || action.completed || !validFields(action.panel) || !ready()) return;
             const read = window.AmrOutcomeReaders?.[action.id];
             const outcome = read?.(action.panel, action.liveOutput || action.origin);
             if (!outcome?.caption) return;
             action.completed = true;
+            finishPending = null;
             stopObserving();
             commit(action, outcome);
-        }, delay);
+        };
+        resultTimer = setTimeout(finishPending, delay);
     }
     function watchLive(action) {
         stopObserving();
@@ -160,6 +163,7 @@
         const carry = prior?.editTarget === target && !prior.completed && Date.now() - prior.lastEdit < 700
             ? prior.liveReady : null;
         const action = remember(panel);
+        editedPanels.add(panel);
         clearTimeout(resultTimer);
         if ((target.validity && !target.validity.valid) || (target.matches('input[type=number]') && target.value === '')) {
             clearFeedback();
@@ -207,6 +211,7 @@
         if (!panel) return;
         if (control.matches('[data-forge-run],[data-radar-run],[type=submit]') && !validFields(panel)) {
             remember(panel);
+            editedPanels.add(panel);
             clearFeedback();
         } else if (control.matches(choices) || (control.dataset.simRecord && control.dataset.simRecord !== 'false')) edit(control, panel);
         else remember(panel).origin = control;
@@ -226,12 +231,41 @@
             result(intent);
         }
     });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) stopPending(); });
+    function flushOnExit() {
+        // The UI can finish a calculation while its short animation delay is still running.
+        finishPending?.(true);
+        stopPending();
+    }
+    document.addEventListener('visibilitychange', () => { if (document.hidden) flushOnExit(); });
+    window.addEventListener('pagehide', flushOnExit);
+    window.addEventListener('amr-stored-results-change', event => {
+        const detail = currentResult?.detail;
+        if (event.detail.removed && detail &&
+            (!event.detail.key || event.detail.key === detail.tool + '/' + detail.taskKey)) setCurrent(null);
+        else window.dispatchEvent(new Event('amr-result-memory-change'));
+    });
     document.addEventListener('alpine:initialized', watchRoute);
     watchRoute();
+
+    function recall(exactOnly) {
+        const id = route();
+        if (!id || document.hidden) return null;
+        const panel = shell.querySelector('[x-show="currentTab === \'' + CSS.escape(id) + '\'"]');
+        if (!workspace(panel) || (!exactOnly && (editedPanels.has(panel) || intent))) return null;
+        const key = window.AmrComparisons?.taskKeyFor(id, panel);
+        if (!key) return null;
+        const memory = window.AmrResultMemory;
+        const same = memory?.get(id, key);
+        const record = same || (!exactOnly && memory?.latest(id));
+        if (!record) return null;
+        const {snapshot, savedAt, previousAt, comparison, repeated} = record;
+        return {tool:id, tone:snapshot.tone, caption:snapshot.caption, taskKey:snapshot.taskKey,
+            nextStep:snapshot.nextStep, comparison, repeated, savedAt, previousAt, historical:true,
+            persisted:record.persisted !== false, recallScope:same ? 'task' : 'tool'};
+    }
     window.AmrToolActivity = {
         lastOutcome() {
-            if (!currentResult) return null;
+            if (!currentResult) return recall(false);
             const {action, detail, snapshot} = currentResult;
             if (route() !== action.id || workspace(action.panel) !== action.panel) return null;
             // A reset, preset or new simulation can change the model without typing in a field.
@@ -242,6 +276,14 @@
                 if (!visible || visible.taskKey !== snapshot.taskKey || visible.fingerprint !== snapshot.fingerprint) return null;
             }
             return detail;
+        },
+        savedForCurrentTask() { return recall(true); },
+        clearSavedResults() {
+            const cleared = window.AmrResultMemory?.clear();
+            stopPending();
+            if (currentResult) setCurrent(null);
+            else window.dispatchEvent(new Event('amr-result-memory-change'));
+            return Boolean(cleared);
         },
         resultFor(target) {
             const panel = workspace(target);

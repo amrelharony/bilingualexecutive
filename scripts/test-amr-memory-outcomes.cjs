@@ -5,11 +5,17 @@ const { join } = require('node:path');
 const { runInNewContext } = require('node:vm');
 
 // Exercise the same submit, result, edit, navigation and modal events as the UI.
-function fixture() {
+function storageFixture() {
+    const items = new Map();
+    return {get length(){return items.size;}, key(i){return [...items.keys()][i];},
+        getItem(k){return items.get(k) ?? null;}, setItem(k,v){items.set(k,v);},removeItem(k){items.delete(k);}};
+}
+
+function fixture(storage = storageFixture()) {
     const handlers = {}, signals = [], poses = [], timers = new Map();
     const app = {viewMode:'tools', currentTab:'a'};
     let observeRoute, modal = false, timerId = 0;
-    const shell = {_x_dataStack:[app]};
+    const shell = {_x_dataStack:[app], querySelector:()=>panels[app.currentTab]};
     const panels = {};
     for (const id of ['a','b','glossary']) {
         panels[id] = {
@@ -24,20 +30,28 @@ function fixture() {
         addEventListener(type, fn) { handlers[type] = fn; }
     };
     const Alpine = {$data:()=>app,effect(fn){observeRoute=fn;fn();}};
+    const events = {};
     const window = {
-        Alpine, dispatchEvent(e){signals.push(e.type);},
+        Alpine, localStorage:storage,
+        addEventListener(name,fn){events[name]=fn;},
+        dispatchEvent(e){signals.push(e.type);events[e.type]?.(e);},
         AmrOutcomeReaders:Object.fromEntries(Object.keys(panels).map(id=>[id,p=>({tone:'caution',caption:p.value+' points'})])),
         AmrComparisons:{
             snapshot(id,p,origin,outcome) {
-                return {taskKey:p.task,fingerprint:String(p.value),caption:outcome.caption,nextStep:'Review the score.'};
+                return {tool:id,taskKey:p.task,fingerprint:String(p.value),caption:outcome.caption,tone:outcome.tone,
+                    metric:null,measures:[],nextStep:'Review the score.'};
             },
-            compare(before,after) { return {summary:before.caption+' → '+after.caption}; }
+            taskKeyFor(id,p){return p.task;},
+            compare(before,after) { return {cue:after.caption, summary:before.caption+' → '+after.caption}; }
         }
     };
-    runInNewContext(readFileSync(join(__dirname,'../js/mascot/amr-tool-activity.js'),'utf8'),{
-        document,window,Alpine,CSS:{escape:v=>v},Event,
+    const env = {
+        document,window,localStorage:storage,Alpine,CSS:{escape:v=>v},Event,
+        CustomEvent:class extends Event { constructor(name,options){super(name);this.detail=options.detail;} },
         setTimeout(fn){timers.set(++timerId,fn);return timerId;},clearTimeout(id){timers.delete(id);}
-    });
+    };
+    for (const file of ['js/components/shared/storage-helpers.js','js/mascot/amr-result-memory.js','js/mascot/amr-tool-activity.js'])
+        runInNewContext(readFileSync(join(__dirname,'..',file),'utf8'),env,{filename:file});
     const activity = window.AmrToolActivity;
     activity.subscribe((kind,detail)=>poses.push({kind,detail}));
     function begin() {
@@ -46,7 +60,8 @@ function fixture() {
         const finish = activity.resultFor(p);
         return () => { finish(); for (const [id,fn] of timers) { timers.delete(id); fn(); } };
     }
-    return {panels, signals, poses, begin, current:()=>activity.lastOutcome(),
+    return {panels, signals, poses, begin, storage, activity, events, current:()=>activity.lastOutcome(),
+        pending(value){panels[app.currentTab].value=value;handlers.submit({target:panels[app.currentTab]});activity.resultFor(panels[app.currentTab])();},
         run(value,task='first') { Object.assign(panels[app.currentTab],{value,task}); begin()(); return activity.lastOutcome(); },
         move(id) { app.currentTab=id;observeRoute(); },
         focusChat(value) { modal=value; },
@@ -109,4 +124,80 @@ test('chat can receive a finishing run and keep the last result after a phone ba
     f.focusChat(false);f.background(true);f.background(false);
     assert.equal(f.current().caption,'4 points');
     f.focusChat(true);assert.equal(f.current().nextStep,'Review the score.');
+});
+
+test('separate browser launches recall the same task, its last change and the last completed tool result', () => {
+    const disk=storageFixture(), first=fixture(disk);
+    first.run(4,'named');first.run(2,'named');
+    const returning=fixture(disk);
+    const previous=returning.current();
+    assert.equal(previous.historical,true);
+    assert.equal(previous.recallScope,'tool');
+    assert.equal(previous.comparison.summary,'4 points → 2 points');
+    assert.ok(previous.savedAt>0);
+    assert.equal(returning.activity.savedForCurrentTask(),null);
+    assert.equal(returning.poses.length,0);
+    returning.panels.a.task='named';
+    assert.equal(returning.current().recallScope,'task');
+    assert.equal(returning.activity.savedForCurrentTask().caption,'2 points');
+    returning.editInvalid();
+    assert.equal(returning.current(),null);
+    assert.equal(returning.activity.savedForCurrentTask().caption,'2 points');
+    assert.equal(returning.run(3,'named').comparison.summary,'2 points → 3 points');
+    assert.equal(returning.run(8,'another').comparison,null);
+    assert.equal(returning.run(4,'named').comparison.summary,'3 points → 4 points');
+    returning.move('b');
+    assert.equal(returning.current(),null);
+    returning.run(15,'named');
+    const next=fixture(disk);
+    assert.equal(next.run(4,'named').repeated,true);
+    assert.equal(next.poses.some(p=>p.kind==='tool-result'),false);
+});
+
+test('two tabs keep independent task records, ignore damaged records and clear only Amr memory', () => {
+    const disk=storageFixture(), a=fixture(disk), b=fixture(disk);
+    disk.setItem('reader-setting','enabled');
+    disk.setItem('bilingual_amr_result_v1/a/bad','{"snapshot":{"caption":"bad"}}');
+    disk.setItem('bilingual_amr_result_v1/a/partial','{');
+    assert.equal(a.current(),null);
+    a.run(4,'one');b.run(6,'two');
+    assert.equal(b.run(3,'one').comparison.summary,'4 points → 3 points');
+    assert.equal(a.run(9,'two').comparison.summary,'6 points → 9 points');
+    assert.equal(a.activity.clearSavedResults(),true);
+    b.events.storage({key:'bilingual_amr_result_v1/a/one',newValue:null});
+    assert.equal(b.current(),null);
+    assert.equal(fixture(disk).current(),null);
+    assert.equal(disk.length,1);
+    assert.equal(disk.getItem('reader-setting'),'enabled');
+});
+
+test('a blocked or full store keeps the tab usable and never claims that a failed write persisted', () => {
+    const disk=storageFixture(), f=fixture(disk);
+    f.run(5);
+    disk.setItem=()=>{throw new Error('quota');};
+    assert.equal(f.run(4).persisted,false);
+    assert.equal(f.run(2).comparison.summary,'4 points → 2 points');
+    assert.equal(fixture(disk).current().caption,'5 points');
+    f.move('b');f.move('a');
+    assert.equal(f.current().persisted,false);
+    assert.equal(f.current().caption,'2 points');
+    disk.getItem=()=>{throw new Error('blocked');};
+    assert.equal(f.run(3).comparison.summary,'2 points → 3 points');
+});
+
+test('backgrounding flushes an already committed calculation before its reaction timer', () => {
+    const disk=storageFixture(), f=fixture(disk);
+    f.pending(7);f.background(true);
+    assert.equal(fixture(disk).current().caption,'7 points');
+    assert.equal(f.poses.length,0);
+});
+
+test('persisted timestamps have to be valid JavaScript dates', () => {
+    const disk=storageFixture(), f=fixture(disk);
+    f.run(3);
+    const key=disk.key(0), record=JSON.parse(disk.getItem(key));
+    for (const patch of [{savedAt:1e20},{savedAt:'yesterday'},{previousAt:'now'},{previousAt:9e15}]) {
+        disk.setItem(key,JSON.stringify({...record,...patch}));
+        assert.equal(fixture(disk).current(),null);
+    }
 });

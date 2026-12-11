@@ -42,13 +42,13 @@ Edge functions need no build.
 
 ## Amr and the book chat
 
-Open `/?amr=1` to meet Amr on the Book screen. Each catalog tool has a dedicated full-body illustration and a matching prop animation. As you enter information, he works with that prop. When a result is available, his caption reports the tool’s output. His expression follows its verdict. For searches and documents he presents the result without grading it.
+Amr floats over the Book screen and the toolkit. Each catalog tool has a dedicated full-body illustration and a matching prop animation. As you enter information, he works with that prop. When a result is available, his caption reports the tool’s output. His expression follows its verdict. For searches and documents he presents the result without grading it.
 
-Tap or click Amr once to open chat. He turns his head and eyes toward the pointer, cups his ear when you linger, and marks his place when scrolling stops in the book. Hold for a high-five or drag him toward a corner. Visibility, sound and optional phone tilt are in Settings. [Gesture guide](docs/amr-motion.md) · [Scene gallery](https://bilingualexecutive.amrelharony.com/docs/amr-scenes.html)
+Tap or click Amr once to open chat. He turns his head and eyes toward the pointer, cups his ear when you linger, and marks his place when scrolling stops in the book. Hold for a high-five or drag him horizontally and vertically to a spot that suits your screen. Visibility, sound and optional phone tilt are in Settings. [Gesture guide](docs/amr-motion.md) · [Scene gallery](https://bilingualexecutive.amrelharony.com/docs/amr-scenes.html)
 
-The buttons below the book illustration follow Cairo’s clock, weather and calendar. Choose an action to take tea, observe the sky or join the day’s celebration. On a tool page Amr keeps that tool’s prop while you work.
+On the Book screen, open **Settings → Amr scenes** for actions that follow Cairo’s clock, weather and calendar. Choose an action to take tea, observe the sky or join the day’s celebration. On a tool page Amr keeps that tool’s prop while you work.
 
-Run a tool twice in the same open page to compare results for the same task. Amr reacts once to a changed result and keeps the current verdict, even when a score improves but still needs attention. Tap him and choose **What changed?** or **What should I try next?** These two answers use the completed tool output directly and work without the chat provider. Reloading the page clears the comparison history.
+Repeat a task in the same browser to compare its latest completed results, including after closing the app. Amr reacts once to a changed result and keeps the current verdict, even when a score improves but still needs attention. Tap him and choose **What changed?** or **What should I try next?** These two answers use the completed tool output directly and work without the chat provider. When you return to a tool, its saved result is labeled with the time it was completed. An exact matching task can also be recalled from chat while editing. Use **Settings → Saved tool results** to clear this device’s history.
 
 - `js/mascot/mascot-loader.js` loads the chat after app entry or when a reader opens it.
 - `js/mascot/amr-art.js` maps tool IDs to full-body frames in `assets/companion/`. The browser loads each WebP sheet on demand.

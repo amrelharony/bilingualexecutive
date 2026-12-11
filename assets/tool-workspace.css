@@ -35,7 +35,7 @@
 .tool-return-bar button:hover, .directory-filters button:hover { background: var(--shell-selected); }
 .tool-directory-controls { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; margin-bottom: 16px; }
 .tool-directory-controls .tool-search { flex: 1; margin: 0; min-width: 0; }
-.directory-filters { display: flex; gap: 2px; padding: 2px; border-radius: 12px; color: var(--shell-muted); background: var(--shell-fill); border: 1px solid var(--shell-line); }
+.directory-filters { display: flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: 12px; color: var(--shell-muted); background: var(--shell-fill); border: 1px solid var(--shell-line); }
 .directory-filters button { flex: 1 1 auto; padding-inline: 10px; }
 .saved-tool-filter span { font-variant-numeric: tabular-nums; }
 .academy-resources { min-height: 44px; padding: 8px 14px; border: 1px solid var(--shell-line); border-radius: 10px; color: var(--shell-accent); background: var(--shell-fill); font-weight: 600; }
@@ -69,7 +69,7 @@
     .learning-tool :where(.grid,.flex) > * { min-width: 0; }
 }
 @media (max-width: 599px) {
-    .tool-directory-controls { flex-direction: column; }
+    .tool-directory-controls { flex-flow: column nowrap; }
 }
 .tool-flow-frame, .tool-overlay {
     position: fixed; inset: var(--tool-header-height) 0 0; z-index: 50;

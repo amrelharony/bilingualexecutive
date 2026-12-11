@@ -66,29 +66,28 @@
     <script defer src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/gsap@3/dist/Flip.min.js"></script>
     <!-- Register app components after their dependencies and before Alpine boots. -->
-    <script defer src="dist/app.bundle.js?v=memory-1"></script>
+    <script defer src="dist/app.bundle.js?v=recall-1"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.3/dist/cdn.min.js"></script>
 
     <!-- YOUR LOCAL FILES -->
     <link rel="stylesheet" href="styles.css">
-    <link rel="stylesheet" href="assets/app-shell.css?v=on-page-1">
-    <link rel="stylesheet" href="assets/tool-workspace.css?v=on-page-1">
-    <link rel="stylesheet" href="assets/radar-mobile.css?v=tool-flows-1">
-    <link rel="stylesheet" href="assets/forge-mobile.css?v=tool-flows-1">
+    <link rel="stylesheet" href="assets/app-shell.css?v=recall-1">
+    <link rel="stylesheet" href="assets/tool-workspace.css?v=recall-1">
+    <link rel="stylesheet" href="assets/radar-mobile.css?v=recall-1">
+    <link rel="stylesheet" href="assets/forge-mobile.css?v=recall-1">
     <link rel="stylesheet" href="assets/sims-mobile.css?v=tool-flows-1">
     <link rel="stylesheet" href="assets/immune-response.css?v=tool-flows-1">
     <link rel="stylesheet" href="assets/forge-calculator.css?v=tool-flows-1">
     <link rel="stylesheet" href="assets/reader-mobile.css">
     <link rel="stylesheet" href="assets/academy-layout.css?v=editorial-1">
-    <link rel="stylesheet" href="assets/companion-edition.css?v=launcher-2">
+    <link rel="stylesheet" href="assets/companion-edition.css?v=recall-1">
     <link rel="stylesheet" href="assets/editorial-home.css">
     <link rel="stylesheet" href="assets/editorial-workspaces.css?v=1">
     <link rel="stylesheet" href="assets/tool-inputs.css?v=1">
-    <link rel="stylesheet" href="assets/mascot-chat.css?v=memory-1">
+    <link rel="stylesheet" href="assets/mascot-chat.css?v=recall-1">
     <link rel="stylesheet" href="assets/companion-sprites.css?v=scene-1">
-    <link rel="stylesheet" href="assets/amr-character.css?v=cairo-2">
-    <link rel="stylesheet" href="assets/amr-page.css?v=cairo-2">
+    <link rel="stylesheet" href="assets/amr-page.css?v=recall-1">
 
     <!-- Tailwind theme (colors/shadows/fonts/animations) now lives in tailwind.config.js
          and is compiled into dist/tailwind.css. -->
@@ -230,6 +229,21 @@
                     <span class="sidebar-label" data-tilt-label>Enable tilt</span>
                     <span class="sidebar-icon"><i class="fa-solid fa-mobile-screen" aria-hidden="true"></i></span>
                 </button>
+                <details x-show="viewMode === 'ebook'" class="amr-settings-group"
+                         x-data="{ choices: window.AmrPose?.scenes || [] }" @amr-scenes-change.window="choices = window.AmrPose?.scenes || []">
+                    <summary class="sidebar-item"><span class="sidebar-label">Amr scenes</span><i class="fa-solid fa-sun" aria-hidden="true"></i></summary>
+                    <template x-for="scene in choices" :key="scene.kind">
+                        <button type="button" class="sidebar-item" x-text="scene.action"
+                                @click="open = false; $nextTick(() => window.dispatchEvent(new CustomEvent('amr-scene-preview', {detail:{kind:scene.kind}})))"></button>
+                    </template>
+                    <a href="docs/amr-scenes.html" class="sidebar-item">All scenes</a>
+                </details>
+                <details class="amr-settings-group" x-data="{ message: '' }" @toggle="message = ''">
+                    <summary class="sidebar-item"><span class="sidebar-label">Saved tool results</span><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i></summary>
+                    <p>Amr remembers completed results in this browser.</p>
+                    <button type="button" class="sidebar-item" @click="message = window.AmrToolActivity?.clearSavedResults() ? 'Saved results cleared.' : 'This browser could not clear saved results.'">Clear saved results</button>
+                    <p role="status" x-show="message" x-text="message"></p>
+                </details>
                 <button type="button" @click="$store.audio.toggle(); $store.haptics?.fire('press')"
                         aria-label="Interface sounds" :aria-pressed="$store.audio.enabled"
                         class="sidebar-item group" :title="$store.audio?.enabled ? 'Sound On' : 'Sound Off'">
@@ -2215,38 +2229,6 @@
                 </div>
             </div>
         </header>
-
-        <section id="meet-amr" class="amr-strip" aria-labelledby="meet-amr-title">
-            <div class="amr-intro">
-                <div class="amr-intro-heading">
-                    <h2 id="meet-amr-title">Meet <em>Amr</em></h2>
-                    <a class="amr-gallery-link" href="docs/amr-scenes.html">All scenes <span aria-hidden="true">↗</span></a>
-                </div>
-                <p class="amr-caption">Your book companion</p>
-                <p id="amr-guide" class="amr-guide">
-                    <span class="amr-touch-guide">Tap Amr to chat, hold for a high-five, or drag him across the room.</span>
-                    <span class="amr-key-guide">Select Amr to chat. Hold for a high-five, or move him with the arrow keys.</span>
-                </p>
-            </div>
-            <div class="amr-stage">
-                <div class="amr-window" aria-hidden="true"></div>
-                <div class="amr-rail">
-                    <button type="button" class="amr-character" aria-label="Chat with Amr"
-                            aria-describedby="amr-guide amr-unread-status" aria-haspopup="dialog" aria-controls="amr-chat">
-                        <span class="amr-body-sprite" aria-hidden="true"></span>
-                        <span class="amr-monogram" aria-hidden="true">A</span>
-                        <span class="amr-unread-badge" data-amr-unread aria-hidden="true" hidden></span>
-                    </button>
-                </div>
-            </div>
-            <div class="amr-invitations" role="group" aria-label="Things to do with Amr in Cairo" hidden>
-                <button type="button" data-amr-scene="time" hidden></button>
-                <button type="button" data-amr-scene="weather" hidden></button>
-                <button type="button" data-amr-scene="occasion" hidden></button>
-                <button type="button" data-amr-scene="invitation" hidden></button>
-            </div>
-            <span class="amr-status" role="status"></span>
-        </section>
 
         <nav class="editorial-paths book-paths" aria-label="Explore learning and tools">
             <button type="button" @click="navigateToSection('academy')">
@@ -24598,8 +24580,9 @@ END-IF."></textarea>
    <script src="js/mascot/amr-outcomes-radar.js?v=memory-1" defer></script>
    <script src="js/mascot/amr-outcomes-forge.js?v=1" defer></script>
    <script src="js/mascot/amr-outcomes-sims.js?v=1" defer></script>
-   <script src="js/mascot/amr-comparisons.js?v=memory-1" defer></script>
-   <script src="js/mascot/amr-tool-activity.js?v=memory-1" defer></script>
+   <script src="js/mascot/amr-comparisons.js?v=recall-1" defer></script>
+   <script src="js/mascot/amr-result-memory.js?v=recall-1" defer></script>
+   <script src="js/mascot/amr-tool-activity.js?v=recall-1" defer></script>
    <span id="amr-unread-status" class="sr-only" role="status"></span>
    <aside id="amr-page-companion" aria-label="Amr, your on-page companion" hidden>
        <button class="amr-page-figure" type="button" aria-label="Chat with Amr" aria-haspopup="dialog"
@@ -24613,10 +24596,9 @@ END-IF."></textarea>
    </aside>
    <script src="js/mascot/amr-scenes.js?v=cairo-2" defer></script>
    <script src="js/mascot/amr-art.js?v=figure-3" defer></script>
-   <script src="js/mascot/mascot-loader.js?v=memory-1" defer></script>
-   <script src="js/mascot/amr-page.js?v=cairo-2" defer></script>
-   <script src="js/mascot/amr-motion.js?v=cairo-2" defer></script>
-   <script src="js/mascot/amr-character.js?v=cairo-2" defer></script>
+   <script src="js/mascot/mascot-loader.js?v=recall-1" defer></script>
+   <script src="js/mascot/amr-page.js?v=recall-1" defer></script>
+   <script src="js/mascot/amr-motion.js?v=recall-1" defer></script>
 
    <!-- A11y: Font Awesome glyphs are decorative; hide them from the accessibility
         tree unless the author gave the icon its own label/role/title. Covers both

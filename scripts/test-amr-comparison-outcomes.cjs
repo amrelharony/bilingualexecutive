@@ -236,12 +236,30 @@ test('branching simulation endings include real measured trade-offs and isolate 
     assert.match(compare(win,loss).summary,/fell.*bankruptcy/i);
     game.final = false;
     window.BookSimDecision.latestFor = ()=> 'Capital 100 → 0';
-    window.BookSimDecision.stageFor = ()=> 'before the fork';
+    window.BookSimDecision.stageFor = ()=> ['before the fork',game.model.currentScenario.id];
+    game.getAttribute = () => 'currentNode';
+    window.Alpine.evaluate = (panel, field) => panel.model[field];
     const move = read('whatif',game);
     game.model.currentNode = 'different-next-node';
     assert.equal(read('whatif',game).taskKey,move.taskKey);
+    assert.notEqual(window.AmrComparisons.taskKeyFor('whatif',game),move.taskKey);
+    game.model.currentNode = 'before the fork';
+    assert.equal(window.AmrComparisons.taskKeyFor('whatif',game),move.taskKey);
     window.BookSimDecision.stageFor = ()=> 'another question';
     assert.equal(compare(move,read('whatif',game)),null);
+});
+
+test('device memory isolates team audits from personal and other team assessments', () => {
+    const {window,panel}=fixture();
+    const model={selectedIndustry:'Banking',selectedTitle:'Product',teamManager:{activeTeam:null}};
+    const node=panel(model), identity=()=>window.AmrComparisons.taskKeyFor('assessment',node);
+    const personal=identity();
+    model.teamManager.activeTeam={id:'private-team-one'};
+    const first=identity();
+    model.teamManager.activeTeam={id:'private-team-two'};
+    assert.notEqual(first,personal);
+    assert.notEqual(first,identity());
+    assert.doesNotMatch(first,/private/);
 });
 
 test('Bingo compares marks on one board and Conway compares links on the same team roster', () => {

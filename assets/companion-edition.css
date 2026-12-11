@@ -47,7 +47,10 @@ html[data-theme] { background: var(--shell-bg) !important; }
 }
 .finder-open span { display: none; }
 .finder-open:hover, .app-options-toggle:hover { background: var(--shell-selected); }
-.app-options { top: calc(8px + env(safe-area-inset-top)); }
+.app-options {
+    top: calc(8px + env(safe-area-inset-top));
+    max-width: calc(100% - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right)));
+}
 .app-options-panel { padding: 6px; border-radius: 9px; background: var(--shell-fill); }
 .settings-weather { display: flex; align-items: center; gap: 8px; color: var(--shell-muted); padding: 10px; border-bottom: 1px solid var(--shell-line); font-size: .8rem; }
 .section-nav { background: var(--shell-fill); border-color: var(--shell-line); }

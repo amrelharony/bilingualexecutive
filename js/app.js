@@ -1342,9 +1342,7 @@ _applyZoom() {
             this.$nextTick(() => {
                 this._dismissPreloader();
                 if (previewAmr) requestAnimationFrame(() => {
-                    const strip = document.getElementById('meet-amr');
-                    strip?.scrollIntoView({ block: 'center', behavior: 'instant' });
-                    strip?.querySelector('.amr-character')?.focus({ preventScroll: true });
+                    document.querySelector('#amr-page-companion:not([hidden]) .amr-page-figure')?.focus({ preventScroll: true });
                 });
             });
 

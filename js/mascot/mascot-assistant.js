@@ -7,7 +7,6 @@
   if (!appShell || !chat || window.bookMascot) return;
   const settings = document.querySelector('.app-options-toggle');
   const pageFigure = document.querySelector('.amr-page-figure');
-  const homeFigure = document.querySelector('.amr-character');
   const badges = document.querySelectorAll('[data-amr-unread]');
   const unreadStatus = document.getElementById('amr-unread-status');
 
@@ -18,7 +17,7 @@
   }
 
   function companionTrigger() {
-    return [pageFigure, homeFigure, settings].find(visible);
+    return [pageFigure, settings].find(visible);
   }
 
   const panel = document.createElement('dialog');
@@ -40,7 +39,7 @@
           <button type="button" class="amr-chat-avatar" aria-label="Wave to Amr" title="Wave to Amr"><span aria-hidden="true">A</span></button>
         </div>
         <div class="amr-chat-thread" role="log" aria-label="Conversation with Amr" aria-live="polite" aria-relevant="additions"></div>
-        <aside class="amr-chat-result" aria-label="Latest tool result" hidden><strong>Your latest result</strong><p></p></aside>
+        <aside class="amr-chat-result" aria-label="Tool result" hidden><strong>Your latest result</strong><p></p><small hidden></small></aside>
         <div class="mascot-prompts"></div>
       </div>
       <section class="amr-tool-finder" aria-label="Search the book toolkit" hidden>
@@ -98,6 +97,8 @@
   let promptTimer = 0;
   const changeQuestion = 'What changed?';
   const nextQuestion = 'What should I try next?';
+  const savedQuestion = 'Show saved result';
+  const savedDate = new Intl.DateTimeFormat(undefined, {year:'numeric', month:'short', day:'numeric', hour:'numeric', minute:'2-digit'});
 
   function playCue(frequency) {
     const audio = window._spatialAudio;
@@ -143,6 +144,7 @@
   panel.addEventListener('click', event => { if (event.target === panel) panel.close(); });
   panel.addEventListener('close', () => {
     panel.classList.remove('open');
+    context.recalling = false;
     recognition?.abort();
     if (!finder.hidden) showFinder(false, false);
     // The page character is hidden while a dialog is open. Let its layout update before restoring focus.
@@ -173,26 +175,40 @@
     input.style.height = Math.min(input.scrollHeight, 108) + 'px';
   }
 
-  function refreshContext() {
+  function refreshContext(recallRequested = false) {
     const view = window.Alpine?.$data(appShell);
     const tool = !view?.showLanding && view?.viewMode === 'tools' ? view.currentTool : null;
     const chapter = !view?.showLanding && view?.viewMode === 'academy' ? view.activeChapter : null;
     const latest = tool && window.AmrToolActivity?.lastOutcome();
-    const outcome = latest?.tool === tool?.id && latest?.caption ? latest : null;
+    const saved = tool && !latest && window.AmrToolActivity?.savedForCurrentTask?.();
+    const recalling = Boolean(saved && (recallRequested || (context.recalling &&
+      saved.tool === context.tool?.id && saved.taskKey === context.outcome?.taskKey)));
+    const candidate = latest || (recalling && saved);
+    const outcome = candidate?.tool === tool?.id && candidate?.caption ? candidate : null;
     const scope = JSON.stringify([tool?.id, chapter?.id, outcome?.taskKey]);
-    const key = JSON.stringify([scope, outcome?.caption, outcome?.comparison?.summary, outcome?.nextStep, outcome?.repeated]);
+    const key = JSON.stringify([scope, outcome?.caption, outcome?.comparison?.summary, outcome?.nextStep,
+      outcome?.repeated, outcome?.historical, outcome?.savedAt, outcome?.recallScope, outcome?.persisted, saved?.taskKey]);
     const changed = context.key !== key;
     const sameScope = context.scope === scope;
     if (!sameScope && context.tool) thread.querySelectorAll('[data-amr-tool-turn]').forEach(message => message.remove());
     const history = sameScope ? context.history : [];
-    context = { key, scope, history, tool, chapter, outcome };
+    context = { key, scope, history, tool, chapter, outcome, saved, recalling };
     subtitle.textContent = tool?.label || chapter?.title || 'The Bilingual Executive';
     welcome.querySelector('p').textContent = tool ? 'Talk through ' + tool.label + ' with me.' :
       chapter ? 'Let’s unpack chapter ' + chapter.id + ' together.' : 'Ask about a chapter, a framework or a tool.';
     panel.classList.toggle('amr-discussing-result', Boolean(outcome));
     resultCard.hidden = !outcome;
     if (outcome) {
+      let label = 'Your latest result';
+      if (outcome.historical) label = outcome.recallScope === 'tool' ? 'Last saved in this tool' : 'Saved result for this task';
+      if (outcome.historical && outcome.persisted === false) label = 'Earlier result from this visit';
+      resultCard.querySelector('strong').textContent = label;
       resultCard.querySelector('p').textContent = outcome.caption;
+      const info = resultCard.querySelector('small');
+      const when = outcome.historical ? outcome.savedAt : outcome.previousAt;
+      info.textContent = outcome.persisted === false ? 'Available for this visit. Browser storage is unavailable.' :
+        when ? (outcome.historical ? 'Completed ' : 'Compared with ') + savedDate.format(when) : '';
+      info.hidden = !info.textContent;
       if (changed || !thread.contains(resultCard)) thread.append(resultCard);
     } else resultCard.remove();
     if (changed) initialPrompts();
@@ -230,12 +246,13 @@
 
   function initialPrompts() {
     prompts.replaceChildren();
-    const { tool, chapter, outcome } = context;
+    const { tool, chapter, outcome, saved } = context;
     if (outcome) {
       ask(changeQuestion, changeQuestion, 'arrow-right-arrow-left');
       ask(nextQuestion, nextQuestion, 'arrow-right');
       return;
     }
+    if (saved) ask(saved.persisted === false ? 'Show last result' : savedQuestion, savedQuestion, 'clock-rotate-left');
     if (tool) ask('Connect this tool to the book', 'Which book idea can I apply in ' + tool.label + '?', 'book-open');
     else if (chapter) ask('Explain this chapter', 'What should I take away from chapter ' + chapter.id + ', “' + chapter.title + '”?', 'book-open');
     else ask('Summarize the book', chat.TOPICS[0], 'book-open');
@@ -342,24 +359,33 @@
     log.scrollTop = Math.min(log.scrollHeight - log.clientHeight, start);
   }
 
+  function resultIntent(question) {
+    const words = question.toLowerCase().replace(/[?.!]+$/, '').trim();
+    if (/^(show (my |the )?(last |saved )result|what was my last result)( for this task)?$/.test(words)) return 'recall';
+    if (/^(what changed|how did (my|this) result change)( since (last time|(my |the )?last run))?$/.test(words) ||
+        /^(compare (my|the) results|how does this compare to (last time|my last run))$/.test(words)) return 'change';
+    if (/^(what should i (try|do) next|what next|next steps?)$/.test(words)) return 'next';
+    return '';
+  }
+
   function resultAnswer(question) {
     const {tool, outcome} = context;
-    if (!tool) return '';
-    const words = question.toLowerCase().replace(/[?.!]+$/, '').trim();
-    const changes = /^(what changed|how did (my|this) result change|compare (my|the) results)$/.test(words);
-    const next = /^(what should i (try|do) next|what next|next steps?)$/.test(words);
-    if (!changes && !next) return '';
+    const intent = tool && resultIntent(question);
+    if (!intent) return '';
     if (!outcome) return 'Complete a run in ' + tool.label + ' to discuss its result.';
-    if (next) return outcome.nextStep || 'Review your latest output in ' + tool.label + '.';
-    if (outcome.comparison?.summary) return outcome.comparison.summary;
-    if (outcome.repeated) return 'This run produced the same result as the previous run. ' + outcome.caption;
-    return 'This is the first result for this task in this visit. ' + outcome.caption;
+    // A default form may show the last task from this tool until the reader selects a task.
+    const scope = outcome.recallScope === 'tool' ? 'This refers to the last task you completed in ' + tool.label + '. ' : '';
+    if (intent === 'recall') return scope + outcome.caption;
+    if (intent === 'next') return scope + (outcome.nextStep || 'Review your latest output in ' + tool.label + '.');
+    if (outcome.comparison?.summary) return scope + outcome.comparison.summary;
+    if (outcome.repeated) return scope + 'The last two completed runs produced the same result. ' + outcome.caption;
+    return scope + 'This is the first recorded result for this task. Run it again to compare. ' + outcome.caption;
   }
 
   function submitQuestion(value, focusReply = false, clearDraft = true) {
     const question = value.trim().slice(0, 500);
     if (!question) return;
-    refreshContext();
+    refreshContext(Boolean(resultIntent(question)));
     const answer = resultAnswer(question);
     if (!answer && (streaming || Date.now() - lastSubmit < 1500)) return;
     const submittedContext = context.key;
@@ -413,8 +439,8 @@
     const readingContext = tool ? 'Current tool: ' + tool.label + '. ' + (tool.desc || '') :
       chapter ? 'Current chapter: ' + chapter.id + ', ' + chapter.title : '';
     const facts = [readingContext];
-    if (outcome) {
-      facts.push('Latest completed result: ' + outcome.caption);
+    if (outcome && outcome.recallScope !== 'tool') {
+      facts.push((outcome.historical ? 'Previously saved result for this task. Current inputs have not been submitted: ' : 'Latest completed result: ') + outcome.caption);
       if (outcome.comparison?.summary) facts.push('Change from the previous comparable run: ' + outcome.comparison.summary);
       if (outcome.nextStep) facts.push('Next step from the tool: ' + outcome.nextStep);
     }

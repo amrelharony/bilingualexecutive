@@ -80,9 +80,18 @@
         const value = key.split('.').reduce((obj, prop) => obj?.[prop], state);
         return Number.isFinite(value) ? value : null;
     }
+    function decisionStage(id, state, stage) {
+        const scene = state.currentScenario || state.currentEvent || state.currentObjection;
+        return [id === 'omar2015' ? state.day : stage, scene?.id ?? scene?.title];
+    }
     window.BookSimDecision = {
         latestFor: panel => latestDecision.get(panel)?.caption,
         stageFor: panel => latestDecision.get(panel)?.stage,
+        currentStageFor(panel, id) {
+            const state = Alpine.$data(panel);
+            const expression = panel.getAttribute?.('x-sim-stage');
+            return decisionStage(id, state, expression ? Alpine.evaluate(panel, expression) : state.gameOver);
+        },
         measuresFor(panel,id) {
             const model = Alpine.$data(panel);
             return (guides[id]?.slice(1) || []).flatMap(([key,label,unit = '']) => {
@@ -262,8 +271,7 @@
                         detail = state.processes.map(process => process.name + ' ' + process.aiPercent + '% AI').join(' · ');
                     }
                     // Remember the question being answered before branching advances to the next one.
-                    const scene = state.currentScenario || state.currentEvent || state.currentObjection;
-                    const stage = [id === 'omar2015' ? state.day : lastStage, scene?.id ?? scene?.title];
+                    const stage = decisionStage(id, state, lastStage);
                     pending = { title, detail, stage, before: initialAllocation || read(), completed: window.captureBookToolResult(panel) };
                 }
                 schedule();

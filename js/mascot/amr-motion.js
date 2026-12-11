@@ -2,17 +2,14 @@
 (() => {
     'use strict';
     const companion = document.getElementById('amr-page-companion');
-    const home = document.getElementById('meet-amr');
-    if (!companion || !home) return;
-    const figure = home.querySelector('.amr-character');
-    const stage = home.querySelector('.amr-stage');
+    if (!companion) return;
     const controls = Array.from(document.querySelectorAll('[data-amr-tilt]'));
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const touch = navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches;
     const orientation = window.DeviceOrientationEvent;
     const motion = window.DeviceMotionEvent;
     const supported = window.isSecureContext && !!(orientation || motion);
-    const visible = new Set();
+    let inView = false;
     let enabled = false;
     let listening = false;
     let following = false;
@@ -26,7 +23,6 @@
     let readingTimeout;
     let touchTimeout;
     let touching = false;
-    let sceneVisible;
     let frame = 0;
     let look = null;
     const pageFigure = companion.querySelector('.amr-page-figure');
@@ -144,8 +140,7 @@
         look = null;
         clearTimeout(touchTimeout);
         touching = false;
-        if (pageFigure) forget(pageFigure);
-        if (figure) forget(figure);
+        forget(pageFigure);
     }
     const clamp = value => Math.max(-1, Math.min(1, value));
     function applyLook() {
@@ -203,7 +198,7 @@
             scrollDirection = null;
             if (!following || !dir || now - lastScrollCue < 5000 ||
                 document.activeElement?.matches(formField)) return;
-            const actor = visible.has(companion) && !companion.hidden ? pageFigure : figure;
+            const actor = activeFigure();
             const reading = document.elementsFromPoint(innerWidth / 2, innerHeight / 2)
                 .some(el => el.closest('.book-outline, #chapter-detail'));
             if (reading && cue(actor, 'bookmark', 1800)) lastScrollCue = now;
@@ -219,10 +214,9 @@
         neutral = null;
         gravityReady = received = tiltStartled = false; lowSince = flying = null; tiltX = 0; sensorZone = ''; lastSensorCue = -9000;
         pageFigure?.dispatchEvent(new Event('amr-sensor-stop'));
-        figure?.dispatchEvent(new Event('amr-sensor-stop'));
         clearLook();
     }
-    function activeFigure() { return visible.has(companion) && !companion.hidden ? pageFigure : visible.has(stage) ? figure : null; }
+    function activeFigure() { return inView && !companion.hidden ? pageFigure : null; }
     document.addEventListener('focusin', event => {
         if (!following || !event.target.matches?.(formField)) return;
         clearLook();
@@ -302,14 +296,9 @@
     }
     function availability() {
         const viewAvailable = !document.hidden && !paused && !document.querySelector('dialog[open]');
-        if (sceneVisible !== viewAvailable) {
-            sceneVisible = viewAvailable;
-            document.dispatchEvent(new Event('amr-scene-visibility'));
-        }
         const blocked = !viewAvailable || reduced.matches || document.body.classList.contains('zen-mode') ||
-            companion.matches('[data-dragging]') ||
-            companion.querySelector('[data-dragging]') || stage.querySelector('[data-dragging]');
-        const active = !blocked && ((visible.has(companion) && !companion.hidden) || visible.has(stage));
+            companion.matches('[data-dragging]');
+        const active = !blocked && !!activeFigure();
         if (Boolean(active) !== following) {
             following = Boolean(active);
             if (following) {
@@ -334,7 +323,6 @@
                 clearTimeout(scrollTimer); scrollDirection = null; previousPointer = null;
                 clearTimeout(restTimer); clearTimeout(wakeTimer); restTimer = 0; asleep = null;
                 pageFigure?.dispatchEvent(new Event('amr-attention-stop'));
-                figure?.dispatchEvent(new Event('amr-attention-stop'));
                 clearLook();
             }
         }
@@ -388,18 +376,13 @@
         }
     }
     controls.forEach(button => button.addEventListener('click', toggle));
-    const intersection = new IntersectionObserver(entries => {
-        entries.forEach(entry => {
-            if (entry.isIntersecting) visible.add(entry.target);
-            else visible.delete(entry.target);
-        });
+    const intersection = new IntersectionObserver(([entry]) => {
+        inView = entry.isIntersecting;
         availability();
     });
     intersection.observe(companion);
-    intersection.observe(stage);
     const state = new MutationObserver(availability);
     state.observe(companion, { subtree: true, attributes: true, attributeFilter: ['hidden', 'data-dragging'] });
-    state.observe(figure, { attributes: true, attributeFilter: ['data-dragging'] });
     state.observe(document.body, { attributes: true, attributeFilter: ['class'] });
     function watchDialog(dialog) { state.observe(dialog, { attributes: true, attributeFilter: ['open'] }); }
     document.querySelectorAll('dialog').forEach(watchDialog);

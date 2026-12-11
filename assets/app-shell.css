@@ -105,6 +105,11 @@ html[data-theme="light"] {
 .app-options-panel { margin-top: 6px; padding: 5px; border-radius: 14px; min-width: 190px; max-height: 75dvh; overflow-y: auto; box-shadow: 0 10px 32px #06142138; }
 .app-options-panel .sidebar-item { width: 100%; min-height: 44px; padding: 0 10px; gap: 12px; flex-direction: row-reverse; justify-content: flex-end; border-radius: 8px; }
 .app-options-panel .sidebar-label { max-width: none; opacity: 1; padding: 0; color: var(--shell-ink); font: 500 .875rem 'Inter',sans-serif; }
+.amr-settings-group > summary { cursor: pointer; list-style: none; }
+.amr-settings-group > summary::-webkit-details-marker { display: none; }
+.amr-settings-group[open] > summary { background: var(--shell-selected); }
+.amr-settings-group > p { max-width: 24ch; margin: 6px 10px; color: var(--shell-muted); font-size: .8rem; line-height: 1.45; }
+.app-options-panel .amr-settings-group > :is(a,button) { justify-content: flex-start; flex-direction: row; white-space: normal; color: var(--shell-accent); text-align: start; }
 .section-nav {
     position: fixed; inset: auto 0 0; z-index: 45; background: var(--shell-fill); color: var(--shell-muted);
     padding: 5px max(6px, env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));

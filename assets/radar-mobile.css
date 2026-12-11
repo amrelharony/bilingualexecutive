@@ -18,6 +18,7 @@
     font-weight: 650;
 }
 .radar-page-picker, .radar-page-moves { display: none; }
+[x-data="aiLockinComponent"] .grid-cols-5 > button { overflow-wrap: anywhere; }
 .radar-skill-reading { color: var(--shell-ink); }
 .radar-skill-reading h3 { font: 600 1.3rem/1.25 Georgia, serif; }
 .radar-skill-reading p { margin-top: .3rem; color: var(--shell-muted); }
@@ -50,6 +51,13 @@
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
 .radar-tool :is(.radar-event-picker, .radar-section-picker, .radar-next-section, .radar-report-nav, .radar-stat-detail) { display: none; }
+
+@media (min-width: 700px) {
+    [x-data="excelFragilityComponent"] :is(.radar-editor-head, .radar-editor-row) {
+        grid-template-columns: minmax(5rem,2fr) repeat(6,minmax(1.75rem,1fr)) repeat(2,minmax(4.25rem,1.4fr)) 1.75rem;
+    }
+    [x-data="excelFragilityComponent"] :is(.radar-editor-head, .radar-editor-row) .col-span-3 { grid-column: auto; }
+}
 
 @media (max-width: 699px) {
     .radar-tool [data-radar-folded] { display: none !important; }
@@ -199,6 +207,8 @@
 }
 
 @media (max-width: 359px) {
+    [x-data="agileReadinessComponent"] .flex:has(> .radar-next-section) { flex-wrap: wrap; }
+    [x-data="agileReadinessComponent"] [data-radar-run] { flex-basis: 9rem; }
     .radar-tool .grid-cols-2:has(> div > :is(input:not([type="range"]), select)) { grid-template-columns: 1fr; }
     .radar-tool .flex:has(> h3):has(> .flex > button) { flex-wrap: wrap; gap: .5rem; }
 }

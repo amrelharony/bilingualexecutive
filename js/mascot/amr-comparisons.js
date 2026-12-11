@@ -12,10 +12,11 @@
     const lookups = new Set(['translator','glossary','library','repair']);
 
     // Each field identifies the subject of the work, independent of its editable
-    // scores and assumptions. Anonymous calculators have one scenario per visit.
+    // scores and assumptions. Anonymous calculators share one baseline per tool.
     const subjectFields = {
         mysteryshop:'journeyName own.name rival.name', roi:'inputs.name', excel:'inputs.process_name',
-        dt_tracker:'inputs.projectName', canvas:'canvasData.name', dpcanvas:'inputs.productName',
+        dt_tracker:'inputs.projectName', assessment:'teamManager.activeTeam.id selectedIndustry selectedTitle',
+        canvas:'canvasData.name', dpcanvas:'inputs.productName',
         datacontract:'contract.productName', policyencoder:'input.policyName', kpi:'form.project',
         charter:'charter.pilotName', bubblekit:'kit.pilotName', goldilocks:'candidate',
         storyboard:'journeyName', shields:'product', reskill:'program.programName',
@@ -140,7 +141,7 @@
     function heading(text) {
         return String(text || '').trim().split('\n')[0].trim().split(/\s+/).slice(0,10).join(' ');
     }
-    function task(id, s, panel, origin, ending) {
+    function task(id, s, panel, origin, ending, currentStage) {
         const fields = subjectFields[id] || '';
         const keys = fields ? fields.split(' ').map(path => clean(get(s,path))) : [];
         switch (id) {
@@ -163,7 +164,7 @@
         if (simulations.has(id)) {
             keys.push(ending ? 'ending' : 'move');
             if (!ending && !['conway','bingo','regsim'].includes(id)) {
-                const stage = window.BookSimDecision?.stageFor?.(panel);
+                const stage = currentStage ?? window.BookSimDecision?.stageFor?.(panel);
                 keys.push(stage ?? [s.round ?? s.currentWeek ?? s.week ?? s.day ?? s.level ?? s.quarter ?? s.step ?? s.phase ?? s.year ?? s.turn,
                     s.currentNode, s.currentScenario?.id ?? s.currentEvent?.id]);
             }
@@ -390,5 +391,11 @@
             latestHeadline.label+' stayed at '+amount(latestHeadline)+'.' : 'The headline is unchanged.';
         return {changed:true,cue:detail+'.',summary:detail+'. '+steady};
     }
-    window.AmrComparisons = Object.freeze({snapshot,compare});
+    // A draft can identify an existing task before it has produced a new report.
+    function taskKeyFor(id, panel) {
+        const simulation = simulations.has(id), ending = simulation && isEnding(panel);
+        const stage = simulation && !ending ? window.BookSimDecision?.currentStageFor?.(panel, id) : undefined;
+        return task(id, window.Alpine.$data(panel), panel, null, ending, stage);
+    }
+    window.AmrComparisons = Object.freeze({snapshot,compare,taskKeyFor});
 })();
