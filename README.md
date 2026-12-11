@@ -40,15 +40,14 @@ production always gets fresh artifacts.
 Third-party libraries (Alpine, Supabase, GSAP, Chart.js, …) stay on CDN, and the `api/`
 Edge functions need no build.
 
-## Book Companion mascot + AI chat
+## Amr and the book chat
 
-A floating 3D mascot ("Book Companion") with an AI chat about the book. It lazy-loads
-after the user enters the app.
+Open `/?amr=1` to meet Amr on the Book screen. Drag him across the scene or use the arrow keys, then tap him or press Enter to chat. In the toolkit, his illustration and suggested question follow the current activity.
 
-- `js/mascot/mascot-loader.js` — idle-loads the chain after app entry; mirrors the app's
-  `data-theme="light"` onto a `light-mode` class so the mascot restyles with the theme.
-- `js/mascot/ai3d-core.js` — Three.js loader + helpers (`window._AI3D`).
-- `js/mascot/mascot-assistant.js` — the 3D engine + chat panel UI (`assets/mascot.glb`).
+- `js/mascot/mascot-loader.js` loads the chat after app entry or when a reader opens it.
+- `js/mascot/amr-art.js` draws full-body frames from the three WebP sprite sheets in `assets/companion/`.
+- `js/mascot/companion-sprites.js` chooses poses for the current tool, section, Cairo weather, calendar and reader interactions.
+- `js/mascot/mascot-assistant.js` connects the chat, launcher and reading notifications.
 - `js/mascot/book-chat.js` — `window._BookChat`: a local keyword knowledge base (authored from
   the book) **and** the streaming client for `/api/chat`.
 - `api/chat.js` — Vercel **Edge** function that proxies an OpenAI-compatible chat gateway and

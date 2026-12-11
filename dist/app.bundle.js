@@ -41212,13 +41212,15 @@ _applyZoom() {
 
             // 1. VIP ACCESS CHECK
             const params = new URLSearchParams(window.location.search);
+            const previewAmr = params.get('amr') === '1' && !location.hash && params.get('welcome') !== '1'
+                && !['access', 'team_code', 'challenger'].some(key => params.has(key));
             const urlCode = params.get('access');
             let storedVip = false;
             try { storedVip = localStorage.getItem('vip_granted') === '1'; } catch(e) {}
 
             if (storedVip) {
                 this.isVipMode = true;
-                if (!location.hash.startsWith('#tool/')) this.showVipWelcomeBack();
+                if (!previewAmr && !location.hash.startsWith('#tool/')) this.showVipWelcomeBack();
                 this._loadVipHistory();
             } else if (urlCode === 'vip_nfc_001') {
                 this.openVipTerminal(urlCode);
@@ -41247,9 +41249,17 @@ _applyZoom() {
         
 
         
-            this.showLanding = window.safeStorage.get('app_entered') !== 'true'
-                || (!location.hash && new URLSearchParams(location.search).get('welcome') === '1');
-            this.$nextTick(() => this._dismissPreloader());
+            this.showLanding = !previewAmr && (window.safeStorage.get('app_entered') !== 'true'
+                || (!location.hash && params.get('welcome') === '1'));
+            if (previewAmr) window.safeStorage.set('app_entered', 'true');
+            this.$nextTick(() => {
+                this._dismissPreloader();
+                if (previewAmr) requestAnimationFrame(() => {
+                    const strip = document.getElementById('meet-amr');
+                    strip?.scrollIntoView({ block: 'center', behavior: 'instant' });
+                    strip?.querySelector('.amr-character')?.focus({ preventScroll: true });
+                });
+            });
 
             this.isMobile = window.innerWidth < 768;
             window.addEventListener('resize', () => { this.isMobile = window.innerWidth < 768; });

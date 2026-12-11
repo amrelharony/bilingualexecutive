@@ -1,4 +1,4 @@
-// book-chat.js — "Book Companion" chat engine for The Bilingual Executive.
+// Amr's chat engine for The Bilingual Executive.
 // Exposes window._BookChat with the interface the mascot expects:
 //   matchQuery, getFollowUps, TOPICS, llmReady, llmLoading, serverAvailable,
 //   rateLimits, chatHistory, clearHistory, streamChat.
@@ -111,7 +111,10 @@
 
   function matchQuery(query) {
     if (!query || !query.trim()) return { matches: [], confidence: 'welcome', topScore: 0 };
-    var q = query.toLowerCase().replace(/[?!.,;:'"]/g, '').trim();
+    var q = query.toLowerCase().replace(/[?!.,;:'’"]/g, '').trim();
+    if (/^(who are you|what(?:s| is) your name|introduce yourself)$/.test(q)) {
+      return { matches: [{ entry: { cat: 'overview', answer: 'I’m <strong>Amr</strong>, your illustrated companion to <em>The Bilingual Executive</em>. Ask me about a chapter, a framework, or how to use one of the book’s tools.' }, score: 20 }], confidence: 'high', topScore: 20 };
+    }
     var words = q.split(/\s+/).filter(function (w) { return w.length >= 2; });
     var ngrams = words.slice();
     for (var i = 0; i < words.length - 1; i++) ngrams.push(words[i] + ' ' + words[i + 1]);

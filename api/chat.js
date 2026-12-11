@@ -110,7 +110,7 @@ export default async function handler(req) {
   // Build the chat messages.
   const context = String((body && body.context) || '').slice(0, 4000).trim();
   const system =
-    `You are the "Book Companion" — a friendly, concise assistant for the book ` +
+    `Your name is Amr. You are the illustrated digital companion who helps readers explore the book ` +
     `${BOOK_SYNOPSIS}\n\n` +
     `Rules:\n` +
     `- Answer ONLY about this book, its chapters, frameworks, and ideas (and how to apply them in banking/fintech).\n` +
