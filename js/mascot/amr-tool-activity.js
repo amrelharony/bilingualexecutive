@@ -84,9 +84,12 @@
         if (!outcome?.caption) return null;
         return {outcome, snapshot:window.AmrComparisons?.snapshot(action.id, action.panel, origin, outcome)};
     }
-    function commit(action, {outcome, snapshot}, show = true) {
+    function persist(action, {outcome, snapshot}) {
         const api = window.AmrComparisons;
-        const previous = snapshot && window.AmrResultMemory?.get(action.id, snapshot.taskKey);
+        const saved = action.saved;
+        const sameTask = snapshot && saved?.snapshot?.taskKey === snapshot.taskKey;
+        if (sameTask && saved.snapshot.fingerprint === snapshot.fingerprint) return saved.detail;
+        const previous = sameTask ? saved.previous : snapshot && window.AmrResultMemory?.get(action.id, snapshot.taskKey);
         const comparison = previous ? api.compare(previous.snapshot, snapshot) : null;
         const repeated = Boolean(previous && previous.snapshot.fingerprint === snapshot.fingerprint);
         const savedAt = Date.now();
@@ -95,13 +98,18 @@
         if (snapshot) {
             persisted = window.AmrResultMemory?.save({snapshot, savedAt, previousAt, comparison, repeated}) || false;
         }
-        editedPanels.delete(action.panel);
-        if (!show) return;
         const detail = Object.freeze({tool:action.id, tone:outcome.tone || 'neutral', caption:outcome.caption,
             taskKey:snapshot?.taskKey, comparison, nextStep:snapshot?.nextStep || '', repeated, savedAt, previousAt,
             persisted, historical:false});
-        setCurrent({action, detail, snapshot});
-        if (repeated) {
+        action.saved = {snapshot, previous, detail};
+        return detail;
+    }
+    function commit(action, receipt, show = true) {
+        const detail = persist(action, receipt);
+        editedPanels.delete(action.panel);
+        if (!show) return;
+        setCurrent({action, detail, snapshot:receipt.snapshot});
+        if (detail.repeated) {
             latest = null;
             receiver?.(null, detail);
         } else publish(action, 'tool-result', detail);
@@ -109,7 +117,6 @@
     function remember(panel) {
         const id = route();
         const lastEdit = intent?.panel === panel && intent.id === id ? intent.lastEdit : 0;
-        if (intent?.explicit && intent.receipt && !intent.completed) commit(intent, intent.receipt, false);
         clearTimeout(resultTimer);
         finishPending = null;
         stopObserving();
@@ -131,7 +138,8 @@
         if (source !== 'pending') afterBindings(() => {
             if (validIntent(action) && !action.completed && validFields(action.panel) && ready()) {
                 action.receipt = readReceipt(action);
-                if (action.receipt && source === 'explicit') action.explicit = true;
+                // Mobile operating systems can terminate a page without a final lifecycle event.
+                if (action.receipt && source === 'explicit') persist(action, action.receipt);
             }
         });
         finishPending = (leaving = false) => {

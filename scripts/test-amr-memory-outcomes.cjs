@@ -56,19 +56,20 @@ function fixture(storage = storageFixture()) {
     const activity = window.AmrToolActivity;
     activity.subscribe((kind,detail)=>poses.push({kind,detail}));
     function settleBindings() { while (microtasks.length) microtasks.shift()(); }
+    function finishReaction() { for (const [id,fn] of timers) { timers.delete(id); fn(); } }
     function begin() {
         const p = panels[app.currentTab];
         handlers.submit({target:p});
         const finish = activity.resultFor(p);
-        return () => { finish(); settleBindings(); for (const [id,fn] of timers) { timers.delete(id); fn(); } };
+        return () => { finish(); settleBindings(); finishReaction(); };
     }
-    return {panels, signals, poses, begin, storage, activity, events, settleBindings, current:()=>activity.lastOutcome(),
+    return {panels, signals, poses, begin, storage, activity, events, settleBindings, finishReaction, current:()=>activity.lastOutcome(),
         pending(value){panels[app.currentTab].value=value;handlers.submit({target:panels[app.currentTab]});activity.resultFor(panels[app.currentTab])();},
         run(value,task='first') { Object.assign(panels[app.currentTab],{value,task}); begin()(); return activity.lastOutcome(); },
         move(id) { app.currentTab=id;observeRoute(); },
         focusChat(value) { modal=value; },
         background(value) { document.hidden=value;handlers.visibilitychange(); },
-        search(task, finishReaction = true) {
+        search(task, settled = true) {
             const p=panels[app.currentTab];
             const input={matches:s=>s.includes('textarea') || s==='input[type=search]',closest:s=>p.closest(s),validity:{valid:true}};
             handlers.input({type:'input',target:input});
@@ -76,8 +77,8 @@ function fixture(storage = storageFixture()) {
             settleBindings();
             Object.assign(p,{task,value:0});
             while (afterBindings.length) afterBindings.shift()();
-            if (!finishReaction) return;
-            for (const [id,fn] of timers) { timers.delete(id); fn(); }
+            if (!settled) return;
+            finishReaction();
             return activity.lastOutcome();
         },
         editInvalid(){
@@ -111,6 +112,7 @@ test('an empty local search completes even when another query returned exactly t
     assert.equal(f.search('different term').comparison,null);
     assert.equal(f.search('different term').repeated,true);
     f.search('quick exit',false);
+    assert.equal(f.activity.savedForCurrentTask(),null);
     f.move('a');f.move('glossary');
     assert.equal(f.activity.savedForCurrentTask().taskKey,'quick exit');
 });
@@ -201,6 +203,23 @@ test('backgrounding flushes an already committed calculation before its reaction
     f.pending(7);f.background(true);
     assert.equal(fixture(disk).current().caption,'7 points');
     assert.equal(f.poses.length,0);
+});
+
+test('an explicit completion survives process loss before a lifecycle callback and writes only once', () => {
+    const f=fixture();
+    f.run(3);
+    let writes=0;
+    const write=f.storage.setItem.bind(f.storage);
+    f.storage.setItem=(key,value)=>{writes++;write(key,value);};
+    f.pending(7);f.settleBindings();
+    const restored=fixture(f.storage).current();
+    assert.equal(restored.comparison.summary,'3 points → 7 points');
+    assert.equal(f.poses.filter(p=>p.kind==='tool-result').length,1);
+    f.finishReaction();
+    assert.equal(writes,1);
+    assert.equal(f.current().repeated,false);
+    assert.equal(f.current().savedAt,restored.savedAt);
+    assert.equal(f.poses.filter(p=>p.kind==='tool-result').length,2);
 });
 
 test('switching tools saves the finished result before its reaction and ignores the outgoing draft', () => {
