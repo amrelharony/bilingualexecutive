@@ -103,15 +103,13 @@ document.addEventListener('alpine:init', () => {
                 }
             }, { passive: true });
 
-            window.addEventListener('deviceorientation', (e) => {
+            window.addEventListener('app-tilt-sample', ({ detail }) => {
                 if (!this.ready) return;
-                if (typeof e.gamma === 'number') {
-                    this._mouseX = Math.min(1, Math.max(0, (e.gamma + 90) / 180));
-                    this._applySpatial();
-                }
-                if (typeof e.beta === 'number' && this.droneOscs.length) {
+                this._mouseX = (detail.roll + 1) / 2;
+                this._applySpatial();
+                if (this.droneOscs.length) {
                     const m = MOOD_SCALE[this._mood()] || MOOD_SCALE.warm;
-                    const factor = 1 + Math.max(-0.2, Math.min(0.2, e.beta / 600));
+                    const factor = 1 + detail.pitch * .2;
                     this.droneOscs.forEach((o, i) => {
                         try {
                             o.frequency.linearRampToValueAtTime(

@@ -2,6 +2,7 @@
   "js/components/shared/learning-copy.js",
   "js/components/shared/precise-value.js",
   "js/components/shared/tool-finder.js",
+  "js/components/shared/tool-result.js",
   "js/components/radar/mobile-workflow.js",
   "js/components/radar/case-study.js",
   "js/components/radar/negotiation-dojo.js",

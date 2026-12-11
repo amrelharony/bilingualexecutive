@@ -53,7 +53,7 @@
    <!-- Libraries -->
     <!-- Tailwind: precompiled at build time (`npm run build` → dist/tailwind.css).
          Replaces the Play CDN so visitors no longer download + run the compiler at runtime. -->
-    <link rel="stylesheet" href="dist/tailwind.css?v=amr-1">
+    <link rel="stylesheet" href="dist/tailwind.css?v=toolkit-2">
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -66,7 +66,7 @@
     <script defer src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/gsap@3/dist/Flip.min.js"></script>
     <!-- Register app components after their dependencies and before Alpine boots. -->
-    <script defer src="dist/app.bundle.js?v=amr-1"></script>
+    <script defer src="dist/app.bundle.js?v=toolkit-2"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.3/dist/cdn.min.js"></script>
 
@@ -88,6 +88,7 @@
     <link rel="stylesheet" href="assets/mascot-chat.css?v=amr-1">
     <link rel="stylesheet" href="assets/companion-sprites.css?v=amr-1">
     <link rel="stylesheet" href="assets/amr-character.css?v=1">
+    <link rel="stylesheet" href="assets/amr-page.css?v=1">
 
     <!-- Tailwind theme (colors/shadows/fonts/animations) now lives in tailwind.config.js
          and is compiled into dist/tailwind.css. -->
@@ -220,6 +221,14 @@
                 </button>
 
                 <!-- Audio (F1/F7 — sonification engine) -->
+                <button type="button" class="sidebar-item" data-amr-page-toggle aria-pressed="true">
+                    <span class="sidebar-label">Amr on page</span>
+                    <span class="sidebar-icon"><i class="fa-regular fa-eye" aria-hidden="true"></i></span>
+                </button>
+                <button type="button" class="sidebar-item" data-amr-tilt hidden aria-pressed="false">
+                    <span class="sidebar-label" data-tilt-label>Enable tilt</span>
+                    <span class="sidebar-icon"><i class="fa-solid fa-mobile-screen" aria-hidden="true"></i></span>
+                </button>
                 <button type="button" @click="$store.audio.toggle(); $store.haptics?.fire('press')"
                         aria-label="Interface sounds" :aria-pressed="$store.audio.enabled"
                         class="sidebar-item group" :title="$store.audio?.enabled ? 'Sound On' : 'Sound Off'">
@@ -2722,7 +2731,7 @@
              
              <!-- CULTURAL DEBT MONITOR TAB -->
             <template x-if="visitedTools.has('culture')">
-            <div x-show="currentTab === 'culture'" x-data="culturalMonitorComponent" x-cloak class="radar-tool max-w-4xl mx-auto">
+            <div x-show="currentTab === 'culture'" x-amr-result="history.at(-1)" x-data="culturalMonitorComponent" x-cloak class="radar-tool max-w-4xl mx-auto">
                 
                 <div class="flex flex-col sm:flex-row justify-between sm:items-end gap-3 mb-5 md:mb-6">
                     <div>
@@ -2862,7 +2871,7 @@
                             </div>
                         </div>
 
-                        <button @click="$data.submitCheckin()" 
+                        <button data-amr-run @click="$data.submitCheckin()"
                                 :disabled="!$data.answers.q1 || !$data.answers.q2 || !$data.answers.q3"
                                 class="w-full mt-8 bg-white hover:bg-white/90 text-dark font-bold py-3 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed">
                             CALCULATE DEBT
@@ -3033,7 +3042,7 @@
              
              <!-- ASSESSMENT -->
             <template x-if="visitedTools.has('assessment')">
-            <div x-show="currentTab === 'assessment'" x-cloak class="radar-tool max-w-4xl mx-auto">
+            <div x-show="currentTab === 'assessment'" x-amr-result="percentileResult || assessmentSubmitted" x-cloak class="radar-tool max-w-4xl mx-auto">
 
                                 <!-- TEAM COLLABORATION INTERFACE -->
                 <div class="mb-5 md:mb-8 border-b border-white/10 pb-5 md:pb-8">
@@ -3152,7 +3161,7 @@
                         <template x-radar-pages="Section" data-min-pages="2" x-for="(section, sIdx) in assessmentData" :key="sIdx">
                             <div data-radar-page :data-radar-item="section.title" class="bg-card/50 p-6 rounded-xl border border-white/[0.08]"><h3 class="font-mono text-xl text-white mb-6 border-l-4 border-primary pl-3" x-text="section.title"></h3><div class="space-y-8"><template x-for="(q, qIdx) in section.questions" :key="qIdx"><div class="bg-dark/50 p-5 rounded border border-white/10"><div class="flex justify-between items-start mb-2"><label class="font-mono font-bold text-slate-200 text-sm uppercase tracking-wide" x-text="q.text"></label><span class="font-mono text-primary font-bold text-lg" x-text="q.score"></span></div><p class="text-xs text-textMuted mb-2" x-text="q.desc"></p><input x-precise-value type="range" min="1" max="5" step="1" :aria-label="q.text" x-model.number="q.score" class="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer"></div></template></div></div>
                         </template>
-                        <button @click="finishAssessment()" class="w-full py-4 bg-primary text-dark font-mono font-bold rounded-lg shadow-glow hover:bg-green-400 transition-colors flex justify-center items-center gap-2">CALCULATE SCORE <i class="fa-solid fa-calculator"></i></button>
+                        <button data-amr-run @click="finishAssessment()" class="w-full py-4 bg-primary text-dark font-mono font-bold rounded-lg shadow-glow hover:bg-green-400 transition-colors flex justify-center items-center gap-2">CALCULATE SCORE <i class="fa-solid fa-calculator"></i></button>
                     </div>
                 </div>
 
@@ -3274,7 +3283,7 @@
                 <!-- State 1: Ready to Benchmark -->
                 <div x-show="!percentileResult && !benchmarkLoading">
                     <p class="text-sm text-textMuted mb-3">Compare your score against the global database.</p>
-                    <button @click="submitAndBenchmark()" class="px-6 py-2 bg-blue-500 hover:bg-blue-400 text-white font-mono text-sm font-bold rounded shadow-glow transition-all">
+                    <button data-amr-run @click="submitAndBenchmark()" class="px-6 py-2 bg-blue-500 hover:bg-blue-400 text-white font-mono text-sm font-bold rounded shadow-glow transition-all">
                         CALCULATE BENCHMARK
                     </button>
                 </div>
@@ -3320,7 +3329,7 @@
     <div x-show="translatorView === 'dict'">
         <label class="study-label">Search either vocabulary<input x-ref="dictionarySearch" type="search" x-model="searchQuery" aria-label="Search translations" enterkeyhint="search" placeholder="e.g. data, debt, pipeline"></label>
         <p role="status" class="study-count" x-text="filteredDictionary.length + (filteredDictionary.length === 1 ? ' translation' : ' translations')"></p>
-        <div class="study-list"><template x-for="row in filteredDictionary" :key="row.banker">
+        <div data-amr-live :data-amr-ready="String(filteredDictionary.length > 0)" class="study-list"><template x-for="row in filteredDictionary" :key="row.banker">
             <article class="study-pair"><dl><div><dt>Banking term</dt><dd x-text="row.banker"></dd></div><div><dt>Engineering term</dt><dd x-text="row.tech"></dd></div></dl>
                 <p x-text="row.translation"></p>
                 <button type="button" class="study-text-button" :aria-label="'Copy translation for ' + row.banker" x-study-copy="row.banker + ' / ' + row.tech + '\n' + row.translation">Copy translation</button>
@@ -3332,9 +3341,9 @@
         <label class="study-label">Search board pairings<input type="search" x-model="boardSearch" aria-label="Search board pairings" enterkeyhint="search" placeholder="e.g. cloud, cost, delivery"></label>
         <label class="study-label">Board discussion<select x-model="boardFilter"><option value="all">All discussions</option><option value="money">Money and code</option><option value="strategy">Strategy and architecture</option><option value="management">Management and delivery</option></select></label>
         <p role="status" class="study-count" x-text="filteredBoard.length + (filteredBoard.length === 1 ? ' pairing' : ' pairings')"></p>
-        <div class="study-list"><template x-for="item in filteredBoard" :key="item.tech">
+        <div data-amr-live :data-amr-ready="String(filteredBoard.length > 0)" class="study-list"><template x-for="item in filteredBoard" :key="item.tech">
             <article class="study-reporting"><h3 x-text="item.tech"></h3><p class="study-quote" x-text="item.boardSpeak"></p>
-                <details class="study-evidence"><summary>Metrics behind this example</summary><dl><dt>Technical measure</dt><dd x-text="item.metric"></dd><dt>Financial outcome to check</dt><dd x-text="item.financialOutcome"></dd></dl></details>
+                <details @toggle="if ($el.open) $dispatch('amr-tool-result')" class="study-evidence"><summary>Metrics behind this example</summary><dl><dt>Technical measure</dt><dd x-text="item.metric"></dd><dt>Financial outcome to check</dt><dd x-text="item.financialOutcome"></dd></dl></details>
                 <button type="button" class="study-text-button" :aria-label="'Copy pairing for ' + item.tech" x-study-copy="item.tech + '\n' + item.boardSpeak + '\nMeasure: ' + item.metric + '\nOutcome: ' + item.financialOutcome">Copy pairing</button>
             </article>
         </template></div>
@@ -3720,14 +3729,14 @@
                                    class="w-full h-2 bg-white/5 rounded-lg appearance-none cursor-pointer z-20 relative">
                         </div>
                         <div class="min-h-[2.5em]">
-                            <p class="text-xs text-slate-300 italic leading-relaxed">"<span x-text="talentManager.getBehavior(idx, skill.val)"></span>"</p>
+                            <p class="text-xs text-slate-300 italic leading-relaxed">"<span data-amr-live x-text="talentManager.getBehavior(idx, skill.val)"></span>"</p>
                         </div>
                     </div>
                 </div>
             </template>
             <button type="button" class="radar-jump" @click="document.getElementById('talent-profile').focus()">Review skill profile</button>
         </div>
-        <div id="talent-profile" tabindex="-1" class="lg:col-span-5 flex flex-col gap-6">
+        <div data-amr-live id="talent-profile" tabindex="-1" class="lg:col-span-5 flex flex-col gap-6">
             <section class="radar-skill-reading">
                 <h3>Your skill profile</h3>
                 <p>Skills from highest to lowest rating</p>
@@ -3946,7 +3955,7 @@
     <div class="board-risks">
         <template x-for="risk in boardRisks" :key="risk.title">
             <div class="study-risk">
-                <details class="board-risk">
+                <details class="board-risk" @toggle="if ($el.open) $dispatch('amr-tool-result')">
                     <summary><strong x-text="risk.title.replace(/^\d+\. /, '')"></strong><span x-text="risk.subtitle"></span></summary>
                     <div class="board-risk-body">
                         <dl><dt>What you might hear</dt><dd x-text="risk.lie"></dd><dt>What to investigate</dt><dd x-text="risk.truth"></dd></dl>
@@ -3959,7 +3968,7 @@
     </div>
     <section class="study-agenda" aria-labelledby="agenda-title">
         <h3 id="agenda-title">Your meeting agenda</h3>
-        <p class="study-count" role="status" x-text="agenda.length ? agenda.length + (agenda.length === 1 ? ' question selected' : ' questions selected') : 'Choose a question above to build your agenda.'"></p>
+        <p class="study-count" role="status" data-amr-live :data-amr-ready="String(agenda.length > 0)" x-text="agenda.length ? agenda.length + (agenda.length === 1 ? ' question selected' : ' questions selected') : 'Choose a question above to build your agenda.'"></p>
         <ol><template x-for="risk in boardRisks.filter(item => agenda.includes(item.question))" :key="risk.title"><li x-text="risk.question"></li></template></ol>
         <button type="button" x-show="agenda.length" class="study-button" x-study-copy="boardRisks.filter(item => agenda.includes(item.question)).map((item, i) => (i + 1) + '. ' + item.question).join('\n')">Copy agenda</button>
     </section>
@@ -3968,7 +3977,7 @@
 
             <!-- REPAIR -->
             <template x-if="visitedTools.has('repair')">
-            <div x-show="currentTab === 'repair'" x-cloak class="forge-tool max-w-4xl mx-auto"><h2 class="font-mono text-lg md:text-2xl font-bold mb-4 md:mb-6 text-risk flex items-center"><i class="fa-solid fa-toolbox mr-2 md:mr-3"></i>Repair Kit</h2><div class="space-y-3 md:space-y-4"><template x-for="(item, index) in repairKitData" :key="index"><div class="bg-white/5 backdrop-blur-lg border border-white/10 rounded-xl overflow-hidden"><button @click="activeRepair = activeRepair === index ? null : index" :aria-expanded="activeRepair === index" class="w-full flex justify-between items-center p-3.5 md:p-5 text-left hover:bg-white/10 transition-colors"><div class="min-w-0 flex-1"><span class="font-mono text-[9px] md:text-[10px] text-risk mb-0.5 md:mb-1 block">SYMPTOM</span><span class="font-bold text-sm md:text-lg text-slate-200" x-text="item.symptom"></span></div><i class="fa-solid fa-chevron-down text-slate-500 transition-transform duration-300 shrink-0 ml-2" :class="activeRepair === index ? 'rotate-180' : ''"></i></button><div x-show="activeRepair === index" x-collapse><div class="p-3.5 md:p-5 border-t border-white/10 bg-dark/30"><div class="mb-3 md:mb-4"><h4 class="font-mono text-primary text-xs font-bold mb-1.5 md:mb-2">// DIAGNOSIS</h4><p class="text-slate-300 text-xs md:text-sm" x-text="item.diagnosis"></p></div><div class="p-3 md:p-4 bg-white/5 rounded border-l-2 border-primary"><h4 class="font-mono text-white text-xs font-bold mb-1.5 md:mb-2">RX: PRESCRIPTION</h4><ul class="list-disc list-inside text-slate-400 text-xs md:text-sm space-y-1"><template x-for="step in item.prescription" :key="step"><li x-text="step"></li></template></ul><a class="forge-reading-action" :href="'#tool/' + ['featurefactory','cloudbillshock','dodaudit','zombiescrum'][index]" x-text="'Investigate with ' + ['Feature Factory','Cloud Bill Shock','Definition of Done Audit','Zombie Scrum'][index]"></a></div></div></div></div></template></div></div>
+            <div x-show="currentTab === 'repair'" x-amr-result="activeRepair" x-cloak class="forge-tool max-w-4xl mx-auto"><h2 class="font-mono text-lg md:text-2xl font-bold mb-4 md:mb-6 text-risk flex items-center"><i class="fa-solid fa-toolbox mr-2 md:mr-3"></i>Repair Kit</h2><div class="space-y-3 md:space-y-4"><template x-for="(item, index) in repairKitData" :key="index"><div class="bg-white/5 backdrop-blur-lg border border-white/10 rounded-xl overflow-hidden"><button data-amr-run @click="activeRepair = activeRepair === index ? null : index" :aria-expanded="activeRepair === index" class="w-full flex justify-between items-center p-3.5 md:p-5 text-left hover:bg-white/10 transition-colors"><div class="min-w-0 flex-1"><span class="font-mono text-[9px] md:text-[10px] text-risk mb-0.5 md:mb-1 block">SYMPTOM</span><span class="font-bold text-sm md:text-lg text-slate-200" x-text="item.symptom"></span></div><i class="fa-solid fa-chevron-down text-slate-500 transition-transform duration-300 shrink-0 ml-2" :class="activeRepair === index ? 'rotate-180' : ''"></i></button><div x-show="activeRepair === index" x-collapse><div class="p-3.5 md:p-5 border-t border-white/10 bg-dark/30"><div class="mb-3 md:mb-4"><h4 class="font-mono text-primary text-xs font-bold mb-1.5 md:mb-2">// DIAGNOSIS</h4><p class="text-slate-300 text-xs md:text-sm" x-text="item.diagnosis"></p></div><div class="p-3 md:p-4 bg-white/5 rounded border-l-2 border-primary"><h4 class="font-mono text-white text-xs font-bold mb-1.5 md:mb-2">RX: PRESCRIPTION</h4><ul class="list-disc list-inside text-slate-400 text-xs md:text-sm space-y-1"><template x-for="step in item.prescription" :key="step"><li x-text="step"></li></template></ul><a class="forge-reading-action" :href="'#tool/' + ['featurefactory','cloudbillshock','dodaudit','zombiescrum'][index]" x-text="'Investigate with ' + ['Feature Factory','Cloud Bill Shock','Definition of Done Audit','Zombie Scrum'][index]"></a></div></div></div></div></template></div></div>
             </template>
             
             <!-- GLOSSARY -->
@@ -3978,9 +3987,9 @@
     <header class="study-heading"><h2>The Bilingual Dictionary</h2><p>Look up a term from the book. Search by the name, a word in its definition, or a chapter.</p></header>
     <label class="study-label">Find a term<input type="search" x-ref="termSearch" x-model="glossarySearch" aria-label="Search glossary terms" enterkeyhint="search" placeholder="e.g. data, MVP, Chapter 7"></label>
     <p role="status" class="study-count" x-text="filteredGlossary.length + ' of ' + glossaryData.length + ' terms'"></p>
-    <div class="study-list">
+    <div data-amr-live :data-amr-ready="String(filteredGlossary.length > 0)" class="study-list">
         <template x-for="term in filteredGlossary" :key="term.term">
-            <details class="study-entry" :open="Boolean(glossarySearch.trim()) && filteredGlossary.length === 1">
+            <details @toggle="if ($el.open) $dispatch('amr-tool-result')" class="study-entry" :open="Boolean(glossarySearch.trim()) && filteredGlossary.length === 1">
                 <summary x-text="term.term"></summary>
                 <div class="study-definition"><p x-text="term.def"></p><p class="study-count" x-show="term.ref" x-text="term.ref"></p>
                     <button type="button" class="study-text-button" :aria-label="'Copy definition of ' + term.term" x-study-copy="term.term + '\n' + term.def + (term.ref ? '\n' + term.ref : '')">Copy definition</button>
@@ -3999,7 +4008,7 @@
 
           <!-- KPI DESIGNER TAB -->
 <template x-if="visitedTools.has('kpi')">
-<div x-show="currentTab === 'kpi'" x-data="kpiDesignerComponent" x-cloak class="forge-tool max-w-3xl mx-auto">
+<div x-show="currentTab === 'kpi'" x-amr-result="step === 5 && !loading && generatedPrompt" x-data="kpiDesignerComponent" x-cloak class="forge-tool max-w-3xl mx-auto">
     
     <div class="text-center mb-5 md:mb-8">
         <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2">Outcome Generator</h2>
@@ -4027,7 +4036,7 @@
             
             <div class="grid grid-cols-2 gap-3">
                 <template x-for="(preset, idx) in $data.presets" :key="idx">
-                    <button @click="$data.quickFill(preset)" class="text-left text-xs p-3 rounded border border-white/10 bg-white/5 hover:border-green-500 hover:text-white text-slate-400 transition-all">
+                    <button data-amr-choice @click="$data.quickFill(preset)" class="text-left text-xs p-3 rounded border border-white/10 bg-white/5 hover:border-green-500 hover:text-white text-slate-400 transition-all">
                         <span class="block font-bold text-white" x-text="preset.label"></span>
                         <span class="opacity-50 text-[10px]">Autofill Demo</span>
                     </button>
@@ -4059,10 +4068,10 @@
             <label for="forge-kpi-form-value" class="block text-xs font-mono text-green-400 font-bold uppercase mb-2">Step 4/4: The Business Value</label>
             <h3 class="text-xl font-bold text-white mb-4">What does the Bank get out of this?</h3>
             <div class="grid grid-cols-2 gap-3 mb-4">
-                <button @click="$data.form.value = 'Reduce Cost to Serve'" :class="$data.form.value === 'Reduce Cost to Serve' ? 'bg-green-600 text-white' : 'bg-white/10 text-slate-400'" class="p-3 rounded border border-white/15 text-xs font-bold transition-all">Reduce Cost</button>
-                <button @click="$data.form.value = 'Increase Revenue / Sales'" :class="$data.form.value === 'Increase Revenue / Sales' ? 'bg-green-600 text-white' : 'bg-white/10 text-slate-400'" class="p-3 rounded border border-white/15 text-xs font-bold transition-all">Increase Revenue</button>
-                <button @click="$data.form.value = 'Reduce Compliance Risk'" :class="$data.form.value === 'Reduce Compliance Risk' ? 'bg-green-600 text-white' : 'bg-white/10 text-slate-400'" class="p-3 rounded border border-white/15 text-xs font-bold transition-all">Reduce Risk</button>
-                <button @click="$data.form.value = 'Increase Velocity (Speed)'" :class="$data.form.value === 'Increase Velocity (Speed)' ? 'bg-green-600 text-white' : 'bg-white/10 text-slate-400'" class="p-3 rounded border border-white/15 text-xs font-bold transition-all">Increase Speed</button>
+                <button data-amr-single-choice :aria-pressed="$data.form.value === 'Reduce Cost to Serve'" @click="$data.form.value = 'Reduce Cost to Serve'" :class="$data.form.value === 'Reduce Cost to Serve' ? 'bg-green-600 text-white' : 'bg-white/10 text-slate-400'" class="p-3 rounded border border-white/15 text-xs font-bold transition-all">Reduce Cost</button>
+                <button data-amr-single-choice :aria-pressed="$data.form.value === 'Increase Revenue / Sales'" @click="$data.form.value = 'Increase Revenue / Sales'" :class="$data.form.value === 'Increase Revenue / Sales' ? 'bg-green-600 text-white' : 'bg-white/10 text-slate-400'" class="p-3 rounded border border-white/15 text-xs font-bold transition-all">Increase Revenue</button>
+                <button data-amr-single-choice :aria-pressed="$data.form.value === 'Reduce Compliance Risk'" @click="$data.form.value = 'Reduce Compliance Risk'" :class="$data.form.value === 'Reduce Compliance Risk' ? 'bg-green-600 text-white' : 'bg-white/10 text-slate-400'" class="p-3 rounded border border-white/15 text-xs font-bold transition-all">Reduce Risk</button>
+                <button data-amr-single-choice :aria-pressed="$data.form.value === 'Increase Velocity (Speed)'" @click="$data.form.value = 'Increase Velocity (Speed)'" :class="$data.form.value === 'Increase Velocity (Speed)' ? 'bg-green-600 text-white' : 'bg-white/10 text-slate-400'" class="p-3 rounded border border-white/15 text-xs font-bold transition-all">Increase Speed</button>
             </div>
             <input id="forge-kpi-form-value" type="text" enterkeyhint="next" x-model="$data.form.value" placeholder="Or type custom value..." class="w-full bg-dark border border-white/15 rounded p-3 text-white text-sm focus:border-green-400 focus:outline-none">
         </div>
@@ -4099,7 +4108,7 @@
             </button>
             <div x-show="$data.step === 1"></div> <!-- Spacer -->
             
-            <button @click="$data.step === 4 ? $data.generate() : $data.next()" 
+            <button data-amr-run @click="$data.step === 4 ? $data.generate() : $data.next()"
                     class="bg-white hover:bg-white/90 text-dark font-bold px-6 py-2 rounded-lg text-sm transition-all flex items-center gap-2">
                 <span x-text="$data.step === 4 ? 'GENERATE PROMPT' : 'NEXT'"></span>
                 <i class="fa-solid" :class="$data.step === 4 ? 'fa-wand-magic-sparkles' : 'fa-arrow-right'"></i>
@@ -4128,7 +4137,7 @@
             <button class="forge-reading-action" type="button" x-show="roster.length" @click="$refs.squadReport.focus(); $refs.squadReport.scrollIntoView({block:'start'})">Review squad impact</button>
             <div class="space-y-2">
                 <template x-for="role in $data.catalog" :key="role.id">
-                    <button :aria-label="'Add ' + role.title" :disabled="$data.roster.length >= 12" @click="$data.addRole(role)"
+                    <button :aria-label="'Add ' + role.title" :disabled="$data.roster.length >= 12" data-amr-choice @click="$data.addRole(role)"
                             class="w-full flex items-center p-3 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 hover:border-indigo-400 transition-all text-left group relative overflow-hidden">
                         <!-- Icon -->
                         <div class="w-8 h-8 rounded bg-dark flex items-center justify-center text-slate-300 group-hover:text-white mr-3 shrink-0">
@@ -4175,7 +4184,7 @@
                         <div class="flex items-center p-2 rounded bg-white/5 border border-white/15 animate-[fadeIn_0.3s]">
                             <i :class="'fa-solid ' + member.icon + ' text-slate-400 mr-2 text-xs'"></i>
                             <span class="text-xs text-white font-bold truncate flex-1" x-text="member.title"></span>
-                            <button :aria-label="'Remove ' + member.title" @click="$data.removeRole(member.uid)" class="forge-icon-action text-slate-600 hover:text-red-400 px-1">
+                            <button :aria-label="'Remove ' + member.title" data-amr-choice @click="$data.removeRole(member.uid)" class="forge-icon-action text-slate-600 hover:text-red-400 px-1">
                                 <i class="fa-solid fa-xmark text-xs"></i>
                             </button>
                         </div>
@@ -4198,13 +4207,13 @@
             <div class="bg-white/5 backdrop-blur-lg border border-white/10 p-6 rounded-xl relative overflow-hidden">
                 <p class="text-[10px] font-mono text-slate-500 uppercase tracking-widest mb-1">SYSTEM DIAGNOSIS</p>
                 <h3 class="text-2xl font-bold font-mono uppercase mb-4" :class="$data.stats.statusColor" x-text="$data.stats.status || 'Build your squad'" x-ref="squadReport" tabindex="-1"></h3>
-                <p class="forge-form-note" x-show="roster.length" x-text="roster.length + ' people create ' + (roster.length * (roster.length - 1) / 2) + ' possible communication links. Coordination subtracts ' + stats.overhead + ' points from modeled velocity.'"></p>
+                <p class="forge-form-note" x-show="roster.length" data-amr-live x-text="roster.length + ' people create ' + (roster.length * (roster.length - 1) / 2) + ' possible communication links. Coordination subtracts ' + stats.overhead + ' points from modeled velocity.'"></p>
                 
                 <!-- Velocity Meter -->
                 <div class="mb-4">
                     <div class="flex justify-between text-xs text-slate-300 mb-1">
                         <span>Raw Velocity</span>
-                        <span class="font-mono text-white" x-text="$data.stats.velocity"></span>
+                        <span class="font-mono text-white" data-amr-live x-text="$data.stats.velocity"></span>
                     </div>
                     <div class="w-full bg-white/10 h-2 rounded-full overflow-hidden">
                         <div class="bg-indigo-500 h-full transition-all duration-500" :style="`width: ${Math.min(100, $data.stats.velocity)}%`"></div>
@@ -4226,7 +4235,7 @@
                 <div>
                     <div class="flex justify-between text-xs text-slate-300 mb-1">
                         <span>Biz/Tech Alignment</span>
-                        <span class="font-mono text-white" x-text="$data.stats.alignment + '%'"></span>
+                        <span class="font-mono text-white" data-amr-live x-text="$data.stats.alignment + '%'"></span>
                     </div>
                     <div class="w-full bg-white/10 h-2 rounded-full overflow-hidden">
                         <div class="h-full transition-all duration-500" 
@@ -4313,13 +4322,13 @@
             <div>
                 <label class="block text-xs font-bold text-white mb-2">Risk Impact</label>
                 <div class="grid grid-cols-3 gap-2">
-                    <button @click="$data.inputs.criticality = 1" :class="$data.inputs.criticality === 1 ? 'bg-white/15 text-white' : 'bg-white/10 text-slate-400'" class="p-2 rounded text-[10px] font-bold border border-white/15 hover:border-white transition-all">
+                    <button data-amr-single-choice :aria-pressed="$data.inputs.criticality === 1" @click="$data.inputs.criticality = 1" :class="$data.inputs.criticality === 1 ? 'bg-white/15 text-white' : 'bg-white/10 text-slate-400'" class="p-2 rounded text-[10px] font-bold border border-white/15 hover:border-white transition-all">
                         Internal
                     </button>
-                    <button @click="$data.inputs.criticality = 2" :class="$data.inputs.criticality === 2 ? 'bg-yellow-600 text-white' : 'bg-white/10 text-slate-400'" class="p-2 rounded text-[10px] font-bold border border-white/15 hover:border-yellow-500 transition-all">
+                    <button data-amr-single-choice :aria-pressed="$data.inputs.criticality === 2" @click="$data.inputs.criticality = 2" :class="$data.inputs.criticality === 2 ? 'bg-yellow-600 text-white' : 'bg-white/10 text-slate-400'" class="p-2 rounded text-[10px] font-bold border border-white/15 hover:border-yellow-500 transition-all">
                         Regulatory
                     </button>
-                    <button @click="$data.inputs.criticality = 3" :class="$data.inputs.criticality === 3 ? 'bg-red-600 text-white' : 'bg-white/10 text-slate-400'" class="p-2 rounded text-[10px] font-bold border border-white/15 hover:border-red-500 transition-all">
+                    <button data-amr-single-choice :aria-pressed="$data.inputs.criticality === 3" @click="$data.inputs.criticality = 3" :class="$data.inputs.criticality === 3 ? 'bg-red-600 text-white' : 'bg-white/10 text-slate-400'" class="p-2 rounded text-[10px] font-bold border border-white/15 hover:border-red-500 transition-all">
                         Customer
                     </button>
                 </div>
@@ -5044,7 +5053,7 @@
 
         <!-- AGILE DATA GOVERNANCE DASHBOARD TAB -->
 <template x-if="visitedTools.has('datagov')">
-<div x-show="currentTab === 'datagov'" x-data="dataGovComponent" x-cloak class="radar-tool max-w-6xl mx-auto pb-20">
+<div x-show="currentTab === 'datagov'" x-amr-result="selectedProduct?.status === 'critical' ? activeIncident : selectedProduct?.status" x-data="dataGovComponent" x-cloak class="radar-tool max-w-6xl mx-auto pb-20">
     
     <!-- Header: Optimized for Mobile Stacking -->
     <div class="flex flex-col md:flex-row justify-between items-start md:items-end mb-6 md:mb-8 gap-4">
@@ -5055,7 +5064,7 @@
         
         <!-- Controls: Full width on mobile -->
         <div class="flex gap-2 w-full md:w-auto">
-             <button @click="$data.injectFailure('schema')" class="flex-1 md:flex-none justify-center px-4 py-3 md:py-2 border border-red-500/50 text-red-400 hover:bg-red-900/20 rounded-full text-xs font-bold transition-all shadow-[0_0_15px_rgba(239,68,68,0.2)]">
+             <button data-amr-run data-amr-choice @click="$data.injectFailure('schema')" class="flex-1 md:flex-none justify-center px-4 py-3 md:py-2 border border-red-500/50 text-red-400 hover:bg-red-900/20 rounded-full text-xs font-bold transition-all shadow-[0_0_15px_rgba(239,68,68,0.2)]">
                 <i class="fa-solid fa-bug mr-2"></i> <span class="md:inline">INJECT BREAK</span>
             </button>
             <button @click="$data.toggleSim()" 
@@ -5135,7 +5144,7 @@
             <div x-show="$data.selectedProduct" class="flex-1 flex flex-col">
                 <p class="radar-result-note"><strong>Reading your result</strong> Compare the failed check with its target. Use the incident details to decide who owns the fix and what evidence will confirm recovery.</p>
                 <div class="mb-6 pb-4 border-b border-white/[0.08]">
-                     <span class="text-lg font-bold text-white block mb-1" x-text="$data.selectedProduct?.name"></span>
+                     <span class="text-lg font-bold text-white block mb-1" data-amr-live x-text="$data.selectedProduct?.name"></span>
                      <div class="flex flex-wrap items-center gap-2">
                          <span class="text-[10px] px-2 py-0.5 rounded border font-bold" 
                                :class="$data.selectedProduct?.status === 'critical' ? 'bg-red-900/30 border-red-500 text-red-400' : 'bg-green-900/30 border-green-500 text-green-400'"
@@ -5158,7 +5167,7 @@
                         </p>
                     </div>
 
-                    <button @click="$data.repair()" class="w-full bg-green-600 hover:bg-green-500 text-white font-bold py-4 rounded-lg shadow-glow transition-all flex items-center justify-center gap-2">
+                    <button data-amr-run data-amr-choice @click="$data.repair()" class="w-full bg-green-600 hover:bg-green-500 text-white font-bold py-4 rounded-lg shadow-glow transition-all flex items-center justify-center gap-2">
                         <i class="fa-solid fa-wrench"></i> DEPLOY HOTFIX
                     </button>
 
@@ -5199,7 +5208,7 @@
 
         <!-- SHADOW IT AUDIT TAB -->
 <template x-if="visitedTools.has('shadow')">
-<div x-show="currentTab === 'shadow'" x-data="dataGovComponent" x-cloak class="radar-tool max-w-6xl mx-auto pb-20">
+<div x-show="currentTab === 'shadow'" x-amr-result="shadowAudit.inventory.length" x-data="dataGovComponent" x-cloak class="radar-tool max-w-6xl mx-auto pb-20">
     
     <div class="text-center mb-5 md:mb-10">
         <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2">Shadow IT Scanner</h2>
@@ -5216,7 +5225,7 @@
             <div class="space-y-4">
                 <div>
                     <label class="text-[10px] text-slate-500 uppercase">Tool Name</label>
-                    <input type="text" aria-label="Tool Name" x-model="shadowAudit.form.name" @keydown.enter="shadowAudit.addTool()" placeholder="e.g. Monday.com, Trello" class="w-full bg-dark border border-white/15 rounded p-2 text-white text-sm focus:border-purple-500 focus:outline-none">
+                    <input type="text" aria-label="Tool Name" x-model="shadowAudit.form.name" data-amr-run @keydown.enter="shadowAudit.addTool()" placeholder="e.g. Monday.com, Trello" class="w-full bg-dark border border-white/15 rounded p-2 text-white text-sm focus:border-purple-500 focus:outline-none">
                 </div>
 
                 <div class="grid grid-cols-2 gap-2">
@@ -5243,16 +5252,16 @@
                 <div>
                     <label class="text-[10px] text-slate-500 uppercase">Integration Status</label>
                     <div class="grid grid-cols-2 gap-2 mt-1">
-                        <button @click="shadowAudit.form.integration = 'silo'" :class="shadowAudit.form.integration === 'silo' ? 'bg-red-500/20 border-red-500 text-red-400' : 'bg-white/5 border-white/15 text-slate-400'" class="p-2 rounded border text-xs font-bold transition-all">
+                        <button data-amr-single-choice :aria-pressed="shadowAudit.form.integration === 'silo'" @click="shadowAudit.form.integration = 'silo'" :class="shadowAudit.form.integration === 'silo' ? 'bg-red-500/20 border-red-500 text-red-400' : 'bg-white/5 border-white/15 text-slate-400'" class="p-2 rounded border text-xs font-bold transition-all">
                             <i class="fa-solid fa-file-csv mr-1"></i> Silo (CSV)
                         </button>
-                        <button @click="shadowAudit.form.integration = 'api'" :class="shadowAudit.form.integration === 'api' ? 'bg-green-500/20 border-green-500 text-green-400' : 'bg-white/5 border-white/15 text-slate-400'" class="p-2 rounded border text-xs font-bold transition-all">
+                        <button data-amr-single-choice :aria-pressed="shadowAudit.form.integration === 'api'" @click="shadowAudit.form.integration = 'api'" :class="shadowAudit.form.integration === 'api' ? 'bg-green-500/20 border-green-500 text-green-400' : 'bg-white/5 border-white/15 text-slate-400'" class="p-2 rounded border text-xs font-bold transition-all">
                             <i class="fa-solid fa-plug mr-1"></i> API (Auto)
                         </button>
                     </div>
                 </div>
 
-                <button @click="shadowAudit.addTool()" class="w-full bg-purple-600 hover:bg-purple-500 text-white font-bold py-2 rounded-lg shadow-glow transition-all mt-2">
+                <button data-amr-run @click="shadowAudit.addTool()" class="w-full bg-purple-600 hover:bg-purple-500 text-white font-bold py-2 rounded-lg shadow-glow transition-all mt-2">
                     SCAN & ADD
                 </button>
             </div>
@@ -5310,7 +5319,7 @@
                                     <span class="font-mono text-purple-300" x-text="tool.verdict"></span>
                                 </div>
                             </div>
-                            <button aria-label="Remove tool" @click="shadowAudit.removeTool(tool.id)" class="text-slate-600 hover:text-red-400 p-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <button aria-label="Remove tool" data-amr-run @click="shadowAudit.removeTool(tool.id)" class="text-slate-600 hover:text-red-400 p-2 opacity-0 group-hover:opacity-100 transition-opacity">
                                 <i class="fa-solid fa-trash"></i>
                             </button>
                         </div>
@@ -5478,7 +5487,7 @@
 
         <!-- VENDOR COACH TAB -->
 <template x-if="visitedTools.has('vendor')">
-<div x-show="currentTab === 'vendor'" x-data="vendorNegotiatorComponent" x-cloak class="forge-tool max-w-6xl mx-auto pb-20">
+<div x-show="currentTab === 'vendor'" x-amr-result="step === 'analysis' ? analysis : step === 'sim' && sim.history.at(-1)?.role === 'bot' && sim.history.at(-1)" x-data="vendorNegotiatorComponent" x-cloak class="forge-tool max-w-6xl mx-auto pb-20">
     
     <div class="text-center mb-5 md:mb-10">
         <h2 class="font-mono text-xl md:text-3xl font-bold text-white mb-2">Vendor Partnership Coach</h2>
@@ -5486,7 +5495,7 @@
     </div>
 
     <!-- 1. INPUT PHASE -->
-    <form @submit.prevent="$data.analyze()" x-show="$data.step === 'input'" class="grid lg:grid-cols-2 gap-4 md:gap-8">
+    <form data-amr-run @submit.prevent="$data.analyze()" x-show="$data.step === 'input'" class="grid lg:grid-cols-2 gap-4 md:gap-8">
         <div class="bg-white/5 backdrop-blur-lg border border-white/10 p-6 rounded-xl">
             <h3 class="font-mono text-xs text-yellow-500 uppercase mb-4 border-b border-white/10 pb-2">Contract Parameters</h3>
             
@@ -5619,13 +5628,13 @@
                 <div class="p-4 bg-white/5 border-t border-white/10">
                     <p class="text-[10px] text-slate-400 uppercase mb-2 text-center">Choose your tactical move:</p>
                     <div class="grid grid-cols-3 gap-2">
-                        <button @click="$data.makeMove('hardball')" class="bg-red-900/30 border border-red-500/50 hover:bg-red-900/50 text-white p-2 rounded text-xs font-bold transition-all">
+                        <button data-amr-run @click="$data.makeMove('hardball')" class="bg-red-900/30 border border-red-500/50 hover:bg-red-900/50 text-white p-2 rounded text-xs font-bold transition-all">
                             Reject & Demand
                         </button>
-                        <button @click="$data.makeMove('partnership')" class="bg-blue-900/30 border border-blue-500/50 hover:bg-blue-900/50 text-white p-2 rounded text-xs font-bold transition-all">
+                        <button data-amr-run @click="$data.makeMove('partnership')" class="bg-blue-900/30 border border-blue-500/50 hover:bg-blue-900/50 text-white p-2 rounded text-xs font-bold transition-all">
                             Propose New Model
                         </button>
-                        <button @click="$data.makeMove('threaten')" class="bg-orange-900/30 border border-orange-500/50 hover:bg-orange-900/50 text-white p-2 rounded text-xs font-bold transition-all">
+                        <button data-amr-run @click="$data.makeMove('threaten')" class="bg-orange-900/30 border border-orange-500/50 hover:bg-orange-900/50 text-white p-2 rounded text-xs font-bold transition-all">
                             Threaten RFP
                         </button>
                     </div>
@@ -6211,7 +6220,7 @@ END-IF."></textarea>
 
         <!-- EXCEL ESCAPE ROOM TAB -->
 <template x-if="visitedTools.has('escaperoom')">
-<div x-show="currentTab === 'escaperoom'" x-data="excelEscapeComponent" x-sim-guide:escaperoom x-cloak class="sim-workspace max-w-4xl mx-auto pb-20" x-sim-stage="outcome ? 'result' : !active ? 'brief' : level">
+<div x-show="currentTab === 'escaperoom'" x-data="excelEscapeComponent" x-sim-guide:escaperoom x-cloak class="sim-workspace max-w-4xl mx-auto pb-20" x-sim-stage="outcome?.status === 'LEADERBOARD_VIEW' ? 'leaderboard' : outcome ? 'result' : !active ? 'brief' : level">
     
     <div class="text-center mb-5 md:mb-8 px-1">
         <h2 class="font-mono text-xl md:text-3xl font-bold text-green-400 mb-2 tracking-widest">
@@ -7435,7 +7444,7 @@ END-IF."></textarea>
 
         <!-- DAILY FEED TAB -->
 <template x-if="visitedTools.has('feed')">
-<div x-show="currentTab === 'feed'" x-data="dailyFeedComponent" x-cloak class="learning-tool study-tool max-w-2xl mx-auto">
+<div x-show="currentTab === 'feed'" x-amr-result="quizState !== 'pending' && quizState" x-data="dailyFeedComponent" x-cloak class="learning-tool study-tool max-w-2xl mx-auto">
     <header class="study-heading"><h2>Daily Insight</h2><p x-text="new Date(day).toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric'})"></p></header>
     <article class="study-lesson">
         <h3 x-text="currentLesson.term"></h3><span class="study-count" x-text="currentLesson.pronounce"></span>
@@ -7446,7 +7455,7 @@ END-IF."></textarea>
     <section class="study-quiz">
         <h3>Quick check</h3><p x-text="currentLesson.quiz.q"></p>
         <div x-show="quizState === 'pending'" x-ref="choices" class="study-answers">
-            <template x-for="(option, index) in currentLesson.quiz.options" :key="option"><button type="button" @click="submitAnswer(index)" x-text="option"></button></template>
+            <template x-for="(option, index) in currentLesson.quiz.options" :key="option"><button type="button" data-amr-run data-amr-choice @click="submitAnswer(index)" x-text="option"></button></template>
         </div>
         <div x-show="quizState !== 'pending'" x-ref="answerFeedback" tabindex="-1" class="study-feedback">
             <h4 x-text="quizState === 'correct' ? 'Correct' : 'Review the answer'"></h4>
@@ -7472,7 +7481,7 @@ END-IF."></textarea>
 <template x-if="visitedTools.has('library')">
 <div x-show="currentTab === 'library'" x-data="libraryManagerComponent" x-cloak class="learning-tool study-tool max-w-4xl mx-auto">
     <header class="study-heading"><h2>Executive Library</h2><p>Build a reading list and track the technology you already know.</p></header>
-    <div class="study-progress">
+    <div data-amr-live class="study-progress">
         <label for="library-completion">Your library progress</label><strong x-text="literacyScore + '%'"></strong>
         <progress id="library-completion" max="100" :value="literacyScore"></progress>
         <p x-text="readBooks.length + ' of ' + books.length + ' books read · ' + knownTools.length + ' of ' + techStack.length + ' tools familiar'"></p>
@@ -7486,7 +7495,7 @@ END-IF."></textarea>
     </label>
     <label class="study-check"><input type="checkbox" x-ref="remainingFilter" x-model="showRemaining"><span x-text="view === 'books' ? 'Only unread books' : 'Only tools to explore'"></span></label>
     <p role="status" class="study-count" x-text="visibleCount + ' ' + (view === 'books' ? (visibleCount === 1 ? 'book' : 'books') : (visibleCount === 1 ? 'tool' : 'tools')) + ' shown'"></p>
-    <div x-show="view === 'books'" class="study-shelves">
+    <div x-show="view === 'books'" data-amr-live :data-amr-ready="String(visibleCount > 0)" class="study-shelves">
         <template x-for="theme in [{id:'agile', name:'Agile strategy'}, {id:'data', name:'Data governance'}, {id:'leadership', name:'Leadership and culture'}]" :key="theme.id">
             <section x-show="booksByTheme(theme.id).length"><h3 x-text="theme.name"></h3>
                 <template x-for="book in booksByTheme(theme.id)" :key="book.id"><article class="study-library-item">
@@ -7496,7 +7505,7 @@ END-IF."></textarea>
             </section>
         </template>
     </div>
-    <div x-show="view === 'stack'" class="study-shelves"><template x-for="group in [{id:'delivery',name:'Delivery'}, {id:'data',name:'Data'}, {id:'collab',name:'Collaboration'}]" :key="group.id">
+    <div x-show="view === 'stack'" data-amr-live :data-amr-ready="String(visibleCount > 0)" class="study-shelves"><template x-for="group in [{id:'delivery',name:'Delivery'}, {id:'data',name:'Data'}, {id:'collab',name:'Collaboration'}]" :key="group.id">
         <section x-show="toolsByStack(group.id).length"><h3 x-text="group.name"></h3>
             <template x-for="resource in toolsByStack(group.id)" :key="resource.id"><article class="study-library-item"><h4 x-text="resource.name"></h4><p class="study-count" x-text="resource.analogy"></p><p x-text="resource.desc"></p>
                 <button type="button" class="study-mark" :aria-label="'Mark as familiar: ' + resource.name" :aria-pressed="knownTools.includes(resource.id)" @click="toggleTool(resource.id, $event.currentTarget)"><span aria-hidden="true" x-text="knownTools.includes(resource.id) ? '✓' : '+'"></span> <span x-text="knownTools.includes(resource.id) ? 'Familiar' : 'Mark as familiar'"></span></button>
@@ -7710,7 +7719,7 @@ END-IF."></textarea>
              class="absolute inset-0 bg-red-500/5 pointer-events-none transition-opacity duration-1000"
              :class="$data.currentCost > 1000 ? 'animate-pulse' : ''"></div>
 
-        <p class="forge-form-note" x-show="!$data.active && !$data.paused" x-text="'A 30-minute meeting at these settings costs $' + ($data.burnRatePerMinute * 30).toLocaleString(undefined, {maximumFractionDigits: 2}) + '.'"></p>
+        <p class="forge-form-note" x-show="!$data.active && !$data.paused" data-amr-live x-text="'A 30-minute meeting at these settings costs $' + ($data.burnRatePerMinute * 30).toLocaleString(undefined, {maximumFractionDigits: 2}) + '.'"></p>
         <!-- Timer -->
         <div class="text-slate-400 font-mono text-xs md:text-sm mb-1.5 md:mb-2" x-text="$data.formatTime()">0:00</div>
 
@@ -7722,7 +7731,7 @@ END-IF."></textarea>
 
         <!-- Burn Rate Subtitle -->
         <div class="text-slate-500 text-xs md:text-sm">
-            Burning <span class="text-slate-300 font-bold">$<span x-text="$data.burnRatePerMinute.toFixed(0)">0</span>/min</span>
+            Burning <span class="text-slate-300 font-bold">$<span data-amr-live x-text="$data.burnRatePerMinute.toFixed(0)">0</span>/min</span>
         </div>
 
         <!-- Dynamic Feedback -->
@@ -7767,7 +7776,7 @@ END-IF."></textarea>
                     Applies cost for interruption recovery.
                 </div>
                 <button :aria-pressed="$data.includeContextTax" aria-label="Apply context switch tax"
-                    :aria-pressed="$data.includeContextTax" @click="$data.includeContextTax = !$data.includeContextTax"
+                    :aria-pressed="$data.includeContextTax" data-amr-choice @click="$data.includeContextTax = !$data.includeContextTax"
                     class="forge-icon-action relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none"
                     :class="$data.includeContextTax ? 'bg-green-500' : 'bg-white/15'">
                     <span class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform"
@@ -7829,7 +7838,7 @@ END-IF."></textarea>
 <!-- ===== RADAR TOOLS — original Phase-0 batch (24 sections start here) ===== -->
 <!-- TOOL: Immune Response Matrix -->
 <template x-if="visitedTools.has('fintechimmune')">
-<section x-show="currentTab === 'fintechimmune'" x-data="fintechImmuneComponent" x-cloak
+<section x-show="currentTab === 'fintechimmune'" x-amr-result="showingResults && result" x-data="fintechImmuneComponent" x-cloak
          class="tool-overlay immune-tool" aria-labelledby="immune-title">
     <div class="immune-inner">
         <header class="immune-intro">
@@ -7837,7 +7846,7 @@ END-IF."></textarea>
             <p>Compare fintech threats against your bank’s capabilities and choose where to build, partner, or monitor.</p>
         </header>
         <div x-show="!showingResults">
-            <form class="immune-card" @submit.prevent="calculate()" novalidate>
+            <form data-amr-run class="immune-card" @submit.prevent="calculate()" novalidate>
                 <header class="immune-heading">
                     <h3 tabindex="-1" x-ref="inputTitle">Competitors</h3>
                     <button type="button" class="immune-secondary" :disabled="competitors.length >= 8" @click="addCompetitor()"
@@ -11267,7 +11276,7 @@ END-IF."></textarea>
 
 <!-- ===== P1.9 — MYSTERY-SHOP TEST (book Ch.1 lines 597-604) ===== -->
 <template x-if="visitedTools.has('mysteryshop')">
-<div x-show="currentTab === 'mysteryshop'" x-data="mysteryShopComponent" x-cloak class="tool-overlay mystery-shop">
+<div x-show="currentTab === 'mysteryshop'" x-amr-result="result" x-data="mysteryShopComponent" x-cloak class="tool-overlay mystery-shop">
     <div class="shop-inner">
         <header class="shop-heading">
             <p>Chapter 1 · Your First Call Monday</p>
@@ -11275,7 +11284,7 @@ END-IF."></textarea>
             <p>Complete the same task in your bank’s app and a rival app. Record what it takes in each, then compare their friction scores.</p>
         </header>
         <div class="shop-workspace">
-            <form class="shop-card shop-form" @submit.prevent="calculate()" @input="clearComparison()">
+            <form data-amr-run class="shop-card shop-form" @submit.prevent="calculate()" @input="clearComparison()">
                 <label class="shop-journey">Customer task
                     <input type="text" required x-model="journeyName" placeholder="e.g. Open a current account">
                 </label>
@@ -11315,7 +11324,7 @@ END-IF."></textarea>
                         <fieldset class="shop-tag-list">
                             <legend x-text="$data[side.key].name || side.label"></legend>
                             <template x-for="tag in commonFrictionTags" :key="tag">
-                                <button type="button" @click="toggleFriction(side.key, tag)" :aria-pressed="$data[side.key].friction.includes(tag).toString()" x-text="tag"></button>
+                                <button type="button" data-amr-choice @click="toggleFriction(side.key, tag)" :aria-pressed="$data[side.key].friction.includes(tag).toString()" x-text="tag"></button>
                             </template>
                         </fieldset>
                     </template>
@@ -11697,7 +11706,7 @@ END-IF."></textarea>
 
 <!-- ===== P2.1 — OMAR 2015 FRICTION SIM (book Prologue lines 30-51) ===== -->
 <template x-if="visitedTools.has('omar2015')">
-<section x-show="currentTab === 'omar2015'" x-data="omar2015Component" x-sim-guide:omar2015 x-cloak class="tool-overlay omar-sim" aria-label="Omar 2015 simulation">
+<section x-show="currentTab === 'omar2015'" x-amr-result="gameOver && outcome" x-data="omar2015Component" x-sim-guide:omar2015 x-cloak class="tool-overlay omar-sim" aria-label="Omar 2015 simulation">
     <div class="omar-workspace">
         <template x-if="!active && !gameOver">
             <div class="omar-card omar-intro">
@@ -11725,7 +11734,7 @@ END-IF."></textarea>
                             <p x-text="currentEvent.desc"></p>
                             <div class="omar-choices">
                                 <template x-for="choice in currentEvent.choices" :key="choice.id">
-                                    <button :data-sim-choice="choice.label" type="button" @click="applyChoice(choice)"><span x-text="choice.label"></span><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+                                    <button :data-sim-choice="choice.label" type="button" data-amr-run @click="applyChoice(choice)"><span x-text="choice.label"></span><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
                                 </template>
                             </div>
                         </div>
@@ -11816,7 +11825,7 @@ END-IF."></textarea>
                             <span x-show="!currentReview?.surfaced">No new red flags</span>
                         </div>
                         <p class="text-slate-200 text-sm mb-4" x-text="currentReview?.reveal?.text"></p>
-                        <button @click="nextQuarter()" class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 px-4 rounded text-sm">Continue to next quarter <i class="fa-solid fa-arrow-right ml-1"></i></button>
+                        <button data-sim-advance @click="nextQuarter()" class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 px-4 rounded text-sm">Continue to next quarter <i class="fa-solid fa-arrow-right ml-1"></i></button>
                     </div>
                 </template>
             </div>
@@ -16364,7 +16373,7 @@ END-IF."></textarea>
                         <!-- Phases -->
                         <div class="bg-white/5 rounded-lg border border-white/10 p-4">
                             <p class="font-mono text-[10px] text-slate-500 uppercase mb-3 font-bold border-b border-white/10 pb-2">Phased Execution Plan</p>
-                            <template x-for="(phase, pi) in result.phases" :key="pi">
+                            <template x-for="(phase, pi) in (result?.phases || [])" :key="pi">
                                 <div class="mb-4 last:mb-0">
                                     <div class="flex items-center justify-between mb-2">
                                         <h4 class="text-sm font-bold text-white"><span x-text="phase.label"></span> <span class="text-slate-500 text-xs" x-text="'(' + phase.weekRange + ')'"></span></h4>
@@ -16380,7 +16389,7 @@ END-IF."></textarea>
                                             <div class="flex items-start gap-1"><span class="text-green-400 mt-0.5">+</span> <span x-text="d" class="text-green-300"></span></div>
                                         </template>
                                     </div>
-                                    <div x-show="pi < result.phases.length - 1" class="border-b border-white/5 mt-3"></div>
+                                    <div x-show="pi + 1 < (result?.phases?.length || 0)" class="border-b border-white/5 mt-3"></div>
                                 </div>
                             </template>
                         </div>
@@ -17142,7 +17151,7 @@ END-IF."></textarea>
                         <!-- Phases -->
                         <div class="bg-white/5 rounded-lg border border-white/10 p-4">
                             <p class="font-mono text-[10px] text-slate-500 uppercase mb-3 font-bold border-b border-white/10 pb-2">Phased Execution</p>
-                            <template x-for="(phase, pi) in result.phases" :key="pi">
+                            <template x-for="(phase, pi) in (result?.phases || [])" :key="pi">
                                 <div class="mb-4 last:mb-0">
                                     <div class="flex items-center justify-between mb-2">
                                         <h4 class="text-sm font-bold text-white" x-text="phase.name"></h4>
@@ -17166,7 +17175,7 @@ END-IF."></textarea>
                                             <div class="flex items-start gap-1"><span class="text-red-400"><i class="fa-solid fa-triangle-exclamation"></i></span> <span x-text="r"></span></div>
                                         </template>
                                     </div>
-                                    <div x-show="pi < result.phases.length - 1" class="border-b border-white/5 mt-3"></div>
+                                    <div x-show="pi + 1 < (result?.phases?.length || 0)" class="border-b border-white/5 mt-3"></div>
                                 </div>
                             </template>
                         </div>
@@ -17923,7 +17932,7 @@ END-IF."></textarea>
 
         <!-- Next round button -->
         <template x-if="round < scenarios.length">
-          <button @click="nextRound()" class="mt-3 px-5 py-2 bg-orange-600 hover:bg-orange-500 text-white rounded-lg transition-all text-sm font-bold">Next Confrontation <i class="fa-solid fa-arrow-right ml-1"></i></button>
+          <button data-sim-advance @click="nextRound()" class="mt-3 px-5 py-2 bg-orange-600 hover:bg-orange-500 text-white rounded-lg transition-all text-sm font-bold">Next Confrontation <i class="fa-solid fa-arrow-right ml-1"></i></button>
         </template>
       </div>
     </template>
@@ -18162,7 +18171,7 @@ END-IF."></textarea>
             </div>
           </template>
         </div>
-        <button @click="nextRound()" class="px-6 py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl transition-all">Next Round <i class="fa-solid fa-arrow-right ml-1"></i></button>
+        <button data-sim-advance @click="nextRound()" class="px-6 py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl transition-all">Next Round <i class="fa-solid fa-arrow-right ml-1"></i></button>
       </div>
     </template>
 
@@ -18387,7 +18396,7 @@ END-IF."></textarea>
         <div x-show="phase === 'result'" class="text-center mt-4">
           <div class="text-3xl mb-2" x-text="fixResult?.correct ? '🔓' : '🔒'"></div>
           <p class="text-sm mb-4" :class="fixResult?.correct ? 'text-green-400' : 'text-red-400'" x-text="fixResult?.correct ? 'Room escaped!' : 'Room remains zombified.'"></p>
-          <button @click="nextRoom()" class="px-5 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-semibold transition">
+          <button data-sim-advance @click="nextRoom()" class="px-5 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-semibold transition">
             <i class="fas fa-arrow-right mr-1"></i>Next Room
           </button>
         </div>
@@ -18516,7 +18525,7 @@ END-IF."></textarea>
         </div>
       </div>
       <div class="text-center">
-        <button @click="nextTurn()" class="px-5 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-sm font-semibold transition">
+        <button data-sim-advance @click="nextTurn()" class="px-5 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-sm font-semibold transition">
           <i class="fas fa-arrow-right mr-1"></i><span x-text="round < 8 ? 'Next Week' : 'See Results'"></span>
         </button>
       </div>
@@ -18670,7 +18679,7 @@ END-IF."></textarea>
         </div>
       </div>
       <div class="text-center">
-        <button @click="nextScenario()" class="px-5 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-sm font-semibold transition">
+        <button data-sim-advance @click="nextScenario()" class="px-5 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-sm font-semibold transition">
           <i class="fas fa-arrow-right mr-1"></i><span x-text="round < scenarios.length ? 'Next Scenario' : 'See Results'"></span>
         </button>
       </div>
@@ -18820,7 +18829,7 @@ END-IF."></textarea>
       </template>
 
       <div class="text-center">
-        <button @click="nextQuarter()" class="px-5 py-2 bg-orange-600 hover:bg-orange-500 text-white rounded-lg text-sm font-semibold transition">
+        <button data-sim-advance @click="nextQuarter()" class="px-5 py-2 bg-orange-600 hover:bg-orange-500 text-white rounded-lg text-sm font-semibold transition">
           <i class="fas fa-arrow-right mr-1"></i><span x-text="quarter < totalQuarters - 1 ? 'Next Quarter' : 'See Final Results'"></span>
         </button>
       </div>
@@ -19471,7 +19480,7 @@ END-IF."></textarea>
                 <p x-show="selectedQuestion?.highTrustBonus && metrics.trust > 60" class="text-green-400/80 text-sm leading-relaxed mt-3 border-t border-white/10 pt-3" x-text="selectedQuestion?.highTrustBonus"></p>
             </div>
 
-            <button @click="nextDepartment()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-lg transition-all">
+            <button data-sim-advance @click="nextDepartment()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-lg transition-all">
                 <span x-text="round < departments.length - 1 ? 'NEXT DEPARTMENT' : 'FINISH WALK'"></span>
                 <i class="fa-solid fa-arrow-right ml-2"></i>
             </button>
@@ -19638,7 +19647,7 @@ END-IF."></textarea>
 
         <!-- Next Round Button -->
         <div x-show="strategyRevealed && !canSecondAttempt()">
-            <button @click="nextRound()" class="w-full bg-orange-600 hover:bg-orange-500 text-white font-bold py-3 rounded-lg transition-all">
+            <button data-sim-advance @click="nextRound()" class="w-full bg-orange-600 hover:bg-orange-500 text-white font-bold py-3 rounded-lg transition-all">
                 <span x-text="round < maxRounds - 1 ? 'NEXT ARCHETYPE' : 'SEE RESULTS'"></span>
                 <i class="fa-solid fa-arrow-right ml-2"></i>
             </button>
@@ -20188,7 +20197,7 @@ END-IF."></textarea>
 </template>
 
             <template x-if="visitedTools.has('stats')">
-            <div x-show="currentTab === 'stats'" x-cloak class="radar-tool max-w-6xl mx-auto pb-20"
+            <div x-show="currentTab === 'stats'" x-amr-result="$store.visitorStats.refreshCount" x-cloak class="radar-tool max-w-6xl mx-auto pb-20"
                  x-init="$store.visitorStats.fetchDashboard()">
 
                 <!-- Header -->
@@ -20201,7 +20210,7 @@ END-IF."></textarea>
                             <h2 class="text-white text-base md:text-xl font-bold">Visitor Analytics</h2>
                             <p class="text-slate-400 text-[10px] md:text-xs font-mono">Real-time platform intelligence</p>
                         </div>
-                        <button aria-label="Refresh visitor statistics" @click="$store.visitorStats.refreshDashboard()"
+                        <button aria-label="Refresh visitor statistics" data-amr-run @click="$store.visitorStats.refreshDashboard()"
                                 class="ml-auto w-8 h-8 md:w-9 md:h-9 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center text-slate-400 hover:text-white transition-all shrink-0"
                                 :aria-busy="$store.visitorStats.dashboardLoading">
                             <i class="fa-solid fa-arrows-rotate text-xs md:text-sm" :class="{ 'animate-spin': $store.visitorStats.dashboardLoading }"></i>
@@ -20266,7 +20275,7 @@ END-IF."></textarea>
                                     </template>
                                 </select>
                             </label>
-                            <output aria-live="polite" x-text="($store.visitorStats.dailyTrend[selectedDay]?.visitors || 0) + ' visitors · ' + ($store.visitorStats.dailyTrend[selectedDay]?.tool_uses || 0) + ' tool uses'"></output>
+                            <output data-amr-live aria-live="polite" x-text="($store.visitorStats.dailyTrend[selectedDay]?.visitors || 0) + ' visitors · ' + ($store.visitorStats.dailyTrend[selectedDay]?.tool_uses || 0) + ' tool uses'"></output>
                         </div>
                         <div class="flex items-end gap-[2px] h-24 md:h-32">
                             <template x-for="(day, i) in $store.visitorStats.dailyTrend" :key="i">
@@ -20318,7 +20327,7 @@ END-IF."></textarea>
                             <label>Hour
                                 <select aria-label="Hour" x-model.number="hour"><template x-for="h in 24" :key="h"><option :value="h - 1" x-text="$store.visitorStats.formatHour(h - 1)"></option></template></select>
                             </label>
-                            <output aria-live="polite" x-text="($store.visitorStats.hourlyDist.find(d => d.hour == hour)?.event_count || 0) + ' events'"></output>
+                            <output data-amr-live aria-live="polite" x-text="($store.visitorStats.hourlyDist.find(d => d.hour == hour)?.event_count || 0) + ' events'"></output>
                         </div>
                             <div class="grid grid-cols-6 gap-1.5">
                                 <template x-for="h in 24" :key="h">
@@ -22943,7 +22952,7 @@ END-IF."></textarea>
                         <label class="text-[10px] uppercase tracking-wider text-slate-500 font-mono">Criticality</label>
                         <div class="grid grid-cols-3 gap-2 mt-1">
                             <template x-for="o in criticalityOpts" :key="o.id">
-                                <button @click="config.criticality = o.id" type="button"
+                                <button data-amr-single-choice :aria-pressed="config.criticality === o.id" @click="config.criticality = o.id" type="button"
                                         :class="config.criticality === o.id ? 'bg-red-500/30 border-red-500/60 text-white' : 'bg-white/5 border-white/10 text-slate-400'"
                                         class="px-2 py-2 rounded border text-xs font-mono uppercase">
                                     <span x-text="o.label"></span>
@@ -22989,7 +22998,7 @@ END-IF."></textarea>
                     <div class="font-mono text-[10px] text-slate-500 uppercase mb-3 font-bold border-b border-white/10 pb-2">Fallback strategy</div>
                     <div class="space-y-2">
                         <template x-for="o in fallbackOpts" :key="o.id">
-                            <button @click="config.fallbackType = o.id" type="button"
+                            <button data-amr-single-choice :aria-pressed="config.fallbackType === o.id" @click="config.fallbackType = o.id" type="button"
                                     :class="config.fallbackType === o.id ? 'bg-red-500/15 border-red-500/40' : 'bg-white/5 border-white/10 hover:bg-white/10'"
                                     class="w-full text-left px-3 py-2 rounded-lg border transition-all">
                                 <div class="text-sm font-bold text-white" x-text="o.label"></div>
@@ -24576,8 +24585,26 @@ END-IF."></textarea>
 
     
    <!-- Amr, the illustrated book companion -->
-   <script src="js/mascot/amr-art.js?v=1" defer></script>
-   <script src="js/mascot/mascot-loader.js?v=amr-1" defer></script>
+   <script src="js/mascot/amr-tool-activity.js?v=1" defer></script>
+   <aside id="amr-page-companion" aria-label="Amr, your on-page companion" hidden>
+       <button class="amr-page-figure" type="button" aria-label="Interact with Amr" aria-expanded="false"
+               aria-controls="amr-quick-actions" aria-describedby="amr-movement-help">
+           <span class="amr-page-sprite" aria-hidden="true"></span>
+           <span class="amr-page-fallback" aria-hidden="true">A</span>
+       </button>
+       <span class="sr-only" id="amr-movement-help">Tap to wave. Drag or use the arrow keys to move Amr.</span>
+       <span class="amr-page-note" aria-hidden="true" hidden></span>
+       <div id="amr-quick-actions" hidden>
+           <strong>Amr</strong><p class="amr-page-caption">Your book companion</p>
+           <button type="button" data-amr-ask aria-haspopup="dialog">Ask Amr</button>
+           <button type="button" data-amr-tilt hidden aria-pressed="false"><span data-tilt-label>Enable tilt</span></button>
+           <button type="button" data-amr-hide>Hide Amr</button>
+       </div>
+   </aside>
+   <script src="js/mascot/amr-art.js?v=toolkit-2" defer></script>
+   <script src="js/mascot/mascot-loader.js?v=toolkit-2" defer></script>
+   <script src="js/mascot/amr-page.js?v=1" defer></script>
+   <script src="js/mascot/amr-motion.js?v=1" defer></script>
    <script src="js/mascot/amr-character.js?v=1" defer></script>
 
    <!-- A11y: Font Awesome glyphs are decorative; hide them from the accessibility

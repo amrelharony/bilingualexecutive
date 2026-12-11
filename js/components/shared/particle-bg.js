@@ -13,8 +13,7 @@
                   same attraction applies to the touch point. On
                   touch-end the cursor "lingers" for 600 ms and
                   fades out so the effect doesn't snap to nothing.
-                  deviceorientation is also wired so tilting the
-                  phone produces a faint ambient drift.
+                  Readers who enable phone tilt also see a faint ambient drift.
 
    Theme-aware colors:
      The canvas reads `--ambient-particle-rgb` from :root every
@@ -224,12 +223,10 @@
 
         // ── Ambient tilt (mobile only) ──────────────────────────────
         const tilt = { gx: 0, gy: 0 };
-        if (_hasTouch && 'DeviceOrientationEvent' in window) {
-            window.addEventListener('deviceorientation', (e) => {
-                if (typeof e.gamma !== 'number' || typeof e.beta !== 'number') return;
-                // Normalize to small drift contribution
-                tilt.gx = Math.max(-1, Math.min(1, e.gamma / 45)) * 0.015;
-                tilt.gy = Math.max(-1, Math.min(1, e.beta  / 45)) * 0.015;
+        if (_hasTouch) {
+            window.addEventListener('app-tilt-sample', ({ detail }) => {
+                tilt.gx = Math.max(-1, Math.min(1, detail.roll * 2)) * 0.015;
+                tilt.gy = Math.max(-1, Math.min(1, detail.pitch * 120 / 45)) * 0.015;
             }, { passive: true });
         }
 

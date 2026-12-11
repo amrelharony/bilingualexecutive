@@ -90,6 +90,7 @@ document.addEventListener('alpine:init', () => {
         browserBreakdown: [],
         dashboardLoaded: false,
         dashboardLoading: false,
+        refreshCount: 0,
 
         TOOL_LABELS,
 
@@ -190,9 +191,12 @@ document.addEventListener('alpine:init', () => {
         },
 
         async refreshDashboard() {
+            if (this.dashboardLoading) return;
+            const sections = ['summary', 'toolPopularity', 'dailyTrend', 'hourlyDist', 'deviceBreakdown', 'browserBreakdown'];
+            const before = sections.map(key => this[key]);
             this.dashboardLoaded = false;
-            this.dashboardLoading = false;
             await this.fetchDashboard();
+            if (sections.some((key, i) => this[key] !== before[i])) this.refreshCount++;
         },
 
         async _fetchSummary() {

@@ -9,14 +9,15 @@ document.addEventListener('alpine:init', () => {
         result: null,
         loading: false,
         chartInstance: null,
+        calculationTimer: null,
 
         calculate() {
             Alpine.store('gamification').trackToolUse('turnaround', 'forge');
             Alpine.store('gamification').trackCalculation('Turnaround Planner');
             if (!this.inputs.painPoint) return _toast('Describe the pain point.', 'warning');
+            this.clearReport();
             this.loading = true;
-            this.result = null;
-            setTimeout(() => { this.runMath(); this.loading = false; }, 600);
+            this.calculationTimer = setTimeout(() => { this.runMath(); this.loading = false; }, 600);
         },
 
         runMath() {
@@ -163,8 +164,8 @@ document.addEventListener('alpine:init', () => {
             if (!this.result || typeof window.ChartHelpers === 'undefined') return;
             this.$nextTick(() => {
                 const el = this.$refs.turnaroundChart;
-                if (!el) return;
-                if (this.chartInstance) this.chartInstance.destroy();
+                if (!el || !this.result) return;
+                Alpine.raw(this.chartInstance)?.destroy();
                 const phases = this.result.phases;
                 this.chartInstance = window.ChartHelpers.bar(el, {
                     labels: phases.map(p => p.name.split(':')[0].replace('Phase ', 'P')),
@@ -245,10 +246,19 @@ TONE: Urgent but methodical. Think military mission briefing meets management co
             }
         },
 
-        reset() {
-            this.inputs = { painPoint: '', budget: 500000, teamSize: 10, execSupport: 3 };
+        clearReport() {
+            clearTimeout(this.calculationTimer);
+            this.calculationTimer = null;
+            this.loading = false;
+            // Chart.js keys its animation queue by the original instance.
+            Alpine.raw(this.chartInstance)?.destroy();
+            this.chartInstance = null;
             this.result = null;
-            if (this.chartInstance) { this.chartInstance.destroy(); this.chartInstance = null; }
+        },
+
+        reset() {
+            this.clearReport();
+            this.inputs = { painPoint: '', budget: 500000, teamSize: 10, execSupport: 3 };
         }
     }));
 });

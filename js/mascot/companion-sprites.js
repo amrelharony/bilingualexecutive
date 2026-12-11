@@ -67,7 +67,9 @@
     const reactions = {
         wave: 'Hello from Amr!',
         reading: 'Reading along with you.',
-        cheer: 'A milestone worth celebrating!'
+        cheer: 'A milestone worth celebrating!',
+        'tool-input': 'Amr is following your inputs.',
+        'tool-result': 'Your result is ready to review.'
     };
 
     function cairoNight() {
@@ -105,9 +107,11 @@
         if (toolkit.viewMode !== 'tools') return null;
         const family = Object.hasOwn(families, toolkit.currentGroup) ? toolkit.currentGroup : 'forge';
         if (toolkit.currentTab === 'dashboard') return [family, families[family]];
-        const pose = toolPoses.get(toolkit.currentTab) || family;
+        const subject = toolPoses.get(toolkit.currentTab) || family;
+        const toolFrame = 'tool-' + toolkit.currentTab;
+        const pose = window.AmrArt?.has(toolFrame) ? toolFrame : subject;
         const label = toolkit.currentTool?.label || window.TAB_LABELS?.[toolkit.currentTab];
-        return [pose, label ? label + ' · ' + tips[pose] : tips[pose]];
+        return [pose, label ? label + ' · ' + tips[subject] : tips[subject]];
     }
 
     function mount({ launcher, avatar, panelAvatar, caption }) {
@@ -159,9 +163,11 @@
 
         function react(pose, message = reactions[pose]) {
             if (!Object.hasOwn(reactions, pose) || document.hidden || thinking) return;
+            if (pose === 'cheer' && transient?.[0] === 'tool-result') return;
+            const replay = !pose.startsWith('tool-') || transient?.[0] !== pose;
             transient = [pose, message];
             clearTimeout(timer);
-            render(true);
+            render(replay);
             timer = setTimeout(() => { transient = null; render(); }, 2200);
         }
 
@@ -210,6 +216,14 @@
         listen(document, 'alpine:initialized', observeApp);
         refreshCalendar();
         observeApp();
+        const stopToolActivity = window.AmrToolActivity?.subscribe(pose => {
+            if (pose) react(pose);
+            else if (transient?.[0].startsWith('tool-')) {
+                clearTimeout(timer);
+                transient = null;
+                render();
+            }
+        });
 
         return {
             react,
@@ -220,6 +234,7 @@
                 render();
             },
             destroy() {
+                stopToolActivity?.();
                 sprites.forEach(sprite => window.AmrArt?.cancel(sprite));
                 events.abort();
                 clearTimeout(timer);

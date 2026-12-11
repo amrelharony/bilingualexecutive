@@ -1,0 +1,183 @@
+/* Tool activity is ephemeral. Only the current workspace and the kind of action are retained. */
+(() => {
+    'use strict';
+    const shell = document.querySelector('.app-shell');
+    if (!shell) return;
+    const excluded = 'nav,[role=tablist],.forge-field-guide,.forge-view-switch,.radar-page-picker,.radar-page-moves,.study-segments,[data-forge-display-unit]';
+    const fields = 'textarea,select,input:not([type=button],[type=submit],[type=reset],[type=hidden],[type=password],[type=file])';
+    const choices = '[data-amr-choice],[data-sim-choice],[data-sim-option],[role=radio],button[aria-pressed],[role=button][aria-pressed]';
+    let intent;
+    let observer;
+    let observeTimer;
+    let resultTimer;
+    let latest;
+    let receiver;
+    let observingRoute = false;
+    let lastInput;
+
+    function route() {
+        if (!window.Alpine || !shell._x_dataStack) return '';
+        const app = Alpine.$data(shell);
+        return !app.showLanding && !app.vipTerminal?.active && app.viewMode === 'tools' && app.currentTab !== 'dashboard'
+            ? app.currentTab : '';
+    }
+    function workspace(target) {
+        if (!target?.closest || document.hidden || target.closest('[inert]')) return null;
+        const id = route();
+        if (!id) return null;
+        const panel = target.closest('[x-show="currentTab === \'' + CSS.escape(id) + '\'"]');
+        return panel?.getClientRects().length ? panel : null;
+    }
+    function stopObserving() {
+        clearTimeout(observeTimer);
+        observer?.disconnect();
+        observer = null;
+    }
+    function reset() {
+        clearTimeout(resultTimer);
+        stopObserving();
+        intent = latest = lastInput = null;
+    }
+    function watchRoute() {
+        if (observingRoute || !shell._x_dataStack || !window.Alpine?.effect) return;
+        observingRoute = true;
+        let previous;
+        Alpine.effect(() => {
+            const id = route();
+            if (id !== previous) { reset(); previous = id; }
+        });
+    }
+    function validIntent(action) {
+        return action && intent === action && action.id === route() && workspace(action.panel) === action.panel
+            && !document.querySelector('.mascot-panel[open]');
+    }
+    function publish(action, kind) {
+        if (!validIntent(action)) return;
+        latest = { action, kind, time: Date.now() };
+        if (receiver) receiver(kind);
+        else window.dispatchEvent(new Event('amr-activity-wake'));
+    }
+    function clearFeedback() {
+        latest = null;
+        receiver?.(null);
+    }
+    function remember(panel) {
+        const id = route();
+        const lastEdit = intent?.panel === panel && intent.id === id ? intent.lastEdit : 0;
+        clearTimeout(resultTimer);
+        stopObserving();
+        intent = { panel, id, lastEdit, time: Date.now(), completed: false };
+        return intent;
+    }
+    function validFields(panel) {
+        return !Array.from(panel.querySelectorAll('input:invalid,textarea:invalid,select:invalid,[aria-invalid=true]'))
+            .some(field => field.getClientRects().length);
+    }
+    function result(action, ready = () => true) {
+        if (!validIntent(action) || action.completed || !validFields(action.panel)) return;
+        clearTimeout(resultTimer);
+        const delay = Math.max(0, 700 - (Date.now() - action.lastEdit));
+        resultTimer = setTimeout(() => {
+            if (!validIntent(action) || !validFields(action.panel) || !ready()) return;
+            action.completed = true;
+            stopObserving();
+            publish(action, 'tool-result');
+        }, delay);
+    }
+    function watchLive(action) {
+        stopObserving();
+        const panel = action.panel;
+        const outputs = [...panel.querySelectorAll('[data-amr-live]')];
+        const grid = panel.querySelector('[x-forge-sections]');
+        if (grid && !grid.querySelector('[data-forge-run]')) {
+            const report = grid.querySelector('.forge-results');
+            if (report) outputs.push(report);
+        }
+        if (!outputs.length) return;
+        observer = new MutationObserver(records => {
+            // A changed bound output is evidence of a completed live update. Navigation,
+            // timestamps, focus and the mere existence of an old report are not signals.
+            for (const record of records) {
+                const target = record.target.nodeType === Node.ELEMENT_NODE ? record.target : record.target.parentElement;
+                const output = outputs.find(el => el.contains(target));
+                if (!output || target.closest('.forge-field-guide,.forge-review-changes,[role=alert]')) continue;
+                if (output.matches('.forge-results') && !target.closest('[x-text],output,pre')) continue;
+                const ready = () => !output.closest('[aria-busy=true],[data-amr-ready=false]') &&
+                    (output.matches('.forge-results') ? grid.classList.contains('forge-has-results') :
+                        output.getClientRects().length > 0);
+                if (!ready()) continue;
+                action.liveReady = ready;
+                result(action, ready);
+                break;
+            }
+        });
+        outputs.forEach(output => observer.observe(output, { childList: true, subtree: true, characterData: true }));
+        observeTimer = setTimeout(stopObserving, 3500);
+    }
+    function edit(target, panel) {
+        // Several letters can refine the same search without replacing its final matching row.
+        const prior = intent;
+        const carry = prior?.editTarget === target && !prior.completed && Date.now() - prior.lastEdit < 700
+            ? prior.liveReady : null;
+        const action = remember(panel);
+        clearTimeout(resultTimer);
+        if (target.validity && !target.validity.valid) { clearFeedback(); return; }
+        action.lastEdit = action.time;
+        action.editTarget = target;
+        action.liveReady = carry;
+        publish(action, 'tool-input');
+        watchLive(action);
+        if (carry) result(action, carry);
+    }
+    function fieldEdit(event) {
+        const target = event.target;
+        if (!target.matches?.(fields) || target.disabled || target.readOnly || target.closest(excluded)) return;
+        if (event.type === 'change' && target === lastInput) { lastInput = null; return; }
+        const panel = workspace(target);
+        if (panel) {
+            edit(target, panel);
+            lastInput = event.type === 'input' ? target : null;
+        }
+    }
+    // Capture before Alpine updates its bound outputs. The typed value is never read.
+    document.addEventListener('input', fieldEdit, true);
+    document.addEventListener('change', fieldEdit, true);
+    document.addEventListener('click', event => {
+        const control = event.target.closest?.('button,[role=radio],[role=button],input[type=submit],summary,[data-amr-choice]');
+        if (!control || control.matches(':disabled,[aria-disabled=true],[data-amr-single-choice][aria-pressed=true],[role=radio][aria-checked=true]') || control.closest(excluded)) return;
+        const panel = workspace(control);
+        if (!panel) return;
+        if (control.matches('[data-forge-run],[data-radar-run],[type=submit]') && !validFields(panel)) {
+            remember(panel);
+            clearFeedback();
+        } else if (control.matches(choices)) edit(control, panel);
+        else remember(panel);
+    }, true);
+    document.addEventListener('submit', event => {
+        const panel = workspace(event.target);
+        if (panel && !event.defaultPrevented) remember(panel);
+    }, true);
+    document.addEventListener('amr-tool-input', event => {
+        const panel = workspace(event.target);
+        if (panel) edit(event.target, panel);
+    });
+    document.addEventListener('amr-tool-result', event => {
+        const panel = workspace(event.target);
+        if (panel && intent?.panel === panel) result(intent);
+    });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); });
+    document.addEventListener('alpine:initialized', watchRoute);
+    watchRoute();
+    window.AmrToolActivity = {
+        resultFor(target) {
+            const panel = workspace(target);
+            const action = panel && intent?.panel === panel ? intent : null;
+            return () => result(action);
+        },
+        subscribe(handler) {
+            receiver = handler;
+            if (latest && Date.now() - latest.time < 2500 && validIntent(latest.action)) handler(latest.kind);
+            return () => { if (receiver === handler) receiver = null; };
+        }
+    };
+})();

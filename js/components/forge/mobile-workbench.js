@@ -185,7 +185,7 @@ document.addEventListener('alpine:init', () => {
                 event.stopImmediatePropagation();
                 return;
             }
-            pending = phone.matches;
+            pending = window.captureBookToolResult(tool);
         }
 
         refresh.addEventListener('click', () => {
@@ -211,6 +211,7 @@ document.addEventListener('alpine:init', () => {
             }
             stale.hidden = true;
             if (pending) {
+                pending();
                 pending = false;
                 if (phone.matches && grid.getClientRects().length) select(1, true);
             }

@@ -155,7 +155,7 @@ document.addEventListener('alpine:init', () => {
                 invalid.reportValidity();
                 return;
             }
-            requested = phone.matches;
+            requested = window.captureBookToolResult(tool);
         };
         run.addEventListener('click', onRun, true);
 
@@ -164,6 +164,7 @@ document.addEventListener('alpine:init', () => {
             toolbar.hidden = !result;
             changed.hidden = true;
             if (!result || !requested) return;
+            if (!result.error) requested();
             requested = false;
             Alpine.nextTick(() => {
                 if (phone.matches && panel.getClientRects().length &&

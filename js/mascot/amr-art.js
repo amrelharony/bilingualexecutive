@@ -1,4 +1,4 @@
-/* Every atlas uses four columns of uncropped, 3:4 full-body cells. */
+/* Every frame uses a 3:4 full-body cell. Sheets load when their first pose is shown. */
 (() => {
     'use strict';
     const atlases = {
@@ -11,13 +11,104 @@
     const frames = new Map();
     const images = new Map();
     const pending = new WeakMap();
-    for (const [atlas, names] of Object.entries(atlases)) {
-        const rows = names.length / 4;
+    function register(atlas, names, cols = 4) {
+        const rows = names.length / cols;
         const url = new URL('assets/companion/amr-' + atlas + '.webp?v=1', document.baseURI).href;
         names.forEach((frame, index) => frames.set(frame, { frame, atlas, url,
-            size: '400% ' + rows * 100 + '%',
-            position: (index % 4) * 100 / 3 + '% ' + Math.floor(index / 4) * 100 / (rows - 1) + '%' }));
+            size: cols * 100 + '% ' + rows * 100 + '%',
+            position: (index % cols) * 100 / (cols - 1) + '% ' + Math.floor(index / cols) * 100 / (rows - 1) + '%' }));
     }
+    Object.entries(atlases).forEach(([atlas, names]) => register(atlas, names));
+
+    // Each original illustration below belongs to exactly one catalog tool.
+    const existingToolFrames = {
+        'compdef': 'security',
+        'dataswamp': 'data',
+        'translator': 'translator',
+        'board': 'board',
+        'mysteryshop': 'mysteryshop',
+        'excel': 'spreadsheet',
+        'squad': 'team',
+        'ticker': 'meeting',
+        'roadmap12': 'planning',
+        'lighthouse': 'lighthouse',
+        'roi': 'roi',
+        'omar2015': 'branch',
+        'national-rails': 'payments',
+        'andoncord': 'incident',
+        'roleplay': 'negotiation'
+    };
+    Object.entries(existingToolFrames).forEach(([id, original]) => frames.set('tool-' + id, frames.get(original)));
+    const toolSheets = [
+        [
+            'fintechimmune', 'expgap', 'marginrisk', 'dumbpipe',
+            'batchgauge', 'singleview', 'silodensity', 'excelfragility',
+            'esgchain', 'cultural-debt', 'hippo', 'watermelonscan'
+        ],
+        [
+            'blameidx', 'labaudit', 'culture', 'psysafety',
+            'empiricism', 'dodaudit', 'zombiescrum', 'waterscrumfall',
+            'featurefactory', 'govgap', 'govquadrant', 'shadowrisk'
+        ],
+        [
+            'cloudbillshock', 'shadow', 'datagov', 'p2pready',
+            'maturity', 'zombieproj', 'assessment', 'dt_tracker',
+            'adaptation', 'bilingual-compass', 'talent-radar', 'tshape'
+        ],
+        [
+            'talent', 'boardroom', 'resisttype', 'stratcompass',
+            'agenticready', 'factsaudit', 'factspentest', 'ailockin',
+            'invismap', 'superapp', 'embedthreat', 'detector'
+        ],
+        [
+            'readiness', 'boardtriage', 'repairkit', 'sprintcheck',
+            'cognitive', 'stats', 'feed', 'glossary',
+            'library', 'unbundle', 'fintechplan', 'hiddenspread'
+        ],
+        [
+            'dumbpipecost', 'piicarry', 'excelfactory', 'legacy',
+            'geology', 'greenlight', 'safetyplan', 'agilecompliance',
+            'bioniceconomics', 'aivelocity', 'velvalue', 'guardrails'
+        ],
+        [
+            'canvas', 'dpcanvas', 'datacontract', 'datamesh',
+            'lineage', 'dataslo', 'capex', 'vsfunding',
+            'vsm', 'ias38', 'twoinbox', 'vendor'
+        ],
+        [
+            'vendorpyramid', 'vested', 'goldilocks', 'bubblekit',
+            'shields', 'charter', 'flow', 'franchise',
+            'scaleroadmap', 'turnaround', 'adr', 'kpi'
+        ],
+        [
+            'repair', 'skillmatrix', 'reskill', 'jargonbuilder',
+            'claylayer', 'nbc', 'eagles', 'mmr',
+            'storyboard', 'reversementor', 'memo', 'policyencoder'
+        ],
+        [
+            'threelevelai', 'aikillswitch', 'adaptflywheel', 'flywheel',
+            'threephaseroadmap', 'three-r', 'phygital', 'onyx',
+            'fintechattack', 'conway', 'escaperoom', 'silobreaker'
+        ],
+        [
+            'strangler', 'swampescape', 'workingsoftware', 'clapforred',
+            'redscreen', 'bingo', 'zombieroom', 'auditgame',
+            'regsim', 'risksim', 'govtightrope', 'hirefire'
+        ],
+        [
+            'bubblesim', 'lighthousescale', 'lighthouseconsole', 'gemba',
+            'hipposim', 'resistneg', 'bilingual90day', 'whatif',
+            'meridianday1', 'instantloanmvp', 'simulator', 'future'
+        ],
+        [
+            'aria', 'selfdrive', 'bionicbank', 'superbuilder',
+            'tool-input', 'tool-result'
+        ]
+    ];
+    toolSheets.forEach((ids, index) => {
+        const names = ids.map(id => id === 'tool-input' || id === 'tool-result' ? id : 'tool-' + id);
+        register('kit-' + String(index + 1).padStart(2, '0'), names, ids.length === 6 ? 3 : 4);
+    });
     frames.set('thinking', frames.get('reading'));
     frames.set('cheer', frames.get('celebrate'));
 

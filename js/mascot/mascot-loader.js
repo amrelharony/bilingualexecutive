@@ -5,7 +5,7 @@
   window.__mascotLoaderStarted = true;
 
   let pending;
-  const enhancements = ['sono-engine.js?v=quiet-1', 'companion-sprites.js?v=amr-1'];
+  const enhancements = ['sono-engine.js?v=quiet-1', 'companion-sprites.js?v=toolkit-2'];
   const loaded = new Set();
   function loadScript(file) {
     if (loaded.has(file)) return Promise.resolve();
@@ -28,6 +28,7 @@
   }
 
   window.openAmr = trigger => loadMascot().then(() => window.bookMascot?.open(trigger)).catch(error => console.warn('[Amr]', error));
+  window.addEventListener('amr-activity-wake', () => loadMascot().catch(error => console.warn('[Amr]', error)));
   function entered() {
     const shell = document.querySelector('.app-shell');
     if (shell?._x_dataStack) return window.Alpine.$data(shell).showLanding === false;

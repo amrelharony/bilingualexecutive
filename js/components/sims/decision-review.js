@@ -157,6 +157,9 @@
                     if (id === 'omar2015') pending.detail = state.history.at(-1)?.msg;
                     if (pending.detail) line.append(el('small', '', pending.detail));
                     history.prepend(line);
+                    if (changes.length && !firstVisible('.sim-outcome,.omar-card:has(.omar-benchmark)')) {
+                        pending.completed();
+                    }
                     pending = null;
                 }
                 const available = choices();
@@ -241,7 +244,7 @@
                     } else if (id === 'bionicbank') {
                         detail = state.processes.map(process => process.name + ' ' + process.aiPercent + '% AI').join(' · ');
                     }
-                    pending = { title, detail, before: initialAllocation || read() };
+                    pending = { title, detail, before: initialAllocation || read(), completed: window.captureBookToolResult(panel) };
                 }
                 schedule();
             }

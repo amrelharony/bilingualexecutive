@@ -10,6 +10,7 @@ document.addEventListener('alpine:init', () => {
         result: null,
         loading: false,
         chartInstance: null,
+        calculationTimer: null,
 
         complexityOptions: [
             { value: 'low', label: 'Low -- clear requirements, known tech', riskBase: 1.0 },
@@ -102,10 +103,10 @@ document.addEventListener('alpine:init', () => {
 
             if (!this.inputs.goal) return _toast('Please define your goal.', 'warning');
 
+            this.clearReport();
             this.loading = true;
-            this.result = null;
 
-            setTimeout(() => {
+            this.calculationTimer = setTimeout(() => {
                 this.runMath();
                 this.loading = false;
             }, 600);
@@ -256,8 +257,8 @@ document.addEventListener('alpine:init', () => {
 
             this.$nextTick(() => {
                 const canvas = document.getElementById('roadmap12-chart');
-                if (canvas) {
-                    if (this.chartInstance) this.chartInstance.destroy();
+                if (canvas && this.result) {
+                    Alpine.raw(this.chartInstance)?.destroy();
                     this.chartInstance = window.ChartHelpers.bar(canvas, timelineData, 'Phase Capacity: Raw vs Risk-Adjusted');
                 }
             });
@@ -324,10 +325,19 @@ TONE: Tactical, realistic, zero fluff. Think McKinsey execution plan meets milit
             }
         },
 
-        reset() {
-            this.inputs = { goal: '', teamSize: 5, hoursPerWeek: 40, constraints: '', complexityLevel: 'medium' };
+        clearReport() {
+            clearTimeout(this.calculationTimer);
+            this.calculationTimer = null;
+            this.loading = false;
+            // Chart.js keys its animation queue by the original instance.
+            Alpine.raw(this.chartInstance)?.destroy();
+            this.chartInstance = null;
             this.result = null;
-            if (this.chartInstance) { this.chartInstance.destroy(); this.chartInstance = null; }
+        },
+
+        reset() {
+            this.clearReport();
+            this.inputs = { goal: '', teamSize: 5, hoursPerWeek: 40, constraints: '', complexityLevel: 'medium' };
         }
     }));
 });
