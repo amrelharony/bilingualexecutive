@@ -77,6 +77,10 @@
     };
     for (const [id, descriptor] of Object.entries(results)) {
         readers[id] = panel => summarize(scope(panel)?.result, ...descriptor);
+        // Keep comparisons on the same model field and scale as the displayed diagnostic.
+        readers[id].comparisonMetric = state => ({
+            value:at(state.result, descriptor[2]), display:descriptor[3]
+        });
     }
 
     Object.assign(readers, {

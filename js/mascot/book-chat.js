@@ -279,11 +279,12 @@
     if (onDone) onDone(html, result, { source: 'kb' });
   }
 
-  async function streamServerLLM(question, onChunk, onDone, onError, readingContext) {
+  async function streamServerLLM(question, onChunk, onDone, onError, readingContext, taskHistory) {
     var kbResult = matchQuery(question);
+    var turns = taskHistory || _chatHistory;
     var body = {
       message: question.slice(0, 500),
-      history: _chatHistory.slice(-MAX_HISTORY),
+      history: turns.slice(-MAX_HISTORY),
       context: [readingContext, _buildContext(kbResult)].filter(Boolean).join('\n\n')
     };
 
@@ -341,10 +342,10 @@
 
       if (!fullText.trim()) { if (onError) onError(new Error('empty_response')); return; }
 
-      _chatHistory.push({ role: 'user', content: question });
-      _chatHistory.push({ role: 'assistant', content: fullText });
-      if (_chatHistory.length > MAX_HISTORY * 2) _chatHistory = _chatHistory.slice(-MAX_HISTORY * 2);
-      _saveHistory();
+      turns.push({ role: 'user', content: question }, { role: 'assistant', content: fullText });
+      if (turns.length > MAX_HISTORY * 2) turns.splice(0, turns.length - MAX_HISTORY * 2);
+      // Result discussions belong to the current task and visit. General book conversations retain their history.
+      if (!taskHistory) _saveHistory();
 
       _serverAvailable = true;
       if (onDone) onDone(fullText, kbResult, { tokenCount: tokenCount, tokPerSec: tokPerSec, model: 'OpenClaw', source: 'server' });
@@ -372,13 +373,13 @@
     clearHistory: _clearHistory,
 
     // Primary: server streaming (OpenClaw) → fallback: local KB
-    streamChat: async function (question, onChunk, onDone, onError, readingContext) {
+    streamChat: async function (question, onChunk, onDone, onError, readingContext, taskHistory) {
       if (_serverAvailable) {
         await streamServerLLM(question, onChunk, onDone, function (err) {
           if (err && err.message === 'rate_limited') { if (onError) onError(err); return; }
           // Any other server failure → silently fall back to the KB
           _kbFallback(question, onDone);
-        }, readingContext);
+        }, readingContext, taskHistory);
         return;
       }
       _kbFallback(question, onDone);

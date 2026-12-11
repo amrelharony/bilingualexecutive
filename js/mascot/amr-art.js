@@ -18,7 +18,7 @@
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     function register(atlas, names, cols = 4, file = 'amr-' + atlas) {
         const rows = names.length / cols;
-        const url = new URL('assets/companion/' + file + '.webp?v=cairo-2', document.baseURI).href;
+        const url = new URL('assets/companion/' + file + '.webp?v=figure-3', document.baseURI).href;
         names.forEach((frame, index) => frames.set(frame, { frame, atlas, url,
             size: cols * 100 + '% ' + rows * 100 + '%',
             position: (index % cols) * 100 / (cols - 1) + '% ' + Math.floor(index / cols) * 100 / (rows - 1) + '%' }));

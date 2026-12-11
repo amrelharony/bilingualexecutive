@@ -2894,7 +2894,6 @@ document.addEventListener('alpine:init', () => {
 /* ===== js/components/sims/decision-review.js ===== */
 (() => {
     const latestDecision = new WeakMap();
-    window.BookSimDecision = { latestFor: panel => latestDecision.get(panel) };
     // These are the simulation's own model fields. Capture them at the decision boundary so
     // capped scores, counter-moves and delayed resolutions match the values the player sees.
     const guides = {
@@ -2971,6 +2970,21 @@ document.addEventListener('alpine:init', () => {
         superbuilder: ['Adding a service costs platform points. Watch whether the new service attracts users and helps them stay.',
             ['metrics.users', 'Users'], ['metrics.retention', 'Retention', '%'], ['platformPoints', 'Platform points']]
     };
+    function valueOf(state,key) {
+        const value = key.split('.').reduce((obj, prop) => obj?.[prop], state);
+        return Number.isFinite(value) ? value : null;
+    }
+    window.BookSimDecision = {
+        latestFor: panel => latestDecision.get(panel)?.caption,
+        stageFor: panel => latestDecision.get(panel)?.stage,
+        measuresFor(panel,id) {
+            const model = Alpine.$data(panel);
+            return (guides[id]?.slice(1) || []).flatMap(([key,label,unit = '']) => {
+                const value = valueOf(model,key);
+                return value === null ? [] : [{label,value,unit}];
+            });
+        }
+    };
 
     const visible = el => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
     const el = (tag, className, text) => {
@@ -3019,10 +3033,7 @@ document.addEventListener('alpine:init', () => {
             modal.append(header, list, apply);
             panel.append(guide, modal);
 
-            const read = () => metrics.map(([key]) => {
-                const value = key.split('.').reduce((obj, prop) => obj?.[prop], state);
-                return Number.isFinite(value) ? value : null;
-            });
+            const read = () => metrics.map(([key]) => valueOf(state,key));
             const choices = () => [...panel.querySelectorAll('button[data-sim-choice],button[data-sim-option]')]
                 .filter(button => visible(button) && !button.disabled && (button.dataset.simChoice || button.dataset.simOption));
             const firstVisible = selector => [...panel.querySelectorAll(selector)].find(visible);
@@ -3056,7 +3067,7 @@ document.addEventListener('alpine:init', () => {
                     if (changes.length && !firstVisible('.sim-outcome,.omar-card:has(.omar-benchmark)')) {
                         // Only the simulation's own metric labels and computed numbers
                         // reach the mascot. The decision title may contain a user's team name.
-                        latestDecision.set(panel, changes.slice(0, 2).join(' · '));
+                        latestDecision.set(panel, {caption:changes.slice(0, 2).join(' · '), stage:pending.stage});
                         pending.completed();
                     }
                     pending = null;
@@ -3144,7 +3155,10 @@ document.addEventListener('alpine:init', () => {
                     } else if (id === 'bionicbank') {
                         detail = state.processes.map(process => process.name + ' ' + process.aiPercent + '% AI').join(' · ');
                     }
-                    pending = { title, detail, before: initialAllocation || read(), completed: window.captureBookToolResult(panel) };
+                    // Remember the question being answered before branching advances to the next one.
+                    const scene = state.currentScenario || state.currentEvent || state.currentObjection;
+                    const stage = [id === 'omar2015' ? state.day : lastStage, scene?.id ?? scene?.title];
+                    pending = { title, detail, stage, before: initialAllocation || read(), completed: window.captureBookToolResult(panel) };
                 }
                 schedule();
             }
@@ -41744,6 +41758,7 @@ window.addEventListener('theme-changed', () => {
             const ids = Array.isArray(recent) ? recent : this.recentToolIds;
             this.recentToolIds = [id, ...ids.filter(key => typeof key === 'string' && key !== id)].slice(0, 24);
             window.safeStorage.setJSON('bilingual_recent_tools', this.recentToolIds);
+            const focusAtNavigation = document.activeElement;
             const focusTitle = (framesLeft) => {
                 if (this.currentTab !== id) return;
                 const title = document.getElementById('active-tool-name');
@@ -41751,8 +41766,13 @@ window.addEventListener('theme-changed', () => {
                     if (framesLeft > 0) requestAnimationFrame(() => focusTitle(framesLeft - 1));
                     return;
                 }
-                const panel = document.querySelector('.tool-overlay[x-show="currentTab === \'' + CSS.escape(id) + '\'"]');
-                (panel || document.querySelector('.tool-flow-frame'))?.scrollTo(0, 0);
+                const panel = document.querySelector('[x-show="currentTab === \'' + CSS.escape(id) + '\'"]');
+                // A reader can tap a field before the heading and overlay finish laying out.
+                const focused = document.activeElement;
+                if (focused && focused !== document.body &&
+                    (panel?.contains(focused) || (focused !== focusAtNavigation && focused.getClientRects().length))) return;
+                const scroller = panel?.closest('.tool-overlay,.tool-flow-frame') || document.querySelector('.tool-flow-frame');
+                scroller?.scrollTo(0, 0);
                 title.focus({ preventScroll: true });
             };
             this.$nextTick(() => requestAnimationFrame(() => focusTitle(4)));

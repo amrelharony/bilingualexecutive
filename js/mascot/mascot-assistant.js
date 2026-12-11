@@ -96,6 +96,8 @@
   let unread = 0;
   let lastSubmit = 0;
   let promptTimer = 0;
+  const changeQuestion = 'What changed?';
+  const nextQuestion = 'What should I try next?';
 
   function playCue(frequency) {
     const audio = window._spatialAudio;
@@ -115,15 +117,21 @@
     const showLatest = unread > 0;
     clearBadge();
     hideNotice();
-    // The activity reader describes the visible tool before the modal covers it.
-    const changedContext = refreshContext(window.AmrToolActivity?.lastOutcome());
+    const changedContext = refreshContext();
     panel.showModal();
     panel.classList.add('open');
-    paintPortrait(window.AmrPose?.current);
+    if (context.outcome) {
+      beginConversation();
+      thread.append(resultCard);
+      initialPrompts();
+      paintPortrait({pose:'tool-result', caption:context.outcome.caption, activity:context.outcome});
+    } else {
+      paintPortrait(window.AmrPose?.current);
+    }
     updateViewport();
     updateSend();
-    if (showLatest || (conversation && changedContext)) updateScroll(true);
-    window.AmrPose?.react('wave');
+    if (showLatest || context.outcome || (conversation && changedContext)) updateScroll(true);
+    if (!context.outcome) window.AmrPose?.react('wave');
     playCue(460);
     if (window.matchMedia('(pointer: fine)').matches) input.focus({ preventScroll: true });
     else close.focus({ preventScroll: true });
@@ -140,45 +148,70 @@
     // The page character is hidden while a dialog is open. Let its layout update before restoring focus.
     const invoker = returnFocus;
     requestAnimationFrame(() => {
-      if (!panel.open && !document.querySelector('dialog[open]')) (visible(invoker) ? invoker : companionTrigger())?.focus({ preventScroll: true });
+      const focused = document.activeElement;
+      const needsFocus = !focused || focused === document.body || focused === invoker || panel.contains(focused);
+      if (needsFocus && !panel.open && !document.querySelector('dialog[open]')) (visible(invoker) ? invoker : companionTrigger())?.focus({ preventScroll: true });
     });
   });
   window.visualViewport?.addEventListener('resize', updateViewport);
   window.visualViewport?.addEventListener('scroll', updateViewport);
 
-  function appendMessage(speaker, text) {
+  function appendMessage(speaker, text, toolTurn = Boolean(context.tool)) {
     const message = document.createElement('div');
     message.className = 'mascot-msg mascot-msg-' + speaker;
     message.setAttribute('aria-label', speaker === 'user' ? 'You' : 'Amr');
+    if (toolTurn) message.dataset.amrToolTurn = '';
     message.textContent = text;
     thread.appendChild(message);
     return message;
   }
 
   function updateSend() {
-    send.disabled = streaming || !input.value.trim() || Date.now() - lastSubmit < 1500;
+    const draft = input.value.trim();
+    send.disabled = !draft || (!resultAnswer(draft) && (streaming || Date.now() - lastSubmit < 1500));
     input.style.height = 'auto';
     input.style.height = Math.min(input.scrollHeight, 108) + 'px';
   }
 
-  function refreshContext(outcome) {
+  function refreshContext() {
     const view = window.Alpine?.$data(appShell);
     const tool = !view?.showLanding && view?.viewMode === 'tools' ? view.currentTool : null;
     const chapter = !view?.showLanding && view?.viewMode === 'academy' ? view.activeChapter : null;
-    const caption = tool && outcome?.tool === tool.id ? outcome.caption : '';
-    const key = [tool?.id, chapter?.id, caption].join('|');
+    const latest = tool && window.AmrToolActivity?.lastOutcome();
+    const outcome = latest?.tool === tool?.id && latest?.caption ? latest : null;
+    const scope = JSON.stringify([tool?.id, chapter?.id, outcome?.taskKey]);
+    const key = JSON.stringify([scope, outcome?.caption, outcome?.comparison?.summary, outcome?.nextStep, outcome?.repeated]);
     const changed = context.key !== key;
-    context = { key, tool, chapter, caption };
+    const sameScope = context.scope === scope;
+    if (!sameScope && context.tool) thread.querySelectorAll('[data-amr-tool-turn]').forEach(message => message.remove());
+    const history = sameScope ? context.history : [];
+    context = { key, scope, history, tool, chapter, outcome };
     subtitle.textContent = tool?.label || chapter?.title || 'The Bilingual Executive';
     welcome.querySelector('p').textContent = tool ? 'Talk through ' + tool.label + ' with me.' :
       chapter ? 'Let’s unpack chapter ' + chapter.id + ' together.' : 'Ask about a chapter, a framework or a tool.';
-    resultCard.hidden = !caption;
-    resultCard.querySelector('p').textContent = caption || '';
-    if (caption) thread.appendChild(resultCard);
-    else resultCard.remove();
-    if (changed && !streaming) initialPrompts();
+    panel.classList.toggle('amr-discussing-result', Boolean(outcome));
+    resultCard.hidden = !outcome;
+    if (outcome) {
+      resultCard.querySelector('p').textContent = outcome.caption;
+      if (changed || !thread.contains(resultCard)) thread.append(resultCard);
+    } else resultCard.remove();
+    if (changed) initialPrompts();
     return changed;
   }
+  function syncOpenContext() {
+    if (!panel.open) return;
+    const follow = atEnd();
+    if (refreshContext() && context.outcome) beginConversation();
+    updateScroll(follow);
+  }
+  window.addEventListener('amr-result-memory-change', () => {
+    if (window.AmrToolActivity?.lastOutcome()) {
+      clearBadge();
+      hideNotice();
+    }
+    syncOpenContext();
+  });
+  window.addEventListener('hashchange', () => requestAnimationFrame(syncOpenContext));
 
   function action(label, glyph, handler) {
     const button = document.createElement('button');
@@ -192,14 +225,18 @@
   }
 
   function ask(label, question, icon) {
-    return action(label, icon, event => submitQuestion(question, event.detail === 0));
+    return action(label, icon, event => submitQuestion(question, event.detail === 0, false));
   }
 
   function initialPrompts() {
     prompts.replaceChildren();
-    const { tool, chapter, caption } = context;
-    if (caption) ask('Help me interpret this result', 'What does my ' + tool.label + ' result “' + caption + '” mean?', 'chart-simple');
-    else if (tool) ask('Connect this tool to the book', 'Which book idea can I apply in ' + tool.label + '?', 'book-open');
+    const { tool, chapter, outcome } = context;
+    if (outcome) {
+      ask(changeQuestion, changeQuestion, 'arrow-right-arrow-left');
+      ask(nextQuestion, nextQuestion, 'arrow-right');
+      return;
+    }
+    if (tool) ask('Connect this tool to the book', 'Which book idea can I apply in ' + tool.label + '?', 'book-open');
     else if (chapter) ask('Explain this chapter', 'What should I take away from chapter ' + chapter.id + ', “' + chapter.title + '”?', 'book-open');
     else ask('Summarize the book', chat.TOPICS[0], 'book-open');
     ask('Explore a framework', 'What are the book’s key frameworks?', 'layer-group');
@@ -305,16 +342,45 @@
     log.scrollTop = Math.min(log.scrollHeight - log.clientHeight, start);
   }
 
-  function submitQuestion(value, focusReply = false) {
+  function resultAnswer(question) {
+    const {tool, outcome} = context;
+    if (!tool) return '';
+    const words = question.toLowerCase().replace(/[?.!]+$/, '').trim();
+    const changes = /^(what changed|how did (my|this) result change|compare (my|the) results)$/.test(words);
+    const next = /^(what should i (try|do) next|what next|next steps?)$/.test(words);
+    if (!changes && !next) return '';
+    if (!outcome) return 'Complete a run in ' + tool.label + ' to discuss its result.';
+    if (next) return outcome.nextStep || 'Review your latest output in ' + tool.label + '.';
+    if (outcome.comparison?.summary) return outcome.comparison.summary;
+    if (outcome.repeated) return 'This run produced the same result as the previous run. ' + outcome.caption;
+    return 'This is the first result for this task in this visit. ' + outcome.caption;
+  }
+
+  function submitQuestion(value, focusReply = false, clearDraft = true) {
     const question = value.trim().slice(0, 500);
-    if (!question || streaming || Date.now() - lastSubmit < 1500) return;
+    if (!question) return;
+    refreshContext();
+    const answer = resultAnswer(question);
+    if (!answer && (streaming || Date.now() - lastSubmit < 1500)) return;
     const submittedContext = context.key;
     beginConversation();
     showPrompts([]);
     recognition?.abort();
     appendMessage('user', question);
-    input.value = '';
+    if (clearDraft) input.value = '';
     window.Alpine?.store('haptics')?.fire('tap');
+    if (answer) {
+      const reply = appendMessage('bot', answer);
+      const source = document.createElement('small');
+      source.className = 'amr-answer-source';
+      source.textContent = context.tool.label;
+      reply.prepend(source);
+      initialPrompts();
+      if (focusReply) { reply.tabIndex = -1; reply.focus({preventScroll:true}); }
+      revealReply(reply, true);
+      updateSend();
+      return;
+    }
     if (question.toLowerCase() === 'dance') {
       appendMessage('bot', 'Here’s my celebration dance!');
       window.AmrPose?.react('cheer', 'Dancing with you.');
@@ -343,10 +409,17 @@
       }, Math.max(0, 1500 - (Date.now() - lastSubmit)));
     }
 
-    const { tool, chapter } = context;
+    const { tool, chapter, outcome } = context;
     const readingContext = tool ? 'Current tool: ' + tool.label + '. ' + (tool.desc || '') :
       chapter ? 'Current chapter: ' + chapter.id + ', ' + chapter.title : '';
+    const facts = [readingContext];
+    if (outcome) {
+      facts.push('Latest completed result: ' + outcome.caption);
+      if (outcome.comparison?.summary) facts.push('Change from the previous comparable run: ' + outcome.comparison.summary);
+      if (outcome.nextStep) facts.push('Next step from the tool: ' + outcome.nextStep);
+    }
     chat.streamChat(question, text => {
+      if (!reply.isConnected) return;
       const follow = atEnd();
       reply.textContent = text;
       revealReply(reply, follow);
@@ -360,25 +433,28 @@
         source.textContent = 'Amr · Built-in book guide';
         reply.prepend(source);
       }
-      if (submittedContext === context.key) showPrompts(chat.getFollowUps(result.matches.map(match => match.entry.cat)).filter(item => item !== question));
-      else initialPrompts();
-      if (Date.now() - lastSubmit < 1500) prompts?.querySelectorAll('button').forEach(button => { button.disabled = true; });
+      if (submittedContext !== context.key || context.outcome) initialPrompts();
+      else showPrompts(chat.getFollowUps(result.matches.map(match => match.entry.cat)).filter(item => item !== question));
+      if (!context.outcome && Date.now() - lastSubmit < 1500) prompts.querySelectorAll('button').forEach(button => { button.disabled = true; });
       finish();
-      revealReply(reply, follow);
-      if (panel.open) playCue(620);
+      if (reply.isConnected && submittedContext === context.key) {
+        revealReply(reply, follow);
+        if (panel.open) playCue(620);
+      }
     }, error => {
       const follow = atEnd();
       reply.textContent = error?.message === 'rate_limited'
         ? 'The chat limit has been reached. Please try again later.'
         : 'Amr couldn’t finish that answer. Please try your question again.';
-      action('Edit my question', 'pen', () => {
+      if (submittedContext !== context.key || context.outcome) initialPrompts();
+      if (submittedContext === context.key) action('Edit my question', 'pen', () => {
         if (!input.value.trim()) input.value = question;
         updateSend();
         input.focus();
       });
       finish();
       updateScroll(follow);
-    }, readingContext);
+    }, facts.filter(Boolean).join('\n'), tool ? context.history : undefined);
   }
 
   input.addEventListener('input', updateSend);
@@ -455,8 +531,10 @@
   function notify(item) {
     if (!item) return;
     const follow = atEnd();
-    const note = appendMessage('bot', [item.title, item.message].filter(Boolean).join(' · '));
+    const note = appendMessage('bot', [item.title, item.message].filter(Boolean).join(' · '), false);
     note.classList.add('mascot-update');
+    // Keep milestones for the general conversation without interrupting a tool result.
+    if (window.AmrToolActivity?.lastOutcome()) return;
     window.AmrPose?.react('cheer');
     if (panel.open) { updateScroll(follow); return; }
     unread++;

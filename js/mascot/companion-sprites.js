@@ -78,6 +78,7 @@
         let holiday;
         let section;
         let transient;
+        let quietUntil = 0;
         let thinking = false;
         let timer;
         let clockTimer;
@@ -113,7 +114,8 @@
 
         function react(pose, message = reactions[pose], activity) {
             if (!Object.hasOwn(reactions, pose) || document.hidden || thinking) return;
-            if (pose === 'cheer' && transient?.[0] === 'tool-result') return;
+            if (pose === 'cheer' && message === reactions.cheer &&
+                (transient?.[0] === 'tool-result' || Date.now() < quietUntil)) return;
             const replay = !pose.startsWith('tool-') || transient?.[0] !== pose;
             transient = [pose, message, activity];
             clearTimeout(timer);
@@ -148,6 +150,7 @@
             const toolkit = alpine.$data(shell);
             alpine.effect(() => {
                 section = sectionPose(toolkit);
+                quietUntil = 0;
                 clearTimeout(timer);
                 transient = null;
                 render();
@@ -180,8 +183,10 @@
         refreshCalendar();
         observeApp();
         window.AmrToolActivity?.subscribe((pose, activity) => {
-            if (pose) react(pose, activity.caption, activity);
-            else if (transient?.[0].startsWith('tool-')) {
+            if (activity?.repeated) quietUntil = Date.now() + 2200;
+            if (pose) react(pose, activity.comparison?.cue || activity.caption, activity);
+            else if (transient?.[0].startsWith('tool-') ||
+                (activity?.repeated && transient?.[0] === 'cheer' && transient[1] === reactions.cheer)) {
                 clearTimeout(timer);
                 transient = null;
                 render();

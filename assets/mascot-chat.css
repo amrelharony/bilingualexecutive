@@ -11,6 +11,7 @@
 
 .mascot-panel {
     position: fixed;
+    box-sizing: border-box;
     inset: auto 0 var(--amr-viewport-bottom, 0px);
     width: 100%;
     height: calc(var(--amr-viewport-height, 100dvh) - env(safe-area-inset-top) - 8px);
@@ -108,6 +109,7 @@ html[data-theme="light"] .mascot-panel { color-scheme: light; }
     padding: 9px 12px; border: 1px solid var(--shell-line); border-radius: 10px; color: var(--shell-muted); font-size: .84rem;
 }
 .mascot-update::before { content: none; }
+.amr-discussing-result .mascot-update { display: none; }
 .amr-chat-result {
     align-self: stretch; padding: 11px 14px; background: var(--edition-panel); border-inline-start: 3px solid var(--edition-brass);
     border-radius: 0 10px 10px 0;

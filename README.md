@@ -48,6 +48,8 @@ Tap or click Amr once to open chat. He turns his head and eyes toward the pointe
 
 The buttons below the book illustration follow Cairo’s clock, weather and calendar. Choose an action to take tea, observe the sky or join the day’s celebration. On a tool page Amr keeps that tool’s prop while you work.
 
+Run a tool twice in the same open page to compare results for the same task. Amr reacts once to a changed result and keeps the current verdict, even when a score improves but still needs attention. Tap him and choose **What changed?** or **What should I try next?** These two answers use the completed tool output directly and work without the chat provider. Reloading the page clears the comparison history.
+
 - `js/mascot/mascot-loader.js` loads the chat after app entry or when a reader opens it.
 - `js/mascot/amr-art.js` maps tool IDs to full-body frames in `assets/companion/`. The browser loads each WebP sheet on demand.
 - `js/mascot/companion-sprites.js` chooses poses for the current tool, section, Cairo weather, calendar and reader interactions.

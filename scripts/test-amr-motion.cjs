@@ -272,7 +272,7 @@ test('every tool operates its own prop and presents the committed outcome in red
         assert.deepEqual(webpSize(bytes), [576,512], id);
         uniqueSheets.add(createHash('sha256').update(bytes).digest('hex'));
         const p = player(), el = sprite();
-        const url = new URL('assets/companion/tool-actions/' + id + '.webp?v=cairo-2', baseURI).href;
+        const url = new URL('assets/companion/tool-actions/' + id + '.webp?v=figure-3', baseURI).href;
         p.art.warmTool(id);
         p.art.paint(el,'tool-input',undefined,{ tool:id });
         await p.settle(url);

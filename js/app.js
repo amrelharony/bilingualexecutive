@@ -1697,6 +1697,7 @@ window.addEventListener('theme-changed', () => {
             const ids = Array.isArray(recent) ? recent : this.recentToolIds;
             this.recentToolIds = [id, ...ids.filter(key => typeof key === 'string' && key !== id)].slice(0, 24);
             window.safeStorage.setJSON('bilingual_recent_tools', this.recentToolIds);
+            const focusAtNavigation = document.activeElement;
             const focusTitle = (framesLeft) => {
                 if (this.currentTab !== id) return;
                 const title = document.getElementById('active-tool-name');
@@ -1704,8 +1705,13 @@ window.addEventListener('theme-changed', () => {
                     if (framesLeft > 0) requestAnimationFrame(() => focusTitle(framesLeft - 1));
                     return;
                 }
-                const panel = document.querySelector('.tool-overlay[x-show="currentTab === \'' + CSS.escape(id) + '\'"]');
-                (panel || document.querySelector('.tool-flow-frame'))?.scrollTo(0, 0);
+                const panel = document.querySelector('[x-show="currentTab === \'' + CSS.escape(id) + '\'"]');
+                // A reader can tap a field before the heading and overlay finish laying out.
+                const focused = document.activeElement;
+                if (focused && focused !== document.body &&
+                    (panel?.contains(focused) || (focused !== focusAtNavigation && focused.getClientRects().length))) return;
+                const scroller = panel?.closest('.tool-overlay,.tool-flow-frame') || document.querySelector('.tool-flow-frame');
+                scroller?.scrollTo(0, 0);
                 title.focus({ preventScroll: true });
             };
             this.$nextTick(() => requestAnimationFrame(() => focusTitle(4)));

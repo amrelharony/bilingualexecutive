@@ -172,4 +172,9 @@ test('natural conditions select the book scene, available invitations update, an
     assert.equal([...timers.values()].some(t=>t.ms===20000),false);
     play(4800);
     assert.equal(window.AmrPose.current.pose,'tool-roi');
+    result(null,{repeated:true});
+    window.AmrPose.react('cheer');
+    assert.equal(window.AmrPose.current.pose,'tool-roi');
+    window.AmrPose.react('cheer','Dancing with you.');
+    assert.equal(window.AmrPose.current.caption,'Dancing with you.');
 });

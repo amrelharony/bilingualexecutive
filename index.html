@@ -66,7 +66,7 @@
     <script defer src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/gsap@3/dist/Flip.min.js"></script>
     <!-- Register app components after their dependencies and before Alpine boots. -->
-    <script defer src="dist/app.bundle.js?v=cairo-2"></script>
+    <script defer src="dist/app.bundle.js?v=memory-1"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.3/dist/cdn.min.js"></script>
 
@@ -85,7 +85,7 @@
     <link rel="stylesheet" href="assets/editorial-home.css">
     <link rel="stylesheet" href="assets/editorial-workspaces.css?v=1">
     <link rel="stylesheet" href="assets/tool-inputs.css?v=1">
-    <link rel="stylesheet" href="assets/mascot-chat.css?v=guide-1">
+    <link rel="stylesheet" href="assets/mascot-chat.css?v=memory-1">
     <link rel="stylesheet" href="assets/companion-sprites.css?v=scene-1">
     <link rel="stylesheet" href="assets/amr-character.css?v=cairo-2">
     <link rel="stylesheet" href="assets/amr-page.css?v=cairo-2">
@@ -11350,7 +11350,7 @@ END-IF."></textarea>
                             <p class="shop-conclusion" x-text="result.verdictTitle"></p>
                             <dl class="shop-scores">
                                 <template x-for="side in sides" :key="side.key">
-                                    <div><dt x-text="$data[side.key].name"></dt><dd><strong x-text="formatScore(result[side.key + 'Score'])"></strong> points</dd></div>
+                                    <div><dt x-text="$data[side.key].name"></dt><dd><strong x-text="result ? formatScore(result[side.key + 'Score']) : ''"></strong> points</dd></div>
                                 </template>
                             </dl>
                             <p x-show="result.driver" class="shop-driver"><strong>Largest gap</strong> <span x-text="result.driver"></span></p>
@@ -24595,10 +24595,11 @@ END-IF."></textarea>
     
    <!-- Amr, the illustrated book companion -->
    <script src="js/mascot/amr-prop-captions.js?v=1" defer></script>
-   <script src="js/mascot/amr-outcomes-radar.js?v=1" defer></script>
+   <script src="js/mascot/amr-outcomes-radar.js?v=memory-1" defer></script>
    <script src="js/mascot/amr-outcomes-forge.js?v=1" defer></script>
    <script src="js/mascot/amr-outcomes-sims.js?v=1" defer></script>
-   <script src="js/mascot/amr-tool-activity.js?v=props-1" defer></script>
+   <script src="js/mascot/amr-comparisons.js?v=memory-1" defer></script>
+   <script src="js/mascot/amr-tool-activity.js?v=memory-1" defer></script>
    <span id="amr-unread-status" class="sr-only" role="status"></span>
    <aside id="amr-page-companion" aria-label="Amr, your on-page companion" hidden>
        <button class="amr-page-figure" type="button" aria-label="Chat with Amr" aria-haspopup="dialog"
@@ -24611,8 +24612,8 @@ END-IF."></textarea>
        <span class="amr-page-note" aria-hidden="true" hidden></span>
    </aside>
    <script src="js/mascot/amr-scenes.js?v=cairo-2" defer></script>
-   <script src="js/mascot/amr-art.js?v=cairo-2" defer></script>
-   <script src="js/mascot/mascot-loader.js?v=cairo-2" defer></script>
+   <script src="js/mascot/amr-art.js?v=figure-3" defer></script>
+   <script src="js/mascot/mascot-loader.js?v=memory-1" defer></script>
    <script src="js/mascot/amr-page.js?v=cairo-2" defer></script>
    <script src="js/mascot/amr-motion.js?v=cairo-2" defer></script>
    <script src="js/mascot/amr-character.js?v=cairo-2" defer></script>

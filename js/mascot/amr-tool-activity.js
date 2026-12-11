@@ -12,6 +12,9 @@
     let observeTimer;
     let resultTimer;
     let latest;
+    let currentResult;
+    // Each tab keeps only the last completed snapshot for a given tool and task.
+    const histories = new Map();
     let receiver;
     let observingRoute = false;
     let lastInput;
@@ -34,10 +37,15 @@
         observer?.disconnect();
         observer = null;
     }
-    function reset() {
+    function stopPending() {
         clearTimeout(resultTimer);
         stopObserving();
         intent = latest = lastInput = null;
+    }
+    function setCurrent(record) {
+        if (!record && !currentResult) return;
+        currentResult = record;
+        window.dispatchEvent(new Event('amr-result-memory-change'));
     }
     function watchRoute() {
         if (observingRoute || !shell._x_dataStack || !window.Alpine?.effect) return;
@@ -45,24 +53,48 @@
         let previous;
         Alpine.effect(() => {
             const id = route();
-            if (id !== previous) { reset(); previous = id; }
+            if (id !== previous) { stopPending(); previous = id; setCurrent(null); }
         });
     }
     function validIntent(action) {
-        return action && intent === action && action.id === route() && workspace(action.panel) === action.panel
-            && !document.querySelector('.mascot-panel[open]');
+        return action && intent === action && action.id === route() && workspace(action.panel) === action.panel;
     }
     function publish(action, kind, outcome) {
         if (!validIntent(action)) return;
-        const detail = Object.freeze({ tool:action.id, tone:outcome?.tone || 'neutral',
-            caption:outcome?.caption || window.AmrPropCaptions?.[action.id] || 'Working on your input…' });
+        const detail = outcome || Object.freeze({tool:action.id, tone:'neutral',
+            caption:window.AmrPropCaptions?.[action.id] || 'Working on your input…'});
         latest = { action, kind, detail, time: Date.now() };
+        if (document.querySelector('.mascot-panel[open]')) return;
         if (receiver) receiver(kind, detail);
         else window.dispatchEvent(new Event('amr-activity-wake'));
     }
     function clearFeedback() {
         latest = null;
+        setCurrent(null);
         receiver?.(null);
+    }
+    function commit(action, outcome) {
+        const origin = action.liveOutput || action.origin;
+        const api = window.AmrComparisons;
+        const snapshot = api?.snapshot(action.id, action.panel, origin, outcome);
+        let comparison = null, repeated = false;
+        if (snapshot) {
+            let tasks = histories.get(action.id);
+            if (!tasks) { tasks = new Map(); histories.set(action.id, tasks); }
+            const previous = tasks.get(snapshot.taskKey);
+            if (previous) {
+                comparison = api.compare(previous, snapshot);
+                repeated = previous.fingerprint === snapshot.fingerprint;
+            }
+            tasks.set(snapshot.taskKey, snapshot);
+        }
+        const detail = Object.freeze({tool:action.id, tone:outcome.tone || 'neutral', caption:outcome.caption,
+            taskKey:snapshot?.taskKey, comparison, nextStep:snapshot?.nextStep || '', repeated});
+        setCurrent({action, detail, snapshot});
+        if (repeated) {
+            latest = null;
+            receiver?.(null, detail);
+        } else publish(action, 'tool-result', detail);
     }
     function remember(panel) {
         const id = route();
@@ -87,7 +119,7 @@
             if (!outcome?.caption) return;
             action.completed = true;
             stopObserving();
-            publish(action, 'tool-result', outcome);
+            commit(action, outcome);
         }, delay);
     }
     function watchLive(action) {
@@ -129,12 +161,23 @@
             ? prior.liveReady : null;
         const action = remember(panel);
         clearTimeout(resultTimer);
-        if (target.validity && !target.validity.valid) { clearFeedback(); return; }
+        if ((target.validity && !target.validity.valid) || (target.matches('input[type=number]') && target.value === '')) {
+            clearFeedback();
+            return;
+        }
+        setCurrent(null);
         action.lastEdit = action.time;
         action.editTarget = target;
         action.liveReady = carry;
         if (carry) action.liveOutput = prior.liveOutput;
         publish(action, 'tool-input');
+        // These catalog searches filter local data synchronously. Two different
+        // queries can both return zero rows without a DOM mutation to observe.
+        if (acceptsEmpty.has(action.id) && target.matches('input[type=search]')) {
+            action.origin = target;
+            result(action);
+            return;
+        }
         watchLive(action);
         if (carry) result(action, carry);
     }
@@ -183,12 +226,22 @@
             result(intent);
         }
     });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) stopPending(); });
     document.addEventListener('alpine:initialized', watchRoute);
     watchRoute();
     window.AmrToolActivity = {
         lastOutcome() {
-            return latest?.kind === 'tool-result' && validIntent(latest.action) ? latest.detail : null;
+            if (!currentResult) return null;
+            const {action, detail, snapshot} = currentResult;
+            if (route() !== action.id || workspace(action.panel) !== action.panel) return null;
+            // A reset, preset or new simulation can change the model without typing in a field.
+            if (snapshot && action !== intent) {
+                const origin = action.liveOutput || action.origin;
+                const outcome = window.AmrOutcomeReaders?.[action.id]?.(action.panel, origin);
+                const visible = outcome && window.AmrComparisons.snapshot(action.id, action.panel, origin, outcome);
+                if (!visible || visible.taskKey !== snapshot.taskKey || visible.fingerprint !== snapshot.fingerprint) return null;
+            }
+            return detail;
         },
         resultFor(target) {
             const panel = workspace(target);

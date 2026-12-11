@@ -5,7 +5,7 @@
   window.__mascotLoaderStarted = true;
 
   let pending;
-  const enhancements = ['sono-engine.js?v=quiet-1', 'companion-sprites.js?v=cairo-2'];
+  const enhancements = ['sono-engine.js?v=quiet-1', 'companion-sprites.js?v=memory-1'];
   const scripts = new Map();
   function loadScript(file) {
     if (scripts.has(file)) return scripts.get(file);
@@ -22,8 +22,8 @@
   function loadMascot() {
     if (!pending) {
       for (const file of enhancements) loadScript(file).catch(error => console.warn('[Amr]', error));
-      pending = loadScript('book-chat.js?v=scene-1')
-        .then(() => loadScript('mascot-assistant.js?v=guide-1'))
+      pending = loadScript('book-chat.js?v=memory-1')
+        .then(() => loadScript('mascot-assistant.js?v=memory-1'))
         .catch(error => { pending = null; throw error; });
     }
     return pending;

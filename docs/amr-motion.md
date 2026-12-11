@@ -17,6 +17,8 @@ We observed the Agile Toolkit mascot in a desktop browser and a phone-size touch
 
 Each of the 163 tools has its own full-body prop animation. In Experience Gap, Amr checks his phone while standing across two blocks. In Pilot ROI, he works his calculator. When a tool commits a result, the caption reports a value or label from that tool. Amr presents his prop for an informational result, smiles at a favorable verdict, or inspects it closely when the result calls for attention. Tap Amr to open chat and read the latest result again. The chat also has a searchable tool directory.
 
+Complete another run of the same task and tap **What changed?** to see the difference. In Experience Gap that can be a change in the gap index. In Daily Insight it can be the difference between a missed answer and a correct one. **What should I try next?** uses the tool’s recommendation or guidance. An identical rerun stays quiet, and starting a different task gives it a fresh comparison. The history lasts until you reload or close the page.
+
 ![Amr uses a phone in Experience Gap, reads the Daily Insight newspaper, tests a flask in Lab Audit and operates the Pilot ROI calculator. Each stage is labeled.](amr-tool-props.gif)
 
 The preview cycles through all three result poses. To try one on your phone, open **Daily Insight** and answer a question. After a correct answer, Amr smiles and the caption shows the XP you earned. After an incorrect answer, he looks back at his newspaper and the caption shows 0 XP.
@@ -34,6 +36,10 @@ We also compared each full-body sequence with the standing illustration. Watch t
 ![Previous and revised frames for Mystery-Shop Test, Risk Dojo and Gov Tightrope, shown at the same display size.](amr-proportions.webp)
 
 Use the front-facing standing drawing to check new upright poses at their actual display size. The distance from the crown to eye level is about 15% of Amr’s standing height, and the belt-to-sole distance is about 40%. Compare the hands and shoes across successive poses as well. A tilt of the head or a bent knee changes these measurements naturally. The dawn alarm, June 30 rosette, storm jacket and two tool reactions show the adjustments side by side. [Compare the figures](amr-figure-comparison.webp)
+
+The bookmark and afternoon-tea poses use the same standing reference. In a 192 × 256 frame, the reference head measures about 62 pixels across the temples. The artwork includes this adjustment so resting, working and reacting use the same scale on a phone. [See the bookmark and tea comparison](amr-head-comparison.webp)
+
+To verify the shipped artwork, run `node scripts/register-amr-sprites.cjs --check`. To rebuild it, use a checkout containing the source commit named in `scripts/amr-head-registration.json`, install Sharp with `npm install --no-save --package-lock=false sharp@0.35.5`, then run `node scripts/register-amr-sprites.cjs`.
 
 ## Weather, time and holidays
 

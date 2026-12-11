@@ -1,6 +1,5 @@
 (() => {
     const latestDecision = new WeakMap();
-    window.BookSimDecision = { latestFor: panel => latestDecision.get(panel) };
     // These are the simulation's own model fields. Capture them at the decision boundary so
     // capped scores, counter-moves and delayed resolutions match the values the player sees.
     const guides = {
@@ -77,6 +76,21 @@
         superbuilder: ['Adding a service costs platform points. Watch whether the new service attracts users and helps them stay.',
             ['metrics.users', 'Users'], ['metrics.retention', 'Retention', '%'], ['platformPoints', 'Platform points']]
     };
+    function valueOf(state,key) {
+        const value = key.split('.').reduce((obj, prop) => obj?.[prop], state);
+        return Number.isFinite(value) ? value : null;
+    }
+    window.BookSimDecision = {
+        latestFor: panel => latestDecision.get(panel)?.caption,
+        stageFor: panel => latestDecision.get(panel)?.stage,
+        measuresFor(panel,id) {
+            const model = Alpine.$data(panel);
+            return (guides[id]?.slice(1) || []).flatMap(([key,label,unit = '']) => {
+                const value = valueOf(model,key);
+                return value === null ? [] : [{label,value,unit}];
+            });
+        }
+    };
 
     const visible = el => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
     const el = (tag, className, text) => {
@@ -125,10 +139,7 @@
             modal.append(header, list, apply);
             panel.append(guide, modal);
 
-            const read = () => metrics.map(([key]) => {
-                const value = key.split('.').reduce((obj, prop) => obj?.[prop], state);
-                return Number.isFinite(value) ? value : null;
-            });
+            const read = () => metrics.map(([key]) => valueOf(state,key));
             const choices = () => [...panel.querySelectorAll('button[data-sim-choice],button[data-sim-option]')]
                 .filter(button => visible(button) && !button.disabled && (button.dataset.simChoice || button.dataset.simOption));
             const firstVisible = selector => [...panel.querySelectorAll(selector)].find(visible);
@@ -162,7 +173,7 @@
                     if (changes.length && !firstVisible('.sim-outcome,.omar-card:has(.omar-benchmark)')) {
                         // Only the simulation's own metric labels and computed numbers
                         // reach the mascot. The decision title may contain a user's team name.
-                        latestDecision.set(panel, changes.slice(0, 2).join(' · '));
+                        latestDecision.set(panel, {caption:changes.slice(0, 2).join(' · '), stage:pending.stage});
                         pending.completed();
                     }
                     pending = null;
@@ -250,7 +261,10 @@
                     } else if (id === 'bionicbank') {
                         detail = state.processes.map(process => process.name + ' ' + process.aiPercent + '% AI').join(' · ');
                     }
-                    pending = { title, detail, before: initialAllocation || read(), completed: window.captureBookToolResult(panel) };
+                    // Remember the question being answered before branching advances to the next one.
+                    const scene = state.currentScenario || state.currentEvent || state.currentObjection;
+                    const stage = [id === 'omar2015' ? state.day : lastStage, scene?.id ?? scene?.title];
+                    pending = { title, detail, stage, before: initialAllocation || read(), completed: window.captureBookToolResult(panel) };
                 }
                 schedule();
             }
