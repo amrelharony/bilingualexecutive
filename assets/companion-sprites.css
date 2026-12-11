@@ -7,33 +7,6 @@
     transform-origin: 50% 88%;
     pointer-events: none;
 }
-.mascot-panel .mascot-header-avatar {
-    --figure-height: clamp(96px, 25vw, 114px);
-    --figure-width: calc(var(--figure-height) * .75 + 4px);
-    display: grid;
-    place-items: center;
-    flex: 0 0 var(--figure-width);
-    width: var(--figure-width);
-    height: calc(var(--figure-height) + 4px);
-    padding: 1px;
-    overflow: hidden;
-    isolation: isolate;
-    border: 1px solid var(--shell-line);
-    border-radius: 9px;
-    background: radial-gradient(ellipse at 46% 32%, var(--edition-panel) 24%, var(--shell-selected) 85%);
-    color: var(--shell-accent);
-    cursor: pointer;
-    touch-action: manipulation;
-}
-.mascot-panel .mascot-header-avatar:hover { border-color: var(--shell-accent); }
-.mascot-panel .mascot-header-avatar:focus-visible {
-    outline: 3px solid var(--shell-accent);
-    outline-offset: 2px;
-}
-@media (max-height: 590px) {
-    .mascot-panel .mascot-header-avatar { --figure-height: 60px; }
-}
-
 /* Pose changes remain legible as still illustrations when motion is reduced. */
 @media (prefers-reduced-motion: no-preference) {
     .amr-sprite[data-pose="idle"], .amr-sprite[data-pose="night"], .amr-sprite[data-pose="reading"] {

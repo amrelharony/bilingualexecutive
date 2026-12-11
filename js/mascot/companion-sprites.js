@@ -46,25 +46,6 @@
         incident: 'Decide when to raise the alarm.', branch: 'See the journey from the branch.',
         payments: 'Follow the transaction.'
     };
-    const holidays = {
-        ramadan: ['lantern', 'Ramadan Kareem'],
-        hijriNewYear: ['lantern', 'Happy Hijri New Year'],
-        mawlid: ['lantern', 'Mawlid al-Nabi'],
-        eidFitr: ['celebrate', 'Eid al-Fitr Mubarak'],
-        eidAdha: ['celebrate', 'Eid al-Adha Mubarak'],
-        newYear: ['celebrate', 'Happy New Year'],
-        copticChristmas: ['celebrate', 'Merry Coptic Christmas'],
-        copticEaster: ['celebrate', 'Happy Coptic Easter'],
-        shamElNessim: ['celebrate', 'Happy Sham El-Nessim'],
-        egyptNational: ['celebrate', 'Egyptian National Day'],
-        labourDay: ['celebrate', 'Labour Day in Egypt'],
-        sinaiLiberation: ['celebrate', 'Sinai Liberation Day'],
-        juneRevolution: ['celebrate', 'June 30 Revolution Day'],
-        januaryRevolution: ['celebrate', 'January 25 Revolution Day'],
-        mothersDay: ['celebrate', 'Happy Mother’s Day'],
-        earthDay: ['celebrate', 'Happy Earth Day'],
-        halloween: ['celebrate', 'Happy Halloween']
-    };
     const reactions = {
         wave: 'Hello from Amr!',
         reading: 'Reading along with you.',
@@ -72,32 +53,6 @@
         'tool-input': 'Amr is following your inputs.',
         'tool-result': 'Your result is ready to review.'
     };
-
-    function cairoNight() {
-        const hour = Number(new Intl.DateTimeFormat('en-GB', {
-            timeZone: 'Africa/Cairo', hour: '2-digit', hourCycle: 'h23'
-        }).format(new Date()));
-        return hour < 6 || hour >= 19;
-    }
-
-    function weatherPose(weather, fallbackText) {
-        const temperature = weather?.ready && Number.isFinite(weather.tempC) ? weather.tempC : null;
-        const suffix = temperature === null ? '' : ' · ' + temperature + '°C';
-        const inCairo = (pose, condition) => [pose, condition + ' in Cairo' + suffix];
-        if (weather?.ready) {
-            const code = weather.code;
-            if (code >= 95 && code <= 99) return inCairo('rain', 'Storms');
-            if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return inCairo('rain', 'Rain');
-            if ((code >= 71 && code <= 77) || code === 85 || code === 86) return inCairo('cold', 'Snow');
-            if (weather.windKph >= 30) return inCairo('wind', 'Windy weather');
-            if (temperature !== null && temperature <= 12) return inCairo('cold', 'Cool weather');
-            if (weather.isDay === 0 || weather.isDay === false) return inCairo('night', 'Nighttime');
-            if (code === 45 || code === 48) return inCairo('idle', 'Fog');
-            if (code === 0 || code === 1) return inCairo('sunny', code === 0 ? 'Clear skies' : 'Mostly clear skies');
-            if (code === 2 || code === 3) return inCairo('idle', 'Clouds');
-        }
-        return cairoNight() ? ['night', 'Nighttime in Cairo'] : ['idle', fallbackText];
-    }
 
     function sectionPose(toolkit) {
         if (toolkit.showLanding) return null;
@@ -126,15 +81,26 @@
         let thinking = false;
         let timer;
         let hourly;
+        let ambientTimer;
+        let sceneIndex = 0;
+        let idleIndex = 0;
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const choices = () => window.AmrScenes?.choices(holiday, weather) || [{ pose:'book', caption:defaultCaption }];
+
+        function scheduleAmbient(sceneCount) {
+            clearTimeout(ambientTimer);
+            if (document.hidden || section || thinking || transient || reduced.matches || sceneCount < 2) return;
+            ambientTimer = setTimeout(() => { sceneIndex++; render(); }, 20000);
+        }
 
         function render(replay = false) {
-            const occasion = holidays[holiday];
-            const context = section && occasion ? [section[0], section[1] + ' · ' + occasion[1]] : section;
-            let state = thinking ? ['thinking', 'Amr is thinking…'] : transient || context || occasion;
-            if (!state) {
-                state = weatherPose(weather, defaultCaption);
-                if (state[0] === 'idle' && state[1] === defaultCaption) state[0] = 'book';
-            }
+            const scenes = choices();
+            const background = scenes[sceneIndex % scenes.length];
+            scheduleAmbient(scenes.length);
+            const occasion = scenes[0].pose.startsWith('holiday-') ? scenes[0].caption.split(/[!·]/)[0].trim() : '';
+            const context = section && occasion ? [section[0], section[1] + ' · ' + occasion] : section;
+            const state = thinking ? ['thinking', 'Amr is thinking…'] :
+                transient || context || [background.pose, background.caption];
             const [pose, text, activity] = state;
             if (current?.pose === pose && current.caption === text && current.activity === activity && !replay) return;
             current = Object.freeze({ pose, caption: text, activity });
@@ -153,7 +119,9 @@
 
         function refreshCalendar() {
             clearTimeout(hourly);
-            holiday = window.HolidayEngine?.detectActive();
+            const active = window.HolidayEngine?.previewId || window.HolidayEngine?.detectActive();
+            if (active !== holiday) { sceneIndex = 0; idleIndex = 0; }
+            holiday = active;
             if (!document.hidden) {
                 hourly = setTimeout(refreshCalendar, 3600000 - (Date.now() % 3600000) + 100);
             }
@@ -167,8 +135,8 @@
             alpine.effect(() => {
                 const store = alpine.store('weather');
                 if (store) {
-                    const { ready, code, tempC, windKph, isDay } = store;
-                    weather = { ready, code, tempC, windKph, isDay };
+                    const { ready, observedAt, code, tempC, windKph, isDay } = store;
+                    weather = { ready, observedAt, code, tempC, windKph, isDay, dust: store.aq?.dust };
                 }
                 render();
             });
@@ -177,6 +145,7 @@
             const toolkit = alpine.$data(shell);
             alpine.effect(() => {
                 section = sectionPose(toolkit);
+                sceneIndex = 0;
                 clearTimeout(timer);
                 transient = null;
                 render();
@@ -189,9 +158,15 @@
         });
         window.addEventListener('pageshow', refreshCalendar);
         window.addEventListener('popstate', refreshCalendar);
+        window.addEventListener('amr-calendar-change', refreshCalendar);
+        reduced.addEventListener('change', () => render());
         document.addEventListener('alpine:initialized', observeApp);
         window.AmrPose = Object.freeze({
             get current() { return current; },
+            ambientScene() {
+                const available = choices();
+                return available[idleIndex++ % available.length];
+            },
             react,
             setThinking(value) {
                 thinking = Boolean(value);

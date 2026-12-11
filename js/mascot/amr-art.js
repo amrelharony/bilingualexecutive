@@ -16,12 +16,19 @@
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     function register(atlas, names, cols = 4, file = 'amr-' + atlas) {
         const rows = names.length / cols;
-        const url = new URL('assets/companion/' + file + '.webp?v=body-1', document.baseURI).href;
+        const url = new URL('assets/companion/' + file + '.webp?v=scene-1', document.baseURI).href;
         names.forEach((frame, index) => frames.set(frame, { frame, atlas, url,
             size: cols * 100 + '% ' + rows * 100 + '%',
             position: (index % cols) * 100 / (cols - 1) + '% ' + Math.floor(index / cols) * 100 / (rows - 1) + '%' }));
     }
     Object.entries(atlases).forEach(([atlas, names]) => register(atlas, names));
+    register('gaze', ['up-left','up','up-right','left','center','right','down-left','down','down-right']
+        .map(direction => 'gaze-' + direction), 3);
+    for (const pose of [...(window.AmrScenes?.ids || []), 'bookmark', 'listen']) {
+        const sequence = [1,2,3,4].map(n => pose + '-' + n);
+        register(pose, sequence, 2, 'scenes/' + pose);
+        clips.set(pose, { cells: sequence.map(key => frames.get(key)), timing: [230,330,510,900], still:2, loop:-1 });
+    }
 
     // Each original illustration below belongs to exactly one catalog tool.
     const existingToolFrames = {
@@ -262,7 +269,9 @@
             if (selections.get(sprite) !== state) return;
             if (!ready) {
                 // Keep the regional/CDN failure local to this clip and allow a later retry.
-                const fallback = (prop && frames.get('tool-' + activity.tool)) || frames.get(pose) || frames.get('idle');
+                const staticPose = frames.get(pose);
+                const fallback = (prop && frames.get('tool-' + activity.tool)) ||
+                    (staticPose?.url !== first.url && staticPose) || frames.get('idle');
                 if (fallback.url !== first.url && await load(fallback.url) && selections.get(sprite) === state) {
                     // Both standing walk sprites are drawn facing right.
                     draw(sprite, fallback, pose, pose === 'walk-left' && fallback.atlas === 'character');

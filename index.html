@@ -66,7 +66,7 @@
     <script defer src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/gsap@3/dist/Flip.min.js"></script>
     <!-- Register app components after their dependencies and before Alpine boots. -->
-    <script defer src="dist/app.bundle.js?v=tool-props-1"></script>
+    <script defer src="dist/app.bundle.js?v=companion-scenes-1"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.3/dist/cdn.min.js"></script>
 
@@ -85,10 +85,10 @@
     <link rel="stylesheet" href="assets/editorial-home.css">
     <link rel="stylesheet" href="assets/editorial-workspaces.css?v=1">
     <link rel="stylesheet" href="assets/tool-inputs.css?v=1">
-    <link rel="stylesheet" href="assets/mascot-chat.css?v=on-page-1">
-    <link rel="stylesheet" href="assets/companion-sprites.css?v=on-page-1">
+    <link rel="stylesheet" href="assets/mascot-chat.css?v=scene-1">
+    <link rel="stylesheet" href="assets/companion-sprites.css?v=scene-1">
     <link rel="stylesheet" href="assets/amr-character.css?v=motion-3">
-    <link rel="stylesheet" href="assets/amr-page.css?v=motion-3">
+    <link rel="stylesheet" href="assets/amr-page.css?v=scene-1">
 
     <!-- Tailwind theme (colors/shadows/fonts/animations) now lives in tailwind.config.js
          and is compiled into dist/tailwind.css. -->
@@ -24592,27 +24592,21 @@ END-IF."></textarea>
    <script src="js/mascot/amr-tool-activity.js?v=props-1" defer></script>
    <span id="amr-unread-status" class="sr-only" role="status"></span>
    <aside id="amr-page-companion" aria-label="Amr, your on-page companion" hidden>
-       <button class="amr-page-figure" type="button" aria-label="Interact with Amr" aria-expanded="false"
-               aria-controls="amr-quick-actions" aria-describedby="amr-movement-help amr-unread-status">
+       <button class="amr-page-figure" type="button" aria-label="Chat with Amr" aria-haspopup="dialog"
+               aria-controls="amr-chat" aria-describedby="amr-movement-help amr-unread-status">
            <span class="amr-page-sprite" aria-hidden="true"></span>
            <span class="amr-page-fallback" aria-hidden="true">A</span>
            <span class="amr-unread-badge" data-amr-unread aria-hidden="true" hidden></span>
        </button>
-       <span class="sr-only" id="amr-movement-help">Activate to open Amr’s controls. Hold for a high-five. Drag or use the arrow keys to move him.</span>
+       <span class="sr-only" id="amr-movement-help">Activate to open chat. Hold for a high-five. Drag or use the arrow keys to move Amr.</span>
        <span class="amr-page-note" aria-hidden="true" hidden></span>
-       <div id="amr-quick-actions" hidden>
-           <strong>Amr</strong><p class="amr-page-caption">Your book companion</p>
-           <p class="amr-page-caption">Hold for a high-five. Drag me to another corner.</p>
-           <button type="button" data-amr-ask aria-haspopup="dialog" aria-controls="amr-chat" aria-describedby="amr-unread-status">Ask Amr</button>
-           <button type="button" data-amr-tilt hidden aria-pressed="false"><span data-tilt-label>Enable tilt</span></button>
-           <button type="button" data-amr-hide>Hide Amr</button>
-       </div>
    </aside>
-   <script src="js/mascot/amr-art.js?v=body-1" defer></script>
-   <script src="js/mascot/mascot-loader.js?v=props-1" defer></script>
-   <script src="js/mascot/amr-page.js?v=props-1" defer></script>
-   <script src="js/mascot/amr-motion.js?v=motion-3" defer></script>
-   <script src="js/mascot/amr-character.js?v=props-1" defer></script>
+   <script src="js/mascot/amr-scenes.js?v=scene-1" defer></script>
+   <script src="js/mascot/amr-art.js?v=scene-1" defer></script>
+   <script src="js/mascot/mascot-loader.js?v=scene-1" defer></script>
+   <script src="js/mascot/amr-page.js?v=scene-1" defer></script>
+   <script src="js/mascot/amr-motion.js?v=scene-1" defer></script>
+   <script src="js/mascot/amr-character.js?v=scene-1" defer></script>
 
    <!-- A11y: Font Awesome glyphs are decorative; hide them from the accessibility
         tree unless the author gave the icon its own label/role/title. Covers both

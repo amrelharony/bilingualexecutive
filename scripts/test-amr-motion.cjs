@@ -126,6 +126,21 @@ function webpSize(bytes) {
     }
 }
 
+test('pointer bearings address nine different stationary views in one request', async () => {
+    const p = player(), el = sprite();
+    const poses = ['up-left','up','up-right','left','center','right','down-left','down','down-right'];
+    assert.deepEqual(webpSize(readFileSync(join(root, 'assets/companion/amr-gaze.webp'))), [576,768]);
+    for (const [i, direction] of poses.entries()) {
+        const pose = 'gaze-' + direction;
+        p.art.paint(el, pose);
+        if (i === 0) await p.load('gaze'); else await flush();
+        assert.equal(el.dataset.frame, pose);
+        assert.equal(el.style.backgroundPosition, (i % 3) * 50 + '% ' + Math.floor(i / 3) * 50 + '%');
+        assert.equal(p.requests.size, 0);
+        assert.equal(p.timers.size, 0);
+    }
+});
+
 test('semantic actions play their registered frames, crops and directions', async () => {
     const p = player();
     const used = new Map();
@@ -237,7 +252,7 @@ test('every tool operates its own prop and presents the committed outcome in red
         assert.deepEqual(webpSize(bytes), [576,512], id);
         uniqueSheets.add(createHash('sha256').update(bytes).digest('hex'));
         const p = player(), el = sprite();
-        const url = new URL('assets/companion/tool-actions/' + id + '.webp?v=body-1', baseURI).href;
+        const url = new URL('assets/companion/tool-actions/' + id + '.webp?v=scene-1', baseURI).href;
         p.art.warmTool(id);
         p.art.paint(el,'tool-input',undefined,{ tool:id });
         await p.settle(url);

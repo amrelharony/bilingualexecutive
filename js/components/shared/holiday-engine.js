@@ -115,7 +115,7 @@
             const params = new URLSearchParams(window.location.search);
             const override = params.get('holiday');
             if (override === 'none') return null;
-            if (override && HOLIDAYS[override]) return override;
+            if (override && Object.hasOwn(HOLIDAYS, override)) return override;
         } catch (_) {}
         const d = getCairoDate();
         const h = getHijriDate();
@@ -1711,12 +1711,20 @@
     // PUBLIC API
     // ──────────────────────────────────────────────────────────────────
 
+    let previewId = null;
+    function syncPreview(id) {
+        if (id === previewId) return;
+        previewId = id;
+        window.dispatchEvent(new Event('amr-calendar-change'));
+    }
+
     function start(forceHoliday) {
-        stop();
+        clearDecoration();
         const id = forceHoliday || detectActiveHoliday();
-        if (!id) return { active: null, theme: null };
-        const cfg = HOLIDAYS[id];
+        const cfg = Object.hasOwn(HOLIDAYS, id) ? HOLIDAYS[id] : null;
+        syncPreview(forceHoliday && cfg ? id : null);
         if (!cfg) return { active: null, theme: null };
+        if (_prefersReducedMotion) return { active: id, theme: cfg.theme, label: cfg.label };
 
         Engine.create();
         injectStyles('#holiday-canvas { will-change: transform; }');
@@ -1731,13 +1739,18 @@
         return { active: id, theme: cfg.theme, label: cfg.label };
     }
 
-    function stop() {
+    function clearDecoration() {
         Choreo.clearAll();
         Engine.destroy();
         const style = document.getElementById(STYLE_TAG_ID);
         if (style) style.remove();
         const banner = document.getElementById('holiday-banner');
         if (banner) banner.remove();
+    }
+
+    function stop() {
+        clearDecoration();
+        syncPreview(null);
     }
 
     function preview(holidayId) { return start(holidayId); }
@@ -1758,7 +1771,7 @@
         // user clicks "INITIALIZE OPERATIONS", or it never renders for
         // returning visitors who skip landing).
         await waitForLandingDismissed();
-        setTimeout(() => start(), 600);
+        setTimeout(() => { if (!previewId) start(); }, 600);
     }
 
     function waitForLandingDismissed() {
@@ -1809,6 +1822,7 @@
 
     window.HolidayEngine = {
         start, stop, preview,
+        get previewId() { return previewId; },
         detectActive: detectActiveHoliday,
         getCairoDate, getHijriDate, copticOrthodoxEaster,
         _Engine: Engine,

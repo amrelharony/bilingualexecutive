@@ -44,7 +44,7 @@ Edge functions need no build.
 
 Open `/?amr=1` to meet Amr on the Book screen. Each catalog tool has a dedicated full-body illustration and a matching prop animation. As you enter information, he works with that prop. When a result is available, his caption reports the tool’s output. His expression follows its verdict. For searches and documents he presents the result without grading it.
 
-Tap Amr’s head for a pat or his jacket for a playful poke. Either tap opens his controls. Hold for half a second for a high-five. Drag or flick him toward a corner, or move him with the arrow keys. On supported phones, choose **Enable tilt** to let him follow the device. **Hide Amr** tucks him away, and **Show Amr on page** in Settings brings him back. See the [gesture study and animation guide](docs/amr-motion.md).
+Tap or click Amr once to open chat. He turns his head and eyes toward the pointer, cups his ear when you linger, and marks his place when scrolling stops in the book. Hold for a high-five or drag him toward a corner. Visibility, sound and optional phone tilt are in Settings. [Gesture guide](docs/amr-motion.md) · [Scene gallery](https://bilingualexecutive.amrelharony.com/docs/amr-scenes.html)
 
 - `js/mascot/mascot-loader.js` loads the chat after app entry or when a reader opens it.
 - `js/mascot/amr-art.js` maps tool IDs to full-body frames in `assets/companion/`. The browser loads each WebP sheet on demand.

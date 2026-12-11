@@ -81,8 +81,19 @@ document.addEventListener('alpine:init', () => {
         }
     }
 
+    // Open-Meteo sends wall time in the requested zone and its UTC offset in seconds.
+    // The offset comes from the response so Cairo's seasonal time changes are respected.
+    function readingTime(payload, maxAge) {
+        const local = payload?.current?.time;
+        if (!local || !Number.isFinite(payload.utc_offset_seconds)) return null;
+        const stamp = Date.parse(local + 'Z') - payload.utc_offset_seconds * 1000;
+        const age = Date.now() - stamp;
+        return Number.isFinite(stamp) && age >= -15 * 60000 && age < maxAge ? stamp : null;
+    }
+
     Alpine.store('weather', {
         ready: false,
+        observedAt: null,
         tempC: null,
         apparentC: null,
         humidity: null,
@@ -101,10 +112,17 @@ document.addEventListener('alpine:init', () => {
         sensors: null,
         _subscribers: [],
         _timer: null,
+        _lastRequest: 0,
+        _requestId: 0,
 
         init() {
+            if (this._timer !== null) return;
             this.refresh();
-            this._timer = setInterval(() => this.refresh(), 60 * 60 * 1000);
+            this._timer = setInterval(() => { if (!document.hidden) this.refresh(); }, 60 * 60 * 1000);
+            document.addEventListener('visibilitychange', () => {
+                const age = Date.now() - this._lastRequest;
+                if (!document.hidden && age >= (this.ready ? 3600000 : 300000)) this.refresh();
+            });
             setInterval(() => {
                 this.statusLabel = baseStatusLabel();
                 if (!this.contextualStatus) this.contextualStatus = this.statusLabel;
@@ -119,17 +137,23 @@ document.addEventListener('alpine:init', () => {
         },
 
         async refresh() {
+            const request = ++this._requestId;
+            this._lastRequest = Date.now();
             let forecast;
             try {
                 forecast = await fetchJSON(FORECAST_URL, 6000);
+                if (request !== this._requestId) return;
                 const c = forecast && forecast.current;
-                if (!c) throw new Error('no current');
+                const observedAt = readingTime(forecast, 2 * 3600000);
+                if (observedAt === null || !Number.isFinite(c?.temperature_2m) || !Number.isInteger(c.weather_code)) throw new Error('incomplete or expired current weather');
 
+                this.observedAt = observedAt;
+                this.aq = null;
                 this.tempC      = Math.round(c.temperature_2m);
                 this.apparentC  = c.apparent_temperature != null ? Math.round(c.apparent_temperature) : this.tempC;
                 this.humidity   = c.relative_humidity_2m != null ? Math.round(c.relative_humidity_2m) : null;
                 this.code       = c.weather_code;
-                this.windKph    = Math.round(c.wind_speed_10m);
+                this.windKph    = Number.isFinite(c.wind_speed_10m) ? Math.round(c.wind_speed_10m) : null;
                 this.uv         = c.uv_index != null ? c.uv_index : null;
                 this.visibility = c.visibility != null ? c.visibility : null;
                 this.isDay      = c.is_day;
@@ -141,7 +165,7 @@ document.addEventListener('alpine:init', () => {
                 if (this.tempC < 5)  this.color = '#60a5fa';
                 if (this.tempC > 35) this.color = '#ef4444';
 
-                this.trendArrow = this._computeTrend();
+                this.trendArrow = this._computeTrend(c.time);
                 this.statusLabel = baseStatusLabel();
                 this.ready = true;
 
@@ -149,15 +173,20 @@ document.addEventListener('alpine:init', () => {
                     window._setWeatherMood(this.code);
                 }
             } catch (e) {
+                if (request !== this._requestId) return;
                 this.ready = false;
+                this.observedAt = null;
+                this.aq = null;
+                this.sensors = null;
                 return;
             }
 
             // AQ is best-effort. Never stale.
             try {
                 const aq = await fetchJSON(AQ_URL, 6000);
+                if (request !== this._requestId) return;
                 const ac = aq && aq.current;
-                if (!ac) throw new Error('no aq current');
+                if (!ac || readingTime(aq, 3 * 3600000) === null) throw new Error('no current air quality');
                 this.aq = {
                     pm10: ac.pm10 != null ? Math.round(ac.pm10) : null,
                     pm25: ac.pm2_5 != null ? Math.round(ac.pm2_5) : null,
@@ -166,6 +195,7 @@ document.addEventListener('alpine:init', () => {
                     hourlyTime: (aq.hourly && aq.hourly.time) || null,
                 };
             } catch (_) {
+                if (request !== this._requestId) return;
                 this.aq = null;
             }
 
@@ -173,10 +203,10 @@ document.addEventListener('alpine:init', () => {
             this._fanOut();
         },
 
-        _computeTrend() {
+        _computeTrend(cairoTime) {
             try {
                 if (!this.hourly || !this.hourly.time || !this.hourly.temperature_2m) return '→';
-                const nowIso = new Date().toISOString().slice(0, 13);
+                const nowIso = cairoTime.slice(0, 13);
                 let idx = this.hourly.time.findIndex(t => t.slice(0, 13) >= nowIso);
                 if (idx < 0) idx = 0;
                 const future = this.hourly.temperature_2m[idx + 3];

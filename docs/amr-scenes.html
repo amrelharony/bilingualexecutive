@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <base href="../">
+  <title>Amr’s scene gallery · The Bilingual Executive</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#f5f1e6;color:#193c36;font:1rem/1.5 system-ui,sans-serif}
+    main{width:min(100%,31rem);margin:auto;padding:clamp(16px,5vw,32px)}
+    a{color:#26554a;text-underline-offset:.22em}
+    h1{font:normal clamp(2.05rem,7vw,3rem)/1.05 Georgia,serif;margin:1.2rem 0 .75rem}
+    p{margin:0 0 1rem}
+    label{display:block;font-weight:650;margin:.8rem 0 .3rem}
+    select,button{font:inherit;min-height:46px;border:1px solid #a6b4a7;border-radius:10px;color:inherit;background:#fffdf7}
+    select{width:100%;padding:8px 12px}
+    button{cursor:pointer;padding:6px 9px}
+    :focus-visible{outline:3px solid #b6652d;outline-offset:2px}
+    .board{position:relative;display:grid;place-items:center;margin:14px 0 10px;background:#e7e7d9;border-radius:18px;border:1px solid #c5ccbb;overflow:hidden}
+    .board.dark{background:#172c2b}
+    .board>button{position:absolute;right:8px;bottom:8px;font-size:.8rem;min-width:46px}
+    #drawing{display:block;width:min(55vw,190px);aspect-ratio:3/4;margin:18px 0;background-repeat:no-repeat}
+    .controls{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:7px}
+    #replay{background:#234f46;border-color:#234f46;color:#fff}
+    #status{margin:.7rem 0;font:600 .95rem/1.4 system-ui,sans-serif}
+    @media(max-height:540px) and (orientation:landscape){#drawing{width:96px;margin:5px}h1{font-size:1.5rem;margin:.3rem 0}}
+  </style>
+</head>
+<body>
+  <main>
+    <a href="?amr=1">Back to the book</a>
+    <h1>Amr’s scene gallery</h1>
+    <p>Choose a drawing to preview it. In the book, Amr responds to Cairo’s clock, weather and calendar.</p>
+    <label for="scene">Scene</label>
+    <select id="scene"></select>
+    <div class="board"><span id="drawing" role="img" aria-label="Amr"></span><button id="backdrop" type="button" aria-pressed="false">Dark backdrop</button></div>
+    <div class="controls"><button id="prev" type="button">Previous</button><button id="replay" type="button">Replay</button><button id="next" type="button">Next</button></div>
+    <p id="status" role="status"></p>
+  </main>
+  <script src="js/mascot/amr-scenes.js?v=scene-1"></script>
+  <script src="js/mascot/amr-art.js?v=scene-1"></script>
+  <script>
+    const scene = document.getElementById('scene');
+    const drawing = document.getElementById('drawing');
+    const status = document.getElementById('status');
+    const names = {egyptNational:'Egyptian National Day', eidFitr:'Eid al-Fitr', eidAdha:'Eid al-Adha', mawlid:'Mawlid al-Nabi', shamElNessim:'Sham El-Nessim', mothersDay:'Mother’s Day'};
+    function title(id) {
+      const key = id.replace(/^(time|weather|holiday|gaze)-/, '');
+      return names[key] || key.replace(/([a-z])([A-Z])/g,'$1 $2').replaceAll('-', ' ').replace(/^./, c => c.toUpperCase());
+    }
+    function group(label, ids) {
+      const options = document.createElement('optgroup');
+      options.label = label;
+      ids.forEach(id => options.append(new Option(title(id), id)));
+      scene.append(options);
+    }
+    for (const [label,prefix] of [['Time of day','time-'],['Weather','weather-'],['Holidays','holiday-']]) {
+      group(label, AmrScenes.ids.filter(id => id.startsWith(prefix)));
+    }
+    group('Gestures', ['listen','bookmark']);
+    group('Gaze', ['up-left','up','up-right','left','center','right','down-left','down','down-right'].map(d => 'gaze-'+d));
+    function play() {
+      const id = scene.value, text = scene.selectedOptions[0].parentElement.label + ' · ' + title(id);
+      drawing.setAttribute('aria-label', 'Amr · ' + text);
+      status.textContent = text;
+      document.getElementById('replay').disabled = id.startsWith('gaze-');
+      AmrArt.paint(drawing, id);
+      history.replaceState(null, '', location.pathname + '#' + encodeURIComponent(id));
+    }
+    const initial = location.hash.slice(1);
+    if (Array.from(scene.options).some(option => option.value === initial)) scene.value = initial;
+    scene.addEventListener('change', play);
+    for (const [id,step] of [['prev',-1],['next',1]]) {
+      document.getElementById(id).addEventListener('click', () => {
+        scene.selectedIndex = (scene.selectedIndex + step + scene.length) % scene.length;
+        play();
+      });
+    }
+    document.getElementById('replay').addEventListener('click', () => AmrArt.replay(drawing));
+    document.getElementById('backdrop').addEventListener('click', event => {
+      event.currentTarget.setAttribute('aria-pressed', String(drawing.parentElement.classList.toggle('dark')));
+    });
+    play();
+  </script>
+</body>
+</html>

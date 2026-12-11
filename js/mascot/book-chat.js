@@ -279,12 +279,12 @@
     if (onDone) onDone(html, result, { source: 'kb' });
   }
 
-  async function streamServerLLM(question, onChunk, onDone, onError) {
+  async function streamServerLLM(question, onChunk, onDone, onError, readingContext) {
     var kbResult = matchQuery(question);
     var body = {
       message: question.slice(0, 500),
       history: _chatHistory.slice(-MAX_HISTORY),
-      context: _buildContext(kbResult)
+      context: [readingContext, _buildContext(kbResult)].filter(Boolean).join('\n\n')
     };
 
     var controller = new AbortController();
@@ -372,13 +372,13 @@
     clearHistory: _clearHistory,
 
     // Primary: server streaming (OpenClaw) → fallback: local KB
-    streamChat: async function (question, onChunk, onDone, onError) {
+    streamChat: async function (question, onChunk, onDone, onError, readingContext) {
       if (_serverAvailable) {
         await streamServerLLM(question, onChunk, onDone, function (err) {
           if (err && err.message === 'rate_limited') { if (onError) onError(err); return; }
           // Any other server failure → silently fall back to the KB
           _kbFallback(question, onDone);
-        });
+        }, readingContext);
         return;
       }
       _kbFallback(question, onDone);

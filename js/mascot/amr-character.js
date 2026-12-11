@@ -11,11 +11,13 @@
     const status = strip.querySelector('.amr-status');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     let ambient = 'idle';
+    let gaze = '';
     let toolActivity;
     let ambientCaption = caption.textContent;
     let localPose;
     let localSource = '';
     let localCaption;
+    let sceneCaption;
     let poseTimer;
     let captionTimer;
     let holdTimer;
@@ -25,23 +27,26 @@
     let intersecting = false;
 
     function render() {
-        const pose = localPose || ambient;
+        const pose = localPose || gaze || ambient;
         if (intersecting && !document.hidden && !document.querySelector('dialog[open]')) {
-            sprite.toggleAttribute('data-resting', !localPose && !['tool-input','tool-result','thinking','cheer','wave'].includes(ambient));
-            window.AmrArt?.paint(sprite, pose, () => { stage.dataset.art = 'ready'; }, localPose ? undefined : toolActivity);
+            sprite.toggleAttribute('data-resting', !localPose && !gaze && !['tool-input','tool-result','thinking','cheer','wave'].includes(ambient));
+            window.AmrArt?.paint(sprite, pose, () => { stage.dataset.art = 'ready'; }, localPose || gaze ? undefined : toolActivity);
         }
-        caption.textContent = localCaption || ambientCaption;
+        caption.textContent = localCaption || (localPose && sceneCaption) || ambientCaption;
     }
-    function setLocalPose(pose, duration, source = 'direct') {
+    function setLocalPose(pose, duration, source = 'direct', message) {
         clearTimeout(poseTimer);
         localPose = pose;
         localSource = source;
+        sceneCaption = message;
         render();
         if (duration) poseTimer = setTimeout(() => { localPose = null; render(); }, duration);
     }
     function sync({ pose, caption: text, activity }) {
         if (!window.AmrArt?.has(pose)) return;
-        if (pose !== ambient && !gesture) { clearTimeout(poseTimer); localPose = null; }
+        if (!gesture && ['tool-input','tool-result','thinking','cheer','wave','reading'].includes(pose)) {
+            clearTimeout(poseTimer); localPose = null; gaze = '';
+        }
         ambient = pose;
         toolActivity = activity;
         ambientCaption = text || 'Your book companion';
@@ -131,6 +136,13 @@
         if (event.detail && suppressClick) { suppressClick = false; return; }
         window.openAmr?.(button);
     });
+    button.addEventListener('amr-chat-unavailable', () => {
+        localCaption = 'Chat couldn’t load. Tap Amr to retry.';
+        status.textContent = localCaption;
+        clearTimeout(captionTimer);
+        captionTimer = setTimeout(() => { localCaption = null; render(); }, 4800);
+        render();
+    });
     button.addEventListener('keydown', event => {
         const positions = { ArrowLeft: position - .17, ArrowRight: position + .17, Home: 0, End: 1 };
         if (!Object.hasOwn(positions, event.key) || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -141,13 +153,22 @@
         announcePosition();
     });
     button.addEventListener('amr-life', event => {
-        if (!intersecting || gesture || reduced.matches || document.querySelector('dialog[open]') || ['thinking','cheer'].includes(ambient)) return;
+        if (!intersecting || gesture || reduced.matches || document.querySelector('dialog[open]') || ['tool-input','tool-result','thinking','cheer'].includes(ambient)) return;
         if (localPose && (localSource === 'direct' || localSource === 'sensor' && event.detail.source !== 'sensor')) return;
         event.detail.played = true;
-        setLocalPose(event.detail.pose, event.detail.duration, event.detail.source);
+        if (event.detail.source === 'gaze') {
+            if (localPose && (localSource === 'ambience' || localSource === 'rest')) {
+                clearTimeout(poseTimer); localPose = null;
+            }
+            gaze = event.detail.pose;
+            render();
+            return;
+        }
+        setLocalPose(event.detail.pose, event.detail.duration, event.detail.source, event.detail.caption);
     });
     button.addEventListener('amr-sensor-stop', () => { if (localSource === 'sensor') setLocalPose(null); });
     button.addEventListener('amr-attention-stop', () => { if (localSource === 'attention') setLocalPose(null); });
+    button.addEventListener('amr-gaze-stop', () => { if (gaze) { gaze = ''; render(); } });
     window.addEventListener('amr-pose-change', event => sync(event.detail));
     if (window.AmrPose?.current) sync(window.AmrPose.current);
     else render();
@@ -157,7 +178,7 @@
         stage.toggleAttribute('data-visible', visible);
         if (!visible && gesture) endGesture(null, true);
         if (visible) render();
-        else { clearTimeout(poseTimer); localPose = null; window.AmrArt?.cancel(sprite); }
+        else { clearTimeout(poseTimer); localPose = null; gaze = ''; window.AmrArt?.cancel(sprite); }
     }
     const observer = new IntersectionObserver(([entry]) => {
         intersecting = entry.isIntersecting;

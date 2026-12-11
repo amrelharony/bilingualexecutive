@@ -1,12 +1,10 @@
-/* Amr stays with the workspace. Opening his conversation is a separate action. */
+/* Tap Amr to chat; a drag or a deliberate hold is a separate gesture. */
 (() => {
     'use strict';
     const companion = document.getElementById('amr-page-companion');
     const figure = companion.querySelector('.amr-page-figure');
     const sprite = companion.querySelector('.amr-page-sprite');
-    const actions = document.getElementById('amr-quick-actions');
     const note = companion.querySelector('.amr-page-note');
-    const caption = actions.querySelector('.amr-page-caption');
     const settingsToggle = document.querySelector('[data-amr-page-toggle]');
     const shell = document.querySelector('.app-shell');
     const storage = window.safeStorage;
@@ -21,24 +19,22 @@
     let route = '';
     let userDock = false;
     let ambient = 'idle';
+    let gaze = '';
     let toolActivity;
     let local = '';
     let localSource = '';
     let poseTimer, noteTimer, layoutFrame, layoutTimer, drag, activePanel, holdTimer, docking;
-    let lastTap = 0;
-    let taps = 0;
-    let tapPose = 'pat';
     const layoutObserver = new MutationObserver(() => {
-        if (layoutTimer || companion.hidden || !actions.hidden) return;
+        if (layoutTimer || companion.hidden) return;
         layoutTimer = setTimeout(() => { layoutTimer = 0; schedulePosition(); }, 65);
     });
     let ignoreClick = false;
 
     function paint() {
         if (companion.hidden) return;
-        const pose = local || ambient;
-        sprite.toggleAttribute('data-resting', !local && !['tool-input','tool-result','thinking','cheer','wave'].includes(ambient));
-        window.AmrArt?.paint(sprite, pose, undefined, local ? undefined : toolActivity);
+        const pose = local || gaze || ambient;
+        sprite.toggleAttribute('data-resting', !local && !gaze && !['tool-input','tool-result','thinking','cheer','wave'].includes(ambient));
+        window.AmrArt?.paint(sprite, pose, undefined, local || gaze ? undefined : toolActivity);
     }
     function gesturePose(pose, milliseconds = 0, source = 'direct') {
         clearTimeout(poseTimer);
@@ -46,15 +42,6 @@
         localSource = source;
         paint();
         if (milliseconds) poseTimer = setTimeout(() => { local = ''; paint(); }, milliseconds);
-    }
-    function menu(open) {
-        actions.hidden = !open;
-        figure.setAttribute('aria-expanded', String(open));
-        if (open) {
-            note.hidden = true;
-            const outcome = window.AmrToolActivity?.lastOutcome();
-            if (outcome) caption.textContent = outcome.caption;
-        }
     }
     function frameBounds() {
         const view = window.visualViewport;
@@ -102,7 +89,7 @@
         return lines;
     }
     function position(checkControls = true) {
-        if (companion.hidden || drag || !actions.hidden) return;
+        if (companion.hidden || drag) return;
         const b = frameBounds(), w = figure.offsetWidth, h = figure.offsetHeight;
         const focus = document.activeElement;
         const focusBox = focus && focus.matches('input, textarea, select, [contenteditable="true"]') ? focus.getBoundingClientRect() : null;
@@ -138,7 +125,7 @@
         place(best.x, best.y, best.side, best.edge);
     }
     function schedulePosition() {
-        if (layoutFrame || !actions.hidden || companion.hidden || drag || docking) return;
+        if (layoutFrame || companion.hidden || drag || docking) return;
         layoutFrame = requestAnimationFrame(() => {
             layoutFrame = 0;
             if (!docking) position();
@@ -151,7 +138,8 @@
         settingsToggle.querySelector('.sidebar-label').textContent = enabled ? 'Amr on page' : 'Show Amr on page';
         if (companion.hidden) {
             if (drag) cancelDrag();
-            menu(false); note.hidden = true; gesturePose('');
+            gaze = '';
+            note.hidden = true; gesturePose('');
             docking?.cancel(); docking = null;
             window.AmrArt?.cancel(sprite);
         } else { paint(); schedulePosition(); }
@@ -160,14 +148,6 @@
         enabled = value; storage?.set('amr-page-visible', String(value)); refresh();
     }
     settingsToggle.addEventListener('click', () => visibility(!enabled));
-    actions.querySelector('[data-amr-hide]').addEventListener('click', () => {
-        visibility(false);
-        document.querySelector('.app-options-toggle')?.focus({ preventScroll: true });
-    });
-    actions.querySelector('[data-amr-ask]').addEventListener('click', () => {
-        menu(false);
-        window.openAmr?.(figure);
-    });
     function saveDock(side, edge, speed = 0) {
         const from = figure.getBoundingClientRect();
         docking?.cancel();
@@ -211,7 +191,6 @@
         clearTimeout(poseTimer);
         const box = figure.getBoundingClientRect();
         if (docking) { docking.cancel(); docking = null; place(box.left, box.top, companion.dataset.side, companion.dataset.edge); }
-        tapPose = e.clientY - box.top < box.height * .34 ? 'pat' : 'poke';
         drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: box.left, top: box.top, bounds: frameBounds(),
             lastX: e.clientX, lastY: e.clientY, lastAt: e.timeStamp, speed: 0, moved: false, held: false };
         holdTimer = setTimeout(() => {
@@ -226,7 +205,7 @@
         if (!drag.moved) {
             clearTimeout(holdTimer);
             drag.moved = true; drag.startMove = e.timeStamp;
-            companion.dataset.dragging = 'true'; menu(false); note.hidden = true; gesturePose('lifted');
+            companion.dataset.dragging = 'true'; note.hidden = true; gesturePose('lifted');
         }
         const stepX = e.clientX - drag.lastX, stepY = e.clientY - drag.lastY;
         const elapsed = Math.max(12, e.timeStamp - drag.lastAt);
@@ -276,50 +255,54 @@
     });
     figure.addEventListener('click', e => {
         if (ignoreClick && e.detail !== 0) { ignoreClick = false; return; }
-        const repeat = e.detail !== 0 && performance.now() - lastTap < 800 && lastTap > 0;
-        taps = repeat ? taps + 1 : 1;
-        lastTap = e.detail ? performance.now() : 0;
-        if (repeat) { menu(true); gesturePose(taps >= 3 ? 'delight' : tapPose, 1100); return; }
-        const opening = actions.hidden;
-        menu(opening);
-        if (opening) gesturePose(e.detail ? tapPose : 'wave', 1080);
-        else gesturePose('');
+        window.openAmr?.(figure);
     });
     figure.addEventListener('keydown', e => {
         const side = { ArrowLeft: 'left', ArrowRight: 'right' }[e.key];
         const edge = { ArrowUp: 'top', ArrowDown: 'bottom' }[e.key];
         if (!side && !edge || e.altKey || e.ctrlKey || e.metaKey) return;
-        e.preventDefault(); menu(false);
+        e.preventDefault();
         saveDock(side || companion.dataset.side, edge || companion.dataset.edge);
         gesturePose(side === 'left' ? 'walk-left' : side === 'right' ? 'walk-right' : 'land', 730);
     });
     figure.addEventListener('amr-life', e => {
-        if (companion.hidden || drag || !actions.hidden || reduced.matches || ['tool-input','tool-result','thinking','cheer'].includes(ambient)) return;
+        if (companion.hidden || drag || reduced.matches || ['tool-input','tool-result','thinking','cheer'].includes(ambient)) return;
         if (local && (localSource === 'direct' || localSource === 'sensor' && e.detail.source !== 'sensor')) return;
         e.detail.played = true;
+        if (e.detail.source === 'gaze') {
+            if (local && (localSource === 'ambience' || localSource === 'rest')) {
+                clearTimeout(poseTimer); local = ''; note.hidden = true;
+            }
+            gaze = e.detail.pose;
+            paint();
+            return;
+        }
         gesturePose(e.detail.pose, e.detail.duration, e.detail.source);
+        if (e.detail.caption) showNote(e.detail.caption, e.detail.duration);
     });
     figure.addEventListener('amr-sensor-stop', () => { if (localSource === 'sensor') gesturePose(''); });
     figure.addEventListener('amr-attention-stop', () => { if (localSource === 'attention') gesturePose(''); });
-    document.addEventListener('pointerdown', e => { if (!actions.hidden && !companion.contains(e.target)) menu(false); }, true);
-    document.addEventListener('focusin', e => { if (!companion.contains(e.target)) { menu(false); schedulePosition(); } });
-    companion.addEventListener('keydown', e => {
-        if (e.key === 'Escape' && !actions.hidden) { menu(false); figure.focus({ preventScroll: true }); }
-    });
-    function updatePose({ pose, caption: message, activity }) {
-        if (pose !== ambient && !drag && actions.hidden) gesturePose('');
-        ambient = pose;
-        toolActivity = activity;
-        const previousResult = !actions.hidden && !activity && window.AmrToolActivity?.lastOutcome();
-        caption.textContent = previousResult?.caption || message;
-        paint();
-        clearTimeout(noteTimer); note.hidden = true;
-        if (companion.hidden || !actions.hidden || drag || !['tool-input','tool-result'].includes(pose)) return;
+    figure.addEventListener('amr-gaze-stop', () => { if (gaze) { gaze = ''; paint(); } });
+    document.addEventListener('focusin', e => { if (!companion.contains(e.target)) schedulePosition(); });
+    function showNote(message, duration) {
+        clearTimeout(noteTimer);
         note.textContent = message;
         note.hidden = false;
         const focus = document.activeElement;
         if (focus?.matches('input, textarea, select') && overlap(note.getBoundingClientRect(), focus.getBoundingClientRect())) note.hidden = true;
-        noteTimer = setTimeout(() => { note.hidden = true; }, pose === 'tool-result' ? 4800 : 1800);
+        noteTimer = setTimeout(() => { note.hidden = true; }, duration);
+    }
+    figure.addEventListener('amr-chat-unavailable', () => showNote('Chat couldn’t load. Tap Amr to retry.', 4800));
+    function updatePose({ pose, caption: message, activity }) {
+        if (!drag && ['tool-input','tool-result','thinking','cheer','wave','reading'].includes(pose)) {
+            gaze = ''; local = ''; clearTimeout(poseTimer);
+        }
+        ambient = pose;
+        toolActivity = activity;
+        paint();
+        clearTimeout(noteTimer); note.hidden = true;
+        if (companion.hidden || drag || !['tool-input','tool-result'].includes(pose)) return;
+        showNote(message, pose === 'tool-result' ? 4800 : 1800);
     }
     window.addEventListener('amr-pose-change', e => updatePose(e.detail));
     if (window.AmrPose?.current) updatePose(window.AmrPose.current);
@@ -331,7 +314,7 @@
             const next = [app.viewMode, app.currentTab, app.currentGroup, app.activeChapterId].join('/');
             if (next !== route) {
                 if (drag) cancelDrag();
-                route = next; userDock = false; docking?.cancel(); docking = null; menu(false); note.hidden = true; gesturePose('');
+                route = next; userDock = false; docking?.cancel(); docking = null; note.hidden = true; gaze = ''; gesturePose('');
                 layoutObserver.disconnect();
                 activePanel = null;
                 window.Alpine.nextTick(() => {

@@ -25,35 +25,61 @@
   panel.id = 'amr-chat';
   panel.className = 'mascot-panel';
   panel.setAttribute('aria-labelledby', 'amr-chat-title');
-  panel.innerHTML =
-    '<div class="mascot-panel-inner">' +
-      '<header class="mascot-header">' +
-        '<button type="button" class="mascot-header-avatar" aria-label="Wave to Amr" title="Wave to Amr"><span class="mascot-avatar-fallback">A</span></button>' +
-        '<div class="mascot-header-info"><h2 class="mascot-header-title" id="amr-chat-title">Ask Amr</h2>' +
-        '<p class="mascot-header-sub">Your book companion</p></div>' +
-        '<button type="button" class="mascot-close-btn" aria-label="Close chat" autofocus><span aria-hidden="true">&times;</span></button>' +
-      '</header>' +
-      '<div class="mascot-chat" role="log" aria-label="Conversation with Amr" aria-live="polite" aria-relevant="additions"></div>' +
-      '<form class="mascot-input-wrap">' +
-        '<button type="button" class="mascot-voice-btn" hidden aria-label="Dictate a question" title="Dictate a question" aria-pressed="false"><i class="fa-solid fa-microphone" aria-hidden="true"></i></button>' +
-        '<input class="mascot-input" type="text" placeholder="Ask about the book…" aria-label="Question for Amr" autocomplete="off" maxlength="500" enterkeyhint="send">' +
-        '<button type="submit" class="mascot-send" aria-label="Send question" title="Send question" disabled><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></button>' +
-      '</form>' +
-    '</div>';
+  panel.innerHTML = `
+    <div class="mascot-panel-inner">
+      <header class="amr-chat-bar">
+        <div class="amr-chat-mark"><i class="fa-solid fa-book-open" aria-hidden="true"></i></div>
+        <button type="button" class="amr-chat-back" aria-label="Back to conversation" hidden><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></button>
+        <div class="amr-chat-heading"><h2 id="amr-chat-title">Ask Amr</h2><p class="amr-chat-subtitle">The Bilingual Executive</p></div>
+        <button type="button" class="amr-chat-find" aria-label="Find a tool" title="Find a tool" hidden><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></button>
+        <button type="button" class="mascot-close-btn" aria-label="Close chat" title="Close chat" autofocus><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </header>
+      <div class="mascot-chat">
+        <div class="amr-chat-welcome">
+          <div><h3>What are you working on?</h3><p></p></div>
+          <button type="button" class="amr-chat-avatar" aria-label="Wave to Amr" title="Wave to Amr"><span aria-hidden="true">A</span></button>
+        </div>
+        <div class="amr-chat-thread" role="log" aria-label="Conversation with Amr" aria-live="polite" aria-relevant="additions"></div>
+        <aside class="amr-chat-result" aria-label="Latest tool result" hidden><strong>Your latest result</strong><p></p></aside>
+        <div class="mascot-prompts"></div>
+      </div>
+      <section class="amr-tool-finder" aria-label="Search the book toolkit" hidden>
+        <label class="amr-tool-query"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" autocomplete="off" enterkeyhint="search" placeholder="Search by tool or task" aria-label="Search by tool or task" aria-controls="amr-tool-matches"></label>
+        <p class="amr-tool-count" role="status"></p>
+        <div class="amr-tool-matches" id="amr-tool-matches"></div>
+      </section>
+      <form class="mascot-input-wrap">
+        <div class="amr-chat-field">
+          <textarea class="mascot-input" rows="1" placeholder="Ask Amr a question…" aria-label="Question for Amr" maxlength="500" enterkeyhint="send"></textarea>
+          <button type="button" class="mascot-voice-btn" hidden aria-label="Dictate a question" title="Dictate a question" aria-pressed="false"><i class="fa-solid fa-microphone" aria-hidden="true"></i></button>
+          <button type="submit" class="mascot-send" aria-label="Send question" title="Send question" disabled><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></button>
+        </div>
+      </form>
+    </div>`;
   document.body.appendChild(panel);
   const log = panel.querySelector('.mascot-chat');
+  const thread = panel.querySelector('.amr-chat-thread');
+  const welcome = panel.querySelector('.amr-chat-welcome');
+  const mark = panel.querySelector('.amr-chat-mark');
+  const resultCard = panel.querySelector('.amr-chat-result');
+  const heading = panel.querySelector('#amr-chat-title');
+  const subtitle = panel.querySelector('.amr-chat-subtitle');
+  const prompts = panel.querySelector('.mascot-prompts');
+  const finder = panel.querySelector('.amr-tool-finder');
+  const finderQuery = finder.querySelector('input');
+  const find = panel.querySelector('.amr-chat-find');
+  const back = panel.querySelector('.amr-chat-back');
   const input = panel.querySelector('.mascot-input');
   const send = panel.querySelector('.mascot-send');
   const close = panel.querySelector('.mascot-close-btn');
   const form = panel.querySelector('form');
-  const portrait = panel.querySelector('.mascot-header-avatar');
-  const caption = panel.querySelector('.mascot-header-sub');
+  const portrait = panel.querySelector('.amr-chat-avatar');
   const sprite = document.createElement('span');
   sprite.className = 'amr-sprite';
   sprite.setAttribute('aria-hidden', 'true');
   function paintPortrait(state) {
     if (!panel.open || !state) return;
-    caption.textContent = state.caption;
+    portrait.title = state.caption ? state.caption + ' · Wave to Amr' : 'Wave to Amr';
     window.AmrArt?.paint(sprite, state.pose, () => {
       if (sprite.parentNode !== portrait) portrait.replaceChildren(sprite);
     }, state.activity);
@@ -64,8 +90,9 @@
   let returnFocus = null;
   let recognition = null;
   let streaming = false;
-  let prompts = null;
-  let lastStarter;
+  let context = {};
+  let conversation = false;
+  let finderTrigger = null;
   let unread = 0;
   let lastSubmit = 0;
   let promptTimer = 0;
@@ -88,26 +115,32 @@
     const showLatest = unread > 0;
     clearBadge();
     hideNotice();
-    const changedContext = refreshStarters();
+    // The activity reader describes the visible tool before the modal covers it.
+    const changedContext = refreshContext(window.AmrToolActivity?.lastOutcome());
     panel.showModal();
     panel.classList.add('open');
     paintPortrait(window.AmrPose?.current);
     updateViewport();
-    updateScroll(showLatest || changedContext);
+    updateSend();
+    if (showLatest || (conversation && changedContext)) updateScroll(true);
     window.AmrPose?.react('wave');
     playCue(460);
     if (window.matchMedia('(pointer: fine)').matches) input.focus({ preventScroll: true });
     else close.focus({ preventScroll: true });
   }
   close.addEventListener('click', () => panel.close());
+  panel.addEventListener('cancel', event => {
+    if (!finder.hidden) { event.preventDefault(); showFinder(false, true); }
+  });
   panel.addEventListener('click', event => { if (event.target === panel) panel.close(); });
   panel.addEventListener('close', () => {
     panel.classList.remove('open');
     recognition?.abort();
+    if (!finder.hidden) showFinder(false, false);
     // The page character is hidden while a dialog is open. Let its layout update before restoring focus.
     const invoker = returnFocus;
     requestAnimationFrame(() => {
-      if (!panel.open) (visible(invoker) ? invoker : companionTrigger())?.focus({ preventScroll: true });
+      if (!panel.open && !document.querySelector('dialog[open]')) (visible(invoker) ? invoker : companionTrigger())?.focus({ preventScroll: true });
     });
   });
   window.visualViewport?.addEventListener('resize', updateViewport);
@@ -118,48 +151,149 @@
     message.className = 'mascot-msg mascot-msg-' + speaker;
     message.setAttribute('aria-label', speaker === 'user' ? 'You' : 'Amr');
     message.textContent = text;
-    log.appendChild(message);
+    thread.appendChild(message);
     return message;
   }
 
   function updateSend() {
     send.disabled = streaming || !input.value.trim() || Date.now() - lastSubmit < 1500;
+    input.style.height = 'auto';
+    input.style.height = Math.min(input.scrollHeight, 108) + 'px';
   }
 
-  function refreshStarters() {
-    if (streaming) return;
-    const view = appShell && window.Alpine?.$data(appShell);
-    let question = null;
-    let context = '';
-    if (view?.viewMode === 'tools' && view.currentTool) {
-      const tool = view.currentTool;
-      question = 'Which book idea can I apply in ' + tool.label + '?';
-      context = tool.desc || '';
-    } else if (view?.viewMode === 'academy' && view.activeChapter) {
-      const chapter = view.activeChapter;
-      question = 'What should I take away from chapter ' + chapter.id + ', “' + chapter.title + '”?';
-    }
-    if (question === lastStarter) return;
-    lastStarter = question;
-    showPrompts(question ? [question, chat.TOPICS[0]] : [chat.TOPICS[0], 'Key frameworks'], context);
-    return true;
+  function refreshContext(outcome) {
+    const view = window.Alpine?.$data(appShell);
+    const tool = !view?.showLanding && view?.viewMode === 'tools' ? view.currentTool : null;
+    const chapter = !view?.showLanding && view?.viewMode === 'academy' ? view.activeChapter : null;
+    const caption = tool && outcome?.tool === tool.id ? outcome.caption : '';
+    const key = [tool?.id, chapter?.id, caption].join('|');
+    const changed = context.key !== key;
+    context = { key, tool, chapter, caption };
+    subtitle.textContent = tool?.label || chapter?.title || 'The Bilingual Executive';
+    welcome.querySelector('p').textContent = tool ? 'Talk through ' + tool.label + ' with me.' :
+      chapter ? 'Let’s unpack chapter ' + chapter.id + ' together.' : 'Ask about a chapter, a framework or a tool.';
+    resultCard.hidden = !caption;
+    resultCard.querySelector('p').textContent = caption || '';
+    if (caption) thread.appendChild(resultCard);
+    else resultCard.remove();
+    if (changed && !streaming) initialPrompts();
+    return changed;
   }
 
-  function showPrompts(questions, firstContext = '') {
-    prompts?.remove();
-    prompts = null;
-    if (!questions.length) return;
-    prompts = document.createElement('div');
-    prompts.className = 'mascot-prompts';
-    for (const [index, question] of questions.slice(0, 2).entries()) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = question;
-      button.addEventListener('click', event => submitQuestion(question, event.detail === 0, index === 0 ? firstContext : ''));
-      prompts.appendChild(button);
-    }
-    log.appendChild(prompts);
+  function action(label, glyph, handler) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.innerHTML = '<i aria-hidden="true"></i><span></span><i class="fa-solid fa-chevron-right" aria-hidden="true"></i>';
+    button.firstElementChild.className = 'fa-solid fa-' + glyph;
+    button.querySelector('span').textContent = label;
+    button.addEventListener('click', handler);
+    prompts.appendChild(button);
+    return button;
   }
+
+  function ask(label, question, icon) {
+    return action(label, icon, event => submitQuestion(question, event.detail === 0));
+  }
+
+  function initialPrompts() {
+    prompts.replaceChildren();
+    const { tool, chapter, caption } = context;
+    if (caption) ask('Help me interpret this result', 'What does my ' + tool.label + ' result “' + caption + '” mean?', 'chart-simple');
+    else if (tool) ask('Connect this tool to the book', 'Which book idea can I apply in ' + tool.label + '?', 'book-open');
+    else if (chapter) ask('Explain this chapter', 'What should I take away from chapter ' + chapter.id + ', “' + chapter.title + '”?', 'book-open');
+    else ask('Summarize the book', chat.TOPICS[0], 'book-open');
+    ask('Explore a framework', 'What are the book’s key frameworks?', 'layer-group');
+    if (!conversation) action('Find a tool for my task', 'magnifying-glass', event => showFinder(true, true, event.currentTarget));
+  }
+
+  function showPrompts(questions) {
+    prompts.replaceChildren();
+    for (const question of questions.slice(0, 2)) ask(question, question, 'comment');
+  }
+
+  function beginConversation() {
+    if (conversation) return;
+    conversation = true;
+    panel.classList.add('amr-has-conversation');
+    mark.replaceChildren(portrait);
+    welcome.hidden = true;
+    find.hidden = false;
+  }
+
+  function renderMatches() {
+    const view = window.Alpine?.$data(appShell);
+    const query = finderQuery.value.trim().toLocaleLowerCase();
+    const terms = query.split(/\s+/).filter(Boolean);
+    const matches = [];
+    for (const [group, tools] of Object.entries(view?.tools || {})) {
+      for (const tool of tools) {
+        const label = tool.label.toLocaleLowerCase();
+        const content = label + ' ' + (tool.desc || '').toLocaleLowerCase();
+        if (terms.every(term => content.includes(term))) matches.push({tool, group, rank: label === query ? 0 : label.includes(query) ? 1 : 2});
+      }
+    }
+    const recent = Array.isArray(view?.recentToolIds) ? view.recentToolIds : [];
+    const picks = [...recent, 'mysteryshop', 'expgap', 'translator', 'glossary'];
+    const results = finder.querySelector('.amr-tool-matches');
+    const count = finder.querySelector('.amr-tool-count');
+    results.replaceChildren();
+    if (query) matches.sort((a,b) => a.rank - b.rank || a.tool.label.localeCompare(b.tool.label));
+    const rows = query ? matches : [...new Set(picks)].map(id => matches.find(row => row.tool.id === id)).filter(Boolean).slice(0, 5);
+    if (query) count.textContent = matches.length ? matches.length + (matches.length === 1 ? ' matching tool' : ' matching tools') : 'No matching tools. Try another word.';
+    else count.textContent = rows.length ? 'Tools to explore' : 'Loading the toolkit…';
+    for (const {tool, group} of rows) {
+      const link = document.createElement('a');
+      link.href = '#tool/' + encodeURIComponent(tool.id);
+      link.innerHTML = '<span></span><small></small><i class="fa-solid fa-arrow-right" aria-hidden="true"></i>';
+      link.firstElementChild.textContent = tool.label;
+      link.querySelector('small').textContent = group.charAt(0).toUpperCase() + group.slice(1) + ((tool.vip || group === 'sims') && !view.isVipMode ? ' · VIP' : '');
+      link.addEventListener('click', event => {
+        if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) panel.close();
+      });
+      results.appendChild(link);
+    }
+    finder.scrollTop = 0;
+  }
+
+  function showFinder(open, focus, source) {
+    panel.classList.toggle('amr-finding', open);
+    log.hidden = form.hidden = open;
+    finder.hidden = !open;
+    back.hidden = !open;
+    mark.hidden = open;
+    find.hidden = open || !conversation;
+    heading.textContent = open ? 'Find a tool' : 'Ask Amr';
+    if (open) {
+      finderTrigger = source;
+      finderQuery.value = '';
+      renderMatches();
+      if (focus) finderQuery.focus({preventScroll:true});
+    } else {
+      updateSend();
+      if (focus) (finderTrigger?.isConnected && !finderTrigger.hidden ? finderTrigger : close).focus({preventScroll:true});
+    }
+  }
+  find.addEventListener('click', () => showFinder(true, true, find));
+  back.addEventListener('click', () => showFinder(false, true));
+  finderQuery.addEventListener('input', renderMatches);
+  finderQuery.addEventListener('keydown', event => {
+    if (event.isComposing || !['ArrowDown', 'Enter'].includes(event.key)) return;
+    const links = finder.querySelectorAll('.amr-tool-matches a');
+    if (!links.length) return;
+    event.preventDefault();
+    if (event.key === 'Enter' && links.length === 1) links[0].click();
+    else links[0].focus();
+  });
+  document.addEventListener('alpine:initialized', () => {
+    if (!finder.hidden) renderMatches();
+  }, { once: true });
+  finder.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !event.isComposing) {
+      event.preventDefault();
+      event.stopPropagation();
+      showFinder(false, true);
+    }
+  });
 
   function updateScroll(wasAtEnd) {
     if (wasAtEnd) log.scrollTop = log.scrollHeight;
@@ -171,9 +305,11 @@
     log.scrollTop = Math.min(log.scrollHeight - log.clientHeight, start);
   }
 
-  function submitQuestion(value, focusReply = false, toolDescription = '') {
+  function submitQuestion(value, focusReply = false) {
     const question = value.trim().slice(0, 500);
     if (!question || streaming || Date.now() - lastSubmit < 1500) return;
+    const submittedContext = context.key;
+    beginConversation();
     showPrompts([]);
     recognition?.abort();
     appendMessage('user', question);
@@ -199,7 +335,6 @@
       streaming = false;
       reply.removeAttribute('aria-busy');
       window.AmrPose?.setThinking(false);
-      if (panel.open) refreshStarters();
       updateSend();
       clearTimeout(promptTimer);
       promptTimer = setTimeout(() => {
@@ -208,8 +343,10 @@
       }, Math.max(0, 1500 - (Date.now() - lastSubmit)));
     }
 
-    const bookQuery = toolDescription ? question + '\nThe tool’s description is “' + toolDescription + '”' : question;
-    chat.streamChat(bookQuery, text => {
+    const { tool, chapter } = context;
+    const readingContext = tool ? 'Current tool: ' + tool.label + '. ' + (tool.desc || '') :
+      chapter ? 'Current chapter: ' + chapter.id + ', ' + chapter.title : '';
+    chat.streamChat(question, text => {
       const follow = atEnd();
       reply.textContent = text;
       revealReply(reply, follow);
@@ -217,7 +354,8 @@
       const follow = atEnd();
       // Only the bundled book entries include trusted HTML. Remote answers are escaped before formatting.
       reply.innerHTML = info.source === 'kb' ? answer : renderText(answer);
-      showPrompts(chat.getFollowUps(result.matches.map(match => match.entry.cat)).filter(item => item !== question));
+      if (submittedContext === context.key) showPrompts(chat.getFollowUps(result.matches.map(match => match.entry.cat)).filter(item => item !== question));
+      else initialPrompts();
       if (Date.now() - lastSubmit < 1500) prompts?.querySelectorAll('button').forEach(button => { button.disabled = true; });
       finish();
       revealReply(reply, follow);
@@ -227,13 +365,23 @@
       reply.textContent = error?.message === 'rate_limited'
         ? 'The chat limit has been reached. Please try again later.'
         : 'Amr couldn’t finish that answer. Please try your question again.';
+      action('Edit my question', 'pen', () => {
+        if (!input.value.trim()) input.value = question;
+        updateSend();
+        input.focus();
+      });
       finish();
       updateScroll(follow);
-    });
+    }, readingContext);
   }
 
-  appendMessage('bot', 'Hi, I’m Amr. Which idea from The Bilingual Executive would you like to explore?');
   input.addEventListener('input', updateSend);
+  input.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
+      event.preventDefault();
+      form.requestSubmit();
+    }
+  });
   form.addEventListener('submit', event => { event.preventDefault(); submitQuestion(input.value); });
 
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;

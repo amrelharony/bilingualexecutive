@@ -5,29 +5,42 @@
   window.__mascotLoaderStarted = true;
 
   let pending;
-  const enhancements = ['sono-engine.js?v=quiet-1', 'companion-sprites.js?v=props-1'];
-  const loaded = new Set();
+  const enhancements = ['sono-engine.js?v=quiet-1', 'companion-sprites.js?v=scene-1'];
+  const scripts = new Map();
   function loadScript(file) {
-    if (loaded.has(file)) return Promise.resolve();
-    return new Promise((resolve, reject) => {
+    if (scripts.has(file)) return scripts.get(file);
+    const ready = new Promise((resolve, reject) => {
       const script = document.createElement('script');
       script.src = 'js/mascot/' + file;
-      script.onload = () => { loaded.add(file); resolve(); };
-      script.onerror = () => { script.remove(); reject(new Error('Could not load ' + file)); };
+      script.onload = () => resolve();
+      script.onerror = () => { scripts.delete(file); script.remove(); reject(new Error('Could not load ' + file)); };
       document.head.appendChild(script);
     });
+    scripts.set(file, ready);
+    return ready;
   }
   function loadMascot() {
     if (!pending) {
-      const decorative = enhancements.map(file => loadScript(file).catch(error => console.warn('[Amr]', error)));
-      pending = Promise.all([loadScript('book-chat.js?v=amr-1'), ...decorative])
-        .then(() => loadScript('mascot-assistant.js?v=props-1'))
+      for (const file of enhancements) loadScript(file).catch(error => console.warn('[Amr]', error));
+      pending = loadScript('book-chat.js?v=scene-1')
+        .then(() => loadScript('mascot-assistant.js?v=scene-1'))
         .catch(error => { pending = null; throw error; });
     }
     return pending;
   }
 
-  window.openAmr = trigger => loadMascot().then(() => window.bookMascot?.open(trigger)).catch(error => console.warn('[Amr]', error));
+  window.openAmr = async trigger => {
+    try {
+      trigger?.setAttribute('aria-busy', 'true');
+      await loadMascot();
+      window.bookMascot.open(trigger);
+    } catch (error) {
+      console.warn('[Amr]', error);
+      trigger?.dispatchEvent(new Event('amr-chat-unavailable'));
+    } finally {
+      trigger?.removeAttribute('aria-busy');
+    }
+  };
   window.addEventListener('amr-activity-wake', () => loadMascot().catch(error => console.warn('[Amr]', error)));
   function entered() {
     const shell = document.querySelector('.app-shell');
