@@ -354,6 +354,12 @@
       const follow = atEnd();
       // Only the bundled book entries include trusted HTML. Remote answers are escaped before formatting.
       reply.innerHTML = info.source === 'kb' ? answer : renderText(answer);
+      if (info.source === 'kb') {
+        const source = document.createElement('small');
+        source.className = 'amr-answer-source';
+        source.textContent = 'Amr · Built-in book guide';
+        reply.prepend(source);
+      }
       if (submittedContext === context.key) showPrompts(chat.getFollowUps(result.matches.map(match => match.entry.cat)).filter(item => item !== question));
       else initialPrompts();
       if (Date.now() - lastSubmit < 1500) prompts?.querySelectorAll('button').forEach(button => { button.disabled = true; });

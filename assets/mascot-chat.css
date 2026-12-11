@@ -94,9 +94,11 @@ html[data-theme="light"] .mascot-panel { color-scheme: light; }
     padding: 10px 14px; white-space: pre-wrap;
 }
 .mascot-msg-bot { border-inline-start: 2px solid var(--shell-accent); padding-inline: 12px 2px; }
-.mascot-msg-bot::before {
-    display: block; content: 'Amr'; color: var(--shell-accent); font-size: .77rem; font-weight: 700; margin-bottom: 3px;
+.mascot-msg-bot::before, .amr-answer-source {
+    display: block; color: var(--shell-accent); font-size: .77rem; font-weight: 700; margin-bottom: 3px;
 }
+.mascot-msg-bot::before { content: 'Amr'; }
+.mascot-msg-bot:has(.amr-answer-source)::before { content: none; }
 .mascot-msg-bot[aria-busy="true"] { color: var(--shell-muted); }
 .mascot-msg-bot a { color: var(--shell-accent); text-decoration: underline; }
 .mascot-msg-bot ul, .mascot-msg-bot ol { padding-inline-start: 1.3rem; list-style: revert; }
