@@ -44,7 +44,7 @@ function player() {
             preferenceChanged = fn;
         }
     };
-    const window = {};
+    const window = { AmrScenes:{ids:['time-afternoon']} };
     runInNewContext(source, {
         window, document, URL, Image, IntersectionObserver, navigator: {},
         matchMedia: () => media,
@@ -139,6 +139,26 @@ test('pointer bearings address nine different stationary views in one request', 
         assert.equal(p.requests.size, 0);
         assert.equal(p.timers.size, 0);
     }
+});
+
+test('returning from a glance resumes the tea break and an explicit replay starts it again', async () => {
+    const p = player(), el = sprite(), pose = 'time-afternoon';
+    const resume = () => p.art.paint(el, pose, undefined, undefined, true);
+    resume();
+    await p.settle([...p.requests.keys()][0]);
+    p.visible(el,true);
+    p.step(); p.step();
+    assert.equal(el.dataset.frame, pose+'-3');
+    p.art.paint(el,'gaze-left');
+    await p.load('gaze');
+    resume();
+    await flush();
+    assert.equal(el.dataset.frame, pose+'-3');
+    p.visible(el,true); p.step();
+    assert.equal(el.dataset.frame,pose+'-4');
+    p.art.replay(el);
+    assert.equal(el.dataset.frame,pose+'-1');
+    p.art.cancel(el);
 });
 
 test('semantic actions play their registered frames, crops and directions', async () => {
@@ -252,7 +272,7 @@ test('every tool operates its own prop and presents the committed outcome in red
         assert.deepEqual(webpSize(bytes), [576,512], id);
         uniqueSheets.add(createHash('sha256').update(bytes).digest('hex'));
         const p = player(), el = sprite();
-        const url = new URL('assets/companion/tool-actions/' + id + '.webp?v=scene-1', baseURI).href;
+        const url = new URL('assets/companion/tool-actions/' + id + '.webp?v=cairo-2', baseURI).href;
         p.art.warmTool(id);
         p.art.paint(el,'tool-input',undefined,{ tool:id });
         await p.settle(url);

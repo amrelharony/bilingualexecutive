@@ -31,14 +31,12 @@
     let look = null;
     const pageFigure = companion.querySelector('.amr-page-figure');
     const attention = new WeakMap();
-    const quietActions = [
-        ['idle', 3650, 14000], ['doze', 3550, 31000], ['look-up', 650, 27000], ['thinking', 1700, 33000]
-    ];
-    let restTimer, wakeTimer, asleep, restDue = 0, restStep = 0;
-    let coffeeServed = false, quietVisits = 0;
+    let restTimer, wakeTimer, asleep, restDue = 0;
     let previousPointer, touchY, scrollDirection, scrollAt = 0, scrollTimer, lastScrollCue = -10000;
+    const formField = 'input,textarea,select,[contenteditable=true],[role=slider]';
 
     function cue(actor, pose, duration, source = 'attention', caption = '') {
+        if (source === 'sensor' && document.activeElement?.matches(formField)) return false;
         const detail = { pose, duration, source, caption, played: false };
         actor?.dispatchEvent(new CustomEvent('amr-life', { detail }));
         return detail.played;
@@ -57,32 +55,19 @@
         if (!following) return;
         const wait = restDue - performance.now();
         if (wait > 0) { restTimer = setTimeout(rest, wait); return; }
-        if (document.activeElement?.matches('input,textarea,select,[contenteditable=true]') ||
+        if (document.activeElement?.matches(formField) ||
             document.querySelector('[data-dragging]')) return;
         const actor = activeFigure();
         if (!actor) return;
-        // A short contextual visit leaves the tool free to report the next edit immediately.
-        const scene = quietVisits++ % 3 === 0 && window.AmrPose?.ambientScene?.();
-        if (scene && cue(actor, scene.pose, 3100, 'ambience', scene.caption)) {
-            scheduleRest(27000);
-            return;
+        // A quiet form keeps its tool and props. The late-night reader can briefly doze.
+        if (window.AmrPose?.current?.pose === 'time-night' && cue(actor, 'doze', 3550, 'rest')) {
+            asleep = actor;
+            wakeTimer = setTimeout(wake, 3550);
         }
-        if (!coffeeServed || restStep === quietActions.length) {
-            const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
-            coffeeServed = cue(actor, hour >= 12 && hour <= 14 ? 'lunch' : 'coffee', 3300, 'rest');
-            restStep = 0;
-            scheduleRest(23000);
-            return;
-        }
-        const [pose, duration, interval] = quietActions[restStep];
-        if (cue(actor, pose, duration, 'rest') && pose === 'doze') { asleep = actor; wakeTimer = setTimeout(wake, duration); }
-        restStep++;
-        scheduleRest(interval);
     }
     function engaged() {
         if (asleep) wake();
-        restStep = 0;
-        scheduleRest(coffeeServed ? 30000 : 7200);
+        scheduleRest(45000);
     }
     const bearings = ['right','down-right','down','down-left','left','up-left','up','up-right'];
     function direction(dx, dy, deadX, deadY, previous) {
@@ -114,6 +99,10 @@
             attention.set(actor, state);
         }
         const now = performance.now();
+        if (!inside && window.AmrPose?.current?.pose.startsWith('tool-')) {
+            if (state.inside || state.zone) forget(actor);
+            return;
+        }
         const zone = direction(dx, dy, box.width * .12, box.height * .09, state.zone);
         if (zone !== state.zone && cue(actor, 'gaze-' + zone, 0, 'gaze')) state.zone = zone;
         if (inside && !state.inside && !look.pressed) {
@@ -180,7 +169,7 @@
         const gap = previousPointer?.type === event.pointerType ? event.timeStamp - previousPointer.time : Infinity;
         const speed = previousPointer && gap < 150 ? Math.hypot(event.clientX - previousPointer.x, event.clientY - previousPointer.y) / Math.max(14, gap) : 0;
         previousPointer = { x: event.clientX, y: event.clientY, time: event.timeStamp, type: event.pointerType };
-        const control = event.target.closest?.('input,select,textarea,[contenteditable=true],[role=slider]');
+        const control = event.target.closest?.('input,select,textarea,[contenteditable=true],[role=slider],.amr-invitations');
         engaged();
         clearTimeout(touchTimeout);
         touchTimeout = setTimeout(clearLook, event.pointerType === 'touch' ? 800 : 3300);
@@ -213,11 +202,11 @@
             const now = performance.now(), dir = scrollDirection;
             scrollDirection = null;
             if (!following || !dir || now - lastScrollCue < 5000 ||
-                document.activeElement?.matches('input,textarea,select,[contenteditable=true]')) return;
+                document.activeElement?.matches(formField)) return;
             const actor = visible.has(companion) && !companion.hidden ? pageFigure : figure;
-            const shell = document.querySelector('.app-shell');
-            const reading = shell?._x_dataStack && window.Alpine?.$data(shell).viewMode === 'ebook';
-            if (cue(actor, reading ? 'bookmark' : 'gaze-' + dir, reading ? 1800 : 640)) lastScrollCue = now;
+            const reading = document.elementsFromPoint(innerWidth / 2, innerHeight / 2)
+                .some(el => el.closest('.book-outline, #chapter-detail'));
+            if (reading && cue(actor, 'bookmark', 1800)) lastScrollCue = now;
         }, 190);
     }
     function leave(event) {
@@ -234,6 +223,12 @@
         clearLook();
     }
     function activeFigure() { return visible.has(companion) && !companion.hidden ? pageFigure : visible.has(stage) ? figure : null; }
+    document.addEventListener('focusin', event => {
+        if (!following || !event.target.matches?.(formField)) return;
+        clearLook();
+        sensorZone = '';
+        activeFigure()?.dispatchEvent(new Event('amr-sensor-stop'));
+    });
     function signal() {
         clearTimeout(readingTimeout);
         if (!received) { received = true; updateButtons(); }

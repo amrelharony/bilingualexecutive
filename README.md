@@ -46,6 +46,8 @@ Open `/?amr=1` to meet Amr on the Book screen. Each catalog tool has a dedicated
 
 Tap or click Amr once to open chat. He turns his head and eyes toward the pointer, cups his ear when you linger, and marks his place when scrolling stops in the book. Hold for a high-five or drag him toward a corner. Visibility, sound and optional phone tilt are in Settings. [Gesture guide](docs/amr-motion.md) · [Scene gallery](https://bilingualexecutive.amrelharony.com/docs/amr-scenes.html)
 
+The buttons below the book illustration follow Cairo’s clock, weather and calendar. Choose an action to take tea, observe the sky or join the day’s celebration. On a tool page Amr keeps that tool’s prop while you work.
+
 - `js/mascot/mascot-loader.js` loads the chat after app entry or when a reader opens it.
 - `js/mascot/amr-art.js` maps tool IDs to full-body frames in `assets/companion/`. The browser loads each WebP sheet on demand.
 - `js/mascot/companion-sprites.js` chooses poses for the current tool, section, Cairo weather, calendar and reader interactions.

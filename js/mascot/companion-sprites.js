@@ -80,24 +80,28 @@
         let transient;
         let thinking = false;
         let timer;
-        let hourly;
-        let ambientTimer;
-        let sceneIndex = 0;
-        let idleIndex = 0;
-        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-        const choices = () => window.AmrScenes?.choices(holiday, weather) || [{ pose:'book', caption:defaultCaption }];
-
-        function scheduleAmbient(sceneCount) {
-            clearTimeout(ambientTimer);
-            if (document.hidden || section || thinking || transient || reduced.matches || sceneCount < 2) return;
-            ambientTimer = setTimeout(() => { sceneIndex++; render(); }, 20000);
+        let clockTimer;
+        let scenes = [];
+        let sceneSignature = '';
+        let previewIndex = 0;
+        function updateScenes() {
+            const next = window.AmrScenes?.choices(holiday, weather) || [{kind:'time', pose:'book', caption:defaultCaption}];
+            const signature = next.map(scene => scene.pose + '/' + scene.caption).join('|');
+            if (signature === sceneSignature) return;
+            sceneSignature = signature;
+            scenes = next;
+            previewIndex = 0;
+            window.dispatchEvent(new Event('amr-scenes-change'));
         }
 
         function render(replay = false) {
-            const scenes = choices();
-            const background = scenes[sceneIndex % scenes.length];
-            scheduleAmbient(scenes.length);
-            const occasion = scenes[0].pose.startsWith('holiday-') ? scenes[0].caption.split(/[!·]/)[0].trim() : '';
+            updateScenes();
+            const sky = scenes.find(scene => scene.kind === 'weather');
+            const day = scenes.find(scene => scene.kind === 'time');
+            const celebration = scenes.find(scene => scene.kind === 'occasion');
+            const notableWeather = sky && !['weather-clear','weather-cloud','weather-clearNight'].includes(sky.pose);
+            const background = celebration || (notableWeather && sky) || day;
+            const occasion = celebration?.caption.split(/[!·]/)[0].trim();
             const context = section && occasion ? [section[0], section[1] + ' · ' + occasion] : section;
             const state = thinking ? ['thinking', 'Amr is thinking…'] :
                 transient || context || [background.pose, background.caption];
@@ -118,12 +122,11 @@
         }
 
         function refreshCalendar() {
-            clearTimeout(hourly);
+            clearTimeout(clockTimer);
             const active = window.HolidayEngine?.previewId || window.HolidayEngine?.detectActive();
-            if (active !== holiday) { sceneIndex = 0; idleIndex = 0; }
             holiday = active;
             if (!document.hidden) {
-                hourly = setTimeout(refreshCalendar, 3600000 - (Date.now() % 3600000) + 100);
+                clockTimer = setTimeout(refreshCalendar, 60000 - (Date.now() % 60000) + 100);
             }
             render();
         }
@@ -135,8 +138,8 @@
             alpine.effect(() => {
                 const store = alpine.store('weather');
                 if (store) {
-                    const { ready, observedAt, code, tempC, windKph, isDay } = store;
-                    weather = { ready, observedAt, code, tempC, windKph, isDay, dust: store.aq?.dust };
+                    const { ready, observedAt, code, tempC, windKph, isDay, sunsetAt } = store;
+                    weather = { ready, observedAt, code, tempC, windKph, isDay, sunsetAt, dust: store.aq?.dust };
                 }
                 render();
             });
@@ -145,7 +148,6 @@
             const toolkit = alpine.$data(shell);
             alpine.effect(() => {
                 section = sectionPose(toolkit);
-                sceneIndex = 0;
                 clearTimeout(timer);
                 transient = null;
                 render();
@@ -159,13 +161,13 @@
         window.addEventListener('pageshow', refreshCalendar);
         window.addEventListener('popstate', refreshCalendar);
         window.addEventListener('amr-calendar-change', refreshCalendar);
-        reduced.addEventListener('change', () => render());
         document.addEventListener('alpine:initialized', observeApp);
         window.AmrPose = Object.freeze({
             get current() { return current; },
+            get scenes() { return scenes.slice(); },
             ambientScene() {
-                const available = choices();
-                return available[idleIndex++ % available.length];
+                const available = scenes.filter(scene => scene.kind !== 'invitation');
+                return available[previewIndex++ % available.length];
             },
             react,
             setThinking(value) {

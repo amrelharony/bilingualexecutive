@@ -38,13 +38,28 @@
     <div class="controls"><button id="prev" type="button">Previous</button><button id="replay" type="button">Replay</button><button id="next" type="button">Next</button></div>
     <p id="status" role="status"></p>
   </main>
-  <script src="js/mascot/amr-scenes.js?v=scene-1"></script>
-  <script src="js/mascot/amr-art.js?v=scene-1"></script>
+  <script src="js/mascot/amr-scenes.js?v=cairo-2"></script>
+  <script src="js/mascot/amr-art.js?v=cairo-2"></script>
   <script>
     const scene = document.getElementById('scene');
     const drawing = document.getElementById('drawing');
     const status = document.getElementById('status');
-    const names = {egyptNational:'Egyptian National Day', eidFitr:'Eid al-Fitr', eidAdha:'Eid al-Adha', mawlid:'Mawlid al-Nabi', shamElNessim:'Sham El-Nessim', mothersDay:'Mother’s Day'};
+    const names = {egyptNational:'Egyptian National Day', eidFitr:'Eid al-Fitr', eidAdha:'Eid al-Adha', mawlid:'Mawlid al-Nabi', shamElNessim:'Sham El-Nessim', mothersDay:'Mother’s Day',
+      ramadanDates:'Ramadan · Offer dates', eidFitrEnvelope:'Eid al-Fitr · Eidiya envelope', shamElNessimKite:'Sham El-Nessim · Fly a kite',
+      copticChristmasGift:'Coptic Christmas · Exchange gifts', earthDayWater:'Earth Day · Water the seedling', mothersDayCard:'Mother’s Day · Open the card',
+      clearNight:'Clear night · Telescope', sunset:'Sunset · Pocket watch', afternoon:'Afternoon · Tea'};
+    const when = {
+      'time-afternoon':'In Cairo, the afternoon tea break starts at 2 p.m.',
+      'time-sunset':'The pocket watch appears within 25 minutes of the forecast sunset in Cairo.',
+      'weather-drizzle':'When Cairo reports drizzle, Amr tests for drops with his palm.',
+      'weather-clearNight':'A clear night in Cairo lets you join Amr at the telescope.',
+      'holiday-ramadanDates':'During Ramadan, choose “Share the dates” after sunset in Cairo.',
+      'holiday-eidFitrEnvelope':'On Eid al-Fitr, receive the eidiya envelope from Amr.',
+      'holiday-shamElNessimKite':'On Sham El-Nessim, choose “Fly the kite” to help Amr send it up.',
+      'holiday-copticChristmasGift':'On Coptic Christmas, choose “Exchange gifts” to see what Amr brought.',
+      'holiday-earthDayWater':'On Earth Day, choose “Water the seedling” to tend the plant together.',
+      'holiday-mothersDayCard':'On Mother’s Day, choose “Open the card” to see the handmade flower.'
+    };
     function title(id) {
       const key = id.replace(/^(time|weather|holiday|gaze)-/, '');
       return names[key] || key.replace(/([a-z])([A-Z])/g,'$1 $2').replaceAll('-', ' ').replace(/^./, c => c.toUpperCase());
@@ -63,7 +78,7 @@
     function play() {
       const id = scene.value, text = scene.selectedOptions[0].parentElement.label + ' · ' + title(id);
       drawing.setAttribute('aria-label', 'Amr · ' + text);
-      status.textContent = text;
+      status.textContent = when[id] || text;
       document.getElementById('replay').disabled = id.startsWith('gaze-');
       AmrArt.paint(drawing, id);
       history.replaceState(null, '', location.pathname + '#' + encodeURIComponent(id));

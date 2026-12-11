@@ -49,7 +49,7 @@ body.zen-mode #amr-page-companion { display: none !important; }
 @media (prefers-reduced-motion: no-preference) {
     .amr-page-sprite { transform: rotate(var(--amr-pull, 0deg)); transition: transform .12s ease-out; }
     #meet-amr .amr-character { rotate: var(--amr-pull, 0deg); transform-origin: 50% 95%; }
-    .amr-page-sprite[data-resting], .amr-stage[data-visible] .amr-body-sprite[data-resting] {
+    :is(.amr-page-sprite, .amr-stage[data-visible] .amr-body-sprite)[data-resting][data-pose="idle"] {
         animation: amr-quiet-breath 5.8s ease-in-out infinite;
     }
     #amr-page-companion[data-touchdown="brisk"] .amr-page-figure:has(.amr-page-sprite[data-pose="land"]) {
@@ -57,8 +57,8 @@ body.zen-mode #amr-page-companion { display: none !important; }
     }
 }
 @keyframes amr-quiet-breath {
-    0%, 75%, 100% { translate: 0 0; }
-    32% { translate: 0 -.65%; }
+    0%, 75%, 100% { scale: 1 1; }
+    32% { scale: 1 .997; }
 }
 @keyframes amr-brisk-landing {
     0%, 100% { transform: none; }

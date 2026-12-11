@@ -18,6 +18,7 @@ document.addEventListener('alpine:init', () => {
         + '&current=temperature_2m,apparent_temperature,relative_humidity_2m,'
         + 'weather_code,wind_speed_10m,uv_index,visibility,is_day'
         + '&hourly=temperature_2m,weather_code,precipitation_probability'
+        + '&daily=sunset'
         + '&forecast_days=1'
         + '&timezone=Africa%2FCairo';
 
@@ -83,17 +84,22 @@ document.addEventListener('alpine:init', () => {
 
     // Open-Meteo sends wall time in the requested zone and its UTC offset in seconds.
     // The offset comes from the response so Cairo's seasonal time changes are respected.
+    function cairoTimestamp(local, offset) {
+        if (!local || !Number.isFinite(offset)) return null;
+        const stamp = Date.parse(local + 'Z') - offset * 1000;
+        return Number.isFinite(stamp) ? stamp : null;
+    }
     function readingTime(payload, maxAge) {
-        const local = payload?.current?.time;
-        if (!local || !Number.isFinite(payload.utc_offset_seconds)) return null;
-        const stamp = Date.parse(local + 'Z') - payload.utc_offset_seconds * 1000;
+        const stamp = cairoTimestamp(payload?.current?.time, payload?.utc_offset_seconds);
+        if (stamp === null) return null;
         const age = Date.now() - stamp;
-        return Number.isFinite(stamp) && age >= -15 * 60000 && age < maxAge ? stamp : null;
+        return age >= -15 * 60000 && age < maxAge ? stamp : null;
     }
 
     Alpine.store('weather', {
         ready: false,
         observedAt: null,
+        sunsetAt: null,
         tempC: null,
         apparentC: null,
         humidity: null,
@@ -118,10 +124,14 @@ document.addEventListener('alpine:init', () => {
         init() {
             if (this._timer !== null) return;
             this.refresh();
-            this._timer = setInterval(() => { if (!document.hidden) this.refresh(); }, 60 * 60 * 1000);
-            document.addEventListener('visibilitychange', () => {
+            const refreshWhenDue = () => {
                 const age = Date.now() - this._lastRequest;
                 if (!document.hidden && age >= (this.ready ? 3600000 : 300000)) this.refresh();
+            };
+            this._timer = setInterval(refreshWhenDue, 5 * 60 * 1000);
+            document.addEventListener('visibilitychange', refreshWhenDue);
+            window.addEventListener('online', () => {
+                if (!document.hidden && !this.ready) this.refresh();
             });
             setInterval(() => {
                 this.statusLabel = baseStatusLabel();
@@ -148,6 +158,7 @@ document.addEventListener('alpine:init', () => {
                 if (observedAt === null || !Number.isFinite(c?.temperature_2m) || !Number.isInteger(c.weather_code)) throw new Error('incomplete or expired current weather');
 
                 this.observedAt = observedAt;
+                this.sunsetAt = cairoTimestamp(forecast.daily?.sunset?.[0], forecast.utc_offset_seconds);
                 this.aq = null;
                 this.tempC      = Math.round(c.temperature_2m);
                 this.apparentC  = c.apparent_temperature != null ? Math.round(c.apparent_temperature) : this.tempC;

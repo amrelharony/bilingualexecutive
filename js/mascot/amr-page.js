@@ -34,7 +34,7 @@
         if (companion.hidden) return;
         const pose = local || gaze || ambient;
         sprite.toggleAttribute('data-resting', !local && !gaze && !['tool-input','tool-result','thinking','cheer','wave'].includes(ambient));
-        window.AmrArt?.paint(sprite, pose, undefined, local || gaze ? undefined : toolActivity);
+        window.AmrArt?.paint(sprite, pose, undefined, local || gaze ? undefined : toolActivity, !local && !gaze);
     }
     function gesturePose(pose, milliseconds = 0, source = 'direct') {
         clearTimeout(poseTimer);

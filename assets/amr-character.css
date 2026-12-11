@@ -8,11 +8,17 @@
     scroll-margin-top: 6rem;
 }
 .amr-intro { padding: 1rem clamp(1.1rem, 4vw, 2.6rem); align-self: center; }
+.amr-intro-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .2rem .6rem; }
+.amr-gallery-link { display: inline-flex; align-items: center; gap: .25rem; min-height: 44px; color: var(--teal); font-size: .85rem; text-decoration: underline; text-underline-offset: .2em; }
 .amr-intro h2 { color: var(--ink); font: 500 clamp(2rem, 5vw, 3.5rem)/1 var(--display); letter-spacing: -.055em; }
 .amr-intro em { color: var(--teal); font-weight: 400; }
-.amr-caption { margin-top: .5rem; color: var(--ink); font-size: .92rem; line-height: 1.4; }
+.amr-caption { margin-top: .5rem; min-block-size: 2.8em; color: var(--ink); font-size: .92rem; line-height: 1.4; }
 .amr-guide { margin-top: .45rem; color: var(--secondary-ink); max-width: 35ch; font-size: .8rem; line-height: 1.5; }
 .amr-touch-guide { display: none; }
+.amr-invitations { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; padding: .65rem 1rem; border-top: 1px solid var(--rule); }
+.amr-invitations[hidden], .amr-invitations button[hidden] { display: none; }
+.amr-invitations button { display: inline-flex; align-items: center; min-height: 44px; scroll-margin-block: 5rem; color: var(--teal); border: 1px solid var(--rule); background: var(--paper); border-radius: .5rem; padding: .5rem .72rem; font-size: .85rem; line-height: 1.25; font-weight: 600; }
+.amr-invitations button:is(:hover,:focus-visible) { border-color: var(--teal); }
 @media (pointer: coarse) {
     .amr-touch-guide { display: inline; }
     .amr-key-guide { display: none; }
@@ -52,12 +58,18 @@ html[data-theme="light"] .amr-stage {
         var(--window-view, linear-gradient(transparent, transparent)), var(--window);
     opacity: .72;
 }
-.amr-stage[data-ambient="sunny"] { --window-view: radial-gradient(circle at 70% 32%, #ffde91 10%, transparent 11%); }
-.amr-stage[data-ambient="night"] {
+.amr-stage[data-sky="weather-clear"] { --window-view: radial-gradient(circle at 70% 32%, #ffde91 10%, transparent 11%); }
+.amr-stage[data-period="time-night"] { --window-view: linear-gradient(#415763, #597683); }
+.amr-stage[data-sky="weather-clearNight"] {
     --window-view: radial-gradient(circle at 68% 31%, #e8daab 7%, transparent 8%),
         radial-gradient(circle at 30% 43%, #f2e6c7 1px, transparent 1.5px), linear-gradient(#415763, #597683);
 }
-.amr-stage[data-ambient="rain"] {
+.amr-stage[data-sky="weather-cloud"] { --window-view: linear-gradient(150deg, #94a6a8, #a2aca8 55%, #d0d0b9); }
+.amr-stage[data-sky="weather-cloud"][data-period="time-night"] { --window-view: linear-gradient(150deg, #45565c, #69757a); }
+.amr-stage[data-sky="weather-fog"] { --window-view: linear-gradient(#aab5b1, #cad1c9); }
+.amr-stage[data-sky="weather-dust"] { --window-view: linear-gradient(#b7a68c, #c6bba6); }
+.amr-stage[data-period="time-sunset"] { --window-view: radial-gradient(circle at 65% 85%, #f2b96d 10%, transparent 11%), linear-gradient(#918d9f, #e3b68c); }
+.amr-stage:is([data-sky="weather-rain"],[data-sky="weather-drizzle"],[data-sky="weather-storm"]) {
     --window-view: repeating-linear-gradient(112deg, transparent 0 10px, #56868a4d 10px 11px);
 }
 .amr-stage::before {
@@ -81,7 +93,7 @@ html[data-theme="light"] .amr-stage {
     border-radius: 1rem;
     background: transparent;
     transform: translateX(calc(0% - var(--amr-position)));
-    cursor: grab;
+    cursor: pointer;
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;

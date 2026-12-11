@@ -11,12 +11,14 @@
     const frames = new Map();
     const images = new Map();
     const selections = new WeakMap();
+    const lastScene = new WeakMap();
+    const sceneIds = new Set(window.AmrScenes?.ids || []);
     const playing = new Set();
     const clips = new Map();
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     function register(atlas, names, cols = 4, file = 'amr-' + atlas) {
         const rows = names.length / cols;
-        const url = new URL('assets/companion/' + file + '.webp?v=scene-1', document.baseURI).href;
+        const url = new URL('assets/companion/' + file + '.webp?v=cairo-2', document.baseURI).href;
         names.forEach((frame, index) => frames.set(frame, { frame, atlas, url,
             size: cols * 100 + '% ' + rows * 100 + '%',
             position: (index % cols) * 100 / (cols - 1) + '% ' + Math.floor(index / cols) * 100 / (rows - 1) + '%' }));
@@ -221,6 +223,7 @@
     function cancel(sprite) {
         const state = selections.get(sprite);
         if (!state) return;
+        if (state.remember && state.ready) lastScene.set(sprite, { pose:state.pose, index:state.index });
         pause(state);
         if (playing.delete(state)) observer.unobserve(sprite);
         selections.delete(sprite);
@@ -255,7 +258,7 @@
     reduced.addEventListener('change', () => playing.forEach(restart));
     document.addEventListener('visibilitychange', () => playing.forEach(document.hidden ? pause : advance));
 
-    function paint(sprite, pose, onReady, activity) {
+    function paint(sprite, pose, onReady, activity, ambient = false) {
         const prop = activity && propTrack(activity.tool, pose, activity.tone);
         const track = prop || clips.get(pose);
         const occurrence = prop && pose === 'tool-result' ? activity : undefined;
@@ -263,7 +266,9 @@
         const prior = selections.get(sprite);
         if (!first || (prior?.pose === pose && prior.clip === track && prior.occurrence === occurrence)) return;
         cancel(sprite);
-        const state = { sprite, pose, clip:track, occurrence, index:0, timer:0, visible:false, ready:false };
+        const remember = ambient && sceneIds.has(pose);
+        const previous = remember && lastScene.get(sprite);
+        const state = { sprite, pose, clip:track, occurrence, remember, index:0, timer:0, visible:false, ready:false };
         selections.set(sprite, state);
         load(first.url).then(async ready => {
             if (selections.get(sprite) !== state) return;
@@ -281,7 +286,7 @@
                 return;
             }
             if (track) {
-                state.index = reduced.matches ? track.still : 0;
+                state.index = reduced.matches ? track.still : previous?.pose === pose ? previous.index : 0;
                 draw(sprite, track.cells[state.index], pose, track.mirror);
                 playing.add(state);
                 observer.observe(sprite);

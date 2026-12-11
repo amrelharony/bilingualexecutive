@@ -9,6 +9,7 @@
     const sprite = strip.querySelector('.amr-body-sprite');
     const caption = strip.querySelector('.amr-caption');
     const status = strip.querySelector('.amr-status');
+    const invitations = strip.querySelector('.amr-invitations');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     let ambient = 'idle';
     let gaze = '';
@@ -25,14 +26,20 @@
     let gesture;
     let suppressClick = false;
     let intersecting = false;
+    const gestureCaptions = {
+        'high-five-ready':'Release for a high-five.', 'high-five':'High five!',
+        listen:'Amr is listening. Tap him to chat.', bookmark:'Amr marks your place.',
+        doze:'Amr nods off over his book.', wake:'Amr looks up again.'
+    };
 
     function render() {
         const pose = localPose || gaze || ambient;
         if (intersecting && !document.hidden && !document.querySelector('dialog[open]')) {
             sprite.toggleAttribute('data-resting', !localPose && !gaze && !['tool-input','tool-result','thinking','cheer','wave'].includes(ambient));
-            window.AmrArt?.paint(sprite, pose, () => { stage.dataset.art = 'ready'; }, localPose || gaze ? undefined : toolActivity);
+            window.AmrArt?.paint(sprite, pose, () => { stage.dataset.art = 'ready'; }, localPose || gaze ? undefined : toolActivity, !localPose && !gaze);
         }
-        caption.textContent = localCaption || (localPose && sceneCaption) || ambientCaption;
+        const gestureText = localPose && (sceneCaption || gestureCaptions[localPose]);
+        caption.textContent = localCaption || gestureText || (pose.startsWith('gaze-') ? 'You have Amr’s attention.' : ambientCaption);
     }
     function setLocalPose(pose, duration, source = 'direct', message) {
         clearTimeout(poseTimer);
@@ -53,6 +60,33 @@
         stage.dataset.ambient = ambient;
         render();
     }
+    function syncInvitations() {
+        const scenes = window.AmrPose?.scenes || [];
+        stage.dataset.sky = scenes.find(scene => scene.kind === 'weather')?.pose || '';
+        stage.dataset.period = scenes.find(scene => scene.kind === 'time')?.pose || '';
+        if (localSource === 'invitation' && localPose && !scenes.some(scene => scene.pose === localPose)) setLocalPose(null);
+        for (const control of invitations.querySelectorAll('button')) {
+            const scene = scenes.find(scene => scene.kind === control.dataset.amrScene);
+            if (!scene && control === document.activeElement) button.focus({preventScroll:true});
+            control.hidden = !scene;
+            if (scene) control.textContent = scene.action;
+        }
+        invitations.hidden = !scenes.length;
+    }
+    invitations.addEventListener('click', event => {
+        const control = event.target.closest('[data-amr-scene]');
+        const scene = window.AmrPose?.scenes.find(item => item.kind === control?.dataset.amrScene);
+        if (!scene || !window.AmrArt?.has(scene.pose)) return;
+        if (!intersecting) stage.scrollIntoView({block:'center',behavior:'instant'});
+        gaze = '';
+        clearTimeout(captionTimer);
+        localCaption = null;
+        setLocalPose(scene.pose, 6500, 'invitation', scene.caption);
+        window.AmrArt.replay(sprite);
+        status.textContent = scene.caption;
+    });
+    window.addEventListener('amr-scenes-change', syncInvitations);
+    syncInvitations();
     function move(value) {
         position = Math.max(0, Math.min(1, value));
         button.style.setProperty('--amr-position', position * 100 + '%');
@@ -154,7 +188,7 @@
     });
     button.addEventListener('amr-life', event => {
         if (!intersecting || gesture || reduced.matches || document.querySelector('dialog[open]') || ['tool-input','tool-result','thinking','cheer'].includes(ambient)) return;
-        if (localPose && (localSource === 'direct' || localSource === 'sensor' && event.detail.source !== 'sensor')) return;
+        if (localPose && (localSource === 'direct' || localSource === 'invitation' || localSource === 'sensor' && event.detail.source !== 'sensor')) return;
         event.detail.played = true;
         if (event.detail.source === 'gaze') {
             if (localPose && (localSource === 'ambience' || localSource === 'rest')) {

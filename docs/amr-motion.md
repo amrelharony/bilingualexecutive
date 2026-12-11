@@ -10,7 +10,7 @@ We observed the Agile Toolkit mascot in a desktop browser and a phone-size touch
 | Touch the head or body | Touching the upper third or stroking the head prompted a pat. A body poke made him recoil. Repeated taps produced other reactions. | Tap or click once anywhere on Amr to open chat. Stroke across his hair with the pointer for a head-pat reaction. |
 | Hold | After about half a second with no movement, he raised a hand for a high-five. | Press and hold the figure for half a second. Look for the raised palm and little hop. |
 | Drag and release | The feet lifted, and the body swung as direction or speed changed. A gentle drop and a quick flick produced different airborne poses before the knees absorbed the landing. | Pull him slowly to another corner, then try a quick sideways flick. Watch the hanging legs, horizontal flight and bent-knee touchdown. The arrow keys move him too. |
-| Leave the page quiet | Idle frames mixed blinks and weight shifts with longer activities. One uninterrupted visit included lunch, a yawn and a review of his notes. The lunch drawings held for roughly a second at a time. | After a short rest Amr takes a coffee break, or has lunch around midday in Cairo. Leave him undisturbed longer to see him get sleepy. |
+| Leave the page quiet | Idle frames mixed blinks and weight shifts with longer activities. One uninterrupted visit included lunch, a yawn and a review of his notes. The lunch drawings held for roughly a second at a time. | Amr settles with his prop. After a quiet stretch on the night reading scene he can doze. In a tool he stays ready while you read or enter information. |
 | Use phone motion | After permission, controlled orientation and acceleration readings produced gaze changes, surprise, flight and a landing. | Select **Enable tilt** on a supported phone. Hold it comfortably to set the starting angle, then tip it gently to guide his gaze. A sudden change can startle him. |
 
 ## While using a tool
@@ -33,6 +33,10 @@ We also compared each full-body sequence with the standing illustration. Watch t
 
 ![Previous and revised frames for Mystery-Shop Test, Risk Dojo and Gov Tightrope, shown at the same display size.](amr-proportions.webp)
 
+Use the front-facing standing drawing to check new upright poses at their actual display size. The distance from the crown to eye level is about 15% of Amr’s standing height, and the belt-to-sole distance is about 40%. Compare the hands and shoes across successive poses as well. A tilt of the head or a bent knee changes these measurements naturally. The dawn alarm, June 30 rosette, storm jacket and two tool reactions show the adjustments side by side. [Compare the figures](amr-figure-comparison.webp)
+
 ## Weather, time and holidays
 
-The book uses Cairo time and the Open-Meteo forecast and air-quality feeds. Amr can check his planner at dusk, take shelter in rain or lift his fanous for Ramadan. When the forecast is unavailable, the clock and calendar still work. The active tool’s input or result takes priority. Preview the 32 contextual scenes and the new gestures on light or dark backgrounds in the [scene gallery](https://bilingualexecutive.amrelharony.com/docs/amr-scenes.html).
+On the Book screen, choose an action below Amr to join him. The actions follow Cairo time, live Open-Meteo weather and the calendar. Take tea in the afternoon, check his pocket watch near the forecast sunset, or look through his telescope on a clear night. On Earth Day you can water the seedling. During Ramadan he brings out the dates after sunset. When a solar reading is unavailable, the evening invitation opens at 8 p.m. Cairo time.
+
+The clock and calendar work offline. Weather invitations appear with a current reading. After a glance toward you, Amr resumes the illustration where he left off. You can tap him at any time to open chat. [Try all the scenes](https://bilingualexecutive.amrelharony.com/docs/amr-scenes.html) · [Open-Meteo forecast data](https://open-meteo.com/en/docs)

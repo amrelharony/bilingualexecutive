@@ -16,13 +16,13 @@ const conditions = (data) => scenes().choices(null, { ready:true, ...data }).map
 test('scene catalog covers the calendar engine and every registered scene ships as a four-frame atlas', () => {
     const catalog = scenes();
     const assets = join(root, 'assets/companion/scenes');
-    assert.equal(new Set(catalog.ids).size, 32);
+    assert.equal(new Set(catalog.ids).size, catalog.ids.length);
     const contextFiles = readdirSync(assets).filter(name => /^(holiday|time|weather)-/.test(name));
     assert.deepEqual(Array.from(catalog.ids, id => id + '.webp').sort(), contextFiles.sort());
     const table = readFileSync(join(root, 'js/components/shared/holiday-engine.js'), 'utf8')
         .split('const HOLIDAYS = {')[1].split('};')[0];
     const calendarIds = [...table.matchAll(/^\s*(\w+):\s*\{\s*priority:/gm)].map(m => m[1]).sort();
-    assert.deepEqual(Array.from(catalog.ids.filter(id => id.startsWith('holiday-')), id => id.slice(8)).sort(), calendarIds);
+    for (const name of calendarIds) assert.ok(catalog.ids.includes('holiday-' + name));
     for (const id of catalog.ids) {
         const image = readFileSync(join(assets,id + '.webp'));
         assert.equal(image.toString('ascii',12,16), 'VP8X', id);
@@ -33,15 +33,33 @@ test('scene catalog covers the calendar engine and every registered scene ships 
     for (const id of calendarIds) assert.equal(catalog.choices(id,null)[0].pose,'holiday-'+id);
 });
 
-test('the Cairo clock crosses its five dayparts and cannot turn an offline day into a weather report', () => {
+test('the Cairo clock still works offline and uses today’s solar observation for sunset', () => {
     const choice = hour => scenes().choices(null, { ready:false, tempC:38, code:95 }, new Date('2026-01-01T'+hour+':00:00Z'))[0];
-    for (const [hour, name] of [['02','night'],['03','dawn'],['05','morning'],['10','midday'],['14','evening'],['18','night']]) {
+    for (const [hour, name] of [['02','night'],['03','dawn'],['05','morning'],['10','midday'],['12','afternoon'],['14','evening'],['18','night']]) {
         assert.equal(choice(hour).pose, 'time-'+name);
         assert.match(choice(hour).caption, /Cairo/);
     }
     assert.equal(scenes().choices('constructor', null).length, 1);
     assert.equal(scenes().choices(null,null,new Date('2026-01-05T09:15:00Z'))[0].pose,'time-morning');
     assert.equal(scenes().choices(null,null,new Date('2026-07-05T09:15:00Z'))[0].pose,'time-midday');
+    const now = new Date('2026-03-01T15:55:00Z');
+    const sky = {sunsetAt:now.getTime() + 60000};
+    assert.equal(scenes().choices(null,sky,now)[0].pose,'time-sunset');
+    assert.equal(scenes().choices(null,sky,new Date(now.getTime()+86400000))[0].pose,'time-evening');
+});
+
+test('occasion invitations belong to the active celebration and dates appear after sunset', () => {
+    const now = new Date('2026-03-01T15:55:00Z');
+    const sunsetAt = now.getTime() + 60000;
+    const find = (holiday, time, weather) => scenes().choices(holiday,weather,time).find(s => s.kind === 'invitation')?.pose;
+    assert.equal(find('ramadan', now, {sunsetAt}),undefined);
+    assert.equal(find('ramadan', new Date(sunsetAt), {sunsetAt}),'holiday-ramadanDates');
+    assert.equal(find('ramadan', new Date('2026-03-02T00:30:00Z'), null),undefined);
+    assert.equal(find('ramadan', new Date('2026-03-01T20:00:00Z'), null),'holiday-ramadanDates');
+    for (const [holiday, suffix] of [['earthDay','Water'],['mothersDay','Card'],['copticChristmas','Gift'],['eidFitr','Envelope'],['shamElNessim','Kite']]) {
+        assert.equal(find(holiday,now,null),'holiday-'+holiday+suffix);
+    }
+    assert.equal(find(null,now,null),undefined);
 });
 
 test('a holiday preview reaches the mascot and restores the calendar when stopped, including reduced motion', () => {
@@ -62,13 +80,13 @@ test('a holiday preview reaches the mascot and restores the calendar when stoppe
 
 test('Open-Meteo conditions use real measurements and prioritize precipitation over clothing', () => {
     const cases = [
-        ['storm',{ code:96,tempC:36,windKph:42 }], ['rain',{ code:56,windKph:40 }], ['rain',{ code:82 }],
+        ['storm',{ code:96,tempC:36,windKph:42 }], ['drizzle',{ code:53 }], ['rain',{ code:56,windKph:40 }], ['rain',{ code:82 }],
         ['snow',{ code:85,tempC:-1 }], ['fog',{ code:48,tempC:10 }], ['dust',{ code:1,dust:60 }],
         ['wind',{ code:3,windKph:36 }], ['hot',{ code:0,tempC:40 }], ['cold',{ tempC:0,code:3 }],
         ['cloud',{ code:2 }], ['clear',{ code:1,isDay:1 }]
     ];
     for (const [name,data] of cases) assert.equal(conditions(data)[0], 'weather-'+name);
-    assert.equal(conditions({code:0,isDay:0}).length,1);
+    assert.equal(conditions({code:0,isDay:0})[0],'weather-clearNight');
     assert.equal(conditions({tempC:null,code:null}).length,1);
     assert.equal(conditions({code:95,observedAt:Date.now()-7200001}).length,1);
     const row = scenes().choices('ramadan',{ready:true, code:61,tempC:13});
@@ -85,10 +103,12 @@ test('Alpine weather setup requests Cairo once and removes stale readings when t
     const fetch = async url => {
         assert.match(url,/latitude=30\.0444&longitude=31\.2357/);
         if(url.includes('air-quality')) return {ok:true,json:async()=>({utc_offset_seconds:10800,current:{time,dust:9}})};
+        assert.equal(new URL(url).searchParams.get('daily'),'sunset');
         count++;
-        return {ok:true,json:async()=>({utc_offset_seconds:10800,current:{...current,time}})};
+        return {ok:true,json:async()=>({utc_offset_seconds:10800,current:{...current,time}, daily:{sunset:['2026-07-05T19:59']}})};
     };
-    run('js/components/shared/weather-engine.js',{document,Alpine,fetch,window:{},AbortController,
+    let reconnect;
+    run('js/components/shared/weather-engine.js',{document,Alpine,fetch,window:{addEventListener(name,fn){if(name==='online') reconnect=fn;}},AbortController,
         setInterval:()=>1,setTimeout,clearTimeout});
     init();
     await new Promise(resolve=>setImmediate(resolve));
@@ -97,6 +117,7 @@ test('Alpine weather setup requests Cairo once and removes stale readings when t
     assert.equal(store.tempC,0);
     assert.equal(store.windKph,null);
     assert.equal(store.aq.dust,9);
+    assert.equal(store.sunsetAt,Date.parse('2026-07-05T16:59:00Z'));
     assert.ok(Math.abs(Date.now()-store.observedAt)<61000,'response offset accounts for Cairo summer time');
     time = new Date(Date.now()-86400000).toISOString().slice(0,16);
     await store.refresh();
@@ -107,9 +128,14 @@ test('Alpine weather setup requests Cairo once and removes stale readings when t
     assert.equal(store.ready,false);
     assert.equal(store.aq,null);
     assert.equal(store.sensors,null);
+    current={temperature_2m:17,weather_code:53,is_day:1};
+    reconnect();
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(store.ready,true);
+    assert.equal(store.code,53);
 });
 
-test('book ambient scenes rotate, holiday previews update immediately, and tool results take priority', () => {
+test('natural conditions select the book scene, available invitations update, and tools keep their props', () => {
     const timers = new Map();
     const listeners = new Map();
     const effects = [];
@@ -125,12 +151,13 @@ test('book ambient scenes rotate, holiday previews update immediately, and tool 
     };
     const document={hidden:false,querySelector:()=>shell,addEventListener(){}};
     run('js/mascot/companion-sprites.js',{
-        window,document,CustomEvent:class {},setTimeout(fn,ms){timers.set(++id,{fn,ms});return id;},
+        window,document,CustomEvent:class {},Event,setTimeout(fn,ms){timers.set(++id,{fn,ms});return id;},
         clearTimeout(k){timers.delete(k);}
     });
     const play = ms => [...timers.values()].find(t=>t.ms===ms).fn();
     assert.equal(window.AmrPose.current.pose,'weather-rain');
-    play(20000);
+    assert.equal([...timers.values()].some(t=>t.ms===20000),false);
+    weather.code=0;weather.isDay=1;effects[0]();
     assert.match(window.AmrPose.current.pose,/^time-/);
     window.HolidayEngine.previewId='earthDay';
     listeners.get('amr-calendar-change')();
@@ -139,6 +166,7 @@ test('book ambient scenes rotate, holiday previews update immediately, and tool 
     effects[1]();
     assert.equal(window.AmrPose.current.pose,'tool-roi');
     result('tool-result',{caption:'22% return',tool:'roi'});
+    assert.ok(window.AmrPose.scenes.some(scene => scene.pose === 'holiday-earthDayWater'));
     assert.equal(window.AmrPose.ambientScene().pose,'holiday-earthDay');
     assert.equal(window.AmrPose.current.caption,'22% return');
     assert.equal([...timers.values()].some(t=>t.ms===20000),false);

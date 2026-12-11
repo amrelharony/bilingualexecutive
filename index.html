@@ -66,7 +66,7 @@
     <script defer src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/gsap@3/dist/Flip.min.js"></script>
     <!-- Register app components after their dependencies and before Alpine boots. -->
-    <script defer src="dist/app.bundle.js?v=companion-scenes-1"></script>
+    <script defer src="dist/app.bundle.js?v=cairo-2"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.3/dist/cdn.min.js"></script>
 
@@ -87,8 +87,8 @@
     <link rel="stylesheet" href="assets/tool-inputs.css?v=1">
     <link rel="stylesheet" href="assets/mascot-chat.css?v=guide-1">
     <link rel="stylesheet" href="assets/companion-sprites.css?v=scene-1">
-    <link rel="stylesheet" href="assets/amr-character.css?v=motion-3">
-    <link rel="stylesheet" href="assets/amr-page.css?v=scene-1">
+    <link rel="stylesheet" href="assets/amr-character.css?v=cairo-2">
+    <link rel="stylesheet" href="assets/amr-page.css?v=cairo-2">
 
     <!-- Tailwind theme (colors/shadows/fonts/animations) now lives in tailwind.config.js
          and is compiled into dist/tailwind.css. -->
@@ -2218,7 +2218,10 @@
 
         <section id="meet-amr" class="amr-strip" aria-labelledby="meet-amr-title">
             <div class="amr-intro">
-                <h2 id="meet-amr-title">Meet <em>Amr</em></h2>
+                <div class="amr-intro-heading">
+                    <h2 id="meet-amr-title">Meet <em>Amr</em></h2>
+                    <a class="amr-gallery-link" href="docs/amr-scenes.html">All scenes <span aria-hidden="true">↗</span></a>
+                </div>
                 <p class="amr-caption">Your book companion</p>
                 <p id="amr-guide" class="amr-guide">
                     <span class="amr-touch-guide">Tap Amr to chat, hold for a high-five, or drag him across the room.</span>
@@ -2235,6 +2238,12 @@
                         <span class="amr-unread-badge" data-amr-unread aria-hidden="true" hidden></span>
                     </button>
                 </div>
+            </div>
+            <div class="amr-invitations" role="group" aria-label="Things to do with Amr in Cairo" hidden>
+                <button type="button" data-amr-scene="time" hidden></button>
+                <button type="button" data-amr-scene="weather" hidden></button>
+                <button type="button" data-amr-scene="occasion" hidden></button>
+                <button type="button" data-amr-scene="invitation" hidden></button>
             </div>
             <span class="amr-status" role="status"></span>
         </section>
@@ -24601,12 +24610,12 @@ END-IF."></textarea>
        <span class="sr-only" id="amr-movement-help">Activate to open chat. Hold for a high-five. Drag or use the arrow keys to move Amr.</span>
        <span class="amr-page-note" aria-hidden="true" hidden></span>
    </aside>
-   <script src="js/mascot/amr-scenes.js?v=scene-1" defer></script>
-   <script src="js/mascot/amr-art.js?v=scene-1" defer></script>
-   <script src="js/mascot/mascot-loader.js?v=guide-1" defer></script>
-   <script src="js/mascot/amr-page.js?v=scene-1" defer></script>
-   <script src="js/mascot/amr-motion.js?v=scene-1" defer></script>
-   <script src="js/mascot/amr-character.js?v=scene-1" defer></script>
+   <script src="js/mascot/amr-scenes.js?v=cairo-2" defer></script>
+   <script src="js/mascot/amr-art.js?v=cairo-2" defer></script>
+   <script src="js/mascot/mascot-loader.js?v=cairo-2" defer></script>
+   <script src="js/mascot/amr-page.js?v=cairo-2" defer></script>
+   <script src="js/mascot/amr-motion.js?v=cairo-2" defer></script>
+   <script src="js/mascot/amr-character.js?v=cairo-2" defer></script>
 
    <!-- A11y: Font Awesome glyphs are decorative; hide them from the accessibility
         tree unless the author gave the icon its own label/role/title. Covers both
