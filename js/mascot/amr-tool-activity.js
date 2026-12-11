@@ -126,7 +126,9 @@
         const delay = Math.max(0, 700 - (Date.now() - action.lastEdit));
         // Read a confirmed output after the current bindings settle, while its panel is still visible.
         // Navigation can then save this receipt without reading a reset panel or waking the next tool.
-        if (source !== 'pending') queueMicrotask(() => {
+        // A native search event reaches our capture listener before Alpine's input binding.
+        const afterBindings = source === 'lookup' ? Alpine.nextTick : queueMicrotask;
+        if (source !== 'pending') afterBindings(() => {
             if (validIntent(action) && !action.completed && validFields(action.panel) && ready()) {
                 action.receipt = readReceipt(action);
                 if (action.receipt && source === 'explicit') action.explicit = true;
@@ -134,7 +136,7 @@
         });
         finishPending = (leaving = false) => {
             if (!validIntent(action, leaving) || action.completed || !validFields(action.panel) || !ready()) return;
-            const receipt = action.receipt || readReceipt(action);
+            const receipt = readReceipt(action);
             if (!receipt) return;
             action.completed = true;
             finishPending = null;
@@ -197,7 +199,7 @@
         // queries can both return zero rows without a DOM mutation to observe.
         if (acceptsEmpty.has(action.id) && target.matches('input[type=search]')) {
             action.origin = target;
-            result(action, undefined, 'live');
+            result(action, undefined, 'lookup');
             return;
         }
         watchLive(action);

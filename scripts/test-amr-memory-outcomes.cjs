@@ -12,7 +12,7 @@ function storageFixture() {
 }
 
 function fixture(storage = storageFixture()) {
-    const handlers = {}, signals = [], poses = [], timers = new Map(), microtasks = [];
+    const handlers = {}, signals = [], poses = [], timers = new Map(), microtasks = [], afterBindings = [];
     const app = {viewMode:'tools', currentTab:'a'};
     let observeRoute, modal = false, timerId = 0;
     const shell = {_x_dataStack:[app], querySelector:()=>panels[app.currentTab]};
@@ -29,7 +29,7 @@ function fixture(storage = storageFixture()) {
         querySelector(selector) { return selector === '.app-shell' ? shell : modal ? {} : null; },
         addEventListener(type, fn) { handlers[type] = fn; }
     };
-    const Alpine = {$data:()=>app,effect(fn){observeRoute=fn;fn();}};
+    const Alpine = {$data:()=>app,effect(fn){observeRoute=fn;fn();},nextTick:fn=>afterBindings.push(fn)};
     const events = {};
     const window = {
         Alpine, localStorage:storage,
@@ -68,12 +68,15 @@ function fixture(storage = storageFixture()) {
         move(id) { app.currentTab=id;observeRoute(); },
         focusChat(value) { modal=value; },
         background(value) { document.hidden=value;handlers.visibilitychange(); },
-        search(task) {
+        search(task, finishReaction = true) {
             const p=panels[app.currentTab];
-            Object.assign(p,{task,value:0});
             const input={matches:s=>s.includes('textarea') || s==='input[type=search]',closest:s=>p.closest(s),validity:{valid:true}};
             handlers.input({type:'input',target:input});
+            // Native input can run microtasks after capture, before Alpine updates its x-model.
             settleBindings();
+            Object.assign(p,{task,value:0});
+            while (afterBindings.length) afterBindings.shift()();
+            if (!finishReaction) return;
             for (const [id,fn] of timers) { timers.delete(id); fn(); }
             return activity.lastOutcome();
         },
@@ -102,9 +105,14 @@ test('completed changes report the current verdict and identical outcomes stay q
 test('an empty local search completes even when another query returned exactly the same rows', () => {
     const f=fixture();
     f.move('glossary');
-    assert.equal(f.search('first term').caption,'0 points');
+    const first=f.search('first term');
+    assert.equal(first.caption,'0 points');
+    assert.equal(first.taskKey,'first term');
     assert.equal(f.search('different term').comparison,null);
     assert.equal(f.search('different term').repeated,true);
+    f.search('quick exit',false);
+    f.move('a');f.move('glossary');
+    assert.equal(f.activity.savedForCurrentTask().taskKey,'quick exit');
 });
 
 test('tasks and tools have separate baselines, and a delayed callback cannot revive an old screen', () => {
