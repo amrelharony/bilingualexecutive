@@ -44,12 +44,12 @@ Edge functions need no build.
 
 Open `/?amr=1` to meet Amr on the Book screen. Each catalog tool has a dedicated full-body illustration. While you use a tool, Amr takes notes as you enter information and shows a result card when the tool produces an outcome.
 
-Tap the on-page figure to wave and open his controls. Drag him to a corner or use the arrow keys. On supported phones, choose **Enable tilt** to let him lean with the device. **Hide Amr** tucks him away, and **Show Amr on page** in Settings brings him back.
+Tap Amr’s head for a pat or his jacket for a playful poke. Either tap opens his controls. Hold for half a second for a high-five. Drag or flick him toward a corner, or move him with the arrow keys. On supported phones, choose **Enable tilt** to let him follow the device. **Hide Amr** tucks him away, and **Show Amr on page** in Settings brings him back. See the [gesture study and animation guide](docs/amr-motion.md).
 
 - `js/mascot/mascot-loader.js` loads the chat after app entry or when a reader opens it.
 - `js/mascot/amr-art.js` maps tool IDs to full-body frames in `assets/companion/`. The browser loads each WebP sheet on demand.
 - `js/mascot/companion-sprites.js` chooses poses for the current tool, section, Cairo weather, calendar and reader interactions.
-- `js/mascot/mascot-assistant.js` connects the chat, launcher and reading notifications.
+- `js/mascot/mascot-assistant.js` connects the chat and reading notifications to Amr and the Settings menu.
 - `js/mascot/book-chat.js` — `window._BookChat`: a local keyword knowledge base (authored from
   the book) **and** the streaming client for `/api/chat`.
 - `api/chat.js` — Vercel **Edge** function that proxies an OpenAI-compatible chat gateway and

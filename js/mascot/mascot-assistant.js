@@ -3,31 +3,23 @@
   'use strict';
 
   const chat = window._BookChat;
-  const homeSlot = document.getElementById('companion-assistant-slot');
-  if (!homeSlot || !chat || window.bookMascot) return;
-
-  const title = 'Ask Amr about the book';
-  const launcher = document.createElement('button');
-  launcher.type = 'button';
-  launcher.className = 'mascot-float';
-  launcher.title = title;
-  launcher.setAttribute('aria-label', title);
-  launcher.setAttribute('aria-haspopup', 'dialog');
-  launcher.setAttribute('aria-expanded', 'false');
-  launcher.setAttribute('aria-controls', 'amr-chat');
-  launcher.innerHTML =
-    '<span class="mascot-launcher-avatar" aria-hidden="true"><span class="mascot-avatar-fallback">A</span></span>' +
-    '<span class="mascot-float-label" aria-hidden="true">Ask<span class="mascot-launcher-name"> Amr</span></span>' +
-    '<span class="mascot-notify-badge" aria-hidden="true" hidden></span>';
-
-  const toolSlot = document.getElementById('tool-assistant-slot');
   const appShell = document.querySelector('.app-shell');
-  function placeLauncher() {
-    const target = appShell?.dataset.toolOpen === 'true' && toolSlot ? toolSlot : homeSlot;
-    if (launcher.parentElement !== target) target.appendChild(launcher);
+  if (!appShell || !chat || window.bookMascot) return;
+  const settings = document.querySelector('.app-options-toggle');
+  const pageFigure = document.querySelector('.amr-page-figure');
+  const homeFigure = document.querySelector('.amr-character');
+  const badges = document.querySelectorAll('[data-amr-unread]');
+  const unreadStatus = document.getElementById('amr-unread-status');
+
+  function visible(element) {
+    if (!element || element.closest('[hidden],[inert]') || !element.getClientRects().length) return false;
+    const box = element.getBoundingClientRect();
+    return box.bottom > 0 && box.top < innerHeight && box.right > 0 && box.left < innerWidth;
   }
-  placeLauncher();
-  if (appShell) new MutationObserver(placeLauncher).observe(appShell, { attributes: true, attributeFilter: ['data-tool-open'] });
+
+  function companionTrigger() {
+    return [pageFigure, homeFigure, settings].find(visible);
+  }
 
   const panel = document.createElement('dialog');
   panel.id = 'amr-chat';
@@ -54,13 +46,20 @@
   const send = panel.querySelector('.mascot-send');
   const close = panel.querySelector('.mascot-close-btn');
   const form = panel.querySelector('form');
-  const badge = launcher.querySelector('.mascot-notify-badge');
-  const sprites = window.CompanionSprites?.mount({
-    launcher,
-    avatar: launcher.querySelector('.mascot-launcher-avatar'),
-    panelAvatar: panel.querySelector('.mascot-header-avatar'),
-    caption: panel.querySelector('.mascot-header-sub')
-  });
+  const portrait = panel.querySelector('.mascot-header-avatar');
+  const caption = panel.querySelector('.mascot-header-sub');
+  const sprite = document.createElement('span');
+  sprite.className = 'amr-sprite';
+  sprite.setAttribute('aria-hidden', 'true');
+  function paintPortrait(state) {
+    if (!panel.open || !state) return;
+    caption.textContent = state.caption;
+    window.AmrArt?.paint(sprite, state.pose, () => {
+      if (sprite.parentNode !== portrait) portrait.replaceChildren(sprite);
+    });
+  }
+  window.addEventListener('amr-pose-change', event => paintPortrait(event.detail));
+  portrait.addEventListener('click', () => window.AmrPose?.react('wave'));
 
   let returnFocus = null;
   let recognition = null;
@@ -73,7 +72,7 @@
 
   function playCue(frequency) {
     const audio = window._spatialAudio;
-    if (audio?.isEnabled()) window._sono?.chime(frequency, 0.12, 0.045, audio.panFromElement(launcher));
+    if (audio?.isEnabled()) window._sono?.chime(frequency, 0.12, 0.045, audio.panFromElement(portrait));
   }
 
   function updateViewport() {
@@ -85,30 +84,31 @@
 
   function openPanel(invoker) {
     if (panel.open) return;
-    returnFocus = invoker?.getClientRects().length ? invoker : document.querySelector('.app-options-toggle');
+    returnFocus = visible(invoker) ? invoker : companionTrigger();
     const showLatest = unread > 0;
     clearBadge();
     hideNotice();
     const changedContext = refreshStarters();
     panel.showModal();
     panel.classList.add('open');
-    launcher.setAttribute('aria-expanded', 'true');
+    paintPortrait(window.AmrPose?.current);
     updateViewport();
     updateScroll(showLatest || changedContext);
-    sprites?.react('wave');
+    window.AmrPose?.react('wave');
     playCue(460);
     if (window.matchMedia('(pointer: fine)').matches) input.focus({ preventScroll: true });
     else close.focus({ preventScroll: true });
   }
-  launcher.addEventListener('click', () => openPanel(launcher));
   close.addEventListener('click', () => panel.close());
   panel.addEventListener('click', event => { if (event.target === panel) panel.close(); });
   panel.addEventListener('close', () => {
     panel.classList.remove('open');
-    launcher.setAttribute('aria-expanded', 'false');
     recognition?.abort();
-    const target = returnFocus?.getClientRects().length ? returnFocus : document.querySelector('.app-options-toggle');
-    target?.focus({ preventScroll: true });
+    // The page character is hidden while a dialog is open. Let its layout update before restoring focus.
+    const invoker = returnFocus;
+    requestAnimationFrame(() => {
+      if (!panel.open) (visible(invoker) ? invoker : companionTrigger())?.focus({ preventScroll: true });
+    });
   });
   window.visualViewport?.addEventListener('resize', updateViewport);
   window.visualViewport?.addEventListener('scroll', updateViewport);
@@ -181,7 +181,7 @@
     window.Alpine?.store('haptics')?.fire('tap');
     if (question.toLowerCase() === 'dance') {
       appendMessage('bot', 'Here’s my celebration dance!');
-      sprites?.react('cheer', 'Dancing with you.');
+      window.AmrPose?.react('cheer', 'Dancing with you.');
       updateScroll(true);
       updateSend();
       return;
@@ -189,7 +189,7 @@
     lastSubmit = Date.now();
     streaming = true;
     updateSend();
-    sprites?.setThinking(true);
+    window.AmrPose?.setThinking(true);
     const reply = appendMessage('bot', 'Amr is thinking…');
     reply.setAttribute('aria-busy', 'true');
     if (focusReply) { reply.tabIndex = -1; reply.focus({ preventScroll: true }); }
@@ -198,7 +198,7 @@
     function finish() {
       streaming = false;
       reply.removeAttribute('aria-busy');
-      sprites?.setThinking(false);
+      window.AmrPose?.setThinking(false);
       if (panel.open) refreshStarters();
       updateSend();
       clearTimeout(promptTimer);
@@ -260,11 +260,17 @@
     });
   }
 
+  function updateUnread() {
+    for (const badge of badges) {
+      badge.hidden = unread === 0;
+      badge.textContent = unread > 9 ? '9+' : String(unread);
+    }
+    unreadStatus.textContent = unread ? unread + (unread === 1 ? ' unread notification' : ' unread notifications') + ' from Amr.' : '';
+  }
+
   function clearBadge() {
     unread = 0;
-    badge.hidden = true;
-    badge.classList.remove('show');
-    launcher.setAttribute('aria-label', title);
+    updateUnread();
   }
 
   const notice = document.createElement('button');
@@ -272,7 +278,7 @@
   notice.className = 'mascot-notify-bubble';
   notice.hidden = true;
   notice.innerHTML = '<strong></strong><span></span>';
-  notice.addEventListener('click', () => openPanel(launcher));
+  notice.addEventListener('click', () => openPanel(companionTrigger()));
   document.body.appendChild(notice);
   let noticeTimer = 0;
   const queue = [];
@@ -297,13 +303,10 @@
     const follow = atEnd();
     const note = appendMessage('bot', [item.title, item.message].filter(Boolean).join(' · '));
     note.classList.add('mascot-update');
-    sprites?.react('cheer');
+    window.AmrPose?.react('cheer');
     if (panel.open) { updateScroll(follow); return; }
     unread++;
-    badge.hidden = false;
-    badge.classList.add('show');
-    badge.textContent = unread > 9 ? '9+' : String(unread);
-    launcher.setAttribute('aria-label', title + ', ' + unread + (unread === 1 ? ' unread notification' : ' unread notifications'));
+    updateUnread();
     queue.push(item);
     if (queue.length > 3) queue.shift();
     if (notice.hidden) showNextNotice();
@@ -311,13 +314,13 @@
 
   window.bookMascot = {
     open: openPanel,
-    isAvailable: () => !document.body.classList.contains('zen-mode') && (panel.open || launcher.getClientRects().length > 0),
+    isAvailable: () => !document.hidden && !document.body.classList.contains('zen-mode') && (panel.open || Boolean(companionTrigger())),
     notify,
     clearBadge
   };
-  window._openMascot = () => openPanel(launcher);
+  window._openMascot = () => openPanel(companionTrigger());
   window.TermCmds = window.TermCmds || {};
-  window.TermCmds.mascot = () => { openPanel(launcher); return 'Opening Ask Amr…'; };
+  window.TermCmds.mascot = () => { openPanel(companionTrigger()); return 'Opening Ask Amr…'; };
 
   function renderText(text) {
     if (!text) return '';

@@ -10,7 +10,10 @@
     };
     const frames = new Map();
     const images = new Map();
-    const pending = new WeakMap();
+    const selections = new WeakMap();
+    const playing = new Set();
+    const clips = new Map();
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     function register(atlas, names, cols = 4) {
         const rows = names.length / cols;
         const url = new URL('assets/companion/amr-' + atlas + '.webp?v=1', document.baseURI).href;
@@ -112,6 +115,53 @@
     frames.set('thinking', frames.get('reading'));
     frames.set('cheer', frames.get('celebrate'));
 
+    const eight = [0,1,2,3,4,5,6,7];
+    function clip(pose, sheet, timing, { order = eight, loop = -1, still = 3, mirror = false } = {}) {
+        const atlas = 'motion-' + sheet;
+        const cells = eight.map(i => atlas + '-' + (i + 1));
+        if (!frames.has(cells[0])) register(atlas, cells);
+        clips.set(pose, { cells: order.map(i => frames.get(cells[i])), timing, loop, still, mirror });
+    }
+
+    // Holds are part of each action: a blink is brief, a cup of coffee takes time.
+    clip('idle', 'idle', [1450,300,480,320,85,100,230,1800], { loop:0, still:0 });
+    clip('look-left', 'attention', [75,105,150,280], { order:[0,1,2,3], still:2 });
+    clip('look-right', 'attention', [75,105,150,280], { order:[4,5,6,7], still:2 });
+    for (const [direction, sheet] of [['up','eyes-up'], ['down','eyes-down']]) {
+        clip('look-' + direction, sheet, [75,105,145,240], { order:[0,1,2,3], still:2 });
+        clip('look-' + direction + '-left', sheet, [70,90,140,240], { order:[0,1,4,5], still:3, mirror:direction === 'up' });
+        clip('look-' + direction + '-right', sheet, [70,90,140,240], { order:[0,1,6,7], still:3 });
+    }
+    clip('curious', 'curious', [90,100,120,100,210,140,130,160]);
+    clip('startle', 'startle', [55,65,80,150,120,120,110,165], { still:2 });
+    clip('greet', 'wave', [85,95,100,130,125,130,115,135]);
+    clip('wave', 'wave', [85,95,100,130,125,130,115,135]);
+    clip('pat', 'pat', [70,95,140,135,155,140,115,115]);
+    clip('poke', 'poke', [55,70,95,115,130,105,95,130]);
+    clip('bashful', 'bashful', [115,145,155,150,240,195,130,180]);
+    clip('high-five-ready', 'high-five', [60,85,105,150], { order:[0,1,2,3], still:3 });
+    clip('high-five', 'high-five', [85,155,105,115,220], { order:[3,4,5,6,7], still:1 });
+    clip('delight', 'delight', [80,95,100,115,140,125,210,150], { still:6 });
+    clip('lifted', 'carry', [65,90,100,110,135,120,120,170], { still:4 });
+    clip('drag-left', 'swing', [100,150,190,180], { order:[0,1,2,1], loop:1, still:0 });
+    clip('drag-right', 'swing', [100,150,190,180], { order:[4,5,6,5], loop:1, still:0 });
+    clip('swing-left', 'swing', [65,80,110,150,100], { order:[0,1,2,3,2], loop:2, still:3 });
+    clip('swing-right', 'swing', [65,80,110,150,100], { order:[4,5,6,7,6], loop:2, still:3 });
+    clip('fall', 'fall', [50,65,75,75,75,80,95,120], { still:3 });
+    clip('fly-right', 'fly', [50,65,80,85,85,85,95,110], { still:2 });
+    clip('fly-left', 'fly', [50,65,80,85,85,85,95,110], { still:2, mirror:true });
+    clip('land', 'land', [60,65,85,110,95,85,95,140], { still:3 });
+    clip('walk-right', 'walk', [110,95,105,110,110,95,105,110], { loop:0 });
+    clip('walk-left', 'walk', [110,95,105,110,110,95,105,110], { loop:0, mirror:true });
+    clip('doze', 'rest', [220,200,280,300,290,325,480,1500], { still:7 });
+    clip('wake', 'rest', [65,80,95,100,105,105,115,150], { order:[7,6,5,4,3,2,1,0], still:7 });
+    clip('coffee', 'coffee', [380,230,300,420,560,300,360,380], { still:3 });
+    clip('lunch', 'lunch', [420,245,300,440,520,340,420,380], { still:3 });
+    clip('tool-input', 'write', [85,105,115,125,105,140,145,210], { loop:2, still:3 });
+    clip('tool-result', 'report', [70,90,105,165,180,220,200,520], { still:4 });
+    clip('thinking', 'think', [185,175,205,290,260,210,280,320], { loop:2 });
+    clip('cheer', 'cheer', [85,95,115,100,120,150,210,180], { still:5 });
+
     function load(url) {
         if (!images.has(url)) {
             const image = new Image();
@@ -124,22 +174,91 @@
         }
         return images.get(url);
     }
-    function paint(sprite, pose, onReady) {
-        const cell = frames.get(pose);
-        if (!cell || pending.get(sprite) === pose || sprite.dataset.pose === pose && !pending.has(sprite)) return;
-        pending.set(sprite, pose);
-        load(cell.url).then(ready => {
-            if (pending.get(sprite) !== pose) return;
-            pending.delete(sprite);
-            if (!ready) return;
+    function draw(sprite, cell, pose, mirror) {
+        if (sprite.dataset.atlas !== cell.atlas) {
             sprite.style.backgroundImage = 'url("' + cell.url + '")';
             sprite.style.backgroundSize = cell.size;
-            sprite.style.backgroundPosition = cell.position;
-            sprite.dataset.pose = pose;
-            sprite.dataset.frame = cell.frame;
             sprite.dataset.atlas = cell.atlas;
+        }
+        sprite.style.backgroundPosition = cell.position;
+        sprite.style.scale = mirror ? '-1 1' : '';
+        sprite.dataset.pose = pose;
+        sprite.dataset.frame = cell.frame;
+    }
+    function pause(state) {
+        clearTimeout(state.timer);
+        state.timer = 0;
+    }
+    function cancel(sprite) {
+        const state = selections.get(sprite);
+        if (!state) return;
+        pause(state);
+        if (playing.delete(state)) observer.unobserve(sprite);
+        selections.delete(sprite);
+    }
+    function advance(state) {
+        const { clip, sprite, pose } = state;
+        if (state.timer || !state.ready || document.hidden || !state.visible || reduced.matches) return;
+        const next = state.index + 1 < clip.cells.length ? state.index + 1 : clip.loop;
+        if (next < 0) return;
+        state.timer = setTimeout(() => {
+            state.timer = 0;
+            state.index = next;
+            draw(sprite, clip.cells[next], pose, clip.mirror);
+            advance(state);
+        }, clip.timing[state.index]);
+    }
+    const observer = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+            const state = selections.get(entry.target);
+            if (!state?.clip) continue;
+            state.visible = entry.isIntersecting;
+            if (state.visible) advance(state); else pause(state);
+        }
+    });
+    function restart(state) {
+        if (!state?.clip || !state.ready) return;
+        pause(state);
+        state.index = reduced.matches ? state.clip.still : 0;
+        draw(state.sprite, state.clip.cells[state.index], state.pose, state.clip.mirror);
+        advance(state);
+    }
+    reduced.addEventListener('change', () => playing.forEach(restart));
+    document.addEventListener('visibilitychange', () => playing.forEach(document.hidden ? pause : advance));
+
+    function paint(sprite, pose, onReady) {
+        const track = clips.get(pose);
+        const first = track ? track.cells[reduced.matches ? track.still : 0] : frames.get(pose);
+        if (!first || selections.get(sprite)?.pose === pose) return;
+        cancel(sprite);
+        const state = { sprite, pose, clip:track, index:0, timer:0, visible:false, ready:false };
+        selections.set(sprite, state);
+        load(first.url).then(async ready => {
+            if (selections.get(sprite) !== state) return;
+            if (!ready) {
+                // Keep the regional/CDN failure local to this clip and allow a later retry.
+                const fallback = frames.get(pose) || frames.get('idle');
+                if (fallback.url !== first.url && await load(fallback.url) && selections.get(sprite) === state) {
+                    draw(sprite, fallback, pose, false);
+                    onReady?.();
+                }
+                if (selections.get(sprite) === state) selections.delete(sprite);
+                return;
+            }
+            if (track) {
+                state.index = reduced.matches ? track.still : 0;
+                draw(sprite, track.cells[state.index], pose, track.mirror);
+                playing.add(state);
+                observer.observe(sprite);
+            } else draw(sprite, first, pose, false);
+            state.ready = true;
             onReady?.();
         });
     }
-    window.AmrArt = { paint, has: pose => frames.has(pose), cancel: sprite => pending.delete(sprite) };
+    function warm(pose) {
+        const cell = clips.get(pose)?.cells[0] || frames.get(pose);
+        if (cell && !navigator.connection?.saveData) load(cell.url);
+    }
+    window.AmrArt = { paint, has: pose => clips.has(pose) || frames.has(pose), cancel, warm,
+        replay: sprite => restart(selections.get(sprite)) };
 })();

@@ -1,6 +1,7 @@
-/* The launcher, chat and Book home follow the current route, Cairo weather and calendar. */
+/* Shared character state for the on-page figure, book stage and chat portrait. */
 (() => {
     'use strict';
+    if (window.AmrPose) return;
 
     const toolPoses = new Map();
     const toolGroups = {
@@ -114,19 +115,10 @@
         return [pose, label ? label + ' · ' + tips[subject] : tips[subject]];
     }
 
-    function mount({ launcher, avatar, panelAvatar, caption }) {
-        const originalCaption = caption.textContent;
-        const hosts = [avatar, panelAvatar];
-        const fallback = hosts.map(host => Array.from(host.childNodes));
-        const sprites = hosts.map(() => {
-            const sprite = document.createElement('span');
-            sprite.className = 'amr-sprite';
-            sprite.setAttribute('aria-hidden', 'true');
-            return sprite;
-        });
-        const events = new AbortController();
-        const listen = (target, name, handler) => target.addEventListener(name, handler, { signal: events.signal });
-        const effects = [];
+    function start() {
+        const defaultCaption = 'Your book companion';
+        let current = null;
+        let observing = false;
         let weather;
         let holiday;
         let section;
@@ -140,25 +132,13 @@
             const context = section && occasion ? [section[0], section[1] + ' · ' + occasion[1]] : section;
             let state = thinking ? ['thinking', 'Amr is thinking…'] : transient || context || occasion;
             if (!state) {
-                state = weatherPose(weather, originalCaption);
-                if (state[0] === 'idle' && state[1] === originalCaption) state[0] = 'book';
+                state = weatherPose(weather, defaultCaption);
+                if (state[0] === 'idle' && state[1] === defaultCaption) state[0] = 'book';
             }
             const [pose, text] = state;
-            sprites.forEach((sprite, i) => {
-                if (sprite.dataset.pose === pose && replay && transient && !thinking) {
-                    sprite.getAnimations?.().forEach(animation => { animation.currentTime = 0; });
-                }
-                window.AmrArt?.paint(sprite, pose, () => {
-                    if (sprite.parentNode !== hosts[i]) hosts[i].replaceChildren(sprite);
-                });
-                sprite.classList.toggle('amr-paused', document.hidden);
-            });
-            if (caption.textContent !== text) caption.textContent = text;
-            if (launcher.dataset.amrPose !== pose || launcher.dataset.amrCaption !== text) {
-                launcher.dataset.amrPose = pose;
-                launcher.dataset.amrCaption = text;
-                window.dispatchEvent(new CustomEvent('amr-pose-change', { detail: { pose, caption: text } }));
-            }
+            if (current?.pose === pose && current.caption === text && !replay) return;
+            current = Object.freeze({ pose, caption: text });
+            window.dispatchEvent(new CustomEvent('amr-pose-change', { detail: current }));
         }
 
         function react(pose, message = reactions[pose]) {
@@ -182,41 +162,47 @@
 
         function observeApp() {
             const alpine = window.Alpine;
-            if (!alpine?.effect || effects.length) return;
-            effects.push(alpine.effect(() => {
+            if (!alpine?.effect || observing) return;
+            observing = true;
+            alpine.effect(() => {
                 const store = alpine.store('weather');
                 if (store) {
                     const { ready, code, tempC, windKph, isDay } = store;
                     weather = { ready, code, tempC, windKph, isDay };
                 }
                 render();
-            }));
+            });
             const shell = document.querySelector('.app-shell');
             if (!shell) return;
             const toolkit = alpine.$data(shell);
-            effects.push(alpine.effect(() => {
+            alpine.effect(() => {
                 section = sectionPose(toolkit);
                 clearTimeout(timer);
                 transient = null;
                 render();
-            }));
+            });
         }
 
-        listen(launcher, 'pointerenter', event => {
-            if (event.pointerType === 'mouse' || event.pointerType === 'pen') react('wave');
-        });
-        listen(launcher, 'focus', () => { if (launcher.matches(':focus-visible')) react('wave'); });
-        listen(panelAvatar, 'click', () => react('wave'));
-        listen(document, 'visibilitychange', () => {
+        document.addEventListener('visibilitychange', () => {
             if (document.hidden) { clearTimeout(timer); transient = null; }
             refreshCalendar();
         });
-        listen(window, 'pageshow', refreshCalendar);
-        listen(window, 'popstate', refreshCalendar);
-        listen(document, 'alpine:initialized', observeApp);
+        window.addEventListener('pageshow', refreshCalendar);
+        window.addEventListener('popstate', refreshCalendar);
+        document.addEventListener('alpine:initialized', observeApp);
+        window.AmrPose = Object.freeze({
+            get current() { return current; },
+            react,
+            setThinking(value) {
+                thinking = Boolean(value);
+                clearTimeout(timer);
+                transient = null;
+                render();
+            }
+        });
         refreshCalendar();
         observeApp();
-        const stopToolActivity = window.AmrToolActivity?.subscribe(pose => {
+        window.AmrToolActivity?.subscribe(pose => {
             if (pose) react(pose);
             else if (transient?.[0].startsWith('tool-')) {
                 clearTimeout(timer);
@@ -224,29 +210,7 @@
                 render();
             }
         });
-
-        return {
-            react,
-            setThinking(value) {
-                thinking = Boolean(value);
-                clearTimeout(timer);
-                transient = null;
-                render();
-            },
-            destroy() {
-                stopToolActivity?.();
-                sprites.forEach(sprite => window.AmrArt?.cancel(sprite));
-                events.abort();
-                clearTimeout(timer);
-                clearTimeout(hourly);
-                effects.forEach(effect => window.Alpine.release(effect));
-                hosts.forEach((host, i) => host.replaceChildren(...fallback[i]));
-                caption.textContent = originalCaption;
-                delete launcher.dataset.amrPose;
-                delete launcher.dataset.amrCaption;
-            }
-        };
     }
 
-    window.CompanionSprites = { mount };
+    start();
 })();

@@ -7,13 +7,6 @@
     transform-origin: 50% 88%;
     pointer-events: none;
 }
-.assistant-slot .mascot-launcher-avatar {
-    isolation: isolate;
-    place-items: center;
-    flex: 0 0 31.5px;
-    width: 31.5px;
-    height: 42px;
-}
 .mascot-panel .mascot-header-avatar {
     --figure-height: clamp(96px, 25vw, 114px);
     --figure-width: calc(var(--figure-height) * .75 + 4px);

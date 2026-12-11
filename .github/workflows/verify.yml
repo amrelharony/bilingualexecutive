@@ -38,3 +38,6 @@ jobs:
 
       - name: Verify simulated transfers preserve funds
         run: node scripts/test-aria-transfers.cjs
+
+      - name: Verify Amr's sprite assets and motion playback
+        run: node scripts/test-amr-motion.cjs
