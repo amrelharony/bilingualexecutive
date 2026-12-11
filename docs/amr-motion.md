@@ -15,8 +15,14 @@ We observed the Agile Toolkit mascot in a desktop browser and a phone-size touch
 
 ## While using a tool
 
-Each of the 163 tools has its own full-body illustration. Entering information gives Amr a notebook and pen. When the tool produces a result he turns a chart toward the reader, then returns to that tool’s illustration. The floating figure gives way to the illustration in the Book scene when it is in view. Settings also provides an **Ask Amr** action when the figure is hidden.
+Each of the 163 tools has its own full-body prop animation. In Experience Gap, Amr checks his phone while standing across two blocks. In Pilot ROI, he works his calculator. When a tool commits a result, the caption reports a value or label from that tool. Amr presents his prop for an informational result, smiles at a favorable verdict, or inspects it closely when the result calls for attention. Opening his controls lets you read the latest result again until you start another action or leave the tool.
+
+![Amr uses a phone in Experience Gap, reads the Daily Insight newspaper, tests a flask in Lab Audit and operates the Pilot ROI calculator. Each stage is labeled.](amr-tool-props.gif)
+
+The preview cycles through all three result poses. To try one on your phone, open **Daily Insight** and answer a question. After a correct answer, Amr smiles and the caption shows the XP you earned. After an incorrect answer, he looks back at his newspaper and the caption shows 0 XP.
 
 ## Artwork and playback
 
-The book app uses 25 original eight-frame WebP sheets. Each action has its own timing. A blink closes briefly, a high-five pauses with the hand raised, and a result stays visible long enough to read the gesture. The player loads sheets on demand and suspends playback offscreen and in background tabs. With reduced motion enabled it displays one representative drawing for each action. Sound starts off.
+The book app uses 25 eight-frame interaction sheets and one six-cell WebP for each tool. Each tool sheet includes rest, reach, use, present, approve and inspect. The browser loads the active tool’s sheet when you first touch or focus a control. A blink closes briefly and a high-five pauses with the hand raised. The player suspends playback offscreen and in background tabs. With reduced motion enabled it displays one representative drawing for each action. Sound starts off.
+
+We checked Amr’s face against the original portrait and the approved standing illustration, using enlarged crops to compare his hairline, eyes and smile. For poses where a visor, camera or binoculars cover part of his face, we also inspected the full figure. We checked the Daily Insight reactions in the app at 320 and 390 pixels wide.

@@ -14,9 +14,9 @@
     const playing = new Set();
     const clips = new Map();
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    function register(atlas, names, cols = 4) {
+    function register(atlas, names, cols = 4, file = 'amr-' + atlas) {
         const rows = names.length / cols;
-        const url = new URL('assets/companion/amr-' + atlas + '.webp?v=1', document.baseURI).href;
+        const url = new URL('assets/companion/' + file + '.webp?v=portrait-1', document.baseURI).href;
         names.forEach((frame, index) => frames.set(frame, { frame, atlas, url,
             size: cols * 100 + '% ' + rows * 100 + '%',
             position: (index % cols) * 100 / (cols - 1) + '% ' + Math.floor(index / cols) * 100 / (rows - 1) + '%' }));
@@ -114,6 +114,28 @@
     });
     frames.set('thinking', frames.get('reading'));
     frames.set('cheer', frames.get('celebrate'));
+
+    const toolTracks = new Map();
+    function propTrack(id, kind, tone) {
+        if (!frames.has('tool-' + id) || (kind !== 'tool-input' && kind !== 'tool-result')) return;
+        if (!toolTracks.has(id)) {
+            const atlas = 'prop-' + id;
+            const names = ['rest','reach','use','present','approve','inspect'].map(state => atlas + '-' + state);
+            register(atlas, names, 3, 'tool-actions/' + id);
+            const track = (order, timing, still, loop = -1) => ({
+                cells: order.map(i => frames.get(names[i])), timing, still, loop
+            });
+            toolTracks.set(id, {
+                input: track([0,1,2,1,2], [90,165,245,205,290], 2, 1),
+                neutral: track([1,2,3], [110,190,450], 2),
+                positive: track([2,3,4], [105,175,560], 2),
+                caution: track([2,3,5], [105,175,560], 2)
+            });
+        }
+        const tracks = toolTracks.get(id);
+        if (kind === 'tool-input') return tracks.input;
+        return tone === 'positive' ? tracks.positive : tone === 'caution' ? tracks.caution : tracks.neutral;
+    }
 
     const eight = [0,1,2,3,4,5,6,7];
     function clip(pose, sheet, timing, { order = eight, loop = -1, still = 3, mirror = false } = {}) {
@@ -226,18 +248,21 @@
     reduced.addEventListener('change', () => playing.forEach(restart));
     document.addEventListener('visibilitychange', () => playing.forEach(document.hidden ? pause : advance));
 
-    function paint(sprite, pose, onReady) {
-        const track = clips.get(pose);
+    function paint(sprite, pose, onReady, activity) {
+        const prop = activity && propTrack(activity.tool, pose, activity.tone);
+        const track = prop || clips.get(pose);
+        const occurrence = prop && pose === 'tool-result' ? activity : undefined;
         const first = track ? track.cells[reduced.matches ? track.still : 0] : frames.get(pose);
-        if (!first || selections.get(sprite)?.pose === pose) return;
+        const prior = selections.get(sprite);
+        if (!first || (prior?.pose === pose && prior.clip === track && prior.occurrence === occurrence)) return;
         cancel(sprite);
-        const state = { sprite, pose, clip:track, index:0, timer:0, visible:false, ready:false };
+        const state = { sprite, pose, clip:track, occurrence, index:0, timer:0, visible:false, ready:false };
         selections.set(sprite, state);
         load(first.url).then(async ready => {
             if (selections.get(sprite) !== state) return;
             if (!ready) {
                 // Keep the regional/CDN failure local to this clip and allow a later retry.
-                const fallback = frames.get(pose) || frames.get('idle');
+                const fallback = (prop && frames.get('tool-' + activity.tool)) || frames.get(pose) || frames.get('idle');
                 if (fallback.url !== first.url && await load(fallback.url) && selections.get(sprite) === state) {
                     draw(sprite, fallback, pose, false);
                     onReady?.();
@@ -259,6 +284,12 @@
         const cell = clips.get(pose)?.cells[0] || frames.get(pose);
         if (cell && !navigator.connection?.saveData) load(cell.url);
     }
-    window.AmrArt = { paint, has: pose => clips.has(pose) || frames.has(pose), cancel, warm,
+    function warmTool(id) {
+        if (!navigator.connection?.saveData) {
+            const track = propTrack(id, 'tool-input');
+            if (track) load(track.cells[0].url);
+        }
+    }
+    window.AmrArt = { paint, has: pose => clips.has(pose) || frames.has(pose), cancel, warm, warmTool,
         replay: sprite => restart(selections.get(sprite)) };
 })();

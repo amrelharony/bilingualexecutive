@@ -1,4 +1,4 @@
-/* Tool activity is ephemeral. Only the current workspace and the kind of action are retained. */
+/* Reactions use the active tool's committed output. They stay in this page session. */
 (() => {
     'use strict';
     const shell = document.querySelector('.app-shell');
@@ -6,6 +6,7 @@
     const excluded = 'nav,[role=tablist],.forge-field-guide,.forge-view-switch,.radar-page-picker,.radar-page-moves,.study-segments,[data-forge-display-unit]';
     const fields = 'textarea,select,input:not([type=button],[type=submit],[type=reset],[type=hidden],[type=password],[type=file])';
     const choices = '[data-amr-choice],[data-sim-choice],[data-sim-option],[role=radio],button[aria-pressed],[role=button][aria-pressed]';
+    const acceptsEmpty = new Set(['translator','glossary','library','board']);
     let intent;
     let observer;
     let observeTimer;
@@ -51,10 +52,12 @@
         return action && intent === action && action.id === route() && workspace(action.panel) === action.panel
             && !document.querySelector('.mascot-panel[open]');
     }
-    function publish(action, kind) {
+    function publish(action, kind, outcome) {
         if (!validIntent(action)) return;
-        latest = { action, kind, time: Date.now() };
-        if (receiver) receiver(kind);
+        const detail = Object.freeze({ tool:action.id, tone:outcome?.tone || 'neutral',
+            caption:outcome?.caption || window.AmrPropCaptions?.[action.id] || 'Working on your input…' });
+        latest = { action, kind, detail, time: Date.now() };
+        if (receiver) receiver(kind, detail);
         else window.dispatchEvent(new Event('amr-activity-wake'));
     }
     function clearFeedback() {
@@ -79,9 +82,12 @@
         const delay = Math.max(0, 700 - (Date.now() - action.lastEdit));
         resultTimer = setTimeout(() => {
             if (!validIntent(action) || !validFields(action.panel) || !ready()) return;
+            const read = window.AmrOutcomeReaders?.[action.id];
+            const outcome = read?.(action.panel, action.liveOutput || action.origin);
+            if (!outcome?.caption) return;
             action.completed = true;
             stopObserving();
-            publish(action, 'tool-result');
+            publish(action, 'tool-result', outcome);
         }, delay);
     }
     function watchLive(action) {
@@ -102,11 +108,13 @@
                 const output = outputs.find(el => el.contains(target));
                 if (!output || target.closest('.forge-field-guide,.forge-review-changes,[role=alert]')) continue;
                 if (output.matches('.forge-results') && !target.closest('[x-text],output,pre')) continue;
-                const ready = () => !output.closest('[aria-busy=true],[data-amr-ready=false]') &&
+                const ready = () => !output.closest('[aria-busy=true]') &&
+                    (acceptsEmpty.has(action.id) || !output.closest('[data-amr-ready=false]')) &&
                     (output.matches('.forge-results') ? grid.classList.contains('forge-has-results') :
                         output.getClientRects().length > 0);
                 if (!ready()) continue;
                 action.liveReady = ready;
+                action.liveOutput = output;
                 result(action, ready);
                 break;
             }
@@ -125,6 +133,7 @@
         action.lastEdit = action.time;
         action.editTarget = target;
         action.liveReady = carry;
+        if (carry) action.liveOutput = prior.liveOutput;
         publish(action, 'tool-input');
         watchLive(action);
         if (carry) result(action, carry);
@@ -142,6 +151,12 @@
     // Capture before Alpine updates its bound outputs. The typed value is never read.
     document.addEventListener('input', fieldEdit, true);
     document.addEventListener('change', fieldEdit, true);
+    function prepareProp(event) {
+        const field = event.target.closest?.('input,textarea,select,button,[role=radio],[role=button]');
+        if (field && workspace(field)) window.AmrArt?.warmTool(route());
+    }
+    document.addEventListener('focusin', prepareProp, true);
+    document.addEventListener('pointerdown', prepareProp, { capture:true, passive:true });
     document.addEventListener('click', event => {
         const control = event.target.closest?.('button,[role=radio],[role=button],input[type=submit],summary,[data-amr-choice]');
         if (!control || control.matches(':disabled,[aria-disabled=true],[data-amr-single-choice][aria-pressed=true],[role=radio][aria-checked=true]') || control.closest(excluded)) return;
@@ -150,8 +165,8 @@
         if (control.matches('[data-forge-run],[data-radar-run],[type=submit]') && !validFields(panel)) {
             remember(panel);
             clearFeedback();
-        } else if (control.matches(choices)) edit(control, panel);
-        else remember(panel);
+        } else if (control.matches(choices) || (control.dataset.simRecord && control.dataset.simRecord !== 'false')) edit(control, panel);
+        else remember(panel).origin = control;
     }, true);
     document.addEventListener('submit', event => {
         const panel = workspace(event.target);
@@ -163,12 +178,18 @@
     });
     document.addEventListener('amr-tool-result', event => {
         const panel = workspace(event.target);
-        if (panel && intent?.panel === panel) result(intent);
+        if (panel && intent?.panel === panel) {
+            intent.origin = event.target;
+            result(intent);
+        }
     });
     document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); });
     document.addEventListener('alpine:initialized', watchRoute);
     watchRoute();
     window.AmrToolActivity = {
+        lastOutcome() {
+            return latest?.kind === 'tool-result' && validIntent(latest.action) ? latest.detail : null;
+        },
         resultFor(target) {
             const panel = workspace(target);
             const action = panel && intent?.panel === panel ? intent : null;
@@ -176,7 +197,7 @@
         },
         subscribe(handler) {
             receiver = handler;
-            if (latest && Date.now() - latest.time < 2500 && validIntent(latest.action)) handler(latest.kind);
+            if (latest && Date.now() - latest.time < 3500 && validIntent(latest.action)) handler(latest.kind, latest.detail);
             return () => { if (receiver === handler) receiver = null; };
         }
     };

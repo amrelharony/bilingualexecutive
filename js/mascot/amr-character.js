@@ -11,6 +11,7 @@
     const status = strip.querySelector('.amr-status');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     let ambient = 'idle';
+    let toolActivity;
     let ambientCaption = caption.textContent;
     let localPose;
     let localSource = '';
@@ -27,7 +28,7 @@
         const pose = localPose || ambient;
         if (intersecting && !document.hidden && !document.querySelector('dialog[open]')) {
             sprite.toggleAttribute('data-resting', !localPose && !['tool-input','tool-result','thinking','cheer','wave'].includes(ambient));
-            window.AmrArt?.paint(sprite, pose, () => { stage.dataset.art = 'ready'; });
+            window.AmrArt?.paint(sprite, pose, () => { stage.dataset.art = 'ready'; }, localPose ? undefined : toolActivity);
         }
         caption.textContent = localCaption || ambientCaption;
     }
@@ -38,10 +39,11 @@
         render();
         if (duration) poseTimer = setTimeout(() => { localPose = null; render(); }, duration);
     }
-    function sync({ pose, caption: text }) {
+    function sync({ pose, caption: text, activity }) {
         if (!window.AmrArt?.has(pose)) return;
         if (pose !== ambient && !gesture) { clearTimeout(poseTimer); localPose = null; }
         ambient = pose;
+        toolActivity = activity;
         ambientCaption = text || 'Your book companion';
         stage.dataset.ambient = ambient;
         render();

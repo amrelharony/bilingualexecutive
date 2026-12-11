@@ -56,7 +56,7 @@
     caption.textContent = state.caption;
     window.AmrArt?.paint(sprite, state.pose, () => {
       if (sprite.parentNode !== portrait) portrait.replaceChildren(sprite);
-    });
+    }, state.activity);
   }
   window.addEventListener('amr-pose-change', event => paintPortrait(event.detail));
   portrait.addEventListener('click', () => window.AmrPose?.react('wave'));

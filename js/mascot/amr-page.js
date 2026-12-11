@@ -21,6 +21,7 @@
     let route = '';
     let userDock = false;
     let ambient = 'idle';
+    let toolActivity;
     let local = '';
     let localSource = '';
     let poseTimer, noteTimer, layoutFrame, layoutTimer, drag, activePanel, holdTimer, docking;
@@ -37,7 +38,7 @@
         if (companion.hidden) return;
         const pose = local || ambient;
         sprite.toggleAttribute('data-resting', !local && !['tool-input','tool-result','thinking','cheer','wave'].includes(ambient));
-        window.AmrArt?.paint(sprite, pose);
+        window.AmrArt?.paint(sprite, pose, undefined, local ? undefined : toolActivity);
     }
     function gesturePose(pose, milliseconds = 0, source = 'direct') {
         clearTimeout(poseTimer);
@@ -49,7 +50,11 @@
     function menu(open) {
         actions.hidden = !open;
         figure.setAttribute('aria-expanded', String(open));
-        if (open) note.hidden = true;
+        if (open) {
+            note.hidden = true;
+            const outcome = window.AmrToolActivity?.lastOutcome();
+            if (outcome) caption.textContent = outcome.caption;
+        }
     }
     function frameBounds() {
         const view = window.visualViewport;
@@ -301,18 +306,20 @@
     companion.addEventListener('keydown', e => {
         if (e.key === 'Escape' && !actions.hidden) { menu(false); figure.focus({ preventScroll: true }); }
     });
-    function updatePose({ pose, caption: message }) {
+    function updatePose({ pose, caption: message, activity }) {
         if (pose !== ambient && !drag && actions.hidden) gesturePose('');
         ambient = pose;
-        caption.textContent = message;
+        toolActivity = activity;
+        const previousResult = !actions.hidden && !activity && window.AmrToolActivity?.lastOutcome();
+        caption.textContent = previousResult?.caption || message;
         paint();
         clearTimeout(noteTimer); note.hidden = true;
         if (companion.hidden || !actions.hidden || drag || !['tool-input','tool-result'].includes(pose)) return;
-        note.textContent = pose === 'tool-input' ? 'Taking notes…' : 'Your results are ready.';
+        note.textContent = message;
         note.hidden = false;
         const focus = document.activeElement;
         if (focus?.matches('input, textarea, select') && overlap(note.getBoundingClientRect(), focus.getBoundingClientRect())) note.hidden = true;
-        noteTimer = setTimeout(() => { note.hidden = true; }, 1800);
+        noteTimer = setTimeout(() => { note.hidden = true; }, pose === 'tool-result' ? 4800 : 1800);
     }
     window.addEventListener('amr-pose-change', e => updatePose(e.detail));
     if (window.AmrPose?.current) updatePose(window.AmrPose.current);

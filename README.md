@@ -42,7 +42,7 @@ Edge functions need no build.
 
 ## Amr and the book chat
 
-Open `/?amr=1` to meet Amr on the Book screen. Each catalog tool has a dedicated full-body illustration. While you use a tool, Amr takes notes as you enter information and shows a result card when the tool produces an outcome.
+Open `/?amr=1` to meet Amr on the Book screen. Each catalog tool has a dedicated full-body illustration and a matching prop animation. As you enter information, he works with that prop. When a result is available, his caption reports the tool’s output. His expression follows its verdict. For searches and documents he presents the result without grading it.
 
 Tap Amr’s head for a pat or his jacket for a playful poke. Either tap opens his controls. Hold for half a second for a high-five. Drag or flick him toward a corner, or move him with the arrow keys. On supported phones, choose **Enable tilt** to let him follow the device. **Hide Amr** tucks him away, and **Show Amr on page** in Settings brings him back. See the [gesture study and animation guide](docs/amr-motion.md).
 

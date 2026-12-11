@@ -41,3 +41,6 @@ jobs:
 
       - name: Verify Amr's sprite assets and motion playback
         run: node scripts/test-amr-motion.cjs
+
+      - name: Verify Amr's reactions to tool results
+        run: node --test scripts/test-amr-*-outcomes.cjs

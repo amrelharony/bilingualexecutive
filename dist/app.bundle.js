@@ -2893,6 +2893,8 @@ document.addEventListener('alpine:init', () => {
 ;
 /* ===== js/components/sims/decision-review.js ===== */
 (() => {
+    const latestDecision = new WeakMap();
+    window.BookSimDecision = { latestFor: panel => latestDecision.get(panel) };
     // These are the simulation's own model fields. Capture them at the decision boundary so
     // capped scores, counter-moves and delayed resolutions match the values the player sees.
     const guides = {
@@ -3052,6 +3054,9 @@ document.addEventListener('alpine:init', () => {
                     if (pending.detail) line.append(el('small', '', pending.detail));
                     history.prepend(line);
                     if (changes.length && !firstVisible('.sim-outcome,.omar-card:has(.omar-benchmark)')) {
+                        // Only the simulation's own metric labels and computed numbers
+                        // reach the mascot. The decision title may contain a user's team name.
+                        latestDecision.set(panel, changes.slice(0, 2).join(' · '));
                         pending.completed();
                     }
                     pending = null;
@@ -3120,6 +3125,7 @@ document.addEventListener('alpine:init', () => {
             function capture(event) {
                 const button = event.target.closest('button');
                 if (!button || modal.contains(button) || guide.contains(button)) return;
+                latestDecision.delete(panel);
                 const method = (button.getAttribute('@click') || '').replace(/^\$data\./, '').split('(')[0];
                 if (['start','reset','replay','restart','startNewGame','selectScenario'].includes(method)) {
                     pending = null;

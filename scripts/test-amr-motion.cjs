@@ -219,6 +219,43 @@ test('every published catalog tool retains a distinct static cell and schedules 
     p.drained();
 });
 
+test('every tool operates its own prop and presents the committed outcome in reduced motion', async () => {
+    const ids = catalogToolIds();
+    const expected = [...ids].map(id => id + '.webp').sort();
+    assert.deepEqual(readdirSync(join(root, 'assets/companion/tool-actions')).sort(), expected);
+    const uniqueSheets = new Set();
+    const copy = {};
+    runInNewContext(readFileSync(join(root, 'js/mascot/amr-prop-captions.js'), 'utf8'), { window:copy });
+    const readers = {};
+    for (const group of ['radar','forge','sims']) {
+        runInNewContext(readFileSync(join(root, 'js/mascot/amr-outcomes-' + group + '.js'), 'utf8'), { window:readers });
+    }
+    for (const id of ids) {
+        assert.equal(typeof readers.AmrOutcomeReaders[id], 'function', id + ' has a verified-output reader');
+        assert.ok(copy.AmrPropCaptions[id], id + ' has a prop action');
+        const bytes = readFileSync(join(root, 'assets/companion/tool-actions', id + '.webp'));
+        assert.deepEqual(webpSize(bytes), [576,512], id);
+        uniqueSheets.add(createHash('sha256').update(bytes).digest('hex'));
+        const p = player(), el = sprite();
+        const url = new URL('assets/companion/tool-actions/' + id + '.webp?v=portrait-1', baseURI).href;
+        p.art.warmTool(id);
+        p.art.paint(el,'tool-input',undefined,{ tool:id });
+        await p.settle(url);
+        p.visible(el,true);
+        p.step(); assert.equal(el.dataset.frame,'prop-' + id + '-reach');
+        p.step(); assert.equal(el.dataset.frame,'prop-' + id + '-use');
+        p.reduce(true);
+        for (const [tone, end] of [['positive','approve'], ['caution','inspect'], ['neutral','present']]) {
+            p.art.paint(el,'tool-result',undefined,{ tool:id,tone });
+            await flush();
+            assert.equal(el.dataset.frame,'prop-' + id + '-' + end);
+            assert.equal(p.timers.size,0);
+        }
+        p.art.cancel(el); p.drained();
+    }
+    assert.equal(uniqueSheets.size,ids.size);
+});
+
 test('pending, replaced and cancelled requests cannot repaint or call stale callbacks', async () => {
     const p = player();
     const el = sprite();

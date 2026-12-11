@@ -135,20 +135,20 @@
                 state = weatherPose(weather, defaultCaption);
                 if (state[0] === 'idle' && state[1] === defaultCaption) state[0] = 'book';
             }
-            const [pose, text] = state;
-            if (current?.pose === pose && current.caption === text && !replay) return;
-            current = Object.freeze({ pose, caption: text });
+            const [pose, text, activity] = state;
+            if (current?.pose === pose && current.caption === text && current.activity === activity && !replay) return;
+            current = Object.freeze({ pose, caption: text, activity });
             window.dispatchEvent(new CustomEvent('amr-pose-change', { detail: current }));
         }
 
-        function react(pose, message = reactions[pose]) {
+        function react(pose, message = reactions[pose], activity) {
             if (!Object.hasOwn(reactions, pose) || document.hidden || thinking) return;
             if (pose === 'cheer' && transient?.[0] === 'tool-result') return;
             const replay = !pose.startsWith('tool-') || transient?.[0] !== pose;
-            transient = [pose, message];
+            transient = [pose, message, activity];
             clearTimeout(timer);
             render(replay);
-            timer = setTimeout(() => { transient = null; render(); }, 2200);
+            timer = setTimeout(() => { transient = null; render(); }, pose === 'tool-result' ? 4800 : 2200);
         }
 
         function refreshCalendar() {
@@ -202,8 +202,8 @@
         });
         refreshCalendar();
         observeApp();
-        window.AmrToolActivity?.subscribe(pose => {
-            if (pose) react(pose);
+        window.AmrToolActivity?.subscribe((pose, activity) => {
+            if (pose) react(pose, activity.caption, activity);
             else if (transient?.[0].startsWith('tool-')) {
                 clearTimeout(timer);
                 transient = null;
