@@ -12,7 +12,7 @@ function storageFixture() {
 }
 
 function fixture(storage = storageFixture()) {
-    const handlers = {}, signals = [], poses = [], timers = new Map();
+    const handlers = {}, signals = [], poses = [], timers = new Map(), microtasks = [];
     const app = {viewMode:'tools', currentTab:'a'};
     let observeRoute, modal = false, timerId = 0;
     const shell = {_x_dataStack:[app], querySelector:()=>panels[app.currentTab]};
@@ -47,6 +47,7 @@ function fixture(storage = storageFixture()) {
     };
     const env = {
         document,window,localStorage:storage,Alpine,CSS:{escape:v=>v},Event,
+        queueMicrotask:fn=>microtasks.push(fn),
         CustomEvent:class extends Event { constructor(name,options){super(name);this.detail=options.detail;} },
         setTimeout(fn){timers.set(++timerId,fn);return timerId;},clearTimeout(id){timers.delete(id);}
     };
@@ -54,13 +55,14 @@ function fixture(storage = storageFixture()) {
         runInNewContext(readFileSync(join(__dirname,'..',file),'utf8'),env,{filename:file});
     const activity = window.AmrToolActivity;
     activity.subscribe((kind,detail)=>poses.push({kind,detail}));
+    function settleBindings() { while (microtasks.length) microtasks.shift()(); }
     function begin() {
         const p = panels[app.currentTab];
         handlers.submit({target:p});
         const finish = activity.resultFor(p);
-        return () => { finish(); for (const [id,fn] of timers) { timers.delete(id); fn(); } };
+        return () => { finish(); settleBindings(); for (const [id,fn] of timers) { timers.delete(id); fn(); } };
     }
-    return {panels, signals, poses, begin, storage, activity, events, current:()=>activity.lastOutcome(),
+    return {panels, signals, poses, begin, storage, activity, events, settleBindings, current:()=>activity.lastOutcome(),
         pending(value){panels[app.currentTab].value=value;handlers.submit({target:panels[app.currentTab]});activity.resultFor(panels[app.currentTab])();},
         run(value,task='first') { Object.assign(panels[app.currentTab],{value,task}); begin()(); return activity.lastOutcome(); },
         move(id) { app.currentTab=id;observeRoute(); },
@@ -71,6 +73,7 @@ function fixture(storage = storageFixture()) {
             Object.assign(p,{task,value:0});
             const input={matches:s=>s.includes('textarea') || s==='input[type=search]',closest:s=>p.closest(s),validity:{valid:true}};
             handlers.input({type:'input',target:input});
+            settleBindings();
             for (const [id,fn] of timers) { timers.delete(id); fn(); }
             return activity.lastOutcome();
         },
@@ -190,6 +193,37 @@ test('backgrounding flushes an already committed calculation before its reaction
     f.pending(7);f.background(true);
     assert.equal(fixture(disk).current().caption,'7 points');
     assert.equal(f.poses.length,0);
+});
+
+test('switching tools saves the finished result before its reaction and ignores the outgoing draft', () => {
+    const f=fixture();
+    f.run(3);
+    f.pending(7);f.settleBindings();
+    Object.assign(f.panels.a,{task:'reset',value:0});
+    f.move('b');
+    assert.equal(f.current(),null);
+    assert.equal(f.poses.filter(p=>p.kind==='tool-result').length,1);
+    const returning=fixture(f.storage);
+    assert.equal(returning.current().comparison.summary,'3 points → 7 points');
+    returning.panels.a.task='reset';
+    assert.equal(returning.activity.savedForCurrentTask(),null);
+});
+
+test('a quick edit keeps the explicitly completed run as the baseline for the next attempt', () => {
+    const f=fixture();
+    f.run(3);f.pending(7);f.settleBindings();f.editInvalid();
+    assert.equal(f.current(),null);
+    assert.equal(fixture(f.storage).current().comparison.summary,'3 points → 7 points');
+    assert.equal(f.run(9).comparison.summary,'7 points → 9 points');
+});
+
+test('an unfinished or superseded callback cannot be saved by switching tools', () => {
+    const f=fixture();
+    f.run(3);
+    const superseded=f.begin();f.editInvalid();superseded();
+    f.move('b');f.move('a');
+    const late=f.begin();f.move('b');late();
+    assert.equal(fixture(f.storage).current().caption,'3 points');
 });
 
 test('persisted timestamps have to be valid JavaScript dates', () => {

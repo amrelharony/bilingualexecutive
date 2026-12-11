@@ -53,7 +53,12 @@
         let previous;
         Alpine.effect(() => {
             const id = route();
-            if (id !== previous) { stopPending(); previous = id; setCurrent(null); }
+            if (id !== previous) {
+                if (intent?.receipt && !intent.completed) commit(intent, intent.receipt, false);
+                stopPending();
+                previous = id;
+                setCurrent(null);
+            }
         });
     }
     function validIntent(action, leaving = false) {
@@ -73,10 +78,14 @@
         setCurrent(null);
         receiver?.(null);
     }
-    function commit(action, outcome) {
+    function readReceipt(action) {
         const origin = action.liveOutput || action.origin;
+        const outcome = window.AmrOutcomeReaders?.[action.id]?.(action.panel, origin);
+        if (!outcome?.caption) return null;
+        return {outcome, snapshot:window.AmrComparisons?.snapshot(action.id, action.panel, origin, outcome)};
+    }
+    function commit(action, {outcome, snapshot}, show = true) {
         const api = window.AmrComparisons;
-        const snapshot = api?.snapshot(action.id, action.panel, origin, outcome);
         const previous = snapshot && window.AmrResultMemory?.get(action.id, snapshot.taskKey);
         const comparison = previous ? api.compare(previous.snapshot, snapshot) : null;
         const repeated = Boolean(previous && previous.snapshot.fingerprint === snapshot.fingerprint);
@@ -87,6 +96,7 @@
             persisted = window.AmrResultMemory?.save({snapshot, savedAt, previousAt, comparison, repeated}) || false;
         }
         editedPanels.delete(action.panel);
+        if (!show) return;
         const detail = Object.freeze({tool:action.id, tone:outcome.tone || 'neutral', caption:outcome.caption,
             taskKey:snapshot?.taskKey, comparison, nextStep:snapshot?.nextStep || '', repeated, savedAt, previousAt,
             persisted, historical:false});
@@ -99,6 +109,7 @@
     function remember(panel) {
         const id = route();
         const lastEdit = intent?.panel === panel && intent.id === id ? intent.lastEdit : 0;
+        if (intent?.explicit && intent.receipt && !intent.completed) commit(intent, intent.receipt, false);
         clearTimeout(resultTimer);
         finishPending = null;
         stopObserving();
@@ -109,19 +120,26 @@
         return !Array.from(panel.querySelectorAll('input:invalid,textarea:invalid,select:invalid,[aria-invalid=true]'))
             .some(field => field.getClientRects().length);
     }
-    function result(action, ready = () => true) {
+    function result(action, ready = () => true, source = 'explicit') {
         if (!validIntent(action) || action.completed || !validFields(action.panel)) return;
         clearTimeout(resultTimer);
         const delay = Math.max(0, 700 - (Date.now() - action.lastEdit));
+        // Read a confirmed output after the current bindings settle, while its panel is still visible.
+        // Navigation can then save this receipt without reading a reset panel or waking the next tool.
+        if (source !== 'pending') queueMicrotask(() => {
+            if (validIntent(action) && !action.completed && validFields(action.panel) && ready()) {
+                action.receipt = readReceipt(action);
+                if (action.receipt && source === 'explicit') action.explicit = true;
+            }
+        });
         finishPending = (leaving = false) => {
             if (!validIntent(action, leaving) || action.completed || !validFields(action.panel) || !ready()) return;
-            const read = window.AmrOutcomeReaders?.[action.id];
-            const outcome = read?.(action.panel, action.liveOutput || action.origin);
-            if (!outcome?.caption) return;
+            const receipt = action.receipt || readReceipt(action);
+            if (!receipt) return;
             action.completed = true;
             finishPending = null;
             stopObserving();
-            commit(action, outcome);
+            commit(action, receipt);
         };
         resultTimer = setTimeout(finishPending, delay);
     }
@@ -150,7 +168,7 @@
                 if (!ready()) continue;
                 action.liveReady = ready;
                 action.liveOutput = output;
-                result(action, ready);
+                result(action, ready, 'live');
                 break;
             }
         });
@@ -179,11 +197,11 @@
         // queries can both return zero rows without a DOM mutation to observe.
         if (acceptsEmpty.has(action.id) && target.matches('input[type=search]')) {
             action.origin = target;
-            result(action);
+            result(action, undefined, 'live');
             return;
         }
         watchLive(action);
-        if (carry) result(action, carry);
+        if (carry) result(action, carry, 'pending');
     }
     function fieldEdit(event) {
         const target = event.target;
