@@ -26,3 +26,7 @@ The preview cycles through all three result poses. To try one on your phone, ope
 The book app uses 25 eight-frame interaction sheets and one six-cell WebP for each tool. Each tool sheet includes rest, reach, use, present, approve and inspect. The browser loads the active tool’s sheet when you first touch or focus a control. A blink closes briefly and a high-five pauses with the hand raised. The player suspends playback offscreen and in background tabs. With reduced motion enabled it displays one representative drawing for each action. Sound starts off.
 
 We checked Amr’s face against the original portrait and the approved standing illustration, using enlarged crops to compare his hairline, eyes and smile. For poses where a visor, camera or binoculars cover part of his face, we also inspected the full figure. We checked the Daily Insight reactions in the app at 320 and 390 pixels wide.
+
+We also compared each full-body sequence with the standing illustration. Watch the phone comparison in Mystery-Shop Test, the space around the chairs in Risk Dojo and the supporting shoe in Gov Tightrope. The walk cycle now swings opposite arms and legs, and Amr keeps his bowl in hand when he waves at lunch.
+
+![Previous and revised frames for Mystery-Shop Test, Risk Dojo and Gov Tightrope, shown at the same display size.](amr-proportions.webp)

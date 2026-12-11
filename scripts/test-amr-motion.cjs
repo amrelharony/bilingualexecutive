@@ -237,7 +237,7 @@ test('every tool operates its own prop and presents the committed outcome in red
         assert.deepEqual(webpSize(bytes), [576,512], id);
         uniqueSheets.add(createHash('sha256').update(bytes).digest('hex'));
         const p = player(), el = sprite();
-        const url = new URL('assets/companion/tool-actions/' + id + '.webp?v=portrait-1', baseURI).href;
+        const url = new URL('assets/companion/tool-actions/' + id + '.webp?v=body-1', baseURI).href;
         p.art.warmTool(id);
         p.art.paint(el,'tool-input',undefined,{ tool:id });
         await p.settle(url);
@@ -390,4 +390,16 @@ test('a delayed fallback for an old motion URL cannot replace a newer selection'
     assert.equal(el.dataset.frame, 'motion-lunch-2');
     p.art.cancel(el);
     p.drained();
+});
+
+test('a missing walk animation preserves the requested direction on its standing sprite', async () => {
+    for (const direction of ['left', 'right']) {
+        const p = player();
+        const el = sprite();
+        p.art.paint(el, 'walk-' + direction);
+        await p.load('motion-walk', false);
+        await p.load('character');
+        assert.equal(el.dataset.frame, 'walk-' + direction);
+        assert.equal(el.style.scale, direction === 'left' ? '-1 1' : '');
+    }
 });

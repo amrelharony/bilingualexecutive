@@ -16,7 +16,7 @@
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     function register(atlas, names, cols = 4, file = 'amr-' + atlas) {
         const rows = names.length / cols;
-        const url = new URL('assets/companion/' + file + '.webp?v=portrait-1', document.baseURI).href;
+        const url = new URL('assets/companion/' + file + '.webp?v=body-1', document.baseURI).href;
         names.forEach((frame, index) => frames.set(frame, { frame, atlas, url,
             size: cols * 100 + '% ' + rows * 100 + '%',
             position: (index % cols) * 100 / (cols - 1) + '% ' + Math.floor(index / cols) * 100 / (rows - 1) + '%' }));
@@ -264,7 +264,8 @@
                 // Keep the regional/CDN failure local to this clip and allow a later retry.
                 const fallback = (prop && frames.get('tool-' + activity.tool)) || frames.get(pose) || frames.get('idle');
                 if (fallback.url !== first.url && await load(fallback.url) && selections.get(sprite) === state) {
-                    draw(sprite, fallback, pose, false);
+                    // Both standing walk sprites are drawn facing right.
+                    draw(sprite, fallback, pose, pose === 'walk-left' && fallback.atlas === 'character');
                     onReady?.();
                 }
                 if (selections.get(sprite) === state) selections.delete(sprite);
