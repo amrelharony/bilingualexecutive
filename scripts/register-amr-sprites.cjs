@@ -23,7 +23,7 @@ const names = Object.keys(spec.atlases);
 const checks = process.argv.includes('--check');
 const only = process.argv.find(value => value.startsWith('--only='))?.slice(7);
 const expected = fs.existsSync(stamp) ? JSON.parse(fs.readFileSync(stamp)) : {};
-const registered = checks ? names.concat(Object.keys(expected).filter(key=>key.startsWith('life/'))) : names;
+const registered = checks ? names.concat(Object.keys(expected).filter(key=>/^(life|executive)\//.test(key))) : names;
 const sources = new Map();
 const rest = new Map();
 for (const [tool, [atlas, index]] of Object.entries(spec.restCells)) rest.set(atlas + '/' + index, 'tool-actions/' + tool);

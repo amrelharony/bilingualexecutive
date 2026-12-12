@@ -56,9 +56,29 @@
         return newest;
     }
 
-    function store(record) {
+    // Keep up to five older readings on this browser, attached to the task
+    // so clearing it also removes its trend. Never copy raw report content.
+    function withTrend(record, local, prior) {
+        const entries = new Map();
+        function add(savedAt, tone, metric) {
+            if (!isDate(savedAt) || savedAt >= record.savedAt || !['positive','neutral','caution'].includes(tone)) return;
+            entries.set(savedAt, {savedAt, tone, metric:isMeasure(metric)
+                ? {label:metric.label, value:metric.value, unit:metric.unit} : null});
+        }
+        if (Array.isArray(local?.trend)) for (const point of local.trend.slice(-5)) {
+            if (point) add(point.savedAt, point.tone, point.metric);
+        }
+        for (const older of [local, prior]) {
+            if (older?.snapshot?.tool === record.snapshot.tool && older.snapshot.taskKey === record.snapshot.taskKey)
+                add(older.savedAt, older.snapshot.tone, older.snapshot.metric);
+        }
+        return entries.size ? {...record, trend:[...entries.values()].sort((a,b) => a.savedAt - b.savedAt).slice(-5)} : record;
+    }
+
+    function store(record, prior) {
         const {tool, taskKey} = record.snapshot;
         const key = keyFor(tool, taskKey);
+        record = withTrend(record, readKey(key), prior);
         if (window.safeStorage?.setJSON(key, record)) {
             unsaved.delete(key);
             return true;
@@ -88,6 +108,19 @@
         return cleared;
     }
 
+    // Never pretend a local removal would delete a linked receipt. Check
+    // the reviewed version again in case another tab just reran the tool.
+    function remove(tool, taskKey, savedAt) {
+        if (prefix !== devicePrefix || !isDate(savedAt)) return false;
+        const key = keyFor(tool, taskKey);
+        if (readKey(key)?.savedAt !== savedAt) return false;
+        const removed = window.safeStorage?.remove(key);
+        unsaved.delete(key);
+        if (!removed && readKey(key)) return false;
+        window.dispatchEvent(new CustomEvent('amr-stored-results-change', {detail:{removed:true, key:tool + '/' + taskKey}}));
+        return true;
+    }
+
     // Other tabs can remove a task, clear site data, or publish a newer run.
     window.addEventListener('storage', event => {
         if (event.key !== null && !event.key.startsWith(prefix)) return;
@@ -97,7 +130,7 @@
             removed:event.newValue === null, key:event.key?.slice(prefix.length) || ''
         }}));
     });
-    window.AmrResultMemory = Object.freeze({get,latest,save,clear,all,useScope,
+    window.AmrResultMemory = Object.freeze({get,latest,save,clear,remove,all,useScope,
         accept(record) {
             const s = record?.snapshot;
             return !!s && validRecord(record, keyFor(s.tool, s.taskKey));

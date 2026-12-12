@@ -150,7 +150,7 @@
                     if (record?.persisted !== false && record?.snapshot && record.snapshot.kind !== 'decision') {
                         offer(record.runId && window.AmrMemorySync?.state().linked ? 'device-transfer' : 'retrieve-folder', 2,
                             'I have a previous result for this tool.');
-                    }
+                    } else if (tool && window.AmrCharacter) offer('change-tools', 2);
                 }
             }
             chapter = nextChapter;

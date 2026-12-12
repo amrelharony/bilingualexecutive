@@ -145,6 +145,11 @@
         return result;
     }
     function forUpload(record) {
+        // Local trend history belongs to the browser, including on first link.
+        if ('trend' in record) {
+            record = {...record};
+            delete record.trend;
+        }
         // Very long generated guidance can exceed the database receipt limit.
         // Keep the full local result; send its headline and identifying measures.
         if (new TextEncoder().encode(JSON.stringify(record)).length <= 48000) return record;
@@ -181,7 +186,7 @@
                 repeated:prior ? prior.snapshot.fingerprint === snapshot.fingerprint : !!latest.repeated};
             if (local?.runId === runId && local.previousAt === receipt.previousAt &&
                 JSON.stringify(local.comparison) === JSON.stringify(receipt.comparison) && local.repeated === receipt.repeated) continue;
-            memory.store(receipt);
+            memory.store(receipt, prior);
             changed = true;
         }
         if (changed) window.dispatchEvent(new Event('amr-result-memory-change'));

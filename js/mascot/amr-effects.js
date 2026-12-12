@@ -58,7 +58,7 @@
         layers.delete(sprite);
     }
     function draw(sprite,clip,index,pose,still) {
-        if (!sprite.classList?.contains('amr-page-sprite') && sprite.id !== 'drawing') return;
+        if (!sprite.classList?.contains('amr-page-sprite') && !sprite.classList?.contains('office-actor') && sprite.id !== 'drawing') return;
         const beat = clip?.beats?.[index];
         const effect = clip?.effect;
         if (still || !(beat || effect) || effect === 'peek' ||

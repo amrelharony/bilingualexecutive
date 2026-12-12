@@ -6,6 +6,7 @@
   <base href="../">
   <title>Amr’s scene gallery · The Bilingual Executive</title>
   <link rel="stylesheet" href="assets/amr-life.css?v=life-1">
+  <link rel="stylesheet" href="assets/amr-character.css?v=exec-5">
   <style>
     *{box-sizing:border-box}
     body{margin:0;background:#f5f1e6;color:#193c36;font:1rem/1.5 system-ui,sans-serif}
@@ -22,6 +23,7 @@
     .board.dark{background:#172c2b}
     .board{background:radial-gradient(ellipse at 50% 40%,#faf7e8,#dfdfcd)}
     .board::before{content:'';position:absolute;bottom:6%;width:7em;height:.8em;background:#1c383628;filter:blur(3px);border-radius:50%}
+    .scene-actor{position:relative;display:grid;place-items:center}
     #drawing{position:relative}
     #phase{margin-top:.45rem}
     .fields{display:grid;gap:.4rem;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}
@@ -61,7 +63,7 @@
       <option value="same">Same result</option><option value="worse">Needs attention</option>
       <option value="changed">Mixed outcome</option>
     </select></div>
-    <div class="board"><span id="drawing" role="img" aria-label="Amr"></span><button id="backdrop" type="button" aria-pressed="false">Dark</button></div>
+    <div class="board"><div class="scene-actor"><span id="drawing" role="img" aria-label="Amr"></span></div><button id="backdrop" type="button" aria-pressed="false">Dark</button></div>
     <div class="controls"><button id="prev" type="button">Previous</button><button id="replay" type="button">Replay</button><button id="next" type="button">Next</button></div>
     <p id="status" role="status"></p>
   </main>
@@ -69,8 +71,9 @@
   <script src="js/components/shared/tab-registry.js"></script>
   <script src="js/mascot/amr-actions.js?v=life-1"></script>
   <script src="js/mascot/amr-tool-choreography.js?v=life-1"></script>
-  <script src="js/mascot/amr-effects.js?v=life-1"></script>
-  <script src="js/mascot/amr-art.js?v=life-1"></script>
+  <script src="js/mascot/amr-effects.js?v=exec-5"></script>
+  <script src="js/mascot/amr-character.js?v=exec-5"></script>
+  <script src="js/mascot/amr-art.js?v=exec-5"></script>
   <script>
     const scene = document.getElementById('scene');
     const drawing = document.getElementById('drawing');
@@ -112,6 +115,7 @@
       group(label, AmrScenes.ids.filter(id => id.startsWith(prefix)));
     }
     group('Gaze', ['up-left','up','up-right','left','center','right','down-left','down','down-right'].map(d => 'gaze-'+d));
+    for (const [label, ids] of Object.entries(AmrCharacter.groups)) group(label, ids);
     function demo(tool,stage) {
       const isInput = ['start','work','edit','invalid','calculating'].includes(stage);
       const example = {

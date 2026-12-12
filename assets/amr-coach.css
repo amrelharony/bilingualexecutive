@@ -1,0 +1,96 @@
+/* Native modal stacked over chat. Only the content scrolls on compact screens. */
+#amr-coach {
+    --pad: clamp(.75rem, 4vw, 1.35rem);
+    box-sizing: border-box;
+    width: min(100%, 35rem); max-width: 100%;
+    height: min(90vh, 48rem); height: min(92dvh, 48rem);
+    max-height: 100%; margin: auto;
+    padding: 0; border-radius: 1.4rem; border: 1px solid var(--shell-line);
+    background: var(--shell-bg); color: var(--shell-ink);
+    box-shadow: 0 24px 65px #06151d52; overflow: hidden;
+    font: 400 .95rem/1.48 system-ui, sans-serif; text-align: left;
+    overflow-wrap: anywhere; color-scheme: dark;
+}
+html[data-theme="light"] #amr-coach { color-scheme: light; }
+#amr-coach[open] { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; }
+#amr-coach::backdrop { background: rgb(5 17 24 / .64); }
+#amr-coach * { min-width: 0; box-sizing: border-box; }
+#amr-coach [hidden] { display: none !important; }
+#amr-coach :is(h2,h3,p) { margin: 0; }
+#amr-coach > header {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: .5rem; padding: .8rem var(--pad) .5rem;
+}
+#amr-coach h2 { font: 600 clamp(1.16rem, 5vw, 1.55rem)/1.1 var(--edition-serif, serif); letter-spacing: -.025em; }
+#amr-coach h3 { font-weight: 700; font-size: 1.03rem; line-height: 1.3; }
+#amr-coach button {
+    min-height: 44px; max-width: 100%; padding: .5rem .82rem; font: 600 .88rem/1.25 system-ui, sans-serif;
+    border-radius: .82rem; cursor: pointer; white-space: normal; text-align: center;
+    background: var(--shell-selected); color: var(--shell-accent); border: 1px solid transparent;
+}
+#amr-coach button:disabled { opacity: .65; cursor: progress; }
+#amr-coach button.coach-main,
+#amr-coach .coach-tabs button[aria-pressed="true"] { background: var(--shell-action); color: var(--shell-action-ink); }
+#amr-coach button.coach-danger { color: #ffbcaa; background: transparent; border-color: var(--shell-line); }
+html[data-theme="light"] #amr-coach button.coach-danger { color: #903a2c; }
+#amr-coach :is(button,input,textarea,select,summary):focus-visible { outline: 2px solid var(--shell-accent); outline-offset: 2px; }
+@media (hover:hover) { #amr-coach button:hover { border-color: var(--shell-accent); } }
+#amr-coach .coach-tabs {
+    display: grid; grid-template-columns: repeat(4,1fr); gap: .2rem;
+    border-bottom: 1px solid var(--shell-line); padding: 0 var(--pad) .65rem;
+}
+#amr-coach .coach-tabs button { color: var(--shell-muted); background: none; padding: .35rem .1rem; font-size: .835rem; transition: none; }
+#amr-coach .coach-body {
+    overflow: auto; overscroll-behavior: contain; padding: var(--pad);
+    scroll-padding-block: var(--pad); outline: none;
+}
+#amr-coach .coach-body, #amr-coach :is(.coach-card,.coach-study,.coach-edit,.coach-list,.coach-confirm) {
+    display: grid; align-content: start; gap: .72rem;
+}
+#amr-coach .coach-card {
+    padding: clamp(.82rem, 3.5vw, 1.1rem); background: var(--shell-fill);
+    border-radius: 1.05rem; border: 1px solid var(--shell-line);
+}
+#amr-coach .coach-row { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; }
+#amr-coach .coach-row > :is(button,.coach-confirm) { flex: 1 0 auto; max-width: 100%; }
+#amr-coach .coach-step, #amr-coach .coach-edit { border-top: 1px solid var(--shell-line); padding-top: .9rem; }
+#amr-coach .coach-step { display: grid; grid-template-columns: 1.8rem 1fr; gap: .7rem; }
+#amr-coach .coach-step > strong {
+    display: grid; place-items: center; border-radius: 100%; font: bold 1rem/1 var(--edition-serif, serif);
+    background: var(--shell-selected); color: var(--shell-accent); height: 1.8rem;
+}
+#amr-coach :is(.coach-note,.coach-history) { color: var(--shell-muted); font-size: .875rem; }
+#amr-coach .coach-evidence { border-left: 3px solid var(--edition-brass); padding-left: .8rem; }
+#amr-coach .coach-history { margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+#amr-coach .coach-field { display: grid; gap: .35rem; font-weight: 600; font-size: .89rem; }
+#amr-coach .coach-check { display: flex; align-items: center; gap: .6rem; min-height: 44px; cursor: pointer; }
+#amr-coach input[type=checkbox] { width: 20px; height: 20px; flex: none; accent-color: var(--shell-accent); }
+#amr-coach :is(select,textarea,input:not([type=checkbox])) {
+    display: block; width: 100%; max-width: 100%; min-height: 45px; font: 400 16px/1.35 system-ui,sans-serif;
+    padding: .6rem .7rem; resize: vertical; color: var(--shell-ink); background: var(--shell-bg);
+    border: 1px solid var(--shell-muted); border-radius: .75rem;
+}
+#amr-coach ::placeholder { color: var(--shell-muted); opacity: 1; }
+#amr-coach summary { color: var(--shell-accent); cursor: pointer; font-weight: 700; }
+#amr-coach summary > p { font-weight: 400; margin-top: .25rem; }
+#amr-coach summary > p:last-child { color: var(--shell-ink); }
+#amr-coach details[open] > :not(summary) { margin-top: .68rem; }
+#amr-coach .coach-status:not(:empty) {
+    font-size: .87rem; padding: .72rem var(--pad); color: var(--shell-accent); border-top: 1px solid var(--shell-line);
+}
+@media(max-width: 560px), (max-height: 540px) {
+    #amr-coach {
+        margin: auto auto 0; border: none; border-radius: 1.3rem 1.3rem 0 0;
+        padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+}
+@media(max-height: 540px) {
+    #amr-coach { height: 100dvh; border-radius: 0; }
+    #amr-coach > header, #amr-coach .coach-tabs { padding-block: .18rem; }
+    #amr-coach .coach-status:not(:empty) { padding-block: .25rem; }
+}
+#amr-coach.coach-typing {
+    top: var(--coach-top); bottom: auto; margin: 0 auto;
+    height: var(--coach-height); border-radius: 0; padding-bottom: 0;
+}
+#amr-coach.coach-typing > header, #amr-coach.coach-typing .coach-tabs { padding-block: .15rem; }

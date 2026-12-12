@@ -27,10 +27,40 @@
     const isQuiet = () => reduced.matches || window.AmrLife?.mode === 'quiet';
     const editor = 'input,textarea,select,[contenteditable=true],[role=slider],[role=textbox]';
     const animated = () => !isQuiet() && window.AmrLife?.mode !== 'professional';
+    const move = (pose,force) => window.AmrCharacter?.motion(pose,force) || pose;
     const important = () => ['tool-input', 'tool-result', 'thinking', 'cheer'].includes(ambient);
     const eligible = () => !companion.hidden && !document.hidden && !document.querySelector('dialog[open]');
     const busy = () => !!(drag || glide || important() || local && localSource !== 'life');
-    window.AmrStage = Object.freeze({ eligible, busy });
+    window.AmrStage = Object.freeze({ eligible, busy, visit, indicate });
+    let returnTimer, visitMotion;
+    // A user-set position is authoritative. For automatic placement, approach
+    // a card only if the full horizontal route is clear, including printed text.
+    function visit(target, sit=false) {
+        if (userPosition || !animated() || busy() || !eligible() || companion.dataset.compact || !target?.isConnected) return false;
+        const r=target.getBoundingClientRect(), b=frameBounds(), here=figure.getBoundingClientRect();
+        if (!r.width || !r.height || here.width<1 || r.bottom<b.yMin || r.top>b.yMax+here.height) return false;
+        const w=here.width, h=here.height;
+        const x=here.left+w/2<r.left+r.width/2 ? (sit?r.left+5:r.left-w-10) : (sit?r.right-w-5:r.right+10);
+        const y=sit ? r.top-h*.65 : clamp(r.top+(r.height-h)/2,b.yMin,b.yMax);
+        if (x<b.xMin || x>b.xMax || y<b.yMin || y>b.yMax || Math.hypot(x-here.left,y-here.top)>430) return false;
+        const path={left:Math.min(x,here.left)-2,right:Math.max(x+w,here.right)+2,top:Math.min(y,here.top)-2,bottom:Math.max(y+h,here.bottom)+2};
+        if (controlRects(b,w,h).concat(printedLines(b,innerWidth,h)).some(o=>overlap(o,path))) return false;
+        const played=window.AmrLife.offer(sit?'edge-seat':x<here.left?'walk-left':'walk-right',{priority:2,duration:sit?2850:390});
+        if (!played) return false;
+        place(x,y,b);
+        visitMotion=companion.animate?.([{translate:(here.left-x)+'px '+(here.top-y)+'px'},{translate:'0px 0px'}],{duration:380,easing:'ease-out'});
+        clearTimeout(returnTimer);
+        returnTimer=setTimeout(schedulePosition,2850);
+        return true;
+    }
+    // An active slider may substitute for the writing motion, never a
+    // result, a held gesture, a modal, or a throw.
+    function indicate(pose,duration) {
+        if (!eligible() || !animated() || drag || glide || !window.AmrArt?.has(pose) ||
+            (important() && ambient!=='tool-input') || (local && !['life','field'].includes(localSource))) return false;
+        gesturePose(pose, duration, 'field');
+        return true;
+    }
     const layoutObserver = new MutationObserver(() => {
         if (layoutTimer || companion.hidden) return;
         layoutTimer = setTimeout(() => { layoutTimer = 0; schedulePosition(); }, 65);
@@ -140,6 +170,7 @@
     }
     function position() {
         if (companion.hidden || drag || glide) return;
+        visitMotion?.cancel();
         delete companion.dataset.compact;
         delete shell.dataset.amrDock;
         locate(false);
@@ -265,7 +296,7 @@
     function land(brisk) {
         companion.dataset.touchdown = brisk ? 'brisk' : 'soft';
         if (!animated()) { gesturePose(''); return; }
-        gesturePose('land');
+        gesturePose(move('land',brisk?1:.27));
         poseTimer = setTimeout(() => {
             if (animated() && !important()) gesturePose('straighten', 940);
             else gesturePose('');
@@ -279,7 +310,7 @@
         if (speed < .65 || !animated()) {
             savePosition(x, y);
             if (!animated()) { gesturePose(''); return; }
-            gesturePose('fall');
+            gesturePose(move('fall',speed/.65));
             poseTimer = setTimeout(() => land(false), 200);
             return;
         }
@@ -297,7 +328,7 @@
         const start = performance.now();
         companion.dataset.dragging = 'glide';
         glide = {x, y};
-        gesturePose(vx < 0 ? 'fly-left' : 'fly-right');
+        gesturePose(move(vx < 0 ? 'fly-left' : 'fly-right',speed/2.4));
         function step(now) {
             const t = clamp((now - start) / duration, 0, 1);
             const ease = t * (2 - t);
@@ -313,6 +344,7 @@
         glide.frame = requestAnimationFrame(step);
     }
     figure.addEventListener('pointerdown', e => {
+        visitMotion?.cancel(); clearTimeout(returnTimer);
         if (e.button !== 0 || !e.isPrimary || drag) return;
         clearTimeout(tapTimer);
         stopGlide(true);
@@ -350,8 +382,8 @@
             const direction = stepX < 0 ? 'left' : 'right';
             const fast = Math.hypot(drag.vx, drag.vy) > 1.1;
             const horizontal = Math.abs(stepX) > Math.abs(stepY) * .55;
-            const physical = horizontal && (fast || e.timeStamp - drag.startMove > 90)
-                ? (fast ? 'swing-' : 'drag-') + direction : 'lifted';
+            const physical = move(horizontal && (fast || e.timeStamp - drag.startMove > 90)
+                ? (fast ? 'swing-' : 'drag-') + direction : 'lifted',Math.hypot(drag.vx,drag.vy)/3);
             if (animated()) {
                 if (physical !== local) gesturePose(physical);
                 companion.style.setProperty('--amr-pull', clamp(-drag.vx * 2, -4, 4).toFixed(2) + 'deg');
@@ -374,7 +406,11 @@
             release(left + e.clientX - x, top + e.clientY - y, active ? vx : 0, active ? vy : 0);
         } else if (held) {
             ignoreClick = true;
-            if (!isQuiet()) gesturePose(pat ? 'pat' : 'high-five', 900);
+            if (!isQuiet()) {
+                const pose=pat?'pat':'high-five';
+                gesturePose(pose,900);
+                window.AmrAwareness?.played(pose);
+            }
         } else if (e.pointerType === 'touch') {
             // Some mobile browsers suppress the first compatibility click after a drag.
             // Let the native click win and only recover a clean, uncancelled tap.
@@ -403,7 +439,7 @@
         stopGlide(true);
         const step = e.shiftKey ? 40 : 16, box = companion.getBoundingClientRect();
         savePosition(box.left + delta[0]*step, box.top + delta[1]*step);
-        if (!isQuiet()) gesturePose(delta[0] < 0 ? 'walk-left' : delta[0] > 0 ? 'walk-right' : 'land', 730);
+        if (!isQuiet()) gesturePose(move(delta[0] < 0 ? 'walk-left' : delta[0] > 0 ? 'walk-right' : 'land',e.repeat?1:.28), 730);
     });
     figure.addEventListener('amr-life', e => {
         if (companion.hidden || drag || glide || isQuiet() || important()) return;

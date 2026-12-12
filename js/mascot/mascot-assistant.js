@@ -30,24 +30,45 @@
         <div class="amr-chat-mark"><i class="fa-solid fa-book-open" aria-hidden="true"></i></div>
         <button type="button" class="amr-chat-back" aria-label="Back to conversation" hidden><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></button>
         <div class="amr-chat-heading"><h2 id="amr-chat-title">Ask Amr</h2><p class="amr-chat-subtitle">The Bilingual Executive</p></div>
+        <button type="button" class="amr-chat-office" aria-label="Visit Amr’s office" aria-haspopup="dialog" title="Visit Amr’s office" hidden><i class="fa-solid fa-door-open" aria-hidden="true"></i><span>Office</span></button>
         <button type="button" class="amr-chat-find" aria-label="Find a tool" title="Find a tool" hidden><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></button>
         <button type="button" class="mascot-close-btn" aria-label="Close chat" title="Close chat" autofocus><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
       </header>
       <div class="mascot-chat">
         <div class="amr-chat-welcome">
-          <div><h3>What are you working on?</h3><p></p></div>
+          <div><small>Amr 5.0</small><h3>What are you working on?</h3><p></p></div>
           <button type="button" class="amr-chat-avatar" aria-label="Wave to Amr" title="Wave to Amr"><span aria-hidden="true">A</span></button>
         </div>
         <div class="amr-chat-thread" role="log" aria-label="Conversation with Amr" aria-live="polite" aria-relevant="additions"></div>
         <aside class="amr-chat-result" aria-label="Tool result" hidden><strong>Your latest result</strong><p></p><small hidden></small></aside>
         <div class="mascot-prompts"></div>
+        <div class="amr-chat-shortcuts">
+          <button type="button" data-shortcut="coach"><i aria-hidden="true" class="fa-solid fa-compass"></i>Coach me</button>
+          <button type="button" data-shortcut="whatif"><i aria-hidden="true" class="fa-solid fa-code-branch"></i>What if</button>
+        </div>
       </div>
+      <section id="amr-chat-modes" aria-label="Conversation modes" hidden></section>
       <section class="amr-tool-finder" aria-label="Search the book toolkit" hidden>
         <label class="amr-tool-query"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" autocomplete="off" enterkeyhint="search" placeholder="Search by tool or task" aria-label="Search by tool or task" aria-controls="amr-tool-matches"></label>
         <p class="amr-tool-count" role="status"></p>
         <div class="amr-tool-matches" id="amr-tool-matches"></div>
       </section>
       <form class="mascot-input-wrap">
+        <div class="amr-chat-controls">
+          <button type="button" class="amr-choose-mode" aria-expanded="false" aria-controls="amr-chat-modes">
+            <i class="fa-solid fa-grip" aria-hidden="true"></i><span>Ask</span><i class="fa-solid fa-chevron-up" aria-hidden="true"></i>
+          </button>
+          <label class="amr-chat-audience">
+            <select aria-label="Answer perspective">
+              <option value="both">Both perspectives</option>
+              <option value="business">Business</option>
+              <option value="technology">Technology</option>
+            </select>
+            <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+          </label>
+          <span class="amr-chat-local" hidden>Local rehearsal</span>
+        </div>
+        <p class="amr-voice-status" role="status"></p>
         <div class="amr-chat-field">
           <textarea class="mascot-input" rows="1" placeholder="Ask Amr a question…" aria-label="Question for Amr" maxlength="500" enterkeyhint="send"></textarea>
           <button type="button" class="mascot-voice-btn" hidden aria-label="Dictate a question" title="Dictate a question" aria-pressed="false"><i class="fa-solid fa-microphone" aria-hidden="true"></i></button>
@@ -64,6 +85,13 @@
   const heading = panel.querySelector('#amr-chat-title');
   const subtitle = panel.querySelector('.amr-chat-subtitle');
   const prompts = panel.querySelector('.mascot-prompts');
+  const shortcuts = panel.querySelector('.amr-chat-shortcuts');
+  const office = panel.querySelector('.amr-chat-office');
+  const modeButton = panel.querySelector('.amr-choose-mode');
+  const modeList = panel.querySelector('#amr-chat-modes');
+  const perspective = panel.querySelector('.amr-chat-audience select');
+  const localLabel = panel.querySelector('.amr-chat-local');
+  const voiceStatus = panel.querySelector('.amr-voice-status');
   const finder = panel.querySelector('.amr-tool-finder');
   const finderQuery = finder.querySelector('input');
   const find = panel.querySelector('.amr-chat-find');
@@ -77,14 +105,15 @@
   sprite.className = 'amr-sprite';
   sprite.setAttribute('aria-hidden', 'true');
   function paintPortrait(state) {
-    if (!panel.open || !state) return;
+    if (!panel.open || !state || narration) return;
     portrait.title = state.caption ? state.caption + ' · Wave to Amr' : 'Wave to Amr';
     window.AmrArt?.paint(sprite, state.pose, () => {
       if (sprite.parentNode !== portrait) portrait.replaceChildren(sprite);
+      if (panel.open && state.discover) window.AmrOffice?.discover?.(state.pose);
     }, state.activity);
   }
   window.addEventListener('amr-pose-change', event => paintPortrait(event.detail));
-  portrait.addEventListener('click', () => window.AmrPose?.react('wave'));
+  portrait.addEventListener('click', () => narration ? stopVoice() : window.AmrPose?.react('wave'));
 
   let returnFocus = null;
   let recognition = null;
@@ -96,6 +125,20 @@
   let unread = 0;
   let lastSubmit = 0;
   let promptTimer = 0;
+  let mode = 'ask';
+  let rehearsal;
+  const modeDrafts = new Map();
+  let lastCoachQuestion = null;
+  const modes = {
+    ask: ['Ask', 'comments', 'Explore the book or a tool', 'Ask Amr…'],
+    explain: ['Explain', 'lightbulb', 'Unpack a result or idea', 'Explain…'],
+    challenge: ['Challenge me', 'scale-balanced', 'Test an assumption', 'My idea is…'],
+    coach: ['Coach me', 'compass', 'Choose a next step', 'My goal is…'],
+    boardroom: ['Boardroom', 'briefcase', 'Rehearse a proposal', 'Make your case…'],
+    whatif: ['What if', 'code-branch', 'Try a different input', 'What would you change?'],
+    progress: ['My progress', 'chart-line', 'Review saved results', 'My progress…'],
+    translate: ['Translate', 'language', 'Bridge business and tech', 'Enter a term…']
+  };
   const changeQuestion = 'What changed?';
   const nextQuestion = 'What should I try next?';
   const savedQuestion = 'Show saved result';
@@ -111,10 +154,14 @@
     if (!viewport || !panel.open) return;
     panel.style.setProperty('--amr-viewport-height', viewport.height + 'px');
     panel.style.setProperty('--amr-viewport-bottom', Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) + 'px');
+    panel.classList.toggle('amr-compact', viewport.height < 410);
   }
 
-  function openPanel(invoker) {
-    if (panel.open) return;
+  function openPanel(invoker, requestedMode) {
+    if (panel.open) {
+      if (requestedMode) chooseMode(requestedMode);
+      return;
+    }
     returnFocus = visible(invoker) ? invoker : companionTrigger();
     const showLatest = unread > 0;
     clearBadge();
@@ -122,9 +169,11 @@
     const changedContext = refreshContext();
     panel.showModal();
     panel.classList.add('open');
+    readPerspective();
+    office.hidden = !window.AmrOffice?.open;
     if (context.outcome) {
       beginConversation();
-      thread.append(resultCard);
+      if (mode === 'ask') thread.append(resultCard);
       initialPrompts();
       paintPortrait({pose:'tool-result', caption:context.outcome.caption, activity:context.outcome});
     } else {
@@ -135,19 +184,22 @@
     if (showLatest || context.outcome || (conversation && changedContext)) updateScroll(true);
     if (!context.outcome) window.AmrPose?.react('wave');
     playCue(460);
-    if (window.matchMedia('(pointer: fine)').matches) input.focus({ preventScroll: true });
+    if (requestedMode) chooseMode(requestedMode);
+    else if (window.matchMedia('(pointer: fine)').matches && !input.disabled) input.focus({ preventScroll: true });
     else close.focus({ preventScroll: true });
   }
   close.addEventListener('click', () => panel.close());
   panel.addEventListener('cancel', event => {
     if (!finder.hidden) { event.preventDefault(); showFinder(false, true); }
+    else if (!modeList.hidden) { event.preventDefault(); showModes(false, true); }
   });
   panel.addEventListener('click', event => { if (event.target === panel) panel.close(); });
   panel.addEventListener('close', () => {
     panel.classList.remove('open');
     context.recalling = false;
-    recognition?.abort();
+    stopVoice();
     if (!finder.hidden) showFinder(false, false);
+    if (!modeList.hidden) showModes(false, false);
     // The page character is hidden while a dialog is open. Let its layout update before restoring focus.
     const invoker = returnFocus;
     requestAnimationFrame(() => {
@@ -162,6 +214,7 @@
   function appendMessage(speaker, text, toolTurn = Boolean(context.tool)) {
     const message = document.createElement('div');
     message.className = 'mascot-msg mascot-msg-' + speaker;
+    message.setAttribute('role', 'group');
     message.setAttribute('aria-label', speaker === 'user' ? 'You' : 'Amr');
     if (toolTurn) message.dataset.amrToolTurn = '';
     message.textContent = text;
@@ -171,9 +224,9 @@
 
   function updateSend() {
     const draft = input.value.trim();
-    send.disabled = !draft || (!resultAnswer(draft) && (streaming || Date.now() - lastSubmit < 1500));
+    send.disabled = input.disabled || !draft || (mode === 'ask' && !resultAnswer(draft) && (streaming || Date.now() - lastSubmit < 1500));
     input.style.height = 'auto';
-    input.style.height = Math.min(input.scrollHeight, 108) + 'px';
+    if (input.value) input.style.height = Math.min(input.scrollHeight, 108) + 'px';
   }
 
   function refreshContext(recallRequested = false) {
@@ -191,7 +244,11 @@
       outcome?.repeated, outcome?.historical, outcome?.savedAt, outcome?.recallScope, outcome?.persisted, saved?.taskKey]);
     const changed = context.key !== key;
     const sameScope = context.scope === scope;
-    if (!sameScope && context.tool) thread.querySelectorAll('[data-amr-tool-turn]').forEach(message => message.remove());
+    if (changed && context.key) {
+      stopVoice();
+      if (!sameScope || rehearsal || mode !== 'ask' && outcome) resetMode(!sameScope && !recallRequested);
+    }
+    if (!sameScope) thread.querySelectorAll('[data-amr-tool-turn]').forEach(message => message.remove());
     const history = sameScope ? context.history : [];
     context = { key, scope, history, tool, chapter, outcome, saved, recalling };
     subtitle.textContent = tool?.label || chapter?.title || 'The Bilingual Executive';
@@ -239,6 +296,15 @@
     memoryScope++;
     syncOpenContext();
   });
+  window.addEventListener('amr-coach-erased', () => {
+    stopVoice();
+    memoryScope++;
+    resetMode(true);
+    // Clear local coaching and rehearsal even when the chat is behind another dialog.
+    thread.querySelectorAll('[data-amr-tool-turn]').forEach(message => message.remove());
+    context.history = [];
+    syncOpenContext();
+  });
 
   function action(label, glyph, handler) {
     const button = document.createElement('button');
@@ -258,6 +324,8 @@
   function initialPrompts() {
     prompts.replaceChildren();
     const { tool, chapter, outcome, saved } = context;
+    shortcuts.hidden = mode !== 'ask';
+    if (mode !== 'ask') return modePrompts();
     if (outcome) {
       if (outcome.comparison?.summary || outcome.repeated) ask(changeQuestion, changeQuestion, 'arrow-right-arrow-left');
       else ask('Explain this result', 'Explain this result', 'circle-info');
@@ -274,6 +342,7 @@
 
   function showPrompts(questions) {
     prompts.replaceChildren();
+    shortcuts.hidden = true;
     for (const question of questions.slice(0, 2)) ask(question, question, 'comment');
   }
 
@@ -285,6 +354,214 @@
     welcome.hidden = true;
     find.hidden = false;
   }
+
+  function showModes(open, focus) {
+    if (open) stopVoice();
+    log.hidden = form.hidden = mark.hidden = open;
+    modeList.hidden = back.hidden = !open;
+    find.hidden = open || !conversation;
+    office.hidden = open || !window.AmrOffice?.open;
+    heading.textContent = open ? 'Choose a mode' : 'Ask Amr';
+    modeButton.setAttribute('aria-expanded', String(open));
+    panel.classList.toggle('amr-choosing', open);
+    if (open) {
+      modeList.scrollTop = 0;
+      for (const option of modeList.querySelectorAll('[data-mode]')) {
+        option.setAttribute('aria-pressed', String(option.dataset.mode === mode));
+      }
+      if (focus) back.focus({preventScroll:true});
+    } else {
+      updateSend();
+      if (focus) modeButton.focus({preventScroll:true});
+    }
+  }
+  for (const [id, [name, glyph, description]] of Object.entries(modes)) {
+    const option = document.createElement('button');
+    option.type = 'button';
+    option.dataset.mode = id;
+    option.innerHTML = '<i aria-hidden="true"></i><strong></strong><small></small>';
+    option.firstElementChild.className = 'fa-solid fa-' + glyph;
+    option.querySelector('strong').textContent = name;
+    option.querySelector('small').textContent = description;
+    option.addEventListener('click', () => chooseMode(id));
+    modeList.appendChild(option);
+  }
+  modeButton.addEventListener('click', () => showModes(true, true));
+  for (const button of shortcuts.querySelectorAll('button')) {
+    button.addEventListener('click', () => chooseMode(button.dataset.shortcut));
+  }
+
+  function modeControls() {
+    const boardroom = mode === 'boardroom';
+    const waiting = boardroom && (!rehearsal || rehearsal.done);
+    const title = modes[mode][0];
+    modeButton.querySelector('span').textContent = mode === 'ask' ? 'Modes' : title;
+    modeButton.setAttribute('aria-label', 'Modes, current mode ' + title);
+    perspective.parentElement.hidden = boardroom;
+    localLabel.hidden = !boardroom;
+    input.parentElement.hidden = waiting;
+    input.disabled = waiting;
+    input.placeholder = modes[mode][3];
+    voiceButton.hidden = !dictationAvailable || waiting;
+    updateSend();
+  }
+
+  function resetMode(clear) {
+    mode = 'ask';
+    rehearsal = null;
+    lastCoachQuestion = null;
+    input.value = clear ? '' : modeDrafts.get('ask') || '';
+    modeDrafts.clear();
+    modeControls();
+  }
+
+  function chooseMode(id) {
+    if (!Object.hasOwn(modes, id)) return;
+    stopVoice();
+    if (!finder.hidden) showFinder(false, false);
+    if (!modeList.hidden) showModes(false, false);
+    if (id === 'whatif') {
+      modeButton.focus({preventScroll:true});
+      if (window.AmrScenarios?.open) window.AmrScenarios.open(modeButton);
+      else voiceStatus.textContent = 'What if could not load. Try again after reconnecting.';
+      return;
+    }
+    modeDrafts.set(mode, input.value);
+    mode = id;
+    rehearsal = null;
+    lastCoachQuestion = null;
+    input.value = modeDrafts.get(id) || '';
+    modeControls();
+    if (mode === 'ask') {
+      initialPrompts();
+      updateScroll(true);
+      paintPortrait(window.AmrPose?.current);
+      modeButton.focus({preventScroll:true});
+      return;
+    }
+    beginConversation();
+    if (mode === 'boardroom') {
+      presentLocal('Pick a board member. Answer three questions in your own words, then review your pitch. Your answers stay out of saved chat history.', 'Boardroom', true);
+    } else if (mode === 'translate') {
+      presentLocal('Send a term from a meeting, or try an example. Switch perspectives to see how each side would explain it.', 'Translate', true);
+    } else coachAnswer('', true);
+  }
+
+  function modePrompts() {
+    if (mode === 'boardroom') {
+      if (!rehearsal || rehearsal.done) {
+        if (rehearsal?.done && navigator.clipboard?.writeText) {
+          action('Copy rehearsal notes', 'copy', async () => {
+            try {
+              await navigator.clipboard.writeText(rehearsal.notes);
+              voiceStatus.textContent = 'Rehearsal notes copied.';
+            } catch (_) {
+              voiceStatus.textContent = 'Select the notes to copy them manually.';
+            }
+          });
+        }
+        for (const person of chat.boardroomRoles) {
+          action(person.title + ' · ' + person.focus, 'briefcase', () => {
+            stopVoice();
+            const subject = context.outcome ?
+              (context.outcome.preview ? 'Example · ' : '') + context.outcome.caption :
+              context.tool?.label || context.chapter?.title || 'Pitch a small pilot for your bank.';
+            rehearsal = chat.rehearse(person.id, subject);
+            modeControls();
+            presentLocal(rehearsal.opening, rehearsal.title + ' · 1 of 3', true);
+          });
+        }
+      } else {
+        action('Use an example answer', 'pen', () => {
+          if (!input.value.trim()) input.value = rehearsal.example;
+          else voiceStatus.textContent = 'Clear your draft to use an example.';
+          updateSend();
+          input.focus();
+        });
+        action('Change board member', 'people-arrows', () => chooseMode('boardroom'));
+      }
+      return;
+    }
+    if (mode === 'translate') {
+      ask('SLO', 'SLO', 'language');
+      ask('Technical debt', 'Technical debt', 'language');
+      return;
+    }
+    if (mode === 'progress' && window.AmrCoach?.open) {
+      action('Review saved results', 'clock-rotate-left', event => openMemory(event.currentTarget, 'results'));
+      action('What Amr remembers', 'sliders', event => openMemory(event.currentTarget, 'profile'));
+    } else {
+      if (mode === 'coach' && window.AmrCoach?.open) {
+        const next = window.AmrCoach.next(coachContext(), lastCoachQuestion || '');
+        if (next?.tool) action((next.already ? 'Revisit ' : 'Try ') + next.label, 'arrow-right', () => {
+          panel.close();
+          location.hash = 'tool/' + encodeURIComponent(next.tool);
+        });
+        action('Explore my next tools', 'route', event => openMemory(event.currentTarget, 'path'));
+      } else action('Coach me', 'compass', () => chooseMode('coach'));
+      action(mode === 'challenge' ? 'Practise in the boardroom' : 'Challenge me', 'scale-balanced',
+        () => chooseMode(mode === 'challenge' ? 'boardroom' : 'challenge'));
+    }
+  }
+  function openMemory(trigger, tab) {
+    stopVoice();
+    window.AmrCoach.open(trigger, tab);
+    document.getElementById('amr-coach')?.addEventListener('close', () => {
+      if (panel.open && !trigger.isConnected) modeButton.focus({preventScroll:true});
+    }, {once:true});
+  }
+
+  function presentLocal(text, source, focusReply) {
+    const cues = {
+      boardroom: rehearsal?.done ? 'pack-report' : rehearsal ? 'mirror-talk' : 'miniature-bank',
+      ask:'key-point', explain:'key-point', challenge:'ask-again', coach:'confirm-step', progress:'read-chart',
+      translate:/\btech(?:nical)? debt\b/i.test(lastCoachQuestion) ? 'technical-debt' : 'listen-close'
+    };
+    const coached = ['coach','challenge','explain','progress','translate'].includes(mode) &&
+      cues[mode] !== 'technical-debt' && window.AmrCharacter?.coaching?.(mode, context.outcome, context.tool);
+    paintPortrait({pose:coached || cues[mode], discover:true});
+    const reply = appendMessage('bot', '', true);
+    reply.classList.add('amr-local-answer');
+    for (const {title, copy} of chat.answerParts(text)) {
+      const line = document.createElement('div');
+      line.textContent = copy.trim();
+      if (title) {
+        line.className = 'amr-viewpoint';
+        line.dataset.viewpoint = title;
+        const label = document.createElement('strong');
+        label.textContent = title;
+        line.prepend(label);
+      }
+      reply.append(line);
+    }
+    labelAnswer(reply, source);
+    initialPrompts();
+    if (focusReply) { reply.tabIndex = -1; reply.focus({preventScroll:true}); }
+    revealReply(reply, true);
+    updateSend();
+  }
+
+  function coachContext() {
+    return {
+      perspective:perspective.value, tool:context.tool?.id, chapter:context.chapter, outcome:context.outcome
+    };
+  }
+  function coachAnswer(question, focusReply) {
+    lastCoachQuestion = question;
+    const answer = window.AmrCoach?.answer(mode, question, coachContext());
+    presentLocal(answer || 'The coach could not load. Try again after reconnecting.', modes[mode][0], focusReply);
+  }
+  function readPerspective() {
+    const selected = window.AmrCoach?.preferences()?.perspective;
+    if (selected) perspective.value = selected;
+  }
+  window.addEventListener('amr-coach-change', readPerspective);
+  perspective.addEventListener('change', () => {
+    stopVoice();
+    window.AmrCoach?.setPreferences({perspective:perspective.value});
+    if (mode === 'ask' && context.outcome) explainResult(resultAnswer('Explain this result'), false);
+    else if (lastCoachQuestion !== null) coachAnswer(lastCoachQuestion || (mode === 'progress' ? 'My progress' : ''), false);
+  });
 
   function renderMatches() {
     const view = window.Alpine?.$data(appShell);
@@ -326,8 +603,10 @@
     back.hidden = !open;
     mark.hidden = open;
     find.hidden = open || !conversation;
+    office.hidden = open || !window.AmrOffice?.open;
     heading.textContent = open ? 'Find a tool' : 'Ask Amr';
     if (open) {
+      stopVoice();
       finderTrigger = source;
       finderQuery.value = '';
       renderMatches();
@@ -338,7 +617,11 @@
     }
   }
   find.addEventListener('click', () => showFinder(true, true, find));
-  back.addEventListener('click', () => showFinder(false, true));
+  back.addEventListener('click', () => modeList.hidden ? showFinder(false, true) : showModes(false, true));
+  office.addEventListener('click', () => {
+    stopVoice();
+    window.AmrOffice?.open(office);
+  });
   finderQuery.addEventListener('input', renderMatches);
   finderQuery.addEventListener('keydown', event => {
     if (event.isComposing || !['ArrowDown', 'Enter'].includes(event.key)) return;
@@ -403,25 +686,40 @@
     return scope + 'This is the first recorded result for this task. Run it again to compare. ' + outcome.caption;
   }
 
+  function explainResult(text, focusReply) {
+    // Keep the tool's own guidance and separate it from the local review questions.
+    const guidance = window.AmrCoach?.answer('explain', '', coachContext()) || '';
+    const views = chat.answerParts(guidance).filter(part => part.title).map(part => part.title + ' · ' + part.copy);
+    presentLocal([text, ...views].join('\n'), context.tool.label, focusReply);
+  }
+
   function submitQuestion(value, focusReply = false, clearDraft = true) {
     const question = value.trim().slice(0, 500);
-    if (!question) return;
-    refreshContext(Boolean(resultIntent(question)));
-    const answer = resultAnswer(question);
-    if (!answer && (streaming || Date.now() - lastSubmit < 1500)) return;
+    if (!question || input.disabled) return;
+    const selectedMode = mode;
+    refreshContext(mode === 'ask' && Boolean(resultIntent(question)));
+    if (mode !== selectedMode) return;
+    const answer = mode === 'ask' && resultAnswer(question);
+    if (mode === 'ask' && !answer && (streaming || Date.now() - lastSubmit < 1500)) return;
     const submittedContext = context.key;
     beginConversation();
     showPrompts([]);
-    recognition?.abort();
-    appendMessage('user', question);
+    stopVoice();
+    appendMessage('user', question, mode !== 'ask' || Boolean(context.tool));
     if (clearDraft) input.value = '';
     window.Alpine?.store('haptics')?.fire('tap');
+    if (mode === 'boardroom') {
+      const response = rehearsal.respond(question);
+      const round = rehearsal.done ? 'Review' : rehearsal.round + ' of 3';
+      modeControls();
+      presentLocal(response, rehearsal.title + ' · ' + round, focusReply || rehearsal.done);
+      return;
+    }
+    if (mode !== 'ask') return coachAnswer(question, focusReply);
     if (answer) {
+      if (context.outcome && resultIntent(question) === 'explain') return explainResult(answer, focusReply);
       const reply = appendMessage('bot', answer);
-      const source = document.createElement('small');
-      source.className = 'amr-answer-source';
-      source.textContent = context.tool.label;
-      reply.prepend(source);
+      labelAnswer(reply, context.tool.label);
       initialPrompts();
       if (focusReply) { reply.tabIndex = -1; reply.focus({preventScroll:true}); }
       revealReply(reply, true);
@@ -459,8 +757,10 @@
     const { tool, chapter, outcome } = context;
     const readingContext = tool ? 'Current tool: ' + tool.label + '. ' + (tool.desc || '') :
       chapter ? 'Current chapter: ' + chapter.id + ', ' + chapter.title : '';
-    const facts = [readingContext];
-    if (outcome && outcome.recallScope !== 'tool') {
+    const facts = [readingContext, perspective.value === 'both'
+      ? 'When useful, explain both the business impact and the technical implementation.'
+      : 'Explain for a ' + perspective.value + ' audience. Use plain language and give one practical next step.'];
+    if (outcome && !outcome.preview && outcome.recallScope !== 'tool') {
       facts.push((outcome.historical ? 'Previously saved result for this task. Current inputs have not been submitted: ' : 'Latest completed result: ') + outcome.caption);
       if (outcome.comparison?.summary) facts.push('Change from the previous comparable run: ' + outcome.comparison.summary);
       if (outcome.nextStep) facts.push('Next step from the tool: ' + outcome.nextStep);
@@ -469,22 +769,19 @@
       if (!reply.isConnected) return;
       const follow = atEnd();
       reply.textContent = text;
-      revealReply(reply, follow);
+      if (mode === 'ask') revealReply(reply, follow);
     }, (answer, result, info) => {
       const follow = atEnd();
       // Only the bundled book entries include trusted HTML. Remote answers are escaped before formatting.
       reply.innerHTML = info.source === 'kb' ? answer : renderText(answer);
-      if (info.source === 'kb') {
-        const source = document.createElement('small');
-        source.className = 'amr-answer-source';
-        source.textContent = 'Amr · Built-in book guide';
-        reply.prepend(source);
+      labelAnswer(reply, info.source === 'kb' ? 'Amr · Built-in book guide' : 'Amr');
+      if (mode === 'ask') {
+        if (submittedContext !== context.key || context.outcome) initialPrompts();
+        else showPrompts(chat.getFollowUps(result.matches.map(match => match.entry.cat)).filter(item => item !== question));
+        if (!context.outcome && Date.now() - lastSubmit < 1500) prompts.querySelectorAll('button').forEach(button => { button.disabled = true; });
       }
-      if (submittedContext !== context.key || context.outcome) initialPrompts();
-      else showPrompts(chat.getFollowUps(result.matches.map(match => match.entry.cat)).filter(item => item !== question));
-      if (!context.outcome && Date.now() - lastSubmit < 1500) prompts.querySelectorAll('button').forEach(button => { button.disabled = true; });
       finish();
-      if (reply.isConnected && submittedContext === context.key) {
+      if (mode === 'ask' && reply.isConnected && submittedContext === context.key) {
         revealReply(reply, follow);
         if (panel.open) playCue(620);
       }
@@ -493,18 +790,22 @@
       reply.textContent = error?.message === 'rate_limited'
         ? 'The chat limit has been reached. Please try again later.'
         : 'Amr couldn’t finish that answer. Please try your question again.';
-      if (submittedContext !== context.key || context.outcome) initialPrompts();
-      if (submittedContext === context.key) action('Edit my question', 'pen', () => {
+      if (mode === 'ask' && (submittedContext !== context.key || context.outcome)) initialPrompts();
+      if (mode === 'ask' && submittedContext === context.key) action('Edit my question', 'pen', () => {
         if (!input.value.trim()) input.value = question;
         updateSend();
         input.focus();
       });
       finish();
-      updateScroll(follow);
+      if (mode === 'ask') updateScroll(follow);
     }, facts.filter(Boolean).join('\n'), tool ? context.history : undefined);
   }
 
-  input.addEventListener('input', updateSend);
+  input.addEventListener('input', () => {
+    if (recognition) stopVoice();
+    voiceStatus.textContent = '';
+    updateSend();
+  });
   input.addEventListener('keydown', event => {
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
       event.preventDefault();
@@ -516,25 +817,116 @@
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
   const voiceButton = form.querySelector('.mascot-voice-btn');
   const policy = document.permissionsPolicy || document.featurePolicy;
-  if (Speech && policy?.allowsFeature?.('microphone') !== false) {
-    voiceButton.hidden = false;
-    voiceButton.addEventListener('click', () => {
-      if (voiceButton.getAttribute('aria-pressed') === 'true') { recognition?.stop(); return; }
-      if (!recognition) {
-        recognition = new Speech();
-        recognition.interimResults = true;
-        recognition.lang = 'en-US';
-        recognition.onresult = event => {
-          input.value = Array.from(event.results, result => result[0].transcript).join(' ').slice(0, 500);
-          updateSend();
-        };
-        recognition.onend = recognition.onerror = () => { voiceButton.setAttribute('aria-pressed', 'false'); };
+  const dictationAvailable = Speech && policy?.allowsFeature?.('microphone') !== false;
+  const playbackAvailable = window.speechSynthesis && window.SpeechSynthesisUtterance;
+  let narration = null;
+  function stopVoice() {
+    const active = recognition;
+    recognition = null;
+    active?.abort();
+    voiceButton.setAttribute('aria-pressed', 'false');
+    voiceStatus.textContent = '';
+    if (narration) {
+      const end = narration.end;
+      end();
+      window.speechSynthesis.cancel();
+    }
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopVoice(); });
+  window.addEventListener('pagehide', stopVoice);
+  voiceButton.hidden = !dictationAvailable;
+  modeControls();
+  voiceButton.addEventListener('click', () => {
+    if (recognition) { recognition.stop(); return; }
+    stopVoice();
+    const draft = input.value.trimEnd();
+    try {
+      const mic = new Speech();
+      recognition = mic;
+      mic.interimResults = true;
+      mic.lang = 'en-US';
+      mic.onresult = event => {
+        if (recognition !== mic) return;
+        const words = Array.from(event.results, result => result[0].transcript).join(' ');
+        input.value = [draft, words].filter(Boolean).join(' ').slice(0, input.maxLength);
+        updateSend();
+      };
+      mic.onend = mic.onerror = event => {
+        if (recognition !== mic) return;
+        recognition = null;
+        voiceButton.setAttribute('aria-pressed', 'false');
+        voiceStatus.textContent = event.error ? 'Dictation unavailable. Check microphone access or type your question.' : '';
+      };
+      mic.start();
+      paintPortrait({pose:'listen-close'});
+      voiceStatus.textContent = 'Listening… Tap the mic to finish. Review before sending.';
+      voiceButton.setAttribute('aria-pressed', 'true');
+    } catch (_) {
+      recognition = null;
+      voiceStatus.textContent = 'Dictation unavailable. Type your question instead.';
+    }
+  });
+
+  // One explicit tap reads one answer. Never start a microphone or voice on open, send or arrival.
+  function readAnswer(button, text) {
+    const same = narration?.button === button;
+    stopVoice();
+    if (same) return;
+    const utterance = new window.SpeechSynthesisUtterance(text);
+    utterance.lang = 'en-US';
+    const current = {
+      button,
+      end() {
+        if (narration !== current) return;
+        narration = null;
+        window.AmrCharacter?.speak(sprite, false);
+        panel.classList.remove('amr-speaking');
+        portrait.setAttribute('aria-label', 'Wave to Amr');
+        portrait.title = 'Wave to Amr';
+        button.textContent = 'Listen';
+        button.setAttribute('aria-pressed', 'false');
       }
-      try {
-        recognition.start();
-        voiceButton.setAttribute('aria-pressed', 'true');
-      } catch (_) { voiceButton.setAttribute('aria-pressed', 'false'); }
-    });
+    };
+    narration = current;
+    panel.classList.add('amr-speaking');
+    portrait.setAttribute('aria-label', 'Stop reading aloud');
+    portrait.title = 'Stop reading aloud';
+    button.textContent = 'Stop';
+    button.setAttribute('aria-pressed', 'true');
+    utterance.onstart = () => {
+      if (narration === current) window.AmrCharacter?.speak(sprite, true);
+    };
+    utterance.onboundary = event => {
+      if (narration === current && event.name === 'word') {
+        window.AmrCharacter?.speak(sprite, true, text.slice(event.charIndex).split(/\s+/)[0]);
+      }
+    };
+    utterance.onend = current.end;
+    utterance.onerror = () => {
+      if (narration !== current) return;
+      current.end();
+      voiceStatus.textContent = 'This browser could not read the answer aloud.';
+    };
+    try { window.speechSynthesis.speak(utterance); } catch (_) { utterance.onerror(); }
+  }
+
+  function labelAnswer(reply, label) {
+    const copy = reply.innerText || reply.textContent;
+    const source = document.createElement('small');
+    source.className = 'amr-answer-source';
+    const title = document.createElement('span');
+    title.textContent = label;
+    source.append(title);
+    reply.prepend(source);
+    if (playbackAvailable && copy) {
+      const listen = document.createElement('button');
+      listen.type = 'button';
+      listen.className = 'amr-read-answer';
+      listen.textContent = 'Listen';
+      listen.setAttribute('aria-pressed', 'false');
+      listen.addEventListener('click', () => readAnswer(listen, copy));
+      source.append(listen);
+    }
   }
 
   function updateUnread() {

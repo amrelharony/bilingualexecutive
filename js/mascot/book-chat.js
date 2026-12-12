@@ -179,6 +179,105 @@
     return all.slice(0, 4);
   }
 
+  // A short, local rehearsal. Keep the pitch out of server prompts, chat history and device sync.
+  // Each role tests a different pair of decisions, then asks for an accountable next step.
+  const roles = {
+    cfo: {
+      title: 'CFO', focus: 'Value & cost',
+      opening: 'What would change for the business, and how would we measure the gain?',
+      evidence: /\b(costs?|sav(?:e[ds]?|ings?)|margin|revenue|payback|roi|hours?|fees?|minutes?|retention|profit|conversion|loss(?:es)?)\b/i,
+      missing: 'Give me a measurable benefit. How many staff hours or customer minutes could we save?',
+      pressure: 'What is the most we should spend to test that claim?',
+      safeguard: /\b(budget|spend|cap(?:ped)?|limit|ceiling|maximum|at most|no more than|up to)\b/i,
+      example: 'I would test whether we can save 30 staff hours per month.',
+      condition: 'Cap the pilot at 5 staff days. Do not approve a wider rollout yet.'
+    },
+    cto: {
+      title: 'CTO', focus: 'Delivery & reliability',
+      opening: 'What is the smallest change we can ship, and how will we check that it works?',
+      evidence: /\b(test|pilot|release|deploy|endpoint|api|latency|response time|error rate|availability|prototype|integration|build|automate)\b/i,
+      missing: 'Choose one pilot release. What error rate or response time would count as success?',
+      pressure: 'At what error rate would you roll back, and what could customers use instead?',
+      safeguard: /\b(roll ?back|restore|fall ?back|switch back|revert|manual|previous version|disable)\b/i,
+      example: 'Pilot one API change with 50 customers and measure response time.',
+      condition: 'If errors exceed 1%, roll back and restore the previous version.'
+    },
+    cro: {
+      title: 'CRO', focus: 'Risk & controls',
+      opening: 'Who could be harmed if the proposal fails, and how much exposure would we accept?',
+      evidence: /\b(customers?|clients?|accounts?|exposure|harm|loss(?:es)?|privacy|fraud|complaints?|risk|breach|transactions?)\b/i,
+      missing: 'Set a numerical limit on the customers or transactions exposed during the pilot.',
+      pressure: 'How many incidents would trigger a pause, and who would be alerted?',
+      safeguard: /\b(pause|stop|freeze|halt|block|alert|escalate|suspend)\b/i,
+      example: 'Limit the first trial to 20 volunteer customers who could face a delay.',
+      condition: 'Pause and alert Operations if even 1 customer reports a missing payment.'
+    },
+    coo: {
+      title: 'COO', focus: 'Teams & handoffs',
+      opening: 'Which step slows the team down, and how large is the delay or backlog?',
+      evidence: /\b(queues?|handoffs?|hours?|days?|minutes?|backlog|delays?|steps?|wait|tickets?|cases?|approvals?)\b/i,
+      missing: 'Put a number on the queue. How many cases are waiting or how long does each one take?',
+      pressure: 'If demand doubles, how much work could the team handle before asking for help?',
+      safeguard: /\b(staff|shift|queue|triage|capacity|backup|escalate|cover|overflow|assign|team|cases?)\b/i,
+      example: 'The approval queue has 70 cases waiting for manual review.',
+      condition: 'Assign a backup reviewer when the queue reaches 90 cases.'
+    }
+  };
+  function rehearse(roleId, subject) {
+    if (!Object.hasOwn(roles, roleId)) throw new RangeError('Unknown boardroom role');
+    const role = roles[roleId];
+    const checks = [
+      {topic:'evidence', test: text => role.evidence.test(text) && /\d/.test(text), tip:role.missing, example:role.example},
+      {topic:'limit', test: text => role.safeguard.test(text) && /\d/.test(text), tip:role.pressure, example:role.condition},
+      {topic:'owner and date', test: text => /\b(owner|owns?|lead|head|manager|officer|director|team|responsible|i will|i['’]ll)\b/i.test(text) &&
+        /\b(today|tomorrow|daily|weekly|monthly|\w+day|weeks?|days?|months?|jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|jun(e)?|jul(y)?|aug(ust)?|sep(tember)?|oct(ober)?|nov(ember)?|dec(ember)?|\d{1,4}[-/.]\d{1,2})\b/i.test(text),
+        tip:'Who will bring us the evidence, and when should we review it?', example:'The operations lead will bring the results back next Friday.'}
+    ];
+    let round = 0;
+    const answers = [];
+    let notes = '';
+    return {
+      title: role.title,
+      opening: (subject ? subject + '\n\n' : '') + role.opening,
+      get round() { return round + 1; },
+      get notes() { return notes; },
+      get example() { return checks[round]?.example; },
+      get done() { return round >= checks.length; },
+      respond(value) {
+        if (this.done || !value.trim()) return '';
+        const check = checks[round++];
+        const answer = value.trim().slice(0, 500);
+        const matched = check.test(answer);
+        answers.push({check, answer, matched});
+        const excerpt = answer.length > 84 ? answer.slice(0, 81) + '…' : answer;
+        if (!this.done) {
+          const review = matched ? 'I heard a proposed ' + (round === 1 ? 'measure' : 'limit') + ' in “' + excerpt + '”' :
+            'One gap in “' + excerpt + '”\n' + check.tip + (round === 2 ? ' Name a number.' : '');
+          return review + '\n\n' + (round === 1 ? role.pressure : checks[2].tip);
+        }
+        const recap = answers.map(({check, answer, matched}) => {
+          const label = check.topic[0].toUpperCase() + check.topic.slice(1);
+          return label + ' · ' + (matched ? answer : 'Revisit this. ' + check.tip);
+        });
+        notes = 'Rehearsal notes\n\n' + recap.join('\n\n') + '\n\n' +
+          (answers.every(row => row.matched) ? 'I picked up all three cues. Verify the figures and get the owner’s agreement before the meeting.' :
+            'Practise the missing details before you bring this proposal to the board.');
+        return notes;
+      }
+    };
+  }
+
+  function answerParts(text) {
+    const parts = [];
+    for (const line of text.trim().split('\n')) {
+      const match = line.match(/^(Business|Technology|Together) · (.+)$/);
+      if (match) parts.push({title:match[1], copy:match[2]});
+      else if (parts.length && !parts.at(-1).title) parts.at(-1).copy += '\n' + line;
+      else if (line) parts.push({title:'', copy:line});
+    }
+    return parts;
+  }
+
   // ═══════════════════════════════════════════════════
   // SERVER-SIDE STREAMING (primary path → OpenClaw via /api/chat)
   // ═══════════════════════════════════════════════════
@@ -362,6 +461,9 @@
   // PUBLIC API (consumed by mascot-assistant.js)
   // ═══════════════════════════════════════════════════
   window._BookChat = {
+    answerParts,
+    boardroomRoles: Object.entries(roles).map(([id, {title, focus}]) => ({id, title, focus})),
+    rehearse,
     matchQuery: matchQuery,
     getFollowUps: getFollowUps,
     TOPICS: TOPICS,

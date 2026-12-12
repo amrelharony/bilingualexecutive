@@ -204,6 +204,7 @@
     clip('cheer', 'cheer', [85,95,115,100,120,150,210,180], { still:5 });
 
     window.AmrActions?.install(register,frames,clips);
+    window.AmrCharacter?.install(register,frames,clips);
     const stillMode = () => reduced.matches || window.AmrLife?.mode === 'quiet';
     function load(url) {
         if (!images.has(url)) {
@@ -233,6 +234,7 @@
         if (state?.clip?.phase) sprite.dataset.phase = state.clip.phase;
         else delete sprite.dataset.phase;
         window.AmrEffects?.draw(sprite, state?.clip, state?.index, pose, stillMode());
+        window.AmrCharacter?.draw(sprite, cell, pose, state?.clip, state?.index, stillMode());
     }
     function pause(state) {
         clearTimeout(state.timer);
@@ -246,6 +248,7 @@
         if (playing.delete(state)) observer.unobserve(sprite);
         selections.delete(sprite);
         window.AmrEffects?.clear(sprite);
+        window.AmrCharacter?.clear(sprite);
     }
     function advance(state) {
         const { clip, sprite, pose } = state;
@@ -298,7 +301,11 @@
                 if (await load(url) && !state.ready) state.available.add(url);
             }));
         }
-        load(first.url).then(async ready => {
+        // Expression changes can use two aligned sheets. Never expose a
+        // missing frame between them on a cold or offline phone.
+        const urls = !track || stillMode() ? [first.url] : [...new Set(track.cells.map(cell=>cell.url))];
+        const assets = urls.length === 1 ? load(first.url) : Promise.all(urls.map(load)).then(loaded=>loaded.every(Boolean));
+        assets.then(async ready => {
             if (selections.get(sprite) !== state) return;
             // Bound the wait on a cold network. Never swap illustrations in
             // the middle of an action when an optional file arrives late.

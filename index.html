@@ -81,7 +81,7 @@
    <!-- Libraries -->
     <!-- Tailwind: precompiled at build time (`npm run build` → dist/tailwind.css).
          Replaces the Play CDN so visitors no longer download + run the compiler at runtime. -->
-    <link rel="stylesheet" href="dist/tailwind.css?v=review-1">
+    <link rel="stylesheet" href="dist/tailwind.css?v=exec-5">
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script defer src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
@@ -92,7 +92,7 @@
     <script defer src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/gsap@3/dist/Flip.min.js"></script>
     <!-- Register app components after their dependencies and before Alpine boots. -->
-    <script defer src="dist/app.bundle.js?v=review-1"></script>
+    <script defer src="dist/app.bundle.js?v=exec-5"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.3/dist/cdn.min.js"></script>
 
@@ -112,9 +112,13 @@
     <link rel="stylesheet" href="assets/editorial-workspaces.css?v=2">
     <link rel="stylesheet" href="assets/community-dialog.css?v=1">
     <link rel="stylesheet" href="assets/tool-inputs.css?v=1">
-    <link rel="stylesheet" href="assets/mascot-chat.css?v=recall-1">
+    <link rel="stylesheet" href="assets/mascot-chat.css?v=exec-5">
+    <link rel="stylesheet" href="assets/amr-character.css?v=exec-5">
+    <link rel="stylesheet" href="assets/amr-coach.css?v=exec-5">
+    <link rel="stylesheet" href="assets/amr-scenarios.css?v=exec-5">
+    <link rel="stylesheet" href="assets/amr-office.css?v=exec-5">
     <link rel="stylesheet" href="assets/companion-sprites.css?v=scene-1">
-    <link rel="stylesheet" href="assets/amr-page.css?v=recall-1">
+    <link rel="stylesheet" href="assets/amr-page.css?v=exec-5">
     <link rel="stylesheet" href="assets/amr-life.css?v=life-1">
     <link rel="stylesheet" href="assets/amr-study.css?v=life-1">
     <link rel="stylesheet" href="assets/reading-room.css?v=1">
@@ -268,6 +272,7 @@
                             <option value="quiet">Quiet</option>
                         </select>
                         <p id="amr-style-info" aria-live="polite"></p>
+                        <button type="button" class="sidebar-item" data-amr-office aria-haspopup="dialog"><i class="fa-solid fa-briefcase"></i> Visit Amr’s office</button>
                         <p data-amr-hold-tips>Tap for chat. Hold his head for a pat or his jacket for a high-five. Drag to move him.</p>
                         <button type="button" class="sidebar-item" data-amr-surprise @click="open = false">
                             <span class="sidebar-label">Surprise me</span><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
@@ -23717,10 +23722,12 @@ END-IF."></textarea>
    <script src="js/mascot/amr-outcomes-forge.js?v=review-1" defer></script>
    <script src="js/mascot/amr-outcomes-sims.js?v=1" defer></script>
    <script src="js/mascot/amr-comparisons.js?v=recall-1" defer></script>
-   <script src="js/mascot/amr-result-memory.js?v=device-sync-1" defer></script>
-   <script src="js/mascot/amr-memory-sync.js?v=review-1" defer></script>
+   <script src="js/mascot/amr-result-memory.js?v=exec-5" defer></script>
+   <script src="js/mascot/amr-memory-sync.js?v=exec-5" defer></script>
    <script src="js/mascot/amr-tool-choreography.js?v=life-1" defer></script>
-   <script src="js/mascot/amr-tool-activity.js?v=life-1" defer></script>
+   <script src="js/mascot/amr-tool-activity.js?v=exec-5" defer></script>
+   <script src="js/mascot/amr-coach.js?v=exec-5" defer></script>
+   <script src="js/mascot/amr-scenarios.js?v=exec-5" defer></script>
    <script src="js/mascot/amr-sync-settings.js?v=review-1" defer></script>
    <dialog id="amr-qr-dialog" class="amr-pair-sheet" aria-labelledby="amr-qr-heading">
        <h2 id="amr-qr-heading" autofocus tabindex="-1">Link your phone</h2>
@@ -23758,13 +23765,16 @@ END-IF."></textarea>
    </aside>
    <script src="js/mascot/amr-scenes.js?v=cairo-2" defer></script>
    <script src="js/mascot/amr-actions.js?v=life-1" defer></script>
-   <script src="js/mascot/amr-effects.js?v=life-1" defer></script>
-   <script src="js/mascot/amr-art.js?v=life-1" defer></script>
-   <script src="js/mascot/amr-life.js?v=life-1" defer></script>
-   <script src="js/mascot/mascot-loader.js?v=life-1" defer></script>
-   <script src="js/mascot/amr-page.js?v=life-1" defer></script>
-   <script src="js/mascot/amr-motion.js?v=life-1" defer></script>
-   <script src="js/mascot/amr-milestones.js?v=life-1" defer></script>
+   <script src="js/mascot/amr-effects.js?v=exec-5" defer></script>
+   <script src="js/mascot/amr-character.js?v=exec-5" defer></script>
+   <script src="js/mascot/amr-art.js?v=exec-5" defer></script>
+   <script src="js/mascot/amr-life.js?v=exec-5" defer></script>
+   <script src="js/mascot/mascot-loader.js?v=exec-5" defer></script>
+   <script src="js/mascot/amr-page.js?v=exec-5" defer></script>
+   <script src="js/mascot/amr-motion.js?v=exec-5" defer></script>
+   <script src="js/mascot/amr-milestones.js?v=exec-5" defer></script>
+   <script src="js/mascot/amr-awareness.js?v=exec-5" defer></script>
+   <script src="js/mascot/amr-office.js?v=exec-5" defer></script>
 
    <!-- A11y: Font Awesome glyphs are decorative; hide them from the accessibility
         tree unless the author gave the icon its own label/role/title. Covers both

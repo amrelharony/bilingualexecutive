@@ -55,7 +55,7 @@ body.zen-mode #amr-page-companion { display: none !important; }
     .amr-page-sprite[data-resting][data-pose="idle"] {
         animation: amr-quiet-breath 5.8s ease-in-out infinite;
     }
-    #amr-page-companion[data-touchdown="brisk"] .amr-page-figure:has(.amr-page-sprite[data-pose="land"]) {
+    #amr-page-companion[data-touchdown="brisk"] .amr-page-figure:has(.amr-page-sprite[data-pose$="land"]) {
         transform-origin: 50% 94%; animation: amr-brisk-landing .27s ease-out;
     }
 }

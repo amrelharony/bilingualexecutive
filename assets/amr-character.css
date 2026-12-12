@@ -1,0 +1,34 @@
+/* Anchor each transparent sprite to the same stage, including the chat avatar. */
+[data-articulated]:is(.amr-sprite,#drawing) { position:relative; }
+.amr-joint {
+    position:absolute; inset:0; pointer-events:none; background-repeat:no-repeat;
+    background-size:400% 200%; mask-repeat:no-repeat;
+}
+.amr-joint[hidden] {display:none !important}
+.amr-brows { mask-image:radial-gradient(ellipse 11% 2.1% at 49% 18%, black 70%, transparent); }
+.amr-eyes { mask-image:radial-gradient(ellipse 12.5% 3.1% at 49% 20.9%, black 78%, transparent); opacity:0; }
+.amr-mouth { mask-image:radial-gradient(ellipse 10% 4.5% at 50% 29.5%, black 72%, transparent); }
+@media (prefers-reduced-motion:no-preference) {
+    .amr-eyes { animation: amr-blinking 4.8s steps(1,end) infinite; }
+    .amr-brows { animation: amr-raising 4.8s ease-in-out infinite; }
+    [data-articulated] {transform-origin:50% 96%; animation:amr-breathe 4.8s ease-in-out infinite;}
+    [data-mood="focused"] [data-articulated] {animation-duration:3.7s}
+    [data-mood="sleepy"] [data-articulated] {animation-duration:6.4s}
+    [data-amr-mode="quiet"] :is(.amr-joint,[data-articulated]) { animation:none }
+}
+@keyframes amr-blinking {0%,34%,100%{opacity:0}35%,92%{opacity:1}37%,94%{opacity:0}}
+@keyframes amr-raising {0%,45%,60%,100%{translate:0 0}52%{translate:0 -.45%}}
+@keyframes amr-breathe {0%,100%{translate:0 0}50%{translate:.25% -.65%}}
+.amr-furniture { position:absolute;pointer-events:none;display:block; }
+.amr-seat { left:23%;top:63%;width:50%;height:8%;border-radius:30%;border:1px solid #4a2614;
+    box-shadow:0 2px 0 #a47b49;background:linear-gradient(#744027,#361c10);}
+.amr-seat::before,.amr-seat::after {
+    content:"";position:absolute;top:100%;left:8%;width:11%;height:450%;border-radius:0 0 35% 35%;
+    background:linear-gradient(90deg,#4e2615,#985b2b 40%,#381c0a);transform:rotate(5deg);
+}
+.amr-seat::after { left:auto;right:8%;transform:rotate(-5deg); }
+.amr-jamb {top:2%;left:64.8%;height:95%;width:11%;border-radius:3px;background:linear-gradient(90deg,#673b23,#935a29 12%,#472816 18%,#9d6638 28%,#57321d 90%,#2c170a);}
+.amr-jamb::before,.amr-jamb::after {content:"";position:absolute;inset:0 -22% 91%;border-radius:2px;background:linear-gradient(#552d17 20%,#c38c4a 30%,#4f2a16 45%,#7c492d);}
+.amr-jamb::after {inset:91% -22% 0;}
+.scene-actor .amr-seat {top:61%;height:7.5%;}
+.scene-actor .amr-jamb {top:5%;height:90%;}

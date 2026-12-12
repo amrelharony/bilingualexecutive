@@ -1523,7 +1523,7 @@ _applyZoom() {
 
             // 1. VIP ACCESS CHECK
             const params = new URLSearchParams(window.location.search);
-            const previewAmr = params.get('amr') === '1' && !location.hash && params.get('welcome') !== '1'
+            const previewAmr = (params.get('amr') === '1' || params.get('office') === '1') && !location.hash && params.get('welcome') !== '1'
                 && !['access', 'team_code', 'challenger'].some(key => params.has(key));
             const urlCode = params.get('access');
             let storedVip = false;
@@ -1566,7 +1566,14 @@ _applyZoom() {
             this.$nextTick(() => {
                 this._dismissPreloader();
                 if (previewAmr) requestAnimationFrame(() => {
-                    document.querySelector('#amr-page-companion:not([hidden]) .amr-page-figure')?.focus({ preventScroll: true });
+                    const trigger=document.querySelector('#amr-page-companion:not([hidden]) .amr-page-figure') ||
+                        document.querySelector('.app-options-toggle');
+                    if (params.get('office') === '1' && window.AmrOffice && !document.querySelector('dialog[open]')) {
+                        const url=new URL(location.href);
+                        url.searchParams.delete('office');
+                        history.replaceState(history.state,'',url);
+                        window.AmrOffice.open(trigger);
+                    } else trigger?.focus({ preventScroll: true });
                 });
             });
 

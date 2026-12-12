@@ -32,12 +32,13 @@
     const formField = 'input,textarea,select,[contenteditable=true],[role=slider]';
     const mode = () => window.AmrLife?.mode || 'balanced';
     const expressive = () => mode() === 'balanced' || mode() === 'playful';
+    const physics = (pose,force) => window.AmrCharacter?.motion(pose,force) || pose;
     const cooldown = duration => mode() === 'playful' ? duration * .53 : duration;
     let hoverTarget, hoverId = '', hoverTimer;
     let swiping, lastSwipe = -6000, lastStartle = -16000, returnTimer;
     let braced = false, lastBrace = -9000, lastScroll;
     let lastRotate = -4000, shakeStep, lastShake = -12000, sensorLockedUntil = 0;
-    let physicalPose = '';
+    let physicalPose = '', inverted=false;
 
     function cue(actor, pose, duration, source = 'attention', caption = '') {
         if (!following || mode() === 'quiet' || reduced.matches) return false;
@@ -185,7 +186,7 @@
         }
         if (expressive() && look.speed > 1.7 && now - lastStartle > cooldown(15000) &&
             Math.abs(dx) < box.width && dy > -box.height * .45 && dy < box.height &&
-            !look.pressed && !look.control && cue(actor, 'startle', 610)) {
+            !look.pressed && !look.control && cue(actor, physics('startle',look.speed/5), 610)) {
             lastStartle = now;
             clearTimeout(returnTimer);
             returnTimer = setTimeout(() => cue(actor, 'curious-return', 950), 630);
@@ -288,7 +289,7 @@
                 now - lastSwipe > cooldown(4400)) {
                 const b = pageFigure.getBoundingClientRect();
                 if (y >= b.top - 40 && y <= b.bottom + 40 && Math.max(x, swiping.x) > b.left - 70 &&
-                    Math.min(x, swiping.x) < b.right + 70 && cue(pageFigure, dx < 0 ? 'jacket-left' : 'jacket-right', 940)) {
+                    Math.min(x, swiping.x) < b.right + 70 && cue(pageFigure, physics(dx < 0 ? 'jacket-left' : 'jacket-right',Math.abs(dx)/Math.max(1,dt)), 940)) {
                     lastSwipe = now;
                     swiping = null;
                 }
@@ -310,7 +311,7 @@
         if (lastScroll?.scroller === scroller && time - lastScroll.time < 110 &&
             Math.abs(y - lastScroll.y) > Math.max(8, time - lastScroll.time) * 1.25 &&
             expressive() && !braced && time - lastBrace > cooldown(6700) &&
-            cue(activeFigure(), 'brace', 1350)) {
+            cue(activeFigure(), physics('brace',Math.abs(y-lastScroll.y)/Math.max(8,time-lastScroll.time)/5), 1350)) {
             braced = true; lastBrace = time;
         }
         lastScroll = {scroller, y, time};
@@ -328,7 +329,7 @@
             const actor = activeFigure();
             const reading = document.elementsFromPoint(innerWidth / 2, innerHeight / 2)
                 .some(el => el.closest('.book-outline, #chapter-detail'));
-            if (reading && cue(actor, 'bookmark', 1800)) lastScrollCue = now;
+            if (reading && cue(actor, window.AmrCharacter && dir==='down'?'save-place':'bookmark', 1800)) lastScrollCue = now;
         }, 190);
     }
     function leave(event) {
@@ -338,6 +339,7 @@
         return screen.orientation?.angle ?? window.orientation ?? 0;
     }
     function calibrate() {
+        inverted=false;
         neutral = null;
         gravityReady = received = tiltStartled = false; lowSince = flying = shakeStep = null; tiltX = 0; sensorZone = ''; lastSensorCue = -9000;
         sensorLockedUntil = 0; physicalPose = '';
@@ -400,6 +402,7 @@
         if (flying) return;
         const amount = Math.hypot(horizontal, vertical);
         if (amount < 32) tiltStartled = false;
+        if (amount < 90) inverted = false;
         if (amount < 7) {
             if (sensorZone) activeFigure()?.dispatchEvent(new Event('amr-sensor-stop'));
             if (physicalPose) cue(activeFigure(), 'recover', 650, 'sensor');
@@ -410,7 +413,11 @@
         }
         track(horizontal / 30, vertical / 30);
         const bearing = direction(horizontal, vertical, 7, 7, sensorZone);
-        if (expressive() && amount > 43 && !tiltStartled && cue(activeFigure(), 'startle', 760, 'sensor')) {
+        if (expressive() && Math.abs(vertical)>128 && !inverted && window.AmrCharacter &&
+            cue(activeFigure(), 'feel-impressed-2', 1540, 'sensor')) {
+            inverted=tiltStartled=true; sensorLockedUntil=now+1540; sensorZone=physicalPose=''; return;
+        }
+        if (expressive() && amount > 43 && !tiltStartled && cue(activeFigure(), physics('startle',amount/100), 760, 'sensor')) {
             tiltStartled = true; lastSensorCue = now; sensorLockedUntil = now + 760;
             sensorZone = physicalPose = '';
             return;
@@ -418,7 +425,7 @@
         const stance = !expressive() ? '' : Math.abs(horizontal) >= (physicalPose ? 14 : 19)
             ? (horizontal < 0 ? 'balance-left' : 'balance-right') : vertical <= (physicalPose ? -14 : -19) ? 'lean-in' : '';
         if (amount >= 11 && (stance !== physicalPose || !stance && bearing !== sensorZone) && now - lastSensorCue > 145 &&
-            cue(activeFigure(), stance || 'gaze-' + bearing, 0, 'sensor')) {
+            cue(activeFigure(), stance ? physics(stance,amount/53) : 'gaze-' + bearing, 0, 'sensor')) {
             lastSensorCue = now; sensorZone = bearing; physicalPose = stance;
         }
     }
@@ -437,9 +444,10 @@
         if (peak * shakeStep.peak >= 0 || now - shakeStep.time < 45) return;
         shakeStep.peak = peak;
         shakeStep.time = now;
-        if (++shakeStep.count >= 3 && cue(activeFigure(), 'dizzy', 1660, 'sensor')) {
+        const papers = !!window.AmrCharacter;
+        if (++shakeStep.count >= 3 && cue(activeFigure(), papers ? 'lost-papers' : 'dizzy', papers ? 2360 : 1660, 'sensor')) {
             shakeStep = null;
-            lastShake = now; sensorLockedUntil = now + 1660;
+            lastShake = now; sensorLockedUntil = now + (papers ? 2360 : 1660);
             physicalPose = sensorZone = '';
             track(0, 0);
         }

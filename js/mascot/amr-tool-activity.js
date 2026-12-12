@@ -3,7 +3,7 @@
     'use strict';
     const shell = document.querySelector('.app-shell');
     if (!shell) return;
-    const excluded = 'nav,[role=tablist],.forge-field-guide,.forge-view-switch,.radar-page-picker,.radar-page-moves,.study-segments,[data-forge-display-unit],.run-review';
+    const excluded = 'nav,[role=tablist],.forge-field-guide,.forge-view-switch,.radar-page-picker,.radar-page-moves,.study-segments,[data-forge-display-unit],.run-review,.amr-scenario-open';
     const fields = 'textarea,select,input:not([type=button],[type=submit],[type=reset],[type=hidden],[type=password],[type=file])';
     const choices = '[data-amr-choice],[data-sim-choice],[data-sim-option],[role=radio],button[aria-pressed],[role=button][aria-pressed]';
     const acceptsEmpty = new Set(['translator','glossary','library','board']);

@@ -1,0 +1,119 @@
+/* An illuminated cabinet and a low, reachable shelf on phones. */
+body:has(#amr-office[open]) { overflow:hidden; }
+#amr-office {
+    --gold:#ffd78d; --ink:#fffbef; --paper:#f9f5eb; --deep:#0c322f;
+    color-scheme:dark; position:fixed; inset:0; margin:auto; padding:0; border:1px solid #d6b77966;
+    color:var(--ink); background:#092c2b; border-radius:22px; width:min(97vw,900px);
+    max-width:none; max-height:96vh; max-height:96dvh; overflow:hidden;
+    font:500 15px/1.4 system-ui,sans-serif; box-shadow:0 32px 100px #001210a6;
+}
+#amr-office[open] {display:flex;flex-direction:column}
+#amr-office::backdrop { background:#021413ba;backdrop-filter:blur(6px) }
+#amr-office * {box-sizing:border-box;min-width:0}
+#amr-office :is(h2,h3,p) {padding:0;margin:0;color:inherit;}
+#amr-office button { font:inherit; cursor:pointer; border:0; min-height:44px; text-align:left; }
+#amr-office button:focus-visible {outline:3px solid #f5ad30;outline-offset:-3px}
+#amr-office button:disabled {cursor:default;color:#625f53;background:#efece3;}
+#amr-office .office-head {
+    flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:12px 20px 14px;
+    border-bottom:1px solid #ddbd80a6;background:linear-gradient(115deg,#1b4c44,#062624);
+}
+#amr-office h2 {font:500 1.68rem/1.14 Georgia,serif;letter-spacing:-.035em;}
+#amr-office .office-time {display:block;font-size:.69rem;text-transform:uppercase;letter-spacing:.15em;color:var(--gold);font-weight:700;margin-bottom:3px}
+#amr-office :is(.office-close,.office-pin,.office-figure)>span:first-of-type {
+    position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden;white-space:nowrap
+}
+#amr-office .office-close {display:grid;place-items:center;width:44px;border-radius:50%;background:#ffffff14;color:var(--ink);font-size:20px}
+#amr-office .office-body {display:grid;grid-template-columns:minmax(0,1.7fr) minmax(290px,1fr);min-height:0;}
+#amr-office .office-stage {position:relative;display:grid;place-items:center;align-content:center;min-height:0;}
+#amr-office .office-room {
+    width:min(100%,calc(95dvh - 130px));position:relative;aspect-ratio:1;isolation:isolate;
+    background:var(--deep) center center / cover no-repeat;overflow:hidden;
+}
+#amr-office .office-window {
+    position:absolute; inset:4% 67.6% 55% 4.5%;border-radius:50% 50% 0 0 / 32% 32% 0 0;
+    overflow:hidden;pointer-events:none;transition:background 1s;
+}
+#amr-office [data-period="night"] .office-window,
+#amr-office [data-period="evening"] .office-window {background:linear-gradient(#071840e6,#202353ab 50%,#100d2e80)}
+#amr-office [data-period="dawn"] .office-window,
+#amr-office [data-period="sunset"] .office-window {background:linear-gradient(#804261b0,#ff8f41a6 60%,#fb9a6122)}
+#amr-office :is([data-sky="fog"],[data-sky="cloud"],[data-sky="cold"],[data-sky="dust"]) .office-window:after,
+#amr-office :is([data-sky="wind"],[data-sky="hot"]) .office-window:after {
+    content:"";position:absolute;inset:0;background:#94aabe59;box-shadow:inset 0 0 35px #d4d7e096;
+}
+#amr-office :is([data-sky="hot"],[data-sky="dust"]) .office-window:after {background:#ffbc5659}
+#amr-office :is([data-sky="rain"],[data-sky="drizzle"],[data-sky="snow"],[data-sky="storm"]) .office-window:before {
+    content:"";position:absolute;inset:-21px;background:repeating-linear-gradient(115deg,#eefcffa8 0px 1px,#36506a66 1px 11px);
+}
+#amr-office [data-sky="snow"] .office-window:before {background:radial-gradient(#fff 1px,transparent 2px) 0 0 / 14px 14px;}
+#amr-office .office-hands {position:absolute;width:15.5%;left:42.65%;top:4.26%;aspect-ratio:1;pointer-events:none;}
+#amr-office .office-hands i {position:absolute;left:48%;bottom:50%;width:4%;height:29%;border-radius:8px;background:#342116;transform-origin:50% 100%;transform:rotate(var(--office-hour));}
+#amr-office .office-hands i+i {left:48.75%;width:2.5%;height:40%;transform:rotate(var(--office-minute))}
+#amr-office .office-hands:after {content:"";position:absolute;background:#5a3418;inset:46%;border-radius:50%}
+#amr-office .office-pin {
+    position:absolute;translate:-50% -50%;color:#fff3d2;width:44px;height:44px;background:none;
+    display:grid;place-items:center;padding:0;z-index:2;border-radius:50%;
+}
+#amr-office .office-pin i {
+    width:32px;height:32px;display:grid;place-items:center;border-radius:50%;background:#103330eb;font-size:14px;
+    border:1.5px solid #fce5a8;box-shadow:0 0 0 4px #fdd98540,0 2px 6px #16130999;
+}
+#amr-office .office-pin:is(:hover,[aria-pressed="true"]) i {color:#163630;background:#ffdc90}
+#amr-office .office-pin[data-place="clock"] {width:15%;height:15%}
+#amr-office .office-pin[data-place="clock"] i {opacity:0}
+#amr-office .office-pin[data-place="clock"]:is(:hover,[aria-pressed="true"]) {box-shadow:0 0 0 3px #ffdf82}
+#amr-office .office-figure {
+    display:block;position:absolute;left:53%;bottom:8%;height:44%;aspect-ratio:3/4;translate:-50%;background:none;
+    border-radius:16px;padding:0;filter:drop-shadow(1px 3px 1.5px #1708008a)
+}
+#amr-office .office-figure:before {content:"";position:absolute;inset:95% 13% -2%;border-radius:50%;background:radial-gradient(ellipse,#180d06a6,transparent 72%)}
+#amr-office .office-actor {display:block;width:100%;height:100%;position:relative;background-repeat:no-repeat}
+#amr-office .office-caption {padding:10px 14px;color:#ffebbf;font-size:.86rem;line-height:1.3;text-align:center;min-height:40px;}
+#amr-office .office-pane {
+    min-height:0;overflow:auto;overscroll-behavior:contain;padding:14px 16px calc(18px + env(safe-area-inset-bottom,0px));
+    background:var(--paper);color:#13362f;scrollbar-color:#ada586 transparent;
+}
+#amr-office .office-subhead {display:flex;justify-content:space-between;align-items:center;gap:6px;}
+#amr-office h3 { font:600 1.32rem/1.2 Georgia,serif;letter-spacing:-.025em;outline:none;overflow-wrap:anywhere; }
+#amr-office .office-note {margin:6px 0 10px;color:#4a5e56;font-size:.86rem;}
+#amr-office .office-back {display:flex;align-items:center;gap:6px;background:none;color:#18635b;font-weight:650;font-size:.82rem;flex-shrink:0;padding:2px 6px;}
+#amr-office .office-grid {display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+#amr-office .office-action {
+    display:flex;gap:10px;align-items:center;width:100%;margin:7px 0 0;padding:10px;background:#fffdf7;border:1px solid #ddd6c3;
+    border-radius:12px;box-shadow:0 1px 2px #614c1310;color:#143e35;font-weight:620;font-size:.9rem;overflow-wrap:anywhere;
+}
+#amr-office .office-action i {color:#166054;width:18px;text-align:center;flex:none}
+#amr-office .office-action:disabled i {color:#827968;}
+#amr-office .office-action:enabled:hover {background:#e1efe4;border-color:#9bbda9;}
+#amr-office .office-grid .office-action {margin:0;flex-direction:column;justify-content:center;gap:5px;min-height:63px;text-align:center;font-size:.82rem;}
+@media (max-width:699px) and (orientation:portrait), (max-width:540px) {
+    #amr-office {width:min(100%,520px);border-radius:20px 20px 0 0;margin:auto auto 0;max-height:96dvh;}
+    #amr-office .office-body {display:flex;flex-direction:column}
+    #amr-office .office-head {padding:10px 15px}
+    #amr-office h2 {font-size:1.41rem;}
+    #amr-office .office-stage {flex:none;align-content:start;}
+    #amr-office .office-room {width:min(100%,max(264px,calc(96dvh - 374px)))}
+    #amr-office .office-pane {padding:12px 13px max(14px,env(safe-area-inset-bottom,0px));}
+    #amr-office .office-grid {grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
+    #amr-office .office-grid .office-ask {display:none}
+    #amr-office .office-grid .office-action {gap:4px;min-height:49px;padding:7px 4px;}
+    #amr-office .office-caption {font-size:.78rem;padding:8px 12px;min-height:33px;}
+    #amr-office .office-pin i {width:26px;height:26px;font-size:12px;}
+}
+@media (max-height:520px) {
+    #amr-office .office-body {grid-template-columns:minmax(240px,1fr) minmax(240px,1fr);}
+    #amr-office .office-head {padding:4px 12px;}
+    #amr-office .office-caption {font-size:12px;padding:5px 7px;min-height:28px;}
+    #amr-office .office-room {width:min(100%,calc(96dvh - 97px));}
+    #amr-office .office-pin i {width:24px;height:24px;font-size:12px;}
+}
+@media (max-height:410px) and (max-width:540px) {
+    #amr-office .office-body {overflow:auto;}
+    #amr-office .office-stage {display:none}
+    #amr-office .office-pane {min-height:135px;}
+}
+@media (prefers-reduced-motion:no-preference) {
+    :root:not([data-amr-mode="quiet"]) #amr-office .office-window:before {animation:office-precipitation 1.6s linear infinite}
+}
+@keyframes office-precipitation {to{transform:translateY(14px)}}

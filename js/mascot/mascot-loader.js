@@ -22,18 +22,18 @@
   function loadMascot() {
     if (!pending) {
       for (const file of enhancements) loadScript(file).catch(error => console.warn('[Amr]', error));
-      pending = loadScript('book-chat.js?v=memory-1')
-        .then(() => loadScript('mascot-assistant.js?v=review-1'))
+      pending = loadScript('book-chat.js?v=exec-5')
+        .then(() => loadScript('mascot-assistant.js?v=exec-5'))
         .catch(error => { pending = null; throw error; });
     }
     return pending;
   }
 
-  window.openAmr = async trigger => {
+  window.openAmr = async (trigger, mode) => {
     try {
       trigger?.setAttribute('aria-busy', 'true');
       await loadMascot();
-      window.bookMascot.open(trigger);
+      window.bookMascot.open(trigger, mode);
     } catch (error) {
       console.warn('[Amr]', error);
       trigger?.dispatchEvent(new Event('amr-chat-unavailable'));

@@ -46,6 +46,7 @@
             },duration + 160);
         }
         recent = [pose,...recent.filter(p => p !== pose)].slice(0,5);
+        window.AmrAwareness?.played(pose);
         return true;
     }
     function choose(list) {
@@ -60,9 +61,15 @@
         const special = given('invitation') || given('occasion');
         const options = [];
         if (special) options.push('encore-' + special);
+        if (window.AmrCharacter) {
+            if (special === 'holiday-ramadan') options.unshift('iftar-clock');
+            if (special === 'holiday-ramadanDates') options.unshift('offer-dates');
+            if (special === 'holiday-eidFitrEnvelope') options.unshift('gift-envelope');
+        }
         const fasting = given('occasion') === 'holiday-ramadan' && !given('invitation');
         if (sky === 'wind') options.push(time === 'morning' && !fasting ? 'catch-coffee' : 'catch-papers');
         if (sky === 'hot' && !fasting) options.push('hydrate');
+        if (sky === 'hot' && window.AmrCharacter) options.push(fasting?'summer-jacket':'cool-lemonade');
         if (sky === 'rain' || sky === 'drizzle') options.push('dry-umbrella');
         if (sky === 'snow' || sky === 'cold') options.push('warm-hands');
         if (sky) options.push('encore-weather-' + sky);
@@ -81,7 +88,8 @@
         if (!paused() && !typing() && !pose.startsWith('tool-') && pose !== 'reading' && !document.querySelector('#app-options-panel:not([style*="display: none"]):focus-within')) {
             const options = surroundings(window.AmrPose?.scenes || []);
             const explore = !options.length || Math.random() < (mode === 'playful' ? .56 : .2);
-            const next = explore ? choose(easterEggs) : options.find(p => !recent.includes(p)) || choose(options);
+            const next = window.AmrAwareness?.next(options,explore,recent) ||
+                (explore ? choose(easterEggs) : options.find(p => !recent.includes(p)) || choose(options));
             if (next && offer(next,{duration:next === 'sleepy' ? 3550 : 3050})) lastIdle = now;
         }
         idleTimer = setTimeout(idle,delay);
@@ -113,7 +121,7 @@
         const until = Date.now()+5100;
         function play() {
             if (paused()) return;
-            if (!offer(choose(easterEggs), {priority:5,duration:3200}) && Date.now()<until)
+            if (!offer(window.AmrAwareness?.surprise(recent) || choose(easterEggs), {priority:5,duration:3200}) && Date.now()<until)
                 previewTimer = setTimeout(play,260);
         }
         previewTimer = setTimeout(play,200);
