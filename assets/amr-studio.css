@@ -1,0 +1,69 @@
+/* Preserve the standing illustration until the first articulated frame is drawn. */
+[data-rig="active"] {background-image:none!important}
+[data-atlas="studio-rig"] {background-repeat:no-repeat}
+[data-frame="atelier10_3"] {clip-path:inset(0 0 3% 0)}
+#amr-office [hidden] {display:none!important}
+#amr-office .office-tabs {display:flex;flex:none;background:#0c312f;padding:4px 8px;gap:4px;border-bottom:1px solid #d3b37955}
+#amr-office .office-tab {flex:1;border-radius:11px;text-align:center;color:#d9e9df;display:flex;align-items:center;justify-content:center;gap:8px;font-size:.91rem;font-weight:650}
+#amr-office .office-tab[aria-pressed=true] {background:#ffdb99;color:#103330}
+#amr-office .office-tab[aria-pressed=false]:hover {background:#24524e}
+#amr-office .office-room {width:min(100%,calc(95dvh - 193px))}
+#amr-office .office-room:not([data-interior=""]) :is(.office-hands,.office-window) {display:none}
+#amr-office .office-room:is([data-interior=lab],[data-interior=vault]) .office-figure {left:50%;bottom:9%;height:54%}
+#amr-office [data-interior=meeting] .office-figure {left:50%;height:62%;bottom:0}
+#amr-office .office-paper {
+    box-sizing:border-box;display:block;touch-action:none;width:100%;height:auto;cursor:crosshair;border-radius:12px;
+    border:1px solid #aeaa92;background:radial-gradient(circle,#ccc7b5 1px,transparent 1px) 1px 1px / 14px 14px,#fffef9;
+}
+#amr-office .office-pair {grid-template-columns:1fr 1fr;margin-top:8px}
+#amr-office .office-pair .office-action {min-height:46px;flex-direction:row}
+#amr-office .office-action[aria-pressed=true],#amr-office .office-pair button:first-child,
+#amr-office .office-action[aria-pressed=true]:enabled:hover,#amr-office .office-pair button:first-child:enabled:hover {background:#175e53;color:#fff}
+#amr-office :is(.office-action[aria-pressed=true],.office-pair button:first-child) i {color:#ffe1a1}
+#amr-office .office-volumes {display:flex;gap:3px;align-items:end;border-bottom:3px solid #a16a35;padding:0 5px;margin:14px auto;}
+#amr-office .office-volumes span {display:grid;place-items:center;flex:1;border-radius:4px 4px 0 0;height:48px;background:#e6dfcf;color:#6d604d;font-weight:700;font:600 15px Georgia}
+#amr-office .office-volumes span.bound {background:linear-gradient(#15524c 12%,#d5a658 12% 16%,#12524c 16% 84%,#d5a658 84% 88%,#15423b 88%);color:#fff2ce}
+#amr-office .office-date {display:flex;align-items:center;gap:10px;overflow-wrap:anywhere;font-size:.87rem;margin-bottom:6px}
+#amr-office .office-date time {flex-shrink:0;font-weight:700;background:#e0ebda;padding:5px;border-radius:6px}
+#amr-office .office-display {position:absolute;inset:0;pointer-events:none;container-type:inline-size}
+#amr-office .office-spines {position:absolute;left:38.5%;bottom:53.5%;height:5.5%;width:22%;display:flex;gap:1%}
+#amr-office .office-spines i {width:9%;background:linear-gradient(#076757 15%,#eda94c 16% 22%,#006e62 23% 76%,#ebc774 77% 86%,#00635b 88%);box-shadow:1px 1px 2px #100a06}
+#amr-office .office-total:not(:empty) {position:absolute;bottom:23%;left:29%;font-size:12px;background:#ffda91;color:#1b3c32;border-radius:15px;padding:2px 6px;font-weight:bold;z-index:3}
+#amr-office .office-display>i {position:absolute;font-size:6cqw;filter:drop-shadow(1px 2px 1px #322618);display:none}
+#amr-office [data-fern] .office-fern {display:block;left:39%;bottom:60%;color:#a3d671}
+#amr-office .office-fern:after {content:"";display:block;margin:-10% auto;width:72%;height:3cqw;background:linear-gradient(90deg,#9c4e1c,#ffd278,#955322);border-radius:1px 1px 40% 40%}
+#amr-office [data-banner] .office-banner {display:block;left:56%;top:22%;color:#ffde8c;background:#14645c;padding:2% 1%;border-bottom:2px solid #d9a551;border-radius:0 0 50% 50%}
+#amr-office [data-light] .office-light {display:block;left:5%;top:55%;color:#fff2b5;filter:drop-shadow(0 0 7px #ffd460)}
+#amr-office .office-boat {position:absolute;left:66%;bottom:15%;height:13%;width:17%;background:#fff4d9;clip-path:polygon(0 85%,43% 85%,43% 0,51% 8%,89% 73%,51% 74%,51% 85%,100% 85%,82% 100%,14% 100%)}
+#amr-office .office-bird {position:absolute;left:27%;top:21%;width:14%;height:5%;background:#3f3225;clip-path:polygon(0 5%,28% 9%,50% 47%,70% 9%,100% 0,72% 37%,50% 90%,28% 40%)}
+#amr-office .office-bird.twin {left:16%;top:26%;scale:.72}
+#amr-office :is([data-period=night],[data-period=evening]) .office-bird {display:none}
+@media (prefers-reduced-motion:no-preference) {
+    :root:not([data-amr-mode="quiet"]) #amr-office[open] .office-bird {animation:office-fly 11s ease-in-out infinite}
+    :root:not([data-amr-mode="quiet"]) #amr-office[open] .office-boat {animation:office-cross 25s linear infinite alternate}
+}
+@keyframes office-cross {to{translate:-300% 0}}
+@keyframes office-fly {0%{translate:-340% 0}50%{translate:210% -155%}100%{translate:650% 35%}}
+@media(max-width:699px) and (orientation:portrait),(max-width:540px) {
+    #amr-office .office-room:has([data-place="sketch"][aria-pressed="true"]) {width:min(100%,clamp(162px,calc(96dvh - 520px),325px))}
+    #amr-office .office-room:has([data-place="sketch"][aria-pressed="true"]) .office-figure {height:65%}
+    #amr-office .office-paper {height:clamp(90px,19dvh,160px)}
+    #amr-office .office-tab {gap:5px;font-size:.8rem}
+    #amr-office .office-room {width:min(100%,clamp(231px,calc(96dvh - 405px),420px))}
+    #amr-office .office-pane {max-height:calc(96dvh - 150px)}
+}
+@media(max-width:365px) {
+    #amr-office .office-tabs {gap:2px;padding:3px}
+    #amr-office .office-tab {gap:3px;font-size:.76rem}
+}
+@media(max-height:520px) {
+    #amr-office .office-room {width:min(100%,calc(96dvh - 146px))}
+    #amr-office .office-tabs {padding-block:1px}
+    #amr-office .office-tab {font-size:.78rem}
+    #amr-office .office-body {grid-template-columns:minmax(0,1fr) minmax(245px,1fr)}
+}
+@media(max-height:410px) and (max-width:540px), (max-height:300px) {
+    #amr-office .office-body {display:block;overflow:auto}
+    #amr-office .office-stage {display:none}
+    #amr-office .office-pane {max-height:none;overflow:visible}
+}

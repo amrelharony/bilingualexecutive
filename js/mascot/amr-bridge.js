@@ -1,0 +1,841 @@
+/* Amr's short-lived phone remote. Nothing is written to the shared result
+   space. Supabase broadcast relays sealed packets only. A new QR, ephemeral
+   key pair and two explicit confirmations are required for each session. */
+(() => {
+    'use strict';
+    const text = new TextEncoder();
+    const version = 'amr-live-1/';
+    const invitationTTL = 180000, life = 25*60000;
+    const roles = ['ceo','cfo','cto','cro','chro','customer'];
+    const controls = new Set(['open','previous','next','play','close',
+        ...roles.flatMap(role=>['vote-'+role+'-yes','vote-'+role+'-no'])]);
+    const commands = new Set(['hello','offer','approved','ready','bye','ping','pong','status','control','visit','draft','receipt']);
+    const b64 = bytes => btoa(Array.from(bytes,n=>String.fromCharCode(n)).join('')).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+    const unpack = s => Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),x=>x.charCodeAt(0));
+    const random = size => b64(crypto.getRandomValues(new Uint8Array(size)));
+    const valid = (value,n) => typeof value==='string' && value.length===n && /^[A-Za-z0-9_-]+$/.test(value);
+    const digest = async s => new Uint8Array(await crypto.subtle.digest('SHA-256',text.encode(version+s)));
+    const cryptoKey = async bytes => crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['encrypt','decrypt']);
+    async function invite(secret) {
+        if(!valid(secret,43)) throw Error('Invalid invite');
+        const key = await cryptoKey(await digest('invite/'+secret));
+        const room = 'amr-live-'+b64(await digest('room/'+secret));
+        const pair = await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},false,['deriveBits']);
+        const share = b64(new Uint8Array(await crypto.subtle.exportKey('raw',pair.publicKey)));
+        async function accept(theirKey) {
+            if(!valid(theirKey,87) || theirKey===share) throw Error('Invalid peer');
+            const peer = await crypto.subtle.importKey('raw',unpack(theirKey),{name:'ECDH',namedCurve:'P-256'},false,[]);
+            const bits = await crypto.subtle.deriveBits({name:'ECDH',public:peer},pair.privateKey,256);
+            const base = await crypto.subtle.importKey('raw',bits,'HKDF',false,['deriveBits']);
+            const derived = new Uint8Array(await crypto.subtle.deriveBits({
+                name:'HKDF',salt:unpack(secret),hash:'SHA-256',info:text.encode(version+'session')
+            },base,288));
+            const pin = String(new DataView(derived.buffer).getUint32(32)%1000000).padStart(6,'0');
+            return {key:await cryptoKey(derived.slice(0,32)),pin};
+        }
+        return {room,key,share,accept};
+    }
+    async function seal(key,msg) {
+        const iv=crypto.getRandomValues(new Uint8Array(12));
+        const payload = text.encode(JSON.stringify(msg));
+        if(payload.length>32000) throw Error('Draft is too large');
+        const encrypted = await crypto.subtle.encrypt({name:'AES-GCM',iv},key,payload);
+        return {iv:b64(iv),box:b64(new Uint8Array(encrypted))};
+    }
+    async function read(key,packet) {
+        if(!key || !valid(packet?.iv,16) || typeof packet.box!=='string' || packet.box.length>43000) return;
+        try {
+            const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:unpack(packet.iv)},key,unpack(packet.box));
+            const msg=JSON.parse(new TextDecoder().decode(clear));
+            if(valid(msg?.from,16) && Number.isSafeInteger(msg.seq) && msg.seq>0 && commands.has(msg.kind)) return msg;
+        } catch { /* Unauthenticated packets are never displayed. */ }
+    }
+    // One approved peer. Sequence numbers are private and strictly increasing
+    // per direction. Replayed commands and old QR sessions cannot move a slide.
+    function admit(session,msg,joined) {
+        if(!msg || session.expires<=Date.now() || msg.from===session.id || (session.peer && session.peer!==msg.from)) return false;
+        if(joined) {
+            if(!session.keys || msg.to!==session.id || msg.seq<=session.last) return false;
+            if(msg.kind==='approved') return !session.host && ['compare','online'].includes(session.phase);
+            if(msg.kind==='ready') return session.host && ['approved','online'].includes(session.phase);
+            if(msg.kind==='bye') return true;
+            if(msg.kind==='control') return session.host && session.phase==='online' && controls.has(msg.data);
+            return session.phase==='online' && ['ping','pong','status','visit','draft','receipt'].includes(msg.kind);
+        }
+        if(session.phase!=='waiting' && session.phase!=='compare') return false;
+        if(!valid(msg.data,87) || msg.seq<=session.last) return false;
+        return session.host ? msg.kind==='hello' && !msg.to : msg.kind==='offer' && msg.to===session.id;
+    }
+
+    // A draft can only contain existing, editable x-model controls with
+    // matching types. The remote never chooses a selector, expression or action.
+    const blocked = /secret|pass(word|code)?|token|private|auth|card[ ._-]?(number|no)|e[ ._-]?mail|phone|account[ ._-]?(number|no)|api[ ._-]?key|team[ ._-]?code|licen[cs]e[ ._-]?key|invite|payment|otp|pairing|(access|security)[ ._-]?code|cvv|\bpin\b/i;
+    const scalar = val => typeof val==='boolean' || typeof val==='number' && Number.isFinite(val) && Math.abs(val)<=Number.MAX_SAFE_INTEGER ||
+        typeof val==='string' && val.length<=430 && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(val);
+    function controlsFor(panel) {
+        if(!panel) return [];
+        const seen=new Map(), rows=[];
+        for(const el of panel.querySelectorAll('input,textarea,select')) {
+            const binding=el.getAttributeNames().find(a=>a==='x-model' || a.startsWith('x-model.'));
+            const model=binding && el.getAttribute(binding);
+            const kind=el.type;
+            if(!model || model.length>120 || !['range','number','checkbox','text','textarea','select-one'].includes(kind)) continue;
+            const sig=kind+'|'+model;
+            const pos=seen.get(sig)||0;
+            seen.set(sig,pos+1);
+            if(!el._x_model?.set || !el._x_model?.get || el.disabled || el.readOnly || !el.getClientRects().length ||
+                el.closest('[hidden],dialog,nav,[inert],.run-review,[aria-hidden=true],.forge-field-guide') ||
+                blocked.test([model,el.id,el.name,el.autocomplete,el.placeholder].join(' '))) continue;
+            const raw=el._x_model.get();
+            if(raw!=null && !scalar(raw) || kind==='checkbox' && typeof raw!=='boolean') continue;
+            const caption=(el.getAttribute('aria-label')||el.labels?.[0]?.innerText||el.placeholder||el.name||
+                model.split('.').at(-1).replace(/([a-z])([A-Z])/g,'$1 $2').replaceAll('_',' ')||'Field '+(rows.length+1))
+                .trim().replace(/\s+/g,' ').slice(0,75);
+            if(blocked.test(caption)) continue;
+            const value=kind==='checkbox'?el.checked:el.value;
+            if(!scalar(value)) continue;
+            rows.push({key:sig+'|'+pos, label:caption, value, el, raw, numeric:binding.includes('.number')});
+        }
+        return rows.slice(0,80);
+    }
+    function validated(row,v) {
+        const el=row.el;
+        if(el.type==='checkbox') return typeof v==='boolean' ? v : undefined;
+        if(typeof v!=='string' || !scalar(v)) return;
+        if(el.type==='select-one') {
+            if(!Array.from(el.options).some(o=>o.value===v && !o.disabled)) return;
+        } else {
+            if(el.maxLength>0 && v.length>el.maxLength) return;
+            const test=el.cloneNode(false);
+            test.value=v;
+            if(test.value!==v || !test.validity.valid) return;
+        }
+        if((row.numeric || typeof row.raw==='number') && v!=='') return Number.isFinite(Number(v)) ? Number(v) : undefined;
+        return v;
+    }
+    function validDraft(draft) {
+        return valid(draft?.id,16) && typeof draft.tool==='string' && /^[a-z0-9_-]{1,48}$/.test(draft.tool) &&
+            Array.isArray(draft.fields) && draft.fields.length>0 && draft.fields.length<=80 &&
+            draft.fields.every(f=>typeof f?.key==='string' && f.key.length<=145 && typeof f.label==='string' &&
+                f.label.length<=75 && !blocked.test(f.key) && scalar(f.value)) &&
+            new Set(draft.fields.map(f=>f.key)).size===draft.fields.length;
+    }
+    function matches(panel,fields) {
+        const rows=new Map(controlsFor(panel).map(row=>[row.key,row]));
+        return fields.flatMap(f=>{
+            const row=rows.get(f.key);
+            if(!row) return [];
+            const next=validated(row,f.value);
+            return next===undefined?[]:[{...row,next}];
+        });
+    }
+    if (typeof document==='undefined') {
+        module.exports={invite,seal,read,random,admit,validDraft,controlsFor,matches,commands};
+        return;
+    }
+
+    const app=()=>window.Alpine?.$data(document.querySelector('.app-shell'));
+    const tools=()=>Object.values(app()?.tools||{}).flat();
+    const catalog=id=>tools().find(t=>t.id===id);
+    const activeTool=()=>!app()?.showLanding && app()?.viewMode==='tools' && !app()?.vipTerminal?.active && catalog(app()?.currentTab);
+    const panelFor=id=>catalog(id) && document.querySelector('[x-show="currentTab === \''+CSS.escape(id)+'\'"]');
+    const isLocked=id=>!app().isVipMode && (catalog(id)?.vip || app().tools.sims?.some(t=>t.id===id));
+    const make=(parent,tag,cls,copy)=>{
+        const el=document.createElement(tag);
+        if(cls) el.className=cls;
+        if(copy!==undefined) el.textContent=copy;
+        parent.append(el);
+        return el;
+    };
+    function button(parent,label,handler,cls='',icon='') {
+        const b=make(parent,'button',cls);
+        b.type='button';
+        if(icon) make(b,'i','fa-solid fa-'+icon).setAttribute('aria-hidden','true');
+        make(b,'span','',label);
+        b.addEventListener('click',()=>handler(b));
+        return b;
+    }
+    const info=(copy,parent=body)=>make(parent,'p','bridge-note',copy);
+    const title=copy=>make(body,'h3','',copy);
+    const row=(parent=body)=>make(parent,'div','bridge-row');
+    const primary=(label,fn,icon)=>button(body,label,fn,'bridge-main',icon);
+    let dialog,heading,nav,body,foot,status,returnTo,disconnect,deckHint,remoteState='',session,view='remote';
+    let invitation,scanCleanup,preview,received,draftNotice,travelTimer,travelActor,scanExpiry,player,playTimer;
+    let priorState='';
+    function say(copy) { if(status) { status.textContent=copy;foot.hidden=!session && !copy; } }
+    function connected() { return session?.phase==='online'; }
+    function dispose() {
+        pauseSlides();player=null;
+        scanCleanup?.();
+        scanCleanup=null;
+        if(preview) window.AmrLinkQR.clear(preview);
+        preview=null;deckHint=null;
+        body?.replaceChildren();
+    }
+    function drop(s,reason) {
+        if(session!==s || !s) return;
+        clearInterval(s.heartbeat);clearTimeout(s.timeout);
+        session=null;received=null;
+        if(s.channel) s.db.removeChannel(s.channel);
+        remoteState='';
+        if(dialog.open && view!=='scan') render();
+        syncFooter();
+        if(reason) say(reason);
+    }
+    function end(reason='Session ended.') {
+        const s=session;
+        if(!s || s.phase==='ending') return;
+        if(!s.keys) return drop(s,reason);
+        // Close locally immediately, relay the authenticated goodbye when possible.
+        s.phase='ending';s.queue=Promise.resolve();
+        send(s,'bye').catch(()=>{}).finally(()=>drop(s,reason));
+        setTimeout(()=>drop(s,reason),900);
+        syncFooter();
+    }
+    function send(s,kind,data) {
+        const run=async()=>{
+            if(!s || session!==s || s.expires<Date.now() || (s.phase==='ending' && kind!=='bye')) throw Error('Expired');
+            const handshake=kind==='hello'||kind==='offer';
+            const payload=await seal(handshake?s.invite.key:s.keys.key,{
+                from:s.id,to:s.peer,kind,seq:++s.seq,data
+            });
+            if(session!==s) throw Error('Expired');
+            // Keep disconnections local. Do not fall back to an HTTP write.
+            if(!s.live) throw Error('No relay');
+            const response=await s.channel.send({type:'broadcast',event:'frame',payload});
+            if(response!=='ok') throw Error('Delivery failed');
+        };
+        s.queue=s.queue.catch(()=>{}).then(run);
+        return s.queue;
+    }
+    async function transmit(kind,data) {
+        const s=session;
+        if(!connected()) return false;
+        try { await send(s,kind,data);return true; }
+        catch {
+            if(session===s) say('Could not send. Keep both screens awake and try again.');
+            return false;
+        }
+    }
+    function updateExpiry(s,until) {
+        clearTimeout(s.timeout);
+        s.expires=until;
+        s.timeout=setTimeout(()=>drop(s,'The session timed out. Create a fresh invitation.'),Math.max(0,until-Date.now()));
+    }
+    function online(s) {
+        if(s.phase==='online') return;
+        s.phase='online';s.lastSeen=Date.now();
+        updateExpiry(s,s.lastSeen+life);
+        // Discard QR credentials, ephemeral DH private key and PIN.
+        s.invite=null;s.keys={key:s.keys.key};
+        render();say('Connected for up to 25 minutes. Keep both pages open.');
+        if(s.host && view==='remote' && document.querySelector('#amr-bank[open]')) dialog.close();
+        travel(!s.host);
+    }
+    function heartbeat(s) {
+        if(s!==session || s.phase==='ending') return;
+        if(Date.now()>=s.expires) return drop(s,'Session expired. Start a new one.');
+        if(s.phase==='online') {
+            if(Date.now()-s.lastSeen>66000) return drop(s,'Connection lost. Reconnect both screens to continue.');
+            if(Date.now()-s.lastSeen>30000) say('Waiting for the other screen. Keep both pages awake.');
+        }
+        if(!s.live) return;
+        if(s.phase==='online') send(s,'ping').catch(()=>{});
+        else if(s.phase==='waiting' && !s.host) send(s,'hello',s.invite.share).catch(()=>{});
+        else if(s.phase==='compare' && s.host) send(s,'offer',s.invite.share).catch(()=>{});
+        else if(s.phase==='approved') send(s,'approved').catch(()=>{});
+    }
+    async function receive(s,packet) {
+        if(s!==session || s.phase==='ending') return;
+        const secure=await read(s.keys?.key,packet);
+        const msg=secure || await read(s.invite?.key,packet);
+        if(s!==session || !admit(s,msg,!!secure)) return;
+        if(!secure) {
+            if(!s.keys) {
+                const keys=await s.invite.accept(msg.data);
+                if(s!==session) return;
+                s.keys=keys; s.peer=msg.from; s.phase='compare';
+                render();
+                if(s.host) send(s,'offer',s.invite.share).catch(()=>{});
+            }
+            s.last=msg.seq;return;
+        }
+        s.last=msg.seq;
+        if(s.phase==='online' && Date.now()-s.lastSeen>30000) say('Connected again.');
+        s.lastSeen=Date.now();
+        if(msg.kind==='approved') {
+            if(!s.host) { online(s);send(s,'ready').catch(()=>{}); }
+        } else if(msg.kind==='ready') {
+            if(s.host) online(s);
+        } else if(msg.kind==='bye') drop(s,'The other screen ended the session.');
+        else if(msg.kind==='ping') send(s,'pong').catch(()=>{});
+        else if(msg.kind==='visit') travel(true);
+        else if(msg.kind==='control') {
+            const available=dialog.open ? view==='remote' : document.querySelector('#amr-bank[open]');
+            if(!available || document.hidden || !window.AmrBank?.present)
+                return transmit('status','Ask your presenter to open the remote or boardroom.');
+            if(msg.data.startsWith('vote-') && !document.querySelector('#amr-bank[open]'))
+                return transmit('status','Open the boardroom to cast an advisory vote.');
+            if(performance.now()<(s.nextAction||0)) return;
+            s.nextAction=performance.now()+180;
+            const result=await present(msg.data);
+            if(session===s) transmit('status',typeof result==='string'?result.slice(0,180):'Slide updated.');
+        } else if(msg.kind==='status' && !s.host && typeof msg.data==='string') {
+            remoteState=msg.data.slice(0,180);
+            const position=/^(\d+)\s*\/\s*(\d+)/.exec(remoteState);
+            if(!position || position[1]===position[2]) pauseSlides();
+            if(deckHint) deckHint.textContent=remoteState;
+        } else if(msg.kind==='draft' && validDraft(msg.data) && catalog(msg.data.tool)) {
+            if(received) return transmit('receipt','busy');
+            received=msg.data;
+            syncFooter();
+            say('A draft arrived. Review it to choose what to keep.');
+            if(!dialog.open) window.AmrLife?.offer('planning',{priority:4,caption:'Open Drafts to review your handoff.'});
+            transmit('receipt','held');
+        } else if(msg.kind==='receipt') {
+            const states=new Map([
+                ['busy','The other device already has a pending draft.'],
+                ['held','Draft received. Waiting for review on the other device.'],
+                ['used','The receiving device accepted the draft.'],
+                ['declined','The other device dismissed this draft.']
+            ]);
+            if(states.has(msg.data)) say(states.get(msg.data));
+        }
+    }
+    async function connect(scanned) {
+        if(session) return;
+        const db=window.Alpine?.store('app')?.supabase;
+        if(!db?.channel || !window.crypto?.subtle || !window.AmrLinkQR) {
+            say('A secure online connection is required. Reopen the app over HTTPS and try again.');return;
+        }
+        const secret=scanned?.token || random(32);
+        const s={db,id:random(12),host:!scanned,peer:'',queue:Promise.resolve(),inbox:Promise.resolve(),
+            phase:'opening',seq:0,last:0,live:false};
+        session=s;invitation=null;clearTimeout(scanExpiry);
+        render();say('Connecting securely…');
+        try {
+            s.invite=await invite(secret);
+            if(s!==session) return;
+            s.channel=db.channel(s.invite.room,{config:{broadcast:{ack:true,self:false}}});
+            updateExpiry(s,scanned?.until || Date.now()+invitationTTL);
+            s.channel.on('broadcast',{event:'frame'},event=>{
+                if(s!==session) return;
+                s.inbox=s.inbox.then(()=>receive(s,event.payload)).catch(()=>{});
+            }).subscribe(state=>{
+                if(s!==session) return;
+                s.live=state==='SUBSCRIBED';
+                if(!s.live) {
+                    if(s.phase==='opening') return drop(s,'The connection could not start. Check your network and retry.');
+                    if(s.phase!=='ending') say('Connection interrupted. Trying to reconnect…');
+                    return;
+                }
+                if(s.phase==='opening') {
+                    s.phase='waiting';
+                    s.heartbeat=setInterval(()=>heartbeat(s),6000);
+                    render();
+                    if(s.host) {
+                        const url=new URL(location.pathname,location.origin);
+                        url.searchParams.set('amr','1');
+                        url.hash='companion='+secret;
+                        window.AmrLinkQR.draw(preview,url.href).catch(()=>{
+                            if(s===session && s.phase==='waiting') drop(s,'The QR code could not load. Check your connection and retry.');
+                        });
+                    }
+                }
+                heartbeat(s);
+            });
+        } catch {drop(s,'Unable to connect. Check the network and try again.');}
+    }
+
+    // A walk off one edge is paired with a walk onto the other screen.
+    function stopTravel() {
+        clearTimeout(travelTimer);
+        if(travelActor) {
+            window.AmrArt?.cancel(travelActor);
+            travelActor.parentElement?.remove();
+            travelActor=null;
+        }
+    }
+    function travel(arrival) {
+        stopTravel();
+        if(document.hidden || !window.AmrArt || !Element.prototype.animate ||
+            window.AmrLife?.mode==='quiet' || window.safeStorage?.get('amr-page-visible')==='false' ||
+            matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const stage=dialog.open ? dialog : document.querySelector('#amr-bank[open]');
+        if(!stage) {
+            if(arrival) window.AmrLife?.offer(window.AmrArt.has('arrive-work')?'arrive-work':'wave',{priority:3});
+            return;
+        }
+        if(view==='scan' && dialog.open) return;
+        const lane=make(stage,'span','bridge-lane');
+        lane.setAttribute('aria-hidden','true');
+        const actor=travelActor=make(lane,'span','bridge-walker');
+        const distance=Math.max(120,stage.clientWidth*.52);
+        const steps=arrival ? [-86,distance-40] : [distance-40,stage.clientWidth+8];
+        window.AmrArt.paint(actor,window.AmrArt.has('walk-across')?'walk-across':'walk-right',()=>{
+            if(actor!==travelActor) return;
+            actor.animate(steps.map(x=>({transform:'translateX('+x+'px)'})),{duration:1100,delay:arrival?760:0,fill:'forwards'})
+                .onfinish=()=>{
+                    if(actor!==travelActor) return;
+                    if(!arrival) return stopTravel();
+                    window.AmrArt.paint(actor,window.AmrArt.has('arrive-work')?'arrive-work':'wave');
+                    travelTimer=setTimeout(stopTravel,1300);
+                };
+        });
+        travelTimer=setTimeout(stopTravel,5000);
+    }
+    function present(action) {
+        if(!window.AmrBank?.present) return say('Bank review is unavailable. Reload the page to try again.');
+        const status=window.AmrBank.present(action);
+        if(dialog.open && document.querySelector('#amr-bank[open]')) dialog.close();
+        return status;
+    }
+    function pauseSlides() {
+        clearInterval(playTimer);playTimer=null;
+        if(!player) return;
+        player.querySelector('span').textContent='Play';
+        player.querySelector('i').className='fa-solid fa-play';
+    }
+    function stepSlides() {
+        if(!connected() || !dialog.open || document.hidden) return pauseSlides();
+        transmit('control','play').then(ok=>{if(!ok) pauseSlides();});
+    }
+    function showRemote() {
+        if(session.host) {
+            title('Present from this screen');
+            info('Use the linked device to step through the bank review. Only the presenter can approve a decision.');
+            primary('Open bank review',()=>present('open'),'display');
+            info('The remote works while this panel or your boardroom is open. Close both to pause controls.');
+        } else {
+            title('Boardroom remote');
+            deckHint=info(remoteState||'Open the review on the presenter’s screen.');
+            deckHint.setAttribute('role','status');
+            const control=(parent,label,action,icon,cls='')=>button(parent,label,async b=>{
+                pauseSlides();
+                b.disabled=true;
+                await transmit('control',typeof action==='function'?action():action);
+                b.disabled=false;
+            },cls,icon);
+            const start=row();
+            control(start,'Open review','open','display','bridge-main');
+            control(start,'Close review','close','xmark');
+            const steps=row();
+            control(steps,'Back','previous','chevron-left');
+            player=button(steps,'Play',()=>{
+                if(playTimer) return pauseSlides();
+                player.querySelector('span').textContent='Pause';
+                player.querySelector('i').className='fa-solid fa-pause';
+                playTimer=setInterval(stepSlides,8000);
+                stepSlides();
+            },'','play');
+            control(steps,'Next','next','chevron-right');
+            make(body,'h4','','Give an advisory vote');
+            const label=make(body,'label','bridge-field','Your board role');
+            const select=make(label,'select');
+            for(const role of roles) make(select,'option','',role==='customer'?'Customer':role.toUpperCase()).value=role;
+            const votes=row();
+            control(votes,'Vote yes',()=>'vote-'+select.value+'-yes','check');
+            control(votes,'Vote no',()=>'vote-'+select.value+'-no','xmark');
+        }
+        button(body,'Send Amr across',async()=>{
+            if(await transmit('visit')) travel(false);
+        },'','person-walking');
+    }
+
+    const showValue=v=>typeof v==='boolean'?(v?'Yes':'No'):String(v)||'Empty';
+    function reviewRows(fields,incoming=false) {
+        const list=make(body,'fieldset','bridge-fields');
+        make(list,'legend','',incoming?'Choose changes':'Choose fields to send');
+        const items=fields.map(field=>{
+            const label=make(list,'label');
+            const box=make(label,'input');
+            box.type='checkbox';
+            box.checked=field.el.type!=='text' && field.el.type!=='textarea';
+            const copy=make(label,'span','');
+            make(copy,'strong','',field.label);
+            make(copy,'span','',showValue(field.value)+(incoming?' → '+showValue(field.next):''));
+            return {box,field};
+        });
+        return ()=>items.filter(i=>i.box.checked).map(i=>i.field);
+    }
+    function finishDraft(applied) {
+        received=null;
+        transmit('receipt',applied?'used':'declined');
+        syncFooter();
+        if(!applied) { render(); say('Draft dismissed.'); return; }
+        dialog.close();
+    }
+    function applyDraft(draft,chosen) {
+        if(!chosen.length) return say('Select at least one change.');
+        if(!connected() || received!==draft || activeTool()?.id!==draft.tool || isLocked(draft.tool)) return;
+        const panel=panelFor(draft.tool);
+        const fresh=matches(panel,draft.fields);
+        if(chosen.some(f=>!fresh.some(r=>r.key===f.key && r.el===f.el && r.raw===f.raw && r.next===f.next))) {
+            render();say('The form changed. Review it again before applying.');return;
+        }
+        const changed=[];
+        try {
+            for(const row of chosen) {
+                changed.push(row);
+                row.el._x_model.set(row.next);
+            }
+            if(draft.tool==='mysteryshop') Alpine.$data(chosen[0].el).clearComparison?.();
+        } catch {
+            for(const row of changed.reverse()) row.el._x_model.set(row.raw);
+            return say('This form could not accept the draft.');
+        }
+        finishDraft(true);
+    }
+    async function revealTool(button,draft) {
+        if(!connected() || received!==draft || isLocked(draft.tool)) return;
+        button.disabled=true;
+        document.querySelectorAll('#amr-office[open],#amr-bank[open],#amr-chat[open]').forEach(d=>d.close());
+        app().resumeById(draft.tool);
+        for(let i=0;i<40;i++) {
+            await new Promise(resolve=>setTimeout(resolve,100));
+            if(!connected() || received!==draft || !button.isConnected) return;
+            const panel=panelFor(draft.tool);
+            if(activeTool()?.id===draft.tool && panel?.getClientRects().length && panel.querySelector('[x-model],[x-model\\.number]')) break;
+        }
+        render();
+        if(activeTool()?.id!==draft.tool) say('Open the tool on this device, then return here.');
+    }
+    function reviewDraft(draft) {
+        const tool=catalog(draft.tool);
+        title('Resume '+tool.label);
+        if(isLocked(draft.tool)) info('Unlock this tool on this device to resume the exercise.');
+        else if(activeTool()?.id!==tool.id) {
+            info('This will switch tools. Save changes to your current exercise first. Review the new values before applying them.');
+            primary('Open and review '+draft.fields.length+' fields',b=>revealTool(b,draft),'arrow-right');
+        } else {
+            const fields=matches(panelFor(tool.id),draft.fields);
+            info(fields.length+' of '+draft.fields.length+' fields match this step. Only selected changes will replace your inputs. You’ll still run the result yourself.');
+            if(fields.length) {
+                const choose=reviewRows(fields,true);
+                primary('Apply selected changes',()=>applyDraft(draft,choose()),'check');
+            } else {
+                info('Open the matching step on this device, then come back here.');
+                button(body,'Check again',render);
+            }
+        }
+        button(body,'Dismiss draft',()=>finishDraft(false),'bridge-dismiss');
+    }
+    function showDraft() {
+        if(received) return reviewDraft(received);
+        const tool=activeTool();
+        title(tool?.label||'Resume on another screen');
+        const fields=tool && !isLocked(tool.id) ? controlsFor(panelFor(tool.id)) : [];
+        if(!fields.length) {
+            info('Open an editable tool step on either screen, then return here to send selected fields. The other device can review and apply them.');
+            info('Generated results, files, quiz progress and hidden fields stay on this screen.');
+            button(body,'Keep session open',()=>dialog.close());
+            return;
+        }
+        info('Only checked fields go to your linked device. Leave out private details. Results and files stay here.');
+        const choose=reviewRows(fields);
+        primary('Send selected fields',async b=>{
+            const data={id:random(12),tool:tool.id,fields:choose().map(({key,label,value})=>({key,label,value}))};
+            if(!data.fields.length) return say('Select at least one field.');
+            if(!validDraft(data) || text.encode(JSON.stringify(data)).length>30000)
+                return say('Choose fewer fields or shorten long answers.');
+            b.disabled=true;
+            say('Sending your draft for review…');
+            await transmit('draft',data);
+            b.disabled=false;
+        },'paper-plane');
+    }
+
+    // The photo, strokes and text live only in this view. Never send an
+    // image to the remote, chat, memory service or an OCR endpoint.
+    function showScanner() {
+        title('Work from a handwritten note');
+        info('Take or choose a photo, highlight key lines and type what matters. Your photo stays here. Closing or switching tabs clears this workspace.');
+        let current=0,source,strokes=[],active,turn=0,zoom=false,drawing=0;
+        const load=row();
+        const stage=make(body,'div','bridge-photo');
+        stage.hidden=true;
+        const canvas=make(stage,'canvas');
+        canvas.setAttribute('aria-label','Photo of your note. Enable highlight to mark key lines.');
+        const pen=canvas.getContext('2d');
+        function redraw() {
+            if(!source) return;
+            const h=source.height,w=source.width;
+            canvas.width=turn%2?h:w;
+            canvas.height=turn%2?w:h;
+            pen.save();
+            pen.translate(canvas.width/2,canvas.height/2);
+            pen.rotate(turn*Math.PI/2);
+            pen.translate(-w/2,-h/2);
+            pen.drawImage(source,0,0);
+            pen.globalAlpha=.44;pen.strokeStyle='#f4b400';
+            pen.lineCap=pen.lineJoin='round';
+            pen.lineWidth=Math.max(w,h)*.024;
+            for(const stroke of strokes) {
+                pen.beginPath();
+                for(const p of stroke) pen.lineTo(...p);
+                pen.stroke();
+            }
+            pen.restore();
+        }
+        function point(e) {
+            const box=canvas.getBoundingClientRect();
+            const x=(e.clientX-box.left)*canvas.width/box.width;
+            const y=(e.clientY-box.top)*canvas.height/box.height;
+            return [[x,y],[y,source.height-x],[source.width-x,source.height-y],[source.width-y,x]][turn];
+        }
+        canvas.addEventListener('pointerdown',e=>{
+            if(!source || !canvas.classList.contains('bridge-mark') || !e.isPrimary) return;
+            canvas.setPointerCapture(e.pointerId);
+            active=[point(e)];
+            if(strokes.length>=60) strokes.shift();
+            strokes.push(active);
+        });
+        canvas.addEventListener('pointermove',e=>{
+            if(!active || !canvas.hasPointerCapture(e.pointerId) || active.length>=400) return;
+            active.push(point(e));
+            if(!drawing) drawing=requestAnimationFrame(()=>{drawing=0;redraw();});
+        });
+        canvas.addEventListener('lostpointercapture',()=>{active=null;});
+        const options=row();
+        options.hidden=true;
+        button(options,'Rotate',()=>{turn=(turn+1)%4;redraw();},'','rotate-right');
+        button(options,'Zoom',b=>{
+            zoom=!zoom;
+            stage.classList.toggle('bridge-zoom',zoom);
+            b.setAttribute('aria-pressed',String(zoom));
+        }).setAttribute('aria-pressed','false');
+        button(options,'Highlight',b=>b.setAttribute('aria-pressed',String(canvas.classList.toggle('bridge-mark'))))
+            .setAttribute('aria-pressed','false');
+        button(options,'Undo',()=>{strokes.pop();redraw();});
+        function clearImage() {
+            cancelAnimationFrame(drawing);drawing=0;
+            source=null;strokes=[];active=null;turn=0;
+            canvas.width=canvas.height=0;
+            stage.hidden=options.hidden=true;
+        }
+        async function showFile(file) {
+            if(!file) return;
+            if(!/^image\/(jpe?g|png|webp|avif|heic|heif)$/i.test(file.type) || file.size>20*1024*1024)
+                return say('Choose a photo under 20 MB, such as a JPEG or PNG.');
+            const seq=++current;
+            const url=URL.createObjectURL(file);
+            try {
+                const image=new Image();
+                image.src=url;
+                await image.decode();
+                if(seq!==current) return;
+                if(!image.naturalWidth || !image.naturalHeight || image.naturalWidth*image.naturalHeight>65000000)
+                    throw Error('Image size');
+                const scale=Math.min(1,1600/Math.max(image.naturalWidth,image.naturalHeight));
+                clearImage();
+                source=document.createElement('canvas');
+                source.width=Math.max(1,Math.round(image.naturalWidth*scale));
+                source.height=Math.max(1,Math.round(image.naturalHeight*scale));
+                source.getContext('2d').drawImage(image,0,0,source.width,source.height);
+                stage.hidden=options.hidden=false;
+                redraw();say('Photo ready. Zoom to read, or highlight a line.');
+            } catch { if(seq===current) say('This photo could not be opened. Try a smaller JPEG or PNG.'); }
+            finally { URL.revokeObjectURL(url); }
+        }
+        function picker(camera) {
+            const input=make(load,'input');
+            input.type='file';input.hidden=true;
+            input.accept='image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif';
+            if(camera) input.setAttribute('capture','environment');
+            input.addEventListener('change',()=>{showFile(input.files[0]);input.value='';});
+            button(load,camera?'Take photo':'Choose photo',()=>input.click(),camera?'bridge-main':'',camera?'camera':'image');
+        }
+        picker(true);picker(false);
+        const field=make(body,'label','bridge-field','Your transcription');
+        const note=make(field,'textarea');
+        note.rows=4;note.maxLength=500;note.placeholder='What would you like to ask Amr?';
+        note.spellcheck=false;note.autocomplete='off';
+        note.setAttribute('autocorrect','off');
+        if(typeof window.TextDetector==='function') {
+            button(options,'Read text',async b=>{
+                if(note.value.trim()) return say('Clear or copy your transcription before reading text.');
+                const seq=current;
+                b.disabled=true;
+                try {
+                    const lines=await new window.TextDetector().detect(canvas);
+                    if(current!==seq || note.value.trim()) return;
+                    note.value=lines.map(l=>l.rawValue).join('\n').trim().slice(0,note.maxLength);
+                    say(note.value?'Review the detected text and correct any errors.':'No text found. Enter a transcription below.');
+                } catch { if(current===seq) say('Text recognition unavailable. Type a transcription below.'); }
+                finally { b.disabled=false; }
+            });
+        }
+        const actions=row();
+        button(actions,'Draft in chat',async b=>{
+            if(!note.value.trim()) { note.focus();return; }
+            const alreadyOpen=!!document.querySelector('#amr-chat[open]');
+            b.disabled=true;
+            await window.openAmr?.(returnTo);
+            b.disabled=false;
+            if(!note.isConnected || !dialog.open) return;
+            if(!document.querySelector('#amr-chat[open]')) return say('Chat is unavailable. Copy your text before closing.');
+            if(!window.dispatchEvent(new CustomEvent('amr-note-ready',{cancelable:true,detail:{text:note.value.trim()}}))) {
+                if(!alreadyOpen) document.querySelector('#amr-chat[open]')?.close();
+                return say('The chat draft is full. Copy your note or shorten it first.');
+            }
+            dialog.close();
+        },'bridge-main','comment');
+        button(actions,'Copy text',async()=>{
+            if(!note.value.trim()) { note.focus();return; }
+            try { await navigator.clipboard.writeText(note.value.trim()); if(note.isConnected) say('Text copied to your clipboard.'); }
+            catch { if(note.isConnected) { note.select();say('Use your device’s Copy command.'); } }
+        });
+        info('Review the message before sending. Only your transcription moves to chat.');
+        scanCleanup=()=>{current++;clearImage();note.value='';};
+    }
+
+    function showPair() {
+        const s=session;
+        if(invitation) {
+            if(!invitation.token || invitation.until<=Date.now()) {
+                title('Invalid or expired invitation');
+                info('Open a new QR code on the presenter’s screen and scan again.');
+                button(body,'Close',()=>dialog.close());
+                return;
+            }
+            title('Join the other screen?');
+            info('Only join a QR you scanned yourself. The presenter can receive your board controls and offer drafts for review. Your memory link is separate.');
+            primary('Join session',()=>connect(invitation),'link');
+            button(body,'Decline',()=>dialog.close());
+        } else if(!s) {
+            const draft=view==='draft';
+            title(draft?'Continue on another device':'Use your phone as a remote');
+            info(draft?'Send unfinished exercise fields in either direction. The other screen reviews each change.':'Present a bank review here. Your phone can change slides, vote and send drafts for review.');
+            const guide=make(body,'ol','bridge-guide');
+            for(const line of ['Show the QR on this screen.','Scan with your other device’s camera.','Check the same six digits appear on both screens.']) make(guide,'li','',line);
+            primary('Create private QR',()=>connect(),'qrcode');
+            info('Encrypted session for 25 minutes. Keep both pages open. No account or shared memory link required.');
+        } else if(s.phase==='opening') {
+            title('Connecting your screens');
+            info('Keep both pages open.');
+        } else if(s.phase==='waiting' && s.host) {
+            title('Scan with your other device');
+            info('Open its camera and follow the link. Keep your QR private. It expires in three minutes.');
+            preview=make(body,'canvas','bridge-qr');
+            preview.setAttribute('aria-label','Temporary QR code for your private session');
+        } else if(s.phase==='waiting') {
+            title('Waiting for your presenter');
+            info('Keep both devices online. Cancel and scan again if the original code has expired.');
+        } else if(s.phase==='compare') {
+            title('Compare these six digits');
+            make(body,'p','bridge-pin',s.keys.pin.slice(0,3)+' '+s.keys.pin.slice(3));
+            info(s.host?'Approve only if the same digits are on your other screen. This lets that device control the board review and offer drafts.':'Check the digits on the presenter’s screen and approve there. Cancel if they differ.');
+            if(s.host) primary('Digits match · connect',()=>{
+                if(s!==session || s.phase!=='compare') return;
+                s.phase='approved';render();heartbeat(s);
+            },'check');
+        } else {
+            title(s.phase==='ending'?'Ending session':'Waiting for your other screen');
+        }
+    }
+    function syncFooter() {
+        disconnect.hidden=!session;
+        disconnect.disabled=session?.phase==='ending';
+        disconnect.textContent=connected()?'End session':'Cancel';
+        draftNotice.hidden=!received || !!body.querySelector('.bridge-dismiss') || view==='scan';
+        nav.hidden=!!invitation || !!session && !connected();
+        foot.hidden=!session && !status.textContent;
+        heading.textContent=connected()?(session.host?'Presenter linked':'Remote linked'):
+            view==='scan'?'Amr’s notebook':'Amr on two screens';
+        const state=[connected(),!!received].join('-');
+        if(priorState!==state) {
+            priorState=state;
+            window.dispatchEvent(new Event('amr-bridge-change'));
+        }
+    }
+    function render() {
+        dispose();
+        say('');
+        for(const tab of nav.children) tab.setAttribute('aria-pressed',String(tab.dataset.view===view));
+        if(view==='scan') showScanner();
+        else if(!connected()) showPair();
+        else if(view==='draft') showDraft();
+        else showRemote();
+        body.scrollTop=0;
+        syncFooter();
+    }
+    function chooseView(next) {
+        if(view===next) return;
+        view=next;
+        render();
+    }
+    function sizeForKeyboard() {
+        const viewport=window.visualViewport;
+        if(!viewport || !dialog?.open) return;
+        const offset=Math.max(0,innerHeight-viewport.height-viewport.offsetTop);
+        dialog.style.setProperty('--bridge-height',viewport.height+'px');
+        dialog.style.setProperty('--bridge-bottom',offset+'px');
+        dialog.classList.toggle('bridge-compact',viewport.height<450);
+    }
+    function build() {
+        dialog=make(document.body,'dialog','amr-bridge');
+        dialog.id='amr-bridge';
+        dialog.setAttribute('aria-labelledby','amr-bridge-title');
+        const top=make(dialog,'header');
+        heading=make(top,'h2');
+        heading.id='amr-bridge-title';
+        button(top,'Close',()=>dialog.close(),'bridge-close','xmark').autofocus=true;
+        nav=make(dialog,'div','bridge-tabs');
+        for(const [id,label,icon] of [['remote','Remote','mobile-screen'],['draft','Drafts','paper-plane'],['scan','Notes','camera']]) {
+            button(nav,label,()=>chooseView(id),'',icon).dataset.view=id;
+        }
+        body=make(dialog,'div','bridge-body');
+        body.tabIndex=-1;
+        foot=make(dialog,'footer');
+        status=make(foot,'p','bridge-note');
+        status.setAttribute('role','status');
+        draftNotice=button(foot,'Review draft',()=>{view='draft';render();},'bridge-main');
+        disconnect=button(foot,'End session',()=>end());
+        window.visualViewport?.addEventListener('resize',sizeForKeyboard);
+        window.visualViewport?.addEventListener('scroll',sizeForKeyboard);
+        dialog.addEventListener('keydown',e=>e.stopPropagation());
+        dialog.addEventListener('close',()=>{
+            if(dialog.open) return;
+            if(travelActor && dialog.contains(travelActor)) stopTravel();
+            dispose();
+            clearTimeout(scanExpiry);invitation=null;
+            if(!connected()) end();
+            if(!document.querySelector('dialog[open]') && returnTo?.isConnected) returnTo.focus?.({preventScroll:true});
+            returnTo=null;
+        });
+    }
+    function open(trigger,mode='remote') {
+        if(!dialog) build();
+        if(dialog.open) {
+            if(!invitation && (!session || connected())) chooseView(mode);
+            return;
+        }
+        returnTo=trigger;
+        view=mode==='scan' || mode==='draft' ? mode : 'remote';
+        render();
+        dialog.showModal();
+        sizeForKeyboard();
+        if(received && view!=='draft') say('A draft is waiting in Drafts.');
+    }
+    function takeInvite() {
+        const captured=window.takeAmrBridgeInvite?.();
+        if(!captured || session || dialog?.open) return;
+        invitation=captured;
+        open(null);
+        scanExpiry=setTimeout(()=>{
+            if(invitation!==captured) return;
+            invitation.token='';
+            render();
+        },Math.max(0,captured.until-Date.now()));
+    }
+    window.AmrBridge=Object.freeze({open,get connected(){return connected();},get pending(){return !!received;}});
+    document.addEventListener('visibilitychange',()=>{if(document.hidden) pauseSlides();});
+    window.addEventListener('amr-bridge-scan',takeInvite);
+    if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',takeInvite,{once:true});
+    else takeInvite();
+    window.addEventListener('pagehide',()=>{
+        if(dialog?.open) {dialog.close();dispose();}
+        clearTimeout(scanExpiry);invitation=null;
+        if(session) drop(session);
+    });
+})();

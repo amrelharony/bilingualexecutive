@@ -1523,7 +1523,8 @@ _applyZoom() {
 
             // 1. VIP ACCESS CHECK
             const params = new URLSearchParams(window.location.search);
-            const previewAmr = (params.get('amr') === '1' || params.get('office') === '1') && !location.hash && params.get('welcome') !== '1'
+            const amrEntry = ['office','lab','bank','guide','amr'].find(key => params.get(key) === '1');
+            const previewAmr = !!amrEntry && !location.hash && params.get('welcome') !== '1'
                 && !['access', 'team_code', 'challenger'].some(key => params.has(key));
             const urlCode = params.get('access');
             let storedVip = false;
@@ -1568,11 +1569,13 @@ _applyZoom() {
                 if (previewAmr) requestAnimationFrame(() => {
                     const trigger=document.querySelector('#amr-page-companion:not([hidden]) .amr-page-figure') ||
                         document.querySelector('.app-options-toggle');
-                    if (params.get('office') === '1' && window.AmrOffice && !document.querySelector('dialog[open]')) {
+                    if (amrEntry !== 'amr' && !document.querySelector('dialog[open]')) {
                         const url=new URL(location.href);
-                        url.searchParams.delete('office');
+                        url.searchParams.delete(amrEntry);
                         history.replaceState(history.state,'',url);
-                        window.AmrOffice.open(trigger);
+                        if (amrEntry === 'bank') window.AmrBank?.open(trigger);
+                        else if (amrEntry === 'guide') window.AmrGuide?.open(trigger);
+                        else window.AmrOffice?.open(trigger,amrEntry === 'lab' ? 'lab' : undefined);
                     } else trigger?.focus({ preventScroll: true });
                 });
             });

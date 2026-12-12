@@ -316,7 +316,15 @@
         if (id==='mysteryshop') Object.assign(extra,{own:Number(m.own.clicks),rival:Number(m.rival.clicks),verdict:r.verdict});
         if (id==='roi') extra.payback=r.payback;
         if (id==='capex') extra.ratio=r.ratio;
-        if (id==='expgap') extra.critical=r.criticalCount;
+        if (id==='flow') Object.assign(extra,{work:r.totalWork,wait:r.totalWait});
+        if (id==='expgap') {
+            extra.critical=r.criticalCount;
+            extra.weights=r.analyzed.reduce((sum,t)=>sum+t.impactWeight,0);
+            extra.weightedGaps=r.analyzed.reduce((sum,t)=>sum+t.weightedGap,0);
+            const first=r.analyzed[0];
+            if (first) extra.first={score:first.score,benchmark:first.benchmark,weight:first.impactWeight,
+                gap:first.rawGap,weighted:first.weightedGap};
+        }
         if (id==='adr') extra.winner=r.name;
         let stage=null;
         if (id==='mysteryshop') stage={own:{clicks:extra.own},rival:{clicks:extra.rival},result:{ownScore:r.ownScore,rivalScore:r.rivalScore}};
@@ -361,7 +369,57 @@
         return before ? {id,before,fields,trial} : null;
     }
 
-    const api=Object.freeze({register,create,shellTools,tools:Object.freeze(Object.keys(plans))});
+    // Some calculators need named rows or selections before their first run.
+    // Populate only fresh, inert instances. No active Alpine data is consulted.
+    function sample(id) {
+        if (!Object.hasOwn(plans,id)) return null;
+        if (id==='assessment') {
+            const sections=[
+                ['Data Velocity','Accessibility Quality Ownership Architecture Trust'],
+                ['Agile Delivery','Funding Releases Architecture Compliance Vendors'],
+                ['Culture','Literacy Safety Decisions Silos Talent']
+            ];
+            return create(id,{assessmentData:sections.map(([title,names])=>({
+                title,questions:names.split(' ').map(text=>({text,score:3}))
+            }))});
+        }
+        if (id==='dumbpipe') return create(id,{dumbPipeCalc:{inputs:{commodity_share:60,aggregator_share:20,daily_logins:10,nps:30}}});
+        if (id==='talent') return create(id,{talentSkills:['Tech Fluency','Business Acumen','Data Literacy','Empathy / EQ','Change Tolerance']
+            .map(label=>({label,val:3}))});
+        if (id==='shadow') return create(id,{shadowAudit:{inventory:[{name:'Sample tool',integration:'silo',licenseCost:2000}]}});
+        if (!['roi','vendor','regsim','storyboard','jargonbuilder','three-r','flywheel','silodensity','shadowrisk',
+            'claylayer','readiness','cultural-debt','zombiescrum','featurefactory','bubblekit'].includes(id)) return create(id);
+        const m=instance(id);
+        if (!m) return null;
+        m.$nextTick=noop;
+        switch (id) {
+            case 'roi': m.inputs.name='Onboarding pilot';break;
+            case 'vendor': m.inputs.vendorName='Sample provider';break;
+            case 'regsim': m.selectedReg=m.regulations[0];break;
+            case 'storyboard': m.frames=m.starterFrames;break;
+            case 'jargonbuilder': m.terms=m.presets;break;
+            case 'three-r': m.roles=[{...m.roleArchetypes[0],headcount:10}];break;
+            case 'flywheel': m.links=[{strength:2,fromName:'A',toName:'B'},{strength:3,fromName:'B',toName:'A'}];break;
+            case 'silodensity':
+                m.departments=['Sales','Operations','Support'].map(name=>({name}));
+                m.rebuildPairs();
+                break;
+            case 'shadowrisk': m.newToolName='Sample tool';m.addTool();break;
+            case 'claylayer': m.inputs.layerName='Management';m.inputs.primaryObjection='Costs';m.addLayer();break;
+            case 'readiness': case 'cultural-debt':
+                for (const question of m.questions) m.answers[question.id]=3;
+                break;
+            case 'zombiescrum': case 'featurefactory': case 'bubblekit':
+                for (const row of m.ceremonies || m.axes || m.protections) {
+                    for (const question of row.questions || row.items) question.value='yes';
+                }
+                break;
+            default: return create(id);
+        }
+        return create(id,m);
+    }
+
+    const api=Object.freeze({register,create,sample,shellTools,tools:Object.freeze(Object.keys(plans))});
     if (typeof module==='object' && module.exports) module.exports=api;
     else window.AmrScenarioModels=api;
 })();
@@ -42287,7 +42345,8 @@ _applyZoom() {
 
             // 1. VIP ACCESS CHECK
             const params = new URLSearchParams(window.location.search);
-            const previewAmr = (params.get('amr') === '1' || params.get('office') === '1') && !location.hash && params.get('welcome') !== '1'
+            const amrEntry = ['office','lab','bank','guide','amr'].find(key => params.get(key) === '1');
+            const previewAmr = !!amrEntry && !location.hash && params.get('welcome') !== '1'
                 && !['access', 'team_code', 'challenger'].some(key => params.has(key));
             const urlCode = params.get('access');
             let storedVip = false;
@@ -42332,11 +42391,13 @@ _applyZoom() {
                 if (previewAmr) requestAnimationFrame(() => {
                     const trigger=document.querySelector('#amr-page-companion:not([hidden]) .amr-page-figure') ||
                         document.querySelector('.app-options-toggle');
-                    if (params.get('office') === '1' && window.AmrOffice && !document.querySelector('dialog[open]')) {
+                    if (amrEntry !== 'amr' && !document.querySelector('dialog[open]')) {
                         const url=new URL(location.href);
-                        url.searchParams.delete('office');
+                        url.searchParams.delete(amrEntry);
                         history.replaceState(history.state,'',url);
-                        window.AmrOffice.open(trigger);
+                        if (amrEntry === 'bank') window.AmrBank?.open(trigger);
+                        else if (amrEntry === 'guide') window.AmrGuide?.open(trigger);
+                        else window.AmrOffice?.open(trigger,amrEntry === 'lab' ? 'lab' : undefined);
                     } else trigger?.focus({ preventScroll: true });
                 });
             });

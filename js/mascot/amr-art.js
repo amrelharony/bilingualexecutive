@@ -205,6 +205,7 @@
 
     window.AmrActions?.install(register,frames,clips);
     window.AmrCharacter?.install(register,frames,clips);
+    window.AmrStudio?.install(register,frames,clips);
     const stillMode = () => reduced.matches || window.AmrLife?.mode === 'quiet';
     function load(url) {
         if (!images.has(url)) {
@@ -235,6 +236,7 @@
         else delete sprite.dataset.phase;
         window.AmrEffects?.draw(sprite, state?.clip, state?.index, pose, stillMode());
         window.AmrCharacter?.draw(sprite, cell, pose, state?.clip, state?.index, stillMode());
+        window.AmrStudio?.draw(sprite, cell, pose, stillMode());
     }
     function pause(state) {
         clearTimeout(state.timer);
@@ -249,6 +251,7 @@
         selections.delete(sprite);
         window.AmrEffects?.clear(sprite);
         window.AmrCharacter?.clear(sprite);
+        window.AmrStudio?.clear(sprite);
     }
     function advance(state) {
         const { clip, sprite, pose } = state;

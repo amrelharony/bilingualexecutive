@@ -39,7 +39,7 @@
         window.dispatchEvent(new CustomEvent('amr-life-play',{detail}));
         if (!detail.played) return false;
         playing = {pose,priority,until:now+duration};
-        if (mode === 'playful' && (pose === 'graduate' || pose === 'five-tools')) {
+        if (mode === 'playful' && ['graduate','graduate-ten','five-tools'].includes(pose)) {
             const earned = playing;
             setTimeout(() => {
                 if (playing === earned && lastAction <= now && mode === 'playful') offer('selfie',{duration:2300});
@@ -70,7 +70,10 @@
         if (sky === 'wind') options.push(time === 'morning' && !fasting ? 'catch-coffee' : 'catch-papers');
         if (sky === 'hot' && !fasting) options.push('hydrate');
         if (sky === 'hot' && window.AmrCharacter) options.push(fasting?'summer-jacket':'cool-lemonade');
-        if (sky === 'rain' || sky === 'drizzle') options.push('dry-umbrella');
+        if (sky === 'rain' || sky === 'drizzle') {
+            if(window.AmrOffice?.hasProp?.('umbrella')) options.push('make-umbrella');
+            options.push('dry-umbrella');
+        }
         if (sky === 'snow' || sky === 'cold') options.push('warm-hands');
         if (sky) options.push('encore-weather-' + sky);
         if (time) options.push('encore-time-' + time,...(periods[time] || []));

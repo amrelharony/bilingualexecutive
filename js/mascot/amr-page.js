@@ -71,7 +71,8 @@
         if (companion.hidden) return;
         // Keep the prop in hand. Tracking during a tool never swaps in a bare-handed body.
         const glance = gaze && !ambient.startsWith('tool-') && !important();
-        const pose = local || (glance && gaze) || ambient;
+        const tracking = window.AmrStudio && animated() && (glance || ambient==='idle');
+        const pose = local || (tracking ? 'living' : (glance && gaze) || ambient);
         sprite.toggleAttribute('data-resting', !local && !glance && !important() && ambient !== 'wave');
         window.AmrArt?.paint(sprite, pose, undefined, local || glance ? undefined : toolActivity, !local && !glance);
     }
@@ -333,7 +334,9 @@
             const t = clamp((now - start) / duration, 0, 1);
             const ease = t * (2 - t);
             glide.x = x + (endX - x) * ease;
-            glide.y = y + (endY - y) * ease;
+            // Apply a bounded ballistic arc without disturbing the landing point.
+            const arc = Math.min(36, duration*duration*.00032, Math.hypot(endX-x,endY-y)*.22);
+            glide.y = clamp(y + (endY - y) * ease - 4*arc*t*(1-t), b.yMin, b.yMax);
             place(glide.x, glide.y, b);
             if (t < 1) { glide.frame = requestAnimationFrame(step); return; }
             glide = null;
@@ -351,14 +354,15 @@
         ignoreClick = false;
         const box = companion.getBoundingClientRect();
         const pat = e.clientY < box.top + box.height * .31;
-        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: box.left, top: box.top, bounds: frameBounds(),
+        const poke = window.AmrStudio && animated() && e.clientY>box.top+box.height*.79;
+        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: box.left, top: box.top, bounds: frameBounds(), poke,
             lastX: e.clientX, lastY: e.clientY, lastAt: e.timeStamp, vx: 0, vy: 0, moved: false, held: false, pat };
         if (!isQuiet()) {
-            window.AmrArt?.warm?.(pat ? 'pat' : 'high-five');
+            window.AmrArt?.warm?.(poke ? 'poked' : pat ? 'pat' : 'high-five');
             holdTimer = setTimeout(() => {
                 if (drag && !drag.moved && !isQuiet()) {
                     drag.held = true;
-                    gesturePose(pat ? 'pat' : 'high-five-ready');
+                    gesturePose(poke ? 'poked' : pat ? 'pat' : 'high-five-ready');
                 }
             }, 500);
         }
@@ -395,7 +399,7 @@
     });
     figure.addEventListener('pointerup', e => {
         if (!drag || e.pointerId !== drag.id) return;
-        const { moved, held, pat, left, top, x, y, vx, vy } = drag;
+        const { moved, held, pat, poke, left, top, x, y, vx, vy } = drag;
         const active = e.timeStamp - drag.lastAt < 95;
         clearTimeout(holdTimer);
         drag = null; delete companion.dataset.dragging;
@@ -407,7 +411,7 @@
         } else if (held) {
             ignoreClick = true;
             if (!isQuiet()) {
-                const pose=pat?'pat':'high-five';
+                const pose=poke?'poked':pat?'pat':'high-five';
                 gesturePose(pose,900);
                 window.AmrAwareness?.played(pose);
             }
@@ -552,6 +556,7 @@
             inWorkspace = !app.showLanding && !app.viewer?.active && !app.imageViewer?.active && !app.vipTerminal?.active;
             const next = [app.viewMode, app.currentTab, app.currentGroup, app.activeChapterId].join('/');
             if (next !== route) {
+                const moving=route && route.split('/')[0]!==app.viewMode && inWorkspace;
                 clearTimeout(tapTimer);
                 if (drag) cancelDrag();
                 stopGlide(false);
@@ -565,6 +570,17 @@
                         : shell.querySelector('#app-content > [x-show="viewMode === \'' + CSS.escape(app.viewMode) + '\'"]');
                     if (activePanel) layoutObserver.observe(activePanel, {subtree:true, childList:true, attributes:true, attributeFilter:['hidden','style','open','class']});
                     schedulePosition();
+                    if (moving && window.AmrStudio && !userPosition && animated() && !app.activeChapterId && app.currentTab==='dashboard') {
+                        requestAnimationFrame(()=>{
+                            if (next!==route || !eligible() || busy() || companion.dataset.compact) return;
+                            const b=frameBounds(),r=figure.getBoundingClientRect();
+                            const offset=r.left>innerWidth/2?-30:30;
+                            const path={left:Math.min(r.left,r.left+offset),right:Math.max(r.right,r.right+offset),top:r.top,bottom:r.bottom};
+                            if (controlRects(b,r.width,r.height).concat(printedLines(b,innerWidth,r.height)).some(o=>overlap(o,path))) return;
+                            if (window.AmrLife?.offer(offset<0?'walk-across':'walk-left',{duration:590,priority:1}))
+                                visitMotion=companion.animate?.([{translate:offset+'px 0'},{translate:'0px 0'}],{duration:560,easing:'ease-out'});
+                        });
+                    }
                 });
             }
             refresh();

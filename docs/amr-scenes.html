@@ -7,6 +7,7 @@
   <title>Amr’s scene gallery · The Bilingual Executive</title>
   <link rel="stylesheet" href="assets/amr-life.css?v=life-1">
   <link rel="stylesheet" href="assets/amr-character.css?v=exec-5">
+  <link rel="stylesheet" href="assets/amr-studio.css?v=ten-1">
   <style>
     *{box-sizing:border-box}
     body{margin:0;background:#f5f1e6;color:#193c36;font:1rem/1.5 system-ui,sans-serif}
@@ -73,7 +74,8 @@
   <script src="js/mascot/amr-tool-choreography.js?v=life-1"></script>
   <script src="js/mascot/amr-effects.js?v=exec-5"></script>
   <script src="js/mascot/amr-character.js?v=exec-5"></script>
-  <script src="js/mascot/amr-art.js?v=exec-5"></script>
+  <script src="js/mascot/amr-studio.js?v=ten-1"></script>
+  <script src="js/mascot/amr-art.js?v=ten-1"></script>
   <script>
     const scene = document.getElementById('scene');
     const drawing = document.getElementById('drawing');
@@ -106,6 +108,7 @@
       collection.append(new Option(label,label));
       groups.set(label,ids);
     }
+    group('Amr 10',AmrStudio.ids);
     group('Highlights',['drop-pen','selfie','polish','fix-hair','catch-papers','straighten','catch-pointer','mirror','peek','where-were-you','little-book','present']);
     group('Tool reactions',AmrToolChoreography.tools.map(tool=>'tool-'+tool).sort((a,b)=>title(a).localeCompare(title(b))));
     group('Study & progress',['turn-page','highlight','retrieve-bookmark','bookmark','mark-quiz','note-saved','quiz-review','quiz-passed','first-chapter','chapter-done','five-tools','progress-chart','graduate','device-transfer','retrieve-folder']);

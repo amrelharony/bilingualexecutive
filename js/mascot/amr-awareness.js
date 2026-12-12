@@ -12,10 +12,10 @@
     const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',month:'2-digit',day:'2-digit',year:'numeric'}).format(new Date());
     const routines={
         dawn:['stretch','straighten','fix-hair','clock-in'],
-        morning:['clock-in','coffee-break','retrieve-folder','check-math','report-ready'],
-        midday:['late','lunch-break','polish','listen-close'],
-        afternoon:['tea','read-chart','mirror-talk','present','report-ready'],
-        sunset:['pack-report','pack-up','straighten','mirror-talk'],
+        morning:[window.AmrStudio?'arrive-work':'clock-in','coffee-break','retrieve-folder','check-math','report-ready'],
+        midday:['incoming-call','lunch-break','polish','listen-close'],
+        afternoon:['tea','read-chart','remote-present','present','report-ready'],
+        sunset:['pack-report','pack-up','head-home','mirror-talk'],
         evening:['pack-up','mirror','little-book','save-place','chess-match'],
         night:['little-book','save-place','spreadsheet-nap','sleepy']
     };
@@ -52,7 +52,12 @@
         const fresh=list.filter(id=>!recent.includes(id));
         return fresh[Math.floor(Math.random()*fresh.length)];
     };
-    function surprise(recent=[]) {return choose(extras,recent);}
+    function surprise(recent=[]) {
+        const bank=window.AmrBank?.state?.();
+        const familiar=window.AmrOffice?.collectionSize>=6 || bank?.level>=2;
+        const repertoire=familiar && life.mode==='playful' ? extras.concat(['inside-laptop','filing-day','make-chair','remote-present']) : extras;
+        return choose(repertoire,recent);
+    }
     function next(options,explore,recent) {
         if (explore) return mood!=='relaxed' && Math.random()<.55 ? phrase() : surprise(recent);
         const now=time();
@@ -60,7 +65,7 @@
             period=now;day=today();
             routine=day===initial.day && period===initial.period && Number.isInteger(initial.step)?initial.step:0;
         }
-        const special=options.filter(id=>!recent.includes(id) && /^(encore-holiday|iftar-|offer-dates|gift-envelope|summer-jacket|cool-lemonade|dry-umbrella|catch-|warm-hands)/.test(id));
+        const special=options.filter(id=>!recent.includes(id) && /^(encore-holiday|iftar-|offer-dates|gift-envelope|summer-jacket|cool-lemonade|make-umbrella|dry-umbrella|catch-|warm-hands)/.test(id));
         if (special.length) return special[0];
         const list=routines[now] || [];
         if (routine<list.length && !options.includes('iftar-clock')) return list[routine];
@@ -69,7 +74,7 @@
     function played(pose) {
         if (routines[period]?.[routine]===pose) {routine++;save();}
         if (['sleepy','spreadsheet-nap','doze'].includes(pose)) feel('sleepy',2);
-        if (['graduate','chapter-done','progress-chart','five-tools'].includes(pose)) feel('proud',3,38000);
+        if (['graduate','graduate-ten','climb-progress','chapter-done','progress-chart','five-tools'].includes(pose)) feel('proud',3,38000);
         if (['hint','reassure','quiz-review'].includes(pose)) feel('encouraging',3);
         if (extras.includes(pose)) feel('playful');
         window.AmrOffice?.discover(pose);
@@ -77,7 +82,18 @@
     window.AmrAwareness=Object.freeze({get mood(){return mood;},next,phrase,played,surprise,feel});
     const reactions={invalid:'encouraging',start:'curious',work:'focused',edit:'focused',calculating:'focused',
         improved:'impressed',same:'reflective',changed:'reflective',worse:'concerned'};
-    let previous, outcome;
+    const visited=new Set();
+    let previous, outcome, cabinet;
+    function resultGesture(receipt) {
+        if (!window.AmrStudio) return;
+        const record=window.AmrResultMemory?.get(receipt.tool,receipt.taskKey);
+        if (!record || record.savedAt!==receipt.savedAt) return;
+        const n=record.snapshot.metric?.value;
+        if (receipt.tool==='roi' && n>=500) return ['inspect-roi',life.mode==='playful' && window.AmrOffice?.collectionSize>=6 ?
+            'I brought a magnifier. Shall we check the upfront cost?' : 'Worth checking the year-one benefits and upfront costs.'];
+        if (receipt.tool==='legacy' && receipt.phase==='improved') return ['lighten-load','A lighter load. Which change helped most?'];
+        if (receipt.tool==='legacy' && (n>=70 || receipt.tone==='caution')) return ['debt-pack','Which dependency could you retire first?'];
+    }
     window.addEventListener('amr-pose-change',({detail:{pose,activity}})=>{
         if (previous==='tool-result' && outcome && !pose.startsWith('tool-')) outcome=null;
         previous=pose;
@@ -93,8 +109,10 @@
                 const receipt=outcome;
                 pending=setTimeout(()=>{
                     if (!allowed() || outcome!==receipt || window.AmrPose?.current.pose!=='tool-'+receipt.tool) return;
+                    const reaction=resultGesture(receipt);
+                    if (reaction) return life.offer(reaction[0],{caption:reaction[1],duration:3200,priority:2});
                     const comic=life.mode==='playful' && ({
-                        legacy:'technical-debt',excelfragility:'spreadsheet-nap',
+                        excelfragility:'spreadsheet-nap',
                         board:'mirror-talk',bionicbank:'miniature-bank',vsm:'shred-process',flow:'paper-storm',
                         resistneg:'chess-match',vendor:'chess-match',memo:'signed-copy'
                     })[receipt.tool];
@@ -103,7 +121,18 @@
             }
         } else if (pose==='thinking') feel('focused',2);
         else if (pose==='reading') feel('reflective',1);
-        else if (pose.startsWith('tool-')) feel('curious',1);
+        else if (pose.startsWith('tool-')) {
+            feel('curious',1);
+            if (visited.has(pose)) return;
+            visited.add(pose);
+            if (visited.size===6 && life.mode==='playful') {
+                clearTimeout(cabinet);
+                cabinet=setTimeout(()=>{
+                    if (allowed() && window.AmrPose?.current.pose===pose && !outcome)
+                        life.offer('filing-day',{duration:3000,caption:'Six tools already. Time for a bigger cabinet.'});
+                },3200);
+            }
+        }
     });
     function direction(el,handle=false) {
         const r=el.getBoundingClientRect(), a=actor.getBoundingClientRect();
@@ -123,7 +152,11 @@
         if (!el.closest?.('#app-content') || !allowed()) return;
         const lever=el.matches('input[type=range]');
         const option=el.matches('select,[role=listbox],[role=combobox]');
-        if (!lever && !option && event.type!=='invalid') return;
+        if (!lever && !option && event.type!=='invalid') {
+            if (event.type==='focusin' && !stage.busy() && el.matches('input,textarea,[contenteditable=true]') &&
+                !window.AmrPose?.current.pose.startsWith('tool-')) stage.indicate('follow-field',1400);
+            return;
+        }
         clearTimeout(fieldTimer);
         fieldTimer=setTimeout(()=>{
             if (!el.isConnected || !el.getClientRects().length || !allowed()) return;
@@ -138,7 +171,8 @@
     document.addEventListener('submit',e=>{
         if (e.target.closest('#app-content') && allowed()) life.offer('clip-ready',{priority:2,duration:1250});
     },true);
-    const chart='canvas,[role=img][aria-label],.chart-container,svg[data-chart]';
+    const progress='progress,[role=progressbar]';
+    const chart='canvas,[role=img][aria-label],.chart-container,svg[data-chart],'+progress;
     const blocks='.directory-card,.study-entry,.tool-card,.book-outline';
     function inspect(e) {
         if (!allowed() || Date.now()-lastPoint<7600 || stage.busy()) return;
@@ -150,9 +184,11 @@
         chartTimer=setTimeout(()=>{
             if (!allowed() || !target.isConnected || !(target.matches(':hover') || target.matches(':focus-within') || e.pointerType==='touch')) return;
             const moved=stage.visit(target,!graph);
-            if (graph) {
+            if (target.matches(progress)) {
+                setTimeout(()=>{if (allowed() && target.getClientRects().length) life.offer('climb-progress',{duration:2440,priority:2});},moved?410:0);
+            } else if (graph) {
                 setTimeout(()=>{
-                    if (target.getClientRects().length && allowed()) life.offer(direction(target),{duration:1700,priority:2});
+                    if (target.getClientRects().length && allowed()) life.offer(moved?'side-rest':direction(target),{duration:1700,priority:2});
                 },moved?410:0);
             } else if (!moved && !target.matches('.directory-card')) life.offer('side-rest',{priority:1,duration:1750});
             lastPoint=Date.now();

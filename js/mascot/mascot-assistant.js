@@ -36,15 +36,19 @@
       </header>
       <div class="mascot-chat">
         <div class="amr-chat-welcome">
-          <div><small>Amr 5.0</small><h3>What are you working on?</h3><p></p></div>
+          <div><small>Amr 10</small><h3>What are you working on?</h3><p></p></div>
           <button type="button" class="amr-chat-avatar" aria-label="Wave to Amr" title="Wave to Amr"><span aria-hidden="true">A</span></button>
         </div>
         <div class="amr-chat-thread" role="log" aria-label="Conversation with Amr" aria-live="polite" aria-relevant="additions"></div>
         <aside class="amr-chat-result" aria-label="Tool result" hidden><strong>Your latest result</strong><p></p><small hidden></small></aside>
         <div class="mascot-prompts"></div>
         <div class="amr-chat-shortcuts">
+          <button type="button" data-shortcut="guide"><i aria-hidden="true" class="fa-solid fa-route"></i>Guide me</button>
+          <button type="button" data-shortcut="bank"><i aria-hidden="true" class="fa-solid fa-landmark"></i>Run the bank</button>
           <button type="button" data-shortcut="coach"><i aria-hidden="true" class="fa-solid fa-compass"></i>Coach me</button>
           <button type="button" data-shortcut="whatif"><i aria-hidden="true" class="fa-solid fa-code-branch"></i>What if</button>
+          <button type="button" data-shortcut="decisions" hidden>Review decisions</button>
+          <button type="button" data-shortcut="remote" hidden>Phone remote</button>
         </div>
       </div>
       <section id="amr-chat-modes" aria-label="Conversation modes" hidden></section>
@@ -68,6 +72,16 @@
           </label>
           <span class="amr-chat-local" hidden>Local rehearsal</span>
         </div>
+        <section class="amr-talk" aria-label="Voice conversation" hidden>
+          <div class="amr-talk-intro">
+            <p>Speak a question and hear Amr reply. Your browser may process audio online. Sent questions use the same chat as typing.</p>
+            <label><input type="checkbox"> Hands-free · send final speech automatically and listen again after each reply</label>
+          </div>
+          <div class="amr-talk-row">
+            <button type="button" class="amr-talk-start">Start voice</button>
+            <button type="button" class="amr-talk-stop">Cancel</button>
+          </div>
+        </section>
         <p class="amr-voice-status" role="status"></p>
         <div class="amr-chat-field">
           <textarea class="mascot-input" rows="1" placeholder="Ask Amr a question…" aria-label="Question for Amr" maxlength="500" enterkeyhint="send"></textarea>
@@ -131,9 +145,19 @@
   let lastCoachQuestion = null;
   const modes = {
     ask: ['Ask', 'comments', 'Explore the book or a tool', 'Ask Amr…'],
+    guide: ['Guide me', 'route', 'Follow a tool step by step'],
+    bank: ['Run the bank', 'landmark', 'Lead Meridian Trust'],
+    voice: ['Voice chat', 'microphone', 'Speak and hear replies'],
     explain: ['Explain', 'lightbulb', 'Unpack a result or idea', 'Explain…'],
+    numbers: ['Show the math', 'calculator', 'Trace inputs and assumptions'],
     challenge: ['Challenge me', 'scale-balanced', 'Test an assumption', 'My idea is…'],
     coach: ['Coach me', 'compass', 'Choose a next step', 'My goal is…'],
+    teach: ['Teach Amr', 'chalkboard-user', 'Explain it in your own words'],
+    decisions: ['Decisions', 'book-open', 'Review your decision journal'],
+    remote: ['Phone remote', 'mobile-screen', 'Pair a presentation screen'],
+    draft: ['Move a draft', 'arrow-right-arrow-left', 'Continue on a second device'],
+    scan: ['Scan notes', 'camera', 'Bring a handwritten note'],
+    profile: ['Practice profile', 'chart-column', 'See skills and learning style'],
     boardroom: ['Boardroom', 'briefcase', 'Rehearse a proposal', 'Make your case…'],
     whatif: ['What if', 'code-branch', 'Try a different input', 'What would you change?'],
     progress: ['My progress', 'chart-line', 'Review saved results', 'My progress…'],
@@ -157,7 +181,17 @@
     panel.classList.toggle('amr-compact', viewport.height < 410);
   }
 
+  function updateShortcuts() {
+    shortcuts.querySelector('[data-shortcut="decisions"]').hidden=!window.AmrGuide?.reviewDue?.();
+    const remote=shortcuts.querySelector('[data-shortcut="remote"],[data-shortcut="draft"]');
+    remote.hidden=!(window.AmrBridge?.connected || window.AmrBridge?.pending);
+    remote.textContent=window.AmrBridge?.pending?'Review draft':'Phone remote';
+    remote.dataset.shortcut=window.AmrBridge?.pending?'draft':'remote';
+  }
+  window.addEventListener('amr-bridge-change',()=>{if(panel.open) updateShortcuts();});
+  window.addEventListener('amr-guide-change',()=>{if(panel.open) updateShortcuts();});
   function openPanel(invoker, requestedMode) {
+    updateShortcuts();
     if (panel.open) {
       if (requestedMode) chooseMode(requestedMode);
       return;
@@ -330,6 +364,7 @@
       if (outcome.comparison?.summary || outcome.repeated) ask(changeQuestion, changeQuestion, 'arrow-right-arrow-left');
       else ask('Explain this result', 'Explain this result', 'circle-info');
       ask(nextQuestion, nextQuestion, 'arrow-right');
+      if (!outcome.preview) action('Walk through my numbers', 'calculator', ()=>chooseMode('numbers'));
       return;
     }
     if (saved) ask(saved.persisted === false ? 'Show last result' : savedQuestion, savedQuestion, 'clock-rotate-left');
@@ -415,11 +450,29 @@
     modeControls();
   }
 
-  function chooseMode(id) {
+  function chooseMode(id, question='') {
     if (!Object.hasOwn(modes, id)) return;
     stopVoice();
     if (!finder.hidden) showFinder(false, false);
     if (!modeList.hidden) showModes(false, false);
+    if (id==='voice') {
+      if (mode!=='ask') chooseMode('ask');
+      talkBox.hidden=false;
+      intro.hidden=false;
+      handsFree.checked=false;
+      startTalk.disabled=!dictationAvailable || !playbackAvailable;
+      if(startTalk.disabled) voiceStatus.textContent='Voice chat needs both speech recognition and playback. Typing still works.';
+      (startTalk.disabled?endTalk:startTalk).focus({preventScroll:true});
+      return;
+    }
+    const destination=['guide','teach','profile','decisions','numbers'].includes(id)?'AmrGuide':
+      ['remote','scan','draft'].includes(id)?'AmrBridge':id==='bank'?'AmrBank':'';
+    if (destination) {
+      modeButton.focus({preventScroll:true});
+      if(window[destination]?.open) window[destination].open(modeButton,id,question);
+      else voiceStatus.textContent='This feature could not load. Please reconnect and retry.';
+      return;
+    }
     if (id === 'whatif') {
       modeButton.focus({preventScroll:true});
       if (window.AmrScenarios?.open) window.AmrScenarios.open(modeButton);
@@ -699,12 +752,24 @@
     const selectedMode = mode;
     refreshContext(mode === 'ask' && Boolean(resultIntent(question)));
     if (mode !== selectedMode) return;
+    const guide=mode==='ask' && window.AmrGuide?.intent(question);
+    if (guide) {
+      if(clearDraft) input.value='';
+      chooseMode(guide,question);
+      updateSend();
+      return;
+    }
     const answer = mode === 'ask' && resultAnswer(question);
     if (mode === 'ask' && !answer && (streaming || Date.now() - lastSubmit < 1500)) return;
     const submittedContext = context.key;
     beginConversation();
     showPrompts([]);
-    stopVoice();
+    stopVoice(true);
+    if (session) {
+      session.waiting=true;
+      startTalk.disabled=true;
+      startTalk.textContent='Waiting for reply';
+    }
     appendMessage('user', question, mode !== 'ask' || Boolean(context.tool));
     if (clearDraft) input.value = '';
     window.Alpine?.store('haptics')?.fire('tap');
@@ -727,7 +792,7 @@
       return;
     }
     if (question.toLowerCase() === 'dance') {
-      appendMessage('bot', 'Here’s my celebration dance!');
+      labelAnswer(appendMessage('bot', 'Here’s my celebration dance!'),'Amr');
       window.AmrPose?.react('cheer', 'Dancing with you.');
       updateScroll(true);
       updateSend();
@@ -786,6 +851,7 @@
         if (panel.open) playCue(620);
       }
     }, error => {
+      stopVoice();
       const follow = atEnd();
       reply.textContent = error?.message === 'rate_limited'
         ? 'The chat limit has been reached. Please try again later.'
@@ -802,7 +868,7 @@
   }
 
   input.addEventListener('input', () => {
-    if (recognition) stopVoice();
+    if (recognition || narration) stopVoice(true);
     voiceStatus.textContent = '';
     updateSend();
   });
@@ -819,8 +885,46 @@
   const policy = document.permissionsPolicy || document.featurePolicy;
   const dictationAvailable = Speech && policy?.allowsFeature?.('microphone') !== false;
   const playbackAvailable = window.speechSynthesis && window.SpeechSynthesisUtterance;
+  const talkBox=form.querySelector('.amr-talk'),intro=talkBox.querySelector('.amr-talk-intro');
+  const handsFree=intro.querySelector('input'),startTalk=talkBox.querySelector('.amr-talk-start'),endTalk=talkBox.querySelector('.amr-talk-stop');
+  let session,again;
+  function available() {
+    return panel.open && !document.hidden && !document.querySelector('dialog[open]:not(#amr-chat)') && !input.disabled;
+  }
+  function standby() {
+    startTalk.disabled=false;
+    startTalk.textContent=session?'Speak again':'Start voice';
+    endTalk.textContent=session?'End voice':'Cancel';
+  }
+  endTalk.onclick=()=>{stopVoice();modeButton.focus({preventScroll:true});};
+  startTalk.onclick=()=>{
+    if (recognition) return recognition.stop();
+    if (!available() || streaming) {voiceStatus.textContent='Finish the current reply first.';return;}
+    if (!session) session={auto:handsFree.checked && !input.value.trim(),waiting:false};
+    if (session.auto && input.value.trim()) session.auto=false;
+    intro.hidden=true;
+    listen();
+  };
+  new MutationObserver(()=>{if ((session || narration || recognition) && !available()) stopVoice();})
+    .observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
+  window.addEventListener('amr-note-ready',event=>{
+    const note=event.detail?.text?.trim();
+    if (!note || !panel.open) return event.preventDefault();
+    const draft=mode==='ask'?input.value:modeDrafts.get('ask')||'';
+    const value=[draft.trimEnd(),note].filter(Boolean).join('\n');
+    if (value.length>input.maxLength) return event.preventDefault();
+    chooseMode('ask');
+    document.getElementById('amr-office')?.close();
+    input.value=value;
+    updateSend();
+    voiceStatus.textContent='Note added. Review it before sending.';
+    requestAnimationFrame(()=>input.focus({preventScroll:true}));
+  });
   let narration = null;
-  function stopVoice() {
+  function stopVoice(keepSession=false) {
+    clearTimeout(again);
+    if (keepSession!==true) {session=null;talkBox.hidden=true;}
+    standby();
     const active = recognition;
     recognition = null;
     active?.abort();
@@ -836,10 +940,14 @@
   window.addEventListener('pagehide', stopVoice);
   voiceButton.hidden = !dictationAvailable;
   modeControls();
-  voiceButton.addEventListener('click', () => {
+  voiceButton.addEventListener('click', listen);
+  function listen() {
     if (recognition) { recognition.stop(); return; }
-    stopVoice();
+    stopVoice(!!session);
+    if (!available()) return stopVoice();
     const draft = input.value.trimEnd();
+    if (draft && session) session.auto=false;
+    let final=false;
     try {
       const mic = new Speech();
       recognition = mic;
@@ -848,30 +956,44 @@
       mic.onresult = event => {
         if (recognition !== mic) return;
         const words = Array.from(event.results, result => result[0].transcript).join(' ');
+        final=!!words.trim() && Array.from(event.results).every(result=>result.isFinal) && words.length<=input.maxLength;
         input.value = [draft, words].filter(Boolean).join(' ').slice(0, input.maxLength);
         updateSend();
       };
       mic.onend = mic.onerror = event => {
         if (recognition !== mic) return;
         recognition = null;
+        standby();
         voiceButton.setAttribute('aria-pressed', 'false');
-        voiceStatus.textContent = event.error ? 'Dictation unavailable. Check microphone access or type your question.' : '';
+        if(event.error) {
+          stopVoice();
+          voiceStatus.textContent='Dictation unavailable. Check microphone access or type your question.';
+          return;
+        }
+        if (session?.auto && final && !draft && available() && !streaming && Date.now()-lastSubmit>=1500) {
+          submitQuestion(input.value);
+          return;
+        }
+        voiceStatus.textContent = input.value.trim()?'Review and send when ready.':'';
       };
       mic.start();
       paintPortrait({pose:'listen-close'});
-      voiceStatus.textContent = 'Listening… Tap the mic to finish. Review before sending.';
+      voiceStatus.textContent = session?.auto?'Listening… Final speech sends automatically.':'Listening… Tap the mic to finish. Review before sending.';
+      if (session) startTalk.textContent='Finish speaking';
       voiceButton.setAttribute('aria-pressed', 'true');
     } catch (_) {
       recognition = null;
+      stopVoice();
       voiceStatus.textContent = 'Dictation unavailable. Type your question instead.';
     }
-  });
+  }
 
-  // One explicit tap reads one answer. Never start a microphone or voice on open, send or arrival.
-  function readAnswer(button, text) {
+  // Only an explicitly started session can read a reply or reopen the mic.
+  function readAnswer(button, text, conversation=null) {
     const same = narration?.button === button;
-    stopVoice();
+    stopVoice(!!conversation);
     if (same) return;
+    if (conversation) startTalk.textContent='Interrupt & speak';
     const utterance = new window.SpeechSynthesisUtterance(text);
     utterance.lang = 'en-US';
     const current = {
@@ -901,10 +1023,18 @@
         window.AmrCharacter?.speak(sprite, true, text.slice(event.charIndex).split(/\s+/)[0]);
       }
     };
-    utterance.onend = current.end;
+    utterance.onend = () => {
+      if (narration!==current) return;
+      current.end();standby();
+      if (!conversation?.auto || conversation!==session) return;
+      again=setTimeout(()=>{
+        if (session===conversation && !recognition && !narration && !input.value.trim() && available()) listen();
+      },Math.max(360,1550-(Date.now()-lastSubmit)));
+    };
     utterance.onerror = () => {
       if (narration !== current) return;
       current.end();
+      stopVoice();
       voiceStatus.textContent = 'This browser could not read the answer aloud.';
     };
     try { window.speechSynthesis.speak(utterance); } catch (_) { utterance.onerror(); }
@@ -926,6 +1056,10 @@
       listen.setAttribute('aria-pressed', 'false');
       listen.addEventListener('click', () => readAnswer(listen, copy));
       source.append(listen);
+      if (session?.waiting && available() && mode==='ask') {
+        session.waiting=false;
+        readAnswer(listen,copy,session);
+      }
     }
   }
 

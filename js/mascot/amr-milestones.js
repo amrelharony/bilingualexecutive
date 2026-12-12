@@ -163,7 +163,8 @@
             // to settle so its cleanup cannot discard the achievement.
             if (count > completed) alpine.nextTick(() => {
                 if (app.viewMode !== 'academy' || app.activeChapterId) return;
-                if (count === rows.length) offer('graduate', 4, 'You’ve completed every chapter!');
+                if (count === rows.length) offer(window.AmrStudio?'graduate-ten':'graduate', 4, 'You’ve completed every chapter!');
+                else if (window.AmrStudio && count % 2 === 0) offer('climb-progress', 3, count + ' of ' + rows.length + ' chapters complete.');
                 else if (count === 1) offer('first-chapter', 4, 'Your first chapter is complete.');
                 else offer('chapter-done', 3, count + ' of ' + rows.length + ' chapters complete.');
             });

@@ -22,8 +22,8 @@
   function loadMascot() {
     if (!pending) {
       for (const file of enhancements) loadScript(file).catch(error => console.warn('[Amr]', error));
-      pending = loadScript('book-chat.js?v=exec-5')
-        .then(() => loadScript('mascot-assistant.js?v=exec-5'))
+      pending = loadScript('book-chat.js?v=ten-1')
+        .then(() => loadScript('mascot-assistant.js?v=ten-1'))
         .catch(error => { pending = null; throw error; });
     }
     return pending;

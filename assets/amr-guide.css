@@ -1,0 +1,200 @@
+/* The guide uses the book theme and a separate native dialog. */
+dialog.amr-guide {
+    --ag-gap: clamp(.65rem, 3vw, 1rem);
+    --ag-height: 100dvh;
+    --ag-top: 0px;
+    color-scheme: dark;
+    width: min(100%, 35rem);
+    max-width: 100%;
+    height: min(90vh, 48rem);
+    height: min(92dvh, 48rem);
+    max-height: 100%;
+    margin: auto;
+    padding: 0;
+    color: var(--shell-ink);
+    background: var(--shell-bg);
+    border: 1px solid var(--shell-line);
+    border-radius: 1.25rem;
+    overflow: hidden;
+    box-shadow: 0 24px 80px #05192955;
+    font: 400 .945rem/1.46 system-ui,sans-serif;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+html[data-theme="light"] dialog.amr-guide { color-scheme: light; }
+.amr-guide, .amr-guide * { box-sizing: border-box; min-width: 0; transition: none; }
+.amr-guide [hidden] { display: none !important; }
+.amr-guide::backdrop { background: rgb(4 19 26 / .66); }
+#amr-guide[open] { display: grid; grid-template-rows: auto auto minmax(0,1fr); }
+#amr-guide.ag-typing {
+    top: var(--ag-top); bottom: auto; height: var(--ag-height);
+    margin-block: 0; border-radius: 0;
+}
+.amr-guide :is(h2,h3,p,ol) { margin: 0; }
+.amr-guide h2 { font: 600 clamp(1.16rem,5vw,1.5rem)/1.15 var(--edition-serif,serif); letter-spacing: -.024em; }
+.amr-guide h3 { font: 700 1.05rem/1.25 system-ui,sans-serif; }
+.amr-guide ol { padding-inline-start: 1.35rem; list-style: decimal; }
+.amr-guide li { margin: .42rem 0; }
+.amr-guide > header, .amr-guide .ag-row, .amr-guide .ag-lead {
+    display: flex; align-items: center; gap: .55rem;
+}
+.amr-guide > header { justify-content: space-between; padding: .6rem var(--ag-gap) .1rem; }
+.amr-guide .ag-row { flex-wrap: wrap; }
+.amr-guide .ag-row button { flex: 1 1 auto; }
+.amr-guide button {
+    min-height: 44px;
+    max-width: 100%;
+    border-radius: .82rem;
+    border: 1px solid transparent;
+    background: var(--shell-selected);
+    color: var(--shell-accent);
+    font: 650 .9rem/1.25 system-ui,sans-serif;
+    white-space: normal;
+    text-align: center;
+    cursor: pointer;
+    padding: .55rem .76rem;
+}
+.amr-guide button.ag-close { font-size: 1.5rem; line-height: 1; width: 44px; background: transparent; }
+.amr-guide button:disabled { opacity: .55; cursor: default; }
+.amr-guide :is(button,input,select,textarea):focus-visible { outline: 2px solid var(--shell-accent); outline-offset: 2px; }
+@media (hover:hover) { .amr-guide button:hover { border-color: var(--shell-accent); } }
+.amr-guide .ag-tabs {
+    display: grid;
+    grid-template-columns: .9fr 1.22fr .85fr 1.2fr .8fr;
+    padding: .45rem var(--ag-gap) .65rem;
+    border-bottom: 1px solid var(--shell-line);
+}
+.amr-guide .ag-tabs button {
+    padding: .35rem 0;
+    font-size: clamp(.745rem,3.45vw,.86rem);
+    background: transparent;
+    color: var(--shell-muted);
+}
+.amr-guide button.ag-main,.amr-guide .ag-tabs button[aria-pressed="true"] {
+    background: var(--shell-action); color: var(--shell-action-ink);
+}
+.amr-guide :is(.ag-content,.ag-stack,.ag-card,.ag-status,.ag-step-body) {
+    display: grid;
+    align-content: start;
+    gap: .7rem;
+    grid-template-columns: minmax(0,1fr);
+}
+.amr-guide :is(.ag-content,.ag-step-body) {
+    overflow: auto;
+    overscroll-behavior: contain;
+    outline: none;
+    padding: var(--ag-gap);
+    scroll-padding-block: var(--ag-gap);
+}
+.amr-guide .ag-status:empty { display: none; }
+.amr-guide .ag-status { color: var(--shell-accent); font-variant-numeric: tabular-nums; }
+.amr-guide .ag-stack,.amr-guide .ag-status { gap: .42rem; }
+.amr-guide .ag-card {
+    padding: var(--ag-gap);
+    border-radius: 1rem;
+    border: 1px solid var(--shell-line);
+    background: var(--shell-panel,var(--shell-bg));
+}
+.amr-guide .ag-eyebrow { color: var(--shell-accent); font-size: .75rem; font-weight: 700; letter-spacing: .035em; }
+.amr-guide .ag-note { font: 400 .845rem/1.46 system-ui,sans-serif; color: var(--shell-muted); }
+.amr-guide label { display: grid; gap: .35rem; font-size: .875rem; font-weight: 600; }
+.amr-guide label.ag-link { display: flex; gap: .6rem; align-items: center; min-height: 44px; cursor: pointer; }
+.amr-guide input[type=checkbox] { flex: 0 0 1.35rem; width: 1.35rem; height: 1.35rem; }
+.amr-guide :is(input:not([type=checkbox]),select,textarea) {
+    width: 100%; min-height: 44px; max-width: 100%;
+    background: var(--shell-bg);
+    color: var(--shell-ink);
+    border: 1px solid var(--shell-line);
+    border-radius: .7rem;
+    font: 400 1rem/1.35 system-ui,sans-serif;
+    padding: .6rem .68rem;
+    text-overflow: ellipsis;
+}
+.amr-guide textarea { resize: vertical; }
+.amr-guide :is(progress,input[type=checkbox]) { accent-color: var(--shell-accent); }
+.amr-guide progress { width: 100%; }
+.amr-guide progress::-webkit-progress-bar { background: var(--shell-selected); border-radius: 1rem; }
+.amr-guide progress::-webkit-progress-value { background: var(--shell-action); border-radius: 1rem; }
+.amr-guide .ag-amr { position: relative; flex: 0 0 4.7rem; aspect-ratio: 3/4; background-repeat: no-repeat; }
+.amr-guide .ag-journey { display: flex; gap: .23rem; }
+.amr-guide .ag-journey i {
+    flex: 1; height: .43rem; border-radius: .4rem; background: var(--shell-accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+    .amr-guide .ag-journey i { animation: ag-click .38s ease-out; }
+    @keyframes ag-click { from { transform: scaleX(.25); opacity: .4; } }
+}
+
+/* A transparent, inert overlay exposes the actual field behind the cutout.
+   Keep stop, back and takeover outside the scrollable text on small phones. */
+#amr-guide-tour {
+    inset: var(--ag-top) 0 auto;
+    margin: 0;
+    width: 100%;
+    height: 100vh;
+    height: var(--ag-height);
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+}
+#amr-guide-tour::backdrop { background: transparent; }
+#amr-guide-tour .ag-ring {
+    position: absolute;
+    border: 3px solid var(--shell-accent);
+    border-radius: .78rem;
+    box-shadow: 0 0 0 200vmax rgb(4 19 26 / .67), 0 0 0 1px #051923;
+}
+#amr-guide-tour .ag-ring:not(:empty) {
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    padding: .25rem; overflow: hidden; background: var(--shell-bg); color: var(--shell-ink);
+    font: 650 1rem/1.15 system-ui,sans-serif;
+}
+#amr-guide-tour .ag-tour-card {
+    position: absolute;
+    inset: auto 0 max(.5rem,env(safe-area-inset-bottom));
+    width: min(calc(100% - 1rem),30rem);
+    max-height: 45%;
+    margin: auto;
+    display: grid;
+    grid-template-rows: auto minmax(0,1fr) auto;
+    background: var(--shell-bg);
+    border: 1px solid var(--shell-line);
+    border-radius: 1.05rem;
+    box-shadow: 0 16px 50px #05192366;
+    overflow: hidden;
+}
+#amr-guide-tour .ag-tour-card.ag-top { top: max(.5rem,env(safe-area-inset-top)); bottom: auto; }
+#amr-guide-tour .ag-tour-card.ag-side {
+    inset: 0 max(.65rem,env(safe-area-inset-right)) 0 auto;
+    width: min(44%,25rem);
+    height: fit-content;
+    max-height: calc(100% - 1.3rem);
+}
+#amr-guide-tour .ag-tour-card.ag-left { left: max(.65rem,env(safe-area-inset-left)); right: auto; }
+#amr-guide-tour .ag-tour-lead {
+    display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+    padding: .65rem .45rem 0 var(--ag-gap);
+}
+#amr-guide-tour .ag-tour-lead .ag-stack { flex: 1; gap: .13rem; }
+#amr-guide-tour .ag-amr { flex-basis: 3.35rem; }
+#amr-guide-tour .ag-actions { display: grid; grid-template-columns: 1fr 1.42fr 1fr; gap: .34rem; padding: .63rem; }
+#amr-guide-tour .ag-actions button { padding: .45rem .15rem; }
+#amr-guide-tour .ag-step-body { padding-block: .65rem; }
+#amr-guide-tour h2 { font-size: 1.14rem; outline: none; }
+@media (max-width: 420px) {
+    #amr-guide { height: 100vh; height: 100dvh; border-radius: 0; padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom); }
+    .amr-guide .ag-amr { flex-basis: 3.6rem; }
+}
+@media (max-height: 550px) {
+    #amr-guide-tour .ag-tour-card { max-height: calc(100% - 1rem); }
+    #amr-guide-tour .ag-amr { display: none; }
+    #amr-guide-tour .ag-tour-card:not(.ag-side) { width: calc(100% - 1rem); }
+    #amr-guide-tour .ag-tour-lead { padding: 0 .4rem 0 .72rem; }
+    #amr-guide-tour .ag-tour-lead .ag-stack { display: flex; align-items: center; gap: .6rem; }
+    #amr-guide-tour .ag-eyebrow { flex: 0 0 auto; }
+    #amr-guide-tour .ag-step-body { padding: .15rem .72rem; font-size: .85rem; }
+    #amr-guide-tour .ag-actions { padding: .25rem; }
+    .amr-guide > header { padding-top: 0; }
+    .amr-guide .ag-tabs { padding-block: 0; }
+}

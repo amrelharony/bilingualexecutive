@@ -1,0 +1,240 @@
+/* Meridian Trust lives in its own native top-layer dialog. The middle region
+   scrolls independently so the calendar, sign-off button and tabs stay in reach. */
+body:has(#amr-bank[open]) {overflow:hidden}
+#amr-bank {
+    --ink:#103930; --muted:#49635a; --tint:#e3f1e8; --line:#d2ded4;
+    --paper:#f7f5ec; --teal:#086052; --gold:#ffda90; --warn:#983b1e;
+    color-scheme:light; color:var(--ink); background:var(--paper); overflow:hidden;
+    width:100%; height:100vh; height:100dvh; max-width:none; max-height:none;
+    position:fixed; inset:0; padding:0; margin:auto; border:0;
+    font:400 .95rem/1.45 system-ui,-apple-system,sans-serif;
+    text-align:left; letter-spacing:normal; overflow-wrap:anywhere;
+    box-shadow:0 1.25rem 6rem #001d2066; overscroll-behavior:contain;
+}
+#amr-bank::backdrop {background:rgba(3,28,30,.68);backdrop-filter:blur(4px)}
+#amr-bank[open] {display:flex;flex-direction:column}
+#amr-bank [hidden] {display:none!important}
+#amr-bank * {box-sizing:border-box;min-width:0}
+#amr-bank :is(h2,h3,p,small,strong) {color:inherit;margin:0;line-height:inherit}
+#amr-bank :is(h2,h3) {font:600 1.42rem/1.13 Georgia,serif;letter-spacing:-.022em}
+#amr-bank :is(h2,h3,p,small) + :is(p,small,strong,h3) {margin-top:.38rem}
+#amr-bank strong {font-weight:700}
+#amr-bank .mb-lead {font-size:1rem;line-height:1.48}
+#amr-bank .mb-eyebrow {color:var(--teal);font-size:.72rem;text-transform:uppercase;letter-spacing:.09em;font-weight:780}
+#amr-bank :is(.mb-note,small) {font-size:.82rem;color:var(--muted);line-height:1.42}
+#amr-bank .mb-good {color:#03654c}
+#amr-bank .mb-bad {color:var(--warn)}
+#amr-bank :is(button,select,input,summary) {
+    display:inline-flex;gap:.45rem;align-items:center;justify-content:center;
+    font:650 .9rem/1.23 system-ui,-apple-system,sans-serif; color:inherit; letter-spacing:0;
+    min-height:44px;padding:.55rem .86rem;max-width:100%;margin:0;
+    border:0;border-radius:.78rem;cursor:pointer;touch-action:manipulation;box-shadow:none;
+    text-transform:none;white-space:normal;background:transparent;transform:none;
+}
+#amr-bank button i {font-size:1em}
+#amr-bank :is(button,select,input,summary):focus-visible {outline:3px solid #cc780d;outline-offset:2px}
+#amr-bank button:active:not(:disabled) {translate:0 1px}
+#amr-bank button:disabled {opacity:.64;cursor:default}
+#amr-bank .mb-action {background:#fff;border:1px solid #a6beb3}
+#amr-bank .mb-text {padding-inline:.25rem;color:var(--teal);text-decoration:underline;text-underline-offset:.2em}
+#amr-bank .mb-text.mb-bad {color:var(--warn)}
+#amr-bank .mb-primary {background:var(--teal);color:#fff;flex-direction:row-reverse}
+#amr-bank .mb-primary.mb-warning {background:var(--warn)}
+#amr-bank .mb-header {
+    background:#103930;color:white;display:flex;justify-content:space-between;align-items:center;
+    flex:none;gap:.5rem;padding:max(.72rem,env(safe-area-inset-top)) .86rem .72rem;
+}
+#amr-bank .mb-header h2 {font-size:1.31rem}
+#amr-bank .mb-header p {font-size:.8rem;color:var(--gold);margin-top:.2rem;font-weight:570}
+#amr-bank .mb-tools {display:flex;gap:.4rem;align-items:center;flex:none}
+#amr-bank .mb-top {background:#ffffff13;color:white;border:1px solid #ffffff40;min-width:44px;padding:.56rem}
+#amr-bank .mb-status,#amr-bank .mb-alert {
+    padding:.5rem .9rem;background:#ffdf9a;color:#4e3312;font-size:.86rem;font-weight:600
+}
+#amr-bank .mb-alert {margin:0 0 .6rem;border-radius:.78rem}
+#amr-bank .mb-scroll {
+    flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;outline:none;
+    padding:.8rem .8rem 1.3rem;
+}
+#amr-bank .mb-bottom {
+    flex:none;background:#fff;padding-bottom:env(safe-area-inset-bottom,0);border-top:1px solid var(--line);
+    box-shadow:0 -3px 14px #002a2010;
+}
+#amr-bank .mb-cta,#amr-bank .mb-spread {display:flex;justify-content:space-between;align-items:center;gap:.6rem}
+#amr-bank .mb-cta {padding:.52rem .8rem}
+#amr-bank .mb-cta button {flex-shrink:0;max-width:66%}
+#amr-bank .mb-small {font-weight:640;color:var(--ink);font-size:.82rem;line-height:1.35}
+#amr-bank .mb-nav {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:.2rem .5rem .35rem;gap:.15rem;border-top:1px solid var(--line)}
+#amr-bank .mb-tab {padding:.4rem .12rem;color:var(--muted);font-size:.75rem;line-height:1.2;flex-direction:column;gap:.25rem}
+#amr-bank .mb-tab i {font-size:1rem}
+#amr-bank .mb-tab[aria-current] {background:var(--tint);color:#035445}
+#amr-bank :is(.mb-grid,.mb-main,.mb-side,.mb-deck) {display:grid;gap:.82rem;align-content:start;align-items:start}
+#amr-bank :is(.mb-section,.mb-details,.mb-coach,.mb-goal,.mb-certificate) {padding:.94rem;border-radius:1rem;background:white;border:1px solid var(--line)}
+#amr-bank .mb-section > :is(p,h3,.mb-field) + :is(.mb-eyebrow,.mb-field,.mb-plans,.mb-action,.mb-pair),
+#amr-bank :is(.mb-main,.mb-side) > .mb-section > :is(.mb-bars,.mb-plans,.mb-note) + :is(.mb-spread,.mb-details,.mb-action) {margin-top:.9rem}
+#amr-bank .mb-section > :last-child.mb-action {width:100%;margin-top:.75rem}
+#amr-bank .mb-hero {
+    position:relative;isolation:isolate;overflow:hidden;display:flex;flex-wrap:wrap;
+    flex-direction:row;align-content:flex-end;align-items:end;justify-content:space-between;gap:.72rem;
+    padding:1.1rem;color:#fff;border-radius:1.1rem;background-color:#103930;background-position:50% 43%;
+    background-size:cover;min-height:clamp(9.7rem,22dvh,14rem);
+}
+#amr-bank .mb-hq {background-image:url("meridian-hq.webp?v=ten-1")}
+#amr-bank .mb-room {background-image:url("meridian-board.webp?v=ten-1")}
+#amr-bank .mb-hero::before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#03261ff7,#052920b3 48%,#04281e05 95%)}
+#amr-bank .mb-hero-copy {flex:1 1 13em}
+#amr-bank .mb-hero .mb-eyebrow {color:var(--gold);text-shadow:0 1px 2px #000;letter-spacing:.08em}
+#amr-bank .mb-hero h3 {font-size:clamp(1.6rem,5.3vw,2.2rem);text-shadow:0 2px 8px #06211d}
+#amr-bank .mb-steps {display:flex;gap:5px;flex:0 0 100%}
+#amr-bank .mb-steps span {height:4px;flex:1;border-radius:9px;background:#ffffff57}
+#amr-bank .mb-steps .mb-current {background:var(--gold)}
+#amr-bank .mb-steps .mb-done {background:#86d6b6}
+#amr-bank .mb-plans {display:grid;gap:.62rem}
+#amr-bank .mb-plan {
+    background:#fff;border:1px solid #b7c9bf;text-align:left;padding:.73rem;display:block;width:100%;line-height:1.37;
+}
+#amr-bank .mb-plan[aria-pressed=true],#amr-bank .mb-action[aria-pressed=true],#amr-bank .mb-seat[aria-pressed=true] {
+    background:var(--tint);border-color:var(--teal);box-shadow:inset 0 0 0 1px var(--teal);
+}
+#amr-bank .mb-plan strong {font-size:.96rem}
+#amr-bank .mb-cost {padding:.2rem .42rem;border-radius:.43rem;background:var(--paper);color:#614828;flex:none;font-size:.8rem}
+#amr-bank .mb-plan[aria-pressed=true] .mb-cost {color:white;background:var(--teal)}
+#amr-bank .mb-explain {color:#3d5c51;font-weight:430;display:block;font-size:.87rem;margin-top:.24rem}
+#amr-bank .mb-details {padding:.12rem .82rem;background:#ffffffa8}
+#amr-bank summary {display:list-item;padding:.65rem 0;color:var(--teal)}
+#amr-bank .mb-details[open] {padding-bottom:.8rem}
+#amr-bank .mb-details p {font-size:.88rem}
+#amr-bank .mb-goal {border-color:#e7d3a9;background:#fffae9}
+#amr-bank .mb-goal .mb-eyebrow {color:#82520e}
+#amr-bank .mb-coach {display:flex;align-items:center;gap:.62rem;padding:.74rem .94rem .74rem .5rem;border-color:#c8ddcb;background:var(--tint)}
+#amr-bank .mb-amr {display:block;position:relative;aspect-ratio:3/4;flex:0 0 4.7rem;background-repeat:no-repeat}
+#amr-bank .mb-stats {
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem;
+    margin:.8rem 0;padding:.6rem 0;border-block:1px solid var(--line);
+}
+#amr-bank .mb-stats > div {display:flex;flex-direction:column;justify-content:space-between;text-align:center}
+#amr-bank .mb-stats small {font-size:.72rem}
+#amr-bank .mb-stats strong {display:block;margin-top:.24rem;font-size:1.18rem;color:var(--ink)}
+#amr-bank .mb-bars {display:grid;gap:.5rem;margin-block:.8rem}
+#amr-bank .mb-metric {
+    display:grid;grid-template-columns:6em 1fr 6.1em 2.2em;gap:.34rem;align-items:center;
+    font-size:.83rem;font-weight:600;font-variant-numeric:tabular-nums;
+}
+#amr-bank :is(.mb-change,.mb-range) {text-align:right;white-space:nowrap}
+#amr-bank .mb-change {font-weight:800}
+#amr-bank .mb-rail {height:.52rem;border-radius:1rem;background:#e1eae4;position:relative}
+#amr-bank .mb-rail i {height:100%;display:block;border-radius:1rem;background:#268277}
+#amr-bank .mb-rail i.mb-inverse {background:#bd6a35}
+#amr-bank .mb-rail b {width:2px;height:150%;top:-25%;position:absolute;background:#142e2a}
+#amr-bank .mb-field label {display:block;font-size:.88rem;font-weight:670}
+#amr-bank .mb-field select {width:100%;display:block;border:1px solid #9db4a8;background:#fff;color:var(--ink);font-size:1rem;white-space:nowrap;margin:.32rem 0 .5rem;text-overflow:ellipsis}
+#amr-bank .mb-field input[type=range] {display:block;width:100%;min-height:42px;padding:0;accent-color:var(--teal);touch-action:pan-y}
+#amr-bank .mb-check {background:var(--tint);padding:.68rem;border-radius:.6rem}
+#amr-bank .mb-contribution,#amr-bank .mb-rank {padding:.72rem 0;border-top:1px solid var(--line);margin-top:.62rem}
+#amr-bank .mb-contribution strong {display:block}
+#amr-bank .mb-contribution .mb-note {margin-top:.12rem}
+#amr-bank .mb-present {color:var(--ink);background:var(--gold);padding-inline:.65rem}
+#amr-bank .mb-seats {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;margin:.68rem 0 .85rem}
+#amr-bank .mb-seat {
+    flex-direction:column;gap:.15rem;padding:.45rem .12rem;border:1px solid var(--line);
+    font-size:.75rem;line-height:1.3;
+}
+#amr-bank .mb-face {
+    display:block;flex:none;background-image:url("meridian-people.webp?v=ten-1");background-size:300% 200%;
+    background-color:var(--ink);aspect-ratio:1;width:46px;border-radius:50%;box-shadow:0 0 0 2px white;
+}
+#amr-bank .mb-speaker {display:flex;gap:.7rem;align-items:flex-start}
+#amr-bank .mb-speaker .mb-face {width:clamp(3.7rem,14vw,5rem)}
+#amr-bank .mb-answer {padding:.72rem;background:var(--paper);border-radius:.7rem;font-size:.88rem;margin:.75rem 0 0}
+#amr-bank .mb-pair {display:flex;gap:.52rem}
+#amr-bank .mb-pair button {flex:1}
+#amr-bank .mb-deck {max-width:44rem;margin:auto;font-size:1.05em}
+#amr-bank .mb-deck .mb-hero {min-height:clamp(11rem,32dvh,20rem)}
+#amr-bank .mb-deck .mb-speaker {margin-top:1.35rem;font-size:1.12em}
+#amr-bank .mb-deck .mb-face {width:clamp(4.5rem,21vw,10rem)}
+#amr-bank .mb-deck .mb-spread {padding-block:.32rem}
+#amr-bank .mb-rank {display:flex;align-items:center;gap:.8rem;padding:.6rem .5rem}
+#amr-bank .mb-rank.mb-active {background:var(--tint);border-radius:.68rem;border-color:transparent}
+#amr-bank .mb-certificate {
+    background:radial-gradient(ellipse 80% 60% at 50% 12%,#fffef6,#fff4ce 75%,#fae6b9);
+    display:flex;flex-direction:column;align-items:center;text-align:center;
+    padding:1.45rem;outline:1px solid #b7934b;outline-offset:-8px;border:1px solid #c2a066;
+}
+#amr-bank .mb-certificate h3 {font-size:1.9rem}
+#amr-bank .mb-certificate .mb-amr {width:8.6rem;flex:none;margin-bottom:.54rem}
+@keyframes mb-speak {from{opacity:.45;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@keyframes mb-turn {0%{transform:rotate(-3deg)}55%{transform:rotate(2deg)}100%{transform:rotate(0)}}
+@keyframes mb-seal {0%{opacity:0;transform:scale(.89)}100%{opacity:1;transform:scale(1)}}
+@media (prefers-reduced-motion:no-preference) {
+    #amr-bank :is(.mb-speaker,.mb-answer) {animation:mb-speak .28s ease-out both}
+    #amr-bank .mb-answer {animation-delay:.22s}
+    #amr-bank .mb-speaker .mb-face {animation:mb-turn .54s ease-in-out 2;transform-origin:50% 88%}
+    #amr-bank .mb-certificate {animation:mb-seal .55s ease-out both}
+    [data-amr-mode=quiet] #amr-bank * {animation:none!important}
+}
+@media (hover:hover) {
+    #amr-bank :is(.mb-action,.mb-plan,.mb-seat,.mb-tab):hover:not(:disabled) {background:#ecf7ef;box-shadow:inset 0 0 0 1px var(--teal)}
+    #amr-bank .mb-primary:hover:not(:disabled) {filter:brightness(.92)}
+    #amr-bank .mb-top:hover {background:#ffffff26}
+}
+@media (max-width:719px) {
+    #amr-bank[data-view=bank] .mb-grid {position:relative}
+    #amr-bank[data-view=bank] .mb-hero-copy {padding-right:4.6rem}
+    #amr-bank[data-view=bank] .mb-hero h3 {font-size:clamp(1.44rem,6.5vw,1.84rem)}
+    #amr-bank[data-view=bank] .mb-hero .mb-eyebrow {font-size:.68rem}
+    #amr-bank[data-view=bank] .mb-coach {padding-left:.94rem}
+    #amr-bank[data-view=bank] .mb-amr {
+        position:absolute;z-index:1;right:.35rem;top:clamp(.8rem,3dvh,2rem);
+        width:clamp(5.1rem,23vw,6.4rem);filter:drop-shadow(0 2px 5px #07211f65);
+        pointer-events:none;
+    }
+}
+@media (max-width:365px) {
+    #amr-bank .mb-header h2 {font-size:1.14rem}
+    #amr-bank .mb-header p {font-size:.75rem}
+    #amr-bank .mb-header,#amr-bank .mb-scroll,#amr-bank .mb-cta {padding-inline:.58rem}
+    #amr-bank :is(.mb-section,.mb-goal) {padding:.75rem}
+    #amr-bank .mb-metric {font-size:.76rem}
+    #amr-bank .mb-stats small {font-size:.68rem}
+    #amr-bank .mb-primary {font-size:.85rem;padding-inline:.62rem}
+    #amr-bank .mb-small {font-size:.77rem}
+    #amr-bank .mb-tab {font-size:.7rem}
+}
+@media (min-width:720px) and (min-height:500px) {
+    #amr-bank {width:min(96vw,61rem);height:min(94dvh,56rem);border-radius:1.32rem}
+    #amr-bank .mb-header,#amr-bank .mb-scroll,#amr-bank .mb-cta {padding-inline:1.32rem}
+    #amr-bank .mb-header {padding-block:.92rem}
+    #amr-bank .mb-header h2 {font-size:1.58rem}
+    #amr-bank .mb-grid {grid-template-columns:1.12fr 1fr;gap:1rem}
+    #amr-bank .mb-scroll {padding-top:1.18rem}
+    #amr-bank .mb-section {padding:1rem}
+    #amr-bank .mb-nav {padding:.44rem 1.1rem}
+    #amr-bank .mb-tab {flex-direction:row;gap:.56rem;font-size:.9rem}
+    #amr-bank .mb-cta .mb-primary {min-width:12.4rem}
+    #amr-bank .mb-small {font-size:.92rem}
+    #amr-bank .mb-cta {padding-block:.7rem}
+    #amr-bank .mb-hero {min-height:clamp(11rem,22dvh,14rem)}
+    #amr-bank .mb-seat {font-size:.82rem}
+    #amr-bank .mb-seat .mb-face {width:54px}
+}
+@media (max-height:499px) {
+    #amr-bank[data-view=bank] .mb-amr {top:.4rem;width:4.65rem}
+    #amr-bank .mb-header {padding-block:.22rem}
+    #amr-bank .mb-header h2 {font-size:1.12rem}
+    #amr-bank .mb-header p {margin:0}
+    #amr-bank .mb-cta,#amr-bank .mb-nav {padding-block:.18rem}
+    #amr-bank .mb-tab {flex-direction:row;gap:.35rem;font-size:.78rem}
+    #amr-bank .mb-hero {min-height:8.5rem}
+    #amr-bank .mb-scroll {padding-block:.54rem}
+}
+@media (max-height:499px) and (min-width:580px) {
+    #amr-bank .mb-header,#amr-bank .mb-scroll,#amr-bank .mb-cta {
+        padding-inline:max(.85rem,env(safe-area-inset-left)) max(.85rem,env(safe-area-inset-right));
+    }
+    #amr-bank .mb-header > div:first-child {display:flex;align-items:center;gap:.75rem}
+    #amr-bank .mb-bottom {display:flex;align-items:center;justify-content:space-between;flex-direction:row-reverse}
+    #amr-bank .mb-nav {flex:1;border:0}
+    #amr-bank .mb-cta button {max-width:none}
+    #amr-bank .mb-small {display:none}
+    #amr-bank[data-view=deck] .mb-bottom > div:first-child {width:100%}
+}

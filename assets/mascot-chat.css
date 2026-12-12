@@ -217,6 +217,15 @@ html[data-theme="light"] .mascot-panel { color-scheme: light; }
 .amr-chat-audience option { color: var(--shell-ink); background: var(--shell-fill); }
 .amr-chat-local, .amr-voice-status { color: var(--shell-muted); font-size: .79rem; }
 .amr-voice-status:not(:empty) { margin: 0 5px 7px; }
+.amr-talk {width:100%;font-size:.82rem;line-height:1.4;color:var(--shell-ink);margin:2px 0 6px;max-height:min(32dvh,230px);overflow:auto}
+.amr-talk-intro label,.amr-talk-row {display:flex;align-items:center;gap:9px;min-height:44px}
+.amr-talk-intro input {flex:none;width:20px;height:20px;accent-color:var(--shell-action)}
+.amr-talk-row button {min-height:44px;border-radius:12px;font-size:.86rem;flex:1;background:var(--shell-selected);font-weight:650;color:var(--shell-ink)}
+.amr-talk-row .amr-talk-start {flex:1.5;background:var(--shell-action);color:var(--shell-action-ink)}
+.amr-talk-row button:disabled {opacity:.65}
+.amr-chat-shortcuts [data-shortcut=bank] {background:var(--shell-action);color:var(--shell-action-ink)}
+.amr-compact:has(.amr-talk:not([hidden])) .mascot-input-wrap {max-height:65dvh;overflow:auto;display:block}
+.amr-compact:has(.amr-talk:not([hidden])) .amr-chat-controls {display:none}
 .amr-chat-field {
     display: flex; align-items: flex-end; gap: 3px; padding: 3px; border: 1px solid var(--shell-line);
     background: var(--shell-bg); border-radius: 18px;

@@ -288,6 +288,27 @@
     function next(context, question = '') {
         return prepare(context,question,'coach').steps[0] || null;
     }
+    // Share the book's tool order, permissions and evidence checks with the
+    // interactive guide. Explicit questions can override the current panel.
+    function guidance(context = {}, question = '') {
+        const words = short(question,500).toLowerCase();
+        const topic = byWords(words);
+        const named = words && [...catalog().values()].filter(tool =>
+            tool.label.length >= 4 && words.includes(tool.label.toLowerCase()))
+            .sort((a,b) => b.label.length - a.label.length)[0]?.id;
+        const alias = /\b(mystery[ -]?shop|onboarding friction)\b/.test(words) ? 'mysteryshop' :
+            /\b(two.year|24.month) roi\b/.test(words) ? 'dt_tracker' : /\broi\b/.test(words) ? 'roi' :
+            /\b(flow efficiency|flow)\b/.test(words) ? 'flow' : /\b(experience gap|expgap)\b/.test(words) ? 'expgap' : '';
+        const conflict = /contradictions?|mixed signals|conflicting (results|assumptions)/.test(words)
+            ? pattern(recentByTool(localRecords())) : null;
+        const requested = named || alias || conflict?.evidence[0].snapshot.tool || (topic && topic !== trackByTool.get(context.tool) &&
+            topic.steps.find(([id]) => !needsAccess(id))?.[0]);
+        const ctx = requested && requested !== context.tool ? {tool:requested} : context;
+        const first = prepare(ctx,'','coach');
+        const id = first.selected || first.track.steps.find(([key]) => !needsAccess(key))?.[0] || 'mysteryshop';
+        const {track,steps,link,focus} = prepare({...ctx,tool:id},'','progress');
+        return {id,track,steps,link,focus,locked:needsAccess(id)};
+    }
     const translations = [
         [/\btechnical debt\b|\btech debt\b/,'Technical debt',
             'Earlier shortcuts can make the next change slower or more expensive.',
@@ -374,6 +395,14 @@
         const wantsCross = /pattern|contradic|across|root cause|conflict|mixed|connection/.test(ask);
         const wantsChange = /progress|trend|change|improv|previous|same|last time/.test(ask);
         const step = steps[0];
+        // Only react to deliberate practice in this chapter. A shorter
+        // requested answer always takes priority over extra coaching.
+        const level = window.AmrGuide?.practiceLevel?.(track.chapter);
+        if (!brief && mode === 'coach' && !focus?.preview && !review) {
+            if (level === 0) lines.push('Let’s practise one step. Name the person affected and one thing you could observe.');
+            if (level === 1) lines.push('You’ve practised the basics. What would the other team need to see before agreeing?');
+            if (level === 2) lines.push('Take the board’s perspective. Set a limit, choose an owner and give the decision a review date.');
+        }
         if (mode === 'progress') {
             lines.push(review, prefs.goal && 'Goal · ' + prefs.goal,
                 records.length ? records.length + ' saved ' + (records.length === 1 ? 'task' : 'tasks') + ' across ' +
@@ -405,7 +434,8 @@
         const first = selected && lenses[selected];
         const [business,technology,together] = first || [track.business, track.technology, track.together];
         if (mode === 'challenge') {
-            lines.push('What observation would reverse your decision? Check it against a second source.');
+            lines.push(level===2 ? 'What would make you stop the rollout, and who can make that call?' :
+                'What observation would reverse your decision? Check it against a second source.');
         }
         if (mode === 'explain' && focus?.snapshot.nextStep) {
             const guide = short(focus.snapshot.nextStep,350);
@@ -843,5 +873,7 @@
         fit();
         selectedTab().focus({preventScroll:true});
     }
-    window.AmrCoach = Object.freeze({answer,preferences,setPreferences,next,open,reviewDue});
+    const chapterFor = id => trackByTool.get(id)?.chapter;
+    const calendar = () => read().commitments.filter(item=>!item.done).sort((a,b)=>a.due.localeCompare(b.due));
+    window.AmrCoach = Object.freeze({answer,preferences,setPreferences,next,open,reviewDue,guidance,chapterFor,calendar});
 })();

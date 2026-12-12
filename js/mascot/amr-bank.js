@@ -1,0 +1,717 @@
+/* Meridian Trust, a local game inspired by Chapter 9. Only an explicit
+   confirmation changes the bank. Private receipts stay in the tool store. */
+(() => {
+    'use strict';
+    const M=window.AmrBankModel;
+    if (!M || window.AmrBank) return;
+    const key='amr-meridian-v1', store=window.safeStorage;
+    const tabs=[
+        ['bank','Bank','landmark'], ['lab','Plan','sliders'], ['board','Board','users'],
+        ['history','Results','chart-line'], ['career','Career','award']
+    ];
+    const seats=['Strategy','Economics','Engineering','Exposure','People','Experience'];
+    const nf=new Intl.NumberFormat('en-US');
+    const fmt=n=>nf.format(n);
+    const signed=n=>n===0?'0':(n>0?'+':'−')+fmt(Math.abs(n));
+    const names=M.names;
+    const pct=i=>i===0?'%':'';
+    const movement=(i,n)=>signed(n)+(i===0?' pp':'');
+    const improved=(i,n)=>n===0?'':(i<3?n>0:n<0)?'mb-good':'mb-bad';
+    const chips=(vector)=>vector.map((n,i)=>n?names[i]+' '+movement(i,n):'').filter(Boolean).join(' · ')||'No index change';
+    let state,dialog,invoker,content,footer,nav,stage,status,bar;
+    let view='bank',person=0,slide=0,from='board',override=false,confirmed=false;
+    let localOnly=false,recover=false,currentFile=null;
+    let debateTimer=0;
+    let votes={},peer={},study=null,archive=-1,alternative=0;
+    function summary() {
+        return {...M.career(state),points:{...Object.fromEntries(M.fields.map((f,i)=>[f,state.points[i]]))},
+            budget:state.budget,skills:state.skills.slice(),closedTurns:state.round};
+    }
+    function load() {
+        currentFile=store?.get(key)??null;
+        let value;
+        try { value=M.restore(JSON.parse(currentFile)); } catch { /* Preserve an unreadable save until the player resets it. */ }
+        recover=currentFile!==null && !value;
+        state=value||M.initial();
+        localOnly=!store;
+    }
+    load();
+    function resetBallot() {votes={};peer={};override=confirmed=false;person=0;}
+    function broadcast() {window.dispatchEvent(new CustomEvent('amr-bank-change',{detail:summary()}));}
+    function external() {
+        if (localOnly || (store?.get(key)??null)===currentFile) return false;
+        load();study=null;resetBallot();archive=-1;
+        if (dialog?.open) {show('bank');announce('This bank changed in another tab. Review the current plan.');}
+        broadcast();return true;
+    }
+    function save(next,event=false,force=false) {
+        if (external()) return false;
+        state=next;
+        if (!recover || force) {
+            const raw=JSON.stringify(next);
+            localOnly=!store?.set(key,raw);
+            if(!localOnly) {currentFile=raw;recover=false;}
+        }
+        if(event) broadcast();
+        return true;
+    }
+    window.addEventListener('storage',e=>{if(e.key===key || e.key===null) external();});
+    function receipts() {
+        const all=window.AmrResultMemory?.all()||[];
+        const catalog=window.AmrToolChoreography?.tools||[];
+        const app=window.Alpine?.$data(document.querySelector('.app-shell'));
+        const labels=new Map(Object.values(app?.tools||{}).flat().map(t=>[t.id,t.label]));
+        const seen=new Set();
+        return all.sort((a,b)=>b.savedAt-a.savedAt).flatMap(row=>{
+            const s=row.snapshot;
+            const chapter=window.AmrCoach?.chapterFor?.(s?.tool);
+            if(!s||row.preview||row.persisted===false||s.kind==='decision'||!catalog.includes(s.tool)||
+                !M.evidence[chapter]||seen.has(s.tool)) return [];
+            seen.add(s.tool);
+            return [{tool:s.tool,savedAt:row.savedAt,run:row.runId,chapter,caution:s.tone==='caution',
+                label:labels.get(s.tool)||s.tool}];
+        });
+    }
+    function clearStudy() {
+        if (!study) return;
+        study=null;resetBallot();
+        if(dialog?.open) {show('lab');announce('Saved results changed. Choose the study again to include it.');}
+    }
+    for(const event of ['amr-stored-results-change','amr-sync-scope-change']) window.addEventListener(event,clearStudy);
+    const make=(tag,root,cls,text)=>{
+        const el=document.createElement(tag);
+        if(cls) el.className=cls;
+        if(text!==undefined) el.textContent=text;
+        root.append(el);return el;
+    };
+    const p=(box,text,cls='')=>make('p',box,cls,text);
+    const small=(box,text)=>p(box,text,'mb-note');
+    const label=(box,text)=>p(box,text,'mb-eyebrow');
+    const title=(box,text)=>make('h3',box,'',text);
+    const section=(box,name)=>{
+        const part=make('div',box,'mb-section');
+        if(name) title(part,name);
+        return part;
+    };
+    const icon=(box,id)=>make('i',box,'fa-solid fa-'+id).setAttribute('aria-hidden','true');
+    function button(box,text,click,css='mb-action',glyph,id) {
+        const b=make('button',box,css);b.type='button';
+        if (id) b.dataset.key=id;
+        if (glyph) icon(b,glyph);
+        if (text) make('span',b,'',text);
+        b.addEventListener('click',()=>click(b));
+        return b;
+    }
+    function details(root,text) {
+        const el=make('details',root,'mb-details');
+        make('summary',el,'',text);
+        return el;
+    }
+    function announce(text) {status.hidden=!text;status.textContent=text||'';}
+    function action(text,callback,note,disabled=false,style='') {
+        const shell=make('div',footer,'mb-cta');
+        if (note) make('span',shell,'mb-small',note);
+        const b=button(shell,text,callback,'mb-primary '+style,'arrow-right','advance');
+        b.disabled=disabled;
+        return b;
+    }
+    function graphRow(box,i,current,next) {
+        const row=make('div',box,'mb-metric');
+        make('span',row,'mb-name',names[i]);
+        const rail=make('div',row,'mb-rail');
+        rail.setAttribute('aria-hidden','true');
+        make('i',rail,i>=3?'mb-inverse':'').style.width=next+'%';
+        make('b',rail).style.left=current+'%';
+        make('span',row,'mb-range',current+pct(i)+' → '+next+pct(i));
+        make('span',row,'mb-change '+improved(i,next-current),signed(next-current));
+    }
+    function graph(box,start,end) {
+        const block=make('div',box,'mb-bars');
+        start.forEach((_,i)=>graphRow(block,i,start[i],end[i]));
+        small(box,'Scores run from 0 to 100. Lower risk and debt are better. Completion changes in percentage points.');
+    }
+    function artist(box,pose) {
+        if(stage) window.AmrArt?.cancel(stage);
+        stage=make('span',box,'mb-amr');stage.setAttribute('aria-hidden','true');
+        window.AmrArt?.paint(stage,pose);
+    }
+    function coach(box,pose,text,who='Amr') {
+        const row=make('div',box,'mb-coach');
+        artist(row,pose);
+        const words=make('div',row);
+        label(words,who);p(words,text);
+    }
+    function hero(box,kind,kicker,heading) {
+        const area=make('div',box,'mb-hero mb-'+kind);
+        const copy=make('div',area,'mb-hero-copy');
+        label(copy,kicker);make('h3',copy,'',heading);
+        return area;
+    }
+    function columns() {
+        const outer=make('div',content,'mb-grid');
+        return [make('div',outer,'mb-main'),make('div',outer,'mb-side')];
+    }
+    function stats(box,cards) {
+        const row=make('div',box,'mb-stats');
+        cards.forEach(([name,value])=>{
+            const group=make('div',row);make('small',group,'',name);make('strong',group,'',value);
+        });
+    }
+    function objective(box,s) {
+        const {index}=M.story(s);
+        const topic=M.topics[index];
+        const goal=make('div',box,'mb-goal');
+        label(goal,topic?topic[0]+' · '+(s.skills[index]?'Earned':'Skill target'):'Quarter close');
+        p(goal,topic?topic[1]:'Get four votes for the next quarter. Earn all five skills and win a closing vote to graduate.');
+        if(topic && !s.skills[index]) small(goal,'You also need at least 4 of 6 votes.');
+    }
+    function steps(box,s) {
+        const group=make('div',box,'mb-steps'), n=s.round%6;
+        group.setAttribute('role','img');
+        group.setAttribute('aria-label','Decision '+(n+1)+' of 6');
+        for(let i=0;i<6;i++) make('span',group,i<n?'mb-done':i===n?'mb-current':'');
+    }
+    function change(values) {
+        if (!save({...state,...values})) return;
+        resetBallot();show(view,true);
+    }
+    function previewLine(d) {
+        return fmt(d.finances.accounts)+' completions ('+signed(d.finances.accounts-d.baseline.accounts)+')';
+    }
+    function forecast(box,s,d) {
+        box.replaceChildren();title(box,'15-day forecast');
+        stats(box,[['Completions',fmt(d.finances.accounts)],['Upkeep',d.finances.cost],['Net credits',signed(d.finances.net)]]);
+        graph(box,s.points,d.after);
+        const funds=make('div',box,'mb-spread');
+        make('span',funds,'','Project credits left');
+        make('strong',funds,d.affordable?'':'mb-bad',(s.budget-d.spend)+' of '+s.budget);
+        small(box,'The project budget renews every 90 days. Keep up to 2 unused credits for the next quarter.');
+    }
+    function bank() {
+        const s=state,current=M.story(s),d=M.preview(s,study);
+        const [main,side]=columns();
+        const art=hero(main,'hq','Chapter 9 · Bank simulation',current.title);
+        steps(art,s);
+        const body=section(main);
+        p(body,current.detail,'mb-lead');
+        label(body,'Choose a 15-day plan');
+        const pick=make('div',body,'mb-plans');
+        const order=[[0,1,2],[2,0,1],[1,2,0],[0,2,1],[1,0,2],[2,1,0]][current.index];
+        for(const i of order) {
+            const [name,description,cost]=current.choices[i];
+            const b=button(pick,'',()=>change({plan:i}),'mb-plan',null,'plan-'+i);
+            b.setAttribute('aria-pressed',String(i===s.plan));
+            const line=make('div',b,'mb-spread');
+            make('strong',line,'',name);
+            make('span',line,'mb-cost',cost+' cr');
+            make('span',b,'mb-explain',description);
+            if(cost>s.budget) {
+                make('span',b,'mb-bad','Over budget');
+                b.disabled=true;
+            }
+        }
+        const explanation=details(body,'How to play');
+        p(explanation,'Guide Meridian Trust through six 15-day decisions per quarter. Pick a plan, review its impact, then ask six board members to vote. Only your confirmation advances the clock.');
+        p(explanation,'Amr keeps this game and your draft choices in this browser. Each turn models a fresh group of applicants. The scores, budgets and votes are fictional.');
+        if(s.round) button(body,'See the last result',()=>show('history'),'mb-text','chart-line');
+        const acts=['miniature-bank','technical-debt','clip-ready','listen-close','report-ready','chess-match'];
+        const pose=s.plan===0?acts[current.index]:d.delta[3]>3?'ask-again':d.delta[4]>4?'paper-storm':'read-chart';
+        coach(side,pose,current.question,'Amr’s briefing');
+        objective(side,s);forecast(section(side),s,d);
+        if (s.round>0) {
+            const last=s.history.at(-1);
+            small(section(side),'Last turn · '+fmt(last.accounts)+' completions · '+signed(last.net)+' net credits.');
+        }
+        action(d.affordable?'Review plan':'Choose another',()=>show('lab'),d.affordable?previewLine(d):'Over budget',!d.affordable);
+    }
+    function select(box,id,name,choices,current,handler) {
+        const wrap=make('div',box,'mb-field');
+        const title=make('label',wrap,'',name);
+        title.htmlFor='mb-'+id;
+        const el=make('select',wrap);
+        el.id=title.htmlFor;el.dataset.key=id;
+        for(const [value,text,disabled] of choices) {
+            const o=make('option',el,'',text);o.value=value;o.disabled=!!disabled;
+        }
+        el.value=String(current);
+        el.addEventListener('change',()=>handler(el.value));
+        return el;
+    }
+    function explain(box,d,s) {
+        box.replaceChildren();
+        small(box,'Each line adds to the opening score. “pp” means percentage points.');
+        for(const [name,vector] of d.factors) if(vector.some(Number)) {
+            const row=make('div',box,'mb-contribution');
+            make('strong',row,'',name);small(row,chips(vector));
+        }
+        p(box,fmt(d.demand)+' applicants × '+d.after[0]+'% = '+fmt(d.finances.accounts)+' completed applications, rounded to whole accounts.');
+        p(box,'Earn 1 credit per 50 completions, rounded down. Upkeep costs 4 credits plus 1 for every 8 debt points, rounded up.');
+        p(box,d.finances.income+' income − '+d.finances.cost+' upkeep − '+d.spend+' project = '+signed(d.finances.net)+' net credits.');
+        p(box,'The budget limits project spending. Operating surplus or loss is tracked separately.');
+        p(box,'Each turn adds 2 debt. Above 49 debt, delivery loses 1 point per 15 excess points, rounded up. At 58 risk a backlog takes 4 completion, 2 delivery and 1 team point. Below 40 team health, delivery loses 3 and risk rises 2.');
+        small(box,'These are adjustable teaching assumptions for a fictional bank.');
+    }
+    function lab() {
+        const s=state,d=M.preview(s,study),level=M.career(s).level;
+        const [main,side]=columns();
+        const first=section(main);
+        label(first,'Draft · '+d.spend+' project credits');
+        title(first,d.selected[0]);
+        button(first,'Change plan',()=>show('bank'),'mb-text','arrow-left');
+        select(first,'guard','How will you deliver it?',M.safeguards.map(([name,,required],i)=>
+            [i,name+(required>level?' · '+M.ranks[required-1]:''),required>level]),s.guard,v=>change({guard:+v}));
+        small(first,d.guard[1]+(s.guard?' '+chips(d.guard[3])+'.':''));
+        objective(main,s);
+        const results=section(main,'Use a saved study');
+        const eligible=receipts();
+        const selected=eligible.findIndex(r=>r.tool===study?.tool&&r.savedAt===study?.savedAt);
+        if(eligible.length) {
+            select(results,'evidence','Optional evidence',[['','No study'],...eligible.map((r,i)=>[i,r.label+' · '+new Date(r.savedAt).toLocaleDateString()])],
+                selected<0?'':selected,v=>{
+                    study=v===''?null:eligible[+v];resetBallot();show(view,true);
+                });
+            if(study) p(results,'Extra check · '+M.evidence[study.chapter][0]+' · '+chips(M.evidenceEffect(study)),'mb-check');
+            small(results,'A caution result directs effort to risk. Other studies improve the focus area. Only the subject and caution flag enter your game history. The selection clears when you close.');
+        } else {
+            small(results,'Run a tool such as Mystery-Shop Test or Pilot ROI. Its latest saved result can guide an extra check here.');
+        }
+        const projection=section(side);
+        forecast(projection,s,d);
+        const scenario=section(side,'Simulation assumptions');
+        small(scenario,'Changes apply to future turns in this browser.');
+        const math=details(side,'How the forecast works');
+        const numbers=make('div',math);
+        explain(numbers,d,s);
+        for(const [k,name,min,max,step] of M.settings) {
+            const row=make('div',scenario,'mb-field');
+            const head=make('div',row,'mb-spread');
+            const field=make('label',head,'',name);
+            const number=make('strong',head,'',fmt(s.settings[k]));
+            const el=make('input',row);
+            Object.assign(el,{id:'mb-rate-'+k,type:'range',min,max,step,value:s.settings[k]});
+            field.htmlFor=el.id;
+            const tip={demand:'Volume affects applications and income.',adoption:'Scales only the plan’s positive completion gain.',pressure:'Each point lowers completion and team health by 1 and adds 1 risk.'};
+            small(row,tip[k]);
+            el.addEventListener('input',()=>{
+                const settings={...state.settings,[k]:el.valueAsNumber};
+                if(!save({...state,settings}))return;
+                resetBallot();
+                const outcome=M.preview(state,study);
+                number.textContent=fmt(el.valueAsNumber);
+                forecast(projection,state,outcome);explain(numbers,outcome,state);
+                footer.querySelector('.mb-small').textContent=previewLine(outcome);
+            });
+        }
+        button(scenario,'Restore defaults',()=>change({settings:{...M.defaults}}),'mb-text','rotate-left','defaults');
+        action('Meet the board',()=>show('board'),previewLine(d),!d.affordable);
+    }
+    const people=['Nadia','Karim','Lina','Omar','Salma','Youssef'];
+    function face(box,i) {
+        const el=make('span',box,'mb-face');
+        el.setAttribute('aria-hidden','true');
+        el.style.backgroundPosition=(i%3)*50+'% '+Math.floor(i/3)*100+'%';
+    }
+    function vote(i,value,device=false) {
+        person=i;
+        const role=M.roles[i];
+        if(value===undefined) {delete votes[role];delete peer[role];}
+        else {votes[role]=value;peer[role]=device;}
+        override=confirmed=false;
+        if(view==='deck') slide=i+2;
+        show(view,view!=='deck'&&!device);
+        const result=value===undefined?'back to simulated vote':(value?'yes':'no');
+        const msg=M.labels[i]+' · '+result;
+        announce((device?'Phone vote · ':'')+msg);
+        return msg;
+    }
+    function opinion(box,ballot,i) {
+        const v=ballot.votes[i];
+        const row=make('div',box,'mb-speaker');
+        face(row,i);
+        const words=make('div',row);
+        label(words,people[i]+' · '+seats[i]);
+        p(words,'“'+v.measure+' '+v.reason+'”');
+        small(words,'Recommendation · '+(v.yes?'Yes':'No'));
+        const other=ballot.votes.findIndex(w=>w.yes!==v.yes);
+        if(other!==-1) {
+            const reply=make('div',box,'mb-answer');
+            make('strong',reply,'',people[other]+' · '+M.labels[other]);
+            p(reply,'“'+ballot.votes[other].reason+'”');
+        }
+    }
+    function room(box,ballot) {
+        const group=make('div',box,'mb-seats');
+        for(const [i,v] of ballot.votes.entries()) {
+            const b=button(group,'',()=>{person=i;show('board',true);},'mb-seat',null,v.role);
+            b.setAttribute('aria-pressed',String(i===person));
+            face(b,i);
+            make('strong',b,'',M.labels[i]);
+            make('span',b,v.actual?'mb-good':'mb-bad',(v.live?(peer[v.role]?'Phone · ':'You · '):'')+(v.actual?'Yes':'No'));
+        }
+    }
+    const boardCount=ballot=>ballot.yes+' of 6 in favor';
+    function accept() {
+        if(!confirmed||view!=='board'||!dialog.open)return;
+        if(study&&!receipts().some(r=>study.tool===r.tool&&study.savedAt===r.savedAt&&study.run===r.run)) {
+            clearStudy();return;
+        }
+        const next=M.commit(state,study,votes,override);
+        if (!next||!save(next,true)) return;
+        resetBallot();study=null;archive=-1;
+        show('debrief');
+    }
+    function decision(box,d,ballot) {
+        const career=M.career(state);
+        const day=career.day+14;
+        const guidance=ballot.decision?'The board supports this plan.':'Fewer than four voted yes. An override earns no skill or graduation this turn.';
+        const final=section(box);
+        label(final,'Quarter '+career.quarter+' · Days '+career.day+'–'+day);
+        title(final,d.selected[0]);
+        p(final,guidance);
+        stats(final,[['Project cost',d.spend],['Net credits',signed(d.finances.net)],['Yes votes',ballot.yes+'/6']]);
+        graph(final,state.points,d.after);
+        p(final,'Confirm to record this result and advance 15 days. You can compare alternatives afterward. The decision is final.');
+        button(final,'Back to debate',()=>{confirmed=override=false;show('board');},'mb-action','arrow-left','back');
+        action(override?'Confirm override':'Confirm decision',accept,'Close day '+day,false,override?'mb-warning':'');
+    }
+    function board() {
+        const d=M.preview(state,study),ballot=M.tally(d,votes);
+        const [main,side]=columns();
+        if(confirmed) {
+            decision(main,d,ballot);objective(side,state);
+            coach(side,'confirm-step',boardAdvice(d,ballot));
+            return;
+        }
+        const top=hero(main,'room',boardCount(ballot)+' · 4 needed',d.selected[0]);
+        button(top,'Present',()=>startDeck(),'mb-present','display','present');
+        const body=section(main);
+        const cue=make('div',body,'mb-spread');
+        label(cue,'Pick a seat');
+        button(cue,'Play debate',()=>{from='board';slide=2;show('deck',false,true);},'mb-text','play','debate');
+        room(body,ballot);
+        opinion(body,ballot,person);
+        const v=ballot.votes[person];
+        const ballotBox=section(side);
+        title(ballotBox,'Vote as '+M.labels[person]);
+        small(ballotBox,'Your vote replaces this seat’s recommendation. The latest vote here or from a linked phone counts.');
+        const group=make('div',ballotBox,'mb-pair');
+        for (const yes of [true,false]) {
+            const b=button(group,yes?'Yes':'No',()=>vote(person,yes),'mb-action',yes?'check':'xmark','vote-'+yes);
+            b.setAttribute('aria-pressed',String(v.live&&v.actual===yes));
+        }
+        if(v.live) button(ballotBox,'Restore simulated vote',()=>vote(person,undefined),'mb-text','rotate-left','restore-vote');
+        coach(side,!ballot.decision?'ask-again':v.live?'listen-close':'mirror-talk',boardAdvice(d,ballot),'Amr’s advice');
+        const score=section(side);
+        forecast(score,state,d);
+        button(score,'Revise the plan',()=>show('lab'),'mb-action','arrow-left','revise');
+        if(!d.affordable) action('Choose a plan',()=>show('bank'),'Over budget');
+        else if(ballot.decision) action('Review decision',()=>{confirmed=true;show('board');},boardCount(ballot));
+        else {
+            button(score,'Override the vote',()=>{override=confirmed=true;show('board');},'mb-text mb-bad','triangle-exclamation','override');
+            action('Revise the plan',()=>show('lab'),boardCount(ballot));
+        }
+    }
+    function boardAdvice(d,ballot) {
+        if(!d.affordable)return 'Reduce project spending before sending this proposal to the board.';
+        if(!ballot.decision)return 'Look for the measure behind a no vote. Change the delivery approach or choose another plan before you commit.';
+        if(d.index<5 && !d.skill&&!state.skills[d.index])return 'You have support. To earn '+M.topics[d.index][0]+', revisit this target first. '+M.topics[d.index][1];
+        const incidents=M.incident({points:d.after});
+        if(incidents.length)return incidents[0][0]+' will affect the next turn. Review the trade-off in the forecast.';
+        if(d.finances.net<0)return 'We would spend more than we earn. Check whether the improvement is worth '+Math.abs(d.finances.net)+' net credits.';
+        return 'This plan has support. Check the cost and what customers gain before you sign.';
+    }
+    const totalSlides=9;
+    function pauseDebate() {
+        clearTimeout(debateTimer);debateTimer=0;
+    }
+    document.addEventListener('visibilitychange',()=>{
+        if(document.hidden&&debateTimer) show('deck',true);
+    });
+    function startDeck() {
+        if(view!=='deck') from=view;
+        slide=0;confirmed=override=false;
+        show('deck');
+    }
+    function deck(playing) {
+        const d=M.preview(state,study),ballot=M.tally(d,votes),current=M.story(state);
+        const box=make('div',content,'mb-deck');
+        const top=make('div',box,'mb-spread');
+        label(top,'Review · '+(slide+1)+' of '+totalSlides);
+        button(top,'Exit review',()=>show(from),'mb-text','arrow-left','exit-deck');
+        if(!slide) {
+            hero(box,'room','Board proposal',d.selected[0]);
+            const body=section(box);
+            p(body,current.detail,'mb-lead');
+            coach(box,'remote-present',d.selected[1]+' '+d.guard[1],'Amr’s proposal');
+        } else if(slide===1) {
+            forecast(section(box),state,d);
+            objective(box,state);
+        } else if(slide<8) {
+            const i=slide-2,v=ballot.votes[i];
+            const card=section(box);
+            title(card,M.labels[i]+' · '+(v.live?(peer[v.role]?'Phone':'Local')+' vote':'Simulation')+' · '+(v.actual?'Yes':'No'));
+            opinion(card,ballot,i);
+            const playback=make('div',card,'mb-spread');
+            button(playback,playing?'Pause debate':'Play debate',()=>show('deck',true,!playing),
+                'mb-text',playing?'pause':'play','play-debate');
+            small(playback,'Seat '+(i+1)+' of 6');
+            if(playing) {
+                card.setAttribute('aria-live','polite');
+                debateTimer=setTimeout(()=>{
+                    if(!dialog.open || view!=='deck')return;
+                    slide+=1;show('deck',false,slide<8);
+                },7500);
+            }
+            small(card,'This screen is a review. A linked phone can vote from any seat.');
+        } else {
+            hero(box,'room',d.selected[0],boardCount(ballot));
+            const summary=section(box,'Tally');
+            for(const [i,v] of ballot.votes.entries()) {
+                const line=make('div',summary,'mb-spread');
+                make('span',line,'',people[i]+' · '+M.labels[i]);
+                make('strong',line,v.actual?'mb-good':'mb-bad',v.actual?'Yes':'No');
+            }
+            small(summary,'Only the host can confirm a decision in the boardroom.');
+        }
+        const row=make('div',footer,'mb-cta');
+        button(row,'Previous',()=>present('previous'),'mb-action','arrow-left','previous').disabled=slide===0;
+        button(row,slide===8?'Boardroom':'Next',()=>slide===8?show('board'):present('next'),'mb-primary','arrow-right','advance');
+    }
+    // The paired phone receives short public labels only. It cannot access
+    // receipts, change spending or finalize/override a decision.
+    function present(action) {
+        const match=/^vote-(ceo|cfo|cto|cro|chro|customer)-(yes|no)$/.exec(action);
+        if(match) {
+            if(!dialog?.open || !['board','deck'].includes(view))return 'Open the board or review first';
+            return vote(M.roles.indexOf(match[1]),match[2]==='yes',true);
+        }
+        if(action==='close') {
+            if(dialog?.open && view==='deck') show(from);
+            return 'Review closed';
+        }
+        if(!['open','next','previous','play'].includes(action))return 'Control unavailable';
+        if(!dialog?.open) open(null,'deck');
+        else if(view!=='deck'||action==='open')startDeck();
+        else {
+            slide=Math.max(0,Math.min(totalSlides-1,slide+(action==='previous'?-1:1)));
+            show('deck');
+        }
+        return (slide+1)+' / '+totalSlides+' · '+(['Proposal','Forecast',...M.labels,'Tally'][slide]);
+    }
+    function stamp(r) {
+        return 'Q'+(Math.floor(r.round/6)+1)+' · Day '+(r.round%6+1)*15;
+    }
+    function review(box,r) {
+        const s={...r,points:r.before},d=M.preview(s,r.study);
+        const answer=section(box);
+        label(answer,stamp(r)+' · '+(r.ballot.filter(Boolean).length>=4?'Approved':'Override'));
+        title(answer,d.selected[0]);
+        small(answer,d.guard[0]+(r.study?' · '+M.evidence[r.study.chapter][0]+(r.study.caution?' (caution)':''):''));
+        stats(answer,[['Completions',fmt(r.accounts)],['Net credits',signed(r.net)],['Yes votes',r.ballot.filter(Boolean).length+'/6']]);
+        graph(answer,r.before,r.after);
+        const result=details(answer,'Review votes & calculations');
+        for(const [i,val] of r.ballot.entries()) {
+            const line=make('div',result,'mb-spread');
+            make('span',line,'',M.labels[i]+(r.live[i]?' · Player':''));
+            make('strong',line,val?'mb-good':'mb-bad',val?'Yes':'No');
+        }
+        explain(make('div',result),d,s);
+    }
+    function closeReport(box,r) {
+        const history=state.history.filter(t=>t.round<=r.round&&r.round-t.round<6);
+        const top=section(box,'Quarter '+(Math.floor(r.round/6)+1)+' closed');
+        p(top,'Net credits for the quarter · '+signed(r.quarterNet));
+        if(history.length<6)return;
+        const completed=history.reduce((n,t)=>n+t.accounts,0);
+        const potential=history.reduce((n,t)=>n+t.settings.demand,0);
+        const approved=history.filter(t=>t.ballot.filter(Boolean).length>=4).length;
+        stats(top,[['Completed',fmt(completed)],['Of attempts',fmt(potential)],['Approvals',approved+'/6']]);
+        graph(top,history[0].before,r.after);
+    }
+    function reflection(r) {
+        const d=M.preview({...r,points:r.before},r.study);
+        const difference=r.accounts-d.baseline.accounts;
+        let text=difference?'At this volume '+Math.abs(difference)+' '+(difference>0?'more':'fewer')+' applicants got through. ':'Completion held steady. ';
+        const impacts=M.incident({points:r.after});
+        if(impacts.length) text+=impacts[0][0]+' affects the next turn. '+chips(impacts[0][1])+'.';
+        else if(d.delta[3]>0) text+='Exposure rose '+d.delta[3]+'. Look for a safeguard next turn.';
+        else if(d.finances.cost<d.baseline.cost)text+='Lower debt also saved '+(d.baseline.cost-d.finances.cost)+' in upkeep.';
+        else if(r.net<0)text+='This turn still cost '+Math.abs(r.net)+' more credits than we earned.';
+        else text+='Can the team hold that outcome through the next change?';
+        return text;
+    }
+    function diploma(box) {
+        const card=make('div',box,'mb-certificate');
+        artist(card,'graduate-ten');
+        label(card,'Meridian Trust · Graduation');
+        title(card,'Bilingual Executive');
+        p(card,'All five skills demonstrated and a closing vote won.');
+        small(card,'Level 6 · Simulation achievement');
+    }
+    function debrief() {
+        const r=state.history.at(-1),career=M.career(state);
+        const [main,side]=columns();
+        const quarterEnd=state.round%6===0;
+        if(quarterEnd&&state.graduated)diploma(main);
+        else coach(main,r.skill?'trophy-selfie':'read-chart',reflection(r),'Amr’s debrief');
+        if(r.skill) {
+            const award=section(main);
+            label(award,'Skill earned · '+M.topics[r.round%6][0]);
+            title(award,career.rank);
+            if(career.level<5||!state.skills.every(Boolean))p(award,'New approach · '+M.safeguards[career.level][0]);
+        } else if(!quarterEnd&&!state.skills[r.round%6]) {
+            const missed=section(main);
+            label(missed,'Try next quarter · '+M.topics[r.round%6][0]);
+            p(missed,r.ballot.filter(Boolean).length<4?'An override does not earn a skill. Win at least four votes.':M.topics[r.round%6][1]);
+        }
+        if(quarterEnd) {
+            closeReport(main,r);
+            small(section(main),'The next budget starts at '+state.budget+' credits. All five scores carry forward.');
+        }
+        review(side,r);
+        button(side,'Try another outcome',()=>show('history'),'mb-action','arrows-rotate');
+        button(side,'Visit career',()=>show('career'),'mb-text','award');
+        action(quarterEnd?'Start quarter '+career.quarter:'Next decision',()=>show('bank'),'Day '+career.day+' · '+career.rank);
+    }
+    function history() {
+        if(!state.history.length) {
+            const box=make('div',content,'mb-deck');
+            hero(box,'hq','Results','Your first 15 days');
+            coach(box,'report-ready','Confirm a plan at the board to see what changed. Then you can test alternatives here without altering the bank.');
+            action('Pick a plan',()=>show('bank'),'Day 1');return;
+        }
+        if(archive<0) {
+            archive=state.history.length-1;
+            alternative=(state.history[archive].plan+1)%3;
+        }
+        const r=state.history[archive],current=M.story(r);
+        const [main,side]=columns();
+        const choose=section(main);
+        select(choose,'report','Decision history',state.history.map((t,i)=>[i,stamp(t)+' · '+M.plans[t.round%6][t.plan][0]]).reverse(),archive,
+            v=>{archive=+v;alternative=(state.history[archive].plan+1)%3;show(view,true);});
+        small(choose,'Up to 24 decisions are kept in this browser.');
+        review(main,r);
+        if(r.round%6===5)closeReport(main,r);
+        const compare=section(side,'What if?');
+        select(compare,'replay','Compare with',current.choices.map(([name],i)=>[i,name,i===r.plan]),alternative,
+            v=>{alternative=+v;show(view,true);});
+        const other=M.preview({...r,plan:alternative,points:r.before},r.study);
+        small(compare,other.selected[1]);
+        if(!other.affordable)p(compare,'This option exceeded the available budget.','mb-bad');
+        stats(compare,[['Completions',signed(other.finances.accounts-r.accounts)],['Net credits',signed(other.finances.net-r.net)],['Simulated yes',M.tally(other).yes+'/6']]);
+        graph(compare,r.after,other.after);
+        small(compare,'Actual → alternative. This replay holds the original approach, study and assumptions constant. It cannot change your record.');
+        coach(side,'read-chart',reflection(r),'Amr’s debrief');
+        action('Continue',()=>show('bank'),'Quarter '+M.career(state).quarter+' · Day '+M.career(state).day);
+    }
+    function career() {
+        const c=M.career(state);
+        const [main,side]=columns();
+        if(c.graduated)diploma(main);
+        else hero(main,'hq','Career · Level '+c.level+' of 6',c.rank);
+        const skills=section(main,'Skills · '+state.skills.filter(Boolean).length+' of 5');
+        small(skills,'Pursue one target per turn. Meet it with four votes and keep the skill. Targets stop at the scale limits of 0 and 100.');
+        for(const [i,[name,goal]] of M.topics.entries()) {
+            const row=make('div',skills,'mb-contribution');
+            const complete=state.skills[i],active=state.round%6===i;
+            label(row,complete?'Earned':active?'Current target':'Days '+(i*15+1)+'–'+(i*15+15));
+            make('strong',row,'',name);small(row,goal);
+        }
+        if(!c.graduated)coach(side,'key-point','Collect all five skills, then secure a majority in the day 90 vote to become a Bilingual Executive. Missed targets return each quarter.');
+        const progress=section(side,'Office & plan unlocks');
+        M.ranks.forEach((rank,i)=>{
+            const row=make('div',progress,'mb-rank'+(i+1===c.level?' mb-active':''));
+            icon(row,c.level>i?'circle-check':'lock');
+            const words=make('div',row);
+            make('strong',words,'',(i+1)+' · '+rank);
+            small(words,M.perks[i]+' · '+M.safeguards[i+1][0]);
+        });
+        const all=section(side,'Your bank so far');
+        stats(all,[['Turns',fmt(state.round)],['Completed',fmt(state.completed)],['Net credits',signed(state.totalNet)]]);
+        small(all,'This career and bank history are local to this browser. Phone votes are temporary until you confirm a decision.');
+        if(state.round || recover) {
+            const reset=details(all,'Start over');
+            p(reset,'This permanently clears your bank history, draft, skills and office upgrades on this device. Other tools and saved results stay intact.');
+            button(reset,'Reset this bank',()=>{
+                if(!save(M.initial(),true,true))return;
+                resetBallot();study=null;archive=-1;show('bank');announce('A new bank is ready.');
+            },'mb-action mb-bad','rotate-left','reset');
+        }
+        action('Continue',()=>show('bank'),'Quarter '+c.quarter+' · Day '+c.day);
+    }
+    const pages={bank,lab,board,history,career,deck,debrief};
+    const headings={bank:'Bank',lab:'Plan',board:'Board',history:'Results',career:'Career',deck:'Review',debrief:'Decision result'};
+    function show(next,preserve=false,playing=false) {
+        pauseDebate();
+        const focus=preserve?document.activeElement?.dataset.key:null,top=content.scrollTop;
+        if(stage){window.AmrArt?.cancel(stage);stage=null;}
+        if(view!==next) confirmed=override=false;
+        view=next;
+        dialog.dataset.view=view;
+        announce('');
+        content.replaceChildren();footer.replaceChildren();nav.replaceChildren();
+        const c=M.career(state);
+        bar.textContent='Q'+c.quarter+' · Day '+c.day+' · '+state.budget+' credits';
+        content.setAttribute('aria-label',headings[view]);
+        if(recover || localOnly) {
+            const txt=recover?'This save could not be read. Play temporarily or reset it in Career.':'Storage unavailable. Progress lasts only until this page closes.';
+            p(content,txt,'mb-alert');
+        }
+        pages[view](playing);
+        nav.hidden=view==='deck';
+        if(!nav.hidden) for(const [name,text,glyph] of tabs) {
+            const b=button(nav,text,()=>show(name),'mb-tab',glyph,'tab-'+name);
+            if(name===(view==='debrief'?'history':view)) b.setAttribute('aria-current','page');
+        }
+        content.scrollTop=preserve?top:0;
+        if(dialog.open) {
+            const active=focus&&Array.from(dialog.querySelectorAll('[data-key]')).find(el=>el.dataset.key===focus);
+            (active||content).focus({preventScroll:true});
+        }
+    }
+    function mount() {
+        dialog=make('dialog',document.body);dialog.id='amr-bank';
+        dialog.setAttribute('aria-labelledby','mb-name');
+        const header=make('div',dialog,'mb-header');
+        const left=make('div',header);
+        const name=make('h2',left,'','Meridian Trust');name.id='mb-name';
+        bar=make('p',left);
+        const actions=make('div',header,'mb-tools');
+        if(window.AmrBridge?.open) {
+            const remote=button(actions,'Phone',b=>window.AmrBridge.open(b,'remote'),'mb-top','mobile-screen-button','phone');
+            remote.setAttribute('aria-label','Phone controls');
+        }
+        const close=button(actions,'',()=>dialog.close(),'mb-top','xmark','close');
+        close.setAttribute('aria-label','Close Meridian Trust');
+        status=make('p',dialog,'mb-status');status.setAttribute('role','status');
+        content=make('div',dialog,'mb-scroll');
+        content.tabIndex=-1;content.autofocus=true;content.setAttribute('role','region');
+        const bottom=make('div',dialog,'mb-bottom');
+        footer=make('div',bottom);
+        nav=make('div',bottom,'mb-nav');
+        nav.setAttribute('role','navigation');nav.setAttribute('aria-label','Meridian Trust');
+        dialog.addEventListener('keydown',e=>{
+            if(e.key==='Escape'||e.key==='Enter'||e.key.startsWith('Arrow'))e.stopPropagation();
+        });
+        dialog.addEventListener('close',()=>{
+            if(dialog.open)return;
+            pauseDebate();
+            if(stage)window.AmrArt?.cancel(stage);
+            stage=null;study=null;archive=-1;resetBallot();
+            content.replaceChildren();footer.replaceChildren();nav.replaceChildren();
+            if(invoker?.isConnected)invoker.focus({preventScroll:true});
+            invoker=null;
+        });
+    }
+    function open(trigger,tab='bank') {
+        if(!dialog)mount();
+        external();
+        if(!dialog.open) {
+            invoker=trigger?.focus?trigger:document.activeElement;
+            dialog.showModal();
+        }
+        if(tab==='deck'){from='board';slide=0;}
+        show(tabs.some(([id])=>id===tab)||tab==='deck'?tab:'bank');
+    }
+    window.AmrBank=Object.freeze({open,state:summary,present});
+})();
