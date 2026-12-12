@@ -9,6 +9,31 @@ const {chunks,collector}=require('../js/mascot/amr-handoff.js');
 const {snapshot,preview}=require('../js/mascot/amr-exercise.js');
 const source=file=>fs.readFileSync(require.resolve('../js/'+file+'.js'),'utf8');
 
+test('cold links wait for the deferred Amr scripts and leave intervening navigation alone',()=>{
+    const app=source('app');
+    const start=app.indexOf('this.$nextTick(',app.indexOf('this.showLanding = !previewAmr'));
+    assert.ok(start>=0);
+    const entry=app.slice(start,app.indexOf('this.isMobile =',start));
+    for(const amrEntry of ['bank','guide','office','lab']){
+        const location={href:'https://example.org/?'+amrEntry+'=1&keep=1'};
+        const window={},calls=[];
+        let ready;
+        const document={readyState:'interactive',querySelector:()=>null,addEventListener:(event,fn)=>{
+            assert.equal(event,'DOMContentLoaded');ready=fn;
+        }};
+        const history={replaceState:(_,__,url)=>calls.push(url.search)};
+        vm.runInNewContext(entry,{window,document,history,location,URL,previewAmr:true,amrEntry,
+            $nextTick:fn=>fn(),_dismissPreloader(){},requestAnimationFrame:fn=>fn()});
+        assert.deepEqual(calls,[]);
+        window.AmrOffice={open:(_,room)=>calls.push(room||'office')};
+        window.AmrBank={open:()=>calls.push('bank')};
+        window.AmrGuide={open:()=>calls.push('guide')};
+        if(amrEntry==='office')location.href+='#tool/flow';
+        ready();
+        assert.deepEqual(calls,amrEntry==='office'?[]:[amrEntry,'?keep=1']);
+    }
+});
+
 test('multilingual transfers require every authenticated frame in sequence and respect bounds',()=>{
     const value={answer:'عمل ممتاز 🗂'.repeat(2650)};
     const parts=chunks('journal',value,random(12));

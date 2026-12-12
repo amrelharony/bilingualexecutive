@@ -1566,18 +1566,24 @@ _applyZoom() {
             if (previewAmr) window.safeStorage.set('app_entered', 'true');
             this.$nextTick(() => {
                 this._dismissPreloader();
-                if (previewAmr) requestAnimationFrame(() => {
+                if (!previewAmr) return;
+                // Alpine can finish before the deferred Amr modules on a cold
+                // connection. Keep the deep link until its destination exists.
+                const launchAmr = () => requestAnimationFrame(() => {
                     const trigger=document.querySelector('#amr-page-companion:not([hidden]) .amr-page-figure') ||
                         document.querySelector('.app-options-toggle');
                     if (amrEntry !== 'amr' && !document.querySelector('dialog[open]')) {
                         const url=new URL(location.href);
+                        if (url.hash || url.searchParams.get(amrEntry)!=='1') return;
+                        const destination=amrEntry==='bank'?window.AmrBank:amrEntry==='guide'?window.AmrGuide:window.AmrOffice;
+                        if (!destination?.open) return;
+                        destination.open(trigger,amrEntry==='lab'?'lab':undefined);
                         url.searchParams.delete(amrEntry);
                         history.replaceState(history.state,'',url);
-                        if (amrEntry === 'bank') window.AmrBank?.open(trigger);
-                        else if (amrEntry === 'guide') window.AmrGuide?.open(trigger);
-                        else window.AmrOffice?.open(trigger,amrEntry === 'lab' ? 'lab' : undefined);
                     } else trigger?.focus({ preventScroll: true });
                 });
+                if (window.AmrBridge || document.readyState==='complete') launchAmr();
+                else document.addEventListener('DOMContentLoaded',launchAmr,{once:true});
             });
 
             this.isMobile = window.innerWidth < 768;
