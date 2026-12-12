@@ -148,8 +148,10 @@
         if(id==='open-vault' && !canOpen()) return;
         clearTimeout(rest);clearTimeout(dwell);
         playing=true;
+        window.AmrAwareness?.visit?.();
         const first=discover(id);
-        readout.textContent=(first?'Discovered · ':'')+(detail||finds[id]||'');
+        const remark=!detail && window.AmrAwareness?.aside?.(id);
+        readout.textContent=(first?'Discovered · ':'')+(detail||remark||finds[id]||'');
         // Start the performance clock when its first frame is actually drawn.
         // Restarting even an identical pose also retires its previous callback.
         const returnToDesk=()=>{
@@ -221,6 +223,93 @@
         button(grid,'Clear',()=>{clearTimeout(answerTimer);g.clearRect(0,0,640,290);strokes.length=0;size=0;active=null;delete room.dataset.prop;},'office-action','eraser');
         button(grid,'Use chair',()=>tryProp('chair'),'office-action','chair');
         button(grid,'Use umbrella',()=>tryProp('umbrella'),'office-action','umbrella');
+    }
+    // A local illustrated postcard. Its only inputs are the same four public
+    // details visible in the shelf preview, plus two first-party illustrations.
+    async function postcard({rank,chapters,moments,date}) {
+        const image=async src=>{
+            const plate=new Image();
+            plate.src=src;
+            await plate.decode();
+            return plate;
+        };
+        const [study,sheet]=await Promise.all([image(photo),image('assets/companion/executive/keepsakes.webp')]);
+        const canvas=document.createElement('canvas');
+        canvas.width=1200;canvas.height=820;
+        const c=canvas.getContext('2d');
+        const gold='#ebc682',ivory='#fff6df';
+        const gradient=c.createLinearGradient(0,0,1200,820);
+        gradient.addColorStop(0,'#1c5948');gradient.addColorStop(.55,'#0a3935');gradient.addColorStop(1,'#062420');
+        c.fillStyle=gradient;c.fillRect(0,0,1200,820);
+        c.strokeStyle=gold;c.lineWidth=2;c.strokeRect(26,26,1148,768);
+        c.lineWidth=1;c.strokeRect(34,34,1132,752);
+        const line=(x,y,end)=>{
+            c.beginPath();c.moveTo(x,y);c.lineTo(end,y);c.stroke();
+        };
+        const text=(value,x,y,font,color=ivory)=>{
+            c.font=font;c.fillStyle=color;c.fillText(value,x,y,615-x);
+        };
+        // The photograph is clipped to an arch, leaving the entire selfie
+        // frame intact. Cell seven is the still pose of trophy-selfie.
+        const arch=r=>{
+            c.beginPath();c.arc(892,304,r,Math.PI,2*Math.PI);
+            c.lineTo(892+r,518+r);c.lineTo(892-r,518+r);c.closePath();
+        };
+        c.lineWidth=3;arch(226);c.stroke();
+        c.save();arch(214);c.clip();
+        c.drawImage(study,268,230,676,1014,678,90,428,642);
+        c.fillStyle='rgba(4,30,24,.29)';c.fillRect(678,90,428,642);
+        c.restore();
+        c.save();c.fillStyle='#190e05a6';c.shadowBlur=18;c.shadowColor='#281503';
+        c.beginPath();c.ellipse(890,696,124,12,0,0,Math.PI*2);c.fill();c.restore();
+        const w=sheet.naturalWidth/4,h=sheet.naturalHeight/2;
+        c.drawImage(sheet,3*w,h,w,h,674,131,436,436*4/3);
+        // Open-book maker's mark.
+        c.lineWidth=3;
+        for(const sign of [-1,1]){
+            c.beginPath();c.moveTo(123,130);c.quadraticCurveTo(123+sign*12,119,123+sign*30,121);
+            c.lineTo(123+sign*30,160);c.quadraticCurveTo(123+sign*12,158,123,169);c.closePath();c.stroke();
+        }
+        text('THE BILINGUAL EXECUTIVE',178,154,'bold 26px Arial, sans-serif',gold);
+        c.lineWidth=1;line(92,213,600);
+        text('Amr’s study',88,336,'bold 82px Georgia, serif');
+        text(rank,92,408,'italic 43px Georgia, serif',gold);
+        line(92,464,600);
+        text(String(chapters),90,566,'bold 76px Georgia, serif');
+        text(String(moments),337,566,'bold 76px Georgia, serif');
+        text(chapters===1?'CHAPTER':'CHAPTERS',94,607,'bold 23px Arial, sans-serif',gold);
+        text(moments===1?'DISCOVERY':'DISCOVERIES',341,607,'bold 23px Arial, sans-serif',gold);
+        line(92,653,600);
+        text('Cairo  ·  '+date,92,715,'30px Georgia, serif');
+        return canvas.toDataURL('image/png');
+    }
+    function souvenir() {
+        act('trophy-selfie');pick('shelf');
+        const now=new Date();
+        const date=now.toLocaleDateString('en-GB',{timeZone:'Africa/Cairo',dateStyle:'long'});
+        const card={rank:banker().rank,chapters:done(),moments:known.size,date};
+        const memory=make('div',pane,'office-souvenir');
+        const picture=make('span',memory,'office-picture');
+        picture.setAttribute('aria-hidden','true');
+        window.AmrArt.paint(picture,'trophy-selfie');
+        const copy=make('div',memory);
+        make('strong',copy,'',card.rank);
+        make('p',copy,'',card.chapters+(card.chapters===1?' chapter':' chapters')+' · '+
+            card.moments+(card.moments===1?' discovery':' discoveries'));
+        make('small',copy,'',date);
+        const save=make('a',copy,'office-save','Preparing card…');
+        save.setAttribute('aria-live','polite');
+        save.download='Amr - '+date+'.png';
+        postcard(card).then(url=>{
+            if(!save.isConnected)return;
+            save.href=url;save.textContent='Save postcard';
+            icon(save,'download');
+        }).catch(()=>{
+            save.textContent='Couldn’t load artwork. Take another selfie to retry.';
+            save.removeAttribute('download');
+        });
+        memory.tabIndex=-1;pane.prepend(memory);memory.focus({preventScroll:true});
+        pane.scrollTop=0;
     }
     function pick(id,focus=false) {
         changeRoom(id);
@@ -421,19 +510,7 @@
             note(count+' of 10 chapters complete · '+known.size+' of '+Object.keys(finds).length+' moments collected on this device.');
             const unlocked=canOpen();
             action(unlocked?'Open the secret vault':'Visit the library',()=>pick(unlocked?'vault':'books',true),unlocked?'key':'book');
-            action('Take a souvenir selfie',()=>{
-                act('trophy-selfie');pick('shelf');
-                const memory=make('div',pane,'office-souvenir');
-                const picture=make('span',memory,'office-picture');
-                picture.setAttribute('aria-hidden','true');
-                window.AmrArt.paint(picture,'trophy-selfie');
-                const copy=make('div',memory);
-                make('strong',copy,'',banker().rank);
-                make('p',copy,'',done()+' chapters · '+known.size+' discoveries');
-                make('small',copy,'',new Date().toLocaleDateString(undefined,{dateStyle:'long'}));
-                memory.tabIndex=-1;pane.prepend(memory);memory.focus({preventScroll:true});
-                pane.scrollTop=0;
-            },'camera');
+            action('Take a souvenir selfie',souvenir,'camera');
             const lucky=Object.keys(finds).filter(n=>!known.has(n)&&!hints[n]&&!(fasting()&&['tea','cool-lemonade'].includes(n)));
             if (lucky.length) action('Find a new moment',()=>{
                 act(lucky[Math.floor(Math.random()*lucky.length)]);

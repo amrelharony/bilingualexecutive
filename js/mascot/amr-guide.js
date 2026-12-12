@@ -73,7 +73,19 @@
         [/\b(remove|disable|skip|eliminate|bypass)\b.{0,28}\b(review|oversight|checks?|human|monitoring|supervision)\b|\bwithout (any )?(human|oversight|review)\b/,
             'Who catches an incorrect response? Propose a limited task, a human reviewer and a stop condition.']
     ];
-    function reasoning(chapter,text) {
+    const evidenceQuestions=[
+        'Of everyone who reached the step, what share finished before and after your change?',
+        'Which account, cutoff time and source would let someone reproduce the discrepancy?',
+        'Compare the first missed milestone with the first date a delay appeared in a status report.',
+        'For one ticket, how many hours went to work and how many to waiting?',
+        'Compare waiting time with the number of problems the review caught.',
+        'Could someone on the team make a change without calling the supplier? Test one handover.',
+        'Use the same period for the benefit and its cost. Which adoption figure would change your decision?',
+        'What measurable consequence can the board compare with the cost of waiting?',
+        'Compare application time and incorrect approvals for the same type of loan.',
+        'Out of how many reviewed answers did a human have to correct one?'
+    ];
+    function reasoning(chapter,text,metric) {
         const [risk,feedback]=probes[chapter-1];
         const clauses=text.replace(/\b(?:stop|reverse|revert|roll back|pause|halt|escalate)\b[^.,;?!]{0,18}\b(?:when|if|unless)\b[^.,;?!]*/g,'')
             .split(/[.!?;\n]|\b(?:but|instead|rather than|because|so that|when|if|unless|otherwise)\b/);
@@ -87,16 +99,40 @@
             !/\b(?:never|not|cannot|doesn['’]t)\b/.test(text)) {
             return 'A single association can have other explanations. What comparison would distinguish your explanation from another one?';
         }
-        const change=text.match(/\b(reduce|decrease|cut|increase|raise|grow|lower)\b[^.?!]{0,42}\bfrom (\d+(?:\.\d+)?)\s*%? to (\d+(?:\.\d+)?)/);
-        if (change && (/increase|raise|grow/.test(change[1]) ? +change[3]<=+change[2] : +change[3]>=+change[2])) {
-            return 'The direction and the numbers disagree. Does “'+change[1]+'” match a move from '+change[2]+' to '+change[3]+'?';
+        for (const change of text.matchAll(/\b(reduce|decrease|cut|increase|raise|grow|lower)\b[^.?!]{0,42}?\bfrom (-?\d+(?:\.\d+)?)\s*%?\s+to (-?\d+(?:\.\d+)?)(?![\d,])/g)) {
+            if (/\b(?:not|never|avoid|won['’]t|don['’]t)\s*$/.test(text.slice(0,change.index))) continue;
+            if (/increase|raise|grow/.test(change[1]) ? +change[3]<=+change[2] : +change[3]>=+change[2])
+                return 'The direction and the numbers disagree. Does “'+change[1]+'” match a move from '+change[2]+' to '+change[3]+'?';
+        }
+        const claim=text.match(/\bfrom (-?\d+(?:\.\d+)?)\s*%\s+to (-?\d+(?:\.\d+)?)\s*%[,\s]+(?:a |an |that is |or |up |down |by |increase of |decrease of ){0,3}(\d+(?:\.\d+)?)\s*(?:percentage points?|pp)\b/);
+        if (claim) {
+            const difference=Math.abs(+claim[2]- +claim[1]);
+            if (Math.abs(difference- +claim[3])>.005)
+                return 'Check the units. The distance between '+claim[1]+'% and '+claim[2]+'% is '+number(difference)+' percentage points. Are you describing a relative change?';
+        }
+        // Only compare an explicit claim about the displayed measurement.
+        // A proposed target or an unlabelled number is not a claim about it.
+        if (metric?.label && Number.isFinite(metric.value)) {
+            const label=metric.label.toLowerCase();
+            const amount=showMetric(metric).slice(metric.label.length+1).toLowerCase();
+            const claimed=text.split(/\s*(?:[;!?]|\.(?!\d))\s*/).find(line=>
+                ['my ','our ','the current ','the saved '].some(prefix=>line.startsWith(prefix+label+' is ')));
+            if (claimed) {
+                const value=claimed.split(label+' is ').at(-1).trim();
+                const format=v=>v.replaceAll(',','').replace(/-?\d+(?:\.\d+)?/,'#').replace(/\s/g,'');
+                if (format(value)===format(amount) && value!==amount) {
+                    const digits=value.replaceAll(',','').match(/-?\d+(?:\.\d+)?/);
+                    if (digits && Math.abs(Number(digits[0])-metric.value)>.00051)
+                        return 'The result shown here is '+showMetric(metric)+'. You wrote '+value+'. Check that you used the same run, or mark this number as your target.';
+                }
+            }
         }
         return '';
     }
-    function mark(chapter,answer,level) {
+    function mark(chapter,answer,level,metric) {
         const text=tidy(answer,800).toLowerCase();
         const matches=criteria.map(([, ,re])=>(re || lessons[chapter-1][3]).test(text));
-        const concern=reasoning(chapter,text);
+        const concern=reasoning(chapter,text,metric);
         if (concern) matches[2]=false;
         const missing=matches.slice(0,level+3).findIndex(ok=>!ok);
         return {matches,missing,concern};
@@ -298,7 +334,59 @@
         }
         return same || 'Choose a valid alternative below to test how this model responds.';
     }
-    function explain(model) {
+    const operationLabels={
+        min:'Minimum',max:'Maximum',pow:'Power',sqrt:'Square root',exp:'Exponential',
+        abs:'Absolute value',round:'Round',ceil:'Round up',floor:'Round down',trunc:'Drop decimals',
+        log:'Natural log',log2:'Log base 2',log10:'Log base 10'
+    };
+    const operators={'*':'×','/':'÷','-':'−','%':'remainder','**':'^','===':'=','!==':'≠','<=':'≤','>=':'≥'};
+    const termLabels={sum:'Running total',avg:'Average',pct:'Percentage',raw:'Before limits',base:'Base',
+        runMath:'Calculation',runAnalysis:'Analysis',stats:'Check',runDiagnostics:'Diagnostic',analyze:'Analysis',
+        calculate:'Calculation',runFinancialModel:'Projection',result:'Result',metrics:'Measures',analyzed:'Analysis',
+        checkedCount:'Checks met',partCount:'Checks in section',n:'Count',score:'Score',value:'Value',total:'Total'};
+    const termName=label=>{
+        if (Object.hasOwn(termLabels,label)) return termLabels[label];
+        if (!label || label.length===1) return 'Calculation';
+        return label.replace(/([a-z])([A-Z])/g,'$1 $2').replaceAll('_',' ')
+            .replace(/^./,c=>c.toUpperCase()).replace(/\bPct\b/g,'%').replace(/\bAvg\b/g,'Average')
+            .replace(/\bROI\b/gi,'ROI').replace(/\bFTE\b/gi,'FTE').replace(/\bNPS\b/gi,'NPS');
+    };
+    const concise=new Intl.NumberFormat('en-US',{maximumSignificantDigits:8});
+    function equation(step,full=false) {
+        const {args,op,value}=step;
+        let exact=true;
+        const format=n=>{
+            if (typeof n==='boolean') return n?'yes':'no';
+            if (full) return String(n);
+            const shown=concise.format(n);
+            if (Number(shown.replaceAll(',',''))!==n) exact=false;
+            return shown;
+        };
+        const terms=args.map(format);
+        const result=format(value);
+        if (op==='count') return 'Count → '+result;
+        if (op==='reading') return 'Recorded value → '+result;
+        let expression;
+        if (op==='fixed') expression='Round '+terms[0]+' to '+(terms[1] || 0)+' decimal places';
+        else if (operationLabels[op]) expression=operationLabels[op]+'('+terms.join(', ')+')';
+        else expression=terms[0]+' '+(operators[op] || op)+' '+(args[1]<0?'('+terms[1]+')':terms[1]);
+        return expression+(typeof value==='boolean'?' → ':exact?' = ':' ≈ ')+result;
+    }
+    function previewStep(result) {
+        const primary=result.metrics[0];
+        const steps=result.steps || [];
+        const field=primary.path.split('.').at(-1);
+        const relevant=steps.filter(s=>s.label===field);
+        const best=relevant.findLast(s=>s.value===primary.value) || relevant.at(-1) ||
+            steps.find(s=>typeof s.value==='number' && s.op!=='reading') || steps[0];
+        return best ? termName(best.label)+' · '+equation(best) : '';
+    }
+    function workings(model) {
+        const run=model.walkthrough?.();
+        if (!run?.steps.length || JSON.stringify(run.metrics)!==JSON.stringify(model.before.metrics)) return null;
+        return run;
+    }
+    function explain(model,run=workings(model)) {
         const {fields,before,id}=model;
         const [head,other]=before.metrics;
         const get=path=>fields.find(f=>f.path===path)?.start;
@@ -332,11 +420,12 @@
                 'Year one · $'+number(annualValue)+' − $'+number(totalInvestment)+' = $'+number(other.value)+'.',
                 totalInvestment ? 'Net benefit ÷ investment × 100 ≈ '+number(head.value)+'%.' : 'With no investment, the return percentage is undefined.'];
         }
-        return [rules[id] || 'Check the model assumptions.',before.metrics.map(showMetric).join(' · '),workedChange(model)];
+        return [rules[id] || 'Check the model assumptions.',run && previewStep(run),
+            before.metrics.map(showMetric).join(' · '),workedChange(model)].filter(Boolean);
     }
     const describe=(f,v)=>f.names?.[f.values?.indexOf(v)] ?? f.scale?.[v] ?? (typeof v==='number'?number(v):String(v));
     if (typeof module==='object' && module.exports) {
-        module.exports={intent,lessons,mark,progression,development,decisionHabits,review,explain,rules};
+        module.exports={intent,lessons,mark,progression,development,decisionHabits,review,explain,rules,workings,equation,termName};
         return;
     }
 
@@ -676,6 +765,62 @@
         const dir=f.start+nudge<f.min || f.start+nudge> (f.max ?? Infinity) ? -nudge : nudge;
         return Math.max(f.min,Math.min(f.max ?? Infinity,Number((f.start+dir).toFixed(4))));
     }
+    function calculations(result,trial=false) {
+        if (!result?.steps?.length) return null;
+        const count=result.steps.length;
+        const details=el('details',null,'ag-workings');
+        const summary=el('summary',(trial?'Trial steps':'Calculation steps')+' · '+number(count)+(result.truncated?'+':''));
+        details.append(summary);
+        details.addEventListener('toggle',()=>{
+            if (!details.open || details.childElementCount>1) return;
+            const filter=el('select');
+            const groups=new Map();
+            const all=result.steps.map((step,i)=>({step,index:i+1}));
+            for (const item of all) {
+                const name=termName(item.step.label);
+                if (!groups.has(name)) groups.set(name,[]);
+                groups.get(name).push(item);
+            }
+            filter.append(option('','All steps'));
+            for (const [name,items] of groups) filter.append(option(name,name+' · '+items.length));
+            const list=wrap('ag-stack');
+            const progress=status();
+            const exact=Object.assign(el('input'),{type:'checkbox'});
+            const exactLabel=el('label',null,'ag-link');
+            exactLabel.append(exact,el('span','Show full precision'));
+            const previous=button('Previous',()=>move(-1)),next=button('Next',()=>move(1));
+            const limit=10;
+            let page=0;
+            const controls=row(previous,next);
+            function move(delta) {
+                page+=delta;
+                draw();
+                (filter.isConnected?filter:summary).focus({preventScroll:true});
+                summary.scrollIntoView({block:'start'});
+            }
+            function draw() {
+                const group=groups.get(filter.value) || all;
+                const start=page*limit;
+                const slice=group.slice(start,start+limit);
+                previous.disabled=page===0;
+                next.disabled=start+limit>=group.length;
+                controls.hidden=group.length<=limit;
+                progress.textContent=(start+1)+'–'+(start+slice.length)+' of '+number(group.length);
+                list.replaceChildren(...slice.map(({step,index})=>wrap('ag-stack',
+                    eyebrow(index+' · '+termName(step.label)),p(equation(step,exact.checked)))));
+            }
+            exact.addEventListener('change',draw);
+            filter.addEventListener('change',()=>{page=0;draw();});
+            const body=wrap('ag-stack',note('These are the operations and checks this calculator ran. Some steps feed supporting measures.'),
+                result.truncated && note('Showing the first '+number(count)+' operations for this large calculation.'),
+                groups.size>1 && labelField('Find a calculation',filter),
+                exactLabel,progress,list,controls,
+                h(result.metrics.map(showMetric).join(' · ')));
+            details.append(body);
+            draw();
+        });
+        return details;
+    }
     function comparison(model,index=0) {
         const wrapTrial=wrap('ag-stack');
         const select=el('select');
@@ -683,6 +828,7 @@
         select.value=String(index);
         const changes=wrap('ag-stack');
         const output=status();
+        const detail=wrap('ag-stack');
         function selectField() {
             const i=Number(select.value);
             const f=model.fields[i];
@@ -702,7 +848,8 @@
             const calculate=()=>{
                 const value=f.values?f.values[Number(editor.value)]:editor.valueAsNumber;
                 let result;
-                try {result=model.trial(i,value);} catch { /* Invalid or incomplete combination. */ }
+                detail.replaceChildren();
+                try {result=model.walkthrough?model.walkthrough(i,value):model.trial(i,value);} catch { /* Invalid or incomplete combination. */ }
                 if (!result) {
                     output.textContent='Choose a valid value'+(f.values?'.':' from '+f.min+(f.max!=null?' to '+f.max:' or higher')+'.');
                     return;
@@ -714,6 +861,8 @@
                     output.append(el('strong',text));
                 });
                 if (result.transfer) output.append(note(result.transfer));
+                const trialSteps=calculations(result,true);
+                if (trialSteps) detail.append(trialSteps);
                 if (model.id==='mysteryshop') {
                     const clicks=Number(result.extra.own);
                     const steps=wrap('ag-journey');
@@ -727,7 +876,7 @@
             calculate();
         }
         select.addEventListener('change',selectField);
-        wrapTrial.append(labelField('Change one assumption',select),changes,output);
+        wrapTrial.append(labelField('Change one assumption',select),changes,output,detail);
         selectField();
         return wrapTrial;
     }
@@ -736,14 +885,15 @@
         const model=result && example(id,true);
         if (result && model) {
             const list=el('ol');
-            explain(model).forEach(line=>list.append(el('li',line)));
+            const run=workings(model);
+            explain(model,run).forEach(line=>list.append(el('li',line)));
             const inputs=el('details',null,'ag-workings');
             inputs.append(el('summary','Review '+model.fields.length+' adjustable inputs'));
             inputs.addEventListener('toggle',()=>{
                 if (!inputs.open || inputs.childElementCount>1) return;
                 for (const f of model.fields) inputs.append(wrap('ag-input-value',el('span',f.label),el('strong',describe(f,f.start))));
             });
-            content.append(card(eyebrow(result.preview?'Example values':'Current calculation'),h(info.title),list,inputs,
+            content.append(card(eyebrow(result.preview?'Example values':'Current calculation'),h(info.title),list,calculations(run),inputs,
                 launch(info,state,true)),card(h('Try a different assumption'),note('This comparison leaves the original run unchanged.'),comparison(model)));
         } else if (record || result) {
             const s=record?.snapshot || result;
@@ -767,8 +917,9 @@
             const sample=!info.locked && example(id);
             if (sample) {
                 const list=el('ol');
-                explain(sample).forEach(line=>list.append(el('li',line)));
-                content.append(card(eyebrow('Separate example'),list,comparison(sample),note('Only the example changes here.')));
+                const run=workings(sample);
+                explain(sample,run).forEach(line=>list.append(el('li',line)));
+                content.append(card(eyebrow('Separate example'),list,calculations(run),comparison(sample),note('Only the example changes here.')));
             }
         }
         content.append(row(button('Record a decision',()=>render('decisions')),button('Teach it back',()=>render('teach'))),related(info,render));
@@ -785,9 +936,12 @@
         const feedback=status();
         const task=card(heading);
         const focus=info.record?.snapshot;
-        if (focus) task.append(note('You can draw on your '+info.title+' result. '+focus.caption));
+        if (focus) task.append(note('You can draw on your '+info.title+' result. '+focus.caption),
+            ...(focus.metric ? [p(showMetric(focus.metric))] : []));
         const last=development(info.practice);
         if (last) task.append(note('From your last practice · '+last.next));
+        if (info.practice?.recent?.slice(-2).every(s=>s[1]==='0') && info.practice.recent.length>=2)
+            task.append(p('Try this evidence check · '+evidenceQuestions[chapter-1]));
         if (level>0) task.append(p(challenge));
         if (level===2) task.append(p('Who owns the next review, and when should they check back?'));
         const check=button('Check my answer',()=>{
@@ -796,7 +950,7 @@
                 answer.focus();
                 return;
             }
-            const {matches,missing,concern}=mark(chapter,answer.value,level);
+            const {matches,missing,concern}=mark(chapter,answer.value,level,focus?.metric);
             const history=practices();
             const updated={...progression(history[chapter],matches),tool:info.id};
             save(practiceKey,{...history,[chapter]:updated});
@@ -804,6 +958,7 @@
             release(heading);
             heading.firstChild.replaceWith(sprite(missing===-1?'agree':'listen-close'));
             feedback.replaceChildren(h(response));
+            if (!matches[1]) feedback.append(p(evidenceQuestions[chapter-1]));
             matches.slice(0,level+3).forEach((ok,i)=>feedback.append(note((ok?'Found · ':'Check · ')+criteria[i][0])));
             const change=development(updated);
             if (change.gains) feedback.append(p(change.gains));

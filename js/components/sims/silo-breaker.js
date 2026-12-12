@@ -13,6 +13,7 @@ document.addEventListener('alpine:init', () => {
         politicalCapital: 10,
         departments: {},
         completedRoutes: [],
+        routingSteps: [],
         requiredRoutes: [],
         blockedRoutes: [],
         selectedTile: null,
@@ -140,6 +141,7 @@ document.addEventListener('alpine:init', () => {
             this.requiredRoutes = config.required.map(r => ({ ...r, completed: false }));
             this.blockedRoutes = config.blocked.map(b => ({ ...b, cost: this.getRouteCost(b.from, b.to), opened: false }));
             this.completedRoutes = [];
+            this.routingSteps = [];
             this.selectedTile = null;
             this.selectedDept = null;
             this.timer = this.timePerRound;
@@ -181,6 +183,7 @@ document.addEventListener('alpine:init', () => {
             const required = this.requiredRoutes.find(r => r.from === this.selectedTile && r.to === targetDept && !r.completed);
             if (required) {
                 required.completed = true;
+                this.routingSteps.push(this.requiredRoutes.indexOf(required));
                 const tile = this.findTile(this.selectedTile);
                 if (tile) tile.routed = true;
                 this.completedRoutes.push({ from: this.selectedTile, to: targetDept, fromDept: sourceDept });
@@ -207,6 +210,7 @@ document.addEventListener('alpine:init', () => {
             this.politicalCapital -= block.cost;
             this.metrics.capitalSpent += block.cost;
             block.opened = true;
+            this.routingSteps.push(-1 - index);
         },
 
         findTile(tileId) {
@@ -231,7 +235,8 @@ document.addEventListener('alpine:init', () => {
             this.roundResults.push({
                 round: this.round + 1, title: this.roundConfigs[this.round].title,
                 difficulty: this.roundConfigs[this.round].difficulty,
-                routed, total, timeLeft: this.timer, capitalRemaining: this.politicalCapital
+                routed, total, timeLeft: this.timer, capitalRemaining: this.politicalCapital,
+                steps: this.routingSteps.slice()
             });
 
             this.history.push({ round: this.round + 1, routed, total, percentage: Math.round((routed / total) * 100) });

@@ -83,7 +83,7 @@ document.addEventListener('alpine:init', () => {
             this.round = 1;
         },
 
-        playCard(cardId) {
+        playCard(cardId, draw = Math.random) {
             const card = this.cards.find(c => c.id === cardId);
             if (!card) return;
 
@@ -117,7 +117,7 @@ document.addEventListener('alpine:init', () => {
 
             // Regulatory event: 20% chance per round
             let regulatoryEvent = null;
-            if (Math.random() < 0.20) {
+            if (draw() < 0.20) {
                 this.metrics.revenue -= 50000;
                 this.finesReceived++;
                 regulatoryEvent = `REGULATORY EVENT: The regulator fines you $50K for ${this.metrics.regulatoryRisk > 50 ? 'insufficient KYC controls' : 'misleading marketing claims'}. Revenue hit hard.`;

@@ -14,6 +14,7 @@ document.addEventListener('alpine:init', () => {
         quarter: 0,
         maxQuarters: 8,   // 2-year project (8 quarters)
         history: [],
+        escalations: [],
         outcome: null,
         currentReview: null,
 
@@ -62,6 +63,7 @@ document.addEventListener('alpine:init', () => {
             this.gameOver = false;
             this.quarter = 0;
             this.history = [];
+            this.escalations = [];
             this.outcome = null;
             this.state = { spent: 0, visiblePct: 85, actualPct: 15, qualityScore: 50, scopeStability: 80, vendorTrust: 70, executiveCalls: 0, lawyerOnCall: false };
             this.advance();
@@ -112,6 +114,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         callVendorCEO() {
+            this.escalations.push([this.quarter, 0]);
             this.state.executiveCalls += 1;
             this.state.vendorTrust = Math.max(0, this.state.vendorTrust - 5);
             this.state.qualityScore += 3; // brief recovery
@@ -120,6 +123,7 @@ document.addEventListener('alpine:init', () => {
 
         engageLawyers() {
             if (this.state.lawyerOnCall) return;
+            this.escalations.push([this.quarter, 1]);
             this.state.lawyerOnCall = true;
             this.state.vendorTrust -= 15;
             if (typeof _toast === 'function') _toast('Outside counsel engaged. Litigation posture activated.', 'warn');

@@ -30,7 +30,7 @@ document.addEventListener('alpine:init', () => {
             };
         },
 
-        scaleDecision(newTeams, trainingLevel) {
+        scaleDecision(newTeams, trainingLevel, draw = Math.random) {
             newTeams = Math.max(0, Math.min(3, parseInt(newTeams) || 0));
             const trainingCost = this.trainingLevels[trainingLevel] || 15;
             const trainingBonus = trainingLevel === 'High' ? 15 : trainingLevel === 'Med' ? 8 : 0;
@@ -61,10 +61,13 @@ document.addEventListener('alpine:init', () => {
 
             // Add new teams with degraded quality
             const addedTeams = [];
+            const qualityRolls = [];
             for (let i = 0; i < newTeams; i++) {
                 const baseQ = this.metrics.avgQuality;
                 const degradation = 15 - trainingBonus;
-                const newQuality = Math.max(30, baseQ - degradation + Math.round(Math.random() * 6 - 3));
+                const roll = Math.round(draw() * 6 - 3);
+                qualityRolls.push(roll);
+                const newQuality = Math.max(30, baseQ - degradation + roll);
                 const team = { id: this.teams.length + 1, name: `Team ${this.teams.length + 1}`, quality: newQuality, launched: this.round };
                 this.teams.push(team);
                 addedTeams.push(team);
@@ -97,7 +100,7 @@ document.addEventListener('alpine:init', () => {
             this.history.push({
                 round: this.round,
                 newTeams,
-                trainingLevel,
+                trainingLevel, qualityRolls,
                 trainingCost: totalCost,
                 avgQuality: this.metrics.avgQuality,
                 patience: this.metrics.execPatience,

@@ -285,6 +285,30 @@
             'Readiness is '+fmt(a)+'/100 alongside a control score of '+fmt(b)+'/100.',
             'Are readiness and control checks aligned?',
             'This prompt compares readiness at or above 80 with controls below 50. Repeat both for the same deployment.');
+        check('aivelocity','bioniceconomics',['×',' h'],(a,b)=>a>1 && b<=0 &&
+            'The productivity model shows '+fmt(a)+'× performance while the economics model saves '+fmt(b)+' hours per week.',
+            'Where did the saved time go?',
+            'Compare the same engineering group and include time spent checking the output before attributing the difference to adoption.');
+        check('dpcanvas','lineage',['%','/100'],(a,b)=>a===100 && b<50 &&
+            'The publication checklist is complete, while lineage health is '+fmt(b)+'/100.',
+            'Can the owner trace a published field back to its source?',
+            'This check pairs a complete canvas with lineage below 50. Check whether the field and owner refer to the same product.');
+        check('goldilocks','charter',['/10','%'],(a,b)=>a>=8 && b<50 &&
+            'The candidate clears '+fmt(a)+' of 10 selection checks. Charter readiness is '+fmt(b)+'%.',
+            'Is a promising pilot ready to start?',
+            'At least eight selection checks and less than 50% charter readiness trigger this prompt. Confirm the same sponsor, budget and decision date.');
+        check('agilecompliance','dodaudit',['%','%'],(a,b)=>a===100 && b<100 &&
+            'The selected obligations show full coverage. The release checklist covers '+fmt(b)+'%.',
+            'Do the missing release checks cover a required obligation?',
+            'Inspect the missing items against the selected obligations. The two checklists may cover different work.');
+        check('psysafety','blameidx',['/100','/100'],(a,b)=>a>=80 && b>=70 &&
+            'Safety is '+fmt(a)+'/100 and the blame index is '+fmt(b)+'/100.',
+            'Are reported conditions consistent with the incident reviews?',
+            'This coaching prompt pairs safety of at least 80 with blame of at least 70. Compare dates, team membership and the response to one incident.');
+        check('skillmatrix','twoinbox',['/100','/100'],(a,b)=>a>=80 && b<50 &&
+            'The skills score is '+fmt(a)+'/100, yet responsibility sharing scores '+fmt(b)+'/100.',
+            'Do the measured skills show up in joint decisions?',
+            'This prompt compares a skills score of at least 80 with a KPI swap below 50. Check the same roles and decision rights in both tools.');
         return candidates;
     }
     function pattern(latest, focus) {

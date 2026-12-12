@@ -1,4 +1,5 @@
 import models from '../js/mascot/amr-scenario-models.js';
+import {traceFactory} from './amr-formula-trace.mjs';
 
 // Reuse the exact Alpine factory twice. Normal panels get their usual globals
 // at alpine:init. Scenario instances receive an inert environment. No eval,
@@ -19,8 +20,9 @@ export function instrument(files, html) {
         }
         seen.add(id);
         const bindings = 'window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm';
-        const code = file.code.replace(/\blocalStorage\.(getItem|setItem)/g,'window.localStorage.$1')
-            .replace(header,'window.AmrScenarioModels.register(' + JSON.stringify(id) + ', ({' + bindings + '}) => {');
+        const code = traceFactory(file.code).replace(/^([^\r\n]*\$am\([^\r\n]*?\S)[ \t]+$/gm,'$1')
+            .replace(/\blocalStorage\.(getItem|setItem)/g,'window.localStorage.$1')
+            .replace(header,'window.AmrScenarioModels.register(' + JSON.stringify(id) + ', ({' + bindings + '}, $am) => {');
         return {...file,code};
     });
     const missing = models.tools.filter(id => !seen.has(id));

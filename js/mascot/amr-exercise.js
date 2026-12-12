@@ -5,7 +5,7 @@
     'use strict';
     const wizard=['project','who','pain','value'];
     const index=(v,max)=>Number.isInteger(v)&&v>=0&&v<max;
-    const answer=v=>typeof v==='string'&&v.length<=1024&&!/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(v);
+    const answer=v=>typeof v==='string'&&v.length<=524288&&!/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(v);
     function valid(tool,data) {
         if(!data || !Array.isArray(data.choices))return false;
         const {choices,step}=data;
@@ -13,12 +13,12 @@
             choices.every(answer) && choices.slice(0,step-1).every(Boolean);
         if(tool==='bionicbank')return step===0 && choices.length===8 && choices.every(v=>index(v,101));
         if(tool!=='omar2015' && tool!=='gemba')return false;
-        return choices.length>0 && choices.length<=10 && index(step,11) &&
+        return choices.length<=10 && index(step,11) &&
             (choices.length===step || choices.length===step+1) && choices.every(v=>index(v,10));
     }
     function capture(tool,a) {
         if(!a)return;
-        if(tool==='kpi')return {step:a.step,choices:wizard.map(k=>a.form[k])};
+        if(tool==='kpi')return {step:Math.min(4,a.step),choices:wizard.map(k=>a.form[k])};
         if(!a.active||a.gameOver)return;
         if(tool==='bionicbank')return {step:0,choices:a.processes.map(p=>p.aiPercent)};
         if(tool==='gemba')return {step:a.round,choices:a.history.map((h,i)=>
@@ -32,7 +32,7 @@
         const patch={active:true,gameOver:false,history:[],outcome:null};
         const endGame=()=>{throw Error('Finished exercises cannot be resumed');};
         if(tool==='kpi') {
-            if(a.loading || a.step===5)return;
+            if(a.loading)return;
             const labels=['Output','Customer','Friction','Value'];
             return {patch:{step,form:Object.fromEntries(wizard.map((k,i)=>[k,choices[i]])),generatedPrompt:''},
                 summary:'Step '+step+' of 4',details:choices.map((v,i)=>labels[i]+' · '+(v||'Empty'))};
@@ -84,7 +84,32 @@
             if(result)return {data,summary:result.summary,details:result.details};
         }catch{/* A different version of an exercise can still send editable fields. */}
     }
-    const api={snapshot,preview,valid};
+    const builtIn={ids:['kpi','bionicbank','gemba','omar2015'],snapshot,preview,valid};
+    const forms=typeof document==='undefined'?require('./amr-tool-checkpoints.js'):window.AmrToolCheckpoints;
+    const simulations=typeof document==='undefined'?require('./amr-sim-checkpoints.js'):window.AmrSimCheckpoints;
+    const byId=new Map();
+    for(const group of [builtIn,forms,simulations]){
+        for(const id of group?.ids||[])byId.set(id,group);
+    }
+    const api={
+        ids:[...byId.keys()],
+        context(tool,panel){
+            if(!panel||!byId.has(tool))return;
+            if(panel.hasAttribute('x-data')&&!panel._x_dataStack?.length)return;
+            return byId.get(tool)===forms?Alpine.$data(panel):panel._x_dataStack?.[0];
+        },
+        snapshot:(tool,...args)=>byId.get(tool)?.snapshot(tool,...args),
+        preview:(tool,...args)=>byId.get(tool)?.preview(tool,...args),
+        valid:(tool,data)=>byId.get(tool)?.valid(tool,data)??false,
+        same(tool,before,after){
+            const compare=byId.get(tool)?.same;
+            return compare?compare(tool,before,after):JSON.stringify(before)===JSON.stringify(after);
+        },
+        apply(a,copy,panel){
+            Object.assign(a,copy.patch);
+            copy.afterApply?.(a,panel);
+        }
+    };
     if(typeof document==='undefined')module.exports=api;
     else window.AmrExercise=api;
 })();

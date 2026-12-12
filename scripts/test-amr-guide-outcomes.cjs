@@ -107,6 +107,17 @@ test('recent practice highlights improvement without retaining a reply',()=>{
     assert.match(insights.join(' '),/1 of 2 decisions due/);
     assert.match(insights.at(-1),/overdue/);
 });
+test('teaching distinguishes signed direction, percentage points and an explicit claim about the saved measurement',()=>{
+    const metric={label:'First-year ROI',value:-12.5,unit:'%'};
+    const concern=text=>guide.mark(7,text,1,metric).concern;
+    assert.match(concern('I would increase adoption from 4 to 8 and reduce cost from -2 to 10.'),/direction/);
+    assert.equal(concern('We would increase ROI from -15% to -12.5%.'),'');
+    assert.match(concern('I would increase adoption from 25% to 50%, or 100 percentage points.'),/25 percentage points/);
+    assert.equal(concern('I would increase adoption from 25% to 50%, or 25 percentage points.'),'');
+    assert.match(concern('My first-year ROI is 12.5%. I would check costs.'),/same run/);
+    assert.equal(concern('My first-year ROI is -12.50%. I would check costs.'),'');
+    assert.equal(concern('My first-year ROI target is 12.5%. I would check costs.'),'');
+});
 test('numeric cross-checks can find a discrepancy even between neutral results',()=>{
     const metric=(id,value,unit='%')=>{const r=receipt(id,'neutral');r.snapshot.metric={label:id,value,unit};return r;};
     const check=(...entries)=>coach(entries).guidance({tool:entries[0].snapshot.tool}).link;
@@ -117,6 +128,17 @@ test('numeric cross-checks can find a discrepancy even between neutral results',
     assert.match(check(metric('roi',-10),metric('dt_tracker',22)).test,/Year one is -10%/);
     assert.match(check(metric('mysteryshop',1.5,'×'),metric('expgap',0,'')).test,/1.5×/);
     assert.equal(check(metric('roi',-10),{...metric('dt_tracker',22),preview:true}),null);
+    for (const [a,b] of [
+        [metric('aivelocity',2,'×'),metric('bioniceconomics',0,' h')],
+        [metric('dpcanvas',100),metric('lineage',30,'/100')],
+        [metric('goldilocks',9,'/10'),metric('charter',35)],
+        [metric('agilecompliance',100),metric('dodaudit',80)],
+        [metric('psysafety',90,'/100'),metric('blameidx',75,'/100')],
+        [metric('skillmatrix',90,'/100'),metric('twoinbox',45,'/100')]
+    ]) {
+        assert.ok(check(a,b)?.mixed,a.snapshot.tool);
+        assert.equal(check(a,{...b,preview:true}),null);
+    }
 });
 test('paired journal and profile imports validate first and never accept raw replies or profile keys',()=>{
     const data=new Map();
@@ -190,6 +212,14 @@ test('live demonstrations use the isolated calculators, explain real values, and
     for (const id of models.tools) {
         const model=models.sample(id);
         assert.ok(model,id);
+        const actual=guide.workings(model);
+        assert.ok(actual?.steps.length,id);
+        assert.equal(actual.truncated,false,id);
+        assert.deepEqual(actual.metrics,model.before.metrics,id);
+        for (const step of actual.steps) {
+            assert.ok(step.args.every(v=>Number.isFinite(v)||typeof v==='boolean'),id);
+            assert.doesNotMatch(guide.termName(step.label)+' '+guide.equation(step),/NaN|undefined|Infinity|\[object Object\]/,id);
+        }
         assert.ok(!/NaN|undefined|\[object Object\]/.test(guide.explain(model).join(' ')),id);
         if (!['mysteryshop','roi','flow','expgap'].includes(id)) {
             const [rule,output,example]=guide.explain(model);
@@ -199,4 +229,10 @@ test('live demonstrations use the isolated calculators, explain real values, and
     }
     assert.match(guide.explain(roi).join('\n'),/205,000/);
     assert.equal(guide.explain(roi).length,4);
+    const ticker=models.sample('ticker');
+    assert.deepEqual(Array.from(ticker.walkthrough().steps,s=>guide.equation(s)),
+        ['6 × 125 = 750','750 ÷ 60 = 12.5','12.5 × 1.2 = 15']);
+    assert.equal(guide.equation(ticker.walkthrough(0,5).steps[0]),'5 × 125 = 625');
+    assert.equal(ticker.before.metrics[0].value,15);
+    assert.equal(guide.equation({op:'/',args:[1,3],value:1/3}),'1 ÷ 3 ≈ 0.33333333');
 });

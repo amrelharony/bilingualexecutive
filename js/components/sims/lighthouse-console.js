@@ -165,6 +165,11 @@ document.addEventListener('alpine:init', () => {
             this.demoTimer = 220; // 3min40sec — Tariq's actual time from Ch.9
             this.demoQuestionIdx = 0;
             this.demoAnswers = [];
+            this.resumeDemoTimer();
+        },
+
+        resumeDemoTimer() {
+            if (this.demoTimerHandle) clearInterval(this.demoTimerHandle);
             this.demoTimerHandle = setInterval(() => {
                 this.demoTimer--;
                 if (this.demoTimer <= 0) {

@@ -3,6 +3,14 @@
 .amr-sprite[data-rig] {position:relative}
 [data-registration] canvas.amr-registration {display:block;width:100%;height:100%;pointer-events:none}
 [data-registration] canvas.amr-look {display:none}
+/* The mesh includes the head, shoulders and prop in one continuous surface. */
+.amr-page-sprite[data-skeleton] canvas.amr-registration {
+    position:absolute;inset:0;clip-path:none!important;
+}
+.amr-page-sprite[data-skeleton]::before {content:none!important}
+.amr-page-sprite[data-skeleton] {padding-top:0!important}
+[data-skeleton][data-articulated] {animation:none}
+.amr-page-sprite[data-skeleton] .amr-lid-anchor {transform-origin:0 0}
 .amr-lid-anchor {display:none}
 @media (prefers-reduced-motion:no-preference) {
     .amr-page-sprite .amr-lid-anchor {

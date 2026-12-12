@@ -42,9 +42,9 @@
     const coachingTracks={
         explain:['dialogue','054','450','0453','345','060','605','4605','640','604','354','0345'],
         challenge:['expression','413','513','323','713','463','263','453','143','623','743','153'],
-        coach:['dialogue','605','065','054','534','6045','0650','405','6405','650','3543','0565'],
-        progress:['controls','456','465','4564','4567','4664','4654','4565','4656','465','467','45674'],
-        translate:['dialogue','650','6504','654','635','605','6045','6545','645','640','653','6054']
+        coach:['dialogue','0654','065','0540','534','6045','0650','405','6405','650','3543','0565'],
+        progress:['controls','456','465','4564','4567','4664','4654','4565','4656','4545','467','45674'],
+        translate:['dialogue','056','6504','654','635','6050','6406','6545','645','6540','653','6054']
     };
     function coaching(mode,result,tool) {
         if (!Object.hasOwn(coachingTracks,mode)) return;
@@ -147,6 +147,16 @@
             const midway = cell('expression',[4,1,5,4,0,5,4,2,5][i]);
             const glance = cell('expression',[7,1,7,4,0,5,6,2,6][i]);
             const center = frames.get('gaze-center');
+            if (dir==='center') {
+                // Return from reading, blink, then settle on the reader.
+                // The generic directions would repeat the same centre cell
+                // or leave Amr's eyes closed on the final frame.
+                put('notice-center',[frames.get('gaze-down'),center],[95,420]);
+                put('follow-center',[neutral,closedEyes,neutral],[105,90,680]);
+                put('scan-center',[frames.get('gaze-left'),center,frames.get('gaze-right'),center],[300,180,300,480]);
+                put('check-center',[neutral,cell('expression',5),cell('expression',4),closedEyes,neutral],[90,285,285,95,480]);
+                return;
+            }
             put('notice-'+dir,[center,target],[95,420]);
             put('follow-'+dir,[neutral,midway,glance],[105,240,680],null,i===0||i===6);
             put('scan-'+dir,[target,center,target,center],[360,180,360,480]);
@@ -283,52 +293,224 @@
         face.brows.style.backgroundPosition = (clip?.mood==='curious' || cell.frame==='dialogue@2') ? '66.66667% 0%' : cell.position;
         face.mouth.style.backgroundPosition = cell.position;
         face.mouth.hidden = pose!=='speaking';
+        if (pose==='speaking') syncFace(sprite,talk.get(sprite));
+    }
+    // The dialogue sheet has four registered drawings: rest / open /
+    // rounded / teeth. Predict phones where the engine gives only a word
+    // offset. This is deliberately local, with no microphone analysis.
+    const pronunciations={
+        a:'AH',the:'DH AH',is:'IH Z',of:'AH V',one:'W AH N',two:'T UW',you:'Y UW',your:'Y AO R',
+        are:'AA R',we:'W IY',to:'T UW',do:'D UW',does:'D AH Z',go:'G OW',our:'AW R',
+        should:'SH UH D',could:'K UH D',would:'W UH D',first:'F ER S T',more:'M AO R',than:'DH AE N',
+        result:'R IH Z AH L T',results:'R IH Z AH L T S',change:'CH EY N JH',changed:'CH EY N JH D',
+        before:'B IH F AO R',after:'AE F T ER',risk:'R IH S K',growth:'G R OW TH',cost:'K AO S T',
+        score:'S K AO R',value:'V AE L Y UW',percent:'P ER S EH N T',time:'T AY M',
+        customer:'K AH S T AH M ER',business:'B IH Z N IH S',technology:'T EH K N AA L AH JH IY',
+        money:'M AH N IY',revenue:'R EH V AH N UW',flow:'F L OW',through:'TH R UW',
+        enough:'IH N AH F',though:'DH OW',thought:'TH AO T',now:'N AW',how:'HH AW',
+        data:'D EY T AH',team:'T IY M',book:'B UH K',people:'P IY P AH L',amr:'AA M R'
+    };
+    const letterNames='EY|B IY|S IY|D IY|IY|EH F|JH IY|EY CH|AY|JH EY|K EY|EH L|EH M|EH N|OW|P IY|K Y UW|AA R|EH S|T IY|Y UW|V IY|D AH B AH L Y UW|EH K S|W AY|Z IY'.split('|');
+    const digits='Z IH R OW|W AH N|T UW|TH R IY|F AO R|F AY V|S IH K S|S EH V AH N|EY T|N AY N'.split('|');
+    const arabicDigits='صفر واحد اثنين ثلاثة أربعة خمسة ستة سبعة ثمانية تسعة'.split(' ');
+    const sounds={
+        tion:'SH AH N',sion:'ZH AH N',tch:'CH',dge:'JH',igh:'AY',ph:'F',sh:'SH',ch:'CH',
+        th:'TH',ng:'NG',ck:'K',ee:'IY',ea:'IY',ie:'IY',oo:'UW',oi:'OY',oy:'OY', ou:'AW',ow:'OW',
+        qu:'K W',aw:'AO',au:'AO',ai:'EY',ay:'EY',oa:'OW',wh:'W',er:'ER',ar:'AA R',or:'AO R',
+        a:'AE',e:'EH',i:'IH',o:'OW',u:'UH',y:'IY',c:'K',q:'K',x:'K S'
+    };
+    function english(word) {
+        const lower=word.toLowerCase();
+        if (Object.hasOwn(pronunciations,lower)) return pronunciations[lower].split(' ');
+        if (/^[A-Z]{2,5}$/.test(word)) return Array.from(word,c=>letterNames[c.charCodeAt(0)-65]).join(' ').split(' ');
+        const letters=lower.replace(/^kn/,'n').replace(/^wr/,'r').replace(/([bdfglmnprst])\1/g,'$1')
+            .replace(/c(?=[eiy])/g,'s').replace(/([^aeiouy])e$/,'$1');
+        const phones=[];
+        for(let i=0;i<letters.length;) {
+            let count=1;
+            for(const n of [4,3,2]) {
+                if (i+n<=letters.length && Object.hasOwn(sounds,letters.slice(i,i+n))) {count=n;break;}
+            }
+            const part=letters.slice(i,i+count);
+            phones.push(...(sounds[part] || part.toUpperCase()).split(' '));
+            i+=count;
+        }
+        return phones;
+    }
+    function pronunciation(word,ar) {
+        if (/^[A-Za-z]+$/.test(word)) return english(word);
+        if (/^[\d٠-٩۰-۹]+$/u.test(word)) {
+            const numbers=Array.from(word,c=>c.charCodeAt(0)&15);
+            return ar ? Array.from(numbers.map(n=>arabicDigits[n]).join('')) : numbers.map(n=>digits[n]).join(' ').split(' ');
+        }
+        if (/^[%٪]$/u.test(word)) return ar ? Array.from('بالمئة') : english('percent');
+        return Array.from(word.normalize('NFC'));
+    }
+    function language(text) {
+        const arabic=text.match(/[\u0621-\u064a\u0671-\u06d3]/gu)?.length || 0;
+        const latin=text.match(/[a-z]/gi)?.length || 0;
+        return arabic>0 && arabic*1.3>=latin ? 'ar-EG' : 'en-US';
+    }
+    // Keep UTF-16 offsets in the original utterance. Never use offsets in
+    // normalized Arabic or expanded acronyms as SpeechSynthesis charIndex.
+    function score(text) {
+        const source=String(text || '');
+        const beats=[],words=[];
+        let at=0;
+        const ar=language(source)==='ar-EG';
+        function add(shape,ms,cue='',merge=false) {
+            const previous=beats.at(-1);
+            if (merge && previous?.shape===shape && previous.ms+ms<=240) previous.ms+=ms;
+            else beats.push({at,shape,ms,cue});
+            at+=ms;
+        }
+        for (const token of source.matchAll(/[A-Za-z]+|[\u0621-\u065f\u0670-\u06d3]+|[\d٠-٩۰-۹]+|[%٪]|[.!?؟…]+|[,،؛;:—–]+|\s+|[\p{L}\p{N}]+/gu)) {
+            const word=token[0],index=token.index;
+            if (/^\s/u.test(word)) {
+                if (!beats.length || beats.at(-1).cue==='pause') continue;
+                const newline=/[\r\n]/.test(word);
+                add(0,newline?250:44,newline?'pause':'gap');
+                continue;
+            }
+            if (/^[.!?؟…,،؛;:—–]/u.test(word)) {
+                if (/^[.,]$/.test(word) && /\d/.test(source[index-1]) && /\d/.test(source[index+1])) continue;
+                const question=/[?؟]/u.test(word);
+                const accent=question?'question':word.includes('!')?'emphasis':'';
+                if (accent && words.length) {
+                    const from=words.at(-1).at;
+                    for (let i=beats.length-1;i>=0 && beats[i].at>=from;i--) beats[i].cue=accent;
+                }
+                add(0,word.includes('…') || word==='...'?475:/[.!?؟]/u.test(word)?305:188,'pause');
+                continue;
+            }
+            words.push({index,end:index+word.length,at});
+            const first=beats.length;
+            for (const sound of pronunciation(word,ar)) {
+                if (sound==='ّ') { // Shadda doubles the preceding consonant.
+                    if (beats.length>first) {beats.at(-1).ms+=48;at+=48;}
+                    continue;
+                }
+                if (/^[ْـ\u0653-\u065f]$/u.test(sound)) continue;
+                const closed=/^(?:M|B|P|[بم])$/u.test(sound);
+                const round=/^(?:UW|UH|OW|OY|AO|W|SH|CH|JH|ZH|[وؤٌُشج])$/u.test(sound);
+                const spread=/^(?:IY|IH|EH|Y|V|F|S|Z|TH|DH|[يئٍِفثذسزص])$/u.test(sound);
+                const vowel=/^(?:AA|AE|AH|AO|AW|AY|EH|ER|EY|IH|IY|OW|OY|UH|UW|[اآأإىويئؤًٌٍَُِٰ])$/u.test(sound);
+                const ms=vowel?(/^(?:IY|UW|OW|[اآى])$/u.test(sound)?108:83):closed?63:49;
+                add(closed?0:round?2:spread?3:1,ms,'',beats.length>first);
+                if (sound==='AY' || sound==='EY') add(3,55);
+                if (sound==='AW') add(2,55);
+            }
+        }
+        add(0,88,'end');
+        return {words,beats,duration:at};
+    }
+    function visemes(text) {
+        return score(text).beats.map(({shape,ms})=>[shape,ms]);
+    }
+    // Keep a single absolute clock. Slow phones can skip stale frames instead
+    // of accumulating timer drift. A real boundary re-anchors the WHOLE
+    // remaining line, including when the engine reports just its first word.
+    function speechClock(plan,start,rate=1) {
+        let origin=start,offset=0,pausedAt=null,previous;
+        const base=1/Math.min(3,Math.max(.25,Number(rate)||1));
+        let pace=base;
+        const position=now=>offset+Math.max(0,(pausedAt ?? now)-origin)/pace;
+        function boundary(event,now) {
+            const index=event.charIndex;
+            if (pausedAt!==null || !Number.isInteger(index) || index<0 ||
+                (event.name && event.name!=='word' && event.name!=='sentence')) return false;
+            const word=plan.words.find(w=>w.end>index);
+            if (!word || (previous && word.at<=previous.at)) return false;
+            // Use the audio clock when supplied in seconds. Some mobile
+            // engines always emit zero, or report milliseconds instead.
+            const elapsed=Number(event.elapsedTime)*1000;
+            if (previous && previous.now!==null) {
+                const distance=word.at-previous.at, wall=now-previous.now;
+                const audio=elapsed-previous.elapsed;
+                const actual=audio>0 && Math.abs(audio-wall)<Math.max(120,wall*.35)?audio:wall;
+                if (distance>=85 && actual>=65) {
+                    const ratio=Math.min(2.1*base,Math.max(.48*base,actual/distance));
+                    pace=pace*.62+ratio*.38;
+                }
+            }
+            previous={at:word.at,now,elapsed};
+            offset=word.at;
+            origin=now;
+            return true;
+        }
+        function pause(now) {
+            if (pausedAt===null) pausedAt=now;
+        }
+        function resume(now) {
+            if (pausedAt===null) return;
+            origin+=now-pausedAt;
+            pausedAt=null;
+            if (previous) previous.now=null;
+        }
+        function sample(now) {
+            if (pausedAt!==null) return {shape:0,cue:'pause',delay:0};
+            const t=position(now);
+            let low=0,high=plan.beats.length;
+            while(low+1<high) {
+                const i=(low+high)>>1;
+                if (plan.beats[i].at<=t) low=i;
+                else high=i;
+            }
+            const {shape,cue}=plan.beats[low];
+            const next=plan.beats[high];
+            return {shape,cue,delay:next?Math.max(8,Math.ceil((next.at-t)*pace)):0};
+        }
+        return {boundary,pause,resume,sample};
     }
     function stop(sprite) {
-        const state = talk.get(sprite);
-        if (state) clearTimeout(state.timer);
+        const state=talk.get(sprite);
+        if (!state) return;
+        clearTimeout(state.timer);
         talk.delete(sprite);
+        delete sprite.dataset.prosody;
     }
-    // Four visemes on the dialogue atlas. A word boundary from Web Speech
-    // always overrides the predicted timing. Between boundaries, follow the
-    // actual spelling, with longer holds for vowels and punctuation.
-    function visemes(text) {
-        const beats=[];
-        for(const sound of String(text||'').toLowerCase().slice(0,4096).match(/oo|ou|ow|ee|ea|ie|sh|ch|th|[\s]+|./gu)||[]){
-            const pause=/[.,;،؟?!…:\n]/u.test(sound);
-            const shut=pause || /^[\smbpبم]/u.test(sound);
-            const mouth=shut?0:/^(oo|ou|ow|sh|ch|[ouwقو])/.test(sound)?2:/^[eiyي]/.test(sound)?3:1;
-            const hold=pause?185:shut?42:/[aeiouايؤو]/u.test(sound)?86:43;
-            const previous=beats.at(-1);
-            if(previous && previous[0]===mouth) previous[1]=Math.min(260,previous[1]+hold);
-            else beats.push([mouth,hold]);
-        }
-        if(!beats.length) return [[1,90],[3,85],[2,100],[0,60]];
-        beats.push([0,85]);
-        return beats;
+    function syncFace(sprite,state,sample) {
+        const face=layers.get(sprite);
+        if (!face || !state) return;
+        const {shape,cue}=sample || state.clock.sample(window.performance.now());
+        face.mouth.style.backgroundPosition=(shape*100/3)+'% 0%';
+        face.brows.style.backgroundPosition=cue==='question' || cue==='emphasis'?'66.66667% 0%':neutral.position;
+        sprite.dataset.prosody=cue;
     }
-    function speak(sprite,active,word) {
-        if (!sprite || !window.AmrArt) return;
-        if (!active || calm()) {
+    function pulse(sprite,state) {
+        if (state!==talk.get(sprite)) return;
+        clearTimeout(state.timer);
+        if (!sprite.isConnected || document.hidden || calm()) {
             stop(sprite);
+            if (sprite.isConnected) window.AmrArt.paint(sprite,'at-rest');
+            return;
+        }
+        if (!layers.has(sprite)) return; // Async atlas load calls pulse when ready.
+        const sample=state.clock.sample(window.performance.now());
+        syncFace(sprite,state,sample);
+        if (sample.delay) state.timer=setTimeout(()=>pulse(sprite,state),sample.delay);
+    }
+    function speak(sprite,active,text,rate=1) {
+        if (!sprite || !window.AmrArt) return;
+        stop(sprite);
+        if (!active || calm()) {
             if (sprite.dataset.pose==='speaking' || !active) window.AmrArt.paint(sprite,'at-rest');
             return;
         }
-        const state = talk.get(sprite) || {index:0};
+        const state={clock:speechClock(score(text),window.performance.now(),rate)};
         talk.set(sprite,state);
-        clearTimeout(state.timer);
-        state.beats=visemes(word);
-        state.index = 0;
-        function pulse() {
-            if (state!==talk.get(sprite)) return;
-            if (!sprite.isConnected || document.hidden || calm()) return stop(sprite);
-            const face = layers.get(sprite);
-            const [shape,ms]=state.beats[state.index++];
-            if (face) face.mouth.style.backgroundPosition = (shape*100/3)+'% 0%';
-            if(state.index<state.beats.length) state.timer=setTimeout(pulse,ms);
-        }
-        if (sprite.dataset.pose!=='speaking') window.AmrArt.paint(sprite,'speaking',pulse);
-        else pulse();
+        if (sprite.dataset.pose==='speaking' && layers.has(sprite)) pulse(sprite,state);
+        else window.AmrArt.paint(sprite,'speaking',()=>pulse(sprite,state));
     }
-    window.AmrCharacter = Object.freeze({install,draw,clear,speak,visemes,groups,moods:Object.freeze(moods),directions,coaching,motion});
+    function speechEvent(sprite,kind,event) {
+        const state=talk.get(sprite);
+        if (!state) return;
+        const now=window.performance.now();
+        if (kind==='pause') state.clock.pause(now);
+        else if (kind==='resume') state.clock.resume(now);
+        else if (kind!=='boundary' || !state.clock.boundary(event,now)) return;
+        pulse(sprite,state);
+    }
+    window.AmrCharacter = Object.freeze({install,draw,clear,speak,speechEvent,visemes,language,
+        score,speechClock,groups,moods:Object.freeze(moods),directions,coaching,motion});
 })();

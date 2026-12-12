@@ -12,6 +12,7 @@ document.addEventListener('alpine:init', () => {
         playerName: '',
         playStyle: { manual: 0, legacy: 0, modern: 0 }, 
         gamePath: [], 
+        moves: [],
         outcome: null,
         leaderboard: [],
         isSubmitting: false,
@@ -73,6 +74,7 @@ document.addEventListener('alpine:init', () => {
             this.hp = 100;
             this.score = 0;
             this.playStyle = { manual: 0, legacy: 0, modern: 0 };
+            this.moves = [];
             this.outcome = null;
             this.logs = ["SYSTEM: Connected to Corporate Network...", "SYSTEM: Threat Scanning..."];
             
@@ -95,12 +97,13 @@ document.addEventListener('alpine:init', () => {
             }, 800);
         },
 
-        resolveMove(choice) {
+        resolveMove(choice, draw = Math.random) {
             // 1. Apply Logic
             this.playStyle[choice.type]++;
             
             // Risk Calculation: Does the move fail?
-            const roll = Math.random() * 100;
+            const roll = draw() * 100;
+            this.moves.push([this.gamePath[this.level - 1].options.indexOf(choice), roll < choice.risk]);
             let damage = choice.cost; 
             let points = choice.score;
             let logMsg = choice.msg;

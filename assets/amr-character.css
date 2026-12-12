@@ -8,9 +8,24 @@
 .amr-brows { mask-image:radial-gradient(ellipse 11% 2.1% at 49% 18%, black 70%, transparent); }
 .amr-eyes { mask-image:radial-gradient(ellipse 12.5% 3.1% at 49% 20.9%, black 78%, transparent); opacity:0; }
 .amr-mouth { mask-image:radial-gradient(ellipse 10% 4.5% at 50% 29.5%, black 72%, transparent); }
+.amr-talk-intro .amr-spoken-language {
+    margin-inline-start:auto; min-width:0; max-width:55%; min-height:44px; padding-inline:10px;
+    border-radius:10px; background:var(--shell-selected); color:var(--shell-ink); font:inherit;
+}
+.amr-answer-source:has(.amr-pause-answer) {flex-wrap:wrap;row-gap:0}
+.amr-answer-source:has(.amr-pause-answer)>span {flex:1 1 85px;overflow-wrap:anywhere}
+.amr-pause-answer {
+    min-height:44px;padding-inline:10px;border-radius:9px;color:var(--shell-accent);
+    font-weight:600;background:var(--shell-selected);
+}
+.amr-pause-answer:disabled {opacity:.65}
 @media (prefers-reduced-motion:no-preference) {
     .amr-eyes { animation: amr-blinking 4.8s steps(1,end) infinite; }
     .amr-brows { animation: amr-raising 4.8s ease-in-out infinite; }
+    [data-prosody] .amr-brows {animation:none;transition:translate .09s ease-out}
+    [data-prosody="question"] .amr-brows {translate:0 -.35%}
+    [data-prosody="emphasis"] .amr-brows {translate:0 -.18%}
+    [data-prosody="pause"] .amr-brows {translate:0 .1%}
     [data-articulated] {transform-origin:50% 96%; animation:amr-breathe 4.8s ease-in-out infinite;}
     [data-mood="focused"] [data-articulated] {animation-duration:3.7s}
     [data-mood="sleepy"] [data-articulated] {animation-duration:6.4s}

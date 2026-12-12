@@ -55,8 +55,51 @@ function scene(activity,metric,mode='balanced',history=[]) {
         matchMedia:()=>({matches:false}),setTimeout:(fn,t)=>{if(t===5060) timers.push(fn);},clearTimeout(){}});
     events['amr-pose-change']({detail:{pose:'tool-result',activity:receipt}});
     timers.forEach(fn=>fn());
-    return {offers,awareness:win.AmrAwareness};
+    return {offers,awareness:win.AmrAwareness,win,events};
 }
+test('Playful callbacks unlock in stages, alternate and stay out of serious modes',()=>{
+    const {awareness:a,win}=scene({tool:'roi'},5,'playful');
+    assert.equal(a.familiarity(),0);
+    assert.equal(a.aside('coffee-break'),'');
+    win.AmrOffice={collectionSize:6};
+    assert.ok(a.aside('drop-pen'));
+    assert.equal(a.aside('repair-chart'),'');
+    win.AmrOffice.collectionSize=12;
+    assert.ok(a.aside('repair-chart'));
+    assert.equal(a.aside('chess-match'),'');
+    win.AmrBank={state:()=>({level:6})};
+    assert.equal(a.familiarity(),5);
+    assert.ok(a.review('chess-match'));
+    const lines=Array.from({length:5},()=>a.aside('coffee-break'));
+    assert.equal(new Set(lines).size,5);
+    assert.equal(a.aside('coffee-break'),lines[0]);
+    assert.equal(a.aside('constructor'),'');
+    assert.equal(a.aside('tool-result'),'');
+    for(const mode of ['quiet','professional','balanced']){
+        win.AmrLife.mode=mode;
+        assert.equal(a.review('chess-match'),'');
+        assert.equal(a.aside('trophy-selfie'),'');
+    }
+});
+test('Distinct active days count once per Cairo day and reset on account changes',()=>{
+    let saved={visits:4,lastVisit:'2020-02-12'};
+    const events={};
+    const win={AmrCharacter:{moods:['relaxed']},AmrLife:{mode:'playful'},
+        addEventListener:(type,fn)=>events[type]=fn,
+        safeStorage:{getJSON:()=>saved,setJSON:(_,value)=>{saved=value;},remove:()=>{saved=null;}}};
+    const document={querySelector:()=>({dataset:{}}),addEventListener(){}};
+    vm.runInNewContext(read('amr-awareness'),{window:win,document,
+        matchMedia:()=>({matches:false}),setTimeout(){},clearTimeout(){}});
+    const a=win.AmrAwareness;
+    document.hidden=true;a.visit();
+    assert.equal(saved.visits,4);
+    document.hidden=false;a.visit();a.visit();
+    assert.equal(saved.visits,5);
+    assert.equal(a.familiarity(),2);
+    events['amr-sync-scope-change']();
+    assert.equal(a.familiarity(),0);
+    assert.equal(saved,null);
+});
 test('Only the current committed result can trigger a special prop',()=>{
     assert.equal(scene({tool:'roi'},500).offers[0],'inspect-roi');
     assert.notEqual(scene({tool:'roi'},499).offers[0],'inspect-roi');
@@ -150,22 +193,27 @@ test('V5 production targets count reusable performances separately from tool cho
     const win={AmrStudio:studio};
     const context={window:win,document:{baseURI,addEventListener(){}},navigator:{},URL,
         matchMedia:()=>({matches:false,addEventListener(){}}),IntersectionObserver:class{}};
-    for(const file of ['amr-scenes','amr-actions','amr-character','amr-tool-choreography'])
+    for(const file of ['amr-scenes','amr-actions','amr-character','amr-tool-choreography','amr-proportions'])
         vm.runInNewContext(read(file),context);
-    let catalog;
-    win.AmrStudio={...studio,install(register,frames,clips){
-        studio.install(register,frames,clips);
-        catalog=clips;
-    }};
-    vm.runInNewContext(read('amr-art'),context);
+    vm.runInNewContext(read('amr-art').replace('window.AmrArt = {',
+        'window.catalog=clips;window.propTrack=propTrack;window.AmrArt = {'),context);
+    const catalog=win.catalog;
     const ids=[...catalog.keys()];
     const groups=win.AmrCharacter.groups;
     const office=read('amr-office');
     const secrets=vm.runInNewContext(office.slice(office.indexOf('const finds='),office.indexOf("const key='amr-office-discoveries"))+';Object.keys(finds)');
+    // Exclude single-source holds even when the rig animates them. Compare
+    // real cells after repairs, so aliases cannot inflate a category count.
+    function signature(clip,includeTiming=false) {
+        const cells=clip.cells.map(c=>[c.url,c.position,c.size].join('|'));
+        if (new Set(cells).size<2) return null;
+        const timing=includeTiming?[clip.timing,clip.loop??-1,clip.effect||'']:[];
+        return JSON.stringify([cells,!!clip.mirror,...timing]);
+    }
     const check=(label,keys,min)=>{
-        const count=new Set(keys).size;
-        assert.ok(count>=min,label+' '+count+'/'+min);
         for (const name of keys) assert.ok(catalog.get(name)?.cells.length,name);
+        const count=new Set(keys.map(name=>signature(catalog.get(name))).filter(Boolean)).size;
+        assert.ok(count>=min,label+' '+count+'/'+min);
         t.diagnostic(label+' '+count+' / '+min);
     };
     check('Expressions',groups.Expressions,40);
@@ -180,15 +228,20 @@ test('V5 production targets count reusable performances separately from tool cho
         check(name,ids.filter(id=>id.includes(name+'-')),n);
     const tools=win.AmrToolChoreography;
     const plans=new Set();
+    const performances=new Set(ids.map(name=>signature(catalog.get(name),true)).filter(Boolean));
+    const base=performances.size;
     const inputs=['start','work','edit','invalid','calculating'];
     for(const tool of tools.tools) for(const phase of inputs.concat(['preview','first','improved','same','worse','changed'])){
         const kind=inputs.includes(phase)?'tool-input':'tool-result';
-        const plan=tools.plan({tool,phase,tone:phase==='worse'?'caution':'neutral'},kind);
-        plans.add(JSON.stringify([tool,plan.order,plan.timing]));
+        const activity={tool,phase,tone:phase==='worse'?'caution':'neutral'};
+        const track=win.propTrack(tool,kind,activity.tone,activity);
+        const motion=signature(track);
+        assert.ok(motion,tool+' '+phase);
+        plans.add(motion);
+        performances.add(signature(track,true));
     }
-    // Category counts overlap. Count each clip ID and each unique
-    // tool-specific frame order with its timing once for the grand total.
+    // Categories overlap. Deduplicate complete timelines across the full library.
     assert.ok(plans.size>=489);
-    assert.ok(catalog.size+plans.size>=1020);
-    t.diagnostic(catalog.size+' named clips + '+plans.size+' tool plans = '+(catalog.size+plans.size)+' performances');
+    assert.ok(performances.size>=1020);
+    t.diagnostic(base+' distinct multi-cell clips + '+plans.size+' tool plans = '+performances.size+' performances');
 });

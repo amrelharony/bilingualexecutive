@@ -1,6 +1,6 @@
 /* Measurements are in 192 × 256 stage units, even on the high resolution
    atlases. Keep the same reference for the gallery, page, tools and dialogs.
-   No device camera, pose estimation or pixel reads are needed at runtime. */
+   Measurements don't require a device camera or live pose estimation. */
 (() => {
     'use strict';
     const master = Object.freeze({temple:62,crown:8,waist:157,ankle:229,sole:249});
@@ -174,7 +174,7 @@
         const point=([x,y])=>[map(axes[0],x),map(axes[1],y)];
         const stroke=(list,color,width)=>{
             g.beginPath();list.forEach(p=>g.lineTo(...point(p)));
-            g.strokeStyle=color;g.lineWidth=width;g.stroke();
+            g.strokeStyle=color;g.lineWidth=width*(g.canvas?.width || 384)/384;g.stroke();
         };
         g.save();g.lineJoin='round';g.lineCap='round';
         if(pose==='technology-view') {
@@ -198,13 +198,14 @@
         }
         g.restore();
     }
-    function draw(sprite,cell,image,beat=0) {
-        const plan=cell.file && layout(cell.file,cell.index);
+    const original={x:[[0,0],[192,192]],y:[[0,0],[256,256]]};
+    function draw(sprite,cell,image,beat=0,skinned=false) {
+        const plan=cell.file && (layout(cell.file,cell.index) || (skinned && original));
         if (!plan || !image?.naturalWidth) return clear(sprite);
         let pair=layers.get(sprite);
         if (!pair) {
             const base=canvas(sprite,'amr-registration');
-            pair={canvas:base,g:base.getContext('2d')};layers.set(sprite,pair);
+            pair={canvas:base,g:base.getContext('2d',{willReadFrequently:true})};layers.set(sprite,pair);
         }
         const {g}=pair;
         if (!g) return clear(sprite);
@@ -212,10 +213,14 @@
         const [u,v]=cell.position.split(' ').map(parseFloat);
         const sx=Math.round(u*(image.naturalWidth-192*scale)/100);
         const sy=Math.round(v*(image.naturalHeight-256*scale)/100);
-        g.clearRect(0,0,384,512);
+        const resolution=skinned && (scale<=1 || sprite.clientHeight<=155) ? 1 : 2;
+        if (pair.canvas.width!==192*resolution) {
+            pair.canvas.width=192*resolution;pair.canvas.height=256*resolution;
+        }
+        g.clearRect(0,0,pair.canvas.width,pair.canvas.height);
         // Use shared integer boundaries on the destination canvas. Adjacent
         // pieces meet at every device pixel ratio and at fractional CSS sizes.
-        const axes=[plan.x,plan.y].map(axis=>axis.map(([src,dst])=>[src*scale,Math.round(dst*2)]));
+        const axes=[plan.x,plan.y].map(axis=>axis.map(([src,dst])=>[src*scale,Math.round(dst*resolution)]));
         const [xs,ys]=axes;
         for (let i=1;i<xs.length;i++) for(let j=1;j<ys.length;j++) {
             const [x,l]=xs[i-1],[x1,r]=xs[i],[y,t]=ys[j-1],[y1,b]=ys[j];
@@ -223,12 +228,13 @@
         }
         if(cell.file==='executive/curiosity10') instrument(g,axes,sprite.dataset.pose,cell.index,beat);
         sprite.dataset.registration='true';
-        const follow=sprite.classList.contains('amr-page-sprite') && /^(tool|lever)-/.test(sprite.dataset.pose);
+        const follow=!skinned && sprite.classList.contains('amr-page-sprite') && /^(tool|lever)-/.test(sprite.dataset.pose);
         if (follow) {
             pair.look ||= canvas(sprite,'amr-registration amr-look');
             const head=pair.look.getContext('2d');
             head.clearRect(0,0,384,512);head.drawImage(pair.canvas,0,0,384,158,0,0,384,158);
         } else if (pair.look) {pair.look.remove();pair.look=null;}
+        return pair;
     }
     window.AmrProportions=Object.freeze({master,layout,replacement,draw,clear});
 })();

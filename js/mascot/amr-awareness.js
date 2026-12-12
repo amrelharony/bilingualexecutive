@@ -24,12 +24,22 @@
         'little-book','present','fix-hair','late','side-rest','report-ready','catch-papers','check-math','repair-chart','count-steps','squint'];
     const read=()=>storage?.getJSON(key)||{};
     const initial=read();
+    // Distinct active days, capped at the final set of callbacks. No visit log
+    // or personal answers are needed when the reader returns to the study.
+    let lastVisit=initial.lastVisit, visits=Number.isInteger(initial.visits)?Math.max(0,Math.min(11,initial.visits)):0;
+    const turns=new Map();
     const fresh=initial.at<=Date.now() && Date.now()-initial.at<45*60000;
     let mood=fresh && window.AmrCharacter.moods.includes(initial.mood)?initial.mood:'relaxed';
     let routine=initial.day===today() && initial.period===time() && Number.isInteger(initial.step)?initial.step:0;
     let period=initial.period, day=initial.day, moodUntil=0, moodTimer, moodPriority=0, count=0, pending;
     actor.dataset.mood=mood;
-    const save=()=>storage?.setJSON(key,{at:Date.now(),day,period,step:routine,mood});
+    const save=()=>storage?.setJSON(key,{at:Date.now(),day,period,step:routine,mood,lastVisit,visits});
+    function visit(){
+        const date=today();
+        if(life.mode==='quiet' || date===lastVisit || document.hidden)return;
+        lastVisit=date;visits=Math.min(11,visits+1);
+        save();
+    }
     function feel(next,priority=1,duration=7000) {
         if (life.mode==='quiet' || document.hidden || !window.AmrCharacter.moods.includes(next)) return;
         if (moodUntil>Date.now() && priority<moodPriority) return;
@@ -44,6 +54,7 @@
     }
     function reset() {
         moodUntil=0; moodPriority=0; mood=actor.dataset.mood='relaxed';
+        lastVisit=undefined;visits=0;turns.clear();
         storage?.remove(key); clearTimeout(moodTimer); clearTimeout(pending);
     }
     window.addEventListener('amr-sync-scope-change',reset);
@@ -55,12 +66,49 @@
     function familiarity() {
         const bank=window.AmrBank?.state?.();
         const seen=window.AmrOffice?.collectionSize||0;
-        return Math.min(3,Math.max(Math.floor(seen/6), (bank?.level||1)-1));
+        return Math.min(5,Math.max(Math.floor(seen/6), (bank?.level||1)-1,Math.floor((visits-1)/2)));
     }
     function surprise(recent=[]) {
-        const rewards=['inside-laptop','remote-present','filing-day','make-chair','run-right','run-left'];
+        const rewards=['inside-laptop','remote-present','filing-day','make-chair','run-right','run-left',
+            'edge-seat','corner-peek','lost-papers','straighten'];
         const repertoire=life.mode==='playful' ? extras.concat(rewards.slice(0,2*familiarity())) : extras;
         return choose(repertoire,recent);
+    }
+    // Entries unlock from left to right. Replaying a scene alternates the
+    // unlocked lines. A new tier gets the first word when it becomes available.
+    const asides={
+        'coffee-break':['My coffee has a seat on the board.','Coffee has the floor. Again.',
+            'The motion to refill passed unanimously.','I moved the coffee closer. Shorter supply chain.',
+            'Coffee just promoted me to head of refills.'],
+        'drop-pen':['Found the pen. Still looking for its cap.','The pen has requested a desk job.',
+            'The cap was in my pocket all along.'],
+        'repair-chart':['','The chart broke. The numbers are fine.','Found the missing point. It was on a break.',
+            'One dot left early. We’ll plot a return.'],
+        'chess-match':['','', 'Both sides want a meeting. I asked for a move.',
+            'The knight took a shortcut. Legal, apparently.','The pawns want a clearer promotion path.'],
+        'trophy-selfie':['I’ll hold the phone. You take the credit.','Good news. The trophy blinked first.',
+            'My good side? Whichever one has the trophy.','I came prepared. I brought confetti.'],
+        'signed-copy':['Signed in ink. Remember ink?','My pen made it through the whole signature.',
+            'One autograph. Zero approval forms.'],
+        'inside-laptop':['','I went looking for the cloud. It’s warm in here.',
+            'I found a tab we opened last Tuesday.'],
+        'spreadsheet-nap':['','','I closed my eyes for one fiscal quarter.',
+            'I counted cells instead of sheep.'],
+        'lost-papers':['','I’m testing a paperless office. The papers object.',
+            'That was the short version.'],
+        'mirror-talk':['','','My toughest audience. He knows all my lines.',
+            'We agreed on everything. I’m suspicious.'],
+        'corner-peek':['','','','Just checking whether that meeting is over.'],
+        'edge-seat':['','','','','Finally, a seat with no committee attached.']
+    };
+    function aside(pose){
+        if(life.mode!=='playful'||!Object.hasOwn(asides,pose))return '';
+        const lines=asides[pose].slice(0,familiarity()).filter(Boolean);
+        if(!lines.length)return '';
+        const previous=turns.get(pose);
+        const i=previous?.size===lines.length?(previous.i+1)%lines.length:lines.length-1;
+        turns.set(pose,{size:lines.length,i});
+        return lines[i];
     }
     function review(pose) {
         if(pose==='arrive-work'){
@@ -68,12 +116,8 @@
             const due=tasks.filter(item=>item.due<=today()).length;
             return due ? due+' '+(due===1?'commitment':'commitments')+' due. Check the office calendar.' : '';
         }
-        if(life.mode==='playful' && extras.includes(pose)){
-            const level=familiarity();
-            if(level>=3 && pose==='chess-match') return 'Both sides want a meeting. I’ve asked for a move instead.';
-            if(level>=2 && pose==='repair-chart') return 'The chart broke. The numbers are fine.';
-            if(level>=1 && pose==='drop-pen') return 'Found the missing pen. Still looking for its cap.';
-        }
+        const remark=aside(pose);
+        if(remark)return remark;
         if (pose!=='review-day' && pose!=='review-yesterday') return '';
         const yesterday=pose==='review-yesterday';
         const fmt=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',day:'2-digit',month:'2-digit',year:'numeric'});
@@ -99,6 +143,7 @@
         return options.find(p=>!recent.includes(p)) || choose(options,recent);
     }
     function played(pose) {
+        visit();
         if (routines[period]?.[routine]===pose) {routine++;save();}
         if (['sleepy','spreadsheet-nap','doze'].includes(pose)) feel('sleepy',2);
         if (['graduate','graduate-ten','climb-progress','chapter-done','progress-chart','five-tools'].includes(pose)) feel('proud',3,38000);
@@ -106,7 +151,7 @@
         if (extras.includes(pose)) feel('playful');
         window.AmrOffice?.discover(pose);
     }
-    window.AmrAwareness=Object.freeze({get mood(){return mood;},next,phrase,played,surprise,feel,review,chartSummary,progressValue,familiarity});
+    window.AmrAwareness=Object.freeze({get mood(){return mood;},next,phrase,played,surprise,feel,review,chartSummary,progressValue,familiarity,aside,visit});
     const reactions={invalid:'encouraging',start:'curious',work:'focused',edit:'focused',calculating:'focused',
         improved:'impressed',same:'reflective',changed:'reflective',worse:'concerned'};
     const visited=new Set();

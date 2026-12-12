@@ -109,7 +109,11 @@ test('every component can change a published metric without touching the live mo
                     if (!after || !after.metrics.some((m,i)=>m.value!==s.before.metrics[i].value)) continue;
                     const alternate=fixture(id,factory);
                     change(alternate,field,v,id);
-                    verify(after,originalReport(id,alternate));
+                    const actual=originalReport(id,alternate);
+                    verify(after,actual);
+                    const trace=s.walkthrough(i,v);
+                    verify(trace,actual);
+                    assert.ok(trace.steps.length,'no calculation walkthrough');
                     changed=true;
                     break;
                 }
@@ -146,6 +150,7 @@ test('weighted friction, 6 vs 2 clicks, invalid zero, mixed FinOps tickets and z
     assert.equal(audit.trial(1,100).extra.ratio,67);
     assert.equal(audit.trial(0,2500).metrics[0].value,7500);
     assert.ok(!JSON.stringify(audit.before).includes('build fix'));
+    assert.ok(!JSON.stringify(audit.walkthrough().steps).includes('build fix'));
     const project=fixture('roi',original.roi);
     project.inputs.squad_cost_per_week=0;
     project.inputs.software_cost=0;

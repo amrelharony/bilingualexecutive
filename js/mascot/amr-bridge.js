@@ -319,6 +319,10 @@
             const data=s.collect(msg.data);
             if(!data)return;
             if(received)return transmit('receipt','busy');
+            if(data.key==='exercise'){
+                if(!data.value?.checkpoint||!validDraft(data.value)||!catalog(data.value.tool))return transmit('receipt','invalid');
+                return receiveDraft(data.value);
+            }
             if(!handoff.accept(data))return transmit('receipt','invalid');
             received={bundle:data};syncFooter();
             if(dialog.open && view==='continuity')render();
@@ -327,11 +331,7 @@
             transmit('receipt','held');
         } else if(msg.kind==='draft' && validDraft(msg.data) && catalog(msg.data.tool)) {
             if(received) return transmit('receipt','busy');
-            received=msg.data;
-            syncFooter();
-            say('A draft arrived. Review it to choose what to keep.');
-            if(!dialog.open) window.AmrLife?.offer('planning',{priority:4,caption:'Open Drafts to review your handoff.'});
-            transmit('receipt','held');
+            receiveDraft(msg.data);
         } else if(msg.kind==='receipt') {
             const states=new Map([
                 ['busy','The other device already has a pending transfer.'],
@@ -342,6 +342,14 @@
             ]);
             if(states.has(msg.data)) say(states.get(msg.data));
         }
+    }
+    function receiveDraft(draft) {
+        received=draft;
+        if(dialog.open&&view==='draft')render();
+        syncFooter();
+        say('A draft arrived. Review it to choose what to keep.');
+        if(!dialog.open)window.AmrLife?.offer('planning',{priority:4,caption:'Open Drafts to review your handoff.'});
+        transmit('receipt','held');
     }
     async function connect(scanned) {
         if(session) return;
@@ -538,7 +546,7 @@
             await new Promise(resolve=>setTimeout(resolve,100));
             if(!connected() || received!==draft || !button.isConnected) return;
             const panel=panelFor(draft.tool);
-            if(activeTool()?.id===draft.tool && panel?.getClientRects().length && (draft.checkpoint && panel._x_dataStack || panel.querySelector('[x-model],[x-model\\.number]'))) break;
+            if(activeTool()?.id===draft.tool && panel?.getClientRects().length && (draft.checkpoint?currentExercise(draft.tool):panel.querySelector('[x-model],[x-model\\.number]'))) break;
         }
         render();
         if(activeTool()?.id!==draft.tool) say('Open the tool on this device, then return here.');
@@ -566,38 +574,48 @@
         button(body,'Dismiss draft',()=>finishDraft(false),'bridge-dismiss');
     }
     function currentExercise(id){
+        return exercise?.context(id,panelFor(id));
+    }
+    function captureProgress(id){
         const panel=panelFor(id);
-        if(panel?._x_dataStack)return Alpine.$data(panel);
+        return exercise?.snapshot(id,exercise.context(id,panel),panel);
     }
     function describeProgress(copy){
         make(body,'h4','',copy.summary);
         const details=make(body,'details','transfer-card');
         make(details,'summary','','Review all answers');
-        for(const line of copy.details)info(line,details);
+        const answers=info(copy.details.join('\n'),details);
+        answers.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:28dvh;overflow:auto';
+        answers.tabIndex=0;
     }
     function reviewProgress(draft){
         const state=currentExercise(draft.tool);
-        const copy=exercise.preview(draft.tool,state,draft.checkpoint);
+        const copy=exercise.preview(draft.tool,state,draft.checkpoint,panelFor(draft.tool));
         if(!copy){
             info('This exercise cannot accept the saved step. Check both versions and finish or reset any open result first.');
             button(body,'Check again',render);
             return;
         }
         describeProgress(copy);
-        const previous=JSON.stringify(exercise.snapshot(draft.tool,state)?.data);
-        info('This replaces the open exercise on this screen. '+(draft.tool==='kpi'?'':'Scores are recalculated from your choices. ')+'No result will be submitted.');
+        const previous=captureProgress(draft.tool)?.data;
+        if(draft.tool==='feed')info('This replaces today’s attempt on this device. Your points and streak stay the same.');
+        else if(draft.tool==='library')info('This replaces the books and tools you marked on this device.');
+        else if(draft.tool==='shadow')info('This replaces the inventory saved on this device, including the current entry.');
+        else if(app().tools.sims?.some(t=>t.id===draft.tool))info('This replaces your open simulation. Amr rebuilds progress from the choices without awarding points.');
+        else info('This replaces the current work in this tool. Run any calculation again to get your result.');
         primary('Replace and resume',b=>{
             if(!connected() || received!==draft || activeTool()?.id!==draft.tool || isLocked(draft.tool))return;
             const latest=currentExercise(draft.tool);
-            const fresh=exercise.preview(draft.tool,latest,draft.checkpoint);
-            if(!fresh || JSON.stringify(exercise.snapshot(draft.tool,latest)?.data)!==previous){
+            const panel=panelFor(draft.tool);
+            const fresh=exercise.preview(draft.tool,latest,draft.checkpoint,panel);
+            if(!fresh || !exercise.same(draft.tool,previous,captureProgress(draft.tool)?.data)){
                 render();return say('The exercise changed. Review again.');
             }
             if(!b.dataset.reviewed){
                 body.querySelector('details').open=true;
                 b.dataset.reviewed='yes';b.querySelector('span').textContent='Confirm replacement';return;
             }
-            Object.assign(latest,fresh.patch);
+            exercise.apply(latest,fresh,panel);
             finishDraft(true);
         },'check');
     }
@@ -608,28 +626,39 @@
         title(tool?.label||'Resume on another screen');
         const editable=tool && !isLocked(tool.id);
         const fields=editable ? controlsFor(panelFor(tool.id)).filter(f=>!f.options||f.value!=='') : [];
-        const copy=editable && exercise?.snapshot(tool.id,currentExercise(tool.id));
+        const copy=editable && captureProgress(tool.id);
         if(copy) {
             describeProgress(copy);
             info('Send the entire exercise so far, including earlier answers. Review it first and leave out private details.');
             primary('Send exercise progress',async b=>{
-                if(activeTool()?.id!==tool.id||isLocked(tool.id)||JSON.stringify(exercise.snapshot(tool.id,currentExercise(tool.id))?.data)!==JSON.stringify(copy.data)){
+                const peer=session;
+                if(!connected()||peer.sending)return;
+                const latest=captureProgress(tool.id);
+                if(activeTool()?.id!==tool.id||isLocked(tool.id)||!latest||!exercise.same(tool.id,copy.data,latest.data)){
                     render();return say('The exercise changed. Review again.');
                 }
                 if(!b.dataset.reviewed){
                     b.dataset.reviewed='yes';body.querySelector('details').open=true;
                     b.querySelector('span').textContent='Confirm send';return;
                 }
-                b.disabled=true;
-                await transmit('draft',{id:random(12),tool:tool.id,checkpoint:copy.data});
-                b.disabled=false;
+                const draft={id:random(12),tool:tool.id,checkpoint:latest.data};
+                peer.sending=true;b.disabled=true;
+                try {
+                    const parts=handoff.chunks('exercise',draft,draft.id);
+                    say('Sending your progress for review…');
+                    for(const part of parts)if(session!==peer || !await transmit('bundle',part))return;
+                }catch{say('This draft is too large. Shorten long answers or send selected fields.');}
+                finally{
+                    peer.sending=false;b.disabled=false;delete b.dataset.reviewed;
+                    b.querySelector('span').textContent='Send exercise progress';
+                }
             },'paper-plane');
             if(!fields.length)return;
             make(body,'h4','','Or send selected fields from this step');
         }
         if(!fields.length) {
             info('Open an editable tool step on either screen, then return here to send selected fields. The other device can review and apply them.');
-            info('Generated results, files, quiz progress and hidden fields stay on this screen.');
+            info('Start the exercise or wait for it to finish loading. Completed results sync separately. Files stay on this screen.');
             button(body,'Keep session open',()=>dialog.close());
             return;
         }
@@ -989,7 +1018,7 @@
         },Math.max(0,captured.until-Date.now()));
     }
     window.AmrBridge=Object.freeze({open,get connected(){return connected();},get pending(){return !!received;},
-        get transferPending(){return !!received?.bundle;}});
+        get toolOpen(){return !!activeTool();},get transferPending(){return !!received?.bundle;}});
     let transferScope=0;
     window.addEventListener('amr-sync-scope-change',()=>{
         transferScope++;

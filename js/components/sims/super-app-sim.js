@@ -75,7 +75,7 @@ document.addEventListener('alpine:init', () => {
             this.costEscalation = 0;
         },
 
-        addService(serviceId) {
+        addService(serviceId, draw = Math.random) {
             const service = this.availableServices.find(s => s.id === serviceId);
             if (!service) return;
             const cost = this.getServiceCost(service);
@@ -113,8 +113,8 @@ document.addEventListener('alpine:init', () => {
 
             // Random event: 40% chance per turn
             let event = null;
-            if (Math.random() < 0.40) {
-                event = this.randomEvents[Math.floor(Math.random() * this.randomEvents.length)];
+            if (draw() < 0.40) {
+                event = this.randomEvents[Math.floor(draw() * this.randomEvents.length)];
                 this.metrics.retention += event.effect.retention;
                 this.metrics.lockIn += event.effect.lockIn;
                 this.lastEvent = event;

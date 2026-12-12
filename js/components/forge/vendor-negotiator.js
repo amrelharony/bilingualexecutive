@@ -69,7 +69,7 @@ document.addEventListener('alpine:init', () => {
             this.addSimMessage('bot', `(Account Manager): We appreciate your business, but our margins are tight. We actually need to discuss a 5% rate hike for inflation.`);
         },
 
-        makeMove(moveType) {
+        makeMove(moveType, replay = false) {
             let reply = "";
             let trustChange = 0;
             let savingsChange = 0;
@@ -115,7 +115,11 @@ document.addEventListener('alpine:init', () => {
             if (moveType === 'threaten') userText = "I'm issuing an RFP to your competitors tomorrow.";
 
             this.addSimMessage('user', userText);
-            setTimeout(() => this.addSimMessage('bot', reply), 600);
+            const turn = this.sim;
+            if (replay) this.addSimMessage('bot', reply);
+            else setTimeout(() => {
+                if (turn === this.sim) this.addSimMessage('bot', reply);
+            }, 600);
         },
 
         addSimMessage(role, text) {

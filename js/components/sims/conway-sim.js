@@ -52,6 +52,10 @@ document.addEventListener('alpine:init', () => {
         calculateTopology() {
             Alpine.store('gamification').trackToolUse('conway', 'sims');
             Alpine.store('gamification').trackCalculation('Conway Topology');
+            this.computeTopology();
+        },
+
+        computeTopology() {
             if (this.teams.length === 0) {
                 this.metrics = { couplingScore: 0, velocity: 100, archType: "Empty" };
                 return;

@@ -159,13 +159,32 @@
         document:{getElementById:()=>null}, setTimeout:fn=>fn(), clearTimeout:noop,
         _toast:noop, Alpine:{raw:value=>value,store:()=>new Proxy({}, {get:()=>noop})}
     };
+    // The live calculator never records operations. A short-lived collector
+    // exists only during a synchronous, explicitly requested isolated replay.
+    const operators={
+        '+':(a,b)=>a+b,'-':(a,b)=>a-b,'*':(a,b)=>a*b,'/':(a,b)=>a/b,'%':(a,b)=>a%b,'**':(a,b)=>a**b,
+        '<':(a,b)=>a<b,'>':(a,b)=>a>b,'<=':(a,b)=>a<=b,'>=':(a,b)=>a>=b,'===':(a,b)=>a===b,'!==':(a,b)=>a!==b,
+        reading:x=>x,count:x=>x,fixed:(x,d)=>x.toFixed(d)
+    };
+    const compute=(_,op,...args)=>(operators[op] || Math[op])(...args);
+    let replay=null;
+    function step(label,op,...args) {
+        const value=compute(label,op,...args);
+        if (replay && replay.steps.length>=3000) replay.truncated=true;
+        else if (replay && (Number.isFinite(value) || typeof value==='boolean' || ['reading','fixed'].includes(op) && numeric(value)) &&
+            args.every(v=>Number.isFinite(v) || typeof v==='boolean' || numeric(v))) {
+            replay.steps.push({label,op,args:args.map(x=>typeof x==='boolean'?x:Number(x)),
+                value:typeof value==='boolean'?value:Number(value)});
+        }
+        return value;
+    }
     function register(id, install) {
-        document.addEventListener('alpine:init', () => install(window));
+        document.addEventListener('alpine:init', () => install(window,compute));
         // Resolve factories lazily. There is no init(), storage read, watcher, chart
         // or delayed calculation in a trial. The production timer is never replaced.
         factories.set(id, () => {
             let create;
-            install({...inert, Alpine:{...inert.Alpine,data:(_,fn)=>{create=fn;}}});
+            install({...inert, Alpine:{...inert.Alpine,data:(_,fn)=>{create=fn;}}},step);
             factories.set(id,create);
             return create();
         });
@@ -185,26 +204,33 @@
     function instance(id) {
         if (id==='talent') return {talentSkills:[],calculate() {
             const v=this.talentSkills.map(s=>s.val), [tech,biz,,eq]=v;
-            this.result={category:v.every(n=>n===3)?'MEDIOCRE GENERALIST':
-                tech>=4&&biz>=4?'THE BILINGUAL': tech>=4&&eq<=2?'TECHNICAL SPIKE':
-                biz>=4&&tech<=2?'BUSINESS SPIKE':eq>=4&&biz>=3?'CULTURAL GLUE':'GROWTH PROFILE'};
+            this.result={category:v.every(n=>step('All skills','===',n,3))?'MEDIOCRE GENERALIST':
+                step('Technology','>=',tech,4)&&step('Business','>=',biz,4)?'THE BILINGUAL':
+                step('Technology','>=',tech,4)&&step('Empathy','<=',eq,2)?'TECHNICAL SPIKE':
+                step('Business','>=',biz,4)&&step('Technology','<=',tech,2)?'BUSINESS SPIKE':
+                step('Empathy','>=',eq,4)&&step('Business','>=',biz,3)?'CULTURAL GLUE':'GROWTH PROFILE'};
         }};
         if (id==='shadow') return {inventory:[],calculate() {
-            const hiddenTax=this.inventory.reduce((sum,x)=>sum+x.licenseCost*(x.integration==='silo'?.5:.1),0);
-            this.result={hiddenTax,totalCost:hiddenTax+this.inventory.reduce((sum,x)=>sum+Number(x.licenseCost),0)};
+            const hiddenTax=this.inventory.reduce((sum,x)=>step('Hidden tax','+',sum,
+                step('Integration cost','*',x.licenseCost,x.integration==='silo'?.5:.1)),0);
+            this.result={hiddenTax,totalCost:step('Annual cost','+',hiddenTax,
+                this.inventory.reduce((sum,x)=>step('Licenses','+',sum,Number(x.licenseCost)),0))};
         }};
         if (id === 'assessment') return {assessmentData:[],calculate() {
             const rows = this.assessmentData.map(row=>row.questions.map(q=>Number(q.score)));
-            let total = rows.flat().reduce((a,b)=>a+b,0);
-            if (rows[1][3]<=2) total = Math.floor(total*.8);
-            if (rows[2][1]<=2) total = Math.min(total,40);
+            let total = rows.flat().reduce((a,b)=>step('Audit subtotal','+',a,b),0);
+            if (step('Compliance','<=',rows[1][3],2)) total = step('Adjusted score','floor',step('Compliance penalty','*',total,.8));
+            if (step('Safety','<=',rows[2][1],2)) total = step('Safety cap','min',total,40);
             this.result = {total};
         }};
         if (id === 'dumbpipe') return {inputs:{},calculate() {
             const i = this.inputs;
-            const raw = .5*i.commodity_share + .4*i.aggregator_share - .4*Math.min(i.daily_logins,50)
-                + (i.nps<0 ? 10 : i.nps>50 ? -10 : 0);
-            this.result = {score:Math.max(0, Math.min(100,Math.round(raw)))};
+            const exposure=step('Exposure','+',step('Commodity revenue','*',.5,i.commodity_share),
+                step('Aggregator traffic','*',.4,i.aggregator_share));
+            const reach=step('Engagement','*',.4,step('Login cap','min',i.daily_logins,50));
+            const raw=step('NPS adjustment','+',step('Net exposure','-',exposure,reach),
+                step('NPS penalty','<',i.nps,0) ? 10 : step('NPS credit','>',i.nps,50) ? -10 : 0);
+            this.result={score:step('Risk','max',0,step('Risk cap','min',100,step('Risk','round',raw)))};
         }};
         return factories.get(id)?.();
     }
@@ -304,6 +330,7 @@
         if (!r || r.error) return null;
         const metrics=plans[id].metrics.map(metric=>{
             const value=read(r,metric.path);
+            if (metric.path.endsWith('.length')) step(metric.label,'count',value);
             if (metric.path==='category') return {...metric,category:value,value:null};
             if (id==='flow' && metric.path==='totalLeadTime') return {...metric,unit:' '+m.unit,value};
             return {...metric,value:numeric(value) ? Number(value) : null};
@@ -338,7 +365,7 @@
         const data=snapshot(id,live,model);
         const fields=fieldsFor(id,data);
         if (!fields.length || (id==='silodensity' && !data.pairs.length) || (id==='regsim' && !data.selectedReg)) return null;
-        function trial(index,value) {
+        function trial(index,value,record=false) {
             const fresh=copy(data);
             let transfer='';
             if (index!==undefined) {
@@ -359,11 +386,15 @@
                 }
                 parent[key]=value;
             }
-            const result=calculate(id,fresh);
-            return result ? {...result,transfer} : null;
+            const previous=replay;
+            replay=record?{steps:[],truncated:false}:null;
+            try {
+                const result=calculate(id,fresh);
+                return result ? {...result,transfer,...(replay || {})} : null;
+            } finally { replay=previous; }
         }
         const before=trial();
-        return before ? {id,before,fields,trial} : null;
+        return before ? {id,before,fields,trial,walkthrough:(index,value)=>trial(index,value,true)} : null;
     }
 
     // Some calculators need named rows or selections before their first run.

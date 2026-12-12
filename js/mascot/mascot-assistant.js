@@ -75,6 +75,12 @@
         <section class="amr-talk" aria-label="Voice conversation" hidden>
           <div class="amr-talk-intro">
             <p>Speak a question and hear Amr reply. Your browser may process audio online. Sent questions use the same chat as typing.</p>
+            <label>Microphone language
+              <select class="amr-spoken-language">
+                <option value="en-US">English</option>
+                <option value="ar-EG" lang="ar">العربية (مصر)</option>
+              </select>
+            </label>
             <label><input type="checkbox"> Hands-free · send final speech automatically and listen again after each reply</label>
           </div>
           <div class="amr-talk-row">
@@ -185,9 +191,10 @@
   function updateShortcuts() {
     shortcuts.querySelector('[data-shortcut="decisions"]').hidden=!window.AmrGuide?.reviewDue?.();
     const remote=shortcuts.querySelector('[data-shortcut="remote"],[data-shortcut="draft"],[data-shortcut="continuity"]');
-    remote.hidden=!(window.AmrBridge?.connected || window.AmrBridge?.pending);
-    remote.textContent=window.AmrBridge?.transferPending?'Review transfer':window.AmrBridge?.pending?'Review draft':'Phone remote';
-    remote.dataset.shortcut=window.AmrBridge?.transferPending?'continuity':window.AmrBridge?.pending?'draft':'remote';
+    const bridge=window.AmrBridge;
+    remote.hidden=!(bridge?.connected || bridge?.pending || bridge?.toolOpen);
+    remote.textContent=bridge?.transferPending?'Review transfer':bridge?.pending?'Review draft':bridge?.toolOpen?'Switch devices':'Phone remote';
+    remote.dataset.shortcut=bridge?.transferPending?'continuity':bridge?.pending||bridge?.toolOpen?'draft':'remote';
   }
   window.addEventListener('amr-bridge-change',()=>{if(panel.open) updateShortcuts();});
   window.addEventListener('amr-guide-change',()=>{if(panel.open) updateShortcuts();});
@@ -948,6 +955,8 @@
   const dictationAvailable = Speech && policy?.allowsFeature?.('microphone') !== false;
   const playbackAvailable = window.speechSynthesis && window.SpeechSynthesisUtterance;
   const talkBox=form.querySelector('.amr-talk'),intro=talkBox.querySelector('.amr-talk-intro');
+  const microphoneLanguage=talkBox.querySelector('.amr-spoken-language');
+  if (navigator.language?.toLowerCase().startsWith('ar')) microphoneLanguage.value='ar-EG';
   const handsFree=intro.querySelector('input'),startTalk=talkBox.querySelector('.amr-talk-start'),endTalk=talkBox.querySelector('.amr-talk-stop');
   let session,again;
   function available() {
@@ -993,9 +1002,11 @@
     voiceButton.setAttribute('aria-pressed', 'false');
     voiceStatus.textContent = '';
     if (narration) {
-      const end = narration.end;
-      end();
-      window.speechSynthesis.cancel();
+      const current=narration;
+      current.end();
+      const synth=window.speechSynthesis;
+      synth.cancel();
+      if (current.requestedPause && synth.paused && !synth.pending) synth.resume();
     }
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopVoice(); });
@@ -1014,7 +1025,7 @@
       const mic = new Speech();
       recognition = mic;
       mic.interimResults = true;
-      mic.lang = 'en-US';
+      mic.lang = microphoneLanguage.value;
       mic.onresult = event => {
         if (recognition !== mic) return;
         const words = Array.from(event.results, result => result[0].transcript).join(' ');
@@ -1050,56 +1061,154 @@
     }
   }
 
+  // Use short natural sentences for engines that stop mid-paragraph. Keep
+  // neighbouring lines in one utterance only when the language is the same.
+  function spokenLines(text) {
+    const lines=[];
+    for (const sentence of text.split(/(?<=[.!?؟])\s+|\n+/u)) {
+      const trimmed=sentence.trim();
+      if (!trimmed) continue;
+      const lang=window.AmrCharacter?.language?.(trimmed) || 'en-US';
+      let first=true;
+      for (const word of trimmed.split(/\s+/u)) {
+        const prior=lines.at(-1);
+        // Preserve the breath between a heading and a following sentence.
+        const gap=first && prior && !/[.!?؟:،,؛;…]$/u.test(prior.text)?'. ':' ';
+        if (prior && prior.lang===lang && prior.text.length+word.length+gap.length<=190) prior.text+=gap+word;
+        else lines.push({lang,text:word});
+        first=false;
+      }
+    }
+    return lines;
+  }
+
   // Only an explicitly started session can read a reply or reopen the mic.
   function readAnswer(button, text, conversation=null) {
-    const same = narration?.button === button;
+    const same=narration?.button===button;
     stopVoice(!!conversation);
-    if (same) return;
+    if (same || !available()) return;
+    const lines=spokenLines(text);
+    if (!lines.length) return;
     if (conversation) startTalk.textContent='Interrupt & speak';
-    const utterance = new window.SpeechSynthesisUtterance(text);
-    utterance.lang = 'en-US';
-    const current = {
+    const synth=window.speechSynthesis;
+    const pause=document.createElement('button');
+    pause.type='button';
+    pause.className='amr-pause-answer';
+    pause.textContent='Pause';
+    pause.disabled=true;
+    if (synth.pause && synth.resume) button.before(pause);
+    let timer,utterance;
+    const current={
       button,
       end() {
-        if (narration !== current) return;
-        narration = null;
-        window.AmrCharacter?.speak(sprite, false);
+        if (narration!==current) return;
+        narration=null;
+        clearInterval(timer);
+        window.AmrCharacter?.speak(sprite,false);
         panel.classList.remove('amr-speaking');
-        portrait.setAttribute('aria-label', 'Wave to Amr');
-        portrait.title = 'Wave to Amr';
-        button.textContent = 'Listen';
-        button.setAttribute('aria-pressed', 'false');
+        portrait.setAttribute('aria-label','Wave to Amr');
+        portrait.title='Wave to Amr';
+        if (document.activeElement===pause) button.focus({preventScroll:true});
+        pause.remove();
+        button.textContent='Listen';
+        button.setAttribute('aria-pressed','false');
       }
     };
-    narration = current;
+    narration=current;
     panel.classList.add('amr-speaking');
-    portrait.setAttribute('aria-label', 'Stop reading aloud');
-    portrait.title = 'Stop reading aloud';
-    button.textContent = 'Stop';
-    button.setAttribute('aria-pressed', 'true');
-    utterance.onstart = () => {
-      if (narration === current) window.AmrCharacter?.speak(sprite, true, text);
-    };
-    utterance.onboundary = event => {
-      if (narration === current && event.name === 'word') {
-        window.AmrCharacter?.speak(sprite, true, text.slice(event.charIndex).split(/\s+/)[0]);
-      }
-    };
-    utterance.onend = () => {
+    portrait.setAttribute('aria-label','Stop reading aloud');
+    portrait.title='Stop reading aloud';
+    button.textContent='Stop';
+    button.setAttribute('aria-pressed','true');
+
+    function failed() {
       if (narration!==current) return;
-      current.end();standby();
-      if (!conversation?.auto || conversation!==session) return;
-      again=setTimeout(()=>{
-        if (session===conversation && !recognition && !narration && !input.value.trim() && available()) listen();
-      },Math.max(360,1550-(Date.now()-lastSubmit)));
-    };
-    utterance.onerror = () => {
-      if (narration !== current) return;
-      current.end();
       stopVoice();
-      voiceStatus.textContent = 'This browser could not read the answer aloud.';
-    };
-    try { window.speechSynthesis.speak(utterance); } catch (_) { utterance.onerror(); }
+      voiceStatus.textContent='This browser could not read the answer aloud. Check the installed voices.';
+    }
+    function readLine(index) {
+      if (narration!==current) return;
+      const line=lines[index];
+      if (!line) {
+        current.end();
+        standby();
+        if (!conversation?.auto || conversation!==session) return;
+        again=setTimeout(()=>{
+          if (session===conversation && !recognition && !narration && !input.value.trim() && available()) listen();
+        },Math.max(360,1550-(Date.now()-lastSubmit)));
+        return;
+      }
+      const u=utterance=new window.SpeechSynthesisUtterance(line.text);
+      u.lang=line.lang;
+      const voices=synth.getVoices?.() || [];
+      const lang=code=>code.toLowerCase().replace('_','-');
+      const preferred=lang(line.lang);
+      const matches=voices.filter(v=>lang(v.lang).split('-')[0]===preferred.split('-')[0]);
+      const exact=matches.filter(v=>lang(v.lang)===preferred);
+      const pool=exact.length?exact:matches;
+      const chosen=pool.find(v=>v.localService) || pool[0];
+      if (chosen) {
+        u.voice=chosen;
+        u.lang=chosen.lang;
+      }
+      let started=false,paused=false;
+      const live=()=>narration===current && utterance===u;
+      function start() {
+        if (!live() || started) return;
+        started=true;
+        pause.disabled=false;
+        pause.textContent='Pause';
+        window.AmrCharacter?.speak(sprite,true,line.text,u.rate);
+      }
+      function setPaused(value) {
+        if (!live() || value===paused) return;
+        if (!started) start();
+        paused=value;
+        pause.textContent=paused?'Resume':'Pause';
+        window.AmrCharacter?.speechEvent(sprite,paused?'pause':'resume');
+      }
+      pause.onclick=()=>{
+        if (!live()) return;
+        try {
+          current.requestedPause=!paused;
+          if (paused) synth.resume();
+          else synth.pause();
+          if (typeof synth.paused==='boolean') setPaused(synth.paused);
+        } catch { voiceStatus.textContent='Pause is unavailable in this browser. Tap Stop to interrupt.'; }
+      };
+      u.onstart=start;
+      u.onpause=()=>setPaused(true);
+      u.onresume=()=>setPaused(false);
+      u.onboundary=event=>{
+        if (!live()) return;
+        start();
+        window.AmrCharacter?.speechEvent(sprite,'boundary',event);
+      };
+      u.onend=()=>{
+        if (!live()) return;
+        clearInterval(timer);
+        pause.disabled=true;
+        window.AmrCharacter?.speechEvent(sprite,'pause');
+        readLine(index+1);
+      };
+      u.onerror=()=>{if (live()) failed();};
+      // Some phone voices report only speaking/paused. Never infer successful
+      // completion from silence, since doing so could reopen a hands-free mic.
+      const queuedAt=performance.now();
+      let silentAt=0;
+      timer=setInterval(()=>{
+        if (!live()) return;
+        if (!available()) return stopVoice();
+        if (!started && synth.speaking) start();
+        if (started && typeof synth.paused==='boolean') setPaused(synth.paused);
+        if (paused || synth.speaking || synth.pending) silentAt=0;
+        else if (!silentAt) silentAt=performance.now();
+        else if (performance.now()-silentAt>(started?1600:12000)) failed();
+        if (!started && performance.now()-queuedAt>15000) failed();
+      },220);
+      try { synth.speak(u); } catch { failed(); }
+    }
+    readLine(0);
   }
 
   function labelAnswer(reply, label) {

@@ -95,7 +95,7 @@ document.addEventListener('alpine:init', () => {
             this.lastResult = null;
         },
 
-        makeChoice(strategyId) {
+        makeChoice(strategyId, draw = Math.random) {
             this.selectedStrategy = strategyId;
             const scenario = this.currentScenario;
             const matrix = scenario.strategyMatrix[strategyId];
@@ -104,8 +104,9 @@ document.addEventListener('alpine:init', () => {
             this.strategyUsageCount[strategyId] = (this.strategyUsageCount[strategyId] || 0) + 1;
             const usageMultiplier = this.strategyUsageCount[strategyId] > 1 ? 0.5 : 1.0;
 
-            const influenceGain = Math.round((matrix.influence + Math.floor(Math.random() * 10) - 3) * usageMultiplier);
-            const politicalCost = Math.round((matrix.political + Math.floor(Math.random() * 6) - 3) * usageMultiplier);
+            const dice = [Math.floor(draw() * 10), Math.floor(draw() * 6)];
+            const influenceGain = Math.round((matrix.influence + dice[0] - 3) * usageMultiplier);
+            const politicalCost = Math.round((matrix.political + dice[1] - 3) * usageMultiplier);
 
             // Round 3+ has higher stakes: political costs are amplified
             const roundMultiplier = this.round >= 2 ? 1.5 : 1.0;
@@ -128,7 +129,7 @@ document.addEventListener('alpine:init', () => {
 
             this.history.push({
                 round: this.round + 1, scenario: scenario.title, strategy: this.lastResult.strategy,
-                influenceGain, politicalCost: adjustedPoliticalCost,
+                influenceGain, politicalCost: adjustedPoliticalCost, dice,
                 hippo: scenario.hippoName, personality: scenario.hippoPersonality,
                 diminished: usageMultiplier < 1
             });

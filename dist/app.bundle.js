@@ -162,13 +162,32 @@
         document:{getElementById:()=>null}, setTimeout:fn=>fn(), clearTimeout:noop,
         _toast:noop, Alpine:{raw:value=>value,store:()=>new Proxy({}, {get:()=>noop})}
     };
+    // The live calculator never records operations. A short-lived collector
+    // exists only during a synchronous, explicitly requested isolated replay.
+    const operators={
+        '+':(a,b)=>a+b,'-':(a,b)=>a-b,'*':(a,b)=>a*b,'/':(a,b)=>a/b,'%':(a,b)=>a%b,'**':(a,b)=>a**b,
+        '<':(a,b)=>a<b,'>':(a,b)=>a>b,'<=':(a,b)=>a<=b,'>=':(a,b)=>a>=b,'===':(a,b)=>a===b,'!==':(a,b)=>a!==b,
+        reading:x=>x,count:x=>x,fixed:(x,d)=>x.toFixed(d)
+    };
+    const compute=(_,op,...args)=>(operators[op] || Math[op])(...args);
+    let replay=null;
+    function step(label,op,...args) {
+        const value=compute(label,op,...args);
+        if (replay && replay.steps.length>=3000) replay.truncated=true;
+        else if (replay && (Number.isFinite(value) || typeof value==='boolean' || ['reading','fixed'].includes(op) && numeric(value)) &&
+            args.every(v=>Number.isFinite(v) || typeof v==='boolean' || numeric(v))) {
+            replay.steps.push({label,op,args:args.map(x=>typeof x==='boolean'?x:Number(x)),
+                value:typeof value==='boolean'?value:Number(value)});
+        }
+        return value;
+    }
     function register(id, install) {
-        document.addEventListener('alpine:init', () => install(window));
+        document.addEventListener('alpine:init', () => install(window,compute));
         // Resolve factories lazily. There is no init(), storage read, watcher, chart
         // or delayed calculation in a trial. The production timer is never replaced.
         factories.set(id, () => {
             let create;
-            install({...inert, Alpine:{...inert.Alpine,data:(_,fn)=>{create=fn;}}});
+            install({...inert, Alpine:{...inert.Alpine,data:(_,fn)=>{create=fn;}}},step);
             factories.set(id,create);
             return create();
         });
@@ -188,26 +207,33 @@
     function instance(id) {
         if (id==='talent') return {talentSkills:[],calculate() {
             const v=this.talentSkills.map(s=>s.val), [tech,biz,,eq]=v;
-            this.result={category:v.every(n=>n===3)?'MEDIOCRE GENERALIST':
-                tech>=4&&biz>=4?'THE BILINGUAL': tech>=4&&eq<=2?'TECHNICAL SPIKE':
-                biz>=4&&tech<=2?'BUSINESS SPIKE':eq>=4&&biz>=3?'CULTURAL GLUE':'GROWTH PROFILE'};
+            this.result={category:v.every(n=>step('All skills','===',n,3))?'MEDIOCRE GENERALIST':
+                step('Technology','>=',tech,4)&&step('Business','>=',biz,4)?'THE BILINGUAL':
+                step('Technology','>=',tech,4)&&step('Empathy','<=',eq,2)?'TECHNICAL SPIKE':
+                step('Business','>=',biz,4)&&step('Technology','<=',tech,2)?'BUSINESS SPIKE':
+                step('Empathy','>=',eq,4)&&step('Business','>=',biz,3)?'CULTURAL GLUE':'GROWTH PROFILE'};
         }};
         if (id==='shadow') return {inventory:[],calculate() {
-            const hiddenTax=this.inventory.reduce((sum,x)=>sum+x.licenseCost*(x.integration==='silo'?.5:.1),0);
-            this.result={hiddenTax,totalCost:hiddenTax+this.inventory.reduce((sum,x)=>sum+Number(x.licenseCost),0)};
+            const hiddenTax=this.inventory.reduce((sum,x)=>step('Hidden tax','+',sum,
+                step('Integration cost','*',x.licenseCost,x.integration==='silo'?.5:.1)),0);
+            this.result={hiddenTax,totalCost:step('Annual cost','+',hiddenTax,
+                this.inventory.reduce((sum,x)=>step('Licenses','+',sum,Number(x.licenseCost)),0))};
         }};
         if (id === 'assessment') return {assessmentData:[],calculate() {
             const rows = this.assessmentData.map(row=>row.questions.map(q=>Number(q.score)));
-            let total = rows.flat().reduce((a,b)=>a+b,0);
-            if (rows[1][3]<=2) total = Math.floor(total*.8);
-            if (rows[2][1]<=2) total = Math.min(total,40);
+            let total = rows.flat().reduce((a,b)=>step('Audit subtotal','+',a,b),0);
+            if (step('Compliance','<=',rows[1][3],2)) total = step('Adjusted score','floor',step('Compliance penalty','*',total,.8));
+            if (step('Safety','<=',rows[2][1],2)) total = step('Safety cap','min',total,40);
             this.result = {total};
         }};
         if (id === 'dumbpipe') return {inputs:{},calculate() {
             const i = this.inputs;
-            const raw = .5*i.commodity_share + .4*i.aggregator_share - .4*Math.min(i.daily_logins,50)
-                + (i.nps<0 ? 10 : i.nps>50 ? -10 : 0);
-            this.result = {score:Math.max(0, Math.min(100,Math.round(raw)))};
+            const exposure=step('Exposure','+',step('Commodity revenue','*',.5,i.commodity_share),
+                step('Aggregator traffic','*',.4,i.aggregator_share));
+            const reach=step('Engagement','*',.4,step('Login cap','min',i.daily_logins,50));
+            const raw=step('NPS adjustment','+',step('Net exposure','-',exposure,reach),
+                step('NPS penalty','<',i.nps,0) ? 10 : step('NPS credit','>',i.nps,50) ? -10 : 0);
+            this.result={score:step('Risk','max',0,step('Risk cap','min',100,step('Risk','round',raw)))};
         }};
         return factories.get(id)?.();
     }
@@ -307,6 +333,7 @@
         if (!r || r.error) return null;
         const metrics=plans[id].metrics.map(metric=>{
             const value=read(r,metric.path);
+            if (metric.path.endsWith('.length')) step(metric.label,'count',value);
             if (metric.path==='category') return {...metric,category:value,value:null};
             if (id==='flow' && metric.path==='totalLeadTime') return {...metric,unit:' '+m.unit,value};
             return {...metric,value:numeric(value) ? Number(value) : null};
@@ -341,7 +368,7 @@
         const data=snapshot(id,live,model);
         const fields=fieldsFor(id,data);
         if (!fields.length || (id==='silodensity' && !data.pairs.length) || (id==='regsim' && !data.selectedReg)) return null;
-        function trial(index,value) {
+        function trial(index,value,record=false) {
             const fresh=copy(data);
             let transfer='';
             if (index!==undefined) {
@@ -362,11 +389,15 @@
                 }
                 parent[key]=value;
             }
-            const result=calculate(id,fresh);
-            return result ? {...result,transfer} : null;
+            const previous=replay;
+            replay=record?{steps:[],truncated:false}:null;
+            try {
+                const result=calculate(id,fresh);
+                return result ? {...result,transfer,...(replay || {})} : null;
+            } finally { replay=previous; }
         }
         const before=trial();
-        return before ? {id,before,fields,trial} : null;
+        return before ? {id,before,fields,trial,walkthrough:(index,value)=>trial(index,value,true)} : null;
     }
 
     // Some calculators need named rows or selections before their first run.
@@ -2382,7 +2413,7 @@ TONE: High agency, executive, mathematically precise. No corporate fluff.`;
 
 ;
 /* ===== js/components/forge/squad-builder.js ===== */
-window.AmrScenarioModels.register("squad", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("squad", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('squadBuilderComponent', () => ({
         roster: [],
         nextMemberId: 1,
@@ -2399,12 +2430,12 @@ window.AmrScenarioModels.register("squad", ({window,document,Alpine,setTimeout,c
         ],
 
         addRole(role) {
-            if (this.roster.length >= 12) return _toast("Squad limit reached. Split the team.", 'warning');
+            if ($am("addRole",">=",(this.roster.length),(12))) return _toast("Squad limit reached. Split the team.", 'warning');
             this.roster.push({ ...role, uid: this.nextMemberId++ });
         },
 
         removeRole(uid) {
-            this.roster = this.roster.filter(r => r.uid !== uid);
+            this.roster = this.roster.filter(r => $am("roster","!==",(r.uid),(uid)));
         },
 
         reset() {
@@ -2414,33 +2445,33 @@ window.AmrScenarioModels.register("squad", ({window,document,Alpine,setTimeout,c
         // --- THE ADVANCED MATH ENGINE ---
         get stats() {
             const r = this.roster;
-            if (r.length === 0) return { velocity: 0, quality: 0, alignment: 0, overhead: 0, message: "Empty Squad" };
+            if ($am("stats","===",(r.length),(0))) return { velocity: 0, quality: 0, alignment: 0, overhead: 0, message: "Empty Squad" };
 
             // 1. Base Attributes
-            let rawTech = r.reduce((a, b) => a + b.tech, 0);
-            let rawBiz = r.reduce((a, b) => a + b.biz, 0);
+            let rawTech = r.reduce((a, b) => $am("rawTech","+",(a),(b.tech)), 0);
+            let rawBiz = r.reduce((a, b) => $am("rawBiz","+",(a),(b.biz)), 0);
             
             // 2. Brooks' Law (Communication Overhead)
             // Formula: N * (N-1) / 2 interactions.
             // We dampen velocity as team size grows.
-            const n = r.length;
-            let overhead = (n * (n - 1)) / 2 * 0.5; 
+            const n = $am("stats","count",(r.length));
+            let overhead = $am("overhead","*",($am("overhead","/",($am("overhead","*",(n),($am("overhead","-",(n),(1))))),(2))),(0.5));
             
             // Scrum Master Bonus: Reduces overhead by 40%
-            if (r.find(x => x.id === 'scrum')) overhead *= 0.6;
+            if (r.find(x => x.id === 'scrum')) (overhead=$am("overhead","*",(overhead),(0.6)));
 
             // 3. Velocity Calculation
             // Tech Lead Multiplier: A TL boosts all Juniors/Seniors by 20%
             let multiplier = r.find(x => x.id === 'tech_lead') ? 1.2 : 1.0;
-            let velocity = (rawTech * multiplier) - overhead;
+            let velocity = $am("velocity","-",($am("velocity","*",(rawTech),(multiplier))),(overhead));
             
             // 4. Quality/Stability Calculation
             // QA adds base stability. Too many Juniors lowers it.
             let quality = 50; // Base
             r.forEach(x => {
-                if (x.id === 'qa') quality += 20;
-                if (x.id === 'tech_lead') quality += 10;
-                if (x.id === 'junior_dev') quality -= 5;
+                if (x.id === 'qa') (quality=$am("quality","+",(quality),(20)));
+                if (x.id === 'tech_lead') (quality=$am("quality","+",(quality),(10)));
+                if (x.id === 'junior_dev') (quality=$am("quality","-",(quality),(5)));
             });
 
             // 5. Alignment (The Bilingual Score)
@@ -2449,22 +2480,22 @@ window.AmrScenarioModels.register("squad", ({window,document,Alpine,setTimeout,c
             let alignment = hasPO ? 100 : 20; // Massive penalty for no PO
             
             // If Tech vastly overpowers Biz, Alignment drops (building cool stuff nobody needs)
-            if (rawTech > (rawBiz * 3)) alignment -= 30;
+            if ($am("rawTech",">",(rawTech),($am("rawBiz","*",(rawBiz),(3))))) (alignment=$am("alignment","-",(alignment),(30)));
 
             // 6. Diagnostics
             let status = "OPTIMIZED";
             let statusColor = "text-primary";
 
             if (!hasPO) { status = "HEADLESS CHICKEN"; statusColor = "text-risk"; }
-            else if (n > 9) { status = "BLOATED"; statusColor = "text-warn"; }
-            else if (quality < 30) { status = "FRAGILE"; statusColor = "text-red-400"; }
-            else if (velocity < 10) { status = "STALLED"; statusColor = "text-slate-400"; }
+            else if ($am("stats",">",(n),(9))) { status = "BLOATED"; statusColor = "text-warn"; }
+            else if ($am("quality","<",(quality),(30))) { status = "FRAGILE"; statusColor = "text-red-400"; }
+            else if ($am("velocity","<",(velocity),(10))) { status = "STALLED"; statusColor = "text-slate-400"; }
 
             return {
-                velocity: Math.max(0, Math.round(velocity)),
-                quality: Math.max(0, Math.min(100, quality)),
+                velocity: $am("velocity","max",(0),($am("velocity","round",(velocity)))),
+                quality: $am("quality","max",(0),($am("quality","min",(100),(quality)))),
                 alignment: alignment,
-                overhead: Math.round(overhead),
+                overhead: $am("overhead","round",(overhead)),
                 status,
                 statusColor
             };
@@ -2478,7 +2509,7 @@ window.AmrScenarioModels.register("squad", ({window,document,Alpine,setTimeout,c
             
             // Summarize composition
             const composition = r.reduce((acc, curr) => {
-                acc[curr.title] = (acc[curr.title] || 0) + 1;
+                acc[curr.title] = $am("composition","+",(acc[curr.title] || 0),(1));
                 return acc;
             }, {});
             const compString = Object.entries(composition).map(([k, v]) => `${v}x ${k}`).join(', ');
@@ -2510,7 +2541,7 @@ TONE: Ruthless, data-driven, experienced.`;
 
 ;
 /* ===== js/components/forge/excel-calc.js ===== */
-window.AmrScenarioModels.register("excel", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("excel", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('excelCalcComponent', () => ({
         inputs: {
             process_name: '',
@@ -2527,48 +2558,48 @@ window.AmrScenarioModels.register("excel", ({window,document,Alpine,setTimeout,c
             
             // 1. Calculate OpEx Waste (The "Hidden Tax")
             // Assumption: Each manual step takes ~2 mins (finding, copying, checking)
-            const hoursPerRun = (i.steps * 2) / 60;
-            const annualHours = hoursPerRun * i.frequency;
-            const annualCost = Math.round(annualHours * i.salary);
+            const hoursPerRun = $am("hoursPerRun","/",($am("hoursPerRun","*",(i.steps),(2))),(60));
+            const annualHours = $am("annualHours","*",(hoursPerRun),(i.frequency));
+            const annualCost = $am("annualCost","round",($am("annualCost","*",(annualHours),(i.salary))));
 
             // 2. Calculate Error Probability (The "Swiss Cheese Model")
             // Industry standard: Human error rate is ~1% per manual action without validation
             // Probability of at least one error = 1 - (0.99 ^ steps)
-            const errorProb = Math.round((1 - Math.pow(0.99, i.steps)) * 100);
+            const errorProb = $am("errorProb","round",($am("errorProb","*",($am("errorProb","-",(1),($am("errorProb","pow",(0.99),(i.steps))))),(100))));
 
             // 3. Calculate Risk Exposure (The "Liability Bomb")
             // Base impact cost * Criticality Multiplier
             let baseImpact = 10000; // Cost to fix internal error
             let criticalLabel = "Internal Admin";
             
-            if (i.criticality === 2) { 
+            if ($am("criticality","===",(i.criticality),(2))) {
                 baseImpact = 150000;
                 criticalLabel = "Regulatory Reporting";
             }
-            if (i.criticality === 3) { 
+            if ($am("criticality","===",(i.criticality),(3))) {
                 baseImpact = 2000000;
                 criticalLabel = "Customer Facing";
             }
             
             // Weighted Risk = Probability * Impact
-            const riskExposure = Math.round((errorProb / 100) * baseImpact);
+            const riskExposure = $am("riskExposure","round",($am("riskExposure","*",($am("riskExposure","/",(errorProb),(100))),(baseImpact))));
 
             // 4. Recommendation Logic
             let verdict = "MONITOR";
             let action = "Standard Data Quality Checks";
             
-            if (annualCost > 50000 || errorProb > 80) {
+            if ($am("annualCost",">",(annualCost),(50000)) || $am("errorProb",">",(errorProb),(80))) {
                 verdict = "AUTOMATE";
                 action = "Migrate to Python/SQL Pipeline immediately.";
             }
-            if (i.criticality === 3 && errorProb > 20) {
+            if ($am("criticality","===",(i.criticality),(3)) && $am("errorProb",">",(errorProb),(20))) {
                 verdict = "KILL SWITCH";
                 action = "Process is too risky for manual handling. Cease or Re-platform.";
             }
 
             this.result = {
                 annualCost: annualCost,
-                annualHours: Math.round(annualHours),
+                annualHours: $am("annualHours","round",(annualHours)),
                 errorProb: errorProb,
                 riskExposure: riskExposure,
                 criticalLabel: criticalLabel,
@@ -2608,7 +2639,7 @@ TONE: Fiscally responsible, risk-averse, urgent.`;
 
 ;
 /* ===== js/components/forge/lighthouse-roi.js ===== */
-window.AmrScenarioModels.register("roi", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("roi", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('lighthouseRoiComponent', () => ({
         inputs: {
             name: '',
@@ -2637,53 +2668,53 @@ window.AmrScenarioModels.register("roi", ({window,document,Alpine,setTimeout,cle
             const i = this.inputs;
             
             // 1. COSTS (Investment)
-            const laborCost = i.duration_weeks * i.squad_cost_per_week;
-            const totalInvestment = laborCost + Number(i.software_cost);
+            const laborCost = $am("laborCost","*",(i.duration_weeks),(i.squad_cost_per_week));
+            const totalInvestment = $am("totalInvestment","+",(laborCost),(Number(i.software_cost)));
             
             // 2. RETURNS (Annualized Value)
-            const annualValue = Number(i.revenue_generated) + Number(i.cost_avoided);
-            const netProfit1Year = annualValue - totalInvestment;
+            const annualValue = $am("annualValue","+",(Number(i.revenue_generated)),(Number(i.cost_avoided)));
+            const netProfit1Year = $am("netProfit1Year","-",(annualValue),(totalInvestment));
             
             // 3. ROI %
-            const roiPercent = totalInvestment === 0 ? null : Math.round(((annualValue - totalInvestment) / totalInvestment) * 100);
+            const roiPercent = $am("roiPercent","===",(totalInvestment),(0)) ? null : $am("roiPercent","round",($am("roiPercent","*",($am("roiPercent","/",($am("roiPercent","-",(annualValue),(totalInvestment))),(totalInvestment))),(100))));
 
             // 4. Payback Period (Months)
             // (Investment / Monthly Value)
-            const monthlyValue = annualValue / 12;
-            const paybackMonths = !totalInvestment ? 0 : monthlyValue <= 0 ? 'Never' : Number((totalInvestment / monthlyValue).toFixed(1));
+            const monthlyValue = $am("monthlyValue","/",(annualValue),(12));
+            const paybackMonths = !totalInvestment ? 0 : $am("paybackMonths","<=",(monthlyValue),(0)) ? 'Never' : Number($am("paybackMonths","fixed",($am("paybackMonths","/",(totalInvestment),(monthlyValue))),(1)));
 
             // 5. Cost of Delay (CoD)
             // Value per week lost if we delay launch
-            const weeklyValue = Math.round(annualValue / 52);
+            const weeklyValue = $am("weeklyValue","round",($am("weeklyValue","/",(annualValue),(52))));
 
             // 6. Speed Multiplier
-            const speedFactor = i.new_cycle_time > 0 ? parseFloat((i.old_cycle_time / i.new_cycle_time).toFixed(1)) : 0;
+            const speedFactor = $am("speedFactor",">",(i.new_cycle_time),(0)) ? parseFloat($am("speedFactor","fixed",($am("speedFactor","/",(i.old_cycle_time),(i.new_cycle_time))),(1))) : 0;
 
             // 7. Verdict Logic
             let verdict = "MARGINAL";
             let color = "text-yellow-500";
             
-            if (roiPercent === null) {
+            if ($am("roiPercent","===",(roiPercent),(null))) {
                 verdict = "NO UP-FRONT INVESTMENT";
-            } else if (roiPercent > 300 && typeof paybackMonths === 'number' && paybackMonths < 6) {
+            } else if ($am("roiPercent",">",(roiPercent),(300)) && typeof paybackMonths === 'number' && $am("paybackMonths","<",(paybackMonths),(6))) {
                 verdict = "NO BRAINER";
                 color = "text-green-400";
-            } else if (roiPercent < 0) {
+            } else if ($am("roiPercent","<",(roiPercent),(0))) {
                 verdict = "MONEY PIT";
                 color = "text-red-500";
             }
 
             const payback = !totalInvestment ? 'No upfront cost to recover.' :
                 !annualValue ? 'No payback with zero annual benefit.' :
-                paybackMonths === 0 ? 'Estimated payback in under 0.1 months.' :
-                'Estimated payback in ' + paybackMonths + (paybackMonths === 1 ? ' month.' : ' months.');
+                $am("payback","===",(paybackMonths),(0)) ? 'Estimated payback in under 0.1 months.' :
+                $am("payback","+",('Estimated payback in ' + paybackMonths),($am("payback","===",(paybackMonths),(1)) ? ' month.' : ' months.'));
             const nextStep = !totalInvestment ? 'Check for missing setup or staffing costs before using this estimate.' :
-                netProfit1Year < 0 ? 'To break even in year one, reduce costs or raise benefits by ' + this.formatMoney(-netProfit1Year) + '.' :
+                $am("nextStep","<",(netProfit1Year),(0)) ? 'To break even in year one, reduce costs or raise benefits by ' + this.formatMoney(-netProfit1Year) + '.' :
                 'Check whether your projected savings and revenue will last the full year.';
             const oldWeeks = Number(i.old_cycle_time);
             const newWeeks = Number(i.new_cycle_time);
-            const cycleChange = oldWeeks === newWeeks ? 'No change' :
-                this.formatWeeks(Math.abs(oldWeeks - newWeeks)) + (newWeeks < oldWeeks ? ' faster' : ' slower');
+            const cycleChange = $am("cycleChange","===",(oldWeeks),(newWeeks)) ? 'No change' :
+                $am("cycleChange","+",(this.formatWeeks($am("cycleChange","abs",($am("cycleChange","-",(oldWeeks),(newWeeks)))))),($am("cycleChange","<",(newWeeks),(oldWeeks)) ? ' faster' : ' slower'));
             this.results = {
                 projectName: i.name.trim(), oldWeeks, newWeeks, cycleChange, nextStep, payback,
                 totalInvestment,
@@ -2706,9 +2737,9 @@ window.AmrScenarioModels.register("roi", ({window,document,Alpine,setTimeout,cle
                 'Pilot ROI · Review the projected first year after launch for ' + r.projectName + '.',
                 'Upfront investment: ' + this.formatMoney(r.totalInvestment),
                 'Annual revenue and savings: ' + this.formatMoney(r.annualValue),
-                'First-year ROI: ' + (r.roiPercent === null ? 'Undefined with zero investment' : r.roiPercent + '%'),
+                'First-year ROI: ' + ($am("generateROIPrompt","===",(r.roiPercent),(null)) ? 'Undefined with zero investment' : r.roiPercent + '%'),
                 r.payback + ' This assumes benefits accrue evenly after launch.',
-                'Cycle time: ' + this.formatWeeks(r.oldWeeks) + ' → ' + this.formatWeeks(r.newWeeks) + '.',
+                $am("generateROIPrompt","+",('Cycle time: ' + this.formatWeeks(r.oldWeeks) + ' → '),(this.formatWeeks(r.newWeeks))) + '.',
                 'Estimated weekly benefit: ' + this.formatMoney(r.weeklyValue),
                 'Explain the result, show what must hold for the pilot to break even and identify the assumptions to verify before a funding decision.'
             ].join('\n');
@@ -2718,7 +2749,7 @@ window.AmrScenarioModels.register("roi", ({window,document,Alpine,setTimeout,cle
 
 ;
 /* ===== js/components/forge/vendor-negotiator.js ===== */
-window.AmrScenarioModels.register("vendor", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("vendor", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('vendorNegotiatorComponent', () => ({
         step: 'input', // input, analysis, sim
         inputs: {
@@ -2749,8 +2780,8 @@ window.AmrScenarioModels.register("vendor", ({window,document,Alpine,setTimeout,
             // 1. Calculate Leverage Score (Who has the power?)
             // High Spend + Low Dependency = High Leverage (You win)
             // Low Spend + High Dependency = Low Leverage (Vendor wins)
-            let leverage = (i.spend / 100000) - (i.dependency * 5) + 50;
-            leverage = Math.max(0, Math.min(100, leverage));
+            let leverage = $am("leverage","+",($am("leverage","-",($am("leverage","/",(i.spend),(100000))),($am("leverage","*",(i.dependency),(5))))),(50));
+            leverage = $am("leverage","max",(0),($am("leverage","min",(100),(leverage))));
 
             // 2. Identify the Trap
             let trap = "";
@@ -2768,15 +2799,15 @@ window.AmrScenarioModels.register("vendor", ({window,document,Alpine,setTimeout,
             }
 
             // 3. Financial Exposure
-            const wasteFactor = (10 - i.quality) * 0.10; // 10% waste for every point of bad quality
-            const wasteAmount = Math.round(i.spend * wasteFactor);
+            const wasteFactor = $am("wasteFactor","*",($am("wasteFactor","-",(10),(i.quality))),(0.10)); // 10% waste for every point of bad quality
+            const wasteAmount = $am("wasteAmount","round",($am("wasteAmount","*",(i.spend),(wasteFactor))));
 
             this.analysis = {
-                leverage: Math.round(leverage),
+                leverage: $am("leverage","round",(leverage)),
                 waste: wasteAmount,
                 trap: trap,
                 strategy: strategy,
-                readiness: leverage > 60 ? "READY TO RENEGOTIATE" : "WEAK POSITION"
+                readiness: $am("readiness",">",(leverage),(60)) ? "READY TO RENEGOTIATE" : "WEAK POSITION"
             };
 
             this.step = 'analysis';
@@ -2789,7 +2820,7 @@ window.AmrScenarioModels.register("vendor", ({window,document,Alpine,setTimeout,
             this.addSimMessage('bot', `(Account Manager): We appreciate your business, but our margins are tight. We actually need to discuss a 5% rate hike for inflation.`);
         },
 
-        makeMove(moveType) {
+        makeMove(moveType, replay = false) {
             let reply = "";
             let trustChange = 0;
             let savingsChange = 0;
@@ -2797,7 +2828,7 @@ window.AmrScenarioModels.register("vendor", ({window,document,Alpine,setTimeout,
             // Game Theory Logic
             if (moveType === 'hardball') {
                 // Aggressive: High risk, high reward
-                if (this.analysis.leverage > 60) {
+                if ($am("makeMove",">",(this.analysis.leverage),(60))) {
                     reply = "Okay, okay. We can waive the hike. But we can't lower rates.";
                     trustChange = -10;
                     savingsChange = 5; // Saved the 5% hike
@@ -2813,7 +2844,7 @@ window.AmrScenarioModels.register("vendor", ({window,document,Alpine,setTimeout,
                 savingsChange = 10;
             } else if (moveType === 'threaten') {
                 // Threaten to leave
-                if (this.inputs.dependency > 7) {
+                if ($am("makeMove",">",(this.inputs.dependency),(7))) {
                     reply = "We know your stack is built on our proprietary code. Moving would cost you double.";
                     trustChange = -50;
                     savingsChange = 0;
@@ -2824,7 +2855,7 @@ window.AmrScenarioModels.register("vendor", ({window,document,Alpine,setTimeout,
                 }
             }
 
-            this.sim.trust = Math.max(0, Math.min(100, this.sim.trust + trustChange));
+            this.sim.trust = $am("trust","max",(0),($am("trust","min",(100),($am("trust","+",(this.sim.trust),(trustChange))))));
             this.sim.savings += savingsChange;
             this.sim.round++;
             
@@ -2835,7 +2866,11 @@ window.AmrScenarioModels.register("vendor", ({window,document,Alpine,setTimeout,
             if (moveType === 'threaten') userText = "I'm issuing an RFP to your competitors tomorrow.";
 
             this.addSimMessage('user', userText);
-            setTimeout(() => this.addSimMessage('bot', reply), 600);
+            const turn = this.sim;
+            if (replay) this.addSimMessage('bot', reply);
+            else setTimeout(() => {
+                if ($am("makeMove","===",(turn),(this.sim))) this.addSimMessage('bot', reply);
+            }, 600);
         },
 
         addSimMessage(role, text) {
@@ -2875,7 +2910,7 @@ TONE: Professional, firm, collaborative but demanding.`;
 
 ;
 /* ===== js/components/forge/finops-auditor.js ===== */
-window.AmrScenarioModels.register("capex", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("capex", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
     Alpine.data('finOpsAuditorComponent', () => ({
         input: "FEAT-101: Build new Mobile Login module\nBUG-202: Fix crash on payment screen\nCHORE: Update server dependencies\nSPIKE: Research Blockchain feasibility\nFEAT-105: Refactor database for 10x scale",
@@ -2891,7 +2926,7 @@ window.AmrScenarioModels.register("capex", ({window,document,Alpine,setTimeout,c
         },
 
         get stance() {
-            return this.sensitivity > 50 ? 'Aggressive' : this.sensitivity < 50 ? 'Conservative' : 'Balanced';
+            return $am("stance",">",(this.sensitivity),(50)) ? 'Aggressive' : $am("stance","<",(this.sensitivity),(50)) ? 'Conservative' : 'Balanced';
         },
 
         formatAmount(value) {
@@ -2901,7 +2936,7 @@ window.AmrScenarioModels.register("capex", ({window,document,Alpine,setTimeout,c
         analyze() {
             if (!this.input.trim()) return _toast('Please paste a ticket list.', 'warning');
             const unitCost = Number(this.unitCost);
-            if (!Number.isSafeInteger(unitCost) || unitCost < 1) return _toast('Enter a positive whole-dollar cost per ticket.', 'warning');
+            if (!Number.isSafeInteger(unitCost) || $am("unitCost","<",(unitCost),(1))) return _toast('Enter a positive whole-dollar cost per ticket.', 'warning');
             const stance = this.stance;
             const counts = { CapEx: 0, OpEx: 0, Review: 0 };
             const lines = this.input.split('\n').filter(line => line.trim().length);
@@ -2909,29 +2944,27 @@ window.AmrScenarioModels.register("capex", ({window,document,Alpine,setTimeout,c
                 const lower = ticket.toLowerCase();
                 const assets = this.rules.capex.filter(word => lower.includes(word));
                 const expenses = this.rules.opex.filter(word => lower.includes(word));
-                const balance = assets.length - expenses.length;
+                const balance = $am("balance","-",(assets.length),(expenses.length));
                 let type = 'Review';
                 let reason = 'No matching terms. Check the purpose of the work.';
-                if (balance !== 0) {
-                    type = balance > 0 ? 'CapEx' : 'OpEx';
-                    reason = 'Matched ' + (balance > 0 ? 'development' : 'maintenance') + ' terms · ' +
-                        (balance > 0 ? assets : expenses).join(', ');
+                if ($am("processed","!==",(balance),(0))) {
+                    type = $am("type",">",(balance),(0)) ? 'CapEx' : 'OpEx';
+                    reason = $am("reason","+",('Matched ' + ($am("reason",">",(balance),(0)) ? 'development' : 'maintenance') + ' terms · '),(($am("reason",">",(balance),(0)) ? assets : expenses).join(', ')));
                 } else if (assets.length) {
                     type = stance === 'Aggressive' ? 'CapEx' : stance === 'Conservative' ? 'OpEx' : 'Review';
-                    reason = 'Equal matches. ' + stance + ' stance ' +
-                        (type === 'Review' ? 'leaves this for review.' : 'favors ' + type + '.');
+                    reason = $am("reason","+",('Equal matches. ' + stance + ' stance '),(type === 'Review' ? 'leaves this for review.' : 'favors ' + type + '.'));
                 }
                 counts[type]++;
                 return { ticket, type, reason };
             });
             // Snapshot assumptions so editing a later run cannot change this export.
             this.stats = {
-                stance, unitCost, count: lines.length,
-                totalValue: lines.length * unitCost,
-                capexValue: counts.CapEx * unitCost,
-                opexValue: counts.OpEx * unitCost,
-                reviewValue: counts.Review * unitCost,
-                ratio: Math.round(counts.CapEx / lines.length * 100)
+                stance, unitCost, count: $am("count","count",(lines.length)),
+                totalValue: $am("totalValue","*",(lines.length),(unitCost)),
+                capexValue: $am("capexValue","*",(counts.CapEx),(unitCost)),
+                opexValue: $am("opexValue","*",(counts.OpEx),(unitCost)),
+                reviewValue: $am("reviewValue","*",(counts.Review),(unitCost)),
+                ratio: $am("ratio","round",($am("ratio","*",($am("ratio","/",(counts.CapEx),(lines.length))),(100))))
             };
             this.showAllTickets = false;
             this.analysis = processed;
@@ -2942,13 +2975,13 @@ window.AmrScenarioModels.register("capex", ({window,document,Alpine,setTimeout,c
         generateAuditorPrompt() {
             if (!this.analysis) return '';
             const s = this.stats;
-            const sample = this.analysis.slice(0, 5).map(i => '- ' + i.ticket + ' → ' + i.type + ' (' + i.reason + ')');
+            const sample = this.analysis.slice(0, 5).map(i => $am("sample","+",($am("sample","+",('- ' + i.ticket + ' → '),(i.type)) + ' ('),(i.reason)) + ')');
             return [
                 'FinOps Audit · Review these provisional keyword classifications with the accounting owner.',
                 'Accounting stance: ' + s.stance,
-                'Illustrative estimate: ' + s.count + (s.count === 1 ? ' ticket × ' : ' tickets × ') + money.format(s.unitCost) + ' per ticket = ' + money.format(s.totalValue),
-                'CapEx: ' + money.format(s.capexValue) + ' (' + s.ratio + '% of total) · OpEx: ' + money.format(s.opexValue) + ' · Needs review: ' + money.format(s.reviewValue),
-                '', 'Ticket sample (' + sample.length + ' of ' + s.count + ')', ...sample, '',
+                $am("generateAuditorPrompt","+",($am("generateAuditorPrompt","+",($am("generateAuditorPrompt","+",('Illustrative estimate: ' + s.count),($am("generateAuditorPrompt","===",(s.count),(1)) ? ' ticket × ' : ' tickets × '))),(money.format(s.unitCost))) + ' per ticket = '),(money.format(s.totalValue))),
+                $am("generateAuditorPrompt","+",($am("generateAuditorPrompt","+",($am("generateAuditorPrompt","+",('CapEx: ' + money.format(s.capexValue) + ' ('),(s.ratio)) + '% of total) · OpEx: '),(money.format(s.opexValue))) + ' · Needs review: '),(money.format(s.reviewValue))),
+                '', $am("generateAuditorPrompt","+",('Ticket sample (' + sample.length + ' of '),(s.count)) + ')', ...sample, '',
                 'Identify ambiguous classifications and the evidence needed to assess them. Separate estimates from verified costs. Do not infer eligibility from a ticket title alone.'
             ].join('\n');
         }
@@ -3085,7 +3118,7 @@ TONE: Authoritative, cynical about legacy, clear about value.`;
 
 ;
 /* ===== js/components/forge/flow-calc.js ===== */
-window.AmrScenarioModels.register("flow", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("flow", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('flowCalcComponent', () => ({
         processName: 'Commercial Loan Approval',
         unit: 'hours', // minutes, hours, days
@@ -3110,7 +3143,7 @@ window.AmrScenarioModels.register("flow", ({window,document,Alpine,setTimeout,cl
         },
 
         removeStep(id) {
-            this.steps = this.steps.filter(s => s.id !== id);
+            this.steps = this.steps.filter(s => $am("steps","!==",(s.id),(id)));
             this.calculate();
         },
 
@@ -3127,29 +3160,29 @@ window.AmrScenarioModels.register("flow", ({window,document,Alpine,setTimeout,cl
         },
 
         runMath() {
-            const totalWork = this.steps.reduce((acc, s) => acc + parseFloat(s.work), 0);
-            const totalWait = this.steps.reduce((acc, s) => acc + parseFloat(s.wait), 0);
-            const totalLeadTime = totalWork + totalWait;
+            const totalWork = this.steps.reduce((acc, s) => $am("totalWork","+",(acc),(parseFloat(s.work))), 0);
+            const totalWait = this.steps.reduce((acc, s) => $am("totalWait","+",(acc),(parseFloat(s.wait))), 0);
+            const totalLeadTime = $am("totalLeadTime","+",(totalWork),(totalWait));
 
             // 1. Flow Efficiency Ratio
             // Formula: (Value Add Time / Total Lead Time) * 100
-            const efficiency = totalLeadTime === 0 ? 0 : Math.round((totalWork / totalLeadTime) * 100);
+            const efficiency = $am("efficiency","===",(totalLeadTime),(0)) ? 0 : $am("efficiency","round",($am("efficiency","*",($am("efficiency","/",(totalWork),(totalLeadTime))),(100))));
 
             // 2. Bottleneck Identification
             // Find the step with the highest Wait Time
-            if (this.steps.length === 0) return;
-            const bottleneckStep = this.steps.reduce((prev, current) => (prev.wait > current.wait) ? prev : current);
+            if ($am("runMath","===",(this.steps.length),(0))) return;
+            const bottleneckStep = this.steps.reduce((prev, current) => ($am("bottleneckStep",">",(prev.wait),(current.wait))) ? prev : current);
 
             // 3. Diagnosis
             let verdict = "";
             let color = "";
             let analysis = "";
 
-            if (efficiency < 15) {
+            if ($am("efficiency","<",(efficiency),(15))) {
                 verdict = "RESOURCE EFFICIENCY TRAP";
                 color = "text-red-500";
                 analysis = "Your process is 85%+ waste. You are optimizing for 'keeping people busy' instead of 'moving work'.";
-            } else if (efficiency < 40) {
+            } else if ($am("efficiency","<",(efficiency),(40))) {
                 verdict = "TYPICAL CORPORATE";
                 color = "text-yellow-400";
                 analysis = "Standard friction. Handoffs and approvals are eating your speed.";
@@ -3195,7 +3228,7 @@ Step: "${m.bottleneck.name}" (Wait Time: ${m.bottleneck.wait} ${this.unit})
 
 ;
 /* ===== js/components/forge/adr-builder.js ===== */
-window.AmrScenarioModels.register("adr", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("adr", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('adrBuilderComponent', () => ({
         title: '',
         status: 'PROPOSED', // PROPOSED, ACCEPTED, REJECTED
@@ -3266,11 +3299,11 @@ window.AmrScenarioModels.register("adr", ({window,document,Alpine,setTimeout,cle
                 this.criteria.forEach(crit => {
                     const s = parseInt(opt.scores[crit.id] || 0, 10);
                     const w = parseInt(crit.weight || 0, 10);
-                    sum += (s * w);
+                    (sum=$am("sum","+",(sum),($am("sum","*",(s),(w)))));
                 });
                 opt.total = sum;
 
-                if (sum > maxScore) {
+                if ($am("sum",">",(sum),(maxScore))) {
                     maxScore = sum;
                     winningOption = opt;
                 }
@@ -3286,7 +3319,7 @@ window.AmrScenarioModels.register("adr", ({window,document,Alpine,setTimeout,cle
             const critList = this.criteria.map(c => `- ${c.label} (Weight: ${c.weight})`).join("\n");
             
             const optList = this.options.map(o => {
-                const isWinner = o.id === this.winner.id ? "(SELECTED)" : "";
+                const isWinner = $am("isWinner","===",(o.id),(this.winner.id)) ? "(SELECTED)" : "";
                 return `### Option: ${o.name} ${isWinner}\n- Weighted Score: ${o.total}\n- Strengths/Weaknesses based on criteria scores.`;
             }).join("\n\n");
 
@@ -3316,7 +3349,7 @@ TONE: Technical, objective, permanent record.`;
 
 ;
 /* ===== js/components/forge/meeting-ticker.js ===== */
-window.AmrScenarioModels.register("ticker", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("ticker", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('meetingTickerComponent', () => ({
         // State
         active: false,
@@ -3334,24 +3367,24 @@ window.AmrScenarioModels.register("ticker", ({window,document,Alpine,setTimeout,
         
         // Computed: How much money do we burn per minute?
         get burnRatePerMinute() {
-            const base = (this.attendees * this.avgRate) / 60;
-            return this.includeContextTax ? base * 1.2 : base;
+            const base = $am("base","/",($am("base","*",(this.attendees),(this.avgRate))),(60));
+            return this.includeContextTax ? $am("burnRatePerMinute","*",(base),(1.2)) : base;
         },
 
         // Computed: Dynamic Status Message based on Cost
         get statusMessage() {
-            if (this.currentCost === 0) return "Ready to quantify the cost of gathering.";
-            if (this.currentCost < 100) return "✅ Low Cost. Keep it efficient.";
-            if (this.currentCost < 500) return "⚠️ Material Cost. Is a decision being made?";
-            if (this.currentCost < 1000) return "💸 Expensive. Could this have been an email?";
+            if ($am("statusMessage","===",(this.currentCost),(0))) return "Ready to quantify the cost of gathering.";
+            if ($am("statusMessage","<",(this.currentCost),(100))) return "✅ Low Cost. Keep it efficient.";
+            if ($am("statusMessage","<",(this.currentCost),(500))) return "⚠️ Material Cost. Is a decision being made?";
+            if ($am("statusMessage","<",(this.currentCost),(1000))) return "💸 Expensive. Could this have been an email?";
             return "🔥 CASH INCINERATOR. This better be a Board Meeting.";
         },
 
         // Computed: Dynamic Color Class
         get statusColor() {
-            if (this.currentCost < 100) return 'text-green-400';
-            if (this.currentCost < 500) return 'text-yellow-400';
-            if (this.currentCost < 1000) return 'text-orange-500';
+            if ($am("statusColor","<",(this.currentCost),(100))) return 'text-green-400';
+            if ($am("statusColor","<",(this.currentCost),(500))) return 'text-yellow-400';
+            if ($am("statusColor","<",(this.currentCost),(1000))) return 'text-orange-500';
             return 'text-red-500 animate-pulse';
         },
 
@@ -3373,7 +3406,7 @@ window.AmrScenarioModels.register("ticker", ({window,document,Alpine,setTimeout,
             this.interval = setInterval(() => {
                 this.elapsedSeconds++;
                 // Calculate cost per second based on current settings
-                const costPerSecond = this.burnRatePerMinute / 60;
+                const costPerSecond = $am("costPerSecond","/",(this.burnRatePerMinute),(60));
                 this.currentCost += costPerSecond;
             }, 1000);
         },
@@ -4037,6 +4070,10 @@ document.addEventListener('alpine:init', () => {
         calculateTopology() {
             Alpine.store('gamification').trackToolUse('conway', 'sims');
             Alpine.store('gamification').trackCalculation('Conway Topology');
+            this.computeTopology();
+        },
+
+        computeTopology() {
             if (this.teams.length === 0) {
                 this.metrics = { couplingScore: 0, velocity: 100, archType: "Empty" };
                 return;
@@ -4446,6 +4483,7 @@ document.addEventListener('alpine:init', () => {
         playerName: '',
         playStyle: { manual: 0, legacy: 0, modern: 0 }, 
         gamePath: [], 
+        moves: [],
         outcome: null,
         leaderboard: [],
         isSubmitting: false,
@@ -4507,6 +4545,7 @@ document.addEventListener('alpine:init', () => {
             this.hp = 100;
             this.score = 0;
             this.playStyle = { manual: 0, legacy: 0, modern: 0 };
+            this.moves = [];
             this.outcome = null;
             this.logs = ["SYSTEM: Connected to Corporate Network...", "SYSTEM: Threat Scanning..."];
             
@@ -4529,12 +4568,13 @@ document.addEventListener('alpine:init', () => {
             }, 800);
         },
 
-        resolveMove(choice) {
+        resolveMove(choice, draw = Math.random) {
             // 1. Apply Logic
             this.playStyle[choice.type]++;
             
             // Risk Calculation: Does the move fail?
-            const roll = Math.random() * 100;
+            const roll = draw() * 100;
+            this.moves.push([this.gamePath[this.level - 1].options.indexOf(choice), roll < choice.risk]);
             let damage = choice.cost; 
             let points = choice.score;
             let logMsg = choice.msg;
@@ -4808,7 +4848,7 @@ TONE: Observational, witty, constructive. Reference "Tribal Leadership" concepts
 ;
 /* ===== js/components/sims/cognitive-load.js ===== */
 // Ch.4 — Team cognitive load (context-switch tax)
-window.AmrScenarioModels.register("cognitive", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("cognitive", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('cognitiveLoadComponent', () => ({
         inputs: {
             teamSize: 6,
@@ -4840,43 +4880,43 @@ window.AmrScenarioModels.register("cognitive", ({window,document,Alpine,setTimeo
             // A. Context Switch Tax (The "Sawtooth Effect")
             // Research: It takes ~23 mins to refocus. 
             // Formula: Interruptions * 0.2 hrs * Impact Factor
-            const switchLoad = Math.min(1.0, (i.interruptions * 3) / 100); // Normalized 0-1.0
+            const switchLoad = $am("switchLoad","min",(1.0),($am("switchLoad","/",($am("switchLoad","*",(i.interruptions),(3))),(100)))); // Normalized 0-1.0
 
             // B. Meeting Tax (Fragmented Time)
             // 40 hour work week. >20 hours is critical.
-            const meetingLoad = (i.meetings / 30); // Normalized
+            const meetingLoad = ($am("meetingLoad","/",(i.meetings),(30))); // Normalized
 
             // C. Tooling Friction (The "Toggle Tax")
             // >5 tools creates heavy friction
-            const toolLoad = (i.tools / 15); // Normalized
+            const toolLoad = ($am("toolLoad","/",(i.tools),(15))); // Normalized
 
             // D. Ambiguity (Decision Fatigue)
-            const ambiguityLoad = (i.ambiguity / 10);
+            const ambiguityLoad = ($am("ambiguityLoad","/",(i.ambiguity),(10)));
 
             // 2. TOTAL COGNITIVE LOAD INDEX (0-100)
             // Weighted: Interruptions (35%), Ambiguity (30%), Meetings (20%), Tools (15%)
-            let rawScore = (switchLoad * 35) + (ambiguityLoad * 30) + (meetingLoad * 20) + (toolLoad * 15);
-            rawScore = rawScore * 2.5; // Scale to 100
-            const loadScore = Math.min(100, Math.round(rawScore));
+            let rawScore = $am("rawScore","+",($am("rawScore","+",($am("rawScore","+",($am("rawScore","*",(switchLoad),(35))),($am("rawScore","*",(ambiguityLoad),(30))))),($am("rawScore","*",(meetingLoad),(20))))),($am("rawScore","*",(toolLoad),(15))));
+            rawScore = $am("rawScore","*",(rawScore),(2.5)); // Scale to 100
+            const loadScore = $am("loadScore","min",(100),($am("loadScore","round",(rawScore))));
 
             // 3. FINANCIAL IMPACT (THE "COGNITIVE TAX")
             // Assumption: Avg blended rate $80/hr. 
             // Wasted time = Re-focus time + Useless meetings + Tool toggling
             // Refocus time = Interruptions * 15mins
-            const dailyWastedHours = (i.interruptions * 0.25) + (i.meetings / 5 * 0.2) + (i.tools * 0.05); 
-            const weeklyWaste = dailyWastedHours * 5;
-            const annualCost = Math.round(weeklyWaste * 50 * 80 * i.teamSize); // 50 weeks, $80/hr
+            const dailyWastedHours = $am("dailyWastedHours","+",($am("dailyWastedHours","+",($am("dailyWastedHours","*",(i.interruptions),(0.25))),($am("dailyWastedHours","*",($am("dailyWastedHours","/",(i.meetings),(5))),(0.2))))),($am("dailyWastedHours","*",(i.tools),(0.05))));
+            const weeklyWaste = $am("weeklyWaste","*",(dailyWastedHours),(5));
+            const annualCost = $am("annualCost","round",($am("annualCost","*",($am("annualCost","*",($am("annualCost","*",(weeklyWaste),(50))),(80))),(i.teamSize)))); // 50 weeks, $80/hr
 
             // 4. DIAGNOSIS
             let zone = "FLOW STATE";
             let color = "text-green-400";
             let diagnosis = "The team has space for Deep Work.";
             
-            if (loadScore > 80) {
+            if ($am("loadScore",">",(loadScore),(80))) {
                 zone = "BURNOUT ZONE";
                 color = "text-risk";
                 diagnosis = "Cognitive capacity is exceeded. Innovation is impossible.";
-            } else if (loadScore > 50) {
+            } else if ($am("loadScore",">",(loadScore),(50))) {
                 zone = "FRAGMENTED";
                 color = "text-yellow-400";
                 diagnosis = "Efficiency is bleeding out via context switching.";
@@ -4924,7 +4964,7 @@ TONE: Scientific, empathetic, efficiency-focused. Use terms like "Extraneous Loa
 ;
 /* ===== js/components/sims/sprint-health.js ===== */
 // Ch.4 — Sprint completion forecasting
-window.AmrScenarioModels.register("sprintcheck", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("sprintcheck", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('sprintHealthComponent', () => ({
         inputs: {
             day: 5,           // Current day (1-10)
@@ -4951,59 +4991,59 @@ window.AmrScenarioModels.register("sprintcheck", ({window,document,Alpine,setTim
 
         runDiagnostics() {
             const i = this.inputs;
-            const totalScope = parseInt(i.plannedPts, 10) + parseInt(i.addedPts, 10);
+            const totalScope = $am("totalScope","+",(parseInt(i.plannedPts, 10)),(parseInt(i.addedPts, 10)));
             
-            const timeElapsedPct = (i.day / 10);
-            const idealCompletion = totalScope * timeElapsedPct;
+            const timeElapsedPct = ($am("timeElapsedPct","/",(i.day),(10)));
+            const idealCompletion = $am("idealCompletion","*",(totalScope),(timeElapsedPct));
             
-            const delta = parseInt(i.completedPts, 10) - idealCompletion;
-            const driftPct = totalScope === 0 ? 0 : (delta / totalScope) * 100;
+            const delta = $am("delta","-",(parseInt(i.completedPts, 10)),(idealCompletion));
+            const driftPct = $am("driftPct","===",(totalScope),(0)) ? 0 : $am("driftPct","*",($am("driftPct","/",(delta),(totalScope))),(100));
 
             const plannedPts = parseInt(i.plannedPts, 10);
-            const creepPct = plannedPts === 0 ? 0 : (parseInt(i.addedPts, 10) / plannedPts) * 100;
+            const creepPct = $am("creepPct","===",(plannedPts),(0)) ? 0 : $am("creepPct","*",($am("creepPct","/",(parseInt(i.addedPts, 10)),(plannedPts))),(100));
 
             // 4. PROBABILITY ENGINE (Weighted Score 0-100)
             // Weights: Velocity (40%), Mood (30%), Creep (20%), Blockers (10%)
             
             let velocityScore = 100;
-            if (driftPct < 0) velocityScore = Math.max(0, 100 - (Math.abs(driftPct) * 2)); // Penalty for being behind
+            if ($am("runDiagnostics","<",(driftPct),(0))) velocityScore = $am("velocityScore","max",(0),($am("velocityScore","-",(100),($am("velocityScore","*",($am("velocityScore","abs",(driftPct))),(2)))))); // Penalty for being behind
             
-            let moodScore = i.mood * 10;
+            let moodScore = $am("moodScore","*",(i.mood),(10));
             
-            let creepScore = Math.max(0, 100 - (creepPct * 2)); // Penalty for adding scope
+            let creepScore = $am("creepScore","max",(0),($am("creepScore","-",(100),($am("creepScore","*",(creepPct),(2)))))); // Penalty for adding scope
             
-            let blockerScore = i.blockers === 0 ? 100 : (i.blockers === 1 ? 50 : 0);
+            let blockerScore = $am("blockerScore","===",(i.blockers),(0)) ? 100 : ($am("blockerScore","===",(i.blockers),(1)) ? 50 : 0);
 
             // Weighted Average
-            const probability = (velocityScore * 0.4) + (moodScore * 0.3) + (creepScore * 0.2) + (blockerScore * 0.1);
+            const probability = $am("probability","+",($am("probability","+",($am("probability","+",($am("probability","*",(velocityScore),(0.4))),($am("probability","*",(moodScore),(0.3))))),($am("probability","*",(creepScore),(0.2))))),($am("probability","*",(blockerScore),(0.1))));
 
             // 5. DIAGNOSIS
             let weather = "Sunny";
             let color = "text-green-400";
             let prescription = "Stay the course. Protect the team from interference.";
 
-            if (probability < 40) {
+            if ($am("runDiagnostics","<",(probability),(40))) {
                 weather = "Hurricane";
                 color = "text-red-500";
                 prescription = "EMERGENCY: Descope immediately. Cut 30% of the backlog today.";
-            } else if (probability < 70) {
+            } else if ($am("runDiagnostics","<",(probability),(70))) {
                 weather = "Turbulence";
                 color = "text-orange-400";
                 prescription = "Risk of carry-over. Focus on finishing 'In Progress' before starting new.";
-            } else if (creepPct > 10) {
+            } else if ($am("runDiagnostics",">",(creepPct),(10))) {
                 weather = "Foggy";
                 color = "text-yellow-400";
                 prescription = "Scope Creep detected. Reject any new requests.";
             }
 
             this.analysis = {
-                score: Math.round(probability),
+                score: $am("runDiagnostics","round",(probability)),
                 weather,
                 color,
                 prescription,
-                drift: Math.round(driftPct),
-                creep: Math.round(creepPct),
-                completionRate: totalScope === 0 ? 0 : Math.round((i.completedPts / totalScope) * 100)
+                drift: $am("drift","round",(driftPct)),
+                creep: $am("creep","round",(creepPct)),
+                completionRate: $am("completionRate","===",(totalScope),(0)) ? 0 : $am("completionRate","round",($am("completionRate","*",($am("completionRate","/",(i.completedPts),(totalScope))),(100))))
             };
         },
 
@@ -5018,10 +5058,10 @@ window.AmrScenarioModels.register("sprintcheck", ({window,document,Alpine,setTim
 ## THE SPRINT DIAGNOSTIC REPORT
 I have run a health check on the current sprint (Day ${i.day}/10).
 - **Success Probability:** ${a.score}% (${a.weather})
-- **Velocity Drift:** ${a.drift > 0 ? "+" : ""}${a.drift}% vs Ideal Trend.
+- **Velocity Drift:** ${$am("generateStandupPrompt",">",(a.drift),(0)) ? "+" : ""}${a.drift}% vs Ideal Trend.
 - **Scope Creep:** ${a.creep}% added work.
 - **Team Morale:** ${i.mood}/10.
-- **Blocker Status:** ${i.blockers === 2 ? "CRITICAL STOP" : (i.blockers === 1 ? "Drag" : "Clear")}.
+- **Blocker Status:** ${$am("generateStandupPrompt","===",(i.blockers),(2)) ? "CRITICAL STOP" : ($am("generateStandupPrompt","===",(i.blockers),(1)) ? "Drag" : "Clear")}.
 
 ## THE PRESCRIPTION
 "${a.prescription}"
@@ -5040,7 +5080,7 @@ TONE: Urgent, supportive, data-driven.`;
 ;
 /* ===== js/components/sims/adapt-monitor.js ===== */
 // Ch.10 — Continuous Adaptation plasticity (5 dimensions)
-window.AmrScenarioModels.register("adaptation", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("adaptation", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('adaptMonitorComponent', () => ({
         // The 5 Dimensions of Plasticity
         dimensions: [
@@ -5075,12 +5115,12 @@ window.AmrScenarioModels.register("adaptation", ({window,document,Alpine,setTime
             let lowestDim = this.dimensions[0];
 
             this.dimensions.forEach(d => {
-                totalScore += (d.val * d.weight);
-                totalWeight += d.weight;
-                if (d.val < lowestDim.val) lowestDim = d;
+                (totalScore=$am("totalScore","+",(totalScore),($am("totalScore","*",(d.val),(d.weight)))));
+                (totalWeight=$am("totalWeight","+",(totalWeight),(d.weight)));
+                if ($am("val","<",(d.val),(lowestDim.val))) lowestDim = d;
             });
 
-            let aq = (totalScore / totalWeight) * 10; // Scale to 100
+            let aq = $am("runMath","*",($am("totalScore","/",(totalScore),(totalWeight))),(10)); // Scale to 100
 
             // 2. THE SAFETY VETO (Math Constraint)
             // You cannot be adaptable if people are terrified.
@@ -5088,8 +5128,8 @@ window.AmrScenarioModels.register("adaptation", ({window,document,Alpine,setTime
             const safetyScore = this.dimensions.find(d => d.id === 'safety').val;
             let penalty = "";
             
-            if (safetyScore < 4) {
-                aq = Math.min(aq, 45);
+            if ($am("safetyScore","<",(safetyScore),(4))) {
+                aq = $am("runMath","min",(aq),(45));
                 penalty = "SAFETY VETO APPLIED: Fear is freezing the organization.";
             }
 
@@ -5098,22 +5138,22 @@ window.AmrScenarioModels.register("adaptation", ({window,document,Alpine,setTime
             let color = "text-risk";
             let advice = "Survival is unlikely without radical change.";
 
-            if (aq > 80) {
+            if ($am("runMath",">",(aq),(80))) {
                 archetype = "The Chameleon";
                 color = "text-primary";
                 advice = "Market Leader. Focus on maintaining edge.";
-            } else if (aq > 60) {
+            } else if ($am("runMath",">",(aq),(60))) {
                 archetype = "The Tanker";
                 color = "text-yellow-400";
                 advice = "Strong but slow to turn. Vulnerable to agile disruptors.";
-            } else if (safetyScore > 7 && aq < 60) {
+            } else if ($am("safetyScore",">",(safetyScore),(7)) && $am("runMath","<",(aq),(60))) {
                 archetype = "The Country Club"; // High safety, low output
                 color = "text-orange-400";
                 advice = "Too comfortable. Needs urgency/performance pressure.";
             }
 
             this.result = {
-                aq: Math.round(aq),
+                aq: $am("runMath","round",(aq)),
                 archetype,
                 color,
                 penalty,
@@ -5197,7 +5237,7 @@ TONE: Urgent, biological (evolutionary), prescriptive.`;
 ;
 /* ===== js/components/sims/reg-simulator.js ===== */
 // Ch.5 — Regulatory impact (PSD3 / EU AI Act / DORA / Basel IV)
-window.AmrScenarioModels.register("regsim", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("regsim", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('regSimulatorComponent', () => ({
         selectedReg: null,
         inputs: {
@@ -5264,34 +5304,34 @@ window.AmrScenarioModels.register("regsim", ({window,document,Alpine,setTimeout,
 
             // 1. Calculate Multipliers based on Organization Health
             // High Legacy = Higher Cost (Harder to change)
-            const legacyMult = 1 + (i.legacyScore / 100); 
+            const legacyMult = $am("legacyMult","+",(1),($am("legacyMult","/",(i.legacyScore),(100))));
             
             // Low Governance = Higher Risk (Harder to report)
-            const govMult = 1 + ((100 - i.dataGovernance) / 100);
+            const govMult = $am("govMult","+",(1),($am("govMult","/",($am("govMult","-",(100),(i.dataGovernance))),(100))));
 
             // 2. Calculate Total Cost
-            const estCost = reg.baseCost * legacyMult * govMult;
+            const estCost = $am("estCost","*",($am("estCost","*",(reg.baseCost),(legacyMult))),(govMult));
 
             // 3. Calculate "Blast Radius" (Systems Affected)
             // We generate a heat score (0-100) for each domain based on Reg Vector vs Org State
             const systems = [
-                { name: "API Gateway", heat: reg.impactVector.api * 100 },
-                { name: "Core Banking (Legacy)", heat: reg.impactVector.infra * i.legacyScore },
-                { name: "Data Lake", heat: reg.impactVector.data * (100 - i.dataGovernance) }, // Poor gov makes this hotter
-                { name: "IAM / Security", heat: reg.impactVector.security * 100 }
+                { name: "API Gateway", heat: $am("heat","*",(reg.impactVector.api),(100)) },
+                { name: "Core Banking (Legacy)", heat: $am("heat","*",(reg.impactVector.infra),(i.legacyScore)) },
+                { name: "Data Lake", heat: $am("heat","*",(reg.impactVector.data),($am("heat","-",(100),(i.dataGovernance)))) }, // Poor gov makes this hotter
+                { name: "IAM / Security", heat: $am("heat","*",(reg.impactVector.security),(100)) }
             ];
 
             // 4. Calculate Fine Exposure (The "Stick")
             // Arbitrary revenue base of $1B for simulation
-            const maxFine = 1000000000 * 0.04; // 4% of turnover (GDPR/AI Act standard)
-            const exposure = maxFine * (1 - (i.dataGovernance / 100)); // Better gov reduces prob
+            const maxFine = $am("maxFine","*",(1000000000),(0.04)); // 4% of turnover (GDPR/AI Act standard)
+            const exposure = $am("exposure","*",(maxFine),($am("exposure","-",(1),($am("exposure","/",(i.dataGovernance),(100)))))); // Better gov reduces prob
 
             this.analysis = {
-                cost: Math.round(estCost),
-                exposure: Math.round(exposure),
-                timeline: Math.round(12 * legacyMult), // Months
-                systems: systems.sort((a,b) => b.heat - a.heat),
-                complexity: legacyMult > 1.5 ? "EXTREME" : "MANAGEABLE"
+                cost: $am("cost","round",(estCost)),
+                exposure: $am("exposure","round",(exposure)),
+                timeline: $am("timeline","round",($am("timeline","*",(12),(legacyMult)))), // Months
+                systems: systems.sort((a,b) => $am("systems","-",(b.heat),(a.heat))),
+                complexity: $am("complexity",">",(legacyMult),(1.5)) ? "EXTREME" : "MANAGEABLE"
             };
         },
 
@@ -5300,7 +5340,7 @@ window.AmrScenarioModels.register("regsim", ({window,document,Alpine,setTimeout,
             if (!this.analysis) return "Run simulation first.";
             const a = this.analysis;
             const r = this.selectedReg;
-            const sysList = a.systems.map(s => `- **${s.name}:** Impact Level ${Math.round(s.heat)}/100`).join("\n");
+            const sysList = a.systems.map(s => `- **${s.name}:** Impact Level ${$am("sysList","round",(s.heat))}/100`).join("\n");
 
             return `ACT AS: A Chief Compliance Officer (CCO) and CTO.
 
@@ -5316,7 +5356,7 @@ ${sysList}
 ## YOUR MISSION
 Draft a **Compliance Roadmap** for the Board.
 1. **The Gap Analysis:** Explain why our current setup (Low Data Governance, High Legacy) makes compliance with ${r.name} specifically difficult.
-2. **The "Must-Do" Projects:** Define the top 3 technical initiatives we must fund immediately to avoid the fine exposure of ~$${(a.exposure/1000000).toFixed(1)}M.
+2. **The "Must-Do" Projects:** Define the top 3 technical initiatives we must fund immediately to avoid the fine exposure of ~$${$am("generateCompliancePrompt","fixed",($am("generateCompliancePrompt","/",(a.exposure),(1000000))),(1))}M.
 3. **The Opportunity:** How can we use this mandatory spend to actually modernize the bank (e.g. "Use DORA to finally move to Cloud")?
 
 TONE: Urgent, strategic, turning "Red Tape" into "Transformation".`;
@@ -5326,7 +5366,7 @@ TONE: Urgent, strategic, turning "Red Tape" into "Transformation".`;
 
 ;
 /* ===== js/components/radar/fintech-immune.js ===== */
-window.AmrScenarioModels.register("fintechimmune", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("fintechimmune", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     const benchmarkByName = new Map([
         ['stripe / adyen', 8], ['revolut / neobank', 7], ['buy now pay later', 3],
         ['embedded finance', 9], ['defi / crypto rails', 4]
@@ -5356,7 +5396,7 @@ window.AmrScenarioModels.register("fintechimmune", ({window,document,Alpine,setT
         },
 
         addCompetitor() {
-            if (this.competitors.length >= 8) return;
+            if ($am("addCompetitor",">=",(this.competitors.length),(8))) return;
             const id = this.nextId++;
             this.competitors.push({ id, name: '', threatLevel: 5, capability: 5, revenueAtRisk: 10 });
             this.editingId = id;
@@ -5364,10 +5404,10 @@ window.AmrScenarioModels.register("fintechimmune", ({window,document,Alpine,setT
         },
 
         removeCompetitor(index) {
-            if (this.competitors.length <= 1) return;
+            if ($am("removeCompetitor","<=",(this.competitors.length),(1))) return;
             this.competitors.splice(index, 1);
             this.editingId = null;
-            const next = this.competitors[Math.min(index, this.competitors.length - 1)];
+            const next = this.competitors[$am("next","min",(index),($am("next","-",(this.competitors.length),(1))))];
             this.$nextTick(() => document.getElementById('immune-toggle-' + next.id)?.focus());
         },
 
@@ -5417,8 +5457,8 @@ window.AmrScenarioModels.register("fintechimmune", ({window,document,Alpine,setT
         },
 
         getQuadrant(threat, capability) {
-            const highThreat = threat >= 6;
-            const highCapability = capability >= 6;
+            const highThreat = $am("highThreat",">=",(threat),(6));
+            const highCapability = $am("highCapability",">=",(capability),(6));
             if (highThreat && !highCapability) return { label: 'BUY / PARTNER', color: 'text-red-400', strategy: 'Acquire capability fast through partnerships or M&A' };
             if (highThreat && highCapability) return { label: 'BUILD', color: 'text-green-400', strategy: 'Invest aggressively in internal capability' };
             if (!highThreat && highCapability) return { label: 'MONITOR', color: 'text-blue-400', strategy: 'Maintain capability, watch for threat escalation' };
@@ -5427,68 +5467,68 @@ window.AmrScenarioModels.register("fintechimmune", ({window,document,Alpine,setT
 
         runAnalysis() {
             const mapped = this.competitors.map(c => {
-                const threat = Math.max(1, Math.min(10, parseInt(c.threatLevel) || 5));
-                const cap = Math.max(1, Math.min(10, parseInt(c.capability) || 5));
+                const threat = $am("threat","max",(1),($am("threat","min",(10),(parseInt(c.threatLevel) || 5))));
+                const cap = $am("cap","max",(1),($am("cap","min",(10),(parseInt(c.capability) || 5))));
                 const revRisk = Number(c.revenueAtRisk);
                 const quadrant = this.getQuadrant(threat, cap);
 
                 // Multi-factor severity: threat intensity weighted by financial exposure
-                const severity = threat * (revRisk / 100);
+                const severity = $am("severity","*",(threat),($am("severity","/",(revRisk),(100))));
                 // Urgency incorporates capability gap: bigger gap + higher severity = more urgent
-                const urgency = severity * (10 - cap);
+                const urgency = $am("urgency","*",(severity),($am("urgency","-",(10),(cap))));
                 // Revenue weight for weighted immunity calculation
-                const revenueWeight = revRisk / 100;
+                const revenueWeight = $am("revenueWeight","/",(revRisk),(100));
 
                 return { name: c.name.trim(), threatLevel: threat, capability: cap, revenueAtRisk: revRisk,
                     benchmark: benchmarkByName.get(c.name.trim().toLowerCase()) ?? null, quadrant,
-                    severity: Math.round(severity * 100) / 100, urgency: Math.round(urgency * 100) / 100, revenueWeight };
+                    severity: $am("severity","/",($am("severity","round",($am("severity","*",(severity),(100))))),(100)), urgency: $am("urgency","/",($am("urgency","round",($am("urgency","*",(urgency),(100))))),(100)), revenueWeight };
             });
 
             // Weighted immunity: sum(capability * revenue_weight) / sum(revenue_weight)
-            const totalRevWeight = mapped.reduce((s, c) => s + c.revenueWeight, 0);
-            const weightedImmunity = totalRevWeight > 0
-                ? mapped.reduce((s, c) => s + (c.capability * c.revenueWeight), 0) / totalRevWeight
-                : mapped.reduce((s, c) => s + c.capability, 0) / mapped.length;
+            const totalRevWeight = mapped.reduce((s, c) => $am("totalRevWeight","+",(s),(c.revenueWeight)), 0);
+            const weightedImmunity = $am("weightedImmunity",">",(totalRevWeight),(0))
+                ? $am("weightedImmunity","/",(mapped.reduce((s, c) => $am("weightedImmunity","+",(s),($am("weightedImmunity","*",(c.capability),(c.revenueWeight)))), 0)),(totalRevWeight))
+                : $am("weightedImmunity","/",(mapped.reduce((s, c) => $am("weightedImmunity","+",(s),(c.capability)), 0)),(mapped.length));
 
             // Quadrant distribution
             const quadrants = { 'BUY / PARTNER': [], 'BUILD': [], 'MONITOR': [], 'IGNORE': [] };
             mapped.forEach(c => quadrants[c.quadrant.label].push(c.name));
 
             // Strategic bias
-            const avgThreat = mapped.reduce((s, c) => s + c.threatLevel, 0) / mapped.length;
-            const avgCap = mapped.reduce((s, c) => s + c.capability, 0) / mapped.length;
+            const avgThreat = $am("avgThreat","/",(mapped.reduce((s, c) => $am("avgThreat","+",(s),(c.threatLevel)), 0)),(mapped.length));
+            const avgCap = $am("avgCap","/",(mapped.reduce((s, c) => $am("avgCap","+",(s),(c.capability)), 0)),(mapped.length));
             let bias, biasColor;
-            if (avgThreat >= 6 && avgCap < 5) { bias = 'DEFENSIVE - High threat exposure, low internal readiness'; biasColor = 'text-red-400'; }
-            else if (avgThreat >= 6 && avgCap >= 5) { bias = 'COMPETITIVE - Threats are real but you have muscle'; biasColor = 'text-yellow-400'; }
-            else if (avgThreat < 6 && avgCap >= 5) { bias = 'FORTIFIED - Low threat, strong capabilities'; biasColor = 'text-green-400'; }
+            if ($am("avgThreat",">=",(avgThreat),(6)) && $am("avgCap","<",(avgCap),(5))) { bias = 'DEFENSIVE - High threat exposure, low internal readiness'; biasColor = 'text-red-400'; }
+            else if ($am("avgThreat",">=",(avgThreat),(6)) && $am("avgCap",">=",(avgCap),(5))) { bias = 'COMPETITIVE - Threats are real but you have muscle'; biasColor = 'text-yellow-400'; }
+            else if ($am("avgThreat","<",(avgThreat),(6)) && $am("avgCap",">=",(avgCap),(5))) { bias = 'FORTIFIED - Low threat, strong capabilities'; biasColor = 'text-green-400'; }
             else { bias = 'COMPLACENT - Low threat today, but no capability buffer'; biasColor = 'text-orange-400'; }
 
             // Immunity Score: weighted by financial exposure
-            const immunityScore = Math.round(((weightedImmunity / 10) * 60) + (((10 - avgThreat) / 10) * 40));
+            const immunityScore = $am("immunityScore","round",($am("immunityScore","+",($am("immunityScore","*",($am("immunityScore","/",(weightedImmunity),(10))),(60))),($am("immunityScore","*",($am("immunityScore","/",($am("immunityScore","-",(10),(avgThreat))),(10))),(40))))));
 
             // Priority ranking by urgency (severity x capability gap)
-            const priorityRanked = [...mapped].sort((a, b) => b.urgency - a.urgency);
+            const priorityRanked = [...mapped].sort((a, b) => $am("priorityRanked","-",(b.urgency),(a.urgency)));
 
             // Existential threat detection: highest severity competitor
-            const existentialThreat = [...mapped].sort((a, b) => b.severity - a.severity)[0];
+            const existentialThreat = [...mapped].sort((a, b) => $am("existentialThreat","-",(b.severity),(a.severity)))[0];
 
             // Total revenue at risk across all competitors
-            const totalRevenueAtRisk = Number(mapped.reduce((s, c) => s + c.revenueAtRisk, 0).toFixed(2));
+            const totalRevenueAtRisk = Number($am("totalRevenueAtRisk","fixed",(mapped.reduce((s, c) => $am("totalRevenueAtRisk","+",(s),(c.revenueAtRisk)), 0)),(2)));
 
             this.result = {
                 mapped,
                 quadrants,
-                avgThreat: avgThreat.toFixed(1),
-                avgCap: avgCap.toFixed(1),
-                weightedImmunity: weightedImmunity.toFixed(1),
+                avgThreat: $am("avgThreat","fixed",(avgThreat),(1)),
+                avgCap: $am("avgCap","fixed",(avgCap),(1)),
+                weightedImmunity: $am("weightedImmunity","fixed",(weightedImmunity),(1)),
                 bias,
                 biasColor,
                 immunityScore,
                 priorityRanked,
                 existentialThreat,
                 totalRevenueAtRisk,
-                verdict: immunityScore >= 70 ? 'IMMUNE' : immunityScore >= 40 ? 'EXPOSED' : 'VULNERABLE',
-                verdictColor: immunityScore >= 70 ? 'text-green-400' : immunityScore >= 40 ? 'text-yellow-400' : 'text-red-400'
+                verdict: $am("verdict",">=",(immunityScore),(70)) ? 'IMMUNE' : $am("verdict",">=",(immunityScore),(40)) ? 'EXPOSED' : 'VULNERABLE',
+                verdictColor: $am("verdictColor",">=",(immunityScore),(70)) ? 'text-green-400' : $am("verdictColor",">=",(immunityScore),(40)) ? 'text-yellow-400' : 'text-red-400'
             };
 
             // Persist to localStorage
@@ -5519,7 +5559,7 @@ ${this.historyTrend.label !== 'insufficient' ? `- **Trend:** ${this.historyTrend
 ${competitorLines}
 
 ## HIGHEST ESTIMATED SEVERITY
-${et.severity > 0 ? `**${et.name}** scores ${et.severity} for severity, combining a threat level of ${et.threatLevel}/10 with ${et.revenueAtRisk}% revenue at risk. Internal capability is ${et.capability}/10.` : 'All competitors have zero estimated revenue exposure.'}
+${$am("generatePrompt",">",(et.severity),(0)) ? `**${et.name}** scores ${et.severity} for severity, combining a threat level of ${et.threatLevel}/10 with ${et.revenueAtRisk}% revenue at risk. Internal capability is ${et.capability}/10.` : 'All competitors have zero estimated revenue exposure.'}
 
 ## QUADRANT DISTRIBUTION
 - BUY/PARTNER: ${r.quadrants['BUY / PARTNER'].join(', ') || 'None'}
@@ -5528,7 +5568,7 @@ ${et.severity > 0 ? `**${et.name}** scores ${et.severity} for severity, combinin
 - IGNORE: ${r.quadrants['IGNORE'].join(', ') || 'None'}
 
 ## MISSION
-1. ${et.severity > 0 ? `Review the exposure estimate for **${et.name}** and identify evidence that would confirm or change the priority.` : 'Identify evidence to check the zero revenue exposure estimates before allocating resources.'}
+1. ${$am("generatePrompt",">",(et.severity),(0)) ? `Review the exposure estimate for **${et.name}** and identify evidence that would confirm or change the priority.` : 'Identify evidence to check the zero revenue exposure estimates before allocating resources.'}
 2. For each BUY/PARTNER threat, recommend a specific partnership or acquisition target with estimated deal size.
 3. For each BUILD area, outline a 90-day sprint to close the capability gap with specific team composition and budget.
 4. Given the weighted immunity of ${r.weightedImmunity}/10, propose a "Fintech Immunity Roadmap" with quarterly milestones to reach 8.0+.
@@ -5542,7 +5582,7 @@ TONE: Strategic, urgent, backed by competitive intelligence and financial data.`
 ;
 /* ===== js/components/radar/experience-gap.js ===== */
 // Ch.1 — CX gap vs fintech benchmark + Ch.10 Time-Saved anti-metric
-window.AmrScenarioModels.register("expgap", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("expgap", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('experienceGapComponent', () => ({
         touchpoints: [
             { name: 'Onboarding', score: 5, benchmark: 9, impactWeight: 1.5 },
@@ -5614,26 +5654,26 @@ window.AmrScenarioModels.register("expgap", ({window,document,Alpine,setTimeout,
                 const spend  = parseFloat(t.spendMin)  || 0;
                 const save   = parseFloat(t.saveMin)   || 0;
                 const sess   = parseFloat(t.sessions)  || 0;
-                const netSavedPerSession = save - spend; // positive = saves customer time vs traditional bank
-                const annualMinutesSaved = netSavedPerSession * sess * 12;
+                const netSavedPerSession = $am("netSavedPerSession","-",(save),(spend)); // positive = saves customer time vs traditional bank
+                const annualMinutesSaved = $am("annualMinutesSaved","*",($am("annualMinutesSaved","*",(netSavedPerSession),(sess))),(12));
                 return { ...t, spend, save, sess, netSavedPerSession, annualMinutesSaved };
             });
-            const totalAnnualMinutesSaved = tasks.reduce((s, t) => s + t.annualMinutesSaved, 0);
-            const totalAnnualMinutesSpent = tasks.reduce((s, t) => s + (t.spend * t.sess * 12), 0);
-            const ratio = totalAnnualMinutesSpent > 0 ? Math.round((totalAnnualMinutesSaved / totalAnnualMinutesSpent) * 100) / 100 : 0;
-            const hoursSaved = Math.round(totalAnnualMinutesSaved / 60 * 10) / 10;
+            const totalAnnualMinutesSaved = tasks.reduce((s, t) => $am("totalAnnualMinutesSaved","+",(s),(t.annualMinutesSaved)), 0);
+            const totalAnnualMinutesSpent = tasks.reduce((s, t) => $am("totalAnnualMinutesSpent","+",(s),($am("totalAnnualMinutesSpent","*",($am("totalAnnualMinutesSpent","*",(t.spend),(t.sess))),(12)))), 0);
+            const ratio = $am("ratio",">",(totalAnnualMinutesSpent),(0)) ? $am("ratio","/",($am("ratio","round",($am("ratio","*",($am("ratio","/",(totalAnnualMinutesSaved),(totalAnnualMinutesSpent))),(100))))),(100)) : 0;
+            const hoursSaved = $am("hoursSaved","/",($am("hoursSaved","round",($am("hoursSaved","*",($am("hoursSaved","/",(totalAnnualMinutesSaved),(60))),(10))))),(10));
 
             // Verdict bands
             let verdict, color, bg, title, desc, action;
-            if (ratio >= 5) {
+            if ($am("analyzeTimeMetric",">=",(ratio),(5))) {
                 verdict = 'NO-INTERFACE'; color = 'text-green-400'; bg = 'bg-green-500/15 border-green-500/40';
                 title = `No-Interface ideal — saving ${hoursSaved} customer hours/yr.`;
                 desc  = `Time-saved-to-time-spent ratio ${ratio}× — your tools save more time than they consume. This is the Aria 2030 / "best interface is no interface" pattern.`;
                 action = 'Defend this position. Add the saved-hours metric to the Board pack alongside revenue.';
-            } else if (ratio >= 1) {
+            } else if ($am("analyzeTimeMetric",">=",(ratio),(1))) {
                 verdict = 'NET-POSITIVE'; color = 'text-blue-400'; bg = 'bg-blue-500/15 border-blue-500/40';
                 title = `Net-positive (${ratio}×) — but you still demand attention.`;
-                desc  = `You save customers time, but they still spend ${Math.round(totalAnnualMinutesSpent / 60)} hours/yr opening the app. Engagement is masquerading as value.`;
+                desc  = `You save customers time, but they still spend ${$am("desc","round",($am("desc","/",(totalAnnualMinutesSpent),(60))))} hours/yr opening the app. Engagement is masquerading as value.`;
                 action = 'Pick the highest-engagement task and design its NoUI version: which task should require zero customer time in 12 months?';
             } else {
                 verdict = 'ATTENTION-EXTRACTION'; color = 'text-red-400'; bg = 'bg-red-500/15 border-red-500/40';
@@ -5650,53 +5690,53 @@ window.AmrScenarioModels.register("expgap", ({window,document,Alpine,setTimeout,
 
         runAnalysis() {
             const analyzed = this.touchpoints.map(tp => {
-                const score = Math.max(1, Math.min(10, parseInt(tp.score) || 5));
-                const benchmark = Math.max(1, Math.min(10, parseInt(tp.benchmark) || 8));
-                const weight = Math.max(0.5, Math.min(3.0, parseFloat(tp.impactWeight) || 1.0));
-                const rawGap = Math.max(0, benchmark - score);
+                const score = $am("analyzed","max",(1),($am("analyzed","min",(10),(parseInt(tp.score) || 5))));
+                const benchmark = $am("benchmark","max",(1),($am("benchmark","min",(10),(parseInt(tp.benchmark) || 8))));
+                const weight = $am("weight","max",(0.5),($am("weight","min",(3.0),(parseFloat(tp.impactWeight) || 1.0))));
+                const rawGap = $am("rawGap","max",(0),($am("rawGap","-",(benchmark),(score))));
                 // Weighted gap: raw gap amplified by customer impact weight
-                const weightedGap = Math.round(rawGap * weight * 100) / 100;
-                const gapPct = benchmark > 0 ? Math.round((rawGap / benchmark) * 100) : 0;
+                const weightedGap = $am("weightedGap","/",($am("weightedGap","round",($am("weightedGap","*",($am("weightedGap","*",(rawGap),(weight))),(100))))),(100));
+                const gapPct = $am("gapPct",">",(benchmark),(0)) ? $am("gapPct","round",($am("gapPct","*",($am("gapPct","/",(rawGap),(benchmark))),(100)))) : 0;
 
                 return {
                     name: tp.name, score, benchmark, impactWeight: weight,
                     rawGap, weightedGap, gapPct,
                     color: this.getGapColor(weightedGap),
                     label: this.getGapLabel(weightedGap),
-                    barWidth: Math.round((score / 10) * 100)
+                    barWidth: $am("barWidth","round",($am("barWidth","*",($am("barWidth","/",(score),(10))),(100))))
                 };
             });
 
             // Weighted CX Debt score: sum of weighted gaps / sum of weights, normalized
-            const totalWeightedGap = analyzed.reduce((s, t) => s + t.weightedGap, 0);
-            const totalWeight = analyzed.reduce((s, t) => s + t.impactWeight, 0);
-            const avgWeightedGap = totalWeight > 0 ? totalWeightedGap / totalWeight : 0;
+            const totalWeightedGap = analyzed.reduce((s, t) => $am("totalWeightedGap","+",(s),(t.weightedGap)), 0);
+            const totalWeight = analyzed.reduce((s, t) => $am("totalWeight","+",(s),(t.impactWeight)), 0);
+            const avgWeightedGap = $am("avgWeightedGap",">",(totalWeight),(0)) ? $am("avgWeightedGap","/",(totalWeightedGap),(totalWeight)) : 0;
             const maxPossibleGap = 9; // max benchmark 10 - min score 1
-            const cxDebt = Math.min(100, Math.round((avgWeightedGap / maxPossibleGap) * 100));
+            const cxDebt = $am("cxDebt","min",(100),($am("cxDebt","round",($am("cxDebt","*",($am("cxDebt","/",(avgWeightedGap),(maxPossibleGap))),(100))))));
 
             // Experience Gap Index: average weighted gap
-            const experienceGapIndex = Math.round(avgWeightedGap * 10) / 10;
+            const experienceGapIndex = $am("experienceGapIndex","/",($am("experienceGapIndex","round",($am("experienceGapIndex","*",(avgWeightedGap),(10))))),(10));
 
             // Worst 3 touchpoints by weighted gap
-            const worstFirst = [...analyzed].sort((a, b) => b.weightedGap - a.weightedGap);
+            const worstFirst = [...analyzed].sort((a, b) => $am("worstFirst","-",(b.weightedGap),(a.weightedGap)));
             const worst3 = worstFirst.slice(0, 3);
-            const criticalCount = analyzed.filter(t => t.weightedGap >= 6).length;
+            const criticalCount = $am("criticalCount","count",(analyzed.filter(t => $am("criticalCount",">=",(t.weightedGap),(6))).length));
 
             // Overall verdict
             let verdict, verdictColor;
-            if (experienceGapIndex <= 1.5) { verdict = 'FINTECH COMPETITIVE'; verdictColor = 'text-green-400'; }
-            else if (experienceGapIndex <= 3.5) { verdict = 'CATCHING UP'; verdictColor = 'text-yellow-400'; }
-            else if (experienceGapIndex <= 6) { verdict = 'FALLING BEHIND'; verdictColor = 'text-orange-400'; }
+            if ($am("experienceGapIndex","<=",(experienceGapIndex),(1.5))) { verdict = 'FINTECH COMPETITIVE'; verdictColor = 'text-green-400'; }
+            else if ($am("experienceGapIndex","<=",(experienceGapIndex),(3.5))) { verdict = 'CATCHING UP'; verdictColor = 'text-yellow-400'; }
+            else if ($am("experienceGapIndex","<=",(experienceGapIndex),(6))) { verdict = 'FALLING BEHIND'; verdictColor = 'text-orange-400'; }
             else { verdict = 'EXPERIENCE DESERT'; verdictColor = 'text-red-400'; }
 
-            const avgScore = (analyzed.reduce((s, t) => s + t.score, 0) / analyzed.length).toFixed(1);
-            const avgBenchmark = (analyzed.reduce((s, t) => s + t.benchmark, 0) / analyzed.length).toFixed(1);
+            const avgScore = $am("avgScore","fixed",($am("avgScore","/",(analyzed.reduce((s, t) => $am("avgScore","+",(s),(t.score)), 0)),(analyzed.length))),(1));
+            const avgBenchmark = $am("avgBenchmark","fixed",($am("avgBenchmark","/",(analyzed.reduce((s, t) => $am("avgBenchmark","+",(s),(t.benchmark)), 0)),(analyzed.length))),(1));
 
             // Revenue impact estimate: each point of weighted gap ~ 2% churn risk
-            const churnRiskPct = Math.min(50, Math.round(avgWeightedGap * 2.5));
+            const churnRiskPct = $am("churnRiskPct","min",(50),($am("churnRiskPct","round",($am("churnRiskPct","*",(avgWeightedGap),(2.5))))));
 
             this.result = {
-                analyzed, experienceGapIndex, cxDebt, totalWeightedGap: Math.round(totalWeightedGap * 10) / 10,
+                analyzed, experienceGapIndex, cxDebt, totalWeightedGap: $am("totalWeightedGap","/",($am("totalWeightedGap","round",($am("totalWeightedGap","*",(totalWeightedGap),(10))))),(10)),
                 criticalCount, worstFirst, worst3, verdict, verdictColor,
                 avgScore, avgBenchmark, churnRiskPct
             };
@@ -5758,7 +5798,7 @@ TONE: Customer-obsessed, specific, action-oriented.`;
 
 ;
 /* ===== js/components/radar/margin-erosion.js ===== */
-window.AmrScenarioModels.register("marginrisk", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("marginrisk", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('marginErosionComponent', () => ({
         products: [
             { name: 'Payments', revenue: 50, currentPenetration: 25, ceiling: 70, growthRate: 20, midpoint: 3 },
@@ -5791,44 +5831,44 @@ window.AmrScenarioModels.register("marginrisk", ({window,document,Alpine,setTime
 
         // S-curve adoption model: penetration_t = ceiling / (1 + e^(-growth*(t-midpoint)))
         sCurve(ceiling, growth, midpoint, t) {
-            return ceiling / (1 + Math.exp(-growth * (t - midpoint)));
+            return $am("sCurve","/",(ceiling),($am("sCurve","+",(1),($am("sCurve","exp",($am("sCurve","*",(-growth),($am("sCurve","-",(t),(midpoint))))))))));
         },
 
         runAnalysis() {
-            const years = Math.max(1, Math.min(10, parseInt(this.projectionYears) || 5));
+            const years = $am("years","max",(1),($am("years","min",(10),(parseInt(this.projectionYears) || 5))));
 
             const analyzed = this.products.map(p => {
-                const revenue = Math.max(0, parseFloat(p.revenue) || 0);
-                const currentPen = Math.max(0, Math.min(100, parseFloat(p.currentPenetration) || 0));
-                const ceiling = Math.max(currentPen + 1, Math.min(100, parseFloat(p.ceiling) || 60));
-                const growthRate = Math.max(0.1, Math.min(2.0, parseFloat(p.growthRate) / 10 || 0.15));
-                const midpoint = Math.max(1, Math.min(10, parseFloat(p.midpoint) || 3));
+                const revenue = $am("revenue","max",(0),(parseFloat(p.revenue) || 0));
+                const currentPen = $am("currentPen","max",(0),($am("currentPen","min",(100),(parseFloat(p.currentPenetration) || 0))));
+                const ceiling = $am("ceiling","max",($am("ceiling","+",(currentPen),(1))),($am("ceiling","min",(100),(parseFloat(p.ceiling) || 60))));
+                const growthRate = $am("growthRate","max",(0.1),($am("growthRate","min",(2.0),($am("growthRate","/",(parseFloat(p.growthRate)),(10)) || 0.15))));
+                const midpoint = $am("midpoint","max",(1),($am("midpoint","min",(10),(parseFloat(p.midpoint) || 3))));
 
                 // Generate S-curve projections for each year
                 const yearlyProjection = [];
                 let criticalYear = null;
                 for (let t = 0; t <= years; t++) {
-                    const penetration = Math.min(ceiling, this.sCurve(ceiling, growthRate, midpoint, t));
-                    const atRisk = revenue * (penetration / 100);
-                    yearlyProjection.push({ year: t, penetration: Math.round(penetration * 10) / 10, atRisk: Math.round(atRisk * 10) / 10 });
-                    if (!criticalYear && penetration >= 50) criticalYear = t;
+                    const penetration = $am("penetration","min",(ceiling),(this.sCurve(ceiling, growthRate, midpoint, t)));
+                    const atRisk = $am("atRisk","*",(revenue),($am("atRisk","/",(penetration),(100))));
+                    yearlyProjection.push({ year: t, penetration: $am("penetration","/",($am("penetration","round",($am("penetration","*",(penetration),(10))))),(10)), atRisk: $am("atRisk","/",($am("atRisk","round",($am("atRisk","*",(atRisk),(10))))),(10)) });
+                    if (!criticalYear && $am("analyzed",">=",(penetration),(50))) criticalYear = t;
                 }
 
-                const currentAtRisk = revenue * (currentPen / 100);
-                const finalProjection = yearlyProjection[yearlyProjection.length - 1];
+                const currentAtRisk = $am("currentAtRisk","*",(revenue),($am("currentAtRisk","/",(currentPen),(100))));
+                const finalProjection = yearlyProjection[$am("finalProjection","-",(yearlyProjection.length),(1))];
 
                 // Vulnerability score: compound of ceiling height, growth speed, and revenue magnitude
-                const vulnerabilityScore = Math.round((ceiling / 100) * (growthRate * 10) * Math.log10(revenue + 1) * 10) / 10;
+                const vulnerabilityScore = $am("vulnerabilityScore","/",($am("vulnerabilityScore","round",($am("vulnerabilityScore","*",($am("vulnerabilityScore","*",($am("vulnerabilityScore","*",($am("vulnerabilityScore","/",(ceiling),(100))),($am("vulnerabilityScore","*",(growthRate),(10))))),($am("vulnerabilityScore","log10",($am("vulnerabilityScore","+",(revenue),(1))))))),(10))))),(10));
 
                 let severity, severityColor;
-                if (finalProjection.penetration >= 50) { severity = 'CRITICAL'; severityColor = 'text-red-400'; }
-                else if (finalProjection.penetration >= 30) { severity = 'HIGH'; severityColor = 'text-orange-400'; }
-                else if (finalProjection.penetration >= 15) { severity = 'MEDIUM'; severityColor = 'text-yellow-400'; }
+                if ($am("analyzed",">=",(finalProjection.penetration),(50))) { severity = 'CRITICAL'; severityColor = 'text-red-400'; }
+                else if ($am("analyzed",">=",(finalProjection.penetration),(30))) { severity = 'HIGH'; severityColor = 'text-orange-400'; }
+                else if ($am("analyzed",">=",(finalProjection.penetration),(15))) { severity = 'MEDIUM'; severityColor = 'text-yellow-400'; }
                 else { severity = 'LOW'; severityColor = 'text-green-400'; }
 
                 return {
-                    name: p.name, revenue, currentPenetration: currentPen, ceiling, growthRate: Math.round(growthRate * 100) / 10,
-                    midpoint, currentAtRisk: Math.round(currentAtRisk * 10) / 10,
+                    name: p.name, revenue, currentPenetration: currentPen, ceiling, growthRate: $am("growthRate","/",($am("growthRate","round",($am("growthRate","*",(growthRate),(100))))),(10)),
+                    midpoint, currentAtRisk: $am("currentAtRisk","/",($am("currentAtRisk","round",($am("currentAtRisk","*",(currentAtRisk),(10))))),(10)),
                     projectedPenetration: finalProjection.penetration, projectedRisk: finalProjection.atRisk,
                     yearlyProjection, vulnerabilityScore, criticalYear,
                     severity, severityColor
@@ -5836,34 +5876,34 @@ window.AmrScenarioModels.register("marginrisk", ({window,document,Alpine,setTime
             });
 
             // Totals
-            const totalRevenue = analyzed.reduce((s, p) => s + p.revenue, 0);
-            const totalAtRisk = analyzed.reduce((s, p) => s + p.currentAtRisk, 0);
-            const totalProjectedRisk = analyzed.reduce((s, p) => s + p.projectedRisk, 0);
-            const erosionRate = totalRevenue > 0 ? Math.round((totalAtRisk / totalRevenue) * 100) : 0;
-            const projectedErosionRate = totalRevenue > 0 ? Math.round((totalProjectedRisk / totalRevenue) * 100) : 0;
+            const totalRevenue = analyzed.reduce((s, p) => $am("totalRevenue","+",(s),(p.revenue)), 0);
+            const totalAtRisk = analyzed.reduce((s, p) => $am("totalAtRisk","+",(s),(p.currentAtRisk)), 0);
+            const totalProjectedRisk = analyzed.reduce((s, p) => $am("totalProjectedRisk","+",(s),(p.projectedRisk)), 0);
+            const erosionRate = $am("erosionRate",">",(totalRevenue),(0)) ? $am("erosionRate","round",($am("erosionRate","*",($am("erosionRate","/",(totalAtRisk),(totalRevenue))),(100)))) : 0;
+            const projectedErosionRate = $am("projectedErosionRate",">",(totalRevenue),(0)) ? $am("projectedErosionRate","round",($am("projectedErosionRate","*",($am("projectedErosionRate","/",(totalProjectedRisk),(totalRevenue))),(100)))) : 0;
 
             // Risk-ranked by vulnerability score
-            const riskRanked = [...analyzed].sort((a, b) => b.vulnerabilityScore - a.vulnerabilityScore);
+            const riskRanked = [...analyzed].sort((a, b) => $am("riskRanked","-",(b.vulnerabilityScore),(a.vulnerabilityScore)));
 
             // Find earliest critical year across all products
-            const earliestCritical = analyzed.filter(p => p.criticalYear).sort((a, b) => a.criticalYear - b.criticalYear)[0];
+            const earliestCritical = analyzed.filter(p => p.criticalYear).sort((a, b) => $am("earliestCritical","-",(a.criticalYear),(b.criticalYear)))[0];
 
             let verdict, verdictColor;
-            if (projectedErosionRate >= 50) { verdict = 'EXISTENTIAL THREAT'; verdictColor = 'text-red-500'; }
-            else if (projectedErosionRate >= 30) { verdict = 'SEVERE EROSION'; verdictColor = 'text-red-400'; }
-            else if (projectedErosionRate >= 15) { verdict = 'MODERATE EROSION'; verdictColor = 'text-yellow-400'; }
+            if ($am("projectedErosionRate",">=",(projectedErosionRate),(50))) { verdict = 'EXISTENTIAL THREAT'; verdictColor = 'text-red-500'; }
+            else if ($am("projectedErosionRate",">=",(projectedErosionRate),(30))) { verdict = 'SEVERE EROSION'; verdictColor = 'text-red-400'; }
+            else if ($am("projectedErosionRate",">=",(projectedErosionRate),(15))) { verdict = 'MODERATE EROSION'; verdictColor = 'text-yellow-400'; }
             else { verdict = 'MANAGEABLE'; verdictColor = 'text-green-400'; }
 
             this.result = {
                 analyzed, riskRanked, totalRevenue,
-                totalAtRisk: Math.round(totalAtRisk * 10) / 10,
-                totalProjectedRisk: Math.round(totalProjectedRisk * 10) / 10,
+                totalAtRisk: $am("totalAtRisk","/",($am("totalAtRisk","round",($am("totalAtRisk","*",(totalAtRisk),(10))))),(10)),
+                totalProjectedRisk: $am("totalProjectedRisk","/",($am("totalProjectedRisk","round",($am("totalProjectedRisk","*",(totalProjectedRisk),(10))))),(10)),
                 erosionRate, projectedErosionRate, years,
                 earliestCritical, verdict, verdictColor
             };
 
             // Render line chart: 5-year S-curve projections per product
-            const yearLabels = Array.from({ length: years + 1 }, (_, i) => `Year ${i}`);
+            const yearLabels = Array.from({ length: $am("length","+",(years),(1)) }, (_, i) => `Year ${i}`);
             const datasets = analyzed.map(p => ({
                 label: p.name,
                 data: p.yearlyProjection.map(yp => yp.penetration)
@@ -5918,7 +5958,7 @@ TONE: CFO-level, data-driven, commercially focused.`;
 ;
 /* ===== js/components/radar/super-app-risk.js ===== */
 // Ch.10 — Super-App displacement risk (WeChat / Grab / Paytm)
-window.AmrScenarioModels.register("superapp", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("superapp", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('superAppRiskComponent', () => ({
         dimensions: [
             { name: 'API Openness', score: 3, weight: 20, description: 'How open are your APIs to third-party integration?' },
@@ -5957,12 +5997,12 @@ window.AmrScenarioModels.register("superapp", ({window,document,Alpine,setTimeou
         },
 
         runAnalysis() {
-            const totalWeight = this.dimensions.reduce((s, d) => s + (parseInt(d.weight) || 0), 0);
+            const totalWeight = this.dimensions.reduce((s, d) => $am("totalWeight","+",(s),(parseInt(d.weight) || 0)), 0);
 
             // Find specific dimension scores for computed metrics
             const getScore = (name) => {
-                const dim = this.dimensions.find(d => d.name === name);
-                return dim ? Math.max(1, Math.min(5, parseInt(dim.score) || 3)) : 3;
+                const dim = this.dimensions.find(d => $am("dim","===",(d.name),(name)));
+                return dim ? $am("getScore","max",(1),($am("getScore","min",(5),(parseInt(dim.score) || 3)))) : 3;
             };
 
             const apiOpenness = getScore('API Openness');
@@ -5972,48 +6012,48 @@ window.AmrScenarioModels.register("superapp", ({window,document,Alpine,setTimeou
             const regulatoryMoat = getScore('Regulatory Moat');
 
             // Computed interdependent metrics
-            const networkEffectScore = Math.round((apiOpenness * ecosystemPartners) / 10 * 100) / 100;
-            const platformLockIn = Math.round((1 - dataPortability / 5) * (1 - switchingCosts / 5) * 100 * 10) / 10;
+            const networkEffectScore = $am("networkEffectScore","/",($am("networkEffectScore","round",($am("networkEffectScore","*",($am("networkEffectScore","/",($am("networkEffectScore","*",(apiOpenness),(ecosystemPartners))),(10))),(100))))),(100));
+            const platformLockIn = $am("platformLockIn","/",($am("platformLockIn","round",($am("platformLockIn","*",($am("platformLockIn","*",($am("platformLockIn","*",($am("platformLockIn","-",(1),($am("platformLockIn","/",(dataPortability),(5))))),($am("platformLockIn","-",(1),($am("platformLockIn","/",(switchingCosts),(5))))))),(100))),(10))))),(10));
             // Note: low platformLockIn = customers can leave easily = high displacement risk
-            const displacementRisk = Math.round(platformLockIn * (1 - regulatoryMoat / 5) * 10) / 10;
+            const displacementRisk = $am("displacementRisk","/",($am("displacementRisk","round",($am("displacementRisk","*",($am("displacementRisk","*",(platformLockIn),($am("displacementRisk","-",(1),($am("displacementRisk","/",(regulatoryMoat),(5))))))),(10))))),(10));
 
             const analyzed = this.dimensions.map(d => {
-                const score = Math.max(1, Math.min(5, parseInt(d.score) || 3));
-                const weight = Math.max(1, parseInt(d.weight) || 15);
-                const normalizedWeight = totalWeight > 0 ? weight / totalWeight : 1 / this.dimensions.length;
-                const riskContribution = (5 - score) / 4 * 100 * normalizedWeight;
+                const score = $am("analyzed","max",(1),($am("analyzed","min",(5),(parseInt(d.score) || 3))));
+                const weight = $am("weight","max",(1),(parseInt(d.weight) || 15));
+                const normalizedWeight = $am("normalizedWeight",">",(totalWeight),(0)) ? $am("normalizedWeight","/",(weight),(totalWeight)) : $am("normalizedWeight","/",(1),(this.dimensions.length));
+                const riskContribution = $am("riskContribution","*",($am("riskContribution","*",($am("riskContribution","/",($am("riskContribution","-",(5),(score))),(4))),(100))),(normalizedWeight));
                 let riskLevel, riskColor;
-                if (score <= 2) { riskLevel = 'Vulnerable'; riskColor = 'text-red-400'; }
-                else if (score <= 3) { riskLevel = 'Exposed'; riskColor = 'text-yellow-400'; }
+                if ($am("analyzed","<=",(score),(2))) { riskLevel = 'Vulnerable'; riskColor = 'text-red-400'; }
+                else if ($am("analyzed","<=",(score),(3))) { riskLevel = 'Exposed'; riskColor = 'text-yellow-400'; }
                 else { riskLevel = 'Protected'; riskColor = 'text-green-400'; }
                 return { ...d, score, weight, normalizedWeight, riskContribution, riskLevel, riskColor };
             });
 
-            const displacementScore = Math.round(analyzed.reduce((s, d) => s + d.riskContribution, 0));
+            const displacementScore = $am("displacementScore","round",(analyzed.reduce((s, d) => $am("displacementScore","+",(s),(d.riskContribution)), 0)));
 
             // Compare against super-app benchmarks
             const bankScores = analyzed.map(d => d.score);
             const benchmarkComparison = Object.entries(this.superAppBenchmarks).map(([name, scores]) => {
-                const avgDelta = scores.reduce((s, v, i) => s + (v - (bankScores[i] || 3)), 0) / scores.length;
-                const threatLevel = avgDelta > 1 ? 'HIGH' : avgDelta > 0 ? 'MODERATE' : 'LOW';
-                return { name, scores, avgDelta: Math.round(avgDelta * 10) / 10, threatLevel };
+                const avgDelta = $am("avgDelta","/",(scores.reduce((s, v, i) => $am("avgDelta","+",(s),($am("avgDelta","-",(v),(bankScores[i] || 3)))), 0)),(scores.length));
+                const threatLevel = $am("threatLevel",">",(avgDelta),(1)) ? 'HIGH' : $am("threatLevel",">",(avgDelta),(0)) ? 'MODERATE' : 'LOW';
+                return { name, scores, avgDelta: $am("avgDelta","/",($am("avgDelta","round",($am("avgDelta","*",(avgDelta),(10))))),(10)), threatLevel };
             });
-            const biggestThreat = [...benchmarkComparison].sort((a, b) => b.avgDelta - a.avgDelta)[0];
+            const biggestThreat = [...benchmarkComparison].sort((a, b) => $am("biggestThreat","-",(b.avgDelta),(a.avgDelta)))[0];
 
             let tier, tierColor, tierDescription;
-            if (displacementScore <= 30) { tier = 'SAFE'; tierColor = 'text-green-400'; tierDescription = 'Strong platform defensibility. Super-apps would struggle to displace you.'; }
-            else if (displacementScore <= 60) { tier = 'EXPOSED'; tierColor = 'text-yellow-400'; tierDescription = 'Moderate vulnerability. A well-funded super-app could capture customers within 2-3 years.'; }
+            if ($am("displacementScore","<=",(displacementScore),(30))) { tier = 'SAFE'; tierColor = 'text-green-400'; tierDescription = 'Strong platform defensibility. Super-apps would struggle to displace you.'; }
+            else if ($am("displacementScore","<=",(displacementScore),(60))) { tier = 'EXPOSED'; tierColor = 'text-yellow-400'; tierDescription = 'Moderate vulnerability. A well-funded super-app could capture customers within 2-3 years.'; }
             else { tier = 'CRITICAL'; tierColor = 'text-red-400'; tierDescription = 'High displacement risk. Your bank could become a back-end utility within 18 months.'; }
 
-            const weakest = [...analyzed].sort((a, b) => a.score - b.score);
+            const weakest = [...analyzed].sort((a, b) => $am("weakest","-",(a.score),(b.score)));
 
             this.result = {
                 analyzed, displacementScore, tier, tierColor, tierDescription,
                 weakest, networkEffectScore, platformLockIn, displacementRisk,
                 benchmarkComparison, biggestThreat,
-                strongCount: analyzed.filter(d => d.score >= 4).length,
-                weakCount: analyzed.filter(d => d.score <= 2).length,
-                avgScore: (analyzed.reduce((s, d) => s + d.score, 0) / analyzed.length).toFixed(1)
+                strongCount: $am("strongCount","count",(analyzed.filter(d => $am("strongCount",">=",(d.score),(4))).length)),
+                weakCount: $am("weakCount","count",(analyzed.filter(d => $am("weakCount","<=",(d.score),(2))).length)),
+                avgScore: $am("avgScore","fixed",($am("avgScore","/",(analyzed.reduce((s, d) => $am("avgScore","+",(s),(d.score)), 0)),(analyzed.length))),(1))
             };
 
             // Render radar chart with WeChat benchmark
@@ -6038,9 +6078,9 @@ window.AmrScenarioModels.register("superapp", ({window,document,Alpine,setTimeou
                 `- ${d.name}: ${d.score}/5 (${d.riskLevel}) [Weight: ${d.weight}%]`
             ).join('\n');
             const benchLines = r.benchmarkComparison.map(b =>
-                `- vs ${b.name}: Avg Delta ${b.avgDelta > 0 ? '+' : ''}${b.avgDelta} (${b.threatLevel} threat)`
+                `- vs ${b.name}: Avg Delta ${$am("benchLines",">",(b.avgDelta),(0)) ? '+' : ''}${b.avgDelta} (${b.threatLevel} threat)`
             ).join('\n');
-            const weakDims = r.weakest.filter(d => d.score <= 2).map(d => d.name).join(', ');
+            const weakDims = r.weakest.filter(d => $am("weakDims","<=",(d.score),(2))).map(d => d.name).join(', ');
 
             return `ACT AS: A platform strategy advisor specializing in super-app economics.
 
@@ -6082,7 +6122,7 @@ TONE: Platform economics expert, strategic, forward-looking.`;
 ;
 /* ===== js/components/radar/data-swamp.js ===== */
 // Ch.2 — Data Swamp diagnostic (lineage / metadata / governance)
-window.AmrScenarioModels.register("dataswamp", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("dataswamp", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('dataSwampComponent', () => ({
         dimensions: [
             { name: 'Accuracy', score: 3, weight: 20, description: 'How accurate is your data? Are errors caught before downstream use?' },
@@ -6117,47 +6157,47 @@ window.AmrScenarioModels.register("dataswamp", ({window,document,Alpine,setTimeo
         },
 
         runAnalysis() {
-            const teamSize = Math.max(1, parseInt(this.teamSize) || 25);
+            const teamSize = $am("teamSize","max",(1),(parseInt(this.teamSize) || 25));
             const inputHours = parseFloat(this.hoursWasted);
-            const hoursWasted = Math.max(0, Number.isFinite(inputHours) ? inputHours : 8);
-            const hourlyRate = Math.max(10, parseFloat(this.hourlyRate) || 75);
+            const hoursWasted = $am("hoursWasted","max",(0),(Number.isFinite(inputHours) ? inputHours : 8));
+            const hourlyRate = $am("hourlyRate","max",(10),(parseFloat(this.hourlyRate) || 75));
 
             // Score and apply cross-penalty: if Lineage < 3, all other dimensions get 0.8 multiplier
             const lineageDim = this.dimensions.find(d => d.name === 'Lineage');
-            const lineageScore = Math.max(1, Math.min(5, parseInt(lineageDim.score) || 2));
-            const crossPenalty = lineageScore < 3 ? 0.8 : 1.0;
+            const lineageScore = $am("lineageScore","max",(1),($am("lineageScore","min",(5),(parseInt(lineageDim.score) || 2))));
+            const crossPenalty = $am("crossPenalty","<",(lineageScore),(3)) ? 0.8 : 1.0;
 
             const analyzed = this.dimensions.map(d => {
-                const rawScore = Math.max(1, Math.min(5, parseInt(d.score) || 3));
-                const weight = Math.max(5, Math.min(30, parseInt(d.weight) || 15));
+                const rawScore = $am("rawScore","max",(1),($am("rawScore","min",(5),(parseInt(d.score) || 3))));
+                const weight = $am("weight","max",(5),($am("weight","min",(30),(parseInt(d.weight) || 15))));
                 // Apply cross-penalty to non-lineage dimensions when lineage is poor
-                const effectiveScore = d.name === 'Lineage' ? rawScore : Math.round(rawScore * crossPenalty * 100) / 100;
+                const effectiveScore = d.name === 'Lineage' ? rawScore : $am("effectiveScore","/",($am("effectiveScore","round",($am("effectiveScore","*",($am("effectiveScore","*",(rawScore),(crossPenalty))),(100))))),(100));
                 let level, levelColor;
-                if (effectiveScore >= 4) { level = 'Healthy'; levelColor = 'text-green-400'; }
-                else if (effectiveScore >= 3) { level = 'Adequate'; levelColor = 'text-yellow-400'; }
-                else if (effectiveScore >= 2) { level = 'Degraded'; levelColor = 'text-orange-400'; }
+                if ($am("analyzed",">=",(effectiveScore),(4))) { level = 'Healthy'; levelColor = 'text-green-400'; }
+                else if ($am("analyzed",">=",(effectiveScore),(3))) { level = 'Adequate'; levelColor = 'text-yellow-400'; }
+                else if ($am("analyzed",">=",(effectiveScore),(2))) { level = 'Degraded'; levelColor = 'text-orange-400'; }
                 else { level = 'Critical'; levelColor = 'text-red-400'; }
                 return { name: d.name, rawScore, effectiveScore, weight, level, levelColor, description: d.description };
             });
 
             // Swamp Index: weighted harmonic mean (penalizes low outliers more than arithmetic mean)
-            const totalWeight = analyzed.reduce((s, d) => s + d.weight, 0);
-            const harmonicDenom = analyzed.reduce((s, d) => s + (d.weight / d.effectiveScore), 0);
-            const swampIndex = harmonicDenom > 0 ? Math.round((totalWeight / harmonicDenom) * 100) / 100 : 1;
+            const totalWeight = analyzed.reduce((s, d) => $am("totalWeight","+",(s),(d.weight)), 0);
+            const harmonicDenom = analyzed.reduce((s, d) => $am("harmonicDenom","+",(s),($am("harmonicDenom","/",(d.weight),(d.effectiveScore)))), 0);
+            const swampIndex = $am("swampIndex",">",(harmonicDenom),(0)) ? $am("swampIndex","/",($am("swampIndex","round",($am("swampIndex","*",($am("swampIndex","/",(totalWeight),(harmonicDenom))),(100))))),(100)) : 1;
 
             // Data Tax estimate: team_size x hours_wasted x hourly_rate (weekly), annualized
-            const weeklyDataTax = teamSize * hoursWasted * hourlyRate;
-            const annualDataTax = Math.round(weeklyDataTax * 52);
+            const weeklyDataTax = $am("weeklyDataTax","*",($am("weeklyDataTax","*",(teamSize),(hoursWasted))),(hourlyRate));
+            const annualDataTax = $am("annualDataTax","round",($am("annualDataTax","*",(weeklyDataTax),(52))));
 
             // Classification tiers
             let classification, classColor, classDescription;
-            if (swampIndex >= 4.0) {
+            if ($am("swampIndex",">=",(swampIndex),(4.0))) {
                 classification = 'CRYSTAL LAKE'; classColor = 'text-green-400';
                 classDescription = 'Your data estate is clean, governed, and trustworthy. Analytics teams can self-serve with confidence.';
-            } else if (swampIndex >= 3.0) {
+            } else if ($am("swampIndex",">=",(swampIndex),(3.0))) {
                 classification = 'MURKY POND'; classColor = 'text-yellow-400';
                 classDescription = 'Some governance exists but gaps are real. Analysts often waste time verifying data before using it.';
-            } else if (swampIndex >= 2.0) {
+            } else if ($am("swampIndex",">=",(swampIndex),(2.0))) {
                 classification = 'DATA SWAMP'; classColor = 'text-orange-400';
                 classDescription = 'Serious data quality issues. Teams work around problems rather than fixing them. Trust is eroding.';
             } else {
@@ -6166,19 +6206,19 @@ window.AmrScenarioModels.register("dataswamp", ({window,document,Alpine,setTimeo
             }
 
             // Identify weakest and strongest dimensions
-            const sorted = [...analyzed].sort((a, b) => a.effectiveScore - b.effectiveScore);
+            const sorted = [...analyzed].sort((a, b) => $am("sorted","-",(a.effectiveScore),(b.effectiveScore)));
             const weakest = sorted.slice(0, 2);
             const strongest = sorted.slice(-2).reverse();
 
             // Trust deficit: how far from Crystal Lake (4.0)
-            const trustDeficit = Math.max(0, Math.round((4.0 - swampIndex) * 100) / 100);
+            const trustDeficit = $am("trustDeficit","max",(0),($am("trustDeficit","/",($am("trustDeficit","round",($am("trustDeficit","*",($am("trustDeficit","-",(4.0),(swampIndex))),(100))))),(100))));
 
             this.result = {
                 analyzed, swampIndex, classification, classColor, classDescription,
                 weeklyDataTax, annualDataTax, teamSize, hoursWasted, hourlyRate,
-                crossPenaltyApplied: crossPenalty < 1, lineageScore,
+                crossPenaltyApplied: $am("crossPenaltyApplied","<",(crossPenalty),(1)), lineageScore,
                 weakest, strongest, trustDeficit,
-                overallPct: Math.round((swampIndex / 5) * 100)
+                overallPct: $am("overallPct","round",($am("overallPct","*",($am("overallPct","/",(swampIndex),(5))),(100))))
             };
 
             // Render hexagon radar chart
@@ -6243,7 +6283,7 @@ TONE: Pragmatic CDO, focused on ROI and organizational change management.`;
 
 ;
 /* ===== js/components/radar/hippo-index.js ===== */
-window.AmrScenarioModels.register("hippo", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("hippo", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('hippoIndexComponent', () => ({
         scenarios: [
             {
@@ -6342,12 +6382,12 @@ window.AmrScenarioModels.register("hippo", ({window,document,Alpine,setTimeout,c
                 let scenarioHippoPoints = 0;
                 let scenarioMaxPoints = 0;
                 const inputValue = parseFloat(s.avgProjectValue);
-                const projectValue = Math.max(0, Number.isFinite(inputValue) ? inputValue : 500);
+                const projectValue = $am("projectValue","max",(0),(Number.isFinite(inputValue) ? inputValue : 500));
 
                 // Main question: basis of decision (10 points)
                 const basisIsHippo = s.basis === 'senior';
-                scenarioHippoPoints += basisIsHippo ? 10 : 0;
-                scenarioMaxPoints += 10;
+                (scenarioHippoPoints=$am("scenarioHippoPoints","+",(scenarioHippoPoints),(basisIsHippo ? 10 : 0)));
+                (scenarioMaxPoints=$am("scenarioMaxPoints","+",(scenarioMaxPoints),(10)));
 
                 if (basisIsHippo) { hippoDecisions++; }
                 else { dataDecisions++; }
@@ -6360,43 +6400,43 @@ window.AmrScenarioModels.register("hippo", ({window,document,Alpine,setTimeout,c
 
                 // Sub-questions (5 points each)
                 s.subQuestions.forEach((sq, idx) => {
-                    const isHippoQuestion = idx === 1;
-                    if (isHippoQuestion) { scenarioHippoPoints += sq.answer ? 5 : 0; }
-                    else { scenarioHippoPoints += sq.answer ? 0 : 5; }
-                    scenarioMaxPoints += 5;
+                    const isHippoQuestion = $am("isHippoQuestion","===",(idx),(1));
+                    if (isHippoQuestion) { (scenarioHippoPoints=$am("scenarioHippoPoints","+",(scenarioHippoPoints),(sq.answer ? 5 : 0))); }
+                    else { (scenarioHippoPoints=$am("scenarioHippoPoints","+",(scenarioHippoPoints),(sq.answer ? 0 : 5))); }
+                    (scenarioMaxPoints=$am("scenarioMaxPoints","+",(scenarioMaxPoints),(5)));
                 });
 
-                const scenarioScore = Math.round((scenarioHippoPoints / scenarioMaxPoints) * 100);
-                totalHippoPoints += scenarioHippoPoints;
-                totalPossiblePoints += scenarioMaxPoints;
+                const scenarioScore = $am("scenarioScore","round",($am("scenarioScore","*",($am("scenarioScore","/",(scenarioHippoPoints),(scenarioMaxPoints))),(100))));
+                (totalHippoPoints=$am("totalHippoPoints","+",(totalHippoPoints),(scenarioHippoPoints)));
+                (totalPossiblePoints=$am("totalPossiblePoints","+",(totalPossiblePoints),(scenarioMaxPoints)));
 
                 let label, color;
-                if (scenarioScore >= 60) { label = 'HIPPO-Driven'; color = 'text-red-400'; }
-                else if (scenarioScore >= 30) { label = 'Mixed'; color = 'text-yellow-400'; }
+                if ($am("analyzed",">=",(scenarioScore),(60))) { label = 'HIPPO-Driven'; color = 'text-red-400'; }
+                else if ($am("analyzed",">=",(scenarioScore),(30))) { label = 'Mixed'; color = 'text-yellow-400'; }
                 else { label = 'Data-Driven'; color = 'text-green-400'; }
 
                 return { title: s.title, score: scenarioScore, hippoPoints: scenarioHippoPoints, maxPoints: scenarioMaxPoints, label, color, projectValue, outcome: s.outcome, basisIsHippo };
             });
 
-            const totalDecisions = this.scenarios.length;
-            const hippoScore = totalPossiblePoints > 0 ? Math.round((totalHippoPoints / totalPossiblePoints) * 100) : 0;
-            const decisionQualityRatio = totalDecisions > 0 ? Math.round((dataDecisions / totalDecisions) * 100) : 0;
+            const totalDecisions = $am("totalDecisions","count",(this.scenarios.length));
+            const hippoScore = $am("hippoScore",">",(totalPossiblePoints),(0)) ? $am("hippoScore","round",($am("hippoScore","*",($am("hippoScore","/",(totalHippoPoints),(totalPossiblePoints))),(100)))) : 0;
+            const decisionQualityRatio = $am("decisionQualityRatio",">",(totalDecisions),(0)) ? $am("decisionQualityRatio","round",($am("decisionQualityRatio","*",($am("decisionQualityRatio","/",(dataDecisions),(totalDecisions))),(100)))) : 0;
 
             // HIPPO override cost: avg project value x override failure rate x override count
-            const overrideFailureRate = hippoDecisions > 0 ? hippoFailures / hippoDecisions : 0;
-            const avgHippoProjectValue = analyzed.filter(a => a.basisIsHippo).reduce((s, a) => s + a.projectValue, 0) / Math.max(1, hippoDecisions);
-            const hippoOverrideCost = Math.round(avgHippoProjectValue * overrideFailureRate * hippoDecisions);
+            const overrideFailureRate = $am("overrideFailureRate",">",(hippoDecisions),(0)) ? $am("overrideFailureRate","/",(hippoFailures),(hippoDecisions)) : 0;
+            const avgHippoProjectValue = $am("avgHippoProjectValue","/",(analyzed.filter(a => a.basisIsHippo).reduce((s, a) => $am("avgHippoProjectValue","+",(s),(a.projectValue)), 0)),($am("avgHippoProjectValue","max",(1),(hippoDecisions))));
+            const hippoOverrideCost = $am("hippoOverrideCost","round",($am("hippoOverrideCost","*",($am("hippoOverrideCost","*",(avgHippoProjectValue),(overrideFailureRate))),(hippoDecisions))));
 
             // Correlation analysis
-            const hippoSuccessRate = hippoDecisions > 0 ? Math.round((hippoSuccesses / hippoDecisions) * 100) : 0;
-            const dataSuccessRate = dataDecisions > 0 ? Math.round((dataSuccesses / dataDecisions) * 100) : 0;
-            const correlationDelta = dataSuccessRate - hippoSuccessRate;
+            const hippoSuccessRate = $am("hippoSuccessRate",">",(hippoDecisions),(0)) ? $am("hippoSuccessRate","round",($am("hippoSuccessRate","*",($am("hippoSuccessRate","/",(hippoSuccesses),(hippoDecisions))),(100)))) : 0;
+            const dataSuccessRate = $am("dataSuccessRate",">",(dataDecisions),(0)) ? $am("dataSuccessRate","round",($am("dataSuccessRate","*",($am("dataSuccessRate","/",(dataSuccesses),(dataDecisions))),(100)))) : 0;
+            const correlationDelta = $am("correlationDelta","-",(dataSuccessRate),(hippoSuccessRate));
 
             let verdict, verdictColor, verdictDescription;
-            if (hippoScore >= 70) {
+            if ($am("hippoScore",">=",(hippoScore),(70))) {
                 verdict = 'HIPPO KINGDOM'; verdictColor = 'text-red-500';
                 verdictDescription = 'Decisions are dominated by the Highest Paid Person\'s Opinion. Data teams exist for decoration.';
-            } else if (hippoScore >= 40) {
+            } else if ($am("hippoScore",">=",(hippoScore),(40))) {
                 verdict = 'HIPPO-INFLUENCED'; verdictColor = 'text-yellow-400';
                 verdictDescription = 'Data is collected but frequently overridden. The culture says "data-driven" but acts on hierarchy.';
             } else {
@@ -6404,12 +6444,12 @@ window.AmrScenarioModels.register("hippo", ({window,document,Alpine,setTimeout,c
                 verdictDescription = 'Decisions are primarily driven by evidence. Senior leaders champion data over opinion.';
             }
 
-            const worstArea = [...analyzed].sort((a, b) => b.score - a.score)[0];
+            const worstArea = [...analyzed].sort((a, b) => $am("worstArea","-",(b.score),(a.score)))[0];
 
             this.result = {
                 analyzed, hippoScore, decisionQualityRatio, verdict, verdictColor, verdictDescription,
                 hippoCount: hippoDecisions, dataCount: dataDecisions,
-                hippoOverrideCost, overrideFailureRate: Math.round(overrideFailureRate * 100),
+                hippoOverrideCost, overrideFailureRate: $am("overrideFailureRate","round",($am("overrideFailureRate","*",(overrideFailureRate),(100)))),
                 hippoSuccessRate, dataSuccessRate, correlationDelta, worstArea
             };
 
@@ -6417,7 +6457,7 @@ window.AmrScenarioModels.register("hippo", ({window,document,Alpine,setTimeout,c
             const labels = analyzed.map(a => a.title);
             const datasets = [
                 { label: 'HIPPO Score %', data: analyzed.map(a => a.score), color: 'rgba(239, 68, 68, 0.7)' },
-                { label: 'Data Quality %', data: analyzed.map(a => 100 - a.score), color: 'rgba(74, 222, 128, 0.7)' }
+                { label: 'Data Quality %', data: analyzed.map(a => $am("data","-",(100),(a.score))), color: 'rgba(74, 222, 128, 0.7)' }
             ];
             this.$nextTick(() => {
                 this.chartInstance = window.ChartHelpers.renderBarChart(
@@ -6472,7 +6512,7 @@ TONE: Diplomatic but unflinching, behaviorally informed, practical.`;
 
 ;
 /* ===== js/components/radar/watermelon-scan.js ===== */
-window.AmrScenarioModels.register("watermelonscan", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("watermelonscan", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('watermelonScanComponent', () => ({
         projects: [
             { name: 'Core Banking Migration', reportedStatus: 'Green', scheduleSlip: 12, budgetVariance: 8, teamMorale: 3, defectRate: 3, budget: 5000 },
@@ -6504,40 +6544,40 @@ window.AmrScenarioModels.register("watermelonscan", ({window,document,Alpine,set
 
         runAnalysis() {
             const analyzed = this.projects.map(p => {
-                const slip = Math.max(0, parseInt(p.scheduleSlip) || 0);
-                const budgetVar = Math.max(0, parseFloat(p.budgetVariance) || 0);
-                const morale = Math.max(1, Math.min(5, parseInt(p.teamMorale) || 3));
-                const defects = Math.max(1, Math.min(5, parseInt(p.defectRate) || 2));
+                const slip = $am("slip","max",(0),(parseInt(p.scheduleSlip) || 0));
+                const budgetVar = $am("budgetVar","max",(0),(parseFloat(p.budgetVariance) || 0));
+                const morale = $am("morale","max",(1),($am("morale","min",(5),(parseInt(p.teamMorale) || 3))));
+                const defects = $am("defects","max",(1),($am("defects","min",(5),(parseInt(p.defectRate) || 2))));
                 const inputBudget = parseFloat(p.budget);
-                const budget = Math.max(0, Number.isFinite(inputBudget) ? inputBudget : 1000);
+                const budget = $am("budget","max",(0),(Number.isFinite(inputBudget) ? inputBudget : 1000));
 
                 // Reality sub-scores (0-100 each)
-                const scheduleScore = Math.max(0, 100 - (slip * 3.33));
-                const budgetScore = Math.max(0, 100 - (budgetVar * 3.33));
-                const moraleScore = (morale - 1) * 25;
-                const defectScore = (5 - defects) * 25;
-                const realityScore = Math.round((scheduleScore + budgetScore + moraleScore + defectScore) / 4);
+                const scheduleScore = $am("scheduleScore","max",(0),($am("scheduleScore","-",(100),($am("scheduleScore","*",(slip),(3.33))))));
+                const budgetScore = $am("budgetScore","max",(0),($am("budgetScore","-",(100),($am("budgetScore","*",(budgetVar),(3.33))))));
+                const moraleScore = $am("moraleScore","*",($am("moraleScore","-",(morale),(1))),(25));
+                const defectScore = $am("defectScore","*",($am("defectScore","-",(5),(defects))),(25));
+                const realityScore = $am("realityScore","round",($am("realityScore","/",($am("realityScore","+",($am("realityScore","+",($am("realityScore","+",(scheduleScore),(budgetScore))),(moraleScore))),(defectScore))),(4))));
 
                 // Status to numeric: Green=3, Amber=2, Red=1
                 const statusNum = p.reportedStatus === 'Green' ? 3 : p.reportedStatus === 'Amber' ? 2 : 1;
                 const reportedScore = p.reportedStatus === 'Green' ? 90 : p.reportedStatus === 'Amber' ? 50 : 20;
 
                 // Mismatch severity: incorporates project budget
-                const rawMismatch = reportedScore - realityScore;
-                const mismatchSeverity = Math.round(Math.max(0, (statusNum - (realityScore / 33.33)) * (budget / 1000)) * 10) / 10;
+                const rawMismatch = $am("rawMismatch","-",(reportedScore),(realityScore));
+                const mismatchSeverity = $am("mismatchSeverity","/",($am("mismatchSeverity","round",($am("mismatchSeverity","*",($am("mismatchSeverity","max",(0),($am("mismatchSeverity","*",($am("mismatchSeverity","-",(statusNum),($am("mismatchSeverity","/",(realityScore),(33.33))))),($am("mismatchSeverity","/",(budget),(1000))))))),(10))))),(10));
 
                 // Detection confidence: more reality-check mismatches = higher confidence it's a watermelon
                 const realityChecks = [
-                    slip > 10 && p.reportedStatus === 'Green',
-                    budgetVar > 10 && p.reportedStatus === 'Green',
-                    morale <= 2 && p.reportedStatus !== 'Red',
-                    defects >= 4 && p.reportedStatus !== 'Red'
+                    $am("realityChecks",">",(slip),(10)) && p.reportedStatus === 'Green',
+                    $am("realityChecks",">",(budgetVar),(10)) && p.reportedStatus === 'Green',
+                    $am("realityChecks","<=",(morale),(2)) && p.reportedStatus !== 'Red',
+                    $am("realityChecks",">=",(defects),(4)) && p.reportedStatus !== 'Red'
                 ];
-                const mismatchCount = realityChecks.filter(Boolean).length;
-                const detectionConfidence = Math.round((mismatchCount / 4) * 100);
+                const mismatchCount = $am("mismatchCount","count",(realityChecks.filter(Boolean).length));
+                const detectionConfidence = $am("detectionConfidence","round",($am("detectionConfidence","*",($am("detectionConfidence","/",(mismatchCount),(4))),(100))));
 
-                const isWatermelon = rawMismatch > 25;
-                const isOverCautious = rawMismatch < -25;
+                const isWatermelon = $am("isWatermelon",">",(rawMismatch),(25));
+                const isOverCautious = $am("isOverCautious","<",(rawMismatch),(-25));
                 let classification, classColor;
                 if (isWatermelon) { classification = 'WATERMELON'; classColor = 'text-red-400'; }
                 else if (isOverCautious) { classification = 'OVER-CAUTIOUS'; classColor = 'text-blue-400'; }
@@ -6549,28 +6589,28 @@ window.AmrScenarioModels.register("watermelonscan", ({window,document,Alpine,set
                     reportedScore, realityScore, rawMismatch, mismatchSeverity,
                     detectionConfidence, mismatchCount,
                     classification, classColor, isWatermelon,
-                    details: { scheduleScore: Math.round(scheduleScore), budgetScore: Math.round(budgetScore), moraleScore: Math.round(moraleScore), defectScore: Math.round(defectScore) }
+                    details: { scheduleScore: $am("scheduleScore","round",(scheduleScore)), budgetScore: $am("budgetScore","round",(budgetScore)), moraleScore: $am("moraleScore","round",(moraleScore)), defectScore: $am("defectScore","round",(defectScore)) }
                 };
             });
 
-            const watermelonCount = analyzed.filter(p => p.isWatermelon).length;
-            const honestCount = analyzed.filter(p => p.classification === 'HONEST').length;
-            const totalProjects = analyzed.length;
+            const watermelonCount = $am("watermelonCount","count",(analyzed.filter(p => p.isWatermelon).length));
+            const honestCount = $am("honestCount","count",(analyzed.filter(p => p.classification === 'HONEST').length));
+            const totalProjects = $am("totalProjects","count",(analyzed.length));
 
             // Org honesty score
-            const honestyScore = totalProjects > 0 ? Math.round((1 - watermelonCount / totalProjects) * 100) : 100;
+            const honestyScore = $am("honestyScore",">",(totalProjects),(0)) ? $am("honestyScore","round",($am("honestyScore","*",($am("honestyScore","-",(1),($am("honestyScore","/",(watermelonCount),(totalProjects))))),(100)))) : 100;
 
             // Financial risk exposure: sum of all mismatched project budgets
-            const financialRiskExposure = analyzed.filter(p => p.isWatermelon).reduce((s, p) => s + p.budget, 0);
+            const financialRiskExposure = analyzed.filter(p => p.isWatermelon).reduce((s, p) => $am("financialRiskExposure","+",(s),(p.budget)), 0);
 
             // Total mismatch severity
-            const totalMismatchSeverity = Math.round(analyzed.reduce((s, p) => s + p.mismatchSeverity, 0) * 10) / 10;
+            const totalMismatchSeverity = $am("totalMismatchSeverity","/",($am("totalMismatchSeverity","round",($am("totalMismatchSeverity","*",(analyzed.reduce((s, p) => $am("totalMismatchSeverity","+",(s),(p.mismatchSeverity)), 0)),(10))))),(10));
 
             let verdict, verdictColor, verdictDescription;
-            if (watermelonCount === 0) {
+            if ($am("watermelonCount","===",(watermelonCount),(0))) {
                 verdict = 'TRANSPARENT'; verdictColor = 'text-green-400';
                 verdictDescription = 'Status reporting is honest. Leadership sees reality.';
-            } else if (watermelonCount <= 2) {
+            } else if ($am("watermelonCount","<=",(watermelonCount),(2))) {
                 verdict = 'POCKETS OF DECEPTION'; verdictColor = 'text-yellow-400';
                 verdictDescription = 'Some projects are masking problems. The culture may punish bad news.';
             } else {
@@ -6578,7 +6618,7 @@ window.AmrScenarioModels.register("watermelonscan", ({window,document,Alpine,set
                 verdictDescription = 'Systemic dishonesty in reporting. Leadership is flying blind.';
             }
 
-            const worstOffender = [...analyzed].sort((a, b) => b.mismatchSeverity - a.mismatchSeverity)[0];
+            const worstOffender = [...analyzed].sort((a, b) => $am("worstOffender","-",(b.mismatchSeverity),(a.mismatchSeverity)))[0];
 
             this.result = {
                 analyzed, watermelonCount, honestCount, honestyScore, totalProjects,
@@ -6627,7 +6667,7 @@ ${projectLines}
 
 ## WORST OFFENDER
 **${wo.name}** (Reported: ${wo.reportedStatus}, Reality: ${wo.realityScore}/100, Severity: ${wo.mismatchSeverity}, Budget: $${wo.budget}K, Detection Confidence: ${wo.detectionConfidence}%)
-This project has ${wo.mismatchCount} out of 4 reality-check mismatches, indicating ${wo.detectionConfidence >= 75 ? 'near-certain' : wo.detectionConfidence >= 50 ? 'likely' : 'possible'} watermelon status.
+This project has ${wo.mismatchCount} out of 4 reality-check mismatches, indicating ${$am("generatePrompt",">=",(wo.detectionConfidence),(75)) ? 'near-certain' : $am("generatePrompt",">=",(wo.detectionConfidence),(50)) ? 'likely' : 'possible'} watermelon status.
 
 ## MISSION
 1. $${r.financialRiskExposure}K is hidden behind green/amber statuses. For each watermelon project, identify the likely root cause (fear culture? incentive misalignment? lack of automated metrics?).
@@ -6643,7 +6683,7 @@ TONE: Direct, governance-focused, culturally aware.`;
 ;
 /* ===== js/components/radar/batch-gauge.js ===== */
 // Ch.5 — Batch-to-realtime data-flow modernisation
-window.AmrScenarioModels.register("batchgauge", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("batchgauge", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('batchGaugeComponent', () => ({
         dataFlows: [
             { name: 'Regulatory Reporting', currentMode: 'Batch', criticality: 4, batchIntervalHours: 24, slaTargetHours: 12, migrationEffort: 8, annualCost: 200 },
@@ -6692,76 +6732,76 @@ window.AmrScenarioModels.register("batchgauge", ({window,document,Alpine,setTime
 
         runAnalysis() {
             const analyzed = this.dataFlows.map(df => {
-                const criticality = Math.max(1, Math.min(5, parseInt(df.criticality) || 3));
+                const criticality = $am("criticality","max",(1),($am("criticality","min",(5),(parseInt(df.criticality) || 3))));
                 const modeScore = this.modeToScore(df.currentMode);
                 const latency = this.modeToLatency(df.currentMode);
-                const batchInterval = Math.max(0.01, parseFloat(df.batchIntervalHours) || 24);
-                const slaTarget = Math.max(0.01, parseFloat(df.slaTargetHours) || 12);
-                const migrationEffort = Math.max(1, Math.min(10, parseInt(df.migrationEffort) || 5));
+                const batchInterval = $am("batchInterval","max",(0.01),(parseFloat(df.batchIntervalHours) || 24));
+                const slaTarget = $am("slaTarget","max",(0.01),(parseFloat(df.slaTargetHours) || 12));
+                const migrationEffort = $am("migrationEffort","max",(1),($am("migrationEffort","min",(10),(parseInt(df.migrationEffort) || 5))));
                 const inputCost = parseFloat(df.annualCost);
-                const annualCost = Math.max(0, Number.isFinite(inputCost) ? inputCost : 100);
+                const annualCost = $am("annualCost","max",(0),(Number.isFinite(inputCost) ? inputCost : 100));
 
                 // Latency risk: criticality x (batch_interval / sla_target)
-                const latencyRisk = Math.min(10, Math.round(criticality * (batchInterval / slaTarget) * 10) / 10);
+                const latencyRisk = $am("latencyRisk","min",(10),($am("latencyRisk","/",($am("latencyRisk","round",($am("latencyRisk","*",($am("latencyRisk","*",(criticality),($am("latencyRisk","/",(batchInterval),(slaTarget))))),(10))))),(10))));
 
                 // Modernization priority: latency_risk x inverse of migration effort (easier = higher priority)
-                const migrationEffortInverse = (11 - migrationEffort) / 10;
-                const modernizationPriority = Math.round(latencyRisk * migrationEffortInverse * 100) / 100;
+                const migrationEffortInverse = $am("migrationEffortInverse","/",($am("migrationEffortInverse","-",(11),(migrationEffort))),(10));
+                const modernizationPriority = $am("modernizationPriority","/",($am("modernizationPriority","round",($am("modernizationPriority","*",($am("modernizationPriority","*",(latencyRisk),(migrationEffortInverse))),(100))))),(100));
 
                 // SLA breach probability: how far batch interval exceeds SLA
-                const slaBreachRatio = batchInterval / slaTarget;
-                const slaBreachProbability = Math.min(100, Math.round(Math.max(0, (slaBreachRatio - 1) / slaBreachRatio) * 100));
+                const slaBreachRatio = $am("slaBreachRatio","/",(batchInterval),(slaTarget));
+                const slaBreachProbability = $am("slaBreachProbability","min",(100),($am("slaBreachProbability","round",($am("slaBreachProbability","*",($am("slaBreachProbability","max",(0),($am("slaBreachProbability","/",($am("slaBreachProbability","-",(slaBreachRatio),(1))),(slaBreachRatio))))),(100))))));
 
                 let riskLevel, riskColor;
-                if (latencyRisk >= 8) { riskLevel = 'CRITICAL'; riskColor = 'text-red-400'; }
-                else if (latencyRisk >= 5) { riskLevel = 'HIGH'; riskColor = 'text-orange-400'; }
-                else if (latencyRisk >= 3) { riskLevel = 'MEDIUM'; riskColor = 'text-yellow-400'; }
+                if ($am("analyzed",">=",(latencyRisk),(8))) { riskLevel = 'CRITICAL'; riskColor = 'text-red-400'; }
+                else if ($am("analyzed",">=",(latencyRisk),(5))) { riskLevel = 'HIGH'; riskColor = 'text-orange-400'; }
+                else if ($am("analyzed",">=",(latencyRisk),(3))) { riskLevel = 'MEDIUM'; riskColor = 'text-yellow-400'; }
                 else { riskLevel = 'LOW'; riskColor = 'text-green-400'; }
 
                 // Recommended target
                 let recommendedMode;
-                if (criticality >= 4 && slaTarget < 1) recommendedMode = 'Real-Time';
-                else if (criticality >= 3) recommendedMode = 'Near-Real-Time';
+                if ($am("analyzed",">=",(criticality),(4)) && $am("analyzed","<",(slaTarget),(1))) recommendedMode = 'Real-Time';
+                else if ($am("analyzed",">=",(criticality),(3))) recommendedMode = 'Near-Real-Time';
                 else recommendedMode = 'Batch';
 
-                const needsUpgrade = this.modeToScore(recommendedMode) > modeScore;
+                const needsUpgrade = $am("needsUpgrade",">",(this.modeToScore(recommendedMode)),(modeScore));
 
                 // Migration cost estimate (annualCost * effort multiplier)
-                const migrationCostEstimate = Math.round(annualCost * migrationEffort * 0.5);
+                const migrationCostEstimate = $am("migrationCostEstimate","round",($am("migrationCostEstimate","*",($am("migrationCostEstimate","*",(annualCost),(migrationEffort))),(0.5))));
 
                 return {
                     name: df.name, currentMode: df.currentMode, criticality, modeScore, latency,
                     batchInterval, slaTarget, migrationEffort, annualCost,
                     latencyRisk, modernizationPriority, slaBreachProbability,
                     riskLevel, riskColor, recommendedMode, needsUpgrade, migrationCostEstimate,
-                    readinessContribution: modeScore / 3
+                    readinessContribution: $am("readinessContribution","/",(modeScore),(3))
                 };
             });
 
             // Real-Time Readiness Score (weighted by criticality)
-            const totalCriticality = analyzed.reduce((s, df) => s + df.criticality, 0);
-            const weightedRTFlows = analyzed.filter(df => df.currentMode === 'Real-Time').reduce((s, df) => s + df.criticality, 0);
-            const readinessScore = totalCriticality > 0 ? Math.round((weightedRTFlows + analyzed.filter(df => df.currentMode === 'Near-Real-Time').reduce((s, df) => s + df.criticality * 0.5, 0)) / totalCriticality * 100) : 0;
+            const totalCriticality = analyzed.reduce((s, df) => $am("totalCriticality","+",(s),(df.criticality)), 0);
+            const weightedRTFlows = analyzed.filter(df => df.currentMode === 'Real-Time').reduce((s, df) => $am("weightedRTFlows","+",(s),(df.criticality)), 0);
+            const readinessScore = $am("readinessScore",">",(totalCriticality),(0)) ? $am("readinessScore","round",($am("readinessScore","*",($am("readinessScore","/",($am("readinessScore","+",(weightedRTFlows),(analyzed.filter(df => df.currentMode === 'Near-Real-Time').reduce((s, df) => $am("readinessScore","+",(s),($am("readinessScore","*",(df.criticality),(0.5)))), 0)))),(totalCriticality))),(100)))) : 0;
 
             // Mode distribution
-            const batchCount = analyzed.filter(df => df.currentMode === 'Batch').length;
-            const nrtCount = analyzed.filter(df => df.currentMode === 'Near-Real-Time').length;
-            const rtCount = analyzed.filter(df => df.currentMode === 'Real-Time').length;
+            const batchCount = $am("batchCount","count",(analyzed.filter(df => df.currentMode === 'Batch').length));
+            const nrtCount = $am("nrtCount","count",(analyzed.filter(df => df.currentMode === 'Near-Real-Time').length));
+            const rtCount = $am("rtCount","count",(analyzed.filter(df => df.currentMode === 'Real-Time').length));
 
             // Priority list sorted by modernization priority
-            const priorityList = [...analyzed].sort((a, b) => b.modernizationPriority - a.modernizationPriority);
+            const priorityList = [...analyzed].sort((a, b) => $am("priorityList","-",(b.modernizationPriority),(a.modernizationPriority)));
 
             // Total migration cost estimate
-            const totalMigrationCost = analyzed.filter(df => df.needsUpgrade).reduce((s, df) => s + df.migrationCostEstimate, 0);
+            const totalMigrationCost = analyzed.filter(df => df.needsUpgrade).reduce((s, df) => $am("totalMigrationCost","+",(s),(df.migrationCostEstimate)), 0);
 
             // Critical flows still in batch
-            const criticalBatch = analyzed.filter(df => df.currentMode === 'Batch' && df.criticality >= 4);
+            const criticalBatch = analyzed.filter(df => df.currentMode === 'Batch' && $am("criticalBatch",">=",(df.criticality),(4)));
 
             let verdict, verdictColor, verdictDescription;
-            if (readinessScore >= 80) {
+            if ($am("readinessScore",">=",(readinessScore),(80))) {
                 verdict = 'REAL-TIME READY'; verdictColor = 'text-green-400';
                 verdictDescription = 'Most critical flows operate in real-time. The bank can compete on speed.';
-            } else if (readinessScore >= 50) {
+            } else if ($am("readinessScore",">=",(readinessScore),(50))) {
                 verdict = 'MODERNIZING'; verdictColor = 'text-yellow-400';
                 verdictDescription = 'Some real-time capability exists but critical flows still run in batch.';
             } else {
@@ -6771,8 +6811,8 @@ window.AmrScenarioModels.register("batchgauge", ({window,document,Alpine,setTime
 
             this.result = {
                 analyzed, readinessScore, batchCount, nrtCount, rtCount,
-                upgradeCount: analyzed.filter(df => df.needsUpgrade).length,
-                criticalBatchCount: criticalBatch.length,
+                upgradeCount: $am("upgradeCount","count",(analyzed.filter(df => df.needsUpgrade).length)),
+                criticalBatchCount: $am("criticalBatchCount","count",(criticalBatch.length)),
                 priorityList, totalMigrationCost, verdict, verdictColor, verdictDescription
             };
 
@@ -6817,7 +6857,7 @@ ${this.historyTrend.label !== 'insufficient' ? `- **Trend:** ${this.historyTrend
 ${flowLines}
 
 ## TOP 3 PRIORITIES
-${top3.map((df, i) => `${i + 1}. **${df.name}** - Latency risk ${df.latencyRisk}/10, batch interval ${df.batchInterval}h vs SLA ${df.slaTarget}h (${df.slaBreachProbability}% breach probability). Migration cost: $${df.migrationCostEstimate}K.`).join('\n')}
+${top3.map((df, i) => `${$am("generatePrompt","+",(i),(1))}. **${df.name}** - Latency risk ${df.latencyRisk}/10, batch interval ${df.batchInterval}h vs SLA ${df.slaTarget}h (${df.slaBreachProbability}% breach probability). Migration cost: $${df.migrationCostEstimate}K.`).join('\n')}
 
 ## MISSION
 1. **${top3[0].name}** has the highest modernization priority (${top3[0].modernizationPriority}). Recommend a specific technology pattern (CDC, event streaming, micro-batching) with trade-offs for this exact use case.
@@ -6833,7 +6873,7 @@ TONE: Technical but business-aware, pragmatic about cost vs. speed trade-offs.`;
 ;
 /* ===== js/components/radar/psych-safety.js ===== */
 // Ch.4 — Psychological Safety (Edmondson stages)
-window.AmrScenarioModels.register("psysafety", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("psysafety", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('psychSafetyComponent', () => ({
         result: null,
         loading: false,
@@ -6875,9 +6915,9 @@ window.AmrScenarioModels.register("psysafety", ({window,document,Alpine,setTimeo
             // Apply interdependency multipliers
             const adjusted = { ...raw };
             Object.entries(this.interdependencyMatrix).forEach(([srcId, targets]) => {
-                if (raw[srcId] < 2.5) {
+                if ($am("runAnalysis","<",(raw[srcId]),(2.5))) {
                     Object.entries(targets).forEach(([tgtId, mult]) => {
-                        adjusted[tgtId] = Math.round(raw[tgtId] * mult * 100) / 100;
+                        adjusted[tgtId] = $am("runAnalysis","/",($am("runAnalysis","round",($am("runAnalysis","*",($am("mult","*",(raw[tgtId]),(mult))),(100))))),(100));
                     });
                 }
             });
@@ -6887,32 +6927,32 @@ window.AmrScenarioModels.register("psysafety", ({window,document,Alpine,setTimeo
             const rawValues = dimIds.map(id => raw[id]);
 
             // Safety veto: if any adjusted dim < 2, apply 0.6 multiplier
-            const hasVeto = adjValues.some(v => v < 2);
-            const rawComposite = adjValues.reduce((a, b) => a + b, 0) / (this.questions.length * 5) * 100;
+            const hasVeto = adjValues.some(v => $am("hasVeto","<",(v),(2)));
+            const rawComposite = $am("rawComposite","*",($am("rawComposite","/",(adjValues.reduce((a, b) => $am("rawComposite","+",(a),(b)), 0)),($am("rawComposite","*",(this.questions.length),(5))))),(100));
             const safetyMultiplier = hasVeto ? 0.6 : 1.0;
-            const composite = Math.round(rawComposite * safetyMultiplier);
+            const composite = $am("composite","round",($am("composite","*",(rawComposite),(safetyMultiplier))));
 
             // Team readiness = harmonic mean of all adjusted dims
-            const harmonicMean = adjValues.length / adjValues.reduce((s, v) => s + (1 / Math.max(v, 0.01)), 0);
-            const teamReadiness = Math.round(harmonicMean * 100) / 100;
+            const harmonicMean = $am("harmonicMean","/",(adjValues.length),(adjValues.reduce((s, v) => $am("harmonicMean","+",(s),($am("harmonicMean","/",(1),($am("harmonicMean","max",(v),(0.01)))))), 0)));
+            const teamReadiness = $am("teamReadiness","/",($am("teamReadiness","round",($am("teamReadiness","*",(harmonicMean),(100))))),(100));
 
             // Determine Edmondson stage
-            const avgAdj = adjValues.reduce((a, b) => a + b, 0) / adjValues.length;
+            const avgAdj = $am("avgAdj","/",(adjValues.reduce((a, b) => $am("avgAdj","+",(a),(b)), 0)),(adjValues.length));
             let edmonsonStage;
-            if (avgAdj < 1.8) edmonsonStage = { num: 1, label: 'Inclusion Safety' };
-            else if (avgAdj < 2.8) edmonsonStage = { num: 2, label: 'Learner Safety' };
-            else if (avgAdj < 3.8) edmonsonStage = { num: 3, label: 'Contributor Safety' };
+            if ($am("avgAdj","<",(avgAdj),(1.8))) edmonsonStage = { num: 1, label: 'Inclusion Safety' };
+            else if ($am("avgAdj","<",(avgAdj),(2.8))) edmonsonStage = { num: 2, label: 'Learner Safety' };
+            else if ($am("avgAdj","<",(avgAdj),(3.8))) edmonsonStage = { num: 3, label: 'Contributor Safety' };
             else edmonsonStage = { num: 4, label: 'Challenger Safety' };
 
             // Zone classification
             let zone, zoneColor, zoneDesc;
-            if (composite < 30) {
+            if ($am("composite","<",(composite),(30))) {
                 zone = 'Fear'; zoneColor = 'text-risk';
                 zoneDesc = 'Team is in survival mode. Innovation impossible. Urgent intervention required.';
-            } else if (composite < 60) {
+            } else if ($am("composite","<",(composite),(60))) {
                 zone = 'Caution'; zoneColor = 'text-warn';
                 zoneDesc = 'People self-censor. Only "safe" ideas surface. Hidden friction accumulates.';
-            } else if (composite < 80) {
+            } else if ($am("composite","<",(composite),(80))) {
                 zone = 'Safety'; zoneColor = 'text-primary';
                 zoneDesc = 'Healthy baseline. Most speak up, but edge cases still feel risky.';
             } else {
@@ -6920,29 +6960,29 @@ window.AmrScenarioModels.register("psysafety", ({window,document,Alpine,setTimeo
                 zoneDesc = 'High trust environment. Radical candor is the norm. Experimentation thrives.';
             }
 
-            const sorted = this.questions.map((q, i) => ({ ...q, adjusted: adjValues[i] })).sort((a, b) => a.adjusted - b.adjusted);
+            const sorted = this.questions.map((q, i) => ({ ...q, adjusted: adjValues[i] })).sort((a, b) => $am("sorted","-",(a.adjusted),(b.adjusted)));
             const weakest = sorted.slice(0, 2);
             const strongest = sorted.slice(-2).reverse();
 
             const interdependencyEffects = [];
-            if (raw.trust < 2.5) {
+            if ($am("trust","<",(raw.trust),(2.5))) {
                 Object.entries(this.interdependencyMatrix.trust).forEach(([tgt, mult]) => {
-                    const q = this.questions.find(qq => qq.id === tgt);
+                    const q = this.questions.find(qq => $am("tgt","===",(qq.id),(tgt)));
                     interdependencyEffects.push({
                         source: 'Trust', target: q.label, multiplier: mult,
                         rawVal: raw[tgt], adjustedVal: adjusted[tgt],
-                        impact: Math.round((1 - mult) * 100)
+                        impact: $am("impact","round",($am("impact","*",($am("impact","-",(1),(mult))),(100))))
                     });
                 });
             }
 
             const breakdown = this.questions.map((q, i) => ({
                 label: q.label, raw: rawValues[i], adjusted: adjValues[i],
-                pct: Math.round((adjValues[i] / 5) * 100)
+                pct: $am("pct","round",($am("pct","*",($am("pct","/",(adjValues[i]),(5))),(100))))
             }));
 
             this.result = {
-                composite, rawComposite: Math.round(rawComposite), safetyMultiplier, hasVeto,
+                composite, rawComposite: $am("rawComposite","round",(rawComposite)), safetyMultiplier, hasVeto,
                 teamReadiness, edmonsonStage, zone, zoneColor, zoneDesc,
                 weakest, strongest, breakdown, interdependencyEffects,
                 labels: this.questions.map(q => q.label),
@@ -6978,15 +7018,15 @@ window.AmrScenarioModels.register("psysafety", ({window,document,Alpine,setTimeo
         generatePrompt() {
             if (!this.result) return '';
             const r = this.result;
-            const allScores = r.breakdown.map(b => `- ${b.label}: raw ${b.raw}/5 -> adjusted ${b.adjusted.toFixed(2)}/5 (${b.pct}%)`).join('\n');
-            const weakList = r.weakest.map(w => `${w.label} (adj ${w.adjusted.toFixed(2)}/5)`).join(', ');
-            const strongList = r.strongest.map(s => `${s.label} (adj ${s.adjusted.toFixed(2)}/5)`).join(', ');
-            const interEffects = r.interdependencyEffects.length > 0
-                ? r.interdependencyEffects.map(e => `- Low ${e.source} applied ${e.multiplier}x on ${e.target}: ${e.rawVal}/5 -> ${e.adjustedVal.toFixed(2)}/5 (${e.impact}% penalty)`).join('\n')
+            const allScores = r.breakdown.map(b => `- ${b.label}: raw ${b.raw}/5 -> adjusted ${$am("allScores","fixed",(b.adjusted),(2))}/5 (${b.pct}%)`).join('\n');
+            const weakList = r.weakest.map(w => `${w.label} (adj ${$am("weakList","fixed",(w.adjusted),(2))}/5)`).join(', ');
+            const strongList = r.strongest.map(s => `${s.label} (adj ${$am("strongList","fixed",(s.adjusted),(2))}/5)`).join(', ');
+            const interEffects = $am("interEffects",">",(r.interdependencyEffects.length),(0))
+                ? r.interdependencyEffects.map(e => `- Low ${e.source} applied ${e.multiplier}x on ${e.target}: ${e.rawVal}/5 -> ${$am("interEffects","fixed",(e.adjustedVal),(2))}/5 (${e.impact}% penalty)`).join('\n')
                 : '- No interdependency penalties active (Trust >= 2.5)';
 
             const prev = window.StorageHelpers ? window.StorageHelpers.load('psych-safety') : null;
-            const trendLine = prev && prev.length > 1
+            const trendLine = prev && $am("trendLine",">",(prev.length),(1))
                 ? `Trend (last ${prev.length} runs): ${prev.map(p => p.composite).join(' -> ')}`
                 : 'No prior data for trend analysis.';
 
@@ -7028,7 +7068,7 @@ TONE: Evidence-based, empathetic, immediately actionable. Reference Westrum cult
 ;
 /* ===== js/components/radar/silo-density.js ===== */
 // Ch.2 — Conway's Law silo density (Wells Fargo pattern)
-window.AmrScenarioModels.register("silodensity", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("silodensity", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('siloDensityComponent', () => ({
         result: null,
         loading: false,
@@ -7043,8 +7083,8 @@ window.AmrScenarioModels.register("silodensity", ({window,document,Alpine,setTim
 
         addDepartment() {
             const name = this.deptInput.trim();
-            if (!name || this.departments.length >= this.maxDepts) return;
-            if (this.departments.find(d => d.name.toLowerCase() === name.toLowerCase())) return;
+            if (!name || $am("addDepartment",">=",(this.departments.length),(this.maxDepts))) return;
+            if (this.departments.find(d => $am("addDepartment","===",(d.name.toLowerCase()),(name.toLowerCase())))) return;
             this.departments.push({ name });
             this.deptInput = '';
             this.rebuildPairs();
@@ -7058,9 +7098,9 @@ window.AmrScenarioModels.register("silodensity", ({window,document,Alpine,setTim
         rebuildPairs() {
             const newPairs = [];
             for (let i = 0; i < this.departments.length; i++) {
-                for (let j = i + 1; j < this.departments.length; j++) {
+                for (let j = $am("rebuildPairs","+",(i),(1)); j < this.departments.length; j++) {
                     const existing = this.pairs.find(p =>
-                        p.deptA === this.departments[i].name && p.deptB === this.departments[j].name
+                        $am("existing","===",(p.deptA),(this.departments[i].name)) && $am("existing","===",(p.deptB),(this.departments[j].name))
                     );
                     newPairs.push({
                         deptA: this.departments[i].name,
@@ -7073,7 +7113,7 @@ window.AmrScenarioModels.register("silodensity", ({window,document,Alpine,setTim
         },
 
         get canCalculate() {
-            return this.departments.length >= this.minDepts;
+            return $am("canCalculate",">=",(this.departments.length),(this.minDepts));
         },
 
         calculate() {
@@ -7085,8 +7125,8 @@ window.AmrScenarioModels.register("silodensity", ({window,document,Alpine,setTim
         },
 
         runAnalysis() {
-            const n = this.departments.length;
-            const maxEdges = n * (n - 1) / 2;
+            const n = $am("runAnalysis","count",(this.departments.length));
+            const maxEdges = $am("maxEdges","/",($am("maxEdges","*",(n),($am("maxEdges","-",(n),(1))))),(2));
 
             // Build adjacency/collaboration matrix
             const matrix = {};
@@ -7098,50 +7138,50 @@ window.AmrScenarioModels.register("silodensity", ({window,document,Alpine,setTim
 
             // Count "actual edges" -- pairs with collaboration >= 3 (meaningful)
             const threshold = 3;
-            const actualEdges = this.pairs.filter(p => p.collaboration >= threshold).length;
-            const graphDensity = maxEdges > 0 ? Math.round((2 * actualEdges / (n * (n - 1))) * 100) / 100 : 0;
+            const actualEdges = $am("actualEdges","count",(this.pairs.filter(p => $am("actualEdges",">=",(p.collaboration),(threshold))).length));
+            const graphDensity = $am("graphDensity",">",(maxEdges),(0)) ? $am("graphDensity","/",($am("graphDensity","round",($am("graphDensity","*",($am("graphDensity","/",($am("graphDensity","*",(2),(actualEdges))),($am("graphDensity","*",(n),($am("graphDensity","-",(n),(1))))))),(100))))),(100)) : 0;
 
             // Per-department isolation
             const deptStats = this.departments.map(d => {
                 const connections = Object.values(matrix[d.name]);
-                const maxPossible = n - 1;
-                const strongConnections = connections.filter(c => c >= threshold).length;
-                const avgCollab = connections.length > 0 ? connections.reduce((a, b) => a + b, 0) / connections.length : 0;
-                const isolationScore = Math.round((1 - (strongConnections / Math.max(maxPossible, 1))) * 100) / 100;
-                return { name: d.name, avgCollab: Math.round(avgCollab * 10) / 10, strongConnections, maxPossible, isolationScore };
+                const maxPossible = $am("maxPossible","-",(n),(1));
+                const strongConnections = $am("strongConnections","count",(connections.filter(c => $am("strongConnections",">=",(c),(threshold))).length));
+                const avgCollab = $am("avgCollab",">",(connections.length),(0)) ? $am("avgCollab","/",(connections.reduce((a, b) => $am("avgCollab","+",(a),(b)), 0)),(connections.length)) : 0;
+                const isolationScore = $am("isolationScore","/",($am("isolationScore","round",($am("isolationScore","*",($am("isolationScore","-",(1),($am("isolationScore","/",(strongConnections),($am("isolationScore","max",(maxPossible),(1))))))),(100))))),(100));
+                return { name: d.name, avgCollab: $am("avgCollab","/",($am("avgCollab","round",($am("avgCollab","*",(avgCollab),(10))))),(10)), strongConnections, maxPossible, isolationScore };
             });
 
-            deptStats.sort((a, b) => b.isolationScore - a.isolationScore);
+            deptStats.sort((a, b) => $am("isolationScore","-",(b.isolationScore),(a.isolationScore)));
             const mostIsolated = deptStats[0];
 
             // Friction cost: isolated pairs (collab < threshold)
-            const isolatedPairs = this.pairs.filter(p => p.collaboration < threshold);
-            const frictionCost = Math.round(isolatedPairs.length * this.avgHandoffDelay * this.hourlyRate * 8);
+            const isolatedPairs = this.pairs.filter(p => $am("isolatedPairs","<",(p.collaboration),(threshold)));
+            const frictionCost = $am("frictionCost","round",($am("frictionCost","*",($am("frictionCost","*",($am("frictionCost","*",(isolatedPairs.length),(this.avgHandoffDelay))),(this.hourlyRate))),(8))));
 
             // Highest friction pair
-            const sortedPairs = [...this.pairs].sort((a, b) => a.collaboration - b.collaboration);
+            const sortedPairs = [...this.pairs].sort((a, b) => $am("sortedPairs","-",(a.collaboration),(b.collaboration)));
             const highestFrictionPair = sortedPairs[0] || null;
 
             // Silo density index
-            const siloDensityIndex = Math.round((1 - graphDensity) * 100);
+            const siloDensityIndex = $am("siloDensityIndex","round",($am("siloDensityIndex","*",($am("siloDensityIndex","-",(1),(graphDensity))),(100))));
 
             let severity, severityColor;
-            if (siloDensityIndex < 25) { severity = 'Collaborative'; severityColor = 'text-green-400'; }
-            else if (siloDensityIndex < 50) { severity = 'Mild Silos'; severityColor = 'text-primary'; }
-            else if (siloDensityIndex < 75) { severity = 'Significant Silos'; severityColor = 'text-warn'; }
+            if ($am("siloDensityIndex","<",(siloDensityIndex),(25))) { severity = 'Collaborative'; severityColor = 'text-green-400'; }
+            else if ($am("siloDensityIndex","<",(siloDensityIndex),(50))) { severity = 'Mild Silos'; severityColor = 'text-primary'; }
+            else if ($am("siloDensityIndex","<",(siloDensityIndex),(75))) { severity = 'Significant Silos'; severityColor = 'text-warn'; }
             else { severity = 'Fortress Mentality'; severityColor = 'text-risk'; }
 
             this.result = {
                 siloDensityIndex, graphDensity, severity, severityColor,
                 actualEdges, maxEdges, n, mostIsolated, highestFrictionPair,
-                frictionCost, isolatedPairCount: isolatedPairs.length,
+                frictionCost, isolatedPairCount: $am("isolatedPairCount","count",(isolatedPairs.length)),
                 deptStats,
                 barLabels: deptStats.map(d => d.name),
-                barValues: deptStats.map(d => Math.round(d.isolationScore * 100)),
+                barValues: deptStats.map(d => $am("barValues","round",($am("barValues","*",(d.isolationScore),(100))))),
                 pairDetails: this.pairs.map(p => ({
                     label: `${p.deptA} <-> ${p.deptB}`,
                     collaboration: p.collaboration,
-                    isolated: p.collaboration < threshold
+                    isolated: $am("isolated","<",(p.collaboration),(threshold))
                 }))
             };
 
@@ -7168,7 +7208,7 @@ window.AmrScenarioModels.register("silodensity", ({window,document,Alpine,setTim
             if (!this.result) return '';
             const r = this.result;
             const deptList = r.deptStats.map(d =>
-                `- ${d.name}: Isolation ${Math.round(d.isolationScore * 100)}%, Avg Collab ${d.avgCollab}/5, Strong Connections ${d.strongConnections}/${d.maxPossible}`
+                `- ${d.name}: Isolation ${$am("deptList","round",($am("deptList","*",(d.isolationScore),(100))))}%, Avg Collab ${d.avgCollab}/5, Strong Connections ${d.strongConnections}/${d.maxPossible}`
             ).join('\n');
             const pairList = r.pairDetails.map(p =>
                 `- ${p.label}: ${p.collaboration}/5 ${p.isolated ? '[ISOLATED]' : ''}`
@@ -7187,14 +7227,14 @@ Estimated Friction Cost: $${r.frictionCost.toLocaleString()}/sprint (${r.isolate
 ### Department Isolation Rankings:
 ${deptList}
 
-### Most Isolated: ${r.mostIsolated.name} (${Math.round(r.mostIsolated.isolationScore * 100)}%)
+### Most Isolated: ${r.mostIsolated.name} (${$am("generatePrompt","round",($am("generatePrompt","*",(r.mostIsolated.isolationScore),(100))))}%)
 ### Highest-Friction Pair: ${r.highestFrictionPair ? `${r.highestFrictionPair.deptA} <-> ${r.highestFrictionPair.deptB} (${r.highestFrictionPair.collaboration}/5)` : 'N/A'}
 
 ### Pairwise Collaboration:
 ${pairList}
 
 ## MISSION
-1. **Friction Cost Analysis:** $${r.frictionCost.toLocaleString()} is lost per sprint to handoff delays between isolated pairs. Identify the highest-friction pair (${r.highestFrictionPair ? r.highestFrictionPair.deptA + ' & ' + r.highestFrictionPair.deptB : 'N/A'}) and propose 3 interventions to halve that cost.
+1. **Friction Cost Analysis:** $${r.frictionCost.toLocaleString()} is lost per sprint to handoff delays between isolated pairs. Identify the highest-friction pair (${r.highestFrictionPair ? $am("generatePrompt","+",(r.highestFrictionPair.deptA + ' & '),(r.highestFrictionPair.deptB)) : 'N/A'}) and propose 3 interventions to halve that cost.
 2. **Graph Density Strategy:** Current density is ${r.graphDensity}. Propose specific structural changes (guilds, liaison roles, shared demos) to raise density above 0.6.
 3. **Most Isolated Department:** ${r.mostIsolated.name} has ${r.mostIsolated.strongConnections} strong connections out of ${r.mostIsolated.maxPossible} possible. Diagnose 3 structural or cultural causes.
 4. **90-Day Roadmap:** Phased plan to reduce Silo Density from ${r.siloDensityIndex} to below 40.
@@ -7207,7 +7247,7 @@ TONE: Strategic, pragmatic. Reference Conway's Law and Team Topologies.`;
 ;
 /* ===== js/components/radar/blame-index.js ===== */
 // Ch.3 — Blameless postmortem culture (Cultural Debt)
-window.AmrScenarioModels.register("blameidx", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("blameidx", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('blameIndexComponent', () => ({
         result: null,
         loading: false,
@@ -7235,7 +7275,7 @@ window.AmrScenarioModels.register("blameidx", ({window,document,Alpine,setTimeou
         },
 
         get canCalculate() {
-            return this.incidents.every(inc => this.questionDefs.every(q => inc.answers[q.key] !== null));
+            return this.incidents.every(inc => this.questionDefs.every(q => $am("canCalculate","!==",(inc.answers[q.key]),(null))));
         },
 
         calculate() {
@@ -7247,37 +7287,37 @@ window.AmrScenarioModels.register("blameidx", ({window,document,Alpine,setTimeou
         },
 
         runAnalysis() {
-            const totalWeight = this.questionDefs.reduce((s, q) => s + q.weight, 0);
+            const totalWeight = this.questionDefs.reduce((s, q) => $am("totalWeight","+",(s),(q.weight)), 0);
             const incidentResults = [];
             let sumBlame = 0;
             let improvementsMade = 0;
-            let incidentsAnalyzed = this.incidents.length;
+            let incidentsAnalyzed = $am("incidentsAnalyzed","count",(this.incidents.length));
 
             this.incidents.forEach(inc => {
                 let blameWeight = 0;
                 const details = [];
                 this.questionDefs.forEach(q => {
                     const answer = inc.answers[q.key];
-                    const isBlame = answer !== q.goodAnswer;
-                    if (isBlame) blameWeight += q.weight;
+                    const isBlame = $am("isBlame","!==",(answer),(q.goodAnswer));
+                    if (isBlame) (blameWeight=$am("blameWeight","+",(blameWeight),(q.weight)));
                     if (q.key === 'processChanged' && answer === 'yes') improvementsMade++;
                     details.push({ label: q.label, answer, isBlame, weight: q.weight });
                 });
-                const blameScore = Math.round((blameWeight / totalWeight) * 100);
-                sumBlame += blameScore;
+                const blameScore = $am("blameScore","round",($am("blameScore","*",($am("blameScore","/",(blameWeight),(totalWeight))),(100))));
+                (sumBlame=$am("sumBlame","+",(sumBlame),(blameScore)));
                 incidentResults.push({ label: inc.label, blameScore, details });
             });
 
-            const blameIndex = Math.round(sumBlame / incidentsAnalyzed);
-            const learningScore = 100 - blameIndex;
-            const blameFactor = blameIndex / 100;
+            const blameIndex = $am("blameIndex","round",($am("blameIndex","/",(sumBlame),(incidentsAnalyzed))));
+            const learningScore = $am("learningScore","-",(100),(blameIndex));
+            const blameFactor = $am("blameFactor","/",(blameIndex),(100));
 
             // Ford RAG stage
             let fordRAG, fordColor, fordDesc;
-            if (learningScore > 60) {
+            if ($am("learningScore",">",(learningScore),(60))) {
                 fordRAG = 'Green'; fordColor = 'text-green-400';
                 fordDesc = 'Learning culture. Comparable to Toyota Andon Cord philosophy and high-reliability organizations.';
-            } else if (learningScore >= 30) {
+            } else if ($am("learningScore",">=",(learningScore),(30))) {
                 fordRAG = 'Amber'; fordColor = 'text-warn';
                 fordDesc = 'Mixed culture. Pockets of learning exist but blame reflexes persist under pressure.';
             } else {
@@ -7286,23 +7326,23 @@ window.AmrScenarioModels.register("blameidx", ({window,document,Alpine,setTimeou
             }
 
             // Learning velocity
-            const learningVelocity = incidentsAnalyzed > 0 ? Math.round((improvementsMade / incidentsAnalyzed) * 100) : 0;
+            const learningVelocity = $am("learningVelocity",">",(incidentsAnalyzed),(0)) ? $am("learningVelocity","round",($am("learningVelocity","*",($am("learningVelocity","/",(improvementsMade),(incidentsAnalyzed))),(100)))) : 0;
 
             // Blame cost
-            const blameCost = Math.round(this.avgResolutionHours * (1 + blameFactor) * this.hourlyRate * incidentsAnalyzed);
+            const blameCost = $am("blameCost","round",($am("blameCost","*",($am("blameCost","*",($am("blameCost","*",(this.avgResolutionHours),($am("blameCost","+",(1),(blameFactor))))),(this.hourlyRate))),(incidentsAnalyzed))));
 
             // Per-question aggregates for radar
             const questionAgg = this.questionDefs.map(q => {
-                const failCount = this.incidents.filter(inc => inc.answers[q.key] !== q.goodAnswer).length;
-                return { label: q.label, key: q.key, failCount, total: incidentsAnalyzed, pct: Math.round((failCount / incidentsAnalyzed) * 100), weight: q.weight };
+                const failCount = $am("failCount","count",(this.incidents.filter(inc => $am("failCount","!==",(inc.answers[q.key]),(q.goodAnswer))).length));
+                return { label: q.label, key: q.key, failCount, total: incidentsAnalyzed, pct: $am("pct","round",($am("pct","*",($am("pct","/",(failCount),(incidentsAnalyzed))),(100)))), weight: q.weight };
             });
-            questionAgg.sort((a, b) => b.pct - a.pct);
+            questionAgg.sort((a, b) => $am("pct","-",(b.pct),(a.pct)));
 
             // Radar: learning score per question (inverse of fail rate, 0-5 scale)
             const radarLabels = this.questionDefs.map(q => q.label.substring(0, 20));
             const radarValues = this.questionDefs.map(q => {
-                const failRate = this.incidents.filter(inc => inc.answers[q.key] !== q.goodAnswer).length / incidentsAnalyzed;
-                return Math.round((1 - failRate) * 5 * 10) / 10;
+                const failRate = $am("failRate","/",($am("failRate","count",(this.incidents.filter(inc => $am("failRate","!==",(inc.answers[q.key]),(q.goodAnswer))).length))),(incidentsAnalyzed));
+                return $am("radarValues","/",($am("radarValues","round",($am("radarValues","*",($am("radarValues","*",($am("radarValues","-",(1),(failRate))),(5))),(10))))),(10));
             });
             const radarBenchmarks = this.questionDefs.map(() => 4.0); // Target: 4/5 across all
 
@@ -7339,7 +7379,7 @@ window.AmrScenarioModels.register("blameidx", ({window,document,Alpine,setTimeou
             const patterns = r.questionAgg.map(p => `- ${p.label}: failed ${p.failCount}/${p.total} (${p.pct}%) [weight: ${p.weight}]`).join('\n');
 
             const hist = window.StorageHelpers ? window.StorageHelpers.load('blame-index') : null;
-            const trend = hist && hist.length > 1 ? `Trend: ${hist.map(h => h.blameIndex).join(' -> ')}` : 'No prior data.';
+            const trend = hist && $am("trend",">",(hist.length),(1)) ? `Trend: ${hist.map(h => h.blameIndex).join(' -> ')}` : 'No prior data.';
 
             return `ACT AS: Human Factors and Safety Culture Expert, specializing in Just Culture and HROs.
 
@@ -7348,7 +7388,7 @@ Blame Index: ${r.blameIndex}/100 (0=pure learning, 100=punitive)
 Learning Score: ${r.learningScore}/100
 Ford RAG Stage: ${r.fordRAG} -- ${r.fordDesc}
 Learning Velocity: ${r.learningVelocity}% (${r.improvementsMade} process changes / ${this.incidents.length} incidents)
-Blame Cost: $${r.blameCost.toLocaleString()} (${this.avgResolutionHours}hr avg resolution x (1 + ${r.blameFactor.toFixed(2)} blame factor) x $${this.hourlyRate}/hr x ${this.incidents.length} incidents)
+Blame Cost: $${r.blameCost.toLocaleString()} (${this.avgResolutionHours}hr avg resolution x (1 + ${$am("generatePrompt","fixed",(r.blameFactor),(2))} blame factor) x $${this.hourlyRate}/hr x ${this.incidents.length} incidents)
 ${trend}
 
 ### Incident Analysis:
@@ -7372,7 +7412,7 @@ TONE: Firm but empathetic. Reference Dekker's Just Culture, Toyota Production Sy
 
 ;
 /* ===== js/components/radar/zombie-scrum.js ===== */
-window.AmrScenarioModels.register("zombiescrum", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("zombiescrum", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('zombieScrumComponent', () => ({
         result: null,
         loading: false,
@@ -7424,7 +7464,7 @@ window.AmrScenarioModels.register("zombiescrum", ({window,document,Alpine,setTim
         ],
 
         get canCalculate() {
-            return this.ceremonies.every(c => c.questions.every(q => q.value !== null));
+            return this.ceremonies.every(c => c.questions.every(q => $am("canCalculate","!==",(q.value),(null))));
         },
 
         calculate() {
@@ -7439,8 +7479,8 @@ window.AmrScenarioModels.register("zombiescrum", ({window,document,Alpine,setTim
             // Per-ceremony scores (0-5 scale, from yes=5, no=0 per question)
             const ceremonyScores = this.ceremonies.map(c => {
                 const qScores = c.questions.map(q => q.value === 'yes' ? 5 : 0);
-                const avg = qScores.reduce((a, b) => a + b, 0) / qScores.length;
-                const isLow = avg < 2.5;
+                const avg = $am("avg","/",(qScores.reduce((a, b) => $am("avg","+",(a),(b)), 0)),(qScores.length));
+                const isLow = $am("isLow","<",(avg),(2.5));
                 return { name: c.name, score: avg, weight: c.weight, isLow, questions: c.questions.map(q => ({ label: q.label, value: q.value })) };
             });
 
@@ -7448,26 +7488,26 @@ window.AmrScenarioModels.register("zombiescrum", ({window,document,Alpine,setTim
             const activeAntiPatterns = [];
             this.antiPatternCombos.forEach(ap => {
                 const allLow = ap.check.every(cName => {
-                    const cs = ceremonyScores.find(c => c.name === cName);
+                    const cs = ceremonyScores.find(c => $am("allLow","===",(c.name),(cName)));
                     return cs && cs.isLow;
                 });
                 if (allLow) activeAntiPatterns.push(ap);
             });
 
             // Weighted average zombie index
-            const totalWeight = ceremonyScores.reduce((s, c) => s + c.weight, 0);
-            const weightedSum = ceremonyScores.reduce((s, c) => s + c.score * c.weight, 0);
-            let zombieRaw = 100 - Math.round((weightedSum / (totalWeight * 5)) * 100);
+            const totalWeight = ceremonyScores.reduce((s, c) => $am("totalWeight","+",(s),(c.weight)), 0);
+            const weightedSum = ceremonyScores.reduce((s, c) => $am("weightedSum","+",(s),($am("weightedSum","*",(c.score),(c.weight)))), 0);
+            let zombieRaw = $am("zombieRaw","-",(100),($am("zombieRaw","round",($am("zombieRaw","*",($am("zombieRaw","/",(weightedSum),($am("zombieRaw","*",(totalWeight),(5))))),(100))))));
 
             // Penalty for anti-pattern combos: +10 per combo
-            const comboPenalty = activeAntiPatterns.length * 10;
-            const zombieIndex = Math.min(100, zombieRaw + comboPenalty);
+            const comboPenalty = $am("comboPenalty","*",(activeAntiPatterns.length),(10));
+            const zombieIndex = $am("zombieIndex","min",(100),($am("zombieIndex","+",(zombieRaw),(comboPenalty))));
 
             let zone, zoneColor, zoneDesc;
-            if (zombieIndex <= 25) {
+            if ($am("zombieIndex","<=",(zombieIndex),(25))) {
                 zone = 'Living Scrum'; zoneColor = 'text-green-400';
                 zoneDesc = 'Scrum is alive. Ceremonies have purpose and produce outcomes.';
-            } else if (zombieIndex <= 60) {
+            } else if ($am("zombieIndex","<=",(zombieIndex),(60))) {
                 zone = 'Sleepwalking'; zoneColor = 'text-warn';
                 zoneDesc = 'Going through motions. Ceremonies happen but lack energy or real outcomes.';
             } else {
@@ -7476,7 +7516,7 @@ window.AmrScenarioModels.register("zombiescrum", ({window,document,Alpine,setTim
             }
 
             // Broken ceremonies (sorted worst first)
-            const brokenCeremonies = ceremonyScores.filter(c => c.isLow).sort((a, b) => a.score - b.score);
+            const brokenCeremonies = ceremonyScores.filter(c => c.isLow).sort((a, b) => $am("brokenCeremonies","-",(a.score),(b.score)));
 
             this.result = {
                 zombieIndex, zombieRaw, comboPenalty, zone, zoneColor, zoneDesc,
@@ -7498,7 +7538,7 @@ window.AmrScenarioModels.register("zombiescrum", ({window,document,Alpine,setTim
 
             if (window.StorageHelpers) {
                 window.StorageHelpers.save('zombie-scrum', {
-                    zombieIndex, zone, brokenCount: brokenCeremonies.length,
+                    zombieIndex, zone, brokenCount: $am("brokenCount","count",(brokenCeremonies.length)),
                     antiPatterns: activeAntiPatterns.map(a => a.label), ts: Date.now()
                 });
             }
@@ -7511,7 +7551,7 @@ window.AmrScenarioModels.register("zombiescrum", ({window,document,Alpine,setTim
                 const qDetail = c.questions.map(q => `    - ${q.label}: ${q.value}`).join('\n');
                 return `### ${c.name}: ${c.score}/5 (weight ${c.weight}) ${c.isLow ? '[BROKEN]' : '[HEALTHY]'}\n${qDetail}`;
             }).join('\n\n');
-            const antiList = r.activeAntiPatterns.length > 0
+            const antiList = $am("antiList",">",(r.activeAntiPatterns.length),(0))
                 ? r.activeAntiPatterns.map(a => `- **${a.label}:** ${a.desc}`).join('\n')
                 : '- No anti-pattern combos detected';
             const brokenList = r.brokenCeremonies.map(c => `- ${c.name} (${c.score}/5)`).join('\n') || '- None';
@@ -7535,7 +7575,7 @@ ${brokenList}
 
 ## MISSION
 1. **Ceremony Autopsy:** For each broken ceremony, diagnose the root cause. Why did this practice die? Reference the Zombie Scrum Survival Guide.
-2. **Anti-Pattern Combo Effects:** ${r.activeAntiPatterns.length > 0 ? `Active combos: ${r.activeAntiPatterns.map(a => a.label).join(', ')}. Explain how these compound each other and create systemic dysfunction.` : 'No combos detected, but explain what "Scope Drift Factory" and "Communication Blackout" combos would mean if triggered.'}
+2. **Anti-Pattern Combo Effects:** ${$am("generatePrompt",">",(r.activeAntiPatterns.length),(0)) ? `Active combos: ${r.activeAntiPatterns.map(a => a.label).join(', ')}. Explain how these compound each other and create systemic dysfunction.` : 'No combos detected, but explain what "Scope Drift Factory" and "Communication Blackout" combos would mean if triggered.'}
 3. **Revival Sprint:** Design a 2-week experiment to revive the most broken ceremony (${r.brokenCeremonies[0]?.name || 'N/A'}). Include success criteria.
 4. **Combo Penalty Analysis:** The combo penalty added ${r.comboPenalty} points to the zombie index. Explain why anti-pattern combinations are worse than individual ceremony failures.
 5. **Measurement:** Define 3 leading indicators (not velocity) that prove Scrum is coming back to life.
@@ -7548,7 +7588,7 @@ TONE: Direct, energizing, practical. Reference Zombie Scrum Survival Guide and S
 ;
 /* ===== js/components/radar/gov-velocity-gap.js ===== */
 // Ch.4 — Approval-gate drag on velocity
-window.AmrScenarioModels.register("govgap", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("govgap", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('govVelocityGapComponent', () => ({
         result: null,
         loading: false,
@@ -7567,12 +7607,12 @@ window.AmrScenarioModels.register("govgap", ({window,document,Alpine,setTimeout,
         },
 
         addStep() {
-            if (this.inputs.approvalSteps.length >= 8) return;
+            if ($am("addStep",">=",(this.inputs.approvalSteps.length),(8))) return;
             this.inputs.approvalSteps.push({ name: 'New Step', waitDays: 1 });
         },
 
         removeStep(i) {
-            if (this.inputs.approvalSteps.length <= 1) return;
+            if ($am("removeStep","<=",(this.inputs.approvalSteps.length),(1))) return;
             this.inputs.approvalSteps.splice(i, 1);
         },
 
@@ -7585,44 +7625,44 @@ window.AmrScenarioModels.register("govgap", ({window,document,Alpine,setTimeout,
 
         runAnalysis() {
             const v = this.inputs;
-            const rawVelocity = Math.max(1, Number(v.rawVelocity));
-            const sprintDays = Math.max(1, Number(v.sprintDurationDays));
-            const teamCount = Math.max(1, Number(v.teamCount));
-            const sprintCost = Math.max(0, Number(v.sprintCost));
+            const rawVelocity = $am("rawVelocity","max",(1),(Number(v.rawVelocity)));
+            const sprintDays = $am("sprintDays","max",(1),(Number(v.sprintDurationDays)));
+            const teamCount = $am("teamCount","max",(1),(Number(v.teamCount)));
+            const sprintCost = $am("sprintCost","max",(0),(Number(v.sprintCost)));
 
             // Total approval wait
             const steps = v.approvalSteps.map(s => ({
-                name: s.name, waitDays: Math.max(0, Number(s.waitDays) || 0)
+                name: s.name, waitDays: $am("waitDays","max",(0),(Number(s.waitDays) || 0))
             }));
-            const totalApprovalWait = steps.reduce((s, step) => s + step.waitDays, 0);
+            const totalApprovalWait = steps.reduce((s, step) => $am("totalApprovalWait","+",(s),(step.waitDays)), 0);
 
             // Governance drag
-            const governanceDrag = totalApprovalWait / sprintDays;
-            const dragCoefficient = Math.min(governanceDrag, 0.95);
+            const governanceDrag = $am("governanceDrag","/",(totalApprovalWait),(sprintDays));
+            const dragCoefficient = $am("dragCoefficient","min",(governanceDrag),(0.95));
 
             // Effective velocity
-            const effectiveVelocity = Math.round(rawVelocity * (1 - dragCoefficient));
+            const effectiveVelocity = $am("effectiveVelocity","round",($am("effectiveVelocity","*",(rawVelocity),($am("effectiveVelocity","-",(1),(dragCoefficient))))));
 
             // Velocity waste percentage
-            const velocityWastePct = Math.round(((rawVelocity - effectiveVelocity) / rawVelocity) * 100);
+            const velocityWastePct = $am("velocityWastePct","round",($am("velocityWastePct","*",($am("velocityWastePct","/",($am("velocityWastePct","-",(rawVelocity),(effectiveVelocity))),(rawVelocity))),(100))));
 
             // Annual waste cost (26 sprints/year)
-            const annualWasteCost = Math.round((velocityWastePct / 100) * teamCount * sprintCost * 26);
+            const annualWasteCost = $am("annualWasteCost","round",($am("annualWasteCost","*",($am("annualWasteCost","*",($am("annualWasteCost","*",($am("annualWasteCost","/",(velocityWastePct),(100))),(teamCount))),(sprintCost))),(26))));
 
             // Bottleneck ranking
-            const bottleneckRanking = [...steps].sort((a, b) => b.waitDays - a.waitDays);
+            const bottleneckRanking = [...steps].sort((a, b) => $am("bottleneckRanking","-",(b.waitDays),(a.waitDays)));
 
             // Gap score
-            const gapScore = Math.min(100, Math.round(dragCoefficient * 100));
+            const gapScore = $am("gapScore","min",(100),($am("gapScore","round",($am("gapScore","*",(dragCoefficient),(100))))));
 
             let severity, severityColor, severityDesc;
-            if (gapScore < 20) {
+            if ($am("gapScore","<",(gapScore),(20))) {
                 severity = 'Streamlined'; severityColor = 'text-green-400';
                 severityDesc = 'Governance is lightweight and integrated. Minimal drag.';
-            } else if (gapScore < 40) {
+            } else if ($am("gapScore","<",(gapScore),(40))) {
                 severity = 'Manageable'; severityColor = 'text-primary';
                 severityDesc = 'Some overhead but teams absorb it. Watch for creep.';
-            } else if (gapScore < 65) {
+            } else if ($am("gapScore","<",(gapScore),(65))) {
                 severity = 'Significant Drag'; severityColor = 'text-warn';
                 severityDesc = 'Governance is a bottleneck. Teams wait more than they should.';
             } else {
@@ -7631,8 +7671,8 @@ window.AmrScenarioModels.register("govgap", ({window,document,Alpine,setTimeout,
             }
 
             this.result = {
-                gapScore, governanceDrag: Math.round(governanceDrag * 100) / 100,
-                dragCoefficient: Math.round(dragCoefficient * 100) / 100,
+                gapScore, governanceDrag: $am("governanceDrag","/",($am("governanceDrag","round",($am("governanceDrag","*",(governanceDrag),(100))))),(100)),
+                dragCoefficient: $am("dragCoefficient","/",($am("dragCoefficient","round",($am("dragCoefficient","*",(dragCoefficient),(100))))),(100)),
                 rawVelocity, effectiveVelocity, velocityWastePct,
                 totalApprovalWait, annualWasteCost, teamCount, sprintCost,
                 severity, severityColor, severityDesc,
@@ -7664,11 +7704,11 @@ window.AmrScenarioModels.register("govgap", ({window,document,Alpine,setTimeout,
             if (!this.result) return '';
             const r = this.result;
             const bottleneckList = r.bottleneckRanking.map((b, i) =>
-                `${i + 1}. ${b.name}: ${b.waitDays} days (${Math.round((b.waitDays / r.totalApprovalWait) * 100)}% of total wait)`
+                `${$am("bottleneckList","+",(i),(1))}. ${b.name}: ${b.waitDays} days (${$am("bottleneckList","round",($am("bottleneckList","*",($am("bottleneckList","/",(b.waitDays),(r.totalApprovalWait))),(100))))}% of total wait)`
             ).join('\n');
 
             const hist = window.StorageHelpers ? window.StorageHelpers.load('gov-velocity-gap') : null;
-            const trend = hist && hist.length > 1 ? `Trend: ${hist.map(h => h.gapScore).join(' -> ')}` : 'No prior data.';
+            const trend = hist && $am("trend",">",(hist.length),(1)) ? `Trend: ${hist.map(h => h.gapScore).join(' -> ')}` : 'No prior data.';
 
             return `ACT AS: DevOps and Governance Transformation Consultant for regulated industries.
 
@@ -7702,7 +7742,7 @@ TONE: Data-driven, pragmatic, regulatory-aware. Reference DORA metrics and shift
 ;
 /* ===== js/components/radar/dod-audit.js ===== */
 // Ch.4 — Definition of Done audit (regulated agile)
-window.AmrScenarioModels.register("dodaudit", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("dodaudit", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('dodAuditComponent', () => ({
         result: null,
         loading: false,
@@ -7754,16 +7794,16 @@ window.AmrScenarioModels.register("dodaudit", ({window,document,Alpine,setTimeou
 
             this.categories.forEach(cat => {
                 const rw = this.riskWeights[cat.name] || 1.0;
-                const checked = cat.items.filter(i => i.checked).length;
-                const total = cat.items.length;
-                const pct = Math.round((checked / total) * 100);
+                const checked = $am("checked","count",(cat.items.filter(i => i.checked).length));
+                const total = $am("runAnalysis","count",(cat.items.length));
+                const pct = $am("pct","round",($am("pct","*",($am("pct","/",(checked),(total))),(100))));
 
-                totalWeightedChecked += checked * rw;
-                totalWeightedAll += total * rw;
+                (totalWeightedChecked=$am("totalWeightedChecked","+",(totalWeightedChecked),($am("totalWeightedChecked","*",(checked),(rw)))));
+                (totalWeightedAll=$am("totalWeightedAll","+",(totalWeightedAll),($am("totalWeightedAll","*",(total),(rw)))));
 
                 const missing = cat.items.filter(i => !i.checked);
                 missing.forEach(m => {
-                    if (rw >= 2.5) {
+                    if ($am("runAnalysis",">=",(rw),(2.5))) {
                         criticalGaps.push({ category: cat.name, label: m.label, riskWeight: rw });
                     }
                 });
@@ -7771,21 +7811,21 @@ window.AmrScenarioModels.register("dodaudit", ({window,document,Alpine,setTimeou
                 categoryResults.push({
                     name: cat.name, checked, total, pct, riskWeight: rw,
                     missing: missing.map(i => ({ label: i.label, riskWeight: rw })),
-                    weightedScore: Math.round((checked * rw) / (total * rw) * 100)
+                    weightedScore: $am("weightedScore","round",($am("weightedScore","*",($am("weightedScore","/",($am("weightedScore","*",(checked),(rw))),($am("weightedScore","*",(total),(rw))))),(100))))
                 });
             });
 
-            const coverageScore = Math.round((totalWeightedChecked / totalWeightedAll) * 100);
+            const coverageScore = $am("coverageScore","round",($am("coverageScore","*",($am("coverageScore","/",(totalWeightedChecked),(totalWeightedAll))),(100))));
 
             // Maturity tier
             let maturityTier, tierColor, tierDesc;
-            if (coverageScore < 40) {
+            if ($am("coverageScore","<",(coverageScore),(40))) {
                 maturityTier = 'Immature'; tierColor = 'text-risk';
                 tierDesc = 'DoD largely unmet. Shipping introduces serious risk. Stop and remediate.';
-            } else if (coverageScore < 60) {
+            } else if ($am("coverageScore","<",(coverageScore),(60))) {
                 maturityTier = 'Developing'; tierColor = 'text-warn';
                 tierDesc = 'Significant gaps. Critical items may be missing. Risky to ship.';
-            } else if (coverageScore < 80) {
+            } else if ($am("coverageScore","<",(coverageScore),(80))) {
                 maturityTier = 'Solid'; tierColor = 'text-primary';
                 tierDesc = 'Good coverage. Some gaps remain but risk is manageable.';
             } else {
@@ -7793,13 +7833,13 @@ window.AmrScenarioModels.register("dodaudit", ({window,document,Alpine,setTimeou
                 tierDesc = 'Full DoD coverage. Ship with confidence.';
             }
 
-            const weakest = [...categoryResults].sort((a, b) => a.weightedScore - b.weightedScore)[0];
+            const weakest = [...categoryResults].sort((a, b) => $am("weakest","-",(a.weightedScore),(b.weightedScore)))[0];
 
             this.result = {
                 coverageScore, maturityTier, tierColor, tierDesc,
                 categoryResults, criticalGaps, weakestCategory: weakest,
-                totalChecked: this.categories.reduce((s, c) => s + c.items.filter(i => i.checked).length, 0),
-                totalItems: this.categories.reduce((s, c) => s + c.items.length, 0),
+                totalChecked: this.categories.reduce((s, c) => $am("totalChecked","+",(s),($am("totalChecked","count",(c.items.filter(i => i.checked).length)))), 0),
+                totalItems: this.categories.reduce((s, c) => $am("totalItems","+",(s),(c.items.length)), 0),
                 barLabels: categoryResults.map(c => c.name),
                 barValues: categoryResults.map(c => c.weightedScore)
             };
@@ -7818,7 +7858,7 @@ window.AmrScenarioModels.register("dodaudit", ({window,document,Alpine,setTimeou
 
             if (window.StorageHelpers) {
                 window.StorageHelpers.save('dod-audit', {
-                    coverageScore, maturityTier, criticalGapCount: criticalGaps.length, ts: Date.now()
+                    coverageScore, maturityTier, criticalGapCount: $am("criticalGapCount","count",(criticalGaps.length)), ts: Date.now()
                 });
             }
         },
@@ -7833,7 +7873,7 @@ window.AmrScenarioModels.register("dodaudit", ({window,document,Alpine,setTimeou
             const critList = r.criticalGaps.map(g => `- [${g.category}, rw ${g.riskWeight}] ${g.label}`).join('\n');
 
             const hist = window.StorageHelpers ? window.StorageHelpers.load('dod-audit') : null;
-            const trend = hist && hist.length > 1 ? `Trend: ${hist.map(h => h.coverageScore).join(' -> ')}` : 'No prior data.';
+            const trend = hist && $am("trend",">",(hist.length),(1)) ? `Trend: ${hist.map(h => h.coverageScore).join(' -> ')}` : 'No prior data.';
 
             return `ACT AS: Quality Engineering Lead and DevOps Architect for regulated software delivery.
 
@@ -7867,7 +7907,7 @@ TONE: Quality-focused, risk-aware. Reference Scrum Guide DoD, ISO 27001, and con
 ;
 /* ===== js/components/radar/gov-quadrant.js ===== */
 // Ch.5 — Agile Data Governance Matrix (Velocity × Control 2×2)
-window.AmrScenarioModels.register("govquadrant", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("govquadrant", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('govQuadrantComponent', () => ({
         result: null,
         loading: false,
@@ -7902,18 +7942,18 @@ window.AmrScenarioModels.register("govquadrant", ({window,document,Alpine,setTim
         runAnalysis() {
             // Weighted averages
             const wAvg = (qs) => {
-                const totalW = qs.reduce((s, q) => s + q.weight, 0);
-                return qs.reduce((s, q) => s + q.value * q.weight, 0) / totalW;
+                const totalW = qs.reduce((s, q) => $am("totalW","+",(s),(q.weight)), 0);
+                return $am("wAvg","/",(qs.reduce((s, q) => $am("wAvg","+",(s),($am("wAvg","*",(q.value),(q.weight)))), 0)),(totalW));
             };
 
             const agilityRaw = wAvg(this.questions.agility);
             const governanceRaw = wAvg(this.questions.governance);
-            const dataAgility = Math.round((agilityRaw / 5) * 100);
-            const governanceMaturity = Math.round((governanceRaw / 5) * 100);
+            const dataAgility = $am("dataAgility","round",($am("dataAgility","*",($am("dataAgility","/",(agilityRaw),(5))),(100))));
+            const governanceMaturity = $am("governanceMaturity","round",($am("governanceMaturity","*",($am("governanceMaturity","/",(governanceRaw),(5))),(100))));
 
             // Quadrant classification (50% midpoint)
-            const highA = dataAgility >= 50;
-            const highG = governanceMaturity >= 50;
+            const highA = $am("highA",">=",(dataAgility),(50));
+            const highG = $am("highG",">=",(governanceMaturity),(50));
             let quadrant;
             if (!highA && !highG) quadrant = 'Data Swamp';
             else if (highA && !highG) quadrant = 'Fragile Fintech';
@@ -7923,13 +7963,13 @@ window.AmrScenarioModels.register("govquadrant", ({window,document,Alpine,setTim
             const qDef = this.quadrantDefs[quadrant];
 
             // Migration vector: direction from current to Agile Bank corner (100, 100)
-            const dA = 100 - dataAgility;
-            const dG = 100 - governanceMaturity;
-            const migrationDistance = Math.round(Math.sqrt(dA * dA + dG * dG));
-            const migrationAngle = Math.round(Math.atan2(dG, dA) * (180 / Math.PI));
+            const dA = $am("dataAgility","-",(100),(dataAgility));
+            const dG = $am("governanceMaturity","-",(100),(governanceMaturity));
+            const migrationDistance = $am("migrationDistance","round",($am("migrationDistance","sqrt",($am("migrationDistance","+",($am("migrationDistance","*",(dA),(dA))),($am("migrationDistance","*",(dG),(dG))))))));
+            const migrationAngle = $am("migrationAngle","round",($am("migrationAngle","*",(Math.atan2(dG, dA)),($am("migrationAngle","/",(180),(Math.PI))))));
 
             // Migration cost heuristic: each point costs ~$5k
-            const migrationCost = migrationDistance * 5000;
+            const migrationCost = $am("migrationCost","*",(migrationDistance),(5000));
 
             // Migration path
             let migrationPath;
@@ -7959,15 +7999,15 @@ window.AmrScenarioModels.register("govquadrant", ({window,document,Alpine,setTim
             const allDims = [
                 ...this.questions.agility.map(q => ({ ...q, axis: 'Agility' })),
                 ...this.questions.governance.map(q => ({ ...q, axis: 'Governance' }))
-            ].sort((a, b) => a.value - b.value);
+            ].sort((a, b) => $am("allDims","-",(a.value),(b.value)));
 
             this.result = {
                 dataAgility, governanceMaturity, quadrant,
                 quadrantColor: qDef.color, quadrantRisk: qDef.risk,
                 migrationDistance, migrationAngle, migrationCost, migrationPath,
-                weakest: allDims[0], strongest: allDims[allDims.length - 1],
-                agilityBreakdown: this.questions.agility.map(q => ({ label: q.label, value: q.value, weight: q.weight, pct: Math.round((q.value / 5) * 100) })),
-                govBreakdown: this.questions.governance.map(q => ({ label: q.label, value: q.value, weight: q.weight, pct: Math.round((q.value / 5) * 100) })),
+                weakest: allDims[0], strongest: allDims[$am("strongest","-",(allDims.length),(1))],
+                agilityBreakdown: this.questions.agility.map(q => ({ label: q.label, value: q.value, weight: q.weight, pct: $am("pct","round",($am("pct","*",($am("pct","/",(q.value),(5))),(100)))) })),
+                govBreakdown: this.questions.governance.map(q => ({ label: q.label, value: q.value, weight: q.weight, pct: $am("pct","round",($am("pct","*",($am("pct","/",(q.value),(5))),(100)))) })),
                 plotX: dataAgility, plotY: governanceMaturity
             };
 
@@ -8040,7 +8080,7 @@ TONE: Strategic, executive-level. Reference Data Mesh, DAMA-DMBOK, modern govern
 ;
 /* ===== js/components/radar/shadow-risk-deep.js ===== */
 // Ch.5 — Shadow IT exposure (Cisco 730 services pattern)
-window.AmrScenarioModels.register("shadowrisk", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("shadowrisk", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('shadowRiskDeepComponent', () => ({
         result: null,
         loading: false,
@@ -8051,7 +8091,7 @@ window.AmrScenarioModels.register("shadowrisk", ({window,document,Alpine,setTime
 
         addTool() {
             const name = this.newToolName.trim();
-            if (!name || this.tools.length >= this.maxTools) return;
+            if (!name || $am("addTool",">=",(this.tools.length),(this.maxTools))) return;
             this.tools.push({
                 name, dataSensitivity: 3, userCount: 10, monthlyCost: 500,
                 manualHoursPerMonth: 8,
@@ -8063,8 +8103,8 @@ window.AmrScenarioModels.register("shadowrisk", ({window,document,Alpine,setTime
         removeTool(index) { this.tools.splice(index, 1); },
 
         get canCalculate() {
-            return this.tools.length >= 1 &&
-                this.tools.every(t => t.hasBackup !== null && t.hasAuditTrail !== null && t.approvedVendor !== null);
+            return $am("canCalculate",">=",(this.tools.length),(1)) &&
+                this.tools.every(t => $am("canCalculate","!==",(t.hasBackup),(null)) && $am("canCalculate","!==",(t.hasAuditTrail),(null)) && $am("canCalculate","!==",(t.approvedVendor),(null)));
         },
 
         calculate() {
@@ -8078,35 +8118,33 @@ window.AmrScenarioModels.register("shadowrisk", ({window,document,Alpine,setTime
         runAnalysis() {
             const toolResults = this.tools.map(t => {
                 const sensitivity = Number(t.dataSensitivity);
-                const users = Math.max(1, Number(t.userCount));
-                const cost = Math.max(0, Number(t.monthlyCost));
-                const manualHours = Math.max(0, Number(t.manualHoursPerMonth));
+                const users = $am("users","max",(1),(Number(t.userCount)));
+                const cost = $am("cost","max",(0),(Number(t.monthlyCost)));
+                const manualHours = $am("manualHours","max",(0),(Number(t.manualHoursPerMonth)));
 
                 // Control score: has_backup*0.3 + has_audit*0.4 + approved*0.3
                 const controlScore =
-                    (t.hasBackup === 'yes' ? 0.3 : 0) +
-                    (t.hasAuditTrail === 'yes' ? 0.4 : 0) +
-                    (t.approvedVendor === 'yes' ? 0.3 : 0);
+                    $am("controlScore","+",($am("controlScore","+",(t.hasBackup === 'yes' ? 0.3 : 0),(t.hasAuditTrail === 'yes' ? 0.4 : 0))),(t.approvedVendor === 'yes' ? 0.3 : 0));
 
                 // Risk = sensitivity * log2(users+1) * (1 - controlScore)
-                const rawRisk = sensitivity * Math.log2(users + 1) * (1 - controlScore);
-                const riskScore = Math.min(100, Math.round(rawRisk * 4)); // Scale to 0-100
+                const rawRisk = $am("rawRisk","*",($am("rawRisk","*",(sensitivity),($am("rawRisk","log2",($am("rawRisk","+",(users),(1))))))),($am("rawRisk","-",(1),(controlScore))));
+                const riskScore = $am("riskScore","min",(100),($am("riskScore","round",($am("riskScore","*",(rawRisk),(4)))))); // Scale to 0-100
 
                 // Exposure = tool_cost * risk_score / 100
-                const exposure = Math.round(cost * (riskScore / 100) * 12); // Annualized
+                const exposure = $am("exposure","round",($am("exposure","*",($am("exposure","*",(cost),($am("exposure","/",(riskScore),(100))))),(12)))); // Annualized
 
                 // Integration tax = manual hours
                 const integrationTax = manualHours;
 
                 let riskLevel, riskColor;
-                if (riskScore < 30) { riskLevel = 'Low'; riskColor = 'text-green-400'; }
-                else if (riskScore < 55) { riskLevel = 'Medium'; riskColor = 'text-primary'; }
-                else if (riskScore < 75) { riskLevel = 'High'; riskColor = 'text-warn'; }
+                if ($am("toolResults","<",(riskScore),(30))) { riskLevel = 'Low'; riskColor = 'text-green-400'; }
+                else if ($am("toolResults","<",(riskScore),(55))) { riskLevel = 'Medium'; riskColor = 'text-primary'; }
+                else if ($am("toolResults","<",(riskScore),(75))) { riskLevel = 'High'; riskColor = 'text-warn'; }
                 else { riskLevel = 'Critical'; riskColor = 'text-risk'; }
 
                 const riskFactors = [];
-                if (sensitivity >= 4) riskFactors.push('High data sensitivity');
-                if (users >= 50) riskFactors.push('Wide user exposure');
+                if ($am("toolResults",">=",(sensitivity),(4))) riskFactors.push('High data sensitivity');
+                if ($am("toolResults",">=",(users),(50))) riskFactors.push('Wide user exposure');
                 if (t.hasBackup === 'no') riskFactors.push('No backup');
                 if (t.hasAuditTrail === 'no') riskFactors.push('No audit trail');
                 if (t.approvedVendor === 'no') riskFactors.push('Unapproved vendor');
@@ -8114,31 +8152,31 @@ window.AmrScenarioModels.register("shadowrisk", ({window,document,Alpine,setTime
                 return {
                     name: t.name, riskScore, riskLevel, riskColor,
                     sensitivity, users, cost, manualHours,
-                    controlScore: Math.round(controlScore * 100), exposure, integrationTax,
+                    controlScore: $am("controlScore","round",($am("controlScore","*",(controlScore),(100)))), exposure, integrationTax,
                     hasBackup: t.hasBackup, hasAuditTrail: t.hasAuditTrail, approvedVendor: t.approvedVendor,
                     riskFactors
                 };
             });
 
             // Aggregate exposure
-            const aggregateExposure = toolResults.reduce((s, t) => s + t.exposure, 0);
+            const aggregateExposure = toolResults.reduce((s, t) => $am("aggregateExposure","+",(s),(t.exposure)), 0);
 
             // Integration tax total
-            const totalIntegrationTax = toolResults.reduce((s, t) => s + t.integrationTax, 0);
-            const integrationTaxCost = Math.round(totalIntegrationTax * 12 * 100); // annual, $100/hr assumed
+            const totalIntegrationTax = toolResults.reduce((s, t) => $am("totalIntegrationTax","+",(s),(t.integrationTax)), 0);
+            const integrationTaxCost = $am("integrationTaxCost","round",($am("integrationTaxCost","*",($am("integrationTaxCost","*",(totalIntegrationTax),(12))),(100)))); // annual, $100/hr assumed
 
             // Sort by exposure for remediation priority
-            const prioritized = [...toolResults].sort((a, b) => b.exposure - a.exposure);
+            const prioritized = [...toolResults].sort((a, b) => $am("prioritized","-",(b.exposure),(a.exposure)));
 
             // Aggregate risk
-            const avgRisk = Math.round(toolResults.reduce((s, t) => s + t.riskScore, 0) / toolResults.length);
-            const totalMonthlyCost = toolResults.reduce((s, t) => s + t.cost, 0);
-            const totalShadowCost = Math.round(totalMonthlyCost * 12 + integrationTaxCost + aggregateExposure);
+            const avgRisk = $am("avgRisk","round",($am("avgRisk","/",(toolResults.reduce((s, t) => $am("avgRisk","+",(s),(t.riskScore)), 0)),(toolResults.length))));
+            const totalMonthlyCost = toolResults.reduce((s, t) => $am("totalMonthlyCost","+",(s),(t.cost)), 0);
+            const totalShadowCost = $am("totalShadowCost","round",($am("totalShadowCost","+",($am("totalShadowCost","+",($am("totalShadowCost","*",(totalMonthlyCost),(12))),(integrationTaxCost))),(aggregateExposure))));
 
             let aggregateLevel, aggregateColor;
-            if (avgRisk < 30) { aggregateLevel = 'Low'; aggregateColor = 'text-green-400'; }
-            else if (avgRisk < 55) { aggregateLevel = 'Elevated'; aggregateColor = 'text-primary'; }
-            else if (avgRisk < 75) { aggregateLevel = 'High'; aggregateColor = 'text-warn'; }
+            if ($am("avgRisk","<",(avgRisk),(30))) { aggregateLevel = 'Low'; aggregateColor = 'text-green-400'; }
+            else if ($am("avgRisk","<",(avgRisk),(55))) { aggregateLevel = 'Elevated'; aggregateColor = 'text-primary'; }
+            else if ($am("avgRisk","<",(avgRisk),(75))) { aggregateLevel = 'High'; aggregateColor = 'text-warn'; }
             else { aggregateLevel = 'Critical'; aggregateColor = 'text-risk'; }
 
             this.result = {
@@ -8164,7 +8202,7 @@ window.AmrScenarioModels.register("shadowrisk", ({window,document,Alpine,setTime
 
             if (window.StorageHelpers) {
                 window.StorageHelpers.save('shadow-risk-deep', {
-                    avgRisk, aggregateExposure, totalShadowCost, toolCount: toolResults.length, ts: Date.now()
+                    avgRisk, aggregateExposure, totalShadowCost, toolCount: $am("toolCount","count",(toolResults.length)), ts: Date.now()
                 });
             }
         },
@@ -8174,7 +8212,7 @@ window.AmrScenarioModels.register("shadowrisk", ({window,document,Alpine,setTime
             const r = this.result;
             const toolDetails = r.prioritized.map((t, i) => {
                 const factors = t.riskFactors.map(f => `    - ${f}`).join('\n');
-                return `### ${i + 1}. ${t.name} (Risk: ${t.riskScore}/100 - ${t.riskLevel})
+                return `### ${$am("toolDetails","+",(i),(1))}. ${t.name} (Risk: ${t.riskScore}/100 - ${t.riskLevel})
   Sensitivity: ${t.sensitivity}/5 | Users: ${t.users} | Controls: ${t.controlScore}%
   Monthly Cost: $${t.cost} | Manual Hours/mo: ${t.manualHours}
   Annual Exposure: $${t.exposure.toLocaleString()}
@@ -8186,7 +8224,7 @@ window.AmrScenarioModels.register("shadowrisk", ({window,document,Alpine,setTime
 ## DATA (SHADOW IT DEEP RISK ANALYSIS)
 Aggregate Risk: ${r.avgRisk}/100 (${r.aggregateLevel})
 Total Shadow IT Cost: $${r.totalShadowCost.toLocaleString()}/year
-  - Tool Licensing: $${(r.totalMonthlyCost * 12).toLocaleString()}/yr
+  - Tool Licensing: $${($am("generatePrompt","*",(r.totalMonthlyCost),(12))).toLocaleString()}/yr
   - Risk Exposure: $${r.aggregateExposure.toLocaleString()}/yr
   - Integration Tax: $${r.integrationTaxCost.toLocaleString()}/yr (${r.totalIntegrationTax} manual hrs/mo)
 
@@ -8213,7 +8251,7 @@ TONE: Risk-aware, pragmatic, non-punitive. Reference NIST CSF, CIS Controls, sha
 ;
 /* ===== js/components/radar/p2p-readiness.js ===== */
 // Ch.6 — Project-to-Product readiness
-window.AmrScenarioModels.register("p2pready", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("p2pready", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('p2pReadinessComponent', () => ({
         result: null,
         loading: false,
@@ -8247,37 +8285,37 @@ window.AmrScenarioModels.register("p2pready", ({window,document,Alpine,setTimeou
         runAnalysis() {
             const dimScores = {};
             this.dimensions.forEach(dim => {
-                const qs = this.questions.filter(q => q.dim === dim);
-                const weightSum = qs.reduce((s, q) => s + q.weight, 0);
-                dimScores[dim] = Math.round((qs.reduce((s, q) => {
-                    const v = Math.max(1, Math.min(5, parseInt(q.value) || 3));
-                    return s + v * q.weight;
-                }, 0) / weightSum) * 10) / 10;
+                const qs = this.questions.filter(q => $am("dim","===",(q.dim),(dim)));
+                const weightSum = qs.reduce((s, q) => $am("weightSum","+",(s),(q.weight)), 0);
+                dimScores[dim] = $am("runAnalysis","/",($am("runAnalysis","round",($am("runAnalysis","*",($am("weightSum","/",(qs.reduce((s, q) => {
+                    const v = $am("runAnalysis","max",(1),($am("runAnalysis","min",(5),(parseInt(q.value) || 3))));
+                    return $am("runAnalysis","+",(s),($am("weight","*",(v),(q.weight))));
+                }, 0)),(weightSum))),(10))))),(10));
             });
 
             const vals = this.dimensions.map(d => dimScores[d]);
-            const recipSum = vals.reduce((s, v) => s + (v > 0 ? 1 / v : 0), 0);
-            const harmonicMean = vals.length / recipSum;
-            const readiness = Math.min(100, Math.max(0, Math.round(harmonicMean * 20)));
+            const recipSum = vals.reduce((s, v) => $am("recipSum","+",(s),($am("recipSum",">",(v),(0)) ? $am("recipSum","/",(1),(v)) : 0)), 0);
+            const harmonicMean = $am("harmonicMean","/",(vals.length),(recipSum));
+            const readiness = $am("readiness","min",(100),($am("readiness","max",(0),($am("readiness","round",($am("readiness","*",(harmonicMean),(20))))))));
 
             const benchmark = this.benchmarkData.product_led;
             const gapPerDim = this.dimensions.map((d, i) => ({
                 dimension: d,
                 actual: dimScores[d],
                 benchmark: benchmark[i],
-                gap: Math.round((benchmark[i] - dimScores[d]) * 10) / 10
+                gap: $am("gap","/",($am("gap","round",($am("gap","*",($am("gap","-",(benchmark[i]),(dimScores[d]))),(10))))),(10))
             }));
-            const migrationEffort = gapPerDim.reduce((s, g, i) => s + Math.max(0, g.gap) * this.effortPerPoint[i], 0);
-            const migrationWeeks = Math.round(migrationEffort);
+            const migrationEffort = gapPerDim.reduce((s, g, i) => $am("migrationEffort","+",(s),($am("migrationEffort","*",($am("migrationEffort","max",(0),(g.gap))),(this.effortPerPoint[i])))), 0);
+            const migrationWeeks = $am("migrationWeeks","round",(migrationEffort));
 
             let tier, tierColor;
-            if (readiness >= 80) { tier = 'Product-Led'; tierColor = 'text-green-400'; }
-            else if (readiness >= 60) { tier = 'Transitioning'; tierColor = 'text-blue-400'; }
-            else if (readiness >= 40) { tier = 'Project-Heavy'; tierColor = 'text-yellow-400'; }
+            if ($am("readiness",">=",(readiness),(80))) { tier = 'Product-Led'; tierColor = 'text-green-400'; }
+            else if ($am("readiness",">=",(readiness),(60))) { tier = 'Transitioning'; tierColor = 'text-blue-400'; }
+            else if ($am("readiness",">=",(readiness),(40))) { tier = 'Project-Heavy'; tierColor = 'text-yellow-400'; }
             else { tier = 'Project-Locked'; tierColor = 'text-red-400'; }
 
-            const sorted = [...this.dimensions].sort((a, b) => dimScores[a] - dimScores[b]);
-            const biggestGaps = [...gapPerDim].sort((a, b) => b.gap - a.gap).slice(0, 3);
+            const sorted = [...this.dimensions].sort((a, b) => $am("sorted","-",(dimScores[a]),(dimScores[b])));
+            const biggestGaps = [...gapPerDim].sort((a, b) => $am("biggestGaps","-",(b.gap),(a.gap))).slice(0, 3);
 
             const radarLabels = this.dimensions;
             const radarValues = vals;
@@ -8287,8 +8325,8 @@ window.AmrScenarioModels.register("p2pready", ({window,document,Alpine,setTimeou
                 readiness, tier, tierColor, dimScores,
                 radarLabels, radarValues, radarBenchmarks,
                 gapPerDim, biggestGaps, migrationWeeks,
-                weakest: sorted[0], strongest: sorted[sorted.length - 1],
-                harmonicMean: Math.round(harmonicMean * 100) / 100
+                weakest: sorted[0], strongest: sorted[$am("strongest","-",(sorted.length),(1))],
+                harmonicMean: $am("harmonicMean","/",($am("harmonicMean","round",($am("harmonicMean","*",(harmonicMean),(100))))),(100))
             };
 
             this.$nextTick(() => {
@@ -8346,7 +8384,7 @@ TONE: Strategic, evidence-based, tailored to banking/financial services contexts
 ;
 /* ===== js/components/radar/t-shape-scan.js ===== */
 // Ch.8 — T-shaped vs I-shaped skill profiles
-window.AmrScenarioModels.register("tshape", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("tshape", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('tShapeScanComponent', () => ({
         result: null,
         loading: false,
@@ -8359,13 +8397,13 @@ window.AmrScenarioModels.register("tshape", ({window,document,Alpine,setTimeout,
         domainLabels: { business: 'Business', tech: 'Tech', data: 'Data', leadership: 'Leadership' },
 
         addMember() {
-            if (this.members.length >= 6) return;
-            const n = this.members.length + 1;
+            if ($am("addMember",">=",(this.members.length),(6))) return;
+            const n = $am("addMember","+",(this.members.length),(1));
             this.members.push({ name: 'Member ' + n, depth: 5, breadth: { business: 3, tech: 3, data: 3, leadership: 3 } });
         },
 
         removeMember(index) {
-            if (this.members.length <= 1) return;
+            if ($am("removeMember","<=",(this.members.length),(1))) return;
             this.members.splice(index, 1);
         },
 
@@ -8377,59 +8415,59 @@ window.AmrScenarioModels.register("tshape", ({window,document,Alpine,setTimeout,
         },
 
         stdDev(arr) {
-            const mean = arr.reduce((s, v) => s + v, 0) / arr.length;
-            return Math.sqrt(arr.reduce((s, v) => s + Math.pow(v - mean, 2), 0) / arr.length);
+            const mean = $am("mean","/",(arr.reduce((s, v) => $am("mean","+",(s),(v)), 0)),(arr.length));
+            return $am("stdDev","sqrt",($am("stdDev","/",(arr.reduce((s, v) => $am("stdDev","+",(s),($am("stdDev","pow",($am("stdDev","-",(v),(mean))),(2)))), 0)),(arr.length))));
         },
 
         runAnalysis() {
             const analyzed = this.members.map(m => {
-                const depth = Math.max(1, Math.min(10, parseInt(m.depth) || 5));
-                const breadthScores = this.domains.map(d => Math.max(1, Math.min(5, parseInt(m.breadth[d]) || 3)));
-                const breadthAvg = breadthScores.reduce((s, v) => s + v, 0) / breadthScores.length;
-                const tRatio = Math.round((breadthAvg / depth) * 100) / 100;
+                const depth = $am("depth","max",(1),($am("depth","min",(10),(parseInt(m.depth) || 5))));
+                const breadthScores = this.domains.map(d => $am("breadthScores","max",(1),($am("breadthScores","min",(5),(parseInt(m.breadth[d]) || 3)))));
+                const breadthAvg = $am("breadthAvg","/",(breadthScores.reduce((s, v) => $am("breadthAvg","+",(s),(v)), 0)),(breadthScores.length));
+                const tRatio = $am("tRatio","/",($am("tRatio","round",($am("tRatio","*",($am("tRatio","/",(breadthAvg),(depth))),(100))))),(100));
 
                 let profile, profileColor;
-                if (tRatio > 0.8) { profile = 'Dash-Shaped'; profileColor = 'text-yellow-400'; }
-                else if (tRatio > 0.5) { profile = 'T-Shaped'; profileColor = 'text-green-400'; }
-                else if (tRatio > 0.3) { profile = 'Emerging T'; profileColor = 'text-cyan-400'; }
+                if ($am("analyzed",">",(tRatio),(0.8))) { profile = 'Dash-Shaped'; profileColor = 'text-yellow-400'; }
+                else if ($am("analyzed",">",(tRatio),(0.5))) { profile = 'T-Shaped'; profileColor = 'text-green-400'; }
+                else if ($am("analyzed",">",(tRatio),(0.3))) { profile = 'Emerging T'; profileColor = 'text-cyan-400'; }
                 else { profile = 'I-Shaped'; profileColor = 'text-blue-400'; }
 
-                return { name: m.name, depth, breadthScores, breadthAvg: Math.round(breadthAvg * 10) / 10, tRatio, profile, profileColor };
+                return { name: m.name, depth, breadthScores, breadthAvg: $am("breadthAvg","/",($am("breadthAvg","round",($am("breadthAvg","*",(breadthAvg),(10))))),(10)), tRatio, profile, profileColor };
             });
 
             // Team diversity = std_dev of breadth averages across members
             const breadthAvgs = analyzed.map(m => m.breadthAvg);
-            const teamDiversity = Math.round(this.stdDev(breadthAvgs) * 100) / 100;
+            const teamDiversity = $am("teamDiversity","/",($am("teamDiversity","round",($am("teamDiversity","*",(this.stdDev(breadthAvgs)),(100))))),(100));
 
             // Collaboration readiness = min breadth value across entire team
             const allBreadthValues = analyzed.flatMap(m => m.breadthScores);
-            const collaborationReadiness = Math.min(...allBreadthValues);
+            const collaborationReadiness = $am("collaborationReadiness","reading",(Math.min(...allBreadthValues)));
 
             // Coverage map: domains covered by at least one member with breadth >= 3
             const coverageMap = {};
             this.domains.forEach((d, i) => {
-                const coveringMembers = analyzed.filter(m => m.breadthScores[i] >= 3);
-                coverageMap[this.domainLabels[d]] = { covered: coveringMembers.length > 0, count: coveringMembers.length, names: coveringMembers.map(m => m.name) };
+                const coveringMembers = analyzed.filter(m => $am("coveringMembers",">=",(m.breadthScores[i]),(3)));
+                coverageMap[this.domainLabels[d]] = { covered: $am("covered",">",(coveringMembers.length),(0)), count: $am("count","count",(coveringMembers.length)), names: coveringMembers.map(m => m.name) };
             });
 
             // Vulnerability: domains where max breadth < 2
             const vulnerability = [];
             this.domains.forEach((d, i) => {
-                const maxBreadth = Math.max(...analyzed.map(m => m.breadthScores[i]));
-                if (maxBreadth < 2) {
+                const maxBreadth = $am("maxBreadth","reading",(Math.max(...analyzed.map(m => m.breadthScores[i]))));
+                if ($am("maxBreadth","<",(maxBreadth),(2))) {
                     vulnerability.push({ domain: this.domainLabels[d], maxScore: maxBreadth });
                 }
             });
 
             // Team averages
-            const teamDepthAvg = Math.round((analyzed.reduce((s, m) => s + m.depth, 0) / analyzed.length) * 10) / 10;
-            const teamBreadthAvg = Math.round((breadthAvgs.reduce((s, v) => s + v, 0) / breadthAvgs.length) * 10) / 10;
-            const teamTRatio = Math.round((teamBreadthAvg / teamDepthAvg) * 100) / 100;
+            const teamDepthAvg = $am("teamDepthAvg","/",($am("teamDepthAvg","round",($am("teamDepthAvg","*",($am("teamDepthAvg","/",(analyzed.reduce((s, m) => $am("teamDepthAvg","+",(s),(m.depth)), 0)),(analyzed.length))),(10))))),(10));
+            const teamBreadthAvg = $am("teamBreadthAvg","/",($am("teamBreadthAvg","round",($am("teamBreadthAvg","*",($am("teamBreadthAvg","/",(breadthAvgs.reduce((s, v) => $am("teamBreadthAvg","+",(s),(v)), 0)),(breadthAvgs.length))),(10))))),(10));
+            const teamTRatio = $am("teamTRatio","/",($am("teamTRatio","round",($am("teamTRatio","*",($am("teamTRatio","/",(teamBreadthAvg),(teamDepthAvg))),(100))))),(100));
 
             // Domain coverage averages for chart
             const domainCoverage = this.domains.map((d, i) => ({
                 domain: this.domainLabels[d],
-                avg: Math.round((analyzed.reduce((s, m) => s + m.breadthScores[i], 0) / analyzed.length) * 10) / 10
+                avg: $am("avg","/",($am("avg","round",($am("avg","*",($am("avg","/",(analyzed.reduce((s, m) => $am("avg","+",(s),(m.breadthScores[i])), 0)),(analyzed.length))),(10))))),(10))
             }));
 
             // Chart: grouped bar (one dataset per member)
@@ -8444,7 +8482,7 @@ window.AmrScenarioModels.register("tshape", ({window,document,Alpine,setTimeout,
                 members: analyzed, teamDepthAvg, teamBreadthAvg, teamTRatio,
                 teamDiversity, collaborationReadiness, coverageMap, vulnerability,
                 domainCoverage, barLabels, barDatasets,
-                profileDistribution: analyzed.reduce((acc, m) => { acc[m.profile] = (acc[m.profile] || 0) + 1; return acc; }, {})
+                profileDistribution: analyzed.reduce((acc, m) => { acc[m.profile] = $am("profileDistribution","+",(acc[m.profile] || 0),(1)); return acc; }, {})
             };
 
             this.$nextTick(() => {
@@ -8472,7 +8510,7 @@ window.AmrScenarioModels.register("tshape", ({window,document,Alpine,setTimeout,
             const coverageDetail = Object.entries(r.coverageMap).map(([d, v]) =>
                 `- ${d}: ${v.covered ? 'COVERED' : 'UNCOVERED'} (${v.count} members: ${v.names.join(', ') || 'none'})`
             ).join('\n');
-            const vulnDetail = r.vulnerability.length > 0
+            const vulnDetail = $am("vulnDetail",">",(r.vulnerability.length),(0))
                 ? r.vulnerability.map(v => `- ${v.domain}: max breadth only ${v.maxScore}/5 -- CRITICAL VULNERABILITY`).join('\n')
                 : 'No vulnerable domains.';
 
@@ -8506,7 +8544,7 @@ TONE: Practical, data-driven, oriented toward agile product team design.`;
 
 ;
 /* ===== js/components/radar/maturity-level.js ===== */
-window.AmrScenarioModels.register("maturity", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("maturity", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('maturityLevelComponent', () => ({
         result: null,
         loading: false,
@@ -8540,42 +8578,42 @@ window.AmrScenarioModels.register("maturity", ({window,document,Alpine,setTimeou
         runAnalysis() {
             const scores = this.capabilities.map(c => ({
                 id: c.id, label: c.label, desc: c.desc,
-                value: Math.max(1, Math.min(5, parseInt(c.value) || 3))
+                value: $am("value","max",(1),($am("value","min",(5),(parseInt(c.value) || 3))))
             }));
             const values = scores.map(s => s.value);
-            const avg = values.reduce((a, b) => a + b, 0) / values.length;
-            const variance = values.reduce((s, v) => s + Math.pow(v - avg, 2), 0) / values.length;
-            const stdDev = Math.sqrt(variance);
+            const avg = $am("avg","/",(values.reduce((a, b) => $am("avg","+",(a),(b)), 0)),(values.length));
+            const variance = $am("variance","/",(values.reduce((s, v) => $am("variance","+",(s),($am("variance","pow",($am("variance","-",(v),(avg))),(2)))), 0)),(values.length));
+            const stdDev = $am("stdDev","sqrt",(variance));
 
             // Balance score: 100 - (stdDev * 20), floored at 0
-            const balanceScore = Math.max(0, Math.round(100 - stdDev * 20));
+            const balanceScore = $am("balanceScore","max",(0),($am("balanceScore","round",($am("balanceScore","-",(100),($am("balanceScore","*",(stdDev),(20))))))));
 
             // Weakest link effect: overall capped at (weakest + 1)
-            const weakestVal = Math.min(...values);
-            const cappedAvg = Math.min(avg, weakestVal + 1);
-            const effectiveLevel = Math.round(cappedAvg);
-            const maturityStage = this.stageNames[Math.max(1, Math.min(5, effectiveLevel))];
+            const weakestVal = $am("weakestVal","reading",(Math.min(...values)));
+            const cappedAvg = $am("cappedAvg","min",(avg),($am("cappedAvg","+",(weakestVal),(1))));
+            const effectiveLevel = $am("effectiveLevel","round",(cappedAvg));
+            const maturityStage = this.stageNames[$am("maturityStage","max",(1),($am("maturityStage","min",(5),(effectiveLevel))))];
 
             // Benchmark comparison and investment priority
             const bmk = this.benchmark.adaptive_org;
             const investmentPriority = scores.map((s, i) => {
-                const nextLevel = Math.min(5, s.value + 1);
-                const gapFromNext = nextLevel - s.value;
-                const gapFromBenchmark = Math.round((bmk[i] - s.value) * 10) / 10;
+                const nextLevel = $am("nextLevel","min",(5),($am("nextLevel","+",(s.value),(1))));
+                const gapFromNext = $am("gapFromNext","-",(nextLevel),(s.value));
+                const gapFromBenchmark = $am("gapFromBenchmark","/",($am("gapFromBenchmark","round",($am("gapFromBenchmark","*",($am("gapFromBenchmark","-",(bmk[i]),(s.value))),(10))))),(10));
                 return {
                     capability: s.label, current: s.value, benchmark: bmk[i],
                     gapFromBenchmark, nextLevel,
                     nextStageName: this.stageNames[nextLevel],
-                    priority: gapFromBenchmark > 0 ? 'INVEST' : 'MAINTAIN'
+                    priority: $am("priority",">",(gapFromBenchmark),(0)) ? 'INVEST' : 'MAINTAIN'
                 };
-            }).sort((a, b) => b.gapFromBenchmark - a.gapFromBenchmark);
+            }).sort((a, b) => $am("investmentPriority","-",(b.gapFromBenchmark),(a.gapFromBenchmark)));
 
             // Next-level roadmap per capability
-            const roadmap = scores.filter(s => s.value < 5).map(s => ({
+            const roadmap = scores.filter(s => $am("roadmap","<",(s.value),(5))).map(s => ({
                 capability: s.label, current: s.value,
                 currentStage: this.stageNames[s.value],
-                target: s.value + 1,
-                targetStage: this.stageNames[Math.min(5, s.value + 1)]
+                target: $am("target","+",(s.value),(1)),
+                targetStage: this.stageNames[$am("targetStage","min",(5),($am("targetStage","+",(s.value),(1))))]
             }));
 
             const radarLabels = scores.map(s => s.label);
@@ -8583,12 +8621,12 @@ window.AmrScenarioModels.register("maturity", ({window,document,Alpine,setTimeou
             const radarBenchmarks = bmk;
 
             this.result = {
-                scores, values, avgMaturity: Math.round(avg * 10) / 10,
+                scores, values, avgMaturity: $am("avgMaturity","/",($am("avgMaturity","round",($am("avgMaturity","*",(avg),(10))))),(10)),
                 effectiveLevel, maturityStage, stageColor: this.stageColors[effectiveLevel] || 'text-gray-400',
                 stageDesc: this.stageDescs[effectiveLevel] || '',
-                balanceScore, stdDev: Math.round(stdDev * 100) / 100,
-                weakestLink: scores.reduce((a, b) => a.value <= b.value ? a : b),
-                strongestLink: scores.reduce((a, b) => a.value >= b.value ? a : b),
+                balanceScore, stdDev: $am("stdDev","/",($am("stdDev","round",($am("stdDev","*",(stdDev),(100))))),(100)),
+                weakestLink: scores.reduce((a, b) => $am("weakestLink","<=",(a.value),(b.value)) ? a : b),
+                strongestLink: scores.reduce((a, b) => $am("strongestLink",">=",(a.value),(b.value)) ? a : b),
                 investmentPriority, roadmap,
                 radarLabels, radarValues, radarBenchmarks
             };
@@ -8613,7 +8651,7 @@ window.AmrScenarioModels.register("maturity", ({window,document,Alpine,setTimeou
             if (!this.result) return '';
             const r = this.result;
             const capDetail = r.scores.map((s, i) =>
-                `- ${s.label}: Level ${s.value} (${this.stageNames[s.value]}) | Benchmark: ${r.radarBenchmarks[i]} | Gap: ${Math.round((r.radarBenchmarks[i] - s.value) * 10) / 10}`
+                `- ${s.label}: Level ${s.value} (${this.stageNames[s.value]}) | Benchmark: ${r.radarBenchmarks[i]} | Gap: ${$am("capDetail","/",($am("capDetail","round",($am("capDetail","*",($am("capDetail","-",(r.radarBenchmarks[i]),(s.value))),(10))))),(10))}`
             ).join('\n');
             const topInvest = r.investmentPriority.filter(p => p.priority === 'INVEST').slice(0, 3).map(p =>
                 `- ${p.capability}: gap of ${p.gapFromBenchmark} from benchmark, advance to ${p.nextStageName}`
@@ -8653,7 +8691,7 @@ TONE: Strategic, framework-literate, oriented toward enterprise transformation i
 
 ;
 /* ===== js/components/radar/agile-readiness.js ===== */
-window.AmrScenarioModels.register("readiness", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("readiness", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('agileReadinessComponent', () => ({
         // Tool A — The Agile Data Readiness Assessment (book lines 6395-6558)
         // Pierces "Transformation Theater" with 15 weighted Qs across 3 parts:
@@ -8781,17 +8819,17 @@ window.AmrScenarioModels.register("readiness", ({window,document,Alpine,setTimeo
         },
 
         get answeredCount() {
-            return Object.values(this.answers).filter(v => v !== null).length;
+            return $am("answeredCount","count",(Object.values(this.answers).filter(v => $am("answeredCount","!==",(v),(null))).length));
         },
 
         get allAnswered() {
-            return this.answeredCount === this.questions.length;
+            return $am("allAnswered","===",(this.answeredCount),(this.questions.length));
         },
 
         // Subtotal for each Part = sum of the 5 raw scores in that part (max 25).
         partSubtotal(part) {
-            return this.questions.filter(q => q.part === part)
-                .reduce((sum, q) => sum + (this.answers[q.id] || 0), 0);
+            return this.questions.filter(q => $am("partSubtotal","===",(q.part),(part)))
+                .reduce((sum, q) => $am("partSubtotal","+",(sum),(this.answers[q.id] || 0)), 0);
         },
 
         resetAnswers() {
@@ -8821,34 +8859,34 @@ window.AmrScenarioModels.register("readiness", ({window,document,Alpine,setTimeo
             const subC = this.partSubtotal(3); // 5..25
 
             // Step 1 — weighted category scores (each lands on 0..30 / 0..30 / 0..40)
-            const dataScore     = (subA / 25) * 30;
-            const deliveryRaw   = (subB / 25) * 30;
-            const cultureScore  = (subC / 25) * 40;
+            const dataScore     = $am("dataScore","*",($am("dataScore","/",(subA),(25))),(30));
+            const deliveryRaw   = $am("deliveryRaw","*",($am("deliveryRaw","/",(subB),(25))),(30));
+            const cultureScore  = $am("cultureScore","*",($am("cultureScore","/",(subC),(25))),(40));
 
             // Step 2 — Manual Drag: Q9 = 1 → multiply Delivery by 0.8
-            const dragApplied   = this.answers.q9 === 1;
-            const deliveryScore = dragApplied ? deliveryRaw * 0.8 : deliveryRaw;
+            const dragApplied   = $am("dragApplied","===",(this.answers.q9),(1));
+            const deliveryScore = dragApplied ? $am("deliveryScore","*",(deliveryRaw),(0.8)) : deliveryRaw;
 
             // Step 3 — preliminary total
-            const preliminary = dataScore + deliveryScore + cultureScore;
+            const preliminary = $am("preliminary","+",($am("preliminary","+",(dataScore),(deliveryScore))),(cultureScore));
 
             // Step 4 — Safety Veto: Q12 in {1,2} → cap at 40
-            const vetoApplied = this.answers.q12 === 1 || this.answers.q12 === 2;
-            const finalScore  = Math.round(vetoApplied ? Math.min(40, preliminary) : preliminary);
+            const vetoApplied = $am("vetoApplied","===",(this.answers.q12),(1)) || $am("vetoApplied","===",(this.answers.q12),(2));
+            const finalScore  = $am("finalScore","round",(vetoApplied ? $am("finalScore","min",(40),(preliminary)) : preliminary));
 
             // Verdict bands per book:
             //   0-40   Toxic Zone (Data Swamp)        → Ch.3 Culture + Ch.5 Governance
             //   41-70  Bureaucratic Fortress           → Ch.6 Project to Product + Ch.8 Leadership
             //   71-100 Agile Bank (Market Leader)      → Ch.10 Future Bank
             let verdict, verdictColor, verdictBg, verdictTitle, verdictDesc, nextChapter;
-            if (finalScore <= 40) {
+            if ($am("finalScore","<=",(finalScore),(40))) {
                 verdictTitle = 'The Toxic Zone (Data Swamp)';
                 verdictDesc  = 'You are a traditional bank wrapped in digital clothing. Your "Agile" is likely just "Waterfall with Stand-ups." You are highly vulnerable to disruption because your cost of change is too high and your culture prevents the truth from moving up the chain.';
                 nextChapter  = 'Stop buying AI tools. Focus on Chapter 3 (Culture) and Chapter 5 (Governance). You must fix the safety issue before you write another line of code.';
                 verdict = 'TOXIC';
                 verdictColor = 'text-red-400';
                 verdictBg = 'bg-red-500/15 border-red-500/40';
-            } else if (finalScore <= 70) {
+            } else if ($am("finalScore","<=",(finalScore),(70))) {
                 verdictTitle = 'The Bureaucratic Fortress (Transitioning)';
                 verdictDesc  = 'You have successful pilots (Lighthouses), but the "Clay Layer" of middle management is fighting back. You have the tools, but not the flow. You are stuck in the "Two-Speed Bank" trap.';
                 nextChapter  = 'Focus on Chapter 6 (Project to Product) and Chapter 8 (Leadership). You need to break the political gridlock and move from "doing projects" to "funding value streams."';
@@ -8867,26 +8905,26 @@ window.AmrScenarioModels.register("readiness", ({window,document,Alpine,setTimeo
             // Lowest-scoring questions → focused remediation list.
             const focus = [...this.questions]
                 .map(q => ({ code: q.code, part: q.part, score: this.answers[q.id], text: q.text }))
-                .filter(q => q.score <= 2)
-                .sort((a, b) => a.score - b.score)
+                .filter(q => $am("focus","<=",(q.score),(2)))
+                .sort((a, b) => $am("focus","-",(a.score),(b.score)))
                 .slice(0, 5);
 
             this.result = {
                 subA, subB, subC,
-                dataScore: Math.round(dataScore * 10) / 10,
-                deliveryRaw: Math.round(deliveryRaw * 10) / 10,
-                deliveryScore: Math.round(deliveryScore * 10) / 10,
-                cultureScore: Math.round(cultureScore * 10) / 10,
-                preliminary: Math.round(preliminary * 10) / 10,
+                dataScore: $am("dataScore","/",($am("dataScore","round",($am("dataScore","*",(dataScore),(10))))),(10)),
+                deliveryRaw: $am("deliveryRaw","/",($am("deliveryRaw","round",($am("deliveryRaw","*",(deliveryRaw),(10))))),(10)),
+                deliveryScore: $am("deliveryScore","/",($am("deliveryScore","round",($am("deliveryScore","*",(deliveryScore),(10))))),(10)),
+                cultureScore: $am("cultureScore","/",($am("cultureScore","round",($am("cultureScore","*",(cultureScore),(10))))),(10)),
+                preliminary: $am("preliminary","/",($am("preliminary","round",($am("preliminary","*",(preliminary),(10))))),(10)),
                 finalScore,
                 dragApplied, vetoApplied,
                 verdict, verdictTitle, verdictDesc, verdictColor, verdictBg, nextChapter,
                 focus,
                 radarLabels: ['Data', 'Delivery', 'Culture'],
                 radarValues: [
-                    Math.round((subA / 25) * 5),
-                    Math.round((subB / 25) * 5),
-                    Math.round((subC / 25) * 5)
+                    $am("radarValues","round",($am("radarValues","*",($am("radarValues","/",(subA),(25))),(5)))),
+                    $am("radarValues","round",($am("radarValues","*",($am("radarValues","/",(subB),(25))),(5)))),
+                    $am("radarValues","round",($am("radarValues","*",($am("radarValues","/",(subC),(25))),(5))))
                 ],
                 radarBenchmark: [4, 4, 4]
             };
@@ -8954,7 +8992,7 @@ TONE: Honest, specific, executive-ready. End with: "If we ignore this score for 
 
 ;
 /* ===== js/components/forge/lighthouse-gate.js ===== */
-window.AmrScenarioModels.register("goldilocks", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("goldilocks", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('lighthouseGateComponent', () => ({
         // Tool C — The Lighthouse Selection Checklist (book lines 6617-6677)
         // 10-point Goldilocks-Zone filter in 3 parts:
@@ -9030,11 +9068,11 @@ window.AmrScenarioModels.register("goldilocks", ({window,document,Alpine,setTime
         },
 
         get checkedCount() {
-            return Object.values(this.checks).filter(Boolean).length;
+            return $am("checkedCount","count",(Object.values(this.checks).filter(Boolean).length));
         },
 
         partCount(part) {
-            return this.questionsForPart(part).filter(q => this.checks[q.id]).length;
+            return $am("partCount","count",(this.questionsForPart(part).filter(q => this.checks[q.id]).length));
         },
 
         partTotal(part) {
@@ -9063,26 +9101,26 @@ window.AmrScenarioModels.register("goldilocks", ({window,document,Alpine,setTime
 
             // Verdict per book lines 6672-6677.
             let verdict, verdictColor, verdictBg, verdictTitle, verdictDesc, action;
-            if (score === 10) {
+            if ($am("runMath","===",(score),(10))) {
                 verdict = 'GREEN LIGHT';
                 verdictColor = 'text-green-400';
                 verdictBg = 'bg-green-500/15 border-green-500/40';
                 verdictTitle = 'GREEN LIGHT — Launch immediately.';
                 verdictDesc = 'All 10 Goldilocks checks pass. This candidate sits in the Goldilocks Zone — small enough to ship, big enough to matter, decoupled enough to deliver, and protected enough to survive.';
                 action = 'Move directly to charter (Tool: Charter Builder) and bubble setup (Tool: Bubble Kit). Target Demo Day at week 12.';
-            } else if (score >= 8) {
+            } else if ($am("runMath",">=",(score),(8))) {
                 verdict = 'AMBER LIGHT';
                 verdictColor = 'text-amber-400';
                 verdictBg = 'bg-amber-500/15 border-amber-500/40';
                 verdictTitle = 'AMBER LIGHT — Proceed only if missing checks resolve in Week 1.';
-                verdictDesc = `${10 - score} check(s) failed. The candidate is close to ready, but the gaps must close in the first sprint or the project becomes a Red Light retroactively.`;
+                verdictDesc = `${$am("verdictDesc","-",(10),(score))} check(s) failed. The candidate is close to ready, but the gaps must close in the first sprint or the project becomes a Red Light retroactively.`;
                 action = 'Assign owner + due-date to each failed check. Hold a Week-1 gate review. If unresolved, descope or pick a different candidate.';
             } else {
                 verdict = 'RED LIGHT';
                 verdictColor = 'text-red-400';
                 verdictBg = 'bg-red-500/15 border-red-500/40';
                 verdictTitle = 'RED LIGHT — This is a trap. The project will fail or be delayed.';
-                verdictDesc = `${10 - score} check(s) failed. Pick a smaller or more independent scope. The book is explicit: "If you cannot check all 10 boxes, choose a different project."`;
+                verdictDesc = `${$am("verdictDesc","-",(10),(score))} check(s) failed. Pick a smaller or more independent scope. The book is explicit: "If you cannot check all 10 boxes, choose a different project."`;
                 action = 'Do not launch. Either (a) redefine scope to pass 10/10, or (b) shelve and pick a different candidate. Common rescue: split into 2 smaller candidates.';
             }
 
@@ -9092,7 +9130,7 @@ window.AmrScenarioModels.register("goldilocks", ({window,document,Alpine,setTime
                 title: this.partTitle[p],
                 pass: this.partCount(p),
                 total: this.partTotal(p),
-                pct: Math.round((this.partCount(p) / this.partTotal(p)) * 100)
+                pct: $am("pct","round",($am("pct","*",($am("pct","/",(this.partCount(p)),(this.partTotal(p)))),(100))))
             }));
 
             // Goldilocks Zone 2×2 placement (book Ch.7 Table 7.1).
@@ -9103,23 +9141,23 @@ window.AmrScenarioModels.register("goldilocks", ({window,document,Alpine,setTime
             //   Low matter / High build = INTERNAL TOOL (works but doesn't generate political capital)
             //   High matter / Low build = TOO DANGEROUS (Core Banking — complexity crushes the new team)
             //   High matter / High build = GOLDILOCKS (the sweet spot)
-            const valuePct       = (this.partCount(1) / this.partTotal(1)) * 100;
-            const buildPct       = ((this.partCount(2) + this.partCount(3)) / (this.partTotal(2) + this.partTotal(3))) * 100;
+            const valuePct       = $am("valuePct","*",($am("valuePct","/",(this.partCount(1)),(this.partTotal(1)))),(100));
+            const buildPct       = $am("buildPct","*",($am("buildPct","/",($am("buildPct","+",(this.partCount(2)),(this.partCount(3)))),($am("buildPct","+",(this.partTotal(2)),(this.partTotal(3)))))),(100));
             let zoneLabel, zoneColor, zoneIcon, zoneDesc;
-            if (valuePct >= 67 && buildPct >= 67) {
+            if ($am("valuePct",">=",(valuePct),(67)) && $am("buildPct",">=",(buildPct),(67))) {
                 zoneLabel = 'GOLDILOCKS';     zoneColor = 'text-green-400';  zoneIcon = 'fa-bullseye';
                 zoneDesc  = 'Customer-facing, high-pain, decoupled, protectable. Ship it.';
-            } else if (valuePct >= 67 && buildPct < 67) {
+            } else if ($am("valuePct",">=",(valuePct),(67)) && $am("buildPct","<",(buildPct),(67))) {
                 zoneLabel = 'TOO DANGEROUS';  zoneColor = 'text-red-400';    zoneIcon = 'fa-fire';
                 zoneDesc  = 'Matters to customers, but you cannot build / protect it cleanly. Complexity will crush the new team. Pick a smaller adjacent scope.';
-            } else if (valuePct < 67 && buildPct >= 67) {
+            } else if ($am("valuePct","<",(valuePct),(67)) && $am("buildPct",">=",(buildPct),(67))) {
                 zoneLabel = 'TOO SAFE';       zoneColor = 'text-amber-400';  zoneIcon = 'fa-shield';
                 zoneDesc  = 'You can build it easily, but the Board won\'t care. "Internal HR Portal" outcome — succeeds without generating political capital to scale.';
             } else {
                 zoneLabel = 'TOO SMALL';      zoneColor = 'text-slate-400';  zoneIcon = 'fa-magnifying-glass-minus';
                 zoneDesc  = 'Neither matters enough nor is buildable enough. The book\'s "Lunch Menu App" trap. Pick a different candidate.';
             }
-            const goldilocks = { zoneLabel, zoneColor, zoneIcon, zoneDesc, valuePct: Math.round(valuePct), buildPct: Math.round(buildPct) };
+            const goldilocks = { zoneLabel, zoneColor, zoneIcon, zoneDesc, valuePct: $am("valuePct","round",(valuePct)), buildPct: $am("buildPct","round",(buildPct)) };
 
             this.result = {
                 candidate: this.candidate || '(unnamed candidate)',
@@ -9180,7 +9218,7 @@ TONE: Honest, specific, unsentimental. End with: "If we launch with these gaps u
 
 ;
 /* ===== js/components/radar/cultural-debt-audit.js ===== */
-window.AmrScenarioModels.register("cultural-debt", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("cultural-debt", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('culturalDebtAuditComponent', () => ({
         // Cultural Debt Audit (book lines 1674-1720, Ch.3)
         // 5 questions, 1/3/5 scoring (1 = perfectly true / High Debt, 5 = not true at all / Agile Culture).
@@ -9234,8 +9272,8 @@ window.AmrScenarioModels.register("cultural-debt", ({window,document,Alpine,setT
             try { this.history = window.StorageHelpers ? window.StorageHelpers.load('cultural-debt') : []; } catch (_) {}
         },
 
-        get answeredCount() { return Object.values(this.answers).filter(v => v !== null).length; },
-        get allAnswered()   { return this.answeredCount === this.questions.length; },
+        get answeredCount() { return $am("answeredCount","count",(Object.values(this.answers).filter(v => $am("answeredCount","!==",(v),(null))).length)); },
+        get allAnswered()   { return $am("allAnswered","===",(this.answeredCount),(this.questions.length)); },
 
         resetAnswers() {
             Object.keys(this.answers).forEach(k => { this.answers[k] = null; });
@@ -9259,11 +9297,11 @@ window.AmrScenarioModels.register("cultural-debt", ({window,document,Alpine,setT
         },
 
         runMath() {
-            const total = this.questions.reduce((sum, q) => sum + (this.answers[q.id] || 0), 0);
+            const total = this.questions.reduce((sum, q) => $am("sum","+",(sum),(this.answers[q.id] || 0)), 0);
 
             // Verdict bands per book lines 1710-1717.
             let verdict, verdictColor, verdictBg, verdictTitle, verdictDesc, action, refChapter;
-            if (total <= 15) {
+            if ($am("runMath","<=",(total),(15))) {
                 verdict = 'TOXIC DEBT';
                 verdictTitle = 'Toxic Debt — Culture is the bottleneck.';
                 verdictDesc  = 'No amount of technology will save you. You will burn out your best talent within 18 months.';
@@ -9271,7 +9309,7 @@ window.AmrScenarioModels.register("cultural-debt", ({window,document,Alpine,setT
                 refChapter   = 'Chapter 4';
                 verdictColor = 'text-red-400';
                 verdictBg    = 'bg-red-500/15 border-red-500/40';
-            } else if (total <= 20) {
+            } else if ($am("runMath","<=",(total),(20))) {
                 verdict = 'TRANSITIONING';
                 verdictTitle = 'Transitioning — pockets of agility, but the Clay Layer is fighting back.';
                 verdictDesc  = 'You have islands of safety and data-driven decision making, but middle management is incentivised to protect the old way.';
@@ -9293,14 +9331,14 @@ window.AmrScenarioModels.register("cultural-debt", ({window,document,Alpine,setT
             const breakdown = this.questions.map(q => ({
                 code: q.code,
                 score: this.answers[q.id],
-                color: this.answers[q.id] === 1 ? 'text-red-400' : (this.answers[q.id] === 3 ? 'text-amber-400' : 'text-green-400'),
-                bg:    this.answers[q.id] === 1 ? 'bg-red-500/10'  : (this.answers[q.id] === 3 ? 'bg-amber-500/10'  : 'bg-green-500/10')
+                color: $am("color","===",(this.answers[q.id]),(1)) ? 'text-red-400' : ($am("color","===",(this.answers[q.id]),(3)) ? 'text-amber-400' : 'text-green-400'),
+                bg:    $am("breakdown","===",(this.answers[q.id]),(1)) ? 'bg-red-500/10'  : ($am("breakdown","===",(this.answers[q.id]),(3)) ? 'bg-amber-500/10'  : 'bg-green-500/10')
             }));
 
             // Worst-scoring dimensions for the focus list.
             const focus = this.questions
                 .map(q => ({ code: q.code, score: this.answers[q.id], text: q.text }))
-                .filter(q => q.score === 1)
+                .filter(q => $am("focus","===",(q.score),(1)))
                 .map(q => q.code);
 
             this.result = {
@@ -9353,7 +9391,7 @@ TONE: Honest, specific, executive-ready. No platitudes. End with: "If we don't f
 
 ;
 /* ===== js/components/radar/bilingual-compass.js ===== */
-window.AmrScenarioModels.register("bilingual-compass", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("bilingual-compass", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('bilingualCompassComponent', () => ({
         // The Bilingual Executive's Compass (book lines 4525-4583, Ch.8)
         //   N = Value Creation        (revenue, customer experience, growth)
@@ -9395,20 +9433,20 @@ window.AmrScenarioModels.register("bilingual-compass", ({window,document,Alpine,
         },
 
         get totalAllocation() {
-            return Object.values(this.time).reduce((s, v) => s + (parseInt(v) || 0), 0);
+            return Object.values(this.time).reduce((s, v) => $am("totalAllocation","+",(s),(parseInt(v) || 0)), 0);
         },
-        get isValidTotal() { return this.totalAllocation === 100; },
+        get isValidTotal() { return $am("isValidTotal","===",(this.totalAllocation),(100)); },
 
         normalize() {
             // Re-balance to 100 by scaling proportionally.
             const total = this.totalAllocation || 1;
             ['value', 'ops', 'innovation', 'risk'].forEach(k => {
-                this.time[k] = Math.round((this.time[k] / total) * 100);
+                this.time[k] = $am("normalize","round",($am("normalize","*",($am("normalize","/",(this.time[k]),(total))),(100))));
             });
             // fix off-by-one rounding by adjusting the largest bucket
-            const adj = 100 - this.totalAllocation;
-            if (adj !== 0) {
-                const biggest = ['value', 'ops', 'innovation', 'risk'].reduce((a, b) => this.time[a] >= this.time[b] ? a : b);
+            const adj = $am("adj","-",(100),(this.totalAllocation));
+            if ($am("normalize","!==",(adj),(0))) {
+                const biggest = ['value', 'ops', 'innovation', 'risk'].reduce((a, b) => $am("biggest",">=",(this.time[a]),(this.time[b])) ? a : b);
                 this.time[biggest] += adj;
             }
         },
@@ -9431,36 +9469,36 @@ window.AmrScenarioModels.register("bilingual-compass", ({window,document,Alpine,
 
         runMath() {
             const t = { ...this.time };
-            const sw = t.ops + t.risk;          // South + West (Traditional Banker trap)
-            const ne = t.value + t.innovation;  // North + East (Reckless Fintech trap)
+            const sw = $am("ops","+",(t.ops),(t.risk));          // South + West (Traditional Banker trap)
+            const ne = $am("value","+",(t.value),(t.innovation));  // North + East (Reckless Fintech trap)
 
             // Needle deviation = how far the time split is from balanced 25/25/25/25
             const balanced = 25;
-            const stdDev = Math.sqrt(['value', 'ops', 'innovation', 'risk']
-                .reduce((sum, k) => sum + Math.pow(t[k] - balanced, 2), 0) / 4);
+            const stdDev = $am("stdDev","sqrt",($am("stdDev","/",(['value', 'ops', 'innovation', 'risk']
+                .reduce((sum, k) => $am("stdDev","+",(sum),($am("stdDev","pow",($am("stdDev","-",(t[k]),(balanced))),(2)))), 0)),(4))));
             // Needle score: 100 = perfectly balanced, 0 = completely lopsided.
-            const needleScore = Math.max(0, Math.round(100 - stdDev * 2));
+            const needleScore = $am("needleScore","max",(0),($am("needleScore","round",($am("needleScore","-",(100),($am("needleScore","*",(stdDev),(2))))))));
 
             // Trap detection. Book: "stuck in one quadrant for a whole month, drifting off course."
             const stuckThreshold = 60; // SW or NE combined > 60% triggers the named trap
             let trap = null, trapColor = 'text-green-400', trapBg = 'bg-green-500/15 border-green-500/40';
             let trapTitle, trapDesc, prescription;
 
-            if (sw >= stuckThreshold) {
+            if ($am("stuckThreshold",">=",(sw),(stuckThreshold))) {
                 trap = 'TRAP_SW';
                 trapTitle = 'Trap of the Traditional Banker (Stuck South-West)';
                 trapDesc  = `${sw}% of your time is on Operational Excellence + Risk Intelligence. You are safe but stagnant. The Fintech Tsunami is eating your margins while you cut costs and write policies.`;
                 prescription = 'Force a Needle swing East-North for the next 2 weeks. Sit in on a customer-acquisition standup. Approve a high-risk pilot. Do a Gemba walk to the digital squad.';
                 trapColor = 'text-amber-400';
                 trapBg = 'bg-amber-500/15 border-amber-500/40';
-            } else if (ne >= stuckThreshold) {
+            } else if ($am("stuckThreshold",">=",(ne),(stuckThreshold))) {
                 trap = 'TRAP_NE';
                 trapTitle = 'Trap of the Reckless Fintech (Stuck North-East)';
                 trapDesc  = `${ne}% of your time is on Value Creation + Innovation Velocity. You are fast and growing, but the controls are absent. You will grow then crash (Revolut/B4 trajectory).`;
                 prescription = 'Force a Needle swing South-West for the next 2 weeks. Sit with the CRO. Audit the data lineage. Stress-test one critical risk model. Build a guardrail before the next launch.';
                 trapColor = 'text-amber-400';
                 trapBg = 'bg-amber-500/15 border-amber-500/40';
-            } else if (needleScore >= 70) {
+            } else if ($am("needleScore",">=",(needleScore),(70))) {
                 trapTitle = 'The Needle — Bilingual Ideal';
                 trapDesc  = `Your time split is well-balanced (${needleScore}/100 needle score). You are oscillating across all four cardinals. This is the Anne Boden / Starling-Bank pattern.`;
                 prescription = 'Maintain weekly self-audit. The trap to watch: drifting South-West as the bank scales (the gravity of every legacy institution).';
@@ -9475,14 +9513,14 @@ window.AmrScenarioModels.register("bilingual-compass", ({window,document,Alpine,
             }
 
             // Identify the most-neglected cardinal for a specific First-Move recommendation.
-            const neglectedKey = ['value', 'ops', 'innovation', 'risk'].reduce((a, b) => t[a] <= t[b] ? a : b);
-            const neglected = this.directions.find(d => d.id === neglectedKey);
+            const neglectedKey = ['value', 'ops', 'innovation', 'risk'].reduce((a, b) => $am("neglectedKey","<=",(t[a]),(t[b])) ? a : b);
+            const neglected = this.directions.find(d => $am("neglected","===",(d.id),(neglectedKey)));
 
             const radarLabels = this.directions.map(d => `${d.compass} · ${d.label}`);
             const radarValues = this.directions.map(d => t[d.id]);
 
             this.result = {
-                time: t, sw, ne, needleScore, stdDev: Math.round(stdDev * 10) / 10,
+                time: t, sw, ne, needleScore, stdDev: $am("stdDev","/",($am("stdDev","round",($am("stdDev","*",(stdDev),(10))))),(10)),
                 trap, trapTitle, trapDesc, prescription, trapColor, trapBg,
                 neglected, radarLabels, radarValues
             };
@@ -9538,7 +9576,7 @@ TONE: Mentor-style, behavioural, no platitudes. End with: "If you do not move th
 
 ;
 /* ===== js/components/radar/agile-talent-radar.js ===== */
-window.AmrScenarioModels.register("talent-radar", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("talent-radar", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('agileTalentRadarComponent', () => ({
         // Agile Talent Radar (book lines 4585-4602, Ch.8)
         // 5-axis spider chart with the canonical axes:
@@ -9599,17 +9637,17 @@ window.AmrScenarioModels.register("talent-radar", ({window,document,Alpine,setTi
 
             const values = this.axes.map(a => parseInt(s[a.id]) || 0);
             const targetVals = this.axes.map(a => target[a.id]);
-            const avg = values.reduce((x, y) => x + y, 0) / values.length;
-            const max = Math.max(...values);
-            const min = Math.min(...values);
-            const stdDev = Math.sqrt(values.reduce((sum, v) => sum + Math.pow(v - avg, 2), 0) / values.length);
+            const avg = $am("avg","/",(values.reduce((x, y) => $am("avg","+",(x),(y)), 0)),(values.length));
+            const max = $am("max","reading",(Math.max(...values)));
+            const min = $am("min","reading",(Math.min(...values)));
+            const stdDev = $am("stdDev","sqrt",($am("stdDev","/",(values.reduce((sum, v) => $am("stdDev","+",(sum),($am("stdDev","pow",($am("stdDev","-",(v),(avg))),(2)))), 0)),(values.length))));
 
             // Spike score: 100 = single-spike profile (high stddev), 0 = flat 3/5 generalist.
-            const spikeScore = Math.min(100, Math.round(stdDev * 50));
+            const spikeScore = $am("spikeScore","min",(100),($am("spikeScore","round",($am("spikeScore","*",(stdDev),(50))))));
 
             // Identify spikes (>=4) and gaps (<=2).
-            const spikes = this.axes.filter(a => s[a.id] >= 4).map(a => a.label);
-            const gaps   = this.axes.filter(a => s[a.id] <= 2).map(a => a.label);
+            const spikes = this.axes.filter(a => $am("spikes",">=",(s[a.id]),(4))).map(a => a.label);
+            const gaps   = this.axes.filter(a => $am("gaps","<=",(s[a.id]),(2))).map(a => a.label);
 
             // Match to role target: how well does this candidate fill the role's expected shape?
             // Per axis: deficit = max(0, target - actual). Sum deficits → role-fit penalty.
@@ -9617,34 +9655,34 @@ window.AmrScenarioModels.register("talent-radar", ({window,document,Alpine,setTi
                 axis: a.label,
                 actual: s[a.id],
                 target: target[a.id],
-                gap: Math.max(0, target[a.id] - s[a.id])
+                gap: $am("gap","max",(0),($am("gap","-",(target[a.id]),(s[a.id]))))
             }));
-            const totalDeficit = deficits.reduce((sum, d) => sum + d.gap, 0);
-            const roleFit = Math.max(0, Math.round(100 - totalDeficit * 12));
+            const totalDeficit = deficits.reduce((sum, d) => $am("totalDeficit","+",(sum),(d.gap)), 0);
+            const roleFit = $am("roleFit","max",(0),($am("roleFit","round",($am("roleFit","-",(100),($am("roleFit","*",(totalDeficit),(12))))))));
 
             // Verdict
             let verdict, verdictColor, verdictBg, verdictTitle, verdictDesc, action;
-            if (spikeScore < 25) {
+            if ($am("spikeScore","<",(spikeScore),(25))) {
                 verdict = 'MEDIOCRE GENERALIST';
                 verdictColor = 'text-red-400';
                 verdictBg = 'bg-red-500/15 border-red-500/40';
                 verdictTitle = '"Mediocre Generalist" — anti-pattern.';
                 verdictDesc  = `Flat 3/5 across all axes (spike score ${spikeScore}/100). The book is explicit: "We do NOT look for someone who is a 3/5 on everything."`;
                 action       = 'Reject. Either re-interview to find a hidden spike, or pass entirely. A flat profile clogs the squad without adding edge.';
-            } else if (roleFit >= 75) {
+            } else if ($am("roleFit",">=",(roleFit),(75))) {
                 verdict = 'STRONG SPIKY MATCH';
                 verdictColor = 'text-green-400';
                 verdictBg = 'bg-green-500/15 border-green-500/40';
                 verdictTitle = `Strong Spiky Match for ${this.candidate.role}.`;
                 verdictDesc  = `Spike score ${spikeScore}/100 with role fit ${roleFit}/100. Spikes on ${spikes.join(', ') || '(none)'}. Gaps on ${gaps.join(', ') || '(none)'}. The gaps must be backfilled by squad-mates.`;
                 action       = `Hire. Pair them deliberately with a squad-mate strong in ${gaps[0] || 'their weakest axis'}. Confirm via reference check — spiky profiles are easy to fake on a CV.`;
-            } else if (roleFit >= 50) {
+            } else if ($am("roleFit",">=",(roleFit),(50))) {
                 verdict = 'WORKABLE BUT BACKFILL NEEDED';
                 verdictColor = 'text-amber-400';
                 verdictBg = 'bg-amber-500/15 border-amber-500/40';
                 verdictTitle = `Workable Spiky Profile for ${this.candidate.role} — but backfill required.`;
                 verdictDesc  = `Spike score ${spikeScore}/100 with role fit only ${roleFit}/100. Spikes on ${spikes.join(', ') || '(none)'}. Gaps on ${gaps.join(', ') || '(none)'}.`;
-                action       = `Hire only if the squad already has compensating strength in ${deficits.sort((a,b)=>b.gap-a.gap)[0]?.axis}. Otherwise pass.`;
+                action       = `Hire only if the squad already has compensating strength in ${deficits.sort((a,b)=>$am("action","-",(b.gap),(a.gap)))[0]?.axis}. Otherwise pass.`;
             } else {
                 verdict = 'WRONG SHAPE FOR ROLE';
                 verdictColor = 'text-red-400';
@@ -9655,7 +9693,7 @@ window.AmrScenarioModels.register("talent-radar", ({window,document,Alpine,setTi
             }
 
             this.result = {
-                values, targetVals, avg: Math.round(avg * 10) / 10, max, min,
+                values, targetVals, avg: $am("avg","/",($am("avg","round",($am("avg","*",(avg),(10))))),(10)), max, min,
                 spikeScore, spikes, gaps,
                 deficits, roleFit,
                 verdict, verdictColor, verdictBg, verdictTitle, verdictDesc, action,
@@ -9720,7 +9758,7 @@ TONE: Hiring-manager direct, no HR-jargon, optimised for hiring decisions made i
 
 ;
 /* ===== js/components/forge/middle-manager-reinvention.js ===== */
-window.AmrScenarioModels.register("mmr", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("mmr", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('middleManagerReinventionComponent', () => ({
         // Middle-Manager Reinvention Wizard (book lines 4861-4942, Ch.8 "Special Dispatch")
         // Three canonical shifts:
@@ -9799,24 +9837,24 @@ window.AmrScenarioModels.register("mmr", ({window,document,Alpine,setTimeout,cle
             // Aggregate New-Way score: each axis 1-5 → total 5-25.
             // We weight DBS-style "rules killed" the same as the three canonical shifts because the book
             // is explicit that incentivising rule-destruction is the load-bearing move.
-            const total = s.timeApproving + s.rulesAuthored + s.blockersRemoved + s.translation + s.redKilled;
+            const total = $am("redKilled","+",($am("translation","+",($am("blockersRemoved","+",($am("timeApproving","+",(s.timeApproving),(s.rulesAuthored))),(s.blockersRemoved))),(s.translation))),(s.redKilled));
 
             // Per-shift readiness based on the relevant snapshot axes.
-            const designerScore        = Math.round(((6 - s.timeApproving) + s.rulesAuthored) / 2 * 20); // 20-100
-            const blockerBusterScore   = s.blockersRemoved * 20;
-            const connectorScore       = s.translation * 20;
-            const dbsRedScore          = s.redKilled * 20;
+            const designerScore        = $am("designerScore","round",($am("designerScore","*",($am("designerScore","/",($am("designerScore","+",($am("designerScore","-",(6),(s.timeApproving))),(s.rulesAuthored))),(2))),(20)))); // 20-100
+            const blockerBusterScore   = $am("blockerBusterScore","*",(s.blockersRemoved),(20));
+            const connectorScore       = $am("connectorScore","*",(s.translation),(20));
+            const dbsRedScore          = $am("dbsRedScore","*",(s.redKilled),(20));
 
             // Verdict bands.
             let verdict, verdictColor, verdictBg, verdictTitle, verdictDesc, action;
-            if (total <= 12) {
+            if ($am("runMath","<=",(total),(12))) {
                 verdict = 'GATEKEEPER';
                 verdictTitle = 'Gatekeeper — high redundancy risk.';
                 verdictDesc  = 'You are running the Old Way playbook. The book is explicit: if you try to protect your job by hoarding information and blocking change, the dam will break.';
                 action       = 'Pick the lowest of the three shifts and commit to its Week-One action this week. Do not try all three at once.';
                 verdictColor = 'text-red-400';
                 verdictBg = 'bg-red-500/15 border-red-500/40';
-            } else if (total <= 18) {
+            } else if ($am("runMath","<=",(total),(18))) {
                 verdict = 'TRANSITIONING';
                 verdictTitle = 'Transitioning — partial reinvention in progress.';
                 verdictDesc  = 'You are doing some of the new-way moves but the old habits still consume most of your week.';
@@ -9838,7 +9876,7 @@ window.AmrScenarioModels.register("mmr", ({window,document,Alpine,setTimeout,cle
                 { shift: this.shifts[1], score: blockerBusterScore },
                 { shift: this.shifts[2], score: connectorScore }
             ];
-            const weakest = shiftScores.reduce((a, b) => a.score <= b.score ? a : b);
+            const weakest = shiftScores.reduce((a, b) => $am("weakest","<=",(a.score),(b.score)) ? a : b);
 
             this.result = {
                 total, verdict, verdictTitle, verdictDesc, action, verdictColor, verdictBg,
@@ -9891,7 +9929,7 @@ TONE: Mentor-style, direct, behavioural. End with: "If you spend Q1 doing the Ol
 
 ;
 /* ===== js/components/forge/storyboard-audit.js ===== */
-window.AmrScenarioModels.register("storyboard", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("storyboard", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('storyboardAuditComponent', () => ({
         // Storyboard Audit (book lines 4998-5030, Ch.8 — Airbnb's "Project Snow White")
         // Brian Chesky hired a Pixar animator (not a data analyst) to storyboard the entire emotional
@@ -9959,21 +9997,21 @@ window.AmrScenarioModels.register("storyboard", ({window,document,Alpine,setTime
         },
 
         removeFrame(id) {
-            this.frames = this.frames.filter(f => f.id !== id);
+            this.frames = this.frames.filter(f => $am("frames","!==",(f.id),(id)));
         },
 
         emotionMeta(value) {
-            return this.emotionScale.find(e => e.value === value) || this.emotionScale[2];
+            return this.emotionScale.find(e => $am("emotionMeta","===",(e.value),(value))) || this.emotionScale[2];
         },
 
         statusMeta(value) {
-            return this.statusScale.find(s => s.value === value) || this.statusScale[3];
+            return this.statusScale.find(s => $am("statusMeta","===",(s.value),(value))) || this.statusScale[3];
         },
 
         // A "broken frame" is one where the dashboard says GREEN but customer emotion is ≤ 2.
         // (The exact pattern Airbnb's Snow White exposed.)
         isBrokenFrame(f) {
-            return f.dashboardStatus === 'green' && f.customerEmotion <= 2;
+            return f.dashboardStatus === 'green' && $am("isBrokenFrame","<=",(f.customerEmotion),(2));
         },
 
         calculate() {
@@ -9988,38 +10026,38 @@ window.AmrScenarioModels.register("storyboard", ({window,document,Alpine,setTime
         },
 
         runAnalysis() {
-            const total = this.frames.length;
-            if (total === 0) {
+            const total = $am("runAnalysis","count",(this.frames.length));
+            if ($am("runAnalysis","===",(total),(0))) {
                 this.result = { error: 'Add at least one frame.' };
                 this.loading = false;
                 return;
             }
 
             const broken = this.frames.filter(f => this.isBrokenFrame(f));
-            const avgEmotion = this.frames.reduce((s, f) => s + (parseInt(f.customerEmotion) || 0), 0) / total;
-            const reportedGreen = this.frames.filter(f => f.dashboardStatus === 'green').length;
-            const reportedRedAmber = this.frames.filter(f => f.dashboardStatus === 'red' || f.dashboardStatus === 'amber').length;
-            const lowEmotion = this.frames.filter(f => f.customerEmotion <= 2).length;
+            const avgEmotion = $am("avgEmotion","/",(this.frames.reduce((s, f) => $am("avgEmotion","+",(s),(parseInt(f.customerEmotion) || 0)), 0)),(total));
+            const reportedGreen = $am("reportedGreen","count",(this.frames.filter(f => f.dashboardStatus === 'green').length));
+            const reportedRedAmber = $am("reportedRedAmber","count",(this.frames.filter(f => f.dashboardStatus === 'red' || f.dashboardStatus === 'amber').length));
+            const lowEmotion = $am("lowEmotion","count",(this.frames.filter(f => $am("lowEmotion","<=",(f.customerEmotion),(2))).length));
 
             // The "Green-Light Lie" gap: % of frames the dashboard says are fine but customer suffers.
-            const lieGap = total > 0 ? Math.round((broken.length / total) * 100) : 0;
+            const lieGap = $am("lieGap",">",(total),(0)) ? $am("lieGap","round",($am("lieGap","*",($am("lieGap","/",(broken.length),(total))),(100)))) : 0;
 
             // Storyboard Authenticity Score: 100 = perfectly aligned dashboard ↔ reality, 0 = fully lying.
-            const authenticity = Math.max(0, 100 - (lieGap * 3));
+            const authenticity = $am("authenticity","max",(0),($am("authenticity","-",(100),($am("authenticity","*",(lieGap),(3))))));
 
             // Worst-frame identification.
-            const worstFrame = this.frames.reduce((a, b) => (a.customerEmotion <= b.customerEmotion ? a : b));
+            const worstFrame = this.frames.reduce((a, b) => ($am("worstFrame","<=",(a.customerEmotion),(b.customerEmotion)) ? a : b));
 
             // Verdict
             let verdict, verdictColor, verdictBg, verdictTitle, verdictDesc, action;
-            if (broken.length === 0 && avgEmotion >= 3.5) {
+            if ($am("runAnalysis","===",(broken.length),(0)) && $am("avgEmotion",">=",(avgEmotion),(3.5))) {
                 verdict = 'AUTHENTIC';
                 verdictTitle = 'Authentic storyboard — dashboard matches reality.';
                 verdictDesc = 'Your reported metrics align with the customer\'s lived experience. Continue running this audit quarterly.';
                 action = 'Make this storyboard a recurring artifact in QBRs. Add a "Pixar review" cadence — refresh frames every 90 days.';
                 verdictColor = 'text-green-400';
                 verdictBg = 'bg-green-500/15 border-green-500/40';
-            } else if (broken.length <= 2) {
+            } else if ($am("runAnalysis","<=",(broken.length),(2))) {
                 verdict = 'PARTIAL LIE';
                 verdictTitle = 'Partial Green-Light Lie — small but real divergence.';
                 verdictDesc = `${broken.length} frame(s) report Green but the customer feels ≤ Frustrated. Even a small lie compounds — Airbnb\'s "lockbox anxiety" was a single broken frame that capped growth.`;
@@ -10036,7 +10074,7 @@ window.AmrScenarioModels.register("storyboard", ({window,document,Alpine,setTime
             }
 
             this.result = {
-                total, broken, avgEmotion: Math.round(avgEmotion * 10) / 10,
+                total, broken, avgEmotion: $am("avgEmotion","/",($am("avgEmotion","round",($am("avgEmotion","*",(avgEmotion),(10))))),(10)),
                 reportedGreen, reportedRedAmber, lowEmotion, lieGap, authenticity,
                 worstFrame,
                 verdict, verdictTitle, verdictDesc, action, verdictColor, verdictBg
@@ -10107,7 +10145,7 @@ TONE: Story-first, emotional, executive-ready. End with: "If we don't fix this f
 
 ;
 /* ===== js/components/forge/three-r-planner.js ===== */
-window.AmrScenarioModels.register("three-r", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("three-r", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('threeRPlannerComponent', () => ({
         // The 3 R's Workforce Transition Planner (book lines 6155-6168, Ch.10)
         //   1. RETRAIN  — Best Operations staff (high empathy + institutional knowledge) → Customer Success Managers
@@ -10167,11 +10205,11 @@ window.AmrScenarioModels.register("three-r", ({window,document,Alpine,setTimeout
         },
 
         removeRole(id) {
-            this.roles = this.roles.filter(r => r.id !== id);
+            this.roles = this.roles.filter(r => $am("roles","!==",(r.id),(id)));
         },
 
         applyArchetype(role) {
-            const a = this.roleArchetypes.find(x => x.name === role.archetype);
+            const a = this.roleArchetypes.find(x => $am("applyArchetype","===",(x.name),(role.archetype)));
             if (!a) return;
             role.empathy = a.empathy;
             role.institutional = a.institutional;
@@ -10190,14 +10228,14 @@ window.AmrScenarioModels.register("three-r", ({window,document,Alpine,setTimeout
             const i  = parseInt(r.institutional) || 0;
             const t  = parseInt(r.technical) || 0;
 
-            if (a < 0.6) {
+            if ($am("classifyRole","<",(a),(0.6))) {
                 return { decision: 'KEEP', color: 'text-slate-400', bg: 'bg-slate-500/10', desc: 'Role survives the AI shift — humans irreplaceable here.', costPerFte: 0 };
             }
             // High automatability — must reroute.
-            if (e >= 4 && i >= 3) {
+            if ($am("classifyRole",">=",(e),(4)) && $am("classifyRole",">=",(i),(3))) {
                 return { decision: 'RETRAIN', color: 'text-blue-400', bg: 'bg-blue-500/10', desc: 'High empathy + institutional knowledge → Customer Success Manager (Nordea pattern).', costPerFte: this.retrainCost };
             }
-            if (t >= 4) {
+            if ($am("classifyRole",">=",(t),(4))) {
                 return { decision: 'REDEPLOY', color: 'text-purple-400', bg: 'bg-purple-500/10', desc: '"Shadow Developer" — already builds the macros. Train as Low-Code Engineer / Data Steward.', costPerFte: this.redeployCost };
             }
             return { decision: 'RELEASE', color: 'text-red-400', bg: 'bg-red-500/10', desc: 'Role ceases to exist. Offer a generous transition program — denying this reality serves no one.', costPerFte: this.releaseCost };
@@ -10215,7 +10253,7 @@ window.AmrScenarioModels.register("three-r", ({window,document,Alpine,setTimeout
         },
 
         runMath() {
-            if (this.roles.length === 0) {
+            if ($am("runMath","===",(this.roles.length),(0))) {
                 this.result = { error: 'Add at least one role.' };
                 this.loading = false;
                 return;
@@ -10233,7 +10271,7 @@ window.AmrScenarioModels.register("three-r", ({window,document,Alpine,setTimeout
                     bg: c.bg,
                     desc: c.desc,
                     costPerFte: c.costPerFte,
-                    totalCost: (parseInt(r.headcount) || 0) * c.costPerFte
+                    totalCost: $am("totalCost","*",(parseInt(r.headcount) || 0),(c.costPerFte))
                 };
             });
 
@@ -10244,25 +10282,25 @@ window.AmrScenarioModels.register("three-r", ({window,document,Alpine,setTimeout
                 costs[b.decision]   += b.totalCost;
             });
 
-            const totalHeadcount = breakdown.reduce((s, b) => s + b.headcount, 0);
-            const totalCost      = Object.values(costs).reduce((s, v) => s + v, 0);
+            const totalHeadcount = breakdown.reduce((s, b) => $am("totalHeadcount","+",(s),(b.headcount)), 0);
+            const totalCost      = Object.values(costs).reduce((s, v) => $am("totalCost","+",(s),(v)), 0);
 
             // Honesty test: if RELEASE = 0 across the whole org, the plan is probably dishonest.
             // Real AI shift will eliminate SOME roles. Pretending otherwise is the "Innovation Theater" of HR.
-            const releasePct = totalHeadcount > 0 ? Math.round((buckets.RELEASE / totalHeadcount) * 100) : 0;
-            const retrainPct = totalHeadcount > 0 ? Math.round((buckets.RETRAIN / totalHeadcount) * 100) : 0;
+            const releasePct = $am("releasePct",">",(totalHeadcount),(0)) ? $am("releasePct","round",($am("releasePct","*",($am("releasePct","/",(buckets.RELEASE),(totalHeadcount))),(100)))) : 0;
+            const retrainPct = $am("retrainPct",">",(totalHeadcount),(0)) ? $am("retrainPct","round",($am("retrainPct","*",($am("retrainPct","/",(buckets.RETRAIN),(totalHeadcount))),(100)))) : 0;
 
             // Verdict based on the balance.
             let verdict, verdictColor, verdictBg, verdictTitle, verdictDesc, action;
-            if (totalHeadcount === 0) {
+            if ($am("totalHeadcount","===",(totalHeadcount),(0))) {
                 verdict = 'EMPTY'; verdictColor = 'text-slate-400'; verdictBg = 'bg-slate-500/10';
                 verdictTitle = 'Add roles to plan'; verdictDesc = ''; action = '';
-            } else if (releasePct === 0 && totalHeadcount > 50) {
+            } else if ($am("releasePct","===",(releasePct),(0)) && $am("totalHeadcount",">",(totalHeadcount),(50))) {
                 verdict = 'DISHONEST PLAN'; verdictColor = 'text-amber-400'; verdictBg = 'bg-amber-500/15 border-amber-500/40';
                 verdictTitle = 'Dishonest plan — no Releases.';
                 verdictDesc = 'For an AI shift of this scale, zero Releases is statistically unlikely. The book is explicit: denying this reality serves no one.';
                 action = 'Audit each role marked Retrain or Redeploy — at least 5-10% of high-automatability roles will not have an upskilling path. Be honest about that now.';
-            } else if (retrainPct >= 60) {
+            } else if ($am("retrainPct",">=",(retrainPct),(60))) {
                 verdict = 'BIONIC PIVOT';
                 verdictColor = 'text-green-400'; verdictBg = 'bg-green-500/15 border-green-500/40';
                 verdictTitle = 'Bionic Pivot — humans moving up the value chain.';
@@ -10295,14 +10333,14 @@ window.AmrScenarioModels.register("three-r", ({window,document,Alpine,setTimeout
         generatePrompt() {
             if (!this.result || this.result.error) return '';
             const r = this.result;
-            const breakdown = r.breakdown.map(b => `- ${b.label} (${b.headcount} FTE, ${Math.round(b.automatability * 100)}% automatability) → ${b.decision} (${(b.totalCost/1000).toFixed(0)}M)`).join('\n');
+            const breakdown = r.breakdown.map(b => `- ${b.label} (${b.headcount} FTE, ${$am("breakdown","round",($am("breakdown","*",(b.automatability),(100))))}% automatability) → ${b.decision} (${$am("breakdown","fixed",($am("breakdown","/",(b.totalCost),(1000))),(0))}M)`).join('\n');
 
             return `ACT AS: A Chief People Officer presenting the bank's 3 R's Workforce Transition plan (book Ch.10) to the executive committee.
 
 ## DATA (3 R's WORKFORCE PLAN)
 - **Total affected headcount**: ${r.totalHeadcount}
 - **Bucket split**: Retrain ${r.buckets.RETRAIN} · Redeploy ${r.buckets.REDEPLOY} · Release ${r.buckets.RELEASE} · Keep ${r.buckets.KEEP}
-- **Total transition cost**: $${(r.totalCost/1000).toFixed(1)}M
+- **Total transition cost**: $${$am("generatePrompt","fixed",($am("generatePrompt","/",(r.totalCost),(1000))),(1))}M
 - **Verdict**: ${r.verdictTitle}
 
 ### Per-role breakdown
@@ -10537,7 +10575,7 @@ TONE: Editorial, ruthless about clarity, honest about strengths. End with: "Here
 
 ;
 /* ===== js/components/forge/mystery-shop.js ===== */
-window.AmrScenarioModels.register("mysteryshop", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("mysteryshop", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('mysteryShopComponent', () => ({
         journeyName: 'Open a current account',
         own: { name: 'Our Bank', clicks: 0, screens: 0, fields: 0, timeMin: 0, friction: [], dropOff: [] },
@@ -10583,7 +10621,7 @@ window.AmrScenarioModels.register("mysteryshop", ({window,document,Alpine,setTim
         toggleFriction(side, tag) {
             const tags = this[side].friction;
             const index = tags.indexOf(tag);
-            if (index === -1) tags.push(tag);
+            if ($am("toggleFriction","===",(index),(-1))) tags.push(tag);
             else tags.splice(index, 1);
             this.clearComparison();
         },
@@ -10609,7 +10647,7 @@ window.AmrScenarioModels.register("mysteryshop", ({window,document,Alpine,setTim
         },
 
         score(side) {
-            return this.metrics.reduce((sum, metric) => sum + Number(side[metric.key]) * metric.weight, side.friction.length * 5);
+            return this.metrics.reduce((sum, metric) => $am("sum","+",(sum),($am("weight","*",(Number(side[metric.key])),(metric.weight)))), $am("score","*",(side.friction.length),(5)));
         },
 
         formatScore(value) {
@@ -10619,16 +10657,16 @@ window.AmrScenarioModels.register("mysteryshop", ({window,document,Alpine,setTim
         compare() {
             const ownScore = this.score(this.own);
             const rivalScore = this.score(this.rival);
-            const ratio = ownScore / rivalScore;
-            const delta = ownScore - rivalScore;
+            const ratio = $am("ratio","/",(ownScore),(rivalScore));
+            const delta = $am("delta","-",(ownScore),(rivalScore));
             let verdict, action;
-            if (ratio >= 3) {
+            if ($am("compare",">=",(ratio),(3))) {
                 verdict = 'Burning platform';
                 action = 'Pilot a shorter version of the step that contributes the most friction, then repeat the same task.';
-            } else if (ratio >= 1.5) {
+            } else if ($am("compare",">=",(ratio),(1.5))) {
                 verdict = 'Competitive gap';
                 action = 'Prioritize the biggest source of extra friction and measure the same journey after the change.';
-            } else if (ratio <= 1) {
+            } else if ($am("compare","<=",(ratio),(1))) {
                 verdict = 'Fintech parity';
                 action = 'Keep this comparison as a baseline and repeat the task after either app changes.';
             } else {
@@ -10637,19 +10675,19 @@ window.AmrScenarioModels.register("mysteryshop", ({window,document,Alpine,setTim
             }
             const differences = this.metrics.map(metric => ({
                 label: metric.label.toLowerCase(),
-                gap: this.own[metric.key] - this.rival[metric.key],
+                gap: $am("gap","-",(this.own[metric.key]),(this.rival[metric.key])),
                 weight: metric.weight
             }));
-            differences.push({ label: 'friction tags', gap: this.own.friction.length - this.rival.friction.length, weight: 5 });
+            differences.push({ label: 'friction tags', gap: $am("gap","-",(this.own.friction.length),(this.rival.friction.length)), weight: 5 });
             const direction = Math.sign(delta) || 1;
             const largest = differences.reduce((best, row) =>
-                direction * row.gap * row.weight > direction * best.gap * best.weight ? row : best);
-            const count = Math.abs(largest.gap);
-            const units = count === 1 ? largest.label.slice(0, -1) : largest.label;
-            const driver = delta === 0 ? '' : this.formatScore(count) + (delta > 0 ? ' extra ' : ' fewer ') + units;
-            const verdictTitle = delta === 0 ? 'Both apps have the same friction score.' :
-                'Your flow ' + (largest.label === 'minutes' ? 'takes ' : 'has ') + driver + '.';
-            if (delta > 0) {
+                $am("largest",">",($am("largest","*",($am("largest","*",(direction),(row.gap))),(row.weight))),($am("largest","*",($am("largest","*",(direction),(best.gap))),(best.weight)))) ? row : best);
+            const count = $am("count","abs",(largest.gap));
+            const units = $am("units","===",(count),(1)) ? largest.label.slice(0, -1) : largest.label;
+            const driver = $am("driver","===",(delta),(0)) ? '' : $am("driver","+",($am("driver","+",(this.formatScore(count)),($am("driver",">",(delta),(0)) ? ' extra ' : ' fewer '))),(units));
+            const verdictTitle = $am("verdictTitle","===",(delta),(0)) ? 'Both apps have the same friction score.' :
+                $am("verdictTitle","+",('Your flow ' + (largest.label === 'minutes' ? 'takes ' : 'has ')),(driver)) + '.';
+            if ($am("compare",">",(delta),(0))) {
                 action = ({
                     clicks: 'Try removing one step, then repeat the task.',
                     screens: 'Try combining two screens, then repeat the task.',
@@ -10705,7 +10743,7 @@ Explain the difference in plain language. Recommend one change tied to the measu
 
 ;
 /* ===== js/components/forge/sandbox-shields.js ===== */
-window.AmrScenarioModels.register("shields", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("shields", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('sandboxShieldsComponent', () => ({
         // Regulatory Sandbox Shields (book lines 3763-3835, Ch.7)
         // Three named shields a Lighthouse pilot can deploy to negotiate regulatory waiver:
@@ -10765,56 +10803,56 @@ window.AmrScenarioModels.register("shields", ({window,document,Alpine,setTimeout
         runMath() {
             // ── 1. Volume Cap ────────────────────────────────────────────
             const v = this.volume;
-            const totalSandboxExposure = v.customerCap * v.valuePerTxn;             // $K
-            const stressLossUSD        = totalSandboxExposure * (v.assumedDefault / 100); // $K
-            const stressLossM          = stressLossUSD / 1000;                       // $M
-            const capitalImpactPct     = v.bankCapital > 0 ? (stressLossM / v.bankCapital) * 100 : 0;
-            const fiduciaryShieldOK    = capitalImpactPct < 0.05; // < 0.05% of capital = trivial
+            const totalSandboxExposure = $am("totalSandboxExposure","*",(v.customerCap),(v.valuePerTxn));             // $K
+            const stressLossUSD        = $am("stressLossUSD","*",(totalSandboxExposure),($am("stressLossUSD","/",(v.assumedDefault),(100)))); // $K
+            const stressLossM          = $am("stressLossM","/",(stressLossUSD),(1000));                       // $M
+            const capitalImpactPct     = $am("capitalImpactPct",">",(v.bankCapital),(0)) ? $am("capitalImpactPct","*",($am("capitalImpactPct","/",(stressLossM),(v.bankCapital))),(100)) : 0;
+            const fiduciaryShieldOK    = $am("fiduciaryShieldOK","<",(capitalImpactPct),(0.05)); // < 0.05% of capital = trivial
 
             // ── 2. Manual Fallback ───────────────────────────────────────
             const f = this.fallback;
-            const reviewMinsPerDay     = f.txnsPerDay * f.humanReviewMins;
-            const reviewersFTE         = reviewMinsPerDay / (8 * 60); // 8h day
-            const reviewerCostPerWk    = reviewersFTE * f.reviewerCostHr * 40;       // 40h/week
-            const fallbackTotalCost    = Math.round(reviewerCostPerWk * f.durationWeeks);
+            const reviewMinsPerDay     = $am("reviewMinsPerDay","*",(f.txnsPerDay),(f.humanReviewMins));
+            const reviewersFTE         = $am("reviewersFTE","/",(reviewMinsPerDay),($am("reviewersFTE","*",(8),(60)))); // 8h day
+            const reviewerCostPerWk    = $am("reviewerCostPerWk","*",($am("reviewerCostPerWk","*",(reviewersFTE),(f.reviewerCostHr))),(40));       // 40h/week
+            const fallbackTotalCost    = $am("fallbackTotalCost","round",($am("fallbackTotalCost","*",(reviewerCostPerWk),(f.durationWeeks))));
             // Cost per "training sample" (each txn improves the bot by being reviewed)
-            const samplesPerWk         = f.txnsPerDay * 5;
-            const totalSamples         = samplesPerWk * f.durationWeeks;
-            const costPerSample        = totalSamples > 0 ? Math.round(fallbackTotalCost / totalSamples * 100) / 100 : 0;
+            const samplesPerWk         = $am("samplesPerWk","*",(f.txnsPerDay),(5));
+            const totalSamples         = $am("totalSamples","*",(samplesPerWk),(f.durationWeeks));
+            const costPerSample        = $am("costPerSample",">",(totalSamples),(0)) ? $am("costPerSample","/",($am("costPerSample","round",($am("costPerSample","*",($am("costPerSample","/",(fallbackTotalCost),(totalSamples))),(100))))),(100)) : 0;
 
             // ── 3. Parallel Run ──────────────────────────────────────────
             const p = this.parallel;
-            const parallelMonthlyCost  = p.srcSystemCost + p.cloudCopyCost;          // $K/mo
-            const parallelTotalCost    = parallelMonthlyCost * p.durationMonths;     // $K total
+            const parallelMonthlyCost  = $am("parallelMonthlyCost","+",(p.srcSystemCost),(p.cloudCopyCost));          // $K/mo
+            const parallelTotalCost    = $am("parallelTotalCost","*",(parallelMonthlyCost),(p.durationMonths));     // $K total
             // What you AVOID: corruption risk × catastrophic remediation cost
             // Rule of thumb: production-data corruption in a regulated bank = $50M remediation
-            const corruptionAvoidedM   = p.corruptionRisk * 50;                      // $M expected loss avoided
-            const parallelROI          = (parallelTotalCost / 1000) > 0
-                ? Math.round((corruptionAvoidedM / (parallelTotalCost / 1000)) * 10) / 10
+            const corruptionAvoidedM   = $am("corruptionAvoidedM","*",(p.corruptionRisk),(50));                      // $M expected loss avoided
+            const parallelROI          = $am("parallelROI",">",($am("parallelROI","/",(parallelTotalCost),(1000))),(0))
+                ? $am("parallelROI","/",($am("parallelROI","round",($am("parallelROI","*",($am("parallelROI","/",(corruptionAvoidedM),($am("parallelROI","/",(parallelTotalCost),(1000))))),(10))))),(10))
                 : 0;
 
             // ── Aggregate verdict ────────────────────────────────────────
-            const totalShieldCost = (fallbackTotalCost / 1000) + (parallelTotalCost / 1000); // $M (volume-cap is "free")
+            const totalShieldCost = $am("totalShieldCost","+",($am("totalShieldCost","/",(fallbackTotalCost),(1000))),($am("totalShieldCost","/",(parallelTotalCost),(1000)))); // $M (volume-cap is "free")
             const verdictParts = [];
             if (fiduciaryShieldOK)              verdictParts.push('✓ Volume Cap is fiduciary-sound');
             else                                verdictParts.push('✗ Volume Cap exposure too large');
-            if (f.confidenceTarget >= 90)       verdictParts.push('✓ Fallback confidence target ≥ 90%');
+            if ($am("confidenceTarget",">=",(f.confidenceTarget),(90)))       verdictParts.push('✓ Fallback confidence target ≥ 90%');
             else                                verdictParts.push('⚠ Fallback confidence target < 90%');
-            if (parallelROI >= 1)               verdictParts.push(`✓ Parallel-Run ROI ${parallelROI}×`);
+            if ($am("parallelROI",">=",(parallelROI),(1)))               verdictParts.push(`✓ Parallel-Run ROI ${parallelROI}×`);
             else                                verdictParts.push(`⚠ Parallel-Run ROI ${parallelROI}× — justify or skip`);
 
             let verdict, verdictColor, verdictBg, verdictTitle, verdictDesc, action;
-            if (fiduciaryShieldOK && parallelROI >= 1) {
+            if (fiduciaryShieldOK && $am("parallelROI",">=",(parallelROI),(1))) {
                 verdict = 'SHIELDS HOLD';
                 verdictTitle = 'Sandbox Shields Hold — pilot is regulator-defensible.';
-                verdictDesc  = `All three shields configured. Total shield cost $${totalShieldCost.toFixed(2)}M (versus catastrophic-loss avoided of $${corruptionAvoidedM.toFixed(1)}M).`;
+                verdictDesc  = `All three shields configured. Total shield cost $${$am("verdictDesc","fixed",(totalShieldCost),(2))}M (versus catastrophic-loss avoided of $${$am("verdictDesc","fixed",(corruptionAvoidedM),(1))}M).`;
                 action       = 'Take this 1-pager to the CRO and the regulator. The Volume Cap math gives you fiduciary cover; the Fallback gives you compliance cover; the Parallel Run gives you operational cover.';
                 verdictColor = 'text-green-400'; verdictBg = 'bg-green-500/15 border-green-500/40';
             } else if (!fiduciaryShieldOK) {
                 verdict = 'CAP TOO LARGE';
                 verdictTitle = 'Volume Cap fails the fiduciary test.';
-                verdictDesc  = `Stress-loss = $${stressLossM.toFixed(1)}M = ${capitalImpactPct.toFixed(2)}% of capital. The book benchmark is < 0.05%.`;
-                action       = `Either reduce customer cap (currently ${v.customerCap}) or reduce $/txn (currently $${v.valuePerTxn}K). Goal: stress-loss < $${(v.bankCapital * 0.0005).toFixed(2)}M.`;
+                verdictDesc  = `Stress-loss = $${$am("verdictDesc","fixed",(stressLossM),(1))}M = ${$am("verdictDesc","fixed",(capitalImpactPct),(2))}% of capital. The book benchmark is < 0.05%.`;
+                action       = `Either reduce customer cap (currently ${v.customerCap}) or reduce $/txn (currently $${v.valuePerTxn}K). Goal: stress-loss < $${$am("action","fixed",($am("action","*",(v.bankCapital),(0.0005))),(2))}M.`;
                 verdictColor = 'text-red-400'; verdictBg = 'bg-red-500/15 border-red-500/40';
             } else {
                 verdict = 'WEAK SHIELDS';
@@ -10825,10 +10863,10 @@ window.AmrScenarioModels.register("shields", ({window,document,Alpine,setTimeout
             }
 
             this.result = {
-                volumeCap:    { totalSandboxExposure, stressLossM: Math.round(stressLossM * 10) / 10, capitalImpactPct: Math.round(capitalImpactPct * 100) / 100, fiduciaryShieldOK },
-                fallback:     { reviewersFTE: Math.round(reviewersFTE * 10) / 10, reviewerCostPerWk: Math.round(reviewerCostPerWk), fallbackTotalCost, totalSamples, costPerSample },
+                volumeCap:    { totalSandboxExposure, stressLossM: $am("stressLossM","/",($am("stressLossM","round",($am("stressLossM","*",(stressLossM),(10))))),(10)), capitalImpactPct: $am("capitalImpactPct","/",($am("capitalImpactPct","round",($am("capitalImpactPct","*",(capitalImpactPct),(100))))),(100)), fiduciaryShieldOK },
+                fallback:     { reviewersFTE: $am("reviewersFTE","/",($am("reviewersFTE","round",($am("reviewersFTE","*",(reviewersFTE),(10))))),(10)), reviewerCostPerWk: $am("reviewerCostPerWk","round",(reviewerCostPerWk)), fallbackTotalCost, totalSamples, costPerSample },
                 parallel:     { parallelMonthlyCost, parallelTotalCost, corruptionAvoidedM, parallelROI },
-                totalShieldCost: Math.round(totalShieldCost * 100) / 100,
+                totalShieldCost: $am("totalShieldCost","/",($am("totalShieldCost","round",($am("totalShieldCost","*",(totalShieldCost),(100))))),(100)),
                 verdictParts,
                 verdict, verdictTitle, verdictDesc, action, verdictColor, verdictBg
             };
@@ -10850,9 +10888,9 @@ window.AmrScenarioModels.register("shields", ({window,document,Alpine,setTimeout
 
 ## DATA (SANDBOX SHIELDS)
 - **Product**: ${this.product}
-- **Volume Cap**: ${this.volume.customerCap} customers × $${this.volume.valuePerTxn}K = $${(r.volumeCap.totalSandboxExposure/1000).toFixed(1)}M sandbox exposure. Worst-case stress loss = $${r.volumeCap.stressLossM}M = ${r.volumeCap.capitalImpactPct}% of capital. Fiduciary shield: ${r.volumeCap.fiduciaryShieldOK ? 'OK' : 'FAILS'}.
-- **Manual Fallback**: ${r.fallback.reviewersFTE} reviewers FTE, ${this.fallback.durationWeeks} weeks, ${r.fallback.totalSamples} review samples, total cost $${(r.fallback.fallbackTotalCost/1000).toFixed(2)}M. Confidence target ${this.fallback.confidenceTarget}%.
-- **Parallel Run**: $${r.parallel.parallelMonthlyCost}K/mo × ${this.parallel.durationMonths}mo = $${(r.parallel.parallelTotalCost/1000).toFixed(2)}M, avoiding $${r.parallel.corruptionAvoidedM.toFixed(1)}M of corruption risk. ROI ${r.parallel.parallelROI}×.
+- **Volume Cap**: ${this.volume.customerCap} customers × $${this.volume.valuePerTxn}K = $${$am("generatePrompt","fixed",($am("generatePrompt","/",(r.volumeCap.totalSandboxExposure),(1000))),(1))}M sandbox exposure. Worst-case stress loss = $${r.volumeCap.stressLossM}M = ${r.volumeCap.capitalImpactPct}% of capital. Fiduciary shield: ${r.volumeCap.fiduciaryShieldOK ? 'OK' : 'FAILS'}.
+- **Manual Fallback**: ${r.fallback.reviewersFTE} reviewers FTE, ${this.fallback.durationWeeks} weeks, ${r.fallback.totalSamples} review samples, total cost $${$am("generatePrompt","fixed",($am("generatePrompt","/",(r.fallback.fallbackTotalCost),(1000))),(2))}M. Confidence target ${this.fallback.confidenceTarget}%.
+- **Parallel Run**: $${r.parallel.parallelMonthlyCost}K/mo × ${this.parallel.durationMonths}mo = $${$am("generatePrompt","fixed",($am("generatePrompt","/",(r.parallel.parallelTotalCost),(1000))),(2))}M, avoiding $${$am("generatePrompt","fixed",(r.parallel.corruptionAvoidedM),(1))}M of corruption risk. ROI ${r.parallel.parallelROI}×.
 - **Verdict**: ${r.verdictTitle}
 
 ## YOUR MISSION
@@ -10876,7 +10914,7 @@ TONE: Risk-officer direct, regulator-aware, business-pragmatic. End with: "If we
 
 ;
 /* ===== js/components/forge/reskilling-planner.js ===== */
-window.AmrScenarioModels.register("reskill", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("reskill", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('reskillingPlannerComponent', () => ({
         // OCBC-style Reskilling Program Planner (book lines 4465-4495, Ch.8)
         // OCBC's "Future Smart" benchmark:
@@ -10936,45 +10974,45 @@ window.AmrScenarioModels.register("reskill", ({window,document,Alpine,setTimeout
 
         runMath() {
             const p = this.program;
-            const atRiskHeadcount   = Math.round(p.totalHeadcount * (p.atRiskPct / 100));
-            const redeploymentGoal  = Math.round(p.totalHeadcount * (p.redeploymentTarget / 100));
+            const atRiskHeadcount   = $am("atRiskHeadcount","round",($am("atRiskHeadcount","*",(p.totalHeadcount),($am("atRiskHeadcount","/",(p.atRiskPct),(100))))));
+            const redeploymentGoal  = $am("redeploymentGoal","round",($am("redeploymentGoal","*",(p.totalHeadcount),($am("redeploymentGoal","/",(p.redeploymentTarget),(100))))));
 
             // Budget = headcount × $/seat × sum(module cost multipliers)
-            const moduleMult = this.selectedModules.reduce((s, m) => s + m.costMult, 0);
-            const seatCost   = p.costPerSeatK * Math.max(1, moduleMult / 3); // normalised so 3 modules ≈ baseline
-            const totalCostK = Math.round(atRiskHeadcount * seatCost);
-            const totalCostM = totalCostK / 1000;
+            const moduleMult = this.selectedModules.reduce((s, m) => $am("moduleMult","+",(s),(m.costMult)), 0);
+            const seatCost   = $am("seatCost","*",(p.costPerSeatK),($am("seatCost","max",(1),($am("seatCost","/",(moduleMult),(3)))))); // normalised so 3 modules ≈ baseline
+            const totalCostK = $am("totalCostK","round",($am("totalCostK","*",(atRiskHeadcount),(seatCost))));
+            const totalCostM = $am("totalCostM","/",(totalCostK),(1000));
 
             // Per-OCBC benchmark
             const ocbcBenchmark = { staff: 29000, costM: 20, redeployed: 1300 };
-            const costPerHead   = atRiskHeadcount > 0 ? Math.round((totalCostK / atRiskHeadcount) * 100) / 100 : 0;
-            const ocbcCostPerHead = (ocbcBenchmark.costM * 1000) / ocbcBenchmark.staff;
-            const costRatio     = ocbcCostPerHead > 0 ? Math.round((costPerHead / ocbcCostPerHead) * 10) / 10 : 0;
+            const costPerHead   = $am("costPerHead",">",(atRiskHeadcount),(0)) ? $am("costPerHead","/",($am("costPerHead","round",($am("costPerHead","*",($am("costPerHead","/",(totalCostK),(atRiskHeadcount))),(100))))),(100)) : 0;
+            const ocbcCostPerHead = $am("ocbcCostPerHead","/",($am("ocbcCostPerHead","*",(ocbcBenchmark.costM),(1000))),(ocbcBenchmark.staff));
+            const costRatio     = $am("costRatio",">",(ocbcCostPerHead),(0)) ? $am("costRatio","/",($am("costRatio","round",($am("costRatio","*",($am("costRatio","/",(costPerHead),(ocbcCostPerHead))),(10))))),(10)) : 0;
 
             // Curriculum hours estimate (each module ≈ 40h baseline × mult)
-            const totalHrsPerLearner = this.selectedModules.reduce((s, m) => s + 40 * m.costMult, 0);
-            const hrsPerWeek         = Math.round(totalHrsPerLearner / (p.programDurationMo * 4));
+            const totalHrsPerLearner = this.selectedModules.reduce((s, m) => $am("totalHrsPerLearner","+",(s),($am("totalHrsPerLearner","*",(40),(m.costMult)))), 0);
+            const hrsPerWeek         = $am("hrsPerWeek","round",($am("hrsPerWeek","/",(totalHrsPerLearner),($am("hrsPerWeek","*",(p.programDurationMo),(4))))));
 
             // Verdict
             let verdict, verdictColor, verdictBg, verdictTitle, verdictDesc, action;
-            if (this.selectedModules.length === 0) {
+            if ($am("runMath","===",(this.selectedModules.length),(0))) {
                 verdict = 'NO MODULES'; verdictColor = 'text-slate-400'; verdictBg = 'bg-slate-500/10';
                 verdictTitle = 'Pick at least one curriculum module.'; verdictDesc = ''; action = '';
-            } else if (hrsPerWeek > 8) {
+            } else if ($am("hrsPerWeek",">",(hrsPerWeek),(8))) {
                 verdict = 'OVERLOADED CURRICULUM';
                 verdictTitle = `Overloaded — ${hrsPerWeek} hrs/wk per learner is unsustainable alongside their day job.`;
                 verdictDesc  = 'OCBC ran Future Smart at < 4 hrs/wk per learner. Anything above 8 hrs/wk forces drop-out.';
                 action       = 'Either extend duration (OCBC = 24 months not 12) or reduce module count.';
                 verdictColor = 'text-red-400'; verdictBg = 'bg-red-500/15 border-red-500/40';
-            } else if (costRatio > 3) {
+            } else if ($am("costRatio",">",(costRatio),(3))) {
                 verdict = 'EXPENSIVE';
                 verdictTitle = `Costly — ${costRatio}× OCBC's per-head spend.`;
-                verdictDesc  = `You are spending $${costPerHead}K per learner versus OCBC's $${ocbcCostPerHead.toFixed(2)}K. Justify with deeper outcomes (e.g. CX Bootcamp + Low-Code).`;
+                verdictDesc  = `You are spending $${costPerHead}K per learner versus OCBC's $${$am("verdictDesc","fixed",(ocbcCostPerHead),(2))}K. Justify with deeper outcomes (e.g. CX Bootcamp + Low-Code).`;
                 action       = 'Either negotiate vendor pricing, build modules in-house, or cut the most expensive module.';
                 verdictColor = 'text-amber-400'; verdictBg = 'bg-amber-500/15 border-amber-500/40';
             } else {
                 verdict = 'OCBC-GRADE';
-                verdictTitle = `OCBC-grade reskilling plan — $${totalCostM.toFixed(1)}M for ${atRiskHeadcount} learners.`;
+                verdictTitle = `OCBC-grade reskilling plan — $${$am("verdictTitle","fixed",(totalCostM),(1))}M for ${atRiskHeadcount} learners.`;
                 verdictDesc  = `Per-head cost ($${costPerHead}K) is ${costRatio}× OCBC benchmark. Curriculum load (${hrsPerWeek} hrs/wk) is sustainable.`;
                 action       = `Commit to redeploying ${redeploymentGoal} learners into new roles by end of program. Make this the explicit success metric.`;
                 verdictColor = 'text-green-400'; verdictBg = 'bg-green-500/15 border-green-500/40';
@@ -10983,8 +11021,8 @@ window.AmrScenarioModels.register("reskill", ({window,document,Alpine,setTimeout
             this.result = {
                 atRiskHeadcount, redeploymentGoal, totalCostK, totalCostM,
                 costPerHead, costRatio,
-                moduleCount: this.selectedModules.length,
-                totalHrsPerLearner: Math.round(totalHrsPerLearner), hrsPerWeek,
+                moduleCount: $am("moduleCount","count",(this.selectedModules.length)),
+                totalHrsPerLearner: $am("totalHrsPerLearner","round",(totalHrsPerLearner)), hrsPerWeek,
                 ocbcBenchmark,
                 verdict, verdictTitle, verdictDesc, action, verdictColor, verdictBg
             };
@@ -11012,7 +11050,7 @@ window.AmrScenarioModels.register("reskill", ({window,document,Alpine,setTimeout
 - **At-risk staff** (in roles facing automation): ${r.atRiskHeadcount} (${this.program.atRiskPct}%)
 - **Redeployment commitment**: ${r.redeploymentGoal} learners (${this.program.redeploymentTarget}%)
 - **Duration**: ${this.program.programDurationMo} months
-- **Total budget**: $${r.totalCostM.toFixed(1)}M ($${r.costPerHead}K/learner — ${r.costRatio}× OCBC's $${(r.ocbcBenchmark.costM * 1000 / r.ocbcBenchmark.staff).toFixed(2)}K)
+- **Total budget**: $${$am("generatePrompt","fixed",(r.totalCostM),(1))}M ($${r.costPerHead}K/learner — ${r.costRatio}× OCBC's $${$am("generatePrompt","fixed",($am("generatePrompt","/",($am("generatePrompt","*",(r.ocbcBenchmark.costM),(1000))),(r.ocbcBenchmark.staff))),(2))}K)
 - **Curriculum load**: ${r.totalHrsPerLearner} hrs total per learner (${r.hrsPerWeek} hrs/wk)
 - **Modules**:
 ${moduleList}
@@ -11040,7 +11078,7 @@ TONE: People-officer realistic, business-grade, dignified about the human cost. 
 
 ;
 /* ===== js/components/forge/vested-clauses.js ===== */
-window.AmrScenarioModels.register("vested", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("vested", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('vestedClausesComponent', () => ({
         // Vested Outsourcing — Bonus/Malus Calculator (book Ch.6, lines 3412-3502)
         // Microsoft & Accenture pattern: rewrite contract from Level 2 (T&M / headcount-based)
@@ -11107,72 +11145,72 @@ window.AmrScenarioModels.register("vested", ({window,document,Alpine,setTimeout,
                 if (k.lowerIsBetter) {
                     // Lower = better. Achievement = how far below target you are.
                     // Hit at target = 100%, half target = 200% (capped).
-                    pct = Math.max(0, Math.min(150, Math.round((tgt / Math.max(cur, 0.01)) * 100)));
+                    pct = $am("pct","max",(0),($am("pct","min",(150),($am("pct","round",($am("pct","*",($am("pct","/",(tgt),($am("pct","max",(cur),(0.01))))),(100))))))));
                 } else {
-                    pct = Math.max(0, Math.min(150, Math.round((cur / tgt) * 100)));
+                    pct = $am("pct","max",(0),($am("pct","min",(150),($am("pct","round",($am("pct","*",($am("pct","/",(cur),(tgt))),(100))))))));
                 }
-                return { ...k, achievement: pct, weighted: (pct * k.weight) / 100 };
+                return { ...k, achievement: pct, weighted: $am("weighted","/",($am("weighted","*",(pct),(k.weight))),(100)) };
             });
 
             // Weighted average achievement (0-150)
-            const weightedAchievement = kpiResults.reduce((s, k) => s + k.weighted, 0);
+            const weightedAchievement = kpiResults.reduce((s, k) => $am("weightedAchievement","+",(s),(k.weighted)), 0);
             // Bonus pool unlocked = weighted achievement × max bonus pool size (caps at 100% if achievement >= 100%)
-            const bonusEligibility   = Math.min(100, weightedAchievement);
+            const bonusEligibility   = $am("bonusEligibility","min",(100),(weightedAchievement));
             const annualValue        = c.annualValueM;
-            const maxBonusPoolM      = (annualValue * p.bonusPoolPct) / 100;
-            const bonusPaidM         = Math.round((maxBonusPoolM * (bonusEligibility / 100)) * 100) / 100;
+            const maxBonusPoolM      = $am("maxBonusPoolM","/",($am("maxBonusPoolM","*",(annualValue),(p.bonusPoolPct))),(100));
+            const bonusPaidM         = $am("bonusPaidM","/",($am("bonusPaidM","round",($am("bonusPaidM","*",($am("bonusPaidM","*",(maxBonusPoolM),($am("bonusPaidM","/",(bonusEligibility),(100))))),(100))))),(100));
 
             // ── Stability Malus: Sev-1 outage penalty ──
-            const monthlyFeeM        = annualValue / 12;
-            const malusPerHrM        = monthlyFeeM * (p.severityPenaltyPct / 100);
-            const monthlyCapM        = monthlyFeeM * (p.penaltyCapPct / 100);
+            const monthlyFeeM        = $am("monthlyFeeM","/",(annualValue),(12));
+            const malusPerHrM        = $am("malusPerHrM","*",(monthlyFeeM),($am("malusPerHrM","/",(p.severityPenaltyPct),(100))));
+            const monthlyCapM        = $am("monthlyCapM","*",(monthlyFeeM),($am("monthlyCapM","/",(p.penaltyCapPct),(100))));
             // Calculate annual malus: hours × malus/hr, capped per month then summed
             // Simplified: assume hours spread evenly across year; if total > 12 × cap, cap it.
-            const annualMalusUncapped = p.sev1HoursPerYear * malusPerHrM;
-            const annualMalusM        = Math.min(annualMalusUncapped, monthlyCapM * 12);
+            const annualMalusUncapped = $am("annualMalusUncapped","*",(p.sev1HoursPerYear),(malusPerHrM));
+            const annualMalusM        = $am("annualMalusM","min",(annualMalusUncapped),($am("annualMalusM","*",(monthlyCapM),(12))));
 
             // ── Vested Automation Savings ──
             // Vendor automates work, total contract delivery cost drops by automationSavingsPct.
             // Under Vested, the saving is split 50/50 (vendor keeps half as profit, bank keeps half).
-            const savingsM           = annualValue * (p.automationSavingsPct / 100);
-            const vendorKeepsM       = savingsM * 0.5;
-            const bankKeepsM         = savingsM * 0.5;
+            const savingsM           = $am("savingsM","*",(annualValue),($am("savingsM","/",(p.automationSavingsPct),(100))));
+            const vendorKeepsM       = $am("vendorKeepsM","*",(savingsM),(0.5));
+            const bankKeepsM         = $am("bankKeepsM","*",(savingsM),(0.5));
 
             // Net financial flow under each contract model (annualised)
             const tnmCost            = annualValue;
-            const fixedCost          = annualValue * 0.95;       // 5% discount for fixed-price commitment, no upside
-            const outcomeCost        = annualValue + bonusPaidM - annualMalusM - bankKeepsM;
+            const fixedCost          = $am("fixedCost","*",(annualValue),(0.95));       // 5% discount for fixed-price commitment, no upside
+            const outcomeCost        = $am("outcomeCost","-",($am("outcomeCost","-",($am("outcomeCost","+",(annualValue),(bonusPaidM))),(annualMalusM))),(bankKeepsM));
             // Net vendor margin (vendor's perspective) under outcome:
-            const vendorMargin       = bonusPaidM + vendorKeepsM - annualMalusM;
+            const vendorMargin       = $am("vendorMargin","-",($am("vendorMargin","+",(bonusPaidM),(vendorKeepsM))),(annualMalusM));
 
             // Cost-saving vs current model
             const currentCost        = c.currentModel === 'tnm' ? tnmCost : (c.currentModel === 'fixed' ? fixedCost : outcomeCost);
-            const switchSavingM      = c.currentModel === 'outcome' ? 0 : Math.round((currentCost - outcomeCost) * 100) / 100;
+            const switchSavingM      = c.currentModel === 'outcome' ? 0 : $am("switchSavingM","/",($am("switchSavingM","round",($am("switchSavingM","*",($am("switchSavingM","-",(currentCost),(outcomeCost))),(100))))),(100));
 
             // Verdict
             let verdict, verdictColor, verdictBg, verdictTitle, verdictDesc, action;
-            if (bonusEligibility >= 100 && annualMalusM < monthlyCapM) {
+            if ($am("bonusEligibility",">=",(bonusEligibility),(100)) && $am("annualMalusM","<",(annualMalusM),(monthlyCapM))) {
                 verdict = 'WIN-WIN';
                 verdictTitle = 'Win-Win — vendor earns the full Bonus Pool, bank gets the savings.';
-                verdictDesc  = `KPI achievement ${weightedAchievement.toFixed(0)}%. Bonus paid $${bonusPaidM}M. Malus $${annualMalusM.toFixed(2)}M. Bank keeps $${bankKeepsM.toFixed(2)}M of automation savings.`;
+                verdictDesc  = `KPI achievement ${$am("verdictDesc","fixed",(weightedAchievement),(0))}%. Bonus paid $${bonusPaidM}M. Malus $${$am("verdictDesc","fixed",(annualMalusM),(2))}M. Bank keeps $${$am("verdictDesc","fixed",(bankKeepsM),(2))}M of automation savings.`;
                 action       = 'Lock in this contract structure for the next renewal. This is the Microsoft / Accenture Vested template (30% saved, 99.5% accuracy).';
                 verdictColor = 'text-green-400'; verdictBg = 'bg-green-500/15 border-green-500/40';
-            } else if (bonusEligibility >= 60 && annualMalusM < monthlyCapM * 6) {
+            } else if ($am("bonusEligibility",">=",(bonusEligibility),(60)) && $am("annualMalusM","<",(annualMalusM),($am("monthlyCapM","*",(monthlyCapM),(6))))) {
                 verdict = 'CONTRACT WORKING';
                 verdictTitle = 'Contract working — vendor partially earning bonus, malus tolerable.';
-                verdictDesc  = `KPI achievement ${weightedAchievement.toFixed(0)}%. Bonus paid $${bonusPaidM}M of $${maxBonusPoolM.toFixed(2)}M max. Malus $${annualMalusM.toFixed(2)}M.`;
+                verdictDesc  = `KPI achievement ${$am("verdictDesc","fixed",(weightedAchievement),(0))}%. Bonus paid $${bonusPaidM}M of $${$am("verdictDesc","fixed",(maxBonusPoolM),(2))}M max. Malus $${$am("verdictDesc","fixed",(annualMalusM),(2))}M.`;
                 action       = 'Identify the lowest-scoring KPI. Hold a vendor QBR specifically about that metric. Adjust the weight only at next contract renewal.';
                 verdictColor = 'text-blue-400'; verdictBg = 'bg-blue-500/15 border-blue-500/40';
-            } else if (annualMalusM >= monthlyCapM * 6) {
+            } else if ($am("annualMalusM",">=",(annualMalusM),($am("monthlyCapM","*",(monthlyCapM),(6))))) {
                 verdict = 'STABILITY CRISIS';
                 verdictTitle = 'Stability Crisis — vendor is hitting the malus cap.';
-                verdictDesc  = `Annual malus $${annualMalusM.toFixed(2)}M, very close to the cap of $${(monthlyCapM * 12).toFixed(2)}M. The contract is bleeding.`;
+                verdictDesc  = `Annual malus $${$am("verdictDesc","fixed",(annualMalusM),(2))}M, very close to the cap of $${$am("verdictDesc","fixed",($am("verdictDesc","*",(monthlyCapM),(12))),(2))}M. The contract is bleeding.`;
                 action       = 'Trigger the contract\'s remediation clause. If the vendor cannot bring Sev-1 hours below 4/year, switch to a different vendor at next break clause.';
                 verdictColor = 'text-red-400'; verdictBg = 'bg-red-500/15 border-red-500/40';
             } else {
                 verdict = 'BONUS NOT EARNED';
                 verdictTitle = 'Bonus not earned — vendor falling short on KPIs.';
-                verdictDesc  = `KPI achievement only ${weightedAchievement.toFixed(0)}%. Vendor earning $${bonusPaidM}M of $${maxBonusPoolM.toFixed(2)}M max bonus.`;
+                verdictDesc  = `KPI achievement only ${$am("verdictDesc","fixed",(weightedAchievement),(0))}%. Vendor earning $${bonusPaidM}M of $${$am("verdictDesc","fixed",(maxBonusPoolM),(2))}M max bonus.`;
                 action       = 'Run the Vested check: does the vendor have authority to fix the KPIs, or is the bank itself blocking them? If the bank is the blocker, no bonus structure will help.';
                 verdictColor = 'text-amber-400'; verdictBg = 'bg-amber-500/15 border-amber-500/40';
             }
@@ -11209,21 +11247,21 @@ window.AmrScenarioModels.register("vested", ({window,document,Alpine,setTimeout,
 
 ### KPI Performance
 ${kpiList}
-- **Weighted achievement**: ${r.weightedAchievement.toFixed(0)}%
+- **Weighted achievement**: ${$am("generatePrompt","fixed",(r.weightedAchievement),(0))}%
 
 ### Bonus Pool
-- Max pool: $${r.maxBonusPoolM.toFixed(2)}M (${this.params.bonusPoolPct}% of contract)
+- Max pool: $${$am("generatePrompt","fixed",(r.maxBonusPoolM),(2))}M (${this.params.bonusPoolPct}% of contract)
 - Earned this year: $${r.bonusPaidM}M
 
 ### Stability Malus
-- Per-hour penalty: $${r.malusPerHrM.toFixed(3)}M
-- Monthly cap: $${r.monthlyCapM.toFixed(2)}M
-- Annual malus this year: $${r.annualMalusM.toFixed(2)}M (${this.params.sev1HoursPerYear} Sev-1 hours)
+- Per-hour penalty: $${$am("generatePrompt","fixed",(r.malusPerHrM),(3))}M
+- Monthly cap: $${$am("generatePrompt","fixed",(r.monthlyCapM),(2))}M
+- Annual malus this year: $${$am("generatePrompt","fixed",(r.annualMalusM),(2))}M (${this.params.sev1HoursPerYear} Sev-1 hours)
 
 ### Vested Automation Split
-- Total automation savings: $${r.savingsM.toFixed(2)}M
-- Vendor keeps: $${r.vendorKeepsM.toFixed(2)}M
-- Bank keeps: $${r.bankKeepsM.toFixed(2)}M
+- Total automation savings: $${$am("generatePrompt","fixed",(r.savingsM),(2))}M
+- Vendor keeps: $${$am("generatePrompt","fixed",(r.vendorKeepsM),(2))}M
+- Bank keeps: $${$am("generatePrompt","fixed",(r.bankKeepsM),(2))}M
 
 ### Verdict
 ${r.verdictTitle}
@@ -11232,7 +11270,7 @@ ${r.verdictTitle}
 1. **Renewal stance** (3 sentences): Renew, renegotiate, or replace? Justify based on the bonus/malus performance.
 2. **The MS+Accenture parallel**: Briefly explain how Microsoft achieved 30% savings and 99.5% accuracy by letting Accenture KEEP the automation margin. What is the equivalent move here?
 3. **The KPI rebalance**: Identify the worst-performing KPI. Should you adjust the weight, or is the vendor unable to influence it? If the bank is the blocker, name the internal accountability.
-4. **The malus negotiation**: ${r.annualMalusM > r.monthlyCapM * 6 ? 'Vendor is hitting the malus cap. Either tighten the SLA or switch vendors at the break.' : 'Malus is tolerable; do not waste negotiation capital tightening it further.'}
+4. **The malus negotiation**: ${$am("generatePrompt",">",(r.annualMalusM),($am("generatePrompt","*",(r.monthlyCapM),(6)))) ? 'Vendor is hitting the malus cap. Either tighten the SLA or switch vendors at the break.' : 'Malus is tolerable; do not waste negotiation capital tightening it further.'}
 5. **Anti-pattern watch**: Name the failure mode where the bonus pool is "earned" because the bank quietly lowered the targets at last QBR.
 6. **Board ask**: Specify the one decision the board needs to make to unlock the Vested upside.
 
@@ -11250,7 +11288,7 @@ TONE: Vendor-management direct, contract-literate, business-grade. End with: "If
 
 ;
 /* ===== js/components/forge/pii-cost-of-carry.js ===== */
-window.AmrScenarioModels.register("piicarry", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("piicarry", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('piiCostOfCarryComponent', () => ({
         // PII Cost-of-Carry Calculator (book lines 691-707, Ch.2 — Equifax 2017)
         // The book metaphor: ungoverned PII is uranium, not oil. Stored properly = powers the city;
@@ -11296,7 +11334,7 @@ window.AmrScenarioModels.register("piicarry", ({window,document,Alpine,setTimeou
         runMath() {
             const p = this.portfolio;
             const recordsM      = parseFloat(p.piiRecordsM)   || 0;
-            const recordsRaw    = recordsM * 1_000_000;
+            const recordsRaw    = $am("recordsRaw","*",(recordsM),(1_000_000));
             const years         = parseInt(p.retentionYears)   || 0;
             const encryptedPct  = parseInt(p.encryptedPct)     || 0;
             const governedPct   = parseInt(p.governedPct)      || 0;
@@ -11308,42 +11346,42 @@ window.AmrScenarioModels.register("piicarry", ({window,document,Alpine,setTimeou
             // Industry baseline: 0.4% chance of a major data breach in a given year for a Tier-1 bank.
             // Reduced by encryption + governance.
             const baseBreachProb  = 0.004;
-            const reduction       = ((encryptedPct / 100) * 0.6) + ((governedPct / 100) * 0.3);
-            const adjustedProb    = baseBreachProb * (1 - reduction);
+            const reduction       = $am("reduction","+",($am("reduction","*",($am("reduction","/",(encryptedPct),(100))),(0.6))),($am("reduction","*",($am("reduction","/",(governedPct),(100))),(0.3))));
+            const adjustedProb    = $am("adjustedProb","*",(baseBreachProb),($am("adjustedProb","-",(1),(reduction))));
 
             // Cumulative breach probability over the retention window
-            const cumulativeProb  = 1 - Math.pow(1 - adjustedProb, years);
+            const cumulativeProb  = $am("cumulativeProb","-",(1),($am("cumulativeProb","pow",($am("cumulativeProb","-",(1),(adjustedProb))),(years))));
 
             // ── Worst-case fine on the full portfolio ────────────────────
-            const fullFineM       = (recordsRaw * finePerRec * classMult) / 1_000_000;
+            const fullFineM       = $am("fullFineM","/",($am("fullFineM","*",($am("fullFineM","*",(recordsRaw),(finePerRec))),(classMult))),(1_000_000));
 
             // Expected annual loss = annualised breach probability × fine
-            const annualLossM     = Math.round(fullFineM * adjustedProb * 100) / 100;
-            const cumulativeLossM = Math.round(fullFineM * cumulativeProb * 100) / 100;
+            const annualLossM     = $am("annualLossM","/",($am("annualLossM","round",($am("annualLossM","*",($am("annualLossM","*",(fullFineM),(adjustedProb))),(100))))),(100));
+            const cumulativeLossM = $am("cumulativeLossM","/",($am("cumulativeLossM","round",($am("cumulativeLossM","*",($am("cumulativeLossM","*",(fullFineM),(cumulativeProb))),(100))))),(100));
 
             // ── Toxicity score 0-100 (higher = more toxic) ───────────────
-            const volumeFactor    = Math.min(1, recordsM / 100);            // 100M records = full
-            const retentionFactor = Math.min(1, years / 15);                 // 15 years = full
-            const govGapFactor    = 1 - reduction;                           // 0 = fully governed
-            const toxicity        = Math.round(((volumeFactor * 30) + (retentionFactor * 30) + (govGapFactor * 40)));
+            const volumeFactor    = $am("volumeFactor","min",(1),($am("volumeFactor","/",(recordsM),(100))));            // 100M records = full
+            const retentionFactor = $am("retentionFactor","min",(1),($am("retentionFactor","/",(years),(15))));                 // 15 years = full
+            const govGapFactor    = $am("govGapFactor","-",(1),(reduction));                           // 0 = fully governed
+            const toxicity        = $am("toxicity","round",($am("toxicity","+",($am("toxicity","+",($am("toxicity","*",(volumeFactor),(30))),($am("toxicity","*",(retentionFactor),(30))))),($am("toxicity","*",(govGapFactor),(40))))));
 
             // ── Deletion ROI ─────────────────────────────────────────────
             // Cost to actually run the deletion: assume $50K per million records purged.
-            const deletedRecordsM   = recordsM * (deletePct / 100);
-            const deletionCostM     = (deletedRecordsM * 50_000) / 1_000_000; // $M
+            const deletedRecordsM   = $am("deletedRecordsM","*",(recordsM),($am("deletedRecordsM","/",(deletePct),(100))));
+            const deletionCostM     = $am("deletionCostM","/",($am("deletionCostM","*",(deletedRecordsM),(50_000))),(1_000_000)); // $M
             // Expected fine reduction = the deleted % of fullFineM × cumulative breach prob
-            const expectedFineReductionM = (fullFineM * (deletePct / 100)) * cumulativeProb;
-            const deleteROI         = deletionCostM > 0 ? Math.round((expectedFineReductionM / deletionCostM) * 10) / 10 : 0;
+            const expectedFineReductionM = $am("expectedFineReductionM","*",($am("expectedFineReductionM","*",(fullFineM),($am("expectedFineReductionM","/",(deletePct),(100))))),(cumulativeProb));
+            const deleteROI         = $am("deleteROI",">",(deletionCostM),(0)) ? $am("deleteROI","/",($am("deleteROI","round",($am("deleteROI","*",($am("deleteROI","/",(expectedFineReductionM),(deletionCostM))),(10))))),(10)) : 0;
 
             // ── Verdict ──────────────────────────────────────────────────
             let verdict, verdictColor, verdictBg, verdictTitle, verdictDesc, action;
-            if (toxicity >= 70) {
+            if ($am("toxicity",">=",(toxicity),(70))) {
                 verdict = 'RADIOACTIVE';
                 verdictTitle = 'Radioactive Carry — Equifax-class exposure.';
-                verdictDesc  = `${recordsM}M records × ${years}-year retention × ${(govGapFactor * 100).toFixed(0)}% governance gap. Cumulative breach probability ${(cumulativeProb * 100).toFixed(1)}% over the window. Worst-case settlement $${fullFineM.toFixed(0)}M.`;
+                verdictDesc  = `${recordsM}M records × ${years}-year retention × ${$am("verdictDesc","fixed",($am("verdictDesc","*",(govGapFactor),(100))),(0))}% governance gap. Cumulative breach probability ${$am("verdictDesc","fixed",($am("verdictDesc","*",(cumulativeProb),(100))),(1))}% over the window. Worst-case settlement $${$am("verdictDesc","fixed",(fullFineM),(0))}M.`;
                 action       = 'STOP collecting new PII into this dataset until governance hits 80%+. Run an immediate deletion sweep on records past their retention obligation.';
                 verdictColor = 'text-red-400'; verdictBg = 'bg-red-500/15 border-red-500/40';
-            } else if (toxicity >= 40) {
+            } else if ($am("toxicity",">=",(toxicity),(40))) {
                 verdict = 'TOXIC';
                 verdictTitle = 'Toxic Carry — manageable but compounding.';
                 verdictDesc  = `Annual expected loss $${annualLossM}M. Without intervention this compounds to $${cumulativeLossM}M cumulative across the retention window.`;
@@ -11358,17 +11396,17 @@ window.AmrScenarioModels.register("piicarry", ({window,document,Alpine,setTimeou
             }
 
             // Equifax comparison
-            const equifaxRatio = recordsM > 0 ? Math.round((recordsM / this.equifaxBenchmark.records) * 100) / 100 : 0;
+            const equifaxRatio = $am("equifaxRatio",">",(recordsM),(0)) ? $am("equifaxRatio","/",($am("equifaxRatio","round",($am("equifaxRatio","*",($am("equifaxRatio","/",(recordsM),(this.equifaxBenchmark.records))),(100))))),(100)) : 0;
 
             this.result = {
                 recordsM, years, encryptedPct, governedPct,
-                adjustedProb: Math.round(adjustedProb * 10000) / 10000,
-                cumulativeProb: Math.round(cumulativeProb * 1000) / 1000,
-                fullFineM: Math.round(fullFineM * 10) / 10,
+                adjustedProb: $am("adjustedProb","/",($am("adjustedProb","round",($am("adjustedProb","*",(adjustedProb),(10000))))),(10000)),
+                cumulativeProb: $am("cumulativeProb","/",($am("cumulativeProb","round",($am("cumulativeProb","*",(cumulativeProb),(1000))))),(1000)),
+                fullFineM: $am("fullFineM","/",($am("fullFineM","round",($am("fullFineM","*",(fullFineM),(10))))),(10)),
                 annualLossM, cumulativeLossM,
                 toxicity,
-                deletedRecordsM, deletionCostM: Math.round(deletionCostM * 100) / 100,
-                expectedFineReductionM: Math.round(expectedFineReductionM * 100) / 100,
+                deletedRecordsM, deletionCostM: $am("deletionCostM","/",($am("deletionCostM","round",($am("deletionCostM","*",(deletionCostM),(100))))),(100)),
+                expectedFineReductionM: $am("expectedFineReductionM","/",($am("expectedFineReductionM","round",($am("expectedFineReductionM","*",(expectedFineReductionM),(100))))),(100)),
                 deleteROI,
                 equifaxRatio,
                 verdict, verdictTitle, verdictDesc, action, verdictColor, verdictBg
@@ -11393,9 +11431,9 @@ window.AmrScenarioModels.register("piicarry", ({window,document,Alpine,setTimeou
 - **Volume**: ${r.recordsM}M PII records (${r.equifaxRatio}× Equifax 147M)
 - **Retention window**: ${r.years} years
 - **Encryption coverage**: ${r.encryptedPct}%, Governance coverage: ${r.governedPct}%
-- **Annualised breach probability**: ${(r.adjustedProb * 100).toFixed(2)}% (industry baseline 0.4%, reduced by governance)
-- **Cumulative breach prob over window**: ${(r.cumulativeProb * 100).toFixed(1)}%
-- **Worst-case settlement**: $${r.fullFineM.toFixed(0)}M (at $${this.portfolio.finePerRecord}/record × ${this.portfolio.classActionMult}× class-action multiplier)
+- **Annualised breach probability**: ${$am("generatePrompt","fixed",($am("generatePrompt","*",(r.adjustedProb),(100))),(2))}% (industry baseline 0.4%, reduced by governance)
+- **Cumulative breach prob over window**: ${$am("generatePrompt","fixed",($am("generatePrompt","*",(r.cumulativeProb),(100))),(1))}%
+- **Worst-case settlement**: $${$am("generatePrompt","fixed",(r.fullFineM),(0))}M (at $${this.portfolio.finePerRecord}/record × ${this.portfolio.classActionMult}× class-action multiplier)
 - **Annual expected loss**: $${r.annualLossM}M
 - **Cumulative expected loss**: $${r.cumulativeLossM}M
 - **Toxicity score**: ${r.toxicity}/100
@@ -11405,7 +11443,7 @@ window.AmrScenarioModels.register("piicarry", ({window,document,Alpine,setTimeou
 ## YOUR MISSION
 1. **Honest read** (3 sentences): Translate the toxicity score into Board-language. What is the "Equifax moment" risk we are carrying right now?
 2. **The Uranium parallel**: Briefly explain the book's metaphor — PII is uranium, not oil. Apply it to THIS dataset specifically.
-3. **The deletion policy**: ${r.deleteROI > 1 ? `Deletion ROI is ${r.deleteROI}× — make the case for a 90-day cleanup sprint with named accountable executive.` : `Deletion ROI is below 1×. Either the dataset is too small to matter, or the deletion cost assumption is wrong. Diagnose.`}
+3. **The deletion policy**: ${$am("generatePrompt",">",(r.deleteROI),(1)) ? `Deletion ROI is ${r.deleteROI}× — make the case for a 90-day cleanup sprint with named accountable executive.` : `Deletion ROI is below 1×. Either the dataset is too small to matter, or the deletion cost assumption is wrong. Diagnose.`}
 4. **Quick wins**: Name 3 specific records / fields / table-columns we could delete this week with no business impact.
 5. **Anti-pattern watch**: Name the failure mode where the audit committee approves the deletion policy but Marketing / Legal / Sales each invoke a "we still need this" exception that defeats the purpose.
 6. **Regulator pre-empt**: Draft the 60-word talking point the CEO uses if the DPA / regulator calls tomorrow asking why we still hold ${r.recordsM}M records.
@@ -11654,6 +11692,7 @@ document.addEventListener('alpine:init', () => {
         quarter: 0,
         maxQuarters: 8,   // 2-year project (8 quarters)
         history: [],
+        escalations: [],
         outcome: null,
         currentReview: null,
 
@@ -11702,6 +11741,7 @@ document.addEventListener('alpine:init', () => {
             this.gameOver = false;
             this.quarter = 0;
             this.history = [];
+            this.escalations = [];
             this.outcome = null;
             this.state = { spent: 0, visiblePct: 85, actualPct: 15, qualityScore: 50, scopeStability: 80, vendorTrust: 70, executiveCalls: 0, lawyerOnCall: false };
             this.advance();
@@ -11752,6 +11792,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         callVendorCEO() {
+            this.escalations.push([this.quarter, 0]);
             this.state.executiveCalls += 1;
             this.state.vendorTrust = Math.max(0, this.state.vendorTrust - 5);
             this.state.qualityScore += 3; // brief recovery
@@ -11760,6 +11801,7 @@ document.addEventListener('alpine:init', () => {
 
         engageLawyers() {
             if (this.state.lawyerOnCall) return;
+            this.escalations.push([this.quarter, 1]);
             this.state.lawyerOnCall = true;
             this.state.vendorTrust -= 15;
             if (typeof _toast === 'function') _toast('Outside counsel engaged. Litigation posture activated.', 'warn');
@@ -11815,7 +11857,7 @@ document.addEventListener('alpine:init', () => {
 
 ;
 /* ===== js/components/forge/next-best-convo.js ===== */
-window.AmrScenarioModels.register("nbc", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("nbc", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('nextBestConvoComponent', () => ({
         // Next-Best-Conversation AI Augmentation Planner (book Ch.8 lines 4720-4760, CommBank CEE)
         // CommBank's Customer Engagement Engine (CEE):
@@ -11880,37 +11922,37 @@ window.AmrScenarioModels.register("nbc", ({window,document,Alpine,setTimeout,cle
 
         runMath() {
             const p = this.program;
-            const customers = p.customerBaseM * 1_000_000;
-            const baselineChurn = customers * (p.churnRate / 100);
-            const baselineLossM = (baselineChurn * p.avgRevPerCustomer) / 1_000_000;
+            const customers = $am("customers","*",(p.customerBaseM),(1_000_000));
+            const baselineChurn = $am("baselineChurn","*",(customers),($am("baselineChurn","/",(p.churnRate),(100))));
+            const baselineLossM = $am("baselineLossM","/",($am("baselineLossM","*",(baselineChurn),(p.avgRevPerCustomer))),(1_000_000));
 
             // Sum revLiftPctChurn across selected triggers, with diminishing returns
             // (each additional trigger covers less unique churn; max 50% reduction realistic).
             let cumulativeReduction = 0;
             this.selectedTriggers.forEach((t, i) => {
-                cumulativeReduction += t.revLiftPctChurn * Math.pow(0.7, i); // each subsequent trigger discounted
+                (cumulativeReduction=$am("cumulativeReduction","+",(cumulativeReduction),($am("cumulativeReduction","*",(t.revLiftPctChurn),($am("cumulativeReduction","pow",(0.7),(i))))))); // each subsequent trigger discounted
             });
-            const totalChurnReductionPct = Math.min(50, Math.round(cumulativeReduction));
-            const churnPrevented = baselineChurn * (totalChurnReductionPct / 100);
-            const revenueSavedM = (churnPrevented * p.avgRevPerCustomer) / 1_000_000;
+            const totalChurnReductionPct = $am("totalChurnReductionPct","min",(50),($am("totalChurnReductionPct","round",(cumulativeReduction))));
+            const churnPrevented = $am("churnPrevented","*",(baselineChurn),($am("churnPrevented","/",(totalChurnReductionPct),(100))));
+            const revenueSavedM = $am("revenueSavedM","/",($am("revenueSavedM","*",(churnPrevented),(p.avgRevPerCustomer))),(1_000_000));
 
             // Operational feasibility: how many alerts/day will fire?
             // Crude estimate: each trigger on average fires once/yr per relevant customer cohort.
-            const annualAlerts = this.selectedTriggers.length * customers * 0.04;
-            const dailyAlerts = Math.round(annualAlerts / 365);
-            const feasible = dailyAlerts <= p.cciAlertsPerDay;
-            const overflow = Math.max(0, dailyAlerts - p.cciAlertsPerDay);
+            const annualAlerts = $am("annualAlerts","*",($am("annualAlerts","*",(this.selectedTriggers.length),(customers))),(0.04));
+            const dailyAlerts = $am("dailyAlerts","round",($am("dailyAlerts","/",(annualAlerts),(365))));
+            const feasible = $am("feasible","<=",(dailyAlerts),(p.cciAlertsPerDay));
+            const overflow = $am("overflow","max",(0),($am("overflow","-",(dailyAlerts),(p.cciAlertsPerDay))));
 
             // Risk adjustments
-            const totalRisk = this.risks.employeeBacklash + this.risks.customerCreepiness + this.risks.biasRisk + (this.risks.falsePositiveRate / 4);
-            const riskGrade = totalRisk < 8 ? 'LOW' : (totalRisk < 13 ? 'MODERATE' : 'HIGH');
+            const totalRisk = $am("totalRisk","+",($am("totalRisk","+",($am("totalRisk","+",(this.risks.employeeBacklash),(this.risks.customerCreepiness))),(this.risks.biasRisk))),($am("totalRisk","/",(this.risks.falsePositiveRate),(4))));
+            const riskGrade = $am("riskGrade","<",(totalRisk),(8)) ? 'LOW' : ($am("riskGrade","<",(totalRisk),(13)) ? 'MODERATE' : 'HIGH');
 
             // CommBank benchmark
             const commBankBenchmark = { dataPoints: '157B', decisionsPerDay: '35M', churnReductionPct: 'hundreds of $M saved' };
 
             // Verdict
             let verdict, verdictColor, verdictBg, verdictTitle, verdictDesc, action;
-            if (this.selectedTriggers.length === 0) {
+            if ($am("runMath","===",(this.selectedTriggers.length),(0))) {
                 verdict = 'NO TRIGGERS';
                 verdictColor = 'text-slate-400'; verdictBg = 'bg-slate-500/10';
                 verdictTitle = 'Pick at least one conversation trigger.'; verdictDesc = ''; action = '';
@@ -11923,23 +11965,23 @@ window.AmrScenarioModels.register("nbc", ({window,document,Alpine,setTimeout,cle
             } else if (riskGrade === 'HIGH') {
                 verdict = 'RISK-HEAVY';
                 verdictTitle = 'High risk — feasible but ethically/operationally fragile.';
-                verdictDesc = `${totalChurnReductionPct}% churn reduction projected ($${revenueSavedM.toFixed(1)}M/yr saved), but the risk profile is heavy: employee backlash + customer creepiness + bias.`;
+                verdictDesc = `${totalChurnReductionPct}% churn reduction projected ($${$am("verdictDesc","fixed",(revenueSavedM),(1))}M/yr saved), but the risk profile is heavy: employee backlash + customer creepiness + bias.`;
                 action = 'Run a Customer Advisory Board on the 2 most invasive triggers before launch. The CommBank lesson: customers feel "understood" not "sold to" only if humans deliver the conversation.';
                 verdictColor = 'text-amber-400'; verdictBg = 'bg-amber-500/15 border-amber-500/40';
             } else {
                 verdict = 'COMMBANK-GRADE';
-                verdictTitle = `CommBank-Grade — projected $${revenueSavedM.toFixed(1)}M/yr churn prevention.`;
+                verdictTitle = `CommBank-Grade — projected $${$am("verdictTitle","fixed",(revenueSavedM),(1))}M/yr churn prevention.`;
                 verdictDesc = `${totalChurnReductionPct}% churn reduction across ${this.selectedTriggers.length} triggers, ${dailyAlerts} alerts/day (within capacity), risk profile ${riskGrade}.`;
                 action = 'Pilot with the top 2 triggers (highest revLiftPctChurn). Measure churn delta over 90 days. Only scale to the rest after the pilot proves the customer-feels-understood signal.';
                 verdictColor = 'text-green-400'; verdictBg = 'bg-green-500/15 border-green-500/40';
             }
 
             this.result = {
-                customers, baselineChurn: Math.round(baselineChurn), baselineLossM: Math.round(baselineLossM * 10) / 10,
-                totalChurnReductionPct, churnPrevented: Math.round(churnPrevented), revenueSavedM: Math.round(revenueSavedM * 10) / 10,
-                annualAlerts: Math.round(annualAlerts), dailyAlerts, feasible, overflow,
-                totalRisk: Math.round(totalRisk * 10) / 10, riskGrade,
-                triggerCount: this.selectedTriggers.length,
+                customers, baselineChurn: $am("baselineChurn","round",(baselineChurn)), baselineLossM: $am("baselineLossM","/",($am("baselineLossM","round",($am("baselineLossM","*",(baselineLossM),(10))))),(10)),
+                totalChurnReductionPct, churnPrevented: $am("churnPrevented","round",(churnPrevented)), revenueSavedM: $am("revenueSavedM","/",($am("revenueSavedM","round",($am("revenueSavedM","*",(revenueSavedM),(10))))),(10)),
+                annualAlerts: $am("annualAlerts","round",(annualAlerts)), dailyAlerts, feasible, overflow,
+                totalRisk: $am("totalRisk","/",($am("totalRisk","round",($am("totalRisk","*",(totalRisk),(10))))),(10)), riskGrade,
+                triggerCount: $am("triggerCount","count",(this.selectedTriggers.length)),
                 commBankBenchmark,
                 verdict, verdictTitle, verdictDesc, action, verdictColor, verdictBg
             };
@@ -11963,7 +12005,7 @@ window.AmrScenarioModels.register("nbc", ({window,document,Alpine,setTimeout,cle
 
 ## DATA
 - **Program**: ${this.program.programName}
-- **Customer base**: ${(r.customers/1_000_000).toFixed(1)}M
+- **Customer base**: ${$am("generatePrompt","fixed",($am("generatePrompt","/",(r.customers),(1_000_000))),(1))}M
 - **Baseline churn**: ${r.baselineChurn} customers/year ($${r.baselineLossM}M loss)
 - **Selected triggers**: ${r.triggerCount}
 ${triggerList}
@@ -11994,7 +12036,7 @@ TONE: Customer-first, ethically rigorous, executive-ready. End with: "If we cros
 
 ;
 /* ===== js/components/forge/digital-eagles.js ===== */
-window.AmrScenarioModels.register("eagles", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("eagles", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('digitalEaglesComponent', () => ({
         // Digital Eagles Ambassador Program Designer (book Ch.8 lines 4835-4859, Barclays 2013)
         // Barclays canonical pattern:
@@ -12058,54 +12100,49 @@ window.AmrScenarioModels.register("eagles", ({window,document,Alpine,setTimeout,
 
         runMath() {
             const p = this.program;
-            const targetVolunteers = Math.round(p.totalBranchStaff * (p.volunteerTargetPct / 100));
-            const customerHours    = targetVolunteers * p.customerTeachingHrsPerYr;
-            const customersTaught  = Math.round(customerHours / 0.75); // ~45 min per customer interaction
+            const targetVolunteers = $am("targetVolunteers","round",($am("targetVolunteers","*",(p.totalBranchStaff),($am("targetVolunteers","/",(p.volunteerTargetPct),(100))))));
+            const customerHours    = $am("customerHours","*",(targetVolunteers),(p.customerTeachingHrsPerYr));
+            const customersTaught  = $am("customersTaught","round",($am("customersTaught","/",(customerHours),(0.75)))); // ~45 min per customer interaction
 
             // Reframe quality determines whether you HIT your volunteer target or not.
             // Voluntary, story-celebrated, non-sales-aligned, anti-job-killer = real volunteers.
             // Otherwise: staff comply but don\'t engage, and the volunteer "rate" is mandatory.
-            const reframeScore = (
-                (6 - this.reframe.jobKillerNarrative) +     // lower is better
-                (6 - this.reframe.voluntaryVsMandatory) +   // lower is better
-                this.reframe.celebrateStories +              // higher is better
-                this.reframe.kpiAlignment                    // higher is better
-            ) / 4 * 20; // max 100
+            const reframeScore = $am("reframeScore","*",($am("reframeScore","/",($am("reframeScore","+",($am("reframeScore","+",($am("reframeScore","+",($am("reframeScore","-",(6),(this.reframe.jobKillerNarrative))),($am("reframeScore","-",(6),(this.reframe.voluntaryVsMandatory))))),(this.reframe.celebrateStories))),(this.reframe.kpiAlignment))),(4))),(20)); // max 100
 
-            const realVolunteerRate = Math.round(p.volunteerTargetPct * (reframeScore / 100));
-            const realVolunteers    = Math.round(p.totalBranchStaff * (realVolunteerRate / 100));
+            const realVolunteerRate = $am("realVolunteerRate","round",($am("realVolunteerRate","*",(p.volunteerTargetPct),($am("realVolunteerRate","/",(reframeScore),(100))))));
+            const realVolunteers    = $am("realVolunteers","round",($am("realVolunteers","*",(p.totalBranchStaff),($am("realVolunteers","/",(realVolunteerRate),(100))))));
 
             // Employee engagement lift = sum of selected-skill engagement lifts × reframe quality
-            const skillLift  = this.selectedSkills.reduce((s, k) => s + k.engagementLift, 0);
-            const engagementLiftPct = Math.round((skillLift * (reframeScore / 100)) / 8);
+            const skillLift  = this.selectedSkills.reduce((s, k) => $am("skillLift","+",(s),(k.engagementLift)), 0);
+            const engagementLiftPct = $am("engagementLiftPct","round",($am("engagementLiftPct","/",($am("engagementLiftPct","*",(skillLift),($am("engagementLiftPct","/",(reframeScore),(100))))),(8))));
 
             // Digital adoption lift among taught customers
             // Each Eagle teaches ~customersTaught/realVolunteers customers; assume 50% adoption lift in taught cohort
-            const adoptionLiftAbsolute = Math.round((customersTaught * 0.5) / 1000);  // K customers gaining digital fluency
-            const newDigitalAdoptionPct = Math.min(95, p.digitalAdoptionBaseline + Math.round((customersTaught * 0.5) / (p.totalBranchStaff * 30) * 100));
+            const adoptionLiftAbsolute = $am("adoptionLiftAbsolute","round",($am("adoptionLiftAbsolute","/",($am("adoptionLiftAbsolute","*",(customersTaught),(0.5))),(1000))));  // K customers gaining digital fluency
+            const newDigitalAdoptionPct = $am("newDigitalAdoptionPct","min",(95),($am("newDigitalAdoptionPct","+",(p.digitalAdoptionBaseline),($am("newDigitalAdoptionPct","round",($am("newDigitalAdoptionPct","*",($am("newDigitalAdoptionPct","/",($am("newDigitalAdoptionPct","*",(customersTaught),(0.5))),($am("newDigitalAdoptionPct","*",(p.totalBranchStaff),(30))))),(100))))))));
 
             // Verdict
             let verdict, verdictColor, verdictBg, verdictTitle, verdictDesc, action;
-            if (this.selectedSkills.length === 0) {
+            if ($am("runMath","===",(this.selectedSkills.length),(0))) {
                 verdict = 'NO SKILLS';
                 verdictColor = 'text-slate-400'; verdictBg = 'bg-slate-500/10';
                 verdictTitle = 'Pick at least one teaching skill.'; verdictDesc = ''; action = '';
-            } else if (this.reframe.kpiAlignment <= 2 || this.reframe.voluntaryVsMandatory >= 4) {
+            } else if ($am("kpiAlignment","<=",(this.reframe.kpiAlignment),(2)) || $am("voluntaryVsMandatory",">=",(this.reframe.voluntaryVsMandatory),(4))) {
                 verdict = 'COMPLIANCE FAILURE';
                 verdictTitle = 'Compliance Failure — this is selling, not teaching.';
                 verdictDesc = `KPI-aligned (${this.reframe.kpiAlignment}/5) and/or mandatory (${this.reframe.voluntaryVsMandatory}/5). Staff will go through the motions but the customer will detect they\'re being sold to. Barclays\'s magic was that they REALLY taught — no app KPI attached.`;
                 action = 'Strip every sales target from the program. Tie Eagles to teaching outcomes only (e.g. # community sessions, # customers helped). The book is explicit: "Their job wasn\'t to sell the app."';
                 verdictColor = 'text-red-400'; verdictBg = 'bg-red-500/15 border-red-500/40';
-            } else if (reframeScore < 50) {
+            } else if ($am("reframeScore","<",(reframeScore),(50))) {
                 verdict = 'WEAK REFRAME';
-                verdictTitle = `Weak reframe (${Math.round(reframeScore)}/100) — staff will not volunteer at scale.`;
+                verdictTitle = `Weak reframe (${$am("verdictTitle","round",(reframeScore))}/100) — staff will not volunteer at scale.`;
                 verdictDesc = `Real volunteer rate likely ${realVolunteerRate}% (target ${p.volunteerTargetPct}%). The job-killer narrative is still alive in the bank.`;
                 action = 'Run a series of CEO-led town halls explicitly addressing the redundancy fear. The Barclays trick: position digital fluency as a CAREER GROWTH skill for branch staff, not as the thing replacing them.';
                 verdictColor = 'text-amber-400'; verdictBg = 'bg-amber-500/15 border-amber-500/40';
             } else {
                 verdict = 'BARCLAYS-GRADE';
                 verdictTitle = `Barclays-Grade — projected ${realVolunteers} volunteers teaching ${customersTaught.toLocaleString()} customers/year.`;
-                verdictDesc = `Reframe score ${Math.round(reframeScore)}/100. Employee engagement lift +${engagementLiftPct} pp. Digital adoption rises to ${newDigitalAdoptionPct}%.`;
+                verdictDesc = `Reframe score ${$am("verdictDesc","round",(reframeScore))}/100. Employee engagement lift +${engagementLiftPct} pp. Digital adoption rises to ${newDigitalAdoptionPct}%.`;
                 action = 'Launch with a high-visibility moment: 100 inaugural Eagles named publicly. Run weekly "Eagle of the Week" stories. Track teaching hours as a celebrated metric, never a target.';
                 verdictColor = 'text-green-400'; verdictBg = 'bg-green-500/15 border-green-500/40';
             }
@@ -12113,10 +12150,10 @@ window.AmrScenarioModels.register("eagles", ({window,document,Alpine,setTimeout,
             this.result = {
                 targetVolunteers, realVolunteerRate, realVolunteers,
                 customerHours, customersTaught,
-                reframeScore: Math.round(reframeScore),
+                reframeScore: $am("reframeScore","round",(reframeScore)),
                 engagementLiftPct, adoptionLiftAbsolute,
                 newDigitalAdoptionPct, baselineAdoption: p.digitalAdoptionBaseline,
-                skillCount: this.selectedSkills.length,
+                skillCount: $am("skillCount","count",(this.selectedSkills.length)),
                 barclaysBenchmark: { volunteers: 18000, country: 'UK', launched: 2013 },
                 verdict, verdictTitle, verdictDesc, action, verdictColor, verdictBg
             };
@@ -12510,7 +12547,7 @@ document.addEventListener('alpine:init', () => {
 
 ;
 /* ===== js/components/radar/zombie-projects.js ===== */
-window.AmrScenarioModels.register("zombieproj", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("zombieproj", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('zombieProjectsComponent', () => ({
         result: null,
         loading: false,
@@ -12522,12 +12559,12 @@ window.AmrScenarioModels.register("zombieproj", ({window,document,Alpine,setTime
         marketRatePerFTE: 15000,
 
         addProject() {
-            if (this.projects.length >= 5) return;
-            this.projects.push({ name: 'Project ' + (this.projects.length + 1), monthsSinceValue: 3, budgetConsumed: 50, budgetTotal: 400, ftCount: 3, timeRemaining: 6, businessCaseValid: 'yes', sponsorEngaged: 'yes', morale: 3 });
+            if ($am("addProject",">=",(this.projects.length),(5))) return;
+            this.projects.push({ name: 'Project ' + ($am("name","+",(this.projects.length),(1))), monthsSinceValue: 3, budgetConsumed: 50, budgetTotal: 400, ftCount: 3, timeRemaining: 6, businessCaseValid: 'yes', sponsorEngaged: 'yes', morale: 3 });
         },
 
         removeProject(index) {
-            if (this.projects.length <= 1) return;
+            if ($am("removeProject","<=",(this.projects.length),(1))) return;
             this.projects.splice(index, 1);
         },
 
@@ -12540,41 +12577,34 @@ window.AmrScenarioModels.register("zombieproj", ({window,document,Alpine,setTime
 
         runAnalysis() {
             const analyzed = this.projects.map(p => {
-                const months = Math.max(0, parseInt(p.monthsSinceValue) || 0);
+                const months = $am("months","max",(0),(parseInt(p.monthsSinceValue) || 0));
                 const inputBudget = parseInt(p.budgetConsumed);
-                const budget = Math.max(0, Math.min(100, Number.isFinite(inputBudget) ? inputBudget : 50));
-                const budgetTotal = Math.max(1, parseInt(p.budgetTotal) || 400);
-                const ftCount = Math.max(1, parseInt(p.ftCount) || 3);
+                const budget = $am("budget","max",(0),($am("budget","min",(100),(Number.isFinite(inputBudget) ? inputBudget : 50))));
+                const budgetTotal = $am("budgetTotal","max",(1),(parseInt(p.budgetTotal) || 400));
+                const ftCount = $am("ftCount","max",(1),(parseInt(p.ftCount) || 3));
                 const inputMonths = parseInt(p.timeRemaining);
-                const timeRemaining = Math.max(0, Number.isFinite(inputMonths) ? inputMonths : 6);
+                const timeRemaining = $am("timeRemaining","max",(0),(Number.isFinite(inputMonths) ? inputMonths : 6));
                 const bizValid = p.businessCaseValid === 'yes' ? 1 : 0;
                 const sponsorActive = p.sponsorEngaged === 'yes' ? 1 : 0;
-                const morale = Math.max(1, Math.min(5, parseInt(p.morale) || 3));
+                const morale = $am("morale","max",(1),($am("morale","min",(5),(parseInt(p.morale) || 3))));
 
                 // Normalized months stale: 0-12+ mapped to 0-1
-                const monthsNorm = Math.min(1, months / 12);
+                const monthsNorm = $am("monthsNorm","min",(1),($am("monthsNorm","/",(months),(12))));
                 // Budget consumed: 0-100 mapped to 0-1
-                const budgetNorm = budget / 100;
+                const budgetNorm = $am("budgetNorm","/",(budget),(100));
 
                 // zombie_score formula per spec
-                const score = Math.min(100, Math.max(0, Math.round(
-                    (monthsNorm * 0.25 +
-                     budgetNorm * 0.25 +
-                     (1 - bizValid) * 0.20 +
-                     (1 - sponsorActive) * 0.15 +
-                     ((6 - morale) / 5) * 0.15
-                    ) * 100
-                )));
+                const score = $am("analyzed","min",(100),($am("analyzed","max",(0),($am("analyzed","round",($am("analyzed","*",($am("analyzed","+",($am("analyzed","+",($am("analyzed","+",($am("analyzed","+",($am("analyzed","*",(monthsNorm),(0.25))),($am("analyzed","*",(budgetNorm),(0.25))))),($am("analyzed","*",($am("analyzed","-",(1),(bizValid))),(0.20))))),($am("analyzed","*",($am("analyzed","-",(1),(sponsorActive))),(0.15))))),($am("analyzed","*",($am("analyzed","/",($am("analyzed","-",(6),(morale))),(5))),(0.15))))),(100))))))));
 
                 let recommendation, recColor, recIcon;
-                if (score > 70) { recommendation = 'KILL'; recColor = 'text-red-400'; recIcon = 'fa-skull-crossbones'; }
-                else if (score >= 40) { recommendation = 'PIVOT'; recColor = 'text-yellow-400'; recIcon = 'fa-arrows-rotate'; }
+                if ($am("analyzed",">",(score),(70))) { recommendation = 'KILL'; recColor = 'text-red-400'; recIcon = 'fa-skull-crossbones'; }
+                else if ($am("analyzed",">=",(score),(40))) { recommendation = 'PIVOT'; recColor = 'text-yellow-400'; recIcon = 'fa-arrows-rotate'; }
                 else { recommendation = 'REVIVE'; recColor = 'text-green-400'; recIcon = 'fa-heart-pulse'; }
 
                 // Financial analysis
-                const budgetAtRisk = Math.round(budgetTotal * (budget / 100));
-                const sunkCost = Math.round(budgetTotal * (score / 100) * (timeRemaining / 12));
-                const opportunityCost = ftCount * this.marketRatePerFTE * timeRemaining;
+                const budgetAtRisk = $am("budgetAtRisk","round",($am("budgetAtRisk","*",(budgetTotal),($am("budgetAtRisk","/",(budget),(100))))));
+                const sunkCost = $am("sunkCost","round",($am("sunkCost","*",($am("sunkCost","*",(budgetTotal),($am("sunkCost","/",(score),(100))))),($am("sunkCost","/",(timeRemaining),(12))))));
+                const opportunityCost = $am("opportunityCost","*",($am("opportunityCost","*",(ftCount),(this.marketRatePerFTE))),(timeRemaining));
 
                 return {
                     name: p.name, months, budget, budgetTotal, ftCount, timeRemaining,
@@ -12584,18 +12614,18 @@ window.AmrScenarioModels.register("zombieproj", ({window,document,Alpine,setTime
                 };
             });
 
-            const ranked = [...analyzed].sort((a, b) => b.score - a.score);
-            const avgScore = Math.round(analyzed.reduce((s, p) => s + p.score, 0) / analyzed.length);
+            const ranked = [...analyzed].sort((a, b) => $am("ranked","-",(b.score),(a.score)));
+            const avgScore = $am("avgScore","round",($am("avgScore","/",(analyzed.reduce((s, p) => $am("avgScore","+",(s),(p.score)), 0)),(analyzed.length))));
 
             // Total zombie budget = sum(project_budget * zombie_score / 100)
-            const totalZombieBudget = analyzed.reduce((s, p) => s + Math.round(p.budgetTotal * p.score / 100), 0);
-            const totalSunkCost = analyzed.reduce((s, p) => s + p.sunkCost, 0);
-            const totalOpportunityCost = analyzed.reduce((s, p) => s + p.opportunityCost, 0);
+            const totalZombieBudget = analyzed.reduce((s, p) => $am("totalZombieBudget","+",(s),($am("totalZombieBudget","round",($am("totalZombieBudget","/",($am("totalZombieBudget","*",(p.budgetTotal),(p.score))),(100)))))), 0);
+            const totalSunkCost = analyzed.reduce((s, p) => $am("totalSunkCost","+",(s),(p.sunkCost)), 0);
+            const totalOpportunityCost = analyzed.reduce((s, p) => $am("totalOpportunityCost","+",(s),(p.opportunityCost)), 0);
 
             let portfolioHealth, healthColor;
-            if (avgScore < 30) { portfolioHealth = 'Healthy'; healthColor = 'text-green-400'; }
-            else if (avgScore < 50) { portfolioHealth = 'At Risk'; healthColor = 'text-yellow-400'; }
-            else if (avgScore < 70) { portfolioHealth = 'Infected'; healthColor = 'text-orange-400'; }
+            if ($am("avgScore","<",(avgScore),(30))) { portfolioHealth = 'Healthy'; healthColor = 'text-green-400'; }
+            else if ($am("avgScore","<",(avgScore),(50))) { portfolioHealth = 'At Risk'; healthColor = 'text-yellow-400'; }
+            else if ($am("avgScore","<",(avgScore),(70))) { portfolioHealth = 'Infected'; healthColor = 'text-orange-400'; }
             else { portfolioHealth = 'Zombie Apocalypse'; healthColor = 'text-red-400'; }
 
             // Bar chart data
@@ -12634,7 +12664,7 @@ window.AmrScenarioModels.register("zombieproj", ({window,document,Alpine,setTime
             if (!this.result) return '';
             const r = this.result;
             const projectDetail = r.ranked.map(p =>
-                `- ${p.name}: Zombie ${p.score}/100 (${p.recommendation}) | Months stale: ${p.months} | Budget: ${p.budget}% of $${p.budgetTotal}k consumed | FTEs: ${p.ftCount} | Morale: ${p.morale}/5 | Biz case valid: ${p.bizValid ? 'Yes' : 'No'} | Sponsor: ${p.sponsorActive ? 'Yes' : 'No'} | Sunk cost exposure: $${p.sunkCost}k | Opportunity cost: $${p.opportunityCost / 1000}k`
+                `- ${p.name}: Zombie ${p.score}/100 (${p.recommendation}) | Months stale: ${p.months} | Budget: ${p.budget}% of $${p.budgetTotal}k consumed | FTEs: ${p.ftCount} | Morale: ${p.morale}/5 | Biz case valid: ${p.bizValid ? 'Yes' : 'No'} | Sponsor: ${p.sponsorActive ? 'Yes' : 'No'} | Sunk cost exposure: $${p.sunkCost}k | Opportunity cost: $${$am("projectDetail","/",(p.opportunityCost),(1000))}k`
             ).join('\n');
 
             return `ACT AS: A Portfolio Rationalization Consultant and "Project Undertaker" for enterprise IT.
@@ -12643,7 +12673,7 @@ window.AmrScenarioModels.register("zombieproj", ({window,document,Alpine,setTime
 Portfolio Health: ${r.portfolioHealth} | Avg Zombie Score: ${r.avgScore}/100
 Total Zombie Budget Exposure: $${r.totalZombieBudget}k
 Total Sunk Cost Projection: $${r.totalSunkCost}k
-Total Opportunity Cost (FTEs x market rate x remaining months): $${Math.round(r.totalOpportunityCost / 1000)}k
+Total Opportunity Cost (FTEs x market rate x remaining months): $${$am("generatePrompt","round",($am("generatePrompt","/",(r.totalOpportunityCost),(1000))))}k
 
 ### Project Rankings (worst first):
 ${projectDetail}
@@ -12666,7 +12696,7 @@ TONE: Brutally honest, pragmatic, empathetic to the human cost of killing projec
 ;
 /* ===== js/components/radar/resistance-radar.js ===== */
 // Ch.8 — Stakeholder resistance archetypes
-window.AmrScenarioModels.register("resisttype", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("resisttype", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('resistanceRadarComponent', () => ({
         result: null,
         loading: false,
@@ -12697,12 +12727,12 @@ window.AmrScenarioModels.register("resisttype", ({window,document,Alpine,setTime
         },
 
         addStakeholder() {
-            if (this.stakeholders.length >= 5) return;
-            this.stakeholders.push({ name: 'Stakeholder ' + (this.stakeholders.length + 1), q1: 3, q2: 3, q3: 3, q4: 3, influence: 3 });
+            if ($am("addStakeholder",">=",(this.stakeholders.length),(5))) return;
+            this.stakeholders.push({ name: 'Stakeholder ' + ($am("name","+",(this.stakeholders.length),(1))), q1: 3, q2: 3, q3: 3, q4: 3, influence: 3 });
         },
 
         removeStakeholder(index) {
-            if (this.stakeholders.length <= 1) return;
+            if ($am("removeStakeholder","<=",(this.stakeholders.length),(1))) return;
             this.stakeholders.splice(index, 1);
         },
 
@@ -12714,25 +12744,25 @@ window.AmrScenarioModels.register("resisttype", ({window,document,Alpine,setTime
         },
 
         classifyArchetype(q1, q2, q3, q4) {
-            const avg = (q1 + q2 + q3 + q4) / 4;
-            if (q1 < 2.5 && q2 > 3) return 'Defender';
-            if (q3 < 2 && q1 < 3) return 'Burned Veteran';
-            if (q2 < 2 && q4 > 3) return 'Gatekeeper';
-            if (avg > 3.5) return 'Ally';
+            const avg = $am("avg","/",($am("avg","+",($am("avg","+",($am("avg","+",(q1),(q2))),(q3))),(q4))),(4));
+            if ($am("classifyArchetype","<",(q1),(2.5)) && $am("classifyArchetype",">",(q2),(3))) return 'Defender';
+            if ($am("classifyArchetype","<",(q3),(2)) && $am("classifyArchetype","<",(q1),(3))) return 'Burned Veteran';
+            if ($am("classifyArchetype","<",(q2),(2)) && $am("classifyArchetype",">",(q4),(3))) return 'Gatekeeper';
+            if ($am("classifyArchetype",">",(avg),(3.5))) return 'Ally';
             return 'Neutral';
         },
 
         runAnalysis() {
             const analyzed = this.stakeholders.map(s => {
-                const q1 = Math.max(1, Math.min(5, parseInt(s.q1) || 3));
-                const q2 = Math.max(1, Math.min(5, parseInt(s.q2) || 3));
-                const q3 = Math.max(1, Math.min(5, parseInt(s.q3) || 3));
-                const q4 = Math.max(1, Math.min(5, parseInt(s.q4) || 3));
-                const influence = Math.max(1, Math.min(5, parseInt(s.influence) || 3));
-                const avg = Math.round(((q1 + q2 + q3 + q4) / 4) * 10) / 10;
+                const q1 = $am("q1","max",(1),($am("q1","min",(5),(parseInt(s.q1) || 3))));
+                const q2 = $am("q2","max",(1),($am("q2","min",(5),(parseInt(s.q2) || 3))));
+                const q3 = $am("q3","max",(1),($am("q3","min",(5),(parseInt(s.q3) || 3))));
+                const q4 = $am("q4","max",(1),($am("q4","min",(5),(parseInt(s.q4) || 3))));
+                const influence = $am("influence","max",(1),($am("influence","min",(5),(parseInt(s.influence) || 3))));
+                const avg = $am("avg","/",($am("avg","round",($am("avg","*",($am("avg","/",($am("avg","+",($am("avg","+",($am("avg","+",(q1),(q2))),(q3))),(q4))),(4))),(10))))),(10));
 
                 const archetype = this.classifyArchetype(q1, q2, q3, q4);
-                const resistanceLevel = Math.round((1 - (avg - 1) / 4) * 100);
+                const resistanceLevel = $am("resistanceLevel","round",($am("resistanceLevel","*",($am("resistanceLevel","-",(1),($am("resistanceLevel","/",($am("resistanceLevel","-",(avg),(1))),(4))))),(100))));
 
                 return {
                     name: s.name,
@@ -12744,35 +12774,35 @@ window.AmrScenarioModels.register("resisttype", ({window,document,Alpine,setTime
             });
 
             // Coalition strength = sum(ally_influence) / sum(all_influence)
-            const allyInfluence = analyzed.filter(a => a.archetype === 'Ally').reduce((s, a) => s + a.influence, 0);
-            const totalInfluence = analyzed.reduce((s, a) => s + a.influence, 0);
-            const coalitionStrength = totalInfluence > 0 ? Math.round((allyInfluence / totalInfluence) * 100) : 0;
+            const allyInfluence = analyzed.filter(a => a.archetype === 'Ally').reduce((s, a) => $am("allyInfluence","+",(s),(a.influence)), 0);
+            const totalInfluence = analyzed.reduce((s, a) => $am("totalInfluence","+",(s),(a.influence)), 0);
+            const coalitionStrength = $am("coalitionStrength",">",(totalInfluence),(0)) ? $am("coalitionStrength","round",($am("coalitionStrength","*",($am("coalitionStrength","/",(allyInfluence),(totalInfluence))),(100)))) : 0;
 
             // Archetype counts
             const archetypeCounts = {};
             Object.keys(this.archetypes).forEach(a => archetypeCounts[a] = 0);
             analyzed.forEach(s => archetypeCounts[s.archetype]++);
 
-            const avgResistance = Math.round(analyzed.reduce((s, a) => s + a.resistanceLevel, 0) / analyzed.length);
+            const avgResistance = $am("avgResistance","round",($am("avgResistance","/",(analyzed.reduce((s, a) => $am("avgResistance","+",(s),(a.resistanceLevel)), 0)),(analyzed.length))));
 
             let riskLevel, riskColor;
-            if (avgResistance >= 70) { riskLevel = 'Critical'; riskColor = 'text-red-400'; }
-            else if (avgResistance >= 50) { riskLevel = 'High'; riskColor = 'text-orange-400'; }
-            else if (avgResistance >= 30) { riskLevel = 'Moderate'; riskColor = 'text-yellow-400'; }
+            if ($am("avgResistance",">=",(avgResistance),(70))) { riskLevel = 'Critical'; riskColor = 'text-red-400'; }
+            else if ($am("avgResistance",">=",(avgResistance),(50))) { riskLevel = 'High'; riskColor = 'text-orange-400'; }
+            else if ($am("avgResistance",">=",(avgResistance),(30))) { riskLevel = 'Moderate'; riskColor = 'text-yellow-400'; }
             else { riskLevel = 'Low'; riskColor = 'text-green-400'; }
 
             // Bar chart: resistance level per stakeholder
             const barLabels = analyzed.map(a => a.name);
             const barDatasets = [
                 { label: 'Resistance %', data: analyzed.map(a => a.resistanceLevel), backgroundColor: '#ef4444' },
-                { label: 'Influence', data: analyzed.map(a => a.influence * 20), backgroundColor: '#3b82f6' }
+                { label: 'Influence', data: analyzed.map(a => $am("data","*",(a.influence),(20))), backgroundColor: '#3b82f6' }
             ];
 
             this.result = {
                 stakeholders: analyzed, archetypeCounts,
                 coalitionStrength, avgResistance, riskLevel, riskColor,
-                allies: analyzed.filter(a => a.archetype === 'Ally').length,
-                resistors: analyzed.filter(a => ['Defender', 'Burned Veteran', 'Gatekeeper'].includes(a.archetype)).length,
+                allies: $am("allies","count",(analyzed.filter(a => a.archetype === 'Ally').length)),
+                resistors: $am("resistors","count",(analyzed.filter(a => ['Defender', 'Burned Veteran', 'Gatekeeper'].includes(a.archetype)).length)),
                 barLabels, barDatasets
             };
 
@@ -12808,7 +12838,7 @@ Overall Resistance: ${r.avgResistance}% | Risk Level: ${r.riskLevel}
 Coalition Strength: ${r.coalitionStrength}% (ally influence / total influence)
 Balance: ${r.allies} allies vs ${r.resistors} resistors
 
-### Archetype Distribution: ${Object.entries(r.archetypeCounts).filter(([,v]) => v > 0).map(([k,v]) => `${k}: ${v}`).join(', ')}
+### Archetype Distribution: ${Object.entries(r.archetypeCounts).filter(([,v]) => $am("generatePrompt",">",(v),(0))).map(([k,v]) => `${k}: ${v}`).join(', ')}
 
 ### Per-Person Profiles & Engagement Plans:
 ${stakeholderDetail}
@@ -12827,7 +12857,7 @@ TONE: Politically savvy, empathetic to fear of change, relentlessly focused on b
 
 ;
 /* ===== js/components/radar/strategy-compass.js ===== */
-window.AmrScenarioModels.register("stratcompass", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("stratcompass", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('strategyCompassComponent', () => ({
         result: null,
         loading: false,
@@ -12838,10 +12868,10 @@ window.AmrScenarioModels.register("stratcompass", ({window,document,Alpine,setTi
         quadrantIcons: { growth: 'fa-chart-line', cost: 'fa-scissors', innovation: 'fa-lightbulb', compliance: 'fa-shield-halved' },
 
         get totalAllocation() {
-            return Object.values(this.allocations).reduce((s, v) => s + (parseInt(v) || 0), 0);
+            return Object.values(this.allocations).reduce((s, v) => $am("totalAllocation","+",(s),(parseInt(v) || 0)), 0);
         },
         get isValidTotal() {
-            return this.totalAllocation === 100;
+            return $am("isValidTotal","===",(this.totalAllocation),(100));
         },
 
         calculate() {
@@ -12855,54 +12885,54 @@ window.AmrScenarioModels.register("stratcompass", ({window,document,Alpine,setTi
         runAnalysis() {
             const alloc = {};
             this.quadrants.forEach(q => {
-                alloc[q] = Math.max(0, Math.min(100, parseInt(this.allocations[q]) || 0));
+                alloc[q] = $am("runAnalysis","max",(0),($am("runAnalysis","min",(100),(parseInt(this.allocations[q]) || 0))));
             });
             const vals = this.quadrants.map(q => alloc[q]);
 
             // Balance score = 100 - std_dev(allocations) * 2.5
-            const mean = vals.reduce((s, v) => s + v, 0) / vals.length;
-            const stdDev = Math.sqrt(vals.reduce((s, v) => s + Math.pow(v - mean, 2), 0) / vals.length);
-            const balanceScore = Math.max(0, Math.round(100 - stdDev * 2.5));
+            const mean = $am("mean","/",(vals.reduce((s, v) => $am("mean","+",(s),(v)), 0)),(vals.length));
+            const stdDev = $am("stdDev","sqrt",($am("stdDev","/",(vals.reduce((s, v) => $am("stdDev","+",(s),($am("stdDev","pow",($am("stdDev","-",(v),(mean))),(2)))), 0)),(vals.length))));
+            const balanceScore = $am("balanceScore","max",(0),($am("balanceScore","round",($am("balanceScore","-",(100),($am("balanceScore","*",(stdDev),(2.5))))))));
 
             // Strategic posture classification per spec
             let posture, postureColor, postureDesc;
-            if (alloc.growth > 40) {
+            if ($am("growth",">",(alloc.growth),(40))) {
                 posture = 'Growth Aggressor'; postureColor = 'text-blue-400';
                 postureDesc = 'Betting big on expansion. Watch for compliance debt and operational strain.';
-            } else if (alloc.cost > 40) {
+            } else if ($am("cost",">",(alloc.cost),(40))) {
                 posture = 'Efficiency Machine'; postureColor = 'text-yellow-400';
                 postureDesc = 'Cost-focused. Risk of cutting muscle, not just fat. Innovation starves.';
-            } else if (alloc.innovation > 40) {
+            } else if ($am("innovation",">",(alloc.innovation),(40))) {
                 posture = 'Innovation Lab'; postureColor = 'text-purple-400';
                 postureDesc = 'High R&D bet. Ensure experiments convert to revenue before runway depletes.';
-            } else if (alloc.compliance > 40) {
+            } else if ($am("compliance",">",(alloc.compliance),(40))) {
                 posture = 'Fortress'; postureColor = 'text-orange-400';
                 postureDesc = 'Defensive posture. May survive regulation but lose market share to agile competitors.';
-            } else if (balanceScore > 80) {
+            } else if ($am("balanceScore",">",(balanceScore),(80))) {
                 posture = 'Balanced Explorer'; postureColor = 'text-green-400';
                 postureDesc = 'Diversified strategy. Strong across all dimensions. Sustainable but may lack bold bets.';
             } else {
                 posture = 'Tilted Strategy'; postureColor = 'text-cyan-400';
-                const dominant = this.quadrants.reduce((a, b) => alloc[a] >= alloc[b] ? a : b);
+                const dominant = this.quadrants.reduce((a, b) => $am("dominant",">=",(alloc[a]),(alloc[b])) ? a : b);
                 postureDesc = `Leaning toward ${this.quadrantLabels[dominant]} without full commitment. Clarify strategic intent.`;
             }
 
             // Tension pairs analysis
             const tensionPairs = [];
-            const growthCostDelta = Math.abs(alloc.growth - alloc.cost);
-            if (growthCostDelta > 20) {
+            const growthCostDelta = $am("growthCostDelta","abs",($am("growthCostDelta","-",(alloc.growth),(alloc.cost))));
+            if ($am("growthCostDelta",">",(growthCostDelta),(20))) {
                 tensionPairs.push({
                     pair: 'Growth vs Cost', delta: growthCostDelta,
-                    analysis: alloc.growth > alloc.cost
+                    analysis: $am("growth",">",(alloc.growth),(alloc.cost))
                         ? 'Growth-heavy: scaling without efficiency creates unsustainable burn rate.'
                         : 'Cost-heavy: over-optimizing current state while competitors capture new markets.'
                 });
             }
-            const innovCompDelta = Math.abs(alloc.innovation - alloc.compliance);
-            if (innovCompDelta > 20) {
+            const innovCompDelta = $am("innovCompDelta","abs",($am("innovCompDelta","-",(alloc.innovation),(alloc.compliance))));
+            if ($am("innovCompDelta",">",(innovCompDelta),(20))) {
                 tensionPairs.push({
                     pair: 'Innovation vs Compliance', delta: innovCompDelta,
-                    analysis: alloc.innovation > alloc.compliance
+                    analysis: $am("innovation",">",(alloc.innovation),(alloc.compliance))
                         ? 'Innovation-heavy: moving fast and breaking things in a regulated industry is dangerous.'
                         : 'Compliance-heavy: regulatory paralysis kills experimentation and attracts talent-repelling bureaucracy.'
                 });
@@ -12910,12 +12940,12 @@ window.AmrScenarioModels.register("stratcompass", ({window,document,Alpine,setTi
 
             // Hidden risks per extreme allocation
             const hiddenRisks = [];
-            if (alloc.growth > 50) hiddenRisks.push('Hyper-growth without governance creates technical debt that compounds exponentially.');
-            if (alloc.cost > 50) hiddenRisks.push('Deep cost-cutting triggers talent attrition of your best people who have options.');
-            if (alloc.innovation > 50) hiddenRisks.push('Innovation theater: many experiments, few scaled. Risk of science fair syndrome.');
-            if (alloc.compliance > 50) hiddenRisks.push('Compliance fortress becomes a golden cage: safe but unable to compete or attract talent.');
+            if ($am("growth",">",(alloc.growth),(50))) hiddenRisks.push('Hyper-growth without governance creates technical debt that compounds exponentially.');
+            if ($am("cost",">",(alloc.cost),(50))) hiddenRisks.push('Deep cost-cutting triggers talent attrition of your best people who have options.');
+            if ($am("innovation",">",(alloc.innovation),(50))) hiddenRisks.push('Innovation theater: many experiments, few scaled. Risk of science fair syndrome.');
+            if ($am("compliance",">",(alloc.compliance),(50))) hiddenRisks.push('Compliance fortress becomes a golden cage: safe but unable to compete or attract talent.');
             this.quadrants.forEach(q => {
-                if (alloc[q] < 10) hiddenRisks.push(`${this.quadrantLabels[q]} at ${alloc[q]}%: critical blind spot forming. Will manifest as crisis within 12 months.`);
+                if ($am("runAnalysis","<",(alloc[q]),(10))) hiddenRisks.push(`${this.quadrantLabels[q]} at ${alloc[q]}%: critical blind spot forming. Will manifest as crisis within 12 months.`);
             });
 
             const compassData = this.quadrants.map(q => ({
@@ -12927,11 +12957,11 @@ window.AmrScenarioModels.register("stratcompass", ({window,document,Alpine,setTi
             const radarValues = vals;
 
             this.result = {
-                allocations: alloc, compassData, balanceScore, stdDev: Math.round(stdDev * 10) / 10,
+                allocations: alloc, compassData, balanceScore, stdDev: $am("stdDev","/",($am("stdDev","round",($am("stdDev","*",(stdDev),(10))))),(10)),
                 posture, postureColor, postureDesc,
                 tensionPairs, hiddenRisks, radarLabels, radarValues,
-                dominant: this.quadrantLabels[this.quadrants.reduce((a, b) => alloc[a] >= alloc[b] ? a : b)],
-                smallest: this.quadrantLabels[this.quadrants.reduce((a, b) => alloc[a] <= alloc[b] ? a : b)]
+                dominant: this.quadrantLabels[this.quadrants.reduce((a, b) => $am("dominant",">=",(alloc[a]),(alloc[b])) ? a : b)],
+                smallest: this.quadrantLabels[this.quadrants.reduce((a, b) => $am("smallest","<=",(alloc[a]),(alloc[b])) ? a : b)]
             };
 
             this.$nextTick(() => {
@@ -12954,10 +12984,10 @@ window.AmrScenarioModels.register("stratcompass", ({window,document,Alpine,setTi
             if (!this.result) return '';
             const r = this.result;
             const allocDetail = r.compassData.map(d => `- ${d.label}: ${d.value}%`).join('\n');
-            const tensionDetail = r.tensionPairs.length > 0
+            const tensionDetail = $am("tensionDetail",">",(r.tensionPairs.length),(0))
                 ? r.tensionPairs.map(t => `- ${t.pair} (delta ${t.delta}%): ${t.analysis}`).join('\n')
                 : 'No major tensions detected.';
-            const riskDetail = r.hiddenRisks.length > 0
+            const riskDetail = $am("riskDetail",">",(r.hiddenRisks.length),(0))
                 ? r.hiddenRisks.map(h => `- ${h}`).join('\n')
                 : 'No extreme allocation risks.';
 
@@ -12991,7 +13021,7 @@ TONE: Strategic, board-level, grounded in financial services competitive dynamic
 
 ;
 /* ===== js/components/radar/facts-audit.js ===== */
-window.AmrScenarioModels.register("factsaudit", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("factsaudit", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('factsAuditComponent', () => ({
         result: null,
         loading: false,
@@ -13018,12 +13048,12 @@ window.AmrScenarioModels.register("factsaudit", ({window,document,Alpine,setTime
         },
 
         addUseCase() {
-            if (this.useCases.length >= 3) return;
-            this.useCases.push({ name: 'AI Use Case ' + (this.useCases.length + 1), scores: { fairness: 3, accountability: 3, completeness: 3, transparency: 3, security: 3 } });
+            if ($am("addUseCase",">=",(this.useCases.length),(3))) return;
+            this.useCases.push({ name: 'AI Use Case ' + ($am("name","+",(this.useCases.length),(1))), scores: { fairness: 3, accountability: 3, completeness: 3, transparency: 3, security: 3 } });
         },
 
         removeUseCase(index) {
-            if (this.useCases.length <= 1) return;
+            if ($am("removeUseCase","<=",(this.useCases.length),(1))) return;
             this.useCases.splice(index, 1);
         },
 
@@ -13038,44 +13068,44 @@ window.AmrScenarioModels.register("factsaudit", ({window,document,Alpine,setTime
             const analyzed = this.useCases.map(uc => {
                 const scores = {};
                 this.dimensions.forEach(d => {
-                    scores[d] = Math.max(1, Math.min(5, parseInt(uc.scores[d]) || 3));
+                    scores[d] = $am("analyzed","max",(1),($am("analyzed","min",(5),(parseInt(uc.scores[d]) || 3))));
                 });
                 const values = Object.values(scores);
-                const avg = values.reduce((s, v) => s + v, 0) / values.length;
-                const riskLevel = Math.round((5 - avg) * 10) / 10;
-                const weakest = this.dimensions.reduce((a, b) => scores[a] <= scores[b] ? a : b);
+                const avg = $am("avg","/",(values.reduce((s, v) => $am("avg","+",(s),(v)), 0)),(values.length));
+                const riskLevel = $am("riskLevel","/",($am("riskLevel","round",($am("riskLevel","*",($am("riskLevel","-",(5),(avg))),(10))))),(10));
+                const weakest = this.dimensions.reduce((a, b) => $am("weakest","<=",(scores[a]),(scores[b])) ? a : b);
 
                 // EU AI Act risk classification
                 let euRiskClass;
-                if (riskLevel > 3.5) euRiskClass = 'Unacceptable';
-                else if (riskLevel > 2) euRiskClass = 'High-Risk';
-                else if (riskLevel > 1) euRiskClass = 'Limited';
+                if ($am("analyzed",">",(riskLevel),(3.5))) euRiskClass = 'Unacceptable';
+                else if ($am("analyzed",">",(riskLevel),(2))) euRiskClass = 'High-Risk';
+                else if ($am("analyzed",">",(riskLevel),(1))) euRiskClass = 'Limited';
                 else euRiskClass = 'Minimal';
 
                 return {
-                    name: uc.name, scores, avg: Math.round(avg * 10) / 10,
+                    name: uc.name, scores, avg: $am("avg","/",($am("avg","round",($am("avg","*",(avg),(10))))),(10)),
                     riskLevel, weakest, euRiskClass,
-                    riskColor: riskLevel > 3 ? 'text-red-400' : riskLevel > 2 ? 'text-orange-400' : riskLevel > 1 ? 'text-yellow-400' : 'text-green-400'
+                    riskColor: $am("riskColor",">",(riskLevel),(3)) ? 'text-red-400' : $am("riskColor",">",(riskLevel),(2)) ? 'text-orange-400' : $am("riskColor",">",(riskLevel),(1)) ? 'text-yellow-400' : 'text-green-400'
                 };
             });
 
             // Aggregate scores
             const aggregateScores = {};
             this.dimensions.forEach(d => {
-                aggregateScores[d] = Math.round((analyzed.reduce((s, uc) => s + uc.scores[d], 0) / analyzed.length) * 10) / 10;
+                aggregateScores[d] = $am("runAnalysis","/",($am("runAnalysis","round",($am("runAnalysis","*",($am("runAnalysis","/",(analyzed.reduce((s, uc) => $am("runAnalysis","+",(s),(uc.scores[d])), 0)),(analyzed.length))),(10))))),(10));
             });
             const aggValues = Object.values(aggregateScores);
-            const overallAvg = Math.round((aggValues.reduce((s, v) => s + v, 0) / aggValues.length) * 10) / 10;
+            const overallAvg = $am("overallAvg","/",($am("overallAvg","round",($am("overallAvg","*",($am("overallAvg","/",(aggValues.reduce((s, v) => $am("overallAvg","+",(s),(v)), 0)),(aggValues.length))),(10))))),(10));
 
             // Weakest dimension overall = argmin
-            const weakestDim = this.dimensions.reduce((a, b) => aggregateScores[a] <= aggregateScores[b] ? a : b);
+            const weakestDim = this.dimensions.reduce((a, b) => $am("weakestDim","<=",(aggregateScores[a]),(aggregateScores[b])) ? a : b);
 
             // Regulatory grade
             let grade, gradeColor;
-            if (overallAvg >= 4.5) { grade = 'A'; gradeColor = 'text-green-400'; }
-            else if (overallAvg >= 3.5) { grade = 'B'; gradeColor = 'text-blue-400'; }
-            else if (overallAvg >= 2.5) { grade = 'C'; gradeColor = 'text-yellow-400'; }
-            else if (overallAvg >= 1.5) { grade = 'D'; gradeColor = 'text-orange-400'; }
+            if ($am("overallAvg",">=",(overallAvg),(4.5))) { grade = 'A'; gradeColor = 'text-green-400'; }
+            else if ($am("overallAvg",">=",(overallAvg),(3.5))) { grade = 'B'; gradeColor = 'text-blue-400'; }
+            else if ($am("overallAvg",">=",(overallAvg),(2.5))) { grade = 'C'; gradeColor = 'text-yellow-400'; }
+            else if ($am("overallAvg",">=",(overallAvg),(1.5))) { grade = 'D'; gradeColor = 'text-orange-400'; }
             else { grade = 'F'; gradeColor = 'text-red-400'; }
 
             const gradeDescs = {
@@ -13090,15 +13120,15 @@ window.AmrScenarioModels.register("factsaudit", ({window,document,Alpine,setTime
             const criticalFindings = [];
             analyzed.forEach(uc => {
                 this.dimensions.forEach(d => {
-                    if (uc.scores[d] === 1) {
+                    if ($am("runAnalysis","===",(uc.scores[d]),(1))) {
                         criticalFindings.push({ useCase: uc.name, dimension: this.dimensionLabels[d], score: 1, regulation: this.regulatoryMap[d] });
                     }
                 });
             });
 
             // EU AI Act readiness
-            const highRiskCount = analyzed.filter(uc => uc.euRiskClass === 'High-Risk' || uc.euRiskClass === 'Unacceptable').length;
-            const euReadiness = highRiskCount === 0 ? 'Compliant Posture' : `${highRiskCount} use case(s) require immediate EU AI Act attention`;
+            const highRiskCount = $am("highRiskCount","count",(analyzed.filter(uc => uc.euRiskClass === 'High-Risk' || uc.euRiskClass === 'Unacceptable').length));
+            const euReadiness = $am("euReadiness","===",(highRiskCount),(0)) ? 'Compliant Posture' : `${highRiskCount} use case(s) require immediate EU AI Act attention`;
 
             // Radar data: aggregate
             const radarLabels = this.dimensions.map(d => this.dimensionLabels[d]);
@@ -13146,7 +13176,7 @@ window.AmrScenarioModels.register("factsaudit", ({window,document,Alpine,setTime
             const aggDetail = this.dimensions.map(d =>
                 `- ${this.dimensionLabels[d]}: ${r.aggregateScores[d]}/5 | Regulation: ${this.regulatoryMap[d]}`
             ).join('\n');
-            const criticalDetail = r.criticalFindings.length > 0
+            const criticalDetail = $am("criticalDetail",">",(r.criticalFindings.length),(0))
                 ? r.criticalFindings.map(f => `- CRITICAL: ${f.useCase}/${f.dimension} scored ${f.score} -- triggers ${f.regulation}`).join('\n')
                 : 'None identified.';
 
@@ -13181,7 +13211,7 @@ TONE: Regulatory-aware, precise, actionable. Reference FACTS, NIST AI RMF, EU AI
 ;
 /* ===== js/components/radar/agentic-ready.js ===== */
 // Ch.10 — Agentic AI readiness (Three-Level AI / FACTS framework)
-window.AmrScenarioModels.register("agenticready", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("agenticready", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('agenticReadyComponent', () => ({
         result: null,
         loading: false,
@@ -13221,60 +13251,60 @@ window.AmrScenarioModels.register("agenticready", ({window,document,Alpine,setTi
             // Pillar scores: avg of 2 questions each
             const pillarScores = {};
             this.pillars.forEach(pillar => {
-                const qs = this.questions.filter(q => q.dim === pillar);
-                pillarScores[pillar] = Math.round((qs.reduce((s, q) => s + Math.max(1, Math.min(5, parseInt(q.value) || 3)), 0) / qs.length) * 10) / 10;
+                const qs = this.questions.filter(q => $am("dim","===",(q.dim),(pillar)));
+                pillarScores[pillar] = $am("runAnalysis","/",($am("runAnalysis","round",($am("runAnalysis","*",($am("runAnalysis","/",(qs.reduce((s, q) => $am("runAnalysis","+",(s),($am("runAnalysis","max",(1),($am("runAnalysis","min",(5),(parseInt(q.value) || 3)))))), 0)),(qs.length))),(10))))),(10));
             });
 
             const pillarVals = Object.values(pillarScores);
-            const minPillar = Math.min(...pillarVals);
+            const minPillar = $am("minPillar","reading",(Math.min(...pillarVals)));
 
             // Readiness = min(pillar_scores) * 20
-            const readiness = Math.min(100, Math.max(0, Math.round(minPillar * 20)));
+            const readiness = $am("readiness","min",(100),($am("readiness","max",(0),($am("readiness","round",($am("readiness","*",(minPillar),(20))))))));
 
             // Prerequisite chain enforcement
-            const allAbove4 = pillarVals.every(v => v >= 4);
-            const allAbove3 = pillarVals.every(v => v >= 3);
+            const allAbove4 = pillarVals.every(v => $am("allAbove4",">=",(v),(4)));
+            const allAbove3 = pillarVals.every(v => $am("allAbove3",">=",(v),(3)));
             let eligibleTier;
-            if (allAbove4 && readiness >= 81) eligibleTier = 'Autonomous';
-            else if (allAbove3 && readiness >= 56) eligibleTier = 'Augmented';
-            else if (readiness >= 31) eligibleTier = 'Assisted';
+            if (allAbove4 && $am("readiness",">=",(readiness),(81))) eligibleTier = 'Autonomous';
+            else if (allAbove3 && $am("readiness",">=",(readiness),(56))) eligibleTier = 'Augmented';
+            else if ($am("readiness",">=",(readiness),(31))) eligibleTier = 'Assisted';
             else eligibleTier = 'Manual';
 
             // Actual tier (may be lower due to prerequisites)
             let currentTier = 'Manual';
             Object.entries(this.tiers).forEach(([tier, config]) => {
-                if (readiness >= config.min && readiness <= config.max) currentTier = tier;
+                if ($am("readiness",">=",(readiness),(config.min)) && $am("readiness","<=",(readiness),(config.max))) currentTier = tier;
             });
             // Enforce prerequisite: can't exceed eligible tier
             const tierOrder = ['Manual', 'Assisted', 'Augmented', 'Autonomous'];
-            if (tierOrder.indexOf(currentTier) > tierOrder.indexOf(eligibleTier)) {
+            if ($am("runAnalysis",">",(tierOrder.indexOf(currentTier)),(tierOrder.indexOf(eligibleTier)))) {
                 currentTier = eligibleTier;
             }
             const tierInfo = this.tiers[currentTier];
 
             // Bottleneck = weakest pillar
-            const bottleneckPillar = this.pillars.reduce((a, b) => pillarScores[a] <= pillarScores[b] ? a : b);
+            const bottleneckPillar = this.pillars.reduce((a, b) => $am("bottleneckPillar","<=",(pillarScores[a]),(pillarScores[b])) ? a : b);
 
             // Risk areas: pillars below 3
             const riskAreas = this.pillars
-                .filter(p => pillarScores[p] < 3)
+                .filter(p => $am("riskAreas","<",(pillarScores[p]),(3)))
                 .map(p => ({ pillar: p, score: pillarScores[p], desc: this.riskDescriptions[p] }));
 
             // Next tier gap analysis
             const currentIdx = tierOrder.indexOf(currentTier);
             let nextTier = null, nextTierGap = null, prerequisitesNeeded = [];
-            if (currentIdx < tierOrder.length - 1) {
-                nextTier = tierOrder[currentIdx + 1];
+            if ($am("currentIdx","<",(currentIdx),($am("runAnalysis","-",(tierOrder.length),(1))))) {
+                nextTier = tierOrder[$am("nextTier","+",(currentIdx),(1))];
                 const nextMin = this.tiers[nextTier].min;
-                nextTierGap = Math.max(0, nextMin - readiness);
+                nextTierGap = $am("nextTierGap","max",(0),($am("nextTierGap","-",(nextMin),(readiness))));
 
                 if (nextTier === 'Augmented') {
                     this.pillars.forEach(p => {
-                        if (pillarScores[p] < 3) prerequisitesNeeded.push(`${p} must reach 3.0 (currently ${pillarScores[p]})`);
+                        if ($am("runAnalysis","<",(pillarScores[p]),(3))) prerequisitesNeeded.push(`${p} must reach 3.0 (currently ${pillarScores[p]})`);
                     });
                 } else if (nextTier === 'Autonomous') {
                     this.pillars.forEach(p => {
-                        if (pillarScores[p] < 4) prerequisitesNeeded.push(`${p} must reach 4.0 (currently ${pillarScores[p]})`);
+                        if ($am("runAnalysis","<",(pillarScores[p]),(4))) prerequisitesNeeded.push(`${p} must reach 4.0 (currently ${pillarScores[p]})`);
                     });
                 }
             }
@@ -13311,12 +13341,12 @@ window.AmrScenarioModels.register("agenticready", ({window,document,Alpine,setTi
             if (!this.result) return '';
             const r = this.result;
             const pillarDetail = r.radarLabels.map((l, i) =>
-                `- ${l}: ${r.radarValues[i]}/5${r.radarValues[i] < 3 ? ' -- RISK AREA: ' + (this.riskDescriptions[l] || '') : ''}`
+                `- ${l}: ${r.radarValues[i]}/5${$am("pillarDetail","<",(r.radarValues[i]),(3)) ? ' -- RISK AREA: ' + (this.riskDescriptions[l] || '') : ''}`
             ).join('\n');
-            const riskDetail = r.riskAreas.length > 0
+            const riskDetail = $am("riskDetail",">",(r.riskAreas.length),(0))
                 ? r.riskAreas.map(ra => `- ${ra.pillar} (${ra.score}/5): ${ra.desc}`).join('\n')
                 : 'No critical risk areas.';
-            const prereqDetail = r.prerequisitesNeeded.length > 0
+            const prereqDetail = $am("prereqDetail",">",(r.prerequisitesNeeded.length),(0))
                 ? r.prerequisitesNeeded.map(p => `- ${p}`).join('\n')
                 : 'All prerequisites met for next tier.';
             const nextTierInfo = r.nextTier
@@ -13357,7 +13387,7 @@ TONE: Forward-looking, safety-conscious, practical for regulated industries.`;
 
 ;
 /* ===== js/components/radar/board-triage.js ===== */
-window.AmrScenarioModels.register("boardtriage", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("boardtriage", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('boardTriageComponent', () => ({
         // Tool E #1 — Board Director's Three Existential Risks (90-second triage)
         // Anchored to: Tool E in book appendix (Ch.10). For non-exec directors who
@@ -13404,12 +13434,12 @@ window.AmrScenarioModels.register("boardtriage", ({window,document,Alpine,setTim
 
         verdictFor(rk) {
             const r = this.risks[rk];
-            const raw = 5 - (parseInt(r.score) || 3);                  // 0..4 (higher = worse)
-            const mitigators = (r.q1 ? 1 : 0) + (r.q2 ? 1 : 0);          // 0..2
-            const net = Math.max(0, raw - mitigators);
-            if (net >= 3) return { label: 'CRITICAL', color: 'text-red-400',    bg: 'bg-red-500/15 border-red-500/40' };
-            if (net >= 2) return { label: 'AT RISK',  color: 'text-amber-400',  bg: 'bg-amber-500/15 border-amber-500/40' };
-            if (net >= 1) return { label: 'WATCH',    color: 'text-yellow-400', bg: 'bg-yellow-500/15 border-yellow-500/40' };
+            const raw = $am("verdictFor","-",(5),(parseInt(r.score) || 3));                  // 0..4 (higher = worse)
+            const mitigators = $am("mitigators","+",(r.q1 ? 1 : 0),(r.q2 ? 1 : 0));          // 0..2
+            const net = $am("net","max",(0),($am("net","-",(raw),(mitigators))));
+            if ($am("verdictFor",">=",(net),(3))) return { label: 'CRITICAL', color: 'text-red-400',    bg: 'bg-red-500/15 border-red-500/40' };
+            if ($am("verdictFor",">=",(net),(2))) return { label: 'AT RISK',  color: 'text-amber-400',  bg: 'bg-amber-500/15 border-amber-500/40' };
+            if ($am("verdictFor",">=",(net),(1))) return { label: 'WATCH',    color: 'text-yellow-400', bg: 'bg-yellow-500/15 border-yellow-500/40' };
             return            { label: 'HEALTHY',  color: 'text-green-400',  bg: 'bg-green-500/15 border-green-500/40' };
         },
 
@@ -13418,11 +13448,11 @@ window.AmrScenarioModels.register("boardtriage", ({window,document,Alpine,setTim
             let total = 0;
             for (const rk of this.riskKeys) {
                 const r = this.risks[rk];
-                const raw = 5 - (parseInt(r.score) || 3);
-                const mit = (r.q1 ? 1 : 0) + (r.q2 ? 1 : 0);
-                total += Math.max(0, raw - mit);
+                const raw = $am("confidence","-",(5),(parseInt(r.score) || 3));
+                const mit = $am("mit","+",(r.q1 ? 1 : 0),(r.q2 ? 1 : 0));
+                (total=$am("confidence","+",(total),($am("confidence","max",(0),($am("confidence","-",(raw),(mit)))))));
             }
-            return Math.round((1 - total / 12) * 100);
+            return $am("confidence","round",($am("confidence","*",($am("confidence","-",(1),($am("confidence","/",(total),(12))))),(100))));
         },
 
         calculate() {
@@ -13447,15 +13477,15 @@ window.AmrScenarioModels.register("boardtriage", ({window,document,Alpine,setTim
             }));
             const conf = this.confidence;
             let tier;
-            if (conf >= 75)      tier = { label: 'STRONG',    color: 'text-green-400',  desc: 'No existential risks active. Maintain disciplined oversight cadence.' };
-            else if (conf >= 50) tier = { label: 'MIXED',     color: 'text-amber-400',  desc: 'One or more risks gaining velocity. Convene a focused board session.' };
-            else if (conf >= 25) tier = { label: 'EXPOSED',   color: 'text-orange-400', desc: 'Multiple existential risks active. Demand a 90-day mitigation plan.' };
+            if ($am("conf",">=",(conf),(75)))      tier = { label: 'STRONG',    color: 'text-green-400',  desc: 'No existential risks active. Maintain disciplined oversight cadence.' };
+            else if ($am("conf",">=",(conf),(50))) tier = { label: 'MIXED',     color: 'text-amber-400',  desc: 'One or more risks gaining velocity. Convene a focused board session.' };
+            else if ($am("conf",">=",(conf),(25))) tier = { label: 'EXPOSED',   color: 'text-orange-400', desc: 'Multiple existential risks active. Demand a 90-day mitigation plan.' };
             else                 tier = { label: 'CRITICAL',  color: 'text-red-400',    desc: 'Exposed on all three fronts. Demand a CEO recovery plan within 30 days.' };
 
             // Board script — a paragraph the director can paste into a board-pack
             const ranked = [...summary].sort((a, b) => {
                 const order = { CRITICAL: 4, 'AT RISK': 3, WATCH: 2, HEALTHY: 1 };
-                return order[b.verdict.label] - order[a.verdict.label];
+                return $am("ranked","-",(order[b.verdict.label]),(order[a.verdict.label]));
             });
             const worst = ranked[0];
             const open = `Based on this 90-second triage, the board's top concern is ${worst.label} (${worst.verdict.label}). Overall board confidence is ${conf}/100 — ${tier.label}. ${tier.desc}`;
@@ -13464,7 +13494,7 @@ window.AmrScenarioModels.register("boardtriage", ({window,document,Alpine,setTim
             const close = acts.length
                 ? ' Specific board actions this quarter: ' + acts.join('; ') + '.'
                 : ' Continue current oversight cadence.';
-            const boardScript = open + close;
+            const boardScript = $am("boardScript","+",(open),(close));
 
             this.result = {
                 summary, confidence: conf, tier, boardScript,
@@ -13540,7 +13570,7 @@ TONE: Board-level. Calm, evidence-driven, no jargon. End with: "What we will see
 
 ;
 /* ===== js/components/radar/repair-kit.js ===== */
-window.AmrScenarioModels.register("repairkit", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("repairkit", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('repairKitComponent', () => ({
         // Tool F #1 — Transformation Repair Kit (5-pattern diagnostic)
         // Anchored to: book's Tool F appendix (Ch.4 + Ch.7).
@@ -13630,19 +13660,19 @@ window.AmrScenarioModels.register("repairkit", ({window,document,Alpine,setTimeo
 
         severityFor(key) {
             const arr = this.answers[key] || [0, 0, 0];
-            const sum = arr.reduce((a, b) => a + (parseInt(b) || 0), 0);   // 0..9
-            const pct = Math.round((sum / 9) * 100);
+            const sum = arr.reduce((a, b) => $am("sum","+",(a),(parseInt(b) || 0)), 0);   // 0..9
+            const pct = $am("pct","round",($am("pct","*",($am("pct","/",(sum),(9))),(100))));
             let label, color, bg;
-            if (pct >= 70)      { label = 'ACUTE',     color = 'text-red-400',    bg = 'bg-red-500/15 border-red-500/40'; }
-            else if (pct >= 45) { label = 'MODERATE',  color = 'text-amber-400',  bg = 'bg-amber-500/15 border-amber-500/40'; }
-            else if (pct >= 20) { label = 'EARLY',     color = 'text-yellow-400', bg = 'bg-yellow-500/15 border-yellow-500/40'; }
+            if ($am("severityFor",">=",(pct),(70)))      { label = 'ACUTE',     color = 'text-red-400',    bg = 'bg-red-500/15 border-red-500/40'; }
+            else if ($am("severityFor",">=",(pct),(45))) { label = 'MODERATE',  color = 'text-amber-400',  bg = 'bg-amber-500/15 border-amber-500/40'; }
+            else if ($am("severityFor",">=",(pct),(20))) { label = 'EARLY',     color = 'text-yellow-400', bg = 'bg-yellow-500/15 border-yellow-500/40'; }
             else                { label = 'CLEAN',     color = 'text-green-400',  bg = 'bg-green-500/15 border-green-500/40'; }
             return { score: pct, label, color, bg };
         },
 
         get overallSeverity() {
             const scores = this.patternKeys.map(k => this.severityFor(k).score);
-            return Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+            return $am("overallSeverity","round",($am("overallSeverity","/",(scores.reduce((a, b) => $am("overallSeverity","+",(a),(b)), 0)),(scores.length))));
         },
 
         calculate() {
@@ -13669,22 +13699,22 @@ window.AmrScenarioModels.register("repairkit", ({window,document,Alpine,setTimeo
 
             // Cure prioritisation: severity * cureRoi (higher = address first)
             const cures = [...summary]
-                .filter(s => s.severity >= 20)
-                .map(s => ({ ...s, cureScore: s.severity * s.cureRoi }))
-                .sort((a, b) => b.cureScore - a.cureScore);
+                .filter(s => $am("cures",">=",(s.severity),(20)))
+                .map(s => ({ ...s, cureScore: $am("cureScore","*",(s.severity),(s.cureRoi)) }))
+                .sort((a, b) => $am("cures","-",(b.cureScore),(a.cureScore)));
 
             const overall = this.overallSeverity;
             let tier;
-            if (overall >= 60)      tier = { label: 'TRANSFORMATION-AT-RISK', color: 'text-red-400',    desc: 'Multiple acute failure patterns. Stop adding scope; run the cures sequentially.' };
-            else if (overall >= 35) tier = { label: 'COURSE-CORRECT-NOW',     color: 'text-amber-400',  desc: 'Two or more patterns are gaining momentum. Address the top one this quarter.' };
-            else if (overall >= 15) tier = { label: 'WATCHFUL',                color: 'text-yellow-400', desc: 'Early signals only. Maintain monthly check-ins on these dimensions.' };
+            if ($am("overall",">=",(overall),(60)))      tier = { label: 'TRANSFORMATION-AT-RISK', color: 'text-red-400',    desc: 'Multiple acute failure patterns. Stop adding scope; run the cures sequentially.' };
+            else if ($am("overall",">=",(overall),(35))) tier = { label: 'COURSE-CORRECT-NOW',     color: 'text-amber-400',  desc: 'Two or more patterns are gaining momentum. Address the top one this quarter.' };
+            else if ($am("overall",">=",(overall),(15))) tier = { label: 'WATCHFUL',                color: 'text-yellow-400', desc: 'Early signals only. Maintain monthly check-ins on these dimensions.' };
             else                    tier = { label: 'HEALTHY',                 color: 'text-green-400',  desc: 'No major failure patterns active. Keep the diagnostic running quarterly.' };
 
             this.result = {
                 summary, cures, overall, tier,
                 radarLabels: summary.map(s => s.label),
                 // Invert severity so higher = healthier on the radar
-                radarValues: summary.map(s => Math.max(1, Math.round((100 - s.severity) / 20)))
+                radarValues: summary.map(s => $am("radarValues","max",(1),($am("radarValues","round",($am("radarValues","/",($am("radarValues","-",(100),(s.severity))),(20)))))))
             };
 
             this.$nextTick(() => {
@@ -13714,7 +13744,7 @@ window.AmrScenarioModels.register("repairkit", ({window,document,Alpine,setTimeo
             const r = this.result;
             const sevList = r.summary.map(s => `- ${s.label}: ${s.severity}/100 (${s.severityLabel})`).join('\n');
             const cureList = r.cures.length
-                ? r.cures.map((c, i) => `${i + 1}. ${c.label} (severity ${c.severity}/100, ROI ${c.cureRoi}/5) — Cure: ${c.cure}`).join('\n\n')
+                ? r.cures.map((c, i) => `${$am("cureList","+",(i),(1))}. ${c.label} (severity ${c.severity}/100, ROI ${c.cureRoi}/5) — Cure: ${c.cure}`).join('\n\n')
                 : 'No active failure patterns; maintain quarterly diagnostic.';
 
             return `ACT AS: A Transformation Office Director writing the quarterly portfolio review for the executive committee.
@@ -13751,7 +13781,7 @@ TONE: Honest, specific, executive-ready. End with: "If we do nothing for 6 month
 
 ;
 /* ===== js/components/radar/water-scrum-fall.js ===== */
-window.AmrScenarioModels.register("waterscrumfall", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("waterscrumfall", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('waterScrumFallComponent', () => ({
         // Phase 2.2 — Water-Scrum-Fall Detector (Ch.4)
         // Measures sprint speed wasted in upstream/downstream waterfall chains.
@@ -13787,32 +13817,32 @@ window.AmrScenarioModels.register("waterscrumfall", ({window,document,Alpine,set
 
         runAnalysis() {
             // Embedded SMEs effectively halve the gate's days
-            const eff = (gate) => gate.embedded ? Math.max(0, gate.days / 2) : gate.days;
-            const upstreamDays   = this.upstream.reduce((s, g) => s + eff(g), 0);
-            const downstreamDays = this.downstream.reduce((s, g) => s + eff(g), 0);
-            const sprintDays = (parseInt(this.sprint.weeks) || 2) * 5;
-            const totalDays = upstreamDays + sprintDays + downstreamDays;
-            const flowEfficiency = sprintDays / Math.max(1, totalDays); // 0..1
-            const speedLossPct = Math.round((1 - flowEfficiency) * 100);
+            const eff = (gate) => gate.embedded ? $am("eff","max",(0),($am("eff","/",(gate.days),(2)))) : gate.days;
+            const upstreamDays   = this.upstream.reduce((s, g) => $am("upstreamDays","+",(s),(eff(g))), 0);
+            const downstreamDays = this.downstream.reduce((s, g) => $am("downstreamDays","+",(s),(eff(g))), 0);
+            const sprintDays = $am("sprintDays","*",(parseInt(this.sprint.weeks) || 2),(5));
+            const totalDays = $am("totalDays","+",($am("totalDays","+",(upstreamDays),(sprintDays))),(downstreamDays));
+            const flowEfficiency = $am("flowEfficiency","/",(sprintDays),($am("flowEfficiency","max",(1),(totalDays)))); // 0..1
+            const speedLossPct = $am("speedLossPct","round",($am("speedLossPct","*",($am("speedLossPct","-",(1),(flowEfficiency))),(100))));
 
             // Bottleneck: longest single non-embedded gate
             const all = [...this.upstream.map(g => ({...g, side:'up'})), ...this.downstream.map(g => ({...g, side:'down'}))];
-            const bottlenecks = [...all].sort((a, b) => eff(b) - eff(a)).slice(0, 3);
+            const bottlenecks = [...all].sort((a, b) => $am("bottlenecks","-",(eff(b)),(eff(a)))).slice(0, 3);
 
             // Cost of the wait time (team idle)
             const teamSize = parseInt(this.sprint.teamSize) || 6;
             const hourlyRate = parseInt(this.sprint.hourlyRate) || 100;
-            const waitCost = (upstreamDays + downstreamDays) * 8 * teamSize * hourlyRate;
+            const waitCost = $am("waitCost","*",($am("waitCost","*",($am("waitCost","*",($am("waitCost","+",(upstreamDays),(downstreamDays))),(8))),(teamSize))),(hourlyRate));
 
             // Verdict
             let verdict;
-            if (speedLossPct >= 80)      verdict = { label: 'WATER-SCRUM-FALL CONFIRMED',  color: 'text-red-400',    desc: 'Less than 20% of cycle time is actual sprint work. Embed SMEs in the squad immediately.' };
-            else if (speedLossPct >= 60) verdict = { label: 'AGILE FACADE',                color: 'text-amber-400',  desc: 'Sprint exists but is buried inside waterfall gates. The squad can\'t move faster than the slowest gate.' };
-            else if (speedLossPct >= 40) verdict = { label: 'GATE DRAG',                   color: 'text-yellow-400', desc: 'Some gates are hurting flow. Pick the top 2 to embed first.' };
+            if ($am("speedLossPct",">=",(speedLossPct),(80)))      verdict = { label: 'WATER-SCRUM-FALL CONFIRMED',  color: 'text-red-400',    desc: 'Less than 20% of cycle time is actual sprint work. Embed SMEs in the squad immediately.' };
+            else if ($am("speedLossPct",">=",(speedLossPct),(60))) verdict = { label: 'AGILE FACADE',                color: 'text-amber-400',  desc: 'Sprint exists but is buried inside waterfall gates. The squad can\'t move faster than the slowest gate.' };
+            else if ($am("speedLossPct",">=",(speedLossPct),(40))) verdict = { label: 'GATE DRAG',                   color: 'text-yellow-400', desc: 'Some gates are hurting flow. Pick the top 2 to embed first.' };
             else                          verdict = { label: 'HEALTHY FLOW',                color: 'text-green-400',  desc: 'Most cycle time is actual work. Keep going.' };
 
             // Recommendations: which gates to embed
-            const recs = [...all].filter(g => !g.embedded).sort((a, b) => b.days - a.days).slice(0, 3)
+            const recs = [...all].filter(g => !g.embedded).sort((a, b) => $am("recs","-",(b.days),(a.days))).slice(0, 3)
                 .map(g => `Embed ${g.name} into the squad (current ${g.days} days → halved or eliminated).`);
 
             this.result = { upstreamDays, downstreamDays, sprintDays, totalDays, flowEfficiency, speedLossPct, bottlenecks, waitCost, verdict, recs };
@@ -13830,9 +13860,9 @@ window.AmrScenarioModels.register("waterscrumfall", ({window,document,Alpine,set
 ## DATA
 Sprint length: ${this.sprint.weeks} weeks (${r.sprintDays} working days)
 Total cycle time: ${r.totalDays} days
-Flow efficiency: ${(r.flowEfficiency * 100).toFixed(0)}%
+Flow efficiency: ${$am("generatePrompt","fixed",($am("generatePrompt","*",(r.flowEfficiency),(100))),(0))}%
 Speed loss vs sprint-only: ${r.speedLossPct}%
-Wait cost per cycle: $${Math.round(r.waitCost).toLocaleString()}
+Wait cost per cycle: $${$am("generatePrompt","round",(r.waitCost)).toLocaleString()}
 Verdict: ${r.verdict.label} — ${r.verdict.desc}
 
 ### Upstream gates
@@ -13842,7 +13872,7 @@ ${upList}
 ${dnList}
 
 ### Top 3 bottlenecks
-${r.bottlenecks.map(b => '- ' + b.name + ' (' + b.days + 'd, ' + b.side + 'stream)').join('\n')}
+${r.bottlenecks.map(b => $am("generatePrompt","+",($am("generatePrompt","+",('- ' + b.name + ' ('),(b.days)) + 'd, '),(b.side)) + 'stream)').join('\n')}
 
 ## YOUR MISSION
 1. Pick the top 2 gates to EMBED in the squad first. Justify with risk/cost.
@@ -13865,7 +13895,7 @@ TONE: Operational, executive-ready. End with: "We will measure success by..."`;
 
 ;
 /* ===== js/components/radar/empiricism-test.js ===== */
-window.AmrScenarioModels.register("empiricism", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("empiricism", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('empiricismTestComponent', () => ({
         // Phase 2.3 — Empiricism vs Prediction Diagnostic (Ch.4)
         // Detects whether planning is genuine "build / inspect / adapt" or
@@ -13888,8 +13918,8 @@ window.AmrScenarioModels.register("empiricism", ({window,document,Alpine,setTime
 
         get score() {
             const vals = Object.values(this.answers).map(v => parseInt(v) || 0);
-            const sum = vals.reduce((s, v) => s + v, 0);     // 0..32
-            return Math.round((sum / 32) * 100);
+            const sum = vals.reduce((s, v) => $am("sum","+",(s),(v)), 0);     // 0..32
+            return $am("score","round",($am("score","*",($am("sum","/",(sum),(32))),(100))));
         },
 
         calculate() {
@@ -13901,7 +13931,7 @@ window.AmrScenarioModels.register("empiricism", ({window,document,Alpine,setTime
         runAnalysis() {
             const score = this.score;
             let persona, color, desc, fixes;
-            if (score >= 75) {
+            if ($am("runAnalysis",">=",(score),(75))) {
                 persona = 'EMPIRICAL';
                 color = 'text-green-400';
                 desc = 'Genuinely empirical — the team learns from reality and adapts. Maintain this. Watch for backsliding when a new exec joins.';
@@ -13909,7 +13939,7 @@ window.AmrScenarioModels.register("empiricism", ({window,document,Alpine,setTime
                     'Document the decision-making rituals so they survive turnover.',
                     'Publish 2-3 sample hypothesis-tests as case studies for other squads.'
                 ];
-            } else if (score >= 55) {
+            } else if ($am("runAnalysis",">=",(score),(55))) {
                 persona = 'EMERGENT';
                 color = 'text-cyan-400';
                 desc = 'Mostly empirical, but quarterly cadence and roadmap rituals still leak Waterfall thinking. Tighten the inspection loop.';
@@ -13918,7 +13948,7 @@ window.AmrScenarioModels.register("empiricism", ({window,document,Alpine,setTime
                     'Add a "what surprised us this sprint?" slot to retros.',
                     'Track hypothesis-tested-vs-output ratio as a squad KPI.'
                 ];
-            } else if (score >= 30) {
+            } else if ($am("runAnalysis",">=",(score),(30))) {
                 persona = 'HYBRID';
                 color = 'text-amber-400';
                 desc = 'Hybrid — some sprints are empirical, some are pre-planned task delivery. The team is not allowed to truly inspect and adapt.';
@@ -13999,7 +14029,7 @@ TONE: Senior coach. End with: "Stop planning. Start hypothesising."`;
 
 ;
 /* ===== js/components/radar/cloud-bill-shock.js ===== */
-window.AmrScenarioModels.register("cloudbillshock", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("cloudbillshock", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('cloudBillShockComponent', () => ({
         // Phase 2.5 — Cloud Bill Shock Diagnostic (Ch.5)
         // Detects FinOps hygiene leaks: idle resources, missing tags, no auto-shutdown,
@@ -14026,14 +14056,14 @@ window.AmrScenarioModels.register("cloudbillshock", ({window,document,Alpine,set
 
         get hygieneScore() {
             const vals = Object.values(this.answers).map(v => parseInt(v) || 0);
-            const sum = vals.reduce((s, v) => s + v, 0);  // 0..40
-            return Math.round((sum / 40) * 100);
+            const sum = vals.reduce((s, v) => $am("sum","+",(s),(v)), 0);  // 0..40
+            return $am("hygieneScore","round",($am("hygieneScore","*",($am("hygieneScore","/",(sum),(40))),(100))));
         },
 
         get momGrowth() {
-            const cur = Math.max(0, parseFloat(this.spend.currentMonthly) || 0);
-            const past = Math.max(1, parseFloat(this.spend.threeMoAgo) || 1);
-            return Math.round(((cur / past) ** (1 / 3) - 1) * 100); // monthly compound rate
+            const cur = $am("cur","max",(0),(parseFloat(this.spend.currentMonthly) || 0));
+            const past = $am("past","max",(1),(parseFloat(this.spend.threeMoAgo) || 1));
+            return $am("momGrowth","round",($am("momGrowth","*",($am("momGrowth","-",($am("momGrowth","**",($am("momGrowth","/",(cur),(past))),($am("momGrowth","/",(1),(3))))),(1))),(100)))); // monthly compound rate
         },
 
         calculate() {
@@ -14045,46 +14075,46 @@ window.AmrScenarioModels.register("cloudbillshock", ({window,document,Alpine,set
         runAnalysis() {
             const hygiene = this.hygieneScore;
             const mom = this.momGrowth;
-            const cur = Math.max(0, parseFloat(this.spend.currentMonthly) || 0);
+            const cur = $am("cur","max",(0),(parseFloat(this.spend.currentMonthly) || 0));
 
             // Probability of bill-shock event in next 90 days
             // Low hygiene + high MoM growth → high probability
-            const hygienePenalty = (100 - hygiene);                // 0..100
-            const growthPenalty = Math.max(0, Math.min(50, mom * 5)); // each 1pp adds 5
-            const shockProb = Math.min(100, Math.round(hygienePenalty * 0.7 + growthPenalty));
+            const hygienePenalty = ($am("hygienePenalty","-",(100),(hygiene)));                // 0..100
+            const growthPenalty = $am("growthPenalty","max",(0),($am("growthPenalty","min",(50),($am("growthPenalty","*",(mom),(5)))))); // each 1pp adds 5
+            const shockProb = $am("shockProb","min",(100),($am("shockProb","round",($am("shockProb","+",($am("shockProb","*",(hygienePenalty),(0.7))),(growthPenalty))))));
 
             // Estimated savings (from typical FinOps benchmarks)
             // Tagging gap, idle, shutdown, rightsize, reserved each unlock ~5-15%
             const a = this.answers;
-            const idleSavings      = Math.max(0, (4 - parseInt(a.idle)))      * 0.04 * cur;
-            const shutdownSavings  = Math.max(0, (4 - parseInt(a.shutdown)))  * 0.03 * cur;
-            const rightsizeSavings = Math.max(0, (4 - parseInt(a.rightsize))) * 0.025 * cur;
-            const reservedSavings  = Math.max(0, (4 - parseInt(a.reserved)))  * 0.06 * cur;
-            const orphanSavings    = Math.max(0, (4 - parseInt(a.orphans)))   * 0.015 * cur;
-            const totalSavings = Math.round(idleSavings + shutdownSavings + rightsizeSavings + reservedSavings + orphanSavings);
-            const annualSavings = totalSavings * 12;
+            const idleSavings      = $am("idleSavings","*",($am("idleSavings","*",($am("idleSavings","max",(0),($am("idleSavings","-",(4),(parseInt(a.idle)))))),(0.04))),(cur));
+            const shutdownSavings  = $am("shutdownSavings","*",($am("shutdownSavings","*",($am("shutdownSavings","max",(0),($am("shutdownSavings","-",(4),(parseInt(a.shutdown)))))),(0.03))),(cur));
+            const rightsizeSavings = $am("rightsizeSavings","*",($am("rightsizeSavings","*",($am("rightsizeSavings","max",(0),($am("rightsizeSavings","-",(4),(parseInt(a.rightsize)))))),(0.025))),(cur));
+            const reservedSavings  = $am("reservedSavings","*",($am("reservedSavings","*",($am("reservedSavings","max",(0),($am("reservedSavings","-",(4),(parseInt(a.reserved)))))),(0.06))),(cur));
+            const orphanSavings    = $am("orphanSavings","*",($am("orphanSavings","*",($am("orphanSavings","max",(0),($am("orphanSavings","-",(4),(parseInt(a.orphans)))))),(0.015))),(cur));
+            const totalSavings = $am("totalSavings","round",($am("totalSavings","+",($am("totalSavings","+",($am("totalSavings","+",($am("totalSavings","+",(idleSavings),(shutdownSavings))),(rightsizeSavings))),(reservedSavings))),(orphanSavings))));
+            const annualSavings = $am("annualSavings","*",(totalSavings),(12));
 
             // Top leaks
             const leakTable = [
-                { lever: 'Idle compute (auto-stop)',       savings: Math.round(idleSavings),      level: parseInt(a.idle) },
-                { lever: 'Non-prod auto-shutdown',         savings: Math.round(shutdownSavings),  level: parseInt(a.shutdown) },
-                { lever: 'Right-sizing review',            savings: Math.round(rightsizeSavings), level: parseInt(a.rightsize) },
-                { lever: 'Reserved / committed-use plans', savings: Math.round(reservedSavings),  level: parseInt(a.reserved) },
-                { lever: 'Orphan resource cleanup',        savings: Math.round(orphanSavings),    level: parseInt(a.orphans) }
-            ].sort((a, b) => b.savings - a.savings);
+                { lever: 'Idle compute (auto-stop)',       savings: $am("savings","round",(idleSavings)),      level: parseInt(a.idle) },
+                { lever: 'Non-prod auto-shutdown',         savings: $am("savings","round",(shutdownSavings)),  level: parseInt(a.shutdown) },
+                { lever: 'Right-sizing review',            savings: $am("savings","round",(rightsizeSavings)), level: parseInt(a.rightsize) },
+                { lever: 'Reserved / committed-use plans', savings: $am("savings","round",(reservedSavings)),  level: parseInt(a.reserved) },
+                { lever: 'Orphan resource cleanup',        savings: $am("savings","round",(orphanSavings)),    level: parseInt(a.orphans) }
+            ].sort((a, b) => $am("leakTable","-",(b.savings),(a.savings)));
             const topLeaks = leakTable.slice(0, 3);
 
             // Verdict
             let verdict, color, desc;
-            if (shockProb >= 75) {
+            if ($am("shockProb",">=",(shockProb),(75))) {
                 verdict = 'IMMINENT BILL SHOCK';
                 color = 'text-red-400';
                 desc = 'Hygiene is poor and spend is climbing. A surprise overrun in the next 90 days is highly likely. Stop new workloads until tagging + auto-shutdown are in place.';
-            } else if (shockProb >= 50) {
+            } else if ($am("shockProb",">=",(shockProb),(50))) {
                 verdict = 'EXPOSED';
                 color = 'text-orange-400';
                 desc = 'Several FinOps levers are underused. The next product launch or migration will likely cause a bill spike.';
-            } else if (shockProb >= 25) {
+            } else if ($am("shockProb",">=",(shockProb),(25))) {
                 verdict = 'WATCH-LIST';
                 color = 'text-yellow-400';
                 desc = 'Hygiene is okay, but anomaly detection and reserved-instance coverage are weak. Improve before scaling.';
@@ -14160,7 +14190,7 @@ TONE: Operational, blunt, ROI-first. End with: "If we don't, the next bill is on
 
 ;
 /* ===== js/components/radar/ai-lockin.js ===== */
-window.AmrScenarioModels.register("ailockin", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("ailockin", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('aiLockinComponent', () => ({
         // Phase 2.6 — AI Vendor Lock-In Risk (Ch.10)
         // Scores exposure to a single AI vendor (OpenAI/Anthropic/Google)
@@ -14190,8 +14220,8 @@ window.AmrScenarioModels.register("ailockin", ({window,document,Alpine,setTimeou
             const promptDrift = parseInt(this.dims.find(d => d.id === 'promptDrift')?.score) || 1;
             const abstraction = parseInt(this.dims.find(d => d.id === 'abstraction')?.score) || 1;
             // Base: 2x monthly spend in eng-time, scaled by lock-in factors
-            const factor = 0.4 + (fineTune + promptDrift + abstraction) / 15;
-            return Math.round(monthly * 2 * factor);
+            const factor = $am("factor","+",(0.4),($am("factor","/",($am("factor","+",($am("factor","+",(fineTune),(promptDrift))),(abstraction))),(15))));
+            return $am("exitCost","round",($am("exitCost","*",($am("exitCost","*",(monthly),(2))),(factor))));
         },
 
         calculate() {
@@ -14201,31 +14231,31 @@ window.AmrScenarioModels.register("ailockin", ({window,document,Alpine,setTimeou
         },
 
         runAnalysis() {
-            const totalWeight = this.dims.reduce((s, d) => s + (parseInt(d.weight) || 0), 0);
-            const lockInIndex = Math.round(this.dims.reduce((s, d) => {
-                const score = Math.max(1, Math.min(5, parseInt(d.score) || 3));
-                const weight = (parseInt(d.weight) || 10) / Math.max(1, totalWeight);
-                return s + (score - 1) / 4 * 100 * weight;
-            }, 0));
+            const totalWeight = this.dims.reduce((s, d) => $am("totalWeight","+",(s),(parseInt(d.weight) || 0)), 0);
+            const lockInIndex = $am("lockInIndex","round",(this.dims.reduce((s, d) => {
+                const score = $am("lockInIndex","max",(1),($am("lockInIndex","min",(5),(parseInt(d.score) || 3))));
+                const weight = $am("weight","/",(parseInt(d.weight) || 10),($am("weight","max",(1),(totalWeight))));
+                return $am("lockInIndex","+",(s),($am("lockInIndex","*",($am("lockInIndex","*",($am("lockInIndex","/",($am("lockInIndex","-",(score),(1))),(4))),(100))),(weight))));
+            }, 0)));
 
             // Abstraction tier
             const abstraction = parseInt(this.dims.find(d => d.id === 'abstraction')?.score) || 3;
             const abstractionTiers = ['Tier 0 — Production gateway', 'Tier 1 — Internal SDK', 'Tier 2 — App-level wrappers', 'Tier 3 — Direct + wrappers', 'Tier 4 — Direct SDK only'];
-            const abstractionTier = abstractionTiers[abstraction - 1] || 'Tier 4 — Direct SDK only';
+            const abstractionTier = abstractionTiers[$am("abstractionTier","-",(abstraction),(1))] || 'Tier 4 — Direct SDK only';
 
             // Verdict
             let verdict, color, desc, urgency;
-            if (lockInIndex >= 75) {
+            if ($am("lockInIndex",">=",(lockInIndex),(75))) {
                 verdict = 'CRITICAL LOCK-IN';
                 color = 'text-red-400';
                 desc = 'A single vendor outage or pricing change is an existential event. Build an abstraction layer THIS QUARTER.';
                 urgency = 'Q+0';
-            } else if (lockInIndex >= 50) {
+            } else if ($am("lockInIndex",">=",(lockInIndex),(50))) {
                 verdict = 'HIGH EXPOSURE';
                 color = 'text-orange-400';
                 desc = 'Migration cost is significant; build the abstraction this half.';
                 urgency = 'Q+1';
-            } else if (lockInIndex >= 30) {
+            } else if ($am("lockInIndex",">=",(lockInIndex),(30))) {
                 verdict = 'MODERATE';
                 color = 'text-yellow-400';
                 desc = 'Manageable, but evals and team-skill drift are worth shoring up.';
@@ -14239,25 +14269,25 @@ window.AmrScenarioModels.register("ailockin", ({window,document,Alpine,setTimeou
 
             // Top exposures
             const exposures = [...this.dims]
-                .map(d => ({ ...d, score: Math.max(1, Math.min(5, parseInt(d.score) || 3)) }))
-                .filter(d => d.score >= 4)
-                .sort((a, b) => b.score - a.score || b.weight - a.weight);
+                .map(d => ({ ...d, score: $am("exposures","max",(1),($am("exposures","min",(5),(parseInt(d.score) || 3)))) }))
+                .filter(d => $am("exposures",">=",(d.score),(4)))
+                .sort((a, b) => $am("exposures","-",(b.score),(a.score)) || $am("exposures","-",(b.weight),(a.weight)));
 
             // Recommendations
             const recs = [];
-            if (abstraction >= 3) recs.push('Stand up an internal LLM gateway (LiteLLM / in-house) — every call goes through it.');
-            if ((parseInt(this.dims.find(d => d.id === 'evals')?.score) || 3) >= 3) recs.push('Build a vendor-agnostic eval suite; run nightly against 2 alternative models.');
-            if ((parseInt(this.dims.find(d => d.id === 'finetune')?.score) || 1) >= 4) recs.push('Re-architect the locked fine-tune as a RAG + base-model pattern to remove vendor coupling.');
-            if ((parseInt(this.dims.find(d => d.id === 'team')?.score) || 3) >= 3) recs.push('Run a "swap-the-model" hackathon; require every team to ship one feature on a 2nd vendor.');
-            if ((parseInt(this.dims.find(d => d.id === 'priceLock')?.score) || 3) >= 4) recs.push('Negotiate annual commit pricing in exchange for steady volume. Vendors prefer it; you remove the spot-price tail risk.');
-            if (recs.length === 0) recs.push('Maintain current posture; review quarterly for drift.');
+            if ($am("abstraction",">=",(abstraction),(3))) recs.push('Stand up an internal LLM gateway (LiteLLM / in-house) — every call goes through it.');
+            if ($am("runAnalysis",">=",(parseInt(this.dims.find(d => d.id === 'evals')?.score) || 3),(3))) recs.push('Build a vendor-agnostic eval suite; run nightly against 2 alternative models.');
+            if ($am("runAnalysis",">=",(parseInt(this.dims.find(d => d.id === 'finetune')?.score) || 1),(4))) recs.push('Re-architect the locked fine-tune as a RAG + base-model pattern to remove vendor coupling.');
+            if ($am("runAnalysis",">=",(parseInt(this.dims.find(d => d.id === 'team')?.score) || 3),(3))) recs.push('Run a "swap-the-model" hackathon; require every team to ship one feature on a 2nd vendor.');
+            if ($am("runAnalysis",">=",(parseInt(this.dims.find(d => d.id === 'priceLock')?.score) || 3),(4))) recs.push('Negotiate annual commit pricing in exchange for steady volume. Vendors prefer it; you remove the spot-price tail risk.');
+            if ($am("runAnalysis","===",(recs.length),(0))) recs.push('Maintain current posture; review quarterly for drift.');
 
             this.result = {
                 lockInIndex, verdict, color, desc, urgency,
                 exitCost: this.exitCost,
                 abstractionTier, exposures, recs,
-                radarLabels: this.dims.map(d => d.name.length > 18 ? d.name.slice(0, 16) + '…' : d.name),
-                radarValues: this.dims.map(d => Math.max(1, Math.min(5, parseInt(d.score) || 3)))
+                radarLabels: this.dims.map(d => $am("radarLabels",">",(d.name.length),(18)) ? d.name.slice(0, 16) + '…' : d.name),
+                radarValues: this.dims.map(d => $am("radarValues","max",(1),($am("radarValues","min",(5),(parseInt(d.score) || 3)))))
             };
 
             this.$nextTick(() => {
@@ -14280,8 +14310,8 @@ window.AmrScenarioModels.register("ailockin", ({window,document,Alpine,setTimeou
             if (!this.result) return '';
             const r = this.result;
             const dimLines = this.dims.map(d => {
-                const sc = Math.max(1, Math.min(5, parseInt(d.score) || 3));
-                return `- ${d.name}: ${sc}/5 — ${d.scale[sc - 1]}`;
+                const sc = $am("dimLines","max",(1),($am("dimLines","min",(5),(parseInt(d.score) || 3))));
+                return `- ${d.name}: ${sc}/5 — ${d.scale[$am("dimLines","-",(sc),(1))]}`;
             }).join('\n');
             return `ACT AS: A platform engineering director designing an LLM portability strategy.
 
@@ -14321,7 +14351,7 @@ TONE: Senior staff engineer. End with: "Optionality is the only insurance you ca
 
 ;
 /* ===== js/components/radar/esg-chain.js ===== */
-window.AmrScenarioModels.register("esgchain", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("esgchain", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('esgChainComponent', () => ({
         // Phase 2.1 — ESG Evidence Chain Audit (Ch.2)
         // Scores each ESG KPI on data lineage, source-system maturity, third-party
@@ -14357,36 +14387,36 @@ window.AmrScenarioModels.register("esgchain", ({window,document,Alpine,setTimeou
             const weights = { sourceMaturity: 0.20, lineage: 0.25, assurance: 0.25, automation: 0.15, recompute: 0.15 };
             const evaluated = this.kpis.map(k => {
                 const dims = ['sourceMaturity', 'lineage', 'assurance', 'automation', 'recompute'];
-                const raw = dims.reduce((s, dim) => s + (Math.max(0, Math.min(3, parseInt(k[dim]) || 0)) / 3) * weights[dim], 0);
-                const score = Math.round(raw * 100);
+                const raw = dims.reduce((s, dim) => $am("evaluated","+",(s),($am("evaluated","*",($am("evaluated","/",($am("evaluated","max",(0),($am("evaluated","min",(3),(parseInt(k[dim]) || 0))))),(3))),(weights[dim])))), 0);
+                const score = $am("evaluated","round",($am("evaluated","*",(raw),(100))));
                 let verdict, color;
-                if (score >= 75)      { verdict = 'AUDITABLE';  color = 'text-green-400';  }
-                else if (score >= 45) { verdict = 'PARTIAL';    color = 'text-yellow-400'; }
+                if ($am("evaluated",">=",(score),(75)))      { verdict = 'AUDITABLE';  color = 'text-green-400';  }
+                else if ($am("evaluated",">=",(score),(45))) { verdict = 'PARTIAL';    color = 'text-yellow-400'; }
                 else                  { verdict = 'CLAIM-ONLY'; color = 'text-red-400';    }
                 return { ...k, score, verdict, color };
             });
 
             // Portfolio total = avg of KPI scores
-            const avg = evaluated.length === 0 ? 0 : Math.round(evaluated.reduce((s, k) => s + k.score, 0) / evaluated.length);
+            const avg = $am("avg","===",(evaluated.length),(0)) ? 0 : $am("avg","round",($am("avg","/",(evaluated.reduce((s, k) => $am("avg","+",(s),(k.score)), 0)),(evaluated.length))));
 
             // Greenwashing risk: % of KPIs in CLAIM-ONLY tier
-            const claimOnly = evaluated.filter(k => k.verdict === 'CLAIM-ONLY').length;
-            const greenwashRisk = evaluated.length === 0 ? 0 : Math.round((claimOnly / evaluated.length) * 100);
+            const claimOnly = $am("claimOnly","count",(evaluated.filter(k => k.verdict === 'CLAIM-ONLY').length));
+            const greenwashRisk = $am("greenwashRisk","===",(evaluated.length),(0)) ? 0 : $am("greenwashRisk","round",($am("greenwashRisk","*",($am("greenwashRisk","/",(claimOnly),(evaluated.length))),(100))));
 
             // Top fragile KPIs to fix first
-            const weakest = [...evaluated].sort((a, b) => a.score - b.score).slice(0, 3);
+            const weakest = [...evaluated].sort((a, b) => $am("weakest","-",(a.score),(b.score))).slice(0, 3);
 
             // Verdict
             let portfolio, color, desc;
-            if (avg >= 75) {
+            if ($am("avg",">=",(avg),(75))) {
                 portfolio = 'REGULATOR-DEFENSIBLE';
                 color = 'text-green-400';
                 desc = 'Most KPIs survive third-party assurance. Maintain via continuous lineage tests.';
-            } else if (avg >= 50) {
+            } else if ($am("avg",">=",(avg),(50))) {
                 portfolio = 'PARTIAL EVIDENCE';
                 color = 'text-yellow-400';
                 desc = 'Reasonable on the easy KPIs (own emissions). Scope 3 and supply-chain remain claim-only — these will dominate any TCFD review.';
-            } else if (avg >= 25) {
+            } else if ($am("avg",">=",(avg),(25))) {
                 portfolio = 'GREENWASH RISK';
                 color = 'text-orange-400';
                 desc = 'Disclosures are mostly self-attested. A regulator-led audit (FCA, SEC climate rule) would surface gaps quickly.';
@@ -14397,8 +14427,8 @@ window.AmrScenarioModels.register("esgchain", ({window,document,Alpine,setTimeou
             }
 
             // Radar chart values: each KPI as a single axis
-            const radarLabels = evaluated.map(k => k.name.length > 18 ? k.name.slice(0, 16) + '…' : k.name);
-            const radarValues = evaluated.map(k => Math.round(k.score / 25));     // 0..4 scale
+            const radarLabels = evaluated.map(k => $am("radarLabels",">",(k.name.length),(18)) ? k.name.slice(0, 16) + '…' : k.name);
+            const radarValues = evaluated.map(k => $am("radarValues","round",($am("radarValues","/",(k.score),(25)))));     // 0..4 scale
 
             this.result = {
                 evaluated, weakest, avg, claimOnly, greenwashRisk,
@@ -14460,7 +14490,7 @@ TONE: Senior CSO writing to a sceptical audit committee. End with: "We cannot de
 
 ;
 /* ===== js/components/forge/vs-funding.js ===== */
-window.AmrScenarioModels.register("vsfunding", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("vsfunding", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('vsFundingComponent', () => ({
         // Phase 2.4 — Value Stream Funding Converter (Ch.6)
         // Models the P&L impact of moving project-funded portfolio to persistent
@@ -14490,7 +14520,7 @@ window.AmrScenarioModels.register("vsfunding", ({window,document,Alpine,setTimeo
         },
 
         addSquad() { this.inputs.persistentSquads += 1; },
-        removeSquad() { this.inputs.persistentSquads = Math.max(1, this.inputs.persistentSquads - 1); },
+        removeSquad() { this.inputs.persistentSquads = $am("persistentSquads","max",(1),($am("persistentSquads","-",(this.inputs.persistentSquads),(1)))); },
 
         calculate() {
             try { Alpine.store('gamification')?.trackToolUse('vsfunding', 'forge'); Alpine.store('gamification')?.trackCalculation('Value Stream Funding'); } catch (_) {}
@@ -14500,20 +14530,20 @@ window.AmrScenarioModels.register("vsfunding", ({window,document,Alpine,setTimeo
 
         runAnalysis() {
             const i = this.inputs;
-            const conf = Math.max(0, Math.min(150, parseFloat(i.confidenceFactor) || 100)) / 100;
-            const years = Math.max(1, Math.min(7, parseInt(i.years) || 3));
+            const conf = $am("conf","/",($am("conf","max",(0),($am("conf","min",(150),(parseFloat(i.confidenceFactor) || 100))))),(100));
+            const years = $am("years","max",(1),($am("years","min",(7),(parseInt(i.years) || 3))));
 
             // PROJECT MODE waste
-            const startupWaste  = (parseFloat(i.startupCostPct) || 0) / 100 * (parseFloat(i.annualBudget) || 0);
-            const shutdownWaste = (parseFloat(i.shutdownCostPct) || 0) / 100 * (parseFloat(i.annualBudget) || 0);
-            const reworkWaste   = (parseFloat(i.avgRework)       || 0) / 100 * (parseFloat(i.annualBudget) || 0);
-            const annualWaste   = startupWaste + shutdownWaste + reworkWaste;
+            const startupWaste  = $am("startupWaste","*",($am("startupWaste","/",(parseFloat(i.startupCostPct) || 0),(100))),(parseFloat(i.annualBudget) || 0));
+            const shutdownWaste = $am("shutdownWaste","*",($am("shutdownWaste","/",(parseFloat(i.shutdownCostPct) || 0),(100))),(parseFloat(i.annualBudget) || 0));
+            const reworkWaste   = $am("reworkWaste","*",($am("reworkWaste","/",(parseFloat(i.avgRework)       || 0),(100))),(parseFloat(i.annualBudget) || 0));
+            const annualWaste   = $am("annualWaste","+",($am("annualWaste","+",(startupWaste),(shutdownWaste))),(reworkWaste));
 
             // VS MODE cost
-            const vsAnnualCost = (parseInt(i.persistentSquads) || 0) * (parseFloat(i.squadCostPerYear) || 0);
+            const vsAnnualCost = $am("vsAnnualCost","*",(parseInt(i.persistentSquads) || 0),(parseFloat(i.squadCostPerYear) || 0));
             // Yield uplift = % of remaining (post-waste) productive budget reinvested into outcomes
-            const productiveProject = Math.max(0, (parseFloat(i.annualBudget) || 0) - annualWaste);
-            const upliftPerYear = productiveProject * (parseFloat(i.yieldUpliftPct) || 0) / 100 * conf;
+            const productiveProject = $am("productiveProject","max",(0),($am("productiveProject","-",(parseFloat(i.annualBudget) || 0),(annualWaste))));
+            const upliftPerYear = $am("upliftPerYear","*",($am("upliftPerYear","/",($am("upliftPerYear","*",(productiveProject),(parseFloat(i.yieldUpliftPct) || 0))),(100))),(conf));
 
             // Multi-year projection
             const projection = [];
@@ -14522,41 +14552,41 @@ window.AmrScenarioModels.register("vsfunding", ({window,document,Alpine,setTimeo
                 const projectCost = parseFloat(i.annualBudget) || 0;
                 const vsCost = vsAnnualCost;
                 // VS yields compounding outcomes: year-on-year improvement (15% compounding)
-                const compoundedUplift = upliftPerYear * Math.pow(1.15, y - 1);
-                const vsValue = (productiveProject) + compoundedUplift;
-                cumulativeProject += projectCost;
-                cumulativeVS += vsCost;
+                const compoundedUplift = $am("compoundedUplift","*",(upliftPerYear),($am("compoundedUplift","pow",(1.15),($am("compoundedUplift","-",(y),(1))))));
+                const vsValue = $am("vsValue","+",(productiveProject),(compoundedUplift));
+                (cumulativeProject=$am("cumulativeProject","+",(cumulativeProject),(projectCost)));
+                (cumulativeVS=$am("cumulativeVS","+",(cumulativeVS),(vsCost)));
                 projection.push({
                     year: y,
                     projectCost,
                     projectValue: productiveProject,
                     projectWaste: annualWaste,
                     vsCost,
-                    vsValue: Math.round(vsValue),
-                    netDelta: Math.round(vsValue - vsCost - (productiveProject - projectCost))
+                    vsValue: $am("vsValue","round",(vsValue)),
+                    netDelta: $am("netDelta","round",($am("netDelta","-",($am("netDelta","-",(vsValue),(vsCost))),($am("netDelta","-",(productiveProject),(projectCost))))))
                 });
             }
 
             // Final delta = sum of net advantages of VS vs Project across years
-            const totalDelta = projection.reduce((s, p) => s + p.netDelta, 0);
+            const totalDelta = projection.reduce((s, p) => $am("totalDelta","+",(s),(p.netDelta)), 0);
 
             // Payback period (in years) — when cumulative VS uplift covers the migration cost
             // Migration cost approx 1 quarter of squad spend
-            const migrationCost = vsAnnualCost * 0.25;
+            const migrationCost = $am("migrationCost","*",(vsAnnualCost),(0.25));
             let cumulative = 0;
             let paybackYears = null;
             for (let y = 1; y <= years; y++) {
-                cumulative += projection[y - 1].netDelta;
-                if (cumulative >= migrationCost && paybackYears === null) paybackYears = y;
+                (cumulative=$am("cumulative","+",(cumulative),(projection[$am("cumulative","-",(y),(1))].netDelta)));
+                if ($am("cumulative",">=",(cumulative),(migrationCost)) && $am("paybackYears","===",(paybackYears),(null))) paybackYears = y;
             }
 
             // Verdict
             let verdict, color, desc;
-            if (totalDelta >= (parseFloat(i.annualBudget) || 0) * 0.5) {
+            if ($am("totalDelta",">=",(totalDelta),($am("runAnalysis","*",(parseFloat(i.annualBudget) || 0),(0.5))))) {
                 verdict = 'CONVERT NOW';
                 color = 'text-green-400';
                 desc = `Persistent value-stream funding generates ~$${totalDelta.toLocaleString()} more value over ${years} years. The waste in the current project model is real and recurring.`;
-            } else if (totalDelta >= 0) {
+            } else if ($am("totalDelta",">=",(totalDelta),(0))) {
                 verdict = 'CONVERT GRADUALLY';
                 color = 'text-yellow-400';
                 desc = 'Net positive but modest. Convert top-3 value streams first; keep marginal ones on project funding until proven.';
@@ -14567,14 +14597,14 @@ window.AmrScenarioModels.register("vsfunding", ({window,document,Alpine,setTimeo
             }
 
             this.result = {
-                annualWaste: Math.round(annualWaste),
-                upliftPerYear: Math.round(upliftPerYear),
+                annualWaste: $am("annualWaste","round",(annualWaste)),
+                upliftPerYear: $am("upliftPerYear","round",(upliftPerYear)),
                 vsAnnualCost,
                 projection,
                 totalDelta,
                 paybackYears,
                 verdict, color, desc,
-                migrationCost: Math.round(migrationCost)
+                migrationCost: $am("migrationCost","round",(migrationCost))
             };
 
             // Render bar chart of value per year (Project vs VS)
@@ -14640,7 +14670,7 @@ TONE: Senior CFO. Realist, not evangelist. End with: "We are buying outcomes, no
 
 ;
 /* ===== js/components/radar/excel-fragility.js ===== */
-window.AmrScenarioModels.register("excelfragility", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("excelfragility", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('excelFragilityComponent', () => ({
         // Phase 3.1 — Excel Fragility Score (Ch.2)
         // Per-spreadsheet 0-100 fragility scorer (volume × regulatory criticality
@@ -14673,12 +14703,12 @@ window.AmrScenarioModels.register("excelfragility", ({window,document,Alpine,set
             // Per-sheet fragility = weighted sum of risk dims, normalised 0..100
             // Dimensions all scored 1..5; version & testCoverage are categorical mitigators
             const evaluated = this.sheets.map(s => {
-                const vol = Math.max(1, Math.min(5, parseInt(s.vol) || 1));
-                const regCrit = Math.max(1, Math.min(5, parseInt(s.regCrit) || 1));
-                const keyPerson = Math.max(1, Math.min(5, parseInt(s.keyPerson) || 1));
-                const age = Math.max(1, Math.min(5, parseInt(s.age) || 1));
-                const macros = Math.max(1, Math.min(5, parseInt(s.macros) || 1));
-                const links = Math.max(1, Math.min(5, parseInt(s.externalLinks) || 1));
+                const vol = $am("vol","max",(1),($am("vol","min",(5),(parseInt(s.vol) || 1))));
+                const regCrit = $am("regCrit","max",(1),($am("regCrit","min",(5),(parseInt(s.regCrit) || 1))));
+                const keyPerson = $am("keyPerson","max",(1),($am("keyPerson","min",(5),(parseInt(s.keyPerson) || 1))));
+                const age = $am("age","max",(1),($am("age","min",(5),(parseInt(s.age) || 1))));
+                const macros = $am("macros","max",(1),($am("macros","min",(5),(parseInt(s.macros) || 1))));
+                const links = $am("links","max",(1),($am("links","min",(5),(parseInt(s.externalLinks) || 1))));
 
                 // Mitigator multipliers
                 const versionMult = s.version === 'Yes' ? 0.85 : (s.version === 'Partial' ? 0.93 : 1.0);
@@ -14687,22 +14717,17 @@ window.AmrScenarioModels.register("excelfragility", ({window,document,Alpine,set
                 // Weighted risk (1..5 -> 0..100)
                 const weights = { vol: 0.10, regCrit: 0.30, keyPerson: 0.20, age: 0.10, macros: 0.15, links: 0.15 };
                 const raw =
-                    (vol - 1) / 4       * weights.vol +
-                    (regCrit - 1) / 4   * weights.regCrit +
-                    (keyPerson - 1) / 4 * weights.keyPerson +
-                    (age - 1) / 4       * weights.age +
-                    (macros - 1) / 4    * weights.macros +
-                    (links - 1) / 4     * weights.links;
-                const fragility = Math.round(raw * versionMult * testMult * 100);
+                    $am("evaluated","+",($am("evaluated","+",($am("evaluated","+",($am("evaluated","+",($am("evaluated","+",($am("evaluated","*",($am("evaluated","/",($am("evaluated","-",(vol),(1))),(4))),(weights.vol))),($am("evaluated","*",($am("evaluated","/",($am("evaluated","-",(regCrit),(1))),(4))),(weights.regCrit))))),($am("evaluated","*",($am("evaluated","/",($am("evaluated","-",(keyPerson),(1))),(4))),(weights.keyPerson))))),($am("evaluated","*",($am("evaluated","/",($am("evaluated","-",(age),(1))),(4))),(weights.age))))),($am("evaluated","*",($am("evaluated","/",($am("evaluated","-",(macros),(1))),(4))),(weights.macros))))),($am("evaluated","*",($am("evaluated","/",($am("evaluated","-",(links),(1))),(4))),(weights.links))));
+                const fragility = $am("fragility","round",($am("fragility","*",($am("fragility","*",($am("fragility","*",(raw),(versionMult))),(testMult))),(100))));
 
                 let tier, color, action;
-                if (fragility >= 75) {
+                if ($am("evaluated",">=",(fragility),(75))) {
                     tier = 'WHALE-CLASS'; color = 'text-red-500';
                     action = 'STOP. Migrate to engineered system this quarter.';
-                } else if (fragility >= 55) {
+                } else if ($am("evaluated",">=",(fragility),(55))) {
                     tier = 'HIGH FRAGILITY'; color = 'text-red-400';
                     action = 'Add tests + version control NOW; plan migration this half.';
-                } else if (fragility >= 30) {
+                } else if ($am("evaluated",">=",(fragility),(30))) {
                     tier = 'BRITTLE'; color = 'text-orange-400';
                     action = 'Document + harden; target migration year+1.';
                 } else {
@@ -14714,32 +14739,32 @@ window.AmrScenarioModels.register("excelfragility", ({window,document,Alpine,set
             });
 
             // Aggregate
-            const portfolioFragility = evaluated.length === 0 ? 0 : Math.round(evaluated.reduce((s, e) => s + e.fragility, 0) / evaluated.length);
-            const whaleClass = evaluated.filter(e => e.fragility >= 75).length;
-            const highFrag = evaluated.filter(e => e.fragility >= 55).length;
-            const ranked = [...evaluated].sort((a, b) => b.fragility - a.fragility);
+            const portfolioFragility = $am("portfolioFragility","===",(evaluated.length),(0)) ? 0 : $am("portfolioFragility","round",($am("portfolioFragility","/",(evaluated.reduce((s, e) => $am("portfolioFragility","+",(s),(e.fragility)), 0)),(evaluated.length))));
+            const whaleClass = $am("whaleClass","count",(evaluated.filter(e => $am("whaleClass",">=",(e.fragility),(75))).length));
+            const highFrag = $am("highFrag","count",(evaluated.filter(e => $am("highFrag",">=",(e.fragility),(55))).length));
+            const ranked = [...evaluated].sort((a, b) => $am("ranked","-",(b.fragility),(a.fragility)));
 
             // Estimated whale-loss exposure (rough): regCrit 5 + fragility 75+ = $10M+, scaling
             const whaleLoss = evaluated.reduce((s, e) => {
-                if (e.fragility >= 75 && e.regCrit === 5) return s + 50_000_000;
-                if (e.fragility >= 75) return s + 10_000_000;
-                if (e.fragility >= 55 && e.regCrit >= 4) return s + 5_000_000;
-                if (e.fragility >= 55) return s + 1_000_000;
-                if (e.fragility >= 30) return s + 250_000;
-                return s + 25_000;
+                if ($am("whaleLoss",">=",(e.fragility),(75)) && $am("whaleLoss","===",(e.regCrit),(5))) return $am("whaleLoss","+",(s),(50_000_000));
+                if ($am("whaleLoss",">=",(e.fragility),(75))) return $am("whaleLoss","+",(s),(10_000_000));
+                if ($am("whaleLoss",">=",(e.fragility),(55)) && $am("whaleLoss",">=",(e.regCrit),(4))) return $am("whaleLoss","+",(s),(5_000_000));
+                if ($am("whaleLoss",">=",(e.fragility),(55))) return $am("whaleLoss","+",(s),(1_000_000));
+                if ($am("whaleLoss",">=",(e.fragility),(30))) return $am("whaleLoss","+",(s),(250_000));
+                return $am("whaleLoss","+",(s),(25_000));
             }, 0);
 
             // Verdict
             let portfolio, color, desc;
-            if (whaleClass >= 1) {
+            if ($am("whaleClass",">=",(whaleClass),(1))) {
                 portfolio = 'JPM-WHALE EXPOSURE';
                 color = 'text-red-500';
-                desc = `${whaleClass} spreadsheet${whaleClass > 1 ? 's' : ''} could cause a regulator-grade incident. Treat as P0.`;
-            } else if (highFrag >= 1) {
+                desc = `${whaleClass} spreadsheet${$am("desc",">",(whaleClass),(1)) ? 's' : ''} could cause a regulator-grade incident. Treat as P0.`;
+            } else if ($am("highFrag",">=",(highFrag),(1))) {
                 portfolio = 'HIGH FRAGILITY';
                 color = 'text-red-400';
                 desc = 'No whale-class file, but several high-fragility sheets are one personnel change from a control breakdown.';
-            } else if (portfolioFragility >= 30) {
+            } else if ($am("portfolioFragility",">=",(portfolioFragility),(30))) {
                 portfolio = 'BRITTLE PORTFOLIO';
                 color = 'text-orange-400';
                 desc = 'Mixed posture. Hardening over the next 12 months will materially reduce blast radius.';
@@ -14753,7 +14778,7 @@ window.AmrScenarioModels.register("excelfragility", ({window,document,Alpine,set
                 evaluated, ranked, portfolioFragility,
                 whaleClass, highFrag, whaleLoss,
                 portfolio, color, desc,
-                barLabels: ranked.map(r => r.name.length > 22 ? r.name.slice(0, 20) + '…' : r.name),
+                barLabels: ranked.map(r => $am("barLabels",">",(r.name.length),(22)) ? r.name.slice(0, 20) + '…' : r.name),
                 barValues: ranked.map(r => r.fragility)
             };
 
@@ -14809,7 +14834,7 @@ TONE: CRO addressing a sceptical audit committee. End with: "We will not be the 
 
 ;
 /* ===== js/components/radar/feature-factory.js ===== */
-window.AmrScenarioModels.register("featurefactory", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("featurefactory", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('featureFactoryComponent', () => ({
         // Phase 3.5 — Feature Factory Anti-Pattern (Ch.4)
         // Tests if sprint output is decoupled from business outcomes.
@@ -14843,7 +14868,7 @@ window.AmrScenarioModels.register("featurefactory", ({window,document,Alpine,set
         ],
 
         get canCalculate() {
-            return this.axes.every(a => a.questions.every(q => q.value !== null));
+            return this.axes.every(a => a.questions.every(q => $am("canCalculate","!==",(q.value),(null))));
         },
 
         // Quick fill helpers
@@ -14864,25 +14889,25 @@ window.AmrScenarioModels.register("featurefactory", ({window,document,Alpine,set
         runAnalysis() {
             // Per-axis score 0..5
             const axisScores = this.axes.map(a => {
-                const yesCount = a.questions.filter(q => q.value === 'yes').length;
-                const score = (yesCount / a.questions.length) * 5;
-                return { name: a.name, weight: a.weight, score, isLow: score < 2.5 };
+                const yesCount = $am("yesCount","count",(a.questions.filter(q => q.value === 'yes').length));
+                const score = $am("axisScores","*",($am("axisScores","/",(yesCount),(a.questions.length))),(5));
+                return { name: a.name, weight: a.weight, score, isLow: $am("isLow","<",(score),(2.5)) };
             });
-            const totalWeight = axisScores.reduce((s, a) => s + a.weight, 0);
-            const weighted = axisScores.reduce((s, a) => s + a.score * a.weight, 0);
+            const totalWeight = axisScores.reduce((s, a) => $am("totalWeight","+",(s),(a.weight)), 0);
+            const weighted = axisScores.reduce((s, a) => $am("weighted","+",(s),($am("weighted","*",(a.score),(a.weight)))), 0);
             // Factory index: 0 = pure outcome, 100 = pure factory
-            const factoryIndex = Math.round(100 - (weighted / (totalWeight * 5)) * 100);
+            const factoryIndex = $am("factoryIndex","round",($am("factoryIndex","-",(100),($am("factoryIndex","*",($am("factoryIndex","/",(weighted),($am("factoryIndex","*",(totalWeight),(5))))),(100))))));
 
             let zone, zoneColor, zoneDesc;
-            if (factoryIndex >= 70) {
+            if ($am("factoryIndex",">=",(factoryIndex),(70))) {
                 zone = 'PURE FEATURE FACTORY';
                 zoneColor = 'text-red-400';
                 zoneDesc = 'Velocity is the only thing measured. Outputs ship, outcomes don\'t move. Customers feel the noise but rarely the value.';
-            } else if (factoryIndex >= 45) {
+            } else if ($am("factoryIndex",">=",(factoryIndex),(45))) {
                 zone = 'OUTPUT-LEANING';
                 zoneColor = 'text-orange-400';
                 zoneDesc = 'Some outcome wiring exists but discovery time and kill mechanisms are weak. The factory wins under deadline pressure.';
-            } else if (factoryIndex >= 25) {
+            } else if ($am("factoryIndex",">=",(factoryIndex),(25))) {
                 zone = 'TRANSITIONING';
                 zoneColor = 'text-yellow-400';
                 zoneDesc = 'Outcome thinking is alive on the strongest squads. Scale the practices to the rest.';
@@ -14913,13 +14938,13 @@ window.AmrScenarioModels.register("featurefactory", ({window,document,Alpine,set
             if (axisScores[1].isLow) fixes.push('Protect 20% of PM time for customer interviews. Track interview count as a leading metric.');
             if (axisScores[2].isLow) fixes.push('Convert next quarterly review: present 1 outcome metric per squad, not stories shipped.');
             if (axisScores[3].isLow) fixes.push('Run a "Brilliant Failures" session: surface 3 features that should have been killed and weren\'t.');
-            if (fixes.length === 0) fixes.push('Maintain. Run a discovery-vs-delivery time-allocation audit quarterly.');
+            if ($am("runAnalysis","===",(fixes.length),(0))) fixes.push('Maintain. Run a discovery-vs-delivery time-allocation audit quarterly.');
 
             this.result = {
                 factoryIndex, zone, zoneColor, zoneDesc,
                 axisScores, antiPatterns, fixes,
                 radarLabels: axisScores.map(a => a.name),
-                radarValues: axisScores.map(a => Math.round(a.score * 10) / 10)
+                radarValues: axisScores.map(a => $am("radarValues","/",($am("radarValues","round",($am("radarValues","*",(a.score),(10))))),(10)))
             };
 
             this.$nextTick(() => {
@@ -14935,14 +14960,14 @@ window.AmrScenarioModels.register("featurefactory", ({window,document,Alpine,set
                 }
             });
 
-            try { window.StorageHelpers?.save('featurefactory', { factoryIndex, zone, antiPatterns: antiPatterns.length, timestamp: Date.now() }, 10); } catch (_) {}
+            try { window.StorageHelpers?.save('featurefactory', { factoryIndex, zone, antiPatterns: $am("antiPatterns","count",(antiPatterns.length)), timestamp: Date.now() }, 10); } catch (_) {}
         },
 
         generatePrompt() {
             if (!this.result) return '';
             const r = this.result;
-            const axes = r.axisScores.map(a => `- ${a.name}: ${a.score.toFixed(1)}/5 (weight ${a.weight}) ${a.isLow ? '[BROKEN]' : '[OK]'}`).join('\n');
-            const antis = r.antiPatterns.length === 0 ? '- None active' : r.antiPatterns.map(a => `- ${a.label}: ${a.desc}`).join('\n');
+            const axes = r.axisScores.map(a => `- ${a.name}: ${$am("axes","fixed",(a.score),(1))}/5 (weight ${a.weight}) ${a.isLow ? '[BROKEN]' : '[OK]'}`).join('\n');
+            const antis = $am("antis","===",(r.antiPatterns.length),(0)) ? '- None active' : r.antiPatterns.map(a => `- ${a.label}: ${a.desc}`).join('\n');
             return `ACT AS: A senior product coach diagnosing Feature Factory anti-patterns (Cagan, Perri, Cutler).
 
 ## DATA (FEATURE FACTORY)
@@ -14979,7 +15004,7 @@ TONE: Senior product coach. End with: "Velocity without outcome is just expensiv
 
 ;
 /* ===== js/components/forge/bubble-kit.js ===== */
-window.AmrScenarioModels.register("bubblekit", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("bubblekit", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('bubbleKitComponent', () => ({
         // Phase 3.2 — Bubble Protection Kit (Ch.7)
         // Protective measures around a Lighthouse pilot. Ensures the pilot is
@@ -15039,8 +15064,8 @@ window.AmrScenarioModels.register("bubblekit", ({window,document,Alpine,setTimeo
             ]}
         ],
 
-        get totalItems() { return this.protections.reduce((s, g) => s + g.items.length, 0); },
-        get answeredItems() { return this.protections.reduce((s, g) => s + g.items.filter(i => i.value !== null).length, 0); },
+        get totalItems() { return this.protections.reduce((s, g) => $am("totalItems","+",(s),(g.items.length)), 0); },
+        get answeredItems() { return this.protections.reduce((s, g) => $am("answeredItems","+",(s),($am("answeredItems","count",(g.items.filter(i => $am("answeredItems","!==",(i.value),(null))).length)))), 0); },
 
         setAll(val) {
             this.protections.forEach(g => g.items.forEach(i => i.value = val));
@@ -15055,26 +15080,26 @@ window.AmrScenarioModels.register("bubblekit", ({window,document,Alpine,setTimeo
         runAnalysis() {
             // Per-group score
             const groupScores = this.protections.map(g => {
-                const total = g.items.length;
-                const yes = g.items.filter(i => i.value === 'yes').length;
-                const noVal = g.items.filter(i => i.value === 'no').length;
-                const score = total === 0 ? 0 : Math.round((yes / total) * 100);
-                return { name: g.group, total, yes, no: noVal, score, weak: score < 60 };
+                const total = $am("groupScores","count",(g.items.length));
+                const yes = $am("yes","count",(g.items.filter(i => i.value === 'yes').length));
+                const noVal = $am("noVal","count",(g.items.filter(i => i.value === 'no').length));
+                const score = $am("groupScores","===",(total),(0)) ? 0 : $am("groupScores","round",($am("groupScores","*",($am("groupScores","/",(yes),(total))),(100))));
+                return { name: g.group, total, yes, no: noVal, score, weak: $am("weak","<",(score),(60)) };
             });
             // Whole-kit score: weighted equal across groups
-            const overall = Math.round(groupScores.reduce((s, g) => s + g.score, 0) / Math.max(1, groupScores.length));
+            const overall = $am("overall","round",($am("overall","/",(groupScores.reduce((s, g) => $am("overall","+",(s),(g.score)), 0)),($am("overall","max",(1),(groupScores.length))))));
 
             // Verdict
             let bubble, color, desc;
-            if (overall >= 80) {
+            if ($am("overall",">=",(overall),(80))) {
                 bubble = 'BUBBLE INTACT';
                 color = 'text-green-400';
                 desc = 'Strong protection on every axis. Pilot is genuinely shielded from corporate antibodies.';
-            } else if (overall >= 60) {
+            } else if ($am("overall",">=",(overall),(60))) {
                 bubble = 'POROUS BUBBLE';
                 color = 'text-yellow-400';
                 desc = 'Most protections in place but one or two leaks. Identify and patch the weak axes before kickoff.';
-            } else if (overall >= 35) {
+            } else if ($am("overall",">=",(overall),(35))) {
                 bubble = 'EXPOSED PILOT';
                 color = 'text-orange-400';
                 desc = 'Pilot lacks half the protections it needs. The first organisational headwind will absorb it.';
@@ -15109,12 +15134,12 @@ WHAT THIS PILOT IS PROTECTED FROM
 WHAT THIS PILOT COMMITS TO
 • Monthly progress review (single page, no PowerPoint)
 • Public weekly demo (open to anyone in the org)
-• Pre-defined kill criteria reviewed at week ${Math.round(k.durationWeeks / 2)} and week ${k.durationWeeks}
+• Pre-defined kill criteria reviewed at week ${$am("charterText","round",($am("charterText","/",(k.durationWeeks),(2))))} and week ${k.durationWeeks}
 • Embedded Legal / Risk / Compliance from week 1
 • Post-mortem published whether pilot wins or dies
 
 KILL CRITERIA (binding)
-• Outcome metric does not move by ${Math.round(k.durationWeeks * 0.5)} weeks → kill
+• Outcome metric does not move by ${$am("charterText","round",($am("charterText","*",(k.durationWeeks),(0.5))))} weeks → kill
 • Sponsor exits / no replacement → 2-week wind-down
 • Major regulator or compliance objection → escalate within 5 working days
 
@@ -15129,11 +15154,11 @@ Date: ${k.startDate || '____________'}
                 overall, bubble, color, desc,
                 groupScores, missing,
                 charterText,
-                strongestGroup: [...groupScores].sort((a, b) => b.score - a.score)[0]?.name || '',
-                weakestGroup: [...groupScores].sort((a, b) => a.score - b.score)[0]?.name || ''
+                strongestGroup: [...groupScores].sort((a, b) => $am("strongestGroup","-",(b.score),(a.score)))[0]?.name || '',
+                weakestGroup: [...groupScores].sort((a, b) => $am("weakestGroup","-",(a.score),(b.score)))[0]?.name || ''
             };
 
-            try { window.StorageHelpers?.save('bubblekit', { overall, bubble, missing: missing.length, timestamp: Date.now() }, 10); } catch (_) {}
+            try { window.StorageHelpers?.save('bubblekit', { overall, bubble, missing: $am("missing","count",(missing.length)), timestamp: Date.now() }, 10); } catch (_) {}
         },
 
         copyCharter() {
@@ -15186,7 +15211,7 @@ TONE: Direct, sponsor-facing, no jargon. End with: "Protect the pilot or kill it
 
 ;
 /* ===== js/components/forge/scale-roadmap.js ===== */
-window.AmrScenarioModels.register("scaleroadmap", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("scaleroadmap", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('scaleRoadmapComponent', () => ({
         // Phase 3.3 — Lighthouse → Colony → Tribe → Enterprise (Ch.7)
         // Phased Gantt-style scaling plan.
@@ -15265,7 +15290,7 @@ window.AmrScenarioModels.register("scaleroadmap", ({window,document,Alpine,setTi
             }
         ],
 
-        addSquads(n) { this.inputs.squadCount = Math.max(1, this.inputs.squadCount + n); },
+        addSquads(n) { this.inputs.squadCount = $am("squadCount","max",(1),($am("squadCount","+",(this.inputs.squadCount),(n)))); },
 
         calculate() {
             try { Alpine.store('gamification')?.trackToolUse('scaleroadmap', 'forge'); Alpine.store('gamification')?.trackCalculation('Scale Roadmap'); } catch (_) {}
@@ -15276,22 +15301,22 @@ window.AmrScenarioModels.register("scaleroadmap", ({window,document,Alpine,setTi
         runAnalysis() {
             const i = this.inputs;
             const appetite = i.riskAppetite in this.stageDefs[0].durationMonths ? i.riskAppetite : 'Balanced';
-            const horizon = Math.max(6, Math.min(48, parseInt(i.horizon) || 24));
+            const horizon = $am("horizon","max",(6),($am("horizon","min",(48),(parseInt(i.horizon) || 24))));
 
             // Determine which stage we start from
-            const startSeq = this.stageDefs.find(s => s.stage === i.currentStage)?.seq || 1;
+            const startSeq = this.stageDefs.find(s => $am("startSeq","===",(s.stage),(i.currentStage)))?.seq || 1;
 
             // Build timeline
             let cursor = 0;
             const stages = [];
             for (const def of this.stageDefs) {
-                if (def.seq < startSeq) continue;
+                if ($am("seq","<",(def.seq),(startSeq))) continue;
                 const dur = def.durationMonths[appetite];
                 const start = cursor;
-                const end = cursor + dur;
-                if (start >= horizon) break;
-                const visEnd = Math.min(end, horizon);
-                const truncated = end > horizon;
+                const end = $am("end","+",(cursor),(dur));
+                if ($am("start",">=",(start),(horizon))) break;
+                const visEnd = $am("visEnd","min",(end),(horizon));
+                const truncated = $am("truncated",">",(end),(horizon));
                 stages.push({
                     ...def,
                     durationMonths: dur,
@@ -15302,10 +15327,10 @@ window.AmrScenarioModels.register("scaleroadmap", ({window,document,Alpine,setTi
             }
 
             // Headcount projection per stage end
-            const headcountAt = stages.map(s => ({ stage: s.stage, month: s.visEnd, squads: s.squadEnd, headcount: s.squadEnd * 8 }));
+            const headcountAt = stages.map(s => ({ stage: s.stage, month: s.visEnd, squads: s.squadEnd, headcount: $am("headcount","*",(s.squadEnd),(8)) }));
 
             // Total horizon used
-            const horizonUsed = Math.min(horizon, cursor);
+            const horizonUsed = $am("horizonUsed","min",(horizon),(cursor));
             const reachedEnterprise = stages.some(s => s.stage === 'Enterprise' && !s.truncated);
 
             // Verdict
@@ -15335,7 +15360,7 @@ window.AmrScenarioModels.register("scaleroadmap", ({window,document,Alpine,setTi
                 gateMonths: stages.map(s => ({ gate: s.gateLabel, month: s.visEnd, criteria: s.gateCriteria }))
             };
 
-            try { window.StorageHelpers?.save('scaleroadmap', { verdict, horizonUsed, finalStage: stages[stages.length - 1]?.stage, timestamp: Date.now() }, 10); } catch (_) {}
+            try { window.StorageHelpers?.save('scaleroadmap', { verdict, horizonUsed, finalStage: stages[$am("finalStage","-",(stages.length),(1))]?.stage, timestamp: Date.now() }, 10); } catch (_) {}
         },
 
         generatePrompt() {
@@ -15385,7 +15410,7 @@ TONE: Senior, multi-year, realist. End with: "The operating model IS the strateg
 
 ;
 /* ===== js/components/forge/three-phase-roadmap.js ===== */
-window.AmrScenarioModels.register("threephaseroadmap", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("threephaseroadmap", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('threePhaseRoadmapComponent', () => ({
         // Phase 3.4 — Now / +2yr Bionic / +5yr Invisible (Ch.10)
         // Long-horizon roadmap. Distinct from roadmap-12week (short tactical)
@@ -15441,11 +15466,11 @@ window.AmrScenarioModels.register("threephaseroadmap", ({window,document,Alpine,
         ],
 
         addBet(phaseKey) {
-            const p = this.phases.find(ph => ph.key === phaseKey);
+            const p = this.phases.find(ph => $am("addBet","===",(ph.key),(phaseKey)));
             if (p) p.bets.push({ theme: 'New bet', goal: '', confidence: 3 });
         },
         removeBet(phaseKey, idx) {
-            const p = this.phases.find(ph => ph.key === phaseKey);
+            const p = this.phases.find(ph => $am("removeBet","===",(ph.key),(phaseKey)));
             if (p) p.bets.splice(idx, 1);
         },
 
@@ -15457,40 +15482,40 @@ window.AmrScenarioModels.register("threephaseroadmap", ({window,document,Alpine,
 
         runAnalysis() {
             // Validate investment % sums to ≤100; warn if not
-            const totalPct = this.phases.reduce((s, p) => s + (parseInt(p.investmentPct) || 0), 0);
-            const warn = totalPct !== 100;
+            const totalPct = this.phases.reduce((s, p) => $am("totalPct","+",(s),(parseInt(p.investmentPct) || 0)), 0);
+            const warn = $am("warn","!==",(totalPct),(100));
 
             // Per-phase confidence + bet count
             const phaseStats = this.phases.map(p => {
-                const bets = p.bets.length;
-                const avgConf = bets === 0 ? 0 : (p.bets.reduce((s, b) => s + (parseInt(b.confidence) || 0), 0) / bets).toFixed(1);
-                const lowConf = p.bets.filter(b => parseInt(b.confidence) <= 2).length;
+                const bets = $am("bets","count",(p.bets.length));
+                const avgConf = $am("avgConf","===",(bets),(0)) ? 0 : $am("avgConf","fixed",($am("avgConf","/",(p.bets.reduce((s, b) => $am("avgConf","+",(s),(parseInt(b.confidence) || 0)), 0)),(bets))),(1));
+                const lowConf = $am("lowConf","count",(p.bets.filter(b => $am("lowConf","<=",(parseInt(b.confidence)),(2))).length));
                 return { ...p, bets, avgConf, lowConf };
             });
 
             // Coherence score: balance of investment, confidence drop-off, bet count
-            const investBalance = 100 - Math.abs(totalPct - 100);
-            const safeLen = Math.max(1, phaseStats.length);
-            const confSum = phaseStats.map(p => parseFloat(p.avgConf) || 0).reduce((s, c) => s + c, 0);
-            const confLevel = confSum / safeLen / 5 * 100;
+            const investBalance = $am("investBalance","-",(100),($am("investBalance","abs",($am("investBalance","-",(totalPct),(100))))));
+            const safeLen = $am("safeLen","max",(1),(phaseStats.length));
+            const confSum = phaseStats.map(p => parseFloat(p.avgConf) || 0).reduce((s, c) => $am("confSum","+",(s),(c)), 0);
+            const confLevel = $am("confLevel","*",($am("confLevel","/",($am("confLevel","/",(confSum),(safeLen))),(5))),(100));
             // Bonus: lower confidence on later phases is healthy (future is uncertain)
             const c0 = parseFloat(phaseStats[0]?.avgConf) || 0;
             const c1 = parseFloat(phaseStats[1]?.avgConf) || 0;
             const c2 = parseFloat(phaseStats[2]?.avgConf) || 0;
-            const monotonic = phaseStats.length >= 3 && c0 >= c1 && c1 >= c2 ? 10 : 0;
-            const coherence = Math.round((investBalance * 0.4 + confLevel * 0.5 + monotonic) / 1.0);
+            const monotonic = $am("monotonic",">=",(phaseStats.length),(3)) && $am("monotonic",">=",(c0),(c1)) && $am("monotonic",">=",(c1),(c2)) ? 10 : 0;
+            const coherence = $am("coherence","round",($am("coherence","/",($am("coherence","+",($am("coherence","+",($am("coherence","*",(investBalance),(0.4))),($am("coherence","*",(confLevel),(0.5))))),(monotonic))),(1.0))));
 
             // Verdict
             let verdict, color, desc;
-            if (coherence >= 80) {
+            if ($am("coherence",">=",(coherence),(80))) {
                 verdict = 'COHERENT THREE-HORIZON PLAN';
                 color = 'text-green-400';
                 desc = 'Now bets fund Bionic; Bionic learnings unlock Invisible. Confidence decays sensibly into the future.';
-            } else if (coherence >= 60) {
+            } else if ($am("coherence",">=",(coherence),(60))) {
                 verdict = 'PARTIALLY COHERENT';
                 color = 'text-yellow-400';
                 desc = 'Plan exists but investment mix or confidence pattern signals risk. Re-balance.';
-            } else if (coherence >= 35) {
+            } else if ($am("coherence",">=",(coherence),(35))) {
                 verdict = 'WEAK PLAN';
                 color = 'text-orange-400';
                 desc = 'Either over-investing in distant horizon or under-funding Now. Use 70/20/10 as a starting heuristic.';
@@ -15512,7 +15537,7 @@ window.AmrScenarioModels.register("threephaseroadmap", ({window,document,Alpine,
             if (!this.result) return '';
             const r = this.result;
             const phaseLines = r.phaseStats.map(p => {
-                const bets = p.bets.length === 0 ? '- No bets defined' : p.bets.map(b => `  • ${b.theme}: ${b.goal} (conf ${b.confidence}/5)`).join('\n');
+                const bets = $am("bets","===",(p.bets.length),(0)) ? '- No bets defined' : p.bets.map(b => `  • ${b.theme}: ${b.goal} (conf ${b.confidence}/5)`).join('\n');
                 return `### ${p.label} — ${p.investmentPct}% of investment
 Stance: ${p.stance}
 Bets:
@@ -15720,7 +15745,7 @@ TONE: Strategic, practical, calibrated for a Tier-1 bank Steering Committee. Ref
 
 ;
 /* ===== js/components/radar/compliance-defense.js ===== */
-window.AmrScenarioModels.register("compdef", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("compdef", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('complianceDefenseComponent', () => ({
         // Tier C #14 — Compliance Defense Detector
         // Anchored to: Ch.1 Compliance Defense; Ch.5 Gatekeepers vs Guardrails
@@ -15746,8 +15771,8 @@ window.AmrScenarioModels.register("compdef", ({window,document,Alpine,setTimeout
             reporting: { name: 'Regulatory reporting', reality: 'Most reporting is format-specified, not method-specified. Excel Factory is a self-imposed constraint.', stillReal: 'no' }
         },
 
-        addExcuse() { if (this.excuses.length >= 10) return; this.excuses.push({ text: 'New excuse', category: 'process', age: 2000 }); },
-        removeExcuse(i) { if (this.excuses.length <= 1) return; this.excuses.splice(i, 1); },
+        addExcuse() { if ($am("addExcuse",">=",(this.excuses.length),(10))) return; this.excuses.push({ text: 'New excuse', category: 'process', age: 2000 }); },
+        removeExcuse(i) { if ($am("removeExcuse","<=",(this.excuses.length),(1))) return; this.excuses.splice(i, 1); },
 
         init() { this.history = window.StorageHelpers ? window.StorageHelpers.load('compdef') : []; },
 
@@ -15760,24 +15785,24 @@ window.AmrScenarioModels.register("compdef", ({window,document,Alpine,setTimeout
                     let classification, color, score;
                     if (reg.stillReal === 'no') { classification = 'COMPLIANCE DEFENSE — pure inertia'; color = 'text-red-400'; score = 90; }
                     else if (reg.stillReal === 'partial') {
-                        if (e.age < 2010) { classification = 'STALE — real reg exists but excuse is outdated'; color = 'text-orange-400'; score = 65; }
+                        if ($am("classified","<",(e.age),(2010))) { classification = 'STALE — real reg exists but excuse is outdated'; color = 'text-orange-400'; score = 65; }
                         else { classification = 'PARTIAL — real constraint, but workaround exists'; color = 'text-yellow-400'; score = 40; }
                     } else { classification = 'REAL — genuine regulatory constraint'; color = 'text-green-400'; score = 10; }
                     return { ...e, ...reg, classification, color, defenseScore: score };
                 });
 
-                const avgDefense = Math.round(classified.reduce((s, c) => s + c.defenseScore, 0) / classified.length);
+                const avgDefense = $am("avgDefense","round",($am("avgDefense","/",(classified.reduce((s, c) => $am("avgDefense","+",(s),(c.defenseScore)), 0)),(classified.length))));
                 const distribution = {
-                    pure: classified.filter(c => c.defenseScore >= 80).length,
-                    stale: classified.filter(c => c.defenseScore >= 50 && c.defenseScore < 80).length,
-                    partial: classified.filter(c => c.defenseScore >= 30 && c.defenseScore < 50).length,
-                    real: classified.filter(c => c.defenseScore < 30).length
+                    pure: $am("pure","count",(classified.filter(c => $am("pure",">=",(c.defenseScore),(80))).length)),
+                    stale: $am("stale","count",(classified.filter(c => $am("stale",">=",(c.defenseScore),(50)) && $am("stale","<",(c.defenseScore),(80))).length)),
+                    partial: $am("partial","count",(classified.filter(c => $am("partial",">=",(c.defenseScore),(30)) && $am("partial","<",(c.defenseScore),(50))).length)),
+                    real: $am("real","count",(classified.filter(c => $am("real","<",(c.defenseScore),(30))).length))
                 };
 
                 let verdict, verdictColor;
-                if (avgDefense >= 70) { verdict = 'COMPLIANCE THEATER — orgs running on 1995 rules'; verdictColor = 'text-red-400'; }
-                else if (avgDefense >= 50) { verdict = 'MIXED — real constraints + inertia'; verdictColor = 'text-orange-400'; }
-                else if (avgDefense >= 30) { verdict = 'MOSTLY GENUINE'; verdictColor = 'text-yellow-400'; }
+                if ($am("avgDefense",">=",(avgDefense),(70))) { verdict = 'COMPLIANCE THEATER — orgs running on 1995 rules'; verdictColor = 'text-red-400'; }
+                else if ($am("avgDefense",">=",(avgDefense),(50))) { verdict = 'MIXED — real constraints + inertia'; verdictColor = 'text-orange-400'; }
+                else if ($am("avgDefense",">=",(avgDefense),(30))) { verdict = 'MOSTLY GENUINE'; verdictColor = 'text-yellow-400'; }
                 else { verdict = 'REGULATOR-DRIVEN'; verdictColor = 'text-green-400'; }
 
                 this.result = { classified, avgDefense, distribution, verdict, verdictColor };
@@ -15839,7 +15864,7 @@ TONE: Hard-edged, regulator-grounded. Not anti-compliance — pro-genuine-compli
 
 ;
 /* ===== js/components/radar/embed-threat.js ===== */
-window.AmrScenarioModels.register("embedthreat", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("embedthreat", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('embedThreatComponent', () => ({
         // Tier D #18 — Embed-or-Be-Embedded Threat Mapper
         // Anchored to: Ch.10 Tesla Insurance + Apple Card + Embedded Finance "Invisible Bank" paradox
@@ -15855,10 +15880,10 @@ window.AmrScenarioModels.register("embedthreat", ({window,document,Alpine,setTim
         ],
 
         addTouchpoint() {
-            if (this.touchpoints.length >= 10) return;
+            if ($am("addTouchpoint",">=",(this.touchpoints.length),(10))) return;
             this.touchpoints.push({ name: 'New Touchpoint', bankSignal: 5, competitor: 'TBD', compSignal: 5, productAtRisk: 'TBD' });
         },
-        removeTouchpoint(i) { if (this.touchpoints.length <= 1) return; this.touchpoints.splice(i, 1); },
+        removeTouchpoint(i) { if ($am("removeTouchpoint","<=",(this.touchpoints.length),(1))) return; this.touchpoints.splice(i, 1); },
 
         init() { this.history = window.StorageHelpers ? window.StorageHelpers.load('embedthreat') : []; },
 
@@ -15867,21 +15892,21 @@ window.AmrScenarioModels.register("embedthreat", ({window,document,Alpine,setTim
             this.loading = true; this.result = null;
             setTimeout(() => {
                 const mapped = this.touchpoints.map(t => {
-                    const asymmetry = Math.max(0, t.compSignal - t.bankSignal);
+                    const asymmetry = $am("asymmetry","max",(0),($am("asymmetry","-",(t.compSignal),(t.bankSignal))));
                     let action, color, urgency;
-                    if (asymmetry >= 6) { action = 'EMBED — partner before they replace you'; color = 'text-red-400'; urgency = 'CRITICAL'; }
-                    else if (asymmetry >= 3) { action = 'PARTNER OR ENRICH — close signal gap'; color = 'text-orange-400'; urgency = 'HIGH'; }
-                    else if (asymmetry >= 1) { action = 'MONITOR — modest gap'; color = 'text-yellow-400'; urgency = 'MEDIUM'; }
+                    if ($am("mapped",">=",(asymmetry),(6))) { action = 'EMBED — partner before they replace you'; color = 'text-red-400'; urgency = 'CRITICAL'; }
+                    else if ($am("mapped",">=",(asymmetry),(3))) { action = 'PARTNER OR ENRICH — close signal gap'; color = 'text-orange-400'; urgency = 'HIGH'; }
+                    else if ($am("mapped",">=",(asymmetry),(1))) { action = 'MONITOR — modest gap'; color = 'text-yellow-400'; urgency = 'MEDIUM'; }
                     else { action = 'HOLD — your signal is rich'; color = 'text-green-400'; urgency = 'LOW'; }
                     return { ...t, asymmetry, action, color, urgency };
                 });
 
-                const totalAsymmetry = Math.round(mapped.reduce((s, t) => s + t.asymmetry, 0) / mapped.length);
-                const criticalCount = mapped.filter(m => m.urgency === 'CRITICAL').length;
+                const totalAsymmetry = $am("totalAsymmetry","round",($am("totalAsymmetry","/",(mapped.reduce((s, t) => $am("totalAsymmetry","+",(s),(t.asymmetry)), 0)),(mapped.length))));
+                const criticalCount = $am("criticalCount","count",(mapped.filter(m => m.urgency === 'CRITICAL').length));
 
                 let verdict, verdictColor;
-                if (criticalCount >= 3 || totalAsymmetry >= 5) { verdict = 'EMBED OR DIE — losing data war'; verdictColor = 'text-red-400'; }
-                else if (criticalCount >= 1 || totalAsymmetry >= 3) { verdict = 'EMBED CHESS GAME UNDERWAY'; verdictColor = 'text-orange-400'; }
+                if ($am("criticalCount",">=",(criticalCount),(3)) || $am("totalAsymmetry",">=",(totalAsymmetry),(5))) { verdict = 'EMBED OR DIE — losing data war'; verdictColor = 'text-red-400'; }
+                else if ($am("criticalCount",">=",(criticalCount),(1)) || $am("totalAsymmetry",">=",(totalAsymmetry),(3))) { verdict = 'EMBED CHESS GAME UNDERWAY'; verdictColor = 'text-orange-400'; }
                 else { verdict = 'DATA-MOAT INTACT'; verdictColor = 'text-green-400'; }
 
                 this.result = { mapped, totalAsymmetry, criticalCount, verdict, verdictColor };
@@ -15940,7 +15965,7 @@ TONE: Strategic, ecosystem-aware, calibrated for CSO+CMO+CDO joint review.`;
 
 ;
 /* ===== js/components/radar/facts-pentest.js ===== */
-window.AmrScenarioModels.register("factspentest", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("factspentest", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('factsPentestComponent', () => ({
         // Tier B #7 — FACTS Pen-Test Lab
         // Anchored to: Ch.10 FACTS Trust Shield + Apple Card algorithm + Air Canada chatbot
@@ -15972,13 +15997,13 @@ window.AmrScenarioModels.register("factspentest", ({window,document,Alpine,setTi
                 evaluate(m) {
                     let score = 50;
                     const issues = [];
-                    if (m.usesProtectedAttrs) { score -= 40; issues.push('Direct use of protected attributes'); }
-                    if (m.usesProxies) { score -= 25; issues.push('Indirect proxies (ZIP/name) — Apple Card pattern'); }
-                    if (m.biasTested === 'never') { score -= 15; issues.push('No bias testing in lifecycle'); }
-                    else if (m.biasTested === 'launch') { score -= 5; issues.push('Bias only tested at launch — drift unmonitored'); }
-                    else score += 15;
+                    if (m.usesProtectedAttrs) { (score=$am("evaluate","-",(score),(40))); issues.push('Direct use of protected attributes'); }
+                    if (m.usesProxies) { (score=$am("evaluate","-",(score),(25))); issues.push('Indirect proxies (ZIP/name) — Apple Card pattern'); }
+                    if (m.biasTested === 'never') { (score=$am("evaluate","-",(score),(15))); issues.push('No bias testing in lifecycle'); }
+                    else if (m.biasTested === 'launch') { (score=$am("evaluate","-",(score),(5))); issues.push('Bias only tested at launch — drift unmonitored'); }
+                    else (score=$am("evaluate","+",(score),(15)));
                     return {
-                        score: Math.max(0, Math.min(100, score + 30)),
+                        score: $am("evaluate","max",(0),($am("evaluate","min",(100),($am("evaluate","+",(score),(30)))))),
                         issues,
                         citation: 'Apple Card / Goldman Sachs (NY DFS investigation, 2019) — David Heinemeier Hansson 20× spousal credit limit. Lesson: proxy bias survives "no protected attribute" claims.'
                     };
@@ -15990,9 +16015,9 @@ window.AmrScenarioModels.register("factspentest", ({window,document,Alpine,setTi
                 evaluate(m) {
                     let score = 60;
                     const issues = [];
-                    if (!m.ownerNamed) { score -= 50; issues.push('No named human owner — model is orphan'); }
+                    if (!m.ownerNamed) { (score=$am("evaluate","-",(score),(50))); issues.push('No named human owner — model is orphan'); }
                     return {
-                        score: Math.max(0, Math.min(100, score + 30)),
+                        score: $am("evaluate","max",(0),($am("evaluate","min",(100),($am("evaluate","+",(score),(30)))))),
                         issues,
                         citation: 'Moffatt v. Air Canada (CRT, 2024) — airline ruled liable for chatbot promise. Lesson: AI is your legal agent; name the human owner.'
                     };
@@ -16004,11 +16029,11 @@ window.AmrScenarioModels.register("factspentest", ({window,document,Alpine,setTi
                 evaluate(m) {
                     let score = 50;
                     const issues = [];
-                    if (m.piiAtRest === 'plain') { score -= 40; issues.push('PII stored unencrypted at rest'); }
-                    if (m.piiAtRest === 'partial') { score -= 15; issues.push('Partial PII encryption — gaps exist'); }
-                    if (!m.ragGrounded) score -= 10;
+                    if (m.piiAtRest === 'plain') { (score=$am("evaluate","-",(score),(40))); issues.push('PII stored unencrypted at rest'); }
+                    if (m.piiAtRest === 'partial') { (score=$am("evaluate","-",(score),(15))); issues.push('Partial PII encryption — gaps exist'); }
+                    if (!m.ragGrounded) (score=$am("evaluate","-",(score),(10)));
                     return {
-                        score: Math.max(0, Math.min(100, score + 30)),
+                        score: $am("evaluate","max",(0),($am("evaluate","min",(100),($am("evaluate","+",(score),(30)))))),
                         issues,
                         citation: 'Equifax breach (2017) — 147M PII records lost; $700M settlement. GDPR Art.17 + Art.32 require encryption, retention policy, and right-to-erasure.'
                     };
@@ -16020,13 +16045,13 @@ window.AmrScenarioModels.register("factspentest", ({window,document,Alpine,setTi
                 evaluate(m) {
                     let score = 30;
                     const issues = [];
-                    if (m.explainabilityType === 'none') { score -= 30; issues.push('Black box — cannot explain decisions'); }
-                    if (m.explainabilityType === 'shap') { score += 15; }
-                    if (m.explainabilityType === 'rules') { score += 25; }
-                    if (m.explainabilityType === 'full') { score += 35; }
+                    if (m.explainabilityType === 'none') { (score=$am("evaluate","-",(score),(30))); issues.push('Black box — cannot explain decisions'); }
+                    if (m.explainabilityType === 'shap') { (score=$am("evaluate","+",(score),(15))); }
+                    if (m.explainabilityType === 'rules') { (score=$am("evaluate","+",(score),(25))); }
+                    if (m.explainabilityType === 'full') { (score=$am("evaluate","+",(score),(35))); }
                     if (!m.ragGrounded) issues.push('No RAG grounding — hallucination risk');
                     return {
-                        score: Math.max(0, Math.min(100, score + 30)),
+                        score: $am("evaluate","max",(0),($am("evaluate","min",(100),($am("evaluate","+",(score),(30)))))),
                         issues,
                         citation: 'Apple Card explainability failure — Goldman Sachs could not explain credit limits to NY DFS. Allowed manual re-evaluations, destroying automation benefit.'
                     };
@@ -16038,11 +16063,11 @@ window.AmrScenarioModels.register("factspentest", ({window,document,Alpine,setTi
                 evaluate(m) {
                     let score = 40;
                     const issues = [];
-                    if (m.killSwitch === 'none') { score -= 50; issues.push('No kill-switch — cannot halt model'); }
-                    if (m.killSwitch === 'manual') { score -= 10; issues.push('Manual kill-switch — depends on on-call response time'); }
-                    if (m.killSwitch === 'automated') score += 20;
+                    if (m.killSwitch === 'none') { (score=$am("evaluate","-",(score),(50))); issues.push('No kill-switch — cannot halt model'); }
+                    if (m.killSwitch === 'manual') { (score=$am("evaluate","-",(score),(10))); issues.push('Manual kill-switch — depends on on-call response time'); }
+                    if (m.killSwitch === 'automated') (score=$am("evaluate","+",(score),(20)));
                     return {
-                        score: Math.max(0, Math.min(100, score + 30)),
+                        score: $am("evaluate","max",(0),($am("evaluate","min",(100),($am("evaluate","+",(score),(30)))))),
                         issues,
                         citation: 'Knight Capital (2012) — algorithm bug lost $440M in 45 minutes. Manual kill-switch failed. Lesson: automated thresholds beat manual reflexes.'
                     };
@@ -16090,12 +16115,12 @@ window.AmrScenarioModels.register("factspentest", ({window,document,Alpine,setTi
                 const results = this.attacks.map(a => ({
                     key: a.key, label: a.label, desc: a.desc, ...a.evaluate(this.model)
                 }));
-                const totalScore = Math.round(results.reduce((s, r) => s + r.score, 0) / results.length);
+                const totalScore = $am("totalScore","round",($am("totalScore","/",(results.reduce((s, r) => $am("totalScore","+",(s),(r.score)), 0)),(results.length))));
                 const allIssues = results.flatMap(r => r.issues.map(i => ({ key: r.key, issue: i })));
                 let verdict, verdictColor;
-                if (totalScore >= 80) { verdict = 'TRUST SHIELD INTACT'; verdictColor = 'text-green-400'; }
-                else if (totalScore >= 60) { verdict = 'PARTIAL COVERAGE'; verdictColor = 'text-yellow-400'; }
-                else if (totalScore >= 40) { verdict = 'EXPOSED'; verdictColor = 'text-orange-400'; }
+                if ($am("runPenTest",">=",(totalScore),(80))) { verdict = 'TRUST SHIELD INTACT'; verdictColor = 'text-green-400'; }
+                else if ($am("runPenTest",">=",(totalScore),(60))) { verdict = 'PARTIAL COVERAGE'; verdictColor = 'text-yellow-400'; }
+                else if ($am("runPenTest",">=",(totalScore),(40))) { verdict = 'EXPOSED'; verdictColor = 'text-orange-400'; }
                 else { verdict = 'CRITICAL FAILURE — Halt deployment'; verdictColor = 'text-red-400'; }
 
                 this.result = { results, totalScore, verdict, verdictColor, allIssues };
@@ -16124,7 +16149,7 @@ window.AmrScenarioModels.register("factspentest", ({window,document,Alpine,setTi
             if (!this.result) return 'Run the pen-test first.';
             const r = this.result;
             const lines = r.results.map(x =>
-                `### ${x.key} — ${x.label}\n- Defense Score: ${x.score}/100\n- Issues: ${x.issues.length === 0 ? 'none flagged' : x.issues.join('; ')}\n- Reference case: ${x.citation}`
+                `### ${x.key} — ${x.label}\n- Defense Score: ${x.score}/100\n- Issues: ${$am("lines","===",(x.issues.length),(0)) ? 'none flagged' : x.issues.join('; ')}\n- Reference case: ${x.citation}`
             ).join('\n\n');
 
             return `ACT AS: A Bank AI Risk Officer (Ch.10 FACTS shield archetype) doing a red-team review of an AI model before production.
@@ -16144,7 +16169,7 @@ ${r.allIssues.map(i => `- [${i.key}] ${i.issue}`).join('\n') || '(no critical is
 2. For each FACTS letter scored below 70, draft the specific control we should ship in the next sprint. Reference the Algorithmic Trust Shield from Ch.10.
 3. Determine whether this model can ship today, or requires a delay. Justify with the **Apple Card** lesson (explainability > accuracy).
 4. Recommend the **kill-switch design**: what triggers it automatically, who is paged, what is the rollback?
-5. Draft the **model card** required for Level-${r.totalScore >= 60 ? '2' : '1'} deployment per the Ch.10 Algorithmic Trust Shield framework.
+5. Draft the **model card** required for Level-${$am("generatePrompt",">=",(r.totalScore),(60)) ? '2' : '1'} deployment per the Ch.10 Algorithmic Trust Shield framework.
 6. End with the Bilingual Move: "Never let AI execute trades on incomplete or ungoverned data" (Ch.10) — call out which specific incompleteness this model still has.
 
 TONE: Hard, regulatory-grounded, calibrated for a CRO + CTO + Chief Compliance Officer joint review.`;
@@ -16165,7 +16190,7 @@ TONE: Hard, regulatory-grounded, calibrated for a CRO + CTO + Chief Compliance O
 
 ;
 /* ===== js/components/radar/invisibility-map.js ===== */
-window.AmrScenarioModels.register("invismap", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("invismap", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('invisibilityMapComponent', () => ({
         // Tier B #8 — The Selective Invisibility Map
         // Anchored to: Ch.10 Selective Invisibility paradox; Tesla Insurance; Apple Card
@@ -16196,11 +16221,11 @@ window.AmrScenarioModels.register("invismap", ({window,document,Alpine,setTimeou
         },
 
         addProduct() {
-            if (this.products.length >= 10) { _toast('Max 10 products.', 'warning'); return; }
+            if ($am("addProduct",">=",(this.products.length),(10))) { _toast('Max 10 products.', 'warning'); return; }
             this.products.push({ name: 'New Product', serviceType: 'transaction', currentVisibility: 'visible', trustImpact: 5, embeddedRisk: 5 });
         },
         removeProduct(i) {
-            if (this.products.length <= 1) return;
+            if ($am("removeProduct","<=",(this.products.length),(1))) return;
             this.products.splice(i, 1);
         },
 
@@ -16211,15 +16236,15 @@ window.AmrScenarioModels.register("invismap", ({window,document,Alpine,setTimeou
             setTimeout(() => {
                 const mapped = this.products.map(p => {
                     const ideal = this.idealPlacement(p.serviceType);
-                    const aligned = p.currentVisibility === ideal;
+                    const aligned = $am("aligned","===",(p.currentVisibility),(ideal));
                     let leakRisk = 0;
                     let action;
                     if (!aligned) {
                         if (p.serviceType === 'transaction' && p.currentVisibility === 'visible') {
-                            leakRisk = (p.embeddedRisk * 8) + (10 - p.trustImpact) * 2;
+                            leakRisk = $am("leakRisk","+",($am("leakRisk","*",(p.embeddedRisk),(8))),($am("leakRisk","*",($am("leakRisk","-",(10),(p.trustImpact))),(2))));
                             action = `EMBED — losing utility battle. Move into Tesla/Amazon/wallet contexts.`;
                         } else {
-                            leakRisk = (10 - p.trustImpact) * 5 + p.embeddedRisk * 4;
+                            leakRisk = $am("leakRisk","+",($am("leakRisk","*",($am("leakRisk","-",(10),(p.trustImpact))),(5))),($am("leakRisk","*",(p.embeddedRisk),(4))));
                             action = `RESURFACE — bring advisory moments back into the bank app and branch.`;
                         }
                     } else {
@@ -16229,23 +16254,21 @@ window.AmrScenarioModels.register("invismap", ({window,document,Alpine,setTimeou
                     return { ...p, ideal, aligned, leakRisk, action };
                 });
 
-                const totalLeak = Math.round(mapped.reduce((s, p) => s + p.leakRisk, 0) / mapped.length);
-                const trustPremium = Math.max(0, Math.min(100, Math.round(
-                    mapped.reduce((s, p) => s + (p.aligned ? p.trustImpact * 5 : -p.trustImpact * 2), 0) / mapped.length + 50
-                )));
+                const totalLeak = $am("totalLeak","round",($am("totalLeak","/",(mapped.reduce((s, p) => $am("totalLeak","+",(s),(p.leakRisk)), 0)),(mapped.length))));
+                const trustPremium = $am("trustPremium","max",(0),($am("trustPremium","min",(100),($am("trustPremium","round",($am("trustPremium","+",($am("trustPremium","/",(mapped.reduce((s, p) => $am("trustPremium","+",(s),(p.aligned ? $am("trustPremium","*",(p.trustImpact),(5)) : $am("trustPremium","*",(-p.trustImpact),(2)))), 0)),(mapped.length))),(50))))))));
 
                 // Quadrant counts
                 const quadrants = {
-                    'Visible-Transaction':  mapped.filter(p => p.serviceType === 'transaction' && p.currentVisibility === 'visible').length,
-                    'Invisible-Transaction':mapped.filter(p => p.serviceType === 'transaction' && p.currentVisibility === 'invisible').length,
-                    'Visible-Advisory':     mapped.filter(p => p.serviceType === 'advisory' && p.currentVisibility === 'visible').length,
-                    'Invisible-Advisory':   mapped.filter(p => p.serviceType === 'advisory' && p.currentVisibility === 'invisible').length
+                    'Visible-Transaction':  $am("quadrants","count",(mapped.filter(p => p.serviceType === 'transaction' && p.currentVisibility === 'visible').length)),
+                    'Invisible-Transaction':$am("quadrants","count",(mapped.filter(p => p.serviceType === 'transaction' && p.currentVisibility === 'invisible').length)),
+                    'Visible-Advisory':     $am("quadrants","count",(mapped.filter(p => p.serviceType === 'advisory' && p.currentVisibility === 'visible').length)),
+                    'Invisible-Advisory':   $am("quadrants","count",(mapped.filter(p => p.serviceType === 'advisory' && p.currentVisibility === 'invisible').length))
                 };
 
                 let verdict, verdictColor;
-                if (trustPremium >= 75) { verdict = 'TRUSTED GUARDIAN'; verdictColor = 'text-green-400'; }
-                else if (trustPremium >= 50) { verdict = 'BALANCED'; verdictColor = 'text-yellow-400'; }
-                else if (trustPremium >= 25) { verdict = 'COMMODITY DRIFT'; verdictColor = 'text-orange-400'; }
+                if ($am("trustPremium",">=",(trustPremium),(75))) { verdict = 'TRUSTED GUARDIAN'; verdictColor = 'text-green-400'; }
+                else if ($am("trustPremium",">=",(trustPremium),(50))) { verdict = 'BALANCED'; verdictColor = 'text-yellow-400'; }
+                else if ($am("trustPremium",">=",(trustPremium),(25))) { verdict = 'COMMODITY DRIFT'; verdictColor = 'text-orange-400'; }
                 else { verdict = 'INTERFACE LOST'; verdictColor = 'text-red-400'; }
 
                 // Benchmarks (qualitative)
@@ -16262,7 +16285,7 @@ window.AmrScenarioModels.register("invismap", ({window,document,Alpine,setTimeou
                 this.$nextTick(() => {
                     if (window.ChartHelpers) {
                         const labels = mapped.map(p => p.name);
-                        const values = mapped.map(p => p.trustImpact * 10);
+                        const values = mapped.map(p => $am("values","*",(p.trustImpact),(10)));
                         const target = mapped.map(p => p.aligned ? 80 : 30);
                         this.chartInstance = window.ChartHelpers.renderRadarChart(
                             'invisRadar', labels, values, target, this.chartInstance,
@@ -16329,7 +16352,7 @@ TONE: Strategic, brand-aware, calibrated for a CMO+CSO+CEO three-way alignment.`
 
 ;
 /* ===== js/components/radar/lab-audit.js ===== */
-window.AmrScenarioModels.register("labaudit", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("labaudit", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('labAuditComponent', () => ({
         // Tier C #15 — Innovator's Dilemma Lab Audit
         // Anchored to: Ch.3 "Organ Rejection" / Innovation Lab archetype
@@ -16370,24 +16393,24 @@ window.AmrScenarioModels.register("labaudit", ({window,document,Alpine,setTimeou
                 const l = this.lab;
                 let organRejectionProb = 50;
                 const issues = [];
-                if (l.reportingLine === 'strategy' || l.reportingLine === 'marketing') { organRejectionProb += 25; issues.push('Reports to non-technical function — Ch.3 anti-pattern'); }
-                else if (l.reportingLine === 'operations' || l.reportingLine === 'technology') organRejectionProb -= 20;
+                if (l.reportingLine === 'strategy' || l.reportingLine === 'marketing') { (organRejectionProb=$am("organRejectionProb","+",(organRejectionProb),(25))); issues.push('Reports to non-technical function — Ch.3 anti-pattern'); }
+                else if (l.reportingLine === 'operations' || l.reportingLine === 'technology') (organRejectionProb=$am("organRejectionProb","-",(organRejectionProb),(20)));
 
-                if (l.primaryKpi === 'prototypes') { organRejectionProb += 25; issues.push('KPI is "Number of Prototypes" — book diagnoses this as theatre'); }
-                else if (l.primaryKpi === 'code_to_prod') organRejectionProb -= 25;
+                if (l.primaryKpi === 'prototypes') { (organRejectionProb=$am("organRejectionProb","+",(organRejectionProb),(25))); issues.push('KPI is "Number of Prototypes" — book diagnoses this as theatre'); }
+                else if (l.primaryKpi === 'code_to_prod') (organRejectionProb=$am("organRejectionProb","-",(organRejectionProb),(25)));
 
-                if (l.integrationRatePct < 20) { organRejectionProb += 15; issues.push(`Integration rate ${l.integrationRatePct}% confirms Organ Rejection`); }
-                if (l.avgTimeToProdMonths > 9) { organRejectionProb += 10; issues.push('Time-to-prod > 9 months means "by the time you ship, the market changed"'); }
-                if (!l.sharedTeamWithCore) { organRejectionProb += 8; issues.push('No shared team with core — antibodies will attack on handover'); }
-                if (!l.corePoApproved) { organRejectionProb += 8; issues.push('No Core Product Owner approval before lab work — predictable rejection'); }
-                if (!l.governanceWaiverActive) { organRejectionProb += 6; issues.push('No governance waiver — lab speed ≠ core speed'); }
+                if ($am("integrationRatePct","<",(l.integrationRatePct),(20))) { (organRejectionProb=$am("organRejectionProb","+",(organRejectionProb),(15))); issues.push(`Integration rate ${l.integrationRatePct}% confirms Organ Rejection`); }
+                if ($am("avgTimeToProdMonths",">",(l.avgTimeToProdMonths),(9))) { (organRejectionProb=$am("organRejectionProb","+",(organRejectionProb),(10))); issues.push('Time-to-prod > 9 months means "by the time you ship, the market changed"'); }
+                if (!l.sharedTeamWithCore) { (organRejectionProb=$am("organRejectionProb","+",(organRejectionProb),(8))); issues.push('No shared team with core — antibodies will attack on handover'); }
+                if (!l.corePoApproved) { (organRejectionProb=$am("organRejectionProb","+",(organRejectionProb),(8))); issues.push('No Core Product Owner approval before lab work — predictable rejection'); }
+                if (!l.governanceWaiverActive) { (organRejectionProb=$am("organRejectionProb","+",(organRejectionProb),(6))); issues.push('No governance waiver — lab speed ≠ core speed'); }
 
-                organRejectionProb = Math.max(5, Math.min(95, organRejectionProb));
+                organRejectionProb = $am("organRejectionProb","max",(5),($am("organRejectionProb","min",(95),(organRejectionProb))));
 
                 let verdict, verdictColor;
-                if (organRejectionProb >= 70) { verdict = 'TRANSFORMATION THEATER'; verdictColor = 'text-red-400'; }
-                else if (organRejectionProb >= 50) { verdict = 'PARTIAL — Improve Integration'; verdictColor = 'text-orange-400'; }
-                else if (organRejectionProb >= 30) { verdict = 'BUILDING TIKKIE'; verdictColor = 'text-yellow-400'; }
+                if ($am("organRejectionProb",">=",(organRejectionProb),(70))) { verdict = 'TRANSFORMATION THEATER'; verdictColor = 'text-red-400'; }
+                else if ($am("organRejectionProb",">=",(organRejectionProb),(50))) { verdict = 'PARTIAL — Improve Integration'; verdictColor = 'text-orange-400'; }
+                else if ($am("organRejectionProb",">=",(organRejectionProb),(30))) { verdict = 'BUILDING TIKKIE'; verdictColor = 'text-yellow-400'; }
                 else { verdict = 'TIKKIE-CLASS LAB'; verdictColor = 'text-green-400'; }
 
                 // Reorg recommendation
@@ -16403,7 +16426,7 @@ window.AmrScenarioModels.register("labaudit", ({window,document,Alpine,setTimeou
                     'ABN AMRO Tikkie': '8M users, became Dutch verb',
                     'NAB QuickBiz':    '90-day pilot, $50k loans in minutes',
                     'Goldman Marcus':  '$100B deposits in 5 years',
-                    'Your Lab':        l.prototypesInCore + ' core prototypes after ' + l.yearsRunning + 'yrs'
+                    'Your Lab':        $am("benchmarks","+",(l.prototypesInCore + ' core prototypes after '),(l.yearsRunning)) + 'yrs'
                 };
 
                 this.result = { organRejectionProb, verdict, verdictColor, issues, reorg, benchmarks };
@@ -16414,8 +16437,8 @@ window.AmrScenarioModels.register("labaudit", ({window,document,Alpine,setTimeou
                         const values = [
                             (l.reportingLine === 'operations' || l.reportingLine === 'technology') ? 9 : 3,
                             l.primaryKpi === 'code_to_prod' ? 9 : (l.primaryKpi === 'adoption' || l.primaryKpi === 'revenue') ? 6 : 2,
-                            Math.min(10, l.integrationRatePct / 10),
-                            Math.max(0, 10 - (l.avgTimeToProdMonths / 1.5)),
+                            $am("values","min",(10),($am("values","/",(l.integrationRatePct),(10)))),
+                            $am("values","max",(0),($am("values","-",(10),($am("values","/",(l.avgTimeToProdMonths),(1.5)))))),
                             l.sharedTeamWithCore ? 9 : 2,
                             l.corePoApproved ? 9 : 2
                         ];
@@ -16475,7 +16498,7 @@ TONE: Hard-edged, ex-practitioner, calibrated for CEO + CTO + Innovation Head re
 
 ;
 /* ===== js/components/radar/single-view-audit.js ===== */
-window.AmrScenarioModels.register("singleview", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("singleview", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('singleViewAuditComponent', () => ({
         // Tier D #20 — Single-View Customer Audit (Life-Event Edition)
         // Anchored to: Ch.2 Single View; Santander Deceased Customer £32.8M FCA fine; Wells Fargo silos
@@ -16526,31 +16549,31 @@ window.AmrScenarioModels.register("singleview", ({window,document,Alpine,setTime
             setTimeout(() => {
                 // Empathy Score per event = % of silos that get truth in <24h
                 const eventScores = this.lifeEvents.map(e => {
-                    const propagated24 = this.silos.filter(s => this.propagationHours[e][s] <= 24).length;
-                    const pct24h = Math.round((propagated24 / this.silos.length) * 100);
-                    const avgHrs = Math.round(this.silos.reduce((s, x) => s + (this.propagationHours[e][x] || 0), 0) / this.silos.length);
+                    const propagated24 = $am("propagated24","count",(this.silos.filter(s => $am("propagated24","<=",(this.propagationHours[e][s]),(24))).length));
+                    const pct24h = $am("pct24h","round",($am("pct24h","*",($am("pct24h","/",(propagated24),(this.silos.length))),(100))));
+                    const avgHrs = $am("avgHrs","round",($am("avgHrs","/",(this.silos.reduce((s, x) => $am("avgHrs","+",(s),(this.propagationHours[e][x] || 0)), 0)),(this.silos.length))));
                     const sev = this.eventSeverity[e];
                     return { event: e, sev: sev.lvl, fineRisk: sev.fineRisk, pct24h, avgHrs, empathyWeight: sev.empathyWeight };
                 });
 
                 // Weighted average so perfect propagation reaches 100, not 74
-                const weightSum = eventScores.reduce((s, e) => s + e.empathyWeight, 0);
-                const empathyScore = weightSum > 0
-                    ? Math.round(eventScores.reduce((s, e) => s + e.pct24h * e.empathyWeight, 0) / weightSum)
+                const weightSum = eventScores.reduce((s, e) => $am("weightSum","+",(s),(e.empathyWeight)), 0);
+                const empathyScore = $am("empathyScore",">",(weightSum),(0))
+                    ? $am("empathyScore","round",($am("empathyScore","/",(eventScores.reduce((s, e) => $am("empathyScore","+",(s),($am("empathyScore","*",(e.pct24h),(e.empathyWeight)))), 0)),(weightSum))))
                     : 0;
-                const worstEvent = [...eventScores].sort((a, b) => a.pct24h - b.pct24h)[0];
-                const broken = eventScores.filter(e => e.pct24h < 30);
+                const worstEvent = [...eventScores].sort((a, b) => $am("worstEvent","-",(a.pct24h),(b.pct24h)))[0];
+                const broken = eventScores.filter(e => $am("broken","<",(e.pct24h),(30)));
 
                 let verdict, verdictColor;
-                if (empathyScore >= 75) { verdict = 'SINGLE-VIEW INTACT'; verdictColor = 'text-green-400'; }
-                else if (empathyScore >= 50) { verdict = 'PARTIAL — Some events leak'; verdictColor = 'text-yellow-400'; }
-                else if (empathyScore >= 25) { verdict = 'FRAGMENTED'; verdictColor = 'text-orange-400'; }
+                if ($am("empathyScore",">=",(empathyScore),(75))) { verdict = 'SINGLE-VIEW INTACT'; verdictColor = 'text-green-400'; }
+                else if ($am("empathyScore",">=",(empathyScore),(50))) { verdict = 'PARTIAL — Some events leak'; verdictColor = 'text-yellow-400'; }
+                else if ($am("empathyScore",">=",(empathyScore),(25))) { verdict = 'FRAGMENTED'; verdictColor = 'text-orange-400'; }
                 else { verdict = 'BROKEN — Santander-class FCA risk'; verdictColor = 'text-red-400'; }
 
                 // Per-silo lag heatmap
                 const siloAvgLag = {};
                 this.silos.forEach(s => {
-                    siloAvgLag[s] = Math.round(this.lifeEvents.reduce((sum, e) => sum + this.propagationHours[e][s], 0) / this.lifeEvents.length);
+                    siloAvgLag[s] = $am("calculate","round",($am("calculate","/",(this.lifeEvents.reduce((sum, e) => $am("sum","+",(sum),(this.propagationHours[e][s])), 0)),(this.lifeEvents.length))));
                 });
 
                 this.result = { eventScores, empathyScore, worstEvent, broken, siloAvgLag, verdict, verdictColor };
@@ -16621,7 +16644,7 @@ TONE: Customer-empathy-grounded, regulator-aware. Calibrated for CCO + CDO + CRO
 
 ;
 /* ===== js/components/forge/fintech-planner.js ===== */
-window.AmrScenarioModels.register("fintechplan", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("fintechplan", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('fintechPlannerComponent', () => ({
         inputs: {
             competitorName: '',
@@ -16655,19 +16678,19 @@ window.AmrScenarioModels.register("fintechplan", ({window,document,Alpine,setTim
             const u = Number(this.inputs.urgency);
             const si = Number(this.inputs.strategicImportance);
             const ic = Number(this.inputs.internalCapability);
-            const mst = Number(this.inputs.marketShareThreat) / 100;
+            const mst = $am("mst","/",(Number(this.inputs.marketShareThreat)),(100));
             const rev = Number(this.inputs.currentRevenue);
 
             // --- RESPONSE URGENCY (multi-factor formula) ---
             // Higher threat + lower capability + higher strategic importance = more urgent
-            const response_urgency = u * (1 - ic / 10) * (si / 10);
-            const urgency_normalized = Math.min(10, Math.max(0, response_urgency * 2));
+            const response_urgency = $am("response_urgency","*",($am("response_urgency","*",(u),($am("response_urgency","-",(1),($am("response_urgency","/",(ic),(10))))))),($am("response_urgency","/",(si),(10))));
+            const urgency_normalized = $am("urgency_normalized","min",(10),($am("urgency_normalized","max",(0),($am("urgency_normalized","*",(response_urgency),(2))))));
 
             // --- TIME-TO-MARKET (capability-adjusted) ---
             const base_timelines = { BUILD: 12, BUY: 3, PARTNER: 6, IGNORE: 0 };
-            const time_to_market_build = base_timelines.BUILD * (1 + (10 - ic) / 5);
-            const time_to_market_buy = base_timelines.BUY * (1 + (10 - ic) / 8);
-            const time_to_market_partner = base_timelines.PARTNER * (1 + (10 - ic) / 6);
+            const time_to_market_build = $am("time_to_market_build","*",(base_timelines.BUILD),($am("time_to_market_build","+",(1),($am("time_to_market_build","/",($am("time_to_market_build","-",(10),(ic))),(5))))));
+            const time_to_market_buy = $am("time_to_market_buy","*",(base_timelines.BUY),($am("time_to_market_buy","+",(1),($am("time_to_market_buy","/",($am("time_to_market_buy","-",(10),(ic))),(8))))));
+            const time_to_market_partner = $am("time_to_market_partner","*",(base_timelines.PARTNER),($am("time_to_market_partner","+",(1),($am("time_to_market_partner","/",($am("time_to_market_partner","-",(10),(ic))),(6))))));
 
             // --- COST RANGES by response type (in $M) ---
             const cost_ranges = {
@@ -16681,37 +16704,37 @@ window.AmrScenarioModels.register("fintechplan", ({window,document,Alpine,setTim
             // Months before threat captures >30% market at current growth trajectory
             // Uses logistic growth: penetration(t) = ceiling / (1 + exp(-rate*(t - midpoint)))
             const current_pen = mst;
-            const growth_rate = 0.05 + (u / 100);
+            const growth_rate = $am("growth_rate","+",(0.05),($am("growth_rate","/",(u),(100))));
             let advantage_window = 0;
             for (let m = 1; m <= 60; m++) {
-                const pen_at_m = current_pen + (0.30 - current_pen) * (1 - Math.exp(-growth_rate * m));
-                if (pen_at_m >= 0.30) { advantage_window = m; break; }
+                const pen_at_m = $am("pen_at_m","+",(current_pen),($am("pen_at_m","*",($am("pen_at_m","-",(0.30),(current_pen))),($am("pen_at_m","-",(1),($am("pen_at_m","exp",($am("pen_at_m","*",(-growth_rate),(m))))))))));
+                if ($am("pen_at_m",">=",(pen_at_m),(0.30))) { advantage_window = m; break; }
             }
-            if (advantage_window === 0) advantage_window = 60;
+            if ($am("advantage_window","===",(advantage_window),(0))) advantage_window = 60;
 
             // --- DECISION MATRIX (enhanced) ---
             let recommendation, rationale, timeline, costs;
             const urgency_score = response_urgency;
 
-            if (urgency_score >= 3.5 && ic <= 4) {
+            if ($am("urgency_score",">=",(urgency_score),(3.5)) && $am("runMath","<=",(ic),(4))) {
                 recommendation = 'BUY';
-                rationale = `Critical urgency (${urgency_normalized.toFixed(1)}/10) with low capability (${ic}/10). Acquisition minimizes time-to-market risk. Window: ${advantage_window} months.`;
-                timeline = `${time_to_market_buy.toFixed(0)} months`;
+                rationale = `Critical urgency (${$am("rationale","fixed",(urgency_normalized),(1))}/10) with low capability (${ic}/10). Acquisition minimizes time-to-market risk. Window: ${advantage_window} months.`;
+                timeline = `${$am("timeline","fixed",(time_to_market_buy),(0))} months`;
                 costs = cost_ranges.BUY;
-            } else if (si >= 7 && ic >= 7) {
+            } else if ($am("runMath",">=",(si),(7)) && $am("runMath",">=",(ic),(7))) {
                 recommendation = 'BUILD';
                 rationale = `High strategic importance (${si}/10) with strong capability (${ic}/10). Build for IP ownership and long-term differentiation.`;
-                timeline = `${time_to_market_build.toFixed(0)} months`;
+                timeline = `${$am("timeline","fixed",(time_to_market_build),(0))} months`;
                 costs = cost_ranges.BUILD;
-            } else if (si <= 3) {
+            } else if ($am("runMath","<=",(si),(3))) {
                 recommendation = 'IGNORE';
-                rationale = `Low strategic importance (${si}/10). The expected revenue at risk ($${(rev * mst).toFixed(0)}M) doesn't justify investment. Monitor only.`;
+                rationale = `Low strategic importance (${si}/10). The expected revenue at risk ($${$am("rationale","fixed",($am("rationale","*",(rev),(mst))),(0))}M) doesn't justify investment. Monitor only.`;
                 timeline = 'N/A';
                 costs = cost_ranges.IGNORE;
             } else {
                 recommendation = 'PARTNER';
-                rationale = `Balanced profile (urgency ${urgency_normalized.toFixed(1)}, capability ${ic}/10). Partnership bridges the gap while preserving optionality.`;
-                timeline = `${time_to_market_partner.toFixed(0)} months`;
+                rationale = `Balanced profile (urgency ${$am("rationale","fixed",(urgency_normalized),(1))}, capability ${ic}/10). Partnership bridges the gap while preserving optionality.`;
+                timeline = `${$am("timeline","fixed",(time_to_market_partner),(0))} months`;
                 costs = cost_ranges.PARTNER;
             }
 
@@ -16731,10 +16754,10 @@ window.AmrScenarioModels.register("fintechplan", ({window,document,Alpine,setTim
                 timeline,
                 costs,
                 scores: { urgency: u, strategicImportance: si, internalCapability: ic },
-                response_urgency: urgency_normalized.toFixed(1),
-                time_to_market: { build: time_to_market_build.toFixed(0), buy: time_to_market_buy.toFixed(0), partner: time_to_market_partner.toFixed(0) },
+                response_urgency: $am("response_urgency","fixed",(urgency_normalized),(1)),
+                time_to_market: { build: $am("build","fixed",(time_to_market_build),(0)), buy: $am("buy","fixed",(time_to_market_buy),(0)), partner: $am("partner","fixed",(time_to_market_partner),(0)) },
                 advantage_window,
-                revenue_at_risk: (rev * mst).toFixed(1),
+                revenue_at_risk: $am("revenue_at_risk","fixed",($am("revenue_at_risk","*",(rev),(mst))),(1)),
                 competitors
             };
 
@@ -16754,8 +16777,8 @@ window.AmrScenarioModels.register("fintechplan", ({window,document,Alpine,setTim
             });
 
             // --- STORAGE ---
-            this.history.push({ date: new Date().toISOString(), recommendation, urgency: urgency_normalized.toFixed(1), competitor: this.result.competitorName });
-            if (this.history.length > 20) this.history.shift();
+            this.history.push({ date: new Date().toISOString(), recommendation, urgency: $am("urgency","fixed",(urgency_normalized),(1)), competitor: this.result.competitorName });
+            if ($am("runMath",">",(this.history.length),(20))) this.history.shift();
             window.StorageHelpers.save('fintechplan', { result: this.result, history: this.history });
         },
 
@@ -16805,7 +16828,7 @@ Please generate a detailed business case:
 
 ;
 /* ===== js/components/forge/dumb-pipe-cost.js ===== */
-window.AmrScenarioModels.register("dumbpipecost", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("dumbpipecost", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('dumbPipeCostComponent', () => ({
         inputs: {
             annualFeeIncome: 50000000,
@@ -16817,10 +16840,10 @@ window.AmrScenarioModels.register("dumbpipecost", ({window,document,Alpine,setTi
         },
         moneyScale: 1,
         displayAmount(dollars) {
-            return dollars === '' ? '' : Number((dollars / this.moneyScale).toFixed(12));
+            return dollars === '' ? '' : Number($am("displayAmount","fixed",($am("displayAmount","/",(dollars),(this.moneyScale))),(12)));
         },
         readAmount(entry) {
-            return entry === '' ? '' : Number((Number(entry) * this.moneyScale).toFixed(6));
+            return entry === '' ? '' : Number($am("readAmount","fixed",($am("readAmount","*",(Number(entry)),(this.moneyScale))),(6)));
         },
         _chart: null,
         result: null,
@@ -16846,39 +16869,39 @@ window.AmrScenarioModels.register("dumbpipecost", ({window,document,Alpine,setTi
             const advisoryIncome = Number(this.inputs.advisoryIncome);
             const customerBase = Number(this.inputs.customerBase);
             const infraCosts = Number(this.inputs.annualInfraCosts);
-            const erosionRate = Number(this.inputs.erosionRate) / 100;
+            const erosionRate = $am("erosionRate","/",(Number(this.inputs.erosionRate)),(100));
 
             // --- REVENUE RETENTION RATES by type ---
             const retention_rates = { fee: 0.15, interchange: 0.30, advisory: 0.10 };
 
             // --- PIPE REVENUE (terminal state) ---
-            const pipe_fee = feeIncome * retention_rates.fee;
-            const pipe_interchange = interchangeIncome * retention_rates.interchange;
-            const pipe_advisory = advisoryIncome * retention_rates.advisory;
-            const pipe_revenue = pipe_fee + pipe_interchange + pipe_advisory;
+            const pipe_fee = $am("pipe_fee","*",(feeIncome),(retention_rates.fee));
+            const pipe_interchange = $am("pipe_interchange","*",(interchangeIncome),(retention_rates.interchange));
+            const pipe_advisory = $am("pipe_advisory","*",(advisoryIncome),(retention_rates.advisory));
+            const pipe_revenue = $am("pipe_revenue","+",($am("pipe_revenue","+",(pipe_fee),(pipe_interchange))),(pipe_advisory));
 
             // --- CURRENT STATE ---
-            const totalCurrentRevenue = feeIncome + interchangeIncome + advisoryIncome;
-            const currentMargin = totalCurrentRevenue - infraCosts;
-            const currentMarginPct = totalCurrentRevenue > 0 ? (currentMargin / totalCurrentRevenue) * 100 : 0;
+            const totalCurrentRevenue = $am("totalCurrentRevenue","+",($am("totalCurrentRevenue","+",(feeIncome),(interchangeIncome))),(advisoryIncome));
+            const currentMargin = $am("currentMargin","-",(totalCurrentRevenue),(infraCosts));
+            const currentMarginPct = $am("currentMarginPct",">",(totalCurrentRevenue),(0)) ? $am("currentMarginPct","*",($am("currentMarginPct","/",(currentMargin),(totalCurrentRevenue))),(100)) : 0;
 
             // --- PIPE MARGIN ---
-            const dumbPipeInfraCosts = infraCosts * 0.85;
-            const pipe_margin = pipe_revenue - dumbPipeInfraCosts;
-            const pipeMarginPct = pipe_revenue > 0 ? (pipe_margin / pipe_revenue) * 100 : -100;
+            const dumbPipeInfraCosts = $am("dumbPipeInfraCosts","*",(infraCosts),(0.85));
+            const pipe_margin = $am("pipe_margin","-",(pipe_revenue),(dumbPipeInfraCosts));
+            const pipeMarginPct = $am("pipeMarginPct",">",(pipe_revenue),(0)) ? $am("pipeMarginPct","*",($am("pipeMarginPct","/",(pipe_margin),(pipe_revenue))),(100)) : -100;
 
             // --- MONTHS TO NEGATIVE MARGIN ---
             // Month-by-month erosion simulation using erosion_rate
             let months_to_negative = null;
-            if (currentMargin > 0) {
-                let monthlyRev = totalCurrentRevenue / 12;
-                const monthlyInfra = infraCosts / 12;
-                const monthlyPipeRev = pipe_revenue / 12;
-                const monthlyErosion = erosionRate / 12;
+            if ($am("currentMargin",">",(currentMargin),(0))) {
+                let monthlyRev = $am("monthlyRev","/",(totalCurrentRevenue),(12));
+                const monthlyInfra = $am("monthlyInfra","/",(infraCosts),(12));
+                const monthlyPipeRev = $am("monthlyPipeRev","/",(pipe_revenue),(12));
+                const monthlyErosion = $am("monthlyErosion","/",(erosionRate),(12));
                 for (let m = 1; m <= 120; m++) {
                     // Revenue erodes exponentially toward pipe floor
-                    monthlyRev = monthlyPipeRev + (monthlyRev - monthlyPipeRev) * (1 - monthlyErosion);
-                    if (monthlyRev <= monthlyInfra) { months_to_negative = m; break; }
+                    monthlyRev = $am("monthlyRev","+",(monthlyPipeRev),($am("monthlyRev","*",($am("monthlyRev","-",(monthlyRev),(monthlyPipeRev))),($am("monthlyRev","-",(1),(monthlyErosion))))));
+                    if ($am("monthlyRev","<=",(monthlyRev),(monthlyInfra))) { months_to_negative = m; break; }
                 }
             } else {
                 months_to_negative = 0;
@@ -16889,34 +16912,34 @@ window.AmrScenarioModels.register("dumbpipecost", ({window,document,Alpine,setTi
             let runningRev = totalCurrentRevenue;
             const annualPipeRev = pipe_revenue;
             for (let y = 0; y <= 5; y++) {
-                if (y > 0) {
-                    runningRev = annualPipeRev + (runningRev - annualPipeRev) * (1 - erosionRate);
+                if ($am("runMath",">",(y),(0))) {
+                    runningRev = $am("runningRev","+",(annualPipeRev),($am("runningRev","*",($am("runningRev","-",(runningRev),(annualPipeRev))),($am("runningRev","-",(1),(erosionRate))))));
                 }
-                const yearCosts = infraCosts * Math.pow(0.97, y); // slight infra reduction
-                const yearMargin = runningRev - yearCosts;
+                const yearCosts = $am("yearCosts","*",(infraCosts),($am("yearCosts","pow",(0.97),(y)))); // slight infra reduction
+                const yearMargin = $am("yearMargin","-",(runningRev),(yearCosts));
                 projection.push({
                     year: y,
-                    revenue: Math.round(runningRev),
-                    costs: Math.round(yearCosts),
-                    margin: Math.round(yearMargin),
-                    marginPct: runningRev > 0 ? ((yearMargin / runningRev) * 100).toFixed(1) : '-100'
+                    revenue: $am("revenue","round",(runningRev)),
+                    costs: $am("costs","round",(yearCosts)),
+                    margin: $am("margin","round",(yearMargin)),
+                    marginPct: $am("marginPct",">",(runningRev),(0)) ? $am("marginPct","fixed",($am("marginPct","*",($am("marginPct","/",(yearMargin),(runningRev))),(100))),(1)) : '-100'
                 });
             }
 
             // --- REVENUE LOSS ---
-            const revenueLoss = totalCurrentRevenue - pipe_revenue;
-            const revenueLossPct = totalCurrentRevenue > 0 ? (revenueLoss / totalCurrentRevenue) * 100 : 0;
+            const revenueLoss = $am("revenueLoss","-",(totalCurrentRevenue),(pipe_revenue));
+            const revenueLossPct = $am("revenueLossPct",">",(totalCurrentRevenue),(0)) ? $am("revenueLossPct","*",($am("revenueLossPct","/",(revenueLoss),(totalCurrentRevenue))),(100)) : 0;
 
             // --- PER CUSTOMER METRICS ---
-            const revenuePerCustomer = customerBase > 0 ? totalCurrentRevenue / customerBase : 0;
-            const pipeRevenuePerCustomer = customerBase > 0 ? pipe_revenue / customerBase : 0;
+            const revenuePerCustomer = $am("revenuePerCustomer",">",(customerBase),(0)) ? $am("revenuePerCustomer","/",(totalCurrentRevenue),(customerBase)) : 0;
+            const pipeRevenuePerCustomer = $am("pipeRevenuePerCustomer",">",(customerBase),(0)) ? $am("pipeRevenuePerCustomer","/",(pipe_revenue),(customerBase)) : 0;
 
             // --- WATERFALL DATA ---
             const waterfallData = [
                 { label: 'Current Revenue', value: totalCurrentRevenue, type: 'total' },
-                { label: 'Fee Income Lost', value: -(feeIncome - pipe_fee), type: 'loss' },
-                { label: 'Interchange Lost', value: -(interchangeIncome - pipe_interchange), type: 'loss' },
-                { label: 'Advisory Lost', value: -(advisoryIncome - pipe_advisory), type: 'loss' },
+                { label: 'Fee Income Lost', value: -($am("value","-",(feeIncome),(pipe_fee))), type: 'loss' },
+                { label: 'Interchange Lost', value: -($am("value","-",(interchangeIncome),(pipe_interchange))), type: 'loss' },
+                { label: 'Advisory Lost', value: -($am("value","-",(advisoryIncome),(pipe_advisory))), type: 'loss' },
                 { label: 'Pipe Revenue', value: pipe_revenue, type: 'subtotal' },
                 { label: 'Infra Costs', value: -dumbPipeInfraCosts, type: 'cost' },
                 { label: 'Net Margin', value: pipe_margin, type: 'result' }
@@ -16927,25 +16950,25 @@ window.AmrScenarioModels.register("dumbpipecost", ({window,document,Alpine,setTi
                     totalRevenue: totalCurrentRevenue,
                     infraCosts,
                     margin: currentMargin,
-                    marginPct: currentMarginPct.toFixed(1),
-                    revenuePerCustomer: revenuePerCustomer.toFixed(2)
+                    marginPct: $am("marginPct","fixed",(currentMarginPct),(1)),
+                    revenuePerCustomer: $am("revenuePerCustomer","fixed",(revenuePerCustomer),(2))
                 },
                 dumbPipeState: {
                     totalRevenue: pipe_revenue,
                     infraCosts: dumbPipeInfraCosts,
                     margin: pipe_margin,
-                    marginPct: pipeMarginPct.toFixed(1),
-                    revenuePerCustomer: pipeRevenuePerCustomer.toFixed(2)
+                    marginPct: $am("marginPct","fixed",(pipeMarginPct),(1)),
+                    revenuePerCustomer: $am("revenuePerCustomer","fixed",(pipeRevenuePerCustomer),(2))
                 },
                 retentionRates: retention_rates,
                 revenueLoss,
-                revenueLossPct: revenueLossPct.toFixed(1),
+                revenueLossPct: $am("revenueLossPct","fixed",(revenueLossPct),(1)),
                 months_to_negative,
-                yearsToNegative: months_to_negative !== null ? (months_to_negative / 12).toFixed(1) : null,
+                yearsToNegative: $am("yearsToNegative","!==",(months_to_negative),(null)) ? $am("yearsToNegative","fixed",($am("yearsToNegative","/",(months_to_negative),(12))),(1)) : null,
                 waterfallData,
                 projection,
-                severity: pipe_margin < 0 ? 'CRITICAL' : pipeMarginPct < 10 ? 'WARNING' : 'MODERATE',
-                fiveYearCumulativeLoss: projection.reduce((s, p) => s + (projection[0].revenue - p.revenue), 0)
+                severity: $am("severity","<",(pipe_margin),(0)) ? 'CRITICAL' : $am("severity","<",(pipeMarginPct),(10)) ? 'WARNING' : 'MODERATE',
+                fiveYearCumulativeLoss: projection.reduce((s, p) => $am("fiveYearCumulativeLoss","+",(s),($am("fiveYearCumulativeLoss","-",(projection[0].revenue),(p.revenue)))), 0)
             };
 
             // --- CHART: 5-year revenue vs cost line chart ---
@@ -16967,9 +16990,9 @@ window.AmrScenarioModels.register("dumbpipecost", ({window,document,Alpine,setTi
                 date: new Date().toISOString(),
                 severity: this.result.severity,
                 months_to_negative: months_to_negative,
-                revenueLossPct: revenueLossPct.toFixed(1)
+                revenueLossPct: $am("revenueLossPct","fixed",(revenueLossPct),(1))
             });
-            if (this.history.length > 20) this.history.shift();
+            if ($am("runMath",">",(this.history.length),(20))) this.history.shift();
             window.StorageHelpers.save('dumbpipecost', { result: this.result, history: this.history });
         },
 
@@ -16995,9 +17018,9 @@ window.AmrScenarioModels.register("dumbpipecost", ({window,document,Alpine,setTi
 
 CURRENT STATE:
 - Total Annual Revenue: ${this.formatCurrency(r.currentState.totalRevenue)}
-- Fee Income: ${this.formatCurrency(Number(this.inputs.annualFeeIncome))} (retention rate: ${(r.retentionRates.fee * 100)}%)
-- Interchange Income: ${this.formatCurrency(Number(this.inputs.interchangeIncome))} (retention rate: ${(r.retentionRates.interchange * 100)}%)
-- Advisory Income: ${this.formatCurrency(Number(this.inputs.advisoryIncome))} (retention rate: ${(r.retentionRates.advisory * 100)}%)
+- Fee Income: ${this.formatCurrency(Number(this.inputs.annualFeeIncome))} (retention rate: ${($am("generatePrompt","*",(r.retentionRates.fee),(100)))}%)
+- Interchange Income: ${this.formatCurrency(Number(this.inputs.interchangeIncome))} (retention rate: ${($am("generatePrompt","*",(r.retentionRates.interchange),(100)))}%)
+- Advisory Income: ${this.formatCurrency(Number(this.inputs.advisoryIncome))} (retention rate: ${($am("generatePrompt","*",(r.retentionRates.advisory),(100)))}%)
 - Infrastructure Costs: ${this.formatCurrency(r.currentState.infraCosts)}
 - Current Margin: ${r.currentState.marginPct}%
 
@@ -17005,7 +17028,7 @@ DUMB PIPE SCENARIO:
 - Pipe Revenue (terminal): ${this.formatCurrency(r.dumbPipeState.totalRevenue)}
 - Revenue Loss: ${r.revenueLossPct}% (${this.formatCurrency(r.revenueLoss)})
 - Pipe Margin: ${r.dumbPipeState.marginPct}%
-- Months to Negative Margin: ${r.months_to_negative !== null ? r.months_to_negative + ' months (' + r.yearsToNegative + ' years)' : 'Beyond the 120-month projection'}
+- Months to Negative Margin: ${$am("generatePrompt","!==",(r.months_to_negative),(null)) ? $am("generatePrompt","+",(r.months_to_negative + ' months ('),(r.yearsToNegative)) + ' years)' : 'Beyond the 120-month projection'}
 - Severity: ${r.severity}
 - Erosion Rate: ${this.inputs.erosionRate}% annually
 
@@ -17015,7 +17038,7 @@ ${projLines}
 Cumulative Revenue Loss Over 5 Years: ${this.formatCurrency(r.fiveYearCumulativeLoss)}
 
 Please provide:
-1. Executive risk assessment of the dumb-pipe scenario with the ${r.months_to_negative !== null ? r.months_to_negative + '-month' : 'extended'} deadline
+1. Executive risk assessment of the dumb-pipe scenario with the ${$am("generatePrompt","!==",(r.months_to_negative),(null)) ? r.months_to_negative + '-month' : 'extended'} deadline
 2. Top 3 revenue lines most vulnerable to fintech disruption
 3. Strategic options to avoid commoditization
 4. Investment priorities ranked by impact and feasibility
@@ -17027,7 +17050,7 @@ Please provide:
 
 ;
 /* ===== js/components/forge/unbundling-calc.js ===== */
-window.AmrScenarioModels.register("unbundle", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("unbundle", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('unbundlingCalcComponent', () => ({
         inputs: {
             products: [
@@ -17055,7 +17078,7 @@ window.AmrScenarioModels.register("unbundle", ({window,document,Alpine,setTimeou
         },
 
         removeProduct(index) {
-            if (this.inputs.products.length > 1) this.inputs.products.splice(index, 1);
+            if ($am("removeProduct",">",(this.inputs.products.length),(1))) this.inputs.products.splice(index, 1);
         },
 
         calculate() {
@@ -17069,19 +17092,19 @@ window.AmrScenarioModels.register("unbundle", ({window,document,Alpine,setTimeou
         // --- S-CURVE: penetration(t) = ceiling / (1 + exp(-growth_rate * (t - midpoint))) ---
         sCurve(t, ceiling, growthRate, currentPen) {
             // Solve for midpoint from current penetration: midpoint = -ln(ceiling/currentPen - 1) / growthRate
-            const ceilFrac = ceiling / 100;
-            const curFrac = Math.max(currentPen / 100, 0.01);
-            const rate = growthRate / 100;
-            const midpoint = (curFrac < ceilFrac) ? -Math.log(ceilFrac / curFrac - 1) / rate : 0;
-            const pen = ceilFrac / (1 + Math.exp(-rate * (t - midpoint)));
-            return Math.min(pen, ceilFrac);
+            const ceilFrac = $am("ceilFrac","/",(ceiling),(100));
+            const curFrac = $am("curFrac","max",($am("curFrac","/",(currentPen),(100))),(0.01));
+            const rate = $am("rate","/",(growthRate),(100));
+            const midpoint = ($am("midpoint","<",(curFrac),(ceilFrac))) ? $am("midpoint","/",(-$am("midpoint","log",($am("midpoint","-",($am("midpoint","/",(ceilFrac),(curFrac))),(1))))),(rate)) : 0;
+            const pen = $am("pen","/",(ceilFrac),($am("pen","+",(1),($am("pen","exp",($am("pen","*",(-rate),($am("pen","-",(t),(midpoint))))))))));
+            return $am("sCurve","min",(pen),(ceilFrac));
         },
 
         runMath() {
             const years = Number(this.inputs.projectionYears);
 
             const productAnalysis = this.inputs.products
-                .filter(p => p.name && Number(p.revenue) > 0)
+                .filter(p => p.name && $am("productAnalysis",">",(Number(p.revenue)),(0)))
                 .map(p => {
                     const revenue = Number(p.revenue);
                     const currentPen = Number(p.fintechPenetration);
@@ -17092,16 +17115,16 @@ window.AmrScenarioModels.register("unbundle", ({window,document,Alpine,setTimeou
                     const yearlyProjections = [];
                     let critical_year = null;
                     for (let y = 0; y <= years; y++) {
-                        const pen = this.sCurve(y, ceiling, growthRate, currentPen) * 100;
-                        const atRisk = revenue * (pen / 100);
-                        const retained = revenue - atRisk;
+                        const pen = $am("pen","*",(this.sCurve(y, ceiling, growthRate, currentPen)),(100));
+                        const atRisk = $am("atRisk","*",(revenue),($am("atRisk","/",(pen),(100))));
+                        const retained = $am("retained","-",(revenue),(atRisk));
                         yearlyProjections.push({
                             year: y,
-                            penetration: pen.toFixed(1),
-                            atRisk: Math.round(atRisk),
-                            retained: Math.round(retained)
+                            penetration: $am("penetration","fixed",(pen),(1)),
+                            atRisk: $am("atRisk","round",(atRisk)),
+                            retained: $am("retained","round",(retained))
                         });
-                        if (pen > 50 && critical_year === null) critical_year = y;
+                        if ($am("productAnalysis",">",(pen),(50)) && $am("productAnalysis","===",(critical_year),(null))) critical_year = y;
                     }
 
                     const endPen = parseFloat(yearlyProjections[years].penetration);
@@ -17109,44 +17132,44 @@ window.AmrScenarioModels.register("unbundle", ({window,document,Alpine,setTimeou
 
                     // --- VULNERABILITY SCORE ---
                     // vulnerability = (ceiling * growth_rate * current_revenue) / 100
-                    const vulnerability = Math.min(100, Math.round((ceiling * growthRate * (revenue / 1e6)) / 100));
+                    const vulnerability = $am("vulnerability","min",(100),($am("vulnerability","round",($am("vulnerability","/",($am("vulnerability","*",($am("vulnerability","*",(ceiling),(growthRate))),($am("vulnerability","/",(revenue),(1e6))))),(100))))));
 
                     return {
                         name: p.name,
                         revenue,
-                        currentPenetration: currentPen.toFixed(1),
+                        currentPenetration: $am("currentPenetration","fixed",(currentPen),(1)),
                         growthRate,
                         ceiling,
-                        endPenetration: endPen.toFixed(1),
+                        endPenetration: $am("endPenetration","fixed",(endPen),(1)),
                         totalErosion,
-                        erosionPct: ((totalErosion / revenue) * 100).toFixed(1),
+                        erosionPct: $am("erosionPct","fixed",($am("erosionPct","*",($am("erosionPct","/",(totalErosion),(revenue))),(100))),(1)),
                         yearlyProjections,
                         vulnerability,
-                        critical_year: critical_year !== null ? critical_year : '>5'
+                        critical_year: $am("critical_year","!==",(critical_year),(null)) ? critical_year : '>5'
                     };
                 });
 
-            productAnalysis.sort((a, b) => b.vulnerability - a.vulnerability);
+            productAnalysis.sort((a, b) => $am("vulnerability","-",(b.vulnerability),(a.vulnerability)));
             const mostVulnerable = productAnalysis[0] || null;
 
             // --- AGGREGATE TOTALS ---
-            const totalCurrentRevenue = productAnalysis.reduce((s, p) => s + p.revenue, 0);
-            const totalCurrentAtRisk = productAnalysis.reduce((s, p) => s + p.revenue * parseFloat(p.currentPenetration) / 100, 0);
-            const totalEndErosion = productAnalysis.reduce((s, p) => s + p.totalErosion, 0);
+            const totalCurrentRevenue = productAnalysis.reduce((s, p) => $am("totalCurrentRevenue","+",(s),(p.revenue)), 0);
+            const totalCurrentAtRisk = productAnalysis.reduce((s, p) => $am("totalCurrentAtRisk","+",(s),($am("totalCurrentAtRisk","/",($am("totalCurrentAtRisk","*",(p.revenue),(parseFloat(p.currentPenetration)))),(100)))), 0);
+            const totalEndErosion = productAnalysis.reduce((s, p) => $am("totalEndErosion","+",(s),(p.totalErosion)), 0);
 
             // --- AGGREGATE EROSION CURVE ---
             const erosionCurve = [];
             for (let y = 0; y <= years; y++) {
                 let yearTotal = 0, yearRetained = 0;
                 productAnalysis.forEach(p => {
-                    yearTotal += p.yearlyProjections[y].atRisk;
-                    yearRetained += p.yearlyProjections[y].retained;
+                    (yearTotal=$am("yearTotal","+",(yearTotal),(p.yearlyProjections[y].atRisk)));
+                    (yearRetained=$am("yearRetained","+",(yearRetained),(p.yearlyProjections[y].retained)));
                 });
                 erosionCurve.push({
                     year: y,
                     totalAtRisk: yearTotal,
                     totalRetained: yearRetained,
-                    erosionPct: totalCurrentRevenue > 0 ? ((yearTotal / totalCurrentRevenue) * 100).toFixed(1) : '0'
+                    erosionPct: $am("erosionPct",">",(totalCurrentRevenue),(0)) ? $am("erosionPct","fixed",($am("erosionPct","*",($am("erosionPct","/",(yearTotal),(totalCurrentRevenue))),(100))),(1)) : '0'
                 });
             }
 
@@ -17156,9 +17179,9 @@ window.AmrScenarioModels.register("unbundle", ({window,document,Alpine,setTimeou
                 totals: {
                     currentRevenue: totalCurrentRevenue,
                     currentAtRisk: totalCurrentAtRisk,
-                    currentAtRiskPct: totalCurrentRevenue > 0 ? ((totalCurrentAtRisk / totalCurrentRevenue) * 100).toFixed(1) : '0',
+                    currentAtRiskPct: $am("currentAtRiskPct",">",(totalCurrentRevenue),(0)) ? $am("currentAtRiskPct","fixed",($am("currentAtRiskPct","*",($am("currentAtRiskPct","/",(totalCurrentAtRisk),(totalCurrentRevenue))),(100))),(1)) : '0',
                     endErosion: totalEndErosion,
-                    endErosionPct: totalCurrentRevenue > 0 ? ((totalEndErosion / totalCurrentRevenue) * 100).toFixed(1) : '0'
+                    endErosionPct: $am("endErosionPct",">",(totalCurrentRevenue),(0)) ? $am("endErosionPct","fixed",($am("endErosionPct","*",($am("endErosionPct","/",(totalEndErosion),(totalCurrentRevenue))),(100))),(1)) : '0'
                 },
                 erosionCurve,
                 projectionYears: years
@@ -17166,12 +17189,12 @@ window.AmrScenarioModels.register("unbundle", ({window,document,Alpine,setTimeou
 
             // --- CHART: Multi-product S-curve line chart ---
             this.$nextTick(() => {
-                const labels = Array.from({ length: years + 1 }, (_, i) => `Year ${i}`);
+                const labels = Array.from({ length: $am("length","+",(years),(1)) }, (_, i) => `Year ${i}`);
                 const colors = ['#EF4444', '#3B82F6', '#F59E0B', '#10B981', '#8B5CF6', '#EC4899'];
                 const datasets = productAnalysis.map((p, i) => ({
                     label: p.name,
                     data: p.yearlyProjections.map(yp => parseFloat(yp.penetration)),
-                    borderColor: colors[i % colors.length],
+                    borderColor: colors[$am("borderColor","%",(i),(colors.length))],
                     fill: false,
                     tension: 0.4
                 }));
@@ -17186,7 +17209,7 @@ window.AmrScenarioModels.register("unbundle", ({window,document,Alpine,setTimeou
                 totalErosionPct: this.result.totals.endErosionPct,
                 mostVulnerable: mostVulnerable ? mostVulnerable.name : 'N/A'
             });
-            if (this.history.length > 20) this.history.shift();
+            if ($am("runMath",">",(this.history.length),(20))) this.history.shift();
             window.StorageHelpers.save('unbundle', { result: this.result, history: this.history });
         },
 
@@ -17222,7 +17245,7 @@ AGGREGATE METRICS:
 - Total Revenue: ${this.formatCurrency(r.totals.currentRevenue)}
 - Current At Risk: ${this.formatCurrency(r.totals.currentAtRisk)} (${r.totals.currentAtRiskPct}%)
 - ${r.projectionYears}-Year Projected Erosion: ${this.formatCurrency(r.totals.endErosion)} (${r.totals.endErosionPct}%)
-- Most Vulnerable: ${r.mostVulnerable ? r.mostVulnerable.name + ' (score: ' + r.mostVulnerable.vulnerability + '/100)' : 'N/A'}
+- Most Vulnerable: ${r.mostVulnerable ? $am("generatePrompt","+",(r.mostVulnerable.name + ' (score: '),(r.mostVulnerable.vulnerability)) + '/100)' : 'N/A'}
 
 Please provide:
 1. Risk assessment for each product with specific year-by-year projections
@@ -17237,7 +17260,7 @@ Please provide:
 
 ;
 /* ===== js/components/forge/lineage-builder.js ===== */
-window.AmrScenarioModels.register("lineage", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("lineage", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('lineageBuilderComponent', () => ({
         inputs: {
             nodes: [
@@ -17281,15 +17304,15 @@ window.AmrScenarioModels.register("lineage", ({window,document,Alpine,setTimeout
         },
 
         removeNode(id) {
-            this.inputs.nodes = this.inputs.nodes.filter(n => n.id !== id);
-            this.inputs.edges = this.inputs.edges.filter(e => e.from !== id && e.to !== id);
+            this.inputs.nodes = this.inputs.nodes.filter(n => $am("nodes","!==",(n.id),(id)));
+            this.inputs.edges = this.inputs.edges.filter(e => $am("edges","!==",(e.from),(id)) && $am("edges","!==",(e.to),(id)));
         },
 
         addEdge() {
             const from = Number(this.inputs.newEdge.from);
             const to = Number(this.inputs.newEdge.to);
-            if (!from || !to || from === to) return;
-            if (this.inputs.edges.some(e => e.from === from && e.to === to)) return;
+            if (!from || !to || $am("addEdge","===",(from),(to))) return;
+            if (this.inputs.edges.some(e => $am("addEdge","===",(e.from),(from)) && $am("addEdge","===",(e.to),(to)))) return;
             this.inputs.edges.push({ from, to });
             this.inputs.newEdge = { from: '', to: '' };
         },
@@ -17297,7 +17320,7 @@ window.AmrScenarioModels.register("lineage", ({window,document,Alpine,setTimeout
         removeEdge(index) { this.inputs.edges.splice(index, 1); },
 
         getNodeName(id) {
-            const node = this.inputs.nodes.find(n => n.id === id);
+            const node = this.inputs.nodes.find(n => $am("node","===",(n.id),(id)));
             return node ? node.name : 'Unknown';
         },
 
@@ -17315,13 +17338,13 @@ window.AmrScenarioModels.register("lineage", ({window,document,Alpine,setTimeout
             roots.forEach(rootId => {
                 const visited = new Set();
                 const queue = [{ id: rootId, depth: 0 }];
-                while (queue.length > 0) {
+                while ($am("_longestPath",">",(queue.length),(0))) {
                     const { id, depth } = queue.shift();
                     if (visited.has(id)) continue;
                     visited.add(id);
-                    maxLen = Math.max(maxLen, depth);
+                    maxLen = $am("maxLen","max",(maxLen),(depth));
                     (adjacency[id] || []).forEach(next => {
-                        if (!visited.has(next)) queue.push({ id: next, depth: depth + 1 });
+                        if (!visited.has(next)) queue.push({ id: next, depth: $am("depth","+",(depth),(1)) });
                     });
                 }
             });
@@ -17332,7 +17355,7 @@ window.AmrScenarioModels.register("lineage", ({window,document,Alpine,setTimeout
         _downstreamCount(adjacency, startId) {
             const visited = new Set();
             const queue = [startId];
-            while (queue.length > 0) {
+            while ($am("_downstreamCount",">",(queue.length),(0))) {
                 const id = queue.shift();
                 (adjacency[id] || []).forEach(next => {
                     if (!visited.has(next)) { visited.add(next); queue.push(next); }
@@ -17357,18 +17380,18 @@ window.AmrScenarioModels.register("lineage", ({window,document,Alpine,setTimeout
             // --- SPOF DETECTION: in_degree<=1 AND downstream_count>2 AND quality<3 ---
             const spofNodes = nodes.filter(n => {
                 const downstream = this._downstreamCount(adjacency, n.id);
-                return inDegree[n.id] <= 1 && downstream > 2 && n.qualityScore < 3;
+                return $am("spofNodes","<=",(inDegree[n.id]),(1)) && $am("spofNodes",">",(downstream),(2)) && $am("spofNodes","<",(n.qualityScore),(3));
             });
 
             // --- BUS FACTOR: unique owners on critical path ---
-            const rootSources = nodes.filter(n => inDegree[n.id] === 0 && outDegree[n.id] > 0);
-            const leafConsumers = nodes.filter(n => outDegree[n.id] === 0 && inDegree[n.id] > 0);
+            const rootSources = nodes.filter(n => $am("rootSources","===",(inDegree[n.id]),(0)) && $am("rootSources",">",(outDegree[n.id]),(0)));
+            const leafConsumers = nodes.filter(n => $am("leafConsumers","===",(outDegree[n.id]),(0)) && $am("leafConsumers",">",(inDegree[n.id]),(0)));
             const criticalPathOwners = new Set();
             // Trace all paths from roots to leaves
             const traceOwners = (nodeId, visited) => {
                 if (visited.has(nodeId)) return;
                 visited.add(nodeId);
-                const node = nodes.find(n => n.id === nodeId);
+                const node = nodes.find(n => $am("node","===",(n.id),(nodeId)));
                 if (node && node.owner) criticalPathOwners.add(node.owner);
                 (adjacency[nodeId] || []).forEach(next => traceOwners(next, visited));
             };
@@ -17378,20 +17401,20 @@ window.AmrScenarioModels.register("lineage", ({window,document,Alpine,setTimeout
             // --- LINEAGE COMPLETENESS ---
             const requiredFields = ['name', 'type', 'owner', 'refreshFreq', 'qualityScore'];
             const nodesWithAllFields = nodes.filter(n =>
-                requiredFields.every(f => n[f] !== undefined && n[f] !== '' && n[f] !== null)
+                requiredFields.every(f => $am("nodesWithAllFields","!==",(n[f]),(undefined)) && n[f] !== '' && $am("nodesWithAllFields","!==",(n[f]),(null)))
             );
-            const lineage_completeness = nodes.length > 0
-                ? Math.round((nodesWithAllFields.length / nodes.length) * 100) : 0;
+            const lineage_completeness = $am("lineage_completeness",">",(nodes.length),(0))
+                ? $am("lineage_completeness","round",($am("lineage_completeness","*",($am("lineage_completeness","/",(nodesWithAllFields.length),(nodes.length))),(100)))) : 0;
 
             // --- DEPENDENCY CHAIN LENGTH (longest path) ---
             const dependency_chain_length = this._longestPath(adjacency, rootSources.map(r => r.id), nodes.map(n => n.id));
 
             // --- ORPHAN NODES ---
-            const orphanNodes = nodes.filter(n => inDegree[n.id] === 0 && outDegree[n.id] === 0);
+            const orphanNodes = nodes.filter(n => $am("orphanNodes","===",(inDegree[n.id]),(0)) && $am("orphanNodes","===",(outDegree[n.id]),(0)));
 
             // --- AVERAGE QUALITY ---
-            const avgQuality = nodes.length > 0
-                ? (nodes.reduce((s, n) => s + n.qualityScore, 0) / nodes.length).toFixed(1) : 0;
+            const avgQuality = $am("avgQuality",">",(nodes.length),(0))
+                ? $am("avgQuality","fixed",($am("avgQuality","/",(nodes.reduce((s, n) => $am("avgQuality","+",(s),(n.qualityScore)), 0)),(nodes.length))),(1)) : 0;
 
             // --- UNIQUE OWNERS ---
             const uniqueOwners = [...new Set(nodes.map(n => n.owner).filter(o => o))];
@@ -17403,31 +17426,25 @@ window.AmrScenarioModels.register("lineage", ({window,document,Alpine,setTimeout
                 inDegree: inDegree[n.id],
                 outDegree: outDegree[n.id],
                 downstreamCount: this._downstreamCount(adjacency, n.id),
-                isSPOF: spofNodes.some(s => s.id === n.id),
-                isOrphan: orphanNodes.some(o => o.id === n.id),
-                isRoot: rootSources.some(r => r.id === n.id),
-                isLeaf: leafConsumers.some(l => l.id === n.id)
+                isSPOF: spofNodes.some(s => $am("isSPOF","===",(s.id),(n.id))),
+                isOrphan: orphanNodes.some(o => $am("isOrphan","===",(o.id),(n.id))),
+                isRoot: rootSources.some(r => $am("isRoot","===",(r.id),(n.id))),
+                isLeaf: leafConsumers.some(l => $am("isLeaf","===",(l.id),(n.id)))
             }));
 
             // --- HEALTH SCORE ---
-            const healthScore = Math.round(
-                (lineage_completeness * 0.25) +
-                (Math.max(0, 100 - (spofNodes.length * 25)) * 0.25) +
-                ((Number(avgQuality) / 5) * 100 * 0.2) +
-                (Math.max(0, 100 - (noOwner.length * 15)) * 0.15) +
-                (Math.min(bus_factor, 5) / 5 * 100 * 0.15)
-            );
+            const healthScore = $am("healthScore","round",($am("healthScore","+",($am("healthScore","+",($am("healthScore","+",($am("healthScore","+",($am("healthScore","*",(lineage_completeness),(0.25))),($am("healthScore","*",($am("healthScore","max",(0),($am("healthScore","-",(100),($am("healthScore","*",(spofNodes.length),(25))))))),(0.25))))),($am("healthScore","*",($am("healthScore","*",($am("healthScore","/",(Number(avgQuality)),(5))),(100))),(0.2))))),($am("healthScore","*",($am("healthScore","max",(0),($am("healthScore","-",(100),($am("healthScore","*",(noOwner.length),(15))))))),(0.15))))),($am("healthScore","*",($am("healthScore","*",($am("healthScore","/",($am("healthScore","min",(bus_factor),(5))),(5))),(100))),(0.15))))));
 
             this.result = {
-                nodeCount: nodes.length,
-                edgeCount: edges.length,
+                nodeCount: $am("nodeCount","count",(nodes.length)),
+                edgeCount: $am("edgeCount","count",(edges.length)),
                 lineage_completeness,
                 spofNodes: spofNodes.map(n => ({
                     name: n.name, type: n.type, qualityScore: n.qualityScore,
                     owner: n.owner, downstream: this._downstreamCount(adjacency, n.id),
-                    risk: n.qualityScore <= 1 ? 'CRITICAL' : 'HIGH'
+                    risk: $am("risk","<=",(n.qualityScore),(1)) ? 'CRITICAL' : 'HIGH'
                 })),
-                spofCount: spofNodes.length,
+                spofCount: $am("spofCount","count",(spofNodes.length)),
                 bus_factor,
                 dependency_chain_length,
                 orphanNodes: orphanNodes.map(n => n.name),
@@ -17457,8 +17474,8 @@ window.AmrScenarioModels.register("lineage", ({window,document,Alpine,setTimeout
             });
 
             // --- STORAGE ---
-            this.history.push({ date: new Date().toISOString(), healthScore, spofCount: spofNodes.length, bus_factor });
-            if (this.history.length > 20) this.history.shift();
+            this.history.push({ date: new Date().toISOString(), healthScore, spofCount: $am("spofCount","count",(spofNodes.length)), bus_factor });
+            if ($am("runMath",">",(this.history.length),(20))) this.history.shift();
             window.StorageHelpers.save('lineage', { history: this.history });
         },
 
@@ -17491,8 +17508,8 @@ ${spofList ? 'SPOF DETAILS:\n' + spofList : ''}
 - Lineage Completeness (all fields filled): ${r.lineage_completeness}%
 - Health Score: ${r.healthScore}/100
 - Average Quality: ${r.avgQuality}/5
-- Orphans: ${r.orphanNodes.length > 0 ? r.orphanNodes.join(', ') : 'None'}
-- Unowned: ${r.unownedNodes.length > 0 ? r.unownedNodes.join(', ') : 'None'}
+- Orphans: ${$am("generatePrompt",">",(r.orphanNodes.length),(0)) ? r.orphanNodes.join(', ') : 'None'}
+- Unowned: ${$am("generatePrompt",">",(r.unownedNodes.length),(0)) ? r.unownedNodes.join(', ') : 'None'}
 
 Please provide:
 1. Critical path analysis with specific vulnerability points
@@ -17508,7 +17525,7 @@ Please provide:
 
 ;
 /* ===== js/components/forge/data-product-canvas.js ===== */
-window.AmrScenarioModels.register("dpcanvas", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("dpcanvas", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('dataProductCanvasComponent', () => ({
         inputs: {
             productName: '',
@@ -17538,9 +17555,9 @@ window.AmrScenarioModels.register("dpcanvas", ({window,document,Alpine,setTimeou
 
         _sloTier(val) {
             const v = parseFloat(val) || 0;
-            if (v >= 99.9) return { tier: 'Platinum', rank: 4 };
-            if (v >= 99) return { tier: 'Gold', rank: 3 };
-            if (v >= 95) return { tier: 'Silver', rank: 2 };
+            if ($am("_sloTier",">=",(v),(99.9))) return { tier: 'Platinum', rank: 4 };
+            if ($am("_sloTier",">=",(v),(99))) return { tier: 'Gold', rank: 3 };
+            if ($am("_sloTier",">=",(v),(95))) return { tier: 'Silver', rank: 2 };
             return { tier: 'Bronze', rank: 1 };
         },
 
@@ -17551,7 +17568,7 @@ window.AmrScenarioModels.register("dpcanvas", ({window,document,Alpine,setTimeou
             const availTier = this._sloTier(inp.sloAvailability);
             const compTier = this._sloTier(inp.sloCompleteness);
             const accTier = this._sloTier(inp.sloAccuracy);
-            const overallRank = Math.min(availTier.rank, compTier.rank, accTier.rank);
+            const overallRank = $am("overallRank","min",(availTier.rank),(compTier.rank),(accTier.rank));
             const tierNames = { 1: 'Bronze', 2: 'Silver', 3: 'Gold', 4: 'Platinum' };
             const overallTier = tierNames[overallRank];
 
@@ -17563,37 +17580,30 @@ window.AmrScenarioModels.register("dpcanvas", ({window,document,Alpine,setTimeou
             };
             const fieldFilled = {
                 productName: !!inp.productName.trim(), domainOwner: !!inp.domainOwner.trim(),
-                consumers: !!inp.consumers.trim(), sloAvailability: parseFloat(inp.sloAvailability) > 0,
-                sloCompleteness: parseFloat(inp.sloCompleteness) > 0, sloAccuracy: parseFloat(inp.sloAccuracy) > 0,
+                consumers: !!inp.consumers.trim(), sloAvailability: $am("sloAvailability",">",(parseFloat(inp.sloAvailability)),(0)),
+                sloCompleteness: $am("sloCompleteness",">",(parseFloat(inp.sloCompleteness)),(0)), sloAccuracy: $am("sloAccuracy",">",(parseFloat(inp.sloAccuracy)),(0)),
                 accessMethod: !!inp.accessMethod, schema: !!inp.schema.trim(), qualityChecks: !!inp.qualityChecks.trim()
             };
-            const contractCompleteness = Math.round(
-                Object.keys(fieldWeights).reduce((s, k) => s + (fieldFilled[k] ? fieldWeights[k] : 0), 0) * 100
-            );
+            const contractCompleteness = $am("contractCompleteness","round",($am("contractCompleteness","*",(Object.keys(fieldWeights).reduce((s, k) => $am("contractCompleteness","+",(s),(fieldFilled[k] ? fieldWeights[k] : 0)), 0)),(100))));
 
             // --- Maturity assessment ---
-            const consumerList = inp.consumers.split(/[,\n;]+/).map(c => c.trim()).filter(c => c.length > 0);
-            const qualityCheckList = inp.qualityChecks.split(/[\n;]+/).map(c => c.trim()).filter(c => c.length > 0);
-            const schemaLines = inp.schema.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+            const consumerList = inp.consumers.split(/[,\n;]+/).map(c => c.trim()).filter(c => $am("consumerList",">",(c.length),(0)));
+            const qualityCheckList = inp.qualityChecks.split(/[\n;]+/).map(c => c.trim()).filter(c => $am("qualityCheckList",">",(c.length),(0)));
+            const schemaLines = inp.schema.split('\n').map(l => l.trim()).filter(l => $am("schemaLines",">",(l.length),(0)));
 
             let maturity = 'Embryonic';
-            if (contractCompleteness >= 90 && qualityCheckList.length >= 3) maturity = 'Managed';
-            else if (contractCompleteness >= 70) maturity = 'Defined';
-            else if (contractCompleteness >= 40) maturity = 'Developing';
+            if ($am("contractCompleteness",">=",(contractCompleteness),(90)) && $am("runMath",">=",(qualityCheckList.length),(3))) maturity = 'Managed';
+            else if ($am("contractCompleteness",">=",(contractCompleteness),(70))) maturity = 'Defined';
+            else if ($am("contractCompleteness",">=",(contractCompleteness),(40))) maturity = 'Developing';
 
             // --- Data product readiness score ---
-            const hasSLA = parseFloat(inp.sloAvailability) > 0 && parseFloat(inp.sloCompleteness) > 0 && parseFloat(inp.sloAccuracy) > 0;
-            const readiness = Math.round(
-                contractCompleteness * 0.4 +
-                (hasSLA ? 25 : 0) +
-                Math.min(qualityCheckList.length * 5, 20) +
-                Math.min(schemaLines.length * 2, 15)
-            );
+            const hasSLA = $am("hasSLA",">",(parseFloat(inp.sloAvailability)),(0)) && $am("hasSLA",">",(parseFloat(inp.sloCompleteness)),(0)) && $am("hasSLA",">",(parseFloat(inp.sloAccuracy)),(0));
+            const readiness = $am("readiness","round",($am("readiness","+",($am("readiness","+",($am("readiness","+",($am("readiness","*",(contractCompleteness),(0.4))),(hasSLA ? 25 : 0))),($am("readiness","min",($am("readiness","*",(qualityCheckList.length),(5))),(20))))),($am("readiness","min",($am("readiness","*",(schemaLines.length),(2))),(15))))));
 
             // --- Consumer value = slo_tier_rank * consumers * criticality ---
             const consumers = parseInt(inp.consumerCount) || consumerList.length || 1;
             const criticality = parseInt(inp.criticality) || 5;
-            const consumerValue = overallRank * consumers * criticality;
+            const consumerValue = $am("consumerValue","*",($am("consumerValue","*",(overallRank),(consumers))),(criticality));
 
             // Gaps
             const gaps = [];
@@ -17602,16 +17612,16 @@ window.AmrScenarioModels.register("dpcanvas", ({window,document,Alpine,setTimeou
             if (!fieldFilled.consumers) gaps.push('No consumers listed');
             if (!fieldFilled.schema) gaps.push('Schema not defined');
             if (!fieldFilled.qualityChecks) gaps.push('No quality checks');
-            if (qualityCheckList.length < 3 && fieldFilled.qualityChecks) gaps.push('Fewer than 3 quality checks');
+            if ($am("runMath","<",(qualityCheckList.length),(3)) && fieldFilled.qualityChecks) gaps.push('Fewer than 3 quality checks');
 
             // Radar chart: 5 dimensions
             const radarLabels = ['Availability SLO', 'Completeness SLO', 'Accuracy SLO', 'Schema Depth', 'Quality Checks'];
             const radarValues = [
-                Math.min(parseFloat(inp.sloAvailability) || 0, 100),
-                Math.min(parseFloat(inp.sloCompleteness) || 0, 100),
-                Math.min(parseFloat(inp.sloAccuracy) || 0, 100),
-                Math.min(schemaLines.length * 10, 100),
-                Math.min(qualityCheckList.length * 15, 100)
+                $am("radarValues","min",(parseFloat(inp.sloAvailability) || 0),(100)),
+                $am("radarValues","min",(parseFloat(inp.sloCompleteness) || 0),(100)),
+                $am("radarValues","min",(parseFloat(inp.sloAccuracy) || 0),(100)),
+                $am("radarValues","min",($am("radarValues","*",(schemaLines.length),(10))),(100)),
+                $am("radarValues","min",($am("radarValues","*",(qualityCheckList.length),(15))),(100))
             ];
 
             this.$nextTick(() => {
@@ -17631,9 +17641,9 @@ window.AmrScenarioModels.register("dpcanvas", ({window,document,Alpine,setTimeou
                 contractCompleteness, fieldFilled, overallTier,
                 sloTiers: { availability: availTier.tier, completeness: compTier.tier, accuracy: accTier.tier, overall: overallTier },
                 maturity, readiness, consumerValue, consumers, criticality,
-                consumerList, qualityCheckList, schemaFieldCount: schemaLines.length,
+                consumerList, qualityCheckList, schemaFieldCount: $am("schemaFieldCount","count",(schemaLines.length)),
                 contractText, gaps,
-                readinessLabel: readiness >= 80 ? 'READY TO PUBLISH' : readiness >= 50 ? 'DRAFT' : 'INCOMPLETE'
+                readinessLabel: $am("readinessLabel",">=",(readiness),(80)) ? 'READY TO PUBLISH' : $am("readinessLabel",">=",(readiness),(50)) ? 'DRAFT' : 'INCOMPLETE'
             };
 
             if (window.StorageHelpers) window.StorageHelpers.save('dataProductCanvas', this.result);
@@ -17641,12 +17651,12 @@ window.AmrScenarioModels.register("dpcanvas", ({window,document,Alpine,setTimeou
 
         _buildContract(inp, tier, consumers, schema, checks) {
             let c = '=== DATA PRODUCT CONTRACT ===\n';
-            c += `Product: ${inp.productName || '[TBD]'} | Owner: ${inp.domainOwner || '[TBD]'}\n`;
-            c += `SLO Tier: ${tier} | Access: ${inp.accessMethod} | Date: ${new Date().toISOString().split('T')[0]}\n\n`;
-            c += `--- SLOs ---\nAvailability: ${inp.sloAvailability}% | Completeness: ${inp.sloCompleteness}% | Accuracy: ${inp.sloAccuracy}%\n\n`;
-            c += `--- Consumers (${consumers.length}) ---\n${consumers.map((v, i) => `${i + 1}. ${v}`).join('\n') || '(None)'}\n\n`;
-            c += `--- Schema (${schema.length} fields) ---\n${schema.map(s => `  ${s}`).join('\n') || '(Not defined)'}\n\n`;
-            c += `--- Quality Checks (${checks.length}) ---\n${checks.map((v, i) => `${i + 1}. ${v}`).join('\n') || '(None)'}\n`;
+            (c=$am("_buildContract","+",(c),(`Product: ${inp.productName || '[TBD]'} | Owner: ${inp.domainOwner || '[TBD]'}\n`)));
+            (c=$am("_buildContract","+",(c),(`SLO Tier: ${tier} | Access: ${inp.accessMethod} | Date: ${new Date().toISOString().split('T')[0]}\n\n`)));
+            (c=$am("_buildContract","+",(c),(`--- SLOs ---\nAvailability: ${inp.sloAvailability}% | Completeness: ${inp.sloCompleteness}% | Accuracy: ${inp.sloAccuracy}%\n\n`)));
+            (c=$am("_buildContract","+",(c),(`--- Consumers (${consumers.length}) ---\n${consumers.map((v, i) => `${$am("_buildContract","+",(i),(1))}. ${v}`).join('\n') || '(None)'}\n\n`)));
+            (c=$am("_buildContract","+",(c),(`--- Schema (${schema.length} fields) ---\n${schema.map(s => `  ${s}`).join('\n') || '(Not defined)'}\n\n`)));
+            (c=$am("_buildContract","+",(c),(`--- Quality Checks (${checks.length}) ---\n${checks.map((v, i) => `${$am("_buildContract","+",(i),(1))}. ${v}`).join('\n') || '(None)'}\n`)));
             return c;
         },
 
@@ -17654,7 +17664,7 @@ window.AmrScenarioModels.register("dpcanvas", ({window,document,Alpine,setTimeou
             if (!this.result) return '';
             const r = this.result;
             const history = window.StorageHelpers ? window.StorageHelpers.load('dataProductCanvas') : [];
-            const trend = history.length > 1 ? `Previous readiness: ${history[history.length - 2].readiness}% -> Now: ${r.readiness}%` : 'First assessment';
+            const trend = $am("trend",">",(history.length),(1)) ? `Previous readiness: ${history[$am("trend","-",(history.length),(2))].readiness}% -> Now: ${r.readiness}%` : 'First assessment';
 
             return `You are a data mesh and data product specialist. Generate a formal data product contract document.
 
@@ -17679,7 +17689,7 @@ Generate:
 
 ;
 /* ===== js/components/forge/excel-factory-cost.js ===== */
-window.AmrScenarioModels.register("excelfactory", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("excelfactory", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('excelFactoryCostComponent', () => ({
         inputs: {
             numCriticalSpreadsheets: 25,
@@ -17716,45 +17726,42 @@ window.AmrScenarioModels.register("excelfactory", ({window,document,Alpine,setTi
             const fteCount = Number(this.inputs.fteCount) || 1;
             const marketRate = Number(this.inputs.marketRate) || 0;
             const automationCost = Number(this.inputs.automationCost) || 0;
-            const discountRate = (Number(this.inputs.discountRate) || 8) / 100;
+            const discountRate = $am("discountRate","/",(Number(this.inputs.discountRate) || 8),(100));
 
             // --- Annual maintenance = sheets x hours x 52 x cost ---
-            const annualMaintenance = sheets * hoursWeek * 52 * hourlyRate;
+            const annualMaintenance = $am("annualMaintenance","*",($am("annualMaintenance","*",($am("annualMaintenance","*",(sheets),(hoursWeek))),(52))),(hourlyRate));
 
             // --- Annual errors = errors x 4 x cost_per_error ---
-            const annualErrors = errorsQtr * 4;
-            const annualErrorCost = annualErrors * costPerError;
+            const annualErrors = $am("annualErrors","*",(errorsQtr),(4));
+            const annualErrorCost = $am("annualErrorCost","*",(annualErrors),(costPerError));
 
             // --- Audit cost ---
-            const annualAuditCost = auditHoursQtr * 4 * hourlyRate;
+            const annualAuditCost = $am("annualAuditCost","*",($am("annualAuditCost","*",(auditHoursQtr),(4))),(hourlyRate));
 
             // --- Opportunity cost = FTEs x (market_rate - hourly) x 2080 ---
-            const opportunityCost = Math.max(0, fteCount * (marketRate - hourlyRate) * 2080);
+            const opportunityCost = $am("opportunityCost","max",(0),($am("opportunityCost","*",($am("opportunityCost","*",(fteCount),($am("opportunityCost","-",(marketRate),(hourlyRate))))),(2080))));
 
             // --- Total Excel Tax ---
-            const totalExcelTax = annualMaintenance + annualErrorCost + annualAuditCost + opportunityCost;
+            const totalExcelTax = $am("totalExcelTax","+",($am("totalExcelTax","+",($am("totalExcelTax","+",(annualMaintenance),(annualErrorCost))),(annualAuditCost))),(opportunityCost));
 
             // --- Break-even months = automation_cost / monthly_savings ---
-            const monthlySavings = totalExcelTax / 12;
-            const breakEvenMonths = monthlySavings > 0 ? Math.ceil(automationCost / monthlySavings) : null;
+            const monthlySavings = $am("monthlySavings","/",(totalExcelTax),(12));
+            const breakEvenMonths = $am("breakEvenMonths",">",(monthlySavings),(0)) ? $am("breakEvenMonths","ceil",($am("breakEvenMonths","/",(automationCost),(monthlySavings)))) : null;
 
             // --- NPV 3-year: Excel vs Automated at discount rate ---
-            const npvExcel = this._npv(discountRate, [totalExcelTax, totalExcelTax * 1.1, totalExcelTax * 1.21]);
-            const automatedYear1 = automationCost + totalExcelTax * 0.2;
-            const automatedYear2 = totalExcelTax * 0.15;
-            const automatedYear3 = totalExcelTax * 0.12;
+            const npvExcel = this._npv(discountRate, [totalExcelTax, $am("npvExcel","*",(totalExcelTax),(1.1)), $am("npvExcel","*",(totalExcelTax),(1.21))]);
+            const automatedYear1 = $am("automatedYear1","+",(automationCost),($am("automatedYear1","*",(totalExcelTax),(0.2))));
+            const automatedYear2 = $am("automatedYear2","*",(totalExcelTax),(0.15));
+            const automatedYear3 = $am("automatedYear3","*",(totalExcelTax),(0.12));
             const npvAutomated = this._npv(discountRate, [automatedYear1, automatedYear2, automatedYear3]);
-            const npvSavings = npvExcel - npvAutomated;
+            const npvSavings = $am("npvSavings","-",(npvExcel),(npvAutomated));
 
             // FTE equivalents
-            const totalHoursWasted = (hoursWeek * 52) + (auditHoursQtr * 4);
-            const fteEquivalents = (totalHoursWasted / 2080).toFixed(1);
+            const totalHoursWasted = $am("totalHoursWasted","+",($am("totalHoursWasted","*",(hoursWeek),(52))),($am("totalHoursWasted","*",(auditHoursQtr),(4))));
+            const fteEquivalents = $am("fteEquivalents","fixed",($am("fteEquivalents","/",(totalHoursWasted),(2080))),(1));
 
             // Risk score
-            const riskScore = Math.min(100, Math.round(
-                (Math.min(sheets, 50) / 50 * 30) + (Math.min(annualErrors, 20) / 20 * 35) +
-                (Math.min(hoursWeek, 40) / 40 * 20) + (15 * (1 - Math.min(auditHoursQtr, 80) / 80))
-            ));
+            const riskScore = $am("riskScore","min",(100),($am("riskScore","round",($am("riskScore","+",($am("riskScore","+",($am("riskScore","+",($am("riskScore","*",($am("riskScore","/",($am("riskScore","min",(sheets),(50))),(50))),(30))),($am("riskScore","*",($am("riskScore","/",($am("riskScore","min",(annualErrors),(20))),(20))),(35))))),($am("riskScore","*",($am("riskScore","/",($am("riskScore","min",(hoursWeek),(40))),(40))),(20))))),($am("riskScore","*",(15),($am("riskScore","-",(1),($am("riskScore","/",($am("riskScore","min",(auditHoursQtr),(80))),(80))))))))))));
 
             // Cost breakdown
             const costBreakdown = [
@@ -17767,10 +17774,10 @@ window.AmrScenarioModels.register("excelfactory", ({window,document,Alpine,setTi
             // 3-year projection
             const projection = [];
             for (let yr = 1; yr <= 3; yr++) {
-                const growthFactor = Math.pow(1.10, yr - 1);
-                const withExcel = Math.round(totalExcelTax * growthFactor);
-                const withAuto = yr === 1 ? automatedYear1 : yr === 2 ? automatedYear2 : automatedYear3;
-                projection.push({ year: yr, withExcel, withAutomation: Math.round(withAuto), savings: Math.round(withExcel - withAuto) });
+                const growthFactor = $am("growthFactor","pow",(1.10),($am("growthFactor","-",(yr),(1))));
+                const withExcel = $am("withExcel","round",($am("withExcel","*",(totalExcelTax),(growthFactor))));
+                const withAuto = $am("withAuto","===",(yr),(1)) ? automatedYear1 : $am("withAuto","===",(yr),(2)) ? automatedYear2 : automatedYear3;
+                projection.push({ year: yr, withExcel, withAutomation: $am("withAutomation","round",(withAuto)), savings: $am("savings","round",($am("savings","-",(withExcel),(withAuto)))) });
             }
 
             // Charts
@@ -17797,20 +17804,20 @@ window.AmrScenarioModels.register("excelfactory", ({window,document,Alpine,setTi
 
             this.result = {
                 annualMaintenance, annualErrorCost, annualAuditCost, opportunityCost,
-                totalExcelTax, breakEvenMonths, monthlySavings: Math.round(monthlySavings),
-                npvExcel: Math.round(npvExcel), npvAutomated: Math.round(npvAutomated), npvSavings: Math.round(npvSavings),
+                totalExcelTax, breakEvenMonths, monthlySavings: $am("monthlySavings","round",(monthlySavings)),
+                npvExcel: $am("npvExcel","round",(npvExcel)), npvAutomated: $am("npvAutomated","round",(npvAutomated)), npvSavings: $am("npvSavings","round",(npvSavings)),
                 fteEquivalents, annualErrors, riskScore,
-                riskLevel: riskScore >= 70 ? 'CRITICAL' : riskScore >= 40 ? 'ELEVATED' : 'MODERATE',
+                riskLevel: $am("riskLevel",">=",(riskScore),(70)) ? 'CRITICAL' : $am("riskLevel",">=",(riskScore),(40)) ? 'ELEVATED' : 'MODERATE',
                 costBreakdown, projection,
-                threeYearExcel: projection.reduce((s, p) => s + p.withExcel, 0),
-                threeYearAutomation: projection.reduce((s, p) => s + p.withAutomation, 0)
+                threeYearExcel: projection.reduce((s, p) => $am("threeYearExcel","+",(s),(p.withExcel)), 0),
+                threeYearAutomation: projection.reduce((s, p) => $am("threeYearAutomation","+",(s),(p.withAutomation)), 0)
             };
 
             if (window.StorageHelpers) window.StorageHelpers.save('excelFactoryCost', this.result);
         },
 
         _npv(rate, cashflows) {
-            return cashflows.reduce((sum, cf, i) => sum + cf / Math.pow(1 + rate, i + 1), 0);
+            return cashflows.reduce((sum, cf, i) => $am("_npv","+",(sum),($am("_npv","/",(cf),($am("_npv","pow",($am("_npv","+",(1),(rate))),($am("_npv","+",(i),(1)))))))), 0);
         },
 
         formatCurrency(value) {
@@ -17824,14 +17831,14 @@ window.AmrScenarioModels.register("excelfactory", ({window,document,Alpine,setTi
             if (!this.result) return '';
             const r = this.result;
             const history = window.StorageHelpers ? window.StorageHelpers.load('excelFactoryCost') : [];
-            const trend = history.length > 1 ? `Previous tax: ${this.formatCurrency(history[history.length - 2].totalExcelTax)} -> Now: ${this.formatCurrency(r.totalExcelTax)}` : 'First assessment';
+            const trend = $am("trend",">",(history.length),(1)) ? `Previous tax: ${this.formatCurrency(history[$am("trend","-",(history.length),(2))].totalExcelTax)} -> Now: ${this.formatCurrency(r.totalExcelTax)}` : 'First assessment';
 
             return `You are an operational efficiency consultant. Analyze this Excel Factory cost with NPV analysis.
 
 EXCEL FACTORY PROFILE:
 - Spreadsheets: ${this.inputs.numCriticalSpreadsheets} | Weekly Hours: ${this.inputs.avgHoursPerWeek} | Rate: $${this.inputs.hourlyCost}/hr
 - Errors/Qtr: ${this.inputs.errorsPerQuarter} at $${this.formatCurrency(Number(this.inputs.avgCostPerError))} each
-- FTEs tied up: ${this.inputs.fteCount} | Market rate gap: $${this.inputs.marketRate - this.inputs.hourlyCost}/hr
+- FTEs tied up: ${this.inputs.fteCount} | Market rate gap: $${$am("generatePrompt","-",(this.inputs.marketRate),(this.inputs.hourlyCost))}/hr
 
 ANNUAL COSTS:
 - Maintenance: ${this.formatCurrency(r.annualMaintenance)}
@@ -17861,7 +17868,7 @@ Provide:
 
 ;
 /* ===== js/components/forge/safety-playbook.js ===== */
-window.AmrScenarioModels.register("safetyplan", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("safetyplan", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('safetyPlaybookComponent', () => ({
         painPoints: [
             { id: 'fear_speaking', label: 'Fear of Speaking Up', description: 'Team members withhold ideas due to fear of judgment.', selected: false, impact: 5, effort: 3 },
@@ -17878,7 +17885,7 @@ window.AmrScenarioModels.register("safetyplan", ({window,document,Alpine,setTime
         chartInstance: null,
 
         get selectedCount() {
-            return this.painPoints.filter(p => p.selected).length;
+            return $am("selectedCount","count",(this.painPoints.filter(p => p.selected).length));
         },
 
         // Intervention map with 4-week phases
@@ -17960,7 +17967,7 @@ window.AmrScenarioModels.register("safetyplan", ({window,document,Alpine,setTime
         },
 
         calculate() {
-            if (this.selectedCount === 0) return;
+            if ($am("selectedCount","===",(this.selectedCount),(0))) return;
             Alpine.store('gamification').trackToolUse('safetyplan', 'forge');
             Alpine.store('gamification').trackCalculation('Safety Playbook');
             this.loading = true;
@@ -17976,23 +17983,23 @@ window.AmrScenarioModels.register("safetyplan", ({window,document,Alpine,setTime
             const prioritized = selected.map(p => {
                 const impact = parseInt(p.impact) || 3;
                 const effort = parseInt(p.effort) || 3;
-                const priority = impact * (6 - effort);
+                const priority = $am("priority","*",(impact),($am("priority","-",(6),(effort))));
                 const plan = db[p.id];
                 return {
                     id: p.id, label: p.label, description: p.description,
                     impact, effort, priority,
                     intervention: plan.intervention, phases: plan.phases, costPerWeek: plan.costPerWeek
                 };
-            }).sort((a, b) => b.priority - a.priority);
+            }).sort((a, b) => $am("prioritized","-",(b.priority),(a.priority)));
 
             // Total duration: 12 weeks (90 days) for all
             const totalDuration = 12;
 
             // Estimated cost = sum of selected costPerWeek * 12
-            const estimatedCost = prioritized.reduce((s, p) => s + p.costPerWeek * totalDuration, 0);
+            const estimatedCost = prioritized.reduce((s, p) => $am("estimatedCost","+",(s),($am("estimatedCost","*",(p.costPerWeek),(totalDuration)))), 0);
 
             // Safety score: starts at 100, deduct per pain point based on impact
-            const safetyScore = Math.max(0, 100 - selected.reduce((s, p) => s + (parseInt(p.impact) || 3) * 8, 0));
+            const safetyScore = $am("safetyScore","max",(0),($am("safetyScore","-",(100),(selected.reduce((s, p) => $am("safetyScore","+",(s),($am("safetyScore","*",(parseInt(p.impact) || 3),(8)))), 0)))));
 
             // Progress tracking via localStorage
             const progressKey = 'safetyPlaybookProgress';
@@ -18012,7 +18019,7 @@ window.AmrScenarioModels.register("safetyplan", ({window,document,Alpine,setTime
                         label: 'Priority Score (impact x ease)',
                         data: prioritized.map(p => p.priority),
                         backgroundColor: prioritized.map(p =>
-                            p.priority >= 15 ? 'rgba(239,68,68,0.7)' : p.priority >= 10 ? 'rgba(245,158,11,0.7)' : 'rgba(59,130,246,0.7)'
+                            $am("backgroundColor",">=",(p.priority),(15)) ? 'rgba(239,68,68,0.7)' : $am("backgroundColor",">=",(p.priority),(10)) ? 'rgba(245,158,11,0.7)' : 'rgba(59,130,246,0.7)'
                         )
                     }];
                     this.chartInstance = window.ChartHelpers.renderBarChart(
@@ -18024,10 +18031,10 @@ window.AmrScenarioModels.register("safetyplan", ({window,document,Alpine,setTime
 
             this.result = {
                 prioritized, totalDuration, estimatedCost, safetyScore,
-                safetyLevel: safetyScore >= 70 ? 'HEALTHY' : safetyScore >= 40 ? 'AT RISK' : 'CRITICAL',
-                progress, selectedCount: selected.length,
-                quickWins: prioritized.filter(p => p.effort <= 2),
-                hardProblems: prioritized.filter(p => p.effort >= 4)
+                safetyLevel: $am("safetyLevel",">=",(safetyScore),(70)) ? 'HEALTHY' : $am("safetyLevel",">=",(safetyScore),(40)) ? 'AT RISK' : 'CRITICAL',
+                progress, selectedCount: $am("selectedCount","count",(selected.length)),
+                quickWins: prioritized.filter(p => $am("quickWins","<=",(p.effort),(2))),
+                hardProblems: prioritized.filter(p => $am("hardProblems",">=",(p.effort),(4)))
             };
 
             if (window.StorageHelpers) window.StorageHelpers.save('safetyPlaybook', this.result);
@@ -18057,7 +18064,7 @@ window.AmrScenarioModels.register("safetyplan", ({window,document,Alpine,setTime
             ).join('\n\n');
 
             const history = window.StorageHelpers ? window.StorageHelpers.load('safetyPlaybook') : [];
-            const trend = history.length > 1 ? `Previous safety: ${history[history.length - 2].safetyScore} -> Now: ${r.safetyScore}` : 'First assessment';
+            const trend = $am("trend",">",(history.length),(1)) ? `Previous safety: ${history[$am("trend","-",(history.length),(2))].safetyScore} -> Now: ${r.safetyScore}` : 'First assessment';
 
             return `You are a psychological safety expert. Generate a 90-day phased playbook.
 
@@ -18086,7 +18093,7 @@ Generate a complete 90-day phased playbook:
 
 ;
 /* ===== js/components/forge/green-light.js ===== */
-window.AmrScenarioModels.register("greenlight", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("greenlight", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('greenLightComponent', () => ({
         inputs: {
             escalationTrigger: 'production_incident',
@@ -18136,60 +18143,58 @@ window.AmrScenarioModels.register("greenlight", ({window,document,Alpine,setTime
         },
 
         runMath() {
-            const trigger = this.escalationTriggers.find(t => t.value === this.inputs.escalationTrigger);
-            const feedback = this.feedbackLoops.find(f => f.value === this.inputs.feedbackLoop);
-            const recognition = this.recognitionMethods.find(r => r.value === this.inputs.recognitionMethod);
+            const trigger = this.escalationTriggers.find(t => $am("trigger","===",(t.value),(this.inputs.escalationTrigger)));
+            const feedback = this.feedbackLoops.find(f => $am("feedback","===",(f.value),(this.inputs.feedbackLoop)));
+            const recognition = this.recognitionMethods.find(r => $am("recognition","===",(r.value),(this.inputs.recognitionMethod)));
             const slaHours = Number(this.inputs.responseSLA);
             const teamSize = parseInt(this.inputs.teamSize) || 10;
 
             // Protocol maturity: 5 sections scored 0-20 each
             const triggerScore = this.inputs.escalationTrigger ? 20 : 0;
-            const slaScore = slaHours > 0 ? Math.min(20, Math.round(20 * Math.min(slaHours, 8) / 8)) : 0;
-            const guaranteeScore = Math.min(20, Math.round((this.inputs.noBlameGuarantee.trim().length / 200) * 20));
+            const slaScore = $am("slaScore",">",(slaHours),(0)) ? $am("slaScore","min",(20),($am("slaScore","round",($am("slaScore","/",($am("slaScore","*",(20),($am("slaScore","min",(slaHours),(8))))),(8)))))) : 0;
+            const guaranteeScore = $am("guaranteeScore","min",(20),($am("guaranteeScore","round",($am("guaranteeScore","*",($am("guaranteeScore","/",(this.inputs.noBlameGuarantee.trim().length),(200))),(20))))));
             const feedbackScore = this.inputs.feedbackLoop ? 20 : 0;
             const recognitionScore = this.inputs.recognitionMethod ? 20 : 0;
             const sectionScores = { trigger: triggerScore, SLA: slaScore, guarantee: guaranteeScore, feedback: feedbackScore, recognition: recognitionScore };
-            const protocolMaturity = triggerScore + slaScore + guaranteeScore + feedbackScore + recognitionScore;
+            const protocolMaturity = $am("protocolMaturity","+",($am("protocolMaturity","+",($am("protocolMaturity","+",($am("protocolMaturity","+",(triggerScore),(slaScore))),(guaranteeScore))),(feedbackScore))),(recognitionScore));
 
             // Team size factor: sweet spot 5-15, diminishing returns beyond
-            const teamSizeFactor = teamSize <= 5 ? 0.8 : teamSize <= 15 ? 1.0 : teamSize <= 30 ? 0.85 : 0.7;
-            const adoptionReadiness = Math.round(protocolMaturity * teamSizeFactor);
+            const teamSizeFactor = $am("teamSizeFactor","<=",(teamSize),(5)) ? 0.8 : $am("teamSizeFactor","<=",(teamSize),(15)) ? 1.0 : $am("teamSizeFactor","<=",(teamSize),(30)) ? 0.85 : 0.7;
+            const adoptionReadiness = $am("adoptionReadiness","round",($am("adoptionReadiness","*",(protocolMaturity),(teamSizeFactor))));
 
             // Ford RAG stage mapping
             let fordRagStage, ragColor;
-            if (protocolMaturity >= 80) { fordRagStage = 'GREEN'; ragColor = 'text-green-400'; }
-            else if (protocolMaturity >= 50) { fordRagStage = 'AMBER'; ragColor = 'text-yellow-400'; }
+            if ($am("protocolMaturity",">=",(protocolMaturity),(80))) { fordRagStage = 'GREEN'; ragColor = 'text-green-400'; }
+            else if ($am("protocolMaturity",">=",(protocolMaturity),(50))) { fordRagStage = 'AMBER'; ragColor = 'text-yellow-400'; }
             else { fordRagStage = 'RED'; ragColor = 'text-red-500'; }
 
             // Time to embed estimate (weeks)
-            const baseWeeks = teamSize <= 10 ? 4 : teamSize <= 25 ? 6 : 10;
-            const maturityMultiplier = protocolMaturity >= 80 ? 0.8 : protocolMaturity >= 50 ? 1.0 : 1.4;
-            const timeToEmbed = Math.round(baseWeeks * maturityMultiplier);
+            const baseWeeks = $am("baseWeeks","<=",(teamSize),(10)) ? 4 : $am("baseWeeks","<=",(teamSize),(25)) ? 6 : 10;
+            const maturityMultiplier = $am("maturityMultiplier",">=",(protocolMaturity),(80)) ? 0.8 : $am("maturityMultiplier",">=",(protocolMaturity),(50)) ? 1.0 : 1.4;
+            const timeToEmbed = $am("timeToEmbed","round",($am("timeToEmbed","*",(baseWeeks),(maturityMultiplier))));
 
             // Culture shift index: 0-100 composite
-            const cultureShiftIndex = Math.round(
-                (protocolMaturity * 0.4) + (adoptionReadiness * 0.3) + ((100 - timeToEmbed * 5) * 0.3)
-            );
+            const cultureShiftIndex = $am("cultureShiftIndex","round",($am("cultureShiftIndex","+",($am("cultureShiftIndex","+",($am("cultureShiftIndex","*",(protocolMaturity),(0.4))),($am("cultureShiftIndex","*",(adoptionReadiness),(0.3))))),($am("cultureShiftIndex","*",($am("cultureShiftIndex","-",(100),($am("cultureShiftIndex","*",(timeToEmbed),(5))))),(0.3))))));
 
             // SLA assessment
             let slaAssessment = '';
-            if (slaHours <= 1) slaAssessment = 'Aggressive - ensure on-call coverage supports this';
-            else if (slaHours <= 4) slaAssessment = 'Standard - appropriate for most production concerns';
-            else if (slaHours <= 8) slaAssessment = 'Relaxed - acceptable for non-critical escalations';
+            if ($am("slaHours","<=",(slaHours),(1))) slaAssessment = 'Aggressive - ensure on-call coverage supports this';
+            else if ($am("slaHours","<=",(slaHours),(4))) slaAssessment = 'Standard - appropriate for most production concerns';
+            else if ($am("slaHours","<=",(slaHours),(8))) slaAssessment = 'Relaxed - acceptable for non-critical escalations';
             else slaAssessment = 'Extended - may signal lack of urgency; review if appropriate';
 
             // Completeness check
             const fields = {
                 escalationTrigger: !!this.inputs.escalationTrigger,
-                responseSLA: slaHours > 0,
-                noBlameGuarantee: this.inputs.noBlameGuarantee.trim().length >= 50,
+                responseSLA: $am("responseSLA",">",(slaHours),(0)),
+                noBlameGuarantee: $am("noBlameGuarantee",">=",(this.inputs.noBlameGuarantee.trim().length),(50)),
                 feedbackLoop: !!this.inputs.feedbackLoop,
                 recognitionMethod: !!this.inputs.recognitionMethod,
                 teamName: !!this.inputs.teamName.trim(),
                 approverName: !!this.inputs.approverName.trim(),
                 effectiveDate: !!this.inputs.effectiveDate
             };
-            const completeness = Math.round((Object.values(fields).filter(Boolean).length / Object.keys(fields).length) * 100);
+            const completeness = $am("completeness","round",($am("completeness","*",($am("completeness","/",($am("completeness","count",(Object.values(fields).filter(Boolean).length))),(Object.keys(fields).length))),(100))));
 
             const protocol = this.buildProtocol(trigger, feedback, recognition, slaHours);
 
@@ -18201,7 +18206,7 @@ window.AmrScenarioModels.register("greenlight", ({window,document,Alpine,setTime
                 slaHours, protocolMaturity, sectionScores, adoptionReadiness,
                 teamSizeFactor, fordRagStage, ragColor, timeToEmbed,
                 cultureShiftIndex, teamSize,
-                readiness: completeness === 100 ? 'READY TO LAUNCH' : completeness >= 75 ? 'NEARLY READY' : 'INCOMPLETE'
+                readiness: $am("readiness","===",(completeness),(100)) ? 'READY TO LAUNCH' : $am("readiness",">=",(completeness),(75)) ? 'NEARLY READY' : 'INCOMPLETE'
             };
 
             this.renderChart();
@@ -18247,25 +18252,25 @@ window.AmrScenarioModels.register("greenlight", ({window,document,Alpine,setTime
             const approver = this.inputs.approverName || '[APPROVER NAME]';
             const date = this.inputs.effectiveDate || '[DATE]';
             let doc = '';
-            doc += `=============================================\n`;
-            doc += `       GREEN LIGHT PROTOCOL\n`;
-            doc += `       ${team}\n`;
-            doc += `=============================================\n\n`;
-            doc += `Effective Date: ${date}\nApproved By:    ${approver}\nStatus:         ACTIVE\n\n`;
-            doc += `---------------------------------------------\n1. ESCALATION TRIGGER\n---------------------------------------------\n`;
-            doc += `Primary Trigger: ${trigger ? trigger.label : '[NOT SET]'}\n`;
-            doc += `Any team member may initiate by posting in the designated channel.\nNo approval needed to escalate.\n\n`;
-            doc += `---------------------------------------------\n2. RESPONSE SLA\n---------------------------------------------\n`;
-            doc += `Acknowledgment: ${slaHours}h | Initial Response: ${slaHours * 2}h | Resolution Plan: ${slaHours * 4}h\n`;
-            doc += `Auto-escalate on breach.\n\n`;
-            doc += `---------------------------------------------\n3. NO-BLAME GUARANTEE\n---------------------------------------------\n`;
-            doc += `${this.inputs.noBlameGuarantee}\n\n`;
-            doc += `---------------------------------------------\n4. FEEDBACK LOOP\n---------------------------------------------\n`;
-            doc += `Mechanism: ${feedback ? feedback.label : '[NOT SET]'}\n`;
-            doc += `Tracked: Time to ack, time to resolution, systemic fixes, repeat rate.\n\n`;
-            doc += `---------------------------------------------\n5. RECOGNITION\n---------------------------------------------\n`;
-            doc += `Method: ${recognition ? recognition.label : '[NOT SET]'}\nSpeaking up is celebrated.\n\n`;
-            doc += `=============================================\n       END OF GREEN LIGHT PROTOCOL\n=============================================\n`;
+            (doc=$am("doc","+",(doc),(`=============================================\n`)));
+            (doc=$am("doc","+",(doc),(`       GREEN LIGHT PROTOCOL\n`)));
+            (doc=$am("doc","+",(doc),(`       ${team}\n`)));
+            (doc=$am("doc","+",(doc),(`=============================================\n\n`)));
+            (doc=$am("doc","+",(doc),(`Effective Date: ${date}\nApproved By:    ${approver}\nStatus:         ACTIVE\n\n`)));
+            (doc=$am("doc","+",(doc),(`---------------------------------------------\n1. ESCALATION TRIGGER\n---------------------------------------------\n`)));
+            (doc=$am("doc","+",(doc),(`Primary Trigger: ${trigger ? trigger.label : '[NOT SET]'}\n`)));
+            (doc=$am("doc","+",(doc),(`Any team member may initiate by posting in the designated channel.\nNo approval needed to escalate.\n\n`)));
+            (doc=$am("doc","+",(doc),(`---------------------------------------------\n2. RESPONSE SLA\n---------------------------------------------\n`)));
+            (doc=$am("doc","+",(doc),(`Acknowledgment: ${slaHours}h | Initial Response: ${$am("doc","*",(slaHours),(2))}h | Resolution Plan: ${$am("doc","*",(slaHours),(4))}h\n`)));
+            (doc=$am("doc","+",(doc),(`Auto-escalate on breach.\n\n`)));
+            (doc=$am("doc","+",(doc),(`---------------------------------------------\n3. NO-BLAME GUARANTEE\n---------------------------------------------\n`)));
+            (doc=$am("doc","+",(doc),(`${this.inputs.noBlameGuarantee}\n\n`)));
+            (doc=$am("doc","+",(doc),(`---------------------------------------------\n4. FEEDBACK LOOP\n---------------------------------------------\n`)));
+            (doc=$am("doc","+",(doc),(`Mechanism: ${feedback ? feedback.label : '[NOT SET]'}\n`)));
+            (doc=$am("doc","+",(doc),(`Tracked: Time to ack, time to resolution, systemic fixes, repeat rate.\n\n`)));
+            (doc=$am("doc","+",(doc),(`---------------------------------------------\n5. RECOGNITION\n---------------------------------------------\n`)));
+            (doc=$am("doc","+",(doc),(`Method: ${recognition ? recognition.label : '[NOT SET]'}\nSpeaking up is celebrated.\n\n`)));
+            (doc=$am("doc","+",(doc),(`=============================================\n       END OF GREEN LIGHT PROTOCOL\n=============================================\n`)));
             return doc;
         },
 
@@ -18328,7 +18333,7 @@ TONE: Authoritative but empathetic. Think McKinsey culture report meets team coa
 
 ;
 /* ===== js/components/forge/agile-compliance.js ===== */
-window.AmrScenarioModels.register("agilecompliance", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("agilecompliance", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('agileComplianceComponent', () => ({
         regulations: [
             { id: 'sox', label: 'SOX (Sarbanes-Oxley)', selected: false },
@@ -18343,11 +18348,11 @@ window.AmrScenarioModels.register("agilecompliance", ({window,document,Alpine,se
         chartInstance: null,
 
         get selectedCount() {
-            return this.regulations.filter(r => r.selected).length;
+            return $am("selectedCount","count",(this.regulations.filter(r => r.selected).length));
         },
 
         calculate() {
-            if (this.selectedCount === 0) return;
+            if ($am("selectedCount","===",(this.selectedCount),(0))) return;
             Alpine.store('gamification').trackToolUse('agilecompliance', 'forge');
             Alpine.store('gamification').trackCalculation('Agile Compliance');
             this.loading = true;
@@ -18435,24 +18440,24 @@ window.AmrScenarioModels.register("agilecompliance", ({window,document,Alpine,se
                         total++;
                         if (req.mapped[art]) { mapped++; }
                         else {
-                            unmappedSeverity += entry.severity;
+                            (unmappedSeverity=$am("unmappedSeverity","+",(unmappedSeverity),(entry.severity)));
                             gaps.push({ requirement: req.name, artifact: art, action: remediation[art] });
                         }
                     });
                 });
 
-                const coverage = total > 0 ? Math.round((mapped / total) * 100) : 0;
+                const coverage = $am("coverage",">",(total),(0)) ? $am("coverage","round",($am("coverage","*",($am("coverage","/",(mapped),(total))),(100)))) : 0;
                 regResults.push({
                     id: reg.id, label: entry.label, severity: entry.severity,
                     mapped, total, coverage, gapRisk: unmappedSeverity, gaps
                 });
-                totalGapRisk += unmappedSeverity;
+                (totalGapRisk=$am("totalGapRisk","+",(totalGapRisk),(unmappedSeverity)));
             });
 
             // Totals
-            const totalMapped = regResults.reduce((s, r) => s + r.mapped, 0);
-            const totalAll = regResults.reduce((s, r) => s + r.total, 0);
-            const overallCoverage = totalAll > 0 ? Math.round((totalMapped / totalAll) * 100) : 0;
+            const totalMapped = regResults.reduce((s, r) => $am("totalMapped","+",(s),(r.mapped)), 0);
+            const totalAll = regResults.reduce((s, r) => $am("totalAll","+",(s),(r.total)), 0);
+            const overallCoverage = $am("overallCoverage",">",(totalAll),(0)) ? $am("overallCoverage","round",($am("overallCoverage","*",($am("overallCoverage","/",(totalMapped),(totalAll))),(100)))) : 0;
 
             // Sprint template with compliance checkpoints
             const sprintTemplate = this._buildSprintTemplate(selected, db);
@@ -18463,7 +18468,7 @@ window.AmrScenarioModels.register("agilecompliance", ({window,document,Alpine,se
                     const labels = regResults.map(r => r.label);
                     const datasets = [
                         { label: 'Mapped', data: regResults.map(r => r.mapped), backgroundColor: 'rgba(34,197,94,0.7)' },
-                        { label: 'Gaps', data: regResults.map(r => r.total - r.mapped), backgroundColor: 'rgba(239,68,68,0.7)' }
+                        { label: 'Gaps', data: regResults.map(r => $am("data","-",(r.total),(r.mapped))), backgroundColor: 'rgba(239,68,68,0.7)' }
                     ];
                     this.chartInstance = window.ChartHelpers.renderBarChart(
                         'agileComplianceChart', labels, datasets, this.chartInstance,
@@ -18475,7 +18480,7 @@ window.AmrScenarioModels.register("agilecompliance", ({window,document,Alpine,se
             this.result = {
                 regResults, totalMapped, totalAll, overallCoverage,
                 totalGapRisk, sprintTemplate,
-                overallRisk: totalGapRisk === 0 ? 'LOW' : totalGapRisk <= 30 ? 'MEDIUM' : 'HIGH',
+                overallRisk: $am("overallRisk","===",(totalGapRisk),(0)) ? 'LOW' : $am("overallRisk","<=",(totalGapRisk),(30)) ? 'MEDIUM' : 'HIGH',
                 selectedLabels: selected.map(r => r.label)
             };
 
@@ -18485,20 +18490,20 @@ window.AmrScenarioModels.register("agilecompliance", ({window,document,Alpine,se
 
         _buildSprintTemplate(selectedRegs, db) {
             let t = '=== EMBEDDED COMPLIANCE SPRINT TEMPLATE ===\n';
-            t += `Regulations: ${selectedRegs.map(r => r.label).join(', ')}\n\n`;
-            t += '--- PLANNING CHECKPOINTS ---\n';
-            t += '[ ] Tag stories with regulation IDs\n[ ] Include compliance acceptance criteria\n[ ] Invite compliance SME\n\n';
-            t += '--- DoD COMPLIANCE ADDENDUM ---\n';
+            (t=$am("_buildSprintTemplate","+",(t),(`Regulations: ${selectedRegs.map(r => r.label).join(', ')}\n\n`)));
+            (t=$am("_buildSprintTemplate","+",(t),('--- PLANNING CHECKPOINTS ---\n')));
+            (t=$am("_buildSprintTemplate","+",(t),('[ ] Tag stories with regulation IDs\n[ ] Include compliance acceptance criteria\n[ ] Invite compliance SME\n\n')));
+            (t=$am("_buildSprintTemplate","+",(t),('--- DoD COMPLIANCE ADDENDUM ---\n')));
             selectedRegs.forEach(reg => {
                 const entry = db[reg.id];
                 if (!entry) return;
-                t += `[${entry.label}]\n`;
-                entry.requirements.forEach(req => { t += `  [ ] ${req.name} verified\n`; });
+                (t=$am("_buildSprintTemplate","+",(t),(`[${entry.label}]\n`)));
+                entry.requirements.forEach(req => { (t=$am("_buildSprintTemplate","+",(t),(`  [ ] ${req.name} verified\n`))); });
             });
-            t += '\n--- REVIEW CHECKPOINTS ---\n';
-            t += '[ ] Demo compliance features to stakeholders\n[ ] Present automated test coverage\n[ ] Update traceability matrix\n';
-            t += '\n--- RETRO COMPLIANCE FOCUS ---\n';
-            t += '[ ] Compliance items that slowed us?\n[ ] Manual checks to automate?\n';
+            (t=$am("_buildSprintTemplate","+",(t),('\n--- REVIEW CHECKPOINTS ---\n')));
+            (t=$am("_buildSprintTemplate","+",(t),('[ ] Demo compliance features to stakeholders\n[ ] Present automated test coverage\n[ ] Update traceability matrix\n')));
+            (t=$am("_buildSprintTemplate","+",(t),('\n--- RETRO COMPLIANCE FOCUS ---\n')));
+            (t=$am("_buildSprintTemplate","+",(t),('[ ] Compliance items that slowed us?\n[ ] Manual checks to automate?\n')));
             return t;
         },
 
@@ -18510,7 +18515,7 @@ window.AmrScenarioModels.register("agilecompliance", ({window,document,Alpine,se
             ).join('\n');
 
             const history = window.StorageHelpers ? window.StorageHelpers.load('agileCompliance') : [];
-            const trend = history.length > 1 ? `Previous coverage: ${history[history.length - 2].overallCoverage}% -> Current: ${r.overallCoverage}%` : 'First assessment';
+            const trend = $am("trend",">",(history.length),(1)) ? `Previous coverage: ${history[$am("trend","-",(history.length),(2))].overallCoverage}% -> Current: ${r.overallCoverage}%` : 'First assessment';
 
             return `You are a regulatory compliance and agile transformation specialist.
 
@@ -18538,7 +18543,7 @@ Provide:
 
 ;
 /* ===== js/components/forge/velocity-value.js ===== */
-window.AmrScenarioModels.register("velvalue", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("velvalue", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('velocityValueComponent', () => ({
         sprints: [
             { id: 1, sprintNum: 'Sprint 1', velocity: 34, revenueImpact: 50000, custSatDelta: 2.1, costSaved: 8000 },
@@ -18553,17 +18558,17 @@ window.AmrScenarioModels.register("velvalue", ({window,document,Alpine,setTimeou
         chartInstance: null,
 
         addSprint() {
-            if (this.sprints.length >= 6) return;
+            if ($am("addSprint",">=",(this.sprints.length),(6))) return;
             this.sprints.push({
                 id: Date.now(),
-                sprintNum: `Sprint ${this.sprints.length + 1}`,
+                sprintNum: `Sprint ${$am("sprintNum","+",(this.sprints.length),(1))}`,
                 velocity: 0, revenueImpact: 0, custSatDelta: 0, costSaved: 0
             });
         },
 
         removeSprint(id) {
-            if (this.sprints.length <= 2) return;
-            this.sprints = this.sprints.filter(s => s.id !== id);
+            if ($am("removeSprint","<=",(this.sprints.length),(2))) return;
+            this.sprints = this.sprints.filter(s => $am("sprints","!==",(s.id),(id)));
         },
 
         calculate() {
@@ -18578,8 +18583,8 @@ window.AmrScenarioModels.register("velvalue", ({window,document,Alpine,setTimeou
         },
 
         runMath() {
-            const n = this.sprints.length;
-            if (n < 2) return;
+            const n = $am("runMath","count",(this.sprints.length));
+            if ($am("runMath","<",(n),(2))) return;
 
             const velocities = this.sprints.map(s => parseFloat(s.velocity) || 0);
             const revenues = this.sprints.map(s => parseFloat(s.revenueImpact) || 0);
@@ -18587,10 +18592,10 @@ window.AmrScenarioModels.register("velvalue", ({window,document,Alpine,setTimeou
             const costSavings = this.sprints.map(s => parseFloat(s.costSaved) || 0);
 
             const normalize = (arr) => {
-                const min = Math.min(...arr);
-                const max = Math.max(...arr);
-                if (max === min) return arr.map(() => 0.5);
-                return arr.map(v => (v - min) / (max - min));
+                const min = $am("min","reading",(Math.min(...arr)));
+                const max = $am("max","reading",(Math.max(...arr)));
+                if ($am("normalize","===",(max),(min))) return arr.map(() => 0.5);
+                return arr.map(v => $am("normalize","/",($am("normalize","-",(v),(min))),($am("normalize","-",(max),(min)))));
             };
 
             const normRevenue = normalize(revenues);
@@ -18599,33 +18604,33 @@ window.AmrScenarioModels.register("velvalue", ({window,document,Alpine,setTimeou
 
             // Composite value: revenue 40%, custSat 30%, costSaved 30%
             const compositeScores = normRevenue.map((r, i) =>
-                r * 0.4 + normCustSat[i] * 0.3 + normCostSaved[i] * 0.3
+                $am("compositeScores","+",($am("compositeScores","+",($am("compositeScores","*",(r),(0.4))),($am("compositeScores","*",(normCustSat[i]),(0.3))))),($am("compositeScores","*",(normCostSaved[i]),(0.3))))
             );
 
             // Pearson correlation
-            const meanV = velocities.reduce((a, b) => a + b, 0) / n;
-            const meanC = compositeScores.reduce((a, b) => a + b, 0) / n;
+            const meanV = $am("meanV","/",(velocities.reduce((a, b) => $am("meanV","+",(a),(b)), 0)),(n));
+            const meanC = $am("meanC","/",(compositeScores.reduce((a, b) => $am("meanC","+",(a),(b)), 0)),(n));
             let numerator = 0, denomV = 0, denomC = 0;
             for (let i = 0; i < n; i++) {
-                const dv = velocities[i] - meanV;
-                const dc = compositeScores[i] - meanC;
-                numerator += dv * dc;
-                denomV += dv * dv;
-                denomC += dc * dc;
+                const dv = $am("meanV","-",(velocities[i]),(meanV));
+                const dc = $am("meanC","-",(compositeScores[i]),(meanC));
+                (numerator=$am("numerator","+",(numerator),($am("numerator","*",(dv),(dc)))));
+                (denomV=$am("denomV","+",(denomV),($am("denomV","*",(dv),(dv)))));
+                (denomC=$am("denomC","+",(denomC),($am("denomC","*",(dc),(dc)))));
             }
-            const denominator = Math.sqrt(denomV * denomC);
-            const correlation = denominator === 0 ? 0 : numerator / denominator;
-            const r = Math.round(correlation * 1000) / 1000;
-            const rSquared = Math.round(r * r * 1000) / 1000;
-            const absR = Math.abs(r);
+            const denominator = $am("denominator","sqrt",($am("denominator","*",(denomV),(denomC))));
+            const correlation = $am("correlation","===",(denominator),(0)) ? 0 : $am("correlation","/",(numerator),(denominator));
+            const r = $am("runMath","/",($am("runMath","round",($am("correlation","*",(correlation),(1000))))),(1000));
+            const rSquared = $am("rSquared","/",($am("rSquared","round",($am("rSquared","*",($am("rSquared","*",(r),(r))),(1000))))),(1000));
+            const absR = $am("absR","abs",(r));
 
             // Classification
             let classification, classColor, classDescription;
-            if (absR > 0.6) {
+            if ($am("absR",">",(absR),(0.6))) {
                 classification = 'Value-Driven';
                 classColor = 'text-green-400';
                 classDescription = 'Strong alignment between velocity and business value. Your team delivers speed AND outcomes.';
-            } else if (absR >= 0.2) {
+            } else if ($am("absR",">=",(absR),(0.2))) {
                 classification = 'Mixed';
                 classColor = 'text-yellow-400';
                 classDescription = 'Partial relationship between velocity and value. Some sprints deliver value, others deliver volume.';
@@ -18636,18 +18641,18 @@ window.AmrScenarioModels.register("velvalue", ({window,document,Alpine,setTimeou
             }
 
             // Trend analysis: first 3 vs last 3
-            const firstHalf = Math.min(3, Math.floor(n / 2));
-            const lastHalf = Math.min(3, n - firstHalf);
-            const first3Vel = velocities.slice(0, firstHalf).reduce((a, b) => a + b, 0) / firstHalf;
-            const last3Vel = velocities.slice(n - lastHalf).reduce((a, b) => a + b, 0) / lastHalf;
-            const first3Val = compositeScores.slice(0, firstHalf).reduce((a, b) => a + b, 0) / firstHalf;
-            const last3Val = compositeScores.slice(n - lastHalf).reduce((a, b) => a + b, 0) / lastHalf;
+            const firstHalf = $am("firstHalf","min",(3),($am("firstHalf","floor",($am("firstHalf","/",(n),(2))))));
+            const lastHalf = $am("lastHalf","min",(3),($am("lastHalf","-",(n),(firstHalf))));
+            const first3Vel = $am("first3Vel","/",(velocities.slice(0, firstHalf).reduce((a, b) => $am("first3Vel","+",(a),(b)), 0)),(firstHalf));
+            const last3Vel = $am("last3Vel","/",(velocities.slice($am("last3Vel","-",(n),(lastHalf))).reduce((a, b) => $am("last3Vel","+",(a),(b)), 0)),(lastHalf));
+            const first3Val = $am("first3Val","/",(compositeScores.slice(0, firstHalf).reduce((a, b) => $am("first3Val","+",(a),(b)), 0)),(firstHalf));
+            const last3Val = $am("last3Val","/",(compositeScores.slice($am("last3Val","-",(n),(lastHalf))).reduce((a, b) => $am("last3Val","+",(a),(b)), 0)),(lastHalf));
 
-            const velChange = first3Vel > 0 ? Math.round(((last3Vel - first3Vel) / first3Vel) * 100) : 0;
-            const valChange = first3Val > 0 ? Math.round(((last3Val - first3Val) / first3Val) * 100) : 0;
+            const velChange = $am("velChange",">",(first3Vel),(0)) ? $am("velChange","round",($am("velChange","*",($am("velChange","/",($am("velChange","-",(last3Vel),(first3Vel))),(first3Vel))),(100)))) : 0;
+            const valChange = $am("valChange",">",(first3Val),(0)) ? $am("valChange","round",($am("valChange","*",($am("valChange","/",($am("valChange","-",(last3Val),(first3Val))),(first3Val))),(100)))) : 0;
 
-            const velTrend = velChange > 5 ? 'Increasing' : velChange < -5 ? 'Decreasing' : 'Stable';
-            const valTrend = valChange > 5 ? 'Increasing' : valChange < -5 ? 'Decreasing' : 'Stable';
+            const velTrend = $am("velTrend",">",(velChange),(5)) ? 'Increasing' : $am("velTrend","<",(velChange),(-5)) ? 'Decreasing' : 'Stable';
+            const valTrend = $am("valTrend",">",(valChange),(5)) ? 'Increasing' : $am("valTrend","<",(valChange),(-5)) ? 'Decreasing' : 'Stable';
 
             let trendInsight;
             if (velTrend === 'Increasing' && valTrend === 'Increasing') {
@@ -18664,17 +18669,17 @@ window.AmrScenarioModels.register("velvalue", ({window,document,Alpine,setTimeou
             const sprintDetails = this.sprints.map((s, i) => ({
                 name: s.sprintNum,
                 velocity: velocities[i],
-                compositeValue: Math.round(compositeScores[i] * 1000) / 1000,
+                compositeValue: $am("compositeValue","/",($am("compositeValue","round",($am("compositeValue","*",(compositeScores[i]),(1000))))),(1000)),
                 revenue: revenues[i],
                 custSat: custSats[i],
                 costSaved: costSavings[i],
-                valuePerPoint: velocities[i] > 0 ? Math.round((compositeScores[i] / velocities[i]) * 10000) / 10000 : 0
+                valuePerPoint: $am("valuePerPoint",">",(velocities[i]),(0)) ? $am("valuePerPoint","/",($am("valuePerPoint","round",($am("valuePerPoint","*",($am("valuePerPoint","/",(compositeScores[i]),(velocities[i]))),(10000))))),(10000)) : 0
             }));
 
             // Best and worst sprints by value-per-point
-            const sortedByEfficiency = [...sprintDetails].sort((a, b) => b.valuePerPoint - a.valuePerPoint);
+            const sortedByEfficiency = [...sprintDetails].sort((a, b) => $am("sortedByEfficiency","-",(b.valuePerPoint),(a.valuePerPoint)));
             const bestSprint = sortedByEfficiency[0];
-            const worstSprint = sortedByEfficiency[sortedByEfficiency.length - 1];
+            const worstSprint = sortedByEfficiency[$am("worstSprint","-",(sortedByEfficiency.length),(1))];
 
             this.result = {
                 correlation: r,
@@ -18685,14 +18690,14 @@ window.AmrScenarioModels.register("velvalue", ({window,document,Alpine,setTimeou
                 trendInsight,
                 sprintDetails,
                 bestSprint, worstSprint,
-                avgVelocity: Math.round(meanV * 10) / 10,
-                avgComposite: Math.round(meanC * 1000) / 1000,
-                totalRevenue: revenues.reduce((a, b) => a + b, 0),
-                totalCostSaved: costSavings.reduce((a, b) => a + b, 0),
-                first3Vel: Math.round(first3Vel * 10) / 10,
-                last3Vel: Math.round(last3Vel * 10) / 10,
-                first3Val: Math.round(first3Val * 1000) / 1000,
-                last3Val: Math.round(last3Val * 1000) / 1000
+                avgVelocity: $am("avgVelocity","/",($am("avgVelocity","round",($am("avgVelocity","*",(meanV),(10))))),(10)),
+                avgComposite: $am("avgComposite","/",($am("avgComposite","round",($am("avgComposite","*",(meanC),(1000))))),(1000)),
+                totalRevenue: revenues.reduce((a, b) => $am("totalRevenue","+",(a),(b)), 0),
+                totalCostSaved: costSavings.reduce((a, b) => $am("totalCostSaved","+",(a),(b)), 0),
+                first3Vel: $am("first3Vel","/",($am("first3Vel","round",($am("first3Vel","*",(first3Vel),(10))))),(10)),
+                last3Vel: $am("last3Vel","/",($am("last3Vel","round",($am("last3Vel","*",(last3Vel),(10))))),(10)),
+                first3Val: $am("first3Val","/",($am("first3Val","round",($am("first3Val","*",(first3Val),(1000))))),(1000)),
+                last3Val: $am("last3Val","/",($am("last3Val","round",($am("last3Val","*",(last3Val),(1000))))),(1000))
             };
 
             this.$nextTick(() => this.renderChart());
@@ -18735,13 +18740,13 @@ ${sprintData}
 
 Statistical Results:
 - Pearson Correlation (r): ${r.correlation}
-- R-Squared: ${r.rSquared} (${Math.round(r.rSquared * 100)}% of value variance explained by velocity)
+- R-Squared: ${r.rSquared} (${$am("generatePrompt","round",($am("generatePrompt","*",(r.rSquared),(100))))}% of value variance explained by velocity)
 - Classification: ${r.classification}
 - ${r.classDescription}
 
 Trend Analysis (First 3 vs Last 3 Sprints):
-- Velocity: ${r.first3Vel} -> ${r.last3Vel} (${r.velChange > 0 ? '+' : ''}${r.velChange}%, ${r.velTrend})
-- Value Composite: ${r.first3Val} -> ${r.last3Val} (${r.valChange > 0 ? '+' : ''}${r.valChange}%, ${r.valTrend})
+- Velocity: ${r.first3Vel} -> ${r.last3Vel} (${$am("generatePrompt",">",(r.velChange),(0)) ? '+' : ''}${r.velChange}%, ${r.velTrend})
+- Value Composite: ${r.first3Val} -> ${r.last3Val} (${$am("generatePrompt",">",(r.valChange),(0)) ? '+' : ''}${r.valChange}%, ${r.valTrend})
 - Insight: ${r.trendInsight}
 
 Efficiency Extremes:
@@ -18755,7 +18760,7 @@ Aggregates:
 
 Based on this data with r=${r.correlation} and R-squared=${r.rSquared}, provide:
 1. Root cause analysis of why velocity and value are ${r.classification === 'Value-Driven' ? 'aligned' : 'misaligned'}, referencing specific sprints (e.g., ${r.worstSprint.name} had lowest value-per-point)
-2. Three actions to improve the velocity-to-value ratio, prioritized by the ${r.rSquared < 0.36 ? 'weak' : 'strong'} R-squared
+2. Three actions to improve the velocity-to-value ratio, prioritized by the ${$am("generatePrompt","<",(r.rSquared),(0.36)) ? 'weak' : 'strong'} R-squared
 3. Sprint planning changes ensuring every velocity point maps to measurable business outcomes
 4. Warning signs of velocity theater and how ${r.bestSprint.name} vs ${r.worstSprint.name} illustrate the difference
 5. Recommended composite weight adjustments if revenue vs customer satisfaction priorities shift`;
@@ -18765,7 +18770,7 @@ Based on this data with r=${r.correlation} and R-squared=${r.rSquared}, provide:
 
 ;
 /* ===== js/components/forge/ai-velocity.js ===== */
-window.AmrScenarioModels.register("aivelocity", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("aivelocity", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('aiVelocityComponent', () => ({
         hourlyRate: 125,
         sprintsPerYear: 26,
@@ -18801,11 +18806,11 @@ window.AmrScenarioModels.register("aivelocity", ({window,document,Alpine,setTime
             const phaseResults = this.phases.map(p => {
                 const current = parseFloat(p.currentHours) || 0;
                 const aiAssisted = parseFloat(p.aiAssistedHours) || 0;
-                const savedPerSprint = current - aiAssisted;
-                const multiplier = aiAssisted > 0 ? Math.round((current / aiAssisted) * 100) / 100 : 0;
-                const reductionPct = current > 0 ? Math.round(((current - aiAssisted) / current) * 100) : 0;
-                const annualHoursSaved = savedPerSprint * sprintsYr;
-                const annualDollarSaved = annualHoursSaved * rate;
+                const savedPerSprint = $am("savedPerSprint","-",(current),(aiAssisted));
+                const multiplier = $am("multiplier",">",(aiAssisted),(0)) ? $am("multiplier","/",($am("multiplier","round",($am("multiplier","*",($am("multiplier","/",(current),(aiAssisted))),(100))))),(100)) : 0;
+                const reductionPct = $am("reductionPct",">",(current),(0)) ? $am("reductionPct","round",($am("reductionPct","*",($am("reductionPct","/",($am("reductionPct","-",(current),(aiAssisted))),(current))),(100)))) : 0;
+                const annualHoursSaved = $am("annualHoursSaved","*",(savedPerSprint),(sprintsYr));
+                const annualDollarSaved = $am("annualDollarSaved","*",(annualHoursSaved),(rate));
 
                 return {
                     name: p.name, currentHours: current, aiAssistedHours: aiAssisted,
@@ -18813,31 +18818,31 @@ window.AmrScenarioModels.register("aivelocity", ({window,document,Alpine,setTime
                 };
             });
 
-            const totalCurrentPerSprint = phaseResults.reduce((a, p) => a + p.currentHours, 0);
-            const totalAiPerSprint = phaseResults.reduce((a, p) => a + p.aiAssistedHours, 0);
-            const compositeMultiplier = totalAiPerSprint > 0
-                ? Math.round((totalCurrentPerSprint / totalAiPerSprint) * 100) / 100 : 0;
+            const totalCurrentPerSprint = phaseResults.reduce((a, p) => $am("totalCurrentPerSprint","+",(a),(p.currentHours)), 0);
+            const totalAiPerSprint = phaseResults.reduce((a, p) => $am("totalAiPerSprint","+",(a),(p.aiAssistedHours)), 0);
+            const compositeMultiplier = $am("compositeMultiplier",">",(totalAiPerSprint),(0))
+                ? $am("compositeMultiplier","/",($am("compositeMultiplier","round",($am("compositeMultiplier","*",($am("compositeMultiplier","/",(totalCurrentPerSprint),(totalAiPerSprint))),(100))))),(100)) : 0;
 
-            const totalSavedPerSprint = totalCurrentPerSprint - totalAiPerSprint;
-            const annualHoursSaved = totalSavedPerSprint * sprintsYr;
-            const dollarSavings = annualHoursSaved * rate;
+            const totalSavedPerSprint = $am("totalSavedPerSprint","-",(totalCurrentPerSprint),(totalAiPerSprint));
+            const annualHoursSaved = $am("annualHoursSaved","*",(totalSavedPerSprint),(sprintsYr));
+            const dollarSavings = $am("dollarSavings","*",(annualHoursSaved),(rate));
 
             // FTE freed (based on 2080 annual working hours)
-            const fteFeed = Math.round((annualHoursSaved / 2080) * 100) / 100;
+            const fteFeed = $am("fteFeed","/",($am("fteFeed","round",($am("fteFeed","*",($am("fteFeed","/",(annualHoursSaved),(2080))),(100))))),(100));
 
             // AI Maturity Tier based on composite multiplier
             let maturityTier, maturityColor, maturityDesc, nextTierTarget;
-            if (compositeMultiplier >= 4) {
+            if ($am("compositeMultiplier",">=",(compositeMultiplier),(4))) {
                 maturityTier = 'AI-Native';
                 maturityColor = 'text-green-400';
                 maturityDesc = 'Deep AI integration across the entire lifecycle. Focus shifts to quality amplification and novel capabilities.';
                 nextTierTarget = null;
-            } else if (compositeMultiplier >= 2) {
+            } else if ($am("compositeMultiplier",">=",(compositeMultiplier),(2))) {
                 maturityTier = 'AI-Augmented';
                 maturityColor = 'text-blue-400';
                 maturityDesc = 'Substantial AI leverage. Target remaining manual-heavy phases for the next leap.';
                 nextTierTarget = { tier: 'AI-Native', multiplier: 4.0 };
-            } else if (compositeMultiplier >= 1.2) {
+            } else if ($am("compositeMultiplier",">=",(compositeMultiplier),(1.2))) {
                 maturityTier = 'AI-Assisted';
                 maturityColor = 'text-yellow-400';
                 maturityDesc = 'Early AI wins visible. Expand proven patterns across underserved phases.';
@@ -18850,21 +18855,21 @@ window.AmrScenarioModels.register("aivelocity", ({window,document,Alpine,setTime
             }
 
             // ROI of AI tooling
-            const roiPercent = toolCost > 0 ? Math.round(((dollarSavings - toolCost) / toolCost) * 100) : 0;
-            const roiPaybackMonths = dollarSavings > 0 ? Math.round((toolCost / (dollarSavings / 12)) * 10) / 10 : 0;
-            const netSavings = dollarSavings - toolCost;
+            const roiPercent = $am("roiPercent",">",(toolCost),(0)) ? $am("roiPercent","round",($am("roiPercent","*",($am("roiPercent","/",($am("roiPercent","-",(dollarSavings),(toolCost))),(toolCost))),(100)))) : 0;
+            const roiPaybackMonths = $am("roiPaybackMonths",">",(dollarSavings),(0)) ? $am("roiPaybackMonths","/",($am("roiPaybackMonths","round",($am("roiPaybackMonths","*",($am("roiPaybackMonths","/",(toolCost),($am("roiPaybackMonths","/",(dollarSavings),(12))))),(10))))),(10)) : 0;
+            const netSavings = $am("netSavings","-",(dollarSavings),(toolCost));
 
             // Highest and lowest impact phases
-            const sortedByImpact = [...phaseResults].sort((a, b) => b.annualHoursSaved - a.annualHoursSaved);
+            const sortedByImpact = [...phaseResults].sort((a, b) => $am("sortedByImpact","-",(b.annualHoursSaved),(a.annualHoursSaved)));
             const topPhase = sortedByImpact[0];
-            const lowestPhase = sortedByImpact[sortedByImpact.length - 1];
+            const lowestPhase = sortedByImpact[$am("lowestPhase","-",(sortedByImpact.length),(1))];
 
             // Hours needed to reach next tier
             let hoursToNextTier = null;
             if (nextTierTarget) {
-                const targetTotalAi = totalCurrentPerSprint / nextTierTarget.multiplier;
-                const additionalReduction = totalAiPerSprint - targetTotalAi;
-                hoursToNextTier = Math.max(0, Math.round(additionalReduction * 10) / 10);
+                const targetTotalAi = $am("targetTotalAi","/",(totalCurrentPerSprint),(nextTierTarget.multiplier));
+                const additionalReduction = $am("additionalReduction","-",(totalAiPerSprint),(targetTotalAi));
+                hoursToNextTier = $am("hoursToNextTier","max",(0),($am("hoursToNextTier","/",($am("hoursToNextTier","round",($am("hoursToNextTier","*",(additionalReduction),(10))))),(10))));
             }
 
             this.result = {
@@ -18947,7 +18952,7 @@ Based on this analysis, provide:
 
 ;
 /* ===== js/components/forge/data-slo.js ===== */
-window.AmrScenarioModels.register("dataslo", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("dataslo", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('dataSloComponent', () => ({
         datasets: [
             {
@@ -18973,7 +18978,7 @@ window.AmrScenarioModels.register("dataslo", ({window,document,Alpine,setTimeout
         chartInstance: null,
 
         addDataset() {
-            if (this.datasets.length >= 5) return;
+            if ($am("addDataset",">=",(this.datasets.length),(5))) return;
             this.datasets.push({
                 id: Date.now(), name: 'New Dataset',
                 targetFreshness: 10, targetCompleteness: 99.0, targetAccuracy: 99.5, targetAvailability: 99.9,
@@ -18982,8 +18987,8 @@ window.AmrScenarioModels.register("dataslo", ({window,document,Alpine,setTimeout
         },
 
         removeDataset(id) {
-            if (this.datasets.length <= 1) return;
-            this.datasets = this.datasets.filter(d => d.id !== id);
+            if ($am("removeDataset","<=",(this.datasets.length),(1))) return;
+            this.datasets = this.datasets.filter(d => $am("datasets","!==",(d.id),(id)));
         },
 
         calculate() {
@@ -19008,27 +19013,27 @@ window.AmrScenarioModels.register("dataslo", ({window,document,Alpine,setTimeout
                     let compliant, errorBudget, consumed, budgetRemainingPct, burnRate, timeToBreachDays;
 
                     if (isLowerBetter) {
-                        compliant = a <= t;
+                        compliant = $am("compliant","<=",(a),(t));
                         errorBudget = t;
-                        consumed = Math.max(0, a - t);
-                        budgetRemainingPct = errorBudget > 0 ? Math.max(0, ((errorBudget - consumed) / errorBudget) * 100) : (compliant ? 100 : 0);
+                        consumed = $am("consumed","max",(0),($am("consumed","-",(a),(t))));
+                        budgetRemainingPct = $am("budgetRemainingPct",">",(errorBudget),(0)) ? $am("budgetRemainingPct","max",(0),($am("budgetRemainingPct","*",($am("budgetRemainingPct","/",($am("budgetRemainingPct","-",(errorBudget),(consumed))),(errorBudget))),(100)))) : (compliant ? 100 : 0);
                     } else {
-                        compliant = a >= t;
-                        errorBudget = 100 - t;
-                        consumed = Math.max(0, t - a);
-                        budgetRemainingPct = errorBudget > 0 ? Math.max(0, ((errorBudget - consumed) / errorBudget) * 100) : (compliant ? 100 : 0);
+                        compliant = $am("compliant",">=",(a),(t));
+                        errorBudget = $am("errorBudget","-",(100),(t));
+                        consumed = $am("consumed","max",(0),($am("consumed","-",(t),(a))));
+                        budgetRemainingPct = $am("budgetRemainingPct",">",(errorBudget),(0)) ? $am("budgetRemainingPct","max",(0),($am("budgetRemainingPct","*",($am("budgetRemainingPct","/",($am("budgetRemainingPct","-",(errorBudget),(consumed))),(errorBudget))),(100)))) : (compliant ? 100 : 0);
                     }
 
                     // Burn rate: consumed budget per day elapsed
-                    burnRate = elapsed > 0 ? Math.round((consumed / elapsed) * 10000) / 10000 : 0;
-                    const budgetRemaining = errorBudget - consumed;
-                    timeToBreachDays = burnRate > 0 ? Math.round((budgetRemaining / burnRate) * 10) / 10 : Infinity;
+                    burnRate = $am("burnRate",">",(elapsed),(0)) ? $am("burnRate","/",($am("burnRate","round",($am("burnRate","*",($am("burnRate","/",(consumed),(elapsed))),(10000))))),(10000)) : 0;
+                    const budgetRemaining = $am("budgetRemaining","-",(errorBudget),(consumed));
+                    timeToBreachDays = $am("timeToBreachDays",">",(burnRate),(0)) ? $am("timeToBreachDays","/",($am("timeToBreachDays","round",($am("timeToBreachDays","*",($am("timeToBreachDays","/",(budgetRemaining),(burnRate))),(10))))),(10)) : Infinity;
 
                     return {
                         target: t, actual: a, compliant,
-                        errorBudget: Math.round(errorBudget * 1000) / 1000,
-                        consumed: Math.round(consumed * 1000) / 1000,
-                        budgetRemainingPct: Math.round(budgetRemainingPct * 10) / 10,
+                        errorBudget: $am("errorBudget","/",($am("errorBudget","round",($am("errorBudget","*",(errorBudget),(1000))))),(1000)),
+                        consumed: $am("consumed","/",($am("consumed","round",($am("consumed","*",(consumed),(1000))))),(1000)),
+                        budgetRemainingPct: $am("budgetRemainingPct","/",($am("budgetRemainingPct","round",($am("budgetRemainingPct","*",(budgetRemainingPct),(10))))),(10)),
                         burnRate, timeToBreachDays
                     };
                 };
@@ -19043,18 +19048,18 @@ window.AmrScenarioModels.register("dataslo", ({window,document,Alpine,setTimeout
                 availability.unit = '%';
 
                 const slos = { freshness, completeness, accuracy, availability };
-                const slosMet = Object.values(slos).filter(s => s.compliant).length;
-                const overallCompliant = slosMet === 4;
-                const minBudget = Math.min(...Object.values(slos).map(s => s.budgetRemainingPct));
-                const minTimeToBreak = Math.min(...Object.values(slos).map(s => s.timeToBreachDays));
+                const slosMet = $am("slosMet","count",(Object.values(slos).filter(s => s.compliant).length));
+                const overallCompliant = $am("overallCompliant","===",(slosMet),(4));
+                const minBudget = $am("minBudget","reading",(Math.min(...Object.values(slos).map(s => s.budgetRemainingPct))));
+                const minTimeToBreak = $am("minTimeToBreak","reading",(Math.min(...Object.values(slos).map(s => s.timeToBreachDays))));
 
                 // Breach risk assessment
                 let breachRisk, riskColor;
                 if (!overallCompliant) {
                     breachRisk = 'BREACHED'; riskColor = 'text-red-500';
-                } else if (minBudget < 20 || minTimeToBreak < budgetWindow - elapsed) {
+                } else if ($am("datasetResults","<",(minBudget),(20)) || $am("datasetResults","<",(minTimeToBreak),($am("datasetResults","-",(budgetWindow),(elapsed))))) {
                     breachRisk = 'HIGH'; riskColor = 'text-orange-400';
-                } else if (minBudget < 50) {
+                } else if ($am("datasetResults","<",(minBudget),(50))) {
                     breachRisk = 'MEDIUM'; riskColor = 'text-yellow-400';
                 } else {
                     breachRisk = 'LOW'; riskColor = 'text-green-400';
@@ -19067,16 +19072,16 @@ window.AmrScenarioModels.register("dataslo", ({window,document,Alpine,setTimeout
                 };
             });
 
-            const totalSlosMet = datasetResults.reduce((a, d) => a + d.slosMet, 0);
-            const totalSlos = datasetResults.length * 4;
-            const overallHealth = Math.round((totalSlosMet / totalSlos) * 100);
+            const totalSlosMet = datasetResults.reduce((a, d) => $am("totalSlosMet","+",(a),(d.slosMet)), 0);
+            const totalSlos = $am("totalSlos","*",(datasetResults.length),(4));
+            const overallHealth = $am("overallHealth","round",($am("overallHealth","*",($am("overallHealth","/",(totalSlosMet),(totalSlos))),(100))));
 
             const breachedDatasets = datasetResults.filter(d => !d.overallCompliant);
             const atRiskDatasets = datasetResults.filter(d => d.overallCompliant && d.breachRisk === 'HIGH');
 
             let healthLabel, healthColor;
-            if (overallHealth === 100) { healthLabel = 'ALL SLOs MET'; healthColor = 'text-green-400'; }
-            else if (overallHealth >= 75) { healthLabel = 'PARTIAL COMPLIANCE'; healthColor = 'text-yellow-400'; }
+            if ($am("overallHealth","===",(overallHealth),(100))) { healthLabel = 'ALL SLOs MET'; healthColor = 'text-green-400'; }
+            else if ($am("overallHealth",">=",(overallHealth),(75))) { healthLabel = 'PARTIAL COMPLIANCE'; healthColor = 'text-yellow-400'; }
             else { healthLabel = 'CRITICAL BREACHES'; healthColor = 'text-red-500'; }
 
             this.result = {
@@ -19140,7 +19145,7 @@ window.AmrScenarioModels.register("dataslo", ({window,document,Alpine,setTimeout
             const r = this.result;
             const dsData = r.datasetResults.map(d => {
                 const sloLines = Object.entries(d.slos).map(([key, s]) =>
-                    `  ${key}: target=${s.target}${s.unit} actual=${s.actual}${s.unit} ${s.compliant ? 'PASS' : 'FAIL'} | budget_remaining=${s.budgetRemainingPct}% | burn_rate=${s.burnRate}/${key === 'freshness' ? 'min' : '%'}/day | time_to_breach=${s.timeToBreachDays === Infinity ? 'Safe' : s.timeToBreachDays + ' days'}`
+                    `  ${key}: target=${s.target}${s.unit} actual=${s.actual}${s.unit} ${s.compliant ? 'PASS' : 'FAIL'} | budget_remaining=${s.budgetRemainingPct}% | burn_rate=${s.burnRate}/${key === 'freshness' ? 'min' : '%'}/day | time_to_breach=${$am("sloLines","===",(s.timeToBreachDays),(Infinity)) ? 'Safe' : s.timeToBreachDays + ' days'}`
                 ).join('\n');
                 return `${d.name} [${d.breachRisk}] (${d.slosMet}/4 SLOs met):\n${sloLines}`;
             }).join('\n\n');
@@ -19153,13 +19158,13 @@ Summary:
 - Overall Health: ${r.overallHealth}% (${r.totalSlosMet}/${r.totalSlos} SLOs met)
 - Status: ${r.healthLabel}
 - Error Budget Window: ${r.errorBudgetWindow} days (${r.daysElapsed} elapsed)
-- Breached Datasets: ${r.breachedDatasets.length > 0 ? r.breachedDatasets.map(d => d.name).join(', ') : 'None'}
-- At-Risk Datasets: ${r.atRiskDatasets.length > 0 ? r.atRiskDatasets.map(d => d.name).join(', ') : 'None'}
+- Breached Datasets: ${$am("generatePrompt",">",(r.breachedDatasets.length),(0)) ? r.breachedDatasets.map(d => d.name).join(', ') : 'None'}
+- At-Risk Datasets: ${$am("generatePrompt",">",(r.atRiskDatasets.length),(0)) ? r.atRiskDatasets.map(d => d.name).join(', ') : 'None'}
 
 Burn Rate Projections:
 ${r.datasetResults.map(d => {
-    const critical = Object.entries(d.slos).filter(([, s]) => s.timeToBreachDays !== Infinity && s.timeToBreachDays < r.errorBudgetWindow);
-    return critical.length > 0 ? `- ${d.name}: ${critical.map(([k, s]) => `${k} breaches in ${s.timeToBreachDays} days at current burn rate of ${s.burnRate}/day`).join('; ')}` : `- ${d.name}: No projected breaches within window`;
+    const critical = Object.entries(d.slos).filter(([, s]) => $am("critical","!==",(s.timeToBreachDays),(Infinity)) && $am("critical","<",(s.timeToBreachDays),(r.errorBudgetWindow)));
+    return $am("generatePrompt",">",(critical.length),(0)) ? `- ${d.name}: ${critical.map(([k, s]) => `${k} breaches in ${s.timeToBreachDays} days at current burn rate of ${s.burnRate}/day`).join('; ')}` : `- ${d.name}: No projected breaches within window`;
 }).join('\n')}
 
 Based on this SLO analysis, provide:
@@ -19174,7 +19179,7 @@ Based on this SLO analysis, provide:
 
 ;
 /* ===== js/components/forge/guardrails-builder.js ===== */
-window.AmrScenarioModels.register("guardrails", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("guardrails", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('guardrailsBuilderComponent', () => ({
         gates: [
             { id: 1, name: 'Security Review', currentWaitDays: 5, frequency: 'per-release', whatItChecks: 'Vulnerability scanning, dependency audit, OWASP compliance', teamSize: 8, teamHourly: 95 },
@@ -19188,12 +19193,12 @@ window.AmrScenarioModels.register("guardrails", ({window,document,Alpine,setTime
         chartInstance: null,
 
         addGate() {
-            if (this.gates.length >= 8) return;
+            if ($am("addGate",">=",(this.gates.length),(8))) return;
             this.gates.push({ id: Date.now(), name: 'New Gate', currentWaitDays: 3, frequency: 'per-release', whatItChecks: '', teamSize: 5, teamHourly: 85 });
         },
         removeGate(id) {
-            if (this.gates.length <= 1) return;
-            this.gates = this.gates.filter(g => g.id !== id);
+            if ($am("removeGate","<=",(this.gates.length),(1))) return;
+            this.gates = this.gates.filter(g => $am("gates","!==",(g.id),(id)));
         },
 
         calculate() {
@@ -19234,19 +19239,19 @@ window.AmrScenarioModels.register("guardrails", ({window,document,Alpine,setTime
                 const teamHourly = parseFloat(g.teamHourly) || 85;
 
                 // annual_wait = days x freq_per_year
-                const annualWait = waitDays * freqPerYear;
+                const annualWait = $am("annualWait","*",(waitDays),(freqPerYear));
 
                 // automation suggestion
                 const automation = this._suggestAutomation(g);
-                const reducedWait = Math.round(waitDays * (1 - automation.reduction) * 10) / 10;
-                const annualSavedDays = Math.round((waitDays - reducedWait) * freqPerYear * 10) / 10;
+                const reducedWait = $am("reducedWait","/",($am("reducedWait","round",($am("reducedWait","*",($am("reducedWait","*",(waitDays),($am("reducedWait","-",(1),(automation.reduction))))),(10))))),(10));
+                const annualSavedDays = $am("annualSavedDays","/",($am("annualSavedDays","round",($am("annualSavedDays","*",($am("annualSavedDays","*",($am("annualSavedDays","-",(waitDays),(reducedWait))),(freqPerYear))),(10))))),(10));
 
                 // cost_of_waiting = wait_days x 8hrs x team_hourly x team_size
-                const costOfWaiting = annualWait * 8 * teamHourly * teamSize;
-                const savings = annualSavedDays * 8 * teamHourly * teamSize;
+                const costOfWaiting = $am("costOfWaiting","*",($am("costOfWaiting","*",($am("costOfWaiting","*",(annualWait),(8))),(teamHourly))),(teamSize));
+                const savings = $am("savings","*",($am("savings","*",($am("savings","*",(annualSavedDays),(8))),(teamHourly))),(teamSize));
 
                 // velocity_recovery = saved / current
-                const velocityRecovery = annualWait > 0 ? Math.round((annualSavedDays / annualWait) * 100) : 0;
+                const velocityRecovery = $am("velocityRecovery",">",(annualWait),(0)) ? $am("velocityRecovery","round",($am("velocityRecovery","*",($am("velocityRecovery","/",(annualSavedDays),(annualWait))),(100)))) : 0;
 
                 // ROI for sorting
                 const roi = savings;
@@ -19254,23 +19259,23 @@ window.AmrScenarioModels.register("guardrails", ({window,document,Alpine,setTime
                 return {
                     name: g.name, currentWaitDays: waitDays, frequency: g.frequency,
                     freqPerYear, annualWait, automation, reducedWait,
-                    annualSavedDays, costOfWaiting: Math.round(costOfWaiting),
-                    savings: Math.round(savings), velocityRecovery, roi, teamSize, teamHourly
+                    annualSavedDays, costOfWaiting: $am("costOfWaiting","round",(costOfWaiting)),
+                    savings: $am("savings","round",(savings)), velocityRecovery, roi, teamSize, teamHourly
                 };
             });
 
-            const totalCurrentWait = gateResults.reduce((a, g) => a + g.annualWait, 0);
-            const totalSaved = gateResults.reduce((a, g) => a + g.annualSavedDays, 0);
-            const totalCostOfWaiting = gateResults.reduce((a, g) => a + g.costOfWaiting, 0);
-            const totalSavings = gateResults.reduce((a, g) => a + g.savings, 0);
-            const overallReduction = totalCurrentWait > 0 ? Math.round((totalSaved / totalCurrentWait) * 100) : 0;
+            const totalCurrentWait = gateResults.reduce((a, g) => $am("totalCurrentWait","+",(a),(g.annualWait)), 0);
+            const totalSaved = gateResults.reduce((a, g) => $am("totalSaved","+",(a),(g.annualSavedDays)), 0);
+            const totalCostOfWaiting = gateResults.reduce((a, g) => $am("totalCostOfWaiting","+",(a),(g.costOfWaiting)), 0);
+            const totalSavings = gateResults.reduce((a, g) => $am("totalSavings","+",(a),(g.savings)), 0);
+            const overallReduction = $am("overallReduction",">",(totalCurrentWait),(0)) ? $am("overallReduction","round",($am("overallReduction","*",($am("overallReduction","/",(totalSaved),(totalCurrentWait))),(100)))) : 0;
 
             // Phased roadmap sorted by ROI (quick wins first)
-            const sortedByROI = [...gateResults].sort((a, b) => b.roi - a.roi);
+            const sortedByROI = [...gateResults].sort((a, b) => $am("sortedByROI","-",(b.roi),(a.roi)));
             const roadmap = sortedByROI.map((g, i) => {
                 let phase, weeks;
-                if (i === 0) { phase = 'Phase 1: Quick Win'; weeks = '1-4'; }
-                else if (i <= 2) { phase = 'Phase 2: Core Automation'; weeks = '5-12'; }
+                if ($am("roadmap","===",(i),(0))) { phase = 'Phase 1: Quick Win'; weeks = '1-4'; }
+                else if ($am("roadmap","<=",(i),(2))) { phase = 'Phase 2: Core Automation'; weeks = '5-12'; }
                 else { phase = 'Phase 3: Full Pipeline'; weeks = '13-20'; }
                 return { ...g, phase, weeks };
             });
@@ -19281,7 +19286,7 @@ window.AmrScenarioModels.register("guardrails", ({window,document,Alpine,setTime
                     const labels = gateResults.map(g => g.name);
                     const datasets = [
                         { label: 'Current Wait (days/yr)', data: gateResults.map(g => g.annualWait), backgroundColor: 'rgba(239,68,68,0.7)' },
-                        { label: 'After Automation (days/yr)', data: gateResults.map(g => g.annualWait - g.annualSavedDays), backgroundColor: 'rgba(34,197,94,0.7)' }
+                        { label: 'After Automation (days/yr)', data: gateResults.map(g => $am("data","-",(g.annualWait),(g.annualSavedDays))), backgroundColor: 'rgba(34,197,94,0.7)' }
                     ];
                     this.chartInstance = window.ChartHelpers.renderBarChart(
                         'guardrailsChart', labels, datasets, this.chartInstance,
@@ -19291,8 +19296,8 @@ window.AmrScenarioModels.register("guardrails", ({window,document,Alpine,setTime
             });
 
             this.result = {
-                gateResults, totalCurrentWait: Math.round(totalCurrentWait),
-                totalSaved: Math.round(totalSaved), totalAfter: Math.round(totalCurrentWait - totalSaved),
+                gateResults, totalCurrentWait: $am("totalCurrentWait","round",(totalCurrentWait)),
+                totalSaved: $am("totalSaved","round",(totalSaved)), totalAfter: $am("totalAfter","round",($am("totalAfter","-",(totalCurrentWait),(totalSaved)))),
                 overallReduction, totalCostOfWaiting, totalSavings, roadmap
             };
 
@@ -19316,7 +19321,7 @@ window.AmrScenarioModels.register("guardrails", ({window,document,Alpine,setTime
             const roadmapText = r.roadmap.map(g => `${g.phase} (Wk ${g.weeks}): "${g.name}" via ${g.automation.type} [ROI: ${this.formatCurrency(g.savings)}/yr]`).join('\n');
 
             const history = window.StorageHelpers ? window.StorageHelpers.load('guardrailsBuilder') : [];
-            const trend = history.length > 1 ? `Previous wait: ${history[history.length - 2].totalCurrentWait}d -> Now: ${r.totalCurrentWait}d` : 'First assessment';
+            const trend = $am("trend",">",(history.length),(1)) ? `Previous wait: ${history[$am("trend","-",(history.length),(2))].totalCurrentWait}d -> Now: ${r.totalCurrentWait}d` : 'First assessment';
 
             return `Guardrails Automation Analysis with ROI:
 
@@ -19344,7 +19349,7 @@ Generate a phased automation plan with:
 
 ;
 /* ===== js/components/forge/data-mesh-builder.js ===== */
-window.AmrScenarioModels.register("datamesh", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("datamesh", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('dataMeshBuilderComponent', () => ({
         domains: [
             { id: 1, name: 'Customer', dataProducts: 'Customer 360, KYC Profile, Segmentation', consumers: 'Lending, Marketing, Risk', sloTarget: 99.5, teamSize: 5, complexity: 7 },
@@ -19358,19 +19363,19 @@ window.AmrScenarioModels.register("datamesh", ({window,document,Alpine,setTimeou
         chartInstance: null,
 
         addDomain() {
-            if (this.domains.length >= 8) return;
+            if ($am("addDomain",">=",(this.domains.length),(8))) return;
             this.domains.push({ id: Date.now(), name: 'New Domain', dataProducts: '', consumers: '', sloTarget: 99.0, teamSize: 3, complexity: 5 });
         },
         removeDomain(id) {
-            if (this.domains.length <= 2) return;
-            this.domains = this.domains.filter(d => d.id !== id);
+            if ($am("removeDomain","<=",(this.domains.length),(2))) return;
+            this.domains = this.domains.filter(d => $am("domains","!==",(d.id),(id)));
             this.dependencies = this.dependencies.filter(dep =>
-                this.domains.some(d => d.name === dep.from) && this.domains.some(d => d.name === dep.to)
+                this.domains.some(d => $am("dependencies","===",(d.name),(dep.from))) && this.domains.some(d => $am("dependencies","===",(d.name),(dep.to)))
             );
         },
         addDependency(from, to) {
-            if (!from || !to || from === to) return;
-            if (!this.dependencies.some(d => d.from === from && d.to === to)) {
+            if (!from || !to || $am("addDependency","===",(from),(to))) return;
+            if (!this.dependencies.some(d => $am("addDependency","===",(d.from),(from)) && $am("addDependency","===",(d.to),(to)))) {
                 this.dependencies.push({ from, to });
             }
         },
@@ -19381,7 +19386,7 @@ window.AmrScenarioModels.register("datamesh", ({window,document,Alpine,setTimeou
             this.domains.forEach(domain => {
                 const consumers = (domain.consumers || '').split(',').map(c => c.trim().toLowerCase());
                 this.domains.forEach(other => {
-                    if (domain.id === other.id) return;
+                    if ($am("autoDetectDependencies","===",(domain.id),(other.id))) return;
                     if (consumers.some(c => other.name.toLowerCase().includes(c) || c.includes(other.name.toLowerCase()))) {
                         this.addDependency(other.name, domain.name);
                     }
@@ -19412,7 +19417,7 @@ window.AmrScenarioModels.register("datamesh", ({window,document,Alpine,setTimeou
                     if (!visited.has(nb)) { dfs(nb); }
                     else if (recStack.has(nb)) {
                         const cycleStart = path.indexOf(nb);
-                        const cycle = path.slice(cycleStart).join(' -> ') + ' -> ' + nb;
+                        const cycle = $am("cycle","+",(path.slice(cycleStart).join(' -> ') + ' -> '),(nb));
                         cycles.push(cycle);
                     }
                 }
@@ -19424,8 +19429,8 @@ window.AmrScenarioModels.register("datamesh", ({window,document,Alpine,setTimeou
 
         runMath() {
             const names = this.domains.map(d => d.name);
-            const n = names.length;
-            const maxPossible = (n - 1) * 2;
+            const n = $am("runMath","count",(names.length));
+            const maxPossible = $am("maxPossible","*",($am("maxPossible","-",(n),(1))),(2));
 
             // Build adjacency matrix
             const matrix = {};
@@ -19434,27 +19439,27 @@ window.AmrScenarioModels.register("datamesh", ({window,document,Alpine,setTimeou
 
             // Per-domain metrics
             const domainMetrics = this.domains.map(d => {
-                const inbound = this.dependencies.filter(dep => dep.to === d.name).length;
-                const outbound = this.dependencies.filter(dep => dep.from === d.name).length;
-                const totalDeps = inbound + outbound;
-                const products = (d.dataProducts || '').split(',').filter(p => p.trim()).length;
-                const consumers = (d.consumers || '').split(',').filter(c => c.trim()).length;
+                const inbound = $am("inbound","count",(this.dependencies.filter(dep => $am("inbound","===",(dep.to),(d.name))).length));
+                const outbound = $am("outbound","count",(this.dependencies.filter(dep => $am("outbound","===",(dep.from),(d.name))).length));
+                const totalDeps = $am("totalDeps","+",(inbound),(outbound));
+                const products = $am("products","count",((d.dataProducts || '').split(',').filter(p => p.trim()).length));
+                const consumers = $am("consumers","count",((d.consumers || '').split(',').filter(c => c.trim()).length));
                 const complexity = parseInt(d.complexity) || 5;
                 const teamSize = parseInt(d.teamSize) || 1;
 
                 // coupling_score = dependencies / max_possible
-                const couplingScore = maxPossible > 0 ? Math.round((totalDeps / maxPossible) * 100) : 0;
+                const couplingScore = $am("couplingScore",">",(maxPossible),(0)) ? $am("couplingScore","round",($am("couplingScore","*",($am("couplingScore","/",(totalDeps),(maxPossible))),(100)))) : 0;
 
                 // domain_autonomy = 1 - coupling
-                const autonomy = Math.max(0, 100 - couplingScore);
+                const autonomy = $am("autonomy","max",(0),($am("autonomy","-",(100),(couplingScore))));
 
                 // team_sizing: recommended = ceil(sqrt(complexity) * products)
-                const recommendedSize = Math.max(2, Math.ceil(Math.sqrt(complexity) * Math.max(products, 1)));
-                const teamAdequate = teamSize >= recommendedSize;
+                const recommendedSize = $am("recommendedSize","max",(2),($am("recommendedSize","ceil",($am("recommendedSize","*",($am("recommendedSize","sqrt",(complexity))),($am("recommendedSize","max",(products),(1))))))));
+                const teamAdequate = $am("teamAdequate",">=",(teamSize),(recommendedSize));
 
                 let couplingRisk = 'LOW', couplingColor = 'text-green-400';
-                if (couplingScore > 60) { couplingRisk = 'HIGH'; couplingColor = 'text-red-500'; }
-                else if (couplingScore > 30) { couplingRisk = 'MEDIUM'; couplingColor = 'text-yellow-400'; }
+                if ($am("domainMetrics",">",(couplingScore),(60))) { couplingRisk = 'HIGH'; couplingColor = 'text-red-500'; }
+                else if ($am("domainMetrics",">",(couplingScore),(30))) { couplingRisk = 'MEDIUM'; couplingColor = 'text-yellow-400'; }
 
                 return {
                     name: d.name, dataProducts: d.dataProducts, consumerList: d.consumers,
@@ -19469,14 +19474,14 @@ window.AmrScenarioModels.register("datamesh", ({window,document,Alpine,setTimeou
             const circularDeps = this._detectCycles(names, this.dependencies);
 
             // Overall mesh health
-            const avgCoupling = domainMetrics.length > 0 ? Math.round(domainMetrics.reduce((a, d) => a + d.couplingScore, 0) / domainMetrics.length) : 0;
+            const avgCoupling = $am("avgCoupling",">",(domainMetrics.length),(0)) ? $am("avgCoupling","round",($am("avgCoupling","/",(domainMetrics.reduce((a, d) => $am("avgCoupling","+",(a),(d.couplingScore)), 0)),(domainMetrics.length)))) : 0;
             const understaffed = domainMetrics.filter(d => !d.teamAdequate);
             const highCoupling = domainMetrics.filter(d => d.couplingRisk === 'HIGH');
-            const avgAutonomy = Math.round(domainMetrics.reduce((s, d) => s + d.autonomy, 0) / Math.max(domainMetrics.length, 1));
+            const avgAutonomy = $am("avgAutonomy","round",($am("avgAutonomy","/",(domainMetrics.reduce((s, d) => $am("avgAutonomy","+",(s),(d.autonomy)), 0)),($am("avgAutonomy","max",(domainMetrics.length),(1))))));
 
             let meshHealth = 'HEALTHY', meshColor = 'text-green-400';
-            if (highCoupling.length > n / 2 || circularDeps.length > 2) { meshHealth = 'MONOLITH IN DISGUISE'; meshColor = 'text-red-500'; }
-            else if (highCoupling.length > 0 || understaffed.length > 0 || circularDeps.length > 0) { meshHealth = 'NEEDS ATTENTION'; meshColor = 'text-yellow-400'; }
+            if ($am("runMath",">",(highCoupling.length),($am("runMath","/",(n),(2)))) || $am("runMath",">",(circularDeps.length),(2))) { meshHealth = 'MONOLITH IN DISGUISE'; meshColor = 'text-red-500'; }
+            else if ($am("runMath",">",(highCoupling.length),(0)) || $am("runMath",">",(understaffed.length),(0)) || $am("runMath",">",(circularDeps.length),(0))) { meshHealth = 'NEEDS ATTENTION'; meshColor = 'text-yellow-400'; }
 
             // Radar chart: coupling per domain
             this.$nextTick(() => {
@@ -19498,7 +19503,7 @@ window.AmrScenarioModels.register("datamesh", ({window,document,Alpine,setTimeou
                 dependencies: [...this.dependencies], circularDeps,
                 avgCoupling, avgAutonomy, understaffedDomains: understaffed,
                 highCouplingDomains: highCoupling, meshHealth, meshColor,
-                totalDomains: n, totalDependencies: this.dependencies.length
+                totalDomains: n, totalDependencies: $am("totalDependencies","count",(this.dependencies.length))
             };
 
             if (window.StorageHelpers) window.StorageHelpers.save('dataMeshBuilder', this.result);
@@ -19512,18 +19517,18 @@ window.AmrScenarioModels.register("datamesh", ({window,document,Alpine,setTimeou
             ).join('\n');
 
             const history = window.StorageHelpers ? window.StorageHelpers.load('dataMeshBuilder') : [];
-            const trend = history.length > 1 ? `Previous avg coupling: ${history[history.length - 2].avgCoupling}% -> Now: ${r.avgCoupling}%` : 'First assessment';
+            const trend = $am("trend",">",(history.length),(1)) ? `Previous avg coupling: ${history[$am("trend","-",(history.length),(2))].avgCoupling}% -> Now: ${r.avgCoupling}%` : 'First assessment';
 
             return `Data Mesh Topology Analysis:
 
 Domains:
 ${domainData}
 
-Dependencies: ${r.dependencies.map(d => d.from + ' -> ' + d.to).join(', ')}
-Circular Dependencies: ${r.circularDeps.length > 0 ? r.circularDeps.join('; ') : 'None'}
+Dependencies: ${r.dependencies.map(d => $am("generatePrompt","+",(d.from + ' -> '),(d.to))).join(', ')}
+Circular Dependencies: ${$am("generatePrompt",">",(r.circularDeps.length),(0)) ? r.circularDeps.join('; ') : 'None'}
 
 Mesh Health: ${r.meshHealth} | Avg Coupling: ${r.avgCoupling}% | Avg Autonomy: ${r.avgAutonomy}%
-Understaffed: ${r.understaffedDomains.map(d => d.name + '(has ' + d.teamSize + ', need ' + d.recommendedSize + ')').join(', ') || 'None'}
+Understaffed: ${r.understaffedDomains.map(d => $am("generatePrompt","+",($am("generatePrompt","+",(d.name + '(has '),(d.teamSize)) + ', need '),(d.recommendedSize)) + ')').join(', ') || 'None'}
 High-Coupling: ${r.highCouplingDomains.map(d => d.name).join(', ') || 'None'}
 Trend: ${trend}
 
@@ -19541,7 +19546,7 @@ Provide:
 
 ;
 /* ===== js/components/forge/value-stream-mapper.js ===== */
-window.AmrScenarioModels.register("vsm", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("vsm", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('valueStreamMapperComponent', () => ({
         steps: [
             { id: 1, name: 'Feature Request', workTime: 2, waitTime: 24, handoffs: 1, automated: false },
@@ -19562,18 +19567,18 @@ window.AmrScenarioModels.register("vsm", ({window,document,Alpine,setTimeout,cle
         chartInstance: null,
 
         addStep() {
-            if (this.steps.length >= 15) return _toast('Maximum 15 steps.', 'warning');
+            if ($am("addStep",">=",(this.steps.length),(15))) return _toast('Maximum 15 steps.', 'warning');
             this.steps.push({ id: Date.now(), name: 'New Step', workTime: 1, waitTime: 0, handoffs: 0, automated: false });
         },
 
         removeStep(id) {
-            if (this.steps.length <= 2) return;
-            this.steps = this.steps.filter(s => s.id !== id);
+            if ($am("removeStep","<=",(this.steps.length),(2))) return;
+            this.steps = this.steps.filter(s => $am("steps","!==",(s.id),(id)));
         },
 
         moveStep(idx, direction) {
-            const newIdx = idx + direction;
-            if (newIdx < 0 || newIdx >= this.steps.length) return;
+            const newIdx = $am("newIdx","+",(idx),(direction));
+            if ($am("moveStep","<",(newIdx),(0)) || $am("moveStep",">=",(newIdx),(this.steps.length))) return;
             const temp = this.steps[idx];
             this.steps[idx] = this.steps[newIdx];
             this.steps[newIdx] = temp;
@@ -19588,47 +19593,47 @@ window.AmrScenarioModels.register("vsm", ({window,document,Alpine,setTimeout,cle
         },
 
         runMath() {
-            if (this.steps.length === 0) return;
+            if ($am("runMath","===",(this.steps.length),(0))) return;
             const handoffCost = parseFloat(this.avgHandoffCost) || 150;
             const target = parseFloat(this.targetEfficiency) || 40;
 
             const stepResults = this.steps.map((s, i) => {
                 const work = parseFloat(s.workTime) || 0;
                 const wait = parseFloat(s.waitTime) || 0;
-                const total = work + wait;
+                const total = $am("stepResults","+",(work),(wait));
                 const handoffs = parseInt(s.handoffs) || 0;
-                const stepEfficiency = total > 0 ? Math.round((work / total) * 100) : 100;
+                const stepEfficiency = $am("stepEfficiency",">",(total),(0)) ? $am("stepEfficiency","round",($am("stepEfficiency","*",($am("stepEfficiency","/",(work),(total))),(100)))) : 100;
                 return {
-                    order: i + 1, name: s.name,
+                    order: $am("order","+",(i),(1)), name: s.name,
                     workTime: work, waitTime: wait, totalTime: total,
                     handoffs, automated: s.automated, stepEfficiency
                 };
             });
 
             // Core metrics
-            const totalWorkTime = stepResults.reduce((a, s) => a + s.workTime, 0);
-            const totalWaitTime = stepResults.reduce((a, s) => a + s.waitTime, 0);
-            const leadTime = totalWorkTime + totalWaitTime;
-            const efficiency = leadTime > 0 ? Math.round((totalWorkTime / leadTime) * 1000) / 10 : 0;
+            const totalWorkTime = stepResults.reduce((a, s) => $am("totalWorkTime","+",(a),(s.workTime)), 0);
+            const totalWaitTime = stepResults.reduce((a, s) => $am("totalWaitTime","+",(a),(s.waitTime)), 0);
+            const leadTime = $am("leadTime","+",(totalWorkTime),(totalWaitTime));
+            const efficiency = $am("efficiency",">",(leadTime),(0)) ? $am("efficiency","/",($am("efficiency","round",($am("efficiency","*",($am("efficiency","/",(totalWorkTime),(leadTime))),(1000))))),(10)) : 0;
 
             // Bottleneck: max wait time
-            const bottleneck = [...stepResults].sort((a, b) => b.waitTime - a.waitTime)[0];
+            const bottleneck = [...stepResults].sort((a, b) => $am("bottleneck","-",(b.waitTime),(a.waitTime)))[0];
 
             // Handoff cost
-            const totalHandoffs = stepResults.reduce((a, s) => a + s.handoffs, 0);
-            const totalHandoffCost = totalHandoffs * handoffCost;
+            const totalHandoffs = stepResults.reduce((a, s) => $am("totalHandoffs","+",(a),(s.handoffs)), 0);
+            const totalHandoffCost = $am("totalHandoffCost","*",(totalHandoffs),(handoffCost));
 
             // Automation potential: manual steps * 0.6 reduction
             const manualSteps = stepResults.filter(s => !s.automated);
-            const manualWait = manualSteps.reduce((a, s) => a + s.waitTime, 0);
-            const automationPotential = Math.round(manualWait * 0.6);
+            const manualWait = manualSteps.reduce((a, s) => $am("manualWait","+",(a),(s.waitTime)), 0);
+            const automationPotential = $am("automationPotential","round",($am("automationPotential","*",(manualWait),(0.6))));
 
             // Lean classification
             let leanClass, leanColor, leanDesc;
-            if (efficiency < 15) {
+            if ($am("efficiency","<",(efficiency),(15))) {
                 leanClass = 'Resource Trap'; leanColor = 'text-red-500';
                 leanDesc = 'Process is dominated by wait states. More than 85% of lead time is waste. Urgent transformation needed.';
-            } else if (efficiency < 40) {
+            } else if ($am("efficiency","<",(efficiency),(40))) {
                 leanClass = 'Corporate Standard'; leanColor = 'text-yellow-400';
                 leanDesc = 'Typical corporate flow with significant waste. Reduction opportunities exist across wait times and handoffs.';
             } else {
@@ -19638,39 +19643,39 @@ window.AmrScenarioModels.register("vsm", ({window,document,Alpine,setTimeout,cle
 
             // Improvement priorities ranked by wait_time descending
             const improvements = [...stepResults]
-                .filter(s => s.waitTime > 0)
-                .sort((a, b) => b.waitTime - a.waitTime)
+                .filter(s => $am("improvements",">",(s.waitTime),(0)))
+                .sort((a, b) => $am("improvements","-",(b.waitTime),(a.waitTime)))
                 .map((s, rank) => ({
-                    rank: rank + 1, step: s.name,
+                    rank: $am("rank","+",(rank),(1)), step: s.name,
                     waitTime: s.waitTime, handoffs: s.handoffs,
-                    waitPct: Math.round((s.waitTime / totalWaitTime) * 100),
-                    suggestion: s.handoffs > 1
+                    waitPct: $am("waitPct","round",($am("waitPct","*",($am("waitPct","/",(s.waitTime),(totalWaitTime))),(100)))),
+                    suggestion: $am("suggestion",">",(s.handoffs),(1))
                         ? 'Reduce handoffs to eliminate approval queues'
                         : s.automated ? 'Tune automation or parallelize' : 'Automate or add SLA enforcement'
                 }));
 
             // Dollar savings at target efficiency
             const currentWaste = totalWaitTime;
-            const targetWait = leadTime * (1 - target / 100) - 0; // work stays the same
-            const targetLeadTime = totalWorkTime / (target / 100);
-            const hoursSaved = Math.max(0, leadTime - targetLeadTime);
-            const dollarSavedPerCycle = Math.round(hoursSaved * handoffCost);
+            const targetWait = $am("targetWait","-",($am("targetWait","*",(leadTime),($am("targetWait","-",(1),($am("targetWait","/",(target),(100))))))),(0)); // work stays the same
+            const targetLeadTime = $am("targetLeadTime","/",(totalWorkTime),($am("targetLeadTime","/",(target),(100))));
+            const hoursSaved = $am("hoursSaved","max",(0),($am("hoursSaved","-",(leadTime),(targetLeadTime))));
+            const dollarSavedPerCycle = $am("dollarSavedPerCycle","round",($am("dollarSavedPerCycle","*",(hoursSaved),(handoffCost))));
 
-            const leadTimeDays = Math.round((leadTime / 24) * 10) / 10;
-            const workTimeDays = Math.round((totalWorkTime / 24) * 10) / 10;
-            const waitTimeDays = Math.round((totalWaitTime / 24) * 10) / 10;
+            const leadTimeDays = $am("leadTimeDays","/",($am("leadTimeDays","round",($am("leadTimeDays","*",($am("leadTimeDays","/",(leadTime),(24))),(10))))),(10));
+            const workTimeDays = $am("workTimeDays","/",($am("workTimeDays","round",($am("workTimeDays","*",($am("workTimeDays","/",(totalWorkTime),(24))),(10))))),(10));
+            const waitTimeDays = $am("waitTimeDays","/",($am("waitTimeDays","round",($am("waitTimeDays","*",($am("waitTimeDays","/",(totalWaitTime),(24))),(10))))),(10));
 
             this.result = {
                 stepResults, totalWorkTime, totalWaitTime, leadTime,
                 leadTimeDays, workTimeDays, waitTimeDays,
                 efficiency, totalHandoffs, totalHandoffCost,
                 automationPotential,
-                automatedSteps: stepResults.filter(s => s.automated).length,
-                automationRate: Math.round((stepResults.filter(s => s.automated).length / stepResults.length) * 100),
+                automatedSteps: $am("automatedSteps","count",(stepResults.filter(s => s.automated).length)),
+                automationRate: $am("automationRate","round",($am("automationRate","*",($am("automationRate","/",($am("automationRate","count",(stepResults.filter(s => s.automated).length))),(stepResults.length))),(100)))),
                 bottleneck, leanClass, leanColor, leanDesc,
                 improvements: improvements.slice(0, 7),
-                targetEfficiency: target, hoursSaved: Math.round(hoursSaved),
-                dollarSavedPerCycle, totalSteps: stepResults.length
+                targetEfficiency: target, hoursSaved: $am("hoursSaved","round",(hoursSaved)),
+                dollarSavedPerCycle, totalSteps: $am("totalSteps","count",(stepResults.length))
             };
 
             this.renderChart();
@@ -19746,7 +19751,7 @@ ${impData}
 At target efficiency of ${r.targetEfficiency}%:
 - Hours saved per cycle: ${r.hoursSaved}h
 - Dollar saved per cycle: $${r.dollarSavedPerCycle.toLocaleString()}
-- Annual savings (26 cycles): $${(r.dollarSavedPerCycle * 26).toLocaleString()}
+- Annual savings (26 cycles): $${($am("generatePrompt","*",(r.dollarSavedPerCycle),(26))).toLocaleString()}
 
 ## YOUR MISSION
 1. **Future-State Map:** Redesign to cut lead time by 50%+ with specific actions per step.
@@ -19788,7 +19793,7 @@ TONE: Data-driven, lean-obsessed, Toyota Production System mindset.`;
 
 ;
 /* ===== js/components/forge/ias38-classifier.js ===== */
-window.AmrScenarioModels.register("ias38", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("ias38", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('ias38ClassifierComponent', () => ({
         items: [
             { id: 1, name: 'Customer Portal Redesign', type: 'New Feature', hours: 120 },
@@ -19805,13 +19810,13 @@ window.AmrScenarioModels.register("ias38", ({window,document,Alpine,setTimeout,c
         loading: false,
 
         addItem() {
-            if (this.items.length >= 15) return _toast('Maximum 15 items.', 'warning');
+            if ($am("addItem",">=",(this.items.length),(15))) return _toast('Maximum 15 items.', 'warning');
             this.items.push({ id: Date.now(), name: 'New Item', type: 'New Feature', hours: 0 });
         },
 
         removeItem(id) {
-            if (this.items.length <= 1) return;
-            this.items = this.items.filter(i => i.id !== id);
+            if ($am("removeItem","<=",(this.items.length),(1))) return;
+            this.items = this.items.filter(i => $am("items","!==",(i.id),(id)));
         },
 
         calculate() {
@@ -19826,7 +19831,7 @@ window.AmrScenarioModels.register("ias38", ({window,document,Alpine,setTimeout,c
             const type = item.type;
             const hours = parseFloat(item.hours) || 0;
             const rate = parseFloat(this.hourlyRate) || 0;
-            const cost = hours * rate;
+            const cost = $am("cost","*",(hours),(rate));
 
             // IAS 38 Decision Tree per item type
             let classification, capexPct, rationale, ambiguous, decisionPath;
@@ -19879,12 +19884,12 @@ window.AmrScenarioModels.register("ias38", ({window,document,Alpine,setTimeout,c
                     ambiguous = true;
             }
 
-            const capexAmount = Math.round(cost * (capexPct / 100));
-            const opexAmount = cost - capexAmount;
+            const capexAmount = $am("capexAmount","round",($am("capexAmount","*",(cost),($am("capexAmount","/",(capexPct),(100))))));
+            const opexAmount = $am("opexAmount","-",(cost),(capexAmount));
 
             return {
                 name: item.name, type, hours, cost, classification,
-                capexPct, opexPct: 100 - capexPct,
+                capexPct, opexPct: $am("opexPct","-",(100),(capexPct)),
                 capexAmount, opexAmount,
                 rationale, ambiguous, decisionPath
             };
@@ -19894,21 +19899,21 @@ window.AmrScenarioModels.register("ias38", ({window,document,Alpine,setTimeout,c
             const rate = parseFloat(this.hourlyRate) || 0;
             const classifiedItems = this.items.map(item => this._classifyItem(item));
 
-            const totalHours = classifiedItems.reduce((a, i) => a + i.hours, 0);
-            const totalCost = classifiedItems.reduce((a, i) => a + i.cost, 0);
-            const totalCapex = classifiedItems.reduce((a, i) => a + i.capexAmount, 0);
-            const totalOpex = classifiedItems.reduce((a, i) => a + i.opexAmount, 0);
-            const capitalizationRate = totalCost > 0 ? Math.round((totalCapex / totalCost) * 1000) / 10 : 0;
+            const totalHours = classifiedItems.reduce((a, i) => $am("totalHours","+",(a),(i.hours)), 0);
+            const totalCost = classifiedItems.reduce((a, i) => $am("totalCost","+",(a),(i.cost)), 0);
+            const totalCapex = classifiedItems.reduce((a, i) => $am("totalCapex","+",(a),(i.capexAmount)), 0);
+            const totalOpex = classifiedItems.reduce((a, i) => $am("totalOpex","+",(a),(i.opexAmount)), 0);
+            const capitalizationRate = $am("capitalizationRate",">",(totalCost),(0)) ? $am("capitalizationRate","/",($am("capitalizationRate","round",($am("capitalizationRate","*",($am("capitalizationRate","/",(totalCapex),(totalCost))),(1000))))),(10)) : 0;
 
             // Audit risk = grey zone items / total
             const greyZoneItems = classifiedItems.filter(i => i.ambiguous);
-            const auditRisk = classifiedItems.length > 0 ? Math.round((greyZoneItems.length / classifiedItems.length) * 100) : 0;
+            const auditRisk = $am("auditRisk",">",(classifiedItems.length),(0)) ? $am("auditRisk","round",($am("auditRisk","*",($am("auditRisk","/",(greyZoneItems.length),(classifiedItems.length))),(100)))) : 0;
 
             let riskLevel, riskColor, riskDescription;
-            if (auditRisk > 50) {
+            if ($am("auditRisk",">",(auditRisk),(50))) {
                 riskLevel = 'HIGH'; riskColor = 'text-red-500';
                 riskDescription = `${auditRisk}% of items are in grey zone. Auditors will scrutinize. Document each ambiguous item thoroughly.`;
-            } else if (auditRisk > 25) {
+            } else if ($am("auditRisk",">",(auditRisk),(25))) {
                 riskLevel = 'MODERATE'; riskColor = 'text-yellow-400';
                 riskDescription = `${auditRisk}% grey zone items. Typical for mixed sprints. Ensure enhancement splits are well-documented.`;
             } else {
@@ -19918,9 +19923,9 @@ window.AmrScenarioModels.register("ias38", ({window,document,Alpine,setTimeout,c
 
             // Quarterly projection (multiply by 6 sprints per quarter)
             const quarterlyProjection = {
-                totalCost: totalCost * 6,
-                capex: totalCapex * 6,
-                opex: totalOpex * 6,
+                totalCost: $am("totalCost","*",(totalCost),(6)),
+                capex: $am("capex","*",(totalCapex),(6)),
+                opex: $am("opex","*",(totalOpex),(6)),
                 capitalizationRate
             };
 
@@ -19939,8 +19944,8 @@ window.AmrScenarioModels.register("ias38", ({window,document,Alpine,setTimeout,c
                 classifiedItems, totalHours, totalCost, totalCapex, totalOpex,
                 capitalizationRate, greyZoneItems, auditRisk, riskLevel, riskColor, riskDescription,
                 byType, hourlyRate: rate, quarterlyProjection,
-                capexItemCount: classifiedItems.filter(i => i.capexPct > 0).length,
-                opexItemCount: classifiedItems.filter(i => i.capexPct === 0).length
+                capexItemCount: $am("capexItemCount","count",(classifiedItems.filter(i => $am("capexItemCount",">",(i.capexPct),(0))).length)),
+                opexItemCount: $am("opexItemCount","count",(classifiedItems.filter(i => $am("opexItemCount","===",(i.capexPct),(0))).length))
             };
 
             this.renderCharts();
@@ -20058,7 +20063,7 @@ TONE: Precise, audit-ready, with specific IAS 38 paragraph references. Think Big
 
 ;
 /* ===== js/components/forge/vendor-pyramid.js ===== */
-window.AmrScenarioModels.register("vendorpyramid", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("vendorpyramid", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('vendorPyramidComponent', () => ({
         vendors: [
             { id: 1, name: 'CloudScale Inc.', strategicAlign: 5, riskScore: 4, innovationScore: 5, contractType: 'Outcome', annualSpend: 2400000 },
@@ -20073,7 +20078,7 @@ window.AmrScenarioModels.register("vendorpyramid", ({window,document,Alpine,setT
         chartInstance: null,
 
         addVendor() {
-            if (this.vendors.length >= 8) return _toast('Maximum 8 vendors.', 'warning');
+            if ($am("addVendor",">=",(this.vendors.length),(8))) return _toast('Maximum 8 vendors.', 'warning');
             this.vendors.push({
                 id: Date.now(), name: 'New Vendor',
                 strategicAlign: 1, riskScore: 1, innovationScore: 1,
@@ -20082,8 +20087,8 @@ window.AmrScenarioModels.register("vendorpyramid", ({window,document,Alpine,setT
         },
 
         removeVendor(id) {
-            if (this.vendors.length <= 1) return;
-            this.vendors = this.vendors.filter(v => v.id !== id);
+            if ($am("removeVendor","<=",(this.vendors.length),(1))) return;
+            this.vendors = this.vendors.filter(v => $am("vendors","!==",(v.id),(id)));
         },
 
         calculate() {
@@ -20104,18 +20109,18 @@ window.AmrScenarioModels.register("vendorpyramid", ({window,document,Alpine,setT
             const contractScore = contract === 'Outcome' ? 5 : contract === 'Fixed' ? 3 : 1;
 
             // Composite scoring: align*2 + risk*1.5 + innovation*1.5 + contract_score
-            const compositeScore = (align * 2) + (risk * 1.5) + (innovation * 1.5) + contractScore;
+            const compositeScore = $am("compositeScore","+",($am("compositeScore","+",($am("compositeScore","+",($am("compositeScore","*",(align),(2))),($am("compositeScore","*",(risk),(1.5))))),($am("compositeScore","*",(innovation),(1.5))))),(contractScore));
             // Max possible: 5*2 + 5*1.5 + 5*1.5 + 5 = 10 + 7.5 + 7.5 + 5 = 30
 
             // Level classification
             let level, levelNum, levelColor, description;
-            if (compositeScore >= 22) {
+            if ($am("_scoreVendor",">=",(compositeScore),(22))) {
                 level = 'Co-Creator'; levelNum = 4; levelColor = 'text-purple-400';
                 description = 'Strategic partner with deep alignment, shared risk, co-innovation. Joint roadmap and outcome-based relationship.';
-            } else if (compositeScore >= 16) {
+            } else if ($am("_scoreVendor",">=",(compositeScore),(16))) {
                 level = 'Strategic'; levelNum = 3; levelColor = 'text-blue-400';
                 description = 'Strategically important with some partnership elements. Candidate for deeper collaboration.';
-            } else if (compositeScore >= 10) {
+            } else if ($am("_scoreVendor",">=",(compositeScore),(10))) {
                 level = 'Preferred'; levelNum = 2; levelColor = 'text-yellow-400';
                 description = 'Reliable vendor with acceptable alignment. Standard vendor management processes.';
             } else {
@@ -20125,15 +20130,15 @@ window.AmrScenarioModels.register("vendorpyramid", ({window,document,Alpine,setT
 
             // Contract transformation recommendation
             let contractRec;
-            if (levelNum === 4 && contract !== 'Outcome') {
+            if ($am("_scoreVendor","===",(levelNum),(4)) && contract !== 'Outcome') {
                 contractRec = `URGENT: Transform to Outcome-based. Current ${contract} model limits co-creation value. Propose gain-sharing structure within 30 days.`;
-            } else if (levelNum === 3 && contract === 'T&M') {
+            } else if ($am("_scoreVendor","===",(levelNum),(3)) && contract === 'T&M') {
                 contractRec = `Evolve to Fixed + Performance Bonus. Replace open-ended T&M with fixed scope plus outcome-linked bonuses.`;
-            } else if (levelNum === 3 && contract === 'Fixed') {
+            } else if ($am("_scoreVendor","===",(levelNum),(3)) && contract === 'Fixed') {
                 contractRec = `Add Outcome Layer. Keep fixed base but add performance tier. Test shared risk with a pilot engagement.`;
-            } else if (levelNum === 2 && contract === 'T&M') {
+            } else if ($am("_scoreVendor","===",(levelNum),(2)) && contract === 'T&M') {
                 contractRec = `Migrate to Fixed Price. T&M creates cost exposure. Move to fixed-price with clear SLAs.`;
-            } else if (levelNum <= 1) {
+            } else if ($am("_scoreVendor","<=",(levelNum),(1))) {
                 contractRec = `Competitive Bid. Commodity vendor should be on fixed-price via competitive bidding. Consider consolidation or replacement.`;
             } else {
                 contractRec = `Current contract model appropriate. Review annually for optimization opportunities.`;
@@ -20141,13 +20146,13 @@ window.AmrScenarioModels.register("vendorpyramid", ({window,document,Alpine,setT
 
             // Annual value at risk = annual spend * (1 - align/5) * 0.3
             const annualSpend = parseFloat(vendor.annualSpend) || 0;
-            const annualValueAtRisk = Math.round(annualSpend * (1 - align / 5) * 0.3);
+            const annualValueAtRisk = $am("annualValueAtRisk","round",($am("annualValueAtRisk","*",($am("annualValueAtRisk","*",(annualSpend),($am("annualValueAtRisk","-",(1),($am("annualValueAtRisk","/",(align),(5))))))),(0.3))));
 
             return {
                 name: vendor.name, strategicAlign: align,
                 riskScore: risk, innovationScore: innovation,
                 contractType: contract, contractScore,
-                annualSpend, compositeScore: Math.round(compositeScore * 10) / 10,
+                annualSpend, compositeScore: $am("compositeScore","/",($am("compositeScore","round",($am("compositeScore","*",(compositeScore),(10))))),(10)),
                 level, levelNum, levelColor, description,
                 contractRec, annualValueAtRisk
             };
@@ -20155,20 +20160,20 @@ window.AmrScenarioModels.register("vendorpyramid", ({window,document,Alpine,setT
 
         runMath() {
             const vendorResults = this.vendors.map(v => this._scoreVendor(v));
-            const totalSpend = vendorResults.reduce((a, v) => a + v.annualSpend, 0);
+            const totalSpend = vendorResults.reduce((a, v) => $am("totalSpend","+",(a),(v.annualSpend)), 0);
 
             // Portfolio health = weighted average of composite scores (weighted by spend)
-            const portfolioHealth = totalSpend > 0
-                ? Math.round(vendorResults.reduce((a, v) => a + v.compositeScore * v.annualSpend, 0) / totalSpend * 10) / 10
+            const portfolioHealth = $am("portfolioHealth",">",(totalSpend),(0))
+                ? $am("portfolioHealth","/",($am("portfolioHealth","round",($am("portfolioHealth","*",($am("portfolioHealth","/",(vendorResults.reduce((a, v) => $am("portfolioHealth","+",(a),($am("portfolioHealth","*",(v.compositeScore),(v.annualSpend)))), 0)),(totalSpend))),(10))))),(10))
                 : 0;
 
             // Concentration risk = max spend / total
-            const maxSpend = Math.max(...vendorResults.map(v => v.annualSpend));
-            const concentrationRisk = totalSpend > 0 ? Math.round((maxSpend / totalSpend) * 100) : 0;
-            const concentrationVendor = vendorResults.find(v => v.annualSpend === maxSpend);
+            const maxSpend = $am("maxSpend","reading",(Math.max(...vendorResults.map(v => v.annualSpend))));
+            const concentrationRisk = $am("concentrationRisk",">",(totalSpend),(0)) ? $am("concentrationRisk","round",($am("concentrationRisk","*",($am("concentrationRisk","/",(maxSpend),(totalSpend))),(100)))) : 0;
+            const concentrationVendor = vendorResults.find(v => $am("concentrationVendor","===",(v.annualSpend),(maxSpend)));
 
             // Total value at risk
-            const totalValueAtRisk = vendorResults.reduce((a, v) => a + v.annualValueAtRisk, 0);
+            const totalValueAtRisk = vendorResults.reduce((a, v) => $am("totalValueAtRisk","+",(a),(v.annualValueAtRisk)), 0);
 
             // Pyramid distribution
             const pyramid = {
@@ -20182,15 +20187,15 @@ window.AmrScenarioModels.register("vendorpyramid", ({window,document,Alpine,setT
                 pyramid[v.levelNum].spend += v.annualSpend;
             });
             Object.keys(pyramid).forEach(key => {
-                pyramid[key].spendPct = totalSpend > 0 ? Math.round((pyramid[key].spend / totalSpend) * 100) : 0;
+                pyramid[key].spendPct = $am("spendPct",">",(totalSpend),(0)) ? $am("spendPct","round",($am("spendPct","*",($am("spendPct","/",(pyramid[key].spend),(totalSpend))),(100)))) : 0;
             });
 
             // Health verdict
             let healthVerdict, healthColor, healthDesc;
-            if (portfolioHealth >= 18) {
+            if ($am("portfolioHealth",">=",(portfolioHealth),(18))) {
                 healthVerdict = 'STRATEGIC'; healthColor = 'text-green-400';
                 healthDesc = 'Strong vendor portfolio with high strategic value. Well-balanced partnerships.';
-            } else if (portfolioHealth >= 12) {
+            } else if ($am("portfolioHealth",">=",(portfolioHealth),(12))) {
                 healthVerdict = 'TRANSITIONAL'; healthColor = 'text-yellow-400';
                 healthDesc = 'Mixed portfolio. Opportunity to elevate key vendors and consolidate commodity tier.';
             } else {
@@ -20200,17 +20205,17 @@ window.AmrScenarioModels.register("vendorpyramid", ({window,document,Alpine,setT
 
             // Contract mismatches
             const mismatches = vendorResults.filter(v =>
-                (v.levelNum >= 3 && v.contractType === 'T&M') ||
-                (v.levelNum === 4 && v.contractType !== 'Outcome') ||
-                (v.levelNum === 1 && v.contractType !== 'Fixed')
+                ($am("mismatches",">=",(v.levelNum),(3)) && v.contractType === 'T&M') ||
+                ($am("mismatches","===",(v.levelNum),(4)) && v.contractType !== 'Outcome') ||
+                ($am("mismatches","===",(v.levelNum),(1)) && v.contractType !== 'Fixed')
             );
 
             this.result = {
-                vendorResults: vendorResults.sort((a, b) => b.compositeScore - a.compositeScore),
+                vendorResults: vendorResults.sort((a, b) => $am("vendorResults","-",(b.compositeScore),(a.compositeScore))),
                 totalSpend, portfolioHealth, concentrationRisk, concentrationVendor,
                 totalValueAtRisk, pyramid,
                 healthVerdict, healthColor, healthDesc,
-                mismatches, totalVendors: vendorResults.length
+                mismatches, totalVendors: $am("totalVendors","count",(vendorResults.length))
             };
 
             this.renderChart();
@@ -20261,7 +20266,7 @@ window.AmrScenarioModels.register("vendorpyramid", ({window,document,Alpine,setT
 
             const pyramidData = [4, 3, 2, 1].map(level => {
                 const p = r.pyramid[level];
-                return `${p.label}: ${p.vendors.length > 0 ? p.vendors.join(', ') : 'None'} | $${p.spend.toLocaleString()} (${p.spendPct}%, ideal: ${p.idealPct})`;
+                return `${p.label}: ${$am("pyramidData",">",(p.vendors.length),(0)) ? p.vendors.join(', ') : 'None'} | $${p.spend.toLocaleString()} (${p.spendPct}%, ideal: ${p.idealPct})`;
             }).join('\n');
 
             return `ACT AS: A Chief Procurement Officer and Vendor Strategy Consultant.
@@ -20316,7 +20321,7 @@ TONE: Strategic procurement, data-driven, focused on value creation not cost cut
 
 ;
 /* ===== js/components/forge/charter-builder.js ===== */
-window.AmrScenarioModels.register("charter", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("charter", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('charterBuilderComponent', () => ({
         charter: {
             pilotName: 'AI-Powered Customer Onboarding',
@@ -20346,12 +20351,12 @@ window.AmrScenarioModels.register("charter", ({window,document,Alpine,setTimeout
         chartInstance: null,
 
         addMetric() {
-            if (this.charter.successMetrics.length >= 6) return;
+            if ($am("addMetric",">=",(this.charter.successMetrics.length),(6))) return;
             this.charter.successMetrics.push({ id: Date.now(), metric: '', target: '' });
         },
         removeMetric(id) {
-            if (this.charter.successMetrics.length <= 1) return;
-            this.charter.successMetrics = this.charter.successMetrics.filter(m => m.id !== id);
+            if ($am("removeMetric","<=",(this.charter.successMetrics.length),(1))) return;
+            this.charter.successMetrics = this.charter.successMetrics.filter(m => $am("successMetrics","!==",(m.id),(id)));
         },
         addRole() {
             if (!this.selectedRole || this.charter.teamComposition.includes(this.selectedRole)) return;
@@ -20359,7 +20364,7 @@ window.AmrScenarioModels.register("charter", ({window,document,Alpine,setTimeout
             this.selectedRole = '';
         },
         removeRole(role) {
-            this.charter.teamComposition = this.charter.teamComposition.filter(r => r !== role);
+            this.charter.teamComposition = this.charter.teamComposition.filter(r => $am("teamComposition","!==",(r),(role)));
         },
 
         calculate() {
@@ -20379,54 +20384,54 @@ window.AmrScenarioModels.register("charter", ({window,document,Alpine,setTimeout
             // --- Weighted completeness ---
             const weights = { problem: 0.20, metrics: 0.20, team: 0.15, timeline: 0.10, budget: 0.10, governance: 0.10, scaling: 0.10, kill: 0.05 };
             const scores = {
-                problem: c.problemStatement.trim().length > 20 ? 1 : 0,
-                metrics: (c.successMetrics.length >= 2 && c.successMetrics.every(m => m.metric && m.target)) ? 1 : c.successMetrics.filter(m => m.metric && m.target).length / Math.max(c.successMetrics.length, 1),
-                team: Math.min(team.length / 4, 1),
-                timeline: timeline > 0 ? 1 : 0,
-                budget: budget > 0 ? 1 : 0,
+                problem: $am("problem",">",(c.problemStatement.trim().length),(20)) ? 1 : 0,
+                metrics: ($am("scores",">=",(c.successMetrics.length),(2)) && c.successMetrics.every(m => m.metric && m.target)) ? 1 : $am("scores","/",($am("scores","count",(c.successMetrics.filter(m => m.metric && m.target).length))),($am("scores","max",(c.successMetrics.length),(1)))),
+                team: $am("team","min",($am("team","/",(team.length),(4))),(1)),
+                timeline: $am("timeline",">",(timeline),(0)) ? 1 : 0,
+                budget: $am("budget",">",(budget),(0)) ? 1 : 0,
                 governance: c.governanceModel ? 1 : 0,
-                scaling: c.scalingCriteria.trim().length > 10 ? 1 : 0,
-                kill: c.killCriteria.trim().length > 10 ? 1 : 0
+                scaling: $am("scaling",">",(c.scalingCriteria.trim().length),(10)) ? 1 : 0,
+                kill: $am("kill",">",(c.killCriteria.trim().length),(10)) ? 1 : 0
             };
-            const completeness = Math.round(Object.keys(weights).reduce((s, k) => s + scores[k] * weights[k], 0) * 100);
+            const completeness = $am("completeness","round",($am("completeness","*",(Object.keys(weights).reduce((s, k) => $am("completeness","+",(s),($am("completeness","*",(scores[k]),(weights[k])))), 0)),(100))));
 
             // --- Team adequacy (0-1) ---
             const essentialRoles = ['Product Owner', 'Tech Lead', 'Executive Sponsor'];
             const missingEssential = essentialRoles.filter(r => !team.includes(r));
             const hasDesign = team.some(r => r.includes('UX') || r.includes('Design'));
             const hasQA = team.some(r => r.includes('QA') || r.includes('Test'));
-            const teamAdequacy = Math.max(0, 1 - (missingEssential.length * 0.2) - (!hasDesign ? 0.1 : 0) - (!hasQA ? 0.1 : 0));
+            const teamAdequacy = $am("teamAdequacy","max",(0),($am("teamAdequacy","-",($am("teamAdequacy","-",($am("teamAdequacy","-",(1),($am("teamAdequacy","*",(missingEssential.length),(0.2))))),(!hasDesign ? 0.1 : 0))),(!hasQA ? 0.1 : 0))));
 
             const teamWarnings = [];
-            if (missingEssential.length > 0) teamWarnings.push(`Missing: ${missingEssential.join(', ')}`);
+            if ($am("runMath",">",(missingEssential.length),(0))) teamWarnings.push(`Missing: ${missingEssential.join(', ')}`);
             if (!hasDesign) teamWarnings.push('No UX/Design role');
             if (!hasQA) teamWarnings.push('No QA role');
-            if (team.length < 3) teamWarnings.push('Team too small (min 3-4)');
-            if (team.length > 8) teamWarnings.push('Team too large for a pilot');
+            if ($am("runMath","<",(team.length),(3))) teamWarnings.push('Team too small (min 3-4)');
+            if ($am("runMath",">",(team.length),(8))) teamWarnings.push('Team too large for a pilot');
 
             // --- Cost per week ---
-            const costPerWeek = budget > 0 && timeline > 0 ? Math.round(budget / timeline) : 0;
+            const costPerWeek = $am("costPerWeek",">",(budget),(0)) && $am("costPerWeek",">",(timeline),(0)) ? $am("costPerWeek","round",($am("costPerWeek","/",(budget),(timeline)))) : 0;
 
             // --- Timeline factor (0-1) ---
-            const timelineFactor = timeline >= 6 && timeline <= 16 ? 1 : timeline < 6 ? 0.7 : 0.6;
+            const timelineFactor = $am("timelineFactor",">=",(timeline),(6)) && $am("timelineFactor","<=",(timeline),(16)) ? 1 : $am("timelineFactor","<",(timeline),(6)) ? 0.7 : 0.6;
 
             // --- Readiness score ---
-            const readinessScore = Math.round(completeness * teamAdequacy * timelineFactor);
+            const readinessScore = $am("readinessScore","round",($am("readinessScore","*",($am("readinessScore","*",(completeness),(teamAdequacy))),(timelineFactor))));
 
             // --- Auto-generate milestones per 4-week phase ---
             const milestones = [];
             const phaseNames = ['Discovery & Setup', 'Build MVP', 'Pilot Launch', 'Scale Decision'];
-            const numPhases = Math.max(1, Math.ceil(timeline / 4));
-            for (let i = 0; i < numPhases && i < phaseNames.length; i++) {
-                milestones.push({ week: Math.min((i + 1) * 4, timeline), name: phaseNames[i] });
+            const numPhases = $am("numPhases","max",(1),($am("numPhases","ceil",($am("numPhases","/",(timeline),(4))))));
+            for (let i = 0; $am("numPhases","<",(i),(numPhases)) && $am("runMath","<",(i),(phaseNames.length)); i++) {
+                milestones.push({ week: $am("week","min",($am("week","*",($am("week","+",(i),(1))),(4))),(timeline)), name: phaseNames[i] });
             }
-            if (milestones[milestones.length - 1].week < timeline) {
+            if ($am("week","<",(milestones[$am("runMath","-",(milestones.length),(1))].week),(timeline))) {
                 milestones.push({ week: timeline, name: 'Final Review' });
             }
 
             // --- Chart: section scores bar ---
             const sectionLabels = ['Problem', 'Metrics', 'Team', 'Timeline', 'Budget', 'Governance', 'Scaling', 'Kill'];
-            const sectionValues = Object.keys(weights).map(k => Math.round(scores[k] * 100));
+            const sectionValues = Object.keys(weights).map(k => $am("sectionValues","round",($am("sectionValues","*",(scores[k]),(100)))));
             this.$nextTick(() => {
                 if (window.ChartHelpers) {
                     this.chartInstance = window.ChartHelpers.renderBarChart(
@@ -20438,13 +20443,13 @@ window.AmrScenarioModels.register("charter", ({window,document,Alpine,setTimeout
             });
 
             this.result = {
-                pilotName: c.pilotName, completeness, teamAdequacy: Math.round(teamAdequacy * 100),
-                timelineFactor: Math.round(timelineFactor * 100), readinessScore,
-                readinessLabel: readinessScore >= 70 ? 'READY FOR REVIEW' : readinessScore >= 40 ? 'DRAFT' : 'INCOMPLETE',
-                readinessColor: readinessScore >= 70 ? 'text-green-400' : readinessScore >= 40 ? 'text-yellow-400' : 'text-red-500',
+                pilotName: c.pilotName, completeness, teamAdequacy: $am("teamAdequacy","round",($am("teamAdequacy","*",(teamAdequacy),(100)))),
+                timelineFactor: $am("timelineFactor","round",($am("timelineFactor","*",(timelineFactor),(100)))), readinessScore,
+                readinessLabel: $am("readinessLabel",">=",(readinessScore),(70)) ? 'READY FOR REVIEW' : $am("readinessLabel",">=",(readinessScore),(40)) ? 'DRAFT' : 'INCOMPLETE',
+                readinessColor: $am("readinessColor",">=",(readinessScore),(70)) ? 'text-green-400' : $am("readinessColor",">=",(readinessScore),(40)) ? 'text-yellow-400' : 'text-red-500',
                 costPerWeek, milestones, teamWarnings,
                 timeline, budget, governanceModel: c.governanceModel,
-                team, teamSize: team.length,
+                team, teamSize: $am("teamSize","count",(team.length)),
                 metrics: c.successMetrics, scalingCriteria: c.scalingCriteria, killCriteria: c.killCriteria,
                 sectionScores: Object.fromEntries(sectionLabels.map((l, i) => [l, sectionValues[i]]))
             };
@@ -20457,7 +20462,7 @@ window.AmrScenarioModels.register("charter", ({window,document,Alpine,setTimeout
             const r = this.result;
             const metricsStr = r.metrics.filter(m => m.metric && m.target).map(m => `- ${m.metric}: ${m.target}`).join('\n');
             const history = window.StorageHelpers ? window.StorageHelpers.load('charterBuilder') : [];
-            const trend = history.length > 1 ? `Previous readiness: ${history[history.length - 2].readinessScore}% -> Current: ${r.readinessScore}%` : 'First assessment';
+            const trend = $am("trend",">",(history.length),(1)) ? `Previous readiness: ${history[$am("trend","-",(history.length),(2))].readinessScore}% -> Current: ${r.readinessScore}%` : 'First assessment';
 
             return `Lighthouse Pilot Charter - Executive Pitch Request:
 
@@ -20477,7 +20482,7 @@ READINESS SCORE: ${r.readinessScore}% (${r.readinessLabel})
 TREND: ${trend}
 
 Milestones: ${r.milestones.map(m => `Week ${m.week}: ${m.name}`).join(' | ')}
-${r.teamWarnings.length > 0 ? 'Warnings: ' + r.teamWarnings.join('; ') : ''}
+${$am("generatePrompt",">",(r.teamWarnings.length),(0)) ? 'Warnings: ' + r.teamWarnings.join('; ') : ''}
 
 Generate:
 1. A 2-minute executive pitch script for senior leadership
@@ -20491,7 +20496,7 @@ Generate:
 
 ;
 /* ===== js/components/forge/roadmap-12week.js ===== */
-window.AmrScenarioModels.register("roadmap12", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("roadmap12", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('roadmap12WeekComponent', () => ({
         inputs: {
             goal: '',
@@ -20609,21 +20614,21 @@ window.AmrScenarioModels.register("roadmap12", ({window,document,Alpine,setTimeo
             const i = this.inputs;
             const teamSize = parseInt(i.teamSize, 10) || 5;
             const hoursPerWeek = parseInt(i.hoursPerWeek, 10) || 40;
-            const complexityOpt = this.complexityOptions.find(c => c.value === i.complexityLevel) || this.complexityOptions[1];
+            const complexityOpt = this.complexityOptions.find(c => $am("complexityOpt","===",(c.value),(i.complexityLevel))) || this.complexityOptions[1];
 
             // --- Phase Capacity ---
             const capacityPerPhase = {
-                foundation: teamSize * hoursPerWeek * 4,
-                build: teamSize * hoursPerWeek * 4,
-                scale: teamSize * hoursPerWeek * 4
+                foundation: $am("foundation","*",($am("foundation","*",(teamSize),(hoursPerWeek))),(4)),
+                build: $am("build","*",($am("build","*",(teamSize),(hoursPerWeek))),(4)),
+                scale: $am("scale","*",($am("scale","*",(teamSize),(hoursPerWeek))),(4))
             };
-            const totalCapacity = capacityPerPhase.foundation + capacityPerPhase.build + capacityPerPhase.scale;
+            const totalCapacity = $am("totalCapacity","+",($am("totalCapacity","+",(capacityPerPhase.foundation),(capacityPerPhase.build))),(capacityPerPhase.scale));
 
             // --- Risk Multiplier from constraints complexity ---
-            const constraintWords = (i.constraints || '').split(/\s+/).filter(Boolean).length;
-            const constraintFactor = constraintWords > 50 ? 1.2 : constraintWords > 20 ? 1.1 : 1.0;
-            const riskMultiplier = Math.round(complexityOpt.riskBase * constraintFactor * 100) / 100;
-            const adjustedWeeks = Math.ceil(12 * riskMultiplier);
+            const constraintWords = $am("constraintWords","count",((i.constraints || '').split(/\s+/).filter(Boolean).length));
+            const constraintFactor = $am("constraintFactor",">",(constraintWords),(50)) ? 1.2 : $am("constraintFactor",">",(constraintWords),(20)) ? 1.1 : 1.0;
+            const riskMultiplier = $am("riskMultiplier","/",($am("riskMultiplier","round",($am("riskMultiplier","*",($am("riskMultiplier","*",(complexityOpt.riskBase),(constraintFactor))),(100))))),(100));
+            const adjustedWeeks = $am("adjustedWeeks","ceil",($am("adjustedWeeks","*",(12),(riskMultiplier))));
 
             // --- Milestone Dependencies ---
             const milestones = [
@@ -20662,26 +20667,26 @@ window.AmrScenarioModels.register("roadmap12", ({window,document,Alpine,setTimeo
 
             // --- Critical Path Identification ---
             const criticalPathItems = [];
-            if (riskMultiplier > 1.3) criticalPathItems.push('Architecture decisions (Week 2-3) -- delays cascade to all Build work');
-            if (teamSize <= 3) criticalPathItems.push('Small team means single points of failure on every deliverable');
+            if ($am("riskMultiplier",">",(riskMultiplier),(1.3))) criticalPathItems.push('Architecture decisions (Week 2-3) -- delays cascade to all Build work');
+            if ($am("teamSize","<=",(teamSize),(3))) criticalPathItems.push('Small team means single points of failure on every deliverable');
             if (goalLower.includes('integrat')) criticalPathItems.push('Integration testing (Week 6-7) -- external system availability is gating');
             criticalPathItems.push('UAT sign-off (Week 8) -- blocks production deployment');
             criticalPathItems.push('Go-live readiness (Week 11) -- requires all gates passed');
-            if (constraintWords > 30) criticalPathItems.push('Constraint resolution (ongoing) -- complex constraints require active management');
+            if ($am("constraintWords",">",(constraintWords),(30))) criticalPathItems.push('Constraint resolution (ongoing) -- complex constraints require active management');
 
             // --- Build phases ---
             const phases = [
                 {
                     ...this.phaseTemplates.foundation,
                     capacity: capacityPerPhase.foundation,
-                    adjustedCapacity: Math.round(capacityPerPhase.foundation / riskMultiplier),
+                    adjustedCapacity: $am("adjustedCapacity","round",($am("adjustedCapacity","/",(capacityPerPhase.foundation),(riskMultiplier)))),
                     autoDeliverables: goalDeliverables.foundation,
                     milestone: milestones[0]
                 },
                 {
                     ...this.phaseTemplates.build,
                     capacity: capacityPerPhase.build,
-                    adjustedCapacity: Math.round(capacityPerPhase.build / riskMultiplier),
+                    adjustedCapacity: $am("adjustedCapacity","round",($am("adjustedCapacity","/",(capacityPerPhase.build),(riskMultiplier)))),
                     autoDeliverables: goalDeliverables.build,
                     milestone: milestones[1],
                     blockedBy: 'Scope Lock Gate (Phase 1 must pass)'
@@ -20689,7 +20694,7 @@ window.AmrScenarioModels.register("roadmap12", ({window,document,Alpine,setTimeo
                 {
                     ...this.phaseTemplates.scale,
                     capacity: capacityPerPhase.scale,
-                    adjustedCapacity: Math.round(capacityPerPhase.scale / riskMultiplier),
+                    adjustedCapacity: $am("adjustedCapacity","round",($am("adjustedCapacity","/",(capacityPerPhase.scale),(riskMultiplier)))),
                     autoDeliverables: goalDeliverables.scale,
                     milestone: milestones[2],
                     blockedBy: 'Feature Complete Gate (Phase 2 must pass)'
@@ -20721,7 +20726,7 @@ window.AmrScenarioModels.register("roadmap12", ({window,document,Alpine,setTimeo
                         totalCapacity: this.result.totalCapacity,
                         riskMultiplier: this.result.riskMultiplier,
                         adjustedWeeks: this.result.adjustedWeeks,
-                        criticalPathCount: criticalPathItems.length
+                        criticalPathCount: $am("criticalPathCount","count",(criticalPathItems.length))
                     },
                     timestamp: Date.now()
                 });
@@ -20791,7 +20796,7 @@ ${phaseText}
 ${milestoneText}
 
 ## CRITICAL PATH
-${r.criticalPath.map((c, i) => `${i + 1}. ${c}`).join('\n')}
+${r.criticalPath.map((c, i) => `${$am("generatePrompt","+",(i),(1))}. ${c}`).join('\n')}
 
 ## STAKEHOLDER UPDATE TEMPLATE
 Generate a **weekly stakeholder update email template** that includes:
@@ -20837,7 +20842,7 @@ TONE: Tactical, realistic, zero fluff. Think McKinsey execution plan meets milit
 
 ;
 /* ===== js/components/forge/franchise-scaler.js ===== */
-window.AmrScenarioModels.register("franchise", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("franchise", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('franchiseScalerComponent', () => ({
         inputs: {
             pilotTeamSize: 8,
@@ -20856,7 +20861,7 @@ window.AmrScenarioModels.register("franchise", ({window,document,Alpine,setTimeo
             Alpine.store('gamification').trackToolUse('franchise', 'forge');
             Alpine.store('gamification').trackCalculation('Franchise Scaler');
 
-            if (!this.inputs.targetTeams || this.inputs.targetTeams < 2) return _toast('Need at least 2 target teams.', 'warning');
+            if (!this.inputs.targetTeams || $am("targetTeams","<",(this.inputs.targetTeams),(2))) return _toast('Need at least 2 target teams.', 'warning');
 
             this.loading = true;
             this.result = null;
@@ -20879,12 +20884,12 @@ window.AmrScenarioModels.register("franchise", ({window,document,Alpine,setTimeo
 
             // --- Waves of 3 teams ---
             const waveSize = 3;
-            const totalWaves = Math.ceil(targetTeams / waveSize);
+            const totalWaves = $am("totalWaves","ceil",($am("totalWaves","/",(targetTeams),(waveSize))));
 
             // --- Productivity curve: ramp from 30% to 100% over rampWeeks ---
             const productivityCurve = (weekInRamp) => {
-                if (weekInRamp >= rampWeeks) return 1.0;
-                return 0.3 + (0.7 * (weekInRamp / rampWeeks));
+                if ($am("productivityCurve",">=",(weekInRamp),(rampWeeks))) return 1.0;
+                return $am("productivityCurve","+",(0.3),($am("productivityCurve","*",(0.7),($am("productivityCurve","/",(weekInRamp),(rampWeeks))))));
             };
 
             const waves = [];
@@ -20892,45 +20897,45 @@ window.AmrScenarioModels.register("franchise", ({window,document,Alpine,setTimeo
             let teamsDeployed = 0;
 
             for (let w = 0; w < totalWaves; w++) {
-                const teamsInWave = Math.min(waveSize, targetTeams - teamsDeployed);
+                const teamsInWave = $am("teamsInWave","min",(waveSize),($am("teamsInWave","-",(targetTeams),(teamsDeployed))));
                 const waveStart = cumulativeWeeks;
-                const waveTrainingEnd = waveStart + trainingWeeks;
-                const waveFullProductivity = waveTrainingEnd + rampWeeks;
+                const waveTrainingEnd = $am("waveTrainingEnd","+",(waveStart),(trainingWeeks));
+                const waveFullProductivity = $am("waveFullProductivity","+",(waveTrainingEnd),(rampWeeks));
 
                 // Train-the-trainer: wave 2+ uses graduates as trainers, reducing training cost by 30%
-                const isTrainerAssisted = w >= 1;
+                const isTrainerAssisted = $am("isTrainerAssisted",">=",(w),(1));
                 const trainingCostMultiplier = isTrainerAssisted ? 0.7 : 1.0;
 
                 // Ramp productivity loss = weeks x (1 - productivity_curve) x team_cost
                 let rampProductivityLoss = 0;
                 for (let rw = 0; rw < rampWeeks; rw++) {
-                    rampProductivityLoss += (1 - productivityCurve(rw)) * teamCost * teamsInWave;
+                    (rampProductivityLoss=$am("rampProductivityLoss","+",(rampProductivityLoss),($am("rampProductivityLoss","*",($am("rampProductivityLoss","*",($am("rampProductivityLoss","-",(1),(productivityCurve(rw)))),(teamCost))),(teamsInWave)))));
                 }
 
-                const waveTrainingCost = teamsInWave * trainingWeeks * teamCost * trainingCostMultiplier;
-                const waveInfraCost = teamsInWave * infraCost;
-                const waveTotalCost = waveTrainingCost + waveInfraCost + rampProductivityLoss;
+                const waveTrainingCost = $am("waveTrainingCost","*",($am("waveTrainingCost","*",($am("waveTrainingCost","*",(teamsInWave),(trainingWeeks))),(teamCost))),(trainingCostMultiplier));
+                const waveInfraCost = $am("waveInfraCost","*",(teamsInWave),(infraCost));
+                const waveTotalCost = $am("waveTotalCost","+",($am("waveTotalCost","+",(waveTrainingCost),(waveInfraCost))),(rampProductivityLoss));
 
                 waves.push({
-                    wave: w + 1,
+                    wave: $am("wave","+",(w),(1)),
                     teams: teamsInWave,
                     startWeek: waveStart,
                     trainingEndWeek: waveTrainingEnd,
                     fullProductivityWeek: waveFullProductivity,
                     isTrainerAssisted,
-                    trainingCost: Math.round(waveTrainingCost),
-                    infraCost: Math.round(waveInfraCost),
-                    rampLoss: Math.round(rampProductivityLoss),
-                    totalCost: Math.round(waveTotalCost)
+                    trainingCost: $am("trainingCost","round",(waveTrainingCost)),
+                    infraCost: $am("infraCost","round",(waveInfraCost)),
+                    rampLoss: $am("rampLoss","round",(rampProductivityLoss)),
+                    totalCost: $am("totalCost","round",(waveTotalCost))
                 });
 
-                teamsDeployed += teamsInWave;
+                (teamsDeployed=$am("teamsDeployed","+",(teamsDeployed),(teamsInWave)));
                 cumulativeWeeks = waveTrainingEnd;
             }
 
-            const totalTimeline = waves[waves.length - 1].fullProductivityWeek;
-            const totalCost = waves.reduce((s, w) => s + w.totalCost, 0);
-            const totalFTE = targetTeams * pilotSize;
+            const totalTimeline = waves[$am("totalTimeline","-",(waves.length),(1))].fullProductivityWeek;
+            const totalCost = waves.reduce((s, w) => $am("totalCost","+",(s),(w.totalCost)), 0);
+            const totalFTE = $am("totalFTE","*",(targetTeams),(pilotSize));
 
             // --- Break-even: cumulative value > cumulative cost by quarter ---
             const quarterData = [];
@@ -20939,52 +20944,52 @@ window.AmrScenarioModels.register("franchise", ({window,document,Alpine,setTimeo
             let breakEvenQuarter = null;
 
             for (let q = 1; q <= 12; q++) {
-                const qStartWeek = (q - 1) * 13;
-                const qEndWeek = q * 13;
+                const qStartWeek = $am("qStartWeek","*",($am("qStartWeek","-",(q),(1))),(13));
+                const qEndWeek = $am("qEndWeek","*",(q),(13));
 
                 let qCost = 0;
                 let qValue = 0;
 
                 waves.forEach(w => {
-                    if (w.startWeek < qEndWeek && w.trainingEndWeek > qStartWeek) {
-                        const overlapWeeks = Math.min(w.trainingEndWeek, qEndWeek) - Math.max(w.startWeek, qStartWeek);
-                        if (overlapWeeks > 0) qCost += (w.trainingCost / trainingWeeks) * overlapWeeks;
+                    if ($am("startWeek","<",(w.startWeek),(qEndWeek)) && $am("trainingEndWeek",">",(w.trainingEndWeek),(qStartWeek))) {
+                        const overlapWeeks = $am("overlapWeeks","-",($am("overlapWeeks","min",(w.trainingEndWeek),(qEndWeek))),($am("overlapWeeks","max",(w.startWeek),(qStartWeek))));
+                        if ($am("overlapWeeks",">",(overlapWeeks),(0))) (qCost=$am("qCost","+",(qCost),($am("qCost","*",($am("qCost","/",(w.trainingCost),(trainingWeeks))),(overlapWeeks)))));
                     }
-                    if (w.startWeek >= qStartWeek && w.startWeek < qEndWeek) {
-                        qCost += w.infraCost;
+                    if ($am("startWeek",">=",(w.startWeek),(qStartWeek)) && $am("startWeek","<",(w.startWeek),(qEndWeek))) {
+                        (qCost=$am("qCost","+",(qCost),(w.infraCost)));
                     }
                 });
 
                 for (let week = qStartWeek; week < qEndWeek; week++) {
                     let activeTeamValue = 0;
                     waves.forEach(w => {
-                        if (week >= w.fullProductivityWeek) {
-                            activeTeamValue += w.teams * weeklyValue;
-                        } else if (week >= w.trainingEndWeek) {
-                            const rampWeek = week - w.trainingEndWeek;
-                            activeTeamValue += w.teams * weeklyValue * productivityCurve(rampWeek);
+                        if ($am("week",">=",(week),(w.fullProductivityWeek))) {
+                            (activeTeamValue=$am("activeTeamValue","+",(activeTeamValue),($am("activeTeamValue","*",(w.teams),(weeklyValue)))));
+                        } else if ($am("week",">=",(week),(w.trainingEndWeek))) {
+                            const rampWeek = $am("rampWeek","-",(week),(w.trainingEndWeek));
+                            (activeTeamValue=$am("activeTeamValue","+",(activeTeamValue),($am("activeTeamValue","*",($am("activeTeamValue","*",(w.teams),(weeklyValue))),(productivityCurve(rampWeek))))));
                         }
                     });
-                    qValue += activeTeamValue;
+                    (qValue=$am("qValue","+",(qValue),(activeTeamValue)));
                 }
 
-                cumulativeCost += qCost;
-                cumulativeValue += qValue;
+                (cumulativeCost=$am("cumulativeCost","+",(cumulativeCost),(qCost)));
+                (cumulativeValue=$am("cumulativeValue","+",(cumulativeValue),(qValue)));
 
                 quarterData.push({
                     quarter: `Q${q}`,
-                    cost: Math.round(cumulativeCost),
-                    value: Math.round(cumulativeValue)
+                    cost: $am("cost","round",(cumulativeCost)),
+                    value: $am("value","round",(cumulativeValue))
                 });
 
-                if (!breakEvenQuarter && cumulativeValue >= totalCost) {
+                if (!breakEvenQuarter && $am("cumulativeValue",">=",(cumulativeValue),(totalCost))) {
                     breakEvenQuarter = q;
                 }
             }
 
             // --- Train-the-trainer savings ---
             const trainerSavings = waves.filter(w => w.isTrainerAssisted)
-                .reduce((s, w) => s + (w.trainingCost / 0.7 * 0.3), 0);
+                .reduce((s, w) => $am("trainerSavings","+",(s),($am("trainerSavings","*",($am("trainerSavings","/",(w.trainingCost),(0.7))),(0.3)))), 0);
 
             this.result = {
                 totalTimeline,
@@ -20994,7 +20999,7 @@ window.AmrScenarioModels.register("franchise", ({window,document,Alpine,setTimeo
                 breakEvenQuarter: breakEvenQuarter || 'Beyond Q12',
                 waves,
                 quarterData,
-                trainerSavings: Math.round(trainerSavings),
+                trainerSavings: $am("trainerSavings","round",(trainerSavings)),
                 weeklyValue
             };
 
@@ -21105,7 +21110,7 @@ TONE: Operational excellence, franchise playbook style. Think McDonald's systems
 
 ;
 /* ===== js/components/forge/skills-matrix.js ===== */
-window.AmrScenarioModels.register("skillmatrix", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("skillmatrix", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('skillsMatrixComponent', () => ({
         inputs: {
             bizSkills: {
@@ -21184,29 +21189,29 @@ window.AmrScenarioModels.register("skillmatrix", ({window,document,Alpine,setTim
             const bizValues = Object.values(biz).map(Number);
             const techValues = Object.values(tech).map(Number);
 
-            const bizAvg = bizValues.reduce((a, b) => a + b, 0) / bizValues.length;
-            const techAvg = techValues.reduce((a, b) => a + b, 0) / techValues.length;
+            const bizAvg = $am("bizAvg","/",(bizValues.reduce((a, b) => $am("bizAvg","+",(a),(b)), 0)),(bizValues.length));
+            const techAvg = $am("techAvg","/",(techValues.reduce((a, b) => $am("techAvg","+",(a),(b)), 0)),(techValues.length));
 
             // --- Bilingual Score = sqrt(biz_avg x tech_avg) x 20 ---
-            const bilingualScore = Math.round(Math.sqrt(bizAvg * techAvg) * 20);
+            const bilingualScore = $am("bilingualScore","round",($am("bilingualScore","*",($am("bilingualScore","sqrt",($am("bilingualScore","*",(bizAvg),(techAvg))))),(20))));
 
             // --- Competency Balance = 1 - |biz_avg - tech_avg| / 5 ---
-            const competencyBalance = Math.round((1 - Math.abs(bizAvg - techAvg) / 5) * 100);
+            const competencyBalance = $am("competencyBalance","round",($am("competencyBalance","*",($am("competencyBalance","-",(1),($am("competencyBalance","/",($am("competencyBalance","abs",($am("competencyBalance","-",(bizAvg),(techAvg))))),(5))))),(100))));
 
             // --- T-Shape Classification based on ratio ---
-            const ratio = bizAvg / (techAvg || 0.01);
+            const ratio = $am("ratio","/",(bizAvg),(techAvg || 0.01));
             let tShape = 'Generalist';
-            if (ratio > 1.5) tShape = 'Business-Heavy T';
-            else if (ratio < 0.67) tShape = 'Tech-Heavy T';
-            else if (bizAvg >= 3.5 && techAvg >= 3.5) tShape = 'Balanced Bilingual';
-            else if (bizAvg < 2.5 && techAvg < 2.5) tShape = 'Early Career';
+            if ($am("ratio",">",(ratio),(1.5))) tShape = 'Business-Heavy T';
+            else if ($am("ratio","<",(ratio),(0.67))) tShape = 'Tech-Heavy T';
+            else if ($am("bizAvg",">=",(bizAvg),(3.5)) && $am("techAvg",">=",(techAvg),(3.5))) tShape = 'Balanced Bilingual';
+            else if ($am("bizAvg","<",(bizAvg),(2.5)) && $am("techAvg","<",(techAvg),(2.5))) tShape = 'Early Career';
 
             // Check for deep specialization
             const allScores = [...bizValues, ...techValues];
-            const hasDeepSkill = allScores.some(s => s >= 5);
-            const hasMultipleDeep = allScores.filter(s => s >= 5).length >= 3;
-            if (hasMultipleDeep && bizAvg >= 3 && techAvg >= 3) tShape = 'Polymath';
-            else if (hasDeepSkill && (ratio > 1.5 || ratio < 0.67)) tShape = 'Deep Specialist';
+            const hasDeepSkill = allScores.some(s => $am("hasDeepSkill",">=",(s),(5)));
+            const hasMultipleDeep = $am("hasMultipleDeep",">=",($am("hasMultipleDeep","count",(allScores.filter(s => $am("hasMultipleDeep",">=",(s),(5))).length))),(3));
+            if (hasMultipleDeep && $am("bizAvg",">=",(bizAvg),(3)) && $am("techAvg",">=",(techAvg),(3))) tShape = 'Polymath';
+            else if (hasDeepSkill && ($am("ratio",">",(ratio),(1.5)) || $am("ratio","<",(ratio),(0.67)))) tShape = 'Deep Specialist';
 
             const bizEntries = Object.entries(biz).map(([k, v]) => ({ key: k, label: this.bizLabels[k], score: Number(v) }));
             const techEntries = Object.entries(tech).map(([k, v]) => ({ key: k, label: this.techLabels[k], score: Number(v) }));
@@ -21218,33 +21223,33 @@ window.AmrScenarioModels.register("skillmatrix", ({window,document,Alpine,setTim
             ];
 
             const learningGaps = allSkills
-                .filter(s => s.score < 3)
-                .sort((a, b) => (b.weight - a.weight) || (a.score - b.score));
+                .filter(s => $am("learningGaps","<",(s.score),(3)))
+                .sort((a, b) => ($am("learningGaps","-",(b.weight),(a.weight))) || ($am("learningGaps","-",(a.score),(b.score))));
 
             // --- 90-day plan: top 5 gaps with recommended resources ---
             const ninetyDayPlan = learningGaps.slice(0, 5).map((g, idx) => ({
-                priority: idx + 1,
+                priority: $am("priority","+",(idx),(1)),
                 skill: g.label,
                 domain: g.domain,
                 currentLevel: g.score,
-                targetLevel: Math.min(g.score + 2, 5),
+                targetLevel: $am("targetLevel","min",($am("targetLevel","+",(g.score),(2))),(5)),
                 importanceWeight: g.weight,
                 resource: this.learningResources[g.key] || 'Self-directed learning project',
-                timeline: g.score <= 1 ? 'Weeks 1-6: Foundation building' : 'Weeks 1-4: Accelerated upskill'
+                timeline: $am("timeline","<=",(g.score),(1)) ? 'Weeks 1-6: Foundation building' : 'Weeks 1-4: Accelerated upskill'
             }));
 
             // If fewer than 5 gaps below 3, fill with lowest-scoring remaining
-            if (ninetyDayPlan.length < 5) {
+            if ($am("runMath","<",(ninetyDayPlan.length),(5))) {
                 const remaining = allSkills
-                    .filter(s => s.score >= 3)
-                    .sort((a, b) => (a.score - b.score) || (b.weight - a.weight));
-                remaining.slice(0, 5 - ninetyDayPlan.length).forEach((g, idx) => {
+                    .filter(s => $am("remaining",">=",(s.score),(3)))
+                    .sort((a, b) => ($am("remaining","-",(a.score),(b.score))) || ($am("remaining","-",(b.weight),(a.weight))));
+                remaining.slice(0, $am("runMath","-",(5),(ninetyDayPlan.length))).forEach((g, idx) => {
                     ninetyDayPlan.push({
-                        priority: ninetyDayPlan.length + 1,
+                        priority: $am("priority","+",(ninetyDayPlan.length),(1)),
                         skill: g.label,
                         domain: g.domain,
                         currentLevel: g.score,
-                        targetLevel: Math.min(g.score + 1, 5),
+                        targetLevel: $am("targetLevel","min",($am("targetLevel","+",(g.score),(1))),(5)),
                         importanceWeight: g.weight,
                         resource: this.learningResources[g.key] || 'Peer learning + project exposure',
                         timeline: 'Weeks 4-12: Stretch assignment'
@@ -21255,14 +21260,14 @@ window.AmrScenarioModels.register("skillmatrix", ({window,document,Alpine,setTim
             // --- Verdict ---
             let verdict = 'Developing';
             let color = 'text-yellow-500';
-            if (bilingualScore >= 90) { verdict = 'Elite Bilingual'; color = 'text-green-400'; }
-            else if (bilingualScore >= 70) { verdict = 'Strong Bridge-Builder'; color = 'text-blue-400'; }
-            else if (bilingualScore >= 50) { verdict = 'Emerging Translator'; color = 'text-yellow-400'; }
+            if ($am("bilingualScore",">=",(bilingualScore),(90))) { verdict = 'Elite Bilingual'; color = 'text-green-400'; }
+            else if ($am("bilingualScore",">=",(bilingualScore),(70))) { verdict = 'Strong Bridge-Builder'; color = 'text-blue-400'; }
+            else if ($am("bilingualScore",">=",(bilingualScore),(50))) { verdict = 'Emerging Translator'; color = 'text-yellow-400'; }
             else { verdict = 'Needs Investment'; color = 'text-red-400'; }
 
             this.result = {
-                bizAvg: bizAvg.toFixed(1),
-                techAvg: techAvg.toFixed(1),
+                bizAvg: $am("bizAvg","fixed",(bizAvg),(1)),
+                techAvg: $am("techAvg","fixed",(techAvg),(1)),
                 bilingualScore,
                 competencyBalance,
                 tShape,
@@ -21279,7 +21284,7 @@ window.AmrScenarioModels.register("skillmatrix", ({window,document,Alpine,setTim
             if (window.StorageHelpers) {
                 window.StorageHelpers.save('skillsMatrix', {
                     inputs: { bizSkills: { ...this.inputs.bizSkills }, techSkills: { ...this.inputs.techSkills } },
-                    result: { bilingualScore, competencyBalance, tShape, verdict, gapCount: learningGaps.length },
+                    result: { bilingualScore, competencyBalance, tShape, verdict, gapCount: $am("gapCount","count",(learningGaps.length)) },
                     timestamp: Date.now()
                 });
             }
@@ -21340,7 +21345,7 @@ window.AmrScenarioModels.register("skillmatrix", ({window,document,Alpine,setTim
 **Tech:** ${techDetail}
 
 ## LEARNING GAPS (skills below 3, sorted by importance weight)
-${r.learningGaps.length > 0 ? r.learningGaps.map(g => `${g.label} (${g.domain}): ${g.score}/5, importance: ${g.weight}`).join('\n') : 'No critical gaps (all skills >= 3)'}
+${$am("generatePrompt",">",(r.learningGaps.length),(0)) ? r.learningGaps.map(g => `${g.label} (${g.domain}): ${g.score}/5, importance: ${g.weight}`).join('\n') : 'No critical gaps (all skills >= 3)'}
 
 ## 90-DAY LEARNING PLAN (top 5 gaps with resources)
 ${gapText}
@@ -21375,7 +21380,7 @@ TONE: Developmental, data-driven, career-strategic. Think executive coaching mee
 
 ;
 /* ===== js/components/forge/reverse-mentor.js ===== */
-window.AmrScenarioModels.register("reversementor", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("reversementor", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('reverseMentorComponent', () => ({
         inputs: {
             numSeniors: 5,
@@ -21467,8 +21472,8 @@ window.AmrScenarioModels.register("reversementor", ({window,document,Alpine,setT
             Alpine.store('gamification').trackCalculation('Reverse Mentor');
 
             const selectedTopics = Object.entries(this.inputs.topics).filter(([, v]) => v).map(([k]) => k);
-            if (selectedTopics.length === 0) return _toast('Select at least one topic.', 'warning');
-            if (this.inputs.numSeniors < 1 || this.inputs.numJuniors < 1) return _toast('Need at least 1 senior and 1 junior.', 'warning');
+            if ($am("calculate","===",(selectedTopics.length),(0))) return _toast('Select at least one topic.', 'warning');
+            if ($am("numSeniors","<",(this.inputs.numSeniors),(1)) || $am("numJuniors","<",(this.inputs.numJuniors),(1))) return _toast('Need at least 1 senior and 1 junior.', 'warning');
 
             this.loading = true;
             this.result = null;
@@ -21502,18 +21507,18 @@ window.AmrScenarioModels.register("reversementor", ({window,document,Alpine,setT
             selectedTopics.forEach(t => addTopic(t));
 
             // --- Matching Score = topic_overlap x seniority_gap x availability ---
-            const availability = Math.min(seniors, juniors) / Math.max(seniors, juniors);
-            const topicOverlap = selectedTopics.length / 8;
-            const matchingScore = Math.round(topicOverlap * (seniorityGap / 5) * availability * 100);
+            const availability = $am("availability","/",($am("availability","min",(seniors),(juniors))),($am("availability","max",(seniors),(juniors))));
+            const topicOverlap = $am("topicOverlap","/",(selectedTopics.length),(8));
+            const matchingScore = $am("matchingScore","round",($am("matchingScore","*",($am("matchingScore","*",($am("matchingScore","*",(topicOverlap),($am("matchingScore","/",(seniorityGap),(5))))),(availability))),(100))));
 
             // --- Pairs ---
             const pairs = [];
             for (let s = 0; s < seniors; s++) {
-                const juniorIdx = s % juniors;
-                const assignedTopic = orderedTopics[s % orderedTopics.length];
+                const juniorIdx = $am("juniorIdx","%",(s),(juniors));
+                const assignedTopic = orderedTopics[$am("assignedTopic","%",(s),(orderedTopics.length))];
                 pairs.push({
-                    senior: `Senior ${s + 1}`,
-                    junior: `Junior ${juniorIdx + 1}`,
+                    senior: `Senior ${$am("senior","+",(s),(1))}`,
+                    junior: `Junior ${$am("junior","+",(juniorIdx),(1))}`,
                     primaryTopic: this.topicLabels[assignedTopic],
                     topicKey: assignedTopic
                 });
@@ -21526,7 +21531,7 @@ window.AmrScenarioModels.register("reversementor", ({window,document,Alpine,setT
                 { time: '30-45 min', activity: 'Application Workshop', desc: 'Together, apply the concept to the Senior\'s real business problem. Define one action item.' }
             ];
 
-            const totalWeeks = months * 4;
+            const totalWeeks = $am("totalWeeks","*",(months),(4));
             const totalSessions = totalWeeks;
             const sessionHours = 0.75;
 
@@ -21544,17 +21549,17 @@ window.AmrScenarioModels.register("reversementor", ({window,document,Alpine,setT
                 topic: this.topicLabels[t],
                 sequence: this.topicSequences[t].slice(0, months),
                 prerequisite: this.prerequisites[t] ? this.topicLabels[this.prerequisites[t]] : 'None',
-                order: idx + 1
+                order: $am("order","+",(idx),(1))
             }));
 
             // --- Cost Model ---
-            const totalHours = seniors * totalSessions * sessionHours;
-            const programCost = Math.round(totalHours * costPerHour);
+            const totalHours = $am("totalHours","*",($am("totalHours","*",(seniors),(totalSessions))),(sessionHours));
+            const programCost = $am("programCost","round",($am("programCost","*",(totalHours),(costPerHour))));
 
             // --- Expected ROI ---
-            const capabilityUplift = Math.round(seniorityGap * selectedTopics.length * 0.15 * 100);
-            const decisionQualityImprovement = Math.round(matchingScore * 0.3);
-            const expectedROI = capabilityUplift + decisionQualityImprovement;
+            const capabilityUplift = $am("capabilityUplift","round",($am("capabilityUplift","*",($am("capabilityUplift","*",($am("capabilityUplift","*",(seniorityGap),(selectedTopics.length))),(0.15))),(100))));
+            const decisionQualityImprovement = $am("decisionQualityImprovement","round",($am("decisionQualityImprovement","*",(matchingScore),(0.3))));
+            const expectedROI = $am("expectedROI","+",(capabilityUplift),(decisionQualityImprovement));
 
             this.result = {
                 pairs,
@@ -21565,7 +21570,7 @@ window.AmrScenarioModels.register("reversementor", ({window,document,Alpine,setT
                 orderedTopics: orderedTopics.map(t => this.topicLabels[t]),
                 totalSessions,
                 totalWeeks,
-                totalHours: totalHours.toFixed(0),
+                totalHours: $am("totalHours","fixed",(totalHours),(0)),
                 programCost,
                 capabilityUplift,
                 decisionQualityImprovement,
@@ -21577,7 +21582,7 @@ window.AmrScenarioModels.register("reversementor", ({window,document,Alpine,setT
             if (window.StorageHelpers) {
                 window.StorageHelpers.save('reverseMentor', {
                     inputs: { numSeniors: seniors, numJuniors: juniors, duration: months, topics: selectedTopics },
-                    result: { matchingScore, programCost, expectedROI, pairsCount: pairs.length },
+                    result: { matchingScore, programCost, expectedROI, pairsCount: $am("pairsCount","count",(pairs.length)) },
                     timestamp: Date.now()
                 });
             }
@@ -21671,7 +21676,7 @@ TONE: People-first, evidence-based, organizationally savvy. Think Google's g2g p
 
 ;
 /* ===== js/components/forge/jargon-builder.js ===== */
-window.AmrScenarioModels.register("jargonbuilder", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("jargonbuilder", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('jargonBuilderComponent', () => ({
         inputs: {
             techTerm: '',
@@ -21721,7 +21726,7 @@ window.AmrScenarioModels.register("jargonbuilder", ({window,document,Alpine,setT
             _toast(`Loaded ${this.presets.length} preset terms.`, 'success');
         },
 
-        removeTerm(id) { this.terms = this.terms.filter(t => t.id !== id); },
+        removeTerm(id) { this.terms = this.terms.filter(t => $am("terms","!==",(t.id),(id))); },
 
         get filteredTerms() {
             let list = this.terms;
@@ -21733,56 +21738,56 @@ window.AmrScenarioModels.register("jargonbuilder", ({window,document,Alpine,setT
                     t.context.toLowerCase().includes(q)
                 );
             }
-            if (this.filterRisk > 0) {
-                list = list.filter(t => t.miscommunicationRisk >= this.filterRisk);
+            if ($am("filteredTerms",">",(this.filterRisk),(0))) {
+                list = list.filter(t => $am("list",">=",(t.miscommunicationRisk),(this.filterRisk)));
             }
             return list;
         },
 
         get dangerousJargon() {
-            return [...this.terms].sort((a, b) => b.miscommunicationRisk - a.miscommunicationRisk).slice(0, 10);
+            return [...this.terms].sort((a, b) => $am("dangerousJargon","-",(b.miscommunicationRisk),(a.miscommunicationRisk))).slice(0, 10);
         },
 
         calculate() {
             Alpine.store('gamification').trackToolUse('jargonbuilder', 'forge');
             Alpine.store('gamification').trackCalculation('Jargon Builder');
-            if (this.terms.length === 0) return _toast('Add at least one term.', 'warning');
+            if ($am("calculate","===",(this.terms.length),(0))) return _toast('Add at least one term.', 'warning');
             this.loading = true;
             this.result = null;
             setTimeout(() => { this.runMath(); this.loading = false; }, 600);
         },
 
         runMath() {
-            const total = this.terms.length;
-            const avgRisk = this.terms.reduce((sum, t) => sum + t.miscommunicationRisk, 0) / total;
+            const total = $am("runMath","count",(this.terms.length));
+            const avgRisk = $am("avgRisk","/",(this.terms.reduce((sum, t) => $am("avgRisk","+",(sum),(t.miscommunicationRisk)), 0)),(total));
 
             // communication_health = 100 - (avg_risk/5 * 100)
-            const communicationHealth = Math.max(0, Math.min(100, Math.round(100 - (avgRisk / 5 * 100))));
+            const communicationHealth = $am("communicationHealth","max",(0),($am("communicationHealth","min",(100),($am("communicationHealth","round",($am("communicationHealth","-",(100),($am("communicationHealth","*",($am("communicationHealth","/",(avgRisk),(5))),(100))))))))));
 
             // Dangerous top 10
             const dangerousTop10 = this.dangerousJargon;
 
             // translation_coverage = terms with translation / total
-            const termsWithTranslation = this.terms.filter(t => t.businessTranslation && t.businessTranslation.trim().length > 0).length;
-            const translationCoverage = Math.round((termsWithTranslation / total) * 100);
+            const termsWithTranslation = $am("termsWithTranslation","count",(this.terms.filter(t => t.businessTranslation && $am("termsWithTranslation",">",(t.businessTranslation.trim().length),(0))).length));
+            const translationCoverage = $am("translationCoverage","round",($am("translationCoverage","*",($am("translationCoverage","/",(termsWithTranslation),(total))),(100))));
 
             // context_richness = terms with example / total
-            const termsWithExample = this.terms.filter(t => t.example && t.example.trim().length > 0).length;
-            const contextRichness = Math.round((termsWithExample / total) * 100);
+            const termsWithExample = $am("termsWithExample","count",(this.terms.filter(t => t.example && $am("termsWithExample",">",(t.example.trim().length),(0))).length));
+            const contextRichness = $am("contextRichness","round",($am("contextRichness","*",($am("contextRichness","/",(termsWithExample),(total))),(100))));
 
             // Risk distribution for chart
             const riskDistribution = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
             this.terms.forEach(t => { riskDistribution[t.miscommunicationRisk]++; });
 
-            const highRiskCount = this.terms.filter(t => t.miscommunicationRisk >= 4).length;
+            const highRiskCount = $am("highRiskCount","count",(this.terms.filter(t => $am("highRiskCount",">=",(t.miscommunicationRisk),(4))).length));
 
             let verdict = 'Healthy', color = 'text-green-400';
-            if (communicationHealth < 30) { verdict = 'Communication Crisis'; color = 'text-red-500'; }
-            else if (communicationHealth < 50) { verdict = 'Translation Needed'; color = 'text-yellow-500'; }
-            else if (communicationHealth < 70) { verdict = 'Mostly Aligned'; color = 'text-blue-400'; }
+            if ($am("communicationHealth","<",(communicationHealth),(30))) { verdict = 'Communication Crisis'; color = 'text-red-500'; }
+            else if ($am("communicationHealth","<",(communicationHealth),(50))) { verdict = 'Translation Needed'; color = 'text-yellow-500'; }
+            else if ($am("communicationHealth","<",(communicationHealth),(70))) { verdict = 'Mostly Aligned'; color = 'text-blue-400'; }
 
             this.result = {
-                totalTerms: total, avgRisk: avgRisk.toFixed(1),
+                totalTerms: total, avgRisk: $am("avgRisk","fixed",(avgRisk),(1)),
                 communicationHealth, highRiskCount,
                 translationCoverage, contextRichness,
                 riskDistribution, dangerousTop10,
@@ -21834,7 +21839,7 @@ window.AmrScenarioModels.register("jargonbuilder", ({window,document,Alpine,setT
                 `"${t.techTerm}" -> "${t.businessTranslation}" (Context: ${t.context}, Risk: ${t.miscommunicationRisk}/5${t.example ? ', Example: ' + t.example : ''})`
             ).join('\n');
             const dangerText = r.dangerousTop10.map((t, i) =>
-                `#${i + 1} "${t.techTerm}" (Risk: ${t.miscommunicationRisk}/5) - ${t.context}`
+                `#${$am("dangerText","+",(i),(1))} "${t.techTerm}" (Risk: ${t.miscommunicationRisk}/5) - ${t.context}`
             ).join('\n');
 
             return `ACT AS: A Chief Communications Officer writing a "No Jargon" team memo.
@@ -21888,7 +21893,7 @@ TONE: Clear, empathetic, zero condescension. Think bilingual diplomat who bridge
 
 ;
 /* ===== js/components/forge/turnaround-planner.js ===== */
-window.AmrScenarioModels.register("turnaround", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("turnaround", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('turnaroundPlannerComponent', () => ({
         inputs: {
             painPoint: '',
@@ -21917,18 +21922,18 @@ window.AmrScenarioModels.register("turnaround", ({window,document,Alpine,setTime
             const execSupport = parseInt(i.execSupport, 10) || 3;
 
             // 3 phases with 20/30/50 budget split
-            const diagnoseBudget = Math.round(budget * 0.20);
-            const pilotBudget = Math.round(budget * 0.30);
-            const scaleBudget = Math.round(budget * 0.50);
+            const diagnoseBudget = $am("diagnoseBudget","round",($am("diagnoseBudget","*",(budget),(0.20))));
+            const pilotBudget = $am("pilotBudget","round",($am("pilotBudget","*",(budget),(0.30))));
+            const scaleBudget = $am("scaleBudget","round",($am("scaleBudget","*",(budget),(0.50))));
 
             // Risk factor = (6 - exec_support) / 5
-            const riskFactor = (6 - execSupport) / 5;
+            const riskFactor = $am("riskFactor","/",($am("riskFactor","-",(6),(execSupport))),(5));
 
             // Team factor: larger teams have more inertia but more capacity
-            const teamFactor = teamSize >= 8 ? 1.0 : teamSize >= 5 ? 0.85 : 0.7;
+            const teamFactor = $am("teamFactor",">=",(teamSize),(8)) ? 1.0 : $am("teamFactor",">=",(teamSize),(5)) ? 0.85 : 0.7;
 
             // success_probability = 0.7 * (1 - risk_factor) * team_factor
-            const successProbability = Math.round(0.7 * (1 - riskFactor) * teamFactor * 100);
+            const successProbability = $am("successProbability","round",($am("successProbability","*",($am("successProbability","*",($am("successProbability","*",(0.7),($am("successProbability","-",(1),(riskFactor))))),(teamFactor))),(100))));
 
             // Quick wins from pain keywords
             const painLower = i.painPoint.toLowerCase();
@@ -21953,7 +21958,7 @@ window.AmrScenarioModels.register("turnaround", ({window,document,Alpine,setTime
                 quickWins.push('Call top 10 at-risk customers personally this week');
                 quickWins.push('Create a customer war room with daily NPS tracking');
             }
-            if (quickWins.length === 0) {
+            if ($am("runMath","===",(quickWins.length),(0))) {
                 quickWins.push('Map all stakeholders and identify top 3 blockers by day 3');
                 quickWins.push('Deliver a visible improvement within 5 business days to build credibility');
                 quickWins.push('Set up a daily metrics dashboard visible to all team members');
@@ -21964,7 +21969,7 @@ window.AmrScenarioModels.register("turnaround", ({window,document,Alpine,setTime
                 {
                     name: 'Phase 1: Diagnose (Days 1-30)',
                     budget: diagnoseBudget,
-                    team: Math.max(2, Math.round(teamSize * 0.3)),
+                    team: $am("team","max",(2),($am("team","round",($am("team","*",(teamSize),(0.3)))))),
                     deliverables: [
                         'Stakeholder interview report (min 10 interviews)',
                         'Current-state process map with pain points highlighted',
@@ -21987,7 +21992,7 @@ window.AmrScenarioModels.register("turnaround", ({window,document,Alpine,setTime
                 {
                     name: 'Phase 2: Pilot (Days 31-60)',
                     budget: pilotBudget,
-                    team: Math.round(teamSize * 0.5),
+                    team: $am("team","round",($am("team","*",(teamSize),(0.5)))),
                     deliverables: [
                         'Pilot design document with success/failure criteria',
                         'MVP solution implementation',
@@ -22033,17 +22038,17 @@ window.AmrScenarioModels.register("turnaround", ({window,document,Alpine,setTime
             ];
 
             let riskLabel = 'MODERATE', riskColor = 'text-yellow-400';
-            if (riskFactor >= 0.7) { riskLabel = 'CRITICAL'; riskColor = 'text-red-500'; }
-            else if (riskFactor >= 0.5) { riskLabel = 'HIGH'; riskColor = 'text-orange-400'; }
-            else if (riskFactor < 0.3) { riskLabel = 'LOW'; riskColor = 'text-green-400'; }
+            if ($am("riskFactor",">=",(riskFactor),(0.7))) { riskLabel = 'CRITICAL'; riskColor = 'text-red-500'; }
+            else if ($am("riskFactor",">=",(riskFactor),(0.5))) { riskLabel = 'HIGH'; riskColor = 'text-orange-400'; }
+            else if ($am("riskFactor","<",(riskFactor),(0.3))) { riskLabel = 'LOW'; riskColor = 'text-green-400'; }
 
             this.result = {
                 painPoint: i.painPoint, budget, teamSize, execSupport,
-                riskFactor: riskFactor.toFixed(2), riskLabel, riskColor,
+                riskFactor: $am("riskFactor","fixed",(riskFactor),(2)), riskLabel, riskColor,
                 teamFactor, successProbability,
                 phases, quickWins,
-                dailyBurn: Math.round(budget / 90),
-                weeklyBurn: Math.round(budget / 13)
+                dailyBurn: $am("dailyBurn","round",($am("dailyBurn","/",(budget),(90)))),
+                weeklyBurn: $am("weeklyBurn","round",($am("weeklyBurn","/",(budget),(13))))
             };
 
             this.renderChart();
@@ -22110,7 +22115,7 @@ Risks: ${p.risks.join('; ')}`
 - **Success Probability:** ${r.successProbability}%
 
 ## QUICK WINS (Week 1)
-${r.quickWins.map((w, i) => `${i + 1}. ${w}`).join('\n')}
+${r.quickWins.map((w, i) => `${$am("generatePrompt","+",(i),(1))}. ${w}`).join('\n')}
 
 ## PHASED PLAN
 ${phaseText}
@@ -22155,7 +22160,7 @@ TONE: Urgent but methodical. Think military mission briefing meets management co
 
 ;
 /* ===== js/components/forge/clay-layer.js ===== */
-window.AmrScenarioModels.register("claylayer", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("claylayer", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('clayLayerComponent', () => ({
         inputs: {
             layerName: '',
@@ -22204,8 +22209,8 @@ window.AmrScenarioModels.register("claylayer", ({window,document,Alpine,setTimeo
             const db = this._classDB();
             let bestKey = 'inertia', bestScore = 0;
             Object.entries(db).forEach(([key, cfg]) => {
-                const score = cfg.keywords.filter(kw => lower.includes(kw)).length;
-                if (score > bestScore) { bestScore = score; bestKey = key; }
+                const score = $am("classifyObjection","count",(cfg.keywords.filter(kw => lower.includes(kw)).length));
+                if ($am("classifyObjection",">",(score),(bestScore))) { bestScore = score; bestKey = key; }
             });
             return { key: bestKey, ...db[bestKey] };
         },
@@ -22224,12 +22229,12 @@ window.AmrScenarioModels.register("claylayer", ({window,document,Alpine,setTimeo
             _toast('Clay layer added!', 'success');
         },
 
-        removeLayer(id) { this.layers = this.layers.filter(l => l.id !== id); },
+        removeLayer(id) { this.layers = this.layers.filter(l => $am("layers","!==",(l.id),(id))); },
 
         calculate() {
             Alpine.store('gamification').trackToolUse('claylayer', 'forge');
             Alpine.store('gamification').trackCalculation('Clay Layer Analysis');
-            if (this.layers.length === 0) return _toast('Add at least one clay layer.', 'warning');
+            if ($am("calculate","===",(this.layers.length),(0))) return _toast('Add at least one clay layer.', 'warning');
             this.loading = true;
             this.result = null;
             setTimeout(() => { this.runMath(); this.loading = false; }, 600);
@@ -22238,28 +22243,28 @@ window.AmrScenarioModels.register("claylayer", ({window,document,Alpine,setTimeo
         runMath() {
             const db = this._classDB();
             const counts = { Fear: 0, Control: 0, Ignorance: 0, Inertia: 0 };
-            this.layers.forEach(l => { counts[l.classification] = (counts[l.classification] || 0) + 1; });
+            this.layers.forEach(l => { counts[l.classification] = $am("runMath","+",(counts[l.classification] || 0),(1)); });
 
-            const dominantType = Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
+            const dominantType = Object.entries(counts).sort((a, b) => $am("dominantType","-",(b[1]),(a[1])))[0][0];
 
             // resistance_score = sum(layer_resistance_count * influence) / total_influence
-            const totalInfluence = this.layers.reduce((s, l) => s + l.influence, 0);
-            const weightedResistance = this.layers.reduce((s, l) => s + l.resists.length * l.influence, 0);
-            const resistanceScore = totalInfluence > 0 ? Math.round((weightedResistance / totalInfluence) * 20) : 0;
-            const clampedScore = Math.min(100, resistanceScore);
+            const totalInfluence = this.layers.reduce((s, l) => $am("totalInfluence","+",(s),(l.influence)), 0);
+            const weightedResistance = this.layers.reduce((s, l) => $am("weightedResistance","+",(s),($am("weightedResistance","*",(l.resists.length),(l.influence)))), 0);
+            const resistanceScore = $am("resistanceScore",">",(totalInfluence),(0)) ? $am("resistanceScore","round",($am("resistanceScore","*",($am("resistanceScore","/",(weightedResistance),(totalInfluence))),(20)))) : 0;
+            const clampedScore = $am("clampedScore","min",(100),(resistanceScore));
 
             // Breakthrough probability per layer
             const breakthroughByLayer = this.layers.map(l => {
-                const resistCount = l.resists.length;
+                const resistCount = $am("resistCount","count",(l.resists.length));
                 // Higher influence + more resistances = lower breakthrough probability
-                const prob = Math.max(5, Math.round(100 - (resistCount * 12 + l.influence * 4)));
+                const prob = $am("prob","max",(5),($am("prob","round",($am("prob","-",(100),($am("prob","+",($am("prob","*",(resistCount),(12))),($am("prob","*",(l.influence),(4))))))))));
                 return { name: l.name, probability: prob, classification: l.classification };
             });
 
             let verdict = 'Manageable', color = 'text-green-400';
-            if (clampedScore > 80) { verdict = 'Entrenched Bureaucracy'; color = 'text-red-500'; }
-            else if (clampedScore > 60) { verdict = 'Significant Resistance'; color = 'text-yellow-500'; }
-            else if (clampedScore > 40) { verdict = 'Moderate Friction'; color = 'text-blue-400'; }
+            if ($am("clampedScore",">",(clampedScore),(80))) { verdict = 'Entrenched Bureaucracy'; color = 'text-red-500'; }
+            else if ($am("clampedScore",">",(clampedScore),(60))) { verdict = 'Significant Resistance'; color = 'text-yellow-500'; }
+            else if ($am("clampedScore",">",(clampedScore),(40))) { verdict = 'Moderate Friction'; color = 'text-blue-400'; }
 
             // Chart
             this.$nextTick(() => {
@@ -22274,7 +22279,7 @@ window.AmrScenarioModels.register("claylayer", ({window,document,Alpine,setTimeo
             });
 
             this.result = {
-                totalLayers: this.layers.length, counts, dominantType,
+                totalLayers: $am("totalLayers","count",(this.layers.length)), counts, dominantType,
                 resistanceScore: clampedScore, verdict, color,
                 breakthroughByLayer, totalInfluence,
                 primaryStrategy: db[dominantType.toLowerCase()]?.strategy || db.inertia.strategy
@@ -22287,11 +22292,11 @@ window.AmrScenarioModels.register("claylayer", ({window,document,Alpine,setTimeo
             if (!this.result) return 'Analyze layers first.';
             const r = this.result;
             const layerText = this.layers.map((l, i) =>
-                `Layer ${i + 1}: "${l.name}" | Influence: ${l.influence}/10 | Type: ${l.classification}\n  Objection: "${l.primaryObjection}"\n  Resists: ${l.resists.join(', ') || 'None'}\n  Breakthrough: ${r.breakthroughByLayer[i]?.probability}%\n  Strategy: ${l.strategy}`
+                `Layer ${$am("layerText","+",(i),(1))}: "${l.name}" | Influence: ${l.influence}/10 | Type: ${l.classification}\n  Objection: "${l.primaryObjection}"\n  Resists: ${l.resists.join(', ') || 'None'}\n  Breakthrough: ${r.breakthroughByLayer[i]?.probability}%\n  Strategy: ${l.strategy}`
             ).join('\n\n');
 
             const history = window.StorageHelpers ? window.StorageHelpers.load('clayLayer') : [];
-            const trend = history.length > 1 ? `Previous resistance: ${history[history.length - 2].resistanceScore} -> Now: ${r.resistanceScore}` : 'First analysis';
+            const trend = $am("trend",">",(history.length),(1)) ? `Previous resistance: ${history[$am("trend","-",(history.length),(2))].resistanceScore} -> Now: ${r.resistanceScore}` : 'First analysis';
 
             return `ACT AS: Organizational Change Management Expert and Political Strategist.
 
@@ -22330,7 +22335,7 @@ Generate a per-layer engagement plan:
 
 ;
 /* ===== js/components/forge/flywheel-builder.js ===== */
-window.AmrScenarioModels.register("flywheel", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("flywheel", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('flywheelBuilderComponent', () => ({
         inputs: { nodeName: '' },
         nodes: [],
@@ -22341,8 +22346,8 @@ window.AmrScenarioModels.register("flywheel", ({window,document,Alpine,setTimeou
 
         addNode() {
             if (!this.inputs.nodeName) return _toast('Enter a node name.', 'warning');
-            if (this.nodes.length >= 6) return _toast('Maximum 6 nodes.', 'warning');
-            if (this.nodes.find(n => n.name.toLowerCase() === this.inputs.nodeName.toLowerCase())) {
+            if ($am("addNode",">=",(this.nodes.length),(6))) return _toast('Maximum 6 nodes.', 'warning');
+            if (this.nodes.find(n => $am("addNode","===",(n.name.toLowerCase()),(this.inputs.nodeName.toLowerCase())))) {
                 return _toast('Node already exists.', 'warning');
             }
             this.nodes.push({ id: Date.now(), name: this.inputs.nodeName });
@@ -22352,17 +22357,17 @@ window.AmrScenarioModels.register("flywheel", ({window,document,Alpine,setTimeou
         },
 
         removeNode(id) {
-            this.nodes = this.nodes.filter(n => n.id !== id);
+            this.nodes = this.nodes.filter(n => $am("nodes","!==",(n.id),(id)));
             this.rebuildLinks();
         },
 
         rebuildLinks() {
-            if (this.nodes.length < 2) { this.links = []; return; }
+            if ($am("rebuildLinks","<",(this.nodes.length),(2))) { this.links = []; return; }
             const newLinks = [];
             for (let i = 0; i < this.nodes.length; i++) {
                 const from = this.nodes[i];
-                const to = this.nodes[(i + 1) % this.nodes.length];
-                const existing = this.links.find(l => l.fromId === from.id && l.toId === to.id);
+                const to = this.nodes[$am("rebuildLinks","%",($am("rebuildLinks","+",(i),(1))),(this.nodes.length))];
+                const existing = this.links.find(l => $am("existing","===",(l.fromId),(from.id)) && $am("existing","===",(l.toId),(to.id)));
                 newLinks.push({
                     fromId: from.id, fromName: from.name,
                     toId: to.id, toName: to.name,
@@ -22377,21 +22382,21 @@ window.AmrScenarioModels.register("flywheel", ({window,document,Alpine,setTimeou
         calculate() {
             Alpine.store('gamification').trackToolUse('flywheel', 'forge');
             Alpine.store('gamification').trackCalculation('Flywheel Builder');
-            if (this.nodes.length < 4) return _toast('Need at least 4 nodes for a flywheel.', 'warning');
+            if ($am("calculate","<",(this.nodes.length),(4))) return _toast('Need at least 4 nodes for a flywheel.', 'warning');
             this.loading = true;
             this.result = null;
             setTimeout(() => { this.runMath(); this.loading = false; }, 600);
         },
 
         runMath() {
-            const n = this.links.length;
+            const n = $am("runMath","count",(this.links.length));
             const strengths = this.links.map(l => l.strength);
-            const product = strengths.reduce((acc, s) => acc * s, 1);
-            const momentum = Math.round(Math.pow(product, 1 / n) * 20);
+            const product = strengths.reduce((acc, s) => $am("product","*",(acc),(s)), 1);
+            const momentum = $am("momentum","round",($am("momentum","*",($am("momentum","pow",(product),($am("momentum","/",(1),(n))))),(20))));
 
             // Weakest link with recommendation
             let weakestIdx = 0;
-            strengths.forEach((s, i) => { if (s < strengths[weakestIdx]) weakestIdx = i; });
+            strengths.forEach((s, i) => { if ($am("runMath","<",(s),(strengths[weakestIdx]))) weakestIdx = i; });
             const weakestLink = this.links[weakestIdx];
             const weakRecommendations = [
                 `Audit the handoff from "${weakestLink.fromName}" to "${weakestLink.toName}" for friction points`,
@@ -22403,11 +22408,11 @@ window.AmrScenarioModels.register("flywheel", ({window,document,Alpine,setTimeou
             // Strongest segment: consecutive pair with highest combined strength
             let bestSegStart = 0, bestSegScore = 0;
             for (let i = 0; i < n; i++) {
-                const j = (i + 1) % n;
-                const combined = strengths[i] + strengths[j];
-                if (combined > bestSegScore) { bestSegScore = combined; bestSegStart = i; }
+                const j = $am("runMath","%",($am("runMath","+",(i),(1))),(n));
+                const combined = $am("combined","+",(strengths[i]),(strengths[j]));
+                if ($am("combined",">",(combined),(bestSegScore))) { bestSegScore = combined; bestSegStart = i; }
             }
-            const segNext = (bestSegStart + 1) % n;
+            const segNext = $am("segNext","%",($am("segNext","+",(bestSegStart),(1))),(n));
             const strongestSegment = {
                 links: [this.links[bestSegStart], this.links[segNext]],
                 score: bestSegScore
@@ -22418,24 +22423,24 @@ window.AmrScenarioModels.register("flywheel", ({window,document,Alpine,setTimeou
                 link: `${l.fromName} -> ${l.toName}`,
                 strength: l.strength,
                 priority: i
-            })).sort((a, b) => a.strength - b.strength);
+            })).sort((a, b) => $am("investmentPriority","-",(a.strength),(b.strength)));
 
             // Flywheel velocity and energy leakage
-            const flywheelVelocity = Math.round(momentum * this.nodes.length / 10);
-            const energyLeakage = this.links.filter(l => l.strength < 3);
+            const flywheelVelocity = $am("flywheelVelocity","round",($am("flywheelVelocity","/",($am("flywheelVelocity","*",(momentum),(this.nodes.length))),(10))));
+            const energyLeakage = this.links.filter(l => $am("energyLeakage","<",(l.strength),(3)));
 
             let verdict = 'Spinning Strong', color = 'text-green-400';
-            if (momentum < 40) { verdict = 'Stuck Flywheel'; color = 'text-red-500'; }
-            else if (momentum < 60) { verdict = 'Grinding Gears'; color = 'text-yellow-500'; }
-            else if (momentum < 80) { verdict = 'Building Momentum'; color = 'text-blue-400'; }
+            if ($am("momentum","<",(momentum),(40))) { verdict = 'Stuck Flywheel'; color = 'text-red-500'; }
+            else if ($am("momentum","<",(momentum),(60))) { verdict = 'Grinding Gears'; color = 'text-yellow-500'; }
+            else if ($am("momentum","<",(momentum),(80))) { verdict = 'Building Momentum'; color = 'text-blue-400'; }
 
             this.result = {
                 momentum, flywheelVelocity,
-                avgStrength: (strengths.reduce((a, b) => a + b, 0) / n).toFixed(1),
+                avgStrength: $am("avgStrength","fixed",($am("avgStrength","/",(strengths.reduce((a, b) => $am("avgStrength","+",(a),(b)), 0)),(n))),(1)),
                 weakestLink: { ...weakestLink, strength: strengths[weakestIdx], recommendations: weakRecommendations },
                 strongestSegment, investmentPriority, energyLeakage,
                 verdict, color,
-                nodeCount: this.nodes.length, linkCount: n,
+                nodeCount: $am("nodeCount","count",(this.nodes.length)), linkCount: n,
                 strengths
             };
 
@@ -22488,8 +22493,8 @@ window.AmrScenarioModels.register("flywheel", ({window,document,Alpine,setTimeou
             if (!this.result) return 'Calculate first.';
             const r = this.result;
             const cycleText = this.links.map(l => `${l.fromName} --(${l.strength}/5)--> ${l.toName}`).join('\n');
-            const investText = r.investmentPriority.map((ip, i) => `${i + 1}. ${ip.link} (strength: ${ip.strength}/5)`).join('\n');
-            const leakText = r.energyLeakage.length > 0
+            const investText = r.investmentPriority.map((ip, i) => `${$am("investText","+",(i),(1))}. ${ip.link} (strength: ${ip.strength}/5)`).join('\n');
+            const leakText = $am("leakText",">",(r.energyLeakage.length),(0))
                 ? r.energyLeakage.map(l => `- ${l.fromName} -> ${l.toName} (${l.strength}/5)`).join('\n')
                 : 'None detected';
 
@@ -22508,7 +22513,7 @@ ${cycleText}
 ## WEAKEST LINK
 ${r.weakestLink.fromName} -> ${r.weakestLink.toName} (${r.weakestLink.strength}/5)
 Recommendations:
-${r.weakestLink.recommendations.map((rec, i) => `${i + 1}. ${rec}`).join('\n')}
+${r.weakestLink.recommendations.map((rec, i) => `${$am("generatePrompt","+",(i),(1))}. ${rec}`).join('\n')}
 
 ## STRONGEST SEGMENT (consecutive pair)
 ${r.strongestSegment.links.map(l => l.fromName).join(' -> ')} -> ${r.strongestSegment.links[1].toName} (combined: ${r.strongestSegment.score}/10)
@@ -22777,7 +22782,7 @@ ${r.regulatorTemplate ? '## Regulator Template\n\n' + r.regulatorTemplate : ''}`
 
 ;
 /* ===== js/components/forge/policy-encoder.js ===== */
-window.AmrScenarioModels.register("policyencoder", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("policyencoder", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('policyEncoderComponent', () => ({
         // Phase 1.5 — Policy-as-Code Encoder (Ch.9 Meridian case study)
         // Translates plain-English risk policy into structured JSON-DMN rules
@@ -22927,23 +22932,23 @@ Manual review required if:
             for (const r of rules) {
                 if (r.section !== 'approve') continue;
                 if (r.op === '<' && r.field === 'dti') {
-                    cases.push({ kind: 'edge', label: 'DTI just under cap', expected: 'APPROVE', input: { ...baselinePass, dti: r.value - 0.5 } });
+                    cases.push({ kind: 'edge', label: 'DTI just under cap', expected: 'APPROVE', input: { ...baselinePass, dti: $am("dti","-",(r.value),(0.5)) } });
                     cases.push({ kind: 'edge', label: 'DTI exactly at cap', expected: 'REJECT', input: { ...baselinePass, dti: r.value } });
-                    cases.push({ kind: 'fail', label: 'DTI 5% over cap',     expected: 'REJECT', input: { ...baselinePass, dti: r.value + 5 } });
+                    cases.push({ kind: 'fail', label: 'DTI 5% over cap',     expected: 'REJECT', input: { ...baselinePass, dti: $am("dti","+",(r.value),(5)) } });
                 }
                 if (r.op === '>=' && r.field === 'creditScore') {
                     cases.push({ kind: 'edge', label: 'Credit score at floor', expected: 'APPROVE', input: { ...baselinePass, creditScore: r.value } });
-                    cases.push({ kind: 'edge', label: 'Credit score 1 below', expected: 'REJECT', input: { ...baselinePass, creditScore: r.value - 1 } });
-                    cases.push({ kind: 'fail', label: 'Credit score 100 below', expected: 'REJECT', input: { ...baselinePass, creditScore: r.value - 100 } });
+                    cases.push({ kind: 'edge', label: 'Credit score 1 below', expected: 'REJECT', input: { ...baselinePass, creditScore: $am("creditScore","-",(r.value),(1)) } });
+                    cases.push({ kind: 'fail', label: 'Credit score 100 below', expected: 'REJECT', input: { ...baselinePass, creditScore: $am("creditScore","-",(r.value),(100)) } });
                 }
                 if (r.op === '>=' && r.field === 'employmentMonths') {
                     cases.push({ kind: 'edge', label: 'Employment exactly at floor', expected: 'APPROVE', input: { ...baselinePass, employmentMonths: r.value } });
-                    cases.push({ kind: 'fail', label: 'Employment 1 month under',     expected: 'REJECT', input: { ...baselinePass, employmentMonths: r.value - 1 } });
+                    cases.push({ kind: 'fail', label: 'Employment 1 month under',     expected: 'REJECT', input: { ...baselinePass, employmentMonths: $am("employmentMonths","-",(r.value),(1)) } });
                 }
                 if (r.op === 'between' && r.field === 'loanAmount') {
                     cases.push({ kind: 'edge', label: 'Loan at minimum', expected: 'APPROVE', input: { ...baselinePass, loanAmount: r.lo } });
                     cases.push({ kind: 'edge', label: 'Loan at maximum', expected: 'APPROVE', input: { ...baselinePass, loanAmount: r.hi } });
-                    cases.push({ kind: 'fail', label: 'Loan over maximum', expected: 'REJECT', input: { ...baselinePass, loanAmount: r.hi + 1 } });
+                    cases.push({ kind: 'fail', label: 'Loan over maximum', expected: 'REJECT', input: { ...baselinePass, loanAmount: $am("loanAmount","+",(r.hi),(1)) } });
                 }
             }
 
@@ -22972,17 +22977,17 @@ Manual review required if:
             }
             return {
                 rules: parsed.map((r, i) => ({
-                    id: `R${(i + 1).toString().padStart(3, '0')}`,
+                    id: `R${($am("rules","+",(i),(1))).toString().padStart(3, '0')}`,
                     section: r.section.toUpperCase(),
                     field: r.field,
                     op: r.op,
-                    value: r.op === 'between' ? `[${r.lo}, ${r.hi}]` : (r.value !== undefined ? r.value : ''),
+                    value: r.op === 'between' ? `[${r.lo}, ${r.hi}]` : ($am("value","!==",(r.value),(undefined)) ? r.value : ''),
                     raw: r.raw
                 })),
                 meta: {
-                    sections: { approve: byClass.approve.length, reject: byClass.reject.length, review: byClass.review.length },
+                    sections: { approve: $am("approve","count",(byClass.approve.length)), reject: $am("reject","count",(byClass.reject.length)), review: $am("review","count",(byClass.review.length)) },
                     fieldsReferenced: [...new Set(parsed.map(r => r.field))],
-                    totalRules: parsed.length
+                    totalRules: $am("totalRules","count",(parsed.length))
                 }
             };
         },
@@ -23052,19 +23057,19 @@ Manual review required if:
             };
 
             this.result = {
-                parsedCount: parsed.length,
+                parsedCount: $am("parsedCount","count",(parsed.length)),
                 dmn, tests, drift, gloss, jsonSpec,
                 coverage: {
                     parsedFields: dmn.meta.fieldsReferenced,
                     sections: dmn.meta.sections,
-                    testCount: tests.length
+                    testCount: $am("testCount","count",(tests.length))
                 }
             };
 
             try {
                 window.StorageHelpers?.save('policyencoder', {
                     policyName: inp.policyName,
-                    parsedCount: parsed.length,
+                    parsedCount: $am("parsedCount","count",(parsed.length)),
                     timestamp: Date.now()
                 }, 10);
             } catch (_) {}
@@ -23089,7 +23094,7 @@ Manual review required if:
 
         copyGloss() {
             if (!this.result) return;
-            navigator.clipboard.writeText(this.result.gloss + '\n\n' + this.result.drift).then(() => {
+            navigator.clipboard.writeText($am("copyGloss","+",(this.result.gloss + '\n\n'),(this.result.drift))).then(() => {
                 if (typeof _toast === 'function') _toast('Auditor gloss copied.', 'success');
             });
         },
@@ -23138,7 +23143,7 @@ TONE: Senior in-house counsel reviewing an outside vendor's work product. Specif
 
 ;
 /* ===== js/components/forge/adaptation-flywheel.js ===== */
-﻿window.AmrScenarioModels.register("adaptflywheel", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+﻿window.AmrScenarioModels.register("adaptflywheel", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('adaptationFlywheelComponent', () => ({
         // Tier D #19 — Continuous Adaptation Flywheel Engine
         // Anchored to: Ch.10 Sense → Decide → Execute (specific 3-gear model)
@@ -23179,17 +23184,17 @@ TONE: Senior in-house counsel reviewing an outside vendor's work product. Specif
             Alpine.store('gamification').trackToolUse('adaptflywheel', 'forge');
             this.loading = true; this.result = null;
             setTimeout(() => {
-                const senseScore = Math.round(Object.values(this.gears.sense).reduce((s, v) => s + v, 0) / Object.keys(this.gears.sense).length);
-                const decideScore = Math.round(Object.values(this.gears.decide).reduce((s, v) => s + v, 0) / Object.keys(this.gears.decide).length);
-                const executeScore = Math.round(Object.values(this.gears.execute).reduce((s, v) => s + v, 0) / Object.keys(this.gears.execute).length);
+                const senseScore = $am("senseScore","round",($am("senseScore","/",(Object.values(this.gears.sense).reduce((s, v) => $am("senseScore","+",(s),(v)), 0)),(Object.keys(this.gears.sense).length))));
+                const decideScore = $am("decideScore","round",($am("decideScore","/",(Object.values(this.gears.decide).reduce((s, v) => $am("decideScore","+",(s),(v)), 0)),(Object.keys(this.gears.decide).length))));
+                const executeScore = $am("executeScore","round",($am("executeScore","/",(Object.values(this.gears.execute).reduce((s, v) => $am("executeScore","+",(s),(v)), 0)),(Object.keys(this.gears.execute).length))));
 
                 // Rotation speed = harmonic mean (constrained by weakest gear)
-                const harmonic = 3 / ((1 / senseScore) + (1 / decideScore) + (1 / executeScore));
-                const rotationSpeed = Math.round(harmonic * 10);
+                const harmonic = $am("harmonic","/",(3),($am("harmonic","+",($am("harmonic","+",($am("harmonic","/",(1),(senseScore))),($am("harmonic","/",(1),(decideScore))))),($am("harmonic","/",(1),(executeScore))))));
+                const rotationSpeed = $am("rotationSpeed","round",($am("rotationSpeed","*",(harmonic),(10))));
 
                 // Bottleneck identification
                 const scores = { sense: senseScore, decide: decideScore, execute: executeScore };
-                const bottleneck = Object.keys(scores).reduce((min, k) => scores[k] < scores[min] ? k : min, 'sense');
+                const bottleneck = Object.keys(scores).reduce((min, k) => $am("bottleneck","<",(scores[k]),(scores[min])) ? k : min, 'sense');
                 const bottleneckScore = scores[bottleneck];
 
                 // Bottleneck actions
@@ -23212,9 +23217,9 @@ TONE: Senior in-house counsel reviewing an outside vendor's work product. Specif
                 };
 
                 let verdict, verdictColor;
-                if (rotationSpeed >= 80) { verdict = 'DBS-CLASS FLYWHEEL'; verdictColor = 'text-green-400'; }
-                else if (rotationSpeed >= 60) { verdict = 'GOOD ROTATION'; verdictColor = 'text-yellow-400'; }
-                else if (rotationSpeed >= 40) { verdict = 'GEAR SLIPPING'; verdictColor = 'text-orange-400'; }
+                if ($am("rotationSpeed",">=",(rotationSpeed),(80))) { verdict = 'DBS-CLASS FLYWHEEL'; verdictColor = 'text-green-400'; }
+                else if ($am("rotationSpeed",">=",(rotationSpeed),(60))) { verdict = 'GOOD ROTATION'; verdictColor = 'text-yellow-400'; }
+                else if ($am("rotationSpeed",">=",(rotationSpeed),(40))) { verdict = 'GEAR SLIPPING'; verdictColor = 'text-orange-400'; }
                 else { verdict = 'STATIC — Roadmap mindset'; verdictColor = 'text-red-400'; }
 
                 this.result = {
@@ -23325,59 +23330,58 @@ TONE: Senior leader's coach. Diagnostic, then prescriptive.`;
             for (let m = 0; m <= horizon; m++) {
                 // Throughput = capability × (trust/100) × coefficient × backlog
                 // (You can't deliver more than you have in backlog)
-                const throughput = Math.min(backlog,
-                    capability * (trust / 100) * s.throughputCoefficient * backlog);
+                const throughput = $am("throughput","min",(backlog),($am("throughput","*",($am("throughput","*",($am("throughput","*",(capability),($am("throughput","/",(trust),(100))))),(s.throughputCoefficient))),(backlog))));
 
                 // Trust dynamics: REINFORCING. Cooperation × successful_delivery grows trust;
                 // blame erodes it. Throughput per month reinforces trust.
-                const trustInflow = (parseFloat(s.cooperationRate) || 5) * (throughput / Math.max(1, backlog * 0.1));
+                const trustInflow = $am("trustInflow","*",(parseFloat(s.cooperationRate) || 5),($am("trustInflow","/",(throughput),($am("trustInflow","max",(1),($am("trustInflow","*",(backlog),(0.1))))))));
                 const trustOutflow = parseFloat(s.blameRate) || 3;
-                trust = Math.max(0, Math.min(100, trust + trustInflow - trustOutflow));
+                trust = $am("trust","max",(0),($am("trust","min",(100),($am("trust","-",($am("trust","+",(trust),(trustInflow))),(trustOutflow))))));
 
                 // Capability dynamics: training input lags by delay months.
                 const incomingTraining = trainingBuffer.shift();
                 trainingBuffer.push(parseFloat(s.trainingRate) || 4);
-                const attrition = (parseFloat(s.attritionRate) || 3) * (1 + (100 - trust) / 100); // low trust → more attrition
-                capability = Math.max(0, Math.min(100, capability + incomingTraining - attrition));
+                const attrition = $am("attrition","*",(parseFloat(s.attritionRate) || 3),($am("attrition","+",(1),($am("attrition","/",($am("attrition","-",(100),(trust))),(100)))))); // low trust → more attrition
+                capability = $am("capability","max",(0),($am("capability","min",(100),($am("capability","-",($am("capability","+",(capability),(incomingTraining))),(attrition))))));
 
                 // Backlog dynamics: BALANCING. Demand inflow vs throughput outflow.
-                backlog = Math.max(0, backlog + (parseFloat(s.demandRate) || 10) - throughput);
+                backlog = $am("backlog","max",(0),($am("backlog","-",($am("backlog","+",(backlog),(parseFloat(s.demandRate) || 10))),(throughput))));
 
                 trajectory.push({
                     month: m,
-                    trust: Math.round(trust * 10) / 10,
-                    capability: Math.round(capability * 10) / 10,
-                    backlog: Math.round(backlog),
-                    throughput: Math.round(throughput * 10) / 10
+                    trust: $am("trust","/",($am("trust","round",($am("trust","*",(trust),(10))))),(10)),
+                    capability: $am("capability","/",($am("capability","round",($am("capability","*",(capability),(10))))),(10)),
+                    backlog: $am("backlog","round",(backlog)),
+                    throughput: $am("throughput","/",($am("throughput","round",($am("throughput","*",(throughput),(10))))),(10))
                 });
 
                 // Detect events
-                if (m === Math.floor(horizon / 4) && backlog > parseFloat(s.initBacklog) * 1.5) {
+                if ($am("runSysDyn","===",(m),($am("runSysDyn","floor",($am("runSysDyn","/",(horizon),(4)))))) && $am("runSysDyn",">",(backlog),($am("runSysDyn","*",(parseFloat(s.initBacklog)),(1.5))))) {
                     events.push({ month: m, msg: 'BACKLOG SPIRAL — demand outpacing throughput', sev: 'warn' });
                 }
-                if (trust < 20 && events.find(e => e.msg.includes('TRUST')) === undefined) {
+                if ($am("runSysDyn","<",(trust),(20)) && $am("runSysDyn","===",(events.find(e => e.msg.includes('TRUST'))),(undefined))) {
                     events.push({ month: m, msg: 'TRUST COLLAPSE — Watermelon culture territory', sev: 'crit' });
                 }
-                if (capability < 20 && events.find(e => e.msg.includes('CAPABILITY')) === undefined) {
+                if ($am("runSysDyn","<",(capability),(20)) && $am("runSysDyn","===",(events.find(e => e.msg.includes('CAPABILITY'))),(undefined))) {
                     events.push({ month: m, msg: 'CAPABILITY DRAIN — talent left, can\'t deliver', sev: 'crit' });
                 }
             }
 
             // Steady-state diagnosis
-            const finalTrust = trajectory[trajectory.length - 1].trust;
-            const finalCap = trajectory[trajectory.length - 1].capability;
-            const finalBacklog = trajectory[trajectory.length - 1].backlog;
+            const finalTrust = trajectory[$am("finalTrust","-",(trajectory.length),(1))].trust;
+            const finalCap = trajectory[$am("finalCap","-",(trajectory.length),(1))].capability;
+            const finalBacklog = trajectory[$am("finalBacklog","-",(trajectory.length),(1))].backlog;
             const initBacklog = parseFloat(s.initBacklog);
 
             // Detect dominant loop
             let dominantLoop, dominantLoopColor;
-            if (finalTrust > 80 && finalCap > 80 && finalBacklog < initBacklog * 0.5) {
+            if ($am("runSysDyn",">",(finalTrust),(80)) && $am("runSysDyn",">",(finalCap),(80)) && $am("runSysDyn","<",(finalBacklog),($am("runSysDyn","*",(initBacklog),(0.5))))) {
                 dominantLoop = 'REINFORCING (virtuous) — trust + capability compound, backlog drains.';
                 dominantLoopColor = 'text-green-400';
-            } else if (finalBacklog > initBacklog * 2 || finalTrust < 30 || finalCap < 30) {
+            } else if ($am("runSysDyn",">",(finalBacklog),($am("runSysDyn","*",(initBacklog),(2)))) || $am("runSysDyn","<",(finalTrust),(30)) || $am("runSysDyn","<",(finalCap),(30))) {
                 dominantLoop = 'BALANCING (vicious) — collapse trajectory: backlog grows, trust/capability drain.';
                 dominantLoopColor = 'text-red-400';
-            } else if (Math.abs(finalBacklog - initBacklog) < initBacklog * 0.2) {
+            } else if ($am("runSysDyn","<",($am("runSysDyn","abs",($am("runSysDyn","-",(finalBacklog),(initBacklog))))),($am("runSysDyn","*",(initBacklog),(0.2))))) {
                 dominantLoop = 'EQUILIBRIUM — system is stable but stuck. Increase one driver to break out.';
                 dominantLoopColor = 'text-yellow-400';
             } else {
@@ -23387,10 +23391,10 @@ TONE: Senior leader's coach. Diagnostic, then prescriptive.`;
 
             // Recommendations
             const recs = [];
-            if (finalCap < 50) recs.push('Capability < 50: Increase training rate OR reduce attrition (improve trust as side-effect).');
-            if (finalTrust < 50) recs.push('Trust < 50: Watermelon culture present. Cut blame rate before adding capability.');
-            if (finalBacklog > initBacklog * 1.5) recs.push('Backlog growing: demand exceeds throughput. Either limit WIP or invest in throughput coefficient (DevOps automation).');
-            if (recs.length === 0) recs.push('System is healthy. Maintain current rates and re-measure quarterly.');
+            if ($am("runSysDyn","<",(finalCap),(50))) recs.push('Capability < 50: Increase training rate OR reduce attrition (improve trust as side-effect).');
+            if ($am("runSysDyn","<",(finalTrust),(50))) recs.push('Trust < 50: Watermelon culture present. Cut blame rate before adding capability.');
+            if ($am("runSysDyn",">",(finalBacklog),($am("runSysDyn","*",(initBacklog),(1.5))))) recs.push('Backlog growing: demand exceeds throughput. Either limit WIP or invest in throughput coefficient (DevOps automation).');
+            if ($am("runSysDyn","===",(recs.length),(0))) recs.push('System is healthy. Maintain current rates and re-measure quarterly.');
 
             this.sysDynResult = {
                 trajectory, events,
@@ -23413,7 +23417,7 @@ TONE: Senior leader's coach. Diagnostic, then prescriptive.`;
             lines.push(`- Capability: ${r.final.capability}/100`);
             lines.push(`- Backlog: ${r.final.backlog} units`);
             lines.push('');
-            if (r.events.length > 0) {
+            if ($am("copySysDyn",">",(r.events.length),(0))) {
                 lines.push('## Events Triggered');
                 r.events.forEach(e => lines.push(`- M${e.month} [${e.sev.toUpperCase()}]: ${e.msg}`));
                 lines.push('');
@@ -23472,13 +23476,13 @@ TONE: Senior leader's coach. Diagnostic, then prescriptive.`;
         kalmanResult: null,
 
         addKalmanObservation() {
-            if (this.kalmanSeries.length >= 30) return _toast('Max 30 observations.', 'warning');
-            const day = Math.max(0, ...this.kalmanSeries.map(s => s.day)) + 1;
+            if ($am("addKalmanObservation",">=",(this.kalmanSeries.length),(30))) return _toast('Max 30 observations.', 'warning');
+            const day = $am("day","+",($am("day","reading",(Math.max(0, ...this.kalmanSeries.map(s => s.day))))),(1));
             this.kalmanSeries.push({ day, observed: 65 });
         },
         removeKalmanObservation(day) {
-            if (this.kalmanSeries.length <= 5) return;
-            this.kalmanSeries = this.kalmanSeries.filter(s => s.day !== day);
+            if ($am("removeKalmanObservation","<=",(this.kalmanSeries.length),(5))) return;
+            this.kalmanSeries = this.kalmanSeries.filter(s => $am("kalmanSeries","!==",(s.day),(day)));
         },
 
         runKalman() {
@@ -23489,64 +23493,64 @@ TONE: Senior leader's coach. Diagnostic, then prescriptive.`;
             let P = parseFloat(k.initialVariance) || 100;
 
             const trace = [];
-            const series = [...this.kalmanSeries].sort((a, b) => a.day - b.day);
+            const series = [...this.kalmanSeries].sort((a, b) => $am("series","-",(a.day),(b.day)));
 
             series.forEach(s => {
                 const z = parseFloat(s.observed) || 0;
                 // Predict
                 const xPredicted = xHat;
-                const PPredicted = P + Q;
+                const PPredicted = $am("PPredicted","+",(P),(Q));
                 // Innovation
-                const y = z - xPredicted;
+                const y = $am("runKalman","-",(z),(xPredicted));
                 // Kalman gain
-                const K = PPredicted / (PPredicted + R);
+                const K = $am("runKalman","/",(PPredicted),($am("runKalman","+",(PPredicted),(R))));
                 // Update
-                xHat = xPredicted + K * y;
-                P = (1 - K) * PPredicted;
+                xHat = $am("xHat","+",(xPredicted),($am("xHat","*",(K),(y))));
+                P = $am("runKalman","*",($am("runKalman","-",(1),(K))),(PPredicted));
 
                 trace.push({
                     day: s.day,
                     observed: z,
-                    predicted: Math.round(xPredicted * 10) / 10,
-                    kalmanGain: Math.round(K * 1000) / 1000,
-                    estimated: Math.round(xHat * 10) / 10,
-                    variance: Math.round(P * 100) / 100,
-                    stdDev: Math.round(Math.sqrt(P) * 100) / 100,
-                    innovation: Math.round(y * 10) / 10
+                    predicted: $am("predicted","/",($am("predicted","round",($am("predicted","*",(xPredicted),(10))))),(10)),
+                    kalmanGain: $am("kalmanGain","/",($am("kalmanGain","round",($am("kalmanGain","*",(K),(1000))))),(1000)),
+                    estimated: $am("estimated","/",($am("estimated","round",($am("estimated","*",(xHat),(10))))),(10)),
+                    variance: $am("variance","/",($am("variance","round",($am("variance","*",(P),(100))))),(100)),
+                    stdDev: $am("stdDev","/",($am("stdDev","round",($am("stdDev","*",($am("stdDev","sqrt",(P))),(100))))),(100)),
+                    innovation: $am("innovation","/",($am("innovation","round",($am("innovation","*",(y),(10))))),(10))
                 });
             });
 
             // Quality metrics
             const observationVariance = (() => {
                 const obs = series.map(s => parseFloat(s.observed));
-                const mean = obs.reduce((s, v) => s + v, 0) / obs.length;
-                return obs.reduce((s, v) => s + (v - mean) ** 2, 0) / obs.length;
+                const mean = $am("mean","/",(obs.reduce((s, v) => $am("mean","+",(s),(v)), 0)),(obs.length));
+                return $am("observationVariance","/",(obs.reduce((s, v) => $am("observationVariance","+",(s),($am("observationVariance","**",($am("observationVariance","-",(v),(mean))),(2)))), 0)),(obs.length));
             })();
 
-            const final = trace[trace.length - 1];
-            const finalCi95 = { lower: final.estimated - 1.96 * final.stdDev, upper: final.estimated + 1.96 * final.stdDev };
+            const final = trace[$am("final","-",(trace.length),(1))];
+            const finalCi95 = { lower: $am("lower","-",(final.estimated),($am("lower","*",(1.96),(final.stdDev)))), upper: $am("upper","+",(final.estimated),($am("upper","*",(1.96),(final.stdDev)))) };
 
             // Forecast next 5 days (with growing uncertainty)
             let xFcast = final.estimated, pFcast = final.variance;
             const forecast = [];
             for (let h = 1; h <= 5; h++) {
-                pFcast += Q; // uncertainty grows without observations
-                const sd = Math.sqrt(pFcast);
+                (pFcast=$am("pFcast","+",(pFcast),(Q))); // uncertainty grows without observations
+                const sd = $am("runKalman","sqrt",(pFcast));
                 forecast.push({
-                    day: final.day + h,
-                    point: Math.round(xFcast * 10) / 10,
-                    lower: Math.round((xFcast - 1.96 * sd) * 10) / 10,
-                    upper: Math.round((xFcast + 1.96 * sd) * 10) / 10
+                    day: $am("day","+",(final.day),(h)),
+                    point: $am("point","/",($am("point","round",($am("point","*",(xFcast),(10))))),(10)),
+                    lower: $am("lower","/",($am("lower","round",($am("lower","*",($am("lower","-",(xFcast),($am("lower","*",(1.96),(sd))))),(10))))),(10)),
+                    upper: $am("upper","/",($am("upper","round",($am("upper","*",($am("upper","+",(xFcast),($am("upper","*",(1.96),(sd))))),(10))))),(10))
                 });
             }
 
             // Verdict
-            const noiseReduction = observationVariance > 0 ? Math.round((1 - final.variance / observationVariance) * 100) : 0;
+            const noiseReduction = $am("noiseReduction",">",(observationVariance),(0)) ? $am("noiseReduction","round",($am("noiseReduction","*",($am("noiseReduction","-",(1),($am("noiseReduction","/",(final.variance),(observationVariance))))),(100)))) : 0;
             let verdict, verdictColor;
-            if (noiseReduction >= 70) {
+            if ($am("runKalman",">=",(noiseReduction),(70))) {
                 verdict = `EXCELLENT FILTERING — Kalman cut measurement noise by ${noiseReduction}%. Trust the estimate.`;
                 verdictColor = 'text-green-400';
-            } else if (noiseReduction >= 40) {
+            } else if ($am("runKalman",">=",(noiseReduction),(40))) {
                 verdict = `MODERATE FILTERING — ${noiseReduction}% noise reduction. Reasonable signal.`;
                 verdictColor = 'text-yellow-400';
             } else {
@@ -23556,13 +23560,13 @@ TONE: Senior leader's coach. Diagnostic, then prescriptive.`;
 
             this.kalmanResult = {
                 trace, finalEstimate: final.estimated, finalStdDev: final.stdDev,
-                finalCi95: { lower: Math.round(finalCi95.lower * 10) / 10, upper: Math.round(finalCi95.upper * 10) / 10 },
-                forecast, observationVariance: Math.round(observationVariance * 10) / 10,
+                finalCi95: { lower: $am("lower","/",($am("lower","round",($am("lower","*",(finalCi95.lower),(10))))),(10)), upper: $am("upper","/",($am("upper","round",($am("upper","*",(finalCi95.upper),(10))))),(10)) },
+                forecast, observationVariance: $am("observationVariance","/",($am("observationVariance","round",($am("observationVariance","*",(observationVariance),(10))))),(10)),
                 noiseReduction,
                 Q, R,
                 verdict, verdictColor
             };
-            _toast(`Kalman: estimate ${final.estimated} ± ${(final.stdDev * 1.96).toFixed(1)} (95% CI). Filtered ${noiseReduction}% of noise.`, 'success');
+            _toast(`Kalman: estimate ${final.estimated} ± ${$am("runKalman","fixed",($am("runKalman","*",(final.stdDev),(1.96))),(1))} (95% CI). Filtered ${noiseReduction}% of noise.`, 'success');
         },
 
         copyKalman() {
@@ -23603,7 +23607,7 @@ TONE: Senior leader's coach. Diagnostic, then prescriptive.`;
 
 ;
 /* ===== js/components/forge/bionic-economics.js ===== */
-window.AmrScenarioModels.register("bioniceconomics", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("bioniceconomics", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('bionicEconomicsComponent', () => ({
         // Tier B #10 — Bionic Squad Economics Modeler
         // Anchored to: Ch.4 Klarna's "code is cheap" + Bionic Squad + Velocity Trap
@@ -23636,62 +23640,62 @@ window.AmrScenarioModels.register("bioniceconomics", ({window,document,Alpine,se
             this.result = null;
             setTimeout(() => {
                 const s = this.squad;
-                const baselineCost = s.engineers * s.avgFTECostK;
+                const baselineCost = $am("baselineCost","*",(s.engineers),(s.avgFTECostK));
 
                 // Bionic squad scenarios
-                const adoptionFraction = this.bionicAdoptionTarget / 100;
-                const effectiveMultiplier = 1 + (this.velocityMultiplierAtTarget - 1) * adoptionFraction;
-                const equivalentCapacity = s.engineers * effectiveMultiplier; // FTE-equivalent capacity
+                const adoptionFraction = $am("adoptionFraction","/",(this.bionicAdoptionTarget),(100));
+                const effectiveMultiplier = $am("effectiveMultiplier","+",(1),($am("effectiveMultiplier","*",($am("effectiveMultiplier","-",(this.velocityMultiplierAtTarget),(1))),(adoptionFraction))));
+                const equivalentCapacity = $am("equivalentCapacity","*",(s.engineers),(effectiveMultiplier)); // FTE-equivalent capacity
 
-                const toolingCost = s.engineers * s.genaiToolingPerSeatK;
-                const bionicTotalCost = baselineCost + toolingCost;
+                const toolingCost = $am("toolingCost","*",(s.engineers),(s.genaiToolingPerSeatK));
+                const bionicTotalCost = $am("bionicTotalCost","+",(baselineCost),(toolingCost));
 
                 // Productivity gain in $ terms
-                const productivityValueK = (effectiveMultiplier - 1) * baselineCost;
+                const productivityValueK = $am("productivityValueK","*",($am("productivityValueK","-",(effectiveMultiplier),(1))),(baselineCost));
 
                 // Klarna math: replace 700 agents with 1 AI assistant. Calibrate "smaller team for same output"
-                const smallerSquadSize = Math.ceil(s.engineers / effectiveMultiplier);
-                const savingsIfShrinkK = (s.engineers - smallerSquadSize) * s.avgFTECostK - (smallerSquadSize * s.genaiToolingPerSeatK);
+                const smallerSquadSize = $am("smallerSquadSize","ceil",($am("smallerSquadSize","/",(s.engineers),(effectiveMultiplier))));
+                const savingsIfShrinkK = $am("savingsIfShrinkK","-",($am("savingsIfShrinkK","*",($am("savingsIfShrinkK","-",(s.engineers),(smallerSquadSize))),(s.avgFTECostK))),($am("savingsIfShrinkK","*",(smallerSquadSize),(s.genaiToolingPerSeatK))));
 
                 // Velocity Trap: code generation outpaces compliance review
-                const newPrCycleDays = Math.max(1, Math.round(s.currentPrCycleDays / effectiveMultiplier * 10) / 10);
-                const codeToReviewRatio = s.complianceReviewDays / newPrCycleDays;
-                const velocityTrapHeat = Math.max(0, Math.min(100, Math.round((codeToReviewRatio - 1) * 12)));
+                const newPrCycleDays = $am("newPrCycleDays","max",(1),($am("newPrCycleDays","/",($am("newPrCycleDays","round",($am("newPrCycleDays","*",($am("newPrCycleDays","/",(s.currentPrCycleDays),(effectiveMultiplier))),(10))))),(10))));
+                const codeToReviewRatio = $am("codeToReviewRatio","/",(s.complianceReviewDays),(newPrCycleDays));
+                const velocityTrapHeat = $am("velocityTrapHeat","max",(0),($am("velocityTrapHeat","min",(100),($am("velocityTrapHeat","round",($am("velocityTrapHeat","*",($am("velocityTrapHeat","-",(codeToReviewRatio),(1))),(12))))))));
 
                 let trapVerdict, trapColor;
-                if (codeToReviewRatio >= 10) { trapVerdict = 'CRITICAL TRAP — Ferrari engine in rush hour'; trapColor = 'text-red-400'; }
-                else if (codeToReviewRatio >= 5) { trapVerdict = 'BUILDING TRAP'; trapColor = 'text-orange-400'; }
-                else if (codeToReviewRatio >= 2) { trapVerdict = 'MANAGEABLE'; trapColor = 'text-yellow-400'; }
+                if ($am("codeToReviewRatio",">=",(codeToReviewRatio),(10))) { trapVerdict = 'CRITICAL TRAP — Ferrari engine in rush hour'; trapColor = 'text-red-400'; }
+                else if ($am("codeToReviewRatio",">=",(codeToReviewRatio),(5))) { trapVerdict = 'BUILDING TRAP'; trapColor = 'text-orange-400'; }
+                else if ($am("codeToReviewRatio",">=",(codeToReviewRatio),(2))) { trapVerdict = 'MANAGEABLE'; trapColor = 'text-yellow-400'; }
                 else { trapVerdict = 'BALANCED'; trapColor = 'text-green-400'; }
 
                 // Reinvestment plan — saved hours per engineer per week
                 const hoursPerWeek = 40;
-                const savedHoursPerEngPerWeek = Math.round(hoursPerWeek * (effectiveMultiplier - 1) / effectiveMultiplier);
-                const totalSavedHoursPerWeek = savedHoursPerEngPerWeek * s.engineers;
+                const savedHoursPerEngPerWeek = $am("savedHoursPerEngPerWeek","round",($am("savedHoursPerEngPerWeek","/",($am("savedHoursPerEngPerWeek","*",(hoursPerWeek),($am("savedHoursPerEngPerWeek","-",(effectiveMultiplier),(1))))),(effectiveMultiplier))));
+                const totalSavedHoursPerWeek = $am("totalSavedHoursPerWeek","*",(savedHoursPerEngPerWeek),(s.engineers));
 
                 const reinvestmentPlan = [
-                    { area: 'Architecture & Design',     pct: 30, hoursPerWeek: Math.round(totalSavedHoursPerWeek * 0.30) },
-                    { area: 'Customer Research',         pct: 20, hoursPerWeek: Math.round(totalSavedHoursPerWeek * 0.20) },
-                    { area: 'Technical Debt Reduction',  pct: 20, hoursPerWeek: Math.round(totalSavedHoursPerWeek * 0.20) },
-                    { area: 'Strategy & Product',        pct: 15, hoursPerWeek: Math.round(totalSavedHoursPerWeek * 0.15) },
-                    { area: 'Mentoring & Hiring',        pct: 15, hoursPerWeek: Math.round(totalSavedHoursPerWeek * 0.15) }
+                    { area: 'Architecture & Design',     pct: 30, hoursPerWeek: $am("hoursPerWeek","round",($am("hoursPerWeek","*",(totalSavedHoursPerWeek),(0.30)))) },
+                    { area: 'Customer Research',         pct: 20, hoursPerWeek: $am("hoursPerWeek","round",($am("hoursPerWeek","*",(totalSavedHoursPerWeek),(0.20)))) },
+                    { area: 'Technical Debt Reduction',  pct: 20, hoursPerWeek: $am("hoursPerWeek","round",($am("hoursPerWeek","*",(totalSavedHoursPerWeek),(0.20)))) },
+                    { area: 'Strategy & Product',        pct: 15, hoursPerWeek: $am("hoursPerWeek","round",($am("hoursPerWeek","*",(totalSavedHoursPerWeek),(0.15)))) },
+                    { area: 'Mentoring & Hiring',        pct: 15, hoursPerWeek: $am("hoursPerWeek","round",($am("hoursPerWeek","*",(totalSavedHoursPerWeek),(0.15)))) }
                 ];
 
                 let verdict, verdictColor;
-                if (productivityValueK >= 500) { verdict = 'STRONG BIONIC CASE'; verdictColor = 'text-green-400'; }
-                else if (productivityValueK >= 200) { verdict = 'BUILDABLE CASE'; verdictColor = 'text-yellow-400'; }
+                if ($am("productivityValueK",">=",(productivityValueK),(500))) { verdict = 'STRONG BIONIC CASE'; verdictColor = 'text-green-400'; }
+                else if ($am("productivityValueK",">=",(productivityValueK),(200))) { verdict = 'BUILDABLE CASE'; verdictColor = 'text-yellow-400'; }
                 else { verdict = 'EXPERIMENTAL — Klarna early-days'; verdictColor = 'text-orange-400'; }
 
                 this.result = {
-                    baselineCost: Math.round(baselineCost),
-                    bionicTotalCost: Math.round(bionicTotalCost),
-                    toolingCost: Math.round(toolingCost),
-                    productivityValueK: Math.round(productivityValueK),
-                    equivalentCapacity: equivalentCapacity.toFixed(1),
+                    baselineCost: $am("baselineCost","round",(baselineCost)),
+                    bionicTotalCost: $am("bionicTotalCost","round",(bionicTotalCost)),
+                    toolingCost: $am("toolingCost","round",(toolingCost)),
+                    productivityValueK: $am("productivityValueK","round",(productivityValueK)),
+                    equivalentCapacity: $am("equivalentCapacity","fixed",(equivalentCapacity),(1)),
                     smallerSquadSize,
-                    savingsIfShrinkK: Math.round(savingsIfShrinkK),
+                    savingsIfShrinkK: $am("savingsIfShrinkK","round",(savingsIfShrinkK)),
                     newPrCycleDays,
-                    codeToReviewRatio: codeToReviewRatio.toFixed(1),
+                    codeToReviewRatio: $am("codeToReviewRatio","fixed",(codeToReviewRatio),(1)),
                     velocityTrapHeat,
                     trapVerdict, trapColor,
                     savedHoursPerEngPerWeek,
@@ -23706,7 +23710,7 @@ window.AmrScenarioModels.register("bioniceconomics", ({window,document,Alpine,se
                         const values = reinvestmentPlan.map(r => r.hoursPerWeek);
                         this.chartInstance = window.ChartHelpers.renderRadarChart(
                             'bionicRadar', labels, values, null, this.chartInstance,
-                            { max: Math.max(...values, 10) * 1.2, label: 'Reinvested Hours/Week' }
+                            { max: $am("max","*",($am("max","reading",(Math.max(...values, 10)))),(1.2)), label: 'Reinvested Hours/Week' }
                         );
                     }
                 });
@@ -23781,40 +23785,40 @@ TONE: Practical, engineering-grounded, calibrated for a VP Engineering + CTO dis
         runQueueModel() {
             const q = this.queue;
             // Apply bionic multiplier to PR rate
-            const adoptionFraction = this.bionicAdoptionTarget / 100;
-            const effectiveMultiplier = 1 + (this.velocityMultiplierAtTarget - 1) * adoptionFraction;
+            const adoptionFraction = $am("adoptionFraction","/",(this.bionicAdoptionTarget),(100));
+            const effectiveMultiplier = $am("effectiveMultiplier","+",(1),($am("effectiveMultiplier","*",($am("effectiveMultiplier","-",(this.velocityMultiplierAtTarget),(1))),(adoptionFraction))));
             const lambdaBaseline = parseFloat(q.prsPerDayBaseline) || 4; // arrivals/day BEFORE bionic
-            const lambda = lambdaBaseline * effectiveMultiplier;          // arrivals/day AFTER bionic
-            const mu = (parseFloat(q.reviewerCount) || 1) * (parseFloat(q.reviewsPerReviewerPerDay) || 1);
+            const lambda = $am("lambda","*",(lambdaBaseline),(effectiveMultiplier));          // arrivals/day AFTER bionic
+            const mu = $am("runQueueModel","*",(parseFloat(q.reviewerCount) || 1),(parseFloat(q.reviewsPerReviewerPerDay) || 1));
 
             // Utilization
-            const rho = lambda / mu;
+            const rho = $am("rho","/",(lambda),(mu));
 
             // M/M/1 metrics — only valid for ρ < 1
             let avgQueueLength, avgWaitDays, avgTimeInSystemDays;
-            let blowsUp = rho >= 1;
+            let blowsUp = $am("blowsUp",">=",(rho),(1));
             if (blowsUp) {
                 avgQueueLength = Infinity;
                 avgWaitDays = Infinity;
                 avgTimeInSystemDays = Infinity;
             } else {
-                avgQueueLength = (rho * rho) / (1 - rho);                 // L_q
-                avgWaitDays = rho / (mu - lambda);                         // W_q (wait BEFORE service)
-                avgTimeInSystemDays = 1 / (mu - lambda);                   // W (total time in system)
+                avgQueueLength = $am("avgQueueLength","/",($am("avgQueueLength","*",(rho),(rho))),($am("avgQueueLength","-",(1),(rho))));                 // L_q
+                avgWaitDays = $am("avgWaitDays","/",(rho),($am("avgWaitDays","-",(mu),(lambda))));                         // W_q (wait BEFORE service)
+                avgTimeInSystemDays = $am("avgTimeInSystemDays","/",(1),($am("avgTimeInSystemDays","-",(mu),(lambda))));                   // W (total time in system)
             }
 
             // Steady-state warning threshold
             let verdict, verdictColor, tipPoint;
-            if (rho >= 1.0) {
+            if ($am("runQueueModel",">=",(rho),(1.0))) {
                 verdict = 'QUEUE EXPLOSION — code shipping faster than compliance can review. Backlog grows infinitely.';
                 verdictColor = 'text-red-500';
-            } else if (rho >= 0.90) {
+            } else if ($am("runQueueModel",">=",(rho),(0.90))) {
                 verdict = 'TIPPING POINT — utilization 90%+. Single sick day → meltdown.';
                 verdictColor = 'text-red-400';
-            } else if (rho >= 0.75) {
+            } else if ($am("runQueueModel",">=",(rho),(0.75))) {
                 verdict = 'CRITICAL ZONE — wait times non-linear. Plan automation now.';
                 verdictColor = 'text-orange-400';
-            } else if (rho >= 0.50) {
+            } else if ($am("runQueueModel",">=",(rho),(0.50))) {
                 verdict = 'HEALTHY — queue is manageable but watch trend.';
                 verdictColor = 'text-yellow-400';
             } else {
@@ -23823,46 +23827,46 @@ TONE: Practical, engineering-grounded, calibrated for a VP Engineering + CTO dis
             }
 
             // Sensitivity analysis: add 1 more reviewer
-            const muPlus1 = mu + (parseFloat(q.reviewsPerReviewerPerDay) || 1);
-            const rhoPlus1 = lambda / muPlus1;
-            const waitPlus1 = rhoPlus1 < 1 ? rhoPlus1 / (muPlus1 - lambda) : Infinity;
+            const muPlus1 = $am("muPlus1","+",(mu),(parseFloat(q.reviewsPerReviewerPerDay) || 1));
+            const rhoPlus1 = $am("rhoPlus1","/",(lambda),(muPlus1));
+            const waitPlus1 = $am("waitPlus1","<",(rhoPlus1),(1)) ? $am("waitPlus1","/",(rhoPlus1),($am("waitPlus1","-",(muPlus1),(lambda)))) : Infinity;
 
             // Tipping point: when does ρ = 1?
             tipPoint = mu;  // λ at which queue blows up
 
             // DBS Gandalf benchmark — 47-rule pipeline auto-approves ~80% of PRs
             const automationGain = 0.80;
-            const lambdaAuto = lambda * (1 - automationGain); // only 20% need human review
-            const rhoAuto = lambdaAuto / mu;
-            const waitAuto = rhoAuto < 1 ? rhoAuto / (mu - lambdaAuto) : Infinity;
+            const lambdaAuto = $am("lambdaAuto","*",(lambda),($am("lambdaAuto","-",(1),(automationGain)))); // only 20% need human review
+            const rhoAuto = $am("rhoAuto","/",(lambdaAuto),(mu));
+            const waitAuto = $am("waitAuto","<",(rhoAuto),(1)) ? $am("waitAuto","/",(rhoAuto),($am("waitAuto","-",(mu),(lambdaAuto)))) : Infinity;
 
             // Recommendations
             const recs = [];
-            if (rho >= 1) {
+            if ($am("runQueueModel",">=",(rho),(1))) {
                 recs.push('🚨 SHED LOAD: pause new PR generation OR fast-track 50% via Definition-of-Done auto-approval. Current state mathematically guarantees failure.');
             }
-            if (rho >= 0.85) {
-                recs.push('Add reviewer: ρ would drop from ' + (rho * 100).toFixed(0) + '% to ' + (rhoPlus1 * 100).toFixed(0) + '%; wait drops from ' + avgWaitDays.toFixed(1) + 'd to ' + waitPlus1.toFixed(1) + 'd.');
+            if ($am("runQueueModel",">=",(rho),(0.85))) {
+                recs.push($am("runQueueModel","+",($am("runQueueModel","+",($am("runQueueModel","+",('Add reviewer: ρ would drop from ' + $am("runQueueModel","fixed",($am("runQueueModel","*",(rho),(100))),(0)) + '% to '),($am("runQueueModel","fixed",($am("runQueueModel","*",(rhoPlus1),(100))),(0)))) + '%; wait drops from '),($am("runQueueModel","fixed",(avgWaitDays),(1)))) + 'd to '),($am("runQueueModel","fixed",(waitPlus1),(1)))) + 'd.');
             }
-            if (rho >= 0.5) {
-                recs.push('Auto-approve via DBS Gandalf-style rules pipeline: at 80% auto-approval, ρ = ' + (rhoAuto * 100).toFixed(0) + '%, wait = ' + waitAuto.toFixed(1) + 'd.');
+            if ($am("runQueueModel",">=",(rho),(0.5))) {
+                recs.push($am("runQueueModel","+",('Auto-approve via DBS Gandalf-style rules pipeline: at 80% auto-approval, ρ = ' + $am("runQueueModel","fixed",($am("runQueueModel","*",(rhoAuto),(100))),(0)) + '%, wait = '),($am("runQueueModel","fixed",(waitAuto),(1)))) + 'd.');
             }
-            if (rho < 0.5) {
+            if ($am("runQueueModel","<",(rho),(0.5))) {
                 recs.push('You can absorb more flow. Bionic adoption can grow without queue concerns.');
             }
 
             this.queueResult = {
-                lambda: Math.round(lambda * 10) / 10,
+                lambda: $am("lambda","/",($am("lambda","round",($am("lambda","*",(lambda),(10))))),(10)),
                 lambdaBaseline,
-                mu, rho: Math.round(rho * 1000) / 1000, blowsUp,
-                avgQueueLength: blowsUp ? '∞' : Math.round(avgQueueLength * 10) / 10,
-                avgWaitDays: blowsUp ? '∞' : Math.round(avgWaitDays * 10) / 10,
-                avgTimeInSystemDays: blowsUp ? '∞' : Math.round(avgTimeInSystemDays * 10) / 10,
+                mu, rho: $am("rho","/",($am("rho","round",($am("rho","*",(rho),(1000))))),(1000)), blowsUp,
+                avgQueueLength: blowsUp ? '∞' : $am("avgQueueLength","/",($am("avgQueueLength","round",($am("avgQueueLength","*",(avgQueueLength),(10))))),(10)),
+                avgWaitDays: blowsUp ? '∞' : $am("avgWaitDays","/",($am("avgWaitDays","round",($am("avgWaitDays","*",(avgWaitDays),(10))))),(10)),
+                avgTimeInSystemDays: blowsUp ? '∞' : $am("avgTimeInSystemDays","/",($am("avgTimeInSystemDays","round",($am("avgTimeInSystemDays","*",(avgTimeInSystemDays),(10))))),(10)),
                 verdict, verdictColor, tipPoint,
-                rhoPlus1: Math.round(rhoPlus1 * 1000) / 1000,
-                waitPlus1: rhoPlus1 < 1 ? Math.round(waitPlus1 * 10) / 10 : '∞',
-                rhoAuto: Math.round(rhoAuto * 1000) / 1000,
-                waitAuto: rhoAuto < 1 ? Math.round(waitAuto * 10) / 10 : '∞',
+                rhoPlus1: $am("rhoPlus1","/",($am("rhoPlus1","round",($am("rhoPlus1","*",(rhoPlus1),(1000))))),(1000)),
+                waitPlus1: $am("waitPlus1","<",(rhoPlus1),(1)) ? $am("waitPlus1","/",($am("waitPlus1","round",($am("waitPlus1","*",(waitPlus1),(10))))),(10)) : '∞',
+                rhoAuto: $am("rhoAuto","/",($am("rhoAuto","round",($am("rhoAuto","*",(rhoAuto),(1000))))),(1000)),
+                waitAuto: $am("waitAuto","<",(rhoAuto),(1)) ? $am("waitAuto","/",($am("waitAuto","round",($am("waitAuto","*",(waitAuto),(10))))),(10)) : '∞',
                 recs, automationGain
             };
             _toast(`Queue ρ=${this.queueResult.rho}. ${blowsUp ? 'EXPLOSION' : 'Stable'}.`, blowsUp ? 'warning' : 'success');
@@ -23880,7 +23884,7 @@ TONE: Practical, engineering-grounded, calibrated for a VP Engineering + CTO dis
             lines.push('## Parameters');
             lines.push(`- Arrival rate (λ): ${r.lambda} PRs/day (baseline ${r.lambdaBaseline}, bionic-multiplied)`);
             lines.push(`- Service rate (μ): ${r.mu} reviews/day`);
-            lines.push(`- **Utilization (ρ): ${(r.rho * 100).toFixed(1)}%**`);
+            lines.push(`- **Utilization (ρ): ${$am("copyQueueModel","fixed",($am("copyQueueModel","*",(r.rho),(100))),(1))}%**`);
             lines.push('');
             lines.push('## Queue Metrics (steady state)');
             lines.push(`- Avg queue length: ${r.avgQueueLength} PRs waiting`);
@@ -23888,8 +23892,8 @@ TONE: Practical, engineering-grounded, calibrated for a VP Engineering + CTO dis
             lines.push(`- Avg total time (wait + review): ${r.avgTimeInSystemDays} days`);
             lines.push('');
             lines.push('## Sensitivity');
-            lines.push(`- **+1 reviewer:** ρ drops to ${(r.rhoPlus1 * 100).toFixed(0)}%, wait → ${r.waitPlus1}d`);
-            lines.push(`- **DBS Gandalf-style auto-approval (80% bypass):** ρ drops to ${(r.rhoAuto * 100).toFixed(0)}%, wait → ${r.waitAuto}d`);
+            lines.push(`- **+1 reviewer:** ρ drops to ${$am("copyQueueModel","fixed",($am("copyQueueModel","*",(r.rhoPlus1),(100))),(0))}%, wait → ${r.waitPlus1}d`);
+            lines.push(`- **DBS Gandalf-style auto-approval (80% bypass):** ρ drops to ${$am("copyQueueModel","fixed",($am("copyQueueModel","*",(r.rhoAuto),(100))),(0))}%, wait → ${r.waitAuto}d`);
             lines.push('');
             lines.push('## Actions');
             r.recs.forEach(rec => lines.push(`- ${rec}`));
@@ -24448,7 +24452,7 @@ TONE: Practical, code-grounded. Provide specific config snippets where useful.`;
 
 ;
 /* ===== js/components/forge/geology-scanner.js ===== */
-﻿window.AmrScenarioModels.register("geology", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+﻿window.AmrScenarioModels.register("geology", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('geologyScannerComponent', () => ({
         // Tier A #3 — The Architectural Geology Scanner
         // Anchored to: Ch.2 Spaghetti Architecture, Power Plant analogy, Anti-Corruption Layer, Legacy Modernization Ladder
@@ -24494,44 +24498,44 @@ TONE: Practical, code-grounded. Provide specific config snippets where useful.`;
         },
 
         get historyTrend() {
-            if (!window.StorageHelpers || !this.history || this.history.length < 2) return { arrow: '', color: '', label: 'insufficient' };
+            if (!window.StorageHelpers || !this.history || $am("historyTrend","<",(this.history.length),(2))) return { arrow: '', color: '', label: 'insufficient' };
             const trend = window.StorageHelpers.getTrend(this.history, 'totalLatency');
             return { arrow: window.StorageHelpers.trendArrow(trend), color: window.StorageHelpers.trendColor(trend), label: trend };
         },
 
         addLayer() {
-            if (this.layers.length >= 8) { _toast('Max 8 layers.', 'warning'); return; }
+            if ($am("addLayer",">=",(this.layers.length),(8))) { _toast('Max 8 layers.', 'warning'); return; }
             this.layers.push({ name: 'New Layer', voltage: 'Hybrid', decade: 2020, criticality: 5 });
         },
         removeLayer(i) {
-            if (this.layers.length <= 2) return;
+            if ($am("removeLayer","<=",(this.layers.length),(2))) return;
             this.layers.splice(i, 1);
         },
         moveUp(i) {
-            if (i === 0) return;
+            if ($am("moveUp","===",(i),(0))) return;
             const tmp = this.layers[i];
-            this.layers[i] = this.layers[i - 1];
-            this.layers[i - 1] = tmp;
+            this.layers[i] = this.layers[$am("moveUp","-",(i),(1))];
+            this.layers[$am("moveUp","-",(i),(1))] = tmp;
         },
         moveDown(i) {
-            if (i === this.layers.length - 1) return;
+            if ($am("moveDown","===",(i),($am("moveDown","-",(this.layers.length),(1))))) return;
             const tmp = this.layers[i];
-            this.layers[i] = this.layers[i + 1];
-            this.layers[i + 1] = tmp;
+            this.layers[i] = this.layers[$am("moveDown","+",(i),(1))];
+            this.layers[$am("moveDown","+",(i),(1))] = tmp;
         },
 
         ageOfLayer(decade) {
             const currentYear = new Date().getFullYear();
-            return Math.max(0, currentYear - decade);
+            return $am("ageOfLayer","max",(0),($am("ageOfLayer","-",(currentYear),(decade))));
         },
 
         // Recommend modernization ladder rung based on layer age + voltage
         rungFor(layer) {
             const age = this.ageOfLayer(layer.decade);
-            if (age >= 35 && layer.voltage === 'Batch') return 1; // ENCAPSULATE — drill through bedrock
-            if (age >= 25) return 2;                              // DIFFERENTIATE — audit unique
-            if (age >= 15 && layer.voltage !== 'Realtime') return 3; // STRANGLE
-            if (age >= 5) return 4;                               // MIGRATE
+            if ($am("rungFor",">=",(age),(35)) && layer.voltage === 'Batch') return 1; // ENCAPSULATE — drill through bedrock
+            if ($am("rungFor",">=",(age),(25))) return 2;                              // DIFFERENTIATE — audit unique
+            if ($am("rungFor",">=",(age),(15)) && layer.voltage !== 'Realtime') return 3; // STRANGLE
+            if ($am("rungFor",">=",(age),(5))) return 4;                               // MIGRATE
             return 5;                                              // DECOMMISSION-ready (or already modern)
         },
 
@@ -24553,19 +24557,19 @@ TONE: Practical, code-grounded. Provide specific config snippets where useful.`;
 
             // Compute hop penalties between adjacent layers
             const hops = [];
-            for (let i = 0; i < stack.length - 1; i++) {
+            for (let i = 0; i < $am("runMath","-",(stack.length),(1)); i++) {
                 const from = stack[i];
-                const to = stack[i + 1];
+                const to = stack[$am("runMath","+",(i),(1))];
                 const key = `${from.voltage}:${to.voltage}`;
                 const penalty = this.voltagePenalty[key] || 100;
-                const ageGap = Math.abs(from.age - to.age);
-                const ageHeat = ageGap * 5;
-                const totalMs = penalty + ageHeat;
+                const ageGap = $am("ageGap","abs",($am("ageGap","-",(from.age),(to.age))));
+                const ageHeat = $am("ageHeat","*",(ageGap),(5));
+                const totalMs = $am("totalMs","+",(penalty),(ageHeat));
                 hops.push({ from: from.name, to: to.name, voltageKey: key, penalty, ageHeat, totalMs });
             }
 
-            const totalLatency = hops.reduce((s, h) => s + h.totalMs, 0);
-            const worstHop = [...hops].sort((a, b) => b.totalMs - a.totalMs)[0];
+            const totalLatency = hops.reduce((s, h) => $am("totalLatency","+",(s),(h.totalMs)), 0);
+            const worstHop = [...hops].sort((a, b) => $am("worstHop","-",(b.totalMs),(a.totalMs)))[0];
 
             // ACL placement: between worst-hop layers
             let aclPlacement = null;
@@ -24584,13 +24588,13 @@ TONE: Practical, code-grounded. Provide specific config snippets where useful.`;
             }));
 
             // Geology Health
-            const avgAge = stack.reduce((s, l) => s + l.age, 0) / stack.length;
-            const avgRung = roadmap.reduce((s, r) => s + r.rung, 0) / roadmap.length;
+            const avgAge = $am("avgAge","/",(stack.reduce((s, l) => $am("avgAge","+",(s),(l.age)), 0)),(stack.length));
+            const avgRung = $am("avgRung","/",(roadmap.reduce((s, r) => $am("avgRung","+",(s),(r.rung)), 0)),(roadmap.length));
 
             let verdict, verdictColor;
-            if (totalLatency >= 2000) { verdict = 'TESLA ON COAL — High-voltage mismatch'; verdictColor = 'text-red-400'; }
-            else if (totalLatency >= 1000) { verdict = 'SPAGHETTI — Geology Drag'; verdictColor = 'text-orange-400'; }
-            else if (totalLatency >= 400) { verdict = 'LASAGNA — Layered but stable'; verdictColor = 'text-yellow-400'; }
+            if ($am("totalLatency",">=",(totalLatency),(2000))) { verdict = 'TESLA ON COAL — High-voltage mismatch'; verdictColor = 'text-red-400'; }
+            else if ($am("totalLatency",">=",(totalLatency),(1000))) { verdict = 'SPAGHETTI — Geology Drag'; verdictColor = 'text-orange-400'; }
+            else if ($am("totalLatency",">=",(totalLatency),(400))) { verdict = 'LASAGNA — Layered but stable'; verdictColor = 'text-yellow-400'; }
             else { verdict = 'CLOUD-NATIVE — Light bedrock'; verdictColor = 'text-green-400'; }
 
             this.result = {
@@ -24598,8 +24602,8 @@ TONE: Practical, code-grounded. Provide specific config snippets where useful.`;
                 hops,
                 roadmap,
                 totalLatency,
-                avgAge: Math.round(avgAge),
-                avgRung: avgRung.toFixed(1),
+                avgAge: $am("avgAge","round",(avgAge)),
+                avgRung: $am("avgRung","fixed",(avgRung),(1)),
                 worstHop,
                 aclPlacement,
                 verdict, verdictColor
@@ -24607,12 +24611,12 @@ TONE: Practical, code-grounded. Provide specific config snippets where useful.`;
 
             this.$nextTick(() => {
                 if (window.ChartHelpers) {
-                    const labels = hops.map(h => h.from.split(' ')[0] + ' → ' + h.to.split(' ')[0]);
+                    const labels = hops.map(h => $am("labels","+",(h.from.split(' ')[0] + ' → '),(h.to.split(' ')[0])));
                     const values = hops.map(h => h.totalMs);
                     const benchmarks = hops.map(() => 100); // 100ms target
                     this.chartInstance = window.ChartHelpers.renderRadarChart(
                         'geologyRadar', labels, values, benchmarks, this.chartInstance,
-                        { max: Math.max(1000, ...values), label: 'Latency (ms)', benchmarkLabel: 'Cloud-Native Target' }
+                        { max: $am("max","reading",(Math.max(1000, ...values))), label: 'Latency (ms)', benchmarkLabel: 'Cloud-Native Target' }
                     );
                 }
             });
@@ -24628,7 +24632,7 @@ TONE: Practical, code-grounded. Provide specific config snippets where useful.`;
             const r = this.result;
 
             const stackLines = r.roadmap.map((l, idx) =>
-                `${idx + 1}. **${l.layer}** | Age: ${l.age}yr | Voltage: ${l.voltage} | Rung ${l.rung} (${l.rungName}): ${l.action}`
+                `${$am("stackLines","+",(idx),(1))}. **${l.layer}** | Age: ${l.age}yr | Voltage: ${l.voltage} | Rung ${l.rung} (${l.rungName}): ${l.action}`
             ).join('\n');
 
             const hopLines = r.hops.map(h =>
@@ -24708,24 +24712,24 @@ TONE: Strategic, architecturally grounded, calibrated for a CIO + CTO + CRO thre
             const nodes = layers.map((l, i) => ({
                 id: i, name: l.name, voltage: l.voltage,
                 criticality: parseInt(l.criticality) || 5,
-                availability: this.layerReliability.availability[l.name] !== undefined
+                availability: $am("availability","!==",(this.layerReliability.availability[l.name]),(undefined))
                     ? this.layerReliability.availability[l.name]
                     : 0.998 // default
             }));
             const edges = [];
-            for (let i = 0; i < layers.length - 1; i++) {
-                const from = layers[i], to = layers[i + 1];
-                const key = from.voltage + ':' + to.voltage;
+            for (let i = 0; i < $am("_buildGraph","-",(layers.length),(1)); i++) {
+                const from = layers[i], to = layers[$am("_buildGraph","+",(i),(1))];
+                const key = $am("key","+",(from.voltage + ':'),(to.voltage));
                 const voltPenalty = this.voltagePenalty[key] || 100;
-                const ageGap = Math.abs(from.decade - to.decade);
-                const ageWeight = ageGap * 30; // 30ms per decade gap
+                const ageGap = $am("ageGap","abs",($am("ageGap","-",(from.decade),(to.decade))));
+                const ageWeight = $am("ageWeight","*",(ageGap),(30)); // 30ms per decade gap
                 edges.push({
-                    from: i, to: i + 1,
-                    label: from.name + ' → ' + to.name,
+                    from: i, to: $am("_buildGraph","+",(i),(1)),
+                    label: $am("label","+",(from.name + ' → '),(to.name)),
                     voltagePenalty: voltPenalty,
                     ageGap, ageWeight,
-                    totalLatency: voltPenalty + ageWeight,
-                    voltageMismatch: from.voltage !== to.voltage
+                    totalLatency: $am("totalLatency","+",(voltPenalty),(ageWeight)),
+                    voltageMismatch: $am("voltageMismatch","!==",(from.voltage),(to.voltage))
                 });
             }
             return { nodes, edges };
@@ -24733,85 +24737,85 @@ TONE: Strategic, architecturally grounded, calibrated for a CIO + CTO + CRO thre
 
         runMinCut() {
             const { nodes, edges } = this._buildGraph();
-            if (nodes.length < 2) { _toast('Need at least 2 layers.', 'warning'); return; }
+            if ($am("runMinCut","<",(nodes.length),(2))) { _toast('Need at least 2 layers.', 'warning'); return; }
 
             // Chain reliability = ∏ availability (single failure breaks chain)
-            const chainReliability = nodes.reduce((p, n) => p * n.availability, 1);
+            const chainReliability = nodes.reduce((p, n) => $am("chainReliability","*",(p),(n.availability)), 1);
 
             // Min-cut on a linear chain: find the layer with LOWEST availability
             // (this is the "narrowest" edge in min-cut sense — its removal disconnects the most)
-            const sortedByAvail = [...nodes].sort((a, b) => a.availability - b.availability);
+            const sortedByAvail = [...nodes].sort((a, b) => $am("sortedByAvail","-",(a.availability),(b.availability)));
             const minCutNode = sortedByAvail[0];
 
             // Edge min-cut: highest-latency hop
-            const sortedByLatency = [...edges].sort((a, b) => b.totalLatency - a.totalLatency);
+            const sortedByLatency = [...edges].sort((a, b) => $am("sortedByLatency","-",(b.totalLatency),(a.totalLatency)));
             const minCutEdge = sortedByLatency[0];
 
             // Total latency
-            const totalLatency = edges.reduce((s, e) => s + e.totalLatency, 0);
+            const totalLatency = edges.reduce((s, e) => $am("totalLatency","+",(s),(e.totalLatency)), 0);
 
             // Voltage mismatches (each is a "fault domain")
             const mismatches = edges.filter(e => e.voltageMismatch);
 
             // Simulate fixing the weakest layer: bump availability to 0.9999
-            const fixedNodes = nodes.map(n => n.id === minCutNode.id ? { ...n, availability: 0.9999 } : n);
-            const fixedReliability = fixedNodes.reduce((p, n) => p * n.availability, 1);
-            const reliabilityGain = fixedReliability - chainReliability;
+            const fixedNodes = nodes.map(n => $am("fixedNodes","===",(n.id),(minCutNode.id)) ? { ...n, availability: 0.9999 } : n);
+            const fixedReliability = fixedNodes.reduce((p, n) => $am("fixedReliability","*",(p),(n.availability)), 1);
+            const reliabilityGain = $am("reliabilityGain","-",(fixedReliability),(chainReliability));
 
             // Outage minutes per month: (1 - reliability) × 30 days × 24 hours × 60 min
-            const minutesPerMonth = 30 * 24 * 60;
-            const currentDowntimeMin = (1 - chainReliability) * minutesPerMonth;
-            const fixedDowntimeMin = (1 - fixedReliability) * minutesPerMonth;
-            const downtimeSavedMin = currentDowntimeMin - fixedDowntimeMin;
+            const minutesPerMonth = $am("minutesPerMonth","*",($am("minutesPerMonth","*",(30),(24))),(60));
+            const currentDowntimeMin = $am("currentDowntimeMin","*",($am("currentDowntimeMin","-",(1),(chainReliability))),(minutesPerMonth));
+            const fixedDowntimeMin = $am("fixedDowntimeMin","*",($am("fixedDowntimeMin","-",(1),(fixedReliability))),(minutesPerMonth));
+            const downtimeSavedMin = $am("downtimeSavedMin","-",(currentDowntimeMin),(fixedDowntimeMin));
 
             // Per-layer downtime contribution
             const downtimeBreakdown = nodes.map(n => {
-                const layerDowntimeMin = (1 - n.availability) * minutesPerMonth;
+                const layerDowntimeMin = $am("layerDowntimeMin","*",($am("layerDowntimeMin","-",(1),(n.availability))),(minutesPerMonth));
                 return {
                     name: n.name,
                     availability: n.availability,
-                    availabilityPct: Math.round(n.availability * 100000) / 1000,
-                    downtimeMin: Math.round(layerDowntimeMin * 100) / 100,
-                    pctOfTotal: currentDowntimeMin > 0
-                        ? Math.round((layerDowntimeMin / currentDowntimeMin) * 100)
+                    availabilityPct: $am("availabilityPct","/",($am("availabilityPct","round",($am("availabilityPct","*",(n.availability),(100000))))),(1000)),
+                    downtimeMin: $am("downtimeMin","/",($am("downtimeMin","round",($am("downtimeMin","*",(layerDowntimeMin),(100))))),(100)),
+                    pctOfTotal: $am("pctOfTotal",">",(currentDowntimeMin),(0))
+                        ? $am("pctOfTotal","round",($am("pctOfTotal","*",($am("pctOfTotal","/",(layerDowntimeMin),(currentDowntimeMin))),(100))))
                         : 0
                 };
-            }).sort((a, b) => b.downtimeMin - a.downtimeMin);
+            }).sort((a, b) => $am("downtimeBreakdown","-",(b.downtimeMin),(a.downtimeMin)));
 
             // Max-flow proxy: smallest-availability layer caps the whole chain (Liebig's barrel)
             const effectiveCapacity = minCutNode.availability;
 
             // Verdict
             let verdict, verdictColor;
-            const niner = (rel) => -Math.log10(1 - rel); // # of "9s"
+            const niner = (rel) => -$am("niner","log10",($am("niner","-",(1),(rel)))); // # of "9s"
             const ninersCount = niner(chainReliability);
-            if (ninersCount >= 3.5) {
-                verdict = `RESILIENT — ${(chainReliability * 100).toFixed(3)}% (${ninersCount.toFixed(1)} nines). Healthy chain.`;
+            if ($am("runMinCut",">=",(ninersCount),(3.5))) {
+                verdict = `RESILIENT — ${$am("verdict","fixed",($am("verdict","*",(chainReliability),(100))),(3))}% (${$am("verdict","fixed",(ninersCount),(1))} nines). Healthy chain.`;
                 verdictColor = 'text-green-400';
-            } else if (ninersCount >= 2.5) {
-                verdict = `MID-TIER — ${(chainReliability * 100).toFixed(2)}% (${ninersCount.toFixed(1)} nines). Bottleneck: ${minCutNode.name}.`;
+            } else if ($am("runMinCut",">=",(ninersCount),(2.5))) {
+                verdict = `MID-TIER — ${$am("verdict","fixed",($am("verdict","*",(chainReliability),(100))),(2))}% (${$am("verdict","fixed",(ninersCount),(1))} nines). Bottleneck: ${minCutNode.name}.`;
                 verdictColor = 'text-yellow-400';
             } else {
-                verdict = `BRITTLE — ${(chainReliability * 100).toFixed(2)}% (${ninersCount.toFixed(1)} nines). ${minCutNode.name} dominates outages.`;
+                verdict = `BRITTLE — ${$am("verdict","fixed",($am("verdict","*",(chainReliability),(100))),(2))}% (${$am("verdict","fixed",(ninersCount),(1))} nines). ${minCutNode.name} dominates outages.`;
                 verdictColor = 'text-red-400';
             }
 
             this.minCutResult = {
                 nodes, edges,
                 chainReliability,
-                ninersCount: Math.round(ninersCount * 10) / 10,
+                ninersCount: $am("ninersCount","/",($am("ninersCount","round",($am("ninersCount","*",(ninersCount),(10))))),(10)),
                 minCutNode, minCutEdge,
                 totalLatency, mismatches,
                 fixedReliability,
-                reliabilityGain: Math.round(reliabilityGain * 1000000) / 10000, // pp
-                currentDowntimeMin: Math.round(currentDowntimeMin),
-                fixedDowntimeMin: Math.round(fixedDowntimeMin),
-                downtimeSavedMin: Math.round(downtimeSavedMin),
+                reliabilityGain: $am("reliabilityGain","/",($am("reliabilityGain","round",($am("reliabilityGain","*",(reliabilityGain),(1000000))))),(10000)), // pp
+                currentDowntimeMin: $am("currentDowntimeMin","round",(currentDowntimeMin)),
+                fixedDowntimeMin: $am("fixedDowntimeMin","round",(fixedDowntimeMin)),
+                downtimeSavedMin: $am("downtimeSavedMin","round",(downtimeSavedMin)),
                 downtimeBreakdown,
-                effectiveCapacity: Math.round(effectiveCapacity * 100000) / 1000,
+                effectiveCapacity: $am("effectiveCapacity","/",($am("effectiveCapacity","round",($am("effectiveCapacity","*",(effectiveCapacity),(100000))))),(1000)),
                 verdict, verdictColor
             };
-            _toast(`Min-cut found: ${minCutNode.name} (${(minCutNode.availability * 100).toFixed(2)}%). Fix saves ${this.minCutResult.downtimeSavedMin}min/month.`, 'success');
+            _toast(`Min-cut found: ${minCutNode.name} (${$am("runMinCut","fixed",($am("runMinCut","*",(minCutNode.availability),(100))),(2))}%). Fix saves ${this.minCutResult.downtimeSavedMin}min/month.`, 'success');
         },
 
         copyMinCut() {
@@ -24822,25 +24826,25 @@ TONE: Strategic, architecturally grounded, calibrated for a CIO + CTO + CRO thre
             lines.push(`Verdict: ${r.verdict}`);
             lines.push('');
             lines.push('## Chain Reliability');
-            lines.push(`- Total chain reliability: **${(r.chainReliability * 100).toFixed(4)}% (${r.ninersCount} nines)**`);
+            lines.push(`- Total chain reliability: **${$am("copyMinCut","fixed",($am("copyMinCut","*",(r.chainReliability),(100))),(4))}% (${r.ninersCount} nines)**`);
             lines.push(`- Effective capacity (weakest link): ${r.effectiveCapacity}%`);
             lines.push(`- Current monthly downtime: **${r.currentDowntimeMin} minutes**`);
             lines.push('');
             lines.push('## Min-Cut Bottleneck');
-            lines.push(`- **Layer SPOF:** ${r.minCutNode.name} (${(r.minCutNode.availability * 100).toFixed(3)}%)`);
+            lines.push(`- **Layer SPOF:** ${r.minCutNode.name} (${$am("copyMinCut","fixed",($am("copyMinCut","*",(r.minCutNode.availability),(100))),(3))}%)`);
             lines.push(`- **Edge SPOF:** ${r.minCutEdge.label} — ${r.minCutEdge.totalLatency}ms latency penalty`);
             lines.push('');
             lines.push('## If we fix the bottleneck (raise to 99.99%)');
-            lines.push(`- New chain reliability: ${(r.fixedReliability * 100).toFixed(4)}%`);
+            lines.push(`- New chain reliability: ${$am("copyMinCut","fixed",($am("copyMinCut","*",(r.fixedReliability),(100))),(4))}%`);
             lines.push(`- Downtime: ${r.currentDowntimeMin}min → **${r.fixedDowntimeMin}min** (saves ${r.downtimeSavedMin}min/month)`);
-            lines.push(`- Annualized savings: ${(r.downtimeSavedMin * 12)} minutes of outage`);
+            lines.push(`- Annualized savings: ${($am("copyMinCut","*",(r.downtimeSavedMin),(12)))} minutes of outage`);
             lines.push('');
             lines.push('## Per-Layer Downtime Contribution');
             r.downtimeBreakdown.forEach(d => {
                 lines.push(`- ${d.name}: ${d.availabilityPct}% — contributes ${d.downtimeMin}min (${d.pctOfTotal}% of total)`);
             });
             lines.push('');
-            if (r.mismatches.length > 0) {
+            if ($am("copyMinCut",">",(r.mismatches.length),(0))) {
                 lines.push('## Voltage Mismatches (latency penalty)');
                 r.mismatches.forEach(m => lines.push(`- ${m.label}: +${m.voltagePenalty}ms`));
                 lines.push('');
@@ -24859,7 +24863,7 @@ TONE: Strategic, architecturally grounded, calibrated for a CIO + CTO + CRO thre
 
 ;
 /* ===== js/components/forge/hidden-spread.js ===== */
-﻿window.AmrScenarioModels.register("hiddenspread", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+﻿window.AmrScenarioModels.register("hiddenspread", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('hiddenSpreadComponent', () => ({
         // Tier A #2 — The Hidden Spread Hunter
         // Anchored to: Ch.1 Wise/TransferWise — info asymmetry as endangered margin
@@ -24892,17 +24896,17 @@ TONE: Strategic, architecturally grounded, calibrated for a CIO + CTO + CRO thre
         },
 
         get historyTrend() {
-            if (!window.StorageHelpers || !this.history || this.history.length < 2) return { arrow: '', color: '', label: 'insufficient' };
+            if (!window.StorageHelpers || !this.history || $am("historyTrend","<",(this.history.length),(2))) return { arrow: '', color: '', label: 'insufficient' };
             const trend = window.StorageHelpers.getTrend(this.history, 'totalAsymmetry');
             return { arrow: window.StorageHelpers.trendArrow(trend), color: window.StorageHelpers.trendColor(trend), label: trend };
         },
 
         addProduct() {
-            if (this.products.length >= 8) { _toast('Max 8 products.', 'warning'); return; }
+            if ($am("addProduct",">=",(this.products.length),(8))) { _toast('Max 8 products.', 'warning'); return; }
             this.products.push({ name: 'New Product', revenue: 30, marginSource: 'Margin source', opacity: 3, frustration: 5 });
         },
         removeProduct(i) {
-            if (this.products.length <= 1) return;
+            if ($am("removeProduct","<=",(this.products.length),(1))) return;
             this.products.splice(i, 1);
         },
 
@@ -24927,45 +24931,45 @@ TONE: Strategic, architecturally grounded, calibrated for a CIO + CTO + CRO thre
 
         runMath() {
             const mapped = this.products.map(p => {
-                const revenue = Math.max(0, parseFloat(p.revenue) || 0);
-                const opacity = Math.max(1, Math.min(5, parseInt(p.opacity) || 3));
-                const frustration = Math.max(1, Math.min(10, parseInt(p.frustration) || 5));
+                const revenue = $am("revenue","max",(0),(parseFloat(p.revenue) || 0));
+                const opacity = $am("opacity","max",(1),($am("opacity","min",(5),(parseInt(p.opacity) || 3))));
+                const frustration = $am("frustration","max",(1),($am("frustration","min",(10),(parseInt(p.frustration) || 5))));
 
                 // Asymmetry Index: opacity (1=disclosed/safe, 5=hidden) × frustration normalized
                 // High opacity + high frustration + high revenue = ripe for attack
-                const opacityNorm = opacity / 5;          // 0-1
-                const frustrationNorm = frustration / 10; // 0-1
-                const asymmetryIndex = Math.round(opacityNorm * frustrationNorm * 100); // 0-100
+                const opacityNorm = $am("opacityNorm","/",(opacity),(5));          // 0-1
+                const frustrationNorm = $am("frustrationNorm","/",(frustration),(10)); // 0-1
+                const asymmetryIndex = $am("asymmetryIndex","round",($am("asymmetryIndex","*",($am("asymmetryIndex","*",(opacityNorm),(frustrationNorm))),(100)))); // 0-100
 
                 // Revenue at Risk: weighted by asymmetry
-                const revenueAtRisk = Math.round(revenue * (asymmetryIndex / 100));
+                const revenueAtRisk = $am("revenueAtRisk","round",($am("revenueAtRisk","*",(revenue),($am("revenueAtRisk","/",(asymmetryIndex),(100))))));
 
                 const attacker = this.attackerFor(p);
                 // ETA adjusted: more asymmetry → faster attack
-                const etaMonths = Math.max(6, Math.round(attacker.monthsToAttack * (1 - opacityNorm * 0.3)));
+                const etaMonths = $am("etaMonths","max",(6),($am("etaMonths","round",($am("etaMonths","*",(attacker.monthsToAttack),($am("etaMonths","-",(1),($am("etaMonths","*",(opacityNorm),(0.3))))))))));
 
                 let ripeness, ripenessColor;
-                if (asymmetryIndex >= 60) { ripeness = 'CRITICAL — Self-cannibalize NOW'; ripenessColor = 'text-red-400'; }
-                else if (asymmetryIndex >= 35) { ripeness = 'HIGH — Disclose & rebuild moat'; ripenessColor = 'text-orange-400'; }
-                else if (asymmetryIndex >= 15) { ripeness = 'MODERATE — Watch & monitor'; ripenessColor = 'text-yellow-400'; }
+                if ($am("mapped",">=",(asymmetryIndex),(60))) { ripeness = 'CRITICAL — Self-cannibalize NOW'; ripenessColor = 'text-red-400'; }
+                else if ($am("mapped",">=",(asymmetryIndex),(35))) { ripeness = 'HIGH — Disclose & rebuild moat'; ripenessColor = 'text-orange-400'; }
+                else if ($am("mapped",">=",(asymmetryIndex),(15))) { ripeness = 'MODERATE — Watch & monitor'; ripenessColor = 'text-yellow-400'; }
                 else { ripeness = 'SAFE — Transparency is your moat'; ripenessColor = 'text-green-400'; }
 
                 return { ...p, revenue, opacity, frustration, asymmetryIndex, revenueAtRisk, attacker, etaMonths, ripeness, ripenessColor };
             });
 
-            const totalRevenue = mapped.reduce((s, p) => s + p.revenue, 0);
-            const totalAtRisk = mapped.reduce((s, p) => s + p.revenueAtRisk, 0);
-            const totalAsymmetry = Math.round(mapped.reduce((s, p) => s + p.asymmetryIndex, 0) / mapped.length);
-            const ranked = [...mapped].sort((a, b) => b.asymmetryIndex - a.asymmetryIndex);
+            const totalRevenue = mapped.reduce((s, p) => $am("totalRevenue","+",(s),(p.revenue)), 0);
+            const totalAtRisk = mapped.reduce((s, p) => $am("totalAtRisk","+",(s),(p.revenueAtRisk)), 0);
+            const totalAsymmetry = $am("totalAsymmetry","round",($am("totalAsymmetry","/",(mapped.reduce((s, p) => $am("totalAsymmetry","+",(s),(p.asymmetryIndex)), 0)),(mapped.length))));
+            const ranked = [...mapped].sort((a, b) => $am("ranked","-",(b.asymmetryIndex),(a.asymmetryIndex)));
             const mostExposed = ranked[0];
 
             let verdict, verdictColor;
-            if (totalAsymmetry >= 50) { verdict = 'WISE-PRONE'; verdictColor = 'text-red-400'; }
-            else if (totalAsymmetry >= 30) { verdict = 'EXPOSED FLANK'; verdictColor = 'text-orange-400'; }
-            else if (totalAsymmetry >= 15) { verdict = 'PARTIALLY GLAZED'; verdictColor = 'text-yellow-400'; }
+            if ($am("totalAsymmetry",">=",(totalAsymmetry),(50))) { verdict = 'WISE-PRONE'; verdictColor = 'text-red-400'; }
+            else if ($am("totalAsymmetry",">=",(totalAsymmetry),(30))) { verdict = 'EXPOSED FLANK'; verdictColor = 'text-orange-400'; }
+            else if ($am("totalAsymmetry",">=",(totalAsymmetry),(15))) { verdict = 'PARTIALLY GLAZED'; verdictColor = 'text-yellow-400'; }
             else { verdict = 'TRANSPARENT MOAT'; verdictColor = 'text-green-400'; }
 
-            const pctAtRisk = totalRevenue > 0 ? Math.round((totalAtRisk / totalRevenue) * 100) : 0;
+            const pctAtRisk = $am("pctAtRisk",">",(totalRevenue),(0)) ? $am("pctAtRisk","round",($am("pctAtRisk","*",($am("pctAtRisk","/",(totalAtRisk),(totalRevenue))),(100)))) : 0;
 
             this.result = { mapped, ranked, totalRevenue, totalAtRisk, pctAtRisk, totalAsymmetry, mostExposed, verdict, verdictColor };
 
@@ -25057,68 +25061,68 @@ TONE: Strategic, urgent, calibrated for a Tier-1 bank Strategy Committee. Treat 
 
         // Standard normal CDF approximation (Abramowitz & Stegun)
         _normCdf(x) {
-            const sign = x >= 0 ? 1 : -1;
-            x = Math.abs(x) / Math.sqrt(2);
-            const t = 1 / (1 + 0.3275911 * x);
-            const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x*x);
-            return 0.5 * (1 + sign * y);
+            const sign = $am("sign",">=",(x),(0)) ? 1 : -1;
+            x = $am("_normCdf","/",($am("_normCdf","abs",(x))),($am("_normCdf","sqrt",(2))));
+            const t = $am("_normCdf","/",(1),($am("_normCdf","+",(1),($am("_normCdf","*",(0.3275911),(x))))));
+            const y = $am("_normCdf","-",(1),($am("_normCdf","*",($am("_normCdf","*",($am("_normCdf","+",($am("_normCdf","*",($am("_normCdf","-",($am("_normCdf","*",($am("_normCdf","+",($am("_normCdf","*",($am("_normCdf","-",($am("_normCdf","*",(1.061405429),(t))),(1.453152027))),(t))),(1.421413741))),(t))),(0.284496736))),(t))),(0.254829592))),(t))),($am("_normCdf","exp",($am("_normCdf","*",(-x),(x))))))));
+            return $am("_normCdf","*",(0.5),($am("_normCdf","+",(1),($am("_normCdf","*",(sign),(y))))));
         },
 
         runOption() {
             const o = this.option;
             const S = parseFloat(o.currentMargin) || 0;                          // spot
-            const K = S * (1 - parseFloat(o.voluntaryCutPct) / 100);             // strike (margin you'd accept)
+            const K = $am("runOption","*",(S),($am("runOption","-",(1),($am("runOption","/",(parseFloat(o.voluntaryCutPct)),(100))))));             // strike (margin you'd accept)
             const T = parseFloat(o.timeHorizonYears) || 1;
             const sigma = parseFloat(o.volatility) || 0.3;
             const r = parseFloat(o.riskFreeRate) || 0.04;
-            const erodedMargin = S * (1 - parseFloat(o.attackerErosionPct) / 100);
+            const erodedMargin = $am("erodedMargin","*",(S),($am("erodedMargin","-",(1),($am("erodedMargin","/",(parseFloat(o.attackerErosionPct)),(100))))));
 
             // Black-Scholes call option formula:
             // d1 = (ln(S/K) + (r + σ²/2)T) / (σ√T)
             // d2 = d1 - σ√T
             // C = S·N(d1) - K·e^(-rT)·N(d2)
-            const d1 = (Math.log(S / Math.max(0.01, K)) + (r + sigma * sigma / 2) * T) / (sigma * Math.sqrt(T));
-            const d2 = d1 - sigma * Math.sqrt(T);
-            const callValue = S * this._normCdf(d1) - K * Math.exp(-r * T) * this._normCdf(d2);
+            const d1 = $am("d1","/",($am("d1","+",($am("d1","log",($am("d1","/",(S),($am("d1","max",(0.01),(K))))))),($am("d1","*",($am("d1","+",(r),($am("d1","/",($am("d1","*",(sigma),(sigma))),(2))))),(T))))),($am("d1","*",(sigma),($am("d1","sqrt",(T))))));
+            const d2 = $am("d2","-",(d1),($am("d2","*",(sigma),($am("d2","sqrt",(T))))));
+            const callValue = $am("callValue","-",($am("callValue","*",(S),(this._normCdf(d1)))),($am("callValue","*",($am("callValue","*",(K),($am("callValue","exp",($am("callValue","*",(-r),(T))))))),(this._normCdf(d2)))));
 
             // Put option (the "downside protection" of cutting now)
             // P = K·e^(-rT)·N(-d2) - S·N(-d1)
-            const putValue = K * Math.exp(-r * T) * this._normCdf(-d2) - S * this._normCdf(-d1);
+            const putValue = $am("putValue","-",($am("putValue","*",($am("putValue","*",(K),($am("putValue","exp",($am("putValue","*",(-r),(T))))))),(this._normCdf(-d2)))),($am("putValue","*",(S),(this._normCdf(-d1)))));
 
             // Three scenarios — discounted PV
-            const npv = (cf, t) => cf / Math.pow(1 + r, t);
+            const npv = (cf, t) => $am("npv","/",(cf),($am("npv","pow",($am("npv","+",(1),(r))),(t))));
 
             // Scenario A: WAIT — keep current margin S for now, lose to attacker over T
             // Annual margin: S in year 1, decaying linearly to erodedMargin at year T
             let waitPv = 0;
             for (let y = 1; y <= T; y++) {
-                const yearMargin = S - (S - erodedMargin) * (y / T);
-                waitPv += npv(yearMargin, y);
+                const yearMargin = $am("yearMargin","-",(S),($am("yearMargin","*",($am("yearMargin","-",(S),(erodedMargin))),($am("yearMargin","/",(y),(T))))));
+                (waitPv=$am("waitPv","+",(waitPv),(npv(yearMargin, y))));
             }
 
             // Scenario B: CUT NOW — voluntarily cut to K, keep K for T years (defended by transparency)
             let cutPv = 0;
-            for (let y = 1; y <= T; y++) cutPv += npv(K, y);
+            for (let y = 1; y <= T; y++) (cutPv=$am("cutPv","+",(cutPv),(npv(K, y))));
 
             // Scenario C: optimal — wait until year t* then cut. Approximate via Black-Scholes hint:
             // If callValue > 0, the option to wait has value. Optimal exercise time approximately when S falls below K.
             // Heuristic: if attacker erosion exceeds voluntary cut quickly, cut now; else wait.
-            const annualErosion = (S - erodedMargin) / T;
-            const yearsUntilBelow_K = annualErosion > 0 ? Math.max(0, (S - K) / annualErosion) : T;
+            const annualErosion = $am("annualErosion","/",($am("annualErosion","-",(S),(erodedMargin))),(T));
+            const yearsUntilBelow_K = $am("yearsUntilBelow_K",">",(annualErosion),(0)) ? $am("yearsUntilBelow_K","max",(0),($am("yearsUntilBelow_K","/",($am("yearsUntilBelow_K","-",(S),(K))),(annualErosion)))) : T;
 
             let strategy, strategyColor, recommendation;
-            if (cutPv > waitPv && cutPv > callValue) {
+            if ($am("runOption",">",(cutPv),(waitPv)) && $am("runOption",">",(cutPv),(callValue))) {
                 strategy = 'CUT NOW';
                 strategyColor = 'text-orange-400';
-                recommendation = `Voluntary cut to $${K.toFixed(0)}M is worth more than waiting. NPV gain: $${(cutPv - waitPv).toFixed(0)}M.`;
-            } else if (callValue > S * 0.05) {
+                recommendation = `Voluntary cut to $${$am("recommendation","fixed",(K),(0))}M is worth more than waiting. NPV gain: $${$am("recommendation","fixed",($am("recommendation","-",(cutPv),(waitPv))),(0))}M.`;
+            } else if ($am("runOption",">",(callValue),($am("runOption","*",(S),(0.05))))) {
                 strategy = 'WAIT (option has value)';
                 strategyColor = 'text-cyan-400';
-                recommendation = `Black-Scholes call value: $${callValue.toFixed(0)}M. The option to wait is worth more than the certainty of cutting now.`;
-            } else if (waitPv > cutPv) {
+                recommendation = `Black-Scholes call value: $${$am("recommendation","fixed",(callValue),(0))}M. The option to wait is worth more than the certainty of cutting now.`;
+            } else if ($am("runOption",">",(waitPv),(cutPv))) {
                 strategy = 'WAIT — attacker won\'t reach you';
                 strategyColor = 'text-green-400';
-                recommendation = `Wait NPV $${waitPv.toFixed(0)}M beats cut NPV $${cutPv.toFixed(0)}M. Erosion risk doesn't justify giving up margin.`;
+                recommendation = `Wait NPV $${$am("recommendation","fixed",(waitPv),(0))}M beats cut NPV $${$am("recommendation","fixed",(cutPv),(0))}M. Erosion risk doesn't justify giving up margin.`;
             } else {
                 strategy = 'BORDERLINE';
                 strategyColor = 'text-yellow-400';
@@ -25126,24 +25130,24 @@ TONE: Strategic, urgent, calibrated for a Tier-1 bank Strategy Committee. Treat 
             }
 
             // Sensitivity: if σ doubles, what's the call option worth?
-            const sigma2 = sigma * 1.5;
-            const d1_v2 = (Math.log(S/Math.max(0.01,K)) + (r + sigma2*sigma2/2) * T) / (sigma2 * Math.sqrt(T));
-            const d2_v2 = d1_v2 - sigma2 * Math.sqrt(T);
-            const callValue_higherVol = S * this._normCdf(d1_v2) - K * Math.exp(-r*T) * this._normCdf(d2_v2);
+            const sigma2 = $am("sigma2","*",(sigma),(1.5));
+            const d1_v2 = $am("d1_v2","/",($am("d1_v2","+",($am("d1_v2","log",($am("d1_v2","/",(S),($am("d1_v2","max",(0.01),(K))))))),($am("d1_v2","*",($am("d1_v2","+",(r),($am("d1_v2","/",($am("d1_v2","*",(sigma2),(sigma2))),(2))))),(T))))),($am("d1_v2","*",(sigma2),($am("d1_v2","sqrt",(T))))));
+            const d2_v2 = $am("d2_v2","-",(d1_v2),($am("d2_v2","*",(sigma2),($am("d2_v2","sqrt",(T))))));
+            const callValue_higherVol = $am("callValue_higherVol","-",($am("callValue_higherVol","*",(S),(this._normCdf(d1_v2)))),($am("callValue_higherVol","*",($am("callValue_higherVol","*",(K),($am("callValue_higherVol","exp",($am("callValue_higherVol","*",(-r),(T))))))),(this._normCdf(d2_v2)))));
 
             this.optionResult = {
-                S, K: Math.round(K), T, sigma, r,
-                callValue: Math.round(callValue * 10) / 10,
-                putValue: Math.round(putValue * 10) / 10,
-                d1: Math.round(d1 * 100) / 100,
-                d2: Math.round(d2 * 100) / 100,
-                waitPv: Math.round(waitPv),
-                cutPv: Math.round(cutPv),
-                erodedMargin: Math.round(erodedMargin),
-                yearsUntilBelow_K: Math.round(yearsUntilBelow_K * 10) / 10,
+                S, K: $am("optionResult","round",(K)), T, sigma, r,
+                callValue: $am("callValue","/",($am("callValue","round",($am("callValue","*",(callValue),(10))))),(10)),
+                putValue: $am("putValue","/",($am("putValue","round",($am("putValue","*",(putValue),(10))))),(10)),
+                d1: $am("d1","/",($am("d1","round",($am("d1","*",(d1),(100))))),(100)),
+                d2: $am("d2","/",($am("d2","round",($am("d2","*",(d2),(100))))),(100)),
+                waitPv: $am("waitPv","round",(waitPv)),
+                cutPv: $am("cutPv","round",(cutPv)),
+                erodedMargin: $am("erodedMargin","round",(erodedMargin)),
+                yearsUntilBelow_K: $am("yearsUntilBelow_K","/",($am("yearsUntilBelow_K","round",($am("yearsUntilBelow_K","*",(yearsUntilBelow_K),(10))))),(10)),
                 strategy, strategyColor, recommendation,
-                callValue_higherVol: Math.round(callValue_higherVol * 10) / 10,
-                annualErosion: Math.round(annualErosion)
+                callValue_higherVol: $am("callValue_higherVol","/",($am("callValue_higherVol","round",($am("callValue_higherVol","*",(callValue_higherVol),(10))))),(10)),
+                annualErosion: $am("annualErosion","round",(annualErosion))
             };
             _toast(`Real option: ${strategy}. Call value $${this.optionResult.callValue}M.`, 'success');
         },
@@ -25161,8 +25165,8 @@ TONE: Strategic, urgent, calibrated for a Tier-1 bank Strategy Committee. Treat 
             lines.push(`- Strike (cut to K): $${r.K}M/yr (${this.option.voluntaryCutPct}% voluntary cut)`);
             lines.push(`- Eroded margin if you wait: $${r.erodedMargin}M/yr`);
             lines.push(`- Horizon T: ${r.T} years`);
-            lines.push(`- Volatility σ: ${(r.sigma*100).toFixed(0)}%`);
-            lines.push(`- Risk-free rate r: ${(r.r*100).toFixed(0)}%`);
+            lines.push(`- Volatility σ: ${$am("copyOption","fixed",($am("copyOption","*",(r.sigma),(100))),(0))}%`);
+            lines.push(`- Risk-free rate r: ${$am("copyOption","fixed",($am("copyOption","*",(r.r),(100))),(0))}%`);
             lines.push('');
             lines.push('## Black-Scholes Output');
             lines.push(`- d₁ = ${r.d1}, d₂ = ${r.d2}`);
@@ -25191,7 +25195,7 @@ TONE: Strategic, urgent, calibrated for a Tier-1 bank Strategy Committee. Treat 
 
 ;
 /* ===== js/components/forge/onyx-liquidity.js ===== */
-﻿window.AmrScenarioModels.register("onyx", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+﻿window.AmrScenarioModels.register("onyx", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('onyxLiquidityComponent', () => ({
         // Tier B #9 — Onyx Tokenization Liquidity Calculator
         // Anchored to: Ch.10 T+2 Problem + JPM Onyx + tokenization of RWA
@@ -25214,7 +25218,7 @@ TONE: Strategic, urgent, calibrated for a Tier-1 bank Strategy Committee. Treat 
 
         // From book: JPM Onyx processes ~$1B/day; saves "millions in intraday liquidity"
         // Calibration: each $1B trapped overnight at 50bp = ~$137k/day = $50M/year
-        annualBpToDaily(bp) { return (bp / 10000) / 365; },
+        annualBpToDaily(bp) { return $am("annualBpToDaily","/",($am("annualBpToDaily","/",(bp),(10000))),(365)); },
 
         init() {
             this.history = window.StorageHelpers ? window.StorageHelpers.load('onyx') : [];
@@ -25239,36 +25243,36 @@ TONE: Strategic, urgent, calibrated for a Tier-1 bank Strategy Committee. Treat 
                 let totalTrapped = 0;
                 let totalDailyCost = 0;
                 const detailed = buckets.map(b => {
-                    const trapped = b.vol * b.tn; // $M trapped at any moment
-                    const annualCost = trapped * dailyRate * 365;
-                    totalTrapped += trapped;
-                    totalDailyCost += annualCost / 365;
+                    const trapped = $am("trapped","*",(b.vol),(b.tn)); // $M trapped at any moment
+                    const annualCost = $am("annualCost","*",($am("annualCost","*",(trapped),(dailyRate))),(365));
+                    (totalTrapped=$am("totalTrapped","+",(totalTrapped),(trapped)));
+                    (totalDailyCost=$am("totalDailyCost","+",(totalDailyCost),($am("totalDailyCost","/",(annualCost),(365)))));
                     return {
                         ...b,
-                        trapped: Math.round(trapped),
-                        annualCost: Math.round(annualCost),
-                        dailyCost: Math.round((annualCost / 365) * 1000) / 1000,
-                        savingsAfterOnyx: Math.round(annualCost * 0.85) // Onyx removes most of the float
+                        trapped: $am("trapped","round",(trapped)),
+                        annualCost: $am("annualCost","round",(annualCost)),
+                        dailyCost: $am("dailyCost","/",($am("dailyCost","round",($am("dailyCost","*",($am("dailyCost","/",(annualCost),(365))),(1000))))),(1000)),
+                        savingsAfterOnyx: $am("savingsAfterOnyx","round",($am("savingsAfterOnyx","*",(annualCost),(0.85)))) // Onyx removes most of the float
                     };
                 });
 
-                const totalAnnualCost = detailed.reduce((s, b) => s + b.annualCost, 0);
-                const totalSavings = detailed.reduce((s, b) => s + b.savingsAfterOnyx, 0);
+                const totalAnnualCost = detailed.reduce((s, b) => $am("totalAnnualCost","+",(s),(b.annualCost)), 0);
+                const totalSavings = detailed.reduce((s, b) => $am("totalSavings","+",(s),(b.savingsAfterOnyx)), 0);
 
                 // Additional revenue opportunity: 24/7 repo trading
-                const repoExtraRevenue = Math.round(p.repoDailyVolume * 0.0002 * 250 * 0.20); // 2bp spread × 250 weekend days × 20% capture
-                const totalNetBenefit = totalSavings + repoExtraRevenue;
+                const repoExtraRevenue = $am("repoExtraRevenue","round",($am("repoExtraRevenue","*",($am("repoExtraRevenue","*",($am("repoExtraRevenue","*",(p.repoDailyVolume),(0.0002))),(250))),(0.20)))); // 2bp spread × 250 weekend days × 20% capture
+                const totalNetBenefit = $am("totalNetBenefit","+",(totalSavings),(repoExtraRevenue));
 
                 let verdict, verdictColor;
-                if (totalNetBenefit >= 100) { verdict = 'STRONG ONYX CASE'; verdictColor = 'text-green-400'; }
-                else if (totalNetBenefit >= 30) { verdict = 'BUILDABLE CASE'; verdictColor = 'text-yellow-400'; }
+                if ($am("totalNetBenefit",">=",(totalNetBenefit),(100))) { verdict = 'STRONG ONYX CASE'; verdictColor = 'text-green-400'; }
+                else if ($am("totalNetBenefit",">=",(totalNetBenefit),(30))) { verdict = 'BUILDABLE CASE'; verdictColor = 'text-yellow-400'; }
                 else { verdict = 'WAIT FOR SCALE'; verdictColor = 'text-orange-400'; }
 
                 this.result = {
                     detailed,
-                    totalTrapped: Math.round(totalTrapped),
-                    totalAnnualCost: Math.round(totalAnnualCost),
-                    totalSavings: Math.round(totalSavings),
+                    totalTrapped: $am("totalTrapped","round",(totalTrapped)),
+                    totalAnnualCost: $am("totalAnnualCost","round",(totalAnnualCost)),
+                    totalSavings: $am("totalSavings","round",(totalSavings)),
                     repoExtraRevenue,
                     totalNetBenefit,
                     verdict, verdictColor
@@ -25277,11 +25281,11 @@ TONE: Strategic, urgent, calibrated for a Tier-1 bank Strategy Committee. Treat 
                 this.$nextTick(() => {
                     if (window.ChartHelpers) {
                         const labels = detailed.map(b => b.name);
-                        const trapped = detailed.map(b => b.trapped / 1000); // $B
+                        const trapped = detailed.map(b => $am("trapped","/",(b.trapped),(1000))); // $B
                         const costs = detailed.map(b => b.annualCost);
                         this.chartInstance = window.ChartHelpers.renderRadarChart(
-                            'onyxRadar', labels, trapped, costs.map(c => c / 1000), this.chartInstance,
-                            { max: Math.max(...trapped, ...costs.map(c => c / 1000)) * 1.2, label: 'Trapped Capital ($B)', benchmarkLabel: 'Annual Cost ($B)' }
+                            'onyxRadar', labels, trapped, costs.map(c => $am("chartInstance","/",(c),(1000))), this.chartInstance,
+                            { max: $am("max","*",($am("max","reading",(Math.max(...trapped, ...costs.map(c => $am("max","/",(c),(1000))))))),(1.2)), label: 'Trapped Capital ($B)', benchmarkLabel: 'Annual Cost ($B)' }
                         );
                     }
                 });
@@ -25364,46 +25368,46 @@ TONE: Treasury-grounded, calibrated for a CFO + CTO + Head of Markets joint revi
         // Sample from Beta(α, β) using two Gamma samples (Marsaglia & Tsang)
         _sampleGamma(shape) {
             // Marsaglia & Tsang's method for shape >= 1
-            if (shape < 1) {
+            if ($am("_sampleGamma","<",(shape),(1))) {
                 // Boost: Gamma(shape) = Gamma(shape+1) × U^(1/shape)
-                return this._sampleGamma(shape + 1) * Math.pow(Math.random(), 1 / shape);
+                return $am("_sampleGamma","*",(this._sampleGamma($am("_sampleGamma","+",(shape),(1)))),($am("_sampleGamma","pow",(Math.random()),($am("_sampleGamma","/",(1),(shape))))));
             }
-            const d = shape - 1/3;
-            const c = 1 / Math.sqrt(9 * d);
+            const d = $am("_sampleGamma","-",(shape),($am("_sampleGamma","/",(1),(3))));
+            const c = $am("_sampleGamma","/",(1),($am("_sampleGamma","sqrt",($am("_sampleGamma","*",(9),(d))))));
             for (;;) {
                 let x, v;
                 // Box-Muller for normal sample
                 do {
                     const u1 = Math.random(), u2 = Math.random();
-                    x = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
-                    v = 1 + c * x;
-                } while (v <= 0);
-                v = v * v * v;
+                    x = $am("_sampleGamma","*",($am("_sampleGamma","sqrt",($am("_sampleGamma","*",(-2),($am("_sampleGamma","log",(u1))))))),(Math.cos($am("_sampleGamma","*",($am("_sampleGamma","*",(2),(Math.PI))),(u2)))));
+                    v = $am("_sampleGamma","+",(1),($am("_sampleGamma","*",(c),(x))));
+                } while ($am("_sampleGamma","<=",(v),(0)));
+                v = $am("_sampleGamma","*",($am("_sampleGamma","*",(v),(v))),(v));
                 const u = Math.random();
-                if (u < 1 - 0.0331 * x * x * x * x) return d * v;
-                if (Math.log(u) < 0.5 * x * x + d * (1 - v + Math.log(v))) return d * v;
+                if ($am("_sampleGamma","<",(u),($am("_sampleGamma","-",(1),($am("_sampleGamma","*",($am("_sampleGamma","*",($am("_sampleGamma","*",($am("_sampleGamma","*",(0.0331),(x))),(x))),(x))),(x))))))) return $am("_sampleGamma","*",(d),(v));
+                if ($am("_sampleGamma","<",($am("_sampleGamma","log",(u))),($am("_sampleGamma","+",($am("_sampleGamma","*",($am("_sampleGamma","*",(0.5),(x))),(x))),($am("_sampleGamma","*",(d),($am("_sampleGamma","+",($am("_sampleGamma","-",(1),(v))),($am("_sampleGamma","log",(v))))))))))) return $am("_sampleGamma","*",(d),(v));
             }
         },
         _sampleBeta(alpha, beta) {
             const x = this._sampleGamma(alpha);
             const y = this._sampleGamma(beta);
-            return x / (x + y);
+            return $am("_sampleBeta","/",(x),($am("_sampleBeta","+",(x),(y))));
         },
 
         runAb() {
             const a = this.ab;
-            const ctlA = (parseFloat(a.priorAlpha) || 1) + (parseInt(a.ctlSuccesses) || 0);
-            const ctlB = (parseFloat(a.priorBeta) || 1) + (parseInt(a.ctlTrials) || 0) - (parseInt(a.ctlSuccesses) || 0);
-            const varA = (parseFloat(a.priorAlpha) || 1) + (parseInt(a.varSuccesses) || 0);
-            const varB = (parseFloat(a.priorBeta) || 1) + (parseInt(a.varTrials) || 0) - (parseInt(a.varSuccesses) || 0);
+            const ctlA = $am("ctlA","+",(parseFloat(a.priorAlpha) || 1),(parseInt(a.ctlSuccesses) || 0));
+            const ctlB = $am("ctlB","-",($am("ctlB","+",(parseFloat(a.priorBeta) || 1),(parseInt(a.ctlTrials) || 0))),(parseInt(a.ctlSuccesses) || 0));
+            const varA = $am("varA","+",(parseFloat(a.priorAlpha) || 1),(parseInt(a.varSuccesses) || 0));
+            const varB = $am("varB","-",($am("varB","+",(parseFloat(a.priorBeta) || 1),(parseInt(a.varTrials) || 0))),(parseInt(a.varSuccesses) || 0));
 
             // Posterior means
-            const ctlMean = ctlA / (ctlA + ctlB);
-            const varMean = varA / (varA + varB);
+            const ctlMean = $am("ctlMean","/",(ctlA),($am("ctlMean","+",(ctlA),(ctlB))));
+            const varMean = $am("varMean","/",(varA),($am("varMean","+",(varA),(varB))));
 
             // Beta variance: αβ / ((α+β)²(α+β+1))
-            const ctlVar = (ctlA * ctlB) / (Math.pow(ctlA + ctlB, 2) * (ctlA + ctlB + 1));
-            const varVar = (varA * varB) / (Math.pow(varA + varB, 2) * (varA + varB + 1));
+            const ctlVar = $am("ctlVar","/",($am("ctlVar","*",(ctlA),(ctlB))),($am("ctlVar","*",($am("ctlVar","pow",($am("ctlVar","+",(ctlA),(ctlB))),(2))),($am("ctlVar","+",($am("ctlVar","+",(ctlA),(ctlB))),(1))))));
+            const varVar = $am("varVar","/",($am("varVar","*",(varA),(varB))),($am("varVar","*",($am("varVar","pow",($am("varVar","+",(varA),(varB))),(2))),($am("varVar","+",($am("varVar","+",(varA),(varB))),(1))))));
 
             // Monte Carlo: P(variant > control), P(variant > control × (1 + minLift))
             const N = parseInt(a.mcSamples) || 5000;
@@ -25411,68 +25415,68 @@ TONE: Treasury-grounded, calibrated for a CFO + CTO + Head of Markets joint revi
             const lifts = [];
             const ctlSamples = [];
             const varSamples = [];
-            const minLift = (parseFloat(a.minLiftPct) || 5) / 100;
+            const minLift = $am("minLift","/",(parseFloat(a.minLiftPct) || 5),(100));
 
             for (let i = 0; i < N; i++) {
                 const cs = this._sampleBeta(ctlA, ctlB);
                 const vs = this._sampleBeta(varA, varB);
                 ctlSamples.push(cs);
                 varSamples.push(vs);
-                const lift = (vs - cs) / Math.max(0.001, cs);
+                const lift = $am("lift","/",($am("lift","-",(vs),(cs))),($am("lift","max",(0.001),(cs))));
                 lifts.push(lift);
-                if (vs > cs) varBetter++;
-                if (vs > cs * (1 + minLift)) varBetterByLift++;
+                if ($am("runAb",">",(vs),(cs))) varBetter++;
+                if ($am("runAb",">",(vs),($am("runAb","*",(cs),($am("runAb","+",(1),(minLift))))))) varBetterByLift++;
             }
 
-            const probVarBetter = varBetter / N;
-            const probMeaningfulLift = varBetterByLift / N;
+            const probVarBetter = $am("probVarBetter","/",(varBetter),(N));
+            const probMeaningfulLift = $am("probMeaningfulLift","/",(varBetterByLift),(N));
 
             // 95% credible interval on lift
-            lifts.sort((a, b) => a - b);
-            const lift_p025 = lifts[Math.floor(N * 0.025)];
-            const lift_p50 = lifts[Math.floor(N * 0.50)];
-            const lift_p975 = lifts[Math.floor(N * 0.975)];
+            lifts.sort((a, b) => $am("runAb","-",(a),(b)));
+            const lift_p025 = lifts[$am("lift_p025","floor",($am("lift_p025","*",(N),(0.025))))];
+            const lift_p50 = lifts[$am("lift_p50","floor",($am("lift_p50","*",(N),(0.50))))];
+            const lift_p975 = lifts[$am("lift_p975","floor",($am("lift_p975","*",(N),(0.975))))];
 
             // Expected loss if we ship variant and it's actually worse
             // E[loss | variant chosen] = E[max(0, ctl - var) | var chosen]
             let expLoss = 0;
             for (let i = 0; i < N; i++) {
-                if (varSamples[i] > ctlSamples[i]) {
+                if ($am("runAb",">",(varSamples[i]),(ctlSamples[i]))) {
                     // No loss
                 } else {
-                    expLoss += (ctlSamples[i] - varSamples[i]);
+                    (expLoss=$am("expLoss","+",(expLoss),($am("expLoss","-",(ctlSamples[i]),(varSamples[i])))));
                 }
             }
-            const expectedLossPct = (expLoss / N) * 100;
+            const expectedLossPct = $am("expectedLossPct","*",($am("expectedLossPct","/",(expLoss),(N))),(100));
 
             // Decision: ship if P(better by min-lift) >= 95%
             let decision, decisionColor;
-            if (probMeaningfulLift >= 0.95) {
-                decision = `✅ SHIP TOKENIZATION — ${(probMeaningfulLift * 100).toFixed(1)}% probability of meaningful improvement.`;
+            if ($am("runAb",">=",(probMeaningfulLift),(0.95))) {
+                decision = `✅ SHIP TOKENIZATION — ${$am("decision","fixed",($am("decision","*",(probMeaningfulLift),(100))),(1))}% probability of meaningful improvement.`;
                 decisionColor = 'text-green-400';
-            } else if (probVarBetter >= 0.90 && probMeaningfulLift >= 0.50) {
-                decision = `🤔 PROBABLY BETTER — ${(probVarBetter * 100).toFixed(1)}% prob better, but lift uncertain. Run pilot longer.`;
+            } else if ($am("runAb",">=",(probVarBetter),(0.90)) && $am("runAb",">=",(probMeaningfulLift),(0.50))) {
+                decision = `🤔 PROBABLY BETTER — ${$am("decision","fixed",($am("decision","*",(probVarBetter),(100))),(1))}% prob better, but lift uncertain. Run pilot longer.`;
                 decisionColor = 'text-yellow-400';
-            } else if (probVarBetter < 0.5) {
-                decision = `❌ T+2 RAIL WINS — only ${(probVarBetter * 100).toFixed(1)}% prob T+0 better. Don't migrate.`;
+            } else if ($am("runAb","<",(probVarBetter),(0.5))) {
+                decision = `❌ T+2 RAIL WINS — only ${$am("decision","fixed",($am("decision","*",(probVarBetter),(100))),(1))}% prob T+0 better. Don't migrate.`;
                 decisionColor = 'text-red-400';
             } else {
-                decision = `⏳ INCONCLUSIVE — ${(probVarBetter * 100).toFixed(1)}% prob T+0 better. Need more samples.`;
+                decision = `⏳ INCONCLUSIVE — ${$am("decision","fixed",($am("decision","*",(probVarBetter),(100))),(1))}% prob T+0 better. Need more samples.`;
                 decisionColor = 'text-orange-400';
             }
 
             this.abResult = {
                 ctlA, ctlB, varA, varB,
-                ctlMean: Math.round(ctlMean * 1000) / 10,
-                varMean: Math.round(varMean * 1000) / 10,
-                ctlStdDev: Math.round(Math.sqrt(ctlVar) * 1000) / 10,
-                varStdDev: Math.round(Math.sqrt(varVar) * 1000) / 10,
-                probVarBetter: Math.round(probVarBetter * 1000) / 10,
-                probMeaningfulLift: Math.round(probMeaningfulLift * 1000) / 10,
-                lift_p025: Math.round(lift_p025 * 1000) / 10,
-                lift_p50: Math.round(lift_p50 * 1000) / 10,
-                lift_p975: Math.round(lift_p975 * 1000) / 10,
-                expectedLossPct: Math.round(expectedLossPct * 100) / 100,
+                ctlMean: $am("ctlMean","/",($am("ctlMean","round",($am("ctlMean","*",(ctlMean),(1000))))),(10)),
+                varMean: $am("varMean","/",($am("varMean","round",($am("varMean","*",(varMean),(1000))))),(10)),
+                ctlStdDev: $am("ctlStdDev","/",($am("ctlStdDev","round",($am("ctlStdDev","*",($am("ctlStdDev","sqrt",(ctlVar))),(1000))))),(10)),
+                varStdDev: $am("varStdDev","/",($am("varStdDev","round",($am("varStdDev","*",($am("varStdDev","sqrt",(varVar))),(1000))))),(10)),
+                probVarBetter: $am("probVarBetter","/",($am("probVarBetter","round",($am("probVarBetter","*",(probVarBetter),(1000))))),(10)),
+                probMeaningfulLift: $am("probMeaningfulLift","/",($am("probMeaningfulLift","round",($am("probMeaningfulLift","*",(probMeaningfulLift),(1000))))),(10)),
+                lift_p025: $am("lift_p025","/",($am("lift_p025","round",($am("lift_p025","*",(lift_p025),(1000))))),(10)),
+                lift_p50: $am("lift_p50","/",($am("lift_p50","round",($am("lift_p50","*",(lift_p50),(1000))))),(10)),
+                lift_p975: $am("lift_p975","/",($am("lift_p975","round",($am("lift_p975","*",(lift_p975),(1000))))),(10)),
+                expectedLossPct: $am("expectedLossPct","/",($am("expectedLossPct","round",($am("expectedLossPct","*",(expectedLossPct),(100))))),(100)),
                 decision, decisionColor,
                 samples: N
             };
@@ -25515,7 +25519,7 @@ TONE: Treasury-grounded, calibrated for a CFO + CTO + Head of Markets joint revi
 
 ;
 /* ===== js/components/forge/phygital-branch.js ===== */
-window.AmrScenarioModels.register("phygital", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("phygital", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('phygitalBranchComponent', () => ({
         // Tier D #17 — Phygital Branch Designer
         // Anchored to: Ch.10 Apple Store model + Virgin Money Lounge + DBS/OCBC reskilling
@@ -25550,7 +25554,7 @@ window.AmrScenarioModels.register("phygital", ({window,document,Alpine,setTimeou
 
         toggleZone(id) {
             if (this.selectedZones.includes(id)) {
-                this.selectedZones = this.selectedZones.filter(z => z !== id);
+                this.selectedZones = this.selectedZones.filter(z => $am("selectedZones","!==",(z),(id)));
             } else {
                 this.selectedZones.push(id);
             }
@@ -25562,40 +25566,40 @@ window.AmrScenarioModels.register("phygital", ({window,document,Alpine,setTimeou
             setTimeout(() => {
                 const c = this.current;
                 const chosen = this.zones.filter(z => this.selectedZones.includes(z.id));
-                const totalRedesignSqFt = chosen.reduce((s, z) => s + z.sqFt, 0);
-                const totalCapex = chosen.reduce((s, z) => s + z.capexK, 0);
-                const newStaff = chosen.reduce((s, z) => s + z.staff, 0);
+                const totalRedesignSqFt = chosen.reduce((s, z) => $am("totalRedesignSqFt","+",(s),(z.sqFt)), 0);
+                const totalCapex = chosen.reduce((s, z) => $am("totalCapex","+",(s),(z.capexK)), 0);
+                const newStaff = chosen.reduce((s, z) => $am("newStaff","+",(s),(z.staff)), 0);
 
                 // Floor space utilization
-                const utilizationPct = Math.min(100, Math.round((totalRedesignSqFt / c.sqFt) * 100));
+                const utilizationPct = $am("utilizationPct","min",(100),($am("utilizationPct","round",($am("utilizationPct","*",($am("utilizationPct","/",(totalRedesignSqFt),(c.sqFt))),(100))))));
 
                 // Expected lifts
-                const npsLift = chosen.reduce((s, z) => s + (z.npsLift || 0), 0);
-                const advisoryLiftPct = chosen.reduce((s, z) => s + (z.advisoryLift || 0), 0);
-                const footfallLiftPct = chosen.reduce((s, z) => s + (z.footfallLift || 0), 0);
-                const txnReducePct = chosen.reduce((s, z) => s + (z.txnReduce || 0), 0);
+                const npsLift = chosen.reduce((s, z) => $am("npsLift","+",(s),(z.npsLift || 0)), 0);
+                const advisoryLiftPct = chosen.reduce((s, z) => $am("advisoryLiftPct","+",(s),(z.advisoryLift || 0)), 0);
+                const footfallLiftPct = chosen.reduce((s, z) => $am("footfallLiftPct","+",(s),(z.footfallLift || 0)), 0);
+                const txnReducePct = chosen.reduce((s, z) => $am("txnReducePct","+",(s),(z.txnReduce || 0)), 0);
 
                 // Workforce pivot — 3 R's (Retrain, Redeploy, Release)
                 const oldTellers = c.tellers;
-                const tellersAfter = Math.max(0, oldTellers - 2); // 2 fewer teller stations needed
-                const retrain = Math.ceil(oldTellers * 0.5);
-                const redeploy = Math.ceil(oldTellers * 0.3);
-                const release = oldTellers - retrain - redeploy;
+                const tellersAfter = $am("tellersAfter","max",(0),($am("tellersAfter","-",(oldTellers),(2)))); // 2 fewer teller stations needed
+                const retrain = $am("retrain","ceil",($am("retrain","*",(oldTellers),(0.5))));
+                const redeploy = $am("redeploy","ceil",($am("redeploy","*",(oldTellers),(0.3))));
+                const release = $am("release","-",($am("release","-",(oldTellers),(retrain))),(redeploy));
 
                 // Branch financials projected
-                const oldAdvisoryVisitsPerDay = c.footfallDaily * (c.advisoryVisits / 100);
-                const newFootfall = c.footfallDaily * (1 + footfallLiftPct / 100);
-                const newAdvisoryVisits = newFootfall * Math.min(0.6, (c.advisoryVisits + advisoryLiftPct) / 100);
+                const oldAdvisoryVisitsPerDay = $am("oldAdvisoryVisitsPerDay","*",(c.footfallDaily),($am("oldAdvisoryVisitsPerDay","/",(c.advisoryVisits),(100))));
+                const newFootfall = $am("newFootfall","*",(c.footfallDaily),($am("newFootfall","+",(1),($am("newFootfall","/",(footfallLiftPct),(100))))));
+                const newAdvisoryVisits = $am("newAdvisoryVisits","*",(newFootfall),($am("newAdvisoryVisits","min",(0.6),($am("newAdvisoryVisits","/",($am("newAdvisoryVisits","+",(c.advisoryVisits),(advisoryLiftPct))),(100))))));
                 const advisoryRevenuePerVisit = 60; // calibrated heuristic
-                const advisoryAnnualRevenue = Math.round(newAdvisoryVisits * advisoryRevenuePerVisit * 250);
+                const advisoryAnnualRevenue = $am("advisoryAnnualRevenue","round",($am("advisoryAnnualRevenue","*",($am("advisoryAnnualRevenue","*",(newAdvisoryVisits),(advisoryRevenuePerVisit))),(250))));
 
-                const tellerSavingsAnnual = (oldTellers - tellersAfter) * 55000; // avg teller cost
-                const totalAnnualBenefit = advisoryAnnualRevenue + tellerSavingsAnnual;
-                const paybackMonths = totalCapex * 1000 / Math.max(1, totalAnnualBenefit / 12);
+                const tellerSavingsAnnual = $am("tellerSavingsAnnual","*",($am("tellerSavingsAnnual","-",(oldTellers),(tellersAfter))),(55000)); // avg teller cost
+                const totalAnnualBenefit = $am("totalAnnualBenefit","+",(advisoryAnnualRevenue),(tellerSavingsAnnual));
+                const paybackMonths = $am("paybackMonths","/",($am("paybackMonths","*",(totalCapex),(1000))),($am("paybackMonths","max",(1),($am("paybackMonths","/",(totalAnnualBenefit),(12))))));
 
                 let verdict, verdictColor;
-                if (paybackMonths <= 12 && npsLift >= 25) { verdict = 'STRONG PHYGITAL CASE — Virgin-class'; verdictColor = 'text-green-400'; }
-                else if (paybackMonths <= 24 && npsLift >= 15) { verdict = 'BUILDABLE — Apple-Store-Lite'; verdictColor = 'text-yellow-400'; }
+                if ($am("paybackMonths","<=",(paybackMonths),(12)) && $am("npsLift",">=",(npsLift),(25))) { verdict = 'STRONG PHYGITAL CASE — Virgin-class'; verdictColor = 'text-green-400'; }
+                else if ($am("paybackMonths","<=",(paybackMonths),(24)) && $am("npsLift",">=",(npsLift),(15))) { verdict = 'BUILDABLE — Apple-Store-Lite'; verdictColor = 'text-yellow-400'; }
                 else { verdict = 'EXPERIMENTAL — Pilot one branch first'; verdictColor = 'text-orange-400'; }
 
                 this.result = {
@@ -25603,7 +25607,7 @@ window.AmrScenarioModels.register("phygital", ({window,document,Alpine,setTimeou
                     utilizationPct, npsLift, advisoryLiftPct, footfallLiftPct, txnReducePct,
                     oldTellers, tellersAfter, retrain, redeploy, release,
                     advisoryAnnualRevenue, tellerSavingsAnnual, totalAnnualBenefit,
-                    paybackMonths: Math.round(paybackMonths),
+                    paybackMonths: $am("paybackMonths","round",(paybackMonths)),
                     verdict, verdictColor
                 };
 
@@ -25611,11 +25615,11 @@ window.AmrScenarioModels.register("phygital", ({window,document,Alpine,setTimeou
                     if (window.ChartHelpers) {
                         const labels = ['NPS Lift', 'Advisory Visits', 'Footfall', 'Txn Reduction', 'Workforce Pivot'];
                         const values = [
-                            Math.min(50, npsLift),
-                            Math.min(50, advisoryLiftPct * 2),
-                            Math.min(100, footfallLiftPct),
-                            Math.min(50, txnReducePct),
-                            Math.min(100, (retrain + redeploy) * 25)
+                            $am("values","min",(50),(npsLift)),
+                            $am("values","min",(50),($am("values","*",(advisoryLiftPct),(2)))),
+                            $am("values","min",(100),(footfallLiftPct)),
+                            $am("values","min",(50),(txnReducePct)),
+                            $am("values","min",(100),($am("values","*",($am("values","+",(retrain),(redeploy))),(25))))
                         ];
                         const target = [30, 30, 60, 30, 80];
                         this.chartInstance = window.ChartHelpers.renderRadarChart(
@@ -25639,7 +25643,7 @@ window.AmrScenarioModels.register("phygital", ({window,document,Alpine,setTimeou
 ## REDESIGN PROPOSAL
 - **Verdict:** ${r.verdict}
 - **Total CapEx:** $${r.totalCapex}K
-- **Annual Benefit:** $${(r.totalAnnualBenefit / 1000).toFixed(0)}K (advisory uplift $${(r.advisoryAnnualRevenue / 1000).toFixed(0)}K + teller savings $${(r.tellerSavingsAnnual / 1000).toFixed(0)}K)
+- **Annual Benefit:** $${$am("generatePrompt","fixed",($am("generatePrompt","/",(r.totalAnnualBenefit),(1000))),(0))}K (advisory uplift $${$am("generatePrompt","fixed",($am("generatePrompt","/",(r.advisoryAnnualRevenue),(1000))),(0))}K + teller savings $${$am("generatePrompt","fixed",($am("generatePrompt","/",(r.tellerSavingsAnnual),(1000))),(0))}K)
 - **Payback:** ${r.paybackMonths} months
 - **NPS Lift:** ${r.npsLift} pts
 - **Footfall Lift:** ${r.footfallLiftPct}% • **Advisory Lift:** ${r.advisoryLiftPct}%
@@ -25697,29 +25701,29 @@ TONE: Real-estate practical, retail-banking grounded.`;
         voronoiResult: null,
 
         addBranch() {
-            if (this.branches.length >= 10) return _toast('Max 10 branches.', 'warning');
-            const id = Math.max(0, ...this.branches.map(b => b.id)) + 1;
+            if ($am("addBranch",">=",(this.branches.length),(10))) return _toast('Max 10 branches.', 'warning');
+            const id = $am("addBranch","+",($am("addBranch","reading",(Math.max(0, ...this.branches.map(b => b.id))))),(1));
             this.branches.push({ id, name: 'New Branch', x: 10, y: 10, type: 'standard' });
         },
         removeBranch(id) {
-            if (this.branches.length <= 2) return;
-            this.branches = this.branches.filter(b => b.id !== id);
+            if ($am("removeBranch","<=",(this.branches.length),(2))) return;
+            this.branches = this.branches.filter(b => $am("branches","!==",(b.id),(id)));
         },
         addPopulation() {
-            if (this.populations.length >= 12) return _toast('Max 12 population nodes.', 'warning');
-            const id = Math.max(0, ...this.populations.map(p => p.id)) + 1;
+            if ($am("addPopulation",">=",(this.populations.length),(12))) return _toast('Max 12 population nodes.', 'warning');
+            const id = $am("addPopulation","+",($am("addPopulation","reading",(Math.max(0, ...this.populations.map(p => p.id))))),(1));
             this.populations.push({ id, x: 10, y: 10, density: 3000 });
         },
         removePopulation(id) {
-            if (this.populations.length <= 2) return;
-            this.populations = this.populations.filter(p => p.id !== id);
+            if ($am("removePopulation","<=",(this.populations.length),(2))) return;
+            this.populations = this.populations.filter(p => $am("populations","!==",(p.id),(id)));
         },
 
         runVoronoi() {
             const N = this.gridSize;
             const branches = this.branches.map(b => ({ ...b, x: parseFloat(b.x), y: parseFloat(b.y) }));
             const pops = this.populations.map(p => ({ ...p, x: parseFloat(p.x), y: parseFloat(p.y), density: parseFloat(p.density) }));
-            const totalPopulation = pops.reduce((s, p) => s + p.density, 0);
+            const totalPopulation = pops.reduce((s, p) => $am("totalPopulation","+",(s),(p.density)), 0);
 
             // For each grid cell, find nearest branch (Euclidean)
             const tessellation = [];
@@ -25731,8 +25735,8 @@ TONE: Real-estate practical, retail-banking grounded.`;
                 for (let y = 0; y < N; y++) {
                     let minDist = Infinity, nearestId = null;
                     branches.forEach(b => {
-                        const d = Math.sqrt((b.x - x) ** 2 + (b.y - y) ** 2);
-                        if (d < minDist) { minDist = d; nearestId = b.id; }
+                        const d = $am("runVoronoi","sqrt",($am("runVoronoi","+",($am("runVoronoi","**",($am("runVoronoi","-",(b.x),(x))),(2))),($am("runVoronoi","**",($am("runVoronoi","-",(b.y),(y))),(2))))));
+                        if ($am("runVoronoi","<",(d),(minDist))) { minDist = d; nearestId = b.id; }
                     });
                     branchCellCount[nearestId]++;
                     tessellation.push({ x, y, branchId: nearestId, dist: minDist });
@@ -25743,69 +25747,69 @@ TONE: Real-estate practical, retail-banking grounded.`;
             const popAssignments = pops.map(p => {
                 let minDist = Infinity, nearestId = null;
                 branches.forEach(b => {
-                    const d = Math.sqrt((b.x - p.x) ** 2 + (b.y - p.y) ** 2);
-                    if (d < minDist) { minDist = d; nearestId = b.id; }
+                    const d = $am("popAssignments","sqrt",($am("popAssignments","+",($am("popAssignments","**",($am("popAssignments","-",(b.x),(p.x))),(2))),($am("popAssignments","**",($am("popAssignments","-",(b.y),(p.y))),(2))))));
+                    if ($am("popAssignments","<",(d),(minDist))) { minDist = d; nearestId = b.id; }
                 });
-                branchPopulation[nearestId] = (branchPopulation[nearestId] || 0) + p.density;
+                branchPopulation[nearestId] = $am("popAssignments","+",(branchPopulation[nearestId] || 0),(p.density));
                 return { ...p, nearestBranchId: nearestId, dist: minDist };
             });
 
             // Distance threshold: pop is "under-served" if > 6 grid units away
             const UNDER_SERVED_THRESHOLD = 6;
-            const underServed = popAssignments.filter(p => p.dist > UNDER_SERVED_THRESHOLD);
-            const underServedPop = underServed.reduce((s, p) => s + p.density, 0);
+            const underServed = popAssignments.filter(p => $am("underServed",">",(p.dist),(UNDER_SERVED_THRESHOLD)));
+            const underServedPop = underServed.reduce((s, p) => $am("underServedPop","+",(s),(p.density)), 0);
 
             // Over-served = branches with very low population assigned (cannibalization)
             const branchSummary = branches.map(b => ({
                 ...b,
                 cellCount: branchCellCount[b.id],
                 population: branchPopulation[b.id] || 0,
-                cellPct: Math.round((branchCellCount[b.id] / (N * N)) * 100),
-                popPct: totalPopulation > 0 ? Math.round((branchPopulation[b.id] / totalPopulation) * 100) : 0
-            })).sort((a, b) => a.population - b.population);
+                cellPct: $am("cellPct","round",($am("cellPct","*",($am("cellPct","/",(branchCellCount[b.id]),($am("cellPct","*",(N),(N))))),(100)))),
+                popPct: $am("popPct",">",(totalPopulation),(0)) ? $am("popPct","round",($am("popPct","*",($am("popPct","/",(branchPopulation[b.id]),(totalPopulation))),(100)))) : 0
+            })).sort((a, b) => $am("branchSummary","-",(a.population),(b.population)));
 
             const lowestBranch = branchSummary[0];
-            const cannibalizationFlag = lowestBranch && lowestBranch.population < (totalPopulation / branches.length) * 0.4;
+            const cannibalizationFlag = lowestBranch && $am("cannibalizationFlag","<",(lowestBranch.population),($am("cannibalizationFlag","*",($am("cannibalizationFlag","/",(totalPopulation),(branches.length))),(0.4))));
 
             // Optimal close/relocate: simulate removing each branch and measure under-served increase
             const closureSimulations = branches.map(b => {
-                const otherBranches = branches.filter(x => x.id !== b.id);
+                const otherBranches = branches.filter(x => $am("otherBranches","!==",(x.id),(b.id)));
                 let newUnderServed = 0;
                 pops.forEach(p => {
                     let minD = Infinity;
                     otherBranches.forEach(ob => {
-                        const d = Math.sqrt((ob.x - p.x) ** 2 + (ob.y - p.y) ** 2);
-                        if (d < minD) minD = d;
+                        const d = $am("closureSimulations","sqrt",($am("closureSimulations","+",($am("closureSimulations","**",($am("closureSimulations","-",(ob.x),(p.x))),(2))),($am("closureSimulations","**",($am("closureSimulations","-",(ob.y),(p.y))),(2))))));
+                        if ($am("closureSimulations","<",(d),(minD))) minD = d;
                     });
-                    if (minD > UNDER_SERVED_THRESHOLD) newUnderServed += p.density;
+                    if ($am("closureSimulations",">",(minD),(UNDER_SERVED_THRESHOLD))) (newUnderServed=$am("newUnderServed","+",(newUnderServed),(p.density)));
                 });
                 return {
                     branchId: b.id, name: b.name,
                     underServedAfterClose: newUnderServed,
-                    deltaUnderServed: newUnderServed - underServedPop,
-                    safe: newUnderServed - underServedPop <= 1500
+                    deltaUnderServed: $am("deltaUnderServed","-",(newUnderServed),(underServedPop)),
+                    safe: $am("safe","<=",($am("safe","-",(newUnderServed),(underServedPop))),(1500))
                 };
             });
-            const safeToClose = closureSimulations.filter(s => s.safe).sort((a, b) => a.deltaUnderServed - b.deltaUnderServed);
+            const safeToClose = closureSimulations.filter(s => s.safe).sort((a, b) => $am("safeToClose","-",(a.deltaUnderServed),(b.deltaUnderServed)));
 
             // Verdict
             let verdict, verdictColor;
-            const coverageRate = ((totalPopulation - underServedPop) / totalPopulation) * 100;
-            if (coverageRate >= 90) {
-                verdict = `STRONG NETWORK — ${Math.round(coverageRate)}% population within 6-unit reach`;
+            const coverageRate = $am("coverageRate","*",($am("coverageRate","/",($am("coverageRate","-",(totalPopulation),(underServedPop))),(totalPopulation))),(100));
+            if ($am("runVoronoi",">=",(coverageRate),(90))) {
+                verdict = `STRONG NETWORK — ${$am("verdict","round",(coverageRate))}% population within 6-unit reach`;
                 verdictColor = 'text-green-400';
-            } else if (coverageRate >= 70) {
-                verdict = `MIXED — ${Math.round(coverageRate)}% covered. ${underServed.length} under-served pockets.`;
+            } else if ($am("runVoronoi",">=",(coverageRate),(70))) {
+                verdict = `MIXED — ${$am("verdict","round",(coverageRate))}% covered. ${underServed.length} under-served pockets.`;
                 verdictColor = 'text-yellow-400';
             } else {
-                verdict = `THIN COVERAGE — ${Math.round(coverageRate)}% covered. Add branches or partner with retail.`;
+                verdict = `THIN COVERAGE — ${$am("verdict","round",(coverageRate))}% covered. Add branches or partner with retail.`;
                 verdictColor = 'text-red-400';
             }
 
             this.voronoiResult = {
                 tessellation, branchSummary, popAssignments,
                 underServed, underServedPop, totalPopulation,
-                coverageRate: Math.round(coverageRate * 10) / 10,
+                coverageRate: $am("coverageRate","/",($am("coverageRate","round",($am("coverageRate","*",(coverageRate),(10))))),(10)),
                 cannibalizationFlag, lowestBranch,
                 closureSimulations, safeToClose,
                 gridSize: N
@@ -25828,9 +25832,9 @@ TONE: Real-estate practical, retail-banking grounded.`;
                 lines.push(`- **${b.name}** (${b.type}): ${b.population.toLocaleString()} population (${b.popPct}% of demand) · ${b.cellPct}% of map area`);
             });
             lines.push('');
-            if (r.underServed.length > 0) {
+            if ($am("copyVoronoi",">",(r.underServed.length),(0))) {
                 lines.push('## Under-Served Pockets');
-                r.underServed.forEach(p => lines.push(`- Population node at (${p.x}, ${p.y}): ${p.density.toLocaleString()} people, ${p.dist.toFixed(1)} units from nearest branch`));
+                r.underServed.forEach(p => lines.push(`- Population node at (${p.x}, ${p.y}): ${p.density.toLocaleString()} people, ${$am("copyVoronoi","fixed",(p.dist),(1))} units from nearest branch`));
                 lines.push('');
             }
             if (r.cannibalizationFlag) {
@@ -25838,7 +25842,7 @@ TONE: Real-estate practical, retail-banking grounded.`;
                 lines.push(`- **${r.lowestBranch.name}** captures only ${r.lowestBranch.population.toLocaleString()} (${r.lowestBranch.popPct}%). Likely cannibalized by neighbors.`);
                 lines.push('');
             }
-            if (r.safeToClose.length > 0) {
+            if ($am("copyVoronoi",">",(r.safeToClose.length),(0))) {
                 lines.push('## Safe-to-Close Candidates (low coverage impact)');
                 r.safeToClose.slice(0, 3).forEach(s => {
                     lines.push(`- ${s.name}: closing adds only ${s.deltaUnderServed.toLocaleString()} under-served. Redeploy footprint to phygital pilot.`);
@@ -25859,7 +25863,7 @@ TONE: Real-estate practical, retail-banking grounded.`;
 
 ;
 /* ===== js/components/forge/three-level-ai.js ===== */
-window.AmrScenarioModels.register("threelevelai", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("threelevelai", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('threeLevelAiComponent', () => ({
         // Tier B #6 — Three-Level AI Strategy Designer
         // Anchored to: Ch.10 Oracle / Creator / Actor taxonomy
@@ -25921,7 +25925,7 @@ window.AmrScenarioModels.register("threelevelai", ({window,document,Alpine,setTi
         },
 
         get currentUseCase() {
-            return this.useCases.find(u => u.id === this.useCaseId);
+            return this.useCases.find(u => $am("currentUseCase","===",(u.id),(this.useCaseId)));
         },
 
         calculate() {
@@ -25938,18 +25942,18 @@ window.AmrScenarioModels.register("threelevelai", ({window,document,Alpine,setTi
             const dataMat = r.dataMaturity, govMat = r.governanceMaturity, engMat = r.engineeringMaturity, culture = r.cultureRisk;
 
             // Compute readiness per level (gates rise with level)
-            const level1Ready = dataMat >= 4 && govMat >= 3 && engMat >= 4;
-            const level2Ready = dataMat >= 6 && govMat >= 5 && engMat >= 6;
-            const level3Ready = dataMat >= 8 && govMat >= 7 && engMat >= 8 && culture >= 6;
+            const level1Ready = $am("level1Ready",">=",(dataMat),(4)) && $am("level1Ready",">=",(govMat),(3)) && $am("level1Ready",">=",(engMat),(4));
+            const level2Ready = $am("level2Ready",">=",(dataMat),(6)) && $am("level2Ready",">=",(govMat),(5)) && $am("level2Ready",">=",(engMat),(6));
+            const level3Ready = $am("level3Ready",">=",(dataMat),(8)) && $am("level3Ready",">=",(govMat),(7)) && $am("level3Ready",">=",(engMat),(8)) && $am("level3Ready",">=",(culture),(6));
 
             const levels = [1, 2, 3].map(n => {
                 const lev = this.levels[n];
-                const dataGap = Math.max(0, [4, 6, 8][n - 1] - dataMat);
-                const govGap = Math.max(0, [3, 5, 7][n - 1] - govMat);
-                const engGap = Math.max(0, [4, 6, 8][n - 1] - engMat);
-                const totalGap = dataGap + govGap + engGap;
-                const ready = n === 1 ? level1Ready : n === 2 ? level2Ready : level3Ready;
-                const goNoGo = ready ? 'GO' : (totalGap <= 2 ? 'AMBER' : 'NO-GO');
+                const dataGap = $am("dataGap","max",(0),($am("dataGap","-",([4, 6, 8][$am("dataGap","-",(n),(1))]),(dataMat))));
+                const govGap = $am("govGap","max",(0),($am("govGap","-",([3, 5, 7][$am("govGap","-",(n),(1))]),(govMat))));
+                const engGap = $am("engGap","max",(0),($am("engGap","-",([4, 6, 8][$am("engGap","-",(n),(1))]),(engMat))));
+                const totalGap = $am("totalGap","+",($am("totalGap","+",(dataGap),(govGap))),(engGap));
+                const ready = $am("ready","===",(n),(1)) ? level1Ready : $am("ready","===",(n),(2)) ? level2Ready : level3Ready;
+                const goNoGo = ready ? 'GO' : ($am("goNoGo","<=",(totalGap),(2)) ? 'AMBER' : 'NO-GO');
                 const example = lev.examples[uc.id] || 'Custom application';
                 return { n, ...lev, example, dataGap, govGap, engGap, totalGap, ready, goNoGo };
             });
@@ -25959,19 +25963,19 @@ window.AmrScenarioModels.register("threelevelai", ({window,document,Alpine,setTi
 
             // Phasing
             const phasing = [];
-            if (startLevel <= 1) phasing.push({ phase: 'Q1-Q2', level: 1, action: 'Ship Oracle (Predictive). Establish bias monitoring + model cards.' });
-            if (startLevel <= 2) phasing.push({ phase: 'Q3-Q4', level: 2, action: 'Add Creator (Generative). Deploy AI Gateway + RAG over Gold-tier data.' });
-            if (startLevel <= 3) phasing.push({ phase: 'Year 2', level: 3, action: 'Promote to Actor (Agentic). Full FACTS + kill-switch + on-call humans.' });
+            if ($am("startLevel","<=",(startLevel),(1))) phasing.push({ phase: 'Q1-Q2', level: 1, action: 'Ship Oracle (Predictive). Establish bias monitoring + model cards.' });
+            if ($am("startLevel","<=",(startLevel),(2))) phasing.push({ phase: 'Q3-Q4', level: 2, action: 'Add Creator (Generative). Deploy AI Gateway + RAG over Gold-tier data.' });
+            if ($am("startLevel","<=",(startLevel),(3))) phasing.push({ phase: 'Year 2', level: 3, action: 'Promote to Actor (Agentic). Full FACTS + kill-switch + on-call humans.' });
 
             // Verdict
             let verdict, verdictColor;
-            if (startLevel === 0) { verdict = 'BUILD FOUNDATIONS FIRST'; verdictColor = 'text-red-400'; }
-            else if (startLevel === 1) { verdict = 'START WITH ORACLE'; verdictColor = 'text-blue-400'; }
-            else if (startLevel === 2) { verdict = 'BIONIC READY'; verdictColor = 'text-purple-400'; }
+            if ($am("startLevel","===",(startLevel),(0))) { verdict = 'BUILD FOUNDATIONS FIRST'; verdictColor = 'text-red-400'; }
+            else if ($am("startLevel","===",(startLevel),(1))) { verdict = 'START WITH ORACLE'; verdictColor = 'text-blue-400'; }
+            else if ($am("startLevel","===",(startLevel),(2))) { verdict = 'BIONIC READY'; verdictColor = 'text-purple-400'; }
             else { verdict = 'AGENTIC READY'; verdictColor = 'text-cyan-400'; }
 
             // Data-richness vs competitor (Tesla-style)
-            const competitorAdvantage = uc.dataRichness < 8 ? 'WEAK — non-bank players have richer signal (Tesla-pattern risk)' : 'STRONG — your data moat holds';
+            const competitorAdvantage = $am("competitorAdvantage","<",(uc.dataRichness),(8)) ? 'WEAK — non-bank players have richer signal (Tesla-pattern risk)' : 'STRONG — your data moat holds';
 
             this.result = { levels, startLevel, phasing, verdict, verdictColor, competitorAdvantage, uc };
 
@@ -26059,62 +26063,62 @@ TONE: Strategic, calibrated for a Tier-1 bank Tech Strategy Committee. Reference
                 const O = parseFloat(t.O) || 0;
                 const M = parseFloat(t.M) || 0;
                 const P = parseFloat(t.P) || 0;
-                if (P < O) return { ...t, error: 'Pessimistic must be ≥ Optimistic' };
+                if ($am("transitions","<",(P),(O))) return { ...t, error: 'Pessimistic must be ≥ Optimistic' };
                 // PERT mean & variance (Beta-PERT): σ² = ((P - O) / 6)²
-                const mean = (O + 4 * M + P) / 6;
-                const variance = Math.pow((P - O) / 6, 2);
-                const stddev = Math.sqrt(variance);
+                const mean = $am("mean","/",($am("mean","+",($am("mean","+",(O),($am("mean","*",(4),(M))))),(P))),(6));
+                const variance = $am("variance","pow",($am("variance","/",($am("variance","-",(P),(O))),(6))),(2));
+                const stddev = $am("stddev","sqrt",(variance));
                 // Approximate percentiles via normal approximation
                 const p50 = mean;
-                const p85 = mean + 1.04 * stddev;  // z=1.04 for 85th percentile
-                const p95 = mean + 1.645 * stddev;
+                const p85 = $am("p85","+",(mean),($am("p85","*",(1.04),(stddev))));  // z=1.04 for 85th percentile
+                const p95 = $am("p95","+",(mean),($am("p95","*",(1.645),(stddev))));
                 return { ...t, mean, variance, stddev, p50, p85, p95 };
             });
 
             // Total project time = sum of transitions (chained)
-            const totalMean = transitions.reduce((s, t) => s + (t.mean || 0), 0);
-            const totalVariance = transitions.reduce((s, t) => s + (t.variance || 0), 0);
-            const totalStddev = Math.sqrt(totalVariance);
+            const totalMean = transitions.reduce((s, t) => $am("totalMean","+",(s),(t.mean || 0)), 0);
+            const totalVariance = transitions.reduce((s, t) => $am("totalVariance","+",(s),(t.variance || 0)), 0);
+            const totalStddev = $am("totalStddev","sqrt",(totalVariance));
             const totalP50 = totalMean;
-            const totalP85 = totalMean + 1.04 * totalStddev;
-            const totalP95 = totalMean + 1.645 * totalStddev;
+            const totalP85 = $am("totalP85","+",(totalMean),($am("totalP85","*",(1.04),(totalStddev))));
+            const totalP95 = $am("totalP95","+",(totalMean),($am("totalP95","*",(1.645),(totalStddev))));
 
             // Probability of completing within X months (using normal CDF approximation)
             const probWithin = (target) => {
-                const z = (target - totalMean) / Math.max(0.01, totalStddev);
+                const z = $am("probWithin","/",($am("probWithin","-",(target),(totalMean))),($am("probWithin","max",(0.01),(totalStddev))));
                 // Normal CDF approximation
-                const sign = z >= 0 ? 1 : -1;
-                const x = Math.abs(z) / Math.sqrt(2);
-                const t = 1 / (1 + 0.3275911 * x);
-                const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x*x);
-                return 0.5 * (1 + sign * y);
+                const sign = $am("sign",">=",(z),(0)) ? 1 : -1;
+                const x = $am("probWithin","/",($am("probWithin","abs",(z))),($am("probWithin","sqrt",(2))));
+                const t = $am("probWithin","/",(1),($am("probWithin","+",(1),($am("probWithin","*",(0.3275911),(x))))));
+                const y = $am("probWithin","-",(1),($am("probWithin","*",($am("probWithin","*",($am("probWithin","+",($am("probWithin","*",($am("probWithin","-",($am("probWithin","*",($am("probWithin","+",($am("probWithin","*",($am("probWithin","-",($am("probWithin","*",(1.061405429),(t))),(1.453152027))),(t))),(1.421413741))),(t))),(0.284496736))),(t))),(0.254829592))),(t))),($am("probWithin","exp",($am("probWithin","*",(-x),(x))))))));
+                return $am("probWithin","*",(0.5),($am("probWithin","+",(1),($am("probWithin","*",(sign),(y))))));
             };
 
-            const within24 = Math.round(probWithin(24) * 100);
-            const within36 = Math.round(probWithin(36) * 100);
-            const within48 = Math.round(probWithin(48) * 100);
-            const within60 = Math.round(probWithin(60) * 100);
+            const within24 = $am("within24","round",($am("within24","*",(probWithin(24)),(100))));
+            const within36 = $am("within36","round",($am("within36","*",(probWithin(36)),(100))));
+            const within48 = $am("within48","round",($am("within48","*",(probWithin(48)),(100))));
+            const within60 = $am("within60","round",($am("within60","*",(probWithin(60)),(100))));
 
             // Identify highest-uncertainty transition
-            const sortedByVariance = [...transitions].sort((a, b) => (b.variance || 0) - (a.variance || 0));
+            const sortedByVariance = [...transitions].sort((a, b) => $am("sortedByVariance","-",(b.variance || 0),(a.variance || 0)));
             const mostUncertain = sortedByVariance[0];
 
             // Skewness check: PERT distributions are skewed when P-M ≠ M-O
             const skews = transitions.map(t => {
                 if (!t.mean) return null;
-                const upRange = t.P - t.M;
-                const downRange = t.M - t.O;
-                const skew = (upRange - downRange) / Math.max(0.01, t.stddev);
-                return { label: t.label, skew: Math.round(skew * 100) / 100, asymmetry: Math.abs(skew) > 0.5 ? (upRange > downRange ? 'right (pessimistic tail)' : 'left (optimistic tail)') : 'symmetric' };
+                const upRange = $am("upRange","-",(t.P),(t.M));
+                const downRange = $am("downRange","-",(t.M),(t.O));
+                const skew = $am("skew","/",($am("skew","-",(upRange),(downRange))),($am("skew","max",(0.01),(t.stddev))));
+                return { label: t.label, skew: $am("skew","/",($am("skew","round",($am("skew","*",(skew),(100))))),(100)), asymmetry: $am("asymmetry",">",($am("asymmetry","abs",(skew))),(0.5)) ? ($am("asymmetry",">",(upRange),(downRange)) ? 'right (pessimistic tail)' : 'left (optimistic tail)') : 'symmetric' };
             }).filter(Boolean);
 
             // Verdict
             let verdict, verdictColor;
-            if (within36 >= 80) {
+            if ($am("runPert",">=",(within36),(80))) {
                 verdict = `CONFIDENT — ${within36}% chance of full L1→L3 within 3 years.`;
                 verdictColor = 'text-green-400';
-            } else if (within36 >= 50) {
-                verdict = `LIKELY — ${within36}% chance within 3 years; communicate P85 (${totalP85.toFixed(1)}mo) externally.`;
+            } else if ($am("runPert",">=",(within36),(50))) {
+                verdict = `LIKELY — ${within36}% chance within 3 years; communicate P85 (${$am("verdict","fixed",(totalP85),(1))}mo) externally.`;
                 verdictColor = 'text-yellow-400';
             } else {
                 verdict = `UNCERTAIN — only ${within36}% chance within 3 years. Plan for 4-5 year horizon.`;
@@ -26122,11 +26126,11 @@ TONE: Strategic, calibrated for a Tier-1 bank Tech Strategy Committee. Reference
             }
 
             this.pertResult = {
-                transitions, totalMean: Math.round(totalMean * 10) / 10,
-                totalStddev: Math.round(totalStddev * 10) / 10,
-                totalP50: Math.round(totalP50 * 10) / 10,
-                totalP85: Math.round(totalP85 * 10) / 10,
-                totalP95: Math.round(totalP95 * 10) / 10,
+                transitions, totalMean: $am("totalMean","/",($am("totalMean","round",($am("totalMean","*",(totalMean),(10))))),(10)),
+                totalStddev: $am("totalStddev","/",($am("totalStddev","round",($am("totalStddev","*",(totalStddev),(10))))),(10)),
+                totalP50: $am("totalP50","/",($am("totalP50","round",($am("totalP50","*",(totalP50),(10))))),(10)),
+                totalP85: $am("totalP85","/",($am("totalP85","round",($am("totalP85","*",(totalP85),(10))))),(10)),
+                totalP95: $am("totalP95","/",($am("totalP95","round",($am("totalP95","*",(totalP95),(10))))),(10)),
                 within24, within36, within48, within60,
                 mostUncertain, skews,
                 verdict, verdictColor
@@ -26146,7 +26150,7 @@ TONE: Strategic, calibrated for a Tier-1 bank Tech Strategy Committee. Reference
             lines.push('|---|---|---|---|---|---|---|---|');
             r.transitions.forEach(t => {
                 if (t.error) lines.push(`| ${t.label} | ERROR: ${t.error} |`);
-                else lines.push(`| ${t.label} | ${t.O} | ${t.M} | ${t.P} | ${t.mean.toFixed(1)} | ${t.stddev.toFixed(1)} | ${t.p85.toFixed(1)} | ${t.p95.toFixed(1)} |`);
+                else lines.push(`| ${t.label} | ${t.O} | ${t.M} | ${t.P} | ${$am("copyPert","fixed",(t.mean),(1))} | ${$am("copyPert","fixed",(t.stddev),(1))} | ${$am("copyPert","fixed",(t.p85),(1))} | ${$am("copyPert","fixed",(t.p95),(1))} |`);
             });
             lines.push('');
             lines.push('## Cumulative (Total L1→L3)');
@@ -26161,7 +26165,7 @@ TONE: Strategic, calibrated for a Tier-1 bank Tech Strategy Committee. Reference
             lines.push(`- Within 60 months: ${r.within60}%`);
             lines.push('');
             lines.push(`## Highest-Uncertainty Transition: ${r.mostUncertain.label}`);
-            lines.push(`σ = ${r.mostUncertain.stddev.toFixed(1)} months. Reduce uncertainty here first — pilot at smaller scale, get regulator pre-clearance, or buy proven tooling.`);
+            lines.push(`σ = ${$am("copyPert","fixed",(r.mostUncertain.stddev),(1))} months. Reduce uncertainty here first — pilot at smaller scale, get regulator pre-clearance, or buy proven tooling.`);
             lines.push('');
             lines.push('## Distribution Asymmetry');
             r.skews.forEach(s => lines.push(`- ${s.label}: ${s.asymmetry} (skew ${s.skew})`));
@@ -26180,7 +26184,7 @@ TONE: Strategic, calibrated for a Tier-1 bank Tech Strategy Committee. Reference
 
 ;
 /* ===== js/components/forge/two-in-box.js ===== */
-﻿window.AmrScenarioModels.register("twoinbox", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+﻿window.AmrScenarioModels.register("twoinbox", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('twoInBoxComponent', () => ({
         // Tier C #13 — Two-in-a-Box Pairing Lab
         // Anchored to: Ch.6 DBS Two-in-a-Box; Ch.9 Tariq+Maya pairing
@@ -26198,16 +26202,16 @@ TONE: Strategic, calibrated for a Tier-1 bank Tech Strategy Committee. Reference
             setTimeout(() => {
                 const b = this.bizCandidate, t = this.techCandidate;
                 const complementary = {
-                    bizSpike: b.customerEmpathy + b.p_l_ownership - b.techLiteracy,
-                    techSpike: t.techLiteracy - t.p_l_ownership,
-                    overlap: Math.abs(b.riskAppetite - t.riskAppetite)
+                    bizSpike: $am("bizSpike","-",($am("bizSpike","+",(b.customerEmpathy),(b.p_l_ownership))),(b.techLiteracy)),
+                    techSpike: $am("techSpike","-",(t.techLiteracy),(t.p_l_ownership)),
+                    overlap: $am("overlap","abs",($am("overlap","-",(b.riskAppetite),(t.riskAppetite))))
                 };
-                const pairStrength = Math.round(((complementary.bizSpike + complementary.techSpike) * 4) - (complementary.overlap * 3) + 50);
-                const swapKpiStrength = Math.min(100, Math.round((b.techLiteracy + t.p_l_ownership) * 5));
+                const pairStrength = $am("pairStrength","round",($am("pairStrength","+",($am("pairStrength","-",($am("pairStrength","*",($am("pairStrength","+",(complementary.bizSpike),(complementary.techSpike))),(4))),($am("pairStrength","*",(complementary.overlap),(3))))),(50))));
+                const swapKpiStrength = $am("swapKpiStrength","min",(100),($am("swapKpiStrength","round",($am("swapKpiStrength","*",($am("swapKpiStrength","+",(b.techLiteracy),(t.p_l_ownership))),(5))))));
 
                 let verdict, verdictColor;
-                if (pairStrength >= 70) { verdict = 'STRONG PAIR'; verdictColor = 'text-green-400'; }
-                else if (pairStrength >= 50) { verdict = 'WORKABLE'; verdictColor = 'text-yellow-400'; }
+                if ($am("pairStrength",">=",(pairStrength),(70))) { verdict = 'STRONG PAIR'; verdictColor = 'text-green-400'; }
+                else if ($am("pairStrength",">=",(pairStrength),(50))) { verdict = 'WORKABLE'; verdictColor = 'text-yellow-400'; }
                 else { verdict = 'AT RISK — Train or replace'; verdictColor = 'text-orange-400'; }
 
                 const inversionContract = {
@@ -26292,7 +26296,7 @@ TONE: Practical, calibrated for HR Business Partner + Hiring Committee.`;
         decayResult: null,
 
         addConflictEvent() {
-            if (this.decay.conflictEvents.length >= 6) return _toast('Max 6 events.', 'warning');
+            if ($am("addConflictEvent",">=",(this.decay.conflictEvents.length),(6))) return _toast('Max 6 events.', 'warning');
             this.decay.conflictEvents.push({ week: 12, severity: 10, label: 'New event' });
         },
         removeConflictEvent(idx) {
@@ -26305,15 +26309,15 @@ TONE: Practical, calibrated for HR Business Partner + Hiring Committee.`;
             const initial = parseFloat(d.initialTrust) || 50;
             const meetingBoost = parseFloat(d.meetingBoost) || 4;
             const decayPct = parseFloat(d.naturalDecayPerWeek) || 8;
-            const adherence = (parseFloat(d.adherencePct) || 70) / 100;
+            const adherence = $am("adherence","/",(parseFloat(d.adherencePct) || 70),(100));
             const cadence = parseFloat(d.cadencePerWeek) || 5;
             const floor = parseFloat(d.collaborationFloor) || 40;
 
             // Exponential decay factor per week without ANY interaction
             // T(t+1) = T(t) × (1 - decayPct/100)
-            const decayFactor = 1 - (decayPct / 100);
+            const decayFactor = $am("decayFactor","-",(1),($am("decayFactor","/",(decayPct),(100))));
             // Half-life formula: ln(0.5) / ln(decayFactor)
-            const halfLifeWeeks = Math.log(0.5) / Math.log(decayFactor);
+            const halfLifeWeeks = $am("halfLifeWeeks","/",($am("halfLifeWeeks","log",(0.5))),($am("halfLifeWeeks","log",(decayFactor))));
 
             let trust = initial;
             const trajectory = [];
@@ -26323,50 +26327,50 @@ TONE: Practical, calibrated for HR Business Partner + Hiring Committee.`;
 
             for (let w = 0; w <= horizon; w++) {
                 // 1. Apply natural decay over the week
-                trust = trust * decayFactor;
+                trust = $am("trust","*",(trust),(decayFactor));
 
                 // 2. Apply meeting boosts (cadence × adherence) — diminishing returns above 80
-                const heldMeetings = cadence * adherence;
-                const boost = heldMeetings * meetingBoost * (1 - trust / 200); // taper
-                trust = Math.min(100, trust + boost);
+                const heldMeetings = $am("heldMeetings","*",(cadence),(adherence));
+                const boost = $am("boost","*",($am("boost","*",(heldMeetings),(meetingBoost))),($am("boost","-",(1),($am("boost","/",(trust),(200)))))); // taper
+                trust = $am("trust","min",(100),($am("trust","+",(trust),(boost))));
 
                 // 3. Apply conflict events
-                const event = d.conflictEvents.find(e => e.week === w);
+                const event = d.conflictEvents.find(e => $am("event","===",(e.week),(w)));
                 if (event) {
-                    trust = Math.max(0, trust - parseFloat(event.severity));
-                    eventLog.push({ week: w, label: event.label, drop: event.severity, trustAfter: Math.round(trust) });
+                    trust = $am("trust","max",(0),($am("trust","-",(trust),(parseFloat(event.severity)))));
+                    eventLog.push({ week: w, label: event.label, drop: event.severity, trustAfter: $am("trustAfter","round",(trust)) });
                 }
 
-                trajectory.push({ week: w, trust: Math.round(trust * 10) / 10 });
-                if (firstFloorBreach === null && trust < floor && w > 0) {
+                trajectory.push({ week: w, trust: $am("trust","/",($am("trust","round",($am("trust","*",(trust),(10))))),(10)) });
+                if ($am("runHalfLife","===",(firstFloorBreach),(null)) && $am("runHalfLife","<",(trust),(floor)) && $am("runHalfLife",">",(w),(0))) {
                     firstFloorBreach = w;
                 }
-                if (firstFloorBreach !== null && recoveryWeek === null && trust >= floor && w > firstFloorBreach) {
+                if ($am("runHalfLife","!==",(firstFloorBreach),(null)) && $am("runHalfLife","===",(recoveryWeek),(null)) && $am("runHalfLife",">=",(trust),(floor)) && $am("runHalfLife",">",(w),(firstFloorBreach))) {
                     recoveryWeek = w;
                 }
             }
 
-            const finalTrust = trajectory[trajectory.length - 1].trust;
-            const minTrust = Math.min(...trajectory.map(t => t.trust));
-            const minTrustWeek = trajectory.find(t => t.trust === minTrust).week;
+            const finalTrust = trajectory[$am("finalTrust","-",(trajectory.length),(1))].trust;
+            const minTrust = $am("minTrust","reading",(Math.min(...trajectory.map(t => t.trust))));
+            const minTrustWeek = trajectory.find(t => $am("minTrustWeek","===",(t.trust),(minTrust))).week;
 
             // Steady-state (without conflicts): equilibrium where decay = boost
             // T_eq × decayPct = heldMeetings × meetingBoost (at low trust)
             // Approximation: equilibrium ≈ (cadence × adherence × meetingBoost) / (decayPct/100)
-            const steadyState = Math.min(100, Math.round((cadence * adherence * meetingBoost) / (decayPct / 100)));
+            const steadyState = $am("steadyState","min",(100),($am("steadyState","round",($am("steadyState","/",($am("steadyState","*",($am("steadyState","*",(cadence),(adherence))),(meetingBoost))),($am("steadyState","/",(decayPct),(100))))))));
 
             // Verdict
             let verdict, verdictColor;
-            if (firstFloorBreach !== null && recoveryWeek === null) {
+            if ($am("runHalfLife","!==",(firstFloorBreach),(null)) && $am("runHalfLife","===",(recoveryWeek),(null))) {
                 verdict = `PAIR DYSFUNCTION — trust fell below floor at week ${firstFloorBreach}, never recovered.`;
                 verdictColor = 'text-red-400';
-            } else if (firstFloorBreach !== null) {
+            } else if ($am("runHalfLife","!==",(firstFloorBreach),(null))) {
                 verdict = `RECOVERED — week ${firstFloorBreach} crisis, healed by week ${recoveryWeek}.`;
                 verdictColor = 'text-yellow-400';
-            } else if (finalTrust >= 80) {
+            } else if ($am("runHalfLife",">=",(finalTrust),(80))) {
                 verdict = 'DBS-CLASS PAIR — sustained high trust through full horizon.';
                 verdictColor = 'text-green-400';
-            } else if (finalTrust >= 60) {
+            } else if ($am("runHalfLife",">=",(finalTrust),(60))) {
                 verdict = 'STABLE — trust held above floor, room to grow cadence.';
                 verdictColor = 'text-green-400';
             } else {
@@ -26376,20 +26380,20 @@ TONE: Practical, calibrated for HR Business Partner + Hiring Committee.`;
 
             // Recommendations
             const recs = [];
-            if (adherence < 0.7) recs.push(`Adherence ${(adherence*100).toFixed(0)}% — meetings happen too rarely. Target >85%. Half-life math: every missed week halves trust in ${halfLifeWeeks.toFixed(1)} weeks.`);
-            if (steadyState < floor) recs.push(`Steady-state trust ${steadyState} is below floor ${floor}. Increase cadence to ${Math.ceil(cadence * floor / Math.max(1, steadyState))} meetings/week.`);
-            if (eventLog.length > 0 && minTrust < floor) recs.push(`Conflicts caused trust drops. After each event, hold a structured "after-action" within 48h to prevent permanent damage (Ch.3 Cultural Debt).`);
-            if (recs.length === 0) recs.push('Pair is on healthy trajectory. Maintain cadence; document the inversion contract publicly to lock in.');
+            if ($am("runHalfLife","<",(adherence),(0.7))) recs.push(`Adherence ${$am("runHalfLife","fixed",($am("runHalfLife","*",(adherence),(100))),(0))}% — meetings happen too rarely. Target >85%. Half-life math: every missed week halves trust in ${$am("runHalfLife","fixed",(halfLifeWeeks),(1))} weeks.`);
+            if ($am("runHalfLife","<",(steadyState),(floor))) recs.push(`Steady-state trust ${steadyState} is below floor ${floor}. Increase cadence to ${$am("runHalfLife","ceil",($am("runHalfLife","/",($am("runHalfLife","*",(cadence),(floor))),($am("runHalfLife","max",(1),(steadyState))))))} meetings/week.`);
+            if ($am("runHalfLife",">",(eventLog.length),(0)) && $am("runHalfLife","<",(minTrust),(floor))) recs.push(`Conflicts caused trust drops. After each event, hold a structured "after-action" within 48h to prevent permanent damage (Ch.3 Cultural Debt).`);
+            if ($am("runHalfLife","===",(recs.length),(0))) recs.push('Pair is on healthy trajectory. Maintain cadence; document the inversion contract publicly to lock in.');
 
             this.decayResult = {
                 trajectory, eventLog,
                 finalTrust, minTrust, minTrustWeek, firstFloorBreach, recoveryWeek,
-                halfLifeWeeks: Math.round(halfLifeWeeks * 10) / 10,
+                halfLifeWeeks: $am("halfLifeWeeks","/",($am("halfLifeWeeks","round",($am("halfLifeWeeks","*",(halfLifeWeeks),(10))))),(10)),
                 steadyState,
                 verdict, verdictColor,
                 recs, horizon
             };
-            _toast(`Trust trajectory simulated — final ${finalTrust}/100. Half-life ${halfLifeWeeks.toFixed(1)} weeks.`, 'success');
+            _toast(`Trust trajectory simulated — final ${finalTrust}/100. Half-life ${$am("runHalfLife","fixed",(halfLifeWeeks),(1))} weeks.`, 'success');
         },
 
         copyHalfLife() {
@@ -26404,10 +26408,10 @@ TONE: Practical, calibrated for HR Business Partner + Hiring Committee.`;
             lines.push('## Trajectory Highlights');
             lines.push(`- Initial: ${this.decay.initialTrust}/100 → Final: ${r.finalTrust}/100`);
             lines.push(`- Lowest point: ${r.minTrust}/100 at week ${r.minTrustWeek}`);
-            if (r.firstFloorBreach !== null) lines.push(`- First fell below collaboration floor (${this.decay.collaborationFloor}) at week ${r.firstFloorBreach}`);
-            if (r.recoveryWeek !== null) lines.push(`- Recovered at week ${r.recoveryWeek}`);
+            if ($am("copyHalfLife","!==",(r.firstFloorBreach),(null))) lines.push(`- First fell below collaboration floor (${this.decay.collaborationFloor}) at week ${r.firstFloorBreach}`);
+            if ($am("copyHalfLife","!==",(r.recoveryWeek),(null))) lines.push(`- Recovered at week ${r.recoveryWeek}`);
             lines.push('');
-            if (r.eventLog.length > 0) {
+            if ($am("copyHalfLife",">",(r.eventLog.length),(0))) {
                 lines.push('## Conflict Events');
                 r.eventLog.forEach(e => lines.push(`- Week ${e.week}: ${e.label} (-${e.drop} trust → ${e.trustAfter})`));
                 lines.push('');
@@ -26514,7 +26518,7 @@ document.addEventListener('alpine:init', () => {
             this.round = 1;
         },
 
-        playCard(cardId) {
+        playCard(cardId, draw = Math.random) {
             const card = this.cards.find(c => c.id === cardId);
             if (!card) return;
 
@@ -26548,7 +26552,7 @@ document.addEventListener('alpine:init', () => {
 
             // Regulatory event: 20% chance per round
             let regulatoryEvent = null;
-            if (Math.random() < 0.20) {
+            if (draw() < 0.20) {
                 this.metrics.revenue -= 50000;
                 this.finesReceived++;
                 regulatoryEvent = `REGULATORY EVENT: The regulator fines you $50K for ${this.metrics.regulatoryRisk > 50 ? 'insufficient KYC controls' : 'misleading marketing claims'}. Revenue hit hard.`;
@@ -26750,7 +26754,7 @@ document.addEventListener('alpine:init', () => {
             this.costEscalation = 0;
         },
 
-        addService(serviceId) {
+        addService(serviceId, draw = Math.random) {
             const service = this.availableServices.find(s => s.id === serviceId);
             if (!service) return;
             const cost = this.getServiceCost(service);
@@ -26788,8 +26792,8 @@ document.addEventListener('alpine:init', () => {
 
             // Random event: 40% chance per turn
             let event = null;
-            if (Math.random() < 0.40) {
-                event = this.randomEvents[Math.floor(Math.random() * this.randomEvents.length)];
+            if (draw() < 0.40) {
+                event = this.randomEvents[Math.floor(draw() * this.randomEvents.length)];
                 this.metrics.retention += event.effect.retention;
                 this.metrics.lockIn += event.effect.lockIn;
                 this.lastEvent = event;
@@ -27307,7 +27311,7 @@ document.addEventListener('alpine:init', () => {
             this.lastResult = null;
         },
 
-        makeChoice(strategyId) {
+        makeChoice(strategyId, draw = Math.random) {
             this.selectedStrategy = strategyId;
             const scenario = this.currentScenario;
             const matrix = scenario.strategyMatrix[strategyId];
@@ -27316,8 +27320,9 @@ document.addEventListener('alpine:init', () => {
             this.strategyUsageCount[strategyId] = (this.strategyUsageCount[strategyId] || 0) + 1;
             const usageMultiplier = this.strategyUsageCount[strategyId] > 1 ? 0.5 : 1.0;
 
-            const influenceGain = Math.round((matrix.influence + Math.floor(Math.random() * 10) - 3) * usageMultiplier);
-            const politicalCost = Math.round((matrix.political + Math.floor(Math.random() * 6) - 3) * usageMultiplier);
+            const dice = [Math.floor(draw() * 10), Math.floor(draw() * 6)];
+            const influenceGain = Math.round((matrix.influence + dice[0] - 3) * usageMultiplier);
+            const politicalCost = Math.round((matrix.political + dice[1] - 3) * usageMultiplier);
 
             // Round 3+ has higher stakes: political costs are amplified
             const roundMultiplier = this.round >= 2 ? 1.5 : 1.0;
@@ -27340,7 +27345,7 @@ document.addEventListener('alpine:init', () => {
 
             this.history.push({
                 round: this.round + 1, scenario: scenario.title, strategy: this.lastResult.strategy,
-                influenceGain, politicalCost: adjustedPoliticalCost,
+                influenceGain, politicalCost: adjustedPoliticalCost, dice,
                 hippo: scenario.hippoName, personality: scenario.hippoPersonality,
                 diminished: usageMultiplier < 1
             });
@@ -27743,6 +27748,7 @@ document.addEventListener('alpine:init', () => {
         politicalCapital: 10,
         departments: {},
         completedRoutes: [],
+        routingSteps: [],
         requiredRoutes: [],
         blockedRoutes: [],
         selectedTile: null,
@@ -27870,6 +27876,7 @@ document.addEventListener('alpine:init', () => {
             this.requiredRoutes = config.required.map(r => ({ ...r, completed: false }));
             this.blockedRoutes = config.blocked.map(b => ({ ...b, cost: this.getRouteCost(b.from, b.to), opened: false }));
             this.completedRoutes = [];
+            this.routingSteps = [];
             this.selectedTile = null;
             this.selectedDept = null;
             this.timer = this.timePerRound;
@@ -27911,6 +27918,7 @@ document.addEventListener('alpine:init', () => {
             const required = this.requiredRoutes.find(r => r.from === this.selectedTile && r.to === targetDept && !r.completed);
             if (required) {
                 required.completed = true;
+                this.routingSteps.push(this.requiredRoutes.indexOf(required));
                 const tile = this.findTile(this.selectedTile);
                 if (tile) tile.routed = true;
                 this.completedRoutes.push({ from: this.selectedTile, to: targetDept, fromDept: sourceDept });
@@ -27937,6 +27945,7 @@ document.addEventListener('alpine:init', () => {
             this.politicalCapital -= block.cost;
             this.metrics.capitalSpent += block.cost;
             block.opened = true;
+            this.routingSteps.push(-1 - index);
         },
 
         findTile(tileId) {
@@ -27961,7 +27970,8 @@ document.addEventListener('alpine:init', () => {
             this.roundResults.push({
                 round: this.round + 1, title: this.roundConfigs[this.round].title,
                 difficulty: this.roundConfigs[this.round].difficulty,
-                routed, total, timeLeft: this.timer, capitalRemaining: this.politicalCapital
+                routed, total, timeLeft: this.timer, capitalRemaining: this.politicalCapital,
+                steps: this.routingSteps.slice()
             });
 
             this.history.push({ round: this.round + 1, routed, total, percentage: Math.round((routed / total) * 100) });
@@ -28069,6 +28079,7 @@ document.addEventListener('alpine:init', () => {
         timerInterval: null,
         phase: 'diagnose',
         selectedDiagnosis: null,
+        diagnosesTried: [],
         diagnosisResult: null,
         selectedFix: null,
         fixResult: null,
@@ -28204,6 +28215,7 @@ document.addEventListener('alpine:init', () => {
             this.currentRoom = this.rooms[this.round];
             this.phase = 'diagnose';
             this.selectedDiagnosis = null;
+            this.diagnosesTried = [];
             this.diagnosisResult = null;
             this.selectedFix = null;
             this.fixResult = null;
@@ -28220,6 +28232,7 @@ document.addEventListener('alpine:init', () => {
         submitDiagnosis(diagnosisId) {
             const diagnosis = this.currentRoom.diagnoses.find(d => d.id === diagnosisId);
             this.selectedDiagnosis = diagnosisId;
+            this.diagnosesTried.push(diagnosisId);
             this.diagnosisResult = { correct: diagnosis.correct, feedback: diagnosis.feedback };
 
             if (diagnosis.correct) {
@@ -28268,6 +28281,7 @@ document.addEventListener('alpine:init', () => {
 
             this.history.push({
                 room: this.round + 1, ceremony: this.currentRoom.ceremony,
+                diagnoses: this.diagnosesTried.slice(), fixId,
                 diagnosisCorrect: this.diagnosisResult?.correct || false,
                 fixCorrect: fix.correct, attempts: this.attempts,
                 points: (this.diagnosisResult?.correct ? 3 : 0) + (fix.correct ? 2 : 0),
@@ -29404,6 +29418,7 @@ document.addEventListener('alpine:init', () => {
             this.active = true;
             this.gameOver = false;
             this.round = 1;
+            this.vendorCostBase = 60;
             this.migrated = [];
             this.inProgress = [];
             this.history = [];
@@ -29447,7 +29462,7 @@ document.addEventListener('alpine:init', () => {
             return 'available';
         },
 
-        startMigration(capId) {
+        startMigration(capId, draw = Math.random) {
             const cap = this.capabilities.find(c => c.id === capId);
             if (!cap) return;
             if (this.migrated.includes(capId)) return;
@@ -29455,7 +29470,7 @@ document.addEventListener('alpine:init', () => {
             if (!cap.deps.every(dep => this.migrated.includes(dep))) return;
 
             if (this.metrics.budget < cap.cost) {
-                this.history.push({ round: this.round, type: 'error', message: `Insufficient budget for ${cap.name}. Need $${cap.cost}M, have $${this.metrics.budget}M.` });
+                this.history.push({ round: this.round, type: 'error', capId, eventIndex: -1, message: `Insufficient budget for ${cap.name}. Need $${cap.cost}M, have $${this.metrics.budget}M.` });
                 return;
             }
 
@@ -29469,8 +29484,10 @@ document.addEventListener('alpine:init', () => {
             let extraCost = 0;
             let extraQuarters = 0;
 
-            if (Math.random() < riskChance) {
-                const event = this.riskEvents[Math.floor(Math.random() * this.riskEvents.length)];
+            let eventIndex = -1;
+            if (draw() < riskChance) {
+                eventIndex = Math.floor(draw() * this.riskEvents.length);
+                const event = this.riskEvents[eventIndex];
                 this.metrics.riskEventsHit++;
 
                 if (event.effect === 'quarters') {
@@ -29499,7 +29516,7 @@ document.addEventListener('alpine:init', () => {
 
             this.history.push({
                 round: this.round,
-                type: riskEventMsg ? 'warning' : 'action',
+                type: riskEventMsg ? 'warning' : 'action', capId, eventIndex,
                 message: `Started ${cap.name} ($${totalCost}M, ${cap.quarters + extraQuarters}Q).${riskEventMsg}${activeParallel > 0 ? ` [Parallel: ${activeParallel + 1} active, risk x${parallelRiskMultiplier}]` : ''}`
             });
         },
@@ -29652,7 +29669,7 @@ document.addEventListener('alpine:init', () => {
             };
         },
 
-        scaleDecision(newTeams, trainingLevel) {
+        scaleDecision(newTeams, trainingLevel, draw = Math.random) {
             newTeams = Math.max(0, Math.min(3, parseInt(newTeams) || 0));
             const trainingCost = this.trainingLevels[trainingLevel] || 15;
             const trainingBonus = trainingLevel === 'High' ? 15 : trainingLevel === 'Med' ? 8 : 0;
@@ -29683,10 +29700,13 @@ document.addEventListener('alpine:init', () => {
 
             // Add new teams with degraded quality
             const addedTeams = [];
+            const qualityRolls = [];
             for (let i = 0; i < newTeams; i++) {
                 const baseQ = this.metrics.avgQuality;
                 const degradation = 15 - trainingBonus;
-                const newQuality = Math.max(30, baseQ - degradation + Math.round(Math.random() * 6 - 3));
+                const roll = Math.round(draw() * 6 - 3);
+                qualityRolls.push(roll);
+                const newQuality = Math.max(30, baseQ - degradation + roll);
                 const team = { id: this.teams.length + 1, name: `Team ${this.teams.length + 1}`, quality: newQuality, launched: this.round };
                 this.teams.push(team);
                 addedTeams.push(team);
@@ -29719,7 +29739,7 @@ document.addEventListener('alpine:init', () => {
             this.history.push({
                 round: this.round,
                 newTeams,
-                trainingLevel,
+                trainingLevel, qualityRolls,
                 trainingCost: totalCost,
                 avgQuality: this.metrics.avgQuality,
                 patience: this.metrics.execPatience,
@@ -31061,7 +31081,7 @@ ${delayed ? '## DELAYED CONSEQUENCES:\n' + delayed : ''}
 ;
 /* ===== js/components/sims/bionic-bank.js ===== */
 // Ch.10 — Bionic Banking (AI engine + Human pilot)
-window.AmrScenarioModels.register("bionicbank", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("bionicbank", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('bionicBankComponent', () => ({
         active: false,
         gameOver: false,
@@ -31168,9 +31188,9 @@ window.AmrScenarioModels.register("bionicbank", ({window,document,Alpine,setTime
         },
 
         setAiPercent(processId, value) {
-            const process = this.processes.find(p => p.id === processId);
+            const process = this.processes.find(p => $am("process","===",(p.id),(processId)));
             if (!process) return;
-            process.aiPercent = Math.max(0, Math.min(process.maxAi, parseInt(value) || 0));
+            process.aiPercent = $am("aiPercent","max",(0),($am("aiPercent","min",(process.maxAi),(parseInt(value) || 0))));
             this.calculateMetrics();
         },
 
@@ -31178,39 +31198,39 @@ window.AmrScenarioModels.register("bionicbank", ({window,document,Alpine,setTime
             const ai = process.aiPercent;
 
             // Efficiency = baseline + (AI% x gain_rate)
-            const efficiency = Math.min(100, Math.round(process.baseEfficiency + (ai * process.efficiencyGainRate)));
+            const efficiency = $am("efficiency","min",(100),($am("efficiency","round",($am("efficiency","+",(process.baseEfficiency),($am("efficiency","*",(ai),(process.efficiencyGainRate))))))));
 
             // CX: improves up to a peak AI%, then degrades (trust erosion)
             let cx;
-            if (ai <= process.cxDecayAfter) {
-                cx = Math.round(process.cxBaseline + (ai / process.cxDecayAfter) * (process.cxPeak - process.cxBaseline + 25));
+            if ($am("getProcessMetrics","<=",(ai),(process.cxDecayAfter))) {
+                cx = $am("getProcessMetrics","round",($am("getProcessMetrics","+",(process.cxBaseline),($am("getProcessMetrics","*",($am("getProcessMetrics","/",(ai),(process.cxDecayAfter))),($am("getProcessMetrics","+",($am("getProcessMetrics","-",(process.cxPeak),(process.cxBaseline))),(25))))))));
             } else {
-                cx = Math.round(process.cxPeak + 25 - (ai - process.cxDecayAfter) * 1.2);
+                cx = $am("getProcessMetrics","round",($am("getProcessMetrics","-",($am("getProcessMetrics","+",(process.cxPeak),(25))),($am("getProcessMetrics","*",($am("getProcessMetrics","-",(ai),(process.cxDecayAfter))),(1.2))))));
             }
-            cx = Math.max(10, Math.min(100, cx));
+            cx = $am("getProcessMetrics","max",(10),($am("getProcessMetrics","min",(100),(cx))));
 
             // Risk = base_risk x (1 + AI% x risk_amplifier) + correlation effects
-            let risk = Math.round(process.baseRisk * (1 + ai * process.riskAmplifier));
+            let risk = $am("risk","round",($am("risk","*",(process.baseRisk),($am("risk","+",(1),($am("risk","*",(ai),(process.riskAmplifier))))))));
 
             // Process correlation effects
             if (process.correlations) {
                 Object.entries(process.correlations).forEach(([targetId, factor]) => {
-                    const target = this.processes.find(p => p.id === targetId);
+                    const target = this.processes.find(p => $am("target","===",(p.id),(targetId)));
                     if (target) {
-                        risk += Math.round(target.aiPercent * factor);
+                        (risk=$am("risk","+",(risk),($am("risk","round",($am("risk","*",(target.aiPercent),(factor)))))));
                     }
                 });
             }
-            risk = Math.max(0, Math.min(100, risk));
+            risk = $am("risk","max",(0),($am("risk","min",(100),(risk))));
 
             // Compliance: degrades above regulatory cap threshold
             let compliance;
-            const capThreshold = process.regulatoryCap * 0.7;
-            if (ai <= capThreshold) {
-                compliance = Math.min(100, Math.round(80 + ai * 0.15));
+            const capThreshold = $am("capThreshold","*",(process.regulatoryCap),(0.7));
+            if ($am("getProcessMetrics","<=",(ai),(capThreshold))) {
+                compliance = $am("compliance","min",(100),($am("compliance","round",($am("compliance","+",(80),($am("compliance","*",(ai),(0.15))))))));
             } else {
-                const overThreshold = ai - capThreshold;
-                compliance = Math.max(10, Math.round(90 - overThreshold * 2));
+                const overThreshold = $am("overThreshold","-",(ai),(capThreshold));
+                compliance = $am("compliance","max",(10),($am("compliance","round",($am("compliance","-",(90),($am("compliance","*",(overThreshold),(2))))))));
             }
 
             return { efficiency, cx, risk, compliance };
@@ -31223,39 +31243,37 @@ window.AmrScenarioModels.register("bionicbank", ({window,document,Alpine,setTime
 
             this.processes.forEach(p => {
                 const m = this.getProcessMetrics(p);
-                totalEfficiency += m.efficiency;
-                totalCx += m.cx;
-                totalRisk += m.risk;
-                totalCompliance += m.compliance;
+                (totalEfficiency=$am("totalEfficiency","+",(totalEfficiency),(m.efficiency)));
+                (totalCx=$am("totalCx","+",(totalCx),(m.cx)));
+                (totalRisk=$am("totalRisk","+",(totalRisk),(m.risk)));
+                (totalCompliance=$am("totalCompliance","+",(totalCompliance),(m.compliance)));
                 details.push({ name: p.name, id: p.id, aiPercent: p.aiPercent, maxAi: p.maxAi, regulatoryCap: p.regulatoryCap, ...m });
 
                 // Regulatory warnings
-                if (p.aiPercent > p.regulatoryCap) {
+                if ($am("calculateMetrics",">",(p.aiPercent),(p.regulatoryCap))) {
                     warnings.push(`${p.name}: AI % (${p.aiPercent}%) exceeds regulatory cap (${p.regulatoryCap}%)`);
                 }
-                if (m.compliance < 50) {
+                if ($am("calculateMetrics","<",(m.compliance),(50))) {
                     warnings.push(`${p.name}: Compliance critically low (${m.compliance}%)`);
                 }
-                if (m.risk > 50) {
+                if ($am("calculateMetrics",">",(m.risk),(50))) {
                     warnings.push(`${p.name}: Risk dangerously high (${m.risk}%)`);
                 }
             });
 
-            const n = this.processes.length;
-            const avgEfficiency = Math.round(totalEfficiency / n);
-            const avgCx = Math.round(totalCx / n);
-            const avgRisk = Math.round(totalRisk / n);
-            const avgCompliance = Math.round(totalCompliance / n);
+            const n = $am("calculateMetrics","count",(this.processes.length));
+            const avgEfficiency = $am("avgEfficiency","round",($am("avgEfficiency","/",(totalEfficiency),(n))));
+            const avgCx = $am("avgCx","round",($am("avgCx","/",(totalCx),(n))));
+            const avgRisk = $am("avgRisk","round",($am("avgRisk","/",(totalRisk),(n))));
+            const avgCompliance = $am("avgCompliance","round",($am("avgCompliance","/",(totalCompliance),(n))));
 
             // Bionic Score = weighted average
-            const bionicScore = Math.round(
-                (avgEfficiency * 0.30) + (avgCx * 0.30) + ((100 - avgRisk) * 0.20) + (avgCompliance * 0.20)
-            );
+            const bionicScore = $am("bionicScore","round",($am("bionicScore","+",($am("bionicScore","+",($am("bionicScore","+",($am("bionicScore","*",(avgEfficiency),(0.30))),($am("bionicScore","*",(avgCx),(0.30))))),($am("bionicScore","*",($am("bionicScore","-",(100),(avgRisk))),(0.20))))),($am("bionicScore","*",(avgCompliance),(0.20))))));
 
             let tier;
-            if (bionicScore >= 80) tier = 'Autonomous Bank';
-            else if (bionicScore >= 65) tier = 'Bionic Bank';
-            else if (bionicScore >= 45) tier = 'AI-Assisted Bank';
+            if ($am("calculateMetrics",">=",(bionicScore),(80))) tier = 'Autonomous Bank';
+            else if ($am("calculateMetrics",">=",(bionicScore),(65))) tier = 'Bionic Bank';
+            else if ($am("calculateMetrics",">=",(bionicScore),(45))) tier = 'AI-Assisted Bank';
             else tier = 'Manual Bank';
 
             this.metrics = { bionicScore, tier, avgEfficiency, avgCx, avgRisk, avgCompliance, details, warnings };
@@ -31263,17 +31281,17 @@ window.AmrScenarioModels.register("bionicbank", ({window,document,Alpine,setTime
 
         finalize() {
             this.calculateMetrics();
-            const won = this.metrics.bionicScore >= 65 && this.metrics.avgCompliance >= 60 && this.metrics.avgRisk < 40;
+            const won = $am("won",">=",(this.metrics.bionicScore),(65)) && $am("won",">=",(this.metrics.avgCompliance),(60)) && $am("won","<",(this.metrics.avgRisk),(40));
             Alpine.store('gamification').trackGameComplete(won);
             this.gameOver = true;
 
             // Determine optimization quality
             let archetype;
-            if (this.metrics.bionicScore >= 80 && this.metrics.warnings.length === 0) archetype = 'Bionic Visionary';
-            else if (this.metrics.bionicScore >= 70 && this.metrics.avgCx >= 70) archetype = 'Customer Champion';
-            else if (this.metrics.bionicScore >= 65 && this.metrics.avgRisk < 20) archetype = 'Risk-Aware Optimizer';
-            else if (this.metrics.avgEfficiency >= 70 && this.metrics.avgCx < 50) archetype = 'Efficiency Addict';
-            else if (this.metrics.avgRisk > 40) archetype = 'Reckless Automator';
+            if ($am("finalize",">=",(this.metrics.bionicScore),(80)) && $am("finalize","===",(this.metrics.warnings.length),(0))) archetype = 'Bionic Visionary';
+            else if ($am("finalize",">=",(this.metrics.bionicScore),(70)) && $am("finalize",">=",(this.metrics.avgCx),(70))) archetype = 'Customer Champion';
+            else if ($am("finalize",">=",(this.metrics.bionicScore),(65)) && $am("finalize","<",(this.metrics.avgRisk),(20))) archetype = 'Risk-Aware Optimizer';
+            else if ($am("finalize",">=",(this.metrics.avgEfficiency),(70)) && $am("finalize","<",(this.metrics.avgCx),(50))) archetype = 'Efficiency Addict';
+            else if ($am("finalize",">",(this.metrics.avgRisk),(40))) archetype = 'Reckless Automator';
             else archetype = 'Cautious Modernizer';
 
             const endingDescriptions = {
@@ -31307,7 +31325,7 @@ window.AmrScenarioModels.register("bionicbank", ({window,document,Alpine,setTime
                 avgCx: this.metrics.avgCx,
                 avgRisk: this.metrics.avgRisk,
                 avgCompliance: this.metrics.avgCompliance,
-                warnings: this.metrics.warnings.length
+                warnings: $am("warnings","count",(this.metrics.warnings.length))
             });
         },
 
@@ -31337,7 +31355,7 @@ ${processDetails}
 ## CORRELATION EFFECTS:
 ${correlationNote}
 
-${this.metrics.warnings.length > 0 ? '## REGULATORY WARNINGS:\n' + this.metrics.warnings.join('\n') : '## No regulatory warnings.'}
+${$am("generatePrompt",">",(this.metrics.warnings.length),(0)) ? '## REGULATORY WARNINGS:\n' + this.metrics.warnings.join('\n') : '## No regulatory warnings.'}
 
 ## ENDING: ${this.outcome?.endingDescription}
 
@@ -32753,6 +32771,11 @@ document.addEventListener('alpine:init', () => {
             this.demoTimer = 220; // 3min40sec — Tariq's actual time from Ch.9
             this.demoQuestionIdx = 0;
             this.demoAnswers = [];
+            this.resumeDemoTimer();
+        },
+
+        resumeDemoTimer() {
+            if (this.demoTimerHandle) clearInterval(this.demoTimerHandle);
             this.demoTimerHandle = setInterval(() => {
                 this.demoTimer--;
                 if (this.demoTimer <= 0) {
@@ -34461,7 +34484,7 @@ TONE: Concise, executive-level, high-signal. Assume the reader has 90 seconds pe
 
 ;
 /* ===== js/components/shared/cfo-report.js ===== */
-window.AmrScenarioModels.register("dt_tracker", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}) => {
+window.AmrScenarioModels.register("dt_tracker", ({window,document,Alpine,setTimeout,clearTimeout,setInterval,clearInterval,_toast,Chart,navigator,location,alert,confirm}, $am) => {
     Alpine.data('cfoReportComponent', () => ({
         inputs: {
             projectName: 'Cloud Migration Phase 1',
@@ -34491,9 +34514,9 @@ window.AmrScenarioModels.register("dt_tracker", ({window,document,Alpine,setTime
             const i = this.inputs;
             
             // 1. Calculate Soft Benefits Value
-            const monthlySalaryLoad = (i.teamSize * i.avgSalary) / 12;
-            const rawSoftSavings = monthlySalaryLoad * (i.efficiencyGain / 100);
-            const adjustedSoftSavings = rawSoftSavings * (i.confidence / 100);
+            const monthlySalaryLoad = $am("monthlySalaryLoad","/",($am("monthlySalaryLoad","*",(i.teamSize),(i.avgSalary))),(12));
+            const rawSoftSavings = $am("rawSoftSavings","*",(monthlySalaryLoad),($am("rawSoftSavings","/",(i.efficiencyGain),(100))));
+            const adjustedSoftSavings = $am("adjustedSoftSavings","*",(rawSoftSavings),($am("adjustedSoftSavings","/",(i.confidence),(100))));
 
             // 2. Build the Timeline (24 Months)
             let balance = -i.initialCost;
@@ -34503,30 +34526,30 @@ window.AmrScenarioModels.register("dt_tracker", ({window,document,Alpine,setTime
             let minPoint = -i.initialCost;
 
             for (month = 1; month <= 24; month++) {
-                const monthlyNet = (i.monthlyHardSavings + adjustedSoftSavings) - i.monthlyCost;
-                balance += monthlyNet;
-                dataPoints.push(Math.round(balance));
+                const monthlyNet = $am("monthlyNet","-",($am("monthlyNet","+",(i.monthlyHardSavings),(adjustedSoftSavings))),(i.monthlyCost));
+                (balance=$am("balance","+",(balance),(monthlyNet)));
+                dataPoints.push($am("runFinancialModel","round",(balance)));
                 
-                if (balance >= 0 && paybackMonth === null) {
+                if ($am("runFinancialModel",">=",(balance),(0)) && $am("runFinancialModel","===",(paybackMonth),(null))) {
                     paybackMonth = month;
                 }
-                if (balance < minPoint) minPoint = balance;
+                if ($am("runFinancialModel","<",(balance),(minPoint))) minPoint = balance;
             }
 
             // 3. Final Metrics
             const totalValue = balance;
-            const roi = i.initialCost === 0 ? 0 : ((balance + i.initialCost) / i.initialCost) * 100;
-            const hardOnlyMonthly = i.monthlyHardSavings - i.monthlyCost;
-            const isHardPositive = hardOnlyMonthly > 0;
+            const roi = $am("roi","===",(i.initialCost),(0)) ? 0 : $am("roi","*",($am("roi","/",($am("roi","+",(balance),(i.initialCost))),(i.initialCost))),(100));
+            const hardOnlyMonthly = $am("hardOnlyMonthly","-",(i.monthlyHardSavings),(i.monthlyCost));
+            const isHardPositive = $am("isHardPositive",">",(hardOnlyMonthly),(0));
 
             // 4. Strategic Verdict
             let verdict = "";
             let color = "";
             
-            if (paybackMonth === null) {
+            if ($am("runFinancialModel","===",(paybackMonth),(null))) {
                 verdict = "MONEY PIT";
                 color = "text-red-500";
-            } else if (paybackMonth <= 12) {
+            } else if ($am("runFinancialModel","<=",(paybackMonth),(12))) {
                 verdict = "SLAM DUNK";
                 color = "text-green-400";
             } else if (!isHardPositive) {
@@ -34539,10 +34562,10 @@ window.AmrScenarioModels.register("dt_tracker", ({window,document,Alpine,setTime
 
             this.results = {
                 payback: paybackMonth ? `${paybackMonth} Months` : "> 2 Years",
-                roi24: Math.round(roi),
-                endingBalance: Math.round(balance),
-                softContribution: Math.round((adjustedSoftSavings * 24)),
-                hardContribution: Math.round(((i.monthlyHardSavings - i.monthlyCost) * 24) - i.initialCost),
+                roi24: $am("roi24","round",(roi)),
+                endingBalance: $am("endingBalance","round",(balance)),
+                softContribution: $am("softContribution","round",($am("softContribution","*",(adjustedSoftSavings),(24)))),
+                hardContribution: $am("hardContribution","round",($am("hardContribution","-",($am("hardContribution","*",($am("hardContribution","-",(i.monthlyHardSavings),(i.monthlyCost))),(24))),(i.initialCost)))),
                 verdict,
                 color,
                 chartData: dataPoints,
@@ -34558,7 +34581,7 @@ window.AmrScenarioModels.register("dt_tracker", ({window,document,Alpine,setTime
             const r = this.results;
             const i = this.inputs;
 
-            const hardStatus = i.monthlyHardSavings > i.monthlyCost 
+            const hardStatus = $am("hardStatus",">",(i.monthlyHardSavings),(i.monthlyCost))
                 ? "positive cash flow on Hard Savings alone" 
                 : "dependent on Soft Benefits (Efficiency) to break even";
 

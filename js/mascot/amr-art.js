@@ -26,7 +26,7 @@
             const path = source.startsWith('repairs') ? 'assets/amr-'+source+'.webp?v=body-11' : 'assets/companion/'+source+'.webp?v=figure-3';
             const x = corrected?.x ?? index%columns*100/(columns - 1);
             frames.set(frame,{frame,atlas:corrected?'fixed-'+source:atlas,url:new URL(path,document.baseURI).href,
-                file:source,index,cols:columns,
+                file:source,index,cols:columns,bindFile:file,bindIndex:slot,
                 size:columns*100+'% '+rows*100+'%',
                 position:x+'% '+Math.floor(index/columns)*100/(rows-1)+'%'});
         });
@@ -245,16 +245,20 @@
         if (state?.clip?.phase) sprite.dataset.phase = state.clip.phase;
         else delete sprite.dataset.phase;
         const source = images.get(cell.url)?.source;
-        window.AmrProportions?.draw(sprite,cell,source,state?.index || 0);
+        const skeleton=window.AmrSkeleton;
+        const bind=skeleton?.bind(cell,stillMode());
+        const surface=window.AmrProportions?.draw(sprite,cell,source,state?.index || 0,!!bind);
         window.AmrEffects?.draw(sprite, state?.clip, state?.index, pose, stillMode());
         window.AmrCharacter?.draw(sprite, cell, pose, state?.clip, state?.index, stillMode());
         window.AmrStudio?.draw(sprite, cell, pose, stillMode(), source);
+        skeleton?.draw(sprite,bind,surface,pose,state?.clip,state?.index || 0,mirror);
     }
     function pause(state) {
         clearTimeout(state.timer);
         state.timer = 0;
     }
     function cancel(sprite, replacing=false) {
+        window.AmrSkeleton?.clear(sprite,replacing);
         const state = selections.get(sprite);
         if (!state) {
             if (!replacing) {
@@ -288,6 +292,7 @@
         for (const entry of entries) {
             const state = selections.get(entry.target);
             if (!state?.clip) continue;
+            if (entry.target.isConnected===false) {cancel(entry.target);continue;}
             state.visible = entry.isIntersecting;
             if (state.visible) advance(state); else pause(state);
         }
@@ -299,8 +304,21 @@
         draw(state.sprite, state.clip.cells[state.index], state.pose, state.clip.mirror);
         advance(state);
     }
-    reduced.addEventListener('change', () => playing.forEach(restart));
-    window.addEventListener?.('amr-mode-change', () => playing.forEach(restart));
+    function motionChanged() {
+        playing.forEach(restart);
+        // Gallery stills and tool portraits don't have a clip timer.
+        document.querySelectorAll?.('[data-frame]').forEach(sprite=>{
+            const state=selections.get(sprite);
+            if (state?.ready && !state.clip) draw(sprite,frames.get(state.pose),state.pose,false);
+        });
+    }
+    reduced.addEventListener('change',motionChanged);
+    window.addEventListener?.('amr-mode-change',motionChanged);
+    let saver=!!window.navigator?.connection?.saveData;
+    window.navigator?.connection?.addEventListener?.('change',()=>{
+        const next=!!window.navigator.connection.saveData;
+        if (saver!==next) {saver=next;motionChanged();}
+    });
     document.addEventListener('visibilitychange', () => playing.forEach(document.hidden ? pause : advance));
 
     function paint(sprite, pose, onReady, activity, ambient = false) {

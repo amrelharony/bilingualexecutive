@@ -12,6 +12,7 @@ document.addEventListener('alpine:init', () => {
         timerInterval: null,
         phase: 'diagnose',
         selectedDiagnosis: null,
+        diagnosesTried: [],
         diagnosisResult: null,
         selectedFix: null,
         fixResult: null,
@@ -147,6 +148,7 @@ document.addEventListener('alpine:init', () => {
             this.currentRoom = this.rooms[this.round];
             this.phase = 'diagnose';
             this.selectedDiagnosis = null;
+            this.diagnosesTried = [];
             this.diagnosisResult = null;
             this.selectedFix = null;
             this.fixResult = null;
@@ -163,6 +165,7 @@ document.addEventListener('alpine:init', () => {
         submitDiagnosis(diagnosisId) {
             const diagnosis = this.currentRoom.diagnoses.find(d => d.id === diagnosisId);
             this.selectedDiagnosis = diagnosisId;
+            this.diagnosesTried.push(diagnosisId);
             this.diagnosisResult = { correct: diagnosis.correct, feedback: diagnosis.feedback };
 
             if (diagnosis.correct) {
@@ -211,6 +214,7 @@ document.addEventListener('alpine:init', () => {
 
             this.history.push({
                 room: this.round + 1, ceremony: this.currentRoom.ceremony,
+                diagnoses: this.diagnosesTried.slice(), fixId,
                 diagnosisCorrect: this.diagnosisResult?.correct || false,
                 fixCorrect: fix.correct, attempts: this.attempts,
                 points: (this.diagnosisResult?.correct ? 3 : 0) + (fix.correct ? 2 : 0),

@@ -88,6 +88,17 @@ body:has(#amr-office[open]) { overflow:hidden; }
 }
 #amr-office .office-souvenir strong{font:1.35rem Georgia}
 #amr-office .office-souvenir p{font-size:.84rem;margin:.5rem 0}
+#amr-office .office-save {
+    display:flex;align-items:center;justify-content:center;gap:.45rem;min-height:44px;
+    font-size:.86rem;font-weight:700;line-height:1.2;text-align:center;margin-top:.45rem;
+}
+#amr-office .office-save[href] {background:#ffdc90;color:#103330;text-decoration:none;border-radius:10px;padding:.35rem}
+#amr-office .office-save[href]:focus-visible {outline:2px solid #fff;outline-offset:2px}
+#amr-office .office-save[href]:hover {background:#ffebbf}
+@media(max-height:610px) {
+    #amr-office .office-souvenir .office-save {margin-top:.25rem;font-size:.8rem}
+    #amr-office .office-souvenir small {font-size:.75rem}
+}
 #amr-office .office-picture{display:block;position:relative;width:100%;aspect-ratio:3/4;background-repeat:no-repeat}
 #amr-office .office-hands {position:absolute;width:15.5%;left:42.65%;top:4.26%;aspect-ratio:1;pointer-events:none;}
 #amr-office .office-hands i {position:absolute;left:48%;bottom:50%;width:4%;height:29%;border-radius:8px;background:#342116;transform-origin:50% 100%;transform:rotate(var(--office-hour));}

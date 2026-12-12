@@ -34,6 +34,7 @@ document.addEventListener('alpine:init', () => {
             this.active = true;
             this.gameOver = false;
             this.round = 1;
+            this.vendorCostBase = 60;
             this.migrated = [];
             this.inProgress = [];
             this.history = [];
@@ -77,7 +78,7 @@ document.addEventListener('alpine:init', () => {
             return 'available';
         },
 
-        startMigration(capId) {
+        startMigration(capId, draw = Math.random) {
             const cap = this.capabilities.find(c => c.id === capId);
             if (!cap) return;
             if (this.migrated.includes(capId)) return;
@@ -85,7 +86,7 @@ document.addEventListener('alpine:init', () => {
             if (!cap.deps.every(dep => this.migrated.includes(dep))) return;
 
             if (this.metrics.budget < cap.cost) {
-                this.history.push({ round: this.round, type: 'error', message: `Insufficient budget for ${cap.name}. Need $${cap.cost}M, have $${this.metrics.budget}M.` });
+                this.history.push({ round: this.round, type: 'error', capId, eventIndex: -1, message: `Insufficient budget for ${cap.name}. Need $${cap.cost}M, have $${this.metrics.budget}M.` });
                 return;
             }
 
@@ -99,8 +100,10 @@ document.addEventListener('alpine:init', () => {
             let extraCost = 0;
             let extraQuarters = 0;
 
-            if (Math.random() < riskChance) {
-                const event = this.riskEvents[Math.floor(Math.random() * this.riskEvents.length)];
+            let eventIndex = -1;
+            if (draw() < riskChance) {
+                eventIndex = Math.floor(draw() * this.riskEvents.length);
+                const event = this.riskEvents[eventIndex];
                 this.metrics.riskEventsHit++;
 
                 if (event.effect === 'quarters') {
@@ -129,7 +132,7 @@ document.addEventListener('alpine:init', () => {
 
             this.history.push({
                 round: this.round,
-                type: riskEventMsg ? 'warning' : 'action',
+                type: riskEventMsg ? 'warning' : 'action', capId, eventIndex,
                 message: `Started ${cap.name} ($${totalCost}M, ${cap.quarters + extraQuarters}Q).${riskEventMsg}${activeParallel > 0 ? ` [Parallel: ${activeParallel + 1} active, risk x${parallelRiskMultiplier}]` : ''}`
             });
         },
