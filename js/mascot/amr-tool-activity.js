@@ -92,15 +92,14 @@
         const previous = sameTask ? saved.previous : snapshot && window.AmrResultMemory?.get(action.id, snapshot.taskKey);
         const comparison = previous ? api.compare(previous.snapshot, snapshot) : null;
         const repeated = Boolean(previous && previous.snapshot.fingerprint === snapshot.fingerprint);
-        const savedAt = Date.now();
+        const savedAt = window.AmrMemorySync?.timestamp(previous?.savedAt) ?? Math.max(Date.now(), (previous?.savedAt || 0) + 1);
         const previousAt = previous?.savedAt;
         let persisted = false;
-        if (snapshot) {
-            persisted = window.AmrResultMemory?.save({snapshot, savedAt, previousAt, comparison, repeated}) || false;
-        }
+        const record = {snapshot, savedAt, previousAt, comparison, repeated};
+        if (snapshot) persisted = window.AmrResultMemory?.save(record) || false;
         const detail = Object.freeze({tool:action.id, tone:outcome.tone || 'neutral', caption:outcome.caption,
             taskKey:snapshot?.taskKey, comparison, nextStep:snapshot?.nextStep || '', repeated, savedAt, previousAt,
-            persisted, historical:false});
+            persisted, historical:false, runId:record.runId});
         action.saved = {snapshot, previous, detail};
         return detail;
     }
@@ -266,6 +265,11 @@
     }
     document.addEventListener('visibilitychange', () => { if (document.hidden) flushOnExit(); });
     window.addEventListener('pagehide', flushOnExit);
+    window.addEventListener('amr-sync-scope-change', () => {
+        stopPending();
+        setCurrent(null);
+        window.dispatchEvent(new Event('amr-result-memory-change'));
+    });
     window.addEventListener('amr-stored-results-change', event => {
         const detail = currentResult?.detail;
         if (event.detail.removed && detail &&
@@ -302,6 +306,12 @@
                 const outcome = window.AmrOutcomeReaders?.[action.id]?.(action.panel, origin);
                 const visible = outcome && window.AmrComparisons.snapshot(action.id, action.panel, origin, outcome);
                 if (!visible || visible.taskKey !== snapshot.taskKey || visible.fingerprint !== snapshot.fingerprint) return null;
+            }
+            // An atomic cloud write may have found a newer baseline on another device.
+            if (detail.runId) {
+                const record = window.AmrResultMemory.get(detail.tool, detail.taskKey);
+                if (record?.runId === detail.runId) return {...detail, comparison:record.comparison,
+                    repeated:record.repeated, previousAt:record.previousAt};
             }
             return detail;
         },

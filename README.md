@@ -48,7 +48,11 @@ Tap or click Amr once to open chat. He turns his head and eyes toward the pointe
 
 On the Book screen, open **Settings → Amr scenes** for actions that follow Cairo’s clock, weather and calendar. Choose an action to take tea, observe the sky or join the day’s celebration. On a tool page Amr keeps that tool’s prop while you work.
 
-Repeat a task in the same browser to compare its latest completed results, including after closing the app. Amr reacts once to a changed result and keeps the current verdict, even when a score improves but still needs attention. Tap him and choose **What changed?** or **What should I try next?** These two answers use the completed tool output directly and work without the chat provider. When you return to a tool, its saved result is labeled with the time it was completed. An exact matching task can also be recalled from chat while editing. Use **Settings → Saved tool results** to clear this device’s history.
+Repeat a task and tap Amr for **What changed?** or **What should I try next?** These answers use the completed tool output directly and work without the chat provider. The first run establishes a baseline. When you return, Amr can recall the matching task, its completion time and the change since its previous run.
+
+Results are saved in the current browser by default. For cross-device comparisons, open **Settings → Saved tool results → Turn on sync** on your first device. Copy the private code. On your second device, paste it under **Saved tool results** and choose **Link this device**. Anyone with the code can read or clear the linked history. The first pairing includes results already saved in that browser. Runs completed offline sync when the app reconnects.
+
+**Unlink this device** returns to its separate browser-only history. **Clear linked history** clears shared results for the linked devices. The Supabase migration `20261212090000_sync_amr_results.sql` supplies the database function for deployments of this app.
 
 - `js/mascot/mascot-loader.js` loads the chat after app entry or when a reader opens it.
 - `js/mascot/amr-art.js` maps tool IDs to full-body frames in `assets/companion/`. The browser loads each WebP sheet on demand.

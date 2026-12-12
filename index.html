@@ -72,7 +72,7 @@
 
     <!-- YOUR LOCAL FILES -->
     <link rel="stylesheet" href="styles.css">
-    <link rel="stylesheet" href="assets/app-shell.css?v=recall-1">
+    <link rel="stylesheet" href="assets/app-shell.css?v=device-sync-1">
     <link rel="stylesheet" href="assets/tool-workspace.css?v=recall-1">
     <link rel="stylesheet" href="assets/radar-mobile.css?v=recall-1">
     <link rel="stylesheet" href="assets/forge-mobile.css?v=recall-1">
@@ -238,11 +238,40 @@
                     </template>
                     <a href="docs/amr-scenes.html" class="sidebar-item">All scenes</a>
                 </details>
-                <details class="amr-settings-group" x-data="{ message: '' }" @toggle="message = ''">
+                <details class="amr-settings-group" id="amr-memory-settings" x-effect="if (!open) $el.open = false">
                     <summary class="sidebar-item"><span class="sidebar-label">Saved tool results</span><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i></summary>
-                    <p>Amr remembers completed results in this browser.</p>
-                    <button type="button" class="sidebar-item" @click="message = window.AmrToolActivity?.clearSavedResults() ? 'Saved results cleared.' : 'This browser could not clear saved results.'">Clear saved results</button>
-                    <p role="status" x-show="message" x-text="message"></p>
+                    <div class="amr-sync-controls">
+                        <div data-amr-sync-local>
+                            <p>Amr saves results in this browser. Link your devices to compare the same task across them.</p>
+                            <button type="button" class="amr-sync-primary" data-amr-sync-create>Turn on sync</button>
+                            <form data-amr-sync-join-form>
+                                <label for="amr-link-input">Already have a private code?</label>
+                                <input id="amr-link-input" data-amr-sync-join-input type="password" placeholder="Paste your code"
+                                       autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" maxlength="96" required>
+                                <button type="submit" data-amr-sync-join>Link this device</button>
+                            </form>
+                            <p class="amr-sync-note">Existing results from this browser are included the first time you link it.</p>
+                        </div>
+                        <div data-amr-sync-linked hidden>
+                            <p data-amr-sync-status role="status"></p>
+                            <button type="button" data-amr-sync-retry hidden>Sync now</button>
+                            <button type="button" data-amr-sync-reveal aria-controls="amr-link-sharing" aria-expanded="false">Show private code</button>
+                            <div id="amr-link-sharing" hidden>
+                                <label for="amr-link-code">Your private code</label>
+                                <textarea id="amr-link-code" data-amr-sync-code readonly rows="2" spellcheck="false" autocapitalize="none"></textarea>
+                                <button type="button" data-amr-sync-copy>Copy code</button>
+                                <p class="amr-sync-note">On your other device, paste this into Saved tool results. Anyone with this code can access your linked results.</p>
+                            </div>
+                            <button type="button" data-amr-sync-disconnect>Unlink this device</button>
+                        </div>
+                        <button type="button" data-amr-sync-clear>Clear saved results</button>
+                        <div data-amr-sync-confirmation hidden>
+                            <p>Clear all results shared by your linked devices?</p>
+                            <button type="button" data-amr-sync-confirm-clear>Clear linked results</button>
+                            <button type="button" data-amr-sync-cancel>Cancel</button>
+                        </div>
+                        <p data-amr-sync-feedback role="status"></p>
+                    </div>
                 </details>
                 <button type="button" @click="$store.audio.toggle(); $store.haptics?.fire('press')"
                         aria-label="Interface sounds" :aria-pressed="$store.audio.enabled"
@@ -24581,8 +24610,10 @@ END-IF."></textarea>
    <script src="js/mascot/amr-outcomes-forge.js?v=1" defer></script>
    <script src="js/mascot/amr-outcomes-sims.js?v=1" defer></script>
    <script src="js/mascot/amr-comparisons.js?v=recall-1" defer></script>
-   <script src="js/mascot/amr-result-memory.js?v=recall-1" defer></script>
-   <script src="js/mascot/amr-tool-activity.js?v=recall-4" defer></script>
+   <script src="js/mascot/amr-result-memory.js?v=device-sync-1" defer></script>
+   <script src="js/mascot/amr-memory-sync.js?v=device-sync-1" defer></script>
+   <script src="js/mascot/amr-tool-activity.js?v=device-sync-1" defer></script>
+   <script src="js/mascot/amr-sync-settings.js?v=device-sync-1" defer></script>
    <span id="amr-unread-status" class="sr-only" role="status"></span>
    <aside id="amr-page-companion" aria-label="Amr, your on-page companion" hidden>
        <button class="amr-page-figure" type="button" aria-label="Chat with Amr" aria-haspopup="dialog"
@@ -24596,7 +24627,7 @@ END-IF."></textarea>
    </aside>
    <script src="js/mascot/amr-scenes.js?v=cairo-2" defer></script>
    <script src="js/mascot/amr-art.js?v=figure-3" defer></script>
-   <script src="js/mascot/mascot-loader.js?v=recall-1" defer></script>
+   <script src="js/mascot/mascot-loader.js?v=device-sync-1" defer></script>
    <script src="js/mascot/amr-page.js?v=recall-1" defer></script>
    <script src="js/mascot/amr-motion.js?v=recall-1" defer></script>
 

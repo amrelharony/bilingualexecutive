@@ -90,6 +90,7 @@
   let recognition = null;
   let streaming = false;
   let context = {};
+  let memoryScope = 0;
   let conversation = false;
   let finderTrigger = null;
   let unread = 0;
@@ -185,7 +186,7 @@
       saved.tool === context.tool?.id && saved.taskKey === context.outcome?.taskKey)));
     const candidate = latest || (recalling && saved);
     const outcome = candidate?.tool === tool?.id && candidate?.caption ? candidate : null;
-    const scope = JSON.stringify([tool?.id, chapter?.id, outcome?.taskKey]);
+    const scope = JSON.stringify([tool?.id, chapter?.id, outcome?.taskKey, memoryScope]);
     const key = JSON.stringify([scope, outcome?.caption, outcome?.comparison?.summary, outcome?.nextStep,
       outcome?.repeated, outcome?.historical, outcome?.savedAt, outcome?.recallScope, outcome?.persisted, saved?.taskKey]);
     const changed = context.key !== key;
@@ -208,6 +209,10 @@
       const when = outcome.historical ? outcome.savedAt : outcome.previousAt;
       info.textContent = outcome.persisted === false ? 'Available for this visit. Browser storage is unavailable.' :
         when ? (outcome.historical ? 'Completed ' : 'Compared with ') + savedDate.format(when) : '';
+      const sync = window.AmrMemorySync?.state();
+      if (sync?.linked && (sync.phase === 'pending' || sync.phase === 'error')) {
+        info.textContent = [info.textContent, 'Waiting to sync with your other devices.'].filter(Boolean).join(' · ');
+      }
       info.hidden = !info.textContent;
       if (changed || !thread.contains(resultCard)) thread.append(resultCard);
     } else resultCard.remove();
@@ -228,6 +233,11 @@
     syncOpenContext();
   });
   window.addEventListener('hashchange', () => requestAnimationFrame(syncOpenContext));
+  window.addEventListener('amr-sync-state', syncOpenContext);
+  window.addEventListener('amr-sync-scope-change', () => {
+    memoryScope++;
+    syncOpenContext();
+  });
 
   function action(label, glyph, handler) {
     const button = document.createElement('button');
@@ -377,8 +387,11 @@
     const scope = outcome.recallScope === 'tool' ? 'This refers to the last task you completed in ' + tool.label + '. ' : '';
     if (intent === 'recall') return scope + outcome.caption;
     if (intent === 'next') return scope + (outcome.nextStep || 'Review your latest output in ' + tool.label + '.');
-    if (outcome.comparison?.summary) return scope + outcome.comparison.summary;
+    const sync = window.AmrMemorySync?.state();
+    const provisional = sync?.linked && sync.phase !== 'synced';
+    if (outcome.comparison?.summary) return scope + (provisional ? 'Using the last result available here. ' : '') + outcome.comparison.summary;
     if (outcome.repeated) return scope + 'The last two completed runs produced the same result. ' + outcome.caption;
+    if (provisional) return scope + 'This device has one result for this task. Check again after your devices sync. ' + outcome.caption;
     return scope + 'This is the first recorded result for this task. Run it again to compare. ' + outcome.caption;
   }
 

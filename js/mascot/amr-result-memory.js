@@ -2,7 +2,8 @@
    different tasks without rewriting a shared history or storing raw inputs. */
 (() => {
     'use strict';
-    const prefix = 'bilingual_amr_result_v1/';
+    const devicePrefix = 'bilingual_amr_result_v1/';
+    let prefix = devicePrefix;
     const unsaved = new Map();
     const keyFor = (tool, taskKey) => prefix + tool + '/' + taskKey;
     const isMeasure = metric => metric && typeof metric.label === 'string' &&
@@ -55,7 +56,7 @@
         return newest;
     }
 
-    function save(record) {
+    function store(record) {
         const {tool, taskKey} = record.snapshot;
         const key = keyFor(tool, taskKey);
         if (window.safeStorage?.setJSON(key, record)) {
@@ -65,12 +66,25 @@
         unsaved.set(key, {...record, persisted:false});
         return false;
     }
+    function save(record) {
+        const queued = window.AmrMemorySync?.enqueue(record);
+        return store(record) || queued === true;
+    }
+
+    function all() {
+        return [...new Set([...(deviceKeys() || []), ...unsaved.keys()])]
+            .filter(key => key.startsWith(prefix)).map(readKey).filter(Boolean);
+    }
+
+    function useScope(epoch) {
+        prefix = epoch ? 'bilingual_amr_linked_result_v1/' + epoch + '/' : devicePrefix;
+    }
 
     function clear() {
         const keys = deviceKeys();
         let cleared = keys !== null;
         for (const key of keys || []) if (!window.safeStorage?.remove(key)) cleared = false;
-        unsaved.clear();
+        for (const key of unsaved.keys()) if (key.startsWith(prefix)) unsaved.delete(key);
         return cleared;
     }
 
@@ -83,5 +97,9 @@
             removed:event.newValue === null, key:event.key?.slice(prefix.length) || ''
         }}));
     });
-    window.AmrResultMemory = Object.freeze({get,latest,save,clear});
+    window.AmrResultMemory = Object.freeze({get,latest,save,clear,all,useScope,
+        accept(record) {
+            const s = record?.snapshot;
+            return !!s && validRecord(record, keyFor(s.tool, s.taskKey));
+        }, store});
 })();

@@ -110,6 +110,18 @@ html[data-theme="light"] {
 .amr-settings-group[open] > summary { background: var(--shell-selected); }
 .amr-settings-group > p { max-width: 24ch; margin: 6px 10px; color: var(--shell-muted); font-size: .8rem; line-height: 1.45; }
 .app-options-panel .amr-settings-group > :is(a,button) { justify-content: flex-start; flex-direction: row; white-space: normal; color: var(--shell-accent); text-align: start; }
+.amr-sync-controls { width: min(19rem, calc(100vw - 58px)); max-width: 100%; padding: 4px 8px 10px; color: var(--shell-ink); text-align: start; }
+.amr-sync-controls [hidden] { display: none !important; }
+.amr-sync-controls p, .amr-sync-controls label { display: block; margin: 6px 0; font-size: .84rem; line-height: 1.45; }
+.amr-sync-controls form, .amr-sync-controls [data-amr-sync-confirmation] { margin-block: 9px; padding-block-start: 7px; border-top: 1px solid var(--shell-line); }
+.amr-sync-controls :is(input,textarea) { box-sizing: border-box; display: block; width: 100%; padding: 9px; border: 1px solid var(--shell-line); border-radius: 7px; background: var(--shell-bg); color: var(--shell-ink); font-size: 1rem; }
+.amr-sync-controls textarea { resize: none; font-family: ui-monospace, monospace; line-height: 1.4; overflow-wrap: anywhere; }
+.amr-sync-controls button { min-height: 44px; padding: 6px 10px; border-radius: 7px; color: var(--shell-accent); font-size: .86rem; font-weight: 600; text-align: start; }
+.amr-sync-controls button:hover { background: var(--shell-selected); }
+.amr-sync-controls button.amr-sync-primary { background: var(--shell-action); color: var(--shell-action-ink); }
+.amr-sync-controls button:disabled { opacity: .65; }
+.amr-sync-controls .amr-sync-note { color: var(--shell-muted); font-size: .78rem; }
+.amr-sync-controls [data-amr-sync-feedback]:empty { display: none; }
 .section-nav {
     position: fixed; inset: auto 0 0; z-index: 45; background: var(--shell-fill); color: var(--shell-muted);
     padding: 5px max(6px, env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
