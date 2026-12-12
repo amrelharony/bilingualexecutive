@@ -130,6 +130,19 @@ body:has(#amr-bank[open]) {overflow:hidden}
 #amr-bank .mb-field select {width:100%;display:block;border:1px solid #9db4a8;background:#fff;color:var(--ink);font-size:1rem;white-space:nowrap;margin:.32rem 0 .5rem;text-overflow:ellipsis}
 #amr-bank .mb-field input[type=range] {display:block;width:100%;min-height:42px;padding:0;accent-color:var(--teal);touch-action:pan-y}
 #amr-bank .mb-check {background:var(--tint);padding:.68rem;border-radius:.6rem}
+#amr-bank .mb-mandate {font-weight:650;color:var(--teal);font-size:.92rem}
+#amr-bank .mb-duty,#amr-bank .mb-counter {
+    margin-top:.88rem;padding:.78rem;background:var(--tint);border-radius:.72rem;
+    border-inline-start:3px solid var(--teal);font-size:.9rem
+}
+#amr-bank .mb-counter {background:#fff8e8;border-inline-start-color:#ab7b2d}
+#amr-bank .mb-driver {font-size:.88rem;padding:.46rem 0;border-top:1px solid var(--line)}
+#amr-bank .mb-driver strong {flex:none;font-variant-numeric:tabular-nums}
+#amr-bank .mb-invite {margin-block:.75rem;width:100%;color:var(--teal)}
+#amr-bank .mb-field .mb-check {font-size:.9rem;margin-top:.52rem}
+#amr-bank .mb-details .mb-plans {margin-block:.7rem}
+#amr-bank .mb-details + .mb-details {margin-top:.48rem}
+#amr-bank .mb-details .mb-note[role=status]:not(:empty) {padding:.74rem;background:var(--tint);border-radius:.65rem}
 #amr-bank .mb-contribution,#amr-bank .mb-rank {padding:.72rem 0;border-top:1px solid var(--line);margin-top:.62rem}
 #amr-bank .mb-contribution strong {display:block}
 #amr-bank .mb-contribution .mb-note {margin-top:.12rem}

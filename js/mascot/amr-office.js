@@ -33,7 +33,7 @@
     };
     const hints={
         'open-vault':'Complete all ten chapters','birthday':'Look in the journal','edge-seat':'Rest by a card or the desk',
-        'lost-papers':'Find the loose papers','pull-lever':'Move a slider','high-five':'Hold Amr’s jacket',
+        'lost-papers':'Find the loose papers','pull-lever':'Move a slider','high-five':'Hold Amr’s hand',
         'pat':'Hold Amr’s head','wave':'Wave your pointer','dizzy':'Circle your pointer','graduate':'Complete the Academy',
         'first-chapter':'Finish a chapter','device-transfer':'Link another device','five-tools':'Save five tools’ results',
         'catch-pointer':'Hover in Playful mode','coffee-break':'Try the coffee cup','trophy-selfie':'Take a souvenir photo',
@@ -41,7 +41,8 @@
     };
     Object.assign(finds,{'make-chair':'Built from a sketch','make-umbrella':'Ready for rain','inside-laptop':'A smaller colleague',
         'climb-progress':'Up a rung','poked':'Ticklish toes','filing-day':'Moving day','graduate-ten':'Cap and gown',
-        'inspect-roi':'Under the lens','debt-pack':'One more cable','lighten-load':'A weight off my shoulders'});
+        'inspect-roi':'Under the lens','debt-pack':'One more cable','lighten-load':'A weight off my shoulders',
+        'repair-chart':'The missing data point','review-day':'Closing the day'});
     Object.assign(hints,{'graduate-ten':'Finish the Academy','make-chair':'Draw a chair in the lab',
         'make-umbrella':'Draw an umbrella in the lab','poked':'Hold Amr’s shoes','inside-laptop':'Look inside the laptop'});
     const key='amr-office-discoveries-v5';
@@ -62,6 +63,13 @@
     const banker=()=>window.AmrBank?.state?.()||{level:1,rank:'Analyst',quarter:1,day:1};
     const outfits=[['living','Olive blazer',0],['navy-suit','Navy suit',1],['camel-suit','Camel jacket',2]];
     const decor=[['fern','Brass planter',1],['light','Reading lamp',2],['banner','Gold pennant',3]];
+    const furniture=[
+        ['table','Oak side table',2,'desk'],['chair','Leather chair',3,'cup'],
+        ['globe','Globe stand',4,'sky'],['bookcase','Glass bookcase',5,'books'],
+        ['easel','Presentation easel',6,'board'],['cup','Academy trophy',0,'shelf']
+    ];
+    const owner=level=>level===0?canOpen():banker().level>=level;
+    let furnishing;
     const earned=n=>!n || done()>=n || known.size>=n*4 || banker().level>n;
     const stand=()=>outfits.find(([id,,n])=>style.outfit===id && earned(n))?.[0]||'living';
     let navigation,spines,display,challenge;
@@ -70,6 +78,13 @@
         for(let i=0,total=done();i<total;i++) make('i',spines);
         for(const [id,,n] of decor) room.toggleAttribute('data-'+id,!!style[id] && earned(n));
         challenge.textContent=window.AmrCoach?.calendar?.().length||'';
+        const item=furniture.find(([id,,level])=>style.furniture===id && owner(level));
+        furnishing.hidden=!item||!!room.dataset.interior;
+        if(item){
+            furnishing.dataset.item=item[0];
+            furnishing.setAttribute('aria-label',item[1]+' · '+places.find(p=>p[0]===item[3])[1]);
+            furnishing.onclick=()=>pick(item[3],true);
+        }
     }
     function changeRoom(id) {
         const destination=roomsByObject[id]||'';
@@ -87,13 +102,18 @@
         decorate();
     }
     function discover(id) {
+        // Both graduation animations are earned by the same ten chapters.
+        if(id==='graduate-ten' && canOpen()) discover('graduate');
         if (!Object.hasOwn(finds,id) || known.has(id) || id==='open-vault' && !canOpen()) return;
         known.add(id);
         storage?.setJSON(key,Array.from(known));
         return true;
     }
+    function reconcileGraduation() {
+        if(canOpen())discover('graduate-ten');
+    }
     function reset() {
-        known.clear();storage?.remove(key);
+        known.clear();storage?.remove(key);reconcileGraduation();
         if(dialog?.open) pick('shelf',true);
     }
     // Direct gestures can come from pointer, keyboard or the opt-in sensors.
@@ -201,6 +221,8 @@
         clearTimeout(dwell);
         for (const btn of room.querySelectorAll('[data-place]'))
             btn.setAttribute('aria-pressed',String(btn.dataset.place===id));
+        const prior=pane.querySelector('.office-picture');
+        if(prior)window.AmrArt?.cancel(prior);
         pane.replaceChildren();pane.scrollTop=0;
         const head=make('div',pane,'office-subhead');
         const title=make('h3',head,'',places.find(p=>p[0]===id)?.[1]||'Explore the room');
@@ -246,6 +268,25 @@
                 btn.disabled=!available;btn.setAttribute('aria-pressed',String(available&&selected()));
             }
             outfits.forEach(o=>option(o,true));decor.forEach(o=>option(o,false));
+            make('h4',pane,'office-reward-heading','Study furniture');
+            note('Choose one piece for the rug. Tap it in the study to open its activity. Select it again to put it away.');
+            const collection=make('div',pane,'office-furnishings');
+            for(const [item,label,level] of furniture){
+                const available=owner(level);
+                const btn=button(collection,label,()=>{
+                    style.furniture=style.furniture===item?'':item;
+                    storage?.setJSON(cabinet,style);
+                    decorate();
+                    for(const el of collection.children)el.setAttribute('aria-pressed',String(el.dataset.item===style.furniture));
+                    readout.textContent=label+(style.furniture===item?' is in your study.':' put away.');
+                },'office-action');
+                btn.dataset.item=item;
+                const image=make('i',btn,'office-piece');
+                btn.prepend(image);image.setAttribute('aria-hidden','true');
+                btn.disabled=!available;
+                btn.setAttribute('aria-pressed',String(available && item===style.furniture));
+                if(!available)make('small',btn,'',level?'Reach bank level '+level:'Complete the Academy');
+            }
             action('See the study',()=>pick('',true),'door-open');
             act(stand(),'Your outfit appears between office activities.');
         } else if (id==='meeting') {
@@ -256,6 +297,7 @@
             action('Hear the board',b=>window.AmrBank.open(b,'board'),'users');
             action('See my career',b=>window.AmrBank.open(b,'career'),'medal');
             action('Connect a phone',b=>window.AmrBridge.open(b,'remote'),'mobile-screen');
+            action('Invite board members',b=>window.AmrBridge.open(b,'seats'),'users');
             action('Rehearse my own pitch',()=>talk('boardroom'),'bullhorn');
             act('remote-present','Six voices. Which trade-off can you defend?');
         } else if (id==='vault') {
@@ -268,6 +310,7 @@
             } else {
                 note('You completed all ten chapters. Your vault is open.');
                 play('Replay graduation','graduate-ten','graduation-cap');
+                play('Original graduation','graduate','graduation-cap');
                 play('Sign a first edition','signed-copy','pen-nib');
                 play('Celebrate with Amr','trophy-selfie','camera');
                 action('See my collection',()=>pick('shelf',true),'medal');
@@ -295,6 +338,7 @@
             action('Try a scenario',b=>window.AmrScenarios.open(b),'sliders');
             action('Challenge my decision',()=>talk('challenge'),'scale-balanced');
             play('Build a model bank','miniature-bank','landmark');
+            play('Fix the chart','repair-chart','screwdriver-wrench');
             act('read-chart','Which assumption would change your decision?');
         } else if (id==='files') {
             title.textContent='Filing cabinet';
@@ -309,6 +353,7 @@
             note(reports.length?'Latest result · '+reports[0].snapshot.caption:'Your saved tool results will appear here.');
             action('Review results',b=>window.AmrCoach.open(b,'results'),'chart-line');
             action('Continue on another device',b=>window.AmrBridge.open(b,'draft'),'mobile-screen');
+            action('Transfer saved work',b=>window.AmrBridge.open(b,'continuity'),'arrow-right-arrow-left');
             play('Look inside the laptop','inside-laptop','laptop');
             action('Coach me',()=>talk('coach'),'compass');
             action('Translate for my audience',()=>talk('translate'),'language');
@@ -328,6 +373,10 @@
             }
             action('Decision journal',b=>window.AmrGuide.open(b,'decisions'),'book-open');
             action('Review my progress',()=>talk('progress'),'chart-line');
+            action('Review today',()=>{
+                act('review-day',window.AmrAwareness?.review?.('review-day')||'No tools saved today. Choose a task to start a review.');
+                window.AmrCoach.open(document.activeElement,'results');
+            },'calendar-day');
             action('Plan my next step',b=>window.AmrCoach.open(b,'path'),'route');
             play('Sign my copy','signed-copy','pen-nib');
             play('Practise in the mirror','mirror-talk','comments');
@@ -367,7 +416,16 @@
             action(unlocked?'Open the secret vault':'Visit the library',()=>pick(unlocked?'vault':'books',true),unlocked?'key':'book');
             action('Take a souvenir selfie',()=>{
                 act('trophy-selfie');pick('shelf');
-                pane.querySelector('.office-action:nth-of-type(2)')?.focus({preventScroll:true});
+                const memory=make('div',pane,'office-souvenir');
+                const picture=make('span',memory,'office-picture');
+                picture.setAttribute('aria-hidden','true');
+                window.AmrArt.paint(picture,'trophy-selfie');
+                const copy=make('div',memory);
+                make('strong',copy,'',banker().rank);
+                make('p',copy,'',done()+' chapters · '+known.size+' discoveries');
+                make('small',copy,'',new Date().toLocaleDateString(undefined,{dateStyle:'long'}));
+                memory.tabIndex=-1;pane.prepend(memory);memory.focus({preventScroll:true});
+                pane.scrollTop=0;
             },'camera');
             const lucky=Object.keys(finds).filter(n=>!known.has(n)&&!hints[n]&&!(fasting()&&['tea','cool-lemonade'].includes(n)));
             if (lucky.length) action('Find a new moment',()=>{
@@ -382,7 +440,7 @@
             }
             if (known.size) action('Reset collection…',b=>{
                 b.disabled=true;
-                const confirm=action('Erase collected moments on this device',reset,'trash');
+                const confirm=action(canOpen()?'Erase moments except graduation':'Erase collected moments on this device',reset,'trash');
                 const cancel=action('Cancel',()=>{confirm.remove();cancel.remove();b.disabled=false;b.focus();},'xmark');
                 cancel.focus();
             },'rotate-left');
@@ -417,6 +475,8 @@
         make('i',display,'office-fern fa-solid fa-seedling');make('i',display,'office-light fa-solid fa-lightbulb');
         make('i',display,'office-banner fa-solid fa-award');
         challenge=make('span',display,'office-total');
+        furnishing=button(room,'Open furniture',()=>{},'office-piece office-furnishing');
+        furnishing.hidden=true;
         const hands=make('div',room,'office-hands');
         make('i',hands);make('i',hands);
         const figure=button(room,'Chat with Amr',()=>talk(),'office-figure');
@@ -445,6 +505,8 @@
         dialog.addEventListener('close',()=>{
             clearTimeout(dwell);clearTimeout(rest);clearInterval(interval);
             window.AmrArt.cancel(actor);playing=false;
+            const picture=pane.querySelector('.office-picture');
+            if(picture)window.AmrArt.cancel(picture);
             if(document.activeElement===document.body && invoker?.isConnected) invoker.focus({preventScroll:true});
         });
         dialog.addEventListener('keydown',e=>{if(e.key==='Escape')e.stopPropagation();});
@@ -464,7 +526,7 @@
         if (!dialog) build();
         if (dialog.open) return;
         invoker=trigger;
-        dialog.showModal();update();pick(destination);
+        reconcileGraduation();dialog.showModal();update();pick(destination);
         interval=setInterval(update,10000);
         if(destination) return;
         const due=window.AmrCoach?.reviewDue?.();
@@ -475,6 +537,9 @@
     window.addEventListener('amr-coach-change',()=>{
         if(dialog?.open) {decorate();if (current==='desk') pick('desk');}
     });
-    window.addEventListener('amr-bank-change',()=>{if(dialog?.open && current==='meeting') pick('meeting');});
+    window.addEventListener('amr-bank-change',()=>{
+        if(!dialog?.open)return;
+        if(current==='meeting'||current==='wardrobe')pick(current);else decorate();
+    });
     document.querySelector('[data-amr-office]')?.addEventListener('click',e=>open(e.currentTarget));
 })();

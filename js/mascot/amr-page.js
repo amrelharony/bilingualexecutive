@@ -35,23 +35,32 @@
     let returnTimer, visitMotion;
     // A user-set position is authoritative. For automatic placement, approach
     // a card only if the full horizontal route is clear, including printed text.
-    function visit(target, sit=false) {
+    function visit(target, sit=false,progress=null) {
         if (userPosition || !animated() || busy() || !eligible() || companion.dataset.compact || !target?.isConnected) return false;
         const r=target.getBoundingClientRect(), b=frameBounds(), here=figure.getBoundingClientRect();
         if (!r.width || !r.height || here.width<1 || r.bottom<b.yMin || r.top>b.yMax+here.height) return false;
         const w=here.width, h=here.height;
-        const x=here.left+w/2<r.left+r.width/2 ? (sit?r.left+5:r.left-w-10) : (sit?r.right-w-5:r.right+10);
-        const y=sit ? r.top-h*.65 : clamp(r.top+(r.height-h)/2,b.yMin,b.yMax);
+        // Place the ladder over the current value on the actual control.
+        const climb=Number.isFinite(progress);
+        const fraction=climb && getComputedStyle(target).direction==='rtl'?1-progress:progress;
+        const x=climb?clamp(r.left+fraction*r.width-w/2,b.xMin,b.xMax):
+            here.left+w/2<r.left+r.width/2 ? (sit?r.left+5:r.left-w-10) : (sit?r.right-w-5:r.right+10);
+        const y=climb?r.top-h*.975:sit ? r.top-h*.65 : clamp(r.top+(r.height-h)/2,b.yMin,b.yMax);
         if (x<b.xMin || x>b.xMax || y<b.yMin || y>b.yMax || Math.hypot(x-here.left,y-here.top)>430) return false;
         const path={left:Math.min(x,here.left)-2,right:Math.max(x+w,here.right)+2,top:Math.min(y,here.top)-2,bottom:Math.max(y+h,here.bottom)+2};
         if (controlRects(b,w,h).concat(printedLines(b,innerWidth,h)).some(o=>overlap(o,path))) return false;
-        const played=window.AmrLife.offer(sit?'edge-seat':x<here.left?'walk-left':'walk-right',{priority:2,duration:sit?2850:390});
+        const distance=Math.hypot(x-here.left,y-here.top);
+        const fast=window.AmrStudio && distance>172;
+        const stride=(fast?'run-':'walk-')+(x<here.left?'left':'right');
+        const duration=climb?1020:Math.round(clamp(distance*(fast?2.4:4.1),380,900));
+        const played=window.AmrLife.offer(sit?'edge-seat':climb?'climb-progress':stride,
+            {priority:2,duration:sit?2850:climb?2400:duration+10,caption:climb?Math.round(progress*100)+'% complete.':''});
         if (!played) return false;
         place(x,y,b);
-        visitMotion=companion.animate?.([{translate:(here.left-x)+'px '+(here.top-y)+'px'},{translate:'0px 0px'}],{duration:380,easing:'ease-out'});
+        visitMotion=companion.animate?.([{translate:(here.left-x)+'px '+(here.top-y)+'px'},{translate:'0px 0px'}],{duration,easing:'ease-out'});
         clearTimeout(returnTimer);
         returnTimer=setTimeout(schedulePosition,2850);
-        return true;
+        return duration;
     }
     // An active slider may substitute for the writing motion, never a
     // result, a held gesture, a modal, or a throw.
@@ -246,9 +255,33 @@
             position();
         });
     }
+    let exit;
     function refresh() {
-        companion.hidden = !enabled || !inWorkspace || document.hidden
-            || document.body.classList.contains('zen-mode') || !!document.querySelector('dialog[open]');
+        const dialog=document.querySelector('dialog[open]');
+        const unavailable=!enabled || !inWorkspace || document.hidden || document.body.classList.contains('zen-mode');
+        // The modal keeps focus. If there is a free side margin, take one
+        // step behind its backdrop before pausing the actor entirely.
+        const aside=dialog && !unavailable && !companion.hidden && animated() && !drag && !glide &&
+            !dialog.id.startsWith('amr-') && !companion.dataset.compact && companion.animate;
+        if(aside && exit) return;
+        exit?.cancel();exit=null;
+        companion.inert=!!dialog;
+        if(aside){
+            const r=figure.getBoundingClientRect(),d=dialog.getBoundingClientRect();
+            const left=r.left+r.width/2<innerWidth/2;
+            const gap=left?d.left:innerWidth-d.right;
+            if(gap>=r.width+15){
+                visitMotion?.cancel();
+                note.hidden=true;
+                gesturePose(left?'walk-left':'walk-right',340);
+                const offset=left?-r.right:innerWidth-r.left;
+                exit=companion.animate([{translate:'0px 0px'},{translate:offset+'px 0px',opacity:0}],
+                    {duration:320,easing:'ease-out'});
+                exit.onfinish=()=>{exit=null;companion.hidden=true;refresh();};
+                return;
+            }
+        }
+        companion.hidden = unavailable || !!dialog;
         settingsToggle.setAttribute('aria-pressed', String(enabled));
         settingsToggle.querySelector('.sidebar-label').textContent = enabled ? 'Amr on page' : 'Show Amr on page';
         if (companion.hidden) {
@@ -353,8 +386,10 @@
         stopGlide(true);
         ignoreClick = false;
         const box = companion.getBoundingClientRect();
-        const pat = e.clientY < box.top + box.height * .31;
-        const poke = window.AmrStudio && animated() && e.clientY>box.top+box.height*.79;
+        const px=(e.clientX-box.left)/box.width,py=(e.clientY-box.top)/box.height;
+        const pat=py<.315 && Math.abs(px-.5)<.33;
+        const hand=py>.3 && py<.79 && Math.abs(px-.5)>.13;
+        const poke = window.AmrStudio && animated() && !pat && !hand;
         drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: box.left, top: box.top, bounds: frameBounds(), poke,
             lastX: e.clientX, lastY: e.clientY, lastAt: e.timeStamp, vx: 0, vy: 0, moved: false, held: false, pat };
         if (!isQuiet()) {
@@ -570,15 +605,22 @@
                         : shell.querySelector('#app-content > [x-show="viewMode === \'' + CSS.escape(app.viewMode) + '\'"]');
                     if (activePanel) layoutObserver.observe(activePanel, {subtree:true, childList:true, attributes:true, attributeFilter:['hidden','style','open','class']});
                     schedulePosition();
-                    if (moving && window.AmrStudio && !userPosition && animated() && !app.activeChapterId && app.currentTab==='dashboard') {
+                    if (moving && window.AmrStudio && !userPosition && animated() && !app.activeChapterId) {
                         requestAnimationFrame(()=>{
                             if (next!==route || !eligible() || busy() || companion.dataset.compact) return;
                             const b=frameBounds(),r=figure.getBoundingClientRect();
-                            const offset=r.left>innerWidth/2?-30:30;
-                            const path={left:Math.min(r.left,r.left+offset),right:Math.max(r.right,r.right+offset),top:r.top,bottom:r.bottom};
-                            if (controlRects(b,r.width,r.height).concat(printedLines(b,innerWidth,r.height)).some(o=>overlap(o,path))) return;
-                            if (window.AmrLife?.offer(offset<0?'walk-across':'walk-left',{duration:590,priority:1}))
-                                visitMotion=companion.animate?.([{translate:offset+'px 0'},{translate:'0px 0'}],{duration:560,easing:'ease-out'});
+                            const avoid=controlRects(b,r.width,r.height).concat(printedLines(b,innerWidth,r.height));
+                            for(const length of [210,114,63,30]){
+                                const offset=r.left>innerWidth/2?-length:length;
+                                if(r.left+offset<b.xMin || r.left+offset>b.xMax) continue;
+                                const path={left:Math.min(r.left,r.left+offset),right:Math.max(r.right,r.right+offset),top:r.top,bottom:r.bottom};
+                                if (avoid.some(o=>overlap(o,path))) continue;
+                                const pose=length>160?(offset<0?'run-right':'run-left'):(offset<0?'walk-across':'walk-left');
+                                const duration=length>100?830:560;
+                                if (window.AmrLife?.offer(pose,{duration:duration+30,priority:1}))
+                                    visitMotion=companion.animate?.([{translate:offset+'px 0'},{translate:'0px 0'}],{duration,easing:'ease-out'});
+                                break;
+                            }
                         });
                     }
                 });

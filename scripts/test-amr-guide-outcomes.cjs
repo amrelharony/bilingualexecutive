@@ -70,6 +70,97 @@ test('practice levels use clear criteria, ease after two misses and store no ans
     assert.equal(summary.level,1);
     assert.equal(guide.progression(summary,missing.matches).level,0);
 });
+test('chapter-specific conflicts block advancement even when all five word cues are present',()=>{
+    const texts=[
+        'We will increase friction by adding 100 clicks if customers can finish by next week.',
+        'We will overwrite balance records if the reports differ by 1 tomorrow.',
+        'I would punish staff for reporting 2 delays next week.',
+        'We will add three queues to the release if time exceeds 12 hours.',
+        'I would remove all compliance checks if costs rise by 5 percent.',
+        'We will give sole ownership to the vendor if costs rise by 10 percent.',
+        'We should exclude costs from the ROI pilot next week.',
+        'I will hide the cost impact of this board decision.',
+        'We should approve all loan applications if a queue has 10 customers.',
+        'I would disable human review for the AI assistant after two weeks.'
+    ];
+    texts.forEach((text,i)=>{
+        const mark=guide.mark(i+1,text,2);
+        assert.ok(mark.concern,text);
+        assert.equal(mark.matches[2],false);
+        assert.equal(guide.progression(null,mark.matches).level,0);
+    });
+    assert.match(guide.mark(1,'I will reduce clicks from 2 to 8.',0).concern,/direction/);
+    assert.equal(guide.mark(1,'I would not increase friction. I would remove two clicks if the team agrees next week.',2).concern,'');
+    assert.equal(guide.mark(1,'We will test a shorter form and stop if we increase friction by 1 click.',2).concern,'');
+});
+test('recent practice highlights improvement without retaining a reply',()=>{
+    let row;
+    for (let i=0;i<12;i++) row=guide.progression(row,[true,i>=9,true,true,false]);
+    assert.equal(row.recent.length,6);
+    const advice=guide.development(row);
+    assert.match(advice.gains,/Show evidence/);
+    assert.match(advice.next,/owner/);
+    const insights=guide.decisionHabits([
+        {reason:'Compare 10 records before deciding.',due:'2025-06-01',closed:123},
+        {reason:'If it fails then reverse course.',due:'2025-05-01'}
+    ],'2025-07-01');
+    assert.match(insights.join(' '),/1 of 2 decisions due/);
+    assert.match(insights.at(-1),/overdue/);
+});
+test('numeric cross-checks can find a discrepancy even between neutral results',()=>{
+    const metric=(id,value,unit='%')=>{const r=receipt(id,'neutral');r.snapshot.metric={label:id,value,unit};return r;};
+    const check=(...entries)=>coach(entries).guidance({tool:entries[0].snapshot.tool}).link;
+    const flow=metric('flow',40);
+    assert.match(check(flow,metric('waterscrumfall',25)).test,/35 percentage points/);
+    assert.equal(check(flow,metric('waterscrumfall',60)),null);
+    assert.equal(check(flow,metric('waterscrumfall',20,' days')),null);
+    assert.match(check(metric('roi',-10),metric('dt_tracker',22)).test,/Year one is -10%/);
+    assert.match(check(metric('mysteryshop',1.5,'×'),metric('expgap',0,'')).test,/1.5×/);
+    assert.equal(check(metric('roi',-10),{...metric('dt_tracker',22),preview:true}),null);
+});
+test('paired journal and profile imports validate first and never accept raw replies or profile keys',()=>{
+    const data=new Map();
+    const window={dispatchEvent(){},safeStorage:{
+        getJSON:key=>data.get(key), remove:key=>data.delete(key),setJSON:(key,v)=>{data.set(key,v);return true;}
+    }};
+    for (const file of ['amr-coach','amr-guide'])
+        runInNewContext(source('js/mascot/'+file+'.js'),{window,Event,document:{}});
+    const c=window.AmrCoach, g=window.AmrGuide;
+    const profile={...c.exportProfile(),goal:'Check uptake',privateCode:'never',commitments:[{text:'Review results',due:'2026-12-14',done:''}]};
+    assert.equal(c.importProfile(profile),true);
+    assert.equal(c.importProfile({...profile,goal:'Wrong',perspective:'bad'}),false);
+    assert.equal(c.exportProfile().goal,'Check uptake');
+    const entry={text:'Remove a step',reason:'Fewer clicks',tool:'mysteryshop',due:'2026-12-17',created:1,taskKey:'',baseline:0};
+    const practice={1:{...guide.progression(null,[true,true,true,false,false]),tool:'mysteryshop',answer:'never'}};
+    assert.ok(g.importMemory({practice,decisions:[entry]}));
+    assert.equal(g.practiceLevel(1),1);
+    assert.equal(g.importMemory({practice,decisions:[{...entry,due:'2026-02-30'}]}),false);
+    assert.equal(g.importMemory({practice:{1:{...practice[1],hits:[999,2,3,4,5]}},decisions:[]}),false);
+    assert.equal(g.exportMemory().decisions.length,1);
+    assert.doesNotMatch(JSON.stringify([...data]),/never/);
+});
+test('journal export projects legacy storage, excludes raw answers and refuses a damaged local history',()=>{
+    const data=new Map();
+    const window={dispatchEvent(){},safeStorage:{
+        getJSON:key=>data.get(key),remove:key=>data.delete(key),setJSON:(key,value)=>{data.set(key,value);return true;}
+    }};
+    for (const file of ['amr-coach','amr-guide','amr-handoff'])
+        runInNewContext(source('js/mascot/'+file+'.js'),{window,Event,document:{},TextEncoder,TextDecoder,btoa,atob});
+    const journal=window.AmrHandoff.sections.journal;
+    const entry={tool:'mysteryshop',text:'Try one change',reason:'Reduce friction',due:'2026-12-21',created:1,
+        taskKey:'',baseline:0,privateKey:'never'};
+    data.set('amr-decisions-v1/device',[entry]);
+    data.set('amr-practice-v1',{1:{...guide.progression(null,[true,true,true,false,false]),tool:'mysteryshop',answer:'never'}});
+    const result=journal.read();
+    assert.ok(journal.describe(result));
+    assert.equal(result.decisions[0].text,entry.text);
+    const encoded=window.AmrHandoff.chunks('journal',result,'1234567890123456');
+    assert.doesNotMatch(JSON.stringify(encoded.map(window.AmrHandoff.collector())),/never|privateKey|answer/);
+    data.set('amr-decisions-v1/device',[entry,{bad:true}]);
+    assert.equal(journal.read(),null);
+    assert.equal(journal.write(result),false);
+    assert.equal(data.get('amr-decisions-v1/device').length,2);
+});
 test('live demonstrations use the isolated calculators, explain real values, and never save',async()=>{
     const {instrument}=await import('./amr-scenario-bundle.mjs');
     const files=JSON.parse(source('scripts/js-bundle.manifest.json')).map(path=>({path,code:source(path)}));
@@ -100,6 +191,11 @@ test('live demonstrations use the isolated calculators, explain real values, and
         const model=models.sample(id);
         assert.ok(model,id);
         assert.ok(!/NaN|undefined|\[object Object\]/.test(guide.explain(model).join(' ')),id);
+        if (!['mysteryshop','roi','flow','expgap'].includes(id)) {
+            const [rule,output,example]=guide.explain(model);
+            assert.ok(guide.rules[id] && rule===guide.rules[id],id);
+            assert.ok(output && example,id);
+        }
     }
     assert.match(guide.explain(roi).join('\n'),/205,000/);
     assert.equal(guide.explain(roi).length,4);

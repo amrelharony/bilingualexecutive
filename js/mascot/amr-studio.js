@@ -2,10 +2,17 @@
 (() => {
     'use strict';
     const takes = {
+        'debt-light':['burden10','00',[540,1040],1],
+        'debt-medium':['burden10','011',[320,580,945],2],
         'debt-pack':['burden10','01212',[380,350,820,360,920],4],
         'lighten-load':['burden10','213',[550,405,1150],2],
         'filing-day':['burden10','457',[520,740,1370],2],
         'inspect-roi':['curiosity10','01232',[340,350,830,690,750],2],
+        'repair-chart':['curiosity10','0122310',[420,340,390,430,430,420,840],6],
+        'business-view':['curiosity10','01230',[410,325,520,540,1000],0],
+        'technology-view':['curiosity10','44444',[180,250,310,310,1300],4],
+        'review-yesterday':['curiosity10','03123',[470,610,340,690,630],3],
+        'review-day':['curiosity10','13210',[320,470,630,380,1010],4],
         'inside-laptop':['curiosity10','456767',[520,430,640,470,360,810],3],
         'graduate-ten':['summit10','0123',[420,425,815,1650],3],
         'climb-progress':['summit10','4567',[380,340,415,1130],3],
@@ -18,7 +25,8 @@
         'make-chair':['atelier10','01123',[580,200,185,690,1530],4],
         'make-umbrella':['atelier10','4567',[490,465,610,1300],3]
     };
-    const performances=['living','welcome-in','poked','follow-field'];
+    const performances=['living','welcome-in','poked','follow-field','count-steps','squint'];
+    const runs=['run-right','run-left'];
     function install(register,frames,clips) {
         for (const sheet of new Set(Object.values(takes).map(t=>t[0]))) {
             register('studio-'+sheet,Array.from({length:8},(_,i)=>sheet+'_'+i),4,'executive/'+sheet);
@@ -35,6 +43,12 @@
                 size:'88.8889% 100%',position:'50% 50%'};
             clips.set(id,{cells:[cell],timing:[1],still:0,loop:-1});
         }
+        const cells=Array.from({length:8},(_,index)=>({
+            frame:'run-'+index,atlas:'studio-run',file:'run',index,cols:4,
+            url:new URL('assets/amr-run.webp?v=next-1',document.baseURI).href,
+            size:'400% 200%',position:(index%4*100/3)+'% '+(index<4?'0':'100')+'%'
+        }));
+        for(const id of runs) clips.set(id,{cells,timing:[83,69,70,81,83,69,70,81],still:2,loop:0,mirror:id==='run-left'});
     }
 
     // Source coordinates in a 1024 × 1536 bind pose. Angles are inherited at
@@ -52,12 +66,18 @@
     function render(s,now) {
         const {g,canvas,pose}=s;
         const t=s.still?0:(now-s.start)/1000;
+        const counting=pose==='count-steps';
+        const count= Math.min(3, Math.floor(t/.61)+1);
+        const pulse=counting&&!s.still&&t<1.83?Math.sin(t%.61*Math.PI/.61):0;
+        const study=pose==='squint' || pose==='follow-field';
+        const narrow=study ? (s.still ? .7 : Math.sin(Math.min(1,t/1.62)*Math.PI)) : 0;
         const follow=!s.still && target && target.until>now;
         const r=follow && canvas.getBoundingClientRect();
         // The page can start tracking before the first sprite is loaded.
         const eye=axis=>s.tracking?.style.getPropertyValue('--amr-eyes-'+axis);
-        const side=s.still?0:eye('x')?clamp(+eye('x')):follow?clamp((target.x-r.left-r.width/2)/Math.max(90,r.width*1.8)):Math.sin(t*1.15)*.25;
-        const up=s.still?0:eye('y')?clamp(+eye('y')):follow?clamp((target.y-r.top-r.height*.21)/Math.max(95,r.height)):Math.cos(t*2)*.12;
+        const focused=pose==='follow-field' && follow;
+        const side=s.still?0:counting?-.65+count*.15:eye('x')&&!focused?clamp(+eye('x')):follow?clamp((target.x-r.left-r.width/2)/Math.max(90,r.width*1.8)):Math.sin(t*1.15)*.25;
+        const up=s.still?0:counting ? .82 : eye('y')&&!focused?clamp(+eye('y')):follow?clamp((target.y-r.top-r.height*.21)/Math.max(95,r.height)):Math.cos(t*2)*.12;
         const startled=pose==='poked'?Math.sin(Math.min(1,t*1.9)*Math.PI):0;
         const welcome=pose==='welcome-in'?Math.sin(Math.min(t*.48,1)*Math.PI):0;
         s.x+=(side-s.x)*.29; s.y+=(up-s.y)*.29;
@@ -75,7 +95,11 @@
         }
         // All joints are specified in the original bind pose. Project them
         // onto the same belt, ankle and sole heights as the standing master.
-        const belt=930,ankle=1368;
+        const master=window.AmrProportions?.master;
+        // The bind pose has a 50-unit head. Its pivots sit just above the
+        // visible belt and cuffs. All other performances share these anchors.
+        const belt=master?(master.waist-2)*6:930,ankle=master?(master.ankle-1)*6:1368;
+        const head=(master?.temple||62)/50;
         for (const sign of [-1,1]) {
             const left=sign<0, centre=left?408:612;
             const edge=left?314:704;
@@ -94,10 +118,16 @@
         g.save();g.translate(512,belt);g.scale(1.09,1.05);g.translate(-512+shift,-799-lift);
         pivot(510,799,.008*sway+.013*s.x,()=>{
             // Backing at the collar keeps the neck continuous on a head turn.
-            cut([435,413,587,413,625,453,705,479,659,625,715,902,305,902,365,620,319,479,406,448]);
+            cut([435,413,587,413,625,453,705,479,659,625,678,711,601,711,583,902,
+                445,902,425,711,347,711,365,620,319,479,406,448]);
             for (const sign of [-1,1]) {
                 const left=sign<0, shoulder=left?350:674, elbow=left?258:766;
-                const reach=-.20+sign*s.x*.042+.21*welcome+.026*breath+.12*startled;
+                // Jacket tails lag the torso. Keep an overlap across the waist
+                // and the button placket so that no seam opens as he turns.
+                const hem=s.still?0:sign*(.013*Math.sin(2.1*t-sign*.32)+.033*startled+.017*welcome)+s.x*.012;
+                pivot(left?460:563,700,hem,()=>cut(left?
+                    [349,696,459,696,453,901,310,901]:[571,696,677,696,716,901,572,901]));
+                const reach=counting&&left?-.08+.085*pulse:-.20+sign*s.x*.042+.21*welcome+.026*breath+.12*startled;
                 pivot(shoulder,541,-sign*reach,()=>{
                     cut(left?[336,470,353,478,367,616,290,713,209,639]:[688,470,671,478,657,616,734,713,815,639]);
                     pivot(elbow,654,sign*(.095*welcome+.045*breath+.028),()=>{
@@ -111,7 +141,8 @@
                             hand([121,792,147,784,192,812,174,891,147,898,95,879,92,854,43,842,46,809]);
                             const digits=[[100,861,45,900,61,920,118,874],[115,871,62,931,87,947,135,881],
                                 [131,881,91,946,117,953,149,886],[145,884,125,944,152,949,164,887]];
-                            digits.forEach(([x,y,...rest],i)=>pivot(left?x:1024-x,y,sign*(.018*Math.sin(t*3+i)+.028*welcome),
+                            digits.forEach(([x,y,...rest],i)=>pivot(left?x:1024-x,y,sign*(.018*Math.sin(t*3+i)+.028*welcome+
+                                (left&&i===count-1 ? .052*pulse : 0)),
                                 ()=>hand([x-3,y-4,...rest,x+18,y-4])));
                         });
                         g.restore();
@@ -121,7 +152,7 @@
             g.save();g.translate(6*s.x,4*s.y);
             // A single uniform scale at the neck keeps the eyes, smile and
             // hair together through turns. The collar stays on the jacket.
-            g.translate(516,416);g.scale(1.24/1.09,1.24/1.05);g.translate(-516,-416);
+            g.translate(516,416);g.scale(head/1.09,head/1.05);g.translate(-516,-416);
             pivot(516,416,.07*s.x-.046*startled,()=>{
                 cut([312,0,699,0,699,383,594,405,576,446,452,446,431,390,312,380]);
                 const blink=(t+2.36)%4.17<.14 || t%11.5>11.35;
@@ -134,8 +165,16 @@
                     } else {
                         g.drawImage(image,x-12,y-9,24,17,x-12+5*side,y-9+2*up,24,17);
                     }
-                    const rise=Math.max(0,-5*s.y)+startled*10+welcome*4;
-                    if (rise>1) {
+                    if (narrow>.05 && !blink) {
+                        const h=7*narrow;
+                        g.save();g.beginPath();g.ellipse(x,y,40,17,-.05,0,Math.PI*2);g.clip();
+                        g.drawImage(image,x-41,y-18,82,10,x-41,y-18,82,10+h);
+                        g.drawImage(image,x-41,y-8,82,17,x-41,y-8+h,82,17-h*1.5);
+                        g.drawImage(image,x-41,y+9,82,10,x-41,y+9-h*.5,82,10+h*.5);
+                        g.restore();
+                    }
+                    const rise=Math.max(0,-5*s.y)+startled*10+welcome*4-narrow*(x<500?5:-4);
+                    if (Math.abs(rise)>1) {
                         // Fill the old brow with the surrounding skin as it lifts.
                         const d=Math.min(8,rise);
                         g.save();g.beginPath();g.ellipse(x,y-38,51,31,0,0,Math.PI*2);g.clip();
@@ -148,6 +187,14 @@
             });g.restore();
         });
         g.restore();
+        if(counting){
+            g.lineWidth=6;g.strokeStyle='#fff5cd';g.textAlign='center';g.textBaseline='middle';g.font='bold 70px system-ui';
+            for(let n=1;n<=(s.still?3:count);n++){
+                const x=76,y=290+(n-1)*128-(n===count?10*pulse:0);
+                g.fillStyle='#114b3e';g.beginPath();g.arc(x,y,55,0,Math.PI*2);g.fill();g.stroke();
+                g.fillStyle='#fff1ba';g.fillText(String(n),x,y);
+            }
+        }
     }
     function tick(now) {
         clock=0;
@@ -230,5 +277,5 @@
         if (ends && near(.32,.68,.25,.75) && (near(0,.29,0,.2)||near(.71,1,0,.2))) return 'chair';
         if (near(.23,.77,0,.18)&&near(.26,.74,.7,1)&&near(0,.2,.12,.63)&&near(.8,1,.12,.63)&&!ends) return 'umbrella';
     }
-    window.AmrStudio=Object.freeze({install,draw,clear,recognize,ids:[...performances,...Object.keys(takes)]});
+    window.AmrStudio=Object.freeze({install,draw,clear,recognize,ids:[...performances,...runs,...Object.keys(takes)]});
 })();

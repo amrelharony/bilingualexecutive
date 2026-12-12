@@ -5,7 +5,41 @@
     const fields = ['conversion','delivery','team','risk','debt'];
     const names = ['Completion','Delivery','Team health','Risk','Tech debt'];
     const ranks = ['Analyst','Manager','Director','Executive','Transformation Leader','Bilingual Executive'];
-    const perks = ['desk','reports','boardroom','lab','awards','diploma'];
+    const perks = ['Study desk','Oak side table','Leather chair','Globe stand','Glass bookcase','Presentation easel'];
+    // Each promotion changes the case, the brief and a teach-back exercise.
+    // Earlier exercises stay accessible after a promotion.
+    const mandates = [
+        ['First observations','A new analyst has been asked to check the evidence before operations acts.',
+            'Trace a change in the forecast to its source.',
+            'A trainee blames the release for a rise in completions. Twice as many people applied. What do you ask first?',
+            ['How many people completed the form?','What share finished in each period?'],1,
+            'Compare rates at the same volume. More applications can raise the count even when completion falls.'],
+        ['The branch queue','Two branch managers are lending staff for a single shift. Only one team can own the exception queue.',
+            'Protect team capacity during the handover.',
+            'A manager wants to split escalations across three desks. How do you limit handoffs?',
+            ['Give one team ownership and a backup','Rotate responsibility every hour'],0,
+            'One accountable team can close the loop. Check its backlog and workload after the shift.'],
+        ['A shared platform','A partner team wants the same release window. Your platform group will inherit both support queues.',
+            'Balance delivery with future maintenance.',
+            'A second team needs the same data feed. What would you have the lead demonstrate?',
+            ['A duplicate feed delivered today','A shared contract with a recovery owner'],1,
+            'A reusable contract with a named owner limits duplicate maintenance and unclear dependencies.'],
+        ['The regional pilot','The region wants a launch date before the control review. Branches must still handle exceptions.',
+            'Define when the region should pause expansion.',
+            'A director wants to scale a fast pilot. Which condition should stop the next rollout?',
+            ['Unreviewed exceptions exceed a stated limit','The sponsor has not picked a launch slogan'],0,
+            'Make the limit observable. Agree who can halt rollout and who investigates the exceptions.'],
+        ['Two markets, one team','A second market asks for the same specialists. Nova is recruiting experienced reviewers.',
+            'Transfer decision rights without exhausting specialists.',
+            'How would you tell if mentoring a second team has worked?',
+            ['Count the workshops they attended','Watch them resolve a new exception unaided'],1,
+            'Test independent judgment in a new case. Keep a clear escalation route for unfamiliar risks.'],
+        ['The successor briefing','The board wants your successor to run the next decision and defend it to engineers and finance.',
+            'Translate a technical constraint into a business consequence.',
+            'A successor says a legacy fix is essential. What would help the board test the claim?',
+            ['Show the change in delivery and upkeep per turn','Read the architecture diagram aloud'],0,
+            'Tie debt to delivery and upkeep. Revisit the forecast after the next turn and explain any variance.']
+    ];
     const roles = ['ceo','cfo','cto','cro','chro','customer'];
     const labels = ['CEO','CFO','CTO','CRO','CHRO','Customer'];
     const topics = [
@@ -18,7 +52,8 @@
     const settings = [
         ['demand','Applicants per turn',500,2500,100,1000],
         ['adoption','Uptake of new features (%)',50,150,10,100],
-        ['pressure','Extra market pressure',0,3,1,0]
+        ['pressure','Extra market pressure',0,3,1,0],
+        ['weight','Study influence (%)',0,150,25,100]
     ];
     const defaults = Object.fromEntries(settings.map(([k,,,,,v])=>[k,v]));
     const objective = [
@@ -118,8 +153,11 @@
     const clip = n=>Math.max(0,Math.min(100,n));
     const validIndex = (n,size)=>Number.isInteger(n) && n>=0 && n<size;
     const bounded = (n,lo,hi)=>Number.isInteger(n) && n>=lo && n<=hi;
+    const initialOps=[36,30,20,58];
+    const operatingNames=['Handoffs','AI exposure','Automation','Nova completion'];
     const initial = ()=>({
         version:1,round:0,points:[54,46,56,37,58],budget:18,skills:[false,false,false,false,false],
+        operations:initialOps.slice(),mentored:ranks.map(()=>false),
         graduated:false,settings:{...defaults},plan:0,guard:0,history:[],quarterNet:0,totalNet:0,completed:0
     });
     function career(s) {
@@ -129,15 +167,115 @@
     }
     function story(s) {
         const index=s.round%6, season=Math.floor(s.round/6)%3;
-        const [title,detail]=stories[index][season];
-        return {index,title,detail,question:objective[index],choices:plans[index]};
+        const [headline,body]=stories[index][season];
+        const level=s.skills?career(s).level:s.level||1;
+        const [brief,context,responsibility]=mandates[level-1];
+        const title=level===1?headline:brief+' · '+headline;
+        return {index,level,title,detail:body+' '+context,responsibility,question:objective[index],choices:plans[index]};
     }
-    function evidenceEffect(study) {
-        const entry=study&&evidence[study.chapter];
-        if (!entry) return [0,0,0,0,0];
-        // Caution cues prioritize reducing exposure. A neutral or positive
-        // review directs effort to its own domain. Raw scores never mix.
-        return study.caution?shift(3,-2):shift(entry[1],entry[2]);
+    function mentor(s,i,answer) {
+        if(!validIndex(i,career(s).level)||!validIndex(answer,2)||mandates[i][5]!==answer)return null;
+        const mentored=s.mentored?.slice()||ranks.map(()=>false);
+        mentored[i]=true;
+        return {...s,mentored};
+    }
+    function assignment(level,d) {
+        // These secondary objectives are a separate record from the five
+        // promotion skills. Each has a different beneficiary and trade-off.
+        const cases=[
+            ['Verify the baseline','Find an extra 10 completions without raising risk.',
+                d.finances.accounts-d.baseline.accounts>=10&&d.delta[3]<=0],
+            ['Protect the shift','Reduce handoffs while holding team health steady or better.',
+                d.ops.after[0]<d.ops.opening[0]&&d.delta[2]>=0],
+            ['Fund the shared platform','Hold upkeep flat or lower and raise delivery by at least 2.',
+                d.finances.cost<=d.baseline.cost&&d.delta[1]>=2],
+            ['Set the expansion limit','Keep risk at 45 or lower without losing completions.',
+                d.after[3]<=45&&d.delta[0]>=0],
+            ['Build a second team','Gain 2 team points while keeping handoffs under 45.',
+                d.delta[2]>=2&&d.ops.after[0]<45],
+            ['Defend the business case','Beat Nova on completion while earning a nonnegative net return.',
+                d.after[0]>d.ops.after[3]&&d.finances.net>=0]
+        ];
+        const [task,target,met]=cases[level-1];
+        return {task,target,met};
+    }
+    const highIsBad=new Set(('unbundle hiddenspread piicarry claylayer legacy dumbpipe culture marginrisk '+
+        'hippo dataswamp silodensity excelfragility esgchain blameidx labaudit zombiescrum waterscrumfall '+
+        'featurefactory govgap shadowrisk cloudbillshock zombieproj resisttype ailockin superapp embedthreat repairkit cognitive').split(' '));
+    // Only the bounded effect is retained. A high score is good on a
+    // readiness scale and bad on a risk scale. Units never mix directly.
+    function signal(study) {
+        const {chapter,caution,tool,metric}=study,entry=evidence[chapter];
+        if(!entry)return null;
+        if(validIndex(study.field,5)&&bounded(study.points,-4,4))
+            return {field:study.field,points:study.points,rule:'Saved study effect'};
+        const value=metric?.value??study.value,unit=metric?.unit||'';
+        const target=entry[1],domain=entry[0];
+        if(!Number.isFinite(value))return {field:caution?3:target,points:caution?-2:entry[2],rule:'Qualitative review · '+domain};
+        const effect=(field,n,rule)=>({field,points:Math.sign(n)*Math.min(4,Math.round(Math.abs(n)))||0,rule});
+        if(tool==='mysteryshop')return effect(0,2*(1-value),'Completion gains 2 points per 1× below parity and loses 2 per 1× above it.');
+        if(tool==='expgap')return effect(0,1-value/2,'Parity adds 1 completion point. Each 2 points of experience gap remove 1.');
+        if(tool==='aivelocity')return effect(1,2*(value-1),'Delivery gains 2 points per multiple above 1×.');
+        if(tool==='roi'||tool==='dt_tracker')return effect(1,value/25,'Delivery capacity changes by 1 point per 25% return.');
+        if(tool==='vsm'||tool==='roadmap12')return effect(1,(14-value)/4,'Delivery changes by 1 point per 4 units below or above a target of 14.');
+        const max=unit==='%'?100:/^\/\d+$/.test(unit)?Number(unit.slice(1)):0;
+        if(max>0 && !['capex','phygital','shields'].includes(tool)) {
+            const adverse=highIsBad.has(tool);
+            const score=(value/max-.5)*8*(adverse?-1:1);
+            const field=tool==='legacy'?4:tool==='culture'||tool==='claylayer'?2:target;
+            return effect(field,score*(field>=3?-1:1),'Midpoint '+max/2+' on a '+max+' point scale. '+(adverse?'Lower':'Higher')+' is better. Each eighth of the scale moves the index by 1.');
+        }
+        // Unbounded amounts and non-directional counts size a review rather
+        // than implying that a larger expense or a longer list is desirable.
+        const size=Math.min(4,1+Math.floor(Math.log10(1+Math.abs(value))));
+        return effect(caution?3:target,size*(caution?-1:Math.sign(entry[2])),
+            'Review effort starts at 1 and rises at magnitudes 9, 99 and 999. A warning directs it to risk.');
+    }
+    const studyList=study=>(Array.isArray(study)?study:study?[study]:[]).filter(r=>bounded(r?.chapter,1,10)).slice(0,3);
+    function snapshot(study) {
+        const records=studyList(study).map(item=>{
+            const row={chapter:item.chapter,caution:!!item.caution};
+            if(Number.isFinite(item.metric?.value??item.value)||item.field!==undefined){
+                const {field,points}=signal(item);
+                Object.assign(row,{field,points});
+            }
+            return row;
+        });
+        return records.length>1?records:records[0]||null;
+    }
+    function evidenceEffect(study,weight=100) {
+        const raw=studyList(study).reduce((sum,item)=>{
+            const {field,points}=signal(item);
+            return add(sum,shift(field,points));
+        },shift(0,0));
+        return raw.map(n=>Math.sign(n)*Math.min(6,Math.round(Math.abs(n)*weight/100))||0);
+    }
+    // The drivers persist across quarters. Effects use their opening values
+    // so the next turn makes the delayed consequences visible.
+    function pressures(ops,completion) {
+        const [links,exposure,automation,rival]=ops,events=[];
+        if(links>=55)events.push(['Handoff queues',[0,-3,-2,0,0]]);
+        if(links<=20)events.push(['Few handoffs',[0,2,1,0,0]]);
+        if(exposure>=55)events.push(['AI exception review',[-2,-1,0,4,0]]);
+        if(automation>=45)events.push(['Automated work',[0,3,1,0,0]]);
+        if(rival-completion>=12)events.push(['Nova wins applicants',[-2,0,0,0,0]]);
+        return events;
+    }
+    function operations(s,index) {
+        const opening=s.operations||initialOps;
+        const shifts=[
+            [[-2,0,0],[4,4,3],[3,0,0]],
+            [[-8,-2,0],[9,1,0],[12,3,0]],
+            [[0,5,16],[4,28,35],[3,-4,-4]],
+            [[-17,-2,0],[16,5,0],[-2,0,0]],
+            [[-2,-14,4],[5,-8,0],[0,-3,0]],
+            [[0,1,0],[9,7,0],[-5,-5,0]]
+        ];
+        const adjustments=[[0,0,0],[0,-9,0],[-7,0,0],[0,-5,0],[-2,-6,3],[-4,0,0],[-6,-4,0]];
+        const delta=add(shifts[index][s.plan],adjustments[s.guard]);
+        delta.push((index===5?3:1)+s.settings.pressure);
+        const after=add(opening,delta).map(clip);
+        return {opening,after,now:pressures(opening,s.points[0])};
     }
     function incident(s) {
         const effects=[];
@@ -154,7 +292,8 @@
         return {accounts,income,cost,net:income-cost-spend};
     }
     function validSettings(v) {
-        return settings.every(([k,,min,max,step])=>bounded(v?.[k],min,max)&&(v[k]-min)%step===0);
+        return settings.every(([k,,min,max,step])=>k==='weight'&&v?.weight===undefined||
+            bounded(v?.[k],min,max)&&(v[k]-min)%step===0);
     }
     function voteProjection(d) {
         const [c,v,t,r,b]=d.delta;
@@ -189,12 +328,21 @@
         return votes.map(([yes,measure,pass,hold],i)=>({role:roles[i],yes,measure,reason:yes?pass:hold}));
     }
     function preview(s,study=null) {
-        const {index,choices}=story(s);
+        const {index,choices,level}=story(s);
         const selected=choices[s.plan],guard=safeguards[s.guard];
         const spend=selected[2];
         const {demand,adoption,pressure}=s.settings;
         const factors=[[selected[0],selected[3]],[guard[0],guard[3]],['Routine system wear',shift(4,2)],...incident(s)];
-        if (study && evidence[study.chapter]) factors.push(['Study review',evidenceEffect(study)]);
+        // Old historical records predate the four operating drivers.
+        const ops=s.before&&!s.operations?null:operations(s,index);
+        if(ops) factors.push(...ops.now);
+        const review=evidenceEffect(study,s.settings.weight);
+        if (studyList(study).length) factors.push(['Study review',review]);
+        if (ops) {
+            // Delivery and ownership evidence can also reduce handoffs.
+            ops.after[0]=clip(ops.after[0]-review[1]-review[2]);
+            ops.after[1]=clip(ops.after[1]+review[3]);
+        }
         if (adoption!==100 && selected[3][0]>0)
             factors.push(['Uptake adjustment',shift(0,Math.round(selected[3][0]*adoption/100)-selected[3][0])]);
         if (pressure) factors.push(['Market pressure',[-pressure,0,-pressure,pressure,0]]);
@@ -210,9 +358,11 @@
             change(2,4) && delta[1]>=0,
             change(3,-4) && delta[0]>=-1
         ];
-        const report={index,selected,guard,after,delta,factors,demand,spend,affordable:spend<=s.budget,
+        if(ops)ops.next=pressures(ops.after,after[0]);
+        const report={index,selected,guard,after,delta,factors,demand,spend,ops,review,affordable:spend<=s.budget,
             finances:operating(after,demand,spend),baseline:operating(s.points,demand),skill:achieved[index]||false};
         report.votes=voteProjection(report);
+        if(ops)report.assignment=assignment(level,report);
         return report;
     }
     function tally(report,seats={}) {
@@ -232,13 +382,14 @@
         const net=s.quarterNet+d.finances.net;
         const entry={
             round:s.round,plan:s.plan,guard:s.guard,settings:{...s.settings},budget:s.budget,
-            before:s.points.slice(),after:d.after.slice(),study:study?{chapter:study.chapter,caution:!!study.caution}:null,
+            before:s.points.slice(),after:d.after.slice(),study:snapshot(study),
+            operations:d.ops.opening.slice(),level:career(s).level,
             ballot:ballot.votes.map(v=>v.actual),live:ballot.votes.map(v=>v.live),
             skill:d.skill&&!s.skills[d.index]&&ballot.decision,net:d.finances.net,quarterNet:net,accounts:d.finances.accounts
         };
         const complete=periodEnd && allTrue(skills) && ballot.decision;
         const remainder=s.budget-d.spend;
-        return {...s,round:s.round+1,plan:0,guard:0,points:d.after.slice(),skills,
+        return {...s,round:s.round+1,plan:0,guard:0,points:d.after.slice(),skills,operations:d.ops.after,
             graduated:s.graduated||complete,history:[...s.history,entry].slice(-24),
             budget:periodEnd?18+Math.min(2,remainder):remainder,quarterNet:periodEnd?0:net,
             totalNet:s.totalNet+d.finances.net,completed:s.completed+d.finances.accounts};
@@ -246,6 +397,10 @@
     const values=(v,len,test)=>Array.isArray(v)&&v.length===len&&v.every(test);
     const points=p=>values(p,fields.length,n=>bounded(n,0,100));
     const bool=n=>typeof n==='boolean';
+    const drivers=v=>values(v,4,n=>bounded(n,0,100));
+    const validStudy=r=>bounded(r?.chapter,1,10)&&bool(r.caution)&&
+        ((r.field===undefined&&r.points===undefined)||(validIndex(r.field,5)&&bounded(r.points,-4,4)));
+    const validStudies=v=>v==null||(Array.isArray(v)?bounded(v.length,1,3)&&v.every(validStudy):validStudy(v));
     const legal=s=>bounded(s?.round,0,1e7)&&validIndex(s.plan,3)&&validIndex(s.guard,safeguards.length)
         &&bounded(s.budget,0,20)&&validSettings(s.settings);
     function restore(raw) {
@@ -253,14 +408,29 @@
             !bool(raw.graduated)||!Number.isSafeInteger(raw.completed)||raw.completed<0||
             !Number.isSafeInteger(raw.quarterNet)||!Number.isSafeInteger(raw.totalNet)||
             !Array.isArray(raw.history)||raw.history.length!==Math.min(raw.round,24)) return null;
-        if(safeguards[raw.guard][2]>career(raw).level) return null;
+        if(safeguards[raw.guard][2]>career(raw).level||
+            raw.operations!==undefined&&!drivers(raw.operations)||
+            raw.mentored!==undefined&&!values(raw.mentored,6,bool)) return null;
         if (!raw.history.every((r,i)=>legal(r)&&r.round===raw.round-raw.history.length+i&&points(r.before)&&points(r.after)
             &&values(r.ballot,6,bool)&&values(r.live,6,bool)&&bool(r.skill)&&Number.isSafeInteger(r.net)
             &&Number.isSafeInteger(r.quarterNet)&&bounded(r.accounts,0,2500)
-            &&(!r.study || (bounded(r.study.chapter,1,10)&&bool(r.study.caution))))) return null;
-        return raw;
+            &&(r.level===undefined||bounded(r.level,1,6))
+            &&(r.operations===undefined||drivers(r.operations))&&validStudies(r.study))) return null;
+        // Reconstruct a known shape on both sides of a handoff. Never
+        // forward arbitrary fields, tool labels, notes or measurements.
+        const common=s=>({round:s.round,plan:s.plan,guard:s.guard,budget:s.budget,
+            settings:Object.fromEntries(settings.map(([k])=>[k,s.settings[k]??defaults[k]])),
+            quarterNet:s.quarterNet,...(s.operations?{operations:s.operations.slice()}:{})});
+        return {...initial(),...common(raw),points:raw.points.slice(),skills:raw.skills.slice(),
+            totalNet:raw.totalNet,completed:raw.completed,graduated:raw.graduated,
+            mentored:raw.mentored?.slice()||ranks.map(()=>false),
+            history:raw.history.map(r=>({...common(r),before:r.before.slice(),after:r.after.slice(),
+                ballot:r.ballot.slice(),live:r.live.slice(),skill:r.skill,net:r.net,accounts:r.accounts,
+                study:snapshot(studyList(r.study).map(({chapter,caution,field,points})=>({chapter,caution,field,points}))),
+                ...(r.level?{level:r.level}:{})}))};
     }
     const model=Object.freeze({fields,names,ranks,perks,roles,labels,topics,settings,defaults,plans,safeguards,evidence,
+        mandates,mentor,signal,studyList,operatingNames,
         initial,career,story,incident,preview,tally,commit,restore,evidenceEffect,operating,subtract});
     if (typeof module==='object'&&module.exports) module.exports=model;
     else window.AmrBankModel=model;

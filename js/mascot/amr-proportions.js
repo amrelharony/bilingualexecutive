@@ -162,7 +162,43 @@
         sprite.prepend(node);
         return node;
     }
-    function draw(sprite,cell,image) {
+    // Paint inside the existing paper or laptop. Use the sheet's own
+    // coordinates, then project through the same joint map as his fingers.
+    function instrument(g,axes,pose,index,beat) {
+        if(pose!=='repair-chart' && pose!=='technology-view') return;
+        function map(axis,value) {
+            const i=axis.findIndex(pair=>pair[0]>=value);
+            const [a,b]=axis[i-1],[c,d]=axis[i];
+            return b+(d-b)*(value-a)/(c-a);
+        }
+        const point=([x,y])=>[map(axes[0],x),map(axes[1],y)];
+        const stroke=(list,color,width)=>{
+            g.beginPath();list.forEach(p=>g.lineTo(...point(p)));
+            g.strokeStyle=color;g.lineWidth=width;g.stroke();
+        };
+        g.save();g.lineJoin='round';g.lineCap='round';
+        if(pose==='technology-view') {
+            stroke([[257,230],[245,238],[257,246]],'#65ebc6',5);
+            if(beat>0) stroke([[278,225],[266,250]],'#fff4d9',5);
+            if(beat>1) stroke([[290,229],[302,237],[290,245]],'#65ebc6',5);
+            if(beat>2) stroke([[245,259],[264,259],[296,258]],'#edcb80',4);
+        } else if(beat<6) {
+            const [x,y]=[[207,249],[227,244],[230,235],[232,240]][index];
+            const split=[[x+4,y-30],[x-8,y-9],[x+4,y+1],[x-9,y+23],[x+1,y+32]];
+            stroke(split,'#fff5e2',15);
+            stroke(split,beat<4?'#992f21':'#146357',4);
+            if(beat>=3) {
+                for(const dy of [-12,6,22]) {
+                    if(beat===3 && dy>0) break;
+                    const join=[[x-15,y+dy+4],[x+9,y+dy-4]];
+                    stroke(join,'#69410d',9);
+                    stroke(join,'#ffca4a',5);
+                }
+            }
+        }
+        g.restore();
+    }
+    function draw(sprite,cell,image,beat=0) {
         const plan=cell.file && layout(cell.file,cell.index);
         if (!plan || !image?.naturalWidth) return clear(sprite);
         let pair=layers.get(sprite);
@@ -185,8 +221,9 @@
             const [x,l]=xs[i-1],[x1,r]=xs[i],[y,t]=ys[j-1],[y1,b]=ys[j];
             g.drawImage(image,sx+x,sy+y,x1-x,y1-y,l,t,r-l,b-t);
         }
+        if(cell.file==='executive/curiosity10') instrument(g,axes,sprite.dataset.pose,cell.index,beat);
         sprite.dataset.registration='true';
-        const follow=sprite.classList.contains('amr-page-sprite') && sprite.dataset.pose.startsWith('tool-');
+        const follow=sprite.classList.contains('amr-page-sprite') && /^(tool|lever)-/.test(sprite.dataset.pose);
         if (follow) {
             pair.look ||= canvas(sprite,'amr-registration amr-look');
             const head=pair.look.getContext('2d');

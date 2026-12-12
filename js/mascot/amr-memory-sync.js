@@ -36,7 +36,24 @@
 
     function readLink() {
         const item = storage?.getJSON(linkKey);
-        return item && codePattern.test(item.code) && epochPattern.test(item.epoch) ? item : null;
+        if (!item || !codePattern.test(item.code) || !epochPattern.test(item.epoch)) return null;
+        // Before stable journal IDs, decisions lived under the active result epoch.
+        return {code:item.code,epoch:item.epoch,journal:epochPattern.test(item.journal) ? item.journal : item.epoch};
+    }
+    // A clear rotates the server's result epoch. The local decision log belongs
+    // to the link, not to that epoch. Reuse it even if this browser was unlinked
+    // when another device cleared results. Never store a private code as a key.
+    async function journalFor(code, epoch) {
+        if (!globalThis.crypto?.subtle) return epoch;
+        try {
+            const bytes = new TextEncoder().encode('amr-local-journal-v1/' + code);
+            const digest = hex(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)));
+            const key = 'bilingual_amr_journal_ref_v1/' + digest;
+            const previous = storage.get(key);
+            if (epochPattern.test(previous)) return previous;
+            storage.set(key,epoch);
+        } catch { /* The link itself still pins the journal during a clear. */ }
+        return epoch;
     }
     function randomCode() {
         const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -195,7 +212,7 @@
         const previous = link;
         memory.clear();
         removePending(previous.epoch, pending(previous.epoch));
-        const next = {code:previous.code, epoch:nextEpoch};
+        const next = {...previous, epoch:nextEpoch};
         storage.setJSON(linkKey, next);
         scope(next);
     }
@@ -271,8 +288,9 @@
         notify('connecting');
         try {
             const response = await request(create ? 'create' : 'list', code);
+            const journal = await journalFor(code,response.epoch);
             if (generation !== started) throw new Error('This browser’s linked memory changed. Try again.');
-            const next = {code, epoch:response.epoch};
+            const next = {code,epoch:response.epoch,journal};
             // Preserve the original device-only history. A browser imports it once
             // so switching between different private codes never transfers a vault.
             if (!storage.get(importedKey)) {
@@ -414,10 +432,12 @@
         return {...state(),alreadyLinked:false};
     }
     window.AmrMemorySync = Object.freeze({state, enqueue, refresh, clear, disconnect, timestamp,
+        journalScope:() => link?.journal || 'device',
         createQrInvite, joinQrInvite, cancelQrInvite, qrActive,
         create:() => connect(randomCode(), true),
         join:value => connect(String(value || '').trim().replace(/[\s-]/g, '').toLowerCase(), false)});
     memory.useScope(link?.epoch);
+    if (link) void journalFor(link.code,link.journal);
     window.addEventListener('online', () => schedule(0));
     window.addEventListener('focus', () => schedule(0));
     window.addEventListener('pageshow', () => schedule(0));

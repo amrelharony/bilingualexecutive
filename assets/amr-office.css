@@ -47,6 +47,48 @@ body:has(#amr-office[open]) { overflow:hidden; }
     content:"";position:absolute;inset:-21px;background:repeating-linear-gradient(115deg,#eefcffa8 0px 1px,#36506a66 1px 11px);
 }
 #amr-office [data-sky="snow"] .office-window:before {background:radial-gradient(#fff 1px,transparent 2px) 0 0 / 14px 14px;}
+/* Light reaches the floor and walls while controls stay above the wash. */
+#amr-office .office-room::after {
+    content:"";position:absolute;inset:0;pointer-events:none;z-index:1;
+    background:var(--study-glow,linear-gradient(130deg,#fffac618,transparent 66%));
+}
+#amr-office .office-room[data-period=dawn]{--study-glow:linear-gradient(135deg,#ffd9a13d,transparent 42%,#3018394a)}
+#amr-office .office-room[data-period=morning]{--study-glow:linear-gradient(55deg,transparent 10%,#fff5c823 36%,transparent 56%)}
+#amr-office .office-room[data-period=afternoon]{--study-glow:linear-gradient(117deg,#ffdb7c17 20%,#fbc97927 40%,transparent 70%)}
+#amr-office .office-room[data-period=sunset]{--study-glow:linear-gradient(128deg,#fa894750 5%,#84271713 60%,#15122c55)}
+#amr-office .office-room:is([data-period=night],[data-period=evening]){
+    --study-glow:radial-gradient(ellipse at 51% 68%,#f7bd6508 5%,#09123452 65%,#080d2677);
+}
+#amr-office .office-room[data-light]::after {
+    background:radial-gradient(ellipse at 9% 56%,#ffc45a62,transparent 36%),var(--study-glow,linear-gradient(120deg,#fff5c816,transparent));
+}
+#amr-office .office-room .office-figure {z-index:2}
+#amr-office .office-piece {
+    display:block;position:relative;aspect-ratio:1;
+    background:transparent url("amr-furnishings.webp?v=next-1") var(--piece-x,0) var(--piece-y,0)/300% 200% no-repeat;
+}
+#amr-office [data-item=chair],#amr-office [data-item=easel]{--piece-x:50%}
+#amr-office [data-item=globe],#amr-office [data-item=cup]{--piece-x:100%}
+#amr-office :is([data-item=easel],[data-item=bookcase],[data-item=cup]){--piece-y:100%}
+#amr-office button.office-furnishing {
+    position:absolute;left:65%;bottom:10%;width:27%;min-height:0;overflow:hidden;
+    font-size:0;filter:drop-shadow(0 3px 3px #170b048c);
+}
+#amr-office button.office-furnishing:is([data-item=easel],[data-item=bookcase]){width:33%;left:61%}
+#amr-office .office-reward-heading {margin:1rem 0 0;font:1.3rem Georgia}
+#amr-office .office-furnishings {display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+#amr-office .office-furnishings .office-action {
+    display:flex;flex-direction:column;gap:.25rem;text-align:center;justify-content:flex-start;padding:.6rem;
+}
+#amr-office .office-furnishings .office-piece {width:min(85%,90px)}
+#amr-office .office-furnishings small {font-size:.75rem}
+#amr-office .office-souvenir {
+    display:grid;grid-template-columns:38% 1fr;align-items:center;padding:10px;gap:6px;
+    border:3px double #d9ad60;border-radius:13px;color:#fff3cc;background:linear-gradient(140deg,#184e43,#0d302c);
+}
+#amr-office .office-souvenir strong{font:1.35rem Georgia}
+#amr-office .office-souvenir p{font-size:.84rem;margin:.5rem 0}
+#amr-office .office-picture{display:block;position:relative;width:100%;aspect-ratio:3/4;background-repeat:no-repeat}
 #amr-office .office-hands {position:absolute;width:15.5%;left:42.65%;top:4.26%;aspect-ratio:1;pointer-events:none;}
 #amr-office .office-hands i {position:absolute;left:48%;bottom:50%;width:4%;height:29%;border-radius:8px;background:#342116;transform-origin:50% 100%;transform:rotate(var(--office-hour));}
 #amr-office .office-hands i+i {left:48.75%;width:2.5%;height:40%;transform:rotate(var(--office-minute))}

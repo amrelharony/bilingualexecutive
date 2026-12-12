@@ -6,7 +6,26 @@
     const groups = {};
     const talk = new WeakMap(), layers = new WeakMap();
     const furniture = new WeakMap();
-    let neutral, closedEyes;
+    let neutral, closedEyes,closedPortrait;
+    const lids=new WeakMap();
+    // Measured outer-to-inner eye centres on the open, unobstructed rest
+    // drawings, in 192 × 256 coordinates. Never cover glasses, props or
+    // eyes already closed by the artist. Moving hands keep their own faces.
+    const eyesAtRest={
+        excel:[65,54,87,50],andoncord:[79,54,102,50],esgchain:[79,54,101,50],
+        watermelonscan:[73,54,96,51],blameidx:[75,59,98,55],shadowrisk:[50,56,74,55],
+        cloudbillshock:[51,53,75,52],datagov:[57,56,80,53],assessment:[45,56,68,52],
+        readiness:[94,54,117,52],sprintcheck:[54,55,76,55],cognitive:[89,55,110,53],
+        stats:[40,50,63,49],dumbpipecost:[116,53,139,50],piicarry:[61,49,85,47],
+        legacy:[47,56,70,56],greenlight:[99,58,122,54],bioniceconomics:[90,53,113,55],
+        guardrails:[43,50,66,51],franchise:[57,52,79,49],nbc:[61,54,84,50],
+        adaptflywheel:[46,54,70,54],threephaseroadmap:[72,58,93,54],
+        zombieroom:[34,52,56,49],regsim:[45,53,68,53],risksim:[72,52,92,49],
+        hirefire:[55,54,78,54],bubblesim:[74,58,97,56],meridianday1:[87,53,109,51],
+        instantloanmvp:[96,54,118,51],bionicbank:[48,54,71,54],superbuilder:[48,52,70,52],
+        translator:[86,54,109,52],roi:[76,58,98,54],board:[56,57,79,54],
+        roleplay:[83,55,106,53]
+    };
     const calm = () => window.AmrLife?.mode === 'quiet' || matchMedia('(prefers-reduced-motion: reduce)').matches;
     const emotions = {
         curious:['064','405','605','6045'], focused:['040','460','640','0404'],
@@ -85,6 +104,7 @@
         }
     };
     function install(register,frames,clips) {
+        closedPortrait=frames.get('blink');
         for (const name of sheets)
             register('exec-'+name, Array.from({length:8},(_,i)=>name+'@'+i),4,'executive/'+name);
         const cell = (sheet,i) => frames.get(sheet+'@'+i);
@@ -195,7 +215,27 @@
             }
         }
     }
+    function clearLids(sprite) {
+        lids.get(sprite)?.remove();
+        lids.delete(sprite);
+    }
+    function blinkAtRest(sprite,pose) {
+        const anchors=eyesAtRest[pose.slice(5)];
+        if (!Array.isArray(anchors) || !closedPortrait || navigator.connection?.saveData) return;
+        const [x,y,u,v]=anchors;
+        const anchor=document.createElement('span'),mask=document.createElement('span');
+        anchor.className='amr-lid-anchor';
+        anchor.setAttribute('aria-hidden','true');
+        mask.style.backgroundImage='url("'+closedPortrait.url+'")';
+        mask.style.backgroundPosition=closedPortrait.position;
+        mask.style.transform='translate('+(((x+u)/2-99)*100/192)+'%,'+(((y+v)/2-52)*100/256)+'%) '+
+            'rotate('+Math.atan2(v-y,u-x)+'rad) scaleX('+(Math.hypot(v-y,u-x)/24)+')';
+        anchor.append(mask);
+        sprite.appendChild(anchor);
+        lids.set(sprite,anchor);
+    }
     function clear(sprite) {
+        clearLids(sprite);
         furniture.get(sprite)?.remove();
         furniture.delete(sprite);
         const state = layers.get(sprite);
@@ -215,6 +255,7 @@
     }
     function draw(sprite,cell,pose,clip,index,still) {
         if (!sprite.classList || !sprite.appendChild) return;
+        clearLids(sprite);
         // Place a physical seat or door frame behind the contact pose.
         // In the workspace the real card edge is already the seat.
         const prop=pose==='corner-peek'?'jamb':pose==='edge-seat' && !sprite.classList.contains('amr-page-sprite')?'seat':'';
@@ -227,6 +268,8 @@
         const animated = !still && cell.atlas==='exec-dialogue' && Number(cell.frame.split('@')[1])<=3;
         if (!animated) {
             if (layers.has(sprite)) clear(sprite);
+            if (!clip && !still && pose.startsWith('tool-') && sprite.classList.contains('amr-page-sprite'))
+                blinkAtRest(sprite,pose);
             return;
         }
         if (!layers.has(sprite)) {
@@ -246,6 +289,24 @@
         if (state) clearTimeout(state.timer);
         talk.delete(sprite);
     }
+    // Four visemes on the dialogue atlas. A word boundary from Web Speech
+    // always overrides the predicted timing. Between boundaries, follow the
+    // actual spelling, with longer holds for vowels and punctuation.
+    function visemes(text) {
+        const beats=[];
+        for(const sound of String(text||'').toLowerCase().slice(0,4096).match(/oo|ou|ow|ee|ea|ie|sh|ch|th|[\s]+|./gu)||[]){
+            const pause=/[.,;،؟?!…:\n]/u.test(sound);
+            const shut=pause || /^[\smbpبم]/u.test(sound);
+            const mouth=shut?0:/^(oo|ou|ow|sh|ch|[ouwقو])/.test(sound)?2:/^[eiyي]/.test(sound)?3:1;
+            const hold=pause?185:shut?42:/[aeiouايؤو]/u.test(sound)?86:43;
+            const previous=beats.at(-1);
+            if(previous && previous[0]===mouth) previous[1]=Math.min(260,previous[1]+hold);
+            else beats.push([mouth,hold]);
+        }
+        if(!beats.length) return [[1,90],[3,85],[2,100],[0,60]];
+        beats.push([0,85]);
+        return beats;
+    }
     function speak(sprite,active,word) {
         if (!sprite || !window.AmrArt) return;
         if (!active || calm()) {
@@ -256,20 +317,18 @@
         const state = talk.get(sprite) || {index:0};
         talk.set(sprite,state);
         clearTimeout(state.timer);
-        // Web Speech exposes word boundaries on some devices. Between
-        // boundaries use a short breathing cadence, never analyze audio.
-        const first = /^[ouqw]/i.test(word)?2:/^[bmp]/i.test(word)?0:/^[ei]/i.test(word)?3:1;
-        const beats = [first,0,1,3,2,0,1,0];
+        state.beats=visemes(word);
         state.index = 0;
         function pulse() {
-            if (state!==talk.get(sprite) || !sprite.isConnected || document.hidden || calm()) return stop(sprite);
+            if (state!==talk.get(sprite)) return;
+            if (!sprite.isConnected || document.hidden || calm()) return stop(sprite);
             const face = layers.get(sprite);
-            if (face) face.mouth.style.backgroundPosition = (beats[state.index]*100/3)+'% 0%';
-            state.index = (state.index+1)%beats.length;
-            state.timer = setTimeout(pulse,state.index===0?210:116);
+            const [shape,ms]=state.beats[state.index++];
+            if (face) face.mouth.style.backgroundPosition = (shape*100/3)+'% 0%';
+            if(state.index<state.beats.length) state.timer=setTimeout(pulse,ms);
         }
         if (sprite.dataset.pose!=='speaking') window.AmrArt.paint(sprite,'speaking',pulse);
         else pulse();
     }
-    window.AmrCharacter = Object.freeze({install,draw,clear,speak,groups,moods:Object.freeze(moods),directions,coaching,motion});
+    window.AmrCharacter = Object.freeze({install,draw,clear,speak,visemes,groups,moods:Object.freeze(moods),directions,coaching,motion});
 })();

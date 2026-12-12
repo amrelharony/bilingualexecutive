@@ -41,6 +41,25 @@
         changed();
         return !!durable;
     }
+    // Called only by the paired transfer after the receiver confirms the preview.
+    // Never trust keys or types from a remote profile, even on a paired device.
+    function validProfile(data) {
+        const validDate = s => validDay(s) && new Date(s).toISOString().slice(0,10)===s;
+        return !!data && audience.includes(data.perspective) && depth.includes(data.depth) &&
+            typeof data.useStudy==='boolean' && typeof data.goal==='string' && data.goal.length<=180 &&
+            Array.isArray(data.commitments) && data.commitments.length<=30 &&
+            data.commitments.every(item=>!!short(item?.text) && item.text.length<=180 && validDate(item.due) &&
+                (item.done==='' || validDate(item.done)));
+    }
+    function importProfile(data) {
+        if (!validProfile(data)) return false;
+        const updated=profile(data);
+        if (!storage?.setJSON(profileKey,updated)) return false;
+        session=null;
+        changed();
+        if (dialog?.open) render(section,true);
+        return true;
+    }
     function preferences() {
         const {depth, perspective} = read();
         return {depth, perspective};
@@ -214,9 +233,64 @@
         ['roi','goldilocks lighthouse charter','Is the pilot ready to scale?',
             'Check one dependency behind the projected benefit against the pilot’s readiness evidence.'],
         ['roi','dt_tracker','Do the horizons tell the same story?',
-            'Reconcile one-year and two-year assumptions before comparing returns.']
+            'Reconcile one-year and two-year assumptions before comparing returns.'],
+        ['flow','waterscrumfall vsm','Are approval delays included in the timeline?',
+            'Start both clocks at the same request and end at release. Check whether waiting outside a sprint is missing.'],
+        ['velvalue sprintcheck','flow govgap','Does sprint progress translate into time saved?',
+            'Check the timestamp of the last customer release alongside the sprint report.'],
+        ['excelfragility','excel excelfactory','Which spreadsheet is most expensive to operate?',
+            'Compare maintenance time and the cost of errors on that sheet over one year.'],
+        ['lineage dpcanvas','batchgauge dataswamp','Could faster data still be unreliable?',
+            'Check that the most time-sensitive field has an owner and an agreed source.'],
+        ['agenticready','ailockin','Could a vendor change interrupt the automation?',
+            'Repeat the same case using the alternate provider before increasing automation.'],
+        ['aivelocity','bioniceconomics','Do time savings cover additional costs?',
+            'Check how many engineers actually use the tools and where they spend the recovered hours.'],
+        ['bilingual-compass skillmatrix','twoinbox talent-radar','Does the role match the work?',
+            'Compare the responsibilities assigned to the person with one real decision they make.'],
+        ['goldilocks','charter bubblekit','Are limits in place for the pilot?',
+            'Check that the pilot owner can identify the first stopping condition.'],
+        ['agilecompliance','dodaudit govgap','Is a required check missing from the release process?',
+            'Choose one obligation and follow it to the evidence attached to a release.'],
+        ['stratcompass','vsfunding','Is the funding plan consistent with the work selected?',
+            'Verify which teams retain funding across periods and compare their work with the stated priorities.']
     ];
+    function numericalChecks(latest) {
+        const candidates=[];
+        const check=(left,right,units,inspect,question,test)=>{
+            const evidence=[latest.get(left),latest.get(right)];
+            if (!evidence.every((r,i)=>r?.snapshot?.kind==='result' && !r.preview && !r.snapshot.preview &&
+                r.snapshot.metric?.unit===units[i] && Number.isFinite(r.snapshot.metric.value))) return;
+            const comparison=inspect(...evidence.map(r=>r.snapshot.metric.value));
+            if (comparison) candidates.push({mixed:true,question,evidence,test:comparison+' '+test});
+        };
+        const fmt=n=>n.toLocaleString('en-US',{maximumFractionDigits:2});
+        check('roi','dt_tracker',['%','%'],(a,b)=>Math.sign(a)*Math.sign(b)<0 &&
+            'Year one is '+fmt(a)+'% and the two-year result is '+fmt(b)+'%.',
+            'When does the investment turn around?',
+            'Verify adoption timing, upfront costs and the definition of return before deciding whether the difference makes sense.');
+        check('flow','waterscrumfall',['%','%'],(a,b)=>Math.abs(100-a-b)>1 &&
+            'Flow implies '+fmt(100-a)+'% waiting, versus '+fmt(b)+'% lost to gates. The gap is '+fmt(Math.abs(100-a-b))+' percentage points.',
+            'Do both clocks include the same delays?',
+            'If these describe one process, check approval dates and other queue time. Otherwise, keep the timelines separate.');
+        check('mysteryshop','expgap',['×',''],(a,b)=>a>1 && b===0 &&
+            'The journey costs '+fmt(a)+'× the rival’s friction, while the broader assessment shows no measured gap.',
+            'Is this customer journey in the assessment?',
+            'Check that the same step, segment and benchmark appear in the touchpoint list.');
+        check('sprintcheck','flow',['%','%'],(a,b)=>a>=80 && b<25 &&
+            'Sprint success is estimated at '+fmt(a)+'%, but work occupies just '+fmt(b)+'% of elapsed time.',
+            'Is a sprint forecast masking wait time?',
+            'This coaching check flags forecasts of at least 80% with less than 25% active work. Verify the handoff dates.');
+        check('agenticready','factspentest',['/100','/100'],(a,b)=>a>=80 && b<50 &&
+            'Readiness is '+fmt(a)+'/100 alongside a control score of '+fmt(b)+'/100.',
+            'Are readiness and control checks aligned?',
+            'This prompt compares readiness at or above 80 with controls below 50. Repeat both for the same deployment.');
+        return candidates;
+    }
     function pattern(latest, focus) {
+        const specific=numericalChecks(latest).find(o=>!focus || o.evidence.some(r=>r.snapshot.tool===focus));
+        if (specific) return {...specific,text:'Mixed signals. '+specific.question,
+            caveat:'These figures flag a question and cannot establish a cause. Confirm both dates and the scope before comparing them.'};
         const find = ids => ids.split(' ').map(id => latest.get(id)).filter(r =>
             r?.snapshot.kind === 'result' && ['positive','caution'].includes(r.snapshot.tone))
             .sort((a,b) => Number(b.snapshot.tool === focus) - Number(a.snapshot.tool === focus) ||
@@ -399,9 +473,13 @@
         // requested answer always takes priority over extra coaching.
         const level = window.AmrGuide?.practiceLevel?.(track.chapter);
         if (!brief && mode === 'coach' && !focus?.preview && !review) {
-            if (level === 0) lines.push('Let’s practise one step. Name the person affected and one thing you could observe.');
-            if (level === 1) lines.push('You’ve practised the basics. What would the other team need to see before agreeing?');
-            if (level === 2) lines.push('Take the board’s perspective. Set a limit, choose an owner and give the decision a review date.');
+            const focusSkill=window.AmrGuide?.practiceFocus?.(track.chapter);
+            if (focusSkill) {
+                if (focusSkill.gains) lines.push(focusSkill.gains);
+                lines.push('From your last practice · '+focusSkill.next);
+            } else if (level === 0) lines.push('Let’s practise one step. Name the person affected and one thing you could observe.');
+            else if (level === 1) lines.push('You’ve practised the basics. What would the other team need to see before agreeing?');
+            else if (level === 2) lines.push('Take the board’s perspective. Set a limit, choose an owner and give the decision a review date.');
         }
         if (mode === 'progress') {
             lines.push(review, prefs.goal && 'Goal · ' + prefs.goal,
@@ -531,13 +609,23 @@
     }
     function exportData() {
         const prefs = read();
+        const journal = window.AmrGuide?.exportMemory();
+        if (!journal) {
+            message('Could not read all of your decisions and practice. Nothing was exported or removed.');
+            return;
+        }
+        const measure = m => m && typeof m.label==='string' && typeof m.unit==='string' && Number.isFinite(m.value)
+            ? {label:m.label,unit:m.unit,value:m.value} : null;
         const result = {
             exportedAt:new Date().toISOString(), profile:prefs, style:style(),
+            ...journal,
             study:progress(prefs), history:window.AmrMemorySync?.state().linked ? 'linked cache' : 'browser',
             results:localRecords().map(({snapshot,comparison,savedAt,previousAt,trend}) => ({
                 tool:snapshot.tool, name:label(snapshot.tool), savedAt, previousAt, caption:snapshot.caption,
-                nextStep:snapshot.nextStep, metric:snapshot.metric, measures:snapshot.measures, tone:snapshot.tone,
-                change:comparison?.summary, trend
+                nextStep:snapshot.nextStep, metric:measure(snapshot.metric), measures:snapshot.measures.map(measure), tone:snapshot.tone,
+                change:comparison?.summary,
+                trend:Array.isArray(trend) ? trend.slice(-5).filter(v=>Number.isSafeInteger(v?.savedAt) &&
+                    ['positive','neutral','caution'].includes(v.tone)).map(v=>({savedAt:v.savedAt,tone:v.tone,metric:measure(v.metric)})) : undefined
             }))
         };
         try {
@@ -590,7 +678,7 @@
                 goal.value = '';
                 erased();
             })),
-            note('Goals, commitments and preferences stay on this browser. Amr uses them in local coaching.'),
+            note('Amr keeps these settings on this browser unless you choose to transfer them to a paired device.'),
             button('My commitments →',() => render('path')));
         const settings = card(title('How Amr responds'),
             dropdown('Explanation depth',prefs.depth,{brief:'Brief',standard:'Standard',detailed:'Detailed'},v => update({depth:v})),
@@ -625,7 +713,7 @@
         renderStudy(study);
         const privacy = card(title('Your data'),studyLabel,studyBlock,
             button('Export memory as JSON',exportData),
-            note('Includes this profile, enabled study activity and the active result history available here. No private link code.'),
+            note('Includes your profile, current decisions and reasons, practice totals, enabled study activity and available results. It excludes the private link code.'),
             confirmAction('Delete profile…','Remove goals and commitments on this browser and reset Amr’s preferences? Results are managed separately.',() => {
                 const success = storage?.remove(profileKey);
                 session = null;
@@ -633,6 +721,10 @@
                 changed();
                 return success;
             }));
+        if (window.AmrBridge?.open) {
+            const transfer=button('Transfer to a paired device',()=>window.AmrBridge.open(transfer,'continuity'));
+            privacy.append(transfer,note('Only linked tool results sync automatically. Transfer sends a one-time copy of the categories you choose. Interaction style stays on this browser.'));
+        }
         body.append(controls,settings,privacy);
     }
     function visit(id) {
@@ -726,7 +818,7 @@
             body.append(section);
         } else {
             body.append(card(title('Look for a pattern'),
-                note('I need related, completed assessments with at least one warning to flag a pattern. I leave simulation choices and lookups out.'),
+                note('I compare completed assessments using their figures and warnings. I leave simulation choices and lookups out.'),
                 note('Try Experience Gap and Mystery-Shop Test on the same journey.')));
         }
         const repeated = records.filter(recurring);
@@ -875,5 +967,6 @@
     }
     const chapterFor = id => trackByTool.get(id)?.chapter;
     const calendar = () => read().commitments.filter(item=>!item.done).sort((a,b)=>a.due.localeCompare(b.due));
-    window.AmrCoach = Object.freeze({answer,preferences,setPreferences,next,open,reviewDue,guidance,chapterFor,calendar});
+    window.AmrCoach = Object.freeze({answer,preferences,setPreferences,next,open,reviewDue,guidance,chapterFor,calendar,
+        exportProfile:read,importProfile,validProfile});
 })();

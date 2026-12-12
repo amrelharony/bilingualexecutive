@@ -245,7 +245,7 @@
         if (state?.clip?.phase) sprite.dataset.phase = state.clip.phase;
         else delete sprite.dataset.phase;
         const source = images.get(cell.url)?.source;
-        window.AmrProportions?.draw(sprite,cell,source);
+        window.AmrProportions?.draw(sprite,cell,source,state?.index || 0);
         window.AmrEffects?.draw(sprite, state?.clip, state?.index, pose, stillMode());
         window.AmrCharacter?.draw(sprite, cell, pose, state?.clip, state?.index, stillMode());
         window.AmrStudio?.draw(sprite, cell, pose, stillMode(), source);

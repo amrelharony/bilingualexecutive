@@ -25,6 +25,18 @@ html[data-theme="light"] dialog.amr-guide { color-scheme: light; }
 .amr-guide, .amr-guide * { box-sizing: border-box; min-width: 0; transition: none; }
 .amr-guide [hidden] { display: none !important; }
 .amr-guide::backdrop { background: rgb(4 19 26 / .66); }
+.amr-guide .ag-workings summary {
+    cursor:pointer; padding:.8rem .25rem; min-height:44px;
+    color:var(--shell-accent); font-size:.9rem; font-weight:650;
+}
+.amr-guide .ag-workings summary:focus-visible {outline:2px solid var(--shell-accent)}
+.amr-guide .ag-input-value {
+    display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between;
+    gap:.4rem; padding:.6rem 0; border-top:1px solid var(--shell-line);
+    font-size:.88rem; font-variant-numeric:tabular-nums;
+}
+.amr-guide .ag-input-value span {flex:1 1 9em}
+.amr-guide .ag-input-value strong {max-width:100%}
 #amr-guide[open] { display: grid; grid-template-rows: auto auto minmax(0,1fr); }
 #amr-guide.ag-typing {
     top: var(--ag-top); bottom: auto; height: var(--ag-height);

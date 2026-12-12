@@ -2,8 +2,7 @@
 const assert = require('node:assert/strict');
 const M = require('../js/mascot/amr-bank-model.js');
 
-// Check arithmetic independently of presentation or network. A receipt
-// contributes only an explicit chapter/tone adjustment, never its raw amount.
+// Preserve arithmetic for users with older chapter-only receipts.
 const first = M.initial();
 const base = M.preview(first);
 assert.deepEqual(first.points, [54,46,56,37,58]);
@@ -109,4 +108,114 @@ for(const invalid of [null,{}, {...first,plan:3},{...first,guard:2},{...first,bu
     {...result,history:[{...result.history[0],study:{chapter:11,caution:false}}]}]) {
     assert.equal(M.restore(invalid),null);
 }
-console.log('Meridian Trust passed · '+probes+' forecast replays · 18 briefs · six levels · local history');
+console.log('Meridian Trust passed · '+probes+' forecast replays · 18 base briefs · six levels · local history');
+
+const test=require('node:test');
+const vm=require('node:vm');
+const fs=require('node:fs');
+const path=require('node:path');
+const measured=(chapter,tool,value,unit='')=>({chapter,tool,metric:{value,unit,label:'private'}});
+const studies=[measured(1,'mysteryshop',2,'×'),measured(2,'legacy',90,'/100'),measured(4,'flow',75,'%')];
+
+test('Measurements from separate tools combine in points, with caps and adjustable influence',()=>{
+    assert.notDeepEqual(M.preview(first,{chapter:1,value:2}).after,M.preview(first,{chapter:1,value:10000}).after);
+    assert.notDeepEqual(M.preview(first,studies[0]).after,M.preview(first,measured(1,'mysteryshop',10000,'×')).after);
+    assert.deepEqual(M.preview(first,studies).review,[-2,2,0,0,3]);
+    assert.deepEqual(M.preview(first,studies).after,[59,46,57,36,64]);
+    assert.deepEqual(M.preview({...first,settings:{...first.settings,weight:0}},studies).after,base.after);
+    assert.equal(M.evidenceEffect([measured(1,'expgap',9),measured(1,'mysteryshop',4)],150)[0],-6);
+    assert.equal(M.evidenceEffect(measured(1,'expgap',1.5))[0],0);
+    assert.equal(M.evidenceEffect(measured(3,'culture',100,'%'))[2],-4);
+    assert.equal(M.evidenceEffect(measured(3,'cultural-debt',25,'/25'))[2],4);
+    assert.equal(M.evidenceEffect(measured(3,'hippo',100,'/100'))[2],-4);
+    assert.equal(M.signal(measured(4,'aivelocity',3,'×')).points,4);
+    assert.equal(M.signal(measured(7,'roi',-50,'%')).points,-2);
+    assert.deepEqual(M.evidenceEffect(measured(1,'mysteryshop',1.25,'×')),[-1,0,0,0,0]);
+});
+
+test('Operating choices carry forward into later turns',()=>{
+    const ai=M.commit({...first,round:2,plan:1},null,{},true);
+    assert(ai.operations[1]>=55&&ai.operations[2]>=45);
+    const forecast=M.preview(ai);
+    assert(forecast.factors.some(([name])=>name==='AI exception review'));
+    assert(forecast.factors.some(([name])=>name==='Automated work'));
+    const rival=M.preview({...first,operations:[56,10,4,80]});
+    assert(rival.factors.some(([name])=>name==='Handoff queues'));
+    assert(rival.factors.some(([name])=>name==='Nova wins applicants'));
+    const reorganized=M.commit({...first,round:3},null,{},true);
+    assert(M.preview(reorganized).factors.some(([name])=>name==='Few handoffs'));
+    const evidence=M.preview(first,studies);
+    assert.equal(evidence.ops.after[0],base.ops.after[0]-2);
+});
+
+test('Every rank has a case, an assessed responsibility and a mentoring exercise',()=>{
+    const cases=new Set(),responsibilities=new Set(),duties=new Set();
+    for(let i=0;i<6;i++){
+        const s={...M.initial(),graduated:i===5,skills:first.skills.map((_,j)=>j<i)};
+        const c=M.story(s),d=M.preview(s);
+        assert.equal(c.level,i+1);
+        cases.add(c.title);responsibilities.add(c.responsibility);duties.add(d.assignment.task);
+        assert.equal(typeof d.assignment.met,'boolean');
+        const correct=M.mandates[i][5];
+        assert.equal(M.mentor(s,i,1-correct),null);
+        assert.equal(M.mentor(s,i+1,0),null);
+        const earned=M.mentor(s,i,correct);
+        assert.equal(M.restore(earned).mentored[i],true);
+        assert.equal(s.mentored[i],false);
+    }
+    assert.deepEqual([cases.size,responsibilities.size,duties.size],[6,6,6]);
+});
+
+test('History replays without copying raw metrics, and old saves migrate',()=>{
+    let s=M.initial();
+    for(let i=0;i<40;i++) {
+        const selected={...s,settings:{...s.settings,weight:25*(i%7)},plan:s.budget<4?2:i%3};
+        const next=M.commit(selected,studies,{},true);
+        assert(next);
+        s=M.restore(JSON.parse(JSON.stringify(next)));
+        const r=s.history.at(-1);
+        const replay=M.preview({...r,points:r.before},r.study);
+        assert.deepEqual(replay.after,s.points);
+        assert.deepEqual(replay.ops.after,s.operations);
+        assert.equal(replay.finances.net,r.net);
+    }
+    const text=JSON.stringify(s);
+    assert(!/private|mysteryshop|legacy|metric/.test(text));
+    assert(text.length<30000);
+    const old=JSON.parse(JSON.stringify(result));
+    delete old.operations;delete old.mentored;delete old.settings.weight;
+    const previous=old.history[0];
+    delete previous.operations;delete previous.level;delete previous.settings.weight;
+    assert.equal(M.restore(old).settings.weight,100);
+    assert.deepEqual(M.preview({...previous,points:previous.before},previous.study).after,previous.after);
+    assert.equal(M.restore({...s,operations:[10,20,30,101]}),null);
+    assert.equal(M.restore({...s,mentored:[true]}),null);
+    assert.equal(M.restore({...s,history:s.history.map(r=>({...r,study:[{chapter:2,caution:false,field:3,points:99}]}))}),null);
+});
+
+test('Approved seats are exclusive and handoff sanitizes incoming data',()=>{
+    const map=new Map();
+    const window={AmrBankModel:M,safeStorage:{get:k=>map.get(k),set:(k,v)=>{map.set(k,v);return true;}},
+        dispatchEvent(){},addEventListener(){}};
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../js/mascot/amr-bank.js'),'utf8'),{
+        window,document:{addEventListener(){}},CustomEvent:class {}
+    });
+    const api=window.AmrBank;
+    for(const role of M.roles){
+        assert(api.reserve(role));
+        assert(!api.reserve(role));
+        assert.equal(api.brief(role).open,false);
+        assert.equal(api.present('open',role),'Vote from your own seat');
+        assert.equal(api.present('vote-'+role+'-yes'),'Open the board or review first');
+        assert.equal(api.present('vote-'+role+'-yes',role==='ceo'?'cfo':'ceo'),'Vote from your own seat');
+        assert(api.release(role));
+        assert.equal(api.brief(role),null);
+    }
+    assert.equal(api.reserve('invalid'),false);
+    assert.equal(api.transferSummary({}),null);
+    assert.equal(api.importBackup({...bank,budget:1000}),false);
+    assert.equal(api.importBackup({...bank,secret:'private',settings:{...bank.settings,secret:'private'}}),true);
+    assert.equal(api.transferSummary(api.backup()).closedTurns,bank.round);
+    assert(!JSON.stringify(api.backup()).includes('private'));
+    assert.equal(api.state().rank,'Bilingual Executive');
+});

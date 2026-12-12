@@ -12,16 +12,16 @@
     const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',month:'2-digit',day:'2-digit',year:'numeric'}).format(new Date());
     const routines={
         dawn:['stretch','straighten','fix-hair','clock-in'],
-        morning:[window.AmrStudio?'arrive-work':'clock-in','coffee-break','retrieve-folder','check-math','report-ready'],
+        morning:[window.AmrStudio?'arrive-work':'clock-in','coffee-break','retrieve-folder','review-yesterday','check-math','report-ready'],
         midday:['incoming-call','lunch-break','polish','listen-close'],
         afternoon:['tea','read-chart','remote-present','present','report-ready'],
         sunset:['pack-report','pack-up','head-home','mirror-talk'],
-        evening:['pack-up','mirror','little-book','save-place','chess-match'],
+        evening:['pack-up','mirror','little-book','save-place','review-day','chess-match'],
         night:['little-book','save-place','spreadsheet-nap','sleepy']
     };
     const extras=['incoming-call','paper-storm','chess-match','miniature-bank','technical-debt','shred-process',
         'signed-copy','trophy-selfie','spreadsheet-nap','mirror-talk','polish','drop-pen','mirror','selfie',
-        'little-book','present','fix-hair','late','side-rest','report-ready','catch-papers','check-math'];
+        'little-book','present','fix-hair','late','side-rest','report-ready','catch-papers','check-math','repair-chart','count-steps','squint'];
     const read=()=>storage?.getJSON(key)||{};
     const initial=read();
     const fresh=initial.at<=Date.now() && Date.now()-initial.at<45*60000;
@@ -52,11 +52,37 @@
         const fresh=list.filter(id=>!recent.includes(id));
         return fresh[Math.floor(Math.random()*fresh.length)];
     };
-    function surprise(recent=[]) {
+    function familiarity() {
         const bank=window.AmrBank?.state?.();
-        const familiar=window.AmrOffice?.collectionSize>=6 || bank?.level>=2;
-        const repertoire=familiar && life.mode==='playful' ? extras.concat(['inside-laptop','filing-day','make-chair','remote-present']) : extras;
+        const seen=window.AmrOffice?.collectionSize||0;
+        return Math.min(3,Math.max(Math.floor(seen/6), (bank?.level||1)-1));
+    }
+    function surprise(recent=[]) {
+        const rewards=['inside-laptop','remote-present','filing-day','make-chair','run-right','run-left'];
+        const repertoire=life.mode==='playful' ? extras.concat(rewards.slice(0,2*familiarity())) : extras;
         return choose(repertoire,recent);
+    }
+    function review(pose) {
+        if(pose==='arrive-work'){
+            const tasks=window.AmrCoach?.calendar?.() || [];
+            const due=tasks.filter(item=>item.due<=today()).length;
+            return due ? due+' '+(due===1?'commitment':'commitments')+' due. Check the office calendar.' : '';
+        }
+        if(life.mode==='playful' && extras.includes(pose)){
+            const level=familiarity();
+            if(level>=3 && pose==='chess-match') return 'Both sides want a meeting. I’ve asked for a move instead.';
+            if(level>=2 && pose==='repair-chart') return 'The chart broke. The numbers are fine.';
+            if(level>=1 && pose==='drop-pen') return 'Found the missing pen. Still looking for its cap.';
+        }
+        if (pose!=='review-day' && pose!=='review-yesterday') return '';
+        const yesterday=pose==='review-yesterday';
+        const fmt=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',day:'2-digit',month:'2-digit',year:'numeric'});
+        const day=fmt.format(Date.now()-(yesterday?86400000:0));
+        const saved=(window.AmrResultMemory?.all?.() || []).filter(r=>r.savedAt && fmt.format(r.savedAt)===day);
+        if (!saved.length) return '';
+        const cautions=saved.filter(row=>row.snapshot?.tone==='caution').length;
+        return (yesterday?'Yesterday':'Today')+' · '+saved.length+' saved '+(saved.length===1?'task':'tasks')+
+            (cautions?' · '+cautions+' to review':'. Tap me to revisit one.');
     }
     function next(options,explore,recent) {
         if (explore) return mood!=='relaxed' && Math.random()<.55 ? phrase() : surprise(recent);
@@ -68,6 +94,7 @@
         const special=options.filter(id=>!recent.includes(id) && /^(encore-holiday|iftar-|offer-dates|gift-envelope|summer-jacket|cool-lemonade|make-umbrella|dry-umbrella|catch-|warm-hands)/.test(id));
         if (special.length) return special[0];
         const list=routines[now] || [];
+        while(list[routine]?.startsWith('review-') && !review(list[routine])) routine++;
         if (routine<list.length && !options.includes('iftar-clock')) return list[routine];
         return options.find(p=>!recent.includes(p)) || choose(options,recent);
     }
@@ -79,7 +106,7 @@
         if (extras.includes(pose)) feel('playful');
         window.AmrOffice?.discover(pose);
     }
-    window.AmrAwareness=Object.freeze({get mood(){return mood;},next,phrase,played,surprise,feel});
+    window.AmrAwareness=Object.freeze({get mood(){return mood;},next,phrase,played,surprise,feel,review,chartSummary,progressValue,familiarity});
     const reactions={invalid:'encouraging',start:'curious',work:'focused',edit:'focused',calculating:'focused',
         improved:'impressed',same:'reflective',changed:'reflective',worse:'concerned'};
     const visited=new Set();
@@ -91,8 +118,23 @@
         const n=record.snapshot.metric?.value;
         if (receipt.tool==='roi' && n>=500) return ['inspect-roi',life.mode==='playful' && window.AmrOffice?.collectionSize>=6 ?
             'I brought a magnifier. Shall we check the upfront cost?' : 'Worth checking the year-one benefits and upfront costs.'];
-        if (receipt.tool==='legacy' && receipt.phase==='improved') return ['lighten-load','A lighter load. Which change helped most?'];
-        if (receipt.tool==='legacy' && (n>=70 || receipt.tone==='caution')) return ['debt-pack','Which dependency could you retire first?'];
+        // Use one latest receipt per task. Combine warning counts, never
+        // add raw scores from the different scales in these assessments.
+        const debtTools=['legacy','excelfragility','datagov','datacontract','dataswamp','batchgauge'];
+        if (!debtTools.includes(receipt.tool)) return;
+        const legacy=receipt.tool==='legacy';
+        if (!legacy && receipt.tone!=='caution' && receipt.phase!=='improved') return;
+        const others=(window.AmrResultMemory?.all?.() || []).filter(({snapshot:s})=>
+            debtTools.includes(s?.tool) && !(s.tool===receipt.tool && s.taskKey===receipt.taskKey) &&
+            (s.tone==='caution'||s.tool==='legacy' && s.metric?.value>=70)).length;
+        const weight=legacy && n>=70 ? 3 : receipt.tone==='caution' || legacy && n>=40 ? 2 : 1;
+        if (receipt.phase==='improved' && weight<3 && !others)
+            return ['lighten-load','A lighter load. Which change helped most?'];
+        const pack=['','debt-light','debt-medium','debt-pack'][Math.min(3,weight+others)];
+        const note=others ? others+' other saved '+(others===1?'task needs':'tasks need')+' review. Which dependency comes first?' :
+            life.mode==='playful' && familiarity()>=2 && weight===1 ? 'Light enough for hand luggage. What kept it small?' :
+            weight===1?'A manageable load. What keeps it small?':'Which dependency could you retire first?';
+        return [pack,note];
     }
     window.addEventListener('amr-pose-change',({detail:{pose,activity}})=>{
         if (previous==='tool-result' && outcome && !pose.startsWith('tool-')) outcome=null;
@@ -174,6 +216,37 @@
     const progress='progress,[role=progressbar]';
     const chart='canvas,[role=img][aria-label],.chart-container,svg[data-chart],'+progress;
     const blocks='.directory-card,.study-entry,.tool-card,.book-outline';
+    function progressValue(el) {
+        if(el.matches('progress')) return el.position>=0 ? Math.min(el.position,1) : null;
+        if (!el.hasAttribute('aria-valuenow')) return null;
+        const min=Number(el.getAttribute('aria-valuemin')??0),max=Number(el.getAttribute('aria-valuemax')??100);
+        const value=Number(el.getAttribute('aria-valuenow'));
+        return Number.isFinite(value) && max>min ? Math.max(0,Math.min(1,(value-min)/(max-min))) : null;
+    }
+    function chartSummary(chart) {
+        const data=chart?.data;
+        if (!data?.datasets) return '';
+        const short=(v,fallback)=>String(v??fallback).replace(/\s+/g,' ').trim().slice(0,24);
+        const fmt=n=>Number(n.toPrecision(4)).toLocaleString('en',{maximumSignificantDigits:4});
+        for(const [i,set] of data.datasets.entries()){
+            if(chart.isDatasetVisible?.(i)===false || !Array.isArray(set.data)) continue;
+            const type=set.type || chart.config?.type;
+            const items=set.data.map((d,j)=>({value:typeof d==='object'?d?.y:d,
+                label:short(data.labels?.[j]??d?.x,'Item '+(j+1)),j})).filter(e=>Number.isFinite(e.value)&&chart.getDataVisibility?.(e.j)!==false);
+            if(items.length<2) continue;
+            const label=short(set.label,'Series');
+            if(type==='line'){
+                const a=items[0],b=items.at(-1);
+                const verb=a.value===b.value?'ends level':a.value<b.value?'rises':'falls';
+                return label+' '+verb+' · '+a.label+' '+fmt(a.value)+' → '+b.label+' '+fmt(b.value);
+            }
+            if(!['bar','radar','pie','doughnut','polarArea'].includes(type)) continue;
+            const high=items.reduce((a,b)=>a.value>b.value?a:b),low=items.reduce((a,b)=>a.value<b.value?a:b);
+            if (high.value===low.value) return label+' · all '+items.length+' at '+fmt(high.value);
+            return 'Highest · '+high.label+' '+fmt(high.value)+' · Lowest · '+low.label+' '+fmt(low.value);
+        }
+        return '';
+    }
     function inspect(e) {
         if (!allowed() || Date.now()-lastPoint<7600 || stage.busy()) return;
         const target=e.target.closest?.(chart+', '+blocks);
@@ -183,18 +256,31 @@
         clearTimeout(chartTimer);
         chartTimer=setTimeout(()=>{
             if (!allowed() || !target.isConnected || !(target.matches(':hover') || target.matches(':focus-within') || e.pointerType==='touch')) return;
-            const moved=stage.visit(target,!graph);
-            if (target.matches(progress)) {
-                setTimeout(()=>{if (allowed() && target.getClientRects().length) life.offer('climb-progress',{duration:2440,priority:2});},moved?410:0);
-            } else if (graph) {
+            const bar=target.matches(progress);
+            const value=bar?progressValue(target):null;
+            const moved=stage.visit(target,!graph,value);
+            if (bar && moved) {
+                lastPoint=Date.now();
+                return;
+            }
+            if (graph) {
                 setTimeout(()=>{
-                    if (target.getClientRects().length && allowed()) life.offer(moved?'side-rest':direction(target),{duration:1700,priority:2});
-                },moved?410:0);
+                    if (!target.getClientRects().length || !allowed()) return;
+                    const canvas=target.matches('canvas')?target:target.querySelector('canvas');
+                    const caption=value!==null?Math.round(value*100)+'% complete.':
+                        canvas?chartSummary(window.Chart?.getChart?.(canvas)):'';
+                    const pose=bar?(value===0?'count-steps':'climb-progress'):moved?'side-rest':direction(target);
+                    life.offer(pose,{caption,duration:caption?4200:2440,priority:2});
+                },moved?Number(moved)+50:0);
             } else if (!moved && !target.matches('.directory-card')) life.offer('side-rest',{priority:1,duration:1750});
             lastPoint=Date.now();
         },e.pointerType==='touch'?155:graph?580:1350);
     }
     for(const type of ['pointerover','focusin']) document.addEventListener(type,inspect,{passive:true});
+    document.addEventListener('click',e=>{
+        if (e.target.closest?.('.book-chart-status button') && allowed())
+            life.offer('repair-chart',{duration:3350,priority:2,caption:'Let’s try loading that chart again.'});
+    },true);
     document.addEventListener('scroll',()=>clearTimeout(chartTimer),{passive:true,capture:true});
     // Detect a deliberate winding around Amr or three crossings near his
     // shoulders, without binding touch-action or cancelling a browser gesture.

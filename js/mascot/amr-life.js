@@ -93,7 +93,8 @@
             const explore = !options.length || Math.random() < (mode === 'playful' ? .56 : .2);
             const next = window.AmrAwareness?.next(options,explore,recent) ||
                 (explore ? choose(easterEggs) : options.find(p => !recent.includes(p)) || choose(options));
-            if (next && offer(next,{duration:next === 'sleepy' ? 3550 : 3050})) lastIdle = now;
+            const caption=window.AmrAwareness?.review?.(next) || '';
+            if (next && offer(next,{caption,duration:caption?4400:next === 'sleepy' ? 3550 : 3050})) lastIdle = now;
         }
         idleTimer = setTimeout(idle,delay);
     }

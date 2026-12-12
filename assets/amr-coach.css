@@ -94,3 +94,28 @@ html[data-theme="light"] #amr-coach button.coach-danger { color: #903a2c; }
     height: var(--coach-height); border-radius: 0; padding-bottom: 0;
 }
 #amr-coach.coach-typing > header, #amr-coach.coach-typing .coach-tabs { padding-block: .15rem; }
+
+/* The two sides respond in turn, with both texts available to screen readers
+   and to anyone skimming a long answer. Keep each line wide on phones. */
+#amr-chat .amr-chat-mark:has(.amr-chat-avatar) {
+    grid-template: minmax(0,1fr) / minmax(0,1fr);
+}
+#amr-chat .amr-chat-avatar > .amr-sprite {position:relative;min-width:0;min-height:0}
+#amr-chat .amr-chat-avatar > .amr-sprite > canvas.amr-registration {position:absolute;inset:0}
+#amr-chat .amr-local-answer > .amr-viewpoint:has(.amr-view-actor) {
+    grid-column:1/-1; display:flow-root; min-width:0; overflow-wrap:anywhere;
+}
+#amr-chat .amr-view-actor {
+    float:left; width:clamp(42px,14vw,62px); aspect-ratio:3/4; position:relative;
+    margin:0 .75rem .25rem 0; background-repeat:no-repeat; pointer-events:none;
+}
+#amr-chat [data-viewpoint=Technology] .amr-view-actor {float:right;margin:0 0 .25rem .75rem}
+#amr-chat .amr-replay-views {
+    grid-column:1/-1; min-height:44px; padding:.5rem .75rem; font:600 .85rem/1.25 system-ui,sans-serif;
+    background:var(--shell-selected); color:var(--shell-accent); border:1px solid var(--shell-line);
+    text-align:center; white-space:normal; border-radius:.75rem;
+}
+@media (prefers-reduced-motion:no-preference) {
+    #amr-chat .amr-viewpoint[data-turn=active] {border-color:var(--shell-accent)}
+    #amr-chat .amr-viewpoint[data-turn=active] strong {text-decoration:underline;text-underline-offset:4px}
+}

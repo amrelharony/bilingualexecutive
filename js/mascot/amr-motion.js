@@ -264,6 +264,21 @@
         touchTimeout = setTimeout(clearLook, event.pointerType === 'touch' ? 800 : 3300);
         schedule({ x: event.clientX, y: event.clientY, pressed: event.type === 'pointerdown', speed, control: !!control });
     }
+    // The thumb can move while the pointer stays put, especially when an
+    // arrow key or accessibility control changes the slider.
+    function thumb(event) {
+        const el=event.target;
+        if(!following || !el.matches?.('input[type=range]') || !el.closest('#app-content')) return;
+        const r=el.getBoundingClientRect(),css=getComputedStyle(el);
+        const min=Number(el.min||0),span=Number(el.max||100)-min;
+        if(!(span>0) || !Number.isFinite(el.valueAsNumber)) return;
+        const raw=(el.valueAsNumber-min)/span, pct=css.direction==='rtl'?1-raw:raw;
+        const vertical=css.writingMode.startsWith('vertical');
+        clearTimeout(touchTimeout);
+        touchTimeout=setTimeout(clearLook,1450);
+        schedule({x:r.left+r.width*(vertical ? .5 : pct),y:r.top+r.height*(vertical?pct:.5),speed:0,pressed:true,control:true});
+    }
+    for(const event of ['focusin','input']) document.addEventListener(event,thumb,{passive:true});
     function wheel(event) {
         if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
             scrollDirection = event.deltaY > 0 ? 'down' : 'up'; scrollAt = performance.now();

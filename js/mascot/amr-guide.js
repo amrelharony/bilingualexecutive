@@ -1,5 +1,5 @@
 /* Interactive guide. Demos point at live controls but only run the disposable
-   What If models. Teaching criteria and decision notes stay on this browser. */
+   What If models. Decision notes leave this browser only on explicit transfer. */
 (() => {
     'use strict';
     const tidy = (s,n=180) => typeof s==='string' ? s.replace(/\s+/g,' ').trim().slice(0,n) : '';
@@ -49,11 +49,57 @@
         ['Plan a review','Name an owner and when to revisit the decision.',/\b(team|owner|manager|lead|analyst|director|officer|head|staff|engineer|operations|committee|board|i|we)\b.*\b(by|after|weekly|daily|monthly|tomorrow|next|every|week|days?|month|hours?)\b|\b(after|next|every|by)\b.*\b(team|owner|manager|lead|we|i|analyst|director)\b/i]
     ];
     const levels=['First pass','Trade-offs','Leadership review'];
+    // Check a proposal against the specific case. Ignore a risk being named,
+    // a negative example or a condition, rather than penalising a safeguard.
+    const probes=[
+        [/\b(increase|raise|worsen|add|adding|double)\b.{0,30}\b(friction|clicks?|screens?|steps?|drop.?offs?|abandonment)\b/,
+            'More steps could worsen abandonment. What would the extra step protect, and how will you compare completion rates?'],
+        [/\b(ignore|hide|discard|delete|overwrite)\b.{0,28}\b(difference|records?|report|data|balance|source|mismatch|discrepancy)\b/,
+            'Removing the discrepancy hides its source. Trace the two balances to a matching account and reporting time first.'],
+        [/\b(punish|blame|fire|penalize|silence)\b.{0,24}\b(team|staff|messenger|people|reporter|employee|engineers?)\b|\bhide\b.{0,24}\b(risk|delay|issue)\b/,
+            'That could discourage reporting. How would you surface the first delay without punishing the person raising it?'],
+        [/\b(add|increase|double|extend)\b.{0,25}\b(wait(ing)?|queues?|handoffs?|delays?)\b/,
+            'More waiting may slow the release. Which time saving offsets the delay, and how would you measure end-to-end time?'],
+        [/\b(skip|bypass|remove|abolish|disable)\b.{0,15}\b(all|required|mandatory|regulatory)\b.{0,15}\b(checks?|controls?|reviews?|approvals?)\b/,
+            'Which checks must remain? Test a smaller change that preserves the required review.'],
+        [/\b(give|leave|hand|assign)\b.{0,22}\b(all|sole|full|exclusive)\b.{0,30}\b(vendor|supplier)\b/,
+            'Who could operate the product if the supplier left? Name an internal owner and a handover test.'],
+        [/\b(ignore|exclude|omit|hide|disregard)\b.{0,25}\b(costs?|investment|adoption|expenses?|losses?)\b/,
+            'Leaving out that assumption could inflate the return. How would you test the low-adoption case with costs included?'],
+        [/\b(skip|omit|avoid|hide)\b.{0,22}\b(ask|decision|risk|cost|impact|action)\b/,
+            'The board needs a decision and a reason. What should it approve, with which limit?'],
+        [/\b(approve|accept|grant)\b.{0,12}\b(all|every|any)\b.{0,12}\b(loans?|borrowers?|applications?)\b/,
+            'Approving everyone changes the decision itself. What delay could you reduce while keeping eligibility checks intact?'],
+        [/\b(remove|disable|skip|eliminate|bypass)\b.{0,28}\b(review|oversight|checks?|human|monitoring|supervision)\b|\bwithout (any )?(human|oversight|review)\b/,
+            'Who catches an incorrect response? Propose a limited task, a human reviewer and a stop condition.']
+    ];
+    function reasoning(chapter,text) {
+        const [risk,feedback]=probes[chapter-1];
+        const clauses=text.replace(/\b(?:stop|reverse|revert|roll back|pause|halt|escalate)\b[^.,;?!]{0,18}\b(?:when|if|unless)\b[^.,;?!]*/g,'')
+            .split(/[.!?;\n]|\b(?:but|instead|rather than|because|so that|when|if|unless|otherwise)\b/);
+        for (const clause of clauses) {
+            const i=clause.search(risk);
+            if (i<0 || /\b(?:not|never|avoid|prevent|stop|without|against|reject|won['’]t|don['’]t|wouldn['’]t|shouldn['’]t)\b[^,]{0,32}$/.test(clause.slice(0,i))) continue;
+            if (i && !/\b(?:we|i|should|would|will|propose|recommend|try|plan|to|by|let['’]s)\b/.test(clause.slice(0,i)) && clause.slice(0,i).trim()) continue;
+            return feedback;
+        }
+        if (/\b(?:proves?|guarantees?)\b/.test(text) && /\b(?:correlation|coincidence|same time|alone|single run)\b/.test(text) &&
+            !/\b(?:never|not|cannot|doesn['’]t)\b/.test(text)) {
+            return 'A single association can have other explanations. What comparison would distinguish your explanation from another one?';
+        }
+        const change=text.match(/\b(reduce|decrease|cut|increase|raise|grow|lower)\b[^.?!]{0,42}\bfrom (\d+(?:\.\d+)?)\s*%? to (\d+(?:\.\d+)?)/);
+        if (change && (/increase|raise|grow/.test(change[1]) ? +change[3]<=+change[2] : +change[3]>=+change[2])) {
+            return 'The direction and the numbers disagree. Does “'+change[1]+'” match a move from '+change[2]+' to '+change[3]+'?';
+        }
+        return '';
+    }
     function mark(chapter,answer,level) {
         const text=tidy(answer,800).toLowerCase();
         const matches=criteria.map(([, ,re])=>(re || lessons[chapter-1][3]).test(text));
+        const concern=reasoning(chapter,text);
+        if (concern) matches[2]=false;
         const missing=matches.slice(0,level+3).findIndex(ok=>!ok);
-        return {matches,missing};
+        return {matches,missing,concern};
     }
     function progression(prior,matched) {
         const attempts=(prior?.attempts || 0)+1;
@@ -61,7 +107,38 @@
         const level=prior?.level || 0;
         const passed=matched.slice(0,level+3).every(Boolean);
         const misses=passed ? 0 : (prior?.misses || 0)+1;
-        return {attempts,hits,level:Math.min(2,Math.max(0,level+(passed?1:misses>=2?-1:0))),misses:misses%2};
+        const recent=[...(prior?.recent || []),matched.map(Number).join('')].slice(-6);
+        return {attempts,hits,recent,level:Math.min(2,Math.max(0,level+(passed?1:misses>=2?-1:0))),misses:misses%2};
+    }
+    function development(row) {
+        if (!row?.recent?.length) return;
+        const entries=row.recent;
+        const recent=entries.slice(-3), previous=entries.slice(0,-3);
+        const score=(batch,i)=>batch.reduce((sum,x)=>sum+Number(x[i]==='1'),0);
+        const skills=criteria.map(([name,hint],i)=>({name,hint,i,now:score(recent,i),prior:score(previous,i)}));
+        const weakest=skills.slice(0,row.level+3).find(x=>x.now<recent.length);
+        const improvement=previous.length>=2 && skills.find(x=>x.now===recent.length && x.prior<previous.length);
+        const next=weakest?.hint || criteria[row.level+3]?.[1] || 'Test the opposite recommendation. What evidence would make you reverse course?';
+        const gains=improvement && 'You now cover “'+improvement.name+'” in all '+recent.length+' recent replies, up from '+improvement.prior+' of '+previous.length+'.';
+        return {next,gains};
+    }
+    function decisionHabits(entries,now=day()) {
+        const total=entries.length;
+        if (total<2) return [];
+        const evidence=entries.filter(e=>e.taskKey || criteria[1][2].test(e.reason)).length;
+        const safeguards=entries.filter(e=>criteria[3][2].test(e.reason)).length;
+        const due=entries.filter(e=>e.due<=now);
+        const reviewed=due.filter(e=>e.closed).length;
+        const patterns=[
+            [evidence,'Evidence','link a run or mention a measurement','What baseline would convince a skeptical colleague?'],
+            [safeguards,'Trade-offs','mention a risk or a condition','Add one condition that would make you pause or reverse course.']
+        ].sort((a,b)=>a[0]-b[0]);
+        const insights=patterns.map(([count,title,detail])=>title+' · '+count+' of '+total+' decisions '+detail+'.');
+        if (due.length) insights.push('Follow-through · '+reviewed+' of '+due.length+' decisions due by today have a completed review.');
+        if (reviewed<due.length) insights.push('Next practice · Revisit an overdue decision. Has the original reason held up?');
+        else if (patterns[0][0]<total) insights.push('Next practice · '+patterns[0][3]);
+        else insights.push('Next practice · Ask a colleague to defend the opposite choice using the same evidence.');
+        return insights;
     }
     function review(item,records,now=day()) {
         const latest=item.taskKey && records.find(r=>r.snapshot.tool===item.tool && r.snapshot.taskKey===item.taskKey &&
@@ -71,6 +148,155 @@
         const comparable=current && prior && current.label===prior.label && current.unit===prior.unit;
         const change=comparable ? showMetric(prior)+' → '+showMetric(current).slice(current.label.length+1) : '';
         return {latest:latest || null,change,due:!item.closed && Boolean(latest || item.due<=now)};
+    }
+    // The calculator owns rounding, weights and caps. These notes explain
+    // its operation. The demonstration below runs the same isolated factory
+    // as What If instead of reimplementing a second set of business rules.
+    const rules=Object.freeze({
+        'capex':'Count tickets × cost per ticket. Repeat with just the tickets classified as capital to get the CapEx amount.',
+        'excel':'Each step takes two minutes. Multiply steps × 2 ÷ 60 by runs per year, then multiply the unrounded hours by hourly cost.',
+        'adr':'Multiply each option’s scores by their criterion weights and sum them. The highest total wins.',
+        'dt_tracker':'Start below zero by the initial cost. Accumulate savings, including efficiency savings discounted for confidence, less monthly running costs. Compare the recovery with the upfront cost after 24 months.',
+        'vendor':'Start at 50. Add spend ÷ 100,000 and subtract 5 × dependency. Limit leverage to 0–100. Each quality point below 10 costs 10% of spend in this model.',
+        'squad':'Sum technical points. A tech lead adds 20%. Subtract half a point per pair of teammates for coordination and floor velocity at zero.',
+        'ticker':'Attendees × average hourly cost ÷ 60 gives cost per minute. Context switching adds 20% when enabled.',
+        'assessment':'Add all question scores. A low rating on part 2, item 4 cuts the total by 20% and rounds down. A low rating on part 3, item 2 caps it at 40. Both apply at 2 or below.',
+        'talent':'Compare the skill ratings to the profile rules. All 3s give a generalist profile. Technology and business both at 4 or above qualify as bilingual.',
+        'shadow':'Add each annual license plus its integration cost. The model adds 50% for a silo and 10% for an API.',
+        'regsim':'Multiply the base cost by (1 + legacy score ÷ 100) and by (2 − governance ÷ 100). Only the first multiplier affects the 12-month baseline.',
+        'bionicbank':'Combine process averages with 30% each for efficiency and customer experience, 20% for compliance and 20% for the inverse of risk.',
+        'policyencoder':'Parse the policy rules, generate cases using the requested count and count the tests actually produced.',
+        'dumbpipe':'Use 50% of commodity share + 40% of aggregator traffic − 40% of daily logins capped at 50. Add 10 for negative NPS or subtract 10 above 50. Limit the score to 0–100.',
+        'fintechimmune':'Weight capability by revenue exposure. Combine it at 60% with the inverse of average threat at 40%, scaling both from 10 to 100.',
+        'adaptation':'Multiply the weighted average rating by 10. The model can cap the result at 45 when its limiting condition applies.',
+        'sprintcheck':'Compare delivered points with planned plus added scope at this point in the sprint. Weight pace 40%, mood 30%, scope control 20% and blockers 10%.',
+        'cognitive':'Weight normalized interruptions 35%, ambiguity 30%, meetings 20% and tools 15%. Round and cap the total at 100.',
+        'marginrisk':'Model penetration over the chosen years for each product. Divide total projected revenue at risk by current revenue and multiply by 100.',
+        'superapp':'Sum each dimension’s weighted contribution to displacement risk. A change to a heavily weighted dimension has more influence.',
+        'dataswamp':'Apply the lineage adjustment before combining dimensions. Divide total weight by the sum of each weight divided by its adjusted score.',
+        'hippo':'Divide senior-override points by possible points and multiply by 100. Decision quality separately counts data-driven decisions as a share of all decisions.',
+        'watermelonscan':'Subtract the share of projects whose green reports mask problems from 100%.',
+        'batchgauge':'Weight flows by criticality. Real-time flows receive full credit, near-real-time half and batch zero. Divide by all criticality points.',
+        'psysafety':'Divide adjusted question points by 5 × question count. Scale to a percentage, then apply the safety multiplier.',
+        'silodensity':'A group of n teams has n × (n − 1) ÷ 2 possible connections. The index measures the percentage of connections missing.',
+        'blameidx':'For each incident divide weighted blame points by total question weight. Average the resulting percentages.',
+        'zombiescrum':'Subtract the weighted ceremony score from 100%. Add the penalty for combinations of weak practices and cap at 100.',
+        'govgap':'Divide total approval wait by sprint length. Show that share as a percentage, capped at 95%.',
+        'dodaudit':'Multiply the checked and available counts by category weights. Divide the weighted checked count by the weighted available count.',
+        'govquadrant':'Divide the weighted governance rating by 5 and multiply by 100. Agility uses a separate axis.',
+        'shadowrisk':'Estimate each tool’s risk from data sensitivity, user count and controls. Average the individual scores across the inventory.',
+        'p2pready':'Use the harmonic mean of the dimension scores and multiply by 20. Low scores pull this average down more than an arithmetic mean.',
+        'tshape':'Use the lowest breadth rating across all members and domains as the team’s collaboration constraint.',
+        'maturity':'Average all capability ratings. Cap the average at one level above the weakest rating, then round.',
+        'readiness':'Combine the section scores after the delivery adjustment. When a veto applies, the result cannot exceed 40.',
+        'cultural-debt':'Add the five answer scores. Each is worth up to five points, for a maximum of 25.',
+        'bilingual-compass':'Start at 100 and subtract twice the standard deviation of the time shares. The minimum score is zero.',
+        'talent-radar':'Subtract 12 points from 100 per point of total role deficit, down to zero.',
+        'zombieproj':'Score each project for warning signs, then average the project scores. Each project counts once.',
+        'resisttype':'Convert each stakeholder’s average of four answers into a resistance percentage. Average those percentages.',
+        'stratcompass':'Subtract 2.5 times the standard deviation of the allocations from 100. Floor at zero.',
+        'factsaudit':'Average the aggregate dimension ratings, keeping one decimal place. Compare the weakest dimension with that average.',
+        'agenticready':'Take the lowest pillar score and multiply by 20. Raising another pillar alone cannot remove that constraint.',
+        'compdef':'Classify each stated constraint and average the resulting defense scores.',
+        'embedthreat':'For each touchpoint subtract the bank’s signal from the competitor’s. Replace negative gaps with zero and average the gaps.',
+        'invismap':'Start at 50. Aligned products add five times trust impact and misaligned products subtract twice trust impact, averaged over the portfolio. Limit to 0–100.',
+        'labaudit':'Start at 50%. Adjust for reporting line, success metric, integration, release delays and collaboration. Limit estimated rejection risk to 5–95%.',
+        'singleview':'Weight the share of updates that reach systems within 24 hours by the empathy weight of each event.',
+        'boardtriage':'For each risk subtract its rating and mitigations from 5, down to zero. Subtract the total unresolved share of 12 points from 100%.',
+        'repairkit':'Calculate severity for each failure pattern and average the pattern scores.',
+        'waterscrumfall':'Halve the time of embedded gates before calculating flow efficiency. Speed loss is the remaining share of the timeline.',
+        'cloudbillshock':'Take 70% of the hygiene penalty and add the growth penalty. Cap the estimate at 100%.',
+        'ailockin':'Convert each 1–5 rating to 0–100 by subtracting one and multiplying by 25. Combine using dimension weights.',
+        'esgchain':'Count evaluated claims with no supporting evidence as a percentage of all evaluated claims.',
+        'empiricism':'Divide the sum of answer ratings by 32 and multiply by 100.',
+        'excelfragility':'Compute a fragility score for each spreadsheet and average across the evaluated sheets.',
+        'featurefactory':'Convert each axis’s yes share to points. Subtract the weighted percentage of possible points from 100.',
+        'goldilocks':'Count the checks met. Each contributes one point out of ten.',
+        'mmr':'Add the five ratings covering approvals, rules, blockers, translation and closing failing work.',
+        'storyboard':'Start at 100 and deduct three points per unit of the gap between the promised and actual experience. Stop at zero.',
+        'three-r':'Multiply headcount by cost per person for each assigned action. Add the retrain, redeploy and release costs.',
+        'shields':'Divide the modeled stress loss by bank capital and multiply by 100. Both values must use the same monetary scale.',
+        'reskill':'Multiply headcount by the redeployment target percentage and round to a whole person.',
+        'vested':'Multiply the maximum bonus pool by the eligible percentage. The result is in millions.',
+        'piicarry':'Combine the normalized record volume, retention and governance gap factors with weights of 30, 30 and 40 points.',
+        'nbc':'Divide annual alerts by 365. Compare the rounded daily volume with the team’s daily capacity.',
+        'eagles':'Reverse the two negative ratings by subtracting each from 6. Average those with the two positive ratings and multiply by 20.',
+        'fintechplan':'Multiply urgency by the internal capability gap fraction and the strategic importance fraction. Double the result and cap at 10.',
+        'dumbpipecost':'For each projection year subtract expected revenue from starting revenue. Sum the gaps across the forecast.',
+        'unbundle':'Add the final projected erosion across products, divide by current revenue and express as a percentage.',
+        'lineage':'Combine completeness and resilience to single points of failure at 25% each, quality at 20%, ownership and knowledge coverage at 15% each.',
+        'dpcanvas':'Contract completeness contributes up to 40 points, the SLA 25, quality checks 20 and schema detail 15.',
+        'excelfactory':'Add annual maintenance, expected error cost, audit cost and opportunity cost.',
+        'safetyplan':'Start at 100 and subtract eight times the impact rating of each selected issue. Stop at zero.',
+        'greenlight':'Add the trigger, response time, guarantee, feedback and recognition scores.',
+        'agilecompliance':'Divide mapped requirements by all requirements. Multiply by 100 to get coverage.',
+        'velvalue':'Calculate the correlation between sprint velocity and the combined value series. Look at individual sprints before drawing a causal conclusion.',
+        'aivelocity':'Divide total current sprint effort by total assisted effort. The model rounds the multiplier to two decimals.',
+        'dataslo':'Count objectives met, divide by all objectives and multiply by 100.',
+        'guardrails':'Compare original and automated annual waits for each gate. Sum the days saved across gates.',
+        'datamesh':'Compare each domain’s actual team size with the recommendation. Count the domains below it.',
+        'vsm':'Add work and wait hours across steps, then divide by 24 for elapsed days. Efficiency uses work hours as a share of elapsed hours.',
+        'ias38':'Divide the costs classified as capital by total cost and express as a percentage. The model splits partially eligible work before summing.',
+        'vendorpyramid':'Multiply each composite vendor score by annual spend and divide the sum by total spend.',
+        'charter':'Divide the pilot budget by the number of weeks. Round to the nearest whole dollar.',
+        'roadmap12':'Each of the three phases has four weeks. Multiply team size × hours per week × 12 to get total capacity.',
+        'franchise':'Add the deployment costs from every rollout wave, including the last partial wave.',
+        'skillmatrix':'Multiply the business and technology averages, take the square root and multiply by 20. A weak side limits the combined score.',
+        'reversementor':'Multiply total program hours by cost per hour and round to the nearest dollar.',
+        'jargonbuilder':'Divide average miscommunication risk by 5. Subtract that percentage from 100%.',
+        'turnaround':'Multiply 70% by the remaining share after risk and by the team factor. Treat the output as a scenario estimate.',
+        'claylayer':'Weight resistance by influence and divide by total influence. Multiply by 20 and cap at 100.',
+        'flywheel':'Multiply all link strengths and take the root corresponding to the link count. Multiply this geometric mean by 20.',
+        'adaptflywheel':'Multiply the harmonic mean by 10. A weak gear pulls down the combined score.',
+        'bioniceconomics':'Multiply estimated weekly hours saved per engineer by the number of engineers. Seat costs affect the cost calculation separately.',
+        'factspentest':'Average the individual assessment scores and round to the nearest point.',
+        'geology':'At each hop add the processing penalty and five times the age difference. Sum the hop delays in milliseconds.',
+        'hiddenspread':'Average the asymmetry scores of the products. Each product carries equal weight in this score.',
+        'onyx':'Add total modeled savings to additional repo revenue. The result is expressed in millions per year.',
+        'phygital':'Divide space required after redesign by available floor area. Multiply by 100 and cap reported utilization at 100%.',
+        'threelevelai':'Check the readiness requirements from level 3 down to level 1. The result is zero if no level qualifies.',
+        'twoinbox':'Add the business lead’s technical literacy and the technology lead’s financial ownership ratings. Multiply by five and cap at 100.',
+        'vsfunding':'Add the annual net differences between the two funding options across the chosen forecast period.',
+        'bubblekit':'Convert each group’s yes count to a percentage of its questions. Average the group scores.',
+        'scaleroadmap':'Compare the planned timeline with the available horizon. Use the shorter duration.',
+        'threephaseroadmap':'Combine 40% of investment balance, 50% of confidence and the score for orderly progression.',
+    });
+    function workedChange(model) {
+        const {fields,trial,before}=model;
+        if (!trial || !fields.length) return '';
+        let same='', attempts=0;
+        // Bound work on large inventories, trying one representative for
+        // each input family before another item from the same family.
+        const families=new Map();
+        for (let i=0;i<fields.length;i++) {
+            const key=fields[i].path.replace(/\.\d+(?=\.|$)/g,'.*');
+            if (!families.has(key)) families.set(key,i);
+        }
+        for (const i of [...new Set([...families.values(),...fields.slice(0,6).map((_,i)=>i)])]) {
+            const f=fields[i];
+            const values=f.values || [suggestion(f),f.min,f.max];
+            for (const v of new Set(values)) {
+                if (v==null || v===f.start || attempts++>=10) continue;
+                let result;
+                try {result=trial(i,v);} catch {continue;}
+                if (!result) continue;
+                const start='Trial · '+f.label+' '+describe(f,f.start)+' → '+describe(f,v)+'. ';
+                const adjustment=result.transfer ? result.transfer+' ' : '';
+                for (let j=0;j<result.metrics.length;j++) {
+                    const a=before.metrics[j],b=result.metrics[j];
+                    if (a.category && b.category && b.category!==a.category)
+                        return start+adjustment+a.label+' changes from '+a.category+' to '+b.category+'.';
+                    if (!Number.isFinite(a.value) || !Number.isFinite(b.value) || a.value===b.value) continue;
+                    const delta=b.value-a.value;
+                    const unit=a.unit==='%'?' percentage points':a.unit;
+                    return start+adjustment+a.label+' changes by '+number(b.value)+' − ('+number(a.value)+') = '+
+                        showMetric({value:delta,label:'',unit}).trim()+'.';
+                }
+                same ||= start+adjustment+'The displayed results stay the same for this change.';
+            }
+            if (attempts>=10) break;
+        }
+        return same || 'Choose a valid alternative below to test how this model responds.';
     }
     function explain(model) {
         const {fields,before,id}=model;
@@ -106,13 +332,11 @@
                 'Year one · $'+number(annualValue)+' − $'+number(totalInvestment)+' = $'+number(other.value)+'.',
                 totalInvestment ? 'Net benefit ÷ investment × 100 ≈ '+number(head.value)+'%.' : 'With no investment, the return percentage is undefined.'];
         }
-        const values=fields.slice(0,3).map(f=>f.label+' · '+describe(f,f.start)).join(' / ');
-        return ['Check these inputs · '+values+'.','Read the model output · '+before.metrics.map(showMetric).join(' / ')+'.',
-            'Change one assumption in the comparison below. Check which outputs move and which stay the same.'];
+        return [rules[id] || 'Check the model assumptions.',before.metrics.map(showMetric).join(' · '),workedChange(model)];
     }
     const describe=(f,v)=>f.names?.[f.values?.indexOf(v)] ?? f.scale?.[v] ?? (typeof v==='number'?number(v):String(v));
     if (typeof module==='object' && module.exports) {
-        module.exports={intent,lessons,mark,progression,review,explain};
+        module.exports={intent,lessons,mark,progression,development,decisionHabits,review,explain,rules};
         return;
     }
 
@@ -136,11 +360,9 @@
     const records=()=>window.AmrResultMemory?.all() || [];
     const storage=window.safeStorage;
     const practiceKey='amr-practice-v1';
-    // Separate linked profiles, without using a link code as a storage key.
-    const noteKey=()=>{
-        const epoch=storage?.getJSON('bilingual_amr_link_v1')?.epoch;
-        return 'amr-decisions-v1/'+(window.AmrMemorySync?.state().linked && /^[\da-f-]{36}$/i.test(epoch) ? epoch : 'device');
-    };
+    const notePrefix='amr-decisions-v1/';
+    const deviceNotes=notePrefix+'device';
+    const noteKey=()=>notePrefix+(window.AmrMemorySync?.journalScope?.() || 'device');
     const session=new Map();
     const read=key=>session.get(key) || storage?.getJSON(key);
     function save(key,data) {
@@ -149,11 +371,76 @@
         window.dispatchEvent(new Event('amr-guide-change'));
     }
     const practices=()=>read(practiceKey) || {};
-    const notes=()=>{
-        const data=read(noteKey());
+    const notes=(key=noteKey())=>{
+        const data=read(key);
         return Array.isArray(data) ? data.filter(item=>item && typeof item.text==='string' && typeof item.reason==='string' &&
             typeof item.tool==='string' && /^\d{4}-\d{2}-\d{2}$/.test(item.due)) : [];
     };
+    // Transfer only typed, bounded journal entries and aggregated practice counts.
+    // The paired device has its own scope. Never import a storage key or a draft.
+    function cleanMemory(data) {
+        const validStamp=n=>Number.isSafeInteger(n) && n>=0 && n<=8640000000000000;
+        const validTool=id=>typeof id==='string' && /^[a-z0-9_-]{1,64}$/i.test(id) &&
+            !!window.AmrCoach?.chapterFor(id);
+        const {practice,decisions}=data || {};
+        if (!practice || typeof practice!=='object' || Array.isArray(practice) ||
+            !Array.isArray(decisions) || decisions.length>2000) return null;
+        const safe={decisions:[],practice:{}};
+        const seen=new Set();
+        for (const d of decisions) {
+            if (!d || !validTool(d.tool) || !tidy(d.text) || d.text.length>180 ||
+                !tidy(d.reason) || d.reason.length>400 || !validStamp(d.created) || seen.has(d.created) ||
+                !validStamp(d.baseline) || (d.closed!=null && !validStamp(d.closed)) ||
+                typeof d.taskKey!=='string' || !/^[\w.-]{0,100}$/.test(d.taskKey) ||
+                typeof d.due!=='string' || !/^\d{4}-\d\d-\d\d$/.test(d.due) ||
+                !Number.isFinite(Date.parse(d.due)) || new Date(d.due).toISOString().slice(0,10)!==d.due ||
+                (d.followup!=null && (typeof d.followup!=='string' || d.followup.length>320))) return null;
+            seen.add(d.created);
+            safe.decisions.push({tool:d.tool,text:tidy(d.text),reason:tidy(d.reason,400),created:d.created,
+                due:d.due,taskKey:d.taskKey,baseline:d.baseline,closed:d.closed || null,followup:tidy(d.followup,320)});
+        }
+        for (const [key,x] of Object.entries(practice)) {
+            if (!x || !validTool(x.tool) || String(window.AmrCoach.chapterFor(x.tool))!==key ||
+                !Number.isSafeInteger(x.attempts) || x.attempts<1 || x.attempts>1000000 ||
+                ![0,1,2].includes(x.level) || ![0,1].includes(x.misses) ||
+                !Array.isArray(x.hits) || x.hits.length!==criteria.length ||
+                !x.hits.every(n=>Number.isSafeInteger(n) && n>=0 && n<=x.attempts)) return null;
+            safe.practice[key]={tool:x.tool,attempts:x.attempts,level:x.level,misses:x.misses,hits:[...x.hits]};
+            if (x.recent!==undefined) {
+                if (!Array.isArray(x.recent) || x.recent.length>Math.min(6,x.attempts) ||
+                    !x.recent.every(s=>typeof s==='string' && /^[01]{5}$/.test(s))) return null;
+                safe.practice[key].recent=[...x.recent];
+            }
+        }
+        return safe;
+    }
+    function exportMemory() {
+        // Project both directions. Local storage can include legacy fields that
+        // must never enter a file or leave the device on a paired transfer.
+        function stored(key,empty) {
+            if (session.has(key)) return session.get(key);
+            const value=storage?.getJSON(key);
+            if (value!==undefined) return value;
+            return storage?.get?.(key)==null ? empty : null;
+        }
+        return cleanMemory({decisions:stored(noteKey(),[]),practice:stored(practiceKey,{})});
+    }
+    function importMemory(data) {
+        const safe=cleanMemory(data);
+        const key=noteKey();
+        if (!safe || !storage || !exportMemory()) return false;
+        const previous=storage.getJSON(practiceKey);
+        if (!storage.setJSON(practiceKey,safe.practice)) return false;
+        if (!storage.setJSON(key,safe.decisions)) {
+            if (previous) storage.setJSON(practiceKey,previous);
+            else storage.remove(practiceKey);
+            return false;
+        }
+        session.delete(key);
+        session.delete(practiceKey);
+        window.dispatchEvent(new Event('amr-guide-change'));
+        return true;
+    }
     function reviewDue(tool) {
         const items=notes().filter(i=>!i.closed && (!tool || i.tool===tool));
         if (!items.length) return false;
@@ -321,7 +608,7 @@
             if (tab==='guide') overview(content,info,render,state);
             if (tab==='numbers') numbers(content,info,render,state);
             if (tab==='teach') teach(content,info,render);
-            if (tab==='decisions') decisions(content,info,render);
+            if (tab==='decisions') decisions(content,info,render,state);
             if (tab==='profile') profile(content,info,render);
             content.scrollTop=0;
             if (d.open) content.focus({preventScroll:true});
@@ -450,7 +737,13 @@
         if (result && model) {
             const list=el('ol');
             explain(model).forEach(line=>list.append(el('li',line)));
-            content.append(card(eyebrow(result.preview?'Example values':'Current calculation'),h(info.title),list,
+            const inputs=el('details',null,'ag-workings');
+            inputs.append(el('summary','Review '+model.fields.length+' adjustable inputs'));
+            inputs.addEventListener('toggle',()=>{
+                if (!inputs.open || inputs.childElementCount>1) return;
+                for (const f of model.fields) inputs.append(wrap('ag-input-value',el('span',f.label),el('strong',describe(f,f.start))));
+            });
+            content.append(card(eyebrow(result.preview?'Example values':'Current calculation'),h(info.title),list,inputs,
                 launch(info,state,true)),card(h('Try a different assumption'),note('This comparison leaves the original run unchanged.'),comparison(model)));
         } else if (record || result) {
             const s=record?.snapshot || result;
@@ -472,7 +765,11 @@
         if (link) content.append(link);
         if (!model) {
             const sample=!info.locked && example(id);
-            if (sample) content.append(card(eyebrow('Separate example'),comparison(sample),note('Only the example changes here.')));
+            if (sample) {
+                const list=el('ol');
+                explain(sample).forEach(line=>list.append(el('li',line)));
+                content.append(card(eyebrow('Separate example'),list,comparison(sample),note('Only the example changes here.')));
+            }
         }
         content.append(row(button('Record a decision',()=>render('decisions')),button('Teach it back',()=>render('teach'))),related(info,render));
     }
@@ -489,6 +786,8 @@
         const task=card(heading);
         const focus=info.record?.snapshot;
         if (focus) task.append(note('You can draw on your '+info.title+' result. '+focus.caption));
+        const last=development(info.practice);
+        if (last) task.append(note('From your last practice · '+last.next));
         if (level>0) task.append(p(challenge));
         if (level===2) task.append(p('Who owns the next review, and when should they check back?'));
         const check=button('Check my answer',()=>{
@@ -497,16 +796,19 @@
                 answer.focus();
                 return;
             }
-            const {matches,missing}=mark(chapter,answer.value,level);
+            const {matches,missing,concern}=mark(chapter,answer.value,level);
             const history=practices();
             const updated={...progression(history[chapter],matches),tool:info.id};
             save(practiceKey,{...history,[chapter]:updated});
-            const response=missing===-1 ? 'You covered the checklist.' : criteria[missing][1];
+            const response=concern || (missing===-1 ? 'You covered the checklist.' : criteria[missing][1]);
             release(heading);
             heading.firstChild.replaceWith(sprite(missing===-1?'agree':'listen-close'));
             feedback.replaceChildren(h(response));
             matches.slice(0,level+3).forEach((ok,i)=>feedback.append(note((ok?'Found · ':'Check · ')+criteria[i][0])));
-            feedback.append(p(missing===-1 ? (level===2?'Could a colleague reproduce your evidence?':challenge) : track.together),
+            const change=development(updated);
+            if (change.gains) feedback.append(p(change.gains));
+            feedback.append(p(concern?'Revise the action or explain the trade-off, then check again.':
+                missing===-1 ? (level===2?'Could a colleague reproduce your evidence?':challenge) : track.together),
                 note('Next practice · '+levels[updated.level]),row(button('Next round',()=>render('teach')),button('View skills',()=>render('profile'))));
             if (session.has(practiceKey)) feedback.append(note('Storage unavailable. Practice counts last only for this visit.'));
             check.disabled=true;
@@ -515,7 +817,7 @@
         },'ag-main');
         answer.addEventListener('input',()=>{check.disabled=false;feedback.replaceChildren();});
         task.append(labelField('Your explanation',answer),note('Checklist · '+criteria.slice(0,level+3).map(([title])=>title).join(' · ')),
-            note('Word cues cannot grade correctness. Only checklist totals stay on this browser.'),check,feedback);
+            note('Amr checks for case-specific pitfalls, conflicting numbers and missing reasoning. These checks cannot establish correctness. Only progress counts and checklist marks are saved.'),check,feedback);
         content.append(task);
     }
     function profile(content,info,render) {
@@ -534,12 +836,13 @@
             const lead=recurring?'You return to '+lessons[top[0]-1][0]:'Your decision habits';
             const reviewed=checked.length+' of '+history.length+' decisions reviewed.';
             const habits=card(eyebrow('Decision journal'),h(lead),p(reviewed));
+            for (const detail of decisionHabits(history)) habits.append(note(detail));
             if (recurring) habits.append(note(top[1]+' entries in chapter '+top[0]+'. '+lessons[top[0]-1][2]));
             if (reviewDue()) habits.append(button('Review pending decisions',()=>render('decisions')));
             content.append(habits);
         }
         const summary=card(eyebrow('Practice profile'),h(count?count+(count===1?' explanation':' explanations')+' checked':'Find your decision style'),
-            p('Amr looks for habits in practice answers on this browser. The checklist uses word cues and cannot assess ability.'));
+            p('These are patterns in your own practice and decisions. They describe what you mention, without assigning a personality type.'));
         if (count) {
             const hits=criteria.map(([name,hint],i)=>({name,hint,n:items.reduce((sum,[,x])=>sum+x.hits[i],0)})).sort((a,b)=>b.n-a.n);
             const strong=hits.filter(x=>x.n===hits[0].n).map(x=>x.name);
@@ -559,6 +862,8 @@
             for (const [key,x] of items) {
                 const t=tools().find(t=>t.id===x.tool);
                 if (t) levelsCard.append(button('Ch. '+key+' · '+lessons[key-1][0]+' · '+levels[x.level],()=>render('teach',t.id)));
+                const habit=development(x);
+                if (habit) levelsCard.append(note([habit.gains,habit.next].filter(Boolean).join(' ')));
             }
             const clear=button('Reset practice totals…',()=>{
                 clear.replaceWith(row(button('Confirm reset',()=>{save(practiceKey,{});render('profile');}),button('Cancel',()=>render('profile'))));
@@ -568,16 +873,35 @@
         }
     }
 
-    function decisions(content,info,render) {
-        const key=noteKey();
-        const recent=records();
-        const list=notes().map(i=>{const {due,latest,change}=review(i,recent);return {...i,ready:due,latest,change};});
+    function decisions(content,info,render,state) {
+        const currentKey=noteKey();
+        const linked=currentKey!==deviceNotes;
+        const archived=linked && state.deviceNotes;
+        const key=archived ? deviceNotes : currentKey;
+        const recent=archived ? [] : records();
+        const entries=notes(key);
+        const list=entries.map(i=>{const {due,latest,change}=review(i,recent);return {...i,ready:due,latest,change};});
         const refresh=()=>render('decisions');
+        if (linked) {
+            const scope=card(h(archived?'Browser-only decisions':'Decisions for this link'),
+                note(archived?'These earlier notes stay separate from linked results and transfers.':
+                    'Only results sync automatically. Decisions stay on this device unless you send a copy.'));
+            if (archived || notes(deviceNotes).length) {
+                scope.append(button(archived?'Back to current decisions':'View browser-only decisions',()=>{
+                    state.deviceNotes=!archived;
+                    refresh();
+                }));
+            }
+            content.append(scope);
+        }
         function update(id,patch) {
-            save(key,notes().flatMap(item=>item.created!==id ? [item] : patch ? [{...item,...patch}] : []));
+            if (currentKey!==noteKey()) return;
+            save(key,notes(key).flatMap(item=>item.created!==id ? [item] : patch ? [{...item,...patch}] : []));
             refresh();
         }
-        const currentRecord=info.record;
+        const habits=archived ? [] : decisionHabits(entries);
+        if (habits.length) content.append(card(h('Review habits'),note(habits.at(-1)),button('See the evidence',()=>render('profile'))));
+        const currentRecord=archived ? null : info.record;
         const form=el('form',null,'ag-card');
         const text=Object.assign(el('input'),{type:'text',required:true,maxLength:180,placeholder:'Remove one duplicate field'});
         const reason=Object.assign(el('textarea'),{required:true,rows:2,maxLength:400,placeholder:'What evidence supports it? What would change your mind?'});
@@ -593,16 +917,19 @@
             link.append(attach,el('span','Review after the next run of this task · '+shortDate(currentRecord.savedAt)+' · '+currentRecord.snapshot.caption));
             form.append(link);
         }
-        form.append(note('Decisions and reasons stay on this browser. Amr flags them here on the review date or after a new result for the linked task.'),add,message);
+        form.append(note('Decisions stay here unless you explicitly transfer them. Amr flags a follow-up on the review date or after a new result for the linked task.'),add,message);
         form.addEventListener('submit',event=>{
             event.preventDefault();
             if (!tidy(text.value) || !tidy(reason.value,400)) {message.textContent='Add a decision and a reason.';return;}
-            if (key!==noteKey()) return;
+            if (archived || key!==noteKey()) return;
             const record=attach.checked && currentRecord;
-            const created=window.AmrMemorySync?.timestamp() || Date.now();
+            const existing=notes(key);
+            if (existing.length>=2000) {message.textContent='Export your decisions and remove an older entry to save another.';return;}
+            let created=window.AmrMemorySync?.timestamp() || Date.now();
+            while (existing.some(row=>row.created===created)) created++;
             const item={tool:info.id,text:tidy(text.value),reason:tidy(reason.value,400),due:due.value,created,
                 taskKey:record?.snapshot?.taskKey || '',baseline:record?.savedAt || 0};
-            save(key,[item,...notes()]);
+            save(key,[item,...existing]);
             refresh();
         });
         const queue=wrap('ag-stack');
@@ -638,8 +965,8 @@
             queue.append(block);
         }
         if (session.has(key)) content.append(note('Storage unavailable. Your decisions last only for this visit.'));
-        if (list.length) content.append(row(h('Decision log · '+list.length),button('Add decision',()=>text.focus())),queue);
-        content.append(form);
+        if (list.length) content.append(row(h('Decision log · '+list.length),!archived && button('Add decision',()=>text.focus())),queue);
+        if (!archived) content.append(form);
     }
 
     function walk(info,root,model,numeric) {
@@ -676,7 +1003,7 @@
             add(end,'Check the return',lines.slice(2).join(' '));
         } else {
             const problem=info.track.steps.find(([key])=>key===info.id)?.[1] || info.track.business;
-            add(title,info.title,problem);
+            add(title,info.title,model?lines[0]:problem);
             const used=new Set();
             for (const target of fields) {
                 const path=[...target.attributes].find(a=>a.name.startsWith('x-model'))?.value?.replace(/^\$data\./,'');
@@ -690,13 +1017,14 @@
                     target.type==='number' || target.type==='range' ? 'Check the unit, the time period and whether zero is a real measurement.' :
                     'Use one concrete case you can revisit. Leave names and identifying details out.';
                 add(target,name,detail,false,field && target.matches('input[type=number]')?describe(field,field.start):'');
-                if (used.size>=3) break;
+                if (used.size>=6) break;
             }
             if (!used.size) {
                 const action=find('button:not([disabled]),summary,[role=button],a[href]');
                 add(fields[0] || action,'Inspect the first choice',info.track.technology);
             }
             add(end,model?'Read the calculation':'Before you decide',model?lines[1]:info.track.together);
+            if (model && lines[2]) add(end,'Follow a worked example',lines[2]);
         }
         if (model) add(end,'Change one assumption',info.id==='mysteryshop'?
             'Try removing two clicks. Fewer steps may help completion. Verify that with real customers.':'Compare the new output with the baseline.',true);
@@ -839,5 +1167,6 @@
         const progress=practices()[chapter];
         return progress?.attempts>0 && [0,1,2].includes(progress.level) ? progress.level : null;
     }
-    window.AmrGuide=Object.freeze({open,intent,reviewDue,practiceLevel});
+    window.AmrGuide=Object.freeze({open,intent,reviewDue,practiceLevel,exportMemory,importMemory,validMemory:data=>!!cleanMemory(data),
+        practiceFocus:chapter=>development(practices()[chapter])});
 })();

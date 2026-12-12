@@ -9,15 +9,20 @@
     const roles = ['ceo','cfo','cto','cro','chro','customer'];
     const controls = new Set(['open','previous','next','play','close',
         ...roles.flatMap(role=>['vote-'+role+'-yes','vote-'+role+'-no'])]);
-    const commands = new Set(['hello','offer','approved','ready','bye','ping','pong','status','control','visit','draft','receipt']);
+    const commands = new Set(['hello','offer','approved','ready','bye','ping','pong','status','control','visit','draft','receipt','bundle','seat-vote','seat-brief']);
     const b64 = bytes => btoa(Array.from(bytes,n=>String.fromCharCode(n)).join('')).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
     const unpack = s => Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),x=>x.charCodeAt(0));
     const random = size => b64(crypto.getRandomValues(new Uint8Array(size)));
     const valid = (value,n) => typeof value==='string' && value.length===n && /^[A-Za-z0-9_-]+$/.test(value);
     const digest = async s => new Uint8Array(await crypto.subtle.digest('SHA-256',text.encode(version+s)));
     const cryptoKey = async bytes => crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['encrypt','decrypt']);
-    async function invite(secret) {
+    async function invite(secret,role) {
         if(!valid(secret,43)) throw Error('Invalid invite');
+        // A seat invite cannot be replayed as a personal handoff, or as a different role.
+        if(role) {
+            if(!roles.includes(role)) throw Error('Unknown role');
+            secret=secret+'/board/'+role;
+        }
         const key = await cryptoKey(await digest('invite/'+secret));
         const room = 'amr-live-'+b64(await digest('room/'+secret));
         const pair = await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},false,['deriveBits']);
@@ -28,7 +33,7 @@
             const bits = await crypto.subtle.deriveBits({name:'ECDH',public:peer},pair.privateKey,256);
             const base = await crypto.subtle.importKey('raw',bits,'HKDF',false,['deriveBits']);
             const derived = new Uint8Array(await crypto.subtle.deriveBits({
-                name:'HKDF',salt:unpack(secret),hash:'SHA-256',info:text.encode(version+'session')
+                name:'HKDF',salt:role?await digest('salt/'+secret):unpack(secret),hash:'SHA-256',info:text.encode(version+'session')
             },base,288));
             const pin = String(new DataView(derived.buffer).getUint32(32)%1000000).padStart(6,'0');
             return {key:await cryptoKey(derived.slice(0,32)),pin};
@@ -59,8 +64,13 @@
             if(msg.kind==='approved') return !session.host && ['compare','online'].includes(session.phase);
             if(msg.kind==='ready') return session.host && ['approved','online'].includes(session.phase);
             if(msg.kind==='bye') return true;
+            if(session.seat) {
+                if(session.phase!=='online') return false;
+                return msg.kind==='ping' || msg.kind==='pong' ||
+                    (session.host ? msg.kind==='seat-vote' : msg.kind==='seat-brief');
+            }
             if(msg.kind==='control') return session.host && session.phase==='online' && controls.has(msg.data);
-            return session.phase==='online' && ['ping','pong','status','visit','draft','receipt'].includes(msg.kind);
+            return session.phase==='online' && ['ping','pong','status','visit','draft','receipt','bundle'].includes(msg.kind);
         }
         if(session.phase!=='waiting' && session.phase!=='compare') return false;
         if(!valid(msg.data,87) || msg.seq<=session.last) return false;
@@ -74,12 +84,12 @@
         typeof val==='string' && val.length<=430 && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(val);
     function controlsFor(panel) {
         if(!panel) return [];
-        const seen=new Map(), rows=[];
+        const seen=new Map(), rows=[], radios=new Map();
         for(const el of panel.querySelectorAll('input,textarea,select')) {
             const binding=el.getAttributeNames().find(a=>a==='x-model' || a.startsWith('x-model.'));
             const model=binding && el.getAttribute(binding);
             const kind=el.type;
-            if(!model || model.length>120 || !['range','number','checkbox','text','textarea','select-one'].includes(kind)) continue;
+            if(!model || model.length>120 || !['range','number','checkbox','radio','text','textarea','select-one'].includes(kind)) continue;
             const sig=kind+'|'+model;
             const pos=seen.get(sig)||0;
             seen.set(sig,pos+1);
@@ -92,6 +102,19 @@
                 model.split('.').at(-1).replace(/([a-z])([A-Z])/g,'$1 $2').replaceAll('_',' ')||'Field '+(rows.length+1))
                 .trim().replace(/\s+/g,' ').slice(0,75);
             if(blocked.test(caption)) continue;
+            if(kind==='radio'){
+                if(!el.name || !scalar(el.value))continue;
+                const id=sig+'|'+el.name;
+                if(id.length>145)continue;
+                if(!radios.has(id)){
+                    const group={key:id,label:el.name,value:'',el,raw,numeric:binding.includes('.number'),options:new Map()};
+                    radios.set(id,group);rows.push(group);
+                }
+                const group=radios.get(id);
+                group.options.set(el.value,caption);
+                if(el.checked)group.value=el.value;
+                continue;
+            }
             const value=kind==='checkbox'?el.checked:el.value;
             if(!scalar(value)) continue;
             rows.push({key:sig+'|'+pos, label:caption, value, el, raw, numeric:binding.includes('.number')});
@@ -102,7 +125,9 @@
         const el=row.el;
         if(el.type==='checkbox') return typeof v==='boolean' ? v : undefined;
         if(typeof v!=='string' || !scalar(v)) return;
-        if(el.type==='select-one') {
+        if(el.type==='radio') {
+            if(!row.options.has(v))return;
+        } else if(el.type==='select-one') {
             if(!Array.from(el.options).some(o=>o.value===v && !o.disabled)) return;
         } else {
             if(el.maxLength>0 && v.length>el.maxLength) return;
@@ -113,9 +138,11 @@
         if((row.numeric || typeof row.raw==='number') && v!=='') return Number.isFinite(Number(v)) ? Number(v) : undefined;
         return v;
     }
+    const exercise=typeof document==='undefined'?require('./amr-exercise.js'):window.AmrExercise;
     function validDraft(draft) {
-        return valid(draft?.id,16) && typeof draft.tool==='string' && /^[a-z0-9_-]{1,48}$/.test(draft.tool) &&
-            Array.isArray(draft.fields) && draft.fields.length>0 && draft.fields.length<=80 &&
+        if(!valid(draft?.id,16) || typeof draft.tool!=='string' || !/^[a-z0-9_-]{1,48}$/.test(draft.tool))return false;
+        if(draft.checkpoint)return !draft.fields && !!exercise?.valid(draft.tool,draft.checkpoint);
+        return Array.isArray(draft.fields) && draft.fields.length>0 && draft.fields.length<=80 &&
             draft.fields.every(f=>typeof f?.key==='string' && f.key.length<=145 && typeof f.label==='string' &&
                 f.label.length<=75 && !blocked.test(f.key) && scalar(f.value)) &&
             new Set(draft.fields.map(f=>f.key)).size===draft.fields.length;
@@ -134,6 +161,8 @@
         return;
     }
 
+    const seats=window.createAmrSeats?.({invite,seal,read,random,admit,roles,life,invitationTTL});
+    const handoff=window.AmrHandoff;
     const app=()=>window.Alpine?.$data(document.querySelector('.app-shell'));
     const tools=()=>Object.values(app()?.tools||{}).flat();
     const catalog=id=>tools().find(t=>t.id===id);
@@ -285,6 +314,17 @@
             const position=/^(\d+)\s*\/\s*(\d+)/.exec(remoteState);
             if(!position || position[1]===position[2]) pauseSlides();
             if(deckHint) deckHint.textContent=remoteState;
+        } else if(msg.kind==='bundle' && handoff) {
+            s.collect ||= handoff.collector();
+            const data=s.collect(msg.data);
+            if(!data)return;
+            if(received)return transmit('receipt','busy');
+            if(!handoff.accept(data))return transmit('receipt','invalid');
+            received={bundle:data};syncFooter();
+            if(dialog.open && view==='continuity')render();
+            say('A transfer arrived. Review it before saving.');
+            if(!dialog.open)window.AmrLife?.offer('planning',{priority:4,caption:'Open Transfer to review your saved work.'});
+            transmit('receipt','held');
         } else if(msg.kind==='draft' && validDraft(msg.data) && catalog(msg.data.tool)) {
             if(received) return transmit('receipt','busy');
             received=msg.data;
@@ -294,10 +334,11 @@
             transmit('receipt','held');
         } else if(msg.kind==='receipt') {
             const states=new Map([
-                ['busy','The other device already has a pending draft.'],
-                ['held','Draft received. Waiting for review on the other device.'],
-                ['used','The receiving device accepted the draft.'],
-                ['declined','The other device dismissed this draft.']
+                ['busy','The other device already has a pending transfer.'],
+                ['invalid','The other device cannot use this data. Update both pages and retry.'],
+                ['held','Received. Waiting for review on the other device.'],
+                ['used','The receiving device accepted the transfer.'],
+                ['declined','The other device dismissed this transfer.']
             ]);
             if(states.has(msg.data)) say(states.get(msg.data));
         }
@@ -453,7 +494,8 @@
             box.checked=field.el.type!=='text' && field.el.type!=='textarea';
             const copy=make(label,'span','');
             make(copy,'strong','',field.label);
-            make(copy,'span','',showValue(field.value)+(incoming?' → '+showValue(field.next):''));
+            const show=v=>field.options?.get(String(v))||showValue(v);
+            make(copy,'span','',show(field.value)+(incoming?' → '+show(field.next):''));
             return {box,field};
         });
         return ()=>items.filter(i=>i.box.checked).map(i=>i.field);
@@ -464,6 +506,7 @@
         syncFooter();
         if(!applied) { render(); say('Draft dismissed.'); return; }
         dialog.close();
+        document.querySelectorAll('#amr-office[open],#amr-bank[open],#amr-chat[open]').forEach(d=>d.close());
     }
     function applyDraft(draft,chosen) {
         if(!chosen.length) return say('Select at least one change.');
@@ -495,7 +538,7 @@
             await new Promise(resolve=>setTimeout(resolve,100));
             if(!connected() || received!==draft || !button.isConnected) return;
             const panel=panelFor(draft.tool);
-            if(activeTool()?.id===draft.tool && panel?.getClientRects().length && panel.querySelector('[x-model],[x-model\\.number]')) break;
+            if(activeTool()?.id===draft.tool && panel?.getClientRects().length && (draft.checkpoint && panel._x_dataStack || panel.querySelector('[x-model],[x-model\\.number]'))) break;
         }
         render();
         if(activeTool()?.id!==draft.tool) say('Open the tool on this device, then return here.');
@@ -506,7 +549,9 @@
         if(isLocked(draft.tool)) info('Unlock this tool on this device to resume the exercise.');
         else if(activeTool()?.id!==tool.id) {
             info('This will switch tools. Save changes to your current exercise first. Review the new values before applying them.');
-            primary('Open and review '+draft.fields.length+' fields',b=>revealTool(b,draft),'arrow-right');
+            primary(draft.checkpoint?'Open and review progress':'Open and review '+draft.fields.length+' fields',b=>revealTool(b,draft),'arrow-right');
+        } else if(draft.checkpoint) {
+            reviewProgress(draft);
         } else {
             const fields=matches(panelFor(tool.id),draft.fields);
             info(fields.length+' of '+draft.fields.length+' fields match this step. Only selected changes will replace your inputs. You’ll still run the result yourself.');
@@ -520,11 +565,68 @@
         }
         button(body,'Dismiss draft',()=>finishDraft(false),'bridge-dismiss');
     }
+    function currentExercise(id){
+        const panel=panelFor(id);
+        if(panel?._x_dataStack)return Alpine.$data(panel);
+    }
+    function describeProgress(copy){
+        make(body,'h4','',copy.summary);
+        const details=make(body,'details','transfer-card');
+        make(details,'summary','','Review all answers');
+        for(const line of copy.details)info(line,details);
+    }
+    function reviewProgress(draft){
+        const state=currentExercise(draft.tool);
+        const copy=exercise.preview(draft.tool,state,draft.checkpoint);
+        if(!copy){
+            info('This exercise cannot accept the saved step. Check both versions and finish or reset any open result first.');
+            button(body,'Check again',render);
+            return;
+        }
+        describeProgress(copy);
+        const previous=JSON.stringify(exercise.snapshot(draft.tool,state)?.data);
+        info('This replaces the open exercise on this screen. '+(draft.tool==='kpi'?'':'Scores are recalculated from your choices. ')+'No result will be submitted.');
+        primary('Replace and resume',b=>{
+            if(!connected() || received!==draft || activeTool()?.id!==draft.tool || isLocked(draft.tool))return;
+            const latest=currentExercise(draft.tool);
+            const fresh=exercise.preview(draft.tool,latest,draft.checkpoint);
+            if(!fresh || JSON.stringify(exercise.snapshot(draft.tool,latest)?.data)!==previous){
+                render();return say('The exercise changed. Review again.');
+            }
+            if(!b.dataset.reviewed){
+                body.querySelector('details').open=true;
+                b.dataset.reviewed='yes';b.querySelector('span').textContent='Confirm replacement';return;
+            }
+            Object.assign(latest,fresh.patch);
+            finishDraft(true);
+        },'check');
+    }
     function showDraft() {
+        if(received?.bundle)return showTransfer();
         if(received) return reviewDraft(received);
         const tool=activeTool();
         title(tool?.label||'Resume on another screen');
-        const fields=tool && !isLocked(tool.id) ? controlsFor(panelFor(tool.id)) : [];
+        const editable=tool && !isLocked(tool.id);
+        const fields=editable ? controlsFor(panelFor(tool.id)).filter(f=>!f.options||f.value!=='') : [];
+        const copy=editable && exercise?.snapshot(tool.id,currentExercise(tool.id));
+        if(copy) {
+            describeProgress(copy);
+            info('Send the entire exercise so far, including earlier answers. Review it first and leave out private details.');
+            primary('Send exercise progress',async b=>{
+                if(activeTool()?.id!==tool.id||isLocked(tool.id)||JSON.stringify(exercise.snapshot(tool.id,currentExercise(tool.id))?.data)!==JSON.stringify(copy.data)){
+                    render();return say('The exercise changed. Review again.');
+                }
+                if(!b.dataset.reviewed){
+                    b.dataset.reviewed='yes';body.querySelector('details').open=true;
+                    b.querySelector('span').textContent='Confirm send';return;
+                }
+                b.disabled=true;
+                await transmit('draft',{id:random(12),tool:tool.id,checkpoint:copy.data});
+                b.disabled=false;
+            },'paper-plane');
+            if(!fields.length)return;
+            make(body,'h4','','Or send selected fields from this step');
+        }
         if(!fields.length) {
             info('Open an editable tool step on either screen, then return here to send selected fields. The other device can review and apply them.');
             info('Generated results, files, quiz progress and hidden fields stay on this screen.');
@@ -545,6 +647,60 @@
         },'paper-plane');
     }
 
+    function showTransfer() {
+        const pack=received?.bundle;
+        if(pack) {
+            const section=handoff.sections[pack.key];
+            const local=JSON.stringify(section.read()??null);
+            title('Review '+section.label.toLowerCase());
+            make(body,'h4','','This device');
+            const compatible=handoff.describe(pack.key,JSON.parse(local));
+            info(compatible||'Your current progress could not be read safely. Replacement is disabled.');
+            make(body,'h4','','Incoming');
+            info(handoff.describe(pack.key,pack.value));
+            if(pack.key==='journal')for(const d of pack.value.decisions.slice(0,3))info(d.text+' · '+d.due);
+            if(pack.key==='profile') info('Interaction style stays on this device.');
+            if(compatible)info('Replacing this category overwrites its current contents here. The sending device keeps its copy.');
+            if(compatible)primary('Replace on this device',b=>{
+                if(!connected()||received?.bundle!==pack)return;
+                if(local!==JSON.stringify(section.read()??null)){render();say('Your work changed. Review the updated summary.');return;}
+                if(!b.dataset.confirm){
+                    b.dataset.confirm='yes';b.textContent='Confirm replacement';return;
+                }
+                if(!handoff.accept(pack)||!section.write(pack.value))return say('Could not save this transfer. Check available storage and retry.');
+                received=null;transmit('receipt','used');render();
+                say(section.label+' transferred.');
+            },'check');
+            button(body,'Keep current work',()=>{
+                received=null;transmit('receipt','declined');render();say('Transfer dismissed.');
+            },'bridge-dismiss');
+            return;
+        }
+        title('Transfer saved work');
+        info('Send a copy to your other screen. Review each category first. Guest board members cannot access these transfers.');
+        for(const [key,section] of Object.entries(handoff.sections)) {
+            const value=section.read(),summary=handoff.describe(key,value);
+            const box=make(body,'div','transfer-card');
+            make(box,'h4','',section.label);info(summary || 'No compatible data available.',box);
+            if(key==='profile')info('Interaction style stays on this device.',box);
+            const scope=transferScope;
+            const send=button(box,'Send copy',async b=>{
+                if(!b.dataset.confirm){b.dataset.confirm='yes';b.textContent='Confirm send';return;}
+                const peer=session;
+                if(!connected()||peer.sending)return;
+                if(JSON.stringify(section.read())!==JSON.stringify(value))return render();
+                peer.sending=true;b.disabled=true;
+                try {
+                    const parts=handoff.chunks(key,value,random(12));
+                    say('Sending '+section.label.toLowerCase()+'…');
+                    for(const part of parts)if(session!==peer || scope!==transferScope || !await transmit('bundle',part))return;
+                }catch{say('Too much history for a single transfer.');}
+                finally{peer.sending=false;b.disabled=false;delete b.dataset.confirm;b.textContent='Send copy';}
+            });
+            send.disabled=!summary;
+        }
+        info('Use Drafts for unfinished tool inputs. Linked tool results still sync separately in Settings.');
+    }
     // The photo, strokes and text live only in this view. Never send an
     // image to the remote, chat, memory service or an OCR endpoint.
     function showScanner() {
@@ -699,13 +855,13 @@
                 return;
             }
             title('Join the other screen?');
-            info('Only join a QR you scanned yourself. The presenter can receive your board controls and offer drafts for review. Your memory link is separate.');
+            info('Link only your own devices. This session allows board controls and reviewed transfers of drafts, bank progress and coaching history. Result sync is separate.');
             primary('Join session',()=>connect(invitation),'link');
             button(body,'Decline',()=>dialog.close());
         } else if(!s) {
             const draft=view==='draft';
-            title(draft?'Continue on another device':'Use your phone as a remote');
-            info(draft?'Send unfinished exercise fields in either direction. The other screen reviews each change.':'Present a bank review here. Your phone can change slides, vote and send drafts for review.');
+            title(view==='continuity'?'Transfer saved work':draft?'Continue on another device':'Use your phone as a remote');
+            info(view==='continuity'?'Link your own screens to transfer bank progress, decisions, practice, goals and preferences. You control what to copy.':draft?'Send unfinished exercises or selected fields in either direction. The other screen reviews each change.':'Link your own phone to change slides, vote and transfer work. For guests, choose Board → Invite board members instead.');
             const guide=make(body,'ol','bridge-guide');
             for(const line of ['Show the QR on this screen.','Scan with your other device’s camera.','Check the same six digits appear on both screens.']) make(guide,'li','',line);
             primary('Create private QR',()=>connect(),'qrcode');
@@ -724,7 +880,7 @@
         } else if(s.phase==='compare') {
             title('Compare these six digits');
             make(body,'p','bridge-pin',s.keys.pin.slice(0,3)+' '+s.keys.pin.slice(3));
-            info(s.host?'Approve only if the same digits are on your other screen. This lets that device control the board review and offer drafts.':'Check the digits on the presenter’s screen and approve there. Cancel if they differ.');
+            info(s.host?'Check the digits on your other screen. Linking permits remote control and reviewed transfers. Use board seat invitations for guests.':'Check the digits on the presenter’s screen and approve there. Cancel if they differ.');
             if(s.host) primary('Digits match · connect',()=>{
                 if(s!==session || s.phase!=='compare') return;
                 s.phase='approved';render();heartbeat(s);
@@ -738,6 +894,7 @@
         disconnect.disabled=session?.phase==='ending';
         disconnect.textContent=connected()?'End session':'Cancel';
         draftNotice.hidden=!received || !!body.querySelector('.bridge-dismiss') || view==='scan';
+        draftNotice.textContent=received?.bundle?'Review transfer':'Review draft';
         nav.hidden=!!invitation || !!session && !connected();
         foot.hidden=!session && !status.textContent;
         heading.textContent=connected()?(session.host?'Presenter linked':'Remote linked'):
@@ -755,6 +912,7 @@
         if(view==='scan') showScanner();
         else if(!connected()) showPair();
         else if(view==='draft') showDraft();
+        else if(view==='continuity') showTransfer();
         else showRemote();
         body.scrollTop=0;
         syncFooter();
@@ -781,7 +939,7 @@
         heading.id='amr-bridge-title';
         button(top,'Close',()=>dialog.close(),'bridge-close','xmark').autofocus=true;
         nav=make(dialog,'div','bridge-tabs');
-        for(const [id,label,icon] of [['remote','Remote','mobile-screen'],['draft','Drafts','paper-plane'],['scan','Notes','camera']]) {
+        for(const [id,label,icon] of [['remote','Remote','mobile-screen'],['draft','Drafts','paper-plane'],['continuity','Transfer','arrow-right-arrow-left'],['scan','Notes','camera']]) {
             button(nav,label,()=>chooseView(id),'',icon).dataset.view=id;
         }
         body=make(dialog,'div','bridge-body');
@@ -789,7 +947,7 @@
         foot=make(dialog,'footer');
         status=make(foot,'p','bridge-note');
         status.setAttribute('role','status');
-        draftNotice=button(foot,'Review draft',()=>{view='draft';render();},'bridge-main');
+        draftNotice=button(foot,'Review draft',()=>{view=received?.bundle?'continuity':'draft';render();},'bridge-main');
         disconnect=button(foot,'End session',()=>end());
         window.visualViewport?.addEventListener('resize',sizeForKeyboard);
         window.visualViewport?.addEventListener('scroll',sizeForKeyboard);
@@ -805,20 +963,22 @@
         });
     }
     function open(trigger,mode='remote') {
+        if(mode==='seats' && seats) return seats.open(trigger);
         if(!dialog) build();
         if(dialog.open) {
             if(!invitation && (!session || connected())) chooseView(mode);
             return;
         }
         returnTo=trigger;
-        view=mode==='scan' || mode==='draft' ? mode : 'remote';
+        view=['scan','draft','continuity'].includes(mode)?mode:'remote';
         render();
         dialog.showModal();
         sizeForKeyboard();
-        if(received && view!=='draft') say('A draft is waiting in Drafts.');
+        if(received && view!=='draft') say(received.bundle?'A transfer is waiting for review.':'A draft is waiting in Drafts.');
     }
     function takeInvite() {
         const captured=window.takeAmrBridgeInvite?.();
+        if(captured?.seat) return seats?.join(captured);
         if(!captured || session || dialog?.open) return;
         invitation=captured;
         open(null);
@@ -828,7 +988,20 @@
             render();
         },Math.max(0,captured.until-Date.now()));
     }
-    window.AmrBridge=Object.freeze({open,get connected(){return connected();},get pending(){return !!received;}});
+    window.AmrBridge=Object.freeze({open,get connected(){return connected();},get pending(){return !!received;},
+        get transferPending(){return !!received?.bundle;}});
+    let transferScope=0;
+    window.addEventListener('amr-sync-scope-change',()=>{
+        transferScope++;
+        if(!session)return;
+        session.collect=null;
+        if(received?.bundle?.key==='journal'){
+            received=null;transmit('receipt','declined');syncFooter();
+        }
+        if(dialog.open && view==='continuity'){
+            render();say('Your result link changed. Check the active journal before transferring.');
+        }
+    });
     document.addEventListener('visibilitychange',()=>{if(document.hidden) pauseSlides();});
     window.addEventListener('amr-bridge-scan',takeInvite);
     if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',takeInvite,{once:true});

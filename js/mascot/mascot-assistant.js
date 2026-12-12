@@ -156,6 +156,7 @@
     decisions: ['Decisions', 'book-open', 'Review your decision journal'],
     remote: ['Phone remote', 'mobile-screen', 'Pair a presentation screen'],
     draft: ['Move a draft', 'arrow-right-arrow-left', 'Continue on a second device'],
+    continuity: ['Transfer saved work', 'box-archive', 'Copy a bank, goals or journal'],
     scan: ['Scan notes', 'camera', 'Bring a handwritten note'],
     profile: ['Practice profile', 'chart-column', 'See skills and learning style'],
     boardroom: ['Boardroom', 'briefcase', 'Rehearse a proposal', 'Make your case…'],
@@ -183,10 +184,10 @@
 
   function updateShortcuts() {
     shortcuts.querySelector('[data-shortcut="decisions"]').hidden=!window.AmrGuide?.reviewDue?.();
-    const remote=shortcuts.querySelector('[data-shortcut="remote"],[data-shortcut="draft"]');
+    const remote=shortcuts.querySelector('[data-shortcut="remote"],[data-shortcut="draft"],[data-shortcut="continuity"]');
     remote.hidden=!(window.AmrBridge?.connected || window.AmrBridge?.pending);
-    remote.textContent=window.AmrBridge?.pending?'Review draft':'Phone remote';
-    remote.dataset.shortcut=window.AmrBridge?.pending?'draft':'remote';
+    remote.textContent=window.AmrBridge?.transferPending?'Review transfer':window.AmrBridge?.pending?'Review draft':'Phone remote';
+    remote.dataset.shortcut=window.AmrBridge?.transferPending?'continuity':window.AmrBridge?.pending?'draft':'remote';
   }
   window.addEventListener('amr-bridge-change',()=>{if(panel.open) updateShortcuts();});
   window.addEventListener('amr-guide-change',()=>{if(panel.open) updateShortcuts();});
@@ -231,6 +232,7 @@
   panel.addEventListener('close', () => {
     panel.classList.remove('open');
     context.recalling = false;
+    endExchange();
     stopVoice();
     if (!finder.hidden) showFinder(false, false);
     if (!modeList.hidden) showModes(false, false);
@@ -466,7 +468,7 @@
       return;
     }
     const destination=['guide','teach','profile','decisions','numbers'].includes(id)?'AmrGuide':
-      ['remote','scan','draft'].includes(id)?'AmrBridge':id==='bank'?'AmrBank':'';
+      ['remote','scan','draft','continuity'].includes(id)?'AmrBridge':id==='bank'?'AmrBank':'';
     if (destination) {
       modeButton.focus({preventScroll:true});
       if(window[destination]?.open) window[destination].open(modeButton,id,question);
@@ -564,6 +566,65 @@
     }, {once:true});
   }
 
+  // Keep the entire conversation readable from the start. Only the newest
+  // answer has live actors. The audience picker and replay never use audio.
+  let exchange;
+  function endExchange() {
+    if (!exchange) return;
+    const {rows,actors,watch,timer,replay}=exchange;
+    watch.disconnect();
+    clearTimeout(timer);
+    for (const actor of actors) { window.AmrArt?.cancel(actor); actor.remove(); }
+    for (const row of rows) delete row.dataset.turn;
+    replay?.remove();
+    exchange=null;
+  }
+  function playExchange(reply) {
+    endExchange();
+    const rows=[...reply.querySelectorAll('.amr-viewpoint')];
+    if (!rows.length || !window.AmrArt || window.safeStorage?.get('amr-page-visible')==='false') return;
+    const roles={Business:'business-view',Technology:'technology-view'};
+    const speakers=rows.filter(r=>roles[r.dataset.viewpoint]);
+    if (!speakers.length) return;
+    const actors=speakers.map(line=>{
+      const actor=document.createElement('span');
+      actor.className='amr-view-actor';
+      actor.setAttribute('aria-hidden','true');
+      line.prepend(actor);
+      return actor;
+    });
+    const watch=new MutationObserver(()=>{if (!reply.isConnected) endExchange();});
+    watch.observe(thread,{childList:true});
+    const state=exchange={watch,actors,rows};
+    function step(i) {
+      clearTimeout(state.timer);
+      if (exchange!==state || !panel.open || !reply.isConnected) return;
+      const quiet=window.AmrLife?.mode==='quiet' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+      rows.forEach((line,index)=>{
+        if (!quiet && index===i) line.dataset.turn='active';
+        else delete line.dataset.turn;
+      });
+      speakers.forEach((line,index)=>{
+        const pose=roles[line.dataset.viewpoint];
+        if (quiet || line===rows[i]) window.AmrArt.paint(actors[index],pose);
+        else if (i===0) window.AmrArt.paint(actors[index],'listen-close');
+      });
+      if (!quiet && rows[i]) {
+        const pose=roles[rows[i].dataset.viewpoint] || 'agree';
+        paintPortrait({pose,discover:true});
+        if (rows.length>1) state.timer=setTimeout(()=>step(i+1),Math.min(6000,2200+rows[i].textContent.length*17));
+      }
+    }
+    if (speakers.length===2 && window.AmrLife?.mode!=='quiet' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const replay=state.replay=document.createElement('button');
+      replay.type='button';
+      replay.className='amr-replay-views';
+      replay.textContent='Replay both perspectives';
+      replay.onclick=()=>{actors.forEach(a=>window.AmrArt.cancel(a));step(0);};
+      rows[0].before(replay);
+    }
+    step(0);
+  }
   function presentLocal(text, source, focusReply) {
     const cues = {
       boardroom: rehearsal?.done ? 'pack-report' : rehearsal ? 'mirror-talk' : 'miniature-bank',
@@ -588,6 +649,7 @@
       reply.append(line);
     }
     labelAnswer(reply, source);
+    playExchange(reply);
     initialPrompts();
     if (focusReply) { reply.tabIndex = -1; reply.focus({preventScroll:true}); }
     revealReply(reply, true);
@@ -1016,7 +1078,7 @@
     button.textContent = 'Stop';
     button.setAttribute('aria-pressed', 'true');
     utterance.onstart = () => {
-      if (narration === current) window.AmrCharacter?.speak(sprite, true);
+      if (narration === current) window.AmrCharacter?.speak(sprite, true, text);
     };
     utterance.onboundary = event => {
       if (narration === current && event.name === 'word') {

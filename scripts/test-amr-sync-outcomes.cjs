@@ -41,9 +41,10 @@ function browser(rpc, items = new Map(), skew = 0, session = new Map()) {
     const env = {window:win,localStorage:store,document,navigator,crypto:webcrypto,queueMicrotask,Event,
         setTimeout:()=>1, clearTimeout(){},AbortController,TextEncoder,performance,btoa,atob,location:{origin:'https://app.example'},
         Date:class extends Date { static now(){return Date.now() + skew;} }, fetch:rpc};
-    for (const file of ['js/components/shared/storage-helpers.js','js/mascot/amr-result-memory.js','js/mascot/amr-memory-sync.js'])
+    for (const file of ['js/components/shared/storage-helpers.js','js/mascot/amr-result-memory.js','js/mascot/amr-memory-sync.js',
+        'js/mascot/amr-coach.js','js/mascot/amr-guide.js'])
         runInNewContext(readFileSync(join(__dirname,'..',file),'utf8'),env,{filename:file});
-    return {items, navigator, api:win.AmrMemorySync, store:win.AmrResultMemory,
+    return {items, navigator, api:win.AmrMemorySync, store:win.AmrResultMemory,guide:win.AmrGuide,
         run(taskKey, score, savedAt, tool='example') {
             const caption=score+' points';
             win.AmrResultMemory.save({snapshot:{tool,taskKey,caption,tone:'neutral',kind:'result',
@@ -92,6 +93,55 @@ test('a durable offline write survives restart, retries idempotently and cannot 
     desktop.navigator.onLine=false;desktop.run('alpha',2,3000);
     await phone.api.clear();desktop.navigator.onLine=true;await desktop.api.refresh();await desktop.api.refresh();
     assert.equal(desktop.result(),null);await phone.api.refresh();assert.equal(phone.result(),null);
+});
+test('decision journals survive local and remote clears while staying separate across links and devices',async()=>{
+    const service=server(), requests=[];
+    const rpc=async(url,options)=>{requests.push(options.body);return service(url,options);};
+    const second=browser(rpc);
+    let first=browser(rpc);
+    const texts=()=>first.guide.exportMemory().decisions.map(d=>d.text).join(',');
+    const save=text=>assert.equal(first.guide.importMemory({practice:{},decisions:[
+        {tool:'mysteryshop',text,reason:'Private rationale',due:'2026-12-21',created:123,taskKey:'',baseline:0}
+    ]}),true);
+    save('Browser only');
+    const {code}=await first.api.create();
+    assert.equal(texts(),'');
+    assert.match(first.items.get('amr-decisions-v1/device'),/Browser only/);
+    save('Private link A');
+    await second.api.join(code);
+    assert.equal(second.guide.exportMemory().decisions.length,0);
+    await first.api.clear();
+    assert.equal(texts(),'Private link A');
+    first=browser(rpc,first.items);
+    await second.api.refresh();
+    await second.api.clear();
+    await first.api.refresh();
+    assert.equal(texts(),'Private link A');
+    first.api.disconnect();
+    assert.equal(texts(),'Browser only');
+    const other=await first.api.create();
+    assert.equal(texts(),'');
+    save('Private link B');
+    first.api.disconnect();
+    await second.api.clear();
+    await first.api.join(code);
+    assert.equal(texts(),'Private link A');
+    first.api.disconnect();
+    await first.api.join(other.code);
+    assert.equal(texts(),'Private link B');
+    assert.ok(![...first.items.keys()].some(key=>key.includes(code.replaceAll('-','').toLowerCase())));
+    assert.doesNotMatch(requests.join(''),/Browser only|Private link|Private rationale/);
+});
+test('existing epoch-keyed journals stay available across an upgrade and a linked result clear',async()=>{
+    const rpc=server(), owner=browser(rpc);
+    await owner.api.create();
+    const {code,epoch}=JSON.parse(owner.items.get('bilingual_amr_link_v1'));
+    const earlier=new Map([['bilingual_amr_link_v1',JSON.stringify({code,epoch})],['amr-decisions-v1/'+epoch,
+        JSON.stringify([{tool:'mysteryshop',text:'Original',reason:'Rationale',due:'2026-12-21',created:1,taskKey:'',baseline:0}])]]);
+    const client=browser(rpc,earlier);
+    await client.api.clear();
+    assert.equal(client.guide.exportMemory().decisions[0].text,'Original');
+    assert.equal(browser(rpc,earlier).guide.exportMemory().decisions[0].text,'Original');
 });
 test('device clock drift preserves run order across a pairing and fresh reruns', async () => {
     const day=86400000, rpc=server(), fast=browser(rpc,new Map(),day), slow=browser(rpc,new Map(),-day);

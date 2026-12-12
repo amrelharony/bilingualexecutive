@@ -23,6 +23,50 @@
     let localOnly=false,recover=false,currentFile=null;
     let debateTimer=0;
     let votes={},peer={},study=null,archive=-1,alternative=0;
+    const occupied=new Map();
+    const notifyBoard=()=>window.dispatchEvent(new CustomEvent('amr-bank-board'));
+    const boardOpen=()=>!!dialog?.open && (view==='board'||view==='deck')&&!confirmed;
+    const privatePrompts=[
+        'Ask which customer gain justifies the release risk.',
+        'Ask whether the new accounts cover the cost of upkeep.',
+        'Ask which dependency the team will retire first.',
+        'Agree a threshold for pausing the rollout.',
+        'Ask who will handle exceptions when the team is busy.',
+        'Check whether people who need help can still finish.'
+    ];
+    function seatChange(role) {
+        delete votes[role];delete peer[role];
+        confirmed=override=false;
+        if(boardOpen())show(view,true);
+        else notifyBoard();
+    }
+    function reserve(role) {
+        if(!M.roles.includes(role)||occupied.has(role))return false;
+        occupied.set(role,state.round);
+        seatChange(role);return true;
+    }
+    function release(role) {
+        if(!occupied.delete(role))return false;
+        seatChange(role);return true;
+    }
+    function brief(role) {
+        const i=M.roles.indexOf(role);
+        if(i<0||!occupied.has(role))return null;
+        const open=boardOpen();
+        const d=M.preview(state,study),v=d.votes[i];
+        const last=state.history.at(-1);
+        let debrief='';
+        if(last&&last.round>=occupied.get(role)) {
+            const actual=M.preview({...last,points:last.before},last.study);
+            const position=last.ballot[i]?'yes':'no';
+            debrief=stamp(last)+' · '+(last.live[i]?'Your vote':'Simulated vote')+' was '+position+'. '+
+                actual.votes[i].measure+' '+privatePrompts[i];
+        }
+        return {open,round:state.round,title:open?M.story(state).title:'',
+            proposal:open?d.selected[0]+' · '+d.guard[0]:'',
+            advice:open?v.measure+' '+privatePrompts[i]+' '+v.reason:'',
+            debrief,vote:typeof votes[role]==='boolean'?(votes[role]?'yes':'no'):''};
+    }
     function summary() {
         return {...M.career(state),points:{...Object.fromEntries(M.fields.map((f,i)=>[f,state.points[i]]))},
             budget:state.budget,skills:state.skills.slice(),closedTurns:state.round};
@@ -55,6 +99,24 @@
         if(event) broadcast();
         return true;
     }
+    function transferSummary(data) {
+        const valid=M.restore(data);
+        if(!valid)return null;
+        const {rank,quarter,day}=M.career(valid);
+        return {rank,quarter,day,closedTurns:valid.round};
+    }
+    function importBackup(data) {
+        const next=M.restore(data);
+        if(!next||external()||!store)return false;
+        const raw=JSON.stringify(next);
+        if(!store.set(key,raw))return false;
+        state=next;currentFile=raw;recover=localOnly=false;
+        study=null;archive=-1;resetBallot();
+        for(const role of occupied.keys())occupied.set(role,state.round);
+        if(dialog?.open)show('bank');
+        else notifyBoard();
+        broadcast();return true;
+    }
     window.addEventListener('storage',e=>{if(e.key===key || e.key===null) external();});
     function receipts() {
         const all=window.AmrResultMemory?.all()||[];
@@ -65,10 +127,11 @@
         return all.sort((a,b)=>b.savedAt-a.savedAt).flatMap(row=>{
             const s=row.snapshot;
             const chapter=window.AmrCoach?.chapterFor?.(s?.tool);
-            if(!s||row.preview||row.persisted===false||s.kind==='decision'||!catalog.includes(s.tool)||
+            if(!s||row.preview||row.persisted===false||!catalog.includes(s.tool)||
                 !M.evidence[chapter]||seen.has(s.tool)) return [];
             seen.add(s.tool);
             return [{tool:s.tool,savedAt:row.savedAt,run:row.runId,chapter,caution:s.tone==='caution',
+                metric:s.metric||null,
                 label:labels.get(s.tool)||s.tool}];
         });
     }
@@ -182,6 +245,17 @@
         box.replaceChildren();title(box,'15-day forecast');
         stats(box,[['Completions',fmt(d.finances.accounts)],['Upkeep',d.finances.cost],['Net credits',signed(d.finances.net)]]);
         graph(box,s.points,d.after);
+        if(d.ops) {
+            const info=details(box,'What carries into the next turn?');
+            for(const [i,name] of M.operatingNames.entries()){
+                const row=make('div',info,'mb-spread mb-driver');
+                make('span',row,'',name);
+                make('strong',row,'',d.ops.opening[i]+' → '+d.ops.after[i]+(i===3?'%':''));
+            }
+            for(const [name,delta] of d.ops.next) p(info,name+' · '+chips(delta),'mb-check');
+            if(!d.ops.next.length)small(info,'No extra operating pressures at these levels.');
+            small(info,'Handoffs at 55 or more cause delays. At 20 or below, delivery improves. AI exposure at 55 triggers review and automation at 45 frees staff. Nova can win applicants with a lead of 12 percentage points.');
+        }
         const funds=make('div',box,'mb-spread');
         make('span',funds,'','Project credits left');
         make('strong',funds,d.affordable?'':'mb-bad',(s.budget-d.spend)+' of '+s.budget);
@@ -190,10 +264,11 @@
     function bank() {
         const s=state,current=M.story(s),d=M.preview(s,study);
         const [main,side]=columns();
-        const art=hero(main,'hq','Chapter 9 · Bank simulation',current.title);
+        const art=hero(main,'hq',M.career(s).rank+' · Bank simulation',current.title);
         steps(art,s);
         const body=section(main);
         p(body,current.detail,'mb-lead');
+        p(body,current.responsibility,'mb-mandate');
         label(body,'Choose a 15-day plan');
         const pick=make('div',body,'mb-plans');
         const order=[[0,1,2],[2,0,1],[1,2,0],[0,2,1],[1,0,2],[2,1,0]][current.index];
@@ -213,6 +288,10 @@
         const explanation=details(body,'How to play');
         p(explanation,'Guide Meridian Trust through six 15-day decisions per quarter. Pick a plan, review its impact, then ask six board members to vote. Only your confirmation advances the clock.');
         p(explanation,'Amr keeps this game and your draft choices in this browser. Each turn models a fresh group of applicants. The scores, budgets and votes are fictional.');
+        const duty=make('div',body,'mb-duty');
+        label(duty,d.assignment.task);
+        p(duty,d.assignment.target);
+        small(duty,d.assignment.met?'This plan meets your role target.':'Optional role target. Revisit it in the plan or on a later turn.');
         if(s.round) button(body,'See the last result',()=>show('history'),'mb-text','chart-line');
         const acts=['miniature-bank','technical-debt','clip-ready','listen-close','report-ready','chess-match'];
         const pose=s.plan===0?acts[current.index]:d.delta[3]>3?'ask-again':d.delta[4]>4?'paper-storm':'read-chart';
@@ -249,6 +328,14 @@
         p(box,d.finances.income+' income − '+d.finances.cost+' upkeep − '+d.spend+' project = '+signed(d.finances.net)+' net credits.');
         p(box,'The budget limits project spending. Operating surplus or loss is tracked separately.');
         p(box,'Each turn adds 2 debt. Above 49 debt, delivery loses 1 point per 15 excess points, rounded up. At 58 risk a backlog takes 4 completion, 2 delivery and 1 team point. Below 40 team health, delivery loses 3 and risk rises 2.');
+        if(d.ops){
+            p(box,'Study effects are combined by index, multiplied by '+(s.settings.weight??100)+'% and rounded to the nearest point, up to 6 either way. Delivery and team gains reduce future handoffs point for point. Risk changes also carry into AI exposure.');
+            for(const [i,name] of M.operatingNames.entries()) {
+                const effect=d.ops.after[i]-d.ops.opening[i];
+                small(box,name+' · '+d.ops.opening[i]+' → '+d.ops.after[i]+' ('+signed(effect)+')');
+            }
+            p(box,'Nova adds 1 point each turn, or 3 at quarter close, plus market pressure. All indicators stay between 0 and 100.');
+        }
         small(box,'These are adjustable teaching assumptions for a fictional bank.');
     }
     function lab() {
@@ -262,16 +349,32 @@
             [i,name+(required>level?' · '+M.ranks[required-1]:''),required>level]),s.guard,v=>change({guard:+v}));
         small(first,d.guard[1]+(s.guard?' '+chips(d.guard[3])+'.':''));
         objective(main,s);
-        const results=section(main,'Use a saved study');
+        const results=section(main,'Test saved results');
         const eligible=receipts();
-        const selected=eligible.findIndex(r=>r.tool===study?.tool&&r.savedAt===study?.savedAt);
+        const chosen=M.studyList(study);
         if(eligible.length) {
-            select(results,'evidence','Optional evidence',[['','No study'],...eligible.map((r,i)=>[i,r.label+' · '+new Date(r.savedAt).toLocaleDateString()])],
-                selected<0?'':selected,v=>{
-                    study=v===''?null:eligible[+v];resetBallot();show(view,true);
+            small(results,'Blend up to three tools. The bank uses the latest saved task from each tool.');
+            if(chosen.length<3 && eligible.length>chosen.length) {
+                const options=eligible.flatMap((r,i)=>chosen.some(item=>item.tool===r.tool)?[]:
+                    [[i,r.label+' · '+new Date(r.savedAt).toLocaleDateString()]]);
+                select(results,'evidence','Add a study',[['','Choose a tool'],...options],'',v=>{
+                    if(v===''||!eligible[+v])return;
+                    study=[...chosen,eligible[+v]];resetBallot();show(view,true);
                 });
-            if(study) p(results,'Extra check · '+M.evidence[study.chapter][0]+' · '+chips(M.evidenceEffect(study)),'mb-check');
-            small(results,'A caution result directs effort to risk. Other studies improve the focus area. Only the subject and caution flag enter your game history. The selection clears when you close.');
+            }
+            for(const item of chosen){
+                const row=make('div',results,'mb-contribution');
+                make('strong',row,'',item.label);
+                const {metric}=item, {rule}=M.signal(item);
+                if(metric) p(row,metric.label+' · '+fmt(metric.value)+' '+metric.unit);
+                small(row,rule);
+                p(row,'Base effect · '+chips(M.evidenceEffect(item)));
+                button(row,'Remove '+item.label,()=>{
+                    const rest=chosen.filter(other=>other!==item);
+                    study=rest.length?rest:null;resetBallot();show(view,true);
+                },'mb-text','xmark','remove-'+item.tool);
+            }
+            small(results,'Each study moves one index by up to 4 points. Only the topic, caution flag and simulated points enter your history. Your measurements stay here.');
         } else {
             small(results,'Run a tool such as Mystery-Shop Test or Pilot ROI. Its latest saved result can guide an extra check here.');
         }
@@ -290,13 +393,15 @@
             const el=make('input',row);
             Object.assign(el,{id:'mb-rate-'+k,type:'range',min,max,step,value:s.settings[k]});
             field.htmlFor=el.id;
-            const tip={demand:'Volume affects applications and income.',adoption:'Scales only the plan’s positive completion gain.',pressure:'Each point lowers completion and team health by 1 and adds 1 risk.'};
+            const tip={demand:'Volume affects applications and income.',adoption:'Scales only the plan’s positive completion gain.',pressure:'Each point lowers completion and team health by 1, adds 1 risk and helps Nova.',weight:'Set to zero to compare the plan without evidence.'};
             small(row,tip[k]);
+            const combined=k==='weight'&&chosen.length?p(row,'Combined effect · '+chips(d.review),'mb-check'):null;
             el.addEventListener('input',()=>{
                 const settings={...state.settings,[k]:el.valueAsNumber};
                 if(!save({...state,settings}))return;
                 resetBallot();
                 const outcome=M.preview(state,study);
+                if(combined)combined.textContent='Combined effect · '+chips(outcome.review);
                 number.textContent=fmt(el.valueAsNumber);
                 forecast(projection,state,outcome);explain(numbers,outcome,state);
                 footer.querySelector('.mb-small').textContent=previewLine(outcome);
@@ -311,14 +416,17 @@
         el.setAttribute('aria-hidden','true');
         el.style.backgroundPosition=(i%3)*50+'% '+Math.floor(i/3)*100+'%';
     }
-    function vote(i,value,device=false) {
-        person=i;
+    function vote(i,value,device=false,seat) {
         const role=M.roles[i];
+        if(seat ? seat!==role||!occupied.has(role) : occupied.has(role))return 'This seat belongs to another participant';
+        if(confirmed)return 'Return to debate to vote';
+        if(!seat)person=i;
         if(value===undefined) {delete votes[role];delete peer[role];}
         else {votes[role]=value;peer[role]=device;}
         override=confirmed=false;
-        if(view==='deck') slide=i+2;
-        show(view,view!=='deck'&&!device);
+        if(view==='deck'&&!seat) slide=i+2;
+        if(!seat||view!=='deck'||slide===8)show(view,!!seat||view!=='deck'&&!device);
+        else notifyBoard();
         const result=value===undefined?'back to simulated vote':(value?'yes':'no');
         const msg=M.labels[i]+' · '+result;
         announce((device?'Phone vote · ':'')+msg);
@@ -332,12 +440,28 @@
         label(words,people[i]+' · '+seats[i]);
         p(words,'“'+v.measure+' '+v.reason+'”');
         small(words,'Recommendation · '+(v.yes?'Yes':'No'));
+        const peerOrder=[3,2,4,5,1,0];
         const other=ballot.votes.findIndex(w=>w.yes!==v.yes);
-        if(other!==-1) {
-            const reply=make('div',box,'mb-answer');
-            make('strong',reply,'',people[other]+' · '+M.labels[other]);
-            p(reply,'“'+ballot.votes[other].reason+'”');
-        }
+        const j=other===-1?peerOrder[i]:other;
+        const counter=ballot.votes[j];
+        const reply=make('div',box,'mb-answer');
+        make('strong',reply,'',people[j]+' · '+M.labels[j]);
+        p(reply,'“'+counter.measure+' '+counter.reason+'”');
+        // Compare all affordable alternatives against this particular pair
+        // of seats, holding safeguards, inputs and external pressures fixed.
+        const current=M.preview(state,study);
+        const support=d=>Number(d.votes[i].yes)+Number(d.votes[j].yes);
+        const options=M.plans[current.index].map((_,plan)=>({...M.preview({...state,plan},study),plan}))
+            .filter(d=>d.affordable&&d.plan!==state.plan)
+            .sort((a,b)=>support(b)-support(a)||M.tally(b).yes-M.tally(a).yes||b.finances.net-a.finances.net);
+        const alt=options[0];
+        if(alt) {
+            const alternative=make('div',box,'mb-counter');
+            label(alternative,'Counterproposal · '+alt.selected[0]);
+            p(alternative,alt.votes[i].measure+' '+alt.votes[j].measure);
+            small(alternative,'Simulated support · '+M.tally(current).yes+' → '+M.tally(alt).yes+' of 6. Net credits · '+signed(current.finances.net)+' → '+signed(alt.finances.net)+'.');
+            if(view==='board')button(alternative,'Try this and clear votes',()=>change({plan:alt.plan}),'mb-text','rotate','counter');
+        } else small(reply,'Only this plan fits the remaining budget. Try another safeguard instead.');
     }
     function room(box,ballot) {
         const group=make('div',box,'mb-seats');
@@ -346,13 +470,14 @@
             b.setAttribute('aria-pressed',String(i===person));
             face(b,i);
             make('strong',b,'',M.labels[i]);
-            make('span',b,v.actual?'mb-good':'mb-bad',(v.live?(peer[v.role]?'Phone · ':'You · '):'')+(v.actual?'Yes':'No'));
+            make('span',b,v.actual?'mb-good':'mb-bad',(occupied.has(v.role)?(v.live?'Seat · ':'Auto · '):v.live?(peer[v.role]?'Phone · ':'You · '):'')+(v.actual?'Yes':'No'));
         }
     }
     const boardCount=ballot=>ballot.yes+' of 6 in favor';
     function accept() {
         if(!confirmed||view!=='board'||!dialog.open)return;
-        if(study&&!receipts().some(r=>study.tool===r.tool&&study.savedAt===r.savedAt&&study.run===r.run)) {
+        const current=study?receipts():[];
+        if(M.studyList(study).some(item=>!current.some(r=>item.tool===r.tool&&item.savedAt===r.savedAt&&item.run===r.run))) {
             clearStudy();return;
         }
         const next=M.commit(state,study,votes,override);
@@ -389,17 +514,23 @@
         label(cue,'Pick a seat');
         button(cue,'Play debate',()=>{from='board';slide=2;show('deck',false,true);},'mb-text','play','debate');
         room(body,ballot);
+        if(window.AmrBridge?.open) {
+            button(body,'Invite board members',b=>window.AmrBridge.open(b,'seats'),'mb-action mb-invite','user-plus','seats');
+            if(occupied.size)small(body,occupied.size+' of 6 seats reserved. The simulation votes for any member who has not voted.');
+        }
         opinion(body,ballot,person);
         const v=ballot.votes[person];
         const ballotBox=section(side);
-        title(ballotBox,'Vote as '+M.labels[person]);
-        small(ballotBox,'Your vote replaces this seat’s recommendation. The latest vote here or from a linked phone counts.');
+        const reserved=occupied.has(v.role);
+        title(ballotBox,reserved?M.labels[person]+' · Reserved':'Vote as '+M.labels[person]);
+        small(ballotBox,reserved?'Only the person connected to this seat can vote here.':'Vote for an open seat here or from a linked phone. The latest vote counts.');
         const group=make('div',ballotBox,'mb-pair');
         for (const yes of [true,false]) {
             const b=button(group,yes?'Yes':'No',()=>vote(person,yes),'mb-action',yes?'check':'xmark','vote-'+yes);
+            b.disabled=reserved;
             b.setAttribute('aria-pressed',String(v.live&&v.actual===yes));
         }
-        if(v.live) button(ballotBox,'Restore simulated vote',()=>vote(person,undefined),'mb-text','rotate-left','restore-vote');
+        if(v.live&&!reserved) button(ballotBox,'Restore simulated vote',()=>vote(person,undefined),'mb-text','rotate-left','restore-vote');
         coach(side,!ballot.decision?'ask-again':v.live?'listen-close':'mirror-talk',boardAdvice(d,ballot),'Amr’s advice');
         const score=section(side);
         forecast(score,state,d);
@@ -462,7 +593,7 @@
                     slide+=1;show('deck',false,slide<8);
                 },7500);
             }
-            small(card,'This screen is a review. A linked phone can vote from any seat.');
+            small(card,'Participants vote from their own seats. The host can vote for unclaimed seats.');
         } else {
             hero(box,'room',d.selected[0],boardCount(ballot));
             const summary=section(box,'Tally');
@@ -479,11 +610,12 @@
     }
     // The paired phone receives short public labels only. It cannot access
     // receipts, change spending or finalize/override a decision.
-    function present(action) {
+    function present(action,seat) {
         const match=/^vote-(ceo|cfo|cto|cro|chro|customer)-(yes|no)$/.exec(action);
+        if(seat!==undefined&&(!match||!occupied.has(seat)||match[1]!==seat))return 'Vote from your own seat';
         if(match) {
             if(!dialog?.open || !['board','deck'].includes(view))return 'Open the board or review first';
-            return vote(M.roles.indexOf(match[1]),match[2]==='yes',true);
+            return vote(M.roles.indexOf(match[1]),match[2]==='yes',true,seat);
         }
         if(action==='close') {
             if(dialog?.open && view==='deck') show(from);
@@ -506,9 +638,15 @@
         const answer=section(box);
         label(answer,stamp(r)+' · '+(r.ballot.filter(Boolean).length>=4?'Approved':'Override'));
         title(answer,d.selected[0]);
-        small(answer,d.guard[0]+(r.study?' · '+M.evidence[r.study.chapter][0]+(r.study.caution?' (caution)':''):''));
+        small(answer,[d.guard[0],...M.studyList(r.study).map(item=>M.evidence[item.chapter][0]+(item.caution?' (caution)':''))].join(' · '));
         stats(answer,[['Completions',fmt(r.accounts)],['Net credits',signed(r.net)],['Yes votes',r.ballot.filter(Boolean).length+'/6']]);
         graph(answer,r.before,r.after);
+        if(d.assignment){
+            const duty=make('div',answer,'mb-duty');
+            label(duty,M.ranks[(r.level||1)-1]+' · '+d.assignment.task);
+            p(duty,d.assignment.target);
+            small(duty,d.assignment.met?'Target met.':'Target missed. Compare an alternative in Results.');
+        }
         const result=details(answer,'Review votes & calculations');
         for(const [i,val] of r.ballot.entries()) {
             const line=make('div',result,'mb-spread');
@@ -564,6 +702,12 @@
             label(missed,'Try next quarter · '+M.topics[r.round%6][0]);
             p(missed,r.ballot.filter(Boolean).length<4?'An override does not earn a skill. Win at least four votes.':M.topics[r.round%6][1]);
         }
+        if(career.level>r.level) {
+            const reward=section(main,'Promotion · '+career.rank);
+            p(reward,M.mandates[career.level-1][2]);
+            small(reward,'Unlocked · '+M.perks[career.level-1]+' and a mentoring case.');
+            button(reward,'Meet your trainee',()=>show('career'),'mb-action','comments');
+        }
         if(quarterEnd) {
             closeReport(main,r);
             small(section(main),'The next budget starts at '+state.budget+' credits. All five scores carry forward.');
@@ -604,11 +748,39 @@
         coach(side,'read-chart',reflection(r),'Amr’s debrief');
         action('Continue',()=>show('bank'),'Quarter '+M.career(state).quarter+' · Day '+M.career(state).day);
     }
+    function mentoring(box,c) {
+        const count=state.mentored.filter(Boolean).length;
+        const area=section(box,'Mentoring · '+count+' of 6');
+        small(area,'Choose what you would teach a colleague. You can revisit earlier cases.');
+        for(let i=c.level-1;i>=0;i--){
+            const [brief,,responsibility,question,answers,correct,why]=M.mandates[i];
+            const item=details(area,M.ranks[i]+' · '+(state.mentored[i]?'Completed':brief));
+            item.open=i===c.level-1;
+            label(item,responsibility);p(item,question);
+            const choices=make('div',item,'mb-plans');
+            const feedback=make('p',item,'mb-note');feedback.setAttribute('role','status');
+            if(state.mentored[i])feedback.textContent=why;
+            answers.forEach((text,index)=>{
+                const b=button(choices,text,()=>{
+                    const next=M.mentor(state,i,index);
+                    if(next&&!state.mentored[i]) {
+                        if(!save(next,true))return;
+                        area.querySelector('h3').textContent='Mentoring · '+state.mentored.filter(Boolean).length+' of 6';
+                        item.querySelector('summary').textContent=M.ranks[i]+' · Completed';
+                    }
+                    for(const choice of choices.children)choice.setAttribute('aria-pressed',String(b===choice));
+                    feedback.textContent=next?'Good advice. '+why:'Try again. '+why;
+                },'mb-plan',null,'mentor-'+i+'-'+index);
+                b.setAttribute('aria-pressed',String(state.mentored[i]&&correct===index));
+            });
+        }
+    }
     function career() {
         const c=M.career(state);
         const [main,side]=columns();
         if(c.graduated)diploma(main);
         else hero(main,'hq','Career · Level '+c.level+' of 6',c.rank);
+        mentoring(main,c);
         const skills=section(main,'Skills · '+state.skills.filter(Boolean).length+' of 5');
         small(skills,'Pursue one target per turn. Meet it with four votes and keep the skill. Targets stop at the scale limits of 0 and 100.');
         for(const [i,[name,goal]] of M.topics.entries()) {
@@ -625,15 +797,17 @@
             const words=make('div',row);
             make('strong',words,'',(i+1)+' · '+rank);
             small(words,M.perks[i]+' · '+M.safeguards[i+1][0]);
+            small(words,M.mandates[i][2]);
         });
         const all=section(side,'Your bank so far');
         stats(all,[['Turns',fmt(state.round)],['Completed',fmt(state.completed)],['Net credits',signed(state.totalNet)]]);
-        small(all,'This career and bank history are local to this browser. Phone votes are temporary until you confirm a decision.');
-        if(state.round || recover) {
+        small(all,'Bank and career progress stay in this browser unless you choose to transfer them. Phone votes are temporary until you confirm a decision.');
+        if(state.round || state.mentored.some(Boolean) || recover) {
             const reset=details(all,'Start over');
             p(reset,'This permanently clears your bank history, draft, skills and office upgrades on this device. Other tools and saved results stay intact.');
             button(reset,'Reset this bank',()=>{
                 if(!save(M.initial(),true,true))return;
+                for(const role of occupied.keys())occupied.set(role,0);
                 resetBallot();study=null;archive=-1;show('bank');announce('A new bank is ready.');
             },'mb-action mb-bad','rotate-left','reset');
         }
@@ -658,13 +832,14 @@
             p(content,txt,'mb-alert');
         }
         pages[view](playing);
+        notifyBoard();
         nav.hidden=view==='deck';
         if(!nav.hidden) for(const [name,text,glyph] of tabs) {
             const b=button(nav,text,()=>show(name),'mb-tab',glyph,'tab-'+name);
             if(name===(view==='debrief'?'history':view)) b.setAttribute('aria-current','page');
         }
         content.scrollTop=preserve?top:0;
-        if(dialog.open) {
+        if(dialog.open&&!document.querySelector('dialog[open]:not(#amr-bank):focus-within')) {
             const active=focus&&Array.from(dialog.querySelectorAll('[data-key]')).find(el=>el.dataset.key===focus);
             (active||content).focus({preventScroll:true});
         }
@@ -698,6 +873,7 @@
             pauseDebate();
             if(stage)window.AmrArt?.cancel(stage);
             stage=null;study=null;archive=-1;resetBallot();
+            notifyBoard();
             content.replaceChildren();footer.replaceChildren();nav.replaceChildren();
             if(invoker?.isConnected)invoker.focus({preventScroll:true});
             invoker=null;
@@ -713,5 +889,6 @@
         if(tab==='deck'){from='board';slide=0;}
         show(tabs.some(([id])=>id===tab)||tab==='deck'?tab:'bank');
     }
-    window.AmrBank=Object.freeze({open,state:summary,present});
+    window.AmrBank=Object.freeze({open,state:summary,present,reserve,release,brief,
+        backup:()=>M.restore(state),transferSummary,importBackup});
 })();
