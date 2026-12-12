@@ -122,6 +122,20 @@ html[data-theme="light"] {
 .amr-sync-controls button:disabled { opacity: .65; }
 .amr-sync-controls .amr-sync-note { color: var(--shell-muted); font-size: .78rem; }
 .amr-sync-controls [data-amr-sync-feedback]:empty { display: none; }
+.amr-sync-controls [data-amr-sync-qr] { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; margin: 5px 0 9px; }
+.amr-pair-sheet { box-sizing: border-box; margin: auto; width: min(23rem, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: clamp(16px, 5vw, 26px); overflow-y: auto; overscroll-behavior: contain; color: var(--shell-ink); background: var(--shell-fill); border: 1px solid var(--shell-line); border-radius: 16px; box-shadow: 0 18px 58px #00141d44; }
+.amr-pair-sheet::backdrop { background: rgb(5 17 23 / 62%); }
+.amr-pair-sheet [hidden], .amr-pair-sheet [role="status"]:empty { display: none !important; }
+.amr-pair-sheet h2 { margin: 0 0 8px; font: 500 clamp(1.5rem, 6vw, 1.9rem)/1.12 Georgia, serif; }
+.amr-pair-sheet p { margin: 0 0 12px; color: var(--shell-muted); font-size: .95rem; line-height: 1.5; overflow-wrap: anywhere; }
+.amr-pair-sheet [data-amr-qr-image] { display: grid; justify-items: center; margin: 12px 0; }
+.amr-pair-sheet canvas { display: block; max-width: 100%; height: auto; image-rendering: pixelated; }
+.amr-pair-sheet [data-amr-qr-status] { font-size: .85rem; }
+.amr-pair-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.amr-pair-actions button { min-height: 44px; flex: 1 1 auto; padding: 8px 14px; color: var(--shell-ink); border: 1px solid var(--shell-line); border-radius: 8px; font-weight: 600; }
+.amr-pair-actions .amr-pair-primary { color: var(--shell-action-ink); background: var(--shell-action); border-color: transparent; }
+.amr-pair-actions button:disabled { opacity: .6; }
+.amr-pair-actions button:focus-visible { outline: 3px solid var(--shell-accent); outline-offset: 2px; }
 .section-nav {
     position: fixed; inset: auto 0 0; z-index: 45; background: var(--shell-fill); color: var(--shell-muted);
     padding: 5px max(6px, env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));

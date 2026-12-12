@@ -2,6 +2,33 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <script>
+        // Remove a scanned invitation before the application router and analytics read the URL.
+        (() => {
+            const key = 'amr_pending_scan_v1';
+            let scan = null;
+            try {
+                const saved = JSON.parse(sessionStorage.getItem(key));
+                if (saved?.until > Date.now() && /^[A-Za-z0-9_-]{43}$/.test(saved.token)) scan = saved;
+                else if (saved) sessionStorage.removeItem(key);
+            } catch {}
+            function capture() {
+                const prefix = '#amr-link=';
+                if (!location.hash.startsWith(prefix)) return;
+                const value = location.hash.slice(prefix.length);
+                history.replaceState(history.state, '', location.pathname + location.search);
+                scan = {token:/^[A-Za-z0-9_-]{43}$/.test(value) ? value : '', until:Date.now() + 300000};
+                try { sessionStorage.setItem(key, JSON.stringify(scan)); } catch {}
+                window.dispatchEvent(new Event('amr-qr-scanned'));
+            }
+            window.AmrQRScan = Object.freeze({
+                read:() => scan,
+                forget() { scan = null; try { sessionStorage.removeItem(key); } catch {} }
+            });
+            capture();
+            window.addEventListener('hashchange', capture);
+        })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
@@ -72,7 +99,7 @@
 
     <!-- YOUR LOCAL FILES -->
     <link rel="stylesheet" href="styles.css">
-    <link rel="stylesheet" href="assets/app-shell.css?v=device-sync-1">
+    <link rel="stylesheet" href="assets/app-shell.css?v=qr-link-1">
     <link rel="stylesheet" href="assets/tool-workspace.css?v=recall-1">
     <link rel="stylesheet" href="assets/radar-mobile.css?v=recall-1">
     <link rel="stylesheet" href="assets/forge-mobile.css?v=recall-1">
@@ -241,9 +268,10 @@
                 <details class="amr-settings-group" id="amr-memory-settings" x-effect="if (!open) $el.open = false">
                     <summary class="sidebar-item"><span class="sidebar-label">Saved tool results</span><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i></summary>
                     <div class="amr-sync-controls">
+                        <button type="button" class="amr-sync-primary" data-amr-sync-qr aria-haspopup="dialog" aria-controls="amr-qr-dialog"><i class="fa-solid fa-qrcode" aria-hidden="true"></i> Link a phone with QR</button>
                         <div data-amr-sync-local>
                             <p>Amr saves results in this browser. Link your devices to compare the same task across them.</p>
-                            <button type="button" class="amr-sync-primary" data-amr-sync-create>Turn on sync</button>
+                            <button type="button" data-amr-sync-create>Turn on sync</button>
                             <form data-amr-sync-join-form>
                                 <label for="amr-link-input">Already have a private code?</label>
                                 <input id="amr-link-input" data-amr-sync-join-input type="password" placeholder="Paste your code"
@@ -24611,9 +24639,31 @@ END-IF."></textarea>
    <script src="js/mascot/amr-outcomes-sims.js?v=1" defer></script>
    <script src="js/mascot/amr-comparisons.js?v=recall-1" defer></script>
    <script src="js/mascot/amr-result-memory.js?v=device-sync-1" defer></script>
-   <script src="js/mascot/amr-memory-sync.js?v=device-sync-1" defer></script>
+   <script src="js/mascot/amr-memory-sync.js?v=qr-link-1" defer></script>
    <script src="js/mascot/amr-tool-activity.js?v=device-sync-1" defer></script>
    <script src="js/mascot/amr-sync-settings.js?v=device-sync-1" defer></script>
+   <dialog id="amr-qr-dialog" class="amr-pair-sheet" aria-labelledby="amr-qr-heading">
+       <h2 id="amr-qr-heading" autofocus tabindex="-1">Link your phone</h2>
+       <p>Open your phone’s camera, scan the QR code and tap <strong>Link this phone</strong>.</p>
+       <div data-amr-qr-image hidden><canvas data-amr-link-qr role="img" aria-label="Scan to link your phone to Amr’s saved results"></canvas></div>
+       <p data-amr-qr-status role="status"></p>
+       <div class="amr-pair-actions">
+           <button type="button" class="amr-pair-primary" data-amr-qr-retry hidden>Generate a new code</button>
+           <button type="button" data-amr-qr-close>Close</button>
+       </div>
+   </dialog>
+   <dialog id="amr-pair-dialog" class="amr-pair-sheet" aria-labelledby="amr-pair-heading">
+       <h2 id="amr-pair-heading" autofocus tabindex="-1">Link this phone?</h2>
+       <p data-amr-pair-description>Share Amr’s saved tool results with the device that showed you this QR code. Your existing results are included the first time you link this browser.</p>
+       <p data-amr-pair-status role="status"></p>
+       <div class="amr-pair-actions">
+           <button type="button" class="amr-pair-primary" data-amr-pair-confirm>Link this phone</button>
+           <button type="button" data-amr-pair-cancel>Cancel</button>
+           <button type="button" class="amr-pair-primary" data-amr-pair-done hidden>Open toolkit</button>
+       </div>
+   </dialog>
+   <script src="js/mascot/amr-link-qr.js?v=qr-link-1" defer></script>
+   <script src="js/mascot/amr-qr-pairing.js?v=qr-link-1" defer></script>
    <span id="amr-unread-status" class="sr-only" role="status"></span>
    <aside id="amr-page-companion" aria-label="Amr, your on-page companion" hidden>
        <button class="amr-page-figure" type="button" aria-label="Chat with Amr" aria-haspopup="dialog"

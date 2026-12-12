@@ -30,15 +30,16 @@ function server() {
             reset, nextCursor:null, serverNow:Date.now()})};
     };
 }
-function browser(rpc, items = new Map(), skew = 0) {
+function browser(rpc, items = new Map(), skew = 0, session = new Map()) {
     const store = {get length(){return items.size;},key:n=>[...items.keys()][n],
         getItem:k=>items.get(k) ?? null, setItem:(k,v)=>items.set(k,v), removeItem:k=>items.delete(k)};
     const win = new EventTarget();
     const document = new EventTarget(), navigator = {onLine:true};
-    Object.assign(win,{localStorage:store, Alpine:{store:()=>({supabaseUrl:'https://local.example',supabaseKey:'anon'})},
+    Object.assign(win,{localStorage:store, sessionStorage:{getItem:k=>session.get(k),setItem:(k,v)=>session.set(k,v)},
+        Alpine:{store:()=>({supabaseUrl:'https://local.example',supabaseKey:'anon'})},
         AmrComparisons:{compare:(a,b)=>({cue:b.caption,summary:a.caption+' → '+b.caption})}});
     const env = {window:win,localStorage:store,document,navigator,crypto:webcrypto,queueMicrotask,Event,
-        setTimeout:()=>1, clearTimeout(){},AbortController,TextEncoder,performance,
+        setTimeout:()=>1, clearTimeout(){},AbortController,TextEncoder,performance,btoa,atob,location:{origin:'https://app.example'},
         Date:class extends Date { static now(){return Date.now() + skew;} }, fetch:rpc};
     for (const file of ['js/components/shared/storage-helpers.js','js/mascot/amr-result-memory.js','js/mascot/amr-memory-sync.js'])
         runInNewContext(readFileSync(join(__dirname,'..',file),'utf8'),env,{filename:file});
@@ -116,4 +117,92 @@ test('an individual rejected receipt does not block independent results in the s
     assert.equal(client.api.state().phase,'pending');
     await second.api.refresh();assert.equal(second.result('beta').snapshot.caption,'3 points');
     assert.equal(second.store.get('invalid','alpha'),null);
+});
+
+function qrServer() {
+    const service = server(), tickets = new Map(), requests = [];
+    const ok = body => ({ok:true,json:async () => body});
+    const unavailable = () => ({ok:false,status:404,json:async () => ({code:'P0002'})});
+    const rpc = async (url, options) => {
+        if (!url.endsWith('/amr_qr_pair')) return service(url, options);
+        const req = JSON.parse(options.body);
+        requests.push(req);
+        const {p_action:action,p_code:owner,p_ticket:ticket,p_claim:claim,p_packet:packet} = req;
+        const entry=tickets.get(ticket);
+        if (action === 'issue') {
+            for (const [id, t] of tickets) if (t.owner === owner) tickets.delete(id);
+            tickets.set(ticket, {owner,packet});
+            return ok({serverNow:Date.now(),expiresAt:Date.now()+300000});
+        }
+        if (action === 'cancel') return ok({revoked:entry?.owner === owner && tickets.delete(ticket)});
+        if (!entry) return unavailable();
+        if (action === 'inspect') return ok({same:entry.owner === owner});
+        if (entry.claim && entry.claim !== claim) return unavailable();
+        entry.claim = claim;
+        return ok({packet:entry.packet});
+    };
+    return {rpc,requests};
+}
+
+test('QR transfers private memory after confirmation and leaves conflicting links intact', async () => {
+    const {rpc,requests}=qrServer();
+    const desktop=browser(rpc), phone=browser(rpc), other=browser(rpc), replay=browser(rpc);
+    desktop.run('alpha',4,Date.now());
+    const code=(await desktop.api.create()).code.replace(/-/g,'').toLowerCase();
+    const original=(await other.api.create()).code;
+    const invite=await desktop.api.createQrInvite();
+    const url=new URL(invite.url);
+    assert.equal(url.origin,'https://app.example');
+    assert.equal(url.search,'');
+    assert.equal(url.hash,'#amr-link='+invite.token);
+    assert.match(invite.token,/^[A-Za-z0-9_-]{43}$/);
+    assert(!url.href.includes(code));
+    const issued = requests[0];
+    assert.match(issued.p_packet,/^[A-Za-z0-9_-]{59}$/);
+    assert(!issued.p_packet.includes(code));
+    assert(!issued.p_ticket.includes(invite.token));
+    assert(invite.expiresAt > Date.now()+290000);
+    await assert.rejects(other.api.joinQrInvite(invite.token), e=>e.code === 'different-history');
+    assert.equal(other.api.state().code,original);
+    assert.equal(requests.filter(r=>r.p_action==='consume').length,0);
+    assert.equal((await phone.api.joinQrInvite(invite.token)).alreadyLinked,false);
+    assert.equal(phone.result().snapshot.caption,'4 points');
+    assert.equal((await phone.api.joinQrInvite(invite.token)).alreadyLinked,true);
+    await assert.rejects(replay.api.joinQrInvite(invite.token), e=>e.code === 'unavailable');
+    assert(requests.filter(r=>r.p_action==='consume').every(r=>!('p_code' in r)));
+    assert(!JSON.stringify(requests).includes(invite.token));
+    const next=await desktop.api.createQrInvite();
+    await assert.rejects(replay.api.joinQrInvite(invite.token), e=>e.code==='unavailable');
+    await desktop.api.cancelQrInvite(next.token);
+    await assert.rejects(replay.api.joinQrInvite(next.token), e=>e.code==='unavailable');
+});
+
+test('QR retries a lost claim response after reload and resumes a partially completed link', async () => {
+    const {rpc}=qrServer(), desktop=browser(rpc);
+    desktop.run('alpha',7,Date.now());
+    await desktop.api.create();
+    const {token}=await desktop.api.createQrInvite();
+    let loseAck=true, afterConsume=false, listCalls=0;
+    const unstable=async (url,options) => {
+        const response=await rpc(url,options);
+        const {p_action:action}=JSON.parse(options.body);
+        if (action==='consume') {
+            afterConsume=true;
+            if (loseAck) {loseAck=false; throw new TypeError('lost response');}
+        }
+        if (afterConsume && action==='list' && ++listCalls === 2) throw new TypeError('lost network');
+        return response;
+    };
+    const items=new Map(), tabSession=new Map();
+    let phone=browser(unstable,items,0,tabSession);
+    phone.navigator.onLine=false;
+    await assert.rejects(phone.api.joinQrInvite(token), /internet/);
+    phone.navigator.onLine=true;
+    await assert.rejects(phone.api.joinQrInvite(token), /reach/);
+    assert.equal(phone.api.state().linked,false);
+    phone=browser(unstable,items,0,tabSession);
+    const linked=await phone.api.joinQrInvite(token);
+    assert(linked.linked && linked.phase==='pending');
+    await phone.api.refresh();
+    assert.equal(phone.result().snapshot.caption,'7 points');
 });

@@ -98,7 +98,7 @@
         schedule(0);
         return durable;
     }
-    async function request(action, code, args = {}) {
+    async function rpc(name, body) {
         const app = window.Alpine?.store('app');
         if (!app?.supabaseUrl || !app.supabaseKey || navigator.onLine === false)
             throw new Error('Connect to the internet to sync Amr’s memory.');
@@ -106,30 +106,43 @@
         const timeout = setTimeout(() => controller.abort(), 20000);
         const sentAt = Date.now();
         try {
-            const response = await fetch(app.supabaseUrl + '/rest/v1/rpc/amr_memory_sync', {
+            const response = await fetch(app.supabaseUrl + '/rest/v1/rpc/' + name, {
                 method:'POST', cache:'no-store', credentials:'omit', signal:controller.signal,
                 headers:{'Content-Type':'application/json', apikey:app.supabaseKey,
                     Authorization:'Bearer ' + app.supabaseKey},
-                body:JSON.stringify({p_action:action, p_code:code, ...args})
+                body:JSON.stringify(body)
             });
             if (!response.ok) {
                 const data = await response.json().catch(() => ({}));
+                if (name === 'amr_qr_pair') {
+                    if (data.code === 'P0002') {
+                        const issue = new Error('This QR code has expired or was already used. Show a new QR code on your other device.');
+                        issue.code = 'unavailable';
+                        throw issue;
+                    }
+                    if (data.code === 'P0001') throw new Error('Your linked history changed. Sync and show a new QR code.');
+                    throw new Error('Amr could not finish QR pairing. Try again.');
+                }
                 if (/unknown|not found|invalid link/i.test(data.message || ''))
                     throw new Error('That device code was not found. Copy it from a linked device and try again.');
                 const issue = new Error('Amr could not sync right now. Try again shortly.');
-                issue.rejectedRun = action === 'write' && (data.code === '22023' || response.status === 413);
+                issue.rejectedRun = body.p_action === 'write' && (data.code === '22023' || response.status === 413);
                 throw issue;
             }
             const result = await response.json();
-            if (!epochPattern.test(result?.epoch) || !Array.isArray(result.rows))
-                throw new Error('Amr received an incomplete sync response. Try again shortly.');
-            measureClock(result.serverNow, sentAt);
+            measureClock(result?.serverNow, sentAt);
             return result;
         } catch (cause) {
             if (cause?.name === 'TypeError' || cause?.name === 'AbortError')
                 throw new Error('Amr could not reach your linked memory. Reconnect and try again.');
             throw cause;
         } finally { clearTimeout(timeout); }
+    }
+    async function request(action, code, args = {}) {
+        const result = await rpc('amr_memory_sync', {p_action:action, p_code:code, ...args});
+        if (!epochPattern.test(result?.epoch) || !Array.isArray(result.rows))
+            throw new Error('Amr received an incomplete sync response. Try again shortly.');
+        return result;
     }
     function forUpload(record) {
         // Very long generated guidance can exceed the database receipt limit.
@@ -293,7 +306,99 @@
         if (result.reset) throw new Error('The linked history changed on another device. Review it before clearing again.');
         return true;
     }
+    // The URL fragment carries a random AES key. The RPC receives its digest
+    // and an encrypted private link code; the key itself stays in the browser.
+    const qrClaimKey = 'bilingual_amr_qr_claim_v1';
+    let lastQrClaim;
+    function base64url(bytes) {
+        return btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+    }
+    function fromBase64url(value) {
+        return Uint8Array.from(atob(value.replace(/-/g,'+').replace(/_/g,'/')), ch => ch.charCodeAt(0));
+    }
+    function hex(bytes) {
+        return Array.from(bytes, n => n.toString(16).padStart(2,'0')).join('');
+    }
+    function requireQrCrypto() {
+        if (!globalThis.crypto?.subtle) throw new Error('Open the app over HTTPS to use QR pairing.');
+    }
+    async function qrTicket(token) {
+        requireQrCrypto();
+        if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token))
+            throw new Error('Invalid QR link. Scan a new code from your other device.');
+        const key = fromBase64url(token);
+        if (base64url(key) !== token) throw new Error('Invalid QR link. Scan a new code from your other device.');
+        return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', key)));
+    }
+    function claimFor(ticket) {
+        if (lastQrClaim?.ticket === ticket) return lastQrClaim.claim;
+        try { lastQrClaim = JSON.parse(window.sessionStorage.getItem(qrClaimKey)); } catch { /* Memory fallback. */ }
+        if (lastQrClaim?.ticket !== ticket || !codePattern.test(lastQrClaim.claim)) {
+            lastQrClaim = {ticket, claim:randomCode()};
+            try { window.sessionStorage.setItem(qrClaimKey, JSON.stringify(lastQrClaim)); } catch { /* Retry in this page. */ }
+        }
+        return lastQrClaim.claim;
+    }
+    async function createQrInvite() {
+        requireQrCrypto();
+        const session = link;
+        if (!session) throw new Error('Turn on sync before showing a QR code.');
+        const secret = crypto.getRandomValues(new Uint8Array(32));
+        const token = base64url(secret);
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const key = await crypto.subtle.importKey('raw',secret,'AES-GCM',false,['encrypt']);
+        const codeBytes = Uint8Array.from(session.code.match(/../g), pair => parseInt(pair,16));
+        const cipher = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,codeBytes));
+        const packet = new Uint8Array(iv.length + cipher.length);
+        packet.set(iv); packet.set(cipher,iv.length);
+        const ticket = await qrTicket(token);
+        const issued = await rpc('amr_qr_pair', {p_action:'issue',p_ticket:ticket,p_code:session.code,
+            p_epoch:session.epoch,p_packet:base64url(packet)});
+        if (session !== link) throw new Error('Your linked history changed. Show a new QR code.');
+        if (!Number.isSafeInteger(issued?.expiresAt) || !Number.isSafeInteger(issued.serverNow))
+            throw new Error('Amr could not read the QR expiry. Show a new QR code.');
+        return {token, url:location.origin + '/#amr-link=' + token,
+            expiresAt:Date.now() + Math.max(0, issued.expiresAt - issued.serverNow)};
+    }
+    async function cancelQrInvite(token) {
+        const session = link;
+        if (!session) return;
+        await rpc('amr_qr_pair', {p_action:'cancel',p_ticket:await qrTicket(token),p_code:session.code});
+    }
+    async function joinQrInvite(token) {
+        const current = link;
+        const started = generation;
+        const ticket = await qrTicket(token);
+        if (current) {
+            const result = await rpc('amr_qr_pair', {p_action:'inspect',p_ticket:ticket,p_code:current.code});
+            if (link !== current) throw new Error('Your linked history changed. Try again.');
+            if (result?.same === true) return {...state(),alreadyLinked:true};
+            const issue = new Error('This device is linked to a different history. Unlink it in Saved tool results before switching.');
+            issue.code = 'different-history';
+            throw issue;
+        }
+        if (connecting) throw new Error('A device connection is already in progress.');
+        const result = await rpc('amr_qr_pair', {p_action:'consume',p_ticket:ticket,p_claim:claimFor(ticket)});
+        if (!/^[A-Za-z0-9_-]{59}$/.test(result?.packet || '')) throw new Error('Invalid QR pairing response. Show a new QR code.');
+        const packet = fromBase64url(result.packet);
+        const key = await crypto.subtle.importKey('raw',fromBase64url(token),'AES-GCM',false,['decrypt']);
+        let code;
+        try {
+            const cleartext = await crypto.subtle.decrypt({name:'AES-GCM',iv:packet.subarray(0,12)},key,packet.subarray(12));
+            code = hex(new Uint8Array(cleartext));
+        } catch { throw new Error('Unable to read this QR code. Show a new one on your other device.'); }
+        if (generation !== started) throw new Error('Your linked history changed. Try again.');
+        try {
+            await connect(code,false);
+        } catch (error) {
+            // Linking persists before the first result transfer. An interrupted
+            // transfer will retry from the queue when the phone reconnects.
+            if (link?.code !== code || phase !== 'pending') throw error;
+        }
+        return {...state(),alreadyLinked:false};
+    }
     window.AmrMemorySync = Object.freeze({state, enqueue, refresh, clear, disconnect, timestamp,
+        createQrInvite, joinQrInvite, cancelQrInvite,
         create:() => connect(randomCode(), true),
         join:value => connect(String(value || '').trim().replace(/[\s-]/g, '').toLowerCase(), false)});
     memory.useScope(link?.epoch);

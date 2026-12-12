@@ -50,9 +50,11 @@ On the Book screen, open **Settings → Amr scenes** for actions that follow Cai
 
 Repeat a task and tap Amr for **What changed?** or **What should I try next?** These answers use the completed tool output directly and work without the chat provider. The first run establishes a baseline. When you return, Amr can recall the matching task, its completion time and the change since its previous run.
 
-Results are saved in the current browser by default. For cross-device comparisons, open **Settings → Saved tool results → Turn on sync** on your first device. Copy the private code. On your second device, paste it under **Saved tool results** and choose **Link this device**. Anyone with the code can read or clear the linked history. The first pairing includes results already saved in that browser. Runs completed offline sync when the app reconnects.
+Results are saved in the current browser by default. To share them with your phone, open **Settings → Saved tool results → Link a phone with QR** on your desktop. Scan the QR with your phone’s camera and tap **Link this phone**. The QR works once and expires after five minutes. Generating a new one replaces the previous invitation.
 
-**Unlink this device** returns to its separate browser-only history. **Clear linked history** clears shared results for the linked devices. The Supabase migration `20261212090000_sync_amr_results.sql` supplies the database function for deployments of this app.
+You can also pair manually using **Show private code** on a linked device and **Link this device** on the other. Anyone with the private code can read or clear the linked history. The first pairing includes results already saved in that browser. Runs completed offline sync when the app reconnects.
+
+**Unlink this device** returns to its separate browser-only history. **Clear linked history** clears shared results for the linked devices. The Supabase migrations `20261212090000_sync_amr_results.sql` and `20261212093000_pair_amr_by_qr.sql` supply the sync and QR pairing functions.
 
 - `js/mascot/mascot-loader.js` loads the chat after app entry or when a reader opens it.
 - `js/mascot/amr-art.js` maps tool IDs to full-body frames in `assets/companion/`. The browser loads each WebP sheet on demand.

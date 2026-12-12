@@ -19,7 +19,7 @@ Each of the 163 tools has its own full-body prop animation. In Experience Gap, A
 
 Complete another run of the same task and tap **What changed?** to see the difference. In Experience Gap that can be a change in the gap index. In Daily Insight it can be the difference between a missed answer and a correct one. **What should I try next?** uses the tool’s recommendation or guidance. An identical rerun stays quiet, and starting a different task gives it a fresh comparison. The last completed result per task survives reloads and app restarts. Return to the tool and tap Amr to see the saved result and its completion time.
 
-To compare a phone run with a desktop run, open **Settings → Saved tool results → Turn on sync** on the first device. Paste its private code under **Saved tool results** on the other device and choose **Link this device**. Rerun the same task there and tap **What changed?**. You can show the code again or unlink a device from the same menu.
+To compare a phone run with a desktop run, open **Settings → Saved tool results → Link a phone with QR** on the desktop. Scan with your phone’s camera, open the link and tap **Link this phone**. Rerun the same task there and ask Amr **What changed?** Each QR works once and expires after five minutes. Manual linking and unlinking are available in the same menu.
 
 ![Amr uses a phone in Experience Gap, reads the Daily Insight newspaper, tests a flask in Lab Audit and operates the Pilot ROI calculator. Each stage is labeled.](amr-tool-props.gif)
 
