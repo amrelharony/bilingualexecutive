@@ -105,14 +105,12 @@ TONE: Empathetic, scientifically grounded, but actionable.`;
         },
 
         renderChart() {
-            // (Chart rendering logic remains the same)
-            if (typeof Chart === 'undefined') return;
             setTimeout(() => {
                 const ctx = document.getElementById('debtChart');
                 if (!ctx) return;
                 if (this.chartInstance) this.chartInstance.destroy();
                 const color = this.currentScore > 50 ? '#f87171' : '#4ade80';
-                this.chartInstance = new Chart(ctx, {
+                this.chartInstance = window.ChartHelpers.mount(ctx, {
                     type: 'line',
                     data: {
                         labels: this.history.map(h => h.date),

@@ -1,0 +1,90 @@
+/* Shared review state and task navigation */
+#amr-page-companion[data-compact] { width:46px; }
+#amr-page-companion[data-compact=dock] { width:44px; height:44px; z-index:105; }
+#amr-page-companion[data-compact=dock] .amr-page-sprite {inset:0 5.5px}
+.app-shell[data-amr-dock] :is(.tool-save,.companion-extras) {margin-inline-start:48px}
+.app-shell .run-review, .app-shell .report-origin:not([hidden]) {
+    grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px;
+    justify-content:space-between; padding:8px 12px; margin:12px 0 8px;
+    background:var(--shell-selected); color:var(--shell-ink); border-radius:8px;
+    font:500 .91rem/1.45 Inter, sans-serif; text-align:left;
+}
+.app-shell .run-review button {
+    padding:5px 0; min-height:44px; color:var(--shell-accent); font-size:.9rem;
+    font-weight:650; text-decoration:underline; text-underline-offset:3px;
+}
+.app-shell .report-origin:not([hidden]) { padding:12px; border-inline-start:3px solid var(--shell-accent); }
+.app-shell .report-origin[hidden] {display:none!important}
+.app-shell .report-origin[data-preview=true],.app-shell .run-review[data-personal=false] {
+    background:color-mix(in srgb,#cf932a 14%,var(--shell-fill));
+}
+.app-shell .report-origin[data-preview=true] { border-color:#be8622; }
+.app-shell .run-review span {flex:1 0 min(100%,155px)}
+.app-shell .run-review button:hover { text-decoration-thickness:2px; }
+.app-shell [data-review-report] > button.access-free {min-height:44px; color:var(--shell-accent); text-decoration:underline}
+.app-shell .run-review {margin-bottom:8px}
+.app-shell .run-review + [data-amr-run] {margin-top:6px!important}
+.audit-report {scroll-margin-top:14px; display:grid; gap:12px; color:var(--shell-ink)}
+.audit-report h2,.audit-report dl div {display:flex;align-items:center;gap:8px;justify-content:space-between}
+.audit-report h2 {font:600 1.42rem/1.2 Georgia,serif}
+.audit-report dl div {border-bottom:1px solid var(--shell-line);padding:10px 0}
+.audit-report dd,.audit-report h2 span {white-space:nowrap;font-weight:650}
+.audit-report button {justify-self:start}
+@media(max-width:520px){.app-shell .audit-actions {display:grid;grid-template-columns:1fr}}
+
+/* The settings trigger stays at the same coordinates as its contents grow. */
+.app-shell .app-options {width:44px}
+.app-shell .app-options-panel {
+    position:absolute; right:0; top:100%; width:min(21rem,calc(100vw - 28px - env(safe-area-inset-right) - env(safe-area-inset-left)));
+    max-height:calc(100dvh - 80px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
+    overscroll-behavior:contain;
+}
+.app-shell .app-options-panel .sidebar-item .sidebar-label {max-width:none; white-space:normal; text-align:start; transition:none}
+.app-shell .app-options-panel .amr-sync-controls {width:100%}
+#recent-results-list {padding:8px; font-size:.88rem; text-align:start; overflow-wrap:anywhere}
+#recent-results-list p {color:var(--shell-muted); margin:6px 0}
+#recent-results-list details {border-top:1px solid var(--shell-line); padding:.4rem 0}
+#recent-results-list summary {cursor:pointer; min-height:44px; padding:.35rem 0; font-weight:600}
+#recent-results-list time {display:block; color:var(--shell-muted); font-weight:400; font-size:.8rem}
+#recent-results-list button,.access-card .access-free,.access-help a,.tool-search-empty button {
+    color:var(--shell-accent); text-underline-offset:3px; text-decoration:underline; min-height:44px;
+}
+.access-card .access-free {margin-top:6px}
+.tool-search-empty button {margin-inline-end:12px}
+.app-shell .edition-access .access-card h2 {color:var(--shell-ink);font-size:clamp(1.8rem,6vw,2.4rem)}
+.app-shell .directory-filters button {padding-inline:8px;gap:4px}
+.editorial-welcome .welcome-actions {display:grid; grid-template-columns:repeat(2,minmax(0,1fr));max-width:25rem;gap:8px}
+.editorial-welcome .welcome-actions button {padding:.65rem .25rem;gap:6px}
+.editorial-welcome .welcome-read {background:var(--teal);color:var(--button-ink)}
+.editorial-welcome .welcome-start {color:var(--teal);border:1px solid var(--teal)}
+.editorial-welcome .welcome-actions :is(.welcome-watch,.welcome-search) {color:var(--teal);border:0}
+.editorial-welcome .welcome-actions button:hover {box-shadow:inset 0 0 0 2px currentColor}
+.editorial-welcome .welcome-guide,.book-resume {
+    width:100%; display:flex; gap:12px; align-items:center; justify-content:space-between; text-align:start; padding:15px 16px;
+    border:1px solid var(--rule); border-radius:6px; background:var(--paper-raised); color:var(--teal); margin-bottom:1.5rem;
+}
+.editorial-welcome .welcome-guide strong,.book-resume strong {display:block;font:500 1.4rem/1.2 Georgia,serif;letter-spacing:-.035em;color:var(--ink)}
+.editorial-welcome .welcome-guide small,.book-resume small {display:block; font:.88rem/1.45 Inter,sans-serif; margin:.35rem 0;color:var(--ink)}
+.book-resume {background:var(--shell-selected); margin-bottom:14px; font-weight:600; font-size:.86rem}
+.book-resume small {margin:0 0 .25rem}
+.book-resume span:last-child {white-space:nowrap}
+.app-shell .directory-filters button {white-space:nowrap}
+@media(max-width:699px) {
+    .app-shell .edition-collection {gap:12px; margin-bottom:12px; padding:4px 0 12px}
+    .app-shell .edition-collection #directory-heading {font-size:clamp(2rem,9vw,2.5rem)}
+    .app-shell .edition-collection .collection-intro {margin-top:6px;font-size:.89rem}
+    .app-shell .collection-feature {min-height:56px;grid-template-columns:56px minmax(0,1fr) 14px;gap:10px;padding-right:12px}
+    .app-shell .collection-feature img {width:56px;height:100%;min-height:56px}
+    .app-shell .feature-copy strong {font-size:1.1rem}
+    .app-shell .collection-list-head {margin-top:15px}
+    .app-shell .directory-filters button {padding-inline:3px;font-size:.82rem}
+}
+@media(max-width:360px) {
+    .app-shell .directory-filters button {font-size:.77rem;gap:2px}
+    .editorial-welcome .welcome-actions button {font-size:.82rem}
+}
+@media(max-height:670px) and (max-width:699px) {
+    .app-shell .edition-collection .collection-intro {display:none}
+    .app-shell .edition-collection .collection-count {margin-bottom:3px}
+    .app-shell .edition-collection {gap:7px;padding-top:0}
+}

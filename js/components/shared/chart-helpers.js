@@ -31,9 +31,85 @@
     // changes the theme, including reports they can return to with Back.
     window.addEventListener('theme-changed', () => {
         for (const chart of Object.values(window.Chart?.instances || {})) {
-            if (chart.canvas?.closest('.tool-overlay, .tool-flow-frame')) chart.update('none');
+            if (chart.canvas?.closest('.tool-overlay, .tool-flow-frame, #academy-analytics')) chart.update('none');
         }
     });
+
+    // Keep only the newest render request for each canvas. The destroy handle
+    // can cancel a pending draw as well as dispose of an already drawn chart.
+    const mounted = new WeakMap();
+    function unmount(canvas) {
+        mounted.get(canvas)?.destroy();
+    }
+
+    function mount(canvas, config) {
+        if (!canvas) return null;
+        unmount(canvas);
+        let chart, observer, notice;
+        const display = canvas.style.display;
+        function clearNotice() {
+            if (!notice) return;
+            notice.remove();
+            notice = null;
+            canvas.style.display = display;
+        }
+        const handle = {
+            destroy() {
+                if (mounted.get(canvas) !== handle) return;
+                mounted.delete(canvas);
+                observer?.disconnect();
+                clearNotice();
+                chart?.destroy();
+            }
+        };
+        mounted.set(canvas, handle);
+        async function draw() {
+            if (!canvas.isConnected || mounted.get(canvas) !== handle) return;
+            clearNotice();
+            if (!canvas.getClientRects().length) {
+                observer.observe(canvas);
+                return;
+            }
+            observer?.disconnect();
+            if (!window.Chart) {
+                notice = document.createElement('div');
+                notice.className = 'book-chart-status';
+                notice.setAttribute('role', 'status');
+                notice.textContent = 'Loading chart…';
+                canvas.after(notice);
+                canvas.style.display = 'none';
+                try { await window.requireChartLibrary(); }
+                catch {
+                    if (mounted.get(canvas) !== handle) return;
+                    notice.textContent = 'Chart unavailable. ';
+                    const retry = document.createElement('button');
+                    retry.type = 'button';
+                    retry.textContent = 'Try again';
+                    // One retry restores every failed chart in the report.
+                    notice.addEventListener('retry-charts', draw, { once: true });
+                    retry.addEventListener('click', () => {
+                        document.querySelectorAll('.book-chart-status').forEach(el => el.dispatchEvent(new Event('retry-charts')));
+                    });
+                    notice.appendChild(retry);
+                    return;
+                }
+            }
+            if (mounted.get(canvas) !== handle || !canvas.isConnected) return;
+            clearNotice();
+            if (!canvas.getClientRects().length) {
+                observer.observe(canvas);
+                return;
+            }
+            window.Chart.getChart(canvas)?.destroy();
+            chart = new window.Chart(canvas, config);
+        }
+        // Some stores prepare their data while the Book tab is visible.
+        // A hidden canvas must never trigger a download during startup.
+        observer = new ResizeObserver(draw);
+        if (canvas.isConnected && canvas.getClientRects().length) draw();
+        else observer.observe(canvas);
+        return handle;
+    }
 
     function destroyIfExists(instance) {
         if (instance && typeof instance.destroy === 'function') {
@@ -50,7 +126,7 @@
      * @param {number[]|null} benchmarks - Optional benchmark overlay
      * @param {Chart|null} existing - Existing Chart instance to destroy first
      * @param {object} opts - { max, label, benchmarkLabel }
-     * @returns {Chart} new Chart instance
+     * @returns {object|null} chart handle with a destroy method
      */
     function renderRadarChart(canvasId, labels, values, benchmarks, existing, opts) {
         existing = destroyIfExists(existing);
@@ -85,7 +161,7 @@
             });
         }
 
-        return new Chart(ctx, {
+        return mount(ctx, {
             type: 'radar',
             data: { labels, datasets },
             options: {
@@ -153,7 +229,7 @@
             };
         });
 
-        return new Chart(ctx, {
+        return mount(ctx, {
             type: 'bar',
             data: { labels, datasets: chartDatasets },
             options: {
@@ -213,7 +289,7 @@
             };
         });
 
-        return new Chart(ctx, {
+        return mount(ctx, {
             type: 'line',
             data: { labels, datasets: chartDatasets },
             options: {
@@ -305,6 +381,10 @@
 
     // Expose globally
     window.ChartHelpers = {
+        mount,
+        unmount,
+        chartLabelColor,
+        chartGridColor,
         renderRadarChart: renderRadarChart,
         renderBarChart: renderBarChart,
         renderLineChart: renderLineChart,

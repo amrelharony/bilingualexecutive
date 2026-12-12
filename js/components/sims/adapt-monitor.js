@@ -88,7 +88,7 @@ document.addEventListener('alpine:init', () => {
             // Destroy old instance if exists (requires tracking the instance)
             if (this.chart) this.chart.destroy();
 
-            this.chart = new Chart(ctx, {
+            this.chart = window.ChartHelpers.mount(ctx, {
                 type: 'radar',
                 data: {
                     labels: this.dimensions.map(d => d.label),

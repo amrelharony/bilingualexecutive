@@ -10,11 +10,18 @@ function loadReaderScript(url, type = 'text/javascript') {
     script.type = type;
     script.src = url;
     const loading = new Promise((resolve, reject) => {
-        script.onload = resolve;
-        script.onerror = () => {
+        const fail = () => {
+            clearTimeout(timeout);
+            script.onload = script.onerror = null;
             script.remove();
             readerScriptLoads.delete(url);
-            reject(new Error('The document viewer library could not load.'));
+            reject(new Error('The requested library could not load.'));
+        };
+        const timeout = setTimeout(fail, 16000);
+        script.onerror = fail;
+        script.onload = () => {
+            clearTimeout(timeout);
+            resolve();
         };
     });
     readerScriptLoads.set(url, loading);
@@ -22,10 +29,126 @@ function loadReaderScript(url, type = 'text/javascript') {
     return loading;
 }
 
+// Only fetch optional libraries when a chart is visible or an export is requested.
+window.requirePdfExport = async function() {
+    const url = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+    if (!window.jspdf?.jsPDF) await loadReaderScript(url);
+    if (!window.jspdf?.jsPDF) {
+        readerScriptLoads.delete(url);
+        throw new Error('PDF export is unavailable.');
+    }
+    return window.jspdf;
+};
+
+window.requireChartLibrary = async function() {
+    const url = 'https://cdn.jsdelivr.net/npm/chart.js';
+    if (!window.Chart) await loadReaderScript(url);
+    if (!window.Chart) {
+        readerScriptLoads.delete(url);
+        throw new Error('Charts are unavailable.');
+    }
+    return window.Chart;
+};
+
 window._toast = function(message, type = 'info') {
     const clean = String(message).replace(/\n/g, ' ').trim();
     Alpine.store('gamification')?._queueToast({ type, message: clean });
 };
+
+// The browser can reject clipboard writes even when the API is available.
+// Only acknowledge a completed write. Let the caller offer manual copying on failure.
+async function writeBookClipboard(text) {
+    try {
+        if (navigator.clipboard?.writeText && window.isSecureContext) {
+            await navigator.clipboard.writeText(text);
+            return true;
+        }
+        return false;
+    } catch {
+        return false;
+    }
+}
+
+async function copyBookText(text, label = 'Content') {
+    if (!text?.trim()) {
+        _toast('Nothing to copy.', 'warning');
+        return false;
+    }
+    if (!await writeBookClipboard(text)) {
+        _toast('Copy failed. Select the text and use your device’s Copy command.', 'error');
+        return false;
+    }
+    Alpine.store('haptics')?.fire('confirm');
+    _toast(label + ' copied.', 'success');
+    return true;
+}
+
+// Native modal semantics keep page controls out of the tab order during review.
+// User content is assigned to the editor's value and never parsed as HTML.
+function reviewAiPrompt(text, forgeTool = null) {
+    if (!text?.trim()) return _toast('Run the tool first to prepare a prompt.', 'warning');
+    if (document.querySelector('dialog.prompt-review[open]')) return;
+    const dialog = document.createElement('dialog');
+    const opener = document.activeElement;
+    const category = opener?.closest('.forge-tool') ? 'forge' : opener?.closest('.radar-tool') ? 'radar' : null;
+    dialog.className = 'prompt-review';
+    dialog.setAttribute('aria-labelledby', 'prompt-review-title');
+    dialog.innerHTML = [
+        '<header><h2 id="prompt-review-title" tabindex="-1" autofocus>Review AI prompt</h2>',
+        '<button type="button" data-close>Close</button></header>',
+        '<p id="prompt-review-help">This draft includes your inputs and results. Remove sensitive details before pasting it into an AI assistant. Nothing is sent here.</p>',
+        '<textarea aria-label="Edit AI prompt" aria-describedby="prompt-review-help" spellcheck="false" autocapitalize="off"></textarea>',
+        '<p role="status" aria-live="polite"></p>',
+        '<footer><button type="button" data-select>Select all</button>',
+        '<button type="button" data-copy>Copy prompt</button></footer>'
+    ].join('');
+    const editor = dialog.querySelector('textarea');
+    const status = dialog.querySelector('[role="status"]');
+    const copy = dialog.querySelector('[data-copy]');
+    editor.value = text;
+    const selectAll = () => {
+        editor.focus();
+        editor.select();
+        editor.setSelectionRange(0, editor.value.length);
+    };
+    const reset = () => {
+        status.textContent = '';
+        copy.textContent = 'Copy prompt';
+        copy.disabled = !editor.value.trim();
+    };
+    dialog.querySelector('[data-select]').onclick = selectAll;
+    dialog.querySelector('[data-close]').onclick = () => dialog.close();
+    editor.oninput = reset;
+    copy.onclick = async () => {
+        const draft = editor.value;
+        if (!draft.trim()) return;
+        copy.disabled = true;
+        copy.textContent = 'Copying…';
+        const copied = await writeBookClipboard(draft);
+        if (!dialog.open || editor.value !== draft) return;
+        reset();
+        if (!copied) {
+            status.textContent = 'Copy failed. Use your device’s Copy command on the selected text.';
+            selectAll();
+            return;
+        }
+        copy.textContent = 'Copied';
+        status.textContent = 'Prompt copied. Paste it into your AI assistant.';
+        Alpine.store('haptics')?.fire('confirm');
+        const rewards = Alpine.store('gamification');
+        if (forgeTool) rewards?.trackToolUse(forgeTool, 'forge');
+        if (forgeTool || category) rewards?.trackPromptGenerated(forgeTool ? 'forge' : category);
+    };
+    dialog.addEventListener('close', () => {
+        dialog.remove();
+        if (opener?.isConnected) opener.focus({ preventScroll: true });
+    }, { once: true });
+    dialog.addEventListener('keydown', event => {
+        if (event.key === 'Escape') event.stopPropagation();
+    });
+    document.body.append(dialog);
+    dialog.showModal();
+}
 
 window._isDbPausedError = function(error) {
     if (!error) return false;
@@ -134,17 +257,7 @@ document.addEventListener('alpine:init', () => {
             return labels[this.themeMode];
         },
 
-        copyToClipboard(text, label) {
-            navigator.clipboard.writeText(text).then(() => {
-                Alpine.store('haptics')?.fire('confirm');
-                const msg = label ? `${label} copied!` : 'Copied!';
-                const el = document.createElement('div');
-                el.className = 'fixed bottom-20 left-1/2 -translate-x-1/2 bg-white/10 backdrop-blur-xl border border-white/20 text-white text-xs font-mono px-4 py-2 rounded-full z-[999] shadow-glass';
-                el.textContent = msg;
-                document.body.appendChild(el);
-                setTimeout(() => el.remove(), 2000);
-            });
-        }
+        copyToClipboard: copyBookText
     });
 
     // Initialize theme on load
@@ -276,6 +389,10 @@ document.addEventListener('alpine:init', () => {
         pdfViewer: {
             mode: 'scroll',
             zoom: 1,
+            textMode: false,
+            textLines: [],
+            textStatus: '',
+            textRequest: 0,
             renderedPages: {},
             observer: null,
             _pinchHandlers: null,
@@ -431,6 +548,11 @@ renderPage(num) {
 },
 
 _teardownPdf() {
+    if (rawPdfDoc) this._saveReadingPosition();
+    clearTimeout(this.pdfViewer._saveTimer);
+    this.pdfViewer.textRequest++;
+    this.pdfViewer.textMode = false;
+    this.pdfViewer.textLines = [];
     this.viewer.requestId++;
     if (pendingPdfLoad) {
         pendingPdfLoad.destroy().catch(() => {});
@@ -696,6 +818,86 @@ async downloadImage() {
     }
 },
 
+_readingPosition() {
+    const container = document.getElementById('pdf-scroll-container');
+    const page = this.pdfState.pageNum;
+    const wrapper = container?.querySelector('.pdf-page-wrapper[data-page="' + page + '"]');
+    if (!wrapper || !container.clientHeight) return null;
+    const bounds = wrapper.getBoundingClientRect();
+    const viewport = container.getBoundingClientRect();
+    const clamp = n => Math.min(1, Math.max(0, n));
+    return {
+        page, zoom: this.pdfViewer.zoom,
+        offset: clamp((viewport.top - bounds.top) / bounds.height),
+        pan: clamp((viewport.left - bounds.left) / bounds.width)
+    };
+},
+
+_saveReadingPosition() {
+    const anchor = this._readingPosition();
+    if (!anchor || !this.viewer.url || !rawPdfDoc) return;
+    try { localStorage.setItem('bilingual_pdf_position:' + this.viewer.url, JSON.stringify(anchor)); }
+    catch { /* Viewing still works with browser storage disabled. */ }
+},
+
+_restoreReadingPosition(anchor) {
+    const container = document.getElementById('pdf-scroll-container');
+    const wrapper = container?.querySelector('.pdf-page-wrapper[data-page="' + anchor?.page + '"]');
+    if (!wrapper) return;
+    const bounds = wrapper.getBoundingClientRect();
+    const viewport = container.getBoundingClientRect();
+    container.scrollTo({
+        top: container.scrollTop + bounds.top - viewport.top + (anchor.offset || 0) * bounds.height,
+        left: container.scrollLeft + bounds.left - viewport.left + (anchor.pan || 0) * bounds.width,
+        behavior: 'instant'
+    });
+    this.pdfState.pageNum = anchor.page;
+},
+
+async readPageText() {
+    const state = this.pdfViewer;
+    const request = ++state.textRequest;
+    state.textStatus = 'Reading page…';
+    state.textLines = [];
+    const area = document.getElementById('reader-page-text');
+    area?.scrollTo(0, 0);
+    try {
+        const page = await rawPdfDoc.getPage(this.pdfState.pageNum);
+        const content = await page.getTextContent();
+        if (state.textRequest !== request) return;
+        // PDF.js supplies fragments, often one per word. Wrap them into
+        // paragraphs at headings, list markers and paragraph breaks.
+        let line = '', height = 0, previousY = null;
+        const paragraphs = [];
+        for (const item of content.items) {
+            const part = item.str?.trim();
+            if (!part) continue;
+            const y = item.transform[5];
+            const size = item.height || Math.abs(item.transform[3]);
+            const gap = previousY === null ? 0 : Math.abs(y - previousY);
+            if (line && (gap > height * 1.65 || (gap > 2 && Math.abs(size - height) > 1)
+                || /^(?:[•●▪]|\d+[.)]\s)/.test(part))) {
+                paragraphs.push(line);
+                line = '';
+            }
+            line += (line && !/^[.,;:!?)]/.test(part) ? ' ' : '') + part;
+            previousY = y;
+            height = size;
+        }
+        if (line) paragraphs.push(line);
+        state.textLines = paragraphs;
+        state.textStatus = paragraphs.length ? '' : 'This page contains only images. Switch to Page view to see them.';
+    } catch {
+        if (state.textRequest === request) state.textStatus = 'Unable to read this page as text. Switch to Page view or open the original file.';
+    }
+},
+
+togglePageText() {
+    this.pdfViewer.textMode = !this.pdfViewer.textMode;
+    if (this.pdfViewer.textMode) this.readPageText();
+    this.$nextTick(() => document.getElementById(this.pdfViewer.textMode ? 'reader-page-text' : 'pdf-scroll-container')?.focus());
+},
+
 async initPdfScrollViewer() {
     const container = document.getElementById('pdf-scroll-container');
     if (!container || !rawPdfDoc) return;
@@ -707,11 +909,13 @@ async initPdfScrollViewer() {
     }
     inner.innerHTML = '';
     this.pdfViewer.renderedPages = {};
-    this.pdfViewer.zoom = 1;
-
+    let anchor;
+    try { anchor = JSON.parse(localStorage.getItem('bilingual_pdf_position:' + this.viewer.url)); } catch {}
+    if (!Number.isInteger(anchor?.page) || anchor.page < 1 || anchor.page > rawPdfDoc.numPages) anchor = null;
+    this.pdfViewer.zoom = Math.max(.5, Math.min(3, Number(anchor?.zoom) || 1));
     const containerWidth = container.clientWidth || window.innerWidth;
-    const baseWidth = Math.min(containerWidth - 24, 900);
-    this.pdfViewer._basePageWidth = baseWidth;
+    this.pdfViewer._basePageWidth = Math.min(containerWidth - 24, 900);
+    const baseWidth = Math.round(this.pdfViewer._basePageWidth * this.pdfViewer.zoom);
     // Size unrendered pages before navigation, including portrait documents.
     const pdf = rawPdfDoc;
     let pageAspect = 0.75;
@@ -742,6 +946,14 @@ async initPdfScrollViewer() {
         inner.appendChild(wrapper);
     }
 
+    // Alpine can reveal the scroller after the PDF resolves from cache.
+    // Only restore when its pages actually have measurable geometry.
+    const restoreWhenVisible = () => {
+        if (!anchor || !container.clientHeight) return;
+        this._restoreReadingPosition(anchor);
+        anchor = null;
+    };
+    restoreWhenVisible();
     if (this.pdfViewer.observer) this.pdfViewer.observer.disconnect();
     this.pdfViewer.observer = new IntersectionObserver((entries) => {
         entries.forEach(entry => {
@@ -761,12 +973,11 @@ async initPdfScrollViewer() {
 
     this._setupPinchZoom(container);
     this.pdfViewer.resizeObserver = new ResizeObserver(() => {
+        restoreWhenVisible();
         const width = Math.min(container.clientWidth - 24, 900);
         if (width <= 0 || width === this.pdfViewer._basePageWidth) return;
-        const currentPage = this.pdfState.pageNum;
         this.pdfViewer._basePageWidth = width;
         this._applyZoom();
-        this.scrollToPage(currentPage, 'instant');
     });
     this.pdfViewer.resizeObserver.observe(container);
 },
@@ -805,9 +1016,9 @@ _renderScrollPage(num) {
 
 _updateScrollPageNum() {
     const container = document.getElementById('pdf-scroll-container');
-    if (!container) return;
+    if (!container?.clientHeight || !rawPdfDoc || this.pdfViewer.textMode) return;
     const containerRect = container.getBoundingClientRect();
-    const targetY = containerRect.top + containerRect.height / 3;
+    const targetY = containerRect.top + Math.min(48, containerRect.height / 4);
     const wrappers = container.querySelectorAll('.pdf-page-wrapper');
     let currentPage = 1;
     wrappers.forEach(w => {
@@ -815,6 +1026,8 @@ _updateScrollPageNum() {
         if (rect.top <= targetY) currentPage = parseInt(w.dataset.page, 10);
     });
     this.pdfState.pageNum = currentPage;
+    clearTimeout(this.pdfViewer._saveTimer);
+    this.pdfViewer._saveTimer = setTimeout(() => this._saveReadingPosition(), 150);
 },
 
 _setupPinchZoom(container) {
@@ -859,8 +1072,10 @@ scrollToPage(num, behavior = window.matchMedia('(prefers-reduced-motion: reduce)
     this.pdfViewer._scrollNavTimeout = setTimeout(() => { this.pdfViewer._scrollNavTimeout = null; }, 600);
     const container = document.getElementById('pdf-scroll-container');
     const target = container?.querySelector(`.pdf-page-wrapper[data-page="${num}"]`);
-    if (target) target.scrollIntoView({ behavior, block: 'start' });
+    if (target) target.scrollIntoView({ behavior: this.pdfViewer.textMode ? 'instant' : behavior, block: 'start' });
     this.pdfState.pageNum = num;
+    if (this.pdfViewer.textMode) this.readPageText();
+    this._saveReadingPosition();
 },
 
 pdfZoomIn() {
@@ -881,6 +1096,7 @@ pdfZoomReset() {
 _applyZoom() {
     const container = document.getElementById('pdf-scroll-container');
     if (!container) return;
+    const anchor = this._readingPosition();
     const wrappers = container.querySelectorAll('.pdf-page-wrapper');
     const baseW = this.pdfViewer._basePageWidth || 800;
     const displayW = Math.round(baseW * this.pdfViewer.zoom);
@@ -894,6 +1110,8 @@ _applyZoom() {
         w.style.width = displayW + 'px';
         w.style.height = displayH + 'px';
     });
+    this._restoreReadingPosition(anchor);
+    this._saveReadingPosition();
     if (this._zoomRenderTimer) clearTimeout(this._zoomRenderTimer);
     this._zoomRenderTimer = setTimeout(() => {
         this.pdfViewer.renderedPages = {};
@@ -1022,7 +1240,11 @@ _applyZoom() {
     const target = this.metroMap.flatMap(part => part.chapters).find(ch => ch.id === id);
     if (!target || target.status === 'locked' || (target.vip && !this.isVipMode)) return;
     Alpine.store('haptics')?.fire('heavy');
-    if (!restoring) this.clearChapterReturn();
+    if (!restoring) {
+        this.clearChapterReturn();
+        history.pushState({ ...history.state, bookChapter: id }, '');
+    }
+    Alpine.store('academy')?.chapterVisit(id);
     this.activeChapterId = id;
     this.$nextTick(() => {
         const reader = document.getElementById('chapter-detail');
@@ -1103,6 +1325,7 @@ _applyZoom() {
     Alpine.store('haptics')?.fire('dismiss');
     const chapterId = this.activeChapterId;
     this.clearChapterReturn();
+    if (chapterId && history.state?.bookChapter === chapterId && !location.hash) history.back();
     this.activeChapterId = null;
     this.$nextTick(() => {
         if (this.viewMode === 'academy') document.querySelector('.academy-chapter-open[data-chapter-id="' + chapterId + '"]')?.focus({ preventScroll: true });
@@ -1196,6 +1419,7 @@ _applyZoom() {
 
             // D. Save & Close
             this.saveAcademyProgress();
+            Alpine.store('academy')?.chapterVisit(currentId, allChapters[currentIndex + 1]?.id ?? null);
             Alpine.store('gamification')?.trackChapterComplete(currentId);
             if (Alpine.store('academy')) Alpine.store('academy').logActivity('chapter_complete');
             // Info toast (use new _notify API)
@@ -1426,6 +1650,10 @@ if (Alpine.store('academy')) {
     };
     const updateNavForRoute = () => {
         const onMain = isOnMainScreen();
+        if (!this.showLanding && !this.vipTerminal.active) {
+            const section = this.viewMode === 'tools' ? (this.currentGroup === 'academy' ? 'learning' : this.currentGroup) : this.viewMode;
+            try { sessionStorage.setItem('book_position', JSON.stringify({section, chapter:this.activeChapterId})); } catch {}
+        }
         if (Alpine.store('app')) Alpine.store('app').onMainScreen = onMain;
     };
     this.$watch('viewMode',        updateNavForRoute);
@@ -1552,6 +1780,21 @@ this.$watch('talentSkills', () => {
                     if (this.currentTab === 'assessment') return this.teamManager.joinByLink(teamCode);
                 });
             } else if (!params.has('challenger') && !params.has('access')) {
+                if (!this.showLanding && !location.hash && !window.AmrQRScan?.read()) {
+                    let saved;
+                    try { saved = JSON.parse(sessionStorage.getItem('book_position')); } catch {}
+                    if (saved?.section === 'learning') this.openLearningDirectory();
+                    else if (['academy','radar','forge'].includes(saved?.section) || (saved?.section === 'sims' && this.isVipMode)) {
+                        if (saved.section === 'academy') {
+                            this.viewMode = 'academy';
+                            const chapter = history.state?.bookChapter || saved.chapter;
+                            if (chapter) this.$nextTick(() => this.openChapter(chapter,{restoring:true}));
+                        } else {
+                            this.viewMode = 'tools';
+                            this.currentGroup = saved.section;
+                        }
+                    }
+                }
                 this.$nextTick(() => this.syncToolLocation());
             }
             this.culturalMonitor.init(); 
@@ -1574,6 +1817,24 @@ window.addEventListener('theme-changed', () => {
         },
         get directoryEdition() { return this.directoryEditions[this.currentGroup] || this.directoryEditions.radar; },
         get featuredTool() { return this.tools[this.currentGroup]?.find(tool => tool.id === this.directoryEdition.feature); },
+        get showFeature() { return !!this.featuredTool && !this.toolQuery.trim() && this.toolFilter === 'all'; },
+        get toolIndex() { return this.showFeature ? this.matchingTools.filter(tool => tool.id !== this.featuredTool.id) : this.matchingTools; },
+        get resumeTool() {
+            const id = this.recentToolIds[0];
+            if (!id) return null;
+            return Object.values(this.tools).flat().find(t => t.id === id);
+        },
+        resumeById(id) {
+            const group = Object.keys(this.tools).find(key => this.tools[key].some(t => t.id === id));
+            if (!group) return;
+            if (this.showLanding) this.enterApp();
+            this.navigateToSection(group === 'sims' && !this.isVipMode ? 'forge' : group);
+            this.currentGroup = group;
+            this.viewMode = 'tools';
+            this.toolFilter = 'all';
+            this.toolQuery = '';
+            this.$nextTick(() => this.openDirectoryTool(this.tools[group].find(t => t.id === id)));
+        },
         recentToolIds: [],
         toolQuery: '',
         toolFilter: 'all',
@@ -1591,8 +1852,8 @@ window.addEventListener('theme-changed', () => {
             } else if (this.toolFilter === 'free') {
                 matches = tools.filter(tool => !tool.vip);
             }
-            const query = this.toolQuery.trim().toLowerCase();
-            return query ? matches.filter(tool => (tool.label + ' ' + (tool.desc || '')).toLowerCase().includes(query)) : matches;
+            const group = this.currentGroup === 'academy' ? 'Learning tools' : this.currentGroup;
+            return this.toolQuery.trim() ? window.ToolSearch.filter(matches, group, this.toolQuery) : matches;
         },
 
         get currentTool() {
@@ -1749,7 +2010,7 @@ window.addEventListener('theme-changed', () => {
                 if (this.currentTab !== 'dashboard') return;
                 document.getElementById('app-content').scrollTop = this.toolDirectoryScroll;
                 const card = document.querySelector('.directory-card[data-tool-id="' + CSS.escape(id) + '"]');
-                const target = card || document.getElementById('tool-search');
+                const target = card || (this.showFeature && this.featuredTool?.id === id && document.querySelector('.collection-feature')) || document.getElementById('tool-search');
                 target?.focus({ preventScroll: true });
                 if (target && !this.toolDirectoryScroll) target.scrollIntoView({ block: 'nearest' });
             }));
@@ -1779,6 +2040,11 @@ window.addEventListener('theme-changed', () => {
             if (this.currentTab !== 'dashboard') Alpine.store('gamification')?.endToolSession(this.currentTab);
             this.clearToolLocation();
             this.clearChapterReturn();
+            if (history.state?.bookChapter) {
+                const next = { ...history.state };
+                delete next.bookChapter;
+                history.replaceState(next, '');
+            }
             if (this.activeChapterId) this.closeChapter();
             this.currentTab = 'dashboard';
             if (section === 'academy' || section === 'ebook') {
@@ -2384,14 +2650,12 @@ TONE: Empathetic, scientifically grounded, but actionable.`;
             },
 
             renderChart() {
-                // (Chart rendering logic remains the same)
-                if (typeof Chart === 'undefined') return;
                 setTimeout(() => {
                     const ctx = document.getElementById('debtChart');
                     if (!ctx) return;
                     if (this.chartInstance) this.chartInstance.destroy();
                     const color = this.currentScore > 50 ? '#f87171' : '#4ade80';
-                    this.chartInstance = new Chart(ctx, {
+                    this.chartInstance = window.ChartHelpers.mount(ctx, {
                         type: 'line',
                         data: {
                             labels: this.history.map(h => h.date),
@@ -3404,58 +3668,19 @@ acShowControls() {
         
 
 
-        // Add this method to your main Alpine data object (around other methods)
-copyToClipboard(text, label = "Content") {
-    if (!text || text.trim() === '') {
-        _toast(`Nothing to copy for ${label}`, 'warning');
-        return;
-    }
-    
-    if (navigator.clipboard && window.isSecureContext) {
-        navigator.clipboard.writeText(text)
-            .then(() => {
-                // Show a success message
-                const originalText = this.copyBtnText;
-                this.copyBtnText = `✓ Copied ${label}`;
-                setTimeout(() => {
-                    this.copyBtnText = originalText;
-                }, 2000);
-                
-                Alpine.store('haptics')?.fire('confirm');
-            })
-            .catch((err) => {
-                console.error('Clipboard write failed:', err);
-                _toast(`Failed to copy ${label}. Please copy manually.`, 'error');
-            });
-    } else {
-        // Fallback for older browsers
-        const textArea = document.createElement('textarea');
-        textArea.value = text;
-        textArea.style.position = 'fixed';
-        textArea.style.left = '-999999px';
-        textArea.style.top = '-999999px';
-        document.body.appendChild(textArea);
-        textArea.focus();
-        textArea.select();
-        
-        try {
-            document.execCommand('copy');
-            const originalText = this.copyBtnText;
-            this.copyBtnText = `✓ Copied ${label}`;
-            setTimeout(() => {
-                this.copyBtnText = originalText;
-            }, 2000);
-        } catch (err) {
-            console.error('Fallback copy failed:', err);
-            prompt(`Please copy this ${label}:`, text);
-        }
-        
-        document.body.removeChild(textArea);
-    }
-},
+        copyToClipboard: copyBookText,
 
 
         requestedVipTool: null,
+        get requestedAccess() {
+            return this.requestedVipTool && Object.values(this.tools).flat().find(t => t.id === this.requestedVipTool);
+        },
+        showFreeAlternatives() {
+            const group = this.currentGroup === 'radar' ? 'radar' : 'forge';
+            this.dismissVipPrompt();
+            this.navigateToSection(group);
+            this.$nextTick(() => { this.toolQuery = ''; this.toolFilter = 'free'; });
+        },
         dismissVipPrompt() {
             if (this.requestedVipTool && history.state?.bookPracticeChapter && !this.toolRouteId && location.hash === '#tool/' + this.requestedVipTool) {
                 history.back();
@@ -3853,9 +4078,9 @@ copyToClipboard(text, label = "Content") {
         // STANDARD PDF REPORT GENERATOR
         // ------------------------------------------------------------------
         async generatePDF() {
-            if (!window.jspdf) { _toast("PDF library not loaded. Please refresh.", 'error'); return; }
-            
-            const { jsPDF } = window.jspdf;
+            let jsPDF;
+            try { ({ jsPDF } = await window.requirePdfExport()); }
+            catch { _toast("PDF unavailable. Check your connection and retry the download.", 'error'); return; }
             const doc = new jsPDF();
             
             // 1. Get Scores
@@ -3922,8 +4147,9 @@ copyToClipboard(text, label = "Content") {
         // ROADMAP GENERATOR
         // ------------------------------------------------------------------
         async generateRoadmap() {
-            if (!window.jspdf) { _toast("PDF library loading...", 'warning'); return; }
-            const { jsPDF } = window.jspdf;
+            let jsPDF;
+            try { ({ jsPDF } = await window.requirePdfExport()); }
+            catch { _toast("PDF unavailable. Check your connection and retry the download.", 'error'); return; }
             const doc = new jsPDF();
             
             // 1. GET SCORES
@@ -4042,15 +4268,6 @@ copyToClipboard(text, label = "Content") {
         },
 
 updateTalentChart() {
-    // FIX: Stop if Chart.js isn't loaded yet
-    if (typeof Chart === 'undefined') {
-        this._chartRetries = (this._chartRetries || 0) + 1;
-        if (this._chartRetries > 10) { console.error("Chart.js failed to load after 10 retries."); return; }
-        console.warn("Chart.js not loaded yet. Retrying...");
-        setTimeout(() => this.updateTalentChart(), 500);
-        return;
-    }
-
     // Wait for DOM to be ready
     setTimeout(() => {
         const ctx = document.getElementById('talentChart');
@@ -4078,7 +4295,7 @@ updateTalentChart() {
         const stdColor = isLight ? '#64748b' : '#475569';
         const stdBg = isLight ? 'rgba(100,116,139,0.08)' : 'rgba(148,163,184,0.1)';
 
-        this.talentChartInstance = new Chart(ctx, {
+        this.talentChartInstance = window.ChartHelpers.mount(ctx, {
             type: 'radar',
             data: {
                 labels: labels,
@@ -4139,7 +4356,6 @@ updateTalentChart() {
                 }
             }
         });
-        this._chartRetries = 0;
     }, 100);
 },
 
@@ -4165,7 +4381,7 @@ updateTalentChart() {
                     cs.slice(10,15).reduce((a,b)=>a+b,0)
                 ];
 
-                this.gapChartInstance = new Chart(ctx, { 
+                this.gapChartInstance = window.ChartHelpers.mount(ctx, {
                     type: 'radar', 
                     data: { 
                         labels: ['Data', 'Delivery', 'Culture'], 
@@ -4208,7 +4424,7 @@ updateTalentChart() {
             const dataScore = this.assessmentData[0].questions.reduce((a,b)=>a+b.score,0);
             const deliveryScore = this.assessmentData[1].questions.reduce((a,b)=>a+b.score,0);
             const cultureScore = this.assessmentData[2].questions.reduce((a,b)=>a+b.score,0);
-            const total = dataScore + deliveryScore + cultureScore;
+            const total = this.calculateScore.total;
 
             // 2. Identify the "Burning Platform" (Lowest Score)
             const scores = [
@@ -4259,10 +4475,14 @@ TONE: Professional, objective, high-agency.`;
             if (this.assessmentSubmitted) return;
             this.assessmentSubmitted = true; 
             Alpine.store('gamification')?.trackAssessment();
-            window.scrollTo({ top: 0, behavior: 'smooth' }); 
+            this.$nextTick(() => {
+                const report = this.$refs.auditReport;
+                report?.focus({preventScroll:true});
+                report?.scrollIntoView({block:'start', behavior:'instant'});
+            });
 
             // 1. NEW: Sync with Team Dashboard (if active)
-            if (this.teamManager && this.teamManager.activeTeam) {
+            if (this.teamManager && this.teamManager.activeTeam && !window.RunReview?.isPreview('assessment')) {
                 const simpleScores = this.assessmentData.flatMap(s => s.questions.map(q => q.score));
                 // We use await here to ensure data is sent before potentially navigating away
                 await this.teamManager.submitScore(simpleScores, this.selectedTitle, this.calculateScore.total);
@@ -4276,12 +4496,17 @@ TONE: Professional, objective, high-agency.`;
         
         resetAssessment() { 
             this.assessmentSubmitted = false; 
+            this.percentileResult = null;
             this.teamManager.submission = null;
             try { localStorage.removeItem('bilingual_scores'); } catch(e){} 
             this.assessmentData.forEach(s => s.questions.forEach(q => q.score = 3)); 
         },
 
 async submitAndBenchmark() {
+            if (!this.assessmentSubmitted || window.RunReview?.isPreview('assessment')) {
+                _toast("Review and confirm your scores before submitting a benchmark.", "warning");
+                return;
+            }
             // 1. Validation
             if (!this.selectedIndustry || !this.selectedTitle) {
                 _toast("Please select Organization Type and Role before benchmarking.", 'warning');
@@ -4520,11 +4745,7 @@ TONE: Visionary, urgent, but grounded in banking reality.`;
             return this.lighthouseData.filter(i=>i.checked).length; 
         },
 
-        copyForgePrompt(toolId, text, label) {
-            Alpine.store('gamification').trackToolUse(toolId, 'forge');
-            Alpine.store('gamification').trackPromptGenerated('forge');
-            this.copyToClipboard(text, label);
-        },
+        reviewAiPrompt,
 
         generateLighthousePrompt() {
             const score = this.lighthouseCount();
@@ -7324,7 +7545,7 @@ TONE: Urgent, supportive, data-driven.`;
                 // Destroy old instance if exists (requires tracking the instance)
                 if (window.adaptChartInstance) window.adaptChartInstance.destroy();
 
-                window.adaptChartInstance = new Chart(ctx, {
+                window.adaptChartInstance = window.ChartHelpers.mount(ctx, {
                     type: 'radar',
                     data: {
                         labels: this.dimensions.map(d => d.label),

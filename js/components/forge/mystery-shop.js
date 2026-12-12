@@ -16,7 +16,6 @@ document.addEventListener('alpine:init', () => {
             '5+ business days wait', 'Hidden fees disclosed late', 'No biometric auth'
         ],
         errorMessage: '',
-        copyStatus: '',
         result: null,
 
         init() {
@@ -40,7 +39,6 @@ document.addEventListener('alpine:init', () => {
         clearComparison() {
             this.result = null;
             this.errorMessage = '';
-            this.copyStatus = '';
         },
 
         toggleFriction(side, tag) {
@@ -99,15 +97,28 @@ document.addEventListener('alpine:init', () => {
                 action = 'Look for one extra step you can remove, then compare the journey again.';
             }
             const differences = this.metrics.map(metric => ({
-                label: metric.label,
-                difference: (this.own[metric.key] - this.rival[metric.key]) * metric.weight
+                label: metric.label.toLowerCase(),
+                gap: this.own[metric.key] - this.rival[metric.key],
+                weight: metric.weight
             }));
-            differences.push({ label: 'Friction tags', difference: (this.own.friction.length - this.rival.friction.length) * 5 });
-            const largest = differences.reduce((best, row) => Math.abs(row.difference) > Math.abs(best.difference) ? row : best);
-            const driver = largest.difference === 0 ? '' : largest.label + ' add ' + this.formatScore(Math.abs(largest.difference)) +
-                ' more points for ' + (largest.difference > 0 ? this.own.name : this.rival.name) + '.';
-            const verdictTitle = delta === 0 ? 'Both apps have the same weighted friction score.' :
-                this.own.name + ' scored ' + this.formatScore(Math.abs(delta)) + (delta > 0 ? ' points higher than ' : ' points lower than ') + this.rival.name + '.';
+            differences.push({ label: 'friction tags', gap: this.own.friction.length - this.rival.friction.length, weight: 5 });
+            const direction = Math.sign(delta) || 1;
+            const largest = differences.reduce((best, row) =>
+                direction * row.gap * row.weight > direction * best.gap * best.weight ? row : best);
+            const count = Math.abs(largest.gap);
+            const units = count === 1 ? largest.label.slice(0, -1) : largest.label;
+            const driver = delta === 0 ? '' : this.formatScore(count) + (delta > 0 ? ' extra ' : ' fewer ') + units;
+            const verdictTitle = delta === 0 ? 'Both apps have the same friction score.' :
+                'Your flow ' + (largest.label === 'minutes' ? 'takes ' : 'has ') + driver + '.';
+            if (delta > 0) {
+                action = ({
+                    clicks: 'Try removing one step, then repeat the task.',
+                    screens: 'Try combining two screens, then repeat the task.',
+                    'form fields': 'Try removing one unnecessary field, then repeat the task.',
+                    minutes: 'Time each step and shorten the longest wait.',
+                    'friction tags': 'Address one source of friction and test the same journey again.'
+                })[largest.label];
+            }
             return { ownScore, rivalScore, delta, ratio, verdict, verdictTitle, driver, action,
                 ownExtraFriction: this.own.friction.filter(tag => !this.rival.friction.includes(tag)) };
         },
@@ -127,8 +138,8 @@ document.addEventListener('alpine:init', () => {
             rewards?.trackCalculation('Mystery-Shop Test');
             this.$nextTick(() => {
                 const heading = this.$refs.comparisonHeading;
-                heading.focus();
-                if (window.matchMedia('(max-width: 859px)').matches) heading.scrollIntoView({ block: 'start' });
+                heading.focus({ preventScroll: true });
+                heading.scrollIntoView({ block: window.matchMedia('(max-width: 859px)').matches ? 'start' : 'nearest', behavior:'instant' });
             });
         },
 
@@ -145,30 +156,10 @@ document.addEventListener('alpine:init', () => {
 - **Rival score (${this.rival.name})**:    ${r.rivalScore} (${this.rival.clicks} clicks, ${this.rival.screens} screens, ${this.rival.fields} fields, ${this.rival.timeMin} min)
 - **Friction ratio**: ${this.formatScore(r.ratio)}× (1.0 = parity)
 - **Friction tags WE have that the rival does NOT**: ${extras}
-- **Verdict**: ${r.verdict}. ${r.verdictTitle}
+- **Main difference**: ${r.verdictTitle} Lower scores mean less friction.
 
 ## YOUR MISSION
-1. **Honest verdict** (3 sentences): Translate the friction ratio into customer-acquisition-cost language for the CFO.
-2. **The Burning Platform paragraph**: Write the 80-word paragraph that the CEO should read at the next Board meeting.
-3. **The 3-Bug Backlog**: Rank the 3 most damaging friction tags from above. For each, propose ONE specific 30-day fix.
-4. **The Rocket Mortgage parallel**: Briefly explain how Rocket Mortgage went from 45-60 days to 8 days by integrating with data sources rather than digitising the form. Apply the same logic to the worst friction tag here.
-5. **Anti-pattern watch**: Name the failure mode where the bank "fixes" the friction by making the form prettier without actually removing a step.
-
-TONE: Sharp, customer-centric, executive-ready. End with: "If we don't close this gap in 90 days, here is the cohort of customers we lose first."`;
-        },
-
-        async copyPrompt() {
-            const prompt = this.generatePrompt();
-            if (!prompt) return;
-            try {
-                await navigator.clipboard.writeText(prompt);
-                Alpine.store('gamification')?.trackPromptGenerated('forge');
-                this.copyStatus = 'Prompt copied.';
-            } catch (_) {
-                this.copyStatus = 'Copy the selected prompt using your device’s copy command.';
-                this.$refs.promptText.focus();
-                this.$refs.promptText.select();
-            }
+Explain the difference in plain language. Recommend one change tied to the measurements, then describe how to retest it. If the scores are equal, explain what to compare next. Avoid inferring financial losses from friction scores alone.`;
         }
     }));
 });

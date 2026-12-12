@@ -90,8 +90,8 @@ window.forgeFieldGuides = {
         'Find the measure furthest outside its target. Freshness measures time, while completeness, accuracy and availability measure percentages.'
     ],
     capex: [
-        'Paste the work description as written on the ticket. Include what changed and the purpose of the work.',
-        'Review the matching evidence in the ticket. The classification is a starting point for the accounting owner’s assessment.'
+        'Use one ticket per line and include the purpose of the work. Replace the example tickets with your own.',
+        'This is a keyword estimate. Check the evidence behind each ticket with your accounting owner.'
     ],
     vsfunding: [
         'Use one annual budget as the baseline. Set the project overheads and the annual cost of each persistent squad.',
@@ -143,7 +143,7 @@ window.forgeFieldGuides = {
     ],
     roi: [
         'Enter the one-time pilot costs and one year of expected revenue and savings. Use weeks for both cycle times.',
-        'First-year return compares annual benefits with the up-front investment. Payback is the investment divided by one month of expected benefits.'
+        'Compare the first year after launch with the full cost of the pilot. Lower cycle times mean faster delivery.'
     ],
     flow: [
         'Pick one time unit. For each step, separate time spent working from time spent waiting.',

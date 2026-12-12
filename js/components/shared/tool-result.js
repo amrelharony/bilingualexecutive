@@ -6,6 +6,12 @@ window.captureBookToolResult = panel => window.AmrToolActivity?.resultFor?.(pane
 document.addEventListener('alpine:init', () => {
     Alpine.directive('amr-result', (panel, { expression }, { evaluateLater, effect, cleanup }) => {
         const read = evaluateLater(expression);
+        const inputs = panel.querySelector('[data-review-inputs]');
+        if (inputs) {
+            const run = inputs.querySelector('.immune-actions, button[data-amr-run]');
+            const dispose = window.RunReview.mount(panel, inputs, panel.querySelector('[data-review-report]'), run);
+            if (dispose) cleanup(dispose);
+        }
         let value;
         let requested = false;
         let baseline;

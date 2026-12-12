@@ -365,6 +365,17 @@
         if (!session) return;
         await rpc('amr_qr_pair', {p_action:'cancel',p_ticket:await qrTicket(token),p_code:session.code});
     }
+    async function qrActive(token) {
+        const session = link;
+        if (!session) return false;
+        try {
+            const result = await rpc('amr_qr_pair', {p_action:'inspect',p_ticket:await qrTicket(token),p_code:session.code});
+            return session === link && result?.same === true;
+        } catch (error) {
+            if (error.code === 'unavailable') return false;
+            throw error;
+        }
+    }
     async function joinQrInvite(token) {
         const current = link;
         const started = generation;
@@ -373,7 +384,7 @@
             const result = await rpc('amr_qr_pair', {p_action:'inspect',p_ticket:ticket,p_code:current.code});
             if (link !== current) throw new Error('Your linked history changed. Try again.');
             if (result?.same === true) return {...state(),alreadyLinked:true};
-            const issue = new Error('This device is linked to a different history. Unlink it in Saved tool results before switching.');
+            const issue = new Error('This device has a different history. Unlink it in Link devices & sync before switching.');
             issue.code = 'different-history';
             throw issue;
         }
@@ -398,7 +409,7 @@
         return {...state(),alreadyLinked:false};
     }
     window.AmrMemorySync = Object.freeze({state, enqueue, refresh, clear, disconnect, timestamp,
-        createQrInvite, joinQrInvite, cancelQrInvite,
+        createQrInvite, joinQrInvite, cancelQrInvite, qrActive,
         create:() => connect(randomCode(), true),
         join:value => connect(String(value || '').trim().replace(/[\s-]/g, '').toLowerCase(), false)});
     memory.useScope(link?.epoch);

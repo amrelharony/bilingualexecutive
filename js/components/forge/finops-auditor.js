@@ -1,100 +1,79 @@
 document.addEventListener('alpine:init', () => {
+    const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
     Alpine.data('finOpsAuditorComponent', () => ({
         input: "FEAT-101: Build new Mobile Login module\nBUG-202: Fix crash on payment screen\nCHORE: Update server dependencies\nSPIKE: Research Blockchain feasibility\nFEAT-105: Refactor database for 10x scale",
-        sensitivity: 50, // 0 = Conservative, 100 = Aggressive
+        sensitivity: 50,
+        unitCost: 1000,
+        showAllTickets: false,
         analysis: null,
-        stats: { ratio: 0, totalValue: 0, capexValue: 0 },
+        stats: { ratio: 0, totalValue: 0, capexValue: 0, opexValue: 0, reviewValue: 0 },
 
-        // The Keyword Dictionary (IAS 38 Logic)
         rules: {
             capex: ['new', 'build', 'create', 'launch', 'feature', 'scale', 'module', 'architecture', 'implement'],
             opex: ['fix', 'bug', 'repair', 'maintain', 'support', 'patch', 'update', 'training', 'research', 'spike', 'meeting']
         },
 
-        analyze() {
-            Alpine.store('gamification').trackToolUse('capex', 'forge'); Alpine.store('gamification').trackCalculation('FinOps Audit');
-            if (!this.input.trim()) return _toast("Please paste ticket list.", 'warning');
-            
-            const lines = this.input.split('\n').filter(l => l.trim().length > 0);
-            let processed = [];
-            let totalVal = 0;
-            let capexVal = 0;
-            
-            // Assume average cost per ticket for simulation (e.g., 1 Story Point = $1,000)
-            const costPerTicket = 1000; 
-
-            lines.forEach(line => {
-                const lower = line.toLowerCase();
-                
-                // 1. Scoring Logic
-                let capScore = 0;
-                let opScore = 0;
-                
-                this.rules.capex.forEach(w => { if(lower.includes(w)) capScore++; });
-                this.rules.opex.forEach(w => { if(lower.includes(w)) opScore++; });
-
-                // 2. Apply Sensitivity (The "CFO Mood" Slider)
-                // High sensitivity makes it easier to claim CapEx (Aggressive)
-                // Low sensitivity defaults to OpEx (Conservative)
-                if (this.sensitivity > 50) capScore += 0.5; // Bias towards Asset
-                if (this.sensitivity < 50) opScore += 0.5; // Bias towards Expense
-
-                // 3. Verdict
-                let type = "OpEx";
-                let reason = "Routine Maintenance (Expense)";
-                let confidence = "High";
-
-                if (capScore > opScore) {
-                    type = "CapEx";
-                    reason = "Creates Future Economic Benefit (Asset)";
-                } else if (capScore === opScore) {
-                    type = "Review";
-                    reason = "Ambiguous. Requires manual check.";
-                    confidence = "Low";
-                }
-
-                // 4. Financials
-                totalVal += costPerTicket;
-                if (type === "CapEx") capexVal += costPerTicket;
-
-                processed.push({ ticket: line, type, reason, confidence });
-            });
-
-            this.stats.totalValue = totalVal;
-            this.stats.capexValue = capexVal;
-            this.stats.ratio = totalVal === 0 ? 0 : Math.round((capexVal / totalVal) * 100);
-            this.analysis = processed;
+        get stance() {
+            return this.sensitivity > 50 ? 'Aggressive' : this.sensitivity < 50 ? 'Conservative' : 'Balanced';
         },
 
-        // --- ADVANCED PROMPT GENERATOR ---
+        formatAmount(value) {
+            return money.format(value);
+        },
+
+        analyze() {
+            if (!this.input.trim()) return _toast('Please paste a ticket list.', 'warning');
+            const unitCost = Number(this.unitCost);
+            if (!Number.isSafeInteger(unitCost) || unitCost < 1) return _toast('Enter a positive whole-dollar cost per ticket.', 'warning');
+            const stance = this.stance;
+            const counts = { CapEx: 0, OpEx: 0, Review: 0 };
+            const lines = this.input.split('\n').filter(line => line.trim().length);
+            const processed = lines.map(ticket => {
+                const lower = ticket.toLowerCase();
+                const assets = this.rules.capex.filter(word => lower.includes(word));
+                const expenses = this.rules.opex.filter(word => lower.includes(word));
+                const balance = assets.length - expenses.length;
+                let type = 'Review';
+                let reason = 'No matching terms. Check the purpose of the work.';
+                if (balance !== 0) {
+                    type = balance > 0 ? 'CapEx' : 'OpEx';
+                    reason = 'Matched ' + (balance > 0 ? 'development' : 'maintenance') + ' terms · ' +
+                        (balance > 0 ? assets : expenses).join(', ');
+                } else if (assets.length) {
+                    type = stance === 'Aggressive' ? 'CapEx' : stance === 'Conservative' ? 'OpEx' : 'Review';
+                    reason = 'Equal matches. ' + stance + ' stance ' +
+                        (type === 'Review' ? 'leaves this for review.' : 'favors ' + type + '.');
+                }
+                counts[type]++;
+                return { ticket, type, reason };
+            });
+            // Snapshot assumptions so editing a later run cannot change this export.
+            this.stats = {
+                stance, unitCost, count: lines.length,
+                totalValue: lines.length * unitCost,
+                capexValue: counts.CapEx * unitCost,
+                opexValue: counts.OpEx * unitCost,
+                reviewValue: counts.Review * unitCost,
+                ratio: Math.round(counts.CapEx / lines.length * 100)
+            };
+            this.showAllTickets = false;
+            this.analysis = processed;
+            Alpine.store('gamification').trackToolUse('capex', 'forge');
+            Alpine.store('gamification').trackCalculation('FinOps Audit');
+        },
+
         generateAuditorPrompt() {
-            if (!this.analysis) return "Run analysis first.";
-            
+            if (!this.analysis) return '';
             const s = this.stats;
-            const riskLevel = this.sensitivity > 70 ? "HIGH (Aggressive Accounting)" : "LOW (Conservative)";
-            
-            // Sample 5 tickets for the prompt
-            const sample = this.analysis.slice(0, 5).map(i => `- ${i.ticket} -> ${i.type}`).join("\n");
-
-            return `ACT AS: A Big 4 External Auditor (KPMG/Deloitte style).
-
-## THE INTERNAL AUDIT REPORT (IAS 38 CHECK)
-I have classified our software engineering labor for Capitalization.
-- **Total Labor Spend:** $${s.totalValue.toLocaleString()} (Simulated)
-- **Capitalization Rate:** ${s.ratio}% (Industry Benchmark: 30-50%)
-- **Accounting Stance:** ${riskLevel}
-
-## SAMPLE DATA
-${sample}
-... (and ${Math.max(0, this.analysis.length - 5)} more items)
-
-## YOUR MISSION
-Write an **Audit Defense Memo** for the CTO to sign.
-1. **The Justification:** Explain why our Capitalization Rate of ${s.ratio}% is justified given we are building "New Assets" vs "Maintenance".
-2. **The Red Flags:** If the rate is >60%, warn us about the specific risk of "improperly capitalizing maintenance" which inflates profit artificially.
-3. **The Policy:** Write a 1-sentence "Golden Rule" for developers to use when naming Jira tickets so they pass audit (e.g., "Don't use the word 'Fix' if you are actually rebuilding").
-
-TONE: Compliance-focused, protective, financially literate.`;
+            const sample = this.analysis.slice(0, 5).map(i => '- ' + i.ticket + ' → ' + i.type + ' (' + i.reason + ')');
+            return [
+                'FinOps Audit · Review these provisional keyword classifications with the accounting owner.',
+                'Accounting stance: ' + s.stance,
+                'Illustrative estimate: ' + s.count + (s.count === 1 ? ' ticket × ' : ' tickets × ') + money.format(s.unitCost) + ' per ticket = ' + money.format(s.totalValue),
+                'CapEx: ' + money.format(s.capexValue) + ' (' + s.ratio + '% of total) · OpEx: ' + money.format(s.opexValue) + ' · Needs review: ' + money.format(s.reviewValue),
+                '', 'Ticket sample (' + sample.length + ' of ' + s.count + ')', ...sample, '',
+                'Identify ambiguous classifications and the evidence needed to assess them. Separate estimates from verified costs. Do not infer eligibility from a ticket title alone.'
+            ].join('\n');
         }
     }));
 });

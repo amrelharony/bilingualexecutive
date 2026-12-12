@@ -43,9 +43,9 @@ test('ROI reports the calculated loss, gain, and zero-investment verdict', () =>
     assert.equal(env.readers.roi(panel), null);
     Object.assign(panel.model.inputs, { name: 'Private project', squad_cost_per_week: 0, cost_avoided: 0 });
     for (const [investment, revenue, tone, caption] of [
-        [100, 0, 'caution', 'MONEY PIT · -100% first-year ROI'],
-        [100, 600, 'positive', 'NO BRAINER · 500% first-year ROI'],
-        [0, 600, 'neutral', 'NO UP-FRONT INVESTMENT']
+        [100, 0, 'caution', '-100% year one · no payback'],
+        [100, 600, 'positive', '500% year one · 2 mo payback'],
+        [0, 600, 'neutral', 'No upfront cost to recover.']
     ]) {
         Object.assign(panel.model.inputs, { software_cost: investment, revenue_generated: revenue });
         panel.model.calculate();
@@ -59,8 +59,9 @@ test('Mystery Shop reacts to the latest measured friction and clears invalid com
     panel.model.own.name = 'Private bank name';
     panel.model.rival.clicks = 2;
     for (const [clicks, tone, caption] of [
-        [1, 'positive', 'Fintech parity · 0.5× friction'],
-        [8, 'caution', 'Burning platform · 4× friction']
+        [1, 'positive', '1 fewer click · 0.5× friction'],
+        [2, 'neutral', 'Equal friction'],
+        [8, 'caution', '6 extra clicks · 4× friction']
     ]) {
         panel.model.own.clicks = clicks;
         panel.model.calculate();

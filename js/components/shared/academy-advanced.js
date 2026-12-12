@@ -15,7 +15,8 @@ document.addEventListener('alpine:init', () => {
     }
 
     function saveJSON(key, data) {
-        try { localStorage.setItem(key, JSON.stringify(data)); } catch {}
+        try { localStorage.setItem(key, JSON.stringify(data)); return true; }
+        catch { return false; }
     }
 
     function localDateKey(d) {
@@ -29,6 +30,32 @@ document.addEventListener('alpine:init', () => {
     // ──────────────────────────────────────────────────────
     Alpine.store('academy', {
 
+        // A reader overlay gets one browser Back entry. Native dialogs provide
+        // focus isolation and restore the opener even when dismissed by Escape.
+        showDialog(dialog, active) {
+            if (active && !dialog.open) {
+                history.pushState({ ...history.state, bookOverlay: dialog.id }, '');
+                dialog.showModal();
+                dialog.querySelector('.study-body')?.scrollTo(0, 0);
+            } else if (!active && dialog.open) {
+                dialog.close();
+                if (history.state?.bookOverlay === dialog.id) history.back();
+            }
+        },
+
+        recent: loadJSON('bilingual_academy_recent', { opened: [], next: null }),
+        chapterVisit(id, next = id) {
+            const opened = [...new Set([id, ...this.recent.opened])];
+            this.recent = { opened, next };
+            saveJSON('bilingual_academy_recent', this.recent);
+        },
+        recommended(vip) {
+            const active = this._allChapters().filter(c => c.status === 'active' && (!c.vip || vip));
+            const chapter = active.find(c => c.id === this.recent.next)
+                || active.find(c => this.recent.opened.includes(c.id)) || active[0];
+            return chapter ? [chapter] : [];
+        },
+        bookmarksOnly: false,
         // ── Panel toggle (only one open at a time) ─────────
         togglePanel(name) {
             if (name === 'search') { this.toggleSearch(); return; }
@@ -69,7 +96,8 @@ document.addEventListener('alpine:init', () => {
         get totalChapters() { return this._allChapters().length; },
 
         getTimeSpent() { return loadJSON(STORAGE_KEYS.ANALYTICS, { timePerChapter: {} }).timePerChapter; },
-        getQuizScores() { return loadJSON(STORAGE_KEYS.QUIZ_SCORES, {}); },
+        quizScores: loadJSON(STORAGE_KEYS.QUIZ_SCORES, {}),
+        getQuizScores() { return this.quizScores; },
 
         trackTimeSpent(chapterId, seconds) {
             const data = loadJSON(STORAGE_KEYS.ANALYTICS, { timePerChapter: {} });
@@ -78,21 +106,22 @@ document.addEventListener('alpine:init', () => {
         },
 
         renderAnalyticsCharts() {
-            if (typeof Chart === 'undefined') return;
             setTimeout(() => {
+                if (!this.analyticsOpen) return;
+                const { chartGridColor, chartLabelColor } = window.ChartHelpers;
                 // Completion Donut
                 const donutEl = document.getElementById('analyticsDonut');
                 if (donutEl) {
                     if (this.analyticsCharts.donut) this.analyticsCharts.donut.destroy();
                     const completed = this.completedCount;
                     const remaining = this.totalChapters - completed;
-                    this.analyticsCharts.donut = new Chart(donutEl, {
+                    this.analyticsCharts.donut = window.ChartHelpers.mount(donutEl, {
                         type: 'doughnut',
                         data: {
                             labels: ['Completed', 'Remaining'],
                             datasets: [{ data: [completed, remaining], backgroundColor: ['#4ade80', '#334155'], borderWidth: 0 }]
                         },
-                        options: { responsive: true, plugins: { legend: { labels: { color: '#94a3b8', font: { size: 10 } } } }, cutout: '70%' }
+                        options: { responsive: true, plugins: { legend: { labels: { color: chartLabelColor, font: { size: 12 } } } }, cutout: '70%' }
                     });
                 }
 
@@ -103,10 +132,10 @@ document.addEventListener('alpine:init', () => {
                     const time = this.getTimeSpent();
                     const labels = Array.from({ length: 10 }, (_, i) => `Ch ${i + 1}`);
                     const values = labels.map((_, i) => Math.round((time[i + 1] || 0) / 60));
-                    this.analyticsCharts.bar = new Chart(barEl, {
+                    this.analyticsCharts.bar = window.ChartHelpers.mount(barEl, {
                         type: 'bar',
                         data: { labels, datasets: [{ label: 'Minutes', data: values, backgroundColor: '#4ade80', borderRadius: 4 }] },
-                        options: { responsive: true, scales: { y: { grid: { color: '#1e293b' }, ticks: { color: '#94a3b8' } }, x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 9 } } } }, plugins: { legend: { display: false } } }
+                        options: { responsive: true, scales: { y: { grid: { color: chartGridColor }, ticks: { color: chartLabelColor, precision: 0 } }, x: { grid: { display: false }, ticks: { color: chartLabelColor, font: { size: 11 } } } }, plugins: { legend: { display: false } } }
                     });
                 }
 
@@ -117,10 +146,10 @@ document.addEventListener('alpine:init', () => {
                     const scores = this.getQuizScores();
                     const labels = Array.from({ length: 10 }, (_, i) => `Ch ${i + 1}`);
                     const values = labels.map((_, i) => scores[i + 1]?.best || 0);
-                    this.analyticsCharts.radar = new Chart(radarEl, {
+                    this.analyticsCharts.radar = window.ChartHelpers.mount(radarEl, {
                         type: 'radar',
                         data: { labels, datasets: [{ label: 'Best Score %', data: values, borderColor: '#f472b6', backgroundColor: 'rgba(244,114,182,0.15)', pointBackgroundColor: '#f472b6' }] },
-                        options: { responsive: true, scales: { r: { min: 0, max: 100, grid: { color: '#1e293b' }, angleLines: { color: '#1e293b' }, pointLabels: { color: '#94a3b8', font: { size: 9 } }, ticks: { display: false } } }, plugins: { legend: { display: false } } }
+                        options: { responsive: true, scales: { r: { min: 0, max: 100, grid: { color: chartGridColor }, angleLines: { color: chartGridColor }, pointLabels: { color: chartLabelColor, font: { size: 11 } }, ticks: { display: false } } }, plugins: { legend: { display: false } } }
                     });
                 }
             }, 100);
@@ -302,6 +331,7 @@ document.addEventListener('alpine:init', () => {
             const pct = totalQs > 0 ? Math.round(correct / totalQs * 100) : 0;
             scores[this.quiz.chapterId] = { best: Math.max(prev, pct), last: pct, attempts: (scores[this.quiz.chapterId]?.attempts || 0) + 1 };
             saveJSON(STORAGE_KEYS.QUIZ_SCORES, scores);
+            this.quizScores = scores;
             this.logActivity('quiz_complete');
             try { Alpine.store('gamification')?.trackAction?.('Quiz completed'); } catch {}
         },
@@ -338,37 +368,83 @@ document.addEventListener('alpine:init', () => {
         },
 
         // ── Feature 5: Note-Taking ──────────────────────────
-        notes: { active: false, chapterId: null, content: '', preview: false, lastSaved: null },
+        notes: { active: false },
+        savedNotes: loadJSON(STORAGE_KEYS.NOTES),
         _noteTimer: null,
 
         openNotes(chapterId) {
-            const allNotes = loadJSON(STORAGE_KEYS.NOTES, {});
-            this.notes = { active: true, chapterId, content: allNotes[chapterId] || '', preview: false, lastSaved: null };
+            this.savedNotes = loadJSON(STORAGE_KEYS.NOTES);
+            this.notes = {
+                active: true, chapterId, content: this.savedNotes[chapterId] || '',
+                preview: false, dirty: false, error: false, status: '', exportStatus: '', exporting: false
+            };
+        },
+
+        editNote(content) {
+            Object.assign(this.notes, { content, dirty: true, error: false, status: 'Saving…', exportStatus: '' });
+            clearTimeout(this._noteTimer);
+            this._noteTimer = setTimeout(() => this.saveNote(), 350);
         },
 
         saveNote() {
-            if (!this.notes.chapterId) return;
-            const allNotes = loadJSON(STORAGE_KEYS.NOTES, {});
-            allNotes[this.notes.chapterId] = this.notes.content;
-            saveJSON(STORAGE_KEYS.NOTES, allNotes);
-            this.notes.lastSaved = new Date().toLocaleTimeString();
+            clearTimeout(this._noteTimer);
+            const draft = this.notes;
+            if (!draft.dirty) return true;
+            const updated = { ...loadJSON(STORAGE_KEYS.NOTES, this.savedNotes), [draft.chapterId]: draft.content };
+            if (!saveJSON(STORAGE_KEYS.NOTES, updated)) {
+                draft.error = true;
+                draft.status = 'Not saved. Download your draft before leaving, or free up space and retry.';
+                return false;
+            }
+            this.savedNotes = updated;
+            Object.assign(draft, { dirty: false, error: false, status: 'Saved on this device' });
             this.logActivity('note_save');
+            return true;
         },
 
-        closeNotes() { this.saveNote(); this.notes.active = false; },
+        closeNotes(discard = false) {
+            if (!discard && !this.saveNote()) return;
+            clearTimeout(this._noteTimer);
+            this.notes.active = false;
+            this.notes.dirty = false;
+        },
 
         hasNotes(chapterId) {
-            const allNotes = loadJSON(STORAGE_KEYS.NOTES, {});
-            return !!(allNotes[chapterId]?.trim());
+            return !!this.savedNotes[chapterId]?.trim();
         },
 
-        exportNotesAsPdf() {
-            if (typeof jspdf === 'undefined' && typeof window.jspdf === 'undefined') return;
-            const allNotes = loadJSON(STORAGE_KEYS.NOTES, {});
-            const chapters = this._allChapters();
-            const chaptersWithNotes = chapters.filter(ch => allNotes[ch.id]?.trim());
-            if (chaptersWithNotes.length === 0) return;
-            const { jsPDF } = window.jspdf;
+        downloadText(text, name) {
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+            link.download = name + '.txt';
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+        },
+
+        async exportNotesAsPdf() {
+            const draft = this.notes;
+            if (draft.exporting) return;
+            this.saveNote();
+            const allNotes = { ...loadJSON(STORAGE_KEYS.NOTES, this.savedNotes), [draft.chapterId]: draft.content };
+            const chapters = this._allChapters().filter(ch => allNotes[ch.id]?.trim());
+            if (!chapters.length) {
+                draft.exportStatus = 'Write a note first. You have no notes to export.';
+                return;
+            }
+            draft.exporting = true;
+            draft.exportStatus = 'Preparing all notes…';
+            try {
+                const { jsPDF } = window.jspdf?.jsPDF ? window.jspdf : await window.requirePdfExport();
+                this.renderNotesPdf(jsPDF, chapters, allNotes);
+                draft.exportStatus = 'PDF download requested.';
+            } catch {
+                const text = chapters.map(c => 'Chapter ' + c.id + ' — ' + c.title + '\n' + allNotes[c.id]).join('\n\n');
+                this.downloadText(text, 'Academy_Notes');
+                draft.exportStatus = 'PDF unavailable. Downloading a text file instead.';
+            } finally { draft.exporting = false; }
+        },
+
+        renderNotesPdf(jsPDF, chaptersWithNotes, allNotes) {
             const doc = new jsPDF();
             doc.setFontSize(18);
             doc.text('Academy Notes', 20, 20);
@@ -576,9 +652,12 @@ TONE: Expert but accessible. Use analogies. Be specific to banking, not generic.
 
         get isCertificateEligible() { return this.completedCount === this.totalChapters && this.totalChapters > 0; },
 
-        generateCertificate() {
-            if (typeof jspdf === 'undefined' && typeof window.jspdf === 'undefined') return;
-            const { jsPDF } = window.jspdf;
+        async generateCertificate() {
+            this.certificate.status = 'Preparing certificate…';
+            let jsPDF;
+            try { ({ jsPDF } = window.jspdf?.jsPDF ? window.jspdf : await window.requirePdfExport()); }
+            catch { this.certificate.status = 'Could not load the PDF exporter. Check your connection and retry.'; return; }
+            this.certificate.status = '';
             const doc = new jsPDF({ orientation: 'landscape' });
             const w = doc.internal.pageSize.getWidth();
             const h = doc.internal.pageSize.getHeight();
@@ -641,6 +720,31 @@ TONE: Expert but accessible. Use analogies. Be specific to banking, not generic.
         init() {
             this.initBookmarks();
             this.logActivity('session_start');
+            window.addEventListener('pagehide', () => this.saveNote());
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden) this.saveNote();
+            });
+            if (history.state?.bookOverlay) {
+                const { bookOverlay, ...base } = history.state;
+                history.replaceState(base, '');
+            }
+            window.addEventListener('popstate', event => {
+                const dialog = document.querySelector('dialog.study-dialog[open], #document-reader[open]');
+                if (dialog && !event.state?.bookOverlay) {
+                    dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
+                    // Keep a failed note save open, including its Back entry.
+                    if (this.notes.active && this.notes.error) {
+                        history.pushState({ ...history.state, bookOverlay: dialog.id }, '');
+                    }
+                    return;
+                }
+                if (location.hash || event.state?.bookPracticeReturn || event.state?.bookOverlay) return;
+                const app = Alpine.$data(document.querySelector('.app-shell'));
+                if (app.viewMode !== 'academy') return;
+                if (event.state?.bookChapter && event.state.bookChapter !== app.activeChapterId) {
+                    app.openChapter(event.state.bookChapter, { restoring: true });
+                } else if (!event.state?.bookChapter && app.activeChapterId) app.closeChapter();
+            });
         }
     });
 });

@@ -507,7 +507,7 @@ document.addEventListener('alpine:init', () => {
                 const accentBg = isLight ? 'rgba(21,128,61,0.15)' : 'rgba(74,222,128,0.15)';
                 const s = this.g.skillTree;
                 const isMobile = window.innerWidth < 768;
-                this.chartInstance = new Chart(canvas, {
+                this.chartInstance = window.ChartHelpers.mount(canvas, {
                     type: 'radar',
                     data: {
                         labels: isMobile ? ['Strategic','Technical','Battle','Knowledge'] : ['Strategic Vision','Technical Mastery','Battle Readiness','Knowledge Capital'],

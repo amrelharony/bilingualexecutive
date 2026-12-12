@@ -10,7 +10,7 @@ document.addEventListener('alpine:init', () => {
 
     function focusSection(element) {
         element.focus({ preventScroll: true });
-        element.scrollIntoView({ block: 'start' });
+        element.scrollIntoView({ block: 'start', behavior:'instant' });
     }
 
     // Keep one editable record on screen. x-for still owns every record, so switching
@@ -126,6 +126,7 @@ document.addEventListener('alpine:init', () => {
         const recalculate = button('Update results');
         changed.append(status, recalculate);
         panel.prepend(toolbar, changed);
+        const removeReview = window.RunReview.mount(tool, inputs, panel, run);
 
         const edited = event => {
             if (showingResult && !event.target.closest('.radar-page-picker, .radar-page-moves')) changed.hidden = false;
@@ -145,6 +146,7 @@ document.addEventListener('alpine:init', () => {
             }
         });
         edit.addEventListener('click', () => focusSection(inputs));
+        let focusAtRun;
         const onRun = event => {
             const invalid = [...inputs.querySelectorAll('input[type=number]')].find(field => field.willValidate && !field.validity.valid);
             if (invalid) {
@@ -155,6 +157,7 @@ document.addEventListener('alpine:init', () => {
                 invalid.reportValidity();
                 return;
             }
+            focusAtRun = document.activeElement;
             requested = window.captureBookToolResult(tool);
         };
         run.addEventListener('click', onRun, true);
@@ -166,15 +169,16 @@ document.addEventListener('alpine:init', () => {
             if (!result || !requested) return;
             if (!result.error) requested();
             requested = false;
-            Alpine.nextTick(() => {
+            Alpine.nextTick(() => requestAnimationFrame(() => {
                 if (phone.matches && panel.getClientRects().length &&
-                    (document.activeElement === run || document.activeElement === document.body)) {
+                    (document.activeElement === focusAtRun || document.activeElement === run || document.activeElement === document.body)) {
                     focusSection(title);
                 }
-            });
+            }));
         }));
 
         cleanup(() => {
+            removeReview?.();
             run.removeEventListener('click', onRun, true);
             inputs.removeEventListener('input', edited);
             inputs.removeEventListener('change', edited);

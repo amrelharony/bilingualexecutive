@@ -158,13 +158,12 @@ document.addEventListener('alpine:init', () => {
         },
 
         renderCharts() {
-            if (!this.result || !window.Chart || !window.ChartHelpers) return;
+            if (!this.result || !window.ChartHelpers) return;
             this.$nextTick(() => {
                 // Pie chart: CapEx vs OpEx
                 const pieEl = this.$refs.ias38Pie;
                 if (pieEl) {
-                    Chart.getChart(pieEl)?.destroy();
-                    new Chart(pieEl, {
+                    window.ChartHelpers.mount(pieEl, {
                         type: 'pie',
                         data: {
                             labels: ['CapEx', 'OpEx'],
@@ -175,7 +174,6 @@ document.addEventListener('alpine:init', () => {
                 // Bar chart: by type
                 const barEl = this.$refs.ias38Bar;
                 if (barEl) {
-                    Chart.getChart(barEl)?.destroy();
                     const types = Object.keys(this.result.byType);
                     window.ChartHelpers.bar(barEl, {
                         labels: types,
@@ -262,8 +260,8 @@ TONE: Precise, audit-ready, with specific IAS 38 paragraph references. Think Big
             ];
             this.hourlyRate = 125;
             this.result = null;
-            window.Chart?.getChart(this.$refs.ias38Pie)?.destroy();
-            window.Chart?.getChart(this.$refs.ias38Bar)?.destroy();
+            window.ChartHelpers.unmount(this.$refs.ias38Pie);
+            window.ChartHelpers.unmount(this.$refs.ias38Bar);
         }
     }));
 });

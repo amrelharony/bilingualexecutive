@@ -133,6 +133,7 @@ document.addEventListener('alpine:init', () => {
         refresh.textContent = 'Update result';
         stale.append(refresh);
         results.prepend(stale);
+        const removeReview = window.RunReview.mount(tool, inputs, results, run);
         let pending = false;
         let current = 0;
         let hasResult = false;
@@ -165,7 +166,13 @@ document.addEventListener('alpine:init', () => {
                 guides[index].update();
                 if (moveFocus) {
                     panels[index].focus({ preventScroll: true });
-                    panels[index].scrollIntoView({ block: 'start', behavior: 'instant' });
+                    // Let Alpine finish replacing the empty state before aligning
+                    // the new report below its sticky Inputs / Results controls.
+                    requestAnimationFrame(() => {
+                        if (phone.matches && current === index && panels[index].getClientRects().length) {
+                            panels[index].scrollIntoView({ block: 'start', behavior: 'instant' });
+                        }
+                    });
                 }
             });
         }
@@ -217,6 +224,7 @@ document.addEventListener('alpine:init', () => {
             }
         }));
         cleanup(() => {
+            removeReview?.();
             inputs.removeEventListener('click', requestReport, true);
             inputs.removeEventListener('input', markChanged);
             inputs.removeEventListener('change', markChanged);

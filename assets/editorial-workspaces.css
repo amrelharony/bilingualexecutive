@@ -204,3 +204,76 @@ html[data-theme="light"] #app-content :is(.tool-overlay, .tool-flow-frame) :is(.
     #app-content :is(.tool-overlay, .tool-flow-frame) h2 > i { margin-inline-end: .32em; }
     #app-content :is(.tool-overlay, .tool-flow-frame) .sim-briefing > button { width: 100%; }
 }
+
+/* Pair the legacy translucent card surfaces with the current theme's ink.
+   These cards include the Agile Audit sliders and Vendor Coach explanation. */
+#app-content :is(.tool-overlay, .tool-flow-frame) :is(.bg-card\/50, .bg-dark\/50, .from-slate-800.to-slate-900):not(.fixed) {
+    color: var(--shell-ink);
+    background: var(--shell-fill) !important;
+    border-color: var(--shell-line) !important;
+}
+#app-content [data-radar-page] .bg-dark\/50 { border-inline-start: 3px solid var(--shell-accent) !important; }
+#app-content [data-radar-page] .text-primary[x-text="q.score"] {
+    min-width: 2.25rem; padding: .1rem .4rem; text-align: center; border-radius: 5px;
+    background: var(--shell-selected); color: var(--shell-accent) !important;
+}
+#app-content [data-radar-page] .bg-dark\/50 .text-textMuted { font-size: .925rem; line-height: 1.5; }
+#app-content .radar-tool .radar-stat-detail + .grid .aspect-square { color: var(--shell-ink); font-size: .75rem; }
+
+/* In Day mode many badge utilities supply a light foreground designed for a
+   dark surface. Keep the risk, warning and success distinctions on paper. */
+html[data-theme="light"] #app-content :is(.tool-overlay, .tool-flow-frame) :is(.text-emerald-400, .text-green-400, .text-teal-400, .text-primary) { color: #14573d !important; }
+html[data-theme="light"] #app-content :is(.tool-overlay, .tool-flow-frame) :is(.text-red-400, .text-red-500, .text-hotpink, .text-rose-400, .text-risk) { color: #862d39 !important; }
+html[data-theme="light"] #app-content :is(.tool-overlay, .tool-flow-frame) :is(.text-amber-400, .text-yellow-400, .text-orange-400, .text-warn) { color: #724516 !important; }
+html[data-theme="light"] #app-content :is(.tool-overlay, .tool-flow-frame) :is(.text-purple-400, .text-violet-400, .text-fuchsia-400) { color: #573969 !important; }
+html[data-theme="light"] #app-content :is(.tool-overlay, .tool-flow-frame) :is(.text-blue-400, .text-sky-400, .text-cyan-400) { color: #164c68 !important; }
+html[data-theme="light"] #app-content :is(.tool-overlay, .tool-flow-frame) .bg-orange-900\/50.text-orange-400 { background: #faead4 !important; }
+html[data-theme="light"] #app-content :is(.tool-overlay, .tool-flow-frame) button.bg-emerald-500\/10 { background: var(--shell-selected) !important; }
+html[data-theme="light"] #app-content :is(.tool-overlay, .tool-flow-frame) .sim-briefing:has(> button):not(:has(input, select, table, .grid)) :is(h2, h3, p span) { color: var(--shell-ink) !important; }
+html[data-theme="dark"] #app-content :is(.tool-overlay, .tool-flow-frame) :is(.text-red-400, .text-red-500, .text-hotpink) { color: #ffa8ab !important; }
+#app-content :is(.tool-overlay, .tool-flow-frame) :is(.text-emerald-400\/70, .text-blue-400\/70, .text-amber-400\/70, .text-red-400\/70, .text-purple-400\/70) { color: var(--shell-muted) !important; }
+#app-content :is(.tool-overlay, .tool-flow-frame) button:is(.bg-orange-600, .bg-purple-600, .bg-violet-600, .bg-cyan-600, .bg-pink-600, .bg-hotpink, .bg-blue-500).text-white {
+    color: var(--shell-action-ink) !important; background: var(--shell-action) !important;
+}
+#app-content :is(.tool-overlay, .tool-flow-frame) button.bg-blue-600\/30.text-blue-300 { background: var(--shell-selected) !important; }
+
+/* Distinct answer states. Keep icon buttons, view switchers and the
+   dependency matrix independent of the checkmark and answer padding. */
+html[data-theme] #app-content :is(.radar-tool, .forge-tool) button[aria-pressed].border:not(.forge-icon-action, [aria-label]) {
+    min-height: 44px; font-size: .875rem; line-height: 1.35; overflow-wrap: anywhere;
+    color: var(--shell-ink) !important; background: var(--work-field) !important;
+    border: 1px solid var(--work-field-line) !important;
+}
+html[data-theme] #app-content :is(.radar-tool, .forge-tool) button[aria-pressed].border:not(.forge-icon-action, [aria-label]):enabled:hover {
+    background: var(--shell-selected) !important; border-color: var(--shell-accent) !important;
+}
+html[data-theme] #app-content :is(.radar-tool, .forge-tool) button[aria-pressed="true"].border:not(.forge-icon-action, [aria-label]) {
+    background: var(--shell-selected) !important; color: var(--shell-accent) !important;
+    border-color: var(--shell-accent) !important; box-shadow: inset 0 0 0 1px var(--shell-accent);
+    font-weight: 650;
+}
+#app-content :is(.radar-tool, .forge-tool) button[aria-pressed="true"].border:not(.forge-icon-action, [aria-label])::before {
+    content: "✓" / ""; margin-inline-end: .35em; font-weight: 750;
+}
+#app-content :is(.tool-overlay, .tool-flow-frame) :is(input, textarea, select):is(:user-invalid, [aria-invalid="true"]) {
+    border-color: currentColor !important; box-shadow: inset 4px 0 0 currentColor !important;
+    color: #ffb4af !important; background: #3d2226 !important;
+}
+html[data-theme="light"] #app-content :is(.tool-overlay, .tool-flow-frame) :is(input, textarea, select):is(:user-invalid, [aria-invalid="true"]) {
+    color: #862d39 !important; background: #fff3ed !important;
+}
+html[data-theme] #app-content :is(.tool-overlay, .tool-flow-frame) :is(button, input, textarea, select):disabled:not([type="range"]) {
+    color: var(--shell-muted) !important; background: var(--work-inset) !important;
+    border: 1px dashed var(--work-field-line) !important; opacity: 1; cursor: not-allowed;
+}
+html[data-theme] #app-content :is(.tool-overlay, .tool-flow-frame) :is(button, input, textarea, select, summary):focus-visible {
+    outline: 3px solid var(--shell-accent) !important; outline-offset: 3px;
+}
+#app-content .forge-tool .forge-icon-action[aria-label^="Remove"]:not(.absolute) { min-width: 44px; min-height: 44px; flex-shrink: 0; }
+#app-content .forge-tool .forge-icon-action:not(.absolute):hover { background-color: var(--shell-selected); }
+#app-content .forge-tool .forge-icon-action[aria-label^="Remove"] i { font-size: 1rem; }
+@media (pointer: coarse) {
+    #app-content :is(.tool-overlay, .tool-flow-frame) :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+        font-size: max(1rem, 16px);
+    }
+}

@@ -14,13 +14,75 @@
     const confirm = phone.querySelector('[data-amr-pair-confirm]');
     const cancel = phone.querySelector('[data-amr-pair-cancel]');
     const done = phone.querySelector('[data-amr-pair-done]');
+    const browse = phone.querySelector('[data-amr-pair-browse]');
+    const intro = desktop.querySelector('[data-amr-qr-intro]');
+    const app = () => window.Alpine?.$data(document.querySelector('.app-shell'));
+    const toolById = id => id && Object.values(app()?.tools || {}).flat().find(t => t.id === id);
     const phoneStatus = phone.querySelector('[data-amr-pair-status]');
     const description = phone.querySelector('[data-amr-pair-description]');
     const heading = phone.querySelector('h2');
     let display = 0, expiresAt = 0, expiryTimer = 0, issuing = Promise.resolve();
     let activeScan = null, joining = false;
+    let poll, subscription, resumeTool;
+
+    // A one-off acknowledgement is independent of the private link and its lookup ticket.
+    // The channel receives no inputs or results. It can only dismiss this invitation.
+    async function signal(token) {
+        const sb = window.Alpine?.store('app')?.supabase;
+        if (!sb?.channel) return null;
+        const digest = async label => {
+            const bytes = new TextEncoder().encode('amr-qr-' + label + '/' + token);
+            const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+            return Array.from(hash, n => n.toString(16).padStart(2,'0')).join('');
+        };
+        const channel = sb.channel('amr-confirm-' + await digest('channel'));
+        return {channel, proof:await digest('received'), close:() => sb.removeChannel(channel)};
+    }
+    async function acknowledge(token) {
+        // Only retire the invitation after the phone durably connects. A lost claim
+        // response must still be recoverable by that phone.
+        sync.cancelQrInvite(token).catch(() => {});
+        const receipt = await signal(token);
+        if (!receipt) return;
+        try {
+            await receipt.channel.send({type:'broadcast',event:'linked',payload:{proof:receipt.proof}});
+        } finally { receipt.close(); }
+    }
+    function watch(invite, request) {
+        const current = () => request === display && desktop.open && expiresAt > Date.now();
+        const closed = confirmed => {
+            if (!current()) return;
+            clearPicture();
+            intro.hidden = true;
+            status.textContent = confirmed ? 'Phone linked. Amr will compare your results on both devices.' :
+                'QR code closed. Look for “Your phone is linked” on your phone. If it didn’t link, generate a new code.';
+            retry.hidden = confirmed;
+        };
+        signal(invite.token).then(receipt => {
+            if (!receipt) return;
+            if (!current()) { receipt.close(); return; }
+            subscription = receipt;
+            receipt.channel.on('broadcast',{event:'linked'}, event => {
+                if (event.payload?.proof === receipt.proof) closed(true);
+            }).subscribe();
+        }).catch(() => {});
+        // If realtime is unavailable, inspect for retirement while the code is visible.
+        // Replacement in another tab can also retire a code, so do not claim success here.
+        async function check() {
+            if (!current()) return;
+            if (!document.hidden) {
+                try { if (!(await sync.qrActive(invite.token))) { closed(false); return; } }
+                catch { /* Keep showing the time-limited code during a network interruption. */ }
+            }
+            if (current()) poll = setTimeout(check, 4500);
+        }
+        poll = setTimeout(check, 3000);
+    }
 
     function clearPicture() {
+        clearTimeout(poll);
+        subscription?.close();
+        subscription = null;
         clearTimeout(expiryTimer);
         expiresAt = 0;
         image.hidden = true;
@@ -35,6 +97,7 @@
         const request = ++display;
         clearPicture();
         retry.hidden = true;
+        intro.hidden = false;
         status.textContent = 'Preparing your QR code…';
         if (!desktop.open) desktop.showModal();
         issuing = issuing.then(async () => {
@@ -46,11 +109,15 @@
                 await sync.cancelQrInvite(invite.token).catch(() => {});
                 return;
             }
-            await qr.draw(canvas, invite.url);
+            const id = app()?.currentTool?.id;
+            // Optional catalog id in the stripped fragment only. No task names or values.
+            const suffix = /^[a-z0-9_-]{1,48}$/i.test(id || '') ? '~' + id : '';
+            await qr.draw(canvas, invite.url + suffix);
             if (request !== display) return;
             expiresAt = invite.expiresAt;
             if (expiresAt <= Date.now()) { expired(); return; }
             image.hidden = false;
+            watch(invite, request);
             status.textContent = 'Single use · Valid until ' + new Date(expiresAt).toLocaleTimeString(undefined, {hour:'numeric',minute:'2-digit'});
             expiryTimer = setTimeout(expired, expiresAt - Date.now());
         }).catch(error => {
@@ -75,10 +142,13 @@
         if (desktop.open && expiresAt) desktop.close();
     });
 
-    function finish(title, message) {
+    function finish(title, message, tool) {
         heading.textContent = title;
         description.hidden = confirm.hidden = cancel.hidden = true;
         done.hidden = false;
+        resumeTool = tool;
+        done.textContent = tool ? 'Continue ' + tool.label : 'Open toolkit';
+        browse.hidden = !tool;
         phoneStatus.textContent = message;
         scan.forget();
         done.focus({preventScroll:true});
@@ -89,6 +159,8 @@
         if (desktop.open) desktop.close();
         if (!phone.open) phone.showModal();
         activeScan = next;
+        resumeTool = null;
+        browse.hidden = true;
         heading.textContent = 'Link this phone?';
         done.hidden = true;
         description.hidden = confirm.hidden = cancel.hidden = false;
@@ -105,9 +177,11 @@
         phoneStatus.textContent = 'Linking this phone…';
         try {
             const result = await sync.joinQrInvite(attempt.token);
+            acknowledge(attempt.token).catch(() => {});
             if (scan.read() === attempt) {
                 finish(result.alreadyLinked ? 'Already linked' : 'Your phone is linked',
-                    result.phase === 'synced' ? 'Amr can now compare your results across both devices.' : 'Amr will sync your saved results when the connection is ready.');
+                    result.phase === 'synced' ? 'Amr can now compare your results across both devices.' : 'Amr will sync your saved results when the connection is ready.',
+                    toolById(attempt.tool));
             }
         } catch (error) {
             if (scan.read() === attempt) {
@@ -126,13 +200,15 @@
     cancel.addEventListener('click', () => phone.close());
     phone.addEventListener('cancel', event => { if (joining) event.preventDefault(); });
     phone.addEventListener('close', () => { activeScan = null; scan.forget(); });
-    done.addEventListener('click', () => {
+    function leave(tool) {
         phone.close();
-        const shell = document.querySelector('.app-shell');
-        const app = shell && window.Alpine?.$data(shell);
-        if (app?.showLanding) app.enterApp();
-        app?.navigateToSection?.('forge');
-    });
+        const view = app();
+        if (view?.showLanding) view.enterApp();
+        if (tool) view?.resumeById(tool.id);
+        else view?.navigateToSection?.('forge');
+    }
+    done.addEventListener('click', () => leave(resumeTool));
+    browse.addEventListener('click', () => leave(null));
     window.addEventListener('amr-qr-scanned', present);
     window.addEventListener('pageshow', () => { if (!phone.open) present(); });
     window.addEventListener('pagehide', () => { if (desktop.open) desktop.close(); });

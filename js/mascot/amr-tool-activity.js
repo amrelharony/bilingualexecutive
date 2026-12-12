@@ -3,7 +3,7 @@
     'use strict';
     const shell = document.querySelector('.app-shell');
     if (!shell) return;
-    const excluded = 'nav,[role=tablist],.forge-field-guide,.forge-view-switch,.radar-page-picker,.radar-page-moves,.study-segments,[data-forge-display-unit]';
+    const excluded = 'nav,[role=tablist],.forge-field-guide,.forge-view-switch,.radar-page-picker,.radar-page-moves,.study-segments,[data-forge-display-unit],.run-review';
     const fields = 'textarea,select,input:not([type=button],[type=submit],[type=reset],[type=hidden],[type=password],[type=file])';
     const choices = '[data-amr-choice],[data-sim-choice],[data-sim-option],[role=radio],button[aria-pressed],[role=button][aria-pressed]';
     const acceptsEmpty = new Set(['translator','glossary','library','board']);
@@ -85,6 +85,10 @@
         return {outcome, snapshot:window.AmrComparisons?.snapshot(action.id, action.panel, origin, outcome)};
     }
     function persist(action, {outcome, snapshot}) {
+        if (action.review?.personal === false) {
+            return Object.freeze({tool:action.id, preview:true, example:action.review.example, tone:'neutral',
+                caption:outcome.caption, nextStep:snapshot?.nextStep || '', historical:false, persisted:false});
+        }
         const api = window.AmrComparisons;
         const saved = action.saved;
         const sameTask = snapshot && saved?.snapshot?.taskKey === snapshot.taskKey;
@@ -105,6 +109,7 @@
     }
     function commit(action, receipt, show = true) {
         const detail = persist(action, receipt);
+        window.RunReview?.display(action.panel, detail);
         editedPanels.delete(action.panel);
         if (!show) return;
         setCurrent({action, detail, snapshot:receipt.snapshot});
@@ -123,7 +128,9 @@
         return intent;
     }
     function validFields(panel) {
-        return !Array.from(panel.querySelectorAll('input:invalid,textarea:invalid,select:invalid,[aria-invalid=true]'))
+        // An optional team join/create form must not block an individual audit.
+        const inputs = panel.querySelector('[data-review-inputs]') || panel;
+        return !Array.from(inputs.querySelectorAll('input:invalid,textarea:invalid,select:invalid,[aria-invalid=true]'))
             .some(field => field.getClientRects().length);
     }
     function result(action, ready = () => true, source = 'explicit') {
@@ -326,6 +333,7 @@
         resultFor(target) {
             const panel = workspace(target);
             const action = panel && intent?.panel === panel ? intent : null;
+            if (action) action.review = window.RunReview?.decision(panel);
             return () => result(action);
         },
         subscribe(handler) {

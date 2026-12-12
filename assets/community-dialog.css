@@ -1,0 +1,113 @@
+/* All three community windows live in the browser's top layer. The transparent
+   area around a sheet is the dismiss target, including its safe-area margins. */
+dialog.community-dialog {
+    position: fixed; inset: 0; margin: 0; padding: 0;
+    width: 100%; max-width: none; height: 100dvh; max-height: none;
+    border: 0; color: var(--shell-ink); background: transparent;
+    overscroll-behavior: contain; overflow: auto;
+    color-scheme: dark; font-family: Inter, system-ui, sans-serif;
+}
+dialog.community-dialog::backdrop { background: #061b20a8; }
+html[data-theme="light"] dialog.community-dialog { color-scheme: light; }
+.community-dialog .community-panel {
+    width: min(100%, 30rem); height: 100%; margin-inline-start: auto;
+    display: flex; flex-direction: column; overflow-y: auto;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    background: var(--shell-fill); box-shadow: 0 0 32px #061b2030;
+}
+.community-panel > div:first-child, .community-profile [x-data="gamificationProfile"] > div:first-child {
+    padding: 1rem; background: var(--shell-bg) !important; border-color: var(--shell-line) !important;
+}
+.community-dialog .community-scroll { flex: 1 0 10rem; overflow: auto; }
+.community-dialog.community-profile { padding: max(.5rem, env(safe-area-inset-top)) .5rem max(.5rem, env(safe-area-inset-bottom)); }
+.community-profile [x-data="gamificationProfile"] {
+    margin: 0 auto; background: var(--shell-fill) !important; border: 1px solid var(--shell-line) !important;
+    border-radius: 12px; backdrop-filter: none;
+}
+.community-profile [x-data="gamificationProfile"] > div:first-child { padding-inline-end: 4rem; }
+.community-profile [x-data="gamificationProfile"] > div:first-child > div { gap: .65rem; }
+.community-name { display: grid; max-width: 18rem; margin-top: .65rem; gap: .25rem; color: var(--shell-muted); font-size: .825rem; }
+.community-achievements { display: grid; gap: .65rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+.community-achievements > div { padding: .8rem; border: 1px solid var(--shell-line); border-radius: 8px; }
+.community-achievements h4 { font-weight: 650; font-size: .95rem; }
+.community-achievements i { color: var(--shell-accent); margin-inline-end: .3rem; }
+.community-achievements p { color: var(--shell-muted); font-size: .9rem; margin-top: .25rem; }
+.community-achievements .is-unlocked { border-color: var(--shell-accent); background: var(--shell-selected); }
+.community-tier { font-size: .8rem; text-transform: capitalize; color: var(--shell-accent); margin-top: .4rem; }
+.community-profile [x-data="gamificationProfile"] .grid > .text-center.border,
+.community-panel .grid-cols-4 > .text-center.border {
+    background: var(--shell-bg) !important; border-color: var(--shell-line) !important;
+    border-radius: 8px; padding: .6rem .2rem;
+}
+.community-panel > div:first-child .grid-cols-4 > .text-center.border { background: var(--shell-fill) !important; }
+.community-dialog .community-close, .community-dialog .community-panel button[aria-label] {
+    width: 44px; height: 44px; flex-shrink: 0; border-radius: 8px;
+    background: var(--shell-fill) !important; border: 1px solid var(--shell-line);
+}
+.community-dialog .community-close:hover, .community-dialog .community-panel button[aria-label]:enabled:hover {
+    border-color: var(--shell-accent); background: var(--shell-selected) !important;
+}
+.community-dialog .community-close i { font-size: 1rem; }
+.community-dialog h2 {
+    color: var(--shell-ink) !important; font: 600 clamp(1.25rem, 4vw, 1.625rem)/1.2 var(--edition-serif);
+}
+.community-dialog .font-mono { font-family: inherit; font-variant-numeric: tabular-nums; }
+.community-dialog :is(.text-white, .text-slate-200, .text-slate-300) { color: var(--shell-ink) !important; }
+.community-dialog :is(.text-slate-400, .text-slate-500, .text-slate-600) { color: var(--shell-muted) !important; }
+.community-dialog :is(.text-emerald-400, .text-green-400, .text-amber-400, .text-blue-400, .text-red-400,
+    .text-orange-400, .text-purple-400, .text-cyan-400, .text-primary, .text-hotpink, [class*="-400/"]) {
+    color: var(--shell-accent) !important;
+}
+.community-dialog :is([class~="text-[8px]"],[class~="text-[9px]"],[class~="text-[10px]"],[class~="text-[11px]"]) {
+    font-size: .8rem; line-height: 1.4; text-transform: none; letter-spacing: normal;
+}
+.community-dialog .community-panel :is(input, textarea, select),
+.community-dialog.community-profile input {
+    min-width: 0; min-height: 44px; padding: .55rem .65rem;
+    border: 1px solid var(--shell-muted) !important; border-radius: 6px;
+    font-size: max(16px, 1rem); color: var(--shell-ink) !important; background: var(--shell-fill) !important;
+}
+.community-dialog :is(input, textarea)::placeholder { color: var(--shell-muted) !important; opacity: 1; }
+.community-dialog :focus-visible { outline: 3px solid var(--shell-accent) !important; outline-offset: 2px; }
+.community-dialog :is(.community-scroll, .community-tabs button):focus-visible { outline-offset: -4px; }
+.community-dialog .community-tabs {
+    display: flex; flex: none; border-bottom: 1px solid var(--shell-line); background: var(--shell-fill);
+}
+.community-dialog .community-tabs button {
+    flex: 1; min-height: 48px; font-size: .9rem; font-weight: 600; padding-inline: .5rem;
+    text-transform: capitalize; letter-spacing: 0; color: var(--shell-muted) !important;
+}
+.community-dialog .community-tabs button[aria-pressed="true"] {
+    color: var(--shell-accent) !important; background: var(--shell-selected) !important;
+    border-bottom: 3px solid var(--shell-accent) !important;
+}
+.community-status-field { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .85rem; }
+.community-status-field label { color: var(--shell-ink); font-size: .9rem; font-weight: 600; }
+.community-presence .presence-user-card .group-hover\:opacity-100 { opacity: 1; }
+.community-guestbook .community-panel > div:has(> select) {
+    display: grid; grid-template-columns: 1fr 1fr; border-color: var(--shell-line);
+}
+.community-guestbook .community-panel > div:has(> select) > div { grid-column: 1 / -1; }
+.community-guestbook .community-panel button[aria-label="Send guestbook message"]:enabled {
+    color: var(--shell-action-ink) !important; background: var(--shell-action) !important;
+}
+.community-guestbook .community-panel button[aria-label="Send guestbook message"]:disabled {
+    background: var(--shell-bg) !important; color: var(--shell-muted) !important; border-style: dashed;
+}
+.community-guestbook .community-scroll { overflow-wrap: anywhere; }
+.community-guestbook .community-scroll button { min-height: 44px; }
+.community-guestbook .community-scroll [x-show="open"] {
+    display: grid; grid-template-columns: repeat(3, 44px); background: var(--shell-bg) !important;
+}
+.community-guestbook .community-scroll [x-show="open"] button { width: 44px; }
+@media (min-width: 768px) {
+    .community-dialog.community-profile { padding: 2rem; }
+    .community-profile [x-data="gamificationProfile"] > div:first-child { padding: 1.5rem 4.5rem 1.5rem 1.5rem; }
+}
+@media (max-width: 459px) {
+    .community-profile .community-tabs { display: grid; grid-template-columns: 1fr 1fr; }
+    .community-profile .community-tabs button span { font-size: .9rem; text-transform: capitalize; }
+    .community-profile :has(> #skillRadarChart) { width: min(100%, 16rem); height: auto; aspect-ratio: 1; }
+    .community-profile .grid-cols-4 { grid-template-columns: repeat(2, 1fr); }
+    .community-presence .community-tabs button i { display: none; }
+}

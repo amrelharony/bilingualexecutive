@@ -23,7 +23,7 @@
     if (!pending) {
       for (const file of enhancements) loadScript(file).catch(error => console.warn('[Amr]', error));
       pending = loadScript('book-chat.js?v=memory-1')
-        .then(() => loadScript('mascot-assistant.js?v=device-sync-1'))
+        .then(() => loadScript('mascot-assistant.js?v=review-1'))
         .catch(error => { pending = null; throw error; });
     }
     return pending;

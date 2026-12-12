@@ -12,8 +12,16 @@ document.addEventListener('alpine:init', () => {
         },
         results: null,
 
+        formatWeeks(value) {
+            return value.toLocaleString('en-US', { maximumFractionDigits: 3 }) + (value === 1 ? ' week' : ' weeks');
+        },
+
+        formatMoney(value) {
+            return Number(value).toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 2 });
+        },
+
         calculate() {
-            Alpine.store('gamification').trackToolUse('roi', 'forge'); Alpine.store('gamification').trackCalculation('Lighthouse ROI');
+            Alpine.store('gamification').trackToolUse('roi', 'forge'); Alpine.store('gamification').trackCalculation('Pilot ROI');
             if (!this.inputs.name) return _toast("Please name the project.", 'warning');
             
             const i = this.inputs;
@@ -32,7 +40,7 @@ document.addEventListener('alpine:init', () => {
             // 4. Payback Period (Months)
             // (Investment / Monthly Value)
             const monthlyValue = annualValue / 12;
-            let paybackMonths = monthlyValue <= 0 ? "Never" : parseFloat((totalInvestment / monthlyValue).toFixed(1));
+            const paybackMonths = !totalInvestment ? 0 : monthlyValue <= 0 ? 'Never' : Number((totalInvestment / monthlyValue).toFixed(1));
 
             // 5. Cost of Delay (CoD)
             // Value per week lost if we delay launch
@@ -55,7 +63,19 @@ document.addEventListener('alpine:init', () => {
                 color = "text-red-500";
             }
 
+            const payback = !totalInvestment ? 'No upfront cost to recover.' :
+                !annualValue ? 'No payback with zero annual benefit.' :
+                paybackMonths === 0 ? 'Estimated payback in under 0.1 months.' :
+                'Estimated payback in ' + paybackMonths + (paybackMonths === 1 ? ' month.' : ' months.');
+            const nextStep = !totalInvestment ? 'Check for missing setup or staffing costs before using this estimate.' :
+                netProfit1Year < 0 ? 'To break even in year one, reduce costs or raise benefits by ' + this.formatMoney(-netProfit1Year) + '.' :
+                'Check whether your projected savings and revenue will last the full year.';
+            const oldWeeks = Number(i.old_cycle_time);
+            const newWeeks = Number(i.new_cycle_time);
+            const cycleChange = oldWeeks === newWeeks ? 'No change' :
+                this.formatWeeks(Math.abs(oldWeeks - newWeeks)) + (newWeeks < oldWeeks ? ' faster' : ' slower');
             this.results = {
+                projectName: i.name.trim(), oldWeeks, newWeeks, cycleChange, nextStep, payback,
                 totalInvestment,
                 annualValue,
                 netProfit1Year,
@@ -72,27 +92,16 @@ document.addEventListener('alpine:init', () => {
         generateROIPrompt() {
             if (!this.results) return "Calculate metrics first.";
             const r = this.results;
-            const i = this.inputs;
-
-            return `ACT AS: A Chief Financial Officer (CFO) and Strategy Consultant.
-
-## THE INVESTMENT CASE (DATA)
-I am pitching a technology pilot ("${i.name}"). Here are the hard numbers:
-- **Total Ask (CapEx/OpEx):** $${r.totalInvestment.toLocaleString()}
-- **Projected 1-Year ROI:** ${r.roiPercent === null ? 'No initial investment; percentage undefined' : r.roiPercent + '%'}
-- **Payback Period:** ${typeof r.paybackMonths === 'number' ? r.paybackMonths + ' months' : 'No annual benefit'}
-- **Agile Velocity Gain:** ${r.speedFactor}x faster than legacy process.
-
-## THE HIDDEN METRIC: COST OF DELAY
-We lose **$${r.weeklyValue.toLocaleString()} in value every single week** we wait to approve this.
-
-## YOUR MISSION
-Write a **"Board Defense Script"** to secure funding.
-1. **The "No Brainer" Hook:** Summarize the ROI and Payback period in one aggressive sentence.
-2. **The Speed Defense:** Explain why the ${r.speedFactor}x speed increase creates "Compound Strategic Value" beyond just the money.
-3. **The "Cost of Inaction" closing:** Use the Cost of Delay ($${r.weeklyValue.toLocaleString()}/week) to make *doing nothing* sound more expensive than *doing something*.
-
-TONE: Fiscally conservative but strategically aggressive. Use terms like "Free Cash Flow" and "Asset Velocity".`;
+            return [
+                'Pilot ROI · Review the projected first year after launch for ' + r.projectName + '.',
+                'Upfront investment: ' + this.formatMoney(r.totalInvestment),
+                'Annual revenue and savings: ' + this.formatMoney(r.annualValue),
+                'First-year ROI: ' + (r.roiPercent === null ? 'Undefined with zero investment' : r.roiPercent + '%'),
+                r.payback + ' This assumes benefits accrue evenly after launch.',
+                'Cycle time: ' + this.formatWeeks(r.oldWeeks) + ' → ' + this.formatWeeks(r.newWeeks) + '.',
+                'Estimated weekly benefit: ' + this.formatMoney(r.weeklyValue),
+                'Explain the result, show what must hold for the pilot to break even and identify the assumptions to verify before a funding decision.'
+            ].join('\n');
         }
     }));
 });

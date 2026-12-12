@@ -14,6 +14,7 @@
      * @param {number} maxHistory - Max entries to keep (default 5)
      */
     function saveToolResult(toolId, result, maxHistory) {
+        if (window.RunReview?.isPreview(toolId)) return;
         if (!maxHistory) maxHistory = 5;
         try {
             var key = PREFIX + toolId;

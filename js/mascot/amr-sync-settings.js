@@ -9,6 +9,47 @@
     const entry = control('join-input');
     const code = control('code');
     const sharing = document.getElementById('amr-link-sharing');
+    const recent = document.getElementById('amr-recent-settings');
+    const list = document.getElementById('recent-results-list');
+    function renderRecent() {
+        if (!recent.open) { list.replaceChildren(); return; }
+        const app = window.Alpine?.$data(document.querySelector('.app-shell'));
+        if (!app) return;
+        const tools = new Map(Object.values(app.tools).flat().map(tool => [tool.id,tool.label]));
+        const runs = (window.AmrResultMemory?.all() || []).filter(r => tools.has(r.snapshot.tool))
+            .sort((a,b) => b.savedAt-a.savedAt);
+        const summary = document.createElement('p');
+        summary.textContent = runs.length ? 'Latest result per task · ' + (sync?.state().linked ? 'Linked history' : 'This browser') :
+            'No saved results yet. Run a tool with your own values to start a history.';
+        const fragment = document.createDocumentFragment();
+        fragment.append(summary);
+        for (const {snapshot,savedAt,comparison,persisted} of runs) {
+            const row = document.createElement('details');
+            const label = document.createElement('summary');
+            label.textContent = tools.get(snapshot.tool);
+            const time = document.createElement('time');
+            time.dateTime = new Date(savedAt).toISOString();
+            time.textContent = new Date(savedAt).toLocaleString(undefined,{dateStyle:'medium', timeStyle:'short'}) +
+                (persisted === false ? ' · This visit only' : '');
+            label.append(time);
+            const description = document.createElement('p');
+            description.textContent = comparison?.summary || snapshot.caption;
+            const open = document.createElement('button');
+            open.type = 'button';
+            open.textContent = 'Open tool';
+            open.addEventListener('click', () => {
+                document.querySelector('.app-options-toggle').click();
+                if (app.currentTab !== snapshot.tool) app.resumeById(snapshot.tool);
+                else document.getElementById('active-tool-name')?.focus();
+            });
+            row.append(label,description,open);
+            fragment.append(row);
+        }
+        list.replaceChildren(fragment);
+    }
+    recent.addEventListener('toggle', renderRecent);
+    window.addEventListener('amr-sync-scope-change', renderRecent);
+    window.addEventListener('amr-result-memory-change', renderRecent);
     let busy = false, reveal = false, confirmClear = false;
 
     function render() {

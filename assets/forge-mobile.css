@@ -91,7 +91,7 @@
     }
     .forge-has-results[data-forge-view="inputs"] > .forge-results,
     .forge-has-results[data-forge-view="results"] > .forge-inputs { display: none; }
-    .forge-tool :is(.forge-results, .forge-inputs) { scroll-margin-block-start: 3.75rem; }
+    .forge-tool :is(.forge-results, .forge-inputs), .forge-tool :is(.forge-results, .forge-inputs) [tabindex="-1"] { scroll-margin-block-start: 3.75rem; }
     .forge-tool :is(.forge-results, .forge-inputs) :is(input, select, textarea, button, summary) { scroll-margin-block: 3.75rem 1rem; }
     .forge-tool :is(.forge-results, .forge-inputs):focus { outline: none; }
     .forge-results[class*="min-h-"] { min-height: 9rem; }
@@ -267,4 +267,120 @@
     }
     [x-data="dumbPipeCostComponent"] .forge-results .flex.justify-between { gap: .7rem; }
     [x-data="dumbPipeCostComponent"] .forge-results .flex.justify-between > :last-child { text-align: end; }
+}
+
+/* Keep review actions and the editable prompt legible across tool palettes. */
+html[data-theme] .app-shell button.tool-prompt-action,
+dialog.prompt-review button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .55rem;
+    min-height: 44px;
+    border: 1px solid var(--shell-accent);
+    border-radius: .45rem;
+    padding: .65rem .8rem;
+    background: var(--shell-fill);
+    color: var(--shell-accent);
+    font: 650 .94rem/1.35 system-ui, sans-serif;
+    text-align: center;
+    letter-spacing: normal;
+    text-transform: none;
+}
+html[data-theme] .app-shell button.tool-prompt-action { width: 100%; margin-top: .7rem; }
+html[data-theme] .app-shell button.tool-prompt-action:hover,
+dialog.prompt-review button:hover { background: var(--shell-selected); }
+dialog.prompt-review button[data-copy] { background: var(--shell-action); color: var(--shell-action-ink); }
+dialog.prompt-review button:disabled, button.tool-prompt-action:disabled { opacity: .65; }
+dialog.prompt-review {
+    width: min(38rem, calc(100% - 1.5rem));
+    max-width: none;
+    height: min(44rem, calc(100dvh - 1.5rem));
+    max-height: none;
+    margin: auto;
+    padding: clamp(.9rem, 3vw, 1.5rem);
+    background: var(--shell-fill);
+    color: var(--shell-ink);
+    border-radius: .85rem;
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+dialog.prompt-review[open] {
+    display: grid;
+    grid-template-rows: auto auto minmax(7rem, 1fr) auto auto;
+    gap: .85rem;
+}
+dialog.prompt-review::backdrop { background: rgb(5 22 27 / 68%); }
+.prompt-review :is(header,footer) { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.prompt-review h2 { font: 600 clamp(1.2rem, 5vw, 1.6rem)/1.2 var(--edition-serif); }
+.prompt-review p { font: 400 .92rem/1.45 system-ui, sans-serif; color: var(--shell-muted); }
+.prompt-review [role="status"] { font-weight: 600; color: var(--shell-accent); }
+.prompt-review textarea {
+    width: 100%;
+    resize: none;
+    border: 1px solid var(--shell-line);
+    border-radius: .4rem;
+    background: var(--shell-bg);
+    color: var(--shell-ink);
+    padding: .8rem;
+    font: 400 1rem/1.55 system-ui, sans-serif;
+    overflow-wrap: anywhere;
+}
+.prompt-review :is(button,textarea):focus-visible, button.tool-prompt-action:focus-visible,
+.forge-results [tabindex="0"]:focus-visible { outline: 3px solid var(--shell-accent); outline-offset: 2px; }
+@media (max-width: 480px), (max-height: 490px) {
+    dialog.prompt-review {
+        width: 100%;
+        height: 100dvh;
+        border-radius: 0;
+        padding-top: max(.85rem, env(safe-area-inset-top));
+        padding-bottom: max(.85rem, env(safe-area-inset-bottom));
+    }
+}
+@media (max-height: 490px) {
+    dialog.prompt-review[open] { gap: .45rem; grid-template-rows: auto auto minmax(4rem, 1fr) auto auto; }
+    .prompt-review p { font-size: .83rem; }
+}
+
+.tool-result-summary {
+    border: 1px solid var(--shell-line);
+    border-radius: .55rem;
+    background: var(--shell-fill);
+    color: var(--shell-ink);
+    padding: 1rem;
+    overflow-wrap: anywhere;
+}
+.tool-result-summary p { margin: .4rem 0 0; }
+.tool-result-summary h3, .finops-tickets h3 { font: 600 1.35rem/1.22 var(--edition-serif); }
+.tool-result-lead { font-weight: 650; color: var(--shell-accent); font-size: 1.04rem; }
+.tool-assumption { font-size: .9rem; color: var(--shell-muted); margin-block: .45rem; }
+.tool-amounts { margin-top: .85rem; }
+.tool-amounts div {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .3rem .8rem;
+    padding-block: .45rem;
+    border-top: 1px solid var(--shell-line);
+}
+.tool-amounts dd { font-weight: 650; font-variant-numeric: tabular-nums; }
+.finops-tickets td { white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
+.finops-tickets h3 { margin-bottom: .65rem; }
+.finops-tickets .forge-reading-action { min-height: 44px; }
+.forge-tool .forge-icon-action { min-width: 32px; min-height: 32px; }
+.forge-tool .flow-verdict { display: inline-block; max-width: 100%; color: var(--shell-ink); }
+@media (max-width: 699px) {
+    .forge-tool .forge-icon-action { min-width: 44px; min-height: 44px; }
+    .finops-tickets .forge-table td[data-forge-label="Ticket"] {
+        display: block;
+        font-family: system-ui, sans-serif;
+        font-size: .98rem;
+    }
+    .finops-tickets .forge-table td[data-forge-label="Ticket"]::before { content: none; }
+    .finops-tickets .forge-table td {
+        grid-template-columns: 4.2rem minmax(0, 1fr);
+        font-size: .92rem;
+        gap: .5rem;
+    }
+    .forge-results pre[tabindex="0"] { max-height: none; overflow: visible; }
 }

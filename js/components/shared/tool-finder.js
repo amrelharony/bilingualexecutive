@@ -1,3 +1,19 @@
+// Directory, header and chat all accept “90 day” and “90-day”.
+window.ToolSearch = (() => {
+    const clean = text => String(text || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+    function rank(tool, group, query) {
+        const q = clean(query);
+        if (!q) return 0;
+        const terms = q.split(' ');
+        const title = clean(tool.label);
+        const content = title + ' ' + clean(group) + ' ' + clean(tool.desc);
+        if (!terms.every(word => content.includes(word))) return -1;
+        return (title === q ? 1000 : title.startsWith(q) ? 100 : title.includes(q) ? 50 : 0)
+            + terms.filter(word => title.includes(word)).length;
+    }
+    return {rank, filter:(items, group, query) => items.map(tool => ({tool,rank:rank(tool,group,query)}))
+        .filter(hit => hit.rank >= 0).sort((a,b) => b.rank-a.rank).map(hit => hit.tool)};
+})();
 document.addEventListener('alpine:init', () => {
     Alpine.data('toolFinder', () => ({
         query: '',
@@ -9,21 +25,20 @@ document.addEventListener('alpine:init', () => {
             const groups = { radar: 'Radar', forge: 'Forge', sims: 'Sims', academy: 'Learning tools' };
             for (const [group, label] of Object.entries(groups)) {
                 for (const tool of this.tools[group] || []) {
-                    const title = tool.label.toLowerCase();
-                    const searchable = (label + ' ' + title + ' ' + tool.desc).toLowerCase();
-                    if (!terms.every(term => searchable.includes(term))) continue;
+                    const score = window.ToolSearch.rank(tool, label, this.query);
+                    if (score < 0) continue;
                     const recentIndex = this.recentToolIds.indexOf(tool.id);
                     const rank = terms.length
-                        ? terms.filter(term => title.includes(term)).length + Number(title.startsWith(terms[0]))
+                        ? score
                         : (recentIndex >= 0 ? 100 - recentIndex : Number(!tool.vip && group !== 'sims'));
                     results.push({ group, label, tool, rank });
                 }
             }
             return results.sort((a, b) => b.rank - a.rank);
         },
-        showFinder() {
+        showFinder(query = '') {
             if (this.active || this.showLanding || this.viewer.active || this.vipTerminal.active || !this.$store.app.onMainScreen) return;
-            this.query = '';
+            this.query = query;
             this.active = true;
             this.$refs.finder.showModal();
             this.$refs.finderInput.focus();

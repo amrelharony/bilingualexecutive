@@ -27,7 +27,8 @@
     const grade = (label, good, bad) => good.includes(label) ? 'positive' : bad.includes(label) ? 'caution' : 'neutral';
 
     const reports = {
-        mysteryshop: r => verdict(r, metric(r.ratio, '', '× friction'), grade(r.verdict, ['Fintech parity'], ['Burning platform','Competitive gap'])),
+        mysteryshop: r => outcome(r.delta ? r.driver + metric(r.ratio, ' · ', '× friction') : 'Equal friction',
+            r.delta > 0 ? 'caution' : r.delta < 0 ? 'positive' : 'neutral'),
         unbundle: r => outcome(metric(r.totals?.endErosionPct, 'Projected revenue erosion ', '%')),
         fintechplan: r => graded(r.recommendation, metric(r.response_urgency, 'urgency ', '/10')),
         hiddenspread: r => verdict(r, metric(r.totalAsymmetry, 'asymmetry ', '/100')),
@@ -104,7 +105,7 @@
             const filled = ['name','owner','jobs','slo1'].filter(key => m.canvasData[key]?.trim()).length;
             return outcome(filled + '/4 canvas fields filled.');
         },
-        capex: m => m.analysis?.length ? outcome(metric(m.stats.ratio, '', '% of audited spend is CapEx')) : null,
+        capex: m => m.analysis?.length ? outcome(metric(m.stats.ratio, '', '% of estimated cost is CapEx')) : null,
         vendor: m => {
             if (m.step === 'sim' && m.sim?.history?.at(-1)?.role === 'bot') {
                 return outcome(metric(m.sim.savings, 'Negotiated savings ', '%') + ' · trust ' + m.sim.trust + '/100');
@@ -120,7 +121,9 @@
         roi: m => {
             const r = m.results;
             if (!r) return null;
-            return verdict(r, metric(r.roiPercent,'','% first-year ROI'), r.roiPercent === null ? 'neutral' : toneOf(r.color));
+            if (r.roiPercent == null) return outcome('No upfront cost to recover.');
+            const payback = typeof r.paybackMonths === 'number' ? metric(r.paybackMonths, '', ' mo payback') : 'no payback';
+            return outcome(metric(r.roiPercent, '', '% year one · ') + payback, r.roiPercent < 0 ? 'caution' : 'positive');
         },
         flow: m => m.metrics && verdict(m.metrics, metric(m.metrics.efficiency,'','% flow efficiency')),
         adr: m => m.winner && outcome(metric(m.winner.total,'Leading weighted score: ')),

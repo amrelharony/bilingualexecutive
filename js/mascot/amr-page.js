@@ -77,10 +77,10 @@
     function controlRects(bounds, width, height) {
         if (!activePanel) return [];
         const boxes = [];
-        for (const control of activePanel.querySelectorAll('button,a[href],input,select,textarea,label,summary,[role="button"],[role="slider"]')) {
+        for (const control of activePanel.querySelectorAll('button,a[href],input,select,textarea,label,summary,[role="button"],[role="slider"],[role="radio"],canvas')) {
             const rect = control.getBoundingClientRect();
             if (!rect.width || !rect.height || rect.bottom < bounds.yMin || rect.top > bounds.yMax + height) continue;
-            if (rect.left < bounds.xMin + width || rect.right > bounds.xMax) boxes.push(rect);
+            boxes.push(rect);
         }
         return boxes;
     }
@@ -99,7 +99,14 @@
     }
     function position() {
         if (companion.hidden || drag) return;
+        delete companion.dataset.compact;
+        delete shell.dataset.amrDock;
+        locate(false);
+        if (!note.hidden && hidesContent()) note.hidden = true;
+    }
+    function locate(compact) {
         const b = frameBounds(), w = figure.offsetWidth, h = figure.offsetHeight;
+        const controls = controlRects(b, w, h);
         const focus = document.activeElement;
         const focusBox = focus && focus.matches('input, textarea, select, [contenteditable="true"]') ? focus.getBoundingClientRect() : null;
         if (userPosition) {
@@ -107,17 +114,16 @@
             const y = b.yMin + userPosition.y * (b.yMax - b.yMin);
             // Keep the chosen point. Fall back to automatic placement temporarily
             // if the virtual keyboard or a scrolled field would put Amr over the editor.
-            if (!focusBox || !overlap({left:x, top:y, right:x+w, bottom:y+h}, focusBox)) {
+            if (!controls.some(rect => overlap({left:x, top:y, right:x+w, bottom:y+h}, rect))) {
                 place(x,y,b);
                 return;
             }
         }
-        const controls = controlRects(b, w, h);
         const lines = printedLines(b, w, h);
         let best;
         // A tool can replace its form with results in place. Try other heights along
         // either edge before covering Calculate, Edit inputs or Reset.
-        const steps = Math.max(1, Math.ceil((b.yMax - b.yMin) / 24));
+        const steps = Math.max(1, Math.ceil((b.yMax - b.yMin) / 12));
         for (let step = 0; step <= steps; step++) {
             const offset = step / steps;
             const fraction = preferredEdge === 'top' ? offset : 1 - offset;
@@ -126,7 +132,7 @@
                 let cost = (preferredSide === side ? 0 : 1) + offset * 3;
                 const bounds = { left:x-2, right:x+w+2, top:y-2, bottom:y+h+2 };
                 if (focusBox && overlap(bounds, focusBox)) cost += 70;
-                if (controls.some(rect => overlap(bounds, rect))) cost += 50;
+                if (controls.some(rect => overlap(bounds, rect))) continue;
                 if (best && cost >= best.cost) continue;
                 for (const line of lines) if (overlap(bounds, line)) cost += 4;
                 if (best && cost >= best.cost) continue;
@@ -138,7 +144,19 @@
                 if (!best || cost < best.cost) best = { x, y, cost };
             }
         }
-        place(best.x, best.y, b);
+        if (best && best.cost < 4) {
+            place(best.x, best.y, b);
+        } else if (!compact) {
+            companion.dataset.compact = 'true';
+            locate(true);
+        } else {
+            // When every edge is crowded, reserve a real slot for the same draggable figure.
+            shell.dataset.amrDock = 'true';
+            companion.dataset.compact = 'dock';
+            const anchor = shell.querySelector(shell.dataset.toolOpen === 'true' ? '.tool-save' : '.finder-open');
+            const target = anchor?.getBoundingClientRect();
+            place(target?.width ? target.left - 48 : b.xMax, target?.width ? target.top : b.yMin, b);
+        }
     }
     function schedulePosition() {
         if (layoutFrame || companion.hidden || drag) return;
@@ -153,6 +171,7 @@
         settingsToggle.setAttribute('aria-pressed', String(enabled));
         settingsToggle.querySelector('.sidebar-label').textContent = enabled ? 'Amr on page' : 'Show Amr on page';
         if (companion.hidden) {
+            delete shell.dataset.amrDock;
             if (drag) cancelDrag();
             gaze = '';
             note.hidden = true; gesturePose('');
@@ -173,6 +192,7 @@
         };
         storage?.setJSON('amr-page-position',userPosition);
         place(x,y,b);
+        schedulePosition();
     }
     function cancelDrag() {
         const id = drag.id;
@@ -282,12 +302,20 @@
     document.addEventListener('focusout', e => {
         if (userPosition && e.target.matches?.('input, textarea, select, [contenteditable="true"]')) schedulePosition();
     });
+    function hidesContent() {
+        if (!activePanel) return false;
+        if (companion.dataset.compact === 'dock') return true;
+        const rect = note.getBoundingClientRect(), b = frameBounds();
+        const box = {left:rect.left-6, right:rect.right+6, top:rect.top-6, bottom:rect.bottom+6, height:rect.height+12};
+        return controlRects(b, innerWidth, box.height).some(rect => overlap(rect, box)) ||
+            printedLines(b, innerWidth, box.height).some(rect => overlap(rect, box));
+    }
     function showNote(message, duration) {
         clearTimeout(noteTimer);
         note.textContent = message;
         note.hidden = false;
         const focus = document.activeElement;
-        if (focus?.matches('input, textarea, select') && overlap(note.getBoundingClientRect(), focus.getBoundingClientRect())) note.hidden = true;
+        if (focus?.matches('input, textarea, select') || hidesContent()) note.hidden = true;
         noteTimer = setTimeout(() => { note.hidden = true; }, duration);
     }
     figure.addEventListener('amr-chat-unavailable', () => showNote('Chat couldn’t load. Tap Amr to retry.', 4800));
@@ -312,7 +340,7 @@
         paint();
         if (local && localSource === 'invitation') return;
         clearTimeout(noteTimer); note.hidden = true;
-        if (companion.hidden || drag || !['tool-input','tool-result'].includes(pose)) return;
+        if (companion.hidden || drag || !['tool-input','tool-result'].includes(pose) || activity?.preview) return;
         showNote(message, pose === 'tool-result' ? 4800 : 1800);
     }
     window.addEventListener('amr-pose-change', e => updatePose(e.detail));
@@ -328,8 +356,10 @@
                 layoutObserver.disconnect();
                 activePanel = null;
                 window.Alpine.nextTick(() => {
-                    if (next !== route || app.viewMode !== 'tools' || app.currentTab === 'dashboard') return;
-                    activePanel = shell.querySelector('[x-show="currentTab === \'' + CSS.escape(app.currentTab) + '\'"]');
+                    if (next !== route) return;
+                    activePanel = app.viewMode === 'tools' && app.currentTab !== 'dashboard'
+                        ? shell.querySelector('[x-show="currentTab === \'' + CSS.escape(app.currentTab) + '\'"]')
+                        : shell.querySelector('#app-content > [x-show="viewMode === \'' + CSS.escape(app.viewMode) + '\'"]');
                     if (activePanel) layoutObserver.observe(activePanel, {subtree:true, childList:true, attributes:true, attributeFilter:['hidden','style','open','class']});
                     schedulePosition();
                 });
@@ -348,6 +378,14 @@
     window.visualViewport?.addEventListener('resize', resize);
     window.visualViewport?.addEventListener('scroll', schedulePosition);
     document.addEventListener('scrollend', schedulePosition, true);
+    let scrollTimer;
+    document.addEventListener('scroll', () => {
+        if (!drag && !companion.hidden) {
+            note.hidden = true;
+            clearTimeout(scrollTimer);
+            scrollTimer = setTimeout(schedulePosition, 80);
+        }
+    }, {capture:true, passive:true});
     document.addEventListener('click', e => { if (!companion.contains(e.target)) schedulePosition(); });
     refresh();
 })();

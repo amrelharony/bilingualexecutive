@@ -128,6 +128,17 @@
 }
 .reader-header { border-bottom: 1px solid #354a54; padding-top: max(.4rem, env(safe-area-inset-top)); }
 .reader-header h2 { font-size: 1rem; font-weight: 650; line-height: 1.35; }
+.reader-header .reader-mode { min-height: 44px; margin-left: auto; padding-inline: .5rem; flex: none; color: #abf2df; font-size: .9rem; font-weight: 600; }
+.reader-scroll .pdf-scroll-inner { overflow-anchor: none; }
+#reader-page-text {
+    position: absolute; inset: 0; padding: 1rem max(1rem, calc((100% - 39rem) / 2)); background: #fcf9f2;
+    color: #152f30; overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere;
+    font: 1.125rem/1.65 Georgia, serif; user-select: text; -webkit-user-select: text;
+}
+#reader-page-text h3 { color: #145e58; font: 600 .9rem/1.5 system-ui, sans-serif; }
+#reader-page-text p { margin-block: .85rem; user-select: text; -webkit-user-select: text; }
+[data-theme="dark"] #reader-page-text { background: #102629; color: #fcf9f2; }
+[data-theme="dark"] #reader-page-text h3 { color: #a5d5c4; }
 .reader-icon, .reader-zoom-reset {
     display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; min-width: 44px; min-height: 44px;
     border: 1px solid #425760; border-radius: .65rem; background: #213640; color: #e3f1ee;

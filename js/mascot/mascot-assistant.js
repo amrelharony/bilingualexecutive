@@ -200,17 +200,18 @@
     panel.classList.toggle('amr-discussing-result', Boolean(outcome));
     resultCard.hidden = !outcome;
     if (outcome) {
-      let label = 'Your latest result';
+      let label = outcome.preview ? (outcome.example ? 'Example result' : 'Preview result') : 'Your latest result';
       if (outcome.historical) label = outcome.recallScope === 'tool' ? 'Last saved in this tool' : 'Saved result for this task';
       if (outcome.historical && outcome.persisted === false) label = 'Earlier result from this visit';
       resultCard.querySelector('strong').textContent = label;
       resultCard.querySelector('p').textContent = outcome.caption;
       const info = resultCard.querySelector('small');
       const when = outcome.historical ? outcome.savedAt : outcome.previousAt;
-      info.textContent = outcome.persisted === false ? 'Available for this visit. Browser storage is unavailable.' :
+      info.textContent = outcome.preview ? 'Excluded from history and sync. Confirm the inputs to use this as your baseline.' :
+        outcome.persisted === false ? 'Available for this visit. Browser storage is unavailable.' :
         when ? (outcome.historical ? 'Completed ' : 'Compared with ') + savedDate.format(when) : '';
       const sync = window.AmrMemorySync?.state();
-      if (sync?.linked && (sync.phase === 'pending' || sync.phase === 'error')) {
+      if (!outcome.preview && sync?.linked && (sync.phase === 'pending' || sync.phase === 'error')) {
         info.textContent = [info.textContent, 'Waiting to sync with your other devices.'].filter(Boolean).join(' · ');
       }
       info.hidden = !info.textContent;
@@ -258,7 +259,8 @@
     prompts.replaceChildren();
     const { tool, chapter, outcome, saved } = context;
     if (outcome) {
-      ask(changeQuestion, changeQuestion, 'arrow-right-arrow-left');
+      if (outcome.comparison?.summary || outcome.repeated) ask(changeQuestion, changeQuestion, 'arrow-right-arrow-left');
+      else ask('Explain this result', 'Explain this result', 'circle-info');
       ask(nextQuestion, nextQuestion, 'arrow-right');
       return;
     }
@@ -287,13 +289,11 @@
   function renderMatches() {
     const view = window.Alpine?.$data(appShell);
     const query = finderQuery.value.trim().toLocaleLowerCase();
-    const terms = query.split(/\s+/).filter(Boolean);
     const matches = [];
     for (const [group, tools] of Object.entries(view?.tools || {})) {
       for (const tool of tools) {
-        const label = tool.label.toLocaleLowerCase();
-        const content = label + ' ' + (tool.desc || '').toLocaleLowerCase();
-        if (terms.every(term => content.includes(term))) matches.push({tool, group, rank: label === query ? 0 : label.includes(query) ? 1 : 2});
+        const score = window.ToolSearch.rank(tool, group === 'academy' ? 'Learning tools' : group, query);
+        if (score >= 0) matches.push({tool, group, rank:-score});
       }
     }
     const recent = Array.isArray(view?.recentToolIds) ? view.recentToolIds : [];
@@ -371,6 +371,7 @@
 
   function resultIntent(question) {
     const words = question.toLowerCase().replace(/[?.!]+$/, '').trim();
+    if (words === 'explain this result') return 'explain';
     if (/^(show (my |the )?(last |saved )result|what was my last result)( for this task)?$/.test(words)) return 'recall';
     if (/^(what changed|how did (my|this) result change)( since (last time|(my |the )?last run))?$/.test(words) ||
         /^(compare (my|the) results|how does this compare to (last time|my last run))$/.test(words)) return 'change';
@@ -383,6 +384,13 @@
     const intent = tool && resultIntent(question);
     if (!intent) return '';
     if (!outcome) return 'Complete a run in ' + tool.label + ' to discuss its result.';
+    if (outcome.preview && intent === 'change') return 'This is a preview. Confirm the values and run again to compare with a saved result.';
+    if (intent === 'explain') {
+      const guide = document.querySelector('[x-show="currentTab === \'' + CSS.escape(tool.id) + '\'"]')
+        ?.querySelector('.radar-result-note, .forge-results .forge-field-guide');
+      const copy = guide?.innerText?.replace(/^Reading your result\s*/i, '').trim() || outcome.nextStep;
+      return (outcome.preview ? 'Preview only. ' : '') + outcome.caption + '. ' + (copy || 'Review the inputs that contributed to this result.');
+    }
     // A default form may show the last task from this tool until the reader selects a task.
     const scope = outcome.recallScope === 'tool' ? 'This refers to the last task you completed in ' + tool.label + '. ' : '';
     if (intent === 'recall') return scope + outcome.caption;

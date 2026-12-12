@@ -68,12 +68,12 @@ document.addEventListener('alpine:init', () => {
         },
 
         drawRadar() {
-            if (!this.$refs.radarDetails.open || !this.result || !window.Chart) return;
+            if (!this.$refs.radarDetails.open || !this.result) return;
             const rows = this.result.mapped;
             const benchmarks = rows.map(row => row.benchmark);
             window.ChartHelpers.renderRadarChart('fintechImmuneRadar', rows.map(row => row.name),
                 rows.map(row => row.capability), benchmarks.some(value => value !== null) ? benchmarks : null,
-                window.Chart.getChart('fintechImmuneRadar'),
+                null,
                 { max: 10, label: 'Your capability', benchmarkLabel: 'Reference capability' });
         },
 
