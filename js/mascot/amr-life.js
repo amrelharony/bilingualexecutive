@@ -19,6 +19,11 @@
     const paused = () => document.hidden || reduced.matches || mode === 'quiet' || !window.AmrStage?.eligible();
     let playing, lastIdle = 0, lastAction = Date.now(), idleTimer, recent = [], lastGesture = 0;
     let previewTimer, struggleTimer, lastHint;
+    // Consult the visible receipt at playback, including for delayed rewards
+    // scheduled before the reader changed the result or opened another task.
+    function cautious(result=window.AmrToolActivity?.lastOutcome?.() || window.AmrPose?.current?.activity) {
+        return !!result && !result.historical && (result.tone==='caution' || result.phase==='worse');
+    }
     const easterEggs = ['selfie','polish','drop-pen','mirror','catch-pointer','where-were-you','present','peek','little-book','fix-hair','late'];
     const periods = {
         dawn:['stretch','straighten'], morning:['coffee-break','clock-in','straighten'],
@@ -31,6 +36,8 @@
     }
     function offer(pose,{priority = 1, caption = '', duration = 2400} = {}) {
         const now = Date.now();
+        if (window.AmrScenes?.allowed?.(pose)===false) return false;
+        if (/^(?:graduate(?:-ten)?|progress-chart|five-tools|chapter-done|quiz-passed|trophy-selfie|selfie|cheer|celebrate|feel-(?:proud|playful|impressed)-\d+)$/.test(pose) && cautious()) return false;
         if (paused() || window.AmrStage.busy() || !window.AmrArt?.has(pose) ||
             mode === 'professional' && priority < 3 || typing() && priority < 5 ||
             playing && playing.until > now && playing.priority > priority) return false;
@@ -56,7 +63,7 @@
     }
     function surroundings(scenes) {
         const given = kind => scenes.find(s => s.kind === kind)?.pose;
-        const time = given('time')?.slice(5);
+        const time = scenes.find(s=>s.kind==='time')?.period || given('time')?.slice(5);
         const sky = given('weather')?.slice(8);
         const special = given('invitation') || given('occasion');
         const options = [];
@@ -66,7 +73,7 @@
             if (special === 'holiday-ramadanDates') options.unshift('offer-dates');
             if (special === 'holiday-eidFitrEnvelope') options.unshift('gift-envelope');
         }
-        const fasting = given('occasion') === 'holiday-ramadan' && !given('invitation');
+        const fasting = window.AmrScenes?.fasting?.(scenes) ?? (given('occasion') === 'holiday-ramadan' && !given('invitation'));
         if (sky === 'wind') options.push(time === 'morning' && !fasting ? 'catch-coffee' : 'catch-papers');
         if (sky === 'hot' && !fasting) options.push('hydrate');
         if (sky === 'hot' && window.AmrCharacter) options.push(fasting?'summer-jacket':'cool-lemonade');
@@ -76,9 +83,8 @@
         }
         if (sky === 'snow' || sky === 'cold') options.push('warm-hands');
         if (sky) options.push('encore-weather-' + sky);
-        if (time) options.push('encore-time-' + time,...(periods[time] || []));
-        return fasting ? options.filter(p => !['coffee-break','lunch-break','tea','encore-time-morning',
-            'encore-time-midday','encore-time-afternoon'].includes(p)) : options;
+        if (time) options.push(given('time')==='stretch'?'stretch':'encore-time-' + time,...(periods[time] || []));
+        return options.filter(p=>window.AmrScenes?.allowed?.(p,scenes)!==false);
     }
     function idle() {
         clearTimeout(idleTimer);
@@ -116,7 +122,7 @@
         window.dispatchEvent(new CustomEvent('amr-mode-change',{detail:{mode}}));
         idle();
     }
-    window.AmrLife = Object.freeze({get mode(){return mode;},offer,surroundings});
+    window.AmrLife = Object.freeze({get mode(){return mode;},offer,surroundings,cautious});
     selector?.addEventListener('change',()=>activate(selector.value));
     document.querySelector('[data-amr-page-toggle]')?.addEventListener('click',()=>queueMicrotask(preference));
     reduced.addEventListener('change',()=>{preference();cancel();idle();});
@@ -164,6 +170,7 @@
     // contents, automated edits or unsolicited chat.
     let failures = 0, lastFailure = 0, failedTool;
     function failure(tool) {
+        if (help) return;
         const now = Date.now();
         if (!tool || failedTool === tool && now-lastFailure < 550) return;
         failures = failedTool === tool && now-lastFailure < 25000 ? failures+1 : 1;
@@ -176,8 +183,75 @@
                 offer('hint',{priority:3,caption:'Tap me for help with this step.'})) lastHint = Date.now();
         },2550);
     }
+    // Field-specific guidance lives in the form, where it works even when
+    // the keyboard is open or all mascot animation has been disabled.
+    const attempts=new WeakMap();
+    let help,helpField,invalidBatch=false;
+    function clearHelp() {
+        if (!help) return;
+        const ids=(helpField.getAttribute('aria-describedby') || '').split(/\s+/).filter(id=>id && id!=='amr-field-advice-text');
+        if (ids.length) helpField.setAttribute('aria-describedby',ids.join(' '));
+        else helpField.removeAttribute('aria-describedby');
+        help.remove();
+        help=helpField=null;
+    }
+    function fieldAdvice(field) {
+        const shop=field.id?.match(/^shop-(own|rival)-(clicks|screens|fields|timeMin)$/);
+        if (shop && field.validity?.valueMissing) {
+            const item={clicks:'clicks',screens:'screens',fields:'fields',timeMin:'minutes'}[shop[2]];
+            return 'Enter the number of '+item+' for '+(shop[1]==='rival'?'the rival app':'your app')+'. Use 0 if none were needed.';
+        }
+        if (field.validity?.rangeUnderflow) return 'Use a value of at least '+field.min+'.';
+        if (field.validity?.rangeOverflow) return 'Use a value of at most '+field.max+'.';
+        if (field.validity?.stepMismatch && field.step==='1' && Number.isInteger(Number(field.min))) return 'Use a whole number without decimals.';
+        const label=(field.getAttribute('aria-label') || field.labels?.[0]?.textContent || '').trim().replace(/\s+/g,' ').slice(0,75);
+        if (label && field.validity?.valueMissing) return 'Complete “'+label+'” before continuing.';
+        return field.validationMessage || 'Check this field before continuing.';
+    }
+    function suggest(field) {
+        if (!field.isConnected || !field.validity || field.validity.valid || invalidBatch) return;
+        invalidBatch=true;
+        queueMicrotask(()=>{invalidBatch=false;});
+        const now=Date.now(),prior=attempts.get(field);
+        if (!prior || now-prior.time>25000) {attempts.set(field,{time:now});return;}
+        if (prior.shown || now-prior.time<300) return;
+        prior.shown=true;
+        clearTimeout(struggleTimer);
+        clearHelp();
+        helpField=field;
+        help=document.createElement('div');
+        help.id='amr-field-advice';
+        help.className='amr-field-advice';
+        const text=document.createElement('span'),close=document.createElement('button');
+        text.id='amr-field-advice-text';
+        text.setAttribute('role','status');
+        close.type='button';close.setAttribute('aria-label','Dismiss field hint');close.textContent='×';
+        close.addEventListener('click',()=>{clearHelp();field.focus({preventScroll:true});});
+        help.append(text,close);
+        const cell=field.closest('td');
+        const row=cell?.closest('tr');
+        if (row) {
+            const extra=document.createElement('tr'),slot=document.createElement('td');
+            slot.colSpan=Array.from(row.cells).reduce((sum,c)=>sum+c.colSpan,0);
+            // Browsers usually anchor the native validity bubble below
+            // the focused control. Keep the hint visible above its row.
+            slot.append(help);extra.append(slot);row.before(extra);
+            help=extra;
+        } else (field.closest('label') || field).before(help);
+        const old=field.getAttribute('aria-describedby');
+        field.setAttribute('aria-describedby',[old,text.id].filter(Boolean).join(' '));
+        text.textContent=fieldAdvice(field);
+    }
+    for (const type of ['input','change']) document.addEventListener(type,event=>{
+        attempts.delete(event.target);
+        if (event.target===helpField) clearHelp();
+    },true);
+    document.addEventListener('reset',clearHelp,true);
+    window.addEventListener('amr-sync-scope-change',clearHelp);
     document.addEventListener('invalid', event => {
         if (!event.target.closest?.('#app-content') || event.target.type === 'password') return;
+        suggest(event.target);
+        if (help) return;
         const state = window.AmrPose?.current;
         failure(state?.activity?.tool || (state?.pose.startsWith('tool-') && state.pose.slice(5)));
     },true);

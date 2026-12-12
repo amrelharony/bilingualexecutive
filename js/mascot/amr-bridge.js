@@ -156,8 +156,21 @@
             return next===undefined?[]:[{...row,next}];
         });
     }
+    // Replacing a journal leaves only identical entries intact. Match a
+    // decision by creation stamp and practice by chapter, including edits to
+    // a reason or a follow-up even when the total count is unchanged.
+    function journalImpact(local,incoming) {
+        function count(previous,next) {
+            let retained=0;
+            for(const [key,value] of previous)if(JSON.stringify(value)===JSON.stringify(next.get(key)))retained++;
+            return {incoming:next.size,retained,overwritten:previous.size-retained};
+        }
+        const decisions=j=>new Map(j.decisions.map(row=>[row.created,row]));
+        const practice=j=>new Map(Object.entries(j.practice));
+        return {decisions:count(decisions(local),decisions(incoming)),practice:count(practice(local),practice(incoming))};
+    }
     if (typeof document==='undefined') {
-        module.exports={invite,seal,read,random,admit,validDraft,controlsFor,matches,commands};
+        module.exports={invite,seal,read,random,admit,validDraft,controlsFor,matches,commands,journalImpact};
         return;
     }
 
@@ -194,6 +207,7 @@
     function say(copy) { if(status) { status.textContent=copy;foot.hidden=!session && !copy; } }
     function connected() { return session?.phase==='online'; }
     function dispose() {
+        journalAtReview=null;
         pauseSlides();player=null;
         scanCleanup?.();
         scanCleanup=null;
@@ -676,6 +690,58 @@
         },'paper-plane');
     }
 
+    // Private text is added only after explicitly expanding a review.
+    // Use the same page size for a short phone screen and a large journal.
+    let journalAtReview=null;
+    function journalReview(parent,title,value) {
+        const panel=make(parent,'details','bridge-journal');
+        const summary=make(panel,'summary','',title);
+        const pages=make(panel,'div','bridge-pages');
+        const practice=Object.entries(value.practice);
+        const count=value.decisions.length+practice.length;
+        const size=8;
+        const toolsById=new Map(tools().map(t=>[t.id,t.label]));
+        const name=id=>toolsById.get(id)||id;
+        const when=stamp=>new Date(stamp).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
+        function draw(start,focus=false) {
+            pages.replaceChildren();
+            const end=Math.min(start+size,count);
+            const lead=info(count?'Items '+(start+1)+'–'+end+' of '+count:'No decisions or practice here.',pages);
+            lead.tabIndex=-1;
+            for(let i=start;i<end;i++){
+                const card=make(pages,'section','bridge-entry');
+                const decision=value.decisions[i];
+                if(decision){
+                    info(name(decision.tool)+' · '+when(decision.created),card);
+                    make(card,'strong','',decision.text);
+                    make(card,'p','','Reason · '+decision.reason);
+                    info('Due '+decision.due+(decision.closed?' · Reviewed '+when(decision.closed):' · Open'),card);
+                    if(decision.followup)make(card,'p','','Review · '+decision.followup);
+                    if(decision.taskKey)info('Linked to a task'+(decision.baseline?' · Baseline '+when(decision.baseline):'')+'. Tool results sync separately.',card);
+                }else{
+                    const [chapter,record]=practice[i-value.decisions.length];
+                    make(card,'strong','','Chapter '+chapter+' · '+name(record.tool));
+                    info('Level '+(record.level+1)+' · '+record.attempts+' attempts · '+record.misses+' recent misses',card);
+                    const criteria=['Issue','Evidence','Action','Safeguard','Review'];
+                    make(card,'p','',record.hits.map((n,j)=>criteria[j]+' '+n).join(' · '));
+                    for(const [j,attempt] of (record.recent||[]).entries()){
+                        const met=criteria.filter((_,index)=>attempt[index]==='1');
+                        info('Recent attempt '+(j+1)+' · '+(met.join(', ')||'No criteria met'),card);
+                    }
+                }
+            }
+            if(count>size) {
+                const controls=row(pages);
+                button(controls,'Previous entries',()=>draw(start-size,true)).disabled=start===0;
+                button(controls,'Next entries',()=>draw(start+size,true)).disabled=end===count;
+            }
+            if(focus){lead.focus({preventScroll:true});summary.scrollIntoView({block:'nearest'});}
+        }
+        panel.addEventListener('toggle',()=>{
+            if(panel.isConnected&&panel.open)draw(0);
+            else pages.replaceChildren();
+        });
+    }
     function showTransfer() {
         const pack=received?.bundle;
         if(pack) {
@@ -685,11 +751,24 @@
             make(body,'h4','','This device');
             const compatible=handoff.describe(pack.key,JSON.parse(local));
             info(compatible||'Your current progress could not be read safely. Replacement is disabled.');
+            if(pack.key==='journal'&&compatible) {
+                journalAtReview=local;
+                journalReview(body,'Review current entries',JSON.parse(local));
+            }
             make(body,'h4','','Incoming');
             info(handoff.describe(pack.key,pack.value));
-            if(pack.key==='journal')for(const d of pack.value.decisions.slice(0,3))info(d.text+' · '+d.due);
+            if(pack.key==='journal') {
+                journalReview(body,'Review incoming entries',pack.value);
+                if(compatible) {
+                    const impact=journalImpact(JSON.parse(local),pack.value);
+                    make(body,'h4','','What will change');
+                    for(const [name,diff] of [['Decisions',impact.decisions],['Practice chapters',impact.practice]])
+                        info(name+' · '+diff.incoming+' incoming · '+diff.retained+' unchanged · '+diff.overwritten+' replaced or removed');
+                    info('The incoming copy becomes your full journal here. Any local entry missing from it will be removed.');
+                }
+            }
             if(pack.key==='profile') info('Interaction style stays on this device.');
-            if(compatible)info('Replacing this category overwrites its current contents here. The sending device keeps its copy.');
+            if(compatible)info((pack.key==='journal'?'':'Replacing this category overwrites its current contents here. ')+'The sending device keeps its copy.');
             if(compatible)primary('Replace on this device',b=>{
                 if(!connected()||received?.bundle!==pack)return;
                 if(local!==JSON.stringify(section.read()??null)){render();say('Your work changed. Review the updated summary.');return;}
@@ -712,12 +791,26 @@
             const box=make(body,'div','transfer-card');
             make(box,'h4','',section.label);info(summary || 'No compatible data available.',box);
             if(key==='profile')info('Interaction style stays on this device.',box);
+            if(key==='journal'&&summary) {
+                journalAtReview=JSON.stringify(value);
+                info('Includes all reasons, review notes, task references and practice history. Your copy stays here.',box);
+                journalReview(box,'Review everything you will send',value);
+            }
             const scope=transferScope;
             const send=button(box,'Send copy',async b=>{
-                if(!b.dataset.confirm){b.dataset.confirm='yes';b.textContent='Confirm send';return;}
+                if(!b.dataset.confirm){
+                    b.dataset.confirm='yes';b.textContent='Confirm send';
+                    if(key==='journal')button(box,'Cancel send',cancel=>{
+                        delete b.dataset.confirm;b.textContent='Send copy';cancel.remove();b.focus();
+                    },'bridge-cancel-send');
+                    return;
+                }
                 const peer=session;
                 if(!connected()||peer.sending)return;
-                if(JSON.stringify(section.read())!==JSON.stringify(value))return render();
+                if(scope!==transferScope||JSON.stringify(section.read())!==JSON.stringify(value)){
+                    render();say('Your work changed. Review the updated copy before sending.');return;
+                }
+                box.querySelector('.bridge-cancel-send')?.remove();
                 peer.sending=true;b.disabled=true;
                 try {
                     const parts=handoff.chunks(key,value,random(12));
@@ -1070,6 +1163,16 @@
     window.AmrBridge=Object.freeze({open,get connected(){return connected();},get pending(){return !!received;},
         get toolOpen(){return !!activeTool();},get transferPending(){return !!received?.bundle;}});
     let transferScope=0;
+    function refreshJournal() {
+        if(journalAtReview===null || !dialog?.open || view!=='continuity')return;
+        if(journalAtReview===JSON.stringify(handoff.sections.journal.read()))return;
+        render();
+        say('Your journal changed. Review it again before confirming.');
+    }
+    window.addEventListener('amr-guide-change',refreshJournal);
+    window.addEventListener('storage',event=>{
+        if(event.key===null||event.key==='amr-practice-v1'||event.key?.startsWith('amr-decisions-v1/'))refreshJournal();
+    });
     window.addEventListener('amr-sync-scope-change',()=>{
         transferScope++;
         if(!session)return;

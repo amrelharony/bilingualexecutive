@@ -196,11 +196,13 @@
     }
     const localRecords = () => (window.AmrResultMemory?.all() || []).filter(r => trackByTool.has(r.snapshot.tool))
         .sort((a,b) => b.savedAt - a.savedAt);
-    const headline = r => label(r.snapshot.tool) + ' · ' + short(r.snapshot.caption);
+    const taskName=s=>window.AmrTasks?.label(s.tool,s.taskKey) || '';
+    const receiptName=s=>[label(s.tool),taskName(s)].filter(Boolean).join(' · ');
+    const headline = r => receiptName(r.snapshot) + ' · ' + short(r.snapshot.caption);
     function recentByTool(records) {
         const latest = new Map();
         for (const r of records) {
-            if (!latest.has(r.snapshot.tool)) latest.set(r.snapshot.tool,r);
+            if (!r.preview && !r.snapshot.preview && !latest.has(r.snapshot.tool)) latest.set(r.snapshot.tool,r);
         }
         return latest;
     }
@@ -431,7 +433,7 @@
         ['agenticready','factsaudit','/100','/5',80,'<',3,'Is the system ready for its intended use?','Recheck the weakest assurance area on the same model.'],
         ['agenticready','ailockin','/100','/100',80,'≥',70,'Would automation survive a provider change?','Run the same task through the approved fallback.'],
         ['dpcanvas','piicarry','%','/100',90,'≥',70,'Does the publication review include retention risk?','Check the data product against the same personal data inventory.'],
-        ['lineage','dataswamp','/100','/5',80,'≥',4,'Can a traceable source still be costly to use?','Separate field ownership from cleaning time and availability.'],
+        ['lineage','dataswamp','/100','/5',80,'<',window.AmrComparisons?.dataSwampThresholds?.poorBelow ?? 3,'Can a traceable source still be costly to use?','Separate field ownership from cleaning time and availability.'],
         ['batchgauge','lineage','%','/100',80,'<',50,'Can you trust the faster refresh?','Trace a newly refreshed value through the transformation steps.'],
         ['psysafety','hippo','/100','/100',80,'≥',70,'Do team members speak freely but have little influence?','Inspect one proposal that challenged a senior preference.'],
         ['watermelonscan','blameidx','%','/100',80,'≥',70,'How do incident reviews affect honest reporting?','Match a reported delay with the review that followed it.'],
@@ -454,11 +456,16 @@
         ['compdef','agilecompliance','/100','%',70,'≥',100,'Are obsolete policies delaying work even when obligations are covered?','Verify the cited requirement against the controls in scope.'],
         ['memo','jargonbuilder','/100','/100',80,'<',50,'Does a clear document still contain confusing terms?','Check whether the terminology assessment includes the same memo.']
     ];
+    function eligible(r) {
+        const s=r?.snapshot;
+        if (!s || r.preview || s.preview || !s.caption || !s.taskKey || !Number.isFinite(r.savedAt)) return false;
+        return s.kind===(['dpcanvas','charter'].includes(s.tool)?'document':'result');
+    }
     function numericalChecks(latest) {
         const candidates=[];
         const check=(left,right,units,inspect,question,test)=>{
             const evidence=[latest.get(left),latest.get(right)];
-            if (!evidence.every((r,i)=>r?.snapshot?.kind==='result' && !r.preview && !r.snapshot.preview &&
+            if (!evidence.every((r,i)=>eligible(r) &&
                 r.snapshot.metric?.unit===units[i] && Number.isFinite(r.snapshot.metric.value))) return;
             const comparison=inspect(...evidence.map(r=>r.snapshot.metric.value));
             if (comparison) candidates.push({mixed:true,question,evidence,test:comparison+' '+test});
@@ -517,12 +524,12 @@
         }
         return candidates;
     }
-    function pattern(latest, focus) {
+    function inspectPattern(latest, focus) {
         const specific=numericalChecks(latest).find(o=>!focus || o.evidence.some(r=>r.snapshot.tool===focus));
         if (specific) return {...specific,text:'Mixed signals. '+specific.question,
             caveat:'These figures flag a question and cannot establish a cause. Confirm both dates and the scope before comparing them.'};
         const find = ids => ids.split(' ').map(id => latest.get(id)).filter(r =>
-            r?.snapshot.kind === 'result' && ['positive','caution'].includes(r.snapshot.tone))
+            eligible(r) && r.snapshot.kind === 'result' && ['positive','caution'].includes(r.snapshot.tone))
             .sort((a,b) => Number(b.snapshot.tool === focus) - Number(a.snapshot.tool === focus) ||
                 Number(challenge(b)) - Number(challenge(a)) || b.savedAt - a.savedAt)[0];
         const options = [];
@@ -558,6 +565,63 @@
             ? ' CapEx share alone cannot show overspending.' : '';
         return {...best, text, caveat:caveat + cost};
     }
+    // A numerical coincidence cannot establish identity across tools. No
+    // assessment, recommendation or conclusion leaves this boundary before
+    // the reader has checked the actual dated records, including their scope.
+    function pattern(latest, focus) {
+        const candidate=inspectPattern(latest,focus);
+        return candidate ? {pending:true,evidence:candidate.evidence} : null;
+    }
+    function confirmComparison(chosen) {
+        if (!Array.isArray(chosen) || chosen.length<2 || chosen.length>4 || !chosen.every(eligible)) return null;
+        const available=localRecords();
+        const selected=chosen.map(r=>available.find(a=>eligible(a) && a.snapshot.tool===r.snapshot.tool &&
+            a.snapshot.taskKey===r.snapshot.taskKey && a.savedAt===r.savedAt && a.snapshot.fingerprint===r.snapshot.fingerprint));
+        if (selected.some(r=>!r)) return null;
+        const map=recentByTool(selected);
+        if (map.size!==selected.length) return null;
+        return inspectPattern(map);
+    }
+    function comparisonCard(link) {
+        const section=element('section',null,'amr-match');
+        section.append(element('h3','Same initiative?'),element('p','Choose results from the same project and check the dates before comparing.'));
+        const records=localRecords().filter(eligible);
+        const selected=[];
+        const feedback=element('div');
+        feedback.setAttribute('role','status');
+        for (const [i,row] of link.evidence.entries()) {
+            const options=records.filter(r=>r.snapshot.tool===row.snapshot.tool);
+            const field=element('label',label(row.snapshot.tool));
+            const menu=element('select');
+            for (const [index,r] of options.entries()) {
+                const option=element('option',[taskName(r.snapshot),new Date(r.savedAt).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}),r.snapshot.caption].filter(Boolean).join(' · '));
+                option.value=String(index);
+                option.selected=r.snapshot.taskKey===row.snapshot.taskKey && r.savedAt===row.savedAt;
+                menu.append(option);
+            }
+            const caption=element('p');
+            function choose(){
+                selected[i]=options[menu.selectedIndex];
+                caption.textContent=selected[i]?.snapshot.caption || 'Run unavailable';
+                feedback.replaceChildren();
+            }
+            menu.addEventListener('change',choose);
+            choose();
+            field.append(menu);
+            section.append(field,caption);
+        }
+        const review=button('Same initiative · Compare',()=>{
+            const report=confirmComparison(selected);
+            feedback.replaceChildren(...(report ? [element('h3',report.text),element('p',report.test),element('p',report.caveat)]
+                : [element('p','No matching warning for these readings. This check covers only the available measures.')]));
+            feedback.scrollIntoView({block:'nearest'});
+        });
+        const dismiss=button('Different projects',()=>{
+            section.replaceChildren(element('p','Kept separate. No comparison made.'));
+        });
+        section.append(review,dismiss,feedback);
+        return section;
+    }
 
     function prepare(context = {}, question = '', mode = '') {
         const prefs = read();
@@ -580,12 +644,18 @@
         } : null;
         const chapter = tracks.find(t => t.chapter === context.chapter?.id);
         const requested = topic || (mode !== 'progress' && (chapter || goal));
-        const focus = current || (id ? (mode === 'progress' || named ? latest.get(id) : null) :
+        // A new or older selected task never inherits the most recent other
+        // task, including in the guide before the first calculation.
+        const baseline=id && window.AmrComparisons?.supportsTasks?.(id) && window.AmrTasks ?
+            records.find(r=>r.snapshot.tool===id && r.snapshot.taskKey===window.AmrTasks.key(id)) : latest.get(id);
+        const focus = current || (id ? (mode === 'progress' || named ? baseline : null) :
             requested ? mostRelevant(requested) : (mode === 'coach' ? priority : null) || records[0]);
         const selected = id || focus?.snapshot.tool;
         const track = trackByTool.get(selected) || topic || chapter || goal
             || trackByTool.get(study.frequent[0]?.tool) || tracks.find(t => !study.chapters.includes(t.chapter)) || tracks[0];
-        const matching = latest.get(selected);
+        const matching = focus && records.find(r=>r.snapshot.tool===selected && r.savedAt===focus.savedAt &&
+            r.snapshot.taskKey===focus.snapshot.taskKey);
+        if (matching) latest.set(selected,matching);
         const link = !focus || current?.preview || current?.otherTask || matching?.savedAt !== focus.savedAt ||
             matching?.snapshot.taskKey !== focus.snapshot.taskKey
             ? null : pattern(latest, id || (requested && selected));
@@ -754,8 +824,9 @@
             lines.push('Start with ' + track.name + '. I have no saved result for this topic yet.');
         }
         if (link && (wantsCross || !brief && ['challenge','coach','progress'].includes(mode))) {
-            lines.push(link.text,...link.evidence.filter(r => r.snapshot.tool !== focus?.snapshot.tool).map(headline),
-                link.caveat,link.test);
+            lines.push('Do these results describe the same initiative?',
+                ...link.evidence.map(r=>receiptName(r.snapshot)+' · '+dateText(r.savedAt)),
+                'Open Insights in What Amr remembers to choose the matching tasks and compare them.');
         } else if (wantsCross && !focus?.preview) {
             lines.push('No comparable pair of saved assessments supports that inference yet.');
         }
@@ -1016,14 +1087,17 @@
         for (const r of records) {
             const s = r.snapshot;
             const item = element('details',null,'coach-card');
-            const heading = element('summary',label(s.tool));
+            const heading = element('summary',receiptName(s));
             heading.append(note(new Date(r.savedAt).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}) +
                 (r.persisted === false ? ' · This visit' : '')),element('p',s.caption));
             item.append(heading);
             if (r.comparison?.summary) item.append(element('p',r.comparison.summary));
             if (r.trend?.length) item.append(note('Recent readings available here'),readings(r));
             if (s.nextStep) item.append(note(s.nextStep));
-            const actions = group(button(needsAccess(s.tool) ? 'Open tool · VIP' : 'Open tool',() => visit(s.tool),'coach-main'));
+            const actions = group(button(needsAccess(s.tool) ? 'Open tool · VIP' : 'Open tool',() => {
+                if (!needsAccess(s.tool)) window.AmrTasks?.select(s.tool,s.taskKey);
+                visit(s.tool);
+            },'coach-main'));
             actions.append(confirmAction(linked?'Delete linked task…':'Delete task…',
                 linked?'Delete this task and its earlier readings on all linked devices? Other tasks and your journal stay intact.':
                     'Delete this saved result and its earlier readings from Amr’s memory on this browser?',
@@ -1041,7 +1115,7 @@
             search.addEventListener('input',() => {
                 let visible = 0;
                 [...rows.children].forEach((row,i) => {
-                    row.hidden = !label(records[i].snapshot.tool).toLowerCase().includes(search.value.trim().toLowerCase());
+                    row.hidden = !receiptName(records[i].snapshot).toLowerCase().includes(search.value.trim().toLowerCase());
                     if (!row.hidden) visible++;
                 });
                 count.textContent = visible ? visible + ' saved' : 'No matching results.';
@@ -1061,12 +1135,7 @@
         const {records,latest,priority,steps} = prepare({},'','coach');
         const insight = pattern(latest);
         if (insight) {
-            const section = card(title(insight.text),element('p',insight.test));
-            for (const r of insight.evidence) {
-                section.append(element('p',headline(r),'coach-evidence'),note(dateText(r.savedAt)));
-            }
-            section.append(note(insight.caveat));
-            body.append(section);
+            body.append(comparisonCard(insight));
         } else {
             body.append(card(title('Look for a pattern'),
                 note('I compare completed assessments using their figures and warnings. I leave simulation choices and lookups out.'),
@@ -1196,7 +1265,7 @@
             }
         });
         function refreshResults(){
-            if(!dialog.open||!['results','insights'].includes(section))return;
+            if(!dialog.open||!['results','insights','path'].includes(section))return;
             const previous=body.querySelector('input[type=search]');
             const query=previous?.value;
             const active=previous&&previous===document.activeElement;
@@ -1228,5 +1297,5 @@
     const chapterFor = id => trackByTool.get(id)?.chapter;
     const calendar = () => read().commitments.filter(item=>!item.done).sort((a,b)=>a.due.localeCompare(b.due));
     window.AmrCoach = Object.freeze({answer,preferences,setPreferences,next,open,reviewDue,guidance,exercise,chapterFor,calendar,
-        exportProfile:read,importProfile,validProfile});
+        exportProfile:read,importProfile,validProfile,comparisonCard,confirmComparison});
 })();

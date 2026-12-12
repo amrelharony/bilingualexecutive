@@ -488,16 +488,23 @@ function stage() {
         hidden:true, getBoundingClientRect:box, contains:el => el === figure,
         querySelector:k => ({'.amr-page-figure':figure, '.amr-page-sprite':sprite, '.amr-page-note':note})[k]
     });
+    const automatic=node(),statusNodes=[];
     const document = node({
+        createElement() {
+            const element=node({append(){},setAttribute(){},removeAttribute(key){if(key==='data-notice') delete this.dataset.notice;},
+                contains:()=>false,getBoundingClientRect:()=>({top:0,bottom:0})});
+            statusNodes.push(element);
+            return element;
+        },
         body, hidden:false, activeElement:body, elementsFromPoint:() => [],
         querySelector:k => ({'.app-shell':shell, '[data-amr-page-toggle]':pageToggle})[k] || null,
         querySelectorAll:k => k === '[data-amr-tilt]' ? [button] : [],
-        getElementById:() => container
+        getElementById:id => ({'amr-page-companion':container,'amr-auto-position':automatic})[id]
     });
     const window = node({
         isSecureContext:true, DeviceOrientationEvent:{}, DeviceMotionEvent:{},
         Alpine:{$data:() => ({viewMode:'book'}), effect:f => f(), nextTick:f => f()},
-        safeStorage:{get() {}, getJSON() {}, setJSON(key, value) { saved = value; }},
+        safeStorage:{get() {}, getJSON() {}, setJSON(key, value) { saved = value; },remove(){saved=undefined;}},
         AmrArt:{has:() => true, paint(el, pose) { paint = pose; }, cancel() {}},
         AmrLife:{mode:'balanced'}, openAmr() { chats++; }
     });
@@ -517,7 +524,7 @@ function stage() {
     }
     tick(30);
     return {
-        window, document, figure, button, tick, node, hovers,
+        window, document, figure, button, tick, node, hovers,automatic,statusNodes,
         pose:() => paint, chats:() => chats, saved:() => saved, box,
         mode(value) { window.AmrLife.mode = value; window.emit('amr-mode-change'); },
         reduce() { reduced.matches = true; reduced.emit('change'); },
@@ -526,6 +533,28 @@ function stage() {
         }
     };
 }
+
+test('a shaky tap or transparent margin opens chat and never pins, while deliberate movement offers undo or reset',()=>{
+    const s=stage();
+    for(const [x,y,duration] of [[360,760,100],[333,790,580]]){
+        s.point('pointerdown',x,y);s.point('pointermove',x-10,y-8);s.tick(duration);
+        s.point('pointerup',x-10,y-8);s.figure.emit('click',{detail:1});
+        assert.equal(s.saved(),undefined);
+    }
+    assert.equal(s.chats(),2);
+    assert.ok(s.automatic.hidden);
+    s.figure.emit('keydown',{key:'ArrowLeft',preventDefault(){}});
+    assert.ok(s.saved());assert.equal(s.automatic.hidden,false);
+    const [status,,undo]=s.statusNodes;
+    assert.equal(status.hidden,false);assert.equal(undo.textContent,'Undo');
+    undo.onclick();assert.equal(s.saved(),undefined);
+    assert.ok(status.hidden && s.automatic.hidden);
+    s.figure.emit('keydown',{key:'ArrowUp',preventDefault(){}});
+    s.tick(7000);
+    assert.ok(status.hidden && !s.automatic.hidden);
+    s.automatic.emit('click');
+    assert.equal(s.saved(),undefined);assert.ok(s.automatic.hidden);
+});
 
 test('gaze follows in stages, waits for card dwell and keeps a working prop', () => {
     const s = stage();

@@ -148,6 +148,17 @@ test('improvement requires a linked pair of gains on the same task and no privat
     assert.equal(f.poses.length,2);
 });
 
+test('the fifth tool and consecutive improvements never celebrate a warning or deterioration',()=>{
+    for(const last of [{phase:'improved',tone:'caution'},{phase:'worse',tone:'positive'}]){
+        const f=fixture();
+        for(const tool of ['a','b','c','d']) f.run(tool);
+        f.run('e',last);
+        f.run('d',{phase:'improved'});f.run('d',last);
+        f.window.AmrPose.current.pose='forge';f.window.fire('amr-pose-change',{pose:'forge'});f.flush();
+        assert.deepEqual(f.poses,['welcome']);
+    }
+});
+
 test('show QR handoff only after confirmation and dialog dismissal', () => {
     const f=fixture();
     f.document.dialog='amr-qr-dialog';f.sync.linked=true;

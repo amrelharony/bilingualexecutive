@@ -1,0 +1,50 @@
+.app-shell .amr-task-switch, .amr-task-dialog, .amr-match {
+    color:var(--shell-ink);
+    font:400 .9375rem/1.45 system-ui,sans-serif;
+    text-align:start;
+    overflow-wrap:anywhere;
+    box-sizing:border-box;
+}
+.app-shell button.amr-task-switch {
+    display:flex; align-items:center; justify-content:space-between; gap:.65rem;
+    width:100%; max-width:34rem; min-height:44px; margin:.65rem auto;
+    border-radius:.8rem; padding:.55rem .8rem;
+    border:1px solid var(--shell-line); background:var(--shell-bg);
+    font-size:.85rem; letter-spacing:normal; text-transform:none;
+}
+.amr-task-switch strong {color:var(--shell-accent);flex:none}
+dialog.amr-task-dialog {
+    margin:auto; width:min(94vw,29rem); max-height:88vh; max-height:88dvh;
+    overflow:auto; overscroll-behavior:contain; padding:1rem;
+    border:1px solid var(--shell-line); border-radius:1.1rem;
+    color:var(--shell-ink); background:var(--shell-bg);
+}
+.amr-task-dialog::backdrop {background:#04131bc9}
+.amr-task-dialog header {display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.amr-task-dialog h2, .amr-task-dialog h3, .amr-match h3 {font-weight:700;font-size:1.1rem}
+.amr-task-dialog h3 {margin-top:1rem}
+.amr-task-dialog p {margin:.5rem 0 .9rem;font-size:.88rem}
+.amr-task-dialog button, .amr-task-dialog input, .amr-match select, .amr-match button {
+    min-width:0; max-width:100%; box-sizing:border-box; padding:.55rem .7rem; min-height:44px;
+    border:1px solid var(--shell-line); background:var(--shell-bg); color:var(--shell-ink);
+    border-radius:.7rem; font:inherit; text-align:start;
+}
+.amr-task-dialog :is(button,input):focus-visible, .amr-match :focus-visible, .app-shell .amr-task-switch:focus-visible {
+    outline:2px solid var(--shell-accent);outline-offset:2px;
+}
+.amr-task-dialog label, .amr-match label {display:block;font-weight:600}
+.amr-task-dialog input, .amr-match select {display:block;width:100%;margin-top:.4rem;font-size:16px;font-weight:400}
+.amr-task-dialog button, .amr-task-switch, .amr-match button {cursor:pointer}
+.amr-task-list, .amr-match {display:grid;gap:.55rem;grid-template-columns:minmax(0,1fr)}
+.amr-task-list {margin-top:.5rem}
+.amr-task-list small {display:block;margin-top:.22rem;font-size:.84rem}
+.amr-task-dialog .amr-task-create, .amr-task-list [aria-current] {
+    border-color:var(--shell-accent); color:var(--shell-accent); background:var(--shell-selected);
+}
+.amr-task-dialog .amr-task-create {width:100%;text-align:center;font-weight:600}
+.amr-task-dialog [role=status] button {display:block;width:100%;margin-top:.4rem}
+.amr-match {border:1px solid var(--shell-line);border-radius:1rem;padding:.88rem;min-width:0}
+.amr-match button {text-align:center}
+.amr-match button:first-of-type {color:var(--shell-accent);border-color:var(--shell-accent)}
+.amr-match p {margin:0}
+.amr-match [role=status]:empty, .amr-task-dialog [role=status]:empty {display:none}

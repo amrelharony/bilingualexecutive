@@ -3,6 +3,7 @@
   'use strict';
 
   const chat = window._BookChat;
+  const dialogue = window.AmrDialogue;
   const appShell = document.querySelector('.app-shell');
   if (!appShell || !chat || window.bookMascot) return;
   const settings = document.querySelector('.app-options-toggle');
@@ -58,6 +59,11 @@
         <div class="amr-tool-matches" id="amr-tool-matches"></div>
       </section>
       <form class="mascot-input-wrap">
+        <div class="amr-data-bar">
+          <button class="amr-route" type="button" aria-haspopup="dialog"><i aria-hidden="true" class="fa-solid fa-lock"></i><span>Chat privacy</span></button>
+          <button type="button" class="amr-reconnect" hidden>Reconnect</button>
+          <button type="button" class="amr-stop-reply" hidden>Stop reply</button>
+        </div>
         <div class="amr-chat-controls">
           <button type="button" class="amr-choose-mode" aria-expanded="false" aria-controls="amr-chat-modes">
             <i class="fa-solid fa-grip" aria-hidden="true"></i><span>Ask</span><i class="fa-solid fa-chevron-up" aria-hidden="true"></i>
@@ -74,13 +80,14 @@
         </div>
         <section class="amr-talk" aria-label="Voice conversation" hidden>
           <div class="amr-talk-intro">
-            <p>Speak a question and hear Amr reply. Your browser may process audio online. Sent questions use the same chat as typing.</p>
+            <p>Speak and hear replies. Your browser may process audio online. Voice uses the same privacy settings as typing.</p>
             <label>Microphone language
               <select class="amr-spoken-language">
                 <option value="en-US">English</option>
                 <option value="ar-EG" lang="ar">العربية (مصر)</option>
               </select>
             </label>
+            <p class="amr-ar-hint" hidden dir="rtl" lang="ar">جرّب «آخر نتيجة»، «إيه اللي اتغير؟» أو «ارشدني». الأوامر الأساسية محلية. بعض تفاصيل الأدوات بالإنجليزية.</p>
             <label><input type="checkbox"> Hands-free · send final speech automatically and listen again after each reply</label>
           </div>
           <div class="amr-talk-row">
@@ -90,7 +97,7 @@
         </section>
         <p class="amr-voice-status" role="status"></p>
         <div class="amr-chat-field">
-          <textarea class="mascot-input" rows="1" placeholder="Ask Amr a question…" aria-label="Question for Amr" maxlength="500" enterkeyhint="send"></textarea>
+          <textarea class="mascot-input" rows="1" placeholder="Ask Amr a question…" aria-label="Question for Amr" maxlength="500" dir="auto" enterkeyhint="send"></textarea>
           <button type="button" class="mascot-voice-btn" hidden aria-label="Dictate a question" title="Dictate a question" aria-pressed="false"><i class="fa-solid fa-microphone" aria-hidden="true"></i></button>
           <button type="submit" class="mascot-send" aria-label="Send question" title="Send question" disabled><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></button>
         </div>
@@ -120,6 +127,135 @@
   const send = panel.querySelector('.mascot-send');
   const close = panel.querySelector('.mascot-close-btn');
   const form = panel.querySelector('form');
+  const routeLabel = form.querySelector('.amr-route');
+  const reconnect = form.querySelector('.amr-reconnect');
+  const stopReply = form.querySelector('.amr-stop-reply');
+  const privacy = document.createElement('dialog');
+  privacy.id = 'amr-chat-privacy';
+  privacy.setAttribute('aria-labelledby','amr-privacy-title');
+  privacy.innerHTML = `
+    <header><h2 id="amr-privacy-title">Chat privacy</h2><button type="button" aria-label="Close privacy settings" autofocus>×</button></header>
+    <div class="amr-data-options">
+      <p>Result shortcuts and coaching run on this device. Other questions go online with the current tool or chapter title and your chosen perspective. Each tool question is sent separately.</p>
+      <section class="amr-data-result" hidden>
+        <label><input type="checkbox" class="amr-attach"> Include this result once</label>
+        <p>Only the next online question will include these details.</p>
+        <div class="amr-data-preview"></div>
+      </section>
+      <section>
+        <h3>General chat</h3><p class="amr-history-info"></p>
+        <label><input type="checkbox" class="amr-remember"> Use and save general chat history</label>
+        <p>Up to 10 recent messages go with each general question. This browser keeps up to 20 messages for 7 days after the last save. Tool questions stay out of this history.</p>
+        <button type="button" class="amr-start-fresh">Start fresh</button>
+        <button type="button" class="amr-delete-chat">Clear chat history</button>
+        <p class="amr-privacy-status" role="status"></p>
+      </section>
+    </div>
+    <button type="button" class="amr-data-done">Done</button>`;
+  document.body.append(privacy);
+  const attach = privacy.querySelector('.amr-attach');
+  const remember = privacy.querySelector('.amr-remember');
+  const status = privacy.querySelector('.amr-privacy-status');
+  const eraseChat = privacy.querySelector('.amr-delete-chat');
+  let activeRequest, retryTimer, temporaryHistory=[], askDraft='';
+  function updatePrivacy() {
+    const data = dialogue.preview(context.outcome);
+    privacy.querySelector('.amr-data-result').hidden = mode!=='ask'||!data.length;
+    privacy.querySelector('.amr-data-preview').textContent = data.join('\n');
+    const count = chat.chatHistory.length;
+    privacy.querySelector('.amr-history-info').textContent = count ? count+' saved messages on this device.' : 'No saved messages on this device.';
+    eraseChat.disabled = !count;
+    delete eraseChat.dataset.confirm;
+    eraseChat.textContent='Clear chat history';
+  }
+  routeLabel.onclick = () => {
+    stopVoice();
+    updatePrivacy();
+    status.textContent='';
+    privacy.showModal();
+    privacy.querySelector('.amr-data-options').scrollTop=0;
+  };
+  privacy.querySelector('header button').onclick=privacy.querySelector('.amr-data-done').onclick=()=>privacy.close();
+  privacy.oncancel=()=>{attach.checked=false;};
+  privacy.onclose=()=>{ if(panel.open) {updateSend();routeLabel.focus({preventScroll:true});} };
+  function freshChat() {
+    cancelReply();
+    stopVoice();
+    endExchange();
+    temporaryHistory=[];
+    askDraft='';
+    context.history=[];
+    remember.checked=attach.checked=false;
+    thread.replaceChildren();
+    if (context.outcome) thread.append(resultCard);
+    resetMode(true);
+    initialPrompts();
+    updatePrivacy();
+    updateSend();
+  }
+  privacy.querySelector('.amr-start-fresh').onclick=()=>{
+    freshChat();
+    status.textContent='Started a private conversation. Previous saved messages stay separate.';
+  };
+  eraseChat.onclick=()=>{
+    if(!eraseChat.dataset.confirm) {
+      eraseChat.dataset.confirm='true';
+      eraseChat.textContent='Confirm clearing all chat messages';
+      return;
+    }
+    chat.clearHistory();
+  };
+  window.addEventListener('amr-chat-cleared',()=>{
+    freshChat();
+    status.textContent='Chat history cleared on this device.';
+  });
+  window.addEventListener('amr-chat-updated',()=>{
+    remember.checked=false;
+    temporaryHistory=[];
+    if (privacy.open) {
+      updatePrivacy();
+      status.textContent='History changed in another tab. Choose whether to use those messages.';
+    }
+    updateSend();
+  });
+  remember.onchange=()=>{ temporaryHistory=[];updateSend(); };
+  attach.onchange=updateSend;
+  reconnect.onclick=()=>{
+    chat.reconnect();
+    voiceStatus.textContent='Your next question can go online. No message was resent.';
+    updateSend();
+  };
+  stopReply.onclick=()=>{cancelReply();input.focus({preventScroll:true});};
+  function cancelReply() {
+    if (!activeRequest) return;
+    const {controller,reply}=activeRequest;
+    activeRequest=null;
+    controller.abort();
+    streaming=false;
+    lastSubmit=0;
+    reply.removeAttribute('aria-busy');
+    reply.textContent='Reply stopped.';
+    window.AmrPose?.setThinking(false);
+    stopVoice();
+    updateSend();
+    initialPrompts();
+  }
+  function routeHint(draft) {
+    const local=mode!=='ask'||resultIntent(draft)||(draft!==askDraft && dialogue.guideCommand(draft))||dialogue.arabicHelp(draft)||draft.toLowerCase()==='dance';
+    const ar=dialogue.arabic(draft);
+    const attached=attach.checked && dialogue.preview(context.outcome).length;
+    const history=!context.tool && remember.checked;
+    const route=local||!chat.canTryOnline ? (ar?'على هذا الجهاز':'On this device') :
+      attached ? (ar?'متصل · مع النتيجة':'Online · Result included') :
+      history ? 'Online · Saved history on' :
+      context.tool ? (ar?'متصل · دون النتيجة':context.outcome?'Online · Result excluded':'Online · Chat privacy') :
+      chat.chatHistory.length ? 'Online · Saved history off' : 'Online · Chat privacy';
+    const label=routeLabel.querySelector('span');
+    if (label.textContent!==route) label.textContent=route;
+    routeLabel.setAttribute('aria-label','Chat privacy · '+route);
+    reconnect.hidden=mode!=='ask'||chat.canTryOnline||streaming;
+    stopReply.hidden=!streaming;
+  }
   const portrait = panel.querySelector('.amr-chat-avatar');
   const sprite = document.createElement('span');
   sprite.className = 'amr-sprite';
@@ -237,6 +373,10 @@
   });
   panel.addEventListener('click', event => { if (event.target === panel) panel.close(); });
   panel.addEventListener('close', () => {
+    cancelReply();
+    if (privacy.open) privacy.close();
+    attach.checked=false;
+    privacy.querySelector('.amr-data-preview').textContent='';
     panel.classList.remove('open');
     context.recalling = false;
     endExchange();
@@ -267,7 +407,13 @@
 
   function updateSend() {
     const draft = input.value.trim();
-    send.disabled = input.disabled || !draft || (mode === 'ask' && !resultAnswer(draft) && (streaming || Date.now() - lastSubmit < 1500));
+    routeHint(draft);
+    const excess=input.value.length-input.maxLength;
+    const over=excess>0;
+    send.disabled = input.disabled || !draft || over || (mode === 'ask' && !resultAnswer(draft) && (streaming || Date.now() - lastSubmit < 1500));
+    input.setAttribute('aria-invalid',String(over));
+    if(over) voiceStatus.textContent=dialogue.arabic(draft)?'تم حفظ النص كاملًا هنا. اختصره إلى 500 حرف قبل الإرسال.':
+      'Full draft kept here. Shorten by '+excess+(excess===1?' character':' characters')+' before sending.';
     input.style.height = 'auto';
     if (input.value) input.style.height = Math.min(input.scrollHeight, 108) + 'px';
   }
@@ -288,6 +434,10 @@
     const changed = context.key !== key;
     const sameScope = context.scope === scope;
     if (changed && context.key) {
+      cancelReply();
+      attach.checked=false;
+      if (privacy.open) privacy.close();
+      privacy.querySelector('.amr-data-preview').textContent='';
       stopVoice();
       if (!sameScope || rehearsal || mode !== 'ask' && outcome) resetMode(!sameScope && !recallRequested);
     }
@@ -317,7 +467,7 @@
       info.hidden = !info.textContent;
       if (changed || !thread.contains(resultCard)) thread.append(resultCard);
     } else resultCard.remove();
-    if (changed) initialPrompts();
+    if (changed) { initialPrompts();updateSend(); }
     return changed;
   }
   function syncOpenContext() {
@@ -337,6 +487,12 @@
   window.addEventListener('amr-sync-state', syncOpenContext);
   window.addEventListener('amr-sync-scope-change', () => {
     memoryScope++;
+    freshChat();
+    if(privacy.open) privacy.close();
+    thread.replaceChildren();
+    resultCard.remove();
+    context={};
+    privacy.querySelector('.amr-data-preview').textContent='';
     syncOpenContext();
   });
   window.addEventListener('amr-coach-erased', () => {
@@ -461,6 +617,9 @@
 
   function chooseMode(id, question='') {
     if (!Object.hasOwn(modes, id)) return;
+    cancelReply();
+    askDraft='';
+    attach.checked=false;
     stopVoice();
     if (!finder.hidden) showFinder(false, false);
     if (!modeList.hidden) showModes(false, false);
@@ -775,19 +934,28 @@
   }
 
   function resultIntent(question) {
-    const words = question.toLowerCase().replace(/[?.!]+$/, '').trim();
-    if (words === 'explain this result') return 'explain';
-    if (/^(show (my |the )?(last |saved )result|what was my last result)( for this task)?$/.test(words)) return 'recall';
-    if (/^(what changed|how did (my|this) result change)( since (last time|(my |the )?last run))?$/.test(words) ||
-        /^(compare (my|the) results|how does this compare to (last time|my last run))$/.test(words)) return 'change';
-    if (/^(what should i (try|do) next|what next|next steps?)$/.test(words)) return 'next';
-    return '';
+    return dialogue.resultIntent(question);
   }
 
   function resultAnswer(question) {
     const {tool, outcome} = context;
-    const intent = tool && resultIntent(question);
+    const intent = resultIntent(question);
     if (!intent) return '';
+    if (!tool) return dialogue.arabic(question) ? 'افتح الأداة أولًا لعرض نتيجتها أو مقارنتها.' : 'Open the tool you want to review, then ask me about its result.';
+    if (dialogue.arabic(question)) {
+      if (!outcome) return 'أكمل تجربة في أداة '+tool.label+' أولًا لعرض النتيجة.';
+      const scope = outcome.recallScope==='tool'?'هذه آخر مهمة محفوظة في هذه الأداة. ':'';
+      const heading=outcome.preview?'نتيجة تجريبية. ':outcome.historical?'نتيجة محفوظة. ':'آخر نتيجة. ';
+      if(intent==='change') {
+        if(outcome.preview) return 'هذه معاينة. أكّد القيم وأعد الحساب لمقارنتها بنتيجة محفوظة.';
+        const sync=window.AmrMemorySync?.state();
+        const prefix=sync?.linked&&sync.phase!=='synced'?'بحسب آخر بيانات متاحة على هذا الجهاز. ':'';
+        return scope+prefix+(outcome.comparison?.summary ? 'التغيير مقارنة بالمرة السابقة. '+outcome.comparison.summary :
+          outcome.repeated?'النتيجة لم تتغير. '+outcome.caption:'توجد نتيجة واحدة فقط لهذه المهمة. أعد التجربة للمقارنة. '+outcome.caption);
+      }
+      const next='الخطوة التالية. '+(outcome.nextStep || 'راجع المدخلات ثم جرّب تغيير عامل واحد.');
+      return scope+(intent==='next'?next:heading+outcome.caption+(intent==='explain'?'\n'+next:''));
+    }
     if (!outcome) return 'Complete a run in ' + tool.label + ' to discuss its result.';
     if (outcome.preview && intent === 'change') return 'This is a preview. Confirm the values and run again to compare with a saved result.';
     if (intent === 'explain') {
@@ -816,21 +984,44 @@
   }
 
   function submitQuestion(value, focusReply = false, clearDraft = true) {
-    const question = value.trim().slice(0, 500);
-    if (!question || input.disabled) return;
+    const question = value.trim();
+    if (!question || input.disabled || value.length>input.maxLength) return;
     const selectedMode = mode;
     refreshContext(mode === 'ask' && Boolean(resultIntent(question)));
     if (mode !== selectedMode) return;
-    const guide=mode==='ask' && window.AmrGuide?.intent(question);
+    const guide=mode==='ask' && askDraft!==question && dialogue.guideCommand(question);
+    if(guide==='cancel') {
+      cancelReply();stopVoice();
+      if(clearDraft)input.value='';
+      voiceStatus.textContent=dialogue.arabic(question)?'تم الإلغاء.':'Canceled.';
+      updateSend();
+      return;
+    }
+    if(guide==='offer') {
+      stopVoice();
+      voiceStatus.textContent='Choose a mode or ask without switching. Your draft is still here.';
+      prompts.replaceChildren();
+      const option=window.AmrGuide?.intent(question);
+      if(option) action(modes[option][0],'route',()=>chooseMode(option,question));
+      action('Keep editing in Ask','comments',()=>{
+        askDraft=input.value.trim();
+        initialPrompts();
+        voiceStatus.textContent='Check the privacy setting, then send when ready.';
+        updateSend();
+        input.focus();
+      });
+      updateSend();
+      return;
+    }
     if (guide) {
-      if(clearDraft) input.value='';
       chooseMode(guide,question);
       updateSend();
       return;
     }
-    const answer = mode === 'ask' && resultAnswer(question);
+    const answer = mode === 'ask' && (resultAnswer(question) || dialogue.arabicHelp(question));
     if (mode === 'ask' && !answer && (streaming || Date.now() - lastSubmit < 1500)) return;
     const submittedContext = context.key;
+    askDraft='';
     beginConversation();
     showPrompts([]);
     stopVoice(true);
@@ -851,9 +1042,10 @@
     }
     if (mode !== 'ask') return coachAnswer(question, focusReply);
     if (answer) {
-      if (context.outcome && resultIntent(question) === 'explain') return explainResult(answer, focusReply);
+      if (context.outcome && resultIntent(question) === 'explain' && !dialogue.arabic(question)) return explainResult(answer, focusReply);
       const reply = appendMessage('bot', answer);
-      labelAnswer(reply, context.tool.label);
+      if(dialogue.arabic(question)){reply.dir='rtl';reply.lang='ar';}
+      labelAnswer(reply, context.tool?.label || (dialogue.arabic(question)?'دليل الكتاب':'Amr · On this device'));
       initialPrompts();
       if (focusReply) { reply.tabIndex = -1; reply.focus({preventScroll:true}); }
       revealReply(reply, true);
@@ -872,11 +1064,14 @@
     updateSend();
     window.AmrPose?.setThinking(true);
     const reply = appendMessage('bot', 'Amr is thinking…');
+    const controller=new AbortController();
+    activeRequest={controller,reply};
     reply.setAttribute('aria-busy', 'true');
     if (focusReply) { reply.tabIndex = -1; reply.focus({ preventScroll: true }); }
     updateScroll(true);
 
     function finish() {
+      activeRequest=null;
       streaming = false;
       reply.removeAttribute('aria-busy');
       window.AmrPose?.setThinking(false);
@@ -889,26 +1084,33 @@
     }
 
     const { tool, chapter, outcome } = context;
-    const readingContext = tool ? 'Current tool: ' + tool.label + '. ' + (tool.desc || '') :
+    const readingContext = tool ? 'Current tool: ' + tool.label :
       chapter ? 'Current chapter: ' + chapter.id + ', ' + chapter.title : '';
     const facts = [readingContext, perspective.value === 'both'
       ? 'When useful, explain both the business impact and the technical implementation.'
       : 'Explain for a ' + perspective.value + ' audience. Use plain language and give one practical next step.'];
-    if (outcome && !outcome.preview && outcome.recallScope !== 'tool') {
-      facts.push((outcome.historical ? 'Previously saved result for this task. Current inputs have not been submitted: ' : 'Latest completed result: ') + outcome.caption);
-      if (outcome.comparison?.summary) facts.push('Change from the previous comparable run: ' + outcome.comparison.summary);
-      if (outcome.nextStep) facts.push('Next step from the tool: ' + outcome.nextStep);
-    }
+    const included=attach.checked ? dialogue.preview(outcome) : [];
+    attach.checked=false;
+    facts.push(...included);
+    // Attached questions and replies never enter subsequent general or unshared turns.
+    const turns=tool ? [] : remember.checked ? undefined : temporaryHistory;
+    updateSend();
     chat.streamChat(question, text => {
       if (!reply.isConnected) return;
       const follow = atEnd();
       reply.textContent = text;
       if (mode === 'ask') revealReply(reply, follow);
     }, (answer, result, info) => {
+      if(controller.signal.aborted) return;
+      if(info.source==='kb') {
+        clearTimeout(retryTimer);
+        retryTimer=setTimeout(updateSend,8100);
+        if(dialogue.arabic(question)){reply.dir='rtl';reply.lang='ar';}
+      }
       const follow = atEnd();
       // Only the bundled book entries include trusted HTML. Remote answers are escaped before formatting.
       reply.innerHTML = info.source === 'kb' ? answer : renderText(answer);
-      labelAnswer(reply, info.source === 'kb' ? 'Amr · Built-in book guide' : 'Amr');
+      labelAnswer(reply, info.source === 'kb' ? (dialogue.arabic(question)?'عمرو · الدليل المحلي':'Amr · Built-in book guide') : 'Amr');
       if (mode === 'ask') {
         if (submittedContext !== context.key || context.outcome) initialPrompts();
         else showPrompts(chat.getFollowUps(result.matches.map(match => match.entry.cat)).filter(item => item !== question));
@@ -933,10 +1135,11 @@
       });
       finish();
       if (mode === 'ask') updateScroll(follow);
-    }, facts.filter(Boolean).join('\n'), tool ? context.history : undefined);
+    }, facts.filter(Boolean).join('\n'), turns,controller.signal);
   }
 
   input.addEventListener('input', () => {
+    if(askDraft && input.value.trim()!==askDraft) askDraft='';
     if (recognition || narration) stopVoice(true);
     voiceStatus.textContent = '';
     updateSend();
@@ -957,6 +1160,8 @@
   const talkBox=form.querySelector('.amr-talk'),intro=talkBox.querySelector('.amr-talk-intro');
   const microphoneLanguage=talkBox.querySelector('.amr-spoken-language');
   if (navigator.language?.toLowerCase().startsWith('ar')) microphoneLanguage.value='ar-EG';
+  microphoneLanguage.onchange=()=>{talkBox.querySelector('.amr-ar-hint').hidden=microphoneLanguage.value!=='ar-EG';};
+  microphoneLanguage.onchange();
   const handsFree=intro.querySelector('input'),startTalk=talkBox.querySelector('.amr-talk-start'),endTalk=talkBox.querySelector('.amr-talk-stop');
   let session,again;
   function available() {
@@ -967,7 +1172,7 @@
     startTalk.textContent=session?'Speak again':'Start voice';
     endTalk.textContent=session?'End voice':'Cancel';
   }
-  endTalk.onclick=()=>{stopVoice();modeButton.focus({preventScroll:true});};
+  endTalk.onclick=()=>{stopVoice();updateSend();modeButton.focus({preventScroll:true});};
   startTalk.onclick=()=>{
     if (recognition) return recognition.stop();
     if (!available() || streaming) {voiceStatus.textContent='Finish the current reply first.';return;}
@@ -1030,7 +1235,7 @@
         if (recognition !== mic) return;
         const words = Array.from(event.results, result => result[0].transcript).join(' ');
         final=!!words.trim() && Array.from(event.results).every(result=>result.isFinal) && words.length<=input.maxLength;
-        input.value = [draft, words].filter(Boolean).join(' ').slice(0, input.maxLength);
+        input.value = [draft, words].filter(Boolean).join(' ');
         updateSend();
       };
       mic.onend = mic.onerror = event => {
@@ -1038,6 +1243,7 @@
         recognition = null;
         standby();
         voiceButton.setAttribute('aria-pressed', 'false');
+        if(input.value.length>input.maxLength) { stopVoice();updateSend();return; }
         if(event.error) {
           stopVoice();
           voiceStatus.textContent='Dictation unavailable. Check microphone access or type your question.';
@@ -1262,10 +1468,23 @@
     queue.length = 0;
     notice.hidden = true;
   }
+  function pauseNotices() {
+    if(window.AmrInterruptions?.paused() || window.AmrLife?.cautious?.()) {
+      hideNotice();
+      clearBadge();
+      return true;
+    }
+    return false;
+  }
+  window.addEventListener('amr-mode-change',pauseNotices);
+  window.addEventListener('amr-pose-change',pauseNotices);
+  document.addEventListener('focusin',pauseNotices);
+  document.addEventListener('visibilitychange',pauseNotices);
+  window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',pauseNotices);
 
   function showNextNotice() {
     const item = queue.shift();
-    if (!item || panel.open) { notice.hidden = true; return; }
+    if (!item || panel.open || pauseNotices()) { notice.hidden = true; return; }
     notice.querySelector('strong').textContent = item.title || 'From Amr';
     notice.querySelector('span').textContent = item.message || '';
     notice.hidden = false;
@@ -1278,7 +1497,7 @@
     const note = appendMessage('bot', [item.title, item.message].filter(Boolean).join(' · '), false);
     note.classList.add('mascot-update');
     // Keep milestones for the general conversation without interrupting a tool result.
-    if (window.AmrToolActivity?.lastOutcome()) return;
+    if (pauseNotices() || window.AmrToolActivity?.lastOutcome()) return;
     window.AmrPose?.react('cheer');
     if (panel.open) { updateScroll(follow); return; }
     unread++;

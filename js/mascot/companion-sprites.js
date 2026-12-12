@@ -87,7 +87,7 @@
         let previewIndex = 0;
         function updateScenes() {
             const next = window.AmrScenes?.choices(holiday, weather) || [{kind:'time', pose:'book', caption:defaultCaption}];
-            const signature = next.map(scene => scene.pose + '/' + scene.caption).join('|');
+            const signature = JSON.stringify(next);
             if (signature === sceneSignature) return;
             sceneSignature = signature;
             scenes = next;
@@ -172,6 +172,7 @@
         window.addEventListener('pageshow', refreshCalendar);
         window.addEventListener('popstate', refreshCalendar);
         window.addEventListener('amr-calendar-change', refreshCalendar);
+        window.addEventListener('amr-seasonal-change', refreshCalendar);
         document.addEventListener('alpine:initialized', observeApp);
         window.AmrPose = Object.freeze({
             get current() { return current; },

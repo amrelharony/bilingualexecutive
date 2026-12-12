@@ -44,7 +44,7 @@
     ];
     const criteria = [
         ['Name the issue','Tie your answer to a detail in the case.'],
-        ['Show evidence','Name a measurement or observation you could check.',/\d|measur|compar|observ|interview|baseline|sample|count|track|rate\b|survey|logs?\b|time[ds]?\b|percentage|inspect|evidence/i],
+        ['Show evidence','Connect a number and its unit, or a specific observation, to the issue.'],
         ['Choose an action','Say what you would change or test.',/\b(test|try|pilot|run|split|remove|reduce|stop|add|set|change|trace|assign|start|introduce|cut|review|check|verify|delay|increase|decrease|replace|switch|audit|automate|ask|keep|build|train|escalate|simplify|shorten|pause|limit|redesign|compare|instrument)\b/i],
         ['Protect against a downside','Describe when you would stop or change course.',/\b(if|unless|risk|trade.?off|but|while|however|guardrail|except|threshold|otherwise|until|rollback|worse|constraint|harm)\b/i],
         ['Plan a review','Name an owner and when to revisit the decision.',/\b(team|owner|manager|lead|analyst|director|officer|head|staff|engineer|operations|committee|board|i|we)\b.*\b(by|after|weekly|daily|monthly|tomorrow|next|every|week|days?|month|hours?)\b|\b(after|next|every|by)\b.*\b(team|owner|manager|lead|we|i|analyst|director)\b/i]
@@ -86,13 +86,27 @@
         'Compare application time and incorrect approvals for the same type of loan.',
         'Out of how many reviewed answers did a human have to correct one?'
     ];
+    // Keep a rejected action attached to its contrast. Splitting on "rather
+    // than" alone turns the rejected alternative into a second proposal.
+    function proposals(text) {
+        return text.replace(/\b(?:stop|reverse|revert|roll back|pause|halt|escalate)\b[^.,;?!]{0,18}\b(?:when|if|unless)\b[^.,;?!]*/g,'')
+            .replace(/\b(?:rather than|instead of|as opposed to)\b[^.,;?!\n]*/g,'')
+            .replace(/\brather\b([^.,;?!\n]+?)\bthan\b[^.,;?!\n]*/g,'$1')
+            .split(/[!?;\n]|\.(?!\d)|\b(?:but|instead|because|so that|when|if|unless|otherwise|and then)\b/);
+    }
+    const declined=prefix=>/\b(?:not|never|avoid|prevent|stop|without|against|reject|won['’]t|don['’]t|wouldn['’]t|shouldn['’]t)\b[^,]{0,32}$/.test(prefix);
+    function evidenceFor(chapter,text) {
+        const issue=lessons[chapter-1][3];
+        const units=/(?:\d+(?:[.,]\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)\s*(?:%|×|\/\d+|(?:\w+ ){0,2}(?:percent|percentage points?|clicks?|taps?|screens?|fields?|steps?|hours?|minutes?|seconds?|days?|tickets?|customers?|users?|sessions?|accounts?|records?|reports?|reviews?|defects?|errors?|releases?|delays?|loans?|approvals?|transactions?|cases?|requests?|applications?|attempts?|answers?|responses?|tests?|teams?|incidents?|handoffs?|checks?|dollars?|pounds?|points?|people|borrowers?|applicants?)\b)|[$£€]\s*\d+|\bfrom \d+(?:\.\d+)? to \d+/;
+        const observation=/\b(?:measur\w*|compar\w*|observ\w*|interview\w*|sample\w*|count\w*|track\w*|survey\w*|inspect\w*|audit\w*|monitor\w*|check\w*|trace\w*)\b(?:\s+\S+){1,}|(?:from|in|using|against|before|after)\s+(?:the |our )?(?:logs?|baseline|survey|sample|reports?|interviews?|records?)\b/;
+        return text.split(/[;!?\n]|\.(?!\d)/).some(line=>issue.test(line) && (units.test(line) || observation.test(line)));
+    }
     function reasoning(chapter,text,metric) {
         const [risk,feedback]=probes[chapter-1];
-        const clauses=text.replace(/\b(?:stop|reverse|revert|roll back|pause|halt|escalate)\b[^.,;?!]{0,18}\b(?:when|if|unless)\b[^.,;?!]*/g,'')
-            .split(/[.!?;\n]|\b(?:but|instead|rather than|because|so that|when|if|unless|otherwise)\b/);
+        const clauses=proposals(text);
         for (const clause of clauses) {
             const i=clause.search(risk);
-            if (i<0 || /\b(?:not|never|avoid|prevent|stop|without|against|reject|won['’]t|don['’]t|wouldn['’]t|shouldn['’]t)\b[^,]{0,32}$/.test(clause.slice(0,i))) continue;
+            if (i<0 || declined(clause.slice(0,i))) continue;
             if (i && !/\b(?:we|i|should|would|will|propose|recommend|try|plan|to|by|let['’]s)\b/.test(clause.slice(0,i)) && clause.slice(0,i).trim()) continue;
             return feedback;
         }
@@ -100,8 +114,8 @@
             !/\b(?:never|not|cannot|doesn['’]t)\b/.test(text)) {
             return 'A single association can have other explanations. What comparison would distinguish your explanation from another one?';
         }
-        for (const change of text.matchAll(/\b(reduce|decrease|cut|increase|raise|grow|lower)\b[^.?!]{0,42}?\bfrom (-?\d+(?:\.\d+)?)\s*%?\s+to (-?\d+(?:\.\d+)?)(?![\d,])/g)) {
-            if (/\b(?:not|never|avoid|won['’]t|don['’]t)\s*$/.test(text.slice(0,change.index))) continue;
+        for (const clause of clauses) for (const change of clause.matchAll(/\b(reduce|decrease|cut|increase|raise|grow|lower)\b[^.?!]{0,42}?\bfrom (-?\d+(?:\.\d+)?)\s*%?\s+to (-?\d+(?:\.\d+)?)(?![\d,])/g)) {
+            if (declined(clause.slice(0,change.index))) continue;
             if (/increase|raise|grow/.test(change[1]) ? +change[3]<=+change[2] : +change[3]>=+change[2])
                 return 'The direction and the numbers disagree. Does “'+change[1]+'” match a move from '+change[2]+' to '+change[3]+'?';
         }
@@ -133,6 +147,11 @@
     function mark(chapter,answer,level,metric) {
         const text=tidy(answer,800).toLowerCase();
         const matches=criteria.map(([, ,re])=>(re || lessons[chapter-1][3]).test(text));
+        matches[1]=evidenceFor(chapter,text);
+        matches[2]=proposals(text).some(clause=>{
+            const index=clause.search(criteria[2][2]);
+            return index>=0 && !declined(clause.slice(0,index)) && /\s+\S+/.test(clause.slice(index));
+        });
         const concern=reasoning(chapter,text,metric);
         if (concern) matches[2]=false;
         const missing=matches.slice(0,level+3).findIndex(ok=>!ok);
@@ -162,7 +181,7 @@
     function decisionHabits(entries,now=day()) {
         const total=entries.length;
         if (total<2) return [];
-        const evidence=entries.filter(e=>e.taskKey || criteria[1][2].test(e.reason)).length;
+        const evidence=entries.filter(e=>e.taskKey || /\b(?:measurement|sample|baseline|evidence|compare|count|logs?|survey|records?)\b|\d+\s*(?:%|×|hours?\b|days?\b)/i.test(e.reason)).length;
         const safeguards=entries.filter(e=>criteria[3][2].test(e.reason)).length;
         const due=entries.filter(e=>e.due<=now);
         const reviewed=due.filter(e=>e.closed).length;
@@ -581,7 +600,7 @@
         if (reviewDue(id)) return ['Check your decision','A review date or a new run is ready. Compare it with the reason you recorded before deciding what to change.','decisions'];
         if (result?.preview) return ['Working with an example','Try changing a single assumption. Keep this run separate from your own measurements.','numbers'];
         if (result && record) {
-            if (info.link?.mixed) return ['Check a possible conflict',info.link.question,'numbers'];
+            if (info.link?.pending) return ['Check the scope','Choose results from the same initiative before comparing their numbers.','numbers'];
             return [record.snapshot.tone==='caution' ? 'Check the weak point' : 'Validate your result',
                 record.snapshot.nextStep || track.together,'numbers'];
         }
@@ -708,6 +727,23 @@
         for (const [key,name] of Object.entries(tabs)) nav.append(button(name,()=>render(key)));
         d.append(top,nav,content);
         render(mode,info.id,true);
+        // A synced replacement can invalidate a comparison already on screen.
+        // Leave a pending answer alone when the update is for another tool.
+        function refreshEvidence(event) {
+            if (!d.open) return;
+            const affected=[info.id,...(info.link?.evidence || []).map(r=>r.snapshot.tool)];
+            const tool=event.detail?.key?.split('/')[0];
+            if (tool && !affected.includes(tool)) return;
+            if (!tool && !event.detail?.removed) {
+                const next=guidance(info.id);
+                const stamp=i=>JSON.stringify([i.record?.savedAt,i.record?.snapshot?.taskKey,
+                    i.link?.evidence.map(r=>[r.savedAt,r.snapshot.taskKey,r.snapshot.fingerprint])]);
+                if (stamp(info)===stamp(next)) return;
+            }
+            render(mode);
+        }
+        listen(window,'amr-stored-results-change',refreshEvidence);
+        listen(window,'amr-result-memory-change',refreshEvidence);
         const fit=()=>{
             const v=window.visualViewport;
             const keyboard=v && v.scale===1 && window.innerHeight-v.height>100;
@@ -728,10 +764,7 @@
     function evidence(info) {
         const {link}=info;
         if (!link) return;
-        const item=card(eyebrow(link.mixed?'Possible conflict':'Related warnings'),h(link.question));
-        for (const r of link.evidence) item.append(note(label(r.snapshot.tool)+' · '+shortDate(r.savedAt)),p(r.snapshot.caption));
-        item.append(p(link.test),note(link.caveat));
-        return item;
+        return window.AmrCoach.comparisonCard(link);
     }
     function related(info,render) {
         const item=card(eyebrow('Related tools'));

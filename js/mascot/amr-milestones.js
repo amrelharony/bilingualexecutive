@@ -45,7 +45,7 @@
         const {pose,activity} = event.detail;
         if (pose === 'tool-input' && ['start','work','edit'].includes(activity?.phase)) unfinished.add(activity.tool);
         if (pose === 'tool-result' && activity) unfinished.delete(activity.tool);
-        if (pose === 'tool-input') forget();
+        if (pose === 'tool-input' || activity?.tone==='caution' || activity?.phase==='worse') forget();
         else resume();
     });
     document.addEventListener('input', forget, true);
@@ -236,6 +236,11 @@
         const key = run.runId || [run.tool,run.taskKey,run.savedAt].join('/');
         if (key === lastRun || !sameReceipt()) return;
         lastRun = key;
+        if (run.tone==='caution' || run.phase==='worse' || memory.get(run.tool,run.taskKey)?.snapshot.tone==='caution') {
+            forget();
+            storage?.remove(gainKey);
+            return;
+        }
         if (!fiveSeen && !run.previousAt) {
             const completed = memory.all().filter(r => r.persisted !== false && r.snapshot.kind !== 'decision');
             const tools = new Set(completed.map(r => r.snapshot.tool));

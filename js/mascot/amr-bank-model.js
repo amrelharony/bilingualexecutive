@@ -216,19 +216,43 @@
         return {task,target,met};
     }
     const highIsBad=new Set(('unbundle hiddenspread piicarry claylayer legacy dumbpipe culture marginrisk '+
-        'hippo dataswamp silodensity excelfragility esgchain blameidx labaudit zombiescrum waterscrumfall '+
+        'hippo silodensity excelfragility esgchain blameidx labaudit zombiescrum waterscrumfall '+
         'featurefactory govgap shadowrisk cloudbillshock zombieproj resisttype ailockin superapp embedthreat repairkit cognitive compdef').split(' '));
     // Only the bounded effect is retained. A high score is good on a
     // readiness scale and bad on a risk scale. Units never mix directly.
+    const swamp=globalThis.window?.AmrComparisons?.dataSwampThresholds || {poorBelow:3,healthy:4};
+    const warning=item=>item.caution || item.tone==='caution';
+    const contextOnly=item=>Number.isFinite(item.metric?.value??item.value)?item.tool==='fintechplan':item.tone==='neutral';
     function signal(study) {
-        const {chapter,caution,tool,metric}=study,entry=evidence[chapter];
+        // Preserve chapter-only records and already-modelled shifts when
+        // replaying an old turn. Fresh receipts always have a tool identifier.
+        if(!study.tool)return reading(study);
+        if(contextOnly(study))return {field:0,points:0,rule:study.tool==='fintechplan'?
+            'Urgency describes the threat and available capability. Only a response can change completion.':
+            'No directional measure. This result adds context only.'};
+        const rated=reading(study);
+        if(!rated || !warning(study))return rated;
+        const adverse=rated.field>=3 ? rated.points>0 : rated.points<0;
+        if(adverse)return rated;
+        // The model must not award mitigation for merely discovering a
+        // warning, including one overriding a seemingly healthy value.
+        return {field:rated.field,points:0,rule:'The tool flagged a warning. No improvement is credited.'};
+    }
+    function reading(study) {
+        const {chapter,tool,metric}=study,entry=evidence[chapter],caution=warning(study);
         if(!entry)return null;
         if(validIndex(study.field,5)&&bounded(study.points,-4,4))
             return {field:study.field,points:study.points,rule:'Saved study effect'};
         const value=metric?.value??study.value,unit=metric?.unit||'';
         const target=entry[1],domain=entry[0];
-        if(!Number.isFinite(value))return {field:caution?3:target,points:caution?-2:entry[2],rule:'Qualitative review · '+domain};
+        if(!Number.isFinite(value))return {field:caution?3:target,points:caution?(tool?2:-2):entry[2],
+            rule:caution&&tool?'Unresolved warning adds 2 risk points.':'Qualitative review · '+domain};
         const effect=(field,n,rule)=>({field,points:Math.sign(n)*Math.min(4,Math.round(Math.abs(n)))||0,rule});
+        if(tool==='dataswamp'){
+            const {poorBelow,healthy}=swamp;
+            const change=value<poorBelow?Math.ceil((poorBelow-value)*2):value>=healthy?-Math.floor((value-healthy+1)*2):0;
+            return effect(4,change,'Data quality below '+poorBelow+'/5 adds debt. Scores from '+poorBelow+' to below '+healthy+' hold steady. A healthy '+healthy+'/5 removes 2 debt points and 5/5 removes 4.');
+        }
         if(tool==='mysteryshop')return effect(0,2*(1-value),'Completion gains 2 points per 1× below parity and loses 2 per 1× above it.');
         if(tool==='expgap')return effect(0,1-value/2,'Parity adds 1 completion point. Each 2 points of experience gap remove 1.');
         if(tool==='aivelocity')return effect(1,2*(value-1),'Delivery gains 2 points per multiple above 1×.');
@@ -249,8 +273,8 @@
         // Unbounded amounts and non-directional counts size a review rather
         // than implying that a larger expense or a longer list is desirable.
         const size=Math.min(4,1+Math.floor(Math.log10(1+Math.abs(value))));
-        return effect(caution?3:target,size*(caution?-1:Math.sign(entry[2])),
-            'Review effort starts at 1 and rises at magnitudes 9, 99 and 999. A warning directs it to risk.');
+        return effect(caution?3:target,size*(caution?1:Math.sign(entry[2])),
+            'Review effort starts at 1 and rises at magnitudes 9, 99 and 999. An unresolved warning adds risk.');
     }
     const maxStudies=163;
     const studyList=study=>(Array.isArray(study)?study:study?[study]:[]).filter(r=>bounded(r?.chapter,1,10)).slice(0,maxStudies);
@@ -483,17 +507,26 @@
         const rule=mapped(item.tool);
         if (!rule) return '';
         const [kind,topic]=rule;
-        if (!Number.isFinite(item.metric?.value??item.value)) return topic+' · '+qualitative(kind,item.caution)[1];
+        if(contextOnly(item))return topic+' · Context only. No operating adjustment.';
+        if (!Number.isFinite(item.metric?.value??item.value)) return topic+' · '+qualitative(kind,warning(item))[1];
+        if (warning(item))return topic+' · '+operationNotes[kind]+' The warning blocks any gains.';
         return topic+' · '+operationNotes[kind];
     }
     function effects(item) {
         if(item.effects)return item.effects.slice();
+        if(contextOnly(item))return [0,0,0,0];
+        const raw=operatingEffect(item);
+        // Lower exposure and fewer handoffs are gains, just like additional
+        // automation and credits. Only retain costs of an unresolved warning.
+        return warning(item)?raw.map((v,i)=>i<2?Math.max(0,v):Math.min(0,v)||0):raw;
+    }
+    function operatingEffect(item) {
         const rule=mapped(item.tool);
         if (!rule) return [0,0,0,0];
         const [kind]=rule;
         const {points:p,field}=signal(item);
         const v=item.metric?.value??item.value;
-        if(!Number.isFinite(v))return qualitative(kind,item.caution)[0];
+        if(!Number.isFinite(v))return qualitative(kind,warning(item))[0];
         const expense=n=>-Math.min(4,Math.ceil(Math.max(0,v)/n))||0;
         // Convert changes on risk/debt axes to the same favorable direction
         // as changes on completion, delivery or team health.
@@ -514,7 +547,7 @@
         case 'agent':return [0,loss,gain,0];
         case 'quality':return [loss,0,gain,0];
         case 'commercial':return [0,0,0,gain];
-        case 'scope':case 'coordination':return [item.caution?1:-1,0,0,0];
+        case 'scope':case 'coordination':return [warning(item)?1:-1,0,0,0];
         case 'load':return [v>0?Math.abs(p):0,0,0,0];
         case 'budget':return [0,0,0,v>0?-Math.abs(p)||0:0];
         case 'funding':return [0,0,0,Math.sign(v)*Math.abs(p)||0];
@@ -528,7 +561,7 @@
     }
     function snapshot(study) {
         const records=studyList(study).map(item=>{
-            const row={chapter:item.chapter,caution:!!item.caution};
+            const row={chapter:item.chapter,caution:!!warning(item)};
             if(mapped(item.tool)||Number.isFinite(item.metric?.value??item.value)||item.field!==undefined){
                 const {field,points}=signal(item);
                 Object.assign(row,{field,points});
@@ -661,7 +694,7 @@
         if(ops)ops.next=pressures(ops.after,after[0]);
         const report={index,selected,guard,after,delta,factors,demand,spend,ops,review,affordable:spend<=s.budget,
             finances:operating(after,demand,spend),baseline:operating(s.points,demand),skill:achieved[index]||false};
-        report.extra=extra;report.sideCase=sideCase;
+        report.extra=extra;report.sideCase=sideCase;report.remainingBudget=s.budget-spend;
         report.finances.net+=extra[3];
         report.votes=voteProjection(report);
         if(ops)report.assignment=assignment(level,report);
@@ -680,35 +713,85 @@
     // the topic, never a method name. No private task text or advice is read.
     const issues=[
         [/handoff|dependenc|queue|ownership|تسليم|اعتماد/i,2,'handoffs',d=>d.ops.after[0],-1],
-        [/\bai\b|automati|governance|model|ذكاء|أتمت/i,3,'AI exposure',d=>d.ops.after[1],-1],
+        [/\bai\b|exposure|governance|ذكاء|انكشاف/i,3,'AI exposure',d=>d.ops.after[1],-1],
         [/debt|legacy|rework|دين|ديون/i,2,'technical debt',d=>d.after[4],-1],
         [/risk|safety|exception|control|مخاطر|مخاطرة/i,3,'risk',d=>d.after[3],-1],
         [/team|capacity|people|staff|فريق|موظف/i,4,'team health',d=>d.after[2],1],
-        [/delivery|launch|speed|delay|سرعة|تأخير/i,2,'delivery',d=>d.after[1],1],
-        [/conversion|completion rate|نسبة/i,5,'completion %',d=>d.after[0],1],
+        [/delivery|speed|delay|سرعة|تأخير/i,2,'delivery',d=>d.after[1],1],
+        [/conversion|completion (?:rate|percentage|%)|onboarding rate|نسبة (?:الإكمال|التحويل)/i,5,'completion %',d=>d.after[0],1],
         [/customer|accounts|complete|applicant|عميل|عملاء/i,5,'completed accounts',d=>d.finances.accounts,1],
-        [/upkeep|maintenance|صيانة/i,1,'upkeep credits',d=>d.finances.cost,-1],
-        [/budget|spend|cost|outlay|ميزانية|تكلف/i,1,'project credits',d=>d.spend,-1],
-        [/net|return|surplus|profit|money|ربح|صافي/i,1,'net credits',d=>d.finances.net,1],
-        [/board|vote|approval|support|تصويت|موافقة/i,0,'simulated yes votes',d=>tally(d).yes,1]
+        [/upkeep|maintenance|operating costs?|صيانة/i,1,'upkeep credits',d=>d.finances.cost,-1],
+        [/spend|cost|outlay|project credits|تكلف/i,1,'project credits',d=>d.spend,-1],
+        [/\bnet\b|return|surplus|profit|ربح|صافي/i,1,'net credits',d=>d.finances.net,1],
+        [/\b(?:votes?|tally|majority|approval|approved)\b|board support|تصويت|أصوات|موافقة/i,0,'yes votes'],
+        [/automat(?:e|ion|ing)|أتمت|اتمت/i,2,'automation points',d=>d.ops.after[2],1],
+        [/budget|ميزانية/i,1,'remaining budget credits',d=>d.remainingBudget,1]
     ];
+    function boardTopic(text,previous) {
+        const has=i=>issues[i][0].test(text);
+        if(has(11))return 11;
+        if(has(12))return has(1)&&/exposure|risk|مخاطر|انكشاف/i.test(text)?-1:12;
+        if(has(1)&&/exposure|risk|governance|مخاطر|انكشاف/i.test(text))return 1;
+        if(has(8))return 8;
+        if(has(10))return 10;
+        if(has(9))return 9;
+        if(has(13))return 13;
+        if(has(6)||(/onboard|completion|إكمال/i.test(text)&&/%|٪|percentage|نسبة/i.test(text)))return 6;
+        if(has(3))return 3;
+        if(has(2))return 2;
+        if(has(0))return 0;
+        if(has(5))return 5;
+        if(has(4))return 4;
+        if(has(7))return 7;
+        // Only reuse an earlier measure for an explicit follow-up. A new
+        // threshold must name its own measure, even in the same discussion.
+        if(validIndex(previous,issues.length)&&/^(?:what else|why|what about alternatives|and alternatives|tell me more|لماذا|ماذا أيضا)[?؟.!\s]*$/i.test(text.trim()))return previous;
+        return -1;
+    }
     function discuss(s,study,seats,role,text,previous) {
         const speaker=roles.indexOf(role);
         if(speaker<0||!validChallenge(text))return null;
-        const i=issues.findIndex(([re])=>re.test(text));
-        const topic=i>=0?i:validIndex(previous,issues.length)?previous:[11,10,2,3,4,7][speaker];
+        const query=text.replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/٫/g,'.')
+            .replace(/(\d)[,٬](?=\d{3}\b)/g,'$1');
+        const topic=boardTopic(query,previous);
+        const unclear=()=>({topic:-1,target:speaker,response:/[\u0600-\u06ff]/.test(query)?
+            'أي مقياس تقصد؟ حدّد مقياسًا واحدًا، مثل نسبة الإكمال أو عدد الحسابات أو المخاطر أو الأتمتة أو الأصوات.':
+            'Which measure should I check? Name one, such as completion rate (%), completed accounts, risk, automation points, net credits or yes votes.'});
+        if(topic<0)return unclear();
         const [,target,label,measure,sign]=issues[topic];
         const d=preview(s,study),count=tally(d,seats);
+        const numbers=query.match(/-?\d+(?:\.\d+)?/g)||[];
+        const limit=Number(numbers[0]);
+        if(/\d/.test(query)&&(
+            numbers.length!==1||!Number.isFinite(limit)||Math.abs(limit)>1e9||
+            /[$€£]|\b(?:dollars?|days?|hours?|months?|weeks?|minutes?|years?)\b/i.test(query)||
+            (/%|٪|percent/i.test(query)&&topic!==6)||
+            (/\bcredits?\b/i.test(query)&&![8,9,10,13].includes(topic))||
+            (/\b(?:applicants?|accounts?|customers?)\b/i.test(query)&&![6,7].includes(topic))||
+            (topic===11&&!bounded(limit,0,6))))return unclear();
+        const format=(value,unit)=>topic===6?value+'% completion':value+' '+unit;
+        const threshold=(value,unit)=>numbers.length?' That is '+(value===limit?'equal to':value>limit?'above':'below')+' '+format(limit,unit)+'.':'';
+        if(topic===11){
+            const cast=count.votes.filter(v=>v.live);
+            const yes=cast.filter(v=>v.actual).length,no=cast.length-yes;
+            const against=/\bno votes?\b|ضد/.test(query.toLowerCase());
+            const liveOnly=/\b(?:cast|actual|live|player|guest|human)\b/i.test(query);
+            const value=liveOnly?(against?no:yes):(against?6-count.yes:count.yes);
+            const source=liveOnly?'Players have cast ':'The current tally is ';
+            const split=cast.length+' live vote'+(cast.length===1?'':'s')+' ('+yes+' yes, '+no+' no) and '+
+                (6-cast.length)+' simulated vote'+(cast.length===5?'':'s')+'.';
+            return {topic,target,response:source+value+' of 6 '+(against?'against':'in favor')+'.'+threshold(value,against?'no votes':'yes votes')+
+                ' '+split+' '+(liveOnly?'The combined tally is '+count.yes+' of 6 in favor. ':'')+
+                'Four yes votes are required. '+(count.decision?'The proposal has enough support.':'The proposal needs '+(4-count.yes)+' more yes vote'+(count.yes===3?'':'s')+'.')};
+        }
         const mine=count.votes[speaker],value=measure(d);
         const alternatives=plans[d.index].map((_,plan)=>plan===s.plan?null:preview({...s,plan},study))
             .filter(candidate=>candidate?.affordable)
             .sort((a,b)=>sign*(measure(b)-measure(a))||b.finances.net-a.finances.net);
         const alt=alternatives[0];
-        const number=text.match(/(?:\b(?:at least|target|under|below|at most|limit)\s*|[<>]=?\s*)(-?\d{1,6}(?:\.\d{1,2})?)/i);
-        const threshold=number?' That is '+(value===+number[1]?'equal to':value>+number[1]?'above':'below')+' '+Number(number[1])+'.':'';
         const first=labels[speaker]+(mine.live?' voted ':' is projected to vote ')+(mine.actual?'yes':'no')+'. ';
-        const answer=d.selected[0]+' projects '+value+' '+label+'.'+threshold+' '+
-            (alt?alt.selected[0]+' would give '+measure(alt)+' with the same safeguard.':'No other plan fits the remaining budget.')+
+        const answer=d.selected[0]+' projects '+format(value,label)+'.'+threshold(value,label)+' '+
+            (alt?'Forecast with the same safeguard · '+alt.selected[0]+' would give '+format(measure(alt),label)+'.':'No other plan fits the remaining budget.')+
             ' The current tally is '+count.yes+' of 6.';
         return {topic,target,response:first+answer};
     }

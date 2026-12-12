@@ -57,7 +57,8 @@
     const clock=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
     const scenes=()=>window.AmrPose?.scenes||[];
     const get=kind=>scenes().find(s=>s.kind===kind);
-    const fasting=()=>get('occasion')?.pose==='holiday-ramadan' && !get('invitation');
+    const fasting=()=>window.AmrScenes?.fasting?.() ?? (get('occasion')?.pose==='holiday-ramadan' && !get('invitation'));
+    const permitted=pose=>window.AmrScenes?.allowed?.(pose)!==false;
     const photo='assets/amr-office.webp?v=exec-5';
     let dialog,room,actor,pane,stamp,readout,invoker,interval,rest,dwell,current,playing;
     const rooms=[['','Study','book'],['lab','Lab','flask'],['meeting','Board','landmark'],['vault','Vault','vault']];
@@ -149,10 +150,14 @@
         room.style.setProperty('--office-hour',(h%12*30+m/2)+'deg');
         room.style.setProperty('--office-minute',m*6+'deg');
         room.dataset.sky=get('weather')?.pose.slice(8)||'';
-        room.dataset.period=get('time')?.pose.slice(5)||(h>=19 || h<6?'night':'day');
+        room.dataset.period=get('time')?.period||get('time')?.pose.slice(5)||(h>=19 || h<6?'night':'day');
     }
     function act(id,detail,duration=3260) {
         if (!dialog?.open || !window.AmrArt?.has(id)) return;
+        if (!permitted(id)) {
+            id='stretch';
+            detail='A quiet stretch with Amr.';
+        }
         if(id==='open-vault' && !canOpen()) return;
         clearTimeout(rest);clearTimeout(dwell);
         playing=true;
@@ -319,7 +324,9 @@
         memory.tabIndex=-1;pane.prepend(memory);memory.focus({preventScroll:true});
         pane.scrollTop=0;
     }
+    let refreshPrivate;
     function pick(id,focus=false) {
+        refreshPrivate=null;
         changeRoom(id);
         current=id;
         clearTimeout(dwell);
@@ -453,8 +460,12 @@
             play('Simplify the process','shred-process','scissors');
             act('retrieve-folder','Which result should we pull up?');
         } else if (id==='laptop') {
-            const reports=(window.AmrResultMemory?.all()||[]).sort((a,b)=>b.savedAt-a.savedAt);
-            note(reports.length?'Latest result · '+reports[0].snapshot.caption:'Your saved tool results will appear here.');
+            const latest=note('');
+            refreshPrivate=()=>{
+                const reports=(window.AmrResultMemory?.all()||[]).sort((a,b)=>b.savedAt-a.savedAt);
+                latest.textContent=reports.length?'Latest result · '+reports[0].snapshot.caption:'Your saved tool results will appear here.';
+            };
+            refreshPrivate();
             action('Review results',b=>window.AmrCoach.open(b,'results'),'chart-line');
             action('Continue on another device',b=>window.AmrBridge.open(b,'draft'),'mobile-screen');
             action('Transfer saved work',b=>window.AmrBridge.open(b,'continuity'),'arrow-right-arrow-left');
@@ -480,13 +491,17 @@
             const report=make('section',pane,'office-brief');
             report.hidden=true;
             const days=group();
-            function brief(yesterday){
+            function brief(yesterday,refresh=false){
+                // Rebuild from the active journal rather than keeping a private
+                // copy in the DOM after a deletion, even in background tabs.
+                report.replaceChildren();report.hidden=true;
                 const data=window.AmrAwareness?.dailyBrief(yesterday);
                 if(!data)return;
                 const {date,decisions,reviews,due,positive,cautions,achievements,results}=data;
                 const pose=yesterday?'review-yesterday':'review-day';
-                act(pose,window.AmrAwareness.review(pose)||'No activity recorded for this day.');
-                report.replaceChildren();report.hidden=false;
+                if(!refresh) act(pose,window.AmrAwareness.review(pose)||'No activity recorded for this day.');
+                refreshPrivate=()=>brief(yesterday,true);
+                report.hidden=false;
                 const heading=make('h4',report,'',(yesterday?'Yesterday':'Today')+' · '+date+' · Cairo');
                 heading.tabIndex=-1;
                 const line=msg=>make('p',report,'office-note',msg);
@@ -507,8 +522,10 @@
                 if(!results.length&&!decisions.length&&!reviews.length&&!achievements.length)line('No activity recorded for this day.');
                 button(report,'Open saved results',b=>window.AmrCoach.open(b,'results'));
                 if(due.length)button(report,'Follow up on a decision',b=>window.AmrGuide.open(b,'decisions'));
-                heading.focus({preventScroll:true});
-                report.scrollIntoView({block:'nearest'});
+                if(!refresh){
+                    heading.focus({preventScroll:true});
+                    report.scrollIntoView({block:'nearest'});
+                }
             }
             button(days,'Review today',()=>brief(false));
             button(days,'Yesterday',()=>brief(true));
@@ -537,13 +554,14 @@
             const sky=get('weather'), time=get('time'), occasion=get('occasion');
             note(id==='clock'?stamp.textContent:sky?.caption||'Cairo weather is unavailable. The clock still follows Cairo time.');
             const list=[id==='sky' && sky, occasion, get('invitation'),time].filter(Boolean)
-                .filter(s=>!(fasting()&&/^time-(morning|midday|afternoon)$/.test(s.pose)));
+                .filter(s=>permitted(s.pose));
+            const playScene=scene=>act(window.AmrArt.has('encore-'+scene.pose)?'encore-'+scene.pose:scene.pose,scene.caption);
             for (const scene of list)
-                action(scene.action,()=>act('encore-'+scene.pose,scene.caption),'circle-play');
+                action(scene.action,()=>playScene(scene),'circle-play');
             if(occasion?.pose==='holiday-ramadan') play(fasting()?'Check the time':'Share dates',fasting()?'iftar-clock':'offer-dates','moon');
             if(occasion?.pose==='holiday-eidFitr') play('Open an eidiya','gift-envelope','gift');
             const lead=list[0];
-            if(lead) act('encore-'+lead.pose,lead.caption);
+            if(lead) playScene(lead);
             action('Surprise me',()=>act(window.AmrAwareness.surprise([])),'wand-magic-sparkles');
         } else if (id==='shelf') {
             title.textContent='Trophy shelf';
@@ -552,7 +570,7 @@
             const unlocked=canOpen();
             action(unlocked?'Open the secret vault':'Visit the library',()=>pick(unlocked?'vault':'books',true),unlocked?'key':'book');
             action('Take a souvenir selfie',souvenir,'camera');
-            const lucky=Object.keys(finds).filter(n=>!known.has(n)&&!hints[n]&&!(fasting()&&['tea','cool-lemonade'].includes(n)));
+            const lucky=Object.keys(finds).filter(n=>!known.has(n)&&!hints[n]&&permitted(n));
             if (lucky.length) action('Find a new moment',()=>{
                 act(lucky[Math.floor(Math.random()*lucky.length)]);
                 pick('shelf');pane.querySelector('.office-action:nth-of-type(3)')?.focus({preventScroll:true});
@@ -628,10 +646,12 @@
         readout.setAttribute('role','status');
         pane=make('section',body,'office-pane');pane.id='office-pane';
         dialog.addEventListener('close',()=>{
+            if(dialog.open)return;
             clearTimeout(dwell);clearTimeout(rest);clearInterval(interval);
             window.AmrArt.cancel(actor);playing=false;
             const picture=pane.querySelector('.office-picture');
             if(picture)window.AmrArt.cancel(picture);
+            if(current==='desk'||current==='laptop')clearPrivate();
             if(document.activeElement===document.body && invoker?.isConnected) invoker.focus({preventScroll:true});
         });
         dialog.addEventListener('keydown',e=>{if(e.key==='Escape')e.stopPropagation();});
@@ -647,6 +667,28 @@
             if(current==='sky'||current==='clock') pick(current);
         });
     }
+    function clearPrivate(){
+        refreshPrivate=null;
+        pane.replaceChildren();
+        readout.textContent='';
+    }
+    function updatePrivate(){
+        if(dialog?.open && refreshPrivate) {
+            readout.textContent='';
+            refreshPrivate();
+        }
+    }
+    window.addEventListener('amr-sync-scope-change',()=>{
+        if(!dialog || (current!=='desk' && current!=='laptop'))return;
+        clearPrivate();
+        if(dialog.open)dialog.close();
+    });
+    for(const event of ['amr-guide-change','amr-stored-results-change','amr-result-memory-change'])
+        window.addEventListener(event,updatePrivate);
+    window.addEventListener('storage',event=>{
+        if(event.key===null||event.key?.startsWith('amr-decisions-v1/'))updatePrivate();
+    });
+    window.addEventListener('pageshow',updatePrivate);
     function open(trigger,destination='') {
         if (!dialog) build();
         if (dialog.open) return;

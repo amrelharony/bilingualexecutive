@@ -392,7 +392,7 @@
             activity.phase || (result ? 'result' : 'start');
         const level = activity.staging?.level ?? .5;
         const approval = activity.tone === 'positive' && !['same','worse','preview'].includes(phase);
-        const concern = phase === 'worse' || (activity.tone === 'caution' && !['same','preview'].includes(phase));
+        const concern = phase === 'worse' || (activity.tone === 'caution' && phase!=='preview');
         const order = [], timing = [], beats = [];
         function put(frame, duration, beat = null) {
             order.push(frame);
@@ -405,7 +405,7 @@
             }
         }
         if (mode === 'quiet') {
-            put(result ? 3 : 2,1);
+            put(result && !concern ? 3 : 2,1);
         } else if (mode === 'professional') {
             if (result) put(2,1.5,cue(icon,'appear','center',level));
             put(result ? approval ? 4 : concern ? 2 : 3 : 2,2);
@@ -439,19 +439,22 @@
             // A small silent double-check, never a second celebration.
             put(1,1.45,cue('card','appear','left'));
             put(2,1.55,cue('card','appear','right'));
-            put(3,1.8);
+            put(activity.tone==='caution'?2:3,1.8);
         } else {
             if (phase === 'preview') put(1,1.45,cue('book','appear','center'));
             if (['improved','worse','changed'].includes(phase)) {
-                put(1,1.25,cue('folder','appear','left',activity.staging?.beforeLevel));
-                put(2,1.3,cue('folder','appear','right',level));
+                // An improving result can still be a warning. Keep the two
+                // readings, without the success-folder or rising-chart cue.
+                const marker=concern && phase==='improved'?'card':'folder';
+                put(1,1.25,cue(marker,'appear','left',activity.staging?.beforeLevel));
+                put(2,1.3,cue(marker,'appear','right',level));
             }
             if (activity.staging?.scene?.length) {
                 for (const step of activity.staging.scene) put(step.pose,step.duration,step.beat);
             } else useProp();
             for (const beat of activity.staging?.consequences || []) put(2,1.65,beat);
 
-            if (phase === 'improved') put(3,1.9,cue('chart','grow','right',level));
+            if (phase === 'improved' && !concern) put(3,1.9,cue('chart','grow','right',level));
             if (concern) {
                 // Pause on the evidence, then return to helping. A wrong
                 // quiz answer should not earn the stern inspection face.

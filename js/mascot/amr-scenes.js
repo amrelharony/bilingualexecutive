@@ -88,7 +88,29 @@
         return null;
     }
 
+    const seasonal=()=>window.safeStorage?.get('amr-seasonal')!=='false';
+    const seasonalToggle=window.document?.getElementById('amr-seasonal');
+    if (seasonalToggle) {
+        seasonalToggle.checked=seasonal();
+        seasonalToggle.addEventListener('change',()=>{
+            const enabled=seasonalToggle.checked;
+            window.safeStorage?.set('amr-seasonal',String(enabled));
+            window.dispatchEvent(new CustomEvent('amr-seasonal-change',{detail:{enabled}}));
+        });
+    }
+    function fasting(scenes=window.AmrPose?.scenes || []) {
+        if (!seasonal()) return false;
+        const clockScene=scenes.find(s=>s.kind==='time');
+        return clockScene?.fasting ?? (scenes.some(s=>s.pose==='holiday-ramadan') &&
+            !scenes.some(s=>s.pose==='holiday-ramadanDates'));
+    }
+    function allowed(pose,scenes=window.AmrPose?.scenes || []) {
+        if (!seasonal() && /holiday-|^(iftar-clock|offer-dates|gift-envelope)$/.test(pose)) return false;
+        if (!fasting(scenes)) return true;
+        return !/(?:^|-)(?:time-(?:morning|midday|afternoon)|coffee|coffee-break|tea|lunch|lunch-break|take-bite|hydrate|cool-lemonade|offer-dates|warm-hands|holiday-ramadanDates)(?:$|-)/.test(pose);
+    }
     function choices(holiday, weather, now = new Date()) {
+        if (!seasonal()) holiday=null;
         const list = [];
         const sunset = todaysSunset(weather, now);
         const period = daypart(now, sunset);
@@ -101,13 +123,20 @@
             list.push({kind:'weather', pose:'weather-' + sky, caption:conditions[sky] + ' in Cairo' + temperature,
                 action:skyActions[sky]});
         }
-        list.push({kind:'time', pose:'time-' + period, caption:periods[period], action:timeActions[period]});
+        // A higher-priority holiday can replace Ramadan's banner without
+        // changing the daylight routine. Never infer a user's observance.
+        const afterSunset = sunset === null ? Number(clock.format(now)) >= 20 : now >= sunset;
+        const ramadan = seasonal() && (holiday==='ramadan' || window.HolidayEngine?.getHijriDate?.()?.month===9);
+        list.push({kind:'time', pose:'time-' + period, caption:periods[period], action:timeActions[period], fasting:ramadan && !afterSunset});
         if (Object.hasOwn(invitations, holiday)) {
-            const afterSunset = sunset === null ? Number(clock.format(now)) >= 20 : now >= sunset;
             if (holiday !== 'ramadan' || afterSunset) {
                 const [pose, action, caption] = invitations[holiday];
                 list.push({kind:'invitation', pose:'holiday-' + pose, caption, action});
             }
+        }
+        const clockScene=list.find(s=>s.kind==='time');
+        if (!allowed(clockScene.pose,list)) {
+            Object.assign(clockScene,{period,pose:'stretch',action:'Take a stretch',caption:'A quiet stretch with Amr.'});
         }
         return list;
     }
@@ -119,6 +148,6 @@
             ...Object.keys(periods).map(key => 'time-' + key),
             ...Object.values(invitations).map(([pose]) => 'holiday-' + pose)
         ]),
-        choices
+        choices,fasting,allowed,seasonal
     });
 })();

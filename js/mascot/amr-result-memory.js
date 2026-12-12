@@ -26,7 +26,8 @@
         const stored = window.safeStorage?.getJSON(key, null);
         const disk = validRecord(stored, key) ? stored : null;
         const local = unsaved.get(key);
-        return local && (!disk || local.savedAt >= disk.savedAt) ? local : disk;
+        const record=local && (!disk || local.savedAt >= disk.savedAt) ? local : disk;
+        return window.AmrComparisons?.safeRecord?.(record) || record;
     }
 
     function deviceKeys() {
@@ -76,6 +77,7 @@
     }
 
     function store(record, prior) {
+        record=window.AmrComparisons?.safeRecord?.(record) || record;
         const {tool, taskKey} = record.snapshot;
         const key = keyFor(tool, taskKey);
         record = withTrend(record, readKey(key), prior);
@@ -87,6 +89,8 @@
         return false;
     }
     function save(record) {
+        const safe=window.AmrComparisons?.safeRecord?.(record);
+        if (safe && safe!==record) record.snapshot=safe.snapshot;
         const queued = window.AmrMemorySync?.enqueue(record);
         return store(record) || queued === true;
     }

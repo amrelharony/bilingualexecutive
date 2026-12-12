@@ -134,17 +134,28 @@
             if(!s||row.preview||row.persisted===false||!catalog.includes(s.tool)||
                 !M.evidence[chapter]||seen.has(s.tool)) return [];
             seen.add(s.tool);
-            return [{tool:s.tool,savedAt:row.savedAt,run:row.runId,chapter,caution:s.tone==='caution',
+            return [{tool:s.tool,savedAt:row.savedAt,run:row.runId,chapter,tone:s.tone,caution:s.tone==='caution',
                 metric:s.metric||null,
                 label:labels.get(s.tool)||s.tool}];
         });
     }
     function clearStudy() {
-        if (!study) return;
+        if (!study) {
+            // The picker can disclose which tools had a saved result even
+            // before a study has been selected.
+            if(dialog?.open && view==='lab')show('lab',true);
+            return;
+        }
         study=null;resetBallot();
         if(dialog?.open) {show('lab');announce('Saved results changed. Choose the study again to include it.');}
     }
     for(const event of ['amr-stored-results-change','amr-sync-scope-change']) window.addEventListener(event,clearStudy);
+    window.addEventListener('amr-result-memory-change',()=>{
+        if(!dialog?.open)return;
+        const current=receipts();
+        if(M.studyList(study).some(item=>!current.some(r=>item.tool===r.tool&&item.savedAt===r.savedAt&&item.run===r.run)))clearStudy();
+        else if(view==='lab')show('lab',true);
+    });
     const make=(tag,root,cls,text)=>{
         const el=document.createElement(tag);
         if(cls) el.className=cls;
@@ -379,7 +390,7 @@
         const chosen=M.studyList(study);
         if(eligible.length) {
             small(results,chosen.length+' of '+eligible.length+' tools included. Each uses its latest saved task. Results stay private.');
-            small(results,'These are fictional bank rules. Credits represent simulated capacity, not a forecast. Adjust study influence to test their impact.');
+            small(results,'These are fictional bank rules. Credits represent simulated capacity. Warnings can only add pressure or leave the forecast unchanged. To test a remedy, choose a plan or safeguard and compare its effect separately.');
             const blend=items=>{study=items.length?items:null;resetBallot();show(view,true);};
             if(eligible.length>chosen.length) {
                 const options=eligible.flatMap((r,i)=>chosen.some(item=>item.tool===r.tool)?[]:
@@ -446,9 +457,10 @@
     function challenge(role,question,guest=false) {
         if(!boardOpen()||guest&&!occupied.has(role)||!M.validChallenge(question))return false;
         const text=question.trim(),i=M.roles.indexOf(role);
-        const response=M.discuss(state,study,votes,role,text,thread.at(-1)?.topic);
-        if(!response)return false;
         const author=guest?M.labels[i]:'Presenter to '+M.labels[i];
+        const previous=thread.slice().reverse().find(line=>line.author===author)?.topic;
+        const response=M.discuss(state,study,votes,role,text,previous);
+        if(!response)return false;
         thread=[...thread.slice(-4),{author,text,...response}];
         for(const list of content.querySelectorAll('.mb-thread'))renderThread(list);
         notifyBoard();

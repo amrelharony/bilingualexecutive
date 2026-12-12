@@ -13,6 +13,32 @@ function scenes() {
 }
 const conditions = (data) => scenes().choices(null, { ready:true, ...data }).map(s => s.pose);
 
+test('the same daylight rule survives another holiday, lost weather and opt-out',()=>{
+    let enabled=true;
+    const window={HolidayEngine:{getHijriDate:()=>({month:9})},safeStorage:{get:()=>String(enabled)}};
+    run('js/mascot/amr-scenes.js',{window});
+    const {allowed,choices,fasting}=window.AmrScenes;
+    const sunsetAt=Date.parse('2026-03-03T15:55:00Z');
+    for(const id of ['ramadan','mothersDay']){
+        const when=t=>choices(id,{sunsetAt},new Date(t));
+        const morning=when('2026-03-03T07:00:00Z');
+        assert.equal(morning.find(s=>s.kind==='time').pose,'stretch');
+        for(const item of ['coffee-break','encore-time-morning','tea','cool-lemonade','lunch-break','hydrate']){
+            assert.equal(allowed(item,when(sunsetAt-1)),false,item);
+            assert.equal(allowed(item,when(sunsetAt)),true,item);
+            assert.equal(allowed(item,when(sunsetAt+1)),true,item);
+        }
+        assert.ok(fasting(choices(id,null,new Date('2026-03-03T17:59:00Z'))));
+        assert.ok(!fasting(choices(id,null,new Date('2026-03-03T18:00:00Z'))));
+    }
+    enabled=false;
+    const morning=choices('ramadan',null,new Date('2026-03-03T07:00:00Z'));
+    assert.equal(morning.length,1);
+    assert.equal(morning[0].pose,'time-morning');
+    assert.equal(allowed('coffee-break',morning),true);
+    assert.equal(allowed('encore-holiday-ramadan',morning),false);
+});
+
 test('scene catalog covers the calendar engine and every registered scene ships as a four-frame atlas', () => {
     const catalog = scenes();
     const assets = join(root, 'assets/companion/scenes');
@@ -89,7 +115,7 @@ test('Open-Meteo conditions use real measurements and prioritize precipitation o
     assert.equal(conditions({code:0,isDay:0})[0],'weather-clearNight');
     assert.equal(conditions({tempC:null,code:null}).length,1);
     assert.equal(conditions({code:95,observedAt:Date.now()-7200001}).length,1);
-    const row = scenes().choices('ramadan',{ready:true, code:61,tempC:13});
+    const row = scenes().choices('ramadan',{ready:true, code:61,tempC:13},new Date('2026-03-03T17:00:00Z'));
     assert.equal(row[0].pose,'holiday-ramadan');
     assert.match(row[1].caption,/Rain in Cairo · 13°C/);
     assert.match(row[2].pose,/^time-/);

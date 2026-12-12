@@ -46,7 +46,7 @@ test('Small and large multistroke drawings use the same shape rules',()=>{
 function scene(activity,metric,mode='balanced',history=[]) {
     const timers=[],events={},offers=[];
     const receipt={savedAt:3,taskKey:'abc',...activity};
-    const win={AmrStudio:studio,AmrCharacter:{moods:['relaxed','focused','impressed','proud','curious','confident']},
+    const win={AmrStudio:studio,AmrCharacter:{moods:['relaxed','focused','impressed','proud','curious','confident','concerned']},
         addEventListener:(kind,fn)=>events[kind]=fn,AmrPose:{current:{pose:'tool-'+activity.tool},scenes:[{kind:'time',pose:'time-morning'}]},
         AmrLife:{mode,offer:id=>offers.push(id)},AmrStage:{eligible:()=>true},
         AmrResultMemory:{get:()=>({snapshot:{metric:{value:metric}},savedAt:3}),all:()=>history}};
@@ -57,6 +57,15 @@ function scene(activity,metric,mode='balanced',history=[]) {
     timers.forEach(fn=>fn());
     return {offers,awareness:win.AmrAwareness,win,events};
 }
+test('current warning or deterioration beats progress and playful callbacks even after the result settles',()=>{
+    for (const tone of ['positive','neutral','caution']) for(const phase of ['first','improved','worse','same','changed']){
+        if (tone!=='caution' && phase!=='worse') continue;
+        const {offers,awareness}=scene({tool:'board',tone,phase},100,'playful');
+        assert.equal(awareness.mood,'concerned',phase);
+        assert.deepEqual(offers,[],phase);
+        assert.ok(!scene({tool:'legacy',tone,phase},5,'playful').offers.includes('lighten-load'));
+    }
+});
 test('Playful callbacks unlock in stages, alternate and stay out of serious modes',()=>{
     const {awareness:a,win}=scene({tool:'roi'},5,'playful');
     assert.equal(a.familiarity(),0);

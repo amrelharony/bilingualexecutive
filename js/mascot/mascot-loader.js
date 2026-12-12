@@ -5,7 +5,7 @@
   window.__mascotLoaderStarted = true;
 
   let pending;
-  const enhancements = ['sono-engine.js?v=quiet-1', 'companion-sprites.js?v=life-1'];
+  const enhancements = ['sono-engine.js?v=quiet-1', 'companion-sprites.js?v=sense-1'];
   const scripts = new Map();
   function loadScript(file) {
     if (scripts.has(file)) return scripts.get(file);
@@ -20,24 +20,30 @@
     return ready;
   }
   function loadMascot() {
+    for (const file of enhancements) loadScript(file).catch(error => console.warn('[Amr]', error));
     if (!pending) {
-      for (const file of enhancements) loadScript(file).catch(error => console.warn('[Amr]', error));
-      pending = loadScript('book-chat.js?v=ten-1')
-        .then(() => loadScript('mascot-assistant.js?v=finish-1'))
+      pending = (window.AmrDialogue ? Promise.resolve() : loadScript('amr-dialogue.js?v=sense-1'))
+        .then(() => loadScript('book-chat.js?v=sense-1'))
+        .then(() => loadScript('mascot-assistant.js?v=sense-1'))
         .catch(error => { pending = null; throw error; });
     }
     return pending;
   }
 
+  let opening=false;
   window.openAmr = async (trigger, mode) => {
+    if (opening) return;
+    opening=true;
     try {
       trigger?.setAttribute('aria-busy', 'true');
       await loadMascot();
       window.bookMascot.open(trigger, mode);
+      window.dispatchEvent(new Event('amr-chat-loaded'));
     } catch (error) {
       console.warn('[Amr]', error);
-      trigger?.dispatchEvent(new Event('amr-chat-unavailable'));
+      window.dispatchEvent(new CustomEvent('amr-chat-unavailable',{detail:{trigger,mode}}));
     } finally {
+      opening=false;
       trigger?.removeAttribute('aria-busy');
     }
   };

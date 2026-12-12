@@ -55,12 +55,56 @@ function browser(rpc, items = new Map(), skew = 0, session = new Map()) {
         'js/mascot/amr-coach.js','js/mascot/amr-guide.js'])
         runInNewContext(readFileSync(join(__dirname,'..',file),'utf8'),env,{filename:file});
     return {items, navigator, api:win.AmrMemorySync, store:win.AmrResultMemory,guide:win.AmrGuide,
+        tasks(){
+            win.crypto=webcrypto;
+            env.CustomEvent=CustomEvent;
+            for (const file of ['amr-comparisons','amr-tasks'])
+                runInNewContext(readFileSync(join(__dirname,'..','js/mascot/'+file+'.js'),'utf8'),env);
+            return win.AmrTasks;
+        },
         run(taskKey, score, savedAt, tool='example') {
             const caption=score+' points';
             win.AmrResultMemory.save({snapshot:{tool,taskKey,caption,tone:'neutral',kind:'result',
                 fingerprint:String(score),metric:null,measures:[],nextStep:'Review.'}, savedAt,comparison:null,repeated:false});
         },result:(task='alpha')=>win.AmrResultMemory.get('example',task)};
 }
+
+test('a private task resumes on a paired device without its nickname or private action text in any transfer',async()=>{
+    const service=server(),requests=[];
+    const rpc=async(url,options)=>{requests.push(options.body);return service(url,options);};
+    const desk=browser(rpc),phone=browser(rpc);
+    const a=desk.tasks(),b=phone.tasks();
+    const tool='dataswamp';
+    const existing=a.key(tool);
+    desk.run(existing,45,100,tool);
+    const {code}=await desk.api.create();
+    const first=await a.identifier(tool,'Private Initiative East'),second=await a.identifier(tool,'Private Initiative West');
+    assert.notEqual(first,second);
+    assert.notEqual(first,existing);
+    assert.notEqual(first,await a.identifier('lineage','Private Initiative East'));
+    desk.run(first,1,1000,tool);
+    desk.run(second,3,2000,tool);
+    desk.store.save({snapshot:{tool:'shields',taskKey:'old',caption:'25.06%',tone:'neutral',kind:'result',
+        fingerprint:'old',metric:null,measures:[],nextStep:'private cap 4321 with $87K'},savedAt:2500});
+    await desk.api.refresh();
+    await phone.api.join(code);
+    assert.equal(await b.identifier(tool,'  private    initiative EAST '),first);
+    assert.equal(b.key(tool),existing);
+    assert.ok(b.select(tool,first));
+    assert.equal(a.label(tool,first),b.label(tool,b.key(tool)));
+    assert.equal(phone.store.get(tool,b.key(tool)).snapshot.caption,'1 points');
+    phone.run(b.key(tool),2,3000,tool);
+    await phone.api.refresh();await desk.api.refresh();
+    assert.equal(desk.store.get(tool,first).previousAt,1000);
+    assert.equal(desk.store.get(tool,second).snapshot.caption,'3 points');
+    assert.equal(desk.store.get(tool,existing).snapshot.caption,'45 points');
+    assert.doesNotMatch(JSON.stringify([requests,[...phone.items],[...desk.items]]),/private initiative|private cap 4321|\$87K/i);
+    assert.ok(await desk.api.forget(desk.store.get(tool,first)));
+    await phone.api.refresh();
+    assert.equal(b.key(tool),existing);
+    assert.equal(phone.store.get(tool,first),null);
+    assert.equal(phone.store.get(tool,second).snapshot.caption,'3 points');
+});
 
 test('forget one linked task checks the latest version and prevents stale uploads without losing other work',async()=>{
     const rpc=server(),phone=browser(rpc),desk=browser(rpc);

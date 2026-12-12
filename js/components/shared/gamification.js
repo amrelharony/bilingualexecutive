@@ -30,12 +30,13 @@ document.addEventListener('alpine:init', () => {
         { id: 'diagnostician',    name: 'Diagnostician',     desc: 'Use 10 RADAR tools',                       icon: 'fa-stethoscope', xp: 150, trigger: 'tool-open',    check: s => s.radarTools >= 10 },
         { id: 'session_champ',    name: 'Session Champion',  desc: 'Earn 500 XP in one session',               icon: 'fa-bolt',       xp: 100, trigger: 'xp-award',      check: s => s.sessionXp >= 500 },
         { id: 'deep_focus',       name: 'Deep Focus',        desc: 'Spend 10+ min in a single tool',          icon: 'fa-bullseye',   xp: 75,  trigger: 'deep-work',     check: s => s.deepWorkTriggered },
-        { id: 'tool_master',      name: 'Tool Master',       desc: 'Use a single tool 10+ times',              icon: 'fa-award',      xp: 100, trigger: 'tool-open',     check: s => s.maxToolUses >= 10 },
+        { id: 'tool_master',      name: 'Regular Practice',  desc: 'Use a single tool 10+ times',              icon: 'fa-repeat',     xp: 100, trigger: 'tool-open',     check: s => s.maxToolUses >= 10 },
         { id: 'completionist',    name: 'Completionist',     desc: 'Try 30+ unique tools',                     icon: 'fa-check-double', xp: 300, trigger: 'tool-open',   check: s => s.uniqueTools >= 30 },
         { id: 'comeback',         name: 'Comeback Kid',      desc: 'Return after 7+ days away',                icon: 'fa-arrow-rotate-left', xp: 75, trigger: 'comeback', check: s => s.comebackTriggered },
     ];
 
     const todayStr = () => new Date().toISOString().split('T')[0];
+    const practiceName = id => Object.hasOwn(window.TAB_LABELS || {}, id) ? window.TAB_LABELS[id] : 'this tool';
 
     Alpine.store('gamification', {
         xp: 0,
@@ -107,7 +108,7 @@ document.addEventListener('alpine:init', () => {
                 if (typeof old.pdfsViewed === 'number') this.pdfsViewed = old.pdfsViewed;
                 if (typeof old.flashcardsCompleted === 'number') this.flashcardsCompleted = old.flashcardsCompleted;
                 const addTool = (id, group) => {
-                    if (!this.tools[id]) this.tools[id] = { uses: 1, group: group, firstUse: Date.now(), lastUse: Date.now(), mastered: false };
+                    if (!this.tools[id]) this.tools[id] = { uses: 1, group: group, firstUse: Date.now(), lastUse: Date.now() };
                 };
                 (old.radarToolsUsed || []).forEach(id => addTool(id, 'radar'));
                 (old.forgeToolsUsed || []).forEach(id => addTool(id, 'forge'));
@@ -202,16 +203,19 @@ document.addEventListener('alpine:init', () => {
 
             let firstTime = false;
             if (ctx.toolId) {
-                const t = this.tools[ctx.toolId] || { uses: 0, group: ctx.group, firstUse: Date.now(), lastUse: Date.now(), mastered: false };
+                const t = this.tools[ctx.toolId] || { uses: 0, group: ctx.group, firstUse: Date.now(), lastUse: Date.now() };
                 firstTime = t.uses === 0;
                 t.uses++;
                 t.lastUse = Date.now();
                 if (ctx.group) t.group = ctx.group;
 
-                // Mastery milestone
-                if (t.uses === 10 && !t.mastered) {
-                    t.mastered = true;
-                    this._notify({ title: 'Tool Mastered', message: ctx.toolId, icon: 'fa-award', color: '#fbbf24', big: true });
+                // Opening or retrying a tool shows practice, not proficiency.
+                const label = practiceName(ctx.toolId);
+                if (t.uses === 10 && !t.practiceMilestone) {
+                    t.practiceMilestone = true;
+                    if (this.achievements.includes('tool_master')) {
+                        this._notify({ title: 'Practice recorded', message: '10 uses of ' + label, icon: 'fa-repeat', color: '#22d3ee', subtle: true });
+                    }
                 }
                 this.tools[ctx.toolId] = t;
 
@@ -234,7 +238,7 @@ document.addEventListener('alpine:init', () => {
 
                 // First-time subtle toast
                 if (firstTime && !this.quietMode) {
-                    this._notify({ title: 'First time here', message: '+' + amount + ' XP · ' + ctx.toolId, icon: 'fa-compass', color: '#4ade80', subtle: true });
+                    this._notify({ title: 'First time here', message: '+' + amount + ' XP · ' + label, icon: 'fa-compass', color: '#4ade80', subtle: true });
                 }
 
                 // Track active tool for deep-work detection
@@ -264,24 +268,26 @@ document.addEventListener('alpine:init', () => {
             }
 
             // Check achievements matching this action
-            this._checkAchievements(actionType);
+            this._checkAchievements(actionType,ctx.toolId);
 
             this.dirty = true;
             this._save();
         },
 
-        _checkAchievements(trigger) {
+        _checkAchievements(trigger,toolId) {
             const stats = this._buildStats();
             for (let i = 0; i < ACHIEVEMENTS.length; i++) {
                 const a = ACHIEVEMENTS[i];
                 if (this.achievements.indexOf(a.id) !== -1) continue;
-                if (a.trigger && a.trigger !== trigger && trigger !== 'force') continue;
+                const practice=a.id==='tool_master' && this.tools[toolId]?.uses>=10;
+                if (!practice && a.trigger && a.trigger !== trigger && trigger !== 'force') continue;
                 try {
                     if (a.check(stats)) {
                         this.achievements.push(a.id);
                         this.xp += a.xp;
                         this.totalXpEarned += a.xp;
-                        this._notify({ title: a.name, message: a.desc + ' · +' + a.xp + ' XP', icon: a.icon, color: '#fbbf24', big: true });
+                        const description=practice ? '10 uses of '+practiceName(toolId) : a.desc;
+                        this._notify({ title: a.name, message: description + ' · +' + a.xp + ' XP', icon: a.icon, color: '#fbbf24', big: !practice, subtle:practice });
                     }
                 } catch (_) {}
             }

@@ -69,11 +69,20 @@ test('coaching connects related warnings without assuming spend, scope or causal
     save('roi','Year one −20%');
     save('capex','CapEx share 62%','neutral');
     const answer = coach.answer('coach','What patterns do you see?');
-    for (const text of ['Friction 18','Culture score 11/25','Year one −20%','CapEx share 62%',
-        'cannot establish a cause','cannot show overspending']) assert.ok(answer.includes(text),answer);
-    assert.doesNotMatch(answer,/digest-|same task/);
+    assert.match(answer,/same initiative/);
+    assert.doesNotMatch(answer,/digest-|same task|Related warnings|Mixed signals|cannot show overspending/);
+    const confirm=()=>{
+        const pending=coach.guidance({tool:'expgap'}).link;
+        assert.ok(pending.pending && !pending.text && !pending.test);
+        return coach.confirmComparison(pending.evidence);
+    };
+    const first=confirm();
+    assert.match(first.caveat,/cannot establish a cause.*cannot show overspending/);
+    assert.deepEqual(Array.from(first.evidence,r=>r.snapshot.caption),
+        ['Friction 18','Culture score 11/25','Year one −20%','CapEx share 62%']);
     save('expgap','Healthy gap','positive');
-    assert.match(coach.answer('coach','Any contradictions?'),/Mixed signals/);
+    assert.doesNotMatch(coach.answer('coach','Any contradictions?'),/Mixed signals/);
+    assert.match(confirm().text,/Mixed signals/);
 });
 
 test('no pattern or personal baseline from unrelated tools, drafts, other tasks or a sample',() => {

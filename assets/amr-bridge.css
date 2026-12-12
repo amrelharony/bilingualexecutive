@@ -151,3 +151,19 @@ html[data-theme="light"] .amr-bridge { color-scheme:light; }
 #amr-bridge details.transfer-card {display:block}
 #amr-bridge details.transfer-card summary {cursor:pointer;min-height:44px;display:flex;align-items:center;text-decoration:underline;text-underline-offset:3px}
 #amr-bridge details.transfer-card p {overflow-wrap:anywhere}
+#amr-bridge .bridge-journal {
+    grid-column:1/-1; min-width:0; padding:.15rem .7rem;
+    border:1px solid var(--shell-line); border-radius:12px;
+    background:var(--shell-surface); overflow-wrap:anywhere;
+}
+#amr-bridge .bridge-journal summary {
+    padding:.7rem 0; min-height:44px; font-size:.9rem;
+    font-weight:650; color:var(--shell-accent); cursor:pointer;
+}
+#amr-bridge .bridge-entry {
+    display:grid; gap:.4rem; min-width:0; padding:.8rem 0;
+    border-top:1px solid var(--shell-line); font-size:.9rem;
+}
+#amr-bridge .bridge-entry p {white-space:pre-wrap}
+#amr-bridge .bridge-pages {display:grid;gap:.4rem; padding-bottom:.5rem}
+#amr-bridge .bridge-cancel-send {grid-row:auto;grid-column:1/-1}

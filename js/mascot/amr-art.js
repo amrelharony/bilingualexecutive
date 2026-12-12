@@ -393,6 +393,15 @@
             if (action) warm(action);
         }
     }
-    window.AmrArt = { paint, has: pose => clips.has(pose) || frames.has(pose), cancel, warm, warmTool,
+    // Return only the measurements of the illustration actually on screen.
+    // A new selection may still be waiting for its first image to load.
+    function joints(sprite) {
+        const state=selections.get(sprite);
+        const cell=frames.get(sprite.dataset.frame) || state?.clip?.cells[state.index];
+        const rig=window.AmrSkeleton?.bind(cell);
+        if (!rig) return;
+        return rig.p.map(([x,y])=>[state?.clip?.mirror?1-x/192:x/192,y/256]);
+    }
+    window.AmrArt = { paint, joints, has: pose => clips.has(pose) || frames.has(pose), cancel, warm, warmTool,
         replay: sprite => restart(selections.get(sprite)) };
 })();

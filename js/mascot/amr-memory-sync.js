@@ -169,6 +169,8 @@
         return result;
     }
     function forUpload(record) {
+        // Also protect queued receipts created by an older offline client.
+        record=window.AmrComparisons?.safeRecord?.(record) || record;
         // Local trend history belongs to the browser, including on first link.
         if ('trend' in record) {
             record = {...record};

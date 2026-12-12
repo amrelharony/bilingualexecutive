@@ -54,10 +54,12 @@ test('all catalog entries have a distinct coaching question and a named cross-ch
 test('guide flags mixed evidence only on relevant runs and never uses a preview as evidence',()=>{
     const api=coach([receipt('mysteryshop','caution'),receipt('roi','positive')]);
     const mixed=api.guidance({tool:'mysteryshop'}).link;
-    assert.ok(mixed.mixed && mixed.evidence.length===2 && mixed.caveat);
+    assert.ok(mixed.pending && mixed.evidence.length===2 && !mixed.caveat && !mixed.mixed);
+    const confirmed=api.confirmComparison(mixed.evidence);
+    assert.ok(confirmed.mixed && confirmed.caveat);
     assert.equal(api.guidance({tool:'mysteryshop',outcome:{tool:'mysteryshop',caption:'Demo',preview:true}}).link,null);
     assert.equal(api.guidance({tool:'talent'}).link,null);
-    assert.ok(api.guidance({tool:'talent'},'Do I have conflicting results?').link.mixed);
+    assert.ok(api.guidance({tool:'talent'},'Do I have conflicting results?').link.pending);
 });
 test('a review follows only a newer run of the same task or an explicit review date',()=>{
     const item={created:10,baseline:8,due:'2027-01-03',taskKey:'abc',tool:'roi'};
@@ -122,6 +124,23 @@ test('recent practice highlights improvement without retaining a reply',()=>{
     assert.match(insights.join(' '),/1 of 2 decisions due/);
     assert.match(insights.at(-1),/overdue/);
 });
+test('contrast, negation, units and contradictory alternatives in practice',()=>{
+    const mark=text=>guide.mark(1,text,0);
+    for(const text of [
+        'I would remove 2 unnecessary clicks rather than add clicks to the application.',
+        'Instead of adding clicks, I would remove two redundant screens from the application.',
+        'I would not add clicks. I would test one less step and compare customer completion rates.',
+        'I would compare abandonment logs and remove the worst form field.'
+    ]) assert.equal(mark(text).missing,-1,text);
+    for (const text of [
+        'Customer issue 123 remove.',
+        'Customer problem 4321. I would remove a screen.',
+        'My office has 5 people. I would remove the screen.',
+        'I would not remove 2 unnecessary clicks.',
+        'I would add 2 clicks rather than remove clicks from the application.',
+        'I would remove 2 clicks. We should increase friction by adding 5 clicks.'
+    ]) assert.notEqual(mark(text).missing,-1,text);
+});
 test('teaching distinguishes signed direction, percentage points and an explicit claim about the saved measurement',()=>{
     const metric={label:'First-year ROI',value:-12.5,unit:'%'};
     const concern=text=>guide.mark(7,text,1,metric).concern;
@@ -134,8 +153,18 @@ test('teaching distinguishes signed direction, percentage points and an explicit
     assert.equal(concern('My first-year ROI target is 12.5%. I would check costs.'),'');
 });
 test('numeric cross-checks can find a discrepancy even between neutral results',()=>{
-    const metric=(id,value,unit='%')=>{const r=receipt(id,'neutral');r.snapshot.metric={label:id,value,unit};return r;};
-    const check=(...entries)=>coach(entries).guidance({tool:entries[0].snapshot.tool}).link;
+    const metric=(id,value,unit='%')=>{
+        const r=receipt(id,'neutral');
+        if (['dpcanvas','charter'].includes(id)) r.snapshot.kind='document';
+        r.snapshot.metric={label:id,value,unit};return r;
+    };
+    const check=(...entries)=>{
+        const advisor=coach(entries);
+        const link=advisor.guidance({tool:entries[0].snapshot.tool}).link;
+        if (!link) return null;
+        assert.ok(link.pending && !link.mixed && !link.test);
+        return advisor.confirmComparison(link.evidence);
+    };
     const flow=metric('flow',40);
     assert.match(check(flow,metric('waterscrumfall',25)).test,/35 percentage points/);
     assert.equal(check(flow,metric('waterscrumfall',60)),null);
@@ -146,6 +175,8 @@ test('numeric cross-checks can find a discrepancy even between neutral results',
     for (const [a,b] of [
         [metric('aivelocity',2,'×'),metric('bioniceconomics',0,' h')],
         [metric('dpcanvas',100),metric('lineage',30,'/100')],
+        [metric('dpcanvas',95),metric('piicarry',77,'/100')],
+        [metric('charter',95),metric('bubblekit',45,'/100')],
         [metric('goldilocks',9,'/10'),metric('charter',35)],
         [metric('agilecompliance',100),metric('dodaudit',80)],
         [metric('psysafety',90,'/100'),metric('blameidx',75,'/100')],
@@ -154,6 +185,13 @@ test('numeric cross-checks can find a discrepancy even between neutral results',
         assert.ok(check(a,b)?.mixed,a.snapshot.tool);
         assert.equal(check(a,{...b,preview:true}),null);
     }
+    assert.equal(check(metric('lineage',95,'/100'),metric('dataswamp',5,'/5')),null);
+    assert.equal(check(metric('lineage',95,'/100'),metric('dataswamp',3,'/5')),null);
+    assert.match(check(metric('lineage',95,'/100'),metric('dataswamp',1,'/5')).question,/traceable source/);
+    assert.equal(check(metric('dpcanvas',90),metric('lineage',30,'/100')),null);
+    assert.equal(check(metric('dpcanvas',89),metric('piicarry',77,'/100')),null);
+    assert.equal(check(metric('charter',95),metric('bubblekit',55,'/100')),null);
+    assert.equal(check(metric('goldilocks',9,'/10'),metric('charter',50)),null);
     const source=metric('compdef',70,'/100'),obligation=metric('agilecompliance',100);
     assert.match(check(source,obligation).test,/≥ 70\/100/);
     assert.equal(check(metric('compdef',69,'/100'),obligation),null);

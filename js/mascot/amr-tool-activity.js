@@ -3,7 +3,7 @@
     'use strict';
     const shell = document.querySelector('.app-shell');
     if (!shell) return;
-    const excluded = 'nav,[role=tablist],.forge-field-guide,.forge-view-switch,.radar-page-picker,.radar-page-moves,.study-segments,[data-forge-display-unit],.run-review,.amr-scenario-open';
+    const excluded = 'nav,[role=tablist],.forge-field-guide,.forge-view-switch,.radar-page-picker,.radar-page-moves,.study-segments,[data-forge-display-unit],.run-review,.amr-scenario-open,.amr-task-switch';
     const fields = 'textarea,select,input:not([type=button],[type=submit],[type=reset],[type=hidden],[type=password],[type=file])';
     const choices = '[data-amr-choice],[data-sim-choice],[data-sim-option],[role=radio],button[aria-pressed],[role=button][aria-pressed]';
     const acceptsEmpty = new Set(['translator','glossary','library','board']);
@@ -61,6 +61,11 @@
                 stopPending();
                 previous = id;
                 setCurrent(null);
+                if (window.AmrTasks) Alpine.nextTick(()=>{
+                    if (route()!==id) return;
+                    const panel=id && shell.querySelector('[x-show="currentTab === \''+CSS.escape(id)+'\'"]');
+                    window.AmrTasks.attach(id,panel);
+                });
             }
         });
     }
@@ -318,6 +323,21 @@
     }
     document.addEventListener('visibilitychange', () => { if (document.hidden) flushOnExit(); });
     window.addEventListener('pagehide', flushOnExit);
+    window.addEventListener('amr-task-changing',event=>{
+        if (event.detail.tool!==route()) return;
+        // Settle a completed edit against its original task before switching.
+        flushOnExit();
+        const panel=shell.querySelector('[x-show="currentTab === \''+CSS.escape(route())+'\'"]');
+        if (panel) {
+            editedPanels.delete(panel);
+            const prior=panel.querySelector('.report-origin');
+            if (prior) {prior.textContent='';prior.hidden=true;}
+        }
+        clearFeedback();
+    });
+    window.addEventListener('amr-task-changed',event=>{
+        if(event.detail.tool===route())window.dispatchEvent(new Event('amr-result-memory-change'));
+    });
     window.addEventListener('amr-sync-scope-change', () => {
         stopPending();
         setCurrent(null);
@@ -341,7 +361,7 @@
         if (!key) return null;
         const memory = window.AmrResultMemory;
         const same = memory?.get(id, key);
-        const record = same || (!exactOnly && memory?.latest(id));
+        const record = same || (!exactOnly && !window.AmrComparisons?.supportsTasks?.(id) && memory?.latest(id));
         if (!record) return null;
         const {snapshot, savedAt, previousAt, comparison, repeated} = record;
         return {tool:id, tone:snapshot.tone, caption:snapshot.caption, taskKey:snapshot.taskKey,
@@ -373,6 +393,7 @@
         savedForCurrentTask() { return recall(true); },
         clearSavedResults() {
             const cleared = window.AmrResultMemory?.clear();
+            window.AmrTasks?.clear();
             stopPending();
             if (currentResult) setCurrent(null);
             else window.dispatchEvent(new Event('amr-result-memory-change'));

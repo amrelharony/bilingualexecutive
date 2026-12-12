@@ -15,6 +15,67 @@
     const validFraction = n => Number.isFinite(n) && n >= 0 && n <= 1;
     const saved = storage?.getJSON('amr-page-position');
     let userPosition = saved && validFraction(saved.x) && validFraction(saved.y) ? saved : null;
+    const automatic=document.getElementById('amr-auto-position');
+    const status=document.createElement('div');
+    status.id='amr-page-status';
+    status.className='amr-inline-status';
+    const message=document.createElement('span');
+    message.setAttribute('role','status');
+    message.setAttribute('aria-atomic','true');
+    const action=document.createElement('button'),dismiss=document.createElement('button');
+    action.type=dismiss.type='button';
+    dismiss.setAttribute('aria-label','Dismiss Amr notice');
+    dismiss.textContent='×';
+    status.append(message,action,dismiss);
+    status.hidden=true;
+    document.getElementById('app-content')?.before(status);
+    let dismissTimer,undoPosition,announcement;
+    function closeStatus(restore=false) {
+        clearTimeout(dismissTimer);
+        cancelAnimationFrame(announcement);
+        if (restore && status.contains(document.activeElement)) figure.focus({preventScroll:true});
+        status.hidden=true;
+        status.removeAttribute('data-notice');
+        action.onclick=null;
+        message.textContent='';
+        schedulePosition();
+    }
+    function notice(kind,text,label,run) {
+        clearTimeout(dismissTimer);
+        cancelAnimationFrame(announcement);
+        status.dataset.notice=kind;
+        action.textContent=label;
+        action.onclick=run;
+        status.hidden=false;
+        // Make an empty status live before announcing, including on retry.
+        message.textContent='';
+        announcement=requestAnimationFrame(()=>{message.textContent=text;schedulePosition();});
+    }
+    dismiss.onclick=()=>closeStatus(true);
+    function positionControls() {
+        if (automatic) automatic.hidden=!userPosition;
+    }
+    positionControls();
+    function restorePosition(prior) {
+        stopGlide(false);
+        userPosition=prior;
+        if (prior) storage?.setJSON('amr-page-position',prior);
+        else storage?.remove('amr-page-position');
+        if (status.dataset.notice==='pin') closeStatus(true);
+        if (document.activeElement===automatic) settingsToggle.focus({preventScroll:true});
+        positionControls();
+        schedulePosition();
+    }
+    automatic?.addEventListener('click',()=>restorePosition(null));
+    function pinNotice(previous) {
+        positionControls();
+        if (status.dataset.notice==='chat') return;
+        if (status.dataset.notice!=='pin') undoPosition=previous;
+        notice('pin','Amr stays where you put him.','Undo',()=>restorePosition(undoPosition));
+        dismissTimer=setTimeout(()=>{
+            if (!status.contains(document.activeElement)) closeStatus();
+        },6500);
+    }
     let enabled = storage?.get('amr-page-visible') !== 'false';
     let inWorkspace = false;
     let route = '';
@@ -104,7 +165,8 @@
         const toolbar = document.querySelector(shell.dataset.toolOpen === 'true' ? '.tool-return-bar' : '.companion-bar')?.getBoundingClientRect();
         // Main navigation moves from the bottom of a phone to the top of a desktop.
         const navAtTop = nav?.height && nav.top < (top + bottom) / 2;
-        const ceiling = Math.max(top, toolbar?.height ? toolbar.bottom + 5 : top, navAtTop ? nav.bottom + 5 : top);
+        const ceiling = Math.max(top, toolbar?.height ? toolbar.bottom + 5 : top, navAtTop ? nav.bottom + 5 : top,
+            status.hidden ? top : status.getBoundingClientRect().bottom+4);
         const floor = Math.min(bottom, nav?.height && !navAtTop ? nav.top - 5 : bottom);
         const yMin = Math.max(top, Math.min(ceiling, floor - figure.offsetHeight));
         return {
@@ -300,6 +362,7 @@
     settingsToggle.addEventListener('click', () => visibility(!enabled));
     function savePosition(x, y) {
         const b = frameBounds();
+        const prior=userPosition;
         x = clamp(x,b.xMin,b.xMax);
         y = clamp(y,b.yMin,b.yMax);
         userPosition = {
@@ -307,6 +370,7 @@
             y: b.yMax > b.yMin ? (y-b.yMin)/(b.yMax-b.yMin) : userPosition?.y ?? .5
         };
         storage?.setJSON('amr-page-position',userPosition);
+        pinNotice(prior);
         place(x,y,b);
         schedulePosition();
     }
@@ -379,6 +443,29 @@
         }
         glide.frame = requestAnimationFrame(step);
     }
+    function holdRegion(px,py) {
+        const canvas=sprite.querySelector('canvas:not(.amr-look)');
+        const points=window.AmrArt?.joints?.(sprite);
+        // Check only the visible sprite. A transparent gutter or the gap
+        // between Amr's shoes is still a tap target but has no hold gesture.
+        if (canvas?.width) {
+            const mirrored=sprite.style.scale.startsWith('-');
+            const x=Math.floor((mirrored?1-px:px)*canvas.width);
+            const y=Math.floor(py*canvas.height);
+            try {
+                const bytes=canvas.getContext('2d')?.getImageData(x-2,y-2,5,5).data;
+                if (bytes && !bytes.some((value,i)=>i%4===3 && value>120)) return '';
+            } catch { /* Canvas privacy settings can restrict pixel reads. */ }
+        } else if (px<.22 || px>.78 || py<.025 || py>.98) return '';
+        const near=([x,y],width,height)=>((px-x)/width)**2+((py-y)/height)**2<=1;
+        if (near(points?.[0] || [.5,.174],.196,.16)) return 'pat';
+        const ankles=points?.slice(11) || [[.4,.895],[.60,.895]];
+        if (ankles.some(([x,y])=>near([x,y+.045],.125,.064))) return 'poked';
+        const waist=points ? Math.max(points[7][1],points[8][1]) : .65;
+        if (points?.slice(5,7).some(hand=>near(hand,.115,.105)) ||
+            (py>=.28 && py<waist+.045 && px>.17 && px<.83)) return 'high-five';
+        return '';
+    }
     figure.addEventListener('pointerdown', e => {
         visitMotion?.cancel(); clearTimeout(returnTimer);
         if (e.button !== 0 || !e.isPrimary || drag) return;
@@ -387,17 +474,15 @@
         ignoreClick = false;
         const box = companion.getBoundingClientRect();
         const px=(e.clientX-box.left)/box.width,py=(e.clientY-box.top)/box.height;
-        const pat=py<.315 && Math.abs(px-.5)<.33;
-        const hand=py>.3 && py<.79 && Math.abs(px-.5)>.13;
-        const poke = window.AmrStudio && animated() && !pat && !hand;
-        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: box.left, top: box.top, bounds: frameBounds(), poke,
-            lastX: e.clientX, lastY: e.clientY, lastAt: e.timeStamp, vx: 0, vy: 0, moved: false, held: false, pat };
-        if (!isQuiet()) {
-            window.AmrArt?.warm?.(poke ? 'poked' : pat ? 'pat' : 'high-five');
+        const hold=isQuiet()?'':holdRegion(px,py);
+        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: box.left, top: box.top, bounds: frameBounds(), hold,
+            lastX: e.clientX, lastY: e.clientY, lastAt: e.timeStamp, vx: 0, vy: 0, moved: false, held: false };
+        if (hold) {
+            window.AmrArt?.warm?.(hold);
             holdTimer = setTimeout(() => {
                 if (drag && !drag.moved && !isQuiet()) {
                     drag.held = true;
-                    gesturePose(poke ? 'poked' : pat ? 'pat' : 'high-five-ready');
+                    gesturePose(hold==='high-five'?'high-five-ready':hold);
                 }
             }, 500);
         }
@@ -406,7 +491,7 @@
     figure.addEventListener('pointermove', e => {
         if (!drag || e.pointerId !== drag.id) return;
         const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-        if (!drag.moved && Math.hypot(dx,dy) < 7) return;
+        if (!drag.moved && Math.hypot(dx,dy) < (e.pointerType==='touch'?18:14)) return;
         if (!drag.moved) {
             clearTimeout(holdTimer);
             drag.moved = true; drag.startMove = e.timeStamp;
@@ -434,7 +519,7 @@
     });
     figure.addEventListener('pointerup', e => {
         if (!drag || e.pointerId !== drag.id) return;
-        const { moved, held, pat, poke, left, top, x, y, vx, vy } = drag;
+        const { moved, held, hold, left, top, x, y, vx, vy } = drag;
         const active = e.timeStamp - drag.lastAt < 95;
         clearTimeout(holdTimer);
         drag = null; delete companion.dataset.dragging;
@@ -446,9 +531,8 @@
         } else if (held) {
             ignoreClick = true;
             if (!isQuiet()) {
-                const pose=poke?'poked':pat?'pat':'high-five';
-                gesturePose(pose,900);
-                window.AmrAwareness?.played(pose);
+                gesturePose(hold,900);
+                window.AmrAwareness?.played(hold);
             }
         } else if (e.pointerType === 'touch') {
             // Some mobile browsers suppress the first compatibility click after a drag.
@@ -554,10 +638,20 @@
     window.addEventListener('amr-mode-change', clearMotion);
     reduced.addEventListener('change', clearMotion);
     window.addEventListener('pagehide', clearMotion);
-    figure.addEventListener('amr-chat-unavailable', () => showNote('Chat couldn’t load. Tap Amr to retry.', 4800));
+    window.addEventListener('amr-chat-unavailable',e=>{
+        const {trigger,mode}=e.detail || {};
+        const retry=async()=>{
+            action.setAttribute('aria-busy','true');
+            try {await window.openAmr(trigger?.isConnected?trigger:figure,mode);}
+            finally {action.removeAttribute('aria-busy');}
+        };
+        notice('chat','Chat couldn’t load.','Retry',retry);
+        if (document.activeElement===trigger) action.focus({preventScroll:true});
+    });
+    window.addEventListener('amr-chat-loaded',()=>closeStatus());
     window.addEventListener('amr-scene-preview', e => {
         const scene = window.AmrPose?.scenes.find(item => item.kind === e.detail?.kind);
-        if (!scene || !window.AmrArt?.has(scene.pose) || !enabled) return;
+        if (!scene || !window.AmrArt?.has(scene.pose) || !enabled || window.AmrScenes?.allowed?.(scene.pose)===false) return;
         requestAnimationFrame(() => {
             refresh();
             if (companion.hidden) return;
@@ -591,6 +685,7 @@
             inWorkspace = !app.showLanding && !app.viewer?.active && !app.imageViewer?.active && !app.vipTerminal?.active;
             const next = [app.viewMode, app.currentTab, app.currentGroup, app.activeChapterId].join('/');
             if (next !== route) {
+                if (status.dataset.notice==='pin') closeStatus();
                 const moving=route && route.split('/')[0]!==app.viewMode && inWorkspace;
                 clearTimeout(tapTimer);
                 if (drag) cancelDrag();

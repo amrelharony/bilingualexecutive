@@ -34,6 +34,7 @@ test('every catalog tool can capture a committed receipt and suppress a duplicat
         return Array.from(catalog.matchAll(/\{\s*id:\s*'([^']+)'/g), match => match[1]);
     });
     assert.equal(new Set(ids).size, 163);
+    assert.equal(ids.filter(window.AmrComparisons.supportsTasks).length,81);
     assert.deepEqual(Object.keys(window.AmrOutcomeReaders).sort(), ids.sort());
     const node = panel(), receipt = {caption:'Completed',tone:'neutral'};
     for (const id of ids) {
@@ -43,6 +44,77 @@ test('every catalog tool can capture a committed receipt and suppress a duplicat
         assert.equal(compare(a,b)?.changed, false, id);
         assert.equal(window.AmrComparisons.snapshot(id,node,null,null), null, id);
     }
+});
+
+test('private interpolation is absent from new and legacy recommendations',()=>{
+    const {window,panel}=fixture();
+    const secret='Internal target 4321 and $87K per transaction';
+    for (const id of ['shields','fintechplan','piicarry','reskill','nbc','storyboard','talent-radar','flywheel','regsim']) {
+        const node=panel({result:{action:secret,rationale:secret}});
+        const snapshot=window.AmrComparisons.snapshot(id,node,null,{caption:'25.06%',tone:'neutral'});
+        assert.doesNotMatch(JSON.stringify(snapshot),/Internal target|4321|\$87K/);
+        const old={snapshot:{...snapshot,nextStep:secret}};
+        assert.equal(window.AmrComparisons.safeRecord(old).snapshot.nextStep,snapshot.nextStep);
+    }
+});
+
+test('real document calculations retain their kind across save and reload and enable all four numeric checks',()=>{
+    const {factory,read,window}=fixture();
+    window.StorageHelpers={save(){},load:()=>[]};
+    const model=(name,id)=>factory('forge/'+name,id+'Component');
+    const canvas=model('data-product-canvas','dataProductCanvas');
+    const lineage=model('lineage-builder','lineageBuilder');
+    const pii=model('pii-cost-of-carry','piiCostOfCarry');
+    const gate=model('lighthouse-gate','lighthouseGate');
+    const charter=model('charter-builder','charterBuilder');
+    const kit=model('bubble-kit','bubbleKit');
+    function calc(tool,node) {
+        node.model.calculate();
+        const snapshot=read(tool,node);
+        assert.ok(snapshot?.metric,tool);
+        return {snapshot,savedAt:Date.now()};
+    }
+    const disk=new Map();
+    function reload(a,b) {
+        disk.clear();
+        const load=()=>{
+            const window=new EventTarget();
+            window.localStorage={get length(){return disk.size;},key:i=>[...disk.keys()][i]};
+            window.safeStorage={setJSON:(k,v)=>disk.set(k,JSON.stringify(v)),getJSON:k=>JSON.parse(disk.get(k)||'null')};
+            for(const name of ['amr-result-memory','amr-coach']) runInNewContext(source('js/mascot/'+name+'.js'),{window,document:{querySelector:()=>null}});
+            return window;
+        };
+        const first=load();
+        for (const r of [a,b]) assert.ok(first.AmrResultMemory.save(r));
+        const {AmrCoach:coach}=load();
+        const link=coach.guidance({tool:a.snapshot.tool}).link;
+        return link && coach.confirmComparison(link.evidence);
+    }
+    Object.assign(canvas.model.inputs,{productName:'Test',domainOwner:'Analytics',consumers:'Branch',
+        schema:'a\nb\nc\nd\ne\nf\ng\nh',qualityChecks:'a;b;c;d'});
+    const ready=calc('dpcanvas',canvas);
+    assert.equal(ready.snapshot.kind,'document');
+    assert.equal(ready.snapshot.metric.value,100);
+    for (const n of lineage.model.inputs.nodes) Object.assign(n,{owner:'',qualityScore:1});
+    const poor=calc('lineage',lineage);
+    Object.assign(pii.model.portfolio,{piiRecordsM:100,retentionYears:15,encryptedPct:1,governedPct:1});
+    const toxic=calc('piicarry',pii);
+    for (const k of Object.keys(gate.model.checks)) gate.model.checks[k]=true;
+    const approved=calc('goldilocks',gate);
+    for (const g of kit.model.protections) for (const item of g.items) item.value='no';
+    const weak=calc('bubblekit',kit);
+    charter.model.charter.teamComposition.push('Executive Sponsor','QA Engineer');
+    const signed=calc('charter',charter);
+    assert.equal(signed.snapshot.kind,'document');
+    charter.model.charter.teamComposition=[];
+    const incomplete=calc('charter',charter);
+    for(const [a,b] of [[ready,poor],[ready,toxic],[approved,incomplete],[signed,weak]]) {
+        assert.ok(reload(a,b)?.mixed,JSON.stringify([a,b]));
+        assert.equal(reload(a,{...b,preview:true}),null);
+    }
+    canvas.model.inputs.qualityChecks='';
+    const draft=calc('dpcanvas',canvas);
+    for(const [a,b] of [[draft,poor],[draft,toxic],[approved,signed],[incomplete,weak]]) assert.equal(reload(a,b),null);
 });
 
 test('Mystery Shop compares the same named journey and banks, using actual friction and advice', () => {
@@ -296,6 +368,7 @@ test('authored prescriptions follow the reported diagnosis and never echo user d
     const wheel = panel({result:{verdict:'WEAK',momentum:20,weakestLink:{strength:1,fromName:'Private source team',toName:'Private receiving team',
         recommendations:['Audit the handoff from Private source team to Private receiving team for friction points.']}}});
     const snapshot = read('flywheel',wheel);
-    assert.match(snapshot.nextStep,/lowest-rated handoff \(1\/5\)/);
+    assert.match(snapshot.nextStep,/lowest-rated handoff/);
+    assert.doesNotMatch(snapshot.nextStep,/1\/5/);
     assert.doesNotMatch(JSON.stringify(snapshot),/Private/i);
 });

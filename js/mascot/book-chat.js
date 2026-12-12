@@ -286,10 +286,13 @@
   var _chatHistory = [];
   var MAX_HISTORY = 10;
   var _historyStorageKey = 'bilingual_book_chat_history';
+  var _retryAt = 0;
+  var _historyVersion = 0;
 
   function _loadHistory() {
     try {
       var stored = localStorage.getItem(_historyStorageKey);
+      _chatHistory = [];
       if (stored) {
         var parsed = JSON.parse(stored);
         if (parsed && Array.isArray(parsed.messages)) {
@@ -297,7 +300,9 @@
             localStorage.removeItem(_historyStorageKey);
             return;
           }
-          _chatHistory = parsed.messages.slice(-MAX_HISTORY * 2);
+          _chatHistory = parsed.messages.filter(function (m) {
+            return m && (m.role==='user'||m.role==='assistant') && typeof m.content==='string';
+          }).slice(-MAX_HISTORY * 2);
         }
       }
     } catch (_) {}
@@ -310,9 +315,23 @@
   }
 
   function _clearHistory() {
+    _historyVersion++;
     _chatHistory = [];
     try { localStorage.removeItem(_historyStorageKey); } catch (_) {}
+    window.dispatchEvent?.(new Event('amr-chat-cleared'));
   }
+  window.addEventListener?.('storage', function (event) {
+    if (event.key===_historyStorageKey && event.newValue!==null) {
+      _loadHistory();
+      window.dispatchEvent(new Event('amr-chat-updated'));
+      return;
+    }
+    if ((event.key === null || event.key === _historyStorageKey) && event.newValue === null) {
+      _historyVersion++;
+      _chatHistory = [];
+      window.dispatchEvent(new Event('amr-chat-cleared'));
+    }
+  });
 
   function _parseRateLimitHeaders(headers) {
     _rateLimits = {
@@ -375,10 +394,16 @@
     } else {
       html = "I don't have a specific answer for that yet. Try asking about the book's <strong>chapters</strong>, <strong>frameworks</strong>, the <strong>Green Light test</strong>, or <strong>who it's for</strong>.";
     }
+    if (/[\u0600-\u06ff]/.test(question) && !result.matches.length) {
+      html = window.AmrDialogue?.arabicHelp(question) ||
+        'الدليل المحلي متاح الآن. جرّب «لخص الكتاب» أو «ارشدني» أو «اعرض آخر نتيجة» داخل الأداة. أعد الاتصال للأسئلة الأخرى.';
+    }
     if (onDone) onDone(html, result, { source: 'kb' });
   }
 
-  async function streamServerLLM(question, onChunk, onDone, onError, readingContext, taskHistory) {
+  async function streamServerLLM(question, onChunk, onDone, onError, readingContext, taskHistory, signal) {
+    if (signal?.aborted) return;
+    var version = _historyVersion;
     var kbResult = matchQuery(question);
     var turns = taskHistory || _chatHistory;
     var body = {
@@ -388,6 +413,8 @@
     };
 
     var controller = new AbortController();
+    var cancel = function () { controller.abort(); };
+    signal?.addEventListener('abort', cancel, {once:true});
     var timeoutId = setTimeout(function () { controller.abort(); }, 35000);
 
     try {
@@ -413,7 +440,10 @@
       var t0 = performance.now();
 
       while (true) {
+        timeoutId = setTimeout(cancel, 35000);
         var chunk = await reader.read();
+        clearTimeout(timeoutId);
+        if (signal?.aborted || version !== _historyVersion) return;
         if (chunk.done) break;
         buffer += decoder.decode(chunk.value, { stream: true });
         var lines = buffer.split('\n');
@@ -441,17 +471,28 @@
 
       if (!fullText.trim()) { if (onError) onError(new Error('empty_response')); return; }
 
+      // Another tab may have appended a turn during this stream. Merge with the
+      // latest retained history and never write an earlier version after clear.
+      if (!taskHistory) {
+        _loadHistory();
+        if (version !== _historyVersion || signal?.aborted) return;
+        turns=_chatHistory;
+      }
       turns.push({ role: 'user', content: question }, { role: 'assistant', content: fullText });
       if (turns.length > MAX_HISTORY * 2) turns.splice(0, turns.length - MAX_HISTORY * 2);
       // Result discussions belong to the current task and visit. General book conversations retain their history.
       if (!taskHistory) _saveHistory();
 
       _serverAvailable = true;
+      _retryAt = 0;
       if (onDone) onDone(fullText, kbResult, { tokenCount: tokenCount, tokPerSec: tokPerSec, model: 'OpenClaw', source: 'server' });
     } catch (err) {
       clearTimeout(timeoutId);
-      _serverAvailable = false;
+      if (signal?.aborted || version !== _historyVersion) return;
       if (onError) onError(err && err.name === 'AbortError' ? new Error('server_timeout') : err);
+    } finally {
+      clearTimeout(timeoutId);
+      signal?.removeEventListener('abort',cancel);
     }
   }
 
@@ -473,15 +514,20 @@
     get rateLimits() { return _rateLimits; },
     get chatHistory() { return _chatHistory; },
     clearHistory: _clearHistory,
+    get canTryOnline() { return _serverAvailable || Date.now() >= _retryAt; },
+    reconnect: function () { _retryAt=0; },
 
     // Primary: server streaming (OpenClaw) → fallback: local KB
-    streamChat: async function (question, onChunk, onDone, onError, readingContext, taskHistory) {
-      if (_serverAvailable) {
+    streamChat: async function (question, onChunk, onDone, onError, readingContext, taskHistory, signal) {
+      if (signal?.aborted) return;
+      if (_serverAvailable || Date.now() >= _retryAt) {
         await streamServerLLM(question, onChunk, onDone, function (err) {
+          if (signal?.aborted) return;
           if (err && err.message === 'rate_limited') { if (onError) onError(err); return; }
-          // Any other server failure → silently fall back to the KB
+          _serverAvailable = false;
+          _retryAt = Date.now() + 8000;
           _kbFallback(question, onDone);
-        }, readingContext, taskHistory);
+        }, readingContext, taskHistory, signal);
         return;
       }
       _kbFallback(question, onDone);

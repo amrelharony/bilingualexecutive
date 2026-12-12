@@ -11,8 +11,9 @@
     const documents = new Set('canvas datacontract policyencoder kpi charter dpcanvas aikillswitch'.split(' '));
     const lookups = new Set(['translator','glossary','library','repair']);
 
+    const dataSwampThresholds=Object.freeze({poorBelow:3,healthy:4});
     // Each field identifies the subject of the work, independent of its editable
-    // scores and assumptions. Anonymous calculators share one baseline per tool.
+    // scores and assumptions. Other calculators support a private task selector.
     const subjectFields = {
         mysteryshop:'journeyName own.name rival.name', roi:'inputs.name', excel:'inputs.process_name',
         dt_tracker:'inputs.projectName', assessment:'teamManager.activeTeam.id selectedIndustry selectedTitle',
@@ -141,7 +142,11 @@
     function heading(text) {
         return String(text || '').trim().split('\n')[0].trim().split(/\s+/).slice(0,10).join(' ');
     }
+    const bespokeKeys = new Set(['stats','board','memo','capex']);
+    const supportsTasks = id => !!id && !simulations.has(id) && !Object.hasOwn(subjectFields,id) && !bespokeKeys.has(id);
+    const defaultKey = id => digest([id,[]]);
     function task(id, s, panel, origin, ending, currentStage) {
+        if (supportsTasks(id)) return window.AmrTasks?.key(id) || defaultKey(id);
         const fields = subjectFields[id] || '';
         const keys = fields ? fields.split(' ').map(path => clean(get(s,path))) : [];
         switch (id) {
@@ -287,13 +292,31 @@
             }
         }
     }
+    // These tools interpolate private inputs into their advice. Keep that advice
+    // in the original report only, including when reading a pre-upgrade receipt.
+    const privateAdvice = Object.freeze({
+        shields:'Check both the customer cap and transaction limit. Rerun the stress case before widening the sandbox.',
+        fintechplan:'Compare the response window with your internal capability before choosing whether to build or partner.',
+        piicarry:'Check retention requirements and the modeled impact of deleting eligible records.',
+        reskill:'Identify the roles learners can move into and agree how to measure successful redeployment.',
+        nbc:'Compare daily alerts with adviser capacity before changing the confidence threshold.',
+        storyboard:'Review the lowest-scoring frame and repeat the audit after making one change.',
+        'talent-radar':'Review the largest capability gap and check whether the team can cover it.',
+        flywheel:'Audit the lowest-rated handoff for friction and assign someone to improve that connection.',
+        regsim:'Review the system with the highest modeled impact for this regulation.'
+    });
+    function safeRecord(record) {
+        const s=record?.snapshot;
+        if (!s || !Object.hasOwn(privateAdvice,s.tool) || typeof s.nextStep!=='string' || s.nextStep===privateAdvice[s.tool]) return record;
+        return {...record,snapshot:{...s,nextStep:privateAdvice[s.tool]}};
+    }
     // Only fields written by the tool's rules may become advice. In particular,
     // some report titles, frame names and generated prompts contain user text.
     const adviceField = {
         mysteryshop:'action', excel:'action', goldilocks:'action', mmr:'action', memo:'action',
-        vested:'action', reskill:'action', piicarry:'action', eagles:'action', nbc:'action', shields:'action',
-        'three-r':'action', 'cultural-debt':'action', 'talent-radar':'action', 'bilingual-compass':'prescription',
-        fintechplan:'rationale', vendor:'strategy', sprintcheck:'prescription', adaptation:'advice',
+        vested:'action', eagles:'action',
+        'three-r':'action', 'cultural-debt':'action', 'bilingual-compass':'prescription',
+        vendor:'strategy', sprintcheck:'prescription', adaptation:'advice',
         govquadrant:'migrationPath.0.action', labaudit:'reorg.requiredAction', empiricism:'fixes.0',
         featurefactory:'fixes.0', safetyplan:'prioritized.0.phases.0.action',
         adaptflywheel:'bottleneckActions.0',
@@ -302,21 +325,14 @@
         andoncord:'insights.0', omar2015:'lesson', workingsoftware:'lesson', 'national-rails':'lesson', clapforred:'lesson'
     };
     function nextStep(id, panel, s, data, ending) {
+        if (Object.hasOwn(privateAdvice,id)) return privateAdvice[id];
         if (id === 'feed') return s.currentLesson?.quiz?.why || 'Review the lesson and its banking example.';
         const study = studyStep(id,s,data);
         if (study) return study;
-        if (id === 'flywheel' && data?.weakestLink) {
-            const strength = metric(data.weakestLink.strength,'','/5');
-            return 'Audit the lowest-rated handoff'+(strength ? ' ('+amount(strength)+')' : '')+' for friction and assign someone to improve that connection.';
-        }
         if (id === 'hiddenspread' && data?.mostExposed?.ripeness) return 'Review the top-ranked product. Its exposure rating is '+data.mostExposed.ripeness+'.';
         if (id === 'agilecompliance') {
             const gap = data?.regResults?.find(row => row.gaps?.length)?.gaps[0];
             if (gap?.action) return gap.action;
-        }
-        if (id === 'regsim' && ending && data?.systems?.[0]?.name) return 'Review '+data.systems[0].name+' first. It has the highest modeled impact for this regulation.';
-        if (id === 'storyboard' && data?.action) {
-            return data.action.startsWith('Fix the worst broken frame') ? 'Fix the lowest-scoring frame this sprint, then rerun the storyboard audit.' : data.action;
         }
         if (id === 'risksim' && ending) {
             return data?.status === 'DELAYED' ? 'Replay the negotiation and protect launch speed while maintaining trust.' :
@@ -397,5 +413,5 @@
         const stage = simulation && !ending ? window.BookSimDecision?.currentStageFor?.(panel, id) : undefined;
         return task(id, window.Alpine.$data(panel), panel, null, ending, stage);
     }
-    window.AmrComparisons = Object.freeze({snapshot,compare,taskKeyFor});
+    window.AmrComparisons = Object.freeze({snapshot,compare,taskKeyFor,supportsTasks,defaultKey,safeRecord,dataSwampThresholds});
 })();

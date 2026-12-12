@@ -16,6 +16,15 @@
     const CAIRO_TZ = 'Africa/Cairo';
     const CANVAS_ID = 'holiday-canvas';
     const STYLE_TAG_ID = 'holiday-styles';
+    const calm = () => (window.AmrLife?.mode || window.safeStorage?.get('amr-style')) === 'quiet' ||
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const seasonal = () => window.safeStorage?.get('amr-seasonal') !== 'false';
+    const working = () => document.hidden || document.activeElement?.matches('input,textarea,select,[contenteditable=true],[role=slider]') ||
+        document.querySelector?.('dialog[open]') || window.AmrPose?.current?.pose?.startsWith('tool-') ||
+        window.AmrLife?.cautious?.();
+    window.AmrInterruptions = Object.freeze({
+        paused: () => !!(calm() || working() || document.getElementById('holiday-banner'))
+    });
 
     // ── Performance tuning ────────────────────────────────────────────
     // The previous defaults (300 particles, full devicePixelRatio render)
@@ -1724,7 +1733,7 @@
         const cfg = Object.hasOwn(HOLIDAYS, id) ? HOLIDAYS[id] : null;
         syncPreview(forceHoliday && cfg ? id : null);
         if (!cfg) return { active: null, theme: null };
-        if (_prefersReducedMotion) return { active: id, theme: cfg.theme, label: cfg.label };
+        if (_prefersReducedMotion || calm() || !seasonal() || working()) return { active: id, theme: cfg.theme, label: cfg.label };
 
         Engine.create();
         injectStyles('#holiday-canvas { will-change: transform; }');
@@ -1735,7 +1744,7 @@
             Engine.start();
         }
 
-        showHolidayBanner(cfg.label, themeColor(cfg.theme));
+        if (!document.querySelector?.('.mascot-notify-bubble:not([hidden])')) showHolidayBanner(cfg.label, themeColor(cfg.theme));
         return { active: id, theme: cfg.theme, label: cfg.label };
     }
 
@@ -1818,6 +1827,14 @@
         });
     }
 
+    function quietDecorations() {
+        if (!seasonal() || calm() || working()) clearDecoration();
+    }
+    window.addEventListener?.('amr-mode-change',quietDecorations);
+    window.addEventListener?.('amr-seasonal-change',quietDecorations);
+    window.addEventListener?.('amr-pose-change',quietDecorations);
+    document.addEventListener?.('focusin',quietDecorations);
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change',quietDecorations);
     init();
 
     window.HolidayEngine = {

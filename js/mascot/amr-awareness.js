@@ -8,7 +8,10 @@
     const stage=window.AmrStage, life=window.AmrLife;
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
     const allowed=()=> !reduced.matches && ['balanced','playful'].includes(life.mode) && stage.eligible();
-    const time=()=>window.AmrPose?.scenes?.find(s=>s.kind==='time')?.pose?.slice(5);
+    const time=()=>{
+        const scene=window.AmrPose?.scenes?.find(s=>s.kind==='time');
+        return scene?.period || scene?.pose?.slice(5);
+    };
     const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',month:'2-digit',day:'2-digit',year:'numeric'}).format(new Date());
     const routines={
         dawn:['stretch','straighten','fix-hair','clock-in'],
@@ -160,7 +163,8 @@
         const special=options.filter(id=>!recent.includes(id) && /^(encore-holiday|iftar-|offer-dates|gift-envelope|summer-jacket|cool-lemonade|make-umbrella|dry-umbrella|catch-|warm-hands)/.test(id));
         if (special.length) return special[0];
         const list=routines[now] || [];
-        while(list[routine]?.startsWith('review-') && !review(list[routine])) routine++;
+        while(list[routine] && ((list[routine].startsWith('review-') && !review(list[routine])) ||
+            window.AmrScenes?.allowed?.(list[routine])===false)) routine++;
         if (routine<list.length && !options.includes('iftar-clock')) return list[routine];
         return options.find(p=>!recent.includes(p)) || choose(options,recent);
     }
@@ -178,12 +182,13 @@
         improved:'impressed',same:'reflective',changed:'reflective',worse:'concerned'};
     const visited=new Set();
     let previous, outcome, cabinet;
+    const needsReview=activity=>activity?.tone==='caution' || activity?.phase==='worse';
     function resultGesture(receipt) {
         if (!window.AmrStudio) return;
         const record=window.AmrResultMemory?.get(receipt.tool,receipt.taskKey);
         if (!record || record.savedAt!==receipt.savedAt) return;
         const n=record.snapshot.metric?.value;
-        if (receipt.tool==='roi' && n>=500) return ['inspect-roi',life.mode==='playful' && window.AmrOffice?.collectionSize>=6 ?
+        if (receipt.tool==='roi' && n>=500) return ['inspect-roi',!needsReview(receipt) && life.mode==='playful' && window.AmrOffice?.collectionSize>=6 ?
             'I brought a magnifier. Shall we check the upfront cost?' : 'Worth checking the year-one benefits and upfront costs.'];
         // Use one latest receipt per task. Combine warning counts, never
         // add raw scores from the different scales in these assessments.
@@ -195,10 +200,11 @@
             debtTools.includes(s?.tool) && !(s.tool===receipt.tool && s.taskKey===receipt.taskKey) &&
             (s.tone==='caution'||s.tool==='legacy' && s.metric?.value>=70)).length;
         const weight=legacy && n>=70 ? 3 : receipt.tone==='caution' || legacy && n>=40 ? 2 : 1;
-        if (receipt.phase==='improved' && weight<3 && !others)
+        if (receipt.phase==='improved' && !needsReview(receipt) && weight<3 && !others)
             return ['lighten-load','A lighter load. Which change helped most?'];
         const pack=['','debt-light','debt-medium','debt-pack'][Math.min(3,weight+others)];
         const note=others ? others+' other saved '+(others===1?'task needs':'tasks need')+' review. Which dependency comes first?' :
+            needsReview(receipt)?'Which dependency could you retire first?' :
             life.mode==='playful' && familiarity()>=2 && weight===1 ? 'Light enough for hand luggage. What kept it small?' :
             weight===1?'A manageable load. What keeps it small?':'Which dependency could you retire first?';
         return [pack,note];
@@ -206,10 +212,15 @@
     window.addEventListener('amr-pose-change',({detail:{pose,activity}})=>{
         if (previous==='tool-result' && outcome && !pose.startsWith('tool-')) outcome=null;
         previous=pose;
-        if (activity?.preview || activity?.historical || activity?.repeated) return;
+        if (activity?.preview || activity?.historical || activity?.repeated) {
+            clearTimeout(pending);
+            outcome=null;
+            return;
+        }
         if (pose==='tool-input' || pose==='tool-result') {
             const result=pose==='tool-result';
-            const emotion=reactions[activity?.phase] || (activity?.tone==='caution'?'concerned':activity?.tone==='positive'?'proud':'confident');
+            const emotion=result && needsReview(activity)?'concerned':
+                reactions[activity?.phase] || (activity?.tone==='caution'?'concerned':activity?.tone==='positive'?'proud':'confident');
             feel(emotion,result?4:2,result?35000:7200);
             clearTimeout(pending);
             outcome=result?activity:null;
@@ -218,8 +229,13 @@
                 const receipt=outcome;
                 pending=setTimeout(()=>{
                     if (!allowed() || outcome!==receipt || window.AmrPose?.current.pose!=='tool-'+receipt.tool) return;
+                    const latest=window.AmrToolActivity?.lastOutcome?.();
+                    if (window.AmrToolActivity?.lastOutcome &&
+                        (!latest || latest.historical || latest.savedAt!==receipt.savedAt || latest.taskKey!==receipt.taskKey)) return;
+                    if (needsReview(latest) && !needsReview(receipt)) return;
                     const reaction=resultGesture(receipt);
                     if (reaction) return life.offer(reaction[0],{caption:reaction[1],duration:3200,priority:2});
+                    if (needsReview(receipt) || needsReview(latest)) return;
                     const comic=life.mode==='playful' && ({
                         excelfragility:'spreadsheet-nap',
                         board:'mirror-talk',bionicbank:'miniature-bank',vsm:'shred-process',flow:'paper-storm',

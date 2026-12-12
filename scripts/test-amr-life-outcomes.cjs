@@ -6,6 +6,27 @@ const { join } = require('node:path');
 const { runInNewContext } = require('node:vm');
 const base = join(__dirname,'..');
 const source = name => readFileSync(join(base,'js/mascot',name+'.js'),'utf8');
+test('ten uses describe practice by name for attempts, outcomes and unsuccessful runs alike',()=>{
+    for(const [type,won] of [['tool-open',false],['game-complete',false],['game-complete',true],['calculation',false]]){
+        let model;
+        const notes=[];
+        const Alpine={store(name,value){if(name==='gamification') model=value;},data(){}};
+        const document={addEventListener(type,cb){if(type==='alpine:init') cb();}};
+        runInNewContext(readFileSync(join(base,'js/components/shared/gamification.js'),'utf8'),
+            {document,Alpine,window:{TAB_LABELS:{mysteryshop:'Mystery-Shop Test'}}});
+        Object.assign(model,{_initialized:true,_save(){},_notify:note=>notes.push(note)});
+        for(let i=0;i<11;i++){
+            model._lastFpAt=0;
+            model.trackAction(type,{toolId:'mysteryshop',won});
+        }
+        const practice=notes.filter(n=>/practice/i.test(n.title));
+        assert.equal(practice.length,1);
+        assert.match(practice[0].message,/10 uses of Mystery-Shop Test/);
+        assert.doesNotMatch(JSON.stringify(notes),/master|mysteryshop/i);
+        assert.equal(model.tools.mysteryshop.practiceMilestone,true);
+        assert.equal(model.tools.mysteryshop.mastered,undefined);
+    }
+});
 function fixture(saved) {
     const store = new Map([['amr-style',saved]]);
     const window = new EventTarget();
