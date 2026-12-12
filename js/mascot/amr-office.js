@@ -150,12 +150,18 @@
         playing=true;
         const first=discover(id);
         readout.textContent=(first?'Discovered · ':'')+(detail||finds[id]||'');
-        window.AmrArt.paint(actor,id);
-        window.AmrArt.replay(actor);
-        rest=setTimeout(()=>{
+        // Start the performance clock when its first frame is actually drawn.
+        // Restarting even an identical pose also retires its previous callback.
+        const returnToDesk=()=>{
             playing=false;
             window.AmrArt.paint(actor,stand());
-        },duration);
+        };
+        window.AmrArt.cancel(actor,true);
+        rest=setTimeout(returnToDesk,20000);
+        window.AmrArt.paint(actor,id,()=>{
+            clearTimeout(rest);
+            rest=setTimeout(returnToDesk,duration);
+        });
     }
     function talk(mode) {
         dialog.close();
@@ -170,6 +176,7 @@
         if (id) window.Alpine.nextTick(()=>state.openChapter(id));
     }
     function sketch() {
+        window.AmrArt.warm('make-chair');
         make('p',pane,'office-note','Draw a chair with two legs and a back, or an umbrella with a curved top and handle. Your sketch stays here.');
         const pad=make('canvas',pane,'office-paper');
         pad.width=640;pad.height=290;pad.setAttribute('aria-label','Sketch area. You can also use the two object buttons below.');
