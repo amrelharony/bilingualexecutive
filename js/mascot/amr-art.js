@@ -125,7 +125,8 @@
     frames.set('cheer', frames.get('celebrate'));
 
     const toolTracks = new Map();
-    function propTrack(id, kind, tone) {
+    const choreography = new WeakMap();
+    function propTrack(id, kind, tone, activity) {
         if (!frames.has('tool-' + id) || (kind !== 'tool-input' && kind !== 'tool-result')) return;
         if (!toolTracks.has(id)) {
             const atlas = 'prop-' + id;
@@ -135,6 +136,7 @@
                 cells: order.map(i => frames.get(names[i])), timing, still, loop
             });
             toolTracks.set(id, {
+                names,
                 input: track([0,1,2,1,2], [90,165,245,205,290], 2, 1),
                 neutral: track([1,2,3], [110,190,450], 2),
                 positive: track([2,3,4], [105,175,560], 2),
@@ -142,6 +144,14 @@
             });
         }
         const tracks = toolTracks.get(id);
+        const plan = activity && window.AmrToolChoreography?.plan(activity,kind);
+        if (plan) {
+            if (!choreography.has(plan)) choreography.set(plan, {
+                ...plan, cells:plan.order.map(i => frames.get(tracks.names[i])),
+                inserts:window.AmrActions?.inserts(id,plan,frames)
+            });
+            return choreography.get(plan);
+        }
         if (kind === 'tool-input') return tracks.input;
         return tone === 'positive' ? tracks.positive : tone === 'caution' ? tracks.caution : tracks.neutral;
     }
@@ -193,6 +203,8 @@
     clip('thinking', 'think', [185,175,205,290,260,210,280,320], { loop:2 });
     clip('cheer', 'cheer', [85,95,115,100,120,150,210,180], { still:5 });
 
+    window.AmrActions?.install(register,frames,clips);
+    const stillMode = () => reduced.matches || window.AmrLife?.mode === 'quiet';
     function load(url) {
         if (!images.has(url)) {
             const image = new Image();
@@ -206,6 +218,9 @@
         return images.get(url);
     }
     function draw(sprite, cell, pose, mirror) {
+        const state = selections.get(sprite);
+        const extra = state?.clip?.inserts?.[state.index];
+        if (extra && state.available?.has(extra.url) && !stillMode()) cell = extra;
         if (sprite.dataset.atlas !== cell.atlas) {
             sprite.style.backgroundImage = 'url("' + cell.url + '")';
             sprite.style.backgroundSize = cell.size;
@@ -215,6 +230,9 @@
         sprite.style.scale = mirror ? '-1 1' : '';
         sprite.dataset.pose = pose;
         sprite.dataset.frame = cell.frame;
+        if (state?.clip?.phase) sprite.dataset.phase = state.clip.phase;
+        else delete sprite.dataset.phase;
+        window.AmrEffects?.draw(sprite, state?.clip, state?.index, pose, stillMode());
     }
     function pause(state) {
         clearTimeout(state.timer);
@@ -227,10 +245,11 @@
         pause(state);
         if (playing.delete(state)) observer.unobserve(sprite);
         selections.delete(sprite);
+        window.AmrEffects?.clear(sprite);
     }
     function advance(state) {
         const { clip, sprite, pose } = state;
-        if (state.timer || !state.ready || document.hidden || !state.visible || reduced.matches) return;
+        if (state.timer || !state.ready || document.hidden || !state.visible || stillMode()) return;
         const next = state.index + 1 < clip.cells.length ? state.index + 1 : clip.loop;
         if (next < 0) return;
         state.timer = setTimeout(() => {
@@ -251,18 +270,19 @@
     function restart(state) {
         if (!state?.clip || !state.ready) return;
         pause(state);
-        state.index = reduced.matches ? state.clip.still : 0;
+        state.index = stillMode() ? state.clip.still : 0;
         draw(state.sprite, state.clip.cells[state.index], state.pose, state.clip.mirror);
         advance(state);
     }
     reduced.addEventListener('change', () => playing.forEach(restart));
+    window.addEventListener?.('amr-mode-change', () => playing.forEach(restart));
     document.addEventListener('visibilitychange', () => playing.forEach(document.hidden ? pause : advance));
 
     function paint(sprite, pose, onReady, activity, ambient = false) {
-        const prop = activity && propTrack(activity.tool, pose, activity.tone);
+        const prop = activity && propTrack(activity.tool, pose, activity.tone, activity);
         const track = prop || clips.get(pose);
         const occurrence = prop && pose === 'tool-result' ? activity : undefined;
-        const first = track ? track.cells[reduced.matches ? track.still : 0] : frames.get(pose);
+        const first = track ? track.cells[stillMode() ? track.still : 0] : frames.get(pose);
         const prior = selections.get(sprite);
         if (!first || (prior?.pose === pose && prior.clip === track && prior.occurrence === occurrence)) return;
         cancel(sprite);
@@ -270,8 +290,26 @@
         const previous = remember && lastScene.get(sprite);
         const state = { sprite, pose, clip:track, occurrence, remember, index:0, timer:0, visible:false, ready:false };
         selections.set(sprite, state);
+        let prepared;
+        if (track?.inserts?.length && !stillMode() && !navigator.connection?.saveData) {
+            state.available = new Set();
+            const urls = [...new Set(track.inserts.filter(Boolean).map(cell => cell.url))];
+            prepared = Promise.all(urls.map(async url => {
+                if (await load(url) && !state.ready) state.available.add(url);
+            }));
+        }
         load(first.url).then(async ready => {
             if (selections.get(sprite) !== state) return;
+            // Bound the wait on a cold network. Never swap illustrations in
+            // the middle of an action when an optional file arrives late.
+            if (ready && prepared) {
+                let deadline;
+                await Promise.race([prepared, new Promise(resolve => {
+                    deadline = setTimeout(resolve, sprite.id === 'drawing' ? 950 : 145);
+                })]);
+                clearTimeout(deadline);
+                if (selections.get(sprite) !== state) return;
+            }
             if (!ready) {
                 // Keep the regional/CDN failure local to this clip and allow a later retry.
                 const staticPose = frames.get(pose);
@@ -286,7 +324,7 @@
                 return;
             }
             if (track) {
-                state.index = reduced.matches ? track.still : previous?.pose === pose ? previous.index : 0;
+                state.index = stillMode() ? track.still : previous?.pose === pose ? previous.index : 0;
                 draw(sprite, track.cells[state.index], pose, track.mirror);
                 playing.add(state);
                 observer.observe(sprite);
@@ -301,8 +339,11 @@
     }
     function warmTool(id) {
         if (!navigator.connection?.saveData) {
+            if (stillMode()) return;
             const track = propTrack(id, 'tool-input');
             if (track) load(track.cells[0].url);
+            const action = {mysteryshop:'compare-phones',roi:'weigh',expgap:'span-gap',capex:'stamp'}[id];
+            if (action) warm(action);
         }
     }
     window.AmrArt = { paint, has: pose => clips.has(pose) || frames.has(pose), cancel, warm, warmTool,

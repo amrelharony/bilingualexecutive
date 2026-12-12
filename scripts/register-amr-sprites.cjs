@@ -17,10 +17,13 @@ const stride = 7;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const dest = name => path.join(root, directory, name + '.webp');
+// Native 384×512 artwork is shipped at its authored resolution. It has no
+// historical 192×256 source to rebuild. Verify it with the same hash manifest.
 const names = Object.keys(spec.atlases);
 const checks = process.argv.includes('--check');
 const only = process.argv.find(value => value.startsWith('--only='))?.slice(7);
 const expected = fs.existsSync(stamp) ? JSON.parse(fs.readFileSync(stamp)) : {};
+const registered = checks ? names.concat(Object.keys(expected).filter(key=>key.startsWith('life/'))) : names;
 const sources = new Map();
 const rest = new Map();
 for (const [tool, [atlas, index]] of Object.entries(spec.restCells)) rest.set(atlas + '/' + index, 'tool-actions/' + tool);
@@ -137,11 +140,11 @@ async function compile(name) {
 }
 
 async function main() {
-    if (only && !names.includes(only)) throw new Error('Unknown atlas: '+only);
-    const queue=names.filter(n=>!only || n===only);
+    if (only && !registered.includes(only)) throw new Error('Unknown atlas: '+only);
+    const queue=registered.filter(n=>!only || n===only);
     if (checks) {
         const actual = fs.readdirSync(path.join(root,directory),{recursive:true}).filter(p=>p.endsWith('.webp')).map(p=>p.replaceAll('\\','/').slice(0,-5)).sort();
-        if (JSON.stringify(actual)!==JSON.stringify([...names].sort())) throw new Error('Unregistered or missing atlas');
+        if (JSON.stringify(actual)!==JSON.stringify([...registered].sort())) throw new Error('Unregistered or missing atlas');
         for (const n of queue) if (sha(fs.readFileSync(dest(n))) !== expected[n]) throw new Error('Unexpected atlas contents: '+n);
     } else {
         await Promise.all(Array.from({length:4},async()=>{
@@ -149,6 +152,7 @@ async function main() {
         }));
         fs.writeFileSync(stamp,JSON.stringify(Object.fromEntries(Object.entries(expected).sort()),null,2)+'\n');
     }
-    console.log((checks?'Checked ':'Registered ')+(only || names.length+' atlases')+' against source '+spec.source.slice(0,8)+'.');
+    console.log((checks?'Checked ':'Registered ')+(only || registered.length+' atlases')+
+        (checks?' against the figure hash manifest.':' against source '+spec.source.slice(0,8)+'.'));
 }
 main().catch(err=>{ console.error(err.message); process.exitCode=1; });

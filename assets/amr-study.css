@@ -1,0 +1,17 @@
+/* Only appears in measured, unused header space. The reading surface and
+   its keyboard/touch targets never move or become part of the mascot. */
+#document-reader .reader-header, #study-quiz .study-frame > header { position: relative; }
+.amr-study-sprite {
+    display: block;
+    position: absolute;
+    width: 36px;
+    height: 48px;
+    pointer-events: none;
+    user-select: none;
+    background-repeat: no-repeat;
+    isolation: isolate;
+}
+body.zen-mode .amr-study-sprite { display: none; }
+@media (prefers-reduced-motion: reduce) {
+    .amr-study-sprite { display: none; }
+}

@@ -1,0 +1,129 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { readFileSync, readdirSync } = require('node:fs');
+const { join } = require('node:path');
+const { runInNewContext } = require('node:vm');
+const base = join(__dirname,'..');
+const source = name => readFileSync(join(base,'js/mascot',name+'.js'),'utf8');
+function fixture(saved) {
+    const store = new Map([['amr-style',saved]]);
+    const window = new EventTarget();
+    const select = new EventTarget();
+    const document = Object.assign(new EventTarget(),{
+        hidden:false, documentElement:{dataset:{}}, querySelector:()=>null, activeElement:null,
+        getElementById:id=>id==='amr-style' ? select : null, baseURI:'https://example.org/'
+    });
+    const media = Object.assign(new EventTarget(),{matches:false});
+    let handles=0, busy=false;
+    const drawn = [];
+    const timers=new Map();
+    const env = {
+        window, document, Event, URL, matchMedia:()=>media,
+        CustomEvent: class extends Event { constructor(name,{detail}){ super(name); this.detail=detail; } },
+        setTimeout(fn,ms){timers.set(++handles,{fn,ms});return handles;},
+        clearTimeout(id){timers.delete(id);},
+        IntersectionObserver:class {observe(){} unobserve(){}},
+        navigator:{}
+    };
+    window.safeStorage = {get:key=>store.get(key),set:(key,value)=>store.set(key,value)};
+    window.AmrStage = {busy:()=>busy,eligible:()=>true};
+    window.addEventListener('amr-life-play',event=>{drawn.push(event.detail.pose);event.detail.played=true;});
+    for(const id of ['amr-scenes','amr-actions','amr-tool-choreography','amr-art','amr-life']) {
+        runInNewContext(source(id),env,{filename:id+'.js'});
+    }
+    return {window,media,document,select,store,drawn,timers,setBusy:value=>{busy=value;}};
+}
+test('mode is local, balanced by default, and quiet and reduced motion stop spontaneous reactions',()=>{
+    const {window,media,select,store,drawn,timers}=fixture('not-a-style');
+    const api=window.AmrLife;
+    assert.equal(api.mode,'balanced');
+    assert.ok(api.offer('selfie'));
+    function choose(value){select.value=value;select.dispatchEvent(new Event('change'));}
+    choose('quiet');
+    assert.equal(store.get('amr-style'),'quiet');
+    assert.equal(timers.size,0);
+    assert.equal(api.offer('selfie',{priority:5}),false);
+    choose('professional');
+    assert.equal(api.offer('drop-pen'),false);
+    assert.ok(api.offer('graduate',{priority:4}));
+    choose('playful');
+    media.matches=true;media.dispatchEvent(new Event('change'));
+    assert.equal(api.offer('selfie'),false);
+    assert.equal(timers.size,0);
+    assert.deepEqual(drawn,['selfie','graduate']);
+    assert.equal(fixture('playful').window.AmrLife.mode,'playful');
+});
+test('a result beats a joke, focus and background activity suppress idle events, and ignored scenes do not queue',()=>{
+    const {window,document,drawn,setBusy}=fixture();
+    const api=window.AmrLife;
+    assert.ok(api.offer('first-chapter',{priority:4}));
+    assert.equal(api.offer('selfie'),false);
+    setBusy(true);
+    assert.equal(api.offer('polish',{priority:5}),false);
+    setBusy(false);
+    document.activeElement={matches:()=>true};
+    assert.equal(api.offer('where-were-you',{priority:4}),false);
+    document.activeElement=null;
+    document.hidden=true;
+    assert.equal(api.offer('selfie',{priority:5}),false);
+    assert.deepEqual(drawn,['first-chapter']);
+});
+test('calendar, weather and clock produce ready illustrations including combined conditions',()=>{
+    const {window:w}=fixture();
+    const list=(...ids)=>w.AmrLife.surroundings(ids.map(pose=>({kind:pose.startsWith('holiday')?'occasion':pose.split('-')[0],pose})));
+    assert.equal(list('weather-wind','time-morning')[0],'catch-coffee');
+    assert.equal(list('weather-wind','time-sunset')[0],'catch-papers');
+    assert.equal(list('weather-hot')[0],'hydrate');
+    assert.equal(list('weather-cold')[0],'warm-hands');
+    assert.equal(list('weather-rain')[0],'dry-umbrella');
+    assert.equal(list('holiday-ramadan','weather-wind','time-morning').some(p=>p.includes('coffee')),false);
+    for (const id of w.AmrScenes.ids) {
+        assert.ok(w.AmrArt.has('encore-'+id));
+        for (const pose of list(id)) assert.ok(w.AmrArt.has(pose),pose);
+    }
+});
+test('every new sheet is a transparent 4 × 2 WebP with eight reachable cells and finite scene timings',()=>{
+    const {window:w}=fixture();
+    const root=join(base,'assets/companion/life');
+    const names=readdirSync(root);
+    const frames=new Map(), clips=new Map();
+    const inputs=['curious','greet','bookmark','doze','lunch',...w.AmrScenes.ids];
+    for(const pose of inputs)clips.set(pose,{cells:Array(8).fill({pose})});
+    w.AmrActions.install((atlas,keys,cols,file)=>{
+        assert.equal(cols,4);
+        assert.equal(keys.length,8);
+        const bytes=readFileSync(join(base,'assets/companion',file+'.webp'));
+        assert.equal(bytes.toString('ascii',12,16),'VP8X');
+        assert.ok(bytes[20]&16,'alpha channel');
+        assert.equal(bytes.readUIntLE(24,3)+1,1536);
+        assert.equal(bytes.readUIntLE(27,3)+1,1024);
+        keys.forEach(key=>frames.set(key,{key}));
+    },frames,clips);
+    assert.equal(frames.size,names.length*8);
+    const used=new Set();
+    for(const [id,clip] of clips){
+        if(inputs.includes(id))continue;
+        assert.equal(clip.cells.length,clip.timing.length,id);
+        assert.ok(clip.timing.every(ms=>Number.isFinite(ms)&&ms>0),id);
+        assert.ok(clip.cells[clip.still] && clip.cells.every(Boolean),id);
+        for(const cell of clip.cells)if(cell.key)used.add(cell.key);
+    }
+    assert.deepEqual([...frames.keys()].filter(k=>!used.has(k)),[]);
+});
+test('prop detail shots remain within the storyboard and never reference missing cells',()=>{
+    const {window:w}=fixture();
+    const frames=new Map();
+    const names=readdirSync(join(base,'assets/companion/life'));
+    for(const file of names)for(let i=0;i<8;i++) {
+        const id=file.replace('.webp','~')+i;
+        frames.set(id,{id});
+    }
+    for(const tool of w.AmrToolChoreography.tools)for(const phase of ['edit','calculating','invalid','same','improved','worse']){
+        const pose=['edit','calculating','invalid'].includes(phase)?'tool-input':'tool-result';
+        const plan=w.AmrToolChoreography.plan({tool,phase},pose);
+        const inserts=w.AmrActions.inserts(tool,plan,frames);
+        assert.ok(inserts.length<=plan.order.length,tool);
+        assert.ok(inserts.every(Boolean),tool);
+    }
+});

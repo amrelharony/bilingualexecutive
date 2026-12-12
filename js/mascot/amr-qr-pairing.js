@@ -57,6 +57,7 @@
             status.textContent = confirmed ? 'Phone linked. Amr will compare your results on both devices.' :
                 'QR code closed. Look for “Your phone is linked” on your phone. If it didn’t link, generate a new code.';
             retry.hidden = confirmed;
+            if (confirmed) window.dispatchEvent(new Event('amr-device-linked'));
         };
         signal(invite.token).then(receipt => {
             if (!receipt) return;
@@ -177,6 +178,7 @@
         phoneStatus.textContent = 'Linking this phone…';
         try {
             const result = await sync.joinQrInvite(attempt.token);
+            if (!result.alreadyLinked) window.dispatchEvent(new Event('amr-device-linked'));
             acknowledge(attempt.token).catch(() => {});
             if (scan.read() === attempt) {
                 finish(result.alreadyLinked ? 'Already linked' : 'Your phone is linked',

@@ -30,9 +30,18 @@
     let restTimer, wakeTimer, asleep, restDue = 0;
     let previousPointer, touchY, scrollDirection, scrollAt = 0, scrollTimer, lastScrollCue = -10000;
     const formField = 'input,textarea,select,[contenteditable=true],[role=slider]';
+    const mode = () => window.AmrLife?.mode || 'balanced';
+    const expressive = () => mode() === 'balanced' || mode() === 'playful';
+    const cooldown = duration => mode() === 'playful' ? duration * .53 : duration;
+    let hoverTarget, hoverId = '', hoverTimer;
+    let swiping, lastSwipe = -6000, lastStartle = -16000, returnTimer;
+    let braced = false, lastBrace = -9000, lastScroll;
+    let lastRotate = -4000, shakeStep, lastShake = -12000, sensorLockedUntil = 0;
+    let physicalPose = '';
 
     function cue(actor, pose, duration, source = 'attention', caption = '') {
-        if (source === 'sensor' && document.activeElement?.matches(formField)) return false;
+        if (!following || mode() === 'quiet' || reduced.matches) return false;
+        if (source !== 'gaze' && document.activeElement?.matches(formField)) return false;
         const detail = { pose, duration, source, caption, played: false };
         actor?.dispatchEvent(new CustomEvent('amr-life', { detail }));
         return detail.played;
@@ -56,7 +65,7 @@
         const actor = activeFigure();
         if (!actor) return;
         // A quiet form keeps its tool and props. The late-night reader can briefly doze.
-        if (window.AmrPose?.current?.pose === 'time-night' && cue(actor, 'doze', 3550, 'rest')) {
+        if (expressive() && window.AmrPose?.current?.pose === 'time-night' && cue(actor, 'doze', 3550, 'rest')) {
             asleep = actor;
             wakeTimer = setTimeout(wake, 3550);
         }
@@ -78,39 +87,118 @@
         const state = attention.get(actor);
         if (state) {
             clearTimeout(state.hover);
+            clearTimeout(state.turn);
+            state.waiting = '';
             state.inside = false;
             state.zone = '';
         }
         actor?.dispatchEvent(new Event('amr-gaze-stop'));
     }
+    // Only the catalog identifier is ever passed to the scene director. A short
+    // dwell filters motion through a long list or a touch-based scroll.
+    function hover(card) {
+        if (hoverTarget === card) return;
+        clearTimeout(hoverTimer);
+        hoverTarget = card;
+        if (hoverId) {
+            hoverId = '';
+            window.dispatchEvent(new CustomEvent('amr-tool-hover', {detail:{tool:''}}));
+        }
+        if (card) hoverTimer = setTimeout(() => {
+            if (!following || hoverTarget !== card || !card.isConnected || !card.getClientRects().length ||
+                card.disabled || card.closest('[inert], [aria-disabled=true]')) return;
+            const app = window.Alpine?.$data(document.querySelector('.app-shell'));
+            if (!app?.isVipMode && (app?.currentGroup === 'sims' ||
+                card.querySelector('.directory-vip')?.getClientRects().length)) return;
+            hoverId = card.dataset.toolId;
+            window.dispatchEvent(new CustomEvent('amr-tool-hover', {detail:{tool:hoverId}}));
+        }, 340);
+    }
+
+    // Smooth from one target to the next, tracking the eyes first. The two
+    // slower joints trail their parents. Stop requesting frames at rest.
+    const joints = [
+        {part:'eyes', tau:31, x:0, y:0},
+        {part:'head', tau:68, x:0, y:0},
+        {part:'shoulders', tau:112, x:0, y:0}
+    ];
+    let targetX = 0, targetY = 0, followFrame = 0, lastTick = 0;
+    function trace(now) {
+        followFrame = 0;
+        const dt = Math.min(50, Math.max(1, now - lastTick));
+        lastTick = now;
+        let x = targetX, y = targetY, moving = false;
+        for (const joint of joints) {
+            const alpha = 1 - Math.exp(-dt / joint.tau);
+            const nx = joint.x + alpha * (x - joint.x);
+            const ny = joint.y + alpha * (y - joint.y);
+            const settled = Math.abs(nx - targetX) + Math.abs(ny - targetY) < .009;
+            x = settled ? targetX : nx;
+            y = settled ? targetY : ny;
+            if (!settled) moving = true;
+            if (joint.x.toFixed(2) !== x.toFixed(2)) pageFigure.style.setProperty('--amr-' + joint.part + '-x', x.toFixed(2));
+            if (joint.y.toFixed(2) !== y.toFixed(2)) pageFigure.style.setProperty('--amr-' + joint.part + '-y', y.toFixed(2));
+            joint.x = x; joint.y = y;
+        }
+        if (moving && following) followFrame = requestAnimationFrame(trace);
+    }
+    function track(x, y) {
+        const strength = mode() === 'professional' ? .42 : 1;
+        if (following && targetX === clamp(x) * strength && targetY === clamp(y) * strength) return;
+        targetX = clamp(x) * strength;
+        targetY = clamp(y) * strength;
+        if (!following) {
+            cancelAnimationFrame(followFrame);
+            followFrame = 0;
+            for (const joint of joints) {
+                joint.x = joint.y = 0;
+                pageFigure.style.removeProperty('--amr-' + joint.part + '-x');
+                pageFigure.style.removeProperty('--amr-' + joint.part + '-y');
+            }
+        } else if (!followFrame) {
+            lastTick = performance.now();
+            followFrame = requestAnimationFrame(trace);
+        }
+    }
     function notice(actor, box) {
-        if (look.control) { forget(actor); return; }
         const dx = look.x - box.left - box.width / 2;
         const dy = look.y - box.top - box.height * .21;
         const inside = look.x >= box.left && look.x <= box.right && look.y >= box.top && look.y <= box.bottom;
-        if (look.pressed && inside) { forget(actor); return; }
+        if (look.pressed && inside) { forget(actor); track(0, 0); return; }
+        track(dx / Math.max(box.width, innerWidth * .27), dy / Math.max(box.height, innerHeight * .29));
         let state = attention.get(actor);
         if (!state) {
-            state = { zone:'', inside:false, startled:-15000, listened:-15000, patted:-3000 };
+            state = { zone:'', inside:false, listened:-15000, patted:-3000 };
             attention.set(actor, state);
         }
         const now = performance.now();
-        if (!inside && window.AmrPose?.current?.pose.startsWith('tool-')) {
-            if (state.inside || state.zone) forget(actor);
-            return;
-        }
         const zone = direction(dx, dy, box.width * .12, box.height * .09, state.zone);
-        if (zone !== state.zone && cue(actor, 'gaze-' + zone, 0, 'gaze')) state.zone = zone;
+        if (zone !== state.zone && zone !== state.waiting) {
+            clearTimeout(state.turn);
+            state.waiting = zone;
+            state.turn = setTimeout(() => {
+                state.waiting = '';
+                if (following && look && cue(actor, 'gaze-' + zone, 0, 'gaze')) state.zone = zone;
+            }, 68);
+        } else if (zone === state.zone && state.waiting) {
+            clearTimeout(state.turn); state.waiting = '';
+        }
+        if (expressive() && look.speed > 1.7 && now - lastStartle > cooldown(15000) &&
+            Math.abs(dx) < box.width && dy > -box.height * .45 && dy < box.height &&
+            !look.pressed && !look.control && cue(actor, 'startle', 610)) {
+            lastStartle = now;
+            clearTimeout(returnTimer);
+            returnTimer = setTimeout(() => cue(actor, 'curious-return', 950), 630);
+        }
         if (inside && !state.inside && !look.pressed) {
             state.entryX = look.x;
-            if (look.speed > 1.85 && now - state.startled > 15000 && cue(actor, 'startle', 650)) state.startled = now;
-            if (now - state.listened > 14000) {
+            if (expressive() && now - state.listened > cooldown(14000) && now - lastStartle > 1100) {
                 state.hover = setTimeout(() => {
                     if (following && state.inside && !actor.matches(':active') && cue(actor, 'listen', 1550)) state.listened = performance.now();
                 }, 1250);
             }
         } else if (!inside) clearTimeout(state.hover);
-        else if (dy < box.height * .13 && Math.abs(look.x - state.entryX) > box.width * .34 && now - state.patted > 1300) {
+        else if (expressive() && dy < box.height * .13 && Math.abs(look.x - state.entryX) > box.width * .34 && now - state.patted > 1300) {
             state.entryX = look.x;
             if (cue(actor, 'pat', 900)) state.patted = now;
         }
@@ -122,13 +210,14 @@
         if (!window.isSecureContext) label = 'Tilt needs HTTPS';
         else if (!supported) label = 'Tilt unavailable on this device';
         else if (reduced.matches) label = 'Tilt paused for reduced motion';
+        else if (mode() === 'quiet') label = 'Tilt paused in Quiet mode';
         else if (requesting) label = 'Requesting tilt access…';
         else if (feedback) label = feedback;
         else if (listening && !received) label = 'Waiting for phone tilt…';
         else if (enabled && !orientationAllowed) label = 'Disable motion gestures';
         controls.forEach(button => {
             if (button.hidden !== !touch) button.hidden = !touch;
-            button.disabled = !supported || reduced.matches || requesting;
+            button.disabled = !supported || reduced.matches || mode() === 'quiet' || requesting;
             button.setAttribute('aria-pressed', String(enabled));
             const text = button.querySelector('[data-tilt-label]');
             if (text.textContent !== label) text.textContent = label;
@@ -140,6 +229,8 @@
         look = null;
         clearTimeout(touchTimeout);
         touching = false;
+        hover(null);
+        track(0, 0);
         forget(pageFigure);
     }
     const clamp = value => Math.max(-1, Math.min(1, value));
@@ -154,17 +245,19 @@
         if (!frame) frame = requestAnimationFrame(applyLook);
     }
     function pointer(event) {
-        if (!event.isPrimary || event.target.closest?.('[data-amr-tilt]')) return;
+        if (!event.isPrimary || event.target.closest?.('[data-amr-tilt],.amr-invitations')) return;
+        const control = event.target.closest?.(formField);
         if (event.pointerType === 'touch') {
             if (event.type !== 'pointerdown') return;
             touchY = event.clientY;
             touching = true;
-
+            swiping = !control && !companion.contains(event.target) ?
+                {x:event.clientX, y:touchY, time:event.timeStamp} : null;
         } else if (event.buttons || event.type !== 'pointermove') return;
         const gap = previousPointer?.type === event.pointerType ? event.timeStamp - previousPointer.time : Infinity;
         const speed = previousPointer && gap < 150 ? Math.hypot(event.clientX - previousPointer.x, event.clientY - previousPointer.y) / Math.max(14, gap) : 0;
         previousPointer = { x: event.clientX, y: event.clientY, time: event.timeStamp, type: event.pointerType };
-        const control = event.target.closest?.('input,select,textarea,[contenteditable=true],[role=slider],.amr-invitations');
+        if (event.pointerType !== 'touch') hover(event.target.closest?.('.directory-card[data-tool-id]'));
         engaged();
         clearTimeout(touchTimeout);
         touchTimeout = setTimeout(clearLook, event.pointerType === 'touch' ? 800 : 3300);
@@ -184,18 +277,52 @@
         }
     }
     function touchMove(event) {
+        if (event.touches.length !== 1) { swiping = null; return; }
         const y = event.touches[0]?.clientY;
+        if (swiping && expressive()) {
+            const x = event.touches[0].clientX, dx = x - swiping.x;
+            const dt = event.timeStamp - swiping.time;
+            const now = performance.now();
+            if (dt > 400 || Math.abs(y - swiping.y) > 58) swiping = null;
+            else if (Math.abs(dx) > 38 && Math.abs(dx) > Math.abs(y - swiping.y) * 1.4 &&
+                now - lastSwipe > cooldown(4400)) {
+                const b = pageFigure.getBoundingClientRect();
+                if (y >= b.top - 40 && y <= b.bottom + 40 && Math.max(x, swiping.x) > b.left - 70 &&
+                    Math.min(x, swiping.x) < b.right + 70 && cue(pageFigure, dx < 0 ? 'jacket-left' : 'jacket-right', 940)) {
+                    lastSwipe = now;
+                    swiping = null;
+                }
+            }
+        }
         if (touchY != null && y != null && Math.abs(y - touchY) >= 4) {
             scrollDirection = y < touchY ? 'down' : 'up'; scrollAt = performance.now(); touchY = y;
         }
     }
-    function scrolling() {
-        if (!scrollDirection || performance.now() - scrollAt > 1200) return;
+    function touchEnd() { swiping = null; touchY = null; }
+    function scrolling(event) {
+        const time = performance.now();
+        if (!scrollDirection || time - scrollAt > 1200) return;
         engaged();
+        hover(null);
+        const scroller = event.target === document ? document.scrollingElement : event.target;
+        if (!scroller) return;
+        const y = scroller.scrollTop;
+        if (lastScroll?.scroller === scroller && time - lastScroll.time < 110 &&
+            Math.abs(y - lastScroll.y) > Math.max(8, time - lastScroll.time) * 1.25 &&
+            expressive() && !braced && time - lastBrace > cooldown(6700) &&
+            cue(activeFigure(), 'brace', 1350)) {
+            braced = true; lastBrace = time;
+        }
+        lastScroll = {scroller, y, time};
         clearTimeout(scrollTimer);
         scrollTimer = setTimeout(() => {
             const now = performance.now(), dir = scrollDirection;
-            scrollDirection = null;
+            scrollDirection = lastScroll = null;
+            if (braced) {
+                braced = false;
+                if (following) cue(activeFigure(), 'recover', 840);
+                return;
+            }
             if (!following || !dir || now - lastScrollCue < 5000 ||
                 document.activeElement?.matches(formField)) return;
             const actor = activeFigure();
@@ -212,16 +339,24 @@
     }
     function calibrate() {
         neutral = null;
-        gravityReady = received = tiltStartled = false; lowSince = flying = null; tiltX = 0; sensorZone = ''; lastSensorCue = -9000;
+        gravityReady = received = tiltStartled = false; lowSince = flying = shakeStep = null; tiltX = 0; sensorZone = ''; lastSensorCue = -9000;
+        sensorLockedUntil = 0; physicalPose = '';
         pageFigure?.dispatchEvent(new Event('amr-sensor-stop'));
         clearLook();
     }
     function activeFigure() { return inView && !companion.hidden ? pageFigure : null; }
     document.addEventListener('focusin', event => {
-        if (!following || !event.target.matches?.(formField)) return;
+        if (!following) return;
+        const card = event.target.closest?.('.directory-card[data-tool-id]');
+        if (!card && !event.target.matches?.(formField)) { hover(null); return; }
         clearLook();
-        sensorZone = '';
+        sensorZone = physicalPose = '';
         activeFigure()?.dispatchEvent(new Event('amr-sensor-stop'));
+        const b = event.target.getBoundingClientRect();
+        if (!b.width || !b.height) return;
+        if (card) hover(card);
+        schedule({x:b.left + b.width / 2, y:b.top + b.height / 2, control:true});
+        touchTimeout = setTimeout(clearLook, 2000);
     });
     function signal() {
         clearTimeout(readingTimeout);
@@ -236,8 +371,13 @@
         }, 5000);
     }
     function screenChanged() {
+        const now = performance.now();
+        if (now - lastRotate < 320) return;
+        lastRotate = now;
         calibrate();
         if (listening) { waitForSignal(); updateButtons(); }
+        // Layout rotation is public even without motion permission. Never start a sensor here.
+        if (following && touch && expressive() && cue(activeFigure(), 'recover', 990)) sensorLockedUntil = now + 990;
     }
     const delta = (value, initial) => (value - initial + 540) % 360 - 180;
     function shareTilt(roll, pitch) {
@@ -251,7 +391,8 @@
         }
         signal();
         shareTilt(clamp(event.gamma / 90), clamp(event.beta / 120));
-        if (touching) return;
+        const now = performance.now();
+        if (touching || look || document.activeElement?.matches(formField) || now < sensorLockedUntil) return;
         const radians = angle * Math.PI / 180;
         const horizontal = delta(event.gamma, neutral.gamma) * Math.cos(radians) + delta(event.beta, neutral.beta) * Math.sin(radians);
         const vertical = delta(event.beta, neutral.beta) * Math.cos(radians) - delta(event.gamma, neutral.gamma) * Math.sin(radians);
@@ -261,25 +402,58 @@
         if (amount < 32) tiltStartled = false;
         if (amount < 7) {
             if (sensorZone) activeFigure()?.dispatchEvent(new Event('amr-sensor-stop'));
+            if (physicalPose) cue(activeFigure(), 'recover', 650, 'sensor');
             sensorZone = '';
+            physicalPose = '';
+            track(0, 0);
             return;
         }
-        const now = performance.now();
+        track(horizontal / 30, vertical / 30);
         const bearing = direction(horizontal, vertical, 7, 7, sensorZone);
-        if (amount > 43 && !tiltStartled && cue(activeFigure(), 'startle', 850, 'sensor')) {
-            tiltStartled = true; lastSensorCue = now; sensorZone = ''; return;
+        if (expressive() && amount > 43 && !tiltStartled && cue(activeFigure(), 'startle', 760, 'sensor')) {
+            tiltStartled = true; lastSensorCue = now; sensorLockedUntil = now + 760;
+            sensorZone = physicalPose = '';
+            return;
         }
-        if (amount >= 11 && bearing !== sensorZone && now - lastSensorCue > (tiltStartled ? 850 : 120) &&
-            cue(activeFigure(), 'gaze-' + bearing, 0, 'sensor')) {
-            lastSensorCue = now; sensorZone = bearing;
+        const stance = !expressive() ? '' : Math.abs(horizontal) >= (physicalPose ? 14 : 19)
+            ? (horizontal < 0 ? 'balance-left' : 'balance-right') : vertical <= (physicalPose ? -14 : -19) ? 'lean-in' : '';
+        if (amount >= 11 && (stance !== physicalPose || !stance && bearing !== sensorZone) && now - lastSensorCue > 145 &&
+            cue(activeFigure(), stance || 'gaze-' + bearing, 0, 'sensor')) {
+            lastSensorCue = now; sensorZone = bearing; physicalPose = stance;
+        }
+    }
+    function shake(vector, now) {
+        if (!expressive() || touching || flying || now - lastShake < cooldown(12000) ||
+            now < sensorLockedUntil || document.activeElement?.matches(formField)) return;
+        // Require two quick reversals along one axis. A single bump or the force
+        // of gravity alone cannot trigger the dizzy clip.
+        const axis = Math.abs(vector.x) > Math.abs(vector.y) ? 'x' : 'y';
+        const peak = vector[axis];
+        if (Math.abs(peak) < 12) return;
+        if (!shakeStep || shakeStep.axis !== axis || now - shakeStep.time > 360) {
+            shakeStep = {axis, peak, time:now, count:1};
+            return;
+        }
+        if (peak * shakeStep.peak >= 0 || now - shakeStep.time < 45) return;
+        shakeStep.peak = peak;
+        shakeStep.time = now;
+        if (++shakeStep.count >= 3 && cue(activeFigure(), 'dizzy', 1660, 'sensor')) {
+            shakeStep = null;
+            lastShake = now; sensorLockedUntil = now + 1660;
+            physicalPose = sensorZone = '';
+            track(0, 0);
         }
     }
     function accelerate(event) {
         const vector = event.accelerationIncludingGravity;
-        if (!vector || ![vector.x, vector.y, vector.z].every(Number.isFinite)) return;
-        const magnitude = Math.hypot(vector.x, vector.y, vector.z);
+        const valid = sample => sample && [sample.x, sample.y, sample.z].every(Number.isFinite);
+        const sample = valid(event.acceleration) ? event.acceleration : vector;
+        if (!valid(sample)) return;
         const now = performance.now();
         signal();
+        shake(sample, now);
+        if (!expressive() || now < sensorLockedUntil || !valid(vector)) return;
+        const magnitude = Math.hypot(vector.x, vector.y, vector.z);
         if (magnitude >= 6) {
             lowSince = null;
             if (flying) { cue(flying, 'land', 820, 'sensor'); lastSensorCue = now; flying = null; }
@@ -296,7 +470,7 @@
     }
     function availability() {
         const viewAvailable = !document.hidden && !paused && !document.querySelector('dialog[open]');
-        const blocked = !viewAvailable || reduced.matches || document.body.classList.contains('zen-mode') ||
+        const blocked = !viewAvailable || mode() === 'quiet' || reduced.matches || document.body.classList.contains('zen-mode') ||
             companion.matches('[data-dragging]');
         const active = !blocked && !!activeFigure();
         if (Boolean(active) !== following) {
@@ -310,6 +484,8 @@
                 document.addEventListener('keydown', keyActivity, { passive: true });
                 document.addEventListener('wheel', wheel, { passive: true });
                 document.addEventListener('touchmove', touchMove, { passive: true });
+                document.addEventListener('touchend', touchEnd, { passive: true });
+                document.addEventListener('touchcancel', touchEnd, { passive: true });
                 document.addEventListener('scroll', scrolling, { capture: true, passive: true });
             } else {
                 document.removeEventListener('pointermove', pointer);
@@ -319,8 +495,12 @@
                 document.removeEventListener('keydown', keyActivity);
                 document.removeEventListener('wheel', wheel);
                 document.removeEventListener('touchmove', touchMove);
+                document.removeEventListener('touchend', touchEnd);
+                document.removeEventListener('touchcancel', touchEnd);
                 document.removeEventListener('scroll', scrolling, true);
-                clearTimeout(scrollTimer); scrollDirection = null; previousPointer = null;
+                touchEnd();
+                clearTimeout(returnTimer); clearTimeout(scrollTimer); scrollDirection = lastScroll = null;
+                previousPointer = null; braced = false;
                 clearTimeout(restTimer); clearTimeout(wakeTimer); restTimer = 0; asleep = null;
                 pageFigure?.dispatchEvent(new Event('amr-attention-stop'));
                 clearLook();
@@ -350,7 +530,7 @@
         catch { return false; }
     }
     async function toggle(event) {
-        if (!event.isTrusted || requesting || reduced.matches || !supported) return;
+        if (!event.isTrusted || requesting || reduced.matches || mode() === 'quiet' || !supported) return;
         feedback = '';
         if (enabled) {
             enabled = false;
@@ -395,6 +575,10 @@
     dialogs.observe(document.body, { childList: true });
     reduced.addEventListener('change', () => {
         if (reduced.matches) { ++attempt; requesting = enabled = false; feedback = ''; clearLook(); }
+        availability();
+    });
+    window.addEventListener('amr-mode-change', () => {
+        calibrate();
         availability();
     });
     document.addEventListener('visibilitychange', availability);

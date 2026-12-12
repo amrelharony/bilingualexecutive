@@ -5,7 +5,7 @@
   window.__mascotLoaderStarted = true;
 
   let pending;
-  const enhancements = ['sono-engine.js?v=quiet-1', 'companion-sprites.js?v=memory-1'];
+  const enhancements = ['sono-engine.js?v=quiet-1', 'companion-sprites.js?v=life-1'];
   const scripts = new Map();
   function loadScript(file) {
     if (scripts.has(file)) return scripts.get(file);

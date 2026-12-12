@@ -114,13 +114,16 @@
 
         function react(pose, message = reactions[pose], activity) {
             if (!Object.hasOwn(reactions, pose) || document.hidden || thinking) return;
+            const mode = window.AmrLife?.mode;
+            if (mode === 'quiet' || (mode === 'professional' && pose === 'tool-input')) return;
             if (pose === 'cheer' && message === reactions.cheer &&
-                (transient?.[0] === 'tool-result' || Date.now() < quietUntil)) return;
+                (section?.[0].startsWith('tool-') || transient?.[0].startsWith('tool-') || Date.now() < quietUntil)) return;
             const replay = !pose.startsWith('tool-') || transient?.[0] !== pose;
             transient = [pose, message, activity];
             clearTimeout(timer);
             render(replay);
-            timer = setTimeout(() => { transient = null; render(); }, pose === 'tool-result' ? 4800 : 2200);
+            timer = setTimeout(() => { transient = null; render(); },
+                activity?.repeated ? 1200 : pose === 'tool-result' ? 4800 : 2200);
         }
 
         function refreshCalendar() {
@@ -157,6 +160,11 @@
             });
         }
 
+        window.addEventListener('amr-mode-change', () => {
+            clearTimeout(timer);
+            transient = null;
+            render(true);
+        });
         document.addEventListener('visibilitychange', () => {
             if (document.hidden) { clearTimeout(timer); transient = null; }
             refreshCalendar();
@@ -184,7 +192,8 @@
         observeApp();
         window.AmrToolActivity?.subscribe((pose, activity) => {
             if (activity?.repeated) quietUntil = Date.now() + 2200;
-            if (pose) react(pose, activity.comparison?.cue || activity.caption, activity);
+            if (!pose && activity?.repeated && activity.phase === 'same') react('tool-result', '', activity);
+            else if (pose) react(pose, pose === 'tool-input' ? '' : activity.comparison?.cue || activity.caption, activity);
             else if (transient?.[0].startsWith('tool-') ||
                 (activity?.repeated && transient?.[0] === 'cheer' && transient[1] === reactions.cheer)) {
                 clearTimeout(timer);

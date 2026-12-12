@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <base href="../">
   <title>Amr’s scene gallery · The Bilingual Executive</title>
+  <link rel="stylesheet" href="assets/amr-life.css?v=life-1">
   <style>
     *{box-sizing:border-box}
     body{margin:0;background:#f5f1e6;color:#193c36;font:1rem/1.5 system-ui,sans-serif}
@@ -19,6 +20,22 @@
     :focus-visible{outline:3px solid #b6652d;outline-offset:2px}
     .board{position:relative;display:grid;place-items:center;margin:14px 0 10px;background:#e7e7d9;border-radius:18px;border:1px solid #c5ccbb;overflow:hidden}
     .board.dark{background:#172c2b}
+    .board{background:radial-gradient(ellipse at 50% 40%,#faf7e8,#dfdfcd)}
+    .board::before{content:'';position:absolute;bottom:6%;width:7em;height:.8em;background:#1c383628;filter:blur(3px);border-radius:50%}
+    #drawing{position:relative}
+    #phase{margin-top:.45rem}
+    .fields{display:grid;gap:.4rem;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}
+    .fields>div{min-width:0}
+    .fields select{padding-inline:.4rem}
+    .fields label{margin:0 0 .3rem}
+    #phase-box label{font-size:.9rem;margin:.6rem 0 0}
+    h1{font-size:clamp(1.78rem,7.5vw,2.55rem);margin:.6rem 0}
+    .board>button{min-height:44px;background:#fffdf7;color:#193c36}
+    main{padding-top:max(14px,env(safe-area-inset-top));padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+    .controls button{padding-inline:.15rem}
+    @media(max-width:370px){.board>button{font-size:.74rem}#drawing{width:45vw}}
+    @media(max-height:710px){main>p:first-of-type{font-size:.87rem;margin-bottom:.6rem}#drawing{width:min(41vw,28dvh);margin:9px 0}}
+    @media(max-height:595px){main>p:first-of-type{display:none}h1{font-size:1.65rem}.board{margin-top:9px}#status{font-size:.84rem}}
     .board>button{position:absolute;right:8px;bottom:8px;font-size:.8rem;min-width:46px}
     #drawing{display:block;width:min(55vw,190px);aspect-ratio:3/4;margin:18px 0;background-repeat:no-repeat}
     .controls{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:7px}
@@ -31,19 +48,35 @@
   <main>
     <a href="?amr=1">Back to the book</a>
     <h1>Amr’s scene gallery</h1>
-    <p>Choose a drawing to preview it. In the book, Amr responds to Cairo’s clock, weather and calendar.</p>
-    <label for="scene">Scene</label>
-    <select id="scene"></select>
-    <div class="board"><span id="drawing" role="img" aria-label="Amr"></span><button id="backdrop" type="button" aria-pressed="false">Dark backdrop</button></div>
+    <p>Try a gesture or see how Amr reacts to an example. Your results stay unchanged.</p>
+    <div class="fields">
+      <div><label for="collection">Collection</label><select id="collection"></select></div>
+      <div><label for="scene">Scene</label><select id="scene"></select></div>
+    </div>
+    <div id="phase-box" hidden><label for="phase">Example reaction</label><select id="phase">
+      <option value="start">Start a task</option><option value="work">Keep working</option>
+      <option value="edit">Correct an answer</option><option value="invalid">Check a field</option>
+      <option value="calculating">Calculate</option><option value="preview">Preview an example</option>
+      <option value="first">First result</option><option value="improved">Improved result</option>
+      <option value="same">Same result</option><option value="worse">Needs attention</option>
+      <option value="changed">Mixed outcome</option>
+    </select></div>
+    <div class="board"><span id="drawing" role="img" aria-label="Amr"></span><button id="backdrop" type="button" aria-pressed="false">Dark</button></div>
     <div class="controls"><button id="prev" type="button">Previous</button><button id="replay" type="button">Replay</button><button id="next" type="button">Next</button></div>
     <p id="status" role="status"></p>
   </main>
   <script src="js/mascot/amr-scenes.js?v=cairo-2"></script>
-  <script src="js/mascot/amr-art.js?v=figure-3"></script>
+  <script src="js/components/shared/tab-registry.js"></script>
+  <script src="js/mascot/amr-actions.js?v=life-1"></script>
+  <script src="js/mascot/amr-tool-choreography.js?v=life-1"></script>
+  <script src="js/mascot/amr-effects.js?v=life-1"></script>
+  <script src="js/mascot/amr-art.js?v=life-1"></script>
   <script>
     const scene = document.getElementById('scene');
     const drawing = document.getElementById('drawing');
     const status = document.getElementById('status');
+    const collection = document.getElementById('collection');
+    const phase = document.getElementById('phase');
     const names = {egyptNational:'Egyptian National Day', eidFitr:'Eid al-Fitr', eidAdha:'Eid al-Adha', mawlid:'Mawlid al-Nabi', shamElNessim:'Sham El-Nessim', mothersDay:'Mother’s Day',
       ramadanDates:'Ramadan · Offer dates', eidFitrEnvelope:'Eid al-Fitr · Eidiya envelope', shamElNessimKite:'Sham El-Nessim · Fly a kite',
       copticChristmasGift:'Coptic Christmas · Exchange gifts', earthDayWater:'Earth Day · Water the seedling', mothersDayCard:'Mother’s Day · Open the card',
@@ -61,30 +94,62 @@
       'holiday-mothersDayCard':'On Mother’s Day, choose “Open the card” to see the handmade flower.'
     };
     function title(id) {
+      if (id.startsWith('tool-')) return TAB_LABELS[id.slice(5)] || 'Risk Negotiator';
       const key = id.replace(/^(time|weather|holiday|gaze)-/, '');
       return names[key] || key.replace(/([a-z])([A-Z])/g,'$1 $2').replaceAll('-', ' ').replace(/^./, c => c.toUpperCase());
     }
-    function group(label, ids) {
-      const options = document.createElement('optgroup');
-      options.label = label;
-      ids.forEach(id => options.append(new Option(title(id), id)));
-      scene.append(options);
+    const groups = new Map();
+    function group(label,ids) {
+      collection.append(new Option(label,label));
+      groups.set(label,ids);
     }
+    group('Highlights',['drop-pen','selfie','polish','fix-hair','catch-papers','straighten','catch-pointer','mirror','peek','where-were-you','little-book','present']);
+    group('Tool reactions',AmrToolChoreography.tools.map(tool=>'tool-'+tool).sort((a,b)=>title(a).localeCompare(title(b))));
+    group('Study & progress',['turn-page','highlight','retrieve-bookmark','bookmark','mark-quiz','note-saved','quiz-review','quiz-passed','first-chapter','chapter-done','five-tools','progress-chart','graduate','device-transfer','retrieve-folder']);
+    group('Working day',['stretch','coffee-break','clock-in','lunch-break','tea','hydrate','warm-hands','dry-umbrella','catch-coffee','late','pack-up','sleepy','check-math','erase','weigh','stamp','compare-phones','span-gap','hint','reassure']);
+    group('Phone & mouse',['balance-left','balance-right','lean-in','recover','dizzy','jacket-left','jacket-right','brace','curious-return','pat','high-five','startle','listen','lifted','swing-left','swing-right','fly-left','fly-right','land']);
     for (const [label,prefix] of [['Time of day','time-'],['Weather','weather-'],['Holidays','holiday-']]) {
       group(label, AmrScenes.ids.filter(id => id.startsWith(prefix)));
     }
-    group('Gestures', ['listen','bookmark']);
     group('Gaze', ['up-left','up','up-right','left','center','right','down-left','down','down-right'].map(d => 'gaze-'+d));
-    function play() {
-      const id = scene.value, text = scene.selectedOptions[0].parentElement.label + ' · ' + title(id);
-      drawing.setAttribute('aria-label', 'Amr · ' + text);
-      status.textContent = when[id] || text;
-      document.getElementById('replay').disabled = id.startsWith('gaze-');
-      AmrArt.paint(drawing, id);
-      history.replaceState(null, '', location.pathname + '#' + encodeURIComponent(id));
+    function demo(tool,stage) {
+      const isInput = ['start','work','edit','invalid','calculating'].includes(stage);
+      const example = {
+        mysteryshop:{own:{clicks:4},rival:{clicks:2},result:{ownScore:4,rivalScore:2}},
+        capex:{stats:{totalValue:3000,unitCost:1000},analysis:[{type:'CapEx'},{type:'Review'},{type:'OpEx'}]},
+        expgap:{result:{experienceGapIndex:stage==='improved'?1:4,criticalCount:0}},
+        roi:{results:{totalInvestment:50000,annualValue:72000,paybackMonths:8.3}}
+      };
+      const matching = example[tool] && ['first','preview'].includes(stage);
+      const tone = stage==='worse'||stage==='first'&&tool==='mysteryshop'?'caution':stage==='improved'?'positive':'neutral';
+      const activity = {tool,phase:stage,tone,staging:matching || tool==='expgap' && stage==='improved' ?
+        AmrToolChoreography.details(tool,example[tool],null,null,stage):null};
+      AmrArt.warmTool(tool);
+      AmrArt.paint(drawing,isInput?'tool-input':'tool-result',null,activity);
     }
-    const initial = location.hash.slice(1);
-    if (Array.from(scene.options).some(option => option.value === initial)) scene.value = initial;
+    function play() {
+      const id = scene.value, text = collection.value + ' · ' + title(id);
+      const tool = id.startsWith('tool-');
+      document.getElementById('phase-box').hidden = !tool;
+      drawing.setAttribute('aria-label', 'Amr · ' + text);
+      status.textContent = tool ? title(id) + ' · ' + phase.selectedOptions[0].text : when[id] || text;
+      document.getElementById('replay').disabled = id.startsWith('gaze-');
+      if (tool) demo(id.slice(5),phase.value);
+      else AmrArt.paint(drawing, AmrScenes.ids.includes(id) ? 'encore-'+id : id);
+      history.replaceState(null, '', location.pathname + '#' + encodeURIComponent(id) + (tool ? '/' + phase.value : ''));
+    }
+    function selectGroup(initial) {
+      const ids = groups.get(collection.value);
+      scene.replaceChildren(...ids.map(id=>new Option(title(id),id)));
+      if (ids.includes(initial)) scene.value = initial;
+    }
+    const [initial,stage] = location.hash.slice(1).split('/');
+    for (const [label,ids] of groups) if (ids.includes(initial)) collection.value=label;
+    if (Array.from(phase.options).some(o=>o.value===stage)) phase.value=stage;
+    else phase.value='first';
+    selectGroup(initial);
+    collection.addEventListener('change',()=>{selectGroup();play()});
+    phase.addEventListener('change', play);
     scene.addEventListener('change', play);
     for (const [id,step] of [['prev',-1],['next',1]]) {
       document.getElementById(id).addEventListener('click', () => {
@@ -94,7 +159,9 @@
     }
     document.getElementById('replay').addEventListener('click', () => AmrArt.replay(drawing));
     document.getElementById('backdrop').addEventListener('click', event => {
-      event.currentTarget.setAttribute('aria-pressed', String(drawing.parentElement.classList.toggle('dark')));
+      const dark = drawing.parentElement.classList.toggle('dark');
+      event.currentTarget.setAttribute('aria-pressed', String(dark));
+      event.currentTarget.textContent = dark ? 'Light' : 'Dark';
     });
     play();
   </script>

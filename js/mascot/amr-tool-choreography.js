@@ -1,0 +1,487 @@
+/* The six poses on each tool's own sheet are rest, reach, use, present,
+   approve and inspect. Build a short performance around the real task, with
+   no persistence, raw input text, form mutations or animation timers here. */
+(() => {
+    'use strict';
+    // [gesture, prop detail, beat in ms, direction of a better headline]
+    // Zero means a change is not intrinsically good or bad. For instance,
+    // a higher CapEx share or a larger team is not necessarily preferable.
+    const catalog = {
+        fintechimmune:    ['guard',   'shield', 165, 1],
+        expgap:           ['measure', 'tape',   175,-1],
+        marginrisk:       ['balance', 'coin',   170,-1],
+        dumbpipe:         ['listen',  'gear',   185,-1],
+        batchgauge:       ['dial',    'clock',  160, 1],
+        singleview:       ['scan',    'person', 185, 1],
+        silodensity:      ['connect', 'link',   170,-1],
+        excelfragility:   ['inspect', 'chart',  160,-1],
+        esgchain:         ['trace',   'link',   175,-1],
+        'cultural-debt':  ['sort',    'book',   180, 1],
+        hippo:            ['move',    'person', 205,-1],
+        watermelonscan:   ['open',    'search', 185, 1],
+        blameidx:         ['trace',   'person', 180,-1],
+        labaudit:         ['inspect', 'search', 165,-1],
+        culture:          ['measure', 'chart',  175,-1],
+        psysafety:        ['guard',   'person', 195, 1],
+        empiricism:       ['compare', 'search', 160, 1],
+        dodaudit:         ['stamp',   'check',  150, 1],
+        zombiescrum:      ['mark',    'clock',  175,-1],
+        waterscrumfall:   ['build',   'clock',  195,-1],
+        featurefactory:   ['turn',    'gear',   175,-1],
+        govgap:           ['measure', 'tape',   195,-1],
+        govquadrant:      ['plot',    'flag',   150, 1],
+        shadowrisk:       ['guard',   'search', 170,-1],
+        cloudbillshock:   ['open',    'receipt',200,-1],
+        shadow:           ['inspect', 'shield', 185,-1],
+        datagov:          ['sort',    'folder', 190, 0],
+        p2pready:         ['move',    'phone',  145, 1],
+        maturity:         ['build',   'flag',   175, 1],
+        zombieproj:       ['connect', 'gear',   165,-1],
+        assessment:       ['mark',    'pencil', 140, 1],
+        dt_tracker:       ['plot',    'chart',  170, 1],
+        adaptation:       ['turn',    'flag',   180, 1],
+        'bilingual-compass':['dial',  'flag',   175, 1],
+        'talent-radar':   ['scan',    'person', 165, 1],
+        tshape:           ['measure', 'person', 185, 1],
+        talent:           ['scan',    'card',   150, 0],
+        boardroom:        ['sort',    'person', 170, 1],
+        resisttype:       ['press',   'gear',   180,-1],
+        stratcompass:     ['trace',   'flag',   190, 0],
+        agenticready:     ['mark',    'gear',   165, 1],
+        factsaudit:       ['open',    'folder', 160, 1],
+        factspentest:     ['inspect', 'shield', 190, 1],
+        ailockin:         ['guard',   'link',   190,-1],
+        invismap:         ['trace',   'search', 160, 1],
+        superapp:         ['sort',    'phone',  155,-1],
+        embedthreat:      ['inspect', 'card',   205,-1],
+        detector:         ['scan',    'search', 160, 1],
+        readiness:        ['lift',    'flag',   170, 1],
+        boardtriage:      ['sort',    'folder', 145, 1],
+        repairkit:        ['lift',    'gear',   180,-1],
+        sprintcheck:      ['mark',    'flag',   165, 1],
+        cognitive:        ['connect', 'lightbulb',170,-1],
+        stats:            ['dial',    'chart',  150, 0],
+        feed:             ['open',    'lightbulb',160,0],
+        glossary:         ['scan',    'book',   170, 0],
+        library:          ['sort',    'book',   150, 0],
+        unbundle:         ['sort',    'card',   190,-1],
+        fintechplan:      ['plot',    'flag',   190, 0],
+        hiddenspread:     ['compare', 'coin',   185,-1],
+        dumbpipecost:     ['turn',    'coin',   165, 1],
+        piicarry:         ['guard',   'folder', 180,-1],
+        excelfactory:     ['press',   'chart',  170,-1],
+        legacy:           ['inspect', 'gear',   195,-1],
+        geology:          ['scan',    'clock',  180,-1],
+        greenlight:       ['lift',    'lightbulb',150,1],
+        safetyplan:       ['guard',   'shield', 195, 1],
+        agilecompliance:  ['connect', 'bridge', 180, 1],
+        bioniceconomics:  ['balance', 'clock',  190, 1],
+        aivelocity:       ['dial',    'clock',  135, 1],
+        velvalue:         ['dial',    'chart',  185, 0],
+        guardrails:       ['build',   'shield', 170, 1],
+        canvas:           ['plot',    'pencil', 150, 1],
+        dpcanvas:         ['build',   'card',   185, 1],
+        datacontract:     ['mark',    'receipt',170, 0],
+        datamesh:         ['connect', 'link',   150, 0],
+        lineage:          ['trace',   'chart',  170, 1],
+        dataslo:          ['dial',    'check',  165, 1],
+        capex:            ['sort',    'ticket', 155, 0],
+        vsfunding:        ['trace',   'coin',   195, 0],
+        vsm:              ['trace',   'clock',  165,-1],
+        ias38:            ['balance', 'receipt',195, 0],
+        twoinbox:         ['sort',    'ticket', 175, 1],
+        vendor:           ['open',    'receipt',190, 0],
+        vendorpyramid:    ['build',   'person', 165, 0],
+        vested:           ['connect', 'receipt',175, 0],
+        goldilocks:       ['compare', 'card',   195, 1],
+        bubblekit:        ['guard',   'gear',   175, 1],
+        shields:          ['guard',   'coin',   190, 0],
+        charter:          ['mark',    'receipt',190, 1],
+        flow:             ['turn',    'clock',  160, 1],
+        franchise:        ['open',    'coin',   180, 0],
+        scaleroadmap:     ['open',    'flag',   190, 0],
+        turnaround:       ['dial',    'flag',   165, 1],
+        adr:              ['compare', 'book',   190, 0],
+        kpi:              ['plot',    'chart',  160, 0],
+        repair:           ['turn',    'gear',   165, 0],
+        skillmatrix:      ['mark',    'person', 160, 1],
+        reskill:          ['lift',    'lightbulb',175,0],
+        jargonbuilder:    ['compare', 'card',   160, 1],
+        claylayer:        ['open',    'person', 195,-1],
+        nbc:              ['compare', 'card',   145, 0],
+        eagles:           ['lift',    'flag',   205, 1],
+        mmr:              ['sort',    'card',   155, 1],
+        storyboard:       ['move',    'card',   175, 1],
+        reversementor:    ['connect', 'person', 200, 1],
+        memo:             ['sort',    'receipt',180, 1],
+        policyencoder:    ['compare', 'check',  170, 0],
+        threelevelai:     ['build',   'gear',   170, 0],
+        aikillswitch:     ['press',   'shield', 155, 0],
+        adaptflywheel:    ['dial',    'gear',   180, 1],
+        flywheel:         ['turn',    'gear',   135, 1],
+        threephaseroadmap:['trace',   'flag',   165, 1],
+        'three-r':        ['turn',    'person', 170, 0],
+        phygital:         ['press',   'phone',  150, 0],
+        onyx:             ['move',    'coin',   165, 1],
+        fintechattack:    ['move',    'flag',   185, 1],
+        conway:           ['connect', 'person', 185, 0],
+        escaperoom:       ['turn',    'clock',  145, 1],
+        silobreaker:      ['open',    'bridge', 170, 1],
+        strangler:        ['trace',   'gear',   175, 1],
+        swampescape:      ['move',    'bridge', 200, 0],
+        workingsoftware:  ['inspect', 'check',  165,-1],
+        clapforred:       ['lift',    'card',   160, 0],
+        redscreen:        ['scan',    'shield', 145, 0],
+        bingo:            ['stamp',   'card',   145, 0],
+        zombieroom:       ['open',    'clock',  185, 0],
+        auditgame:        ['inspect', 'receipt',165, 0],
+        regsim:           ['plot',    'shield', 165, 0],
+        risksim:          ['balance', 'shield', 195, 0],
+        govtightrope:     ['balance', 'scale',  180, 1],
+        hirefire:         ['compare', 'person', 200, 0],
+        bubblesim:        ['guard',   'person', 165, 1],
+        lighthousescale:  ['compare', 'lightbulb',160,0],
+        lighthouseconsole:['dial',    'lightbulb',150,1],
+        gemba:            ['mark',    'search', 180, 1],
+        hipposim:         ['move',    'person', 165, 0],
+        resistneg:        ['connect', 'link',   195, 1],
+        bilingual90day:   ['turn',    'clock',  190, 1],
+        whatif:           ['move',    'flag',   175, 0],
+        meridianday1:     ['scan',    'card',   175, 1],
+        instantloanmvp:   ['press',   'phone',  165, 1],
+        simulator:        ['turn',    'flag',   155, 1],
+        future:           ['inspect', 'chart',  200, 1],
+        aria:             ['dial',    'person', 175, 1],
+        selfdrive:        ['turn',    'coin',   175, 1],
+        bionicbank:       ['build',   'gear',   155, 1],
+        superbuilder:     ['build',   'phone',  155, 0],
+        translator:       ['compare', 'book',   155, 0],
+        roi:              ['balance', 'coin',   150, 1],
+        board:            ['plot',    'chart',  185, 0],
+        squad:            ['move',    'person', 180, 0],
+        compdef:          ['guard',   'shield', 180,-1],
+        roleplay:         ['listen',  'folder', 190, 0],
+        roadmap12:        ['trace',   'clock',  190, 0],
+        mysteryshop:      ['compare', 'phone',  145,-1],
+        excel:            ['mark',    'chart',  150,-1],
+        dataswamp:        ['connect', 'chart',  170, 1],
+        ticker:           ['dial',    'clock',  140,-1],
+        lighthouse:       ['lift',    'lightbulb',185,1],
+        andoncord:        ['press',   'flag',   135, 0],
+        omar2015:         ['scan',    'receipt',165, 0],
+        'national-rails': ['press',   'card',   155, 1]
+    };
+
+    // Keep comparisons within the same saved task and scale. A different mix
+    // of simulation moves, thresholds, wording or score units has no sign.
+    function compare(current, previous) {
+        if (!current || !previous || previous.tool !== current.tool ||
+            previous.taskKey !== current.taskKey) return 'first';
+        if (current.fingerprint && current.fingerprint === previous.fingerprint) return 'same';
+        if (current.kind === 'decision' || previous.kind === 'decision') return 'changed';
+        const before = previous.metric, after = current.metric;
+        const sign = catalog[current.tool]?.[3];
+        if (sign && comparable(before,after)) {
+            // The comparison caption rounds to three fractional digits.
+            const delta = (Math.round(after.value * 1000) - Math.round(before.value * 1000)) * sign;
+            if (delta > 0 && !(previous.tone === 'positive' && current.tone === 'caution')) return 'improved';
+            if (delta < 0 && !(previous.tone === 'caution' && current.tone === 'positive')) return 'worse';
+        }
+        if (previous.tone === 'positive' && current.tone === 'caution') return 'worse';
+        if (previous.tone === 'caution' && current.tone === 'positive') return 'improved';
+        return 'changed';
+    }
+
+    const unit = n => Math.max(0, Math.min(1, n));
+    const nonnegative = n => Number.isFinite(n) && n >= 0;
+    // Counts are animation beats (never a displayed total). Group large batches
+    // so thousands of tickets or clicks do not create thousands of timers.
+    function cue(icon, action, side = 'center', level = .5, count = 1) {
+        return { icon, action, side, level:unit(level), count:Math.max(1, Math.min(5, Math.round(count))) };
+    }
+    function inputCue(tool, target) {
+        const id = target?.id || '';
+        if (tool === 'mysteryshop') {
+            if (id.startsWith('shop-own-')) return cue('phone','tap','right');
+            if (id.startsWith('shop-rival-')) return cue('phone','tap','left');
+        }
+        if (tool === 'capex') {
+            if (id === 'forge-capex-cost') return cue('coin','pulse');
+            if (id === 'forge-capex-sensitivity') return cue('scale','balance');
+        }
+        if (tool === 'roi') {
+            if (/weeks|cycle/.test(id)) return cue('clock','pulse');
+            if (/cost-avoided|revenue/.test(id)) return cue('coin','grow','right');
+            if (/squad|software/.test(id)) return cue('coin','move','left');
+        }
+        if (tool === 'expgap') {
+            const field = target?.getAttribute?.('x-model.number');
+            if (field === 'tp.benchmark' || field === 'tp.score') {
+                return cue('tape','move',field === 'tp.score' ? 'left' : 'right');
+            }
+        }
+        return null;
+    }
+
+    function simulationIcon(measure, fallback) {
+        const label = measure.label;
+        if (measure.unit === '$' || measure.unit === '$M' || /budget|discount|profit|fee revenue/i.test(label)) return 'coin';
+        if (/team|morale|customer|patience|trust|users|satisfaction|standing|political|credibility|stress/i.test(label)) return 'person';
+        if (/safety|risk|health|damage|scrutiny|quality|resilience|stability|toxicity/i.test(label)) return 'shield';
+        if (/day|speed|timeline|time|progress|quarter|level/i.test(label)) return 'clock';
+        if (/technology|capabilities|coupling|transfers|readiness|technical|innovation/i.test(label)) return 'gear';
+        return fallback;
+    }
+    function comparable(a,b) {
+        return a && b && a.label === b.label && a.unit === b.unit &&
+            Number.isFinite(a.value) && Number.isFinite(b.value);
+    }
+
+    // Build temporary cues from committed model data only. Do not keep an
+    // Alpine scope, names, ticket text, raw monetary figures or typed values.
+    function details(tool, state, current, previous, phase) {
+        const metric = current?.metric;
+        const outOf = metric?.unit?.match(/^\/(\d+)$/)?.[1];
+        const max = metric?.unit === '%' ? 100 : Number(outOf);
+        const prior = previous?.metric;
+        const relative = comparable(metric,prior) && metric.value !== prior.value;
+        const divisor = relative ? Math.max(max || 0, Math.abs(metric.value), Math.abs(prior.value)) : max;
+        const signed = metric?.value < 0 || relative && prior.value < 0;
+        const ratio = n => unit(signed ? .5 + .5 * n / divisor : n / divisor);
+        const level = divisor && Number.isFinite(metric?.value) ? ratio(metric.value) : .5;
+        const beforeLevel = relative ? ratio(prior.value) : .5;
+        const scene = [];
+        const consequences = [];
+        const add = (pose, icon, action, side, strength, count, duration = 1.4) =>
+            scene.push({pose, beat:cue(icon,action,side,strength,count), duration});
+        switch (tool) {
+            case 'mysteryshop': {
+                const r = state?.result;
+                if (!nonnegative(r?.ownScore) || !nonnegative(r?.rivalScore)) break;
+                const high = Math.max(r.ownScore,r.rivalScore);
+                if (!high) break;
+                // The red phone in Amr's pointing frame is on the right.
+                for (const [app, side, score] of [['own','right',r.ownScore], ['rival','left',r.rivalScore]]) {
+                    const taps = Number(state[app]?.clicks);
+                    const hasTaps = Number.isSafeInteger(taps) && taps > 0;
+                    add(1,'phone','appear',side,score / high,1,.85);
+                    add(2,'phone',hasTaps ? 'tap' : 'pulse',side,score / high,hasTaps ? taps : 1,
+                        hasTaps ? 1.15 + Math.min(taps,5) * .39 : 1.4);
+                }
+                const gap = r.ownScore - r.rivalScore;
+                add(gap > 0 && phase !== 'preview' ? 5 : 1, 'scale','balance',
+                    gap > 0 ? 'right' : gap < 0 ? 'left' : 'center', Math.abs(gap) / high,1,2.1);
+                if (phase === 'improved') add(2,'phone','shift','right',r.ownScore / high);
+                break;
+            }
+            case 'roi': {
+                const r = state?.results;
+                if (!nonnegative(r?.totalInvestment) || !nonnegative(r?.annualValue)) break;
+                const largest = Math.max(1,r.totalInvestment,r.annualValue);
+                for (const [sum, side] of [[r.totalInvestment,'left'],[r.annualValue,'right']]) {
+                    if (!sum) continue;
+                    add(1,'coin','appear',side,sum / largest,1,.85);
+                    add(2,'coin','grow',side,sum / largest,Math.ceil(5 * sum / largest),1.9);
+                }
+                const net = r.annualValue - r.totalInvestment;
+                add(1,'scale','balance',net === 0 ? 'center' : net > 0 ? 'right' : 'left',Math.abs(net) / largest,1,2.0);
+                if (r.totalInvestment && (nonnegative(r.paybackMonths) || r.paybackMonths === 'Never')) {
+                    const months = r.paybackMonths;
+                    add(2,'clock',months === 'Never' ? 'pulse' : 'grow',months > 12 ? 'right' : 'center',
+                        months === 'Never' ? 0 : months / 12,1,2.5);
+                }
+                break;
+            }
+            case 'capex': {
+                const s = state?.stats;
+                if (!nonnegative(s?.totalValue) || !s.totalValue) break;
+                const batch = state.analysis;
+                if (!Array.isArray(batch) || !batch.length) break;
+                // Animate actual classifications in order for a small run.
+                // For a long list use the three summary stacks in the report.
+                const batches = batch.length <= 5 ? batch.map(row => [row.type,1]) :
+                    [['CapEx',s.capexValue / s.unitCost],['OpEx',s.opexValue / s.unitCost],['Review',s.reviewValue / s.unitCost]];
+                add(1,'ticket','appear','center',1,batch.length);
+                for (const [type, quantity] of batches) {
+                    if (!nonnegative(quantity) || !quantity) continue;
+                    if (type === 'Review') add(phase === 'preview' ? 2 : 5,'search','pulse','center',quantity / batch.length,1,1.9);
+                    else if (type === 'CapEx' || type === 'OpEx') {
+                        add(2,'ticket','shift',type === 'CapEx' ? 'left' : 'right',quantity / batch.length,quantity,1.5);
+                    }
+                }
+                // These are provisional classifications. The stamp is a
+                // receipt for the run, never approval of the accounting.
+                add(3,'receipt',phase === 'preview' ? 'appear' : 'stamp','center',1);
+                break;
+            }
+            case 'expgap': {
+                const gap = state?.result?.experienceGapIndex;
+                if (!nonnegative(gap)) break;
+                const before = previous?.metric;
+                if (before && before.label === metric?.label && before.unit === metric.unit && nonnegative(before.value)) {
+                    add(1,'tape','appear','left',before.value / 9);
+                }
+                add(2,'tape','grow','right',gap / 9,1,2.1);
+                if (nonnegative(state.result.criticalCount) && state.result.criticalCount > 0) {
+                    add(2,'search','pulse','right',gap / 9,state.result.criticalCount,1.6);
+                }
+                if (phase === 'improved' || (!gap && phase !== 'preview')) {
+                    add(1,'bridge','appear','left',0);
+                    add(3,'bridge','grow','right',1 - gap / 9,1,2.2);
+                }
+                break;
+            }
+        }
+        // Simulation metrics can pull in different directions. Show the
+        // trade-off with one cue per changed measure, without assigning an
+        // overall win to a single move, or comparing two different stages.
+        if ((current?.kind === 'decision' || current?.kind === 'simulation') && previous &&
+            previous.taskKey === current.taskKey && previous.tool === tool && phase !== 'preview') {
+            for (const change of current.measures || []) {
+                const priorMeasure = previous.measures?.find(item => comparable(item,change));
+                if (!priorMeasure || change.value === priorMeasure.value) continue;
+                const divisor = Math.max(Math.abs(priorMeasure.value), Math.abs(change.value));
+                const difference = change.value - priorMeasure.value;
+                const icon = simulationIcon(change, catalog[tool]?.[1] || 'chart');
+                consequences.push(cue(icon,'shift',difference > 0 ? 'right' : 'left',Math.abs(difference) / divisor));
+                if (consequences.length >= 3) break;
+            }
+        }
+        // A blank lookup invites another search. Displaying a book or page
+        // turn would incorrectly suggest that a match was found.
+        if (current?.kind === 'lookup' && metric && /entries/i.test(metric.label)) {
+            if (metric.value === 0) {
+                add(1,'search','appear','left',.25);
+                add(2,'search','move','right',.75);
+            } else if (metric.value > 0) {
+                add(1,'search','appear','center',.5);
+                add(2,catalog[tool][1],'shift','right',1,metric.value,2.2);
+            }
+        }
+        return {level, beforeLevel, scene, consequences};
+    }
+
+    // [hand position, effect, side, multiple of this prop's beat].
+    // The empty hand frames separate individual taps and lifts.
+    const gestures = {
+        guard:   [[1,'appear','left',1.1],[2,'grow','center',1.5],[1,'pulse','center',1.35]],
+        listen:  [[1,'appear','right',.8],[2,'pulse','right',2.2],[1,null,null,1.5]],
+        dial:    [[1,'appear','left',1.2],[2,'move','right',1.4],[1,'pulse','right',1.1]],
+        scan:    [[1,'appear','left',1],[2,'move','center',1.25],[2,'shift','right',1.5]],
+        connect: [[1,'appear','left',1],[2,'appear','right',1],[2,'grow','center',1.8]],
+        inspect: [[1,'appear','right',1.2],[2,'grow','right',1.75],[2,'pulse','right',1.4]],
+        trace:   [[1,'appear','left',1],[2,'move','center',1.5],[1,'move','right',1.4]],
+        sort:    [[1,'appear','center',.8],[2,'shift','left',1.15],[1,null,null,.95],[2,'shift','right',1.4]],
+        move:    [[1,'appear','left',1],[1,'move','center',1.3],[2,'shift','right',1.5]],
+        open:    [[0,null,null,.85],[1,'appear','center',1.2],[2,'grow','center',1.95]],
+        measure: [[1,'appear','left',1],[2,'grow','right',1.7],[1,'pulse','right',1.6]],
+        compare: [[1,'appear','left',1.3],[2,'appear','right',1.4],[1,'balance','center',1.6]],
+        stamp:   [[1,'appear','right',1.3],[2,'stamp','center',1.4],[1,null,null,1]],
+        mark:    [[1,'appear','left',.95],[2,'tap','center',1.1],[1,null,null,.75],[2,'tap','right',1.3]],
+        build:   [[1,'appear','left',1.1],[2,'shift','center',1.1],[2,'grow','center',1.7]],
+        turn:    [[1,'appear','left',.95],[2,'shift','right',1.3],[1,'shift','left',1.3],[2,null,null,.8]],
+        plot:    [[1,'appear','left',1.2],[2,'tap','left',1.1],[2,'move','right',1.7]],
+        press:   [[1,'appear','center',1],[2,'tap','center',1.65],[1,null,null,1.2]],
+        lift:    [[0,null,null,.9],[1,'appear','right',1.05],[2,'grow','right',1.45],[1,null,null,1.25]],
+        balance: [[1,'appear','left',1.25],[2,'appear','right',1.35],[1,'balance','center',1.8]]
+    };
+    function compose(activity, pose, mode) {
+        const [gesture, icon, tempo] = catalog[activity.tool];
+        const result = pose === 'tool-result';
+        const phase = activity.preview ? 'preview' : activity.repeated ? 'same' :
+            activity.phase || (result ? 'result' : 'start');
+        const level = activity.staging?.level ?? .5;
+        const approval = activity.tone === 'positive' && !['same','worse','preview'].includes(phase);
+        const concern = phase === 'worse' || (activity.tone === 'caution' && !['same','preview'].includes(phase));
+        const order = [], timing = [], beats = [];
+        function put(frame, duration, beat = null) {
+            order.push(frame);
+            timing.push(Math.round(duration * tempo));
+            beats.push(beat);
+        }
+        function useProp() {
+            for (const [frame, action, side, duration] of gestures[gesture]) {
+                put(frame, duration, action && (activity.inputCue || cue(icon,action,side,level)));
+            }
+        }
+        if (mode === 'quiet') {
+            put(result ? 3 : 2,1);
+        } else if (mode === 'professional') {
+            if (result) put(2,1.5,cue(icon,'appear','center',level));
+            put(result ? approval ? 4 : concern ? 2 : 3 : 2,2);
+        } else if (!result) {
+            const [,motion,side] = gestures[gesture].find(([frame,action]) => frame === 2 && action);
+            const field = activity.inputCue || cue(icon,motion,side);
+            if (phase === 'invalid') {
+                put(2,1.35);
+                put(1,2.8,cue('search','pulse',field.side));
+                put(2,2);
+            } else if (phase === 'edit') {
+                put(2,1.4,cue('pencil','shift','left'));
+                put(1,.8);
+                put(2,1.75,field);
+                put(1,1);
+            } else if (phase === 'work') {
+                put(1,1);
+                put(2,1.45,field);
+                put(1,.95);
+                put(2,1.8);
+            } else if (phase === 'calculating') {
+                put(1,1.1,cue('gear','appear'));
+                put(2,2.25,cue('clock','pulse'));
+                put(1,1.3);
+            } else {
+                if (gestures[gesture][0][0] !== 0) put(0,.85);
+                useProp();
+                put(2,1.6);
+            }
+        } else if (phase === 'same') {
+            // A small silent double-check, never a second celebration.
+            put(1,1.45,cue('card','appear','left'));
+            put(2,1.55,cue('card','appear','right'));
+            put(3,1.8);
+        } else {
+            if (phase === 'preview') put(1,1.45,cue('book','appear','center'));
+            if (['improved','worse','changed'].includes(phase)) {
+                put(1,1.25,cue('folder','appear','left',activity.staging?.beforeLevel));
+                put(2,1.3,cue('folder','appear','right',level));
+            }
+            if (activity.staging?.scene?.length) {
+                for (const step of activity.staging.scene) put(step.pose,step.duration,step.beat);
+            } else useProp();
+            for (const beat of activity.staging?.consequences || []) put(2,1.65,beat);
+
+            if (phase === 'improved') put(3,1.9,cue('chart','grow','right',level));
+            if (concern) {
+                // Pause on the evidence, then return to helping. A wrong
+                // quiz answer should not earn the stern inspection face.
+                put(activity.tool === 'feed' ? 1 : 5,2.4,cue('search','pulse','right',level));
+                put(2,1.65,cue('pencil','tap','right'));
+            } else if (approval) {
+                put(3,1.5,cue('check','stamp','center'));
+                if (mode === 'playful') put(4,2.2,cue('star','grow','left'));
+            } else if (phase === 'preview') put(2,1.25,cue('book','shift','left'));
+            put(approval ? 4 : concern ? 2 : 3,2);
+        }
+        // Let the result settle before returning to the workspace pose.
+        const total = timing.reduce((sum, ms) => sum + ms, 0);
+        const max = result ? 3500 : 1600;
+        if (total > max) for (let i = 0; i < timing.length; i++) timing[i] = Math.round(timing[i] * max / total);
+        return {order, timing, beats, phase, still:order.length - 1, loop:-1};
+    }
+    // A fresh activity restarts the sequence. Repaints from movement, tool
+    // typing bursts or geometry changes retain the same immutable track.
+    const cache = new WeakMap();
+    function plan(activity, pose) {
+        if (!activity || !Object.hasOwn(catalog,activity.tool) || (pose !== 'tool-input' && pose !== 'tool-result')) return null;
+        const mode = window.AmrLife?.mode || 'balanced';
+        const prior = cache.get(activity);
+        if (prior?.pose === pose && prior.mode === mode) return prior.track;
+        const track = compose(activity,pose,mode);
+        cache.set(activity, {mode,pose,track});
+        return track;
+    }
+    window.AmrToolChoreography = Object.freeze({
+        tools:Object.freeze(Object.keys(catalog)), compare, details, inputCue, plan
+    });
+})();

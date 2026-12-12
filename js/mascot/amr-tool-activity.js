@@ -11,9 +11,11 @@
     let observer;
     let observeTimer;
     let resultTimer;
+    let pendingCue;
     let latest;
     let currentResult;
     const editedPanels = new WeakSet();
+    const touched = new WeakSet();
     let finishPending;
     let receiver;
     let observingRoute = false;
@@ -39,6 +41,7 @@
     }
     function stopPending() {
         clearTimeout(resultTimer);
+        clearTimeout(pendingCue);
         stopObserving();
         intent = latest = lastInput = finishPending = null;
     }
@@ -73,6 +76,29 @@
         if (receiver) receiver(kind, detail);
         else window.dispatchEvent(new Event('amr-activity-wake'));
     }
+    function working(action, phase, target, prior) {
+        const director = window.AmrToolChoreography;
+        if (!director) {
+            if (phase !== 'invalid' && phase !== 'calculating') publish(action, 'tool-input');
+            return;
+        }
+        const now = Date.now();
+        const continuous = prior?.editTarget === target && prior?.gesture && !prior.completed;
+        const elapsed = continuous ? now - prior.gestureAt : Infinity;
+        // A held slider or keyboard produces many native events. Let the
+        // hands complete one motion before starting another, even on edits.
+        if (elapsed < 900 && phase !== 'invalid' && prior.gesture.phase !== 'invalid' &&
+            !(phase === 'edit' && prior.gesture.phase !== 'edit')) {
+            action.gesture = prior.gesture;
+            action.gestureAt = prior.gestureAt;
+        } else {
+            action.gestureAt = now;
+            action.gesture = Object.freeze({tool:action.id, phase, tone:'neutral',
+                inputCue:director.inputCue(action.id, target),
+                caption:phase === 'invalid' || phase === 'calculating' ? '' : window.AmrPropCaptions?.[action.id] || ''});
+        }
+        publish(action, 'tool-input', action.gesture);
+    }
     function clearFeedback() {
         latest = null;
         setCurrent(null);
@@ -86,7 +112,7 @@
     }
     function persist(action, {outcome, snapshot}) {
         if (action.review?.personal === false) {
-            return Object.freeze({tool:action.id, preview:true, example:action.review.example, tone:'neutral',
+            return Object.freeze({tool:action.id, phase:'preview', preview:true, example:action.review.example, tone:'neutral',
                 caption:outcome.caption, nextStep:snapshot?.nextStep || '', historical:false, persisted:false});
         }
         const api = window.AmrComparisons;
@@ -102,12 +128,14 @@
         const record = {snapshot, savedAt, previousAt, comparison, repeated};
         if (snapshot) persisted = window.AmrResultMemory?.save(record) || false;
         const detail = Object.freeze({tool:action.id, tone:outcome.tone || 'neutral', caption:outcome.caption,
+            phase:window.AmrToolChoreography?.compare(snapshot,previous?.snapshot),
             taskKey:snapshot?.taskKey, comparison, nextStep:snapshot?.nextStep || '', repeated, savedAt, previousAt,
             persisted, historical:false, runId:record.runId});
         action.saved = {snapshot, previous, detail};
         return detail;
     }
     function commit(action, receipt, show = true) {
+        clearTimeout(pendingCue);
         const detail = persist(action, receipt);
         window.RunReview?.display(action.panel, detail);
         editedPanels.delete(action.panel);
@@ -115,13 +143,20 @@
         setCurrent({action, detail, snapshot:receipt.snapshot});
         if (detail.repeated) {
             latest = null;
-            receiver?.(null, detail);
-        } else publish(action, 'tool-result', detail);
+            if (!document.hidden && !document.querySelector('.mascot-panel[open]')) receiver?.(null, detail);
+        } else {
+            // Stage only the live reaction. Its cues never enter memory, sync
+            // or chat, including when a task is a preview of example values.
+            const staging = window.AmrToolChoreography?.details(action.id, Alpine.$data(action.panel),
+                receipt.snapshot, action.saved?.previous?.snapshot, detail.phase);
+            publish(action, 'tool-result', staging ? Object.freeze({...detail, staging}) : detail);
+        }
     }
     function remember(panel) {
         const id = route();
         const lastEdit = intent?.panel === panel && intent.id === id ? intent.lastEdit : 0;
         clearTimeout(resultTimer);
+        clearTimeout(pendingCue);
         finishPending = null;
         stopObserving();
         intent = { panel, id, lastEdit, time: Date.now(), completed: false };
@@ -191,7 +226,7 @@
         outputs.forEach(output => observer.observe(output, { childList: true, subtree: true, characterData: true }));
         observeTimer = setTimeout(stopObserving, 3500);
     }
-    function edit(target, panel) {
+    function edit(target, panel, correcting = false) {
         // Several letters can refine the same search without replacing its final matching row.
         const prior = intent;
         const carry = prior?.editTarget === target && !prior.completed && Date.now() - prior.lastEdit < 700
@@ -201,6 +236,12 @@
         clearTimeout(resultTimer);
         if ((target.validity && !target.validity.valid) || (target.matches('input[type=number]') && target.value === '')) {
             clearFeedback();
+            if (window.AmrToolChoreography && target.validity && !target.validity.valid) {
+                // Do not react to the brief empty field between two values.
+                pendingCue = setTimeout(() => {
+                    if (validIntent(action) && !target.validity.valid) working(action, 'invalid', target);
+                }, 550);
+            }
             return;
         }
         setCurrent(null);
@@ -208,7 +249,11 @@
         action.editTarget = target;
         action.liveReady = carry;
         if (carry) action.liveOutput = prior.liveOutput;
-        publish(action, 'tool-input');
+        const resuming = prior?.editTarget === target && action.time - prior.lastEdit < 700 && !prior.completed;
+        const phase = correcting ? 'edit' : resuming ? 'work' : touched.has(target) ? 'edit' :
+            prior?.editTarget ? 'work' : 'start';
+        touched.add(target);
+        working(action,phase,target,prior);
         // These catalog searches filter local data synchronously. Two different
         // queries can both return zero rows without a DOM mutation to observe.
         if (acceptsEmpty.has(action.id) && target.matches('input[type=search]')) {
@@ -225,7 +270,7 @@
         if (event.type === 'change' && target === lastInput) { lastInput = null; return; }
         const panel = workspace(target);
         if (panel) {
-            edit(target, panel);
+            edit(target, panel, /^(delete|history|insertReplacement)/.test(event.inputType || ''));
             lastInput = event.type === 'input' ? target : null;
         }
     }
@@ -243,10 +288,11 @@
         if (!control || control.matches(':disabled,[aria-disabled=true],[data-amr-single-choice][aria-pressed=true],[role=radio][aria-checked=true]') || control.closest(excluded)) return;
         const panel = workspace(control);
         if (!panel) return;
-        if (control.matches('[data-forge-run],[data-radar-run],[type=submit]') && !validFields(panel)) {
-            remember(panel);
+        if (control.matches('[data-forge-run],[data-radar-run],[data-amr-run],[type=submit]') && !validFields(panel)) {
+            const invalid = remember(panel);
             editedPanels.add(panel);
             clearFeedback();
+            working(invalid,'invalid',control);
         } else if (control.matches(choices) || (control.dataset.simRecord && control.dataset.simRecord !== 'false')) edit(control, panel);
         else remember(panel).origin = control;
     }, true);
@@ -318,6 +364,8 @@
             if (detail.runId) {
                 const record = window.AmrResultMemory.get(detail.tool, detail.taskKey);
                 if (record?.runId === detail.runId) return {...detail, comparison:record.comparison,
+                    phase:record.repeated ? 'same' : record.previousAt !== detail.previousAt ?
+                        (record.previousAt ? 'changed' : 'first') : detail.phase,
                     repeated:record.repeated, previousAt:record.previousAt};
             }
             return detail;
@@ -334,6 +382,14 @@
             const panel = workspace(target);
             const action = panel && intent?.panel === panel ? intent : null;
             if (action) action.review = window.RunReview?.decision(panel);
+            if (action && window.AmrToolChoreography) {
+                clearTimeout(pendingCue);
+                pendingCue = setTimeout(() => {
+                    if (!validIntent(action) || action.completed || action.receipt || !validFields(panel)) return;
+                    const busy = panel.querySelector('[aria-busy=true], [role=progressbar], [data-amr-run]:disabled');
+                    if (busy?.getClientRects().length) working(action,'calculating',target);
+                }, 240);
+            }
             return () => result(action);
         },
         subscribe(handler) {

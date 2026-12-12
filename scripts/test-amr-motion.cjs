@@ -438,3 +438,189 @@ test('a missing walk animation preserves the requested direction on its standing
         assert.equal(el.style.scale, direction === 'left' ? '-1 1' : '');
     }
 });
+
+// Drive the same page and input handlers with a single deterministic animation clock.
+function stage() {
+    let clock = 0, serial = 0, chats = 0, paint, saved;
+    const tasks = new Map(), hovers = [];
+    function later(fn, ms) { tasks.set(++serial, {fn, at:clock + ms}); return serial; }
+    function tick(ms) {
+        const end = clock + ms;
+        for (;;) {
+            const entry = [...tasks].sort((a, b) => a[1].at - b[1].at)[0];
+            if (!entry || entry[1].at > end) break;
+            tasks.delete(entry[0]);
+            clock = entry[1].at;
+            entry[1].fn(clock);
+        }
+        clock = end;
+    }
+    function node(props = {}) {
+        const listeners = new Map();
+        return {
+            dataset:{}, style:{
+                setProperty(k,v) { this[k] = v; }, removeProperty(k) { delete this[k]; }
+            },
+            addEventListener(name, cb) {
+                if (!listeners.has(name)) listeners.set(name, new Set());
+                listeners.get(name).add(cb);
+            },
+            removeEventListener(name, cb) { listeners.get(name)?.delete(cb); },
+            dispatchEvent(event) { for (const cb of listeners.get(event.type) || []) cb(event); },
+            emit(type, props = {}) { this.dispatchEvent({type, timeStamp:clock, target:this, ...props}); },
+            closest:() => null, matches:() => false, querySelector:() => null,
+            ...props
+        };
+    }
+    const reduced = node({matches:false}), shell = node({_x_dataStack:[]});
+    const body = node({classList:{contains:() => false}});
+    const button = node({setAttribute() {}, querySelector:() => ({})}), pageToggle = node({setAttribute() {}, querySelector:() => ({})});
+    const sprite = node({toggleAttribute() {}}), note = node({hidden:true});
+    const box = () => {
+        const left = parseInt(container.style.left) || 0, top = parseInt(container.style.top) || 0;
+        return {left, top, width:75, height:100, right:left + 75, bottom:top + 100};
+    };
+    const figure = node({
+        getBoundingClientRect:box, offsetWidth:75, offsetHeight:100,
+        setPointerCapture() {}, hasPointerCapture:() => false
+    });
+    const container = node({
+        hidden:true, getBoundingClientRect:box, contains:el => el === figure,
+        querySelector:k => ({'.amr-page-figure':figure, '.amr-page-sprite':sprite, '.amr-page-note':note})[k]
+    });
+    const document = node({
+        body, hidden:false, activeElement:body, elementsFromPoint:() => [],
+        querySelector:k => ({'.app-shell':shell, '[data-amr-page-toggle]':pageToggle})[k] || null,
+        querySelectorAll:k => k === '[data-amr-tilt]' ? [button] : [],
+        getElementById:() => container
+    });
+    const window = node({
+        isSecureContext:true, DeviceOrientationEvent:{}, DeviceMotionEvent:{},
+        Alpine:{$data:() => ({viewMode:'book'}), effect:f => f(), nextTick:f => f()},
+        safeStorage:{get() {}, getJSON() {}, setJSON(key, value) { saved = value; }},
+        AmrArt:{has:() => true, paint(el, pose) { paint = pose; }, cancel() {}},
+        AmrLife:{mode:'balanced'}, openAmr() { chats++; }
+    });
+    window.addEventListener('amr-tool-hover', e => hovers.push(e.detail.tool));
+    const context = {
+        window, document, screen:{}, innerWidth:420, innerHeight:840, navigator:{maxTouchPoints:1},
+        Event:class {constructor(type) { this.type = type; }},
+        CustomEvent:class {constructor(type, {detail}) { this.type = type; this.detail = detail; }},
+        CSS:{escape:v => v}, getComputedStyle:() => ({getPropertyValue:() => ''}),
+        matchMedia:() => reduced, performance:{now:() => clock}, setTimeout:later,
+        clearTimeout:id => tasks.delete(id), requestAnimationFrame:fn => later(fn, 16),
+        cancelAnimationFrame:id => tasks.delete(id), MutationObserver:class {observe() {} disconnect() {}},
+        IntersectionObserver:class {constructor(fn) { this.fn = fn; } observe() { this.fn([{isIntersecting:true}]); }}
+    };
+    for (const name of ['amr-page.js','amr-motion.js']) {
+        runInNewContext(readFileSync(join(root,'js/mascot',name),'utf8'), context, {filename:name});
+    }
+    tick(30);
+    return {
+        window, document, figure, button, tick, node, hovers,
+        pose:() => paint, chats:() => chats, saved:() => saved, box,
+        mode(value) { window.AmrLife.mode = value; window.emit('amr-mode-change'); },
+        reduce() { reduced.matches = true; reduced.emit('change'); },
+        point(type, x, y) {
+            figure.emit(type, {pointerId:3, isPrimary:true, button:0, pointerType:'touch', clientX:x, clientY:y});
+        }
+    };
+}
+
+test('gaze follows in stages, waits for card dwell and keeps a working prop', () => {
+    const s = stage();
+    const card = s.node({isConnected:true, dataset:{toolId:'roi'}, getClientRects:() => [{}]});
+    card.closest = selector => selector.includes('directory-card') ? card : null;
+    const move = target => s.document.emit('pointermove', {target, isPrimary:true, pointerType:'mouse', clientX:90, clientY:740});
+    move(card); s.tick(48);
+    const lag = part => -Number(s.figure.style['--amr-' + part + '-x']);
+    assert.ok(lag('eyes') > lag('head') && lag('head') > lag('shoulders') && lag('shoulders') > 0);
+    s.tick(150); assert.equal(s.pose(),'gaze-left');
+    assert.deepEqual(s.hovers,[]);
+    s.tick(150); assert.deepEqual(s.hovers,['roi']);
+    move(s.document.body); assert.deepEqual(s.hovers,['roi','']);
+    card.querySelector = k => k === '.directory-vip' ? {getClientRects:() => [{}]} : null;
+    move(card); s.tick(500); assert.deepEqual(s.hovers,['roi',''], 'locked cards cannot begin a hover preview');
+    s.window.emit('amr-pose-change', {detail:{pose:'tool-roi'}});
+    s.tick(300);
+    assert.equal(s.pose(),'tool-roi');
+    s.window.emit('amr-pose-change', {detail:{pose:'tool-result'}});
+    s.window.emit('amr-life-play', {detail:{pose:'coffee'}});
+    assert.equal(s.pose(),'tool-result');
+    assert.ok(s.window.AmrStage.busy());
+});
+
+test('tap opens chat while head hold, body hold, cancelled drag and bounded throw do not', () => {
+    const s = stage();
+    const press = (y, ms) => {
+        s.point('pointerdown',360,y); s.tick(ms); s.point('pointerup',360,y);
+        s.figure.emit('click', {detail:1});
+    };
+    press(748,100); assert.equal(s.chats(),1);
+    press(748,550); assert.equal(s.pose(),'pat');
+    press(800,550); assert.equal(s.pose(),'high-five');
+    s.point('pointerdown',360,780); s.tick(15); s.point('pointermove',280,740);
+    s.point('pointercancel',280,740); assert.equal(s.saved(),undefined);
+    s.point('pointerdown',360,780); s.tick(20); s.point('pointermove',280,740);
+    const drop = s.box();
+    s.point('pointerup',280,740); s.figure.emit('click', {detail:1});
+    assert.equal(s.pose(),'fly-left');
+    s.tick(120);
+    assert.ok(s.box().left < drop.left && s.box().top < drop.top);
+    s.tick(350); assert.equal(s.pose(),'land');
+    assert.ok(s.saved().x >= 0 && s.saved().y >= 0);
+    s.tick(760); assert.equal(s.pose(),'straighten');
+    assert.equal(s.chats(),1);
+    s.mode('quiet'); press(748,550); assert.equal(s.chats(),2);
+    s.point('pointerdown',360,780); s.tick(10); s.point('pointermove',-300,-500);
+    s.point('pointerup',-300,-500); assert.equal(s.pose(),'idle');
+    assert.equal(s.saved().x,0); assert.equal(s.saved().y,0);
+    s.point('pointerdown',25,35); s.point('pointerup',25,35);
+    s.tick(400); assert.equal(s.chats(),3, 'a touch tap still opens chat after a missing compatibility click');
+    s.figure.emit('click', {detail:1}); assert.equal(s.chats(),3, 'a delayed click cannot open chat a second time');
+});
+
+test('tilt needs a trusted opt-in, shake needs reversals, quiet mode and reduced motion stop reactions', async () => {
+    const s = stage();
+    const tilt = (gamma,beta) => s.window.emit('deviceorientation',{gamma,beta});
+    const peak = x => { s.tick(90); s.window.emit('devicemotion',{acceleration:{x,y:0,z:0}}); };
+    s.button.emit('click',{isTrusted:false}); await flush();
+    tilt(0,35); tilt(28,35); assert.equal(s.pose(),'idle');
+    s.button.emit('click',{isTrusted:true}); await flush();
+    tilt(0,35); tilt(28,35); assert.equal(s.pose(),'balance-right');
+    s.tick(200); tilt(-24,35); assert.equal(s.pose(),'balance-left');
+    s.tick(200); tilt(0,10); assert.equal(s.pose(),'lean-in');
+    s.tick(200); tilt(0,35); assert.equal(s.pose(),'recover');
+    peak(18); peak(20); peak(16); assert.notEqual(s.pose(),'dizzy');
+    peak(-18); peak(18); assert.equal(s.pose(),'dizzy');
+    s.mode('quiet'); tilt(0,15); tilt(25,15); s.tick(320);
+    assert.equal(s.pose(),'idle');
+    s.mode('balanced'); s.window.emit('orientationchange'); assert.equal(s.pose(),'recover');
+    s.reduce(); tilt(0,10); tilt(-26,10); s.tick(400);
+    assert.equal(s.pose(),'idle');
+    assert.equal(s.figure.style['--amr-head-x'],undefined);
+});
+
+test('rapid scrolling braces once and recovers, a horizontal swipe near Amr moves his jacket', () => {
+    const s = stage();
+    s.document.emit('wheel',{deltaY:240,deltaX:0});
+    const panel = s.node({scrollTop:0});
+    s.document.emit('scroll',{target:panel});
+    s.tick(24); panel.scrollTop = 70;
+    s.document.emit('scroll',{target:panel});
+    assert.equal(s.pose(),'brace');
+    s.tick(205); assert.equal(s.pose(),'recover');
+    s.tick(1000);
+    s.document.emit('pointerdown',{pointerType:'touch',isPrimary:true,clientX:180,clientY:770});
+    s.tick(60);
+    s.document.emit('touchmove',{touches:[{clientX:318,clientY:764}]});
+    assert.equal(s.pose(),'jacket-right');
+    s.window.emit('amr-life-cancel');
+    assert.equal(s.pose(),'jacket-right');
+    s.tick(1600); s.window.emit('amr-life-play',{detail:{pose:'coffee',duration:1200}});
+    assert.equal(s.pose(),'coffee');
+    s.figure.emit('amr-life',{detail:{pose:'listen',duration:850,source:'attention'}});
+    assert.equal(s.pose(),'coffee', 'a hover timeout cannot interrupt a scene');
+    s.window.emit('amr-life-cancel');
+    assert.equal(s.pose(),'idle');
+});
