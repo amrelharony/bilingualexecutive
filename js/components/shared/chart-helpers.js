@@ -60,6 +60,7 @@
                 observer?.disconnect();
                 clearNotice();
                 chart?.destroy();
+                window.AmrAwareness?.releaseChart?.(canvas);
             }
         };
         mounted.set(canvas, handle);
@@ -102,6 +103,7 @@
             }
             window.Chart.getChart(canvas)?.destroy();
             chart = new window.Chart(canvas, config);
+            window.AmrAwareness?.watchChart?.(canvas);
         }
         // Some stores prepare their data while the Book tab is visible.
         // A hidden canvas must never trigger a download during startup.

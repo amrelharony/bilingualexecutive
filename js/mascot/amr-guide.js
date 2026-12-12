@@ -14,7 +14,8 @@
         if (!m) return '';
         const n=Number.isFinite(m.value) ? number(m.value) : '';
         const unit=m.unit || '';
-        const value=!n ? m.category || 'Unavailable' : unit.startsWith('$') ? '$'+n+unit.slice(1) : n+unit;
+        const value=!n ? m.category || 'Unavailable' : unit.startsWith('$') ?
+            (m.value<0?'−$':'$')+number(Math.abs(m.value))+unit.slice(1) : n+unit;
         return m.label+' '+value;
     };
     function intent(text) {
@@ -114,7 +115,7 @@
         // A proposed target or an unlabelled number is not a claim about it.
         if (metric?.label && Number.isFinite(metric.value)) {
             const label=metric.label.toLowerCase();
-            const amount=showMetric(metric).slice(metric.label.length+1).toLowerCase();
+            const amount=showMetric(metric).slice(metric.label.length+1).replace('−','-').toLowerCase();
             const claimed=text.split(/\s*(?:[;!?]|\.(?!\d))\s*/).find(line=>
                 ['my ','our ','the current ','the saved '].some(prefix=>line.startsWith(prefix+label+' is ')));
             if (claimed) {
@@ -297,10 +298,10 @@
         'scaleroadmap':'Compare the planned timeline with the available horizon. Use the shorter duration.',
         'threephaseroadmap':'Combine 40% of investment balance, 50% of confidence and the score for orderly progression.',
     });
-    function workedChange(model) {
+    function demonstration(model) {
         const {fields,trial,before}=model;
-        if (!trial || !fields.length) return '';
-        let same='', attempts=0;
+        if (!trial || !fields.length) return null;
+        let same=null, attempts=0;
         // Bound work on large inventories, trying one representative for
         // each input family before another item from the same family.
         const families=new Map();
@@ -310,30 +311,32 @@
         }
         for (const i of [...new Set([...families.values(),...fields.slice(0,6).map((_,i)=>i)])]) {
             const f=fields[i];
-            const values=f.values || [suggestion(f),f.min,f.max];
+            const values=f.values || [suggestion(f),f.min,f.max ?? f.start*2+1];
             for (const v of new Set(values)) {
-                if (v==null || v===f.start || attempts++>=10) continue;
+                if (v==null || v===f.start || attempts++>=18) continue;
                 let result;
                 try {result=trial(i,v);} catch {continue;}
                 if (!result) continue;
                 const start='Trial · '+f.label+' '+describe(f,f.start)+' → '+describe(f,v)+'. ';
                 const adjustment=result.transfer ? result.transfer+' ' : '';
+                const frame={index:i,field:f,value:v,result};
                 for (let j=0;j<result.metrics.length;j++) {
                     const a=before.metrics[j],b=result.metrics[j];
                     if (a.category && b.category && b.category!==a.category)
-                        return start+adjustment+a.label+' changes from '+a.category+' to '+b.category+'.';
+                        return {...frame,metric:j,text:start+adjustment+a.label+' changes from '+a.category+' to '+b.category+'.'};
                     if (!Number.isFinite(a.value) || !Number.isFinite(b.value) || a.value===b.value) continue;
                     const delta=b.value-a.value;
                     const unit=a.unit==='%'?' percentage points':a.unit;
-                    return start+adjustment+a.label+' changes by '+number(b.value)+' − ('+number(a.value)+') = '+
-                        showMetric({value:delta,label:'',unit}).trim()+'.';
+                    return {...frame,metric:j,text:start+adjustment+a.label+' changes by '+number(b.value)+' − ('+number(a.value)+') = '+
+                        showMetric({value:delta,label:'',unit}).trim()+'.'};
                 }
-                same ||= start+adjustment+'The displayed results stay the same for this change.';
+                same ||= {...frame,metric:0,text:start+adjustment+'The displayed results stay the same for this change.'};
             }
-            if (attempts>=10) break;
+            if (attempts>=18) break;
         }
-        return same || 'Choose a valid alternative below to test how this model responds.';
+        return same;
     }
+    const workedChange=model=>demonstration(model)?.text || 'Choose a valid alternative below to test how this model responds.';
     const operationLabels={
         min:'Minimum',max:'Maximum',pow:'Power',sqrt:'Square root',exp:'Exponential',
         abs:'Absolute value',round:'Round',ceil:'Round up',floor:'Round down',trunc:'Drop decimals',
@@ -425,7 +428,7 @@
     }
     const describe=(f,v)=>f.names?.[f.values?.indexOf(v)] ?? f.scale?.[v] ?? (typeof v==='number'?number(v):String(v));
     if (typeof module==='object' && module.exports) {
-        module.exports={intent,lessons,mark,progression,development,decisionHabits,review,explain,rules,workings,equation,termName};
+        module.exports={intent,lessons,mark,progression,development,decisionHabits,review,explain,rules,workings,equation,termName,demonstration};
         return;
     }
 
@@ -731,7 +734,7 @@
         return item;
     }
     function related(info,render) {
-        const item=card(eyebrow('Next in this chapter'));
+        const item=card(eyebrow('Related tools'));
         for (const step of info.steps.slice(0,2)) item.append(button(step.label+' →',()=>render('guide',step.tool)),note(step.reason));
         return item;
     }
@@ -747,8 +750,7 @@
         const lead=card(wrap('ag-lead',sprite('key-point'),wrap('ag-stack',eyebrow('Chapter '+info.chapter+' · '+track.name),h(heading),p(hint))),
             mode && button(mode==='decisions'?'Review decision':mode==='teach'?'Try the case':'Show the numbers',()=>render(mode)));
         content.append(lead);
-        const how=card(h(info.title),p(id==='mysteryshop'?'Follow an account opening, compare two journeys and try removing a step.':
-            tidy(tools().find(t=>t.id===id)?.desc) || track.together),
+        const how=card(h(info.title),p(info.lesson?.question || tidy(tools().find(t=>t.id===id)?.desc) || track.together),
             launch(info,state),!info.locked && note('Amr points to the real controls. Examples run separately. Stop or take over at any step.'));
         if (prefs.depth==='detailed') how.append(note(track.technology),note(track.together));
         content.append(how);
@@ -821,7 +823,49 @@
         });
         return details;
     }
-    function comparison(model,index=0) {
+    // Use one common zero-based scale for both readings. Negative values
+    // extend to the left. Category changes and unavailable values stay textual.
+    function visual(a,b) {
+        const graph=wrap('ag-readings',eyebrow(a.label));
+        const numbers=Number.isFinite(a.value) && Number.isFinite(b.value) && a.unit===b.unit;
+        const lower=numbers?Math.min(0,a.value,b.value):0;
+        const span=numbers?Math.max(0,a.value,b.value)-lower:0;
+        const zero=span?-lower/span*100:0;
+        for (const [name,m] of [['Start',a],['Trial',b]]) {
+            const line=wrap('ag-reading',el('span',name),el('strong',showMetric(m).slice(m.label.length+1)));
+            if (numbers) {
+                const fill=el('i');
+                const rail=wrap('ag-scale',fill);
+                rail.setAttribute('aria-hidden','true');
+                rail.style.setProperty('--origin',zero+'%');
+                const width=span?Math.abs(m.value)/span*100:0;
+                fill.style.width=width+'%';
+                fill.style.left=Math.max(0,m.value<0?zero-width:zero)+'%';
+                fill.style.transformOrigin=m.value<0?'right':'left';
+                line.append(rail);
+            }
+            graph.append(line);
+        }
+        return graph;
+    }
+    function sequence(...lines) {
+        const list=el('ol',null,'ag-sequence');
+        for(const value of lines.filter(Boolean)) list.append(el('li',value));
+        return list;
+    }
+    function boundField(fields,field) {
+        if (!field) return;
+        const binding=el=>[...el.attributes].find(a=>a.name.startsWith('x-model'))?.value?.replace(/^\$data\./,'');
+        const exact=fields.find(el=>binding(el)===field.path);
+        if (exact) return exact;
+        // An Alpine repeater may expose only the current row on mobile.
+        // Require a matching row name as well as the binding suffix.
+        const leaf=field.path.split('.').at(-1);
+        const name=field.label.split(' · ')[0].toLowerCase();
+        return fields.find(el=>binding(el)?.endsWith('.'+leaf) &&
+            (fieldName(el).toLowerCase().includes(name) || el.closest('label,fieldset')?.textContent.toLowerCase().includes(name)));
+    }
+    function comparison(model,index=0,startingValue) {
         const wrapTrial=wrap('ag-stack');
         const select=el('select');
         model.fields.forEach((f,i)=>select.append(option(i,f.label)));
@@ -832,7 +876,8 @@
         function selectField() {
             const i=Number(select.value);
             const f=model.fields[i];
-            const next=suggestion(f);
+            const next=startingValue ?? suggestion(f);
+            startingValue=undefined;
             const editor=el(f.values?'select':'input');
             if (f.values) {
                 f.values.forEach((v,k)=>editor.append(option(k,describe(f,v))));
@@ -862,6 +907,9 @@
                 });
                 if (result.transfer) output.append(note(result.transfer));
                 const trialSteps=calculations(result,true);
+                const changed=result.metrics.findIndex((m,k)=>m.value!==model.before.metrics[k].value || m.category!==model.before.metrics[k].category);
+                const at=Math.max(0,changed);
+                detail.append(visual(model.before.metrics[at],result.metrics[at]));
                 if (trialSteps) detail.append(trialSteps);
                 if (model.id==='mysteryshop') {
                     const clicks=Number(result.extra.own);
@@ -1137,6 +1185,8 @@
             if (target) steps.push({target,heading,body,trial,sample:numeric?'':sample});
         }
         const lines=model ? explain(model) : [];
+        const lesson=info.lesson || {};
+        const demo=model && demonstration(model);
         if (info.id==='mysteryshop' && model) {
             if (!numeric) add(find('.shop-journey input'),'Name one task','Use the same start and finish in both apps. The example appears over each control and leaves your inputs intact.',false,'Open a current account');
             add(find('#shop-own-clicks'),'Follow the customer',lines[0],false,String(model.before.extra.own));
@@ -1156,34 +1206,47 @@
             add(find('#forge-roi-revenue-generated'),'Add up annual benefits',lines[0]);
             add(find('#forge-roi-squad-cost-per-week'),'Price the pilot',lines[1]);
             add(end,'Check the return',lines.slice(2).join(' '));
+        } else if (model) {
+            const baseline=model.before.metrics[0];
+            const primary=demo?.field || model.fields[0];
+            const target=boundField(fields,primary);
+            const readout=showMetric(baseline);
+            add(title,info.title,lesson.question || lines[0]);
+            add(target || title,primary.label,'Start with '+describe(primary,primary.start)+'. '+rules[info.id],false,
+                target && target.matches('input[type=number]')?describe(primary,primary.start):'');
+            const run=workings(model);
+            if (run) {
+                const select=run.steps.filter(s=>s.label===baseline.path.split('.').at(-1));
+                const choices=select.length?select:run.steps;
+                const sample=choices.length>3 ? [...choices.slice(0,2),choices.at(-1)] : choices;
+                add(output || end,'Follow the calculation',readout+'. Selected steps from the tool’s own calculation.');
+                steps.at(-1).draw=()=>sequence(...sample.map(s=>termName(s.label)+' · '+equation(s)));
+            } else add(end,'Read the result',readout);
         } else {
-            const problem=info.track.steps.find(([key])=>key===info.id)?.[1] || info.track.business;
-            add(title,info.title,model?lines[0]:problem);
-            const used=new Set();
-            for (const target of fields) {
-                const path=[...target.attributes].find(a=>a.name.startsWith('x-model'))?.value?.replace(/^\$data\./,'');
-                const field=path && model?.fields.find(f=>f.path===path);
-                const name=field?.label || fieldName(target);
-                if (!name || used.has(name)) continue;
-                used.add(name);
-                const detail=field ? field.label+' · '+describe(field,field.start)+'. Check this against the same time period and unit.' :
-                    target.validity && !target.validity.valid ? 'This field needs a valid value before you can continue.' :
-                    target.matches('select,button,[role=radio],input[type=checkbox],input[type=radio]') ? 'Choose what you observed in one real case. Keep that case fixed for the next choice.' :
-                    target.type==='number' || target.type==='range' ? 'Check the unit, the time period and whether zero is a real measurement.' :
-                    'Use one concrete case you can revisit. Leave names and identifying details out.';
-                add(target,name,detail,false,field && target.matches('input[type=number]')?describe(field,field.start):'');
-                if (used.size>=6) break;
-            }
-            if (!used.size) {
-                const action=find('button:not([disabled]),summary,[role=button],a[href]');
-                add(fields[0] || action,'Inspect the first choice',info.track.technology);
-            }
-            add(end,model?'Read the calculation':'Before you decide',model?lines[1]:info.track.together);
-            if (model && lines[2]) add(end,'Follow a worked example',lines[2]);
+            const actions=[...root.querySelectorAll('[data-sim-choice],[data-sim-option],[data-amr-choice],button:not([disabled]),summary')]
+                .filter(el=>visible(el) && !el.closest('nav,[role=tablist],.run-review,.amr-scenario-open'));
+            const first=fields[0] || actions[0] || title;
+            const second=fields[1] || actions.find(n=>n!==first) || end;
+            const name=node=>fieldName(node) || (node.matches('button,summary') && tidy(node.textContent,56));
+            const a=name(first),b=name(second);
+            add(title,info.title,lesson.question || info.track.business);
+            add(first,a || 'Start with one case',lesson.rehearsal || info.track.technology);
+            if (a) steps.at(-1).draw=()=>sequence(a,b && b!==a?b:'');
+            if (second!==first && b && b!==a) add(second,b,lesson.test || info.track.together);
+            const latest=info.result || info.record?.snapshot;
+            add(output || end,latest?'Review the evidence':'Make a prediction',latest?.caption || lesson.test || info.track.together);
+            steps.at(-1).draw=()=>sequence(latest?.nextStep || 'Choose your next move before running the tool.',
+                'Take over to try it. This tour never submits a choice.');
         }
-        if (model) add(end,'Change one assumption',info.id==='mysteryshop'?
-            'Try removing two clicks. Fewer steps may help completion. Verify that with real customers.':'Compare the new output with the baseline.',true);
-        add(end,'What would you test next?',info.level===2?lessons[info.chapter-1][2]:info.track.together);
+        if (model) {
+            if (demo) {
+                add(boundField(fields,demo.field) || end,'Watch what changes',demo.text);
+                steps.at(-1).draw=()=>visual(model.before.metrics[demo.metric],demo.result.metrics[demo.metric]);
+            }
+            add(end,'Change one assumption',lesson.question || 'Compare the new output with the baseline.',true);
+            steps.at(-1).demo=demo;
+        }
+        add(end,'What would you test next?',lesson.test || info.track.together);
         return steps;
     }
 
@@ -1210,8 +1273,7 @@
                 // the trial value into the user's live inputs.
                 const path=model.fields[Number(trial.querySelector('select').value)]?.path;
                 const shop=info.id==='mysteryshop' && path && document.getElementById('shop-'+path.replace('.','-'));
-                const exact=controls(info.id).find(el=>[...el.attributes].some(a=>
-                    a.name.startsWith('x-model') && a.value.replace(/^\$data\./,'')===path));
+                const exact=boundField(controls(info.id),model.fields.find(f=>f.path===path));
                 target=(visible(shop) && shop) || exact || controls(info.id)[0] || target;
             }
             const input=target.matches('input,select,textarea,button,summary,[tabindex]') ? target : controls(info.id)[0];
@@ -1226,7 +1288,7 @@
         box.setAttribute('aria-labelledby','ag-step');
         heading.tabIndex=-1;
         d.append(ring,box);
-        let index=0,timer;
+        let index=0,timer,propTimer;
         function position(align) {
             if (!d.open) return;
             if (current()!==info.id || !root.isConnected) {close();return;}
@@ -1257,10 +1319,18 @@
             Object.assign(ring.style,{left:(visibleLeft-5)+'px',top:(visibleTop-5)+'px',width:(w+10)+'px',height:(h+10)+'px'});
             if (align && !figure.hidden) {
                 clearTimeout(timer);
+                clearTimeout(propTimer);
                 window.AmrArt.paint(figure,left?'walk-left':'walk-right');
                 const point=()=>window.AmrArt.paint(figure,'point-'+(left?'left':'right')+'-'+(wide?'middle':above?'up':'down'));
-                if (matchMedia('(prefers-reduced-motion: reduce)').matches || window.AmrLife?.mode==='quiet') point();
-                else timer=setTimeout(point,430);
+                const perform=()=>{
+                    if (!d.open) return;
+                    const action=steps[index];
+                    const showResult=action.trial || index>=steps.length-2;
+                    window.AmrArt.paint(figure,showResult?'tool-result':'tool-input',null,
+                        {tool:info.id,phase:showResult?'preview':'edit',tone:'neutral'});
+                };
+                if (matchMedia('(prefers-reduced-motion: reduce)').matches || window.AmrLife?.mode==='quiet') perform();
+                else {timer=setTimeout(point,360);propTimer=setTimeout(perform,960);}
             }
         }
         function move(n) {
@@ -1271,8 +1341,9 @@
             count.textContent=(numeric && !info.result?.preview?'Your calculation':model?'Example':'Guided tour')+' · '+(n+1)+' of '+steps.length;
             heading.textContent=item.heading;
             body.replaceChildren(p(item.body));
+            if (item.draw) body.append(item.draw());
             if (item.trial) {
-                trial ||= comparison(model);
+                trial ||= comparison(model,item.demo?.index,item.demo?.value);
                 body.append(trial);
             }
             if (last) {
@@ -1295,7 +1366,7 @@
         listen(window.visualViewport,'scroll',()=>position(false));
         const reposition=()=>position(false);
         document.addEventListener('scroll',reposition,true);
-        d.addEventListener('close',()=>{clearTimeout(timer);document.removeEventListener('scroll',reposition,true);},{once:true});
+        d.addEventListener('close',()=>{clearTimeout(timer);clearTimeout(propTimer);document.removeEventListener('scroll',reposition,true);},{once:true});
         d.showModal();
         move(0);
     }
@@ -1322,6 +1393,6 @@
         const progress=practices()[chapter];
         return progress?.attempts>0 && [0,1,2].includes(progress.level) ? progress.level : null;
     }
-    window.AmrGuide=Object.freeze({open,intent,reviewDue,practiceLevel,exportMemory,importMemory,validMemory:data=>!!cleanMemory(data),
+    window.AmrGuide=Object.freeze({open,intent,reviewDue,practiceLevel,exportMemory,importMemory,visual,validMemory:data=>!!cleanMemory(data),
         practiceFocus:chapter=>development(practices()[chapter])});
 })();

@@ -40,6 +40,20 @@ begin
     exception when invalid_parameter_value then null;
     end;
     assert public.amr_memory_sync('list', link)->'rows' = response->'rows';
+    assert public.amr_memory_sync('forget',link,generation,jsonb_build_array(first_run),'mysteryshop/a.b')->>'removed'='false';
+    perform public.amr_memory_sync('write',link,generation,jsonb_build_array(
+        jsonb_set(first_run,'{snapshot,taskKey}','"keep"')));
+    response := public.amr_memory_sync('forget',link,generation,jsonb_build_array(third_run),'mysteryshop/a.b');
+    assert response->>'removed'='true';
+    assert response #>> '{rows,0,taskVersion}'='1';
+    assert response #> '{rows,0,runs}'='[]'::jsonb;
+    assert public.amr_memory_sync('list',link) #>> '{rows,1,runs,0,runId}'='first';
+    -- A stale browser cannot upload a deleted run again, even with a fast clock.
+    assert public.amr_memory_sync('write',link,generation,jsonb_build_array(third_run))
+        #> '{rows,0,runs}'='[]'::jsonb;
+    assert public.amr_memory_sync('write',link,generation,jsonb_build_array(first_run || '{"taskVersion":1}'))
+        #>> '{rows,0,runs,0,runId}'='first';
+    assert public.amr_memory_sync('list',other_link)->'rows'='[]'::jsonb;
     cleared := (public.amr_memory_sync('clear', link, generation)->>'epoch')::uuid;
     assert cleared <> generation;
     assert public.amr_memory_sync('write', link, generation, jsonb_build_array(third_run))->>'reset' = 'true';

@@ -36,6 +36,21 @@ test('every tool gets a chapter, an exercise and a related tool, including simul
     assert.equal(api.guidance({tool:'roi'},'Show me how to reduce onboarding friction').id,'mysteryshop');
     assert.equal(api.guidance({tool:'mysteryshop'},'Explain my ROI').id,'roi');
 });
+test('all catalog entries have a distinct coaching question and a named cross-check in another tool',()=>{
+    const advisor=coach(),questions=new Set();
+    const models=require('../js/mascot/amr-scenario-models.js');
+    for(const {id} of tools) {
+        const lesson=advisor.exercise(id);
+        assert.ok(lesson?.question.endsWith('?'),id);
+        assert.ok(lesson.test.length>18,id);
+        assert.notEqual(lesson.tool,id);
+        assert.ok(tools.some(t=>t.id===lesson.tool),id);
+        assert.equal(Boolean(lesson.rehearsal),!models.tools.includes(id),id);
+        assert.ok(advisor.guidance({tool:id}).steps.some(s=>s.tool===lesson.tool && s.reason===lesson.test),id);
+        questions.add(lesson.question);
+    }
+    assert.equal(questions.size,tools.length);
+});
 test('guide flags mixed evidence only on relevant runs and never uses a preview as evidence',()=>{
     const api=coach([receipt('mysteryshop','caution'),receipt('roi','positive')]);
     const mixed=api.guidance({tool:'mysteryshop'}).link;
@@ -139,6 +154,14 @@ test('numeric cross-checks can find a discrepancy even between neutral results',
         assert.ok(check(a,b)?.mixed,a.snapshot.tool);
         assert.equal(check(a,{...b,preview:true}),null);
     }
+    const source=metric('compdef',70,'/100'),obligation=metric('agilecompliance',100);
+    assert.match(check(source,obligation).test,/≥ 70\/100/);
+    assert.equal(check(metric('compdef',69,'/100'),obligation),null);
+    assert.equal(check(metric('compdef',80,'%'),obligation),null);
+    assert.equal(check(source,{...obligation,preview:true}),null);
+    assert.match(check(metric('agenticready',85,'/100'),metric('factsaudit',2,'/5')).question,/intended use/);
+    assert.match(check(metric('greenlight',85,'/100'),metric('watermelonscan',20)).question,/escalation/);
+    assert.match(check(metric('fintechimmune',85,'/100'),metric('dumbpipe',73,'/100')).question,/relationship/);
 });
 test('paired journal and profile imports validate first and never accept raw replies or profile keys',()=>{
     const data=new Map();
@@ -214,6 +237,13 @@ test('live demonstrations use the isolated calculators, explain real values, and
         assert.ok(model,id);
         const actual=guide.workings(model);
         assert.ok(actual?.steps.length,id);
+        const story=guide.demonstration(model);
+        assert.ok(story?.field && story.index>=0,id);
+        const reading=story.result.metrics[story.metric];
+        const baseline=model.before.metrics[story.metric];
+        assert.ok(reading.value!==baseline.value || reading.category!==baseline.category,id);
+        assert.equal(story.field.start,model.fields[story.index].start,id);
+        assert.deepEqual(story.result.metrics,model.trial(story.index,story.value).metrics,id);
         assert.equal(actual.truncated,false,id);
         assert.deepEqual(actual.metrics,model.before.metrics,id);
         for (const step of actual.steps) {

@@ -107,9 +107,16 @@
             volatile.delete(key);
         }
     }
+    const versions=new Map();
+    const versionKey=(epoch,s)=>'bilingual_amr_task_version_v1/'+epoch+'/'+s.tool+'/'+s.taskKey;
+    function version(epoch,s){
+        const key=versionKey(epoch,s);
+        return Math.max(versions.get(key)||0,Number(storage.get(key,'0'))||0);
+    }
     function enqueue(record) {
         if (!link) return false;
         record.runId = randomCode();
+        record.taskVersion=version(link.epoch,record.snapshot);
         const durable = queue(link.epoch, record);
         notify('pending');
         schedule(0);
@@ -172,7 +179,7 @@
         if (new TextEncoder().encode(JSON.stringify(record)).length <= 48000) return record;
         const s = record.snapshot;
         const metric = m => m && ({label:m.label.slice(0,160), unit:m.unit.slice(0,40), value:m.value});
-        return {runId:record.runId, savedAt:record.savedAt, previousAt:record.previousAt,
+        return {runId:record.runId, taskVersion:record.taskVersion||0, savedAt:record.savedAt, previousAt:record.previousAt,
             repeated:record.repeated, comparison:record.comparison && {
                 cue:record.comparison.cue.slice(0,400), summary:record.comparison.summary.slice(0,1500)},
             snapshot:{tool:s.tool,taskKey:s.taskKey,kind:s.kind,tone:s.tone,fingerprint:s.fingerprint,
@@ -188,16 +195,26 @@
         let changed = false;
         for (const row of rows) {
             const match = r => r?.snapshot?.tool === row.tool && r.snapshot.taskKey === row.taskKey;
+            const taskVersion=row.taskVersion||0;
+            if(!Number.isSafeInteger(taskVersion)||taskVersion<version(epoch,row))continue;
+            if(taskVersion){
+                const key=versionKey(epoch,row);
+                versions.set(key,taskVersion);
+                storage.set(key,String(taskVersion));
+                removePending(epoch,queued.filter(r=>match(r)&&(r.taskVersion||0)<taskVersion));
+                if(memory.invalidate(epoch,row.tool,row.taskKey,taskVersion))changed=true;
+            }
             const local = memory.get(row.tool, row.taskKey);
             const runs = new Map();
             // The server's acknowledged copy takes precedence for the same run ID.
-            for (const run of [local, ...queued.filter(match), ...row.runs]) {
+            const current=[local,...queued.filter(match)].filter(r=>(r?.taskVersion||0)===taskVersion);
+            for (const run of [...current, ...row.runs]) {
                 if (run?.runId && match(run) && memory.accept(run)) runs.set(run.runId, run);
             }
             const [latest, prior] = [...runs.values()].sort(newestFirst);
             if (!latest) continue;
             const {snapshot, runId, savedAt} = latest;
-            const receipt = {snapshot, runId, savedAt,
+            const receipt = {snapshot, runId, savedAt, taskVersion,
                 previousAt:prior?.savedAt ?? latest.previousAt ?? undefined,
                 comparison:prior ? window.AmrComparisons.compare(prior.snapshot, snapshot) : latest.comparison || null,
                 repeated:prior ? prior.snapshot.fingerprint === snapshot.fingerprint : !!latest.repeated};
@@ -210,6 +227,14 @@
     }
     function adoptEpoch(nextEpoch) {
         const previous = link;
+        const old='bilingual_amr_task_version_v1/'+previous.epoch+'/';
+        for(const key of versions.keys())if(key.startsWith(old))versions.delete(key);
+        try{
+            for(let i=localStorage.length-1;i>=0;i--){
+                const key=localStorage.key(i);
+                if(key?.startsWith(old))storage.remove(key);
+            }
+        }catch{/* New generation keys never read the previous scope. */}
         memory.clear();
         removePending(previous.epoch, pending(previous.epoch));
         const next = {...previous, epoch:nextEpoch};
@@ -318,6 +343,22 @@
         if (!storage.remove(linkKey)) throw new Error('Unable to disconnect this browser. Check its storage settings.');
         scope(null);
         notify('local');
+    }
+    async function forget(record) {
+        const session=link, s=record?.snapshot;
+        if(!session||!s||!record.runId)return false;
+        await refresh();
+        if(link!==session||memory.get(s.tool,s.taskKey)?.runId!==record.runId)return false;
+        const result=await request('forget',session.code,{p_epoch:session.epoch,p_cursor:s.tool+'/'+s.taskKey,
+            p_runs:[{runId:record.runId,savedAt:record.savedAt}]});
+        if(link!==session)return false;
+        if(result.reset||result.epoch!==session.epoch){
+            adoptEpoch(result.epoch);
+            schedule(0);
+            return false;
+        }
+        apply(result.rows,session.epoch);
+        return result.removed===true&&!memory.get(s.tool,s.taskKey);
     }
     async function clear() {
         if (!link) return window.AmrToolActivity.clearSavedResults();
@@ -431,7 +472,7 @@
         }
         return {...state(),alreadyLinked:false};
     }
-    window.AmrMemorySync = Object.freeze({state, enqueue, refresh, clear, disconnect, timestamp,
+    window.AmrMemorySync = Object.freeze({state, enqueue, refresh, clear, forget, disconnect, timestamp,
         journalScope:() => link?.journal || 'device',
         createQrInvite, joinQrInvite, cancelQrInvite, qrActive,
         create:() => connect(randomCode(), true),

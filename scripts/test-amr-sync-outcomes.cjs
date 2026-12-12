@@ -10,11 +10,20 @@ const { webcrypto } = require('node:crypto');
 function server() {
     const groups = new Map();
     return async (_url, options) => {
-        const {p_action:action,p_code:code,p_epoch:epoch,p_runs:runs} = JSON.parse(options.body);
+        const {p_action:action,p_code:code,p_epoch:epoch,p_runs:runs,p_cursor:key} = JSON.parse(options.body);
         if (action === 'create' && !groups.has(code)) groups.set(code, {epoch:webcrypto.randomUUID(), rows:new Map()});
         const group = groups.get(code);
         if (!group) return {ok:false,json:async () => ({message:'Unknown device link code'})};
         const reset = !!epoch && epoch !== group.epoch;
+        let removed=false;
+        if(!reset&&action==='forget'){
+            const row=group.rows.get(key);
+            if(row?.runs[0]?.runId===runs[0].runId&&row?.runs[0]?.savedAt===runs[0].savedAt){
+                row.taskVersion=(row.taskVersion||0)+1;
+                row.runs=[];
+                removed=true;
+            }
+        }
         if (!reset && action === 'clear') {
             group.epoch = webcrypto.randomUUID();
             group.rows.clear();
@@ -22,12 +31,13 @@ function server() {
         if (!reset && action === 'write') for (const run of runs) {
             const {tool,taskKey} = run.snapshot, key = tool + '/' + taskKey;
             const row = group.rows.get(key) || {tool,taskKey,runs:[]};
+            if((run.taskVersion||0)!==(row.taskVersion||0))continue;
             if (!row.runs.some(r => r.runId === run.runId))
                 row.runs = [...row.runs,run].sort((a,b) => b.savedAt-a.savedAt).slice(0,2);
             group.rows.set(key,row);
         }
         return {ok:true, json:async () => ({epoch:group.epoch, rows:reset ? [] : [...group.rows.values()],
-            reset, nextCursor:null, serverNow:Date.now()})};
+            removed,reset, nextCursor:null, serverNow:Date.now()})};
     };
 }
 function browser(rpc, items = new Map(), skew = 0, session = new Map()) {
@@ -51,6 +61,34 @@ function browser(rpc, items = new Map(), skew = 0, session = new Map()) {
                 fingerprint:String(score),metric:null,measures:[],nextStep:'Review.'}, savedAt,comparison:null,repeated:false});
         },result:(task='alpha')=>win.AmrResultMemory.get('example',task)};
 }
+
+test('forget one linked task checks the latest version and prevents stale uploads without losing other work',async()=>{
+    const rpc=server(),phone=browser(rpc),desk=browser(rpc);
+    const {code}=await phone.api.create();
+    phone.run('alpha',1,1000);phone.run('beta',10,1200);
+    await phone.api.refresh();await desk.api.join(code);
+    const old=desk.result();
+    phone.run('alpha',2,2000);await phone.api.refresh();
+    assert.equal(await desk.api.forget(old),false);
+    assert.equal(desk.result().snapshot.caption,'2 points');
+    phone.navigator.onLine=false;
+    phone.run('alpha',3,99999);phone.run('gamma',6,4000);
+    assert.ok(await desk.api.forget(desk.result()));
+    assert.equal(desk.result(),null);
+    phone.navigator.onLine=true;
+    await phone.api.refresh();await desk.api.refresh();
+    assert.equal(phone.result(),null);
+    assert.equal(desk.result(),null);
+    assert.equal(desk.result('beta').snapshot.caption,'10 points');
+    assert.equal(desk.result('gamma').snapshot.caption,'6 points');
+    const reopened=browser(rpc,phone.items);
+    reopened.run('alpha',4,5000);await reopened.api.refresh();await desk.api.refresh();
+    assert.equal(desk.result().snapshot.caption,'4 points');
+    assert.equal(desk.result().previousAt,undefined);
+    assert.ok(await desk.api.forget(desk.result()));
+    await reopened.api.refresh();
+    assert.equal(reopened.result(),null);
+});
 
 test('two private browsers import existing tasks and correct a rerun against an unseen device result', async () => {
     const rpc=server(), phone=browser(rpc), desktop=browser(rpc), separate=browser(rpc);

@@ -40,6 +40,22 @@
             ['Show the change in delivery and upkeep per turn','Read the architecture diagram aloud'],0,
             'Tie debt to delivery and upkeep. Revisit the forecast after the next turn and explain any variance.']
     ];
+    // A rank-specific case runs beside the quarter's main decision. A zero
+    // choice keeps the older forecasts and unopened assignments unchanged.
+    const assignments=[
+        ['Duplicate applications','An analyst discovers the same customer in the mobile and branch totals. How will you correct the baseline?',
+            ['Check duplicate IDs by hand',[0,-1,0,-2,0]],['Build a reusable matching rule',[1,-2,0,0,-2]]],
+        ['The Friday shift','A branch manager has one specialist available while a direct debit batch fails. Where do you put them?',
+            ['Cover the customer queue',[2,-1,1,0,0]],['Train the relief team',[-1,0,3,-1,0]]],
+        ['Two systems, one deadline','Two directors need separate reporting feeds before month end. Your engineers can ship only one change.',
+            ['Publish a common data contract',[0,-1,1,-1,-3]],['Offer a temporary adapter',[1,3,0,0,2]]],
+        ['Suspicious declines','One region has twice as many declined applications. The executive committee needs your expansion decision.',
+            ['Pause the region and investigate',[-2,-1,1,-4,0]],['Expand with a second reviewer',[2,0,-2,-1,0]]],
+        ['Shared specialists','A newly acquired lender needs your transformation team. A second market is also about to launch.',
+            ['Train local decision owners',[0,-2,4,-1,0]],['Share a deployment pipeline',[0,3,-1,1,-2]]],
+        ['The succession vote','Your successor wants to retire an expensive exception engine. The board wants proof that the service will hold.',
+            ['Run both engines for one cycle',[1,-1,0,-3,2]],['Delegate retirement in stages',[0,1,2,1,-3]]]
+    ];
     const roles = ['ceo','cfo','cto','cro','chro','customer'];
     const labels = ['CEO','CFO','CTO','CRO','CHRO','Customer'];
     const topics = [
@@ -158,7 +174,7 @@
     const initial = ()=>({
         version:1,round:0,points:[54,46,56,37,58],budget:18,skills:[false,false,false,false,false],
         operations:initialOps.slice(),mentored:ranks.map(()=>false),
-        graduated:false,settings:{...defaults},plan:0,guard:0,history:[],quarterNet:0,totalNet:0,completed:0
+        graduated:false,settings:{...defaults},plan:0,guard:0,assignment:0,history:[],quarterNet:0,totalNet:0,completed:0
     });
     function career(s) {
         const level=s.graduated?6:Math.min(5,1+s.skills.filter(Boolean).length);
@@ -171,7 +187,7 @@
         const level=s.skills?career(s).level:s.level||1;
         const [brief,context,responsibility]=mandates[level-1];
         const title=level===1?headline:brief+' · '+headline;
-        return {index,level,title,detail:body+' '+context,responsibility,question:objective[index],choices:plans[index]};
+        return {index,level,title,detail:body+' '+context,responsibility,question:objective[index],choices:plans[index],assignment:assignments[level-1]};
     }
     function mentor(s,i,answer) {
         if(!validIndex(i,career(s).level)||!validIndex(answer,2)||mandates[i][5]!==answer)return null;
@@ -201,7 +217,7 @@
     }
     const highIsBad=new Set(('unbundle hiddenspread piicarry claylayer legacy dumbpipe culture marginrisk '+
         'hippo dataswamp silodensity excelfragility esgchain blameidx labaudit zombiescrum waterscrumfall '+
-        'featurefactory govgap shadowrisk cloudbillshock zombieproj resisttype ailockin superapp embedthreat repairkit cognitive').split(' '));
+        'featurefactory govgap shadowrisk cloudbillshock zombieproj resisttype ailockin superapp embedthreat repairkit cognitive compdef').split(' '));
     // Only the bounded effect is retained. A high score is good on a
     // readiness scale and bad on a risk scale. Units never mix directly.
     function signal(study) {
@@ -218,6 +234,11 @@
         if(tool==='aivelocity')return effect(1,2*(value-1),'Delivery gains 2 points per multiple above 1×.');
         if(tool==='roi'||tool==='dt_tracker')return effect(1,value/25,'Delivery capacity changes by 1 point per 25% return.');
         if(tool==='vsm'||tool==='roadmap12')return effect(1,(14-value)/4,'Delivery changes by 1 point per 4 units below or above a target of 14.');
+        const scale=scaled.find(row=>row[0]===tool);
+        if(scale) {
+            const [,axis,mid,step,label]=scale;
+            return effect(axis,(value-mid)/step,label+' · baseline '+mid+'. Each '+Math.abs(step)+' above it '+(step>0?'adds 1 to ':'subtracts 1 from ')+names[axis].toLowerCase()+'.');
+        }
         const max=unit==='%'?100:/^\/\d+$/.test(unit)?Number(unit.slice(1)):0;
         if(max>0 && !['capex','phygital','shields'].includes(tool)) {
             const adverse=highIsBad.has(tool);
@@ -231,13 +252,288 @@
         return effect(caution?3:target,size*(caution?-1:Math.sign(entry[2])),
             'Review effort starts at 1 and rises at magnitudes 9, 99 and 999. A warning directs it to risk.');
     }
-    const studyList=study=>(Array.isArray(study)?study:study?[study]:[]).filter(r=>bounded(r?.chapter,1,10)).slice(0,3);
+    const maxStudies=163;
+    const studyList=study=>(Array.isArray(study)?study:study?[study]:[]).filter(r=>bounded(r?.chapter,1,10)).slice(0,maxStudies);
+    // The independent operating channels are handoffs, AI review exposure,
+    // automation and net credits. Only small modeled shifts enter the archive.
+    const channels=['Handoffs','AI exposure','Automation','Net credits'];
+    const scaled=[
+        ['bioniceconomics',1,0,4,'Weekly hours saved'],
+        ['excel',4,25000,10000,'Annual spreadsheet cost ($)'],
+        ['excelfactory',4,50,25,'Annual errors'],
+        ['geology',4,500,250,'Latency (ms)'],
+        ['regsim',3,100000,50000,'Compliance cost ($)'],
+        ['shadow',3,1,1,'High-risk tools'],
+        ['workingsoftware',4,10,5,'Gap between reported and actual progress'],
+        ['conway',1,50,-12.5,'Team coupling'],
+        ['velvalue',1,0,.25,'Velocity and value correlation'],
+        ['vendorpyramid',2,4,-2,'Number of suppliers'],
+        ['onyx',1,0,1,'Annual net benefit ($M)'],
+        ['future',1,1000,100,'Projected profit ($M)'],
+        ['franchise',4,100000,50000,'Scale-up cost ($)'],
+        ['dumbpipecost',0,12,3,'Months until margin turns negative'],
+        ['aikillswitch',3,2,-1,'Automatic stop triggers']
+    ];
+    // These are turn mechanics, not forecasts. Topic names are static. A
+    // replay only keeps the bounded four-channel vector, never a tool name.
+    const studyRules=Object.freeze({
+        "mysteryshop":["journey","Repeated taps"],
+        "expgap":["journey","Touchpoint gaps"],
+        "vsm":["journey","Longer lead times"],
+        "roadmap12":["journey","Schedule slippage"],
+        "legacy":["repair","Older system logic"],
+        "excelfactory":["repair","Spreadsheet errors"],
+        "geology":["repair","Layer latency"],
+        "workingsoftware":["repair","Progress discrepancies"],
+        "aivelocity":["productivity","AI-supported delivery"],
+        "bioniceconomics":["savings","Engineering hours saved"],
+        "aikillswitch":["exposure","Stop controls"],
+        "shadow":["exposure","Ungoverned software"],
+        "shadowrisk":["exposure","Supplier technology risk"],
+        "bionicbank":["balance","Process allocation"],
+        "aria":["balance","Automation boundaries"],
+        "conway":["links","Team coupling"],
+        "silobreaker":["links","Route efficiency"],
+        "silodensity":["links","Department isolation"],
+        "roi":["return","Year-one return"],
+        "dt_tracker":["return","Two-year return"],
+        "onyx":["return","Settlement benefit"],
+        "future":["return","Projected operating profit"],
+        "excel":["annual","Spreadsheet overhead"],
+        "regsim":["project","Implementation costs"],
+        "franchise":["project","Rollout costs"],
+        "flow":["automation","Time available for repeatable work"],
+        "guardrails":["automation","Automated release gates"],
+        "policyencoder":["automation","Policy tests"],
+        "datacontract":["automation","Generated validation rules"],
+        "batchgauge":["automation","Real-time readiness"],
+        "dataslo":["automation","Service reliability"],
+        "dpcanvas":["automation","Publication readiness"],
+        "strangler":["automation","Modernized capabilities"],
+        "datagov":["automation","Data monitoring"],
+        "canvas":["automation","Product definition"],
+        "factsaudit":["safety","AI assurance"],
+        "factspentest":["safety","Tested safeguards"],
+        "detector":["safety","Source verification"],
+        "piicarry":["safety","Data retention risk"],
+        "ailockin":["safety","Model portability"],
+        "lineage":["safety","Source traceability"],
+        "esgchain":["safety","Reporting provenance"],
+        "agenticready":["agent","Agent readiness"],
+        "threelevelai":["agent","Delegated decisions"],
+        "selfdrive":["agent","Autonomous decisions"],
+        "superapp":["friction","Platform dependence"],
+        "embedthreat":["friction","Distribution asymmetry"],
+        "invismap":["friction","Relationship visibility"],
+        "singleview":["friction","Customer context"],
+        "storyboard":["friction","Customer journey quality"],
+        "dumbpipe":["friction","Loss of direct contact"],
+        "national-rails":["friction","Channel adoption"],
+        "omar2015":["friction","Application delays"],
+        "instantloanmvp":["friction","Approval delivery"],
+        "fintechimmune":["friction","Competitive preparedness"],
+        "phygital":["friction","Branch redesign"],
+        "dataswamp":["rework","Data cleanup"],
+        "excelfragility":["rework","Workbook fragility"],
+        "watermelonscan":["rework","Reporting accuracy"],
+        "hippo":["rework","Decision overrides"],
+        "psysafety":["rework","Early escalation"],
+        "blameidx":["rework","Incident learning"],
+        "cultural-debt":["rework","Team habits"],
+        "culture":["rework","Workplace friction"],
+        "safetyplan":["rework","Staff protections"],
+        "greenlight":["rework","Escalation discipline"],
+        "andoncord":["rework","Early warnings"],
+        "clapforred":["rework","Status disclosure"],
+        "redscreen":["rework","Incident response"],
+        "bingo":["rework","Behavior tracking"],
+        "swampescape":["rework","Data recovery"],
+        "escaperoom":["rework","Workbook recovery"],
+        "sprintcheck":["quality","Sprint delivery"],
+        "zombiescrum":["quality","Ceremony quality"],
+        "dodaudit":["quality","Release coverage"],
+        "empiricism":["quality","Testing assumptions"],
+        "featurefactory":["quality","Outcome focus"],
+        "agilecompliance":["quality","Control coverage"],
+        "govgap":["quality","Approval drag"],
+        "govquadrant":["quality","Governance maturity"],
+        "compdef":["quality","Unnecessary objections"],
+        "waterscrumfall":["quality","Gate delays"],
+        "auditgame":["quality","Audit preparation"],
+        "risksim":["quality","Release risk"],
+        "govtightrope":["quality","Approval balance"],
+        "zombieroom":["quality","Ceremony repair"],
+        "repairkit":["quality","Delivery diagnosis"],
+        "repair":["quality","Recovery actions"],
+        "assessment":["alignment","Organizational capability"],
+        "talent":["alignment","Leadership profile"],
+        "adaptation":["alignment","Learning capacity"],
+        "skillmatrix":["alignment","Cross-functional strengths"],
+        "tshape":["alignment","Collaboration"],
+        "bilingual-compass":["alignment","Leadership balance"],
+        "talent-radar":["alignment","Role fit"],
+        "twoinbox":["alignment","Shared ownership"],
+        "reversementor":["alignment","Mentoring match"],
+        "claylayer":["alignment","Manager resistance"],
+        "resisttype":["alignment","Stakeholder resistance"],
+        "eagles":["alignment","Volunteer involvement"],
+        "mmr":["alignment","Decision delegation"],
+        "p2pready":["alignment","Product ownership"],
+        "readiness":["alignment","Delivery readiness"],
+        "maturity":["alignment","Organizational maturity"],
+        "cognitive":["alignment","Attention load"],
+        "squad":["alignment","Team throughput"],
+        "gemba":["alignment","Workplace discovery"],
+        "hipposim":["alignment","Evidence-led decisions"],
+        "resistneg":["alignment","Stakeholder agreement"],
+        "bilingual90day":["alignment","First-quarter execution"],
+        "goldilocks":["pilot","Pilot fit"],
+        "charter":["pilot","Charter readiness"],
+        "bubblekit":["pilot","Pilot protection"],
+        "labaudit":["pilot","Rejection risk"],
+        "turnaround":["pilot","Recovery likelihood"],
+        "flywheel":["pilot","Cycle strength"],
+        "adaptflywheel":["pilot","Feedback speed"],
+        "threephaseroadmap":["pilot","Roadmap coherence"],
+        "lighthouse":["pilot","Pilot checklist"],
+        "bubblesim":["pilot","Pilot health"],
+        "lighthouseconsole":["pilot","Demo readiness"],
+        "simulator":["pilot","Turnaround coordination"],
+        "unbundle":["commercial","Revenue erosion"],
+        "hiddenspread":["commercial","Pricing exposure"],
+        "marginrisk":["commercial","Margin erosion"],
+        "dumbpipecost":["commercial","Margin runway"],
+        "fintechattack":["commercial","Market share"],
+        "cloudbillshock":["commercial","Cloud cost exposure"],
+        "zombieproj":["commercial","Unproductive projects"],
+        "velvalue":["commercial","Value alignment"],
+        "boardroom":["coordination","Pitch consensus"],
+        "memo":["coordination","Memo clarity"],
+        "jargonbuilder":["coordination","Communication clarity"],
+        "boardtriage":["coordination","Board priorities"],
+        "board":["coordination","Stakeholder preparation"],
+        "translator":["coordination","Translation practice"],
+        "glossary":["coordination","Shared vocabulary"],
+        "library":["coordination","Reference material"],
+        "feed":["coordination","Daily practice"],
+        "kpi":["coordination","Outcome definition"],
+        "roleplay":["coordination","Negotiated agreement"],
+        "whatif":["coordination","Contingency preparation"],
+        "meridianday1":["coordination","Leadership priorities"],
+        "adr":["scope","Option comparison"],
+        "capex":["scope","Ticket classification"],
+        "ias38":["scope","Work classification"],
+        "stratcompass":["scope","Investment mix"],
+        "shields":["scope","Capital constraints"],
+        "superbuilder":["scope","Service count"],
+        "stats":["scope","Analytics review"],
+        "fintechplan":["scope","Response urgency"],
+        "datamesh":["load","Domain count"],
+        "vendorpyramid":["load","Supplier count"],
+        "nbc":["load","Alert workload"],
+        "three-r":["load","Retraining assignments"],
+        "reskill":["load","Redeployment targets"],
+        "lighthousescale":["load","Rollout scale"],
+        "scaleroadmap":["load","Rollout duration"],
+        "ticker":["budget","Meeting costs"],
+        "vested":["budget","Supplier bonus"],
+        "hirefire":["budget","Team transition costs"],
+        "vsfunding":["funding","Funding difference"],
+        "vendor":["contract","Supplier negotiation"],
+    });
+    const operationNotes={
+        journey:'Friction adds handoffs and costs a credit for each point lost. Gains remove handoffs.',
+        repair:'Each extra point of repair work adds a handoff and costs a credit. Improvements remove handoffs.',
+        productivity:'Productivity moves automation and credits together. Gains also add oversight exposure.',
+        savings:'Recovered time changes automation and credits by the delivery points.',
+        exposure:'The risk change shifts AI exposure. Each extra point costs a credit.',
+        balance:'Lower risk frees capacity for automation. Higher risk adds oversight exposure.',
+        links:'Each improvement point removes one handoff. Setbacks add handoffs.',
+        return:'The modeled gain or loss moves net credits by the delivery points.',
+        annual:'One simulated credit per $25,000 of annual cost, rounded up, at most four.',
+        project:'One simulated credit per $100,000 of project cost, rounded up, at most four.',
+        automation:'Stronger processes support more automated work. Weak processes move work back to people.',
+        safety:'Better assurance reduces exposure during AI review. Weaker assurance increases it.',
+        agent:'Readiness enables automation and reduces oversight exposure. Weak readiness reverses both.',
+        friction:'A clearer customer path removes handoffs. A weaker path adds handoffs.',
+        rework:'Earlier detection prevents repeat handoffs. Hidden problems add handoffs.',
+        quality:'Consistent delivery removes manual handoffs and supports automation. Gaps reverse both.',
+        alignment:'Shared ownership reduces internal handoffs. Unclear responsibilities add them.',
+        pilot:'A prepared pilot removes rollout handoffs. A struggling pilot needs more coordination.',
+        commercial:'A stronger position releases simulated operating credits. A weaker one consumes them.',
+        coordination:'Clearer communication removes a handoff. A warning adds a clarification step.',
+        scope:'A review removes one handoff. A warning adds a second review instead.',
+        load:'A larger workload adds coordination steps using the size of the base effect.',
+        budget:'A positive cost uses simulated credits equal to the size of the review, up to four.',
+        funding:'The sign of the funding difference determines whether the bank gains or spends review credits.',
+        contract:'Supplier leverage or savings affects handoffs. Weaker terms require closer coordination.'
+    };
+    const mapped=tool=>Object.hasOwn(studyRules,tool) ? studyRules[tool] : null;
+    function qualitative(kind,caution) {
+        const direction=caution?1:-1;
+        if (['safety','exposure','agent','balance'].includes(kind))
+            return [[0,direction,0,0],caution?'The warning adds a point of AI oversight exposure.':'A review removes one point of AI oversight exposure.'];
+        if (['automation','productivity','savings'].includes(kind))
+            return [[0,0,-direction,0],caution?'One automated step returns to manual review.':'A reviewed process can automate one step.'];
+        if (kind==='quality')
+            return [[direction,0,-direction,0],caution?'One manual handoff replaces an automated step.':'One routine handoff moves to automation.'];
+        return [[direction,0,0,0],caution?'A warning adds a manual checkpoint before proceeding.':'The review removes one coordination step.'];
+    }
+    function rationale(item) {
+        const rule=mapped(item.tool);
+        if (!rule) return '';
+        const [kind,topic]=rule;
+        if (!Number.isFinite(item.metric?.value??item.value)) return topic+' · '+qualitative(kind,item.caution)[1];
+        return topic+' · '+operationNotes[kind];
+    }
+    function effects(item) {
+        if(item.effects)return item.effects.slice();
+        const rule=mapped(item.tool);
+        if (!rule) return [0,0,0,0];
+        const [kind]=rule;
+        const {points:p,field}=signal(item);
+        const v=item.metric?.value??item.value;
+        if(!Number.isFinite(v))return qualitative(kind,item.caution)[0];
+        const expense=n=>-Math.min(4,Math.ceil(Math.max(0,v)/n))||0;
+        // Convert changes on risk/debt axes to the same favorable direction
+        // as changes on completion, delivery or team health.
+        const gain=(field>=3?-p:p)||0,loss=-gain||0;
+        switch(kind){
+        case 'journey':return [-p||0,0,0,Math.min(0,p)];
+        case 'repair':return [p,0,0,Math.min(0,-p)||0];
+        case 'productivity':return [0,Math.max(0,p),p,p];
+        case 'savings':return [0,0,p,p];
+        case 'exposure':return [0,p,0,Math.min(0,-p)||0];
+        case 'balance':return [0,p,-p||0,0];
+        case 'links':return [field===4?p:-p||0,0,0,0];
+        case 'return':return [0,0,0,p];
+        case 'annual':return [0,0,0,expense(25000)];
+        case 'project':return [0,0,0,expense(100000)];
+        case 'automation':return [0,0,gain,0];
+        case 'safety':return [0,loss,0,0];
+        case 'agent':return [0,loss,gain,0];
+        case 'quality':return [loss,0,gain,0];
+        case 'commercial':return [0,0,0,gain];
+        case 'scope':case 'coordination':return [item.caution?1:-1,0,0,0];
+        case 'load':return [v>0?Math.abs(p):0,0,0,0];
+        case 'budget':return [0,0,0,v>0?-Math.abs(p)||0:0];
+        case 'funding':return [0,0,0,Math.sign(v)*Math.abs(p)||0];
+        case 'friction':case 'rework':case 'alignment':case 'pilot':case 'contract':
+            return [loss,0,0,0];
+        }
+    }
+    function combined(study,weight=100){
+        const raw=studyList(study).reduce((sum,item)=>add(sum,effects(item)),[0,0,0,0]);
+        return raw.map(v=>Math.sign(v)*Math.min(8,Math.round(Math.abs(v)*weight/100))||0);
+    }
     function snapshot(study) {
         const records=studyList(study).map(item=>{
             const row={chapter:item.chapter,caution:!!item.caution};
-            if(Number.isFinite(item.metric?.value??item.value)||item.field!==undefined){
+            if(mapped(item.tool)||Number.isFinite(item.metric?.value??item.value)||item.field!==undefined){
                 const {field,points}=signal(item);
                 Object.assign(row,{field,points});
+                const shifts=effects(item);
+                if(shifts.some(Number))row.effects=shifts;
             }
             return row;
         });
@@ -333,15 +629,19 @@
         const spend=selected[2];
         const {demand,adoption,pressure}=s.settings;
         const factors=[[selected[0],selected[3]],[guard[0],guard[3]],['Routine system wear',shift(4,2)],...incident(s)];
+        const sideCase=s.assignment?assignments[level-1][s.assignment+1]:null;
+        if(sideCase)factors.push(sideCase);
         // Old historical records predate the four operating drivers.
         const ops=s.before&&!s.operations?null:operations(s,index);
         if(ops) factors.push(...ops.now);
         const review=evidenceEffect(study,s.settings.weight);
+        const extra=combined(study,s.settings.weight);
         if (studyList(study).length) factors.push(['Study review',review]);
         if (ops) {
             // Delivery and ownership evidence can also reduce handoffs.
-            ops.after[0]=clip(ops.after[0]-review[1]-review[2]);
-            ops.after[1]=clip(ops.after[1]+review[3]);
+            ops.after[0]=clip(ops.after[0]-review[1]-review[2]+extra[0]);
+            ops.after[1]=clip(ops.after[1]+review[3]+extra[1]);
+            ops.after[2]=clip(ops.after[2]+extra[2]);
         }
         if (adoption!==100 && selected[3][0]>0)
             factors.push(['Uptake adjustment',shift(0,Math.round(selected[3][0]*adoption/100)-selected[3][0])]);
@@ -361,6 +661,8 @@
         if(ops)ops.next=pressures(ops.after,after[0]);
         const report={index,selected,guard,after,delta,factors,demand,spend,ops,review,affordable:spend<=s.budget,
             finances:operating(after,demand,spend),baseline:operating(s.points,demand),skill:achieved[index]||false};
+        report.extra=extra;report.sideCase=sideCase;
+        report.finances.net+=extra[3];
         report.votes=voteProjection(report);
         if(ops)report.assignment=assignment(level,report);
         return report;
@@ -372,6 +674,44 @@
         const decision=yes>=4;
         return {votes,yes,decision};
     }
+    const validChallenge=text=>typeof text==='string' && text.length<=220 && !!text.trim() &&
+        !/[\x00-\x08\x0b\x0c\x0e-\x1f\u202a-\u202e\u2066-\u2069]/.test(text);
+    // Map a short board question to a public projection. The speaker chooses
+    // the topic, never a method name. No private task text or advice is read.
+    const issues=[
+        [/handoff|dependenc|queue|ownership|تسليم|اعتماد/i,2,'handoffs',d=>d.ops.after[0],-1],
+        [/\bai\b|automati|governance|model|ذكاء|أتمت/i,3,'AI exposure',d=>d.ops.after[1],-1],
+        [/debt|legacy|rework|دين|ديون/i,2,'technical debt',d=>d.after[4],-1],
+        [/risk|safety|exception|control|مخاطر|مخاطرة/i,3,'risk',d=>d.after[3],-1],
+        [/team|capacity|people|staff|فريق|موظف/i,4,'team health',d=>d.after[2],1],
+        [/delivery|launch|speed|delay|سرعة|تأخير/i,2,'delivery',d=>d.after[1],1],
+        [/conversion|completion rate|نسبة/i,5,'completion %',d=>d.after[0],1],
+        [/customer|accounts|complete|applicant|عميل|عملاء/i,5,'completed accounts',d=>d.finances.accounts,1],
+        [/upkeep|maintenance|صيانة/i,1,'upkeep credits',d=>d.finances.cost,-1],
+        [/budget|spend|cost|outlay|ميزانية|تكلف/i,1,'project credits',d=>d.spend,-1],
+        [/net|return|surplus|profit|money|ربح|صافي/i,1,'net credits',d=>d.finances.net,1],
+        [/board|vote|approval|support|تصويت|موافقة/i,0,'simulated yes votes',d=>tally(d).yes,1]
+    ];
+    function discuss(s,study,seats,role,text,previous) {
+        const speaker=roles.indexOf(role);
+        if(speaker<0||!validChallenge(text))return null;
+        const i=issues.findIndex(([re])=>re.test(text));
+        const topic=i>=0?i:validIndex(previous,issues.length)?previous:[11,10,2,3,4,7][speaker];
+        const [,target,label,measure,sign]=issues[topic];
+        const d=preview(s,study),count=tally(d,seats);
+        const mine=count.votes[speaker],value=measure(d);
+        const alternatives=plans[d.index].map((_,plan)=>plan===s.plan?null:preview({...s,plan},study))
+            .filter(candidate=>candidate?.affordable)
+            .sort((a,b)=>sign*(measure(b)-measure(a))||b.finances.net-a.finances.net);
+        const alt=alternatives[0];
+        const number=text.match(/(?:\b(?:at least|target|under|below|at most|limit)\s*|[<>]=?\s*)(-?\d{1,6}(?:\.\d{1,2})?)/i);
+        const threshold=number?' That is '+(value===+number[1]?'equal to':value>+number[1]?'above':'below')+' '+Number(number[1])+'.':'';
+        const first=labels[speaker]+(mine.live?' voted ':' is projected to vote ')+(mine.actual?'yes':'no')+'. ';
+        const answer=d.selected[0]+' projects '+value+' '+label+'.'+threshold+' '+
+            (alt?alt.selected[0]+' would give '+measure(alt)+' with the same safeguard.':'No other plan fits the remaining budget.')+
+            ' The current tally is '+count.yes+' of 6.';
+        return {topic,target,response:first+answer};
+    }
     function commit(s,study=null,seats={},override=false) {
         const d=preview(s,study);
         const ballot=tally(d,seats);
@@ -381,7 +721,7 @@
         if (d.skill && ballot.decision) skills[d.index]=true;
         const net=s.quarterNet+d.finances.net;
         const entry={
-            round:s.round,plan:s.plan,guard:s.guard,settings:{...s.settings},budget:s.budget,
+            round:s.round,plan:s.plan,guard:s.guard,assignment:s.assignment||0,settings:{...s.settings},budget:s.budget,
             before:s.points.slice(),after:d.after.slice(),study:snapshot(study),
             operations:d.ops.opening.slice(),level:career(s).level,
             ballot:ballot.votes.map(v=>v.actual),live:ballot.votes.map(v=>v.live),
@@ -389,7 +729,7 @@
         };
         const complete=periodEnd && allTrue(skills) && ballot.decision;
         const remainder=s.budget-d.spend;
-        return {...s,round:s.round+1,plan:0,guard:0,points:d.after.slice(),skills,operations:d.ops.after,
+        return {...s,round:s.round+1,plan:0,guard:0,assignment:0,points:d.after.slice(),skills,operations:d.ops.after,
             graduated:s.graduated||complete,history:[...s.history,entry].slice(-24),
             budget:periodEnd?18+Math.min(2,remainder):remainder,quarterNet:periodEnd?0:net,
             totalNet:s.totalNet+d.finances.net,completed:s.completed+d.finances.accounts};
@@ -400,9 +740,10 @@
     const drivers=v=>values(v,4,n=>bounded(n,0,100));
     const validStudy=r=>bounded(r?.chapter,1,10)&&bool(r.caution)&&
         ((r.field===undefined&&r.points===undefined)||(validIndex(r.field,5)&&bounded(r.points,-4,4)));
-    const validStudies=v=>v==null||(Array.isArray(v)?bounded(v.length,1,3)&&v.every(validStudy):validStudy(v));
+    const validRecord=r=>validStudy(r)&&(r.effects===undefined||r.field!==undefined&&values(r.effects,4,v=>bounded(v,-4,4)));
+    const validStudies=v=>v==null||(Array.isArray(v)?bounded(v.length,1,maxStudies)&&v.every(validRecord):validRecord(v));
     const legal=s=>bounded(s?.round,0,1e7)&&validIndex(s.plan,3)&&validIndex(s.guard,safeguards.length)
-        &&bounded(s.budget,0,20)&&validSettings(s.settings);
+        &&(s.assignment===undefined||validIndex(s.assignment,3))&&bounded(s.budget,0,20)&&validSettings(s.settings);
     function restore(raw) {
         if (raw?.version!==1 || !legal(raw) || !points(raw.points)||!values(raw.skills,5,bool)||
             !bool(raw.graduated)||!Number.isSafeInteger(raw.completed)||raw.completed<0||
@@ -418,7 +759,7 @@
             &&(r.operations===undefined||drivers(r.operations))&&validStudies(r.study))) return null;
         // Reconstruct a known shape on both sides of a handoff. Never
         // forward arbitrary fields, tool labels, notes or measurements.
-        const common=s=>({round:s.round,plan:s.plan,guard:s.guard,budget:s.budget,
+        const common=s=>({round:s.round,plan:s.plan,guard:s.guard,assignment:s.assignment||0,budget:s.budget,
             settings:Object.fromEntries(settings.map(([k])=>[k,s.settings[k]??defaults[k]])),
             quarterNet:s.quarterNet,...(s.operations?{operations:s.operations.slice()}:{})});
         return {...initial(),...common(raw),points:raw.points.slice(),skills:raw.skills.slice(),
@@ -426,11 +767,11 @@
             mentored:raw.mentored?.slice()||ranks.map(()=>false),
             history:raw.history.map(r=>({...common(r),before:r.before.slice(),after:r.after.slice(),
                 ballot:r.ballot.slice(),live:r.live.slice(),skill:r.skill,net:r.net,accounts:r.accounts,
-                study:snapshot(studyList(r.study).map(({chapter,caution,field,points})=>({chapter,caution,field,points}))),
+                study:snapshot(studyList(r.study).map(({chapter,caution,field,points,effects})=>({chapter,caution,field,points,effects}))),
                 ...(r.level?{level:r.level}:{})}))};
     }
     const model=Object.freeze({fields,names,ranks,perks,roles,labels,topics,settings,defaults,plans,safeguards,evidence,
-        mandates,mentor,signal,studyList,operatingNames,
+        mandates,mentor,signal,studyList,operatingNames,assignments,channels,effects,rationale,combined,maxStudies,discuss,validChallenge,
         initial,career,story,incident,preview,tally,commit,restore,evidenceEffect,operating,subtract});
     if (typeof module==='object'&&module.exports) module.exports=model;
     else window.AmrBankModel=model;

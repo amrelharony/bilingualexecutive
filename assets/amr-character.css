@@ -5,9 +5,28 @@
     background-size:400% 200%; mask-repeat:no-repeat;
 }
 .amr-joint[hidden] {display:none !important}
-.amr-brows { mask-image:radial-gradient(ellipse 11% 2.1% at 49% 18%, black 70%, transparent); }
+.amr-brows { mask-image:radial-gradient(ellipse 5.7% 2.1% at 42.5% 18.2%, black 70%, transparent); }
+.amr-brows-far { mask-image:radial-gradient(ellipse 5.7% 2.1% at 56.2% 17.8%, black 70%, transparent); }
 .amr-eyes { mask-image:radial-gradient(ellipse 12.5% 3.1% at 49% 20.9%, black 78%, transparent); opacity:0; }
 .amr-mouth { mask-image:radial-gradient(ellipse 10% 4.5% at 50% 29.5%, black 72%, transparent); }
+/* Reshape only the registered lip patch. The jaw and surrounding portrait
+   remain fixed, including when an OS voice pauses or changes rate. */
+.amr-mouth[data-viseme] {
+    transform-origin:50% 29.25%;
+    mask-image:radial-gradient(ellipse 11.7% 4.1% at 50% 30%,black 65%,transparent);
+}
+.amr-mouth:is([data-viseme=pucker],[data-viseme=bite],[data-viseme=part],[data-viseme=dental],[data-viseme=press]) {
+    mask-image:radial-gradient(ellipse 12% 3.7% at 50% 30%,black 65%,transparent);
+}
+.amr-mouth[data-viseme=press] {transform:scale(.95,.70)}
+.amr-mouth[data-viseme=part] {transform:scale(.93,.54)}
+.amr-mouth[data-viseme=bite] {transform:translateY(.1%) scale(.9,.63)}
+.amr-mouth[data-viseme=dental] {transform:scale(1.08,.75)}
+.amr-mouth[data-viseme=pucker] {transform:translateY(-.4%) scale(.9,.72)}
+.amr-mouth[data-viseme=oval] {
+    mask-image:radial-gradient(ellipse 8.25% 3.65% at 50% 30%,black 68%,transparent);
+    transform:scale(1.18,1.14);
+}
 .amr-talk-intro .amr-spoken-language {
     margin-inline-start:auto; min-width:0; max-width:55%; min-height:44px; padding-inline:10px;
     border-radius:10px; background:var(--shell-selected); color:var(--shell-ink); font:inherit;
@@ -22,9 +41,12 @@
 @media (prefers-reduced-motion:no-preference) {
     .amr-eyes { animation: amr-blinking 4.8s steps(1,end) infinite; }
     .amr-brows { animation: amr-raising 4.8s ease-in-out infinite; }
+    .amr-brows-far { animation-delay:.14s }
     [data-prosody] .amr-brows {animation:none;transition:translate .09s ease-out}
     [data-prosody="question"] .amr-brows {translate:0 -.35%}
+    [data-prosody="question"] .amr-brows-far {translate:0 -.06%}
     [data-prosody="emphasis"] .amr-brows {translate:0 -.18%}
+    [data-prosody="emphasis"] .amr-brows-far {translate:0 -.3%}
     [data-prosody="pause"] .amr-brows {translate:0 .1%}
     [data-articulated] {transform-origin:50% 96%; animation:amr-breathe 4.8s ease-in-out infinite;}
     [data-mood="focused"] [data-articulated] {animation-duration:3.7s}

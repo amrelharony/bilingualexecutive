@@ -34,6 +34,34 @@ test('word offsets refer to unmodified UTF-16 text and punctuation makes a close
     assert.ok(plan.beats.some(b=>b.cue==='question'));
     assert.ok(plan.beats.some(b=>b.cue==='emphasis'));
 });
+test('Lip articulation distinguishes closures, teeth, vowels and rounded consonants across both languages',()=>{
+    const mouths=t=>Array.from(new Set(score(t).beats.map(b=>b.mouth)));
+    const all=mouths('Meet our team, we think your profits should grow. عَمْرُو فِي شَارِعِ ثُمَّ السُّوقُ');
+    assert.deepEqual(all.sort(),['bite','dental','open','oval','part','press','pucker','rest','round','wide']);
+    for(const [a,b,mouth] of [['face','فِي','bite'],['team','تِ','part'],['ship','شُ','pucker'],
+        ['big','بَ','press'],['this','ثَ','dental']]) {
+        assert.ok(mouths(a).includes(mouth),a);
+        assert.ok(mouths(b).includes(mouth),b);
+    }
+    const text='النتيجة تحسنت على الاستثمار';
+    const plan=score(text);
+    assert.deepEqual(Array.from(plan.words,w=>text.slice(w.index,w.end)),text.split(' '));
+    assert.deepEqual(mouths('النتيجة'),mouths('اَلنَّتِيجَة'));
+    assert.notDeepEqual(mouths('فِي'),mouths('فُي'));
+});
+test('Completed speech can calibrate the next line independently of pauses and rate',()=>{
+    for(const text of ['Read your result now','هل تحسنت النتيجة']) {
+        const plan=score(text),clock=speechClock(plan,0,1.25);
+        clock.pause(100);assert.equal(clock.completed(1000),undefined);
+        clock.resume(1100);
+        const pace=clock.completed(1000+plan.duration);
+        assert.ok(pace>1 && pace<1.25);
+        const adapted=speechClock(plan,0,1.25,pace);
+        assert.ok(adapted.sample(0).delay>speechClock(plan,0,1.25).sample(0).delay);
+        assert.equal(adapted.completed(plan.duration*20),undefined);
+    }
+    assert.equal(speechClock(score('Stop'),0).completed(240),undefined);
+});
 test('with no boundaries the full line plays once, then closes without spinning or accumulating drift',()=>{
     const plan=score('Meet your team. Book time.');
     const clock=speechClock(plan,400,1.5);

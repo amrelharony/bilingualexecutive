@@ -146,6 +146,21 @@ body:has(#amr-bank[open]) {overflow:hidden}
 #amr-bank .mb-contribution,#amr-bank .mb-rank {padding:.72rem 0;border-top:1px solid var(--line);margin-top:.62rem}
 #amr-bank .mb-contribution strong {display:block}
 #amr-bank .mb-contribution .mb-note {margin-top:.12rem}
+#amr-bank .mb-question,#amr-seats .mb-question {
+    display:block;width:100%;max-width:100%;box-sizing:border-box;resize:vertical;
+    margin:.65rem 0;padding:.72rem;min-height:76px;border-radius:12px;
+    font:400 16px/1.4 system-ui,sans-serif;color:#143c34;background:#fffef7;border:1px solid #77958a;
+}
+#amr-bank .mb-question::placeholder,#amr-seats .mb-question::placeholder {color:#53655d}
+#amr-bank .mb-question:focus-visible,#amr-seats .mb-question:focus-visible {outline:3px solid #038271;outline-offset:2px}
+#amr-bank .mb-turn,#amr-seats .mb-turn {
+    padding:.84rem;background:#e8f3eb;color:#143c34;border-radius:14px;
+    font-size:.92rem;overflow-wrap:anywhere;line-height:1.4;margin-top:.65rem;
+}
+#amr-bank .mb-turn strong,#amr-seats .mb-turn strong {display:block;margin-top:.5rem}
+#amr-seats .mb-turn p {color:#143c34;margin:.25rem 0}
+#amr-bank .mb-turn:first-child,#amr-seats .mb-turn:first-child {border-inline-start:4px solid #137760}
+#amr-bank .mb-thread,#amr-seats .mb-thread {max-height:42dvh;overflow:auto}
 #amr-bank .mb-present {color:var(--ink);background:var(--gold);padding-inline:.65rem}
 #amr-bank .mb-seats {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;margin:.68rem 0 .85rem}
 #amr-bank .mb-seat {

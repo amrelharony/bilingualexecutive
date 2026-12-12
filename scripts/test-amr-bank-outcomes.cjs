@@ -145,7 +145,124 @@ test('Operating choices carry forward into later turns',()=>{
     const reorganized=M.commit({...first,round:3},null,{},true);
     assert(M.preview(reorganized).factors.some(([name])=>name==='Few handoffs'));
     const evidence=M.preview(first,studies);
-    assert.equal(evidence.ops.after[0],base.ops.after[0]-2);
+    // Flow removes two handoffs. Above-parity customer friction adds two
+    // and high legacy exposure adds another three through the direct channel.
+    assert.equal(M.preview(first,studies[2]).ops.after[0],base.ops.after[0]-2);
+    assert.equal(evidence.ops.after[0],base.ops.after[0]-2+2+3);
+    assert.equal(evidence.finances.net,M.operating(evidence.after,evidence.demand,evidence.spend).net-5);
+});
+
+test('All 163 studies fit one turn and replay offline with only bounded modeled effects',()=>{
+    const items=Array.from({length:163},(_,i)=>measured(i%10+1,'tool-'+i,50,'%'));
+    items[162]=measured(4,'bioniceconomics',12,' h');
+    const d=M.preview(first,items);
+    assert.deepEqual(d.review,[0,3,0,0,0]);
+    assert.deepEqual(d.extra,[0,0,3,3]);
+    assert.equal(d.finances.net,base.finances.net+3);
+    assert.equal(d.ops.after[2],base.ops.after[2]+3);
+    const saved=M.commit(first,items,{},true);
+    assert.equal(saved.history[0].study.length,163);
+    assert(!JSON.stringify(saved).includes('bioniceconomics'));
+    assert(!JSON.stringify(saved).includes('private'));
+    const loaded=M.restore(JSON.parse(JSON.stringify(saved)));
+    assert.deepEqual(loaded,saved);
+    const r=loaded.history[0],replay=M.preview({...r,points:r.before},r.study);
+    assert.deepEqual(replay.finances,d.finances);
+    assert.deepEqual(replay.ops,d.ops);
+    r.study.at(-1).effects[3]=200;
+    assert.equal(M.restore(loaded),null);
+    r.study.at(-1).effects[3]=3;
+    r.study.push(r.study[0]);
+    assert.equal(M.restore(loaded),null);
+});
+
+test('Every real catalog tool has a named simulation rule and qualitative warnings replay without private input',()=>{
+    const source=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
+    const catalog=source('js/app.js').split('tools: {')[1].split('dashboardTools: [')[0];
+    const ids=[...catalog.matchAll(/\{ id: '([^']+)', label: '/g)].map(m=>m[1]);
+    assert.equal(ids.length,M.maxStudies);
+    const window={};
+    vm.runInNewContext(source('js/mascot/amr-coach.js'),{window});
+    const labels=new Set();
+    const batch=ids.map((tool,index)=>{
+        const chapter=window.AmrCoach.chapterFor(tool);
+        const normal={tool,chapter,caution:false},warning={tool,chapter,caution:true};
+        const sample=measured(chapter,tool,86,'/100');
+        for (const example of [normal,warning,sample]) {
+            assert.ok(M.rationale(example).length>24,tool);
+            assert.doesNotMatch(M.rationale(example),/undefined|private/);
+            const effect=M.effects(example);
+            assert.equal(effect.length,4,tool);
+            assert.ok(effect.every(n=>Number.isInteger(n)&&Math.abs(n)<=4),tool);
+        }
+        assert.notDeepEqual(M.effects(normal),M.effects(warning),tool);
+        labels.add(M.rationale(sample).split(' · ')[0]);
+        return index%2?sample:warning;
+    });
+    assert.equal(labels.size,ids.length);
+    const save=M.commit(first,batch,{},true);
+    const restored=M.restore(JSON.parse(JSON.stringify(save)));
+    const historical=restored.history[0].study;
+    assert.equal(historical.length,ids.length);
+    assert.ok(historical.every(row=>!('tool' in row || 'metric' in row)));
+    assert.deepEqual(M.combined(historical),M.combined(batch));
+    assert.deepEqual(M.preview(first,historical).finances,M.preview(first,batch).finances);
+    assert.deepEqual(M.effects({tool:'detector',chapter:10,caution:true}),[0,1,0,0]);
+    assert.deepEqual(M.effects({tool:'datagov',chapter:2,caution:true}),[0,0,-1,0]);
+    assert.deepEqual(M.effects({tool:'auditgame',chapter:5,caution:true}),[1,0,-1,0]);
+});
+
+test('Costs, time savings, exposure and dependencies have distinct transparent effects',()=>{
+    assert.deepEqual(M.effects(measured(2,'excel',50000,'$')),[0,0,0,-2]);
+    assert.deepEqual(M.effects(measured(4,'aivelocity',3,'×')),[0,4,4,4]);
+    assert.deepEqual(M.effects(measured(2,'conway',100)),[4,0,0,0]);
+    assert.deepEqual(M.effects(measured(10,'aikillswitch',4)),[0,-2,0,0]);
+    assert.deepEqual(M.effects(measured(5,'regsim',200000,'$')),[0,0,0,-2]);
+    const mix=Array(10).fill(measured(4,'aivelocity',3,'×'));
+    assert.deepEqual(M.combined(mix),[0,8,8,8]);
+    assert.deepEqual(M.combined(mix,0),[0,0,0,0]);
+    const muted=M.preview({...first,settings:{...first.settings,weight:0}},mix);
+    assert.deepEqual(muted.finances,base.finances);
+    assert.deepEqual(muted.ops,base.ops);
+});
+
+test('Rank-specific choices change the forecast and replay with the pre-promotion rank',()=>{
+    const cases=new Set();
+    for(let i=0;i<6;i++){
+        const s={...M.initial(),graduated:i===5,skills:first.skills.map((_,j)=>j<i)};
+        const versions=[0,1,2].map(assignment=>M.preview({...s,assignment}));
+        cases.add(M.story(s).assignment[0]);
+        assert.equal(new Set(versions.map(v=>v.after.join(','))).size,3);
+        for(const assignment of [1,2]){
+            const saved=M.restore(M.commit({...s,assignment},null,{},true));
+            const r=saved.history[0];
+            assert.equal(r.assignment,assignment);
+            assert.equal(saved.assignment,0);
+            assert.deepEqual(M.preview({...r,points:r.before},r.study).after,versions[assignment].after);
+        }
+    }
+    assert.equal(cases.size,6);
+    assert.equal(M.restore({...first,assignment:3}),null);
+    const old=M.initial();
+    delete old.assignment;
+    assert.equal(M.restore(old).assignment,0);
+});
+
+test('Board discussion answers the topic against live votes, a threshold and affordable alternatives',()=>{
+    const ask=(text,topic)=>M.discuss(first,null,{cfo:false},'cfo',text,topic);
+    const answer=ask('Could we earn at least 4 net credits?');
+    assert.equal(answer.target,1);
+    assert.match(answer.response,/CFO voted no/);
+    assert.match(answer.response,/projects -3 net credits/);
+    assert.match(answer.response,/below 4/);
+    assert.ok(M.plans[0].slice(1).some(([name])=>answer.response.includes(name)));
+    assert.equal(ask('What else?',answer.topic).topic,answer.topic);
+    assert.equal(ask('What about customer completion rate?').target,5);
+    assert.equal(ask('ما مستوى المخاطر؟').target,3);
+    const constrained=M.discuss({...first,budget:0,plan:2},null,{},'cto','Can we reduce debt?');
+    assert.match(constrained.response,/No other plan fits/);
+    for(const invalid of ['',{},null,'x'.repeat(221),'x\u0001'])assert.equal(ask(invalid),null);
+    assert.equal(M.discuss(first,null,{},'invalid','Risk?'),null);
 });
 
 test('Every rank has a case, an assessed responsibility and a mentoring exercise',()=>{

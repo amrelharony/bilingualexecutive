@@ -1158,7 +1158,7 @@
         started=true;
         pause.disabled=false;
         pause.textContent='Pause';
-        window.AmrCharacter?.speak(sprite,true,line.text,u.rate);
+        window.AmrCharacter?.speak(sprite,true,line.text,u.rate,u.voice?.voiceURI || u.lang);
       }
       function setPaused(value) {
         if (!live() || value===paused) return;
@@ -1184,11 +1184,11 @@
         start();
         window.AmrCharacter?.speechEvent(sprite,'boundary',event);
       };
-      u.onend=()=>{
+      u.onend=event=>{
         if (!live()) return;
         clearInterval(timer);
         pause.disabled=true;
-        window.AmrCharacter?.speechEvent(sprite,'pause');
+        window.AmrCharacter?.speechEvent(sprite,'end',event);
         readLine(index+1);
       };
       u.onerror=()=>{if (live()) failed();};

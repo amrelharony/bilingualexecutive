@@ -97,6 +97,7 @@ html[data-theme="light"] .amr-bridge { color-scheme:light; }
     font-size:clamp(1.5rem,8vw,2.2rem);font-variant-numeric:tabular-nums;
 }
 .bridge-field { display:grid;gap:.42rem;font-size:.85rem;font-weight:650; }
+.bridge-language { min-height:44px; padding:.4rem .7rem; border:1px solid var(--shell-line); background:var(--shell-surface); color:inherit; border-radius:12px; font:inherit; font-size:1rem; }
 .bridge-fields {
     display:flex;flex-direction:column;gap:.45rem;
     margin:0;border:none;padding:0;

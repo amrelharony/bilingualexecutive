@@ -60,8 +60,9 @@ window.createAmrSeats = ({invite,seal,read,random,admit,roles,life,invitationTTL
         // Only relay the public proposal and that member's own advice.
         const pick=k=>String(data[k]??'').slice(0,320);
         const fields={round:data.round,open:!!data.open,title:pick('title'),proposal:pick('proposal'),
-            vote:pick('vote'),advice:pick('advice'),debrief:pick('debrief')};
-        const signature=JSON.stringify([fields.round,fields.open,fields.title,fields.proposal,fields.advice]);
+            vote:pick('vote'),advice:pick('advice'),debrief:pick('debrief'),
+            thread:(data.thread||[]).slice(-5).map(({author,text,response})=>({author,text,response}))};
+        const signature=JSON.stringify([data.revision,fields.round,fields.open,fields.title,fields.proposal,fields.advice]);
         if(signature!==s.signature){s.signature=signature;s.token=random(12);}
         const copy=JSON.stringify(fields);
         if(!force && copy===s.previous)return;
@@ -104,14 +105,32 @@ window.createAmrSeats = ({invite,seal,read,random,admit,roles,life,invitationTTL
         if(msg.kind==='bye')return remove(s,'The other player left.');
         if(msg.kind==='ping')send(s,'pong');
         if(msg.kind==='seat-brief' && msg.data && typeof msg.data.token==='string') {
+            if(msg.data.thread!==undefined&&(!Array.isArray(msg.data.thread)||msg.data.thread.length>5||
+                msg.data.thread.some(row=>!row||typeof row.text!=='string'||row.text.length>220||
+                    typeof row.author!=='string'||row.author.length>40||typeof row.response!=='string'||row.response.length>600)))return;
             const next=JSON.stringify(msg.data);
             const waiting=s.voting;
             s.voting=null;
             if(next!==s.copy || waiting) {
+                if(!waiting && s.brief && s.brief.token===msg.data.token && s.brief.vote===msg.data.vote &&
+                    s.brief.debrief===msg.data.debrief && s.discussion?.isConnected) {
+                    // A new question must not close another guest's keyboard.
+                    s.copy=next;s.brief.thread=msg.data.thread;
+                    drawDiscussion(s);
+                    return;
+                }
+                if(s.brief?.token!==msg.data.token)s.draft='';
                 s.copy=next;s.brief=msg.data;
                 if(dialog.open)render();
                 if(waiting && msg.data.vote!==waiting)tell('Vote not recorded. Check the proposal and try again.');
             }
+        }
+        if(msg.kind==='seat-challenge'){
+            brief(s);
+            if(bank()?.brief(s.seat)?.open && !document.hidden && msg.data?.token===s.token &&
+                typeof msg.data.text==='string' && msg.data.text.length<=220 &&
+                (!s.lastPost||Date.now()-s.lastPost>=600) && bank().challenge(s.seat,msg.data.text))s.lastPost=Date.now();
+            brief(s,true);
         }
         if(msg.kind==='seat-vote'){
             brief(s);
@@ -158,13 +177,50 @@ window.createAmrSeats = ({invite,seal,read,random,admit,roles,life,invitationTTL
             });
         }catch{remove(s,'Unable to open the invitation. Try again.');}
     }
+    function drawDiscussion(s){
+        s.discussion.replaceChildren();
+        for(const line of (s.brief.thread||[]).slice().reverse()) {
+            const card=node(s.discussion,'div',null,'mb-turn');
+            node(card,'strong',line.author);node(card,'p',line.text);
+            node(card,'strong','Amr');node(card,'p',line.response);
+        }
+    }
+    function discussion(s,b) {
+        node(body,'h4','Board discussion');
+        note('The presenter and other guests can see the last five exchanges. Leave out private information.');
+        const field=node(body,'textarea',null,'mb-question');
+        field.rows=2;field.maxLength=220;field.value=s.draft||'';
+        field.placeholder='What happens to risk if we go ahead?';
+        field.setAttribute('aria-label','Challenge the proposal');
+        field.addEventListener('input',()=>{s.draft=field.value;});
+        const post=button(body,'Send challenge',()=>{
+            if(s.brief!==b||!s.live)return tell('Waiting for a fresh proposal.');
+            const text=field.value.trim();
+            if(!text || text.length>220 || /[\x00-\x08\x0b\x0c\x0e-\x1f\u202a-\u202e\u2066-\u2069]/.test(text))
+                return tell('Enter a question of up to 220 characters.');
+            post.disabled=true;
+            send(s,'seat-challenge',{text,token:b.token});
+            field.value=s.draft='';
+            tell('Sending your challenge…');
+            setTimeout(()=>{
+                if(!post.isConnected)return;
+                post.disabled=false;
+                const received=b.thread?.some(line=>line.text===text&&line.author.toLowerCase()===s.seat);
+                if(!received&&!field.value)field.value=s.draft=text;
+                tell(received?'The board received your challenge.':'Check the discussion before sending again.');
+            },1800);
+        });
+        s.discussion=node(body,'div',null,'mb-thread');
+        s.discussion.setAttribute('aria-live','polite');
+        drawDiscussion(s);
+    }
     function render() {
         if(!dialog.open)return;
         clearQR();body.replaceChildren();tell('');
         if(incoming) {
             const scan=incoming;
             node(body,'h3','Join as '+name(scan.seat)+'?');
-            note('You can read the proposal and vote for this seat only. Your personal results and bank stay on this device.');
+            note('Discuss the proposal with the board and vote for this seat only. Personal results and bank saves stay on this device.');
             button(body,'Join boardroom',()=>connect(scan.seat,scan),true);
         } else if(pending) {
             const s=pending;
@@ -203,6 +259,7 @@ window.createAmrSeats = ({invite,seal,read,random,admit,roles,life,invitationTTL
                         item.setAttribute('aria-pressed',String(b.vote===vote));
                     }
                     tell(b.vote?'Your vote is '+b.vote+'.':'Your vote stays open until the presenter confirms.');
+                    discussion(s,b);
                 }else note('Waiting for the presenter to open voting.');
             }else note('Waiting for the proposal…');
             button(body,'Leave boardroom',()=>end(s));

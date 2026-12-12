@@ -211,6 +211,178 @@
         return challenge(record) && (record.repeated || record.trend?.at?.(-1)?.tone === 'caution');
     }
 
+    // Each tool has a case, a concrete test, and one relevant companion.
+    // The optional last field is a rehearsal, never a simulated outcome.
+    const cases=Object.freeze({
+        "mysteryshop":["expgap","Would removing a tap make onboarding easier?","Check whether the rival omits a required field and compare the same touchpoint."],
+        "expgap":["mysteryshop","Which touchpoint deserves attention first?","Walk the journey with the biggest weighted gap and count the extra steps."],
+        "roi":["dt_tracker","Can the pilot cover its first year of costs?","Extend the same savings and setup assumptions over two years."],
+        "capex":["ias38","What does the accounting stance change?","Compare ticket counts with the hours attached to each classification."],
+        "excel":["excelfactory","How much time goes into one spreadsheet process?","Check whether the portfolio also includes repair time and errors."],
+        "flow":["vsm","Where does the request spend its time waiting?","Map the same steps in hours and reconcile total elapsed time."],
+        "adr":["vendor","Would a different criterion change the winning option?","Check whether the decision weights include supplier dependency."],
+        "dt_tracker":["roi","When does the investment recover its cost?","Keep recurring and one-off costs separate when checking year one."],
+        "vendor":["vendorpyramid","How much leverage do we have at renewal?","Review the supplier’s importance in the full portfolio."],
+        "squad":["sprintcheck","What happens when one more person joins?","Compare the model’s velocity estimate with delivered points and blockers."],
+        "ticker":["cognitive","What does one meeting minute cost this group?","Compare paid attendance with the time people lose to context switching."],
+        "assessment":["maturity","Could one weak area cap the audit score?","Check the weakest control against the organization’s actual stage."],
+        "talent":["skillmatrix","Which strength shapes this profile?","Compare the same person’s business and technology ratings."],
+        "shadow":["shadowrisk","How expensive is the disconnected tool?","Separate licensing and integration costs from operational exposure."],
+        "regsim":["agilecompliance","How much could better data governance save?","Verify which obligations the implementation actually covers."],
+        "bionicbank":["aikillswitch","Which task can safely use more automation?","Define when the team would return that task to a person."],
+        "policyencoder":["agilecompliance","How much of the policy do the generated tests cover?","Check one exception against an actual obligation."],
+        "dumbpipe":["dumbpipecost","How exposed is the bank to becoming a utility?","Translate the channel mix into a separate income scenario."],
+        "fintechimmune":["fintechplan","Which competitor could exploit a capability gap?","Compare that threat with the time needed to respond."],
+        "adaptation":["adaptflywheel","Which habit slows adaptation most?","Check whether the weak habit appears in a specific feedback loop."],
+        "sprintcheck":["flow","Is the sprint keeping pace with the work added?","Check whether work is still waiting between teams."],
+        "cognitive":["ticker","Can reducing meetings free up focus time?","Check the attendance cost of a meeting before removing it."],
+        "marginrisk":["unbundle","Which product could lose the most margin?","Match product penetration and forecast years across both projections."],
+        "superapp":["embedthreat","Could a platform take over this customer interaction?","Check where a partner already controls distribution."],
+        "dataswamp":["lineage","Which data problem consumes the most time?","Trace an affected field from origin to the report."],
+        "hippo":["empiricism","Does evidence change who makes the call?","Compare one executive override with the experiment that preceded it."],
+        "watermelonscan":["blameidx","Can teams trust a green report?","Look for an incident review that discouraged early warnings."],
+        "batchgauge":["geology","What prevents a fresher customer view?","Trace latency through the systems involved."],
+        "psysafety":["blameidx","Would someone raise a problem early?","Check what happened to the last person who raised one."],
+        "silodensity":["datamesh","Which handoff isolates a department?","Compare domain ownership with the actual dependencies."],
+        "blameidx":["psysafety","What happens after a mistake is reported?","Ask whether staff still feel able to surface the next incident."],
+        "zombiescrum":["dodaudit","Which routine has stopped serving delivery?","Check whether the ceremony affects what counts as finished."],
+        "govgap":["govquadrant","Is oversight keeping pace with delivery?","Compare the weakest review with the governance maturity assessment."],
+        "dodaudit":["agilecompliance","What does the team count as done?","Match missing release evidence to obligations in scope."],
+        "govquadrant":["govgap","Is governance both effective and workable?","Inspect where the release process still loses time."],
+        "shadowrisk":["shadow","Which unmanaged tool deserves attention?","Compare the operational exposure with its yearly cost."],
+        "p2pready":["vsfunding","Could this project become a lasting product team?","Check whether funding covers the team beyond a single delivery date."],
+        "tshape":["skillmatrix","Can a specialist work across boundaries?","Compare collaboration evidence with the two measured skill areas."],
+        "maturity":["assessment","What limits the next stage of maturity?","Inspect the audit for a low score in the same capability."],
+        "readiness":["turnaround","Is the organization ready for a major change?","Check how the scenario responds to weaker execution capacity."],
+        "cultural-debt":["culture","Which behavior keeps cultural debt in place?","Look for the same signal in the latest team review."],
+        "bilingual-compass":["twoinbox","Where is the leadership imbalance?","Check whether both leaders own a measurable part of the other role."],
+        "talent-radar":["talent","Does the candidate fit this particular role?","Compare role fit with the broader skill profile."],
+        "zombieproj":["vsfunding","Which project should face a funding review?","Compare continued funding with a stable product team."],
+        "resisttype":["claylayer","What is driving resistance to the change?","Check whether the objection comes from an influential layer."],
+        "stratcompass":["threephaseroadmap","Does the allocation reflect the stated strategy?","Compare the split with the planned order of investment."],
+        "factsaudit":["factspentest","What evidence supports the assurance rating?","Repeat the weakest claim in a controlled test."],
+        "agenticready":["factspentest","Can the model handle this responsibility?","Check a failure condition before increasing autonomy."],
+        "compdef":["agilecompliance","Does the objection refer to a binding obligation?","Check the stated rule against the obligations selected for the release."],
+        "embedthreat":["invismap","Who owns the relationship at checkout?","Map what the customer can still see of the bank."],
+        "invismap":["superapp","Does bank visibility still earn customer trust?","Compare the trust signal with platform displacement risk."],
+        "labaudit":["bubblekit","Could the organization reject the pilot?","Check which pilot protections are missing."],
+        "singleview":["dpcanvas","Can one view support a customer decision?","Verify who owns the data and which consumers use it."],
+        "boardtriage":["memo","Which board issue needs a decision now?","Check whether the memo states the decision and its trade-off."],
+        "repairkit":["zombiescrum","Which delivery habit needs a repair first?","Review the ceremony most closely linked to the diagnosis."],
+        "waterscrumfall":["flow","Are approval gates consuming the delivery gain?","Compare gate time with all waiting between request and release."],
+        "cloudbillshock":["ailockin","Can spend rise faster than usage?","Check whether provider dependency limits the available alternatives."],
+        "ailockin":["vendor","How hard would it be to switch providers?","Compare switching constraints with renewal leverage."],
+        "esgchain":["lineage","Can the team defend the reported figure?","Trace an environmental measure to its original source."],
+        "empiricism":["hippo","Would a failed experiment change the plan?","Review whether a senior preference overrode a measured outcome."],
+        "excelfragility":["excelfactory","Which workbook creates the greatest exposure?","Check its contribution to annual errors and maintenance."],
+        "featurefactory":["velvalue","Are releases creating customer value?","Compare delivery pace with the observed benefits."],
+        "goldilocks":["charter","Is the pilot small enough to deliver and worth doing?","Check whether the charter names the owner and limits."],
+        "mmr":["greenlight","How much time goes to enabling the team?","Check whether the manager removes approval delays."],
+        "storyboard":["mysteryshop","Does this story follow an actual customer?","Walk the same journey and verify the hardest step."],
+        "three-r":["reskill","Which roles need retraining?","Compare the assignment count with redeployment capacity."],
+        "shields":["bubblekit","How much exposure can the pilot tolerate?","Check the operating limits and escalation plan."],
+        "reskill":["three-r","How many people need a new role?","Compare the target with the workforce classifications."],
+        "vested":["vendor","What performance earns the supplier a bonus?","Compare the incentive with quality and dependency."],
+        "piicarry":["lineage","Where does retained personal data create exposure?","Trace which copies still have an owner and purpose."],
+        "nbc":["aikillswitch","How many alerts could the team handle each day?","Identify the condition that stops an unreliable alert stream."],
+        "eagles":["resisttype","Will the change attract volunteers?","Test the message against the main reason people resist."],
+        "fintechplan":["fintechimmune","How urgently does the bank need to respond?","Verify the capability gap against a named competitor."],
+        "dumbpipecost":["dumbpipe","How expensive is losing the customer relationship?","Check the share of customer activity controlled by aggregators."],
+        "unbundle":["marginrisk","How much revenue could shift to rivals?","Compare the same products and forecast period before discussing margin."],
+        "lineage":["dataslo","Can the field be trusted from source to consumer?","Verify a service target against the same data source."],
+        "dpcanvas":["lineage","Is this data product ready for publication?","Trace one critical field to a named owner."],
+        "excelfactory":["excelfragility","Where does the spreadsheet portfolio lose money?","Inspect the workbook most likely to fail."],
+        "safetyplan":["psysafety","Which obstacle keeps people from speaking up?","Compare the planned fix with a team safety measure."],
+        "greenlight":["watermelonscan","How quickly can a team escalate bad news?","Check whether the next status report reflects the escalation."],
+        "agilecompliance":["dodaudit","Can the release team prove coverage?","Match one obligation to a completed release check."],
+        "velvalue":["featurefactory","Do faster sprints produce larger benefits?","Check the difference between a delivered feature and a measured outcome."],
+        "aivelocity":["bioniceconomics","Which phase actually saves engineering hours?","Verify whether the savings cover tool and review costs."],
+        "dataslo":["lineage","Which service promise did the dataset miss?","Trace the affected field through its upstream dependencies."],
+        "guardrails":["flow","How much waiting could an earlier check remove?","Compare the estimate with a measured release cycle."],
+        "datamesh":["silodensity","Which domain lacks enough support?","Map the handoffs that cross its team boundary."],
+        "vsm":["flow","How many days pass before the customer gets value?","Compare the same work and wait intervals in a common unit."],
+        "ias38":["capex","How much work enters the capital estimate?","Compare hours with the ticket-based classification."],
+        "vendorpyramid":["vendor","Which provider puts the most value at risk?","Test renewal leverage for the same supplier."],
+        "charter":["goldilocks","What weekly budget does the pilot require?","Verify the candidate still meets the pilot selection checks."],
+        "roadmap12":["charter","Can the team complete the plan in twelve weeks?","Compare capacity with the pilot’s funded duration."],
+        "franchise":["scaleroadmap","What does another rollout wave cost?","Check whether the training and ramp-up period fits the scale plan."],
+        "skillmatrix":["twoinbox","Are business and technology skills balanced?","Look for shared decision rights in the same roles."],
+        "reversementor":["talent-radar","What does a mentoring cycle cost?","Check whether the pairing closes a real role gap."],
+        "jargonbuilder":["memo","Which terms are most likely to cause confusion?","Check the decision memo for those terms."],
+        "turnaround":["readiness","How sensitive is recovery to team capacity?","Verify the execution assumption against readiness evidence."],
+        "claylayer":["resisttype","Where does influence amplify resistance?","Check the objection before deciding how to engage that layer."],
+        "flywheel":["adaptflywheel","Which weak link reduces momentum?","Compare the bottleneck with how fast the team learns."],
+        "adaptflywheel":["adaptation","Which gear slows the learning cycle?","Verify the weakest gear against a recent example of adaptation."],
+        "bioniceconomics":["aivelocity","Do recovered hours justify the cost?","Verify time saved in each phase of engineering work."],
+        "factspentest":["agenticready","Which model check failed under pressure?","Revisit the responsibility assigned to the model."],
+        "geology":["batchgauge","Where does latency accumulate?","Compare the slowest hop with the refresh interval."],
+        "hiddenspread":["embedthreat","Which product hides the biggest asymmetry?","Check how distribution affects what the customer sees."],
+        "onyx":["roi","Do operating savings support the investment?","Match the annual benefits and include setup costs separately."],
+        "phygital":["singleview","Does the redesigned space fit the branch?","Check whether a customer can finish the same task across channels."],
+        "threelevelai":["agenticready","What level of autonomy is justified?","Inspect the unmet control before promoting the use case."],
+        "twoinbox":["skillmatrix","Can both leaders own the shared outcome?","Compare role responsibilities with actual skills."],
+        "vsfunding":["zombieproj","Which funding model sustains useful work?","Check whether a team still supports an unproductive project."],
+        "bubblekit":["labaudit","Can the pilot survive organizational pressure?","Test the weakest protection against the pilot rejection risks."],
+        "scaleroadmap":["franchise","How much of the scale horizon is already committed?","Match the training waves to the available months."],
+        "threephaseroadmap":["stratcompass","Are the phases funded in the right order?","Compare the first investment with the strategic allocation."],
+        "culture":["cultural-debt","Is the same team problem recurring?","Compare the recurring behavior with the audit’s weak area.","A team flags late approvals twice. Review both observations before changing the process."],
+        "datagov":["dataslo","Does a green dashboard mean the data is usable?","Check the promised refresh against the dataset’s actual timestamp.","A report refreshed on time but contains yesterday’s balance. Inspect the freshness measure."],
+        "boardroom":["boardtriage","Can four executives agree on a pilot?","Compare the least persuasive version with the board’s priority issue.","Pitch a faster loan decision. Listen for cost, risk, customer and implementation concerns."],
+        "detector":["factspentest","Is a confident answer supported by evidence?","Test the same failure mode in the model controls.","Compare a proposed balance with the source value. Inspect any difference before trusting it."],
+        "stats":["feed","Did more people visit or just open more pages?","Check a published insight against its own source and period.","Read the metric name and time window before comparing visits and engagement."],
+        "feed":["glossary","Can you explain today’s term without the definition?","Look up the term you found hardest to explain.","Read the term, predict the answer and check it against the daily question."],
+        "glossary":["translator","What does this term mean to a customer?","Translate the definition into a concrete business benefit.","Find a term related to data. Describe its effect on a real customer interaction."],
+        "translator":["memo","Would the board understand the request?","Use the plain-language version in a short decision memo.","Take a term such as technical debt and describe its effect on delivery time."],
+        "board":["boardroom","What would a risk executive ask first?","Present the same choice to all four stakeholder perspectives.","Take one cost-saving proposal and prepare a question about its downside."],
+        "library":["feed","Which reading answers a decision you face?","Connect a reading to the current daily question.","Pick a theme, open one entry and identify a concept to try at work."],
+        "legacy":["strangler","What business behavior is hidden in old code?","Preserve that behavior when planning the first migration.","Use a sample calculation and find the condition that changes its outcome."],
+        "canvas":["dpcanvas","Can someone use the product without asking its author?","Check the missing publication requirements.","Sketch a daily balances dataset. Name the consumer, owner and expected freshness."],
+        "datacontract":["dataslo","What would catch a broken data delivery?","Compare the test with a measurable service target.","Define a required identifier and inspect the generated test for a missing value."],
+        "lighthouse":["goldilocks","Which pilot requirement is still uncertain?","Compare the same candidate against the selection gates.","Imagine digitizing one onboarding step. Check only the conditions you can demonstrate."],
+        "kpi":["velvalue","What would change for customers after the release?","Compare the outcome with delivery pace.","Replace “ship a form” with a measurable goal for completed applications."],
+        "repair":["repairkit","Which symptom should you tackle first?","Use the diagnostic to test the suspected cause.","Pick one stalled change and distinguish a blocked approval from a missing owner."],
+        "memo":["boardtriage","Can a reader find the decision in one minute?","Check the decision against the board’s first priority.","Start with a proposed pilot and a spending limit. Inspect where the memo names the ask."],
+        "aikillswitch":["agenticready","Who takes over if the model fails?","Check whether someone is ready to own that handover.","Imagine a sudden rise in incorrect answers. Identify the stop condition and named fallback."],
+        "omar2015":["mysteryshop","Can Omar reach the supplier before Friday?","Count how many steps depend on someone else.","Trace the next application step against the discount deadline."],
+        "fintechattack":["fintechimmune","Which weakness would a rival target first?","Check the exposed capability in the competitive assessment.","Choose one customer segment. Watch the share change after each move."],
+        "conway":["silodensity","Does the organization force unnecessary handoffs?","Check the busiest communication boundary against department isolation.","Map teams responsible for two services that change together."],
+        "escaperoom":["excelfragility","Which hidden dependency blocks the escape?","Review who could recover the workbook if its owner left.","Trace a shared workbook from the input to the first broken assumption."],
+        "silobreaker":["datamesh","Where should the information travel first?","Check which domain should own the handoff.","Find the source and consumer before choosing a route between departments."],
+        "strangler":["legacy","What can move out of the old system first?","Check which legacy rule needs an equivalent test.","Choose one capability and inspect what still depends on the original supplier."],
+        "swampescape":["dataswamp","Which clue leads to trustworthy data?","Check which quality problem caused the detour.","Follow the data back to its source before relying on a cleaner-looking report."],
+        "national-rails":["dumbpipe","Who owns the payment relationship?","Check whether distribution is shifting to an aggregator.","Compare transaction reach with the number of customers still using your channel."],
+        "andoncord":["psysafety","Would you raise the alarm now?","Inspect the effect of the response on the next person who speaks up.","A colleague sees a problem before release. Weigh a public warning against a quiet hint."],
+        "workingsoftware":["watermelonscan","Does the status pack match the product?","Check whether the status hides an untested dependency.","At the next checkpoint, compare documentation with a working demonstration."],
+        "clapforred":["greenlight","How will the team respond to the first red report?","Review the follow-up and response deadline.","A manager reports a missed target. Consider what your reaction teaches the next speaker."],
+        "redscreen":["blameidx","Is the incident response focused on learning?","Compare the response with the language used in incident reviews.","In the first minutes, separate restoring service from finding the cause."],
+        "bingo":["culture","Which behavior have you actually seen?","Check whether the behavior appears more than once.","Choose a square you can support with a concrete workplace observation."],
+        "zombieroom":["zombiescrum","Which ceremony has lost its purpose?","Inspect the ceremony’s effect on the next release.","Compare a meeting that produces status updates with one that removes a blocker."],
+        "auditgame":["dodaudit","Can the team deliver and still show its evidence?","Check which release conditions produce reusable evidence.","Compare collecting proof during work with waiting until the audit."],
+        "risksim":["agilecompliance","What evidence would change a go or no-go call?","Check the specific obligation behind the risk.","A release has one open risk. Find the missing evidence before making the decision."],
+        "govtightrope":["govgap","Which review deserves more time?","Inspect any gap between control coverage and delivery speed.","Compare the delay from an extra review with the exposure it addresses."],
+        "hirefire":["vsfunding","What happens to knowledge between projects?","Review the cost difference across the same period.","Compare restarting a team with retaining it across two funding cycles."],
+        "bubblesim":["bubblekit","What protects the pilot from a new request?","Check whether a written protection covers that request.","A sponsor wants extra scope before the first demo. Identify the boundary under pressure."],
+        "lighthousescale":["franchise","Can the pilot be repeated in a second team?","Compare the selected wave with training capacity.","Choose a rollout sequence and watch when the first team can train the next."],
+        "lighthouseconsole":["charter","Which blocker threatens the demo date?","Compare the remaining work with the agreed pilot limit.","Review the current week and keep one measurable customer outcome in scope."],
+        "gemba":["flow","What will you ask on the process walk?","Measure the waiting time on that handoff.","Ask where a real request spent yesterday afternoon. Follow it to the next queue."],
+        "hipposim":["hippo","Can evidence change a senior opinion?","Check who made the final call and what evidence mattered.","Choose one observation that could challenge the preferred option."],
+        "resistneg":["resisttype","What concern is behind the objection?","Check whether the objection matches the observed resistance pattern.","Restate the other person’s concern before choosing a response."],
+        "bilingual90day":["roadmap12","Can the first quarter end in a working demo?","Check the delivery weeks remaining after alignment.","Inspect what the audit revealed before committing to the next phase."],
+        "roleplay":["board","How do you answer a skeptical stakeholder?","Match the objection to the stakeholder’s responsibilities.","Ask which constraint matters most before proposing a compromise."],
+        "whatif":["risksim","Which assumption could derail the plan?","Use that warning to frame a go or no-go discussion.","Imagine the launch failed. Pick the earliest warning sign you could observe."],
+        "meridianday1":["boardtriage","What deserves Sarah’s first hour?","Check the chosen issue against the board’s priorities.","Review the competing demands of a new CDO before choosing where to start."],
+        "instantloanmvp":["shields","How small can the loan pilot stay?","Check the exposure limit before expanding the pilot.","Use the current week to weigh a scope request against the demo deadline."],
+        "simulator":["turnaround","What needs to change in the first ninety days?","Check the recovery assumptions against the team's capacity.","Choose one measurable intervention and inspect its effect on the next decision."],
+        "future":["threephaseroadmap","What does the bank need before the next investment?","Verify that the funding sequence supports it.","Choose a capability for the next period and inspect the trade-off by 2030."],
+        "aria":["aikillswitch","Which money decisions need confirmation?","Identify when automation should hand back control.","Test a rule over the simulated month and review a day when the forecast was wrong."],
+        "selfdrive":["threelevelai","Which financial action can the system suggest?","Check the oversight required for that level of autonomy.","Compare a recommendation with an automatic action in the simulation."],
+        "superbuilder":["superapp","Which service belongs on the platform next?","Compare platform breadth with the risk of displacement.","Choose a use case and decide which customer problem it solves before adding a service."],
+    });
+    function exercise(id) {
+        if (!Object.hasOwn(cases,id)) return null;
+        const [tool,question,test,rehearsal]=cases[id];
+        return {tool,question,test,rehearsal};
+    }
     // Pair specific judgments. A positive rating in a random tool cannot
     // contradict another score. Discard previews, simulation moves and lookups.
     const pairs = [
@@ -254,6 +426,33 @@
             'Choose one obligation and follow it to the evidence attached to a release.'],
         ['stratcompass','vsfunding','Is the funding plan consistent with the work selected?',
             'Verify which teams retain funding across periods and compare their work with the stated priorities.']
+    ];
+    const checks = [
+        ['agenticready','factsaudit','/100','/5',80,'<',3,'Is the system ready for its intended use?','Recheck the weakest assurance area on the same model.'],
+        ['agenticready','ailockin','/100','/100',80,'≥',70,'Would automation survive a provider change?','Run the same task through the approved fallback.'],
+        ['dpcanvas','piicarry','%','/100',90,'≥',70,'Does the publication review include retention risk?','Check the data product against the same personal data inventory.'],
+        ['lineage','dataswamp','/100','/5',80,'≥',4,'Can a traceable source still be costly to use?','Separate field ownership from cleaning time and availability.'],
+        ['batchgauge','lineage','%','/100',80,'<',50,'Can you trust the faster refresh?','Trace a newly refreshed value through the transformation steps.'],
+        ['psysafety','hippo','/100','/100',80,'≥',70,'Do team members speak freely but have little influence?','Inspect one proposal that challenged a senior preference.'],
+        ['watermelonscan','blameidx','%','/100',80,'≥',70,'How do incident reviews affect honest reporting?','Match a reported delay with the review that followed it.'],
+        ['greenlight','watermelonscan','/100','%',80,'<',50,'Does the escalation process reach the status report?','Check the first alert against the next published update.'],
+        ['safetyplan','psysafety','/100','/100',80,'<',50,'Do written protections match the team’s experience?','Check which obstacle remains after the proposed changes.'],
+        ['empiricism','hippo','/100','/100',80,'≥',70,'Who has the final word when evidence disagrees?','Review whether an experiment actually changed a decision.'],
+        ['sprintcheck','zombiescrum','%','/100',80,'≥',70,'Does a good sprint forecast hide ineffective meetings?','Trace one meeting decision to shipped work.'],
+        ['dodaudit','featurefactory','%','/100',90,'≥',70,'Is the team checking delivery but missing impact?','Review a finished item and its measured customer outcome.'],
+        ['dodaudit','zombiescrum','%','/100',90,'≥',70,'Do daily routines support the release checklist?','Follow one release item from planning to acceptance.'],
+        ['featurefactory','velvalue','/100','',70,'≥',0.7,'Does measured value improve despite a focus on output?','Check sample size, benefits and time periods before interpreting correlation.'],
+        ['govquadrant','govgap','%','/100',80,'≥',60,'Which oversight gap survives a mature process?','Follow a single change through its approvals.'],
+        ['agilecompliance','govgap','%','/100',100,'≥',60,'Could control coverage hide a delivery gap?','Match a selected obligation to the day its evidence became available.'],
+        ['goldilocks','bubblekit','/10','/100',8,'<',50,'Can a strong pilot withstand scope pressure?','Check who can refuse a change that threatens the pilot.'],
+        ['goldilocks','labaudit','/10','%',8,'≥',70,'Will the organization accept this pilot?','Verify the sponsor and handover plan for the same candidate.'],
+        ['charter','bubblekit','%','/100',90,'<',50,'Does the signed plan protect delivery?','Test a request that would exceed the agreed scope.'],
+        ['talent-radar','tshape','/100','/5',80,'<',3,'Is role fit hiding a collaboration gap?','Confirm both assessments refer to the same role and person.'],
+        ['bilingual-compass','twoinbox','/100','/100',80,'<',50,'Does a balanced outlook translate into shared ownership?','Check a decision that required both functions to act.'],
+        ['adaptation','adaptflywheel','/100','/100',80,'<',50,'Can strong habits coexist with a slow learning cycle?','Identify which feedback step takes longest.'],
+        ['fintechimmune','dumbpipe','/100','/100',80,'≥',70,'Is the bank protected but losing the customer relationship?','Compare the assessed competitor with the channels controlling distribution.'],
+        ['compdef','agilecompliance','/100','%',70,'≥',100,'Are obsolete policies delaying work even when obligations are covered?','Verify the cited requirement against the controls in scope.'],
+        ['memo','jargonbuilder','/100','/100',80,'<',50,'Does a clear document still contain confusing terms?','Check whether the terminology assessment includes the same memo.']
     ];
     function numericalChecks(latest) {
         const candidates=[];
@@ -309,6 +508,13 @@
             'The skills score is '+fmt(a)+'/100, yet responsibility sharing scores '+fmt(b)+'/100.',
             'Do the measured skills show up in joint decisions?',
             'This prompt compares a skills score of at least 80 with a KPI swap below 50. Check the same roles and decision rights in both tools.');
+        // Coaching prompts, not grading cutoffs. Match both units and show
+        // the exact condition that triggered each comparison.
+        for (const [a,b,unitA,unitB,limitA,op,limitB,question,test] of checks) {
+            check(a,b,[unitA,unitB],(x,y)=>x>=limitA && (op==='<'?y<limitB:y>=limitB) &&
+                label(a)+' '+fmt(x)+unitA+' and '+label(b)+' '+fmt(y)+unitB+'.',
+                question,test+' This check uses '+label(a)+' ≥ '+limitA+unitA+' and '+label(b)+' '+op+' '+limitB+unitB+'.');
+        }
         return candidates;
     }
     function pattern(latest, focus) {
@@ -331,6 +537,17 @@
             }
             const relevant = evidence.some(r => r.snapshot.tool === focus);
             options.push({mixed,question,test,evidence,relevant});
+        }
+        // Use the authored comparison only for two confirmed, scored
+        // assessments. A rehearsal, lookup or simulation choice is not proof.
+        for (const tool of latest.keys()) {
+            const lesson=exercise(tool);
+            if (!lesson || lesson.rehearsal || (focus && tool!==focus && lesson.tool!==focus)) continue;
+            const a=find(tool),b=find(lesson.tool);
+            if (!a || !b || a.preview || b.preview || a.snapshot.preview || b.snapshot.preview ||
+                !(challenge(a) || challenge(b))) continue;
+            options.push({mixed:a.snapshot.tone!==b.snapshot.tone,question:lesson.question,test:lesson.test,
+                evidence:[a,b],relevant:!!focus});
         }
         const best = options.find(o => o.relevant && o.mixed) || options.find(o => o.relevant)
             || (!focus && (options.find(o => o.mixed) || options[0]));
@@ -404,8 +621,17 @@
         const ctx = requested && requested !== context.tool ? {tool:requested} : context;
         const first = prepare(ctx,'','coach');
         const id = first.selected || first.track.steps.find(([key]) => !needsAccess(key))?.[0] || 'mysteryshop';
-        const {track,steps,link,focus} = prepare({...ctx,tool:id},'','progress');
-        return {id,track,steps,link,focus,locked:needsAccess(id)};
+        const {track,steps,link,focus,latest} = prepare({...ctx,tool:id},'','progress');
+        const lesson=exercise(id);
+        if (lesson) {
+            const tool=lesson.tool,locked=needsAccess(tool);
+            const n=steps.findIndex(s=>s.tool===tool);
+            const partner={tool,label:label(tool)+(locked?' · VIP':''),reason:lesson.test,locked,already:latest.has(tool)};
+            if (n>=0) steps.splice(n,1);
+            if (locked) steps.push(partner);
+            else steps.unshift(partner);
+        }
+        return {id,track,steps,link,focus,lesson,locked:needsAccess(id)};
     }
     const translations = [
         [/\btechnical debt\b|\btech debt\b/,'Technical debt',
@@ -782,7 +1008,7 @@
             note(records.length ? 'Latest result per task. To correct a result, reopen the tool and rerun the same task with the right inputs.'
                 : 'No saved results yet. Use your own values to save a result.'));
         if (linked) {
-            summary.append(note('Linked results can only be deleted together, across devices. Older readings stay local to this browser.'),
+            summary.append(note('Open a result to delete that task on all linked devices. Offline screens update when they reconnect.'),
                 note(state.phase === 'synced' ? 'Up to date at last sync.' : 'Showing this device’s copy. Sync may be incomplete.'));
         }
         body.append(summary);
@@ -798,9 +1024,10 @@
             if (r.trend?.length) item.append(note('Recent readings available here'),readings(r));
             if (s.nextStep) item.append(note(s.nextStep));
             const actions = group(button(needsAccess(s.tool) ? 'Open tool · VIP' : 'Open tool',() => visit(s.tool),'coach-main'));
-            if (!linked) actions.append(confirmAction('Delete task…',
-                'Delete this saved result and its earlier readings from Amr’s memory on this browser?',
-                () => window.AmrResultMemory.remove(s.tool,s.taskKey,r.savedAt)));
+            actions.append(confirmAction(linked?'Delete linked task…':'Delete task…',
+                linked?'Delete this task and its earlier readings on all linked devices? Other tasks and your journal stay intact.':
+                    'Delete this saved result and its earlier readings from Amr’s memory on this browser?',
+                () => linked?sync.forget(r):window.AmrResultMemory.remove(s.tool,s.taskKey,r.savedAt)));
             item.append(actions);
             rows.append(item);
         }
@@ -968,9 +1195,18 @@
                 message('Your active result history changed.');
             }
         });
-        window.addEventListener('amr-stored-results-change',() => {
-            if (dialog.open && ['results','insights'].includes(section)) render(section,true);
-        });
+        function refreshResults(){
+            if(!dialog.open||!['results','insights'].includes(section))return;
+            const previous=body.querySelector('input[type=search]');
+            const query=previous?.value;
+            const active=previous&&previous===document.activeElement;
+            render(section,true);
+            const next=body.querySelector('input[type=search]');
+            if(next&&query){next.value=query;next.dispatchEvent(new Event('input'));}
+            if(active&&next)next.focus({preventScroll:true});
+        }
+        window.addEventListener('amr-stored-results-change',refreshResults);
+        window.addEventListener('amr-result-memory-change',refreshResults);
         window.addEventListener('storage',e => {
             if (e.key === profileKey || e.key === null) {
                 changed();
@@ -991,6 +1227,6 @@
     }
     const chapterFor = id => trackByTool.get(id)?.chapter;
     const calendar = () => read().commitments.filter(item=>!item.done).sort((a,b)=>a.due.localeCompare(b.due));
-    window.AmrCoach = Object.freeze({answer,preferences,setPreferences,next,open,reviewDue,guidance,chapterFor,calendar,
+    window.AmrCoach = Object.freeze({answer,preferences,setPreferences,next,open,reviewDue,guidance,exercise,chapterFor,calendar,
         exportProfile:read,importProfile,validProfile});
 })();

@@ -152,14 +152,17 @@ test('KPI, Omar and Bionic Bank recover their steps, derived values and input li
 test('both graduation entries unlock together and older graduates can recover the missing one',()=>{
     for(const initial of [[],['graduate-ten']]){
         let saved=initial;
+        let dates={};
         const chapters=Array.from({length:10},()=>({status:'completed'}));
         const window={Alpine:{$data:()=>({metroMap:[{chapters}]})},addEventListener(){},
-            safeStorage:{getJSON:k=>k.includes('discoveries')?saved:undefined,setJSON:(_,v)=>{saved=v;}}};
+            safeStorage:{getJSON:k=>k.includes('discoveries')?saved:k.includes('earned-dates')?dates:undefined,
+                setJSON:(k,v)=>{if(k.includes('discoveries'))saved=v;else if(k.includes('earned-dates'))dates=v;}}};
         vm.runInNewContext(source('mascot/amr-office'),{window,document:{querySelector:()=>null}});
         window.AmrOffice.discover('graduate-ten');
         window.AmrOffice.discover('graduate-ten');
         assert.deepEqual([...saved].sort(),['graduate','graduate-ten']);
         assert.equal(window.AmrOffice.collectionSize,2);
+        assert.equal(window.AmrOffice.awardsOn(dates.graduate).length,2-initial.length);
     }
 });
 

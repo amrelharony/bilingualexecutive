@@ -25,6 +25,8 @@
             clips.set(id, {cells:[...keys].map(i => track.cells[+i]),timing,loop:-1,still:keys.length-1,effect,mirror});
         }
         sequence('straighten','suit','01213',[110,135,180,100,380]);
+        sequence('loosen-collar','suit','3212010',[310,220,290,440,170,230,780]);
+        if(clips.has('time-sunset'))reprise('meeting-watch','time-sunset','012321',[200,210,560,450,300,340]);
         sequence('fix-hair','suit','456567',[260,210,190,145,230,380]);
         sequence('mirror','suit','0121567',[190,170,250,190,270,240,430],'shine');
         sequence('balance-left','physical','0121',[88,128,225,340]);

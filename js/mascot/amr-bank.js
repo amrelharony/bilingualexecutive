@@ -18,12 +18,15 @@
     const movement=(i,n)=>signed(n)+(i===0?' pp':'');
     const improved=(i,n)=>n===0?'':(i<3?n>0:n<0)?'mb-good':'mb-bad';
     const chips=(vector)=>vector.map((n,i)=>n?names[i]+' '+movement(i,n):'').filter(Boolean).join(' · ')||'No index change';
+    const effects=values=>values.map((v,i)=>v?M.channels[i]+' '+signed(v):'').filter(Boolean).join(' · ');
+    const summaryOf=d=>[chips(d.review),effects(d.extra)].filter(Boolean).join(' · ');
     let state,dialog,invoker,content,footer,nav,stage,status,bar;
     let view='bank',person=0,slide=0,from='board',override=false,confirmed=false;
     let localOnly=false,recover=false,currentFile=null;
     let debateTimer=0;
     let votes={},peer={},study=null,archive=-1,alternative=0;
     const occupied=new Map();
+    let revision=0,thread=[],draftQuestion='';
     const notifyBoard=()=>window.dispatchEvent(new CustomEvent('amr-bank-board'));
     const boardOpen=()=>!!dialog?.open && (view==='board'||view==='deck')&&!confirmed;
     const privatePrompts=[
@@ -62,8 +65,9 @@
             debrief=stamp(last)+' · '+(last.live[i]?'Your vote':'Simulated vote')+' was '+position+'. '+
                 actual.votes[i].measure+' '+privatePrompts[i];
         }
-        return {open,round:state.round,title:open?M.story(state).title:'',
-            proposal:open?d.selected[0]+' · '+d.guard[0]:'',
+        return {open,round:state.round,revision,title:open?M.story(state).title:'',
+            proposal:open?[d.selected[0],d.guard[0],d.sideCase?.[0],d.finances.accounts+' completions',signed(d.finances.net)+' net credits'].filter(Boolean).join(' · '):'',
+            thread:open?thread.slice():[],
             advice:open?v.measure+' '+privatePrompts[i]+' '+v.reason:'',
             debrief,vote:typeof votes[role]==='boolean'?(votes[role]?'yes':'no'):''};
     }
@@ -80,7 +84,7 @@
         localOnly=!store;
     }
     load();
-    function resetBallot() {votes={};peer={};override=confirmed=false;person=0;}
+    function resetBallot() {votes={};peer={};override=confirmed=false;person=0;revision++;thread=[];draftQuestion='';}
     function broadcast() {window.dispatchEvent(new CustomEvent('amr-bank-change',{detail:summary()}));}
     function external() {
         if (localOnly || (store?.get(key)??null)===currentFile) return false;
@@ -245,6 +249,8 @@
         box.replaceChildren();title(box,'15-day forecast');
         stats(box,[['Completions',fmt(d.finances.accounts)],['Upkeep',d.finances.cost],['Net credits',signed(d.finances.net)]]);
         graph(box,s.points,d.after);
+        if(d.sideCase)small(box,'Rank decision · '+d.sideCase[0]);
+        if(effects(d.extra))small(box,'Study adjustments · '+effects(d.extra));
         if(d.ops) {
             const info=details(box,'What carries into the next turn?');
             for(const [i,name] of M.operatingNames.entries()){
@@ -285,6 +291,18 @@
                 b.disabled=true;
             }
         }
+        const rankCase=section(main);
+        label(rankCase,M.ranks[current.level-1]+' case');
+        title(rankCase,current.assignment[0]);
+        p(rankCase,current.assignment[1]);
+        const options=make('div',rankCase,'mb-plans');
+        for(const [i,[name,delta]] of current.assignment.slice(2).entries()){
+            const active=s.assignment===i+1;
+            const b=button(options,'',()=>change({assignment:active?0:i+1}),'mb-plan',null,'assignment-'+i);
+            b.setAttribute('aria-pressed',String(active));
+            make('strong',b,'',name);make('span',b,'mb-explain',chips(delta));
+        }
+        small(rankCase,s.assignment?'Included in the forecast. Tap the choice again to remove it.':'Optional. One decision can change this turn’s forecast.');
         const explanation=details(body,'How to play');
         p(explanation,'Guide Meridian Trust through six 15-day decisions per quarter. Pick a plan, review its impact, then ask six board members to vote. Only your confirmation advances the clock.');
         p(explanation,'Amr keeps this game and your draft choices in this browser. Each turn models a fresh group of applicants. The scores, budgets and votes are fictional.');
@@ -325,11 +343,18 @@
         }
         p(box,fmt(d.demand)+' applicants × '+d.after[0]+'% = '+fmt(d.finances.accounts)+' completed applications, rounded to whole accounts.');
         p(box,'Earn 1 credit per 50 completions, rounded down. Upkeep costs 4 credits plus 1 for every 8 debt points, rounded up.');
-        p(box,d.finances.income+' income − '+d.finances.cost+' upkeep − '+d.spend+' project = '+signed(d.finances.net)+' net credits.');
+        p(box,d.finances.income+' income − '+d.finances.cost+' upkeep − '+d.spend+' project '+(d.extra[3]?signed(d.extra[3])+' study credits ':'')+'= '+signed(d.finances.net)+' net credits.');
         p(box,'The budget limits project spending. Operating surplus or loss is tracked separately.');
         p(box,'Each turn adds 2 debt. Above 49 debt, delivery loses 1 point per 15 excess points, rounded up. At 58 risk a backlog takes 4 completion, 2 delivery and 1 team point. Below 40 team health, delivery loses 3 and risk rises 2.');
         if(d.ops){
             p(box,'Study effects are combined by index, multiplied by '+(s.settings.weight??100)+'% and rounded to the nearest point, up to 6 either way. Delivery and team gains reduce future handoffs point for point. Risk changes also carry into AI exposure.');
+            p(box,'Tool adjustments use the same study weight, capped at 8 per operating measure. Handoffs, AI exposure and automation carry forward. Study credits apply to this turn only.');
+            const rules=details(box,'How studies affect operations');
+            p(rules,'Each tool contributes up to 4 base points. Above their baseline, spreadsheet errors, latency, a truth gap or legacy debt add a handoff and cost a credit per point. Fewer errors reduce handoffs.');
+            p(rules,'A slower journey or schedule adds a handoff and costs a credit per lost point. A faster one removes handoffs. Team coupling and silo measures also move handoffs point for point.');
+            p(rules,'AI productivity moves automation and net credits together. A productivity gain also adds the same amount of oversight exposure. Weekly time savings move automation and credits without that extra exposure.');
+            p(rules,'AI stop controls and shadow technology move exposure with their risk score. Each point of extra exposure from these tools costs one credit. Bionic Bank and Aria trade lower risk for more automation.');
+            p(rules,'A return, annual net benefit or projected profit changes credits by its base points. Annual spreadsheet cost uses one credit per $25,000. Compliance and scale-up costs use one per $100,000. Round costs up to a maximum of four credits per study.');
             for(const [i,name] of M.operatingNames.entries()) {
                 const effect=d.ops.after[i]-d.ops.opening[i];
                 small(box,name+' · '+d.ops.opening[i]+' → '+d.ops.after[i]+' ('+signed(effect)+')');
@@ -353,28 +378,35 @@
         const eligible=receipts();
         const chosen=M.studyList(study);
         if(eligible.length) {
-            small(results,'Blend up to three tools. The bank uses the latest saved task from each tool.');
-            if(chosen.length<3 && eligible.length>chosen.length) {
+            small(results,chosen.length+' of '+eligible.length+' tools included. Each uses its latest saved task. Results stay private.');
+            small(results,'These are fictional bank rules. Credits represent simulated capacity, not a forecast. Adjust study influence to test their impact.');
+            const blend=items=>{study=items.length?items:null;resetBallot();show(view,true);};
+            if(eligible.length>chosen.length) {
                 const options=eligible.flatMap((r,i)=>chosen.some(item=>item.tool===r.tool)?[]:
                     [[i,r.label+' · '+new Date(r.savedAt).toLocaleDateString()]]);
                 select(results,'evidence','Add a study',[['','Choose a tool'],...options],'',v=>{
                     if(v===''||!eligible[+v])return;
-                    study=[...chosen,eligible[+v]];resetBallot();show(view,true);
+                    blend([...chosen,eligible[+v]]);
                 });
+                if(eligible.length>1)button(results,'Include all '+eligible.length+' tools',()=>blend(eligible),'mb-action','layer-group','blend-all');
             }
+            if(chosen.length>1)button(results,'Remove all studies',()=>blend([]),'mb-text','xmark','clear-studies');
+            const list=chosen.length>3?details(results,'Review '+chosen.length+' study effects'):results;
             for(const item of chosen){
-                const row=make('div',results,'mb-contribution');
+                const row=make('div',list,'mb-contribution');
                 make('strong',row,'',item.label);
                 const {metric}=item, {rule}=M.signal(item);
                 if(metric) p(row,metric.label+' · '+fmt(metric.value)+' '+metric.unit);
                 small(row,rule);
                 p(row,'Base effect · '+chips(M.evidenceEffect(item)));
+                const more=effects(M.effects(item));
+                small(row,'Simulation rule · '+M.rationale(item));
+                small(row,'Operating effect · '+(more || 'No additional change at this reading.'));
                 button(row,'Remove '+item.label,()=>{
-                    const rest=chosen.filter(other=>other!==item);
-                    study=rest.length?rest:null;resetBallot();show(view,true);
+                    blend(chosen.filter(other=>other!==item));
                 },'mb-text','xmark','remove-'+item.tool);
             }
-            small(results,'Each study moves one index by up to 4 points. Only the topic, caution flag and simulated points enter your history. Your measurements stay here.');
+            small(results,'Each study shifts an index by up to 4 points. Only the topic, caution flag and modeled changes enter bank history.');
         } else {
             small(results,'Run a tool such as Mystery-Shop Test or Pilot ROI. Its latest saved result can guide an extra check here.');
         }
@@ -395,13 +427,13 @@
             field.htmlFor=el.id;
             const tip={demand:'Volume affects applications and income.',adoption:'Scales only the plan’s positive completion gain.',pressure:'Each point lowers completion and team health by 1, adds 1 risk and helps Nova.',weight:'Set to zero to compare the plan without evidence.'};
             small(row,tip[k]);
-            const combined=k==='weight'&&chosen.length?p(row,'Combined effect · '+chips(d.review),'mb-check'):null;
+            const combined=k==='weight'&&chosen.length?p(row,'Combined effect · '+summaryOf(d),'mb-check'):null;
             el.addEventListener('input',()=>{
                 const settings={...state.settings,[k]:el.valueAsNumber};
                 if(!save({...state,settings}))return;
                 resetBallot();
                 const outcome=M.preview(state,study);
-                if(combined)combined.textContent='Combined effect · '+chips(outcome.review);
+                if(combined)combined.textContent='Combined effect · '+summaryOf(outcome);
                 number.textContent=fmt(el.valueAsNumber);
                 forecast(projection,state,outcome);explain(numbers,outcome,state);
                 footer.querySelector('.mb-small').textContent=previewLine(outcome);
@@ -411,6 +443,45 @@
         action('Meet the board',()=>show('board'),previewLine(d),!d.affordable);
     }
     const people=['Nadia','Karim','Lina','Omar','Salma','Youssef'];
+    function challenge(role,question,guest=false) {
+        if(!boardOpen()||guest&&!occupied.has(role)||!M.validChallenge(question))return false;
+        const text=question.trim(),i=M.roles.indexOf(role);
+        const response=M.discuss(state,study,votes,role,text,thread.at(-1)?.topic);
+        if(!response)return false;
+        const author=guest?M.labels[i]:'Presenter to '+M.labels[i];
+        thread=[...thread.slice(-4),{author,text,...response}];
+        for(const list of content.querySelectorAll('.mb-thread'))renderThread(list);
+        notifyBoard();
+        return true;
+    }
+    function renderThread(list) {
+        list.replaceChildren();
+        for(const line of thread.slice().reverse()){
+            const card=make('div',list,'mb-turn');
+            label(card,line.author);
+            p(card,line.text);
+            make('strong',card,'','Amr · '+M.labels[line.target]+' perspective');
+            p(card,line.response);
+        }
+    }
+    function discussion(box,i){
+        const talk=section(box,'Board discussion');
+        small(talk,'Ask about costs, delivery, risk or customers. Everyone at this table sees the last five exchanges until the plan changes. Leave out private details.');
+        const field=make('textarea',talk,'mb-question');
+        field.maxLength=220;field.rows=2;field.dataset.key='question';
+        field.setAttribute('aria-label','Challenge the proposal');
+        field.placeholder=privatePrompts[i].replace(/^Ask /,'');
+        field.value=draftQuestion;
+        field.addEventListener('input',()=>{draftQuestion=field.value;});
+        button(talk,'Ask about '+M.labels[i]+' priorities',()=>{
+            if(!challenge(M.roles[i],field.value)){
+                field.focus();announce('Enter a question of up to 220 characters.');return;
+            }
+            field.value=draftQuestion='';announce('Question added to this board discussion.');
+        },'mb-action','comment','challenge');
+        const list=make('div',talk,'mb-thread');
+        list.setAttribute('aria-live','polite');renderThread(list);
+    }
     function face(box,i) {
         const el=make('span',box,'mb-face');
         el.setAttribute('aria-hidden','true');
@@ -438,15 +509,21 @@
         face(row,i);
         const words=make('div',row);
         label(words,people[i]+' · '+seats[i]);
-        p(words,'“'+v.measure+' '+v.reason+'”');
-        small(words,'Recommendation · '+(v.yes?'Yes':'No'));
+        const guest=thread.slice().reverse().find(line=>line.author===M.labels[i]);
+        if(guest)p(words,'“'+guest.text+'”');
+        p(words,(v.live?'Model assessment · ':'')+v.measure+' '+v.reason);
+        small(words,'Model · '+(v.yes?'Yes':'No')+(v.live?' · Actual vote · '+(v.actual?'Yes':'No'):''));
         const peerOrder=[3,2,4,5,1,0];
-        const other=ballot.votes.findIndex(w=>w.yes!==v.yes);
-        const j=other===-1?peerOrder[i]:other;
+        const opposing=ballot.votes.filter(w=>w.actual!==v.actual);
+        const other=opposing.find(w=>w.live)||opposing[(state.round+i)%Math.max(1,opposing.length)];
+        const j=other?M.roles.indexOf(other.role):peerOrder[i];
         const counter=ballot.votes[j];
         const reply=make('div',box,'mb-answer');
-        make('strong',reply,'',people[j]+' · '+M.labels[j]);
-        p(reply,'“'+counter.measure+' '+counter.reason+'”');
+        make('strong',reply,'',M.labels[j]+(counter.live?' · Live vote':' · '+people[j]));
+        p(reply,M.labels[j]+(v.actual===counter.actual?' agrees with ':' challenges ')+M.labels[i]+' on '+M.story(state).choices[state.plan][0]+'. '+counter.measure);
+        const reaction=thread.slice().reverse().find(line=>line.author===M.labels[j]);
+        if(reaction)p(reply,'“'+reaction.text+'”');
+        else small(reply,counter.live?'Vote · '+(counter.actual?'Yes':'No'):counter.reason);
         // Compare all affordable alternatives against this particular pair
         // of seats, holding safeguards, inputs and external pressures fixed.
         const current=M.preview(state,study);
@@ -519,6 +596,7 @@
             if(occupied.size)small(body,occupied.size+' of 6 seats reserved. The simulation votes for any member who has not voted.');
         }
         opinion(body,ballot,person);
+        discussion(main,person);
         const v=ballot.votes[person];
         const ballotBox=section(side);
         const reserved=occupied.has(v.role);
@@ -582,6 +660,11 @@
             const card=section(box);
             title(card,M.labels[i]+' · '+(v.live?(peer[v.role]?'Phone':'Local')+' vote':'Simulation')+' · '+(v.actual?'Yes':'No'));
             opinion(card,ballot,i);
+            if(thread.length) {
+                const last=thread.at(-1);
+                small(card,last.author+' · '+last.text);
+                p(card,'Amr · '+last.response);
+            }
             const playback=make('div',card,'mb-spread');
             button(playback,playing?'Pause debate':'Play debate',()=>show('deck',true,!playing),
                 'mb-text',playing?'pause':'play','play-debate');
@@ -638,7 +721,9 @@
         const answer=section(box);
         label(answer,stamp(r)+' · '+(r.ballot.filter(Boolean).length>=4?'Approved':'Override'));
         title(answer,d.selected[0]);
-        small(answer,[d.guard[0],...M.studyList(r.study).map(item=>M.evidence[item.chapter][0]+(item.caution?' (caution)':''))].join(' · '));
+        const studies=M.studyList(r.study);
+        small(answer,[d.guard[0],d.sideCase?.[0],studies.length>3?studies.length+' studies':studies.map(item=>M.evidence[item.chapter][0]+(item.caution?' (caution)':'' )).join(' · ')].filter(Boolean).join(' · '));
+        if(studies.length)small(answer,'Combined effect · '+summaryOf(d));
         stats(answer,[['Completions',fmt(r.accounts)],['Net credits',signed(r.net)],['Yes votes',r.ballot.filter(Boolean).length+'/6']]);
         graph(answer,r.before,r.after);
         if(d.assignment){
@@ -890,5 +975,6 @@
         show(tabs.some(([id])=>id===tab)||tab==='deck'?tab:'bank');
     }
     window.AmrBank=Object.freeze({open,state:summary,present,reserve,release,brief,
+        challenge:(seat,text)=>challenge(seat,text,true),
         backup:()=>M.restore(state),transferSummary,importBackup});
 })();

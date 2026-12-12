@@ -37,6 +37,36 @@ html[data-theme="light"] dialog.amr-guide { color-scheme: light; }
 }
 .amr-guide .ag-input-value span {flex:1 1 9em}
 .amr-guide .ag-input-value strong {max-width:100%}
+.ag-readings, .amr-guide ol.ag-sequence {
+    display:grid; grid-template-columns:minmax(0,1fr); gap:.5rem; padding:.75rem;
+    border:1px solid var(--shell-line); border-radius:.8rem; color:var(--shell-ink);
+    background:var(--shell-bg); font-size:.9rem; font-variant-numeric:tabular-nums;
+}
+.ag-readings .ag-eyebrow {color:var(--shell-accent);font-weight:700}
+.ag-reading {
+    display:grid; grid-template-columns:auto minmax(0,1fr); gap:.3rem .5rem;
+    align-items:baseline; overflow-wrap:anywhere;
+}
+.ag-reading strong {text-align:end}
+.ag-reading .ag-scale {
+    grid-column:1/-1; position:relative; height:.6rem; border-radius:.28rem;
+    background:var(--shell-selected); overflow:hidden;
+}
+.ag-scale i {position:absolute;top:0;bottom:0;background:var(--shell-accent);border-radius:.22rem}
+.ag-reading:nth-child(2) i {opacity:.5}
+.ag-scale::after {content:"";position:absolute;inset:0 auto 0 var(--origin);width:1px;background:var(--shell-ink)}
+.amr-guide ol.ag-sequence {list-style:decimal inside}
+.amr-guide ol.ag-sequence li {margin:0}
+.amr-guide ol.ag-sequence li::marker {font-weight:bold;color:var(--shell-accent)}
+@media (prefers-reduced-motion:no-preference) {
+    :root:not([data-amr-mode="quiet"]) .ag-scale i {animation:ag-fill .5s ease-out both}
+    :root:not([data-amr-mode="quiet"]) .ag-reading:last-child i {animation-delay:.22s}
+    :root:not([data-amr-mode="quiet"]) .ag-sequence li {animation:ag-reveal .32s ease-out both}
+    :root:not([data-amr-mode="quiet"]) .ag-sequence li:nth-child(2){animation-delay:.24s}
+    :root:not([data-amr-mode="quiet"]) .ag-sequence li:nth-child(3){animation-delay:.48s}
+    @keyframes ag-fill {from{transform:scaleX(0)}}
+    @keyframes ag-reveal {from{opacity:.1;translate:0 .35rem}}
+}
 #amr-guide[open] { display: grid; grid-template-rows: auto auto minmax(0,1fr); }
 #amr-guide.ag-typing {
     top: var(--ag-top); bottom: auto; height: var(--ag-height);

@@ -46,6 +46,12 @@
     Object.assign(hints,{'graduate-ten':'Finish the Academy','make-chair':'Draw a chair in the lab',
         'make-umbrella':'Draw an umbrella in the lab','poked':'Hold Amr’s shoes','inside-laptop':'Look inside the laptop'});
     const key='amr-office-discoveries-v5';
+    const datesKey='amr-office-earned-dates-v1';
+    const localDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'});
+    function awardsOn(date){
+        const dates=storage?.getJSON(datesKey)||{};
+        return [...known].filter(id=>dates[id]===date).map(id=>finds[id]);
+    }
     const saved=storage?.getJSON(key);
     const known=new Set(Array.isArray(saved)?saved.filter(id=>Object.hasOwn(finds,id)):[]);
     const clock=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
@@ -107,13 +113,15 @@
         if (!Object.hasOwn(finds,id) || known.has(id) || id==='open-vault' && !canOpen()) return;
         known.add(id);
         storage?.setJSON(key,Array.from(known));
+        const dates=storage?.getJSON(datesKey)||{};
+        storage?.setJSON(datesKey,{...dates,[id]:localDay.format(Date.now())});
         return true;
     }
     function reconcileGraduation() {
         if(canOpen())discover('graduate-ten');
     }
     function reset() {
-        known.clear();storage?.remove(key);reconcileGraduation();
+        known.clear();storage?.remove(key);storage?.remove(datesKey);reconcileGraduation();
         if(dialog?.open) pick('shelf',true);
     }
     // Direct gestures can come from pointer, keyboard or the opt-in sensors.
@@ -469,10 +477,43 @@
             }
             action('Decision journal',b=>window.AmrGuide.open(b,'decisions'),'book-open');
             action('Review my progress',()=>talk('progress'),'chart-line');
-            action('Review today',()=>{
-                act('review-day',window.AmrAwareness?.review?.('review-day')||'No tools saved today. Choose a task to start a review.');
-                window.AmrCoach.open(document.activeElement,'results');
-            },'calendar-day');
+            const report=make('section',pane,'office-brief');
+            report.hidden=true;
+            const days=group();
+            function brief(yesterday){
+                const data=window.AmrAwareness?.dailyBrief(yesterday);
+                if(!data)return;
+                const {date,decisions,reviews,due,positive,cautions,achievements,results}=data;
+                const pose=yesterday?'review-yesterday':'review-day';
+                act(pose,window.AmrAwareness.review(pose)||'No activity recorded for this day.');
+                report.replaceChildren();report.hidden=false;
+                const heading=make('h4',report,'',(yesterday?'Yesterday':'Today')+' · '+date+' · Cairo');
+                heading.tabIndex=-1;
+                const line=msg=>make('p',report,'office-note',msg);
+                line(results.length+' saved · '+positive.length+' positive · '+cautions.length+' to check');
+                function section(label,rows,describe){
+                    if(!rows.length)return;
+                    const list=make('details',report);
+                    list.open=true;
+                    make('summary',list,'',label+' ('+rows.length+')');
+                    for(const row of rows)make('p',list,'office-note',describe(row));
+                }
+                section('Decisions',decisions,d=>d.text+(d.reason?' — '+d.reason:''));
+                section('Follow-ups completed',reviews,d=>d.text+(d.followup?' — '+d.followup:''));
+                section('Discoveries',achievements,x=>x);
+                section('What went well',positive,r=>r.snapshot.caption);
+                section('Worth checking',cautions,r=>r.snapshot.caption);
+                section('Open reviews due',due,d=>d.due+' · '+d.text);
+                if(!results.length&&!decisions.length&&!reviews.length&&!achievements.length)line('No activity recorded for this day.');
+                button(report,'Open saved results',b=>window.AmrCoach.open(b,'results'));
+                if(due.length)button(report,'Follow up on a decision',b=>window.AmrGuide.open(b,'decisions'));
+                heading.focus({preventScroll:true});
+                report.scrollIntoView({block:'nearest'});
+            }
+            button(days,'Review today',()=>brief(false));
+            button(days,'Yesterday',()=>brief(true));
+            play('Check meeting time','meeting-watch','clock');
+            play('Wind down','loosen-collar','moon');
             action('Plan my next step',b=>window.AmrCoach.open(b,'path'),'route');
             play('Sign my copy','signed-copy','pen-nib');
             play('Practise in the mirror','mirror-talk','comments');
@@ -617,7 +658,7 @@
         act(due?'report-ready':window.AmrAwareness?.phrase()||'at-rest',
             due?'Open the journal to review a due commitment.':'Welcome in. What shall we work on?',1850);
     }
-    window.AmrOffice=Object.freeze({open,discover,hasProp:id=>known.has('make-'+id),get collectionSize(){return known.size;}});
+    window.AmrOffice=Object.freeze({open,discover,awardsOn,hasProp:id=>known.has('make-'+id),get collectionSize(){return known.size;}});
     window.addEventListener('amr-coach-change',()=>{
         if(dialog?.open) {decorate();if (current==='desk') pick('desk');}
     });

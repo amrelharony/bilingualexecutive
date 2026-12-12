@@ -154,6 +154,32 @@ test('Morning and evening reports disclose counts only and use the appropriate C
     assert.equal(scene({tool:'roi'},0).awareness.review('review-day'),'');
 });
 
+test('chart summaries compare each visible series and horizontal category values',()=>{
+    const {chartReadings}=scene({tool:'roi'},100).awareness;
+    const lines=chartReadings({config:{type:'bar'},options:{indexAxis:'y'},data:{datasets:[
+        {label:'A',data:[{x:12,y:'East'},{x:4,y:'West'}]},
+        {label:'B',data:[{x:3,y:'East'},{x:9,y:'West'}]},
+        {label:'C',data:[null,{}]}
+    ]}});
+    assert.deepEqual([...lines],['A · Highest · East 12 · Lowest · West 4','B · Highest · West 9 · Lowest · East 3']);
+});
+test('journal rolls over at Cairo midnight and keeps decisions out of automatic captions',()=>{
+    const {win,awareness}=scene({tool:'roi'},0,'balanced',[]);
+    const now=Date.parse('2026-12-11T22:05:00Z');
+    win.AmrGuide={exportMemory:()=>({decisions:[
+        {created:now-600000,closed:now,text:'Private decision'},
+        {created:now,closed:null,due:'2026-12-12',text:'Private work'}
+    ]})};
+    win.AmrOffice={awardsOn:()=>['Secret award']};
+    const day=awareness.dailyBrief(false,now);
+    assert.equal(day.date,'2026-12-12');
+    assert.equal(day.reviews.length,1);
+    assert.equal(day.decisions.length,1);
+    assert.equal(day.due.length,1);
+    assert.equal(awareness.dailyBrief(true,now).decisions[0].text,'Private decision');
+    assert.doesNotMatch(awareness.review('review-day'),/Private|Secret/);
+});
+
 test('Speech shapes respond to consonants, interior vowels and punctuation',()=>{
     const win={};vm.runInNewContext(read('amr-character'),{window:win});
     const shapes=win.AmrCharacter.visemes;

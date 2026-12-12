@@ -21,7 +21,7 @@ function scene() {
         },
         requestAnimationFrame:fn=>{raf=fn;return 1;},cancelAnimationFrame:()=>{raf=null;}};
     for(const file of ['scenes','actions','tool-choreography','character','proportions','studio']) runInNewContext(source(file),env);
-    runInNewContext(source('skeleton').replace('window.AmrSkeleton=','window.internal={mesh,deform};window.AmrSkeleton='),env);
+    runInNewContext(source('skeleton').replace('window.AmrSkeleton=','window.internal={mesh,deform,fineMotion};window.AmrSkeleton='),env);
     runInNewContext(source('art').replace('window.AmrArt = {','window.art={frames,clips,propTrack};window.AmrArt = {'),env);
     return {window,document,seen,handlers,rig:window.AmrSkeleton,art:window.art,
         show:(sprite,visible)=>listener([{target:sprite,isIntersecting:visible}]),
@@ -40,6 +40,14 @@ test('Each registered atlas cell including replacements and running has a measur
         const bind=rig.bind(cell);
         assert.ok(bind,cell.frame);
         assert.equal(bind.p.length,13);
+        assert.equal(bind.detail.eyes.length,2);
+        assert.equal(bind.detail.digits.length,10);
+        for (const {iris,brow,confidence} of bind.detail.eyes) {
+            assert.ok([...iris,...brow,confidence].every(Number.isFinite),cell.frame);
+        }
+        for (const {tip,root,confidence} of bind.detail.digits) {
+            assert.ok([...tip,...root,confidence].every(Number.isFinite),cell.frame);
+        }
         assert.equal(bind.file,cell.bindFile || cell.file);
         assert.equal(bind.slot,cell.bindIndex ?? cell.index);
         poses.add(bind.file+':'+bind.slot);sheets.add(bind.file);
@@ -57,6 +65,29 @@ test('Each registered atlas cell including replacements and running has a measur
     assert.equal(poses.size,1813);assert.equal(sheets.size,282);
     assert.equal([...art.clips.values()].filter(c=>c.cells[0]?.atlas==='studio-rig').length,6);
     t.diagnostic(poses.size+' registered cells across '+sheets.size+' sheets + 6 studio rig performances');
+});
+
+test('Local pupil, brow and finger movements are independent of the head and wrist transforms',()=>{
+    const {window,rig}=scene();
+    const bind=rig.bind({file:'amr-character',index:0});
+    const still=Array.from({length:21},()=>[1,0,0,0]);
+    const state={rig:bind,width:192,fine:new Float32Array(192*256*2),time:.78,index:0,x:1,y:-.5};
+    const xy=([x,y])=>state.fine[2*(x+y*192)];
+    const vertical=([x,y])=>state.fine[2*(x+y*192)+1];
+    window.internal.fineMotion(state,still,.4);
+    const {eyes,digits}=bind.detail;
+    const hands=digits.map(d=>xy(d.tip));
+    assert.ok(new Set(hands).size>5);
+    assert.ok(eyes.every(e=>Math.abs(xy(e.iris))>.35));
+    assert.notEqual(vertical(eyes[0].brow),vertical(eyes[1].brow));
+    assert.equal(xy([96,114]),0);
+    state.x=-1;
+    window.internal.fineMotion(state,still,.4);
+    assert.ok(eyes.every(e=>xy(e.iris)>.3));
+    assert.deepEqual(digits.map(d=>xy(d.tip)),hands);
+    state.time=1.5;
+    window.internal.fineMotion(state,still,.4);
+    assert.notDeepEqual(digits.map(d=>xy(d.tip)),hands);
 });
 
 test('Grounded props, standing feet and dialogue anchors stay planted while other bones respond',()=>{

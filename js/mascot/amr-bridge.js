@@ -9,7 +9,7 @@
     const roles = ['ceo','cfo','cto','cro','chro','customer'];
     const controls = new Set(['open','previous','next','play','close',
         ...roles.flatMap(role=>['vote-'+role+'-yes','vote-'+role+'-no'])]);
-    const commands = new Set(['hello','offer','approved','ready','bye','ping','pong','status','control','visit','draft','receipt','bundle','seat-vote','seat-brief']);
+    const commands = new Set(['hello','offer','approved','ready','bye','ping','pong','status','control','visit','draft','receipt','bundle','seat-vote','seat-brief','seat-challenge']);
     const b64 = bytes => btoa(Array.from(bytes,n=>String.fromCharCode(n)).join('')).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
     const unpack = s => Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),x=>x.charCodeAt(0));
     const random = size => b64(crypto.getRandomValues(new Uint8Array(size)));
@@ -67,7 +67,7 @@
             if(session.seat) {
                 if(session.phase!=='online') return false;
                 return msg.kind==='ping' || msg.kind==='pong' ||
-                    (session.host ? msg.kind==='seat-vote' : msg.kind==='seat-brief');
+                    (session.host ? ['seat-vote','seat-challenge'].includes(msg.kind) : msg.kind==='seat-brief');
             }
             if(msg.kind==='control') return session.host && session.phase==='online' && controls.has(msg.data);
             return session.phase==='online' && ['ping','pong','status','visit','draft','receipt','bundle'].includes(msg.kind);
@@ -734,8 +734,14 @@
     // image to the remote, chat, memory service or an OCR endpoint.
     function showScanner() {
         title('Work from a handwritten note');
-        info('Take or choose a photo, highlight key lines and type what matters. Your photo stays here. Closing or switching tabs clears this workspace.');
+        info('Use dark writing on light paper. Keep the lines straight. Your photo stays on this device and clears when you leave Notes.');
         let current=0,source,strokes=[],active,turn=0,zoom=false,drawing=0;
+        let reader,timeout;
+        function stopReader(){
+            clearTimeout(timeout);
+            reader?.terminate();reader=null;
+            read.disabled=false;stop.hidden=true;
+        }
         const load=row();
         const stage=make(body,'div','bridge-photo');
         stage.hidden=true;
@@ -783,7 +789,7 @@
         canvas.addEventListener('lostpointercapture',()=>{active=null;});
         const options=row();
         options.hidden=true;
-        button(options,'Rotate',()=>{turn=(turn+1)%4;redraw();},'','rotate-right');
+        button(options,'Rotate',()=>{stopReader();current++;turn=(turn+1)%4;redraw();},'','rotate-right');
         button(options,'Zoom',b=>{
             zoom=!zoom;
             stage.classList.toggle('bridge-zoom',zoom);
@@ -793,10 +799,11 @@
             .setAttribute('aria-pressed','false');
         button(options,'Undo',()=>{strokes.pop();redraw();});
         function clearImage() {
+            stopReader();
             cancelAnimationFrame(drawing);drawing=0;
             source=null;strokes=[];active=null;turn=0;
             canvas.width=canvas.height=0;
-            stage.hidden=options.hidden=true;
+            stage.hidden=options.hidden=readerBox.hidden=true;
         }
         async function showFile(file) {
             if(!file) return;
@@ -817,7 +824,7 @@
                 source.width=Math.max(1,Math.round(image.naturalWidth*scale));
                 source.height=Math.max(1,Math.round(image.naturalHeight*scale));
                 source.getContext('2d').drawImage(image,0,0,source.width,source.height);
-                stage.hidden=options.hidden=false;
+                stage.hidden=options.hidden=readerBox.hidden=false;
                 redraw();say('Photo ready. Zoom to read, or highlight a line.');
             } catch { if(seq===current) say('This photo could not be opened. Try a smaller JPEG or PNG.'); }
             finally { URL.revokeObjectURL(url); }
@@ -831,24 +838,67 @@
             button(load,camera?'Take photo':'Choose photo',()=>input.click(),camera?'bridge-main':'',camera?'camera':'image');
         }
         picker(true);picker(false);
+        const readerBox=make(body,'div','bridge-field');
+        readerBox.hidden=true;
+        const group=row(readerBox);
+        const language=make(group,'select','bridge-language');
+        language.setAttribute('aria-label','Writing language');
+        for(const [name,value] of [['English','en'],['العربية','arabic']]){
+            make(language,'option','',name).value=value;
+        }
+        if(navigator.language?.startsWith('ar'))language.value='arabic';
+        const read=button(group,'Read text',readNote,'bridge-main','book-open');
+        const stop=button(group,'Cancel reading',()=>{current++;stopReader();say('Reading cancelled.');});
+        stop.hidden=true;
+        info('First use downloads about 19 MB. Recognition runs here. Check names and numbers before using the text.',readerBox);
         const field=make(body,'label','bridge-field','Your transcription');
         const note=make(field,'textarea');
+        note.dir='auto';
         note.rows=4;note.maxLength=500;note.placeholder='What would you like to ask Amr?';
         note.spellcheck=false;note.autocomplete='off';
         note.setAttribute('autocorrect','off');
-        if(typeof window.TextDetector==='function') {
-            button(options,'Read text',async b=>{
-                if(note.value.trim()) return say('Clear or copy your transcription before reading text.');
-                const seq=current;
-                b.disabled=true;
-                try {
-                    const lines=await new window.TextDetector().detect(canvas);
-                    if(current!==seq || note.value.trim()) return;
-                    note.value=lines.map(l=>l.rawValue).join('\n').trim().slice(0,note.maxLength);
-                    say(note.value?'Review the detected text and correct any errors.':'No text found. Enter a transcription below.');
-                } catch { if(current===seq) say('Text recognition unavailable. Type a transcription below.'); }
-                finally { b.disabled=false; }
-            });
+        function readNote(){
+            if(!source||reader)return;
+            if(note.value.trim())return say('Copy or clear your existing draft before reading another note.');
+            const seq=++current;
+            read.disabled=true;stop.hidden=false;
+            function finish(lines,error){
+                if(current!==seq)return;
+                stopReader();
+                if(note.value.trim())return say('Your typed draft was kept.');
+                const copy=lines.map(l=>l.text).join('\n').trim();
+                if(!copy)return say(error||'No clear writing found. Try a closer photo in brighter light.');
+                note.value=copy.slice(0,note.maxLength);
+                note.scrollIntoView({block:'nearest'});
+                say(copy.length>note.maxLength?'Only the first 500 characters fit. Review or shorten the note.':
+                    lines.some(l=>l.quality<.75)?'Some words were unclear. Compare the draft with the photo.':'Check the draft against your photo.');
+            }
+            async function fallback(reason){
+                if(current!==seq)return;
+                reader?.terminate();reader=null;
+                if(typeof window.TextDetector==='function'){
+                    try{
+                        const rows=await new window.TextDetector().detect(canvas);
+                        return finish(rows.map(l=>({text:l.rawValue,quality:.5})),reason);
+                    }catch{/* Leave manual entry available. */}
+                }
+                finish([],reason);
+            }
+            try{
+                say('Preparing the private reader…');
+                reader=new Worker('js/mascot/amr-note-reader.js?v=finish-1');
+                reader.onerror=()=>fallback('The reader could not load. Try again or type the note.');
+                reader.onmessage=({data})=>{
+                    if(current!==seq)return;
+                    if(data.error)return fallback(data.error);
+                    if(data.done)return finish(data.lines);
+                    say('Reading line '+data.line+' of '+data.total+'…');
+                };
+                timeout=setTimeout(()=>fallback('Reading took too long. Try a smaller section.'),90000);
+                const {width,height}=canvas;
+                const pixels=pen.getImageData(0,0,width,height).data;
+                reader.postMessage({pixels,width,height,lang:language.value},[pixels.buffer]);
+            }catch{fallback('Reading is unavailable. Type the note to continue.');}
         }
         const actions=row();
         button(actions,'Draft in chat',async b=>{

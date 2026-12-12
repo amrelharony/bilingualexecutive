@@ -108,6 +108,19 @@
         return cleared;
     }
 
+    // Drop only the stale cached generation after a confirmed server change.
+    function invalidate(epoch,tool,taskKey,taskVersion) {
+        if(prefix!=='bilingual_amr_linked_result_v1/'+epoch+'/' || !Number.isSafeInteger(taskVersion)||taskVersion<1)return false;
+        const key=keyFor(tool,taskKey);
+        const record=readKey(key);
+        if(!record||(record.taskVersion||0)>=taskVersion)return false;
+        window.safeStorage?.remove(key);
+        unsaved.delete(key);
+        const event=new Event('amr-stored-results-change');
+        event.detail={removed:true,key:tool+'/'+taskKey};
+        window.dispatchEvent(event);
+        return true;
+    }
     // Never pretend a local removal would delete a linked receipt. Check
     // the reviewed version again in case another tab just reran the tool.
     function remove(tool, taskKey, savedAt) {
@@ -130,7 +143,7 @@
             removed:event.newValue === null, key:event.key?.slice(prefix.length) || ''
         }}));
     });
-    window.AmrResultMemory = Object.freeze({get,latest,save,clear,remove,all,useScope,
+    window.AmrResultMemory = Object.freeze({get,latest,save,clear,remove,invalidate,all,useScope,
         accept(record) {
             const s = record?.snapshot;
             return !!s && validRecord(record, keyFor(s.tool, s.taskKey));

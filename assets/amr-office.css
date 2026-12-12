@@ -170,3 +170,7 @@ body:has(#amr-office[open]) { overflow:hidden; }
     :root:not([data-amr-mode="quiet"]) #amr-office .office-window:before {animation:office-precipitation 1.6s linear infinite}
 }
 @keyframes office-precipitation {to{transform:translateY(14px)}}
+.office-brief { padding:.9rem; border:1px solid currentColor; border-radius:1rem; margin-block:.45rem; overflow-wrap:anywhere; }
+.office-brief summary { cursor:pointer; font-weight:700; padding-block:.7rem; min-height:44px; }
+.office-brief p { margin:.25rem 0 .5rem; line-height:1.5; }
+.office-brief .office-action { width:100%; margin-top:.45rem; }

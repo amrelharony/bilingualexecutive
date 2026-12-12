@@ -110,7 +110,8 @@
         if (id==='roi' && path==='inputs.revenue_generated') return ['What if annual revenue reached '+format(next,'$')+'? I’ll keep pilot costs fixed.','Try it'];
         if (id==='capex' && path==='unitCost') return ['What if each ticket cost '+format(next,'$')+'? I’ll use the same tickets.','Try it'];
         if (id==='expgap' && path.endsWith('.score')) return ['What if '+field.label.split(' · ')[0]+' scored '+next+' out of 10? I’ll keep the benchmark fixed.','Try it'];
-        return ['What if we changed '+field.label+' to '+describe(field,next)+'?','Try it'];
+        const question=window.AmrCoach?.exercise?.(id)?.question;
+        return [(question?question+' ':'')+'Try '+field.label+' at '+describe(field,next)+'.','Try it'];
     }
     function conclusion(id,after,before) {
         const x=after.extra,metric=after.metrics[0],prior=before.metrics[0];
@@ -122,7 +123,7 @@
         if (after.transfer) return after.transfer;
         if (metric.category) return metric.category===prior.category ? 'This change keeps the same classification. Try another value.' : 'This change takes you into a different category. Which assumption could you verify first?';
         if (metric.value===prior.value) return 'The main figure held steady. Try a larger change or another input.';
-        return 'Only this assumption changed. Switch inputs to test a different idea against the same baseline.';
+        return window.AmrCoach?.exercise?.(id)?.test || 'Switch inputs to test a different idea against the same baseline.';
     }
 
     function clicks(parent) {
@@ -170,6 +171,7 @@
         const next=make(to,'strong');
         const draw=id==='mysteryshop' ? clicks(result) : null;
         const secondary=make(result,'p','amr-trial-note');
+        const chart=make(result,'div');
         const note=make(body,'p','amr-trial-sr');
         note.setAttribute('role','status');
         const inputs=make(body,'section','amr-trial-controls');
@@ -198,6 +200,7 @@
             tryIt.textContent=nextField?'Next assumption':cta;
             tryIt.disabled=!nextField && (value===hypothesis || field.start===hypothesis);
             clearTimeout(timer);
+            chart.replaceChildren();
             if (!trial) {
                 next.textContent='—';
                 delta.textContent='';
@@ -212,6 +215,10 @@
             const movement=diff===null ? '' : diff===0 ? 'No change' :
                 (diff>0?'+':'−')+format(Math.abs(diff),metric.unit==='%'?' pts':metric.unit.startsWith('/')?'':metric.unit);
             const initial=value===field.start;
+            if (!initial && !draw && window.AmrGuide?.visual) {
+                const j=Math.max(0,trial.metrics.findIndex((m,k)=>m.value!==before.metrics[k].value || m.category!==before.metrics[k].category));
+                chart.append(window.AmrGuide.visual(before.metrics[j],trial.metrics[j]));
+            }
             prompt.textContent=initial ? question : conclusion(id,trial,before);
             next.textContent=initial?'—':shown;
             delta.textContent=initial?'':movement;
@@ -291,8 +298,11 @@
             ['Challenge a guess','Which assumption could change your decision?', 'Name one detail to verify before you run the tool.']
         ];
         const intro=make(body,'section','amr-trial-result');
+        const lesson=window.AmrCoach?.exercise?.(id);
+        if (lesson) choices.unshift(['Work this case',lesson.question,lesson.test]);
         make(intro,'strong','',result?'Decision exercise':'Start with a prediction');
-        make(intro,'p','',result?.nextStep || 'Complete a run first to explore its result. You can sketch an alternative here.');
+        make(intro,'p','',result?.caption || lesson?.rehearsal || 'Complete a run first to explore its result. You can sketch an alternative here.');
+        if (result?.nextStep) make(intro,'p','',result.nextStep);
         const prompts=make(body,'div','amr-trial-options');
         const label=make(body,'label','amr-trial-guide');
         label.htmlFor='amr-private-note';

@@ -285,19 +285,21 @@
         if (!layers.has(sprite)) {
             sprite.dataset.articulated = 'true';
             const brows = layer(sprite,'brows',neutral);
+            const otherBrow = layer(sprite,'brows amr-brows-far',neutral);
             const eyes = layer(sprite,'eyes',closedEyes);
             const mouth = layer(sprite,'mouth',neutral);
-            layers.set(sprite,{nodes:[brows,eyes,mouth],mouth,brows});
+            layers.set(sprite,{nodes:[brows,otherBrow,eyes,mouth],mouth,brows,otherBrow});
         }
         const face = layers.get(sprite);
         face.brows.style.backgroundPosition = (clip?.mood==='curious' || cell.frame==='dialogue@2') ? '66.66667% 0%' : cell.position;
+        face.otherBrow.style.backgroundPosition=face.brows.style.backgroundPosition;
         face.mouth.style.backgroundPosition = cell.position;
         face.mouth.hidden = pose!=='speaking';
         if (pose==='speaking') syncFace(sprite,talk.get(sprite));
     }
-    // The dialogue sheet has four registered drawings: rest / open /
-    // rounded / teeth. Predict phones where the engine gives only a word
-    // offset. This is deliberately local, with no microphone analysis.
+    // The four registered drawings supply the texture. Individual lip
+    // closures, spreads and apertures use separate mouth-local transforms.
+    // Predict phones between browser word boundaries, without microphone access.
     const pronunciations={
         a:'AH',the:'DH AH',is:'IH Z',of:'AH V',one:'W AH N',two:'T UW',you:'Y UW',your:'Y AO R',
         are:'AA R',we:'W IY',to:'T UW',do:'D UW',does:'D AH Z',go:'G OW',our:'AW R',
@@ -308,8 +310,33 @@
         customer:'K AH S T AH M ER',business:'B IH Z N IH S',technology:'T EH K N AA L AH JH IY',
         money:'M AH N IY',revenue:'R EH V AH N UW',flow:'F L OW',through:'TH R UW',
         enough:'IH N AH F',though:'DH OW',thought:'TH AO T',now:'N AW',how:'HH AW',
-        data:'D EY T AH',team:'T IY M',book:'B UH K',people:'P IY P AH L',amr:'AA M R'
+        data:'D EY T AH',team:'T IY M',book:'B UH K',people:'P IY P AH L',amr:'AA M R',
+        profit:'P R AA F IH T',loss:'L AO S',ratio:'R EY SH IY OW',measure:'M EH ZH ER',
+        higher:'HH AY ER',lower:'L OW ER',improved:'IH M P R UW V D',worse:'W ER S',
+        decision:'D IH S IH ZH AH N',finance:'F AY N AE N S',bank:'B AE NG K',
+        strategy:'S T R AE T AH JH IY',chapter:'CH AE P T ER',investment:'IH N V EH S T M AH N T',
+        tools:'T UW L Z',riskier:'R IH S K IY ER',review:'R IH V Y UW',compare:'K AH M P EH R'
     };
+    // Expand common unvocalized terms only during pronunciation. Explicit
+    // harakat supplied by the reader always take precedence.
+    const arabicReadings={
+        'النتيجة':'اَلنَّتِيجَة','نتيجة':'نَتِيجَة','النتائج':'اَلنَّتَائِج','نتائج':'نَتَائِج',
+        'النتيجه':'اَلنَّتِيجَة','نتيجتك':'نَتِيجَتُكَ','المخاطر':'اَلْمَخَاطِر','مخاطر':'مَخَاطِر',
+        'النسبة':'اَلنِّسْبَة','نسبة':'نِسْبَة','ارتفعت':'اِرْتَفَعَتْ','انخفضت':'اِنْخَفَضَتْ',
+        'تحسن':'تَحَسُّن','تحسنت':'تَحَسَّنَتْ','الربح':'اَلرِّبْح','الأرباح':'اَلْأَرْبَاح',
+        'مقارنة':'مُقَارَنَة','معدل':'مُعَدَّل','العائد':'اَلْعَائِد','الاستثمار':'اَلِاسْتِثْمَار',
+        'مرحبا':'مَرْحَبًا','عمرو':'عَمْر','التكلفة':'اَلتَّكْلِفَة','البنك':'اَلْبَنْك',
+        'من':'مِنْ','على':'عَلَى','في':'فِي','هل':'هَلْ','إلى':'إِلَى','هذا':'هَذَا','هذه':'هَذِهِ'
+    };
+    function mouthFor(sound,shape) {
+        if (/^(?:F|V|ف)$/u.test(sound)) return 'bite';
+        if (/^(?:TH|DH|S|Z|[ثذسزصظ])$/u.test(sound)) return 'dental';
+        if (/^(?:SH|CH|JH|ZH|[شج])$/u.test(sound)) return 'pucker';
+        if (/^(?:OW|AO|OY|ؤ)$/u.test(sound)) return 'oval';
+        if (/^(?:T|D|L|R|N|ER|AH|[تدطرنلةض])$/u.test(sound)) return 'part';
+        if (/^(?:M|B|P|[بم])$/u.test(sound)) return 'press';
+        return ['rest','open','round','wide'][shape];
+    }
     const letterNames='EY|B IY|S IY|D IY|IY|EH F|JH IY|EY CH|AY|JH EY|K EY|EH L|EH M|EH N|OW|P IY|K Y UW|AA R|EH S|T IY|Y UW|V IY|D AH B AH L Y UW|EH K S|W AY|Z IY'.split('|');
     const digits='Z IH R OW|W AH N|T UW|TH R IY|F AO R|F AY V|S IH K S|S EH V AH N|EY T|N AY N'.split('|');
     const arabicDigits='صفر واحد اثنين ثلاثة أربعة خمسة ستة سبعة ثمانية تسعة'.split(' ');
@@ -344,7 +371,7 @@
             return ar ? Array.from(numbers.map(n=>arabicDigits[n]).join('')) : numbers.map(n=>digits[n]).join(' ').split(' ');
         }
         if (/^[%٪]$/u.test(word)) return ar ? Array.from('بالمئة') : english('percent');
-        return Array.from(word.normalize('NFC'));
+        return Array.from((arabicReadings[word] || word).normalize('NFC'));
     }
     function language(text) {
         const arabic=text.match(/[\u0621-\u064a\u0671-\u06d3]/gu)?.length || 0;
@@ -358,10 +385,10 @@
         const beats=[],words=[];
         let at=0;
         const ar=language(source)==='ar-EG';
-        function add(shape,ms,cue='',merge=false) {
+        function add(shape,ms,cue='',merge=false,mouth=mouthFor('',shape)) {
             const previous=beats.at(-1);
-            if (merge && previous?.shape===shape && previous.ms+ms<=240) previous.ms+=ms;
-            else beats.push({at,shape,ms,cue});
+            if (merge && previous?.shape===shape && previous.mouth===mouth && previous.ms+ms<=240) previous.ms+=ms;
+            else beats.push({at,shape,mouth,ms,cue});
             at+=ms;
         }
         for (const token of source.matchAll(/[A-Za-z]+|[\u0621-\u065f\u0670-\u06d3]+|[\d٠-٩۰-۹]+|[%٪]|[.!?؟…]+|[,،؛;:—–]+|\s+|[\p{L}\p{N}]+/gu)) {
@@ -393,10 +420,13 @@
                 if (/^[ْـ\u0653-\u065f]$/u.test(sound)) continue;
                 const closed=/^(?:M|B|P|[بم])$/u.test(sound);
                 const round=/^(?:UW|UH|OW|OY|AO|W|SH|CH|JH|ZH|[وؤٌُشج])$/u.test(sound);
-                const spread=/^(?:IY|IH|EH|Y|V|F|S|Z|TH|DH|[يئٍِفثذسزص])$/u.test(sound);
+                const spread=/^(?:IY|IH|EH|Y|V|F|S|Z|TH|DH|[يئٍِفثذسزصظ])$/u.test(sound);
                 const vowel=/^(?:AA|AE|AH|AO|AW|AY|EH|ER|EY|IH|IY|OW|OY|UH|UW|[اآأإىويئؤًٌٍَُِٰ])$/u.test(sound);
-                const ms=vowel?(/^(?:IY|UW|OW|[اآى])$/u.test(sound)?108:83):closed?63:49;
-                add(closed?0:round?2:spread?3:1,ms,'',beats.length>first);
+                const long=/^(?:IY|UW|OW|[اآىوي])$/u.test(sound);
+                const short=/^[ًٌٍَُِ]$/u.test(sound);
+                const ms=vowel?(long?110:short?56:83):closed?63:49;
+                const shape=closed?0:round?2:spread?3:1;
+                add(shape,ms,'',beats.length>first,mouthFor(sound,shape));
                 if (sound==='AY' || sound==='EY') add(3,55);
                 if (sound==='AW') add(2,55);
             }
@@ -405,15 +435,15 @@
         return {words,beats,duration:at};
     }
     function visemes(text) {
-        return score(text).beats.map(({shape,ms})=>[shape,ms]);
+        return score(text).beats.map(({shape,ms,mouth})=>[shape,ms,mouth]);
     }
     // Keep a single absolute clock. Slow phones can skip stale frames instead
     // of accumulating timer drift. A real boundary re-anchors the WHOLE
     // remaining line, including when the engine reports just its first word.
-    function speechClock(plan,start,rate=1) {
+    function speechClock(plan,start,rate=1,initialPace=1) {
         let origin=start,offset=0,pausedAt=null,previous;
         const base=1/Math.min(3,Math.max(.25,Number(rate)||1));
-        let pace=base;
+        let pace=base*initialPace,pausedMs=0;
         const position=now=>offset+Math.max(0,(pausedAt ?? now)-origin)/pace;
         function boundary(event,now) {
             const index=event.charIndex;
@@ -444,11 +474,12 @@
         function resume(now) {
             if (pausedAt===null) return;
             origin+=now-pausedAt;
+            pausedMs+=now-pausedAt;
             pausedAt=null;
             if (previous) previous.now=null;
         }
         function sample(now) {
-            if (pausedAt!==null) return {shape:0,cue:'pause',delay:0};
+            if (pausedAt!==null) return {shape:0,mouth:'rest',cue:'pause',delay:0};
             const t=position(now);
             let low=0,high=plan.beats.length;
             while(low+1<high) {
@@ -456,11 +487,18 @@
                 if (plan.beats[i].at<=t) low=i;
                 else high=i;
             }
-            const {shape,cue}=plan.beats[low];
+            const {shape,mouth,cue}=plan.beats[low];
             const next=plan.beats[high];
-            return {shape,cue,delay:next?Math.max(8,Math.ceil((next.at-t)*pace)):0};
+            return {shape,mouth,cue,delay:next?Math.max(8,Math.ceil((next.at-t)*pace)):0};
         }
-        return {boundary,pause,resume,sample};
+        // A complete line also calibrates voices without word boundaries.
+        // Ignore clipped, paused or unusually delayed end events.
+        function completed(now) {
+            if (pausedAt!==null || plan.words.length<3) return;
+            const ratio=(now-start-pausedMs)/(base*plan.duration);
+            if (ratio>=.45 && ratio<=2.3) return .45*initialPace+.55*ratio;
+        }
+        return {boundary,pause,resume,sample,completed};
     }
     function stop(sprite) {
         const state=talk.get(sprite);
@@ -472,9 +510,11 @@
     function syncFace(sprite,state,sample) {
         const face=layers.get(sprite);
         if (!face || !state) return;
-        const {shape,cue}=sample || state.clock.sample(window.performance.now());
+        const {shape,mouth,cue}=sample || state.clock.sample(window.performance.now());
         face.mouth.style.backgroundPosition=(shape*100/3)+'% 0%';
+        face.mouth.dataset.viseme=mouth;
         face.brows.style.backgroundPosition=cue==='question' || cue==='emphasis'?'66.66667% 0%':neutral.position;
+        face.otherBrow.style.backgroundPosition=cue==='question'?neutral.position:face.brows.style.backgroundPosition;
         sprite.dataset.prosody=cue;
     }
     function pulse(sprite,state) {
@@ -490,14 +530,16 @@
         syncFace(sprite,state,sample);
         if (sample.delay) state.timer=setTimeout(()=>pulse(sprite,state),sample.delay);
     }
-    function speak(sprite,active,text,rate=1) {
+    const voicePace=new Map();
+    function speak(sprite,active,text,rate=1,voice='') {
         if (!sprite || !window.AmrArt) return;
         stop(sprite);
         if (!active || calm()) {
             if (sprite.dataset.pose==='speaking' || !active) window.AmrArt.paint(sprite,'at-rest');
             return;
         }
-        const state={clock:speechClock(score(text),window.performance.now(),rate)};
+        const key=language(text||'')+'/'+voice;
+        const state={key,clock:speechClock(score(text),window.performance.now(),rate,voicePace.get(key))};
         talk.set(sprite,state);
         if (sprite.dataset.pose==='speaking' && layers.has(sprite)) pulse(sprite,state);
         else window.AmrArt.paint(sprite,'speaking',()=>pulse(sprite,state));
@@ -506,7 +548,11 @@
         const state=talk.get(sprite);
         if (!state) return;
         const now=window.performance.now();
-        if (kind==='pause') state.clock.pause(now);
+        if (kind==='end') {
+            const pace=state.clock.completed(now);
+            if (pace) voicePace.set(state.key,pace);
+            state.clock.pause(now);
+        } else if (kind==='pause') state.clock.pause(now);
         else if (kind==='resume') state.clock.resume(now);
         else if (kind!=='boundary' || !state.clock.boundary(event,now)) return;
         pulse(sprite,state);
