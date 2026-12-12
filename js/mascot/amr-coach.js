@@ -470,7 +470,7 @@
             const comparison=inspect(...evidence.map(r=>r.snapshot.metric.value));
             if (comparison) candidates.push({mixed:true,question,evidence,test:comparison+' '+test});
         };
-        const fmt=n=>n.toLocaleString('en-US',{maximumFractionDigits:2});
+        const fmt=n=>n.toLocaleString('en-US',n && Math.abs(n)<.001 ? {maximumSignificantDigits:3} : {maximumFractionDigits:3});
         check('roi','dt_tracker',['%','%'],(a,b)=>Math.sign(a)*Math.sign(b)<0 &&
             'Year one is '+fmt(a)+'% and the two-year result is '+fmt(b)+'%.',
             'When does the investment turn around?',
@@ -772,6 +772,31 @@
         flow:['How long does the customer wait before receiving value?', 'Compare active time with time in queues, especially at handoffs.',
             'Retest one handoff and compare elapsed time as well as efficiency.']
     };
+    function pacing(mode,ask,focus,selected,step) {
+        if(!['coach','challenge','explain'].includes(mode))return;
+        const ar=/[\u0621-\u064a]/.test(ask);
+        const slow=/(?:\b(?:slow down|(?:explain|say|go|repeat|start|walk|speak|talk|show)\b.{0,25}\b(?:slowly|slower)|one (?:small )?step(?: at a time)?|step[ -]by[ -]step|one thing at a time|start over|simpler please)\b|^(?:slower|slowly)\b|بالراحة|ببطء|خطوة (?:بخطوة|واحدة|خطوة)|واحدة واحدة|بهدوء)/.test(ask) &&
+            !/\b(?:do not|don['’]t|never) slow\b/.test(ask);
+        const discouraged=/\bi(?:['’]m| am| feel| feel like|['’]ve been) (?:so |really |a )?(?:frustrated|overwhelmed|stuck|lost|discouraged|confused|failure|failing|struggling)\b|(?:أنا|انا|حاسس|حاسة) (?:مضغوط|محبط|تايه|متلخبط|مش فاهم|محتار|فاشل)/.test(ask);
+        const proud=/\bi(?:['’]m| am| feel) (?:so |really )?(?:proud|pleased|happy|excited)\b|\bi (?:succeeded|did it)\b|(?:أنا|انا) (?:فخور|مبسوط|فرحان)|نجحت/.test(ask);
+        if(!slow&&!discouraged&&!proud)return;
+        const lead=slow?(ar?'نأخذها خطوة واحدة.':'Let’s take just one step.'):
+            discouraged?(ar?'شكرًا لأنك قلت لي. يمكننا البدء بشيء صغير.':'Thanks for telling me. We can start small.'):
+            (ar?'سعيد بسماع ذلك.':'I’m glad to hear that.');
+        const name=selected?label(selected):step.label;
+        const metric=focus?.snapshot?.metric;
+        const target=short(metric?.label || '',60);
+        const subject=target?target+' · '+name:name;
+        const next=proud&&!slow&&!discouraged?
+            (ar?'ما الذي ساعدك أكثر في هذه المحاولة؟':'What helped most on this attempt?'):
+            mode==='challenge'?
+            (ar?'ما الدليل الذي قد يغيّر رأيك بشأن «'+subject+'»؟':'What one observation would change your mind about '+subject+'?'):
+            mode==='explain'?
+            (ar?'أي جزء من «'+subject+'» تريد أن أشرحه أولاً؟':'Which part of '+subject+' should we unpack first?'):
+            focus?(ar?'حدّد افتراضًا واحدًا تريد اختباره في «'+subject+'».':'Pick one assumption behind '+subject+' to check.'):
+            (ar?'افتح «'+name+'» وابدأ بالسؤال الأول فقط.':'Start with just the first question in '+name+'.');
+        return lead+' '+next;
+    }
     function answer(mode, question = '', context = {}) {
         const preferred = preferences();
         const which = pick(context.perspective || preferred.perspective,audience);
@@ -789,6 +814,8 @@
         const wantsCross = /pattern|contradic|across|root cause|conflict|mixed|connection/.test(ask);
         const wantsChange = /progress|trend|change|improv|previous|same|last time/.test(ask);
         const step = steps[0];
+        const single=pacing(mode,ask,focus,selected,step);
+        if(single)return single;
         // Only react to deliberate practice in this chapter. A shorter
         // requested answer always takes priority over extra coaching.
         const level = window.AmrGuide?.practiceLevel?.(track.chapter);

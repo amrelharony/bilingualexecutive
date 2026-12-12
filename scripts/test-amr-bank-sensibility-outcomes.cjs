@@ -115,6 +115,24 @@ test('Board answers use the visible tally with live and simulated votes distingu
     }
 });
 
+test('ballot sides, time periods, spending and incompatible units are resolved before comparison',()=>{
+    const ask=q=>M.discuss(initial,null,{ceo:false,cfo:true},'ceo',q).response;
+    assert.match(ask('Did 2 members vote against?'),/2 of 6 against.*equal to 2 no votes/);
+    assert.match(ask('Did 2 members vote for the plan?'),/4 of 6 in favor.*above 2 yes votes/);
+    assert.match(ask('How many members voted against?'),/2 of 6 against/);
+    assert.match(ask('How many votes are live?'),/cast 2 of 6 votes/);
+    assert.match(ask('How many simulated votes are against?'),/1 of 6 against/);
+    assert.match(ask('How many votes do we have in total?'),/6 of 6 votes/);
+    assert.match(ask('What is the remaining budget after project cost?'),/15 remaining budget credits/);
+    assert.match(ask('What was the budget before project spending?'),/18 credits.*3 credits.*15 remaining/);
+    assert.match(ask('How much of our budget will we spend?'),/3 project credits/);
+    assert.match(ask('Can customer completion reach 60%?'),/61% completion.*above 60%/);
+    for(const q of ['Is our completion rate above 60 accounts?','Are there 3.5 votes against?',
+        'How many votes did we have last quarter?','How many accounts next year?']){
+        assert.match(ask(q),/Which measure/,q);
+        assert.doesNotMatch(ask(q),/below|above|projects/);
+    }
+});
 test('Board measures have their own units and ambiguous thresholds ask for clarification',()=>{
     const ask=(text,topic)=>M.discuss(initial,null,{},'ceo',text,topic);
     const automation=ask('How much automation do we get?');

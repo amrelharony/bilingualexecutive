@@ -155,7 +155,8 @@
         const plan = activity && window.AmrToolChoreography?.plan(activity,kind);
         if (plan) {
             if (!choreography.has(plan)) choreography.set(plan, {
-                ...plan, cells:plan.order.map(i => frames.get(tracks.names[i])),
+                ...plan, cells:plan.order.map((i,n) => n===plan.still && plan.finish && frames.has(plan.finish)
+                    ? frames.get(plan.finish) : frames.get(tracks.names[i])),
                 inserts:window.AmrActions?.inserts(id,plan,frames)
             });
             return choreography.get(plan);
@@ -360,7 +361,8 @@
             if (!ready) {
                 // Keep the regional/CDN failure local to this clip and allow a later retry.
                 const staticPose = frames.get(pose);
-                const fallback = (prop && frames.get('tool-' + activity.tool)) ||
+                const fallback = (prop?.finish && (frames.get('dialogue@0') || frames.get('idle'))) ||
+                    (prop && frames.get('tool-' + activity.tool)) ||
                     (staticPose?.url !== first.url && staticPose) || frames.get('idle');
                 if (fallback.url !== first.url && await load(fallback.url) && selections.get(sprite) === state) {
                     // Both standing walk sprites are drawn facing right.
@@ -400,7 +402,7 @@
         const cell=frames.get(sprite.dataset.frame) || state?.clip?.cells[state.index];
         const rig=window.AmrSkeleton?.bind(cell);
         if (!rig) return;
-        return rig.p.map(([x,y])=>[state?.clip?.mirror?1-x/192:x/192,y/256]);
+        return rig.p.map(([x,y],i)=>i===rig.occluded?null:[state?.clip?.mirror?1-x/192:x/192,y/256]);
     }
     window.AmrArt = { paint, joints, has: pose => clips.has(pose) || frames.has(pose), cancel, warm, warmTool,
         replay: sprite => restart(selections.get(sprite)) };

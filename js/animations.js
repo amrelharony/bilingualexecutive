@@ -3,10 +3,15 @@
    Dramatic, high-impact animations for the entire app
    ═══════════════════════════════════════════════════════════════ */
 
-gsap.registerPlugin(ScrollTrigger);
+if (window.gsap && window.ScrollTrigger) gsap.registerPlugin(ScrollTrigger);
 
 const APP_ANIM = (() => {
 
+    if (!window.gsap) {
+        // Optional animation must never prevent component registration.
+        const skip = () => {};
+        return Object.fromEntries(['animateTabSwitch', 'animateBookHero', 'animateMetroMap', 'animateToolCards', 'animateVipGrant', 'animateVipBoot', 'animateVipAscii', 'animateGlitchScramble', 'animateResolvePhase', 'animateConfettiBurst', 'animateSidebar', 'initScrollReveal', 'rescanScrollReveal', 'refreshScrollTrigger'].map(name=>[name,skip]));
+    }
     const _timelines = {};
     let _scrollRevealInit = false;
 
@@ -514,7 +519,7 @@ const APP_ANIM = (() => {
     }
 
     function refreshScrollTrigger() {
-        ScrollTrigger.refresh();
+        window.ScrollTrigger?.refresh();
         // Reveals are now driven by IntersectionObserver, not ScrollTrigger,
         // so callers that "refresh on tab change" also need to re-scan
         // for in-viewport reveal targets that were previously hidden.

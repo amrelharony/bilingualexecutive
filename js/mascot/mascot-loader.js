@@ -23,8 +23,8 @@
     for (const file of enhancements) loadScript(file).catch(error => console.warn('[Amr]', error));
     if (!pending) {
       pending = (window.AmrDialogue ? Promise.resolve() : loadScript('amr-dialogue.js?v=sense-1'))
-        .then(() => loadScript('book-chat.js?v=sense-1'))
-        .then(() => loadScript('mascot-assistant.js?v=sense-1'))
+        .then(() => loadScript('book-chat.js?v=presence-1'))
+        .then(() => loadScript('mascot-assistant.js?v=presence-1'))
         .catch(error => { pending = null; throw error; });
     }
     return pending;

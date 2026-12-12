@@ -147,7 +147,12 @@
         onyx: plan('totalNetBenefit','Annual net benefit','$M',[n('portfolio.costOfFundsBp','Funding cost (bp)',1,500,1,25),n('portfolio.fxCurrentSettlement','FX settlement days',0,5),n('portfolio.repoCurrentSettlement','Repo settlement days',0,5)],metric('totalTrapped','Trapped capital','$M')),
         phygital: plan('utilizationPct','Space utilization','%',[n('current.sqFt','Floor area (sq ft)',1,null,1,0),n('current.financialAdvisors','Financial advisors'),n('current.tellers','Tellers')],metric('totalAnnualBenefit','Annual benefit','$')),
         threelevelai: plan('startLevel','Starting level','/3',[score('readiness.*','Rating',10)]),
-        twoinbox: plan('swapKpiStrength','KPI swap readiness','/100',[score('bizCandidate.techLiteracy','Business lead tech literacy',10),score('techCandidate.customerEmpathy','Tech lead customer empathy',10),score('techCandidate.p_l_ownership','Tech lead P&L',10)],metric('pairStrength','Pair strength')),
+        twoinbox: plan('swapKpiStrength','KPI swap readiness','/100',[
+            score('bizCandidate.techLiteracy','Business lead tech literacy',10),score('techCandidate.p_l_ownership','Tech lead P&L',10),
+            score('bizCandidate.customerEmpathy','Business lead customer empathy',10),score('bizCandidate.p_l_ownership','Business lead P&L',10),
+            score('techCandidate.techLiteracy','Tech lead tech literacy',10),score('bizCandidate.riskAppetite','Business lead risk appetite',10),
+            score('techCandidate.riskAppetite','Tech lead risk appetite',10)
+        ],metric('pairStrength','Pair strength','/100')),
         vsfunding: plan('totalDelta','Projected funding difference','$',[n('inputs.persistentSquads','Persistent squads'),money('inputs.squadCostPerYear','Annual cost per squad'),n('inputs.years','Forecast years',1,7),n('inputs.confidenceFactor','Confidence (%)',0,150,5)],metric('annualWaste','Annual waste','$')),
         bubblekit: plan('overall','Protection score','/100',[answer('protections.*.items.*.value')]),
         scaleroadmap: plan('horizonUsed','Planned horizon',' months',[n('inputs.horizon','Available months',6,48,1,6)]),
@@ -2673,10 +2678,15 @@ window.AmrScenarioModels.register("roi", ({window,document,Alpine,setTimeout,cle
             
             // 2. RETURNS (Annualized Value)
             const annualValue = $am("annualValue","+",(Number(i.revenue_generated)),(Number(i.cost_avoided)));
-            const netProfit1Year = $am("netProfit1Year","-",(annualValue),(totalInvestment));
+            // Only remove binary arithmetic noise at parity (e.g. 0.1 + 0.2).
+            // A real loss must survive even when the displayed ROI is tiny.
+            const difference = $am("difference","-",(annualValue),(totalInvestment));
+            const netProfit1Year = $am("netProfit1Year","<=",($am("netProfit1Year","abs",(difference))),($am("netProfit1Year","*",(Number.EPSILON),($am("netProfit1Year","max",(annualValue),(totalInvestment)))))) ? 0 : difference;
             
             // 3. ROI %
-            const roiPercent = $am("roiPercent","===",(totalInvestment),(0)) ? null : $am("roiPercent","round",($am("roiPercent","*",($am("roiPercent","/",($am("roiPercent","-",(annualValue),(totalInvestment))),(totalInvestment))),(100))));
+            const roiPercent = $am("roiPercent","===",(totalInvestment),(0)) ? null : $am("roiPercent","*",($am("roiPercent","/",(netProfit1Year),(totalInvestment))),(100));
+            const roiText = $am("roiText","===",(roiPercent),(null)) ? '' : roiPercent.toLocaleString('en-US',
+                $am("roiText","<",($am("roiText","abs",(roiPercent))),(.001)) ? {maximumSignificantDigits:3} : {maximumFractionDigits:3}) + '%';
 
             // 4. Payback Period (Months)
             // (Investment / Monthly Value)
@@ -2691,32 +2701,36 @@ window.AmrScenarioModels.register("roi", ({window,document,Alpine,setTimeout,cle
             const speedFactor = $am("speedFactor",">",(i.new_cycle_time),(0)) ? parseFloat($am("speedFactor","fixed",($am("speedFactor","/",(i.old_cycle_time),(i.new_cycle_time))),(1))) : 0;
 
             // 7. Verdict Logic
-            let verdict = "MARGINAL";
+            let verdict = "BREAK-EVEN";
             let color = "text-yellow-500";
             
             if ($am("roiPercent","===",(roiPercent),(null))) {
                 verdict = "NO UP-FRONT INVESTMENT";
-            } else if ($am("roiPercent",">",(roiPercent),(300)) && typeof paybackMonths === 'number' && $am("paybackMonths","<",(paybackMonths),(6))) {
-                verdict = "NO BRAINER";
+            } else if ($am("netProfit1Year",">",(netProfit1Year),(0))) {
+                verdict = "POSITIVE FIRST-YEAR RETURN";
                 color = "text-green-400";
-            } else if ($am("roiPercent","<",(roiPercent),(0))) {
-                verdict = "MONEY PIT";
+            } else if ($am("netProfit1Year","<",(netProfit1Year),(0))) {
+                verdict = "FIRST-YEAR SHORTFALL";
                 color = "text-red-500";
             }
 
+            const duration = $am("duration","===",(paybackMonths),(0)) ? 'under 0.1' :
+                $am("duration","===",(paybackMonths),(12)) && netProfit1Year ? ($am("duration","<",(netProfit1Year),(0)) ? 'just over 12' : 'just under 12') :
+                String(paybackMonths);
             const payback = !totalInvestment ? 'No upfront cost to recover.' :
                 !annualValue ? 'No payback with zero annual benefit.' :
-                $am("payback","===",(paybackMonths),(0)) ? 'Estimated payback in under 0.1 months.' :
-                $am("payback","+",('Estimated payback in ' + paybackMonths),($am("payback","===",(paybackMonths),(1)) ? ' month.' : ' months.'));
+                $am("payback","+",('Estimated payback in ' + duration),($am("payback","===",(paybackMonths),(1)) ? ' month.' : ' months.'));
+            const compactPayback = !totalInvestment ? payback : !annualValue ? 'no payback' : duration+' mo payback';
             const nextStep = !totalInvestment ? 'Check for missing setup or staffing costs before using this estimate.' :
                 $am("nextStep","<",(netProfit1Year),(0)) ? 'To break even in year one, reduce costs or raise benefits by ' + this.formatMoney(-netProfit1Year) + '.' :
+                $am("nextStep","===",(netProfit1Year),(0)) ? 'You break even in year one. Test what happens if costs rise or benefits arrive late.' :
                 'Check whether your projected savings and revenue will last the full year.';
             const oldWeeks = Number(i.old_cycle_time);
             const newWeeks = Number(i.new_cycle_time);
             const cycleChange = $am("cycleChange","===",(oldWeeks),(newWeeks)) ? 'No change' :
                 $am("cycleChange","+",(this.formatWeeks($am("cycleChange","abs",($am("cycleChange","-",(oldWeeks),(newWeeks)))))),($am("cycleChange","<",(newWeeks),(oldWeeks)) ? ' faster' : ' slower'));
             this.results = {
-                projectName: i.name.trim(), oldWeeks, newWeeks, cycleChange, nextStep, payback,
+                projectName: i.name.trim(), oldWeeks, newWeeks, cycleChange, nextStep, payback, compactPayback, roiText,
                 totalInvestment,
                 annualValue,
                 netProfit1Year,
@@ -2737,7 +2751,7 @@ window.AmrScenarioModels.register("roi", ({window,document,Alpine,setTimeout,cle
                 'Pilot ROI · Review the projected first year after launch for ' + r.projectName + '.',
                 'Upfront investment: ' + this.formatMoney(r.totalInvestment),
                 'Annual revenue and savings: ' + this.formatMoney(r.annualValue),
-                'First-year ROI: ' + ($am("generateROIPrompt","===",(r.roiPercent),(null)) ? 'Undefined with zero investment' : r.roiPercent + '%'),
+                'First-year ROI: ' + (r.roiText || 'Undefined with zero investment'),
                 r.payback + ' This assumes benefits accrue evenly after launch.',
                 $am("generateROIPrompt","+",('Cycle time: ' + this.formatWeeks(r.oldWeeks) + ' → '),(this.formatWeeks(r.newWeeks))) + '.',
                 'Estimated weekly benefit: ' + this.formatMoney(r.weeklyValue),
@@ -3492,8 +3506,9 @@ document.addEventListener('alpine:init', () => {
             ['metrics.budget', 'Budget left', '$M'], ['metrics.migratedCount', 'Migrated capabilities'], ['metrics.vendorCostPaid', 'Vendor fees paid', '$M']],
         swampescape: ['Look for improvements in data quality that the team can afford and sustain.',
             ['metrics.dataQuality', 'Data quality'], ['metrics.teamMorale', 'Team morale'], ['metrics.budget', 'Budget left']],
-        'national-rails': ['Compare API readiness and customer adoption against the transfer fees your strategy preserves.',
-            ['state.apiReadiness', 'API readiness'], ['state.customerAdoption', 'Customer adoption'], ['state.feeRevenue', 'Fee revenue', '$M']],
+        'national-rails': ['To become the default channel, reach a claim of 60/100 and at least 25% customer adoption. Check what happens to fee revenue as you move.',
+            ['state.defaultChannelClaim', 'Default-channel claim', '/100'], ['state.customerAdoption', 'Customer adoption','%'],
+            ['state.apiReadiness', 'API readiness'], ['state.feeRevenue', 'Fee revenue', '$M']],
         andoncord: ['Compare the effect of speaking up on hidden bank risk, your career and the safety of the team.',
             ['metrics.bankRisk', 'Bank risk'], ['metrics.careerTrajectory', 'Career standing'], ['metrics.psychSafety', 'Psychological safety']],
         workingsoftware: ['Compare reported progress with working software. A widening gap means the status report is getting less reliable.',
@@ -11769,10 +11784,12 @@ document.addEventListener('alpine:init', () => {
                 ? { type: 'surfaced',  text: `🚨 SURFACED: ${evt.hidden}` }
                 : { type: 'hidden',    text: `(Hidden: ${evt.hidden})` };
 
-            // If surfaced via demo, the player can adjust course; quality recovers slightly.
+            // A demonstrated issue can be corrected in this quarter. The
+            // base three completion points plus five for a correction make
+            // the 70% goal attainable with seven or eight successful demos.
             if (surfaced && approachId === 'demo') {
-                this.state.qualityScore += 4;
-                this.state.actualPct += 2;
+                this.state.qualityScore = Math.min(100,this.state.qualityScore + 4);
+                this.state.actualPct = Math.min(100,this.state.actualPct + 5);
             }
 
             this.history.push({
@@ -11795,7 +11812,7 @@ document.addEventListener('alpine:init', () => {
             this.escalations.push([this.quarter, 0]);
             this.state.executiveCalls += 1;
             this.state.vendorTrust = Math.max(0, this.state.vendorTrust - 5);
-            this.state.qualityScore += 3; // brief recovery
+            this.state.qualityScore = Math.min(100,this.state.qualityScore + 3);
             if (typeof _toast === 'function') _toast('You called the vendor CEO. Brief surge in attention.', 'info');
         },
 
@@ -11803,7 +11820,7 @@ document.addEventListener('alpine:init', () => {
             if (this.state.lawyerOnCall) return;
             this.escalations.push([this.quarter, 1]);
             this.state.lawyerOnCall = true;
-            this.state.vendorTrust -= 15;
+            this.state.vendorTrust = Math.max(0,this.state.vendorTrust - 15);
             if (typeof _toast === 'function') _toast('Outside counsel engaged. Litigation posture activated.', 'warn');
         },
 
@@ -11813,25 +11830,29 @@ document.addEventListener('alpine:init', () => {
             const truthGap = this.state.visiblePct - this.state.actualPct;
             const surfacedCount = this.history.filter(h => h.surfaced).length;
             const demoCount = this.history.filter(h => h.approachId === 'demo').length;
+            const reviews = demoCount+' live demo'+(demoCount===1?'':'s')+' in '+this.history.length+' quarters';
+            const findings = 'You uncovered '+surfacedCount+' of '+this.events.length+' hidden issues across all reviews.';
 
             let verdictKey, title, desc, lesson, color, bg;
             if (this.state.actualPct >= 70 && this.state.qualityScore >= 65) {
                 verdictKey = 'WORKING_PRODUCT';
                 title = `Working Product — ${this.state.actualPct}% real completion at $${this.state.spent}M.`;
-                desc = `You demanded ${demoCount} live demos in 8 quarters and surfaced ${surfacedCount} hidden issues early enough to course-correct. The contract delivered.`;
-                lesson = 'You replaced the "illusion of certainty" (status reports) with the "reality of visible progress" (working software). This is the Agile reframe the book argues for.';
+                desc = findings+' Working software reached the 70% goal with quality at '+this.state.qualityScore+'/100.';
+                lesson = reviews+' gave you time to correct problems. Keep testing the remaining features against customer needs before release.';
                 color = 'text-green-400'; bg = 'bg-green-500/15 border-green-500/40';
             } else if (truthGap >= 40) {
                 verdictKey = 'WATERMELON';
                 title = `Watermelon — reports said ${this.state.visiblePct}% green, reality is ${this.state.actualPct}%.`;
-                desc = `Truth gap ${truthGap} points. Of 8 quarters, you took only ${demoCount} live demos. You surfaced ${surfacedCount}/8 hidden issues — too late.`;
-                lesson = 'This is verbatim the Hertz/Accenture pattern: you governed the project to death (contracts, milestones, specs) but never demanded working software. You spent $' + this.state.spent + 'M for code that doesn\'t work on tablets.';
+                desc = 'Reported progress exceeded working software by '+truthGap+' percentage points. '+findings;
+                lesson = reviews+'. '+(demoCount ?
+                    'Replace a report-only review with a live test of a customer journey. Ask the team to demonstrate the fix at the next review.' :
+                    'Ask the team to demonstrate one complete customer journey before accepting the next progress report.');
                 color = 'text-red-400'; bg = 'bg-red-500/15 border-red-500/40';
             } else {
                 verdictKey = 'PARTIAL';
                 title = `Partial — ${this.state.actualPct}% real, but expensive.`;
-                desc = `Quality ${this.state.qualityScore}/100. ${demoCount} demos surfaced ${surfacedCount} issues but not in time to fully recover.`;
-                lesson = 'You got mixed signal because you mixed approaches. The lesson: working software demos every sprint, status reports for compliance only.';
+                desc = 'Quality reached '+this.state.qualityScore+'/100. '+findings;
+                lesson = reviews+'. Test the next unfinished feature in a live review. Aim for 70% working software and at least 65/100 quality.';
                 color = 'text-amber-400'; bg = 'bg-amber-500/15 border-amber-500/40';
             }
 
@@ -12507,26 +12528,29 @@ document.addEventListener('alpine:init', () => {
             if (s.defaultChannelClaim >= 60 && s.customerAdoption >= 25) {
                 verdictKey = 'DEFAULT_CHANNEL';
                 title = `Default Distribution Channel — Bradesco/Itaú pattern.`;
-                desc  = `Customer adoption ${s.customerAdoption}%, default-channel claim ${s.defaultChannelClaim}/100, ${s.partnerCount} fintech partners using your rails. You lost $${100 - s.feeRevenue}M in fee revenue but you OWN the interface for the national rail.`;
-                lesson = 'The book\'s lesson: you cannot fight the regulator on national infrastructure. You can only become the most-used interface to it. The fees disappear; the relationship does not.';
+                desc  = `Customer adoption ${s.customerAdoption}%, default-channel claim ${s.defaultChannelClaim}/100. Fee revenue ended at $${s.feeRevenue}M against a $100M starting point.`;
+                lesson = 'You cleared both thresholds. Compare fee revenue with the cost of keeping customers on your app.';
                 color = 'text-green-400'; bg = 'bg-green-500/15 border-green-500/40';
             } else if (s.defaultChannelClaim >= 30) {
                 verdictKey = 'COMPETITIVE';
                 title = `Competitive Position — relevant but not dominant.`;
                 desc  = `Customer adoption ${s.customerAdoption}%, default-channel claim ${s.defaultChannelClaim}/100. You\'re in the game but a fintech or competitor will likely overtake you within 18 months.`;
-                lesson = 'You hedged. The bank survives but doesn\'t lead. Watch the fintech that integrated cleanly with the rail — they\'ll become the Layla 2030 default within 24 months.';
+                lesson = s.defaultChannelClaim < 60 && s.customerAdoption < 25 ?
+                    'Try a distribution partnership and a simpler payment flow. Check both the 60/100 channel target and 25% adoption target.' :
+                    s.defaultChannelClaim < 60 ? 'Adoption cleared 25%. Test a distribution partnership to bring the default-channel claim to 60/100.' :
+                    'Your channel claim cleared 60/100. Test a simpler payment flow to reach 25% adoption.';
                 color = 'text-amber-400'; bg = 'bg-amber-500/15 border-amber-500/40';
             } else if (s.regulatorTrust < 25) {
                 verdictKey = 'REGULATOR_BURNED';
                 title = `Regulator-Burned — you fought the rail, the rail won.`;
                 desc  = `Regulator trust ${s.regulatorTrust}/100. Customer adoption ${s.customerAdoption}%. Your lobby effort created friction with the central bank that will hurt you in the next license review.`;
-                lesson = 'The book is explicit (Brazil Pix snapshot): "Stop fighting the regulator; build the infrastructure to win on volume when the fees disappear." You did the opposite.';
+                lesson = 'Regulator trust fell below 25/100. Try an earlier integration decision and compare trust before optimizing for adoption.';
                 color = 'text-red-400'; bg = 'bg-red-500/15 border-red-500/40';
             } else {
                 verdictKey = 'POST_OFFICE';
                 title = `Post Office of the Rail Era — present but irrelevant.`;
                 desc  = `Default-channel claim ${s.defaultChannelClaim}/100. You complied minimally. Customers now use a fintech app to access the rail — and increasingly use that fintech for everything else too.`;
-                lesson = 'Compliance ≠ relevance. Egypt\'s example (book Ch.2): banks that simply complied with InstaPay without making their app the best place to use it lost their customer relationship to fintechs that did.';
+                lesson = 'Your default-channel claim is below 30/100. Try a different distribution choice and check how many customers use the rail through your app.';
                 color = 'text-orange-400'; bg = 'bg-orange-500/15 border-orange-500/40';
             }
 
@@ -26191,7 +26215,7 @@ TONE: Strategic, calibrated for a Tier-1 bank Tech Strategy Committee. Reference
         loading: false, result: null, history: [], chartInstance: null,
 
         productLine: 'Consumer Lending',
-        bizCandidate:  { name: 'Tariq', tenure: 12, p_l_ownership: 8, customerEmpathy: 9, techLiteracy: 5, riskAppetite: 6 },
+        bizCandidate:  { name: 'Tariq', tenure: 10, p_l_ownership: 8, customerEmpathy: 9, techLiteracy: 5, riskAppetite: 6 },
         techCandidate: { name: 'Maya',  tenure: 8,  p_l_ownership: 3, customerEmpathy: 5, techLiteracy: 9, riskAppetite: 5 },
 
         init() { this.history = window.StorageHelpers ? window.StorageHelpers.load('twoinbox') : []; },
@@ -26206,8 +26230,10 @@ TONE: Strategic, calibrated for a Tier-1 bank Tech Strategy Committee. Reference
                     techSpike: $am("techSpike","-",(t.techLiteracy),(t.p_l_ownership)),
                     overlap: $am("overlap","abs",($am("overlap","-",(b.riskAppetite),(t.riskAppetite))))
                 };
-                const pairStrength = $am("pairStrength","round",($am("pairStrength","+",($am("pairStrength","-",($am("pairStrength","*",($am("pairStrength","+",(complementary.bizSpike),(complementary.techSpike))),(4))),($am("pairStrength","*",(complementary.overlap),(3))))),(50))));
-                const swapKpiStrength = $am("swapKpiStrength","min",(100),($am("swapKpiStrength","round",($am("swapKpiStrength","*",($am("swapKpiStrength","+",(b.techLiteracy),(t.p_l_ownership))),(5))))));
+                // Specialization and the ability to own the other role's KPI
+                // can move in opposite directions. Keep both on their scales.
+                const pairStrength = $am("pairStrength","max",(0),($am("pairStrength","min",(100),($am("pairStrength","round",($am("pairStrength","+",($am("pairStrength","-",($am("pairStrength","*",($am("pairStrength","+",(complementary.bizSpike),(complementary.techSpike))),(4))),($am("pairStrength","*",(complementary.overlap),(3))))),(50))))))));
+                const swapKpiStrength = $am("swapKpiStrength","max",(0),($am("swapKpiStrength","min",(100),($am("swapKpiStrength","round",($am("swapKpiStrength","*",($am("swapKpiStrength","+",(b.techLiteracy),(t.p_l_ownership))),(5))))))));
 
                 let verdict, verdictColor;
                 if ($am("pairStrength",">=",(pairStrength),(70))) { verdict = 'STRONG PAIR'; verdictColor = 'text-green-400'; }
@@ -40330,10 +40356,15 @@ document.addEventListener('alpine:init', () => {
    Dramatic, high-impact animations for the entire app
    ═══════════════════════════════════════════════════════════════ */
 
-gsap.registerPlugin(ScrollTrigger);
+if (window.gsap && window.ScrollTrigger) gsap.registerPlugin(ScrollTrigger);
 
 const APP_ANIM = (() => {
 
+    if (!window.gsap) {
+        // Optional animation must never prevent component registration.
+        const skip = () => {};
+        return Object.fromEntries(['animateTabSwitch', 'animateBookHero', 'animateMetroMap', 'animateToolCards', 'animateVipGrant', 'animateVipBoot', 'animateVipAscii', 'animateGlitchScramble', 'animateResolvePhase', 'animateConfettiBurst', 'animateSidebar', 'initScrollReveal', 'rescanScrollReveal', 'refreshScrollTrigger'].map(name=>[name,skip]));
+    }
     const _timelines = {};
     let _scrollRevealInit = false;
 
@@ -40841,7 +40872,7 @@ const APP_ANIM = (() => {
     }
 
     function refreshScrollTrigger() {
-        ScrollTrigger.refresh();
+        window.ScrollTrigger?.refresh();
         // Reveals are now driven by IntersectionObserver, not ScrollTrigger,
         // so callers that "refresh on tab change" also need to re-scan
         // for in-viewport reveal targets that were previously hidden.

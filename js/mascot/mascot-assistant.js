@@ -80,7 +80,7 @@
         </div>
         <section class="amr-talk" aria-label="Voice conversation" hidden>
           <div class="amr-talk-intro">
-            <p>Speak and hear replies. Your browser may process audio online. Voice uses the same privacy settings as typing.</p>
+            <p id="amr-audio-notice">Your browser may process microphone audio online, even for an on-device answer. Chat privacy controls what happens to the text.</p>
             <label>Microphone language
               <select class="amr-spoken-language">
                 <option value="en-US">English</option>
@@ -91,7 +91,7 @@
             <label><input type="checkbox"> Hands-free · send final speech automatically and listen again after each reply</label>
           </div>
           <div class="amr-talk-row">
-            <button type="button" class="amr-talk-start">Start voice</button>
+            <button type="button" class="amr-talk-start" aria-describedby="amr-audio-notice">Start voice</button>
             <button type="button" class="amr-talk-stop">Cancel</button>
           </div>
         </section>
@@ -209,6 +209,16 @@
     freshChat();
     status.textContent='Chat history cleared on this device.';
   });
+  window.addEventListener('amr-chat-expired',()=>{
+    const old=thread.querySelectorAll('[data-amr-saved]');
+    if (old.length) stopVoice();
+    old.forEach(message=>message.remove());
+    if (privacy.open) {
+      updatePrivacy();
+      status.textContent='The previous conversation expired after seven days.';
+    }
+    updateSend();
+  });
   window.addEventListener('amr-chat-updated',()=>{
     remember.checked=false;
     temporaryHistory=[];
@@ -283,6 +293,8 @@
   let promptTimer = 0;
   let mode = 'ask';
   let rehearsal;
+  const rehearsals = new Map();
+  let coachRevision;
   const modeDrafts = new Map();
   let lastCoachQuestion = null;
   const modes = {
@@ -335,6 +347,7 @@
   window.addEventListener('amr-bridge-change',()=>{if(panel.open) updateShortcuts();});
   window.addEventListener('amr-guide-change',()=>{if(panel.open) updateShortcuts();});
   function openPanel(invoker, requestedMode) {
+    refreshCoachReplies();
     updateShortcuts();
     if (panel.open) {
       if (requestedMode) chooseMode(requestedMode);
@@ -418,6 +431,15 @@
     if (input.value) input.style.height = Math.min(input.scrollHeight, 108) + 'px';
   }
 
+  function draftTask(tool) {
+    if (!tool) return null;
+    const api = window.AmrComparisons;
+    if (api?.supportsTasks?.(tool.id)) return window.AmrTasks?.key(tool.id);
+    // Some tools derive their task from a project or journey, before a
+    // result exists. Only retain the same opaque key used by result memory.
+    const source=appShell.querySelector('[x-show="currentTab === \''+CSS.escape(tool.id)+'\'"]');
+    return source?._x_dataStack ? api?.taskKeyFor?.(tool.id,source) : null;
+  }
   function refreshContext(recallRequested = false) {
     const view = window.Alpine?.$data(appShell);
     const tool = !view?.showLanding && view?.viewMode === 'tools' ? view.currentTool : null;
@@ -428,7 +450,8 @@
       saved.tool === context.tool?.id && saved.taskKey === context.outcome?.taskKey)));
     const candidate = latest || (recalling && saved);
     const outcome = candidate?.tool === tool?.id && candidate?.caption ? candidate : null;
-    const scope = JSON.stringify([tool?.id, chapter?.id, outcome?.taskKey, memoryScope]);
+    const task = draftTask(tool);
+    const scope = JSON.stringify([tool?.id, chapter?.id, outcome?.taskKey, task, memoryScope]);
     const key = JSON.stringify([scope, outcome?.caption, outcome?.comparison?.summary, outcome?.nextStep,
       outcome?.repeated, outcome?.historical, outcome?.savedAt, outcome?.recallScope, outcome?.persisted, saved?.taskKey]);
     const changed = context.key !== key;
@@ -439,7 +462,7 @@
       if (privacy.open) privacy.close();
       privacy.querySelector('.amr-data-preview').textContent='';
       stopVoice();
-      if (!sameScope || rehearsal || mode !== 'ask' && outcome) resetMode(!sameScope && !recallRequested);
+      if (!sameScope || rehearsal || mode !== 'ask' && outcome) resetMode(!sameScope && !recallRequested,true);
     }
     if (!sameScope) thread.querySelectorAll('[data-amr-tool-turn]').forEach(message => message.remove());
     const history = sameScope ? context.history : [];
@@ -476,12 +499,40 @@
     if (refreshContext() && context.outcome) beginConversation();
     updateScroll(follow);
   }
+  // Progress can cite several tasks even on the home screen. Its dependency
+  // is the set of receipts, independent of the currently open tool.
+  function receiptRevision() {
+    return JSON.stringify((window.AmrResultMemory?.all() || []).map(r=>
+      [r.snapshot.tool,r.snapshot.taskKey,r.savedAt,r.runId,r.taskVersion]));
+  }
+  function refreshCoachReplies() {
+    if (coachRevision===undefined || receiptRevision()===coachRevision) return;
+    coachRevision=undefined;
+    const old=thread.querySelectorAll('[data-amr-coaching]');
+    if (!old.length) return;
+    stopVoice();
+    endExchange();
+    old.forEach(reply=>reply.remove());
+    lastCoachQuestion=null;
+    if (panel.open) {
+      if(mode==='progress') coachAnswer('',false);
+      else voiceStatus.textContent='Saved results changed. Ask again for an updated review.';
+    }
+  }
+  window.addEventListener('amr-stored-results-change',event=>{
+    if(event.detail?.removed)rehearsals.clear();
+    refreshCoachReplies();
+  });
+  window.addEventListener('pageshow',refreshCoachReplies);
+  window.addEventListener('focus',refreshCoachReplies);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden) refreshCoachReplies();});
   window.addEventListener('amr-result-memory-change', () => {
     if (window.AmrToolActivity?.lastOutcome()) {
       clearBadge();
       hideNotice();
     }
     syncOpenContext();
+    refreshCoachReplies();
   });
   window.addEventListener('hashchange', () => requestAnimationFrame(syncOpenContext));
   window.addEventListener('amr-sync-state', syncOpenContext);
@@ -606,7 +657,17 @@
     updateSend();
   }
 
-  function resetMode(clear) {
+  function pauseRehearsal() {
+    if(!rehearsal || rehearsal.done)return;
+    // A task can change before either version has a saved result. Scope
+    // drafts to the exact prompt context and keep only a few recent rounds.
+    const key=JSON.stringify([context.key,rehearsal.title]);
+    rehearsals.set(key,{round:rehearsal.round,rehearsal,draft:input.value});
+    if(rehearsals.size>12)rehearsals.delete(rehearsals.keys().next().value);
+  }
+  function resetMode(clear,changingContext=false) {
+    if(changingContext)pauseRehearsal();
+    else rehearsals.clear();
     mode = 'ask';
     rehearsal = null;
     lastCoachQuestion = null;
@@ -625,12 +686,7 @@
     if (!modeList.hidden) showModes(false, false);
     if (id==='voice') {
       if (mode!=='ask') chooseMode('ask');
-      talkBox.hidden=false;
-      intro.hidden=false;
-      handsFree.checked=false;
-      startTalk.disabled=!dictationAvailable || !playbackAvailable;
-      if(startTalk.disabled) voiceStatus.textContent='Voice chat needs both speech recognition and playback. Typing still works.';
-      (startTalk.disabled?endTalk:startTalk).focus({preventScroll:true});
+      offerMicrophone(false);
       return;
     }
     const destination=['guide','teach','profile','decisions','numbers'].includes(id)?'AmrGuide':
@@ -647,7 +703,8 @@
       else voiceStatus.textContent = 'What if could not load. Try again after reconnecting.';
       return;
     }
-    modeDrafts.set(mode, input.value);
+    if (mode==='boardroom') pauseRehearsal();
+    else modeDrafts.set(mode, input.value);
     mode = id;
     rehearsal = null;
     lastCoachQuestion = null;
@@ -682,14 +739,20 @@
           });
         }
         for (const person of chat.boardroomRoles) {
-          action(person.title + ' · ' + person.focus, 'briefcase', () => {
+          const key=JSON.stringify([context.key,person.title]);
+          const saved = rehearsals.get(key);
+          const resume = saved && saved.round===saved.rehearsal.round;
+          action(person.title + ' · ' + person.focus + (resume?' · Resume '+saved.round+'/3':''), 'briefcase', () => {
             stopVoice();
             const subject = context.outcome ?
               (context.outcome.preview ? 'Example · ' : '') + context.outcome.caption :
               context.tool?.label || context.chapter?.title || 'Pitch a small pilot for your bank.';
-            rehearsal = chat.rehearse(person.id, subject);
+            rehearsal = resume ? saved.rehearsal : chat.rehearse(person.id, subject);
+            input.value = resume ? saved.draft : '';
+            rehearsals.delete(key);
             modeControls();
-            presentLocal(rehearsal.opening, rehearsal.title + ' · 1 of 3', true);
+            presentLocal(rehearsal.round===1 ? rehearsal.opening : rehearsal.prompt,
+              rehearsal.title + ' · '+rehearsal.round+' of 3', true);
           });
         }
       } else {
@@ -801,6 +864,10 @@
       cues[mode] !== 'technical-debt' && window.AmrCharacter?.coaching?.(mode, context.outcome, context.tool);
     paintPortrait({pose:coached || cues[mode], discover:true});
     const reply = appendMessage('bot', '', true);
+    if (['progress','coach','challenge','explain'].includes(mode)) {
+      coachRevision = receiptRevision();
+      reply.dataset.amrCoaching = '';
+    }
     reply.classList.add('amr-local-answer');
     for (const {title, copy} of chat.answerParts(text)) {
       const line = document.createElement('div');
@@ -1030,7 +1097,7 @@
       startTalk.disabled=true;
       startTalk.textContent='Waiting for reply';
     }
-    appendMessage('user', question, mode !== 'ask' || Boolean(context.tool));
+    const submittedMessage=appendMessage('user', question, mode !== 'ask' || Boolean(context.tool));
     if (clearDraft) input.value = '';
     window.Alpine?.store('haptics')?.fire('tap');
     if (mode === 'boardroom') {
@@ -1102,6 +1169,10 @@
       if (mode === 'ask') revealReply(reply, follow);
     }, (answer, result, info) => {
       if(controller.signal.aborted) return;
+      if (turns===undefined && info.source==='server') {
+        submittedMessage.dataset.amrSaved='';
+        reply.dataset.amrSaved='';
+      }
       if(info.source==='kb') {
         clearTimeout(retryTimer);
         retryTimer=setTimeout(updateSend,8100);
@@ -1163,7 +1234,19 @@
   microphoneLanguage.onchange=()=>{talkBox.querySelector('.amr-ar-hint').hidden=microphoneLanguage.value!=='ar-EG';};
   microphoneLanguage.onchange();
   const handsFree=intro.querySelector('input'),startTalk=talkBox.querySelector('.amr-talk-start'),endTalk=talkBox.querySelector('.amr-talk-stop');
-  let session,again;
+  let session,again,dictationOnly=false;
+  function offerMicrophone(once) {
+    stopVoice();
+    dictationOnly=once;
+    intro.hidden=talkBox.hidden=false;
+    intro.scrollTop=0;
+    handsFree.checked=false;
+    handsFree.parentElement.hidden=once;
+    startTalk.textContent=once?'Start dictation':'Start voice';
+    startTalk.disabled=!dictationAvailable || (!once && !playbackAvailable);
+    if(startTalk.disabled) voiceStatus.textContent='Voice chat needs both speech recognition and playback. Typing still works.';
+    (startTalk.disabled?endTalk:startTalk).focus({preventScroll:true});
+  }
   function available() {
     return panel.open && !document.hidden && !document.querySelector('dialog[open]:not(#amr-chat)') && !input.disabled;
   }
@@ -1172,10 +1255,15 @@
     startTalk.textContent=session?'Speak again':'Start voice';
     endTalk.textContent=session?'End voice':'Cancel';
   }
-  endTalk.onclick=()=>{stopVoice();updateSend();modeButton.focus({preventScroll:true});};
+  endTalk.onclick=()=>{const trigger=dictationOnly?voiceButton:modeButton;stopVoice();updateSend();trigger.focus({preventScroll:true});};
   startTalk.onclick=()=>{
     if (recognition) return recognition.stop();
     if (!available() || streaming) {voiceStatus.textContent='Finish the current reply first.';return;}
+    if (dictationOnly) {
+      listen();
+      voiceButton.focus({preventScroll:true});
+      return;
+    }
     if (!session) session={auto:handsFree.checked && !input.value.trim(),waiting:false};
     if (session.auto && input.value.trim()) session.auto=false;
     intro.hidden=true;
@@ -1199,7 +1287,7 @@
   let narration = null;
   function stopVoice(keepSession=false) {
     clearTimeout(again);
-    if (keepSession!==true) {session=null;talkBox.hidden=true;}
+    if (keepSession!==true) {session=null;dictationOnly=false;talkBox.hidden=true;}
     standby();
     const active = recognition;
     recognition = null;
@@ -1218,7 +1306,10 @@
   window.addEventListener('pagehide', stopVoice);
   voiceButton.hidden = !dictationAvailable;
   modeControls();
-  voiceButton.addEventListener('click', listen);
+  voiceButton.addEventListener('click',()=>{
+    if(recognition || session) listen();
+    else offerMicrophone(true);
+  });
   function listen() {
     if (recognition) { recognition.stop(); return; }
     stopVoice(!!session);

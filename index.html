@@ -82,20 +82,20 @@
    <!-- Libraries -->
     <!-- Tailwind: precompiled at build time (`npm run build` → dist/tailwind.css).
          Replaces the Play CDN so visitors no longer download + run the compiler at runtime. -->
-    <link rel="stylesheet" href="dist/tailwind.css?v=ten-1">
-    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="dist/tailwind.css?v=presence-1">
+    <script defer src="dist/vendor/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <script defer src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/dompurify@3.0.5/dist/purify.min.js"></script>
+    <script defer src="dist/vendor/marked@15.0.12/marked.min.js"></script>
+    <script defer src="dist/vendor/dompurify@3.5.1/dist/purify.min.js"></script>
 
     <!-- GSAP Animation Engine -->
-    <script defer src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/gsap@3/dist/Flip.min.js"></script>
+    <script defer src="dist/vendor/gsap@3.15.1/dist/gsap.min.js"></script>
+    <script defer src="dist/vendor/gsap@3.15.1/dist/ScrollTrigger.min.js"></script>
+    <script defer src="dist/vendor/gsap@3.15.1/dist/Flip.min.js"></script>
     <!-- Register app components after their dependencies and before Alpine boots. -->
-    <script defer src="dist/app.bundle.js?v=sense-1"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/@alpinejs/collapse@3.x.x/dist/cdn.min.js"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.3/dist/cdn.min.js"></script>
+    <script defer src="dist/app.bundle.js?v=presence-1"></script>
+    <script defer src="dist/vendor/@alpinejs/collapse@3.17.5/dist/cdn.min.js"></script>
+    <script defer src="dist/vendor/alpinejs@3.13.3/dist/cdn.min.js"></script>
 
     <!-- YOUR LOCAL FILES -->
     <link rel="stylesheet" href="styles.css">
@@ -107,21 +107,21 @@
     <link rel="stylesheet" href="assets/immune-response.css?v=tool-flows-1">
     <link rel="stylesheet" href="assets/forge-calculator.css?v=tool-flows-1">
     <link rel="stylesheet" href="assets/reader-mobile.css?v=review-1">
-    <link rel="stylesheet" href="assets/academy-layout.css?v=review-1">
+    <link rel="stylesheet" href="assets/academy-layout.css?v=presence-1">
     <link rel="stylesheet" href="assets/companion-edition.css?v=recall-1">
     <link rel="stylesheet" href="assets/editorial-home.css">
     <link rel="stylesheet" href="assets/editorial-workspaces.css?v=2">
     <link rel="stylesheet" href="assets/community-dialog.css?v=1">
     <link rel="stylesheet" href="assets/tool-inputs.css?v=1">
-    <link rel="stylesheet" href="assets/mascot-chat.css?v=sense-1">
+    <link rel="stylesheet" href="assets/mascot-chat.css?v=presence-1">
     <link rel="stylesheet" href="assets/amr-tasks.css?v=sense-1">
     <link rel="stylesheet" href="assets/amr-character.css?v=finish-1">
     <link rel="stylesheet" href="assets/amr-coach.css?v=sense-1">
     <link rel="stylesheet" href="assets/amr-scenarios.css?v=ten-1">
-    <link rel="stylesheet" href="assets/amr-office.css?v=sense-1">
+    <link rel="stylesheet" href="assets/amr-office.css?v=presence-1">
     <link rel="stylesheet" href="assets/amr-studio.css?v=v10-final-1">
     <link rel="stylesheet" href="assets/amr-guide.css?v=sense-1">
-    <link rel="stylesheet" href="assets/amr-bank.css?v=sense-1">
+    <link rel="stylesheet" href="assets/amr-bank.css?v=presence-1">
     <link rel="stylesheet" href="assets/amr-bridge.css?v=sense-1">
     <link rel="stylesheet" href="assets/companion-sprites.css?v=scene-1">
     <link rel="stylesheet" href="assets/amr-page.css?v=sense-1">
@@ -1774,7 +1774,9 @@
             <article class="chapter-article">
                 <header class="chapter-bar">
                     <button type="button" @click="closeChapter()"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Academy</button>
-                    <span x-text="'Chapter ' + activeChapter.id + ' of ' + $store.academy.totalChapters"></span>
+                    <span class="chapter-count" x-text="'Chapter ' + activeChapter.id + ' of ' + $store.academy.totalChapters"></span>
+                    <span class="chapter-count-compact" x-text="activeChapter.id + ' / ' + $store.academy.totalChapters"></span>
+                    <button type="button" class="chapter-chat" aria-label="Chat with Amr" aria-controls="amr-chat" aria-haspopup="dialog" @click="window.openAmr($el)">Ask Amr</button>
                 </header>
                 <div class="chapter-page">
                     <header class="chapter-opener">
@@ -4282,7 +4284,7 @@
             <div x-show="$data.results" x-transition class="space-y-6">
                 
                 <section class="tool-result-summary" aria-label="Pilot ROI">
-                    <h3 x-text="$data.results?.roiPercent == null ? 'First-year ROI unavailable' : $data.results.roiPercent + '% first-year ROI'"></h3>
+                    <h3 x-text="$data.results?.roiPercent == null ? 'First-year ROI unavailable' : $data.results.roiText + ' first-year ROI'"></h3>
                     <p class="tool-result-lead" x-text="$data.results?.payback"></p>
                     <p x-text="$data.results?.nextStep"></p>
                     <dl class="tool-amounts">
@@ -11143,7 +11145,7 @@ END-IF."></textarea>
             <h2 class="text-2xl md:text-3xl font-bold text-white mb-2 flex items-center gap-3">
                 <i class="fa-solid fa-display text-blue-400"></i> Working Software vs Documents
             </h2>
-            <p class="text-slate-400 text-sm max-w-2xl">You chair the steering committee for a $32M / 8-quarter outsourced build. Each quarter, choose how to review project health — status reports, slide-deck QBRs, or live working-software demos. Will you spot the Watermelon before it bursts?</p>
+            <p class="text-slate-400 text-sm max-w-2xl">You chair a $32M project over eight quarters. Each quarter, review a report, a slide deck or a live demo. Aim for at least 70% working software and 65/100 quality. A demo adds three points of completion and five more when it uncovers an issue the team can fix.</p>
         </div>
 
         <template x-if="!active && !gameOver">
@@ -11448,7 +11450,7 @@ END-IF."></textarea>
                 <template x-if="history.length > 0">
                     <div class="bg-white/5 border border-white/10 rounded-xl p-3">
                         <div class="font-mono text-[10px] text-slate-500 uppercase mb-2">Last reaction</div>
-                        <p class="text-slate-300 text-xs italic" x-text="history[history.length-1].msg"></p>
+                        <p class="text-slate-300 text-xs italic" x-text="history[history.length-1]?.msg || ''"></p>
                     </div>
                 </template>
             </div>
@@ -11514,7 +11516,7 @@ END-IF."></textarea>
                 <template x-if="history.length > 0">
                     <div class="bg-white/5 border border-white/10 rounded-xl p-3">
                         <div class="font-mono text-[10px] text-slate-500 uppercase mb-2">Last move</div>
-                        <p class="text-slate-300 text-xs italic" x-text="history[history.length-1].msg"></p>
+                        <p class="text-slate-300 text-xs italic" x-text="history[history.length-1]?.msg || ''"></p>
                     </div>
                 </template>
             </div>
@@ -21832,7 +21834,8 @@ END-IF."></textarea>
                     <div class="p-5 rounded-xl border-2" :class="result?.verdictColor?.includes('green') ? 'border-green-500/50 bg-green-900/10' : 'border-yellow-500/50 bg-yellow-900/10'">
                         <p class="text-[10px] text-slate-400 uppercase mb-1">Pair Verdict</p>
                         <h3 class="text-2xl font-bold font-mono" :class="result?.verdictColor" x-text="result?.verdict"></h3>
-                        <p class="text-sm text-slate-400 mt-1" x-text="'Pair Strength: ' + result?.pairStrength + '/100 • KPI Swap Readiness: ' + result?.swapKpiStrength + '/100'"></p>
+                        <p class="text-sm text-slate-400 mt-1" x-text="'Pair strength ' + result?.pairStrength + '/100 · KPI swap readiness ' + result?.swapKpiStrength + '/100'"></p>
+                        <p class="text-xs text-slate-400 mt-2">The verdict uses pair strength. It rewards distinct strengths and similar risk appetites. KPI swap readiness measures how well each lead knows the other role. Learning both roles can raise readiness while narrowing the difference between specialties.</p>
                     </div>
                     <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
                         <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-3">Skill Spider</h4>
@@ -23727,15 +23730,15 @@ END-IF."></textarea>
    <!-- Amr, the illustrated book companion -->
    <script src="js/mascot/amr-prop-captions.js?v=1" defer></script>
    <script src="js/mascot/amr-outcomes-radar.js?v=memory-1" defer></script>
-   <script src="js/mascot/amr-outcomes-forge.js?v=review-1" defer></script>
-   <script src="js/mascot/amr-outcomes-sims.js?v=1" defer></script>
-   <script src="js/mascot/amr-comparisons.js?v=sense-1" defer></script>
+   <script src="js/mascot/amr-outcomes-forge.js?v=presence-1" defer></script>
+   <script src="js/mascot/amr-outcomes-sims.js?v=presence-1" defer></script>
+   <script src="js/mascot/amr-comparisons.js?v=presence-1" defer></script>
    <script src="js/mascot/amr-result-memory.js?v=sense-1" defer></script>
    <script src="js/mascot/amr-memory-sync.js?v=sense-1" defer></script>
-   <script src="js/mascot/amr-tool-choreography.js?v=sense-1" defer></script>
+   <script src="js/mascot/amr-tool-choreography.js?v=presence-1" defer></script>
    <script src="js/mascot/amr-tasks.js?v=sense-1" defer></script>
    <script src="js/mascot/amr-tool-activity.js?v=sense-1" defer></script>
-   <script src="js/mascot/amr-coach.js?v=sense-1" defer></script>
+   <script src="js/mascot/amr-coach.js?v=presence-1" defer></script>
    <script src="js/mascot/amr-scenarios.js?v=finish-1" defer></script>
    <script src="js/mascot/amr-sync-settings.js?v=review-1" defer></script>
    <dialog id="amr-qr-dialog" class="amr-pair-sheet" aria-labelledby="amr-qr-heading">
@@ -23772,28 +23775,28 @@ END-IF."></textarea>
        <span class="sr-only" id="amr-movement-help">Tap to chat. Hold his head for a pat, his jacket or hands for a high-five, or his shoes for a surprise. Drag or use arrow keys to reposition.</span>
        <span class="amr-page-note" aria-hidden="true" hidden></span>
    </aside>
-   <script src="js/mascot/amr-scenes.js?v=sense-1" defer></script>
-   <script src="js/mascot/amr-actions.js?v=finish-1" defer></script>
+   <script src="js/mascot/amr-scenes.js?v=presence-1" defer></script>
+   <script src="js/mascot/amr-actions.js?v=presence-1" defer></script>
    <script src="js/mascot/amr-effects.js?v=ten-1" defer></script>
-   <script src="js/mascot/amr-character.js?v=finish-1" defer></script>
-   <script src="js/mascot/amr-proportions.js?v=v10-final-1" defer></script>
-   <script src="js/mascot/amr-skeleton.js?v=finish-1" defer></script>
+   <script src="js/mascot/amr-character.js?v=presence-1" defer></script>
+   <script src="js/mascot/amr-proportions.js?v=presence-1" defer></script>
+   <script src="js/mascot/amr-skeleton.js?v=presence-1" defer></script>
    <script src="js/mascot/amr-studio.js?v=next-1" defer></script>
-   <script src="js/mascot/amr-art.js?v=sense-1" defer></script>
-   <script src="js/mascot/amr-life.js?v=sense-1" defer></script>
+   <script src="js/mascot/amr-art.js?v=presence-1" defer></script>
+   <script src="js/mascot/amr-life.js?v=presence-1" defer></script>
    <script src="js/mascot/amr-dialogue.js?v=sense-1" defer></script>
-   <script src="js/mascot/mascot-loader.js?v=sense-1" defer></script>
-   <script src="js/mascot/amr-page.js?v=sense-1" defer></script>
-   <script src="js/mascot/amr-motion.js?v=next-1" defer></script>
+   <script src="js/mascot/mascot-loader.js?v=presence-1" defer></script>
+   <script src="js/mascot/amr-page.js?v=presence-1" defer></script>
+   <script src="js/mascot/amr-motion.js?v=presence-1" defer></script>
    <script src="js/mascot/amr-milestones.js?v=sense-1" defer></script>
-   <script src="js/mascot/amr-awareness.js?v=sense-1" defer></script>
-   <script src="js/mascot/amr-office.js?v=sense-1" defer></script>
-   <script src="js/mascot/amr-guide.js?v=sense-1" defer></script>
-   <script src="js/mascot/amr-bank-model.js?v=sense-1" defer></script>
+   <script src="js/mascot/amr-awareness.js?v=presence-1" defer></script>
+   <script src="js/mascot/amr-office.js?v=presence-1" defer></script>
+   <script src="js/mascot/amr-guide.js?v=presence-1" defer></script>
+   <script src="js/mascot/amr-bank-model.js?v=presence-1" defer></script>
    <script src="js/mascot/amr-bank.js?v=sense-1" defer></script>
    <script src="js/mascot/amr-handoff.js?v=finish-1" defer></script>
    <script src="js/mascot/amr-tool-checkpoints.js?v=v10-final-1" defer></script>
-   <script src="js/mascot/amr-sim-checkpoints.js?v=v10-final-1" defer></script>
+   <script src="js/mascot/amr-sim-checkpoints.js?v=presence-1" defer></script>
    <script src="js/mascot/amr-exercise.js?v=finish-1" defer></script>
    <script src="js/mascot/amr-seats.js?v=finish-1" defer></script>
    <script src="js/mascot/amr-bridge.js?v=sense-1" defer></script>

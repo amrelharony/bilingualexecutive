@@ -59,6 +59,53 @@ test('advice uses the receipt, preview and repetition take precedence over tone'
     }
     assert.equal(director.coaching('boardroom'),undefined);
 });
+test('coaching selects an appropriate final and still across all ordinary directions and tones',()=>{
+    const {library,director}=createDirector();
+    const endings=clip=>[clip.cells.at(-1).frame,clip.cells[clip.still].frame];
+    const concerned=['expression@1','expression@2'];
+    const matrix={
+        neutral: ['first','same','changed','improved','worse'],
+        positive:['positive','same','positive','improved','worse'],
+        caution: ['caution','caution','caution','caution','worse']
+    };
+    for(const mode of ['coach','challenge','explain','translate','progress']){
+        const guide=(result)=>director.coaching(mode,result,'roi');
+        for(const [tone,expected] of Object.entries(matrix)){
+            ['first','same','changed','improved','worse'].forEach((phase,i)=>{
+                const id=guide({tone,phase});
+                assert.equal(id,'guide-'+mode+'-'+expected[i]);
+                const clip=library.get(id);
+                if(tone==='caution'||phase==='worse'){
+                    assert.ok(endings(clip).every(x=>concerned.includes(x)),id);
+                    assert.ok(clip.cells.every(c=>!/^dialogue@[1-7]$|^controls@/.test(c.frame)),id);
+                    assert.ok(!clip.effect,id);
+                } else if(['improved','positive'].includes(expected[i])){
+                    assert.ok(clip.cells.every(c=>!/^expression@[23]$/.test(c.frame)),id);
+                }
+            });
+        }
+        const ends=['caution','improved','positive'].map(k=>endings(library.get('guide-'+mode+'-'+k))[0]);
+        assert.equal(new Set(ends).size,3,mode);
+        assert.equal(guide({tone:'caution',repeated:true}),'guide-'+mode+'-caution');
+        assert.equal(guide({tone:'caution',historical:true}),'guide-'+mode+'-caution');
+    }
+    const moods=director.groups.Expressions.map(id=>library.get(id));
+    for(const clip of moods.filter(c=>c.mood==='concerned')){
+        assert.ok(endings(clip).every(x=>concerned.includes(x)));
+        assert.ok(clip.cells.every(c=>!/^dialogue@[1-7]$/.test(c.frame)));
+    }
+    assert.ok(new Set(moods.map(c=>endings(c)[0])).size>=10);
+    const all=moods.concat(director.groups.Coaching.map(id=>library.get(id)));
+    assert.equal(new Set(all.map(c=>c.cells.map(x=>x.frame).join('/'))).size,99);
+});
+test('raising a hand holds the palm up and leaves the jump and landing for the finish',()=>{
+    const {library}=createDirector();
+    const hand=phase=>library.get('raise-hand-'+phase);
+    const hold=hand('hold');
+    assert.equal(hold.cells.at(-1).index,3);
+    assert.equal(hold.cells[hold.still].index,3);
+    assert.deepEqual(['reach','hold','finish'].flatMap(k=>[...hand(k).cells].map(c=>c.index)),[0,1,2,3,4,5,6,7]);
+});
 test('every tool has a valid plan for all eleven previewable stages',()=>{
     const {tools}=createDirector();
     const inputs=['start','work','edit','invalid','calculating'];

@@ -18,7 +18,10 @@
     const typing = () => document.activeElement?.matches('input,textarea,select,[contenteditable=true],[role=slider]');
     const paused = () => document.hidden || reduced.matches || mode === 'quiet' || !window.AmrStage?.eligible();
     let playing, lastIdle = 0, lastAction = Date.now(), idleTimer, recent = [], lastGesture = 0;
-    let previewTimer, struggleTimer, lastHint;
+    let previewTimer, struggleTimer, lastHint, greetingTimer, hiddenAt;
+    let unanswered=0;
+    const movementHelp=document.getElementById('amr-movement-help');
+    const fullHelp=movementHelp?.textContent;
     // Consult the visible receipt at playback, including for delayed rewards
     // scheduled before the reader changed the result or opened another task.
     function cautious(result=window.AmrToolActivity?.lastOutcome?.() || window.AmrPose?.current?.activity) {
@@ -90,17 +93,22 @@
         clearTimeout(idleTimer);
         const delay = mode === 'playful' ? 16500 : 42000;
         const now = Date.now();
-        if (document.hidden || reduced.matches || !['playful','balanced'].includes(mode)) return;
+        if (unanswered>=2 || document.hidden || reduced.matches || !['playful','balanced'].includes(mode)) return;
         const remaining = Math.max(lastAction + delay,lastIdle + delay*1.7) - now;
         if (remaining > 0) { idleTimer = setTimeout(idle,remaining); return; }
         const pose = window.AmrPose?.current?.pose || '';
         if (!paused() && !typing() && !pose.startsWith('tool-') && pose !== 'reading' && !document.querySelector('#app-options-panel:not([style*="display: none"]):focus-within')) {
             const options = surroundings(window.AmrPose?.scenes || []);
             const explore = !options.length || Math.random() < (mode === 'playful' ? .56 : .2);
-            const next = window.AmrAwareness?.next(options,explore,recent) ||
-                (explore ? choose(easterEggs) : options.find(p => !recent.includes(p)) || choose(options));
+            const next = window.AmrAwareness ? window.AmrAwareness.next(options,explore,recent) :
+                (explore ? choose(easterEggs) : options.find(p => !recent.includes(p)));
+            if (!next || recent.includes(next)) { idleTimer=setTimeout(idle,delay); return; }
             const caption=window.AmrAwareness?.review?.(next) || '';
-            if (next && offer(next,{caption,duration:caption?4400:next === 'sleepy' ? 3550 : 3050})) lastIdle = now;
+            if (next && offer(next,{caption,duration:caption?4400:next === 'sleepy' ? 3550 : 3050})) {
+                lastIdle = now;
+                // A stationary reader owes the mascot no response.
+                if (++unanswered>=2) return;
+            }
         }
         idleTimer = setTimeout(idle,delay);
     }
@@ -109,12 +117,16 @@
         if (selector) selector.value = mode;
         if (info) info.textContent = reduced.matches ? 'Your device’s reduced motion setting keeps Amr still.' : modes[mode];
         const tips = document.querySelector('[data-amr-hold-tips]');
+        if (movementHelp) movementHelp.textContent = reduced.matches || mode==='quiet'
+            ? 'Tap to chat. Drag or use arrow keys to reposition.' : fullHelp;
         if (tips) tips.hidden = reduced.matches || mode === 'quiet';
         if (surprise) surprise.hidden = reduced.matches || mode === 'quiet' || window.safeStorage?.get('amr-page-visible') === 'false';
     }
     function activate(next) {
         if (!Object.hasOwn(modes,next)) return;
         mode = next;
+        unanswered=0;
+        clearTimeout(greetingTimer);
         window.safeStorage?.set('amr-style',mode);
         preference();
         cancel();
@@ -140,6 +152,12 @@
     function attend(e) {
         lastAction = Date.now();
         if (e.type === 'pointermove') return;
+        clearTimeout(greetingTimer);
+        if (e.type!=='focusin') {
+            const restart=unanswered>=2;
+            unanswered=0;
+            if (restart) idle();
+        }
         if (e.type === 'input') clearTimeout(struggleTimer);
         clearTimeout(previewTimer);
         if (playing && (playing.priority < 3 || typing() || e.type === 'input' || e.type === 'pointerdown')) cancel();
@@ -213,9 +231,8 @@
         invalidBatch=true;
         queueMicrotask(()=>{invalidBatch=false;});
         const now=Date.now(),prior=attempts.get(field);
-        if (!prior || now-prior.time>25000) {attempts.set(field,{time:now});return;}
-        if (prior.shown || now-prior.time<300) return;
-        prior.shown=true;
+        if (prior!==undefined && now-prior<25000) return;
+        attempts.set(field,now);
         clearTimeout(struggleTimer);
         clearHelp();
         helpField=field;
@@ -265,12 +282,21 @@
         },630);
     });
     document.addEventListener('visibilitychange',()=>{
-        if (document.hidden) { clearTimeout(previewTimer); clearTimeout(struggleTimer); cancel(); }
-        else {
-            const elapsed = Date.now()-lastAction;
+        clearTimeout(greetingTimer);
+        if (document.hidden) {
+            hiddenAt=Date.now();clearTimeout(previewTimer); clearTimeout(struggleTimer); cancel();
+        } else {
+            const elapsed = Date.now()-hiddenAt;
+            hiddenAt=undefined;
             lastAction = Date.now();
-            if (elapsed >= 60000 && elapsed < 1800000 && !window.AmrPose?.current?.pose.startsWith('tool-'))
-                setTimeout(()=>offer('welcome-back',{priority:2,duration:1650}),350);
+            const current=window.AmrPose?.current;
+            if (elapsed >= 60000 && elapsed < 1800000 && current && !current.pose.startsWith('tool-')) {
+                unanswered=0;
+                greetingTimer=setTimeout(()=>{
+                    if (window.AmrPose?.current===current && !typing() && !paused())
+                        offer('welcome-back',{priority:2,duration:1650});
+                },350);
+            }
         }
         idle();
     });

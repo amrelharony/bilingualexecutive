@@ -89,9 +89,18 @@
         silobreaker: o => ending(o, 'archetype', o?.score, '% efficiency'),
         strangler: o => ending(o, 'archetype', o?.migratedCount, '/6 migrated'),
         swampescape: o => ending(o, 'ending'),
-        'national-rails': o => ending(o, 'title', o?.state?.customerAdoption, '% adoption'),
+        'national-rails': o => {
+            if (!o?.title) return null;
+            const {customerAdoption,defaultChannelClaim}=o.state || {};
+            const parts=[o.title.split(' — ')[0]];
+            if (Number.isFinite(customerAdoption)) parts.push(customerAdoption+'% adoption');
+            if (Number.isFinite(defaultChannelClaim)) parts.push('channel claim '+defaultChannelClaim+'/100');
+            return receipt(toneOf(o),parts.join(' · '));
+        },
         andoncord: o => ending(o, 'archetype'),
-        workingsoftware: o => ending(o, 'title', o?.truthGap, ' pt gap'),
+        workingsoftware: o => o?.title && Number.isFinite(o.demoCount)
+            ? receipt(toneOf(o),o.title.split(' — ')[0]+' · '+o.demoCount+' demo'+(o.demoCount===1?'':'s')+' · '+o.truthGap+' pt gap')
+            : ending(o, 'title', o?.truthGap, ' pt gap'),
         clapforred: o => ending(o, 'title'),
         redscreen: o => ending(o, 'archetype'),
         bingo: () => null,

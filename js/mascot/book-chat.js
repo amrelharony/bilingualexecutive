@@ -223,14 +223,33 @@
       condition: 'Assign a backup reviewer when the queue reaches 90 cases.'
     }
   };
+  // Check each commitment on its own. A reference to the year of the
+  // project is not a measurement, and refusing a limit is not a safeguard.
+  const clauses = text => text.toLowerCase().split(/[!?;\n]|\.(?!\d)|\b(?:but|instead|however|rather than)\b/);
+  function committed(line) {
+    return !/\b(?:no|not|never|without|reject(?:ed|ing)?|refuse(?:d)?|avoid|cannot|won['’]t|wouldn['’]t|don['’]t|doesn['’]t|can['’]t|shouldn['’]t|might|maybe|perhaps)\b/i.test(
+      line.replace(/\b(?:no more than|no later than|not more than|not less than|not only|do not exceed)\b/g,''));
+  }
+  function measuredCommitment(text, topic) {
+    return clauses(text).some(line => {
+      const claim = line.replace(/\b\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}\b/g,'')
+        .replace(/\b(?:19|20)\d{2}\b(?!\s*(?:hours?|days?|people|users?|transactions?|customers?|cases?|credits?|dollars?|pounds?|minutes?)\b)/g,'');
+      return committed(claim) && topic.test(claim) && /\d/.test(claim);
+    });
+  }
+  function scheduledOwner(text) {
+    return clauses(text).some(line =>
+      committed(line) &&
+      /\b(owner|owns?|lead|head|manager|officer|director|team|responsible|i will|i['’]ll)\b/.test(line) &&
+      /\b(today|tomorrow|daily|weekly|monthly|(?:mon|tues|wednes|thurs|fri|satur|sun)day|weeks?|days?|months?|jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|jun(e)?|jul(y)?|aug(ust)?|sep(tember)?|oct(ober)?|nov(ember)?|dec(ember)?|\d{1,4}[-/.]\d{1,2}|(?:in|by|before|on|next|this|\d{1,2}) may|may (?:\d{1,2}|\d{4}))\b/.test(line));
+  }
   function rehearse(roleId, subject) {
     if (!Object.hasOwn(roles, roleId)) throw new RangeError('Unknown boardroom role');
     const role = roles[roleId];
     const checks = [
-      {topic:'evidence', test: text => role.evidence.test(text) && /\d/.test(text), tip:role.missing, example:role.example},
-      {topic:'limit', test: text => role.safeguard.test(text) && /\d/.test(text), tip:role.pressure, example:role.condition},
-      {topic:'owner and date', test: text => /\b(owner|owns?|lead|head|manager|officer|director|team|responsible|i will|i['’]ll)\b/i.test(text) &&
-        /\b(today|tomorrow|daily|weekly|monthly|\w+day|weeks?|days?|months?|jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|jun(e)?|jul(y)?|aug(ust)?|sep(tember)?|oct(ober)?|nov(ember)?|dec(ember)?|\d{1,4}[-/.]\d{1,2})\b/i.test(text),
+      {topic:'evidence', test: text => measuredCommitment(text,role.evidence), tip:role.missing, example:role.example},
+      {topic:'limit', test: text => measuredCommitment(text,role.safeguard), tip:role.pressure, example:role.condition},
+      {topic:'owner and date', test: scheduledOwner,
         tip:'Who will bring us the evidence, and when should we review it?', example:'The operations lead will bring the results back next Friday.'}
     ];
     let round = 0;
@@ -242,6 +261,7 @@
       get round() { return round + 1; },
       get notes() { return notes; },
       get example() { return checks[round]?.example; },
+      get prompt() { return [role.opening,role.pressure,checks[2].tip][round]; },
       get done() { return round >= checks.length; },
       respond(value) {
         if (this.done || !value.trim()) return '';
@@ -288,18 +308,47 @@
   var _historyStorageKey = 'bilingual_book_chat_history';
   var _retryAt = 0;
   var _historyVersion = 0;
+  var historyExpires = 0, expiryTimer;
+  var historyLifetime = 7 * 24 * 60 * 60 * 1000;
+
+  function armExpiry(timestamp) {
+    window.clearTimeout?.(expiryTimer);
+    historyExpires = timestamp + historyLifetime;
+    const remaining = historyExpires - Date.now();
+    if (remaining > 0) expiryTimer = window.setTimeout?.(activeHistory, remaining);
+  }
+  function activeHistory() {
+    if (historyExpires && Date.now() >= historyExpires) {
+      _chatHistory = [];
+      historyExpires = 0;
+      // A different tab may have saved a new conversation in the meantime.
+      // Never adopt it as part of a previously authorised turn.
+      try {
+        const raw = localStorage.getItem(_historyStorageKey);
+        if (raw && Date.now() - JSON.parse(raw)?.timestamp >= historyLifetime)
+          localStorage.removeItem(_historyStorageKey);
+      } catch (_) {}
+      window.dispatchEvent?.(new Event('amr-chat-expired'));
+    }
+    return _chatHistory;
+  }
+  window.addEventListener?.('pageshow', activeHistory);
+  window.addEventListener?.('focus', activeHistory);
+  window.document?.addEventListener('visibilitychange', activeHistory);
 
   function _loadHistory() {
     try {
       var stored = localStorage.getItem(_historyStorageKey);
       _chatHistory = [];
+      historyExpires = 0;
       if (stored) {
         var parsed = JSON.parse(stored);
         if (parsed && Array.isArray(parsed.messages)) {
-          if (parsed.timestamp && Date.now() - parsed.timestamp > 7 * 24 * 60 * 60 * 1000) {
+          if (!Number.isSafeInteger(parsed.timestamp) || parsed.timestamp>Date.now() || Date.now()-parsed.timestamp>=historyLifetime) {
             localStorage.removeItem(_historyStorageKey);
             return;
           }
+          armExpiry(parsed.timestamp);
           _chatHistory = parsed.messages.filter(function (m) {
             return m && (m.role==='user'||m.role==='assistant') && typeof m.content==='string';
           }).slice(-MAX_HISTORY * 2);
@@ -309,13 +358,16 @@
   }
 
   function _saveHistory() {
+    const timestamp=Date.now();
+    armExpiry(timestamp);
     try {
-      localStorage.setItem(_historyStorageKey, JSON.stringify({ messages: _chatHistory.slice(-MAX_HISTORY * 2), timestamp: Date.now() }));
+      localStorage.setItem(_historyStorageKey, JSON.stringify({ messages: _chatHistory.slice(-MAX_HISTORY * 2), timestamp }));
     } catch (_) {}
   }
 
   function _clearHistory() {
     _historyVersion++;
+    historyExpires = 0;
     _chatHistory = [];
     try { localStorage.removeItem(_historyStorageKey); } catch (_) {}
     window.dispatchEvent?.(new Event('amr-chat-cleared'));
@@ -328,6 +380,7 @@
     }
     if ((event.key === null || event.key === _historyStorageKey) && event.newValue === null) {
       _historyVersion++;
+      historyExpires = 0;
       _chatHistory = [];
       window.dispatchEvent(new Event('amr-chat-cleared'));
     }
@@ -405,7 +458,7 @@
     if (signal?.aborted) return;
     var version = _historyVersion;
     var kbResult = matchQuery(question);
-    var turns = taskHistory || _chatHistory;
+    var turns = taskHistory || activeHistory();
     var body = {
       message: question.slice(0, 500),
       history: turns.slice(-MAX_HISTORY),
@@ -512,7 +565,7 @@
     get llmLoading() { return false; },
     get serverAvailable() { return _serverAvailable; },
     get rateLimits() { return _rateLimits; },
-    get chatHistory() { return _chatHistory; },
+    get chatHistory() { return activeHistory(); },
     clearHistory: _clearHistory,
     get canTryOnline() { return _serverAvailable || Date.now() >= _retryAt; },
     reconnect: function () { _retryAt=0; },

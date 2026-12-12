@@ -174,3 +174,5 @@ body:has(#amr-office[open]) { overflow:hidden; }
 .office-brief summary { cursor:pointer; font-weight:700; padding-block:.7rem; min-height:44px; }
 .office-brief p { margin:.25rem 0 .5rem; line-height:1.5; }
 .office-brief .office-action { width:100%; margin-top:.45rem; }
+
+#amr-office .office-gesture { display:block; width:100%; min-height:44px; padding:8px 12px; margin:12px 0; border:1px solid #9bbda9; border-radius:10px; background:#fff; color:#173f37; font-size:16px; }

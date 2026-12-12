@@ -64,7 +64,8 @@ body:has(#amr-bank[open]) {overflow:hidden}
 #amr-bank .mb-cta {padding:.52rem .8rem}
 #amr-bank .mb-cta button {flex-shrink:0;max-width:66%}
 #amr-bank .mb-small {font-weight:640;color:var(--ink);font-size:.82rem;line-height:1.35}
-#amr-bank .mb-nav {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:.2rem .5rem .35rem;gap:.15rem;border-top:1px solid var(--line)}
+#amr-bank .mb-nav {display:grid;grid-template-columns:repeat(5,minmax(max-content,1fr));padding:.2rem .5rem .35rem;gap:.15rem;border-top:1px solid var(--line);min-width:0;overflow-x:auto;overscroll-behavior-inline:contain}
+#amr-bank .mb-tab span {white-space:nowrap;overflow-wrap:normal}
 #amr-bank .mb-tab {padding:.4rem .12rem;color:var(--muted);font-size:.75rem;line-height:1.2;flex-direction:column;gap:.25rem}
 #amr-bank .mb-tab i {font-size:1rem}
 #amr-bank .mb-tab[aria-current] {background:var(--tint);color:#035445}
@@ -219,6 +220,8 @@ body:has(#amr-bank[open]) {overflow:hidden}
 }
 @media (max-width:365px) {
     #amr-bank .mb-header h2 {font-size:1.14rem}
+    #amr-bank .mb-top[data-key=phone] {font-size:.84rem;padding-inline:.35rem}
+    #amr-bank .mb-top[data-key=phone] i {display:none}
     #amr-bank .mb-header p {font-size:.75rem}
     #amr-bank .mb-header,#amr-bank .mb-scroll,#amr-bank .mb-cta {padding-inline:.58rem}
     #amr-bank :is(.mb-section,.mb-goal) {padding:.75rem}
@@ -251,11 +254,11 @@ body:has(#amr-bank[open]) {overflow:hidden}
     #amr-bank .mb-header h2 {font-size:1.12rem}
     #amr-bank .mb-header p {margin:0}
     #amr-bank .mb-cta,#amr-bank .mb-nav {padding-block:.18rem}
-    #amr-bank .mb-tab {flex-direction:row;gap:.35rem;font-size:.78rem}
     #amr-bank .mb-hero {min-height:8.5rem}
     #amr-bank .mb-scroll {padding-block:.54rem}
 }
 @media (max-height:499px) and (min-width:580px) {
+    #amr-bank .mb-tab {flex-direction:row;gap:.35rem;font-size:.78rem}
     #amr-bank .mb-header,#amr-bank .mb-scroll,#amr-bank .mb-cta {
         padding-inline:max(.85rem,env(safe-area-inset-left)) max(.85rem,env(safe-area-inset-right));
     }
@@ -265,4 +268,8 @@ body:has(#amr-bank[open]) {overflow:hidden}
     #amr-bank .mb-cta button {max-width:none}
     #amr-bank .mb-small {display:none}
     #amr-bank[data-view=deck] .mb-bottom > div:first-child {width:100%}
+}
+@media (max-height:499px) and (min-width:580px) and (max-width:720px) {
+    #amr-bank .mb-tab i {display:none}
+    #amr-bank .mb-tab {padding-inline:.33rem}
 }

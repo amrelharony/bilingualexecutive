@@ -74,6 +74,42 @@ test('a review follows only a newer run of the same task or an explicit review d
     assert.equal(guide.review(item,inputs,'2027-01-02').latest.savedAt,15);
     assert.equal(guide.review({...item,closed:16},inputs,'2027-01-04').due,false);
 });
+test('paired English and Arabic teaching answers cover the same five checks',()=>{
+    const en='I would remove one form field because 20% of customers abandon this step. If complaints increase, our team will stop tomorrow.';
+    const ar='سأحذف حقلاً واحداً من النموذج لأن ٢٠٪ من العملاء يتركون هذه الخطوة. إذا زادت الشكاوى، فسيوقف فريقنا التغيير غداً.';
+    const a=guide.mark(1,en,2),b=guide.mark(1,ar,2);
+    assert.equal(a.missing,-1);
+    assert.deepEqual(b.matches,a.matches);
+    assert.equal(b.unsupported,false);
+    assert.equal(guide.mark(1,'لن أحذف حقلاً من النموذج حتى لو انسحب ٢٠٪ من العملاء.',0).matches[2],false);
+    assert.ok(guide.mark(1,'سأزيد عدد الخطوات رغم انسحاب ٢٠٪ من العملاء.',0).concern);
+    assert.equal(guide.mark(1,'لن أزيد الخطوات. سأحذف حقلًا لمنع انسحاب ٢٠٪ من العملاء.',0).missing,-1);
+    const cases=[ar,'سأتتبع مصدر البيانات في ١٠ سجلات','سأراجع تأخير الفريق خلال ٣ أيام','سأقيس الانتظار في ٤ تذاكر',
+        'سأقارن تكلفة المراجعة في ٥ طلبات','سأعين مسؤولاً للمنتج خلال ٣ أيام','سأقيس عائد الاستثمار في ١٠ معاملات',
+        'سأعرض على المجلس تكلفة ٤ أخطاء','سأراجع قرار القرض في ١٠ طلبات','سأختبر المساعد في ٢٠ حالة'];
+    cases.forEach((text,i)=>{
+        const grade=guide.mark(i+1,text,0);
+        assert.equal(grade.unsupported,false,text);
+        assert.equal(grade.missing,-1,text);
+    });
+});
+test('changing whitespace cannot award another level or impose another miss',()=>{
+    const trial=new Map(),id='mysteryshop';
+    const next=(previous,text,attempts=trial)=>guide.practiceTrial(attempts,previous,text,guide.mark(1,text,0),id);
+    const good='I will remove one field because 20% of customers leave. If complaints rise, our team will stop tomorrow.';
+    const first=next(undefined,good);
+    assert.equal(first.updated.level,1);
+    for(const duplicate of [good+'  ', good.toUpperCase(),good.replaceAll(' ','   '),good.slice(0,-1)]){
+        assert.equal(next(first.updated,duplicate).updated,first.updated);
+    }
+    const miss=next(first.updated,'There is nothing else I can add.');
+    assert.equal(miss.updated.misses,1);
+    assert.equal(next(miss.updated,'There is nothing else I can add. ').updated,miss.updated);
+    assert.equal(next(miss.updated,good).updated,miss.updated);
+    assert.equal(next(miss.updated,'هذه صياغة لا تتعلق بالموضوع ولا أفهمها').updated,miss.updated);
+    assert.equal(next(first.updated,good,new Map()).updated.attempts,2);
+    assert.doesNotMatch(JSON.stringify(first.updated),/field|complaints|20%/);
+});
 test('practice levels use clear criteria, ease after two misses and store no answer',()=>{
     const response='I would remove one step if customer drop off exceeds 10% and review the result next week.';
     const result=guide.mark(1,response,2);

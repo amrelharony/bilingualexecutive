@@ -221,8 +221,8 @@
                     const [q,lawyer]=d.escalations[j++];
                     s.escalations.push([q,lawyer]);
                     // No toasts during a preview.
-                    if(lawyer){guard(!s.state.lawyerOnCall);s.state.lawyerOnCall=true;s.state.vendorTrust-=15;}
-                    else{s.state.executiveCalls++;s.state.vendorTrust=Math.max(0,s.state.vendorTrust-5);s.state.qualityScore+=3;}
+                    if(lawyer){guard(!s.state.lawyerOnCall);s.state.lawyerOnCall=true;s.state.vendorTrust=Math.max(0,s.state.vendorTrust-15);}
+                    else{s.state.executiveCalls++;s.state.vendorTrust=Math.max(0,s.state.vendorTrust-5);s.state.qualityScore=Math.min(100,s.state.qualityScore+3);}
                 }
                 if(i===d.choices.length)break;
                 s.applyApproach(at(s.reviewApproaches,d.choices[i]).id);

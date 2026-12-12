@@ -71,11 +71,12 @@
         const seen=window.AmrOffice?.collectionSize||0;
         return Math.min(5,Math.max(Math.floor(seen/6), (bank?.level||1)-1,Math.floor((visits-1)/2)));
     }
-    function surprise(recent=[]) {
+    function surprise(recent=[],requested=true) {
         const rewards=['inside-laptop','remote-present','filing-day','make-chair','run-right','run-left',
             'edge-seat','corner-peek','lost-papers','straighten'];
         const repertoire=life.mode==='playful' ? extras.concat(rewards.slice(0,2*familiarity())) : extras;
-        return choose(repertoire,recent);
+        const pool=requested ? repertoire : repertoire.filter(id=>!['trophy-selfie','selfie','signed-copy','spreadsheet-nap','late','paper-storm','shred-process','lost-papers','incoming-call','repair-chart'].includes(id));
+        return choose(pool,recent);
     }
     // Entries unlock from left to right. Replaying a scene alternates the
     // unlocked lines. A new tier gets the first word when it becomes available.
@@ -133,7 +134,7 @@
         return {date,results,decisions,reviews,due,achievements,cautions,positive};
     }
     function review(pose) {
-        if(pose==='meeting-watch')return 'Before the meeting, what decision do you need?';
+        if(pose==='meeting-watch')return 'Planning a meeting? What decision would help?';
         if(pose==='loosen-collar')return 'Time to unwind. What went well today?';
         if(pose==='arrive-work'){
             const tasks=window.AmrCoach?.calendar?.() || [];
@@ -154,7 +155,7 @@
             (cautions?' · '+cautions+' to review':'. Tap me to revisit one.');
     }
     function next(options,explore,recent) {
-        if (explore) return mood!=='relaxed' && Math.random()<.55 ? phrase() : surprise(recent);
+        if (explore) return mood!=='relaxed' && Math.random()<.55 ? phrase() : surprise(recent,false);
         const now=time();
         if (now!==period || day!==today()) {
             period=now;day=today();
@@ -163,7 +164,7 @@
         const special=options.filter(id=>!recent.includes(id) && /^(encore-holiday|iftar-|offer-dates|gift-envelope|summer-jacket|cool-lemonade|make-umbrella|dry-umbrella|catch-|warm-hands)/.test(id));
         if (special.length) return special[0];
         const list=routines[now] || [];
-        while(list[routine] && ((list[routine].startsWith('review-') && !review(list[routine])) ||
+        while(list[routine] && (recent.includes(list[routine]) || (list[routine].startsWith('review-') && !review(list[routine])) ||
             window.AmrScenes?.allowed?.(list[routine])===false)) routine++;
         if (routine<list.length && !options.includes('iftar-clock')) return list[routine];
         return options.find(p=>!recent.includes(p)) || choose(options,recent);
@@ -177,7 +178,7 @@
         if (extras.includes(pose)) feel('playful');
         window.AmrOffice?.discover(pose);
     }
-    window.AmrAwareness=Object.freeze({get mood(){return mood;},next,phrase,played,surprise,feel,review,dailyBrief,chartSummary,chartReadings,watchChart,releaseChart,popupDirection,progressValue,familiarity,aside,visit});
+    window.AmrAwareness=Object.freeze({get mood(){return mood;},next,phrase,played,surprise,feel,review,dailyBrief,chartSummary,chartReadings,watchChart,releaseChart,popupDirection,selectionLook,progressValue,familiarity,aside,visit});
     const reactions={invalid:'encouraging',start:'curious',work:'focused',edit:'focused',calculating:'focused',
         improved:'impressed',same:'reflective',changed:'reflective',worse:'concerned'};
     const visited=new Set();
@@ -219,7 +220,7 @@
         }
         if (pose==='tool-input' || pose==='tool-result') {
             const result=pose==='tool-result';
-            const emotion=result && needsReview(activity)?'concerned':
+            const emotion=result && needsReview(activity)?'concerned':activity?.comparison?.tradeoff?'reflective':
                 reactions[activity?.phase] || (activity?.tone==='caution'?'concerned':activity?.tone==='positive'?'proud':'confident');
             feel(emotion,result?4:2,result?35000:7200);
             clearTimeout(pending);
@@ -291,6 +292,10 @@
         const vert=Math.abs(dy)<23?'':dy<0?'up':'down';
         return 'notice-'+([vert,horiz].filter(Boolean).join('-')||'center');
     }
+    function selectionLook(direction,type) {
+        const verb=({pointerdown:'follow',keydown:'scan',change:'check'})[type] || 'notice';
+        return direction.replace(/^notice-/,verb+'-');
+    }
     let fieldTimer, chartTimer, lastPoint=0;
     function field(event) {
         const el=event.target;
@@ -309,7 +314,7 @@
             if (!el.isConnected || !el.getClientRects().length || !allowed()) return;
             if (event.type==='invalid') feel('encouraging',3);
             const pose=direction(el,lever);
-            const cue=option && event.type!=='invalid'?popupDirection(el):pose;
+            const cue=option && event.type!=='invalid'?selectionLook(popupDirection(el),event.type):pose;
             stage.indicate(cue,lever?960:1450);
             if (lever) window.AmrOffice?.discover('pull-lever');
         },lever?20:85);

@@ -103,13 +103,83 @@
     const closeCrop = new Set(['bilingual90day:4','datagov:1','gemba:5','ias38:1','ias38:2',
         'ias38:3','ias38:4','ias38:5','resistneg:4','reskill:1','reskill:2','threephaseroadmap:4',
         'velvalue:3','zombieproj:3']);
+    // Measured on the registered cells, with the rest, reaching, working,
+    // presenting, approving and inspecting drawings side by side. The three
+    // numbers are available lift above the hair, jacket take-up, and the
+    // hip centre under the jacket (several hips are hidden behind a prop).
+    // Never stretch faces or shoes. Walking and kneeling keep their bends.
+    const standing={
+        psysafety:{3:[15,3,184],4:[6,0,171]},
+        shadow:{3:[11,4,178],4:[3,3,170]},
+        maturity:{3:[5,8,176]},
+        boardtriage:{0:[0,0,168],1:[0,0,168],2:[0,0,169],3:[3,8,178],4:[2,7,177]},
+        geology:{3:[16,3,181],4:[6,0,169]},
+        safetyplan:{3:[22,2,189,204],4:[13,0,178,194]},
+        bioniceconomics:{3:[10,5,180],4:[1,3,172]},
+        vsm:{1:[9,2,173],2:[7,5,176],3:[5,11,180],4:[3,11,179]},
+        twoinbox:{1:[7,2,174],2:[7,5,175],3:[4,12,181],4:[2,11,178],5:[5,2,172]},
+        vendor:{1:[4,3,171],3:[4,13,182],4:[3,8,175]},
+        scaleroadmap:{3:[14,3,181]},
+        adr:{3:[14,4,182]},
+        jargonbuilder:{3:[16,2,182],4:[10,0,170]},
+        fintechattack:{3:[20,0,181]},
+        escaperoom:{3:[32,0,195,199],4:[14,0,175,188],5:[28,0,205,202]},
+        bubblesim:{3:[2,10,178],4:[4,3,172]},
+        gemba:{3:[2,12,183]},
+        resistneg:{3:[16,5,185]},
+        bilingual90day:{3:[15,7,188,207],5:[13,3,184,209]},
+        selfdrive:{3:[10,2,177]},
+        conway:{3:[29,0,186,165],4:[24,0,184,168],5:[16,0,202,169]}
+    };
+    const calibration=(file,index)=>file.startsWith('tool-actions/') && standing[file.slice(13)]?.[index];
+    // Tall props can put a row of markers below the belt. In that case
+    // transfer the length change below the printed part of the diagram.
+    const hingeY=([,,hip,edge])=>edge ?? Math.min(hip-9,174);
+    function liftY(y,row) {
+        const [lift,take]=row;
+        if (y<=92) return y-lift;
+        const hinge=hingeY(row);
+        if (y<=hinge) return y-lift-take*(y-92)/(hinge-92);
+        if (y<229) return y-(lift+take)*(229-y)/(229-hinge);
+        return y;
+    }
+    function positionJoints(file,index,points,detail) {
+        const row=calibration(file,index);
+        if (!row) return;
+        const move=point=>{point[1]=Math.round(liftY(point[1],row));};
+        // The detector sometimes mistook the lower corners of the case or
+        // the padlock for a knee. Use the leg under the actual jacket.
+        if (file==='tool-actions/boardtriage') points[11]=[points[7][0],227];
+        if (file==='tool-actions/escaperoom' && index===5) {
+            points[7][0]=67;points[8][0]=38;
+        }
+        for(let k=0;k<2;k++){
+            const hip=points[7+k],ankle=points[11+k];
+            hip[1]=row[2];
+            points[9+k]=[(hip[0]+ankle[0])/2,(hip[1]+ankle[1])/2];
+        }
+        points.forEach(move);
+        for (const eye of detail.eyes) {move(eye.iris);move(eye.brow);}
+        for (const digit of detail.digits) {move(digit.tip);move(digit.root);}
+    }
     function layout(file,index) {
         if(file.startsWith('tool-actions/')) {
             const tool=file.slice(13);
             const belt=belts[tool]?.[index];
-            if (!belt) return;
-            const lift=closeCrop.has(tool+':'+index)?2:Math.min(12,belt-master.waist);
-            return {x:[[0,0],[192,192]],y:[[0,-lift],[92,92-lift],[belt,master.waist],[229,229],[256,256]]};
+            const row=calibration(file,index);
+            if (!belt && !row) return;
+            const lift=!belt?0:closeCrop.has(tool+':'+index)?2:Math.min(12,belt-master.waist);
+            const y=[[0,-lift],[92,92-lift],[229,229],[256,256]];
+            if (belt) y.splice(2,0,[belt,master.waist]);
+            if (row) {
+                // Compose with the older belt correction once, without
+                // rasterising the image twice on small screens.
+                const hinge=hingeY(row);
+                const source=belt?belt+(hinge-master.waist)*(229-belt)/(229-master.waist):hinge;
+                y.splice(y.length-2,0,[source,hinge]);
+                for(const pair of y) pair[1]=liftY(pair[1],row);
+            }
+            return {x:[[0,0],[192,192]],y};
         }
         if(file==='repairs-b' && (index===5 || index===6)) {
             // The visor sits further forward than the hair beneath it.
@@ -236,5 +306,5 @@
         } else if (pair.look) {pair.look.remove();pair.look=null;}
         return pair;
     }
-    window.AmrProportions=Object.freeze({master,layout,replacement,draw,clear});
+    window.AmrProportions=Object.freeze({master,layout,replacement,positionJoints,draw,clear});
 })();

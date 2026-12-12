@@ -91,10 +91,12 @@ document.addEventListener('alpine:init', () => {
                 ? { type: 'surfaced',  text: `🚨 SURFACED: ${evt.hidden}` }
                 : { type: 'hidden',    text: `(Hidden: ${evt.hidden})` };
 
-            // If surfaced via demo, the player can adjust course; quality recovers slightly.
+            // A demonstrated issue can be corrected in this quarter. The
+            // base three completion points plus five for a correction make
+            // the 70% goal attainable with seven or eight successful demos.
             if (surfaced && approachId === 'demo') {
-                this.state.qualityScore += 4;
-                this.state.actualPct += 2;
+                this.state.qualityScore = Math.min(100,this.state.qualityScore + 4);
+                this.state.actualPct = Math.min(100,this.state.actualPct + 5);
             }
 
             this.history.push({
@@ -117,7 +119,7 @@ document.addEventListener('alpine:init', () => {
             this.escalations.push([this.quarter, 0]);
             this.state.executiveCalls += 1;
             this.state.vendorTrust = Math.max(0, this.state.vendorTrust - 5);
-            this.state.qualityScore += 3; // brief recovery
+            this.state.qualityScore = Math.min(100,this.state.qualityScore + 3);
             if (typeof _toast === 'function') _toast('You called the vendor CEO. Brief surge in attention.', 'info');
         },
 
@@ -125,7 +127,7 @@ document.addEventListener('alpine:init', () => {
             if (this.state.lawyerOnCall) return;
             this.escalations.push([this.quarter, 1]);
             this.state.lawyerOnCall = true;
-            this.state.vendorTrust -= 15;
+            this.state.vendorTrust = Math.max(0,this.state.vendorTrust - 15);
             if (typeof _toast === 'function') _toast('Outside counsel engaged. Litigation posture activated.', 'warn');
         },
 
@@ -135,25 +137,29 @@ document.addEventListener('alpine:init', () => {
             const truthGap = this.state.visiblePct - this.state.actualPct;
             const surfacedCount = this.history.filter(h => h.surfaced).length;
             const demoCount = this.history.filter(h => h.approachId === 'demo').length;
+            const reviews = demoCount+' live demo'+(demoCount===1?'':'s')+' in '+this.history.length+' quarters';
+            const findings = 'You uncovered '+surfacedCount+' of '+this.events.length+' hidden issues across all reviews.';
 
             let verdictKey, title, desc, lesson, color, bg;
             if (this.state.actualPct >= 70 && this.state.qualityScore >= 65) {
                 verdictKey = 'WORKING_PRODUCT';
                 title = `Working Product — ${this.state.actualPct}% real completion at $${this.state.spent}M.`;
-                desc = `You demanded ${demoCount} live demos in 8 quarters and surfaced ${surfacedCount} hidden issues early enough to course-correct. The contract delivered.`;
-                lesson = 'You replaced the "illusion of certainty" (status reports) with the "reality of visible progress" (working software). This is the Agile reframe the book argues for.';
+                desc = findings+' Working software reached the 70% goal with quality at '+this.state.qualityScore+'/100.';
+                lesson = reviews+' gave you time to correct problems. Keep testing the remaining features against customer needs before release.';
                 color = 'text-green-400'; bg = 'bg-green-500/15 border-green-500/40';
             } else if (truthGap >= 40) {
                 verdictKey = 'WATERMELON';
                 title = `Watermelon — reports said ${this.state.visiblePct}% green, reality is ${this.state.actualPct}%.`;
-                desc = `Truth gap ${truthGap} points. Of 8 quarters, you took only ${demoCount} live demos. You surfaced ${surfacedCount}/8 hidden issues — too late.`;
-                lesson = 'This is verbatim the Hertz/Accenture pattern: you governed the project to death (contracts, milestones, specs) but never demanded working software. You spent $' + this.state.spent + 'M for code that doesn\'t work on tablets.';
+                desc = 'Reported progress exceeded working software by '+truthGap+' percentage points. '+findings;
+                lesson = reviews+'. '+(demoCount ?
+                    'Replace a report-only review with a live test of a customer journey. Ask the team to demonstrate the fix at the next review.' :
+                    'Ask the team to demonstrate one complete customer journey before accepting the next progress report.');
                 color = 'text-red-400'; bg = 'bg-red-500/15 border-red-500/40';
             } else {
                 verdictKey = 'PARTIAL';
                 title = `Partial — ${this.state.actualPct}% real, but expensive.`;
-                desc = `Quality ${this.state.qualityScore}/100. ${demoCount} demos surfaced ${surfacedCount} issues but not in time to fully recover.`;
-                lesson = 'You got mixed signal because you mixed approaches. The lesson: working software demos every sprint, status reports for compliance only.';
+                desc = 'Quality reached '+this.state.qualityScore+'/100. '+findings;
+                lesson = reviews+'. Test the next unfinished feature in a live review. Aim for 70% working software and at least 65/100 quality.';
                 color = 'text-amber-400'; bg = 'bg-amber-500/15 border-amber-500/40';
             }
 

@@ -49,7 +49,7 @@
         sequence('highlight','reading','4567',[180,240,385,530],'shine');
         sequence('retrieve-bookmark','reading','01213',[225,475,340,240,520],'ribbon');
         sequence('mark-quiz','desk','4747',[140,200,130,290]);
-        sequence('quiz-review','reading','1567',[260,280,420,500]);
+        sequence('quiz-review','reading','1565',[260,280,420,500]);
         sequence('quiz-passed','coach','4567',[190,210,270,540],'check');
         sequence('chapter-done','reading','3210',[320,215,220,780],'check');
         reprise('first-chapter','bookmark','0123',[275,285,375,705],'award');
@@ -107,12 +107,11 @@
         if (phase === 'calculating') {
             if (['roi','capex','ticker','cloudbillshock','flow','batchgauge','marginrisk','dumbpipecost'].includes(tool))
                 [0,1,2].forEach((c,i)=>put(i,'desk',c));
-        } else if (phase === 'edit' && beats.length >= 4) {
-            put(0,'desk',5); put(1,'desk',6);
+        } else if (phase === 'edit' || phase === 'invalid') {
+            // The field cue overlays the same tool on a cold or warm connection.
+            return clips;
         } else if (phase === 'same') {
             put(0,'coach',4); put(1,'coach',5);
-        } else if (phase === 'invalid') {
-            put(0,'coach',0); put(1,'coach',1); put(2,'coach',2);
         } else if (['start','work'].includes(phase)) {
             if (tool === 'mysteryshop') {
                 beats.forEach((beat,i) => {

@@ -326,6 +326,16 @@
     };
     function nextStep(id, panel, s, data, ending) {
         if (Object.hasOwn(privateAdvice,id)) return privateAdvice[id];
+        if (id==='roi' && data) {
+            if (data.roiPercent==null) return 'Check for missing setup or staffing costs before estimating the return.';
+            const net=data.netProfit1Year ?? data.roiPercent;
+            return net<0 ? 'Compare the first-year shortfall with realistic cost cuts or additional benefits.' :
+                net===0 ? 'At break-even, test what happens if costs rise or benefits arrive late.' :
+                'Check whether the projected benefits can last the full year.';
+        }
+        if (id==='twoinbox' && data) return data.pairStrength<70 ?
+            'Compare the leads’ specialties and risk appetites. Agree who can make a difficult decision before swapping KPIs.' :
+            'Test whether each lead can explain the other role’s KPI. Strong specialization alone cannot show readiness to switch.';
         if (id === 'feed') return s.currentLesson?.quiz?.why || 'Review the lesson and its banking example.';
         const study = studyStep(id,s,data);
         if (study) return study;
@@ -352,7 +362,12 @@
         const ending = simulations.has(id) && isEnding(panel);
         const data = resultData(id,s,panel,origin,ending);
         const measure = currentMetric(id,s,data,ending,outcome,origin);
-        const measures = simulations.has(id) ? window.BookSimDecision?.measuresFor?.(panel,id) || [] : [];
+        let measures = simulations.has(id) ? window.BookSimDecision?.measuresFor?.(panel,id) || [] : [];
+        if (id==='twoinbox') measures=[metric(data?.pairStrength,'Pair strength','/100')].filter(Boolean);
+        if (id==='national-rails' && ending) {
+            const claim=metric(data?.state?.defaultChannelClaim,'Default-channel claim','/100');
+            measures=[claim,...measures.filter(m=>!['Default-channel claim','Customer adoption'].includes(m.label))].filter(Boolean);
+        }
         const advice = nextStep(id,panel,s,data,ending);
         return {
             tool:id, taskKey:task(id,s,panel,origin,ending),
@@ -363,15 +378,46 @@
         };
     }
     function amount(m) {
-        const number = numbers.format(m.value);
+        const number = m.value && Math.abs(m.value)<.001 ?
+            m.value.toLocaleString('en-US',{maximumSignificantDigits:3}) : numbers.format(m.value);
         if (m.unit === '$' || m.unit === '$M') return '$'+number+(m.unit === '$M' ? 'M' : '');
         const duration = m.unit.trim();
         if (['months','days','weeks','points'].includes(duration)) return number+' '+(Math.abs(m.value) === 1 ? duration.slice(0,-1) : duration);
         return number+m.unit;
     }
+    function pairedChanges(previous,current) {
+        const rails=current.tool==='national-rails';
+        if ((!rails && current.tool!=='twoinbox') || current.kind==='decision' || previous.kind==='decision') return null;
+        const secondary=rails?'Default-channel claim':'Pair strength';
+        const second=s=>s.measures?.find(m=>m.label===secondary && m.unit==='/100');
+        const pairs=[[previous.metric,current.metric],[second(previous),second(current)]];
+        // Older receipts did not retain the second measure. Never infer it
+        // from the badge or the other reading.
+        if (!pairs.every(([a,b])=>a && b && a.label===b.label && a.unit===b.unit &&
+            Number.isFinite(a.value) && Number.isFinite(b.value))) return null;
+        const [first,next]=pairs.map(([a,b])=>Math.sign(b.value-a.value));
+        return {pairs,first,next,tradeoff:first*next<0};
+    }
     function compare(previous, current) {
         if (!previous || !current || previous.tool !== current.tool || previous.taskKey !== current.taskKey) return null;
         if (previous.fingerprint === current.fingerprint) return {changed:false,cue:'Same result', summary:'This result matches your previous run.'};
+        const movement=pairedChanges(previous,current);
+        if (movement && (movement.first || movement.next)) {
+            const {pairs,tradeoff}=movement;
+            const labels=current.tool==='twoinbox'?['Swap','Pair']:['Adoption','Claim'];
+            const cue=(tradeoff?'Trade-off · ':'')+pairs.map(([a,b],i)=>{
+                const suffix=b.unit==='%'?'%':'';
+                return labels[i]+' '+a.value+suffix+'→'+b.value+suffix;
+            }).join(' · ');
+            const lines=pairs.map(([a,b],i)=>{
+                const label=i ? (current.tool==='twoinbox'?'pair strength':'default-channel claim') : b.label;
+                if (b.value===a.value) return label+' stayed at '+amount(b);
+                return label+(b.value>a.value?' rose from ':' fell from ')+amount(a)+' to '+amount(b);
+            });
+            let summary=(tradeoff?'Trade-off · ':'')+lines.join(tradeoff?' while ':' and ')+'.';
+            if (previous.tone!==current.tone) summary+=' The verdict changed from '+previous.caption.split(' · ')[0]+' to '+current.caption.split(' · ')[0]+'.';
+            return {changed:true,cue,summary,tradeoff};
+        }
         const headline = previous.metric, latestHeadline = current.metric;
         const oldMeasures = [headline,...(previous.measures || [])].filter(Boolean);
         const changes = [];
@@ -413,5 +459,5 @@
         const stage = simulation && !ending ? window.BookSimDecision?.currentStageFor?.(panel, id) : undefined;
         return task(id, window.Alpine.$data(panel), panel, null, ending, stage);
     }
-    window.AmrComparisons = Object.freeze({snapshot,compare,taskKeyFor,supportsTasks,defaultKey,safeRecord,dataSwampThresholds});
+    window.AmrComparisons = Object.freeze({snapshot,compare,pairedChanges,taskKeyFor,supportsTasks,defaultKey,safeRecord,dataSwampThresholds});
 })();

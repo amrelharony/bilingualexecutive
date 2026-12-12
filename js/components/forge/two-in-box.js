@@ -5,7 +5,7 @@
         loading: false, result: null, history: [], chartInstance: null,
 
         productLine: 'Consumer Lending',
-        bizCandidate:  { name: 'Tariq', tenure: 12, p_l_ownership: 8, customerEmpathy: 9, techLiteracy: 5, riskAppetite: 6 },
+        bizCandidate:  { name: 'Tariq', tenure: 10, p_l_ownership: 8, customerEmpathy: 9, techLiteracy: 5, riskAppetite: 6 },
         techCandidate: { name: 'Maya',  tenure: 8,  p_l_ownership: 3, customerEmpathy: 5, techLiteracy: 9, riskAppetite: 5 },
 
         init() { this.history = window.StorageHelpers ? window.StorageHelpers.load('twoinbox') : []; },
@@ -20,8 +20,10 @@
                     techSpike: t.techLiteracy - t.p_l_ownership,
                     overlap: Math.abs(b.riskAppetite - t.riskAppetite)
                 };
-                const pairStrength = Math.round(((complementary.bizSpike + complementary.techSpike) * 4) - (complementary.overlap * 3) + 50);
-                const swapKpiStrength = Math.min(100, Math.round((b.techLiteracy + t.p_l_ownership) * 5));
+                // Specialization and the ability to own the other role's KPI
+                // can move in opposite directions. Keep both on their scales.
+                const pairStrength = Math.max(0,Math.min(100,Math.round(((complementary.bizSpike + complementary.techSpike) * 4) - (complementary.overlap * 3) + 50)));
+                const swapKpiStrength = Math.max(0,Math.min(100, Math.round((b.techLiteracy + t.p_l_ownership) * 5)));
 
                 let verdict, verdictColor;
                 if (pairStrength >= 70) { verdict = 'STRONG PAIR'; verdictColor = 'text-green-400'; }

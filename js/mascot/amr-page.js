@@ -344,6 +344,7 @@
             }
         }
         companion.hidden = unavailable || !!dialog;
+        shell.toggleAttribute?.('data-amr-off',!enabled);
         settingsToggle.setAttribute('aria-pressed', String(enabled));
         settingsToggle.querySelector('.sidebar-label').textContent = enabled ? 'Amr on page' : 'Show Amr on page';
         if (companion.hidden) {
@@ -457,13 +458,18 @@
                 if (bytes && !bytes.some((value,i)=>i%4===3 && value>120)) return '';
             } catch { /* Canvas privacy settings can restrict pixel reads. */ }
         } else if (px<.22 || px>.78 || py<.025 || py>.98) return '';
-        const near=([x,y],width,height)=>((px-x)/width)**2+((py-y)/height)**2<=1;
-        if (near(points?.[0] || [.5,.174],.196,.16)) return 'pat';
+        const distance=([x,y],width,height)=>((px-x)/width)**2+((py-y)/height)**2;
+        const near=(point,w,h)=>distance(point,w,h)<=1;
+        const head=distance(points?.[0] || [.5,.174],.196,.16);
+        // A raised wrist can overlap the head. Choose the nearer visible joint.
+        const wrist=Math.min(...(points?.slice(5,7)||[]).filter(Boolean).map(pt=>distance(pt,.115,.105)));
+        if (wrist<=1 && wrist<head) return 'high-five';
+        if (head<=1) return 'pat';
         const ankles=points?.slice(11) || [[.4,.895],[.60,.895]];
-        if (ankles.some(([x,y])=>near([x,y+.045],.125,.064))) return 'poked';
+        if (ankles.filter(Boolean).some(([x,y])=>near([x,y+.045],.125,.064))) return 'poked';
         const waist=points ? Math.max(points[7][1],points[8][1]) : .65;
-        if (points?.slice(5,7).some(hand=>near(hand,.115,.105)) ||
-            (py>=.28 && py<waist+.045 && px>.17 && px<.83)) return 'high-five';
+        const belt=points && [(points[7][0]+points[8][0])/2,waist];
+        if ((belt && near(belt,.105,.105)) || (py>=.28 && py<waist+.045 && px>.17 && px<.83)) return 'high-five';
         return '';
     }
     figure.addEventListener('pointerdown', e => {
@@ -473,8 +479,11 @@
         stopGlide(true);
         ignoreClick = false;
         const box = companion.getBoundingClientRect();
-        const px=(e.clientX-box.left)/box.width,py=(e.clientY-box.top)/box.height;
-        const hold=isQuiet()?'':holdRegion(px,py);
+        // Movement uses the whole button. Holds are relative to the artwork,
+        // which is inset in the square dock and may have a mirrored transform.
+        const art=(sprite.querySelector('canvas:not(.amr-look)') || sprite).getBoundingClientRect();
+        const px=(e.clientX-art.left)/art.width,py=(e.clientY-art.top)/art.height;
+        const hold=!isQuiet() && px>=0 && px<=1 && py>=0 && py<=1 ? holdRegion(px,py) : '';
         drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: box.left, top: box.top, bounds: frameBounds(), hold,
             lastX: e.clientX, lastY: e.clientY, lastAt: e.timeStamp, vx: 0, vy: 0, moved: false, held: false };
         if (hold) {
@@ -562,7 +571,7 @@
         stopGlide(true);
         const step = e.shiftKey ? 40 : 16, box = companion.getBoundingClientRect();
         savePosition(box.left + delta[0]*step, box.top + delta[1]*step);
-        if (!isQuiet()) gesturePose(move(delta[0] < 0 ? 'walk-left' : delta[0] > 0 ? 'walk-right' : 'land',e.repeat?1:.28), 730);
+        if (!isQuiet()) gesturePose(move(delta[0] < 0 ? 'walk-left' : delta[0] > 0 ? 'walk-right' : 'land',e.repeat?1:.28), 920);
     });
     figure.addEventListener('amr-life', e => {
         if (companion.hidden || drag || glide || isQuiet() || important()) return;
@@ -656,8 +665,9 @@
             refresh();
             if (companion.hidden) return;
             gaze = '';
-            const encore = 'encore-' + scene.pose;
-            gesturePose(window.AmrArt.has(encore) ? encore : scene.pose, 6500, 'invitation');
+            const take=window.AmrScenes.replay(scene);
+            if (!take) return;
+            gesturePose(take, 6500, 'invitation');
             window.AmrArt.replay(sprite);
             showNote(scene.caption, 6500);
         });
@@ -682,7 +692,7 @@
     function bindApp() {
         const app = window.Alpine.$data(shell);
         window.Alpine.effect(() => {
-            inWorkspace = !app.showLanding && !app.viewer?.active && !app.imageViewer?.active && !app.vipTerminal?.active;
+            inWorkspace = !app.activeChapterId && !app.showLanding && !app.viewer?.active && !app.imageViewer?.active && !app.vipTerminal?.active;
             const next = [app.viewMode, app.currentTab, app.currentGroup, app.activeChapterId].join('/');
             if (next !== route) {
                 if (status.dataset.notice==='pin') closeStatus();

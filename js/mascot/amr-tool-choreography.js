@@ -180,6 +180,25 @@
         if (current.fingerprint && current.fingerprint === previous.fingerprint) return 'same';
         if (current.kind === 'decision' || previous.kind === 'decision') return 'changed';
         const before = previous.metric, after = current.metric;
+        if (current.tool==='national-rails' || current.tool==='workingsoftware') {
+            // A simulation's ending outranks a single improving component.
+            const tier={positive:2,neutral:1,caution:0};
+            const change=tier[current.tone]-tier[previous.tone];
+            if (change) return change>0 ? 'improved' : 'worse';
+        }
+        if (current.tool==='national-rails' || current.tool==='twoinbox') {
+            const movement=window.AmrComparisons?.pairedChanges?.(previous,current);
+            if (!movement || movement.tradeoff) return 'changed';
+            const change=movement.first || movement.next;
+            return change>0 ? 'improved' : change<0 ? 'worse' : 'changed';
+        }
+        if (current.tool==='roi' && comparable(before,after)) {
+            if (after.value===0) return before.value>0?'worse':'changed';
+            if (Math.abs(after.value)<.001 || Math.abs(before.value)<.001) {
+                const delta=after.value-before.value;
+                return delta>0 ? 'improved' : delta<0 ? 'worse' : 'changed';
+            }
+        }
         const sign = catalog[current.tool]?.[3];
         if (sign && comparable(before,after)) {
             // The comparison caption rounds to three fractional digits.
@@ -220,6 +239,11 @@
                 return cue('tape','move',field === 'tp.score' ? 'left' : 'right');
             }
         }
+        // Only use the control shape. Never send field text to the character.
+        if (target?.matches?.('select,[role=listbox],[role=combobox]')) return cue('card','shift');
+        if (target?.matches?.('input[type=range],[role=slider]')) return cue('tape','move');
+        if (target?.matches?.('input[type=date],input[type=time]')) return cue('clock','tap');
+        if (target?.matches?.('textarea,input[type=text],[contenteditable=true]')) return cue('pencil','tap');
         return null;
     }
 
@@ -391,12 +415,15 @@
         const phase = activity.preview ? 'preview' : activity.repeated ? 'same' :
             activity.phase || (result ? 'result' : 'start');
         const level = activity.staging?.level ?? .5;
-        const approval = activity.tone === 'positive' && !['same','worse','preview'].includes(phase);
+        const approval = result && !activity.comparison?.tradeoff && activity.tone === 'positive' && !['same','worse','preview'].includes(phase);
         const concern = phase === 'worse' || (activity.tone === 'caution' && phase!=='preview');
         const order = [], timing = [], beats = [];
         function put(frame, duration, beat = null) {
             order.push(frame);
-            timing.push(Math.round(duration * tempo));
+            const pace=phase==='start' && !result && mode!=='quiet' ? .72 : 1;
+            timing.push(Math.round(duration * tempo * pace));
+            // A check mark is a verdict, even when a tool uses it as its ordinary icon.
+            if (beat?.icon==='check' && !approval) beat={...beat,icon:concern?'search':'card',action:'appear'};
             beats.push(beat);
         }
         function useProp() {
@@ -413,9 +440,9 @@
             const [,motion,side] = gestures[gesture].find(([frame,action]) => frame === 2 && action);
             const field = activity.inputCue || cue(icon,motion,side);
             if (phase === 'invalid') {
-                put(2,1.35);
-                put(1,2.8,cue('search','pulse',field.side));
-                put(2,2);
+                put(2,1.1);
+                put(1,1.5,cue('search','pulse',field.side));
+                put(2,1.2);
             } else if (phase === 'edit') {
                 put(2,1.4,cue('pencil','shift','left'));
                 put(1,.8);
@@ -468,9 +495,13 @@
         }
         // Let the result settle before returning to the workspace pose.
         const total = timing.reduce((sum, ms) => sum + ms, 0);
-        const max = result ? 3500 : 1600;
+        // Allow time for the settling frame before another typing burst at 900 ms.
+        const max = result ? 3500 : 1100;
         if (total > max) for (let i = 0; i < timing.length; i++) timing[i] = Math.round(timing[i] * max / total);
-        return {order, timing, beats, phase, still:order.length - 1, loop:-1};
+        // Use a shared attentive portrait for the final warning (and the still).
+        // The preceding action keeps the tool-specific prop in hand.
+        const finish = result && concern ? 'expression@1' : null;
+        return {order, timing, beats, phase, finish, still:order.length - 1, loop:-1};
     }
     // A fresh activity restarts the sequence. Repaints from movement, tool
     // typing bursts or geometry changes retain the same immutable track.

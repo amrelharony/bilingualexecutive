@@ -480,6 +480,7 @@ function stage() {
         const left = parseInt(container.style.left) || 0, top = parseInt(container.style.top) || 0;
         return {left, top, width:75, height:100, right:left + 75, bottom:top + 100};
     };
+    sprite.getBoundingClientRect=box;
     const figure = node({
         getBoundingClientRect:box, offsetWidth:75, offsetHeight:100,
         setPointerCapture() {}, hasPointerCapture:() => false
@@ -524,7 +525,7 @@ function stage() {
     }
     tick(30);
     return {
-        window, document, figure, button, tick, node, hovers,automatic,statusNodes,
+        window, document, figure, sprite, button, tick, node, hovers,automatic,statusNodes,
         pose:() => paint, chats:() => chats, saved:() => saved, box,
         mode(value) { window.AmrLife.mode = value; window.emit('amr-mode-change'); },
         reduce() { reduced.matches = true; reduced.emit('change'); },
@@ -652,4 +653,25 @@ test('rapid scrolling braces once and recovers, a horizontal swipe near Amr move
     assert.equal(s.pose(),'coffee', 'a hover timeout cannot interrupt a scene');
     s.window.emit('amr-life-cancel');
     assert.equal(s.pose(),'idle');
+});
+
+test('a hold uses actual dock artwork bounds and a raised wrist takes priority over the head',()=>{
+    const s=stage();
+    const rect={left:336.5,top:750,width:33,height:44};
+    const canvas=s.node({width:192,height:256,getBoundingClientRect:()=>rect,
+        getContext:()=>({getImageData:()=>({data:[0,0,0,255]})})});
+    s.sprite.querySelector=()=>canvas;
+    s.sprite.style.scale='';
+    const p=Array.from({length:13},()=>[.52,.58]);
+    p[0]=[.47,.2];p[5]=[.6,.215];p[11]=[.35,.87];p[12]=[.62,.87];
+    s.window.AmrArt.joints=()=>p;
+    const hold=(u,v)=>{
+        const x=rect.left+u*rect.width,y=rect.top+v*rect.height;
+        s.point('pointerdown',x,y);s.tick(570);s.point('pointerup',x,y);s.figure.emit('click',{detail:1});
+    };
+    hold(.6,.215);assert.equal(s.pose(),'high-five');
+    hold(.47,.2);assert.equal(s.pose(),'pat');
+    hold(.62,.91);assert.equal(s.pose(),'poked');
+    assert.equal(s.chats(),0);
+    hold(-.05,.215);assert.equal(s.chats(),1);
 });

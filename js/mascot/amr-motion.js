@@ -186,10 +186,10 @@
         }
         if (expressive() && look.speed > 1.7 && now - lastStartle > cooldown(15000) &&
             Math.abs(dx) < box.width && dy > -box.height * .45 && dy < box.height &&
-            !look.pressed && !look.control && cue(actor, physics('startle',look.speed/5), 610)) {
+            !look.pressed && !look.control && cue(actor, physics('startle',look.speed/5), 930)) {
             lastStartle = now;
             clearTimeout(returnTimer);
-            returnTimer = setTimeout(() => cue(actor, 'curious-return', 950), 630);
+            returnTimer = setTimeout(() => cue(actor, 'curious-return', 950), 950);
         }
         if (inside && !state.inside && !look.pressed) {
             state.entryX = look.x;
@@ -432,8 +432,8 @@
             cue(activeFigure(), 'feel-impressed-2', 1540, 'sensor')) {
             inverted=tiltStartled=true; sensorLockedUntil=now+1540; sensorZone=physicalPose=''; return;
         }
-        if (expressive() && amount > 43 && !tiltStartled && cue(activeFigure(), physics('startle',amount/100), 760, 'sensor')) {
-            tiltStartled = true; lastSensorCue = now; sensorLockedUntil = now + 760;
+        if (expressive() && amount > 43 && !tiltStartled && cue(activeFigure(), physics('startle',amount/100), 930, 'sensor')) {
+            tiltStartled = true; lastSensorCue = now; sensorLockedUntil = now + 930;
             sensorZone = physicalPose = '';
             return;
         }

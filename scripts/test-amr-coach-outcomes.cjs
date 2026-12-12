@@ -62,6 +62,22 @@ test('every catalog entry can be recalled, reviewed and followed by an existing 
     }
 });
 
+test('a direct request to slow down takes priority in each local coaching mode',()=>{
+    const {coach}=fixture();
+    coach.setPreferences({depth:'detailed'});
+    for(const mode of ['coach','challenge','explain']){
+        const answers=['I am overwhelmed and frustrated','I am proud I succeeded!','Please start again slowly, one step at a time']
+            .map(q=>coach.answer(mode,q));
+        assert.equal(new Set(answers).size,3);
+        for(const answer of answers){
+            assert.ok(answer.length<170);
+            assert.doesNotMatch(answer,/Business ·|Technology ·|Together ·|Explore Chapter/);
+        }
+        assert.match(coach.answer(mode,'I am overwhelmed, please slow down',{tool:'mysteryshop'}),/^Let’s take just one step.*Mystery-Shop/);
+        assert.match(coach.answer(mode,'اشرح بالراحة خطوة خطوة'),/خطوة واحدة/);
+        assert.doesNotMatch(coach.answer(mode,'Why is delivery slow?'),/one step|glad|telling me/);
+    }
+});
 test('coaching connects related warnings without assuming spend, scope or causality',() => {
     const {coach,save} = fixture();
     save('expgap','Friction 18');

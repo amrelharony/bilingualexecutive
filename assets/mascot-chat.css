@@ -222,6 +222,8 @@ html[data-theme="light"] .mascot-panel { color-scheme: light; }
 .amr-talk-row {margin-top:5px}
 .amr-talk-intro .amr-ar-hint {margin-block:4px}
 .amr-talk-intro label,.amr-talk-row {display:flex;align-items:center;gap:9px;min-height:44px}
+.amr-talk-intro label[hidden] {display:none}
+.amr-talk-intro #amr-audio-notice {margin:0 0 4px}
 .amr-talk-intro input {flex:none;width:20px;height:20px;accent-color:var(--shell-action)}
 .amr-talk-row button {min-height:44px;border-radius:12px;font-size:.86rem;flex:1;background:var(--shell-selected);font-weight:650;color:var(--shell-ink)}
 .amr-talk-row .amr-talk-start {flex:1.5;background:var(--shell-action);color:var(--shell-action-ink)}

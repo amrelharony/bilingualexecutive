@@ -723,13 +723,16 @@
         [/upkeep|maintenance|operating costs?|صيانة/i,1,'upkeep credits',d=>d.finances.cost,-1],
         [/spend|cost|outlay|project credits|تكلف/i,1,'project credits',d=>d.spend,-1],
         [/\bnet\b|return|surplus|profit|ربح|صافي/i,1,'net credits',d=>d.finances.net,1],
-        [/\b(?:votes?|tally|majority|approval|approved)\b|board support|تصويت|أصوات|موافقة/i,0,'yes votes'],
+        [/\b(?:votes?|voted|voting|tally|majority|approval|approved)\b|board support|تصويت|أصوات|موافقة|صوتوا/i,0,'yes votes'],
         [/automat(?:e|ion|ing)|أتمت|اتمت/i,2,'automation points',d=>d.ops.after[2],1],
-        [/budget|ميزانية/i,1,'remaining budget credits',d=>d.remainingBudget,1]
+        [/budget|ميزانية/i,1,'remaining budget credits',d=>d.remainingBudget,1],
+        [/starting budget|opening budget|initial budget|budget before|الميزانية (?:الأصلية|قبل)/i,1,'starting budget credits',d=>d.remainingBudget+d.spend,1]
     ];
     function boardTopic(text,previous) {
         const has=i=>issues[i][0].test(text);
         if(has(11))return 11;
+        if(has(14))return 14;
+        if(has(13)&&/remaining|left(?:over)?|available|unspent|after|متبقي|تبقى|بعد/i.test(text))return 13;
         if(has(12))return has(1)&&/exposure|risk|مخاطر|انكشاف/i.test(text)?-1:12;
         if(has(1)&&/exposure|risk|governance|مخاطر|انكشاف/i.test(text))return 1;
         if(has(8))return 8;
@@ -757,7 +760,10 @@
         const unclear=()=>({topic:-1,target:speaker,response:/[\u0600-\u06ff]/.test(query)?
             'أي مقياس تقصد؟ حدّد مقياسًا واحدًا، مثل نسبة الإكمال أو عدد الحسابات أو المخاطر أو الأتمتة أو الأصوات.':
             'Which measure should I check? Name one, such as completion rate (%), completed accounts, risk, automation points, net credits or yes votes.'});
-        if(topic<0)return unclear();
+        // Predictions cover the current proposal only. Do not reinterpret
+        // a historical or multi-period question as a current threshold.
+        if(topic<0||/\b(?:last|previous|next|prior)\s+(?:quarter|year|period|day|month|round|turn|vote|meeting)\b|yesterday|الماضي|السابق|القادم/i.test(query))
+            return unclear();
         const [,target,label,measure,sign]=issues[topic];
         const d=preview(s,study),count=tally(d,seats);
         const numbers=query.match(/-?\d+(?:\.\d+)?/g)||[];
@@ -766,22 +772,34 @@
             numbers.length!==1||!Number.isFinite(limit)||Math.abs(limit)>1e9||
             /[$€£]|\b(?:dollars?|days?|hours?|months?|weeks?|minutes?|years?)\b/i.test(query)||
             (/%|٪|percent/i.test(query)&&topic!==6)||
-            (/\bcredits?\b/i.test(query)&&![8,9,10,13].includes(topic))||
+            (/\bcredits?\b/i.test(query)&&![8,9,10,13,14].includes(topic))||
             (/\b(?:applicants?|accounts?|customers?)\b/i.test(query)&&![6,7].includes(topic))||
-            (topic===11&&!bounded(limit,0,6))))return unclear();
+            (topic===6&&/\d\s*(?:applicants?|accounts?|customers?|حساب|عميل|عملاء)|(?:accounts?|applicants?|customers?)\s*[:=]\s*\d/i.test(query))||
+            (topic===11&&(!Number.isInteger(limit)||!bounded(limit,0,6)))))return unclear();
+        if(topic===6&&/\b(?:accounts?|applicants?|customers?)\b/i.test(query)&&
+            /\b(?:count|how many|number of)\b/i.test(query))return unclear();
         const format=(value,unit)=>topic===6?value+'% completion':value+' '+unit;
         const threshold=(value,unit)=>numbers.length?' That is '+(value===limit?'equal to':value>limit?'above':'below')+' '+format(limit,unit)+'.':'';
+        if(topic===14)return {topic,target,response:'The starting budget is '+s.budget+' credits.'+threshold(s.budget,label)+
+            ' The plan spends '+d.spend+' credits and leaves '+d.remainingBudget+' remaining.'};
         if(topic===11){
             const cast=count.votes.filter(v=>v.live);
             const yes=cast.filter(v=>v.actual).length,no=cast.length-yes;
-            const against=/\bno votes?\b|ضد/.test(query.toLowerCase());
-            const liveOnly=/\b(?:cast|actual|live|player|guest|human)\b/i.test(query);
-            const value=liveOnly?(against?no:yes):(against?6-count.yes:count.yes);
+            const against=/\b(?:no votes?|against|oppos\w*|reject\w*|dissent\w*|vot(?:e|ed|ing)\s+no)\b|ضد|رفض/i.test(query);
+            const support=/\b(?:yes|in favou?r|vot(?:e|ed|ing)\s+for|support)\b|مؤيد|لصالح/i.test(query);
+            if(against&&support&&numbers.length)return unclear();
+            const liveOnly=/\b(?:cast|actual|live|players?|guests?|humans?)\b|فعلي|مباشر/i.test(query);
+            const simulated=/\bsimulated\b|محاكا/i.test(query);
+            if(liveOnly&&simulated)return unclear();
+            const total=!against&&!support&&(liveOnly||simulated||/\b(?:total|altogether|how many votes|number of votes)\b/i.test(query));
+            const forCount=liveOnly?yes:simulated?count.yes-yes:count.yes;
+            const participants=liveOnly?cast.length:simulated?6-cast.length:6;
+            const value=total?participants:against?participants-forCount:forCount;
             const source=liveOnly?'Players have cast ':'The current tally is ';
             const split=cast.length+' live vote'+(cast.length===1?'':'s')+' ('+yes+' yes, '+no+' no) and '+
                 (6-cast.length)+' simulated vote'+(cast.length===5?'':'s')+'.';
-            return {topic,target,response:source+value+' of 6 '+(against?'against':'in favor')+'.'+threshold(value,against?'no votes':'yes votes')+
-                ' '+split+' '+(liveOnly?'The combined tally is '+count.yes+' of 6 in favor. ':'')+
+            return {topic,target,response:(simulated?'The simulation supplies ':source)+value+' of 6 '+(total?'votes':against?'against':'in favor')+'.'+threshold(value,total?'votes':against?'no votes':'yes votes')+
+                ' '+split+' '+(liveOnly||simulated||total?'The combined tally is '+count.yes+' of 6 in favor. ':'')+
                 'Four yes votes are required. '+(count.decision?'The proposal has enough support.':'The proposal needs '+(4-count.yes)+' more yes vote'+(count.yes===3?'':'s')+'.')};
         }
         const mine=count.votes[speaker],value=measure(d);

@@ -144,7 +144,12 @@
         onyx: plan('totalNetBenefit','Annual net benefit','$M',[n('portfolio.costOfFundsBp','Funding cost (bp)',1,500,1,25),n('portfolio.fxCurrentSettlement','FX settlement days',0,5),n('portfolio.repoCurrentSettlement','Repo settlement days',0,5)],metric('totalTrapped','Trapped capital','$M')),
         phygital: plan('utilizationPct','Space utilization','%',[n('current.sqFt','Floor area (sq ft)',1,null,1,0),n('current.financialAdvisors','Financial advisors'),n('current.tellers','Tellers')],metric('totalAnnualBenefit','Annual benefit','$')),
         threelevelai: plan('startLevel','Starting level','/3',[score('readiness.*','Rating',10)]),
-        twoinbox: plan('swapKpiStrength','KPI swap readiness','/100',[score('bizCandidate.techLiteracy','Business lead tech literacy',10),score('techCandidate.customerEmpathy','Tech lead customer empathy',10),score('techCandidate.p_l_ownership','Tech lead P&L',10)],metric('pairStrength','Pair strength')),
+        twoinbox: plan('swapKpiStrength','KPI swap readiness','/100',[
+            score('bizCandidate.techLiteracy','Business lead tech literacy',10),score('techCandidate.p_l_ownership','Tech lead P&L',10),
+            score('bizCandidate.customerEmpathy','Business lead customer empathy',10),score('bizCandidate.p_l_ownership','Business lead P&L',10),
+            score('techCandidate.techLiteracy','Tech lead tech literacy',10),score('bizCandidate.riskAppetite','Business lead risk appetite',10),
+            score('techCandidate.riskAppetite','Tech lead risk appetite',10)
+        ],metric('pairStrength','Pair strength','/100')),
         vsfunding: plan('totalDelta','Projected funding difference','$',[n('inputs.persistentSquads','Persistent squads'),money('inputs.squadCostPerYear','Annual cost per squad'),n('inputs.years','Forecast years',1,7),n('inputs.confidenceFactor','Confidence (%)',0,150,5)],metric('annualWaste','Annual waste','$')),
         bubblekit: plan('overall','Protection score','/100',[answer('protections.*.items.*.value')]),
         scaleroadmap: plan('horizonUsed','Planned horizon',' months',[n('inputs.horizon','Available months',6,48,1,6)]),

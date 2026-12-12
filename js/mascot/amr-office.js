@@ -62,7 +62,7 @@
     const photo='assets/amr-office.webp?v=exec-5';
     let dialog,room,actor,pane,stamp,readout,invoker,interval,rest,dwell,current,playing;
     const rooms=[['','Study','book'],['lab','Lab','flask'],['meeting','Board','landmark'],['vault','Vault','vault']];
-    const roomsByObject={lab:'lab',sketch:'lab',wardrobe:'lab',meeting:'meeting',vault:'vault'};
+    const roomsByObject={gestures:'lab',lab:'lab',sketch:'lab',wardrobe:'lab',meeting:'meeting',vault:'vault'};
     const interiors={lab:'meridian-lab',meeting:'meridian-board',vault:'meridian-vault'};
     const cabinet='amr-study-style-v10';
     const storedStyle=storage?.getJSON(cabinet);
@@ -339,7 +339,7 @@
         const title=make('h3',head,'',places.find(p=>p[0]===id)?.[1]||'Explore the room');
         title.tabIndex=-1;
         if(id && !roomsByObject[id]) button(head,'All objects',()=>pick('',true),'office-back','arrow-left');
-        if (['sketch','wardrobe'].includes(id)) button(head,'Lab',()=>pick('lab',true),'office-back','arrow-left');
+        if (['sketch','wardrobe','gestures'].includes(id)) button(head,'Lab',()=>pick('lab',true),'office-back','arrow-left');
         const note=msg=>make('p',pane,'office-note',msg);
         const group=()=>make('div',pane,'office-grid');
         const action=(label,fn,ic)=>button(pane,label,fn,'office-action',ic);
@@ -354,12 +354,33 @@
             title.textContent='Innovation lab';
             note('Sketch something for Amr, try a model or bring a note from your phone.');
             action('Draw a prop',()=>pick('sketch',true),'pencil');
+            action('Practice gestures',()=>pick('gestures',true),'hand');
             action('Change outfit & decor',()=>pick('wardrobe',true),'shirt');
             action('Scan handwritten notes',b=>window.AmrBridge.open(b,'scan'),'camera');
             action('Try new assumptions',b=>window.AmrScenarios.open(b),'sliders');
             action('Teach Amr',b=>window.AmrGuide.open(b,'teach'),'chalkboard-user');
             action('Investigate a result',b=>window.AmrGuide.open(b,'numbers'),'magnifying-glass-chart');
             act('welcome-in','Can you draw a chair for me?',2500);
+        } else if (id==='gestures') {
+            title.textContent='Practice gestures';
+            note('Choose a gesture, then direct Amr one movement at a time.');
+            const select=make('select',pane,'office-gesture');
+            select.setAttribute('aria-label','Choose a gesture');
+            const entries=window.AmrCharacter.groups['Hand gestures'];
+            for (const pose of entries.filter(p=>p.endsWith('-reach') && permitted(p))) {
+                const key=pose.slice(0,-6);
+                const label=key[0].toUpperCase()+key.slice(1).replaceAll('-',' ');
+                make('option',select,'',label).value=key;
+            }
+            const controls=group();
+            for (const [label,take,icon] of [['Start','reach','hand'],['Hold','hold','pause'],['Finish','finish','flag']]) {
+                button(controls,label,()=>{
+                    const pose=select.value+'-'+take;
+                    if(entries.includes(pose) && permitted(pose))
+                        act(pose,select.selectedOptions[0].textContent+' · '+label,2400);
+                },'office-action',icon);
+            }
+            act('listen-close','Ready when you are.');
         } else if (id==='sketch') {
             title.textContent='Draw a prop';sketch();act('living','I’ll build what you draw.',2250);
         } else if (id==='wardrobe') {
@@ -555,7 +576,12 @@
             note(id==='clock'?stamp.textContent:sky?.caption||'Cairo weather is unavailable. The clock still follows Cairo time.');
             const list=[id==='sky' && sky, occasion, get('invitation'),time].filter(Boolean)
                 .filter(s=>permitted(s.pose));
-            const playScene=scene=>act(window.AmrArt.has('encore-'+scene.pose)?'encore-'+scene.pose:scene.pose,scene.caption);
+            const playScene=scene=>{
+                const take=window.AmrScenes.replay(scene);
+                if (!take) return pick(id);
+                const fresh=get(scene.kind);
+                act(take,fresh.caption,take.startsWith('unwind-')?4400:3260);
+            };
             for (const scene of list)
                 action(scene.action,()=>playScene(scene),'circle-play');
             if(occasion?.pose==='holiday-ramadan') play(fasting()?'Check the time':'Share dates',fasting()?'iftar-clock':'offer-dates','moon');

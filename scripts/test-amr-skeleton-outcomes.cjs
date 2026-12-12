@@ -67,6 +67,52 @@ test('Each registered atlas cell including replacements and running has a measur
     t.diagnostic(poses.size+' registered cells across '+sheets.size+' sheets + 6 studio rig performances');
 });
 
+test('the twenty flagged presentation drawings stay aligned with their eyes, ground and legs',()=>{
+    const {window,rig,art}=scene();
+    const flagged=new Set(['psysafety','shadow','maturity','boardtriage','geology','safetyplan',
+        'bioniceconomics','vsm','twoinbox','vendor','scaleroadmap','adr','jargonbuilder','fintechattack',
+        'escaperoom','bubblesim','gemba','resistneg','bilingual90day','selfdrive']);
+    let count=0;
+    for(const tool of window.AmrToolChoreography.tools){
+        art.propTrack(tool,'tool-input');
+        const cell=art.frames.get('prop-'+tool+'-present');
+        const {p,detail}=rig.bind(cell);
+        if (!flagged.has(tool)) continue;
+        count++;
+        assert.ok(p[0][1]>=49 && p[0][1]<=57,tool+' head centre');
+        assert.ok(detail.eyes.every(({iris})=>Math.abs(iris[1]-p[0][1])<10),tool+' eyes');
+        for(let i=0;i<2;i++){
+            const hip=p[7+i][1],knee=p[9+i][1],ankle=p[11+i][1];
+            assert.ok(hip<knee && knee<ankle,tool+' knee ordering');
+            assert.ok(ankle>=222 && ankle<=232,tool+' shoe contact');
+            const length=window.AmrProportions.master.sole-hip;
+            assert.ok(length>=74 && length<=90,tool+' standing span '+length);
+        }
+    }
+    assert.equal(count,20);
+    // A true walking pose keeps its bent knee and crossing ankles.
+    const p=rig.bind(art.frames.get('prop-gemba-approve')).p;
+    assert.ok(p[11][0]<p[12][0]);
+    assert.notEqual(p[9][1],p[10][1]);
+});
+
+test('crossed feet keep their own ankle, and a hidden limb cannot turn a prop into a shoe or wrist',()=>{
+    const {window,rig,art}=scene();
+    for (const id of ['vsfunding','repairkit','unbundle']) art.propTrack(id,'tool-input');
+    const points=frame=>window.AmrArt.joints({dataset:{frame}});
+    for(const [frame,slot] of [['tool-vsfunding',5],['tool-fintechattack',5],['prop-vsfunding-rest',5],
+        ['prop-repairkit-reach',11],['prop-unbundle-use',11]]){
+        const bind=rig.bind(art.frames.get(frame));
+        assert.ok(bind.p[slot].every(Number.isFinite),frame);
+        assert.equal(points(frame)[slot],null,frame);
+        assert.ok(points(frame)[slot+1].every(Number.isFinite),frame);
+        if(slot===5) assert.ok(bind.detail.digits.filter(d=>d.k===0).every(d=>d.confidence===0));
+    }
+    const walk=points('motion-walk-4'),lean=points('efficiency@7');
+    assert.ok(walk[12][0]<.4 && walk[11][0]>.5);
+    assert.ok(lean[11][0]<.17 && lean[12][0]>.23);
+});
+
 test('Local pupil, brow and finger movements are independent of the head and wrist transforms',()=>{
     const {window,rig}=scene();
     const bind=rig.bind({file:'amr-character',index:0});

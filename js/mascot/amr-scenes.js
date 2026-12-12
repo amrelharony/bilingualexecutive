@@ -141,6 +141,22 @@
         return list;
     }
 
+
+    // Replays are requested by the reader. Skip stale menu entries.
+    const replayCounts=new Map();
+    function replay(scene) {
+        const current=(window.AmrPose?.scenes || []).find(s=>s.kind===scene.kind&&s.pose===scene.pose);
+        if (!current || !allowed(current.pose)) return null;
+        const id=current.pose;
+        const variants=['encore','inspect','return'];
+        if (/^(time|weather)-/.test(id)) variants.push('settle');
+        if (id.startsWith('time-')) variants.push('start','pause','repeat','unwind','finish');
+        const takes=variants.map(v=>v+'-'+id).filter(p=>allowed(p)&&window.AmrArt?.has(p));
+        if (!takes.length) return id;
+        const next=(replayCounts.get(id)||0)%takes.length;
+        replayCounts.set(id,next+1);
+        return takes[next];
+    }
     window.AmrScenes = Object.freeze({
         ids: Object.freeze([
             ...Object.keys(holidays).map(key => 'holiday-' + key),
@@ -148,6 +164,6 @@
             ...Object.keys(periods).map(key => 'time-' + key),
             ...Object.values(invitations).map(([pose]) => 'holiday-' + pose)
         ]),
-        choices,fasting,allowed,seasonal
+        choices,fasting,allowed,seasonal,replay
     });
 })();

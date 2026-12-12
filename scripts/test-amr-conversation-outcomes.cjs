@@ -63,6 +63,32 @@ test('a boardroom run identifies missing evidence, limits and accountability wit
     assert.equal(chat.rehearse('cto').notes, '');
 });
 
+test('each rehearsal distinguishes a real limit and a dated owner from a refusal or a year alone',()=>{
+    const {chat}=fixture();
+    const pairs={
+        cro:['There is no risk analysis for 2026','Do not pause even if 10 people are harmed','Pause at 1 incident.'],
+        cfo:['We save no money in 2026','We reject a spend cap in 2026','Cap the budget at no more than 500 dollars.'],
+        cto:['There will be no pilot in 2026','We will never roll back at 20% errors','Roll back above 1% errors.'],
+        coo:['No backlog measurement for 2026','No backup staff for 10 cases','Assign backup staff beyond 20 cases.']
+    };
+    for(const [id,[negative,refusal,limit]] of Object.entries(pairs)) {
+        const bad=chat.rehearse(id);
+        bad.respond(negative);
+        bad.respond(refusal);
+        bad.respond('The team may never review it.');
+        assert.equal(bad.notes.match(/Revisit this/g).length,3,id);
+        const good=chat.rehearse(id);
+        good.respond(good.example);
+        good.respond('We considered another option, but '+limit);
+        good.respond('Our team will review this on May 12.');
+        assert.match(good.notes,/all three cues/,id);
+    }
+    const ambiguous=chat.rehearse('cfo');
+    ambiguous.respond('We expect savings in 2026.');
+    ambiguous.respond('The budget for 2026 is still under review.');
+    ambiguous.respond('The team may review this.');
+    assert.equal(ambiguous.notes.match(/Revisit this/g).length,3);
+});
 test('perspective cards preserve text and paragraph breaks and never infer a second perspective', () => {
     const {chat} = fixture();
     const two = chat.answerParts('First\n\nSecond\nBusiness · Fewer delays\nTechnology · Faster API\nTogether · Agree on a threshold');

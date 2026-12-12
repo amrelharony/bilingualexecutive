@@ -72,6 +72,33 @@ test('cancelled turns and cleared general conversation stay out of subsequent re
   assert.equal(s.chat.chatHistory.length,0);
   await s.ask('New topic');assert.equal(s.requests[1].history.length,0);
 });
+test('saved chat expires at the seven-day boundary on display, resume and immediately before send',async()=>{
+  const key='bilingual_book_chat_history';
+  for(const action of ['count','focus','pageshow','send']){
+    const s=create();
+    await s.ask('Message private to last week');
+    s.advance(7*86400000-30000);
+    assert.equal(s.chat.chatHistory.length,2);
+    s.advance(30000);
+    if(action==='count')assert.equal(s.chat.chatHistory.length,0);
+    if(action==='focus'||action==='pageshow')s.events[action]();
+    if(action!=='send')assert.equal(s.storage.has(key),false);
+    await s.ask('A new topic');
+    assert.deepEqual(s.requests[1].history,[],action);
+    assert.doesNotMatch(s.storage.get(key),/last week/);
+    assert.equal(s.chat.chatHistory.length,2);
+  }
+});
+test('an expired tab cannot erase or send a newer history before its storage notification',async()=>{
+  const s=create(),key='bilingual_book_chat_history';
+  await s.ask('Old private turn');
+  s.advance(7*86400000+1);
+  s.storage.set(key,JSON.stringify({timestamp:10000+7*86400000,messages:[{role:'user',content:'newer private turn'}]}));
+  await s.ask('Now');
+  assert.deepEqual(s.requests[1].history,[]);
+  assert.match(s.storage.get(key),/newer private turn/);
+  assert.doesNotMatch(s.storage.get(key),/Old private turn/);
+});
 test('history count tracks other tabs and appending a turn keeps their newer messages',async()=>{
   const s=create(),key='bilingual_book_chat_history';
   const store=text=>s.storage.set(key,JSON.stringify({timestamp:10000,messages:[{role:'user',content:text}]}));

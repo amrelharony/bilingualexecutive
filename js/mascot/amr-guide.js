@@ -3,7 +3,7 @@
 (() => {
     'use strict';
     const tidy = (s,n=180) => typeof s==='string' ? s.replace(/\s+/g,' ').trim().slice(0,n) : '';
-    const number = n => n.toLocaleString('en-US',{maximumFractionDigits:3});
+    const number = n => n.toLocaleString('en-US',n && Math.abs(n)<.001 ? {maximumSignificantDigits:3} : {maximumFractionDigits:3});
     const day = (plus=0) => {
         const d=new Date();
         d.setDate(d.getDate()+plus);
@@ -144,7 +144,62 @@
         }
         return '';
     }
+    // Use explicit Arabic cues for each case. Unrecognized language must
+    // never count as a failed attempt. Keep raw text out of saved practice.
+    const arIssues=[
+        /عميل|عملاء|نموذج|حقل|حقول|طلب|طلبات|خطو|تسجيل|اكمال|اتمام|نقر|شاش|انسحاب/,
+        /بيانات|رصيد|ارصدة|تقرير|تقارير|مصدر|تحديث|ميزان/,
+        /فريق|مخاطر|خطر|تاخير|ابلاغ|لوم|مشكل|تسليم|اصدار/,
+        /انتظار|تذاكر|تذكره|عمل|مراجعه|تسليم|طابور|تدفق|دوره/,
+        /مراجعه|تكلفه|موافق|تدقيق|التزام|امتثال|رقاب|ضوابط/,
+        /منتج|مورد|تعاقد|عقد|فريق|ملكيه|تبعيه|مسؤول/,
+        /تجربه|تجريبي|عائد|استثمار|تكلفه|توفير|ربح|مستخدم|منفعه|تبني/,
+        /مجلس|تكلفه|خطر|مخاطر|قرار|ايراد|عميل|عملاء|فائده|عائد/,
+        /قرض|قروض|تمويل|طلب|موافق|اقراض|عميل|انتظار|مقترض/,
+        /ذكاء|اليه|مساعد|اتمته|نموذج|خطا|اخطاء|مراجعه|بشري|دقه/
+    ];
+    const arPitfalls=[
+        /(?:ازيد|نزيد|اضيف|نضيف|اضاعف|نضاعف).{0,22}(?:خطو|نقر|شاش|انسحاب)/,
+        /(?:اتجاهل|نتجاهل|اخفي|نخفي|احذف|نحذف).{0,22}(?:بيانات|تقرير|فرق|اختلاف|مصدر|رصيد)/,
+        /(?:اعاقب|نعاقب|اطرد|نطرد|الوم|نلوم).{0,22}(?:فريق|موظف|شخص)|(?:اخفي|نخفي).{0,20}(?:مخاطر|تاخير)/,
+        /(?:ازيد|نزيد|اطيل|نطيل).{0,20}(?:انتظار|طابور|تاخير)/,
+        /(?:اتجاوز|نتجاوز|الغي|نلغي|احذف|نحذف).{0,22}(?:كل|جميع|الزام|اجباري)/,
+        /(?:امنح|نمنح|اترك|نترك).{0,24}(?:كل|كامل|وحده).{0,20}مورد/,
+        /(?:اتجاهل|نتجاهل|اخفي|نخفي|استبعد|نستبعد).{0,24}(?:تكلف|تكاليف|خسار|استثمار)/,
+        /(?:اخفي|نخفي|اتجنب|نتجنب).{0,24}(?:خطر|قرار|تكلف|اثر)/,
+        /(?:اوافق|نوافق|اقبل|نقبل).{0,20}(?:كل|جميع).{0,16}(?:طلب|قرض|قروض)/,
+        /(?:الغي|نلغي|اتجاوز|نتجاوز|احذف|نحذف).{0,22}(?:مراجع|بشر|رقاب|اشراف)|(?:بدون|دون) (?:اي )?(?:مراجع|رقاب|اشراف)/
+    ];
+    function normalizedAnswer(text) {
+        return tidy(text,800).normalize('NFKC').toLowerCase()
+            .replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/٫/g,'.').replace(/٪/g,'%')
+            .replace(/[\u064b-\u065f\u0670ـ]/g,'').replace(/[إأآٱ]/g,'ا').replace(/ة/g,'ه')
+            .replace(/\s*([.,!؟?،؛;:%])\s*/g,'$1 ').replace(/[.!؟?،؛;,\s]+$/g,'');
+    }
+    function markArabic(chapter,answer,level) {
+        const text=normalizedAnswer(answer).replace(/(\d\.) (\d)/g,'$1$2');
+        const issue=arIssues[chapter-1];
+        const units=/(?:\d+(?:\.\d+)?|واحد|اثنين|ثلاث|اربع|خمس|عشر|عشرين)\s*(?:%|بالمئه|في المئه|خطو|نقر|ثان|دقيق|دقائق|ساع|ايام|يوم|عملاء|عميل|طلب|سجل|حساب|تذكر|تذاكر|مراجعات|اخطاء|خطا|حالات|حاله|فريق|تقرير|تقارير|مشاكل|حادث|موافق|قروض|قرض|جنيه|دولار|اجاب|ردود|مستخدم|صفق|تجارب|محاول|معامل|حقل|حقول|اصدار|شخص|اشخاص)|من \d+ ال[ىي] \d+/;
+        const observation=/(?:اقيس|نقيس|اقارن|نقارن|اراقب|نراقب|اتتبع|نتتبع|افحص|نفحص|احصي|نحصي|السجلات|العينه|عينة|الاستبيان)\s*\S+/;
+        const clauses=text.split(/[.!؟?؛;]|\s+(?:لكن|بل|بدلا من|لان|اذا|حتي)\s+/);
+        const negated=/(?:^|\s)(?:و|ف)?(?:لا|لن|لم|مش|ما راح|تجنب|اتجنب|نتجنب|ارفض|نرفض|بدون|دون)(?:\s|$)/;
+        const positive=clauses.filter(part=>!negated.test(part));
+        const action=/(?:^|\s)(?:و|ف)?(?:سوف |س|ه|ب)?(?:[ان](?:ختبر|جرب|قلل|خفض|حذف|زيل|ضيف|حدد|قارن|تتبع|وقف|بدا|راجع|قيس|فحص|ختار|بقي|حتفظ|طلب|قترح|بسط|غير|كلف|خصص|عدل|تحقق|صعد|عين|ستبدل|درب|طبق|حسن|لغي|فصل|ربط|راقب|قسم|قيد|بني|عرض|وضح|شرح|بلغ|حلل|ختصر|جعل|عتمد)|اختبار|تقليل|خفض|حذف|ازاله|اضافه|مراجعه|تحديد|تكليف|تغيير|مقارنه|تبسيط|تجربه|تتبع)\s+\S+/;
+        const concern=positive.some(part=>arPitfalls[chapter-1].test(part))?
+            'قد يزيد هذا القرار المشكلة. ما الضمان الذي سيحمي من أثره؟':'';
+        const matches=[
+            issue.test(text),
+            text.split(/[!?؟؛;]|\.(?!\d)/).some(s=>issue.test(s)&&(units.test(s)||observation.test(s))),
+            !concern && positive.some(s=>action.test(s)),
+            /(?:^|\s)(?:و|ف)?(?:اذا|لو|لكن|الا اذا|بشرط|عند|حال|حتي|ما لم|عندما)\s|خطر|مخاطر|ضرر|حد اقصي/.test(text),
+            positive.some(s=>/(?:فريق|مدير|قائد|مسؤول|لجنه|موظف|محلل|مهندس|انا|نحن|ساراجع|سنراجع)/.test(s)&&
+                /غدا|غدًا|بكره|اسبوع|يوم|شهر|ساعه|اليوم|الاثنين|الاحد|الثلاثاء|الاربعاء|الخميس|السبت|الجمعه|بعد \d/.test(s))
+        ];
+        return {matches,missing:matches.slice(0,level+3).findIndex(ok=>!ok),concern,arabic:true,
+            unsupported:!matches[0] || (!matches[2]&&!concern&&!negated.test(text))};
+    }
     function mark(chapter,answer,level,metric) {
+        if (/[\u0621-\u064a]/.test(answer)) return markArabic(chapter,answer,level);
         const text=tidy(answer,800).toLowerCase();
         const matches=criteria.map(([, ,re])=>(re || lessons[chapter-1][3]).test(text));
         matches[1]=evidenceFor(chapter,text);
@@ -165,6 +220,16 @@
         const misses=passed ? 0 : (prior?.misses || 0)+1;
         const recent=[...(prior?.recent || []),matched.map(Number).join('')].slice(-6);
         return {attempts,hits,recent,level:Math.min(2,Math.max(0,level+(passed?1:misses>=2?-1:0))),misses:misses%2};
+    }
+    // Track attempts only within a single exercise. We never persist the
+    // answer or use it as a cross-device identifier.
+    function practiceTrial(attempts,prior,answer,grade,tool) {
+        const normalized=normalizedAnswer(answer);
+        if(grade.unsupported)return {reviewed:false,updated:prior};
+        if(attempts.has(normalized))return {reviewed:true,updated:prior||attempts.get(normalized)};
+        const updated={...progression(prior,grade.matches),tool};
+        attempts.set(normalized,updated);
+        return {reviewed:false,updated};
     }
     function development(row) {
         if (!row?.recent?.length) return;
@@ -311,7 +376,7 @@
         'onyx':'Add total modeled savings to additional repo revenue. The result is expressed in millions per year.',
         'phygital':'Divide space required after redesign by available floor area. Multiply by 100 and cap reported utilization at 100%.',
         'threelevelai':'Check the readiness requirements from level 3 down to level 1. The result is zero if no level qualifies.',
-        'twoinbox':'Add the business lead’s technical literacy and the technology lead’s financial ownership ratings. Multiply by five and cap at 100.',
+        'twoinbox':'Swap readiness is five times the sum of the business lead’s technical literacy and the technology lead’s financial ownership. Pair strength rewards distinct specialties. Start at 50, add four times the combined specialization scores, subtract three times the risk appetite gap and keep the result between 0 and 100.',
         'vsfunding':'Add the annual net differences between the two funding options across the chosen forecast period.',
         'bubblekit':'Convert each group’s yes count to a percentage of its questions. Average the group scores.',
         'scaleroadmap':'Compare the planned timeline with the available horizon. Use the shorter duration.',
@@ -440,14 +505,16 @@
             return ['Annual benefit · $'+number(get('inputs.revenue_generated'))+' revenue + $'+number(get('inputs.cost_avoided'))+' savings = $'+number(annualValue)+'.',
                 'Investment · $'+number(get('inputs.squad_cost_per_week'))+' per week × '+number(get('inputs.duration_weeks'))+' weeks + $'+number(get('inputs.software_cost'))+' setup = $'+number(totalInvestment)+'.',
                 'Year one · $'+number(annualValue)+' − $'+number(totalInvestment)+' = $'+number(other.value)+'.',
-                totalInvestment ? 'Net benefit ÷ investment × 100 ≈ '+number(head.value)+'%.' : 'With no investment, the return percentage is undefined.'];
+                totalInvestment ? 'Net benefit ÷ investment × 100 ≈ '+number(head.value)+'%. '+(other.value===0 ?
+                    'The pilot breaks even in year one.' : other.value<0 ? 'The pilot falls short of breaking even in year one.' :
+                    'The pilot covers its initial cost in year one.') : 'With no investment, the return percentage is undefined.'];
         }
         return [rules[id] || 'Check the model assumptions.',run && previewStep(run),
             before.metrics.map(showMetric).join(' · '),workedChange(model)].filter(Boolean);
     }
     const describe=(f,v)=>f.names?.[f.values?.indexOf(v)] ?? f.scale?.[v] ?? (typeof v==='number'?number(v):String(v));
     if (typeof module==='object' && module.exports) {
-        module.exports={intent,lessons,mark,progression,development,decisionHabits,review,explain,rules,workings,equation,termName,demonstration};
+        module.exports={intent,lessons,mark,practiceTrial,progression,development,decisionHabits,review,explain,rules,workings,equation,termName,demonstration};
         return;
     }
 
@@ -698,6 +765,7 @@
         if (!Object.hasOwn(tabs,mode)) mode='guide';
         if (/\bonboard|friction/i.test(question) && mode==='guide') tool='mysteryshop';
         const state=dialog('amr-guide','Work with Amr',trigger);
+        state.lessons=new Map(); // ephemeral text only for the lifetime of this dialog
         const {d,listen,close}=state;
         let info=guidance(tool,question);
         const title=el('h2','Work with Amr');
@@ -709,8 +777,11 @@
         const nav=wrap('ag-tabs');
         const content=wrap('ag-content');
         content.tabIndex=-1;
+        const journalStamp=()=>JSON.stringify(notes(state.deviceNotes?deviceNotes:noteKey()));
+        let journalVersion;
         function render(tab,selected=info.id,initial=false) {
             if (!initial) info=guidance(selected);
+            state.updateLesson=null;
             mode=tab;
             release(content);
             content.replaceChildren();
@@ -718,8 +789,11 @@
             if (tab!=='profile') content.append(selectTool(info.id,id=>render(mode,id)));
             if (tab==='guide') overview(content,info,render,state);
             if (tab==='numbers') numbers(content,info,render,state);
-            if (tab==='teach') teach(content,info,render);
-            if (tab==='decisions') decisions(content,info,render,state);
+            if (tab==='teach') teach(content,info,render,state);
+            if (tab==='decisions') {
+                decisions(content,info,render,state);
+                journalVersion=journalStamp();
+            }
             if (tab==='profile') profile(content,info,render);
             content.scrollTop=0;
             if (d.open) content.focus({preventScroll:true});
@@ -733,15 +807,48 @@
             if (!d.open) return;
             const affected=[info.id,...(info.link?.evidence || []).map(r=>r.snapshot.tool)];
             const tool=event.detail?.key?.split('/')[0];
-            if (tool && !affected.includes(tool)) return;
+            if (tool && !affected.includes(tool) && mode!=='decisions') return;
+            if(state.updateLesson) {
+                const next=guidance(info.id);
+                state.updateLesson(next.record,event.detail);
+                return;
+            }
             if (!tool && !event.detail?.removed) {
                 const next=guidance(info.id);
                 const stamp=i=>JSON.stringify([i.record?.savedAt,i.record?.snapshot?.taskKey,
                     i.link?.evidence.map(r=>[r.savedAt,r.snapshot.taskKey,r.snapshot.fingerprint])]);
                 if (stamp(info)===stamp(next)) return;
             }
-            render(mode);
+            if(mode==='decisions')refreshJournal(true);
+            else render(mode);
         }
+        function refreshJournal(force=false) {
+            if(!d.open || mode!=='decisions' || (!force && journalStamp()===journalVersion))return;
+            // The composer belongs to the user. Do not copy back any saved
+            // entry or a review of a deleted decision.
+            const fields=()=>[...content.querySelectorAll('form input:not([type=checkbox]), form textarea')];
+            const prior=fields();
+            const values=prior.map(field=>field.value);
+            const focused=prior.indexOf(document.activeElement);
+            const scroll=content.scrollTop;
+            render('decisions');
+            const next=fields();
+            next.forEach((field,i)=>{if(values[i]!==undefined)field.value=values[i];});
+            next[focused]?.focus({preventScroll:true});
+            content.scrollTop=scroll;
+        }
+        listen(window,'storage',event=>{
+            if(event.key===null || event.key===noteKey() || event.key===deviceNotes)refreshJournal();
+        });
+        listen(window,'amr-guide-change',()=>queueMicrotask(()=>refreshJournal()));
+        const resume=()=>{
+            if(!d.open || document.hidden)return;
+            refreshJournal();
+            refreshEvidence({});
+        };
+        listen(document,'visibilitychange',resume);
+        listen(window,'focus',resume);
+        listen(window,'pageshow',resume);
         listen(window,'amr-stored-results-change',refreshEvidence);
         listen(window,'amr-result-memory-change',refreshEvidence);
         const fit=()=>{
@@ -1006,19 +1113,64 @@
         content.append(row(button('Record a decision',()=>render('decisions')),button('Teach it back',()=>render('teach'))),related(info,render));
     }
 
-    function teach(content,info,render) {
+    function teach(content,info,render,state) {
         const {chapter,level,track}=info;
         const [topic,prompt,challenge]=lessons[chapter-1];
+        const scope=record=>JSON.stringify([info.id,chapter,record?.snapshot.taskKey||info.result?.taskKey||
+            (window.AmrComparisons?.supportsTasks?.(info.id)&&window.AmrTasks?.key(info.id))||'',prompt]);
+        let key=scope(info.record);
+        const lesson=state.lessons.get(key)||{draft:'',attempts:new Map()};
+        state.lessons.set(key,lesson);
         const heading=wrap('ag-lead',sprite('listen-close'),wrap('ag-stack',eyebrow(levels[level]+' · '+track.name),h('Teach Amr about '+topic),p(prompt)));
         const answer=el('textarea');
         answer.rows=4;
         answer.maxLength=800;
+        answer.dir='auto';
+        answer.value=lesson.draft;
         answer.placeholder='I would … because … I would check …';
         const feedback=status();
         const task=card(heading);
-        const focus=info.record?.snapshot;
-        if (focus) task.append(note('You can draw on your '+info.title+' result. '+focus.caption),
-            ...(focus.metric ? [p(showMetric(focus.metric))] : []));
+        const evidence=wrap('ag-stack'),notice=status();
+        task.append(evidence,notice);
+        let focus=info.record?.snapshot;
+        const stamp=r=>JSON.stringify([r?.snapshot.taskKey,r?.runId,r?.savedAt,r?.snapshot.fingerprint]);
+        let latest=stamp(info.record);
+        function showEvidence(){
+            evidence.replaceChildren();
+            if(focus)evidence.append(note('You can draw on your '+info.title+' result. '+focus.caption),
+                ...(focus.metric ? [p(showMetric(focus.metric))] : []));
+        }
+        showEvidence();
+        state.updateLesson=(record,detail)=>{
+            const deleted=detail?.removed && (!detail.key || detail.key===info.id+'/'+focus?.taskKey);
+            if(latest===stamp(record)&&!deleted)return;
+            latest=stamp(record);
+            notice.replaceChildren();
+            if(deleted || !record){
+                focus=null;
+                showEvidence();
+                feedback.replaceChildren();
+                notice.append(note('The previous result is no longer available. You can still practise with your draft.'));
+            }
+            if(!record)return;
+            const use=()=>{
+                focus=record.snapshot;
+                state.lessons.delete(key);
+                key=scope(record);
+                state.lessons.set(key,lesson);
+                showEvidence();
+                feedback.replaceChildren();
+                notice.replaceChildren(note('Using the latest result. Your explanation is unchanged.'));
+            };
+            if(!answer.value.trim())return use();
+            // Do not recreate the answer field or move the caret on sync.
+            notice.append(p('A new result is available. Use it for this explanation?'),
+                row(button('Use new result',()=>{use();answer.focus({preventScroll:true});}),
+                    button(focus?'Keep original':'Continue without result',()=>{
+                        notice.replaceChildren();
+                        answer.focus({preventScroll:true});
+                    })));
+        };
         const last=development(info.practice);
         if (last) task.append(note('From your last practice · '+last.next));
         if (info.practice?.recent?.slice(-2).every(s=>s[1]==='0') && info.practice.recent.length>=2)
@@ -1031,27 +1183,44 @@
                 answer.focus();
                 return;
             }
-            const {matches,missing,concern}=mark(chapter,answer.value,level,focus?.metric);
+            const grade=mark(chapter,answer.value,level,focus?.metric);
+            const {matches,missing,concern,arabic,unsupported}=grade;
+            feedback.dir=arabic?'rtl':'ltr';
+            if(unsupported) {
+                feedback.textContent='لم أتمكن من تقييم هذه الصياغة بثقة. لم تتغير درجتك. اذكر المشكلة، ودليلًا عليها، وما ستفعله.';
+                return;
+            }
             const history=practices();
-            const updated={...progression(history[chapter],matches),tool:info.id};
-            save(practiceKey,{...history,[chapter]:updated});
-            const response=concern || (missing===-1 ? 'You covered the checklist.' : criteria[missing][1]);
+            const {reviewed,updated}=practiceTrial(lesson.attempts,history[chapter],answer.value,grade,info.id);
+            if(!reviewed) save(practiceKey,{...history,[chapter]:updated});
+            const arCriteria=['اربط إجابتك بالمشكلة','أضف دليلًا أو رقمًا بوحدته','اقترح إجراءً واضحًا','حدد متى ستتوقف أو تغير القرار','حدد المسؤول وموعد المراجعة'];
+            const response=concern || (arabic ? (missing===-1?'غطيت كل عناصر التمرين.':arCriteria[missing]):
+                missing===-1 ? 'You covered the checklist.' : criteria[missing][1]);
             release(heading);
             heading.firstChild.replaceWith(sprite(missing===-1?'agree':'listen-close'));
             feedback.replaceChildren(h(response));
-            if (!matches[1]) feedback.append(p(evidenceQuestions[chapter-1]));
-            matches.slice(0,level+3).forEach((ok,i)=>feedback.append(note((ok?'Found · ':'Check · ')+criteria[i][0])));
+            const localized=(en,ar)=>arabic?ar:en;
+            if(reviewed)feedback.append(note(localized('Already checked. Your progress is unchanged.','راجعت هذه الإجابة من قبل. لم يتغير تقدمك.')));
+            if (!matches[1]&&!arabic) feedback.append(p(evidenceQuestions[chapter-1]));
+            matches.slice(0,level+3).forEach((ok,i)=>feedback.append(note(localized((ok?'Found · ':'Check · ')+criteria[i][0],
+                (ok?'تم · ':'راجع · ')+arCriteria[i]))));
             const change=development(updated);
-            if (change.gains) feedback.append(p(change.gains));
-            feedback.append(p(concern?'Revise the action or explain the trade-off, then check again.':
+            if (!arabic&&change?.gains) feedback.append(p(change.gains));
+            if(!arabic) feedback.append(p(concern?'Revise the action or explain the trade-off, then check again.':
                 missing===-1 ? (level===2?'Could a colleague reproduce your evidence?':challenge) : track.together),
-                note('Next practice · '+levels[updated.level]),row(button('Next round',()=>render('teach')),button('View skills',()=>render('profile'))));
+                note('Next practice · '+levels[updated.level]));
+            else feedback.append(note('التمرين التالي · '+['المحاولة الأولى','الموازنة بين الخيارات','مراجعة القيادة'][updated.level]));
+            feedback.append(row(button(localized('Next round','الجولة التالية'),()=>{
+                state.lessons.delete(key);render('teach');
+            }),button(localized('View skills','عرض المهارات'),()=>render('profile'))));
             if (session.has(practiceKey)) feedback.append(note('Storage unavailable. Practice counts last only for this visit.'));
-            check.disabled=true;
             answer.blur();
             feedback.scrollIntoView({block:'nearest'});
         },'ag-main');
-        answer.addEventListener('input',()=>{check.disabled=false;feedback.replaceChildren();});
+        answer.addEventListener('input',()=>{
+            lesson.draft=answer.value;
+            feedback.replaceChildren();
+        });
         task.append(labelField('Your explanation',answer),note('Checklist · '+criteria.slice(0,level+3).map(([title])=>title).join(' · ')),
             note('Amr checks for case-specific pitfalls, conflicting numbers and missing reasoning. These checks cannot establish correctness. Only progress counts and checklist marks are saved.'),check,feedback);
         content.append(task);

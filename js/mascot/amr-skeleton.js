@@ -41,6 +41,31 @@
     }
 
     const cached=new WeakMap();
+    // Read the silhouette of the registered drawing. On a crossover step
+    // the nearer shin leads. A joint behind a prop is still needed to skin
+    // the limb but must not become an interactive hand or shoe on the prop.
+    function placeLimbs(file,slot,p,detail) {
+        if (file==='amr-motion-walk' && slot===3) {
+            p[9]=[126,162]; p[10]=[79,182];
+            p[11]=[107,202]; p[12]=[69,230];
+        } else if (file==='executive/efficiency' && slot===7) {
+            p[11]=[26,217]; p[12]=[49,228];
+        } else if (file==='tool-actions/unbundle' && slot===2) {
+            p[11]=[104,226]; // behind the stack of parcels
+            return 11;
+        } else if (file==='tool-actions/repairkit' && slot===1) {
+            p[11]=[82,212]; // behind the toolbox
+            return 11;
+        } else {
+            const funding=file==='amr-kit-07' && slot===7 || file==='tool-actions/vsfunding' && slot===0;
+            if (funding || file==='amr-kit-10' && slot===8) {
+                p[5]=funding?[87,121]:[91,132];
+                // The detector placed fingertips on a coin or the knight.
+                for(const digit of detail.digits) if (digit.k===0) digit.confidence=0;
+                return 5;
+            }
+        }
+    }
     function bind(cell,still=false) {
         if (still || window.navigator?.connection?.saveData || !cell?.file) return;
         if (cached.has(cell)) return cached.get(cell);
@@ -49,6 +74,9 @@
         if (code?.length!==36) return;
         const bytes=atob(code);
         const p=Array.from({length:13},(_,i)=>[bytes.charCodeAt(i*2),bytes.charCodeAt(i*2+1)]);
+        const detail=landmarks(file,slot);
+        window.AmrProportions?.positionJoints?.(file,slot,p,detail);
+        const occluded=placeLimbs(file,slot,p,detail);
         const shoulders=midpoint(p[1],p[2]),hips=midpoint(p[7],p[8]);
         const neck=midpoint(shoulders,p[0],.37),grip=midpoint(p[5],p[6]);
         const gait=file==='run' || file==='amr-motion-walk' || file==='executive/transfer10' && slot<4;
@@ -62,7 +90,7 @@
             (file==='executive/vault' || file==='executive/controls') && slot<4 ||
             file==='executive/efficiency' || (file==='executive/atelier10' && slot===3);
         const rig={file,slot,p,shoulders,hips,neck,grip,gait,air,free,low:bytes.charCodeAt(26),
-            detail:landmarks(file,slot),
+            detail,occluded,
             fixed,seated:file==='executive/perch' && slot<4,
             faceGrip:!free && Math.min(distance(p[0],p[5]),distance(p[0],p[6]))<48,
             dialogue:file==='executive/dialogue' && slot<4};

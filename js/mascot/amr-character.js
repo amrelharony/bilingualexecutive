@@ -27,32 +27,73 @@
         roleplay:[83,55,106,53]
     };
     const calm = () => window.AmrLife?.mode === 'quiet' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // The last drawing is both the held expression and the reduced-motion
+    // portrait. Name it explicitly, even if the preceding gesture is brief.
     const emotions = {
-        curious:['064','405','605','6045'], focused:['040','460','640','0404'],
-        encouraging:['053','354','6503','3453'], impressed:['023','3253','0243','0323'],
-        concerned:['060','6040','6406','604'], confident:['043','403','3543','453'],
-        reflective:['076','670','0740','6070'], proud:['034','345','3473','03453'],
-        relaxed:['030','073','703','0370'], playful:['3263','2543','623','3523'],
-        sleepy:['070','707','0707','7070']
+        curious:['calm wonder listen','listen wonder right','right wonder listen','left blink right wonder'],
+        focused:['calm study wonder','wonder study calm','left check study','right blink study'],
+        encouraging:['calm nod offer','listen nod offer','listen calm nod','nod calm offer'],
+        impressed:['calm surprise admire','surprise smile admire','right surprise smile','calm surprise right admire'],
+        concerned:['calm wonder study','study blink wonder','wonder study wonder','calm blink study'],
+        confident:['calm nod idea','right nod calm','offer calm idea','left calm offer'],
+        reflective:['calm blink nod','left nod wonder','right calm nod','wonder left blink nod'],
+        proud:['nod calm smile','offer nod smile','calm smile admire','right smile nod smile'],
+        relaxed:['calm nod calm','calm blink left','nod right calm','right blink calm'],
+        playful:['smile listen laugh','surprise offer smile','listen surprise laugh','smile offer surprise admire'],
+        sleepy:['calm blink calm','nod blink nod','calm blink calm nod','nod calm blink nod']
     };
     const moods = Object.keys(emotions);
     // Select the demonstration from the state of the result. Caution has
     // its own measured response even when the direction of change is unknown.
-    const phases=['intro','example','first','improved','same','worse','changed','review','caution','positive','returning'];
     const coachingTracks={
-        explain:['dialogue','054','450','0453','345','060','605','4605','640','604','354','0345'],
-        challenge:['expression','413','513','323','713','463','263','453','143','623','743','153'],
-        coach:['dialogue','0654','065','0540','534','6045','0650','405','6405','650','3543','0565'],
-        progress:['controls','456','465','4564','4567','4664','4654','4565','4656','4545','467','45674'],
-        translate:['dialogue','056','6504','654','635','6050','6406','6545','645','6540','653','6054']
+        explain:{
+            intro:'calm offer idea',example:'idea offer calm',first:'calm idea offer calm',
+            same:'calm listen calm',changed:'right calm wonder',review:'listen idea calm',returning:'calm right offer',
+            worse:'wonder blink study',caution:'calm study blink wonder',
+            improved:'nod right offer',positive:'offer idea smile'
+        },
+        challenge:{
+            intro:'left wonder listen',example:'right wonder offer',first:'left wonder calm',
+            same:'left nod calm',changed:'left calm right wonder',review:'wonder left calm',returning:'wonder right listen',
+            worse:'study wonder study',caution:'wonder blink study wonder',
+            improved:'wonder nod idea',positive:'wonder right admire'
+        },
+        coach:{
+            intro:'calm listen offer idea',example:'calm listen offer',first:'calm offer idea calm',
+            same:'listen calm nod offer',changed:'listen wonder calm',review:'listen idea calm offer',returning:'calm offer listen offer',
+            worse:'calm blink wonder study',caution:'study calm wonder',
+            improved:'offer nod idea',positive:'calm offer idea smile'
+        },
+        progress:{
+            intro:'down across chart',example:'chart across down',first:'chart down across chart',
+            same:'chart across chart',changed:'chart down across down',review:'chart across down across',returning:'chart down across up chart',
+            worse:'calm study wonder study',caution:'study wonder blink study',
+            improved:'chart down across',positive:'chart down across up'
+        },
+        translate:{
+            intro:'calm offer listen',example:'listen offer calm idea',first:'listen offer idea',
+            same:'listen calm offer calm',changed:'listen left right calm',review:'listen idea offer',returning:'listen calm offer idea',
+            worse:'study blink wonder study',caution:'calm wonder blink study',
+            improved:'listen nod idea',positive:'listen offer smile'
+        }
     };
+    function feedback(result,tool) {
+        if (!result) return tool?'review':'intro';
+        if (result.preview) return 'example';
+        // A saved or repeated warning still needs attention. A higher
+        // absolute score cannot turn deterioration into a success either.
+        if (result.phase==='worse') return 'worse';
+        if (result.tone==='caution') return 'caution';
+        if (result.historical) return 'returning';
+        if (result.repeated || result.phase==='same') return 'same';
+        if (result.comparison?.tradeoff) return 'changed';
+        if (result.phase==='improved') return 'improved';
+        if (result.tone==='positive') return 'positive';
+        return result.phase==='changed'?'changed':'first';
+    }
     function coaching(mode,result,tool) {
         if (!Object.hasOwn(coachingTracks,mode)) return;
-        const phase=!result ? (tool?'review':'intro') : result.preview?'example':
-            result.historical?'returning':result.repeated?'same':
-            ['worse','same'].includes(result.phase)?result.phase:result.tone==='caution'?'caution':
-            phases.includes(result.phase)?result.phase:result.tone==='positive'?'positive':'first';
-        return 'guide-'+mode+'-'+phase;
+        return 'guide-'+mode+'-'+feedback(result,tool);
     }
     const forces=['light','steady','strong'];
     const responsive=['lifted','swing-left','swing-right','fly-left','fly-right','land','fall','walk-left',
@@ -109,6 +150,14 @@
             register('exec-'+name, Array.from({length:8},(_,i)=>name+'@'+i),4,'executive/'+name);
         const cell = (sheet,i) => frames.get(sheet+'@'+i);
         neutral = cell('dialogue',0); closedEyes = cell('expression',0);
+        const cues={
+            calm:neutral,surprise:cell('dialogue',2),smile:cell('dialogue',3),idea:cell('dialogue',4),
+            offer:cell('dialogue',5),listen:cell('dialogue',6),laugh:cell('dialogue',7),
+            blink:closedEyes,wonder:cell('expression',1),study:cell('expression',2),check:cell('expression',3),
+            left:cell('expression',4),right:cell('expression',5),nod:cell('expression',6),admire:cell('expression',7),
+            chart:cell('controls',4),down:cell('controls',5),across:cell('controls',6),up:cell('controls',7)
+        };
+        const sequence=text=>text.split(' ').map(id=>cues[id]);
         let group;
         function put(id,cells,timing,effect,mirror=false,still=cells.length-1,meta={}) {
             if (group) (groups[group] ||= []).push(id);
@@ -133,12 +182,9 @@
         for (const [mood,phrases] of Object.entries(emotions)) {
             phrases.forEach((keys,n) => {
                 const tempo = [220,300,420,170][n] * (mood==='sleepy'?1.6:1);
-                const cells = [...keys].map((k,i)=>{
-                    if (i && k==='0' && ['focused','concerned','reflective','curious'].includes(mood))
-                        return cell('expression',({focused:3,concerned:2,reflective:6,curious:1})[mood]);
-                    return cell('dialogue',k);
-                });
-                put('feel-'+mood+'-'+(n+1),cells,cells.map((_,i)=>tempo+(i===1?165:0)),null,false,cells.length-1,{mood});
+                const cells=sequence(keys);
+                const timing=cells.map((c,i)=>c===closedEyes && mood!=='sleepy'?105:tempo+(i===1?165:0));
+                put('feel-'+mood+'-'+(n+1),cells,timing,null,false,cells.length-1,{mood});
             });
         }
         group = 'Attention';
@@ -179,13 +225,13 @@
             });
         }
         group='Coaching';
-        for (const [mode,[sheet,...phrases]] of Object.entries(coachingTracks)) {
-            phases.forEach((phase,i)=>{
-                const cells=Array.from(phrases[i],n=>cell(sheet,n));
+        for (const [mode,phrases] of Object.entries(coachingTracks)) {
+            for(const [phase,phrase] of Object.entries(phrases)) {
+                const cells=sequence(phrase);
                 const beat=mode==='challenge'?375:mode==='coach'?305:mode==='translate'?345:mode==='progress'?290:255;
-                put('guide-'+mode+'-'+phase,cells,cells.map((_,n)=>n===cells.length-1?780:n===1?beat*1.4:beat),
-                    phase==='improved'?'check':null);
-            });
+                const timing=cells.map((c,n)=>c===closedEyes?105:n===cells.length-1?780:n===1?Math.round(beat*1.4):beat);
+                put('guide-'+mode+'-'+phase,cells,timing,phase==='improved'?'check':null);
+            }
         }
         group='Hand gestures';
         // Contact, sustained action and release. These share hand-drawn
@@ -200,7 +246,10 @@
         ]) {
             const hand=i=>frames.get('motion-'+sheet+'-'+(+i+1))||frames.get(sheet+'~'+i)||cell(sheet,i);
             const frameset=Array.from(take,hand);
-            const actions=take.length===8?['0123','23454345','4567']:['01','1212','23'];
+            // On the high-five sheet 2 is the preparatory crouch, 3 the
+            // grounded open palm, 4 the jump and 5 the landing.
+            const actions=label==='raise-hand'?['01','23','4567']:
+                take.length===8?['0123','23454345','4567']:['01','1212','23'];
             actions.forEach((order,n)=>{
                 const cells=Array.from(order,k=>frameset[k]);
                 put(label+'-'+['reach','hold','finish'][n],cells,cells.map((_,j)=>j===cells.length-1?680:take.length===8?150:350));

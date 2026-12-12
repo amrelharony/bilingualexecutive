@@ -53,7 +53,8 @@
         vsfunding: r => verdict(r, metric(Number.isFinite(r.totalDelta) ? r.totalDelta / 1e6 : null, '$', 'M projected delta')),
         vsm: r => graded(r.leanClass, metric(r.leadTimeDays, 'lead time ', ' days'), toneOf(r.leanColor)),
         ias38: r => graded(r.riskLevel && r.riskLevel + ' accounting risk', '', toneOf(r.riskColor)),
-        twoinbox: r => verdict(r, metric(r.swapKpiStrength, 'KPI swap readiness ', '/100')),
+        twoinbox: r => verdict(r, [metric(r.pairStrength,'pair strength ','/100'),
+            metric(r.swapKpiStrength,'KPI swap readiness ','/100')].filter(Boolean).join(' · ')),
         vendorpyramid: r => graded(r.healthVerdict, metric(r.totalVendors, 'vendors: '), toneOf(r.healthColor)),
         vested: r => verdict(r, metric(r.bonusPaidM, '$', 'M bonus'), r.verdict === 'CONTRACT WORKING' ? 'positive' : toneOf(r.verdictColor)),
         goldilocks: r => verdict(r, metric(r.score, 'gate ', '/10')),
@@ -122,8 +123,11 @@
             const r = m.results;
             if (!r) return null;
             if (r.roiPercent == null) return outcome('No upfront cost to recover.');
-            const payback = typeof r.paybackMonths === 'number' ? metric(r.paybackMonths, '', ' mo payback') : 'no payback';
-            return outcome(metric(r.roiPercent, '', '% year one · ') + payback, r.roiPercent < 0 ? 'caution' : 'positive');
+            const net = r.netProfit1Year ?? r.roiPercent;
+            const payback = r.compactPayback || (typeof r.paybackMonths === 'number' ?
+                (r.paybackMonths===0 ? 'under 0.1 mo payback' : metric(r.paybackMonths, '', ' mo payback')) : 'no payback');
+            const headline = net === 0 ? 'Break-even in year one' : (r.roiText || metric(r.roiPercent,'','%'))+' year one';
+            return outcome(headline+' · '+payback, net < 0 ? 'caution' : net > 0 ? 'positive' : 'neutral');
         },
         flow: m => m.metrics && verdict(m.metrics, metric(m.metrics.efficiency,'','% flow efficiency')),
         adr: m => m.winner && outcome(metric(m.winner.total,'Leading weighted score: ')),

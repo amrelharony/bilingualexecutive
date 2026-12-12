@@ -116,26 +116,29 @@ document.addEventListener('alpine:init', () => {
             if (s.defaultChannelClaim >= 60 && s.customerAdoption >= 25) {
                 verdictKey = 'DEFAULT_CHANNEL';
                 title = `Default Distribution Channel — Bradesco/Itaú pattern.`;
-                desc  = `Customer adoption ${s.customerAdoption}%, default-channel claim ${s.defaultChannelClaim}/100, ${s.partnerCount} fintech partners using your rails. You lost $${100 - s.feeRevenue}M in fee revenue but you OWN the interface for the national rail.`;
-                lesson = 'The book\'s lesson: you cannot fight the regulator on national infrastructure. You can only become the most-used interface to it. The fees disappear; the relationship does not.';
+                desc  = `Customer adoption ${s.customerAdoption}%, default-channel claim ${s.defaultChannelClaim}/100. Fee revenue ended at $${s.feeRevenue}M against a $100M starting point.`;
+                lesson = 'You cleared both thresholds. Compare fee revenue with the cost of keeping customers on your app.';
                 color = 'text-green-400'; bg = 'bg-green-500/15 border-green-500/40';
             } else if (s.defaultChannelClaim >= 30) {
                 verdictKey = 'COMPETITIVE';
                 title = `Competitive Position — relevant but not dominant.`;
                 desc  = `Customer adoption ${s.customerAdoption}%, default-channel claim ${s.defaultChannelClaim}/100. You\'re in the game but a fintech or competitor will likely overtake you within 18 months.`;
-                lesson = 'You hedged. The bank survives but doesn\'t lead. Watch the fintech that integrated cleanly with the rail — they\'ll become the Layla 2030 default within 24 months.';
+                lesson = s.defaultChannelClaim < 60 && s.customerAdoption < 25 ?
+                    'Try a distribution partnership and a simpler payment flow. Check both the 60/100 channel target and 25% adoption target.' :
+                    s.defaultChannelClaim < 60 ? 'Adoption cleared 25%. Test a distribution partnership to bring the default-channel claim to 60/100.' :
+                    'Your channel claim cleared 60/100. Test a simpler payment flow to reach 25% adoption.';
                 color = 'text-amber-400'; bg = 'bg-amber-500/15 border-amber-500/40';
             } else if (s.regulatorTrust < 25) {
                 verdictKey = 'REGULATOR_BURNED';
                 title = `Regulator-Burned — you fought the rail, the rail won.`;
                 desc  = `Regulator trust ${s.regulatorTrust}/100. Customer adoption ${s.customerAdoption}%. Your lobby effort created friction with the central bank that will hurt you in the next license review.`;
-                lesson = 'The book is explicit (Brazil Pix snapshot): "Stop fighting the regulator; build the infrastructure to win on volume when the fees disappear." You did the opposite.';
+                lesson = 'Regulator trust fell below 25/100. Try an earlier integration decision and compare trust before optimizing for adoption.';
                 color = 'text-red-400'; bg = 'bg-red-500/15 border-red-500/40';
             } else {
                 verdictKey = 'POST_OFFICE';
                 title = `Post Office of the Rail Era — present but irrelevant.`;
                 desc  = `Default-channel claim ${s.defaultChannelClaim}/100. You complied minimally. Customers now use a fintech app to access the rail — and increasingly use that fintech for everything else too.`;
-                lesson = 'Compliance ≠ relevance. Egypt\'s example (book Ch.2): banks that simply complied with InstaPay without making their app the best place to use it lost their customer relationship to fintechs that did.';
+                lesson = 'Your default-channel claim is below 30/100. Try a different distribution choice and check how many customers use the rail through your app.';
                 color = 'text-orange-400'; bg = 'bg-orange-500/15 border-orange-500/40';
             }
 
