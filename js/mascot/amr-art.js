@@ -17,11 +17,19 @@
     const clips = new Map();
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     function register(atlas, names, cols = 4, file = 'amr-' + atlas) {
-        const rows = names.length / cols;
-        const url = new URL('assets/companion/' + file + '.webp?v=figure-3', document.baseURI).href;
-        names.forEach((frame, index) => frames.set(frame, { frame, atlas, url,
-            size: cols * 100 + '% ' + rows * 100 + '%',
-            position: (index % cols) * 100 / (cols - 1) + '% ' + Math.floor(index / cols) * 100 / (rows - 1) + '%' }));
+        names.forEach((frame, slot) => {
+            const corrected = window.AmrProportions?.replacement(file,slot);
+            const source = corrected?.file || file;
+            const index = corrected?.index ?? slot;
+            const columns = corrected?.cols || cols;
+            const rows = corrected?.rows || names.length/cols;
+            const path = source.startsWith('repairs') ? 'assets/amr-'+source+'.webp?v=body-11' : 'assets/companion/'+source+'.webp?v=figure-3';
+            const x = corrected?.x ?? index%columns*100/(columns - 1);
+            frames.set(frame,{frame,atlas:corrected?'fixed-'+source:atlas,url:new URL(path,document.baseURI).href,
+                file:source,index,cols:columns,
+                size:columns*100+'% '+rows*100+'%',
+                position:x+'% '+Math.floor(index/columns)*100/(rows-1)+'%'});
+        });
     }
     Object.entries(atlases).forEach(([atlas, names]) => register(atlas, names));
     register('gaze', ['up-left','up','up-right','left','center','right','down-left','down','down-right']
@@ -214,6 +222,7 @@
                 image.onload = () => resolve(true);
                 image.onerror = () => { images.delete(url); resolve(false); };
             });
+            ready.source = image;
             images.set(url, ready);
             image.src = url;
         }
@@ -229,29 +238,39 @@
             sprite.dataset.atlas = cell.atlas;
         }
         sprite.style.backgroundPosition = cell.position;
-        sprite.style.scale = mirror ? '-1 1' : '';
+        const speaking = cell.atlas==='exec-dialogue' || cell.atlas==='exec-expression';
+        sprite.style.scale = speaking ? (mirror?'-':'')+'1.045 1' : mirror ? '-1 1' : '';
         sprite.dataset.pose = pose;
         sprite.dataset.frame = cell.frame;
         if (state?.clip?.phase) sprite.dataset.phase = state.clip.phase;
         else delete sprite.dataset.phase;
+        const source = images.get(cell.url)?.source;
+        window.AmrProportions?.draw(sprite,cell,source);
         window.AmrEffects?.draw(sprite, state?.clip, state?.index, pose, stillMode());
         window.AmrCharacter?.draw(sprite, cell, pose, state?.clip, state?.index, stillMode());
-        window.AmrStudio?.draw(sprite, cell, pose, stillMode());
+        window.AmrStudio?.draw(sprite, cell, pose, stillMode(), source);
     }
     function pause(state) {
         clearTimeout(state.timer);
         state.timer = 0;
     }
-    function cancel(sprite) {
+    function cancel(sprite, replacing=false) {
         const state = selections.get(sprite);
-        if (!state) return;
+        if (!state) {
+            if (!replacing) {
+                window.AmrStudio?.clear(sprite);
+                window.AmrProportions?.clear(sprite);
+            }
+            return;
+        }
         if (state.remember && state.ready) lastScene.set(sprite, { pose:state.pose, index:state.index });
         pause(state);
         if (playing.delete(state)) observer.unobserve(sprite);
         selections.delete(sprite);
         window.AmrEffects?.clear(sprite);
         window.AmrCharacter?.clear(sprite);
-        window.AmrStudio?.clear(sprite);
+        window.AmrStudio?.clear(sprite,replacing);
+        if (!replacing) window.AmrProportions?.clear(sprite);
     }
     function advance(state) {
         const { clip, sprite, pose } = state;
@@ -291,7 +310,7 @@
         const first = track ? track.cells[stillMode() ? track.still : 0] : frames.get(pose);
         const prior = selections.get(sprite);
         if (!first || (prior?.pose === pose && prior.clip === track && prior.occurrence === occurrence)) return;
-        cancel(sprite);
+        cancel(sprite,true);
         const remember = ambient && sceneIds.has(pose);
         const previous = remember && lastScene.get(sprite);
         const state = { sprite, pose, clip:track, occurrence, remember, index:0, timer:0, visible:false, ready:false };

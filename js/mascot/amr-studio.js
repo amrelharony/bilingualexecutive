@@ -24,7 +24,7 @@
             register('studio-'+sheet,Array.from({length:8},(_,i)=>sheet+'_'+i),4,'executive/'+sheet);
         }
         // The trolley and the open canopy need their own gutters.
-        frames.get('burden10_5').position='32.4% 100%';
+        frames.get('burden10_5').position='31.25% 100%';
         frames.get('atelier10_7').position='100% 96.5%';
         for (const [id,[sheet,order,timing,still,loop=-1]] of Object.entries(takes)) {
             const cells=[...order].map(n=>frames.get(sheet+'_'+n));
@@ -40,6 +40,7 @@
     // Source coordinates in a 1024 × 1536 bind pose. Angles are inherited at
     // the hip, shoulder, elbow, wrist and knuckle. Keep each shoe planted.
     const actors=new Map();
+    const frozen=new WeakMap();
     const clamp=n=>Math.min(1,Math.max(-1,n));
     let target, clock=0, image;
     function point(e) {
@@ -50,16 +51,18 @@
     }
     function render(s,now) {
         const {g,canvas,pose}=s;
-        const t=(now-s.start)/1000;
-        const follow=target && target.until>now;
+        const t=s.still?0:(now-s.start)/1000;
+        const follow=!s.still && target && target.until>now;
         const r=follow && canvas.getBoundingClientRect();
-        const side=follow?clamp((target.x-r.left-r.width/2)/Math.max(90,r.width*1.8)):Math.sin(t*1.15)*.25;
-        const up=follow?clamp((target.y-r.top-r.height*.17)/Math.max(95,r.height)):Math.cos(t*2)*.12;
+        // The page can start tracking before the first sprite is loaded.
+        const eye=axis=>s.tracking?.style.getPropertyValue('--amr-eyes-'+axis);
+        const side=s.still?0:eye('x')?clamp(+eye('x')):follow?clamp((target.x-r.left-r.width/2)/Math.max(90,r.width*1.8)):Math.sin(t*1.15)*.25;
+        const up=s.still?0:eye('y')?clamp(+eye('y')):follow?clamp((target.y-r.top-r.height*.21)/Math.max(95,r.height)):Math.cos(t*2)*.12;
         const startled=pose==='poked'?Math.sin(Math.min(1,t*1.9)*Math.PI):0;
         const welcome=pose==='welcome-in'?Math.sin(Math.min(t*.48,1)*Math.PI):0;
         s.x+=(side-s.x)*.29; s.y+=(up-s.y)*.29;
         const breath=Math.sin(t*2.1), sway=Math.sin(t*1.28);
-        const shift=4*sway+4*s.x, lift=3*breath+startled*13;
+        const shift=4*sway+4*s.x, lift=3*breath+startled*4;
         g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,canvas.width,canvas.height);
         g.setTransform(1/3,0,0,1/3,64/3,0);
         function pivot(x,y,angle,paint) {
@@ -70,24 +73,31 @@
             for(let i=0;i<points.length;i+=2) g.lineTo(points[i],points[i+1]);
             g.closePath();g.clip();g.drawImage(image,0,0,1024,1536);g.restore();
         }
+        // All joints are specified in the original bind pose. Project them
+        // onto the same belt, ankle and sole heights as the standing master.
+        const belt=930,ankle=1368;
         for (const sign of [-1,1]) {
             const left=sign<0, centre=left?408:612;
             const edge=left?314:704;
-            const thigh=left?[314,799,522,799,514,921,474,1150,314,1150]:
-                [504,799,704,799,704,1150,550,1150,511,921];
+            const thigh=left?[314,892,464,891,469,850,522,850,514,921,474,1150,314,1150]:
+                [504,850,557,850,563,891,704,892,704,1150,550,1150,511,921];
+            g.save();g.translate(512,ankle);g.scale(1.09,(ankle-belt)/601);g.translate(-512,-1400);
             pivot(centre,1410,shift/615,()=>{
                 cut([edge,1134,512,1134,512,1413,edge,1413]);
                 pivot(centre,1140,-.006*breath*sign,()=>cut(thigh));
             });
+            g.restore();
+            g.save();g.translate(512,ankle);g.scale(1.09,1.06);g.translate(-512,-1400);
             cut([512,1400,edge,1400,left?251:770,1536,512,1536]);
+            g.restore();
         }
-        g.save();g.translate(shift,-lift);
+        g.save();g.translate(512,belt);g.scale(1.09,1.05);g.translate(-512+shift,-799-lift);
         pivot(510,799,.008*sway+.013*s.x,()=>{
             // Backing at the collar keeps the neck continuous on a head turn.
-            cut([435,413,587,413,625,453,681,485,659,625,715,891,305,891,365,620,345,480,406,448]);
+            cut([435,413,587,413,625,453,705,479,659,625,715,902,305,902,365,620,319,479,406,448]);
             for (const sign of [-1,1]) {
                 const left=sign<0, shoulder=left?350:674, elbow=left?258:766;
-                const reach=.075+sign*s.x*.042-.23*welcome+.026*breath-.12*startled;
+                const reach=-.20+sign*s.x*.042+.21*welcome+.026*breath+.12*startled;
                 pivot(shoulder,541,-sign*reach,()=>{
                     cut(left?[336,470,353,478,367,616,290,713,209,639]:[688,470,671,478,657,616,734,713,815,639]);
                     pivot(elbow,654,sign*(.095*welcome+.045*breath+.028),()=>{
@@ -109,6 +119,9 @@
                 });
             }
             g.save();g.translate(6*s.x,4*s.y);
+            // A single uniform scale at the neck keeps the eyes, smile and
+            // hair together through turns. The collar stays on the jacket.
+            g.translate(516,416);g.scale(1.24/1.09,1.24/1.05);g.translate(-516,-416);
             pivot(516,416,.07*s.x-.046*startled,()=>{
                 cut([312,0,699,0,699,383,594,405,576,446,452,446,431,390,312,380]);
                 const blink=(t+2.36)%4.17<.14 || t%11.5>11.35;
@@ -122,7 +135,15 @@
                         g.drawImage(image,x-12,y-9,24,17,x-12+5*side,y-9+2*up,24,17);
                     }
                     const rise=Math.max(0,-5*s.y)+startled*10+welcome*4;
-                    if (rise>1) g.drawImage(image,x-43,y-45,86,33,x-43,y-45-rise,86,33);
+                    if (rise>1) {
+                        // Fill the old brow with the surrounding skin as it lifts.
+                        const d=Math.min(8,rise);
+                        g.save();g.beginPath();g.ellipse(x,y-38,51,31,0,0,Math.PI*2);g.clip();
+                        g.drawImage(image,x-52,y-70,104,26,x-52,y-70,104,26-d);
+                        g.drawImage(image,x-52,y-44,104,23,x-52,y-44-d,104,23);
+                        g.drawImage(image,x-52,y-21,104,14,x-52,y-21-d,104,14+d);
+                        g.restore();
+                    }
                 }
             });g.restore();
         });
@@ -142,21 +163,28 @@
     }
     function start() {if (!clock && actors.size) clock=requestAnimationFrame(tick);}
     let observer;
-    function clear(sprite) {
+    function clear(sprite,replacing=false) {
         const s=actors.get(sprite);
+        if (s) {
+            observer.unobserve(sprite);actors.delete(sprite);
+            frozen.set(sprite,s.canvas);
+        }
+        // Hold the last correct pose during slow or offline atlas changes.
+        if (!replacing && frozen.has(sprite)) {
+            frozen.get(sprite).remove();frozen.delete(sprite);delete sprite.dataset.rig;
+        }
         if (!s) return;
-        observer.unobserve(sprite);s.canvas.remove();actors.delete(sprite);
-        delete sprite.dataset.rig;
         if (!actors.size) {
             for(const name of ['pointermove','pointerdown','focusin']) document.removeEventListener(name,point,true);
             document.removeEventListener('visibilitychange',start);target=null;
         }
     }
-    function draw(sprite,cell,pose,still) {
-        if (cell.atlas!=='studio-rig' || still || navigator.connection?.saveData) return clear(sprite);
-        if (actors.has(sprite)) return;
-        if (!image) {
-            image=new Image();image.onload=start;image.src=cell.url;
+    function draw(sprite,cell,pose,still,source) {
+        clear(sprite);
+        if (cell.atlas!=='studio-rig' || !source?.naturalWidth) return;
+        still=still || !!navigator.connection?.saveData;
+        image=source;
+        if (!observer) {
             observer=new IntersectionObserver(entries=>{
                 for(const item of entries) {
                     const s=actors.get(item.target);
@@ -169,12 +197,18 @@
         if(!g)return;
         canvas.width=384;canvas.height=512;canvas.setAttribute('aria-hidden','true');
         canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
-        if (!actors.size) {
+        if (!still && !actors.size) {
             for(const name of ['pointermove','pointerdown','focusin']) document.addEventListener(name,point,{passive:true,capture:true});
             document.addEventListener('visibilitychange',start);
         }
         sprite.appendChild(canvas);
-        actors.set(sprite,{canvas,pose,g,x:0,y:0,last:-100,start:performance.now(),visible:false});
+        const tracking=sprite.closest('.amr-page-figure');
+        const state={canvas,pose,g,tracking,still,x:0,y:0,last:-100,start:performance.now(),visible:false};
+        if (!still && pose==='follow-field' && document.activeElement) point({type:'focusin',target:document.activeElement});
+        render(state,state.start);
+        sprite.dataset.rig=still?'still':'active';
+        if (still) {frozen.set(sprite,canvas);return;}
+        actors.set(sprite,state);
         observer.observe(sprite);
     }
     // Normalize only the geometry of this sketch. Look for a seat with two
