@@ -337,9 +337,8 @@
                         add(2,'ticket','shift',type === 'CapEx' ? 'left' : 'right',quantity / batch.length,quantity,1.5);
                     }
                 }
-                // These are provisional classifications. The stamp is a
-                // receipt for the run, never approval of the accounting.
-                add(3,'receipt',phase === 'preview' ? 'appear' : 'stamp','center',1);
+                // The classification is provisional, so present the receipt without approval.
+                add(3,'receipt','appear','center',1);
                 break;
             }
             case 'expgap': {
@@ -433,7 +432,7 @@
             timing.push(Math.round(duration * tempo * pace));
             // A check mark is a verdict, even when a tool uses it as its ordinary icon.
             if (beat?.icon==='check' && !approval) beat={...beat,icon:concern?'search':'card',action:'appear'};
-            if (beat?.action==='stamp' && !approval && beat.icon!=='receipt') beat={...beat,action:'appear'};
+            if (beat?.action==='stamp' && !approval) beat={...beat,action:'appear'};
             if (beat?.icon==='chart' && beat.action==='grow' &&
                 (!result || phase !== 'improved' || mixed || concern || preliminary))
                 beat={...beat,action:'appear'};

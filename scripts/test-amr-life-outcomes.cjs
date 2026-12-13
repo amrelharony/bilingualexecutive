@@ -36,11 +36,11 @@ function fixture(saved) {
         getElementById:id=>id==='amr-style' ? select : null, baseURI:'https://example.org/'
     });
     const media = Object.assign(new EventTarget(),{matches:false});
-    let handles=0, busy=false;
+    let handles=0, busy=false, now=1700000000000;
     const drawn = [];
     const timers=new Map();
     const env = {
-        window, document, Event, URL, matchMedia:()=>media,
+        window, document, Event, URL, matchMedia:()=>media, Date:class extends Date {static now(){return now;}},
         CustomEvent: class extends Event { constructor(name,{detail}){ super(name); this.detail=detail; } },
         setTimeout(fn,ms){timers.set(++handles,{fn,ms});return handles;},
         clearTimeout(id){timers.delete(id);},
@@ -53,7 +53,7 @@ function fixture(saved) {
     for(const id of ['amr-scenes','amr-actions','amr-tool-choreography','amr-art','amr-life']) {
         runInNewContext(source(id),env,{filename:id+'.js'});
     }
-    return {window,media,document,select,store,drawn,timers,setBusy:value=>{busy=value;}};
+    return {window,media,document,select,store,drawn,timers,advance:ms=>{now+=ms;},setBusy:value=>{busy=value;}};
 }
 test('mode is local, balanced by default, and quiet and reduced motion stop spontaneous reactions',()=>{
     const {window,media,select,store,drawn,timers}=fixture('not-a-style');
@@ -90,6 +90,36 @@ test('a result beats a joke, focus and background activity suppress idle events,
     document.hidden=true;
     assert.equal(api.offer('selfie',{priority:5}),false);
     assert.deepEqual(drawn,['first-chapter']);
+});
+test('a delayed Playful hint belongs only to the same unanswered validation attempt',()=>{
+    for(const boundary of ['unchanged','professional','balanced','reduced','task','scope','scroll','hidden','route']) {
+        const {window:w,document,media,select,timers,drawn,advance}=fixture('playful');
+        w.AmrPose={current:{pose:'tool-roi'}};
+        function pose(pose,activity) {
+            w.AmrPose.current={pose,activity};
+            w.dispatchEvent(Object.assign(new Event('amr-pose-change'),{detail:w.AmrPose.current}));
+        }
+        pose('tool-input',{tool:'roi',phase:'invalid'});
+        advance(950);
+        pose('tool-input',{tool:'roi',phase:'invalid'});
+        assert.ok([...timers.values()].some(t=>t.ms===2550));
+        if (['balanced','professional'].includes(boundary)) {
+            select.value=boundary;select.dispatchEvent(new Event('change'));
+        }
+        if (boundary==='reduced') {media.matches=true;media.dispatchEvent(new Event('change'));}
+        if (boundary==='task') w.dispatchEvent(new Event('amr-task-changing'));
+        if (boundary==='scope') w.dispatchEvent(new Event('amr-sync-scope-change'));
+        if (boundary==='hidden') {document.hidden=true;document.dispatchEvent(new Event('visibilitychange'));}
+        if (boundary==='route') pose('academy');
+        if (boundary==='scroll') document.dispatchEvent(new Event('scroll'));
+        advance(2200);
+        pose('tool-roi');
+        advance(350);
+        const pending=[...timers.values()].filter(t=>t.ms===2550);
+        assert.equal(pending.length,boundary==='unchanged'?1:0,boundary);
+        pending.forEach(t=>t.fn());
+        assert.deepEqual(drawn,boundary==='unchanged'?['hint']:[],boundary);
+    }
 });
 test('calendar, weather and clock produce ready illustrations including combined conditions',()=>{
     const {window:w}=fixture();

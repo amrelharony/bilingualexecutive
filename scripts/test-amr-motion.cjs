@@ -896,6 +896,51 @@ test('tool props survive large tilts, shakes, inversion and low gravity in every
     }
 });
 
+test('scrolling settles active tilt without a belated recovery or loss of calibration', async () => {
+    for(const mode of ['balanced','professional','playful']) {
+        const s=stage();s.mode(mode);
+        s.button.emit('click',{isTrusted:true});await flush();
+        const turn=gamma=>s.window.emit('deviceorientation',{gamma,beta:0});
+        turn(0);turn(22);s.tick(300);
+        assert.ok(+s.figure.style['--amr-tilt-x']>0);
+        assert.ok(+s.figure.style['--amr-head-x']>0);
+        for(let i=0;i<12;i++) {
+            s.document.emit('scroll',{target:s.node()});
+            turn(i%2 ? 24 : -24);
+            s.tick(50);
+            assert.equal(s.figure.style['--amr-tilt-x'],undefined);
+            assert.equal(s.pose(),'idle');
+        }
+        assert.equal(+s.figure.style['--amr-head-x'],0);
+        s.tick(600);turn(0);
+        assert.equal(s.pose(),'idle');
+        turn(-22);
+        assert.ok(+s.figure.style['--amr-tilt-x']<0);
+    }
+});
+
+test('tilt pauses at finger contact before a hold or drag and resumes after release', async () => {
+    for (const mode of ['balanced','playful']) {
+        const s=stage();s.mode(mode);
+        s.button.emit('click',{isTrusted:true});await flush();
+        const turn=gamma=>s.window.emit('deviceorientation',{gamma,beta:0});
+        const lean=()=>+s.figure.style['--amr-tilt-x'];
+        turn(0);turn(18);s.tick(300);
+        const start=lean();
+        assert.ok(start>0);
+        s.point('pointerdown',360,748);
+        turn(-18);s.tick(180);
+        assert.equal(lean(),start);
+        s.tick(400);turn(-18);
+        assert.equal(lean(),start);
+        s.point('pointerup',360,748);
+        assert.equal(s.pose(),'pat');
+        s.tick(1000);turn(-18);
+        assert.ok(lean()<0);
+        assert.equal(s.chats(),0);
+    }
+});
+
 test('the explicit phone check retains the full lean signal when page content is underneath', async () => {
     const s=stage(),get=s.document.getElementById;
     s.document.getElementById=id=>id==='amr-phone-check'?{getClientRects:()=>[{}]}:get(id);

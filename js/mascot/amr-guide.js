@@ -1514,7 +1514,7 @@
         const count=eyebrow('');
         const quit=button('×',close,'ag-close');
         quit.setAttribute('aria-label','Stop guided tour');
-        const figure=sprite('walk-right');
+        const figure=sprite('tool-'+info.id);
         const top=wrap('ag-tour-lead',figure,wrap('ag-stack',count,heading),quit);
         const body=wrap('ag-step-body');
         let trial;
@@ -1543,6 +1543,14 @@
         heading.tabIndex=-1;
         d.append(ring,box);
         let index=0,timer,propTimer;
+        const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+        function stopGesture() {
+            clearTimeout(timer);clearTimeout(propTimer);
+            if (d.open && !figure.hidden) window.AmrArt.paint(figure,'tool-'+info.id);
+        }
+        listen(window,'amr-mode-change',stopGesture);
+        listen(document,'visibilitychange',stopGesture);
+        listen(reduced,'change',stopGesture);
         function position(align) {
             if (!d.open) return;
             if (current()!==info.id || !root.isConnected) {close();return;}
@@ -1575,7 +1583,7 @@
                 clearTimeout(timer);
                 clearTimeout(propTimer);
                 const playful=()=>d.open && !document.hidden && window.AmrLife?.mode==='playful' &&
-                    !matchMedia('(prefers-reduced-motion: reduce)').matches;
+                    !reduced.matches;
                 const point=()=>playful() && window.AmrArt.paint(figure,'point-'+(left?'left':'right')+'-'+(wide?'middle':above?'up':'down'));
                 const perform=()=>{
                     if (!playful()) return;
@@ -1584,8 +1592,7 @@
                     window.AmrArt.paint(figure,showResult?'tool-result':'tool-input',null,
                         {tool:info.id,phase:showResult?'preview':'edit',tone:'neutral'});
                 };
-                if (!playful()) window.AmrArt.paint(figure,'tool-'+info.id);
-                else {
+                if (playful()) {
                     window.AmrArt.paint(figure,left?'walk-left':'walk-right');
                     timer=setTimeout(point,360);
                     propTimer=setTimeout(perform,960);

@@ -136,10 +136,6 @@
                     if (icon === 'clock') put(i,'audit',3);
                 } else if (tool === 'capex') {
                     if (icon === 'ticket') put(i,'audit',side === 'center' ? 4 : 5);
-                    if (icon === 'receipt' && action === 'stamp') {
-                        if (i && beats[i-1]?.icon === 'ticket') put(i-1,'audit',6);
-                        put(i,'audit',7);
-                    }
                 } else if (tool === 'expgap') {
                     if (icon === 'tape') {
                         if (!measuring && i && !clips[i-1]) put(i-1,'measures',4);

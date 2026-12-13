@@ -69,6 +69,9 @@ test('a native dialog receives one text-only status, with cleanup on close or ti
     const dialog=Object.assign(new EventTarget(),{appendChild:node=>nodes.push(node)});
     dialogs.push(dialog);
     model._queueToast({type:'error',message:'One'});
+    model._queueToast({type:'success',message:'Done'});
+    assert.equal(nodes[0].textContent,'One');
+    assert.equal(nodes[0].dataset.tone,'error');
     model._queueToast({type:'warning',message:'<b>Two</b>'});
     assert.equal(model.popToast(),null);
     assert.equal(nodes.length,1);

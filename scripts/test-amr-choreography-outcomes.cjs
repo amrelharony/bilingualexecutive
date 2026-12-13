@@ -143,7 +143,9 @@ test('ticket sorting preserves review status, bounds large batches and never lea
     const cues=sequence('capex',{analysis,stats});
     assert.deepEqual(Array.from(cues,b=>b.icon),['ticket','ticket','search','ticket','receipt']);
     assert.ok(!JSON.stringify(cues).includes('private'));
-    assert.ok(!sequence('capex',{analysis,stats},'preview').some(b=>b.action==='stamp'));
+    for (const phase of ['preview','first','changed','worse']) {
+        assert.ok(!sequence('capex',{analysis,stats},phase).some(b=>b.action==='stamp'),phase);
+    }
     const many=sequence('capex',{analysis:Array(10000).fill(analysis[0]),
         stats:{...stats,totalValue:1e7,capexValue:1e7,opexValue:0,reviewValue:0}});
     assert.equal(many.length,3);

@@ -159,10 +159,12 @@
                 const live = !!activity?.live;
                 const updating = live && lastLive?.tool === activity.tool && now - lastLive.time < 2800;
                 lastLive = live ? {tool:activity.tool, time:now} : null;
-                if (!live) lastInput = null;
                 if (activity?.repeated || activity?.historical || activity?.preview ||
                     activity?.kind === 'lookup' || activity?.kind === 'decision' ||
                     (style !== 'playful' && (updating || live && editing()))) return clearTransient();
+                // A quiet lookup or an intermediate decision is still part of
+                // the same edit, even after its separate save delay has elapsed.
+                if (!live) lastInput = null;
             }
             const replay = !pose.startsWith('tool-') || transient?.[0] !== pose;
             transient = [pose, message, activity];
@@ -221,7 +223,9 @@
             clearTransient();
         });
         document.addEventListener('click', event => {
-            if (event.target.closest?.('[aria-controls="app-options-panel"]')) clearTransient();
+            // Returning to the form ends the review, even before the next keystroke.
+            if (event.target.closest?.('[aria-controls="app-options-panel"],.radar-report-nav button,.forge-view-switch [aria-controls$="-form"]'))
+                clearTransient();
         },true);
         document.addEventListener('beforetoggle', event => {
             if (event.newState === 'open' && event.target.matches?.('dialog')) clearTransient();

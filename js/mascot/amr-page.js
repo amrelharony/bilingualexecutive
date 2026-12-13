@@ -151,7 +151,9 @@
     const important = () => ['tool-input', 'tool-result', 'thinking', 'cheer'].includes(ambient);
     const visible = () => !companion.hidden && !document.hidden && !document.querySelector('dialog[open]');
     let readUntil = 0;
-    const eligible = () => visible() && !companion.dataset.yielding && !companion.dataset.scrolling &&
+    // A deliberate press owns Amr from pointerdown, before a drag threshold
+    // or a hold timer fires. Sensor tracking must not move him under a finger.
+    const eligible = () => !drag && !glide && visible() && !companion.dataset.yielding && !companion.dataset.scrolling &&
         !document.activeElement?.matches(editor) && performance.now() >= readUntil;
     const busy = () => !!(drag || glide || important() || local && localSource !== 'life');
     window.AmrStage = Object.freeze({ eligible, busy, indicate });

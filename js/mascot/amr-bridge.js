@@ -312,7 +312,10 @@
             if(s.host) online(s);
         } else if(msg.kind==='bye') drop(s,'The other screen ended the session.');
         else if(msg.kind==='ping') send(s,'pong').catch(()=>{});
-        else if(msg.kind==='visit') travel(true);
+        else if(msg.kind==='visit' && dialog.open && view==='remote') {
+            say('Hello from the other screen.');
+            travel(true);
+        }
         else if(msg.kind==='control') {
             const available=dialog.open ? view==='remote' : document.querySelector('#amr-bank[open]');
             if(!available || document.hidden || !window.AmrBank?.present)
@@ -428,7 +431,7 @@
         if(document.hidden || !window.AmrArt || !Element.prototype.animate ||
             window.AmrLife?.mode!=='playful' || window.safeStorage?.get('amr-page-visible')==='false' ||
             matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        if (!dialog.open || view==='scan') return;
+        if (!dialog.open || view!=='remote') return;
         const stage=dialog;
         const lane=make(stage,'span','bridge-lane');
         lane.setAttribute('aria-hidden','true');
@@ -501,7 +504,10 @@
             control(votes,'Vote no',()=>'vote-'+select.value+'-no','xmark');
         }
         button(body,'Send Amr across',async()=>{
-            if(await transmit('visit')) travel(false);
+            if(await transmit('visit') && dialog.open && view==='remote' && connected()) {
+                say('Greeting sent to the other screen.');
+                travel(false);
+            }
         },'','person-walking');
     }
 
@@ -1078,6 +1084,7 @@
         }
     }
     function render() {
+        stopTravel();
         dispose();
         say('');
         for(const tab of nav.children) tab.setAttribute('aria-pressed',String(tab.dataset.view===view));

@@ -126,6 +126,8 @@
         mode = next;
         unanswered=0;
         clearTimeout(greetingTimer);
+        clearTimeout(previewTimer);
+        resetHints();
         window.safeStorage?.set('amr-style',mode);
         preference();
         cancel();
@@ -136,7 +138,12 @@
     window.AmrLife = Object.freeze({get mode(){return mode;},offer,surroundings,cautious});
     selector?.addEventListener('change',()=>activate(selector.value));
     document.querySelector('[data-amr-page-toggle]')?.addEventListener('click',()=>queueMicrotask(preference));
-    reduced.addEventListener('change',()=>{preference();cancel();idle();});
+    reduced.addEventListener('change',()=>{
+        clearTimeout(greetingTimer);
+        clearTimeout(previewTimer);
+        resetHints();
+        preference();cancel();idle();
+    });
     function surpriseMe() {
         clearTimeout(previewTimer);
         const until = Date.now()+5100;
@@ -157,7 +164,7 @@
             unanswered=0;
             if (restart) idle();
         }
-        if (e.type === 'input') clearTimeout(struggleTimer);
+        clearTimeout(struggleTimer);
         clearTimeout(previewTimer);
         if (playing && (playing.priority < 3 || typing() || e.type === 'input' || e.type === 'pointerdown')) cancel();
     }
@@ -166,10 +173,7 @@
     window.addEventListener('amr-pose-change', event => {
         const {pose,activity} = event.detail;
         if (activity?.phase === 'invalid') failure(activity.tool);
-        else if (pose === 'tool-result' || (pose === 'tool-input' && activity)) {
-            clearTimeout(struggleTimer);
-            failures = 0;
-        }
+        else if (failedTool && pose !== 'tool-' + failedTool) resetHints();
         if (['tool-input','tool-result','thinking'].includes(pose)) {
             lastAction = Date.now();
             cancel();
@@ -187,18 +191,26 @@
     // An acknowledgement on a real validation failure. No profiling, field
     // contents, automated edits or unsolicited chat.
     let failures = 0, lastFailure = 0, failedTool;
+    function resetHints() {
+        clearTimeout(struggleTimer);
+        failures = 0;
+        failedTool = undefined;
+        lastFailure = 0;
+        if (playing?.pose === 'hint') cancel();
+    }
     function failure(tool) {
-        if (help) return;
+        if (mode !== 'playful' || reduced.matches || help) return;
         const now = Date.now();
         if (!tool || failedTool === tool && now-lastFailure < 550) return;
         failures = failedTool === tool && now-lastFailure < 25000 ? failures+1 : 1;
         failedTool = tool;
         lastFailure = now;
-        if (mode !== 'playful' || failures < 2 || now - (lastHint || 0) < 45000) return;
+        if (failures < 2 || now - (lastHint || 0) < 45000) return;
         clearTimeout(struggleTimer);
         struggleTimer = setTimeout(() => {
-            if (lastFailure === now && window.AmrPose?.current?.pose === 'tool-' + tool && Date.now()-lastAction > 1800 &&
-                offer('hint',{priority:3,caption:'Tap me for help with this step.'})) lastHint = Date.now();
+            if (mode === 'playful' && !help && lastFailure === now &&
+                window.AmrPose?.current?.pose === 'tool-' + tool && Date.now()-lastAction > 1800 &&
+                offer('hint',{priority:2,caption:'Tap me for help with this step.'})) lastHint = Date.now();
         },2550);
     }
     // Field-specific guidance lives in the form, where it works even when
@@ -263,6 +275,7 @@
         if (event.target===helpField) clearHelp();
     },true);
     function resetAdvice() {
+        resetHints();
         clearTimeout(validationTimer);
         invalidFields.clear();
         clearHelp();
@@ -301,7 +314,7 @@
     document.addEventListener('visibilitychange',()=>{
         clearTimeout(greetingTimer);
         if (document.hidden) {
-            hiddenAt=Date.now();clearTimeout(previewTimer); clearTimeout(struggleTimer); cancel();
+            hiddenAt=Date.now();clearTimeout(previewTimer); resetHints(); cancel();
         } else {
             const elapsed = Date.now()-hiddenAt;
             hiddenAt=undefined;

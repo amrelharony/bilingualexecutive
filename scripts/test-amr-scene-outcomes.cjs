@@ -243,6 +243,21 @@ test('the page stays settled during an edit burst, duplicate runs, dialog use an
     for(const receiptState of [{historical:true},{repeated:true},{preview:true},{kind:'decision'},{kind:'lookup'}]){
         receipt(receiptState);assert.equal(pose(),'tool-roi');
     }
+    for (const kind of ['lookup','decision']) {
+        clock+=1800;
+        const count=()=>seen.filter(p=>p==='tool-input').length;
+        const before=count();
+        for (let i=0;i<7;i++) {
+            input('edit');clock+=710;receipt({kind});clock+=100;
+        }
+        assert.equal(count()-before,1,kind+' saves must preserve the current typing burst');
+        assert.equal(pose(),'tool-roi');
+    }
+    for (const nav of ['.radar-report-nav button','.forge-view-switch [aria-controls$="-form"]']) {
+        receipt();assert.equal(pose(),'tool-result');
+        documentEvents.click({target:{closest:selector=>selector.includes(nav)}});
+        assert.equal(pose(),'tool-roi');
+    }
     receipt();covered=true;events['amr-chat-loaded']();assert.equal(pose(),'tool-roi');
     receipt();covered=false;assert.equal(pose(),'tool-roi');
     receipt();document.hidden=true;documentEvents.visibilitychange();

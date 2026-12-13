@@ -316,10 +316,19 @@
         }
     }
     function touchEnd() { swiping = null; }
+    function pauseTracking() {
+        // Tilt can be active without a pointer target. Settle the current
+        // joints and discard any pending recovery without losing calibration.
+        if (look || hoverTarget || lastLean || targetX || targetY) clearLook();
+        sensorZone = physicalPose = '';
+        flying = lowSince = shakeStep = null;
+        gravityReady = false;
+        tiltX = 0;
+        swiping = null;
+    }
     function scrolling() {
         // Scrolling is reading, not a request for a gesture or a new prop.
-        if (look || hoverTarget) clearLook();
-        swiping = null;
+        pauseTracking();
         scheduleRest(45000);
     }
     function leave(event) {
@@ -341,8 +350,7 @@
         if (!following) return;
         const card = event.target.closest?.('.directory-card[data-tool-id]');
         if (!card && !event.target.matches?.(formField)) { hover(null); return; }
-        clearLook();
-        sensorZone = physicalPose = '';
+        pauseTracking();
         activeFigure()?.dispatchEvent(new Event('amr-sensor-stop'));
         if (interrupted() || !card) return;
         const b = event.target.getBoundingClientRect();

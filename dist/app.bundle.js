@@ -35622,6 +35622,11 @@ document.addEventListener('alpine:init', () => {
             if (chatBar) chatBar.after(el);
             else dialog.appendChild(el);
         }
+        // Closely spaced callbacks for the same action can disagree. Preserve
+        // a failure for the same interval used by the page notification queue.
+        const now = Date.now();
+        if (now < notice.protectUntil && ['info','success'].includes(toast.type)) return true;
+        notice.protectUntil = ['warning','error'].includes(toast.type) ? now + 400 : 0;
         clearTimeout(notice.timer);
         notice.el.dataset.tone = toast.type;
         notice.el.textContent = toast.message;

@@ -370,7 +370,12 @@
                 }
             }
             button(g,'Ask Amr',()=>talk(),'office-action office-ask','comments');
-            act('welcome-in','Welcome to my study.',2300);
+            if (focus && lively()) act('welcome-in','Welcome to my study.',2300);
+            else if (focus) {
+                clearTimeout(rest);playing=false;
+                window.AmrArt.paint(actor,stand());
+                readout.textContent='Welcome to my study.';
+            }
         } else if (id==='lab') {
             title.textContent='Innovation lab';
             note('Sketch something for Amr, try a model or bring a note from your phone.');

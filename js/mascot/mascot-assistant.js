@@ -861,6 +861,11 @@
     function step(i) {
       clearTimeout(state.timer);
       if (exchange!==state || !panel.open || !reply.isConnected || document.hidden || still() || narration || recognition) return;
+      if (i >= rows.length) {
+        endExchange(true);
+        restPortrait();
+        return;
+      }
       if (!i) speakers.forEach((line,index)=>line.prepend(actors[index]));
       rows.forEach((line,index)=>{
         if (index===i) line.dataset.turn='active';
@@ -874,7 +879,7 @@
       if (rows[i]) {
         const pose=roles[rows[i].dataset.viewpoint] || 'agree';
         paintPortrait({pose,discover:true});
-        if (rows.length>1) state.timer=setTimeout(()=>step(i+1),Math.min(6000,2200+rows[i].textContent.length*17));
+        state.timer=setTimeout(()=>step(i+1),Math.min(6000,2200+rows[i].textContent.length*17));
       }
     }
     if (speakers.length===2) {
