@@ -480,6 +480,7 @@
         touchTimeout = setTimeout(clearLook, 320);
     }
     function pauseTracking(stopSensor = false) {
+        if (leanRest?.poseTimer) forgetRest();
         spinUntil = 0;
         resetPhone();
         leaveFigure();
@@ -685,6 +686,7 @@
     let leanRest, leanTimer;
     function forgetRest() {
         clearTimeout(leanTimer);
+        clearTimeout(leanRest?.poseTimer);
         leanRest = null;
     }
     function settleLean(rest) {
@@ -762,7 +764,7 @@
     function phoneRest(resting) {
         if (napping === resting) return;
         napping = resting;
-        if (resting && neutral?.z >= .9) readingLift = {};
+        if (resting) readingLift = {};
         window.dispatchEvent(new CustomEvent('amr-phone-rest',{detail:{resting}}));
     }
     function resetPhone() {
@@ -800,6 +802,13 @@
                 if (!freePhone() || flying || hanging) return;
                 if (physicalPose || sensorZone) settlePhone();
                 if (window.AmrStage?.busy?.()) return;
+                // The phone may have been upright when tilt was enabled.
+                // Use the stable tabletop direction for the next pickup.
+                if (neutral) {
+                    const source = neutral.source;
+                    neutral = null;
+                    relativeTilt(x, y, z, screenAngle(), source, null);
+                }
                 phoneRest(true);
             },12000);
         }
@@ -931,10 +940,31 @@
             physicalPose = sensorZone = '';
             activeFigure()?.dispatchEvent(new Event('amr-sensor-stop'));
         }
-        if (amount >= 11 && (stance !== physicalPose || !stance && bearing !== sensorZone) && now - lastSensorCue > 145 &&
-            cue(activeFigure(), stance ? physics(stance,amount/53) : 'gaze-' + bearing, 0, 'sensor')) {
-            lastSensorCue = now; sensorZone = bearing; physicalPose = stance;
+        const changed = stance !== physicalPose || !stance && bearing !== sensorZone;
+        if (amount < 11 || !changed) {
+            if (leanRest?.poseTimer) {
+                clearTimeout(leanRest.poseTimer);
+                leanRest.poseTimer = null;
+            }
+            return;
         }
+        const showPose = () => {
+            const at = performance.now();
+            if (!freePhone() || hanging || flying || napping || at < sensorLockedUntil || at - lastSensorCue <= 145) return;
+            if (cue(activeFigure(), stance ? physics(stance,amount/53) : 'gaze-' + bearing, 0, 'sensor')) {
+                lastSensorCue = at; sensorZone = bearing; physicalPose = stance;
+            }
+        };
+        // During a pickup or set-down the joints still follow immediately.
+        // Wait for a steady angle before replacing the whole sprite. A new
+        // angle, touch or scroll cancels the old pose even without more samples.
+        if (readingLift && leanRest) {
+            const rest = leanRest;
+            if (!rest.poseTimer) rest.poseTimer = setTimeout(() => {
+                rest.poseTimer = null;
+                if (rest === leanRest && !rest.still) showPose();
+            }, 280);
+        } else showPose();
     }
     // A single sharp knock must stand alone. A second impact, shake or
     // landing takes priority. Normal gravity cannot qualify as a knock.

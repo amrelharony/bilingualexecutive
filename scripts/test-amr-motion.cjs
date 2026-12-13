@@ -1394,6 +1394,38 @@ test('a second pickup immediately after setting the phone flat remains calm',asy
     }
 });
 
+test('setting a phone down after a pickup never flashes through passing poses',async()=>{
+    const s=await phoneStage(), seen=[];
+    const paint=s.window.AmrArt.paint;
+    s.window.AmrArt.paint=(el,pose,ready)=>{seen.push(pose);paint(el,pose,ready);};
+    s.tilt(0);s.tick(12500);s.tilt(60);s.tick(3400);
+    seen.length=0;
+    for(const [pitch,side] of [[48,3],[41,-7],[28,9],[17,-8],[4,16],[0,0]]) {
+        s.tilt(pitch,side);s.tick(180);
+    }
+    s.tick(600);
+    assert.deepEqual(seen.filter(p=>/gaze-|lean-in|balance-|startle/.test(p)),[]);
+    s.tilt(60);s.tick(2800);
+    s.tilt(60,-41);s.tick(150);
+    assert.ok(+s.figure.style['--amr-tilt-x']<-.4,'the joints follow immediately');
+    s.tick(200);
+    assert.equal(s.pose(),'balance-left','a held tilt can still change poses');
+    s.tilt(60);s.tick(750);
+    s.tilt(60,41);s.tick(100);
+    s.document.emit('scroll',{target:s.node({scrollTop:90})});s.tick(800);
+    assert.notEqual(s.pose(),'balance-right','scroll cancels the pending pose');
+});
+
+test('a real flat rest establishes the pickup angle even if tilt started upright',async()=>{
+    const s=await phoneStage();
+    s.tilt(72);s.tilt(0);s.tick(12500);
+    s.tilt(14);s.tick(350);s.tilt(69);s.tick(3800);
+    s.tilt(0);s.tick(440);
+    assert.doesNotMatch(s.pose(),/gaze-|startle|lean-in/);
+    s.tilt(65);s.tick(620);
+    assert.doesNotMatch(s.pose(),/gaze-|startle|lean-in/);
+});
+
 test('flat Playful phone rests after 12s without further samples, then a pickup wakes it once',async()=>{
     const s=await phoneStage(), rests=[];
     s.window.addEventListener('amr-phone-rest',e=>rests.push(e.detail.resting));
