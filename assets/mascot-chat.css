@@ -96,6 +96,22 @@ html[data-theme="light"] .mascot-panel { color-scheme: light; }
     letter-spacing: -.045em;
 }
 .amr-chat-welcome p { margin: 9px 0 0; color: #e3eee6; font-size: .84rem; line-height: 1.43; }
+.amr-welcome-actions {display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-block:-6px 5px}
+.amr-welcome-actions small {margin:0}
+.amr-welcome-actions:has(.amr-pause-answer) small {display:none}
+.amr-welcome-listen {
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;
+    padding-inline:10px;border-radius:12px;color:#123c39;background:#e2f1e8;font:600 .84rem/1.15 Inter,system-ui,sans-serif;
+}
+.amr-welcome-listen::before {content:'';width:0;height:0;border-block:5px solid transparent;border-inline-start:8px solid currentColor}
+.amr-welcome-listen[aria-pressed="true"]::before {border:0;width:9px;height:9px;background:currentColor}
+.amr-welcome-listen:hover {background:#fffaf0}
+.amr-chat-welcome .amr-welcome-actions .amr-pause-answer {color:#123c39;background:#e2f1e8}
+.amr-voice-check label,.amr-voice-check p {display:block;margin:10px 0 0;font-size:.86rem}
+.amr-voice-check select {
+    display:block;max-width:100%;min-height:44px;padding:5px 8px;margin-top:4px;
+    background:var(--shell-fill);color:var(--shell-ink);border:1px solid var(--shell-line);border-radius:10px;font-size:16px;
+}
 .amr-chat-avatar {
     display: flex; align-items: center; justify-content: center; width: 100%; height: clamp(122px,37vw,158px);
     color: #f7f1df; background: transparent; border-radius: 10px;
@@ -103,7 +119,7 @@ html[data-theme="light"] .mascot-panel { color-scheme: light; }
 .amr-chat-welcome .amr-chat-avatar { align-self: end; margin-bottom: 10px; outline-offset: -4px; }
 .amr-chat-avatar > span:not(.amr-sprite) { font: italic 600 2.7rem/1 Georgia,serif; }
 .amr-chat-mark .amr-chat-avatar { width: 100%; height: 100%; color: var(--shell-accent); }
-.amr-speaking:not(.amr-compact) .amr-chat-mark { width: 70px; height: 94px; }
+.amr-speaking:not(.amr-compact) .amr-chat-mark:has(.amr-chat-avatar) { width: 70px; height: 94px; }
 .amr-chat-thread { display: flex; flex-direction: column; gap: 15px; align-items: flex-start; }
 .mascot-msg {
     flex: none; min-width: 0; max-width: 100%; overflow-wrap: anywhere;
@@ -120,7 +136,7 @@ html[data-theme="light"] .mascot-panel { color-scheme: light; }
 .mascot-msg-bot::before { content: 'Amr'; }
 .mascot-msg-bot:has(.amr-answer-source)::before { content: none; }
 .amr-answer-source {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap:wrap;
     min-height: 44px; margin-block: -5px 0;
 }
 .amr-read-answer {

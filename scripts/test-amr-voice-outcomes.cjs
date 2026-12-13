@@ -22,7 +22,8 @@ function setup(){
   const input=control('draft'),status=control('status'),portrait=control('portrait'),reply=control('reply');
   input.maxLength=500;
   const document={hidden:false,querySelector:()=>null,createElement:()=>control('pause'),addEventListener(k,f){this[k]=f;}};
-  const synth={paused:false,speaking:false,speak(u){utterances.push(u);this.speaking=true;u.onstart();},
+  const synth={paused:false,speaking:false,getVoices(){return [{name:'Local',lang:'en-US',localService:true}];},
+    speak(u){utterances.push(u);this.speaking=true;u.onstart();},
     cancel(){this.speaking=false;},pause(){this.paused=true;},resume(){this.paused=false;}};
   const window={
     addEventListener(k,f){this[k]=f;},
@@ -38,7 +39,7 @@ function setup(){
   const setTimer=(fn,delay)=>{timers.set(fn,delay);return fn;},clearTimer=key=>timers.delete(key);
   const tick=()=>{for(const fn of [...timers.keys()])if(timers.delete(fn))fn();};
   const context={window,document,navigator:{},form:control('form'),input,voiceStatus:status,
-    panel:{...control('panel'),open:true},portrait,modeButton:control('mode'),sprite:{},
+    panel:{...control('panel'),open:true},welcome:control('welcome'),portrait,modeButton:control('mode'),sprite:{},
     MutationObserver:class {observe(){}},modeControls(){},paintPortrait(){},updateSend(){},
     setTimeout:setTimer,setInterval:setTimer,clearTimeout:clearTimer,clearInterval:clearTimer,
     performance,askDraft:'',streaming:false,recognition:null,lastSubmit:0,reply,sent};
@@ -54,6 +55,7 @@ function setup(){
       startTalk.onclick();
     };
     this.cancel=stopVoice;
+    this.play=()=>readAnswer(reply,'Hello there.');
   `,context);
   function result(mic,words,final=true){mic.onresult({results:[Object.assign([{transcript:words}],{isFinal:final})]});}
   function speak(){
@@ -62,7 +64,7 @@ function setup(){
     mic.onstart();result(mic,'Review my result');mic.onend({});
     return utterances.at(-1);
   }
-  return {context,input,status,reply,lips,control,synth,speak,mics,sent,tick,document,result,
+  return {context,input,status,reply,lips,control,synth,speak,mics,sent,tick,document,result,utterances,
     micButton:control('.mascot-voice-btn'),start:control('.amr-talk-start'),talk:control('.amr-talk')};
 }
 
@@ -145,4 +147,70 @@ test('A normal pause and resume finishes the reply and restarts hands-free exact
   document.hidden=true;document.visibilitychange();tick();
   assert.equal(mics[1].aborted,true);
   assert.equal(mics.length,2);
+});
+
+test('Boardroom instructions and final reviews can play without enabling dictation',()=>{
+  const {context,input,synth,reply,mics,utterances}=setup();
+  input.disabled=true;
+  context.start();
+  assert.equal(mics.length,0);
+  synth.paused=true;
+  context.play();
+  assert.equal(synth.paused,false);
+  assert.equal(reply.textContent,'Stop');
+  assert.equal(utterances.length,1);
+  utterances[0].onend({});
+  assert.equal(reply.textContent,'Listen');
+});
+
+test('A local dialect wins over a remote exact match. Failed playback can use another installed voice',()=>{
+  const {context,reply,synth,utterances}=setup();
+  synth.getVoices=()=>[
+    {name:'Remote',lang:'en-US',localService:false},
+    {name:'UK',lang:'en_GB',localService:true},
+    {name:'AU',lang:'en-AU',localService:true}
+  ];
+  context.play();
+  assert.equal(utterances[0].voice.name,'UK');
+  utterances[0].onerror({error:'voice-unavailable'});
+  assert.equal(reply.textContent,'Retry');
+  context.play();
+  assert.equal(utterances[1].voice.name,'AU');
+  assert.equal(utterances[1].volume,1);
+});
+
+test('Delayed voice catalogues still use native synthesis directly on the first tap',()=>{
+  const {context,synth,utterances}=setup();
+  synth.getVoices=()=>[];
+  context.play();
+  assert.equal(utterances.length,1);
+  assert.equal(utterances[0].lang,'en-US');
+  assert.equal(utterances[0].voice,undefined);
+});
+
+test('A known remote-only voice requires an explicit choice for that reply',()=>{
+  const {context,reply,synth,speak,mics,status,tick,utterances}=setup();
+  synth.getVoices=()=>[{name:'Online',lang:'en-US',localService:false}];
+  speak();tick();
+  assert.equal(mics.length,1);
+  assert.equal(utterances.length,0);
+  assert.equal(reply.textContent,'Use browser voice');
+  assert.match(status.textContent,/online/);
+  context.play();
+  assert.equal(utterances.length,1);
+  context.cancel();context.play();
+  assert.equal(utterances.length,1);
+});
+
+test('Blocked audio and an immediate silent end never reopen hands-free',()=>{
+  for(const reason of ['blocked','silent']){
+    const {context,reply,synth,speak,mics,status,tick}=setup();
+    if(reason==='blocked') synth.speak=()=>{throw {name:'NotAllowedError'};};
+    if(reason==='silent') synth.speak=u=>u.onend({elapsedTime:0});
+    speak();tick();
+    assert.equal(mics.length,1);
+    assert.equal(reply.textContent,'Retry');
+    assert.match(status.textContent,/Retry/);
+    context.cancel();
+  }
 });

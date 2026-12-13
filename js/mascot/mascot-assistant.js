@@ -37,7 +37,10 @@
       </header>
       <div class="mascot-chat">
         <div class="amr-chat-welcome">
-          <div><small>Amr 10</small><h3>What are you working on?</h3><p></p></div>
+          <div>
+            <div class="amr-welcome-actions"><small>Amr 10</small><button type="button" class="amr-welcome-listen" aria-pressed="false" hidden>Listen</button></div>
+            <h3>What are you working on?</h3><p></p>
+          </div>
           <button type="button" class="amr-chat-avatar" aria-label="Wave to Amr" title="Wave to Amr"><span aria-hidden="true">A</span></button>
         </div>
         <div class="amr-chat-thread" role="log" aria-label="Conversation with Amr" aria-live="polite" aria-relevant="additions"></div>
@@ -184,6 +187,7 @@
   function freshChat() {
     cancelReply();
     stopVoice();
+    clearVoiceCheck();
     endExchange();
     temporaryHistory=[];
     askDraft='';
@@ -362,7 +366,8 @@
     refreshCoachReplies();
     updateShortcuts();
     if (panel.open) {
-      if (requestedMode) chooseMode(requestedMode);
+      if (requestedMode==='check-voice') showVoiceCheck();
+      else if (requestedMode) chooseMode(requestedMode);
       return;
     }
     returnFocus = visible(invoker) ? invoker : companionTrigger();
@@ -387,7 +392,8 @@
     if (showLatest || context.outcome || (conversation && changedContext)) updateScroll(true);
     if (!context.outcome) window.AmrPose?.react('wave');
     playCue(460);
-    if (requestedMode) chooseMode(requestedMode);
+    if (requestedMode==='check-voice') showVoiceCheck();
+    else if (requestedMode) chooseMode(requestedMode);
     else if (window.matchMedia('(pointer: fine)').matches && !input.disabled) input.focus({ preventScroll: true });
     else close.focus({ preventScroll: true });
   }
@@ -406,6 +412,7 @@
     context.recalling = false;
     endExchange();
     stopVoice();
+    clearVoiceCheck();
     if (!finder.hidden) showFinder(false, false);
     if (!modeList.hidden) showModes(false, false);
     // The page character is hidden while a dialog is open. Let its layout update before restoring focus.
@@ -1228,7 +1235,7 @@
     if(askDraft && input.value.trim()!==askDraft) askDraft='';
     // Typing takes over even in the brief gap between a spoken reply and
     // the next hands-free capture. Deleting the edit must not reopen the mic.
-    if (session?.auto || session?.waiting) stopVoice();
+    if (session?.auto || session?.waiting || browserVoicePrompt) stopVoice();
     else if (recognition || narration) stopVoice(true);
     voiceStatus.textContent = '';
     updateSend();
@@ -1246,6 +1253,11 @@
   const policy = document.permissionsPolicy || document.featurePolicy;
   const dictationAvailable = Speech && policy?.allowsFeature?.('microphone') !== false;
   const playbackAvailable = window.speechSynthesis && window.SpeechSynthesisUtterance;
+  const welcomeListen=welcome.querySelector('.amr-welcome-listen');
+  welcomeListen.hidden=!playbackAvailable;
+  welcomeListen.onclick=()=>readAnswer(welcomeListen,[
+    'Hi, I’m Amr.',welcome.querySelector('h3').textContent,welcome.querySelector('p').textContent
+  ].join(' '));
   const talkBox=form.querySelector('.amr-talk'),intro=talkBox.querySelector('.amr-talk-intro');
   const microphoneLanguage=talkBox.querySelector('.amr-spoken-language');
   if (navigator.language?.toLowerCase().startsWith('ar')) microphoneLanguage.value='ar-EG';
@@ -1265,8 +1277,10 @@
     if(startTalk.disabled) voiceStatus.textContent='Voice chat needs both speech recognition and playback. Typing still works.';
     (startTalk.disabled?endTalk:startTalk).focus({preventScroll:true});
   }
-  function available() {
-    return panel.open && !document.hidden && !document.querySelector('dialog[open]:not(#amr-chat)') && !input.disabled;
+  function available(playback=false) {
+    // Boardroom role selection and the final review disable typing. Their
+    // Listen controls still work, but neither screen may open a microphone.
+    return panel.open && !document.hidden && !document.querySelector('dialog[open]:not(#amr-chat)') && (playback || !input.disabled);
   }
   function standby() {
     startTalk.disabled=false;
@@ -1292,7 +1306,7 @@
     intro.hidden=true;
     listen();
   };
-  new MutationObserver(()=>{if ((session || narration || recognition) && !available()) stopVoice();})
+  new MutationObserver(()=>{if ((session || narration || recognition) && !available(!!narration)) stopVoice();})
     .observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
   window.addEventListener('amr-note-ready',event=>{
     const note=event.detail?.text?.trim();
@@ -1310,6 +1324,10 @@
   let narration = null;
   function stopVoice(keepSession=false) {
     clearTimeout(again);
+    if (browserVoicePrompt) {
+      browserVoicePrompt.textContent='Listen';
+      browserVoicePrompt=null;
+    }
     if (keepSession!==true) {session=null;dictationOnly=false;talkBox.hidden=true;}
     standby();
     const active = recognition;
@@ -1457,11 +1475,83 @@
     return lines;
   }
 
+  let voiceCheck,browserVoicePrompt,preferredEnglish='';
+  const retryVoice=new WeakMap();
+  const voiceId=v=>v.voiceURI || v.name;
+  function browserVoices() {
+    try { return window.speechSynthesis?.getVoices?.() || []; }
+    catch { return []; }
+  }
+  if (playbackAvailable) browserVoices(); // Prime asynchronous voice lists without playing sound.
+  function installedVoices(lang,voices=browserVoices()) {
+    const normalize=code=>String(code).toLowerCase().replace(/_/g,'-');
+    const locale=normalize(lang),language=locale.split('-')[0];
+    const local=voices.filter(v=>v.localService && normalize(v.lang).split('-')[0]===language);
+    const rank=v=>language==='en' && preferredEnglish && voiceId(v)===preferredEnglish ? -1 :
+      (normalize(v.lang)===locale?0:2)+(v.default?0:1);
+    return local.sort((a,b)=>rank(a)-rank(b));
+  }
+
+  function clearVoiceCheck() {
+    if (!voiceCheck) return;
+    const {reply,refresh,started,previousMark}=voiceCheck;
+    voiceCheck=null;
+    window.speechSynthesis?.removeEventListener?.('voiceschanged',refresh);
+    reply.remove();
+    if (started && !thread.querySelector('.mascot-msg') && !context.outcome) {
+      conversation=false;
+      panel.classList.remove('amr-has-conversation');
+      welcome.append(portrait);
+      mark.replaceChildren(...previousMark);
+      welcome.hidden=false;
+      find.hidden=true;
+    }
+  }
+
+  function showVoiceCheck() {
+    stopVoice();
+    clearVoiceCheck();
+    if (!finder.hidden) showFinder(false,false);
+    if (!modeList.hidden) showModes(false,false);
+    const started=!conversation,previousMark=[...mark.childNodes];
+    beginConversation();
+    // This is a disposable local reply. No question or chat history entry.
+    const reply=appendMessage('bot','Hi, I’m Amr. This is my voice on your phone.',false);
+    reply.classList.add('amr-voice-check');
+    const listen=labelAnswer(reply,'Voice check');
+    const label=document.createElement('label'),select=document.createElement('select');
+    const help=document.createElement('p');
+    help.setAttribute('role','status');
+    label.append('English voice',select);
+    reply.append(label,help);
+    function refresh() {
+      const voices=installedVoices('en-US');
+      label.hidden=!listen || voices.length<2;
+      select.replaceChildren(...voices.map(v=>new Option(v.name,voiceId(v))));
+      help.textContent=!listen?'Speech playback is unavailable in this browser. Open the link in Chrome or Safari.':
+        !voices.length?'Tap Listen to try the browser voice. Your browser may process text online.':
+        'Tap Listen. If it’s silent, check media volume and Bluetooth output.'+(voices.length>1?' You can also try another voice.':'');
+    }
+    select.onchange=()=>{
+      stopVoice();
+      preferredEnglish=select.value;
+      retryVoice.delete(listen);
+      listen.textContent='Listen';
+    };
+    voiceCheck={reply,refresh,started,previousMark};
+    window.speechSynthesis?.addEventListener?.('voiceschanged',refresh);
+    refresh();
+    reply.tabIndex=-1;
+    (listen || reply).focus({preventScroll:true});
+    revealReply(reply,true);
+  }
+
   // Only an explicitly started session can read a reply or reopen the mic.
   function readAnswer(button, text, conversation=null) {
     const same=narration?.button===button;
+    const authorized=!conversation && browserVoicePrompt===button;
     stopVoice(!!conversation);
-    if (same || !available()) return;
+    if (same || !available(true)) return;
     const lines=spokenLines(text);
     if (!lines.length) return;
     if (conversation) startTalk.textContent='Interrupt & speak';
@@ -1496,17 +1586,26 @@
     button.textContent='Stop';
     button.setAttribute('aria-pressed','true');
 
-    function failed(interrupted=false) {
+    function failed(reason,voice) {
       if (narration!==current) return;
       stopVoice();
-      voiceStatus.textContent=interrupted?'Playback interrupted. Tap Listen to try again.':
-        'This browser could not read the answer aloud. Check the installed voices.';
+      button.textContent='Retry';
+      if (reason==='interrupted' || reason==='canceled')
+        voiceStatus.textContent='Playback interrupted. Tap Retry.';
+      else if (reason==='not-allowed' || reason==='NotAllowedError')
+        voiceStatus.textContent='Playback blocked. Tap Retry to play directly.';
+      else {
+        if (voice) retryVoice.set(button,voiceId(voice));
+        voiceStatus.textContent='Voice did not play. Check device speech settings and tap Retry.';
+      }
     }
     function readLine(index) {
       if (narration!==current) return;
       const line=lines[index];
       if (!line) {
         current.end();
+        voiceStatus.textContent='';
+        retryVoice.delete(button);
         standby();
         if (!conversation?.auto || conversation!==session) return;
         again=setTimeout(()=>{
@@ -1514,24 +1613,35 @@
         },Math.max(360,1550-(Date.now()-lastSubmit)));
         return;
       }
-      const u=utterance=new window.SpeechSynthesisUtterance(line.text);
-      u.lang=line.lang;
-      const voices=synth.getVoices?.() || [];
-      const lang=code=>code.toLowerCase().replace('_','-');
-      const preferred=lang(line.lang);
-      const matches=voices.filter(v=>lang(v.lang).split('-')[0]===preferred.split('-')[0]);
-      const exact=matches.filter(v=>lang(v.lang)===preferred);
-      const pool=exact.length?exact:matches;
-      const chosen=pool.find(v=>v.localService) || pool[0];
-      if (chosen) {
-        u.voice=chosen;
-        u.lang=chosen.lang;
+      const voices=browserVoices(),pool=installedVoices(line.lang,voices);
+      const chosen=pool.find(v=>voiceId(v)!==retryVoice.get(button)) || pool[0];
+      // Some Android browsers expose an empty list until the first native
+      // speak. Keep that call in the tap. A known remote-only match needs
+      // explicit, one-reply confirmation and can never be auto-authorized.
+      if (!chosen && !authorized && voices.some(v=>v.localService===false &&
+        String(v.lang).toLowerCase().split(/[-_]/)[0]===line.lang.split('-')[0])) {
+        stopVoice();
+        browserVoicePrompt=button;
+        button.textContent='Use browser voice';
+        voiceStatus.textContent='Your browser may process this reply online. Tap Use browser voice to continue.';
+        return;
       }
+      let u;
+      try {
+        u=utterance=new window.SpeechSynthesisUtterance(line.text);
+        if (chosen) u.voice=chosen;
+        u.lang=chosen?.lang || line.lang;
+        u.volume=1;
+        if (chosen && voiceCheck?.reply.contains(button) && line.lang==='en-US')
+          voiceCheck.reply.querySelector('select').value=voiceId(chosen);
+      } catch (error) { return failed(error.name,chosen); }
+      voiceStatus.textContent='Starting voice…';
       let started=false,paused=false;
       const live=()=>narration===current && utterance===u;
       function start() {
         if (!live() || started) return;
         started=true;
+        voiceStatus.textContent=chosen?'Reading aloud…':'Browser voice may process text online.';
         pause.disabled=false;
         pause.textContent='Pause';
         window.AmrCharacter?.speak(sprite,true,line.text,u.rate,u.voice?.voiceURI || u.lang);
@@ -1568,29 +1678,36 @@
         if (!live()) return;
         // A phone can end an utterance while paused instead of reporting
         // an error. A partial reply must never arm the next hands-free turn.
-        if (!available()) return stopVoice();
-        if (paused || current.requestedPause || synth.paused) return failed(true);
+        if (!available(true)) return stopVoice();
+        if (paused || current.requestedPause || synth.paused) return failed('interrupted');
+        if (!started || (event?.elapsedTime===0 && performance.now()-queuedAt<80 && line.text.length>5))
+          return failed('silent',chosen);
         clearInterval(timer);
         pause.disabled=true;
         window.AmrCharacter?.speechEvent(sprite,'end',event);
         readLine(index+1);
       };
-      u.onerror=event=>{if (live()) failed(['interrupted','canceled'].includes(event.error));};
+      u.onerror=event=>{if (live()) failed(event?.error,chosen);};
       // Some phone voices report only speaking/paused. Never infer successful
       // completion from silence, since doing so could reopen a hands-free mic.
       const queuedAt=performance.now();
       let silentAt=0;
       timer=setInterval(()=>{
         if (!live()) return;
-        if (!available()) return stopVoice();
+        if (!available(true)) return stopVoice();
         if (!started && synth.speaking) start();
         if (started && typeof synth.paused==='boolean') setPaused(synth.paused);
         if (paused || synth.speaking || synth.pending) silentAt=0;
         else if (!silentAt) silentAt=performance.now();
-        else if (performance.now()-silentAt>(started?1600:12000)) failed();
-        if (!started && performance.now()-queuedAt>15000) failed();
+        else if (performance.now()-silentAt>(started?1600:5000)) failed('silent',chosen);
+        if (!started && performance.now()-queuedAt>8000) failed('timeout',chosen);
       },220);
-      try { synth.speak(u); } catch { failed(); }
+      try {
+        // Mobile browsers can retain a paused queue after an OS interruption.
+        // Keep the first speak call in the tap handler for user activation.
+        if (synth.paused && !synth.pending && !synth.speaking) synth.resume();
+        synth.speak(u);
+      } catch (error) { failed(error.name,chosen); }
     }
     readLine(0);
   }
@@ -1615,6 +1732,7 @@
         session.waiting=false;
         readAnswer(listen,copy,session);
       }
+      return listen;
     }
   }
 

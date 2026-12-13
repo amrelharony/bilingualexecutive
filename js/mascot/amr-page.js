@@ -41,7 +41,7 @@
             delete status.dataset.chapter;
             status.style.removeProperty('--amr-status-top');
         }
-        if (status.dataset.notice==='chat') {
+        if (status.dataset.notice==='chat' || status.dataset.notice==='tilt') {
             shell.dataset.amrRetry='true';
             shell.style.setProperty('--amr-status-height',status.offsetHeight+'px');
         } else if (shell.dataset.toolOpen==='true') {
@@ -99,7 +99,7 @@
     automatic?.addEventListener('click',()=>restorePosition(null));
     function pinNotice(previous,adjusted) {
         positionControls();
-        if (status.dataset.notice==='chat') return;
+        if (status.dataset.notice==='chat' || status.dataset.notice==='tilt') return;
         if (status.dataset.notice!=='pin') undoPosition=previous;
         notice('pin',adjusted?'Amr moved nearby to keep the page clear.':'Amr stays where you put him.','Undo',()=>restorePosition(undoPosition));
         dismissTimer=setTimeout(()=>{
@@ -736,6 +736,24 @@
         if (document.activeElement===trigger) action.focus({preventScroll:true});
     });
     window.addEventListener('amr-chat-loaded',()=>closeStatus());
+    window.addEventListener('amr-tilt-advice', e => {
+        if (!e.detail.text) {
+            if (status.dataset.notice==='tilt') closeStatus();
+            return;
+        }
+        if (!eligible() || !status.hidden || !optionsButton || isQuiet() || document.activeElement?.matches(editor)) return;
+        notice('tilt',e.detail.text,'Settings',()=>{
+            closeStatus();
+            // Let the original tap finish bubbling to the outside-click handler.
+            requestAnimationFrame(()=>{
+                if (optionsButton.getAttribute('aria-expanded')!=='true') optionsButton.click();
+                requestAnimationFrame(()=>document.querySelector('#app-options-panel [data-amr-tilt]')?.focus());
+            });
+        });
+        dismissTimer=setTimeout(()=>{
+            if (!status.contains(document.activeElement)) closeStatus();
+        },8500);
+    });
     window.addEventListener('amr-scene-preview', e => {
         const scene = window.AmrPose?.scenes.find(item => item.kind === e.detail?.kind);
         if (!scene || !window.AmrArt?.has(scene.pose) || !enabled || window.AmrScenes?.allowed?.(scene.pose)===false) return;

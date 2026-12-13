@@ -1,0 +1,59 @@
+#amr-phone-check {
+    max-width: 33rem;
+    margin: 1rem auto;
+    padding: 12px 15px 16px;
+    border: 1px solid #8eb7ad;
+    border-radius: 16px;
+    background: #113b36;
+    color: #fff;
+    text-align: left;
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: 400;
+    line-height: 1.4;
+}
+#amr-phone-check [hidden], #amr-phone-check[hidden] { display:none!important; }
+#amr-phone-check header, #amr-phone-check [data-check-sync] {
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    justify-content:space-between;
+    gap:6px;
+}
+#amr-phone-check button {
+    padding:8px 14px;
+    min-height:44px;
+    min-width:44px;
+    border:1px solid #c5e3dc;
+    border-radius:10px;
+    color:#103b35;
+    background:#fffdf5;
+    font:inherit;
+    font-weight:650;
+    text-align:center;
+    overflow-wrap:anywhere;
+    cursor:pointer;
+}
+#amr-phone-check button:disabled {opacity:.8}
+#amr-phone-check button:focus-visible {outline: 2px solid #f2bc6c; outline-offset:3px}
+#amr-phone-check [data-dismiss] {padding:6px;color:#bef0e3;background:none;border:0}
+#amr-phone-check .amr-check-actions {display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}
+#amr-phone-check .amr-check-actions button {flex:1 1 7rem}
+#amr-phone-check [data-amr-tilt] {background:#9ce7cd}
+#amr-phone-check p {margin:6px 0 0;font-size:.9375rem;color:#f6fffb;line-height:1.45}
+#amr-phone-check .amr-check-lean {display:flex;align-items:center;gap:12px;margin:12px 0;font-size:.85rem;color:#b8e4d6}
+#amr-phone-check i {flex:auto;height:4px;position:relative;background:#628982;border-radius:4px}
+#amr-phone-check i::after {
+    content:"";
+    position:absolute;
+    top:50%;
+    left:calc(50% + var(--lean,0) * 48%);
+    transform:translate(-50%,-50%);
+    height:14px;
+    width:14px;
+    border-radius:50%;
+    background:#f6c27d;
+}
+#amr-phone-check [data-check-sync] {border-top:1px solid #628982;margin-top:12px;padding-top:12px}
+#amr-phone-check [data-check-sync] p {margin:0;flex:auto}
+#amr-phone-check [data-check-sync] button {border-color:#94b7ac;color:#fff;background:transparent}

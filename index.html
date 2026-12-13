@@ -113,7 +113,7 @@
     <link rel="stylesheet" href="assets/editorial-workspaces.css?v=2">
     <link rel="stylesheet" href="assets/community-dialog.css?v=1">
     <link rel="stylesheet" href="assets/tool-inputs.css?v=1">
-    <link rel="stylesheet" href="assets/mascot-chat.css?v=devices-1">
+    <link rel="stylesheet" href="assets/mascot-chat.css?v=phone-1">
     <link rel="stylesheet" href="assets/amr-tasks.css?v=sense-1">
     <link rel="stylesheet" href="assets/amr-character.css?v=finish-1">
     <link rel="stylesheet" href="assets/amr-coach.css?v=sense-1">
@@ -124,7 +124,7 @@
     <link rel="stylesheet" href="assets/amr-bank.css?v=presence-1">
     <link rel="stylesheet" href="assets/amr-bridge.css?v=sense-1">
     <link rel="stylesheet" href="assets/companion-sprites.css?v=scene-1">
-    <link rel="stylesheet" href="assets/amr-page.css?v=amr-audit-2">
+    <link rel="stylesheet" href="assets/amr-page.css?v=phone-1">
     <link rel="stylesheet" href="assets/amr-life.css?v=sense-1">
     <link rel="stylesheet" href="assets/amr-study.css?v=life-1">
     <link rel="stylesheet" href="assets/reading-room.css?v=1">
@@ -267,6 +267,10 @@
                     <span class="sidebar-label">Amr on page</span>
                     <span class="sidebar-icon"><i class="fa-regular fa-eye" aria-hidden="true"></i></span>
                 </button>
+                <button type="button" class="sidebar-item" data-amr-tilt hidden aria-pressed="false">
+                    <span class="sidebar-label" data-tilt-label>Enable tilt</span>
+                    <span class="sidebar-icon"><i class="fa-solid fa-mobile-screen" aria-hidden="true"></i></span>
+                </button>
                 <details class="amr-settings-group" id="amr-behavior-settings" x-effect="if (!open) $el.open = false">
                     <summary class="sidebar-item"><span class="sidebar-label">Amr’s behavior</span><i class="fa-solid fa-sliders" aria-hidden="true"></i></summary>
                     <div class="amr-modes">
@@ -290,10 +294,6 @@
                         </a>
                     </div>
                 </details>
-                <button type="button" class="sidebar-item" data-amr-tilt hidden aria-pressed="false">
-                    <span class="sidebar-label" data-tilt-label>Enable tilt</span>
-                    <span class="sidebar-icon"><i class="fa-solid fa-mobile-screen" aria-hidden="true"></i></span>
-                </button>
                 <details x-show="viewMode === 'ebook'" class="amr-settings-group"
                          x-data="{ choices: window.AmrPose?.scenes || [] }" @amr-scenes-change.window="choices = window.AmrPose?.scenes || []">
                     <summary class="sidebar-item"><span class="sidebar-label">Amr scenes</span><i class="fa-solid fa-sun" aria-hidden="true"></i></summary>
@@ -23785,9 +23785,23 @@ END-IF."></textarea>
    <script src="js/mascot/amr-art.js?v=amr-audit-2" defer></script>
    <script src="js/mascot/amr-life.js?v=amr-audit-2" defer></script>
    <script src="js/mascot/amr-dialogue.js?v=amr-audit-2" defer></script>
-   <script src="js/mascot/mascot-loader.js?v=devices-1" defer></script>
-   <script src="js/mascot/amr-page.js?v=amr-audit-2" defer></script>
-   <script src="js/mascot/amr-motion.js?v=devices-1" defer></script>
+   <script src="js/mascot/mascot-loader.js?v=phone-1" defer></script>
+   <script src="js/mascot/amr-page.js?v=phone-1" defer></script>
+   <script>
+       // The phone check is opt-in and uses the regular tilt and chat controls.
+       if (new URLSearchParams(location.search).get('amr-check') === '1') {
+           const section = document.createElement('section');
+           section.id = 'amr-phone-check';
+           section.setAttribute('aria-label','Amr phone check');
+           section.hidden = true;
+           section.innerHTML = '<button type="button" data-amr-tilt hidden aria-pressed="false"><span data-tilt-label>Enable tilt</span></button>';
+           document.currentScript.before(section);
+           const check = document.createElement('script');
+           check.src = 'js/mascot/amr-phone-check.js?v=phone-1';
+           document.head.appendChild(check);
+       }
+   </script>
+   <script src="js/mascot/amr-motion.js?v=phone-1" defer></script>
    <script src="js/mascot/amr-milestones.js?v=sense-1" defer></script>
    <script src="js/mascot/amr-awareness.js?v=amr-audit-2" defer></script>
    <script src="js/mascot/amr-office.js?v=amr-audit-2" defer></script>

@@ -19,7 +19,7 @@
     let requesting = false;
     let attempt = 0;
     let feedback = '';
-    let neutral;
+    let neutral, gravitySign, lastLean = '';
     let orientationAllowed = false, motionAllowed = false, motionReady = false, received = '';
     let lastSensorCue = -9000, sensorZone = '', tiltStartled = false, gravityReady = false, lowSince = null, flying = null, tiltX = 0;
     let readingTimeout;
@@ -218,8 +218,13 @@
         else if (feedback) label = feedback;
         else if (listening && !received) label = 'Waiting for phone tilt…';
         else if (enabled && received === 'motion') label = 'Motion only · turn off';
+        else if (enabled && received === 'gravity') label = 'Tilt via motion · turn off';
         else if (enabled && !received) label = orientationAllowed ? 'Tilt on · close menu to start' : 'Motion only · turn off';
+        const state = !supported ? 'unavailable' : reduced.matches || mode() === 'quiet' || pageOff() ? 'paused'
+            : requesting ? 'requesting' : !enabled ? feedback ? feedback.startsWith('Tilt blocked') ? 'blocked' : 'unavailable' : 'off'
+            : received === 'tilt' ? 'ready' : received || (listening ? 'listening' : 'armed');
         controls.forEach(button => {
+            button.dataset.tiltState = state;
             if (button.hidden !== !touch) button.hidden = !touch;
             button.disabled = !supported || reduced.matches || mode() === 'quiet' || requesting || pageOff() && !enabled;
             button.setAttribute('aria-pressed', String(enabled));
@@ -234,6 +239,7 @@
         clearTimeout(touchTimeout);
         touching = false;
         hover(null);
+        lean(0);
         track(0, 0);
         forget(pageFigure);
     }
@@ -358,7 +364,7 @@
     }
     function calibrate() {
         inverted=false;
-        neutral = null;
+        neutral = gravitySign = null;
         gravityReady = motionReady = tiltStartled = false; lowSince = flying = shakeStep = null; tiltX = 0; sensorZone = ''; lastSensorCue = -9000;
         sensorLockedUntil = 0; physicalPose = '';
         pageFigure?.dispatchEvent(new Event('amr-sensor-stop'));
@@ -381,18 +387,27 @@
     function signal(kind) {
         if (received === kind) return;
         clearTimeout(readingTimeout);
+        if (received === 'motion' && kind !== 'motion') advise('');
         received = kind;
         updateButtons();
+    }
+    function advise(text) {
+        window.dispatchEvent(new CustomEvent('amr-tilt-advice', { detail: { text } }));
     }
     function waitForSignal() {
         clearTimeout(readingTimeout);
         received = '';
         readingTimeout = setTimeout(() => {
             // A working accelerometer does not mean the browser supplies tilt.
-            if (motionReady && expressive()) { signal('motion'); return; }
+            if (motionReady && expressive()) {
+                signal('motion');
+                advise('Motion detected, but no tilt. Check motion access in your browser.');
+                return;
+            }
             enabled = false;
             feedback = 'No tilt signal · retry';
             availability();
+            advise('No tilt signal. Allow motion in your browser, then try again.');
         }, 5000);
     }
     function screenChanged() {
@@ -409,15 +424,13 @@
     }
     // A small tilt past the edge of the gamma range can flip both Euler angles
     // by nearly 180 degrees. Compare unit vectors in screen coordinates instead.
-    function relativeTilt(gamma, beta, angle) {
+    function relativeTilt(u, v, z, angle, source, angles) {
         const rad = Math.PI / 180;
-        const a = angle * rad, b = beta * rad, g = gamma * rad;
-        const u = Math.sin(g) * Math.cos(b), v = Math.sin(b);
+        const a = angle * rad;
         const x = u * Math.cos(a) + v * Math.sin(a);
         const y = v * Math.cos(a) - u * Math.sin(a);
-        const z = Math.cos(g) * Math.cos(b);
-        if (!neutral || neutral.angle !== angle) {
-            neutral = { x, y, z, angle };
+        if (!neutral || neutral.angle !== angle || neutral.source !== source) {
+            neutral = { x, y, z, angle, source, angles };
             return [0, 0];
         }
         // Rotate the resting direction to +Z, keeping left/right and up/down
@@ -427,23 +440,57 @@
         const k = (dot + sign * z) / (1 + sign * n.z);
         const dx = x - n.x * k, dy = sign * (y - n.y * k);
         const length = Math.hypot(dx, dy);
-        if (length < 1e-6) return [0, dot < 0 ? 180 : 0];
-        const scale = Math.atan2(length, dot) / (length * rad);
-        return [dx * scale, dy * scale];
+        if (length < 1e-6 && dot < 0) return [0, 180];
+        const scale = length < 1e-6 ? 0 : Math.atan2(length, dot) / (length * rad);
+        let horizontal = dx * scale;
+        // Upright, a turn toward one side barely moves the gravity vector.
+        // Compare screen normals in the starting phone frame. The paired
+        // alpha/gamma changes at the vertical singularity cancel each other.
+        const rest = n.angles;
+        if (angles && rest && Math.abs(n.z) < .72 && Math.abs(horizontal) < 12) {
+            const turn = angles.alpha - rest.alpha;
+            const nx = Math.sin(angles.g), ny = -Math.sin(angles.b) * Math.cos(angles.g);
+            const rx = nx * Math.cos(turn) - ny * Math.sin(turn);
+            const ry = nx * Math.sin(turn) + ny * Math.cos(turn);
+            const rz = z * Math.cos(rest.b) - ry * Math.sin(rest.b);
+            const right = rx * Math.cos(rest.g) - rz * Math.sin(rest.g);
+            const down = -ry * Math.cos(rest.b) - z * Math.sin(rest.b);
+            const side = Math.asin(clamp(right * Math.cos(a) + down * Math.sin(a))) / rad;
+            const weight = Math.min(1, (.72 - Math.abs(n.z)) / .42, (12 - Math.abs(horizontal)) / 6);
+            if (Math.abs(side) > Math.abs(horizontal) && (Math.abs(horizontal) < 3 || horizontal * side > 0)) {
+                horizontal += (clamp(side / 22) * 22 - horizontal) * weight;
+            }
+        }
+        return [horizontal, dy * scale];
+    }
+    function lean(degrees) {
+        const strength = mode() === 'professional' ? .5 : 1;
+        const value = Math.sign(degrees) * Math.min(1, Math.max(0, Math.abs(degrees) - 2.5) / 17) * strength;
+        const next = value ? value.toFixed(2) : '';
+        if (next === lastLean) return;
+        lastLean = next;
+        if (next) pageFigure.style.setProperty('--amr-tilt-x', next);
+        else pageFigure.style.removeProperty('--amr-tilt-x');
     }
     function rotate(event) {
         if (!Number.isFinite(event.gamma) || !Number.isFinite(event.beta)) return;
-        const [horizontal, vertical] = relativeTilt(event.gamma, event.beta, screenAngle());
-        signal('tilt');
+        const rad = Math.PI / 180, b = event.beta * rad, g = event.gamma * rad;
+        const angles = Number.isFinite(event.alpha) ? {alpha:event.alpha * rad,b,g} : null;
+        applyTilt('tilt', Math.sin(g) * Math.cos(b), Math.sin(b), Math.cos(g) * Math.cos(b), angles);
+    }
+    function applyTilt(source, x, y, z, angles) {
+        const [horizontal, vertical] = relativeTilt(x, y, z, screenAngle(), source, angles);
+        signal(source);
         shareTilt(clamp(horizontal / 90), clamp(vertical / 120));
         const now = performance.now();
         if (touching || look || document.activeElement?.matches(formField) || now < sensorLockedUntil) return;
         tiltX = horizontal;
         if (flying) return;
+        lean(horizontal);
         const amount = Math.hypot(horizontal, vertical);
         if (amount < 32) tiltStartled = false;
         if (amount < 90) inverted = false;
-        if (amount < 7) {
+        if (amount < 4) {
             if (sensorZone) activeFigure()?.dispatchEvent(new Event('amr-sensor-stop'));
             if (physicalPose) cue(activeFigure(), 'recover', 650, 'sensor');
             sensorZone = '';
@@ -451,7 +498,10 @@
             track(0, 0);
             return;
         }
-        track(horizontal / 30, vertical / 30);
+        track(horizontal / 25, vertical / 25);
+        // Leave the active prop in place. The lean and head tracking above
+        // still respond, without requesting a competing clip on every sample.
+        if (['tool-input','tool-result','thinking','cheer'].includes(window.AmrPose?.current?.pose)) return;
         const bearing = direction(horizontal, vertical, 7, 7, sensorZone);
         if (expressive() && Math.abs(vertical)>128 && !inverted && window.AmrCharacter &&
             cue(activeFigure(), 'feel-impressed-2', 1540, 'sensor')) {
@@ -462,7 +512,7 @@
             sensorZone = physicalPose = '';
             return;
         }
-        const stance = !expressive() ? '' : Math.abs(horizontal) >= (physicalPose ? 14 : 19)
+        const stance = !expressive() ? '' : Math.abs(horizontal) >= (physicalPose ? 10 : 14)
             ? (horizontal < 0 ? 'balance-left' : 'balance-right') : vertical <= (physicalPose ? -14 : -19) ? 'lean-in' : '';
         if (amount >= 11 && (stance !== physicalPose || !stance && bearing !== sensorZone) && now - lastSensorCue > 145 &&
             cue(activeFigure(), stance ? physics(stance,amount/53) : 'gaze-' + bearing, 0, 'sensor')) {
@@ -499,10 +549,23 @@
         if (!valid(sample)) return;
         const now = performance.now();
         motionReady = true;
-        if (!orientationAllowed && expressive()) signal('motion');
+        if (!orientationAllowed && expressive() && !received) signal('motion');
         shake(sample, now);
-        if (!expressive() || now < sensorLockedUntil || !valid(vector)) return;
+        if (now < sensorLockedUntil || !valid(vector)) return;
         const magnitude = Math.hypot(vector.x, vector.y, vector.z);
+        // Some phones supply only gravity samples. Ignore bumps, never work
+        // around an explicit orientation refusal, and yield to orientation
+        // as soon as it arrives. Platforms disagree on the gravity sign.
+        if (received !== 'tilt' && (orientationAllowed || !orientation) && magnitude > 8 && magnitude < 11.5) {
+            if (!gravitySign) {
+                const angle = screenAngle() * Math.PI / 180;
+                const up = vector.y * Math.cos(angle) + vector.x * Math.sin(angle);
+                gravitySign = Math.sign(Math.abs(vector.z) > 3 ? vector.z : up) || 1;
+            }
+            const unit = gravitySign / magnitude;
+            applyTilt('gravity', -vector.x * unit, vector.y * unit, vector.z * unit);
+        }
+        if (!expressive()) return;
         if (magnitude >= 6) {
             lowSince = null;
             if (flying) { cue(flying, 'land', 820, 'sensor'); lastSensorCue = now; flying = null; }
@@ -582,6 +645,7 @@
         if (!event.isTrusted || requesting || reduced.matches || mode() === 'quiet' || !supported || pageOff() && !enabled) return;
         feedback = '';
         received = '';
+        advise('');
         if (enabled) {
             enabled = false;
             clearLook();
@@ -598,7 +662,7 @@
             if (current === attempt && !reduced.matches && mode() !== 'quiet' && !pageOff()) {
                 orientationAllowed = canTilt; motionAllowed = canMove;
                 enabled = canTilt || canMove;
-                if (!enabled) feedback = 'Tilt blocked · retry';
+                if (!enabled) feedback = 'Tilt blocked · allow motion and retry';
             }
         } finally {
             if (current === attempt) requesting = false;

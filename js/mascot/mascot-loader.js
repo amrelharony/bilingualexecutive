@@ -24,7 +24,7 @@
     if (!pending) {
       pending = (window.AmrDialogue ? Promise.resolve() : loadScript('amr-dialogue.js?v=amr-audit-2'))
         .then(() => loadScript('book-chat.js?v=amr-audit-2'))
-        .then(() => loadScript('mascot-assistant.js?v=devices-1'))
+        .then(() => loadScript('mascot-assistant.js?v=phone-1'))
         .catch(error => { pending = null; throw error; });
     }
     return pending;

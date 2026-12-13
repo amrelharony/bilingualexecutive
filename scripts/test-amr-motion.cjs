@@ -839,6 +839,49 @@ test('hidden Amr does not request sensors and a pending permission cannot re-ena
     assert.equal(s.pose(),'idle');
 });
 
+test('an upright phone visibly leans the active tool result without replacing its prop or responding to angle jitter',async()=>{
+    const s=stage();
+    const turn=(alpha,gamma)=>s.window.emit('deviceorientation',{alpha,gamma,beta:89});
+    const lean=()=>Number(s.figure.style['--amr-tilt-x']||0);
+    s.window.emit('amr-pose-change',{detail:{pose:'tool-result'}});
+    s.button.emit('click',{isTrusted:true});await flush();
+    assert.equal(s.button.dataset.tiltState,'listening');
+    turn(0,0);
+    assert.equal(s.button.dataset.tiltState,'ready');
+    turn(-75,75);assert.equal(lean(),0,'equivalent rotations cancel near the vertical singularity');
+    turn(0,18);s.tick(320);
+    assert.ok(lean()>.8);assert.ok(+s.figure.style['--amr-head-x']>.6);
+    assert.equal(s.pose(),'tool-result');
+    turn(0,-18);s.tick(320);
+    assert.ok(lean()<-.8);assert.ok(+s.figure.style['--amr-head-x']<-.6);
+    assert.equal(s.pose(),'tool-result');
+    turn(0,1);assert.equal(lean(),0);
+    turn(0,20);s.window.emit('pagehide');
+    assert.equal(lean(),0);
+});
+
+test('gravity-only phones lean both ways, reject bumps, reset on orientation and respect an explicit refusal',async()=>{
+    for(const sign of [1,-1]){
+        const s=stage();
+        const move=x=>s.window.emit('devicemotion',{accelerationIncludingGravity:{x:x*sign,y:0,z:9*sign}});
+        s.button.emit('click',{isTrusted:true});await flush();
+        move(0);
+        assert.equal(s.button.dataset.tiltState,'gravity');
+        move(18);assert.equal(s.figure.style['--amr-tilt-x'],undefined);
+        move(-3);assert.ok(+s.figure.style['--amr-tilt-x']>.8);
+        move(3);assert.ok(+s.figure.style['--amr-tilt-x']<-.8);
+        s.window.emit('deviceorientation',{gamma:0,beta:40});
+        assert.equal(s.button.dataset.tiltState,'ready');
+        move(3);assert.equal(s.figure.style['--amr-tilt-x'],undefined);
+    }
+    const s=stage();
+    s.window.DeviceOrientationEvent.requestPermission=async()=>'denied';
+    s.button.emit('click',{isTrusted:true});await flush();
+    for(const x of [0,3,-3])s.window.emit('devicemotion',{accelerationIncludingGravity:{x,y:0,z:9}});
+    assert.equal(s.button.dataset.tiltState,'motion');
+    assert.equal(s.figure.style['--amr-tilt-x'],undefined);
+});
+
 test('rapid scrolling braces once and recovers, a horizontal swipe near Amr moves his jacket', () => {
     const s = stage();
     s.document.emit('wheel',{deltaY:240,deltaX:0});
