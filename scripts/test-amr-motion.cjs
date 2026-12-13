@@ -483,7 +483,7 @@ test('a missing walk animation preserves the requested direction on its standing
 });
 
 // Drive the same page and input handlers with a single deterministic animation clock.
-function stage(panel = null) {
+function stage(panel = null, display = {}) {
     let clock = 0, serial = 0, chats = 0, paint, saved;
     const tasks = new Map(), hovers = [];
     function later(fn, ms) { tasks.set(++serial, {fn, at:clock + ms}); return serial; }
@@ -549,7 +549,7 @@ function stage(panel = null) {
         getElementById:id => ({'amr-page-companion':container,'amr-auto-position':automatic})[id]
     });
     const window = node({
-        isSecureContext:true, DeviceOrientationEvent:{}, DeviceMotionEvent:{},
+        screen:display, isSecureContext:true, DeviceOrientationEvent:{}, DeviceMotionEvent:{},
         Alpine:{$data:() => ({viewMode:'book'}), effect:f => f(), nextTick:f => f()},
         safeStorage:{get() {}, set() {}, getJSON() {}, setJSON(key, value) { saved = value; },remove(){saved=undefined;}},
         AmrArt:{has:() => true, paint(el, pose) { paint = pose; }, cancel() {}},
@@ -561,7 +561,7 @@ function stage(panel = null) {
         Event:class {constructor(type) { this.type = type; }},
         CustomEvent:class {constructor(type, {detail}) { this.type = type; this.detail = detail; }},
         CSS:{escape:v => v}, getComputedStyle:() => ({getPropertyValue:() => ''}),
-        matchMedia:() => reduced, performance:{now:() => clock}, setTimeout:later,
+        matchMedia:q => q==='(pointer: coarse)' ? {matches:!!display.coarse} : reduced, performance:{now:() => clock}, setTimeout:later,
         clearTimeout:id => tasks.delete(id), requestAnimationFrame:fn => later(fn, 16),
         cancelAnimationFrame:id => tasks.delete(id), MutationObserver:class {observe() {} disconnect() {}},
         IntersectionObserver:class {constructor(fn) { this.fn = fn; } observe() { this.fn([{isIntersecting:true}]); }}
@@ -584,6 +584,15 @@ function stage(panel = null) {
         }
     };
 }
+
+test('phone sizing follows the short screen edge in either orientation and leaves tablets and mouse layouts alone',()=>{
+    for (const [width,height,coarse,phone] of [[360,772,true,true],[772,360,true,true],[844,390,true,true],[1024,768,true,false],[772,360,false,false]]) {
+        const s=stage(null,{width,height,coarse});
+        assert.equal(s.container.dataset.phone==='true',phone);
+        s.window.emit('resize');s.tick(300);
+        assert.equal(s.container.dataset.phone==='true',phone);
+    }
+});
 
 test('a shaky tap or transparent margin opens chat and never pins, while deliberate movement offers undo or reset',()=>{
     const s=stage();

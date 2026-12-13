@@ -12,8 +12,9 @@
     isolation: isolate;
     pointer-events: none;
 }
-/* Size follows screen width only. Mobile browser chrome changing height
-   must never resize the artwork or move it to another part of the page. */
+/* Keep phone artwork the same size in both orientations. Wider devices
+   follow the layout width, independent of toolbar and keyboard height. */
+#amr-page-companion[data-phone] { width: 48px; }
 @media (max-width: 1149px) {
     #amr-page-companion { width: 60px; }
 }

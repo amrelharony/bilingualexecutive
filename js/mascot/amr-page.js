@@ -2,6 +2,11 @@
 (() => {
     'use strict';
     const companion = document.getElementById('amr-page-companion');
+    // A phone can cross the tablet breakpoint when turned sideways. Use
+    // the short edge of its screen, independent of the keyboard and toolbar.
+    const screenEdge = Math.min(window.screen?.width, window.screen?.height);
+    if (screenEdge > 0 && screenEdge <= 540 && matchMedia('(pointer: coarse)').matches)
+        companion.dataset.phone = 'true';
     const figure = companion.querySelector('.amr-page-figure');
     const sprite = companion.querySelector('.amr-page-sprite');
     const note = companion.querySelector('.amr-page-note');
