@@ -363,11 +363,16 @@
         const occurrence = prop && pose === 'tool-result' ? activity : undefined;
         const first = track ? track.cells[stillMode() ? track.still : 0] : frames.get(pose);
         const prior = selections.get(sprite);
-        if (!first || (prior?.pose === pose && prior.clip === track && prior.occurrence === occurrence)) return;
+        if (!first) return;
+        if (prior?.pose === pose && prior.clip === track && prior.occurrence === occurrence) {
+            // A second tap while downloading hands the pending clip to the new timer.
+            if (!prior.ready && onReady) prior.readyCallback=onReady;
+            return;
+        }
         cancel(sprite,true);
         const remember = ambient && sceneIds.has(pose);
         const previous = remember && lastScene.get(sprite);
-        const state = { sprite, pose, clip:track, occurrence, remember, index:0, timer:0, visible:false, ready:false };
+        const state = { sprite, pose, clip:track, occurrence, remember, readyCallback:onReady, index:0, timer:0, visible:false, ready:false };
         selections.set(sprite, state);
         let prepared;
         if (track?.inserts?.length && !stillMode() && !navigator.connection?.saveData) {
@@ -409,7 +414,7 @@
                     state.clip = null;
                     // Both standing walk sprites are drawn facing right.
                     draw(sprite, fallback, pose, pose === 'walk-left' && fallback.atlas === 'character');
-                    onReady?.();
+                    state.readyCallback?.();
                     break;
                 }
                 if (selections.get(sprite) === state) selections.delete(sprite);
@@ -422,7 +427,8 @@
                 observer.observe(sprite);
             } else draw(sprite, first, pose, false);
             state.ready = true;
-            onReady?.();
+            state.readyCallback?.();
+            state.readyCallback=null;
         });
     }
     function warm(pose,{complete=false}={}) {

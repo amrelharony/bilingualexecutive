@@ -313,13 +313,16 @@
   // workspace pose, even when the user closes this panel immediately.
   const reducePortrait = window.matchMedia('(prefers-reduced-motion: reduce)');
   const animatedChat = () => window.AmrLife?.mode === 'playful' && !reducePortrait.matches;
-  let gestureTimer;
-  function paintPortrait(state) {
+  let gestureTimer,portraitTurn=0;
+  function paintPortrait(state,onReady) {
+    const turn=++portraitTurn;
     clearTimeout(gestureTimer);
     gestureTimer=0;
     if (!panel.open || !state || narration) return;
     portrait.title = state.caption ? state.caption + ' · Wave to Amr' : 'Wave to Amr';
     window.AmrArt?.paint(sprite, state.pose, () => {
+      if (turn!==portraitTurn || !panel.open) return;
+      onReady?.();
       if (panel.open && state.discover) window.AmrOffice?.discover?.(state.pose);
     }, state.activity);
   }
@@ -328,12 +331,25 @@
     return available(true) && !reducePortrait.matches && !narration && !recognition && !session &&
       ['balanced','playful'].includes(window.AmrLife?.mode);
   }
+  // Start the hold once the first frame is on screen. A cold atlas can take
+  // longer to arrive than a dance beat. A newer request cancels both timers.
+  function timedPortrait(pose, then, duration) {
+    const replay = sprite.dataset.pose === pose;
+    let started=false;
+    const begin=()=>{
+      if (started) return;
+      started=true;
+      clearTimeout(gestureTimer);
+      gestureTimer=setTimeout(then || restPortrait,duration || window.AmrArt?.preview?.(pose)?.duration || 1200);
+    };
+    paintPortrait({pose},begin);
+    if (replay) window.AmrArt?.replay?.(sprite);
+    if (sprite.dataset.pose===pose) begin();
+    else gestureTimer=setTimeout(restPortrait,9500);
+  }
   function gesture(pose, then, duration) {
     if (!pose || streaming || !responsivePortrait()) return;
-    const replay = sprite.dataset.pose === pose;
-    paintPortrait({pose});
-    if (replay) window.AmrArt?.replay?.(sprite);
-    gestureTimer = setTimeout(then || restPortrait, duration || window.AmrArt?.preview?.(pose)?.duration || 1200);
+    timedPortrait(pose,then,duration);
   }
   portrait.addEventListener('click', event => {
     if (narration) return stopVoice();
@@ -1236,9 +1252,7 @@
       const pose = scene.kind ? window.AmrScenes?.replay(scene) : scene.id;
       if (!pose) return;
       if (streaming) showScenes(false,true);
-      paintPortrait({pose});
-      window.AmrArt?.replay(sprite);
-      gestureTimer = setTimeout(restPortrait, scene.kind ? 6500 : window.AmrGallery.duration(scene.id) + 800);
+      timedPortrait(pose,restPortrait,scene.kind ? 6500 : window.AmrGallery.duration(scene.id) + 800);
       if (!gallery.hidden) gallery.querySelector('.amr-scene-count').textContent = 'In chat · ' + scene.label;
       searchStatus.textContent = 'In chat · ' + scene.label;
       return;
@@ -1483,6 +1497,7 @@
     if (!responsivePortrait()) return 'Motion is off. Choose Balanced or Playful and check reduced motion.';
     window.AmrInteractions?.record?.('played');
     if (dance) {
+      for (const beat of ['wave','cheer','spin']) window.AmrArt?.warm?.(beat,{complete:true});
       gesture('wave', () => gesture('cheer', () => gesture('spin'), 1000), 800);
       return 'Amr dances.';
     }

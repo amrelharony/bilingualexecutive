@@ -207,6 +207,17 @@ test('commands stay local, use only eligible book scenes, and respect aliases an
     assert.deepEqual(f.poses.length,count);
 });
 
+test('a cold portrait holds from its first painted frame and ignores a superseded callback',()=>{
+    const f=setup();commands(f);
+    const callbacks=[];
+    f.env.window.AmrArt.paint=(sprite,pose,ready)=>callbacks.push(ready);
+    f.env.play('/play reviewer');
+    assert.deepEqual([...f.timers.values()],[9500]);
+    f.env.play('/play octopus');
+    callbacks[0]();assert.deepEqual([...f.timers.values()],[9500]);
+    callbacks[1]();assert.deepEqual([...f.timers.values()],[2000]);
+});
+
 test('dance plays three cancellable beats using only the portrait timer',()=>{
     const f=setup();commands(f);
     const advance=()=>[...f.timers.keys()][0]();
@@ -241,11 +252,11 @@ test('playing a scene during a reply returns to the thread without closing chat 
         streaming:true, pageFigure:{closest:()=>null},appShell:{},document:{body:{classList:{contains:()=>false}},querySelector:()=>null},
         window:{AmrGallery:{duration:()=>1300},AmrArt:{replay(){events.push('replay');}}},
         gallery:{hidden:false},searchStatus:{},panel:{open:true,close(){events.push('close');}},
-        gestureTimer:0,sprite:{},clearSearchNote(){},clearTimeout(){},setTimeout(){},requestAnimationFrame(){},restPortrait(){},
+        gestureTimer:0,sprite:{dataset:{pose:'selfie'}},clearSearchNote(){},clearTimeout(){},setTimeout(){},requestAnimationFrame(){},restPortrait(){},
         showScenes(open,focus){d.gallery.hidden=!open;events.push([open,focus]);},
         paintPortrait(state){events.push(state.pose);}
     };
-    runInNewContext(section('  const previewInChat =','  function renderScenes(')+'\nthis.play=playScene;',d);
+    runInNewContext(section('  function timedPortrait(','  function gesture(')+section('  const previewInChat =','  function renderScenes(')+'\nthis.play=playScene;',d);
     d.play({id:'selfie',label:'Selfie'});
     assert.deepEqual(events,[[false,true],'selfie','replay']);
     assert.equal(d.searchStatus.textContent,'In chat · Selfie');
