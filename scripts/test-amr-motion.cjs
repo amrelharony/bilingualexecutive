@@ -1396,6 +1396,27 @@ test('a steep sideways tilt skids in place once, rests and yields to a deliberat
     }
 });
 
+test('a gentle screen-up steering arc can cross north without a gyro spike',async()=>{
+    for (const [mode,beta,pace,expect] of [['playful',0,55,true],['balanced',0,55,false],['playful',68,55,false],['playful',0,130,false]]) {
+        const s=await phoneStage(mode);
+        for (const alpha of [330,340,350,0,10,20,30]) {
+            s.window.emit('deviceorientation',{alpha,gamma:0,beta});s.tick(pace);
+        }
+        assert.equal(s.pose()==='spin',expect);
+        s.tick(1600);
+        for(const alpha of [20,35,170,10,25,15,25,10,20,30]){
+            s.window.emit('deviceorientation',{alpha,gamma:0,beta});s.tick(40);
+        }
+        assert.notEqual(s.pose(),'spin');
+    }
+});
+test('a fast return to portrait lets the first look-around finish',async()=>{
+    const s=await phoneStage();
+    s.window.orientation=90;s.window.emit('orientationchange');s.tick(450);
+    s.window.orientation=0;s.window.emit('orientationchange');s.tick(170);
+    assert.equal(s.pose(),'look-around');
+    s.tick(350);assert.equal(s.pose(),'idle');
+});
 test('a deliberate twist can interrupt the skid and finish across a screen turn',async()=>{
     const s=await phoneStage(),box=s.box();
     s.tilt(0);s.tilt(0,43);

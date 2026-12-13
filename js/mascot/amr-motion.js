@@ -72,6 +72,10 @@
         greeted = false;
         stroke.length = 0;
     }
+    window.addEventListener('amr-life-play', ({detail}) => {
+        // Ending a traced gesture on his head is not a second hover request.
+        if (detail?.played && ['circle-spin','tickle-zigzag'].includes(detail.pose)) leaveFigure();
+    });
     function onFigure(event) {
         if (event.pointerType !== 'mouse' || event.buttons || event.type !== 'pointermove' ||
             !(event.target === pageFigure || pageFigure.contains?.(event.target)) || !canGreet()) {
@@ -594,8 +598,9 @@
         const now = performance.now();
         if (now - lastRotate < 320) return;
         lastRotate = now;
-        const keepSpin = now < spinUntil && freePhone();
+        const keepSpin = (now < spinUntil || now-lastTurn < 900) && freePhone();
         calibrate(keepSpin);
+        if (keepSpin) sensorLockedUntil = Math.max(sensorLockedUntil, lastTurn + 900);
         if (listening) { waitForSignal(); updateButtons(); }
         // Recalibrate the screen without cutting short a deliberate twist.
         // The figure never changes anchors, even when the aspect ratio flips.
@@ -827,7 +832,14 @@
         shareTilt(clamp(horizontal / 90), clamp(vertical / 120));
         const now = performance.now();
         if (preview || touching || look || document.activeElement?.matches(formField) || interrupted() && !checkingTilt()) return;
-        if (phonePlay && freePhone() && posture(x,y,z,now)) return;
+        if (phonePlay && freePhone()) {
+            const spin = phonePlay.wheel?.(angles ? angles.alpha*180/Math.PI : null,z,now);
+            if (spin) {
+                phoneRest(false);
+                if (phoneReaction(spin,now)) return;
+            }
+            if (posture(x,y,z,now)) return;
+        }
         if (now < sensorLockedUntil) return;
         tiltX = horizontal;
         if (flying || heldSteady(horizontal, vertical)) return;
@@ -850,8 +862,8 @@
         const bearing = direction(tiltSector);
         // A steep sideways lean is a single illustrated slip, never a change
         // to layout. A real shake or twist can immediately take precedence.
-        const steep = Math.abs(horizontal) >= 35 && Math.abs(horizontal) > Math.abs(vertical);
-        if (amount > 35 && !tiltStartled && (!steep || now-lastSkid >= 4200) &&
+        const steep = Math.abs(horizontal) >= 32 && Math.abs(horizontal) > Math.abs(vertical);
+        if ((steep || amount > 35) && !tiltStartled && (!steep || now-lastSkid >= 4200) &&
             cue(activeFigure(), steep ? (horizontal < 0 ? 'skid-left' : 'skid-right') :
                 physics('startle',amount/100), steep ? 1200 : 930, 'sensor')) {
             if (steep) {

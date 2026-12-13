@@ -258,8 +258,13 @@
     }
     const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
     function place(x, y, b) {
-        companion.style.left = Math.round(x) + 'px';
-        companion.style.top = Math.round(y) + 'px';
+        // The visual viewport can turn a frame before Android's resize event.
+        // Clip the old anchor to the new screen without touching saved fractions.
+        const view=window.visualViewport;
+        const liveBounds=companion.dataset.phone && view && view.scale===1 &&
+            !view.offsetLeft && !view.offsetTop && window.CSS?.supports?.('height','100dvh');
+        companion.style.left = liveBounds ? 'min('+Math.round(x)+'px, 100dvw - 56px)' : Math.round(x)+'px';
+        companion.style.top = liveBounds ? 'min('+Math.round(y)+'px, 100dvh - 72px)' : Math.round(y)+'px';
         companion.dataset.side = x < (b.xMin + b.xMax) / 2 ? 'left' : 'right';
         companion.dataset.edge = y < (b.yMin + b.yMax) / 2 ? 'top' : 'bottom';
         companion.style.setProperty('--amr-note-space', Math.max(0, x - b.xMin - 3, b.xMax - x - 3) + 'px');
@@ -903,7 +908,18 @@
     function resize() {
         statusLayout();
         if (drag) drag.bounds = frameBounds(inCorner());
-        else { stopGlide(true); schedulePosition(); }
+        else {
+            stopGlide(true);
+            const view=window.visualViewport;
+            if (companion.dataset.phone && view && !companion.hidden) {
+                const r=figure.getBoundingClientRect();
+                if (r.bottom>view.offsetTop+view.height || r.right>view.offsetLeft+view.width) {
+                    position();
+                    return;
+                }
+            }
+            schedulePosition();
+        }
     }
     window.addEventListener('resize', resize);
     // Recheck line wrapping if a downloaded font replaces the fallback after first paint.

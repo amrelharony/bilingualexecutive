@@ -189,8 +189,8 @@
         // Repeating a gesture has a cooldown. A different gesture can still
         // respond once the renderer has finished the current reaction.
         const next = Object.create(null);
-        let down, flat, twist;
-        function reset() { down = flat = twist = null; }
+        let down, flat, twist, heading;
+        function reset() { down = flat = twist = heading = null; }
         function offer(pose, now, delay) {
             reset();
             if (now < (next[pose] ?? 0)) return;
@@ -214,6 +214,27 @@
             if (z <= .92) flat = null;
             else if (!flat || (drift > .052 && now-flat.at < 12000)) flat = {x,y,at:now};
         }
+        // A comfortable turn on a flat phone can be well below a gyroscope's
+        // spike threshold. Measure a continuous arc instead. Reject compass
+        // jumps, drift, rocking, posture changes and ordinary screen turns.
+        function wheel(deg, z, now) {
+            if (!Number.isFinite(deg) || z < .83) { heading=null; return; }
+            const start = () => ({angle:deg,at:now,last:now,arc:0});
+            if (!heading || now-heading.last>140 || now-heading.at>640) {
+                heading=start();
+                return;
+            }
+            const delta=((deg-heading.angle+540)%360)-180;
+            if (Math.abs(delta)>35 || delta * Math.sign(heading.arc) < -3) {
+                heading=start();
+                return;
+            }
+            heading.angle=deg;
+            heading.last=now;
+            heading.arc+=delta;
+            if (now-heading.at>=100 && Math.abs(heading.arc)>=46)
+                return offer('spin',now,5000);
+        }
         function rotation(rate, now) {
             if (!Number.isFinite(rate) || Math.abs(rate) < 120) { twist = null; return; }
             if (Math.abs(rate) < 300 || twist?.done) return;
@@ -224,7 +245,7 @@
             twist = {done:true};
             return result;
         }
-        return {posture, rotation, reset, get flatSince(){ return flat?.at; }};
+        return {posture, rotation, wheel, reset, get flatSince(){ return flat?.at; }};
     }
     function reset() {
         matched = 0;
