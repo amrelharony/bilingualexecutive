@@ -93,6 +93,33 @@ function player(plugins={}) {
     };
 }
 
+test('a slow or missing thumbs-up never stalls the high five or arrives after it ends',async()=>{
+    const plugins={};
+    runInNewContext(readFileSync(join(root,'js/mascot/amr-actions.js'),'utf8'),{window:plugins});
+    for (const pose of ['high-five-return','high-five-together']) {
+        for (const delay of ['on-time','late','failed']) {
+            const s=player(plugins), el=sprite();
+            let started=0;
+            s.art.paint(el,pose,()=>started++);
+            await s.load('motion-high-five');
+            assert.equal(started,1,'contact plays while the optional download is pending');
+            s.visible(el,true);
+            if (delay!=='late') await s.load('motion-delight',delay==='on-time');
+            const frames=[el.dataset.frame];
+            while (s.timers.size && frames.length<18) {s.step();frames.push(el.dataset.frame);}
+            assert.ok(frames.includes('motion-high-five-5'));
+            assert.equal(frames.includes('motion-delight-7'),delay==='on-time');
+            if (delay==='late') {
+                await s.load('motion-delight');
+                s.hidden(true);s.hidden(false);
+                assert.equal(s.timers.size,0,'a late ending cannot restart the gesture');
+                assert.equal(el.dataset.frame,'motion-high-five-8');
+            }
+            s.art.cancel(el);s.drained();
+        }
+    }
+});
+
 const all = '12345678';
 // Playback order uses one-based sheet cells, including shared and mirrored tracks.
 const sequences = [

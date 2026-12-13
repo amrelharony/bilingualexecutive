@@ -1,5 +1,5 @@
-/* Timed full-body cells. The player preloads each sheet in a sequence
-   before showing the first frame. The effects layer is optional. */
+/* Timed full-body cells. The player preloads required sheets before
+   showing the first frame. A separate ending may be optional. */
 (() => {
     'use strict';
     const sheets = ['suit','extras','study','physical','reading','errands','habits','surprise','desk','play','audit','measures','coach','day','weather'];
@@ -45,17 +45,19 @@
             });
             clips.set(id, {cells, timing, beats, still, loop:-1});
         }
-        function hold(id, ready, release, still, accents) {
+        function hold(id, ready, release, still, accents, optionalFrom) {
             const info = holds[id];
             performanceClip(info.ready, ready, id==='high-five' ? 2 : ready[0][1].length-1);
             performanceClip(info.release, release, still, accents);
             const start = clips.get(info.ready), finish = clips.get(info.release);
             // Scene previews and keyboard users get the whole gesture at once.
             const offset = start.cells.length-1;
+            if (optionalFrom) finish.optionalFrom = optionalFrom;
             clips.set(info.scene, {
                 cells:start.cells.slice(0,-1).concat(finish.cells),
                 timing:start.timing.slice(0,-1).concat(finish.timing),
                 beats:start.beats.slice(0,-1).concat(finish.beats),
+                optionalFrom:optionalFrom && offset+optionalFrom,
                 still:id==='high-five' ? offset : offset+still, loop:-1
             });
         }
@@ -67,7 +69,7 @@
         hold('high-five', [['high-five','0123',[70,100,130,230]]], [
             ['high-five','34567',[105,255,115,125,95]],
             ['delight','1657',[110,535,135,190]]
-        ], 1, {1:'spark',6:'star'});
+        ], 1, {1:'spark',6:'star'}, 5);
         hold('poked', [['land','7543',[70,110,130,240]]],
             [['land','32101234567',[90,80,100,170,100,90,175,120,130,350,180]]], 3, {3:'spark'});
         sequence('straighten','suit','01213',[110,135,180,100,380]);

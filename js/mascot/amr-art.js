@@ -316,9 +316,15 @@
         const { clip, sprite, pose } = state;
         if (state.timer || !state.ready || document.hidden || !state.visible || stillMode()) return;
         const next = state.index + 1 < clip.cells.length ? state.index + 1 : clip.loop;
-        if (next < 0) return;
+        if (next < 0 || state.endingSkipped) return;
         state.timer = setTimeout(() => {
             state.timer = 0;
+            // The high five ends on a complete standing pose. Only continue
+            // to the thumbs-up if its sheet arrived before this beat.
+            if (next === clip.optionalFrom && !state.endingReady) {
+                state.endingSkipped = true;
+                return;
+            }
             state.index = next;
             draw(sprite, clip.cells[next], pose, clip.mirror);
             advance(state);
@@ -336,6 +342,7 @@
     function restart(state) {
         if (!state?.clip || !state.ready) return;
         pause(state);
+        state.endingSkipped = false;
         state.index = stillMode() ? state.clip.still : 0;
         draw(state.sprite, state.clip.cells[state.index], state.pose, state.clip.mirror);
         advance(state);
@@ -382,9 +389,14 @@
                 if (await load(url) && !state.ready) state.available.add(url);
             }));
         }
-        // Expression changes can use two aligned sheets. Never expose a
-        // missing frame between them on a cold or offline phone.
-        const urls = !track || stillMode() ? [first.url] : [...new Set(track.cells.map(cell=>cell.url))];
+        // A slow optional ending must never hold up the contact animation.
+        let required = track?.cells;
+        if (track?.optionalFrom && !stillMode()) {
+            required = track.cells.slice(0, track.optionalFrom);
+            const ending = new Set(track.cells.slice(track.optionalFrom).map(cell=>cell.url));
+            Promise.all([...ending].map(load)).then(ready=>{ state.endingReady = ready.every(Boolean); });
+        }
+        const urls = !track || stillMode() ? [first.url] : [...new Set(required.map(cell=>cell.url))];
         const assets = urls.length === 1 ? load(first.url) : Promise.all(urls.map(load)).then(loaded=>loaded.every(Boolean));
         assets.then(async ready => {
             if (selections.get(sprite) !== state) return;
