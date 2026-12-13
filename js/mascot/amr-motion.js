@@ -181,13 +181,15 @@
             attention.set(actor, state);
         }
         const now = performance.now();
-        const zone = direction(dx, dy, box.width * .12, box.height * .09, state.zone);
+        const agile = window.AmrAgile?.appearance==='agile' && !activeTask();
+        const zone = agile ? window.AmrAgile.bearing(dx,dy,state.zone) :
+            direction(dx, dy, box.width * .12, box.height * .09, state.zone);
         if (zone !== state.zone && zone !== state.waiting) {
             clearTimeout(state.turn);
             state.waiting = zone;
             state.turn = setTimeout(() => {
                 state.waiting = '';
-                if (following && look && cue(actor, 'gaze-' + zone, 0, 'gaze')) state.zone = zone;
+                if (following && look && cue(actor, zone.startsWith('look-') ? zone : 'gaze-' + zone, 0, 'gaze')) state.zone = zone;
             }, playful() ? 90 : 165);
         } else if (zone === state.zone && state.waiting) {
             clearTimeout(state.turn); state.waiting = '';
@@ -207,8 +209,9 @@
             }
         } else if (!inside) clearTimeout(state.hover);
         else if (expressive() && dy < box.height * .13 && Math.abs(look.x - state.entryX) > box.width * .34 && now - state.patted > 1300) {
+            const pat=agile?(look.x<state.entryX?'pat-left':'pat-right'):'pat';
             state.entryX = look.x;
-            if (cue(actor, 'pat', 900)) state.patted = now;
+            if (cue(actor, pat, agile?1200:900)) state.patted = now;
         }
         state.inside = inside;
     }
@@ -466,7 +469,8 @@
         if (amount < 32) tiltStartled = false;
         if (amount < 90) inverted = false;
         if (amount < 4) {
-            if (sensorZone) activeFigure()?.dispatchEvent(new Event('amr-sensor-stop'));
+            if (sensorZone) activeFigure()?.dispatchEvent(new Event(
+                sensorZone.startsWith('look-') || sensorZone==='center' ? 'amr-gaze-stop' : 'amr-sensor-stop'));
             if (physicalPose) cue(activeFigure(), 'recover', 650, 'sensor');
             sensorZone = '';
             physicalPose = '';
@@ -476,7 +480,20 @@
         track(horizontal / 25, vertical / 25);
         // Ordinary tilt only moves the head and gently leans the current pose.
         // Rich reactions are reserved for Playful outside tools and the check.
-        if (!expressive() || checkingTilt()) return;
+        if (checkingTilt()) return;
+        if (!expressive()) {
+            // A calibrated, deliberately enabled tilt follows the same sixteen poses
+            // as a mouse. Do not offer a scene or replace an active tool's props.
+            if (mode()==='balanced' && window.AmrAgile?.appearance==='agile' && !activeTask()) {
+                const next = window.AmrAgile.bearing(horizontal*8,vertical*8,sensorZone);
+                if (next!==sensorZone && now-lastSensorCue>160 &&
+                    cue(activeFigure(),next==='center'?'gaze-center':next,0,'gaze')) {
+                    sensorZone=next;
+                    lastSensorCue=now;
+                }
+            }
+            return;
+        }
         const bearing = direction(horizontal, vertical, 7, 7, sensorZone);
         if (Math.abs(vertical)>128 && !inverted && window.AmrCharacter &&
             cue(activeFigure(), 'feel-impressed-2', 1540, 'sensor')) {

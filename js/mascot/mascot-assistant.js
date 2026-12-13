@@ -28,20 +28,24 @@
   panel.innerHTML = `
     <div class="mascot-panel-inner">
       <header class="amr-chat-bar">
-        <div class="amr-chat-mark"><i class="fa-solid fa-book-open" aria-hidden="true"></i></div>
+        <div class="amr-chat-mark">
+          <button type="button" class="amr-chat-avatar" aria-label="Wave to Amr" title="Wave to Amr"><span aria-hidden="true">A</span></button>
+        </div>
         <button type="button" class="amr-chat-back" aria-label="Back to conversation" hidden><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></button>
         <div class="amr-chat-heading"><h2 id="amr-chat-title">Ask Amr</h2><p class="amr-chat-subtitle">The Bilingual Executive</p></div>
-        <button type="button" class="amr-chat-office" aria-label="Visit Amr’s office" aria-haspopup="dialog" title="Visit Amr’s office" hidden><i class="fa-solid fa-door-open" aria-hidden="true"></i><span>Office</span></button>
         <button type="button" class="amr-chat-find" aria-label="Find a tool" title="Find a tool" hidden><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></button>
+        <button type="button" class="amr-chat-scenes" aria-label="Amr’s scenes" title="Scenes" aria-controls="amr-chat-gallery" aria-expanded="false"><i class="fa-solid fa-clapperboard" aria-hidden="true"></i></button>
+        <button type="button" class="amr-chat-more" aria-label="More options" aria-haspopup="dialog"><i class="fa-solid fa-ellipsis" aria-hidden="true"></i></button>
+        <button type="button" class="amr-chat-enlarge" aria-label="Enlarge chat" title="Enlarge chat" aria-pressed="false"><i class="fa-solid fa-up-right-and-down-left-from-center" aria-hidden="true"></i></button>
         <button type="button" class="mascot-close-btn" aria-label="Close chat" title="Close chat" autofocus><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
       </header>
       <div class="mascot-chat">
         <div class="amr-chat-welcome">
           <div>
-            <div class="amr-welcome-actions"><small>Amr 10</small><button type="button" class="amr-welcome-listen" aria-pressed="false" hidden>Listen</button></div>
+            <div class="amr-welcome-actions"><small>Explore the book</small><button type="button" class="amr-welcome-listen" aria-pressed="false" hidden>Listen</button></div>
             <h3>What are you working on?</h3><p></p>
+            <button type="button" class="amr-context-guide" aria-haspopup="dialog" hidden>How to use this tool <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
           </div>
-          <button type="button" class="amr-chat-avatar" aria-label="Wave to Amr" title="Wave to Amr"><span aria-hidden="true">A</span></button>
         </div>
         <div class="amr-chat-thread" role="log" aria-label="Conversation with Amr" aria-live="polite" aria-relevant="additions"></div>
         <aside class="amr-chat-result" aria-label="Tool result" hidden><strong>Your latest result</strong><p></p><small hidden></small></aside>
@@ -51,15 +55,24 @@
           <button type="button" data-shortcut="bank"><i aria-hidden="true" class="fa-solid fa-landmark"></i>Run the bank</button>
           <button type="button" data-shortcut="coach"><i aria-hidden="true" class="fa-solid fa-compass"></i>Coach me</button>
           <button type="button" data-shortcut="whatif"><i aria-hidden="true" class="fa-solid fa-code-branch"></i>What if</button>
+          <button type="button" class="amr-chat-office" aria-label="Visit Amr’s office" aria-haspopup="dialog" title="Visit Amr’s office" hidden><i class="fa-solid fa-door-open" aria-hidden="true"></i><span>Visit office</span></button>
           <button type="button" data-shortcut="decisions" hidden>Review decisions</button>
           <button type="button" data-shortcut="remote" hidden>Phone remote</button>
         </div>
       </div>
       <section id="amr-chat-modes" aria-label="Conversation modes" hidden></section>
       <section class="amr-tool-finder" aria-label="Search the book toolkit" hidden>
-        <label class="amr-tool-query"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" autocomplete="off" enterkeyhint="search" placeholder="Search by tool or task" aria-label="Search by tool or task" aria-controls="amr-tool-matches"></label>
+        <label for="amr-chat-search" class="amr-finder-heading">What do you need to do?</label>
+        <div class="amr-tool-query"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" id="amr-chat-search" autocomplete="off" enterkeyhint="search" placeholder="Try “data quality” or “cost”" aria-label="Search by tool or task" aria-controls="amr-tool-matches"></div>
         <p class="amr-tool-count" role="status"></p>
         <div class="amr-tool-matches" id="amr-tool-matches"></div>
+      </section>
+      <section id="amr-chat-gallery" aria-label="Amr’s scenes" hidden>
+        <div class="amr-scene-search">
+          <label class="amr-tool-query"><i aria-hidden="true" class="fa-solid fa-magnifying-glass"></i><input type="search" autocomplete="off" enterkeyhint="search" placeholder="Find a scene" aria-label="Find a scene" aria-controls="amr-scene-list"></label>
+          <p class="amr-scene-count" role="status"></p>
+        </div>
+        <div id="amr-scene-list"></div>
       </section>
       <form class="mascot-input-wrap">
         <div class="amr-data-bar">
@@ -110,7 +123,13 @@
   const log = panel.querySelector('.mascot-chat');
   const thread = panel.querySelector('.amr-chat-thread');
   const welcome = panel.querySelector('.amr-chat-welcome');
-  const mark = panel.querySelector('.amr-chat-mark');
+  const toolGuide = welcome.querySelector('.amr-context-guide');
+  toolGuide.addEventListener('click', () => chooseMode('guide'));
+  const enlarge = panel.querySelector('.amr-chat-enlarge');
+  const scenes = panel.querySelector('.amr-chat-scenes');
+  const gallery = panel.querySelector('#amr-chat-gallery');
+  const sceneQuery = gallery.querySelector('input');
+  const sceneList = gallery.querySelector('#amr-scene-list');
   const resultCard = panel.querySelector('.amr-chat-result');
   const heading = panel.querySelector('#amr-chat-title');
   const subtitle = panel.querySelector('.amr-chat-subtitle');
@@ -303,10 +322,13 @@
     }, state.activity);
   }
   function restPortrait() { paintPortrait({pose:'at-rest'}); }
+  window.addEventListener('amr-appearance', () => {
+    if (panel.open && !narration && !streaming && !recognition) restPortrait();
+  });
   function gesture(pose) {
     if (!panel.open || narration || recognition || streaming) return;
     paintPortrait({pose});
-    gestureTimer = setTimeout(restPortrait, 1200);
+    gestureTimer = setTimeout(restPortrait, window.AmrAgile?.greetingDuration(pose) || 1200);
   }
   portrait.addEventListener('click', () => narration ? stopVoice() : gesture('wave'));
 
@@ -377,9 +399,13 @@
   window.addEventListener('amr-bridge-change',()=>{if(panel.open) updateShortcuts();});
   window.addEventListener('amr-guide-change',()=>{if(panel.open) updateShortcuts();});
   function openPanel(invoker, requestedMode) {
+    // A close event is queued. Finish clearing the old voice/request state
+    // before a rapid reopen starts a new exchange.
+    if (!panel.open && panel.classList.contains('open')) finishClose();
     refreshCoachReplies();
     updateShortcuts();
     if (panel.open) {
+      if (requestedMode && !gallery.hidden) showScenes(false,false);
       if (requestedMode==='check-voice') showVoiceCheck();
       else if (requestedMode) chooseMode(requestedMode);
       return;
@@ -389,16 +415,24 @@
     clearBadge();
     hideNotice();
     const changedContext = refreshContext();
+    // Measure the companion before the modal makes the workspace inert.
+    const anchor = pageFigure?.getBoundingClientRect();
+    panel.dataset.side = anchor?.width && anchor.left + anchor.width / 2 < innerWidth / 2 ? 'left' : 'right';
+    panel.dataset.edge = anchor?.height && anchor.top + anchor.height / 2 < innerHeight / 2 ? 'top' : 'bottom';
     panel.showModal();
     panel.classList.add('open');
     readPerspective();
     office.hidden = !window.AmrOffice?.open;
+    syncFinder();
     if (context.outcome) {
       beginConversation();
       if (mode === 'ask') thread.append(resultCard);
       initialPrompts();
     }
-    restPortrait();
+    const greeting=pageFigure?.dataset.amrGreeting;
+    if (pageFigure) delete pageFigure.dataset.amrGreeting;
+    if (animatedChat() && !requestedMode && invoker===pageFigure && greeting) gesture(greeting);
+    else restPortrait();
     updateViewport();
     updateSend();
     if (showLatest || context.outcome || (conversation && changedContext)) updateScroll(true);
@@ -408,13 +442,24 @@
     else if (window.matchMedia('(pointer: fine)').matches && !input.disabled) input.focus({ preventScroll: true });
     else close.focus({ preventScroll: true });
   }
+  enlarge.addEventListener('click', () => {
+    const large = panel.classList.toggle('amr-expanded');
+    const label = large ? 'Shrink chat' : 'Enlarge chat';
+    enlarge.title = label;
+    enlarge.setAttribute('aria-label', label);
+    enlarge.setAttribute('aria-pressed', String(large));
+    enlarge.firstElementChild.className = 'fa-solid ' + (large ? 'fa-down-left-and-up-right-to-center' : 'fa-up-right-and-down-left-from-center');
+  });
   close.addEventListener('click', () => panel.close());
   panel.addEventListener('cancel', event => {
-    if (!finder.hidden) { event.preventDefault(); showFinder(false, true); }
+    if (!gallery.hidden) { event.preventDefault(); showScenes(false, true); }
+    else if (panel.classList.contains('amr-finding')) { event.preventDefault(); showFinder(false, true); }
     else if (!modeList.hidden) { event.preventDefault(); showModes(false, true); }
   });
   panel.addEventListener('click', event => { if (event.target === panel) panel.close(); });
-  panel.addEventListener('close', () => {
+  panel.addEventListener('close', finishClose);
+  function finishClose() {
+    if (panel.open || !panel.classList.contains('open')) return;
     cancelReply();
     if (privacy.open) privacy.close();
     attach.checked=false;
@@ -426,7 +471,8 @@
     clearVoiceCheck();
     clearTimeout(gestureTimer);
     window.AmrArt?.cancel(sprite);
-    if (!finder.hidden) showFinder(false, false);
+    if (!gallery.hidden) showScenes(false, false);
+    if (panel.classList.contains('amr-finding')) showFinder(false, false);
     if (!modeList.hidden) showModes(false, false);
     // The page character is hidden while a dialog is open. Let its layout update before restoring focus.
     const invoker = returnFocus;
@@ -435,7 +481,7 @@
       const needsFocus = !focused || focused === document.body || focused === invoker || panel.contains(focused);
       if (needsFocus && !panel.open && !document.querySelector('dialog[open]')) (visible(invoker) ? invoker : companionTrigger())?.focus({ preventScroll: true });
     });
-  });
+  }
   window.visualViewport?.addEventListener('resize', updateViewport);
   window.visualViewport?.addEventListener('scroll', updateViewport);
 
@@ -499,8 +545,10 @@
     if (!sameScope) thread.querySelectorAll('[data-amr-tool-turn]').forEach(message => message.remove());
     const history = sameScope ? context.history : [];
     context = { key, scope, history, tool, chapter, outcome, saved, recalling };
-    subtitle.textContent = tool?.label || chapter?.title || 'The Bilingual Executive';
-    welcome.querySelector('p').textContent = tool ? 'Talk through ' + tool.label + ' with me.' :
+    welcome.querySelector('small').textContent = tool ? 'You’re in' : chapter ? 'You’re reading' : 'Explore the book';
+    welcome.querySelector('h3').textContent = tool?.label || chapter?.title || 'Ask about the book';
+    toolGuide.hidden = !tool;
+    welcome.querySelector('p').textContent = tool ? tool.desc || 'Talk through ' + tool.label + ' with me.' :
       chapter ? 'Let’s unpack chapter ' + chapter.id + ' together.' : 'Ask about a chapter, a framework or a tool.';
     panel.classList.toggle('amr-discussing-result', Boolean(outcome));
     resultCard.hidden = !outcome;
@@ -523,6 +571,7 @@
       if (changed || !thread.contains(resultCard)) thread.append(resultCard);
     } else resultCard.remove();
     if (changed) { initialPrompts();updateSend(); }
+    syncFinder();
     return changed;
   }
   function syncOpenContext() {
@@ -620,7 +669,7 @@
     else if (chapter) ask('Explain this chapter', 'What should I take away from chapter ' + chapter.id + ', “' + chapter.title + '”?', 'book-open');
     else ask('Summarize the book', chat.TOPICS[0], 'book-open');
     ask('Explore a framework', 'What are the book’s key frameworks?', 'layer-group');
-    if (!conversation) action('Find a tool for my task', 'magnifying-glass', event => showFinder(true, true, event.currentTarget));
+    if (!conversation && (tool || chapter)) action('Find a tool for my task', 'magnifying-glass', event => showFinder(true, true, event.currentTarget));
   }
 
   function showPrompts(questions) {
@@ -633,18 +682,15 @@
     if (conversation) return;
     conversation = true;
     panel.classList.add('amr-has-conversation');
-    mark.replaceChildren(portrait);
     welcome.hidden = true;
-    find.hidden = false;
+    syncFinder();
   }
 
   function showModes(open, focus) {
     if (open) stopVoice();
-    log.hidden = form.hidden = mark.hidden = open;
+    log.hidden = form.hidden = open;
     modeList.hidden = back.hidden = !open;
-    find.hidden = open || !conversation;
-    office.hidden = open || !window.AmrOffice?.open;
-    heading.textContent = open ? 'Choose a mode' : 'Ask Amr';
+    syncFinder();
     modeButton.setAttribute('aria-expanded', String(open));
     panel.classList.toggle('amr-choosing', open);
     if (open) {
@@ -670,7 +716,7 @@
     modeList.appendChild(option);
   }
   modeButton.addEventListener('click', () => showModes(true, true));
-  for (const button of shortcuts.querySelectorAll('button')) {
+  for (const button of shortcuts.querySelectorAll('[data-shortcut]')) {
     button.addEventListener('click', () => chooseMode(button.dataset.shortcut));
   }
 
@@ -714,7 +760,8 @@
     askDraft='';
     attach.checked=false;
     stopVoice();
-    if (!finder.hidden) showFinder(false, false);
+    if (!gallery.hidden) showScenes(false, false);
+    if (panel.classList.contains('amr-finding')) showFinder(false, false);
     if (!modeList.hidden) showModes(false, false);
     if (id==='voice') {
       if (mode!=='ask') chooseMode('ask');
@@ -964,6 +1011,36 @@
     else if (lastCoachQuestion !== null) coachAnswer(lastCoachQuestion || (mode === 'progress' ? 'My progress' : ''), false);
   });
 
+  // Offer tasks alongside the composer on the home screen. Reuse this
+  // finder as a separate view when a conversation or result needs the space.
+  const popular = new Map([
+    ['mysteryshop', 'Compare journeys'],
+    ['expgap', 'Score your app'],
+    ['dataswamp', 'Check data quality'],
+    ['roi', 'Estimate a return'],
+    ['silodensity', 'Find team silos'],
+    ['translator', 'Translate jargon'],
+    ['marginrisk', 'Assess revenue risk'],
+    ['glossary', 'Look up a term']
+  ]);
+  function syncFinder() {
+    const searching = panel.classList.contains('amr-finding');
+    const secondary = !modeList.hidden || !gallery.hidden || searching;
+    shortcuts.querySelector('[data-shortcut="guide"]').hidden = !conversation && Boolean(context.tool);
+    const inline = !conversation && !context.tool && !context.outcome && !context.chapter && mode === 'ask' && !searching;
+    if (inline && finder.parentNode !== log) {
+      log.prepend(finder);
+      finderQuery.value = '';
+      renderMatches();
+    } else if (!inline && finder.parentNode === log) form.before(finder);
+    finder.hidden = !inline && !searching;
+    find.hidden = inline || secondary;
+    scenes.hidden = !modeList.hidden || searching;
+    heading.textContent = secondary ? 'Amr' : 'Ask Amr';
+    subtitle.textContent = !gallery.hidden ? 'Scenes' : !modeList.hidden ? 'Choose a mode' :
+      inline || searching ? 'Find the right tool' : context.tool?.label || context.chapter?.title || 'The Bilingual Executive';
+  }
+
   function renderMatches() {
     const view = window.Alpine?.$data(appShell);
     const query = finderQuery.value.trim().toLocaleLowerCase();
@@ -974,38 +1051,35 @@
         if (score >= 0) matches.push({tool, group, rank:-score});
       }
     }
-    const recent = Array.isArray(view?.recentToolIds) ? view.recentToolIds : [];
-    const picks = [...recent, 'mysteryshop', 'expgap', 'translator', 'glossary'];
     const results = finder.querySelector('.amr-tool-matches');
     const count = finder.querySelector('.amr-tool-count');
     results.replaceChildren();
+    results.classList.toggle('amr-popular', !query);
     if (query) matches.sort((a,b) => a.rank - b.rank || a.tool.label.localeCompare(b.tool.label));
-    const rows = query ? matches : [...new Set(picks)].map(id => matches.find(row => row.tool.id === id)).filter(Boolean).slice(0, 5);
-    if (query) count.textContent = matches.length ? matches.length + (matches.length === 1 ? ' matching tool' : ' matching tools') : 'No matching tools. Try another word.';
-    else count.textContent = rows.length ? 'Tools to explore' : 'Loading the toolkit…';
+    const rows = query ? matches : [...popular.keys()].map(id => matches.find(row => row.tool.id === id)).filter(Boolean);
+    if (query) count.textContent = matches.length ? matches.length + (matches.length === 1 ? ' matching tool' : ' matching tools') : 'No matching tools. Try “data”, “cost” or “risk”.';
+    else count.textContent = rows.length ? 'Popular tasks' : 'Loading the toolkit…';
     for (const {tool, group} of rows) {
       const link = document.createElement('a');
       link.href = '#tool/' + encodeURIComponent(tool.id);
       link.innerHTML = '<span></span><small></small><i class="fa-solid fa-arrow-right" aria-hidden="true"></i>';
-      link.firstElementChild.textContent = tool.label;
-      link.querySelector('small').textContent = group.charAt(0).toUpperCase() + group.slice(1) + ((tool.vip || group === 'sims') && !view.isVipMode ? ' · VIP' : '');
+      const locked = (tool.vip || group === 'sims') && !view.isVipMode;
+      link.firstElementChild.textContent = query ? tool.label + (locked ? ' · VIP' : '') : popular.get(tool.id);
+      link.querySelector('small').textContent = query ? tool.desc || group : tool.label + (locked ? ' · VIP' : '');
       link.addEventListener('click', event => {
         if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) panel.close();
       });
       results.appendChild(link);
     }
-    finder.scrollTop = 0;
+    if (finder.parentNode === log) log.scrollTop = 0;
+    else finder.scrollTop = 0;
   }
 
   function showFinder(open, focus, source) {
     panel.classList.toggle('amr-finding', open);
     log.hidden = form.hidden = open;
-    finder.hidden = !open;
     back.hidden = !open;
-    mark.hidden = open;
-    find.hidden = open || !conversation;
-    office.hidden = open || !window.AmrOffice?.open;
-    heading.textContent = open ? 'Find a tool' : 'Ask Amr';
+    syncFinder();
     if (open) {
       stopVoice();
       finderTrigger = source;
@@ -1017,8 +1091,102 @@
       if (focus) (finderTrigger?.isConnected && !finderTrigger.hidden ? finderTrigger : close).focus({preventScroll:true});
     }
   }
+  // The atlas can be large. Resolve thumbnails only as they enter the list.
+  const thumbs = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
+    for (const {target, isIntersecting} of entries) if (isIntersecting && target.isConnected) {
+      target.style.background = target.dataset.poster;
+      thumbs.unobserve(target);
+    }
+  }, {root:sceneList,rootMargin:'100px'}) : null;
+
+  const previewInChat = () => !pageFigure || document.body.classList.contains('zen-mode') ||
+    Boolean(window.Alpine?.$data(appShell)?.activeChapterId) ||
+    pageFigure.closest('[data-yielding]') || document.querySelector('[data-amr-page-toggle]')?.getAttribute('aria-pressed') === 'false';
+  function renderScenes() {
+    thumbs?.disconnect();
+    sceneList.replaceChildren();
+    sceneList.scrollTop = 0;
+    const terms = sceneQuery.value.trim().toLocaleLowerCase().split(/\s+/);
+    const library = window.AmrAgile?.scenes || [];
+    const current = (window.AmrPose?.scenes || []).filter(s => window.AmrScenes?.allowed?.(s.pose) !== false)
+      .map(s => ({kind:s.kind, pose:s.pose, label:s.action, group:'Today'}));
+    const groups = new Map();
+    for (const scene of [...current, ...library]) {
+      const words = [scene.label,scene.group,scene.id].join(' ').toLocaleLowerCase();
+      if (!terms.every(term => words.includes(term))) continue;
+      if (!groups.has(scene.group)) groups.set(scene.group, []);
+      groups.get(scene.group).push(scene);
+    }
+    let total = 0;
+    for (const [group, items] of groups) {
+      const title = document.createElement('h3');
+      title.textContent = group;
+      sceneList.append(title);
+      for (const scene of items) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('aria-label', 'Play: ' + scene.label);
+        button.innerHTML = '<span aria-hidden="true"></span><span></span><i aria-hidden="true" class="fa-solid fa-play"></i>';
+        const image = button.firstElementChild;
+        if (scene.thumbnail) {
+          if (thumbs) { image.dataset.poster = scene.thumbnail; thumbs.observe(image); }
+          else image.style.background = scene.thumbnail;
+        } else image.innerHTML = '<i class="fa-regular fa-sun"></i>';
+        button.children[1].textContent = scene.label;
+        button.addEventListener('click', () => {
+          // Keep the on-page figure out of the way of controls. His chat
+          // avatar can play a scene without undoing the reader's preferences.
+          if (previewInChat()) {
+            const pose = scene.kind ? window.AmrAgile?.contextScene(scene) || window.AmrScenes?.replay(scene) : 'agile-scene:' + scene.id;
+            if (!pose) return;
+            paintPortrait({pose});
+            window.AmrArt?.replay(sprite);
+            gestureTimer = setTimeout(restPortrait, scene.kind ? 6500 : window.AmrAgile.duration(scene.id) + 800);
+            gallery.querySelector('.amr-scene-count').textContent = 'In chat · ' + scene.label;
+            return;
+          }
+          // Wait until the companion is visible and focus has returned.
+          panel.close();
+          requestAnimationFrame(() => {
+            if (panel.open) return;
+            if (scene.kind) window.dispatchEvent(new CustomEvent('amr-scene-preview', {detail:{kind:scene.kind}}));
+            else window.dispatchEvent(new CustomEvent('amr-agile-play', {detail:{id:scene.id}}));
+          });
+        });
+        sceneList.append(button);
+        total++;
+      }
+    }
+    gallery.querySelector('.amr-scene-count').textContent = total ?
+      total + (total === 1 ? ' scene. ' : ' scenes. ') + (previewInChat() ? 'Choose one to preview it in chat.' : 'Choose one to play it on the page.') :
+      'No matching scenes. Try another word.';
+  }
+  function showScenes(open, focus) {
+    log.hidden = form.hidden = open;
+    gallery.hidden = back.hidden = !open;
+    scenes.setAttribute('aria-expanded', String(open));
+    syncFinder();
+    if (open) {
+      stopVoice();
+      sceneQuery.value = '';
+      renderScenes();
+      if (focus) back.focus({preventScroll:true});
+    } else {
+      thumbs?.disconnect();
+      sceneList.replaceChildren();
+      if (panel.open && previewInChat()) restPortrait();
+      if (focus) scenes.focus({preventScroll:true});
+    }
+  }
+  scenes.addEventListener('click', () => showScenes(gallery.hidden, true));
+  sceneQuery.addEventListener('input', renderScenes);
+  window.addEventListener('amr-scenes-change', () => { if (!gallery.hidden) renderScenes(); });
   find.addEventListener('click', () => showFinder(true, true, find));
-  back.addEventListener('click', () => modeList.hidden ? showFinder(false, true) : showModes(false, true));
+  back.addEventListener('click', () => {
+    if (!gallery.hidden) showScenes(false,true);
+    else if (!modeList.hidden) showModes(false,true);
+    else showFinder(false,true);
+  });
   office.addEventListener('click', () => {
     stopVoice();
     window.AmrOffice?.open(office);
@@ -1036,7 +1204,7 @@
     if (!finder.hidden) renderMatches();
   }, { once: true });
   finder.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && !event.isComposing) {
+    if (event.key === 'Escape' && !event.isComposing && panel.classList.contains('amr-finding')) {
       event.preventDefault();
       event.stopPropagation();
       showFinder(false, true);
@@ -1530,26 +1698,25 @@
 
   function clearVoiceCheck() {
     if (!voiceCheck) return;
-    const {reply,refresh,started,previousMark}=voiceCheck;
+    const {reply,refresh,started}=voiceCheck;
     voiceCheck=null;
     window.speechSynthesis?.removeEventListener?.('voiceschanged',refresh);
     reply.remove();
     if (started && !thread.querySelector('.mascot-msg') && !context.outcome) {
       conversation=false;
       panel.classList.remove('amr-has-conversation');
-      welcome.append(portrait);
-      mark.replaceChildren(...previousMark);
       welcome.hidden=false;
-      find.hidden=true;
+      syncFinder();
     }
   }
 
   function showVoiceCheck() {
     stopVoice();
     clearVoiceCheck();
-    if (!finder.hidden) showFinder(false,false);
+    if (!gallery.hidden) showScenes(false, false);
+    if (panel.classList.contains('amr-finding')) showFinder(false, false);
     if (!modeList.hidden) showModes(false,false);
-    const started=!conversation,previousMark=[...mark.childNodes];
+    const started=!conversation;
     beginConversation();
     // This is a disposable local reply. No question or chat history entry.
     const reply=appendMessage('bot','Hi, I’m Amr. This is my voice on your phone.',false);
@@ -1574,7 +1741,7 @@
       retryVoice.delete(listen);
       listen.textContent='Listen';
     };
-    voiceCheck={reply,refresh,started,previousMark};
+    voiceCheck={reply,refresh,started};
     window.speechSynthesis?.addEventListener?.('voiceschanged',refresh);
     refresh();
     reply.tabIndex=-1;

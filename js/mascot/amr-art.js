@@ -226,6 +226,11 @@
         const state = selections.get(sprite);
         const extra = state?.clip?.inserts?.[state.index];
         if (extra && state.available?.has(extra.url) && !stillMode()) cell = extra;
+        if (cell.agile) {
+            window.AmrAgile.draw(sprite, cell, state.sources.get(cell.url), pose);
+            return;
+        }
+        window.AmrAgile?.clear(sprite);
         if (sprite.dataset.atlas !== cell.atlas) {
             sprite.style.backgroundImage = 'url("' + cell.url + '")';
             sprite.style.backgroundSize = cell.size;
@@ -252,6 +257,7 @@
         state.timer = 0;
     }
     function cancel(sprite, replacing=false) {
+        if (!replacing) window.AmrAgile?.clear(sprite);
         window.AmrSkeleton?.clear(sprite,replacing);
         const state = selections.get(sprite);
         if (!state) {
@@ -264,6 +270,14 @@
         if (state.remember && state.ready) lastScene.set(sprite, { pose:state.pose, index:state.index });
         pause(state);
         if (playing.delete(state)) observer.unobserve(sprite);
+        // Drop decoded one-off scene sheets after playback. Files remain in
+        // the HTTP cache, and other visible actors keep their own references.
+        if (state.clip?.agile && state.ready && state.pose.startsWith('agile-scene:')) {
+            const urls=new Set(state.clip.cells.map(cell=>cell.url));
+            for (const active of playing)
+                for (const cell of active.clip.cells) urls.delete(cell.url);
+            for (const url of urls) images.delete(url);
+        }
         selections.delete(sprite);
         window.AmrEffects?.clear(sprite);
         window.AmrCharacter?.clear(sprite);
@@ -317,7 +331,7 @@
 
     function paint(sprite, pose, onReady, activity, ambient = false) {
         const prop = activity && propTrack(activity.tool, pose, activity.tone, activity);
-        const track = prop || clips.get(pose);
+        const track = prop || window.AmrAgile?.resolve(sprite,pose,ambient) || clips.get(pose);
         const occurrence = prop && pose === 'tool-result' ? activity : undefined;
         const first = track ? track.cells[stillMode() ? track.still : 0] : frames.get(pose);
         const prior = selections.get(sprite);
@@ -337,8 +351,13 @@
         }
         // Expression changes can use two aligned sheets. Never expose a
         // missing frame between them on a cold or offline phone.
-        const urls = !track || stillMode() ? [first.url] : [...new Set(track.cells.map(cell=>cell.url))];
+        const urls = !track || (stillMode() && !track.agile) ? [first.url] : [...new Set(track.cells.map(cell=>cell.url))];
         const assets = urls.length === 1 ? load(first.url) : Promise.all(urls.map(load)).then(loaded=>loaded.every(Boolean));
+        if (track?.agile) {
+            // Keep the complete clip for reduced-motion changes and for two
+            // surfaces briefly requesting the same sheet while chat closes.
+            state.sources=new Map(urls.map(url=>[url,images.get(url)?.source]));
+        }
         assets.then(async ready => {
             if (selections.get(sprite) !== state) return;
             // Bound the wait on a cold network. Never swap illustrations in
@@ -400,6 +419,7 @@
     // A new selection may still be waiting for its first image to load.
     function joints(sprite) {
         const state=selections.get(sprite);
+        if (sprite.dataset.agile) return;
         const cell=frames.get(sprite.dataset.frame) || state?.clip?.cells[state.index];
         const rig=window.AmrSkeleton?.bind(cell);
         if (!rig) return;

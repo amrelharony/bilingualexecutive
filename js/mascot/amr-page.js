@@ -164,7 +164,25 @@
     const eligible = () => !drag && !glide && visible() && !companion.dataset.yielding && !companion.dataset.scrolling &&
         !document.activeElement?.matches(editor) && performance.now() >= readUntil;
     const busy = () => !!(drag || glide || important() || local && localSource !== 'life');
-    window.AmrStage = Object.freeze({ eligible, busy, indicate });
+    function corner() {
+        if (!userPosition) return 'auto';
+        const {x,y}=userPosition;
+        if (![0,1].includes(x) || ![0,1].includes(y)) return 'custom';
+        return (y?'bottom-':'top-')+(x?'right':'left');
+    }
+    function placeCorner(name) {
+        if (name==='auto') restorePosition(null);
+        else if (/^(top|bottom)-(left|right)$/.test(name))
+            restorePosition({x:Number(name.endsWith('right')),y:Number(name.startsWith('bottom'))});
+        else return false;
+        return true;
+    }
+    window.AmrStage = Object.freeze({ eligible, busy, indicate, place:placeCorner, corner });
+    const agile = () => window.AmrAgile?.appearance==='agile' && !ambient.startsWith('tool-');
+    window.addEventListener('amr-appearance', () => {
+        clearMotion();
+        paint();
+    });
     // A delayed pointer or slider cue must not replace an active tool prop.
     function indicate(pose,duration) {
         if (!eligible() || !animated() || drag || glide || !window.AmrArt?.has(pose) ||
@@ -185,7 +203,7 @@
         // when a pointer crosses an ambient or section illustration.
         const glance = gaze && (playful() || ambient === 'idle') && !ambient.startsWith('tool-') && !important();
         const tracking = window.AmrStudio && animated() && (glance || ambient==='idle');
-        const pose = local || (tracking ? 'living' : (glance && gaze) || ambient);
+        const pose = local || (agile() && gaze && animated() && !important() ? gaze : tracking ? 'living' : (glance && gaze) || ambient);
         sprite.toggleAttribute('data-resting', !local && !glance && !important() && ambient !== 'wave');
         window.AmrArt?.paint(sprite, pose, onReady, local || glance ? undefined : toolActivity, !local && !glance);
     }
@@ -202,7 +220,7 @@
             if (completed && after?.()) return;
             paint();
         }
-        if (milliseconds && /(?:^|-)startle$|^curious-return$/.test(pose)) {
+        if (milliseconds && (pose.startsWith('agile-scene:') || /(?:^|-)startle$|^curious-return$/.test(pose))) {
             // Network latency does not count toward the painted reaction.
             // Drop an obsolete request instead of playing it over a later action.
             poseTimer=setTimeout(()=>finish(false),2600);
@@ -376,6 +394,7 @@
     function land(brisk) {
         companion.dataset.touchdown = brisk ? 'brisk' : 'soft';
         if (!animated()) { gesturePose(''); return; }
+        if (agile()) { gesturePose('land',1100); return; }
         gesturePose(move('land',brisk?1:.27));
         poseTimer = setTimeout(() => {
             if (animated() && !important()) gesturePose('straighten', 940);
@@ -449,6 +468,11 @@
                 if (bytes && !bytes.some((value,i)=>i%4===3 && value>120)) return '';
             } catch { /* Canvas privacy settings can restrict pixel reads. */ }
         } else if (px<.22 || px>.78 || py<.025 || py>.98) return '';
+        if (sprite.dataset.agile) {
+            // The Toolkit sheet has transparent hat and shoe margins.
+            if (py<.48) return px<.5?'pat-left':'pat-right';
+            return py>.87?'poked':'high-five';
+        }
         const distance=([x,y],width,height)=>((px-x)/width)**2+((py-y)/height)**2;
         const near=(point,w,h)=>distance(point,w,h)<=1;
         const head=distance(points?.[0] || [.5,.174],.196,.16);
@@ -468,6 +492,7 @@
         clearTimeout(tapTimer);
         stopGlide(true);
         ignoreClick = false;
+        delete figure.dataset.amrGreeting;
         const box = companion.getBoundingClientRect();
         // Movement uses the whole button. Holds are relative to the artwork,
         // which may have a mirrored transform.
@@ -481,7 +506,7 @@
             holdTimer = setTimeout(() => {
                 if (drag && !drag.moved && animated() && !important() && !ambient.startsWith('tool-')) {
                     drag.held = true;
-                    if (playful()) gesturePose(hold==='high-five'?'high-five-ready':hold);
+                    if (playful() || agile()) gesturePose(hold==='high-five'?'high-five-ready':hold);
                 }
             }, 500);
         }
@@ -530,10 +555,15 @@
         } else if (held) {
             ignoreClick = true;
             if (animated() && !important() && !ambient.startsWith('tool-')) {
-                gesturePose(hold,playful()?900:720);
+                gesturePose(hold,agile()?(hold==='high-five'?1040:1100):playful()?900:720);
                 window.AmrAwareness?.played(hold);
             }
-        } else if (e.pointerType === 'touch') {
+        } else if (playful() && agile()) {
+            // Carry the contact point into the chat portrait without delaying the tap.
+            figure.dataset.amrGreeting = window.AmrAgile.followUp(sprite.dataset.frame,sprite.dataset.pose) ||
+                (hold?.startsWith('pat-') ? hold : 'poked');
+        }
+        if (!moved && !held && e.pointerType === 'touch') {
             // Some mobile browsers suppress the first compatibility click after a drag.
             // Let the native click win and only recover a clean, uncancelled tap.
             tapTimer = setTimeout(() => {
@@ -682,6 +712,17 @@
             if (!status.contains(document.activeElement)) closeStatus();
         },8500);
     });
+    window.addEventListener('amr-agile-play', e => {
+        const id=e.detail?.id, duration=window.AmrAgile?.duration(id);
+        if (!duration || !enabled) return;
+        requestAnimationFrame(()=>{
+            refresh();
+            if (!visible() || drag || glide || document.activeElement?.matches(editor)) return;
+            gaze='';
+            note.hidden=true;
+            gesturePose('agile-scene:'+id,isQuiet()?3200:duration,'invitation');
+        });
+    });
     window.addEventListener('amr-scene-preview', e => {
         const scene = window.AmrPose?.scenes.find(item => item.kind === e.detail?.kind);
         if (!scene || !window.AmrArt?.has(scene.pose) || !enabled || window.AmrScenes?.allowed?.(scene.pose)===false) return;
@@ -689,7 +730,7 @@
             refresh();
             if (companion.hidden) return;
             gaze = '';
-            const take=window.AmrScenes.replay(scene);
+            const take=window.AmrAgile?.contextScene(scene) || window.AmrScenes.replay(scene);
             if (!take) return;
             gesturePose(take, 6500, 'invitation');
             window.AmrArt.replay(sprite);

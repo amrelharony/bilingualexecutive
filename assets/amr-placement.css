@@ -1,0 +1,77 @@
+/* Quick settings stay inside the chat's visual viewport, including in landscape. */
+#amr-placement {
+    position: absolute;
+    z-index: 60;
+    inset-block-start: var(--amr-menu-top);
+    inset-inline-end: max(8px, env(safe-area-inset-right));
+    width: min(19.5rem, calc(100% - 16px - env(safe-area-inset-right) - env(safe-area-inset-left)));
+    max-height: calc(100% - var(--amr-menu-top) - max(8px, env(safe-area-inset-bottom)));
+    box-sizing: border-box;
+    padding: 12px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    background: var(--shell-fill);
+    color: var(--shell-ink);
+    border: 1px solid var(--amr-outline, var(--shell-line));
+    border-radius: 5px 3px 6px 4px;
+    box-shadow: 3px 3px 0 var(--amr-shadow, var(--shell-line));
+    font: 500 .875rem/1.35 Inter, system-ui, sans-serif;
+    overflow-wrap: anywhere;
+}
+#amr-placement fieldset { margin: 0; min-width: 0; padding: 0; border: 0; }
+#amr-placement fieldset + fieldset { margin-top: 12px; }
+#amr-placement legend { color: var(--shell-muted); font-size: .8rem; font-weight: 650; padding: 0 0 5px; }
+#amr-placement .amr-placement-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 4px; }
+#amr-placement .amr-placement-grid label, #amr-placement button {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 44px;
+    padding: 6px 8px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    text-align: start;
+    font: inherit;
+    cursor: pointer;
+}
+#amr-placement .amr-placement-grid label:last-child:nth-child(odd) { grid-column: 1/-1; }
+#amr-placement input[type=radio] {
+    width: 15px;
+    height: 15px;
+    flex: none;
+    margin: 0;
+    accent-color: var(--shell-accent);
+}
+#amr-placement .amr-placement-grid label:has(:checked), #amr-placement [data-amr-tilt][aria-pressed=true] {
+    background: var(--shell-selected);
+    color: var(--shell-accent);
+}
+#amr-placement label:has(:disabled), #amr-placement button:disabled { cursor: default; color: var(--shell-muted); }
+@media (hover: hover) {
+    #amr-placement .amr-placement-grid label:hover, #amr-placement button:enabled:hover { border-color: var(--shell-accent); }
+}
+#amr-placement .amr-placement-motion:not(:empty) { margin-top: 8px; }
+#amr-placement [data-amr-tilt] { width: 100%; justify-content: space-between; border-color: var(--shell-line); }
+#amr-placement [data-tilt-label] {
+    display: block;
+    white-space: normal;
+    max-width: none;
+    padding: 0;
+    opacity: 1;
+    color: inherit;
+    font: inherit;
+    transition: none;
+}
+#amr-placement [role=status] { margin: 8px 0 0; font-size: .8rem; color: var(--shell-muted); }
+#amr-placement [role=status]:empty { display: none; }
+#amr-placement footer { display: flex; align-items: center; gap: 6px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--shell-line); }
+#amr-placement footer span { color: var(--shell-muted); font-size: .77rem; }
+#amr-placement kbd { display: inline-block; padding: 2px 5px; margin-inline-start: 4px; border: 1px solid var(--shell-line); border-radius: 4px; }
+#amr-placement footer button { margin-inline-start: auto; padding-inline: 16px; justify-content: center; background: var(--shell-action); color: var(--shell-action-ink); }
+@media (pointer: coarse) {
+    #amr-placement footer span { display: none; }
+    #amr-placement footer button { width: 100%; }
+}
