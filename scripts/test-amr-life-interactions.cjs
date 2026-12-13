@@ -62,7 +62,7 @@ function page(mode='playful',hour=12,navigator={},prior=false,art) {
         now=stop;
     }
     runInNewContext(source,{
-        window,document,Event,CustomEvent,matchMedia:()=>media,
+        window,document,Event,CustomEvent,AbortController,matchMedia:()=>media,
         Math:Object.assign(Object.create(Math),{random:()=>.2}),
         Date:class extends Date {static now(){return now;}},
         setTimeout(fn,ms){jobs.set(++handle,{at:now+ms,fn});return handle;},
@@ -639,4 +639,70 @@ test('focus and radio changes stay silent when the reader is using a tool or qui
     f.mode('quiet');nav.onLine=false;f.window.send('pageshow');
     f.advance(3000);nav.onLine=true;f.window.send('focus');
     assert.deepEqual(f.actions,[]);
+});
+
+function reachabilityFixture() {
+    const nav={onLine:true,maxTouchPoints:5,connection:{type:'unknown'}};
+    const f=page('playful',12,nav);
+    const attempts=[];
+    f.window.isSecureContext=true;
+    f.window.fetch=(url,options)=>new Promise((resolve,reject)=>{
+        attempts.push({url,options,resolve,reject});
+        options.signal.addEventListener('abort',reject,{once:true});
+    });
+    function handoff() {
+        f.window.send('blur');f.advance(800);f.window.send('focus');
+    }
+    return {...f,attempts,handoff,nav};
+}
+const settleProbe=()=>new Promise(r=>setImmediate(r));
+test('Android can keep reporting online while both same-origin checks fail, then recover',async()=>{
+    const f=reachabilityFixture();
+    f.window.send('focus');
+    assert.equal(f.attempts.length,0);
+    f.handoff();
+    f.advance(1901);await settleProbe();
+    assert.deepEqual(f.actions,[]);
+    f.advance(1901);await settleProbe();
+    assert.deepEqual(f.actions,['feel-concerned-1']);
+    assert.equal(f.attempts.length,2);
+    for (const {url,options} of f.attempts) {
+        assert.equal(url,'/robots.txt');
+        assert.equal(options.method,'HEAD');
+        assert.equal(options.credentials,'omit');
+        assert.equal(options.cache,'no-store');
+        assert.equal(options.referrerPolicy,'no-referrer');
+        assert.equal(options.signal.aborted,true);
+    }
+    f.advance(3000);
+    assert.equal(f.attempts.length,2,'no recurring checks');
+    f.handoff(); f.attempts[2].resolve({status:404});await settleProbe();
+    assert.deepEqual(f.actions,['feel-concerned-1','agree']);
+});
+test('a transient network handoff, native online event or hidden app cancels a false alarm',async()=>{
+    for(const via of ['recovery','hidden','native','quiet']) {
+        const f=reachabilityFixture();
+        f.handoff(); f.attempts[0].reject(); await settleProbe();
+        assert.equal(f.attempts.length,2);
+        if(via==='recovery') f.attempts[1].resolve();
+        if(via==='hidden'){ f.document.hidden=true;f.document.send('visibilitychange'); }
+        if(via==='native') f.window.send('online');
+        if(via==='quiet') f.mode('quiet');
+        await settleProbe();f.advance(3200);await settleProbe();
+        assert.deepEqual(f.actions,[]);
+        assert.equal(f.attempts[1].options.signal.aborted,via!=='recovery');
+    }
+});
+test('network probes respect motion, data saving, active tasks and platform capabilities',()=>{
+    for (const guard of ['desktop','save-data','quiet','balanced','reduced','typing','tool']) {
+        const f=reachabilityFixture();
+        if(guard==='desktop')f.nav.maxTouchPoints=0;
+        if(guard==='save-data')f.nav.connection.saveData=true;
+        if(['quiet','balanced'].includes(guard))f.mode(guard);
+        if(guard==='reduced')f.media.matches=true;
+        if(guard==='typing')f.document.activeElement={matches:()=>true};
+        if(guard==='tool')f.pose('tool-roi');
+        f.handoff();
+        assert.equal(f.attempts.length,0,guard);
+    }
 });

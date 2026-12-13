@@ -226,6 +226,7 @@
         if (!resting()) idleTimer = setTimeout(idle,delay);
     }
     function preference() {
+        stopCheck();
         clearTimeout(networkTimer);
         hiddenChange = undefined;
         noticed = false;
@@ -599,18 +600,78 @@
             networkTimer = setTimeout(networkCue,delay+10);
         else networkCue();
     }
-    window.addEventListener('offline',()=>networkChanged(true));
-    window.addEventListener('online',()=>networkChanged(false));
-    // The Android quick settings panel can take focus without hiding Chrome.
-    // These passive checks never poll a server or change a device setting.
-    function checkConnection() {
-        const down = disconnected();
-        if (offline !== down) networkChanged(down);
-        else if (!down) warmNetwork();
+    // On Android a transport can stay "unknown" and onLine can stay true
+    // through a complete outage. Verify only after a handoff or failed asset,
+    // never on a timer. A response of any status proves the host is reachable.
+    let probe, lastCheck = -Infinity, unreachable = false, leftAt;
+    function stopCheck() {
+        probe?.abort();
+        probe = undefined;
     }
+    function nativeConnection(down) {
+        stopCheck();
+        unreachable = false;
+        networkChanged(down);
+    }
+    function mayCheck() {
+        const nav = window.navigator;
+        return mode === 'playful' && !document.hidden && !reduced.matches &&
+            nav?.maxTouchPoints > 0 && !nav.connection?.saveData && window.isSecureContext &&
+            window.safeStorage?.get('amr-page-visible') !== 'false' && window.fetch &&
+            !disconnected() && !typing() && !document.querySelector('dialog[open]') &&
+            !/^(tool-|thinking$|reading$|cheer$)/.test(window.AmrPose?.current?.pose || '');
+    }
+    async function verifyReachability() {
+        const now = Date.now();
+        if (!mayCheck() || probe || now-lastCheck < (unreachable ? 1200 : 5500)) return;
+        lastCheck = now;
+        // Require two consecutive failures to avoid reacting to a slow handoff.
+        for (let i=0; i<2; i++) {
+            const request = new AbortController();
+            probe = request;
+            const timeout = setTimeout(()=>request.abort(),1900);
+            let reachable = false;
+            try {
+                await window.fetch('/robots.txt',{method:'HEAD',cache:'no-store',credentials:'omit',
+                    referrerPolicy:'no-referrer',mode:'same-origin',signal:request.signal});
+                reachable = true;
+            } catch {} finally { clearTimeout(timeout); }
+            if (probe !== request) return;
+            probe = undefined;
+            if (!mayCheck()) return;
+            if (reachable || i === 1) {
+                unreachable = !reachable;
+                networkChanged(unreachable);
+                return;
+            }
+        }
+    }
+    const transport = () => window.navigator?.connection?.type;
+    let lastTransport = transport();
+    function checkConnection(event) {
+        const switched = lastTransport !== transport();
+        lastTransport = transport();
+        if (disconnected()) return nativeConnection(true);
+        if (!unreachable && offline) nativeConnection(false);
+        const returned = leftAt != null && Date.now()-leftAt >= 500;
+        if (event?.type === 'focus') leftAt = undefined;
+        if (returned || event?.persisted || switched || unreachable && event?.type !== 'change') verifyReachability();
+        warmNetwork();
+    }
+    window.addEventListener('offline',()=>nativeConnection(true));
+    window.addEventListener('online',()=>nativeConnection(false));
+    window.addEventListener('blur',()=>{leftAt=Date.now();});
     window.addEventListener('focus',checkConnection);
     window.addEventListener('pageshow',checkConnection);
+    window.addEventListener('pagehide',stopCheck);
     window.navigator?.connection?.addEventListener?.('change',checkConnection);
+    window.addEventListener('error',e=>{
+        if (e.target?.tagName === 'IMG' && e.target.src?.startsWith(window.location.origin+'/assets/'))
+            verifyReachability();
+    },true);
+    document.addEventListener('pointerdown',()=>{
+        if (unreachable && Date.now()-lastCheck >= 15000) verifyReachability();
+    },{passive:true});
 
     // Optional browser signal. Never persist readings or request permission.
     let battery, low = false, generation = 0;
@@ -730,12 +791,13 @@
         step = 0;
         clearTimeout(greetingTimer);
         if (document.hidden) {
+            stopCheck();
             hiddenAt=Date.now();clearTimeout(previewTimer); resetHints(); cancel();
         } else {
             // Android quick settings can obscure the tab for the transition.
             // Re-check after the figure has been restored, never while hidden.
-            if (offline !== disconnected()) {
-                offline = disconnected();
+            if (offline !== (disconnected() || unreachable)) {
+                offline = disconnected() || unreachable;
                 // An event can still be in the browser's queue on resume.
                 hiddenChange = hiddenAt;
             }
@@ -744,6 +806,7 @@
                 networkTimer = setTimeout(networkCue,350);
             hiddenChange = undefined;
             const elapsed = Date.now()-hiddenAt;
+            if (elapsed>=500) verifyReachability();
             hiddenAt=undefined;
             lastAction = Date.now();
             const current=window.AmrPose?.current;
