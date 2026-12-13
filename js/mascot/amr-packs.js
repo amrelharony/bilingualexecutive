@@ -3,8 +3,6 @@
    The drawings are local vector sprites. No events, tracking or tool calls. */
 (() => {
     'use strict';
-    // Each line is one chapter of eight. Letters select the physical pose:
-    // r reads, p presents on a palm, d demonstrates, b points at a bench.
     const titles = [
         'Slip a ribbon into the book|Inspect a clue with a lens|Rebuild four picture tiles|Flip the question card|Match a silhouette|Offer a book on its cradle|Open a plain-language glossary|Unfold the whole comic',
         'Raise a reading stand|Slide the mug away from the pages|Fold a little comic|Pack a story for the road|Protect the cover with a sleeve|Follow an idea across the panels|Count stories on an abacus|Sign the guestbook',
@@ -23,13 +21,43 @@
         'Unhook a name badge|Coil a loose cable|Fold and fly a paper plane|Bring back the yo-yo|Spin a little wooden top|Gather three pencils|Retract the measuring tape|Fit the arch keystone',
         'Stop a clockwork beetle|Lift paper with a balloon|Slide a cloth under the block|Lift the suction tab'
     ];
-    const gestures = [
-        'rrdpdprp','brpdpdbr','dpbdpprr','pdpbdbpd','bbddpbbd','dpdpdbpb','dpddpdpp',
-        'pdpddpdd','bpdbbbbd','dbppdbpd','bbbbbbbb','bbbbbbbb','bbbbbbbb','bdpdpdpd','pdpdpdbb','bdbd'
-    ].join('');
-    const roles = {
-        r:['coach~','44555666'], p:['coach~','01233333'], d:['dialogue@','04555555'], b:['controls@','44555555']
-    };
+    // Each digit selects the full-body drawing that grips the prop on that beat.
+    const actions=new Map();
+    function direct(action,sheet,order,numbers) {
+        for(const n of numbers) actions.set(n,{action,sheet,order});
+    }
+    direct('mark','bookmark-','11122234',[1]);
+    direct('inspect','reading~','11222331',[2]);
+    direct('define','reading~','01123331',[7]);
+    direct('mug','reading~','01223331',[10]);
+    direct('write','motion-write-','23348657',[16]);
+    direct('mend','reading~','11222331',[23]);
+    direct('lamp','reading~','01122333',[24]);
+    // Gestures with a center grip start at waist height. He turns his palm
+    // towards the visitor, then either presents the model or brings it back.
+    direct('offer','dialogue@','00555553',[3,12,20,29,43,49,63,74,80,87,110]);
+    direct('offer','dialogue@','05555555',[5,17,26,41,52,61,67,78,102,112,118]);
+    direct('offer','dialogue@','05555533',[36,64,72,77,90]);
+    direct('cards','surprise~','44555667',[40,51,58]);
+    direct('weigh','audit~','01022330',[45]);
+    direct('tow','play~','22221111',[98]);
+    direct('untangle','play~','11112222',[101]);
+    direct('study','expression@','46666665',[14,32,60,84,94]);
+    direct('study','expression@','56666664',[35,69,92,97,100]);
+    direct('corner','dialogue@','00000333',[108]);
+    direct('show','coach~','22333333',[4,11,18,27,37,44,50,59,66,75,83,89,103,111,117]);
+    direct('show','coach~','23333332',[6,13,21,31,42,47,53,62,76,85,91,104,107,109]);
+    direct('balance','play~','11233333',[8,22,56,65,73,82,88,93,120]);
+    direct('hang','play~','11122221',[33,39,54,68,71,79,86,95,105]);
+    direct('point','controls@','56666665',[15,25,38,55,81,99,106]);
+    direct('stand','controls@','45555554',[9,19,30,46,70,96,119]);
+    direct('stand','controls@','44555555',[28,34,48,57,121,123]);
+    direct('badge','play~','11112222',[113]);
+    direct('balloon','play~','11112222',[122]);
+    direct('tab','play~','11122221',[124]);
+    direct('coil','play~','11112221',[114]);
+    direct('launch','play~','11122333',[115]);
+    direct('throw','play~','11221122',[116]);
     const groups = ['Reading','Technology','AI','Data','Teamwork','Prototypes','Workshop','Navigation','Playtime'];
     const starts = [1,25,41,57,65,73,81,105,113];
     const list = Object.freeze(titles.join('|').split('|').map((title,i) => {
@@ -38,22 +66,19 @@
         // symbols, pen strokes and other gestures with a natural reading order.
         const mirror = [3,6,9,11,15,19,22,25,29,32,34,37,40,43,45,47,51,54,58,61,64,65,68,70,
             74,77,80,82,84,87,90,93,96,98,100,102,105,108,111,114,117,120,122].includes(number);
-        return Object.freeze({id:'x'+String(number).padStart(3,'0'), number, title, group, role:gestures[i],mirror});
+        return Object.freeze({id:'x'+String(number).padStart(3,'0'), number, title, group, role:actions.get(number).action,mirror});
     }));
     const lookup = new Map(list.map(scene=>[scene.id,scene]));
     const get = id => lookup.get(id);
     const allowed = id => lookup.has(id);
     function install(register,frames,clips) {
         for (const scene of list) {
-            const [sheet,order]=roles[scene.role];
+            const {sheet,order}=actions.get(scene.number);
             const cells=Array.from(order,n=>frames.get(sheet+n));
             if (!cells.every(Boolean)) continue;
-            // Let the pen come to rest after the miniature settles. Toys use
-            // shorter throws than the deliberate inspection of a page.
-            if (scene.role==='b') cells[7]=cells[0];
-            if (scene.number===116) cells[0]=cells[1]=cells[2];
-            const timing=scene.number>=113?[205,190,150,135,140,170,320,560]:
-                scene.role==='r'?[270,280,280,310,270,300,340,700]:[190,205,225,230,235,245,315,640];
+            const timing=scene.number>=113?[200,190,160,165,170,195,325,520]:
+                sheet==='reading~'||scene.number===1||scene.number===16?[260,290,280,310,275,305,345,670]:
+                [185,195,235,235,245,250,360,530];
             clips.set(scene.id,{cells,pack:scene.id,still:6,loop:-1,timing,mirror:scene.mirror});
         }
     }
@@ -62,7 +87,8 @@
     // surfaces keep the silhouettes legible at a 48 pixel character width.
     const ink='#302620', paper='#fff2ce', gold='#ffb735', teal='#128f84', blue='#4698db',
         red='#e65238', plum='#8f69c8', wood='#bd7436', dark='#155353', white='#fffef5';
-    function artwork(g,n,t) {
+    const pinchAt=slot=>slot===1?[63,84]:[58,66];
+    function artwork(g,n,t,beat,slot) {
         g.lineJoin='round';
         g.lineCap='round';
         const x=Number((t*32).toFixed(2)), a=t*Math.PI*2, hop=Math.sin(t*Math.PI);
@@ -99,10 +125,23 @@
         switch(n) {
         // Book and story objects
         case 1:
-            book();tile(red,31,4+12*t,43,4+12*t,43,29+x*.7,37,24+x*.7,31,29+x*.7);break;
+            // Clip the loose end to the page edge the fingers are holding.
+            // The strip remains visible once the cover is shut.
+            {
+                const [x,y,w]=[[92,107,21],[93,107,25],[94,107,29],[100,115,24],[102,115,27],
+                    [104,115,30],[108,113,32],[115,102,35]][beat];
+                const u=beat<3?12:beat<6?6:-2;
+                tile(red,x,y,x+10,y,x+u+10,y+w,x+u+5,y+w-6,x+u,y+w);
+                line(gold,2,x+3,y+3,x+7,y+3);
+            }break;
         case 2:
-            book(6,14,48,43,blue);wire(30+x*.4,30,42+x*.4,48);circle(20+x*.4,21,13,paper);
-            line(teal,4,17+x*.4,22,23+x*.4,18);break;
+            {
+                const grip=beat<2?[83,127]:beat<5?[95,101]:[81,126];
+                const cx=110+21*t,cy=113-6*hop;
+                line(ink,9,...grip,cx,cy);line(wood,4,...grip,cx,cy);
+                circle(cx,cy,17,teal);circle(cx,cy,13,'#d9f8f8');
+                line(dark,4,cx-6,cy+4,cx+5,cy-3);line(white,3,cx-7,cy-4,cx-3,cy-7);
+            }break;
         case 3:
             box(5,9,54,51,wood);panel(8,11,blue);panel(33,11,teal);panel(8,35,gold);panel(33,4+x,red);break;
         case 4:
@@ -114,15 +153,24 @@
         case 6:
             tile(wood,7,58,25,25,42,25,57,58);book(11,5+x*.28,42,35,red);strip(5,48,54,gold);break;
         case 7:
-            box(5,19,54,36,teal);box(8,14,24,36);box(32,14,24,36);wire(13,24,26,24,26,28);
-            speech(33,24-16*t);break;
+            turn(56,109-18*t,0,()=>{
+                const s=.65+.35*t;g.scale(s,s);
+                line(dark,3,0,8,12,26+18*t);
+                box(-44,-19,45,36,white,7);
+                line(teal,4,-34,-8,-11,-8);line(teal,4,-34,3,-19,3);
+            });break;
         case 8:
             row(4,i=>{const k=7+i*(5+8*t);box(k,18+(i%2)*4,12,31,[teal,blue,red,gold][i]);});break;
         case 9:
             wire(9,57,27,44-28*t,53,57);
             turn(30,43-12*t,.6*(1-t),()=>book(-20,-19,40,28,blue));strip(6,50,52,wood);break;
         case 10:
-            book(4,23,30,34);circle(43+10*t,36,7,paper);box(23+14*t,21,17,25,gold);strip(22+14*t,19,19,ink);break;
+            // The desk stays still while the mug slides clear of the pages.
+            strip(7,170,80,wood);box(25,177,7,61,wood);strip(10,236,38,wood);
+            turn(59-33*t,167,0,()=>{
+                circle(-14,-13,8,paper);box(-13,-25,26,27,gold,5);
+                strip(-14,-27,28,dark);line(white,3,-6,-17,-6,-8);
+            });break;
         case 11:
             box(5+10*t,9,54-20*t,46,paper);row(2,i=>box(10+10*t+i*(22-11*t),15,19-10*t,34,i?blue:gold));wire(32,10,32,53);break;
         case 12:
@@ -133,11 +181,20 @@
             row(3,i=>{box(4+19*i,20,18,28,i===Math.round(2*t)?gold:paper);});
             circle(13,33,5,blue);circle(30,31,5,teal);circle(35,36,3,teal);wire(47,31,50,28,53,31,51,37,48,39);break;
         case 15:
-            box(4,18,56,29,wood);box(8,22,48,21,paper);wire(9,32,54,32);
-            row(5,i=>circle(13+i*8+(i===4?8*t:0),32,4,i===4?red:teal));break;
+            box(4,10,56,43,wood);box(8,14,48,35,paper);
+            wire(9,24,54,24);wire(9,39,54,39);
+            row(2,i=>{circle(14+i*11,39,5,teal);circle(38+i*11,24,5,gold);});
+            circle(14+13*t,24,5,teal);circle(34+16*t,39,5,red);break;
         case 16:
-            box(5,20,54,35,white);wire(32,21,32,54);line(teal,3,10,30,22,30,14,38,21,39,26,35,34+x*.45,36);
-            line(ink,6,30+x*.5,35,45+x*.42,10);break;
+            // The writing hand and pencil are in the original full-body pose.
+            // Let a short ink stroke follow that pencil across the open book.
+            if(!beat){line(gold,3,105,123,112,123);break;}
+            {
+                const top=[0,130,130,133,133,133,133,133][beat];
+                const points=[98,top+6,106,top-1,104,top+7,112,top+3,114,top+6,121,top+2];
+                const path=points.slice(0,Math.min(12,2+beat*2));
+                line(ink,5,...path);line(gold,2.8,...path);
+            }break;
         case 17:
             box(6,29,52,29,blue);box(19,4+18*t,26,28,paper);strip(11,31,42,ink);box(6,37,52,20,teal);break;
         case 18:
@@ -153,14 +210,29 @@
         case 22:
             turn(32,32,Math.PI*(1-t),()=>{book(-18,-19,36,38,gold);drop(-6,4,16,teal);wire(2,4,2,9);});break;
         case 23:
-            book(8,13,45,43,blue);tile(paper,35,13,53,13,53,31);
-            turn(42,15+9*t,.73,()=>box(-11,-4,22,9,gold));break;
+            {
+                // Unfold the dog-ear first. The patch then travels from
+                // Amr's hand and presses down along the diagonal crease.
+                const right=beat>=2&&beat<=4?159:151,top=beat>=2&&beat<=4?112:104;
+                const d=23-17*Math.min(1,t*2);
+                tile(paper,right-25,top+6,right,top,right-4,top+26,right-26,top+29);
+                tile(gold,right-d,top+5,right,top,right-3,top+d);
+                turn(right-52+39*t,top+4+11*t,.85,()=>box(-13,-5,26,10,teal));
+            }break;
         case 24:
-            book(6,32,37,27);wire(53,55,53,16,29-8*t,12);
-            turn(29-8*t,16,.5-t,()=>tile(gold,-11,7,-4,-5,4,-5,11,7));break;
+            {
+                const px=154,py=126;
+                line(ink,7,px,py,173,py-10,169,78,152-11*t,89);
+                line(gold,3,px,py,173,py-10,169,78,152-11*t,89);
+                turn(152-11*t,89,.13+.35*t,()=>{
+                    tile('#ffc54780',-7,8,8,8,19,32,-18,32);
+                    tile(gold,-13,8,-6,-6,6,-6,13,8);
+                });circle(px,py,4,wood);
+            }break;
         // Technology, AI and data
         case 25:
-            dial(32,32,27,teal);circle(32,32,18,paper);wire(5,32,59,32);wire(32,5,32,59);circle(32,32,7,gold);circle(39+11*t,26-7*t,6,red);break;
+            dial(32,32,27,teal);circle(32,32,19,paper);wire(6,32,58,32);wire(32,6,32,58);circle(32,32,5,gold);
+            circle(18+28*t,41-21*t,7,red);break;
         case 26:
             box(6,11,34,45);circle(22,29,10,blue);box(34,14,11+14*t,39,teal);speech(33,17-11*t);break;
         case 27:
@@ -196,12 +268,28 @@
             dial(24,49,6,blue);line(red,4,24,49,8,42-x*.6);break;
         case 38:
             row(4,i=>box(5+i*14,22,12,20,i===Math.round(3*t)?gold:paper));
-            drop(4+40*t,20,14,teal);break;
+            turn(11+14*Math.round(3*t),20,0,()=>tile(teal,-7,-15,7,-15,0,3));break;
         case 39:
             wire(15,56,15,9,47,9,47,56);row(4,i=>strip(13,14+i*12,36,wood));circle(31,43-x,8,teal);break;
         case 40:
-            row(4,i=>{box(6+12*i,14,10,17,blue);box(13+12*i-7*t,30,10,19,plum);});
-            strip(5,9,50,blue);strip(12-7*t,46,50,plum);break;
+        case 51:
+        case 58:
+            {
+                // Both comparison cards stay in their own hand as they turn.
+                const [lx,ly,rx,ry]={
+                    4:[58,104,140,110],5:[57,111,139,101],
+                    6:[81,110,118,110],7:[65,108,125,108]
+                }[slot];
+                if(n===40) {
+                    line(dark,3,lx,ly,rx,ry);
+                    circle(lx,ly,6,teal);circle(rx,ry,6,gold);
+                }else if(n===51) {
+                    for(const [x,y] of [[lx,ly],[rx,ry]]) box(x-12,y-14+11*t,24,9+7*t,ink);
+                }else{
+                    circle(lx,ly,9,teal);
+                    turn(rx,ry,t*Math.PI,()=>drop(-10,8,20,gold));
+                }
+            }break;
         case 41:
             box(19,25-20*t,26,32,paper);circle(32,38-20*t,7,red);box(12,25,40,29,blue);box(7,36,50,22,teal);break;
         case 42:
@@ -211,7 +299,12 @@
         case 44:
             box(11,14,42,44,paper,8);row(5,i=>circle(19+i%3*13,48-Math.floor(i/3)*13,6,teal));circle(45,10+25*t,6,blue);strip(8,19,48,gold);break;
         case 45:
-            drop(21,55,22,wood);turn(32,31,.45-.5*t,()=>{strip(-25,-4,50,gold);box(-24,-17,19,13,blue);box(10,-22,12,18,plum);});break;
+            {
+                // Use the scale and exchange gesture painted into Amr’s grip.
+                const [lx,ly,rx,ry]=[[83,125,128,125],[78,125,126,125],[79,125,122,125],[41,125,84,122]][slot];
+                circle(lx,ly-(slot===1?12:0),6,blue);
+                box(rx-6,ry-6-(slot===2?11:0),12,12,plum);
+            }break;
         case 46:
             box(4,17,56,34);wire(5,31,59,31);row(5,i=>box(7+11*i,26-(i===4?t*9:0),7,13,i===4?red:teal));break;
         case 47:
@@ -222,9 +315,6 @@
             pocket(6,20,52,blue);box(25,21,14,21,gold);circle(9+23*t,32,6,paper);break;
         case 50:
             box(5,18,54,30);row(3,i=>circle(16+i*16,33,6,i===2?gold:blue));circle(16+x,33,10,null);wire(22+x,42,28+x,53);break;
-        case 51:
-            box(4,13,56,39);box(8,18,21,30,blue);box(35,18,21,30,plum);wire(32,13,32,52);
-            row(2,i=>circle(18+i*27,27,6,paper));box(7,6+14*t,50,14,ink);break;
         case 52:
             box(6,30,52,28,blue);row(3,i=>box(13+i*14,19-12*t,9,21,plum));strip(5,32,54,teal);break;
         case 53:
@@ -240,8 +330,6 @@
         case 57:
             line(ink,15,10,48,10,18,52,18,52,48);line(paper,9,10,48,10,18,52,18,52,48);
             circle(52-42*Math.min(1,Math.max(0,2*t-.5)),18+Math.max(0,Math.abs(t-.5)-.25)*120,7,blue);break;
-        case 58:
-            panel(5,21);panel(36,21);if(t>.35)turn(47,32,Math.PI*(1-t),()=>drop(-9,8,18,gold));break;
         case 59:
             box(7,17,50,39,paper);box(19,25,26,23,dark);box(21,4+x*.72,22,19,teal);break;
         case 60:
@@ -317,7 +405,7 @@
         case 86:
             tray();box(6,31,17,17,gold);box(24,31,17,17,teal);box(16+26*t,14+17*t-8*hop,17,17,red);break;
         case 87:
-            cart(5,35);box(8,19,16,16,gold);drop(41-18*t,50-15*t-20*hop,17,red);break;
+            cart(5,35);box(8+32*t,19+19*t-15*hop,16,16,gold);drop(41-32*t,54-19*t,17,red);break;
         case 88:
             box(4,27,56,27,wood);box(10,33,15,15,teal);circle(45,40,9,paper);
             turn(32,20,.4*(1-t),()=>strip(-23,-4,46,blue));circle(14+31*t,11,7,gold);break;
@@ -334,7 +422,7 @@
         case 93:
             box(8,36,48,20,teal);box(14,7,13,45,wood);box(37,12+17*t,12,22,gold);break;
         case 94:
-            row(3,i=>{const k=7+i*(16-14*t),q=18+i*7;wire(k+3,q,k+3,q+19,k+14,q+19,k+14,q);strip(k,q,18,[wood,teal,gold][i]);});break;
+            row(3,i=>{const k=4+i*(19-16*t),q=25-i*5*t;wire(k+2,q,k+1,57-i*5*t);wire(k+14,q,k+15,57-i*5*t);strip(k,q,16,[wood,teal,gold][i]);});break;
         case 95:
             strip(5,46,54,wood);cart(18,20);dial(25,37,10,blue);circle(11+14*t,12+25*t,6,gold);break;
         case 96:
@@ -342,16 +430,24 @@
         case 97:
             dial(32,27,22,gold);circle(32,27,8,teal);tray();box(8+25*t,15+19*t,24,23,blue);break;
         case 98:
-            wire(10,15,10,54);wire(55,15,55,54);cart(7+18*t,29);
-            line(red,4,4,24,17,20,10,27,17,30,7+18*t,35);break;
+            {
+                const [px,py]=pinchAt(slot);
+                line(ink,6,px,py,35+13*t,228);
+                line(red,3.2,px,py,35+13*t,228);
+                cart(7+13*t,228);
+            }break;
         case 99:
             strip(5,22,54,wood);box(6,29,9,26,wood);box(48,29,9,26,wood);
             drop(30-19*t,53,23,gold);if(t>.5)wire(41,34,44,34,44,41);break;
         case 100:
             wheel(20,32,16,Math.min(2*t,1)*2);line(teal,6,33,34,38+8*t,34,44+8*t,25,57,34);box(49,35,9,16,red);break;
         case 101:
-            cart(30,31,blue);line(wood,5,5,15,13,39,19,32,14,22,27,24,32,38);
-            circle(32-18*t,38-17*t,8,null);break;
+            {
+                const [px,py]=pinchAt(slot);
+                const cx=26+12*t,cy=167-29*t;
+                line(wood,5,27,228,cx,cy,cx-13,cy-21,cx+7,cy-24,cx,cy,px,py);
+                circle(cx,cy,13,null);cart(11,228,blue);
+            }break;
         case 102:
             box(18,9,28,18,gold);box(6,19,52,36,teal);wire(7,33,56,33);box(25,15+12*t,14,14,paper);break;
         case 103:
@@ -372,9 +468,10 @@
             circle(39-21*t,21+19*t,7,gold);box(7,5+20*t,50,12,teal);break;
         case 108:
             box(7,8,50,48,paper);row(4,i=>circle(14+i%2*36,15+Math.floor(i/2)*34,7,wood));
-            circle(30+19*t,30+18*t,9,teal);break;
+            // The whole actor faces left after mirroring, including this map.
+            circle(14+36*t,49-5*hop,9,teal);break;
         case 109:
-            line(ink,8,19,8,19,33,45,33,45,8);line(ink,7,32,34,32,53);
+            line(ink,8,19,8,19,33,45,33,45,8);line(ink,7,32,34,32,56);
             box(12,35-23*t,40,21,teal);break;
         case 110:
             box(8,24,48,33,wood);panel(20,5+18*t,teal);box(10,34,44,20,paper);strip(25,41,13,gold);break;
@@ -384,18 +481,46 @@
             tray();circle(12,36,8,teal);box(42,29,15,15,blue);drop(22,45,20,gold);
             box(6+14*t,10+11*t,24,26,null);break;
         case 113:
-            wire(9,55,9,12,22,12,22,21);
-            turn(21+18*t,16+4*t-9*hop,.2*hop,()=>{line(teal,4,0,0,-7,6,0,22,7,6,0,0);box(-13,19,26,19);circle(0,27,5,red);});break;
+            {
+                // Pull the lanyard off the hook, then lift the card.
+                const [px,py]=pinchAt(slot);
+                wire(11,240,11,103,29,103,29,111);strip(4,237,29,wood);
+                const k=31+24*t,q=138-20*t;
+                line(ink,6,px,py,28+30*t,103-28*hop,k,q,px,py);
+                line(teal,3,px,py,28+30*t,103-28*hop,k,q,px,py);
+                box(k-17,q-2,34,26);circle(k,q+10,7,red);
+            }break;
         case 114:
-            turn(31,31,a*.34,()=>{circle(0,0,20,null);circle(0,0,12,null);line(teal,4,19,0,24,13,14,16);});
-            box(23,7+5*t,14,12,gold);break;
+            {
+                // Start with one loose end, then take up the slack into a coil.
+                const points=[0,0];
+                for(let k=0;k<=28;k++){
+                    const u=k/28,theta=u*t*4*Math.PI-Math.PI/2,r=13+6*u;
+                    points.push((1-t)*15*Math.sin(u*Math.PI*2)+r*Math.cos(theta)*t,
+                        8+u*64*(1-t)+(20+r*Math.sin(theta))*t);
+                }
+                line(ink,7,...points);line(teal,3.7,...points);
+                const [endX,endY]=points.slice(-2);
+                box(endX-5,endY-3,11,13,gold);wire(endX,endY+10,endX,endY+15);
+            }break;
         case 115:
-            turn(24+18*t,40-20*t-5*hop,-.5*t,()=>{
-                tile(blue,-19,-11,18,0,-16,13,-11,1);tile(paper,-19,-11,18,0,-11,1);wire(-11,1,-8,9,2,3);
-            });break;
+            {
+                // The nose turns out of the page, clears the fingers and
+                // arcs back onto the palm in a single, short flight.
+                const [cx,cy,r]=[[38,102,0],[38,101,-.15],[38,96,-.3],[39,68,-.45],[27,31,-.16],
+                    [30,46,.35],[30,80,-.1],[30,81,0]][beat];
+                turn(cx,cy,r,()=>{
+                    if(!beat){box(-22,-21,44,42,paper);wire(-18,1,18,1);return;}
+                    if(beat===1){tile(paper,-22,-21,20,-21,20,21,-22,21);tile(blue,-22,0,20,-21,20,21);return;}
+                    tile(blue,20,-15,-21,0,17,15,11,1);tile(paper,20,-15,-21,0,11,1);wire(11,1,6,10,-1,3);
+                });
+            }break;
         case 116:
-            wire(32,5,32,20+23*hop);dial(32,22+23*hop,14,red);
-            turn(32,22+23*hop,a,()=>line(white,3,7,0,10,0));break;
+            {
+                const drop=[24,35,61,90,78,55,32,23][beat];
+                wire(0,0,0,drop);dial(0,drop,16,red);
+                turn(0,drop,a,()=>line(white,3,8,0,11,0));
+            }break;
         case 117:
             tray();turn(32,32,.4*(1-t)*Math.sin(a),()=>{
                 tile(gold,-21,-9,21,-9,0,15);box(-5,-24,10,15,wood);strip(-23,-12,46,teal);
@@ -414,12 +539,129 @@
                 wire(0,-21,0,-9);strip(-8,-26,16,gold);circle(12,1,7,ink);circle(-2,0,13,teal);wire(-2,-12,-2,12);
             });break;
         case 122:
-            circle(31,21-4*t,15,red);tile(red,25,42-4*t,31,36-4*t,37,42-4*t);
-            turn(37+7*t,54-17*t,t,()=>box(-8,-5,16,10,paper));break;
+            {
+                const [px,py]=pinchAt(slot);
+                const y=57-30*t, q=169-53*t;
+                wire(33,y+22,px,py,30,q);
+                circle(33,y,22,red);tile(red,28,y+27,33,y+19,39,y+27);
+                line(white,4,21,y-5,25,y-11);
+                turn(30,q,.4-.53*t,()=>{box(-18,-4,36,27,paper);line(teal,3,-10,5,10,5,-10,13);});
+            }break;
         case 123:
             tray();strip(6+14*t,40,38,teal);box(20,17,24,23,gold);break;
         case 124:
-            dial(31,45,13,teal);turn(31,34,-.42*t,()=>{box(-5,-23,10,22,wood);tile(red,-22,4,-7,-10,7,-10,22,4);});break;
+            {
+                const [px,py]=pinchAt(slot);
+                const h=162-30*t;
+                box(21,174,7,65,wood);strip(9,236,30,wood);
+                strip(12,167,55,wood);dial(39,151,14,teal);
+                wire(px,py,39,h-30);
+                turn(39,h,-.42*t,()=>{box(-5,-32,10,22,wood);tile(red,-22,4,-7,-10,7,-10,22,4);});
+            }break;
+        }
+    }
+    // Positions are measured on registered 192 × 256 cells. Artwork lives
+    // on its own canvas, inside the same mirroring transform as the body.
+    // The little plates account for the different bottoms of each model.
+    const bottoms=[
+        0,0,60,57,54,58,0,53,57,0,55,59,56,48,53,0,57,58,59,56,53,53,0,0,
+        59,56,56,55,60,55,51,59,57,54,56,54,55,42,56,53,58,56,56,58,55,51,54,49,
+        47,53,52,58,57,60,56,51,55,43,56,53,52,54,54,56,54,53,56,57,57,55,54,56,
+        55,55,53,56,52,55,54,57,61,54,55,59,57,58,54,54,57,50,58,55,56,58,54,57,
+        58,54,55,51,50,55,58,53,56,45,54,56,56,57,54,58,57,0,0,0,58,56,48,57,
+        58,59,58,58
+    ];
+    function mount(g,scene,beat) {
+        const {number:n,role}=scene;
+        const slot=Number(actions.get(n).order[beat]);
+        // A preview of the shelf filter holds at the selected shape once
+        // the fifth beat is reached. No claim that an actual filter changed.
+        const t=n===112?[0,.18,.5,.83,1,1,1,1][beat]:[0,.04,.17,.39,.64,.85,1,1][beat];
+        g.lineCap='round';g.lineJoin='round';
+        const stroke=(color,width,...points)=>{
+            g.beginPath();
+            for(let i=0;i<points.length;i+=2)g.lineTo(points[i],points[i+1]);
+            g.strokeStyle=color;g.lineWidth=width;g.stroke();
+        };
+        const rail=(...points)=>{stroke(ink,6,...points);stroke(wood,3,...points);};
+        const tray=(cx,y,w)=>{
+            rail(cx-w/2,y,cx+w/2,y);
+            stroke(gold,1.8,cx-w/2+3,y-1,cx+w/2-3,y-1);
+        };
+        const model=(x,y,s)=>{
+            g.save();g.translate(x,y);g.scale(s,s);
+            artwork(g,n,t,beat,slot);g.restore();
+        };
+        const setDown=(cx,y,s)=>{
+            tray(cx,y,64*s);
+            model(cx-32*s,y-1-bottoms[n-1]*s,s);
+        };
+        const pinch=pinchAt(slot);
+        switch(role) {
+        case 'show':
+            // The raised forefinger turns over into a supporting palm.
+            setDown(slot===2?28:30,slot===2?84:96,slot===2 ? .72 : .81);
+            break;
+        case 'study':
+            setDown(96,140,.81);break;
+        case 'corner':
+            setDown(96,140,1);break;
+        case 'offer':
+            if(slot===5) setDown(36,117,.91);
+            else setDown(96,139,.88);
+            break;
+        case 'balance':
+            if(slot===3) {
+                // A sling spreads across the two open hands.
+                stroke(ink,3,24,99,62,146,130,146,166,99);
+                setDown(96,145,1);
+            } else {
+                stroke(ink,3,...pinch,13,148,68,148,...pinch);
+                setDown(41,147,.82);
+            }
+            break;
+        case 'hang': {
+            // The lift, return and the hanging object share the same pinch.
+            const [x,y]=pinch;
+            stroke(ink,3,x,y,x-42,y+72,x+9,y+72,x,y);
+            setDown(x-17,y+72,.81);
+            break;
+        }
+        case 'coil':
+        case 'throw':
+            g.translate(...pinch);artwork(g,n,t,beat,slot);break;
+        case 'point':
+        case 'stand': {
+            // The stylus extends from the actual blue pen tip to the moving
+            // target, including individual keys and the red abacus bead.
+            const upright=role==='point';
+            const x=upright?4:2,s=upright ? .94 : .86;
+            const y=upright?37:219-bottoms[n-1]*s;
+            if(upright) {
+                rail(11,95,11,243);rail(6,243,36,243);
+                g.fillStyle='#f9efdb';g.strokeStyle=ink;g.lineWidth=2.5;
+                g.beginPath();g.roundRect(x,y,64*s,64*s,5);g.fill();g.stroke();
+            } else {
+                rail(28,220,28,243);rail(12,243,41,243);tray(29,220,48);
+            }
+            model(x,y,s);
+            if(upright && slot===5) break;
+            const tip={4:[69,191],5:[19,171],6:[4,106]}[slot];
+            const target={
+                9:[32,25-12*t],15:[34+16*t,39],19:[32+16*Math.cos(t*2.095),22],
+                25:[18+28*t,41-21*t],28:[9+Math.min(38,68*t),14+Math.max(0,68*t-38)],
+                30:[19+22*t,49],34:[45,43],38:[11+14*Math.round(3*t),22],
+                46:[54,33-9*t],48:[12+23*t,34],55:[16+32*t,36],
+                57:[52-42*Math.min(1,Math.max(0,2*t-.5)),18+Math.max(0,Math.abs(t-.5)-.25)*120],
+                70:[11+21*t,14],81:[41-39*Math.sin(1.04*t),53-39*Math.cos(1.04*t)],
+                96:[31+7*t,33+10*t],99:[41-19*t,31],106:[13+36*t,33],119:[55-20*t,36],121:[19+18*t,12],123:[10+14*t,43]
+            }[n];
+            const tx=x+target[0]*s,ty=y+target[1]*s;
+            stroke(ink,4,...tip,tx,ty);stroke('#9dd0ee',2,...tip,tx,ty);
+            break;
+        }
+        default:
+            artwork(g,n,t,beat,slot);
         }
     }
     // Reduced motion and thumbnails share the same finished illustration.
@@ -449,26 +691,7 @@
         layer.dataset.beat=beat;
         g.clearRect(0,0,192,256);
         g.save();
-        if (scene.role==='b') {
-            // The presenter points down at a separate, grounded workbench.
-            g.lineJoin='round';g.lineCap='round';
-            for (const y of [225,245]) {
-                // A narrower foot keeps a clear gap to both loafers as the
-                // pen moves from its resting position to the display.
-                g.beginPath();g.moveTo(y===245?12:6,y);g.lineTo(y===245?43:48,y);
-                g.strokeStyle=ink;g.lineWidth=7;g.stroke();
-                g.strokeStyle=wood;g.lineWidth=3;g.stroke();
-            }
-            g.fillStyle=wood;g.fillRect(23,227,8,16);
-            g.translate(1,172);g.scale(.84,.84);
-        } else if (scene.number===116) {
-            g.translate(15,123);g.scale(.88,.88);
-        } else if (scene.role==='d') {
-            g.translate(5,63);g.scale(.91,.91);
-        } else {
-            g.translate(2,scene.role==='r'?32:39);g.scale(.9,.9);
-        }
-        artwork(g,scene.number,[0,.04,.13,.32,.59,.85,1,1][beat]);
+        mount(g,scene,beat);
         g.restore();
     }
     function thumbnail(sprite,id) {

@@ -338,7 +338,7 @@
   portrait.addEventListener('click', event => {
     if (narration) return stopVoice();
     if (streaming || !responsivePortrait()) return;
-    if (!event.detail) return gesture('wave');
+    if (!event.detail) return gesture(window.AmrInteractions?.continuation?.(sprite.dataset.pose) || 'wave');
     const rect = portrait.getBoundingClientRect();
     const pose = window.AmrInteractions?.tap({
       pose:sprite.dataset.pose,
@@ -1207,6 +1207,8 @@
     const id = image.dataset.scene;
     window.AmrPacks?.thumbnail(image,id);
     window.AmrMoments?.thumbnail?.(image,id);
+    window.AmrStories?.thumbnail?.(image,id);
+    window.AmrContext?.thumbnail?.(image,id);
   }
   // The atlas can be large. Resolve thumbnails only as they enter the list.
   const thumbs = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
@@ -1439,14 +1441,15 @@
   // Story names and numbered miniature scenes are available in the same library.
   // These commands never send a prompt, record a result or run a tool.
   const stories = [
-    ['quiz-review','reviewer','ai','review','robot'], ['chess-match','dino','dinosaur','priorities'],
-    ['late','rabbit','deadline'], ['paper-storm','octopus','overload'], ['tea','ahwa','debrief'],
-    ['catch-papers','escape','sticky'], ['turn-page','comic','idea'], ['reset-lever','retry'],
-    ['feel-relaxed-2','quiet','bell']
+    ['story-reviewer','reviewer','ai','review','robot'], ['story-dino','dino','dinosaur','priorities'],
+    ['story-rabbit','rabbit','deadline'], ['story-octopus','octopus','overload'], ['story-ahwa','ahwa','debrief'],
+    ['story-escape','escape','sticky'], ['story-comic','comic','idea'], ['story-retry','retry'],
+    ['story-quiet','quiet','bell']
   ];
 
   let storyIndex = -1;
   function sceneCommand(text) {
+    if (/^\/mascot-aura(?:\s|$)/i.test(text)) return {aura:text.slice(12).trim() || '?'};
     return /^(?:\/?dance|\/play(?:\s+([\s\S]+))?)$/i.exec(text);
   }
   function sceneFor(name) {
@@ -1469,13 +1472,18 @@
     return scene;
   }
   function performCommand(command) {
+    if (command.aura) return window.AmrRest?.setAura(command.aura) || 'Try /mascot-aura #16867c or /mascot-aura off.';
     const dance = !command[0].toLowerCase().startsWith('/play');
     const scene = !dance && sceneFor(command[1]);
-    if (!dance && !scene) return 'Scene unavailable. Try /play or choose one from Scenes.';
+    if (!dance && !scene) {
+      const key = command[1]?.trim().toLowerCase() || '';
+      const match = key.length > 1 && window.AmrGallery?.list()?.find(s => s.label.toLowerCase().includes(key) || s.id.startsWith(key));
+      return match ? 'Scene unavailable. Try /play ' + match.id + ' for ' + match.label + '.' : 'Scene unavailable. Try /play or choose one from Scenes.';
+    }
     if (!responsivePortrait()) return 'Motion is off. Choose Balanced or Playful and check reduced motion.';
     window.AmrInteractions?.record?.('played');
     if (dance) {
-      gesture('wave', () => gesture('cheer', () => gesture('wiggle'), 1000), 800);
+      gesture('wave', () => gesture('cheer', () => gesture('spin'), 1000), 800);
       return 'Amr dances.';
     }
     gesture(scene.id);

@@ -4,6 +4,7 @@
     'use strict';
 
     const groups = {
+        'Companion stories': {},
         'Highlights': {
             'wave': 'Wave hello',
             'selfie': 'Take a selfie',
@@ -187,7 +188,7 @@
         }
     };
 
-    for (const [id, {title, group}] of Object.entries(window.AmrMoments?.catalog || {})) {
+    for (const [id, {title, group}] of Object.entries({...window.AmrStories?.catalog,...window.AmrMoments?.catalog,...window.AmrContext?.catalog})) {
         (groups[group] ||= {})[id] = title;
     }
     const entries = new Map();

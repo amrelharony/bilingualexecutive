@@ -93,7 +93,7 @@
     <script defer src="dist/vendor/gsap@3.15.1/dist/ScrollTrigger.min.js"></script>
     <script defer src="dist/vendor/gsap@3.15.1/dist/Flip.min.js"></script>
     <!-- Register app components after their dependencies and before Alpine boots. -->
-    <script defer src="dist/app.bundle.js?v=express-1"></script>
+    <script defer src="dist/app.bundle.js?v=stories-1"></script>
     <script defer src="dist/vendor/@alpinejs/collapse@3.17.5/dist/cdn.min.js"></script>
     <script defer src="dist/vendor/alpinejs@3.13.3/dist/cdn.min.js"></script>
 
@@ -125,7 +125,7 @@
     <link rel="stylesheet" href="assets/amr-bridge.css?v=sense-1">
     <link rel="stylesheet" href="assets/companion-sprites.css?v=scene-1">
     <link rel="stylesheet" href="assets/amr-page.css?v=touch-3">
-    <link rel="stylesheet" href="assets/amr-life.css?v=calm-1">
+    <link rel="stylesheet" href="assets/amr-life.css?v=stories-1">
     <link rel="stylesheet" href="assets/amr-motion-setup.css?v=1">
     <link rel="stylesheet" href="assets/amr-moments.css?v=express-1">
     <link rel="stylesheet" href="assets/amr-study.css?v=life-1">
@@ -292,7 +292,16 @@
                         <button type="button" class="sidebar-item" data-amr-office aria-haspopup="dialog"><i class="fa-solid fa-briefcase"></i> Visit Amr’s office</button>
                         <button type="button" class="sidebar-item" id="amr-auto-position" hidden>Reset position</button>
                         <label class="sidebar-item" for="amr-seasonal">Seasonal scenes <input type="checkbox" id="amr-seasonal" checked></label>
-                        <p data-amr-hold-tips>Tap Amr to chat. Keep tapping his portrait to tickle him. Hold his hand for a high-five, his head for a pat or his shoes for a surprise. Inside a tool, hold him for a demo. Drag or use arrow keys to move him.</p>
+                        <div class="amr-pause">
+                            <label for="amr-scheduled">Quiet hours <input type="checkbox" id="amr-scheduled" aria-controls="amr-times"></label>
+                            <div id="amr-times" hidden>
+                                <label>From<input type="time" id="amr-start" value="22:00"></label>
+                                <label>Until<input type="time" id="amr-end" value="07:00"></label>
+                            </div>
+                            <button type="button" class="sidebar-item" id="amr-focus" aria-pressed="false">Focus for 30 minutes</button>
+                            <p id="amr-pause-info" aria-live="polite"></p>
+                        </div>
+                        <p data-amr-hold-tips>Tap Amr to chat. Tap his portrait to continue a scene. Hold his hand for a high-five, his head for a pat or his shoes for a surprise. Inside a tool, hold him for a demo. Drag or use arrow keys to move him.</p>
                         <button type="button" class="sidebar-item" data-amr-surprise @click="open = false">
                             <span class="sidebar-label">Surprise me</span><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
                         </button>
@@ -23747,22 +23756,25 @@ END-IF."></textarea>
        <span class="sr-only" id="amr-movement-help">Tap to chat. Drag or use arrow keys to reposition. In a tool, hold Amr to see him use its props. Elsewhere, hold his head for a pat, his hand for a high-five or his shoes for a surprise.</span>
        <span class="amr-page-note" aria-hidden="true" hidden></span>
    </aside>
-   <script src="js/mascot/amr-scenes.js?v=express-1" defer></script>
+   <script src="js/mascot/amr-scenes.js?v=stories-1" defer></script>
    <script src="js/mascot/amr-actions.js?v=still-2" defer></script>
    <script src="js/mascot/amr-effects.js?v=ten-1" defer></script>
    <script src="js/mascot/amr-character.js?v=companion-2" defer></script>
    <script src="js/mascot/amr-proportions.js?v=presence-1" defer></script>
    <script src="js/mascot/amr-skeleton.js?v=companion-2" defer></script>
    <script src="js/mascot/amr-studio.js?v=next-1" defer></script>
-   <script src="js/mascot/amr-moments.js?v=express-1" defer></script>
-   <script src="js/mascot/amr-packs.js?v=express-1" defer></script>
-   <script src="js/mascot/amr-art.js?v=express-1" defer></script>
-   <script src="js/mascot/amr-gallery.js?v=express-1" defer></script>
-   <script src="js/mascot/amr-interactions.js?v=express-2" defer></script>
-   <script src="js/mascot/amr-life.js?v=express-1" defer></script>
+   <script src="js/mascot/amr-moments.js?v=stories-1" defer></script>
+   <script src="js/mascot/amr-packs.js?v=stories-1" defer></script>
+   <script src="js/mascot/amr-context.js?v=stories-1" defer></script>
+   <script src="js/mascot/amr-stories.js?v=stories-1" defer></script>
+   <script src="js/mascot/amr-art.js?v=stories-1" defer></script>
+   <script src="js/mascot/amr-gallery.js?v=stories-1" defer></script>
+   <script src="js/mascot/amr-interactions.js?v=stories-1" defer></script>
+   <script src="js/mascot/amr-rest.js?v=stories-1" defer></script>
+   <script src="js/mascot/amr-life.js?v=stories-1" defer></script>
    <script src="js/mascot/amr-dialogue.js?v=amr-audit-2" defer></script>
-   <script src="js/mascot/mascot-loader.js?v=express-1" defer></script>
-   <script src="js/mascot/amr-page.js?v=express-2" defer></script>
+   <script src="js/mascot/mascot-loader.js?v=stories-1" defer></script>
+   <script src="js/mascot/amr-page.js?v=stories-1" defer></script>
    <script>
        // The phone check is opt-in and uses the regular tilt and chat controls.
        if (new URLSearchParams(location.search).get('amr-check') === '1') {
@@ -23777,10 +23789,10 @@ END-IF."></textarea>
            document.head.appendChild(check);
        }
    </script>
-   <script src="js/mascot/amr-motion.js?v=express-2" defer></script>
-   <script src="js/mascot/amr-placement.js?v=companion-2" defer></script>
-   <script src="js/mascot/amr-milestones.js?v=rest-1" defer></script>
-   <script src="js/mascot/amr-awareness.js?v=express-1" defer></script>
+   <script src="js/mascot/amr-motion.js?v=stories-1" defer></script>
+   <script src="js/mascot/amr-placement.js?v=stories-1" defer></script>
+   <script src="js/mascot/amr-awareness.js?v=stories-1" defer></script>
+   <script src="js/mascot/amr-milestones.js?v=stories-1" defer></script>
    <script src="js/mascot/amr-office.js?v=express-1" defer></script>
    <script src="js/mascot/amr-guide.js?v=still-2" defer></script>
    <script src="js/mascot/amr-bank-model.js?v=amr-audit-2" defer></script>

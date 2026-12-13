@@ -268,6 +268,13 @@ function tap(f,overrides={},during=()=>{}) {
     f.advance(175);
 }
 
+test('A pen can request the same gentle help as a finger, once per route',()=>{
+    const f=page();
+    for(let i=0;i<3;i++)tap(f,{pointerType:'pen'});
+    f.advance(650);
+    assert.deepEqual(f.actions,['hint']);
+});
+
 test('Three stationary taps offer a single optional hint on each page',()=>{
     const f=page();
     tap(f);

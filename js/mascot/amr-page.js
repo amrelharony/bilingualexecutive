@@ -426,16 +426,16 @@
         if (keep) savePosition(x, y, origin);
         gesturePose('');
     }
-    let acknowledgedCorner;
+    let acknowledgedCorner=false;
     function land(brisk, markCorner) {
         companion.dataset.touchdown = brisk ? 'brisk' : 'soft';
         if (!animated()) { gesturePose(''); return; }
         gesturePose(move('land',brisk?1:.27));
         poseTimer = setTimeout(() => {
             if (markCorner && animated() && eligible() && !important() && !ambient.startsWith('tool-') &&
-                acknowledgedCorner !== window.location?.hash && !window.AmrLife?.cautious?.()) {
-                acknowledgedCorner = window.location.hash;
-                gesturePose('point-left-middle', 1090);
+                !acknowledgedCorner && !window.AmrRest?.active && !window.AmrLife?.cautious?.()) {
+                acknowledgedCorner = true;
+                gesturePose('x108',window.AmrArt?.preview?.('x108')?.duration || 3200);
             } else if (animated() && !important()) gesturePose('straighten', 940);
             else gesturePose('');
         }, brisk ? 780 : 620);
@@ -475,7 +475,9 @@
                 pinNotice(prior);
             }
             position();
-            land(fast, !right && bottom && origin.left > (b.xMin+b.xMax)/2 && origin.top > (b.yMin+b.yMax)/2);
+            const from=frameBounds(true);
+            land(fast, !right && bottom && Math.abs(origin.left-from.xMax)<12 &&
+                Math.abs(origin.top-from.yMax)<12);
         }
         if (distance < 6) { arrive(); return; }
         const duration = Math.min(700, 240 + distance * .45);
@@ -542,7 +544,7 @@
         drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: box.left, top: box.top, bounds: frameBounds(inCorner()), hold,
             lastX: e.clientX, lastY: e.clientY, lastAt: e.timeStamp, vx: 0, vy: 0, moved: false, held: false };
         drag.contact = {head:py >= 0 && py < .34, side:px < .5 ? 'left' : 'right',
-            pose:!tool && (localSource === 'invitation' || window.AmrArt?.playing?.(sprite)) ? sprite.dataset.pose : ''};
+            pose:!tool && (window.AmrInteractions?.hasContinuation?.(sprite.dataset.pose) || localSource === 'invitation' || window.AmrArt?.playing?.(sprite)) ? sprite.dataset.pose : ''};
         if (hold) {
             if (!tool) window.AmrArt?.warm?.(hold);
             holdTimer = setTimeout(() => {
@@ -618,7 +620,8 @@
         } else if (animated() && !important()) {
             // Carry the contact point into the chat portrait without delaying the tap.
             figure.dataset.amrGreeting = hold?.startsWith('tool-') ? 'greet' :
-                (window.AmrInteractions?.tap(contact) ?? (hold || 'greet'));
+                (window.AmrInteractions?.hasContinuation?.(contact.pose) && !contact.head ? contact.pose :
+                    window.AmrInteractions?.tap(contact) ?? (hold || 'greet'));
         }
         if (!moved && !held && e.pointerType === 'touch') {
             // Some mobile browsers suppress the first compatibility click after a drag.
@@ -638,7 +641,8 @@
         clearTimeout(tapTimer);
         if (ignoreClick && e.detail !== 0) { ignoreClick = false; return; }
         if (e.detail === 0 && animated() && !important())
-            figure.dataset.amrGreeting = ambient.startsWith('tool-') ? 'greet' : window.AmrInteractions?.tap?.({head:false}) || '';
+            figure.dataset.amrGreeting = ambient.startsWith('tool-') ? 'greet' :
+                window.AmrInteractions?.hasContinuation?.(sprite.dataset.pose) ? sprite.dataset.pose : window.AmrInteractions?.tap?.({head:false}) || '';
         window.openAmr?.(figure);
     });
     document.addEventListener('pointerdown', event => {
@@ -664,7 +668,7 @@
                 window.AmrLife?.cautious?.()) return;
             gesturePose('dizzy',1370,'direct',()=>{
                 if (!eligible() || !animated() || important() || ambient.startsWith('tool-')) return false;
-                gesturePose('wiggle',1100);
+                gesturePose('spin',window.AmrArt?.preview?.('spin')?.duration || 1700);
                 return true;
             });
             window.AmrInteractions.record('played');
@@ -695,6 +699,7 @@
     figure.addEventListener('amr-life', e => {
         if (!eligible() || drag || glide || isQuiet() || important()) return;
         const sensor = e.detail.source === 'sensor';
+        if (window.AmrRest?.active && !sensor && !['direct','gaze'].includes(e.detail.source)) return;
         if (/(?:^|-)startle$/.test(local) && e.detail.source!=='gaze') return;
         if (local && (localSource === 'direct' || localSource === 'invitation' || localSource === 'sensor' && !sensor)) return;
         // A real pickup is distinct from a speculative return while reading.
@@ -768,6 +773,11 @@
         e.detail.played = true;
     });
     window.addEventListener('amr-life-cancel', cancelLife);
+    window.addEventListener('amr-rest-change',()=>{
+        if (window.AmrRest?.active && ['ambience','rest','life'].includes(localSource)) {
+            note.hidden=true; gesturePose('');
+        }
+    });
     function clearMotion() {
         clearTimeout(tapTimer);
         if (drag) cancelDrag();

@@ -18,7 +18,8 @@
     const STYLE_TAG_ID = 'holiday-styles';
     // Optional decorations and reward notices belong to Playful only.
     // Calendar data and explicitly requested scene cards remain available.
-    const calm = () => (window.AmrLife?.mode || window.safeStorage?.get('amr-style')) !== 'playful' ||
+    const calm = () => window.AmrRest?.active ||
+        (window.AmrLife?.mode || window.safeStorage?.get('amr-style')) !== 'playful' ||
         window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const seasonal = () => window.AmrScenes?.seasonal?.() ?? (window.safeStorage?.get('amr-seasonal') !== 'false');
     const working = () => document.hidden || document.body?.classList?.contains('zen-mode') ||
@@ -93,10 +94,35 @@
         ramadan:         { priority: 40,  theme: 'lanterns',    label: 'Ramadan Kareem',           greeting: 'RAMADAN KAREEM ✦' },
     };
 
-    function getCairoDate() {
+    // Additional occasions use the mascot's layered illustrations. Keep the
+    // date, public name and priority together so a preview follows the same
+    // rule as a real day. A quiet observance gets no full-screen particles.
+    const contextDates = [
+        ['arafah',       'Day of Arafah',                 12,  9, 81, null, 'hijri'],
+        ['ashura',       'Ashura',                         1, 10, 74, null, 'hijri'],
+        ['israMiraj',    'Isra and Mi’raj',                7, 27, 66, null, 'hijri'],
+        ['midShaban',    'Mid-Sha’ban',                    8, 15, 66, null, 'hijri'],
+        ['suezCanal',    'Suez Canal Day',                 7, 26, 84, 'flags'],
+        ['octoberSix',   'October 6',                     10,  6, 85, 'flags'],
+        ['nayrouz',      'Nayrouz',                        9, year => new Date(Date.UTC(year+1,1,29)).getUTCMonth() === 1 ? 12 : 11, 76, 'nature'],
+        ['newYearEve',   'New Year’s Eve',                12, 31, 71, 'fireworks'],
+        ['christmas',    'Christmas',                     12, [24,25], 77, 'doves'],
+        ['valentine',    'Valentine’s Day',                2, 14, 46, 'nature'],
+        ['womensDay',    'International Women’s Day',      3,  8, 64, 'nature'],
+        ['piDay',        'Pi Day',                         3, 14, 36, null],
+        ['aprilFools',   'April Fools’ Day',               4,  1, 36, null],
+        ['environment',  'World Environment Day',          6,  5, 48, 'nature'],
+        ['peaceDay',     'International Day of Peace',     9, 21, 48, 'doves'],
+        ['teachersDay',  'World Teachers’ Day',           10,  5, 48, 'nature']
+    ];
+    for (const [id,label,,,priority,theme] of contextDates) {
+        HOLIDAYS[id] = {priority,theme,label,greeting:label};
+    }
+
+    function getCairoDate(now = new Date()) {
         const parts = new Intl.DateTimeFormat('en-CA', {
             timeZone: CAIRO_TZ, year: 'numeric', month: '2-digit', day: '2-digit'
-        }).formatToParts(new Date());
+        }).formatToParts(now);
         const o = {};
         for (const p of parts) o[p.type] = p.value;
         return { year: +o.year, month: +o.month, day: +o.day };
@@ -126,15 +152,15 @@
         return { month: jd.getUTCMonth() + 1, day: jd.getUTCDate() };
     }
 
-    function detectActiveHoliday() {
+    function detectActiveHoliday(now = new Date()) {
         try {
             const params = new URLSearchParams(window.location.search);
             const override = params.get('holiday');
             if (override === 'none') return null;
             if (override && Object.hasOwn(HOLIDAYS, override)) return override;
         } catch (_) {}
-        const d = getCairoDate();
-        const h = getHijriDate();
+        const d = getCairoDate(now);
+        const h = getHijriDate(now);
         const active = [];
 
         // ── Fixed Gregorian dates ──
@@ -147,7 +173,14 @@
         if (d.month === 5 && d.day === 1) active.push('labourDay');                // Labour Day
         if (d.month === 6 && d.day === 30) active.push('juneRevolution');          // June 30 Revolution
         if (d.month === 7 && d.day === 23) active.push('egyptNational');           // July 23 Revolution
-        if (d.month === 10 && d.day === 31) active.push('halloween');
+        if (d.month === 10 && d.day >= 25 && d.day <= 31) active.push('halloween');
+
+        for (const [id,,month,day,,,calendar] of contextDates) {
+            const date = calendar === 'hijri' ? h : d;
+            if (date?.month !== month) continue;
+            const rule = typeof day === 'function' ? day(d.year) : day;
+            if (Array.isArray(rule) ? rule.includes(date.day) : rule === date.day) active.push(id);
+        }
 
         // ── Hijri (Islamic) dates ──
         if (h) {
@@ -1650,7 +1683,7 @@
         const cfg = Object.hasOwn(HOLIDAYS, id) ? HOLIDAYS[id] : null;
         syncPreview(forceHoliday && cfg ? id : null);
         if (!cfg) return { active: null, theme: null };
-        if (_prefersReducedMotion || calm() || !seasonal() || working()) return { active: id, theme: cfg.theme, label: cfg.label };
+        if (!cfg.theme || _prefersReducedMotion || calm() || !seasonal() || working()) return { active: id, theme: cfg.theme, label: cfg.label };
 
         Engine.create();
         injectStyles('#holiday-canvas { will-change: transform; }');
@@ -1710,6 +1743,7 @@
     for (const name of ['pointerdown','keydown','input','scroll','visibilitychange'])
         document.addEventListener?.(name, interruptDecoration, {passive:true,capture:true});
     window.addEventListener?.('amr-mode-change',interruptDecoration);
+    window.addEventListener?.('amr-rest-change',quietDecorations);
     window.addEventListener?.('amr-seasonal-change',interruptDecoration);
     window.addEventListener?.('amr-pose-change',quietDecorations);
     document.addEventListener?.('focusin',quietDecorations);

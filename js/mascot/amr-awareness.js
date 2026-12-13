@@ -7,7 +7,7 @@
     const storage=window.safeStorage, key='amr-character-v5';
     const stage=window.AmrStage, life=window.AmrLife;
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-    const allowed=()=> !reduced.matches && life.mode==='playful' && stage.eligible();
+    const allowed=()=> !window.AmrRest?.active && !reduced.matches && life.mode==='playful' && stage.eligible();
     const time=()=>{
         const scene=window.AmrPose?.scenes?.find(s=>s.kind==='time');
         return scene?.period || scene?.pose?.slice(5);
@@ -22,7 +22,7 @@
         evening:['pack-up','loosen-collar','mirror','little-book','save-place','review-day','chess-match'],
         night:['little-book','save-place','spreadsheet-nap','sleepy']
     };
-    const extras=['incoming-call','paper-storm','chess-match','miniature-bank','technical-debt','shred-process',
+    const extras=['play-ball','play-music','play-phone','incoming-call','paper-storm','chess-match','miniature-bank','technical-debt','shred-process',
         'signed-copy','trophy-selfie','spreadsheet-nap','mirror-talk','polish','drop-pen','mirror','selfie',
         'little-book','present','fix-hair','late','side-rest','report-ready','catch-papers','check-math','repair-chart','count-steps','squint'];
     const read=()=>storage?.getJSON(key)||{};
@@ -30,18 +30,23 @@
     // Distinct active days, capped at the final set of callbacks. No visit log
     // or personal answers are needed when the reader returns to the study.
     let lastVisit=initial.lastVisit, visits=Number.isInteger(initial.visits)?Math.max(0,Math.min(11,initial.visits)):0;
+    let consecutive=Number.isInteger(initial.consecutive) ? Math.min(7,Math.max(0,initial.consecutive)) : 0;
     const turns=new Map();
     // A prior task's expression is never a greeting on reload.
     let mood='relaxed';
     let routine=initial.day===today() && initial.period===time() && Number.isInteger(initial.step)?initial.step:0;
     let period=initial.period, day=initial.day, moodUntil=0, moodTimer, moodPriority=0, count=0, pending;
     actor.dataset.mood=mood;
-    const save=()=>storage?.setJSON(key,{at:Date.now(),day,period,step:routine,lastVisit,visits});
+    const save=()=>storage?.setJSON(key,{at:Date.now(),day,period,step:routine,lastVisit,visits,consecutive});
     function visit(){
         const date=today();
         if(life.mode==='quiet' || date===lastVisit || document.hidden)return;
+        // ISO day numbers use the Cairo calendar even across daylight saving transitions.
+        const dayDelta=(Date.parse(date)-Date.parse(lastVisit))/86400000;
+        consecutive=dayDelta===1 ? Math.min(8,consecutive+1) : 1;
         lastVisit=date;visits=Math.min(11,visits+1);
         save();
+        return consecutive;
     }
     function feel(next,priority=1,duration=7000) {
         if (life.mode==='quiet' || reduced.matches || document.hidden || !window.AmrCharacter.moods.includes(next)) return;
@@ -61,7 +66,7 @@
     }
     function reset() {
         relax();
-        lastVisit=undefined;visits=0;turns.clear();
+        lastVisit=undefined;visits=0;consecutive=0;turns.clear();
         storage?.remove(key); cancelPending();
     }
     window.addEventListener('amr-sync-scope-change',reset);
@@ -165,7 +170,7 @@
             period=now;day=today();
             routine=day===initial.day && period===initial.period && Number.isInteger(initial.step)?initial.step:0;
         }
-        const special=options.filter(id=>!recent.includes(id) && /^(season-|weather-(scorch|downpour)|holiday-ramadan|encore-holiday|iftar-|offer-dates|gift-envelope|summer-jacket|cool-lemonade|make-umbrella|dry-umbrella|catch-|warm-hands)/.test(id));
+        const special=options.filter(id=>!recent.includes(id) && /^(season-|weather-(scorch|downpour|storm)|time-breakfast|holiday-|encore-holiday|iftar-|offer-dates|gift-envelope|summer-jacket|cool-lemonade|make-umbrella|dry-umbrella|catch-|warm-hands)/.test(id));
         if (special.length) return special[0];
         const list=routines[now] || [];
         while(list[routine] && (recent.includes(list[routine]) || (list[routine].startsWith('review-') && !review(list[routine])) ||

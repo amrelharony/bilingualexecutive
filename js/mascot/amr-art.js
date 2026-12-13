@@ -239,6 +239,8 @@
     window.AmrCharacter?.install(register,frames,clips);
     window.AmrStudio?.install(register,frames,clips);
     window.AmrMoments?.install(register,frames,clips);
+    window.AmrContext?.install(register,frames,clips);
+    window.AmrStories?.install(register,frames,clips);
     window.AmrPacks?.install(register,frames,clips);
     const stillMode = () => reduced.matches || window.AmrLife?.mode === 'quiet';
     function load(url) {
@@ -279,6 +281,8 @@
         window.AmrStudio?.draw(sprite, cell, pose, stillMode(), source);
         skeleton?.draw(sprite,bind,surface,pose,state?.clip,state?.index || 0,mirror);
         window.AmrMoments?.draw(sprite,state?.clip,state?.index,pose,stillMode());
+        window.AmrContext?.draw(sprite,state?.clip,state?.index,pose,stillMode());
+        window.AmrStories?.draw(sprite,state?.clip,state?.index,pose,stillMode());
         window.AmrPacks?.draw(sprite,state?.clip,state?.index,pose,stillMode());
     }
     function pause(state) {
@@ -288,6 +292,8 @@
     function cancel(sprite, replacing=false) {
         window.AmrSkeleton?.clear(sprite,replacing);
         window.AmrMoments?.clear(sprite);
+        window.AmrContext?.clear(sprite);
+        window.AmrStories?.clear(sprite);
         window.AmrPacks?.clear(sprite);
         const state = selections.get(sprite);
         if (!state) {

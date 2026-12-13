@@ -41,8 +41,10 @@
         weekend:['Read on the weekend', 'Amr settles in for a quiet weekend read.'],
         winter:['See a frosty breath', 'Amr catches his breath in the winter air.'],
         summer:['Try on summer shades', 'Amr tries on sunglasses at the beach.'],
-        school:['Pack for school', 'Amr gets his notebook ready.']
+        school:['Mark the first school lesson', 'Amr highlights a line in his school notebook.']
     };
+    const festive = new Set(['eidFitr','eidAdha','newYearEve','newYear','januaryRevolution','sinaiLiberation',
+        'juneRevolution','egyptNational','suezCanal','octoberSix']);
     const invitations = {
         ramadan: ['ramadanDates', 'Share the dates', 'Ramadan evening · Amr offers you a date.'],
         eidFitr: ['eidFitrEnvelope', 'Receive the eidiya', 'Eid al-Fitr · Amr brings an eidiya envelope.'],
@@ -155,7 +157,8 @@
     function allowed(pose,scenes=window.AmrPose?.scenes || []) {
         if (!seasonal() && /holiday-|season-|^(iftar-clock|offer-dates|gift-envelope)$/.test(pose)) return false;
         if (!fasting(scenes)) return true;
-        return !/(?:^|-)(?:time-(?:morning|midday|afternoon)|coffee|coffee-break|tea|lunch|lunch-break|take-bite|hydrate|cool-lemonade|offer-dates|warm-hands|holiday-ramadan(?:Dates|Sweets))(?:$|-)/.test(pose);
+        if (window.AmrContext?.catalog[pose]?.food) return false;
+        return !/(?:^|-)(?:time-(?:morning|midday|afternoon)|coffee|coffee-break|tea|story-ahwa|lunch|lunch-break|take-bite|hydrate|cool-lemonade|offer-dates|warm-hands|holiday-ramadan(?:Dates|Sweets))(?:$|-)/.test(pose);
     }
     function choices(holiday, weather, now = new Date()) {
         if (!seasonal()) holiday=null;
@@ -165,6 +168,8 @@
         const period = daypart(now, sunset, parts.hour);
         if (Object.hasOwn(holidays, holiday)) {
             list.push({kind:'occasion', pose:'holiday-' + holiday, ...holidays[holiday]});
+        } else if (holiday && Object.hasOwn(window.AmrContext?.occasions || {}, holiday)) {
+            list.push({kind:'occasion', pose:'holiday-' + holiday, ...window.AmrContext.occasions[holiday]});
         }
         const sky = condition(weather, now);
         if (sky) {
@@ -193,6 +198,16 @@
             const [pose, action, caption] = invitations[holiday];
             list.push({kind:'invitation', pose:'holiday-' + pose, caption, action});
         }
+        // Optional invitations are available from Today and the idle queue.
+        // They never displace the main occasion or a weather warning.
+        if (window.AmrContext && parts.hour >= 19 && festive.has(holiday)) {
+            list.push({kind:'invitation', pose:'holiday-festiveEvening', action:'Watch the evening lights',
+                caption:'Festive evening · Amr watches the lights against the night sky.'});
+        }
+        if (window.AmrContext && parts.hour >= 7 && parts.hour < 11 && !ramadan && period==='morning') {
+            list.push({kind:'invitation', pose:'time-breakfast', action:'Join Amr for breakfast',
+                caption:'A breakfast break · Amr opens his breakfast box.'});
+        }
         if (seasonal()) addSeasons(list,parts,weather);
         const clockScene=list.find(s=>s.kind==='time');
         if (!allowed(clockScene.pose,list)) {
@@ -217,12 +232,15 @@
         replayCounts.set(id,next+1);
         return takes[next];
     }
+    const layered = Object.freeze([
+        ...Object.keys(extremes).map(key => 'weather-' + key),
+        ...Object.keys(seasons).map(key => 'season-' + key),
+        'holiday-ramadanSuhoor','holiday-ramadanSweets'
+    ]);
     window.AmrScenes = Object.freeze({
-        extraIds:Object.freeze([
-            ...Object.keys(extremes).map(key => 'weather-' + key),
-            ...Object.keys(seasons).map(key => 'season-' + key),
-            'holiday-ramadanSuhoor','holiday-ramadanSweets'
-        ]),
+        get extraIds() {
+            return window.AmrContext ? [...layered, ...Object.keys(window.AmrContext.catalog)] : layered;
+        },
         ids: Object.freeze([
             ...Object.keys(holidays).map(key => 'holiday-' + key),
             ...Object.keys(conditions).map(key => 'weather-' + key),

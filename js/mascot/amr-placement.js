@@ -137,7 +137,7 @@
         if (Array.from(modals).some(el => el.getClientRects().length)) return;
         const active = event.target instanceof Element ? event.target : document.activeElement;
         if (active.isContentEditable || active.closest?.('input:not([type=radio]),select,textarea,[role=textbox],[role=combobox]')) {
-            if (!panel?.open || !active.matches('.mascot-input') || active.value) return;
+            if (!panel?.open || !active.matches('.mascot-input')) return;
         }
         if (panel?.open) {
             event.preventDefault();

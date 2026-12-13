@@ -335,7 +335,7 @@
                 unavailable:feedback ? 'No signal yet. Check motion access and retry in Chrome or Safari.' :
                     window.isSecureContext ? 'Use a phone browser that supports motion.' : 'Open the secure site to use tilt.',
                 motion:'Movement detected. Check your browser’s motion access for tilt.',
-                off:playful() ? 'Try a twist, gentle shake or pickup. Tilt lasts until reload. Readings stay on this device.' :
+                off:playful() ? 'Playful is saved. Tilt is off. Tap Enable tilt after each reload to use twist, shake and pickup. Readings stay on this device.' :
                     'Tilt makes Amr lean. Playful adds twist, shake and pickup. Your style is saved. Tilt lasts until reload.'
             };
             const text = ready ?

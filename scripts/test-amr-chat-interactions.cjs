@@ -166,6 +166,14 @@ function commands(f) {
     d.window.AmrScenes={allowed:id=>id!=='tea',fasting:()=>false};
     d.window.AmrArt.preview=()=>({duration:2000,thumbnail:'available'});
     runInNewContext(readFileSync(join(__dirname,'../js/mascot/amr-packs.js'),'utf8'),d);
+    runInNewContext(readFileSync(join(__dirname,'../js/mascot/amr-stories.js'),'utf8'),d);
+    const clips=new Map(['quiz-review','catch-papers','listen','tea','turn-page','feel-relaxed-2'].map(k=>[k,{cells:[{},{},{},{}]}]));
+    d.window.AmrStories.install(null,new Map(),clips);
+    assert.equal(Object.keys(d.window.AmrStories.catalog).length,9);
+    for(const id of Object.keys(d.window.AmrStories.catalog)){
+        assert.equal(clips.get(id).cells.length,7);
+        assert.equal(clips.get(id).timing.length,7);
+    }
     runInNewContext(readFileSync(join(__dirname,'../js/mascot/amr-gallery.js'),'utf8'),d);
     runInNewContext(section('  const stories =','  function submitQuestion(')+
         '\nthis.command=sceneCommand;this.scene=sceneFor;this.play=txt=>performCommand(sceneCommand(txt));',d);
@@ -174,10 +182,10 @@ function commands(f) {
 test('commands stay local, use only eligible book scenes, and respect aliases and pack numbers',()=>{
     const f=setup();commands(f);const d=f.env;
     for(const text of ['play music','Can you dance?','Play with me','/player','dance now']) assert.equal(d.command(text),null);
-    assert.equal(d.play('/PLAY'), 'Amr · Review a tricky answer');
+    assert.equal(d.play('/PLAY'), 'Amr · AI Reviewer');
     assert.equal(d.play('/play x001'),'Amr · Slip a ribbon into the book');
-    assert.equal(d.play('/play'),'Amr · Play a winning chess move');
-    assert.equal(d.play('/play deadline'),'Amr · Running late');
+    assert.equal(d.play('/play'),'Amr · Dinosaur Priorities');
+    assert.equal(d.play('/play deadline'),'Amr · Deadline Rabbit Rush');
     assert.equal(d.play('/play high-five'),'Amr · Give a high five');
     assert.equal(d.play('/play Give a high five'),'Amr · Give a high five');
     for(let n=1;n<=124;n++){
@@ -187,7 +195,11 @@ test('commands stay local, use only eligible book scenes, and respect aliases an
         assert.equal(f.poses.at(-1),key);
     }
     const count=f.poses.length;
-    for(const name of ['tea','debrief','ahwa','x125','x000','unknown','tool-result','constructor'])
+    for(const name of ['reviewer','dino','rabbit','octopus','ahwa','escape','comic','retry','quiet']){
+        assert.equal(d.scene(name).id,'story-'+name);
+    }
+    assert.equal(d.scene('debrief').id,'story-ahwa');
+    for(const name of ['tea','x125','x000','unknown','tool-result','constructor'])
         assert.match(d.play('/play '+name),/unavailable/);
     assert.equal(f.poses.length,count);
     f.motion.matches=true;
@@ -201,7 +213,7 @@ test('dance plays three cancellable beats using only the portrait timer',()=>{
     f.env.play('dance');assert.deepEqual([...f.timers.values()],[800]);
     advance();assert.deepEqual([...f.timers.values()],[1000]);
     advance();advance();
-    assert.deepEqual(f.poses,['wave','cheer','wiggle','at-rest']);
+    assert.deepEqual(f.poses,['wave','cheer','spin','at-rest']);
     f.env.play('/dance');
     f.env.play('/play high-five');
     advance();

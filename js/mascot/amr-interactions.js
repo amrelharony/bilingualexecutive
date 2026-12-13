@@ -6,7 +6,11 @@
         ['turn-page', 'highlight', 'bookmark', 'save-place'],
         ['drop-pen', 'polish', 'fix-hair'],
         ['paper-storm', 'catch-papers', 'pick-up-papers'],
-        ['make-chair', 'make-umbrella', 'selfie'],
+        ['make-chair', 'edge-seat'],
+        ['play-ball', 'play-kick', 'play-spinBall'],
+        ['play-music', 'play-drum'],
+        ['play-phone', 'play-scroll', 'selfie'],
+        ['time-breakfast', 'time-breakfastOffer'],
         ['time-dawn', 'stretch', 'straighten'],
         ['time-morning', 'coffee-break', 'clock-in'],
         ['time-midday', 'lunch-break', 'hydrate'],
@@ -15,18 +19,50 @@
         ['time-evening', 'loosen-collar', 'turn-page'],
         ['time-night', 'sleepy', 'wake'],
         ['weather-rain', 'dry-umbrella', 'weather-drizzle', 'make-umbrella'],
-        ['weather-cold', 'warm-hands', 'weather-snow'],
-        ['weather-hot', 'hydrate', 'weather-clear'],
-        ['weather-wind', 'catch-papers', 'weather-dust'],
-        ['weather-fog', 'weather-cloud', 'weather-clear'],
-        ['weather-clearNight', 'time-night'],
+        ['weather-downpour', 'weather-splash', 'dry-umbrella'],
+        ['weather-scorch', 'weather-fanBreeze', 'weather-coolShade'],
+        ['weather-storm', 'weather-stormPeek', 'weather-rain'],
+        ['weather-cold', 'weather-warmCup', 'warm-hands', 'season-winter'],
+        ['weather-snow', 'weather-snowball', 'weather-snowStar'],
+        ['weather-wind', 'jacket-left', 'catch-papers'],
+        ['weather-dust', 'weather-dustGuard'],
+        ['weather-hot', 'weather-fanBreeze', 'hydrate'],
+        ['weather-cloud', 'weather-cloudShape', 'weather-cloudDream'],
+        ['weather-fog', 'weather-cloud'],
+        ['weather-clear', 'weather-sunPeek'],
+        ['weather-clearNight', 'weather-shootingStar', 'weather-wish'],
+        ['season-weekend', 'season-weekendRest', 'turn-page'],
+        ['season-winter', 'season-winterSnack', 'season-winterMittens'],
+        ['season-summer', 'season-watermelon', 'season-iceCream', 'season-beachShade'],
+        ['season-school', 'season-schoolNotes', 'season-schoolIdea'],
+        ['holiday-ramadanSuhoor', 'holiday-ramadanMoon', 'holiday-ramadan'],
+        ['holiday-ramadanSweets', 'holiday-ramadanDates', 'holiday-ramadan'],
         ['holiday-ramadan', 'iftar-clock', 'holiday-ramadanDates'],
         ['holiday-copticChristmas', 'holiday-copticChristmasGift'],
         ['holiday-mothersDay', 'holiday-mothersDayCard'],
         ['holiday-shamElNessim', 'holiday-shamElNessimKite'],
         ['holiday-earthDay', 'holiday-earthDayWater'],
-        ['holiday-eidFitr', 'holiday-eidFitrEnvelope']
+        ['holiday-eidFitr', 'holiday-eidFitrEnvelope'],
+        ['holiday-halloween', 'holiday-ghost'],
+        ['holiday-festiveEvening', 'holiday-eveningStar']
     ];
+    // A follow-up must not announce a different occasion. These actions
+    // work in one direction only (e.g. a calculator never triggers Pi Day).
+    const followUps = new Map([
+        ['newYearEve','holiday-festiveEvening'], ['newYear','holiday-festiveEvening'],
+        ['israMiraj','holiday-eveningStar'], ['midShaban','holiday-eveningStar'],
+        ['ashura','feel-reflective-1'], ['arafah','feel-reflective-1'],
+        ['hijriNewYear','turn-page'], ['nayrouz','holiday-eveningStar'],
+        ['suezCanal','holiday-flagWave'], ['octoberSix','holiday-flagWave'],
+        ['januaryRevolution','holiday-flagWave'], ['juneRevolution','holiday-flagWave'],
+        ['sinaiLiberation','holiday-flagWave'], ['egyptNational','holiday-flagWave'],
+        ['christmas','holiday-giftBow'], ['eidAdha','holiday-giftBow'],
+        ['valentine','holiday-heart'], ['womensDay','holiday-bloom'],
+        ['piDay','check-math'], ['aprilFools','feel-playful-1'],
+        ['environment','holiday-bloom'], ['peaceDay','feel-relaxed-2'],
+        ['teachersDay','highlight'], ['labourDay','straighten'],
+        ['copticEaster','holiday-eveningStar'], ['mawlid','holiday-giftBow']
+    ].map(([key,next])=>['holiday-'+key,next]));
     let previous = [], taps = 0, last = -Infinity, pokes = [], patience = 0;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const playable = id => window.AmrArt?.has(id) && window.AmrScenes?.allowed?.(id) !== false;
@@ -115,16 +151,31 @@
         return true;
     }
 
-    function nextScene(pose) {
-        const group = families.find(items => items.includes(pose));
+    function nextScene(pose, consume=true) {
+        // The Today tray can play a reprise of the same event.
+        const base = pose?.replace(/^(?:encore|inspect|return|settle|start|pause|repeat|unwind|finish)-(?=holiday-|weather-|time-|season-)/,'');
+        if (followUps.has(base)) {
+            const next = followUps.get(base);
+            return playable(next) ? next : undefined;
+        }
+        // A scene can be a destination as well as the start of its own
+        // sequence. Always prefer its own next beat on a fresh touch.
+        const group = families.find(items => items[0]===base) || families.find(items => items.includes(base));
         if (!group) return;
-        const start = group.indexOf(pose) + 1;
+        const start = group.indexOf(base) + 1;
         const choices = group.slice(start).concat(group.slice(0, start - 1)).filter(id =>
             playable(id) && (!id.startsWith('holiday-') || window.AmrGallery?.duration(id)));
         const choice = choices.find(id => !previous.includes(id)) || choices[0];
-        if (choice) previous = [choice, pose];
+        if (consume && choice) previous = [choice, base];
         return choice;
     }
+    function continuation(pose, consume=true) {
+        const style = window.AmrLife?.mode;
+        if (!pose || document.hidden || reduced.matches || style === 'quiet' || style === 'professional' ||
+            window.AmrLife?.cautious?.() || !playable(pose)) return;
+        return nextScene(pose, consume);
+    }
+    const hasContinuation = pose => !!continuation(pose, false);
     function tap({pose, head, side}) {
         const style = window.AmrLife?.mode;
         if (document.hidden || reduced.matches || style === 'quiet' || style === 'professional') return '';
@@ -140,7 +191,7 @@
         if (window.AmrLife?.cautious?.()) return 'listen';
         if (taps === 0) { record('shaken'); return 'dizzy'; }
         if (taps === 3) { record('tickle'); return 'tickle'; }
-        const next = nextScene(pose);
+        const next = continuation(pose);
         if (next) { record('played'); return next; }
         pokes = pokes.filter(t => now - t < 60000);
         // Choose patience once for a series, so a shrug cannot regress to a giggle.
@@ -259,5 +310,5 @@
     }
     window.addEventListener('amr-mode-change', reset);
     window.addEventListener('amr-sync-scope-change', reset);
-    window.AmrInteractions = Object.freeze({tap, gesture, sensors, temperament, record, completed, playKey});
+    window.AmrInteractions = Object.freeze({tap, continuation, hasContinuation, gesture, sensors, temperament, record, completed, playKey});
 })();

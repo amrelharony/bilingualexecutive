@@ -68,7 +68,7 @@
     <div class="controls"><button id="prev" type="button">Previous</button><button id="replay" type="button">Replay</button><button id="next" type="button">Next</button></div>
     <p id="status" role="status"></p>
   </main>
-  <script src="js/mascot/amr-scenes.js?v=presence-1"></script>
+  <script src="js/mascot/amr-scenes.js?v=stories-1"></script>
   <script src="js/components/shared/tab-registry.js"></script>
   <script src="js/mascot/amr-actions.js?v=presence-1"></script>
   <script src="js/mascot/amr-tool-choreography.js?v=presence-1"></script>
@@ -77,7 +77,12 @@
   <script src="js/mascot/amr-proportions.js?v=presence-1"></script>
   <script src="js/mascot/amr-skeleton.js?v=presence-1"></script>
   <script src="js/mascot/amr-studio.js?v=next-1"></script>
-  <script src="js/mascot/amr-art.js?v=amr-audit-2"></script>
+  <script src="js/mascot/amr-moments.js?v=stories-1"></script>
+  <script src="js/mascot/amr-context.js?v=stories-1"></script>
+  <script src="js/mascot/amr-stories.js?v=stories-1"></script>
+  <script src="js/mascot/amr-packs.js?v=stories-1"></script>
+  <script src="js/mascot/amr-art.js?v=stories-1"></script>
+  <script src="js/mascot/amr-gallery.js?v=stories-1"></script>
   <script>
     const scene = document.getElementById('scene');
     const drawing = document.getElementById('drawing');
@@ -101,6 +106,8 @@
       'holiday-mothersDayCard':'On Mother’s Day, choose “Open the card” to see the handmade flower.'
     };
     function title(id) {
+      const label = AmrStories.catalog[id]?.title || AmrContext.catalog[id]?.title || AmrMoments.catalog[id]?.title || AmrPacks.get(id)?.title;
+      if (label) return label;
       if (id.startsWith('tool-')) return TAB_LABELS[id.slice(5)] || 'Risk Negotiator';
       const key = id.replace(/^(time|weather|holiday|gaze)-/, '');
       return names[key] || key.replace(/([a-z])([A-Z])/g,'$1 $2').replaceAll('-', ' ').replace(/^./, c => c.toUpperCase());
@@ -110,6 +117,10 @@
       collection.append(new Option(label,label));
       groups.set(label,ids);
     }
+    group('Companion stories',Object.keys(AmrStories.catalog));
+    group('Motion & surroundings',Object.keys(AmrMoments.catalog));
+    group('Seasons & play',Object.keys(AmrContext.catalog));
+    for (const label of new Set(AmrPacks.list.map(s=>s.group))) group('Scenes · '+label,AmrPacks.list.filter(s=>s.group===label).map(s=>s.id));
     group('Amr 10',AmrStudio.ids);
     group('Highlights',['drop-pen','selfie','polish','fix-hair','catch-papers','straighten','catch-pointer','mirror','peek','where-were-you','little-book','present']);
     group('Tool reactions',AmrToolChoreography.tools.map(tool=>'tool-'+tool).sort((a,b)=>title(a).localeCompare(title(b))));

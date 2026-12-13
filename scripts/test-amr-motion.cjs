@@ -1158,7 +1158,7 @@ test('tap opens chat while head hold, body hold, cancelled drag and Playful thro
     assert.ok(s.box().left < drop.left && s.box().top < drop.top);
     s.tick(350); assert.equal(s.pose(),'land');
     assert.equal(s.saved().x,0); assert.equal(s.saved().y,1);
-    s.tick(760); assert.equal(s.pose(),'straighten');
+    s.tick(760); assert.equal(s.pose(),'x108','acknowledge the first matching corner');
     assert.equal(s.chats(),1);
     s.mode('quiet'); press(748,550); assert.equal(s.chats(),2);
     s.point('pointerdown',360,780); s.tick(10); s.point('pointermove',-300,-500);

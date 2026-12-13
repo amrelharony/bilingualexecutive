@@ -29,7 +29,7 @@
     function cautious(result=window.AmrToolActivity?.lastOutcome?.() || window.AmrPose?.current?.activity) {
         return !!result && !result.historical && (result.tone==='caution' || result.phase==='worse');
     }
-    const easterEggs = ['selfie','polish','drop-pen','mirror','catch-pointer','where-were-you','present','peek','little-book','fix-hair','late'];
+    const easterEggs = ['play-ball','play-music','play-phone','selfie','polish','drop-pen','mirror','catch-pointer','where-were-you','present','peek','little-book','fix-hair','late'];
     const periods = {
         dawn:['stretch','straighten'], morning:['coffee-break','clock-in','straighten'],
         midday:['lunch-break','late'], afternoon:['tea','check-math','present','erase'],
@@ -42,6 +42,7 @@
     const idleGestures = ['straighten','clock-in','fix-hair'];
     function offer(pose,{priority = 1, caption = '', duration = 2400} = {}, idleCue = false) {
         const now = Date.now();
+        if (window.AmrRest?.active && priority < 5) return false;
         if (window.AmrScenes?.allowed?.(pose)===false) return false;
         // Only this module's silent reading cues may interrupt a Balanced rest.
         if (mode !== 'playful' && priority < 3 && !(idleCue && mode === 'balanced')) return false;
@@ -71,6 +72,7 @@
         const options = [];
         const variation = pose => window.AmrScenes?.extraIds?.includes(pose) ? pose : 'encore-' + pose;
         if (special) options.push(variation(special));
+        if (sky === 'storm') options.push('weather-storm');
         if (sky === 'downpour' || sky === 'scorch') options.push(given('weather'));
         options.push(...scenes.filter(scene => scene.kind === 'season').map(scene => scene.pose));
         if (window.AmrCharacter) {
@@ -103,7 +105,7 @@
         return 20000 * (temperament?.cooldown || 1);
     }
     function available() {
-        return mode === 'playful' && !paused() && !typing() && !cautious() &&
+        return !window.AmrRest?.active && mode === 'playful' && !paused() && !typing() && !cautious() &&
             !/^(tool-|thinking$|reading$|cheer$)/.test(window.AmrPose?.current?.pose || '') &&
             !document.querySelector('#app-options-panel:not([style*="display: none"]):focus-within');
     }
@@ -316,6 +318,8 @@
         }
         clearTimeout(struggleTimer);
         clearTimeout(previewTimer);
+        // The page button reads the live pose before handing the scene to chat.
+        if (playing && stage?.contains?.(e.target) && ['pointerdown','focusin','keydown'].includes(e.type)) return;
         if (playing && (playing.priority < 3 || typing() || e.type === 'input' || e.type === 'pointerdown')) cancel();
     }
     for (const name of ['pointermove','pointerdown','keydown','input','focusin','wheel','scroll'])
@@ -529,7 +533,7 @@
         clearTimeout(helpTimer);
     }
     function beginTap(e) {
-        if (!e.isTrusted || !e.isPrimary || e.pointerType !== 'touch' || press || !available() ||
+        if (!e.isTrusted || !e.isPrimary || !['touch','pen'].includes(e.pointerType) || press || !available() ||
             zoomed() || routeKey().startsWith('#tool/') || helped.has(routeKey()) ||
             !e.target.closest?.('#app-content') || e.target.closest(control) ||
             window.getComputedStyle?.(e.target)?.cursor === 'pointer') return forgetTaps();
@@ -685,10 +689,10 @@
         if (!battery) return;
         if (battery.charging && low) {
             low = false;
-            cue('charging','feel-relaxed-2',1450);
+            cue('charging',window.AmrMoments?.catalog?.['device-charging']?'device-charging':'feel-relaxed-2',1900);
         } else if (!battery.charging && battery.level <= .15 && !low) {
             low = true;
-            cue('low','feel-reflective-1',1450,1800000);
+            cue('low',window.AmrMoments?.catalog?.['device-low']?'device-low':'feel-reflective-1',1900,1800000);
         }
     }
     async function monitorPower() {
@@ -722,12 +726,31 @@
     });
 
     const options = document.querySelector('.app-options-toggle');
+    let muteUntil=0, mutePlayed=false;
     const settingsOpen = () => options?.getAttribute?.('aria-expanded') === 'true';
     let theme = root.dataset.theme, pendingThemeUntil = 0;
+    function acknowledgeMute() {
+        if (!muteUntil || settingsOpen()) return;
+        const deadline=muteUntil;
+        muteUntil=0;
+        // An explicit mute may have happened underneath the settings sheet.
+        // Wait for the sheet to close without ever playing a sound.
+        requestAnimationFrame(()=>{
+            if (mutePlayed || Date.now()>deadline || settingsOpen() || cautious() ||
+                mode!=='playful' && mode!=='balanced' || window.Alpine?.store?.('audio')?.enabled ||
+                window.AmrPose?.current?.pose?.startsWith('tool-')) return;
+            mutePlayed=offer('x109',{priority:3,duration:window.AmrArt?.preview?.('x109')?.duration || 3100});
+        });
+    }
+    window.addEventListener('app-sound-change',({detail})=>{
+        muteUntil=detail===false && !mutePlayed && !document.hidden ? Date.now()+10000 : 0;
+        if (muteUntil) { pendingThemeUntil=0; clearTimeout(themeTimer); acknowledgeMute(); }
+    });
     function showTheme() {
         clearTimeout(themeTimer);
         themeTimer = setTimeout(()=>{
-            cue('lights',theme === 'dark' ? 'time-night' : 'weather-clear',2100);
+            const pose = theme === 'dark' ? 'device-dark' : 'device-light';
+            cue('lights',window.AmrMoments?.catalog?.[pose] ? pose : theme === 'dark' ? 'time-night' : 'weather-clear',2100);
         },600);
     }
     window.addEventListener('theme-changed', event => {
@@ -739,7 +762,9 @@
     });
     // The panel covers Amr. Only acknowledge a recent switch as it closes.
     if (options && window.MutationObserver) new window.MutationObserver(()=>{
-        if (settingsOpen() || !pendingThemeUntil) return;
+        if (settingsOpen()) return;
+        if (muteUntil) acknowledgeMute();
+        if (!pendingThemeUntil) return;
         if (Date.now() <= pendingThemeUntil) showTheme();
         pendingThemeUntil = 0;
     }).observe(options,{attributes:true,attributeFilter:['aria-expanded']});
@@ -770,6 +795,7 @@
         },500);
     },{capture:true,passive:true});
     function resetSenses() {
+        muteUntil=0;
         clearSenses();
         hiddenChange = undefined;
         forgetTaps();
@@ -797,6 +823,7 @@
         step = 0;
         clearTimeout(greetingTimer);
         if (document.hidden) {
+            muteUntil=0;
             stopCheck();
             hiddenAt=Date.now();clearTimeout(previewTimer); resetHints(); cancel();
         } else {
@@ -825,6 +852,9 @@
             }
         }
         idle();
+    });
+    window.addEventListener('amr-rest-change',()=>{
+        clearTimeout(previewTimer);cancel();resetHints();resetSenses();
     });
     preference();
     idle();
