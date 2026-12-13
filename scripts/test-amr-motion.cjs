@@ -862,6 +862,94 @@ test('Balanced touch takes over a reading glance without replacing the current p
     assert.equal(Math.abs(+s.figure.style['--amr-head-y']),0);
 });
 
+test('a fresh tap after scroll settles takes priority over the remaining reading cooldown', () => {
+    const s = stage();
+    s.document.emit('scroll', {target:s.node({scrollTop:100})});
+    s.tick(220);
+    assert.equal(s.container.dataset.scrolling,undefined);
+    assert.ok(+s.figure.style['--amr-head-y'] > .3);
+    s.document.emit('pointerdown', {pointerType:'touch',isPrimary:true,clientX:30,clientY:745});
+    s.tick(200);
+    assert.ok(+s.figure.style['--amr-head-x'] < -.4);
+    assert.equal(s.pose(),'idle');
+});
+
+test('a reading tap takes over an active lean until release, then calibrated tilt resumes', async () => {
+    for (const mode of ['balanced','playful']) {
+        const s = stage(); s.mode(mode);
+        s.button.emit('click',{isTrusted:true}); await flush();
+        const tilt = gamma => s.window.emit('deviceorientation',{gamma,beta:0});
+        const start = s.box();
+        tilt(0); tilt(25); s.tick(250);
+        assert.ok(+s.figure.style['--amr-tilt-x'] > .4);
+        s.document.emit('pointerdown',{pointerType:'touch',isPrimary:true,clientX:30,clientY:745});
+        tilt(24); s.tick(240);
+        assert.equal(s.figure.style['--amr-tilt-x'],undefined);
+        assert.ok(+s.figure.style['--amr-head-x'] < -.4);
+        assert.notEqual(s.pose(),'balance-right');
+        s.document.emit('touchend',{touches:[]});
+        s.tick(100); tilt(24);
+        assert.equal(s.figure.style['--amr-tilt-x'],undefined);
+        s.tick(300); tilt(-23);
+        assert.ok(+s.figure.style['--amr-tilt-x'] < -.4);
+        s.tick(350);
+        assert.ok(+s.figure.style['--amr-head-x'] < -.4);
+        assert.deepEqual(s.box(),start);
+        assert.equal(s.chats(),0);
+    }
+});
+
+test('touching a field or cancelling the touch leaves no stale tilt reaction', async () => {
+    const s = stage(); s.mode('playful');
+    s.button.emit('click',{isTrusted:true}); await flush();
+    const tilt = gamma => s.window.emit('deviceorientation',{gamma,beta:0});
+    const tap = target => s.document.emit('pointerdown',{target,pointerType:'touch',isPrimary:true,clientX:30,clientY:745});
+    tilt(0); tilt(25); s.tick(260);
+    const field = s.node({closest:q=>q.includes('input')?field:null,matches:q=>q.includes('input')});
+    tap(field);
+    assert.equal(s.figure.style['--amr-tilt-x'],undefined);
+    assert.equal(s.pose(),'idle');
+    s.document.activeElement = field;
+    s.document.emit('focusin',{target:field});
+    tilt(-22); s.tick(500);
+    assert.equal(s.figure.style['--amr-tilt-x'],undefined);
+    s.document.activeElement = s.document.body;
+    tap(s.document.body); s.tick(120);
+    s.document.emit('touchcancel');
+    tilt(-22);
+    assert.ok(+s.figure.style['--amr-tilt-x'] < -.4);
+});
+
+test('lifting a scrolling finger does not clear the reading glance or steal tilt later', async () => {
+    const s = stage();
+    s.button.emit('click',{isTrusted:true}); await flush();
+    const tilt = gamma => s.window.emit('deviceorientation',{gamma,beta:0});
+    tilt(0); tilt(20); s.tick(250);
+    s.document.emit('pointerdown',{pointerType:'touch',isPrimary:true,clientX:30,clientY:130});
+    s.tick(80);
+    s.document.emit('scroll',{target:s.node({scrollTop:100})});
+    s.tick(40); s.document.emit('touchend',{touches:[]});
+    s.tick(360); tilt(20);
+    assert.equal(s.figure.style['--amr-tilt-x'],undefined);
+    assert.ok(+s.figure.style['--amr-head-y'] > .4);
+    s.tick(120); tilt(-20); s.tick(680);
+    assert.ok(+s.figure.style['--amr-head-x'] < -.4);
+    assert.ok(+s.figure.style['--amr-tilt-x'] < 0);
+});
+
+test('a sampled tilt crossing neutral never leaves Amr balancing to the wrong side', async () => {
+    const s = stage(); s.mode('playful');
+    s.button.emit('click',{isTrusted:true}); await flush();
+    const tilt = gamma => { s.window.emit('deviceorientation',{gamma,beta:0}); s.tick(250); };
+    tilt(0); tilt(25);
+    assert.equal(s.pose(),'balance-right');
+    tilt(-8);
+    assert.equal(s.pose(),'idle');
+    assert.ok(+s.figure.style['--amr-tilt-x'] < 0);
+    tilt(-25);
+    assert.equal(s.pose(),'balance-left');
+});
+
 test('a touch on a hybrid tablet cancels the pending mouse turn', () => {
     const s = stage();
     s.document.emit('pointermove', {pointerType:'mouse',isPrimary:true,clientX:20,clientY:740});
@@ -1005,6 +1093,26 @@ test('scrolling settles active tilt without a belated recovery or loss of calibr
         assert.equal(s.pose(),'idle');
         turn(-22);
         assert.ok(+s.figure.style['--amr-tilt-x']<0);
+    }
+});
+
+test('settled phone posture releases the lean and ignores jitter until a deliberate tilt',async()=>{
+    for(const mode of ['balanced','professional','playful']){
+        const s=stage();s.mode(mode);
+        s.button.emit('click',{isTrusted:true});await flush();
+        const turn=gamma=>s.window.emit('deviceorientation',{gamma,beta:0});
+        turn(0);turn(-20);s.tick(340);
+        assert.ok(+s.figure.style['--amr-tilt-x'] < 0);
+        for(let i=0;i<50;i++){turn(i%2 ? -21 : -19);s.tick(85)}
+        assert.equal(s.figure.style['--amr-tilt-x'],undefined);
+        assert.equal(+s.figure.style['--amr-head-x'],0);
+        assert.equal(s.pose(),'idle');
+        turn(18);s.tick(220);
+        assert.ok(+s.figure.style['--amr-tilt-x'] > 0);
+        s.tick(3600); // Some browsers stop sending readings at rest.
+        assert.equal(s.figure.style['--amr-tilt-x'],undefined);
+        turn(0);turn(-16);s.tick(220);
+        assert.ok(+s.figure.style['--amr-tilt-x'] < 0);
     }
 });
 

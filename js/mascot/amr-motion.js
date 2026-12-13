@@ -272,15 +272,14 @@
         if (!frame) frame = requestAnimationFrame(applyLook);
     }
     function pointer(event) {
-        if (glanceTimer && event.type === 'pointerdown') track(0, 0);
         if (!event.isPrimary || interrupted() || event.target.closest?.('[data-amr-tilt],.amr-invitations')) return;
         const control = event.target.closest?.(formField);
         if (event.pointerType === 'touch') {
-            if (event.type !== 'pointerdown') return;
-            // A hybrid tablet can still have a pending mouse turn or card preview.
-            if (look || hoverTarget) clearLook();
-            // The button owns taps, holds and drags. Leave controls alone.
-            if ((!playful() && mode() !== 'balanced') || companion.contains(event.target) || control ||
+            if (event.type !== 'pointerdown' || companion.contains(event.target)) return;
+            // A phone may be leaning without a pointer target. Let the touch
+            // take over the whole pose while preserving the calibrated angle.
+            pauseTracking(true);
+            if ((!playful() && mode() !== 'balanced') || control ||
                 event.target.closest?.('button,a[href],label,summary,[role=button],[role=radio]')) return;
             touching = true;
             if (expressive()) swiping = {x:event.clientX, y:event.clientY, time:event.timeStamp};
@@ -328,11 +327,23 @@
             }
         }
     }
-    function touchEnd() { swiping = null; }
-    function pauseTracking() {
+    function touchEnd(event) {
+        swiping = null;
+        if (!touching || !event) return;
+        if (event.type === 'touchcancel') { clearLook(); return; }
+        if (!listening || event.touches?.length) return;
+        // Keep the glance readable after a tap, then return control to tilt.
+        clearTimeout(touchTimeout);
+        touchTimeout = setTimeout(clearLook, 320);
+    }
+    function pauseTracking(stopSensor = false) {
         // Tilt can be active without a pointer target. Settle the current
         // joints and discard any pending recovery without losing calibration.
         if (look || hoverTarget || lastLean || targetX || targetY || glanceTimer) clearLook();
+        if (stopSensor || sensorZone || physicalPose || flying || sensorLockedUntil) {
+            activeFigure()?.dispatchEvent(new Event('amr-sensor-stop'));
+            sensorLockedUntil = 0;
+        }
         tiltSector = null;
         sensorZone = physicalPose = '';
         flying = lowSince = shakeStep = null;
@@ -363,6 +374,7 @@
         return screen.orientation?.angle ?? window.orientation ?? 0;
     }
     function calibrate() {
+        forgetRest();
         inverted=false;
         tiltSector = null;
         neutral = gravitySign = null;
@@ -376,8 +388,7 @@
         if (!following) return;
         const card = event.target.closest?.('.directory-card[data-tool-id]');
         if (!card && !event.target.matches?.(formField)) { hover(null); return; }
-        pauseTracking();
-        activeFigure()?.dispatchEvent(new Event('amr-sensor-stop'));
+        pauseTracking(true);
         if (interrupted() || !card) return;
         const b = event.target.getBoundingClientRect();
         if (!b.width || !b.height) return;
@@ -478,6 +489,36 @@
         const angles = Number.isFinite(event.alpha) ? {alpha:event.alpha * rad,b,g} : null;
         applyTilt('tilt', Math.sin(g) * Math.cos(b), Math.sin(b), Math.cos(g) * Math.cos(b), angles);
     }
+    // A steady reading angle should not leave the character tilted all day.
+    // Keep the original sensor calibration and let a real change wake him.
+    let leanRest, leanTimer;
+    function forgetRest() {
+        clearTimeout(leanTimer);
+        leanRest = null;
+    }
+    function heldSteady(x, y) {
+        if (checkingTilt() || Math.hypot(x, y) < 3) {
+            if (leanRest) forgetRest();
+            return false;
+        }
+        if (leanRest && Math.hypot(x - leanRest.x, y - leanRest.y) < (leanRest.still ? 5 : 3))
+            return leanRest.still;
+        forgetRest();
+        const rest = leanRest = {x, y, still:false};
+        leanTimer = setTimeout(() => {
+            if (rest !== leanRest) return;
+            rest.still = true;
+            if (!listening || touching || look || glanceTimer || flying || interrupted() || checkingTilt()) return;
+            lean(0);
+            track(0, 0);
+            tiltSector = null;
+            if (physicalPose || sensorZone) {
+                physicalPose = sensorZone = '';
+                activeFigure()?.dispatchEvent(new Event('amr-sensor-stop'));
+            }
+        }, 2600);
+        return false;
+    }
     function applyTilt(source, x, y, z, angles) {
         const [horizontal, vertical] = relativeTilt(x, y, z, screenAngle(), source, angles);
         signal(source);
@@ -486,7 +527,7 @@
         if (touching || look || document.activeElement?.matches(formField) || now < sensorLockedUntil ||
             interrupted() && !checkingTilt()) return;
         tiltX = horizontal;
-        if (flying) return;
+        if (flying || heldSteady(horizontal, vertical)) return;
         lean(horizontal);
         const amount = Math.hypot(horizontal, vertical);
         if (amount < 32) tiltStartled = false;
@@ -516,6 +557,11 @@
         }
         const stance = Math.abs(horizontal) >= (physicalPose ? 10 : 14)
             ? (horizontal < 0 ? 'balance-left' : 'balance-right') : vertical <= (physicalPose ? -14 : -19) ? 'lean-in' : '';
+        if (amount < 11 && (physicalPose || sensorZone)) {
+            // Release the broad stance even if a sampled turn skipped neutral.
+            physicalPose = sensorZone = '';
+            activeFigure()?.dispatchEvent(new Event('amr-sensor-stop'));
+        }
         if (amount >= 11 && (stance !== physicalPose || !stance && bearing !== sensorZone) && now - lastSensorCue > 145 &&
             cue(activeFigure(), stance ? physics(stance,amount/53) : 'gaze-' + bearing, 0, 'sensor')) {
             lastSensorCue = now; sensorZone = bearing; physicalPose = stance;

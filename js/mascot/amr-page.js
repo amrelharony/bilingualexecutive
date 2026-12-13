@@ -116,7 +116,8 @@
             if (visible() && !status.hidden && status.dataset.notice === 'pin' && action.onclick === tap.run) tap.run();
         }, 340);
     });
-    const inCorner = () => !userPosition && preferredSide === 'right' && preferredEdge === 'bottom';
+    const inCorner = () => userPosition ? userPosition.x === 1 && userPosition.y === 1 :
+        preferredSide === 'right' && preferredEdge === 'bottom';
     function positionControls() {
         if (automatic) automatic.hidden=!userPosition;
         shell.toggleAttribute?.('data-amr-corner',enabled && inCorner());
@@ -319,6 +320,12 @@
     }
     function position() {
         if (companion.hidden || drag || glide) return;
+        // A keyboard or pinch zoom can put the visual bottom in the middle
+        // of the form. Only extend the chat target over reserved space.
+        const view = window.visualViewport;
+        const compact = !!view && (view.scale > 1.01 || view.offsetTop > 2 ||
+            view.offsetLeft > 2 || view.height < innerHeight - 4);
+        shell.toggleAttribute?.('data-amr-compact', compact);
         const b = frameBounds(inCorner());
         const x = userPosition?.x ?? (preferredSide === 'right' ? 1 : 0);
         const y = userPosition?.y ?? (preferredEdge === 'bottom' ? 1 : 0);
@@ -608,7 +615,11 @@
         if (ignoreClick && e.detail !== 0) { ignoreClick = false; return; }
         window.openAmr?.(figure);
     });
-    document.addEventListener('pointerdown', () => {
+    document.addEventListener('pointerdown', event => {
+        // A fresh tap owns attention as soon as the scroll has settled.
+        // Keep the longer pause for sensors, mouse drift and timed reactions.
+        if (event.isPrimary && event.pointerType === 'touch' && !companion.dataset.scrolling &&
+            !event.target.closest?.(editor)) readUntil = 0;
         clearTimeout(tapTimer);
         cancelUndoTouch();
     }, {capture:true, passive:true});
@@ -764,7 +775,28 @@
             showNote(scene.caption, 6500);
         });
     });
+    // Reflect the same receipt that chat can actually explain. Never put
+    // values or personal details on the page, or keep a stale result on edit.
+    const subject = figure.querySelector('[data-amr-chat-subject]');
+    let subjectFrame = 0;
+    function syncSubject() {
+        if (!subject || subjectFrame) return;
+        subjectFrame = requestAnimationFrame(() => {
+            subjectFrame = 0;
+            const receipt = shell.dataset.toolOpen === 'true' && window.AmrToolActivity?.lastOutcome?.();
+            const title = !receipt?.caption ? 'Chat about this tool' :
+                receipt.preview ? 'Ask about the example' :
+                receipt.historical ? 'Review your last result' :
+                receipt.comparison?.summary && !receipt.repeated ? 'Discuss what changed' :
+                'Ask about this result';
+            if (subject.textContent !== title) subject.textContent = title;
+        });
+    }
+    window.addEventListener('amr-result-memory-change', syncSubject);
+    window.addEventListener('amr-task-changing', syncSubject);
+    document.addEventListener('visibilitychange', syncSubject);
     function updatePose({ pose, caption: message, activity }) {
+        if (pose === 'tool-input' || pose === 'tool-result') syncSubject();
         if (!drag && !glide && ['tool-input','tool-result','thinking','cheer','wave','reading'].includes(pose)) {
             gaze = ''; local = ''; clearTimeout(poseTimer);
         }
@@ -796,6 +828,7 @@
                 activePanel = null;
                 window.Alpine.nextTick(() => {
                     if (next !== route) return;
+                    syncSubject();
                     activePanel = app.viewMode === 'tools' && app.currentTab !== 'dashboard'
                         ? shell.querySelector('[x-show="currentTab === \'' + CSS.escape(app.currentTab) + '\'"]')
                         : shell.querySelector('#app-content > [x-show="viewMode === \'' + CSS.escape(app.viewMode) + '\'"]');
