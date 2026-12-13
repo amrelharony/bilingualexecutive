@@ -266,6 +266,7 @@
   function cancelReply() {
     if (!activeRequest) return;
     const {controller,reply}=activeRequest;
+    activeRequest.portrait.cancel();
     activeRequest=null;
     controller.abort();
     streaming=false;
@@ -322,12 +323,73 @@
     }, state.activity);
   }
   function restPortrait() { paintPortrait({pose:'at-rest'}); }
-  function gesture(pose) {
-    if (!panel.open || narration || recognition || streaming) return;
-    paintPortrait({pose});
-    gestureTimer = setTimeout(restPortrait, 1200);
+  function responsivePortrait() {
+    return available(true) && !reducePortrait.matches && !narration && !recognition && !session &&
+      ['balanced','playful'].includes(window.AmrLife?.mode);
   }
-  portrait.addEventListener('click', () => narration ? stopVoice() : gesture('wave'));
+  function gesture(pose) {
+    if (!pose || streaming || !responsivePortrait()) return;
+    const replay = sprite.dataset.pose === pose;
+    paintPortrait({pose});
+    if (replay) window.AmrArt?.replay?.(sprite);
+    gestureTimer = setTimeout(restPortrait, window.AmrArt?.preview?.(pose)?.duration || 1200);
+  }
+  portrait.addEventListener('click', event => {
+    if (narration) return stopVoice();
+    if (streaming || !responsivePortrait()) return;
+    if (!event.detail) return gesture('wave');
+    const rect = portrait.getBoundingClientRect();
+    const pose = window.AmrInteractions?.tap({
+      pose:sprite.dataset.pose,
+      head:event.clientY < rect.top + rect.height * .34,
+      side:event.clientX < rect.left + rect.width / 2 ? 'left' : 'right'
+    });
+    // An empty answer deliberately lets the last tap play out.
+    gesture(pose ?? 'wave');
+  });
+
+  // This belongs to one new Ask turn, never to restored messages. Only the
+  // existing mouth renderer sees short slices of text. Audio stays opt-in.
+  function replyPortrait(question, submittedContext) {
+    let active = responsivePortrait() && !input.value.trim();
+    let moving = false, gap, lastWrite = -Infinity;
+    const current = () => active && mode === 'ask' && context.key === submittedContext &&
+      responsivePortrait() && gallery.hidden && !input.value.trim();
+    if (active) paintPortrait({pose:'thinking'});
+    function pause() {
+      clearTimeout(gap);
+      if (moving && !narration && !recognition) window.AmrCharacter?.speak?.(sprite,false);
+      moving = false;
+    }
+    function cancel() {
+      active = false;
+      pause();
+    }
+    function write(text) {
+      if (!text || !current() || !window.AmrCharacter?.speak) return;
+      clearTimeout(gap);
+      gap = setTimeout(pause, 340);
+      const now = performance.now();
+      if (now - lastWrite < 180) return;
+      lastWrite = now;
+      moving = true;
+      window.AmrCharacter.speak(sprite,true,text.slice(-16),1.4);
+    }
+    function finish(error) {
+      if (!active) return;
+      const react = current();
+      cancel();
+      if (!react) {
+        if (!narration && !recognition) restPortrait();
+        return;
+      }
+      const thanks = /^(?:thanks|thank you|thx|cheers|shukran|شكرً?اً?|متشكر|تسلم)(?:\s+(?:so much|very much|a lot))?(?:[,،]?\s+(?:amr|يا عمرو))?[.!،,؟\s]*$/iu.test(question);
+      if (error) gesture('feel-concerned-1');
+      else if (thanks) gesture('bashful');
+      else gesture(context.outcome ? 'feel-reflective-1' : 'key-point');
+    }
+    return {write, finish, cancel};
+  }
 
   let returnFocus = null;
   let recognition = null;
@@ -428,8 +490,7 @@
     }
     const greeting=pageFigure?.dataset.amrGreeting;
     if (pageFigure) delete pageFigure.dataset.amrGreeting;
-    const respond = animatedChat() || (!reducePortrait.matches && window.AmrLife?.mode === 'balanced');
-    if (respond && !requestedMode && invoker===pageFigure && greeting) gesture(greeting);
+    if (responsivePortrait() && !requestedMode && invoker===pageFigure && greeting) gesture(greeting);
     else restPortrait();
     updateViewport();
     updateSend();
@@ -945,6 +1006,7 @@
   }
   // End a presentation before a new conversation, input or motion preference.
   function stopPresentation() {
+    activeRequest?.portrait.cancel();
     if (exchange) endExchange(true);
     if (panel.open && !narration && !recognition) restPortrait();
   }
@@ -1080,6 +1142,7 @@
     syncFinder();
     if (open) {
       stopVoice();
+      if (activeRequest) stopPresentation();
       finderTrigger = source;
       finderQuery.value = '';
       renderMatches();
@@ -1171,6 +1234,7 @@
     syncFinder();
     if (open) {
       stopVoice();
+      if (activeRequest) stopPresentation();
       sceneQuery.value = '';
       renderScenes();
       if (focus) back.focus({preventScroll:true});
@@ -1183,6 +1247,28 @@
   }
   scenes.addEventListener('click', () => showScenes(gallery.hidden, true));
   sceneQuery.addEventListener('input', renderScenes);
+  gallery.addEventListener('keydown', event => {
+    if (event.isComposing || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    const inSearch = event.target === sceneQuery;
+    if (inSearch && event.key === 'Escape' && sceneQuery.value) {
+      event.preventDefault();
+      event.stopPropagation();
+      sceneQuery.value = '';
+      renderScenes();
+      return;
+    }
+    if (!['ArrowDown','ArrowUp','Home','End'].includes(event.key)) return;
+    if (inSearch && event.key !== 'ArrowDown') return;
+    const buttons = Array.from(sceneList.querySelectorAll('button'));
+    const i = buttons.indexOf(event.target);
+    if (!inSearch && i < 0) return;
+    const next = event.key === 'ArrowDown' ? buttons[i + 1] :
+      event.key === 'ArrowUp' ? buttons[i - 1] || sceneQuery :
+      event.key === 'Home' ? buttons[0] : buttons.at(-1);
+    if (!next) return;
+    event.preventDefault();
+    next.focus();
+  });
   window.addEventListener('amr-scenes-change', () => { if (!gallery.hidden) renderScenes(); });
   find.addEventListener('click', () => showFinder(true, true, find));
   back.addEventListener('click', () => {
@@ -1354,19 +1440,19 @@
     lastSubmit = Date.now();
     streaming = true;
     updateSend();
-    if (animatedChat()) paintPortrait({pose:'thinking'});
     const reply = appendMessage('bot', 'Amr is thinking…');
     const controller=new AbortController();
-    activeRequest={controller,reply};
+    const response = replyPortrait(question, submittedContext);
+    activeRequest={controller,reply,portrait:response};
     reply.setAttribute('aria-busy', 'true');
     if (focusReply) { reply.tabIndex = -1; reply.focus({ preventScroll: true }); }
     updateScroll(true);
 
-    function finish() {
+    function finish(error = false) {
       activeRequest=null;
       streaming = false;
       reply.removeAttribute('aria-busy');
-      restPortrait();
+      response.finish(error);
       updateSend();
       clearTimeout(promptTimer);
       promptTimer = setTimeout(() => {
@@ -1388,7 +1474,8 @@
     const turns=tool ? [] : remember.checked ? undefined : temporaryHistory;
     updateSend();
     chat.streamChat(question, text => {
-      if (!reply.isConnected) return;
+      if (controller.signal.aborted || !reply.isConnected) return;
+      response.write(text);
       const follow = atEnd();
       reply.textContent = text;
       if (mode === 'ask') revealReply(reply, follow);
@@ -1418,6 +1505,7 @@
         if (panel.open) playCue(620);
       }
     }, error => {
+      if (controller.signal.aborted) return;
       stopVoice();
       const follow = atEnd();
       reply.textContent = error?.message === 'rate_limited'
@@ -1429,7 +1517,7 @@
         updateSend();
         input.focus();
       });
-      finish();
+      finish(true);
       if (mode === 'ask') updateScroll(follow);
     }, facts.filter(Boolean).join('\n'), turns,controller.signal,localOnly);
   }
@@ -1437,7 +1525,7 @@
   window.addEventListener('offline', updateSend);
   window.addEventListener('online', updateSend);
   input.addEventListener('input', () => {
-    if (exchange || gestureTimer) stopPresentation();
+    if (exchange || gestureTimer || streaming) stopPresentation();
     if(askDraft && input.value.trim()!==askDraft) askDraft='';
     // Typing takes over even in the brief gap between a spoken reply and
     // the next hands-free capture. Deleting the edit must not reopen the mic.

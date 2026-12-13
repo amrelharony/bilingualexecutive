@@ -1,0 +1,130 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {readFileSync}=require('node:fs');
+const {join}=require('node:path');
+const {runInNewContext}=require('node:vm');
+
+const source=readFileSync(join(__dirname,'../js/mascot/mascot-assistant.js'),'utf8');
+const section=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
+function setup() {
+    const taps=[],poses=[],mouth=[],timers=new Map(),motion={matches:false};
+    let now=0;
+    const portrait={
+        addEventListener(type,fn){ this[type]=fn; },
+        getBoundingClientRect:()=>({left:50,top:80,width:60,height:100})
+    };
+    const env={
+        panel:{open:true},portrait,sprite:{dataset:{pose:'at-rest'}},
+        window:{
+            matchMedia:()=>motion,AmrLife:{mode:'balanced'},
+            AmrInteractions:{tap:e=>{taps.push({...e});return taps.length===1?'pat':'';}},
+            AmrArt:{paint(s,pose){s.dataset.pose=pose;poses.push(pose);},preview:()=>({duration:2120})},
+            AmrCharacter:{speak(s,on,text){mouth.push([on,text]);}}
+        },
+        input:{value:''},mode:'ask',context:{key:'here'},gallery:{hidden:true},
+        narration:null,recognition:null,session:null,streaming:false,
+        available:()=>env.panel.open,stopVoice(){env.narration=null;},
+        performance:{now:()=>now},
+        setTimeout(fn,ms){timers.set(fn,ms);return fn;},clearTimeout(fn){timers.delete(fn);}
+    };
+    runInNewContext(section('  const reducePortrait =','  let returnFocus')+
+        '\nthis.start=question=>replyPortrait(question, context.key);',env);
+    const tap=(clientX,clientY,detail=1)=>portrait.click({clientX,clientY,detail});
+    return {tap,poses,taps,env,timers,motion,mouth,advance:ms=>{now+=ms;}};
+}
+
+test('chat taps share the gesture sequence, preserve burst pauses and still wave by keyboard',()=>{
+    const f=setup();
+    f.tap(55,100);
+    assert.deepEqual(f.taps,[{pose:'at-rest',head:true,side:'left'}]);
+    assert.deepEqual([...f.timers.values()],[2120]);
+    f.tap(106,144);
+    assert.deepEqual(f.taps[1],{pose:'pat',head:false,side:'right'});
+    assert.deepEqual(f.poses,['pat']);
+    f.tap(0,0,0);
+    assert.deepEqual(f.poses,['pat','wave']);
+    assert.equal(f.taps.length,2);
+    f.env.narration={};
+    f.tap(50,85);
+    assert.equal(f.env.narration,null);
+    assert.equal(f.taps.length,2);
+});
+
+test('only live writes move the mouth, pauses settle it, and stale replies cannot take over',()=>{
+    const f=setup(),turn=f.env.start('What changed?');
+    assert.deepEqual(f.poses,['thinking']);
+    turn.write('First');
+    f.advance(80);
+    turn.write('First part');
+    assert.deepEqual(f.mouth,[[true,'First']]);
+    f.advance(180);
+    turn.write('First part and more');
+    assert.equal(f.mouth.length,2);
+    assert.equal(f.timers.size,1);
+    [...f.timers.keys()][0]();
+    assert.equal(f.mouth.at(-1)[0],false);
+    f.env.context.key='elsewhere';
+    turn.write('A previous answer');
+    turn.finish();
+    assert.deepEqual(f.poses,['thinking','at-rest']);
+    assert.equal(f.mouth.length,3);
+});
+
+test('thanks, a live answer, a caution and an actual failure have distinct reactions',()=>{
+    for (const [text,error,outcome,pose] of [
+        ['Thank you, Amr!',false,null,'bashful'], ['شكرًا',false,null,'bashful'],
+        ['Thanks, but what if this fails?',false,null,'key-point'],
+        ['Why?',false,{tone:'caution'},'feel-reflective-1'],
+        ['Thanks',true,null,'feel-concerned-1']
+    ]) {
+        const f=setup();
+        f.env.context.outcome=outcome;
+        f.env.start(text).finish(error);
+        assert.equal(f.poses.at(-1),pose);
+    }
+});
+
+test('quiet modes, voice, closing, editing and cancellation prevent competing reactions',()=>{
+    for(const block of ['quiet','professional','reduced','session','recognition','closed']){
+        const f=setup();
+        if(block==='reduced')f.motion.matches=true;
+        else if(block==='closed')f.env.panel.open=false;
+        else if(['recognition','session'].includes(block))f.env[block]={};
+        else f.env.window.AmrLife.mode=block;
+        f.tap(55,100);
+        const turn=f.env.start('Thanks');
+        turn.write('Reply');
+        turn.finish();
+        assert.deepEqual([f.poses,f.taps,f.mouth],[[],[],[]]);
+    }
+    const f=setup(),turn=f.env.start('Thanks');
+    turn.write('Answer');
+    turn.cancel();
+    f.env.narration={};
+    turn.write('Late answer');
+    turn.finish();
+    assert.deepEqual(f.poses,['thinking']);
+    assert.deepEqual(f.mouth,[[true,'Answer'],[false,undefined]]);
+    assert.equal(f.timers.size,0);
+});
+
+test('scene keys navigate visible matches and Escape clears the filter before closing',()=>{
+    let handler,focus,updates=0;
+    const field={value:'look',focus(){focus='query';}};
+    const rows=[0,1,2].map(i=>({focus(){focus=i;}}));
+    const env={gallery:{addEventListener(k,fn){handler=fn;}},sceneList:{querySelectorAll:()=>rows},sceneQuery:field,renderScenes(){updates++;}};
+    runInNewContext(section("  gallery.addEventListener('keydown'", "  window.addEventListener('amr-scenes-change'"),env);
+    function key(target,key){
+        let used=false;
+        handler({target,key,preventDefault(){used=true;},stopPropagation(){}});
+        return used;
+    }
+    assert(!key(field,'Home'));
+    key(field,'ArrowDown');assert.equal(focus,0);
+    key(rows[0],'End');assert.equal(focus,2);
+    key(rows[2],'Home');assert.equal(focus,0);
+    key(rows[0],'ArrowUp');assert.equal(focus,'query');
+    assert(key(field,'Escape'));assert.equal(field.value,'');assert.equal(updates,1);
+    assert(!key(field,'Escape'));
+});

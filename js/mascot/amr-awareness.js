@@ -300,9 +300,6 @@
         },lever?20:85);
     }
     for(const type of ['focusin','input','invalid','change','keydown','pointerdown']) document.addEventListener(type,field,true);
-    document.addEventListener('submit',e=>{
-        if (e.target.closest('#app-content') && allowed()) life.offer('clip-ready',{priority:2,duration:1250});
-    },true);
     const progress='progress,[role=progressbar]';
     const chart='canvas:not(#the-canvas),[role=img][aria-label],.chart-container,svg[data-chart],svg[aria-label],'+progress;
     function progressValue(el) {
@@ -416,33 +413,39 @@
         if (e.target.closest?.('.book-chart-status button') && allowed())
             life.offer('repair-chart',{duration:3350,priority:2,caption:'Let’s try loading that chart again.'});
     },true);
-    // Detect a deliberate winding around Amr or three crossings near his
-    // shoulders, without binding touch-action or cancelling a browser gesture.
-    let trace, lock=0;
+    // A deliberate small loop or zigzag beside Amr is an invitation.
+    // Native scrolling, dragging and drawing controls always own their input.
+    let trace, gestureTimer, lock=0;
+    function canPlay(e) {
+        return ['balanced','playful'].includes(life.mode) && !reduced.matches &&
+            stage.eligible() && !stage.busy() && !window.AmrPose?.current?.pose?.startsWith('tool-') &&
+            !e?.target?.closest?.('button:not(.amr-page-figure),a[href],input,select,textarea,canvas,[role=slider],[contenteditable=true]');
+    }
     function move(e) {
-        if (e.timeStamp<lock || !e.isPrimary || e.buttons && e.pointerType!=='touch' || !allowed() || stage.busy()) return;
+        if (e.timeStamp<lock || !e.isPrimary || e.buttons && e.pointerType!=='touch' || !canPlay(e)) return;
         const r=actor.getBoundingClientRect();
-        const x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height*.44;
-        const radius=Math.hypot(x,y), theta=Math.atan2(y,x);
-        if (radius<12 || radius>Math.max(155,r.height*1.65)) {trace=null;return;}
-        if (!trace || trace.id!==e.pointerId || e.timeStamp-trace.start>1800 || e.timeStamp-trace.last>320)
-            trace={id:e.pointerId,start:e.timeStamp,theta,turn:0,side:0,crosses:0,low:y,high:y};
-        const d=theta-trace.theta;
-        trace.turn+=Math.atan2(Math.sin(d),Math.cos(d));
-        trace.theta=theta;trace.last=e.timeStamp;
-        trace.low=Math.min(trace.low,y);trace.high=Math.max(trace.high,y);
-        if (Math.abs(x)>20 && trace.side!==Math.sign(x)) {
-            if (trace.side) trace.crosses++;
-            trace.side=Math.sign(x);
-        }
-        const circle=Math.abs(trace.turn)>5.4 && trace.high-trace.low>50;
-        const wave=trace.crosses>=3 && trace.high-trace.low<48;
-        if ((circle || wave) && e.timeStamp-trace.start>=210 && life.offer(circle?'dizzy':'wave',{priority:3,duration:1640})) {
-            feel('playful',2);lock=e.timeStamp+5600;trace=null;
-        }
+        const x=e.clientX-r.left-r.width/2, y=e.clientY-r.top-r.height*.44;
+        if (Math.hypot(x,y)>120) return;
+        if (!trace || trace.id!==e.pointerId || e.timeStamp-trace.last>250)
+            trace={id:e.pointerId,points:[]};
+        trace.last=e.timeStamp;
+        trace.points.push({x,y});
+        if (trace.points.length>60) trace.points.shift();
+        clearTimeout(gestureTimer);
+        gestureTimer=setTimeout(()=>{
+            const path=trace;
+            trace=null;
+            if (!path || !canPlay()) return;
+            const pose=window.AmrInteractions?.gesture(path.points);
+            if (pose && life.offer(pose,{priority:3,duration:pose==='dizzy'?1500:1240})) {
+                feel('playful',2);
+                lock=path.last+3000;
+            }
+        },200);
     }
     document.addEventListener('pointermove',move,{passive:true});
     function cancelPending() {
+        clearTimeout(gestureTimer);
         trace=null;
         outcome=null;
         clearTimeout(pending);

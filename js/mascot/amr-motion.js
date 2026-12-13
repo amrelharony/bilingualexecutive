@@ -29,7 +29,6 @@
     let look = null;
     const pageFigure = companion.querySelector('.amr-page-figure');
     const attention = new WeakMap();
-    let restTimer, wakeTimer, asleep, restDue = 0;
     let previousPointer;
     const formField = 'input,textarea,select,[contenteditable=true],[role=slider],[role=textbox]';
     const mode = () => window.AmrLife?.mode || 'balanced';
@@ -46,42 +45,72 @@
     let lastRotate = -4000, shakeStep, lastShake = -12000, sensorLockedUntil = 0;
     let physicalPose = '', inverted=false;
 
+    const canGreet = () => (playful() || mode() === 'balanced') && !activeTask() && !interrupted() && !checkingTilt();
     function cue(actor, pose, duration, source = 'attention', caption = '', after) {
         if (interrupted() || mode() === 'quiet' || reduced.matches) return false;
-        if (source !== 'gaze' && !expressive()) return false;
+        if (source === 'contact') {
+            // A deliberate stroke may interrupt a shy hover, never a hold or a tool.
+            if (!canGreet() || pose === 'bashful' && window.AmrStage?.busy?.()) return false;
+            source = 'attention';
+        } else if (source !== 'gaze' && !expressive()) return false;
         const detail = { pose, duration, source, caption, after, played: false };
         actor?.dispatchEvent(new CustomEvent('amr-life', { detail }));
         return detail.played;
     }
-    function scheduleRest(wait) {
-        if (!playful()) return;
-        restDue = performance.now() + wait;
-        if (following && !restTimer) restTimer = setTimeout(rest, wait);
+    // Use actual mouse samples, not the slower frames that drive the gaze.
+    // A quick stroke can enter and leave the head in one animation frame.
+    let dwellAt, dwellTimer, greeted = false, lastBashful = -Infinity, lastPat = -Infinity;
+    const stroke = [];
+    function leaveFigure() {
+        if (!dwellAt && !greeted && !stroke.length) return;
+        clearTimeout(dwellTimer);
+        dwellAt = null;
+        greeted = false;
+        stroke.length = 0;
     }
-    function wake() {
-        clearTimeout(wakeTimer);
-        if (asleep) cue(asleep, 'wake', 820);
-        asleep = null;
-    }
-    function rest() {
-        restTimer = 0;
-        if (!following) return;
-        const wait = restDue - performance.now();
-        if (wait > 0) { restTimer = setTimeout(rest, wait); return; }
-        if (document.activeElement?.matches(formField) ||
-            document.querySelector('[data-dragging]')) return;
-        const actor = activeFigure();
-        if (!actor) return;
-        // A quiet form keeps its tool and props. The late-night reader can briefly doze.
-        if (expressive() && window.AmrPose?.current?.pose === 'time-night' && cue(actor, 'doze', 3550, 'rest')) {
-            asleep = actor;
-            wakeTimer = setTimeout(wake, 3550);
+    function onFigure(event) {
+        if (event.pointerType !== 'mouse' || event.buttons || event.type !== 'pointermove' ||
+            !(event.target === pageFigure || pageFigure.contains?.(event.target)) || !canGreet()) {
+            leaveFigure();
+            return;
+        }
+        const box = pageFigure.getBoundingClientRect();
+        const x = event.clientX - box.left, y = event.clientY - box.top;
+        if (x < 0 || y < 0 || x > box.width || y > box.height) {
+            leaveFigure();
+            return;
+        }
+        if (!greeted && (!dwellAt || Math.hypot(x - dwellAt.x, y - dwellAt.y) > 6)) {
+            clearTimeout(dwellTimer);
+            dwellAt = { x, y };
+            dwellTimer = setTimeout(() => {
+                const now = performance.now();
+                if (now - lastBashful < 20000 || pageFigure.matches(':active')) return;
+                if (cue(pageFigure, 'bashful', 1520, 'contact')) {
+                    lastBashful = now;
+                    greeted = true;
+                }
+            }, 1200);
+        }
+        if (y >= box.height * .34) { stroke.length = 0; return; }
+        const now = performance.now();
+        while (stroke.length && now - stroke[0].at > 500) stroke.shift();
+        stroke.push({ x, at:now });
+        const dx = x - stroke[0].x;
+        if (Math.abs(dx) <= box.width * .55 || now - lastPat < 1500 ||
+            stroke.some((p,i) => i && (p.x - stroke[i - 1].x) * dx < 0)) return;
+        const side = dx < 0 ? 'pat-left' : 'pat-right';
+        if (cue(pageFigure, window.AmrArt?.has?.(side) ? side : 'pat', 1200, 'contact')) {
+            lastPat = now;
+            greeted = true;
+            stroke.length = 0;
+            clearTimeout(dwellTimer);
         }
     }
-    function engaged() {
-        if (asleep) wake();
-        scheduleRest(45000);
-    }
+    pageFigure.addEventListener('pointerleave', leaveFigure);
+    pageFigure.addEventListener('pointercancel', leaveFigure);
+    window.addEventListener('amr-pose-change', leaveFigure);
+    window.addEventListener('hashchange', leaveFigure);
     // The rig can follow sixteen directions. Static fallbacks have eight views.
     const bearings = ['up','up-right','right','down-right','down','down-left','left','up-left'];
     function aim(dx, dy, previous, dead, range) {
@@ -100,10 +129,8 @@
     function forget(actor) {
         const state = attention.get(actor);
         if (state) {
-            clearTimeout(state.hover);
             clearTimeout(state.turn);
             state.waiting = '';
-            state.inside = false;
             state.zone = '';
             state.sector = null;
         }
@@ -185,7 +212,7 @@
         if (look.pressed && inside) { forget(actor); track(0, 0); return; }
         let state = attention.get(actor);
         if (!state) {
-            state = { zone:'', inside:false, listened:-15000, patted:-3000 };
+            state = { zone:'' };
             attention.set(actor, state);
         }
         const now = performance.now();
@@ -203,25 +230,12 @@
         } else if (zone === state.zone && state.waiting) {
             clearTimeout(state.turn); state.waiting = '';
         }
-        if (expressive() && look.speed > 1.7 && now - lastStartle > cooldown(15000) &&
+        if (!inside && expressive() && look.speed > 1.7 && now - lastStartle > cooldown(15000) &&
             Math.abs(dx) < box.width && dy > -box.height * .45 && dy < box.height &&
             !look.pressed && !look.control && cue(actor, physics('startle',look.speed/5), 930, 'attention', '',
                 () => expressive() && cue(actor, 'curious-return', 950))) {
             lastStartle = now;
         }
-        if (inside && !state.inside && !look.pressed) {
-            state.entryX = look.x;
-            if (expressive() && now - state.listened > cooldown(14000) && now - lastStartle > 1100) {
-                state.hover = setTimeout(() => {
-                    if (following && state.inside && !actor.matches(':active') && cue(actor, 'listen', 1550)) state.listened = performance.now();
-                }, 1250);
-            }
-        } else if (!inside) clearTimeout(state.hover);
-        else if (expressive() && dy < box.height * .13 && Math.abs(look.x - state.entryX) > box.width * .34 && now - state.patted > 1300) {
-            state.entryX = look.x;
-            if (cue(actor, 'pat', 1200)) state.patted = now;
-        }
-        state.inside = inside;
     }
 
     function updateButtons() {
@@ -272,6 +286,7 @@
         if (!frame) frame = requestAnimationFrame(applyLook);
     }
     function pointer(event) {
+        if (event.isPrimary) onFigure(event);
         if (!event.isPrimary || interrupted() || event.target.closest?.('[data-amr-tilt],.amr-invitations')) return;
         const control = event.target.closest?.(formField);
         if (event.pointerType === 'touch') {
@@ -288,7 +303,6 @@
         const speed = previousPointer && gap < 150 ? Math.hypot(event.clientX - previousPointer.x, event.clientY - previousPointer.y) / Math.max(14, gap) : 0;
         previousPointer = { x: event.clientX, y: event.clientY, time: event.timeStamp, type: event.pointerType };
         if (event.pointerType !== 'touch') hover(event.target.closest?.('.directory-card[data-tool-id]'));
-        engaged();
         clearTimeout(touchTimeout);
         touchTimeout = setTimeout(clearLook, event.pointerType === 'touch' ? 800 : 3300);
         schedule({ x: event.clientX, y: event.clientY, pressed: event.type === 'pointerdown', speed, control: !!control });
@@ -337,6 +351,8 @@
         touchTimeout = setTimeout(clearLook, 320);
     }
     function pauseTracking(stopSensor = false) {
+        phonePlay?.reset();
+        leaveFigure();
         // Tilt can be active without a pointer target. Settle the current
         // joints and discard any pending recovery without losing calibration.
         if (look || hoverTarget || lastLean || targetX || targetY || glanceTimer) clearLook();
@@ -354,7 +370,7 @@
     function scrolling() {
         // Scrolling is reading, not a request for a gesture or a new prop.
         if (!glanceTimer) pauseTracking();
-        scheduleRest(45000);
+        else leaveFigure();
     }
     // A section crossing can happen before or after our capture-phase scroll
     // handler. Use the existing joints only, so a tool stays in Amr's hands.
@@ -368,13 +384,15 @@
         glanceTimer = setTimeout(() => track(0, 0), 900);
     });
     function leave(event) {
-        if (event.pointerType !== 'touch' && !event.relatedTarget) clearLook();
+        if (event.pointerType !== 'touch' && !event.relatedTarget) { leaveFigure(); clearLook(); }
     }
     function screenAngle() {
         return screen.orientation?.angle ?? window.orientation ?? 0;
     }
     function calibrate() {
+        leaveFigure();
         forgetRest();
+        phonePlay?.reset();
         inverted=false;
         tiltSector = null;
         neutral = gravitySign = null;
@@ -519,13 +537,45 @@
         }, 2600);
         return false;
     }
+    // Share the existing opt-in and lifecycle. No additional listeners,
+    // permissions or storage are used by the Playful phone gestures.
+    const phonePlay = window.AmrInteractions?.sensors();
+    function phoneReaction(pose, now) {
+        if (!pose || now < sensorLockedUntil || flying || !expressive() || checkingTilt() ||
+            window.AmrStage?.busy?.() && !physicalPose && !sensorZone) return false;
+        const duration = pose === 'peek' ? 1620 : pose === 'dizzy' ? 1500 : 980;
+        if (!cue(activeFigure(), pose, duration, 'sensor')) return false;
+        physicalPose = sensorZone = '';
+        sensorLockedUntil = now + duration;
+        lastSensorCue = now;
+        lean(0);
+        track(0, 0);
+        return true;
+    }
     function applyTilt(source, x, y, z, angles) {
         const [horizontal, vertical] = relativeTilt(x, y, z, screenAngle(), source, angles);
         signal(source);
         shareTilt(clamp(horizontal / 90), clamp(vertical / 120));
         const now = performance.now();
-        if (touching || look || document.activeElement?.matches(formField) || now < sensorLockedUntil ||
-            interrupted() && !checkingTilt()) return;
+        if (touching || look || document.activeElement?.matches(formField) || interrupted() && !checkingTilt()) return;
+        if (phonePlay && playful() && !checkingTilt()) {
+            if (activeTask()) phonePlay.reset();
+            else {
+                // A quick flip can cross the startle threshold on its way down.
+                // Keep observing the pause even if that reaction is still playing.
+                const pose = phonePlay.posture(x, y, z, now);
+                if (z < -.88) {
+                    if (tiltStartled && now < sensorLockedUntil) {
+                        activeFigure()?.dispatchEvent(new Event('amr-sensor-stop'));
+                        sensorLockedUntil = 0;
+                    }
+                    tiltStartled = true;
+                    return;
+                }
+                if (phoneReaction(pose, now)) return;
+            }
+        }
+        if (now < sensorLockedUntil) return;
         tiltX = horizontal;
         if (flying || heldSteady(horizontal, vertical)) return;
         lean(horizontal);
@@ -594,8 +644,10 @@
         const vector = event.accelerationIncludingGravity;
         const valid = sample => sample && [sample.x, sample.y, sample.z].every(Number.isFinite);
         const sample = valid(event.acceleration) ? event.acceleration : vector;
-        if (!valid(sample)) return;
         const now = performance.now();
+        if (phonePlay && expressive() && !touching && !look && !checkingTilt() &&
+            phoneReaction(phonePlay.rotation(event.rotationRate?.alpha, now), now)) return;
+        if (!valid(sample)) return;
         motionReady = true;
         if (!orientationAllowed && !received) signal('motion');
         shake(sample, now);
@@ -636,12 +688,11 @@
         if (Boolean(active) !== following) {
             following = Boolean(active);
             if (following) {
-                engaged();
                 document.addEventListener('pointermove', pointer, { passive: true });
                 document.addEventListener('pointerdown', pointer, { passive: true });
                 document.addEventListener('pointerout', leave, { passive: true });
                 document.addEventListener('pointercancel', clearLook, { passive: true });
-                document.addEventListener('keydown', engaged, { passive: true });
+                document.addEventListener('keydown', leaveFigure, { passive: true });
                 document.addEventListener('touchmove', touchMove, { passive: true });
                 document.addEventListener('touchend', touchEnd, { passive: true });
                 document.addEventListener('touchcancel', touchEnd, { passive: true });
@@ -651,14 +702,14 @@
                 document.removeEventListener('pointerdown', pointer);
                 document.removeEventListener('pointerout', leave);
                 document.removeEventListener('pointercancel', clearLook);
-                document.removeEventListener('keydown', engaged);
+                document.removeEventListener('keydown', leaveFigure);
                 document.removeEventListener('touchmove', touchMove);
                 document.removeEventListener('touchend', touchEnd);
                 document.removeEventListener('touchcancel', touchEnd);
                 document.removeEventListener('scroll', scrolling, true);
                 touchEnd();
                 previousPointer = null;
-                clearTimeout(restTimer); clearTimeout(wakeTimer); restTimer = 0; asleep = null;
+                leaveFigure();
                 pageFigure?.dispatchEvent(new Event('amr-attention-stop'));
                 clearLook();
             }

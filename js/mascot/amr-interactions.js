@@ -1,0 +1,141 @@
+/* Shared contact history for the page and the chat portrait. All reactions
+   use the book's frame library. No gesture or motion data leaves this page. */
+(() => {
+    'use strict';
+    const families = [
+        ['turn-page', 'highlight', 'bookmark', 'save-place'],
+        ['drop-pen', 'polish', 'fix-hair'],
+        ['paper-storm', 'catch-papers', 'pick-up-papers'],
+        ['make-chair', 'make-umbrella', 'selfie'],
+        ['time-dawn', 'stretch', 'straighten'],
+        ['time-morning', 'coffee-break', 'clock-in'],
+        ['time-midday', 'lunch-break', 'hydrate'],
+        ['time-afternoon', 'tea', 'check-math'],
+        ['time-sunset', 'pack-report', 'clock-in'],
+        ['time-evening', 'loosen-collar', 'turn-page'],
+        ['time-night', 'sleepy', 'wake'],
+        ['weather-rain', 'dry-umbrella', 'weather-drizzle', 'make-umbrella'],
+        ['weather-cold', 'warm-hands', 'weather-snow'],
+        ['weather-hot', 'hydrate', 'weather-clear'],
+        ['weather-wind', 'catch-papers', 'weather-dust'],
+        ['weather-fog', 'weather-cloud', 'weather-clear'],
+        ['weather-clearNight', 'time-night'],
+        ['holiday-ramadan', 'iftar-clock', 'holiday-ramadanDates'],
+        ['holiday-copticChristmas', 'holiday-copticChristmasGift'],
+        ['holiday-mothersDay', 'holiday-mothersDayCard'],
+        ['holiday-shamElNessim', 'holiday-shamElNessimKite'],
+        ['holiday-earthDay', 'holiday-earthDayWater'],
+        ['holiday-eidFitr', 'holiday-eidFitrEnvelope']
+    ];
+    let previous = [], taps = 0, last = -Infinity, pokes = [];
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const playable = id => window.AmrArt?.has(id) && window.AmrScenes?.allowed?.(id) !== false;
+    function nextScene(pose) {
+        const group = families.find(items => items.includes(pose));
+        if (!group) return;
+        const start = group.indexOf(pose) + 1;
+        const choices = group.slice(start).concat(group.slice(0, start - 1)).filter(id =>
+            playable(id) && (!id.startsWith('holiday-') || window.AmrGallery?.duration(id)));
+        const choice = choices.find(id => !previous.includes(id)) || choices[0];
+        if (choice) previous = [choice, pose];
+        return choice;
+    }
+    function tap({pose, head, side}) {
+        const style = window.AmrLife?.mode;
+        if (document.hidden || reduced.matches || style === 'quiet' || style === 'professional') return '';
+        const now = performance.now();
+        taps = now - last < 1000 ? taps + 1 : 1;
+        last = now;
+        if (taps === 7) taps = 0;
+        if (taps !== 0 && taps !== 1 && taps !== 3) return '';
+        if (taps === 1 && head) return side === 'left' ? 'pat-left' : 'pat-right';
+        if (window.AmrLife?.cautious?.()) return 'listen';
+        if (taps === 0) return 'dizzy';
+        if (taps === 3) return 'tickle';
+        const next = nextScene(pose);
+        if (next) return next;
+        pokes = pokes.filter(t => now - t < 60000);
+        pokes.push(now);
+        const count = pokes.length - (style === 'playful' ? 2 : 0);
+        if (count <= 2) return 'poke';
+        if (count === 3) return 'bashful';
+        return count === 4 ? 'shrug' : 'shy';
+    }
+
+    // Recognise a loop about its own centre, including at a screen edge
+    // where a complete circle around the figure would go off screen.
+    function gesture(points) {
+        if (points.length < 12) return;
+        const xs = points.map(p => p.x), ys = points.map(p => p.y);
+        const width = Math.max(...xs) - Math.min(...xs), height = Math.max(...ys) - Math.min(...ys);
+        if (width < 32) return;
+        const mean = values => values.reduce((a,b) => a+b, 0) / values.length;
+        const x = mean(xs), y = mean(ys);
+        let turn = 0, reversals = 0, heading = 0, pivot = xs[0], lastAngle;
+        for (const p of points) {
+            const angle = Math.atan2(p.y-y, p.x-x);
+            if (lastAngle !== undefined) {
+                const change = angle-lastAngle;
+                turn += Math.atan2(Math.sin(change),Math.cos(change));
+            }
+            lastAngle = angle;
+            const dx = p.x-pivot;
+            if (Math.abs(dx) < 9) continue;
+            if (heading && Math.sign(dx) !== heading) reversals++;
+            heading = Math.sign(dx);
+            pivot = p.x;
+        }
+        if (height >= 32 && Math.abs(turn) > 5) return 'dizzy';
+        if (reversals >= 4) return 'wiggle';
+    }
+
+    // Called only by the permission-gated listener. The flat phone may
+    // stop sending samples entirely until it is picked up again.
+    function sensors() {
+        let down, flat, twist, next = 0;
+        function reset() { down = flat = twist = null; }
+        function offer(pose, now, delay) {
+            reset();
+            if (now < next) return;
+            next = now + delay;
+            return pose;
+        }
+        function posture(x, y, z, now) {
+            if (z < -.88) {
+                down ??= now;
+                flat = null;
+                return;
+            }
+            if (down != null && z > -.4) {
+                const elapsed = now - down;
+                down = null;
+                if (elapsed >= 500) return offer('peek', now, 8000);
+            }
+            const drift = flat ? Math.hypot(x-flat.x, y-flat.y) : 0;
+            if (flat && now-flat.at >= 12000 && (z < .92 || drift > .105))
+                return offer('curious-return', now, 10000);
+            if (z <= .92) flat = null;
+            else if (!flat || (drift > .052 && now-flat.at < 12000)) flat = {x,y,at:now};
+        }
+        function rotation(rate, now) {
+            if (!Number.isFinite(rate) || Math.abs(rate) < 120) { twist = null; return; }
+            if (Math.abs(rate) < 300 || twist?.done) return;
+            if (!twist || rate*twist.rate < 0 || now-twist.last > 120) twist = {rate, at:now};
+            twist.last = now;
+            if (now-twist.at < 150) return;
+            const result = offer('dizzy', now, 5000);
+            twist = {done:true};
+            return result;
+        }
+        return {posture, rotation, reset};
+    }
+    function reset() {
+        previous = [];
+        taps = 0;
+        pokes = [];
+        last = -Infinity;
+    }
+    window.addEventListener('amr-mode-change', reset);
+    window.addEventListener('amr-sync-scope-change', reset);
+    window.AmrInteractions = Object.freeze({tap, gesture, sensors});
+})();

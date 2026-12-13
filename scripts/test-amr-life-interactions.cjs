@@ -1,0 +1,322 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {readFileSync} = require('node:fs');
+const {join} = require('node:path');
+const {runInNewContext} = require('node:vm');
+
+const source = readFileSync(join(__dirname,'../js/mascot/amr-life.js'),'utf8');
+function page(mode='playful',hour=12,navigator={}) {
+    const start = new Date(2026,4,5,hour).getTime();
+    let now = start, handle = 0, resting = '', busy = false;
+    const jobs = new Map(), actions = [], postures = [], captions = [];
+    function target(fields={}) {
+        const listeners = {};
+        return Object.assign({
+            addEventListener(name,fn){(listeners[name]??=[]).push(fn);},
+            dispatchEvent(e){for (const fn of listeners[e.type]||[]) fn(e);},
+            send(type,options={}){this.dispatchEvent({type,target:this,...options});}
+        },fields);
+    }
+    const placement = {side:'right',edge:'bottom'};
+    const root = target({dataset:{theme:'light'}});
+    const selector = target({value:mode});
+    let expanded = false, observeOptions;
+    const menu = {getAttribute:()=>String(expanded)};
+    const figure = target({closest:()=>({dataset:placement})});
+    const media = target({matches:false});
+    const document = target({
+        documentElement:root,
+        querySelector:key=>key==='.amr-page-figure'?figure:key==='.app-options-toggle'?menu:null,
+        getElementById:id=>id==='amr-style'?selector:null
+    });
+    const window = target({
+        location:{hash:'#book'},
+        navigator,visualViewport:target({scale:1}),
+        MutationObserver:class {constructor(callback){observeOptions=callback;}observe(){}},
+        AmrArt:{has:()=>true}, AmrPose:{current:{pose:'book'},scenes:[]},
+        AmrStage:{busy:()=>busy||!!resting,eligible:()=>!busy},
+        safeStorage:{get:key=>key==='amr-style'?mode:null,set:()=>{}}
+    });
+    window.addEventListener('amr-life-play',({detail})=>{
+        detail.played = true;
+        actions.push(detail.pose);
+        if (detail.caption) captions.push(detail.caption);
+    });
+    figure.addEventListener('amr-life',({detail})=>{
+        assert.equal(detail.source,detail.duration?'waking':'rest');
+        resting = detail.duration ? '' : detail.pose;
+        detail.played = true;
+        postures.push(detail.pose);
+    });
+    figure.addEventListener('amr-rest-stop',()=>{resting='';});
+    function advance(ms) {
+        const stop = now+ms;
+        while(jobs.size) {
+            const [id,next] = [...jobs].sort((a,b)=>a[1].at-b[1].at)[0];
+            if (next.at>stop) break;
+            jobs.delete(id);
+            now=next.at;
+            next.fn();
+        }
+        now=stop;
+    }
+    runInNewContext(source,{
+        window,document,Event,CustomEvent,matchMedia:()=>media,
+        Math:Object.assign(Object.create(Math),{random:()=>.2}),
+        Date:class extends Date {static now(){return now;}},
+        setTimeout(fn,ms){jobs.set(++handle,{at:now+ms,fn});return handle;},
+        clearTimeout(id){jobs.delete(id);}
+    });
+    return {window,document,actions,postures,root,media,placement,advance,captions,rest:()=>resting,
+        mode(value){selector.value=value;selector.send('change');},
+        options(value){expanded=busy=value;observeOptions();},
+        cover(value){busy=value;},pose(pose){window.AmrPose.current={pose};window.send('amr-pose-change',{detail:{pose}});}};
+}
+
+test('Playful rests in stages, holds the nap and wakes on fresh input',()=>{
+    const f=page();
+    f.advance(17999);
+    assert.deepEqual(f.actions,[]);
+    f.advance(1);
+    assert.equal(f.actions.length,1);
+    f.advance(27000);
+    assert.equal(f.actions[1],'sleepy');
+    f.advance(75000);
+    assert.equal(f.rest(),'edge-seat');
+    f.advance(120000);
+    assert.equal(f.rest(),'doze');
+    f.advance(600000);
+    assert.equal(f.rest(),'doze');
+    assert.equal(f.actions.length,2);
+    f.document.send('pointermove');
+    assert.equal(f.rest(),'');
+    assert.deepEqual(f.postures,['edge-seat','doze','wake']);
+    f.advance(300000);
+    assert.equal(f.actions.length,2);
+});
+
+test('At night seating comes sooner and a keyboard shortcut wakes the seated figure',()=>{
+    const f=page('playful',23);
+    f.advance(71999);
+    assert.equal(f.rest(),'');
+    f.advance(1);
+    assert.equal(f.rest(),'edge-seat');
+    f.document.send('keydown');
+    assert.deepEqual(f.postures,['edge-seat','straighten']);
+});
+
+test('Rest yields silently to active tools, reduced motion, page changes and hidden tabs',()=>{
+    for(const cause of ['tool','reduced','route','hidden']) {
+        const f=page();
+        f.advance(130000);
+        assert.equal(f.rest(),'edge-seat');
+        if(cause==='tool')f.pose('tool-roi');
+        if(cause==='reduced'){f.media.matches=true;f.media.send('change');}
+        if(cause==='route')f.window.send('hashchange');
+        if(cause==='hidden'){f.document.hidden=true;f.document.send('visibilitychange');}
+        assert.equal(f.rest(),'',cause);
+        f.advance(120000);
+        assert.deepEqual(f.postures,['edge-seat'],cause);
+    }
+});
+
+test('A mouse briefly crossing the edge does nothing, leaving and returning get paired gestures',()=>{
+    const f=page(),mouse={pointerType:'mouse'};
+    f.root.send('pointerleave',mouse);
+    f.advance(349);
+    f.root.send('pointerenter',mouse);
+    f.advance(800);
+    assert.deepEqual(f.actions,[]);
+    f.root.send('pointerleave',mouse);
+    f.advance(365);
+    f.root.send('pointerenter',mouse);
+    assert.deepEqual(f.actions,['corner-peek','curious-return']);
+    f.root.send('pointerleave',mouse);
+    f.advance(500);
+    assert.equal(f.actions.length,2);
+});
+
+test('End of a long page points inward once after scroll settle, cancelling on route or touch',()=>{
+    for (const side of ['left','right']) {
+        const f=page(),pane={id:'app-content',clientHeight:400,scrollHeight:1200,scrollTop:800};
+        f.placement.side=side;
+        const scroll=top=>{pane.scrollTop=top;f.document.send('scroll',{target:pane});};
+        scroll(800);
+        f.advance(470);
+        f.document.send('pointerdown');
+        f.advance(100);
+        assert.deepEqual(f.actions,[]);
+        scroll(300);scroll(798);f.window.send('hashchange');f.advance(600);
+        assert.deepEqual(f.actions,[]);
+        scroll(795);f.advance(510);
+        assert.deepEqual(f.actions,[side==='left'?'point-right-up':'point-left-up']);
+        scroll(350);scroll(796);f.advance(550);
+        assert.equal(f.actions.length,1);
+    }
+});
+
+test('Copy and theme cues respect cooldown, active work, privacy and motion preferences',()=>{
+    const selected={isTrusted:true,target:{closest:q=>q==='#app-content'}};
+    for(const state of ['quiet','professional','balanced','reduced','tool','covered','untrusted','editor','playful']){
+        const f=page(['quiet','professional','balanced'].includes(state)?state:'playful');
+        if(state==='reduced') { f.media.matches=true;f.media.send('change'); }
+        if(state==='tool') f.pose('tool-mysteryshop');
+        if(state==='covered') f.cover(true);
+        f.document.send('copy',state==='untrusted'?{...selected,isTrusted:false}:
+            state==='editor'?{isTrusted:true,target:{closest:()=>true}}:selected);
+        if(state==='playful') {
+            f.document.send('copy',selected);
+            f.window.send('theme-changed',{detail:'dark'});
+            f.advance(650);
+        }
+        assert.deepEqual(f.actions,state==='playful'?['highlight']:[],state);
+    }
+    const f=page();
+    f.window.send('theme-changed',{detail:'light'});
+    f.advance(1000);
+    assert.deepEqual(f.actions,[]);
+    f.window.send('theme-changed',{detail:'dark'});
+    f.advance(620);
+    assert.deepEqual(f.actions,['time-night']);
+});
+
+test('A recent settings theme change waits for dismissal and never follows into a task',()=>{
+    for(const state of ['recent','expired','tool','route']) {
+        const f=page();
+        f.options(true);
+        f.window.send('theme-changed',{detail:'dark'});
+        f.advance(state==='expired'?7000:1200);
+        assert.deepEqual(f.actions,[]);
+        f.document.send('pointerdown');
+        f.options(false);
+        if(state==='tool') f.pose('tool-roi');
+        if(state==='route') f.window.send('hashchange');
+        f.advance(650);
+        assert.deepEqual(f.actions,state==='recent'?['time-night']:[],state);
+    }
+});
+
+function tap(f,overrides={},during=()=>{}) {
+    const sample = {isTrusted:true,pointerType:'touch',isPrimary:true,pointerId:1,
+        target:{closest:q=>q==='#app-content'},clientX:30,clientY:80,...overrides};
+    f.document.send('pointerdown',sample);
+    during(sample);
+    f.advance(65);
+    f.document.send('pointerup',sample);
+    f.advance(175);
+}
+
+test('Three stationary taps offer a single optional hint on each page',()=>{
+    const f=page();
+    tap(f);
+    f.document.send('focusin',{target:{id:'app-content'}});
+    tap(f,{clientX:62});tap(f);
+    assert.deepEqual(f.actions,[]);
+    f.advance(450);
+    assert.deepEqual(f.actions,['hint']);
+    assert.deepEqual(f.captions,['Tap me if you need help.']);
+    for(let n=0;n<31;n++){f.document.send('pointermove');f.advance(10000);}
+    tap(f);tap(f);tap(f);f.advance(700);
+    assert.deepEqual(f.actions,['hint']);
+    f.window.location.hash='#academy';f.window.send('hashchange');
+    tap(f);tap(f);tap(f);f.advance(700);
+    assert.deepEqual(f.actions,['hint','hint']);
+});
+
+test('Gestures, controls, zoom, interruptions and active tools cannot trigger tap help',()=>{
+    for (const reason of ['mouse','scroll','drag','cancel','multi','editor','hold','timeout','far','untrusted',
+        'selection','zoom','resize','route','tool','quiet','reduced']) {
+        const f=page();
+        tap(f);tap(f);
+        const changes={
+            multi:{isPrimary:false},editor:{target:{closest:()=>true}},untrusted:{isTrusted:false},
+            mouse:{pointerType:'mouse'},far:{clientX:63}
+        };
+        if(reason==='timeout')f.advance(1050);
+        if(reason==='tool')f.pose('tool-roi');
+        if(reason==='quiet')f.mode('quiet');
+        if(reason==='reduced'){f.media.matches=true;f.media.send('change');}
+        tap(f,changes[reason],e=>{
+            if(reason==='drag') f.document.send('pointermove',{...e,clientY:110});
+            if(reason==='cancel') f.document.send('pointercancel',e);
+            if(reason==='hold') f.advance(500);
+        });
+        if(reason==='route')f.window.send('hashchange');
+        if(reason==='zoom')f.window.visualViewport.scale=2;
+        if(reason==='resize')f.window.visualViewport.send('resize');
+        if(reason==='scroll')f.document.send('scroll');
+        if(reason==='selection')f.document.getSelection=()=>({isCollapsed:false});
+        f.advance(600);
+        assert.deepEqual(f.actions,[],reason);
+    }
+});
+
+test('A stretch needs 25 minutes of genuine work, resets at a three-minute pause and waits an hour',()=>{
+    const f=page();
+    function active(minutes,isTrusted=true) {
+        for(let i=0;i<minutes*6;i++) {
+            f.document.send('keydown',{isTrusted});
+            f.advance(10000);
+        }
+        f.document.send('keydown',{isTrusted});
+        f.advance(1200);
+    }
+    const count=()=>f.actions.filter(item=>item==='stretch').length;
+    active(26,false);
+    active(24);
+    f.advance(180000);
+    active(24);
+    assert.equal(count(),0);
+    active(1);
+    assert.equal(count(),1);
+    active(59);
+    assert.equal(count(),1);
+    active(1);
+    assert.equal(count(),2);
+});
+
+test('Network cues follow changes, suppress flapping and stay silent during tool use',()=>{
+    for(const state of ['playful','quiet','balanced','tool']) {
+        const f=page(state==='tool'?'playful':state);
+        if(state==='tool') f.pose('tool-roi');
+        f.window.send('online');
+        f.window.send('offline');
+        f.window.send('offline');
+        f.window.send('online');
+        f.window.send('offline');
+        for (let i=0;i<7;i++) {f.advance(3000);f.document.send('pointermove');}
+        f.window.send('online');
+        assert.deepEqual(f.actions,state==='playful'?['feel-concerned-1','agree']:[],state);
+        assert.deepEqual(f.captions,[]);
+    }
+});
+
+test('Optional battery sensing only runs while Playful is enabled, including pending requests',async()=>{
+    let reads=0;
+    const listeners=new Map();
+    const battery={
+        charging:false,level:.18,
+        addEventListener:(type,fn)=>listeners.set(type,fn),
+        removeEventListener:type=>listeners.delete(type)
+    };
+    const f=page('balanced',12,{getBattery:async()=>{reads++;return battery;}});
+    assert.equal(reads,0);
+    f.mode('playful');f.mode('quiet');
+    await new Promise(setImmediate);
+    assert.equal(listeners.size,0);
+    f.mode('playful');
+    await new Promise(setImmediate);
+    battery.level=.15;listeners.get('levelchange')();
+    battery.level=.13;listeners.get('levelchange')();
+    f.advance(11000);f.document.send('pointermove');f.advance(10000);
+    battery.charging=true;listeners.get('chargingchange')();
+    assert.deepEqual(f.actions,['feel-reflective-1','feel-relaxed-2']);
+    f.media.matches=true;f.media.send('change');
+    assert.equal(listeners.size,0);
+    f.media.matches=false;f.media.send('change');
+    await new Promise(setImmediate);
+    assert.equal(listeners.size,2);
+    f.document.hidden=true;f.document.send('visibilitychange');
+    assert.equal(listeners.size,0);
+});

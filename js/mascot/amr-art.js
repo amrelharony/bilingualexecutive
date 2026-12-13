@@ -201,6 +201,17 @@
     clip('pat', 'pat', [70,95,140,135,155,140,115,115]);
     clip('poke', 'poke', [55,70,95,115,130,105,95,130]);
     clip('bashful', 'bashful', [115,145,155,150,240,195,130,180]);
+    // New rhythms and sides, drawn only from the original full-body poses.
+    for (const side of ['left','right']) {
+        clip('pat-' + side, 'pat', [70,95,125,350,140,110,95,115],
+            {order:[0,1,2,3,2,5,6,7], mirror:side==='left'});
+    }
+    clip('tickle', 'poke', [60,80,95,140,100,145,90,165,95,125],
+        {order:[0,1,3,4,3,4,3,4,6,7]});
+    clip('shrug', 'poke', [85,110,145,410,170,135], {order:[0,1,2,6,5,7]});
+    clip('shy', 'bashful', [95,170,220,1100,215,190,210], {order:[0,1,2,3,2,1,7]});
+    clip('wiggle', 'poke', [75,105,140,130,120,140,115,110,120],
+        {order:[0,2,4,5,6,4,5,6,7]});
     clip('high-five-ready', 'high-five', [60,85,105,150], { order:[0,1,2,3], still:3 });
     clip('high-five', 'high-five', [85,155,105,115,220], { order:[3,4,5,6,7], still:1 });
     clip('delight', 'delight', [80,95,100,115,140,125,210,150], { still:6 });
@@ -433,6 +444,7 @@
         const length = clip?.timing.reduce((sum, ms) => sum + ms, 0) || 2200;
         return {thumbnail, duration: Math.max(1600, Math.min(6500, length + 550))};
     }
-    window.AmrArt = { paint, preview, demonstration, joints, has: pose => clips.has(pose) || frames.has(pose), cancel, warm, warmTool,
+    window.AmrArt = { paint, preview, demonstration, joints,
+        playing: sprite => !!selections.get(sprite)?.timer, has: pose => clips.has(pose) || frames.has(pose), cancel, warm, warmTool,
         replay: sprite => restart(selections.get(sprite)) };
 })();

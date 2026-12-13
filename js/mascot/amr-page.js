@@ -445,41 +445,41 @@
             gesturePose('');
             return;
         }
-        const speed = Math.hypot(vx, vy);
-        if (speed < .65) {
-            savePosition(x, y, origin);
-            gesturePose(move('fall',speed/.65));
-            poseTimer = setTimeout(() => land(false), 200);
-            return;
+        // In Playful a deliberate release returns to that quadrant's corner.
+        // A drag in Balanced still pins the exact point selected by the reader.
+        const fast = Math.hypot(vx, vy) > 1.1;
+        const right = x >= (b.xMin + b.xMax) / 2;
+        const bottom = y >= (b.yMin + b.yMax) / 2;
+        const target = frameBounds(right && bottom);
+        const endX = right ? target.xMax : target.xMin;
+        const endY = bottom ? target.yMax : target.yMin;
+        const distance = Math.hypot(endX-x, endY-y);
+        function arrive() {
+            glide = null;
+            delete companion.dataset.dragging;
+            const prior = userPosition;
+            if (Math.hypot(endX-origin.left, endY-origin.top) >= 4) {
+                restorePosition({x:Number(right),y:Number(bottom)});
+                pinNotice(prior);
+            }
+            position();
+            land(fast);
         }
-        // A short decelerating throw, capped at a fraction of the visible workspace.
-        // Clamp both ends before interpolating so even a flick against an edge is safe.
-        const duration = Math.min(360, 170 + 80 * speed);
-        const travel = Math.min(duration / 2, Math.min(220, innerWidth * .34) / speed);
-        const endX = clamp(x + vx * travel, b.xMin, b.xMax);
-        const endY = clamp(y + vy * travel, b.yMin, b.yMax);
-        if (Math.hypot(endX - x, endY - y) < 6) {
-            savePosition(endX, endY, origin);
-            land(true);
-            return;
-        }
+        if (distance < 6) { arrive(); return; }
+        const duration = Math.min(700, 240 + distance * .45);
+        const arc = fast ? Math.min(140, 40 + distance * .3) : 0;
         const start = performance.now();
         companion.dataset.dragging = 'glide';
         glide = {x, y, origin};
-        gesturePose(move(vx < 0 ? 'fly-left' : 'fly-right',speed/2.4));
+        gesturePose(move(fast ? (right ? 'fly-right' : 'fly-left') : 'fall',fast ? .9 : .35));
         function step(now) {
             const t = clamp((now - start) / duration, 0, 1);
-            const ease = t * (2 - t);
-            glide.x = x + (endX - x) * ease;
-            // Apply a bounded ballistic arc without disturbing the landing point.
-            const arc = Math.min(36, duration*duration*.00032, Math.hypot(endX-x,endY-y)*.22);
-            glide.y = clamp(y + (endY - y) * ease - 4*arc*t*(1-t), b.yMin, b.yMax);
-            place(glide.x, glide.y, b);
-            if (t < 1) { glide.frame = requestAnimationFrame(step); return; }
-            glide = null;
-            delete companion.dataset.dragging;
-            savePosition(endX, endY, origin);
-            land(true);
+            const fall = t*t;
+            glide.x = x + (endX-x) * (fast ? t : fall);
+            glide.y = clamp(y + (endY-y)*fall - arc*Math.sin(Math.PI*t), target.yMin, Math.max(y,target.yMax));
+            place(glide.x, glide.y, target);
+            if (t < 1) glide.frame = requestAnimationFrame(step);
+            else arrive();
         }
         glide.frame = requestAnimationFrame(step);
     }
@@ -528,6 +528,8 @@
             tool || holdRegion(px,py) : '';
         drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: box.left, top: box.top, bounds: frameBounds(inCorner()), hold,
             lastX: e.clientX, lastY: e.clientY, lastAt: e.timeStamp, vx: 0, vy: 0, moved: false, held: false };
+        drag.contact = {head:py >= 0 && py < .34, side:px < .5 ? 'left' : 'right',
+            pose:!tool && (localSource === 'invitation' || window.AmrArt?.playing?.(sprite)) ? sprite.dataset.pose : ''};
         if (hold) {
             if (!tool) window.AmrArt?.warm?.(hold);
             holdTimer = setTimeout(() => {
@@ -549,11 +551,12 @@
     figure.addEventListener('pointermove', e => {
         if (!drag || e.pointerId !== drag.id) return;
         const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        if (!drag.moved && Math.hypot(dx,dy) > 8) clearTimeout(holdTimer);
         if (!drag.moved && Math.hypot(dx,dy) < (e.pointerType==='touch'?18:14)) return;
         if (!drag.moved) {
             clearTimeout(holdTimer);
             drag.moved = true; drag.startMove = e.timeStamp;
-            companion.dataset.dragging = 'true'; note.hidden = true; gesturePose(playful() ? 'lifted' : '');
+            companion.dataset.dragging = 'true'; note.hidden = true; gesturePose(animated() && !important() && !ambient.startsWith('tool-') ? 'lifted' : '');
         }
         const stepX = e.clientX - drag.lastX, stepY = e.clientY - drag.lastY;
         const elapsed = Math.max(12, e.timeStamp - drag.lastAt);
@@ -577,8 +580,8 @@
     });
     figure.addEventListener('pointerup', e => {
         if (!drag || e.pointerId !== drag.id) return;
-        const { moved, held, hold, left, top, x, y, vx, vy } = drag;
-        const active = e.timeStamp - drag.lastAt < 95;
+        const { moved, held, hold, contact, left, top, x, y, vx, vy } = drag;
+        const active = e.timeStamp - drag.lastAt < 80;
         clearTimeout(holdTimer);
         drag = null; delete companion.dataset.dragging;
         companion.style.removeProperty('--amr-pull');
@@ -594,7 +597,8 @@
             }
         } else if (animated() && !important()) {
             // Carry the contact point into the chat portrait without delaying the tap.
-            figure.dataset.amrGreeting = hold?.startsWith('tool-') ? 'greet' : hold || 'greet';
+            figure.dataset.amrGreeting = hold?.startsWith('tool-') ? 'greet' :
+                (window.AmrInteractions?.tap(contact) ?? (hold || 'greet'));
         }
         if (!moved && !held && e.pointerType === 'touch') {
             // Some mobile browsers suppress the first compatibility click after a drag.
@@ -658,6 +662,7 @@
         gesturePose(e.detail.pose, e.detail.duration, e.detail.source, e.detail.after);
         if (e.detail.caption) showNote(e.detail.caption, e.detail.duration);
     });
+    figure.addEventListener('amr-rest-stop', () => { if (localSource === 'rest') gesturePose(''); });
     figure.addEventListener('amr-sensor-stop', () => { if (localSource === 'sensor') gesturePose(''); });
     figure.addEventListener('amr-attention-stop', () => { if (localSource === 'attention') gesturePose(''); });
     figure.addEventListener('amr-gaze-stop', () => { if (gaze) { gaze = ''; paint(); } });

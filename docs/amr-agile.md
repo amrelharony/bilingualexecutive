@@ -4,11 +4,19 @@ The [Agile Toolkit](https://agile.amrelharony.com/) informed the interactions, c
 
 ## Controls
 
-- Tap Amr to open chat. Ctrl or Command with J toggles chat outside editors. More options offers the four corners and automatic placement. Drag or use the arrow keys for precise placement.
+- Tap Amr to open chat. Ctrl or Command with J toggles chat outside editors. More options offers the four corners and automatic placement. For precise placement, drag in Balanced or use the arrow keys.
 - Hold Amr in an open tool to watch a short demonstration with that tool's own props. A demonstration plays neutral frames only. It never records work, creates a result or changes sync state.
 - Elsewhere, hold his hand for a high-five, his head for a pat or his shoes for a surprised reaction. Playful adds movement when thrown and more spontaneous reactions.
 - Choose Scenes to browse the book artwork. The current time, weather and calendar can supply additional choices. Check the seasonal setting and fasting rules when displaying and playing scenes.
 - In Balanced, Amr follows touches, mouse movement and scroll direction. After a short greeting and another quiet gesture he rests until a new interaction. Idle scenes yield to tool work, text entry and cautious results. Quiet and reduced motion keep the artwork still.
+
+## Direct interactions
+
+- In Balanced and Playful, tap either side of Amr's head to see him lean that way in chat. A body tap gets a poke reaction or continues a scene already in progress. Keep tapping his portrait, leaving less than a second between taps. The third tap tickles him and the seventh makes him dizzy. The first tap always opens chat without waiting for a second tap.
+- On desktop, rest the mouse on him for 1.2 seconds or stroke across his head. Draw a small circle or zigzag nearby, away from links and controls. Amr leaves active tool work alone.
+- In chat, Amr follows the arrival of the reply and pauses when it pauses. Listen takes priority. In the scene picker, use the arrow keys, Home and End to move and Escape to leave.
+- Under **Settings → Amr’s behavior → Interaction style**, choose **Playful** for more of the Agile interactions. A slow drop settles in the nearest corner, and a faster throw follows a short arc. After a quiet stretch he yawns, sits and dozes until you return. Ordinary scrolling never moves him to a new spot. Three quick taps on an unresponsive area can prompt a single offer of help. Playful also notices long work sessions, changes in connectivity and, where the browser supports it, a low battery or a charger being plugged in.
+- With **Enable tilt** on, Playful can also react when you pick up a phone that was lying still or turn a face-down phone back over. Motion samples and gesture histories stay in memory on the page.
 
 ## Visibility and motion
 

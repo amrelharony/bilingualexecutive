@@ -572,7 +572,7 @@ function stage(panel = null, display = {}) {
         cancelAnimationFrame:id => tasks.delete(id), MutationObserver:class {observe() {} disconnect() {}},
         IntersectionObserver:class {constructor(fn) { this.fn = fn; } observe() { this.fn([{isIntersecting:true}]); }}
     };
-    for (const name of ['amr-page.js','amr-motion.js']) {
+    for (const name of ['amr-interactions.js','amr-page.js','amr-motion.js']) {
         runInNewContext(readFileSync(join(root,'js/mascot',name),'utf8'), context, {filename:name});
     }
     tick(30);
@@ -809,16 +809,114 @@ test('Balanced keeps touch, hover, reading and keyboard use calm while preservin
     assert.deepEqual(s.hovers,[]);
     assert.equal(s.pose(),'gaze-left');
     assert.ok(Math.abs(+s.figure.style['--amr-head-x'])<=.65);
-    move(s.figure,343,743);s.tick(1800);
-    assert.match(s.pose(),/^gaze-/,'hovering does not ask Amr to listen');
+    move(s.figure,343,743);s.tick(1160);
+    assert.match(s.pose(),/^gaze-/,'a short hover keeps following the pointer');
     move(s.figure,400,743);s.tick(200);
-    assert.match(s.pose(),/^gaze-/,'moving across Amr is not a pat');
+    assert.match(s.pose(),/^gaze-/,'a slow crossing is not a pat');
     s.document.emit('scroll',{target:s.node()});s.tick(600);
     assert.equal(s.pose(),'idle');
     const field=s.node({matches:()=>true});
     s.document.activeElement=field;
     s.document.emit('focusin',{target:field});move(s.figure,385,770);s.tick(2000);
     assert.equal(s.pose(),'idle');
+});
+
+// Use the full pointer sample stream. Two moves can land before the gaze frame.
+function overAmr(s, x, y=.18, props={}) {
+    const b=s.box();
+    s.document.emit('pointermove',{target:s.figure,isPrimary:true,pointerType:'mouse',
+        clientX:b.left+b.width*x,clientY:b.top+b.height*y,...props});
+}
+
+test('a still mouse prompts one shy reaction per visit, respecting slop and the 20 second cooldown',()=>{
+    for(const mode of ['balanced','playful']) {
+        const s=stage();s.mode(mode);
+        overAmr(s,.3,.65);s.tick(880);
+        overAmr(s,.4,.65); // 7.5 px from the anchor starts the dwell again.
+        s.tick(700);overAmr(s,.46,.65); // 4.5 px is ordinary mouse jitter.
+        s.tick(499);assert.notEqual(s.pose(),'bashful');
+        s.tick(1);assert.equal(s.pose(),'bashful',mode);
+        s.tick(2000);s.figure.emit('pointerleave');
+        overAmr(s,.4,.65);s.tick(1200);assert.notEqual(s.pose(),'bashful');
+        s.tick(16800);s.figure.emit('pointerleave');
+        overAmr(s,.35,.65);s.tick(1200);assert.equal(s.pose(),'bashful');
+        overAmr(s,.75,.6);s.tick(21000);
+        overAmr(s,.25,.55);s.tick(1200);
+        assert.notEqual(s.pose(),'bashful','must leave before triggering again');
+    }
+});
+
+test('a head stroke can interrupt a shy hover without waiting for the clip to end',()=>{
+    const s=stage();
+    overAmr(s,.48,.54);s.tick(1240);assert.equal(s.pose(),'bashful');
+    overAmr(s,.1);overAmr(s,.89);assert.equal(s.pose(),'pat-right');
+});
+
+test('directional head strokes use the full unpressed mouse path and the book pat fallback',()=>{
+    for(const mode of ['balanced','playful']){
+        const s=stage();s.mode(mode);
+        overAmr(s,.15);overAmr(s,.82);
+        assert.equal(s.pose(),'pat-right');
+        s.tick(1350);
+        overAmr(s,.82);overAmr(s,.15);
+        assert.doesNotMatch(s.pose(),/^pat-/,'1500ms cooldown');
+        s.tick(600);
+        overAmr(s,.85);s.tick(400);overAmr(s,.25);
+        assert.equal(s.pose(),'pat-left');
+        s.tick(1450);assert.notEqual(s.pose(),'bashful','no second reaction to the same stroke');
+        s.window.AmrArt.has=pose=>pose==='pat';
+        s.tick(200);overAmr(s,.1);overAmr(s,.9);
+        assert.equal(s.pose(),'pat');
+        assert.equal(s.chats(),0);assert.equal(s.saved(),undefined);
+    }
+});
+
+test('slow, short, changing-direction or off-head movement never pats Amr',()=>{
+    for (const attempt of ['slow','short','reverse','mouth','leave','pressed','pen','different target']) {
+        const s=stage();
+        overAmr(s,.1);
+        if(attempt==='reverse') {overAmr(s,.32);overAmr(s,.26);}
+        if(attempt==='mouth') overAmr(s,.45,.35);
+        if(attempt==='leave') s.figure.emit('pointerleave');
+        if(attempt==='slow') s.tick(501);
+        const props=attempt==='pressed'?{buttons:1}:attempt==='pen'?{pointerType:'pen'}:
+            attempt==='different target'?{target:s.document.body}:{};
+        overAmr(s,attempt==='short' ? .63 : .91,.16,props);
+        assert.doesNotMatch(s.pose(),/^pat/,attempt);
+    }
+});
+
+test('hover and strokes yield to tool props, quiet settings, scrolling and other input',()=>{
+    for(const interrupt of ['tool','scroll','typing','touch','leave','cancel','key','professional','quiet','reduce','pressed','route','covered']){
+        const s=stage();overAmr(s,.1);s.tick(280);
+        if(interrupt==='tool'){
+            s.window.AmrPose={current:{pose:'tool-roi'}};
+            s.window.emit('amr-pose-change',{detail:{pose:'tool-roi'}});
+        }
+        if(interrupt==='reduce')s.reduce();
+        if(['quiet','professional'].includes(interrupt))s.mode(interrupt);
+        if(interrupt==='typing'){
+            const field=s.node({matches:()=>true});s.document.activeElement=field;s.document.emit('focusin',{target:field});
+        }
+        if(interrupt==='touch'||interrupt==='pressed')
+            s.document.emit('pointerdown',{target:s.document.body,pointerType:interrupt==='pressed'?'mouse':'touch',isPrimary:true,clientX:80,clientY:350});
+        if(interrupt==='scroll')s.document.emit('scroll',{target:s.node()});
+        if(interrupt==='leave'||interrupt==='cancel')s.figure.emit('pointer'+interrupt,{pointerId:3});
+        if(interrupt==='key')s.document.emit('keydown',{key:'Tab'});
+        if(interrupt==='route')s.window.emit('hashchange');
+        if(interrupt==='covered')s.container.dataset.yielding='true';
+        if(['tool','quiet','professional','reduce','typing','covered'].includes(interrupt))overAmr(s,.9);
+        s.tick(1000);
+        assert.doesNotMatch(s.pose(),/^(bashful|pat|listen)/,interrupt);
+        if(interrupt==='tool')assert.equal(s.pose(),'tool-roi');
+    }
+});
+
+test('the motion layer never starts its own late night scene',()=>{
+    const s=stage();s.mode('playful');
+    s.window.AmrPose={current:{pose:'time-night'}};
+    s.tick(45001);assert.equal(s.pose(),'idle');
+    s.tick(3551);assert.equal(s.pose(),'idle');
 });
 
 test('pointer gaze tracks sixteen directions with eight original fallback views and a steady boundary', () => {
@@ -1007,14 +1105,14 @@ test('tap opens chat while head hold, body hold, cancelled drag and Playful thro
     press(800,550); assert.equal(s.pose(),'high-five');
     s.point('pointerdown',360,780); s.tick(15); s.point('pointermove',280,740);
     s.point('pointercancel',280,740); assert.equal(s.saved(),undefined);
-    s.point('pointerdown',360,780); s.tick(20); s.point('pointermove',280,740);
+    s.point('pointerdown',360,780); s.tick(20); s.point('pointermove',150,650);
     const drop = s.box();
-    s.point('pointerup',280,740); s.figure.emit('click', {detail:1});
+    s.point('pointerup',150,650); s.figure.emit('click', {detail:1});
     assert.equal(s.pose(),'fly-left');
     s.tick(120);
     assert.ok(s.box().left < drop.left && s.box().top < drop.top);
     s.tick(350); assert.equal(s.pose(),'land');
-    assert.ok(s.saved().x >= 0 && s.saved().y >= 0);
+    assert.equal(s.saved().x,0); assert.equal(s.saved().y,1);
     s.tick(760); assert.equal(s.pose(),'straighten');
     assert.equal(s.chats(),1);
     s.mode('quiet'); press(748,550); assert.equal(s.chats(),2);
@@ -1046,6 +1144,30 @@ test('Playful tilt needs a trusted opt-in, shake needs reversals, quiet mode and
     s.reduce(); tilt(0,10); tilt(-26,10); s.tick(400);
     assert.equal(s.pose(),'idle');
     assert.equal(s.figure.style['--amr-head-x'],undefined);
+});
+
+test('a brief face-down pause is remembered even if the phone sends no samples until it returns',async()=>{
+    const s=stage();
+    s.mode('playful');
+    s.button.emit('click',{isTrusted:true});await flush();
+    const tilt=beta=>s.window.emit('deviceorientation',{gamma:0,beta});
+    tilt(0);s.tick(200);tilt(165);s.tick(610);tilt(0);
+    assert.equal(s.pose(),'peek');
+    s.tick(1700);
+    tilt(0);s.tick(12500);tilt(32);
+    assert.equal(s.pose(),'curious-return');
+});
+
+test('only opted-in Playful celebrates a sustained twist, even when no acceleration is available',async()=>{
+    for (const mode of ['balanced','playful']) {
+        const s=stage();s.mode(mode);
+        const twist=()=>{for(let i=0;i<6;i++){
+            s.window.emit('devicemotion',{rotationRate:{alpha:320}});s.tick(40);
+        }};
+        twist();assert.notEqual(s.pose(),'dizzy');
+        s.button.emit('click',{isTrusted:true});await flush();
+        twist();assert.equal(s.pose()==='dizzy',mode==='playful');
+    }
 });
 
 test('tool props survive large tilts, shakes, inversion and low gravity in every active style', async () => {

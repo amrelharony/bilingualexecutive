@@ -5,7 +5,7 @@
     const modes = {
         professional:'A discreet review of results. Tap to chat or drag to reposition.',
         balanced:'Amr follows taps and scrolling, greets you and reacts to your work. He stays in place and rests while you read.',
-        playful:'Adds playful gestures, idle scenes and throws. Amr still gives priority to your work.',
+        playful:'Drop or toss Amr into a corner. He notices when you pause and wakes up when you return.',
         quiet:'A still companion. Tap for chat or drag to reposition.'
     };
     const saved = window.safeStorage?.get('amr-style');
@@ -17,7 +17,7 @@
     const stage = document.querySelector('.amr-page-figure');
     const typing = () => document.activeElement?.matches('input,textarea,select,[contenteditable=true],[role=slider]');
     const paused = () => document.hidden || reduced.matches || mode === 'quiet' || !window.AmrStage?.eligible();
-    let playing, lastIdle = 0, lastAction = Date.now(), idleTimer, recent = [], lastGesture = 0;
+    let playing, lastIdle = 0, lastAction = Date.now(), idleTimer, recent = [];
     let previewTimer, struggleTimer, lastHint, greetingTimer, hiddenAt;
     let unanswered=0;
     const welcomeUntil = Date.now() + 20000;
@@ -88,42 +88,104 @@
         if (time) options.push(given('time')==='stretch'?'stretch':'encore-time-' + time,...(periods[time] || []));
         return options.filter(p=>window.AmrScenes?.allowed?.(p,scenes)!==false);
     }
+    // Page senses share one cooldown. Direct gestures, task progress and
+    // real outcomes are deliberately outside this budget.
+    let lastCue = -Infinity;
+    const cues = new Map();
+    function available() {
+        return mode === 'playful' && !paused() && !typing() && !cautious() &&
+            !/^(tool-|thinking$|reading$|cheer$)/.test(window.AmrPose?.current?.pose || '') &&
+            !document.querySelector('#app-options-panel:not([style*="display: none"]):focus-within');
+    }
+    function cue(key, pose, duration, cooldown = 60000, caption = '') {
+        const now = Date.now();
+        if (!available() || now - lastCue < 20000 || now - (cues.get(key) ?? -Infinity) < cooldown ||
+            !offer(pose,{duration,caption})) return false;
+        lastCue = now;
+        cues.set(key,now);
+        return true;
+    }
+
+    // The first two actions are the only invitations to interact. Sitting
+    // and dozing are quiet resting postures, held until genuine input.
+    let step = 0, restPose = '', sceneDelay = 15000 + Math.random()*15000;
+    function posture(pose,duration=0) {
+        if (!stage?.dispatchEvent || !available() || window.AmrStage.busy() ||
+            !window.AmrArt?.has(pose) || playing?.until > Date.now()) return false;
+        // A first pointer glance can track a wake-up but must not cut it short.
+        const detail = {pose,duration,source:duration ? 'waking' : 'rest',played:false};
+        stage.dispatchEvent(new CustomEvent('amr-life',{detail}));
+        return detail.played;
+    }
+    function stand(respond=false) {
+        if (!restPose) return;
+        const prior = restPose;
+        restPose = '';
+        stage.dispatchEvent(new Event('amr-rest-stop'));
+        if (respond) {
+            if (prior === 'doze') posture('wake',850);
+            else posture('straighten',1150);
+        }
+    }
+    function pastime() {
+        const options = surroundings(window.AmrPose?.scenes || []);
+        const explore = !options.length || Math.random() < .24;
+        const pose = window.AmrAwareness ? window.AmrAwareness.next(options,explore,recent) :
+            (explore ? choose(easterEggs) : options.find(p => !recent.includes(p)));
+        // Reserve sleep for the next step and avoid changing clothes on a pause.
+        if (!pose || recent.includes(pose) || ['sleepy','spreadsheet-nap','summer-jacket'].includes(pose))
+            return choose(['straighten','fix-hair','turn-page','peek'],recent);
+        return pose;
+    }
+    function playfulIdle(now) {
+        if (step >= 4 || step < 2 && resting()) return;
+        const h = new Date(now).getHours();
+        const pace = h >= 23 || h < 5 ? .6 : 1;
+        const at = [sceneDelay,45000*pace,120000*pace,240000*pace];
+        const due = Math.max(lastAction + at[step],step < 2 ? lastCue + 20000 : 0);
+        if (due > now) { idleTimer = setTimeout(idle,due-now); return; }
+        if (!available() || !restPose && window.AmrStage.busy()) {
+            stand();
+            step = 0;
+            lastAction = now;
+            if (!resting()) idleTimer = setTimeout(idle,sceneDelay);
+            return;
+        }
+        if (step < 2) {
+            if (step === 0 ? cue('pastime',pastime(),3050,120000) : cue('yawn','sleepy',3050)) unanswered++;
+        } else {
+            stand();
+            const pose = step === 2 ? 'edge-seat' : 'doze';
+            if (posture(pose)) restPose = pose;
+        }
+        step++;
+        playfulIdle(now);
+    }
     function idle() {
         clearTimeout(idleTimer);
-        const balanced = mode === 'balanced';
-        const delay = balanced ? (lastIdle ? 14000 : 3600) : 45000;
         const now = Date.now();
-        if (resting() || document.hidden || reduced.matches || !balanced && mode !== 'playful') return;
+        if (document.hidden || reduced.matches) return;
+        if (mode === 'playful') return playfulIdle(now);
+        if (mode !== 'balanced' || resting()) return;
+        const delay = lastIdle ? 14000 : 3600;
         const remaining = Math.max(lastAction + delay,lastIdle + delay*1.7) - now;
         if (remaining > 0) { idleTimer = setTimeout(idle,remaining); return; }
         const pose = window.AmrPose?.current?.pose || '';
-        if (!paused() && !typing() && !pose.startsWith('tool-') && pose !== 'reading' && !document.querySelector('#app-options-panel:not([style*="display: none"]):focus-within')) {
-            if (balanced) {
-                const next = !lastIdle && now < welcomeUntil ? 'wave' :
-                    idleGestures.find(pose => !recent.slice(0, 2).includes(pose));
-                if (!cautious() && offer(next, {duration: next === 'wave' ? 1450 : 2400}, true)) {
-                    lastIdle = now;
-                    unanswered++;
-                }
-                if (!resting()) idleTimer = setTimeout(idle, 14000);
-                return;
-            }
-            const options = surroundings(window.AmrPose?.scenes || []);
-            const explore = !options.length || Math.random() < .24;
-            const next = window.AmrAwareness ? window.AmrAwareness.next(options,explore,recent) :
-                (explore ? choose(easterEggs) : options.find(p => !recent.includes(p)));
-            if (!next || recent.includes(next)) { idleTimer=setTimeout(idle,delay); return; }
-            const caption=window.AmrAwareness?.review?.(next) || '';
-            if (next && offer(next,{caption,duration:caption?4400:next === 'sleepy' ? 3550 : 3050})) {
+        if (!paused() && !typing() && !pose.startsWith('tool-') && pose !== 'reading' &&
+            !document.querySelector('#app-options-panel:not([style*="display: none"]):focus-within')) {
+            const next = !lastIdle && now < welcomeUntil ? 'wave' :
+                idleGestures.find(pose => !recent.slice(0, 2).includes(pose));
+            if (!cautious() && offer(next, {duration: next === 'wave' ? 1450 : 2400}, true)) {
                 lastIdle = now;
-                // A stationary reader owes the mascot no response.
                 unanswered++;
-                if (resting()) return;
             }
         }
-        idleTimer = setTimeout(idle,delay);
+        if (!resting()) idleTimer = setTimeout(idle,delay);
     }
     function preference() {
+        monitorPower();
+        lastWork = -Infinity;
+        forgetTaps();
         document.documentElement.dataset.amrMode = mode;
         if (selector) selector.value = mode;
         if (info) info.textContent = reduced.matches ? 'Your device’s reduced motion setting keeps Amr still.' : modes[mode];
@@ -135,6 +197,10 @@
     }
     function activate(next) {
         if (!Object.hasOwn(modes,next)) return;
+        stand();
+        clearSenses();
+        pendingThemeUntil = 0;
+        step = 0;
         mode = next;
         unanswered=0;
         clearTimeout(greetingTimer);
@@ -154,7 +220,7 @@
         clearTimeout(greetingTimer);
         clearTimeout(previewTimer);
         resetHints();
-        preference();cancel();idle();
+        preference();cancel();resetSenses();
     });
     function surpriseMe() {
         clearTimeout(previewTimer);
@@ -169,7 +235,21 @@
     surprise?.addEventListener('click',surpriseMe);
     function attend(e) {
         lastAction = Date.now();
-        if (e.type === 'pointermove') return;
+        if (step || restPose) {
+            stand((e.type==='pointermove' || e.type==='pointerdown' || e.type==='keydown') &&
+                !stage?.contains?.(e.target) && !e.target?.closest?.('button,a,input,select,textarea,[contenteditable],dialog'));
+            step = 0;
+            sceneDelay = 15000 + Math.random()*15000;
+            idle();
+        }
+        if (e.type === 'pointermove') {
+            if (press && moved(e)) forgetTaps();
+            return;
+        }
+        clearSenses();
+        if (e.type === 'pointerdown') beginTap(e);
+        else if (e.type !== 'focusin' || e.target?.id !== 'app-content') forgetTaps();
+        if (e.isTrusted && (e.type === 'pointerdown' || e.type === 'keydown' && !e.repeat)) work();
         clearTimeout(greetingTimer);
         if (e.type!=='focusin' && e.type!=='wheel' && e.type!=='scroll') {
             const restart=resting();
@@ -184,6 +264,7 @@
         document.addEventListener(name,attend,{capture:true,passive:true});
     window.addEventListener('amr-pose-change', event => {
         const {pose,activity} = event.detail;
+        if (restPose || step) resetSenses();
         if (activity?.phase === 'invalid') failure(activity.tool);
         else if (failedTool && pose !== 'tool-' + failedTool) resetHints();
         if (['tool-input','tool-result','thinking'].includes(pose)) {
@@ -314,16 +395,190 @@
         const state = window.AmrPose?.current;
         failure(state?.activity?.tool || (state?.pose.startsWith('tool-') && state.pose.slice(5)));
     },true);
-    // Only play the cursor trick when a mouse actually loiters beside him.
-    stage?.addEventListener('pointerenter', e => {
-        if (mode !== 'playful' || e.pointerType !== 'mouse' || Date.now()-lastGesture<24000) return;
-        const start = Date.now();
-        setTimeout(() => {
-            if (mode === 'playful' && !window.AmrPose?.current?.pose?.startsWith('tool-') && stage.matches(':hover') && !stage.matches(':active') && start>=lastAction-250 &&
-                offer('catch-pointer',{priority:2,duration:1950})) lastGesture = Date.now();
-        },630);
+    // Read only the action, never the selection, clipboard, or field value.
+    document.addEventListener('copy', event => {
+        if (!event.isTrusted || !event.target?.closest?.('#app-content') ||
+            event.target.closest('input,textarea,[contenteditable],dialog')) return;
+        cue('copy','highlight',1300,30000);
     });
+    let peekTimer, endTimer, themeTimer, peeking = false;
+    const ended = new Set();
+    function clearSenses() {
+        clearTimeout(peekTimer);
+        clearTimeout(endTimer);
+        clearTimeout(themeTimer);
+        clearTimeout(stretchTimer);
+        clearTimeout(helpTimer);
+        peeking = false;
+    }
+    // Only deliberate input counts towards a stretch. Track elapsed time,
+    // never which keys were pressed or what was entered.
+    let workSince, lastWork = -Infinity, stretchTimer;
+    function work() {
+        if (mode !== 'playful' || reduced.matches || document.hidden) return;
+        if (lastAction - lastWork >= 180000) workSince = lastAction;
+        lastWork = lastAction;
+        if (lastWork-workSince >= 25*60000 && lastWork-(cues.get('stretch') ?? -Infinity) >= 3600000)
+            stretchTimer = setTimeout(()=>{
+                if (cue('stretch','stretch',2600,3600000)) workSince = lastWork;
+            },1000);
+    }
+
+    // Count completed, stationary single-finger taps on inert content only.
+    const helped = new Set();
+    const control = 'a,button,label,input,select,textarea,summary,form,nav,dialog,audio,video,canvas,svg,[contenteditable],[role],[onclick],[\\@click],[x-on\\:click],[tabindex]:not(#app-content),[draggable=true],[data-tool-id]';
+    const zoomed = () => Math.abs((window.visualViewport?.scale ?? 1)-1) > .01;
+    const routeKey = () => window.location?.hash || 'book';
+    let press, taps = [], helpTimer, expiry;
+    const moved = e => e.pointerId !== press.id || Math.hypot(e.clientX-press.x,e.clientY-press.y) > 12;
+    function forgetTaps() {
+        press = null;
+        taps = [];
+        clearTimeout(expiry);
+        clearTimeout(helpTimer);
+    }
+    function beginTap(e) {
+        if (!e.isTrusted || !e.isPrimary || e.pointerType !== 'touch' || press || !available() ||
+            zoomed() || routeKey().startsWith('#tool/') || helped.has(routeKey()) ||
+            !e.target.closest?.('#app-content') || e.target.closest(control) ||
+            window.getComputedStyle?.(e.target)?.cursor === 'pointer') return forgetTaps();
+        press = {id:e.pointerId,x:e.clientX,y:e.clientY,at:lastAction};
+        clearTimeout(expiry);
+        expiry = setTimeout(forgetTaps,1500);
+    }
+    document.addEventListener('pointerup',e=>{
+        if (!press) return;
+        if (!e.isTrusted || moved(e) || Date.now()-press.at > 450 || zoomed()) return forgetTaps();
+        taps = taps.filter(p=>press.at-p.at <= 1500 && Math.hypot(press.x-p.x,press.y-p.y) <= 32);
+        taps.push(press);
+        press = null;
+        if (taps.length < 3) return;
+        forgetTaps();
+        const page = routeKey();
+        helpTimer = setTimeout(()=>{
+            if (page === routeKey() && !zoomed() && document.getSelection?.()?.isCollapsed !== false &&
+                cue('help','hint',2700,300000,'Tap me if you need help.')) helped.add(page);
+        },550);
+    },{capture:true,passive:true});
+    document.addEventListener('pointercancel',forgetTaps,true);
+    window.visualViewport?.addEventListener?.('resize',forgetTaps);
+
+    let offline = window.navigator?.onLine === false;
+    window.addEventListener('offline',()=>{
+        if (!offline) cue('offline','feel-concerned-1',1550);
+        offline = true;
+    });
+    window.addEventListener('online',()=>{
+        if (offline) cue('online','agree',1300);
+        offline = false;
+    });
+
+    // Optional browser signal. Never persist readings or request permission.
+    let battery, low = false, generation = 0;
+    function powerChange() {
+        if (!battery) return;
+        if (battery.charging && low) {
+            low = false;
+            cue('charging','feel-relaxed-2',1450);
+        } else if (!battery.charging && battery.level <= .15 && !low) {
+            low = true;
+            cue('low','feel-reflective-1',1450,1800000);
+        }
+    }
+    async function monitorPower() {
+        const current = ++generation;
+        battery?.removeEventListener('levelchange',powerChange);
+        battery?.removeEventListener('chargingchange',powerChange);
+        battery = null;
+        low = false;
+        if (mode !== 'playful' || reduced.matches || document.hidden || !window.navigator?.getBattery ||
+            window.safeStorage?.get('amr-page-visible') === 'false') return;
+        let source;
+        try { source = await window.navigator.getBattery(); } catch { return; }
+        if (current !== generation || !source?.addEventListener) return;
+        battery = source;
+        battery.addEventListener('levelchange',powerChange);
+        battery.addEventListener('chargingchange',powerChange);
+        powerChange();
+    }
+    const root = document.documentElement;
+    root.addEventListener?.('pointerleave', event => {
+        if (event.pointerType !== 'mouse' || event.relatedTarget || !available()) return;
+        clearTimeout(peekTimer);
+        peekTimer = setTimeout(()=>{peeking = cue('peek','corner-peek',1500,45000);},350);
+    });
+    root.addEventListener?.('pointerenter', event => {
+        if (event.pointerType !== 'mouse') return;
+        clearTimeout(peekTimer);
+        if (peeking && playing?.pose === 'corner-peek' && available())
+            offer('curious-return',{duration:800});
+        peeking = false;
+    });
+
+    const options = document.querySelector('.app-options-toggle');
+    const settingsOpen = () => options?.getAttribute?.('aria-expanded') === 'true';
+    let theme = root.dataset.theme, pendingThemeUntil = 0;
+    function showTheme() {
+        clearTimeout(themeTimer);
+        themeTimer = setTimeout(()=>{
+            cue('lights',theme === 'dark' ? 'time-night' : 'weather-clear',2100);
+        },600);
+    }
+    window.addEventListener('theme-changed', event => {
+        const previous = theme;
+        theme = event.detail;
+        if (!previous || previous === theme || mode !== 'playful' || reduced.matches || document.hidden) return;
+        if (settingsOpen()) pendingThemeUntil = Date.now()+6000;
+        else showTheme();
+    });
+    // The panel covers Amr. Only acknowledge a recent switch as it closes.
+    if (options && window.MutationObserver) new window.MutationObserver(()=>{
+        if (settingsOpen() || !pendingThemeUntil) return;
+        if (Date.now() <= pendingThemeUntil) showTheme();
+        pendingThemeUntil = 0;
+    }).observe(options,{attributes:true,attributeFilter:['aria-expanded']});
+
+    // This app scrolls the book inside #app-content. Wait for the scroll and
+    // its 450 ms safety window to finish, never move him or scroll for the user.
+    let lastTop = 0;
+    document.addEventListener('scroll',event=>{
+        const pane = event.target;
+        if (pane?.id !== 'app-content') return;
+        const down = pane.scrollTop > lastTop;
+        lastTop = pane.scrollTop;
+        clearTimeout(endTimer);
+        const atEnd = () => pane.scrollHeight > pane.clientHeight*1.6 &&
+            pane.scrollTop + pane.clientHeight >= pane.scrollHeight - 8;
+        if (!down || !atEnd() || mode !== 'playful' || reduced.matches) return;
+        const route = routeKey();
+        if (ended.has(route)) return;
+        endTimer = setTimeout(()=>{
+            const position = stage?.closest?.('#amr-page-companion')?.dataset;
+            if (!position || position.edge === 'top' || !atEnd()) return;
+            const side = position.side === 'left' ? 'right' : 'left';
+            if (cue('end','point-'+side+'-up',1200,120000)) ended.add(route);
+        },500);
+    },{capture:true,passive:true});
+    function resetSenses() {
+        clearSenses();
+        forgetTaps();
+        pendingThemeUntil = 0;
+        stand();
+        step = 0;
+        lastTop = 0;
+        lastAction = Date.now();
+        idle();
+    }
+    for (const name of ['hashchange','amr-task-changing','amr-sync-scope-change'])
+        window.addEventListener(name,resetSenses);
     document.addEventListener('visibilitychange',()=>{
+        clearSenses();
+        forgetTaps();
+        monitorPower();
+        lastWork = -Infinity;
+        pendingThemeUntil = 0;
+        stand();
+        step = 0;
         clearTimeout(greetingTimer);
         if (document.hidden) {
             hiddenAt=Date.now();clearTimeout(previewTimer); resetHints(); cancel();
