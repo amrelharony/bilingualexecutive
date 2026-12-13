@@ -430,7 +430,10 @@
         previousPointer = { x: event.clientX, y: event.clientY, time: event.timeStamp, type: event.pointerType };
         if (event.pointerType !== 'touch') hover(event.target.closest?.('.directory-card[data-tool-id]'));
         clearTimeout(touchTimeout);
-        touchTimeout = setTimeout(clearLook, event.pointerType === 'touch' ? 800 : 3300);
+        // When tilt is enabled, touchEnd owns the handoff. A timer here
+        // would let the sensors take over while a finger is still down.
+        if (event.pointerType !== 'touch' || !listening)
+            touchTimeout = setTimeout(clearLook, event.pointerType === 'touch' ? 800 : 3300);
         schedule({ x: event.clientX, y: event.clientY, pressed: event.type === 'pointerdown', speed, control: !!control });
     }
     // The thumb can move while the pointer stays put, especially when an
@@ -683,27 +686,46 @@
         clearTimeout(leanTimer);
         leanRest = null;
     }
+    function settleLean(rest) {
+        if (rest !== leanRest) return;
+        // Reading touches and glances own the head until they finish.
+        if (!listening || touching || look || headOnly || glanceTimer || flying || checkingTilt()) {
+            forgetRest();
+            return;
+        }
+        // Don't move under a pressing finger. Retry on release, even on
+        // phones that stop sending orientation samples at a steady angle.
+        if (interrupted()) {
+            rest.pending = true;
+            return;
+        }
+        rest.pending = false;
+        rest.still = true;
+        lean(0);
+        track(0, 0);
+        tiltSector = null;
+        if (physicalPose || sensorZone) {
+            physicalPose = sensorZone = '';
+            activeFigure()?.dispatchEvent(new Event('amr-sensor-stop'));
+        }
+    }
+    for (const event of ['pointerup','pointercancel','lostpointercapture']) {
+        pageFigure.addEventListener(event, () => {
+            if (leanRest?.pending) settleLean(leanRest);
+        });
+    }
     function heldSteady(x, y) {
         if (checkingTilt() || Math.hypot(x, y) < 3) {
             if (leanRest) forgetRest();
             return false;
         }
-        if (leanRest && Math.hypot(x - leanRest.x, y - leanRest.y) < (leanRest.still ? 5 : 3))
-            return leanRest.still;
+        if (leanRest && Math.hypot(x - leanRest.x, y - leanRest.y) < (leanRest.still ? 5 : 3)) {
+            if (leanRest.pending) settleLean(leanRest);
+            return !!leanRest?.still;
+        }
         forgetRest();
         const rest = leanRest = {x, y, still:false};
-        leanTimer = setTimeout(() => {
-            if (rest !== leanRest) return;
-            rest.still = true;
-            if (!listening || touching || look || glanceTimer || flying || interrupted() || checkingTilt()) return;
-            lean(0);
-            track(0, 0);
-            tiltSector = null;
-            if (physicalPose || sensorZone) {
-                physicalPose = sensorZone = '';
-                activeFigure()?.dispatchEvent(new Event('amr-sensor-stop'));
-            }
-        }, 2600);
+        leanTimer = setTimeout(() => settleLean(rest), 2600);
         return false;
     }
     // Share the existing opt-in and lifecycle. No additional listeners,

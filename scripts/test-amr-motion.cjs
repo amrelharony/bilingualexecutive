@@ -1030,6 +1030,9 @@ test('a reading tap takes over an active lean until release, then calibrated til
         assert.equal(s.figure.style['--amr-tilt-x'],undefined);
         assert.ok(+s.figure.style['--amr-head-x'] < -.4);
         assert.notEqual(s.pose(),'balance-right');
+        s.tick(950); tilt(-20); s.tick(250);
+        assert.equal(s.figure.style['--amr-tilt-x'],undefined,'the reading finger is still down');
+        assert.notEqual(s.pose(),'balance-left');
         s.document.emit('touchend',{touches:[]});
         s.tick(100); tilt(24);
         assert.equal(s.figure.style['--amr-tilt-x'],undefined);
@@ -1504,6 +1507,25 @@ test('scrolling settles active tilt without a belated recovery or loss of calibr
         assert.equal(s.pose(),'idle');
         turn(-22);
         assert.ok(+s.figure.style['--amr-tilt-x']<0);
+    }
+});
+
+test('a hold on Amr across the settling deadline cannot latch a lean', async () => {
+    for (const mode of ['balanced','playful']) {
+        const s = stage(); s.mode(mode);
+        s.button.emit('click',{isTrusted:true}); await flush();
+        const tilt = gamma => s.window.emit('deviceorientation',{gamma,beta:0});
+        tilt(0); tilt(18); s.tick(2300);
+        const held = s.figure.style['--amr-tilt-x'];
+        s.point('pointerdown',360,748); s.tick(650);
+        assert.equal(s.figure.style['--amr-tilt-x'],held,'still during a press');
+        s.point('pointerup',360,748); s.tick(800);
+        assert.equal(s.figure.style['--amr-tilt-x'],undefined,'settle even without a new sample');
+        for (let i=0;i<12;i++) { s.tick(500); tilt(18); }
+        assert.equal(s.figure.style['--amr-tilt-x'],undefined,mode);
+        assert.equal(+s.figure.style['--amr-head-x'],0,mode);
+        tilt(-19); s.tick(300);
+        assert.ok(+s.figure.style['--amr-tilt-x'] < -.4);
     }
 });
 
