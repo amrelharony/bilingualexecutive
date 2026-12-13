@@ -4,7 +4,7 @@
     'use strict';
     const modes = {
         professional:'A discreet review of results. Tap to chat or drag to reposition.',
-        balanced:'Amr stays in place, follows your pointer and reacts briefly to new results. No idle interruptions.',
+        balanced:'Amr follows taps and scrolling, greets you and reacts to your work. He stays in place and rests while you read.',
         playful:'Adds playful gestures, idle scenes and throws. Amr still gives priority to your work.',
         quiet:'A still companion. Tap for chat or drag to reposition.'
     };
@@ -20,6 +20,7 @@
     let playing, lastIdle = 0, lastAction = Date.now(), idleTimer, recent = [], lastGesture = 0;
     let previewTimer, struggleTimer, lastHint, greetingTimer, hiddenAt;
     let unanswered=0;
+    const welcomeUntil = Date.now() + 20000;
     const resting = () => unanswered >= 2;
     const movementHelp=document.getElementById('amr-movement-help');
     const fullHelp=movementHelp?.textContent;
@@ -38,12 +39,12 @@
         playing = null;
         window.dispatchEvent(new Event('amr-life-cancel'));
     }
-    function offer(pose,{priority = 1, caption = '', duration = 2400} = {}) {
+    const idleGestures = ['straighten','clock-in','fix-hair'];
+    function offer(pose,{priority = 1, caption = '', duration = 2400} = {}, idleCue = false) {
         const now = Date.now();
         if (window.AmrScenes?.allowed?.(pose)===false) return false;
-        // Only explicit requests and meaningful completions may interrupt
-        // the resting illustration in the everyday modes.
-        if (mode !== 'playful' && priority < 3) return false;
+        // Only this module's silent reading cues may interrupt a Balanced rest.
+        if (mode !== 'playful' && priority < 3 && !(idleCue && mode === 'balanced')) return false;
         if (/^(?:graduate(?:-ten)?|progress-chart|five-tools|chapter-done|quiz-passed|trophy-selfie|selfie|cheer|celebrate|feel-(?:proud|playful|impressed)-\d+)$/.test(pose) && cautious()) return false;
         if (paused() || window.AmrStage.busy() || !window.AmrArt?.has(pose) ||
             typing() && priority < 5 ||
@@ -89,13 +90,24 @@
     }
     function idle() {
         clearTimeout(idleTimer);
-        const delay = 45000;
+        const balanced = mode === 'balanced';
+        const delay = balanced ? (lastIdle ? 14000 : 3600) : 45000;
         const now = Date.now();
-        if (resting() || document.hidden || reduced.matches || mode !== 'playful') return;
+        if (resting() || document.hidden || reduced.matches || !balanced && mode !== 'playful') return;
         const remaining = Math.max(lastAction + delay,lastIdle + delay*1.7) - now;
         if (remaining > 0) { idleTimer = setTimeout(idle,remaining); return; }
         const pose = window.AmrPose?.current?.pose || '';
         if (!paused() && !typing() && !pose.startsWith('tool-') && pose !== 'reading' && !document.querySelector('#app-options-panel:not([style*="display: none"]):focus-within')) {
+            if (balanced) {
+                const next = !lastIdle && now < welcomeUntil ? 'wave' :
+                    idleGestures.find(pose => !recent.slice(0, 2).includes(pose));
+                if (!cautious() && offer(next, {duration: next === 'wave' ? 1450 : 2400}, true)) {
+                    lastIdle = now;
+                    unanswered++;
+                }
+                if (!resting()) idleTimer = setTimeout(idle, 14000);
+                return;
+            }
             const options = surroundings(window.AmrPose?.scenes || []);
             const explore = !options.length || Math.random() < .24;
             const next = window.AmrAwareness ? window.AmrAwareness.next(options,explore,recent) :

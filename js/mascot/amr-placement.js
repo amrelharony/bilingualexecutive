@@ -7,7 +7,6 @@
         ['bottom-left', 'Bottom left'], ['bottom-right', 'Bottom right'],
         ['auto', 'Automatic']
     ];
-    const looks = [['agile', 'Agile Amr'], ['executive', 'Executive Amr']];
     const shortcut = 'Control+J Meta+J';
     const launcher = '.amr-page-figure,[data-amr-settings-ask],.chapter-chat';
     document.querySelectorAll(launcher).forEach(el => el.setAttribute('aria-keyshortcuts', shortcut));
@@ -28,7 +27,6 @@
         pop.setAttribute('aria-label', 'Amr options');
         pop.innerHTML =
             '<fieldset><legend>Move Amr</legend><div class="amr-placement-grid">' + choices('corner', corners) + '</div></fieldset>' +
-            '<fieldset><legend>Appearance</legend><div class="amr-placement-grid">' + choices('look', looks) + '</div></fieldset>' +
             '<div class="amr-placement-motion"></div>' +
             '<p role="status" aria-atomic="true"></p>' +
             '<footer><span>Toggle chat <kbd></kbd></span><button type="button">Done</button></footer>';
@@ -42,11 +40,9 @@
 
         function refresh() {
             const corner = window.AmrStage?.corner?.();
-            const appearance = window.AmrAgile?.appearance;
             for (const control of controls) {
-                const position = control.name === 'amr-corner';
-                control.checked = control.value === (position ? corner : appearance);
-                control.disabled = position ? !window.AmrStage?.place : !window.AmrAgile?.setAppearance;
+                control.checked = control.value === corner;
+                control.disabled = !window.AmrStage?.place;
             }
             if (corner === 'custom') status.textContent = 'Amr is pinned where you dragged him.';
         }
@@ -103,11 +99,6 @@
                     off ? choice[1] + ' selected. Turn on Amr in Settings to see him.' :
                     control.value === 'auto' ? 'Automatic positioning is on.' :
                     'Amr will appear at the ' + choice[1].toLowerCase() + ' when you close chat.';
-            } else if (control.name === 'amr-look') {
-                window.AmrAgile.setAppearance(control.value);
-                refresh();
-                status.textContent = control.checked ?
-                    looks.find(([id]) => id === control.value)[1] + ' selected.' : 'Could not switch appearance.';
             }
         });
         panel.addEventListener('close', () => close(false));

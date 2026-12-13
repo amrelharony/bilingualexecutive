@@ -1,33 +1,23 @@
 # Amr in the book toolkit
 
-The visual reference is [Agile Toolkit](https://agile.amrelharony.com/). The browser comparison used a fresh session at phone and desktop widths. The [source snapshot](https://github.com/amrelharony/agile-toolkit/tree/498ebcda7ed7f2e683126b07c8dc50c0a98502ea/src/components/agent/mascot) supplied the drawings and frame timings.
+The [Agile Toolkit](https://agile.amrelharony.com/) informed the interactions, chat layout and task search. The page, chat, speech, scene picker and tool demonstrations use the book's own illustrations and animation system. The only files retained in `assets/agile-amr` are the Shantell Sans font and its [Open Font License](../assets/agile-amr/OFL.txt).
 
-## What travels with Amr
+## Controls
 
-| Interaction | Agile Toolkit | Book app |
-| --- | --- | --- |
-| At rest | Six base frames in four seconds, including a short blink | Same timing. Quiet, Professional and reduced motion use a stationary resting frame. |
-| Looking | Sixteen directions around the face, with a 48-pixel dead zone | The same directions and dead zone, with a small margin between sectors. Enabled tilt can direct the gaze. |
-| Tap | Opens the tool finder, with a short contact reaction | Opens chat immediately. Home includes eight common tasks, search and a composer. Playful transfers the touch reaction to the chat character. |
-| Hold | Offer and complete a high-five | A hand or jacket hold offers a high-five. Head and shoes have their own responses. |
-| Drag | Lift, swing, fall or fly, land and dock | Playful uses the illustrated movement sequence. Balanced keeps the exact drop point. The More menu provides four corners and Automatic. |
-| Idle | Time, weather, celebrations, small gestures and spontaneous movement | Existing book clock, weather, calendar, fasting, typing and quiet safeguards take precedence. Some scenes have book-specific illustrations and captions. |
-| Tools | Reactions tied to Agile workspaces | The book’s registered Executive outfits, props, comparison history and tool-specific results stay in place for active tools. |
-| Scenes | Searchable gallery with seven groups | All 133 gallery entries plus relevant Today choices. Play once on the page, or in chat when the companion is off or overlapping a control. |
-| Conversation | Paper panel, ink border, shortcut, scenes and enlargement | Matching visual treatment with an accessible dialog, book search, voice, privacy, modes and result cards. The phone avatar uses header space to keep the composer unobstructed. |
+- Tap Amr to open chat. Ctrl or Command with J toggles chat outside editors. More options offers the four corners and automatic placement. Drag or use the arrow keys for precise placement.
+- Hold Amr in an open tool to watch a short demonstration with that tool's own props. A demonstration plays neutral frames only. It never records work, creates a result or changes sync state.
+- Elsewhere, hold his hand for a high-five, his head for a pat or his shoes for a surprised reaction. Playful adds movement when thrown and more spontaneous reactions.
+- Choose Scenes to browse the book artwork. The current time, weather and calendar can supply additional choices. Check the seasonal setting and fasting rules when displaying and playing scenes.
+- In Balanced, Amr follows touches, mouse movement and scroll direction. After a short greeting and another quiet gesture he rests until a new interaction. Idle scenes yield to tool work, text entry and cautious results. Quiet and reduced motion keep the artwork still.
 
-Try [the Amr entry link](https://bilingualexecutive.amrelharony.com/?amr=1). Select **More options** to switch to **Executive Amr** or reposition the character. Ctrl or Command with J toggles the panel outside active editors. The book’s original preferences still govern automatic activity, sound and motion permissions.
+## Visibility and motion
 
-## Artwork and playback
+A scroll never scales or fades the illustration. The head follows the reading direction briefly with a cooldown. The gaze and head joints also track 16 pointer directions and optional tilt. Amr keeps his current props. Touch phones use a 48 by 64 CSS pixel frame in both orientations.
 
-The 1× WebP files under `assets/agile-amr/` are byte-for-byte copies of the selected [public sprite sheets](https://github.com/amrelharony/agile-toolkit/tree/498ebcda7ed7f2e683126b07c8dc50c0a98502ea/public/mascot). Each name includes the first eight characters of its SHA-256 digest. The source also supplied the Shantell Sans semibold font. Its [Open Font License](../assets/agile-amr/OFL.txt) accompanies the font.
-
-The runtime manifest combines the source pack lookup, scene clips, companion names, expansion titles and thumbnail indices. Base cells measure 192 by 208 and have 16 pixels of reserved headroom on the 192 by 224 drawing surface. The page button keeps the book's original dimensions. Painting one cell at a time keeps adjacent frames outside the canvas. Scene sheets load on demand and are released after playback. There is no runtime dependency on the reference site.
-
-The book's animation clock still handles visibility, interruption and reduced motion. The existing phoneme clock selects four mouth frames across six speaking poses. The app keeps its own chat and sync endpoints. No visitor data is shared with Agile Toolkit.
+In the automatic corner, phone navigation leaves room for Amr. Portrait tools at least 500 CSS pixels tall use the same space for a single chat control. In tighter layouts or a manually chosen position, the hit area excludes underlying controls. Moving the character never changes the input or result.
 
 ## Verification
 
-Run `node --test scripts/test-amr-agile.cjs` for sheet hashes, cell bounds, gallery coverage, timing, gaze and interaction safeguards. Run `npm run build`, `node .github/scripts/validate.mjs` and `node --test scripts/test-*.cjs` for the full regression suite.
+Run `npm run build`, `node .github/scripts/validate.mjs` and `node --test scripts/test-*.cjs`. The motion and presence suites cover gaze, gesture ownership, quiet modes, artwork, timing, gallery restrictions and demonstrations.
 
-Manual checks should include opening a fresh link, tapping Amr once, searching for a task, opening a saved result, changing corners with a draft present, selecting Dinosaur Priorities and switching appearances. Check both a clear corner and a form occupying that corner. Use Playful to check the lifted pose and the landing sequence. In Quiet or with reduced motion, a scene should use its representative still.
+On [the live book](https://bilingualexecutive.amrelharony.com/?amr=1), scroll in both directions, open chat with a tap and play a scene. In Swamp Detector, hold Amr and release, move the accuracy slider to its end, then tap Amr. Check that the slider remains reachable, a long press leaves the form alone, and a short tap opens chat. Repeat in landscape and with reduced motion.

@@ -142,7 +142,7 @@
         const prop=rig.fixed || rig.seated ? identity : free ? chest : bone(chest,grip,angle,dx,dy-.85*emphasis);
         const nod=phase==='improved'?-.8*pulse:phase==='invalid'?pulse:.38*Math.sin(t*2.25);
         const head=rig.dialogue ? identity : rig.faceGrip ? prop :
-            bone(chest,neck,.036*x+.011*y-.009*sway+.011*nod,.7*x,.95*y+nod);
+            bone(chest,neck,.089*x+.022*y-.009*sway+.011*nod,1.5*x,2.6*y+nod);
         const parts=[pelvis,spine,chest,head,prop];
         for (let k=0;k<2;k++) {
             const side=k?-1:1;

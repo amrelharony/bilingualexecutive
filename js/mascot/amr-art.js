@@ -134,8 +134,8 @@
 
     const toolTracks = new Map();
     const choreography = new WeakMap();
-    function propTrack(id, kind, tone, activity) {
-        if (!frames.has('tool-' + id) || (kind !== 'tool-input' && kind !== 'tool-result')) return;
+    function toolCells(id) {
+        if (!frames.has('tool-' + id) || id === 'input' || id === 'result') return;
         if (!toolTracks.has(id)) {
             const atlas = 'prop-' + id;
             const names = ['rest','reach','use','present','approve','inspect'].map(state => atlas + '-' + state);
@@ -145,7 +145,26 @@
             const fallback = {cells:[frames.get(names[2])], timing:[350], still:0, loop:-1};
             toolTracks.set(id, { names, fallback });
         }
-        const tracks = toolTracks.get(id);
+        return toolTracks.get(id);
+    }
+    // A deliberate hold demonstrates the tool. Only real input and receipts
+    // use the choreography director, so this cannot publish or save a result.
+    function demonstration(id) {
+        const pose = 'demonstrate-' + id;
+        if (!clips.has(pose)) {
+            const tracks = toolCells(id);
+            if (!tracks) return;
+            clips.set(pose, {
+                cells: [0,1,2,1,0].map(i => frames.get(tracks.names[i])),
+                timing: [160,260,610,260,250], still:2, loop:-1
+            });
+        }
+        return pose;
+    }
+    function propTrack(id, kind, tone, activity) {
+        if (kind !== 'tool-input' && kind !== 'tool-result') return;
+        const tracks = toolCells(id);
+        if (!tracks) return;
         const plan = activity && window.AmrToolChoreography?.plan(activity,kind);
         if (plan) {
             if (!choreography.has(plan)) choreography.set(plan, {
@@ -226,11 +245,6 @@
         const state = selections.get(sprite);
         const extra = state?.clip?.inserts?.[state.index];
         if (extra && state.available?.has(extra.url) && !stillMode()) cell = extra;
-        if (cell.agile) {
-            window.AmrAgile.draw(sprite, cell, state.sources.get(cell.url), pose);
-            return;
-        }
-        window.AmrAgile?.clear(sprite);
         if (sprite.dataset.atlas !== cell.atlas) {
             sprite.style.backgroundImage = 'url("' + cell.url + '")';
             sprite.style.backgroundSize = cell.size;
@@ -257,7 +271,6 @@
         state.timer = 0;
     }
     function cancel(sprite, replacing=false) {
-        if (!replacing) window.AmrAgile?.clear(sprite);
         window.AmrSkeleton?.clear(sprite,replacing);
         const state = selections.get(sprite);
         if (!state) {
@@ -270,14 +283,6 @@
         if (state.remember && state.ready) lastScene.set(sprite, { pose:state.pose, index:state.index });
         pause(state);
         if (playing.delete(state)) observer.unobserve(sprite);
-        // Drop decoded one-off scene sheets after playback. Files remain in
-        // the HTTP cache, and other visible actors keep their own references.
-        if (state.clip?.agile && state.ready && state.pose.startsWith('agile-scene:')) {
-            const urls=new Set(state.clip.cells.map(cell=>cell.url));
-            for (const active of playing)
-                for (const cell of active.clip.cells) urls.delete(cell.url);
-            for (const url of urls) images.delete(url);
-        }
         selections.delete(sprite);
         window.AmrEffects?.clear(sprite);
         window.AmrCharacter?.clear(sprite);
@@ -331,7 +336,7 @@
 
     function paint(sprite, pose, onReady, activity, ambient = false) {
         const prop = activity && propTrack(activity.tool, pose, activity.tone, activity);
-        const track = prop || window.AmrAgile?.resolve(sprite,pose,ambient) || clips.get(pose);
+        const track = prop || clips.get(pose);
         const occurrence = prop && pose === 'tool-result' ? activity : undefined;
         const first = track ? track.cells[stillMode() ? track.still : 0] : frames.get(pose);
         const prior = selections.get(sprite);
@@ -351,13 +356,8 @@
         }
         // Expression changes can use two aligned sheets. Never expose a
         // missing frame between them on a cold or offline phone.
-        const urls = !track || (stillMode() && !track.agile) ? [first.url] : [...new Set(track.cells.map(cell=>cell.url))];
+        const urls = !track || stillMode() ? [first.url] : [...new Set(track.cells.map(cell=>cell.url))];
         const assets = urls.length === 1 ? load(first.url) : Promise.all(urls.map(load)).then(loaded=>loaded.every(Boolean));
-        if (track?.agile) {
-            // Keep the complete clip for reduced-motion changes and for two
-            // surfaces briefly requesting the same sheet while chat closes.
-            state.sources=new Map(urls.map(url=>[url,images.get(url)?.source]));
-        }
         assets.then(async ready => {
             if (selections.get(sprite) !== state) return;
             // Bound the wait on a cold network. Never swap illustrations in
@@ -419,12 +419,20 @@
     // A new selection may still be waiting for its first image to load.
     function joints(sprite) {
         const state=selections.get(sprite);
-        if (sprite.dataset.agile) return;
         const cell=frames.get(sprite.dataset.frame) || state?.clip?.cells[state.index];
         const rig=window.AmrSkeleton?.bind(cell);
         if (!rig) return;
         return rig.p.map(([x,y],i)=>i===rig.occluded?null:[state?.clip?.mirror?1-x/192:x/192,y/256]);
     }
-    window.AmrArt = { paint, joints, has: pose => clips.has(pose) || frames.has(pose), cancel, warm, warmTool,
+    function preview(pose) {
+        const clip = clips.get(pose);
+        const cell = clip?.cells[clip.still] || frames.get(pose);
+        if (!cell) return;
+        const thumbnail = cell.atlas === 'studio-rig' ? '' :
+            'url("' + cell.url + '") ' + cell.position + ' / ' + cell.size + ' no-repeat';
+        const length = clip?.timing.reduce((sum, ms) => sum + ms, 0) || 2200;
+        return {thumbnail, duration: Math.max(1600, Math.min(6500, length + 550))};
+    }
+    window.AmrArt = { paint, preview, demonstration, joints, has: pose => clips.has(pose) || frames.has(pose), cancel, warm, warmTool,
         replay: sprite => restart(selections.get(sprite)) };
 })();

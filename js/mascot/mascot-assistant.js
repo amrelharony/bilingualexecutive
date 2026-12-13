@@ -322,13 +322,10 @@
     }, state.activity);
   }
   function restPortrait() { paintPortrait({pose:'at-rest'}); }
-  window.addEventListener('amr-appearance', () => {
-    if (panel.open && !narration && !streaming && !recognition) restPortrait();
-  });
   function gesture(pose) {
     if (!panel.open || narration || recognition || streaming) return;
     paintPortrait({pose});
-    gestureTimer = setTimeout(restPortrait, window.AmrAgile?.greetingDuration(pose) || 1200);
+    gestureTimer = setTimeout(restPortrait, 1200);
   }
   portrait.addEventListener('click', () => narration ? stopVoice() : gesture('wave'));
 
@@ -431,7 +428,8 @@
     }
     const greeting=pageFigure?.dataset.amrGreeting;
     if (pageFigure) delete pageFigure.dataset.amrGreeting;
-    if (animatedChat() && !requestedMode && invoker===pageFigure && greeting) gesture(greeting);
+    const respond = animatedChat() || (!reducePortrait.matches && window.AmrLife?.mode === 'balanced');
+    if (respond && !requestedMode && invoker===pageFigure && greeting) gesture(greeting);
     else restPortrait();
     updateViewport();
     updateSend();
@@ -1107,9 +1105,9 @@
     sceneList.replaceChildren();
     sceneList.scrollTop = 0;
     const terms = sceneQuery.value.trim().toLocaleLowerCase().split(/\s+/);
-    const library = window.AmrAgile?.scenes || [];
+    const library = window.AmrGallery?.list() || [];
     const current = (window.AmrPose?.scenes || []).filter(s => window.AmrScenes?.allowed?.(s.pose) !== false)
-      .map(s => ({kind:s.kind, pose:s.pose, label:s.action, group:'Today'}));
+      .map(s => ({kind:s.kind, pose:s.pose, label:s.action, group:'Today', thumbnail:window.AmrArt?.preview?.(s.pose)?.thumbnail}));
     const groups = new Map();
     for (const scene of [...current, ...library]) {
       const words = [scene.label,scene.group,scene.id].join(' ').toLocaleLowerCase();
@@ -1134,14 +1132,19 @@
         } else image.innerHTML = '<i class="fa-regular fa-sun"></i>';
         button.children[1].textContent = scene.label;
         button.addEventListener('click', () => {
+          if (scene.kind ? !window.AmrScenes?.allowed(scene.pose) : !window.AmrGallery?.duration(scene.id)) {
+            renderScenes();
+            return;
+          }
+          clearTimeout(gestureTimer);
           // Keep the on-page figure out of the way of controls. His chat
           // avatar can play a scene without undoing the reader's preferences.
           if (previewInChat()) {
-            const pose = scene.kind ? window.AmrAgile?.contextScene(scene) || window.AmrScenes?.replay(scene) : 'agile-scene:' + scene.id;
+            const pose = scene.kind ? window.AmrScenes?.replay(scene) : scene.id;
             if (!pose) return;
             paintPortrait({pose});
             window.AmrArt?.replay(sprite);
-            gestureTimer = setTimeout(restPortrait, scene.kind ? 6500 : window.AmrAgile.duration(scene.id) + 800);
+            gestureTimer = setTimeout(restPortrait, scene.kind ? 6500 : window.AmrGallery.duration(scene.id) + 800);
             gallery.querySelector('.amr-scene-count').textContent = 'In chat · ' + scene.label;
             return;
           }
@@ -1150,7 +1153,7 @@
           requestAnimationFrame(() => {
             if (panel.open) return;
             if (scene.kind) window.dispatchEvent(new CustomEvent('amr-scene-preview', {detail:{kind:scene.kind}}));
-            else window.dispatchEvent(new CustomEvent('amr-agile-play', {detail:{id:scene.id}}));
+            else window.dispatchEvent(new CustomEvent('amr-gallery-play', {detail:{id:scene.id}}));
           });
         });
         sceneList.append(button);

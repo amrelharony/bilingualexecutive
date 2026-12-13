@@ -574,9 +574,9 @@
             if (sprite.isConnected) window.AmrArt.paint(sprite,'at-rest');
             return;
         }
-        if (!layers.has(sprite) && !sprite.dataset.agile) return; // Async atlas load calls pulse when ready.
+        if (!layers.has(sprite)) return; // Async atlas load calls pulse when ready.
         const sample=state.clock.sample(window.performance.now());
-        if (!window.AmrAgile?.speech(sprite,sample)) syncFace(sprite,state,sample);
+        syncFace(sprite,state,sample);
         if (sample.delay) state.timer=setTimeout(()=>pulse(sprite,state),sample.delay);
     }
     const voicePace=new Map();
@@ -590,7 +590,7 @@
         const key=language(text||'')+'/'+voice;
         const state={key,clock:speechClock(score(text),window.performance.now(),rate,voicePace.get(key))};
         talk.set(sprite,state);
-        if (sprite.dataset.pose==='speaking' && (layers.has(sprite) || sprite.dataset.agile)) pulse(sprite,state);
+        if (sprite.dataset.pose==='speaking' && layers.has(sprite)) pulse(sprite,state);
         else window.AmrArt.paint(sprite,'speaking',()=>pulse(sprite,state));
     }
     function speechEvent(sprite,kind,event) {

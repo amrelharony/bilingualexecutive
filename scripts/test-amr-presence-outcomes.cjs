@@ -16,7 +16,7 @@ function stage(mode='balanced'){
         Math:Object.assign(Object.create(Math),{random:()=>.92}),Date:class extends Date{constructor(...a){super(...(a.length?a:[now]))}static now(){return now}},
         matchMedia:()=>({matches:false,addEventListener(){}}),IntersectionObserver:class{},
         setTimeout(fn,ms){timers.set(++id,{fn,time:now+ms});return id},clearTimeout:key=>timers.delete(key)};
-    for(const file of ['scenes','actions','character','tool-choreography','proportions','studio','art','life','awareness']){
+    for(const file of ['scenes','actions','character','tool-choreography','proportions','studio','art','gallery','life','awareness']){
         const js=read('js/mascot/amr-'+file+'.js').replace('window.AmrArt = {','window.track=propTrack;window.clips=clips;window.AmrArt = {');
         vm.runInNewContext(js,context,{filename:file+'.js'});
     }
@@ -32,11 +32,56 @@ function stage(mode='balanced'){
     };
     return {w:window,seen,step,help,send,cover:value=>{busy=value},hide:value=>{document.hidden=value;send({type:'visibilitychange'})}};
 }
+test('Balanced greets once, settles into a quiet action and yields to active tool work',()=>{
+    const f=stage();
+    f.step(3300);assert.deepEqual(f.seen,[]);
+    f.step(550);assert.deepEqual(f.seen,['wave']);
+    f.step(23500);assert.deepEqual(f.seen,['wave']);
+    f.step(900);assert.deepEqual(f.seen,['wave','straighten']);
+    for (const state of [{pose:'tool-dataswamp'}, {pose:'tool-result'}, {pose:'reading'},
+        {pose:'forge',activity:{tone:'caution'}}]){
+        const g=stage();g.w.AmrPose.current=state;
+        g.step(120000);assert.deepEqual(g.seen,[]);
+    }
+});
+test('book gallery uses complete native clips and checks seasonal eligibility again at playback',()=>{
+    const {w}=stage();
+    const gallery=w.AmrGallery;
+    const all=gallery.list();
+    assert.equal(all.length,157);
+    for(const key of ['id','label','thumbnail'])assert.equal(new Set(all.map(item=>item[key])).size,all.length);
+    for(const {id,thumbnail} of all){
+        assert(w.AmrArt.has(id),id);
+        assert(gallery.duration(id)>=1600 && gallery.duration(id)<=6500,id);
+        const url=new URL(thumbnail.match(/^url\("([^"]+)"\)/)[1]);
+        assert.match(url.pathname,/^\/assets\/(companion\/|amr-)/);
+        assert(require('node:fs').existsSync(join(__dirname,'..',url.pathname)),url.pathname);
+    }
+    assert.equal(gallery.duration('unknown'),0);
+    assert(gallery.duration('holiday-ramadan'));
+    w.safeStorage.get=k=>k==='amr-seasonal'?'false':null;
+    assert.equal(gallery.duration('holiday-ramadan'),0);
+    assert(!gallery.list().some(s=>s.id.startsWith('holiday-')));
+});
+test('each tool hold uses its own neutral props without generating a verdict',()=>{
+    const {w}=stage();
+    for(const id of w.AmrToolChoreography.tools){
+        const name=w.AmrArt.demonstration(id);
+        assert.equal(name,'demonstrate-'+id);
+        const clip=w.clips.get(name);
+        assert.deepEqual(Array.from(clip.cells,c=>c.frame),
+            ['rest','reach','use','reach','rest'].map(beat=>'prop-'+id+'-'+beat));
+        assert.equal(clip.loop,-1);
+        assert.equal(clip.phase,undefined);
+        assert(clip.timing.reduce((a,b)=>a+b,0)<=1700);
+    }
+    for (const invalid of ['input','result','missing']) assert.equal(w.AmrArt.demonstration(invalid),undefined);
+});
 test('unanswered idle gestures stop, stay paused under a cover and resume only on meaningful interaction',()=>{
     for(const mode of ['balanced','playful','quiet','professional']){
         const f=stage(mode);f.cover(true);f.step(120000);assert.equal(f.seen.length,0);
         f.cover(false);f.step(1800000);
-        const n=mode==='playful'?2:0;
+        const n=['balanced','playful'].includes(mode)?2:0;
         assert.equal(f.seen.length,n);assert.equal(new Set(f.seen).size,n);
         f.send({type:'pointermove'});f.step(450000);assert.equal(f.seen.length,n);
         f.send({type:'wheel'});f.step(450000);assert.equal(f.seen.length,n);

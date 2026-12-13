@@ -178,11 +178,6 @@
         return true;
     }
     window.AmrStage = Object.freeze({ eligible, busy, indicate, place:placeCorner, corner });
-    const agile = () => window.AmrAgile?.appearance==='agile' && !ambient.startsWith('tool-');
-    window.addEventListener('amr-appearance', () => {
-        clearMotion();
-        paint();
-    });
     // A delayed pointer or slider cue must not replace an active tool prop.
     function indicate(pose,duration) {
         if (!eligible() || !animated() || drag || glide || !window.AmrArt?.has(pose) ||
@@ -203,7 +198,7 @@
         // when a pointer crosses an ambient or section illustration.
         const glance = gaze && (playful() || ambient === 'idle') && !ambient.startsWith('tool-') && !important();
         const tracking = window.AmrStudio && animated() && (glance || ambient==='idle');
-        const pose = local || (agile() && gaze && animated() && !important() ? gaze : tracking ? 'living' : (glance && gaze) || ambient);
+        const pose = local || (tracking ? 'living' : (glance && gaze) || ambient);
         sprite.toggleAttribute('data-resting', !local && !glance && !important() && ambient !== 'wave');
         window.AmrArt?.paint(sprite, pose, onReady, local || glance ? undefined : toolActivity, !local && !glance);
     }
@@ -220,7 +215,7 @@
             if (completed && after?.()) return;
             paint();
         }
-        if (milliseconds && (pose.startsWith('agile-scene:') || /(?:^|-)startle$|^curious-return$/.test(pose))) {
+        if (milliseconds && ((source === 'invitation' || pose.startsWith('demonstrate-')) && sprite.dataset.pose !== pose || /(?:^|-)startle$|^curious-return$/.test(pose))) {
             // Network latency does not count toward the painted reaction.
             // Drop an obsolete request instead of playing it over a later action.
             poseTimer=setTimeout(()=>finish(false),2600);
@@ -290,6 +285,38 @@
         }
         return false;
     }
+    // Keep the illustration opaque. Only the part of the hit target that
+    // intersects a control belongs to that control, even with nested labels.
+    function shareTarget(box) {
+        let free = [box];
+        if (!reserved && activePanel) {
+            for (const element of activePanel.querySelectorAll(interactive)) {
+                const cut = element.getBoundingClientRect();
+                if (!cut.width || !cut.height || !overlap(box, cut)) continue;
+                free = free.flatMap(rect => {
+                    if (!overlap(rect, cut)) return [rect];
+                    const {left, right, top, bottom} = rect;
+                    const a = Math.max(top, cut.top), b = Math.min(bottom, cut.bottom);
+                    const parts = [];
+                    if (a > top) parts.push({left, right, top, bottom:a});
+                    if (b < bottom) parts.push({left, right, top:b, bottom});
+                    if (cut.left > left) parts.push({left, right:cut.left, top:a, bottom:b});
+                    if (cut.right < right) parts.push({left:cut.right, right, top:a, bottom:b});
+                    return parts;
+                });
+                if (!free.length) break;
+            }
+        }
+        delete companion.dataset.yielding;
+        delete companion.dataset.shared;
+        if (!free.length) companion.dataset.yielding = 'true';
+        else if (free[0] !== box) {
+            const path = free.map(r => 'M' + (r.left-box.left) + ' ' + (r.top-box.top) +
+                'H' + (r.right-box.left) + 'V' + (r.bottom-box.top) + 'H' + (r.left-box.left) + 'Z').join('');
+            companion.style.setProperty('--amr-hit-area', 'path("' + path + '")');
+            companion.dataset.shared = 'true';
+        }
+    }
     function position() {
         if (companion.hidden || drag || glide) return;
         const b = frameBounds(inCorner());
@@ -301,12 +328,8 @@
         if (status.dataset.notice==='pin') statusLayout();
         if (scrollTimer) return;
         const box = figure.getBoundingClientRect();
-        reserved = b.besideNav && innerWidth < 700;
-        if (!reserved && coversContent(box)) {
-            companion.dataset.yielding = 'true';
-            stopIncidental();
-        }
-        else delete companion.dataset.yielding;
+        reserved = b.besideNav && innerWidth < 700 || !!figure.querySelector('.amr-tool-prompt')?.offsetWidth;
+        shareTarget(box);
         delete companion.dataset.scrolling;
         if (!note.hidden && hidesContent()) note.hidden = true;
     }
@@ -394,7 +417,6 @@
     function land(brisk) {
         companion.dataset.touchdown = brisk ? 'brisk' : 'soft';
         if (!animated()) { gesturePose(''); return; }
-        if (agile()) { gesturePose('land',1100); return; }
         gesturePose(move('land',brisk?1:.27));
         poseTimer = setTimeout(() => {
             if (animated() && !important()) gesturePose('straighten', 940);
@@ -468,11 +490,6 @@
                 if (bytes && !bytes.some((value,i)=>i%4===3 && value>120)) return '';
             } catch { /* Canvas privacy settings can restrict pixel reads. */ }
         } else if (px<.22 || px>.78 || py<.025 || py>.98) return '';
-        if (sprite.dataset.agile) {
-            // The Toolkit sheet has transparent hat and shoe margins.
-            if (py<.48) return px<.5?'pat-left':'pat-right';
-            return py>.87?'poked':'high-five';
-        }
         const distance=([x,y],width,height)=>((px-x)/width)**2+((py-y)/height)**2;
         const near=(point,w,h)=>distance(point,w,h)<=1;
         const head=distance(points?.[0] || [.5,.174],.196,.16);
@@ -493,20 +510,30 @@
         stopGlide(true);
         ignoreClick = false;
         delete figure.dataset.amrGreeting;
+        if (e.target.closest?.('.amr-tool-prompt')) return;
         const box = companion.getBoundingClientRect();
         // Movement uses the whole button. Holds are relative to the artwork,
         // which may have a mirrored transform.
         const art=(sprite.querySelector('canvas:not(.amr-look)') || sprite).getBoundingClientRect();
         const px=(e.clientX-art.left)/art.width,py=(e.clientY-art.top)/art.height;
-        const hold=animated() && !important() && !ambient.startsWith('tool-') && px>=0 && px<=1 && py>=0 && py<=1 ? holdRegion(px,py) : '';
+        const tool = ambient.startsWith('tool-') && !important() ? ambient : '';
+        const hold = animated() && !important() && px>=0 && px<=1 && py>=0 && py<=1 ?
+            tool || holdRegion(px,py) : '';
         drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: box.left, top: box.top, bounds: frameBounds(inCorner()), hold,
             lastX: e.clientX, lastY: e.clientY, lastAt: e.timeStamp, vx: 0, vy: 0, moved: false, held: false };
         if (hold) {
-            window.AmrArt?.warm?.(hold);
+            if (!tool) window.AmrArt?.warm?.(hold);
             holdTimer = setTimeout(() => {
-                if (drag && !drag.moved && animated() && !important() && !ambient.startsWith('tool-')) {
+                if (!drag || drag.moved || !animated() || important()) return;
+                if (tool && tool === ambient) {
+                    const demo = window.AmrArt?.demonstration?.(tool.slice(5));
+                    if (!demo) return;
                     drag.held = true;
-                    if (playful() || agile()) gesturePose(hold==='high-five'?'high-five-ready':hold);
+                    gesturePose(demo, 1700);
+                    window.AmrArt.replay(sprite);
+                } else if (!tool && !ambient.startsWith('tool-')) {
+                    drag.held = true;
+                    gesturePose(hold==='high-five'?'high-five-ready':hold);
                 }
             }, 500);
         }
@@ -555,13 +582,12 @@
         } else if (held) {
             ignoreClick = true;
             if (animated() && !important() && !ambient.startsWith('tool-')) {
-                gesturePose(hold,agile()?(hold==='high-five'?1040:1100):playful()?900:720);
+                gesturePose(hold,playful()?1040:900);
                 window.AmrAwareness?.played(hold);
             }
-        } else if (playful() && agile()) {
+        } else if (animated() && !important()) {
             // Carry the contact point into the chat portrait without delaying the tap.
-            figure.dataset.amrGreeting = window.AmrAgile.followUp(sprite.dataset.frame,sprite.dataset.pose) ||
-                (hold?.startsWith('pat-') ? hold : 'poked');
+            figure.dataset.amrGreeting = hold?.startsWith('tool-') ? 'greet' : hold || 'greet';
         }
         if (!moved && !held && e.pointerType === 'touch') {
             // Some mobile browsers suppress the first compatibility click after a drag.
@@ -712,15 +738,16 @@
             if (!status.contains(document.activeElement)) closeStatus();
         },8500);
     });
-    window.addEventListener('amr-agile-play', e => {
-        const id=e.detail?.id, duration=window.AmrAgile?.duration(id);
+    window.addEventListener('amr-gallery-play', e => {
+        const id=e.detail?.id, duration=window.AmrGallery?.duration(id);
         if (!duration || !enabled) return;
         requestAnimationFrame(()=>{
             refresh();
             if (!visible() || drag || glide || document.activeElement?.matches(editor)) return;
             gaze='';
             note.hidden=true;
-            gesturePose('agile-scene:'+id,isQuiet()?3200:duration,'invitation');
+            gesturePose(id, isQuiet()?3200:duration, 'invitation');
+            window.AmrArt.replay(sprite);
         });
     });
     window.addEventListener('amr-scene-preview', e => {
@@ -730,7 +757,7 @@
             refresh();
             if (companion.hidden) return;
             gaze = '';
-            const take=window.AmrAgile?.contextScene(scene) || window.AmrScenes.replay(scene);
+            const take=window.AmrScenes.replay(scene);
             if (!take) return;
             gesturePose(take, 6500, 'invitation');
             window.AmrArt.replay(sprite);
@@ -801,12 +828,28 @@
         scrollTimer = 0;
         schedulePosition();
     }
-    document.addEventListener('scroll', () => {
+    const readingOffsets = new WeakMap();
+    let nextGlance = 0;
+    function readingGlance(target) {
+        if (!target || !animated() || !visible() || important() || local ||
+            document.activeElement?.matches(editor)) return;
+        const y = target === document ? window.scrollY : target.scrollTop;
+        if (!Number.isFinite(y)) return;
+        const delta = y - (readingOffsets.get(target) || 0);
+        if (Math.abs(delta) < 28) return;
+        readingOffsets.set(target, y);
+        const now = performance.now();
+        if (now < nextGlance) return;
+        nextGlance = now + 1900;
+        window.dispatchEvent(new CustomEvent('amr-reading-glance', {detail:{direction:Math.sign(delta)}}));
+    }
+    document.addEventListener('scroll', event => {
         if (drag || glide || companion.hidden) return;
         readUntil = performance.now() + 450;
-        stopIncidental();
+        if (localSource !== 'invitation') stopIncidental();
+        readingGlance(event.target);
         // Let touch input reach a newly exposed control immediately. Only check
-        // for text overlap once the scroll settles, including inertial scrolling.
+        // for control overlap once the scroll settles, including inertial scrolling.
         if (reserved) return;
         companion.dataset.scrolling = 'true';
         clearTimeout(scrollTimer);

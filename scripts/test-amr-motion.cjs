@@ -821,6 +821,57 @@ test('Balanced keeps touch, hover, reading and keyboard use calm while preservin
     assert.equal(s.pose(),'idle');
 });
 
+test('pointer gaze tracks sixteen directions with eight original fallback views and a steady boundary', () => {
+    const s = stage();
+    // Pin near the middle so all sixteen targets are on the screen.
+    s.point('pointerdown',360,780); s.tick(30);
+    s.point('pointermove',210,420); s.point('pointerup',210,420); s.tick(500);
+    const box = s.box(), views = new Set();
+    function look(sector) {
+        const angle = sector * Math.PI / 8;
+        s.document.emit('pointermove', {
+            pointerType:'mouse', isPrimary:true,
+            clientX:box.left + box.width / 2 + 150 * Math.sin(angle),
+            clientY:box.top + box.height * .21 - 150 * Math.cos(angle)
+        });
+        s.tick(500);
+        return ['x','y'].map(axis => Number(s.figure.style['--amr-eyes-' + axis] || 0));
+    }
+    for (let i = 0; i < 16; i++) {
+        const [x,y] = look(i), angle = i * Math.PI / 8;
+        const alignment = (x * Math.sin(angle) - y * Math.cos(angle)) / Math.hypot(x,y);
+        assert.ok(alignment > .999, 'expected eyes toward sector ' + i);
+        assert.match(s.pose(), /^gaze-(?:up|down|left|right|up-left|up-right|down-left|down-right)$/);
+        views.add(s.pose());
+    }
+    assert.equal(views.size, 8);
+    const up = look(0);
+    assert.deepEqual(look(.56), up, 'small jitter across the boundary keeps the current direction');
+    assert.notDeepEqual(look(.7), up);
+});
+
+test('Balanced touch takes over a reading glance without replacing the current pose', () => {
+    const s = stage();
+    s.window.emit('amr-reading-glance', {detail:{direction:1}}); s.tick(600);
+    assert.ok(+s.figure.style['--amr-head-y'] > .4);
+    s.document.emit('pointerdown', {pointerType:'touch',isPrimary:true,clientX:40,clientY:90});
+    s.tick(500); // Past the original reading timeout, with the touch still active.
+    assert.ok(+s.figure.style['--amr-head-y'] < -.4);
+    assert.equal(s.pose(),'idle');
+    s.tick(800);
+    assert.equal(Math.abs(+s.figure.style['--amr-head-y']),0);
+});
+
+test('a touch on a hybrid tablet cancels the pending mouse turn', () => {
+    const s = stage();
+    s.document.emit('pointermove', {pointerType:'mouse',isPrimary:true,clientX:20,clientY:740});
+    s.tick(80);
+    s.document.emit('pointerdown', {pointerType:'touch',isPrimary:true,clientX:40,clientY:90});
+    s.tick(500);
+    assert.equal(s.pose(),'idle');
+    assert.ok(+s.figure.style['--amr-head-y'] < -.4);
+});
+
 test('hover, tilt and swipe cannot compete with visible page controls, even in Playful', async () => {
     const s=stage();s.mode('playful');
     s.button.emit('click',{isTrusted:true});await flush();
@@ -955,6 +1006,19 @@ test('scrolling settles active tilt without a belated recovery or loss of calibr
         turn(-22);
         assert.ok(+s.figure.style['--amr-tilt-x']<0);
     }
+});
+
+test('calibrated tilt regains control after reading and survives the old glance timeout', async () => {
+    const s = stage();
+    s.button.emit('click',{isTrusted:true}); await flush();
+    const turn = gamma => s.window.emit('deviceorientation',{gamma,beta:0});
+    turn(0); turn(22); s.tick(300);
+    s.document.emit('scroll',{target:s.node()});
+    s.window.emit('amr-reading-glance',{detail:{direction:1}}); s.tick(500);
+    assert.ok(+s.figure.style['--amr-head-y'] > .4);
+    turn(-22); s.tick(750);
+    assert.ok(+s.figure.style['--amr-head-x'] < -.45);
+    assert.ok(+s.figure.style['--amr-tilt-x'] < 0);
 });
 
 test('tilt pauses at finger contact before a hold or drag and resumes after release', async () => {
@@ -1211,6 +1275,47 @@ test('scrolling through the book does not request bookmark poses or interrupt a 
         assert.equal(s.pose(),pose);
         assert.deepEqual(s.box(),start);
     }
+});
+
+test('reading glances preserve tool props, respect motion preferences and settle in either event order', () => {
+    for (const mode of ['professional','quiet','balanced','playful']) {
+        const s = stage(); s.mode(mode);
+        const allowed = mode === 'balanced' || mode === 'playful';
+        const down = () => Number(s.figure.style['--amr-head-y'] || 0);
+        const glance = direction => s.window.emit('amr-reading-glance',{detail:{direction}});
+        const scroll = () => s.document.emit('scroll',{target:s.node()});
+        s.window.AmrPose = {current:{pose:'tool-roi'}};
+        s.window.emit('amr-pose-change',{detail:s.window.AmrPose.current});
+        const start = s.box();
+        glance(1); scroll(); s.tick(250);
+        assert.ok(allowed ? down() > .4 : down() === 0, mode + ' downward');
+        assert.equal(s.pose(),'tool-roi');
+        scroll(); glance(-1); s.tick(740);
+        assert.ok(allowed ? down() < -.4 : down() === 0, mode + ' upward');
+        assert.equal(s.pose(),'tool-roi');
+        assert.deepEqual(s.box(),start);
+        s.tick(650);
+        assert.equal(Math.abs(down()),0);
+        s.reduce(); glance(1); s.tick(250);
+        assert.equal(Math.abs(down()),0);
+    }
+});
+
+test('reading glances yield to a focused input and controls covered by Amr', () => {
+    const s = stage();
+    const glance = () => s.window.emit('amr-reading-glance',{detail:{direction:1}});
+    const down = () => Number(s.figure.style['--amr-head-y'] || 0);
+    glance(); s.tick(300);
+    assert.ok(down() > .4);
+    const field = s.node({matches:() => true});
+    s.document.activeElement = field;
+    s.document.emit('focusin',{target:field});
+    glance(); s.tick(500);
+    assert.equal(down(),0);
+    s.document.activeElement = s.document.body;
+    s.container.dataset.yielding = 'true';
+    glance(); s.tick(300);
+    assert.equal(down(),0);
 });
 
 test('rapid scrolling stays calm and only a Playful swipe across Amr moves his jacket', () => {

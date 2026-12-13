@@ -1,3 +1,9 @@
+@font-face {
+    font-family: 'Shantell Sans';
+    font-weight: 600;
+    font-display: swap;
+    src: url('agile-amr/ShantellSans-SemiBold.ttf') format('truetype');
+}
 /* The speech panel shares the sketchbook palette and proportions of Amr's
    Agile Toolkit. Keep the book's own keyboard, voice and results controls. */
 #amr-chat {
@@ -162,7 +168,7 @@ html[data-theme="light"] #amr-chat {
     border: 1px solid transparent; border-radius: 5px;
 }
 #amr-scene-list button span:first-child {
-    display: grid; place-items: center; aspect-ratio: 6/7; background-color: var(--shell-fill); border-radius: 4px;
+    display: grid; place-items: center; aspect-ratio: 3/4; background-color: var(--shell-fill); border-radius: 4px;
 }
 #amr-scene-list button i { color: var(--shell-muted); }
 #amr-scene-list button:focus-visible { outline-offset: -3px; }

@@ -23,7 +23,7 @@
     let orientationAllowed = false, motionAllowed = false, motionReady = false, received = '';
     let lastSensorCue = -9000, sensorZone = '', tiltStartled = false, gravityReady = false, lowSince = null, flying = null, tiltX = 0;
     let readingTimeout;
-    let touchTimeout;
+    let touchTimeout, glanceTimer, tiltSector;
     let touching = false;
     let frame = 0;
     let look = null;
@@ -82,15 +82,21 @@
         if (asleep) wake();
         scheduleRest(45000);
     }
-    const bearings = ['right','down-right','down','down-left','left','up-left','up','up-right'];
-    function direction(dx, dy, deadX, deadY, previous) {
-        if (Math.abs(dx) <= deadX && Math.abs(dy) <= deadY) return 'center';
-        const sector = Math.atan2(dy, dx) * 4 / Math.PI;
-        const old = bearings.indexOf(previous);
-        // Keep the current drawing near a sector boundary, even on noisy sensors.
-        if (old >= 0 && Math.abs((sector - old + 12) % 8 - 4) < .61) return previous;
-        return bearings[(Math.round(sector) + 8) % 8];
+    // The rig can follow sixteen directions. Static fallbacks have eight views.
+    const bearings = ['up','up-right','right','down-right','down','down-left','left','up-left'];
+    function aim(dx, dy, previous, dead, range) {
+        const distance = Math.hypot(dx, dy);
+        if (distance < dead) { track(0, 0); return null; }
+        const angle = (Math.atan2(dx, -dy) * 8 / Math.PI + 16) % 16;
+        // Hysteresis keeps a stationary finger or noisy sensor from flickering.
+        const sector = previous != null && Math.abs((angle - previous + 24) % 16 - 8) < .63
+            ? previous : Math.round(angle) % 16;
+        const radians = sector * Math.PI / 8;
+        const reach = Math.min(1, distance / range);
+        track(Math.sin(radians) * reach, -Math.cos(radians) * reach);
+        return sector;
     }
+    const direction = sector => sector == null ? 'center' : bearings[Math.round(sector / 2) % 8];
     function forget(actor) {
         const state = attention.get(actor);
         if (state) {
@@ -99,6 +105,7 @@
             state.waiting = '';
             state.inside = false;
             state.zone = '';
+            state.sector = null;
         }
         actor?.dispatchEvent(new Event('amr-gaze-stop'));
     }
@@ -152,6 +159,8 @@
         if (moving && following) followFrame = requestAnimationFrame(trace);
     }
     function track(x, y) {
+        // A fresh input owns the joints, even when it matches the reading target.
+        if (glanceTimer) { clearTimeout(glanceTimer); glanceTimer = 0; }
         const strength = mode() === 'professional' ? .35 : playful() || listening && checkingTilt() ? 1 : .62;
         if (following && targetX === clamp(x) * strength && targetY === clamp(y) * strength) return;
         targetX = clamp(x) * strength;
@@ -174,22 +183,22 @@
         const dy = look.y - box.top - box.height * .21;
         const inside = look.x >= box.left && look.x <= box.right && look.y >= box.top && look.y <= box.bottom;
         if (look.pressed && inside) { forget(actor); track(0, 0); return; }
-        track(dx / Math.max(box.width, innerWidth * .27), dy / Math.max(box.height, innerHeight * .29));
         let state = attention.get(actor);
         if (!state) {
             state = { zone:'', inside:false, listened:-15000, patted:-3000 };
             attention.set(actor, state);
         }
         const now = performance.now();
-        const agile = window.AmrAgile?.appearance==='agile' && !activeTask();
-        const zone = agile ? window.AmrAgile.bearing(dx,dy,state.zone) :
-            direction(dx, dy, box.width * .12, box.height * .09, state.zone);
+        state.sector = aim(dx, dy, state.sector, 48, Math.max(box.height, Math.min(innerWidth, innerHeight) * .27));
+        // A touch on reading content can guide the eyes without changing pose.
+        if (look.pressed && !look.control && !expressive()) return;
+        const zone = direction(state.sector);
         if (zone !== state.zone && zone !== state.waiting) {
             clearTimeout(state.turn);
             state.waiting = zone;
             state.turn = setTimeout(() => {
                 state.waiting = '';
-                if (following && look && cue(actor, zone.startsWith('look-') ? zone : 'gaze-' + zone, 0, 'gaze')) state.zone = zone;
+                if (following && look && cue(actor, 'gaze-' + zone, 0, 'gaze')) state.zone = zone;
             }, playful() ? 90 : 165);
         } else if (zone === state.zone && state.waiting) {
             clearTimeout(state.turn); state.waiting = '';
@@ -209,9 +218,8 @@
             }
         } else if (!inside) clearTimeout(state.hover);
         else if (expressive() && dy < box.height * .13 && Math.abs(look.x - state.entryX) > box.width * .34 && now - state.patted > 1300) {
-            const pat=agile?(look.x<state.entryX?'pat-left':'pat-right'):'pat';
             state.entryX = look.x;
-            if (cue(actor, pat, agile?1200:900)) state.patted = now;
+            if (cue(actor, 'pat', 1200)) state.patted = now;
         }
         state.inside = inside;
     }
@@ -264,16 +272,18 @@
         if (!frame) frame = requestAnimationFrame(applyLook);
     }
     function pointer(event) {
+        if (glanceTimer && event.type === 'pointerdown') track(0, 0);
         if (!event.isPrimary || interrupted() || event.target.closest?.('[data-amr-tilt],.amr-invitations')) return;
         const control = event.target.closest?.(formField);
         if (event.pointerType === 'touch') {
             if (event.type !== 'pointerdown') return;
-            // The button owns taps, holds and drags. The beginning of a pan
-            // elsewhere on the page is not a request to look toward a finger.
-            if (!expressive() || companion.contains(event.target) || control ||
+            // A hybrid tablet can still have a pending mouse turn or card preview.
+            if (look || hoverTarget) clearLook();
+            // The button owns taps, holds and drags. Leave controls alone.
+            if ((!playful() && mode() !== 'balanced') || companion.contains(event.target) || control ||
                 event.target.closest?.('button,a[href],label,summary,[role=button],[role=radio]')) return;
             touching = true;
-            swiping = {x:event.clientX, y:event.clientY, time:event.timeStamp};
+            if (expressive()) swiping = {x:event.clientX, y:event.clientY, time:event.timeStamp};
         } else if (event.buttons || event.type !== 'pointermove') return;
         const gap = previousPointer?.type === event.pointerType ? event.timeStamp - previousPointer.time : Infinity;
         const speed = previousPointer && gap < 150 ? Math.hypot(event.clientX - previousPointer.x, event.clientY - previousPointer.y) / Math.max(14, gap) : 0;
@@ -322,7 +332,8 @@
     function pauseTracking() {
         // Tilt can be active without a pointer target. Settle the current
         // joints and discard any pending recovery without losing calibration.
-        if (look || hoverTarget || lastLean || targetX || targetY) clearLook();
+        if (look || hoverTarget || lastLean || targetX || targetY || glanceTimer) clearLook();
+        tiltSector = null;
         sensorZone = physicalPose = '';
         flying = lowSince = shakeStep = null;
         gravityReady = false;
@@ -331,9 +342,20 @@
     }
     function scrolling() {
         // Scrolling is reading, not a request for a gesture or a new prop.
-        pauseTracking();
+        if (!glanceTimer) pauseTracking();
         scheduleRest(45000);
     }
+    // A section crossing can happen before or after our capture-phase scroll
+    // handler. Use the existing joints only, so a tool stays in Amr's hands.
+    window.addEventListener('amr-reading-glance', event => {
+        const sign = event.detail?.direction;
+        if ((sign !== 1 && sign !== -1) || !following || (!playful() && mode() !== 'balanced') ||
+            !activeFigure() || companion.dataset.yielding || companion.matches('[data-dragging]') ||
+            document.activeElement?.matches(formField) || checkingTilt()) return;
+        if (!glanceTimer) pauseTracking();
+        track(0, sign * .72);
+        glanceTimer = setTimeout(() => track(0, 0), 900);
+    });
     function leave(event) {
         if (event.pointerType !== 'touch' && !event.relatedTarget) clearLook();
     }
@@ -342,6 +364,7 @@
     }
     function calibrate() {
         inverted=false;
+        tiltSector = null;
         neutral = gravitySign = null;
         gravityReady = motionReady = tiltStartled = false; lowSince = flying = shakeStep = null; tiltX = 0; sensorZone = ''; lastSensorCue = -9000;
         sensorLockedUntil = 0; physicalPose = '';
@@ -469,32 +492,19 @@
         if (amount < 32) tiltStartled = false;
         if (amount < 90) inverted = false;
         if (amount < 4) {
-            if (sensorZone) activeFigure()?.dispatchEvent(new Event(
-                sensorZone.startsWith('look-') || sensorZone==='center' ? 'amr-gaze-stop' : 'amr-sensor-stop'));
+            if (sensorZone) activeFigure()?.dispatchEvent(new Event('amr-sensor-stop'));
             if (physicalPose) cue(activeFigure(), 'recover', 650, 'sensor');
+            tiltSector = null;
             sensorZone = '';
             physicalPose = '';
-            track(0, 0);
+            if (!glanceTimer) track(0, 0);
             return;
         }
-        track(horizontal / 25, vertical / 25);
+        tiltSector = aim(horizontal, vertical, tiltSector, 4, 25);
         // Ordinary tilt only moves the head and gently leans the current pose.
         // Rich reactions are reserved for Playful outside tools and the check.
-        if (checkingTilt()) return;
-        if (!expressive()) {
-            // A calibrated, deliberately enabled tilt follows the same sixteen poses
-            // as a mouse. Do not offer a scene or replace an active tool's props.
-            if (mode()==='balanced' && window.AmrAgile?.appearance==='agile' && !activeTask()) {
-                const next = window.AmrAgile.bearing(horizontal*8,vertical*8,sensorZone);
-                if (next!==sensorZone && now-lastSensorCue>160 &&
-                    cue(activeFigure(),next==='center'?'gaze-center':next,0,'gaze')) {
-                    sensorZone=next;
-                    lastSensorCue=now;
-                }
-            }
-            return;
-        }
-        const bearing = direction(horizontal, vertical, 7, 7, sensorZone);
+        if (!expressive() || checkingTilt()) return;
+        const bearing = direction(tiltSector);
         if (Math.abs(vertical)>128 && !inverted && window.AmrCharacter &&
             cue(activeFigure(), 'feel-impressed-2', 1540, 'sensor')) {
             inverted=tiltStartled=true; sensorLockedUntil=now+1540; sensorZone=physicalPose=''; return;
