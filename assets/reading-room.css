@@ -1,8 +1,4 @@
 /* Shared review state and task navigation */
-#amr-page-companion[data-compact] { width:46px; }
-#amr-page-companion[data-compact=dock] { width:44px; height:44px; z-index:105; }
-#amr-page-companion[data-compact=dock] .amr-page-sprite {inset:0 5.5px}
-.app-shell[data-amr-dock] :is(.tool-save,.companion-extras) {margin-inline-start:48px}
 .app-shell .run-review, .app-shell .report-origin:not([hidden]) {
     grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px;
     justify-content:space-between; padding:8px 12px; margin:12px 0 8px;

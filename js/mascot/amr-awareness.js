@@ -328,7 +328,6 @@
     },true);
     const progress='progress,[role=progressbar]';
     const chart='canvas:not(#the-canvas),[role=img][aria-label],.chart-container,svg[data-chart],svg[aria-label],'+progress;
-    const blocks='.directory-card,.study-entry,.tool-card,.book-outline';
     function progressValue(el) {
         if(el.matches('progress')) return el.position>=0 ? Math.min(el.position,1) : null;
         if (!el.hasAttribute('aria-valuenow')) return null;
@@ -396,8 +395,6 @@
     function releaseChart(el){
         const state=watches.get(el);
         if(!state)return;
-        clearTimeout(state.timer);
-        state.observer?.disconnect();
         if(state.description===el.getAttribute('aria-description'))el.removeAttribute('aria-description');
         if(state.tabbable)el.removeAttribute('tabindex');
         watches.delete(el);chartNotes.delete(el);
@@ -413,23 +410,6 @@
             el.setAttribute('aria-description',state.description);
         }
         if(!el.hasAttribute('tabindex')){state.tabbable=true;el.tabIndex=0;}
-        if(typeof IntersectionObserver==='undefined')return;
-        state.observer=new IntersectionObserver(([entry])=>{
-            clearTimeout(state.timer);
-            if(!entry.isIntersecting||entry.intersectionRatio<.28)return;
-            let remaining=8;
-            function announce(){
-                if(!el.isConnected||!el.getClientRects().length||watches.get(el)!==state)return;
-                if(!allowed()||stage.busy()||Date.now()-lastPoint<7600){
-                    if(--remaining)state.timer=setTimeout(announce,850);
-                    return;
-                }
-                const caption=readChart(el);
-                if(caption&&life.offer(direction(el),{caption,duration:4800,priority:2}))lastPoint=Date.now();
-            }
-            state.timer=setTimeout(announce,600);
-        },{threshold:[0,.28]});
-        state.observer.observe(el);
     }
     document.addEventListener('toggle',event=>{
         if(!event.target.open||!event.target.closest?.('#app-content'))return;
@@ -440,32 +420,21 @@
     }
     function inspect(e) {
         if (!allowed() || Date.now()-lastPoint<7600 || stage.busy()) return;
-        const target=e.target.closest?.(chart+', '+blocks);
+        const target=e.target?.closest?.(chart);
         if (!target?.closest('#app-content') || target.contains(e.relatedTarget)) return;
-        const graph=target.matches(chart);
-        if (!graph && life.mode!=='playful') return;
         clearTimeout(chartTimer);
         chartTimer=setTimeout(()=>{
-            if (!allowed() || !target.isConnected || !(target.matches(':hover') || target.matches(':focus-within') || e.pointerType==='touch')) return;
+            if (!allowed() || !target.isConnected || !target.getClientRects().length ||
+                !(target.matches(':hover') || target.matches(':focus-within') || e.pointerType==='touch')) return;
             const bar=target.matches(progress);
             const value=bar?progressValue(target):null;
-            const moved=stage.visit(target,!graph,value);
-            if (bar && moved) {
-                lastPoint=Date.now();
-                return;
-            }
-            if (graph) {
-                setTimeout(()=>{
-                    if (!target.getClientRects().length || !allowed()) return;
-                    const caption=value!==null?Math.round(value*100)+'% complete.':readChart(target);
-                    const pose=bar?(value===0?'count-steps':'climb-progress'):moved?'side-rest':direction(target);
-                    life.offer(pose,{caption,duration:caption?4200:2440,priority:2});
-                },moved?Number(moved)+50:0);
-            } else if (!moved && !target.matches('.directory-card')) life.offer('side-rest',{priority:1,duration:1750});
-            lastPoint=Date.now();
-        },e.pointerType==='touch'?155:graph?580:1350);
+            const caption=value!==null?Math.round(value*100)+'% complete.':readChart(target);
+            const pose=bar?(value===0?'count-steps':'climb-progress'):direction(target);
+            if (life.offer(pose,{caption,duration:caption?4200:2440,priority:2})) lastPoint=Date.now();
+        },e.pointerType==='touch'?155:580);
     }
-    for(const type of ['pointerover','focusin']) document.addEventListener(type,inspect,{passive:true});
+    // A chart sliding under a stationary pointer should not prompt a reading.
+    for(const type of ['pointermove','pointerdown','focusin']) document.addEventListener(type,inspect,{passive:true});
     document.addEventListener('click',e=>{
         if (e.target.closest?.('.book-chart-status button') && allowed())
             life.offer('repair-chart',{duration:3350,priority:2,caption:'Let’s try loading that chart again.'});

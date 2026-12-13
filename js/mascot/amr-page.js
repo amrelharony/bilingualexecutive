@@ -9,7 +9,6 @@
     const shell = document.querySelector('.app-shell');
     const storage = window.safeStorage;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    const sides = ['left', 'right'];
     const preferredSide = storage?.get('amr-page-side') === 'left' ? 'left' : 'right';
     const preferredEdge = storage?.get('amr-page-edge') === 'top' ? 'top' : 'bottom';
     const validFraction = n => Number.isFinite(n) && n >= 0 && n <= 1;
@@ -82,10 +81,11 @@
         announcement=requestAnimationFrame(()=>{message.textContent=text;statusLayout();schedulePosition();});
     }
     dismiss.onclick=()=>closeStatus(true);
+    const inCorner = () => !userPosition && preferredSide === 'right' && preferredEdge === 'bottom';
     function positionControls() {
         if (automatic) automatic.hidden=!userPosition;
+        shell.toggleAttribute?.('data-amr-corner',enabled && inCorner());
     }
-    positionControls();
     function restorePosition(prior) {
         stopGlide(false);
         userPosition=prior;
@@ -97,15 +97,16 @@
         schedulePosition();
     }
     automatic?.addEventListener('click',()=>restorePosition(null));
-    function pinNotice(previous,adjusted) {
+    function pinNotice(previous) {
         positionControls();
         if (status.dataset.notice==='chat' || status.dataset.notice==='tilt') return;
         if (status.dataset.notice!=='pin') undoPosition=previous;
-        notice('pin',adjusted?'Amr moved nearby to keep the page clear.':'Amr stays where you put him.','Undo',()=>restorePosition(undoPosition));
+        notice('pin','Amr stays where you put him.','Undo',()=>restorePosition(undoPosition));
         dismissTimer=setTimeout(()=>{
             if (!status.contains(document.activeElement)) closeStatus();
         },6500);
     }
+    let reserved = false;
     let enabled = storage?.get('amr-page-visible') !== 'false';
     let inWorkspace = false;
     let route = '';
@@ -114,7 +115,7 @@
     let toolActivity;
     let local = '';
     let localSource = '';
-    let poseTimer, noteTimer, layoutFrame, layoutTimer, drag, activePanel, holdTimer, glide;
+    let poseTimer, noteTimer, layoutFrame, layoutTimer, drag, activePanel, holdTimer, glide, scrollTimer;
     const isQuiet = () => reduced.matches || window.AmrLife?.mode === 'quiet';
     const editor = 'input,textarea,select,[contenteditable=true],[role=slider],[role=textbox]';
     const animated = () => !isQuiet() && window.AmrLife?.mode !== 'professional';
@@ -122,37 +123,7 @@
     const important = () => ['tool-input', 'tool-result', 'thinking', 'cheer'].includes(ambient);
     const eligible = () => !companion.hidden && !document.hidden && !document.querySelector('dialog[open]');
     const busy = () => !!(drag || glide || important() || local && localSource !== 'life');
-    window.AmrStage = Object.freeze({ eligible, busy, visit, indicate });
-    let returnTimer, visitMotion;
-    // A user-set position is authoritative. For automatic placement, approach
-    // a card only if the full horizontal route is clear, including printed text.
-    function visit(target, sit=false,progress=null) {
-        if (userPosition || !animated() || busy() || !eligible() || companion.dataset.compact || !target?.isConnected) return false;
-        const r=target.getBoundingClientRect(), b=frameBounds(), here=figure.getBoundingClientRect();
-        if (!r.width || !r.height || here.width<1 || r.bottom<b.yMin || r.top>b.yMax+here.height) return false;
-        const w=here.width, h=here.height;
-        // Place the ladder over the current value on the actual control.
-        const climb=Number.isFinite(progress);
-        const fraction=climb && getComputedStyle(target).direction==='rtl'?1-progress:progress;
-        const x=climb?clamp(r.left+fraction*r.width-w/2,b.xMin,b.xMax):
-            here.left+w/2<r.left+r.width/2 ? (sit?r.left+5:r.left-w-10) : (sit?r.right-w-5:r.right+10);
-        const y=climb?r.top-h*.975:sit ? r.top-h*.65 : clamp(r.top+(r.height-h)/2,b.yMin,b.yMax);
-        if (x<b.xMin || x>b.xMax || y<b.yMin || y>b.yMax || Math.hypot(x-here.left,y-here.top)>430) return false;
-        const path={left:Math.min(x,here.left)-2,right:Math.max(x+w,here.right)+2,top:Math.min(y,here.top)-2,bottom:Math.max(y+h,here.bottom)+2};
-        if (controlRects(b,w,h).concat(printedLines(b,innerWidth,h)).some(o=>overlap(o,path))) return false;
-        const distance=Math.hypot(x-here.left,y-here.top);
-        const fast=window.AmrStudio && distance>172;
-        const stride=(fast?'run-':'walk-')+(x<here.left?'left':'right');
-        const duration=climb?1020:Math.round(clamp(distance*(fast?2.4:4.1),380,900));
-        const played=window.AmrLife.offer(sit?'edge-seat':climb?'climb-progress':stride,
-            {priority:2,duration:sit?2850:climb?2400:duration+10,caption:climb?Math.round(progress*100)+'% complete.':''});
-        if (!played) return false;
-        place(x,y,b);
-        visitMotion=companion.animate?.([{translate:(here.left-x)+'px '+(here.top-y)+'px'},{translate:'0px 0px'}],{duration,easing:'ease-out'});
-        clearTimeout(returnTimer);
-        returnTimer=setTimeout(schedulePosition,2850);
-        return duration;
-    }
+    window.AmrStage = Object.freeze({ eligible, busy, indicate });
     // A delayed pointer or slider cue must not replace an active tool prop.
     function indicate(pose,duration) {
         if (!eligible() || !animated() || drag || glide || !window.AmrArt?.has(pose) ||
@@ -202,7 +173,7 @@
             if (milliseconds) poseTimer=setTimeout(()=>finish(true),milliseconds);
         }
     }
-    function frameBounds() {
+    function frameBounds(corner = false) {
         const view = window.visualViewport;
         const style = getComputedStyle(companion);
         const inset = edge => Math.max(8, parseFloat(style.getPropertyValue('--amr-safe-' + edge)) || 0);
@@ -216,11 +187,15 @@
         const navAtTop = nav?.height && nav.top < (top + bottom) / 2;
         const ceiling = Math.max(top, toolbar?.height ? toolbar.bottom + 5 : top, navAtTop ? nav.bottom + 5 : top,
             status.hidden || status.dataset.notice==='pin' ? top : status.getBoundingClientRect().bottom+4);
-        const floor = Math.min(bottom, nav?.height && !navAtTop ? nav.top - 5 : bottom);
+        const besideNav = corner && nav?.height && !navAtTop && (
+            right - figure.offsetWidth >= nav.right + 2 ||
+            (innerWidth < 700 && !view?.offsetLeft && (!view || view.scale === 1) && bottom <= nav.bottom && bottom - figure.offsetHeight >= nav.top)
+        );
+        const floor = Math.min(bottom, nav?.height && !navAtTop && !besideNav ? nav.top - 5 : bottom);
         const yMin = Math.max(top, Math.min(ceiling, floor - figure.offsetHeight));
         return {
             xMin: left, xMax: Math.max(left, right - figure.offsetWidth),
-            yMin, yMax: Math.max(yMin, floor - figure.offsetHeight)
+            yMin, yMax: Math.max(yMin, floor - figure.offsetHeight), besideNav
         };
     }
     const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -234,138 +209,39 @@
     function overlap(a, b) {
         return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
     }
-    function controlRects(bounds, width, height) {
-        if (!activePanel) return [];
-        const boxes = [];
-        for (const control of activePanel.querySelectorAll('button,a[href],input,select,textarea,label,summary,[role="button"],[role="slider"],[role="radio"],canvas,.book-jacket')) {
-            const rect = control.getBoundingClientRect();
-            if (!rect.width || !rect.height || rect.bottom < bounds.yMin || rect.top > bounds.yMax + height) continue;
-            boxes.push(rect);
+    // Check one fixed rectangle, never search the page for another landing spot.
+    // A control owns its whole hit area. For prose, only count actual lines.
+    const interactive = 'button,a[href],input,select,textarea,label,summary,[role="button"],[role="slider"],[role="radio"],canvas,.book-jacket';
+    function coversContent(box) {
+        if (!activePanel) return false;
+        const inside = r => r.width && r.height && overlap(r, box);
+        for (const el of activePanel.querySelectorAll(interactive)) {
+            if (inside(el.getBoundingClientRect())) return true;
         }
-        return boxes;
-    }
-    function printedLines(bounds, width, height) {
-        if (!activePanel) return [];
-        const nearEdge = r => r.width && r.height && r.bottom > bounds.yMin && r.top < bounds.yMax + height
-            && (r.left < bounds.xMin + width || r.right > bounds.xMax);
         const text = document.createTreeWalker(activePanel, NodeFilter.SHOW_TEXT);
-        const range = document.createRange(), lines = [];
+        const range = document.createRange();
         for (let node = text.nextNode(); node; node = text.nextNode()) {
-            if (!node.textContent.trim() || !nearEdge(node.parentElement.getBoundingClientRect()) ||
+            if (!node.textContent.trim() || !inside(node.parentElement.getBoundingClientRect()) ||
                 node.parentElement.closest('.sr-only,[hidden]')) continue;
             range.selectNodeContents(node);
-            for (const rect of range.getClientRects()) if (nearEdge(rect)) lines.push(rect);
+            for (const rect of range.getClientRects()) if (inside(rect)) return true;
         }
-        return lines;
-    }
-    function nearestSpace(x, y, b, w, h, obstacles) {
-        // If a flick ends over a label, find the nearest clear rectangle instead
-        // of sending him back to the default corner. Each candidate lies at the
-        // requested coordinate, the viewport edge, or an obstacle edge.
-        const xs = new Set([x, b.xMin, b.xMax]);
-        for (const r of obstacles) {
-            if (r.left - w - 3 >= b.xMin) xs.add(r.left - w - 3);
-            if (r.right + 3 <= b.xMax) xs.add(r.right + 3);
-        }
-        const rows = obstacles.slice().sort((a, b) => a.top - b.top);
-        let best;
-        for (const left of xs) {
-            const dx = Math.abs(left - x);
-            if (best && dx >= best.distance) continue;
-            let top = b.yMin;
-            function consider(bottom) {
-                if (bottom < top) return;
-                const nextY = clamp(y, top, bottom);
-                const distance = Math.hypot(dx, nextY - y);
-                if (!best || distance < best.distance) best = {x:left, y:nextY, distance};
-            }
-            for (const r of rows) {
-                if (r.right + 2 <= left || r.left - 2 >= left + w) continue;
-                consider(Math.min(b.yMax, r.top - h - 3));
-                top = Math.max(top, r.bottom + 3);
-                if (top > b.yMax) break;
-            }
-            consider(b.yMax);
-            if (best?.distance === 0) return best;
-        }
-        return best;
+        return false;
     }
     function position() {
         if (companion.hidden || drag || glide) return;
-        visitMotion?.cancel();
-        delete companion.dataset.compact;
-        delete shell.dataset.amrDock;
-        locate(false);
+        const b = frameBounds(inCorner());
+        const x = userPosition?.x ?? (preferredSide === 'right' ? 1 : 0);
+        const y = userPosition?.y ?? (preferredEdge === 'bottom' ? 1 : 0);
+        place(b.xMin + x * (b.xMax - b.xMin), b.yMin + y * (b.yMax - b.yMin), b);
         if (status.dataset.notice==='pin') statusLayout();
+        if (scrollTimer) return;
+        const box = figure.getBoundingClientRect();
+        reserved = b.besideNav && innerWidth < 700;
+        if (!reserved && coversContent(box)) companion.dataset.yielding = 'true';
+        else delete companion.dataset.yielding;
+        delete companion.dataset.scrolling;
         if (!note.hidden && hidesContent()) note.hidden = true;
-    }
-    function locate(compact) {
-        const b = frameBounds(), w = figure.offsetWidth, h = figure.offsetHeight;
-        const controls = controlRects(b, w, h);
-        const focus = document.activeElement;
-        const focusBox = focus && focus.matches('input, textarea, select, [contenteditable="true"]') ? focus.getBoundingClientRect() : null;
-        let lines;
-        if (userPosition) {
-            const x = b.xMin + userPosition.x * (b.xMax - b.xMin);
-            const y = b.yMin + userPosition.y * (b.yMax - b.yMin);
-            // Keep the chosen point. Fall back to automatic placement temporarily
-            // if the virtual keyboard or a scrolled field would put Amr over the editor.
-            lines = printedLines(b, innerWidth, h);
-            // On a tight form try a 44px square, with the narrower visible
-            // character centered inside. Keep the whole hit box off controls.
-            const small=companion.dataset.compact==='pinned';
-            const textBounds=small ? lines.map(r=>({
-                left:r.left+9, right:r.right-9, top:r.top, bottom:r.bottom
-            })) : lines;
-            const spot = nearestSpace(x, y, b, w, h, controls.concat(textBounds));
-            if (spot && (small || spot.distance <= w * .8)) {
-                place(spot.x, spot.y, b);
-                return;
-            }
-            if (!small) {
-                companion.dataset.compact = compact?'pinned':'true';
-                locate(true);
-                return;
-            }
-        }
-        lines ||= printedLines(b, w, h);
-        let best;
-        // A tool can replace its form with results in place. Try other heights along
-        // either edge before covering Calculate, Edit inputs or Reset.
-        const steps = Math.max(1, Math.ceil((b.yMax - b.yMin) / 12));
-        for (let step = 0; step <= steps; step++) {
-            const offset = step / steps;
-            const fraction = preferredEdge === 'top' ? offset : 1 - offset;
-            for (const side of sides) {
-                const x = side === 'left' ? b.xMin : b.xMax, y = b.yMin + fraction * (b.yMax-b.yMin);
-                let cost = (preferredSide === side ? 0 : 1) + offset * 3;
-                const bounds = { left:x-2, right:x+w+2, top:y-2, bottom:y+h+2 };
-                if (focusBox && overlap(bounds, focusBox)) cost += 70;
-                if (controls.some(rect => overlap(bounds, rect))) continue;
-                if (best && cost >= best.cost) continue;
-                for (const line of lines) if (overlap(bounds, line)) cost += 4;
-                if (best && cost >= best.cost) continue;
-                for (const height of [.3,.78]) {
-                    const content = document.elementsFromPoint(x+w/2, y+h*height).find(el => !companion.contains(el));
-                    if (content?.closest('button,a,input,select,textarea,label,summary,[role="button"]')) cost += 4;
-                }
-                if (cost === 0) { place(x,y,b); return; }
-                if (!best || cost < best.cost) best = { x, y, cost };
-            }
-        }
-        if (best && best.cost < 4) {
-            place(best.x, best.y, b);
-        } else if (!compact) {
-            companion.dataset.compact = 'true';
-            locate(true);
-        } else {
-            // When every edge is crowded, reserve a real slot for the same draggable figure.
-            shell.dataset.amrDock = 'true';
-            companion.dataset.compact = 'dock';
-            const anchor = shell.querySelector(shell.dataset.toolOpen === 'true' ? '.tool-save' : '.finder-open');
-            const target = anchor?.getBoundingClientRect();
-            place(target?.width ? target.left - 48 : b.xMax, target?.width ? target.top : b.yMin, b);
-        }
     }
     function schedulePosition() {
         if (layoutFrame || companion.hidden || drag || glide) return;
@@ -374,47 +250,33 @@
             position();
         });
     }
-    let exit;
     const optionsButton=document.querySelector('[aria-controls="app-options-panel"]');
     function refresh() {
         const dialog=document.querySelector('dialog[open]');
         const unavailable=!enabled || !inWorkspace || document.hidden || document.body.classList.contains('zen-mode') ||
             optionsButton?.getAttribute?.('aria-expanded')==='true';
-        // The modal keeps focus. If there is a free side margin, take one
-        // step behind its backdrop before pausing the actor entirely.
-        const aside=dialog && !unavailable && !companion.hidden && animated() && !drag && !glide &&
-            !dialog.id.startsWith('amr-') && !companion.dataset.compact && companion.animate;
-        if(aside && exit) return;
-        exit?.cancel();exit=null;
+        const wasHidden = companion.hidden;
         companion.inert=!!dialog;
-        if(aside){
-            const r=figure.getBoundingClientRect(),d=dialog.getBoundingClientRect();
-            const left=r.left+r.width/2<innerWidth/2;
-            const gap=left?d.left:innerWidth-d.right;
-            if(gap>=r.width+15){
-                visitMotion?.cancel();
-                note.hidden=true;
-                gesturePose(left?'walk-left':'walk-right',340);
-                const offset=left?-r.right:innerWidth-r.left;
-                exit=companion.animate([{translate:'0px 0px'},{translate:offset+'px 0px',opacity:0}],
-                    {duration:320,easing:'ease-out'});
-                exit.onfinish=()=>{exit=null;companion.hidden=true;refresh();};
-                return;
-            }
-        }
         companion.hidden = unavailable || !!dialog;
         shell.toggleAttribute?.('data-amr-off',!enabled);
+        positionControls();
         settingsToggle.setAttribute('aria-pressed', String(enabled));
         settingsToggle.querySelector('.sidebar-label').textContent = enabled ? 'Amr on page' : 'Show Amr on page';
         if (companion.hidden) {
             clearTimeout(tapTimer);
-            delete shell.dataset.amrDock;
+            clearTimeout(scrollTimer);
+            scrollTimer = 0;
+            delete companion.dataset.scrolling;
             if (drag) cancelDrag();
             stopGlide(false);
             gaze = '';
             note.hidden = true; gesturePose('');
             window.AmrArt?.cancel(sprite);
-        } else { paint(); schedulePosition(); }
+        } else {
+            if (wasHidden) position();
+            paint();
+            schedulePosition();
+        }
     }
     function visibility(value) {
         enabled = value; storage?.set('amr-page-visible', String(value)); refresh();
@@ -432,16 +294,16 @@
             x: b.xMax > b.xMin ? (x-b.xMin)/(b.xMax-b.xMin) : userPosition?.x ?? .5,
             y: b.yMax > b.yMin ? (y-b.yMin)/(b.yMax-b.yMin) : userPosition?.y ?? .5
         };
-        // Verify the actual landing after control avoidance, not just the pointer.
+        // Preserve the user's exact position, even if the content beneath it changes.
         position();
         const settled=companion.getBoundingClientRect();
-        if (companion.dataset.compact==='dock' || Math.hypot(settled.left-origin.left,settled.top-origin.top)<4) {
+        if (Math.hypot(settled.left-origin.left,settled.top-origin.top)<4) {
             userPosition=prior;
             position();
             return false;
         }
         storage?.setJSON('amr-page-position',userPosition);
-        pinNotice(prior,Math.hypot(settled.left-x,settled.top-y)>12);
+        pinNotice(prior);
         schedulePosition();
         return true;
     }
@@ -473,6 +335,12 @@
     }
     function release(x, y, vx, vy, origin) {
         const b = frameBounds();
+        // Dropping inside the bottom navigation must not launch Amr into the page.
+        if (origin.top > b.yMax && y > b.yMax + figure.offsetHeight / 2) {
+            gesturePose('');
+            position();
+            return;
+        }
         x = clamp(x, b.xMin, b.xMax);
         y = clamp(y, b.yMin, b.yMax);
         const speed = Math.hypot(vx, vy);
@@ -543,18 +411,17 @@
         return '';
     }
     figure.addEventListener('pointerdown', e => {
-        visitMotion?.cancel(); clearTimeout(returnTimer);
         if (e.button !== 0 || !e.isPrimary || drag) return;
         clearTimeout(tapTimer);
         stopGlide(true);
         ignoreClick = false;
         const box = companion.getBoundingClientRect();
         // Movement uses the whole button. Holds are relative to the artwork,
-        // which is inset in the square dock and may have a mirrored transform.
+        // which may have a mirrored transform.
         const art=(sprite.querySelector('canvas:not(.amr-look)') || sprite).getBoundingClientRect();
         const px=(e.clientX-art.left)/art.width,py=(e.clientY-art.top)/art.height;
         const hold=!isQuiet() && px>=0 && px<=1 && py>=0 && py<=1 ? holdRegion(px,py) : '';
-        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: box.left, top: box.top, bounds: frameBounds(), hold,
+        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: box.left, top: box.top, bounds: frameBounds(inCorner()), hold,
             lastX: e.clientX, lastY: e.clientY, lastAt: e.timeStamp, vx: 0, vy: 0, moved: false, held: false };
         if (hold) {
             window.AmrArt?.warm?.(hold);
@@ -640,14 +507,10 @@
         if (drag) return;
         stopGlide(true);
         const step = e.shiftKey ? 40 : 16, box = companion.getBoundingClientRect();
-        // A crowded form can have a narrow gap on either side of a label.
-        // A key press may cross that label, but never pins at a blocked edge.
-        const b=frameBounds();
-        for (let distance=step;;distance+=step) {
-            const x=box.left + delta[0]*distance, y=box.top + delta[1]*distance;
-            if (savePosition(x, y, box)) break;
-            if (distance>=96 || x<b.xMin || x>b.xMax || y<b.yMin || y>b.yMax) return;
-        }
+        const b = frameBounds(inCorner());
+        const x = clamp(box.left + delta[0]*step, b.xMin, b.xMax);
+        const y = clamp(box.top + delta[1]*step, b.yMin, b.yMax);
+        if (Math.hypot(x-box.left,y-box.top)<2 || !savePosition(x, y, box)) return;
         if (!isQuiet()) gesturePose(move(delta[0] < 0 ? 'walk-left' : delta[0] > 0 ? 'walk-right' : 'land',e.repeat?1:.28), 920);
     });
     figure.addEventListener('amr-life', e => {
@@ -685,11 +548,11 @@
     });
     function hidesContent() {
         if (!activePanel) return false;
-        if (companion.dataset.compact === 'dock') return true;
-        const rect = note.getBoundingClientRect(), b = frameBounds();
-        const box = {left:rect.left-6, right:rect.right+6, top:rect.top-6, bottom:rect.bottom+6, height:rect.height+12};
-        return controlRects(b, innerWidth, box.height).some(rect => overlap(rect, box)) ||
-            printedLines(b, innerWidth, box.height).some(rect => overlap(rect, box));
+        if (companion.dataset.yielding || companion.dataset.scrolling) return true;
+        const nav = document.querySelector('.section-nav')?.getBoundingClientRect();
+        if (nav?.height && overlap(nav, note.getBoundingClientRect())) return true;
+        const rect = note.getBoundingClientRect();
+        return coversContent({left:rect.left-6, right:rect.right+6, top:rect.top-6, bottom:rect.bottom+6});
     }
     function showNote(message, duration) {
         clearTimeout(noteTimer);
@@ -792,7 +655,6 @@
             const next = [app.viewMode, app.currentTab, app.currentGroup, app.activeChapterId].join('/');
             if (next !== route) {
                 if (!status.hidden) closeStatus();
-                const moving=route && route.split('/')[0]!==app.viewMode && inWorkspace;
                 clearTimeout(tapTimer);
                 if (drag) cancelDrag();
                 stopGlide(false);
@@ -806,24 +668,6 @@
                         : shell.querySelector('#app-content > [x-show="viewMode === \'' + CSS.escape(app.viewMode) + '\'"]');
                     if (activePanel) layoutObserver.observe(activePanel, {subtree:true, childList:true, attributes:true, attributeFilter:['hidden','style','open','class']});
                     schedulePosition();
-                    if (moving && window.AmrStudio && !userPosition && animated() && !app.activeChapterId) {
-                        requestAnimationFrame(()=>{
-                            if (next!==route || !eligible() || busy() || companion.dataset.compact) return;
-                            const b=frameBounds(),r=figure.getBoundingClientRect();
-                            const avoid=controlRects(b,r.width,r.height).concat(printedLines(b,innerWidth,r.height));
-                            for(const length of [210,114,63,30]){
-                                const offset=r.left>innerWidth/2?-length:length;
-                                if(r.left+offset<b.xMin || r.left+offset>b.xMax) continue;
-                                const path={left:Math.min(r.left,r.left+offset),right:Math.max(r.right,r.right+offset),top:r.top,bottom:r.bottom};
-                                if (avoid.some(o=>overlap(o,path))) continue;
-                                const pose=length>160?(offset<0?'run-right':'run-left'):(offset<0?'walk-across':'walk-left');
-                                const duration=length>100?830:560;
-                                if (window.AmrLife?.offer(pose,{duration:duration+30,priority:1}))
-                                    visitMotion=companion.animate?.([{translate:offset+'px 0'},{translate:'0px 0'}],{duration,easing:'ease-out'});
-                                break;
-                            }
-                        });
-                    }
                 });
             }
             refresh();
@@ -838,7 +682,7 @@
     document.addEventListener('visibilitychange', refresh);
     function resize() {
         statusLayout();
-        if (drag) drag.bounds = frameBounds();
+        if (drag) drag.bounds = frameBounds(inCorner());
         else { stopGlide(true); schedulePosition(); }
     }
     window.addEventListener('resize', resize);
@@ -846,14 +690,20 @@
     document.fonts?.addEventListener?.('loadingdone', schedulePosition);
     window.visualViewport?.addEventListener('resize', resize);
     window.visualViewport?.addEventListener('scroll', schedulePosition);
-    document.addEventListener('scrollend', schedulePosition, true);
-    let scrollTimer;
+    function settled() {
+        clearTimeout(scrollTimer);
+        scrollTimer = 0;
+        schedulePosition();
+    }
     document.addEventListener('scroll', () => {
-        if (!drag && !companion.hidden) {
-            note.hidden = true;
-            clearTimeout(scrollTimer);
-            scrollTimer = setTimeout(schedulePosition, 80);
-        }
+        if (drag || glide || companion.hidden) return;
+        note.hidden = true;
+        // Let touch input reach a newly exposed control immediately. Only check
+        // for text overlap once the scroll settles, including inertial scrolling.
+        if (reserved) return;
+        companion.dataset.scrolling = 'true';
+        clearTimeout(scrollTimer);
+        scrollTimer = setTimeout(settled, 150);
     }, {capture:true, passive:true});
     document.addEventListener('click', e => { if (!companion.contains(e.target)) schedulePosition(); });
     refresh();

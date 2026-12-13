@@ -30,7 +30,7 @@
     const pageFigure = companion.querySelector('.amr-page-figure');
     const attention = new WeakMap();
     let restTimer, wakeTimer, asleep, restDue = 0;
-    let previousPointer, touchY, scrollDirection, scrollAt = 0, scrollTimer, lastScrollCue = -10000;
+    let previousPointer;
     const formField = 'input,textarea,select,[contenteditable=true],[role=slider]';
     const mode = () => window.AmrLife?.mode || 'balanced';
     const expressive = () => mode() === 'balanced' || mode() === 'playful';
@@ -38,7 +38,6 @@
     const cooldown = duration => mode() === 'playful' ? duration * .53 : duration;
     let hoverTarget, hoverId = '', hoverTimer;
     let swiping, lastSwipe = -6000, lastStartle = -16000;
-    let braced = false, lastBrace = -9000, lastScroll;
     let lastRotate = -4000, shakeStep, lastShake = -12000, sensorLockedUntil = 0;
     let physicalPose = '', inverted=false;
 
@@ -186,7 +185,7 @@
         } else if (zone === state.zone && state.waiting) {
             clearTimeout(state.turn); state.waiting = '';
         }
-        if (expressive() && look.speed > 1.7 && now - lastStartle > cooldown(15000) &&
+        if (mode() === 'playful' && look.speed > 1.7 && now - lastStartle > cooldown(15000) &&
             Math.abs(dx) < box.width && dy > -box.height * .45 && dy < box.height &&
             !look.pressed && !look.control && cue(actor, physics('startle',look.speed/5), 930, 'attention', '',
                 () => expressive() && cue(actor, 'curious-return', 950))) {
@@ -259,10 +258,9 @@
         const control = event.target.closest?.(formField);
         if (event.pointerType === 'touch') {
             if (event.type !== 'pointerdown') return;
-            touchY = event.clientY;
             touching = true;
             swiping = !control && !companion.contains(event.target) ?
-                {x:event.clientX, y:touchY, time:event.timeStamp} : null;
+                {x:event.clientX, y:event.clientY, time:event.timeStamp} : null;
         } else if (event.buttons || event.type !== 'pointermove') return;
         const gap = previousPointer?.type === event.pointerType ? event.timeStamp - previousPointer.time : Infinity;
         const speed = previousPointer && gap < 150 ? Math.hypot(event.clientX - previousPointer.x, event.clientY - previousPointer.y) / Math.max(14, gap) : 0;
@@ -288,19 +286,6 @@
         schedule({x:r.left+r.width*(vertical ? .5 : pct),y:r.top+r.height*(vertical?pct:.5),speed:0,pressed:true,control:true});
     }
     for(const event of ['focusin','input']) document.addEventListener(event,thumb,{passive:true});
-    function wheel(event) {
-        if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
-            scrollDirection = event.deltaY > 0 ? 'down' : 'up'; scrollAt = performance.now();
-        }
-    }
-    function keyActivity(event) {
-        engaged();
-        if (event.target.closest?.('input,select,textarea,button,[contenteditable=true]') || event.altKey || event.metaKey || event.ctrlKey) return;
-        if (['PageDown','ArrowDown','PageUp','ArrowUp',' '].includes(event.key)) {
-            scrollDirection = event.key.endsWith('Up') || event.key === ' ' && event.shiftKey ? 'up' : 'down';
-            scrollAt = performance.now();
-        }
-    }
     function touchMove(event) {
         if (event.touches.length !== 1) { swiping = null; return; }
         const y = event.touches[0]?.clientY;
@@ -319,42 +304,13 @@
                 }
             }
         }
-        if (touchY != null && y != null && Math.abs(y - touchY) >= 4) {
-            scrollDirection = y < touchY ? 'down' : 'up'; scrollAt = performance.now(); touchY = y;
-        }
     }
-    function touchEnd() { swiping = null; touchY = null; }
-    function scrolling(event) {
-        const time = performance.now();
-        if (!scrollDirection || time - scrollAt > 1200) return;
-        engaged();
+    function touchEnd() { swiping = null; }
+    function scrolling() {
+        // Scrolling is reading, not a request for a gesture or a new prop.
         hover(null);
-        const scroller = event.target === document ? document.scrollingElement : event.target;
-        if (!scroller) return;
-        const y = scroller.scrollTop;
-        if (lastScroll?.scroller === scroller && time - lastScroll.time < 110 &&
-            Math.abs(y - lastScroll.y) > Math.max(8, time - lastScroll.time) * 1.25 &&
-            expressive() && !braced && time - lastBrace > cooldown(6700) &&
-            cue(activeFigure(), physics('brace',Math.abs(y-lastScroll.y)/Math.max(8,time-lastScroll.time)/5), 1350)) {
-            braced = true; lastBrace = time;
-        }
-        lastScroll = {scroller, y, time};
-        clearTimeout(scrollTimer);
-        scrollTimer = setTimeout(() => {
-            const now = performance.now(), dir = scrollDirection;
-            scrollDirection = lastScroll = null;
-            if (braced) {
-                braced = false;
-                if (following) cue(activeFigure(), 'recover', 840);
-                return;
-            }
-            if (!following || !dir || now - lastScrollCue < 5000 ||
-                document.activeElement?.matches(formField)) return;
-            const actor = activeFigure();
-            const reading = document.elementsFromPoint(innerWidth / 2, innerHeight / 2)
-                .some(el => el.closest('.book-outline, #chapter-detail'));
-            if (reading && cue(actor, window.AmrCharacter && dir==='down'?'save-place':'bookmark', 1800)) lastScrollCue = now;
-        }, 190);
+        swiping = null;
+        scheduleRest(45000);
     }
     function leave(event) {
         if (event.pointerType !== 'touch' && !event.relatedTarget) clearLook();
@@ -593,8 +549,7 @@
                 document.addEventListener('pointerdown', pointer, { passive: true });
                 document.addEventListener('pointerout', leave, { passive: true });
                 document.addEventListener('pointercancel', clearLook, { passive: true });
-                document.addEventListener('keydown', keyActivity, { passive: true });
-                document.addEventListener('wheel', wheel, { passive: true });
+                document.addEventListener('keydown', engaged, { passive: true });
                 document.addEventListener('touchmove', touchMove, { passive: true });
                 document.addEventListener('touchend', touchEnd, { passive: true });
                 document.addEventListener('touchcancel', touchEnd, { passive: true });
@@ -604,15 +559,13 @@
                 document.removeEventListener('pointerdown', pointer);
                 document.removeEventListener('pointerout', leave);
                 document.removeEventListener('pointercancel', clearLook);
-                document.removeEventListener('keydown', keyActivity);
-                document.removeEventListener('wheel', wheel);
+                document.removeEventListener('keydown', engaged);
                 document.removeEventListener('touchmove', touchMove);
                 document.removeEventListener('touchend', touchEnd);
                 document.removeEventListener('touchcancel', touchEnd);
                 document.removeEventListener('scroll', scrolling, true);
                 touchEnd();
-                clearTimeout(scrollTimer); scrollDirection = lastScroll = null;
-                previousPointer = null; braced = false;
+                previousPointer = null;
                 clearTimeout(restTimer); clearTimeout(wakeTimer); restTimer = 0; asleep = null;
                 pageFigure?.dispatchEvent(new Event('amr-attention-stop'));
                 clearLook();

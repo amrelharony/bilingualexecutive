@@ -4,7 +4,7 @@
     'use strict';
     const modes = {
         professional:'A discreet result review and important milestones.',
-        balanced:'Natural gestures, study help and occasional surprises.',
+        balanced:'Amr stays in place and responds to your actions. He rests while you read.',
         playful:'More frequent reactions, small discoveries and playful gestures.',
         quiet:'A still companion. Tap for chat or drag to reposition.'
     };
@@ -20,6 +20,7 @@
     let playing, lastIdle = 0, lastAction = Date.now(), idleTimer, recent = [], lastGesture = 0;
     let previewTimer, struggleTimer, lastHint, greetingTimer, hiddenAt;
     let unanswered=0;
+    const resting = () => unanswered >= (mode === 'playful' ? 2 : 1);
     const movementHelp=document.getElementById('amr-movement-help');
     const fullHelp=movementHelp?.textContent;
     // Consult the visible receipt at playback, including for delayed rewards
@@ -91,9 +92,9 @@
     }
     function idle() {
         clearTimeout(idleTimer);
-        const delay = mode === 'playful' ? 16500 : 42000;
+        const delay = mode === 'playful' ? 16500 : 90000;
         const now = Date.now();
-        if (unanswered>=2 || document.hidden || reduced.matches || !['playful','balanced'].includes(mode)) return;
+        if (resting() || document.hidden || reduced.matches || !['playful','balanced'].includes(mode)) return;
         const remaining = Math.max(lastAction + delay,lastIdle + delay*1.7) - now;
         if (remaining > 0) { idleTimer = setTimeout(idle,remaining); return; }
         const pose = window.AmrPose?.current?.pose || '';
@@ -107,7 +108,8 @@
             if (next && offer(next,{caption,duration:caption?4400:next === 'sleepy' ? 3550 : 3050})) {
                 lastIdle = now;
                 // A stationary reader owes the mascot no response.
-                if (++unanswered>=2) return;
+                unanswered++;
+                if (resting()) return;
             }
         }
         idleTimer = setTimeout(idle,delay);
@@ -153,8 +155,8 @@
         lastAction = Date.now();
         if (e.type === 'pointermove') return;
         clearTimeout(greetingTimer);
-        if (e.type!=='focusin') {
-            const restart=unanswered>=2;
+        if (e.type!=='focusin' && (mode==='playful' || e.type!=='wheel')) {
+            const restart=resting();
             unanswered=0;
             if (restart) idle();
         }

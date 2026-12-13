@@ -55,9 +55,6 @@
         rotate: calc(var(--amr-shoulders-x,0) * 1.3deg);
         translate: 0 calc(var(--amr-shoulders-y,0) * .45%);
     }
-    /* The 44px square dock centers a 33×44 drawing. Its percentage padding
-       resolves against the hit target, not the narrower illustration. */
-    #amr-page-companion[data-compact=dock] .amr-page-sprite:is([data-pose^="gaze-"],[data-pose^="tool-"]) { padding-top: 29.25%; }
     .amr-page-sprite:is([data-pose^="gaze-"],[data-pose^="tool-"])::before {
         content:""; position:absolute; inset:0; pointer-events:none;
         background-image: inherit; background-size: inherit; background-position: inherit; background-repeat:no-repeat;

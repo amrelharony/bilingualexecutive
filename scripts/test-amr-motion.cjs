@@ -457,7 +457,7 @@ test('a missing walk animation preserves the requested direction on its standing
 });
 
 // Drive the same page and input handlers with a single deterministic animation clock.
-function stage() {
+function stage(panel = null) {
     let clock = 0, serial = 0, chats = 0, paint, saved;
     const tasks = new Map(), hovers = [];
     function later(fn, ms) { tasks.set(++serial, {fn, at:clock + ms}); return serial; }
@@ -489,7 +489,7 @@ function stage() {
             ...props
         };
     }
-    const reduced = node({matches:false}), shell = node({_x_dataStack:[]});
+    const reduced = node({matches:false}), shell = node({_x_dataStack:[],querySelector:()=>panel});
     const body = node({classList:{contains:() => false}});
     const tiltLabel = {};
     const button = node({setAttribute(k,v) {this[k]=v;}, querySelector:() => tiltLabel});
@@ -517,6 +517,7 @@ function stage() {
             return element;
         },
         body, hidden:false, activeElement:body, elementsFromPoint:() => [],
+        createTreeWalker:()=>({nextNode:()=>null}), createRange:()=>({}),
         querySelector:k => ({'.app-shell':shell, '[data-amr-page-toggle]':pageToggle})[k] || null,
         querySelectorAll:k => k === '[data-amr-tilt]' ? [button] : [],
         getElementById:id => ({'amr-page-companion':container,'amr-auto-position':automatic})[id]
@@ -530,7 +531,7 @@ function stage() {
     });
     window.addEventListener('amr-tool-hover', e => hovers.push(e.detail.tool));
     const context = {
-        window, document, screen:{}, innerWidth:420, innerHeight:840, navigator:{maxTouchPoints:1},
+        window, document, NodeFilter:{SHOW_TEXT:4}, screen:{}, innerWidth:420, innerHeight:840, navigator:{maxTouchPoints:1},
         Event:class {constructor(type) { this.type = type; }},
         CustomEvent:class {constructor(type, {detail}) { this.type = type; this.detail = detail; }},
         CSS:{escape:v => v}, getComputedStyle:() => ({getPropertyValue:() => ''}),
@@ -544,7 +545,7 @@ function stage() {
     }
     tick(30);
     return {
-        window, document, figure, sprite, button, tiltLabel, pageToggle, tick, node, hovers,automatic,statusNodes,
+        window, document, figure, sprite, container, button, tiltLabel, pageToggle, tick, node, hovers,automatic,statusNodes,
         loadLife() {
             document.documentElement=node();
             runInNewContext(readFileSync(join(root,'js/mascot/amr-life.js'),'utf8'),context,{filename:'amr-life.js'});
@@ -882,15 +883,80 @@ test('gravity-only phones lean both ways, reject bumps, reset on orientation and
     assert.equal(s.figure.style['--amr-tilt-x'],undefined);
 });
 
-test('rapid scrolling braces once and recovers, a horizontal swipe near Amr moves his jacket', () => {
+test('moving outward or dropping inside bottom navigation leaves Amr in the reserved corner', () => {
+    const s=stage();
+    const query=s.document.querySelector;
+    s.document.querySelector=k=>k==='.section-nav'?{
+        getBoundingClientRect:()=>({top:730,bottom:840,right:420,height:110})
+    }:query(k);
+    s.window.emit('resize'); s.tick(32);
+    const start=s.box();
+    assert.equal(start.bottom,832);
+    for (const key of ['ArrowRight','ArrowDown']) {
+        s.figure.emit('keydown',{key,preventDefault(){}});
+        assert.deepEqual(s.box(),start);
+        assert.equal(s.saved(),undefined);
+    }
+    s.point('pointerdown',360,780); s.tick(140);
+    s.point('pointermove',320,779); s.tick(140); s.point('pointerup',320,779);
+    assert.deepEqual(s.box(),start);
+    assert.equal(s.saved(),undefined);
+    s.point('pointerdown',360,780); s.tick(140);
+    s.point('pointermove',280,580); s.tick(140); s.point('pointerup',280,580);
+    s.tick(800);
+    assert.equal(s.box().top,start.top-200);
+    assert.equal(s.box().left,start.left-80);
+    assert.ok(s.saved());
+});
+
+test('a moving control takes priority without displacing the corner or a manually placed Amr', () => {
+    let controls=[];
+    const panel = {querySelectorAll:()=>controls};
+    const s=stage(panel);
+    for (const pinned of [false,true]) {
+        if (pinned) {
+            s.figure.emit('keydown',{key:'ArrowLeft',shiftKey:true,preventDefault(){}});
+            s.tick(1000);
+        }
+        const start=s.box(), saved=s.saved();
+        assert.equal(!!saved,pinned);
+        for (const overlap of [true,false,true,false]) {
+            controls=overlap ? [{getBoundingClientRect:()=>start}] : [];
+            s.document.emit('scroll',{target:panel});
+            assert.equal(s.container.dataset.scrolling,'true');
+            s.tick(240);
+            assert.equal(s.container.dataset.scrolling,undefined);
+            assert.equal(!!s.container.dataset.yielding,overlap);
+            assert.deepEqual(s.box(),start);
+            assert.equal(s.container.dataset.compact,undefined);
+            assert.deepEqual(s.saved(),saved);
+        }
+    }
+});
+
+test('scrolling through the book does not request bookmark poses or interrupt a tool', () => {
+    const s=stage();
+    s.document.elementsFromPoint=()=>[s.node({closest:()=>true})];
+    for(const pose of ['reading','tool-dataswamp','tool-result']) {
+        s.window.emit('amr-pose-change',{detail:{pose}});
+        const start=s.box();
+        s.document.emit('keydown',{key:'PageDown',target:s.document.body});
+        s.document.emit('scroll',{target:s.node({scrollTop:460})});
+        s.tick(400);
+        assert.equal(s.pose(),pose);
+        assert.deepEqual(s.box(),start);
+    }
+});
+
+test('rapid scrolling stays calm and a deliberate horizontal swipe near Amr moves his jacket', () => {
     const s = stage();
     s.document.emit('wheel',{deltaY:240,deltaX:0});
     const panel = s.node({scrollTop:0});
     s.document.emit('scroll',{target:panel});
     s.tick(24); panel.scrollTop = 70;
     s.document.emit('scroll',{target:panel});
-    assert.equal(s.pose(),'brace');
-    s.tick(205); assert.equal(s.pose(),'recover');
+    assert.equal(s.pose(),'idle');
+    s.tick(205); assert.equal(s.pose(),'idle');
     s.tick(1000);
     s.document.emit('pointerdown',{pointerType:'touch',isPrimary:true,clientX:180,clientY:770});
     s.tick(60);
@@ -906,7 +972,7 @@ test('rapid scrolling braces once and recovers, a horizontal swipe near Amr move
     assert.equal(s.pose(),'idle');
 });
 
-test('a hold uses actual dock artwork bounds and a raised wrist takes priority over the head',()=>{
+test('a hold uses actual artwork bounds and a raised wrist takes priority over the head',()=>{
     const s=stage();
     const rect={left:336.5,top:750,width:33,height:44};
     const canvas=s.node({width:192,height:256,getBoundingClientRect:()=>rect,

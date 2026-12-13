@@ -36,10 +36,11 @@ test('unanswered idle gestures stop, stay paused under a cover and resume only o
     for(const mode of ['balanced','playful','quiet','professional']){
         const f=stage(mode);f.cover(true);f.step(120000);assert.equal(f.seen.length,0);
         f.cover(false);f.step(1800000);
-        const n=['balanced','playful'].includes(mode)?2:0;
+        const n=mode==='playful'?2:mode==='balanced'?1:0;
         assert.equal(f.seen.length,n);assert.equal(new Set(f.seen).size,n);
         f.send({type:'pointermove'});f.step(450000);assert.equal(f.seen.length,n);
-        f.send({type:'wheel'});f.step(450000);assert.equal(f.seen.length,n*2);
+        f.send({type:'wheel'});f.step(450000);assert.equal(f.seen.length,mode==='playful'?n*2:n);
+        f.send({type:'input',target:{closest:()=>null}});f.step(450000);assert.equal(f.seen.length,mode==='playful'?n*3:n*2);
         assert.equal(f.help.textContent.includes('Hold'),mode!=='quiet');
     }
 });

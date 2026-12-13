@@ -5,15 +5,55 @@
     --amr-safe-bottom: env(safe-area-inset-bottom, 0px);
     position: fixed;
     z-index: 72;
-    width: clamp(72px, 19vw, 88px);
+    width: 72px;
     aspect-ratio: 3/4;
     left: 0;
     top: 0;
     isolation: isolate;
     pointer-events: none;
 }
-@media (max-height: 420px) and (orientation: landscape) {
-    #amr-page-companion { width: 64px; }
+/* Size follows screen width only. Mobile browser chrome changing height
+   must never resize the artwork or move it to another part of the page. */
+@media (max-width: 1149px) {
+    #amr-page-companion { width: 60px; }
+}
+@media (max-width: 699px) {
+    #amr-page-companion { width: 48px; }
+    /* Leave the end of the bottom bar clear for the same floating button.
+       An open menu or chat must not reflow the navigation links. */
+    .app-shell:not([data-amr-off]) .section-nav {
+        padding-block: 12px calc(12px + env(safe-area-inset-bottom));
+    }
+    .app-shell[data-amr-corner] .section-nav {
+        padding-right: calc(52px + max(8px, env(safe-area-inset-right)));
+    }
+    /* Leave a clear spot for chat after the last input or result. */
+    .app-shell[data-amr-corner] :is(.tool-flow-frame,.tool-overlay) {
+        padding-bottom: calc(80px + env(safe-area-inset-bottom));
+        scroll-padding-bottom: calc(80px + env(safe-area-inset-bottom));
+    }
+    .app-shell .section-nav-inner {
+        grid-template-columns: 1fr minmax(max-content,1fr) repeat(3,1fr);
+    }
+    .app-shell .section-nav button {
+        min-width: 44px;
+        font-size: min(.72rem, 4.5vw);
+    }
+}
+@media (min-width: 700px) and (max-width: 1149px) {
+    .app-shell[data-amr-corner] .section-nav { max-width: calc(100% - 144px); }
+}
+/* On a crowded page keep the target in place. Give taps and swipes to
+   the page below it. Keyboard users can still focus and activate Amr. */
+#amr-page-companion:is([data-yielding],[data-scrolling]):not([data-dragging]) .amr-page-figure {
+    pointer-events: none;
+}
+#amr-page-companion[data-yielding]:not([data-dragging]) .amr-page-figure > *,
+#amr-page-companion[data-yielding]:not([data-dragging]) .amr-page-figure::before {
+    opacity: .14;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .amr-page-figure > *, .amr-page-figure::before { transition: opacity .18s ease-out; }
 }
 #amr-page-companion [hidden], #amr-page-companion[hidden], [data-amr-tilt][hidden],
 body.zen-mode #amr-page-companion { display: none !important; }
@@ -35,8 +75,6 @@ body.zen-mode #amr-page-companion { display: none !important; }
 }
 .amr-page-sprite[data-frame] + .amr-page-fallback { display: none; }
 #amr-page-companion[data-dragging] .amr-page-figure { cursor: grabbing; }
-#amr-page-companion[data-compact="pinned"]:not([hidden]) { width:44px;height:44px; }
-#amr-page-companion[data-compact="pinned"] .amr-page-sprite { inset:0 5.5px; }
 #amr-page-companion :focus-visible { outline: 2px solid var(--shell-accent); outline-offset: 2px; }
 .amr-page-note {
     position: absolute; bottom: 4px; right: calc(100% + 3px);
@@ -58,7 +96,7 @@ body.zen-mode #amr-page-companion { display: none !important; }
     .amr-page-sprite {
         transform: rotate(var(--amr-pull, 0deg));
         rotate: calc(var(--amr-tilt-x, 0) * 7deg);
-        transition: transform .12s ease-out, rotate .1s ease-out;
+        transition: transform .12s ease-out, rotate .1s ease-out, opacity .18s ease-out;
     }
     /* Individual rotation precedes mirroring of left-facing artwork. */
     #amr-page-companion .amr-page-sprite:is([data-pose^="gaze-"],[data-pose^="tool-"]) {
