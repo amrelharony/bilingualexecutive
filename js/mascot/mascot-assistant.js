@@ -64,16 +64,17 @@
       <section class="amr-tool-finder" aria-label="Search the book toolkit" hidden>
         <label for="amr-chat-search" class="amr-finder-heading">What do you need to do?</label>
         <div class="amr-tool-query"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" id="amr-chat-search" autocomplete="off" enterkeyhint="search" placeholder="Try “data quality” or “cost”" aria-label="Search by tool or task" aria-controls="amr-tool-matches"></div>
-        <p class="amr-tool-count" role="status"></p>
+        <p class="amr-tool-count"></p>
         <div class="amr-tool-matches" id="amr-tool-matches"></div>
       </section>
       <section id="amr-chat-gallery" aria-label="Amr’s scenes" hidden>
         <div class="amr-scene-search">
           <label class="amr-tool-query"><i aria-hidden="true" class="fa-solid fa-magnifying-glass"></i><input type="search" autocomplete="off" enterkeyhint="search" placeholder="Find a scene" aria-label="Find a scene" aria-controls="amr-scene-list"></label>
-          <p class="amr-scene-count" role="status"></p>
+          <p class="amr-scene-count"></p>
         </div>
         <div id="amr-scene-list"></div>
       </section>
+      <span class="sr-only amr-search-status" role="status" aria-atomic="true"></span>
       <form class="mascot-input-wrap">
         <div class="amr-data-bar">
           <button class="amr-route" type="button" aria-haspopup="dialog"><i aria-hidden="true" class="fa-solid fa-lock"></i><span>Chat privacy</span></button>
@@ -283,7 +284,7 @@
       if (!draft) offlineDraft=false;
       else if (!chat.canTryOnline || navigator.onLine===false) offlineDraft=true;
     }
-    const local=mode!=='ask'||resultIntent(draft)||(draft!==askDraft && dialogue.guideCommand(draft))||dialogue.arabicHelp(draft)||draft.toLowerCase()==='dance';
+    const local=mode!=='ask'||sceneCommand(draft)||resultIntent(draft)||(draft!==askDraft && dialogue.guideCommand(draft))||dialogue.arabicHelp(draft);
     const ar=dialogue.arabic(draft);
     const attached=attach.checked && dialogue.preview(context.outcome).length;
     const history=!context.tool && remember.checked;
@@ -327,12 +328,12 @@
     return available(true) && !reducePortrait.matches && !narration && !recognition && !session &&
       ['balanced','playful'].includes(window.AmrLife?.mode);
   }
-  function gesture(pose) {
+  function gesture(pose, then, duration) {
     if (!pose || streaming || !responsivePortrait()) return;
     const replay = sprite.dataset.pose === pose;
     paintPortrait({pose});
     if (replay) window.AmrArt?.replay?.(sprite);
-    gestureTimer = setTimeout(restPortrait, window.AmrArt?.preview?.(pose)?.duration || 1200);
+    gestureTimer = setTimeout(then || restPortrait, duration || window.AmrArt?.preview?.(pose)?.duration || 1200);
   }
   portrait.addEventListener('click', event => {
     if (narration) return stopVoice();
@@ -348,11 +349,27 @@
     gesture(pose ?? 'wave');
   });
 
+  // Only the current reply informs the expression. Never celebrate a risk
+  // or a negative outcome on the strength of a few encouraging words.
+  function answerGesture(question, answer, error) {
+    if (error) return 'feel-concerned-1';
+    const thanks = /^(?:thanks|thank you|thx|ty|cheers|shukran|شكرً?اً?|متشكر|تسلم)(?:\s+(?:so much|very much|a lot))?(?:[,،]?\s+(?:amr|يا عمرو))?[.!،,؟\s]*$/iu.test(question);
+    if (thanks) return 'bashful';
+    if (context.outcome || window.AmrLife?.cautious?.()) return 'feel-reflective-1';
+    const words = answer.toLowerCase().match(/\p{L}+/gu) || [];
+    let warm = 0;
+    for (const word of words) {
+      if (/^(?:bad|wrong|hate|terrible|confused|broken|error|annoying|frustrated|disappointed|awful|problem|fail(?:ed|ure)?|stuck|issue|risk|loss|avoid|خطأ|مشكلة|فشل|خطر|مخاطر|خسارة)$/.test(word)) return 'feel-reflective-1';
+      if (/^(?:thanks|great|awesome|love|cool|nice|helpful|amazing|excellent|perfect|good|appreciate|wonderful|fantastic|brilliant|ممتاز|رائع|مفيد|جيد|أحسنت)$/.test(word)) warm++;
+    }
+    return warm >= 4 ? 'delight' : 'key-point';
+  }
+
   // This belongs to one new Ask turn, never to restored messages. Only the
   // existing mouth renderer sees short slices of text. Audio stays opt-in.
   function replyPortrait(question, submittedContext) {
     let active = responsivePortrait() && !input.value.trim();
-    let moving = false, gap, lastWrite = -Infinity;
+    let moving = false, gap, lastWrite = -Infinity, length = 0;
     const current = () => active && mode === 'ask' && context.key === submittedContext &&
       responsivePortrait() && gallery.hidden && !input.value.trim();
     if (active) paintPortrait({pose:'thinking'});
@@ -366,16 +383,21 @@
       pause();
     }
     function write(text) {
-      if (!text || !current() || !window.AmrCharacter?.speak) return;
+      // The stream delivers all words so far. A duplicate or whitespace
+      // heartbeat should not keep the mouth moving through a pause.
+      if (!text || !current() || !window.AmrCharacter?.speak || text.length <= length) return;
+      const words = text.slice(length).trim();
+      length = text.length;
+      if (!words) return;
       clearTimeout(gap);
-      gap = setTimeout(pause, 340);
+      gap = setTimeout(pause, 280);
       const now = performance.now();
       if (now - lastWrite < 180) return;
       lastWrite = now;
       moving = true;
       window.AmrCharacter.speak(sprite,true,text.slice(-16),1.4);
     }
-    function finish(error) {
+    function finish(error, answer = '') {
       if (!active) return;
       const react = current();
       cancel();
@@ -383,10 +405,9 @@
         if (!narration && !recognition) restPortrait();
         return;
       }
-      const thanks = /^(?:thanks|thank you|thx|cheers|shukran|شكرً?اً?|متشكر|تسلم)(?:\s+(?:so much|very much|a lot))?(?:[,،]?\s+(?:amr|يا عمرو))?[.!،,؟\s]*$/iu.test(question);
-      if (error) gesture('feel-concerned-1');
-      else if (thanks) gesture('bashful');
-      else gesture(context.outcome ? 'feel-reflective-1' : 'key-point');
+      const pose = answerGesture(question, answer, error);
+      if (!error) window.AmrInteractions?.record?.(pose === 'bashful' ? 'thanked' : 'chatted');
+      gesture(pose);
     }
     return {write, finish, cancel};
   }
@@ -457,6 +478,7 @@
   }
   window.addEventListener('amr-bridge-change',()=>{if(panel.open) updateShortcuts();});
   window.addEventListener('amr-guide-change',()=>{if(panel.open) updateShortcuts();});
+  let lastPanelPoint = -Infinity;
   function openPanel(invoker, requestedMode) {
     // A close event is queued. Finish clearing the old voice/request state
     // before a rapid reopen starts a new exchange.
@@ -491,7 +513,15 @@
     const greeting=pageFigure?.dataset.amrGreeting;
     if (pageFigure) delete pageFigure.dataset.amrGreeting;
     if (responsivePortrait() && !requestedMode && invoker===pageFigure && greeting) gesture(greeting);
-    else restPortrait();
+    else if (responsivePortrait() && window.AmrLife?.mode==='playful' && !requestedMode &&
+        !context.outcome && !context.tool && !window.AmrLife.cautious?.() && performance.now()-lastPanelPoint>=60000) {
+      // Point into the actual conversation. A pat, a result or a voice request
+      // takes precedence and never queues another greeting behind it.
+      const box=panel.getBoundingClientRect(), face=portrait.getBoundingClientRect();
+      const side=face.left+face.width/2 < box.left+box.width/2?'right':'left';
+      gesture('point-'+side+'-down');
+      lastPanelPoint=performance.now();
+    } else restPortrait();
     updateViewport();
     updateSend();
     if (showLatest || context.outcome || (conversation && changedContext)) updateScroll(true);
@@ -519,6 +549,7 @@
   panel.addEventListener('close', finishClose);
   function finishClose() {
     if (panel.open || !panel.classList.contains('open')) return;
+    clearSearchNote();
     cancelReply();
     if (privacy.open) privacy.close();
     attach.checked=false;
@@ -560,7 +591,7 @@
     routeHint(draft);
     const excess=input.value.length-input.maxLength;
     const over=excess>0;
-    send.disabled = input.disabled || !draft || over || (mode === 'ask' && !resultAnswer(draft) && (streaming || Date.now() - lastSubmit < 1500));
+    send.disabled = input.disabled || !draft || over || (mode === 'ask' && !resultAnswer(draft) && (streaming || !sceneCommand(draft) && Date.now() - lastSubmit < 1500));
     input.setAttribute('aria-invalid',String(over));
     if(over) voiceStatus.textContent=dialogue.arabic(draft)?'تم حفظ النص كاملًا هنا. اختصره إلى 500 حرف قبل الإرسال.':
       'Full draft kept here. Shorten by '+excess+(excess===1?' character':' characters')+' before sending.';
@@ -1083,7 +1114,25 @@
     ['marginrisk', 'Assess revenue risk'],
     ['glossary', 'Look up a term']
   ]);
+  // The visible counter updates as the reader types. Screen readers hear
+  // only the last count once they have paused, never the whole opening list.
+  const searchStatus = panel.querySelector('.amr-search-status');
+  let searchTimer;
+  function clearSearchNote() {
+    clearTimeout(searchTimer);
+    searchStatus.textContent = '';
+  }
+  function searchNote(field, count) {
+    clearSearchNote();
+    const term = field.value.trim();
+    if (!term) return;
+    searchTimer = setTimeout(() => {
+      if (panel.open && term === field.value.trim() && !field.closest('[hidden]'))
+        searchStatus.textContent = count + ' · ' + term;
+    }, 450);
+  }
   function syncFinder() {
+    clearSearchNote();
     const searching = panel.classList.contains('amr-finding');
     const secondary = !modeList.hidden || !gallery.hidden || searching;
     shortcuts.querySelector('[data-shortcut="guide"]').hidden = !conversation && Boolean(context.tool);
@@ -1101,7 +1150,7 @@
       inline || searching ? 'Find the right tool' : context.tool?.label || context.chapter?.title || 'The Bilingual Executive';
   }
 
-  function renderMatches() {
+  function renderMatches(event) {
     const view = window.Alpine?.$data(appShell);
     const query = finderQuery.value.trim().toLocaleLowerCase();
     const matches = [];
@@ -1119,6 +1168,7 @@
     const rows = query ? matches : [...popular.keys()].map(id => matches.find(row => row.tool.id === id)).filter(Boolean);
     if (query) count.textContent = matches.length ? matches.length + (matches.length === 1 ? ' matching tool' : ' matching tools') : 'No matching tools. Try “data”, “cost” or “risk”.';
     else count.textContent = rows.length ? 'Popular tasks' : 'Loading the toolkit…';
+    if (event?.type === 'input') searchNote(finderQuery, count.textContent);
     for (const {tool, group} of rows) {
       const link = document.createElement('a');
       link.href = '#tool/' + encodeURIComponent(tool.id);
@@ -1160,20 +1210,51 @@
     }
   }, {root:sceneList,rootMargin:'100px'}) : null;
 
-  const previewInChat = () => !pageFigure || document.body.classList.contains('zen-mode') ||
+  const previewInChat = () => streaming || !pageFigure || document.body.classList.contains('zen-mode') ||
     Boolean(window.Alpine?.$data(appShell)?.activeChapterId) ||
     pageFigure.closest('[data-yielding]') || document.querySelector('[data-amr-page-toggle]')?.getAttribute('aria-pressed') === 'false';
-  function renderScenes() {
+  function playScene(scene) {
+    if (scene.kind ? !window.AmrScenes?.allowed(scene.pose) : !window.AmrGallery?.duration(scene.id)) {
+      renderScenes();
+      return;
+    }
+    clearSearchNote();
+    clearTimeout(gestureTimer);
+    // Keep the on-page figure out of the way of controls. His chat
+    // avatar can play a scene without undoing the reader's preferences.
+    // Closing chat would abort a live reply. Bring that turn back
+    // into view and act out the chosen scene on the portrait.
+    if (previewInChat()) {
+      const pose = scene.kind ? window.AmrScenes?.replay(scene) : scene.id;
+      if (!pose) return;
+      if (streaming) showScenes(false,true);
+      paintPortrait({pose});
+      window.AmrArt?.replay(sprite);
+      gestureTimer = setTimeout(restPortrait, scene.kind ? 6500 : window.AmrGallery.duration(scene.id) + 800);
+      if (!gallery.hidden) gallery.querySelector('.amr-scene-count').textContent = 'In chat · ' + scene.label;
+      searchStatus.textContent = 'In chat · ' + scene.label;
+      return;
+    }
+    // Wait until the companion is visible and focus has returned.
+    panel.close();
+    requestAnimationFrame(() => {
+      if (panel.open) return;
+      if (scene.kind) window.dispatchEvent(new CustomEvent('amr-scene-preview', {detail:{kind:scene.kind}}));
+      else window.dispatchEvent(new CustomEvent('amr-gallery-play', {detail:{id:scene.id}}));
+    });
+  }
+  function renderScenes(event) {
     thumbs?.disconnect();
     sceneList.replaceChildren();
     sceneList.scrollTop = 0;
-    const terms = sceneQuery.value.trim().toLocaleLowerCase().split(/\s+/);
+    const fold = text => text.toLocaleLowerCase().replace(/[‘’]/g, "'");
+    const terms = fold(sceneQuery.value.trim()).split(/\s+/);
     const library = window.AmrGallery?.list() || [];
     const current = (window.AmrPose?.scenes || []).filter(s => window.AmrScenes?.allowed?.(s.pose) !== false)
       .map(s => ({kind:s.kind, pose:s.pose, label:s.action, group:'Today', thumbnail:window.AmrArt?.preview?.(s.pose)?.thumbnail}));
     const groups = new Map();
     for (const scene of [...current, ...library]) {
-      const words = [scene.label,scene.group,scene.id].join(' ').toLocaleLowerCase();
+      const words = fold([scene.label,scene.group,scene.id].join(' '));
       if (!terms.every(term => words.includes(term))) continue;
       if (!groups.has(scene.group)) groups.set(scene.group, []);
       groups.get(scene.group).push(scene);
@@ -1194,31 +1275,7 @@
           else image.style.background = scene.thumbnail;
         } else image.innerHTML = '<i class="fa-regular fa-sun"></i>';
         button.children[1].textContent = scene.label;
-        button.addEventListener('click', () => {
-          if (scene.kind ? !window.AmrScenes?.allowed(scene.pose) : !window.AmrGallery?.duration(scene.id)) {
-            renderScenes();
-            return;
-          }
-          clearTimeout(gestureTimer);
-          // Keep the on-page figure out of the way of controls. His chat
-          // avatar can play a scene without undoing the reader's preferences.
-          if (previewInChat()) {
-            const pose = scene.kind ? window.AmrScenes?.replay(scene) : scene.id;
-            if (!pose) return;
-            paintPortrait({pose});
-            window.AmrArt?.replay(sprite);
-            gestureTimer = setTimeout(restPortrait, scene.kind ? 6500 : window.AmrGallery.duration(scene.id) + 800);
-            gallery.querySelector('.amr-scene-count').textContent = 'In chat · ' + scene.label;
-            return;
-          }
-          // Wait until the companion is visible and focus has returned.
-          panel.close();
-          requestAnimationFrame(() => {
-            if (panel.open) return;
-            if (scene.kind) window.dispatchEvent(new CustomEvent('amr-scene-preview', {detail:{kind:scene.kind}}));
-            else window.dispatchEvent(new CustomEvent('amr-gallery-play', {detail:{id:scene.id}}));
-          });
-        });
+        button.addEventListener('click', () => playScene(scene));
         sceneList.append(button);
         total++;
       }
@@ -1226,6 +1283,7 @@
     gallery.querySelector('.amr-scene-count').textContent = total ?
       total + (total === 1 ? ' scene. ' : ' scenes. ') + (previewInChat() ? 'Choose one to preview it in chat.' : 'Choose one to play it on the page.') :
       'No matching scenes. Try another word.';
+    if (event?.type === 'input') searchNote(sceneQuery, total + (total === 1 ? ' scene' : ' scenes'));
   }
   function showScenes(open, focus) {
     log.hidden = form.hidden = open;
@@ -1234,7 +1292,7 @@
     syncFinder();
     if (open) {
       stopVoice();
-      if (activeRequest) stopPresentation();
+      if (activeRequest || gestureTimer) stopPresentation();
       sceneQuery.value = '';
       renderScenes();
       if (focus) back.focus({preventScroll:true});
@@ -1253,6 +1311,7 @@
     if (inSearch && event.key === 'Escape' && sceneQuery.value) {
       event.preventDefault();
       event.stopPropagation();
+      clearSearchNote();
       sceneQuery.value = '';
       renderScenes();
       return;
@@ -1282,12 +1341,20 @@
   });
   finderQuery.addEventListener('input', renderMatches);
   finderQuery.addEventListener('keydown', event => {
-    if (event.isComposing || !['ArrowDown', 'Enter'].includes(event.key)) return;
+    if (event.isComposing || event.keyCode === 229 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    if (event.key === 'Escape' && finderQuery.value) {
+      event.preventDefault();
+      event.stopPropagation();
+      clearSearchNote();
+      finderQuery.value = '';
+      renderMatches();
+      return;
+    }
+    if (!['ArrowDown', 'Enter'].includes(event.key)) return;
     const links = finder.querySelectorAll('.amr-tool-matches a');
     if (!links.length) return;
     event.preventDefault();
-    if (event.key === 'Enter' && links.length === 1) links[0].click();
-    else links[0].focus();
+    links[0].focus();
   });
   document.addEventListener('alpine:initialized', () => {
     if (!finder.hidden) renderMatches();
@@ -1360,9 +1427,84 @@
     presentLocal([text, ...views].join('\n'), context.tool.label, focusReply);
   }
 
+  // Agile story names and pack numbers select related book illustrations.
+  // These commands never send a prompt, record a result or run a tool.
+  const stories = [
+    ['quiz-review','reviewer','ai','review','robot'], ['chess-match','dino','dinosaur','priorities'],
+    ['late','rabbit','deadline'], ['paper-storm','octopus','overload'], ['tea','ahwa','debrief'],
+    ['catch-papers','escape','sticky'], ['turn-page','comic','idea'], ['reset-lever','retry'],
+    ['feel-relaxed-2','quiet','bell']
+  ];
+  // One entry per reference pack in numerical order. Show each scene's
+  // actual book title, even when several packs share an illustration here.
+  const packs = [
+    'save-place highlight turn-page thinking listen signed-copy key-point turn-page',
+    'edge-seat make-umbrella signed-copy bookmark save-place highlight turn-page signed-copy',
+    'listen thinking retrieve-folder file-away change-tools peek polish lean-in',
+    'inspect-roi quiz-review present technical-debt check-math inspect-roi report-ready span-gap',
+    'debt-pack check-math open-vault quiz-review file-away catch-pointer present compare-phones',
+    'quiz-review reset-lever retrieve-folder check-math weigh hint miniature-bank thinking',
+    'reset-lever quiz-review compare-phones span-gap key-point pull-lever weigh weigh',
+    'retrieve-folder compare-phones peek check-math listen open-vault file-away present',
+    'listen thinking lean-in mirror-talk high-five-ready hint hint listen',
+    'inspect-roi mirror-talk present change-tools catch-pointer weigh walk-across miniature-bank',
+    'lighten-load polish walk-right peek span-gap debt-pack weigh change-tools',
+    'chess-match reset-lever pull-lever open-vault thinking listen check-math pull-lever',
+    'span-gap swing-left file-away thinking peek reset-lever file-away bookmark',
+    'stretch notice-right save-place edge-seat feel-relaxed-2 fix-hair point-left-middle retrieve-folder',
+    'straighten fix-hair catch-papers swing-right recover drop-pen span-gap make-chair',
+    'edge-seat catch-papers miniature-bank peek'
+  ].join(' ').split(' ');
+  let storyIndex = -1;
+  function sceneCommand(text) {
+    return /^(?:\/?dance|\/play(?:\s+([\s\S]+))?)$/i.exec(text);
+  }
+  function sceneFor(name) {
+    const library = window.AmrGallery?.list() || [];
+    const allowed = id => library.find(scene => scene.id === id);
+    if (!name) {
+      for (let step = 1; step <= stories.length; step++) {
+        const index = (storyIndex + step) % stories.length;
+        const scene = allowed(stories[index][0]);
+        if (scene) { storyIndex = index; return scene; }
+      }
+      return;
+    }
+    const key = name.trim().toLowerCase();
+    if (/^x\d{3}$/.test(key)) return allowed(packs[Number(key.slice(1))-1]);
+    const index = stories.findIndex(row => row.includes(key));
+    if (index < 0) return library.find(s => s.id.toLowerCase() === key || s.label.toLowerCase() === key);
+    const scene = allowed(stories[index][0]);
+    if (scene) storyIndex = index;
+    return scene;
+  }
+  function performCommand(command) {
+    const dance = !command[0].toLowerCase().startsWith('/play');
+    const scene = !dance && sceneFor(command[1]);
+    if (!dance && !scene) return 'Scene unavailable. Try /play or choose one from Scenes.';
+    if (!responsivePortrait()) return 'Motion is off. Choose Balanced or Playful and check reduced motion.';
+    window.AmrInteractions?.record?.('played');
+    if (dance) {
+      gesture('wave', () => gesture('cheer', () => gesture('wiggle'), 1000), 800);
+      return 'Amr dances.';
+    }
+    gesture(scene.id);
+    return 'Amr · ' + scene.label;
+  }
+
   function submitQuestion(value, focusReply = false, clearDraft = true) {
     const question = value.trim();
     if (!question || input.disabled || value.length>input.maxLength) return;
+    const command = mode === 'ask' && sceneCommand(question);
+    if (command) {
+      if (streaming) return;
+      stopVoice();
+      stopPresentation();
+      if (clearDraft) input.value = '';
+      voiceStatus.textContent = performCommand(command);
+      updateSend();
+      return;
+    }
     const selectedMode = mode;
     refreshContext(mode === 'ask' && Boolean(resultIntent(question)));
     if (mode !== selectedMode) return;
@@ -1371,17 +1513,20 @@
       cancelReply();stopVoice();
       if(clearDraft)input.value='';
       voiceStatus.textContent=dialogue.arabic(question)?'تم الإلغاء.':'Canceled.';
+      gesture('agree');
       updateSend();
       return;
     }
     if(guide==='offer') {
       stopVoice();
+      gesture('listen-close');
       voiceStatus.textContent='Choose a mode or ask without switching. Your draft is still here.';
       prompts.replaceChildren();
       const option=window.AmrGuide?.intent(question);
       if(option) action(modes[option][0],'route',()=>chooseMode(option,question));
       action('Keep editing in Ask','comments',()=>{
         askDraft=input.value.trim();
+        gesture('agree');
         initialPrompts();
         voiceStatus.textContent='Check the privacy setting, then send when ready.';
         updateSend();
@@ -1430,13 +1575,6 @@
       updateSend();
       return;
     }
-    if (question.toLowerCase() === 'dance') {
-      labelAnswer(appendMessage('bot', 'Here’s my celebration dance!'),'Amr');
-      gesture('cheer');
-      updateScroll(true);
-      updateSend();
-      return;
-    }
     lastSubmit = Date.now();
     streaming = true;
     updateSend();
@@ -1448,11 +1586,11 @@
     if (focusReply) { reply.tabIndex = -1; reply.focus({ preventScroll: true }); }
     updateScroll(true);
 
-    function finish(error = false) {
+    function finish(error = false, text = '') {
       activeRequest=null;
       streaming = false;
       reply.removeAttribute('aria-busy');
-      response.finish(error);
+      response.finish(error, text);
       updateSend();
       clearTimeout(promptTimer);
       promptTimer = setTimeout(() => {
@@ -1499,7 +1637,9 @@
         else showPrompts(chat.getFollowUps(result.matches.map(match => match.entry.cat)).filter(item => item !== question));
         if (!context.outcome && Date.now() - lastSubmit < 1500) prompts.querySelectorAll('button').forEach(button => { button.disabled = true; });
       }
-      finish();
+      // The deliberate offline guide is a normal answer. A failed online
+      // request that fell back to the guide deserves a different expression.
+      finish(info.source === 'kb' && !localOnly, info.source === 'kb' ? '' : answer);
       if (mode === 'ask' && reply.isConnected && submittedContext === context.key) {
         revealReply(reply, follow);
         if (panel.open) playCue(620);

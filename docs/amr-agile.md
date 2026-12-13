@@ -4,7 +4,7 @@ The [Agile Toolkit](https://agile.amrelharony.com/) informed the interactions, c
 
 ## Controls
 
-- Tap Amr to open chat. Ctrl or Command with J toggles chat outside editors. More options offers the four corners and automatic placement. For precise placement, drag in Balanced or use the arrow keys.
+- Tap Amr to open chat. Ctrl or Command with J toggles chat outside editors. More options offers the four corners and automatic placement. In Balanced, drag or use the arrow keys for precise placement. In Playful, the arrows move between corners. Shift plus an arrow moves by 40 pixels.
 - Hold Amr in an open tool to watch a short demonstration with that tool's own props. A demonstration plays neutral frames only. It never records work, creates a result or changes sync state.
 - Elsewhere, hold his hand for a high-five, his head for a pat or his shoes for a surprised reaction. Playful adds movement when thrown and more spontaneous reactions.
 - Choose Scenes to browse the book artwork. The current time, weather and calendar can supply additional choices. Check the seasonal setting and fasting rules when displaying and playing scenes.
@@ -23,6 +23,12 @@ The [Agile Toolkit](https://agile.amrelharony.com/) informed the interactions, c
 A scroll never scales or fades the illustration. The head follows the reading direction briefly with a cooldown. A new touch after scrolling takes priority over tilt. A steady phone angle releases the lean after 2.6 seconds, preserving calibration. The gaze and head joints also track 16 pointer directions and optional tilt. Amr keeps his current props. Touch phones use a 48 by 64 CSS pixel frame in both orientations.
 
 In the automatic or bottom-right corner, phone navigation leaves room for Amr. Portrait tools at least 500 CSS pixels tall use the same space for a single chat control. The prompt follows the same example, result or saved comparison that chat can discuss. It contracts to the figure while the keyboard or zoom reduces available room. In tighter layouts or other manually chosen positions, the hit area excludes underlying controls. Moving the character never changes the input or result.
+
+## Extra controls
+
+In Ask, type `/dance`, `/play high-five` or `/play x001` through `/play x124`. These local commands use book scenes and stay out of the message history. In Balanced or Playful, try ↑ ↑ ↓ ↓ ← → ← → B A away from controls and text fields.
+
+See the [interaction comparison and device checks](amr-interaction-audit.md) for differences from Agile.
 
 ## Verification
 

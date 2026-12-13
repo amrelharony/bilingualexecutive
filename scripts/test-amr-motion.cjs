@@ -623,11 +623,36 @@ test('tablet, desktop and unknown screen sizes retain normal layout breakpoints'
     }
 });
 
+test('an eleven pixel drag suppresses chat even at the phone navigation boundary',()=>{
+    for (const mode of ['balanced','playful']) {
+        const s=stage();s.mode(mode);
+        s.point('pointerdown',360,785);
+        s.tick(100);
+        s.point('pointermove',349,785);
+        s.tick(540);
+        s.point('pointerup',349,785);
+        s.figure.emit('click',{detail:1});
+        s.tick(850);
+        assert.equal(s.chats(),0);
+        s.point('pointerdown',360,785);s.point('pointerup',360,785);
+        s.figure.emit('click',{detail:1});assert.equal(s.chats(),1);
+    }
+});
+
+test('Playful arrows change corners with no repeated flight and no chat',()=>{
+    const s=stage();s.mode('playful');
+    const arrow=(key,repeat=false)=>s.figure.emit('keydown',{key,repeat,preventDefault(){}});
+    arrow('ArrowUp');s.tick(800);assert.equal(s.window.AmrStage.corner(),'top-right');
+    arrow('ArrowLeft');s.tick(800);assert.equal(s.window.AmrStage.corner(),'top-left');
+    arrow('ArrowDown',true);s.tick(800);assert.equal(s.window.AmrStage.corner(),'top-left');
+    assert.equal(s.chats(),0);
+});
+
 test('a shaky tap or transparent margin opens chat and never pins, while deliberate movement offers undo or reset',()=>{
     const s=stage();
     for(const [x,y,duration] of [[360,760,100],[333,790,580]]){
-        s.point('pointerdown',x,y);s.point('pointermove',x-10,y-8);s.tick(duration);
-        s.point('pointerup',x-10,y-8);s.figure.emit('click',{detail:1});
+        s.point('pointerdown',x,y);s.point('pointermove',x-4,y-4);s.tick(duration);
+        s.point('pointerup',x-4,y-4);s.figure.emit('click',{detail:1});
         assert.equal(s.saved(),undefined);
     }
     assert.equal(s.chats(),2);
@@ -1167,6 +1192,132 @@ test('only opted-in Playful celebrates a sustained twist, even when no accelerat
         twist();assert.notEqual(s.pose(),'dizzy');
         s.button.emit('click',{isTrusted:true});await flush();
         twist();assert.equal(s.pose()==='dizzy',mode==='playful');
+    }
+});
+
+async function phoneStage(mode='playful') {
+    const s=stage();
+    s.mode(mode);
+    s.button.emit('click',{isTrusted:true});await flush();
+    s.tilt=(beta,gamma=0)=>s.window.emit('deviceorientation',{gamma,beta});
+    s.jolt=(z)=>s.window.emit('devicemotion',{acceleration:{x:0,y:0,z}});
+    s.gravity=(z)=>s.window.emit('devicemotion',{accelerationIncludingGravity:{x:0,y:0,z}});
+    return s;
+}
+
+test('Playful waits for a single knock, rejects gravity and lets a real shake win',async()=>{
+    const s=await phoneStage();
+    s.window.AmrCharacter={motion:pose=>'light-'+pose};
+    const paint=s.window.AmrArt.paint;
+    s.window.AmrArt.paint=(el,pose,ready)=>{paint(el,pose);ready?.();};
+    s.tilt(45);
+    s.gravity(20);s.tick(500);assert.equal(s.pose(),'idle');
+    s.jolt(19);s.tick(449);assert.equal(s.pose(),'idle');
+    s.tick(1);assert.equal(s.pose(),'light-startle');
+    s.tick(1200);s.jolt(21);s.tick(500);assert.equal(s.pose(),'idle','restraint');
+    s.tick(5200);s.jolt(19);s.tick(140);s.jolt(20);s.tick(600);assert.equal(s.pose(),'idle','repeated impacts');
+    s.jolt(19);s.tick(140);s.jolt(-19);s.tick(140);s.jolt(21);
+    assert.equal(s.pose(),'dizzy','the full renderer also plays dizzy');
+    s.tick(2100);assert.equal(s.pose(),'idle','no late knock');
+});
+
+test('inversion holds only after 400ms in screen coordinates, then releases without a jump',async()=>{
+    for (const [angle,beta,gamma] of [[0,-80,0],[90,0,80],[270,0,-80]]) {
+        const s=await phoneStage(), home=s.box();
+        s.window.orientation=angle;s.window.emit('orientationchange');
+        s.tilt(0);
+        s.tilt(beta,gamma);s.tick(399);assert.equal(s.pose(),'idle');
+        s.tilt(0);s.tick(500);assert.equal(s.pose(),'idle');
+        s.tilt(beta,gamma);s.tick(400);assert.equal(s.pose(),'fall');
+        s.tick(1200);assert.equal(s.pose(),'fall');assert.deepEqual(s.box(),home);
+        s.tilt(0);assert.equal(s.pose(),'recover');
+        s.tick(1100);assert.equal(s.pose(),'idle');
+    }
+});
+
+test('flat Playful phone rests after 12s without further samples, then a pickup wakes it once',async()=>{
+    const s=await phoneStage(), rests=[];
+    s.window.addEventListener('amr-phone-rest',e=>rests.push(e.detail.resting));
+    s.tilt(0);s.tick(11999);assert.deepEqual(rests,[]);
+    s.tick(1);s.tilt(1);assert.deepEqual(rests,[true]);
+    s.tilt(28);assert.deepEqual(rests,[true,false]);assert.equal(s.pose(),'curious-return');
+    s.tick(1800);s.tilt(0);s.tick(12000);s.mode('quiet');
+    assert.deepEqual(rests,[true,false,true,false]);assert.equal(s.pose(),'idle');
+});
+
+test('pending phone reactions cannot follow a reader into another task, scroll, field or hidden page',async()=>{
+    for (const stop of ['task','field','scroll','hidden','reduce','toggle','balanced']) {
+        const s=await phoneStage(), rests=[];
+        s.window.addEventListener('amr-phone-rest',e=>rests.push(e.detail.resting));
+        s.tilt(0);s.jolt(21);s.tick(150);
+        if (stop==='task') s.window.emit('amr-task-changing');
+        if (stop==='field') s.document.emit('focusin',{target:s.node({matches:()=>true})});
+        if (stop==='scroll') s.document.emit('scroll',{target:s.node()});
+        if (stop==='hidden') {
+            s.document.hidden=true;s.document.emit('visibilitychange');
+            s.document.hidden=false;s.document.emit('visibilitychange');
+        }
+        if (stop==='reduce') s.reduce();
+        if (stop==='toggle') s.button.emit('click',{isTrusted:true});
+        if (stop==='balanced') s.mode('balanced');
+        s.tick(600);assert.equal(s.pose(),'idle',stop);
+        s.tick(12000);assert.deepEqual(rests,[],stop);
+    }
+});
+
+test('brief low gravity is ignored and landing cannot leave the next shake locked out',async()=>{
+    for (const missed of [false,true]) {
+        const s=await phoneStage();
+        s.tilt(45);s.gravity(9.8);s.gravity(.1);s.tick(110);s.gravity(.1);
+        assert.equal(s.pose(),'idle');s.tick(12);s.gravity(.2);
+        assert.equal(s.pose(),'fly-right');
+        if (!missed) s.gravity(28);
+        else s.tick(2010);
+        assert.equal(s.pose(),'land');
+        s.tick(1400);assert.equal(s.pose(),'idle');
+        s.jolt(21);s.tick(120);s.jolt(-19);s.tick(130);s.jolt(19);
+        assert.equal(s.pose(),'dizzy');
+    }
+});
+
+test('rotating with Playful tilt gives a brief head-only glance in place, never a body cue',async()=>{
+    for (const mode of ['balanced','playful']) {
+        const s=await phoneStage(mode),box=s.box();
+        s.window.orientation=90;s.window.emit('orientationchange');s.tick(250);
+        assert.equal(+s.figure.style['--amr-head-x'] > .2,mode==='playful');
+        assert.equal(Number(s.figure.style['--amr-shoulders-x']||0),0);
+        assert.equal(s.pose(),'idle');assert.deepEqual(s.box(),box);
+        s.tick(1100);assert.equal(Number(s.figure.style['--amr-head-x']||0),0);
+    }
+});
+
+test('desktop editor glance follows geometry, reads no text and keeps the tool and shoulders still',()=>{
+    for (const condition of ['desktop','phone','private','covered','elsewhere','quiet','reduce','balanced']) {
+        const s=stage(null,{maxTouchPoints:condition==='phone'?1:0});
+        s.mode(['balanced','quiet'].includes(condition)?condition:'playful');
+        if (condition==='reduce') s.reduce();
+        if (condition==='covered') s.container.dataset.yielding='true';
+        const pose='tool-dataswamp';
+        s.window.AmrPose={current:{pose}};
+        s.window.emit('amr-pose-change',{detail:{pose}});
+        const target=s.node({
+            closest:q=>q==='#app-content'&&condition!=='elsewhere'?s.document.body:null,
+            matches:q=>q.includes('input')&&(condition!=='private'||!q.includes('type=search')),
+            getClientRects:()=>[{}],
+            getBoundingClientRect:()=>({top:88,bottom:118,left:10,right:150,width:140,height:30})
+        });
+        Object.defineProperty(target,'value',{get(){throw Error('text must stay private');}});
+        s.document.activeElement=target;
+        s.document.emit('focusin',{target});s.tick(260);
+        const watching=()=>Math.abs(Number(s.figure.style['--amr-head-y']||0))>.2;
+        assert.equal(watching(),condition==='desktop',condition);
+        s.tick(1220);
+        if (condition==='covered') s.container.dataset.yielding='true';
+        s.document.emit('input',{target});s.tick(1690);
+        assert.equal(watching(),condition==='desktop',condition);
+        assert.equal(Number(s.figure.style['--amr-shoulders-y']||0),0);
+        assert.equal(s.pose(),pose);
+        s.document.emit('focusout',{target});s.tick(600);assert.equal(watching(),false);
     }
 });
 

@@ -43,7 +43,7 @@
     let hoverTarget, hoverId = '', hoverTimer;
     let swiping, lastSwipe = -6000, lastStartle = -16000;
     let lastRotate = -4000, shakeStep, lastShake = -12000, sensorLockedUntil = 0;
-    let physicalPose = '', inverted=false;
+    let physicalPose = '';
 
     const canGreet = () => (playful() || mode() === 'balanced') && !activeTask() && !interrupted() && !checkingTilt();
     function cue(actor, pose, duration, source = 'attention', caption = '', after) {
@@ -82,6 +82,7 @@
         }
         if (!greeted && (!dwellAt || Math.hypot(x - dwellAt.x, y - dwellAt.y) > 6)) {
             clearTimeout(dwellTimer);
+            if (!dwellAt && performance.now()-lastBashful >= 20000) window.AmrArt?.warm?.('bashful');
             dwellAt = { x, y };
             dwellTimer = setTimeout(() => {
                 const now = performance.now();
@@ -95,12 +96,14 @@
         if (y >= box.height * .34) { stroke.length = 0; return; }
         const now = performance.now();
         while (stroke.length && now - stroke[0].at > 500) stroke.shift();
+        if (!stroke.length) window.AmrArt?.warm?.('pat');
         stroke.push({ x, at:now });
         const dx = x - stroke[0].x;
         if (Math.abs(dx) <= box.width * .55 || now - lastPat < 1500 ||
             stroke.some((p,i) => i && (p.x - stroke[i - 1].x) * dx < 0)) return;
         const side = dx < 0 ? 'pat-left' : 'pat-right';
         if (cue(pageFigure, window.AmrArt?.has?.(side) ? side : 'pat', 1200, 'contact')) {
+            window.AmrInteractions?.record?.('pat');
             lastPat = now;
             greeted = true;
             stroke.length = 0;
@@ -165,19 +168,22 @@
         {part:'head', tau:68, x:0, y:0},
         {part:'shoulders', tau:112, x:0, y:0}
     ];
-    let targetX = 0, targetY = 0, followFrame = 0, lastTick = 0;
+    let targetX = 0, targetY = 0, followFrame = 0, lastTick = 0, headOnly = false;
     function trace(now) {
         followFrame = 0;
         const dt = Math.min(50, Math.max(1, now - lastTick));
         lastTick = now;
         let x = targetX, y = targetY, moving = false;
         for (const joint of joints) {
+            const fixed = headOnly && joint.part === 'shoulders';
+            if (fixed) x = y = 0;
             const alpha = 1 - Math.exp(-dt / joint.tau);
             const nx = joint.x + alpha * (x - joint.x);
             const ny = joint.y + alpha * (y - joint.y);
-            const settled = Math.abs(nx - targetX) + Math.abs(ny - targetY) < .009;
-            x = settled ? targetX : nx;
-            y = settled ? targetY : ny;
+            const tx = fixed ? 0 : targetX, ty = fixed ? 0 : targetY;
+            const settled = Math.abs(nx - tx) + Math.abs(ny - ty) < .009;
+            x = settled ? tx : nx;
+            y = settled ? ty : ny;
             if (!settled) moving = true;
             if (joint.x.toFixed(2) !== x.toFixed(2)) pageFigure.style.setProperty('--amr-' + joint.part + '-x', x.toFixed(2));
             if (joint.y.toFixed(2) !== y.toFixed(2)) pageFigure.style.setProperty('--amr-' + joint.part + '-y', y.toFixed(2));
@@ -185,11 +191,12 @@
         }
         if (moving && following) followFrame = requestAnimationFrame(trace);
     }
-    function track(x, y) {
+    function track(x, y, head = false) {
         // A fresh input owns the joints, even when it matches the reading target.
         if (glanceTimer) { clearTimeout(glanceTimer); glanceTimer = 0; }
         const strength = mode() === 'professional' ? .35 : playful() || listening && checkingTilt() ? 1 : .62;
-        if (following && targetX === clamp(x) * strength && targetY === clamp(y) * strength) return;
+        if (following && headOnly === head && targetX === clamp(x) * strength && targetY === clamp(y) * strength) return;
+        headOnly = head;
         targetX = clamp(x) * strength;
         targetY = clamp(y) * strength;
         if (!following) {
@@ -235,6 +242,7 @@
             !look.pressed && !look.control && cue(actor, physics('startle',look.speed/5), 930, 'attention', '',
                 () => expressive() && cue(actor, 'curious-return', 950))) {
             lastStartle = now;
+            window.AmrInteractions?.record?.('startled');
         }
     }
 
@@ -351,7 +359,7 @@
         touchTimeout = setTimeout(clearLook, 320);
     }
     function pauseTracking(stopSensor = false) {
-        phonePlay?.reset();
+        resetPhone();
         leaveFigure();
         // Tilt can be active without a pointer target. Settle the current
         // joints and discard any pending recovery without losing calibration.
@@ -392,8 +400,7 @@
     function calibrate() {
         leaveFigure();
         forgetRest();
-        phonePlay?.reset();
-        inverted=false;
+        resetPhone();
         tiltSector = null;
         neutral = gravitySign = null;
         gravityReady = motionReady = tiltStartled = false; lowSince = flying = shakeStep = null; tiltX = 0; sensorZone = ''; lastSensorCue = -9000;
@@ -402,11 +409,37 @@
         clearLook();
     }
     function activeFigure() { return inView && !companion.hidden ? pageFigure : null; }
+    // An editor owns its focus and the tool owns its prop. Look toward the
+    // field's visible rectangle on desktop, without reading a key or a value.
+    let lastWatch = -Infinity;
+    function watchField(event) {
+        const el = event.target;
+        if (!following || !playful() || touch || document.activeElement !== el ||
+            companion.dataset.yielding || companion.dataset.scrolling || companion.matches('[data-dragging]') ||
+            !activeFigure() || document.querySelector('dialog[open]') || !el.closest?.('#app-content') ||
+            el.closest('dialog,[inert],[aria-hidden=true],[role=combobox]') ||
+            !el.matches('textarea,input:not([type]),input[type=text],input[type=search],input[type=number],[contenteditable=true]') ||
+            !el.getClientRects().length) return;
+        const now = performance.now();
+        if (!headOnly && now-lastWatch < 45000) return;
+        const box = el.getBoundingClientRect(), face = pageFigure.getBoundingClientRect();
+        if (box.bottom <= 0 || box.right <= 0 || box.top >= innerHeight || box.left >= innerWidth) return;
+        const dx = box.left + box.width/2 - face.left - face.width/2;
+        const dy = box.top + box.height/2 - face.top - face.height*.2;
+        const reach = .72/Math.max(100,Math.hypot(dx,dy));
+        if (!headOnly) lastWatch = now;
+        track(dx*reach,dy*reach,true);
+        clearTimeout(touchTimeout);
+        touchTimeout = setTimeout(clearLook,2500);
+    }
+    document.addEventListener('input', watchField, {passive:true});
+    document.addEventListener('focusout', () => { if (headOnly) clearLook(); });
     document.addEventListener('focusin', event => {
         if (!following) return;
         const card = event.target.closest?.('.directory-card[data-tool-id]');
         if (!card && !event.target.matches?.(formField)) { hover(null); return; }
         pauseTracking(true);
+        if (!card) watchField(event);
         if (interrupted() || !card) return;
         const b = event.target.getBoundingClientRect();
         if (!b.width || !b.height) return;
@@ -440,13 +473,20 @@
             advise('No tilt signal. Allow motion in your browser, then try again.');
         }, 5000);
     }
+    let lastTurn = -Infinity;
     function screenChanged() {
         const now = performance.now();
         if (now - lastRotate < 320) return;
         lastRotate = now;
         calibrate();
         if (listening) { waitForSignal(); updateButtons(); }
-        // Rotation only establishes a new reference. It is not a stumble.
+        // A rotation never causes a stumble or moves the frame. The first
+        // live reading takes over the glance, including in landscape.
+        if (listening && expressive() && !checkingTilt() && now-lastTurn >= 5000 && !window.AmrStage?.busy?.()) {
+            lastTurn = now;
+            track(screenAngle() < 0 || screenAngle() === 270 ? -.5 : .5,-.15,true);
+            glanceTimer = setTimeout(() => track(0,0),720);
+        }
     }
     function shareTilt(roll, pitch) {
         window.dispatchEvent(new CustomEvent('app-tilt-sample', { detail: { roll, pitch } }));
@@ -540,11 +580,93 @@
     // Share the existing opt-in and lifecycle. No additional listeners,
     // permissions or storage are used by the Playful phone gestures.
     const phonePlay = window.AmrInteractions?.sensors();
+    let flatAt, restTimer, hangingTimer, bumpTimer, flightTimer, hanging = false, napping = false;
+    let knockAt = -Infinity, lastBump = -Infinity, lastImpact = -Infinity;
+    const freePhone = () => listening && expressive() && !checkingTilt() && !touching && !look &&
+        !window.AmrLife?.cautious?.();
+    function phoneRest(resting) {
+        if (napping === resting) return;
+        napping = resting;
+        window.dispatchEvent(new CustomEvent('amr-phone-rest',{detail:{resting}}));
+    }
+    function resetPhone() {
+        phonePlay?.reset();
+        clearTimeout(restTimer);
+        clearTimeout(hangingTimer);
+        clearTimeout(bumpTimer);
+        clearTimeout(flightTimer);
+        hangingTimer = flatAt = undefined;
+        knockAt = -Infinity;
+        phoneRest(false);
+        hanging = false;
+    }
+    function settlePhone() {
+        activeFigure()?.dispatchEvent(new Event('amr-sensor-stop'));
+        physicalPose = sensorZone = '';
+        sensorLockedUntil = 0;
+        tiltStartled = false;
+        forgetRest();
+        lean(0);
+        track(0,0);
+    }
+    // Timers also work when a stationary device stops sending readings.
+    // Inversion uses the top of the screen, not distance from calibration.
+    function posture(x,y,z,now) {
+        const response = phonePlay.posture(x,y,z,now);
+        if (flatAt !== phonePlay.flatSince) {
+            clearTimeout(restTimer);
+            flatAt = phonePlay.flatSince;
+            phoneRest(false);
+            if (flatAt != null) restTimer = setTimeout(() => {
+                if (!freePhone() || flying || hanging) return;
+                if (physicalPose || sensorZone) settlePhone();
+                if (window.AmrStage?.busy?.()) return;
+                phoneRest(true);
+            },12000);
+        }
+        if (napping) return true;
+        const angle = screenAngle()*Math.PI/180;
+        const up = y*Math.cos(angle)-x*Math.sin(angle);
+        if (up >= -.75) {
+            clearTimeout(hangingTimer);
+            hangingTimer = undefined;
+        }
+        if (hanging && up > -.3) {
+            hanging = false;
+            settlePhone();
+            if (z >= -.75) return phoneReaction('recover',now);
+        }
+        if (hanging) return true;
+        if (up < -.75) {
+            if (!hangingTimer) hangingTimer = setTimeout(() => {
+                if (!freePhone() || flying) return;
+                settlePhone();
+                hanging = cue(activeFigure(),physics('fall',.35),0,'sensor');
+            },400);
+            return true;
+        }
+        if (z < -.75) {
+            if (tiltStartled || physicalPose || sensorZone) settlePhone();
+            return true;
+        }
+        return phoneReaction(response,now);
+    }
+    window.addEventListener('amr-task-changing',() => pauseTracking(true));
+    window.addEventListener('amr-pose-change',() => {
+        if (listening && activeTask()) {
+            if (hanging || napping || flying || physicalPose || sensorZone || sensorLockedUntil) settlePhone();
+            resetPhone();
+            flying = lowSince = shakeStep = null;
+            gravityReady = false;
+        }
+    });
     function phoneReaction(pose, now) {
         if (!pose || now < sensorLockedUntil || flying || !expressive() || checkingTilt() ||
-            window.AmrStage?.busy?.() && !physicalPose && !sensorZone) return false;
+            pose !== 'dizzy' && window.AmrStage?.busy?.() && !physicalPose && !sensorZone) return false;
         const duration = pose === 'peek' ? 1620 : pose === 'dizzy' ? 1500 : 980;
         if (!cue(activeFigure(), pose, duration, 'sensor')) return false;
+        if (pose === 'dizzy') window.AmrInteractions?.record?.('shaken');
+        if (pose.endsWith('startle')) window.AmrInteractions?.record?.('startled');
         physicalPose = sensorZone = '';
         sensorLockedUntil = now + duration;
         lastSensorCue = now;
@@ -558,30 +680,13 @@
         shareTilt(clamp(horizontal / 90), clamp(vertical / 120));
         const now = performance.now();
         if (touching || look || document.activeElement?.matches(formField) || interrupted() && !checkingTilt()) return;
-        if (phonePlay && playful() && !checkingTilt()) {
-            if (activeTask()) phonePlay.reset();
-            else {
-                // A quick flip can cross the startle threshold on its way down.
-                // Keep observing the pause even if that reaction is still playing.
-                const pose = phonePlay.posture(x, y, z, now);
-                if (z < -.88) {
-                    if (tiltStartled && now < sensorLockedUntil) {
-                        activeFigure()?.dispatchEvent(new Event('amr-sensor-stop'));
-                        sensorLockedUntil = 0;
-                    }
-                    tiltStartled = true;
-                    return;
-                }
-                if (phoneReaction(pose, now)) return;
-            }
-        }
+        if (phonePlay && freePhone() && posture(x,y,z,now)) return;
         if (now < sensorLockedUntil) return;
         tiltX = horizontal;
         if (flying || heldSteady(horizontal, vertical)) return;
         lean(horizontal);
         const amount = Math.hypot(horizontal, vertical);
         if (amount < 32) tiltStartled = false;
-        if (amount < 90) inverted = false;
         if (amount < 4) {
             if (sensorZone) activeFigure()?.dispatchEvent(new Event('amr-sensor-stop'));
             if (physicalPose) cue(activeFigure(), 'recover', 650, 'sensor');
@@ -594,13 +699,10 @@
         tiltSector = aim(horizontal, vertical, tiltSector, 4, 25);
         // Ordinary tilt only moves the head and gently leans the current pose.
         // Rich reactions are reserved for Playful outside tools and the check.
-        if (!expressive() || checkingTilt()) return;
+        if (!freePhone()) return;
         const bearing = direction(tiltSector);
-        if (Math.abs(vertical)>128 && !inverted && window.AmrCharacter &&
-            cue(activeFigure(), 'feel-impressed-2', 1540, 'sensor')) {
-            inverted=tiltStartled=true; sensorLockedUntil=now+1540; sensorZone=physicalPose=''; return;
-        }
-        if (amount > 43 && !tiltStartled && cue(activeFigure(), physics('startle',amount/100), 930, 'sensor')) {
+        if (amount > 35 && !tiltStartled && cue(activeFigure(), physics('startle',amount/100), 930, 'sensor')) {
+            window.AmrInteractions?.record?.('startled');
             tiltStartled = true; lastSensorCue = now; sensorLockedUntil = now + 930;
             sensorZone = physicalPose = '';
             return;
@@ -617,12 +719,25 @@
             lastSensorCue = now; sensorZone = bearing; physicalPose = stance;
         }
     }
-    function shake(vector, now) {
-        if (!expressive() || touching || flying || now - lastShake < cooldown(12000) ||
-            now < sensorLockedUntil || document.activeElement?.matches(formField)) return;
-        // Require two quick reversals along one axis. A single bump or the force
-        // of gravity alone cannot trigger the dizzy clip.
-        const axis = Math.abs(vector.x) > Math.abs(vector.y) ? 'x' : 'y';
+    // A single sharp knock must stand alone. A second impact, shake or
+    // landing takes priority. Normal gravity cannot qualify as a knock.
+    function impact(vector, magnitude, now) {
+        if (!freePhone() || hanging || flying || now < sensorLockedUntil || magnitude < 12) return;
+        if (now-knockAt > 120) {
+            clearTimeout(bumpTimer);
+            if (magnitude >= 18 && now-knockAt > 450 && now-lastBump >= 6000) {
+                bumpTimer = setTimeout(() => {
+                    const at = performance.now();
+                    if (freePhone() && !hanging && at-lastImpact > 1500 &&
+                        phoneReaction(physics('startle',.3), at)) lastBump = at;
+                },450);
+            }
+            knockAt = now;
+        }
+        if (now-lastShake < 6000) return;
+        // The dominant axis can be perpendicular to the glass.
+        let axis = Math.abs(vector.x) > Math.abs(vector.y) ? 'x' : 'y';
+        if (Math.abs(vector.z) > Math.abs(vector[axis])) axis = 'z';
         const peak = vector[axis];
         if (Math.abs(peak) < 12) return;
         if (!shakeStep || shakeStep.axis !== axis || now - shakeStep.time > 360) {
@@ -632,25 +747,25 @@
         if (peak * shakeStep.peak >= 0 || now - shakeStep.time < 45) return;
         shakeStep.peak = peak;
         shakeStep.time = now;
-        const papers = !!window.AmrCharacter;
-        if (++shakeStep.count >= 3 && cue(activeFigure(), papers ? 'lost-papers' : 'dizzy', papers ? 2360 : 1660, 'sensor')) {
+        if (++shakeStep.count >= 3 && phoneReaction('dizzy',now)) {
             shakeStep = null;
-            lastShake = now; sensorLockedUntil = now + (papers ? 2360 : 1660);
-            physicalPose = sensorZone = '';
-            track(0, 0);
+            lastImpact = lastShake = now;
+            clearTimeout(bumpTimer);
         }
     }
     function accelerate(event) {
         const vector = event.accelerationIncludingGravity;
         const valid = sample => sample && [sample.x, sample.y, sample.z].every(Number.isFinite);
-        const sample = valid(event.acceleration) ? event.acceleration : vector;
+        const linear = valid(event.acceleration);
+        const sample = linear ? event.acceleration : vector;
         const now = performance.now();
-        if (phonePlay && expressive() && !touching && !look && !checkingTilt() &&
+        if (phonePlay && freePhone() && !hanging && !flying &&
             phoneReaction(phonePlay.rotation(event.rotationRate?.alpha, now), now)) return;
         if (!valid(sample)) return;
         motionReady = true;
         if (!orientationAllowed && !received) signal('motion');
-        shake(sample, now);
+        const strength = Math.hypot(sample.x,sample.y,sample.z);
+        impact(sample,linear ? strength : Math.abs(strength - 9.81),now);
         if (now < sensorLockedUntil || !valid(vector)) return;
         const magnitude = Math.hypot(vector.x, vector.y, vector.z);
         // Some phones supply only gravity samples. Ignore bumps, never work
@@ -665,20 +780,32 @@
             const unit = gravitySign / magnitude;
             applyTilt('gravity', -vector.x * unit, vector.y * unit, vector.z * unit);
         }
-        if (!expressive()) return;
-        if (magnitude >= 6) {
+        if (!freePhone() || hanging) return;
+        if (magnitude > 7) {
             lowSince = null;
-            if (flying) { cue(flying, 'land', 820, 'sensor'); lastSensorCue = now; flying = null; }
+            if (flying) land();
             if (magnitude <= 14) gravityReady = true;
             return;
         }
         if (!gravityReady || magnitude >= 3 || touching) { lowSince = null; return; }
         if (lowSince === null || now - lowSince > 700) { lowSince = now; return; }
-        if (now - lowSince >= 70) {
+        if (now - lowSince >= 120) {
             const actor = activeFigure();
-            if (cue(actor, tiltX < 0 || !tiltX && vector.x < 0 ? 'fly-left' : 'fly-right', 1250, 'sensor')) flying = actor;
+            if (cue(actor, tiltX < 0 || !tiltX && vector.x < 0 ? 'fly-left' : 'fly-right', 2000, 'sensor')) {
+                flying = actor;
+                clearTimeout(bumpTimer);
+                flightTimer = setTimeout(land,2000);
+            }
             gravityReady = false; lowSince = null;
         }
+    }
+    function land() {
+        clearTimeout(flightTimer);
+        if (flying && freePhone()) {
+            cue(flying,'land',820,'sensor');
+            lastSensorCue = lastImpact = performance.now();
+        }
+        flying = null;
     }
     function availability() {
         const viewAvailable = !document.hidden && !paused && !document.querySelector('dialog[open]');

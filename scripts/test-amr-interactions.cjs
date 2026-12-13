@@ -4,14 +4,14 @@ const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const {join} = require('node:path');
 const vm = require('node:vm');
-function fixture() {
+function fixture(hour=10) {
     const handlers={}, blocked=new Set(), reduced={matches:false}, document={hidden:false};
     const window={addEventListener:(k,f)=>handlers[k]=f,AmrLife:{mode:'balanced'},
         AmrGallery:{duration:id=>blocked.has(id)?0:2500},
         AmrScenes:{allowed:id=>!blocked.has(id)},AmrArt:{has:()=>true}};
     let t=100;
     vm.runInNewContext(readFileSync(join(__dirname,'../js/mascot/amr-interactions.js'),'utf8'),{
-        document,window,matchMedia:()=>reduced,performance:{now:()=>t}});
+        document,window,Date:class { getHours(){return hour;} },matchMedia:()=>reduced,performance:{now:()=>t}});
     return {...window.AmrInteractions,window,document,reduced,handlers,blocked,tick:n=>t+=n};
 }
 test('a contact follows through into the portrait without a queue on intermediate taps',()=>{
@@ -72,4 +72,51 @@ test('a twist requires sustained one-direction rotation and releases only after 
     assert.equal(s.rotation(-400,6000),undefined);
     s.rotation(0,6100);s.rotation(321,6300);s.rotation(340,6375);
     assert.equal(s.rotation(321,6470),'dizzy');
+});
+test('visits grow warmer or more active and cool off with elapsed time or an account change',()=>{
+    const s=fixture();
+    assert.equal(s.temperament().name,'calm');
+    s.record('highFive');s.record('thanked');
+    assert.equal(s.temperament().name,'affectionate');
+    assert.equal(s.temperament().cooldown,.8);
+    s.tick(3600000);assert.equal(s.temperament().name,'calm');
+    s.record('thrown');s.record('tickle');
+    assert.equal(s.temperament().name,'playful');
+    assert.equal(s.temperament().pace,1.3);
+    s.handlers['amr-mode-change']();
+    s.record('shaken');assert.equal(s.temperament().name,'shy');
+    for(let i=0;i<4;i++)s.record('poke');
+    assert.equal(s.temperament().name,'grumpy');
+    s.handlers['amr-sync-scope-change']();
+    s.window.AmrLife.mode='quiet';s.record('shaken');
+    assert.equal(s.temperament().name,'calm');
+    assert.equal(fixture(1).temperament().name,'sleepy');
+});
+test('patience stays consistent for a series even when repeated pokes change his mood',()=>{
+    const s=fixture();
+    const series=()=>Array.from({length:5},()=>{s.tick(1200);return s.tap({})});
+    assert.deepEqual(series(),['poke','poke','bashful','shrug','shy']);
+    s.handlers['amr-mode-change']();
+    s.record('tickle');s.record('tickle');
+    assert.deepEqual(series(),['poke','poke','poke','poke','bashful']);
+});
+test('a run needs three genuine, positive outcomes in five minutes and never persists',()=>{
+    const s=fixture();
+    const finish=(n,more)=>s.completed({tool:'example',tone:'positive',savedAt:n,...more});
+    for (const more of [{repeated:true},{preview:true},{historical:true},{comparison:{tradeoff:true}},
+        {kind:'lookup'},{phase:'same'},{phase:'worse'},{tone:'caution'}]) assert.equal(finish(7,more),false);
+    assert.equal(finish(1),false);assert.equal(finish(1),false);
+    assert.equal(finish(2),false);assert.equal(finish(3),true);
+    assert.equal(finish(4),false);s.tick(300001);
+    assert.equal(finish(5),false);assert.equal(finish(6),false);
+    s.handlers['amr-sync-scope-change']();assert.equal(finish(7),false);
+});
+test('play shortcut respects editing, motion, held keys, idle time and mismatches',()=>{
+    const s=fixture(), keys=['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','A'];
+    const attempt=(opts={})=>keys.map(key=>s.playKey({key,...opts})).filter(Boolean).length;
+    assert.equal(attempt({target:{closest:()=>true}}),0);
+    assert.equal(attempt({ctrlKey:true}),0);assert.equal(attempt({repeat:true}),0);
+    for(const key of keys.slice(0,-1))s.playKey({key});
+    s.tick(2050);assert.equal(s.playKey({key:'a'}),false);
+    assert.equal(attempt(),1);s.reduced.matches=true;assert.equal(attempt(),0);
 });

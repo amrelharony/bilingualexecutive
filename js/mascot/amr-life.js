@@ -90,8 +90,15 @@
     }
     // Page senses share one cooldown. Direct gestures, task progress and
     // real outcomes are deliberately outside this budget.
-    let lastCue = -Infinity;
+    let lastCue = -Infinity, lastCueName = '';
     const cues = new Map();
+    const urgent = new Set(['offline','online','low','charging','return','help']);
+    let readingSince, lastScroll = -Infinity, lastKey = -Infinity;
+    function gap(now, temperament=window.AmrInteractions?.temperament?.()) {
+        // A slow, sustained scroll means the reader is following the text.
+        if (now-lastKey < 8000 || now-lastScroll <= 4000 && lastScroll-readingSince >= 3000) return 60000;
+        return 20000 * (temperament?.cooldown || 1);
+    }
     function available() {
         return mode === 'playful' && !paused() && !typing() && !cautious() &&
             !/^(tool-|thinking$|reading$|cheer$)/.test(window.AmrPose?.current?.pose || '') &&
@@ -99,9 +106,15 @@
     }
     function cue(key, pose, duration, cooldown = 60000, caption = '') {
         const now = Date.now();
-        if (!available() || now - lastCue < 20000 || now - (cues.get(key) ?? -Infinity) < cooldown ||
-            !offer(pose,{duration,caption})) return false;
+        if (!available() || now - (cues.get(key) ?? -Infinity) < cooldown) return false;
+        // A connection or battery recovery can follow its own alert before
+        // the shared interval elapses. Never displace an active gesture.
+        if (urgent.has(key)) {
+            if (playing?.until > now) return false;
+        } else if (now-lastCue < (key === lastCueName ? 60000 : gap(now))) return false;
+        if (!offer(pose,{duration,caption})) return false;
         lastCue = now;
+        lastCueName = key;
         cues.set(key,now);
         return true;
     }
@@ -109,6 +122,19 @@
     // The first two actions are the only invitations to interact. Sitting
     // and dozing are quiet resting postures, held until genuine input.
     let step = 0, restPose = '', sceneDelay = 15000 + Math.random()*15000;
+    let phoneAtRest = false;
+    window.addEventListener('amr-phone-rest', ({detail})=>{
+        const resting = !!detail?.resting && mode === 'playful' && !document.hidden && !reduced.matches;
+        if (resting === phoneAtRest) return;
+        phoneAtRest = resting;
+        if (!resting) {
+            // The sensor owns the pickup reaction. Release the seat first.
+            stand();
+            step = unanswered = 0;
+            lastAction = Date.now();
+        }
+        idle();
+    });
     function posture(pose,duration=0) {
         if (!stage?.dispatchEvent || !available() || window.AmrStage.busy() ||
             !window.AmrArt?.has(pose) || playing?.until > Date.now()) return false;
@@ -127,7 +153,18 @@
             else posture('straighten',1150);
         }
     }
+    // Reuse the Office greeting's prior visit. On a first morning visit the
+    // stretch replaces the normal pastime instead of adding a second greeting.
+    const arrival = new Date(Date.now());
+    const previousVisit = Number(window.safeStorage?.get('amr-visit-v1'));
+    let morning = arrival.getHours() >= 5 && arrival.getHours() < 11 &&
+        new Date(previousVisit).toDateString() !== arrival.toDateString();
     function pastime() {
+        if (morning) {
+            morning = false;
+            const now = new Date(Date.now());
+            if (now.getHours() < 11 && arrival.toDateString() === now.toDateString()) return 'stretch';
+        }
         const options = surroundings(window.AmrPose?.scenes || []);
         const explore = !options.length || Math.random() < .24;
         const pose = window.AmrAwareness ? window.AmrAwareness.next(options,explore,recent) :
@@ -140,9 +177,12 @@
     function playfulIdle(now) {
         if (step >= 4 || step < 2 && resting()) return;
         const h = new Date(now).getHours();
-        const pace = h >= 23 || h < 5 ? .6 : 1;
+        const temperament = window.AmrInteractions?.temperament?.();
+        const pace = (h >= 23 || h < 5 ? .6 : 1) * (phoneAtRest ? .4 : 1) * (temperament?.pace || 1);
         const at = [sceneDelay,45000*pace,120000*pace,240000*pace];
-        const due = Math.max(lastAction + at[step],step < 2 ? lastCue + 20000 : 0);
+        // Skip a pastime if the next action is already a yawn.
+        if (!step && Math.max(lastAction+sceneDelay,lastCue+gap(now,temperament)) >= lastAction+at[1]) step++;
+        const due = Math.max(lastAction + at[step],step < 2 ? lastCue + gap(now,temperament) : 0);
         if (due > now) { idleTimer = setTimeout(idle,due-now); return; }
         if (!available() || !restPose && window.AmrStage.busy()) {
             stand();
@@ -184,7 +224,8 @@
     }
     function preference() {
         monitorPower();
-        lastWork = -Infinity;
+        phoneAtRest = false;
+        resetWork();
         forgetTaps();
         document.documentElement.dataset.amrMode = mode;
         if (selector) selector.value = mode;
@@ -238,7 +279,9 @@
         if (step || restPose) {
             stand((e.type==='pointermove' || e.type==='pointerdown' || e.type==='keydown') &&
                 !stage?.contains?.(e.target) && !e.target?.closest?.('button,a,input,select,textarea,[contenteditable],dialog'));
-            step = 0;
+            // Waking by moving the mouse need not invite two more performances.
+            // He may still sit and sleep again if the reader goes away.
+            step = e.type === 'pointermove' && resting() ? 2 : 0;
             sceneDelay = 15000 + Math.random()*15000;
             idle();
         }
@@ -249,6 +292,7 @@
         clearSenses();
         if (e.type === 'pointerdown') beginTap(e);
         else if (e.type !== 'focusin' || e.target?.id !== 'app-content') forgetTaps();
+        if (e.isTrusted && e.type === 'keydown' && mode === 'playful') lastKey = lastAction;
         if (e.isTrusted && (e.type === 'pointerdown' || e.type === 'keydown' && !e.repeat)) work();
         clearTimeout(greetingTimer);
         if (e.type!=='focusin' && e.type!=='wheel' && e.type!=='scroll') {
@@ -408,12 +452,44 @@
         clearTimeout(endTimer);
         clearTimeout(themeTimer);
         clearTimeout(stretchTimer);
+        clearTimeout(focusTimer);
         clearTimeout(helpTimer);
         peeking = false;
     }
     // Only deliberate input counts towards a stretch. Track elapsed time,
     // never which keys were pressed or what was entered.
     let workSince, lastWork = -Infinity, stretchTimer;
+    let focusTimer;
+    const edits = new Map();
+    function resetWork() {
+        lastKey = lastWork = lastScroll = -Infinity;
+        edits.clear();
+        clearTimeout(focusTimer);
+    }
+    // Count edits per minute instead of inspecting characters or keys.
+    // Input events include phone keyboards and composed text.
+    function writing(target) {
+        return target?.matches?.('textarea,input:not([type]),input[type=text],[contenteditable=true]') &&
+            target.closest('#app-content') && !target.closest('dialog,.vip-access-form,[autocomplete]');
+    }
+    document.addEventListener('input',e=>{
+        if (mode !== 'playful' || reduced.matches || document.hidden || !e.isTrusted || e.isComposing ||
+            !writing(e.target) || window.AmrPose?.current?.pose.startsWith('tool-')) return;
+        lastKey = Date.now();
+        const minute = Math.floor(lastKey/60000);
+        for (const n of edits.keys()) if (minute-n >= 10) edits.delete(n);
+        edits.set(minute, (edits.get(minute) || 0)+1);
+    },true);
+    document.addEventListener('focusout',e=>{
+        if (!edits.size || !writing(e.target)) return;
+        const minute = Math.floor(Date.now()/60000);
+        let count = 0;
+        for (const [n,amount] of edits) if (minute-n < 10) count += amount;
+        if (count < 300) return;
+        edits.clear();
+        // Leave the keyboard alone and drop the cue if the reader moves on.
+        focusTimer = setTimeout(()=>cue('focus','feel-focused-1',1600,1800000),550);
+    },true);
     function work() {
         if (mode !== 'playful' || reduced.matches || document.hidden) return;
         if (lastAction - lastWork >= 180000) workSince = lastAction;
@@ -465,11 +541,11 @@
 
     let offline = window.navigator?.onLine === false;
     window.addEventListener('offline',()=>{
-        if (!offline) cue('offline','feel-concerned-1',1550);
+        if (!offline) cue('offline','feel-concerned-1',1550,10000);
         offline = true;
     });
     window.addEventListener('online',()=>{
-        if (offline) cue('online','agree',1300);
+        if (offline) cue('online','agree',1300,10000);
         offline = false;
     });
 
@@ -544,7 +620,11 @@
     document.addEventListener('scroll',event=>{
         const pane = event.target;
         if (pane?.id !== 'app-content') return;
+        const now = Date.now(), elapsed = now-lastScroll;
         const down = pane.scrollTop > lastTop;
+        if (elapsed > 4000 || Math.abs(pane.scrollTop-lastTop) > Math.max(elapsed,8)*1.4)
+            readingSince = now;
+        lastScroll = now;
         lastTop = pane.scrollTop;
         clearTimeout(endTimer);
         const atEnd = () => pane.scrollHeight > pane.clientHeight*1.6 &&
@@ -562,10 +642,14 @@
     function resetSenses() {
         clearSenses();
         forgetTaps();
+        clearTimeout(greetingTimer);
+        phoneAtRest = false;
+        edits.clear();
         pendingThemeUntil = 0;
         stand();
         step = 0;
         lastTop = 0;
+        lastScroll = -Infinity;
         lastAction = Date.now();
         idle();
     }
@@ -575,7 +659,8 @@
         clearSenses();
         forgetTaps();
         monitorPower();
-        lastWork = -Infinity;
+        phoneAtRest = false;
+        resetWork();
         pendingThemeUntil = 0;
         stand();
         step = 0;
@@ -590,8 +675,8 @@
             if (mode==='playful' && elapsed >= 60000 && elapsed < 1800000 && current && !current.pose.startsWith('tool-')) {
                 unanswered=0;
                 greetingTimer=setTimeout(()=>{
-                    if (window.AmrPose?.current===current && !typing() && !paused())
-                        offer('welcome-back',{priority:2,duration:1650});
+                    if (window.AmrPose?.current===current)
+                        cue('return',elapsed > 120000 ? 'wave' : 'welcome-back',1650);
                 },350);
             }
         }

@@ -421,26 +421,31 @@
         if (keep) savePosition(x, y, origin);
         gesturePose('');
     }
-    function land(brisk) {
+    let acknowledgedCorner;
+    function land(brisk, markCorner) {
         companion.dataset.touchdown = brisk ? 'brisk' : 'soft';
         if (!animated()) { gesturePose(''); return; }
         gesturePose(move('land',brisk?1:.27));
         poseTimer = setTimeout(() => {
-            if (animated() && !important()) gesturePose('straighten', 940);
+            if (markCorner && animated() && eligible() && !important() && !ambient.startsWith('tool-') &&
+                acknowledgedCorner !== window.location?.hash && !window.AmrLife?.cautious?.()) {
+                acknowledgedCorner = window.location.hash;
+                gesturePose('point-left-middle', 1090);
+            } else if (animated() && !important()) gesturePose('straighten', 940);
             else gesturePose('');
         }, brisk ? 780 : 620);
     }
-    function release(x, y, vx, vy, origin) {
+    function release(x, y, vx, vy, origin, keyboard) {
         const b = frameBounds();
         // Dropping inside the bottom navigation must not launch Amr into the page.
-        if (origin.top > b.yMax && y > b.yMax + figure.offsetHeight / 2) {
+        if (!keyboard && !playful() && origin.top > b.yMax && y > b.yMax + figure.offsetHeight / 2) {
             gesturePose('');
             position();
             return;
         }
-        x = clamp(x, b.xMin, b.xMax);
-        y = clamp(y, b.yMin, b.yMax);
         if (!playful()) {
+            x = clamp(x, b.xMin, b.xMax);
+            y = clamp(y, b.yMin, b.yMax);
             savePosition(x,y,origin);
             gesturePose('');
             return;
@@ -448,9 +453,11 @@
         // In Playful a deliberate release returns to that quadrant's corner.
         // A drag in Balanced still pins the exact point selected by the reader.
         const fast = Math.hypot(vx, vy) > 1.1;
-        const right = x >= (b.xMin + b.xMax) / 2;
-        const bottom = y >= (b.yMin + b.yMax) / 2;
+        const right = keyboard?.right ?? (x >= (b.xMin + b.xMax) / 2);
+        const bottom = keyboard?.bottom ?? (y >= (b.yMin + b.yMax) / 2);
         const target = frameBounds(right && bottom);
+        x = clamp(x, b.xMin, b.xMax);
+        y = clamp(y, b.yMin, Math.max(b.yMax,origin.top));
         const endX = right ? target.xMax : target.xMin;
         const endY = bottom ? target.yMax : target.yMin;
         const distance = Math.hypot(endX-x, endY-y);
@@ -463,7 +470,7 @@
                 pinNotice(prior);
             }
             position();
-            land(fast);
+            land(fast, !right && bottom && origin.left > (b.xMin+b.xMax)/2 && origin.top > (b.yMin+b.yMax)/2);
         }
         if (distance < 6) { arrive(); return; }
         const duration = Math.min(700, 240 + distance * .45);
@@ -471,7 +478,8 @@
         const start = performance.now();
         companion.dataset.dragging = 'glide';
         glide = {x, y, origin};
-        gesturePose(move(fast ? (right ? 'fly-right' : 'fly-left') : 'fall',fast ? .9 : .35));
+        if (fast) window.AmrInteractions?.record?.('thrown');
+        gesturePose(move(keyboard ? (right?'walk-right':'walk-left') : fast ? (right ? 'fly-right' : 'fly-left') : 'fall',fast ? .9 : .35));
         function step(now) {
             const t = clamp((now - start) / duration, 0, 1);
             const fall = t*t;
@@ -551,11 +559,17 @@
     figure.addEventListener('pointermove', e => {
         if (!drag || e.pointerId !== drag.id) return;
         const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-        if (!drag.moved && Math.hypot(dx,dy) > 8) clearTimeout(holdTimer);
-        if (!drag.moved && Math.hypot(dx,dy) < (e.pointerType==='touch'?18:14)) return;
+        // Use the same movement budget for a hold, a tap and a drag. A short
+        // drag must not cancel the hold yet release as a chat tap.
+        if (!drag.moved && Math.abs(dx) + Math.abs(dy) <= 8) return;
         if (!drag.moved) {
             clearTimeout(holdTimer);
             drag.moved = true; drag.startMove = e.timeStamp;
+            window.AmrInteractions?.record?.('carried');
+            if (playful()) {
+                window.AmrArt?.warm?.(move('fall',.35));
+                window.AmrArt?.warm?.(move('land',.27));
+            }
             companion.dataset.dragging = 'true'; note.hidden = true; gesturePose(animated() && !important() && !ambient.startsWith('tool-') ? 'lifted' : '');
         }
         const stepX = e.clientX - drag.lastX, stepY = e.clientY - drag.lastY;
@@ -593,6 +607,7 @@
             ignoreClick = true;
             if (animated() && !important() && !ambient.startsWith('tool-')) {
                 gesturePose(hold,playful()?1040:900);
+                window.AmrInteractions?.record?.(hold==='high-five'?'highFive':'pat');
                 window.AmrAwareness?.played(hold);
             }
         } else if (animated() && !important()) {
@@ -617,6 +632,8 @@
     figure.addEventListener('click', e => {
         clearTimeout(tapTimer);
         if (ignoreClick && e.detail !== 0) { ignoreClick = false; return; }
+        if (e.detail === 0 && animated() && !important())
+            figure.dataset.amrGreeting = ambient.startsWith('tool-') ? 'greet' : window.AmrInteractions?.tap?.({head:false}) || '';
         window.openAmr?.(figure);
     });
     document.addEventListener('pointerdown', event => {
@@ -627,14 +644,44 @@
         clearTimeout(tapTimer);
         cancelUndoTouch();
     }, {capture:true, passive:true});
+    // A deliberate keyboard game yields to the very next piece of work.
+    // Arrow keys can have scrolled the page just before the final two letters.
+    let trick;
+    function cancelTrick() { clearTimeout(trick); }
+    for (const event of ['pointerdown','keydown','focusin','visibilitychange'])
+        document.addEventListener(event,cancelTrick,true);
+    window.addEventListener('amr-task-changing',cancelTrick);
+    window.addEventListener('amr-mode-change',cancelTrick);
+    document.addEventListener('keydown',e=>{
+        if (!window.AmrInteractions?.playKey?.(e)) return;
+        trick = setTimeout(()=>{
+            if (!eligible() || !animated() || important() || busy() || ambient.startsWith('tool-') ||
+                window.AmrLife?.cautious?.()) return;
+            gesturePose('dizzy',1370,'direct',()=>{
+                if (!eligible() || !animated() || important() || ambient.startsWith('tool-')) return false;
+                gesturePose('wiggle',1100);
+                return true;
+            });
+            window.AmrInteractions.record('played');
+        },Math.max(0,readUntil - performance.now() + 100));
+    });
+
     figure.addEventListener('keydown', e => {
         const delta = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1]}[e.key];
         if (!delta || e.altKey || e.ctrlKey || e.metaKey) return;
         e.preventDefault();
-        if (drag) return;
+        if (drag || playful() && e.repeat) return;
         stopGlide(true);
         const step = e.shiftKey ? 40 : 16, box = companion.getBoundingClientRect();
         const b = frameBounds(inCorner());
+        if (playful() && !e.shiftKey) {
+            const right = delta[0] ? delta[0] > 0 : box.left >= (b.xMin+b.xMax)/2;
+            const bottom = delta[1] ? delta[1] > 0 : box.top >= (b.yMin+b.yMax)/2;
+            const target = frameBounds(right && bottom);
+            if (Math.hypot(box.left-(right?target.xMax:target.xMin),box.top-(bottom?target.yMax:target.yMin)) < 3) return;
+            release(box.left,box.top,0,0,box,{right,bottom});
+            return;
+        }
         const x = clamp(box.left + delta[0]*step, b.xMin, b.xMax);
         const y = clamp(box.top + delta[1]*step, b.yMin, b.yMax);
         if (Math.hypot(x-box.left,y-box.top)<2 || !savePosition(x, y, box)) return;

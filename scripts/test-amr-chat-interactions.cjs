@@ -113,7 +113,7 @@ test('scene keys navigate visible matches and Escape clears the filter before cl
     let handler,focus,updates=0;
     const field={value:'look',focus(){focus='query';}};
     const rows=[0,1,2].map(i=>({focus(){focus=i;}}));
-    const env={gallery:{addEventListener(k,fn){handler=fn;}},sceneList:{querySelectorAll:()=>rows},sceneQuery:field,renderScenes(){updates++;}};
+    const env={gallery:{addEventListener(k,fn){handler=fn;}},sceneList:{querySelectorAll:()=>rows},sceneQuery:field,clearSearchNote(){},renderScenes(){updates++;}};
     runInNewContext(section("  gallery.addEventListener('keydown'", "  window.addEventListener('amr-scenes-change'"),env);
     function key(target,key){
         let used=false;
@@ -127,4 +127,111 @@ test('scene keys navigate visible matches and Escape clears the filter before cl
     key(rows[0],'ArrowUp');assert.equal(focus,'query');
     assert(key(field,'Escape'));assert.equal(field.value,'');assert.equal(updates,1);
     assert(!key(field,'Escape'));
+});
+
+test('the live stream ignores heartbeats and its smile returns 280 ms after the last word',()=>{
+    const f=setup(),turn=f.env.start('What is this?');
+    turn.write('  ');
+    assert.equal(f.mouth.length,0);
+    turn.write('  First');
+    assert.deepEqual([...f.timers.values()],[280]);
+    const gap=[...f.timers.keys()][0];
+    f.advance(202);
+    turn.write('  First');turn.write('  First  ');
+    assert.equal(f.mouth.length,1);
+    assert.equal([...f.timers.keys()][0],gap);
+    gap();assert.equal(f.mouth.at(-1)[0],false);
+});
+
+test('warm words are tempered by risk, active results and errors. Only successful live chats count',()=>{
+    const warm='Thanks! Great, brilliant, wonderful.';
+    for (const [question,answer,error,caution,pose,event] of [
+        ['How?',warm,false,false,'delight','chatted'],
+        ['How?',warm+' Spot the risk.',false,false,'feel-reflective-1','chatted'],
+        ['How?',warm,false,true,'feel-reflective-1','chatted'],
+        ['ty',warm,false,false,'bashful','thanked'],
+        ['ty',warm,true,false,'feel-concerned-1',null]
+    ]) {
+        const f=setup(),events=[];
+        f.env.window.AmrInteractions.record=e=>events.push(e);
+        f.env.window.AmrLife.cautious=()=>caution;
+        f.env.start(question).finish(error,answer);
+        assert.equal(f.poses.at(-1),pose);
+        assert.deepEqual(events,event?[event]:[]);
+    }
+});
+
+function commands(f) {
+    const d=f.env;
+    d.window.AmrScenes={allowed:id=>id!=='tea',fasting:()=>false};
+    d.window.AmrArt.preview=()=>({duration:2000,thumbnail:'available'});
+    runInNewContext(readFileSync(join(__dirname,'../js/mascot/amr-gallery.js'),'utf8'),d);
+    runInNewContext(section('  const stories =','  function submitQuestion(')+
+        '\nthis.command=sceneCommand;this.scene=sceneFor;this.play=txt=>performCommand(sceneCommand(txt));',d);
+}
+
+test('commands stay local, use only eligible book scenes, and respect aliases and pack numbers',()=>{
+    const f=setup();commands(f);const d=f.env;
+    for(const text of ['play music','Can you dance?','Play with me','/player','dance now']) assert.equal(d.command(text),null);
+    assert.equal(d.play('/PLAY'), 'Amr · Review a tricky answer');
+    assert.equal(d.play('/play x001'),'Amr · Slip a ribbon into the book');
+    assert.equal(d.play('/play'),'Amr · Play a winning chess move');
+    assert.equal(d.play('/play deadline'),'Amr · Running late');
+    assert.equal(d.play('/play high-five'),'Amr · Give a high five');
+    assert.equal(d.play('/play Give a high five'),'Amr · Give a high five');
+    for(let n=1;n<=124;n++)assert.ok(d.scene('x'+String(n).padStart(3,'0')),n);
+    const count=f.poses.length;
+    for(const name of ['tea','debrief','ahwa','x125','x000','unknown','tool-result','constructor'])
+        assert.match(d.play('/play '+name),/unavailable/);
+    assert.equal(f.poses.length,count);
+    f.motion.matches=true;
+    assert.match(d.play('/dance'),/Motion is off/);
+    assert.deepEqual(f.poses.length,count);
+});
+
+test('dance plays three cancellable beats using only the portrait timer',()=>{
+    const f=setup();commands(f);
+    const advance=()=>[...f.timers.keys()][0]();
+    f.env.play('dance');assert.deepEqual([...f.timers.values()],[800]);
+    advance();assert.deepEqual([...f.timers.values()],[1000]);
+    advance();advance();
+    assert.deepEqual(f.poses,['wave','cheer','wiggle','at-rest']);
+    f.env.play('/dance');
+    f.env.play('/play high-five');
+    advance();
+    assert.deepEqual(f.poses.slice(-3),['wave','high-five','at-rest']);
+});
+
+test('tool and scene counts announce once after typing settles and never after leaving',()=>{
+    const timers=new Map(),status={};
+    const d={panel:{open:true,querySelector:()=>status},
+        setTimeout(fn,ms){timers.set(fn,ms);return fn;}, clearTimeout(fn){timers.delete(fn);}};
+    runInNewContext(section('  const searchStatus =','  function syncFinder()')+'\nthis.note=searchNote;this.clear=clearSearchNote;',d);
+    const field={value:'te',closest:()=>null};
+    d.note(field,'15 tools');
+    field.value='team';d.note(field,'4 tools');
+    assert.deepEqual([...timers.values()],[450]);assert.equal(status.textContent,'');
+    [...timers.keys()][0]();assert.equal(status.textContent,'4 tools · team');
+    d.note(field,'5 tools');d.clear();assert.equal(timers.size,0);
+    d.note(field,'1 scene');d.panel.open=false;
+    [...timers.keys()][0]();assert.equal(status.textContent,'');
+});
+
+test('playing a scene during a reply returns to the thread without closing chat or aborting the answer',()=>{
+    const events=[];
+    const d={
+        streaming:true, pageFigure:{closest:()=>null},appShell:{},document:{body:{classList:{contains:()=>false}},querySelector:()=>null},
+        window:{AmrGallery:{duration:()=>1300},AmrArt:{replay(){events.push('replay');}}},
+        gallery:{hidden:false},searchStatus:{},panel:{open:true,close(){events.push('close');}},
+        gestureTimer:0,sprite:{},clearSearchNote(){},clearTimeout(){},setTimeout(){},requestAnimationFrame(){},restPortrait(){},
+        showScenes(open,focus){d.gallery.hidden=!open;events.push([open,focus]);},
+        paintPortrait(state){events.push(state.pose);}
+    };
+    runInNewContext(section('  const previewInChat =','  function renderScenes(')+'\nthis.play=playScene;',d);
+    d.play({id:'selfie',label:'Selfie'});
+    assert.deepEqual(events,[[false,true],'selfie','replay']);
+    assert.equal(d.searchStatus.textContent,'In chat · Selfie');
+    d.streaming=false;
+    d.play({id:'wave',label:'Wave'});
+    assert.equal(events.at(-1),'close');
 });

@@ -219,6 +219,7 @@
             feel(emotion,result?4:2,result?4800:1200);
             clearTimeout(pending);
             outcome=result?activity:null;
+            const streak = result && window.AmrInteractions?.completed?.(activity);
             if (result && outcome && life.mode==='playful' && !needsReview(outcome) &&
                 !outcome.comparison?.tradeoff && !['same','preview','decision','lookup'].includes(outcome.phase)) {
                 // Wait until the tool's explanation has actually finished.
@@ -231,6 +232,7 @@
                     if (needsReview(latest) || needsReview(receipt) || latest?.comparison?.tradeoff) return;
                     const reaction=resultGesture(receipt);
                     if (reaction) return life.offer(reaction[0],{caption:reaction[1],duration:3200,priority:2});
+                    if (streak && !life.cautious?.()) life.offer('delight',{duration:1440,priority:2});
                 },5060);
             }
         } else if (pose==='thinking') feel('focused',2);
@@ -438,6 +440,7 @@
             if (!path || !canPlay()) return;
             const pose=window.AmrInteractions?.gesture(path.points);
             if (pose && life.offer(pose,{priority:3,duration:pose==='dizzy'?1500:1240})) {
+                window.AmrInteractions?.record?.('played');
                 feel('playful',2);
                 lock=path.last+3000;
             }
