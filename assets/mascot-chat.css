@@ -130,6 +130,8 @@ html[data-theme="light"] .mascot-panel { color-scheme: light; }
     color: #f7f1df; background: transparent; border-radius: 10px;
 }
 .amr-chat-welcome .amr-chat-avatar { align-self: end; margin-bottom: 10px; outline-offset: -4px; }
+.amr-chat-avatar > .amr-sprite:not([data-frame]),
+.amr-chat-avatar:has(> .amr-sprite[data-frame]) > span:not(.amr-sprite) { display:none!important; }
 .amr-chat-avatar > span:not(.amr-sprite) { font: italic 600 2.7rem/1 Georgia,serif; }
 .amr-chat-mark .amr-chat-avatar { width: 100%; height: 100%; color: var(--shell-accent); }
 .amr-chat-thread { display: flex; flex-direction: column; gap: 15px; align-items: flex-start; }

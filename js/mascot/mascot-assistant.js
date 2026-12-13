@@ -285,6 +285,9 @@
   const sprite = document.createElement('span');
   sprite.className = 'amr-sprite';
   sprite.setAttribute('aria-hidden', 'true');
+  // Listen can replace the resting pose before its image finishes loading.
+  // Speech needs a connected sprite regardless of which pose loads first.
+  portrait.append(sprite);
   // The dialog owns its own portrait. A chat gesture never changes the
   // workspace pose, even when the user closes this panel immediately.
   const reducePortrait = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -296,7 +299,6 @@
     if (!panel.open || !state || narration) return;
     portrait.title = state.caption ? state.caption + ' · Wave to Amr' : 'Wave to Amr';
     window.AmrArt?.paint(sprite, state.pose, () => {
-      if (sprite.parentNode !== portrait) portrait.replaceChildren(sprite);
       if (panel.open && state.discover) window.AmrOffice?.discover?.(state.pose);
     }, state.activity);
   }
