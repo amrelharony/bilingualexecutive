@@ -413,9 +413,15 @@
             onReady?.();
         });
     }
-    function warm(pose) {
-        const cell = clips.get(pose)?.cells[0] || frames.get(pose);
-        if (cell && !navigator.connection?.saveData) load(cell.url);
+    function warm(pose,{complete=false}={}) {
+        if (typeof Image !== 'function' || navigator.connection?.saveData) return;
+        const cells = clips.get(pose)?.cells;
+        if (complete && cells) {
+            for (const url of new Set(cells.map(cell=>cell.url))) load(url);
+        } else {
+            const cell = cells?.[0] || frames.get(pose);
+            if (cell) load(cell.url);
+        }
     }
     function warmTool(id) {
         if (!navigator.connection?.saveData) {

@@ -186,12 +186,15 @@
     // Called only by the permission-gated listener. The flat phone may
     // stop sending samples entirely until it is picked up again.
     function sensors() {
-        let down, flat, twist, next = 0;
+        // Repeating a gesture has a cooldown. A different gesture can still
+        // respond once the renderer has finished the current reaction.
+        const next = Object.create(null);
+        let down, flat, twist;
         function reset() { down = flat = twist = null; }
         function offer(pose, now, delay) {
             reset();
-            if (now < next) return;
-            next = now + delay;
+            if (now < (next[pose] ?? 0)) return;
+            next[pose] = now + delay;
             return pose;
         }
         function posture(x, y, z, now) {

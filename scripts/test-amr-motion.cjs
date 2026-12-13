@@ -1221,6 +1221,39 @@ test('Playful waits for a single knock, rejects gravity and lets a real shake wi
     s.tick(2100);assert.equal(s.pose(),'idle','no late knock');
 });
 
+test('a diagonal shake supersedes a tilt startle only after two reversals on the same axis',async()=>{
+    const s=await phoneStage();
+    const peak=(x,y,z=0)=>{s.tick(95);s.window.emit('devicemotion',{acceleration:{x,y,z}});};
+    s.tilt(0);s.tilt(41);assert.equal(s.pose(),'startle');
+    peak(21,3);peak(-14,18);peak(4,-22);
+    assert.equal(s.pose(),'startle','different axes cannot complete each other');
+    peak(19,4,-24);
+    assert.equal(s.pose(),'dizzy','the x reversals survive y and z becoming dominant');
+    s.tick(1600);s.tilt(42);
+    assert.doesNotMatch(s.pose(),/startle|dizzy/,'the same tilt does not restart a surprise');
+    peak(21,0);peak(-19,0);peak(18,0);
+    assert.notEqual(s.pose(),'dizzy','the shake cooldown still applies');
+});
+
+test('a real pickup interrupts an idle pastime or incidental knock without playing twice',async()=>{
+    for (const prior of ['pastime','knock']) {
+        const s=await phoneStage();
+        const paint=s.window.AmrArt.paint,seen=[];
+        s.window.AmrArt.paint=(el,pose,ready)=>{seen.push(pose);paint(el,pose);ready?.();};
+        s.tilt(0);s.tick(12100);
+        if (prior==='pastime') {
+            s.window.emit('amr-life-play',{detail:{pose:'turn-page',duration:2600}});
+            assert.equal(s.pose(),'turn-page');
+        } else {
+            s.jolt(20);s.tick(500);assert.equal(s.pose(),'startle');
+        }
+        s.tilt(12);assert.equal(s.pose(),'curious-return');
+        s.tick(500);s.tilt(44);s.tick(1500);s.tilt(52);
+        assert.equal(seen.filter(p=>p==='curious-return').length,1);
+        assert.doesNotMatch(s.pose(),/startle|curious-return/);
+    }
+});
+
 test('inversion holds only after 400ms in screen coordinates, then releases without a jump',async()=>{
     for (const [angle,beta,gamma] of [[0,-80,0],[90,0,80],[270,0,-80]]) {
         const s=await phoneStage(), home=s.box();
@@ -1232,6 +1265,38 @@ test('inversion holds only after 400ms in screen coordinates, then releases with
         s.tick(1200);assert.equal(s.pose(),'fall');assert.deepEqual(s.box(),home);
         s.tilt(0);assert.equal(s.pose(),'recover');
         s.tick(1100);assert.equal(s.pose(),'idle');
+    }
+});
+
+test('a regular landscape turn stays calm and an upside-down handset survives a retained landscape angle',async()=>{
+    for (const [angle,gamma] of [[90,-82],[270,82]]) {
+        const s=await phoneStage();
+        s.tilt(70);s.window.orientation=angle;s.window.emit('orientationchange');
+        s.tilt(0,gamma);s.tick(700);assert.equal(s.pose(),'idle');
+        s.tilt(-82,0);s.tick(401);assert.equal(s.pose(),'fall');
+        s.tilt(0,gamma);assert.equal(s.pose(),'recover');
+        s.tick(1300);s.tilt(0,gamma);assert.equal(s.pose(),'idle');
+    }
+});
+
+test('reverse portrait auto-rotation still recognizes which end of the handset is up',async()=>{
+    const s=await phoneStage();
+    s.window.orientation=180;s.window.emit('orientationchange');
+    s.tilt(-82);s.tick(410);assert.equal(s.pose(),'fall');
+    s.tilt(82);assert.equal(s.pose(),'recover');
+    s.tick(1200);s.tilt(82);s.tick(410);
+    assert.doesNotMatch(s.pose(),/startle|fall/);
+});
+
+test('turning back from inversion or a face-down pause cannot startle again on the same turn',async()=>{
+    for (const [beta,pose] of [[-84,'recover'],[165,'peek']]) {
+        const s=await phoneStage();
+        s.tilt(0);s.tilt(beta);s.tick(620);s.tilt(65);
+        assert.equal(s.pose(),pose);
+        s.tick(1720);s.tilt(68);
+        assert.doesNotMatch(s.pose(),/startle/);
+        s.tilt(0);s.tick(750);s.tilt(53);
+        assert.equal(s.pose(),'startle','a new tilt is still noticed after returning to neutral');
     }
 });
 

@@ -120,3 +120,19 @@ test('play shortcut respects editing, motion, held keys, idle time and mismatche
     s.tick(2050);assert.equal(s.playKey({key:'a'}),false);
     assert.equal(attempt(),1);s.reduced.matches=true;assert.equal(attempt(),0);
 });
+test('a phone flip does not suppress a separate twist and an immediate repeat is quiet',()=>{
+    const s=fixture().sensors();
+    const twist=at=>{
+        s.rotation(0,at);
+        s.rotation(330,at+100);s.rotation(330,at+185);
+        return s.rotation(330,at+270);
+    };
+    s.posture(0,0,-.95,0);
+    assert.equal(s.posture(0,0,1,600),'peek');
+    assert.equal(twist(2400),'dizzy');
+    assert.equal(twist(4800),undefined);
+    s.posture(0,0,-.95,5400);
+    assert.equal(s.posture(0,0,1,6700),undefined);
+    s.posture(0,0,-.95,8100);
+    assert.equal(s.posture(0,0,1,9100),'peek');
+});

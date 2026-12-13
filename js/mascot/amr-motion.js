@@ -42,7 +42,9 @@
     const cooldown = duration => mode() === 'playful' ? duration * .53 : duration;
     let hoverTarget, hoverId = '', hoverTimer;
     let swiping, lastSwipe = -6000, lastStartle = -16000;
-    let lastRotate = -4000, shakeStep, lastShake = -12000, sensorLockedUntil = 0;
+    let lastRotate = -4000, lastShake = -12000, sensorLockedUntil = 0;
+    const shakeSteps = new Map();
+    let incidentalStartle = false;
     let physicalPose = '';
 
     const canGreet = () => (playful() || mode() === 'balanced') && !activeTask() && !interrupted() && !checkingTilt();
@@ -370,7 +372,7 @@
         }
         tiltSector = null;
         sensorZone = physicalPose = '';
-        flying = lowSince = shakeStep = null;
+        flying = lowSince = null;
         gravityReady = false;
         tiltX = 0;
         swiping = null;
@@ -403,7 +405,7 @@
         resetPhone();
         tiltSector = null;
         neutral = gravitySign = null;
-        gravityReady = motionReady = tiltStartled = false; lowSince = flying = shakeStep = null; tiltX = 0; sensorZone = ''; lastSensorCue = -9000;
+        gravityReady = motionReady = tiltStartled = false; lowSince = flying = null; tiltX = 0; sensorZone = ''; lastSensorCue = -9000;
         sensorLockedUntil = 0; physicalPose = '';
         pageFigure?.dispatchEvent(new Event('amr-sensor-stop'));
         clearLook();
@@ -591,6 +593,8 @@
     }
     function resetPhone() {
         phonePlay?.reset();
+        shakeSteps.clear();
+        incidentalStartle = false;
         clearTimeout(restTimer);
         clearTimeout(hangingTimer);
         clearTimeout(bumpTimer);
@@ -604,13 +608,14 @@
         activeFigure()?.dispatchEvent(new Event('amr-sensor-stop'));
         physicalPose = sensorZone = '';
         sensorLockedUntil = 0;
+        incidentalStartle = false;
         tiltStartled = false;
         forgetRest();
         lean(0);
         track(0,0);
     }
     // Timers also work when a stationary device stops sending readings.
-    // Inversion uses the top of the screen, not distance from calibration.
+    // Inversion uses gravity, independent of the angle at calibration.
     function posture(x,y,z,now) {
         const response = phonePlay.posture(x,y,z,now);
         if (flatAt !== phonePlay.flatSince) {
@@ -625,8 +630,11 @@
             },12000);
         }
         if (napping) return true;
-        const angle = screenAngle()*Math.PI/180;
-        const up = y*Math.cos(angle)-x*Math.sin(angle);
+        const side = Math.sin(screenAngle()*Math.PI/180);
+        // Android can retain the previous landscape angle when a portrait
+        // phone is held top down. Both the screen and the handset count.
+        // Neither normal landscape orientation points the handset top down.
+        const up = Math.abs(side) > .5 ? Math.min(y, -x*side) : y;
         if (up >= -.75) {
             clearTimeout(hangingTimer);
             hangingTimer = undefined;
@@ -656,17 +664,30 @@
         if (listening && activeTask()) {
             if (hanging || napping || flying || physicalPose || sensorZone || sensorLockedUntil) settlePhone();
             resetPhone();
-            flying = lowSince = shakeStep = null;
+            flying = lowSince = null;
             gravityReady = false;
         }
     });
     function phoneReaction(pose, now) {
-        if (!pose || now < sensorLockedUntil || flying || !expressive() || checkingTilt() ||
+        if (!pose || flying || !freePhone()) return false;
+        // Tilting past the startle threshold is often the beginning of a
+        // deliberate shake, pickup or flip. Retire only our own sensor clip.
+        const deliberate = ['dizzy','curious-return','peek'].includes(pose);
+        if (deliberate && incidentalStartle) settlePhone();
+        if (now < sensorLockedUntil ||
             pose !== 'dizzy' && window.AmrStage?.busy?.() && !physicalPose && !sensorZone) return false;
         const duration = pose === 'peek' ? 1620 : pose === 'dizzy' ? 1500 : 980;
         if (!cue(activeFigure(), pose, duration, 'sensor')) return false;
         if (pose === 'dizzy') window.AmrInteractions?.record?.('shaken');
-        if (pose.endsWith('startle')) window.AmrInteractions?.record?.('startled');
+        incidentalStartle = pose.endsWith('startle');
+        if (incidentalStartle) window.AmrInteractions?.record?.('startled');
+        // A deliberate gesture plays once. Do not startle again from the
+        // same resting angle when the gesture's timer expires.
+        if (deliberate || pose === 'recover') {
+            tiltStartled = true;
+            shakeSteps.clear();
+            clearTimeout(bumpTimer);
+        }
         physicalPose = sensorZone = '';
         sensorLockedUntil = now + duration;
         lastSensorCue = now;
@@ -703,7 +724,7 @@
         const bearing = direction(tiltSector);
         if (amount > 35 && !tiltStartled && cue(activeFigure(), physics('startle',amount/100), 930, 'sensor')) {
             window.AmrInteractions?.record?.('startled');
-            tiltStartled = true; lastSensorCue = now; sensorLockedUntil = now + 930;
+            incidentalStartle = tiltStartled = true; lastSensorCue = now; sensorLockedUntil = now + 930;
             sensorZone = physicalPose = '';
             return;
         }
@@ -722,8 +743,8 @@
     // A single sharp knock must stand alone. A second impact, shake or
     // landing takes priority. Normal gravity cannot qualify as a knock.
     function impact(vector, magnitude, now) {
-        if (!freePhone() || hanging || flying || now < sensorLockedUntil || magnitude < 12) return;
-        if (now-knockAt > 120) {
+        if (!freePhone() || hanging || flying || magnitude < 12 || now < sensorLockedUntil && !incidentalStartle) return;
+        if (now >= sensorLockedUntil && now-knockAt > 120) {
             clearTimeout(bumpTimer);
             if (magnitude >= 18 && now-knockAt > 450 && now-lastBump >= 6000) {
                 bumpTimer = setTimeout(() => {
@@ -735,22 +756,23 @@
             knockAt = now;
         }
         if (now-lastShake < 6000) return;
-        // The dominant axis can be perpendicular to the glass.
-        let axis = Math.abs(vector.x) > Math.abs(vector.y) ? 'x' : 'y';
-        if (Math.abs(vector.z) > Math.abs(vector[axis])) axis = 'z';
-        const peak = vector[axis];
-        if (Math.abs(peak) < 12) return;
-        if (!shakeStep || shakeStep.axis !== axis || now - shakeStep.time > 360) {
-            shakeStep = {axis, peak, time:now, count:1};
-            return;
-        }
-        if (peak * shakeStep.peak >= 0 || now - shakeStep.time < 45) return;
-        shakeStep.peak = peak;
-        shakeStep.time = now;
-        if (++shakeStep.count >= 3 && phoneReaction('dizzy',now)) {
-            shakeStep = null;
-            lastImpact = lastShake = now;
-            clearTimeout(bumpTimer);
+        // The largest component can change from one sample to the next
+        // during a diagonal shake. Still require both reversals on one axis.
+        for (const axis of ['x','y','z']) {
+            const peak = vector[axis];
+            if (Math.abs(peak) < 12) continue;
+            const step = shakeSteps.get(axis);
+            if (!step || now - step.time > 360) {
+                shakeSteps.set(axis,{peak, time:now, count:1});
+                continue;
+            }
+            if (peak * step.peak >= 0 || now - step.time < 45) continue;
+            step.peak = peak;
+            step.time = now;
+            if (++step.count >= 3 && phoneReaction('dizzy',now)) {
+                lastImpact = lastShake = now;
+                break;
+            }
         }
     }
     function accelerate(event) {

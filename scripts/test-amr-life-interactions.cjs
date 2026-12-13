@@ -6,7 +6,7 @@ const {join} = require('node:path');
 const {runInNewContext} = require('node:vm');
 
 const source = readFileSync(join(__dirname,'../js/mascot/amr-life.js'),'utf8');
-function page(mode='playful',hour=12,navigator={},prior=false) {
+function page(mode='playful',hour=12,navigator={},prior=false,art) {
     const start = new Date(2026,4,5,hour).getTime();
     let now = start, handle = 0, resting = '', busy = false;
     const jobs = new Map(), actions = [], postures = [], captions = [];
@@ -34,7 +34,7 @@ function page(mode='playful',hour=12,navigator={},prior=false) {
         location:{hash:'#book'},
         navigator,visualViewport:target({scale:1}),
         MutationObserver:class {constructor(callback){observeOptions=callback;}observe(){}},
-        AmrArt:{has:()=>true}, AmrPose:{current:{pose:'book'},scenes:[]},
+        AmrArt:art||{has:()=>true}, AmrPose:{current:{pose:'book'},scenes:[]},
         AmrStage:{busy:()=>busy||!!resting,eligible:()=>!busy},
         safeStorage:{get:key=>key==='amr-style'?mode:key==='amr-visit-v1' && prior?start-30000:null,set:()=>{}}
     });
@@ -453,4 +453,160 @@ test('Optional battery sensing only runs while Playful is enabled, including pen
     assert.equal(listeners.size,2);
     f.document.hidden=true;f.document.send('visibilitychange');
     assert.equal(listeners.size,0);
+});
+
+test('An immediate reconnect waits for the expression to finish, never for input or a new task',()=>{
+    for(const reason of ['none','pointer','tool','route','hidden','quiet','reduced','cover','caution','flap']){
+        const f=page();
+        f.window.send('offline');f.advance(330);
+        f.window.send('online');f.advance(200);
+        assert.deepEqual(f.actions,['feel-concerned-1']);
+        if(reason==='pointer')f.document.send('pointerdown');
+        if(reason==='tool')f.pose('tool-dataswamp');
+        if(reason==='route')f.window.send('hashchange');
+        if(reason==='hidden'){f.document.hidden=true;f.document.send('visibilitychange');}
+        if(reason==='quiet')f.mode('quiet');
+        if(reason==='reduced'){f.media.matches=true;f.media.send('change');}
+        if(reason==='cover')f.cover(true);
+        if(reason==='caution')f.window.AmrPose.current.activity={tone:'caution'};
+        if(reason==='flap')f.window.send('offline');
+        f.advance(2000);
+        assert.deepEqual(f.actions,reason==='none'?['feel-concerned-1','agree']:['feel-concerned-1'],reason);
+    }
+});
+
+test('An interrupted recovery cannot swallow the next genuine outage',()=>{
+    const f=page();
+    f.window.send('offline');f.advance(400);
+    f.window.send('online');f.document.send('pointerdown');
+    f.advance(11000);f.window.send('offline');
+    assert.deepEqual(f.actions,['feel-concerned-1','feel-concerned-1']);
+});
+
+test('A missed warning during work cannot produce a stray recovery outside the tool',()=>{
+    const f=page();
+    f.pose('tool-roi'); f.window.send('offline'); f.advance(3000);
+    f.pose('book'); f.window.send('online'); f.advance(5000);
+    assert.deepEqual(f.actions,[]);
+});
+
+test('Quick settings can hide the page briefly. Only acknowledge a recent matching change on return',()=>{
+    for(const state of ['lost','restored','expired','typing','delayed']) {
+        const nav={onLine:true}, f=page('playful',12,nav);
+        f.document.hidden=true; f.document.send('visibilitychange');
+        nav.onLine=false;
+        if(state!=='delayed')f.window.send('offline');
+        if(state==='restored')nav.onLine=true;
+        f.advance(state==='expired'?12000:800);
+        assert.deepEqual(f.actions,[]);
+        f.document.hidden=false;f.document.send('visibilitychange');
+        if(state==='typing')f.document.send('keydown');
+        f.advance(1000);
+        assert.deepEqual(f.actions,['lost','delayed'].includes(state)?['feel-concerned-1']:[],state);
+    }
+});
+
+test('Playful primes only the two sheets required by the offline expression and reconnect',async()=>{
+    const navigator={onLine:true,connection:{saveData:false}}, requests=[], steps=[];
+    const document={baseURI:'https://example.test/',addEventListener(){}};
+    const env={window:{navigator},document,navigator,URL,
+        Image:class { set src(url) {
+            requests.push([new URL(url).pathname,navigator.onLine]);
+            if (navigator.onLine) this.onload(); else this.onerror();
+        }},
+        matchMedia:()=>({matches:false,addEventListener(){}}),
+        IntersectionObserver:class {
+            constructor(f){this.f=f;}
+            observe(target){queueMicrotask(()=>this.f([{target,isIntersecting:true}]));}
+            unobserve(){}
+        },
+        setTimeout(fn){steps.push(fn);return steps.length;},clearTimeout(){}
+    };
+    const load=name=>runInNewContext(readFileSync(join(__dirname,'../js/mascot/'+name+'.js'),'utf8'),env);
+    load('amr-character');
+    env.window.AmrCharacter={install:env.window.AmrCharacter.install,draw(){},clear(){}};
+    load('amr-art');
+    const art=env.window.AmrArt;
+    const f=page('balanced',12,navigator,false,art);
+    f.mode('professional');f.mode('quiet');
+    navigator.connection.saveData=true;f.mode('playful');
+    navigator.connection.saveData=false;f.media.matches=true;f.media.send('change');
+    assert.deepEqual(requests,[]);
+    f.media.matches=false;f.media.send('change');
+    assert.deepEqual(requests,[['/assets/companion/executive/dialogue.webp',true],['/assets/companion/executive/expression.webp',true]]);
+    const sprite={dataset:{},style:{}};
+    f.window.addEventListener('amr-life-play',e=>art.paint(sprite,e.detail.pose));
+    async function frames(){
+        await new Promise(setImmediate);
+        const sequence=[sprite.dataset.frame];
+        while(steps.length){steps.shift()();sequence.push(sprite.dataset.frame);}
+        return sequence;
+    }
+    navigator.onLine=false; f.window.send('offline');
+    assert.deepEqual(await frames(),['dialogue@0','expression@1','expression@2']);
+    f.advance(2400);
+    navigator.onLine=true;f.window.send('online');
+    assert.deepEqual(await frames(),['dialogue@3','dialogue@7','dialogue@0','dialogue@3']);
+    assert.equal(requests.length,2);
+});
+
+test('A recent seat or nap yields to network changes, then resumes on its original clock',()=>{
+    for(const [elapsed,rest] of [[121000,'edge-seat'],[244000,'doze']]){
+        const f=page();
+        f.advance(elapsed);
+        assert.equal(f.rest(),rest);
+        f.window.send('offline');
+        assert.equal(f.actions.at(-1),'feel-concerned-1');
+        assert.equal(f.rest(),'');
+        f.advance(1610);
+        assert.equal(f.rest(),rest);
+        f.window.send('online');
+        assert.equal(f.actions.at(-1),'agree');
+        assert.equal(f.rest(),'');
+        f.advance(1400);
+        assert.equal(f.rest(),rest);
+        assert.ok(!f.postures.includes('wake'));
+        if(rest==='edge-seat'){
+            f.advance(240000-elapsed-3010);
+            assert.equal(f.rest(),'doze');
+        }
+    }
+});
+
+test('A disconnected resting phone stays quiet after a long absence or during an interaction',()=>{
+    const old=page();
+    old.advance(310000);old.window.send('offline');
+    assert.equal(old.rest(),'doze');
+    assert.ok(!old.actions.includes('feel-concerned-1'));
+    const active=page();
+    active.advance(128000); active.window.send('offline');
+    active.document.send('pointerdown');active.advance(2400);
+    assert.equal(active.rest(),'');
+    const boundary=page();
+    boundary.advance(119700);boundary.window.send('offline');
+    boundary.advance(380);
+    assert.equal(boundary.rest(),'');
+    boundary.advance(1350);
+    assert.equal(boundary.rest(),'edge-seat');
+});
+
+test('A second accepted loss has its own recovery even if online events are under 10 s apart',()=>{
+    for(const wait of [0,121000]){
+        const f=page();
+        f.advance(wait);
+        f.actions.length=0;
+        f.advance(3528);f.window.send('offline');
+        f.advance(6654-3528);f.window.send('online');
+        f.advance(14954-6654);f.window.send('offline');
+        f.advance(15533-14954);f.window.send('online');
+        const seats=f.postures.length;
+        f.advance(1100);
+        assert.deepEqual(f.actions,['feel-concerned-1','agree','feel-concerned-1','agree']);
+        assert.equal(f.postures.length,seats,'no seat flashes between the network cues');
+        f.advance(1550);
+        assert.equal(f.rest(),wait?'edge-seat':'');
+        f.window.send('offline');f.window.send('online');
+        f.advance(2000);
+        assert.equal(f.actions.length,4,'a suppressed outage has no second acknowledgement');
+    }
 });

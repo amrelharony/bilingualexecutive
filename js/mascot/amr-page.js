@@ -689,9 +689,11 @@
     });
     figure.addEventListener('amr-life', e => {
         if (!eligible() || drag || glide || isQuiet() || important()) return;
+        const sensor = e.detail.source === 'sensor';
         if (/(?:^|-)startle$/.test(local) && e.detail.source!=='gaze') return;
-        if (local && (localSource === 'direct' || localSource === 'invitation' || localSource === 'sensor' && e.detail.source !== 'sensor')) return;
-        if (local && localSource === 'life' && ['listen','curious-return','bookmark','doze'].includes(e.detail.pose)) return;
+        if (local && (localSource === 'direct' || localSource === 'invitation' || localSource === 'sensor' && !sensor)) return;
+        // A real pickup is distinct from a speculative return while reading.
+        if (local && localSource === 'life' && !sensor && ['listen','curious-return','bookmark','doze'].includes(e.detail.pose)) return;
         e.detail.played = true;
         if (e.detail.source === 'sensor' && e.detail.pose.startsWith('gaze-') && ambient.startsWith('tool-')) {
             if (localSource === 'sensor') gesturePose('');

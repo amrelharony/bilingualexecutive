@@ -182,7 +182,10 @@
         const at = [sceneDelay,45000*pace,120000*pace,240000*pace];
         // Skip a pastime if the next action is already a yawn.
         if (!step && Math.max(lastAction+sceneDelay,lastCue+gap(now,temperament)) >= lastAction+at[1]) step++;
-        const due = Math.max(lastAction + at[step],step < 2 ? lastCue + gap(now,temperament) : 0);
+        // A network cue may briefly borrow a seat. Keep the original idle
+        // clock, but wait for the expression to finish rather than skip a rest.
+        const due = Math.max(lastAction + at[step],step < 2 ? lastCue + gap(now,temperament) :
+            (playing?.until || 0) + 40);
         if (due > now) { idleTimer = setTimeout(idle,due-now); return; }
         if (!available() || !restPose && window.AmrStage.busy()) {
             stand();
@@ -223,6 +226,10 @@
         if (!resting()) idleTimer = setTimeout(idle,delay);
     }
     function preference() {
+        clearTimeout(networkTimer);
+        hiddenChange = undefined;
+        noticed = false;
+        warmNetwork();
         monitorPower();
         phoneAtRest = false;
         resetWork();
@@ -454,6 +461,7 @@
         clearTimeout(stretchTimer);
         clearTimeout(focusTimer);
         clearTimeout(helpTimer);
+        clearTimeout(networkTimer);
         peeking = false;
     }
     // Only deliberate input counts towards a stretch. Track elapsed time,
@@ -539,15 +547,55 @@
     document.addEventListener('pointercancel',forgetTaps,true);
     window.visualViewport?.addEventListener?.('resize',forgetTaps);
 
+    // The offline expression crosses two sheets. Load both while a connection
+    // exists. They also contain every frame of the acknowledgement on return.
     let offline = window.navigator?.onLine === false;
-    window.addEventListener('offline',()=>{
-        if (!offline) cue('offline','feel-concerned-1',1550,10000);
-        offline = true;
-    });
-    window.addEventListener('online',()=>{
-        if (offline) cue('online','agree',1300,10000);
-        offline = false;
-    });
+    let noticed = false, networkTimer, hiddenChange;
+    function warmNetwork() {
+        if (offline || mode !== 'playful' || document.hidden || reduced.matches ||
+            window.navigator?.connection?.saveData || window.safeStorage?.get('amr-page-visible') === 'false') return;
+        window.AmrArt?.warm?.('feel-concerned-1',{complete:true});
+    }
+    function networkCue() {
+        if ((!offline && !noticed) || !available()) return;
+        const now = Date.now(), key = offline ? 'offline' : 'online';
+        // Limit losses, not their recovery. Each accepted loss earns exactly
+        // one acknowledgement even when the previous outage lasted longer.
+        const cooldown = offline ? 10000 : 0;
+        if (now - (cues.get(key) ?? -Infinity) < cooldown) return;
+        // Only yield our own idle posture. The stage still arbitrates holds,
+        // work and sensor reactions. Do not wake a long-unattended phone.
+        const prior = restPose;
+        if (prior) {
+            if (now - lastAction > 300000) return;
+            stand();
+            step = prior === 'edge-seat' ? 2 : 3;
+        }
+        const shown = cue(key,offline ? 'feel-concerned-1' : 'agree',offline ? 1550 : 1300,cooldown);
+        if (shown) noticed = offline;
+        if (prior) idle();
+    }
+    function networkChanged(down) {
+        if (offline === down) return;
+        offline = down;
+        clearTimeout(networkTimer);
+        warmNetwork();
+        if (mode !== 'playful' || reduced.matches) return;
+        if (document.hidden) {
+            hiddenChange = Date.now();
+            return;
+        }
+        // A quick recovery may arrive while the concerned expression is
+        // playing. Only wait for an ambient clip, never for work or a gesture.
+        const delay = (playing?.until || 0)-Date.now();
+        if (delay > 0 && delay <= 3100 && playing.priority === 1 && available() && !window.AmrStage.busy())
+            // Settle before playfulIdle can return him to his seat (+40 ms).
+            networkTimer = setTimeout(networkCue,delay+10);
+        else networkCue();
+    }
+    window.addEventListener('offline',()=>networkChanged(true));
+    window.addEventListener('online',()=>networkChanged(false));
+    window.navigator?.connection?.addEventListener?.('change',warmNetwork);
 
     // Optional browser signal. Never persist readings or request permission.
     let battery, low = false, generation = 0;
@@ -641,6 +689,7 @@
     },{capture:true,passive:true});
     function resetSenses() {
         clearSenses();
+        hiddenChange = undefined;
         forgetTaps();
         clearTimeout(greetingTimer);
         phoneAtRest = false;
@@ -668,6 +717,17 @@
         if (document.hidden) {
             hiddenAt=Date.now();clearTimeout(previewTimer); resetHints(); cancel();
         } else {
+            // Android quick settings can obscure the tab for the transition.
+            // Re-check after the figure has been restored, never while hidden.
+            if (typeof window.navigator?.onLine === 'boolean' && offline !== !window.navigator.onLine) {
+                offline = !window.navigator.onLine;
+                // An event can still be in the browser's queue on resume.
+                hiddenChange = hiddenAt;
+            }
+            warmNetwork();
+            if (Date.now()-hiddenChange <= 10000)
+                networkTimer = setTimeout(networkCue,350);
+            hiddenChange = undefined;
             const elapsed = Date.now()-hiddenAt;
             hiddenAt=undefined;
             lastAction = Date.now();
