@@ -25,7 +25,8 @@
             <div data-check-sync hidden>
                 <p role="status"></p>
                 <button type="button" data-refresh>Sync now</button>
-                <button type="button" data-show-run>Go to Diagnose Swamp</button>
+                <p data-save-tip>Example values stay in preview. Tap Confirm values for history above Diagnose Swamp to save and sync them.</p>
+                <button type="button" data-show-run>Review and run</button>
             </div>`);
         const find = s => panel.querySelector(s);
         const actions = find('.amr-check-actions');
@@ -87,10 +88,22 @@
             const line = phase + ' · ' + value;
             if (sync.querySelector('p').textContent !== line) sync.querySelector('p').textContent = line;
         }
+        const review = section.querySelector('.run-review');
+        function updateHint() {
+            const personal = review?.dataset.personal === 'true';
+            const tip = find('[data-save-tip]');
+            const text = personal ? 'Your next run will be saved and synced. You can switch to preview before running.' :
+                'To sync a new score, tap Confirm values for history, then Diagnose Swamp. Otherwise this run stays in preview.';
+            if (tip.textContent !== text) tip.textContent = text;
+        }
+        const changes = new MutationObserver(updateHint);
+        if (review) changes.observe(review,{attributes:true,attributeFilter:['data-personal']});
+        updateHint();
         sync.querySelector('[data-show-run]').addEventListener('click', () => {
             const run = section.querySelector('[data-radar-run]');
-            run?.scrollIntoView({block:'center'});
-            run?.focus({preventScroll:true});
+            const target = section.querySelector('.run-review[data-personal="false"] button') || run;
+            target?.scrollIntoView({block:'center'});
+            target?.focus({preventScroll:true});
         });
         sync.querySelector('[data-refresh]').addEventListener('click', async () => {
             try { await window.AmrMemorySync.refresh(); showSync(); }
@@ -99,6 +112,7 @@
         events.forEach(name => window.addEventListener(name,showSync));
         find('[data-dismiss]').addEventListener('click', () => {
             buttonObserver.disconnect();
+            changes.disconnect();
             motion.disconnect();
             events.forEach(name => window.removeEventListener(name,showSync));
             const url = new URL(location.href);
