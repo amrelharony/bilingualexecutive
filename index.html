@@ -93,7 +93,7 @@
     <script defer src="dist/vendor/gsap@3.15.1/dist/ScrollTrigger.min.js"></script>
     <script defer src="dist/vendor/gsap@3.15.1/dist/Flip.min.js"></script>
     <!-- Register app components after their dependencies and before Alpine boots. -->
-    <script defer src="dist/app.bundle.js?v=still-2"></script>
+    <script defer src="dist/app.bundle.js?v=linked-3"></script>
     <script defer src="dist/vendor/@alpinejs/collapse@3.17.5/dist/cdn.min.js"></script>
     <script defer src="dist/vendor/alpinejs@3.13.3/dist/cdn.min.js"></script>
 
@@ -10675,6 +10675,7 @@ END-IF."></textarea>
             <div class="shop-analysis">
                 <section x-show="result" x-cloak class="shop-card shop-result" aria-labelledby="shop-result-title">
                     <h3 id="shop-result-title" x-ref="comparisonHeading" tabindex="-1">Comparison result</h3>
+                    <div class="report-origin" data-result-notice role="status" hidden></div>
                     <template x-if="result">
                         <div>
                             <p class="shop-conclusion tool-result-lead" x-text="result.verdictTitle"></p>
@@ -23697,13 +23698,13 @@ END-IF."></textarea>
    <script src="js/mascot/amr-outcomes-sims.js?v=presence-1" defer></script>
    <script src="js/mascot/amr-comparisons.js?v=presence-1" defer></script>
    <script src="js/mascot/amr-result-memory.js?v=sense-1" defer></script>
-   <script src="js/mascot/amr-memory-sync.js?v=devices-2" defer></script>
+   <script src="js/mascot/amr-memory-sync.js?v=linked-3" defer></script>
    <script src="js/mascot/amr-tool-choreography.js?v=still-2" defer></script>
    <script src="js/mascot/amr-tasks.js?v=devices-1" defer></script>
-   <script src="js/mascot/amr-tool-activity.js?v=rest-1" defer></script>
+   <script src="js/mascot/amr-tool-activity.js?v=linked-3" defer></script>
    <script src="js/mascot/amr-coach.js?v=amr-audit-2" defer></script>
    <script src="js/mascot/amr-scenarios.js?v=devices-1" defer></script>
-   <script src="js/mascot/amr-sync-settings.js?v=amr-audit-2" defer></script>
+   <script src="js/mascot/amr-sync-settings.js?v=linked-3" defer></script>
    <dialog id="amr-qr-dialog" class="amr-pair-sheet" aria-labelledby="amr-qr-heading">
        <h2 id="amr-qr-heading" autofocus tabindex="-1">Link your phone</h2>
        <p data-amr-qr-intro>Scan with your phone camera and tap <strong>Link this phone</strong>. Check the confirmation on your phone.</p>
@@ -23726,7 +23727,7 @@ END-IF."></textarea>
        </div>
    </dialog>
    <script src="js/mascot/amr-link-qr.js?v=qr-link-1" defer></script>
-   <script src="js/mascot/amr-qr-pairing.js?v=phone-3" defer></script>
+   <script src="js/mascot/amr-qr-pairing.js?v=linked-3" defer></script>
    <span id="amr-unread-status" class="sr-only" role="status"></span>
    <aside id="amr-page-companion" aria-label="Amr, your on-page companion" hidden>
        <button class="amr-page-figure" type="button" aria-label="Chat with Amr" aria-haspopup="dialog"
@@ -23749,7 +23750,7 @@ END-IF."></textarea>
    <script src="js/mascot/amr-life.js?v=still-2" defer></script>
    <script src="js/mascot/amr-dialogue.js?v=amr-audit-2" defer></script>
    <script src="js/mascot/mascot-loader.js?v=portrait-3" defer></script>
-   <script src="js/mascot/amr-page.js?v=phone-size-4" defer></script>
+   <script src="js/mascot/amr-page.js?v=phone-size-5" defer></script>
    <script>
        // The phone check is opt-in and uses the regular tilt and chat controls.
        if (new URLSearchParams(location.search).get('amr-check') === '1') {

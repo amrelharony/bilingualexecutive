@@ -63,7 +63,7 @@ function fixture(storage = storageFixture()) {
         const finish = activity.resultFor(p);
         return () => { finish(); settleBindings(); finishReaction(); };
     }
-    return {panels, signals, poses, begin, storage, activity, events, settleBindings, finishReaction, current:()=>activity.lastOutcome(),
+    return {env, panels, signals, poses, begin, storage, activity, events, settleBindings, finishReaction, current:()=>activity.lastOutcome(),
         pending(value){panels[app.currentTab].value=value;handlers.submit({target:panels[app.currentTab]});activity.resultFor(panels[app.currentTab])();},
         run(value,task='first') { Object.assign(panels[app.currentTab],{value,task}); begin()(); return activity.lastOutcome(); },
         move(id) { app.currentTab=id;observeRoute(); },
@@ -87,6 +87,97 @@ function fixture(storage = storageFixture()) {
         }
     };
 }
+
+// Run the actual report banner alongside chat's lastOutcome reader. Simulate
+// the final memory write and notification from a paired device's sync response.
+function linkedFixture() {
+    const f=fixture(), {window,document}=f.env;
+    const memory=window.AmrResultMemory;
+    let id=0, notice, button;
+    window.AmrMemorySync={
+        enqueue(record){ record.runId='local-'+(++id); return true; },
+        timestamp:prior=>Math.max(Date.now(),(prior||0)+1)
+    };
+    document.createElement=()=>({
+        dataset:{}, handlers:{}, children:[], setAttribute(){},
+        append(...items){ this.children.push(...items); },
+        addEventListener(name,fn){ this.handlers[name]=fn; }
+    });
+    runInNewContext(readFileSync(join(__dirname,'../js/components/shared/result-review.js'),'utf8'),f.env);
+    const inputs=document.createElement();
+    inputs.querySelectorAll=()=>[];
+    f.panels.a.getAttribute=()=>"currentTab === 'a'";
+    window.RunReview.mount(f.panels.a,inputs,{querySelector:()=>null,prepend:el=>notice=el},
+        {before:bar=>button=bar.children[1]});
+    const toggle=()=>button.handlers.click();
+    toggle();
+    const current=()=>memory.get('a','first');
+    function receive(record) {
+        memory.store(record);
+        window.dispatchEvent(new Event('amr-result-memory-change'));
+    }
+    function newer(score,taskKey='first') {
+        const prior=current();
+        const snapshot={...prior.snapshot,taskKey,caption:score+' points',fingerprint:String(score)};
+        return {...prior,runId:'remote-'+(++id),savedAt:prior.savedAt+100,previousAt:prior.savedAt,
+            comparison:window.AmrComparisons.compare(prior.snapshot,snapshot),snapshot};
+    }
+    return {...f,notice,toggle,record:current,receive,newer};
+}
+
+test('a later synced result updates chat and labels the earlier report without changing its inputs or replaying a reaction',()=>{
+    const f=linkedFixture();
+    f.run(4);
+    const reactions=f.poses.length;
+    f.receive(f.newer(7,'other-task'));
+    assert.equal(f.current().caption,'4 points');
+    assert.doesNotMatch(f.notice.textContent,/Earlier report/);
+    f.receive(f.newer(8));
+    assert.equal(f.current().caption,'8 points');
+    assert.equal(f.current().historical,true);
+    assert.equal(f.current().recallScope,'task');
+    assert.equal(f.current().comparison.summary,'4 points → 8 points');
+    assert.match(f.notice.textContent,/Earlier report.*Open Amr/);
+    assert.equal(f.panels.a.value,4);
+    assert.equal(f.poses.length,reactions);
+    assert.equal(f.run(10).comparison.summary,'8 points → 10 points');
+    assert.equal(f.notice.textContent,'8 points → 10 points');
+});
+
+test('a synced correction to the baseline updates both chat and the open report, including after backgrounding',()=>{
+    const f=linkedFixture();
+    f.run(4);
+    const run=f.record();
+    f.background(true);
+    f.receive({...run,previousAt:run.savedAt-10,comparison:{cue:'Changed',summary:'6 points → 4 points'}});
+    assert.equal(f.current(),null);
+    f.background(false);
+    assert.equal(f.current().historical,false);
+    assert.equal(f.current().comparison.summary,'6 points → 4 points');
+    assert.equal(f.notice.textContent,'6 points → 4 points');
+    f.receive({...run,previousAt:run.savedAt-1,comparison:null,repeated:true});
+    assert.equal(f.current().phase,'same');
+    assert.match(f.notice.textContent,/Same result/);
+});
+
+test('sync leaves previews and edits alone and orders simultaneous receipts by run ID',()=>{
+    const f=linkedFixture();
+    const first=f.run(4);
+    f.receive({...f.newer(6),savedAt:first.savedAt,runId:'a'});
+    assert.equal(f.current().caption,'4 points');
+    f.receive({...f.newer(7),savedAt:first.savedAt,runId:'z'});
+    assert.equal(f.current().caption,'7 points');
+    f.toggle();
+    assert.equal(f.run(9).preview,true);
+    f.receive(f.newer(8));
+    assert.equal(f.current().caption,'9 points');
+    assert.match(f.notice.textContent,/Excluded from history/);
+    f.editInvalid();
+    f.receive(f.newer(10));
+    assert.equal(f.current(),null);
+    assert.equal(f.activity.savedForCurrentTask().caption,'10 points');
+    assert.match(f.notice.textContent,/Excluded from history/);
+});
 
 test('completed changes report the current verdict and identical outcomes stay quiet', () => {
     const f=fixture();

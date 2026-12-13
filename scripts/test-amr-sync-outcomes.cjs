@@ -40,21 +40,21 @@ function server() {
             removed,reset, nextCursor:null, serverNow:Date.now()})};
     };
 }
-function browser(rpc, items = new Map(), skew = 0, session = new Map()) {
+function browser(rpc, items = new Map(), skew = 0, session = new Map(), realtime = {}) {
     const store = {get length(){return items.size;},key:n=>[...items.keys()][n],
         getItem:k=>items.get(k) ?? null, setItem:(k,v)=>items.set(k,v), removeItem:k=>items.delete(k)};
     const win = new EventTarget();
     const document = new EventTarget(), navigator = {onLine:true};
     Object.assign(win,{localStorage:store, sessionStorage:{getItem:k=>session.get(k),setItem:(k,v)=>session.set(k,v)},
-        Alpine:{store:()=>({supabaseUrl:'https://local.example',supabaseKey:'anon'})},
+        Alpine:{store:()=>({supabaseUrl:'https://local.example',supabaseKey:'anon',supabase:realtime.db})},
         AmrComparisons:{compare:(a,b)=>({cue:b.caption,summary:a.caption+' → '+b.caption})}});
     const env = {window:win,localStorage:store,document,navigator,crypto:webcrypto,queueMicrotask,Event,
-        setTimeout:()=>1, clearTimeout(){},AbortController,TextEncoder,performance,btoa,atob,location:{origin:'https://app.example'},
+        setTimeout:realtime.setTimeout||(()=>1), clearTimeout:realtime.clearTimeout||(()=>{}),AbortController,TextEncoder,performance,btoa,atob,location:{origin:'https://app.example'},
         Date:class extends Date { static now(){return Date.now() + skew;} }, fetch:rpc};
     for (const file of ['js/components/shared/storage-helpers.js','js/mascot/amr-result-memory.js','js/mascot/amr-memory-sync.js',
         'js/mascot/amr-coach.js','js/mascot/amr-guide.js'])
         runInNewContext(readFileSync(join(__dirname,'..',file),'utf8'),env,{filename:file});
-    return {items, navigator, api:win.AmrMemorySync, store:win.AmrResultMemory,guide:win.AmrGuide,
+    return {items, navigator, document, api:win.AmrMemorySync, store:win.AmrResultMemory,guide:win.AmrGuide,
         tasks(){
             win.crypto=webcrypto;
             env.CustomEvent=CustomEvent;
@@ -423,4 +423,113 @@ test('a late phone acknowledgement still confirms a retired QR, but retirement a
     assert.equal(linked,1);
     assert.equal(closed,2);
     assert.match(element('[data-amr-qr-status]').textContent,/QR code closed/);
+});
+
+// Test only the wake-up channel. Snapshot transfer still uses the normal RPC.
+function signalBus() {
+    const channels = new Set(), messages = [];
+    const db = {
+        channel(topic) {
+            const ch = {
+                topic,
+                on(type, options, handle) {
+                    assert.equal(type, 'broadcast');
+                    assert.equal(options.event, 'changed');
+                    this.handle = handle;
+                    return this;
+                },
+                subscribe(ready) { channels.add(this); ready('SUBSCRIBED'); },
+                send(message) {
+                    messages.push({topic, message});
+                    for (const peer of channels)
+                        if (peer !== this && peer.topic === topic) peer.handle(message);
+                }
+            };
+            return ch;
+        },
+        removeChannel(ch) { channels.delete(ch); }
+    };
+    function client(service) {
+        const timers = new Set();
+        const api = browser(service, new Map(), 0, new Map(), {
+            db,
+            setTimeout(fn,ms) { const item={fn,ms}; timers.add(item); return item; },
+            clearTimeout(item) { timers.delete(item); }
+        });
+        api.timer = () => [...timers].sort((a,b) => a.ms-b.ms)[0];
+        return api;
+    }
+    async function ready(count) {
+        for (let n=0; n<100 && channels.size!==count; n++)
+            await new Promise(resolve => setTimeout(resolve, 2));
+        assert.equal(channels.size, count);
+    }
+    return {client, messages, channels, ready};
+}
+
+test('linked peers wake on committed writes and clears without sharing results in broadcasts', async () => {
+    const bus=signalBus(), rpc=server();
+    const desk=bus.client(rpc), phone=bus.client(rpc), unrelated=bus.client(rpc);
+    const {code}=await desk.api.create();
+    await phone.api.join(code);
+    await unrelated.api.create();
+    await bus.ready(3);
+    assert.equal(phone.timer().ms,30000);
+    desk.run('alpha',76,Date.now());
+    assert.equal(bus.messages.length,0);
+    await desk.api.refresh();
+    assert.equal(bus.messages.length,1);
+    const {topic,message}=bus.messages[0];
+    assert.match(topic,/^amr-refresh-[a-f0-9]{64}$/);
+    assert.equal(topic.includes(code.replaceAll('-','').toLowerCase()),false);
+    assert.deepEqual(Object.keys(message.payload),['proof']);
+    assert.match(message.payload.proof,/^[a-f0-9]{64}$/);
+    assert.equal(topic.includes(message.payload.proof),false);
+    assert.equal(phone.result(),null);
+    assert.equal(phone.timer().ms,100);
+    assert.equal(unrelated.timer().ms,30000);
+    await phone.timer().fn();
+    assert.equal(phone.result().snapshot.caption,'76 points');
+    assert.equal(bus.messages.length,1);
+    for (const channel of bus.channels) channel.handle({payload:{proof:'unrelated'}});
+    assert.equal(phone.timer().ms,30000);
+    await desk.api.clear();
+    assert.equal(phone.timer().ms,100);
+    await phone.timer().fn();
+    assert.equal(phone.result(),null);
+    phone.document.hidden=true;
+    phone.document.dispatchEvent(new Event('visibilitychange'));
+    await bus.ready(2);
+    assert.equal(phone.timer(),undefined);
+    phone.document.hidden=false;
+    phone.document.dispatchEvent(new Event('visibilitychange'));
+    await phone.timer().fn();
+    await bus.ready(3);
+    phone.api.disconnect();
+    unrelated.api.disconnect();
+    desk.api.disconnect();
+    await bus.ready(0);
+});
+
+test('a change during a stale list fetch schedules a follow-up, even if the first fetch succeeds',async () => {
+    const bus=signalBus(), rpc=server();
+    let release, hold=false;
+    const desk=bus.client(rpc), phone=bus.client(async (...args)=>{
+        const response=await rpc(...args);
+        if (hold) await new Promise(resolve=>{release=resolve;});
+        return response;
+    });
+    await phone.api.join((await desk.api.create()).code);
+    await bus.ready(2);
+    hold=true;
+    const pending=phone.api.refresh();
+    await new Promise(resolve=>setImmediate(resolve));
+    desk.run('alpha',65,Date.now());
+    await desk.api.refresh();
+    hold=false;
+    release();
+    await pending;
+    assert.equal(phone.timer().ms,100);
+    await phone.timer().fn();
+    assert.equal(phone.result().snapshot.caption,'65 points');
 });

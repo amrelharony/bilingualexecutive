@@ -557,11 +557,17 @@ function stage(panel = null, display = {}) {
     });
     window.addEventListener('amr-tool-hover', e => hovers.push(e.detail.tool));
     const context = {
-        window, document, NodeFilter:{SHOW_TEXT:4}, screen:{}, innerWidth:420, innerHeight:840, navigator:{maxTouchPoints:1},
+        window, document, NodeFilter:{SHOW_TEXT:4}, screen:{}, innerWidth:420, innerHeight:840,
+        navigator:{maxTouchPoints:display.maxTouchPoints ?? 1},
         Event:class {constructor(type) { this.type = type; }},
         CustomEvent:class {constructor(type, {detail}) { this.type = type; this.detail = detail; }},
         CSS:{escape:v => v}, getComputedStyle:() => ({getPropertyValue:() => ''}),
-        matchMedia:q => q==='(pointer: coarse)' ? {matches:!!display.coarse} : reduced, performance:{now:() => clock}, setTimeout:later,
+        matchMedia(q) {
+            if (q === '(pointer: coarse)') return {matches:!!display.coarse};
+            if (q === '(any-pointer: coarse)') return {matches:!!(display.coarse || display.anyCoarse)};
+            return reduced;
+        },
+        performance:{now:() => clock}, setTimeout:later,
         clearTimeout:id => tasks.delete(id), requestAnimationFrame:fn => later(fn, 16),
         cancelAnimationFrame:id => tasks.delete(id), MutationObserver:class {observe() {} disconnect() {}},
         IntersectionObserver:class {constructor(fn) { this.fn = fn; } observe() { this.fn([{isIntersecting:true}]); }}
@@ -585,12 +591,35 @@ function stage(panel = null, display = {}) {
     };
 }
 
-test('phone sizing follows the short screen edge in either orientation and leaves tablets and mouse layouts alone',()=>{
-    for (const [width,height,coarse,phone] of [[360,772,true,true],[772,360,true,true],[844,390,true,true],[1024,768,true,false],[772,360,false,false]]) {
-        const s=stage(null,{width,height,coarse});
-        assert.equal(s.container.dataset.phone==='true',phone);
-        s.window.emit('resize');s.tick(300);
-        assert.equal(s.container.dataset.phone==='true',phone);
+test('phone sizing survives rotation even with a fine primary pointer', () => {
+    for (const input of [
+        {coarse:true, maxTouchPoints:0},
+        {coarse:false, maxTouchPoints:5},
+        {coarse:false, maxTouchPoints:0, anyCoarse:true}
+    ]) {
+        for (const [width,height] of [[360,772],[772,360],[844,390],[540,960]]) {
+            const display = {width,height,...input};
+            const s = stage(null,display);
+            assert.equal(s.container.dataset.phone,'true',JSON.stringify(display));
+            Object.assign(display,{width:height,height:width});
+            s.window.emit('resize');
+            s.tick(300);
+            assert.equal(s.container.dataset.phone,'true',JSON.stringify(display));
+        }
+    }
+});
+
+test('tablet, desktop and unknown screen sizes retain normal layout breakpoints', () => {
+    for (const display of [
+        {width:1024,height:768,coarse:true,maxTouchPoints:5},
+        {width:541,height:960,maxTouchPoints:5},
+        {width:1920,height:1080,maxTouchPoints:0},
+        {width:772,height:360,maxTouchPoints:0},
+        {width:0,height:772,coarse:true},
+        {}
+    ]) {
+        const s = stage(null,display);
+        assert.equal(s.container.dataset.phone,undefined,JSON.stringify(display));
     }
 });
 

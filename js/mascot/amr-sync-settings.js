@@ -71,7 +71,7 @@
             if (Number.isFinite(time.getTime())) status = 'Last synced ' + time.toLocaleString(undefined, {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}) + '.';
         }
         if (control('status').textContent !== status) control('status').textContent = status;
-        control('retry').hidden = !['pending','error'].includes(state.phase);
+        control('retry').hidden = !linked;
         if (!linked) reveal = false;
         sharing.hidden = !linked || !reveal;
         code.value = sharing.hidden ? '' : state.code;
@@ -85,6 +85,7 @@
             'Clear Amr’s saved results and calculator histories on this browser, including earlier scores? Your journal and Academy progress stay intact.';
         control('confirm-clear').textContent = linked ? 'Clear linked results' : 'Clear results';
         for (const button of panel.querySelectorAll('button')) button.disabled = busy;
+        control('retry').disabled = busy || state.phase === 'syncing';
         entry.disabled = busy;
         if (!sync) {
             control('create').disabled = control('join').disabled = true;

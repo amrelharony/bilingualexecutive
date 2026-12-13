@@ -327,7 +327,11 @@
         finishPending?.(true);
         stopPending();
     }
-    document.addEventListener('visibilitychange', () => { if (document.hidden) flushOnExit(); });
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) flushOnExit();
+        else refreshReport();
+    });
+    window.addEventListener('pageshow', refreshReport);
     window.addEventListener('pagehide', flushOnExit);
     window.addEventListener('amr-task-changing',event=>{
         if (event.detail.tool!==route()) return;
@@ -360,6 +364,12 @@
     document.addEventListener('alpine:initialized', watchRoute);
     watchRoute();
 
+    function savedOutcome(record, recallScope) {
+        const {snapshot, savedAt, previousAt, comparison, repeated} = record;
+        return {tool:snapshot.tool, tone:snapshot.tone, caption:snapshot.caption, taskKey:snapshot.taskKey,
+            nextStep:snapshot.nextStep, comparison, repeated, savedAt, previousAt, historical:true,
+            persisted:record.persisted !== false, recallScope};
+    }
     function recall(exactOnly) {
         const id = route();
         if (!id || document.hidden) return null;
@@ -370,34 +380,41 @@
         const memory = window.AmrResultMemory;
         const same = memory?.get(id, key);
         const record = same || (!exactOnly && !window.AmrComparisons?.supportsTasks?.(id) && memory?.latest(id));
-        if (!record) return null;
-        const {snapshot, savedAt, previousAt, comparison, repeated} = record;
-        return {tool:id, tone:snapshot.tone, caption:snapshot.caption, taskKey:snapshot.taskKey,
-            nextStep:snapshot.nextStep, comparison, repeated, savedAt, previousAt, historical:true,
-            persisted:record.persisted !== false, recallScope:same ? 'task' : 'tool'};
+        return record ? savedOutcome(record, same ? 'task' : 'tool') : null;
     }
+    function lastOutcome() {
+        if (!currentResult) return recall(false);
+        const {action, detail, snapshot} = currentResult;
+        if (route() !== action.id || workspace(action.panel) !== action.panel) return null;
+        // A reset, preset or new simulation can change the model without typing in a field.
+        if (snapshot && action !== intent) {
+            const origin = action.liveOutput || action.origin;
+            const outcome = window.AmrOutcomeReaders?.[action.id]?.(action.panel, origin);
+            const visible = outcome && window.AmrComparisons.snapshot(action.id, action.panel, origin, outcome);
+            if (!visible || visible.taskKey !== snapshot.taskKey || visible.fingerprint !== snapshot.fingerprint) return null;
+        }
+        if (!detail.runId) return detail;
+        const record = window.AmrResultMemory.get(detail.tool, detail.taskKey);
+        // An atomic cloud write may have corrected this report's baseline.
+        if (record?.runId === detail.runId) return {...detail, comparison:record.comparison,
+            phase:record.repeated ? 'same' : record.previousAt !== detail.previousAt ?
+                (record.previousAt ? 'changed' : 'first') : detail.phase,
+            repeated:record.repeated, previousAt:record.previousAt};
+        // Match the sync service's timestamp and run ID ordering. A later receipt
+        // belongs in chat as saved history, never as output from this screen.
+        if (record?.runId && (record.savedAt > detail.savedAt ||
+            (record.savedAt === detail.savedAt && record.runId > detail.runId)))
+            return savedOutcome(record, 'task');
+        return detail;
+    }
+    function refreshReport() {
+        if (!currentResult?.detail.runId || !window.RunReview) return;
+        const outcome = lastOutcome();
+        if (outcome) window.RunReview.display(currentResult.action.panel, outcome);
+    }
+    window.addEventListener('amr-result-memory-change', refreshReport);
     window.AmrToolActivity = {
-        lastOutcome() {
-            if (!currentResult) return recall(false);
-            const {action, detail, snapshot} = currentResult;
-            if (route() !== action.id || workspace(action.panel) !== action.panel) return null;
-            // A reset, preset or new simulation can change the model without typing in a field.
-            if (snapshot && action !== intent) {
-                const origin = action.liveOutput || action.origin;
-                const outcome = window.AmrOutcomeReaders?.[action.id]?.(action.panel, origin);
-                const visible = outcome && window.AmrComparisons.snapshot(action.id, action.panel, origin, outcome);
-                if (!visible || visible.taskKey !== snapshot.taskKey || visible.fingerprint !== snapshot.fingerprint) return null;
-            }
-            // An atomic cloud write may have found a newer baseline on another device.
-            if (detail.runId) {
-                const record = window.AmrResultMemory.get(detail.tool, detail.taskKey);
-                if (record?.runId === detail.runId) return {...detail, comparison:record.comparison,
-                    phase:record.repeated ? 'same' : record.previousAt !== detail.previousAt ?
-                        (record.previousAt ? 'changed' : 'first') : detail.phase,
-                    repeated:record.repeated, previousAt:record.previousAt};
-            }
-            return detail;
-        },
+        lastOutcome,
         savedForCurrentTask() { return recall(true); },
         clearSavedResults() {
             const calculators = window.StorageHelpers?.clearCalculatorHistory?.() ?? true;

@@ -718,6 +718,16 @@ document.addEventListener('alpine:init', () => {
     const mounted = new Set();
     const decisions = new Map();
     const ignore = '.radar-page-picker,.radar-page-moves,.forge-field-guide,[data-forge-display-unit],.run-review';
+    function displayNotice(notice, detail) {
+        const message = detail.preview ? (detail.example ? 'Example result' : 'Preview') + ' · Excluded from history and sync.' :
+            detail.historical ? 'Earlier report · Open Amr for the latest saved result for this task.' :
+            detail.persisted ? (detail.comparison?.summary || (detail.repeated ? 'Same result as your previous run.' : 'Saved with Amr for your next comparison.')) :
+            'Result available this visit. Could not save to this browser.';
+        if (!notice.hidden && notice.textContent === message) return;
+        notice.hidden = false;
+        notice.dataset.preview = String(!!detail.preview);
+        notice.textContent = message;
+    }
     function mount(tool, inputs, report, run) {
         if (!run || !tool || reviews.has(tool)) return;
         const id = tool.getAttribute('x-show').match(/'([^']+)'/)[1];
@@ -787,13 +797,6 @@ document.addEventListener('alpine:init', () => {
             render();
             return decision;
         }
-        function display(detail) {
-            notice.hidden = false;
-            notice.dataset.preview = String(!!detail.preview);
-            notice.textContent = detail.preview ? (detail.example ? 'Example result' : 'Preview') + ' · Excluded from history and sync.' :
-                detail.persisted ? (detail.comparison?.summary || (detail.repeated ? 'Same result as your previous run.' : 'Saved with Amr for your next comparison.')) :
-                'Result available this visit. Could not save to this browser.';
-        }
         function reset() {
             // Approval and edited-row counts belong to this task, not to
             // the form values carried into a different task or linked vault.
@@ -817,7 +820,7 @@ document.addEventListener('alpine:init', () => {
             if (model?.showingResults) model.showingResults=false;
             return true;
         }
-        reviews.set(tool,{decide,display,reset,discard});
+        reviews.set(tool,{decide,notice,reset,discard});
         mounted.add(reset);
         // Capture before the first user action, after Alpine has populated x-for inputs.
         const init = () => { if (original === undefined) original = signature(); render(); };
@@ -838,10 +841,20 @@ document.addEventListener('alpine:init', () => {
     window.RunReview = {
         mount,
         decision:tool => reviews.get(tool)?.decide(),
-        display:(tool,detail) => reviews.get(tool)?.display(detail),
+        display(tool, detail) {
+            // Some tools accept only explicit inputs and have no example review bar.
+            const notice = reviews.get(tool)?.notice || tool.querySelector('[data-result-notice]');
+            if (notice) displayNotice(notice, detail);
+        },
         reset:tool => reviews.get(tool)?.reset(),
         discard:tool => reviews.get(tool)?.discard(),
-        resetAll:()=>mounted.forEach(reset=>reset()),
+        resetAll() {
+            mounted.forEach(reset=>reset());
+            document.querySelectorAll('[data-result-notice]').forEach(notice=>{
+                notice.hidden = true;
+                notice.textContent = '';
+            });
+        },
         isPreview:id => decisions.get(id)?.personal === false || !!decisions.get(id)?.cancelled
     };
 })();

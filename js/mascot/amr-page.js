@@ -5,7 +5,10 @@
     // A phone can cross the tablet breakpoint when turned sideways. Use
     // the short edge of its screen, independent of the keyboard and toolbar.
     const screenEdge = Math.min(window.screen?.width, window.screen?.height);
-    if (screenEdge > 0 && screenEdge <= 540 && matchMedia('(pointer: coarse)').matches)
+    // A pen or paired mouse can be primary while the touchscreen is available.
+    const touchCapable = navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches ||
+        matchMedia('(pointer: coarse)').matches;
+    if (screenEdge > 0 && screenEdge <= 540 && touchCapable)
         companion.dataset.phone = 'true';
     const figure = companion.querySelector('.amr-page-figure');
     const sprite = companion.querySelector('.amr-page-sprite');

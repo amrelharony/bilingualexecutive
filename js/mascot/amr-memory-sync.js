@@ -68,11 +68,60 @@
         error = message;
         window.dispatchEvent(new Event('amr-sync-state'));
     }
+    // Notify peers only after the server acknowledges a mutation. The channel
+    // carries no results, task identifiers or link codes. The RPC is the sole
+    // source of truth, with polling when realtime is offline or unavailable.
+    let listener = null;
+    function stopListening() {
+        const previous = listener;
+        listener = null;
+        if (previous?.channel) {
+            try { Promise.resolve(previous.db.removeChannel(previous.channel)).catch(() => {}); }
+            catch { /* The connection may already be closed. */ }
+        }
+    }
+    async function listen(session) {
+        if (!session || link !== session || document.hidden || listener || !globalThis.crypto?.subtle) return;
+        const db = window.Alpine?.store('app')?.supabase;
+        if (!db?.channel) return;
+        const peer = listener = {db, session, queued:false, ready:false};
+        try {
+            const digest = async purpose => hex(new Uint8Array(await crypto.subtle.digest('SHA-256',
+                new TextEncoder().encode('amr-refresh-v1/' + purpose + '/' + session.code))));
+            const [topic, proof] = await Promise.all([digest('topic'), digest('proof')]);
+            if (listener !== peer) return;
+            peer.proof = proof;
+            peer.channel = db.channel('amr-refresh-' + topic);
+            peer.channel.on('broadcast', {event:'changed'}, event => {
+                if (peer !== listener || event?.payload?.proof !== proof || document.hidden) return;
+                // A list request already in flight may have read the old state.
+                if (flight) peer.again = true;
+                else schedule(100);
+            }).subscribe(status => {
+                if (peer !== listener) return;
+                peer.ready = status === 'SUBSCRIBED';
+                if (peer.ready && peer.queued) signalPeers(peer.session);
+            });
+        } catch { if (listener === peer) stopListening(); }
+    }
+    function signalPeers(session) {
+        const peer = listener;
+        if (peer?.session !== session) return;
+        peer.queued = !peer.ready;
+        if (!peer.ready) return;
+        try {
+            Promise.resolve(peer.channel.send({type:'broadcast', event:'changed',
+                payload:{proof:peer.proof}})).catch(() => {});
+        } catch { /* Background refresh will pick up the change. */ }
+    }
     function scope(next) {
+        if (link?.code !== next?.code) stopListening();
+        else if (listener) listener.session = next;
         clearTimeout(timer);
         flight = null;
         generation++;
         link = next;
+        void listen(next);
         lastSyncedAt = 0;
         memory.useScope(next?.epoch);
         window.dispatchEvent(new Event('amr-sync-scope-change'));
@@ -245,6 +294,7 @@
         scope(next);
     }
     async function synchronize(session) {
+        void listen(session);
         notify('syncing');
         // Atomic writes return the last two runs from all linked devices, including
         // any result this tab missed while it was offline or in the background.
@@ -271,6 +321,7 @@
             }
             apply(result.rows, session.epoch);
             removePending(session.epoch, batch);
+            signalPeers(session);
         }
         let cursor = null;
         do {
@@ -300,7 +351,14 @@
             schedule(retryDelay);
             retryDelay = Math.min(60000, retryDelay * 2);
             throw cause;
-        }).finally(() => { if (flight === job) flight = null; });
+        }).finally(() => {
+            if (flight !== job) return;
+            flight = null;
+            if (listener?.again) {
+                listener.again = false;
+                schedule(100);
+            }
+        });
         flight = job;
         return job;
     }
@@ -371,6 +429,7 @@
             return false;
         }
         apply(result.rows,session.epoch);
+        if (result.removed) signalPeers(session);
         return result.removed===true&&!memory.get(s.tool,s.taskKey);
     }
     async function clear() {
@@ -378,6 +437,7 @@
         const session = link;
         const result = await request('clear', session.code, {p_epoch:session.epoch});
         if (link !== session) return;
+        if (!result.reset) signalPeers(session);
         adoptEpoch(result.epoch);
         await refresh();
         if (result.reset) throw new Error('The linked history changed on another device. Review it before clearing again.');
@@ -509,9 +569,10 @@
     window.addEventListener('focus', () => schedule(0));
     window.addEventListener('pageshow', () => schedule(0));
     document.addEventListener('visibilitychange', () => {
-        if (document.hidden) clearTimeout(timer);
+        if (document.hidden) { clearTimeout(timer); stopListening(); }
         else schedule(0);
     });
+    window.addEventListener('pagehide', stopListening);
     window.addEventListener('storage', event => {
         if (event.key === null || event.key === linkKey) {
             const next = readLink();

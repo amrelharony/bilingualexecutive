@@ -181,8 +181,17 @@ test('changing tasks resets manual approval and clearing mid-run discards a late
     approve.events.click();
     const pending=review.decision(panel);
     assert(pending.personal);
+    // Explicit-input reports have a status region without the approval bar.
+    const notice={dataset:{},hidden:true};
+    const shop={querySelector:sel=>sel==='[data-result-notice]' ? notice : null};
+    window.document.querySelectorAll=sel=>sel==='[data-result-notice]' ? [notice] : [];
+    review.display(shop,{historical:true});
+    assert.match(notice.textContent,/Earlier report/);
+    assert.equal(notice.hidden,false);
     model.loading=true;
     tasks.clear();
+    assert.equal(notice.hidden,true);
+    assert.equal(notice.textContent,'');
     assert(pending.cancelled);
     model.result={swampIndex:1};
     assert.equal(h.save('dataswamp',model.result),false);

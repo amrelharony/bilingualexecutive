@@ -11,6 +11,9 @@
     const image = desktop.querySelector('[data-amr-qr-image]');
     const status = desktop.querySelector('[data-amr-qr-status]');
     const retry = desktop.querySelector('[data-amr-qr-retry]');
+    const closeQr = desktop.querySelector('[data-amr-qr-close]');
+    const feedback = document.querySelector('[data-amr-sync-feedback]');
+    const cancelWarning = 'Could not confirm cancellation. The QR code expires 5 minutes after it was created.';
     const confirm = phone.querySelector('[data-amr-pair-confirm]');
     const cancel = phone.querySelector('[data-amr-pair-cancel]');
     const done = phone.querySelector('[data-amr-pair-done]');
@@ -22,7 +25,7 @@
     const description = phone.querySelector('[data-amr-pair-description]');
     const heading = phone.querySelector('h2');
     let display = 0, expiresAt = 0, expiryTimer = 0, issuing = Promise.resolve();
-    let activeScan = null, joining = false;
+    let activeScan = null, joining = false, invitation = null;
     let poll, subscription, resumeTool, resumeTask;
 
     // A one-off acknowledgement is independent of the private link and its lookup ticket.
@@ -80,6 +83,8 @@
                         // immediately but allow a delayed confirmation to arrive.
                         image.hidden = true;
                         qr.clear(canvas);
+                        invitation = null;
+                        closeQr.textContent = 'Close';
                         intro.hidden = true;
                         status.textContent = 'Checking for confirmation from your phone…';
                         poll = setTimeout(() => closed(false), 4500);
@@ -99,8 +104,29 @@
         subscription = null;
         clearTimeout(expiryTimer);
         expiresAt = 0;
+        invitation = null;
+        closeQr.textContent = 'Close';
         image.hidden = true;
         qr.clear(canvas);
+    }
+    async function retire(invite, dismissed) {
+        if (!invite || invite.expiresAt <= Date.now()) return;
+        const prior = feedback?.textContent;
+        try { await sync.cancelQrInvite(invite.token); }
+        catch {
+            // A delayed response must not overwrite a new pairing or settings action.
+            if (dismissed === display && !desktop.open && feedback && feedback.textContent === prior)
+                feedback.textContent = cancelWarning;
+        }
+    }
+    function dismiss(revoke) {
+        if (!desktop.open) return;
+        display++;
+        // Start cancellation while the issuing link is still available. A page
+        // leaving the foreground can have a scan awaiting confirmation elsewhere.
+        if (revoke) void retire(invitation, display);
+        clearPicture();
+        desktop.close();
     }
     function expired() {
         clearPicture();
@@ -109,7 +135,10 @@
     }
     function generate() {
         const request = ++display;
+        void retire(invitation);
         clearPicture();
+        if (feedback?.textContent === cancelWarning) feedback.textContent = '';
+        closeQr.textContent = 'Cancel QR code';
         retry.hidden = true;
         intro.hidden = false;
         status.textContent = 'Preparing your QR code…';
@@ -122,28 +151,25 @@
             if (!sync.state().linked) await sync.create();
             if (request !== display) return;
             const invite = await sync.createQrInvite();
-            if (request !== display) {
-                await sync.cancelQrInvite(invite.token).catch(() => {});
-                return;
-            }
+            if (request !== display || !desktop.open) return void retire(invite);
+            invitation = invite;
             // Only saved tasks can travel. The hint is different for every invitation.
             const hint = selected && sync.qrTaskHint ?
                 await sync.qrTaskHint(invite.token,id,selected).catch(() => '') : '';
             const suffix = /^[a-z0-9_-]{1,48}$/i.test(id || '') ? '~' + id + (hint ? '~' + hint : '') : '';
-            if (request !== display) {
-                await sync.cancelQrInvite(invite.token).catch(() => {});
-                return;
-            }
-            await qr.draw(canvas, invite.url + suffix);
             if (request !== display) return;
+            await qr.draw(canvas, invite.url + suffix);
+            if (request !== display) { qr.clear(canvas); return; }
             expiresAt = invite.expiresAt;
             if (expiresAt <= Date.now()) { expired(); return; }
             image.hidden = false;
             watch(invite, request);
-            status.textContent = 'Single use · Valid until ' + new Date(expiresAt).toLocaleTimeString(undefined, {hour:'numeric',minute:'2-digit'});
+            status.textContent = 'Single use · Valid until ' + new Date(expiresAt).toLocaleTimeString(undefined, {hour:'numeric',minute:'2-digit'}) +
+                '. Keep this open until your phone confirms. If cancellation fails, the code expires 5 minutes after creation.';
             expiryTimer = setTimeout(expired, expiresAt - Date.now());
         }).catch(error => {
             if (request !== display) return;
+            void retire(invitation);
             clearPicture();
             status.textContent = error?.message || 'Could not prepare the QR code. Please try again.';
             retry.hidden = false;
@@ -151,17 +177,24 @@
     }
     launch.addEventListener('click', generate);
     retry.addEventListener('click', generate);
-    desktop.querySelector('[data-amr-qr-close]').addEventListener('click', () => desktop.close());
+    closeQr.addEventListener('click', () => dismiss(true));
+    desktop.addEventListener('cancel', event => {
+        event.preventDefault();
+        dismiss(true);
+    });
     desktop.addEventListener('close', () => {
-        display++;
-        clearPicture();
+        if (desktop.open) return; // A previous close event can arrive after a quick reopen.
+        if (invitation) {
+            void retire(invitation, ++display);
+            clearPicture();
+        }
         if (launch.offsetWidth) launch.focus({preventScroll:true});
     });
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden && desktop.open && expiresAt && expiresAt <= Date.now()) expired();
     });
     window.addEventListener('amr-sync-scope-change', () => {
-        if (desktop.open && expiresAt) desktop.close();
+        if (invitation || expiresAt) dismiss(false);
     });
 
     function finish(title, message, tool) {
@@ -178,7 +211,7 @@
     function present() {
         const next = scan.read();
         if (!next || joining) return;
-        if (desktop.open) desktop.close();
+        dismiss(false);
         if (!phone.open) phone.showModal();
         activeScan = next;
         resumeTool = resumeTask = null;
@@ -249,6 +282,6 @@
     browse.addEventListener('click', () => leave(null));
     window.addEventListener('amr-qr-scanned', present);
     window.addEventListener('pageshow', () => { if (!phone.open) present(); });
-    window.addEventListener('pagehide', () => { if (desktop.open) desktop.close(); });
+    window.addEventListener('pagehide', () => dismiss(false));
     present();
 })();
