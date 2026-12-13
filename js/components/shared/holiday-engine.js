@@ -19,7 +19,9 @@
     const calm = () => (window.AmrLife?.mode || window.safeStorage?.get('amr-style')) === 'quiet' ||
         window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const seasonal = () => window.safeStorage?.get('amr-seasonal') !== 'false';
-    const working = () => document.hidden || document.activeElement?.matches('input,textarea,select,[contenteditable=true],[role=slider]') ||
+    const working = () => document.hidden || !!document.getElementById('chapter-detail')?.getClientRects?.().length ||
+        document.querySelector?.('[aria-controls="app-options-panel"][aria-expanded="true"]') ||
+        document.activeElement?.matches('input,textarea,select,[contenteditable=true],[role=slider]') ||
         document.querySelector?.('dialog[open]') || window.AmrPose?.current?.pose?.startsWith('tool-') ||
         window.AmrLife?.cautious?.();
     window.AmrInterruptions = Object.freeze({

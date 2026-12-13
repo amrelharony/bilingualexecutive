@@ -26,9 +26,14 @@
     function select(tool,id) {
         if (!api.supportsTasks(tool) || !(valid(id) || id===api.defaultKey(tool))) return false;
         if (key(tool)!==id) {
+            // A delayed calculation is still associated with its starting task.
+            // Do not let the destination task receive those results.
+            if (tool===mount?.tool && window.Alpine?.$data?.(mount.panel)?.loading) return false;
             window.dispatchEvent(new CustomEvent('amr-task-changing',{detail:{tool}}));
             if (valid(id)) selected.set(tool,id);
             else selected.delete(tool);
+            if (window.StorageHelpers?.isCalculator?.(tool)) window.StorageHelpers.refreshPanel(tool,true);
+            else if (tool===mount?.tool) window.RunReview?.reset?.(mount.panel);
             if (tool===mount?.tool) refresh();
             window.dispatchEvent(new CustomEvent('amr-task-changed',{detail:{tool}}));
         }
@@ -89,7 +94,10 @@
         alias.addEventListener('keydown',e=>{if (e.key==='Enter' && !e.isComposing) {e.preventDefault();create.click();}});
         function choose(id) {
             if (dialog!==d || !d.open) return;
-            select(tool,id);
+            if (!select(tool,id)) {
+                prompt.textContent='Wait for the current calculation to finish, then choose the task again.';
+                return;
+            }
             close();
             mount?.control.focus({preventScroll:true});
         }
@@ -130,7 +138,7 @@
         if (!panel || !api.supportsTasks(tool)) return;
         const control=button('',()=>open(tool),'amr-task-switch');
         control.setAttribute('aria-haspopup','dialog');
-        mount={tool,control};
+        mount={tool,control,panel};
         refresh();
         // Avoid changing grid children, step numbering or the tool's form.
         const heading=panel.querySelector('h2');
@@ -140,6 +148,8 @@
     function clear() {
         close();
         selected.clear();
+        window.RunReview?.resetAll?.();
+        window.StorageHelpers?.refreshAll?.();
         refresh();
     }
     window.addEventListener('amr-sync-scope-change',clear);
@@ -148,7 +158,12 @@
         close();
         if (!e.detail.key) return clear();
         const [tool,id]=e.detail.key.split('/');
-        if (selected.get(tool)===id) selected.delete(tool);
+        if (window.StorageHelpers?.isCalculator?.(tool)) {
+            const wasActive=window.StorageHelpers.taskFor(tool)===id;
+            window.StorageHelpers.clear(tool,id);
+            if (selected.get(tool)===id) selected.delete(tool);
+            if (wasActive) window.StorageHelpers.refreshPanel(tool,true);
+        } else if (selected.get(tool)===id) selected.delete(tool);
         refresh();
     });
     window.AmrTasks=Object.freeze({key,label,identifier,select,attach,clear});

@@ -159,7 +159,7 @@ document.addEventListener('alpine:init', () => {
 
         loadState() {
             if (typeof window.StorageHelpers === 'undefined') return;
-            const saved = window.StorageHelpers.load('forge_vsm');
+            const saved = window.StorageHelpers.loadLatest('forge_vsm');
             if (saved && saved.steps) {
                 this.steps = saved.steps;
                 this.avgHandoffCost = saved.avgHandoffCost || 150;

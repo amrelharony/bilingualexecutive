@@ -190,7 +190,7 @@ document.addEventListener('alpine:init', () => {
 
         loadState() {
             if (typeof window.StorageHelpers === 'undefined') return;
-            const saved = window.StorageHelpers.load('forge_turnaround');
+            const saved = window.StorageHelpers.loadLatest('forge_turnaround');
             if (saved && saved.inputs) {
                 this.inputs = { ...this.inputs, ...saved.inputs };
                 this.result = saved.result;

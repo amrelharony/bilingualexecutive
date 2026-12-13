@@ -142,7 +142,7 @@ document.addEventListener('alpine:init', () => {
         generatePrompt() {
             if (!this.result) return '';
             const r = this.result;
-            const history = window.StorageHelpers ? window.StorageHelpers.load('excelFactoryCost') : [];
+            const history = window.StorageHelpers ? window.StorageHelpers.historyForPrompt('excelFactoryCost') : [];
             const trend = history.length > 1 ? `Previous tax: ${this.formatCurrency(history[history.length - 2].totalExcelTax)} -> Now: ${this.formatCurrency(r.totalExcelTax)}` : 'First assessment';
 
             return `You are an operational efficiency consultant. Analyze this Excel Factory cost with NPV analysis.

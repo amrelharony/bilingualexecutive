@@ -348,3 +348,35 @@ html[data-amr-mode="quiet"] :is(.mascot-notify-bubble,.toast-stack,.rankup-flash
     text-align: start; color: var(--shell-ink); background: var(--shell-fill); font-size: .85rem; line-height: 1.45;
 }
 .mascot-notify-bubble strong { color: var(--shell-accent); }
+
+/* A raised landscape keyboard can leave less than 200px. Give the
+   disclosure its own scroll area and reserve a full row for actions.
+   Cancel returns to the same draft and the standard chat header. */
+.mascot-panel.amr-low-height .mascot-panel-inner:has(.amr-talk:not([hidden])) > :not(.mascot-input-wrap) {
+    display:none;
+}
+.mascot-panel.amr-low-height:has(.amr-talk:not([hidden])) .mascot-input-wrap {
+    box-sizing:border-box;
+    height:100%;
+    display:flex;
+    flex-direction:column;
+    align-items:stretch;
+    flex-wrap:nowrap;
+    gap:2px;
+    min-height:0;
+    padding-block:2px max(4px,env(safe-area-inset-bottom));
+}
+.mascot-panel.amr-low-height .amr-talk:not([hidden]) {
+    display:flex;
+    flex:1 1 auto;
+    flex-direction:column;
+    min-height:48px;
+    margin:0;
+}
+.mascot-panel.amr-low-height .amr-talk-intro {flex:1 1 auto;min-height:0;max-height:none}
+.mascot-panel.amr-low-height .amr-talk-row {flex:none;margin-top:3px}
+.mascot-panel.amr-low-height .amr-talk:not([hidden]) ~ .amr-chat-field {display:none}
+.mascot-panel.amr-low-height .amr-voice-status:not(:empty) {max-height:20%;overflow:auto;margin:0;order:0}
+.mascot-panel.amr-low-height .amr-talk-start {overflow-wrap:anywhere}
+.mascot-panel.amr-low-height .amr-data-bar {flex:none}
+.mascot-panel.amr-low-height .amr-talk-row button {min-width:0;line-height:1.1}

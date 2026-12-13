@@ -225,22 +225,33 @@
   };
   // Check each commitment on its own. A reference to the year of the
   // project is not a measurement, and refusing a limit is not a safeguard.
-  const clauses = text => text.toLowerCase().split(/[!?;\n]|\.(?!\d)|\b(?:but|instead|however|rather than)\b/);
+  function clauses(text) {
+    // Discard quoted or rejected alternatives, never treat them as proposals.
+    return text.normalize('NFKC').toLowerCase().replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632))
+      .replace(/["“][^"”]*["”]|\b(?:instead of|rather than|as opposed to)\b[^,;.!?\n]*/g,' ')
+      .split(/[!;\n]|\.(?!\d)|\b(?:but|instead|however|and then)\b/);
+  }
   function committed(line) {
-    return !/\b(?:no|not|never|without|reject(?:ed|ing)?|refuse(?:d)?|avoid|cannot|won['’]t|wouldn['’]t|don['’]t|doesn['’]t|can['’]t|shouldn['’]t|might|maybe|perhaps)\b/i.test(
-      line.replace(/\b(?:no more than|no later than|not more than|not less than|not only|do not exceed)\b/g,''));
+    // "May" is a tentative verb except when it supplies a date.
+    const words=line.replace(/\b(?:no more than|no later than|not more than|not less than|not only|do not exceed|(?:in|by|before|on|next|this|\d{1,2}) may|may (?=\d))\b/g,' ');
+    return !words.includes('?') && !/\b(?:no|not|never|without|against|reject\w*|refus\w*|declin\w*|avoid\w*|oppose\w*|deny|denied|denies|forbid\w*|fail(?:s|ed)? to|unwilling|unable|unlikely|cannot|won['’]?t|can['’]?t|\w+n['’]t|would rather|might|may|maybe|perhaps|possibly|consider\w*|undecided|unsure|what if|whether we should)\b/i.test(words);
   }
   function measuredCommitment(text, topic) {
     return clauses(text).some(line => {
-      const claim = line.replace(/\b\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}\b/g,'')
-        .replace(/\b(?:19|20)\d{2}\b(?!\s*(?:hours?|days?|people|users?|transactions?|customers?|cases?|credits?|dollars?|pounds?|minutes?)\b)/g,'');
-      return committed(claim) && topic.test(claim) && /\d/.test(claim);
+      if (!committed(line)) return false;
+      const claim = line.replace(/\b\d{1,2}(?:st|nd|rd|th)? (?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/g,'')
+        .replace(/\b\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}\b/g,'')
+        .replace(/\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?) \d{1,2}\b/g,'')
+        .replace(/\b(?:19|20)\d{2}\b(?!\s*(?:hours?|days?|people|users?|transactions?|customers?|cases?|credits?|dollars?|pounds?|minutes?|%|usd|egp)\b)/g,'')
+        .replace(/\b(?:id|reference|version|chapter|page|project|ticket|phase|round|year) (?:#\s*)?\d+\b/g,'');
+      return topic.test(claim) && /\d/.test(claim);
     });
   }
   function scheduledOwner(text) {
     return clauses(text).some(line =>
       committed(line) &&
-      /\b(owner|owns?|lead|head|manager|officer|director|team|responsible|i will|i['’]ll)\b/.test(line) &&
+      /\b(owner|owns?|lead|head|manager|officer|director|team|responsible|i will|i['’]ll|we will|we['’]ll)\b/.test(line) &&
+      /\b(review\w*|check\w*|monitor\w*|report\w*|bring\w*|revisit\w*|assess\w*|follow up|owns?|responsible|present\w*|meet\w*|decide\w*|sign off|validate\w*|evaluat\w*|audit\w*|return\w*|share\w*|inspect\w*|update\w*)\b/.test(line) &&
       /\b(today|tomorrow|daily|weekly|monthly|(?:mon|tues|wednes|thurs|fri|satur|sun)day|weeks?|days?|months?|jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|jun(e)?|jul(y)?|aug(ust)?|sep(tember)?|oct(ober)?|nov(ember)?|dec(ember)?|\d{1,4}[-/.]\d{1,2}|(?:in|by|before|on|next|this|\d{1,2}) may|may (?:\d{1,2}|\d{4}))\b/.test(line));
   }
   function rehearse(roleId, subject) {
@@ -571,9 +582,9 @@
     reconnect: function () { _retryAt=0; },
 
     // Primary: server streaming (OpenClaw) → fallback: local KB
-    streamChat: async function (question, onChunk, onDone, onError, readingContext, taskHistory, signal) {
+    streamChat: async function (question, onChunk, onDone, onError, readingContext, taskHistory, signal, localOnly = false) {
       if (signal?.aborted) return;
-      if (_serverAvailable || Date.now() >= _retryAt) {
+      if (!localOnly && (_serverAvailable || Date.now() >= _retryAt)) {
         await streamServerLLM(question, onChunk, onDone, function (err) {
           if (signal?.aborted) return;
           if (err && err.message === 'rate_limited') { if (onError) onError(err); return; }

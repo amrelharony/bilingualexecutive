@@ -24,8 +24,7 @@ document.addEventListener('alpine:init', () => {
         refreshOptions: ['Real-time', 'Hourly', 'Daily', 'Weekly', 'Monthly', 'On-demand'],
 
         init() {
-            const saved = window.StorageHelpers.load('lineage');
-            if (saved) { this.history = saved.history || []; }
+            this.history = window.StorageHelpers.load('lineage').at(-1)?.data?.history || [];
         },
 
         addNode() {
@@ -218,13 +217,15 @@ document.addEventListener('alpine:init', () => {
             });
 
             // --- STORAGE ---
+            if (window.RunReview?.isPreview('lineage')) return;
+            this.history = window.StorageHelpers.load('lineage').at(-1)?.data?.history || [];
             this.history.push({ date: new Date().toISOString(), healthScore, spofCount: spofNodes.length, bus_factor });
             if (this.history.length > 20) this.history.shift();
             window.StorageHelpers.save('lineage', { history: this.history });
         },
 
         get healthTrend() {
-            return window.StorageHelpers.getTrend(this.history, 'healthScore');
+            return window.StorageHelpers.getTrend(this.history, 'healthScore', 'lineage');
         },
 
         generatePrompt() {

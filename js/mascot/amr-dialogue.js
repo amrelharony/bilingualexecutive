@@ -7,7 +7,16 @@
   }
   const arabic = s=>/[\u0600-\u06ff]/.test(s);
   function resultIntent(text) {
-    const s=normalize(text);
+    // Keep both languages on the same on-device path. Only recognize a
+    // complete, affirmative result request, never a fragment inside a draft.
+    const s=normalize(text).replace(/[’]/g,"'").replace(/^(?:can|could|would) you (?:please )?|^(?:ممكن|هل يمكنك|هل تستطيع) /,'')
+      .replace(/(?:,? please|[،,]? من فضلك|[،,]? لو سمحت|[،,]? بعد اذنك)$/,'')
+      .replace(/ (?:for (?:my|this|the current) task|للمهمة (?:دي|الحالية)|في (?:هذه المهمة|المهمة دي|مهمتي))$/,'').trim();
+    if (/^(?:(?:كيف|ازاي|هل) (?:اتغيرت|تغيرت|تبدلت|اختلفت) (?:نتيجتي|النتيج[ةه](?: بتاعتي)?)|(?:نتيجتي|النتيج[ةه]) (?:اتغيرت|تغيرت|اختلفت)(?: ازاي)?|(?:ايه|ما) (?:اللي |الذي )?(?:تغير|اتغير|اختلف) في (?:نتيجتي|النتيج[ةه])|(?:قارن|قارن لي) (?:نتيجتي|النتيج[ةه]))(?: (?:عن |من |منذ |بعد |مقارنة ب|ب|مع )?(?:اخر (?:مرة|مره|محاولة|تجربة|حساب|نتيجة)|المرة (?:اللي فاتت|السابقة)|النتيجة السابقة|نتيجتي السابقة))?$/.test(s)) return 'change';
+    if (/^(?:what changed (?:in|about) my result|compare (?:my|this) result (?:to|with) (?:my |the )?(?:last|previous) (?:result|run|attempt)|how (?:did|has) my score change[d]?|did my result change)$/.test(s)) return 'change';
+    if (/^(?:(?:اشرح|فسر|وضح|تشرح|توضح|تفسر|تلخص|لخص)(?:لي| لي| ليا)? (?:نتيجتي|النتيج[ةه](?: دي| بتاعتي)?|اخر نتيجة)|(?:ايه معنى|ما معنى|ماذا تعني) (?:نتيجتي|النتيج[ةه])|(?:explain|summarize) (?:my|this|the) (?:latest |last )?result(?: to me)?)$/.test(s)) return 'explain';
+    if (/^(?:(?:ما (?:هي |كانت )?|ايه |وريني |اعرض(?: لي)? |توريني |هات )?(?:اخر نتيج[ةه]|نتيج[ةه] اخر (?:محاولة|تجربة|حساب)|نتيجتي(?: السابقة| الاخيرة)?)(?: ايه)?|(?:show|tell) me (?:my |the )?(?:latest |last |saved )?result|what (?:is|was) my (?:latest |last |saved )?result)$/.test(s)) return 'recall';
+    if (/^(?:(?:تغيرت|اتغيرت|اختلفت) (?:نتيجتي|النتيج[ةه]) (?:ازاي|كيف)|تقارن (?:لي )?(?:النتائج|نتائجي|النتيجتين))$/.test(s)) return 'change';
     if (/^(?:(?:ما هي|ايه|اعرض|وريني|هات) )?(?:نتيجتي|نتيجة اخر مرة|نتيجتي اخر مرة|اخر نتيجة|نتيجة المرة السابقة)(?: كانت ايه| ايه)?$/.test(s)) return 'recall';
     if (/^(?:(?:ماذا|ما الذي) تغير|ايه (?:اللي )?(?:اتغير|تغير|الفرق)) (?:منذ|عن|من|بعد|مقارنة ب) (?:حسابي الاخير|اخر حساب لي|النتيجة السابقة|اخر تجربة|اخر محاولة|الحساب الاخير)$/.test(s)) return 'change';
     if (/^(?:الخطوة (?:الجاية|التالية) ايه|ايه الخطوة (?:التالية|الجايه)|اعمل ايه بعدين|ما التالي|وبعدين)$/.test(s)) return 'next';
@@ -29,11 +38,18 @@
     if (/^(راجع قراراتي|سجل القرارات|قراراتي)$/.test(s)) return 'decisions';
     const intent=window.AmrGuide?.intent(s);
     if (!intent) return '';
-    if (/\b(?:not|never|no|without|avoid|skip|instead of|rather than|stop|cancel)\b|n['’]t\b|["“”‘’]|(?:^|\s)'[^']+'|(?:^|\s)(?:لا|مش|بلاش)\s/.test(s)) return '';
-    if (/\b(and then|but|also|first|then|or)\b|[;.!?]\s|\band (?:show|quiz|explain|tell|guide|give|teach)\b/.test(s)) return 'offer';
-    // Ask about a feature without taking over the conversation.
-    if (/^(what (does|is)|why |when |where |how (?:can|do) i )/.test(s)) return 'offer';
-    return intent;
+    if (/\b(?:not|never|no|without|avoid|skip|instead of|rather than|stop|cancel|refus\w*|declin\w*|reject\w*|what happens|what if|suppose|imagine|if i|if you)\b|n['’]t\b|["“”«»]|(?:^|\s)['‘][^'’]+['’]|(?:^|\s)(?:لا|مش|بلاش)\s/.test(s)) return '';
+    // Do not discard a second request or switch because a question mentions a command.
+    if (/\b(?:and|but|also|first|then|or|plus|afterwards|before|after)\b|[;&+]|[.!?,]\s/.test(s)) return 'offer';
+    const direct=s.replace(/^(?:(?:can|could|will|would) you |(?:can|may) i |i (?:want|would like) (?:you )?to |let['’]s )?(?:please )?/,'');
+    const starts={
+      teach:/^(?:quiz me|challenge me|teach (?:you|amr)|teach[- ]?back|test my (?:understanding|knowledge)|let me explain)\b/,
+      decisions:/^(?:decision (?:log|journal|memory|notes?)|review my decisions?|why did (?:i|we)|remember (?:this|my|our) decision|log (?:a|my|this) decision|follow up on|show (?:me )?my decision)\b/,
+      profile:/^(?:(?:show me |show |open )?(?:skills?|my (?:skills?|strengths|weaknesses|patterns|leadership style)|practice profile)|how do i lead)\b/,
+      numbers:/^(?:show (?:your|the) (?:math|work)|explain (?:my |these |the |this )?(?:numbers?|math|calculations?|score)|how (?:did|do|was|is)|break down)\b/,
+      guide:/^(?:show me how|give me a tour|guide me|walk me through|walkthrough|guided (?:tour|demo)|demo(?:nstrate)?|(?:any )?contradictions?|mixed signals|conflicting (?:results|assumptions)|what am i missing)\b/
+    };
+    return starts[intent]?.test(direct) ? intent : 'offer';
   }
   function arabicHelp(text) {
     const s=normalize(text);

@@ -154,6 +154,26 @@ test('Board measures have their own units and ambiguous thresholds ask for clari
     }
 });
 
+test('ballot synonyms, Arabic dual forms and contradictory units cannot invert an answer',()=>{
+    const ask=q=>M.discuss(initial,null,{},'ceo',q).response;
+    assert.match(ask('Did we get 1 negative vote?'),/1 of 6 against.*equal to 1 no vote\./);
+    assert.match(ask('Are there more than 4 positive votes?'),/5 of 6 in favor.*above 4 yes votes/);
+    assert.match(ask('How many people voted?'),/6 of 6 votes/);
+    assert.match(ask('How many votes in favour and against?'),/5 in favor and 1 against/);
+    assert.match(ask('كم عدد الأصوات المعارضة؟'),/1 من 6 ضد القرار/);
+    assert.match(ask('هل لدينا صوتان ضد القرار؟'),/1 من 6 ضد القرار.*أقل من 2/);
+    assert.match(ask('هل لدينا ٥ أصوات لصالح القرار؟'),/5 من 6 لصالح القرار.*يساوي 5/);
+    for(const unit of ['USD','USD20','20GBP','20 USD','20 dollars','20 EUR','20 €','20 EGP','£20','20 million credits']) {
+        assert.match(ask('Will we spend '+unit+'?'),/Which measure/);
+    }
+    for (const unit of ['accounts','people','customers','points','users','hours','credits','applicants']) {
+        assert.match(ask('Is our completion rate above 60 '+unit+'?'),/Which measure/);
+    }
+    assert.match(ask('هل التكلفة أكثر من ٢٠ دولار؟'),/المقياس والوحدة/);
+    assert.match(ask('هل نسبة الإكمال أعلى من ٦٠ شخص؟'),/المقياس والوحدة/);
+    assert.match(ask('What if we spent 3 credits?'),/3 project credits/);
+});
+
 test('Journal replacement counts a changed reason as a replacement even with the same date and title',()=>{
     const entry=i=>({created:i,text:'Decision '+i,reason:'Initial'});
     const local={decisions:[entry(1),entry(2),entry(9)],practice:{1:{attempts:1},3:{attempts:2}}};

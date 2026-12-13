@@ -17,7 +17,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         get historyTrend() {
-            const trend = window.StorageHelpers.getTrend(this.history, 'honestyScore');
+            const trend = window.StorageHelpers.getTrend(this.history, 'honestyScore', 'watermelonscan');
             return { arrow: window.StorageHelpers.trendArrow(trend), color: window.StorageHelpers.trendColor(trend), label: trend };
         },
 

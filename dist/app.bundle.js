@@ -702,7 +702,7 @@ document.addEventListener('alpine:init', () => {
         effect(() => read(next => {
             value = next;
             if (!requested || next === baseline || next == null || next === false || next === '') return;
-            if (panel.getClientRects().length) requested();
+            if (!window.RunReview?.discard?.(panel) && panel.getClientRects().length) requested();
             requested = false;
         }));
         cleanup(() => events.forEach(type => panel.removeEventListener(type, request, true)));
@@ -715,6 +715,7 @@ document.addEventListener('alpine:init', () => {
 // Review belongs to the input set. It is never stored or transferred between sessions.
 (() => {
     const reviews = new WeakMap();
+    const mounted = new Set();
     const decisions = new Map();
     const ignore = '.radar-page-picker,.radar-page-moves,.forge-field-guide,[data-forge-display-unit],.run-review';
     function mount(tool, inputs, report, run) {
@@ -736,8 +737,8 @@ document.addEventListener('alpine:init', () => {
         if (toolbar) toolbar.after(notice);
         else report.prepend(notice);
 
-        const touched = new WeakSet();
-        let edited = false, choice = null, original, confirmed;
+        let touched = new WeakSet();
+        let edited = false, choice = null, original, confirmed, carried = false;
         const signature = () => JSON.stringify([...inputs.querySelectorAll('input,textarea,select,[role=radio],button[aria-pressed]')]
             .filter(el => !el.closest(ignore))
             .map(el => el.matches('[role=radio],button') ? el.getAttribute('aria-checked') ?? el.getAttribute('aria-pressed') :
@@ -754,7 +755,7 @@ document.addEventListener('alpine:init', () => {
             const {personal, changed, count, total} = status();
             const prefix = total ? count + ' of ' + total + ' items edited · ' : '';
             text.textContent = personal ? 'Amr will remember this run.' :
-                prefix + (changed || count ? 'Preview only' : 'Example values') + ' · not saved';
+                prefix + (changed || count || carried ? 'Preview only' : 'Example values') + ' · not saved';
             approve.textContent = personal ? 'Preview without saving' : 'Confirm values for history';
             approve.setAttribute('aria-pressed', String(personal));
             bar.dataset.personal = String(personal);
@@ -777,7 +778,7 @@ document.addEventListener('alpine:init', () => {
         handlers.forEach(type => inputs.addEventListener(type, adjust, true));
         function decide() {
             const {personal,changed,count} = status();
-            const decision = {personal,example:!changed && !count};
+            const decision = {personal,example:!changed && !count && !carried};
             decisions.set(id, decision);
             render();
             return decision;
@@ -789,7 +790,31 @@ document.addEventListener('alpine:init', () => {
                 detail.persisted ? (detail.comparison?.summary || (detail.repeated ? 'Same result as your previous run.' : 'Saved with Amr for your next comparison.')) :
                 'Result available this visit. Could not save to this browser.';
         }
-        reviews.set(tool,{decide,display});
+        function reset() {
+            // Approval and edited-row counts belong to this task, not to
+            // the form values carried into a different task or linked vault.
+            touched = new WeakSet();
+            carried = true;
+            edited = false;
+            choice = confirmed = null;
+            original = signature();
+            const pending = decisions.get(id);
+            if (pending) pending.cancelled=true;
+            notice.hidden = true;
+            notice.textContent = '';
+            render();
+        }
+        // If a clear arrives during the simulated calculation delay, do
+        // not reopen an old report or move focus to it when the timer fires.
+        function discard() {
+            if (!decisions.get(id)?.cancelled) return false;
+            const model=window.Alpine?.$data?.(tool);
+            if (model?.result && typeof model.result==='object') model.result=null;
+            if (model?.showingResults) model.showingResults=false;
+            return true;
+        }
+        reviews.set(tool,{decide,display,reset,discard});
+        mounted.add(reset);
         // Capture before the first user action, after Alpine has populated x-for inputs.
         const init = () => { if (original === undefined) original = signature(); render(); };
         inputs.addEventListener('focusin', init, {once:true});
@@ -799,6 +824,7 @@ document.addEventListener('alpine:init', () => {
             handlers.forEach(type => inputs.removeEventListener(type, adjust, true));
             inputs.removeEventListener('focusin', init);
             inputs.removeEventListener('pointerdown', init);
+            mounted.delete(reset);
             reviews.delete(tool);
             decisions.delete(id);
             bar.remove();
@@ -809,7 +835,10 @@ document.addEventListener('alpine:init', () => {
         mount,
         decision:tool => reviews.get(tool)?.decide(),
         display:(tool,detail) => reviews.get(tool)?.display(detail),
-        isPreview:id => decisions.get(id)?.personal === false
+        reset:tool => reviews.get(tool)?.reset(),
+        discard:tool => reviews.get(tool)?.discard(),
+        resetAll:()=>mounted.forEach(reset=>reset()),
+        isPreview:id => decisions.get(id)?.personal === false || !!decisions.get(id)?.cancelled
     };
 })();
 
@@ -980,6 +1009,10 @@ document.addEventListener('alpine:init', () => {
         run.addEventListener('click', onRun, true);
 
         effect(() => readResult(result => {
+            if (requested && result && window.RunReview.discard(tool)) {
+                requested=false;
+                result=null;
+            }
             showingResult = !!result;
             toolbar.hidden = !result;
             changed.hidden = true;
@@ -1310,10 +1343,7 @@ document.addEventListener('alpine:init', () => {
         chartInstance: null,
 
         init() {
-            try {
-                const saved = localStorage.getItem('bilingual_culture_history');
-                if (saved) this.history = JSON.parse(saved);
-            } catch (e) { console.error("Load Error", e); }
+            this.history = window.StorageHelpers.load('culture');
         },
 
         submitCheckin() {
@@ -1336,7 +1366,7 @@ document.addEventListener('alpine:init', () => {
             this.history.push(entry);
             if (this.history.length > 10) this.history.shift();
             
-            localStorage.setItem('bilingual_culture_history', JSON.stringify(this.history));
+            window.safeStorage.setJSON(window.StorageHelpers.localKey('culture'),this.history);
             
             this.isCheckinOpen = false;
             this.answers = { q1: null, q2: null, q3: null };
@@ -1403,7 +1433,7 @@ TONE: Empathetic, scientifically grounded, but actionable.`;
         reset() {
             if(confirm("Clear all history?")) {
                 this.history = [];
-                localStorage.removeItem('bilingual_culture_history');
+                window.StorageHelpers.clear('culture');
                 if(this.chartInstance) this.chartInstance.destroy();
             }
         },
@@ -2288,6 +2318,10 @@ document.addEventListener('alpine:init', () => {
         phone.addEventListener('change', updateGuide);
         select(0, false);
         effect(() => getResult(value => {
+            if (pending && value && window.RunReview.discard(tool)) {
+                pending=false;
+                value=null;
+            }
             hasResult = Boolean(value && !value.error);
             nav.hidden = !hasResult;
             grid.classList.toggle('forge-has-results', hasResult);
@@ -5406,7 +5440,7 @@ window.AmrScenarioModels.register("fintechimmune", ({window,document,Alpine,setT
         },
 
         get historyTrend() {
-            const trend = window.StorageHelpers.getTrend(this.history, 'immunityScore');
+            const trend = window.StorageHelpers.getTrend(this.history, 'immunityScore', 'fintechimmune');
             return { arrow: window.StorageHelpers.trendArrow(trend), color: window.StorageHelpers.trendColor(trend), label: trend };
         },
 
@@ -5636,7 +5670,7 @@ window.AmrScenarioModels.register("expgap", ({window,document,Alpine,setTimeout,
         },
 
         get historyTrend() {
-            const trend = window.StorageHelpers.getTrend(this.history, 'cxDebt');
+            const trend = window.StorageHelpers.getTrend(this.history, 'cxDebt', 'expgap');
             return { arrow: window.StorageHelpers.trendArrow(trend), color: window.StorageHelpers.trendColor(trend), label: trend };
         },
 
@@ -5833,7 +5867,7 @@ window.AmrScenarioModels.register("marginrisk", ({window,document,Alpine,setTime
         },
 
         get historyTrend() {
-            const trend = window.StorageHelpers.getTrend(this.history, 'projectedErosionRate');
+            const trend = window.StorageHelpers.getTrend(this.history, 'projectedErosionRate', 'marginrisk');
             return { arrow: window.StorageHelpers.trendArrow(trend), color: window.StorageHelpers.trendColor(trend), label: trend };
         },
 
@@ -6000,7 +6034,7 @@ window.AmrScenarioModels.register("superapp", ({window,document,Alpine,setTimeou
         },
 
         get historyTrend() {
-            const trend = window.StorageHelpers.getTrend(this.history, 'displacementScore');
+            const trend = window.StorageHelpers.getTrend(this.history, 'displacementScore', 'superapp');
             return { arrow: window.StorageHelpers.trendArrow(trend), color: window.StorageHelpers.trendColor(trend), label: trend };
         },
 
@@ -6160,7 +6194,7 @@ window.AmrScenarioModels.register("dataswamp", ({window,document,Alpine,setTimeo
         },
 
         get historyTrend() {
-            const trend = window.StorageHelpers.getTrend(this.history, 'swampIndex');
+            const trend = window.StorageHelpers.getTrend(this.history, 'swampIndex', 'dataswamp');
             return { arrow: window.StorageHelpers.trendArrow(trend), color: window.StorageHelpers.trendColor(trend), label: trend };
         },
 
@@ -6372,7 +6406,7 @@ window.AmrScenarioModels.register("hippo", ({window,document,Alpine,setTimeout,c
         },
 
         get historyTrend() {
-            const trend = window.StorageHelpers.getTrend(this.history, 'hippoScore');
+            const trend = window.StorageHelpers.getTrend(this.history, 'hippoScore', 'hippo');
             return { arrow: window.StorageHelpers.trendArrow(trend), color: window.StorageHelpers.trendColor(trend), label: trend };
         },
 
@@ -6546,7 +6580,7 @@ window.AmrScenarioModels.register("watermelonscan", ({window,document,Alpine,set
         },
 
         get historyTrend() {
-            const trend = window.StorageHelpers.getTrend(this.history, 'honestyScore');
+            const trend = window.StorageHelpers.getTrend(this.history, 'honestyScore', 'watermelonscan');
             return { arrow: window.StorageHelpers.trendArrow(trend), color: window.StorageHelpers.trendColor(trend), label: trend };
         },
 
@@ -6722,7 +6756,7 @@ window.AmrScenarioModels.register("batchgauge", ({window,document,Alpine,setTime
         },
 
         get historyTrend() {
-            const trend = window.StorageHelpers.getTrend(this.history, 'readinessScore');
+            const trend = window.StorageHelpers.getTrend(this.history, 'readinessScore', 'batchgauge');
             return { arrow: window.StorageHelpers.trendArrow(trend), color: window.StorageHelpers.trendColor(trend), label: trend };
         },
 
@@ -7040,7 +7074,7 @@ window.AmrScenarioModels.register("psysafety", ({window,document,Alpine,setTimeo
                 ? r.interdependencyEffects.map(e => `- Low ${e.source} applied ${e.multiplier}x on ${e.target}: ${e.rawVal}/5 -> ${$am("interEffects","fixed",(e.adjustedVal),(2))}/5 (${e.impact}% penalty)`).join('\n')
                 : '- No interdependency penalties active (Trust >= 2.5)';
 
-            const prev = window.StorageHelpers ? window.StorageHelpers.load('psych-safety') : null;
+            const prev = window.StorageHelpers ? window.StorageHelpers.historyForPrompt('psych-safety') : null;
             const trendLine = prev && $am("trendLine",">",(prev.length),(1))
                 ? `Trend (last ${prev.length} runs): ${prev.map(p => p.composite).join(' -> ')}`
                 : 'No prior data for trend analysis.';
@@ -7393,7 +7427,7 @@ window.AmrScenarioModels.register("blameidx", ({window,document,Alpine,setTimeou
             }).join('\n\n');
             const patterns = r.questionAgg.map(p => `- ${p.label}: failed ${p.failCount}/${p.total} (${p.pct}%) [weight: ${p.weight}]`).join('\n');
 
-            const hist = window.StorageHelpers ? window.StorageHelpers.load('blame-index') : null;
+            const hist = window.StorageHelpers ? window.StorageHelpers.historyForPrompt('blame-index') : null;
             const trend = hist && $am("trend",">",(hist.length),(1)) ? `Trend: ${hist.map(h => h.blameIndex).join(' -> ')}` : 'No prior data.';
 
             return `ACT AS: Human Factors and Safety Culture Expert, specializing in Just Culture and HROs.
@@ -7722,7 +7756,7 @@ window.AmrScenarioModels.register("govgap", ({window,document,Alpine,setTimeout,
                 `${$am("bottleneckList","+",(i),(1))}. ${b.name}: ${b.waitDays} days (${$am("bottleneckList","round",($am("bottleneckList","*",($am("bottleneckList","/",(b.waitDays),(r.totalApprovalWait))),(100))))}% of total wait)`
             ).join('\n');
 
-            const hist = window.StorageHelpers ? window.StorageHelpers.load('gov-velocity-gap') : null;
+            const hist = window.StorageHelpers ? window.StorageHelpers.historyForPrompt('gov-velocity-gap') : null;
             const trend = hist && $am("trend",">",(hist.length),(1)) ? `Trend: ${hist.map(h => h.gapScore).join(' -> ')}` : 'No prior data.';
 
             return `ACT AS: DevOps and Governance Transformation Consultant for regulated industries.
@@ -7887,7 +7921,7 @@ window.AmrScenarioModels.register("dodaudit", ({window,document,Alpine,setTimeou
             }).join('\n\n');
             const critList = r.criticalGaps.map(g => `- [${g.category}, rw ${g.riskWeight}] ${g.label}`).join('\n');
 
-            const hist = window.StorageHelpers ? window.StorageHelpers.load('dod-audit') : null;
+            const hist = window.StorageHelpers ? window.StorageHelpers.historyForPrompt('dod-audit') : null;
             const trend = hist && $am("trend",">",(hist.length),(1)) ? `Trend: ${hist.map(h => h.coverageScore).join(' -> ')}` : 'No prior data.';
 
             return `ACT AS: Quality Engineering Lead and DevOps Architect for regulated software delivery.
@@ -15632,7 +15666,7 @@ document.addEventListener('alpine:init', () => {
 
         get historyTrend() {
             if (!window.StorageHelpers || !this.history || this.history.length < 2) return { arrow: '', color: '', label: 'insufficient' };
-            const trend = window.StorageHelpers.getTrend(this.history, 'consensusScore');
+            const trend = window.StorageHelpers.getTrend(this.history, 'consensusScore', 'boardroom');
             return { arrow: window.StorageHelpers.trendArrow(trend), color: window.StorageHelpers.trendColor(trend), label: trend };
         },
 
@@ -16685,8 +16719,7 @@ window.AmrScenarioModels.register("fintechplan", ({window,document,Alpine,setTim
         history: [],
 
         init() {
-            const saved = window.StorageHelpers.load('fintechplan');
-            if (saved) { this.history = saved.history || []; this.result = saved.result || null; }
+            this.history = window.StorageHelpers.load('fintechplan').at(-1)?.data?.history || [];
         },
 
         calculate() {
@@ -16801,13 +16834,15 @@ window.AmrScenarioModels.register("fintechplan", ({window,document,Alpine,setTim
             });
 
             // --- STORAGE ---
+            if (window.RunReview?.isPreview('fintechplan')) return;
+            this.history = window.StorageHelpers.load('fintechplan').at(-1)?.data?.history || [];
             this.history.push({ date: new Date().toISOString(), recommendation, urgency: $am("urgency","fixed",(urgency_normalized),(1)), competitor: this.result.competitorName });
             if ($am("runMath",">",(this.history.length),(20))) this.history.shift();
             window.StorageHelpers.save('fintechplan', { result: this.result, history: this.history });
         },
 
         get urgencyTrend() {
-            return window.StorageHelpers.getTrend(this.history, 'urgency');
+            return window.StorageHelpers.getTrend(this.history, 'urgency', 'fintechplan');
         },
 
         formatCurrency(val) {
@@ -16875,8 +16910,7 @@ window.AmrScenarioModels.register("dumbpipecost", ({window,document,Alpine,setTi
         history: [],
 
         init() {
-            const saved = window.StorageHelpers.load('dumbpipecost');
-            if (saved) { this.history = saved.history || []; this.result = saved.result || null; }
+            this.history = window.StorageHelpers.load('dumbpipecost').at(-1)?.data?.history || [];
         },
 
         calculate() {
@@ -17010,6 +17044,8 @@ window.AmrScenarioModels.register("dumbpipecost", ({window,document,Alpine,setTi
             });
 
             // --- STORAGE ---
+            if (window.RunReview?.isPreview('dumbpipecost')) return;
+            this.history = window.StorageHelpers.load('dumbpipecost').at(-1)?.data?.history || [];
             this.history.push({
                 date: new Date().toISOString(),
                 severity: this.result.severity,
@@ -17021,7 +17057,7 @@ window.AmrScenarioModels.register("dumbpipecost", ({window,document,Alpine,setTi
         },
 
         get severityTrend() {
-            return window.StorageHelpers.getTrend(this.history, 'revenueLossPct');
+            return window.StorageHelpers.getTrend(this.history, 'revenueLossPct', 'dumbpipecost');
         },
 
         formatCurrency(value) {
@@ -17093,8 +17129,7 @@ window.AmrScenarioModels.register("unbundle", ({window,document,Alpine,setTimeou
         history: [],
 
         init() {
-            const saved = window.StorageHelpers.load('unbundle');
-            if (saved) { this.history = saved.history || []; this.result = saved.result || null; }
+            this.history = window.StorageHelpers.load('unbundle').at(-1)?.data?.history || [];
         },
 
         addProduct() {
@@ -17228,6 +17263,8 @@ window.AmrScenarioModels.register("unbundle", ({window,document,Alpine,setTimeou
             });
 
             // --- STORAGE ---
+            if (window.RunReview?.isPreview('unbundle')) return;
+            this.history = window.StorageHelpers.load('unbundle').at(-1)?.data?.history || [];
             this.history.push({
                 date: new Date().toISOString(),
                 totalErosionPct: this.result.totals.endErosionPct,
@@ -17238,7 +17275,7 @@ window.AmrScenarioModels.register("unbundle", ({window,document,Alpine,setTimeou
         },
 
         get erosionTrend() {
-            return window.StorageHelpers.getTrend(this.history, 'totalErosionPct');
+            return window.StorageHelpers.getTrend(this.history, 'totalErosionPct', 'unbundle');
         },
 
         formatCurrency(value) {
@@ -17310,8 +17347,7 @@ window.AmrScenarioModels.register("lineage", ({window,document,Alpine,setTimeout
         refreshOptions: ['Real-time', 'Hourly', 'Daily', 'Weekly', 'Monthly', 'On-demand'],
 
         init() {
-            const saved = window.StorageHelpers.load('lineage');
-            if (saved) { this.history = saved.history || []; }
+            this.history = window.StorageHelpers.load('lineage').at(-1)?.data?.history || [];
         },
 
         addNode() {
@@ -17498,13 +17534,15 @@ window.AmrScenarioModels.register("lineage", ({window,document,Alpine,setTimeout
             });
 
             // --- STORAGE ---
+            if (window.RunReview?.isPreview('lineage')) return;
+            this.history = window.StorageHelpers.load('lineage').at(-1)?.data?.history || [];
             this.history.push({ date: new Date().toISOString(), healthScore, spofCount: $am("spofCount","count",(spofNodes.length)), bus_factor });
             if ($am("runMath",">",(this.history.length),(20))) this.history.shift();
             window.StorageHelpers.save('lineage', { history: this.history });
         },
 
         get healthTrend() {
-            return window.StorageHelpers.getTrend(this.history, 'healthScore');
+            return window.StorageHelpers.getTrend(this.history, 'healthScore', 'lineage');
         },
 
         generatePrompt() {
@@ -17687,7 +17725,7 @@ window.AmrScenarioModels.register("dpcanvas", ({window,document,Alpine,setTimeou
         generatePrompt() {
             if (!this.result) return '';
             const r = this.result;
-            const history = window.StorageHelpers ? window.StorageHelpers.load('dataProductCanvas') : [];
+            const history = window.StorageHelpers ? window.StorageHelpers.historyForPrompt('dataProductCanvas') : [];
             const trend = $am("trend",">",(history.length),(1)) ? `Previous readiness: ${history[$am("trend","-",(history.length),(2))].readiness}% -> Now: ${r.readiness}%` : 'First assessment';
 
             return `You are a data mesh and data product specialist. Generate a formal data product contract document.
@@ -17854,7 +17892,7 @@ window.AmrScenarioModels.register("excelfactory", ({window,document,Alpine,setTi
         generatePrompt() {
             if (!this.result) return '';
             const r = this.result;
-            const history = window.StorageHelpers ? window.StorageHelpers.load('excelFactoryCost') : [];
+            const history = window.StorageHelpers ? window.StorageHelpers.historyForPrompt('excelFactoryCost') : [];
             const trend = $am("trend",">",(history.length),(1)) ? `Previous tax: ${this.formatCurrency(history[$am("trend","-",(history.length),(2))].totalExcelTax)} -> Now: ${this.formatCurrency(r.totalExcelTax)}` : 'First assessment';
 
             return `You are an operational efficiency consultant. Analyze this Excel Factory cost with NPV analysis.
@@ -18026,14 +18064,14 @@ window.AmrScenarioModels.register("safetyplan", ({window,document,Alpine,setTime
             const safetyScore = $am("safetyScore","max",(0),($am("safetyScore","-",(100),(selected.reduce((s, p) => $am("safetyScore","+",(s),($am("safetyScore","*",(parseInt(p.impact) || 3),(8)))), 0)))));
 
             // Progress tracking via localStorage
-            const progressKey = 'safetyPlaybookProgress';
+            const progressKey = window.StorageHelpers.progressKey?.() || 'safetyPlaybookProgress';
             let progress = {};
             try { progress = JSON.parse(window.localStorage.getItem(progressKey) || '{}'); } catch (e) { /* ignore */ }
 
             prioritized.forEach(p => {
                 if (!progress[p.id]) progress[p.id] = { started: false, phase1: false, phase2: false, phase3: false };
             });
-            window.localStorage.setItem(progressKey, JSON.stringify(progress));
+            if (!window.RunReview?.isPreview('safetyplan')) window.safeStorage?.setJSON(progressKey,progress);
 
             // Chart: priority bar
             this.$nextTick(() => {
@@ -18065,7 +18103,12 @@ window.AmrScenarioModels.register("safetyplan", ({window,document,Alpine,setTime
         },
 
         toggleProgress(painId, phase) {
-            const progressKey = 'safetyPlaybookProgress';
+            if (window.RunReview?.isPreview('safetyplan')) {
+                const item = this.result?.progress?.[painId];
+                if (item) item[phase]=!item[phase];
+                return;
+            }
+            const progressKey = window.StorageHelpers.progressKey?.() || 'safetyPlaybookProgress';
             try {
                 const progress = JSON.parse(window.localStorage.getItem(progressKey) || '{}');
                 if (progress[painId]) {
@@ -18087,7 +18130,7 @@ window.AmrScenarioModels.register("safetyplan", ({window,document,Alpine,setTime
                 `${p.label} [Priority ${p.priority}]:\n${p.phases.map(ph => `  Weeks ${ph.weeks}: ${ph.action} (${ph.owner})`).join('\n')}`
             ).join('\n\n');
 
-            const history = window.StorageHelpers ? window.StorageHelpers.load('safetyPlaybook') : [];
+            const history = window.StorageHelpers ? window.StorageHelpers.historyForPrompt('safetyPlaybook') : [];
             const trend = $am("trend",">",(history.length),(1)) ? `Previous safety: ${history[$am("trend","-",(history.length),(2))].safetyScore} -> Now: ${r.safetyScore}` : 'First assessment';
 
             return `You are a psychological safety expert. Generate a 90-day phased playbook.
@@ -18262,7 +18305,7 @@ window.AmrScenarioModels.register("greenlight", ({window,document,Alpine,setTime
 
         loadState() {
             if (typeof window.StorageHelpers === 'undefined') return;
-            const saved = window.StorageHelpers.load('forge_greenlight');
+            const saved = window.StorageHelpers.loadLatest('forge_greenlight');
             if (saved && saved.inputs) {
                 this.inputs = { ...this.inputs, ...saved.inputs };
                 this.result = saved.result;
@@ -18538,7 +18581,7 @@ window.AmrScenarioModels.register("agilecompliance", ({window,document,Alpine,se
                 reg.gaps.map(g => `- [${reg.label}] ${g.requirement} / ${g.artifact}: ${g.action}`)
             ).join('\n');
 
-            const history = window.StorageHelpers ? window.StorageHelpers.load('agileCompliance') : [];
+            const history = window.StorageHelpers ? window.StorageHelpers.historyForPrompt('agileCompliance') : [];
             const trend = $am("trend",">",(history.length),(1)) ? `Previous coverage: ${history[$am("trend","-",(history.length),(2))].overallCoverage}% -> Current: ${r.overallCoverage}%` : 'First assessment';
 
             return `You are a regulatory compliance and agile transformation specialist.
@@ -19344,7 +19387,7 @@ window.AmrScenarioModels.register("guardrails", ({window,document,Alpine,setTime
 
             const roadmapText = r.roadmap.map(g => `${g.phase} (Wk ${g.weeks}): "${g.name}" via ${g.automation.type} [ROI: ${this.formatCurrency(g.savings)}/yr]`).join('\n');
 
-            const history = window.StorageHelpers ? window.StorageHelpers.load('guardrailsBuilder') : [];
+            const history = window.StorageHelpers ? window.StorageHelpers.historyForPrompt('guardrailsBuilder') : [];
             const trend = $am("trend",">",(history.length),(1)) ? `Previous wait: ${history[$am("trend","-",(history.length),(2))].totalCurrentWait}d -> Now: ${r.totalCurrentWait}d` : 'First assessment';
 
             return `Guardrails Automation Analysis with ROI:
@@ -19540,7 +19583,7 @@ window.AmrScenarioModels.register("datamesh", ({window,document,Alpine,setTimeou
                 `${d.name}: coupling=${d.couplingScore}%, autonomy=${d.autonomy}%, team=${d.teamSize}(rec:${d.recommendedSize}), complexity=${d.complexity}, products=${d.productCount}`
             ).join('\n');
 
-            const history = window.StorageHelpers ? window.StorageHelpers.load('dataMeshBuilder') : [];
+            const history = window.StorageHelpers ? window.StorageHelpers.historyForPrompt('dataMeshBuilder') : [];
             const trend = $am("trend",">",(history.length),(1)) ? `Previous avg coupling: ${history[$am("trend","-",(history.length),(2))].avgCoupling}% -> Now: ${r.avgCoupling}%` : 'First assessment';
 
             return `Data Mesh Topology Analysis:
@@ -19731,7 +19774,7 @@ window.AmrScenarioModels.register("vsm", ({window,document,Alpine,setTimeout,cle
 
         loadState() {
             if (typeof window.StorageHelpers === 'undefined') return;
-            const saved = window.StorageHelpers.load('forge_vsm');
+            const saved = window.StorageHelpers.loadLatest('forge_vsm');
             if (saved && saved.steps) {
                 this.steps = saved.steps;
                 this.avgHandoffCost = saved.avgHandoffCost || 150;
@@ -20269,7 +20312,7 @@ window.AmrScenarioModels.register("vendorpyramid", ({window,document,Alpine,setT
 
         loadState() {
             if (typeof window.StorageHelpers === 'undefined') return;
-            const saved = window.StorageHelpers.load('forge_vendor');
+            const saved = window.StorageHelpers.loadLatest('forge_vendor');
             if (saved && saved.vendors) {
                 this.vendors = saved.vendors;
                 this.result = saved.result;
@@ -20485,7 +20528,7 @@ window.AmrScenarioModels.register("charter", ({window,document,Alpine,setTimeout
             if (!this.result) return '';
             const r = this.result;
             const metricsStr = r.metrics.filter(m => m.metric && m.target).map(m => `- ${m.metric}: ${m.target}`).join('\n');
-            const history = window.StorageHelpers ? window.StorageHelpers.load('charterBuilder') : [];
+            const history = window.StorageHelpers ? window.StorageHelpers.historyForPrompt('charterBuilder') : [];
             const trend = $am("trend",">",(history.length),(1)) ? `Previous readiness: ${history[$am("trend","-",(history.length),(2))].readinessScore}% -> Current: ${r.readinessScore}%` : 'First assessment';
 
             return `Lighthouse Pilot Charter - Executive Pitch Request:
@@ -21847,7 +21890,7 @@ window.AmrScenarioModels.register("jargonbuilder", ({window,document,Alpine,setT
 
         loadState() {
             if (typeof window.StorageHelpers === 'undefined') return;
-            const saved = window.StorageHelpers.load('forge_jargon');
+            const saved = window.StorageHelpers.loadLatest('forge_jargon');
             if (saved && saved.terms) {
                 this.terms = saved.terms;
                 this.result = saved.result;
@@ -22109,7 +22152,7 @@ window.AmrScenarioModels.register("turnaround", ({window,document,Alpine,setTime
 
         loadState() {
             if (typeof window.StorageHelpers === 'undefined') return;
-            const saved = window.StorageHelpers.load('forge_turnaround');
+            const saved = window.StorageHelpers.loadLatest('forge_turnaround');
             if (saved && saved.inputs) {
                 this.inputs = { ...this.inputs, ...saved.inputs };
                 this.result = saved.result;
@@ -22319,7 +22362,7 @@ window.AmrScenarioModels.register("claylayer", ({window,document,Alpine,setTimeo
                 `Layer ${$am("layerText","+",(i),(1))}: "${l.name}" | Influence: ${l.influence}/10 | Type: ${l.classification}\n  Objection: "${l.primaryObjection}"\n  Resists: ${l.resists.join(', ') || 'None'}\n  Breakthrough: ${r.breakthroughByLayer[i]?.probability}%\n  Strategy: ${l.strategy}`
             ).join('\n\n');
 
-            const history = window.StorageHelpers ? window.StorageHelpers.load('clayLayer') : [];
+            const history = window.StorageHelpers ? window.StorageHelpers.historyForPrompt('clayLayer') : [];
             const trend = $am("trend",">",(history.length),(1)) ? `Previous resistance: ${history[$am("trend","-",(history.length),(2))].resistanceScore} -> Now: ${r.resistanceScore}` : 'First analysis';
 
             return `ACT AS: Organizational Change Management Expert and Political Strategist.
@@ -22503,7 +22546,7 @@ window.AmrScenarioModels.register("flywheel", ({window,document,Alpine,setTimeou
 
         loadState() {
             if (typeof window.StorageHelpers === 'undefined') return;
-            const saved = window.StorageHelpers.load('forge_flywheel');
+            const saved = window.StorageHelpers.loadLatest('forge_flywheel');
             if (saved && saved.nodes) {
                 this.nodes = saved.nodes;
                 this.links = saved.links;
@@ -24523,7 +24566,7 @@ TONE: Practical, code-grounded. Provide specific config snippets where useful.`;
 
         get historyTrend() {
             if (!window.StorageHelpers || !this.history || $am("historyTrend","<",(this.history.length),(2))) return { arrow: '', color: '', label: 'insufficient' };
-            const trend = window.StorageHelpers.getTrend(this.history, 'totalLatency');
+            const trend = window.StorageHelpers.getTrend(this.history, 'totalLatency', 'geology');
             return { arrow: window.StorageHelpers.trendArrow(trend), color: window.StorageHelpers.trendColor(trend), label: trend };
         },
 
@@ -24921,7 +24964,7 @@ TONE: Strategic, architecturally grounded, calibrated for a CIO + CTO + CRO thre
 
         get historyTrend() {
             if (!window.StorageHelpers || !this.history || $am("historyTrend","<",(this.history.length),(2))) return { arrow: '', color: '', label: 'insufficient' };
-            const trend = window.StorageHelpers.getTrend(this.history, 'totalAsymmetry');
+            const trend = window.StorageHelpers.getTrend(this.history, 'totalAsymmetry', 'hiddenspread');
             return { arrow: window.StorageHelpers.trendArrow(trend), color: window.StorageHelpers.trendColor(trend), label: trend };
         },
 
@@ -33507,46 +33550,87 @@ TONE: Coaching, hard-truth, no spin. I want the unvarnished review Sarah would g
 
     var PREFIX = 'bilingual_tool_';
 
-    /**
-     * Save a tool result to localStorage history.
-     * @param {string} toolId - Unique tool identifier
-     * @param {object} result - Result data to store
-     * @param {number} maxHistory - Max entries to keep (default 5)
-     */
-    function saveToolResult(toolId, result, maxHistory) {
-        if (window.RunReview?.isPreview(toolId)) return;
-        if (!maxHistory) maxHistory = 5;
-        try {
-            var key = PREFIX + toolId;
-            var history = loadToolHistory(toolId);
-            history.push({
-                timestamp: Date.now(),
-                date: new Date().toLocaleDateString(),
-                data: result,
-            });
-            if (history.length > maxHistory) history = history.slice(-maxHistory);
-            localStorage.setItem(key, JSON.stringify(history));
-        } catch (e) {
-            console.warn('[Storage] Save failed for ' + toolId, e);
-        }
+    // Historic component keys predate the tool registry. The canonical ID is
+    // also the one used for run review, private tasks and sync receipts.
+    const aliases = {
+        agileCompliance:'agilecompliance', 'ai-velocity':'aivelocity', bionic:'bioniceconomics',
+        charterBuilder:'charter', clayLayer:'claylayer', dataMeshBuilder:'datamesh',
+        dataProductCanvas:'dpcanvas','data-slo':'dataslo', excelFactoryCost:'excelfactory',
+        forge_flywheel:'flywheel', franchiseScaler:'franchise', forge_greenlight:'greenlight',
+        guardrailsBuilder:'guardrails', forge_ias38:'ias38', forge_jargon:'jargonbuilder',
+        'lighthouse-gate':'goldilocks', reverseMentor:'reversementor', roadmap12week:'roadmap12',
+        safetyPlaybook:'safetyplan', skillsMatrix:'skillmatrix', forge_turnaround:'turnaround',
+        forge_vsm:'vsm','velocity-value':'velvalue', forge_vendor:'vendorpyramid',
+        'blame-index':'blameidx','dod-audit':'dodaudit','gov-quadrant':'govquadrant',
+        'gov-velocity-gap':'govgap','psych-safety':'psysafety','shadow-risk-deep':'shadowrisk',
+        'silo-density':'silodensity','zombie-scrum':'zombiescrum'
+    };
+    const ids = ('adaptflywheel datacontract dumbpipecost fintechplan geology hiddenspread lineage onyx phygital '+
+        'threelevelai twoinbox unbundle agenticready readiness batchgauge boardroom compdef cultural-debt '+
+        'dataswamp embedthreat expgap factsaudit factspentest fintechimmune hippo invismap labaudit marginrisk '+
+        'maturity p2pready resisttype singleview stratcompass superapp tshape watermelonscan zombieproj culture').split(' ');
+    const legacy = new Map([...ids.map(id=>[id,id]),...Object.entries(aliases).map(([key,id])=>[id,key])]);
+    const canonical = name => Object.hasOwn(aliases,name) ? aliases[name] : name;
+    const panelFor = id => legacy.has(id) && window.document?.querySelector?.('[x-show="currentTab === \''+id+'\'"]');
+    const scope = () => window.AmrMemorySync?.historyScope?.() || 'device';
+    function taskFor(id) {
+        const api = window.AmrComparisons;
+        if (!api || !legacy.has(id)) return '';
+        if (api.supportsTasks(id)) return window.AmrTasks?.key(id) || api.defaultKey(id);
+        const panel = panelFor(id);
+        return panel?._x_dataStack ? api.taskKeyFor(id,panel) : '';
+    }
+    function localKey(name, task, owner=scope()) {
+        const id = canonical(name);
+        if (!legacy.has(id)) return PREFIX+name;
+        const key = task ?? taskFor(id);
+        const simple = !key || key === window.AmrComparisons?.defaultKey(id);
+        // Original unnamed history stays with the unlinked browser. It is never
+        // assigned retroactively to a named task or imported into a linked vault.
+        if (owner==='device' && simple) return id==='culture'?'bilingual_culture_history':PREFIX+legacy.get(id);
+        return PREFIX+'v2/'+owner+'/'+id+'/'+(simple?'default':key);
+    }
+    const progressKey = () => localKey('safetyplan')===PREFIX+'safetyPlaybook'
+        ? 'safetyPlaybookProgress' : localKey('safetyplan')+'/progress';
+    // Only these fields agree with the receipt's headline. Never fabricate a
+    // report, supporting values, or an input draft from a remote measurement.
+    const headline = {
+        dataswamp:'swampIndex', marginrisk:'projectedErosionRate', batchgauge:'readinessScore',
+        hippo:'hippoScore', watermelonscan:'honestyScore', boardroom:'consensusScore',
+        superapp:'displacementScore', hiddenspread:'totalAsymmetry', geology:'totalLatency',
+        fintechimmune:'immunityScore', psysafety:'composite', blameidx:'blameIndex',
+        dodaudit:'coverageScore', govgap:'gapScore', charter:'readinessScore',
+        safetyplan:'safetyScore', agilecompliance:'overallCoverage', claylayer:'resistanceScore',
+        dpcanvas:'readiness'
+    };
+    function priorMetric(id, task, history) {
+        const field = headline[id];
+        if (!field || !task) return;
+        const prior = window.AmrResultMemory?.get?.(id,task);
+        const value = prior?.snapshot.metric?.value;
+        if (!Number.isFinite(value) || !Number.isFinite(prior.savedAt)) return;
+        const last=history.at(-1);
+        if (last?.data?.[field] === value) return;
+        history.push({timestamp:prior.savedAt,date:new Date(prior.savedAt).toLocaleDateString(),
+            data:{[field]:value},measurementOnly:true});
+    }
+    function saveToolResult(name, result, maxHistory=5) {
+        const id=canonical(name);
+        if (window.RunReview?.isPreview(id)) return false;
+        const task=taskFor(id);
+        const history=loadToolHistory(name);
+        priorMetric(id,task,history);
+        history.push({timestamp:Date.now(),date:new Date().toLocaleDateString(),data:result});
+        return safeStorage.setJSON(localKey(name,task),history.slice(-maxHistory));
     }
 
-    /**
-     * Load tool result history from localStorage.
-     * @param {string} toolId
-     * @returns {Array} Array of {timestamp, date, data} entries
-     */
-    function loadToolHistory(toolId) {
-        try {
-            var key = PREFIX + toolId;
-            var raw = localStorage.getItem(key);
-            if (!raw) return [];
-            var parsed = JSON.parse(raw);
-            return Array.isArray(parsed) ? parsed : [];
-        } catch (e) {
-            console.warn('[Storage] Load failed for ' + toolId, e);
-            return [];
-        }
+    function loadToolHistory(name) {
+        const rows=safeStorage.getJSON(localKey(name),[]);
+        return Array.isArray(rows) ? rows : [];
+    }
+    function historyForPrompt(name) {
+        if (window.RunReview?.isPreview(canonical(name))) return [];
+        return loadToolHistory(name).map(row=>row.data).filter(Boolean);
     }
 
     /**
@@ -33555,7 +33639,8 @@ TONE: Coaching, hard-truth, no spin. I want the unvarnished review Sarah would g
      * @param {string} key - Dot-notation path to the metric (e.g., 'score', 'metrics.trust')
      * @returns {'improving'|'worsening'|'stable'|'insufficient'}
      */
-    function getTrend(history, key) {
+    function getTrend(history, key, toolId) {
+        if (toolId && window.RunReview?.isPreview(toolId)) return 'insufficient';
         if (!history || history.length < 2) return 'insufficient';
 
         function getNestedValue(obj, path) {
@@ -33569,19 +33654,18 @@ TONE: Coaching, hard-truth, no spin. I want the unvarnished review Sarah would g
         }
 
         var values = history.map(function (h) {
-            return getNestedValue(h.data, key);
-        }).filter(function (v) { return typeof v === 'number'; });
+            const value=getNestedValue(h.data ?? h, key);
+            return typeof value==='string' && value.trim() ? Number(value) : value;
+        }).filter(Number.isFinite);
 
         if (values.length < 2) return 'insufficient';
 
         var recent = values[values.length - 1];
         var previous = values[values.length - 2];
-        var diff = recent - previous;
-        var threshold = Math.abs(previous) * 0.05 || 1; // 5% change threshold
-
-        if (diff > threshold) return 'improving';
-        if (diff < -threshold) return 'worsening';
-        return 'stable';
+        if (recent === previous) return 'stable';
+        const lowerBetter = ['hippoScore','displacementScore','totalLatency','totalAsymmetry','cxDebt',
+            'projectedErosionRate','totalErosionPct','revenueLossPct'].includes(key);
+        return (recent < previous) === lowerBetter ? 'improving' : 'worsening';
     }
 
     /**
@@ -33616,9 +33700,65 @@ TONE: Coaching, hard-truth, no spin. I want the unvarnished review Sarah would g
      * Clear all history for a tool.
      * @param {string} toolId
      */
-    function clearToolHistory(toolId) {
-        try { localStorage.removeItem(PREFIX + toolId); } catch (e) {}
+    function clearToolHistory(name,task) {
+        const id=canonical(name);
+        const key=localKey(name,task);
+        let ok=safeStorage.remove(key);
+        if (id==='safetyplan') ok=safeStorage.remove(key===PREFIX+'safetyPlaybook'?'safetyPlaybookProgress':key+'/progress') && ok;
+        return ok;
     }
+
+    // Only erase calculators belonging to the chosen vault. Simulations, saved
+    // exercises, unrelated links and a pre-link device history have their own keys.
+    function clearCalculatorHistory(owner=scope()) {
+        const prefix=PREFIX+'v2/'+owner+'/';
+        const keys=new Set();
+        if (owner==='device') {
+            for (const key of legacy.values()) keys.add(PREFIX+key);
+            keys.add('bilingual_culture_history');
+            keys.add('safetyPlaybookProgress');
+        }
+        try {
+            for (let i=0;i<localStorage.length;i++) {
+                const key=localStorage.key(i);
+                if (key?.startsWith(prefix)) keys.add(key);
+            }
+        } catch { return false; }
+        let ok=true;
+        for (const key of keys) if (!safeStorage.remove(key)) ok=false;
+        return ok;
+    }
+
+    function refreshPanel(id, reset=false) {
+        const panel=panelFor(id);
+        if (!panel?._x_dataStack || !window.Alpine?.$data) return;
+        const model=window.Alpine.$data(panel);
+        if ('history' in model) {
+            const rows=loadToolHistory(id);
+            if (['fintechplan','unbundle','lineage','dumbpipecost'].includes(id))
+                model.history=rows.at(-1)?.data?.history || [];
+            else model.history=rows;
+            if (id==='culture') model.renderChart?.();
+        }
+        if (!reset) return;
+        window.RunReview?.reset?.(panel);
+        if (model.result && typeof model.result==='object') model.result=null;
+        if (model.showingResults) model.showingResults=false;
+        const notice=panel.querySelector('.report-origin');
+        if (notice) { notice.textContent=''; notice.hidden=true; }
+    }
+
+    function refreshAll() {
+        for (const id of legacy.keys()) refreshPanel(id,true);
+    }
+    window.addEventListener?.('storage', event=>{
+        if (event.key===null) return refreshAll();
+        if (!event.key?.startsWith(PREFIX) && event.key!=='bilingual_culture_history' && event.key!=='safetyPlaybookProgress') return;
+        for (const id of legacy.keys()) {
+            if (panelFor(id)?._x_dataStack && (event.key===localKey(id) ||
+                (id==='safetyplan' && event.key===progressKey()))) refreshPanel(id,event.newValue===null);
+        }
+    });
 
     // ─────────────────────────────────────────────────────────────
     // safeStorage — a localStorage wrapper that never throws.
@@ -33665,6 +33805,7 @@ TONE: Coaching, hard-truth, no spin. I want the unvarnished review Sarah would g
             return latest && latest.data != null ? latest.data : null;
         },
         getTrend: getTrend,
+        historyForPrompt, localKey, progressKey, taskFor, isCalculator:id=>legacy.has(id), clearCalculatorHistory, refreshPanel, refreshAll,
         trendArrow: trendArrow,
         trendColor: trendColor,
         clear: clearToolHistory,
@@ -35953,7 +36094,9 @@ document.addEventListener('alpine:init', () => {
     const calm = () => (window.AmrLife?.mode || window.safeStorage?.get('amr-style')) === 'quiet' ||
         window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const seasonal = () => window.safeStorage?.get('amr-seasonal') !== 'false';
-    const working = () => document.hidden || document.activeElement?.matches('input,textarea,select,[contenteditable=true],[role=slider]') ||
+    const working = () => document.hidden || !!document.getElementById('chapter-detail')?.getClientRects?.().length ||
+        document.querySelector?.('[aria-controls="app-options-panel"][aria-expanded="true"]') ||
+        document.activeElement?.matches('input,textarea,select,[contenteditable=true],[role=slider]') ||
         document.querySelector?.('dialog[open]') || window.AmrPose?.current?.pose?.startsWith('tool-') ||
         window.AmrLife?.cautious?.();
     window.AmrInterruptions = Object.freeze({

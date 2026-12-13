@@ -132,14 +132,14 @@ document.addEventListener('alpine:init', () => {
             const safetyScore = Math.max(0, 100 - selected.reduce((s, p) => s + (parseInt(p.impact) || 3) * 8, 0));
 
             // Progress tracking via localStorage
-            const progressKey = 'safetyPlaybookProgress';
+            const progressKey = window.StorageHelpers.progressKey?.() || 'safetyPlaybookProgress';
             let progress = {};
             try { progress = JSON.parse(localStorage.getItem(progressKey) || '{}'); } catch (e) { /* ignore */ }
 
             prioritized.forEach(p => {
                 if (!progress[p.id]) progress[p.id] = { started: false, phase1: false, phase2: false, phase3: false };
             });
-            localStorage.setItem(progressKey, JSON.stringify(progress));
+            if (!window.RunReview?.isPreview('safetyplan')) window.safeStorage?.setJSON(progressKey,progress);
 
             // Chart: priority bar
             this.$nextTick(() => {
@@ -171,7 +171,12 @@ document.addEventListener('alpine:init', () => {
         },
 
         toggleProgress(painId, phase) {
-            const progressKey = 'safetyPlaybookProgress';
+            if (window.RunReview?.isPreview('safetyplan')) {
+                const item = this.result?.progress?.[painId];
+                if (item) item[phase]=!item[phase];
+                return;
+            }
+            const progressKey = window.StorageHelpers.progressKey?.() || 'safetyPlaybookProgress';
             try {
                 const progress = JSON.parse(localStorage.getItem(progressKey) || '{}');
                 if (progress[painId]) {
@@ -193,7 +198,7 @@ document.addEventListener('alpine:init', () => {
                 `${p.label} [Priority ${p.priority}]:\n${p.phases.map(ph => `  Weeks ${ph.weeks}: ${ph.action} (${ph.owner})`).join('\n')}`
             ).join('\n\n');
 
-            const history = window.StorageHelpers ? window.StorageHelpers.load('safetyPlaybook') : [];
+            const history = window.StorageHelpers ? window.StorageHelpers.historyForPrompt('safetyPlaybook') : [];
             const trend = history.length > 1 ? `Previous safety: ${history[history.length - 2].safetyScore} -> Now: ${r.safetyScore}` : 'First assessment';
 
             return `You are a psychological safety expert. Generate a 90-day phased playbook.

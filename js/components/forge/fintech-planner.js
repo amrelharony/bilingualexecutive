@@ -15,8 +15,7 @@ document.addEventListener('alpine:init', () => {
         history: [],
 
         init() {
-            const saved = window.StorageHelpers.load('fintechplan');
-            if (saved) { this.history = saved.history || []; this.result = saved.result || null; }
+            this.history = window.StorageHelpers.load('fintechplan').at(-1)?.data?.history || [];
         },
 
         calculate() {
@@ -131,13 +130,15 @@ document.addEventListener('alpine:init', () => {
             });
 
             // --- STORAGE ---
+            if (window.RunReview?.isPreview('fintechplan')) return;
+            this.history = window.StorageHelpers.load('fintechplan').at(-1)?.data?.history || [];
             this.history.push({ date: new Date().toISOString(), recommendation, urgency: urgency_normalized.toFixed(1), competitor: this.result.competitorName });
             if (this.history.length > 20) this.history.shift();
             window.StorageHelpers.save('fintechplan', { result: this.result, history: this.history });
         },
 
         get urgencyTrend() {
-            return window.StorageHelpers.getTrend(this.history, 'urgency');
+            return window.StorageHelpers.getTrend(this.history, 'urgency', 'fintechplan');
         },
 
         formatCurrency(val) {

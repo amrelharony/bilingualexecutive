@@ -138,7 +138,7 @@ document.addEventListener('alpine:init', () => {
             if (!this.result) return '';
             const r = this.result;
             const metricsStr = r.metrics.filter(m => m.metric && m.target).map(m => `- ${m.metric}: ${m.target}`).join('\n');
-            const history = window.StorageHelpers ? window.StorageHelpers.load('charterBuilder') : [];
+            const history = window.StorageHelpers ? window.StorageHelpers.historyForPrompt('charterBuilder') : [];
             const trend = history.length > 1 ? `Previous readiness: ${history[history.length - 2].readinessScore}% -> Current: ${r.readinessScore}%` : 'First assessment';
 
             return `Lighthouse Pilot Charter - Executive Pitch Request:

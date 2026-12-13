@@ -17,8 +17,7 @@ document.addEventListener('alpine:init', () => {
         history: [],
 
         init() {
-            const saved = window.StorageHelpers.load('unbundle');
-            if (saved) { this.history = saved.history || []; this.result = saved.result || null; }
+            this.history = window.StorageHelpers.load('unbundle').at(-1)?.data?.history || [];
         },
 
         addProduct() {
@@ -152,6 +151,8 @@ document.addEventListener('alpine:init', () => {
             });
 
             // --- STORAGE ---
+            if (window.RunReview?.isPreview('unbundle')) return;
+            this.history = window.StorageHelpers.load('unbundle').at(-1)?.data?.history || [];
             this.history.push({
                 date: new Date().toISOString(),
                 totalErosionPct: this.result.totals.endErosionPct,
@@ -162,7 +163,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         get erosionTrend() {
-            return window.StorageHelpers.getTrend(this.history, 'totalErosionPct');
+            return window.StorageHelpers.getTrend(this.history, 'totalErosionPct', 'unbundle');
         },
 
         formatCurrency(value) {

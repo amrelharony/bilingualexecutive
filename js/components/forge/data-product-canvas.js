@@ -143,7 +143,7 @@ document.addEventListener('alpine:init', () => {
         generatePrompt() {
             if (!this.result) return '';
             const r = this.result;
-            const history = window.StorageHelpers ? window.StorageHelpers.load('dataProductCanvas') : [];
+            const history = window.StorageHelpers ? window.StorageHelpers.historyForPrompt('dataProductCanvas') : [];
             const trend = history.length > 1 ? `Previous readiness: ${history[history.length - 2].readiness}% -> Now: ${r.readiness}%` : 'First assessment';
 
             return `You are a data mesh and data product specialist. Generate a formal data product contract document.

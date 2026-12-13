@@ -7,46 +7,87 @@
 
     var PREFIX = 'bilingual_tool_';
 
-    /**
-     * Save a tool result to localStorage history.
-     * @param {string} toolId - Unique tool identifier
-     * @param {object} result - Result data to store
-     * @param {number} maxHistory - Max entries to keep (default 5)
-     */
-    function saveToolResult(toolId, result, maxHistory) {
-        if (window.RunReview?.isPreview(toolId)) return;
-        if (!maxHistory) maxHistory = 5;
-        try {
-            var key = PREFIX + toolId;
-            var history = loadToolHistory(toolId);
-            history.push({
-                timestamp: Date.now(),
-                date: new Date().toLocaleDateString(),
-                data: result,
-            });
-            if (history.length > maxHistory) history = history.slice(-maxHistory);
-            localStorage.setItem(key, JSON.stringify(history));
-        } catch (e) {
-            console.warn('[Storage] Save failed for ' + toolId, e);
-        }
+    // Historic component keys predate the tool registry. The canonical ID is
+    // also the one used for run review, private tasks and sync receipts.
+    const aliases = {
+        agileCompliance:'agilecompliance', 'ai-velocity':'aivelocity', bionic:'bioniceconomics',
+        charterBuilder:'charter', clayLayer:'claylayer', dataMeshBuilder:'datamesh',
+        dataProductCanvas:'dpcanvas','data-slo':'dataslo', excelFactoryCost:'excelfactory',
+        forge_flywheel:'flywheel', franchiseScaler:'franchise', forge_greenlight:'greenlight',
+        guardrailsBuilder:'guardrails', forge_ias38:'ias38', forge_jargon:'jargonbuilder',
+        'lighthouse-gate':'goldilocks', reverseMentor:'reversementor', roadmap12week:'roadmap12',
+        safetyPlaybook:'safetyplan', skillsMatrix:'skillmatrix', forge_turnaround:'turnaround',
+        forge_vsm:'vsm','velocity-value':'velvalue', forge_vendor:'vendorpyramid',
+        'blame-index':'blameidx','dod-audit':'dodaudit','gov-quadrant':'govquadrant',
+        'gov-velocity-gap':'govgap','psych-safety':'psysafety','shadow-risk-deep':'shadowrisk',
+        'silo-density':'silodensity','zombie-scrum':'zombiescrum'
+    };
+    const ids = ('adaptflywheel datacontract dumbpipecost fintechplan geology hiddenspread lineage onyx phygital '+
+        'threelevelai twoinbox unbundle agenticready readiness batchgauge boardroom compdef cultural-debt '+
+        'dataswamp embedthreat expgap factsaudit factspentest fintechimmune hippo invismap labaudit marginrisk '+
+        'maturity p2pready resisttype singleview stratcompass superapp tshape watermelonscan zombieproj culture').split(' ');
+    const legacy = new Map([...ids.map(id=>[id,id]),...Object.entries(aliases).map(([key,id])=>[id,key])]);
+    const canonical = name => Object.hasOwn(aliases,name) ? aliases[name] : name;
+    const panelFor = id => legacy.has(id) && window.document?.querySelector?.('[x-show="currentTab === \''+id+'\'"]');
+    const scope = () => window.AmrMemorySync?.historyScope?.() || 'device';
+    function taskFor(id) {
+        const api = window.AmrComparisons;
+        if (!api || !legacy.has(id)) return '';
+        if (api.supportsTasks(id)) return window.AmrTasks?.key(id) || api.defaultKey(id);
+        const panel = panelFor(id);
+        return panel?._x_dataStack ? api.taskKeyFor(id,panel) : '';
+    }
+    function localKey(name, task, owner=scope()) {
+        const id = canonical(name);
+        if (!legacy.has(id)) return PREFIX+name;
+        const key = task ?? taskFor(id);
+        const simple = !key || key === window.AmrComparisons?.defaultKey(id);
+        // Original unnamed history stays with the unlinked browser. It is never
+        // assigned retroactively to a named task or imported into a linked vault.
+        if (owner==='device' && simple) return id==='culture'?'bilingual_culture_history':PREFIX+legacy.get(id);
+        return PREFIX+'v2/'+owner+'/'+id+'/'+(simple?'default':key);
+    }
+    const progressKey = () => localKey('safetyplan')===PREFIX+'safetyPlaybook'
+        ? 'safetyPlaybookProgress' : localKey('safetyplan')+'/progress';
+    // Only these fields agree with the receipt's headline. Never fabricate a
+    // report, supporting values, or an input draft from a remote measurement.
+    const headline = {
+        dataswamp:'swampIndex', marginrisk:'projectedErosionRate', batchgauge:'readinessScore',
+        hippo:'hippoScore', watermelonscan:'honestyScore', boardroom:'consensusScore',
+        superapp:'displacementScore', hiddenspread:'totalAsymmetry', geology:'totalLatency',
+        fintechimmune:'immunityScore', psysafety:'composite', blameidx:'blameIndex',
+        dodaudit:'coverageScore', govgap:'gapScore', charter:'readinessScore',
+        safetyplan:'safetyScore', agilecompliance:'overallCoverage', claylayer:'resistanceScore',
+        dpcanvas:'readiness'
+    };
+    function priorMetric(id, task, history) {
+        const field = headline[id];
+        if (!field || !task) return;
+        const prior = window.AmrResultMemory?.get?.(id,task);
+        const value = prior?.snapshot.metric?.value;
+        if (!Number.isFinite(value) || !Number.isFinite(prior.savedAt)) return;
+        const last=history.at(-1);
+        if (last?.data?.[field] === value) return;
+        history.push({timestamp:prior.savedAt,date:new Date(prior.savedAt).toLocaleDateString(),
+            data:{[field]:value},measurementOnly:true});
+    }
+    function saveToolResult(name, result, maxHistory=5) {
+        const id=canonical(name);
+        if (window.RunReview?.isPreview(id)) return false;
+        const task=taskFor(id);
+        const history=loadToolHistory(name);
+        priorMetric(id,task,history);
+        history.push({timestamp:Date.now(),date:new Date().toLocaleDateString(),data:result});
+        return safeStorage.setJSON(localKey(name,task),history.slice(-maxHistory));
     }
 
-    /**
-     * Load tool result history from localStorage.
-     * @param {string} toolId
-     * @returns {Array} Array of {timestamp, date, data} entries
-     */
-    function loadToolHistory(toolId) {
-        try {
-            var key = PREFIX + toolId;
-            var raw = localStorage.getItem(key);
-            if (!raw) return [];
-            var parsed = JSON.parse(raw);
-            return Array.isArray(parsed) ? parsed : [];
-        } catch (e) {
-            console.warn('[Storage] Load failed for ' + toolId, e);
-            return [];
-        }
+    function loadToolHistory(name) {
+        const rows=safeStorage.getJSON(localKey(name),[]);
+        return Array.isArray(rows) ? rows : [];
+    }
+    function historyForPrompt(name) {
+        if (window.RunReview?.isPreview(canonical(name))) return [];
+        return loadToolHistory(name).map(row=>row.data).filter(Boolean);
     }
 
     /**
@@ -55,7 +96,8 @@
      * @param {string} key - Dot-notation path to the metric (e.g., 'score', 'metrics.trust')
      * @returns {'improving'|'worsening'|'stable'|'insufficient'}
      */
-    function getTrend(history, key) {
+    function getTrend(history, key, toolId) {
+        if (toolId && window.RunReview?.isPreview(toolId)) return 'insufficient';
         if (!history || history.length < 2) return 'insufficient';
 
         function getNestedValue(obj, path) {
@@ -69,19 +111,18 @@
         }
 
         var values = history.map(function (h) {
-            return getNestedValue(h.data, key);
-        }).filter(function (v) { return typeof v === 'number'; });
+            const value=getNestedValue(h.data ?? h, key);
+            return typeof value==='string' && value.trim() ? Number(value) : value;
+        }).filter(Number.isFinite);
 
         if (values.length < 2) return 'insufficient';
 
         var recent = values[values.length - 1];
         var previous = values[values.length - 2];
-        var diff = recent - previous;
-        var threshold = Math.abs(previous) * 0.05 || 1; // 5% change threshold
-
-        if (diff > threshold) return 'improving';
-        if (diff < -threshold) return 'worsening';
-        return 'stable';
+        if (recent === previous) return 'stable';
+        const lowerBetter = ['hippoScore','displacementScore','totalLatency','totalAsymmetry','cxDebt',
+            'projectedErosionRate','totalErosionPct','revenueLossPct'].includes(key);
+        return (recent < previous) === lowerBetter ? 'improving' : 'worsening';
     }
 
     /**
@@ -116,9 +157,65 @@
      * Clear all history for a tool.
      * @param {string} toolId
      */
-    function clearToolHistory(toolId) {
-        try { localStorage.removeItem(PREFIX + toolId); } catch (e) {}
+    function clearToolHistory(name,task) {
+        const id=canonical(name);
+        const key=localKey(name,task);
+        let ok=safeStorage.remove(key);
+        if (id==='safetyplan') ok=safeStorage.remove(key===PREFIX+'safetyPlaybook'?'safetyPlaybookProgress':key+'/progress') && ok;
+        return ok;
     }
+
+    // Only erase calculators belonging to the chosen vault. Simulations, saved
+    // exercises, unrelated links and a pre-link device history have their own keys.
+    function clearCalculatorHistory(owner=scope()) {
+        const prefix=PREFIX+'v2/'+owner+'/';
+        const keys=new Set();
+        if (owner==='device') {
+            for (const key of legacy.values()) keys.add(PREFIX+key);
+            keys.add('bilingual_culture_history');
+            keys.add('safetyPlaybookProgress');
+        }
+        try {
+            for (let i=0;i<localStorage.length;i++) {
+                const key=localStorage.key(i);
+                if (key?.startsWith(prefix)) keys.add(key);
+            }
+        } catch { return false; }
+        let ok=true;
+        for (const key of keys) if (!safeStorage.remove(key)) ok=false;
+        return ok;
+    }
+
+    function refreshPanel(id, reset=false) {
+        const panel=panelFor(id);
+        if (!panel?._x_dataStack || !window.Alpine?.$data) return;
+        const model=window.Alpine.$data(panel);
+        if ('history' in model) {
+            const rows=loadToolHistory(id);
+            if (['fintechplan','unbundle','lineage','dumbpipecost'].includes(id))
+                model.history=rows.at(-1)?.data?.history || [];
+            else model.history=rows;
+            if (id==='culture') model.renderChart?.();
+        }
+        if (!reset) return;
+        window.RunReview?.reset?.(panel);
+        if (model.result && typeof model.result==='object') model.result=null;
+        if (model.showingResults) model.showingResults=false;
+        const notice=panel.querySelector('.report-origin');
+        if (notice) { notice.textContent=''; notice.hidden=true; }
+    }
+
+    function refreshAll() {
+        for (const id of legacy.keys()) refreshPanel(id,true);
+    }
+    window.addEventListener?.('storage', event=>{
+        if (event.key===null) return refreshAll();
+        if (!event.key?.startsWith(PREFIX) && event.key!=='bilingual_culture_history' && event.key!=='safetyPlaybookProgress') return;
+        for (const id of legacy.keys()) {
+            if (panelFor(id)?._x_dataStack && (event.key===localKey(id) ||
+                (id==='safetyplan' && event.key===progressKey()))) refreshPanel(id,event.newValue===null);
+        }
+    });
 
     // ─────────────────────────────────────────────────────────────
     // safeStorage — a localStorage wrapper that never throws.
@@ -165,6 +262,7 @@
             return latest && latest.data != null ? latest.data : null;
         },
         getTrend: getTrend,
+        historyForPrompt, localKey, progressKey, taskFor, isCalculator:id=>legacy.has(id), clearCalculatorHistory, refreshPanel, refreshAll,
         trendArrow: trendArrow,
         trendColor: trendColor,
         clear: clearToolHistory,

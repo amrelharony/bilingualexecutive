@@ -28,7 +28,7 @@ document.addEventListener('alpine:init', () => {
         effect(() => read(next => {
             value = next;
             if (!requested || next === baseline || next == null || next === false || next === '') return;
-            if (panel.getClientRects().length) requested();
+            if (!window.RunReview?.discard?.(panel) && panel.getClientRects().length) requested();
             requested = false;
         }));
         cleanup(() => events.forEach(type => panel.removeEventListener(type, request, true)));

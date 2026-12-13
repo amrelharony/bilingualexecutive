@@ -26,7 +26,8 @@
         for (const {snapshot,savedAt,comparison,persisted} of runs) {
             const row = document.createElement('details');
             const label = document.createElement('summary');
-            label.textContent = tools.get(snapshot.tool);
+            const taskLabel = window.AmrTasks?.label(snapshot.tool,snapshot.taskKey);
+            label.textContent = tools.get(snapshot.tool) + (taskLabel ? ' · '+taskLabel : '');
             const time = document.createElement('time');
             time.dateTime = new Date(savedAt).toISOString();
             time.textContent = new Date(savedAt).toLocaleString(undefined,{dateStyle:'medium', timeStyle:'short'}) +
@@ -38,6 +39,10 @@
             open.type = 'button';
             open.textContent = 'Open tool';
             open.addEventListener('click', () => {
+                if (taskLabel && !window.AmrTasks.select(snapshot.tool,snapshot.taskKey)) {
+                    description.textContent='Let the current calculation finish and try again.';
+                    return;
+                }
                 document.querySelector('.app-options-toggle').click();
                 if (app.currentTab !== snapshot.tool) app.resumeById(snapshot.tool);
                 else document.getElementById('active-tool-name')?.focus();
@@ -67,14 +72,18 @@
         }
         if (control('status').textContent !== status) control('status').textContent = status;
         control('retry').hidden = !['pending','error'].includes(state.phase);
-        if (!linked) { reveal = false; confirmClear = false; }
+        if (!linked) reveal = false;
         sharing.hidden = !linked || !reveal;
         code.value = sharing.hidden ? '' : state.code;
         control('reveal').textContent = reveal ? 'Hide private code' : 'Show private code';
         control('reveal').setAttribute('aria-expanded', String(reveal));
         control('confirmation').hidden = !confirmClear;
         control('clear').hidden = confirmClear;
-        control('clear').textContent = linked ? 'Clear linked history…' : 'Clear saved results';
+        control('clear').textContent = linked ? 'Clear linked history…' : 'Clear saved results…';
+        control('confirm-message').textContent = linked ?
+            'Clear linked results and their calculator history across all paired devices when they sync? Unlinked histories stay intact.' :
+            'Clear Amr’s saved results and calculator histories on this browser, including earlier scores? Your journal and Academy progress stay intact.';
+        control('confirm-clear').textContent = linked ? 'Clear linked results' : 'Clear results';
         for (const button of panel.querySelectorAll('button')) button.disabled = busy;
         entry.disabled = busy;
         if (!sync) {
@@ -128,11 +137,9 @@
     }));
     control('clear').addEventListener('click', () => {
         feedback.textContent = '';
-        if (sync?.state().linked) {
-            confirmClear = true;
-            render();
-            control('cancel').focus();
-        } else feedback.textContent = window.AmrToolActivity?.clearSavedResults() ? 'Saved results cleared.' : 'This browser could not clear saved results.';
+        confirmClear = true;
+        render();
+        control('cancel').focus();
     });
     control('cancel').addEventListener('click', () => {
         confirmClear = false;
@@ -140,9 +147,16 @@
         control('clear').focus();
     });
     control('confirm-clear').addEventListener('click', () => act(async () => {
-        await sync.clear();
+        if (!confirmClear) return;
+        const linked=sync?.state().linked;
         confirmClear = false;
-        feedback.textContent = 'Linked results cleared.';
+        if (linked) {
+            await sync.clear();
+            feedback.textContent = 'Linked results and calculator history cleared.';
+        } else {
+            feedback.textContent = window.AmrToolActivity?.clearSavedResults() ?
+                'Saved results and calculator history cleared.' : 'Some results could not be cleared. Check this browser’s storage permissions.';
+        }
     }));
     panel.addEventListener('toggle', () => {
         if (!panel.open) {
@@ -150,6 +164,11 @@
             entry.value = '';
             feedback.textContent = '';
         }
+        render();
+    });
+    window.addEventListener('amr-sync-scope-change',()=>{
+        confirmClear=false;
+        reveal=false;
         render();
     });
     window.addEventListener('amr-sync-state', render);

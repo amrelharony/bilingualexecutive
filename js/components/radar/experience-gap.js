@@ -38,7 +38,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         get historyTrend() {
-            const trend = window.StorageHelpers.getTrend(this.history, 'cxDebt');
+            const trend = window.StorageHelpers.getTrend(this.history, 'cxDebt', 'expgap');
             return { arrow: window.StorageHelpers.trendArrow(trend), color: window.StorageHelpers.trendColor(trend), label: trend };
         },
 

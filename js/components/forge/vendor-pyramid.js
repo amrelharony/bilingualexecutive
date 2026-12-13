@@ -180,7 +180,7 @@ document.addEventListener('alpine:init', () => {
 
         loadState() {
             if (typeof window.StorageHelpers === 'undefined') return;
-            const saved = window.StorageHelpers.load('forge_vendor');
+            const saved = window.StorageHelpers.loadLatest('forge_vendor');
             if (saved && saved.vendors) {
                 this.vendors = saved.vendors;
                 this.result = saved.result;

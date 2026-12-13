@@ -18,9 +18,9 @@ function create(){
     fs.readFileSync(path.join(__dirname,'../js/mascot/'+name+'.js'),'utf8'),
     {window,Date:Clock,localStorage,fetch,setTimeout,clearTimeout,Event,performance,AbortController,TextDecoder});
   const chat=window._BookChat;
-  async function ask(q,signal){
+  async function ask(q,signal,localOnly=false){
     let output;
-    await chat.streamChat(q,null,(answer,_,meta)=>output=meta.source,err=>output=err.message,'',undefined,signal);
+    await chat.streamChat(q,null,(answer,_,meta)=>output=meta.source,err=>output=err.message,'',undefined,signal,localOnly);
     return output;
   }
   return {chat,d:window.AmrDialogue,storage,requests,ask,events,status:v=>status=v,advance:ms=>now+=ms};
@@ -62,6 +62,26 @@ test('temporary outage recovers on new question or reconnect, no automatic resen
   s.status(200);assert.equal(await s.ask('Question E'),'server');
   assert.deepEqual(s.requests.map(r=>r.message),['Question A','Question C','Question D','Question E']);
   s.status(429);assert.equal(await s.ask('Rate limited'),'rate_limited');
+});
+test('a draft that began in local fallback stays there after connectivity recovers',async()=>{
+  const s=create();s.status(503);
+  assert.equal(await s.ask('Before the outage'),'kb');
+  s.status(200);s.advance(9000);
+  assert.equal(s.chat.canTryOnline,true);
+  assert.equal(await s.ask('Private draft',undefined,true),'kb');
+  assert.equal(await s.ask('New question'),'server');
+  assert.deepEqual(s.requests.map(r=>r.message),['Before the outage','New question']);
+  assert.doesNotMatch(JSON.stringify(s.requests),/Private draft/);
+});
+test('paired dictated and written result requests have the same private route',()=>{
+  const {d}=create();
+  for(const [kind,items] of Object.entries({
+    change:['كيف تغيّرت نتيجتي؟','كيف تغيرت نتيجتي؟','اتغيرت نتيجتي ازاي؟','نتيجتي اتغيرت ازاي؟',
+      'ما الذي تغير في هذه المهمة؟','ممكن تقارن نتائجي؟','How did my result change?','What changed for my task?'],
+    recall:['ايه نتيجة آخر تجربة؟','ممكن توريني آخر نتيجة؟','Can you show me my last result?'],
+    explain:['اشرح نتيجتي من فضلك','ممكن توضحلي النتيجة؟','ممكن تشرح لي النتيجة؟','Could you please explain my result?']
+  })) for(const text of items)assert.equal(d.resultIntent(text),kind,text);
+  for(const q of ['Do not explain my result','لا تشرح لي النتيجة','How did my result change the market?']) assert.equal(d.resultIntent(q),'',q);
 });
 test('cancelled turns and cleared general conversation stay out of subsequent requests',async()=>{
   const s=create(),controller=new AbortController();

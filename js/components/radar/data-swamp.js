@@ -22,7 +22,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         get historyTrend() {
-            const trend = window.StorageHelpers.getTrend(this.history, 'swampIndex');
+            const trend = window.StorageHelpers.getTrend(this.history, 'swampIndex', 'dataswamp');
             return { arrow: window.StorageHelpers.trendArrow(trend), color: window.StorageHelpers.trendColor(trend), label: trend };
         },
 

@@ -312,11 +312,14 @@
         clearTimeout(fieldTimer);
         fieldTimer=setTimeout(()=>{
             if (!el.isConnected || !el.getClientRects().length || !allowed()) return;
-            if (event.type==='invalid') feel('encouraging',3);
+            if (event.type==='invalid') {
+                feel('encouraging',3);
+                // The form owns the correction. Leave the tool in his hands.
+                if (window.AmrPose?.current?.pose?.startsWith('tool-')) return;
+            }
             const pose=direction(el,lever);
             const cue=option && event.type!=='invalid'?selectionLook(popupDirection(el),event.type):pose;
-            stage.indicate(cue,lever?960:1450);
-            if (lever) window.AmrOffice?.discover('pull-lever');
+            if (stage.indicate(cue,lever?960:1450) && lever) window.AmrOffice?.discover('pull-lever');
         },lever?20:85);
     }
     for(const type of ['focusin','input','invalid','change','keydown','pointerdown']) document.addEventListener(type,field,true);

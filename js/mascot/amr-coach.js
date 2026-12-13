@@ -1126,8 +1126,8 @@
                 visit(s.tool);
             },'coach-main'));
             actions.append(confirmAction(linked?'Delete linked task…':'Delete task…',
-                linked?'Delete this task and its earlier readings on all linked devices? Other tasks and your journal stay intact.':
-                    'Delete this saved result and its earlier readings from Amr’s memory on this browser?',
+                linked?'Delete this result and its calculator history from paired devices when they sync? Other tasks and your journal stay intact.':
+                    'Delete this saved result and its earlier calculator readings on this browser?',
                 () => linked?sync.forget(r):window.AmrResultMemory.remove(s.tool,s.taskKey,r.savedAt)));
             item.append(actions);
             rows.append(item);
@@ -1151,8 +1151,8 @@
         }
         if (records.length || linked) body.append(rows,button('Export memory as JSON',exportData),
             confirmAction(linked ? 'Delete all linked results…' : 'Delete all local results…',
-                linked ? 'Delete every linked result for every paired device, including results not shown here? Separate browser histories stay intact.'
-                    : 'Delete all of Amr’s local results and readings? Your profile, tool drafts and Academy progress stay intact.',
+                linked ? 'Delete every linked result and its calculator history from paired devices when they sync? Separate unlinked histories stay intact.'
+                    : 'Delete Amr’s results and calculator history on this browser, including readings stored by the tools? Your profile and Academy progress stay intact.',
                 () => {
                     if (Boolean(sync?.state().linked) !== Boolean(linked)) return false;
                     return linked ? sync.clear() : window.AmrToolActivity?.clearSavedResults();

@@ -32,7 +32,7 @@
 
         get historyTrend() {
             if (!window.StorageHelpers || !this.history || this.history.length < 2) return { arrow: '', color: '', label: 'insufficient' };
-            const trend = window.StorageHelpers.getTrend(this.history, 'totalAsymmetry');
+            const trend = window.StorageHelpers.getTrend(this.history, 'totalAsymmetry', 'hiddenspread');
             return { arrow: window.StorageHelpers.trendArrow(trend), color: window.StorageHelpers.trendColor(trend), label: trend };
         },
 

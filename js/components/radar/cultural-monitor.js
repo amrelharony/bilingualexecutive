@@ -6,10 +6,7 @@ document.addEventListener('alpine:init', () => {
         chartInstance: null,
 
         init() {
-            try {
-                const saved = localStorage.getItem('bilingual_culture_history');
-                if (saved) this.history = JSON.parse(saved);
-            } catch (e) { console.error("Load Error", e); }
+            this.history = window.StorageHelpers.load('culture');
         },
 
         submitCheckin() {
@@ -32,7 +29,7 @@ document.addEventListener('alpine:init', () => {
             this.history.push(entry);
             if (this.history.length > 10) this.history.shift();
             
-            localStorage.setItem('bilingual_culture_history', JSON.stringify(this.history));
+            window.safeStorage.setJSON(window.StorageHelpers.localKey('culture'),this.history);
             
             this.isCheckinOpen = false;
             this.answers = { q1: null, q2: null, q3: null };
@@ -99,7 +96,7 @@ TONE: Empathetic, scientifically grounded, but actionable.`;
         reset() {
             if(confirm("Clear all history?")) {
                 this.history = [];
-                localStorage.removeItem('bilingual_culture_history');
+                window.StorageHelpers.clear('culture');
                 if(this.chartInstance) this.chartInstance.destroy();
             }
         },

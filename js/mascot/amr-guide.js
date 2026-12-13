@@ -20,6 +20,8 @@
     };
     function intent(text) {
         const q=tidy(text,500).toLowerCase();
+        // A mentioned or declined command is not permission to open a panel.
+        if (/\b(?:refus\w*|declin\w*|reject\w*|never|not|without|avoid|stop|cancel|instead of|rather than|what if|what happens|what would happen|suppose|imagine|if i|if you|when i say)\b|n['’]t\b|["“”«»]|(?:^|\s)['‘][^'’]+['’]/.test(q)) return null;
         if (/\b(teach (amr|you)|teach[- ]?back|test my (understanding|knowledge)|challenge me|quiz me|let me explain)\b/.test(q)) return 'teach';
         if (/\b(decision (log|journal|memory|notes?)|review my decisions?|why did (i|we) (choose|decide)|remember (this|my|our) decision|log (a|my|this) decision|follow up on)\b/.test(q)) return 'decisions';
         if (/\b(skill(s)? (profile|map)|my (strengths|weaknesses|patterns|leadership style)|practice profile|how do i lead)\b/.test(q)) return 'profile';
@@ -94,7 +96,28 @@
             .replace(/\brather\b([^.,;?!\n]+?)\bthan\b[^.,;?!\n]*/g,'$1')
             .split(/[!?;\n]|\.(?!\d)|\b(?:but|instead|because|so that|when|if|unless|otherwise|and then)\b/);
     }
-    const declined=prefix=>/\b(?:not|never|avoid|prevent|stop|without|against|reject|won['’]t|don['’]t|wouldn['’]t|shouldn['’]t)\b[^,]{0,32}$/.test(prefix);
+    const refusal=/\b(?:no|not|never|without|against|avoid\w*|reject\w*|refus\w*|declin\w*|oppose\w*|unwilling|unable|cannot|won['’]?t|can['’]?t|\w+n['’]t|might|may|maybe|perhaps)\b/;
+    const declined=prefix=>refusal.test(prefix) || /\b(?:prevent|stop)\b[^,]{0,32}$/.test(prefix);
+    function choosesAction(clause) {
+        const index=clause.search(criteria[2][2]);
+        if (index<0 || declined(clause.slice(0,index))) return false;
+        const prefix=clause.slice(0,index).trim();
+        // Exclude nouns in descriptions such as "the review" or "a pilot".
+        return (!prefix || /\b(?:i|we|will|should|would|must|to|can|plan|recommend|propose|then|please|first|and|let['’]s|i['’]ll|we['’]ll)\b/.test(prefix)) &&
+            /\s+[\p{L}\d$£€]/u.test(clause.slice(index));
+    }
+    function safeguard(text) {
+        // A downside needs an affirmative response or a concrete boundary.
+        // Ignore the whole refusal including any conditional clause after it.
+        const response=/\b(?:stop|pause|revert|reverse|roll ?back|halt|escalate|restore|suspend|adjust|reconsider|undo|retain|protect|preserve|abort|return|monitor|reassess|withdraw|fallback)\b/;
+        return text.split(/[;!?\n]|\.(?!\d)/).some(line=>{
+            if (refusal.test(line.replace(/\b(?:no more than|not more than|not less than)\b/g,''))) return false;
+            const trigger=/\b(?:if|unless|when|until|otherwise|except|whenever|once|in case|above|below|beyond|exceeds?|rises?|falls?)\s+\S+/.test(line);
+            const limit=/\b(?:limit|cap|maximum|guardrail|threshold|no more than)\b.{0,30}\d/.test(line);
+            return limit || (trigger && (response.test(line) || choosesAction(line))) ||
+                (response.test(line) && /\bat\s+\d+(?:\.\d+)?\s*(?:%|(?:errors?|complaints?|incidents?|failures?|losses?)\b)/.test(line));
+        });
+    }
     function evidenceFor(chapter,text) {
         const issue=lessons[chapter-1][3];
         const units=/(?:\d+(?:[.,]\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)\s*(?:%|×|\/\d+|(?:\w+ ){0,2}(?:percent|percentage points?|clicks?|taps?|screens?|fields?|steps?|hours?|minutes?|seconds?|days?|tickets?|customers?|users?|sessions?|accounts?|records?|reports?|reviews?|defects?|errors?|releases?|delays?|loans?|approvals?|transactions?|cases?|requests?|applications?|attempts?|answers?|responses?|tests?|teams?|incidents?|handoffs?|checks?|dollars?|pounds?|points?|people|borrowers?|applicants?)\b)|[$£€]\s*\d+|\bfrom \d+(?:\.\d+)? to \d+/;
@@ -174,16 +197,30 @@
         return tidy(text,800).normalize('NFKC').toLowerCase()
             .replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/٫/g,'.').replace(/٪/g,'%')
             .replace(/[\u064b-\u065f\u0670ـ]/g,'').replace(/[إأآٱ]/g,'ا').replace(/ة/g,'ه')
-            .replace(/\s*([.,!؟?،؛;:%])\s*/g,'$1 ').replace(/[.!؟?،؛;,\s]+$/g,'');
+            .replace(/[’‘]/g,"'").replace(/\s*%/g,'%');
+    }
+    function answerKey(text) {
+        // Separate punctuation from words without erasing decimal separators,
+        // negative signs or percentage units. The key lives only in the dialog.
+        return normalizedAnswer(text).replace(/−/g,'-')
+            .replace(/(\d)[,٬](?=\d{3}\b)/g,'$1')
+            .replace(/(\d)[.,](?=\d)/g,'$1·')
+            .replace(/[.,؛;،!؟?:…"'“”«»()[\]{}]+/g,' ')
+            .replace(/\s+/g,' ').trim();
     }
     function markArabic(chapter,answer,level) {
-        const text=normalizedAnswer(answer).replace(/(\d\.) (\d)/g,'$1$2');
+        const text=normalizedAnswer(answer).replace(/([،,:])(?=\S)/g,'$1 ');
         const issue=arIssues[chapter-1];
         const units=/(?:\d+(?:\.\d+)?|واحد|اثنين|ثلاث|اربع|خمس|عشر|عشرين)\s*(?:%|بالمئه|في المئه|خطو|نقر|ثان|دقيق|دقائق|ساع|ايام|يوم|عملاء|عميل|طلب|سجل|حساب|تذكر|تذاكر|مراجعات|اخطاء|خطا|حالات|حاله|فريق|تقرير|تقارير|مشاكل|حادث|موافق|قروض|قرض|جنيه|دولار|اجاب|ردود|مستخدم|صفق|تجارب|محاول|معامل|حقل|حقول|اصدار|شخص|اشخاص)|من \d+ ال[ىي] \d+/;
         const observation=/(?:اقيس|نقيس|اقارن|نقارن|اراقب|نراقب|اتتبع|نتتبع|افحص|نفحص|احصي|نحصي|السجلات|العينه|عينة|الاستبيان)\s*\S+/;
-        const clauses=text.split(/[.!؟?؛;]|\s+(?:لكن|بل|بدلا من|لان|اذا|حتي)\s+/);
-        const negated=/(?:^|\s)(?:و|ف)?(?:لا|لن|لم|مش|ما راح|تجنب|اتجنب|نتجنب|ارفض|نرفض|بدون|دون)(?:\s|$)/;
+        const sentences=text.split(/[!؟?؛;]|\.(?!\d)/);
+        const clauses=sentences.flatMap(s=>s.split(/\s+(?:لكن|بل|بدلا من|لان|اذا|حتي)\s+/));
+        const negated=/(?:^|[\s،,.:؛;])(?:و|ف)?(?:لا|لن|لم|مش|ما راح|ما رح|تجنب|اتجنب|نتجنب|(?:س|ه)?(?:ارفض|نرفض|يرفض|ترفض|رفض|رفضت|رفضنا|يمتنع|امتنع)|بدون|دون|ربما|قد)(?:\s|$)/;
         const positive=clauses.filter(part=>!negated.test(part));
+        const safeguard=sentences.some(s=>!negated.test(s) &&
+            (/(?:^|\s)(?:و|ف)?(?:اذا|لو|لكن|الا اذا|بشرط|عند|حال|حتي|ما لم|عندما|تجاوز|زادت|ارتفع|انخفض)\s/.test(s) &&
+                /(?:^|\s|،)(?:و|ف)?(?:سوف |س|ه|ب)?[انيت](?:توقف|وقف|علق|راجع|عدل|ستعيد|غير|لغي|تراجع|سترجع|صعد|راقب|حد|قلص|خفض|تدخل|ستبدل|عيد)(?:\s|$|[،,])/.test(s) ||
+                /(?:حد اقصي|سقف|بحدود).{0,30}\d/.test(s)));
         const action=/(?:^|\s)(?:و|ف)?(?:سوف |س|ه|ب)?(?:[ان](?:ختبر|جرب|قلل|خفض|حذف|زيل|ضيف|حدد|قارن|تتبع|وقف|بدا|راجع|قيس|فحص|ختار|بقي|حتفظ|طلب|قترح|بسط|غير|كلف|خصص|عدل|تحقق|صعد|عين|ستبدل|درب|طبق|حسن|لغي|فصل|ربط|راقب|قسم|قيد|بني|عرض|وضح|شرح|بلغ|حلل|ختصر|جعل|عتمد)|اختبار|تقليل|خفض|حذف|ازاله|اضافه|مراجعه|تحديد|تكليف|تغيير|مقارنه|تبسيط|تجربه|تتبع)\s+\S+/;
         const concern=positive.some(part=>arPitfalls[chapter-1].test(part))?
             'قد يزيد هذا القرار المشكلة. ما الضمان الذي سيحمي من أثره؟':'';
@@ -191,11 +228,12 @@
             issue.test(text),
             text.split(/[!?؟؛;]|\.(?!\d)/).some(s=>issue.test(s)&&(units.test(s)||observation.test(s))),
             !concern && positive.some(s=>action.test(s)),
-            /(?:^|\s)(?:و|ف)?(?:اذا|لو|لكن|الا اذا|بشرط|عند|حال|حتي|ما لم|عندما)\s|خطر|مخاطر|ضرر|حد اقصي/.test(text),
+            safeguard,
             positive.some(s=>/(?:فريق|مدير|قائد|مسؤول|لجنه|موظف|محلل|مهندس|انا|نحن|ساراجع|سنراجع)/.test(s)&&
                 /غدا|غدًا|بكره|اسبوع|يوم|شهر|ساعه|اليوم|الاثنين|الاحد|الثلاثاء|الاربعاء|الخميس|السبت|الجمعه|بعد \d/.test(s))
         ];
         return {matches,missing:matches.slice(0,level+3).findIndex(ok=>!ok),concern,arabic:true,
+            unscored:!!concern || (negated.test(text) && (!matches[2] || (level>0 && !matches[3]))),
             unsupported:!matches[0] || (!matches[2]&&!concern&&!negated.test(text))};
     }
     function mark(chapter,answer,level,metric) {
@@ -203,14 +241,14 @@
         const text=tidy(answer,800).toLowerCase();
         const matches=criteria.map(([, ,re])=>(re || lessons[chapter-1][3]).test(text));
         matches[1]=evidenceFor(chapter,text);
-        matches[2]=proposals(text).some(clause=>{
-            const index=clause.search(criteria[2][2]);
-            return index>=0 && !declined(clause.slice(0,index)) && /\s+\S+/.test(clause.slice(index));
-        });
+        matches[2]=proposals(text).some(choosesAction);
+        matches[3]=safeguard(text);
+        matches[4]=text.split(/[;!?\n]|\.(?!\d)/).some(line=>!refusal.test(line) && criteria[4][2].test(line));
         const concern=reasoning(chapter,text,metric);
         if (concern) matches[2]=false;
         const missing=matches.slice(0,level+3).findIndex(ok=>!ok);
-        return {matches,missing,concern};
+        const unscored=!!concern || (missing!==-1 && (refusal.test(text) || (missing===1 && /\d/.test(text))));
+        return {matches,missing,concern,unscored};
     }
     function progression(prior,matched) {
         const attempts=(prior?.attempts || 0)+1;
@@ -223,12 +261,18 @@
     }
     // Track attempts only within a single exercise. We never persist the
     // answer or use it as a cross-device identifier.
-    function practiceTrial(attempts,prior,answer,grade,tool) {
-        const normalized=normalizedAnswer(answer);
-        if(grade.unsupported)return {reviewed:false,updated:prior};
-        if(attempts.has(normalized))return {reviewed:true,updated:prior||attempts.get(normalized)};
+    function practiceTrial(attempts,prior,answer,grade,tool,round) {
+        const key=answerKey(answer);
+        if (grade.unsupported) return {reviewed:false,updated:prior};
+        if (attempts.has(key)) return {reviewed:true,updated:prior||attempts.get(key)};
+        // Grade only the checklist the learner saw. Changing the displayed
+        // level requires Next round, including when another tab has advanced it.
+        if (round && (round.finished || (prior?.level || 0)!==round.level))
+            return {reviewed:false,updated:prior,frozen:true};
+        if (grade.unscored) return {reviewed:false,updated:prior,skipped:true};
         const updated={...progression(prior,grade.matches),tool};
-        attempts.set(normalized,updated);
+        if (round && (grade.missing===-1 || updated.level!==round.level)) round.finished=true;
+        attempts.set(key,updated);
         return {reviewed:false,updated};
     }
     function development(row) {
@@ -1114,12 +1158,13 @@
     }
 
     function teach(content,info,render,state) {
-        const {chapter,level,track}=info;
+        const {chapter,track}=info;
         const [topic,prompt,challenge]=lessons[chapter-1];
         const scope=record=>JSON.stringify([info.id,chapter,record?.snapshot.taskKey||info.result?.taskKey||
             (window.AmrComparisons?.supportsTasks?.(info.id)&&window.AmrTasks?.key(info.id))||'',prompt]);
         let key=scope(info.record);
-        const lesson=state.lessons.get(key)||{draft:'',attempts:new Map()};
+        const lesson=state.lessons.get(key)||{draft:'',attempts:new Map(),round:{level:info.level,finished:false}};
+        const {level}=lesson.round;
         state.lessons.set(key,lesson);
         const heading=wrap('ag-lead',sprite('listen-close'),wrap('ag-stack',eyebrow(levels[level]+' · '+track.name),h('Teach Amr about '+topic),p(prompt)));
         const answer=el('textarea');
@@ -1191,8 +1236,9 @@
                 return;
             }
             const history=practices();
-            const {reviewed,updated}=practiceTrial(lesson.attempts,history[chapter],answer.value,grade,info.id);
-            if(!reviewed) save(practiceKey,{...history,[chapter]:updated});
+            const {reviewed,updated,frozen,skipped}=practiceTrial(lesson.attempts,history[chapter],answer.value,grade,info.id,lesson.round);
+            if (!reviewed && !frozen && !skipped) save(practiceKey,{...history,[chapter]:updated});
+            const nextLevel=updated?.level || 0;
             const arCriteria=['اربط إجابتك بالمشكلة','أضف دليلًا أو رقمًا بوحدته','اقترح إجراءً واضحًا','حدد متى ستتوقف أو تغير القرار','حدد المسؤول وموعد المراجعة'];
             const response=concern || (arabic ? (missing===-1?'غطيت كل عناصر التمرين.':arCriteria[missing]):
                 missing===-1 ? 'You covered the checklist.' : criteria[missing][1]);
@@ -1200,7 +1246,13 @@
             heading.firstChild.replaceWith(sprite(missing===-1?'agree':'listen-close'));
             feedback.replaceChildren(h(response));
             const localized=(en,ar)=>arabic?ar:en;
-            if(reviewed)feedback.append(note(localized('Already checked. Your progress is unchanged.','راجعت هذه الإجابة من قبل. لم يتغير تقدمك.')));
+            if (frozen) feedback.append(note(localized(
+                'Feedback only. Your progress is unchanged. Choose Next round for the current checklist.',
+                'ملاحظات فقط. لم يتغير تقدمك. اختر الجولة التالية لعرض قائمة التحقق الحالية.')));
+            else if (skipped) feedback.append(note(localized(
+                'Your progress is unchanged. Make the proposed action, evidence and any stop condition explicit.',
+                'لم يتغير تقدمك. وضّح الإجراء المقترح والدليل ومتى ستتوقف.')));
+            else if(reviewed)feedback.append(note(localized('Already checked. Your progress is unchanged.','راجعت هذه الإجابة من قبل. لم يتغير تقدمك.')));
             if (!matches[1]&&!arabic) feedback.append(p(evidenceQuestions[chapter-1]));
             matches.slice(0,level+3).forEach((ok,i)=>feedback.append(note(localized((ok?'Found · ':'Check · ')+criteria[i][0],
                 (ok?'تم · ':'راجع · ')+arCriteria[i]))));
@@ -1208,8 +1260,8 @@
             if (!arabic&&change?.gains) feedback.append(p(change.gains));
             if(!arabic) feedback.append(p(concern?'Revise the action or explain the trade-off, then check again.':
                 missing===-1 ? (level===2?'Could a colleague reproduce your evidence?':challenge) : track.together),
-                note('Next practice · '+levels[updated.level]));
-            else feedback.append(note('التمرين التالي · '+['المحاولة الأولى','الموازنة بين الخيارات','مراجعة القيادة'][updated.level]));
+                note('Next practice · '+levels[nextLevel]));
+            else feedback.append(note('التمرين التالي · '+['المحاولة الأولى','الموازنة بين الخيارات','مراجعة القيادة'][nextLevel]));
             feedback.append(row(button(localized('Next round','الجولة التالية'),()=>{
                 state.lessons.delete(key);render('teach');
             }),button(localized('View skills','عرض المهارات'),()=>render('profile'))));

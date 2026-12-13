@@ -118,7 +118,7 @@ document.addEventListener('alpine:init', () => {
                 `${i + 1}. ${b.name}: ${b.waitDays} days (${Math.round((b.waitDays / r.totalApprovalWait) * 100)}% of total wait)`
             ).join('\n');
 
-            const hist = window.StorageHelpers ? window.StorageHelpers.load('gov-velocity-gap') : null;
+            const hist = window.StorageHelpers ? window.StorageHelpers.historyForPrompt('gov-velocity-gap') : null;
             const trend = hist && hist.length > 1 ? `Trend: ${hist.map(h => h.gapScore).join(' -> ')}` : 'No prior data.';
 
             return `ACT AS: DevOps and Governance Transformation Consultant for regulated industries.

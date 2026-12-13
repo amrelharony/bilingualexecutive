@@ -72,7 +72,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         get historyTrend() {
-            const trend = window.StorageHelpers.getTrend(this.history, 'hippoScore');
+            const trend = window.StorageHelpers.getTrend(this.history, 'hippoScore', 'hippo');
             return { arrow: window.StorageHelpers.trendArrow(trend), color: window.StorageHelpers.trendColor(trend), label: trend };
         },
 

@@ -158,6 +158,9 @@
   const status = privacy.querySelector('.amr-privacy-status');
   const eraseChat = privacy.querySelector('.amr-delete-chat');
   let activeRequest, retryTimer, temporaryHistory=[], askDraft='';
+  // Recovery changes availability, never the privacy route of a draft
+  // started while offline. Only Reconnect or a new draft releases it.
+  let offlineDraft = false;
   function updatePrivacy() {
     const data = dialogue.preview(context.outcome);
     privacy.querySelector('.amr-data-result').hidden = mode!=='ask'||!data.length;
@@ -232,6 +235,7 @@
   attach.onchange=updateSend;
   reconnect.onclick=()=>{
     chat.reconnect();
+    offlineDraft=false;
     voiceStatus.textContent='Your next question can go online. No message was resent.';
     updateSend();
   };
@@ -251,11 +255,16 @@
     initialPrompts();
   }
   function routeHint(draft) {
+    if (mode==='ask') {
+      if (!draft) offlineDraft=false;
+      else if (!chat.canTryOnline || navigator.onLine===false) offlineDraft=true;
+    }
     const local=mode!=='ask'||resultIntent(draft)||(draft!==askDraft && dialogue.guideCommand(draft))||dialogue.arabicHelp(draft)||draft.toLowerCase()==='dance';
     const ar=dialogue.arabic(draft);
     const attached=attach.checked && dialogue.preview(context.outcome).length;
     const history=!context.tool && remember.checked;
-    const route=local||!chat.canTryOnline ? (ar?'على هذا الجهاز':'On this device') :
+    const offline=offlineDraft||!chat.canTryOnline||navigator.onLine===false;
+    const route=local||offline ? (ar?'على هذا الجهاز':'On this device') :
       attached ? (ar?'متصل · مع النتيجة':'Online · Result included') :
       history ? 'Online · Saved history on' :
       context.tool ? (ar?'متصل · دون النتيجة':context.outcome?'Online · Result excluded':'Online · Chat privacy') :
@@ -263,7 +272,9 @@
     const label=routeLabel.querySelector('span');
     if (label.textContent!==route) label.textContent=route;
     routeLabel.setAttribute('aria-label','Chat privacy · '+route);
-    reconnect.hidden=mode!=='ask'||chat.canTryOnline||streaming;
+    reconnect.hidden=mode!=='ask'||!offline||streaming;
+    reconnect.disabled=navigator.onLine===false;
+    reconnect.textContent=ar?'إعادة الاتصال':'Reconnect';
     stopReply.hidden=!streaming;
   }
   const portrait = panel.querySelector('.amr-chat-avatar');
@@ -334,6 +345,7 @@
     panel.style.setProperty('--amr-viewport-height', viewport.height + 'px');
     panel.style.setProperty('--amr-viewport-bottom', Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) + 'px');
     panel.classList.toggle('amr-compact', viewport.height < 410);
+    panel.classList.toggle('amr-low-height', viewport.height < 290);
   }
 
   function updateShortcuts() {
@@ -1088,6 +1100,7 @@
     const answer = mode === 'ask' && (resultAnswer(question) || dialogue.arabicHelp(question));
     if (mode === 'ask' && !answer && (streaming || Date.now() - lastSubmit < 1500)) return;
     const submittedContext = context.key;
+    const localOnly=offlineDraft || !chat.canTryOnline || navigator.onLine===false;
     askDraft='';
     beginConversation();
     showPrompts([]);
@@ -1156,7 +1169,7 @@
     const facts = [readingContext, perspective.value === 'both'
       ? 'When useful, explain both the business impact and the technical implementation.'
       : 'Explain for a ' + perspective.value + ' audience. Use plain language and give one practical next step.'];
-    const included=attach.checked ? dialogue.preview(outcome) : [];
+    const included=!localOnly && attach.checked ? dialogue.preview(outcome) : [];
     attach.checked=false;
     facts.push(...included);
     // Attached questions and replies never enter subsequent general or unshared turns.
@@ -1206,9 +1219,11 @@
       });
       finish();
       if (mode === 'ask') updateScroll(follow);
-    }, facts.filter(Boolean).join('\n'), turns,controller.signal);
+    }, facts.filter(Boolean).join('\n'), turns,controller.signal,localOnly);
   }
 
+  window.addEventListener('offline', updateSend);
+  window.addEventListener('online', updateSend);
   input.addEventListener('input', () => {
     if(askDraft && input.value.trim()!==askDraft) askDraft='';
     if (recognition || narration) stopVoice(true);
@@ -1568,6 +1583,10 @@
     return false;
   }
   window.addEventListener('amr-mode-change',pauseNotices);
+  const chapterView=document.getElementById('chapter-detail');
+  if (settings) new MutationObserver(pauseNotices).observe(settings,{attributes:true,attributeFilter:['aria-expanded']});
+  if (chapterView) new MutationObserver(pauseNotices).observe(chapterView,
+    {attributes:true, attributeFilter:['style','hidden','class','x-cloak']});
   window.addEventListener('amr-pose-change',pauseNotices);
   document.addEventListener('focusin',pauseNotices);
   document.addEventListener('visibilitychange',pauseNotices);

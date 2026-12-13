@@ -23,7 +23,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         get historyTrend() {
-            const trend = window.StorageHelpers.getTrend(this.history, 'readinessScore');
+            const trend = window.StorageHelpers.getTrend(this.history, 'readinessScore', 'batchgauge');
             return { arrow: window.StorageHelpers.trendArrow(trend), color: window.StorageHelpers.trendColor(trend), label: trend };
         },
 

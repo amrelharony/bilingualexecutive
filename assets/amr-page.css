@@ -35,6 +35,8 @@ body.zen-mode #amr-page-companion { display: none !important; }
 }
 .amr-page-sprite[data-frame] + .amr-page-fallback { display: none; }
 #amr-page-companion[data-dragging] .amr-page-figure { cursor: grabbing; }
+#amr-page-companion[data-compact="pinned"]:not([hidden]) { width:44px;height:44px; }
+#amr-page-companion[data-compact="pinned"] .amr-page-sprite { inset:0 5.5px; }
 #amr-page-companion :focus-visible { outline: 2px solid var(--shell-accent); outline-offset: 2px; }
 .amr-page-note {
     position: absolute; bottom: 4px; right: calc(100% + 3px);
@@ -74,6 +76,27 @@ body.zen-mode #amr-page-companion { display: none !important; }
 }
 .amr-inline-status {padding:3px max(8px,env(safe-area-inset-left));justify-content:center}
 .amr-inline-status[hidden] {display:none!important}
+/* Tool workspaces and chapters have their own fixed scrolling layers.
+   Keep recovery actions in reach without shifting a dragged figure. */
+.app-shell[data-tool-open="true"] .amr-inline-status,
+.amr-inline-status[data-chapter] {
+    position:fixed;z-index:102;inset-inline:0;
+    top:var(--amr-status-top,var(--tool-header-height));
+    padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right));
+    box-shadow:0 3px 9px #17291c14;
+}
+.amr-inline-status > span {min-width:0}
+.app-shell[data-tool-open="true"] .amr-inline-status[data-notice="pin"][data-lower] {
+    top:auto;bottom:0;padding-bottom:max(3px,env(safe-area-inset-bottom));
+}
+.amr-inline-status button:focus-visible {outline:2px solid var(--shell-accent);outline-offset:1px}
+.app-shell[data-tool-open="true"][data-amr-retry] :is(.tool-flow-frame,.tool-overlay) {
+    top:calc(var(--tool-header-height) + var(--amr-status-height,52px));
+}
+.app-shell[data-amr-retry] .chapter-page { margin-top:var(--amr-status-height,52px); }
+.app-shell[data-amr-retry] .chapter-detail {
+    scroll-padding-top:calc(64px + env(safe-area-inset-top) + var(--amr-status-height,52px));
+}
 .amr-field-advice {margin:3px 0;border-radius:.65rem;padding:4px 6px 4px 11px;grid-column:1/-1}
 .amr-field-advice span {flex:1}
 .app-shell :is(.amr-field-advice,.amr-inline-status) button {

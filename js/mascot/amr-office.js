@@ -144,8 +144,17 @@
         b.addEventListener('click',()=>handler(b));
         return b;
     }
+    function updateBreakControl(b) {
+        const quiet=fasting();
+        const label=quiet?'Quiet break':'Coffee';
+        const text=b.querySelector('span');
+        if(text.textContent!==label) text.textContent=label;
+        b.title=label;
+        b.querySelector('i').className='fa-solid fa-'+(quiet?'clock':'mug-hot');
+    }
     function update() {
         const date=new Date(),t=clock.format(date),[h,m]=t.split(':').map(Number);
+        for (const control of dialog.querySelectorAll('[data-place="cup"],[data-office-break]')) updateBreakControl(control);
         stamp.textContent='Cairo · '+t;
         room.style.setProperty('--office-hour',(h%12*30+m/2)+'deg');
         room.style.setProperty('--office-minute',m*6+'deg');
@@ -347,7 +356,13 @@
         if (!id) {
             note('Tap Amr to chat, or explore the objects in his study.');
             const g=group();
-            for (const [name,label,ic] of places) button(g,label,()=>pick(name,true),'office-action',ic);
+            for (const [name,label,ic] of places) {
+                const control=button(g,label,()=>pick(name,true),'office-action',ic);
+                if(name==='cup') {
+                    control.dataset.officeBreak='';
+                    updateBreakControl(control);
+                }
+            }
             button(g,'Ask Amr',()=>talk(),'office-action office-ask','comments');
             act('welcome-in','Welcome to my study.',2300);
         } else if (id==='lab') {
@@ -690,7 +705,7 @@
         window.addEventListener('amr-scenes-change',()=>{
             if(!dialog.open) return;
             update();
-            if(current==='sky'||current==='clock') pick(current);
+            if(current==='sky'||current==='clock'||current==='cup') pick(current);
         });
     }
     function clearPrivate(){

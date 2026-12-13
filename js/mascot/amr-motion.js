@@ -35,15 +35,15 @@
     const physics = (pose,force) => window.AmrCharacter?.motion(pose,force) || pose;
     const cooldown = duration => mode() === 'playful' ? duration * .53 : duration;
     let hoverTarget, hoverId = '', hoverTimer;
-    let swiping, lastSwipe = -6000, lastStartle = -16000, returnTimer;
+    let swiping, lastSwipe = -6000, lastStartle = -16000;
     let braced = false, lastBrace = -9000, lastScroll;
     let lastRotate = -4000, shakeStep, lastShake = -12000, sensorLockedUntil = 0;
     let physicalPose = '', inverted=false;
 
-    function cue(actor, pose, duration, source = 'attention', caption = '') {
+    function cue(actor, pose, duration, source = 'attention', caption = '', after) {
         if (!following || mode() === 'quiet' || reduced.matches) return false;
         if (source !== 'gaze' && document.activeElement?.matches(formField)) return false;
-        const detail = { pose, duration, source, caption, played: false };
+        const detail = { pose, duration, source, caption, after, played: false };
         actor?.dispatchEvent(new CustomEvent('amr-life', { detail }));
         return detail.played;
     }
@@ -186,10 +186,9 @@
         }
         if (expressive() && look.speed > 1.7 && now - lastStartle > cooldown(15000) &&
             Math.abs(dx) < box.width && dy > -box.height * .45 && dy < box.height &&
-            !look.pressed && !look.control && cue(actor, physics('startle',look.speed/5), 930)) {
+            !look.pressed && !look.control && cue(actor, physics('startle',look.speed/5), 930, 'attention', '',
+                () => expressive() && cue(actor, 'curious-return', 950))) {
             lastStartle = now;
-            clearTimeout(returnTimer);
-            returnTimer = setTimeout(() => cue(actor, 'curious-return', 950), 950);
         }
         if (inside && !state.inside && !look.pressed) {
             state.entryX = look.x;
@@ -522,7 +521,7 @@
                 document.removeEventListener('touchcancel', touchEnd);
                 document.removeEventListener('scroll', scrolling, true);
                 touchEnd();
-                clearTimeout(returnTimer); clearTimeout(scrollTimer); scrollDirection = lastScroll = null;
+                clearTimeout(scrollTimer); scrollDirection = lastScroll = null;
                 previousPointer = null; braced = false;
                 clearTimeout(restTimer); clearTimeout(wakeTimer); restTimer = 0; asleep = null;
                 pageFigure?.dispatchEvent(new Event('amr-attention-stop'));

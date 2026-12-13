@@ -179,7 +179,7 @@ document.addEventListener('alpine:init', () => {
                 reg.gaps.map(g => `- [${reg.label}] ${g.requirement} / ${g.artifact}: ${g.action}`)
             ).join('\n');
 
-            const history = window.StorageHelpers ? window.StorageHelpers.load('agileCompliance') : [];
+            const history = window.StorageHelpers ? window.StorageHelpers.historyForPrompt('agileCompliance') : [];
             const trend = history.length > 1 ? `Previous coverage: ${history[history.length - 2].overallCoverage}% -> Current: ${r.overallCoverage}%` : 'First assessment';
 
             return `You are a regulatory compliance and agile transformation specialist.

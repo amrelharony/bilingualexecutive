@@ -133,7 +133,7 @@ document.addEventListener('alpine:init', () => {
                 `Layer ${i + 1}: "${l.name}" | Influence: ${l.influence}/10 | Type: ${l.classification}\n  Objection: "${l.primaryObjection}"\n  Resists: ${l.resists.join(', ') || 'None'}\n  Breakthrough: ${r.breakthroughByLayer[i]?.probability}%\n  Strategy: ${l.strategy}`
             ).join('\n\n');
 
-            const history = window.StorageHelpers ? window.StorageHelpers.load('clayLayer') : [];
+            const history = window.StorageHelpers ? window.StorageHelpers.historyForPrompt('clayLayer') : [];
             const trend = history.length > 1 ? `Previous resistance: ${history[history.length - 2].resistanceScore} -> Now: ${r.resistanceScore}` : 'First analysis';
 
             return `ACT AS: Organizational Change Management Expert and Political Strategist.

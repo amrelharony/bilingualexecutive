@@ -229,6 +229,7 @@
     }
     function adoptEpoch(nextEpoch) {
         const previous = link;
+        if (previous.epoch !== nextEpoch) window.StorageHelpers?.clearCalculatorHistory?.(previous.epoch);
         const old='bilingual_amr_task_version_v1/'+previous.epoch+'/';
         for(const key of versions.keys())if(key.startsWith(old))versions.delete(key);
         try{
@@ -475,6 +476,7 @@
         return {...state(),alreadyLinked:false};
     }
     window.AmrMemorySync = Object.freeze({state, enqueue, refresh, clear, forget, disconnect, timestamp,
+        historyScope:() => link?.epoch || 'device',
         journalScope:() => link?.journal || 'device',
         createQrInvite, joinQrInvite, cancelQrInvite, qrActive,
         create:() => connect(randomCode(), true),

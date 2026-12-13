@@ -206,6 +206,10 @@ document.addEventListener('alpine:init', () => {
         phone.addEventListener('change', updateGuide);
         select(0, false);
         effect(() => getResult(value => {
+            if (pending && value && window.RunReview.discard(tool)) {
+                pending=false;
+                value=null;
+            }
             hasResult = Boolean(value && !value.error);
             nav.hidden = !hasResult;
             grid.classList.toggle('forge-has-results', hasResult);

@@ -151,7 +151,7 @@ document.addEventListener('alpine:init', () => {
                 ? r.interdependencyEffects.map(e => `- Low ${e.source} applied ${e.multiplier}x on ${e.target}: ${e.rawVal}/5 -> ${e.adjustedVal.toFixed(2)}/5 (${e.impact}% penalty)`).join('\n')
                 : '- No interdependency penalties active (Trust >= 2.5)';
 
-            const prev = window.StorageHelpers ? window.StorageHelpers.load('psych-safety') : null;
+            const prev = window.StorageHelpers ? window.StorageHelpers.historyForPrompt('psych-safety') : null;
             const trendLine = prev && prev.length > 1
                 ? `Trend (last ${prev.length} runs): ${prev.map(p => p.composite).join(' -> ')}`
                 : 'No prior data for trend analysis.';

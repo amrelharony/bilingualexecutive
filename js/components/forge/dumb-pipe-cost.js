@@ -21,8 +21,7 @@ document.addEventListener('alpine:init', () => {
         history: [],
 
         init() {
-            const saved = window.StorageHelpers.load('dumbpipecost');
-            if (saved) { this.history = saved.history || []; this.result = saved.result || null; }
+            this.history = window.StorageHelpers.load('dumbpipecost').at(-1)?.data?.history || [];
         },
 
         calculate() {
@@ -156,6 +155,8 @@ document.addEventListener('alpine:init', () => {
             });
 
             // --- STORAGE ---
+            if (window.RunReview?.isPreview('dumbpipecost')) return;
+            this.history = window.StorageHelpers.load('dumbpipecost').at(-1)?.data?.history || [];
             this.history.push({
                 date: new Date().toISOString(),
                 severity: this.result.severity,
@@ -167,7 +168,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         get severityTrend() {
-            return window.StorageHelpers.getTrend(this.history, 'revenueLossPct');
+            return window.StorageHelpers.getTrend(this.history, 'revenueLossPct', 'dumbpipecost');
         },
 
         formatCurrency(value) {

@@ -130,7 +130,7 @@ document.addEventListener('alpine:init', () => {
             }).join('\n\n');
             const patterns = r.questionAgg.map(p => `- ${p.label}: failed ${p.failCount}/${p.total} (${p.pct}%) [weight: ${p.weight}]`).join('\n');
 
-            const hist = window.StorageHelpers ? window.StorageHelpers.load('blame-index') : null;
+            const hist = window.StorageHelpers ? window.StorageHelpers.historyForPrompt('blame-index') : null;
             const trend = hist && hist.length > 1 ? `Trend: ${hist.map(h => h.blameIndex).join(' -> ')}` : 'No prior data.';
 
             return `ACT AS: Human Factors and Safety Culture Expert, specializing in Just Culture and HROs.

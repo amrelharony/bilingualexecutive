@@ -466,20 +466,26 @@
         notifyBoard();
         return true;
     }
+    function boardParagraph(card,text) {
+        const el=p(card,text);
+        el.dir='auto';
+        if (/[\u0600-\u06ff]/.test(text)) el.lang='ar';
+    }
     function renderThread(list) {
         list.replaceChildren();
         for(const line of thread.slice().reverse()){
             const card=make('div',list,'mb-turn');
             label(card,line.author);
-            p(card,line.text);
+            boardParagraph(card,line.text);
             make('strong',card,'','Amr · '+M.labels[line.target]+' perspective');
-            p(card,line.response);
+            boardParagraph(card,line.response);
         }
     }
     function discussion(box,i){
         const talk=section(box,'Board discussion');
         small(talk,'Ask about costs, delivery, risk or customers. Everyone at this table sees the last five exchanges until the plan changes. Leave out private details.');
         const field=make('textarea',talk,'mb-question');
+        field.dir='auto';
         field.maxLength=220;field.rows=2;field.dataset.key='question';
         field.setAttribute('aria-label','Challenge the proposal');
         field.placeholder=privatePrompts[i].replace(/^Ask /,'');

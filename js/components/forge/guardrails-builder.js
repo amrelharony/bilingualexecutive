@@ -139,7 +139,7 @@ document.addEventListener('alpine:init', () => {
 
             const roadmapText = r.roadmap.map(g => `${g.phase} (Wk ${g.weeks}): "${g.name}" via ${g.automation.type} [ROI: ${this.formatCurrency(g.savings)}/yr]`).join('\n');
 
-            const history = window.StorageHelpers ? window.StorageHelpers.load('guardrailsBuilder') : [];
+            const history = window.StorageHelpers ? window.StorageHelpers.historyForPrompt('guardrailsBuilder') : [];
             const trend = history.length > 1 ? `Previous wait: ${history[history.length - 2].totalCurrentWait}d -> Now: ${r.totalCurrentWait}d` : 'First assessment';
 
             return `Guardrails Automation Analysis with ROI:

@@ -359,15 +359,23 @@
                 if (selections.get(sprite) !== state) return;
             }
             if (!ready) {
-                // Keep the regional/CDN failure local to this clip and allow a later retry.
-                const staticPose = frames.get(pose);
-                const fallback = (prop?.finish && (frames.get('dialogue@0') || frames.get('idle'))) ||
-                    (prop && frames.get('tool-' + activity.tool)) ||
-                    (staticPose?.url !== first.url && staticPose) || frames.get('idle');
-                if (fallback.url !== first.url && await load(fallback.url) && selections.get(sprite) === state) {
+                // Use a loaded verdict frame when just the prop sheet failed.
+                // Never let an optional opening insert or effect replace the still.
+                const alternatives = prop?.finish ? [frames.get(prop.finish),frames.get('dialogue@0')] :
+                    [prop ? frames.get('tool-' + activity.tool) : frames.get(pose)];
+                alternatives.push(frames.get('idle'));
+                const attempted = new Set(urls.filter(url=>!images.has(url)));
+                for (const fallback of alternatives) {
+                    if (!fallback || attempted.has(fallback.url)) continue;
+                    attempted.add(fallback.url);
+                    const available = await load(fallback.url);
+                    if (selections.get(sprite)!==state) return;
+                    if (!available) continue;
+                    state.clip = null;
                     // Both standing walk sprites are drawn facing right.
                     draw(sprite, fallback, pose, pose === 'walk-left' && fallback.atlas === 'character');
                     onReady?.();
+                    break;
                 }
                 if (selections.get(sprite) === state) selections.delete(sprite);
                 return;

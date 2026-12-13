@@ -142,7 +142,7 @@ document.addEventListener('alpine:init', () => {
 
         loadState() {
             if (typeof window.StorageHelpers === 'undefined') return;
-            const saved = window.StorageHelpers.load('forge_flywheel');
+            const saved = window.StorageHelpers.loadLatest('forge_flywheel');
             if (saved && saved.nodes) {
                 this.nodes = saved.nodes;
                 this.links = saved.links;

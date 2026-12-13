@@ -12,7 +12,7 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
 const sprite = () => ({ dataset: {}, style: {} });
 
 // Control real paint() requests, timers and browser notifications independently.
-function player() {
+function player(plugins={}) {
     const requests = new Map();
     const timers = new Map();
     const observed = new Set();
@@ -44,7 +44,7 @@ function player() {
             preferenceChanged = fn;
         }
     };
-    const window = { AmrScenes:{ids:['time-afternoon']} };
+    const window = { AmrScenes:{ids:['time-afternoon']}, ...plugins };
     runInNewContext(source, {
         window, document, URL, Image, IntersectionObserver, navigator: {},
         matchMedia: () => media,
@@ -411,6 +411,23 @@ test('a failed motion URL falls back to older static art and can be retried', as
     p.drained();
 });
 
+test('a missing tool sheet cannot freeze an optional opening insert over the warning still', async () => {
+    const p=player({
+        AmrToolChoreography:{plan:()=>({order:[1,2],still:1,finish:'reading'})},
+        AmrActions:{install(){},inserts:(_id,_plan,frames)=>[frames.get('team')]}
+    });
+    const el=sprite();
+    let ready=0;
+    p.art.paint(el,'tool-result',()=>ready++,{tool:'mysteryshop',tone:'caution'});
+    await p.load('tools');
+    await p.load('character');
+    const prop=[...p.requests.keys()].find(url=>url.includes('/tool-actions/mysteryshop.webp'));
+    await p.settle(prop,false);
+    assert.equal(el.dataset.frame,'reading');
+    assert.equal(ready,1);
+    p.drained();
+});
+
 test('a delayed fallback for an old motion URL cannot replace a newer selection', async () => {
     const p = player();
     const el = sprite();
@@ -526,6 +543,10 @@ function stage() {
     tick(30);
     return {
         window, document, figure, sprite, button, tick, node, hovers,automatic,statusNodes,
+        loadLife() {
+            document.documentElement=node();
+            runInNewContext(readFileSync(join(root,'js/mascot/amr-life.js'),'utf8'),context,{filename:'amr-life.js'});
+        },
         pose:() => paint, chats:() => chats, saved:() => saved, box,
         mode(value) { window.AmrLife.mode = value; window.emit('amr-mode-change'); },
         reduce() { reduced.matches = true; reduced.emit('change'); },
@@ -555,6 +576,101 @@ test('a shaky tap or transparent margin opens chat and never pins, while deliber
     assert.ok(status.hidden && !s.automatic.hidden);
     s.automatic.emit('click');
     assert.equal(s.saved(),undefined);assert.ok(s.automatic.hidden);
+});
+
+test('an arrow or drag against the edge leaves Amr in automatic mode',()=>{
+    const s=stage(),box=s.box();
+    for(const key of ['ArrowRight','ArrowDown']) {
+        s.figure.emit('keydown',{key,preventDefault(){}});
+        assert.equal(s.saved(),undefined);
+        assert.ok(s.statusNodes[0].hidden);
+    }
+    s.point('pointerdown',360,780);s.tick(100);
+    s.point('pointermove',404,790);s.tick(130);s.point('pointerup',404,790);s.tick(1000);
+    assert.equal(s.saved(),undefined);
+    assert.deepEqual(s.box(),box);
+    assert.ok(s.automatic.hidden);
+});
+
+test('Retry follows its chapter header and opens the originating chapter exactly once',async()=>{
+    const s=stage(),[notice,,action]=s.statusNodes;
+    const trigger=s.node({isConnected:true,closest:()=>({getBoundingClientRect:()=>({bottom:71})})});
+    const calls=[];
+    s.window.openAmr=(target,mode)=>{calls.push([target,mode]);s.window.emit('amr-chat-loaded')};
+    s.window.emit('amr-chat-unavailable',{detail:{trigger,mode:'guide'}});
+    s.tick(30);
+    assert.equal(notice.hidden,false);
+    assert.equal(notice.style['--amr-status-top'],'71px');
+    assert.equal(action.textContent,'Retry');
+    await action.onclick();
+    assert.deepEqual(calls,[[trigger,'guide']]);
+    assert.ok(notice.hidden);
+    assert.equal(action.onclick,null);
+});
+
+test('field timers never replace a working tool or interrupt an invalid result',()=>{
+    const s=stage();
+    for (const phase of ['edit','invalid','calculating']) {
+        s.window.emit('amr-pose-change',{detail:{pose:'tool-input',activity:{tool:'mysteryshop',phase}}});
+        s.tick(85);
+        for (const pose of ['point-up','pull-lever','follow-field']) {
+            assert.equal(s.window.AmrStage.indicate(pose,1450),false);
+            assert.equal(s.pose(),'tool-input');
+        }
+    }
+    s.window.emit('amr-pose-change',{detail:{pose:'forge'}});
+    assert.equal(s.window.AmrStage.indicate('follow-field',1450),true);
+    assert.equal(s.pose(),'follow-field');
+});
+
+test('a validation batch attaches one hint to the field that actually received focus',()=>{
+    const s=stage();
+    s.loadLife();
+    s.window.AmrPose={current:{pose:'tool-mysteryshop'}};
+    const mounted=new Set();
+    function amount(id) {
+        const attributes=new Map([['aria-describedby','units']]);
+        return s.node({id,isConnected:true,validity:{valid:false,valueMissing:true},
+            closest:q=>q==='#app-content'?{}:null,getClientRects:()=>[{}],
+            getAttribute:name=>attributes.get(name),setAttribute:(name,value)=>attributes.set(name,value),
+            before:el=>{mounted.add(el);el.isConnected=true;el.remove=()=>mounted.delete(el);}
+        });
+    }
+    const a=amount('shop-own-clicks'),b=amount('shop-rival-clicks');
+    function batch(focus) {
+        for(const field of [a,b])s.document.emit('invalid',{target:field});
+        s.document.activeElement=focus;s.tick(20);
+        assert.equal(mounted.size,1);
+        assert.equal(focus.getAttribute('aria-describedby'),'units amr-field-advice-text');
+        assert.equal((focus===a?b:a).getAttribute('aria-describedby'),'units');
+    }
+    batch(a);batch(a);batch(b);
+    s.document.emit('input',{target:b});
+    assert.equal(mounted.size,0);
+    assert.equal(b.getAttribute('aria-describedby'),'units');
+    s.document.emit('invalid',{target:a});
+    s.window.emit('amr-task-changing');s.tick(20);
+    assert.equal(mounted.size,0,'a late hint from the previous task must be dropped');
+});
+
+test('startle and its recovery count painted time, drop stale loads and respect new tool input',()=>{
+    for (const source of ['attention','sensor']) {
+        const s=stage();
+        let ready,completions=0;
+        s.window.AmrArt.paint=(_el,_pose,rendered)=>{if(rendered)ready=rendered};
+        const start=()=>s.figure.emit('amr-life',{detail:{source,pose:'strong-startle',duration:930,
+            after:()=>{completions++;return false}}});
+        start();s.tick(720);ready();s.tick(920);
+        assert.equal(completions,0);
+        assert.ok(s.window.AmrStage.busy());
+        s.tick(12);
+        assert.equal(completions,1);
+        assert.ok(!s.window.AmrStage.busy());
+        start();s.tick(250);
+        s.window.emit('amr-pose-change',{detail:{pose:'tool-input',activity:{phase:'edit'}}});
+        ready();s.tick(3000);
+        assert.equal(completions,1);
+    }
 });
 
 test('gaze follows in stages, waits for card dwell and keeps a working prop', () => {

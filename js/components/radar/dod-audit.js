@@ -129,7 +129,7 @@ document.addEventListener('alpine:init', () => {
             }).join('\n\n');
             const critList = r.criticalGaps.map(g => `- [${g.category}, rw ${g.riskWeight}] ${g.label}`).join('\n');
 
-            const hist = window.StorageHelpers ? window.StorageHelpers.load('dod-audit') : null;
+            const hist = window.StorageHelpers ? window.StorageHelpers.historyForPrompt('dod-audit') : null;
             const trend = hist && hist.length > 1 ? `Trend: ${hist.map(h => h.coverageScore).join(' -> ')}` : 'No prior data.';
 
             return `ACT AS: Quality Engineering Lead and DevOps Architect for regulated software delivery.

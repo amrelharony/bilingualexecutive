@@ -714,16 +714,16 @@
     const issues=[
         [/handoff|dependenc|queue|ownership|تسليم|اعتماد/i,2,'handoffs',d=>d.ops.after[0],-1],
         [/\bai\b|exposure|governance|ذكاء|انكشاف/i,3,'AI exposure',d=>d.ops.after[1],-1],
-        [/debt|legacy|rework|دين|ديون/i,2,'technical debt',d=>d.after[4],-1],
+        [/debt|legacy|rework|(?:^|[^\p{L}])(?:ال)?(?:دين|ديون)(?!\p{L})/iu,2,'technical debt',d=>d.after[4],-1],
         [/risk|safety|exception|control|مخاطر|مخاطرة/i,3,'risk',d=>d.after[3],-1],
         [/team|capacity|people|staff|فريق|موظف/i,4,'team health',d=>d.after[2],1],
         [/delivery|speed|delay|سرعة|تأخير/i,2,'delivery',d=>d.after[1],1],
-        [/conversion|completion (?:rate|percentage|%)|onboarding rate|نسبة (?:الإكمال|التحويل)/i,5,'completion %',d=>d.after[0],1],
-        [/customer|accounts|complete|applicant|عميل|عملاء/i,5,'completed accounts',d=>d.finances.accounts,1],
+        [/conversion|completion (?:rate|percentage|%)|onboarding rate|(?:نسبة|معدل) (?:ال[إا]كمال|التحويل)/i,5,'completion %',d=>d.after[0],1],
+        [/customer|\baccounts?\b|complete|applicant|عميل|عملاء|حسابات/i,5,'completed accounts',d=>d.finances.accounts,1],
         [/upkeep|maintenance|operating costs?|صيانة/i,1,'upkeep credits',d=>d.finances.cost,-1],
-        [/spend|cost|outlay|project credits|تكلف/i,1,'project credits',d=>d.spend,-1],
+        [/spend|spent|cost|outlay|project credits|تكلف|انفاق|أنفق|صرفنا/i,1,'project credits',d=>d.spend,-1],
         [/\bnet\b|return|surplus|profit|ربح|صافي/i,1,'net credits',d=>d.finances.net,1],
-        [/\b(?:votes?|voted|voting|tally|majority|approval|approved)\b|board support|تصويت|أصوات|موافقة|صوتوا/i,0,'yes votes'],
+        [/\b(?:votes?|voted|voting|voters?|tally|ballots?|majority|approval|approved)\b|board support|تصويت|[أا]صوات|موافقة|صوت(?:ان|ين|وا|ت)?|المعارضين|المؤيدين/i,0,'yes votes'],
         [/automat(?:e|ion|ing)|أتمت|اتمت/i,2,'automation points',d=>d.ops.after[2],1],
         [/budget|ميزانية/i,1,'remaining budget credits',d=>d.remainingBudget,1],
         [/starting budget|opening budget|initial budget|budget before|الميزانية (?:الأصلية|قبل)/i,1,'starting budget credits',d=>d.remainingBudget+d.spend,1]
@@ -754,7 +754,8 @@
     function discuss(s,study,seats,role,text,previous) {
         const speaker=roles.indexOf(role);
         if(speaker<0||!validChallenge(text))return null;
-        const query=text.replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/٫/g,'.')
+        const query=text.normalize('NFKC').replace(/[\u064b-\u065f\u0670ـ]/g,'')
+            .replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)%16)).replace(/٫/g,'.')
             .replace(/(\d)[,٬](?=\d{3}\b)/g,'$1');
         const topic=boardTopic(query,previous);
         const unclear=()=>({topic:-1,target:speaker,response:/[\u0600-\u06ff]/.test(query)?
@@ -764,41 +765,64 @@
         // a historical or multi-period question as a current threshold.
         if(topic<0||/\b(?:last|previous|next|prior)\s+(?:quarter|year|period|day|month|round|turn|vote|meeting)\b|yesterday|الماضي|السابق|القادم/i.test(query))
             return unclear();
+        // A number inherits the proposal's unit only if no incompatible unit
+        // was stated. Game credits have no exchange rate to actual currency.
+        const unitError=()=>({topic:-1,target:speaker,response:/[\u0600-\u06ff]/.test(query)?
+            'ما المقياس والوحدة المقصودان؟ استخدم أرصدة المحاكاة للتكاليف، ونسبة مئوية لمعدل الإكمال، وعددًا للأصوات أو الحسابات.':
+            'Which measure and unit should I check? Use simulation credits for costs, a percentage for completion rate, or a count for votes or completed accounts.'});
+        if (/\p{Sc}|(?:^|[^\p{L}])(?:usd|eur|gbp|egp|aed|sar|jpy|cad|aud|inr|chf|cny|kwd|qar|bhd|omr|rub|hkd|nzd|brl|kes|zar|dollars?|pounds?|euros?|rupees?|riyals?|dirhams?|cash)(?!\p{L})|جنيه|دولار|ريال|درهم|يورو/iu.test(query) || /\d\s*TRY\b|\bTRY\s*\d/.test(query)) return unitError();
         const [,target,label,measure,sign]=issues[topic];
         const d=preview(s,study),count=tally(d,seats);
         const numbers=query.match(/-?\d+(?:\.\d+)?/g)||[];
         const limit=Number(numbers[0]);
         if(/\d/.test(query)&&(
             numbers.length!==1||!Number.isFinite(limit)||Math.abs(limit)>1e9||
-            /[$€£]|\b(?:dollars?|days?|hours?|months?|weeks?|minutes?|years?)\b/i.test(query)||
-            (/%|٪|percent/i.test(query)&&topic!==6)||
-            (/\bcredits?\b/i.test(query)&&![8,9,10,13,14].includes(topic))||
+            /\b(?:seconds?|days?|hours?|months?|weeks?|minutes?|years?|million|billion|thousand)\b|\d\s*[kmb]\b|ساعة|ساعات|أيام|يوم|دقيقة|دقائق|أشهر|سنوات|مليون|ألف/i.test(query)||
+            (/%|٪|percent|بالمئة|بالمائة|في المئة|في المائة/i.test(query)&&topic!==6)||
+            (/\bcredits?\b|أرصدة|رصيد/i.test(query)&&![8,9,10,13,14].includes(topic))||
+            (/\bpoints?\b|نقاط|نقطة/i.test(query)&&![1,2,3,4,5,12].includes(topic))||
+            (/\d\s*(?:people|persons?|users?|members?|employees?|staff|humans?|voters?|players?|teams?|أشخاص|شخص|مستخدم|أفراد|موظف|أعضاء|عضو)/i.test(query)&&topic!==11)||
             (/\b(?:applicants?|accounts?|customers?)\b/i.test(query)&&![6,7].includes(topic))||
-            (topic===6&&/\d\s*(?:applicants?|accounts?|customers?|حساب|عميل|عملاء)|(?:accounts?|applicants?|customers?)\s*[:=]\s*\d/i.test(query))||
-            (topic===11&&(!Number.isInteger(limit)||!bounded(limit,0,6)))))return unclear();
+            (topic===6&&/\d\s*(?:applicants?|accounts?|customers?|حساب|عميل|عملاء)|(?:accounts?|applicants?|customers?|people|users?)\s*[:=]\s*\d/i.test(query))||
+            (topic===6&&!bounded(limit,0,100))||
+            (topic===7&&(!Number.isInteger(limit)||limit<0))||
+            (topic===11&&(!Number.isInteger(limit)||!bounded(limit,0,6)))))return unitError();
         if(topic===6&&/\b(?:accounts?|applicants?|customers?)\b/i.test(query)&&
             /\b(?:count|how many|number of)\b/i.test(query))return unclear();
-        const format=(value,unit)=>topic===6?value+'% completion':value+' '+unit;
+        const format=(value,unit)=>topic===6?value+'% completion':value+' '+(value===1?unit.replace(/votes$/,'vote'):unit);
         const threshold=(value,unit)=>numbers.length?' That is '+(value===limit?'equal to':value>limit?'above':'below')+' '+format(limit,unit)+'.':'';
         if(topic===14)return {topic,target,response:'The starting budget is '+s.budget+' credits.'+threshold(s.budget,label)+
             ' The plan spends '+d.spend+' credits and leaves '+d.remainingBudget+' remaining.'};
         if(topic===11){
             const cast=count.votes.filter(v=>v.live);
             const yes=cast.filter(v=>v.actual).length,no=cast.length-yes;
-            const against=/\b(?:no votes?|against|oppos\w*|reject\w*|dissent\w*|vot(?:e|ed|ing)\s+no)\b|ضد|رفض/i.test(query);
-            const support=/\b(?:yes|in favou?r|vot(?:e|ed|ing)\s+for|support)\b|مؤيد|لصالح/i.test(query);
+            const against=/\b(?:no votes?|negative|against|oppos\w*|reject\w*|dissent\w*|nay(?:s)?|vot(?:e|es|ed|ing)\s+no)\b|ضد|رفض|رافض|معارض|عارض|سلبي|بلا(?:\s|$|[.؟])|(?:صوتوا|صوت|تصويت) لا/i.test(query);
+            const support=/\b(?:yes|positive|in favou?r|vot(?:e|es|ed|ing)\s+for|support\w*)\b|مؤيد|لصالح|موافق|إيجابي|بنعم|مع القرار/i.test(query);
+            // Abstentions and hypothetical negations are not a side of this
+            // ballot. Never turn either into a yes vote.
+            if(/\babstain\w*|\babstention\w*|\b(?:not|never|without)\b|n['’]t\b|امتناع|امتنع|لم يصوت/i.test(query))return unclear();
             if(against&&support&&numbers.length)return unclear();
             const liveOnly=/\b(?:cast|actual|live|players?|guests?|humans?)\b|فعلي|مباشر/i.test(query);
             const simulated=/\bsimulated\b|محاكا/i.test(query);
             if(liveOnly&&simulated)return unclear();
-            const total=!against&&!support&&(liveOnly||simulated||/\b(?:total|altogether|how many votes|number of votes)\b/i.test(query));
+            const total=!against&&!support&&(liveOnly||simulated||/\b(?:total|altogether|how many (?:votes|(?:people |members )?(?:have )?voted|ballots|voters)|number of votes)\b|عدد ال[أا]صوات|إجمالي|كم صوت/i.test(query));
             const forCount=liveOnly?yes:simulated?count.yes-yes:count.yes;
             const participants=liveOnly?cast.length:simulated?6-cast.length:6;
             const value=total?participants:against?participants-forCount:forCount;
+            if (/[\u0600-\u06ff]/.test(query)) {
+                const side=total?'صوتًا':against?'ضد القرار':'لصالح القرار';
+                const scope=liveOnly?'المشاركون':simulated?'المحاكاة':'الحصيلة الحالية';
+                const requested=numbers.length?limit:/صوت(?:ان|ين)(?!\p{L})/u.test(query)?2:null;
+                const comparison=requested!==null?' العدد '+(value===requested?'يساوي':value>requested?'أكبر من':'أقل من')+' '+requested+'.':'';
+                return {topic,target,response:scope+' · '+value+' من 6 '+side+'.'+comparison+
+                    ' إجمالي الأصوات المؤيدة '+count.yes+'، والمعارضة '+(6-count.yes)+'. أصوات المشاركين '+cast.length+'، وأصوات المحاكاة '+(6-cast.length)+'. المطلوب 4 أصوات مؤيدة.'};
+            }
             const source=liveOnly?'Players have cast ':'The current tally is ';
             const split=cast.length+' live vote'+(cast.length===1?'':'s')+' ('+yes+' yes, '+no+' no) and '+
                 (6-cast.length)+' simulated vote'+(cast.length===5?'':'s')+'.';
-            return {topic,target,response:(simulated?'The simulation supplies ':source)+value+' of 6 '+(total?'votes':against?'against':'in favor')+'.'+threshold(value,total?'votes':against?'no votes':'yes votes')+
+            const headline=against&&support?forCount+' in favor and '+(participants-forCount)+' against':
+                value+' of 6 '+(total?'votes':against?'against':'in favor');
+            return {topic,target,response:(simulated?'The simulation supplies ':source)+headline+'.'+threshold(value,total?'votes':against?'no votes':'yes votes')+
                 ' '+split+' '+(liveOnly||simulated||total?'The combined tally is '+count.yes+' of 6 in favor. ':'')+
                 'Four yes votes are required. '+(count.decision?'The proposal has enough support.':'The proposal needs '+(4-count.yes)+' more yes vote'+(count.yes===3?'':'s')+'.')};
         }

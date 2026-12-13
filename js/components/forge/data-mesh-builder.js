@@ -165,7 +165,7 @@ document.addEventListener('alpine:init', () => {
                 `${d.name}: coupling=${d.couplingScore}%, autonomy=${d.autonomy}%, team=${d.teamSize}(rec:${d.recommendedSize}), complexity=${d.complexity}, products=${d.productCount}`
             ).join('\n');
 
-            const history = window.StorageHelpers ? window.StorageHelpers.load('dataMeshBuilder') : [];
+            const history = window.StorageHelpers ? window.StorageHelpers.historyForPrompt('dataMeshBuilder') : [];
             const trend = history.length > 1 ? `Previous avg coupling: ${history[history.length - 2].avgCoupling}% -> Now: ${r.avgCoupling}%` : 'First assessment';
 
             return `Data Mesh Topology Analysis:

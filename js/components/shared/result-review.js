@@ -2,6 +2,7 @@
 // Review belongs to the input set. It is never stored or transferred between sessions.
 (() => {
     const reviews = new WeakMap();
+    const mounted = new Set();
     const decisions = new Map();
     const ignore = '.radar-page-picker,.radar-page-moves,.forge-field-guide,[data-forge-display-unit],.run-review';
     function mount(tool, inputs, report, run) {
@@ -23,8 +24,8 @@
         if (toolbar) toolbar.after(notice);
         else report.prepend(notice);
 
-        const touched = new WeakSet();
-        let edited = false, choice = null, original, confirmed;
+        let touched = new WeakSet();
+        let edited = false, choice = null, original, confirmed, carried = false;
         const signature = () => JSON.stringify([...inputs.querySelectorAll('input,textarea,select,[role=radio],button[aria-pressed]')]
             .filter(el => !el.closest(ignore))
             .map(el => el.matches('[role=radio],button') ? el.getAttribute('aria-checked') ?? el.getAttribute('aria-pressed') :
@@ -41,7 +42,7 @@
             const {personal, changed, count, total} = status();
             const prefix = total ? count + ' of ' + total + ' items edited · ' : '';
             text.textContent = personal ? 'Amr will remember this run.' :
-                prefix + (changed || count ? 'Preview only' : 'Example values') + ' · not saved';
+                prefix + (changed || count || carried ? 'Preview only' : 'Example values') + ' · not saved';
             approve.textContent = personal ? 'Preview without saving' : 'Confirm values for history';
             approve.setAttribute('aria-pressed', String(personal));
             bar.dataset.personal = String(personal);
@@ -64,7 +65,7 @@
         handlers.forEach(type => inputs.addEventListener(type, adjust, true));
         function decide() {
             const {personal,changed,count} = status();
-            const decision = {personal,example:!changed && !count};
+            const decision = {personal,example:!changed && !count && !carried};
             decisions.set(id, decision);
             render();
             return decision;
@@ -76,7 +77,31 @@
                 detail.persisted ? (detail.comparison?.summary || (detail.repeated ? 'Same result as your previous run.' : 'Saved with Amr for your next comparison.')) :
                 'Result available this visit. Could not save to this browser.';
         }
-        reviews.set(tool,{decide,display});
+        function reset() {
+            // Approval and edited-row counts belong to this task, not to
+            // the form values carried into a different task or linked vault.
+            touched = new WeakSet();
+            carried = true;
+            edited = false;
+            choice = confirmed = null;
+            original = signature();
+            const pending = decisions.get(id);
+            if (pending) pending.cancelled=true;
+            notice.hidden = true;
+            notice.textContent = '';
+            render();
+        }
+        // If a clear arrives during the simulated calculation delay, do
+        // not reopen an old report or move focus to it when the timer fires.
+        function discard() {
+            if (!decisions.get(id)?.cancelled) return false;
+            const model=window.Alpine?.$data?.(tool);
+            if (model?.result && typeof model.result==='object') model.result=null;
+            if (model?.showingResults) model.showingResults=false;
+            return true;
+        }
+        reviews.set(tool,{decide,display,reset,discard});
+        mounted.add(reset);
         // Capture before the first user action, after Alpine has populated x-for inputs.
         const init = () => { if (original === undefined) original = signature(); render(); };
         inputs.addEventListener('focusin', init, {once:true});
@@ -86,6 +111,7 @@
             handlers.forEach(type => inputs.removeEventListener(type, adjust, true));
             inputs.removeEventListener('focusin', init);
             inputs.removeEventListener('pointerdown', init);
+            mounted.delete(reset);
             reviews.delete(tool);
             decisions.delete(id);
             bar.remove();
@@ -96,6 +122,9 @@
         mount,
         decision:tool => reviews.get(tool)?.decide(),
         display:(tool,detail) => reviews.get(tool)?.display(detail),
-        isPreview:id => decisions.get(id)?.personal === false
+        reset:tool => reviews.get(tool)?.reset(),
+        discard:tool => reviews.get(tool)?.discard(),
+        resetAll:()=>mounted.forEach(reset=>reset()),
+        isPreview:id => decisions.get(id)?.personal === false || !!decisions.get(id)?.cancelled
     };
 })();

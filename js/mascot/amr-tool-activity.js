@@ -116,7 +116,7 @@
         return {outcome, snapshot:window.AmrComparisons?.snapshot(action.id, action.panel, origin, outcome)};
     }
     function persist(action, {outcome, snapshot}) {
-        if (action.review?.personal === false) {
+        if (action.review?.personal === false || action.review?.cancelled) {
             return Object.freeze({tool:action.id, phase:'preview', preview:true, example:action.review.example, tone:'neutral',
                 caption:outcome.caption, nextStep:snapshot?.nextStep || '', historical:false, persisted:false});
         }
@@ -141,6 +141,7 @@
     }
     function commit(action, receipt, show = true) {
         clearTimeout(pendingCue);
+        if (action.review?.cancelled) return;
         const detail = persist(action, receipt);
         window.RunReview?.display(action.panel, detail);
         editedPanels.delete(action.panel);
@@ -345,6 +346,8 @@
     });
     window.addEventListener('amr-stored-results-change', event => {
         const detail = currentResult?.detail;
+        if (event.detail.removed && intent && (!event.detail.key ||
+            event.detail.key === intent.id+'/'+window.AmrComparisons?.taskKeyFor?.(intent.id,intent.panel))) stopPending();
         if (event.detail.removed && detail &&
             (!event.detail.key || event.detail.key === detail.tool + '/' + detail.taskKey)) setCurrent(null);
         else window.dispatchEvent(new Event('amr-result-memory-change'));
@@ -392,12 +395,13 @@
         },
         savedForCurrentTask() { return recall(true); },
         clearSavedResults() {
+            const calculators = window.StorageHelpers?.clearCalculatorHistory?.() ?? true;
             const cleared = window.AmrResultMemory?.clear();
             window.AmrTasks?.clear();
             stopPending();
             if (currentResult) setCurrent(null);
             else window.dispatchEvent(new Event('amr-result-memory-change'));
-            return Boolean(cleared);
+            return Boolean(cleared && calculators);
         },
         resultFor(target) {
             const panel = workspace(target);

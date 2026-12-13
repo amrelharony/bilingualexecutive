@@ -163,6 +163,10 @@ document.addEventListener('alpine:init', () => {
         run.addEventListener('click', onRun, true);
 
         effect(() => readResult(result => {
+            if (requested && result && window.RunReview.discard(tool)) {
+                requested=false;
+                result=null;
+            }
             showingResult = !!result;
             toolbar.hidden = !result;
             changed.hidden = true;

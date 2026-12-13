@@ -145,7 +145,7 @@ document.addEventListener('alpine:init', () => {
 
         loadState() {
             if (typeof window.StorageHelpers === 'undefined') return;
-            const saved = window.StorageHelpers.load('forge_jargon');
+            const saved = window.StorageHelpers.loadLatest('forge_jargon');
             if (saved && saved.terms) {
                 this.terms = saved.terms;
                 this.result = saved.result;

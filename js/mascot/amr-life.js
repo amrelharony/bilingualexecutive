@@ -203,8 +203,9 @@
     }
     // Field-specific guidance lives in the form, where it works even when
     // the keyboard is open or all mascot animation has been disabled.
-    const attempts=new WeakMap();
-    let help,helpField,invalidBatch=false;
+    const dismissed=new WeakSet();
+    const invalidFields=new Set();
+    let help,helpField,validationTimer;
     function clearHelp() {
         if (!help) return;
         const ids=(helpField.getAttribute('aria-describedby') || '').split(/\s+/).filter(id=>id && id!=='amr-field-advice-text');
@@ -215,6 +216,7 @@
     }
     function fieldAdvice(field) {
         const shop=field.id?.match(/^shop-(own|rival)-(clicks|screens|fields|timeMin)$/);
+        if (field.validity?.badInput) return field.validationMessage || 'Enter a valid value.';
         if (shop && field.validity?.valueMissing) {
             const item={clicks:'clicks',screens:'screens',fields:'fields',timeMin:'minutes'}[shop[2]];
             return 'Enter the number of '+item+' for '+(shop[1]==='rival'?'the rival app':'your app')+'. Use 0 if none were needed.';
@@ -227,14 +229,10 @@
         return field.validationMessage || 'Check this field before continuing.';
     }
     function suggest(field) {
-        if (!field.isConnected || !field.validity || field.validity.valid || invalidBatch) return;
-        invalidBatch=true;
-        queueMicrotask(()=>{invalidBatch=false;});
-        const now=Date.now(),prior=attempts.get(field);
-        if (prior!==undefined && now-prior<25000) return;
-        attempts.set(field,now);
+        if (field===helpField && help?.isConnected) return;
         clearTimeout(struggleTimer);
         clearHelp();
+        if (dismissed.has(field)) return;
         helpField=field;
         help=document.createElement('div');
         help.id='amr-field-advice';
@@ -243,7 +241,7 @@
         text.id='amr-field-advice-text';
         text.setAttribute('role','status');
         close.type='button';close.setAttribute('aria-label','Dismiss field hint');close.textContent='×';
-        close.addEventListener('click',()=>{clearHelp();field.focus({preventScroll:true});});
+        close.addEventListener('click',()=>{dismissed.add(field);clearHelp();field.focus({preventScroll:true});});
         help.append(text,close);
         const cell=field.closest('td');
         const row=cell?.closest('tr');
@@ -260,14 +258,33 @@
         text.textContent=fieldAdvice(field);
     }
     for (const type of ['input','change']) document.addEventListener(type,event=>{
-        attempts.delete(event.target);
+        dismissed.delete(event.target);
+        invalidFields.delete(event.target);
         if (event.target===helpField) clearHelp();
     },true);
-    document.addEventListener('reset',clearHelp,true);
-    window.addEventListener('amr-sync-scope-change',clearHelp);
+    function resetAdvice() {
+        clearTimeout(validationTimer);
+        invalidFields.clear();
+        clearHelp();
+    }
+    document.addEventListener('reset',resetAdvice,true);
+    window.addEventListener('amr-sync-scope-change',resetAdvice);
+    window.addEventListener('amr-task-changing',resetAdvice);
+    window.addEventListener('hashchange',resetAdvice);
+    // A submission fires one invalid event per field. Microtasks may run
+    // between them. Wait until native validation has chosen the first focus.
+    function showInvalidField() {
+        const fields=[...invalidFields].filter(field=>field.isConnected && field.validity &&
+            !field.validity.valid && field.getClientRects().length);
+        invalidFields.clear();
+        if (!fields.length) return;
+        suggest(fields.includes(document.activeElement)?document.activeElement:fields[0]);
+    }
     document.addEventListener('invalid', event => {
         if (!event.target.closest?.('#app-content') || event.target.type === 'password') return;
-        suggest(event.target);
+        invalidFields.add(event.target);
+        clearTimeout(validationTimer);
+        validationTimer=setTimeout(showInvalidField,0);
         if (help) return;
         const state = window.AmrPose?.current;
         failure(state?.activity?.tool || (state?.pose.startsWith('tool-') && state.pose.slice(5)));
