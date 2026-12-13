@@ -1325,6 +1325,59 @@ test('turning back from inversion or a face-down pause cannot startle again on t
     }
 });
 
+test('lifting a rested phone to read after a touch does not startle or keep looking down', async () => {
+    for (const tapFirst of [false,true]) {
+        const s=await phoneStage(), seen=[];
+        const paint=s.window.AmrArt.paint;
+        s.window.AmrArt.paint=(el,pose,ready)=>{seen.push(pose);paint(el,pose,ready);};
+        s.tilt(0);s.tick(12300);
+        if (tapFirst) {
+            s.document.emit('pointerdown',{pointerType:'touch',isPrimary:true,clientX:30,clientY:130});
+            s.document.emit('pointercancel');s.tick(800);
+        }
+        // The tabletop angle should no longer mean straight ahead after pickup.
+        for(const beta of [12,24,44,54,60,65]){s.tilt(beta);s.tick(350);}
+        s.tick(1400);s.tilt(65);s.tick(300);
+        assert.equal(seen.some(p=>/startle|gaze-down/.test(p)),false,seen.join(','));
+        if (!tapFirst) assert.equal(seen.filter(p=>p==='curious-return').length,1);
+        for(const y of [100,400,270]) {
+            s.document.emit('scroll',{target:s.node({scrollTop:y})});
+            s.tick(1050);s.tilt(65);s.tick(300);
+            assert.doesNotMatch(s.pose(),/startle|gaze-down/);
+            assert.ok(Math.abs(Number(s.figure.style['--amr-head-y']||0)) < .1);
+        }
+        for (const sign of [-1,1]) {
+            s.tilt(65,sign*38);s.tick(280);
+            assert.ok(sign*Number(s.figure.style['--amr-tilt-x'])>.45,'side tilt still works');
+            s.tilt(65);s.tick(850);
+        }
+        s.tilt(43);s.tick(350);
+        assert.equal(s.pose(),'lean-in','a deliberate forward tilt still works');
+        for(const beta of [32,24,11,2,0]){s.tilt(beta);s.tick(300);}
+        assert.equal(seen.some(p=>p.includes('startle')),false,'return to table');
+    }
+});
+
+test('a resting phone can switch from gravity to orientation on pickup and still read both sides',async()=>{
+    const s=await phoneStage();
+    s.gravity(9.8);s.tick(12500);
+    s.document.emit('scroll',{target:s.node({scrollTop:70})});s.tick(1150);
+    for (const [beta,gamma] of [[0,1],[3,18],[24,17],[44,1],[55,-14],[62,-6],[64,0]]) {
+        s.tilt(beta,gamma);s.tick(210);
+        assert.doesNotMatch(s.pose(),/startle|gaze-down/);
+    }
+    s.tick(3000);
+    s.tilt(63,0);s.tick(450);
+    assert.doesNotMatch(s.pose(),/startle|gaze-down/);
+    for(const sign of [1,-1]) {
+        s.tilt(63,40*sign);s.tick(260);
+        assert.ok(sign*Number(s.figure.style['--amr-tilt-x'])>.5);
+    }
+    s.window.emit('pagehide');s.window.emit('pageshow');
+    s.tilt(0);s.tilt(40);
+    assert.equal(s.pose(),'startle','an old lift never applies to a new session');
+});
+
 test('flat Playful phone rests after 12s without further samples, then a pickup wakes it once',async()=>{
     const s=await phoneStage(), rests=[];
     s.window.addEventListener('amr-phone-rest',e=>rests.push(e.detail.resting));

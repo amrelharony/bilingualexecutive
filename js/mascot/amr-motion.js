@@ -524,6 +524,7 @@
         forgetRest();
         resetPhone();
         tiltSector = null;
+        readingLift = null;
         neutral = gravitySign = null;
         gravityReady = motionReady = tiltStartled = false; lowSince = flying = null; tiltX = 0; sensorZone = ''; lastSensorCue = -9000;
         if (!keepSpin) spinUntil = 0;
@@ -735,9 +736,31 @@
     let knockAt = -Infinity, lastBump = -Infinity, lastImpact = -Infinity;
     const freePhone = () => listening && !preview && expressive() && !checkingTilt() && !touching && !look &&
         !window.AmrLife?.cautious?.();
+    // Touching a sleeping phone wakes Amr before the phone actually moves.
+    // Keep the lift independent of the nap and of subsequent scroll events.
+    // Learn pitch only, so a side tilt during pickup is still visible.
+    let readingLift;
+    function readingPitch(pitch, now) {
+        const lift = readingLift;
+        if (!lift) return pitch;
+        if (neutral.z < .9 || pitch < -10 || pitch > 100) {
+            readingLift = null;
+            return pitch;
+        }
+        if (pitch < 8) {
+            if (lift.until) readingLift = null;
+            return pitch;
+        }
+        lift.until ??= now + 2400;
+        if (now <= lift.until) lift.pitch = pitch;
+        // Fade the offset on the way back to the table. Setting a phone
+        // down should not produce a second, opposite startle.
+        return Math.max(pitch - lift.pitch, -Math.min(28, pitch / 2));
+    }
     function phoneRest(resting) {
         if (napping === resting) return;
         napping = resting;
+        if (resting && neutral?.z >= .9) readingLift = {};
         window.dispatchEvent(new CustomEvent('amr-phone-rest',{detail:{resting}}));
     }
     function resetPhone() {
@@ -849,10 +872,11 @@
         return true;
     }
     function applyTilt(source, x, y, z, angles) {
-        const [horizontal, vertical] = relativeTilt(x, y, z, screenAngle(), source, angles);
+        const [horizontal, pitch] = relativeTilt(x, y, z, screenAngle(), source, angles);
+        const now = performance.now();
+        const vertical = readingPitch(pitch, now);
         signal(source);
         shareTilt(clamp(horizontal / 90), clamp(vertical / 120));
-        const now = performance.now();
         if (preview || touching || look || document.activeElement?.matches(formField) || interrupted() && !checkingTilt()) return;
         if (phonePlay && freePhone()) {
             const spin = phonePlay.wheel?.(angles ? angles.alpha*180/Math.PI : null,z,now);
