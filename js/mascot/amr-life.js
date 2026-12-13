@@ -549,7 +549,13 @@
 
     // The offline expression crosses two sheets. Load both while a connection
     // exists. They also contain every frame of the acknowledgement on return.
-    let offline = window.navigator?.onLine === false;
+    function disconnected() {
+        const nav = window.navigator;
+        // Android may leave onLine true until after a new transport is selected.
+        // Only "none" is conclusive. A missing or unknown type is normal.
+        return nav?.onLine === false || nav?.connection?.type === 'none';
+    }
+    let offline = disconnected();
     let noticed = false, networkTimer, hiddenChange;
     function warmNetwork() {
         if (offline || mode !== 'playful' || document.hidden || reduced.matches ||
@@ -595,7 +601,16 @@
     }
     window.addEventListener('offline',()=>networkChanged(true));
     window.addEventListener('online',()=>networkChanged(false));
-    window.navigator?.connection?.addEventListener?.('change',warmNetwork);
+    // The Android quick settings panel can take focus without hiding Chrome.
+    // These passive checks never poll a server or change a device setting.
+    function checkConnection() {
+        const down = disconnected();
+        if (offline !== down) networkChanged(down);
+        else if (!down) warmNetwork();
+    }
+    window.addEventListener('focus',checkConnection);
+    window.addEventListener('pageshow',checkConnection);
+    window.navigator?.connection?.addEventListener?.('change',checkConnection);
 
     // Optional browser signal. Never persist readings or request permission.
     let battery, low = false, generation = 0;
@@ -719,8 +734,8 @@
         } else {
             // Android quick settings can obscure the tab for the transition.
             // Re-check after the figure has been restored, never while hidden.
-            if (typeof window.navigator?.onLine === 'boolean' && offline !== !window.navigator.onLine) {
-                offline = !window.navigator.onLine;
+            if (offline !== disconnected()) {
+                offline = disconnected();
                 // An event can still be in the browser's queue on resume.
                 hiddenChange = hiddenAt;
             }

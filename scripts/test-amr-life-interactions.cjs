@@ -610,3 +610,33 @@ test('A second accepted loss has its own recovery even if online events are unde
         assert.equal(f.actions.length,4,'a suppressed outage has no second acknowledgement');
     }
 });
+
+test('visible Android quick settings can lose connectivity without an offline event',()=>{
+    const listeners={};
+    const connection={type:'unknown',addEventListener(name,fn){listeners[name]=fn;}};
+    const nav={onLine:true,connection}, f=page('playful',12,nav);
+    f.window.send('focus');
+    listeners.change();
+    assert.deepEqual(f.actions,[]);
+    connection.type='none';listeners.change();
+    f.window.send('focus');
+    f.advance(1700);
+    connection.type='wifi';listeners.change();
+    f.window.send('online');
+    assert.deepEqual(f.actions,['feel-concerned-1','agree']);
+    f.advance(11000);
+    nav.onLine=false;
+    f.window.send('focus');f.advance(1800);
+    nav.onLine=true;
+    f.window.send('pageshow');
+    assert.deepEqual(f.actions,['feel-concerned-1','agree','feel-concerned-1','agree']);
+});
+
+test('focus and radio changes stay silent when the reader is using a tool or quiet mode',()=>{
+    const nav={onLine:true}, f=page('playful',12,nav);
+    f.pose('tool-dataswamp');nav.onLine=false;f.window.send('focus');
+    f.pose('book');nav.onLine=true;f.window.send('focus');
+    f.mode('quiet');nav.onLine=false;f.window.send('pageshow');
+    f.advance(3000);nav.onLine=true;f.window.send('focus');
+    assert.deepEqual(f.actions,[]);
+});
