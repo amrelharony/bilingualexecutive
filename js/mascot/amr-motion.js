@@ -740,7 +740,7 @@
     // Keep the lift independent of the nap and of subsequent scroll events.
     // Learn pitch only, so a side tilt during pickup is still visible.
     let readingLift;
-    function readingPitch(pitch, now) {
+    function readingPitch(pitch, z, now) {
         const lift = readingLift;
         if (!lift) return pitch;
         if (neutral.z < .9 || pitch < -10 || pitch > 100) {
@@ -748,7 +748,9 @@
             return pitch;
         }
         if (pitch < 8) {
-            if (lift.until) readingLift = null;
+            // A quick set-down after a pickup may last only a fraction of
+            // a second. Re-arm without requiring a second 12-second nap.
+            if (lift.until && z > .96) readingLift = {};
             return pitch;
         }
         lift.until ??= now + 2400;
@@ -874,7 +876,7 @@
     function applyTilt(source, x, y, z, angles) {
         const [horizontal, pitch] = relativeTilt(x, y, z, screenAngle(), source, angles);
         const now = performance.now();
-        const vertical = readingPitch(pitch, now);
+        const vertical = readingPitch(pitch, z, now);
         signal(source);
         shareTilt(clamp(horizontal / 90), clamp(vertical / 120));
         if (preview || touching || look || document.activeElement?.matches(formField) || interrupted() && !checkingTilt()) return;

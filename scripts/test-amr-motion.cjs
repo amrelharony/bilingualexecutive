@@ -1378,6 +1378,22 @@ test('a resting phone can switch from gravity to orientation on pickup and still
     assert.equal(s.pose(),'startle','an old lift never applies to a new session');
 });
 
+test('a second pickup immediately after setting the phone flat remains calm',async()=>{
+    const s=await phoneStage();
+    s.tilt(0);s.tick(12500);
+    s.document.emit('scroll',{target:s.node({scrollTop:420})});s.tick(1500);
+    for (const pitch of [10,45,67,62,64,39,7,0,-2,33,74,76,61,61]) {
+        s.tilt(pitch);s.tick(250);
+        assert.doesNotMatch(s.pose(),/startle|gaze-down/);
+    }
+    s.tick(3200);s.tilt(61);s.tick(300);
+    assert.equal(s.pose(),'idle');
+    for(const sign of [-1,1]) {
+        s.tilt(61,sign*40);s.tick(320);
+        assert.ok(sign*Number(s.figure.style['--amr-tilt-x'])>.5);
+    }
+});
+
 test('flat Playful phone rests after 12s without further samples, then a pickup wakes it once',async()=>{
     const s=await phoneStage(), rests=[];
     s.window.addEventListener('amr-phone-rest',e=>rests.push(e.detail.resting));
