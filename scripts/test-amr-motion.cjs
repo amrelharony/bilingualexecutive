@@ -909,6 +909,27 @@ test('moving outward or dropping inside bottom navigation leaves Amr in the rese
     assert.ok(s.saved());
 });
 
+test('a pin keeps the same screen coordinate as the bottom navigation and toolbar change', () => {
+    const s=stage(), query=s.document.querySelector;
+    let book=true;
+    s.document.querySelector=k=>k==='.section-nav' && book ? {
+        getBoundingClientRect:()=>({top:730,bottom:840,right:420,height:110})
+    } : k==='.companion-bar' ? {
+        getBoundingClientRect:()=>({top:0,bottom:book?70:56,height:book?70:56})
+    } : query(k);
+    s.window.emit('resize');s.tick(30);
+    s.point('pointerdown',360,780);s.tick(130);
+    s.point('pointermove',215,480);s.tick(130);s.point('pointerup',215,480);
+    s.tick(1000);
+    const pinned=s.box();
+    assert.equal(pinned.top,432);
+    for (const show of [false,true,false]) {
+        book=show;
+        s.window.emit('resize');s.tick(100);
+        assert.deepEqual(s.box(),pinned);
+    }
+});
+
 test('a moving control takes priority without displacing the corner or a manually placed Amr', () => {
     let controls=[];
     const panel = {querySelectorAll:()=>controls};

@@ -195,7 +195,8 @@
         const yMin = Math.max(top, Math.min(ceiling, floor - figure.offsetHeight));
         return {
             xMin: left, xMax: Math.max(left, right - figure.offsetWidth),
-            yMin, yMax: Math.max(yMin, floor - figure.offsetHeight), besideNav
+            yMin, yMax: Math.max(yMin, floor - figure.offsetHeight), besideNav,
+            screenTop: top, screenSpan: Math.max(0, bottom - top - figure.offsetHeight)
         };
     }
     const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -233,7 +234,9 @@
         const b = frameBounds(inCorner());
         const x = userPosition?.x ?? (preferredSide === 'right' ? 1 : 0);
         const y = userPosition?.y ?? (preferredEdge === 'bottom' ? 1 : 0);
-        place(b.xMin + x * (b.xMax - b.xMin), b.yMin + y * (b.yMax - b.yMin), b);
+        // A pin belongs to the screen. Navigation and the keyboard can limit
+        // the visible position without scaling or overwriting the saved point.
+        place(b.xMin + x * (b.xMax - b.xMin), clamp(b.screenTop + y * b.screenSpan, b.yMin, b.yMax), b);
         if (status.dataset.notice==='pin') statusLayout();
         if (scrollTimer) return;
         const box = figure.getBoundingClientRect();
@@ -292,7 +295,7 @@
         if (Math.hypot(x-origin.left,y-origin.top)<2) { position();return false; }
         userPosition = {
             x: b.xMax > b.xMin ? (x-b.xMin)/(b.xMax-b.xMin) : userPosition?.x ?? .5,
-            y: b.yMax > b.yMin ? (y-b.yMin)/(b.yMax-b.yMin) : userPosition?.y ?? .5
+            y: b.screenSpan > 0 ? clamp((y-b.screenTop)/b.screenSpan,0,1) : userPosition?.y ?? .5
         };
         // Preserve the user's exact position, even if the content beneath it changes.
         position();
