@@ -23,7 +23,7 @@
     const heading = phone.querySelector('h2');
     let display = 0, expiresAt = 0, expiryTimer = 0, issuing = Promise.resolve();
     let activeScan = null, joining = false;
-    let poll, subscription, resumeTool;
+    let poll, subscription, resumeTool, resumeTask;
 
     // A one-off acknowledgement is independent of the private link and its lookup ticket.
     // The channel receives no inputs or results. It can only dismiss this invitation.
@@ -103,16 +103,29 @@
         if (!desktop.open) desktop.showModal();
         issuing = issuing.then(async () => {
             if (request !== display) return;
-            if (!sync.state().linked) await sync.create();
+            const id = app()?.currentTool?.id;
+            const tasks = window.AmrTasks;
+            const selected = window.AmrComparisons?.supportsTasks(id) ? tasks?.key(id) : null;
+            if (!sync.state().linked) {
+                await sync.create();
+                // A first connection changes storage scope. Retain the task only
+                // if its saved result really was imported into the new history.
+                if (selected && window.AmrResultMemory?.get(id,selected)) tasks.select(id,selected);
+            }
             if (request !== display) return;
             const invite = await sync.createQrInvite();
             if (request !== display) {
                 await sync.cancelQrInvite(invite.token).catch(() => {});
                 return;
             }
-            const id = app()?.currentTool?.id;
-            // Optional catalog id in the stripped fragment only. No task names or values.
-            const suffix = /^[a-z0-9_-]{1,48}$/i.test(id || '') ? '~' + id : '';
+            // Only saved tasks can travel. The hint is different for every invitation.
+            const hint = selected && sync.qrTaskHint ?
+                await sync.qrTaskHint(invite.token,id,selected).catch(() => '') : '';
+            const suffix = /^[a-z0-9_-]{1,48}$/i.test(id || '') ? '~' + id + (hint ? '~' + hint : '') : '';
+            if (request !== display) {
+                await sync.cancelQrInvite(invite.token).catch(() => {});
+                return;
+            }
             await qr.draw(canvas, invite.url + suffix);
             if (request !== display) return;
             expiresAt = invite.expiresAt;
@@ -160,7 +173,7 @@
         if (desktop.open) desktop.close();
         if (!phone.open) phone.showModal();
         activeScan = next;
-        resumeTool = null;
+        resumeTool = resumeTask = null;
         browse.hidden = true;
         heading.textContent = 'Link this phone?';
         done.hidden = true;
@@ -180,10 +193,22 @@
             const result = await sync.joinQrInvite(attempt.token);
             if (!result.alreadyLinked) window.dispatchEvent(new Event('amr-device-linked'));
             acknowledge(attempt.token).catch(() => {});
+            const tool = toolById(attempt.tool);
+            let task = null;
+            if (tool && attempt.hint && sync.qrTaskHint) {
+                if (result.alreadyLinked) await sync.refresh().catch(() => {});
+                const rows = window.AmrResultMemory.all().filter(r => r.snapshot.tool === tool.id);
+                const matches = await Promise.all(rows.map(async ({snapshot:s}) =>
+                    (await sync.qrTaskHint(attempt.token,tool.id,s.taskKey).catch(() => '')) === attempt.hint ?
+                        s.taskKey : null));
+                task = matches.find(Boolean);
+            }
             if (scan.read() === attempt) {
-                finish(result.alreadyLinked ? 'Already linked' : 'Your phone is linked',
-                    result.phase === 'synced' ? 'Amr can now compare your results across both devices.' : 'Amr will sync your saved results when the connection is ready.',
-                    toolById(attempt.tool));
+                resumeTask = task;
+                const message = task ? 'Continue with ' + window.AmrTasks.label(tool.id,task) + ' on this phone.' :
+                    attempt.hint ? 'Check the selected task before your next run. The desktop task is not available here yet.' :
+                    result.phase === 'synced' ? 'Amr can now compare your results across both devices.' : 'Amr will sync your saved results when the connection is ready.';
+                finish(result.alreadyLinked ? 'Already linked' : 'Your phone is linked', message, tool);
             }
         } catch (error) {
             if (scan.read() === attempt) {
@@ -206,7 +231,10 @@
         phone.close();
         const view = app();
         if (view?.showLanding) view.enterApp();
-        if (tool) view?.resumeById(tool.id);
+        if (tool) {
+            if (resumeTask && window.AmrResultMemory?.get(tool.id,resumeTask)) window.AmrTasks?.select(tool.id,resumeTask);
+            view?.resumeById(tool.id);
+        }
         else view?.navigateToSection?.('forge');
     }
     done.addEventListener('click', () => leave(resumeTool));

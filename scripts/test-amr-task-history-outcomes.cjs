@@ -216,3 +216,30 @@ test('a storage removal from another tab clears the matching rendered result onl
     assert.equal(model.result,null);
     assert.equal(model.history.length,0);
 });
+
+test('a saved task survives a same-tab reload without crossing device, deletion or clear boundaries',()=>{
+    const {window,context,receipts,signal}=browser();
+    const tab=new Map();
+    window.sessionStorage={getItem:k=>tab.get(k)||null,setItem:(k,v)=>tab.set(k,v),removeItem:k=>tab.delete(k)};
+    const reload=()=>{runInNewContext(read('js/mascot/amr-tasks.js'),context);return window.AmrTasks};
+    const tool='dataswamp',original=window.AmrTasks.key(tool);
+    const key=tool+'/'+alpha;
+    receipts.set(key,{snapshot:{tool,taskKey:alpha,caption:'private indicator'}});
+    window.AmrTasks.select(tool,alpha);
+    assert.doesNotMatch(JSON.stringify([...tab]),/private indicator/);
+    assert.equal(reload().key(tool),alpha);
+    window.owner='different-epoch';
+    assert.equal(reload().key(tool),original);
+    window.AmrTasks.select(tool,alpha);
+    receipts.delete(key);
+    assert.equal(reload().key(tool),original);
+    receipts.set(key,{snapshot:{tool,taskKey:alpha}});
+    window.AmrTasks.select(tool,alpha);
+    signal('amr-stored-results-change',{removed:true,key});
+    assert.equal(reload().key(tool),original);
+    window.AmrTasks.select(tool,alpha);
+    window.AmrTasks.clear();
+    assert.equal(reload().key(tool),original);
+    window.sessionStorage.getItem=()=>{throw Error('blocked')};
+    assert.equal(reload().key(tool),original);
+});

@@ -491,7 +491,9 @@ function stage() {
     }
     const reduced = node({matches:false}), shell = node({_x_dataStack:[]});
     const body = node({classList:{contains:() => false}});
-    const button = node({setAttribute() {}, querySelector:() => ({})}), pageToggle = node({setAttribute() {}, querySelector:() => ({})});
+    const tiltLabel = {};
+    const button = node({setAttribute(k,v) {this[k]=v;}, querySelector:() => tiltLabel});
+    const pageToggle = node({setAttribute(k,v) {this[k]=v;}, getAttribute(k) {return this[k];}, querySelector:() => ({})});
     const sprite = node({toggleAttribute() {}}), note = node({hidden:true});
     const box = () => {
         const left = parseInt(container.style.left) || 0, top = parseInt(container.style.top) || 0;
@@ -522,7 +524,7 @@ function stage() {
     const window = node({
         isSecureContext:true, DeviceOrientationEvent:{}, DeviceMotionEvent:{},
         Alpine:{$data:() => ({viewMode:'book'}), effect:f => f(), nextTick:f => f()},
-        safeStorage:{get() {}, getJSON() {}, setJSON(key, value) { saved = value; },remove(){saved=undefined;}},
+        safeStorage:{get() {}, set() {}, getJSON() {}, setJSON(key, value) { saved = value; },remove(){saved=undefined;}},
         AmrArt:{has:() => true, paint(el, pose) { paint = pose; }, cancel() {}},
         AmrLife:{mode:'balanced'}, openAmr() { chats++; }
     });
@@ -542,7 +544,7 @@ function stage() {
     }
     tick(30);
     return {
-        window, document, figure, sprite, button, tick, node, hovers,automatic,statusNodes,
+        window, document, figure, sprite, button, tiltLabel, pageToggle, tick, node, hovers,automatic,statusNodes,
         loadLife() {
             document.documentElement=node();
             runInNewContext(readFileSync(join(root,'js/mascot/amr-life.js'),'utf8'),context,{filename:'amr-life.js'});
@@ -745,6 +747,96 @@ test('tilt needs a trusted opt-in, shake needs reversals, quiet mode and reduced
     s.reduce(); tilt(0,10); tilt(-26,10); s.tick(400);
     assert.equal(s.pose(),'idle');
     assert.equal(s.figure.style['--amr-head-x'],undefined);
+});
+
+test('tilt uses the resting screen angle and does not startle at an Euler wrap or near upright', async () => {
+    const s = stage(), samples = [];
+    const tilt = (gamma,beta) => s.window.emit('deviceorientation',{gamma,beta});
+    s.window.addEventListener('app-tilt-sample', e => samples.push(e.detail));
+    s.button.emit('click',{isTrusted:true}); await flush();
+    tilt(89,0);
+    assert.deepEqual([samples.at(-1).roll,samples.at(-1).pitch],[0,0]);
+    // These two landscape readings differ by only two physical degrees.
+    tilt(-89,-180);
+    assert.ok(Math.abs(samples.at(-1).roll - 2/90) < .001);
+    assert.ok(Math.abs(samples.at(-1).pitch) < .001);
+    assert.equal(s.pose(),'idle');
+    for (const [angle,beta] of [[90,25],[270,-25],[-90,-25]]) {
+        s.window.orientation=angle;
+        s.window.emit('orientationchange'); s.tick(1050);
+        tilt(0,0); tilt(0,beta);
+        assert.equal(s.pose(),'balance-right');
+        assert.ok(Math.abs(samples.at(-1).roll - 25/90) < .001);
+        assert.ok(Math.abs(samples.at(-1).pitch) < .001);
+    }
+    s.window.orientation=0;
+    s.window.emit('orientationchange'); s.tick(1050);
+    tilt(0,89); tilt(-82,89);
+    assert.equal(s.pose(),'idle');
+    assert.ok(Math.abs(samples.at(-1).roll) < .02);
+    s.window.emit('orientationchange'); s.tick(1050);
+    tilt(0,180); tilt(26,180);
+    assert.ok(Number.isFinite(samples.at(-1).roll));
+    assert.ok(Number.isFinite(samples.at(-1).pitch));
+});
+
+test('acceleration alone never confirms tilt, valid orientation can arrive late and a silent retry times out', async () => {
+    const s = stage();
+    const enable = async () => { s.button.emit('click',{isTrusted:true}); await flush(); };
+    await enable();
+    s.window.emit('deviceorientation',{gamma:null,beta:null});
+    s.window.emit('devicemotion',{acceleration:{x:0,y:0,z:0}});
+    assert.match(s.tiltLabel.textContent,/Waiting/);
+    s.tick(5001);
+    assert.match(s.tiltLabel.textContent,/Motion only/);
+    s.window.emit('deviceorientation',{gamma:0,beta:35});
+    assert.equal(s.tiltLabel.textContent,'Disable tilt');
+    s.window.emit('pagehide');
+    s.window.emit('deviceorientation',{gamma:30,beta:35});
+    assert.equal(s.pose(),'idle');
+    s.window.emit('pageshow');
+    s.window.emit('devicemotion',{acceleration:{x:null,y:null,z:null}});
+    s.tick(5001);
+    assert.match(s.tiltLabel.textContent,/No tilt signal/);
+    assert.equal(s.button['aria-pressed'],'false');
+    await enable();
+    s.window.emit('deviceorientation',{gamma:0,beta:35});
+    s.window.emit('deviceorientation',{gamma:26,beta:35});
+    assert.equal(s.pose(),'balance-right');
+    s.mode('professional');
+    s.tick(5001);
+    assert.equal(s.button['aria-pressed'],'false');
+});
+
+test('hidden Amr does not request sensors and a pending permission cannot re-enable tilt after Quiet mode', async () => {
+    const s = stage();
+    let resolve, prompts=0;
+    s.window.DeviceOrientationEvent.requestPermission = () => {
+        prompts++;
+        return new Promise(done => { resolve=done; });
+    };
+    s.pageToggle.emit('click');
+    s.button.emit('click',{isTrusted:true});
+    assert.equal(prompts,0);
+    s.pageToggle.emit('click');
+    s.button.emit('click',{isTrusted:true});
+    assert.equal(prompts,1);
+    s.mode('quiet'); s.mode('balanced');
+    resolve('granted'); await flush();
+    assert.equal(s.button['aria-pressed'],'false');
+    assert.equal(s.tiltLabel.textContent,'Enable tilt');
+    s.window.DeviceOrientationEvent.requestPermission = async () => 'denied';
+    s.window.DeviceMotionEvent.requestPermission = async () => { throw new Error('denied'); };
+    s.button.emit('click',{isTrusted:true}); await flush();
+    assert.equal(s.button['aria-pressed'],'false');
+    assert.match(s.tiltLabel.textContent,/blocked/);
+    s.window.DeviceMotionEvent.requestPermission = async () => 'granted';
+    s.button.emit('click',{isTrusted:true}); await flush();
+    s.window.emit('devicemotion',{acceleration:{x:0,y:0,z:0}});
+    s.window.emit('deviceorientation',{gamma:0,beta:0});
+    s.window.emit('deviceorientation',{gamma:27,beta:0});
+    assert.match(s.tiltLabel.textContent,/Motion only/);
+    assert.equal(s.pose(),'idle');
 });
 
 test('rapid scrolling braces once and recovers, a horizontal swipe near Amr moves his jacket', () => {

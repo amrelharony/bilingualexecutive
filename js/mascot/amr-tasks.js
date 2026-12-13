@@ -8,6 +8,28 @@
     const valid=key=>/^t1\.[0-9a-f]{32}$/.test(key);
     const colors='Amber Azure Coral Indigo Jade Lime Olive Plum Ruby Silver Sky Teal Violet Gold Mint Rose'.split(' ');
     const nouns='Bay Brook Cedar Coast Dune Fern Glen Hill Lake Leaf Meadow Ridge River Spring Vale Wood'.split(' ');
+    // A reload in the same tab should not silently put the next result in the
+    // unnamed history. Remember only task identifiers, never form values or nicknames.
+    const tabKey = 'amr_selected_tasks_v1';
+    const scope = () => window.AmrMemorySync?.historyScope?.() || 'device';
+    function remember() {
+        try {
+            if (selected.size) window.sessionStorage.setItem(tabKey,JSON.stringify({scope:scope(),tasks:[...selected]}));
+            else window.sessionStorage.removeItem(tabKey);
+        } catch { /* Keep the active task in memory in restricted browsers. */ }
+    }
+    try {
+        const prior = JSON.parse(window.sessionStorage.getItem(tabKey));
+        if (prior?.scope === scope() && Array.isArray(prior.tasks)) {
+            for (const pair of prior.tasks) {
+                if (!Array.isArray(pair)) continue;
+                const [tool,id] = pair;
+                if (typeof tool === 'string' && api.supportsTasks(tool) && valid(id) &&
+                    window.AmrResultMemory?.get(tool,id)) selected.set(tool,id);
+            }
+        }
+        remember();
+    } catch { /* A new tab starts with the original history. */ }
     const key=tool=>selected.get(tool) || api.defaultKey(tool);
     const label=(tool,id)=>{
         if (!api.supportsTasks(tool)) return '';
@@ -32,6 +54,7 @@
             window.dispatchEvent(new CustomEvent('amr-task-changing',{detail:{tool}}));
             if (valid(id)) selected.set(tool,id);
             else selected.delete(tool);
+            remember();
             if (window.StorageHelpers?.isCalculator?.(tool)) window.StorageHelpers.refreshPanel(tool,true);
             else if (tool===mount?.tool) window.RunReview?.reset?.(mount.panel);
             if (tool===mount?.tool) refresh();
@@ -148,6 +171,7 @@
     function clear() {
         close();
         selected.clear();
+        remember();
         window.RunReview?.resetAll?.();
         window.StorageHelpers?.refreshAll?.();
         refresh();
@@ -164,6 +188,7 @@
             if (selected.get(tool)===id) selected.delete(tool);
             if (wasActive) window.StorageHelpers.refreshPanel(tool,true);
         } else if (selected.get(tool)===id) selected.delete(tool);
+        remember();
         refresh();
     });
     window.AmrTasks=Object.freeze({key,label,identifier,select,attach,clear});

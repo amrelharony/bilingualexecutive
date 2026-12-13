@@ -137,7 +137,7 @@ document.addEventListener('alpine:init', () => {
             } else {
                 verdictKey = 'POST_OFFICE';
                 title = `Post Office of the Rail Era — present but irrelevant.`;
-                desc  = `Default-channel claim ${s.defaultChannelClaim}/100. You complied minimally. Customers now use a fintech app to access the rail — and increasingly use that fintech for everything else too.`;
+                desc  = `Default-channel claim ${s.defaultChannelClaim}/100. Customer adoption ${s.customerAdoption}%. Your app fell short of the 30/100 claim needed for a competitive position.`;
                 lesson = 'Your default-channel claim is below 30/100. Try a different distribution choice and check how many customers use the rail through your app.';
                 color = 'text-orange-400'; bg = 'bg-orange-500/15 border-orange-500/40';
             }

@@ -2697,12 +2697,21 @@ window.AmrScenarioModels.register("roi", ({window,document,Alpine,setTimeout,cle
         },
 
         formatMoney(value) {
-            return Number(value).toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 2 });
+            // Fractional staffing costs can leave a real sub-cent shortfall.
+            const amount = Number(value);
+            const precision = amount && Math.abs(amount) < .01 ?
+                { maximumSignificantDigits: 3 } : { minimumFractionDigits: 0, maximumFractionDigits: 2 };
+            return amount.toLocaleString('en-US', { style: 'currency', currency: 'USD', ...precision });
         },
 
         calculate() {
-            Alpine.store('gamification').trackToolUse('roi', 'forge'); Alpine.store('gamification').trackCalculation('Pilot ROI');
-            if (!this.inputs.name) return _toast("Please name the project.", 'warning');
+            const projectName = this.inputs.name?.trim();
+            if (!projectName) {
+                this.results = null;
+                return _toast("Please name the project.", 'warning');
+            }
+            Alpine.store('gamification').trackToolUse('roi', 'forge');
+            Alpine.store('gamification').trackCalculation('Pilot ROI');
             
             const i = this.inputs;
             
@@ -2764,7 +2773,7 @@ window.AmrScenarioModels.register("roi", ({window,document,Alpine,setTimeout,cle
             const cycleChange = $am("cycleChange","===",(oldWeeks),(newWeeks)) ? 'No change' :
                 $am("cycleChange","+",(this.formatWeeks($am("cycleChange","abs",($am("cycleChange","-",(oldWeeks),(newWeeks)))))),($am("cycleChange","<",(newWeeks),(oldWeeks)) ? ' faster' : ' slower'));
             this.results = {
-                projectName: i.name.trim(), oldWeeks, newWeeks, cycleChange, nextStep, payback, compactPayback, roiText,
+                projectName, oldWeeks, newWeeks, cycleChange, nextStep, payback, compactPayback, roiText,
                 totalInvestment,
                 annualValue,
                 netProfit1Year,
@@ -11779,7 +11788,7 @@ document.addEventListener('alpine:init', () => {
             { quarter: 5, hidden: 'Test coverage is 12% (contract said 80%).',                  surfaceableBy: ['demo'] },
             { quarter: 6, hidden: 'Performance is 4× slower than spec under load.',             surfaceableBy: ['demo'] },
             { quarter: 7, hidden: 'Vendor invoiced $4M for "discovery" not in original SOW.',  surfaceableBy: ['docs','demo'] },
-            { quarter: 8, hidden: 'The product is, frankly, unusable.',                          surfaceableBy: ['demo'] }
+            { quarter: 8, hidden: 'A customer test found a missing payment confirmation.',         surfaceableBy: ['demo'] }
         ],
 
         init() {},
@@ -11815,8 +11824,8 @@ document.addEventListener('alpine:init', () => {
             // Did this approach surface the hidden problem?
             const surfaced = evt && evt.surfaceableBy.includes(approachId);
             const reveal = surfaced
-                ? { type: 'surfaced',  text: `🚨 SURFACED: ${evt.hidden}` }
-                : { type: 'hidden',    text: `(Hidden: ${evt.hidden})` };
+                ? { type: 'surfaced', text: evt.hidden }
+                : { type: 'hidden', text: 'This review missed an issue. ' + evt.hidden };
 
             // A demonstrated issue can be corrected in this quarter. The
             // base three completion points plus five for a correction make
@@ -11824,6 +11833,7 @@ document.addEventListener('alpine:init', () => {
             if (surfaced && approachId === 'demo') {
                 this.state.qualityScore = Math.min(100,this.state.qualityScore + 4);
                 this.state.actualPct = Math.min(100,this.state.actualPct + 5);
+                reveal.text += ' The team verified a fix during the demo, adding five completion points.';
             }
 
             this.history.push({
@@ -12583,7 +12593,7 @@ document.addEventListener('alpine:init', () => {
             } else {
                 verdictKey = 'POST_OFFICE';
                 title = `Post Office of the Rail Era — present but irrelevant.`;
-                desc  = `Default-channel claim ${s.defaultChannelClaim}/100. You complied minimally. Customers now use a fintech app to access the rail — and increasingly use that fintech for everything else too.`;
+                desc  = `Default-channel claim ${s.defaultChannelClaim}/100. Customer adoption ${s.customerAdoption}%. Your app fell short of the 30/100 claim needed for a competitive position.`;
                 lesson = 'Your default-channel claim is below 30/100. Try a different distribution choice and check how many customers use the rail through your app.';
                 color = 'text-orange-400'; bg = 'bg-orange-500/15 border-orange-500/40';
             }

@@ -94,6 +94,9 @@
     .forge-tool :is(.forge-results, .forge-inputs), .forge-tool :is(.forge-results, .forge-inputs) [tabindex="-1"] { scroll-margin-block-start: 3.75rem; }
     .forge-tool :is(.forge-results, .forge-inputs) :is(input, select, textarea, button, summary) { scroll-margin-block: 3.75rem 1rem; }
     .forge-tool :is(.forge-results, .forge-inputs):focus { outline: none; }
+    /* The save notice and Amr's what-if action appear after the result
+       receives focus. Keep both below the sticky Inputs / Results switch. */
+    .forge-results:focus { overflow-anchor: none; }
     .forge-results[class*="min-h-"] { min-height: 9rem; }
     .forge-results canvas { display: block; max-width: 100%; }
     .forge-results .grid-cols-4, .forge-results .grid-cols-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }

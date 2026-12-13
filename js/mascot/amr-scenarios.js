@@ -2,13 +2,27 @@
    input and click events never count as tool edits, submissions or receipts. */
 (() => {
     'use strict';
-    const models=window.AmrScenarioModels;
     const number=new Intl.NumberFormat('en-US',{maximumFractionDigits:3});
+    const small=new Intl.NumberFormat('en-US',{maximumSignificantDigits:3});
     const format=(value,unit='')=>{
         if (value==null) return 'N/A';
-        return unit.startsWith('$') ? (value<0?'−':'')+'$'+number.format(Math.abs(value))+unit.slice(1)
-            : number.format(value)+unit;
+        const formatter=Math.abs(value)<.001 ? small : number;
+        return unit.startsWith('$') ? (value<0?'−':'')+'$'+formatter.format(Math.abs(value))+unit.slice(1)
+            : formatter.format(value || 0)+unit;
     };
+    function movement(before,after,unit='') {
+        if (before==null || after==null) return '';
+        // Use the displayed precision to avoid both phantom changes and
+        // rounding a real transition through zero away before formatting.
+        if (format(before,unit)===format(after,unit)) return 'No change';
+        const diff=after-before;
+        return (diff>0?'+':'−')+format(Math.abs(diff),unit==='%'?' pts':unit.startsWith('/')?'':unit);
+    }
+    if (typeof module==='object' && module.exports) {
+        module.exports={format,movement};
+        return;
+    }
+    const models=window.AmrScenarioModels;
     const make=(parent,tag,cls,text)=>{
         const el=document.createElement(tag);
         if (cls) el.className=cls;
@@ -211,9 +225,7 @@
             }
             const metric=trial.metrics[0];
             const shown=metric.category || format(metric.value,metric.unit);
-            const diff=prior.value==null || metric.value==null ? null : Number((metric.value-prior.value).toFixed(3));
-            const movement=diff===null ? '' : diff===0 ? 'No change' :
-                (diff>0?'+':'−')+format(Math.abs(diff),metric.unit==='%'?' pts':metric.unit.startsWith('/')?'':metric.unit);
+            const difference=movement(prior.value,metric.value,metric.unit);
             const initial=value===field.start;
             if (!initial && !draw && window.AmrGuide?.visual) {
                 const j=Math.max(0,trial.metrics.findIndex((m,k)=>m.value!==before.metrics[k].value || m.category!==before.metrics[k].category));
@@ -221,11 +233,11 @@
             }
             prompt.textContent=initial ? question : conclusion(id,trial,before);
             next.textContent=initial?'—':shown;
-            delta.textContent=initial?'':movement;
+            delta.textContent=initial?'':difference;
             draw?.(trial.extra,before.extra);
             const other=trial.metrics[1];
             secondary.textContent=other ? other.label+' · '+format(before.metrics[1].value,other.unit)+(initial?'':' → '+format(other.value,other.unit)) : '';
-            note.textContent=initial ? question : metric.label+' '+shown+'. '+movement+'. '+secondary.textContent;
+            note.textContent=initial ? question : metric.label+' '+shown+'. '+difference+'. '+secondary.textContent;
             timer=setTimeout(()=>{ if (sprite.isConnected) paint(sprite,id,initial?null:trial,before); },initial?0:150);
         }
         function choose() {

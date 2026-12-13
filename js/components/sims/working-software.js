@@ -52,7 +52,7 @@ document.addEventListener('alpine:init', () => {
             { quarter: 5, hidden: 'Test coverage is 12% (contract said 80%).',                  surfaceableBy: ['demo'] },
             { quarter: 6, hidden: 'Performance is 4× slower than spec under load.',             surfaceableBy: ['demo'] },
             { quarter: 7, hidden: 'Vendor invoiced $4M for "discovery" not in original SOW.',  surfaceableBy: ['docs','demo'] },
-            { quarter: 8, hidden: 'The product is, frankly, unusable.',                          surfaceableBy: ['demo'] }
+            { quarter: 8, hidden: 'A customer test found a missing payment confirmation.',         surfaceableBy: ['demo'] }
         ],
 
         init() {},
@@ -88,8 +88,8 @@ document.addEventListener('alpine:init', () => {
             // Did this approach surface the hidden problem?
             const surfaced = evt && evt.surfaceableBy.includes(approachId);
             const reveal = surfaced
-                ? { type: 'surfaced',  text: `🚨 SURFACED: ${evt.hidden}` }
-                : { type: 'hidden',    text: `(Hidden: ${evt.hidden})` };
+                ? { type: 'surfaced', text: evt.hidden }
+                : { type: 'hidden', text: 'This review missed an issue. ' + evt.hidden };
 
             // A demonstrated issue can be corrected in this quarter. The
             // base three completion points plus five for a correction make
@@ -97,6 +97,7 @@ document.addEventListener('alpine:init', () => {
             if (surfaced && approachId === 'demo') {
                 this.state.qualityScore = Math.min(100,this.state.qualityScore + 4);
                 this.state.actualPct = Math.min(100,this.state.actualPct + 5);
+                reveal.text += ' The team verified a fix during the demo, adding five completion points.';
             }
 
             this.history.push({

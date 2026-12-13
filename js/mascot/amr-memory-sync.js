@@ -406,6 +406,18 @@
         }
         return lastQrClaim.claim;
     }
+    // A short, one-use reference lets the phone match a previously saved task
+    // after pairing. No reusable task identifier or input is present in the QR.
+    async function qrTaskHint(token, tool, taskKey) {
+        const session = link;
+        if (!session || !tool || !taskKey || !memory.get(tool, taskKey)) return '';
+        const enc = new TextEncoder();
+        const key = await crypto.subtle.importKey('raw', enc.encode(session.code),
+            {name:'HMAC',hash:'SHA-256'}, false, ['sign']);
+        const bytes = enc.encode(JSON.stringify(['amr-qr-task-v1',token,tool,taskKey]));
+        const signature = await crypto.subtle.sign('HMAC',key,bytes);
+        return session === link ? hex(new Uint8Array(signature,0,12)) : '';
+    }
     async function createQrInvite() {
         requireQrCrypto();
         const session = link;
@@ -478,7 +490,7 @@
     window.AmrMemorySync = Object.freeze({state, enqueue, refresh, clear, forget, disconnect, timestamp,
         historyScope:() => link?.epoch || 'device',
         journalScope:() => link?.journal || 'device',
-        createQrInvite, joinQrInvite, cancelQrInvite, qrActive,
+        createQrInvite, joinQrInvite, cancelQrInvite, qrActive, qrTaskHint,
         create:() => connect(randomCode(), true),
         join:value => connect(String(value || '').trim().replace(/[\s-]/g, '').toLowerCase(), false)});
     memory.useScope(link?.epoch);

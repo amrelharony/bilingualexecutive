@@ -307,11 +307,15 @@
                     add(1,'coin','appear',side,sum / largest,1,.85);
                     add(2,'coin','grow',side,sum / largest,Math.ceil(5 * sum / largest),1.9);
                 }
-                const net = r.annualValue - r.totalInvestment;
+                // Use the calculator's verdict, including at fractional-cost
+                // parity. What If previews only carry the two amounts.
+                const raw = r.annualValue - r.totalInvestment;
+                const net = r.netProfit1Year ?? (Math.abs(raw) <= Number.EPSILON * Math.max(r.annualValue,r.totalInvestment) ? 0 : raw);
                 add(1,'scale','balance',net === 0 ? 'center' : net > 0 ? 'right' : 'left',Math.abs(net) / largest,1,2.0);
                 if (r.totalInvestment && (nonnegative(r.paybackMonths) || r.paybackMonths === 'Never')) {
                     const months = r.paybackMonths;
-                    add(2,'clock',months === 'Never' ? 'pulse' : 'grow',months > 12 ? 'right' : 'center',
+                    const late = months !== 'Never' && (months > 12 || (months === 12 && net < 0));
+                    add(2,'clock',months === 'Never' ? 'pulse' : 'grow',late ? 'right' : 'center',
                         months === 'Never' ? 0 : months / 12,1,2.5);
                 }
                 break;

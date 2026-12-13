@@ -17,12 +17,21 @@ document.addEventListener('alpine:init', () => {
         },
 
         formatMoney(value) {
-            return Number(value).toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 2 });
+            // Fractional staffing costs can leave a real sub-cent shortfall.
+            const amount = Number(value);
+            const precision = amount && Math.abs(amount) < .01 ?
+                { maximumSignificantDigits: 3 } : { minimumFractionDigits: 0, maximumFractionDigits: 2 };
+            return amount.toLocaleString('en-US', { style: 'currency', currency: 'USD', ...precision });
         },
 
         calculate() {
-            Alpine.store('gamification').trackToolUse('roi', 'forge'); Alpine.store('gamification').trackCalculation('Pilot ROI');
-            if (!this.inputs.name) return _toast("Please name the project.", 'warning');
+            const projectName = this.inputs.name?.trim();
+            if (!projectName) {
+                this.results = null;
+                return _toast("Please name the project.", 'warning');
+            }
+            Alpine.store('gamification').trackToolUse('roi', 'forge');
+            Alpine.store('gamification').trackCalculation('Pilot ROI');
             
             const i = this.inputs;
             
@@ -84,7 +93,7 @@ document.addEventListener('alpine:init', () => {
             const cycleChange = oldWeeks === newWeeks ? 'No change' :
                 this.formatWeeks(Math.abs(oldWeeks - newWeeks)) + (newWeeks < oldWeeks ? ' faster' : ' slower');
             this.results = {
-                projectName: i.name.trim(), oldWeeks, newWeeks, cycleChange, nextStep, payback, compactPayback, roiText,
+                projectName, oldWeeks, newWeeks, cycleChange, nextStep, payback, compactPayback, roiText,
                 totalInvestment,
                 annualValue,
                 netProfit1Year,

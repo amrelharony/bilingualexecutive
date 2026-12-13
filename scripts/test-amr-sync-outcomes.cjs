@@ -338,3 +338,20 @@ test('QR retries a lost claim response after reload and resumes a partially comp
     await phone.api.refresh();
     assert.equal(phone.result().snapshot.caption,'7 points');
 });
+
+test('only the linked phone can match a QR task hint and the hint changes per scan',async()=>{
+    const {rpc}=qrServer();
+    const a=browser(rpc), b=browser(rpc), other=browser(rpc);
+    const tool='dataswamp', key=await a.tasks().identifier(tool,'Private initiative');
+    await a.api.create();a.run(key,3,Date.now(),tool);await a.api.refresh();
+    const invite=await a.api.createQrInvite();
+    const tag=await a.api.qrTaskHint(invite.token,tool,key);
+    assert.match(tag,/^[0-9a-f]{24}$/);
+    assert.equal(await b.api.qrTaskHint(invite.token,tool,key),'');
+    await b.api.joinQrInvite(invite.token);
+    assert.equal(await b.api.qrTaskHint(invite.token,tool,key),tag);
+    assert.equal(await b.api.qrTaskHint(invite.token,tool,'not-saved'),'');
+    await other.api.create();other.run(key,3,Date.now(),tool);await other.api.refresh();
+    assert.notEqual(await other.api.qrTaskHint(invite.token,tool,key),tag);
+    assert.notEqual(await a.api.qrTaskHint((await a.api.createQrInvite()).token,tool,key),tag);
+});

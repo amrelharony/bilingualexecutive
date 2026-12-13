@@ -1226,7 +1226,10 @@
   window.addEventListener('online', updateSend);
   input.addEventListener('input', () => {
     if(askDraft && input.value.trim()!==askDraft) askDraft='';
-    if (recognition || narration) stopVoice(true);
+    // Typing takes over even in the brief gap between a spoken reply and
+    // the next hands-free capture. Deleting the edit must not reopen the mic.
+    if (session?.auto || session?.waiting) stopVoice();
+    else if (recognition || narration) stopVoice(true);
     voiceStatus.textContent = '';
     updateSend();
   });
@@ -1270,6 +1273,11 @@
     startTalk.textContent=session?'Speak again':'Start voice';
     endTalk.textContent=session?'End voice':'Cancel';
   }
+  function micControl(label='Dictate a question',active=false) {
+    voiceButton.title=label;
+    voiceButton.setAttribute('aria-label',label);
+    voiceButton.setAttribute('aria-pressed',String(active));
+  }
   endTalk.onclick=()=>{const trigger=dictationOnly?voiceButton:modeButton;stopVoice();updateSend();trigger.focus({preventScroll:true});};
   startTalk.onclick=()=>{
     if (recognition) return recognition.stop();
@@ -1306,15 +1314,20 @@
     standby();
     const active = recognition;
     recognition = null;
-    active?.abort();
-    voiceButton.setAttribute('aria-pressed', 'false');
+    if (active) {
+      try { active.abort(); } catch { /* The OS may already have shut the mic down. */ }
+      paintPortrait(window.AmrPose?.current || {pose:'at-rest'});
+    }
+    micControl();
     voiceStatus.textContent = '';
     if (narration) {
       const current=narration;
       current.end();
       const synth=window.speechSynthesis;
-      synth.cancel();
-      if (current.requestedPause && synth.paused && !synth.pending) synth.resume();
+      try {
+        synth.cancel();
+        if (current.requestedPause && synth.paused && !synth.pending) synth.resume();
+      } catch { /* An interrupted audio session may already have closed. */ }
     }
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopVoice(); });
@@ -1322,37 +1335,88 @@
   voiceButton.hidden = !dictationAvailable;
   modeControls();
   voiceButton.addEventListener('click',()=>{
-    if(recognition || session) listen();
+    if (session?.waiting) voiceStatus.textContent='Finish or stop the current reply first.';
+    else if(recognition || session) listen();
     else offerMicrophone(true);
   });
+  function micError(error) {
+    switch(error) {
+      case 'not-allowed': case 'NotAllowedError':
+        return 'Microphone blocked. Check browser permissions.';
+      case 'audio-capture': return 'No microphone is available. Check audio input.';
+      case 'no-speech': return 'No speech detected. Tap the mic to retry.';
+      case 'network': return 'Voice connection lost. Retry or type instead.';
+      case 'language-not-supported': return 'Speech unavailable. Try a different language.';
+      case 'aborted': return 'Dictation stopped. Tap the mic to try again.';
+      default: return 'Dictation unavailable. Type your question instead.';
+    }
+  }
   function listen() {
     if (recognition) { recognition.stop(); return; }
     stopVoice(!!session);
     if (!available()) return stopVoice();
     const draft = input.value.trimEnd();
     if (draft && session) session.auto=false;
-    let final=false;
+    let final=false,started=false,finishing=false,timer;
     try {
       const mic = new Speech();
-      recognition = mic;
+      // Only the active capture owns the timer and draft. Some mobile
+      // engines omit end after interruption or throw from stop/abort.
+      const capture=recognition={
+        abort() { clearTimeout(timer);mic.abort(); },
+        stop() {
+          if (!started) return stopVoice();
+          if (finishing) return;
+          awaitFinal();
+          try { mic.stop(); } catch { interrupted(); }
+        }
+      };
+      function interrupted() {
+        if (recognition!==capture) return;
+        stopVoice();
+        voiceStatus.textContent=started?'Dictation stopped. Review your draft or try again.':
+          'Microphone did not start. Check access or type your question.';
+        updateSend();
+      }
+      function awaitFinal() {
+        if (recognition!==capture || finishing) return;
+        finishing=true;
+        clearTimeout(timer);
+        timer=setTimeout(interrupted,4000);
+        voiceStatus.textContent='Finishing dictation…';
+      }
+      function ready() {
+        if (recognition!==capture || started || finishing) return;
+        started=true;
+        clearTimeout(timer);
+        paintPortrait({pose:'listen-close'});
+        voiceStatus.textContent = session?.auto?'Listening… Auto-send is on.':'Listening… Tap mic to finish.';
+        if (session) startTalk.textContent='Finish speaking';
+        micControl('Finish dictation',true);
+      }
       mic.interimResults = true;
       mic.lang = microphoneLanguage.value;
+      mic.onstart=mic.onaudiostart=ready;
+      mic.onaudioend=awaitFinal;
       mic.onresult = event => {
-        if (recognition !== mic) return;
+        if (recognition !== capture) return;
+        ready();
         const words = Array.from(event.results, result => result[0].transcript).join(' ');
         final=!!words.trim() && Array.from(event.results).every(result=>result.isFinal) && words.length<=input.maxLength;
         input.value = [draft, words].filter(Boolean).join(' ');
         updateSend();
       };
       mic.onend = mic.onerror = event => {
-        if (recognition !== mic) return;
+        if (recognition !== capture) return;
+        clearTimeout(timer);
         recognition = null;
         standby();
-        voiceButton.setAttribute('aria-pressed', 'false');
+        micControl();
+        paintPortrait(window.AmrPose?.current || {pose:'at-rest'});
         if(input.value.length>input.maxLength) { stopVoice();updateSend();return; }
         if(event.error) {
           stopVoice();
-          voiceStatus.textContent='Dictation unavailable. Check microphone access or type your question.';
+          voiceStatus.textContent=micError(event.error);
           return;
         }
         if (session?.auto && final && !draft && available() && !streaming && Date.now()-lastSubmit>=1500) {
@@ -1361,15 +1425,14 @@
         }
         voiceStatus.textContent = input.value.trim()?'Review and send when ready.':'';
       };
+      voiceStatus.textContent='Waiting for mic access…';
+      if (session) startTalk.textContent='Cancel request';
+      micControl('Cancel microphone request');
+      timer=setTimeout(interrupted,30000);
       mic.start();
-      paintPortrait({pose:'listen-close'});
-      voiceStatus.textContent = session?.auto?'Listening… Final speech sends automatically.':'Listening… Tap the mic to finish. Review before sending.';
-      if (session) startTalk.textContent='Finish speaking';
-      voiceButton.setAttribute('aria-pressed', 'true');
-    } catch (_) {
-      recognition = null;
+    } catch (error) {
       stopVoice();
-      voiceStatus.textContent = 'Dictation unavailable. Type your question instead.';
+      voiceStatus.textContent = micError(error.name);
     }
   }
 
@@ -1433,10 +1496,11 @@
     button.textContent='Stop';
     button.setAttribute('aria-pressed','true');
 
-    function failed() {
+    function failed(interrupted=false) {
       if (narration!==current) return;
       stopVoice();
-      voiceStatus.textContent='This browser could not read the answer aloud. Check the installed voices.';
+      voiceStatus.textContent=interrupted?'Playback interrupted. Tap Listen to try again.':
+        'This browser could not read the answer aloud. Check the installed voices.';
     }
     function readLine(index) {
       if (narration!==current) return;
@@ -1476,6 +1540,7 @@
         if (!live() || value===paused) return;
         if (!started) start();
         paused=value;
+        if (!paused) current.requestedPause=false;
         pause.textContent=paused?'Resume':'Pause';
         window.AmrCharacter?.speechEvent(sprite,paused?'pause':'resume');
       }
@@ -1486,7 +1551,10 @@
           if (paused) synth.resume();
           else synth.pause();
           if (typeof synth.paused==='boolean') setPaused(synth.paused);
-        } catch { voiceStatus.textContent='Pause is unavailable in this browser. Tap Stop to interrupt.'; }
+        } catch {
+          current.requestedPause=paused;
+          voiceStatus.textContent='Pause is unavailable in this browser. Tap Stop to interrupt.';
+        }
       };
       u.onstart=start;
       u.onpause=()=>setPaused(true);
@@ -1498,12 +1566,16 @@
       };
       u.onend=event=>{
         if (!live()) return;
+        // A phone can end an utterance while paused instead of reporting
+        // an error. A partial reply must never arm the next hands-free turn.
+        if (!available()) return stopVoice();
+        if (paused || current.requestedPause || synth.paused) return failed(true);
         clearInterval(timer);
         pause.disabled=true;
         window.AmrCharacter?.speechEvent(sprite,'end',event);
         readLine(index+1);
       };
-      u.onerror=()=>{if (live()) failed();};
+      u.onerror=event=>{if (live()) failed(['interrupted','canceled'].includes(event.error));};
       // Some phone voices report only speaking/paused. Never infer successful
       // completion from silence, since doing so could reopen a hands-free mic.
       const queuedAt=performance.now();

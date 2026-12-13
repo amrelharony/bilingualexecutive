@@ -17,8 +17,8 @@
                 if (!location.hash.startsWith(prefix)) return;
                 const value = location.hash.slice(prefix.length);
                 history.replaceState(history.state, '', location.pathname + location.search);
-                const match = /^([A-Za-z0-9_-]{43})(?:~([a-z0-9_-]{1,48}))?$/i.exec(value);
-                scan = {token:match?.[1] || '', tool:match?.[2] || '', until:Date.now() + 300000};
+                const match = /^([A-Za-z0-9_-]{43})(?:~([a-z0-9_-]{1,48})(?:~([0-9a-f]{24}))?)?$/i.exec(value);
+                scan = {token:match?.[1] || '', tool:match?.[2] || '', hint:match?.[3] || '', until:Date.now() + 300000};
                 try { sessionStorage.setItem(key, JSON.stringify(scan)); } catch {}
                 window.dispatchEvent(new Event('amr-qr-scanned'));
             }
@@ -93,7 +93,7 @@
     <script defer src="dist/vendor/gsap@3.15.1/dist/ScrollTrigger.min.js"></script>
     <script defer src="dist/vendor/gsap@3.15.1/dist/Flip.min.js"></script>
     <!-- Register app components after their dependencies and before Alpine boots. -->
-    <script defer src="dist/app.bundle.js?v=amr-audit-2"></script>
+    <script defer src="dist/app.bundle.js?v=devices-1"></script>
     <script defer src="dist/vendor/@alpinejs/collapse@3.17.5/dist/cdn.min.js"></script>
     <script defer src="dist/vendor/alpinejs@3.13.3/dist/cdn.min.js"></script>
 
@@ -102,7 +102,7 @@
     <link rel="stylesheet" href="assets/app-shell.css?v=qr-link-1">
     <link rel="stylesheet" href="assets/tool-workspace.css?v=recall-1">
     <link rel="stylesheet" href="assets/radar-mobile.css?v=recall-1">
-    <link rel="stylesheet" href="assets/forge-mobile.css?v=tool-review-2">
+    <link rel="stylesheet" href="assets/forge-mobile.css?v=devices-1">
     <link rel="stylesheet" href="assets/sims-mobile.css?v=tool-flows-1">
     <link rel="stylesheet" href="assets/immune-response.css?v=tool-flows-1">
     <link rel="stylesheet" href="assets/forge-calculator.css?v=tool-flows-1">
@@ -113,7 +113,7 @@
     <link rel="stylesheet" href="assets/editorial-workspaces.css?v=2">
     <link rel="stylesheet" href="assets/community-dialog.css?v=1">
     <link rel="stylesheet" href="assets/tool-inputs.css?v=1">
-    <link rel="stylesheet" href="assets/mascot-chat.css?v=amr-audit-2">
+    <link rel="stylesheet" href="assets/mascot-chat.css?v=devices-1">
     <link rel="stylesheet" href="assets/amr-tasks.css?v=sense-1">
     <link rel="stylesheet" href="assets/amr-character.css?v=finish-1">
     <link rel="stylesheet" href="assets/amr-coach.css?v=sense-1">
@@ -4224,7 +4224,7 @@
             
             <div>
                 <label for="forge-roi-name" class="block text-xs font-bold text-white mb-1">Project Name</label>
-                <input id="forge-roi-name" required type="text" x-model="$data.inputs.name" placeholder="e.g. Instant SME Loan" class="w-full bg-dark border border-white/15 rounded p-2 text-white focus:border-green-500 focus:outline-none">
+                <input id="forge-roi-name" required type="text" pattern=".*\S.*" title="Include at least one non-space character in the project name." x-model="$data.inputs.name" placeholder="e.g. Instant SME Loan" class="w-full bg-dark border border-white/15 rounded p-2 text-white focus:border-green-500 focus:outline-none">
             </div>
 
             <div class="grid grid-cols-2 gap-4">
@@ -11193,7 +11193,7 @@ END-IF."></textarea>
                             <span x-show="!currentReview?.surfaced">No new red flags</span>
                         </div>
                         <p class="text-slate-200 text-sm mb-4" x-text="currentReview?.reveal?.text"></p>
-                        <button data-sim-advance @click="nextQuarter()" class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 px-4 rounded text-sm">Continue to next quarter <i class="fa-solid fa-arrow-right ml-1"></i></button>
+                        <button data-sim-advance @click="nextQuarter()" class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 px-4 rounded text-sm"><span x-text="quarter === maxQuarters ? 'See results' : 'Continue to next quarter'"></span> <i class="fa-solid fa-arrow-right ml-1"></i></button>
                     </div>
                 </template>
             </div>
@@ -23734,12 +23734,12 @@ END-IF."></textarea>
    <script src="js/mascot/amr-outcomes-sims.js?v=presence-1" defer></script>
    <script src="js/mascot/amr-comparisons.js?v=presence-1" defer></script>
    <script src="js/mascot/amr-result-memory.js?v=sense-1" defer></script>
-   <script src="js/mascot/amr-memory-sync.js?v=amr-audit-2" defer></script>
-   <script src="js/mascot/amr-tool-choreography.js?v=presence-1" defer></script>
-   <script src="js/mascot/amr-tasks.js?v=amr-audit-2" defer></script>
+   <script src="js/mascot/amr-memory-sync.js?v=devices-1" defer></script>
+   <script src="js/mascot/amr-tool-choreography.js?v=devices-1" defer></script>
+   <script src="js/mascot/amr-tasks.js?v=devices-1" defer></script>
    <script src="js/mascot/amr-tool-activity.js?v=amr-audit-2" defer></script>
    <script src="js/mascot/amr-coach.js?v=amr-audit-2" defer></script>
-   <script src="js/mascot/amr-scenarios.js?v=finish-1" defer></script>
+   <script src="js/mascot/amr-scenarios.js?v=devices-1" defer></script>
    <script src="js/mascot/amr-sync-settings.js?v=amr-audit-2" defer></script>
    <dialog id="amr-qr-dialog" class="amr-pair-sheet" aria-labelledby="amr-qr-heading">
        <h2 id="amr-qr-heading" autofocus tabindex="-1">Link your phone</h2>
@@ -23763,7 +23763,7 @@ END-IF."></textarea>
        </div>
    </dialog>
    <script src="js/mascot/amr-link-qr.js?v=qr-link-1" defer></script>
-   <script src="js/mascot/amr-qr-pairing.js?v=life-1" defer></script>
+   <script src="js/mascot/amr-qr-pairing.js?v=devices-1" defer></script>
    <span id="amr-unread-status" class="sr-only" role="status"></span>
    <aside id="amr-page-companion" aria-label="Amr, your on-page companion" hidden>
        <button class="amr-page-figure" type="button" aria-label="Chat with Amr" aria-haspopup="dialog"
@@ -23785,9 +23785,9 @@ END-IF."></textarea>
    <script src="js/mascot/amr-art.js?v=amr-audit-2" defer></script>
    <script src="js/mascot/amr-life.js?v=amr-audit-2" defer></script>
    <script src="js/mascot/amr-dialogue.js?v=amr-audit-2" defer></script>
-   <script src="js/mascot/mascot-loader.js?v=amr-audit-2" defer></script>
+   <script src="js/mascot/mascot-loader.js?v=devices-1" defer></script>
    <script src="js/mascot/amr-page.js?v=amr-audit-2" defer></script>
-   <script src="js/mascot/amr-motion.js?v=amr-audit-2" defer></script>
+   <script src="js/mascot/amr-motion.js?v=devices-1" defer></script>
    <script src="js/mascot/amr-milestones.js?v=sense-1" defer></script>
    <script src="js/mascot/amr-awareness.js?v=amr-audit-2" defer></script>
    <script src="js/mascot/amr-office.js?v=amr-audit-2" defer></script>

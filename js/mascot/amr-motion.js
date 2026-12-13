@@ -4,6 +4,8 @@
     const companion = document.getElementById('amr-page-companion');
     if (!companion) return;
     const controls = Array.from(document.querySelectorAll('[data-amr-tilt]'));
+    const pageToggle = document.querySelector('[data-amr-page-toggle]');
+    const pageOff = () => pageToggle?.getAttribute?.('aria-pressed') === 'false';
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const touch = navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches;
     const orientation = window.DeviceOrientationEvent;
@@ -18,7 +20,7 @@
     let attempt = 0;
     let feedback = '';
     let neutral;
-    let orientationAllowed = false, motionAllowed = false, received = false;
+    let orientationAllowed = false, motionAllowed = false, motionReady = false, received = '';
     let lastSensorCue = -9000, sensorZone = '', tiltStartled = false, gravityReady = false, lowSince = null, flying = null, tiltX = 0;
     let readingTimeout;
     let touchTimeout;
@@ -211,13 +213,15 @@
         else if (!supported) label = 'Tilt unavailable on this device';
         else if (reduced.matches) label = 'Tilt paused for reduced motion';
         else if (mode() === 'quiet') label = 'Tilt paused in Quiet mode';
+        else if (pageOff() && !enabled) label = 'Show Amr to enable tilt';
         else if (requesting) label = 'Requesting tilt access…';
         else if (feedback) label = feedback;
         else if (listening && !received) label = 'Waiting for phone tilt…';
-        else if (enabled && !orientationAllowed) label = 'Disable motion gestures';
+        else if (enabled && received === 'motion') label = 'Motion only · turn off';
+        else if (enabled && !received) label = orientationAllowed ? 'Tilt on · close menu to start' : 'Motion only · turn off';
         controls.forEach(button => {
             if (button.hidden !== !touch) button.hidden = !touch;
-            button.disabled = !supported || reduced.matches || mode() === 'quiet' || requesting;
+            button.disabled = !supported || reduced.matches || mode() === 'quiet' || requesting || pageOff() && !enabled;
             button.setAttribute('aria-pressed', String(enabled));
             const text = button.querySelector('[data-tilt-label]');
             if (text.textContent !== label) text.textContent = label;
@@ -355,7 +359,7 @@
     function calibrate() {
         inverted=false;
         neutral = null;
-        gravityReady = received = tiltStartled = false; lowSince = flying = shakeStep = null; tiltX = 0; sensorZone = ''; lastSensorCue = -9000;
+        gravityReady = motionReady = tiltStartled = false; lowSince = flying = shakeStep = null; tiltX = 0; sensorZone = ''; lastSensorCue = -9000;
         sensorLockedUntil = 0; physicalPose = '';
         pageFigure?.dispatchEvent(new Event('amr-sensor-stop'));
         clearLook();
@@ -374,13 +378,18 @@
         schedule({x:b.left + b.width / 2, y:b.top + b.height / 2, control:true});
         touchTimeout = setTimeout(clearLook, 2000);
     });
-    function signal() {
+    function signal(kind) {
+        if (received === kind) return;
         clearTimeout(readingTimeout);
-        if (!received) { received = true; updateButtons(); }
+        received = kind;
+        updateButtons();
     }
     function waitForSignal() {
         clearTimeout(readingTimeout);
+        received = '';
         readingTimeout = setTimeout(() => {
+            // A working accelerometer does not mean the browser supplies tilt.
+            if (motionReady && expressive()) { signal('motion'); return; }
             enabled = false;
             feedback = 'No tilt signal · retry';
             availability();
@@ -395,23 +404,40 @@
         // Layout rotation is public even without motion permission. Never start a sensor here.
         if (following && touch && expressive() && cue(activeFigure(), 'recover', 990)) sensorLockedUntil = now + 990;
     }
-    const delta = (value, initial) => (value - initial + 540) % 360 - 180;
     function shareTilt(roll, pitch) {
         window.dispatchEvent(new CustomEvent('app-tilt-sample', { detail: { roll, pitch } }));
     }
+    // A small tilt past the edge of the gamma range can flip both Euler angles
+    // by nearly 180 degrees. Compare unit vectors in screen coordinates instead.
+    function relativeTilt(gamma, beta, angle) {
+        const rad = Math.PI / 180;
+        const a = angle * rad, b = beta * rad, g = gamma * rad;
+        const u = Math.sin(g) * Math.cos(b), v = Math.sin(b);
+        const x = u * Math.cos(a) + v * Math.sin(a);
+        const y = v * Math.cos(a) - u * Math.sin(a);
+        const z = Math.cos(g) * Math.cos(b);
+        if (!neutral || neutral.angle !== angle) {
+            neutral = { x, y, z, angle };
+            return [0, 0];
+        }
+        // Rotate the resting direction to +Z, keeping left/right and up/down
+        // aligned with the display. Use the opposite pole for a face-down start.
+        const n = neutral, sign = n.z < -.95 ? -1 : 1;
+        const dot = x * n.x + y * n.y + z * n.z;
+        const k = (dot + sign * z) / (1 + sign * n.z);
+        const dx = x - n.x * k, dy = sign * (y - n.y * k);
+        const length = Math.hypot(dx, dy);
+        if (length < 1e-6) return [0, dot < 0 ? 180 : 0];
+        const scale = Math.atan2(length, dot) / (length * rad);
+        return [dx * scale, dy * scale];
+    }
     function rotate(event) {
         if (!Number.isFinite(event.gamma) || !Number.isFinite(event.beta)) return;
-        const angle = screenAngle();
-        if (!neutral || neutral.angle !== angle) {
-            neutral = { gamma: event.gamma, beta: event.beta, angle };
-        }
-        signal();
-        shareTilt(clamp(event.gamma / 90), clamp(event.beta / 120));
+        const [horizontal, vertical] = relativeTilt(event.gamma, event.beta, screenAngle());
+        signal('tilt');
+        shareTilt(clamp(horizontal / 90), clamp(vertical / 120));
         const now = performance.now();
         if (touching || look || document.activeElement?.matches(formField) || now < sensorLockedUntil) return;
-        const radians = angle * Math.PI / 180;
-        const horizontal = delta(event.gamma, neutral.gamma) * Math.cos(radians) + delta(event.beta, neutral.beta) * Math.sin(radians);
-        const vertical = delta(event.beta, neutral.beta) * Math.cos(radians) - delta(event.gamma, neutral.gamma) * Math.sin(radians);
         tiltX = horizontal;
         if (flying) return;
         const amount = Math.hypot(horizontal, vertical);
@@ -472,7 +498,8 @@
         const sample = valid(event.acceleration) ? event.acceleration : vector;
         if (!valid(sample)) return;
         const now = performance.now();
-        signal();
+        motionReady = true;
+        if (!orientationAllowed && expressive()) signal('motion');
         shake(sample, now);
         if (!expressive() || now < sensorLockedUntil || !valid(vector)) return;
         const magnitude = Math.hypot(vector.x, vector.y, vector.z);
@@ -552,8 +579,9 @@
         catch { return false; }
     }
     async function toggle(event) {
-        if (!event.isTrusted || requesting || reduced.matches || mode() === 'quiet' || !supported) return;
+        if (!event.isTrusted || requesting || reduced.matches || mode() === 'quiet' || !supported || pageOff() && !enabled) return;
         feedback = '';
+        received = '';
         if (enabled) {
             enabled = false;
             clearLook();
@@ -567,7 +595,7 @@
             const both = [permission(orientation), permission(motion)];
             updateButtons();
             const [canTilt, canMove] = await Promise.all(both);
-            if (current === attempt && !reduced.matches) {
+            if (current === attempt && !reduced.matches && mode() !== 'quiet' && !pageOff()) {
                 orientationAllowed = canTilt; motionAllowed = canMove;
                 enabled = canTilt || canMove;
                 if (!enabled) feedback = 'Tilt blocked · retry';
@@ -584,6 +612,7 @@
     });
     intersection.observe(companion);
     const state = new MutationObserver(availability);
+    if (pageToggle) state.observe(pageToggle, { attributes: true, attributeFilter: ['aria-pressed'] });
     state.observe(companion, { subtree: true, attributes: true, attributeFilter: ['hidden', 'data-dragging'] });
     state.observe(document.body, { attributes: true, attributeFilter: ['class'] });
     function watchDialog(dialog) { state.observe(dialog, { attributes: true, attributeFilter: ['open'] }); }
@@ -600,7 +629,9 @@
         availability();
     });
     window.addEventListener('amr-mode-change', () => {
+        if (requesting && mode() === 'quiet') { ++attempt; requesting = false; }
         calibrate();
+        if (listening) waitForSignal();
         availability();
     });
     document.addEventListener('visibilitychange', availability);

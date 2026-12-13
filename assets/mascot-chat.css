@@ -375,8 +375,56 @@ html[data-amr-mode="quiet"] :is(.mascot-notify-bubble,.toast-stack,.rankup-flash
 }
 .mascot-panel.amr-low-height .amr-talk-intro {flex:1 1 auto;min-height:0;max-height:none}
 .mascot-panel.amr-low-height .amr-talk-row {flex:none;margin-top:3px}
-.mascot-panel.amr-low-height .amr-talk:not([hidden]) ~ .amr-chat-field {display:none}
+.mascot-panel.amr-low-height .amr-talk:not([hidden]) ~ .amr-chat-field {flex:none}
 .mascot-panel.amr-low-height .amr-voice-status:not(:empty) {max-height:20%;overflow:auto;margin:0;order:0}
 .mascot-panel.amr-low-height .amr-talk-start {overflow-wrap:anywhere}
 .mascot-panel.amr-low-height .amr-data-bar {flex:none}
 .mascot-panel.amr-low-height .amr-talk-row button {min-width:0;line-height:1.1}
+/* Only the disclosure replaces the draft. Once recording starts the
+   transcript and Send must stay reachable without ending voice chat. */
+.mascot-panel.amr-low-height .mascot-input-wrap:has(.amr-talk:not([hidden]) .amr-talk-intro[hidden]) {
+    overflow:auto;
+}
+.mascot-input-wrap:has(.amr-talk:not([hidden]) .amr-talk-intro[hidden]) .amr-data-bar button {min-height:44px}
+.mascot-panel .amr-talk:not([hidden]) ~ .amr-chat-field .mascot-input {
+    max-height:clamp(44px,calc(var(--amr-viewport-height,100dvh) - 390px),108px);
+}
+.mascot-panel.amr-compact .amr-voice-status:not(:empty) {max-height:3em;overflow:auto}
+.mascot-panel.amr-compact:is(.amr-low-height,:has(.amr-voice-status:not(:empty))) .amr-chat-subtitle {display:none}
+.mascot-panel.amr-compact:is(.amr-low-height,:has(.amr-voice-status:not(:empty))) .mascot-chat {padding-block:0}
+/* A single dictation skips the continuous voice controls. Preserve the
+   close button, microphone and draft even after a denied permission. */
+.mascot-panel.amr-low-height:has(.amr-voice-status:not(:empty)) .amr-chat-bar {padding-block:0}
+.mascot-panel.amr-low-height .mascot-input-wrap:has(.amr-talk[hidden] + .amr-voice-status:not(:empty)) {
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    gap:2px;
+    max-height:calc(100% - 45px);
+    overflow:auto;
+}
+.mascot-panel.amr-low-height .mascot-input-wrap:has(.amr-voice-status:not(:empty)) .amr-chat-controls {display:none}
+.mascot-panel.amr-low-height .amr-voice-status:not(:empty) {line-height:1.15}
+.mascot-panel.amr-low-height .amr-talk[hidden] ~ .amr-voice-status:not(:empty) {margin:0;max-height:2.3em}
+.mascot-panel.amr-low-height .mascot-input {max-height:44px}
+@media (min-width:620px) {
+    .mascot-panel.amr-low-height .mascot-input-wrap:has(.amr-talk[hidden] + .amr-voice-status:not(:empty)) {
+        grid-template-columns:auto minmax(0,1fr);
+    }
+    .mascot-panel.amr-low-height .amr-talk[hidden] ~ .amr-voice-status:not(:empty) {
+        order:0;
+        max-height:40px;
+    }
+    .mascot-panel.amr-low-height .mascot-input-wrap:has(.amr-talk:not([hidden]) .amr-talk-intro[hidden]) {
+        display:grid;
+        grid-template-columns:auto minmax(0,1fr);
+        grid-template-rows:minmax(44px,1fr) auto auto;
+        align-items:center;
+    }
+    .mascot-panel.amr-low-height .amr-talk:not([hidden]):has(.amr-talk-intro[hidden]) ~ .amr-voice-status:not(:empty) {
+        grid-column:2;
+        grid-row:1;
+        max-height:100%;
+        padding-inline:5px;
+    }
+    .mascot-panel.amr-low-height .amr-talk, .mascot-panel.amr-low-height .amr-chat-field {grid-column:1/-1}
+}
