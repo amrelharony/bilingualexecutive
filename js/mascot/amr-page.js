@@ -216,7 +216,7 @@
             if (completed && after?.()) return;
             paint();
         }
-        if (milliseconds && ((source === 'invitation' || pose==='x108' || pose==='x109' || pose.startsWith('demonstrate-')) && sprite.dataset.pose !== pose || /(?:^|-)startle$|^(curious-return|spin|circle-spin|tickle-zigzag|skid-left|skid-right|look-around)$/.test(pose))) {
+        if (milliseconds && ((source === 'invitation' || pose==='x108' || pose==='x109' || pose.startsWith('demonstrate-')) && sprite.dataset.pose !== pose || /(?:^|-)startle$|^(pickup-wave|pickup-book|curious-return|spin|circle-spin|tickle-zigzag|skid-left|skid-right|look-around)$/.test(pose))) {
             // Network latency does not count toward the painted reaction.
             // Drop an obsolete request instead of playing it over a later action.
             poseTimer=setTimeout(()=>finish(false),source==='invitation'?9500:2600);

@@ -1426,6 +1426,40 @@ test('a real flat rest establishes the pickup angle even if tilt started upright
     assert.doesNotMatch(s.pose(),/gaze-|startle|lean-in/);
 });
 
+test('pickup waits for the screen to face the reader, then waves and acknowledges a second lift',async()=>{
+    const s=await phoneStage(), seen=[];
+    const paint=s.window.AmrArt.paint;
+    s.window.AmrArt.paint=(el,pose,ready)=>{seen.push(pose);paint(el,pose,ready);};
+    s.tilt(0);s.tick(12500);s.tilt(14);s.tick(1400);
+    assert.equal(seen.includes('pickup-wave'),false,'too low to see a greeting');
+    s.tilt(64);s.tick(550);
+    assert.equal(s.pose(),'pickup-wave');
+    s.tick(1300);s.tilt(61);assert.equal(s.pose(),'pickup-wave');
+    s.tick(1600);s.tilt(0);s.tick(850);
+    s.tilt(66);s.tick(520);
+    assert.equal(s.pose(),'pickup-book');
+    s.tick(1200);s.tilt(68);assert.equal(s.pose(),'pickup-book');
+    s.tick(2000);s.tilt(69);
+    assert.deepEqual(seen.filter(p=>p.startsWith('pickup-')),['pickup-wave','pickup-book']);
+    assert.equal(s.chats(),0);
+});
+
+test('an interrupted lift cannot leave a pending phone greeting',async()=>{
+    for(const stop of ['touch','down','hide','mode','scroll']) {
+        const s=await phoneStage(),seen=[];
+        const paint=s.window.AmrArt.paint;
+        s.window.AmrArt.paint=(el,pose,ready)=>{seen.push(pose);paint(el,pose,ready);};
+        s.tilt(0);s.tick(12500);s.tilt(61);s.tick(180);
+        if(stop==='touch') s.document.emit('pointerdown',{pointerType:'touch',isPrimary:true,clientX:30,clientY:130});
+        if(stop==='down') s.tilt(0);
+        if(stop==='hide') s.window.emit('pagehide');
+        if(stop==='mode') s.mode('quiet');
+        if(stop==='scroll') s.document.emit('scroll',{target:s.node({scrollTop:90})});
+        s.tick(2000);
+        assert.equal(seen.some(p=>p.startsWith('pickup-')),false,stop);
+    }
+});
+
 test('flat Playful phone rests after 12s without further samples, then a pickup wakes it once',async()=>{
     const s=await phoneStage(), rests=[];
     s.window.addEventListener('amr-phone-rest',e=>rests.push(e.detail.resting));

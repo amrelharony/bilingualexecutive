@@ -742,6 +742,33 @@
     // Keep the lift independent of the nap and of subsequent scroll events.
     // Learn pitch only, so a side tilt during pickup is still visible.
     let readingLift;
+    let pickupTimer, lastPickup = -Infinity;
+    // The first few degrees wake Amr while the screen is still on the table.
+    // Save the visible gesture for a sustained, reader-facing lift.
+    function greetOnLift(up, z, now) {
+        const lift = readingLift;
+        if (!lift || up < .32 || z < -.18) {
+            clearTimeout(pickupTimer);
+            return;
+        }
+        if (lift.greeted || up < .45 || now - lastPickup < 2500) return;
+        lift.greeted = true;
+        clearTimeout(pickupTimer);
+        pickupTimer = setTimeout(() => {
+            if (readingLift !== lift || !freePhone() || hanging || flying || napping) return;
+            const repeat = lift.repeat;
+            const pose = repeat ? 'pickup-book' : 'pickup-wave';
+            const duration = repeat ? 2150 : 2300;
+            if (!cue(activeFigure(), pose, duration, 'sensor', repeat ? 'Let’s read' : 'Welcome back!')) return;
+            lastPickup = lastSensorCue = performance.now();
+            sensorLockedUntil = lastPickup + duration;
+            tiltStartled = true;
+            physicalPose = sensorZone = '';
+            forgetRest();
+            lean(0);
+            track(0,0);
+        }, 400);
+    }
     function readingPitch(pitch, z, now) {
         const lift = readingLift;
         if (!lift) return pitch;
@@ -752,7 +779,7 @@
         if (pitch < 8) {
             // A quick set-down after a pickup may last only a fraction of
             // a second. Re-arm without requiring a second 12-second nap.
-            if (lift.until && z > .96) readingLift = {};
+            if (lift.until && z > .96) readingLift = {repeat:lift.greeted || lift.repeat};
             return pitch;
         }
         lift.until ??= now + 2400;
@@ -768,6 +795,7 @@
         window.dispatchEvent(new CustomEvent('amr-phone-rest',{detail:{resting}}));
     }
     function resetPhone() {
+        clearTimeout(pickupTimer);
         phonePlay?.reset();
         shakeSteps.clear();
         incidentalStartle = false;
@@ -818,6 +846,7 @@
         // phone is held top down. Both the screen and the handset count.
         // Neither normal landscape orientation points the handset top down.
         const up = Math.abs(side) > .5 ? Math.min(y, -x*side) : y;
+        greetOnLift(up,z,now);
         if (up >= -.75) {
             clearTimeout(hangingTimer);
             hangingTimer = undefined;
@@ -857,6 +886,7 @@
         // deliberate shake, pickup or flip. Retire only our own sensor clip.
         const deliberate = ['dizzy','spin','curious-return','peek'].includes(pose);
         if (deliberate && incidentalStartle) settlePhone();
+        if (pose !== 'curious-return') clearTimeout(pickupTimer);
         if (now < sensorLockedUntil ||
             pose !== 'dizzy' && window.AmrStage?.busy?.() && !physicalPose && !sensorZone) return false;
         const duration = pose === 'peek' ? 1620 : pose === 'dizzy' || pose === 'spin' ? 1500 : 980;
@@ -1158,7 +1188,7 @@
     }
     function preparePhoneArt() {
         if (!enabled || !playful() || reduced.matches || navigator.connection?.saveData) return;
-        for (const pose of ['spin','skid-left','skid-right','look-around']) window.AmrArt?.warm?.(pose);
+        for (const pose of ['pickup-wave','pickup-book','spin','skid-left','skid-right','look-around']) window.AmrArt?.warm?.(pose);
     }
     controls.forEach(button => button.addEventListener('click', toggle));
     const intersection = new IntersectionObserver(([entry]) => {

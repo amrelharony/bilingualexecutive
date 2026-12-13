@@ -39,6 +39,9 @@
         reprise('lean-in','curious','01234',[100,110,125,135,330]);
         reprise('curious-return','curious','34567',[110,85,115,135,230]);
         reprise('welcome','greet','01234567',[135,120,150,210,160,145,140,545],'shine');
+        // A slow double wave and a short book salute stay legible at phone size.
+        reprise('pickup-wave','greet','012343454267',[120,130,145,175,220,190,235,240,165,160,140,240],'shine');
+        sequence('pickup-book','coach','45676',[250,180,250,1120,290],'shine');
         sequence('welcome-back','coach','456',[290,195,650]);
         sequence('retrieve-folder','study','0123',[240,275,540,740]);
         sequence('file-away','study','3210',[350,410,220,320]);
