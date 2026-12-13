@@ -1392,7 +1392,6 @@ _applyZoom() {
         // 3. The "Complete" Action
         completeActiveChapter() {
             if (!this.activeChapter) return;
-            Alpine.store('haptics')?.fire('success');
             const currentId = this.activeChapter.id;
             
             // A. Create a flat list of all chapters to find the index easily
@@ -1404,27 +1403,17 @@ _applyZoom() {
             current.status = 'completed';
 
             // C. Unlock next chapter (if exists)
-            let nextMessage = "Chapter Completed!";
-            if (currentIndex < allChapters.length - 1) {
-                const nextChapter = allChapters[currentIndex + 1];
-                if (nextChapter.vip && !this.isVipMode) {
-                    nextMessage = `Chapter Completed! "${nextChapter.title}" requires VIP mode.`;
-                } else if (nextChapter.status === 'locked') {
-                    nextChapter.status = 'active';
-                    nextMessage = `Chapter Completed! Unlocked: "${nextChapter.title}"`;
-                }
-            } else {
-                nextMessage = "CONGRATULATIONS! You have finished the Academy.";
-            }
+            const nextChapter = allChapters[currentIndex + 1];
+            const needsVip = nextChapter?.vip && !this.isVipMode;
+            if (!needsVip && nextChapter?.status === 'locked') nextChapter.status = 'active';
 
             // D. Save & Close
             this.saveAcademyProgress();
             Alpine.store('academy')?.chapterVisit(currentId, allChapters[currentIndex + 1]?.id ?? null);
             Alpine.store('gamification')?.trackChapterComplete(currentId);
             if (Alpine.store('academy')) Alpine.store('academy').logActivity('chapter_complete');
-            // Info toast (use new _notify API)
-            Alpine.store('gamification')?._notify({ type: 'info', title: 'Chapter Complete', message: nextMessage, icon: 'fa-book-open', color: '#22d3ee', big: true });
             this.closeChapter();
+            if (needsVip) window._toast('The next chapter requires VIP mode.', 'info');
         },
         
        // Flashcard Engine

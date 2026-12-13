@@ -341,7 +341,7 @@
             received={bundle:data};syncFooter();
             if(dialog.open && view==='continuity')render();
             say('A transfer arrived. Review it before saving.');
-            if(!dialog.open)window.AmrLife?.offer('planning',{priority:4,caption:'Open Transfer to review your saved work.'});
+            if(!dialog.open && canAnnounce()) window.AmrLife?.offer('planning',{priority:4,caption:'Open Transfer to review your saved work.'});
             transmit('receipt','held');
         } else if(msg.kind==='draft' && validDraft(msg.data) && catalog(msg.data.tool)) {
             if(received) return transmit('receipt','busy');
@@ -362,7 +362,7 @@
         if(dialog.open&&view==='draft')render();
         syncFooter();
         say('A draft arrived. Review it to choose what to keep.');
-        if(!dialog.open)window.AmrLife?.offer('planning',{priority:4,caption:'Open Drafts to review your handoff.'});
+        if(!dialog.open && canAnnounce()) window.AmrLife?.offer('planning',{priority:4,caption:'Open Drafts to review your handoff.'});
         transmit('receipt','held');
     }
     async function connect(scanned) {
@@ -411,6 +411,10 @@
     }
 
     // A walk off one edge is paired with a walk onto the other screen.
+    function canAnnounce() {
+        return window.AmrLife?.mode==='playful' && !document.hidden &&
+            !window.AmrPose?.current?.pose?.startsWith('tool-') && !window.AmrToolActivity?.lastOutcome?.();
+    }
     function stopTravel() {
         clearTimeout(travelTimer);
         if(travelActor) {
@@ -422,14 +426,10 @@
     function travel(arrival) {
         stopTravel();
         if(document.hidden || !window.AmrArt || !Element.prototype.animate ||
-            window.AmrLife?.mode==='quiet' || window.safeStorage?.get('amr-page-visible')==='false' ||
+            window.AmrLife?.mode!=='playful' || window.safeStorage?.get('amr-page-visible')==='false' ||
             matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        const stage=dialog.open ? dialog : document.querySelector('#amr-bank[open]');
-        if(!stage) {
-            if(arrival) window.AmrLife?.offer(window.AmrArt.has('arrive-work')?'arrive-work':'wave',{priority:3});
-            return;
-        }
-        if(view==='scan' && dialog.open) return;
+        if (!dialog.open || view==='scan') return;
+        const stage=dialog;
         const lane=make(stage,'span','bridge-lane');
         lane.setAttribute('aria-hidden','true');
         const actor=travelActor=make(lane,'span','bridge-walker');
@@ -1184,7 +1184,9 @@
             render();say('Your result link changed. Check the active journal before transferring.');
         }
     });
-    document.addEventListener('visibilitychange',()=>{if(document.hidden) pauseSlides();});
+    document.addEventListener('visibilitychange',()=>{if(document.hidden) {pauseSlides();stopTravel();}});
+    window.addEventListener('amr-mode-change',stopTravel);
+    matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change',stopTravel);
     window.addEventListener('amr-bridge-scan',takeInvite);
     if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',takeInvite,{once:true});
     else takeInvite();

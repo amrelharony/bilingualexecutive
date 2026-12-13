@@ -28,7 +28,11 @@
     status.append(message,action,dismiss);
     status.hidden=true;
     document.getElementById('app-content')?.before(status);
-    let dismissTimer,undoPosition,announcement,noticeTrigger;
+    let dismissTimer,undoPosition,announcement,noticeTrigger,undoTouch;
+    function cancelUndoTouch() {
+        clearTimeout(undoTouch?.timer);
+        undoTouch = null;
+    }
     function statusLayout() {
         if (status.hidden) return;
         const bar=noticeTrigger?.closest?.('.chapter-bar');
@@ -52,6 +56,7 @@
     }
     if (window.ResizeObserver) new ResizeObserver(statusLayout).observe(status);
     function closeStatus(restore=false) {
+        cancelUndoTouch();
         clearTimeout(dismissTimer);
         cancelAnimationFrame(announcement);
         if (restore && status.contains(document.activeElement)) {
@@ -68,6 +73,7 @@
         schedulePosition();
     }
     function notice(kind,text,label,run,trigger=figure) {
+        cancelUndoTouch();
         clearTimeout(dismissTimer);
         cancelAnimationFrame(announcement);
         status.dataset.notice=kind;
@@ -81,6 +87,27 @@
         announcement=requestAnimationFrame(()=>{message.textContent=text;statusLayout();schedulePosition();});
     }
     dismiss.onclick=()=>closeStatus(true);
+    // A touch drag can suppress the browser's next compatibility click, even
+    // when the next tap lands on Undo. Give the normal click first priority.
+    action.addEventListener('pointerdown', e => {
+        if (status.dataset.notice !== 'pin' || e.pointerType !== 'touch' || !e.isPrimary || e.button !== 0) return;
+        undoTouch = { id:e.pointerId, x:e.clientX, y:e.clientY, start:e.timeStamp, run:action.onclick };
+    });
+    action.addEventListener('pointercancel', cancelUndoTouch);
+    for (const event of ['pointermove','pointerup']) action.addEventListener(event, e => {
+        const tap = undoTouch;
+        if (!tap || tap.id !== e.pointerId) return;
+        if (Math.hypot(e.clientX-tap.x,e.clientY-tap.y) > 10 || e.timeStamp-tap.start > 700) {
+            cancelUndoTouch();
+            return;
+        }
+        if (event !== 'pointerup') return;
+        tap.timer = setTimeout(() => {
+            if (undoTouch !== tap) return;
+            undoTouch = null;
+            if (visible() && !status.hidden && status.dataset.notice === 'pin' && action.onclick === tap.run) tap.run();
+        }, 340);
+    });
     const inCorner = () => !userPosition && preferredSide === 'right' && preferredEdge === 'bottom';
     function positionControls() {
         if (automatic) automatic.hidden=!userPosition;
@@ -119,9 +146,13 @@
     const isQuiet = () => reduced.matches || window.AmrLife?.mode === 'quiet';
     const editor = 'input,textarea,select,[contenteditable=true],[role=slider],[role=textbox]';
     const animated = () => !isQuiet() && window.AmrLife?.mode !== 'professional';
+    const playful = () => animated() && window.AmrLife?.mode === 'playful';
     const move = (pose,force) => window.AmrCharacter?.motion(pose,force) || pose;
     const important = () => ['tool-input', 'tool-result', 'thinking', 'cheer'].includes(ambient);
-    const eligible = () => !companion.hidden && !document.hidden && !document.querySelector('dialog[open]');
+    const visible = () => !companion.hidden && !document.hidden && !document.querySelector('dialog[open]');
+    let readUntil = 0;
+    const eligible = () => visible() && !companion.dataset.yielding && !companion.dataset.scrolling &&
+        !document.activeElement?.matches(editor) && performance.now() >= readUntil;
     const busy = () => !!(drag || glide || important() || local && localSource !== 'life');
     window.AmrStage = Object.freeze({ eligible, busy, indicate });
     // A delayed pointer or slider cue must not replace an active tool prop.
@@ -140,7 +171,9 @@
     function paint(onReady) {
         if (companion.hidden) return;
         // Keep the prop in hand. Tracking during a tool never swaps in a bare-handed body.
-        const glance = gaze && !ambient.startsWith('tool-') && !important();
+        // The skeleton already follows the eyes. Keep the body and its props
+        // when a pointer crosses an ambient or section illustration.
+        const glance = gaze && (playful() || ambient === 'idle') && !ambient.startsWith('tool-') && !important();
         const tracking = window.AmrStudio && animated() && (glance || ambient==='idle');
         const pose = local || (tracking ? 'living' : (glance && gaze) || ambient);
         sprite.toggleAttribute('data-resting', !local && !glance && !important() && ambient !== 'wave');
@@ -241,7 +274,10 @@
         if (scrollTimer) return;
         const box = figure.getBoundingClientRect();
         reserved = b.besideNav && innerWidth < 700;
-        if (!reserved && coversContent(box)) companion.dataset.yielding = 'true';
+        if (!reserved && coversContent(box)) {
+            companion.dataset.yielding = 'true';
+            stopIncidental();
+        }
         else delete companion.dataset.yielding;
         delete companion.dataset.scrolling;
         if (!note.hidden && hidesContent()) note.hidden = true;
@@ -346,10 +382,14 @@
         }
         x = clamp(x, b.xMin, b.xMax);
         y = clamp(y, b.yMin, b.yMax);
+        if (!playful()) {
+            savePosition(x,y,origin);
+            gesturePose('');
+            return;
+        }
         const speed = Math.hypot(vx, vy);
-        if (speed < .65 || !animated()) {
+        if (speed < .65) {
             savePosition(x, y, origin);
-            if (!animated()) { gesturePose(''); return; }
             gesturePose(move('fall',speed/.65));
             poseTimer = setTimeout(() => land(false), 200);
             return;
@@ -423,15 +463,15 @@
         // which may have a mirrored transform.
         const art=(sprite.querySelector('canvas:not(.amr-look)') || sprite).getBoundingClientRect();
         const px=(e.clientX-art.left)/art.width,py=(e.clientY-art.top)/art.height;
-        const hold=!isQuiet() && px>=0 && px<=1 && py>=0 && py<=1 ? holdRegion(px,py) : '';
+        const hold=animated() && !important() && !ambient.startsWith('tool-') && px>=0 && px<=1 && py>=0 && py<=1 ? holdRegion(px,py) : '';
         drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: box.left, top: box.top, bounds: frameBounds(inCorner()), hold,
             lastX: e.clientX, lastY: e.clientY, lastAt: e.timeStamp, vx: 0, vy: 0, moved: false, held: false };
         if (hold) {
             window.AmrArt?.warm?.(hold);
             holdTimer = setTimeout(() => {
-                if (drag && !drag.moved && !isQuiet()) {
+                if (drag && !drag.moved && animated() && !important() && !ambient.startsWith('tool-')) {
                     drag.held = true;
-                    gesturePose(hold==='high-five'?'high-five-ready':hold);
+                    if (playful()) gesturePose(hold==='high-five'?'high-five-ready':hold);
                 }
             }, 500);
         }
@@ -444,7 +484,7 @@
         if (!drag.moved) {
             clearTimeout(holdTimer);
             drag.moved = true; drag.startMove = e.timeStamp;
-            companion.dataset.dragging = 'true'; note.hidden = true; gesturePose(animated() ? 'lifted' : '');
+            companion.dataset.dragging = 'true'; note.hidden = true; gesturePose(playful() ? 'lifted' : '');
         }
         const stepX = e.clientX - drag.lastX, stepY = e.clientY - drag.lastY;
         const elapsed = Math.max(12, e.timeStamp - drag.lastAt);
@@ -457,7 +497,7 @@
             const horizontal = Math.abs(stepX) > Math.abs(stepY) * .55;
             const physical = move(horizontal && (fast || e.timeStamp - drag.startMove > 90)
                 ? (fast ? 'swing-' : 'drag-') + direction : 'lifted',Math.hypot(drag.vx,drag.vy)/3);
-            if (animated()) {
+            if (playful()) {
                 if (physical !== local) gesturePose(physical);
                 companion.style.setProperty('--amr-pull', clamp(-drag.vx * 2, -4, 4).toFixed(2) + 'deg');
             }
@@ -479,15 +519,15 @@
             release(left + e.clientX - x, top + e.clientY - y, active ? vx : 0, active ? vy : 0, {left,top});
         } else if (held) {
             ignoreClick = true;
-            if (!isQuiet()) {
-                gesturePose(hold,900);
+            if (animated() && !important() && !ambient.startsWith('tool-')) {
+                gesturePose(hold,playful()?900:720);
                 window.AmrAwareness?.played(hold);
             }
         } else if (e.pointerType === 'touch') {
             // Some mobile browsers suppress the first compatibility click after a drag.
             // Let the native click win and only recover a clean, uncancelled tap.
             tapTimer = setTimeout(() => {
-                if (!drag && eligible()) {
+                if (!drag && visible() && !companion.dataset.yielding) {
                     ignoreClick = true;
                     window.openAmr?.(figure);
                 }
@@ -502,7 +542,10 @@
         if (ignoreClick && e.detail !== 0) { ignoreClick = false; return; }
         window.openAmr?.(figure);
     });
-    document.addEventListener('pointerdown', () => clearTimeout(tapTimer), {capture:true, passive:true});
+    document.addEventListener('pointerdown', () => {
+        clearTimeout(tapTimer);
+        cancelUndoTouch();
+    }, {capture:true, passive:true});
     figure.addEventListener('keydown', e => {
         const delta = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1]}[e.key];
         if (!delta || e.altKey || e.ctrlKey || e.metaKey) return;
@@ -514,10 +557,10 @@
         const x = clamp(box.left + delta[0]*step, b.xMin, b.xMax);
         const y = clamp(box.top + delta[1]*step, b.yMin, b.yMax);
         if (Math.hypot(x-box.left,y-box.top)<2 || !savePosition(x, y, box)) return;
-        if (!isQuiet()) gesturePose(move(delta[0] < 0 ? 'walk-left' : delta[0] > 0 ? 'walk-right' : 'land',e.repeat?1:.28), 920);
+        if (playful()) gesturePose(move(delta[0] < 0 ? 'walk-left' : delta[0] > 0 ? 'walk-right' : 'land',e.repeat?1:.28), 920);
     });
     figure.addEventListener('amr-life', e => {
-        if (companion.hidden || drag || glide || isQuiet() || important()) return;
+        if (!eligible() || drag || glide || isQuiet() || important()) return;
         if (/(?:^|-)startle$/.test(local) && e.detail.source!=='gaze') return;
         if (local && (localSource === 'direct' || localSource === 'invitation' || localSource === 'sensor' && e.detail.source !== 'sensor')) return;
         if (local && localSource === 'life' && ['listen','curious-return','bookmark','doze'].includes(e.detail.pose)) return;
@@ -541,9 +584,18 @@
     figure.addEventListener('amr-sensor-stop', () => { if (localSource === 'sensor') gesturePose(''); });
     figure.addEventListener('amr-attention-stop', () => { if (localSource === 'attention') gesturePose(''); });
     figure.addEventListener('amr-gaze-stop', () => { if (gaze) { gaze = ''; paint(); } });
+    function stopIncidental() {
+        note.hidden = true;
+        if (drag || glide) return;
+        const incidental = local && localSource !== 'direct';
+        if (!incidental && !gaze) return;
+        gaze = '';
+        if (incidental) gesturePose('');
+        else paint();
+    }
     document.addEventListener('focusin', e => {
         if (companion.contains(e.target)) return;
-        if (e.target.closest?.(editor)) note.hidden = true;
+        if (e.target.closest?.(editor)) stopIncidental();
         schedulePosition();
     });
     document.addEventListener('focusout', e => {
@@ -645,8 +697,8 @@
         clearTimeout(noteTimer); note.hidden = true;
         // Input gets a silent prop gesture. Even a rapid series of edits should
         // never place a speech bubble over the form or the virtual keyboard.
-        if (companion.hidden || drag || glide || window.AmrLife?.mode === 'quiet' || pose !== 'tool-result' ||
-            !message || activity?.preview || activity?.repeated) return;
+        if (!playful() || !eligible() || drag || glide || pose !== 'tool-result' ||
+            !message || activity?.preview || activity?.repeated || activity?.historical) return;
         showNote(message, 4800);
     }
     window.addEventListener('amr-pose-change', e => updatePose(e.detail));
@@ -700,7 +752,8 @@
     }
     document.addEventListener('scroll', () => {
         if (drag || glide || companion.hidden) return;
-        note.hidden = true;
+        readUntil = performance.now() + 450;
+        stopIncidental();
         // Let touch input reach a newly exposed control immediately. Only check
         // for text overlap once the scroll settles, including inertial scrolling.
         if (reserved) return;

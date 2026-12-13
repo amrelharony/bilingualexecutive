@@ -59,7 +59,8 @@ test('mode is local, balanced by default, and quiet and reduced motion stop spon
     const {window,media,select,store,drawn,timers}=fixture('not-a-style');
     const api=window.AmrLife;
     assert.equal(api.mode,'balanced');
-    assert.ok(api.offer('selfie'));
+    assert.equal(api.offer('selfie'),false);
+    assert.ok(api.offer('selfie',{priority:5}));
     function choose(value){select.value=value;select.dispatchEvent(new Event('change'));}
     choose('quiet');
     assert.equal(store.get('amr-style'),'quiet');

@@ -167,7 +167,7 @@ body:has(#amr-office[open]) { overflow:hidden; }
     #amr-office .office-pane {min-height:135px;}
 }
 @media (prefers-reduced-motion:no-preference) {
-    :root:not([data-amr-mode="quiet"]) #amr-office .office-window:before {animation:office-precipitation 1.6s linear infinite}
+    :root[data-amr-mode="playful"] #amr-office .office-window:before {animation:office-precipitation 1.6s linear infinite}
 }
 @keyframes office-precipitation {to{transform:translateY(14px)}}
 .office-brief { padding:.9rem; border:1px solid currentColor; border-radius:1rem; margin-block:.45rem; overflow-wrap:anywhere; }

@@ -71,7 +71,9 @@
 
     // WMO interpretation codes from Open-Meteo. Precipitation outranks a temperature accessory.
     function condition(data, now) {
-        if (!data?.ready || (Number.isFinite(data.observedAt) && now - data.observedAt >= 2 * 3600000)) return null;
+        if (!data?.ready) return null;
+        const age = now - data.observedAt;
+        if (data.observedAt !== undefined && (!Number.isFinite(data.observedAt) || age < -15 * 60000 || age >= 2 * 3600000)) return null;
         const { code, tempC, windKph, dust, isDay } = data;
         if (code >= 95 && code <= 99) return 'storm';
         if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
@@ -88,12 +90,14 @@
         return null;
     }
 
-    const seasonal=()=>window.safeStorage?.get('amr-seasonal')!=='false';
+    // The current switch must work even when storage is blocked or full.
+    let seasonalPreference;
+    const seasonal=()=>seasonalPreference ?? (window.safeStorage?.get('amr-seasonal')!=='false');
     const seasonalToggle=window.document?.getElementById('amr-seasonal');
     if (seasonalToggle) {
         seasonalToggle.checked=seasonal();
         seasonalToggle.addEventListener('change',()=>{
-            const enabled=seasonalToggle.checked;
+            const enabled=seasonalPreference=seasonalToggle.checked;
             window.safeStorage?.set('amr-seasonal',String(enabled));
             window.dispatchEvent(new CustomEvent('amr-seasonal-change',{detail:{enabled}}));
         });
@@ -126,7 +130,7 @@
         // A higher-priority holiday can replace Ramadan's banner without
         // changing the daylight routine. Never infer a user's observance.
         const afterSunset = sunset === null ? Number(clock.format(now)) >= 20 : now >= sunset;
-        const ramadan = seasonal() && (holiday==='ramadan' || window.HolidayEngine?.getHijriDate?.()?.month===9);
+        const ramadan = seasonal() && (holiday==='ramadan' || window.HolidayEngine?.getHijriDate?.(now)?.month===9);
         list.push({kind:'time', pose:'time-' + period, caption:periods[period], action:timeActions[period], fasting:ramadan && !afterSunset});
         if (Object.hasOwn(invitations, holiday)) {
             if (holiday !== 'ramadan' || afterSunset) {

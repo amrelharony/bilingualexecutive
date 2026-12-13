@@ -110,13 +110,18 @@ test('Distinct active days count once per Cairo day and reset on account changes
     assert.equal(saved,null);
 });
 test('Only the current committed result can trigger a special prop',()=>{
-    assert.equal(scene({tool:'roi'},500).offers[0],'inspect-roi');
-    assert.notEqual(scene({tool:'roi'},499).offers[0],'inspect-roi');
-    assert.notEqual(scene({tool:'roi',savedAt:1},910).offers[0],'inspect-roi');
-    assert.equal(scene({tool:'legacy'},81).offers[0],'debt-pack');
-    assert.equal(scene({tool:'legacy',phase:'improved'},33).offers[0],'lighten-load');
+    for (const mode of ['balanced','professional','quiet']) {
+        assert.deepEqual(scene({tool:'roi'},500,mode).offers,[]);
+        assert.deepEqual(scene({tool:'legacy'},81,mode).offers,[]);
+    }
+    assert.equal(scene({tool:'roi'},500,'playful').offers[0],'inspect-roi');
+    assert.notEqual(scene({tool:'roi'},499,'playful').offers[0],'inspect-roi');
+    assert.notEqual(scene({tool:'roi',savedAt:1},910,'playful').offers[0],'inspect-roi');
+    assert.equal(scene({tool:'legacy'},81,'playful').offers[0],'debt-pack');
+    assert.equal(scene({tool:'legacy',phase:'improved'},33,'playful').offers[0],'lighten-load');
+    assert.deepEqual(scene({tool:'roi',comparison:{tradeoff:true}},501,'playful').offers,[]);
     for(const flag of ['preview','repeated','historical'])
-        assert.deepEqual(scene({tool:'roi',[flag]:true},810).offers,[]);
+        assert.deepEqual(scene({tool:'roi',[flag]:true},810,'playful').offers,[]);
     assert.deepEqual(scene({tool:'roi'},810,'quiet').offers,[]);
 });
 test('Day, weather and holiday props respect context and ordering',()=>{
@@ -127,16 +132,16 @@ test('Day, weather and holiday props respect context and ordering',()=>{
     assert.equal(a.next(['make-umbrella','dry-umbrella'],false,['make-umbrella']),'dry-umbrella');
 });
 
-test('The backpack combines distinct warning tasks, without counting a rerun twice',()=>{
+test('Playful metaphors never combine unrelated saved tasks',()=>{
     const run={tool:'legacy',taskKey:'app'};
     const own={snapshot:{tool:'legacy',taskKey:'app',tone:'caution'}};
     const other={snapshot:{tool:'datagov',taskKey:'data',tone:'caution'}};
     const another={snapshot:{tool:'legacy',taskKey:'archive',metric:{value:80}}};
-    assert.equal(scene(run,12,'balanced',[own]).offers[0],'debt-light');
-    assert.equal(scene(run,12,'balanced',[own,other]).offers[0],'debt-medium');
-    assert.equal(scene(run,12,'balanced',[own,other,another]).offers[0],'debt-pack');
-    assert.equal(scene(run,44).offers[0],'debt-medium');
-    assert.equal(scene(run,73).offers[0],'debt-pack');
+    assert.equal(scene(run,12,'playful',[own]).offers[0],'debt-light');
+    assert.equal(scene(run,12,'playful',[own,other]).offers[0],'debt-light');
+    assert.equal(scene(run,12,'playful',[own,other,another]).offers[0],'debt-light');
+    assert.equal(scene(run,44,'playful').offers[0],'debt-medium');
+    assert.equal(scene(run,73,'playful').offers[0],'debt-pack');
 });
 
 test('Chart cues read visible values and skip hidden datasets and missing points',()=>{

@@ -60,7 +60,7 @@
     const fasting=()=>window.AmrScenes?.fasting?.() ?? (get('occasion')?.pose==='holiday-ramadan' && !get('invitation'));
     const permitted=pose=>window.AmrScenes?.allowed?.(pose)!==false;
     const photo='assets/amr-office.webp?v=exec-5';
-    let dialog,room,actor,pane,stamp,readout,invoker,interval,rest,dwell,current,playing;
+    let dialog,room,actor,pane,stamp,readout,invoker,interval,rest,dwell,current,playing,glancing=false;
     const rooms=[['','Study','book'],['lab','Lab','flask'],['meeting','Board','landmark'],['vault','Vault','vault']];
     const roomsByObject={gestures:'lab',lab:'lab',sketch:'lab',wardrobe:'lab',meeting:'meeting',vault:'vault'};
     const interiors={lab:'meridian-lab',meeting:'meridian-board',vault:'meridian-vault'};
@@ -161,6 +161,12 @@
         room.dataset.sky=get('weather')?.pose.slice(8)||'';
         room.dataset.period=get('time')?.period||get('time')?.pose.slice(5)||(h>=19 || h<6?'night':'day');
     }
+    const lively=()=>window.AmrLife?.mode==='playful' && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function stopGlance() {
+        clearTimeout(dwell);
+        if(glancing && !playing && dialog?.open) window.AmrArt.paint(actor,stand());
+        glancing=false;
+    }
     function act(id,detail,duration=3260) {
         if (!dialog?.open || !window.AmrArt?.has(id)) return;
         if (!permitted(id)) {
@@ -168,7 +174,7 @@
             detail='A quiet stretch with Amr.';
         }
         if(id==='open-vault' && !canOpen()) return;
-        clearTimeout(rest);clearTimeout(dwell);
+        clearTimeout(rest);clearTimeout(dwell);glancing=false;
         playing=true;
         window.AmrAwareness?.visit?.();
         const first=discover(id);
@@ -338,7 +344,7 @@
         refreshPrivate=null;
         changeRoom(id);
         current=id;
-        clearTimeout(dwell);
+        stopGlance();
         for (const btn of room.querySelectorAll('[data-place]'))
             btn.setAttribute('aria-pressed',String(btn.dataset.place===id));
         const prior=pane.querySelector('.office-picture');
@@ -674,21 +680,26 @@
             btn.style.left=x+'%';btn.style.top=y+'%';
             btn.setAttribute('aria-controls','office-pane');
             btn.addEventListener('pointerenter',e=>{
-                if(e.pointerType!=='mouse' || playing || window.AmrLife.mode==='quiet' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+                if(e.pointerType!=='mouse' || playing || !lively()) return;
                 const dir=(y<40?'up-':y>65?'down-':'')+(x<53?'left':'right');
-                dwell=setTimeout(()=>window.AmrArt.paint(actor,'notice-'+dir),180);
-            });
-            btn.addEventListener('pointerleave',()=>{
                 clearTimeout(dwell);
-                if(!playing) window.AmrArt.paint(actor,stand());
+                dwell=setTimeout(()=>{
+                    if(!lively() || !dialog.open || playing || !btn.matches(':hover')) return;
+                    glancing=true;
+                    window.AmrArt.paint(actor,'notice-'+dir);
+                },500);
             });
+            btn.addEventListener('pointerleave',stopGlance);
         }
+        window.addEventListener('amr-mode-change',stopGlance);
+        document.addEventListener('visibilitychange',stopGlance);
+        matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change',stopGlance);
         readout=make('p',stage,'office-caption');
         readout.setAttribute('role','status');
         pane=make('section',body,'office-pane');pane.id='office-pane';
         dialog.addEventListener('close',()=>{
             if(dialog.open)return;
-            clearTimeout(dwell);clearTimeout(rest);clearInterval(interval);
+            stopGlance();clearTimeout(rest);clearInterval(interval);
             window.AmrArt.cancel(actor);playing=false;
             const picture=pane.querySelector('.office-picture');
             if(picture)window.AmrArt.cancel(picture);
@@ -738,6 +749,11 @@
         interval=setInterval(update,10000);
         if(destination) return;
         const due=window.AmrCoach?.reviewDue?.();
+        if (!lively()) {
+            window.AmrArt.paint(actor,stand());
+            readout.textContent=due?'Open the journal to review a due commitment.':'Welcome in. What shall we work on?';
+            return;
+        }
         act(due?'report-ready':window.AmrAwareness?.phrase()||'at-rest',
             due?'Open the journal to review a due commitment.':'Welcome in. What shall we work on?',1850);
     }

@@ -78,8 +78,8 @@
 #amr-office .office-bird.twin {left:16%;top:26%;scale:.72}
 #amr-office :is([data-period=night],[data-period=evening]) .office-bird {display:none}
 @media (prefers-reduced-motion:no-preference) {
-    :root:not([data-amr-mode="quiet"]) #amr-office[open] .office-bird {animation:office-fly 11s ease-in-out infinite}
-    :root:not([data-amr-mode="quiet"]) #amr-office[open] .office-boat {animation:office-cross 25s linear infinite alternate}
+    :root[data-amr-mode="playful"] #amr-office[open] .office-bird {animation:office-fly 11s ease-in-out infinite}
+    :root[data-amr-mode="playful"] #amr-office[open] .office-boat {animation:office-cross 25s linear infinite alternate}
 }
 @keyframes office-cross {to{translate:-300% 0}}
 @keyframes office-fly {0%{translate:-340% 0}50%{translate:210% -155%}100%{translate:650% 35%}}

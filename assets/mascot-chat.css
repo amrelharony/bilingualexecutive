@@ -1,3 +1,16 @@
+.app-shell .toast-stack:has([data-operational]) { inset:calc(64px + env(safe-area-inset-top)) 12px auto!important;align-items:center;pointer-events:none }
+.toast-stack .toast-v2[data-operational] p { color:#fff!important }
+.toast-stack .toast-v2[data-operational] { width:fit-content;max-width:min(100%,30rem);background:#172636!important;min-width:0;overflow-wrap:anywhere;animation:none }
+dialog[open] .amr-action-notice {
+    position:absolute; inset: calc(60px + env(safe-area-inset-top)) 8px auto;
+    margin-inline:auto; width:fit-content; max-width:min(calc(100% - 16px), 34rem);
+    z-index:50; background:var(--shell-fill,#fff); color:var(--shell-ink,#102d30);
+    border:1px solid var(--shell-line,#adbdbb); border-inline-start:4px solid var(--shell-accent,#146558);
+    box-shadow:0 3px 12px #152e301a; border-radius:8px; padding:.6rem .8rem;
+    font:500 .9rem/1.4 Inter,sans-serif; white-space:normal;overflow-wrap:anywhere;pointer-events:none;
+}
+dialog[open] .amr-action-notice:is([data-tone=warning],[data-tone=error]) {border-inline-start-color:#bc641c}
+#amr-chat .amr-action-notice {position:static;flex:none;margin-block:4px;box-shadow:none}
 .mascot-notify-bubble[hidden], .mascot-voice-btn[hidden], .amr-unread-badge[hidden] { display: none; }
 .amr-unread-badge {
     display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding-inline: 4px;
@@ -119,7 +132,6 @@ html[data-theme="light"] .mascot-panel { color-scheme: light; }
 .amr-chat-welcome .amr-chat-avatar { align-self: end; margin-bottom: 10px; outline-offset: -4px; }
 .amr-chat-avatar > span:not(.amr-sprite) { font: italic 600 2.7rem/1 Georgia,serif; }
 .amr-chat-mark .amr-chat-avatar { width: 100%; height: 100%; color: var(--shell-accent); }
-.amr-speaking:not(.amr-compact) .amr-chat-mark:has(.amr-chat-avatar) { width: 70px; height: 94px; }
 .amr-chat-thread { display: flex; flex-direction: column; gap: 15px; align-items: flex-start; }
 .mascot-msg {
     flex: none; min-width: 0; max-width: 100%; overflow-wrap: anywhere;
@@ -286,8 +298,8 @@ html[data-theme="light"] .mascot-panel { color-scheme: light; }
 .amr-data-preview {white-space:pre-line;background:var(--shell-bg);padding:10px;border-radius:10px;color:var(--shell-ink)}
 .amr-data-options button {margin-bottom:5px}
 .amr-data-options [hidden] {display:none!important}
-html[data-amr-mode="quiet"] :is(.mascot-notify-bubble,.toast-stack,.rankup-flash){display:none!important}
-@media (prefers-reduced-motion:reduce){.mascot-notify-bubble,.toast-stack,.rankup-flash{display:none!important}}
+html[data-amr-mode="quiet"] :is(.mascot-notify-bubble,.toast-stack .toast-v2:not([data-operational])){display:none!important}
+@media (prefers-reduced-motion:reduce){.mascot-notify-bubble,.toast-stack .toast-v2:not([data-operational]){display:none!important}}
 .mascot-panel :is(.mascot-input,.amr-tool-query input)::placeholder { color: var(--shell-muted) !important; opacity: 1; }
 .mascot-voice-btn { border-color: transparent; }
 .mascot-send { color: var(--shell-action-ink); background: var(--shell-action); border-radius: 14px; }

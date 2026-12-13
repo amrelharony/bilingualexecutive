@@ -1574,17 +1574,22 @@
             if (align && !figure.hidden) {
                 clearTimeout(timer);
                 clearTimeout(propTimer);
-                window.AmrArt.paint(figure,left?'walk-left':'walk-right');
-                const point=()=>window.AmrArt.paint(figure,'point-'+(left?'left':'right')+'-'+(wide?'middle':above?'up':'down'));
+                const playful=()=>d.open && !document.hidden && window.AmrLife?.mode==='playful' &&
+                    !matchMedia('(prefers-reduced-motion: reduce)').matches;
+                const point=()=>playful() && window.AmrArt.paint(figure,'point-'+(left?'left':'right')+'-'+(wide?'middle':above?'up':'down'));
                 const perform=()=>{
-                    if (!d.open) return;
+                    if (!playful()) return;
                     const action=steps[index];
                     const showResult=action.trial || index>=steps.length-2;
                     window.AmrArt.paint(figure,showResult?'tool-result':'tool-input',null,
                         {tool:info.id,phase:showResult?'preview':'edit',tone:'neutral'});
                 };
-                if (matchMedia('(prefers-reduced-motion: reduce)').matches || window.AmrLife?.mode==='quiet') perform();
-                else {timer=setTimeout(point,360);propTimer=setTimeout(perform,960);}
+                if (!playful()) window.AmrArt.paint(figure,'tool-'+info.id);
+                else {
+                    window.AmrArt.paint(figure,left?'walk-left':'walk-right');
+                    timer=setTimeout(point,360);
+                    propTimer=setTimeout(perform,960);
+                }
             }
         }
         function move(n) {

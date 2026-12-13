@@ -55,8 +55,27 @@ function fixture(pages = 0) {
         fields[i].value=value;
         inputs.handlers.input({type:'input',target:fields[i]});
     }
-    return {run,edit,confirm:()=>button.handlers.click(),cleanup};
+    return {run,edit,confirm:()=>button.handlers.click(),cleanup,button,inputs};
 }
+
+test('pressing and focusing the review control preserves the tap target until a native click', () => {
+    const f = fixture(8);
+    let label = f.button.textContent, replacements = 0;
+    Object.defineProperty(f.button, 'textContent', {
+        get: () => label,
+        set: value => { label = value; replacements++; }
+    });
+    f.inputs.handlers.pointerdown();
+    f.inputs.handlers.focusin();
+    assert.equal(replacements, 0);
+    assert.equal(f.run().personal, false);
+    f.confirm();
+    assert.equal(f.run().personal, true);
+    assert.equal(replacements, 1);
+    f.confirm();
+    assert.equal(f.run().personal, false);
+    f.cleanup();
+});
 
 test('a fresh calculation and a reset never replace a reviewed baseline', () => {
     const f=fixture();

@@ -3,9 +3,9 @@
 (() => {
     'use strict';
     const modes = {
-        professional:'A discreet result review and important milestones.',
-        balanced:'Amr stays in place and responds to your actions. He rests while you read.',
-        playful:'More frequent reactions, small discoveries and playful gestures.',
+        professional:'A discreet review of results. Tap to chat or drag to reposition.',
+        balanced:'Amr stays in place, follows your pointer and reacts briefly to new results. No idle interruptions.',
+        playful:'Adds playful gestures, idle scenes and throws. Amr still gives priority to your work.',
         quiet:'A still companion. Tap for chat or drag to reposition.'
     };
     const saved = window.safeStorage?.get('amr-style');
@@ -20,7 +20,7 @@
     let playing, lastIdle = 0, lastAction = Date.now(), idleTimer, recent = [], lastGesture = 0;
     let previewTimer, struggleTimer, lastHint, greetingTimer, hiddenAt;
     let unanswered=0;
-    const resting = () => unanswered >= (mode === 'playful' ? 2 : 1);
+    const resting = () => unanswered >= 2;
     const movementHelp=document.getElementById('amr-movement-help');
     const fullHelp=movementHelp?.textContent;
     // Consult the visible receipt at playback, including for delayed rewards
@@ -41,21 +41,18 @@
     function offer(pose,{priority = 1, caption = '', duration = 2400} = {}) {
         const now = Date.now();
         if (window.AmrScenes?.allowed?.(pose)===false) return false;
+        // Only explicit requests and meaningful completions may interrupt
+        // the resting illustration in the everyday modes.
+        if (mode !== 'playful' && priority < 3) return false;
         if (/^(?:graduate(?:-ten)?|progress-chart|five-tools|chapter-done|quiz-passed|trophy-selfie|selfie|cheer|celebrate|feel-(?:proud|playful|impressed)-\d+)$/.test(pose) && cautious()) return false;
         if (paused() || window.AmrStage.busy() || !window.AmrArt?.has(pose) ||
-            mode === 'professional' && priority < 3 || typing() && priority < 5 ||
+            typing() && priority < 5 ||
             playing && playing.until > now && playing.priority > priority) return false;
         if (priority < 3 && playing?.pose === pose && now < playing.until + 1600) return false;
         const detail = {pose, duration, caption:typing() ? '' : caption, source:'life', played:false};
         window.dispatchEvent(new CustomEvent('amr-life-play',{detail}));
         if (!detail.played) return false;
         playing = {pose,priority,until:now+duration};
-        if (mode === 'playful' && ['graduate','graduate-ten','five-tools'].includes(pose)) {
-            const earned = playing;
-            setTimeout(() => {
-                if (playing === earned && lastAction <= now && mode === 'playful') offer('selfie',{duration:2300});
-            },duration + 160);
-        }
         recent = [pose,...recent.filter(p => p !== pose)].slice(0,5);
         window.AmrAwareness?.played(pose);
         return true;
@@ -92,15 +89,15 @@
     }
     function idle() {
         clearTimeout(idleTimer);
-        const delay = mode === 'playful' ? 16500 : 90000;
+        const delay = 45000;
         const now = Date.now();
-        if (resting() || document.hidden || reduced.matches || !['playful','balanced'].includes(mode)) return;
+        if (resting() || document.hidden || reduced.matches || mode !== 'playful') return;
         const remaining = Math.max(lastAction + delay,lastIdle + delay*1.7) - now;
         if (remaining > 0) { idleTimer = setTimeout(idle,remaining); return; }
         const pose = window.AmrPose?.current?.pose || '';
         if (!paused() && !typing() && !pose.startsWith('tool-') && pose !== 'reading' && !document.querySelector('#app-options-panel:not([style*="display: none"]):focus-within')) {
             const options = surroundings(window.AmrPose?.scenes || []);
-            const explore = !options.length || Math.random() < (mode === 'playful' ? .56 : .2);
+            const explore = !options.length || Math.random() < .24;
             const next = window.AmrAwareness ? window.AmrAwareness.next(options,explore,recent) :
                 (explore ? choose(easterEggs) : options.find(p => !recent.includes(p)));
             if (!next || recent.includes(next)) { idleTimer=setTimeout(idle,delay); return; }
@@ -119,9 +116,9 @@
         if (selector) selector.value = mode;
         if (info) info.textContent = reduced.matches ? 'Your device’s reduced motion setting keeps Amr still.' : modes[mode];
         const tips = document.querySelector('[data-amr-hold-tips]');
-        if (movementHelp) movementHelp.textContent = reduced.matches || mode==='quiet'
+        if (movementHelp) movementHelp.textContent = reduced.matches || mode==='quiet' || mode==='professional'
             ? 'Tap to chat. Drag or use arrow keys to reposition.' : fullHelp;
-        if (tips) tips.hidden = reduced.matches || mode === 'quiet';
+        if (tips) tips.hidden = reduced.matches || mode === 'quiet' || mode === 'professional';
         if (surprise) surprise.hidden = reduced.matches || mode === 'quiet' || window.safeStorage?.get('amr-page-visible') === 'false';
     }
     function activate(next) {
@@ -155,7 +152,7 @@
         lastAction = Date.now();
         if (e.type === 'pointermove') return;
         clearTimeout(greetingTimer);
-        if (e.type!=='focusin' && (mode==='playful' || e.type!=='wheel')) {
+        if (e.type!=='focusin' && e.type!=='wheel' && e.type!=='scroll') {
             const restart=resting();
             unanswered=0;
             if (restart) idle();
@@ -164,7 +161,7 @@
         clearTimeout(previewTimer);
         if (playing && (playing.priority < 3 || typing() || e.type === 'input' || e.type === 'pointerdown')) cancel();
     }
-    for (const name of ['pointermove','pointerdown','keydown','input','focusin','wheel'])
+    for (const name of ['pointermove','pointerdown','keydown','input','focusin','wheel','scroll'])
         document.addEventListener(name,attend,{capture:true,passive:true});
     window.addEventListener('amr-pose-change', event => {
         const {pose,activity} = event.detail;
@@ -179,6 +176,7 @@
         }
     });
     window.addEventListener('amr-tool-hover',event => {
+        if (mode !== 'playful') return;
         const tool = event.detail?.tool;
         if (!tool) {
             if (playing?.pose.startsWith('tool-')) cancel();
@@ -196,7 +194,7 @@
         failures = failedTool === tool && now-lastFailure < 25000 ? failures+1 : 1;
         failedTool = tool;
         lastFailure = now;
-        if (failures < 2 || now - (lastHint || 0) < 45000) return;
+        if (mode !== 'playful' || failures < 2 || now - (lastHint || 0) < 45000) return;
         clearTimeout(struggleTimer);
         struggleTimer = setTimeout(() => {
             if (lastFailure === now && window.AmrPose?.current?.pose === 'tool-' + tool && Date.now()-lastAction > 1800 &&
@@ -296,7 +294,7 @@
         if (mode !== 'playful' || e.pointerType !== 'mouse' || Date.now()-lastGesture<24000) return;
         const start = Date.now();
         setTimeout(() => {
-            if (stage.matches(':hover') && !stage.matches(':active') && start>=lastAction-250 &&
+            if (mode === 'playful' && !window.AmrPose?.current?.pose?.startsWith('tool-') && stage.matches(':hover') && !stage.matches(':active') && start>=lastAction-250 &&
                 offer('catch-pointer',{priority:2,duration:1950})) lastGesture = Date.now();
         },630);
     });
@@ -309,7 +307,7 @@
             hiddenAt=undefined;
             lastAction = Date.now();
             const current=window.AmrPose?.current;
-            if (elapsed >= 60000 && elapsed < 1800000 && current && !current.pose.startsWith('tool-')) {
+            if (mode==='playful' && elapsed >= 60000 && elapsed < 1800000 && current && !current.pose.startsWith('tool-')) {
                 unanswered=0;
                 greetingTimer=setTimeout(()=>{
                     if (window.AmrPose?.current===current && !typing() && !paused())

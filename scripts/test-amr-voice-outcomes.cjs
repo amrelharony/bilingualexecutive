@@ -40,7 +40,7 @@ function setup(){
   const tick=()=>{for(const fn of [...timers.keys()])if(timers.delete(fn))fn();};
   const context={window,document,navigator:{},form:control('form'),input,voiceStatus:status,
     panel:{...control('panel'),open:true},welcome:control('welcome'),portrait,modeButton:control('mode'),sprite:{},
-    MutationObserver:class {observe(){}},modeControls(){},paintPortrait(){},updateSend(){},
+    MutationObserver:class {observe(){}},modeControls(){},paintPortrait(){},updateSend(){},exchange:null,gestureTimer:0,stopPresentation(){},
     setTimeout:setTimer,setInterval:setTimer,clearTimeout:clearTimer,clearInterval:clearTimer,
     performance,askDraft:'',streaming:false,recognition:null,lastSubmit:0,reply,sent};
   runInNewContext(speech+`

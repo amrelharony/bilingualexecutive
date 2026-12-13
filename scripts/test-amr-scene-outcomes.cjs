@@ -175,7 +175,7 @@ test('natural conditions select the book scene, available invitations update, an
         matchMedia:()=>({matches:false,addEventListener(){}}),
         addEventListener(k,fn){listeners.set(k,fn);},dispatchEvent(){}
     };
-    const document={hidden:false,querySelector:()=>shell,addEventListener(){}};
+    const document={hidden:false,querySelector:q=>q==='.app-shell'?shell:null,addEventListener(){}};
     run('js/mascot/companion-sprites.js',{
         window,document,CustomEvent:class {},Event,setTimeout(fn,ms){timers.set(++id,{fn,ms});return id;},
         clearTimeout(k){timers.delete(k);}
@@ -196,11 +196,70 @@ test('natural conditions select the book scene, available invitations update, an
     assert.equal(window.AmrPose.ambientScene().pose,'holiday-earthDay');
     assert.equal(window.AmrPose.current.caption,'22% return');
     assert.equal([...timers.values()].some(t=>t.ms===20000),false);
-    play(4800);
+    play(2300);
     assert.equal(window.AmrPose.current.pose,'tool-roi');
     result(null,{repeated:true});
     window.AmrPose.react('cheer');
     assert.equal(window.AmrPose.current.pose,'tool-roi');
     window.AmrPose.react('cheer','Dancing with you.');
+    window.AmrPose.react('wave');
+    assert.equal(window.AmrPose.current.pose,'tool-roi');
+    window.AmrLife={mode:'playful'};
+    window.AmrPose.react('cheer','Dancing with you.');
     assert.equal(window.AmrPose.current.caption,'Dancing with you.');
+});
+
+test('the page stays settled during an edit burst, duplicate runs, dialog use and weather updates',()=>{
+    const shell={showLanding:false,viewMode:'tools',currentTab:'roi'};
+    const timers=new Map(),events={},documentEvents={},effects=[],seen=[];
+    const weather={ready:true,observedAt:Date.now(),code:61,tempC:17};
+    const reduced={matches:false,addEventListener(k,f){this.onChange=f;}};
+    let clock=0,id=0,signal,covered=false;
+    const window={
+        AmrScenes:scenes(),AmrLife:{mode:'balanced'},AmrArt:{has:()=>true},
+        AmrToolActivity:{subscribe(fn){signal=fn;}},
+        Alpine:{effect(fn){effects.push(fn);fn();},store:()=>weather,$data:()=>shell},
+        matchMedia:()=>reduced,
+        addEventListener(k,f){events[k]=f;},
+        dispatchEvent(e){if(e.type==='amr-pose-change')seen.push(e.detail.pose);}
+    };
+    const document={hidden:false,querySelector:q=>q==='.app-shell'?shell:covered && q==='dialog[open]'?{}:null,
+        addEventListener(k,f){documentEvents[k]=f;}};
+    run('js/mascot/companion-sprites.js',{
+        window,document,CustomEvent:class extends Event{constructor(t,opt){super(t);this.detail=opt.detail;}},Event,
+        Date:class extends Date {static now(){return clock;}},
+        setTimeout(fn,ms){timers.set(++id,{fn,ms});return id;},clearTimeout(k){timers.delete(k);}
+    });
+    const pose=()=>window.AmrPose.current.pose;
+    const input=phase=>signal('tool-input',{tool:'roi',phase});
+    const receipt=(extra={})=>signal('tool-result',{tool:'roi',phase:'first',caption:'ROI',...extra});
+    for(const phase of ['start','work','edit','start','work']) {input(phase);clock+=630;}
+    assert.equal(seen.filter(p=>p==='tool-input').length,1);
+    clock+=1800;input('edit');
+    assert.equal(seen.filter(p=>p==='tool-input').length,2);
+    assert.equal(pose(),'tool-input');
+    receipt();assert.equal(pose(),'tool-result');
+    signal(null,{phase:'same',repeated:true});assert.equal(pose(),'tool-roi');
+    for(const receiptState of [{historical:true},{repeated:true},{preview:true},{kind:'decision'},{kind:'lookup'}]){
+        receipt(receiptState);assert.equal(pose(),'tool-roi');
+    }
+    receipt();covered=true;events['amr-chat-loaded']();assert.equal(pose(),'tool-roi');
+    receipt();covered=false;assert.equal(pose(),'tool-roi');
+    receipt();document.hidden=true;documentEvents.visibilitychange();
+    document.hidden=false;documentEvents.visibilitychange();assert.equal(pose(),'tool-roi');
+    document.activeElement={matches:()=>true};receipt({live:true});assert.equal(pose(),'tool-roi');
+    document.activeElement=null;
+    window.AmrLife.mode='professional';events['amr-mode-change']();
+    receipt();assert.equal(pose(),'tool-result');
+    input('start');assert.equal(pose(),'tool-roi');
+    shell.viewMode='book';effects[1]();assert.equal(pose(),'book');
+    for(const style of ['quiet','professional']) {
+        window.AmrLife.mode=style;events['amr-mode-change']();
+        window.AmrPose.react('cheer');window.AmrPose.react('wave');
+        effects[0]();assert.equal(pose(),'book');
+    }
+    window.AmrLife.mode='balanced';reduced.matches=true;reduced.onChange();assert.equal(pose(),'book');
+    reduced.matches=false;reduced.onChange();assert.equal(pose(),'weather-rain');
+    covered=true;weather.code=0;effects[0]();assert.equal(pose(),'weather-rain');
+    covered=false;effects[0]();assert.match(pose(),/^time-/);
 });

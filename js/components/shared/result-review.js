@@ -41,9 +41,13 @@
         function render() {
             const {personal, changed, count, total} = status();
             const prefix = total ? count + ' of ' + total + ' items edited · ' : '';
-            text.textContent = personal ? 'Amr will remember this run.' :
+            const statusLabel = personal ? 'Amr will remember this run.' :
                 prefix + (changed || count || carried ? 'Preview only' : 'Example values') + ' · not saved';
-            approve.textContent = personal ? 'Preview without saving' : 'Confirm values for history';
+            const actionLabel = personal ? 'Preview without saving' : 'Confirm values for history';
+            // First focus can land between press and release in WebKit. Replacing
+            // the tapped text node here can cancel the native click.
+            if (text.textContent !== statusLabel) text.textContent = statusLabel;
+            if (approve.textContent !== actionLabel) approve.textContent = actionLabel;
             approve.setAttribute('aria-pressed', String(personal));
             bar.dataset.personal = String(personal);
         }

@@ -38,6 +38,48 @@ document.addEventListener('alpine:init', () => {
     const todayStr = () => new Date().toISOString().split('T')[0];
     const practiceName = id => Object.hasOwn(window.TAB_LABELS || {}, id) ? window.TAB_LABELS[id] : 'this tool';
 
+    // An action's feedback belongs to its current surface, independently of
+    // mascot visibility, motion preferences, XP and the private chat history.
+    const tones = {
+        info:    {color:'#67e8f9', icon:'fa-circle-info'},
+        success: {color:'#86efac', icon:'fa-circle-check'},
+        warning: {color:'#fcd34d', icon:'fa-triangle-exclamation'},
+        error:   {color:'#fda4af', icon:'fa-circle-exclamation'}
+    };
+    let noticeId = 0;
+    const dialogNotices = new WeakMap();
+    function notifyDialog(toast) {
+        const dialog = document.activeElement?.closest?.('dialog[open]') ||
+            Array.from(document.querySelectorAll?.('dialog[open]') || []).at(-1);
+        if (!dialog) return false;
+        // Retire any page-level message when its successor belongs in the dialog.
+        window.dispatchEvent?.(new Event('amr-dialog-feedback'));
+        let notice = dialogNotices.get(dialog);
+        if (!notice) {
+            const el = document.createElement('div');
+            el.className = 'amr-action-notice';
+            el.setAttribute('role','status');
+            el.setAttribute('aria-atomic','true');
+            const clear = () => {
+                clearTimeout(notice.timer);
+                dialog.removeEventListener('close',clear);
+                dialogNotices.delete(dialog);
+                el.remove();
+            };
+            notice = {el, clear};
+            dialogNotices.set(dialog,notice);
+            dialog.addEventListener('close',clear);
+            const chatBar = dialog.id === 'amr-chat' && dialog.querySelector('.amr-chat-bar');
+            if (chatBar) chatBar.after(el);
+            else dialog.appendChild(el);
+        }
+        clearTimeout(notice.timer);
+        notice.el.dataset.tone = toast.type;
+        notice.el.textContent = toast.message;
+        notice.timer = setTimeout(notice.clear, toast.type === 'success' ? 3000 : 6000);
+        return true;
+    }
+
     Alpine.store('gamification', {
         xp: 0,
         totalXpEarned: 0,
@@ -164,17 +206,14 @@ document.addEventListener('alpine:init', () => {
                 const gap = Math.floor((cur - last) / 86400000);
                 if (gap === 1) {
                     this.streak++;
-                    if (this.streak === 7 || this.streak === 14 || this.streak === 30) {
-                        this._notify({ title: this.streak + '-Day Streak', message: 'Keep it going', icon: 'fa-fire', color: '#fb923c', big: true });
-                        this._checkAchievements('streak');
-                    }
+                    this.bestStreak = Math.max(this.bestStreak,this.streak);
+                    if ([7,14,30].includes(this.streak)) this._checkAchievements('streak');
                 } else if (gap >= 7) {
                     this.streak = 1;
                     if (!this.comebackTriggered) {
                         this.comebackTriggered = true;
                         this.xp += 50;
                         this.totalXpEarned += 50;
-                        this._notify({ title: 'Welcome Back', message: gap + ' days · +50 XP', icon: 'fa-arrow-rotate-left', color: '#22d3ee', big: true });
                         this._checkAchievements('comeback');
                     }
                 } else {
@@ -232,13 +271,7 @@ document.addEventListener('alpine:init', () => {
                         this.session.groups.indexOf('forge') !== -1) {
                         this.session.bilingualGiven = true;
                         amount += 50;
-                        this._notify({ title: 'Bilingual Insight', message: '+50 XP · bridged business & tech', icon: 'fa-language', color: '#22d3ee', big: true });
                     }
-                }
-
-                // First-time subtle toast
-                if (firstTime && !this.quietMode) {
-                    this._notify({ title: 'First time here', message: '+' + amount + ' XP · ' + label, icon: 'fa-compass', color: '#4ade80', subtle: true });
                 }
 
                 // Track active tool for deep-work detection
@@ -262,9 +295,8 @@ document.addEventListener('alpine:init', () => {
             this.totalXpEarned += amount;
             if (this.session) this.session.xpEarned = (this.session.xpEarned || 0) + amount;
             const newRank = this.rank.level;
-            if (newRank > oldRank) {
-                this._notify({ title: 'RANK UP', message: this.rank.title, icon: this.rank.icon, color: this.rank.hex, big: true });
-                Alpine.store('haptics')?.fire('rankUp');
+            if (newRank > oldRank && actionType !== 'chapter-read') {
+                this._notify({ rank:true, message:'New rank · ' + this.rank.title, icon:this.rank.icon, color:this.rank.hex, subtle:true });
             }
 
             // Check achievements matching this action
@@ -316,23 +348,38 @@ document.addEventListener('alpine:init', () => {
         },
 
         _notify(t) {
-            if (this.quietMode && !t.big) return;
-            const toast = { ...t, id: Date.now() + Math.random() };
-            // Route notifications through the mascot when it's on-screen — it speaks
-            // them in a bubble below itself, so they can never cover the character.
-            // Any mascot-side failure must never break this pipeline (it also awards
-            // XP, etc.), so fall back to the toast stack on error or when unavailable.
-            try {
-                if (window.bookMascot && window.bookMascot.isAvailable && window.bookMascot.isAvailable()) {
-                    window.bookMascot.notify(toast);
-                    return;
-                }
-            } catch (e) { /* fall through to the toast stack */ }
-            this.pendingToasts.push(toast);
-            if (this.pendingToasts.length > 5) this.pendingToasts = this.pendingToasts.slice(-5);
+            if (t.type) return this._queueToast(t);
+            // Practice, streaks and badges remain in Profile. Never compete
+            // with a result, a chapter completion or a request for help.
+            if (!t.rank || this.quietMode || this.pendingToasts.length ||
+                window.AmrLife?.mode !== 'playful' || window.AmrInterruptions?.paused() ||
+                !window.AmrStage?.eligible() || window.AmrStage?.busy()) return;
+            this.pendingToasts.push({...t, id:++noticeId});
         },
 
-        popToast() { return this.pendingToasts.shift() || null; },
+        _queueToast({type, message}) {
+            if (!message) return;
+            if (!Object.hasOwn(tones,type)) type = 'info';
+            const toast = {operational:true, type, message, id:++noticeId, ...tones[type]};
+            if (notifyDialog(toast)) {
+                this.pendingToasts = [];
+                return;
+            }
+            // One current action outcome. Don't bury a failure under a
+            // generic confirmation fired in the same update.
+            const previous = this.pendingToasts[0];
+            if (['error','warning'].includes(previous?.type) && ['info','success'].includes(type)) return;
+            this.pendingToasts = [toast];
+        },
+
+        popToast() {
+            const toast = this.pendingToasts.shift();
+            if (!toast) return null;
+            if (toast.operational) return notifyDialog(toast) ? null : toast;
+            if (this.quietMode || window.AmrInterruptions?.paused() ||
+                !window.AmrStage?.eligible() || window.AmrStage?.busy()) return null;
+            return toast;
+        },
 
         endToolSession(_toolId) {
             if (!this._initialized || !this.session || !this.session.activeToolId) return;
@@ -345,7 +392,6 @@ document.addEventListener('alpine:init', () => {
                 this.totalXpEarned += 25;
                 this.session.xpEarned = (this.session.xpEarned || 0) + 25;
                 deepWork = true;
-                this._notify({ title: 'Deep Focus', message: durMin + 'm · +25 XP', icon: 'fa-bullseye', color: '#06b6d4', big: true });
                 this._checkAchievements('deep-work');
             }
             this.session.activeToolId = null;
@@ -393,7 +439,6 @@ document.addEventListener('alpine:init', () => {
         trackExcelCalc() { this.trackAction('calculation', { source: 'Excel' }); },
         trackEscapeScore() {},
         trackFluencyReached() {},
-        _queueToast(t) { this._notify(t); },
 
         // Getters
         get rank() {

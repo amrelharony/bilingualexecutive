@@ -79,6 +79,11 @@
         let section;
         let transient;
         let quietUntil = 0;
+        let lastInput, lastLive;
+        const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+        const mode = () => reduced?.matches ? 'quiet' : window.AmrLife?.mode || 'balanced';
+        const covered = () => !!document.querySelector('dialog[open]');
+        const editing = () => document.activeElement?.matches?.('input,textarea,select,[contenteditable=true],[role=slider]');
         let thinking = false;
         let timer;
         let clockTimer;
@@ -102,28 +107,70 @@
             const celebration = scenes.find(scene => scene.kind === 'occasion');
             const notableWeather = sky && !['weather-clear','weather-cloud','weather-clearNight'].includes(sky.pose);
             const background = celebration || (notableWeather && sky) || day;
-            const occasion = celebration?.caption.split(/[!·]/)[0].trim();
+            const style = mode();
+            const occasion = style === 'playful' && celebration?.caption.split(/[!·]/)[0].trim();
             const context = section && occasion ? [section[0], section[1] + ' · ' + occasion] : section;
-            const state = thinking ? ['thinking', 'Amr is thinking…'] :
-                transient || context || [background.pose, background.caption];
+            const resting = style === 'quiet' || style === 'professional' ? ['book', defaultCaption] :
+                [background.pose, background.caption];
+            const state = thinking && style !== 'quiet' ? ['thinking', 'Amr is thinking…'] :
+                transient || context || resting;
             const [pose, text, activity] = state;
             if (current?.pose === pose && current.caption === text && current.activity === activity && !replay) return;
             current = Object.freeze({ pose, caption: text, activity });
             window.dispatchEvent(new CustomEvent('amr-pose-change', { detail: current }));
         }
 
+        function refreshScenes() {
+            // The local forecast stays current even when its picture must wait.
+            // Never change an active form, reading or chat to announce the weather.
+            if (mode() !== 'playful' && current && (covered() || editing() || transient || thinking || section)) {
+                updateScenes();
+                return;
+            }
+            render();
+        }
+        function clearTransient() {
+            clearTimeout(timer);
+            if (!transient) return;
+            transient = null;
+            render();
+        }
         function react(pose, message = reactions[pose], activity) {
-            if (!Object.hasOwn(reactions, pose) || document.hidden || thinking) return;
-            const mode = window.AmrLife?.mode;
-            if (mode === 'quiet' || (mode === 'professional' && pose === 'tool-input')) return;
+            if (!Object.hasOwn(reactions, pose) || document.hidden || thinking || covered()) return;
+            const style = mode();
+            if (style === 'quiet' || (style !== 'playful' && ['cheer','wave'].includes(pose))) return;
             if (pose === 'cheer' && message === reactions.cheer &&
                 (section?.[0].startsWith('tool-') || transient?.[0].startsWith('tool-') || Date.now() < quietUntil)) return;
+            if (pose === 'tool-input') {
+                // Any edit invalidates the last verdict, even with input animation off.
+                if (style === 'professional') return clearTransient();
+                const now = Date.now();
+                const invalid = activity?.phase === 'invalid';
+                const continuous = lastInput?.tool === activity?.tool && lastInput?.invalid === invalid &&
+                    now - lastInput.time < (invalid ? 3000 : 1400);
+                lastInput = {tool:activity?.tool, invalid, time:now};
+                if (continuous && style !== 'playful') {
+                    if (transient?.[0] === 'tool-result') clearTransient();
+                    return;
+                }
+            }
+            if (pose === 'tool-result') {
+                const now = Date.now();
+                const live = !!activity?.live;
+                const updating = live && lastLive?.tool === activity.tool && now - lastLive.time < 2800;
+                lastLive = live ? {tool:activity.tool, time:now} : null;
+                if (!live) lastInput = null;
+                if (activity?.repeated || activity?.historical || activity?.preview ||
+                    activity?.kind === 'lookup' || activity?.kind === 'decision' ||
+                    (style !== 'playful' && (updating || live && editing()))) return clearTransient();
+            }
             const replay = !pose.startsWith('tool-') || transient?.[0] !== pose;
             transient = [pose, message, activity];
             clearTimeout(timer);
             render(replay);
-            timer = setTimeout(() => { transient = null; render(); },
-                activity?.repeated ? 1200 : pose === 'tool-result' ? 4800 : 2200);
+            const duration = pose === 'tool-result' ? (style === 'playful' ? 4800 : style === 'professional' ? 1400 : 2300)
+                : pose === 'tool-input' && style !== 'playful' ? 1000 : 2200;
+            timer = setTimeout(clearTransient,duration);
         }
 
         function refreshCalendar() {
@@ -133,7 +180,7 @@
             if (!document.hidden) {
                 clockTimer = setTimeout(refreshCalendar, 60000 - (Date.now() % 60000) + 100);
             }
-            render();
+            refreshScenes();
         }
 
         function observeApp() {
@@ -146,7 +193,7 @@
                     const { ready, observedAt, code, tempC, windKph, isDay, sunsetAt } = store;
                     weather = { ready, observedAt, code, tempC, windKph, isDay, sunsetAt, dust: store.aq?.dust };
                 }
-                render();
+                refreshScenes();
             });
             const shell = document.querySelector('.app-shell');
             if (!shell) return;
@@ -154,19 +201,36 @@
             alpine.effect(() => {
                 section = sectionPose(toolkit);
                 quietUntil = 0;
+                lastInput = lastLive = null;
                 clearTimeout(timer);
                 transient = null;
                 render();
             });
         }
 
-        window.addEventListener('amr-mode-change', () => {
+        function reset() {
             clearTimeout(timer);
-            transient = null;
+            transient = lastInput = lastLive = null;
             render(true);
+        }
+        window.addEventListener('amr-mode-change', reset);
+        reduced?.addEventListener?.('change', reset);
+        window.addEventListener('amr-chat-loaded', clearTransient);
+        window.addEventListener('amr-task-changing', () => {
+            lastInput = lastLive = null;
+            clearTransient();
         });
+        document.addEventListener('click', event => {
+            if (event.target.closest?.('[aria-controls="app-options-panel"]')) clearTransient();
+        },true);
+        document.addEventListener('beforetoggle', event => {
+            if (event.newState === 'open' && event.target.matches?.('dialog')) clearTransient();
+        },true);
+        document.addEventListener('close', event => {
+            if (event.target.matches?.('dialog')) clearTransient();
+        },true);
         document.addEventListener('visibilitychange', () => {
-            if (document.hidden) { clearTimeout(timer); transient = null; }
+            if (document.hidden) { lastInput = lastLive = null; clearTransient(); }
             refreshCalendar();
         });
         window.addEventListener('pageshow', refreshCalendar);
@@ -193,13 +257,10 @@
         observeApp();
         window.AmrToolActivity?.subscribe((pose, activity) => {
             if (activity?.repeated) quietUntil = Date.now() + 2200;
-            if (!pose && activity?.repeated && activity.phase === 'same') react('tool-result', '', activity);
-            else if (pose) react(pose, pose === 'tool-input' ? '' : activity.comparison?.cue || activity.caption, activity);
+            if (pose) react(pose, pose === 'tool-input' ? '' : activity.comparison?.cue || activity.caption, activity);
             else if (transient?.[0].startsWith('tool-') ||
                 (activity?.repeated && transient?.[0] === 'cheer' && transient[1] === reactions.cheer)) {
-                clearTimeout(timer);
-                transient = null;
-                render();
+                clearTransient();
             }
         });
     }

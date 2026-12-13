@@ -43,13 +43,24 @@ test('every illustrated tool has a finite, memoized input, correction and result
             verify(plan);
             assert.equal(api.plan(activity,'tool-input'),plan);
             assert.ok(!plan.order.includes(4));
-            if (phase === 'start') inputs.add(JSON.stringify(plan));
+            assert.ok(plan.order.length <= 3);
+            assert.ok(!plan.beats.some(Boolean));
+            if (phase === 'start') {
+                window.AmrLife.mode='playful';
+                const detailed=api.plan(activity,'tool-input');
+                verify(detailed);
+                inputs.add(JSON.stringify(detailed));
+                window.AmrLife.mode='balanced';
+            }
         }
         for (const phase of ['first','same','worse','improved','changed','preview']) {
             for (const tone of ['neutral','positive','caution']) {
                 const plan = api.plan({tool,phase,tone},'tool-result');
                 verify(plan);
-                const mayApprove = tone === 'positive' && !['same','worse','preview'].includes(phase);
+                assert.ok(plan.order.length <= 3);
+                assert.ok(!plan.beats.some(Boolean));
+                assert.ok(!plan.order.includes(5));
+                const mayApprove = tone === 'positive' && ['first','improved'].includes(phase);
                 assert.equal(plan.order.includes(4),mayApprove);
             }
         }
@@ -94,9 +105,12 @@ test('only changes on comparable tasks and meaningful scales get directional ges
 });
 function sequence(tool,model,phase='first',previous) {
     const staging=api.details(tool,model,null,previous,phase);
-    const track=api.plan({tool,phase,staging},'tool-result');
-    verify(track);
-    return track.beats.filter(Boolean);
+    window.AmrLife.mode='playful';
+    try {
+        const track=api.plan({tool,phase,staging},'tool-result');
+        verify(track);
+        return track.beats.filter(Boolean);
+    } finally { window.AmrLife.mode='balanced'; }
 }
 test('phone side, grouped taps and point follow the two reported scores', () => {
     const model={ own:{clicks:6},rival:{clicks:2},result:{ownScore:6,rivalScore:2} };
@@ -159,6 +173,25 @@ test('trade-offs use the changed simulation measures for that decision and never
     assert.equal(api.details('fintechattack',{},current,{...prior,taskKey:'different'},'changed').consequences.length,0);
 });
 
+test('even a better verdict on a mixed trade-off gets no growth chart, stamp or approving face', () => {
+    const activity={tool:'national-rails',phase:'improved',tone:'positive',comparison:{tradeoff:true}};
+    try {
+        for(const mode of ['quiet','professional','balanced','playful']){
+            window.AmrLife.mode=mode;
+            const plan=api.plan(activity,'tool-result');
+            assert.ok(!plan.order.includes(4));
+            assert.ok(!plan.beats.some(b=>b && (b.action==='stamp'||b.icon==='star'||b.icon==='chart' && b.action==='grow')));
+            for(const tool of api.tools) {
+                const changed=api.plan({tool,tone:'positive',phase:'changed'},'tool-result');
+                assert.ok(!changed.order.includes(4),tool);
+                assert.ok(!changed.beats.some(b=>b?.icon==='chart' && b.action==='grow'),tool);
+                const concern=api.plan({tool,tone:'caution',phase:'first'},'tool-result');
+                assert.ok(!concern.order.includes(5) && !concern.order.includes(4),tool);
+                assert.ok(!concern.beats.some(b=>b?.icon==='check'||b?.action==='stamp'),tool);
+            }
+        }
+    } finally { window.AmrLife.mode='balanced'; }
+});
 test('an empty glossary lookup only searches, and signed investment comparisons cross zero', () => {
     const lookup=n=>api.details('glossary',{},{kind:'lookup',metric:{label:'Matching entries',value:n,unit:''}});
     assert.ok(lookup(0).scene.every(step=>step.beat.icon==='search'));
@@ -168,7 +201,7 @@ test('an empty glossary lookup only searches, and signed investment comparisons 
 });
 
 test('the live result stream stages only user actions and never serializes visual cues', () => {
-    let clock = 50000, next = 1;
+    let clock = 50000, next = 1, covered = false;
     const handlers = {}, pending = new Map(), signals = [];
     const app = {currentTab:'mysteryshop',viewMode:'tools'};
     const model = {journeyName:'private name',own:{clicks:6},rival:{clicks:2}};
@@ -178,7 +211,7 @@ test('the live result stream stages only user actions and never serializes visua
     };
     const shell={_x_dataStack:[app]};
     const document={hidden:false,addEventListener:(key,handler)=>{handlers[key]=handler;},
-        querySelector:key=>key==='.app-shell'?shell:null};
+        querySelector:key=>key==='.app-shell'?shell:covered && key==='dialog[open]'?{}:null};
     let saved, personal=true;
     const Alpine={$data:node=>node===shell ? app : model, effect: fn=>fn()};
     const win={Alpine,dispatchEvent(){},addEventListener(){},
@@ -207,6 +240,10 @@ test('the live result stream stages only user actions and never serializes visua
     clock += 500;
     assert.equal(type().phase,'work');
     field.validity.valid=false;
+    field.validity.valueMissing=true;
+    type();flush();
+    assert.equal(signals.at(-1).pose,null);
+    field.validity.valueMissing=false;
     type();flush();
     assert.equal(signals.at(-1).activity.phase,'invalid');
     field.validity.valid=true;
@@ -234,4 +271,31 @@ test('the live result stream stages only user actions and never serializes visua
     assert.equal(run(4).phase,'same');
     assert.equal(signals.at(-1).pose,null);
     assert.equal(run(6).phase,'worse');
+    const received=signals.length;
+    covered=true;
+    run(4);
+    assert.equal(saved.snapshot.metric.value,2);
+    assert.equal(stream.lastOutcome().phase,'improved');
+    assert.equal(signals.length,received);
+    covered=false;
+    stream.subscribe(()=>assert.fail('A completed result from behind a dialog cannot replay on close'));
+});
+
+test('without the director, each tool holds its own prop without a loop or implied verdict',()=>{
+    const w={};
+    const env={window:w,URL,document:{baseURI:'https://example.test/',addEventListener(){}},
+        matchMedia:()=>({matches:false,addEventListener(){}}),IntersectionObserver:class{}};
+    const source=readFileSync(join(__dirname,'../js/mascot/amr-art.js'),'utf8');
+    runInNewContext(source.replace('window.AmrArt = {','window.track=propTrack;window.clips=clips;window.AmrArt = {'),env);
+    for(const kind of ['tool-input','tool-result']) {
+        const fallback=w.clips.get(kind);
+        assert.equal(fallback.loop,-1);
+        assert.ok(fallback.cells.length<=2);
+        for(const tool of api.tools)for(const tone of ['positive','neutral','caution']) {
+            const track=w.track(tool,kind,tone,{tool,tone});
+            assert.equal(track.loop,-1);
+            assert.equal(track.cells.length,1);
+            assert.equal(track.cells[track.still].frame,'prop-'+tool+'-use');
+        }
+    }
 });

@@ -145,7 +145,7 @@ test('Cairo routine continues across reload, fasting hours skip drinks and meals
     assert.equal(two.next(['iftar-clock','summer-jacket'],false,[]),'iftar-clock');
     assert.equal(two.next(['iftar-clock','summer-jacket'],false,['iftar-clock']),'summer-jacket');
 });
-test('only mood and daypart continuity persist, preview runs cannot alter the mood',()=>{
+test('previews leave no mood and real concerns never carry into a new visit',()=>{
     const store=new Map(),win=awareness(store);
     const result=activity=>win.fire('amr-pose-change',{pose:'tool-result',activity});
     result({preview:true,phase:'improved',tool:'roi'});
@@ -153,7 +153,12 @@ test('only mood and daypart continuity persist, preview runs cannot alter the mo
     result({phase:'worse',tool:'roi',caption:'private text',metric:{value:77343}});
     assert.equal(win.AmrAwareness.mood,'concerned');
     assert.doesNotMatch(JSON.stringify([...store.values()]),/private|77343|roi/);
-    assert.equal(awareness(store).AmrAwareness.mood,'concerned');
+    assert.equal(awareness(store).AmrAwareness.mood,'relaxed');
+    result({phase:'first',tool:'roi',kind:'lookup',tone:'positive'});
+    assert.equal(win.AmrAwareness.mood,'relaxed');
+    result({phase:'worse',tool:'roi'});
+    win.fire('amr-pose-change',{pose:'at-rest'});
+    assert.equal(win.AmrAwareness.mood,'relaxed');
     win.fire('amr-sync-scope-change');
     assert.equal(store.size,0);
 });

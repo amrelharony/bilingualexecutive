@@ -204,7 +204,7 @@ test('An open office refreshes deleted records and clears both private surfaces 
         close(){this.open=false;this.dispatchEvent(new Event('close'));}
         all(){return [this,...this.children.flatMap(node=>node.all())];}
     }
-    const document={body:new Node(),createElement:()=>new Node(),querySelector:()=>null};
+    const document=Object.assign(new EventTarget(),{body:new Node(),createElement:()=>new Node(),querySelector:()=>null});
     let decisions=[{text:'Personal note',reason:'Private reason'}];
     let results=[{snapshot:{caption:'Private result'}}];
     const window=Object.assign(new EventTarget(),{
@@ -213,7 +213,7 @@ test('An open office refreshes deleted records and clears both private surfaces 
         AmrAwareness:{review:()=>'',dailyBrief:()=>({date:'2026-12-12',decisions,results,positive:results,
             reviews:[],due:[],cautions:[],achievements:[]})}
     });
-    vm.runInNewContext(source('mascot/amr-office'),{window,document,clearTimeout,clearInterval,setInterval:()=>0});
+    vm.runInNewContext(source('mascot/amr-office'),{window,document,matchMedia:()=>new EventTarget(),clearTimeout,clearInterval,setInterval:()=>0});
     const text=()=>document.body.all().map(n=>n.textContent).join(' ');
     const dispatch=event=>window.dispatchEvent(new Event(event));
     window.AmrOffice.open(null,'desk');

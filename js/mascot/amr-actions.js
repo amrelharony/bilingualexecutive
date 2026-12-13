@@ -101,7 +101,7 @@
     // Only a matching measure can trigger a real prop insert.
     function inserts(tool, plan, frames) {
         const {phase,beats} = plan;
-        if (['professional','quiet'].includes(window.AmrLife?.mode)) return;
+        if (window.AmrLife?.mode !== 'playful') return [];
         const clips = [];
         const put = (i, name, cell) => { clips[i] = frames.get(name + '~' + cell); };
         if (phase === 'calculating') {

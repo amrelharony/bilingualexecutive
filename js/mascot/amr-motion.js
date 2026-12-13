@@ -31,9 +31,14 @@
     const attention = new WeakMap();
     let restTimer, wakeTimer, asleep, restDue = 0;
     let previousPointer;
-    const formField = 'input,textarea,select,[contenteditable=true],[role=slider]';
+    const formField = 'input,textarea,select,[contenteditable=true],[role=slider],[role=textbox]';
     const mode = () => window.AmrLife?.mode || 'balanced';
-    const expressive = () => mode() === 'balanced' || mode() === 'playful';
+    const playful = () => mode() === 'playful';
+    const checkingTilt = () => !!document.getElementById('amr-phone-check')?.getClientRects().length;
+    const activeTask = () => /^(?:tool-|thinking$|reading$|cheer$)/.test(window.AmrPose?.current?.pose || '');
+    const interrupted = () => !following || companion.dataset.yielding || companion.dataset.scrolling ||
+        document.activeElement?.matches(formField) || window.AmrStage?.eligible() === false;
+    const expressive = () => playful() && !activeTask() && !interrupted();
     const physics = (pose,force) => window.AmrCharacter?.motion(pose,force) || pose;
     const cooldown = duration => mode() === 'playful' ? duration * .53 : duration;
     let hoverTarget, hoverId = '', hoverTimer;
@@ -42,13 +47,14 @@
     let physicalPose = '', inverted=false;
 
     function cue(actor, pose, duration, source = 'attention', caption = '', after) {
-        if (!following || mode() === 'quiet' || reduced.matches) return false;
-        if (source !== 'gaze' && document.activeElement?.matches(formField)) return false;
+        if (interrupted() || mode() === 'quiet' || reduced.matches) return false;
+        if (source !== 'gaze' && !expressive()) return false;
         const detail = { pose, duration, source, caption, after, played: false };
         actor?.dispatchEvent(new CustomEvent('amr-life', { detail }));
         return detail.played;
     }
     function scheduleRest(wait) {
+        if (!playful()) return;
         restDue = performance.now() + wait;
         if (following && !restTimer) restTimer = setTimeout(rest, wait);
     }
@@ -96,9 +102,10 @@
         }
         actor?.dispatchEvent(new Event('amr-gaze-stop'));
     }
-    // Only the catalog identifier is ever passed to the scene director. A short
-    // dwell filters motion through a long list or a touch-based scroll.
+    // In Playful a deliberate pause can preview a card. Reading a list or
+    // navigating it by keyboard should never start a series of prop changes.
     function hover(card) {
+        if (card && !expressive()) card = null;
         if (hoverTarget === card) return;
         clearTimeout(hoverTimer);
         hoverTarget = card;
@@ -107,14 +114,14 @@
             window.dispatchEvent(new CustomEvent('amr-tool-hover', {detail:{tool:''}}));
         }
         if (card) hoverTimer = setTimeout(() => {
-            if (!following || hoverTarget !== card || !card.isConnected || !card.getClientRects().length ||
+            if (!expressive() || hoverTarget !== card || !card.isConnected || !card.getClientRects().length ||
                 card.disabled || card.closest('[inert], [aria-disabled=true]')) return;
             const app = window.Alpine?.$data(document.querySelector('.app-shell'));
             if (!app?.isVipMode && (app?.currentGroup === 'sims' ||
                 card.querySelector('.directory-vip')?.getClientRects().length)) return;
             hoverId = card.dataset.toolId;
             window.dispatchEvent(new CustomEvent('amr-tool-hover', {detail:{tool:hoverId}}));
-        }, 340);
+        }, 750);
     }
 
     // Smooth from one target to the next, tracking the eyes first. The two
@@ -145,7 +152,7 @@
         if (moving && following) followFrame = requestAnimationFrame(trace);
     }
     function track(x, y) {
-        const strength = mode() === 'professional' ? .42 : 1;
+        const strength = mode() === 'professional' ? .35 : playful() || listening && checkingTilt() ? 1 : .62;
         if (following && targetX === clamp(x) * strength && targetY === clamp(y) * strength) return;
         targetX = clamp(x) * strength;
         targetY = clamp(y) * strength;
@@ -181,11 +188,11 @@
             state.turn = setTimeout(() => {
                 state.waiting = '';
                 if (following && look && cue(actor, 'gaze-' + zone, 0, 'gaze')) state.zone = zone;
-            }, 68);
+            }, playful() ? 90 : 165);
         } else if (zone === state.zone && state.waiting) {
             clearTimeout(state.turn); state.waiting = '';
         }
-        if (mode() === 'playful' && look.speed > 1.7 && now - lastStartle > cooldown(15000) &&
+        if (expressive() && look.speed > 1.7 && now - lastStartle > cooldown(15000) &&
             Math.abs(dx) < box.width && dy > -box.height * .45 && dy < box.height &&
             !look.pressed && !look.control && cue(actor, physics('startle',look.speed/5), 930, 'attention', '',
                 () => expressive() && cue(actor, 'curious-return', 950))) {
@@ -245,7 +252,7 @@
     const clamp = value => Math.max(-1, Math.min(1, value));
     function applyLook() {
         frame = 0;
-        if (!look || !following) return;
+        if (!look || interrupted()) return;
         const actor = activeFigure();
         if (actor) notice(actor, actor.getBoundingClientRect());
     }
@@ -254,13 +261,16 @@
         if (!frame) frame = requestAnimationFrame(applyLook);
     }
     function pointer(event) {
-        if (!event.isPrimary || event.target.closest?.('[data-amr-tilt],.amr-invitations')) return;
+        if (!event.isPrimary || interrupted() || event.target.closest?.('[data-amr-tilt],.amr-invitations')) return;
         const control = event.target.closest?.(formField);
         if (event.pointerType === 'touch') {
             if (event.type !== 'pointerdown') return;
+            // The button owns taps, holds and drags. The beginning of a pan
+            // elsewhere on the page is not a request to look toward a finger.
+            if (!expressive() || companion.contains(event.target) || control ||
+                event.target.closest?.('button,a[href],label,summary,[role=button],[role=radio]')) return;
             touching = true;
-            swiping = !control && !companion.contains(event.target) ?
-                {x:event.clientX, y:event.clientY, time:event.timeStamp} : null;
+            swiping = {x:event.clientX, y:event.clientY, time:event.timeStamp};
         } else if (event.buttons || event.type !== 'pointermove') return;
         const gap = previousPointer?.type === event.pointerType ? event.timeStamp - previousPointer.time : Infinity;
         const speed = previousPointer && gap < 150 ? Math.hypot(event.clientX - previousPointer.x, event.clientY - previousPointer.y) / Math.max(14, gap) : 0;
@@ -275,7 +285,7 @@
     // arrow key or accessibility control changes the slider.
     function thumb(event) {
         const el=event.target;
-        if(!following || !el.matches?.('input[type=range]') || !el.closest('#app-content')) return;
+        if(interrupted() || !el.matches?.('input[type=range]') || !el.closest('#app-content')) return;
         const r=el.getBoundingClientRect(),css=getComputedStyle(el);
         const min=Number(el.min||0),span=Number(el.max||100)-min;
         if(!(span>0) || !Number.isFinite(el.valueAsNumber)) return;
@@ -297,8 +307,8 @@
             else if (Math.abs(dx) > 38 && Math.abs(dx) > Math.abs(y - swiping.y) * 1.4 &&
                 now - lastSwipe > cooldown(4400)) {
                 const b = pageFigure.getBoundingClientRect();
-                if (y >= b.top - 40 && y <= b.bottom + 40 && Math.max(x, swiping.x) > b.left - 70 &&
-                    Math.min(x, swiping.x) < b.right + 70 && cue(pageFigure, physics(dx < 0 ? 'jacket-left' : 'jacket-right',Math.abs(dx)/Math.max(1,dt)), 940)) {
+                if (y >= b.top && y <= b.bottom && Math.max(x, swiping.x) > b.left &&
+                    Math.min(x, swiping.x) < b.right && cue(pageFigure, physics(dx < 0 ? 'jacket-left' : 'jacket-right',Math.abs(dx)/Math.max(1,dt)), 940)) {
                     lastSwipe = now;
                     swiping = null;
                 }
@@ -308,7 +318,7 @@
     function touchEnd() { swiping = null; }
     function scrolling() {
         // Scrolling is reading, not a request for a gesture or a new prop.
-        hover(null);
+        if (look || hoverTarget) clearLook();
         swiping = null;
         scheduleRest(45000);
     }
@@ -334,9 +344,10 @@
         clearLook();
         sensorZone = physicalPose = '';
         activeFigure()?.dispatchEvent(new Event('amr-sensor-stop'));
+        if (interrupted() || !card) return;
         const b = event.target.getBoundingClientRect();
         if (!b.width || !b.height) return;
-        if (card) hover(card);
+        hover(card);
         schedule({x:b.left + b.width / 2, y:b.top + b.height / 2, control:true});
         touchTimeout = setTimeout(clearLook, 2000);
     });
@@ -355,7 +366,7 @@
         received = '';
         readingTimeout = setTimeout(() => {
             // A working accelerometer does not mean the browser supplies tilt.
-            if (motionReady && expressive()) {
+            if (motionReady) {
                 signal('motion');
                 advise('Motion detected, but no tilt. Check motion access in your browser.');
                 return;
@@ -372,8 +383,7 @@
         lastRotate = now;
         calibrate();
         if (listening) { waitForSignal(); updateButtons(); }
-        // Layout rotation is public even without motion permission. Never start a sensor here.
-        if (following && touch && expressive() && cue(activeFigure(), 'recover', 990)) sensorLockedUntil = now + 990;
+        // Rotation only establishes a new reference. It is not a stumble.
     }
     function shareTilt(roll, pitch) {
         window.dispatchEvent(new CustomEvent('app-tilt-sample', { detail: { roll, pitch } }));
@@ -420,7 +430,7 @@
         return [horizontal, dy * scale];
     }
     function lean(degrees) {
-        const strength = mode() === 'professional' ? .5 : 1;
+        const strength = mode() === 'professional' ? .4 : playful() || checkingTilt() ? 1 : .55;
         const value = Math.sign(degrees) * Math.min(1, Math.max(0, Math.abs(degrees) - 2.5) / 17) * strength;
         const next = value ? value.toFixed(2) : '';
         if (next === lastLean) return;
@@ -439,7 +449,8 @@
         signal(source);
         shareTilt(clamp(horizontal / 90), clamp(vertical / 120));
         const now = performance.now();
-        if (touching || look || document.activeElement?.matches(formField) || now < sensorLockedUntil) return;
+        if (touching || look || document.activeElement?.matches(formField) || now < sensorLockedUntil ||
+            interrupted() && !checkingTilt()) return;
         tiltX = horizontal;
         if (flying) return;
         lean(horizontal);
@@ -455,20 +466,20 @@
             return;
         }
         track(horizontal / 25, vertical / 25);
-        // Leave the active prop in place. The lean and head tracking above
-        // still respond, without requesting a competing clip on every sample.
-        if (['tool-input','tool-result','thinking','cheer'].includes(window.AmrPose?.current?.pose)) return;
+        // Ordinary tilt only moves the head and gently leans the current pose.
+        // Rich reactions are reserved for Playful outside tools and the check.
+        if (!expressive() || checkingTilt()) return;
         const bearing = direction(horizontal, vertical, 7, 7, sensorZone);
-        if (expressive() && Math.abs(vertical)>128 && !inverted && window.AmrCharacter &&
+        if (Math.abs(vertical)>128 && !inverted && window.AmrCharacter &&
             cue(activeFigure(), 'feel-impressed-2', 1540, 'sensor')) {
             inverted=tiltStartled=true; sensorLockedUntil=now+1540; sensorZone=physicalPose=''; return;
         }
-        if (expressive() && amount > 43 && !tiltStartled && cue(activeFigure(), physics('startle',amount/100), 930, 'sensor')) {
+        if (amount > 43 && !tiltStartled && cue(activeFigure(), physics('startle',amount/100), 930, 'sensor')) {
             tiltStartled = true; lastSensorCue = now; sensorLockedUntil = now + 930;
             sensorZone = physicalPose = '';
             return;
         }
-        const stance = !expressive() ? '' : Math.abs(horizontal) >= (physicalPose ? 10 : 14)
+        const stance = Math.abs(horizontal) >= (physicalPose ? 10 : 14)
             ? (horizontal < 0 ? 'balance-left' : 'balance-right') : vertical <= (physicalPose ? -14 : -19) ? 'lean-in' : '';
         if (amount >= 11 && (stance !== physicalPose || !stance && bearing !== sensorZone) && now - lastSensorCue > 145 &&
             cue(activeFigure(), stance ? physics(stance,amount/53) : 'gaze-' + bearing, 0, 'sensor')) {
@@ -505,7 +516,7 @@
         if (!valid(sample)) return;
         const now = performance.now();
         motionReady = true;
-        if (!orientationAllowed && expressive() && !received) signal('motion');
+        if (!orientationAllowed && !received) signal('motion');
         shake(sample, now);
         if (now < sensorLockedUntil || !valid(vector)) return;
         const magnitude = Math.hypot(vector.x, vector.y, vector.z);

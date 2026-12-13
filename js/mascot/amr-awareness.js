@@ -7,7 +7,7 @@
     const storage=window.safeStorage, key='amr-character-v5';
     const stage=window.AmrStage, life=window.AmrLife;
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-    const allowed=()=> !reduced.matches && ['balanced','playful'].includes(life.mode) && stage.eligible();
+    const allowed=()=> !reduced.matches && life.mode==='playful' && stage.eligible();
     const time=()=>{
         const scene=window.AmrPose?.scenes?.find(s=>s.kind==='time');
         return scene?.period || scene?.pose?.slice(5);
@@ -31,12 +31,12 @@
     // or personal answers are needed when the reader returns to the study.
     let lastVisit=initial.lastVisit, visits=Number.isInteger(initial.visits)?Math.max(0,Math.min(11,initial.visits)):0;
     const turns=new Map();
-    const fresh=initial.at<=Date.now() && Date.now()-initial.at<45*60000;
-    let mood=fresh && window.AmrCharacter.moods.includes(initial.mood)?initial.mood:'relaxed';
+    // A prior task's expression is never a greeting on reload.
+    let mood='relaxed';
     let routine=initial.day===today() && initial.period===time() && Number.isInteger(initial.step)?initial.step:0;
     let period=initial.period, day=initial.day, moodUntil=0, moodTimer, moodPriority=0, count=0, pending;
     actor.dataset.mood=mood;
-    const save=()=>storage?.setJSON(key,{at:Date.now(),day,period,step:routine,mood,lastVisit,visits});
+    const save=()=>storage?.setJSON(key,{at:Date.now(),day,period,step:routine,lastVisit,visits});
     function visit(){
         const date=today();
         if(life.mode==='quiet' || date===lastVisit || document.hidden)return;
@@ -44,21 +44,25 @@
         save();
     }
     function feel(next,priority=1,duration=7000) {
-        if (life.mode==='quiet' || document.hidden || !window.AmrCharacter.moods.includes(next)) return;
+        if (life.mode==='quiet' || reduced.matches || document.hidden || !window.AmrCharacter.moods.includes(next)) return;
         if (moodUntil>Date.now() && priority<moodPriority) return;
         clearTimeout(moodTimer);
         moodUntil=Date.now()+duration;
         moodPriority=priority;
         if (mood!==next) {
             mood=next; actor.dataset.mood=next;
-            save();
         }
-        if (next!=='relaxed') moodTimer=setTimeout(()=>feel('relaxed',0),duration+180);
+        if (next!=='relaxed') moodTimer=setTimeout(relax,duration);
+    }
+    function relax() {
+        clearTimeout(moodTimer);
+        moodUntil=0; moodPriority=0;
+        if (mood!=='relaxed') mood=actor.dataset.mood='relaxed';
     }
     function reset() {
-        moodUntil=0; moodPriority=0; mood=actor.dataset.mood='relaxed';
+        relax();
         lastVisit=undefined;visits=0;turns.clear();
-        storage?.remove(key); clearTimeout(moodTimer); clearTimeout(pending);
+        storage?.remove(key); cancelPending();
     }
     window.addEventListener('amr-sync-scope-change',reset);
     function phrase() { return 'feel-'+mood+'-'+(1+count++%4); }
@@ -181,8 +185,7 @@
     window.AmrAwareness=Object.freeze({get mood(){return mood;},next,phrase,played,surprise,feel,review,dailyBrief,chartSummary,chartReadings,watchChart,releaseChart,popupDirection,selectionLook,progressValue,familiarity,aside,visit});
     const reactions={invalid:'encouraging',start:'curious',work:'focused',edit:'focused',calculating:'focused',
         improved:'impressed',same:'reflective',changed:'reflective',worse:'concerned'};
-    const visited=new Set();
-    let previous, outcome, cabinet;
+    let outcome;
     const needsReview=activity=>activity?.tone==='caution' || activity?.phase==='worse';
     function resultGesture(receipt) {
         if (!window.AmrStudio) return;
@@ -191,29 +194,20 @@
         const n=record.snapshot.metric?.value;
         if (receipt.tool==='roi' && n>=500) return ['inspect-roi',!needsReview(receipt) && life.mode==='playful' && window.AmrOffice?.collectionSize>=6 ?
             'I brought a magnifier. Shall we check the upfront cost?' : 'Worth checking the year-one benefits and upfront costs.'];
-        // Use one latest receipt per task. Combine warning counts, never
-        // add raw scores from the different scales in these assessments.
-        const debtTools=['legacy','excelfragility','datagov','datacontract','dataswamp','batchgauge'];
-        if (!debtTools.includes(receipt.tool)) return;
-        const legacy=receipt.tool==='legacy';
-        if (!legacy && receipt.tone!=='caution' && receipt.phase!=='improved') return;
-        const others=(window.AmrResultMemory?.all?.() || []).filter(({snapshot:s})=>
-            debtTools.includes(s?.tool) && !(s.tool===receipt.tool && s.taskKey===receipt.taskKey) &&
-            (s.tone==='caution'||s.tool==='legacy' && s.metric?.value>=70)).length;
-        const weight=legacy && n>=70 ? 3 : receipt.tone==='caution' || legacy && n>=40 ? 2 : 1;
-        if (receipt.phase==='improved' && !needsReview(receipt) && weight<3 && !others)
-            return ['lighten-load','A lighter load. Which change helped most?'];
-        const pack=['','debt-light','debt-medium','debt-pack'][Math.min(3,weight+others)];
-        const note=others ? others+' other saved '+(others===1?'task needs':'tasks need')+' review. Which dependency comes first?' :
-            needsReview(receipt)?'Which dependency could you retire first?' :
-            life.mode==='playful' && familiarity()>=2 && weight===1 ? 'Light enough for hand luggage. What kept it small?' :
-            weight===1?'A manageable load. What keeps it small?':'Which dependency could you retire first?';
-        return [pack,note];
+        // The metaphor describes the current task only. It must not imply
+        // a relationship between different projects or different scales.
+        if (receipt.tool!=='legacy' || !Number.isFinite(n)) return;
+        if (receipt.phase==='improved' && n<40) return ['lighten-load','A lighter load. Which change helped most?'];
+        const pack=n>=70?'debt-pack':n>=40?'debt-medium':'debt-light';
+        return [pack, n>=40?'Which dependency could you retire first?':'Which dependency should you watch next?'];
     }
     window.addEventListener('amr-pose-change',({detail:{pose,activity}})=>{
-        if (previous==='tool-result' && outcome && !pose.startsWith('tool-')) outcome=null;
-        previous=pose;
-        if (activity?.preview || activity?.historical || activity?.repeated) {
+        if (outcome && pose!=='tool-'+outcome.tool) {
+            cancelPending();
+            relax();
+        }
+        if (activity?.preview || activity?.historical || activity?.repeated || ['lookup','decision'].includes(activity?.kind)) {
+            relax();
             clearTimeout(pending);
             outcome=null;
             return;
@@ -222,10 +216,11 @@
             const result=pose==='tool-result';
             const emotion=result && needsReview(activity)?'concerned':activity?.comparison?.tradeoff?'reflective':
                 reactions[activity?.phase] || (activity?.tone==='caution'?'concerned':activity?.tone==='positive'?'proud':'confident');
-            feel(emotion,result?4:2,result?35000:7200);
+            feel(emotion,result?4:2,result?4800:1200);
             clearTimeout(pending);
             outcome=result?activity:null;
-            if (result && outcome) {
+            if (result && outcome && life.mode==='playful' && !needsReview(outcome) &&
+                !outcome.comparison?.tradeoff && !['same','preview','decision','lookup'].includes(outcome.phase)) {
                 // Wait until the tool's explanation has actually finished.
                 const receipt=outcome;
                 pending=setTimeout(()=>{
@@ -233,32 +228,14 @@
                     const latest=window.AmrToolActivity?.lastOutcome?.();
                     if (window.AmrToolActivity?.lastOutcome &&
                         (!latest || latest.historical || latest.savedAt!==receipt.savedAt || latest.taskKey!==receipt.taskKey)) return;
-                    if (needsReview(latest) && !needsReview(receipt)) return;
+                    if (needsReview(latest) || needsReview(receipt) || latest?.comparison?.tradeoff) return;
                     const reaction=resultGesture(receipt);
                     if (reaction) return life.offer(reaction[0],{caption:reaction[1],duration:3200,priority:2});
-                    if (needsReview(receipt) || needsReview(latest)) return;
-                    const comic=life.mode==='playful' && ({
-                        excelfragility:'spreadsheet-nap',
-                        board:'mirror-talk',bionicbank:'miniature-bank',vsm:'shred-process',flow:'paper-storm',
-                        resistneg:'chess-match',vendor:'chess-match',memo:'signed-copy'
-                    })[receipt.tool];
-                    life.offer(comic || phrase(),{duration:comic?3100:1700,priority:2});
                 },5060);
             }
         } else if (pose==='thinking') feel('focused',2);
         else if (pose==='reading') feel('reflective',1);
-        else if (pose.startsWith('tool-')) {
-            feel('curious',1);
-            if (visited.has(pose)) return;
-            visited.add(pose);
-            if (visited.size===6 && life.mode==='playful') {
-                clearTimeout(cabinet);
-                cabinet=setTimeout(()=>{
-                    if (allowed() && window.AmrPose?.current.pose===pose && !outcome)
-                        life.offer('filing-day',{duration:3000,caption:'Six tools already. Time for a bigger cabinet.'});
-                },3200);
-            }
-        }
+        else if (pose.startsWith('tool-')) feel('curious',1);
     });
     function direction(el,handle=false) {
         const r=el.getBoundingClientRect(), a=actor.getBoundingClientRect();
@@ -299,7 +276,7 @@
     let fieldTimer, chartTimer, lastPoint=0;
     function field(event) {
         const el=event.target;
-        if (!el.closest?.('#app-content') || !allowed()) return;
+        if (!el?.closest?.('#app-content') || !allowed() || window.AmrPose?.current?.pose?.startsWith('tool-')) return;
         const lever=el.matches('input[type=range]');
         const option=el.matches('select,[role=listbox],[role=combobox],[role=option],[aria-haspopup=listbox]');
         if(!option&&['keydown','pointerdown','change'].includes(event.type))return;
@@ -419,7 +396,7 @@
         for(const el of document.querySelectorAll('#app-content svg[data-chart],#app-content svg[role=img],#app-content canvas'))watchChart(el);
     }
     function inspect(e) {
-        if (!allowed() || Date.now()-lastPoint<7600 || stage.busy()) return;
+        if (!allowed() || Date.now()-lastPoint<7600 || stage.busy() || window.AmrPose?.current?.pose?.startsWith('tool-')) return;
         const target=e.target?.closest?.(chart);
         if (!target?.closest('#app-content') || target.contains(e.relatedTarget)) return;
         clearTimeout(chartTimer);
@@ -439,7 +416,6 @@
         if (e.target.closest?.('.book-chart-status button') && allowed())
             life.offer('repair-chart',{duration:3350,priority:2,caption:'Let’s try loading that chart again.'});
     },true);
-    document.addEventListener('scroll',()=>clearTimeout(chartTimer),{passive:true,capture:true});
     // Detect a deliberate winding around Amr or three crossings near his
     // shoulders, without binding touch-action or cancelling a browser gesture.
     let trace, lock=0;
@@ -466,5 +442,19 @@
         }
     }
     document.addEventListener('pointermove',move,{passive:true});
-    document.addEventListener('visibilitychange',()=>{if(document.hidden){trace=null;clearTimeout(pending);clearTimeout(fieldTimer);}});
+    function cancelPending() {
+        trace=null;
+        outcome=null;
+        clearTimeout(pending);
+        clearTimeout(chartTimer);
+        clearTimeout(fieldTimer);
+    }
+    for (const type of ['scroll','input','pointerdown','keydown','focusout']) {
+        document.addEventListener(type,resetAttention,{capture:true,passive:true});
+    }
+    function resetAttention() {cancelPending();relax();}
+    for (const type of ['hashchange','amr-mode-change','amr-chat-loaded','amr-task-changing','pagehide'])
+        window.addEventListener(type,resetAttention);
+    reduced.addEventListener?.('change',resetAttention);
+    document.addEventListener('visibilitychange',resetAttention);
 })();

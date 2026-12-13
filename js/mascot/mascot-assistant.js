@@ -253,7 +253,7 @@
     lastSubmit=0;
     reply.removeAttribute('aria-busy');
     reply.textContent='Reply stopped.';
-    window.AmrPose?.setThinking(false);
+    restPortrait();
     stopVoice();
     updateSend();
     initialPrompts();
@@ -285,7 +285,14 @@
   const sprite = document.createElement('span');
   sprite.className = 'amr-sprite';
   sprite.setAttribute('aria-hidden', 'true');
+  // The dialog owns its own portrait. A chat gesture never changes the
+  // workspace pose, even when the user closes this panel immediately.
+  const reducePortrait = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const animatedChat = () => window.AmrLife?.mode === 'playful' && !reducePortrait.matches;
+  let gestureTimer;
   function paintPortrait(state) {
+    clearTimeout(gestureTimer);
+    gestureTimer=0;
     if (!panel.open || !state || narration) return;
     portrait.title = state.caption ? state.caption + ' · Wave to Amr' : 'Wave to Amr';
     window.AmrArt?.paint(sprite, state.pose, () => {
@@ -293,8 +300,13 @@
       if (panel.open && state.discover) window.AmrOffice?.discover?.(state.pose);
     }, state.activity);
   }
-  window.addEventListener('amr-pose-change', event => paintPortrait(event.detail));
-  portrait.addEventListener('click', () => narration ? stopVoice() : window.AmrPose?.react('wave'));
+  function restPortrait() { paintPortrait({pose:'at-rest'}); }
+  function gesture(pose) {
+    if (!panel.open || narration || recognition || streaming) return;
+    paintPortrait({pose});
+    gestureTimer = setTimeout(restPortrait, 1200);
+  }
+  portrait.addEventListener('click', () => narration ? stopVoice() : gesture('wave'));
 
   let returnFocus = null;
   let recognition = null;
@@ -340,7 +352,7 @@
 
   function playCue(frequency) {
     const audio = window._spatialAudio;
-    if (audio?.isEnabled()) window._sono?.chime(frequency, 0.12, 0.045, audio.panFromElement(portrait));
+    if (animatedChat() && audio?.isEnabled()) window._sono?.chime(frequency, 0.12, 0.045, audio.panFromElement(portrait));
   }
 
   function updateViewport() {
@@ -383,14 +395,11 @@
       beginConversation();
       if (mode === 'ask') thread.append(resultCard);
       initialPrompts();
-      paintPortrait({pose:'tool-result', caption:context.outcome.caption, activity:context.outcome});
-    } else {
-      paintPortrait(window.AmrPose?.current);
     }
+    restPortrait();
     updateViewport();
     updateSend();
     if (showLatest || context.outcome || (conversation && changedContext)) updateScroll(true);
-    if (!context.outcome) window.AmrPose?.react('wave');
     playCue(460);
     if (requestedMode==='check-voice') showVoiceCheck();
     else if (requestedMode) chooseMode(requestedMode);
@@ -413,6 +422,8 @@
     endExchange();
     stopVoice();
     clearVoiceCheck();
+    clearTimeout(gestureTimer);
+    window.AmrArt?.cancel(sprite);
     if (!finder.hidden) showFinder(false, false);
     if (!modeList.hidden) showModes(false, false);
     // The page character is hidden while a dialog is open. Let its layout update before restoring focus.
@@ -732,7 +743,7 @@
     if (mode === 'ask') {
       initialPrompts();
       updateScroll(true);
-      paintPortrait(window.AmrPose?.current);
+      restPortrait();
       modeButton.focus({preventScroll:true});
       return;
     }
@@ -817,13 +828,14 @@
   // Keep the entire conversation readable from the start. Only the newest
   // answer has live actors. The audience picker and replay never use audio.
   let exchange;
-  function endExchange() {
+  function endExchange(keepReplay=false) {
     if (!exchange) return;
     const {rows,actors,watch,timer,replay}=exchange;
-    watch.disconnect();
     clearTimeout(timer);
     for (const actor of actors) { window.AmrArt?.cancel(actor); actor.remove(); }
     for (const row of rows) delete row.dataset.turn;
+    if (keepReplay && replay && panel.open && !reducePortrait.matches && window.AmrLife?.mode!=='quiet') return;
+    watch.disconnect();
     replay?.remove();
     exchange=null;
   }
@@ -834,11 +846,13 @@
     const roles={Business:'business-view',Technology:'technology-view'};
     const speakers=rows.filter(r=>roles[r.dataset.viewpoint]);
     if (!speakers.length) return;
+    const still = () => reducePortrait.matches || window.AmrLife?.mode==='quiet';
+    if (still()) return;
     const actors=speakers.map(line=>{
       const actor=document.createElement('span');
       actor.className='amr-view-actor';
       actor.setAttribute('aria-hidden','true');
-      line.prepend(actor);
+      // Only make room for the actors if playback is requested.
       return actor;
     });
     const watch=new MutationObserver(()=>{if (!reply.isConnected) endExchange();});
@@ -846,33 +860,45 @@
     const state=exchange={watch,actors,rows};
     function step(i) {
       clearTimeout(state.timer);
-      if (exchange!==state || !panel.open || !reply.isConnected) return;
-      const quiet=window.AmrLife?.mode==='quiet' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (exchange!==state || !panel.open || !reply.isConnected || document.hidden || still() || narration || recognition) return;
+      if (!i) speakers.forEach((line,index)=>line.prepend(actors[index]));
       rows.forEach((line,index)=>{
-        if (!quiet && index===i) line.dataset.turn='active';
+        if (index===i) line.dataset.turn='active';
         else delete line.dataset.turn;
       });
       speakers.forEach((line,index)=>{
         const pose=roles[line.dataset.viewpoint];
-        if (quiet || line===rows[i]) window.AmrArt.paint(actors[index],pose);
+        if (line===rows[i]) window.AmrArt.paint(actors[index],pose);
         else if (i===0) window.AmrArt.paint(actors[index],'listen-close');
       });
-      if (!quiet && rows[i]) {
+      if (rows[i]) {
         const pose=roles[rows[i].dataset.viewpoint] || 'agree';
         paintPortrait({pose,discover:true});
         if (rows.length>1) state.timer=setTimeout(()=>step(i+1),Math.min(6000,2200+rows[i].textContent.length*17));
       }
     }
-    if (speakers.length===2 && window.AmrLife?.mode!=='quiet' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (speakers.length===2) {
       const replay=state.replay=document.createElement('button');
       replay.type='button';
       replay.className='amr-replay-views';
-      replay.textContent='Replay both perspectives';
-      replay.onclick=()=>{actors.forEach(a=>window.AmrArt.cancel(a));step(0);};
+      replay.textContent=animatedChat()?'Replay both perspectives':'Play both perspectives';
+      replay.onclick=()=>{
+        if (narration || recognition || still()) return;
+        replay.textContent='Replay both perspectives';
+        actors.forEach(a=>window.AmrArt.cancel(a));step(0);
+      };
       rows[0].before(replay);
     }
-    step(0);
+    if (animatedChat()) step(0);
   }
+  // End a presentation before a new conversation, input or motion preference.
+  function stopPresentation() {
+    if (exchange) endExchange(true);
+    if (panel.open && !narration && !recognition) restPortrait();
+  }
+  window.addEventListener('amr-mode-change',stopPresentation);
+  reducePortrait.addEventListener('change',stopPresentation);
+  document.addEventListener('visibilitychange',()=>{if (document.hidden) stopPresentation();});
   function presentLocal(text, source, focusReply) {
     const cues = {
       boardroom: rehearsal?.done ? 'pack-report' : rehearsal ? 'mirror-talk' : 'miniature-bank',
@@ -881,7 +907,8 @@
     };
     const coached = ['coach','challenge','explain','progress','translate'].includes(mode) &&
       cues[mode] !== 'technical-debt' && window.AmrCharacter?.coaching?.(mode, context.outcome, context.tool);
-    paintPortrait({pose:coached || cues[mode], discover:true});
+    if (animatedChat()) paintPortrait({pose:coached || cues[mode], discover:true});
+    else restPortrait();
     const reply = appendMessage('bot', '', true);
     if (['progress','coach','challenge','explain'].includes(mode)) {
       coachRevision = receiptRevision();
@@ -1119,7 +1146,7 @@
     }
     const submittedMessage=appendMessage('user', question, mode !== 'ask' || Boolean(context.tool));
     if (clearDraft) input.value = '';
-    window.Alpine?.store('haptics')?.fire('tap');
+    if (animatedChat()) window.Alpine?.store('haptics')?.fire('tap');
     if (mode === 'boardroom') {
       const response = rehearsal.respond(question);
       const round = rehearsal.done ? 'Review' : rehearsal.round + ' of 3';
@@ -1141,7 +1168,7 @@
     }
     if (question.toLowerCase() === 'dance') {
       labelAnswer(appendMessage('bot', 'Here’s my celebration dance!'),'Amr');
-      window.AmrPose?.react('cheer', 'Dancing with you.');
+      gesture('cheer');
       updateScroll(true);
       updateSend();
       return;
@@ -1149,7 +1176,7 @@
     lastSubmit = Date.now();
     streaming = true;
     updateSend();
-    window.AmrPose?.setThinking(true);
+    if (animatedChat()) paintPortrait({pose:'thinking'});
     const reply = appendMessage('bot', 'Amr is thinking…');
     const controller=new AbortController();
     activeRequest={controller,reply};
@@ -1161,7 +1188,7 @@
       activeRequest=null;
       streaming = false;
       reply.removeAttribute('aria-busy');
-      window.AmrPose?.setThinking(false);
+      restPortrait();
       updateSend();
       clearTimeout(promptTimer);
       promptTimer = setTimeout(() => {
@@ -1232,6 +1259,7 @@
   window.addEventListener('offline', updateSend);
   window.addEventListener('online', updateSend);
   input.addEventListener('input', () => {
+    if (exchange || gestureTimer) stopPresentation();
     if(askDraft && input.value.trim()!==askDraft) askDraft='';
     // Typing takes over even in the brief gap between a spoken reply and
     // the next hands-free capture. Deleting the edit must not reopen the mic.
@@ -1334,7 +1362,7 @@
     recognition = null;
     if (active) {
       try { active.abort(); } catch { /* The OS may already have shut the mic down. */ }
-      paintPortrait(window.AmrPose?.current || {pose:'at-rest'});
+      paintPortrait({pose:'at-rest'});
     }
     micControl();
     voiceStatus.textContent = '';
@@ -1373,6 +1401,7 @@
     if (recognition) { recognition.stop(); return; }
     stopVoice(!!session);
     if (!available()) return stopVoice();
+    stopPresentation();
     const draft = input.value.trimEnd();
     if (draft && session) session.auto=false;
     let final=false,started=false,finishing=false,timer;
@@ -1430,7 +1459,7 @@
         recognition = null;
         standby();
         micControl();
-        paintPortrait(window.AmrPose?.current || {pose:'at-rest'});
+        paintPortrait({pose:'at-rest'});
         if(input.value.length>input.maxLength) { stopVoice();updateSend();return; }
         if(event.error) {
           stopVoice();
@@ -1552,6 +1581,7 @@
     const authorized=!conversation && browserVoicePrompt===button;
     stopVoice(!!conversation);
     if (same || !available(true)) return;
+    stopPresentation();
     const lines=spokenLines(text);
     if (!lines.length) return;
     if (conversation) startTalk.textContent='Interrupt & speak';
@@ -1792,13 +1822,11 @@
   }
 
   function notify(item) {
-    if (!item) return;
+    if (!item || item.operational || !animatedChat() || pauseNotices() || window.AmrToolActivity?.lastOutcome()) return;
     const follow = atEnd();
     const note = appendMessage('bot', [item.title, item.message].filter(Boolean).join(' · '), false);
     note.classList.add('mascot-update');
-    // Keep milestones for the general conversation without interrupting a tool result.
-    if (pauseNotices() || window.AmrToolActivity?.lastOutcome()) return;
-    window.AmrPose?.react('cheer');
+    // A single optional milestone notice is sufficient.
     if (panel.open) { updateScroll(follow); return; }
     unread++;
     updateUnread();

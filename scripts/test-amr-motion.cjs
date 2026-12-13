@@ -107,7 +107,7 @@ const sequences = [
     ['fall', 'fall', all], ['fly-right', 'fly', all], ['fly-left', 'fly', all, true],
     ['land', 'land', all], ['walk-right', 'walk', all], ['walk-left', 'walk', all, true],
     ['doze', 'rest', all], ['wake', 'rest', '87654321'], ['coffee', 'coffee', all],
-    ['lunch', 'lunch', all], ['tool-input', 'write', all], ['tool-result', 'report', all],
+    ['lunch', 'lunch', all], ['tool-input', 'write', '34'], ['tool-result', 'report', '34'],
     ['thinking', 'think', all], ['cheer', 'cheer', all]
 ];
 
@@ -188,7 +188,10 @@ test('semantic actions play their registered frames, crops and directions', asyn
         p.art.cancel(el);
         p.drained();
     }
-    for (const [sheet, cells] of used) assert.equal(cells.size, 8, sheet + ' uses every cell');
+    for (const [sheet, cells] of used) {
+        if (sheet==='write' || sheet==='report') assert.deepEqual([...cells],[2,3],sheet+' uses a brief fallback');
+        else assert.equal(cells.size, 8, sheet + ' uses every cell');
+    }
 });
 
 test('all registered motion sheets ship as distinct WebPs with eight full-body cells', async () => {
@@ -259,8 +262,10 @@ test('every tool operates its own prop and presents the committed outcome in red
     const expected = [...ids].map(id => id + '.webp').sort();
     assert.deepEqual(readdirSync(join(root, 'assets/companion/tool-actions')).sort(), expected);
     const uniqueSheets = new Set();
-    const copy = {};
-    runInNewContext(readFileSync(join(root, 'js/mascot/amr-prop-captions.js'), 'utf8'), { window:copy });
+    const copy = {AmrLife:{mode:'balanced'}};
+    for (const name of ['prop-captions','actions','character','tool-choreography']) {
+        runInNewContext(readFileSync(join(root, 'js/mascot/amr-' + name + '.js'), 'utf8'), { window:copy });
+    }
     const readers = {};
     for (const group of ['radar','forge','sims']) {
         runInNewContext(readFileSync(join(root, 'js/mascot/amr-outcomes-' + group + '.js'), 'utf8'), { window:readers });
@@ -271,19 +276,22 @@ test('every tool operates its own prop and presents the committed outcome in red
         const bytes = readFileSync(join(root, 'assets/companion/tool-actions', id + '.webp'));
         assert.deepEqual(webpSize(bytes), [576,512], id);
         uniqueSheets.add(createHash('sha256').update(bytes).digest('hex'));
-        const p = player(), el = sprite();
+        const p = player(copy), el = sprite();
         const url = new URL('assets/companion/tool-actions/' + id + '.webp?v=figure-3', baseURI).href;
         p.art.warmTool(id);
         p.art.paint(el,'tool-input',undefined,{ tool:id });
         await p.settle(url);
         p.visible(el,true);
+        assert.equal(el.dataset.frame,'prop-' + id + '-rest');
         p.step(); assert.equal(el.dataset.frame,'prop-' + id + '-reach');
         p.step(); assert.equal(el.dataset.frame,'prop-' + id + '-use');
+        assert.equal(p.timers.size,0,'a completed input never loops');
         p.reduce(true);
-        for (const [tone, end] of [['positive','approve'], ['caution','inspect'], ['neutral','present']]) {
-            p.art.paint(el,'tool-result',undefined,{ tool:id,tone });
-            await flush();
-            assert.equal(el.dataset.frame,'prop-' + id + '-' + end);
+        for (const [tone, end] of [['positive','approve'], ['caution',null], ['neutral','present']]) {
+            p.art.paint(el,'tool-result',undefined,{ tool:id,tone,phase:'first' });
+            if (tone==='caution') await p.settle(new URL('assets/companion/executive/expression.webp?v=figure-3',baseURI).href);
+            else await flush();
+            assert.equal(el.dataset.frame,end ? 'prop-' + id + '-' + end : 'expression@1');
             assert.equal(p.timers.size,0);
         }
         p.art.cancel(el); p.drained();
@@ -343,12 +351,12 @@ test('two figures share a preloaded sheet and can cancel independently', async (
 test('replay restarts playback; scrolling away, backgrounding or reduced motion stop timers', async () => {
     const p = player();
     const el = sprite();
-    p.art.paint(el, 'tool-result');
-    await p.load('motion-report');
+    p.art.paint(el, 'coffee');
+    await p.load('motion-coffee');
     assert.equal(p.timers.size, 0, 'waiting for initial intersection');
     p.visible(el, true);
     p.step();
-    assert.equal(el.dataset.frame, 'motion-report-2');
+    assert.equal(el.dataset.frame, 'motion-coffee-2');
     p.hidden(true);
     assert.equal(p.timers.size, 0);
     p.visible(el, false);
@@ -356,37 +364,55 @@ test('replay restarts playback; scrolling away, backgrounding or reduced motion 
     assert.equal(p.timers.size, 0, 'background resume while still offscreen');
     p.visible(el, true);
     p.step();
-    assert.equal(el.dataset.frame, 'motion-report-3');
+    assert.equal(el.dataset.frame, 'motion-coffee-3');
     p.visible(el, false);
     assert.equal(p.timers.size, 0);
     p.reduce(true);
-    assert.equal(el.dataset.frame, 'motion-report-5', 'representative still for reduced motion');
+    assert.equal(el.dataset.frame, 'motion-coffee-4', 'representative still for reduced motion');
     p.visible(el, true);
     p.art.replay(el);
     assert.equal(p.timers.size, 0);
     p.reduce(false);
     for (let i = 1; i < 8; i++) p.step();
-    assert.equal(el.dataset.frame, 'motion-report-8');
+    assert.equal(el.dataset.frame, 'motion-coffee-8');
     assert.equal(p.timers.size, 0, 'a one-shot holds its final frame');
     p.art.replay(el);
-    assert.equal(el.dataset.frame, 'motion-report-1');
+    assert.equal(el.dataset.frame, 'motion-coffee-1');
     p.step();
-    assert.equal(el.dataset.frame, 'motion-report-2');
+    assert.equal(el.dataset.frame, 'motion-coffee-2');
     p.art.cancel(el);
     p.drained();
 });
 
-test('looping input returns to its working frames and repeated paint keeps its place', async () => {
-    const p = player();
-    const el = sprite();
-    p.art.paint(el, 'tool-input');
-    await p.load('motion-write');
-    p.visible(el, true);
-    for (let i = 0; i < 8; i++) p.step();
-    assert.equal(el.dataset.frame, 'motion-write-3');
-    p.art.paint(el, 'tool-input');
-    p.step();
-    assert.equal(el.dataset.frame, 'motion-write-4');
+test('generic tool fallbacks finish once, and repeated paint keeps the final frame', async () => {
+    for (const [pose,sheet] of [['tool-input','write'],['tool-result','report']]) {
+        const p=player(),el=sprite();
+        p.art.paint(el,pose);
+        await p.load('motion-'+sheet);
+        p.visible(el,true);
+        assert.equal(el.dataset.frame,'motion-'+sheet+'-3');
+        p.step();
+        assert.equal(p.timers.size,0);
+        p.art.paint(el,pose);
+        await flush();
+        assert.equal(el.dataset.frame,'motion-'+sheet+'-4');
+        assert.equal(p.timers.size,0);
+        p.art.cancel(el);
+        p.drained();
+    }
+});
+
+test('a missing director keeps the tool in hand, without judging or looping', async () => {
+    const p=player(),el=sprite(),tool='mysteryshop';
+    p.art.paint(el,'tool-input',undefined,{tool});
+    await p.settle(new URL('assets/companion/tool-actions/'+tool+'.webp?v=figure-3',baseURI).href);
+    p.visible(el,true);
+    for (const tone of ['positive','neutral','caution']) {
+        p.art.paint(el,'tool-result',undefined,{tool,tone});
+        await flush();p.visible(el,true);
+        assert.equal(el.dataset.frame,'prop-'+tool+'-use');
+        assert.equal(p.timers.size,0);
+    }
     p.art.cancel(el);
     p.drained();
 });
@@ -581,6 +607,34 @@ test('a shaky tap or transparent margin opens chat and never pins, while deliber
     assert.equal(s.saved(),undefined);assert.ok(s.automatic.hidden);
 });
 
+test('a missing mobile Undo click is recovered only for a clean tap on the same pin notice', () => {
+    const s=stage(), [status,,undo]=s.statusNodes;
+    const tap=(type,dx=0)=>undo.emit(type,{pointerType:'touch',pointerId:9,isPrimary:true,button:0,clientX:116+dx,clientY:93});
+    const pin=()=>s.figure.emit('keydown',{key:'ArrowLeft',preventDefault(){}});
+    pin();
+    const first=s.saved();
+    for(const action of ['pointercancel','pointermove','hold','another tap']){
+        tap('pointerdown');
+        if(action==='hold')s.tick(850);
+        else if(action==='pointercancel'||action==='pointermove')tap(action,13);
+        tap('pointerup');
+        if(action==='another tap')s.document.emit('pointerdown');
+        s.tick(390);
+        assert.equal(s.saved(),first);
+    }
+    tap('pointerdown');tap('pointerup');
+    s.tick(120);assert.equal(s.saved(),first);
+    s.tick(250);assert.equal(s.saved(),undefined);assert.ok(status.hidden);
+    pin();tap('pointerdown');tap('pointerup');
+    undo.onclick();
+    pin();s.tick(480);
+    assert.ok(s.saved(),'a delayed fallback cannot undo a later pin');
+    tap('pointerdown');tap('pointerup');
+    s.window.emit('amr-chat-unavailable',{detail:{trigger:s.figure,mode:'guide'}});
+    s.tick(390);
+    assert.ok(s.saved());assert.equal(undo.textContent,'Retry');
+});
+
 test('an arrow or drag against the edge leaves Amr in automatic mode',()=>{
     const s=stage(),box=s.box();
     for(const key of ['ArrowRight','ArrowDown']) {
@@ -676,8 +730,9 @@ test('startle and its recovery count painted time, drop stale loads and respect 
     }
 });
 
-test('gaze follows in stages, waits for card dwell and keeps a working prop', () => {
+test('Playful gaze follows in stages, waits for deliberate card dwell and keeps a working prop', () => {
     const s = stage();
+    s.mode('playful');
     const card = s.node({isConnected:true, dataset:{toolId:'roi'}, getClientRects:() => [{}]});
     card.closest = selector => selector.includes('directory-card') ? card : null;
     const move = target => s.document.emit('pointermove', {target, isPrimary:true, pointerType:'mouse', clientX:90, clientY:740});
@@ -686,10 +741,11 @@ test('gaze follows in stages, waits for card dwell and keeps a working prop', ()
     assert.ok(lag('eyes') > lag('head') && lag('head') > lag('shoulders') && lag('shoulders') > 0);
     s.tick(150); assert.equal(s.pose(),'gaze-left');
     assert.deepEqual(s.hovers,[]);
-    s.tick(150); assert.deepEqual(s.hovers,['roi']);
+    s.tick(500); assert.deepEqual(s.hovers,[]);
+    s.tick(60); assert.deepEqual(s.hovers,['roi']);
     move(s.document.body); assert.deepEqual(s.hovers,['roi','']);
     card.querySelector = k => k === '.directory-vip' ? {getClientRects:() => [{}]} : null;
-    move(card); s.tick(500); assert.deepEqual(s.hovers,['roi',''], 'locked cards cannot begin a hover preview');
+    move(card); s.tick(850); assert.deepEqual(s.hovers,['roi',''], 'locked cards cannot begin a hover preview');
     s.window.emit('amr-pose-change', {detail:{pose:'tool-roi'}});
     s.tick(300);
     assert.equal(s.pose(),'tool-roi');
@@ -699,8 +755,72 @@ test('gaze follows in stages, waits for card dwell and keeps a working prop', ()
     assert.ok(s.window.AmrStage.busy());
 });
 
-test('tap opens chat while head hold, body hold, cancelled drag and bounded throw do not', () => {
+test('Balanced keeps touch, hover, reading and keyboard use calm while preserving gentle cursor tracking', () => {
+    const s=stage();
+    s.window.AmrPose={current:{pose:'time-night'}};
+    s.window.emit('orientationchange');
+    assert.equal(s.pose(),'idle','screen rotation must be silent with tilt off');
+    s.tick(45001);assert.equal(s.pose(),'idle','no independent bedtime interruption');
+    s.tick(3551);assert.equal(s.pose(),'idle');
+    s.document.emit('pointerdown',{pointerType:'touch',isPrimary:true,clientX:50,clientY:90});
+    s.tick(500);assert.equal(s.pose(),'idle','touching page content is not a gaze command');
+    const card=s.node({isConnected:true,dataset:{toolId:'roi'},getClientRects:()=>[{}]});
+    card.closest=q=>q.includes('directory-card')?card:null;
+    const move=(target,x,y)=>s.document.emit('pointermove',{target,isPrimary:true,pointerType:'mouse',clientX:x,clientY:y});
+    move(card,90,740);s.tick(1000);
+    assert.deepEqual(s.hovers,[]);
+    assert.equal(s.pose(),'gaze-left');
+    assert.ok(Math.abs(+s.figure.style['--amr-head-x'])<=.65);
+    move(s.figure,343,743);s.tick(1800);
+    assert.match(s.pose(),/^gaze-/,'hovering does not ask Amr to listen');
+    move(s.figure,400,743);s.tick(200);
+    assert.match(s.pose(),/^gaze-/,'moving across Amr is not a pat');
+    s.document.emit('scroll',{target:s.node()});s.tick(600);
+    assert.equal(s.pose(),'idle');
+    const field=s.node({matches:()=>true});
+    s.document.activeElement=field;
+    s.document.emit('focusin',{target:field});move(s.figure,385,770);s.tick(2000);
+    assert.equal(s.pose(),'idle');
+});
+
+test('hover, tilt and swipe cannot compete with visible page controls, even in Playful', async () => {
+    const s=stage();s.mode('playful');
+    s.button.emit('click',{isTrusted:true});await flush();
+    s.window.emit('deviceorientation',{gamma:0,beta:0});
+    const card=s.node({isConnected:true,dataset:{toolId:'roi'},getClientRects:()=>[{}]});
+    card.closest=q=>q.includes('directory-card')?card:null;
+    s.document.emit('pointermove',{target:card,isPrimary:true,pointerType:'mouse',clientX:90,clientY:740});
+    s.tick(50);s.container.dataset.yielding='true';
+    s.tick(1000);assert.deepEqual(s.hovers,[]);
+    s.document.emit('pointermove',{target:s.document.body,isPrimary:true,pointerType:'mouse',clientX:360,clientY:760});
+    s.tick(3500);
+    s.window.emit('deviceorientation',{gamma:65,beta:0});
+    s.document.emit('pointerdown',{pointerType:'touch',isPrimary:true,clientX:180,clientY:770});
+    s.tick(60);
+    s.document.emit('touchmove',{touches:[{clientX:360,clientY:764}]});
+    assert.equal(s.pose(),'idle');
+    assert.equal(s.figure.style['--amr-tilt-x'],undefined);
+});
+
+test('a fast Balanced drag stays exactly at release, without flight or a landing sequence', () => {
+    const s=stage();
+    s.point('pointerdown',360,780); s.tick(16); s.point('pointermove',275,690);
+    const drop=s.box();
+    s.point('pointerup',275,690); s.figure.emit('click',{detail:1});
+    const saved=s.saved();
+    assert.ok(saved);
+    for (const ms of [0,80,150,270,450,850,1300]) {
+        s.tick(ms);
+        assert.deepEqual(s.box(),drop);
+        assert.deepEqual(s.saved(),saved);
+        assert.equal(s.pose(),'idle');
+        assert.equal(s.chats(),0);
+    }
+});
+
+test('tap opens chat while head hold, body hold, cancelled drag and Playful throw do not', () => {
     const s = stage();
+    s.mode('playful');
     const press = (y, ms) => {
         s.point('pointerdown',360,y); s.tick(ms); s.point('pointerup',360,y);
         s.figure.emit('click', {detail:1});
@@ -729,8 +849,9 @@ test('tap opens chat while head hold, body hold, cancelled drag and bounded thro
     s.figure.emit('click', {detail:1}); assert.equal(s.chats(),3, 'a delayed click cannot open chat a second time');
 });
 
-test('tilt needs a trusted opt-in, shake needs reversals, quiet mode and reduced motion stop reactions', async () => {
+test('Playful tilt needs a trusted opt-in, shake needs reversals, quiet mode and reduced motion stop reactions', async () => {
     const s = stage();
+    s.mode('playful');
     const tilt = (gamma,beta) => s.window.emit('deviceorientation',{gamma,beta});
     const peak = x => { s.tick(90); s.window.emit('devicemotion',{acceleration:{x,y:0,z:0}}); };
     s.button.emit('click',{isTrusted:false}); await flush();
@@ -744,14 +865,53 @@ test('tilt needs a trusted opt-in, shake needs reversals, quiet mode and reduced
     peak(-18); peak(18); assert.equal(s.pose(),'dizzy');
     s.mode('quiet'); tilt(0,15); tilt(25,15); s.tick(320);
     assert.equal(s.pose(),'idle');
-    s.mode('balanced'); s.window.emit('orientationchange'); assert.equal(s.pose(),'recover');
+    s.mode('balanced'); s.window.emit('orientationchange'); assert.equal(s.pose(),'idle');
     s.reduce(); tilt(0,10); tilt(-26,10); s.tick(400);
     assert.equal(s.pose(),'idle');
     assert.equal(s.figure.style['--amr-head-x'],undefined);
 });
 
+test('tool props survive large tilts, shakes, inversion and low gravity in every active style', async () => {
+    for (const mode of ['balanced','professional','playful']) {
+        const s=stage();
+        s.mode(mode);
+        const pose='tool-dataswamp';
+        s.window.AmrPose={current:{pose}};
+        s.window.emit('amr-pose-change',{detail:{pose}});
+        s.button.emit('click',{isTrusted:true});await flush();
+        const tilt=(gamma,beta=0)=>{
+            s.tick(220);s.window.emit('deviceorientation',{gamma,beta});assert.equal(s.pose(),pose);
+        };
+        tilt(0);tilt(18);
+        assert.ok(+s.figure.style['--amr-tilt-x']>0);
+        tilt(-18);tilt(0);tilt(55);tilt(0,165);tilt(0);
+        for(const x of [19,-19,19]) {
+            s.tick(90);s.window.emit('devicemotion',{acceleration:{x,y:0,z:0}});
+            assert.equal(s.pose(),pose);
+        }
+        for (const z of [9,0,0,9]) {
+            s.tick(110);s.window.emit('devicemotion',{accelerationIncludingGravity:{x:0,y:0,z}});
+            assert.equal(s.pose(),pose);
+        }
+    }
+});
+
+test('the explicit phone check retains the full lean signal when page content is underneath', async () => {
+    const s=stage(),get=s.document.getElementById;
+    s.document.getElementById=id=>id==='amr-phone-check'?{getClientRects:()=>[{}]}:get(id);
+    s.button.emit('click',{isTrusted:true});await flush();
+    s.container.dataset.yielding='true';
+    const turn=gamma=>s.window.emit('deviceorientation',{gamma,beta:0});
+    turn(0);turn(24);
+    assert.equal(+s.figure.style['--amr-tilt-x'],1);
+    turn(-24);
+    assert.equal(+s.figure.style['--amr-tilt-x'],-1);
+    assert.equal(s.pose(),'idle');
+});
+
 test('tilt uses the resting screen angle and does not startle at an Euler wrap or near upright', async () => {
     const s = stage(), samples = [];
+    s.mode('playful');
     const tilt = (gamma,beta) => s.window.emit('deviceorientation',{gamma,beta});
     s.window.addEventListener('app-tilt-sample', e => samples.push(e.detail));
     s.button.emit('click',{isTrusted:true}); await flush();
@@ -803,7 +963,8 @@ test('acceleration alone never confirms tilt, valid orientation can arrive late 
     await enable();
     s.window.emit('deviceorientation',{gamma:0,beta:35});
     s.window.emit('deviceorientation',{gamma:26,beta:35});
-    assert.equal(s.pose(),'balance-right');
+    assert.equal(s.pose(),'idle');
+    assert.ok(+s.figure.style['--amr-tilt-x']>0);
     s.mode('professional');
     s.tick(5001);
     assert.equal(s.button['aria-pressed'],'false');
@@ -851,10 +1012,10 @@ test('an upright phone visibly leans the active tool result without replacing it
     assert.equal(s.button.dataset.tiltState,'ready');
     turn(-75,75);assert.equal(lean(),0,'equivalent rotations cancel near the vertical singularity');
     turn(0,18);s.tick(320);
-    assert.ok(lean()>.8);assert.ok(+s.figure.style['--amr-head-x']>.6);
+    assert.ok(lean()>.4 && lean()<=.55);assert.ok(+s.figure.style['--amr-head-x']>.35);
     assert.equal(s.pose(),'tool-result');
     turn(0,-18);s.tick(320);
-    assert.ok(lean()<-.8);assert.ok(+s.figure.style['--amr-head-x']<-.6);
+    assert.ok(lean()<-.4 && lean()>=-.55);assert.ok(+s.figure.style['--amr-head-x']<-.35);
     assert.equal(s.pose(),'tool-result');
     turn(0,1);assert.equal(lean(),0);
     turn(0,20);s.window.emit('pagehide');
@@ -869,8 +1030,8 @@ test('gravity-only phones lean both ways, reject bumps, reset on orientation and
         move(0);
         assert.equal(s.button.dataset.tiltState,'gravity');
         move(18);assert.equal(s.figure.style['--amr-tilt-x'],undefined);
-        move(-3);assert.ok(+s.figure.style['--amr-tilt-x']>.8);
-        move(3);assert.ok(+s.figure.style['--amr-tilt-x']<-.8);
+        move(-3);assert.ok(+s.figure.style['--amr-tilt-x']>.4);
+        move(3);assert.ok(+s.figure.style['--amr-tilt-x']<-.4);
         s.window.emit('deviceorientation',{gamma:0,beta:40});
         assert.equal(s.button.dataset.tiltState,'ready');
         move(3);assert.equal(s.figure.style['--amr-tilt-x'],undefined);
@@ -969,7 +1130,7 @@ test('scrolling through the book does not request bookmark poses or interrupt a 
     }
 });
 
-test('rapid scrolling stays calm and a deliberate horizontal swipe near Amr moves his jacket', () => {
+test('rapid scrolling stays calm and only a Playful swipe across Amr moves his jacket', () => {
     const s = stage();
     s.document.emit('wheel',{deltaY:240,deltaX:0});
     const panel = s.node({scrollTop:0});
@@ -982,6 +1143,15 @@ test('rapid scrolling stays calm and a deliberate horizontal swipe near Amr move
     s.document.emit('pointerdown',{pointerType:'touch',isPrimary:true,clientX:180,clientY:770});
     s.tick(60);
     s.document.emit('touchmove',{touches:[{clientX:318,clientY:764}]});
+    s.tick(900);
+    assert.equal(s.pose(),'idle');
+    s.mode('playful');
+    s.document.emit('pointerdown',{pointerType:'touch',isPrimary:true,clientX:180,clientY:770});
+    s.tick(60);
+    s.document.emit('touchmove',{touches:[{clientX:318,clientY:764}]});
+    assert.notEqual(s.pose(),'jacket-right');
+    s.tick(60);
+    s.document.emit('touchmove',{touches:[{clientX:360,clientY:764}]});
     assert.equal(s.pose(),'jacket-right');
     s.window.emit('amr-life-cancel');
     assert.equal(s.pose(),'jacket-right');

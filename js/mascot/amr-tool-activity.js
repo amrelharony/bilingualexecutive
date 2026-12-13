@@ -76,8 +76,9 @@
         if (!validIntent(action)) return;
         const detail = outcome || Object.freeze({tool:action.id, tone:'neutral',
             caption:window.AmrPropCaptions?.[action.id] || 'Working on your input…'});
+        // Keep the saved receipt, but never queue a performance underneath a dialog.
+        if (document.querySelector('dialog[open]')) { latest = null; return; }
         latest = { action, kind, detail, time: Date.now() };
-        if (document.querySelector('.mascot-panel[open]')) return;
         if (receiver) receiver(kind, detail);
         else window.dispatchEvent(new Event('amr-activity-wake'));
     }
@@ -155,7 +156,9 @@
             // or chat, including when a task is a preview of example values.
             const staging = window.AmrToolChoreography?.details(action.id, Alpine.$data(action.panel),
                 receipt.snapshot, action.saved?.previous?.snapshot, detail.phase);
-            publish(action, 'tool-result', staging ? Object.freeze({...detail, staging}) : detail);
+            const kind = acceptsEmpty.has(action.id) && action.origin?.matches?.('input[type=search]') ?
+                'lookup' : receipt.snapshot?.kind;
+            publish(action, 'tool-result', Object.freeze({...detail, kind, live:!!action.liveOutput, staging}));
         }
     }
     function remember(panel) {
@@ -242,11 +245,13 @@
         clearTimeout(resultTimer);
         if ((target.validity && !target.validity.valid) || (target.matches('input[type=number]') && target.value === '')) {
             clearFeedback();
-            if (window.AmrToolChoreography && target.validity && !target.validity.valid) {
-                // Do not react to the brief empty field between two values.
+            if (window.AmrToolChoreography && target.validity && !target.validity.valid && !target.validity.valueMissing) {
+                // Blanking a required field while editing is routine. Save the actual
+                // validation response for submit or a nonempty error left in place.
                 pendingCue = setTimeout(() => {
-                    if (validIntent(action) && !target.validity.valid) working(action, 'invalid', target);
-                }, 550);
+                    if (validIntent(action) && !target.validity.valid && !target.validity.valueMissing)
+                        working(action, 'invalid', target);
+                }, 1400);
             }
             return;
         }
@@ -413,13 +418,14 @@
                     if (!validIntent(action) || action.completed || action.receipt || !validFields(panel)) return;
                     const busy = panel.querySelector('[aria-busy=true], [role=progressbar], [data-amr-run]:disabled');
                     if (busy?.getClientRects().length) working(action,'calculating',target);
-                }, 240);
+                }, 800);
             }
             return () => result(action);
         },
         subscribe(handler) {
             receiver = handler;
-            if (latest && Date.now() - latest.time < 3500 && validIntent(latest.action)) handler(latest.kind, latest.detail);
+            if (latest && Date.now() - latest.time < (latest.kind === 'tool-result' ? 1400 : 500) &&
+                !document.querySelector('dialog[open]') && validIntent(latest.action)) handler(latest.kind, latest.detail);
             return () => { if (receiver === handler) receiver = null; };
         }
     };

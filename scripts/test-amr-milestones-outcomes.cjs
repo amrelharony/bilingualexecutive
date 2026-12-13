@@ -8,13 +8,14 @@ const script = readFileSync(join(__dirname, '../js/mascot/amr-milestones.js'), '
 // Drive the same observers and public events as the app. No storage, network
 // or clock shared with a user's browser.
 function fixture({store=new Map(), landing=false, completed=0, mode='balanced', reduced=false}={}) {
-    const effects = [], next = [], poses = [], records = new Map();
+    const effects = [], next = [], poses = [], offers = [], discoveries = [], records = new Map();
     const call = fn => fn();
     let now = 1700000000000, timer = 0, result;
     const timers = new Map();
-    function flush() {
+    function flush(beforeTimers=()=>{}) {
         effects.forEach(call);
         next.splice(0).forEach(call);
+        beforeTimers();
         const callbacks = [...timers.values()];
         timers.clear();
         callbacks.forEach(call);
@@ -32,7 +33,7 @@ function fixture({store=new Map(), landing=false, completed=0, mode='balanced', 
         };
     }
     const app = {showLanding:landing, viewMode:'academy', savedToolIds:[],
-        metroMap:[{chapters:Array.from({length:10},(_,i)=>({status:i<completed?'completed':'active'}))}]};
+        metroMap:[{chapters:Array.from({length:10},(_,i)=>({id:i+1,status:i<completed?'completed':'active'}))}]};
     const study = {quiz:{}, notes:{}, bookmarks:[], isBookmarked:id=>study.bookmarks.includes(id)};
     const document = {...target(), body:{classList:{contains:()=>false}},
         querySelector(sel) {
@@ -44,7 +45,8 @@ function fixture({store=new Map(), landing=false, completed=0, mode='balanced', 
     const sync = {linked:false};
     const window = {...target(),
         Alpine:{$data:()=>app, store:()=>study, effect:fn=>{effects.push(fn);fn();}, nextTick:fn=>next.push(fn)},
-        AmrLife:{mode, offer:pose=>poses.push(pose)},
+        AmrLife:{mode, offer:(pose,options)=>{poses.push(pose);offers.push(options);return true;}},
+        AmrOffice:{discover:id=>{if (!discoveries.includes(id)) discoveries.push(id);}},
         AmrPose:{current:{}},
         AmrMemorySync:{state:()=>sync},
         AmrToolActivity:{lastOutcome:()=>result},
@@ -67,156 +69,171 @@ function fixture({store=new Map(), landing=false, completed=0, mode='balanced', 
     runInNewContext(script, {window, document, Date:{now:()=>now}, matchMedia:()=>({...target(),matches:reduced}),
         setTimeout(fn){timers.set(++timer,fn);return timer;}, clearTimeout:id=>timers.delete(id)});
     flush();
-    return {app, study, poses, document, window, sync, run, store, records, flush, later:ms=>{now+=ms;}};
+    return {app, study, poses, offers, discoveries, document, window, sync, run, store, records, flush, later:ms=>{now+=ms;}};
 }
 
-test('visits begin at entry, avoid a welcome on rapid reloads and distinguish a long absence', () => {
-    const f=fixture({landing:true});
+function complete(f,id,beforeTimers) {
+    f.app.activeChapterId=id;
+    f.flush();
+    f.app.metroMap[0].chapters[id-1].status='completed';
+    f.app.activeChapterId=null;
+    f.flush(beforeTimers);
+}
+
+test('entry and return stay quiet outside Playful, even after several days',()=>{
+    for (const options of [{},{mode:'quiet'},{mode:'professional'},{mode:'playful',reduced:true}]) {
+        const f=fixture({...options,landing:true});
+        f.app.showLanding=false;f.flush();
+        f.document.hidden=true;f.document.fire('visibilitychange');
+        f.later(4*86400000);
+        f.document.hidden=false;f.document.fire('visibilitychange');f.flush();
+        assert.deepEqual(f.poses,[]);
+        assert.deepEqual(fixture({...options,store:f.store}).poses,[]);
+    }
+});
+
+test('Playful greets at entry on an overview only, once, and never over a tool',()=>{
+    const f=fixture({mode:'playful',landing:true});
     assert.deepEqual(f.poses,[]);
-    f.app.showLanding=false; f.flush();
+    f.app.showLanding=false;f.flush();
     assert.deepEqual(f.poses,['welcome']);
-    assert.deepEqual(fixture({store:f.store}).poses,[]);
-    f.document.hidden=true; f.document.fire('visibilitychange');
-    f.later(3600000);
-    f.document.hidden=false; f.document.fire('visibilitychange'); f.flush();
-    assert.deepEqual(f.poses,['welcome','welcome-back']);
-    f.document.hidden=true; f.document.fire('visibilitychange');
-    f.later(4*86400000);
-    f.document.hidden=false; f.document.fire('visibilitychange'); f.flush();
-    assert.equal(f.poses.at(-1),'retrieve-folder');
-});
-
-test('opened bookmarks and chapter milestones reflect transitions, not restored totals or chapter order', () => {
-    const f=fixture();
-    f.study.bookmarks.push(5);f.flush();
-    f.app.activeChapterId=5;f.flush();
-    f.app.metroMap[0].chapters[4].status='completed';f.app.activeChapterId=null;f.flush();
-    f.app.metroMap[0].chapters[9].status='completed';f.flush();
-    assert.deepEqual(f.poses,['welcome','bookmark','retrieve-bookmark','first-chapter','chapter-done']);
-    const g=fixture({completed:9});
-    g.app.metroMap[0].chapters[9].status='completed';g.flush();g.flush();
-    assert.deepEqual(g.poses,['welcome','graduate']);
-});
-
-test('quiz feedback waits for dismissal and distinguishes unfinished attempts, review and success', () => {
-    const f=fixture();
-    for (const score of [null,0,5]) {
-        f.study.quiz={active:true,score,passed:score===5};f.flush();
-        f.study.quiz={active:false};f.flush();
+    assert.deepEqual(fixture({mode:'playful',store:f.store}).poses,[]);
+    for (const route of ['academy','tools']) {
+        f.document.hidden=true;f.document.fire('visibilitychange');
+        f.app.viewMode=route;f.flush();f.later(3600000);
+        f.document.hidden=false;f.document.fire('visibilitychange');f.flush();
+        assert.deepEqual(f.poses,['welcome','welcome-back']);
     }
-    assert.deepEqual(f.poses,['welcome','quiz-review','quiz-passed']);
+    const direct=fixture({mode:'playful',landing:true});
+    direct.app.viewMode='tools';direct.app.showLanding=false;direct.flush();
+    assert.deepEqual(direct.poses,[]);
 });
 
-test('only a successful note save earns feedback and no note is read', () => {
-    const f=fixture();
-    for (const success of [false,true]) {
-        f.study.notes={active:true,get content(){throw Error('note access');}};
-        f.flush();
-        Object.assign(f.study.notes,{active:false,error:!success,status:success?'Saved on this device':'Not saved'});
-        f.flush();
+test('bookmarks, quizzes, notes and reader transitions leave inline feedback in charge',()=>{
+    for (const mode of ['balanced','playful']) {
+        const f=fixture({mode});
+        f.poses.length=0;
+        f.study.bookmarks.push(5);f.flush();
+        f.app.activeChapterId=5;f.flush();
+        for (const score of [null,0,5]) {
+            f.study.quiz={active:true,score,passed:score===5};f.flush();
+            f.study.quiz={active:false};f.flush();
+        }
+        for (const success of [false,true]) {
+            f.study.notes={active:true,get content(){throw Error('note access');}};
+            f.flush();
+            Object.assign(f.study.notes,{active:false,error:!success,status:success?'Saved on this device':'Not saved'});
+            f.flush();
+        }
+        f.app.activeChapterId=null;f.app.savedToolIds.push('roi');f.flush();
+        assert.deepEqual(f.poses,[]);
     }
-    assert.deepEqual(f.poses,['welcome','note-saved']);
 });
 
-test('five distinct completed tools, excluding previews, drafts, failed saves and simulation decisions', () => {
+test('one brief chapter acknowledgement follows a real completion, never a restored total',()=>{
     const f=fixture();
-    f.run('preview',{preview:true,persisted:false});
-    f.run('failed',{persisted:false});
-    f.run('midway',{kind:'decision'});
-    for (const tool of ['a','b','c','a','d']) f.run(tool);
-    f.run('a',{taskKey:'another-task'});
-    assert.deepEqual(f.poses,['welcome']);
-    f.window.AmrPose.current.pose='tool-result';
-    f.run('e');f.window.fire('amr-result-memory-change');f.flush();
-    assert.deepEqual(f.poses,['welcome']);
-    f.window.AmrPose.current.pose='forge';f.window.fire('amr-pose-change',{pose:'forge'});f.flush();
-    f.run('f');
-    assert.deepEqual(f.poses,['welcome','five-tools']);
+    f.app.metroMap[0].chapters[0].status='completed';f.flush();
+    assert.deepEqual(f.poses,[]);
+    complete(f,5);complete(f,5);
+    assert.deepEqual(f.poses,['chapter-done']);
+    assert.equal(f.offers[0].caption,'2 of 10 chapters complete.');
+    assert.equal(f.offers[0].duration,950);
+    const first=fixture();
+    complete(first,5);
+    assert.deepEqual(first.discoveries,['first-chapter']);
+    const gated=fixture({completed:7});
+    gated.window.AmrStudio={};
+    gated.app.metroMap[0].chapters[8].vip=true;
+    complete(gated,8);
+    assert.deepEqual(gated.poses,[]);
+    assert.deepEqual(gated.discoveries,['climb-progress']);
+    const last=fixture({completed:9});
+    complete(last,10);last.flush();
+    assert.deepEqual(last.poses,['chapter-done']);
+    assert.deepEqual(last.discoveries,['graduate']);
+    const playful=fixture({mode:'playful',completed:9});
+    playful.window.AmrStudio={};
+    complete(playful,10);
+    assert.deepEqual(playful.poses,['welcome','graduate-ten']);
+    assert.deepEqual(playful.discoveries,['graduate-ten']);
 });
 
-test('improvement requires a linked pair of gains on the same task and no private values persist', () => {
-    const f=fixture();
-    const tool='private-tool';
-    f.run(tool);f.run(tool,{phase:'improved'});f.window.fire('amr-result-memory-change');
-    f.run(tool,{taskKey:'other',phase:'improved'});
-    f.run(tool,{phase:'improved',preview:true,persisted:false});
-    assert.deepEqual(f.poses,['welcome']);
-    f.run(tool,{phase:'improved'});f.run(tool,{phase:'same',repeated:true});f.run(tool,{phase:'improved'});
-    assert.deepEqual(f.poses,['welcome','progress-chart']);
-    for (const value of f.store.values()) assert.match(value,/^\d+$/);
-    f.window.fire('amr-sync-scope-change');f.run(tool,{phase:'improved'});
-    assert.equal(f.poses.length,2);
-});
-
-test('the fifth tool and consecutive improvements never celebrate a warning or deterioration',()=>{
-    for(const last of [{phase:'improved',tone:'caution'},{phase:'worse',tone:'positive'}]){
+test('a missed chapter acknowledgement never queues behind a task, scroll, modal or preference change',()=>{
+    for (const cancel of [
+        f=>f.document.fire('scroll'),f=>f.document.fire('pointerdown'),f=>f.document.fire('input'),
+        f=>f.document.fire('keydown'),f=>f.document.fire('focusin'),f=>f.window.fire('amr-task-changing'),
+        f=>f.window.fire('amr-sync-scope-change'),f=>f.window.fire('amr-pose-change',{pose:'tool-input'}),
+        f=>{f.document.dialog='open';},f=>{f.document.hidden=true;},f=>{f.app.viewMode='tools';},
+        f=>{f.window.AmrLife.mode='playful';},f=>{f.document.activeElement={matches:()=>true};},
+        f=>{f.window.AmrLife.cautious=()=>true;}
+    ]) {
         const f=fixture();
-        for(const tool of ['a','b','c','d']) f.run(tool);
-        f.run('e',last);
-        f.run('d',{phase:'improved'});f.run('d',last);
-        f.window.AmrPose.current.pose='forge';f.window.fire('amr-pose-change',{pose:'forge'});f.flush();
-        assert.deepEqual(f.poses,['welcome']);
+        complete(f,1,()=>cancel(f));f.flush();
+        f.app.viewMode='academy';f.document.dialog=null;f.document.hidden=false;f.flush();
+        assert.deepEqual(f.poses,[],String(cancel));
+        assert.deepEqual(f.discoveries,['first-chapter']);
+    }
+    for (const options of [{mode:'quiet'},{mode:'professional'},{reduced:true}]) {
+        const f=fixture(options);
+        complete(f,1);
+        assert.deepEqual(f.poses,[]);
+        assert.deepEqual(f.discoveries,['first-chapter']);
     }
 });
 
-test('show QR handoff only after confirmation and dialog dismissal', () => {
+test('five distinct completed tools update the Office silently, excluding previews, failed saves and simulation decisions',()=>{
+    for (const mode of ['balanced','quiet','playful']) {
+        const f=fixture({mode});
+        f.poses.length=0;
+        f.run('preview',{preview:true,persisted:false});
+        f.run('failed',{persisted:false});
+        f.run('midway',{kind:'decision'});
+        for (const tool of ['a','b','c','a','d']) f.run(tool);
+        f.run('a',{taskKey:'another-task'});
+        assert.deepEqual(f.discoveries,[]);
+        f.window.AmrPose.current.pose='tool-result';
+        f.run('e',{phase:'worse',tone:'caution'});
+        f.window.fire('amr-result-memory-change');f.flush();
+        f.window.fire('amr-pose-change',{pose:'forge'});f.flush();
+        f.run('f');
+        assert.deepEqual(f.poses,[]);
+        assert.deepEqual(f.discoveries,['five-tools']);
+    }
+});
+
+test('revisits, edits and consecutive improvements never add a second result gesture or store private task data',()=>{
+    const f=fixture({store:new Map([['amr-last-gain-v1','1234']])});
+    function visit(id) { f.app.viewMode='tools';f.app.currentTab=id;f.flush(); }
+    visit('roi');f.window.fire('amr-pose-change',{pose:'tool-input',activity:{tool:'roi',phase:'edit'}});
+    visit('dashboard');visit('roi');
+    f.run('roi');f.run('roi',{phase:'improved'});f.window.fire('amr-result-memory-change');
+    f.run('roi',{taskKey:'other',phase:'improved'});
+    f.run('roi',{phase:'improved',preview:true,persisted:false});
+    f.run('roi',{phase:'improved'});f.run('roi',{phase:'same',repeated:true});f.run('roi',{phase:'improved'});
+    f.window.fire('amr-sync-scope-change');f.run('roi',{phase:'improved'});
+    visit('dashboard');visit('roi');
+    assert.deepEqual(f.poses,[]);
+    assert.deepEqual([...f.store.keys()],['amr-visit-v1']);
+    for (const value of f.store.values()) assert.match(value,/^\d+$/);
+});
+
+test('QR and code link discoveries require confirmation and never replay after dialog dismissal',()=>{
     const f=fixture();
-    f.document.dialog='amr-qr-dialog';f.sync.linked=true;
-    f.window.fire('amr-sync-state');f.flush();
-    f.document.dialog=null;f.document.fire('close');f.flush();
-    assert.deepEqual(f.poses,['welcome']);
+    f.document.dialog='amr-qr-dialog';f.window.fire('amr-device-linked');
+    f.sync.linked=true;f.window.fire('amr-sync-state');f.flush();
+    assert.deepEqual(f.discoveries,[]);
     f.document.dialog='amr-pair-dialog';f.window.fire('amr-device-linked');f.flush();
-    assert.deepEqual(f.poses,['welcome']);
     f.app.viewMode='tools';f.app.currentTab='mysteryshop';
     f.document.dialog=null;f.document.fire('close');f.flush();
-    assert.deepEqual(f.poses,['welcome','device-transfer']);
-});
-
-test('creating a sync space or failed code entry does not imply another device is connected', () => {
-    const form = {matches:sel=>sel==='[data-amr-sync-join-form]'};
-    const f=fixture();
-    f.document.fire('submit',{},form);
-    f.sync.phase='synced';f.sync.linked=true;f.window.fire('amr-sync-state');f.flush();
-    assert.deepEqual(f.poses,['welcome']);
-    const g=fixture();
-    g.sync.phase='connecting';g.document.fire('submit',{},form);
-    g.sync.phase='syncing';g.sync.linked=true;g.window.fire('amr-sync-state');g.flush();
-    g.sync.phase='synced';g.window.fire('amr-sync-state');g.flush();
-    assert.deepEqual(g.poses,['welcome','device-transfer']);
-});
-
-test('unfinished work is a tab-only reminder, not an invented saved result', () => {
-    const f=fixture();
-    function visit(id) { f.app.viewMode='tools';f.app.currentTab=id;f.flush(); }
-    const edit=()=>f.window.fire('amr-pose-change',{pose:'tool-input',activity:{tool:'roi',phase:'edit'}});
-    visit('roi');edit();visit('dashboard');visit('roi');
-    assert.deepEqual(f.poses,['welcome','retrieve-folder']);
-    assert.deepEqual([...f.store.keys()],['amr-visit-v1']);
-    f.document.fire('reset');visit('dashboard');visit('roi');
-    assert.equal(f.poses.length,2);
-    edit();f.run('roi',{preview:true,persisted:false});visit('dashboard');visit('roi');
-    assert.equal(f.poses.length,2);
-    f.run('roi');visit('dashboard');visit('roi');
-    assert.deepEqual(f.poses,['welcome','retrieve-folder','retrieve-folder']);
-});
-
-test('a queued milestone is cancelled when a new edit or a different memory scope arrives', () => {
-    for (const cancel of ['amr-sync-scope-change','amr-pose-change']) {
-        const f=fixture();
-        f.window.AmrPose.current.pose='tool-result';
-        for (const tool of ['a','b','c','d','e']) f.run(tool);
-        f.window.fire(cancel,{pose:'tool-input'});
-        f.window.AmrPose.current.pose='forge';f.window.fire('amr-pose-change',{pose:'forge'});f.flush();
-        assert.deepEqual(f.poses,['welcome']);
-    }
-});
-
-test('quiet mode, reduced motion and active typing suppress unsolicited feedback', () => {
-    for (const options of [{mode:'quiet'},{reduced:true},{landing:true}]) {
-        const f=fixture(options);
-        f.document.activeElement={matches:()=>true};
-        f.app.showLanding=false;f.flush();
-        f.study.bookmarks.push(2);f.flush();
-        assert.deepEqual(f.poses,[]);
+    assert.deepEqual(f.poses,[]);
+    assert.deepEqual(f.discoveries,['device-transfer']);
+    const form={matches:sel=>sel==='[data-amr-sync-join-form]'};
+    for(const phase of ['connecting','failed']) {
+        const g=fixture({mode:'quiet'});
+        g.sync.phase=phase;g.document.fire('submit',{},form);
+        g.sync.phase='syncing';g.sync.linked=true;g.window.fire('amr-sync-state');g.flush();
+        g.sync.phase='synced';g.window.fire('amr-sync-state');g.flush();
+        assert.deepEqual(g.discoveries,phase==='connecting'?['device-transfer']:[]);
+        assert.deepEqual(g.poses,[]);
     }
 });

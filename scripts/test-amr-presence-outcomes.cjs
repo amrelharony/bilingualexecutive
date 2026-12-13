@@ -36,16 +36,20 @@ test('unanswered idle gestures stop, stay paused under a cover and resume only o
     for(const mode of ['balanced','playful','quiet','professional']){
         const f=stage(mode);f.cover(true);f.step(120000);assert.equal(f.seen.length,0);
         f.cover(false);f.step(1800000);
-        const n=mode==='playful'?2:mode==='balanced'?1:0;
+        const n=mode==='playful'?2:0;
         assert.equal(f.seen.length,n);assert.equal(new Set(f.seen).size,n);
         f.send({type:'pointermove'});f.step(450000);assert.equal(f.seen.length,n);
-        f.send({type:'wheel'});f.step(450000);assert.equal(f.seen.length,mode==='playful'?n*2:n);
-        f.send({type:'input',target:{closest:()=>null}});f.step(450000);assert.equal(f.seen.length,mode==='playful'?n*3:n*2);
-        assert.equal(f.help.textContent.includes('Hold'),mode!=='quiet');
+        f.send({type:'wheel'});f.step(450000);assert.equal(f.seen.length,n);
+        f.send({type:'input',target:{closest:()=>null}});f.step(450000);assert.equal(f.seen.length,n*2);
+        assert.equal(f.help.textContent.includes('Hold'),['balanced','playful'].includes(mode));
     }
 });
 test('return greetings measure actual hidden time and are dropped after input or navigation',()=>{
-    const f=stage();f.step(68000);f.hide(true);f.step(1400);f.hide(false);f.step(400);
+    for(const mode of ['balanced','professional','quiet']) {
+        const f=stage(mode); f.hide(true); f.step(65000); f.hide(false); f.step(500);
+        assert.deepEqual(f.seen,[]);
+    }
+    const f=stage('playful');f.step(68000);f.hide(true);f.step(1400);f.hide(false);f.step(400);
     assert(!f.seen.includes('welcome-back'));
     for(const event of ['pointerdown','navigate','return']){
         f.hide(true);f.step(65000);f.hide(false);

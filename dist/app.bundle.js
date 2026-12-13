@@ -754,9 +754,13 @@ document.addEventListener('alpine:init', () => {
         function render() {
             const {personal, changed, count, total} = status();
             const prefix = total ? count + ' of ' + total + ' items edited · ' : '';
-            text.textContent = personal ? 'Amr will remember this run.' :
+            const statusLabel = personal ? 'Amr will remember this run.' :
                 prefix + (changed || count || carried ? 'Preview only' : 'Example values') + ' · not saved';
-            approve.textContent = personal ? 'Preview without saving' : 'Confirm values for history';
+            const actionLabel = personal ? 'Preview without saving' : 'Confirm values for history';
+            // First focus can land between press and release in WebKit. Replacing
+            // the tapped text node here can cancel the native click.
+            if (text.textContent !== statusLabel) text.textContent = statusLabel;
+            if (approve.textContent !== actionLabel) approve.textContent = actionLabel;
             approve.setAttribute('aria-pressed', String(personal));
             bar.dataset.personal = String(personal);
         }
@@ -35583,6 +35587,48 @@ document.addEventListener('alpine:init', () => {
     const todayStr = () => new Date().toISOString().split('T')[0];
     const practiceName = id => Object.hasOwn(window.TAB_LABELS || {}, id) ? window.TAB_LABELS[id] : 'this tool';
 
+    // An action's feedback belongs to its current surface, independently of
+    // mascot visibility, motion preferences, XP and the private chat history.
+    const tones = {
+        info:    {color:'#67e8f9', icon:'fa-circle-info'},
+        success: {color:'#86efac', icon:'fa-circle-check'},
+        warning: {color:'#fcd34d', icon:'fa-triangle-exclamation'},
+        error:   {color:'#fda4af', icon:'fa-circle-exclamation'}
+    };
+    let noticeId = 0;
+    const dialogNotices = new WeakMap();
+    function notifyDialog(toast) {
+        const dialog = document.activeElement?.closest?.('dialog[open]') ||
+            Array.from(document.querySelectorAll?.('dialog[open]') || []).at(-1);
+        if (!dialog) return false;
+        // Retire any page-level message when its successor belongs in the dialog.
+        window.dispatchEvent?.(new Event('amr-dialog-feedback'));
+        let notice = dialogNotices.get(dialog);
+        if (!notice) {
+            const el = document.createElement('div');
+            el.className = 'amr-action-notice';
+            el.setAttribute('role','status');
+            el.setAttribute('aria-atomic','true');
+            const clear = () => {
+                clearTimeout(notice.timer);
+                dialog.removeEventListener('close',clear);
+                dialogNotices.delete(dialog);
+                el.remove();
+            };
+            notice = {el, clear};
+            dialogNotices.set(dialog,notice);
+            dialog.addEventListener('close',clear);
+            const chatBar = dialog.id === 'amr-chat' && dialog.querySelector('.amr-chat-bar');
+            if (chatBar) chatBar.after(el);
+            else dialog.appendChild(el);
+        }
+        clearTimeout(notice.timer);
+        notice.el.dataset.tone = toast.type;
+        notice.el.textContent = toast.message;
+        notice.timer = setTimeout(notice.clear, toast.type === 'success' ? 3000 : 6000);
+        return true;
+    }
+
     Alpine.store('gamification', {
         xp: 0,
         totalXpEarned: 0,
@@ -35709,17 +35755,14 @@ document.addEventListener('alpine:init', () => {
                 const gap = Math.floor((cur - last) / 86400000);
                 if (gap === 1) {
                     this.streak++;
-                    if (this.streak === 7 || this.streak === 14 || this.streak === 30) {
-                        this._notify({ title: this.streak + '-Day Streak', message: 'Keep it going', icon: 'fa-fire', color: '#fb923c', big: true });
-                        this._checkAchievements('streak');
-                    }
+                    this.bestStreak = Math.max(this.bestStreak,this.streak);
+                    if ([7,14,30].includes(this.streak)) this._checkAchievements('streak');
                 } else if (gap >= 7) {
                     this.streak = 1;
                     if (!this.comebackTriggered) {
                         this.comebackTriggered = true;
                         this.xp += 50;
                         this.totalXpEarned += 50;
-                        this._notify({ title: 'Welcome Back', message: gap + ' days · +50 XP', icon: 'fa-arrow-rotate-left', color: '#22d3ee', big: true });
                         this._checkAchievements('comeback');
                     }
                 } else {
@@ -35777,13 +35820,7 @@ document.addEventListener('alpine:init', () => {
                         this.session.groups.indexOf('forge') !== -1) {
                         this.session.bilingualGiven = true;
                         amount += 50;
-                        this._notify({ title: 'Bilingual Insight', message: '+50 XP · bridged business & tech', icon: 'fa-language', color: '#22d3ee', big: true });
                     }
-                }
-
-                // First-time subtle toast
-                if (firstTime && !this.quietMode) {
-                    this._notify({ title: 'First time here', message: '+' + amount + ' XP · ' + label, icon: 'fa-compass', color: '#4ade80', subtle: true });
                 }
 
                 // Track active tool for deep-work detection
@@ -35807,9 +35844,8 @@ document.addEventListener('alpine:init', () => {
             this.totalXpEarned += amount;
             if (this.session) this.session.xpEarned = (this.session.xpEarned || 0) + amount;
             const newRank = this.rank.level;
-            if (newRank > oldRank) {
-                this._notify({ title: 'RANK UP', message: this.rank.title, icon: this.rank.icon, color: this.rank.hex, big: true });
-                Alpine.store('haptics')?.fire('rankUp');
+            if (newRank > oldRank && actionType !== 'chapter-read') {
+                this._notify({ rank:true, message:'New rank · ' + this.rank.title, icon:this.rank.icon, color:this.rank.hex, subtle:true });
             }
 
             // Check achievements matching this action
@@ -35861,23 +35897,38 @@ document.addEventListener('alpine:init', () => {
         },
 
         _notify(t) {
-            if (this.quietMode && !t.big) return;
-            const toast = { ...t, id: Date.now() + Math.random() };
-            // Route notifications through the mascot when it's on-screen — it speaks
-            // them in a bubble below itself, so they can never cover the character.
-            // Any mascot-side failure must never break this pipeline (it also awards
-            // XP, etc.), so fall back to the toast stack on error or when unavailable.
-            try {
-                if (window.bookMascot && window.bookMascot.isAvailable && window.bookMascot.isAvailable()) {
-                    window.bookMascot.notify(toast);
-                    return;
-                }
-            } catch (e) { /* fall through to the toast stack */ }
-            this.pendingToasts.push(toast);
-            if (this.pendingToasts.length > 5) this.pendingToasts = this.pendingToasts.slice(-5);
+            if (t.type) return this._queueToast(t);
+            // Practice, streaks and badges remain in Profile. Never compete
+            // with a result, a chapter completion or a request for help.
+            if (!t.rank || this.quietMode || this.pendingToasts.length ||
+                window.AmrLife?.mode !== 'playful' || window.AmrInterruptions?.paused() ||
+                !window.AmrStage?.eligible() || window.AmrStage?.busy()) return;
+            this.pendingToasts.push({...t, id:++noticeId});
         },
 
-        popToast() { return this.pendingToasts.shift() || null; },
+        _queueToast({type, message}) {
+            if (!message) return;
+            if (!Object.hasOwn(tones,type)) type = 'info';
+            const toast = {operational:true, type, message, id:++noticeId, ...tones[type]};
+            if (notifyDialog(toast)) {
+                this.pendingToasts = [];
+                return;
+            }
+            // One current action outcome. Don't bury a failure under a
+            // generic confirmation fired in the same update.
+            const previous = this.pendingToasts[0];
+            if (['error','warning'].includes(previous?.type) && ['info','success'].includes(type)) return;
+            this.pendingToasts = [toast];
+        },
+
+        popToast() {
+            const toast = this.pendingToasts.shift();
+            if (!toast) return null;
+            if (toast.operational) return notifyDialog(toast) ? null : toast;
+            if (this.quietMode || window.AmrInterruptions?.paused() ||
+                !window.AmrStage?.eligible() || window.AmrStage?.busy()) return null;
+            return toast;
+        },
 
         endToolSession(_toolId) {
             if (!this._initialized || !this.session || !this.session.activeToolId) return;
@@ -35890,7 +35941,6 @@ document.addEventListener('alpine:init', () => {
                 this.totalXpEarned += 25;
                 this.session.xpEarned = (this.session.xpEarned || 0) + 25;
                 deepWork = true;
-                this._notify({ title: 'Deep Focus', message: durMin + 'm · +25 XP', icon: 'fa-bullseye', color: '#06b6d4', big: true });
                 this._checkAchievements('deep-work');
             }
             this.session.activeToolId = null;
@@ -35938,7 +35988,6 @@ document.addEventListener('alpine:init', () => {
         trackExcelCalc() { this.trackAction('calculation', { source: 'Excel' }); },
         trackEscapeScore() {},
         trackFluencyReached() {},
-        _queueToast(t) { this._notify(t); },
 
         // Getters
         get rank() {
@@ -36101,16 +36150,21 @@ document.addEventListener('alpine:init', () => {
     const CAIRO_TZ = 'Africa/Cairo';
     const CANVAS_ID = 'holiday-canvas';
     const STYLE_TAG_ID = 'holiday-styles';
-    const calm = () => (window.AmrLife?.mode || window.safeStorage?.get('amr-style')) === 'quiet' ||
+    // Optional decorations and reward notices belong to Playful only.
+    // Calendar data and explicitly requested scene cards remain available.
+    const calm = () => (window.AmrLife?.mode || window.safeStorage?.get('amr-style')) !== 'playful' ||
         window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const seasonal = () => window.safeStorage?.get('amr-seasonal') !== 'false';
-    const working = () => document.hidden || !!document.getElementById('chapter-detail')?.getClientRects?.().length ||
+    const seasonal = () => window.AmrScenes?.seasonal?.() ?? (window.safeStorage?.get('amr-seasonal') !== 'false');
+    const working = () => document.hidden || document.body?.classList?.contains('zen-mode') ||
+        window.safeStorage?.get('amr-page-visible') === 'false' ||
+        document.querySelector?.('.app-shell[data-tool-open="true"], .app-shell[data-amr-off]') || !!document.getElementById('chapter-detail')?.getClientRects?.().length ||
+        !!document.getElementById('landing-page')?.getClientRects?.().length ||
         document.querySelector?.('[aria-controls="app-options-panel"][aria-expanded="true"]') ||
-        document.activeElement?.matches('input,textarea,select,[contenteditable=true],[role=slider]') ||
+        document.activeElement?.matches('input,textarea,select,[contenteditable=true],[role=slider],[role=textbox]') ||
         document.querySelector?.('dialog[open]') || window.AmrPose?.current?.pose?.startsWith('tool-') ||
         window.AmrLife?.cautious?.();
     window.AmrInterruptions = Object.freeze({
-        paused: () => !!(calm() || working() || document.getElementById('holiday-banner'))
+        paused: () => !!(calm() || working() || Engine.running)
     });
 
     // ── Performance tuning ────────────────────────────────────────────
@@ -36182,12 +36236,12 @@ document.addEventListener('alpine:init', () => {
         return { year: +o.year, month: +o.month, day: +o.day };
     }
 
-    function getHijriDate() {
+    function getHijriDate(now = new Date()) {
         try {
             const fmt = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
                 timeZone: CAIRO_TZ, year: 'numeric', month: 'numeric', day: 'numeric'
             });
-            const parts = fmt.formatToParts(new Date());
+            const parts = fmt.formatToParts(now);
             const o = {};
             for (const p of parts) o[p.type] = p.value;
             const year = parseInt(String(o.year).replace(/\D/g, ''), 10);
@@ -36426,65 +36480,14 @@ document.addEventListener('alpine:init', () => {
     };
 
     // ──────────────────────────────────────────────────────────────────
-    // GSAP CHOREOGRAPHY LAYER
-    // ──────────────────────────────────────────────────────────────────
-
-    const Choreo = {
-        timeline: null,
-        greetingEl: null,
-        gustIndicator: null,
-        clearAll() {
-            if (this.timeline) { this.timeline.kill(); this.timeline = null; }
-            if (this.greetingEl) { this.greetingEl.remove(); this.greetingEl = null; }
-            if (this.gustIndicator) { this.gustIndicator.remove(); this.gustIndicator = null; }
-        },
-    };
-
-    /**
-     * Cinematic greeting overlay: big centered holiday text that
-     * staggers in letter-by-letter with GSAP, then fades.
-     */
-    function showGreeting(text, color) {
-        if (typeof gsap === 'undefined') return;
-        let el = document.createElement('div');
-        el.id = 'holiday-greeting';
-        el.style.cssText = `
-            position:fixed;inset:0;z-index:91;pointer-events:none;
-            display:flex;align-items:center;justify-content:center;
-            font-family:'Inter','Cairo',sans-serif;font-weight:900;
-            font-size:clamp(32px, 7vw, 72px);
-            letter-spacing:0.04em;
-            text-shadow:0 0 28px ${color}66, 0 2px 20px rgba(0,0,0,0.4);
-        `;
-        // Split into spans per character for staggered animation
-        const inner = document.createElement('div');
-        inner.style.cssText = 'display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:0 0.04em;max-width:90vw;text-align:center;';
-        text.split('').forEach(ch => {
-            const span = document.createElement('span');
-            span.textContent = ch === ' ' ? '\u00A0' : ch;
-            span.style.cssText = `display:inline-block;color:${color};opacity:0;transform:translateY(30px) scale(0.6);`;
-            if (ch === ' ') span.style.width = '0.3em';
-            inner.appendChild(span);
-        });
-        el.appendChild(inner);
-        document.body.appendChild(el);
-        Choreo.greetingEl = el;
-
-        // Staggered entrance
-        gsap.to(inner.children, {
-            opacity: 1, y: 0, scale: 1,
-            duration: 0.9, ease: 'elastic.out(1, 0.65)',
-            stagger: 0.045,
-            delay: 0.4,
-        });
-        // Graceful exit
-        gsap.to(inner.children, {
-            opacity: 0, y: -15, scale: 1.1,
-            duration: 0.7, ease: 'power2.in',
-            stagger: 0.02,
-            delay: 4.2,
-            onComplete: () => { if (el.parentNode) el.remove(); }
-        });
+    // Staggered effects must not spill into the next scene after a stop.
+    const pendingSpawns = new Set();
+    function scheduleSpawn(spawn, ms) {
+        const id = setTimeout(() => {
+            pendingSpawns.delete(id);
+            if (Engine.running) spawn();
+        }, ms);
+        pendingSpawns.add(id);
     }
 
     // ──────────────────────────────────────────────────────────────────
@@ -36917,14 +36920,7 @@ document.addEventListener('alpine:init', () => {
 
         // Gentle staggered rise on entry; the periodic "chorus glow" pulse
         // (all lanterns brightening in unison) was removed May-2026 — minimal.
-        if (typeof gsap !== 'undefined') {
-            Choreo.timeline = gsap.timeline();
-            for (let i = 0; i < 5; i++) {
-                Choreo.timeline.call(spawn, null, i * 0.6);
-            }
-        } else {
-            for (let i = 0; i < 5; i++) setTimeout(spawn, i * 600);
-        }
+        for (let i = 0; i < 5; i++) scheduleSpawn(spawn, i * 600);
     }
 
     // ──────────────────────────────────────────────────────────────────
@@ -37062,7 +37058,7 @@ document.addEventListener('alpine:init', () => {
             const count = Engine.particles.filter(p => p.type === 'leaf').length;
             if (count < 7 && Math.random() < dt) spawn();
         };
-        for (let i = 0; i < 4; i++) setTimeout(spawn, i * 600);
+        for (let i = 0; i < 4; i++) scheduleSpawn(spawn, i * 600);
 
         // Periodic wind gusts (sweeping streak + force ramp + extra leaves)
         // removed May-2026 — leaves now just drift down quietly. Minimal.
@@ -37387,7 +37383,7 @@ document.addEventListener('alpine:init', () => {
             batTimer -= dt;
             if (batTimer <= 0) { spawnBat(); batTimer = rand(14, 22); }
         };
-        for (let i = 0; i < 2; i++) setTimeout(spawnGhost, i * 2500);
+        for (let i = 0; i < 2; i++) scheduleSpawn(spawnGhost, i * 2500);
 
         // Periodic 7-bat swarm removed May-2026 — too busy for an ambient
         // backdrop. A lone bat drifts past occasionally (batTimer above).
@@ -37480,7 +37476,7 @@ document.addEventListener('alpine:init', () => {
             const count = Engine.particles.filter(p => p.type === 'flag').length;
             if (count < 4 && Math.random() < dt * 0.7) spawn();
         };
-        for (let i = 0; i < 3; i++) setTimeout(spawn, i * 1000);
+        for (let i = 0; i < 3; i++) scheduleSpawn(spawn, i * 1000);
 
         // Periodic "salute moment" (all flags whipping harder + extra spawns)
         // removed May-2026 — flags now just drift up and wave gently. Minimal.
@@ -37722,7 +37718,7 @@ document.addEventListener('alpine:init', () => {
 
         // Initial flock
         for (let i = 0; i < 6; i++) {
-            setTimeout(() => spawnDove(rand(100, Engine.width - 100), rand(150, Engine.height - 250)), i * 400);
+            scheduleSpawn(() => spawnDove(rand(100, Engine.width - 100), rand(150, Engine.height - 250)), i * 400);
         }
     }
 
@@ -37741,7 +37737,7 @@ document.addEventListener('alpine:init', () => {
     };
 
     // ──────────────────────────────────────────────────────────────────
-    // BANNER + CLOCK DRIFT
+    // DECORATION STYLES + CLOCK DRIFT
     // ──────────────────────────────────────────────────────────────────
 
     function injectStyles(css) {
@@ -37752,38 +37748,6 @@ document.addEventListener('alpine:init', () => {
             document.head.appendChild(tag);
         }
         tag.textContent = css;
-    }
-
-    function showHolidayBanner(label, color) {
-        let banner = document.getElementById('holiday-banner');
-        if (banner) banner.remove();
-        banner = document.createElement('div');
-        banner.id = 'holiday-banner';
-        banner.style.cssText = `
-            position:fixed;top:20px;left:50%;transform:translateX(-50%) translateY(-10px);
-            z-index:9999;padding:10px 22px;border-radius:999px;
-            background:rgba(15,23,42,0.85);backdrop-filter:blur(12px);
-            border:1px solid ${color}40;color:${color};
-            font-family:'JetBrains Mono',monospace;font-size:11px;
-            letter-spacing:0.15em;text-transform:uppercase;font-weight:700;
-            box-shadow:0 0 24px ${color}30;
-            opacity:0;pointer-events:none;
-        `;
-        banner.innerHTML = `<span style="margin-right:8px">✦</span>${label}<span style="margin-left:8px">✦</span>`;
-        document.body.appendChild(banner);
-        if (typeof gsap !== 'undefined') {
-            gsap.to(banner, { opacity: 1, y: 0, duration: 0.8, delay: 0.5, ease: 'power2.out' });
-            gsap.to(banner, { opacity: 0, duration: 1, delay: 6, ease: 'power2.in',
-                              onComplete: () => banner.remove() });
-        }
-    }
-
-    function themeColor(theme) {
-        return ({
-            fireworks: '#fbbf24', lanterns: '#fbbf24', nature: '#4ade80',
-            celebration: '#a78bfa', spooky: '#f97316',
-            flags: '#ef4444', doves: '#fbbf24',
-        })[theme] || '#4ade80';
     }
 
     async function verifyClockOrSkip() {
@@ -37807,7 +37771,7 @@ document.addEventListener('alpine:init', () => {
     // PUBLIC API
     // ──────────────────────────────────────────────────────────────────
 
-    let previewId = null;
+    let previewId = null, decorationTimer, startTimer, interacted = false;
     function syncPreview(id) {
         if (id === previewId) return;
         previewId = id;
@@ -37831,17 +37795,20 @@ document.addEventListener('alpine:init', () => {
             Engine.start();
         }
 
-        if (!document.querySelector?.('.mascot-notify-bubble:not([hidden])')) showHolidayBanner(cfg.label, themeColor(cfg.theme));
+        // A short visual greeting has no persistent overlay or second banner.
+        decorationTimer = setTimeout(clearDecoration, 3500);
         return { active: id, theme: cfg.theme, label: cfg.label };
     }
 
     function clearDecoration() {
-        Choreo.clearAll();
+        if (decorationTimer) clearTimeout(decorationTimer);
+        if (startTimer) clearTimeout(startTimer);
+        decorationTimer = startTimer = null;
+        for (const timer of pendingSpawns) clearTimeout(timer);
+        pendingSpawns.clear();
         Engine.destroy();
         const style = document.getElementById(STYLE_TAG_ID);
         if (style) style.remove();
-        const banner = document.getElementById('holiday-banner');
-        if (banner) banner.remove();
     }
 
     function stop() {
@@ -37855,70 +37822,29 @@ document.addEventListener('alpine:init', () => {
         // Skip the engine entirely for users who asked for reduced motion.
         // Holiday particles are pure decoration — there's no information
         // loss from not running the canvas.
-        if (_prefersReducedMotion) return;
+        if (_prefersReducedMotion || calm() || !seasonal()) return;
         if (document.readyState === 'loading') {
             await new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true }));
         }
-        verifyClockOrSkip();
-
-        // Don't celebrate on the landing page — the hero needs to land cold,
-        // without "HAPPY EARTH DAY" floating over the title. Wait until the
-        // landing element is gone (Alpine sets style.display=none when the
-        // user clicks "INITIALIZE OPERATIONS", or it never renders for
-        // returning visitors who skip landing).
-        await waitForLandingDismissed();
-        setTimeout(() => { if (!previewId) start(); }, 600);
+        // Never replay a late greeting after the user has started reading,
+        // dismissed the landing page, or interacted during the clock check.
+        if (interacted || working() || !detectActiveHoliday() || !(await verifyClockOrSkip())) return;
+        if (!interacted && !previewId && !working() && !calm() && seasonal()) {
+            startTimer = setTimeout(() => { if (!previewId) start(); }, 600);
+        }
     }
 
-    function waitForLandingDismissed() {
-        return new Promise(resolve => {
-            // Note: do NOT use offsetParent — landing-page is position:fixed
-            // which makes offsetParent always null even when visible.
-            const isHidden = (el) => {
-                if (!el) return true;
-                if (el.style.display === 'none') return true;
-                const cs = getComputedStyle(el);
-                if (cs.display === 'none' || cs.visibility === 'hidden') return true;
-                const r = el.getBoundingClientRect();
-                if (r.width === 0 || r.height === 0) return true;
-                return false;
-            };
-
-            const landing = document.getElementById('landing-page');
-            if (isHidden(landing)) return resolve();
-
-            // Watch for Alpine to drop display:none on the landing element.
-            const observer = new MutationObserver(() => {
-                if (isHidden(landing)) {
-                    observer.disconnect();
-                    resolve();
-                }
-            });
-            observer.observe(landing, { attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
-
-            // Belt + suspenders: also poll on rAF in case Alpine swaps the
-            // element rather than toggling display, or removes it from DOM.
-            const poll = () => {
-                if (!document.body.contains(landing) || isHidden(landing)) {
-                    observer.disconnect();
-                    resolve();
-                    return;
-                }
-                requestAnimationFrame(poll);
-            };
-            requestAnimationFrame(poll);
-
-            // Hard cap: if for any reason nothing fires, still spin up after
-            // 60 s so the engine doesn't stay dormant forever.
-            setTimeout(() => { observer.disconnect(); resolve(); }, 60000);
-        });
+    function interruptDecoration() {
+        interacted = true;
+        if (startTimer || decorationTimer || Engine.running) clearDecoration();
     }
-
     function quietDecorations() {
-        if (!seasonal() || calm() || working()) clearDecoration();
+        if (!seasonal() || calm() || working()) interruptDecoration();
     }
-    window.addEventListener?.('amr-mode-change',quietDecorations);
-    window.addEventListener?.('amr-seasonal-change',quietDecorations);
+    for (const name of ['pointerdown','keydown','input','scroll','visibilitychange'])
+        document.addEventListener?.(name, interruptDecoration, {passive:true,capture:true});
+    window.addEventListener?.('amr-mode-change',interruptDecoration);
+    window.addEventListener?.('amr-seasonal-change',interruptDecoration);
     window.addEventListener?.('amr-pose-change',quietDecorations);
     document.addEventListener?.('focusin',quietDecorations);
     window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change',quietDecorations);
@@ -42446,7 +42372,6 @@ _applyZoom() {
         // 3. The "Complete" Action
         completeActiveChapter() {
             if (!this.activeChapter) return;
-            Alpine.store('haptics')?.fire('success');
             const currentId = this.activeChapter.id;
             
             // A. Create a flat list of all chapters to find the index easily
@@ -42458,27 +42383,17 @@ _applyZoom() {
             current.status = 'completed';
 
             // C. Unlock next chapter (if exists)
-            let nextMessage = "Chapter Completed!";
-            if (currentIndex < allChapters.length - 1) {
-                const nextChapter = allChapters[currentIndex + 1];
-                if (nextChapter.vip && !this.isVipMode) {
-                    nextMessage = `Chapter Completed! "${nextChapter.title}" requires VIP mode.`;
-                } else if (nextChapter.status === 'locked') {
-                    nextChapter.status = 'active';
-                    nextMessage = `Chapter Completed! Unlocked: "${nextChapter.title}"`;
-                }
-            } else {
-                nextMessage = "CONGRATULATIONS! You have finished the Academy.";
-            }
+            const nextChapter = allChapters[currentIndex + 1];
+            const needsVip = nextChapter?.vip && !this.isVipMode;
+            if (!needsVip && nextChapter?.status === 'locked') nextChapter.status = 'active';
 
             // D. Save & Close
             this.saveAcademyProgress();
             Alpine.store('academy')?.chapterVisit(currentId, allChapters[currentIndex + 1]?.id ?? null);
             Alpine.store('gamification')?.trackChapterComplete(currentId);
             if (Alpine.store('academy')) Alpine.store('academy').logActivity('chapter_complete');
-            // Info toast (use new _notify API)
-            Alpine.store('gamification')?._notify({ type: 'info', title: 'Chapter Complete', message: nextMessage, icon: 'fa-book-open', color: '#22d3ee', big: true });
             this.closeChapter();
+            if (needsVip) window._toast('The next chapter requires VIP mode.', 'info');
         },
         
        // Flashcard Engine

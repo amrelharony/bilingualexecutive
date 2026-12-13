@@ -323,7 +323,7 @@
         small(duty,d.assignment.met?'This plan meets your role target.':'Optional role target. Revisit it in the plan or on a later turn.');
         if(s.round) button(body,'See the last result',()=>show('history'),'mb-text','chart-line');
         const acts=['miniature-bank','technical-debt','clip-ready','listen-close','report-ready','chess-match'];
-        const pose=s.plan===0?acts[current.index]:d.delta[3]>3?'ask-again':d.delta[4]>4?'paper-storm':'read-chart';
+        const pose=window.AmrLife?.mode==='playful' && s.plan===0 ? acts[current.index] : 'read-chart';
         coach(side,pose,current.question,'Amr’s briefing');
         objective(side,s);forecast(section(side),s,d);
         if (s.round>0) {
@@ -627,7 +627,7 @@
             b.setAttribute('aria-pressed',String(v.live&&v.actual===yes));
         }
         if(v.live&&!reserved) button(ballotBox,'Restore simulated vote',()=>vote(person,undefined),'mb-text','rotate-left','restore-vote');
-        coach(side,!ballot.decision?'ask-again':v.live?'listen-close':'mirror-talk',boardAdvice(d,ballot),'Amr’s advice');
+        coach(side,!ballot.decision?'ask-again':'listen-close',boardAdvice(d,ballot),'Amr’s advice');
         const score=section(side);
         forecast(score,state,d);
         button(score,'Revise the plan',()=>show('lab'),'mb-action','arrow-left','revise');
@@ -794,7 +794,7 @@
         const [main,side]=columns();
         const quarterEnd=state.round%6===0;
         if(quarterEnd&&state.graduated)diploma(main);
-        else coach(main,r.skill?'trophy-selfie':'read-chart',reflection(r),'Amr’s debrief');
+        else coach(main,'read-chart',reflection(r),'Amr’s debrief');
         if(r.skill) {
             const award=section(main);
             label(award,'Skill earned · '+M.topics[r.round%6][0]);

@@ -419,15 +419,24 @@
         const phase = activity.preview ? 'preview' : activity.repeated ? 'same' :
             activity.phase || (result ? 'result' : 'start');
         const level = activity.staging?.level ?? .5;
-        const approval = result && !activity.comparison?.tradeoff && activity.tone === 'positive' && !['same','worse','preview'].includes(phase);
+        const mixed = !!activity.comparison?.tradeoff;
+        const preliminary = ['decision','lookup'].includes(activity.kind);
+        const approval = result && !mixed && !preliminary && activity.tone === 'positive' &&
+            ['first','improved','result'].includes(phase);
         const concern = phase === 'worse' || (activity.tone === 'caution' && phase!=='preview');
         const order = [], timing = [], beats = [];
         function put(frame, duration, beat = null) {
-            order.push(frame);
+            // Use attentive hands for inspection, even if a detailed scene
+            // includes a stern face. A warning should not look like a scolding.
+            order.push(frame === 5 ? 2 : frame);
             const pace=phase==='start' && !result && mode!=='quiet' ? .72 : 1;
             timing.push(Math.round(duration * tempo * pace));
             // A check mark is a verdict, even when a tool uses it as its ordinary icon.
             if (beat?.icon==='check' && !approval) beat={...beat,icon:concern?'search':'card',action:'appear'};
+            if (beat?.action==='stamp' && !approval && beat.icon!=='receipt') beat={...beat,action:'appear'};
+            if (beat?.icon==='chart' && beat.action==='grow' &&
+                (!result || phase !== 'improved' || mixed || concern || preliminary))
+                beat={...beat,action:'appear'};
             beats.push(beat);
         }
         function useProp() {
@@ -435,11 +444,20 @@
                 put(frame, duration, action && (activity.inputCue || cue(icon,action,side,level)));
             }
         }
-        if (mode === 'quiet') {
+        if (mode === 'quiet' || mode === 'professional') {
             put(result && !concern ? 3 : 2,1);
-        } else if (mode === 'professional') {
-            if (result) put(2,1.5,cue(icon,'appear','center',level));
-            put(result ? approval ? 4 : concern ? 2 : 3 : 2,2);
+        } else if (mode !== 'playful') {
+            // One small movement of this tool's own prop. Keep the longer
+            // demonstration available in Playful, with no overlays by default.
+            if (!result) {
+                if (phase === 'start') put(0,1.4);
+                put(phase === 'invalid' ? 2 : 1,1.55);
+                put(phase === 'invalid' ? 1 : 2,1.85);
+            } else {
+                put(phase === 'changed' || phase === 'preview' ? 1 : 2,2);
+                if (phase === 'improved' && !mixed && !concern) put(1,1.65);
+                put(approval ? 4 : concern ? 2 : 3,2.2);
+            }
         } else if (!result) {
             const [,motion,side] = gestures[gesture].find(([frame,action]) => frame === 2 && action);
             const field = activity.inputCue || cue(icon,motion,side);
@@ -476,7 +494,7 @@
             if (['improved','worse','changed'].includes(phase)) {
                 // An improving result can still be a warning. Keep the two
                 // readings, without the success-folder or rising-chart cue.
-                const marker=concern && phase==='improved'?'card':'folder';
+                const marker=mixed || (concern && phase==='improved')?'card':'folder';
                 put(1,1.25,cue(marker,'appear','left',activity.staging?.beforeLevel));
                 put(2,1.3,cue(marker,'appear','right',level));
             }
@@ -485,21 +503,18 @@
             } else useProp();
             for (const beat of activity.staging?.consequences || []) put(2,1.65,beat);
 
-            if (phase === 'improved' && !concern) put(3,1.9,cue('chart','grow','right',level));
+            if (phase === 'improved' && !concern && !mixed && !preliminary) put(3,1.9,cue('chart','grow','right',level));
             if (concern) {
-                // Pause on the evidence, then return to helping. A wrong
-                // quiz answer should not earn the stern inspection face.
-                put(activity.tool === 'feed' ? 1 : 5,2.4,cue('search','pulse','right',level));
-                put(2,1.65,cue('pencil','tap','right'));
+                put(1,2,cue('search','appear','right',level));
             } else if (approval) {
                 put(3,1.5,cue('check','stamp','center'));
-                if (mode === 'playful') put(4,2.2,cue('star','grow','left'));
+                put(4,2.2,cue('star','grow','left'));
             } else if (phase === 'preview') put(2,1.25,cue('book','shift','left'));
             put(approval ? 4 : concern ? 2 : 3,2);
         }
         // Let the result settle before returning to the workspace pose.
         const total = timing.reduce((sum, ms) => sum + ms, 0);
-        // Allow time for the settling frame before another typing burst at 900 ms.
+        // Even a detailed replay settles before the next action.
         const max = result ? 3500 : 1100;
         if (total > max) for (let i = 0; i < timing.length; i++) timing[i] = Math.round(timing[i] * max / total);
         // Use a shared attentive portrait for the final warning (and the still).

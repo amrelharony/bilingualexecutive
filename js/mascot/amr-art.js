@@ -140,16 +140,10 @@
             const atlas = 'prop-' + id;
             const names = ['rest','reach','use','present','approve','inspect'].map(state => atlas + '-' + state);
             register(atlas, names, 3, 'tool-actions/' + id);
-            const track = (order, timing, still, loop = -1) => ({
-                cells: order.map(i => frames.get(names[i])), timing, still, loop
-            });
-            toolTracks.set(id, {
-                names,
-                input: track([0,1,2,1,2], [90,165,245,205,290], 2, 1),
-                neutral: track([1,2,3], [110,190,450], 2),
-                positive: track([2,3,4], [105,175,560], 2),
-                caution: track([2,3,5], [105,175,560], 2)
-            });
+            // If the director has not loaded, keep holding this tool. A raw tone
+            // alone cannot distinguish a preview or a mixed result from a win.
+            const fallback = {cells:[frames.get(names[2])], timing:[350], still:0, loop:-1};
+            toolTracks.set(id, { names, fallback });
         }
         const tracks = toolTracks.get(id);
         const plan = activity && window.AmrToolChoreography?.plan(activity,kind);
@@ -161,8 +155,7 @@
             });
             return choreography.get(plan);
         }
-        if (kind === 'tool-input') return tracks.input;
-        return tone === 'positive' ? tracks.positive : tone === 'caution' ? tracks.caution : tracks.neutral;
+        return tracks.fallback;
     }
 
     const eight = [0,1,2,3,4,5,6,7];
@@ -207,8 +200,8 @@
     clip('wake', 'rest', [65,80,95,100,105,105,115,150], { order:[7,6,5,4,3,2,1,0], still:7 });
     clip('coffee', 'coffee', [380,230,300,420,560,300,360,380], { still:3 });
     clip('lunch', 'lunch', [420,245,300,440,520,340,420,380], { still:3 });
-    clip('tool-input', 'write', [85,105,115,125,105,140,145,210], { loop:2, still:3 });
-    clip('tool-result', 'report', [70,90,105,165,180,220,200,520], { still:4 });
+    clip('tool-input', 'write', [260,380], { order:[2,3], still:1 });
+    clip('tool-result', 'report', [290,420], { order:[2,3], still:1 });
     clip('thinking', 'think', [185,175,205,290,260,210,280,320], { loop:2 });
     clip('cheer', 'cheer', [85,95,115,100,120,150,210,180], { still:5 });
 
@@ -400,7 +393,7 @@
             const track = propTrack(id, 'tool-input');
             if (track) load(track.cells[0].url);
             const action = {mysteryshop:'compare-phones',roi:'weigh',expgap:'span-gap',capex:'stamp'}[id];
-            if (action) warm(action);
+            if (action && window.AmrLife?.mode === 'playful') warm(action);
         }
     }
     // Return only the measurements of the illustration actually on screen.
