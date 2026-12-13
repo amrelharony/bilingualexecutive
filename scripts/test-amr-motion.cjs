@@ -793,6 +793,66 @@ test('a validation batch attaches one hint to the field that actually received f
     assert.equal(mounted.size,0,'a late hint from the previous task must be dropped');
 });
 
+test('a corrected field earns one quiet nod on blur without replacing the tool prop',()=>{
+    function fixture(maxTouchPoints,mode='balanced') {
+        const s=stage(null,{maxTouchPoints});
+        s.window.safeStorage.get=key=>key==='amr-style'?mode:null;
+        s.loadLife();
+        const field=s.node({isConnected:true,validity:{valid:false},matches:q=>q.startsWith('input,textarea'),
+            closest:q=>q==='#app-content'?{}:null,getClientRects:()=>[{}],getAttribute:()=>null,
+            setAttribute(){},removeAttribute(){},before:el=>{el.isConnected=true;el.remove=()=>{};}});
+        let nods=0;
+        s.window.addEventListener('amr-field-corrected',()=>nods++);
+        const pose=pose=>{
+            const detail={pose,activity:{tool:'mysteryshop',phase:'edit'}};
+            s.window.AmrPose={current:detail};
+            s.window.emit('amr-pose-change',{detail});
+        };
+        pose('tool-mysteryshop');
+        s.document.activeElement=field;
+        const edit=(valid,isTrusted=true)=>{
+            field.validity.valid=valid;
+            s.document.emit('input',{target:field,isTrusted});
+        };
+        const blur=()=>{
+            s.document.activeElement=s.document.body;
+            s.document.emit('focusout',{target:field});
+        };
+        const invalid=()=>{s.document.emit('invalid',{target:field});s.tick(10);};
+        return {s,field,pose,invalid,edit,blur,nods:()=>nods};
+    }
+    for(const touch of [0,5]) {
+        const {s,invalid,edit,blur,nods,pose}=fixture(touch);
+        invalid();edit(false);edit(true);pose('tool-input');s.tick(700);
+        assert.equal(nods(),0,'no interruption while editing');
+        blur();s.tick(520);
+        assert.equal(nods(),1);
+        assert.ok(+s.figure.style['--amr-head-y']>.35);
+        assert.equal(+s.figure.style['--amr-shoulders-y']||0,0);
+        assert.equal(s.pose(),'tool-input');
+        assert.equal(s.chats(),0);
+        for (let i=0;i<15;i++) {
+            s.tick(50);
+            assert.equal(+s.figure.style['--amr-shoulders-y']||0,0,'keep the prop still during recovery');
+        }
+        assert.equal(+s.figure.style['--amr-head-y'],0);
+        edit(true);blur();s.tick(600);assert.equal(nods(),1);
+    }
+    for(const stop of ['valid-first','invalid','script','scroll','result','task','keyboard','focus','removed','quiet','professional','reduced']) {
+        const {s,field,pose,invalid,edit,blur,nods}=fixture(5,['quiet','professional'].includes(stop)?stop:'balanced');
+        if(stop!=='valid-first')invalid();
+        edit(stop!=='invalid',stop!=='script');blur();
+        if(stop==='scroll')s.document.emit('scroll',{target:s.node()});
+        if(stop==='result')pose('tool-result');
+        if(stop==='task')s.window.emit('amr-task-changing');
+        if(stop==='keyboard')s.document.emit('keydown');
+        if(stop==='focus')s.document.activeElement=field;
+        if(stop==='removed')field.isConnected=false;
+        if(stop==='reduced')s.reduce();
+        s.tick(700);assert.equal(nods(),0,stop);
+    }
+});
+
 test('startle and its recovery count painted time, drop stale loads and respect new tool input',()=>{
     for (const source of ['attention','sensor']) {
         const s=stage();
@@ -2075,6 +2135,33 @@ test('rapid scrolling stays calm and only a Playful swipe across Amr moves his j
     assert.equal(s.pose(),'coffee', 'a hover timeout cannot interrupt a scene');
     s.window.emit('amr-life-cancel');
     assert.equal(s.pose(),'idle');
+});
+
+test('short taps chat, and only completed holds play the second half of the matching gesture',()=>{
+    for (const [x,y,ready,release] of [[.50,.16,'pat-ready','pat-smile'],
+        [.50,.5,'high-five-ready','high-five-return'],[.4,.94,'hop-ready','hop-land']]) {
+        const s=stage();
+        runInNewContext(readFileSync(join(root,'js/mascot/amr-actions.js'),'utf8'),{window:s.window});
+        const paint=s.window.AmrArt.paint;
+        s.window.AmrArt.paint=(el,pose,done)=>{paint(el,pose);done?.();};
+        const point=event=>{
+            const b=s.box();
+            s.point(event,b.left+b.width*x,b.top+b.height*y);
+        };
+        point('pointerdown');s.tick(150);point('pointerup');s.figure.emit('click',{detail:1});
+        assert.equal(s.chats(),1);
+        point('pointerdown');s.tick(600);
+        assert.equal(s.pose(),ready);
+        point('pointercancel');
+        assert.notEqual(s.pose(),ready);
+        assert.notEqual(s.pose(),release);
+        point('pointerdown');s.tick(1400);
+        assert.equal(s.pose(),ready);
+        point('pointerup');s.figure.emit('click',{detail:1});
+        assert.equal(s.pose(),release);
+        assert.equal(s.chats(),1);
+        s.tick(2500);assert.notEqual(s.pose(),release);
+    }
 });
 
 test('a hold uses actual artwork bounds and a raised wrist takes priority over the head',()=>{

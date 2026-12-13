@@ -74,7 +74,7 @@
     }
     window.addEventListener('amr-life-play', ({detail}) => {
         // Ending a traced gesture on his head is not a second hover request.
-        if (detail?.played && ['circle-spin','tickle-zigzag'].includes(detail.pose)) leaveFigure();
+        if (detail?.played && ['circle-spin','tickle-zigzag','wave-back'].includes(detail.pose)) leaveFigure();
     });
     function onFigure(event) {
         if (event.pointerType !== 'mouse' || event.buttons || event.type !== 'pointermove' ||
@@ -176,7 +176,7 @@
         {part:'head', tau:68, x:0, y:0},
         {part:'shoulders', tau:112, x:0, y:0}
     ];
-    let targetX = 0, targetY = 0, followFrame = 0, lastTick = 0, headOnly = false;
+    let targetX = 0, targetY = 0, followFrame = 0, lastTick = 0, headOnly = false, nodTimer;
     function trace(now) {
         followFrame = 0;
         const dt = Math.min(50, Math.max(1, now - lastTick));
@@ -201,6 +201,7 @@
     }
     function track(x, y, head = false) {
         // A fresh input owns the joints, even when it matches the reading target.
+        if (nodTimer) { clearTimeout(nodTimer); nodTimer = 0; }
         if (glanceTimer) { clearTimeout(glanceTimer); glanceTimer = 0; }
         const strength = mode() === 'professional' ? .35 : playful() || listening && checkingTilt() ? 1 : .62;
         if (following && headOnly === head && targetX === clamp(x) * strength && targetY === clamp(y) * strength) return;
@@ -220,6 +221,22 @@
             followFrame = requestAnimationFrame(trace);
         }
     }
+    // A correction is not a result. Move only the head and eyes, leaving
+    // the current tool, hands, shoulders and painted sprite untouched.
+    function stopNod() {
+        if (nodTimer) track(0,0,true);
+    }
+    window.addEventListener('amr-field-corrected',()=>{
+        if (interrupted() || reduced.matches || (!playful() && mode() !== 'balanced') ||
+            !activeFigure() || checkingTilt() || glanceTimer || touching || look || lastLean ||
+            targetX || targetY || document.activeElement?.matches('button,a[href],[role=button]')) return;
+        track(0,.86,true);
+        nodTimer = setTimeout(stopNod,195);
+    });
+    window.addEventListener('amr-pose-change',stopNod);
+    window.addEventListener('amr-mode-change',stopNod);
+    for (const name of ['input','keydown','pointerdown','focusin'])
+        document.addEventListener(name,stopNod,{capture:true,passive:true});
     function notice(actor, box) {
         const dx = look.x - box.left - box.width / 2;
         const dy = look.y - box.top - box.height * .21;

@@ -420,41 +420,80 @@
         if (e.target.closest?.('.book-chart-status button') && allowed())
             life.offer('repair-chart',{duration:3350,priority:2,caption:'Let’s try loading that chart again.'});
     },true);
-    // A deliberate small loop or zigzag beside Amr is an invitation.
+    // A deliberate small loop, zigzag or wave beside Amr is an invitation.
     // Native scrolling, dragging and drawing controls always own their input.
-    let trace, gestureTimer, lock=0;
-    function canPlay(e) {
-        return ['balanced','playful'].includes(life.mode) && !reduced.matches &&
-            stage.eligible() && !stage.busy() && !window.AmrPose?.current?.pose?.startsWith('tool-') &&
-            !e?.target?.closest?.('button:not(.amr-page-figure),a[href],input,select,textarea,canvas,[role=slider],[contenteditable=true]');
+    let trace, gestureTimer, lock=0, touchEvents=false;
+    const controls='button:not(.amr-page-figure),a[href],label,summary,input,select,textarea,canvas,video,audio,dialog,'+
+        '[role=button],[role=link],[role=slider],[role=textbox],[draggable=true],[contenteditable]';
+    function canPlay(target) {
+        return ['balanced','playful'].includes(life.mode) && !reduced.matches && !document.hidden &&
+            !window.AmrRest?.active && !life.cautious?.() && stage.eligible() && !stage.busy() &&
+            !/^(tool-|thinking$|reading$|cheer$)/.test(window.AmrPose?.current?.pose || '') &&
+            !target?.closest?.(controls) && document.getSelection?.()?.isCollapsed !== false;
     }
-    function move(e) {
-        if (e.timeStamp<lock || !e.isPrimary || e.buttons && e.pointerType!=='touch' || !canPlay(e)) return;
+    function clearGesture() {
+        clearTimeout(gestureTimer);
+        trace=null;
+    }
+    function sample(e,point,id,touch=false) {
+        if (e.defaultPrevented || e.timeStamp<lock || !canPlay(e.target)) return clearGesture();
         const r=actor.getBoundingClientRect();
-        const x=e.clientX-r.left-r.width/2, y=e.clientY-r.top-r.height*.44;
-        if (Math.hypot(x,y)>120) return;
-        if (!trace || trace.id!==e.pointerId || e.timeStamp-trace.last>250)
-            trace={id:e.pointerId,points:[]};
+        const x=point.clientX-r.left-r.width/2, y=point.clientY-r.top-r.height*.44;
+        // On small phones Amr can sit in the navigation bar. A finger needs
+        // enough clear space above the buttons for all three passes.
+        const distance=Math.hypot(x,y);
+        if (distance>(touch ? 200 : 120)) return clearGesture();
+        // Touch events retain the original target even when crossing a control.
+        if (touch && document.elementFromPoint?.(point.clientX,point.clientY)?.closest?.(controls))
+            return clearGesture();
+        if (!trace || trace.touch!==touch || trace.id!==id || e.timeStamp-trace.last>250)
+            trace={id,touch,points:[]};
         trace.last=e.timeStamp;
-        trace.points.push({x,y});
-        if (trace.points.length>60) trace.points.shift();
+        if (distance>120) trace.extended=true;
+        if (Math.abs(x)<r.width/2 && point.clientY>=r.top && point.clientY<=r.top+r.height)
+            trace.crossedFigure=true;
+        // Limit high-frequency samples without losing the first sweep.
+        const last=trace.points.at(-1);
+        if (!last || Math.hypot(x-last.x,y-last.y)>=2) trace.points.push({x,y});
+        if (trace.points.length>96) trace.points.shift();
         clearTimeout(gestureTimer);
         gestureTimer=setTimeout(()=>{
             const path=trace;
             trace=null;
             if (!path || !canPlay()) return;
             const pose=window.AmrInteractions?.gesture(path.points);
-            if (pose && life.offer(pose,{priority:3,duration:pose==='circle-spin'?1500:1240})) {
+            if (pose==='wave-back' ? path.crossedFigure : path.extended) return;
+            const duration=pose==='wave-back'?2050:pose==='circle-spin'?1500:1240;
+            if (pose && life.offer(pose,{priority:3,duration})) {
                 window.AmrInteractions?.record?.('played');
                 feel('playful',2);
                 lock=path.last+3000;
             }
         },200);
     }
-    document.addEventListener('pointermove',move,{passive:true});
+    document.addEventListener('pointermove',e=>{
+        if (touchEvents && e.pointerType==='touch') return;
+        if (!e.isPrimary || e.buttons && e.pointerType!=='touch') return clearGesture();
+        sample(e,e,e.pointerId,e.pointerType==='touch');
+    },{passive:true});
+    // Chrome can cancel the pointer stream during a horizontal touch. Use
+    // one passive touch stream when available. A scroll cancels it for good.
+    document.addEventListener('touchstart',e=>{
+        touchEvents=true;
+        clearGesture();
+        if (e.touches.length===1) sample(e,e.touches[0],e.touches[0].identifier,true);
+    },{passive:true});
+    document.addEventListener('touchmove',e=>{
+        if (!trace?.touch || e.touches.length!==1 || trace.id!==e.touches[0].identifier) return clearGesture();
+        sample(e,e.touches[0],trace.id,true);
+    },{passive:true});
+    document.addEventListener('pointercancel',e=>{
+        if (!touchEvents || e.pointerType!=='touch') clearGesture();
+    },{passive:true});
+    for (const type of ['touchcancel','dragstart']) document.addEventListener(type,clearGesture,{passive:true});
+    window.addEventListener('blur',clearGesture);
     function cancelPending() {
-        clearTimeout(gestureTimer);
-        trace=null;
+        clearGesture();
         outcome=null;
         clearTimeout(pending);
         clearTimeout(chartTimer);

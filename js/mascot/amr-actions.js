@@ -1,11 +1,18 @@
-/* Timed full-body cells. Each cue lives on one sheet, so a slower connection
-   cannot leave Amr halfway between two poses. The effects layer is optional. */
+/* Timed full-body cells. The player preloads each sheet in a sequence
+   before showing the first frame. The effects layer is optional. */
 (() => {
     'use strict';
     const sheets = ['suit','extras','study','physical','reading','errands','habits','surprise','desk','play','audit','measures','coach','day','weather'];
     // The umbrella swings slightly into the transparent gutter. Move the
     // sampling windows together to keep its tip and the open palm intact.
     const offsets = {'weather~1':-16,'weather~2':-16,'coach~3':-5};
+    // Both stages share the same contact frame. A hold can last as long as
+    // the reader wants, and release starts from exactly that posture.
+    const holds = Object.freeze({
+        pat: {ready:'pat-ready', release:'pat-smile', scene:'friendly-pat'},
+        'high-five': {ready:'high-five-ready', release:'high-five-return', scene:'high-five-together'},
+        poked: {ready:'hop-ready', release:'hop-land', scene:'shoe-hop'}
+    });
     function install(register, frames, clips) {
         for (const name of sheets) {
             register('life-' + name, Array.from({length:8}, (_,i) => name + '~' + i), 4, 'life/' + name);
@@ -24,6 +31,45 @@
             const track = clips.get(source);
             clips.set(id, {cells:[...keys].map(i => track.cells[+i]),timing,loop:-1,still:keys.length-1,effect,mirror});
         }
+        // All contact gestures use the registered full-body artwork. Timing
+        // includes the anticipation, contact and recovery rather than a loop.
+        function performanceClip(id, parts, still, accents = {}) {
+            const cells = [], timing = [];
+            for (const [sheet, order, delays] of parts) {
+                for (const key of order) cells.push(frames.get('motion-'+sheet+'-'+(+key+1)));
+                timing.push(...delays);
+            }
+            const beats = cells.map((_, i) => {
+                const mark = accents[i];
+                if (mark) return {icon:mark, side:'right', action:'pulse', count:1, level:.8};
+            });
+            clips.set(id, {cells, timing, beats, still, loop:-1});
+        }
+        function hold(id, ready, release, still, accents) {
+            const info = holds[id];
+            performanceClip(info.ready, ready, id==='high-five' ? 2 : ready[0][1].length-1);
+            performanceClip(info.release, release, still, accents);
+            const start = clips.get(info.ready), finish = clips.get(info.release);
+            // Scene previews and keyboard users get the whole gesture at once.
+            const offset = start.cells.length-1;
+            clips.set(info.scene, {
+                cells:start.cells.slice(0,-1).concat(finish.cells),
+                timing:start.timing.slice(0,-1).concat(finish.timing),
+                beats:start.beats.slice(0,-1).concat(finish.beats),
+                still:id==='high-five' ? offset : offset+still, loop:-1
+            });
+        }
+        performanceClip('wave-back', [
+            ['wave','012343454267',[85,95,140,180,185,185,180,325,175,145,110,190]]
+        ], 4, {4:'spark',7:'spark'});
+        hold('pat', [['pat','0123',[85,105,140,290]]],
+            [['pat','34567',[180,420,350,320,250]]], 1, {1:'heart'});
+        hold('high-five', [['high-five','0123',[70,100,130,230]]], [
+            ['high-five','34567',[105,255,115,125,95]],
+            ['delight','1657',[110,535,135,190]]
+        ], 1, {1:'spark',6:'star'});
+        hold('poked', [['land','7543',[70,110,130,240]]],
+            [['land','32101234567',[90,80,100,170,100,90,175,120,130,350,180]]], 3, {3:'spark'});
         sequence('straighten','suit','01213',[110,135,180,100,380]);
         sequence('loosen-collar','suit','3212010',[310,220,290,440,170,230,780]);
         if(clips.has('time-sunset'))reprise('meeting-watch','time-sunset','012321',[200,210,560,450,300,340]);
@@ -41,7 +87,8 @@
         reprise('welcome','greet','01234567',[135,120,150,210,160,145,140,545],'shine');
         // A slow double wave and a short book salute stay legible at phone size.
         reprise('pickup-wave','greet','012343454267',[120,130,145,175,220,190,235,240,165,160,140,240],'shine');
-        sequence('pickup-book','coach','45676',[250,180,250,1120,290],'shine');
+        clips.get('pickup-wave').still = 7;
+        sequence('pickup-book','coach','45676',[250,180,250,1120,290],'shine',false,0);
         sequence('welcome-back','coach','456',[290,195,650]);
         sequence('retrieve-folder','study','0123',[240,275,540,740]);
         sequence('file-away','study','3210',[350,410,220,320]);
@@ -151,5 +198,5 @@
         }
         return clips;
     }
-    window.AmrActions = Object.freeze({install,inserts,offsets:Object.freeze(offsets)});
+    window.AmrActions = Object.freeze({install,inserts,holds,offsets:Object.freeze(offsets)});
 })();

@@ -140,6 +140,12 @@ test('every new sheet is a transparent 4 × 2 WebP with eight reachable cells an
     const root=join(base,'assets/companion/life');
     const names=readdirSync(root);
     const frames=new Map(), clips=new Map();
+    // Production registers the movement sheets before installing life actions.
+    const motion = ['wave','pat','high-five','delight','land'];
+    for (const sheet of motion) for(let i=1;i<=8;i++) {
+        const key='motion-'+sheet+'-'+i;
+        frames.set(key,{key});
+    }
     const inputs=['curious','greet','bookmark','doze','lunch',...w.AmrScenes.ids];
     for(const pose of inputs)clips.set(pose,{cells:Array(8).fill({pose})});
     w.AmrActions.install((atlas,keys,cols,file)=>{
@@ -152,7 +158,11 @@ test('every new sheet is a transparent 4 × 2 WebP with eight reachable cells an
         assert.equal(bytes.readUIntLE(27,3)+1,1024);
         keys.forEach(key=>frames.set(key,{key}));
     },frames,clips);
-    assert.equal(frames.size,names.length*8);
+    assert.equal(frames.size,(names.length+motion.length)*8);
+    for (const {ready,release,scene} of Object.values(w.AmrActions.holds)) {
+        assert.equal(clips.get(ready).cells.at(-1),clips.get(release).cells[0]);
+        assert.deepEqual(clips.get(scene).cells,clips.get(ready).cells.slice(0,-1).concat(clips.get(release).cells));
+    }
     const used=new Set();
     for(const [id,clip] of clips){
         if(inputs.includes(id))continue;
@@ -161,7 +171,7 @@ test('every new sheet is a transparent 4 × 2 WebP with eight reachable cells an
         assert.ok(clip.cells[clip.still] && clip.cells.every(Boolean),id);
         for(const cell of clip.cells)if(cell.key)used.add(cell.key);
     }
-    assert.deepEqual([...frames.keys()].filter(k=>!used.has(k)),[]);
+    assert.deepEqual([...frames.keys()].filter(k=>!k.startsWith('motion-') && !used.has(k)),[]);
 });
 test('prop detail shots remain within the storyboard and never reference missing cells',()=>{
     const {window:w}=fixture();

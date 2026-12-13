@@ -216,7 +216,7 @@
             if (completed && after?.()) return;
             paint();
         }
-        if (milliseconds && ((source === 'invitation' || pose==='x108' || pose==='x109' || pose.startsWith('demonstrate-')) && sprite.dataset.pose !== pose || /(?:^|-)startle$|^(pickup-wave|pickup-book|curious-return|spin|circle-spin|tickle-zigzag|skid-left|skid-right|look-around)$/.test(pose))) {
+        if (milliseconds && ((source === 'invitation' || pose==='x108' || pose==='x109' || pose.startsWith('demonstrate-')) && sprite.dataset.pose !== pose || /(?:^|-)startle$|^(wave-back|pat-smile|high-five-return|hop-land|pickup-wave|pickup-book|curious-return|spin|circle-spin|tickle-zigzag|skid-left|skid-right|look-around)$/.test(pose))) {
             // Network latency does not count toward the painted reaction.
             // Drop an obsolete request instead of playing it over a later action.
             poseTimer=setTimeout(()=>finish(false),source==='invitation'?9500:2600);
@@ -546,7 +546,8 @@
         drag.contact = {head:py >= 0 && py < .34, side:px < .5 ? 'left' : 'right',
             pose:!tool && (window.AmrInteractions?.hasContinuation?.(sprite.dataset.pose) || localSource === 'invitation' || window.AmrArt?.playing?.(sprite)) ? sprite.dataset.pose : ''};
         if (hold) {
-            if (!tool) window.AmrArt?.warm?.(hold);
+            const response = !tool && window.AmrActions?.holds?.[hold];
+            if (!tool) window.AmrArt?.warm?.(response?.ready || hold);
             holdTimer = setTimeout(() => {
                 if (!drag || drag.moved || !animated() || important()) return;
                 if (tool && tool === ambient) {
@@ -557,7 +558,11 @@
                     window.AmrArt.replay(sprite);
                 } else if (!tool && !ambient.startsWith('tool-')) {
                     drag.held = true;
-                    gesturePose(hold==='high-five'?'high-five-ready':hold);
+                    if (response) {
+                        drag.response = response;
+                        window.AmrArt?.warm?.(response.release,{complete:true});
+                    }
+                    gesturePose(response?.ready || (hold==='high-five'?'high-five-ready':hold));
                 }
             }, 500);
         }
@@ -601,7 +606,7 @@
     });
     figure.addEventListener('pointerup', e => {
         if (!drag || e.pointerId !== drag.id) return;
-        const { moved, held, hold, contact, left, top, x, y, vx, vy } = drag;
+        const { moved, held, hold, response, contact, left, top, x, y, vx, vy } = drag;
         const active = e.timeStamp - drag.lastAt < 80;
         clearTimeout(holdTimer);
         drag = null; delete companion.dataset.dragging;
@@ -613,7 +618,11 @@
         } else if (held) {
             ignoreClick = true;
             if (animated() && !important() && !ambient.startsWith('tool-')) {
-                gesturePose(hold,playful()?1040:900);
+                if (response) {
+                    // Keep the handoff on the same frame even after a long hold.
+                    const pose = response.release;
+                    gesturePose(pose,window.AmrArt?.preview?.(pose)?.duration || 2100);
+                } else gesturePose(hold,playful()?1040:900);
                 window.AmrInteractions?.record?.(hold==='high-five'?'highFive':'pat');
                 window.AmrAwareness?.played(hold);
             }

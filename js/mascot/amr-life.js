@@ -4,8 +4,8 @@
     'use strict';
     const modes = {
         professional:'A discreet review of results. Tap to chat or drag to reposition.',
-        balanced:'Amr follows taps and scrolling, greets you and reacts to your work. He stays in place and rests while you read.',
-        playful:'Amr responds to play and quiet pauses. Enable tilt to try a gentle twist or pick him up after a rest.',
+        balanced:'Amr follows your gestures and reacts to your work. Hold his jacket, then release for a high five. Tap to chat.',
+        playful:'Wave beside Amr, or hold his head for a pat. Enable tilt to try a gentle twist or pick him up after a rest.',
         quiet:'A still companion. Tap for chat or drag to reposition.'
     };
     const saved = window.safeStorage?.get('amr-style');
@@ -373,6 +373,33 @@
     const dismissed=new WeakSet();
     const invalidFields=new Set();
     let help,helpField,validationTimer;
+    // Only a field that actually received inline advice can earn a nod.
+    // Keep the field identity until blur, never its contents or a result.
+    let correction, correctionTimer, lastNod = -Infinity;
+    function toolForCorrection(state = window.AmrPose?.current) {
+        if (state?.pose === 'tool-input') return state.activity?.tool;
+        return state?.pose !== 'tool-result' && state?.pose?.startsWith('tool-') ? state.pose.slice(5) : null;
+    }
+    function forgetCorrection() {
+        clearTimeout(correctionTimer);
+        correctionTimer = correction = null;
+    }
+    function acknowledgeCorrection() {
+        const candidate = correction;
+        clearTimeout(correctionTimer);
+        correctionTimer = setTimeout(() => {
+            forgetCorrection();
+            const {field,tool,changed} = candidate;
+            if (paused() || typing() || cautious() || window.AmrRest?.active ||
+                mode === 'professional' || tool !== toolForCorrection() ||
+                !field.isConnected || field.disabled || field.readOnly || !field.validity?.valid ||
+                !field.getClientRects().length || field.getAttribute('aria-invalid') === 'true' ||
+                field.closest('dialog,[inert],[aria-hidden=true]') || help || !changed ||
+                Date.now()-changed > 6000 || Date.now()-lastNod < 5000) return;
+            lastNod = Date.now();
+            window.dispatchEvent(new Event('amr-field-corrected'));
+        }, 350);
+    }
     function clearHelp() {
         if (!help) return;
         const ids=(helpField.getAttribute('aria-describedby') || '').split(/\s+/).filter(id=>id && id!=='amr-field-advice-text');
@@ -408,7 +435,7 @@
         text.id='amr-field-advice-text';
         text.setAttribute('role','status');
         close.type='button';close.setAttribute('aria-label','Dismiss field hint');close.textContent='×';
-        close.addEventListener('click',()=>{dismissed.add(field);clearHelp();field.focus({preventScroll:true});});
+        close.addEventListener('click',()=>{dismissed.add(field);forgetCorrection();clearHelp();field.focus({preventScroll:true});});
         help.append(text,close);
         const cell=field.closest('td');
         const row=cell?.closest('tr');
@@ -425,11 +452,33 @@
         text.textContent=fieldAdvice(field);
     }
     for (const type of ['input','change']) document.addEventListener(type,event=>{
+        if (correction) {
+            const field = event.target;
+            if (field !== correction.field || !event.isTrusted) forgetCorrection();
+            else {
+                clearTimeout(correctionTimer);
+                correctionTimer = null;
+                correction.changed = !event.isComposing && field.validity?.valid ? Date.now() : 0;
+                if (correction.changed && document.activeElement !== field) acknowledgeCorrection();
+            }
+        }
         dismissed.delete(event.target);
         invalidFields.delete(event.target);
         if (event.target===helpField) clearHelp();
     },true);
+    document.addEventListener('focusout',event=>{
+        if (correction?.changed && correction.field === event.target) acknowledgeCorrection();
+    },true);
+    window.addEventListener('amr-pose-change',({detail})=>{
+        if (correction && (correction.tool !== toolForCorrection(detail) ||
+            detail.activity?.phase === 'calculating')) forgetCorrection();
+    });
+    for (const type of ['amr-mode-change','amr-rest-change','pagehide'])
+        window.addEventListener(type,forgetCorrection);
+    document.addEventListener('visibilitychange',forgetCorrection);
+    reduced.addEventListener('change',forgetCorrection);
     function resetAdvice() {
+        forgetCorrection();
         resetHints();
         clearTimeout(validationTimer);
         invalidFields.clear();
@@ -446,10 +495,15 @@
             !field.validity.valid && field.getClientRects().length);
         invalidFields.clear();
         if (!fields.length) return;
-        suggest(fields.includes(document.activeElement)?document.activeElement:fields[0]);
+        const field=fields.includes(document.activeElement)?document.activeElement:fields[0];
+        suggest(field);
+        const tool = toolForCorrection();
+        if (field === helpField && tool && !reduced.matches && (mode === 'balanced' || mode === 'playful'))
+            correction = {field,tool};
     }
     document.addEventListener('invalid', event => {
         if (!event.target.closest?.('#app-content') || event.target.type === 'password') return;
+        forgetCorrection();
         invalidFields.add(event.target);
         clearTimeout(validationTimer);
         validationTimer=setTimeout(showInvalidField,0);
@@ -466,6 +520,7 @@
     let peekTimer, endTimer, themeTimer, peeking = false;
     const ended = new Set();
     function clearSenses() {
+        if (correctionTimer) forgetCorrection();
         clearTimeout(peekTimer);
         clearTimeout(endTimer);
         clearTimeout(themeTimer);

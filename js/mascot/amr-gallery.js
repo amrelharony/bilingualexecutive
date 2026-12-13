@@ -3,7 +3,22 @@
 (() => {
     'use strict';
 
+    // These scenes show both halves of the same gestures used on the page.
+    const tips = {
+        'wave-back': 'Sweep left, right, left in open space near Amr.',
+        'high-five-together': 'Hold his jacket, then release.',
+        'friendly-pat': 'Hold his head, then release.',
+        'shoe-hop': 'Hold either shoe, then release.',
+        'pickup-wave': 'With Playful and tilt on, lift your phone after 12 seconds lying flat.',
+        'pickup-book': 'Set your phone down briefly and lift it again.'
+    };
     const groups = {
+        'Try a gesture': {
+            'wave-back': 'Wave back',
+            'high-five-together': 'High five',
+            'friendly-pat': 'A friendly pat',
+            'shoe-hop': 'Ticklish toes'
+        },
         'Companion stories': {},
         'Highlights': {
             'wave': 'Wave hello',
@@ -97,6 +112,8 @@
             'feel-sleepy-1': 'Sleepy'
         },
         'Phone & mouse': {
+            'pickup-wave': 'A welcome wave',
+            'pickup-book': 'Book and thumbs-up',
             'balance-left': 'Keep balance',
             'recover': 'Regain balance',
             'brace': 'Brace for a gust',
@@ -193,7 +210,7 @@
     }
     const entries = new Map();
     for (const [group, scenes] of Object.entries(groups)) {
-        for (const [id, label] of Object.entries(scenes)) entries.set(id, { id, label, group });
+        for (const [id, label] of Object.entries(scenes)) entries.set(id, { id, label, group, tip:tips[id] });
     }
     for (const {id,title,group} of window.AmrPacks?.list || []) {
         entries.set(id,{id,label:title,group});

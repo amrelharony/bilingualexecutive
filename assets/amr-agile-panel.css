@@ -170,6 +170,20 @@ html[data-theme="light"] #amr-chat {
 #amr-scene-list button span:first-child {
     display: grid; place-items: center; aspect-ratio: 3/4; background-color: var(--shell-fill); border-radius: 4px;
 }
+#amr-scene-list .amr-gesture-preview {
+    min-height: 78px; padding: 5px 9px; margin-block: 4px;
+    border-radius: 12px; border-color: color-mix(in srgb, var(--shell-accent) 18%, transparent);
+    background: color-mix(in srgb, var(--shell-accent) 5%, transparent);
+}
+#amr-scene-list .amr-gesture-preview small {
+    display: block; color: var(--shell-muted); font-size: .77rem;
+    line-height: 1.38; font-weight: 400; margin-top: 2px; overflow-wrap: anywhere;
+}
+#amr-scene-list .amr-gesture-preview > i { color: var(--shell-accent); }
+#amr-scene-list .amr-gesture-preview:is(:hover,:focus-visible) {
+    background: color-mix(in srgb, var(--shell-accent) 12%, transparent);
+    border-color: var(--shell-accent);
+}
 #amr-scene-list button i { color: var(--shell-muted); }
 #amr-scene-list button:focus-visible { outline-offset: -3px; }
 

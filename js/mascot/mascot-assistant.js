@@ -1275,8 +1275,9 @@
     const current = (window.AmrPose?.scenes || []).filter(s => window.AmrScenes?.allowed?.(s.pose) !== false)
       .map(s => ({kind:s.kind, pose:s.pose, label:s.action, group:'Today', thumbnail:window.AmrArt?.preview?.(s.pose)?.thumbnail}));
     const groups = new Map();
-    for (const scene of [...current, ...library]) {
-      const words = fold([scene.label,scene.group,scene.id || scene.pose].join(' '));
+    const gestures = library.filter(scene => scene.group === 'Try a gesture');
+    for (const scene of [...gestures, ...current, ...library.filter(scene => scene.group !== 'Try a gesture')]) {
+      const words = fold([scene.label,scene.group,scene.id || scene.pose,scene.tip].join(' '));
       if (!terms.every(term => words.includes(term))) continue;
       if (!groups.has(scene.group)) groups.set(scene.group, []);
       groups.get(scene.group).push(scene);
@@ -1300,6 +1301,13 @@
           else paintThumb(image);
         } else image.innerHTML = '<i class="fa-regular fa-sun"></i>';
         button.children[1].textContent = label;
+        if (scene.tip) {
+          button.classList.add('amr-gesture-preview');
+          const hint = document.createElement('small');
+          hint.textContent = scene.tip;
+          button.children[1].append(hint);
+          button.setAttribute('aria-label', 'Play ' + label + '. ' + scene.tip);
+        }
         button.addEventListener('click', () => playScene(scene));
         sceneList.append(button);
         total++;

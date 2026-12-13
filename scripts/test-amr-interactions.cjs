@@ -56,6 +56,96 @@ test('closed loops and zigzags count while small jitter and straight swipes do n
     assert.equal(gesture(draw(i=>({x:5*Math.sin(i),y:i/5}))),undefined);
     assert.equal(gesture(draw(i=>({x:i*2,y:i}))),undefined);
 });
+const wave = Array.from({length:19},(_,i)=>({x:-108+10*Math.abs(i%12-6),y:Math.sin(i*.35)*5}));
+test('a wave requires three broad horizontal sweeps with two real turns',()=>{
+    const {gesture}=fixture();
+    assert.equal(gesture(wave),'wave-back');
+    assert.equal(gesture(wave.map(({x,y})=>({x:-x,y}))),'wave-back');
+    assert.equal(gesture(wave.slice(0,13)),undefined,'back and forth only once');
+    assert.equal(gesture(wave.map(({x,y})=>({x:x/2,y}))),undefined,'too narrow');
+    assert.equal(gesture(wave.map(({x},i)=>({x,y:i*1.7}))),undefined,'diagonal');
+    const correction=[0,10,20,30,40,50,60,53,40,53,61,68,79,84];
+    assert.equal(gesture(correction.map(x=>({x,y:1}))),undefined,'correcting a swipe');
+});
+
+function nearby(mode='balanced') {
+    const {window,document,reduced}=fixture(),offers=[],timers=new Map(),listeners={};
+    const actor={dataset:{},getBoundingClientRect:()=>({left:304,top:542,width:48,height:64})};
+    const paper={closest:()=>null};
+    let now=1000;
+    document.addEventListener=(type,fn)=>(listeners[type]??=[]).push(fn);
+    document.querySelector=()=>actor;
+    window.AmrCharacter={moods:['playful']};
+    window.AmrStage={eligible:()=>true,busy:()=>false};
+    window.AmrLife={mode,offer:(pose,options)=>{offers.push([pose,options.duration]);return true;}};
+    vm.runInNewContext(readFileSync(join(__dirname,'../js/mascot/amr-awareness.js'),'utf8'),{
+        document,window,matchMedia:()=>reduced,
+        setTimeout(fn,delay){timers.set(fn,now+delay);return fn;},clearTimeout:fn=>timers.delete(fn)
+    });
+    function tick(ms) {
+        now+=ms;
+        for(const [fn,due] of timers) if(due<=now){timers.delete(fn);fn();}
+    }
+    function emit(type,event={}) {
+        for (const fn of listeners[type]||[]) fn({type,target:paper,timeStamp:now,...event});
+    }
+    function sweep(touch=false,during=()=>{},dy=0) {
+        wave.forEach(({x,y},i)=>{
+            tick(28); during(i);
+            const point={identifier:1,clientX:328+x,clientY:570+y+dy};
+            if (touch) emit(i?'touchmove':'touchstart',{touches:[point]});
+            else emit('pointermove',{...point,isPrimary:true,pointerType:'mouse',pointerId:1});
+        });
+        if (touch) emit('touchend',{touches:[]});
+    }
+    return {window,document,reduced,offers,emit,sweep,tick};
+}
+
+test('a nearby mouse wave or one-finger wave plays once, then observes cooldown',()=>{
+    for (const mode of ['balanced','playful']) for (const touch of [false,true]) {
+        const s=nearby(mode);
+        s.sweep(touch,i=>{if (i===1 && touch) s.emit('pointercancel',{pointerType:'touch'});});
+        s.tick(199);assert.deepEqual(s.offers,[]);
+        s.tick(1);assert.deepEqual(s.offers,[['wave-back',2050]]);
+        s.sweep(touch);s.tick(250);assert.equal(s.offers.length,1);
+        s.tick(3000);s.sweep(touch);s.tick(220);assert.equal(s.offers.length,2);
+    }
+});
+test('a finger can wave on open space above a phone toolbar, but not across the page',()=>{
+    for (const [touch,dy,count] of [[true,-145,1],[false,-145,0],[true,-230,0]]) {
+        const s=nearby();
+        s.sweep(touch,undefined,dy);s.tick(220);
+        assert.equal(s.offers.length,count);
+    }
+});
+test('a swipe, touch cancellation, dragging or a control crossing cannot become a wave',()=>{
+    for (const stop of ['scroll','touchcancel','dragstart','editor','drawing','multitouch']) {
+        const s=nearby();
+        s.sweep(true,i=>{
+            if (i!==10) return;
+            if (stop==='multitouch') s.emit('touchmove',{touches:[{},{}]});
+            else if(stop==='editor'||stop==='drawing') {
+                const selector=stop==='editor'?'textarea':'canvas';
+                s.document.elementFromPoint=()=>({closest:q=>q.includes(selector)});
+            } else s.emit(stop);
+        });
+        s.tick(240);assert.deepEqual(s.offers,[],stop);
+    }
+});
+test('a pending wave yields to real work, caution, motion preferences and page changes',()=>{
+    for (const stop of ['quiet','professional','caution','reduced','hidden','tool','busy','selection']) {
+        const s=nearby();
+        s.sweep();
+        if(stop==='quiet'||stop==='professional')s.window.AmrLife.mode=stop;
+        if(stop==='caution')s.window.AmrLife.cautious=()=>true;
+        if(stop==='reduced')s.reduced.matches=true;
+        if(stop==='hidden')s.document.hidden=true;
+        if(stop==='tool')s.window.AmrPose={current:{pose:'tool-input'}};
+        if(stop==='busy')s.window.AmrStage.busy=()=>true;
+        if(stop==='selection')s.document.getSelection=()=>({isCollapsed:false});
+        s.tick(240);assert.deepEqual(s.offers,[],stop);
+    }
+});
 test('a face-down pause and a real pickup are distinct and a cancelled sample cannot resume',()=>{
     const s=fixture().sensors();
     assert.equal(s.posture(0,0,-1,0),undefined);

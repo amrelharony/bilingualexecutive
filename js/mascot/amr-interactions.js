@@ -210,7 +210,7 @@
     // Recognise a loop about its own centre, including at a screen edge
     // where a complete circle around the figure would go off screen.
     function gesture(points) {
-        if (points.length < 12) return;
+        if (points.length < 6) return;
         const xs = points.map(p => p.x), ys = points.map(p => p.y);
         const width = Math.max(...xs) - Math.min(...xs), height = Math.max(...ys) - Math.min(...ys);
         if (width < 32) return;
@@ -230,8 +230,24 @@
             heading = Math.sign(dx);
             pivot = p.x;
         }
-        if (height >= 32 && Math.abs(turn) > 5) return 'circle-spin';
-        if (reversals >= 4) return 'tickle-zigzag';
+        if (points.length >= 12 && height >= 32 && Math.abs(turn) > 5) return 'circle-spin';
+        if (reversals >= 4) return points.length >= 12 ? 'tickle-zigzag' : undefined;
+
+        // A wave needs three full sweeps. Measure from each turning point so
+        // a long swipe with a couple of small corrections cannot qualify.
+        if (width < 40 || height > Math.min(24, width * .45)) return;
+        const sweep = Math.max(32, width * .55);
+        let edge = xs[0], direction = 0, passes = 0;
+        for (const current of xs) {
+            const travel = current - edge;
+            if (direction * travel > 0) edge = current;
+            else if (Math.abs(travel) >= sweep) {
+                edge = current;
+                direction = Math.sign(travel);
+                passes++;
+            }
+        }
+        if (passes >= 3) return 'wave-back';
     }
 
     // Called only by the permission-gated listener. The flat phone may
