@@ -5,7 +5,7 @@
     const modes = {
         professional:'A discreet review of results. Tap to chat or drag to reposition.',
         balanced:'Amr follows taps and scrolling, greets you and reacts to your work. He stays in place and rests while you read.',
-        playful:'Drop or toss Amr into a corner. He notices when you pause and wakes up when you return.',
+        playful:'Amr responds to play and quiet pauses. Enable tilt to try a gentle twist or pick him up after a rest.',
         quiet:'A still companion. Tap for chat or drag to reposition.'
     };
     const saved = window.safeStorage?.get('amr-style');
@@ -69,7 +69,10 @@
         const sky = given('weather')?.slice(8);
         const special = given('invitation') || given('occasion');
         const options = [];
-        if (special) options.push('encore-' + special);
+        const variation = pose => window.AmrScenes?.extraIds?.includes(pose) ? pose : 'encore-' + pose;
+        if (special) options.push(variation(special));
+        if (sky === 'downpour' || sky === 'scorch') options.push(given('weather'));
+        options.push(...scenes.filter(scene => scene.kind === 'season').map(scene => scene.pose));
         if (window.AmrCharacter) {
             if (special === 'holiday-ramadan') options.unshift('iftar-clock');
             if (special === 'holiday-ramadanDates') options.unshift('offer-dates');
@@ -77,14 +80,14 @@
         }
         const fasting = window.AmrScenes?.fasting?.(scenes) ?? (given('occasion') === 'holiday-ramadan' && !given('invitation'));
         if (sky === 'wind') options.push(time === 'morning' && !fasting ? 'catch-coffee' : 'catch-papers');
-        if (sky === 'hot' && !fasting) options.push('hydrate');
-        if (sky === 'hot' && window.AmrCharacter) options.push(fasting?'summer-jacket':'cool-lemonade');
-        if (sky === 'rain' || sky === 'drizzle') {
+        if ((sky === 'hot' || sky === 'scorch') && !fasting) options.push('hydrate');
+        if ((sky === 'hot' || sky === 'scorch') && window.AmrCharacter) options.push(fasting?'summer-jacket':'cool-lemonade');
+        if (sky === 'rain' || sky === 'drizzle' || sky === 'downpour') {
             if(window.AmrOffice?.hasProp?.('umbrella')) options.push('make-umbrella');
             options.push('dry-umbrella');
         }
         if (sky === 'snow' || sky === 'cold') options.push('warm-hands');
-        if (sky) options.push('encore-weather-' + sky);
+        if (sky && !options.includes(given('weather'))) options.push(variation('weather-' + sky));
         if (time) options.push(given('time')==='stretch'?'stretch':'encore-time-' + time,...(periods[time] || []));
         return options.filter(p=>window.AmrScenes?.allowed?.(p,scenes)!==false);
     }
@@ -181,10 +184,12 @@
         const pace = (h >= 23 || h < 5 ? .6 : 1) * (phoneAtRest ? .4 : 1) * (temperament?.pace || 1);
         const at = [sceneDelay,45000*pace,120000*pace,240000*pace];
         // Skip a pastime if the next action is already a yawn.
-        if (!step && Math.max(lastAction+sceneDelay,lastCue+gap(now,temperament)) >= lastAction+at[1]) step++;
+        // Planning to skip a late pastime must not mark a gesture as played.
+        // Otherwise a tool returning to rest can erase the validation timer.
+        const target = !step && Math.max(lastAction+sceneDelay,lastCue+gap(now,temperament)) >= lastAction+at[1] ? 1 : step;
         // A network cue may briefly borrow a seat. Keep the original idle
         // clock, but wait for the expression to finish rather than skip a rest.
-        const due = Math.max(lastAction + at[step],step < 2 ? lastCue + gap(now,temperament) :
+        const due = Math.max(lastAction + at[target],target < 2 ? lastCue + gap(now,temperament) :
             (playing?.until || 0) + 40);
         if (due > now) { idleTimer = setTimeout(idle,due-now); return; }
         if (!available() || !restPose && window.AmrStage.busy()) {
@@ -194,6 +199,7 @@
             if (!resting()) idleTimer = setTimeout(idle,sceneDelay);
             return;
         }
+        step = target;
         if (step < 2) {
             if (step === 0 ? cue('pastime',pastime(),3050,120000) : cue('yawn','sleepy',3050)) unanswered++;
         } else {

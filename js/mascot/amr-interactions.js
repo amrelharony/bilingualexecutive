@@ -179,8 +179,8 @@
             heading = Math.sign(dx);
             pivot = p.x;
         }
-        if (height >= 32 && Math.abs(turn) > 5) return 'dizzy';
-        if (reversals >= 4) return 'wiggle';
+        if (height >= 32 && Math.abs(turn) > 5) return 'circle-spin';
+        if (reversals >= 4) return 'tickle-zigzag';
     }
 
     // Called only by the permission-gated listener. The flat phone may
@@ -220,7 +220,7 @@
             if (!twist || rate*twist.rate < 0 || now-twist.last > 120) twist = {rate, at:now};
             twist.last = now;
             if (now-twist.at < 150) return;
-            const result = offer('dizzy', now, 5000);
+            const result = offer('spin', now, 5000);
             twist = {done:true};
             return result;
         }

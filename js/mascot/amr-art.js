@@ -12,7 +12,7 @@
     const images = new Map();
     const selections = new WeakMap();
     const lastScene = new WeakMap();
-    const sceneIds = new Set(window.AmrScenes?.ids || []);
+    const sceneIds = new Set([...(window.AmrScenes?.ids || []), ...(window.AmrScenes?.extraIds || [])]);
     const playing = new Set();
     const clips = new Map();
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -238,6 +238,8 @@
     window.AmrActions?.install(register,frames,clips);
     window.AmrCharacter?.install(register,frames,clips);
     window.AmrStudio?.install(register,frames,clips);
+    window.AmrMoments?.install(register,frames,clips);
+    window.AmrPacks?.install(register,frames,clips);
     const stillMode = () => reduced.matches || window.AmrLife?.mode === 'quiet';
     function load(url) {
         if (!images.has(url)) {
@@ -276,6 +278,8 @@
         window.AmrCharacter?.draw(sprite, cell, pose, state?.clip, state?.index, stillMode());
         window.AmrStudio?.draw(sprite, cell, pose, stillMode(), source);
         skeleton?.draw(sprite,bind,surface,pose,state?.clip,state?.index || 0,mirror);
+        window.AmrMoments?.draw(sprite,state?.clip,state?.index,pose,stillMode());
+        window.AmrPacks?.draw(sprite,state?.clip,state?.index,pose,stillMode());
     }
     function pause(state) {
         clearTimeout(state.timer);
@@ -283,6 +287,8 @@
     }
     function cancel(sprite, replacing=false) {
         window.AmrSkeleton?.clear(sprite,replacing);
+        window.AmrMoments?.clear(sprite);
+        window.AmrPacks?.clear(sprite);
         const state = selections.get(sprite);
         if (!state) {
             if (!replacing) {

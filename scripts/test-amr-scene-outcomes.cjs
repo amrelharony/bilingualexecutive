@@ -65,7 +65,7 @@ test('the Cairo clock still works offline and uses today’s solar observation f
         assert.equal(choice(hour).pose, 'time-'+name);
         assert.match(choice(hour).caption, /Cairo/);
     }
-    assert.equal(scenes().choices('constructor', null).length, 1);
+    assert.equal(scenes().choices('constructor', null, new Date('2026-03-03T07:00:00Z')).length, 1);
     assert.equal(scenes().choices(null,null,new Date('2026-01-05T09:15:00Z'))[0].pose,'time-morning');
     assert.equal(scenes().choices(null,null,new Date('2026-07-05T09:15:00Z'))[0].pose,'time-midday');
     const now = new Date('2026-03-01T15:55:00Z');
@@ -80,7 +80,8 @@ test('occasion invitations belong to the active celebration and dates appear aft
     const find = (holiday, time, weather) => scenes().choices(holiday,weather,time).find(s => s.kind === 'invitation')?.pose;
     assert.equal(find('ramadan', now, {sunsetAt}),undefined);
     assert.equal(find('ramadan', new Date(sunsetAt), {sunsetAt}),'holiday-ramadanDates');
-    assert.equal(find('ramadan', new Date('2026-03-02T00:30:00Z'), null),undefined);
+    assert.equal(find('ramadan', new Date('2026-03-02T00:30:00Z'), null),'holiday-ramadanSuhoor');
+    assert.equal(find('ramadan', new Date('2026-03-02T02:30:00Z'), null),undefined);
     assert.equal(find('ramadan', new Date('2026-03-01T20:00:00Z'), null),'holiday-ramadanDates');
     for (const [holiday, suffix] of [['earthDay','Water'],['mothersDay','Card'],['copticChristmas','Gift'],['eidFitr','Envelope'],['shamElNessim','Kite']]) {
         assert.equal(find(holiday,now,null),'holiday-'+holiday+suffix);
@@ -106,15 +107,15 @@ test('a holiday preview reaches the mascot and restores the calendar when stoppe
 
 test('Open-Meteo conditions use real measurements and prioritize precipitation over clothing', () => {
     const cases = [
-        ['storm',{ code:96,tempC:36,windKph:42 }], ['drizzle',{ code:53 }], ['rain',{ code:56,windKph:40 }], ['rain',{ code:82 }],
+        ['storm',{ code:96,tempC:36,windKph:42 }], ['drizzle',{ code:53 }], ['rain',{ code:56,windKph:40 }], ['downpour',{ code:82 }],
         ['snow',{ code:85,tempC:-1 }], ['fog',{ code:48,tempC:10 }], ['dust',{ code:1,dust:60 }],
-        ['wind',{ code:3,windKph:36 }], ['hot',{ code:0,tempC:40 }], ['cold',{ tempC:0,code:3 }],
+        ['wind',{ code:3,windKph:36 }], ['hot',{ code:0,tempC:36 }], ['scorch',{ code:0,tempC:40 }], ['cold',{ tempC:0,code:3 }],
         ['cloud',{ code:2 }], ['clear',{ code:1,isDay:1 }]
     ];
     for (const [name,data] of cases) assert.equal(conditions(data)[0], 'weather-'+name);
     assert.equal(conditions({code:0,isDay:0})[0],'weather-clearNight');
-    assert.equal(conditions({tempC:null,code:null}).length,1);
-    assert.equal(conditions({code:95,observedAt:Date.now()-7200001}).length,1);
+    assert.ok(!conditions({tempC:null,code:null}).some(id=>id.startsWith('weather-')));
+    assert.ok(!conditions({code:95,observedAt:Date.now()-7200001}).some(id=>id.startsWith('weather-')));
     const row = scenes().choices('ramadan',{ready:true, code:61,tempC:13},new Date('2026-03-03T17:00:00Z'));
     assert.equal(row[0].pose,'holiday-ramadan');
     assert.match(row[1].caption,/Rain in Cairo · 13°C/);

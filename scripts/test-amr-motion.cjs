@@ -555,6 +555,26 @@ function stage(panel = null, display = {}) {
         AmrArt:{has:() => true, paint(el, pose) { paint = pose; }, cancel() {}},
         AmrLife:{mode:'balanced'}, openAmr() { chats++; }
     });
+    const setup=display.setup;
+    if (setup) {
+        const select=document.querySelector, find=document.getElementById, create=document.createElement;
+        const style=node(), play=node(), tip=node(), meter=node();
+        const menu=node({open:false,getAttribute:key=>key==='aria-expanded'?String(menu.open):null});
+        const card=node({getClientRects:()=>menu.open?[{}]:[],setAttribute(){},
+            querySelector:q=>({'[data-amr-playful-tilt]':play,'#amr-motion-tip':tip,
+                '.amr-motion-track':meter,'.amr-motion-buttons':{append(){}},'[data-motion-status]':node(), details:node()})[q]});
+        document.createElement=tag=>tag==='section'?card:create(tag);
+        document.getElementById=id=>id==='amr-style'?style:find(id);
+        document.querySelector=q=>({'#app-options-panel [data-amr-tilt]':button,
+            '[aria-controls="app-options-panel"]':menu})[q] || select(q);
+        button.before=()=>{};
+        button.closest=q=>q==='.amr-motion-setup'?card:null;
+        style.addEventListener('change',()=>{
+            window.AmrLife.mode=style.value;
+            window.emit('amr-mode-change');
+        });
+        Object.assign(setup,{play,tip,meter,menu,card});
+    }
     window.addEventListener('amr-tool-hover', e => hovers.push(e.detail.tool));
     const context = {
         window, document, NodeFilter:{SHOW_TEXT:4}, screen:{}, innerWidth:420, innerHeight:840,
@@ -1189,14 +1209,16 @@ test('only opted-in Playful celebrates a sustained twist, even when no accelerat
         const twist=()=>{for(let i=0;i<6;i++){
             s.window.emit('devicemotion',{rotationRate:{alpha:320}});s.tick(40);
         }};
-        twist();assert.notEqual(s.pose(),'dizzy');
+        twist();assert.notEqual(s.pose(),'spin');
         s.button.emit('click',{isTrusted:true});await flush();
-        twist();assert.equal(s.pose()==='dizzy',mode==='playful');
+        twist();assert.equal(s.pose()==='spin',mode==='playful');
     }
 });
 
 async function phoneStage(mode='playful') {
     const s=stage();
+    const paint=s.window.AmrArt.paint;
+    s.window.AmrArt.paint=(el,pose,ready)=>{paint(el,pose);ready?.();};
     s.mode(mode);
     s.button.emit('click',{isTrusted:true});await flush();
     s.tilt=(beta,gamma=0)=>s.window.emit('deviceorientation',{gamma,beta});
@@ -1259,8 +1281,8 @@ test('inversion holds only after 400ms in screen coordinates, then releases with
         const s=await phoneStage(), home=s.box();
         s.window.orientation=angle;s.window.emit('orientationchange');
         s.tilt(0);
-        s.tilt(beta,gamma);s.tick(399);assert.equal(s.pose(),'idle');
-        s.tilt(0);s.tick(500);assert.equal(s.pose(),'idle');
+        s.tilt(beta,gamma);s.tick(399);assert.equal(s.pose(),'look-around');
+        s.tilt(0);s.tick(502);assert.equal(s.pose(),'idle');
         s.tilt(beta,gamma);s.tick(400);assert.equal(s.pose(),'fall');
         s.tick(1200);assert.equal(s.pose(),'fall');assert.deepEqual(s.box(),home);
         s.tilt(0);assert.equal(s.pose(),'recover');
@@ -1272,7 +1294,7 @@ test('a regular landscape turn stays calm and an upside-down handset survives a 
     for (const [angle,gamma] of [[90,-82],[270,82]]) {
         const s=await phoneStage();
         s.tilt(70);s.window.orientation=angle;s.window.emit('orientationchange');
-        s.tilt(0,gamma);s.tick(700);assert.equal(s.pose(),'idle');
+        s.tilt(0,gamma);s.tick(700);assert.equal(s.pose(),'look-around');
         s.tilt(-82,0);s.tick(401);assert.equal(s.pose(),'fall');
         s.tilt(0,gamma);assert.equal(s.pose(),'recover');
         s.tick(1300);s.tilt(0,gamma);assert.equal(s.pose(),'idle');
@@ -1345,15 +1367,45 @@ test('brief low gravity is ignored and landing cannot leave the next shake locke
     }
 });
 
-test('rotating with Playful tilt gives a brief head-only glance in place, never a body cue',async()=>{
+test('rotating with Playful tilt plays one look-around in place and repeated turns stay calm',async()=>{
     for (const mode of ['balanced','playful']) {
         const s=await phoneStage(mode),box=s.box();
         s.window.orientation=90;s.window.emit('orientationchange');s.tick(250);
-        assert.equal(+s.figure.style['--amr-head-x'] > .2,mode==='playful');
+        assert.equal(s.pose(),mode==='playful'?'look-around':'idle');
         assert.equal(Number(s.figure.style['--amr-shoulders-x']||0),0);
-        assert.equal(s.pose(),'idle');assert.deepEqual(s.box(),box);
+        assert.deepEqual(s.box(),box);
         s.tick(1100);assert.equal(Number(s.figure.style['--amr-head-x']||0),0);
+        assert.equal(s.pose(),'idle');
+        s.window.orientation=0;s.window.emit('orientationchange');s.tick(250);
+        assert.equal(s.pose(),'idle');assert.deepEqual(s.box(),box);
     }
+});
+
+test('a steep sideways tilt skids in place once, rests and yields to a deliberate shake',async()=>{
+    for(const [direction,sign] of [['left',-1],['right',1]]) {
+        const s=await phoneStage(),box=s.box();
+        s.tilt(0);s.tilt(0,22*sign);assert.equal(s.pose(),'balance-'+direction);
+        s.tilt(0,42*sign);assert.equal(s.pose(),'skid-'+direction);
+        assert.equal(s.figure.style['--amr-tilt-x'],undefined);
+        assert.deepEqual(s.box(),box);
+        s.tick(2700);s.tilt(0,43*sign);assert.equal(s.pose(),'idle');
+        s.tilt(0);s.tick(200);s.tilt(0,40*sign);assert.equal(s.pose(),'balance-'+direction);
+        s.tilt(0);s.tick(1500);s.tilt(0,41*sign);assert.equal(s.pose(),'skid-'+direction);
+        for (const z of [18,-19,18]) {s.tick(75);s.jolt(z);}
+        assert.equal(s.pose(),'dizzy');assert.deepEqual(s.box(),box);
+    }
+});
+
+test('a deliberate twist can interrupt the skid and finish across a screen turn',async()=>{
+    const s=await phoneStage(),box=s.box();
+    s.tilt(0);s.tilt(0,43);
+    for (let i=0;i<6;i++) {
+        s.window.emit('devicemotion',{rotationRate:{alpha:320}});s.tick(40);
+    }
+    assert.equal(s.pose(),'spin');
+    s.window.orientation=90;s.window.emit('orientationchange');s.tilt(0,-82);
+    s.tick(500);assert.equal(s.pose(),'spin');assert.deepEqual(s.box(),box);
+    s.tick(1000);assert.equal(s.pose(),'idle');
 });
 
 test('desktop editor glance follows geometry, reads no text and keeps the tool and shoulders still',()=>{
@@ -1532,6 +1584,56 @@ test('tilt uses the resting screen angle and does not startle at an Euler wrap o
     tilt(0,180); tilt(26,180);
     assert.ok(Number.isFinite(samples.at(-1).roll));
     assert.ok(Number.isFinite(samples.at(-1).pitch));
+});
+
+test('Playful setup asks on a real tap, preserves style on denial and keeps calibration local to Settings',async()=>{
+    const setup={}, s=stage(null,{setup});
+    const {play,tip,meter,menu,card}=setup;
+    const samples=[];
+    s.window.addEventListener('app-tilt-sample',e=>samples.push(e.detail));
+    const tilt=gamma=>s.window.emit('deviceorientation',{gamma,beta:0});
+    let granted=false,prompts=0;
+    const permission=async()=>{prompts++;return granted?'granted':'denied';};
+    s.window.DeviceOrientationEvent.requestPermission=permission;
+    s.window.DeviceMotionEvent.requestPermission=permission;
+    menu.open=true;s.container.hidden=true;
+    play.emit('click',{isTrusted:false}); await flush();
+    assert.equal(prompts,0);
+    play.emit('click',{isTrusted:true}); await flush();
+    assert.equal(prompts,2);
+    assert.equal(card.dataset.state,'blocked');
+    assert.equal(s.window.AmrLife.mode,'balanced');
+    assert.equal(s.tiltLabel.textContent,'Retry tilt');
+    granted=true;
+    play.emit('click',{isTrusted:true});await flush();
+    assert.equal(card.dataset.state,'listening');
+    assert.equal(s.window.AmrLife.mode,'playful');
+    tilt(0);tilt(-13);assert.match(tip.textContent,/Left detected/);
+    tilt(14);assert.match(tip.textContent,/Both sides work/);
+    assert.equal(card.dataset.state,'ready');assert.equal(meter.hidden,false);
+    assert.equal(samples.length,0,'no audio or background effects when checking motion');
+    assert.equal(s.figure.style['--amr-tilt-x'],undefined);
+    menu.open=false;s.container.hidden=false;s.window.emit('pageshow');
+    tilt(0);tilt(22);assert.equal(s.pose(),'balance-right');
+    s.button.emit('click',{isTrusted:true});await flush();
+    assert.equal(card.dataset.state,'off');assert.equal(meter.hidden,true);
+    const count=samples.length;
+    tilt(20);assert.equal(samples.length,count);
+});
+
+test('enabling ordinary tilt keeps Balanced, and upgrading to Playful needs no second prompt',async()=>{
+    const setup={}, s=stage(null,{setup});
+    setup.menu.open=true;s.container.hidden=true;
+    let prompts=0;
+    s.window.DeviceMotionEvent.requestPermission=async()=>{prompts++;return 'granted';};
+    s.button.emit('click',{isTrusted:true});await flush();
+    assert.equal(s.window.AmrLife.mode,'balanced');
+    assert.equal(setup.play.textContent,'Use Playful');
+    setup.play.emit('click',{isTrusted:true});await flush();
+    assert.equal(s.window.AmrLife.mode,'playful');assert.equal(prompts,1);
+    s.tick(5200);
+    assert.equal(setup.card.dataset.state,'unavailable');
+    assert.equal(s.tiltLabel.textContent,'Retry tilt');
 });
 
 test('acceleration alone never confirms tilt, valid orientation can arrive late and a silent retry times out', async () => {

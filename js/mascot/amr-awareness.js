@@ -165,7 +165,7 @@
             period=now;day=today();
             routine=day===initial.day && period===initial.period && Number.isInteger(initial.step)?initial.step:0;
         }
-        const special=options.filter(id=>!recent.includes(id) && /^(encore-holiday|iftar-|offer-dates|gift-envelope|summer-jacket|cool-lemonade|make-umbrella|dry-umbrella|catch-|warm-hands)/.test(id));
+        const special=options.filter(id=>!recent.includes(id) && /^(season-|weather-(scorch|downpour)|holiday-ramadan|encore-holiday|iftar-|offer-dates|gift-envelope|summer-jacket|cool-lemonade|make-umbrella|dry-umbrella|catch-|warm-hands)/.test(id));
         if (special.length) return special[0];
         const list=routines[now] || [];
         while(list[routine] && (recent.includes(list[routine]) || (list[routine].startsWith('review-') && !review(list[routine])) ||
@@ -439,7 +439,7 @@
             trace=null;
             if (!path || !canPlay()) return;
             const pose=window.AmrInteractions?.gesture(path.points);
-            if (pose && life.offer(pose,{priority:3,duration:pose==='dizzy'?1500:1240})) {
+            if (pose && life.offer(pose,{priority:3,duration:pose==='circle-spin'?1500:1240})) {
                 window.AmrInteractions?.record?.('played');
                 feel('playful',2);
                 lock=path.last+3000;

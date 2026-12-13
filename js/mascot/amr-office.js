@@ -243,7 +243,7 @@
                 readout.textContent='Try two chair legs or one umbrella handle, or choose a shape below.';
                 return;
             }
-            const wet=/rain|drizzle|storm/.test(get('weather')?.pose||'');
+            const wet=/rain|drizzle|storm|downpour/.test(get('weather')?.pose||'');
             act('make-'+what,what==='chair'?'A perfect spot to sit.':wet?'Just in time for the rain.':'I’ll keep this for a rainy day.',3800);
             room.dataset.prop=what;
         };
@@ -597,22 +597,23 @@
             play('Peek around the corner','corner-peek','eye');
             act(fasting()?'iftar-clock':'coffee-break');
         } else if (id==='clock' || id==='sky') {
-            title.textContent=id==='clock'?'Cairo time':'Over the Nile';
+            title.textContent=id==='clock'?'Cairo time':'Outside';
             const sky=get('weather'), time=get('time'), occasion=get('occasion');
-            note(id==='clock'?stamp.textContent:sky?.caption||'Cairo weather is unavailable. The clock still follows Cairo time.');
-            const list=[id==='sky' && sky, occasion, get('invitation'),time].filter(Boolean)
+            note(id==='clock'?stamp.textContent:sky?.caption||'Local weather is unavailable. The clock still follows Cairo time.');
+            const other=scenes().filter(s=>s.kind==='invitation' || id==='sky' && s.kind==='season');
+            const list=[id==='sky' && sky,occasion,...other,time].filter(Boolean)
                 .filter(s=>permitted(s.pose));
             const playScene=scene=>{
                 const take=window.AmrScenes.replay(scene);
                 if (!take) return pick(id);
-                const fresh=get(scene.kind);
+                const fresh=scenes().find(s=>s.kind===scene.kind && s.pose===scene.pose);
                 act(take,fresh.caption,take.startsWith('unwind-')?4400:3260);
             };
             for (const scene of list)
                 action(scene.action,()=>playScene(scene),'circle-play');
             if(occasion?.pose==='holiday-ramadan') play(fasting()?'Check the time':'Share dates',fasting()?'iftar-clock':'offer-dates','moon');
             if(occasion?.pose==='holiday-eidFitr') play('Open an eidiya','gift-envelope','gift');
-            const lead=list[0];
+            const lead=id==='sky' ? sky : list[0];
             if(lead) playScene(lead);
             action('Surprise me',()=>act(window.AmrAwareness.surprise([])),'wand-magic-sparkles');
         } else if (id==='shelf') {

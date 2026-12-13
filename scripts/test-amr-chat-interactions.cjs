@@ -165,6 +165,7 @@ function commands(f) {
     const d=f.env;
     d.window.AmrScenes={allowed:id=>id!=='tea',fasting:()=>false};
     d.window.AmrArt.preview=()=>({duration:2000,thumbnail:'available'});
+    runInNewContext(readFileSync(join(__dirname,'../js/mascot/amr-packs.js'),'utf8'),d);
     runInNewContext(readFileSync(join(__dirname,'../js/mascot/amr-gallery.js'),'utf8'),d);
     runInNewContext(section('  const stories =','  function submitQuestion(')+
         '\nthis.command=sceneCommand;this.scene=sceneFor;this.play=txt=>performCommand(sceneCommand(txt));',d);
@@ -179,7 +180,12 @@ test('commands stay local, use only eligible book scenes, and respect aliases an
     assert.equal(d.play('/play deadline'),'Amr · Running late');
     assert.equal(d.play('/play high-five'),'Amr · Give a high five');
     assert.equal(d.play('/play Give a high five'),'Amr · Give a high five');
-    for(let n=1;n<=124;n++)assert.ok(d.scene('x'+String(n).padStart(3,'0')),n);
+    for(let n=1;n<=124;n++){
+        const key='x'+String(n).padStart(3,'0');
+        assert.equal(d.scene(key).id,key);
+        assert.equal(d.play('/play '+key), 'Amr · '+d.scene(key).label);
+        assert.equal(f.poses.at(-1),key);
+    }
     const count=f.poses.length;
     for(const name of ['tea','debrief','ahwa','x125','x000','unknown','tool-result','constructor'])
         assert.match(d.play('/play '+name),/unavailable/);

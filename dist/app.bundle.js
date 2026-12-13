@@ -39372,7 +39372,37 @@ document.addEventListener('alpine:init', () => {
         return age >= -15 * 60000 && age < maxAge ? stamp : null;
     }
 
+    // The background and office keep their original Cairo reference. Amr's
+    // own scenes can follow the visitor, without prompting for GPS. The
+    // same-origin endpoint returns only the weather, never a location.
+    async function nearbyWeather() {
+        if (!window.location || window.navigator?.onLine === false ||
+            window.navigator?.connection?.saveData || window.safeStorage?.get('amr-page-visible') === 'false') return null;
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 6500);
+        try {
+            const response = await fetch('/api/amr-weather', {
+                signal:ctrl.signal, cache:'no-store', mode:'same-origin', credentials:'omit', referrerPolicy:'no-referrer'
+            });
+            if (response.status !== 200) return null;
+            const data = await response.json();
+            if (!Number.isFinite(data?.observedAt) || data.observedAt > Date.now() + 900000 ||
+                Date.now() - data.observedAt >= 7200000 || !Number.isFinite(data.tempC) ||
+                !Number.isInteger(data.code) || data.code < 0 || data.code > 99) return null;
+            return { ...data, ready:true, local:true, icon:wmoMap(data.code, data.isDay).icon };
+        } catch { return null; }
+        finally { clearTimeout(timer); }
+    }
+
     Alpine.store('weather', {
+        nearby:null,
+        _nearbyPending:false,
+        get companionWeather() {
+            if (this.nearby) return this.nearby;
+            if (this._nearbyPending || !this.ready || Intl.DateTimeFormat().resolvedOptions().timeZone !== 'Africa/Cairo') return null;
+            const { ready, observedAt, code, tempC, apparentC, windKph, isDay, sunsetAt, icon } = this;
+            return { ready, observedAt, code, tempC, apparentC, windKph, isDay, sunsetAt, icon, dust:this.aq?.dust };
+        },
         ready: false,
         observedAt: null,
         sunsetAt: null,
@@ -39407,7 +39437,7 @@ document.addEventListener('alpine:init', () => {
             this._timer = setInterval(refreshWhenDue, 5 * 60 * 1000);
             document.addEventListener('visibilitychange', refreshWhenDue);
             window.addEventListener('online', () => {
-                if (!document.hidden && !this.ready) this.refresh();
+                if (!document.hidden && (!this.ready || !this.nearby)) this.refresh();
             });
             setInterval(() => {
                 this.statusLabel = baseStatusLabel();
@@ -39425,6 +39455,14 @@ document.addEventListener('alpine:init', () => {
         async refresh() {
             const request = ++this._requestId;
             this._lastRequest = Date.now();
+            // Don't play a Cairo pose and immediately replace it when the
+            // visitor forecast arrives a few milliseconds later.
+            this._nearbyPending = !this.nearby && !this.ready;
+            nearbyWeather().then(reading => {
+                if (request !== this._requestId) return;
+                this.nearby = reading;
+                this._nearbyPending = false;
+            });
             let forecast;
             try {
                 forecast = await fetchJSON(FORECAST_URL, 6000);
@@ -39463,6 +39501,7 @@ document.addEventListener('alpine:init', () => {
                 if (request !== this._requestId) return;
                 this.ready = false;
                 this.observedAt = null;
+                this.sunsetAt = null;
                 this.aq = null;
                 this.sensors = null;
                 return;

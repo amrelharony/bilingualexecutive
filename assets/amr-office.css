@@ -39,13 +39,15 @@ body:has(#amr-office[open]) { overflow:hidden; }
 #amr-office [data-period="dawn"] .office-window,
 #amr-office [data-period="sunset"] .office-window {background:linear-gradient(#804261b0,#ff8f41a6 60%,#fb9a6122)}
 #amr-office :is([data-sky="fog"],[data-sky="cloud"],[data-sky="cold"],[data-sky="dust"]) .office-window:after,
-#amr-office :is([data-sky="wind"],[data-sky="hot"]) .office-window:after {
+#amr-office :is([data-sky="wind"],[data-sky="hot"],[data-sky="scorch"]) .office-window:after {
     content:"";position:absolute;inset:0;background:#94aabe59;box-shadow:inset 0 0 35px #d4d7e096;
 }
 #amr-office :is([data-sky="hot"],[data-sky="dust"]) .office-window:after {background:#ffbc5659}
-#amr-office :is([data-sky="rain"],[data-sky="drizzle"],[data-sky="snow"],[data-sky="storm"]) .office-window:before {
+#amr-office [data-sky="scorch"] .office-window:after {background:linear-gradient(#ffb54b99,#fff1af52)}
+#amr-office :is([data-sky="rain"],[data-sky="downpour"],[data-sky="drizzle"],[data-sky="snow"],[data-sky="storm"]) .office-window:before {
     content:"";position:absolute;inset:-21px;background:repeating-linear-gradient(115deg,#eefcffa8 0px 1px,#36506a66 1px 11px);
 }
+#amr-office [data-sky="downpour"] .office-window:before {background:repeating-linear-gradient(109deg,#e0f3ffa1 0 1px,#2844639c 1px 6px)}
 #amr-office [data-sky="snow"] .office-window:before {background:radial-gradient(#fff 1px,transparent 2px) 0 0 / 14px 14px;}
 /* Light reaches the floor and walls while controls stay above the wash. */
 #amr-office .office-room::after {

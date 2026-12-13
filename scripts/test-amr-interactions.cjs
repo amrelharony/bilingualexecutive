@@ -51,8 +51,8 @@ test('Quiet, professional, background and reduced motion do not consume the next
 test('closed loops and zigzags count while small jitter and straight swipes do not',()=>{
     const {gesture}=fixture();
     const draw=fn=>Array.from({length:40},(_,i)=>fn(i));
-    assert.equal(gesture(draw(i=>({x:57+27*Math.sin(i*.16),y:31+25*Math.cos(i*.16)}))),'dizzy');
-    assert.equal(gesture(draw(i=>({x:30*Math.sin(i*.51),y:i*.17}))),'wiggle');
+    assert.equal(gesture(draw(i=>({x:57+27*Math.sin(i*.16),y:31+25*Math.cos(i*.16)}))),'circle-spin');
+    assert.equal(gesture(draw(i=>({x:30*Math.sin(i*.51),y:i*.17}))),'tickle-zigzag');
     assert.equal(gesture(draw(i=>({x:5*Math.sin(i),y:i/5}))),undefined);
     assert.equal(gesture(draw(i=>({x:i*2,y:i}))),undefined);
 });
@@ -68,10 +68,10 @@ test('a face-down pause and a real pickup are distinct and a cancelled sample ca
 test('a twist requires sustained one-direction rotation and releases only after slowing',()=>{
     const s=fixture().sensors();
     assert.equal(s.rotation(340,0),undefined);assert.equal(s.rotation(-340,90),undefined);
-    assert.equal(s.rotation(-345,170),undefined);assert.equal(s.rotation(-321,260),'dizzy');
+    assert.equal(s.rotation(-345,170),undefined);assert.equal(s.rotation(-321,260),'spin');
     assert.equal(s.rotation(-400,6000),undefined);
     s.rotation(0,6100);s.rotation(321,6300);s.rotation(340,6375);
-    assert.equal(s.rotation(321,6470),'dizzy');
+    assert.equal(s.rotation(321,6470),'spin');
 });
 test('visits grow warmer or more active and cool off with elapsed time or an account change',()=>{
     const s=fixture();
@@ -129,7 +129,7 @@ test('a phone flip does not suppress a separate twist and an immediate repeat is
     };
     s.posture(0,0,-.95,0);
     assert.equal(s.posture(0,0,1,600),'peek');
-    assert.equal(twist(2400),'dizzy');
+    assert.equal(twist(2400),'spin');
     assert.equal(twist(4800),undefined);
     s.posture(0,0,-.95,5400);
     assert.equal(s.posture(0,0,1,6700),undefined);

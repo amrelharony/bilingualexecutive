@@ -93,7 +93,7 @@
     <script defer src="dist/vendor/gsap@3.15.1/dist/ScrollTrigger.min.js"></script>
     <script defer src="dist/vendor/gsap@3.15.1/dist/Flip.min.js"></script>
     <!-- Register app components after their dependencies and before Alpine boots. -->
-    <script defer src="dist/app.bundle.js?v=linked-3"></script>
+    <script defer src="dist/app.bundle.js?v=express-1"></script>
     <script defer src="dist/vendor/@alpinejs/collapse@3.17.5/dist/cdn.min.js"></script>
     <script defer src="dist/vendor/alpinejs@3.13.3/dist/cdn.min.js"></script>
 
@@ -118,7 +118,7 @@
     <link rel="stylesheet" href="assets/amr-character.css?v=finish-1">
     <link rel="stylesheet" href="assets/amr-coach.css?v=sense-1">
     <link rel="stylesheet" href="assets/amr-scenarios.css?v=ten-1">
-    <link rel="stylesheet" href="assets/amr-office.css?v=rest-1">
+    <link rel="stylesheet" href="assets/amr-office.css?v=express-1">
     <link rel="stylesheet" href="assets/amr-studio.css?v=rest-1">
     <link rel="stylesheet" href="assets/amr-guide.css?v=sense-1">
     <link rel="stylesheet" href="assets/amr-bank.css?v=presence-1">
@@ -126,6 +126,8 @@
     <link rel="stylesheet" href="assets/companion-sprites.css?v=scene-1">
     <link rel="stylesheet" href="assets/amr-page.css?v=touch-3">
     <link rel="stylesheet" href="assets/amr-life.css?v=calm-1">
+    <link rel="stylesheet" href="assets/amr-motion-setup.css?v=1">
+    <link rel="stylesheet" href="assets/amr-moments.css?v=express-1">
     <link rel="stylesheet" href="assets/amr-study.css?v=life-1">
     <link rel="stylesheet" href="assets/reading-room.css?v=calm-1">
 
@@ -235,7 +237,10 @@
                 <i class="fa-solid fa-sliders" aria-hidden="true"></i>
             </button>
             <div id="app-options-panel" x-show="open" x-cloak class="app-options-panel">
-                <p class="settings-weather" x-show="$store.weather?.ready"><i :class="$store.weather?.icon" aria-hidden="true"></i><span x-text="'Cairo · ' + ($store.weather?.tempC ?? '') + '°C'"></span></p>
+                <p class="settings-weather" x-show="$store.weather?.companionWeather?.ready" title="Approximate weather from your network area via Open-Meteo. No GPS.">
+                    <i :class="$store.weather?.companionWeather?.icon" aria-hidden="true"></i>
+                    <span x-text="($store.weather?.companionWeather?.local ? 'Local estimate' : 'Cairo') + ' · ' + ($store.weather?.companionWeather?.tempC ?? '') + '°C'"></span>
+                </p>
                 <a href="?welcome=1" x-show="viewMode === 'ebook' && !viewer.active" class="sidebar-item"><span class="sidebar-label">Book introduction</span><i class="fa-solid fa-book-open" aria-hidden="true"></i></a>
                 <button type="button" class="sidebar-item" data-amr-settings-ask aria-describedby="amr-unread-status"
                         aria-haspopup="dialog" aria-controls="amr-chat" @click.stop="open = false; $nextTick(() => window.openAmr($refs.optionsToggle))">
@@ -299,9 +304,9 @@
                 <details x-show="viewMode === 'ebook'" class="amr-settings-group"
                          x-data="{ choices: window.AmrPose?.scenes || [] }" @amr-scenes-change.window="choices = window.AmrPose?.scenes || []">
                     <summary class="sidebar-item"><span class="sidebar-label">Amr scenes</span><i class="fa-solid fa-sun" aria-hidden="true"></i></summary>
-                    <template x-for="scene in choices" :key="scene.kind">
+                    <template x-for="scene in choices" :key="scene.pose">
                         <button type="button" class="sidebar-item" x-text="scene.action"
-                                @click="open = false; $nextTick(() => window.dispatchEvent(new CustomEvent('amr-scene-preview', {detail:{kind:scene.kind}})))"></button>
+                                @click="open = false; $nextTick(() => window.dispatchEvent(new CustomEvent('amr-scene-preview', {detail:{kind:scene.kind,pose:scene.pose}})))"></button>
                     </template>
                 </details>
                 <details class="amr-settings-group" id="amr-recent-settings" x-effect="if (!open) $el.open = false">
@@ -23742,20 +23747,22 @@ END-IF."></textarea>
        <span class="sr-only" id="amr-movement-help">Tap to chat. Drag or use arrow keys to reposition. In a tool, hold Amr to see him use its props. Elsewhere, hold his head for a pat, his hand for a high-five or his shoes for a surprise.</span>
        <span class="amr-page-note" aria-hidden="true" hidden></span>
    </aside>
-   <script src="js/mascot/amr-scenes.js?v=rest-1" defer></script>
+   <script src="js/mascot/amr-scenes.js?v=express-1" defer></script>
    <script src="js/mascot/amr-actions.js?v=still-2" defer></script>
    <script src="js/mascot/amr-effects.js?v=ten-1" defer></script>
    <script src="js/mascot/amr-character.js?v=companion-2" defer></script>
    <script src="js/mascot/amr-proportions.js?v=presence-1" defer></script>
    <script src="js/mascot/amr-skeleton.js?v=companion-2" defer></script>
    <script src="js/mascot/amr-studio.js?v=next-1" defer></script>
-   <script src="js/mascot/amr-art.js?v=respond-3" defer></script>
-   <script src="js/mascot/amr-gallery.js?v=companion-2" defer></script>
-   <script src="js/mascot/amr-interactions.js?v=respond-3" defer></script>
-   <script src="js/mascot/amr-life.js?v=respond-5" defer></script>
+   <script src="js/mascot/amr-moments.js?v=express-1" defer></script>
+   <script src="js/mascot/amr-packs.js?v=express-1" defer></script>
+   <script src="js/mascot/amr-art.js?v=express-1" defer></script>
+   <script src="js/mascot/amr-gallery.js?v=express-1" defer></script>
+   <script src="js/mascot/amr-interactions.js?v=express-1" defer></script>
+   <script src="js/mascot/amr-life.js?v=express-1" defer></script>
    <script src="js/mascot/amr-dialogue.js?v=amr-audit-2" defer></script>
-   <script src="js/mascot/mascot-loader.js?v=respond-2" defer></script>
-   <script src="js/mascot/amr-page.js?v=respond-3" defer></script>
+   <script src="js/mascot/mascot-loader.js?v=express-1" defer></script>
+   <script src="js/mascot/amr-page.js?v=express-1" defer></script>
    <script>
        // The phone check is opt-in and uses the regular tilt and chat controls.
        if (new URLSearchParams(location.search).get('amr-check') === '1') {
@@ -23766,15 +23773,15 @@ END-IF."></textarea>
            section.innerHTML = '<button type="button" data-amr-tilt hidden aria-pressed="false"><span data-tilt-label>Enable tilt</span></button>';
            document.currentScript.before(section);
            const check = document.createElement('script');
-           check.src = 'js/mascot/amr-phone-check.js?v=phone-2';
+           check.src = 'js/mascot/amr-phone-check.js?v=express-1';
            document.head.appendChild(check);
        }
    </script>
-   <script src="js/mascot/amr-motion.js?v=respond-3" defer></script>
+   <script src="js/mascot/amr-motion.js?v=express-1" defer></script>
    <script src="js/mascot/amr-placement.js?v=companion-2" defer></script>
    <script src="js/mascot/amr-milestones.js?v=rest-1" defer></script>
-   <script src="js/mascot/amr-awareness.js?v=respond-2" defer></script>
-   <script src="js/mascot/amr-office.js?v=still-2" defer></script>
+   <script src="js/mascot/amr-awareness.js?v=express-1" defer></script>
+   <script src="js/mascot/amr-office.js?v=express-1" defer></script>
    <script src="js/mascot/amr-guide.js?v=still-2" defer></script>
    <script src="js/mascot/amr-bank-model.js?v=amr-audit-2" defer></script>
    <script src="js/mascot/amr-bank.js?v=rest-1" defer></script>

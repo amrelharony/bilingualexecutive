@@ -187,17 +187,24 @@
         }
     };
 
+    for (const [id, {title, group}] of Object.entries(window.AmrMoments?.catalog || {})) {
+        (groups[group] ||= {})[id] = title;
+    }
     const entries = new Map();
     for (const [group, scenes] of Object.entries(groups)) {
         for (const [id, label] of Object.entries(scenes)) entries.set(id, { id, label, group });
     }
+    for (const {id,title,group} of window.AmrPacks?.list || []) {
+        entries.set(id,{id,label:title,group});
+    }
 
     // Browsing the whole year can surface food from holidays outside Ramadan.
     // Recheck at playback too, in case the clock or preference has changed.
-    const festiveFood = new Set(['holiday-eidFitr', 'holiday-mawlid', 'holiday-shamElNessim']);
+    const festiveFood = new Set(['holiday-eidFitr', 'holiday-ramadanSweets', 'holiday-mawlid', 'holiday-shamElNessim']);
     function preview(id) {
         const scenes = window.AmrScenes;
         if (!entries.has(id) || !scenes?.allowed(id) || (festiveFood.has(id) && scenes.fasting())) return;
+        if (/^x\d{3}$/.test(id) && !window.AmrPacks?.allowed(id)) return;
         const scene = window.AmrArt?.preview?.(id);
         if (scene?.duration > 0 && scene.thumbnail) return scene;
     }

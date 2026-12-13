@@ -216,7 +216,7 @@
             if (completed && after?.()) return;
             paint();
         }
-        if (milliseconds && ((source === 'invitation' || pose.startsWith('demonstrate-')) && sprite.dataset.pose !== pose || /(?:^|-)startle$|^curious-return$/.test(pose))) {
+        if (milliseconds && ((source === 'invitation' || pose.startsWith('demonstrate-')) && sprite.dataset.pose !== pose || /(?:^|-)startle$|^(curious-return|spin|circle-spin|tickle-zigzag|skid-left|skid-right|look-around)$/.test(pose))) {
             // Network latency does not count toward the painted reaction.
             // Drop an obsolete request instead of playing it over a later action.
             poseTimer=setTimeout(()=>finish(false),2600);
@@ -816,7 +816,7 @@
         });
     });
     window.addEventListener('amr-scene-preview', e => {
-        const scene = window.AmrPose?.scenes.find(item => item.kind === e.detail?.kind);
+        const scene = window.AmrPose?.scenes.find(item => item.kind === e.detail?.kind && (!e.detail.pose || e.detail.pose === item.pose));
         if (!scene || !window.AmrArt?.has(scene.pose) || !enabled || window.AmrScenes?.allowed?.(scene.pose)===false) return;
         requestAnimationFrame(() => {
             refresh();

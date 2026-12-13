@@ -1202,10 +1202,16 @@
       if (focus) (finderTrigger?.isConnected && !finderTrigger.hidden ? finderTrigger : close).focus({preventScroll:true});
     }
   }
+  function paintThumb(image) {
+    image.style.background = image.dataset.poster;
+    const id = image.dataset.scene;
+    window.AmrPacks?.thumbnail(image,id);
+    window.AmrMoments?.thumbnail?.(image,id);
+  }
   // The atlas can be large. Resolve thumbnails only as they enter the list.
   const thumbs = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
     for (const {target, isIntersecting} of entries) if (isIntersecting && target.isConnected) {
-      target.style.background = target.dataset.poster;
+      paintThumb(target);
       thumbs.unobserve(target);
     }
   }, {root:sceneList,rootMargin:'100px'}) : null;
@@ -1239,7 +1245,7 @@
     panel.close();
     requestAnimationFrame(() => {
       if (panel.open) return;
-      if (scene.kind) window.dispatchEvent(new CustomEvent('amr-scene-preview', {detail:{kind:scene.kind}}));
+      if (scene.kind) window.dispatchEvent(new CustomEvent('amr-scene-preview', {detail:{kind:scene.kind,pose:scene.pose}}));
       else window.dispatchEvent(new CustomEvent('amr-gallery-play', {detail:{id:scene.id}}));
     });
   }
@@ -1254,7 +1260,7 @@
       .map(s => ({kind:s.kind, pose:s.pose, label:s.action, group:'Today', thumbnail:window.AmrArt?.preview?.(s.pose)?.thumbnail}));
     const groups = new Map();
     for (const scene of [...current, ...library]) {
-      const words = fold([scene.label,scene.group,scene.id].join(' '));
+      const words = fold([scene.label,scene.group,scene.id || scene.pose].join(' '));
       if (!terms.every(term => words.includes(term))) continue;
       if (!groups.has(scene.group)) groups.set(scene.group, []);
       groups.get(scene.group).push(scene);
@@ -1267,14 +1273,17 @@
       for (const scene of items) {
         const button = document.createElement('button');
         button.type = 'button';
-        button.setAttribute('aria-label', 'Play: ' + scene.label);
+        const label = window.AmrPacks?.get(scene.id) ? scene.id + ' · ' + scene.label : scene.label;
+        button.setAttribute('aria-label', 'Play ' + label);
         button.innerHTML = '<span aria-hidden="true"></span><span></span><i aria-hidden="true" class="fa-solid fa-play"></i>';
         const image = button.firstElementChild;
         if (scene.thumbnail) {
-          if (thumbs) { image.dataset.poster = scene.thumbnail; thumbs.observe(image); }
-          else image.style.background = scene.thumbnail;
+          image.dataset.scene = scene.id || scene.pose;
+          image.dataset.poster = scene.thumbnail;
+          if (thumbs) thumbs.observe(image);
+          else paintThumb(image);
         } else image.innerHTML = '<i class="fa-regular fa-sun"></i>';
-        button.children[1].textContent = scene.label;
+        button.children[1].textContent = label;
         button.addEventListener('click', () => playScene(scene));
         sceneList.append(button);
         total++;
@@ -1427,7 +1436,7 @@
     presentLocal([text, ...views].join('\n'), context.tool.label, focusReply);
   }
 
-  // Agile story names and pack numbers select related book illustrations.
+  // Story names and numbered miniature scenes are available in the same library.
   // These commands never send a prompt, record a result or run a tool.
   const stories = [
     ['quiz-review','reviewer','ai','review','robot'], ['chess-match','dino','dinosaur','priorities'],
@@ -1435,26 +1444,7 @@
     ['catch-papers','escape','sticky'], ['turn-page','comic','idea'], ['reset-lever','retry'],
     ['feel-relaxed-2','quiet','bell']
   ];
-  // One entry per reference pack in numerical order. Show each scene's
-  // actual book title, even when several packs share an illustration here.
-  const packs = [
-    'save-place highlight turn-page thinking listen signed-copy key-point turn-page',
-    'edge-seat make-umbrella signed-copy bookmark save-place highlight turn-page signed-copy',
-    'listen thinking retrieve-folder file-away change-tools peek polish lean-in',
-    'inspect-roi quiz-review present technical-debt check-math inspect-roi report-ready span-gap',
-    'debt-pack check-math open-vault quiz-review file-away catch-pointer present compare-phones',
-    'quiz-review reset-lever retrieve-folder check-math weigh hint miniature-bank thinking',
-    'reset-lever quiz-review compare-phones span-gap key-point pull-lever weigh weigh',
-    'retrieve-folder compare-phones peek check-math listen open-vault file-away present',
-    'listen thinking lean-in mirror-talk high-five-ready hint hint listen',
-    'inspect-roi mirror-talk present change-tools catch-pointer weigh walk-across miniature-bank',
-    'lighten-load polish walk-right peek span-gap debt-pack weigh change-tools',
-    'chess-match reset-lever pull-lever open-vault thinking listen check-math pull-lever',
-    'span-gap swing-left file-away thinking peek reset-lever file-away bookmark',
-    'stretch notice-right save-place edge-seat feel-relaxed-2 fix-hair point-left-middle retrieve-folder',
-    'straighten fix-hair catch-papers swing-right recover drop-pen span-gap make-chair',
-    'edge-seat catch-papers miniature-bank peek'
-  ].join(' ').split(' ');
+
   let storyIndex = -1;
   function sceneCommand(text) {
     return /^(?:\/?dance|\/play(?:\s+([\s\S]+))?)$/i.exec(text);
@@ -1471,7 +1461,7 @@
       return;
     }
     const key = name.trim().toLowerCase();
-    if (/^x\d{3}$/.test(key)) return allowed(packs[Number(key.slice(1))-1]);
+    if (/^x\d{3}$/.test(key)) return allowed(key);
     const index = stories.findIndex(row => row.includes(key));
     if (index < 0) return library.find(s => s.id.toLowerCase() === key || s.label.toLowerCase() === key);
     const scene = allowed(stories[index][0]);

@@ -37,7 +37,7 @@
         const voice = find('[data-voice]');
         let left = false, right = false, direction = 0;
         const statuses = {
-            off: 'Tap Enable tilt. Hold your phone still, then lean it to both sides.',
+            off: 'Tap Enable tilt. Hold still for a moment, then lean left and right.',
             blocked: 'Motion access was blocked. Check this site’s motion permission, then retry.',
             unavailable: 'This browser has no usable tilt signal. Try opening this page directly in Chrome or Safari.',
             requesting: 'Waiting for permission to use the motion sensor.',
@@ -56,7 +56,9 @@
             else if (active) {
                 if (direction < -.22) left = true;
                 if (direction > .22) right = true;
-                text = left && right ? 'Both directions detected. Amr follows your tilt.' :
+                text = left && right ? (window.AmrLife?.mode === 'playful' ?
+                    'Both directions work. Close the tool to try a gentle twist or shake.' :
+                    'Both directions work. Choose Use Playful in Settings to try gestures outside tools.') :
                     left ? 'Left detected. Now lean right.' : right ? 'Right detected. Now lean left.' :
                     'Tilt is ready. Slowly lean your phone left, then right.';
             } else text = statuses[state] || tilt.innerText;

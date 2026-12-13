@@ -191,9 +191,11 @@
             observing = true;
             alpine.effect(() => {
                 const store = alpine.store('weather');
-                if (store) {
+                if (store && 'companionWeather' in store) {
+                    weather = store.companionWeather;
+                } else if (store) {
                     const { ready, observedAt, code, tempC, windKph, isDay, sunsetAt } = store;
-                    weather = { ready, observedAt, code, tempC, windKph, isDay, sunsetAt, dust: store.aq?.dust };
+                    weather = { ready, observedAt, code, tempC, windKph, isDay, sunsetAt, apparentC: store.apparentC, dust: store.aq?.dust };
                 }
                 refreshScenes();
             });

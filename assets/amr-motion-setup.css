@@ -1,0 +1,101 @@
+/* Motion is opt-in. The setting fits the existing phone menu in both themes. */
+.app-options-panel .amr-motion-setup {
+    margin: 4px 3px 8px;
+    padding: 12px;
+    border: 1px solid var(--shell-line);
+    border-radius: 12px;
+    background: var(--shell-bg);
+    color: var(--shell-ink);
+    font: 500 .875rem/1.45 Inter, sans-serif;
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.amr-motion-setup [hidden] { display: none !important; }
+.amr-motion-setup header, .amr-motion-buttons, .amr-motion-track {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+.amr-motion-setup header { flex-wrap: wrap; justify-content: space-between; }
+.amr-motion-setup [data-motion-status] {
+    background: var(--shell-selected);
+    color: var(--shell-accent);
+    font-size: .8rem;
+    font-weight: 650;
+    padding: 2px 9px;
+    border-radius: 1rem;
+}
+.amr-motion-setup #amr-motion-tip {
+    font-size: .85rem;
+    color: var(--shell-muted);
+    margin: 6px 0 10px;
+}
+.amr-motion-buttons { align-items: stretch; flex-wrap: wrap; }
+#app-options-panel .amr-motion-buttons button {
+    flex: 1 1 7rem;
+    width: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--shell-line);
+    border-radius: 8px;
+    padding: 8px;
+    min-width: 0;
+    min-height: 44px;
+    font: inherit;
+    font-weight: 650;
+    background: var(--shell-fill);
+    color: var(--shell-ink);
+    cursor: pointer;
+}
+#app-options-panel .amr-motion-buttons button[data-amr-playful-tilt],
+#app-options-panel .amr-motion-buttons button[hidden] + button[data-tilt-state="off"] {
+    background: var(--shell-action);
+    color: var(--shell-action-ink);
+    border-color: var(--shell-action);
+}
+#app-options-panel .amr-motion-buttons .sidebar-icon { display: none; }
+#app-options-panel .amr-motion-buttons .sidebar-label {
+    font: inherit;
+    text-align: center;
+    color: inherit;
+}
+#app-options-panel .amr-motion-buttons button:disabled {
+    cursor: default;
+    background: var(--shell-fill);
+    color: var(--shell-muted);
+}
+#app-options-panel .amr-motion-buttons button:focus-visible {
+    outline: 2px solid var(--shell-accent);
+    outline-offset: 2px;
+}
+.amr-motion-track { margin: 10px 0 14px; font-size: .8rem; color: var(--shell-muted); }
+.amr-motion-track i { position: relative; height: 4px; flex: 1; margin: 0 5px; background: var(--shell-line); }
+.amr-motion-track i::after {
+    content: "";
+    position: absolute;
+    left: calc(50% + 50% * var(--lean, 0));
+    top: 50%;
+    transform: translate(-50%,-50%);
+    display: block;
+    border-radius: 50%;
+    width: 13px;
+    height: 13px;
+    background: var(--shell-accent);
+}
+.amr-motion-setup details { margin: 4px 0 -6px; }
+.amr-motion-setup summary {
+    min-height: 44px;
+    padding: 12px 0;
+    cursor: pointer;
+    color: var(--shell-accent);
+    font-weight: 650;
+}
+.amr-motion-setup details p, .amr-motion-setup ul {
+    margin: 0 0 10px;
+    font-size: .85rem;
+    color: var(--shell-muted);
+}
+.amr-motion-setup ul { list-style: disc; padding-inline-start: 1.2rem; }
+.amr-motion-setup li + li { margin-top: 6px; }
