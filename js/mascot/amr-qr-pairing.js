@@ -106,12 +106,7 @@
             const id = app()?.currentTool?.id;
             const tasks = window.AmrTasks;
             const selected = window.AmrComparisons?.supportsTasks(id) ? tasks?.key(id) : null;
-            if (!sync.state().linked) {
-                await sync.create();
-                // A first connection changes storage scope. Retain the task only
-                // if its saved result really was imported into the new history.
-                if (selected && window.AmrResultMemory?.get(id,selected)) tasks.select(id,selected);
-            }
+            if (!sync.state().linked) await sync.create();
             if (request !== display) return;
             const invite = await sync.createQrInvite();
             if (request !== display) {

@@ -355,3 +355,20 @@ test('only the linked phone can match a QR task hint and the hint changes per sc
     assert.notEqual(await other.api.qrTaskHint(invite.token,tool,key),tag);
     assert.notEqual(await a.api.qrTaskHint((await a.api.createQrInvite()).token,tool,key),tag);
 });
+
+test('turning on sync preserves the imported task, without reusing it for a different link',async()=>{
+    const rpc=server(), tool='dataswamp', desk=browser(rpc), other=browser(rpc);
+    const picks=desk.tasks(), original=picks.key(tool);
+    const a=await picks.identifier(tool,'Morning'), b=await picks.identifier(tool,'Evening');
+    picks.select(tool,a);
+    desk.run(a,3,Date.now()-1000,tool);
+    desk.run(b,5,Date.now(),tool);
+    await desk.api.create();
+    assert.equal(picks.key(tool),a);
+    desk.api.disconnect();
+    assert.equal(picks.key(tool),original);
+    picks.select(tool,a);
+    await desk.api.join((await other.api.create()).code);
+    assert.equal(picks.key(tool),original);
+    assert.equal(desk.store.get(tool,a),null);
+});

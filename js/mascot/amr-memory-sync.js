@@ -321,9 +321,12 @@
             const next = {code,epoch:response.epoch,journal};
             // Preserve the original device-only history. A browser imports it once
             // so switching between different private codes never transfers a vault.
+            const activeImports = [];
             if (!storage.get(importedKey)) {
                 for (const record of memory.all()) {
                     const s = record.snapshot;
+                    if (window.AmrTasks?.key(s.tool) === s.taskKey)
+                        activeImports.push([s.tool,s.taskKey]);
                     const runId = ['i',record.savedAt.toString(36),s.tool,s.taskKey,s.fingerprint].join('.');
                     const corrected = value => Math.max(1, Math.min(networkTime(), value + (Math.abs(offset) > 5000 ? offset : 0)));
                     if (!queue(next.epoch, {...record, runId, savedAt:corrected(record.savedAt),
@@ -336,6 +339,13 @@
             scope(next);
             apply(response.rows, next.epoch);
             await refresh();
+            // The first import can change scope via QR, the settings button or
+            // manual pairing. Restore only acknowledged tasks that this tab
+            // originally brought across, never another link's selection.
+            if (link === next) for (const [tool,task] of activeImports) {
+                if (memory.get(tool,task) && window.AmrTasks.key(tool) === window.AmrComparisons.defaultKey(tool))
+                    window.AmrTasks.select(tool,task);
+            }
             return state();
         } catch (cause) {
             if (!link) notify('error', cause.message);
