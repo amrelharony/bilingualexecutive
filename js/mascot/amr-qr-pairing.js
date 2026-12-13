@@ -72,7 +72,20 @@
         async function check() {
             if (!current()) return;
             if (!document.hidden) {
-                try { if (!(await sync.qrActive(invite.token))) { closed(false); return; } }
+                try {
+                    if (!(await sync.qrActive(invite.token))) {
+                        if (!current()) return;
+                        // The phone retires the code and sends its acknowledgement
+                        // independently. The poll can win that race. Hide the QR
+                        // immediately but allow a delayed confirmation to arrive.
+                        image.hidden = true;
+                        qr.clear(canvas);
+                        intro.hidden = true;
+                        status.textContent = 'Checking for confirmation from your phone…';
+                        poll = setTimeout(() => closed(false), 4500);
+                        return;
+                    }
+                }
                 catch { /* Keep showing the time-limited code during a network interruption. */ }
             }
             if (current()) poll = setTimeout(check, 4500);

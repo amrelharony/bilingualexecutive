@@ -372,3 +372,55 @@ test('turning on sync preserves the imported task, without reusing it for a diff
     assert.equal(picks.key(tool),original);
     assert.equal(desk.store.get(tool,a),null);
 });
+
+test('a late phone acknowledgement still confirms a retired QR, but retirement alone never establishes success',async()=>{
+    const win=new EventTarget(), document=new EventTarget(), parts=new Map(), timers=new Map();
+    let serial=0, receive, closed=0, linked=0;
+    const element=selector=>{
+        if (!parts.has(selector)) {
+            const el=new EventTarget();
+            Object.assign(el,{querySelector:element,showModal(){this.open=true;},hidden:false});
+            parts.set(selector,el);
+        }
+        return parts.get(selector);
+    };
+    document.querySelector=element;
+    document.getElementById=element;
+    const channel={on(_kind,_filter,cb){receive=cb;return this;},subscribe(){}};
+    Object.assign(win,{
+        AmrMemorySync:{state:()=>({linked:true}),createQrInvite:async()=>({token:'abc',url:'https://app.example',expiresAt:Date.now()+300000}),qrActive:async()=>false},
+        AmrLinkQR:{draw:async()=>{},clear(){}},AmrQRScan:{read:()=>null},
+        Alpine:{store:()=>({supabase:{channel:()=>channel,removeChannel:()=>{closed++}}}),$data:()=>null}
+    });
+    win.addEventListener('amr-device-linked',()=>{linked++});
+    const env={window:win,document,crypto:webcrypto,TextEncoder,Event,
+        setTimeout(fn,ms){timers.set(++serial,{fn,ms});return serial;},clearTimeout(n){timers.delete(n);}};
+    const next=async()=>{
+        const [k,t]=[...timers].sort((a,b)=>a[1].ms-b[1].ms)[0];
+        timers.delete(k);
+        await t.fn();
+    };
+    runInNewContext(readFileSync(join(__dirname,'../js/mascot/amr-qr-pairing.js'),'utf8'),env);
+    const open=async()=>{
+        receive=null;
+        element('[data-amr-sync-qr]').dispatchEvent(new Event('click'));
+        for(let i=0;i<100&&!receive;i++)await new Promise(r=>setTimeout(r,2));
+        assert.equal(typeof receive,'function');
+        await next();
+        assert.equal(element('[data-amr-qr-image]').hidden,true);
+    };
+    await open();
+    assert.equal(closed,0);
+    receive({payload:{proof:'wrong'}});
+    assert.equal(linked,0);
+    const proof=Buffer.from(await webcrypto.subtle.digest('SHA-256',new TextEncoder().encode('amr-qr-received/abc'))).toString('hex');
+    receive({payload:{proof}});
+    assert.equal(linked,1);
+    assert.equal(closed,1);
+    assert.match(element('[data-amr-qr-status]').textContent,/Phone linked/);
+    await open();
+    await next();
+    assert.equal(linked,1);
+    assert.equal(closed,2);
+    assert.match(element('[data-amr-qr-status]').textContent,/QR code closed/);
+});
