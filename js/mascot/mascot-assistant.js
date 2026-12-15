@@ -2251,16 +2251,23 @@
         pause.onclick=async()=>{
           if (!active() || pause.disabled) return;
           pause.disabled=true;
-          try {
-            if (paused) await audio.resume();
-            else await audio.pause();
+          const update=held=>{
             if (!active()) return;
-            paused=!paused;
+            paused=held;
+            pause.disabled=false;
             pause.textContent=paused?'Resume':'Pause';
             voiceStatus.textContent=paused?'Paused':status;
             window.AmrCharacter?.speechEvent(sprite,paused?'pause':'resume');
+          };
+          try {
+            if (paused) {
+              voiceStatus.textContent='Resuming…';
+              await audio.resume(()=>update(false));
+            } else {
+              await audio.pause();
+              update(true);
+            }
           } catch { if (active()) failed('interrupted'); }
-          finally { if (active()) pause.disabled=false; }
         };
         audio.read(line.text,{
           sample, ahead:next?.lang.startsWith('en')?next.text:null,
@@ -2284,10 +2291,11 @@
             window.AmrCharacter?.speechEvent(sprite,'end',{});
             readLine(index+1);
           },
-          fail:()=>{
+          fail:reason=>{
             if (!active()) return;
-            if (available(true)) offerVoice(true);
-            else stopVoice();
+            if (!available(true)) return stopVoice();
+            if (reason==='interrupted') return failed(reason);
+            offerVoice(true);
           }
         });
         return;

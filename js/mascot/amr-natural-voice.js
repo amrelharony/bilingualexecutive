@@ -60,10 +60,37 @@
     if (!button || replay?.button !== button) replay = {button, cache:new Map()};
     const cache = replay.cache;
     const ctx = new Context();
-    const unlocked = ctx.resume();
+    // On Android an OS audio interruption can leave resume() pending, or
+    // suspend a started buffer without delivering its ended event.
+    const bounded = operation => {
+      let timeout;
+      const limit = new Promise((_, reject) => {
+        timeout = setTimeout(() => reject(Error('interrupted')), 4500);
+      });
+      return Promise.race([operation, limit]).finally(() => clearTimeout(timeout));
+    };
+    const unlocked = bounded(ctx.resume()).catch(() => { throw Error('interrupted'); });
     unlocked.catch(() => {});
     const cancel = new AbortController();
-    let closed = false, current, pending;
+    let closed = false, current, pending, watch, manual = false;
+    let clock, lastAdvance, resumed;
+    function resetClock() {
+      clock = ctx.currentTime;
+      lastAdvance = performance.now();
+    }
+    async function pause() {
+      manual = true;
+      await bounded(ctx.suspend());
+      if (ctx.state !== 'suspended') throw Error('interrupted');
+    }
+    async function resume(onPlayback) {
+      await bounded(ctx.resume());
+      if (ctx.state !== 'running' || closed) throw Error('interrupted');
+      resetClock();
+      manual = false;
+      if (Number.isFinite(clock)) resumed = onPlayback;
+      else onPlayback?.();
+    }
     function generate(text, progress) {
       if (closed) return Promise.reject(new Error('Canceled'));
       if (cache.has(text)) return Promise.resolve(cache.get(text));
@@ -122,37 +149,70 @@
           .then(raw=>ctx.decodeAudioData(raw)) : generate(text,progress);
         const [,buffer] = await Promise.all([unlocked,loaded]);
         if (closed) return;
-        if (ctx.state !== 'running' || !buffer?.duration) throw Error('Audio not ready');
+        if (ctx.state !== 'running') throw Error('interrupted');
+        if (!buffer?.duration) throw Error('Audio not ready');
         const source = ctx.createBufferSource();
         current = source;
         source.buffer = buffer;
         source.connect(ctx.destination);
+        let started = false;
+        const begin = () => {
+          if (resumed) {
+            const notify = resumed;
+            resumed = null;
+            notify();
+          }
+          if (started) return;
+          started = true;
+          start(buffer.duration);
+        };
+        // An accepted start() is not evidence of playback. Confirm that
+        // the clock advances, including after a user-initiated resume.
+        const check = () => {
+          if (closed || source !== current || manual) return;
+          if (ctx.state === 'running' && ctx.currentTime > clock) {
+            resetClock();
+            begin();
+          } else if (ctx.state === 'closed' || performance.now() - lastAdvance >= 2000) {
+            clearInterval(watch);
+            fail('interrupted');
+          }
+        };
         source.onended = () => {
           source.disconnect();
           if (closed || source !== current) return;
+          clearInterval(watch);
+          if (manual || ctx.state !== 'running' || ((!started || resumed) && !(ctx.currentTime > clock))) {
+            fail('interrupted');
+            return;
+          }
           current = null;
+          begin();
           end();
         };
+        resetClock();
         source.start();
-        start(buffer.duration);
+        if (Number.isFinite(clock)) watch = setInterval(check, 250);
+        else begin();
         if (ahead && !sample) {
           // Synthesize one line ahead without sending any text outside the tab.
           generate(ahead,null).catch(() => {});
         }
-      } catch {
-        if (!closed) fail();
+      } catch (error) {
+        if (!closed) fail(error?.message === 'interrupted' ? 'interrupted' : 'unavailable');
       }
     }
     function close() {
       if (closed) return;
       closed = true;
+      clearInterval(watch);
       cancel.abort();
       pending?.abort();
       if (current) { current.onended = null; current.stop(); current.disconnect(); }
       ctx.close().catch(()=>{});
       idle = setTimeout(release, 90000);
     }
-    return {read,close,pause:()=>ctx.suspend(),resume:()=>ctx.resume()};
+    return {read,close,pause,resume};
   }
   window.addEventListener('pagehide', () => { forget(); release(); });
   window.AmrNaturalVoice = {
