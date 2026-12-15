@@ -4,7 +4,7 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { runInNewContext } = require('node:vm');
 
-function fixture(tool='roi') {
+function fixture(tool='roi', editor=null) {
     const handlers={}, timers=new Map(), signals=[], saved=[];
     let tick=0, busy=false;
     const app={viewMode:'tools',currentTab:tool};
@@ -14,7 +14,7 @@ function fixture(tool='roi') {
     };
     const shell={_x_dataStack:[app],querySelector:()=>panel};
     const document={hidden:false,addEventListener:(k,fn)=>{handlers[k]=fn;},
-        querySelector:s=>s==='.app-shell'?shell:null};
+        querySelector:s=>s==='.app-shell'?shell:s==='#precise-value-dialog[open]' && editor?.open?editor:null};
     const Alpine={$data:()=>app,effect:fn=>fn(),nextTick:fn=>fn()};
     const window={Alpine,addEventListener(){},dispatchEvent(){},
         AmrOutcomeReaders:{[tool]:()=>({caption:'Settled result'})},
@@ -43,6 +43,22 @@ function fixture(tool='roi') {
         busy:()=>{busy=true;return stream.resultFor(panel);},
         flush(){for (const [id,fn] of timers) {timers.delete(id);fn();}}};
 }
+
+test('Applying an exact slider value reacts after the dialog closes once, unless another edit supersedes it',()=>{
+    let close;
+    const editor={open:true,addEventListener(name,fn,{once}){
+        assert.equal(name,'close');assert.ok(once);close=fn;
+    }};
+    const f=fixture('fintechimmune',editor);
+    f.field.type='range';
+    f.send('input');f.send('change');
+    assert.equal(f.signals.length,0);
+    editor.open=false;close();
+    assert.deepEqual(f.signals.map(s=>s.control),['slider']);
+    editor.open=true;f.send('input');
+    editor.open=false;f.field.type='number';f.send('input');close();
+    assert.deepEqual(f.signals.map(s=>s.control),['slider','number']);
+});
 
 test('partial IME edits cancel stale lookups and only the committed search earns a receipt',()=>{
     const f=fixture('glossary');

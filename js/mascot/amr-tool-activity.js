@@ -107,6 +107,17 @@
                 inputCue:director.inputCue(action.id, target),
                 caption:phase === 'invalid' || phase === 'calculating' ? '' : window.AmrPropCaptions?.[action.id] || ''});
         }
+        // The exact-value editor commits its range before it closes. Wait
+        // for that close event so Amr is visible again. Typing in the dialog
+        // and cancelling it never emit this underlying range input.
+        const editor = control === 'slider' && document.querySelector('#precise-value-dialog[open]');
+        if (editor) {
+            editor.addEventListener('close', () => {
+                if (!document.hidden && !editor.open && canFinish(action) && Date.now()-action.time < 1000)
+                    publish(action, 'tool-input', action.gesture);
+            }, {once:true});
+            return;
+        }
         publish(action, 'tool-input', action.gesture);
     }
     function clearFeedback() {
