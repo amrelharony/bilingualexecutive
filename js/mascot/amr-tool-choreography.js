@@ -218,12 +218,56 @@
     function cue(icon, action, side = 'center', level = .5, count = 1) {
         return { icon, action, side, level:unit(level), count:Math.max(1, Math.min(5, Math.round(count))) };
     }
+    // Read only fixed markup and coarse control states. Never copy a field's
+    // contents, label, DOM node or exact slider position into a performance.
+    function controlFor(target) {
+        if (!target || target.disabled || target.getAttribute?.('aria-disabled') === 'true') return '';
+        const attr = key => target.getAttribute?.(key);
+        const operation = attr('data-amr-manipulate');
+        if (['add','remove','reorder'].includes(operation)) return operation;
+        if (target.matches?.('[data-sim-advance]')) return 'advance';
+        const tag = target.tagName?.toLowerCase();
+        const type = target.type;
+        const role = attr('role');
+        if (type === 'checkbox' || role === 'checkbox' || role === 'switch')
+            return (type === 'checkbox' ? target.checked : attr('aria-checked') === 'true') ? 'toggle-on' : 'toggle-off';
+        // Native checked is post-change. Button clicks reach the capture
+        // listener before the toggle updates aria-pressed.
+        if (tag === 'button' && target.dataset?.amrChoice != null && target.dataset.amrSingleChoice == null &&
+            attr('aria-pressed') === 'true') return 'toggle-off';
+        if (type === 'radio' || target.matches?.('[data-amr-choice],[data-sim-choice],[data-sim-option],[data-sim-record],[role=radio],button[aria-pressed],[role=button][aria-pressed]')) return 'choice';
+        if (tag === 'select' || role === 'listbox' || role === 'combobox') return 'select';
+        if (type === 'range' || role === 'slider') return 'slider';
+        if (type === 'search' || role === 'searchbox') return 'search';
+        if (type === 'number' || role === 'spinbutton') return 'number';
+        if (['date','time','datetime-local','week','month'].includes(type)) return 'date';
+        if (tag === 'textarea' || target.isContentEditable || role === 'textbox' ||
+            tag === 'input' && (!type || ['text','email','url','tel'].includes(type))) return 'text';
+        return '';
+    }
+    // Two columns of the same tool deserve visibly different attention.
+    const pairs = {
+        expgap:['tp.score','tp.benchmark'], flow:['step.work','step.wait'],
+        vsm:['step.workTime','step.waitTime'], dataslo:['ds.target','ds.actual'],
+        vested:['k.current','k.target'], aivelocity:['phase.currentHours','phase.aiAssistedHours'],
+        twoinbox:['bizCandidate[','techCandidate['], skillmatrix:['inputs.bizSkills[','inputs.techSkills['],
+        embedthreat:['t.bankSignal','t.compSignal'], fintechimmune:['c.threatLevel','c.capability'],
+        sprintcheck:['$data.inputs.plannedPts','$data.inputs.completedPts']
+    };
     function inputCue(tool, target) {
         const id = target?.id || '';
+        const attr = key => target?.getAttribute?.(key);
+        const model = attr('x-model.number') || attr('x-model') || '';
+        const control = controlFor(target);
+        const icon = catalog[tool]?.[1] || 'card';
         if (tool === 'mysteryshop') {
-            if (id.startsWith('shop-own-')) return cue('phone','tap','right');
-            if (id.startsWith('shop-rival-')) return cue('phone','tap','left');
+            const side = attr('data-amr-side');
+            const action = control === 'toggle-off' ? 'shift' : 'tap';
+            if (id.startsWith('shop-own-') || side === 'own') return cue('phone',action,'right');
+            if (id.startsWith('shop-rival-') || side === 'rival') return cue('phone',action,'left');
         }
+        const column = pairs[tool]?.findIndex(prefix => model.startsWith(prefix));
+        if (column >= 0) return cue(icon,'move',column ? 'right' : 'left');
         if (tool === 'capex') {
             if (id === 'forge-capex-cost') return cue('coin','pulse');
             if (id === 'forge-capex-sensitivity') return cue('scale','balance');
@@ -233,17 +277,26 @@
             if (/cost-avoided|revenue/.test(id)) return cue('coin','grow','right');
             if (/squad|software/.test(id)) return cue('coin','move','left');
         }
-        if (tool === 'expgap') {
-            const field = target?.getAttribute?.('x-model.number');
-            if (field === 'tp.benchmark' || field === 'tp.score') {
-                return cue('tape','move',field === 'tp.score' ? 'left' : 'right');
-            }
+        if (control === 'slider') {
+            const min = Number(target.min || 0), max = Number(target.max || 100);
+            const fraction = max > min ? (target.valueAsNumber - min) / (max - min) : .5;
+            return cue(icon,'move',fraction < .34 ? 'left' : fraction > .66 ? 'right' : 'center');
         }
-        // Only use the control shape. Never send field text to the character.
-        if (target?.matches?.('select,[role=listbox],[role=combobox]')) return cue('card','shift');
-        if (target?.matches?.('input[type=range],[role=slider]')) return cue('tape','move');
-        if (target?.matches?.('input[type=date],input[type=time]')) return cue('clock','tap');
-        if (target?.matches?.('textarea,input[type=text],[contenteditable=true]')) return cue('pencil','tap');
+        if (control === 'search') return cue('search','move');
+        if (control === 'text') return cue('pencil','tap');
+        if (control === 'date') return cue('clock','tap');
+        if (control === 'advance') return cue('book','shift','right');
+        if (control === 'remove' || control === 'toggle-off') return cue(icon,'shift','left');
+        if (control === 'add' || control === 'reorder' || control === 'select') return cue(icon,'shift','right');
+        if (tool === 'ticker' && control === 'choice') return cue('clock','tap');
+        if (control === 'choice' || control === 'toggle-on') return cue(icon,'tap');
+        if (control === 'number') {
+            if (/salary|spend|avgrate|cost|hourlyRate/.test(id || model)) return cue('coin','pulse');
+            if (/frequency|weeks|duration|hoursWasted/.test(id || model)) return cue('clock','pulse');
+            if (/attendees|teamSize/.test(id || model)) return cue('person','tap');
+            if (model === 'd.score') return cue('chart','tap');
+            return cue(icon,'tap');
+        }
         return null;
     }
 
@@ -412,6 +465,51 @@
         lift:    [[0,null,null,.9],[1,'appear','right',1.05],[2,'grow','right',1.45],[1,null,null,1.25]],
         balance: [[1,'appear','left',1.25],[2,'appear','right',1.35],[1,'balance','center',1.8]]
     };
+    // Hand contacts and gaze run independently of the optional illustrated
+    // effects. Balanced can use the actual prop without displaying a badge.
+    const handling = {
+        choice:'press', 'toggle-on':'press', 'toggle-off':'release', number:'press',
+        text:'write', search:'scan', slider:'adjust', date:'turn', select:'turn',
+        advance:'turn', add:'place', remove:'release', reorder:'sort'
+    };
+    function motionTrack(activity, phase, result, order, beats, finish, mode) {
+        if (mode === 'quiet' || mode === 'professional') return order.map(() => null);
+        const [gesture,icon] = catalog[activity.tool];
+        const [,action,side] = gestures[gesture].find(([frame,a]) => frame === 2 && a);
+        const {scene,consequences,level,beforeLevel} = activity.staging || {};
+        const field = activity.inputCue;
+        const outcome = scene?.find(step => step.beat.action === 'balance')?.beat ||
+            scene?.find(step => step.pose === 2)?.beat || consequences?.[0];
+        const reviewing = ['changed','improved','worse'].includes(phase);
+        return order.map((frame,i) => {
+            if (frame === 0 || finish && i === order.length - 1) return null;
+            const presenting = frame === 3 || frame === 4;
+            let contact = beats[i] || (result ? outcome : field) || cue(icon,action,side,level);
+            let move = gesture;
+            if (presenting) move = 'present';
+            else if (phase === 'invalid' || phase === 'calculating') move = 'inspect';
+            else if (result) {
+                if (reviewing && i < 2 && mode !== 'playful' && !outcome) {
+                    contact = cue(icon,'balance',i ? 'right' : 'left',i ? level : beforeLevel);
+                }
+                if (contact.action === 'balance') move = 'balance';
+                else if (contact.icon === 'ticket') move = 'sort';
+                else if (contact.icon === 'tape') move = 'measure';
+                else if (contact.icon === 'phone') move = 'press';
+                else if (contact.icon === 'search') move = 'inspect';
+            } else {
+                move = handling[activity.control] || gesture;
+                if (field?.icon === 'phone' && move === 'write') move = 'press';
+                if (field?.action === 'balance' || field?.icon === 'coin' && field.side !== 'center') move = 'balance';
+                else if (field?.action === 'move' && field.side !== 'center' && move !== 'adjust') move = 'compare';
+                if (phase === 'edit' && i === 0) move = 'inspect';
+            }
+            // Anticipate a contact, then relax the grip once it is complete.
+            if (frame === 1 && !presenting && move !== 'inspect' && !reviewing)
+                move = i === 0 || order[i - 1] === 0 ? 'reach' : 'settle';
+            return {...contact,move};
+        });
+    }
     function compose(activity, pose, mode) {
         const [gesture, icon, tempo] = catalog[activity.tool];
         const result = pose === 'tool-result';
@@ -438,34 +536,48 @@
                 beat={...beat,action:'appear'};
             beats.push(beat);
         }
+        const [,motion,side] = gestures[gesture].find(([frame,action]) => frame === 2 && action);
+        const field = activity.inputCue || cue(icon,motion,side);
         function useProp() {
+            let pending = result ? null : activity.inputCue;
             for (const [frame, action, side, duration] of gestures[gesture]) {
-                put(frame, duration, action && (activity.inputCue || cue(icon,action,side,level)));
+                if (activity.inputCue && !result) {
+                    const contact = frame === 2 && action && pending;
+                    put(frame, duration, contact || null);
+                    if (contact) pending = null;
+                } else put(frame, duration, action && cue(icon,action,side,level));
             }
         }
         if (mode === 'quiet' || mode === 'professional') {
             put(result && !concern ? 3 : 2,1);
         } else if (mode !== 'playful') {
-            // One small movement of this tool's own prop. Keep the longer
-            // demonstration available in Playful, with no overlays by default.
-            if (!result) {
-                if (phase === 'start') put(0,1.4);
-                put(phase === 'invalid' ? 2 : 1,1.55);
-                put(phase === 'invalid' ? 1 : 2,1.85);
-            } else {
-                put(phase === 'changed' || phase === 'preview' ? 1 : 2,2);
-                if (phase === 'improved' && !mixed && !concern) put(1,1.65);
+            if (result) {
+                const compare = ['changed','improved','worse'].includes(phase);
+                put(compare || phase === 'preview' ? 1 : 2,2);
+                if (compare) put(2,1.8);
                 put(approval ? 4 : concern ? 2 : 3,2.2);
+            } else if (phase === 'invalid') {
+                put(2,2.3); put(1,1.65);
+            } else if (phase === 'calculating' || activity.control === 'search') {
+                put(1,1.4); put(2,2.8);
+            } else if (['remove','toggle-off'].includes(activity.control)) {
+                put(2,2); put(1,1.7); put(0,1);
+            } else if (phase === 'edit') {
+                put(2,1.25); put(1,1.05); put(2,2);
+            } else {
+                if (phase === 'start') put(0,1.1);
+                const sustained = ['slider','text','reorder'].includes(activity.control);
+                put(1,sustained ? 1.15 : 1.35);
+                put(2,sustained ? 2.55 : 2.05);
+                if (phase !== 'start' && ['choice','toggle-on','add','advance','select'].includes(activity.control)) put(1,1.15);
             }
         } else if (!result) {
-            const [,motion,side] = gestures[gesture].find(([frame,action]) => frame === 2 && action);
-            const field = activity.inputCue || cue(icon,motion,side);
             if (phase === 'invalid') {
                 put(2,1.1);
                 put(1,1.5,cue('search','pulse',field.side));
                 put(2,1.2);
             } else if (phase === 'edit') {
-                put(2,1.4,cue('pencil','shift','left'));
+                put(2,1.4,cue(field.icon,'shift',field.side,field.level));
                 put(1,.8);
                 put(2,1.75,field);
                 put(1,1);
@@ -514,12 +626,13 @@
         // Let the result settle before returning to the workspace pose.
         const total = timing.reduce((sum, ms) => sum + ms, 0);
         // Even a detailed replay settles before the next action.
-        const max = result ? 3500 : 1100;
+        const max = result ? 3500 : mode === 'balanced' ? 960 : 1100;
         if (total > max) for (let i = 0; i < timing.length; i++) timing[i] = Math.round(timing[i] * max / total);
         // Use a shared attentive portrait for the final warning (and the still).
         // The preceding action keeps the tool-specific prop in hand.
         const finish = result && concern ? 'expression@1' : null;
-        return {order, timing, beats, phase, finish, still:order.length - 1, loop:-1};
+        const motions = motionTrack(activity,phase,result,order,beats,finish,mode);
+        return {order, timing, beats, motions, phase, finish, still:order.length - 1, loop:-1};
     }
     // A fresh activity restarts the sequence. Repaints from movement, tool
     // typing bursts or geometry changes retain the same immutable track.
@@ -534,6 +647,6 @@
         return track;
     }
     window.AmrToolChoreography = Object.freeze({
-        tools:Object.freeze(Object.keys(catalog)), compare, details, inputCue, plan
+        tools:Object.freeze(Object.keys(catalog)), compare, details, controlFor, inputCue, plan
     });
 })();

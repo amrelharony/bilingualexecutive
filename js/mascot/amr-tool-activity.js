@@ -5,7 +5,7 @@
     if (!shell) return;
     const excluded = 'nav,[role=tablist],.forge-field-guide,.forge-view-switch,.radar-page-picker,.radar-page-moves,.study-segments,[data-forge-display-unit],.run-review,.amr-scenario-open,.amr-task-switch';
     const fields = 'textarea,select,input:not([type=button],[type=submit],[type=reset],[type=hidden],[type=password],[type=file])';
-    const choices = '[data-amr-choice],[data-sim-choice],[data-sim-option],[role=radio],button[aria-pressed],[role=button][aria-pressed]';
+    const choices = '[data-amr-choice],[data-amr-manipulate],[data-sim-choice],[data-sim-option],[role=radio],button[aria-pressed],[role=button][aria-pressed]';
     const acceptsEmpty = new Set(['translator','glossary','library','board']);
     let intent;
     let observer;
@@ -19,7 +19,6 @@
     let finishPending;
     let receiver;
     let observingRoute = false;
-    let lastInput;
 
     function route() {
         if (!window.Alpine || !shell._x_dataStack) return '';
@@ -43,7 +42,7 @@
         clearTimeout(resultTimer);
         clearTimeout(pendingCue);
         stopObserving();
-        intent = latest = lastInput = finishPending = null;
+        intent = latest = finishPending = null;
     }
     function setCurrent(record) {
         if (!record && !currentResult) return;
@@ -72,6 +71,9 @@
     function validIntent(action, leaving = false) {
         return action && intent === action && action.id === route() && workspace(action.panel, leaving) === action.panel;
     }
+    function canFinish(action) {
+        return validIntent(action) && !action.completed && !action.composing && !action.draftOnly;
+    }
     function publish(action, kind, outcome) {
         if (!validIntent(action)) return;
         const detail = outcome || Object.freeze({tool:action.id, tone:'neutral',
@@ -89,17 +91,19 @@
             return;
         }
         const now = Date.now();
-        const continuous = prior?.editTarget === target && prior?.gesture && !prior.completed;
+        const control = director.controlFor?.(target) || '';
+        const continuous = prior?.editTarget === target && prior?.gesture?.control === control && !prior.completed;
         const elapsed = continuous ? now - prior.gestureAt : Infinity;
         // A held slider or keyboard produces many native events. Let the
         // hands complete one motion before starting another, even on edits.
         if (elapsed < 900 && phase !== 'invalid' && prior.gesture.phase !== 'invalid' &&
+            phase !== 'calculating' && prior.gesture.phase !== 'calculating' &&
             !(phase === 'edit' && prior.gesture.phase !== 'edit')) {
             action.gesture = prior.gesture;
             action.gestureAt = prior.gestureAt;
         } else {
             action.gestureAt = now;
-            action.gesture = Object.freeze({tool:action.id, phase, tone:'neutral',
+            action.gesture = Object.freeze({tool:action.id, phase, control, tone:'neutral',
                 inputCue:director.inputCue(action.id, target),
                 caption:phase === 'invalid' || phase === 'calculating' ? '' : window.AmrPropCaptions?.[action.id] || ''});
         }
@@ -168,6 +172,7 @@
         clearTimeout(pendingCue);
         finishPending = null;
         stopObserving();
+        latest = null;
         intent = { panel, id, lastEdit, time: Date.now(), completed: false };
         return intent;
     }
@@ -178,7 +183,7 @@
             .some(field => field.getClientRects().length);
     }
     function result(action, ready = () => true, source = 'explicit') {
-        if (!validIntent(action) || action.completed || !validFields(action.panel)) return;
+        if (!canFinish(action) || !validFields(action.panel)) return;
         clearTimeout(resultTimer);
         const delay = Math.max(0, 700 - (Date.now() - action.lastEdit));
         // Read a confirmed output after the current bindings settle, while its panel is still visible.
@@ -235,12 +240,15 @@
         outputs.forEach(output => observer.observe(output, { childList: true, subtree: true, characterData: true }));
         observeTimer = setTimeout(stopObserving, 3500);
     }
-    function edit(target, panel, correcting = false) {
+    function edit(target, panel, correcting = false, nativeEvent = '') {
         // Several letters can refine the same search without replacing its final matching row.
         const prior = intent;
         const carry = prior?.editTarget === target && !prior.completed && Date.now() - prior.lastEdit < 700
             ? prior.liveReady : null;
         const action = remember(panel);
+        if (nativeEvent === 'input' || nativeEvent === 'compositionend') action.nativeTarget = target;
+        if (nativeEvent === 'compositionend') action.committedIME = true;
+        action.draftOnly = target.dataset?.amrManipulate != null;
         editedPanels.add(panel);
         clearTimeout(resultTimer);
         if ((target.validity && !target.validity.valid) || (target.matches('input[type=number]') && target.value === '')) {
@@ -265,6 +273,9 @@
             prior?.editTarget ? 'work' : 'start';
         touched.add(target);
         working(action,phase,target,prior);
+        // Adding or rearranging draft rows can rebuild the visible output
+        // container without producing a fresh result.
+        if (action.draftOnly) return;
         // These catalog searches filter local data synchronously. Two different
         // queries can both return zero rows without a DOM mutation to observe.
         if (acceptsEmpty.has(action.id) && target.matches('input[type=search]')) {
@@ -278,16 +289,40 @@
     function fieldEdit(event) {
         const target = event.target;
         if (!target.matches?.(fields) || target.disabled || target.readOnly || target.closest(excluded)) return;
-        if (event.type === 'change' && target === lastInput) { lastInput = null; return; }
         const panel = workspace(target);
-        if (panel) {
-            edit(target, panel, /^(delete|history|insertReplacement)/.test(event.inputType || ''));
-            lastInput = event.type === 'input' ? target : null;
+        if (!panel) return;
+        // IME candidates can update bound outputs. Cancel the old observation
+        // immediately, but wait for the committed edit before reacting or saving.
+        if (event.isComposing) {
+            if (intent?.composing !== target) {
+                remember(panel).composing = target;
+                editedPanels.add(panel);
+                clearFeedback();
+            }
+            return;
         }
+        if (event.type === 'compositionend' && (intent?.composing !== target || event.data === '')) return;
+        // Some browsers send a final input after compositionend. A native
+        // change paired with input must also leave the pending receipt intact.
+        if (intent?.nativeTarget === target) {
+            if (event.type === 'change') { intent.nativeTarget = null; return; }
+            if (intent.committedIME && /^(insertFromComposition|insertCompositionText)$/.test(event.inputType)) {
+                intent.committedIME = false;
+                return;
+            }
+        }
+        edit(target, panel, /^(delete|history|insertReplacement)/.test(event.inputType || ''), event.type);
     }
     // Capture before Alpine updates its bound outputs. The typed value is never read.
     document.addEventListener('input', fieldEdit, true);
+    document.addEventListener('compositionend', fieldEdit, true);
     document.addEventListener('change', fieldEdit, true);
+    document.addEventListener('beforetoggle', event => {
+        if (event.newState === 'open' && event.target.matches?.('dialog')) {
+            latest = null;
+            clearTimeout(pendingCue);
+        }
+    }, true);
     function prepareProp(event) {
         const field = event.target.closest?.('input,textarea,select,button,[role=radio],[role=button]');
         if (field && workspace(field)) window.AmrArt?.warmTool(route());
@@ -295,17 +330,23 @@
     document.addEventListener('focusin', prepareProp, true);
     document.addEventListener('pointerdown', prepareProp, { capture:true, passive:true });
     document.addEventListener('click', event => {
-        const control = event.target.closest?.('button,[role=radio],[role=button],input[type=submit],summary,[data-amr-choice]');
+        const control = event.target.closest?.('button,[role=radio],[role=button],input[type=submit],summary,[data-amr-choice],[data-amr-manipulate]');
         if (!control || control.matches(':disabled,[aria-disabled=true],[data-amr-single-choice][aria-pressed=true],[role=radio][aria-checked=true]') || control.closest(excluded)) return;
         const panel = workspace(control);
         if (!panel) return;
+        const advance = control.matches('[data-sim-advance]');
+        const record = control.dataset?.simRecord;
         if (control.matches('[data-forge-run],[data-radar-run],[data-amr-run],[type=submit]') && !validFields(panel)) {
             const invalid = remember(panel);
             editedPanels.add(panel);
             clearFeedback();
             working(invalid,'invalid',control);
-        } else if (control.matches(choices) || (control.dataset.simRecord && control.dataset.simRecord !== 'false')) edit(control, panel);
-        else remember(panel).origin = control;
+        } else if (!advance && record !== 'false' && (control.matches(choices) || record)) edit(control, panel);
+        else {
+            const action = remember(panel);
+            action.origin = control;
+            if (advance && record !== 'false') working(action, 'work', control);
+        }
     }, true);
     document.addEventListener('submit', event => {
         const panel = workspace(event.target);
@@ -427,7 +468,7 @@
         },
         resultFor(target) {
             const panel = workspace(target);
-            const action = panel && intent?.panel === panel ? intent : null;
+            const action = panel && intent?.panel === panel && canFinish(intent) ? intent : null;
             if (action) action.review = window.RunReview?.decision(panel);
             if (action && window.AmrToolChoreography) {
                 clearTimeout(pendingCue);

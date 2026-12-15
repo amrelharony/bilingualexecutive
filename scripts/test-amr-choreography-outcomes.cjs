@@ -21,7 +21,8 @@ function verify(track) {
     assert.ok(track.timing.reduce((sum, t) => sum + t,0) <= 3510);
     assert.ok(track.order[track.still] !== undefined);
     assert.equal(track.loop,-1);
-    for (const b of track.beats.filter(Boolean)) {
+    assert.equal(track.order.length,track.motions.length);
+    for (const b of [...track.beats,...track.motions].filter(Boolean)) {
         assert.ok(icons.has(b.icon));
         assert.ok(effects.has(b.action));
         assert.ok(['left','right','center'].includes(b.side));
@@ -29,6 +30,79 @@ function verify(track) {
         assert.ok(Number.isInteger(b.count) && b.count >= 1 && b.count <= 5);
     }
 }
+test('Balanced uses the illustrated grip without a verdict or effects for each control on every tool', () => {
+    const controls = {
+        choice:'press', 'toggle-on':'press', 'toggle-off':'release', text:'write', number:'press',
+        slider:'adjust', select:'turn', search:'scan', date:'turn', advance:'turn',
+        add:'place', remove:'release', reorder:'sort'
+    };
+    for (const tool of api.tools) {
+        for (const [control,move] of Object.entries(controls)) {
+            const plan=api.plan({tool,control,phase:'work'},'tool-input');
+            verify(plan);
+            assert.ok(plan.motions.some(m=>m?.move===move),tool+' '+control);
+            assert.ok(!plan.beats.some(Boolean) && plan.order.every(i=>i<=2));
+            assert.ok(plan.timing.reduce((n,t)=>n+t,0)<=965 && plan.order.length<=3);
+        }
+        const change=api.plan({tool,phase:'changed',staging:{beforeLevel:.2,level:.7}},'tool-result');
+        assert.deepEqual(Array.from(change.motions,m=>m.move),['balance','balance','present']);
+        assert.deepEqual(Array.from(change.motions.slice(0,2),m=>m.level),[.2,.7]);
+        const caution=api.plan({tool,phase:'improved',tone:'caution'},'tool-result');
+        assert.equal(caution.motions.at(-1),null);
+        assert.equal(caution.finish,'expression@1');
+    }
+});
+
+test('Field cues read markup, never the typed value, and preserve the intended side of real comparisons', () => {
+    const target = (model,type='number',props={})=>({
+        tagName:'INPUT',type,getAttribute:key=>key==='x-model.number'?model:null,
+        get value(){throw Error('read field contents');},get textContent(){throw Error('read label');}, ...props
+    });
+    for (const [tool,left,right] of [
+        ['expgap','tp.score','tp.benchmark'],['flow','step.work','step.wait'],
+        ['vsm','step.workTime','step.waitTime'],['dataslo','ds.targetUptime','ds.actualUptime'],
+        ['fintechimmune','c.threatLevel','c.capability'],['sprintcheck','$data.inputs.plannedPts','$data.inputs.completedPts'],
+        ['vested','k.current','k.target'],['aivelocity','phase.currentHours','phase.aiAssistedHours'],
+        ['twoinbox','bizCandidate[dim]','techCandidate[dim]'],['skillmatrix','inputs.bizSkills[key]','inputs.techSkills[key]'],
+        ['embedthreat','t.bankSignal','t.compSignal']
+    ]) {
+        assert.equal(api.inputCue(tool,target(left)).side,'left',tool);
+        assert.equal(api.inputCue(tool,target(right)).side,'right',tool);
+    }
+    for (const [type,control] of [['text','text'],['search','search'],['checkbox','toggle-off'],['range','slider'],
+        ['date','date'],['password',''],['file','']]) {
+        const field=target('privateField',type);
+        assert.equal(api.controlFor(field),control);
+        assert.ok(!JSON.stringify(api.inputCue('roi',field)).includes('privateField'));
+    }
+    assert.equal(api.controlFor(target('','checkbox',{checked:true})),'toggle-on');
+    const tag={tagName:'BUTTON',dataset:{amrChoice:''},getAttribute:k=>({'aria-pressed':'true','data-amr-side':'own'})[k]};
+    assert.equal(api.controlFor(tag),'toggle-off');
+    const tagCue=api.inputCue('mysteryshop',tag);
+    assert.equal(tagCue.action,'shift');
+    assert.equal(tagCue.side,'right');
+    const range=n=>api.inputCue('flow',target('','range',{min:'-100',max:'100',valueAsNumber:n}));
+    assert.deepEqual(range(-79),range(-99));
+    assert.deepEqual([-79,0,71].map(n=>range(n).side),['left','center','right']);
+});
+
+test('Only real amounts steer a tool comparison, and quiet settings suppress hand cues', () => {
+    try {
+        for (const [ownScore,rivalScore,side] of [[2,4,'left'],[8,3,'right'],[2,2,'center']]) {
+            const staging=api.details('mysteryshop',{result:{ownScore,rivalScore}},{},null,'first');
+            const activity={tool:'mysteryshop',phase:'first',staging};
+            window.AmrLife.mode='balanced';
+            const plan=api.plan(activity,'tool-result');
+            assert.equal(plan.motions[0].side,side);
+            assert.equal(plan.motions[0].move,'balance');
+            for (const mode of ['quiet','professional']) {
+                window.AmrLife.mode=mode;
+                assert.ok(!api.plan(activity,'tool-result').motions.some(Boolean));
+            }
+        }
+    } finally { window.AmrLife.mode='balanced'; }
+});
+
 test('every illustrated tool has a finite, memoized input, correction and result sequence', () => {
     const atlases = readdirSync(join(__dirname,'../assets/companion/tool-actions'))
         .filter(f => f.endsWith('.webp')).map(f=>f.slice(0,-5)).sort();

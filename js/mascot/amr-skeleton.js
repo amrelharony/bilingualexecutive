@@ -102,6 +102,31 @@
     function contact(rig,beat,phase,u,breath) {
         const action=beat?.action,side=beat?.side==='left'?-1:beat?.side==='right'?1:0;
         const pulse=Math.sin(Math.PI*u),follow=Math.sin(2*Math.PI*u);
+        // One bounded stroke per contact. Both wrists follow the same
+        // transform and return to the illustrated grip at either boundary.
+        if (beat?.move) {
+            const weight=.6+.4*beat.level;
+            switch (beat.move) {
+                case 'reach': return [side*1.35*pulse,-1.4*pulse,.012*side*pulse];
+                case 'settle': return [0,.55*pulse,0];
+                case 'press': case 'mark': case 'stamp':
+                    return [side*1.45*pulse,1.85*pulse-.6*follow,-.017*side*follow];
+                case 'write': return [2*follow,.6*follow-.8*pulse,-.026*follow];
+                case 'release': return [-1.8*pulse,-1.4*pulse,.03*pulse];
+                case 'scan': case 'trace': return [2.4*follow,-.9*pulse,.016*follow];
+                case 'adjust': case 'dial': case 'turn':
+                    return [1.9*side*pulse,-.45*pulse,.037*(side || 1)*pulse];
+                case 'compare': case 'balance':
+                    return [side*1.9*pulse,-.9*pulse,side*.043*weight*pulse];
+                case 'sort': case 'move': case 'measure': case 'plot':
+                    return [(side || 1)*2.4*pulse,-1.1*pulse,.021*follow];
+                case 'inspect': case 'listen': return [.65*side*pulse,-1.55*pulse,.013*follow];
+                case 'present': case 'lift': case 'open':
+                    return [.5*side*pulse,-2.4*weight*pulse,.012*follow];
+                case 'place': case 'build': case 'connect': case 'guard':
+                    return [1.35*side*pulse,-1.5*follow,.015*side*pulse];
+            }
+        }
         const check=phase==='invalid' || phase==='worse' || phase==='changed';
         const present=phase==='improved' || phase==='positive';
         const pen=rig.file==='amr-motion-write' || beat?.icon==='pencil' || rig.file==='life/desk' && rig.slot>3;
@@ -209,7 +234,7 @@
     }
     function fineMotion(s,parts,u) {
         const {rig,x,y,time:t,clip,index}=s;
-        const head=parts[3],beat=clip?.beats?.[index],phase=clip?.phase;
+        const head=parts[3],beat=clip?.motions?.[index] || clip?.beats?.[index],phase=clip?.phase;
         const {eyes,digits}=rig.detail;
         const [left,right]=eyes.map(q=>move(head,q.iris));
         const tilt=Math.atan2(right[1]-left[1],right[0]-left[0]);
@@ -236,7 +261,8 @@
                 stamp(s,move(head,eye.brow),side*.15*attention,-strength*brow,9,3.1,tilt);
             }
         }
-        const impulse=Math.sin(Math.PI*u),tap=/^(tap|pulse|stamp)$/.test(beat?.action);
+        const impulse=Math.sin(Math.PI*u),tap=beat?.move ? ['press','mark','stamp'].includes(beat.move) :
+            /^(tap|pulse|stamp)$/.test(beat?.action);
         for(const {i,k,root,tip,confidence} of digits) {
             const hand=parts[8+8*k];
             const press=tap && i===1 ? impulse*.58 : 0;
@@ -446,6 +472,29 @@
             return false;
         }
     }
+    // Gaze leads the neck. Ease from the last visible direction across
+    // changes of grip, then face the reader again to present the result.
+    function followProp(s,motion,elapsed) {
+        const {rig}=s;
+        if (!motion?.move || rig.faceGrip || s.contact ||
+            s.tracking?.closest?.('[data-scrolling],[data-yielding],[data-dragging]')) {
+            s.propFocus=null;
+            return;
+        }
+        const focus=s.propFocus ||= {x:s.x,y:s.y,eyeX:s.eyeX,eyeY:s.eyeY};
+        const up=motion.move==='present' || motion.move==='settle';
+        const side=motion.side==='left' ? -1 : motion.side==='right' ? 1 : 0;
+        const grip=clamp((rig.grip[0]-rig.p[0][0])/44);
+        const x=up ? 0 : clamp(.62*side+.38*grip);
+        const y=up ? 0 : clamp((rig.grip[1]-rig.p[0][1])/90,.35,.85);
+        const eyes=1-Math.exp(-elapsed/56),head=1-Math.exp(-elapsed/128);
+        focus.eyeX+=(x-focus.eyeX)*eyes;
+        focus.eyeY+=(y-focus.eyeY)*eyes;
+        focus.x+=(.67*x-focus.x)*head;
+        focus.y+=(.76*y-focus.y)*head;
+        s.eyeX=focus.eyeX;s.eyeY=focus.eyeY;
+        s.x=focus.x;s.y=focus.y;
+    }
     function render(sprite,s,now) {
         if (!s.src && !capture(s)) {clear(sprite,true);sprite.dataset.skeleton='still';return;}
         const {rig,clip,index}=s;
@@ -485,7 +534,9 @@
         const cue=s.pose==='speaking' && sprite.dataset.prosody;
         const stress=cue==='emphasis' ? 1 : cue==='question' ? .72 : cue==='pause' ? -.28 : 0;
         s.emphasis+=(stress-s.emphasis)*.55;
-        const parts=sample(rig,s.time,u,s.x,s.y,clip?.beats?.[index],clip?.phase,s.emphasis,s.shoulderX,acknowledge);
+        const motion=clip?.motions?.[index] || clip?.beats?.[index];
+        followProp(s,motion,elapsed);
+        const parts=sample(rig,s.time,u,s.x,s.y,motion,clip?.phase,s.emphasis,s.shoulderX,acknowledge);
         deform(s.mesh,parts,s.uv);
         fineMotion(s,parts,u);
         raster(s);

@@ -135,6 +135,26 @@
             transient = null;
             render();
         }
+        function endInteraction() {
+            lastInput = lastLive = null;
+            clearTransient();
+        }
+        function continuingInput(activity) {
+            const now = Date.now();
+            const status = ['invalid','calculating'].includes(activity?.phase) ? activity.phase : 'editing';
+            const cue = activity?.inputCue;
+            // A changed prop or control deserves a fresh gesture. The value,
+            // slider position and ordinary typing phases never restart one.
+            const gesture = [activity?.control, cue?.icon, cue?.action, cue?.side].join('/');
+            const continuous = lastInput && lastInput.tool === activity?.tool && lastInput.status === status &&
+                now - lastInput.time < (status === 'invalid' ? 3000 : 1400);
+            if (continuous && (status !== 'editing' || lastInput.gesture === gesture || now - lastInput.shown < 500)) {
+                lastInput.time = now;
+                return true;
+            }
+            lastInput = {tool:activity?.tool, status, gesture, shown:now, time:now};
+            return false;
+        }
         function react(pose, message = reactions[pose], activity) {
             if (!Object.hasOwn(reactions, pose) || document.hidden || thinking || covered()) return;
             const style = mode();
@@ -144,12 +164,7 @@
             if (pose === 'tool-input') {
                 // Any edit invalidates the last verdict, even with input animation off.
                 if (style === 'professional') return clearTransient();
-                const now = Date.now();
-                const invalid = activity?.phase === 'invalid';
-                const continuous = lastInput?.tool === activity?.tool && lastInput?.invalid === invalid &&
-                    now - lastInput.time < (invalid ? 3000 : 1400);
-                lastInput = {tool:activity?.tool, invalid, time:now};
-                if (continuous && style !== 'playful') {
+                if (style !== 'playful' && continuingInput(activity)) {
                     if (transient?.[0] === 'tool-result') clearTransient();
                     return;
                 }
@@ -219,24 +234,21 @@
         }
         window.addEventListener('amr-mode-change', reset);
         reduced?.addEventListener?.('change', reset);
-        window.addEventListener('amr-chat-loaded', clearTransient);
-        window.addEventListener('amr-task-changing', () => {
-            lastInput = lastLive = null;
-            clearTransient();
-        });
+        window.addEventListener('amr-chat-loaded', endInteraction);
+        window.addEventListener('amr-task-changing', endInteraction);
         document.addEventListener('click', event => {
             // Returning to the form ends the review, even before the next keystroke.
             if (event.target.closest?.('[aria-controls="app-options-panel"],.radar-report-nav button,.forge-view-switch [aria-controls$="-form"]'))
-                clearTransient();
+                endInteraction();
         },true);
         document.addEventListener('beforetoggle', event => {
-            if (event.newState === 'open' && event.target.matches?.('dialog')) clearTransient();
+            if (event.newState === 'open' && event.target.matches?.('dialog')) endInteraction();
         },true);
         document.addEventListener('close', event => {
-            if (event.target.matches?.('dialog')) clearTransient();
+            if (event.target.matches?.('dialog')) endInteraction();
         },true);
         document.addEventListener('visibilitychange', () => {
-            if (document.hidden) { lastInput = lastLive = null; clearTransient(); }
+            if (document.hidden) endInteraction();
             refreshCalendar();
         });
         window.addEventListener('pageshow', refreshCalendar);

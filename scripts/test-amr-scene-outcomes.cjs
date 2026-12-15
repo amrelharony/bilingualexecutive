@@ -265,6 +265,37 @@ test('the page stays settled during an edit burst, duplicate runs, dialog use an
     document.hidden=false;documentEvents.visibilitychange();assert.equal(pose(),'tool-roi');
     document.activeElement={matches:()=>true};receipt({live:true});assert.equal(pose(),'tool-roi');
     document.activeElement=null;
+    const gesture=(control, side, phase='edit', level=.5)=>signal('tool-input',{
+        tool:'roi',phase,control,inputCue:{icon:'coin',action:'move',side,level}
+    });
+    const current=()=>window.AmrPose.current.activity;
+    clock+=1800;
+    gesture('number','left','start');
+    const first=current();
+    clock+=150;gesture('number','right');
+    assert.equal(current(),first,'rapid changes must not flicker');
+    clock+=400;gesture('number','right');
+    assert.equal(current().inputCue.side,'right','a different prop can respond inside a typing burst');
+    clock+=550;gesture('slider','right');
+    assert.equal(current().control,'slider');
+    const slider=current();
+    for (let i=0;i<6;i++) {clock+=360;gesture('slider','right','work',i/6);}
+    assert.equal(current(),slider,'dragging a slider is one gesture');
+    gesture('slider','right','calculating');
+    assert.equal(current().phase,'calculating');
+    const busy=current();
+    clock+=550;gesture('choice','left','calculating');
+    assert.equal(current(),busy,'repeated busy signals must not restart the pose');
+    gesture('slider','right','invalid');
+    assert.equal(current().phase,'invalid');
+    gesture('slider','right');
+    assert.equal(current().phase,'edit','correction clears a stale error immediately');
+    const dialog={matches:s=>s==='dialog'};
+    covered=true;documentEvents.beforetoggle({newState:'open',target:dialog});
+    gesture('slider','right');assert.equal(pose(),'tool-roi');
+    covered=false;documentEvents.close({target:dialog});
+    gesture('slider','right');assert.equal(pose(),'tool-input','a dialog ends the previous burst');
+    receipt();assert.equal(pose(),'tool-result');
     window.AmrLife.mode='professional';events['amr-mode-change']();
     receipt();assert.equal(pose(),'tool-result');
     input('start');assert.equal(pose(),'tool-roi');

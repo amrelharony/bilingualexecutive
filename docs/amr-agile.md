@@ -10,6 +10,15 @@ The [Agile Toolkit](https://agile.amrelharony.com/) informed the interactions, c
 - Choose Scenes to browse the book artwork. The current time, weather and calendar can supply additional choices. Check the seasonal setting and fasting rules when displaying and playing scenes.
 - In Balanced, Amr follows touches, mouse movement and scroll direction. After a short greeting and another quiet gesture he rests until a new interaction. Idle scenes yield to tool work, text entry and cautious results. Quiet and reduced motion keep the artwork still.
 
+## Tool gestures
+
+Balanced mode uses the six existing drawings for each tool. The hands reach, press, write, turn or release according to the control. The eyes lead the head toward the prop, then return to the reader for a presentation. Playful adds the illustrated effects. Quiet and Professional skip input gestures.
+
+- In Mystery Shop, change your click count, then your rival's. Watch Amr shift his attention between phones. The final comparison uses the actual scores.
+- In Fintech Immune, add a competitor and adjust threat and capability separately. A row edit is a draft. It does not create a saved result.
+- In Working Software, choose an approach and continue to the next quarter. Amr presses and then turns the page. Neither action is an approval.
+- The motion plan uses control types, fixed markup and coarse direction. It never holds typed text or the exact slider value. A native change paired with input does not restart the gesture.
+
 ## Direct interactions
 
 - In Balanced and Playful, tap either side of Amr's head to see him lean that way in chat. A body tap gets a poke reaction or continues a scene already in progress. Keep tapping his portrait, leaving less than a second between taps. The third tap tickles him and the seventh makes him dizzy. The first tap always opens chat without waiting for a second tap.

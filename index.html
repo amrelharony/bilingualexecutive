@@ -3933,7 +3933,7 @@
             <button class="forge-reading-action" type="button" x-show="roster.length" @click="$refs.squadReport.focus(); $refs.squadReport.scrollIntoView({block:'start'})">Review squad impact</button>
             <div class="space-y-2">
                 <template x-for="role in $data.catalog" :key="role.id">
-                    <button :aria-label="'Add ' + role.title" :disabled="$data.roster.length >= 12" data-amr-choice @click="$data.addRole(role)"
+                    <button data-amr-manipulate="add" :aria-label="'Add ' + role.title" :disabled="$data.roster.length >= 12" data-amr-choice @click="$data.addRole(role)"
                             class="w-full flex items-center p-3 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 hover:border-indigo-400 transition-all text-left group relative overflow-hidden">
                         <!-- Icon -->
                         <div class="w-8 h-8 rounded bg-dark flex items-center justify-center text-slate-300 group-hover:text-white mr-3 shrink-0">
@@ -3980,7 +3980,7 @@
                         <div class="flex items-center p-2 rounded bg-white/5 border border-white/15 animate-[fadeIn_0.3s]">
                             <i :class="'fa-solid ' + member.icon + ' text-slate-400 mr-2 text-xs'"></i>
                             <span class="text-xs text-white font-bold truncate flex-1" x-text="member.title"></span>
-                            <button :aria-label="'Remove ' + member.title" data-amr-choice @click="$data.removeRole(member.uid)" class="forge-icon-action text-slate-600 hover:text-red-400 px-1">
+                            <button data-amr-manipulate="remove" :aria-label="'Remove ' + member.title" data-amr-choice @click="$data.removeRole(member.uid)" class="forge-icon-action text-slate-600 hover:text-red-400 px-1">
                                 <i class="fa-solid fa-xmark text-xs"></i>
                             </button>
                         </div>
@@ -6659,7 +6659,7 @@ END-IF."></textarea>
             <div class="space-y-3 max-h-[400px] overflow-y-auto pr-2">
                 <template x-for="(step, index) in $data.steps" :key="step.id">
                     <div x-id="['forge-flow-step-wait', 'forge-flow-step-work']" class="bg-white/5 backdrop-blur-md p-3 rounded border border-white/15 relative group">
-                        <button aria-label="Remove step" @click="$data.removeStep(step.id)" class="forge-icon-action absolute top-2 right-2 text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity"><i class="fa-solid fa-xmark"></i></button>
+                        <button data-amr-manipulate="remove" aria-label="Remove step" @click="$data.removeStep(step.id)" class="forge-icon-action absolute top-2 right-2 text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity"><i class="fa-solid fa-xmark"></i></button>
                         
                         <div class="flex items-center gap-2 mb-2">
                             <span class="bg-white/10 text-slate-300 w-5 h-5 flex items-center justify-center rounded-full text-[10px] font-bold" x-text="index + 1"></span>
@@ -6681,7 +6681,7 @@ END-IF."></textarea>
             </div>
 
             <div class="flex gap-3">
-                <button @click="$data.addStep()" class="flex-1 border border-white/15 text-slate-400 hover:text-white py-2 rounded-lg text-xs font-bold transition-all">
+                <button data-amr-manipulate="add" @click="$data.addStep()" class="flex-1 border border-white/15 text-slate-400 hover:text-white py-2 rounded-lg text-xs font-bold transition-all">
                     + ADD STEP
                 </button>
                 <button data-forge-run @click="$data.calculate()"
@@ -6824,8 +6824,8 @@ END-IF."></textarea>
             <div class="p-4 bg-white/5 border-b border-white/10 flex justify-between items-center">
                 <h3 class="font-mono text-xs text-indigo-300 uppercase font-bold">Evaluation Matrix</h3>
                 <div class="flex gap-2">
-                    <button @click="$data.addCriteria()" class="text-[10px] bg-white/10 hover:bg-white/15 text-white px-2 py-1 rounded">+ Criteria</button>
-                    <button @click="$data.addOption()" class="text-[10px] bg-white/10 hover:bg-white/15 text-white px-2 py-1 rounded">+ Option</button>
+                    <button data-amr-manipulate="add" @click="$data.addCriteria()" class="text-[10px] bg-white/10 hover:bg-white/15 text-white px-2 py-1 rounded">+ Criteria</button>
+                    <button data-amr-manipulate="add" @click="$data.addOption()" class="text-[10px] bg-white/10 hover:bg-white/15 text-white px-2 py-1 rounded">+ Option</button>
                 </div>
             </div>
 
@@ -7325,7 +7325,7 @@ END-IF."></textarea>
             <form data-amr-run data-review-inputs class="immune-card" @submit.prevent="calculate()" novalidate>
                 <header class="immune-heading">
                     <h3 tabindex="-1" x-ref="inputTitle">Competitors</h3>
-                    <button type="button" class="immune-secondary" :disabled="competitors.length >= 8" @click="addCompetitor()"
+                    <button data-amr-manipulate="add" type="button" class="immune-secondary" :disabled="competitors.length >= 8" @click="addCompetitor()"
                             :aria-label="competitors.length >= 8 ? 'Eight competitor limit reached' : 'Add competitor'">
                         <i class="fa-solid fa-plus" aria-hidden="true"></i> Add
                     </button>
@@ -7355,7 +7355,7 @@ END-IF."></textarea>
                                 <input type="number" min="0" max="100" step="any" inputmode="decimal" required
                                        :id="'immune-exposure-' + c.id" x-model.number="c.revenueAtRisk">
                             </label>
-                            <button type="button" class="immune-remove" :disabled="competitors.length <= 1"
+                            <button data-amr-manipulate="remove" type="button" class="immune-remove" :disabled="competitors.length <= 1"
                                     @click="removeCompetitor(i)">Remove competitor</button>
                         </div>
                     </div>
@@ -7544,7 +7544,7 @@ END-IF."></textarea>
                     <h3 class="font-mono text-[10px] text-slate-500 uppercase mb-4 font-bold border-b border-white/10 pb-2">Product Lines</h3>
                     <template x-radar-pages="Product" x-for="(p, i) in products" :key="i">
                         <div data-radar-page :data-radar-item="p.name" class="bg-white/5 border border-white/10 p-3 rounded-lg mb-2 relative group">
-                            <button aria-label="Remove product" @click="products.splice(i, 1)" x-show="products.length > 1" class="absolute top-2 right-2 text-slate-600 hover:text-red-400 opacity-0 group-hover:opacity-100 text-xs"><i class="fa-solid fa-xmark"></i></button>
+                            <button data-amr-manipulate="remove" aria-label="Remove product" @click="products.splice(i, 1)" x-show="products.length > 1" class="absolute top-2 right-2 text-slate-600 hover:text-red-400 opacity-0 group-hover:opacity-100 text-xs"><i class="fa-solid fa-xmark"></i></button>
                             <input type="text" aria-label="Product name" x-model="p.name" class="bg-transparent border-b border-white/10 text-white text-sm w-full mb-3 focus:outline-none focus:border-orange-400" placeholder="Product name">
                             <div class="grid grid-cols-2 gap-2 text-[10px]">
                                 <div>
@@ -7566,7 +7566,7 @@ END-IF."></textarea>
                             </div>
                         </div>
                     </template>
-                    <button @click="products.push({name:'New Product',revenue:50,currentPenetration:10,ceiling:60,growthRate:15,midpoint:3})" x-show="products.length < 8" class="w-full border border-dashed border-white/15 text-slate-500 hover:text-white py-2 rounded-lg text-xs mt-2">+ Add Product</button>
+                    <button data-amr-manipulate="add" @click="products.push({name:'New Product',revenue:50,currentPenetration:10,ceiling:60,growthRate:15,midpoint:3})" x-show="products.length < 8" class="w-full border border-dashed border-white/15 text-slate-500 hover:text-white py-2 rounded-lg text-xs mt-2">+ Add Product</button>
                 </div>
                 <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
                     <h3 class="font-mono text-[10px] text-slate-500 uppercase mb-3 font-bold">Projection</h3>
@@ -8000,7 +8000,7 @@ END-IF."></textarea>
                     <h3 class="font-mono text-[10px] text-slate-500 uppercase mb-4 font-bold border-b border-white/10 pb-2">Projects</h3>
                     <template x-radar-pages="Project" x-for="(p, i) in projects" :key="i">
                         <div data-radar-page :data-radar-item="p.name" class="bg-white/5 border border-white/10 p-3 rounded-lg mb-2 relative group">
-                            <button aria-label="Remove project" @click="projects.splice(i, 1)" x-show="projects.length > 1" class="absolute top-2 right-2 text-slate-600 hover:text-red-400 opacity-0 group-hover:opacity-100 text-xs"><i class="fa-solid fa-xmark"></i></button>
+                            <button data-amr-manipulate="remove" aria-label="Remove project" @click="projects.splice(i, 1)" x-show="projects.length > 1" class="absolute top-2 right-2 text-slate-600 hover:text-red-400 opacity-0 group-hover:opacity-100 text-xs"><i class="fa-solid fa-xmark"></i></button>
                             <input type="text" aria-label="Project name" x-model="p.name" class="bg-transparent border-b border-white/10 text-white text-sm w-full mb-2 focus:outline-none focus:border-green-400" placeholder="Project name">
                             <div class="grid grid-cols-2 gap-2 mb-2">
                                 <div>
@@ -8034,7 +8034,7 @@ END-IF."></textarea>
                             </div>
                         </div>
                     </template>
-                    <button @click="projects.push({name:'New Project',reportedStatus:'Green',scheduleSlip:5,budgetVariance:5,teamMorale:3,defectRate:2,budget:1000})" x-show="projects.length < 8" class="w-full border border-dashed border-white/15 text-slate-500 hover:text-white py-2 rounded-lg text-xs mt-2">+ Add Project</button>
+                    <button data-amr-manipulate="add" @click="projects.push({name:'New Project',reportedStatus:'Green',scheduleSlip:5,budgetVariance:5,teamMorale:3,defectRate:2,budget:1000})" x-show="projects.length < 8" class="w-full border border-dashed border-white/15 text-slate-500 hover:text-white py-2 rounded-lg text-xs mt-2">+ Add Project</button>
                 </div>
                 <button data-radar-run @click="calculate()" class="w-full bg-green-600 hover:bg-green-500 text-white font-bold py-3 rounded-lg transition-all flex items-center justify-center gap-2">
                     <span x-show="!loading"><i class="fa-solid fa-circle-half-stroke"></i> SCAN PROJECTS</span>
@@ -8122,7 +8122,7 @@ END-IF."></textarea>
                     <h3 class="font-mono text-[10px] text-slate-500 uppercase mb-4 font-bold border-b border-white/10 pb-2">Data Flows</h3>
                     <template x-radar-pages="Flow" x-for="(df, i) in dataFlows" :key="i">
                         <div data-radar-page :data-radar-item="df.name" class="bg-white/5 border border-white/10 p-3 rounded-lg mb-2 relative group">
-                            <button aria-label="Remove flow" @click="dataFlows.splice(i, 1)" x-show="dataFlows.length > 1" class="absolute top-2 right-2 text-slate-600 hover:text-red-400 opacity-0 group-hover:opacity-100 text-xs"><i class="fa-solid fa-xmark"></i></button>
+                            <button data-amr-manipulate="remove" aria-label="Remove flow" @click="dataFlows.splice(i, 1)" x-show="dataFlows.length > 1" class="absolute top-2 right-2 text-slate-600 hover:text-red-400 opacity-0 group-hover:opacity-100 text-xs"><i class="fa-solid fa-xmark"></i></button>
                             <input type="text" aria-label="Flow name" x-model="df.name" class="bg-transparent border-b border-white/10 text-white text-sm w-full mb-2 focus:outline-none focus:border-cyan-400" placeholder="Flow name">
                             <div class="grid grid-cols-2 gap-2 mb-2">
                                 <div>
@@ -8164,7 +8164,7 @@ END-IF."></textarea>
                             </div>
                         </div>
                     </template>
-                    <button @click="dataFlows.push({name:'New Flow',currentMode:'Batch',criticality:3,batchIntervalHours:24,slaTargetHours:12,migrationEffort:5,annualCost:100})" x-show="dataFlows.length < 12" class="w-full border border-dashed border-white/15 text-slate-500 hover:text-white py-2 rounded-lg text-xs mt-2">+ Add Flow</button>
+                    <button data-amr-manipulate="add" @click="dataFlows.push({name:'New Flow',currentMode:'Batch',criticality:3,batchIntervalHours:24,slaTargetHours:12,migrationEffort:5,annualCost:100})" x-show="dataFlows.length < 12" class="w-full border border-dashed border-white/15 text-slate-500 hover:text-white py-2 rounded-lg text-xs mt-2">+ Add Flow</button>
                 </div>
                 <button data-radar-run @click="calculate()" class="w-full bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-3 rounded-lg transition-all flex items-center justify-center gap-2">
                     <span x-show="!loading"><i class="fa-solid fa-gauge-high"></i> ASSESS READINESS</span>
@@ -8359,12 +8359,12 @@ END-IF."></textarea>
                     <h3 class="font-mono text-[10px] text-slate-500 uppercase mb-4 font-bold border-b border-white/10 pb-2">Departments (min 3, max 6)</h3>
                     <div class="flex gap-2 mb-3">
                         <input type="text" aria-label="Department name" x-model="deptInput" @keydown.enter="addDepartment()" class="bg-white/5 border border-white/10 text-white text-sm flex-1 p-2 rounded focus:outline-none focus:border-slate-400" placeholder="Department name">
-                        <button aria-label="Add department" @click="addDepartment()" class="bg-slate-600 hover:bg-slate-500 text-white px-3 rounded text-xs" :disabled="departments.length >= maxDepts">+</button>
+                        <button :data-amr-manipulate="deptInput.trim() && !departments.some(d => d.name.toLowerCase() === deptInput.trim().toLowerCase()) ? 'add' : null" aria-label="Add department" @click="addDepartment()" class="bg-slate-600 hover:bg-slate-500 text-white px-3 rounded text-xs" :disabled="departments.length >= maxDepts">+</button>
                     </div>
                     <template x-for="(d, i) in departments" :key="i">
                         <div class="flex items-center justify-between py-1.5 px-2 bg-white/5 rounded mb-1 group">
                             <span class="text-white text-sm" x-text="d.name"></span>
-                            <button aria-label="Remove department" @click="removeDepartment(i)" class="text-slate-600 hover:text-red-400 opacity-0 group-hover:opacity-100 text-xs"><i class="fa-solid fa-xmark"></i></button>
+                            <button data-amr-manipulate="remove" aria-label="Remove department" @click="removeDepartment(i)" class="text-slate-600 hover:text-red-400 opacity-0 group-hover:opacity-100 text-xs"><i class="fa-solid fa-xmark"></i></button>
                         </div>
                     </template>
                 </div>
@@ -8723,11 +8723,11 @@ END-IF."></textarea>
                     <div class="flex items-center gap-2 mb-2">
                         <input type="text" aria-label="Step name" x-model="step.name" class="bg-white/5 border border-white/10 text-white flex-1 p-1.5 rounded text-xs" placeholder="Step name">
                         <input type="number" aria-label="Days" x-model="step.waitDays" min="0" max="30" class="bg-white/5 border border-white/10 text-white w-16 p-1.5 rounded text-xs text-center" placeholder="Days">
-                        <button aria-label="Remove step" @click="removeStep(i)" class="text-red-400 hover:text-red-300 text-xs px-1" x-show="inputs.approvalSteps.length > 1"><i class="fa-solid fa-trash-can"></i></button>
+                        <button data-amr-manipulate="remove" aria-label="Remove step" @click="removeStep(i)" class="text-red-400 hover:text-red-300 text-xs px-1" x-show="inputs.approvalSteps.length > 1"><i class="fa-solid fa-trash-can"></i></button>
                     </div>
                 </template>
 
-                <button @click="addStep()" x-show="inputs.approvalSteps.length < 8" class="text-xs text-yellow-400 hover:text-yellow-300 font-mono">
+                <button data-amr-manipulate="add" @click="addStep()" x-show="inputs.approvalSteps.length < 8" class="text-xs text-yellow-400 hover:text-yellow-300 font-mono">
                     <i class="fa-solid fa-plus mr-1"></i> Add Step
                 </button>
 
@@ -9071,7 +9071,7 @@ END-IF."></textarea>
                 <!-- Add Tool -->
                 <div class="flex gap-2">
                     <input type="text" aria-label="Tool name (e.g. Notion, Airtable)" x-model="newToolName" placeholder="Tool name (e.g. Notion, Airtable)" class="bg-white/5 border border-white/10 text-white flex-1 p-1.5 rounded text-xs" @keydown.enter="addTool()">
-                    <button type="button" aria-label="Add tool" @click="addTool()" x-show="tools.length < maxTools" class="bg-red-600 hover:bg-red-500 text-white px-3 py-1.5 rounded text-xs font-bold"><i class="fa-solid fa-plus"></i></button>
+                    <button data-amr-manipulate="add" :disabled="!newToolName.trim()" type="button" aria-label="Add tool" @click="addTool()" x-show="tools.length < maxTools" class="bg-red-600 hover:bg-red-500 text-white px-3 py-1.5 rounded text-xs font-bold"><i class="fa-solid fa-plus"></i></button>
                 </div>
                 <p class="text-[10px] text-slate-500" x-text="tools.length + '/' + maxTools + ' tools added'"></p>
 
@@ -9080,7 +9080,7 @@ END-IF."></textarea>
                     <div data-radar-page :data-radar-item="tool.name" class="bg-white/[0.03] border border-white/10 p-3 rounded-lg space-y-2">
                         <div class="flex items-center justify-between">
                             <span class="text-xs font-bold text-white" x-text="tool.name"></span>
-                            <button aria-label="Remove tool" @click="removeTool(ti)" class="text-red-400 hover:text-red-300 text-xs"><i class="fa-solid fa-trash-can"></i></button>
+                            <button data-amr-manipulate="remove" aria-label="Remove tool" @click="removeTool(ti)" class="text-red-400 hover:text-red-300 text-xs"><i class="fa-solid fa-trash-can"></i></button>
                         </div>
 
                         <div class="grid grid-cols-2 gap-2">
@@ -9345,7 +9345,7 @@ END-IF."></textarea>
                     <div data-radar-page :data-radar-item="member.name" class="bg-white/[0.03] border border-white/10 p-3 rounded-lg space-y-2">
                         <div class="flex items-center gap-2">
                             <input type="text" aria-label="Name" x-model="member.name" class="bg-white/5 border border-white/10 text-white flex-1 p-1.5 rounded text-xs" placeholder="Name">
-                            <button aria-label="Remove member" @click="removeMember(mi)" x-show="members.length > 1" class="text-red-400 hover:text-red-300 text-xs px-1"><i class="fa-solid fa-trash-can"></i></button>
+                            <button data-amr-manipulate="remove" aria-label="Remove member" @click="removeMember(mi)" x-show="members.length > 1" class="text-red-400 hover:text-red-300 text-xs px-1"><i class="fa-solid fa-trash-can"></i></button>
                         </div>
 
                         <div>
@@ -9371,7 +9371,7 @@ END-IF."></textarea>
                     </div>
                 </template>
 
-                <button @click="addMember()" x-show="members.length < 6" class="text-xs text-cyan-400 hover:text-cyan-300 font-mono">
+                <button data-amr-manipulate="add" @click="addMember()" x-show="members.length < 6" class="text-xs text-cyan-400 hover:text-cyan-300 font-mono">
                     <i class="fa-solid fa-plus mr-1"></i> Add Member (<span x-text="members.length"></span>/6)
                 </button>
 
@@ -10379,7 +10379,7 @@ END-IF."></textarea>
             <label for="forge-storyboard-journeyname" class="text-[10px] font-mono text-slate-500 uppercase shrink-0">Journey:</label>
             <input id="forge-storyboard-journeyname" type="text" x-model="journeyName" class="flex-1 bg-white/5 border border-white/10 text-white text-sm p-2 rounded" />
             <button @click="loadStarter()" class="text-xs text-pink-400 hover:text-pink-300"><i class="fa-solid fa-rotate-right mr-1"></i>Reset to sample</button>
-            <button @click="addFrame()" class="text-xs bg-pink-600 hover:bg-pink-500 text-white px-3 py-1.5 rounded"><i class="fa-solid fa-plus mr-1"></i>Add Frame</button>
+            <button data-amr-manipulate="add" @click="addFrame()" class="text-xs bg-pink-600 hover:bg-pink-500 text-white px-3 py-1.5 rounded"><i class="fa-solid fa-plus mr-1"></i>Add Frame</button>
         </div>
 
         <div x-forge-sections="result" class="grid lg:grid-cols-12 gap-6">
@@ -10393,7 +10393,7 @@ END-IF."></textarea>
                             <template x-if="isBrokenFrame(f)">
                                 <span class="text-[9px] font-mono bg-red-500/20 text-red-300 px-2 py-0.5 rounded">BROKEN</span>
                             </template>
-                            <button aria-label="Remove frame" @click="removeFrame(f.id)" class="forge-icon-action text-red-400 hover:text-red-300 text-xs"><i class="fa-solid fa-trash"></i></button>
+                            <button data-amr-manipulate="remove" aria-label="Remove frame" @click="removeFrame(f.id)" class="forge-icon-action text-red-400 hover:text-red-300 text-xs"><i class="fa-solid fa-trash"></i></button>
                         </div>
                         <div class="grid grid-cols-2 gap-2 text-xs">
                             <div>
@@ -10473,7 +10473,7 @@ END-IF."></textarea>
                     <div x-id="['forge-three-r-r-archetype', 'forge-three-r-r-headcount', 'forge-three-r-r-empathy', 'forge-three-r-r-technical', 'forge-three-r-r-automatability', 'forge-three-r-r-institutional']" class="bg-white/5 border border-white/10 rounded-lg p-3">
                         <div class="flex items-center gap-2 mb-2">
                             <input aria-label="Role" type="text" x-model="r.label" class="flex-1 bg-white/5 border border-white/10 text-white text-sm p-1.5 rounded" />
-                            <button aria-label="Remove role" @click="removeRole(r.id)" class="forge-icon-action text-red-400 hover:text-red-300 text-xs"><i class="fa-solid fa-trash"></i></button>
+                            <button data-amr-manipulate="remove" aria-label="Remove role" @click="removeRole(r.id)" class="forge-icon-action text-red-400 hover:text-red-300 text-xs"><i class="fa-solid fa-trash"></i></button>
                         </div>
                         <div class="grid grid-cols-2 gap-2 text-xs">
                             <div>
@@ -10507,7 +10507,7 @@ END-IF."></textarea>
                         </div>
                     </div>
                 </template>
-                <button @click="addRole()" class="w-full bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 py-2 rounded text-xs"><i class="fa-solid fa-plus mr-1"></i>Add Role</button>
+                <button data-amr-manipulate="add" @click="addRole()" class="w-full bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 py-2 rounded text-xs"><i class="fa-solid fa-plus mr-1"></i>Add Role</button>
                 <button data-forge-run @click="calculate()" :disabled="loading || roles.length === 0"
                         class="w-full bg-teal-600 hover:bg-teal-500 disabled:bg-slate-700 text-white font-bold py-3 rounded-lg transition-all">
                     <span x-show="!loading"><i class="fa-solid fa-people-arrows mr-2"></i>Plan the Transition</span>
@@ -10654,7 +10654,7 @@ END-IF."></textarea>
                         <tr>
                             <th scope="row">App name</th>
                             <template x-for="side in sides" :key="side.key">
-                                <td><input type="text" required x-model="$data[side.key].name" :aria-label="side.label + ' name'"></td>
+                                <td><input type="text" required :data-amr-side="side.key" x-model="$data[side.key].name" :aria-label="side.label + ' name'"></td>
                             </template>
                         </tr>
                         <template x-for="metric in metrics" :key="metric.key">
@@ -10680,7 +10680,7 @@ END-IF."></textarea>
                         <fieldset class="shop-tag-list">
                             <legend x-text="$data[side.key].name || side.label"></legend>
                             <template x-for="tag in commonFrictionTags" :key="tag">
-                                <button type="button" data-amr-choice @click="toggleFriction(side.key, tag)" :aria-pressed="$data[side.key].friction.includes(tag).toString()" x-text="tag"></button>
+                                <button :data-amr-side="side.key" type="button" data-amr-choice @click="toggleFriction(side.key, tag)" :aria-pressed="$data[side.key].friction.includes(tag).toString()" x-text="tag"></button>
                             </template>
                         </fieldset>
                     </template>
@@ -11093,7 +11093,7 @@ END-IF."></textarea>
                             <h2 class="omar-step-title" tabindex="-1" x-text="feedback.choiceLabel"></h2>
                             <p x-text="feedback.msg"></p>
                             <p class="omar-effect" x-text="feedback.elapsed + (feedback.elapsed === 1 ? ' day added' : ' days added') + ' · Stress ' + (feedback.stressChange >= 0 ? '+' : '') + feedback.stressChange"></p>
-                            <button type="button" class="omar-action" @click="nextDecision()">Next decision <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
+                            <button data-sim-advance type="button" class="omar-action" @click="nextDecision()">Next decision <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
                         </div>
                     </template>
                 </article>
@@ -11538,7 +11538,7 @@ END-IF."></textarea>
                 <div class="bg-white/5 border border-white/10 rounded-xl p-4">
                     <div class="flex items-center justify-between mb-3">
                         <div class="font-mono text-[10px] text-slate-500 uppercase font-bold border-b border-white/10 pb-2 flex-1">Projects</div>
-                        <button @click="addProject()" x-show="projects.length < 5" class="text-[10px] text-blue-400 hover:text-blue-300 ml-2">
+                        <button data-amr-manipulate="add" @click="addProject()" x-show="projects.length < 5" class="text-[10px] text-blue-400 hover:text-blue-300 ml-2">
                             <i class="fa-solid fa-plus mr-1"></i>Add
                         </button>
                     </div>
@@ -11554,7 +11554,7 @@ END-IF."></textarea>
                             <div data-radar-page :data-radar-item="proj.name" class="bg-white/5 border border-white/10 rounded-lg p-3 space-y-2">
                                 <div class="flex items-center justify-between">
                                     <input type="text" aria-label="Project name" x-model="proj.name" class="bg-white/5 border border-white/10 text-white p-1.5 rounded text-xs flex-1" />
-                                    <button aria-label="Remove project" @click="removeProject(idx)" x-show="projects.length > 1" class="text-red-400 hover:text-red-300 text-xs ml-2">
+                                    <button data-amr-manipulate="remove" aria-label="Remove project" @click="removeProject(idx)" x-show="projects.length > 1" class="text-red-400 hover:text-red-300 text-xs ml-2">
                                         <i class="fa-solid fa-trash"></i>
                                     </button>
                                 </div>
@@ -11725,7 +11725,7 @@ END-IF."></textarea>
                 <div class="bg-white/5 border border-white/10 rounded-xl p-4">
                     <div class="flex items-center justify-between mb-3">
                         <div class="font-mono text-[10px] text-slate-500 uppercase font-bold border-b border-white/10 pb-2 flex-1">Stakeholders</div>
-                        <button @click="addStakeholder()" x-show="stakeholders.length < 5" class="text-[10px] text-blue-400 hover:text-blue-300 ml-2">
+                        <button data-amr-manipulate="add" @click="addStakeholder()" x-show="stakeholders.length < 5" class="text-[10px] text-blue-400 hover:text-blue-300 ml-2">
                             <i class="fa-solid fa-plus mr-1"></i>Add
                         </button>
                     </div>
@@ -11746,7 +11746,7 @@ END-IF."></textarea>
                             <div data-radar-page :data-radar-item="sh.name" class="bg-white/5 border border-white/10 rounded-lg p-3 space-y-2">
                                 <div class="flex items-center justify-between">
                                     <input type="text" aria-label="Stakeholder name" x-model="sh.name" class="bg-white/5 border border-white/10 text-white p-1.5 rounded text-xs flex-1" />
-                                    <button aria-label="Remove stakeholder" @click="removeStakeholder(idx)" x-show="stakeholders.length > 1" class="text-red-400 hover:text-red-300 text-xs ml-2">
+                                    <button data-amr-manipulate="remove" aria-label="Remove stakeholder" @click="removeStakeholder(idx)" x-show="stakeholders.length > 1" class="text-red-400 hover:text-red-300 text-xs ml-2">
                                         <i class="fa-solid fa-trash"></i>
                                     </button>
                                 </div>
@@ -12042,7 +12042,7 @@ END-IF."></textarea>
                 <div class="bg-white/5 border border-white/10 rounded-xl p-4">
                     <div class="flex items-center justify-between mb-3">
                         <div class="font-mono text-[10px] text-slate-500 uppercase font-bold border-b border-white/10 pb-2 flex-1">AI Use Cases</div>
-                        <button @click="addUseCase()" x-show="useCases.length < 3" class="text-[10px] text-blue-400 hover:text-blue-300 ml-2">
+                        <button data-amr-manipulate="add" @click="addUseCase()" x-show="useCases.length < 3" class="text-[10px] text-blue-400 hover:text-blue-300 ml-2">
                             <i class="fa-solid fa-plus mr-1"></i>Add
                         </button>
                     </div>
@@ -12063,7 +12063,7 @@ END-IF."></textarea>
                             <div data-radar-page :data-radar-item="uc.name" class="bg-white/5 border border-white/10 rounded-lg p-3 space-y-2">
                                 <div class="flex items-center justify-between">
                                     <input type="text" aria-label="Use case name" x-model="uc.name" class="bg-white/5 border border-white/10 text-white p-1.5 rounded text-xs flex-1" />
-                                    <button aria-label="Remove use case" @click="removeUseCase(idx)" x-show="useCases.length > 1" class="text-red-400 hover:text-red-300 text-xs ml-2">
+                                    <button data-amr-manipulate="remove" aria-label="Remove use case" @click="removeUseCase(idx)" x-show="useCases.length > 1" class="text-red-400 hover:text-red-300 text-xs ml-2">
                                         <i class="fa-solid fa-trash"></i>
                                     </button>
                                 </div>
@@ -12690,13 +12690,13 @@ END-IF."></textarea>
         <div class="bg-white/5 border border-white/10 rounded-xl p-4">
           <div class="flex items-center justify-between mb-3">
             <h3 class="font-mono text-[10px] text-slate-500 uppercase font-bold">Product Lines</h3>
-            <button @click="addProduct()" class="text-[10px] bg-blue-600/30 hover:bg-blue-600/50 text-blue-300 px-2 py-0.5 rounded transition">+ Add Product</button>
+            <button data-amr-manipulate="add" @click="addProduct()" class="text-[10px] bg-blue-600/30 hover:bg-blue-600/50 text-blue-300 px-2 py-0.5 rounded transition">+ Add Product</button>
           </div>
 
           <div class="space-y-3 max-h-[420px] overflow-y-auto pr-1">
             <template x-for="(prod, idx) in inputs.products" :key="idx">
               <div x-id="['forge-unbundle-prod-revenue', 'forge-unbundle-prod-fintechpenetration', 'forge-unbundle-prod-growthrate', 'forge-unbundle-prod-ceiling']" class="bg-white/5 border border-white/10 rounded-lg p-3 relative">
-                <button aria-label="Remove product" @click="removeProduct(idx)" x-show="inputs.products.length > 1" class="forge-icon-action absolute top-1 right-1 text-red-400 hover:text-red-300 text-[10px] px-1">X</button>
+                <button data-amr-manipulate="remove" aria-label="Remove product" @click="removeProduct(idx)" x-show="inputs.products.length > 1" class="forge-icon-action absolute top-1 right-1 text-red-400 hover:text-red-300 text-[10px] px-1">X</button>
                 <div class="space-y-2">
                   <input aria-label="Product name" type="text" x-model="prod.name" placeholder="Product Name" class="bg-white/5 border border-white/10 text-white w-full p-1.5 rounded text-xs">
                   <div class="grid grid-cols-2 gap-2">
@@ -12855,7 +12855,7 @@ END-IF."></textarea>
                   'bg-yellow-500/20 text-yellow-400': node.qualityScore === 3,
                   'bg-red-500/20 text-red-400': node.qualityScore <= 2
                 }" x-text="'Q' + node.qualityScore"></span>
-                <button aria-label="Remove node" @click="removeNode(node.id)" class="forge-icon-action text-red-400 hover:text-red-300 px-1">X</button>
+                <button data-amr-manipulate="remove" aria-label="Remove node" @click="removeNode(node.id)" class="forge-icon-action text-red-400 hover:text-red-300 px-1">X</button>
               </div>
             </template>
           </div>
@@ -12881,7 +12881,7 @@ END-IF."></textarea>
                 <input id="forge-lineage-newnode-qualityscore" type="number" inputmode="numeric" x-model="inputs.newNode.qualityScore" min="1" max="5" class="bg-white/5 border border-white/10 text-white w-full p-1.5 rounded text-xs">
               </div>
             </div>
-            <button @click="addNode()" class="w-full bg-green-600/30 hover:bg-green-600/50 text-green-300 text-xs font-bold py-1.5 rounded transition">+ Add Node</button>
+            <button data-amr-manipulate="add" :disabled="!inputs.newNode.name" @click="addNode()" class="w-full bg-green-600/30 hover:bg-green-600/50 text-green-300 text-xs font-bold py-1.5 rounded transition">+ Add Node</button>
           </div>
         </div>
 
@@ -12894,7 +12894,7 @@ END-IF."></textarea>
                 <span class="text-blue-300" x-text="getNodeName(edge.from)"></span>
                 <span class="text-slate-500">--></span>
                 <span class="text-green-300" x-text="getNodeName(edge.to)"></span>
-                <button aria-label="Remove edge" @click="removeEdge(idx)" class="forge-icon-action text-red-400 hover:text-red-300 ml-auto px-1">X</button>
+                <button data-amr-manipulate="remove" aria-label="Remove edge" @click="removeEdge(idx)" class="forge-icon-action text-red-400 hover:text-red-300 ml-auto px-1">X</button>
               </div>
             </template>
           </div>
@@ -12907,7 +12907,7 @@ END-IF."></textarea>
               <option value="">To...</option>
               <template x-for="n in inputs.nodes"><option :value="n.id" x-text="n.name"></option></template>
             </select></label>
-            <button aria-label="Add edge" @click="addEdge()" class="forge-icon-action bg-green-600/30 hover:bg-green-600/50 text-green-300 text-xs font-bold rounded transition">+</button>
+            <button data-amr-manipulate="add" :disabled="!inputs.newEdge.from || !inputs.newEdge.to || +inputs.newEdge.from === +inputs.newEdge.to || inputs.edges.some(e => e.from === +inputs.newEdge.from && e.to === +inputs.newEdge.to)" aria-label="Add edge" @click="addEdge()" class="forge-icon-action bg-green-600/30 hover:bg-green-600/50 text-green-300 text-xs font-bold rounded transition">+</button>
           </div>
         </div>
 
@@ -13948,7 +13948,7 @@ END-IF."></textarea>
               <div x-id="['forge-velvalue-sprint-velocity', 'forge-velvalue-sprint-revenueimpact', 'forge-velvalue-sprint-custsatdelta', 'forge-velvalue-sprint-costsaved']" class="bg-white/5 rounded p-3 border border-white/10 relative">
                 <div class="flex items-center justify-between mb-2">
                   <input aria-label="Sprint number" type="text" x-model="sprint.sprintNum" class="bg-transparent border-none text-white text-xs font-semibold p-0 focus:ring-0 w-24">
-                  <button aria-label="Remove sprint" x-show="sprints.length > 2" @click="removeSprint(sprint.id)" class="forge-icon-action text-red-400/50 hover:text-red-400 text-xs">&times;</button>
+                  <button data-amr-manipulate="remove" aria-label="Remove sprint" x-show="sprints.length > 2" @click="removeSprint(sprint.id)" class="forge-icon-action text-red-400/50 hover:text-red-400 text-xs">&times;</button>
                 </div>
                 <div class="grid grid-cols-2 gap-2">
                   <div>
@@ -13971,7 +13971,7 @@ END-IF."></textarea>
               </div>
             </template>
           </div>
-          <button x-show="sprints.length < 6" @click="addSprint()" class="mt-2 w-full py-1.5 text-[11px] bg-white/5 hover:bg-white/10 text-cyan-400 rounded border border-dashed border-white/10 transition">+ Add Sprint</button>
+          <button data-amr-manipulate="add" x-show="sprints.length < 6" @click="addSprint()" class="mt-2 w-full py-1.5 text-[11px] bg-white/5 hover:bg-white/10 text-cyan-400 rounded border border-dashed border-white/10 transition">+ Add Sprint</button>
         </div>
 
         <button data-forge-run @click="calculate()" :disabled="loading || sprints.length < 2"
@@ -14292,7 +14292,7 @@ END-IF."></textarea>
               <div x-id="['forge-dataslo-ds-targetfreshness', 'forge-dataslo-ds-actualfreshness', 'forge-dataslo-ds-targetcompleteness', 'forge-dataslo-ds-actualcompleteness', 'forge-dataslo-ds-targetaccuracy', 'forge-dataslo-ds-actualaccuracy', 'forge-dataslo-ds-targetavailability', 'forge-dataslo-ds-actualavailability']" class="bg-white/5 rounded p-3 border border-white/10 relative">
                 <div class="flex items-center justify-between mb-2">
                   <input aria-label="Dataset name" type="text" x-model="ds.name" class="bg-transparent border-none text-white text-xs font-semibold p-0 focus:ring-0 flex-1">
-                  <button aria-label="Remove dataset" x-show="datasets.length > 1" @click="removeDataset(ds.id)" class="forge-icon-action text-red-400/50 hover:text-red-400 text-xs ml-2">&times;</button>
+                  <button data-amr-manipulate="remove" aria-label="Remove dataset" x-show="datasets.length > 1" @click="removeDataset(ds.id)" class="forge-icon-action text-red-400/50 hover:text-red-400 text-xs ml-2">&times;</button>
                 </div>
                 <div class="grid grid-cols-2 gap-2 text-[10px]">
                   <div class="col-span-2 text-slate-500 font-mono uppercase text-[9px]">Freshness (min, lower=better)</div>
@@ -14335,7 +14335,7 @@ END-IF."></textarea>
               </div>
             </template>
           </div>
-          <button x-show="datasets.length < 5" @click="addDataset()" class="mt-2 w-full py-1.5 text-[11px] bg-white/5 hover:bg-white/10 text-emerald-400 rounded border border-dashed border-white/10 transition">+ Add Dataset</button>
+          <button data-amr-manipulate="add" x-show="datasets.length < 5" @click="addDataset()" class="mt-2 w-full py-1.5 text-[11px] bg-white/5 hover:bg-white/10 text-emerald-400 rounded border border-dashed border-white/10 transition">+ Add Dataset</button>
         </div>
 
         <button data-forge-run @click="calculate()" :disabled="loading"
@@ -14459,7 +14459,7 @@ END-IF."></textarea>
                     <div class="space-y-3 max-h-[420px] overflow-y-auto pr-1">
                         <template x-for="(gate, idx) in gates" :key="gate.id">
                             <div x-id="['forge-guardrails-gate-currentwaitdays', 'forge-guardrails-gate-frequency', 'forge-guardrails-gate-teamsize', 'forge-guardrails-gate-teamhourly', 'forge-guardrails-gate-whatitchecks']" class="bg-white/5 backdrop-blur-md p-3 rounded border border-white/15 relative group">
-                                <button aria-label="Remove gate" @click="removeGate(gate.id)" class="forge-icon-action absolute top-2 right-2 text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity"><i class="fa-solid fa-xmark"></i></button>
+                                <button data-amr-manipulate="remove" :disabled="gates.length <= 1" aria-label="Remove gate" @click="removeGate(gate.id)" class="forge-icon-action absolute top-2 right-2 text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity"><i class="fa-solid fa-xmark"></i></button>
 
                                 <div class="flex items-center gap-2 mb-2">
                                     <span class="bg-amber-500/20 text-amber-300 w-5 h-5 flex items-center justify-center rounded-full text-[10px] font-bold" x-text="idx + 1"></span>
@@ -14500,7 +14500,7 @@ END-IF."></textarea>
                     </div>
 
                     <div class="flex gap-3 mt-4">
-                        <button @click="addGate()" class="flex-1 border border-white/15 text-slate-400 hover:text-white py-2 rounded-lg text-xs font-bold transition-all">
+                        <button data-amr-manipulate="add" :disabled="gates.length >= 8" @click="addGate()" class="flex-1 border border-white/15 text-slate-400 hover:text-white py-2 rounded-lg text-xs font-bold transition-all">
                             <i class="fa-solid fa-plus mr-1"></i> ADD GATE
                         </button>
                         <button data-forge-run @click="calculate()" class="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 rounded-lg transition-all flex items-center justify-center gap-2">
@@ -14632,7 +14632,7 @@ END-IF."></textarea>
                     <div class="space-y-3 max-h-[380px] overflow-y-auto pr-1">
                         <template x-for="(domain, idx) in domains" :key="domain.id">
                             <div x-id="['forge-datamesh-domain-dataproducts', 'forge-datamesh-domain-consumers', 'forge-datamesh-domain-slotarget', 'forge-datamesh-domain-teamsize', 'forge-datamesh-domain-complexity']" class="bg-white/5 backdrop-blur-md p-3 rounded border border-white/15 relative group">
-                                <button aria-label="Remove domain" @click="removeDomain(domain.id)" class="forge-icon-action absolute top-2 right-2 text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity"><i class="fa-solid fa-xmark"></i></button>
+                                <button data-amr-manipulate="remove" :disabled="domains.length <= 2" aria-label="Remove domain" @click="removeDomain(domain.id)" class="forge-icon-action absolute top-2 right-2 text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity"><i class="fa-solid fa-xmark"></i></button>
 
                                 <div class="flex items-center gap-2 mb-2">
                                     <span class="bg-cyan-500/20 text-cyan-300 w-5 h-5 flex items-center justify-center rounded-full text-[10px] font-bold" x-text="idx + 1"></span>
@@ -14677,7 +14677,7 @@ END-IF."></textarea>
                                     <span x-text="dep.from" class="text-cyan-400"></span>
                                     <i class="fa-solid fa-arrow-right text-[8px] text-slate-500"></i>
                                     <span x-text="dep.to" class="text-white"></span>
-                                    <button aria-label="Remove dependency" @click="removeDependency(idx)" class="forge-icon-action text-red-400 hover:text-red-300 ml-auto"><i class="fa-solid fa-xmark text-[10px]"></i></button>
+                                    <button data-amr-manipulate="remove" aria-label="Remove dependency" @click="removeDependency(idx)" class="forge-icon-action text-red-400 hover:text-red-300 ml-auto"><i class="fa-solid fa-xmark text-[10px]"></i></button>
                                 </div>
                             </template>
                             <p x-show="dependencies.length === 0" class="text-[10px] text-slate-600 italic">No dependencies. Click Auto-Detect or add domains with consumer references.</p>
@@ -14685,7 +14685,7 @@ END-IF."></textarea>
                     </div>
 
                     <div class="flex gap-3 mt-4">
-                        <button @click="addDomain()" class="flex-1 border border-white/15 text-slate-400 hover:text-white py-2 rounded-lg text-xs font-bold transition-all">
+                        <button data-amr-manipulate="add" :disabled="domains.length >= 8" @click="addDomain()" class="flex-1 border border-white/15 text-slate-400 hover:text-white py-2 rounded-lg text-xs font-bold transition-all">
                             <i class="fa-solid fa-plus mr-1"></i> ADD DOMAIN
                         </button>
                         <button data-forge-run @click="calculate()" class="flex-1 bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-2 rounded-lg transition-all flex items-center justify-center gap-2">
@@ -14832,12 +14832,12 @@ END-IF."></textarea>
                     <div class="space-y-3 max-h-[360px] overflow-y-auto pr-1">
                         <template x-for="(step, idx) in steps" :key="step.id">
                             <div x-id="['forge-vsm-step-waittime', 'forge-vsm-step-handoffs', 'forge-vsm-step-worktime']" class="bg-white/5 backdrop-blur-md p-3 rounded border border-white/15 relative group">
-                                <button aria-label="Remove step" @click="removeStep(step.id)" class="forge-icon-action absolute top-2 right-2 text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity"><i class="fa-solid fa-xmark"></i></button>
+                                <button data-amr-manipulate="remove" :disabled="steps.length <= 2" aria-label="Remove step" @click="removeStep(step.id)" class="forge-icon-action absolute top-2 right-2 text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity"><i class="fa-solid fa-xmark"></i></button>
 
                                 <div class="flex items-center gap-2 mb-2">
                                     <div class="flex flex-col gap-0.5">
-                                        <button aria-label="Move step up" @click="moveStep(idx, -1)" class="forge-icon-action text-slate-500 hover:text-white text-[8px]"><i class="fa-solid fa-chevron-up"></i></button>
-                                        <button aria-label="Move step down" @click="moveStep(idx, 1)" class="forge-icon-action text-slate-500 hover:text-white text-[8px]"><i class="fa-solid fa-chevron-down"></i></button>
+                                        <button data-amr-manipulate="reorder" :disabled="idx === 0" aria-label="Move step up" @click="moveStep(idx, -1)" class="forge-icon-action text-slate-500 hover:text-white text-[8px]"><i class="fa-solid fa-chevron-up"></i></button>
+                                        <button data-amr-manipulate="reorder" :disabled="idx === steps.length - 1" aria-label="Move step down" @click="moveStep(idx, 1)" class="forge-icon-action text-slate-500 hover:text-white text-[8px]"><i class="fa-solid fa-chevron-down"></i></button>
                                     </div>
                                     <span class="bg-green-500/20 text-green-300 w-5 h-5 flex items-center justify-center rounded-full text-[10px] font-bold" x-text="idx + 1"></span>
                                     <input aria-label="Step Name" type="text" x-model="step.name" class="bg-transparent text-white text-sm font-bold w-full focus:outline-none" placeholder="Step Name">
@@ -14868,7 +14868,7 @@ END-IF."></textarea>
                     </div>
 
                     <div class="flex gap-3 mt-4">
-                        <button @click="addStep()" class="flex-1 border border-white/15 text-slate-400 hover:text-white py-2 rounded-lg text-xs font-bold transition-all">
+                        <button :data-amr-manipulate="steps.length < 15 ? 'add' : null" @click="addStep()" class="flex-1 border border-white/15 text-slate-400 hover:text-white py-2 rounded-lg text-xs font-bold transition-all">
                             <i class="fa-solid fa-plus mr-1"></i> ADD STEP
                         </button>
                         <button data-forge-run @click="calculate()" class="flex-1 bg-green-600 hover:bg-green-500 text-white font-bold py-2 rounded-lg transition-all flex items-center justify-center gap-2">
@@ -15031,7 +15031,7 @@ END-IF."></textarea>
                     <div class="space-y-3 max-h-[380px] overflow-y-auto pr-1">
                         <template x-for="(item, idx) in items" :key="item.id">
                             <div x-id="['forge-ias38-item-hours', 'forge-ias38-item-type']" class="bg-white/5 backdrop-blur-md p-3 rounded border border-white/15 relative group">
-                                <button aria-label="Remove item" @click="removeItem(item.id)" class="forge-icon-action absolute top-2 right-2 text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity"><i class="fa-solid fa-xmark"></i></button>
+                                <button data-amr-manipulate="remove" :disabled="items.length <= 1" aria-label="Remove item" @click="removeItem(item.id)" class="forge-icon-action absolute top-2 right-2 text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity"><i class="fa-solid fa-xmark"></i></button>
 
                                 <div class="flex items-center gap-2 mb-2">
                                     <span class="bg-indigo-500/20 text-indigo-300 w-5 h-5 flex items-center justify-center rounded-full text-[10px] font-bold" x-text="idx + 1"></span>
@@ -15057,7 +15057,7 @@ END-IF."></textarea>
                     </div>
 
                     <div class="flex gap-3 mt-4">
-                        <button @click="addItem()" class="flex-1 border border-white/15 text-slate-400 hover:text-white py-2 rounded-lg text-xs font-bold transition-all">
+                        <button :data-amr-manipulate="items.length < 15 ? 'add' : null" @click="addItem()" class="flex-1 border border-white/15 text-slate-400 hover:text-white py-2 rounded-lg text-xs font-bold transition-all">
                             <i class="fa-solid fa-plus mr-1"></i> ADD ITEM
                         </button>
                         <button data-forge-run @click="calculate()" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2 rounded-lg transition-all flex items-center justify-center gap-2">
@@ -15201,7 +15201,7 @@ END-IF."></textarea>
                     <div class="space-y-3 max-h-[420px] overflow-y-auto pr-1">
                         <template x-for="(vendor, idx) in vendors" :key="vendor.id">
                             <div x-id="['forge-vendorpyramid-vendor-strategicalign', 'forge-vendorpyramid-vendor-riskscore', 'forge-vendorpyramid-vendor-innovationscore', 'forge-vendorpyramid-vendor-annualspend', 'forge-vendorpyramid-vendor-contracttype']" class="bg-white/5 backdrop-blur-md p-3 rounded border border-white/15 relative group">
-                                <button aria-label="Remove vendor" @click="removeVendor(vendor.id)" class="forge-icon-action absolute top-2 right-2 text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity"><i class="fa-solid fa-xmark"></i></button>
+                                <button data-amr-manipulate="remove" :disabled="vendors.length <= 1" aria-label="Remove vendor" @click="removeVendor(vendor.id)" class="forge-icon-action absolute top-2 right-2 text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity"><i class="fa-solid fa-xmark"></i></button>
 
                                 <div class="flex items-center gap-2 mb-2">
                                     <span class="bg-purple-500/20 text-purple-300 w-5 h-5 flex items-center justify-center rounded-full text-[10px] font-bold" x-text="idx + 1"></span>
@@ -15242,7 +15242,7 @@ END-IF."></textarea>
                     </div>
 
                     <div class="flex gap-3 mt-4">
-                        <button @click="addVendor()" class="flex-1 border border-white/15 text-slate-400 hover:text-white py-2 rounded-lg text-xs font-bold transition-all">
+                        <button :data-amr-manipulate="vendors.length < 8 ? 'add' : null" @click="addVendor()" class="flex-1 border border-white/15 text-slate-400 hover:text-white py-2 rounded-lg text-xs font-bold transition-all">
                             <i class="fa-solid fa-plus mr-1"></i> ADD VENDOR
                         </button>
                         <button data-forge-run @click="calculate()" class="flex-1 bg-purple-600 hover:bg-purple-500 text-white font-bold py-2 rounded-lg transition-all flex items-center justify-center gap-2">
@@ -15429,11 +15429,11 @@ END-IF."></textarea>
                             <div class="flex items-center gap-2">
                                 <label class="forge-inline-field"><span class="forge-phone-only">Metric</span><input aria-label="Metric" type="text" x-model="m.metric" class="bg-white/5 border border-white/10 text-white flex-1 p-1.5 rounded text-xs" placeholder="Metric"></label>
                                 <label class="forge-inline-field"><span class="forge-phone-only">Target</span><input aria-label="Target" type="text" x-model="m.target" class="bg-white/5 border border-white/10 text-white flex-1 p-1.5 rounded text-xs" placeholder="Target"></label>
-                                <button aria-label="Remove metric" @click="removeMetric(m.id)" class="forge-icon-action text-slate-500 hover:text-red-400"><i class="fa-solid fa-xmark text-[10px]"></i></button>
+                                <button data-amr-manipulate="remove" :disabled="charter.successMetrics.length <= 1" aria-label="Remove metric" @click="removeMetric(m.id)" class="forge-icon-action text-slate-500 hover:text-red-400"><i class="fa-solid fa-xmark text-[10px]"></i></button>
                             </div>
                         </template>
                     </div>
-                    <button @click="addMetric()" class="text-[10px] text-blue-400 hover:text-blue-300 font-bold mt-1"><i class="fa-solid fa-plus mr-1"></i>Add Metric</button>
+                    <button data-amr-manipulate="add" :disabled="charter.successMetrics.length >= 6" @click="addMetric()" class="text-[10px] text-blue-400 hover:text-blue-300 font-bold mt-1"><i class="fa-solid fa-plus mr-1"></i>Add Metric</button>
 
                     <!-- Team Composition -->
                     <h4 class="font-mono text-[10px] text-slate-500 uppercase font-bold mt-4 mb-2 border-t border-white/10 pt-3">Team Composition</h4>
@@ -15441,7 +15441,7 @@ END-IF."></textarea>
                         <template x-for="role in charter.teamComposition" :key="role">
                             <span class="inline-flex items-center gap-1 text-[10px] bg-blue-500/20 text-blue-300 px-2 py-0.5 rounded">
                                 <span x-text="role"></span>
-                                <button aria-label="Remove role" @click="removeRole(role)" class="forge-icon-action text-blue-400 hover:text-red-400"><i class="fa-solid fa-xmark text-[8px]"></i></button>
+                                <button data-amr-manipulate="remove" aria-label="Remove role" @click="removeRole(role)" class="forge-icon-action text-blue-400 hover:text-red-400"><i class="fa-solid fa-xmark text-[8px]"></i></button>
                             </span>
                         </template>
                     </div>
@@ -15452,7 +15452,7 @@ END-IF."></textarea>
                                 <option :value="opt" x-text="opt"></option>
                             </template>
                         </select>
-                        <button aria-label="Add role" @click="addRole()" class="forge-icon-action text-[10px] text-blue-400 hover:text-blue-300 font-bold px-2"><i class="fa-solid fa-plus"></i></button>
+                        <button data-amr-manipulate="add" :disabled="!selectedRole || charter.teamComposition.includes(selectedRole)" aria-label="Add role" @click="addRole()" class="forge-icon-action text-[10px] text-blue-400 hover:text-blue-300 font-bold px-2"><i class="fa-solid fa-plus"></i></button>
                     </div>
 
                     <!-- Scaling / Kill Criteria -->
@@ -16192,7 +16192,7 @@ END-IF."></textarea>
                             <span class="text-xs text-white font-bold w-4 text-center" x-text="inputs.miscommunicationRisk"></span>
                         </div>
                     </div>
-                    <button @click="addTerm()" class="w-full bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold py-2 px-4 rounded transition-colors">
+                    <button :data-amr-manipulate="inputs.techTerm && inputs.businessTranslation ? 'add' : null" @click="addTerm()" class="w-full bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold py-2 px-4 rounded transition-colors">
                         <i class="fa-solid fa-plus mr-1"></i> Add Term
                     </button>
                 </div>
@@ -16245,7 +16245,7 @@ END-IF."></textarea>
                                     </div>
                                     <p class="text-[10px] text-slate-400 truncate" x-text="term.businessTranslation"></p>
                                 </div>
-                                <button aria-label="Remove term" @click="removeTerm(term.id)" class="forge-icon-action text-red-400 hover:text-red-300 text-xs ml-2"><i class="fa-solid fa-xmark"></i></button>
+                                <button data-amr-manipulate="remove" aria-label="Remove term" @click="removeTerm(term.id)" class="forge-icon-action text-red-400 hover:text-red-300 text-xs ml-2"><i class="fa-solid fa-xmark"></i></button>
                             </div>
                         </template>
                         <div x-show="terms.length === 0" class="text-center text-slate-500 text-xs py-4">No terms added yet. Use the form or load presets.</div>
@@ -16508,7 +16508,7 @@ END-IF."></textarea>
                         </template>
                     </div>
 
-                    <button @click="addLayer()" class="w-full bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold py-2 px-4 rounded transition-colors">
+                    <button :data-amr-manipulate="inputs.layerName && inputs.primaryObjection ? 'add' : null" @click="addLayer()" class="w-full bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold py-2 px-4 rounded transition-colors">
                         <i class="fa-solid fa-plus mr-1"></i> Add Layer
                     </button>
                 </div>
@@ -16527,7 +16527,7 @@ END-IF."></textarea>
                                     </div>
                                     <p class="text-[10px] text-slate-500" x-text="'Influence: ' + layer.influence + '/10 | Resists: ' + (layer.resists.length || 0)"></p>
                                 </div>
-                                <button aria-label="Remove layer" @click="removeLayer(layer.id)" class="forge-icon-action text-red-400 hover:text-red-300 text-xs ml-2"><i class="fa-solid fa-xmark"></i></button>
+                                <button data-amr-manipulate="remove" aria-label="Remove layer" @click="removeLayer(layer.id)" class="forge-icon-action text-red-400 hover:text-red-300 text-xs ml-2"><i class="fa-solid fa-xmark"></i></button>
                             </div>
                         </template>
                     </div>
@@ -16656,7 +16656,7 @@ END-IF."></textarea>
                     <p class="font-mono text-[10px] text-slate-500 uppercase mb-3 font-bold border-b border-white/10 pb-2">Build Flywheel Nodes (4-6)</p>
                     <div class="flex gap-2">
                         <input aria-label="Node name" type="text" x-model="inputs.nodeName" @keydown.enter="addNode()" placeholder="e.g. Great Content, More Users, Better Data..." class="bg-white/5 border border-white/10 text-white flex-1 p-1.5 rounded text-xs">
-                        <button aria-label="Add node" @click="addNode()" class="forge-icon-action bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold py-1.5 px-3 rounded transition-colors">
+                        <button :data-amr-manipulate="inputs.nodeName && nodes.length < 6 && !nodes.some(n => n.name.toLowerCase() === inputs.nodeName.toLowerCase()) ? 'add' : null" aria-label="Add node" @click="addNode()" class="forge-icon-action bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold py-1.5 px-3 rounded transition-colors">
                             <i class="fa-solid fa-plus"></i>
                         </button>
                     </div>
@@ -16670,7 +16670,7 @@ END-IF."></textarea>
                         <template x-for="(node, ni) in nodes" :key="node.id">
                             <div class="flex items-center justify-between bg-white/5 rounded p-2">
                                 <span class="text-xs text-white font-bold"><span class="text-purple-400 mr-1" x-text="(ni+1) + '.'"></span> <span x-text="node.name"></span></span>
-                                <button aria-label="Remove node" @click="removeNode(node.id)" class="forge-icon-action text-red-400 hover:text-red-300 text-xs"><i class="fa-solid fa-xmark"></i></button>
+                                <button data-amr-manipulate="remove" aria-label="Remove node" @click="removeNode(node.id)" class="forge-icon-action text-red-400 hover:text-red-300 text-xs"><i class="fa-solid fa-xmark"></i></button>
                             </div>
                         </template>
                     </div>
@@ -18402,7 +18402,7 @@ END-IF."></textarea>
         <label class="text-xs text-gray-400 block mb-2">New Teams to Add (0-3)</label>
         <div class="flex gap-2">
           <template x-for="n in [0,1,2,3]" :key="n">
-            <button @click="$refs.teamCount.value = n; $refs.teamCount.dispatchEvent(new Event('input'))"
+            <button data-amr-choice @click="$refs.teamCount.value = n; $refs.teamCount.dispatchEvent(new Event('input'))"
               class="w-10 h-10 rounded-lg border text-sm font-bold transition"
               :class="parseInt($refs.teamCount?.value || 0) === n ? 'border-indigo-500 bg-indigo-900/30 text-indigo-300' : 'border-gray-700 text-gray-400 hover:border-gray-500'"
               x-text="n">
@@ -18416,7 +18416,7 @@ END-IF."></textarea>
         <label class="text-xs text-gray-400 block mb-2">Training Level</label>
         <div class="flex gap-2">
           <template x-for="lvl in ['Low', 'Med', 'High']" :key="lvl">
-            <button @click="$refs.trainingLevel.value = lvl; $refs.trainingLevel.dispatchEvent(new Event('input'))"
+            <button data-amr-choice @click="$refs.trainingLevel.value = lvl; $refs.trainingLevel.dispatchEvent(new Event('input'))"
               class="px-3 py-2 rounded-lg border text-xs font-semibold transition"
               :class="($refs.trainingLevel?.value || 'Med') === lvl ? 'border-indigo-500 bg-indigo-900/30 text-indigo-300' : 'border-gray-700 text-gray-400 hover:border-gray-500'">
               <span x-text="lvl"></span>
@@ -20084,10 +20084,10 @@ END-IF."></textarea>
                             <span class="sim-rule-label">Note</span>
                             <input type="text" x-model="r.note" placeholder="note" class="col-span-2 bg-black/30 border border-white/10 text-white p-1 rounded text-[11px]">
                         </label>
-                        <button type="button" @click="removeRule(r.id)" :disabled="rules.length === 1" :aria-label="'Remove rule ' + (index + 1)" class="col-span-1 text-slate-600 hover:text-red-400 text-xs"><i class="fa-solid fa-xmark" aria-hidden="true"></i> <span class="sim-rule-label">Remove rule</span></button>
+                        <button data-amr-manipulate="remove" type="button" @click="removeRule(r.id)" :disabled="rules.length === 1" :aria-label="'Remove rule ' + (index + 1)" class="col-span-1 text-slate-600 hover:text-red-400 text-xs"><i class="fa-solid fa-xmark" aria-hidden="true"></i> <span class="sim-rule-label">Remove rule</span></button>
                     </div>
                 </template>
-                <button type="button" @click="addRule()" x-show="rules.length < 8" class="w-full border border-dashed border-white/15 text-slate-500 hover:text-white py-2 rounded-lg text-xs mt-2">+ Add Rule</button>
+                <button data-amr-manipulate="add" type="button" @click="addRule()" x-show="rules.length < 8" class="w-full border border-dashed border-white/15 text-slate-500 hover:text-white py-2 rounded-lg text-xs mt-2">+ Add Rule</button>
             </div>
             <button :data-sim-record="rules.length + (rules.length === 1 ? ' rule' : ' rules') + ' over 30 days'" type="submit" :disabled="simulating" class="w-full bg-violet-600 hover:bg-violet-500 disabled:bg-slate-700 text-white font-bold py-3 rounded-lg flex items-center justify-center gap-2">
                 <span x-show="!simulating"><i class="fa-solid fa-wand-sparkles"></i> RUN 30-DAY SIMULATION</span>
@@ -20408,7 +20408,7 @@ END-IF."></textarea>
                     <h3 class="font-mono text-[10px] text-slate-500 uppercase mb-3 font-bold border-b border-white/10 pb-2">Excuses Heard This Quarter</h3>
                     <template x-radar-pages="Objection" x-for="(e, i) in excuses" :key="i">
                         <div data-radar-page :data-radar-item="e.text" class="bg-white/5 border border-white/10 p-3 rounded-lg mb-2 relative group">
-                            <button aria-label="Remove excuse" @click="removeExcuse(i)" class="absolute top-2 right-2 text-slate-600 hover:text-red-400 opacity-0 group-hover:opacity-100 text-xs"><i class="fa-solid fa-xmark"></i></button>
+                            <button data-amr-manipulate="remove" :disabled="excuses.length <= 1" aria-label="Remove excuse" @click="removeExcuse(i)" class="absolute top-2 right-2 text-slate-600 hover:text-red-400 opacity-0 group-hover:opacity-100 text-xs"><i class="fa-solid fa-xmark"></i></button>
                             <textarea aria-label="Compliance objection" x-model="e.text" rows="2" class="bg-transparent text-white text-xs w-full mb-2 resize-none focus:outline-none" placeholder="Excuse text..."></textarea>
                             <div class="grid grid-cols-2 gap-2">
                                 <select aria-label="Objection category" x-model="e.category" class="bg-black/30 border border-white/10 text-white p-1 rounded text-[11px]">
@@ -20418,7 +20418,7 @@ END-IF."></textarea>
                             </div>
                         </div>
                     </template>
-                    <button @click="addExcuse()" x-show="excuses.length < 10" class="w-full border border-dashed border-white/15 text-slate-500 hover:text-white py-2 rounded-lg text-xs mt-2">+ Add Excuse</button>
+                    <button data-amr-manipulate="add" @click="addExcuse()" x-show="excuses.length < 10" class="w-full border border-dashed border-white/15 text-slate-500 hover:text-white py-2 rounded-lg text-xs mt-2">+ Add Excuse</button>
                 </div>
                 <button data-radar-run @click="calculate()" class="w-full bg-orange-600 hover:bg-orange-500 text-white font-bold py-3 rounded-lg flex items-center justify-center gap-2">
                     <span x-show="!loading"><i class="fa-solid fa-shield-virus"></i> CLASSIFY EXCUSES</span>
@@ -20515,7 +20515,7 @@ END-IF."></textarea>
                     <h3 class="font-mono text-[10px] text-slate-500 uppercase mb-3 font-bold border-b border-white/10 pb-2">Fields</h3>
                     <template x-for="(f, i) in fields" :key="i">
                         <div class="bg-white/5 border border-white/10 p-3 rounded-lg mb-2 relative group">
-                            <button aria-label="Remove field" @click="removeField(i)" class="forge-icon-action absolute top-2 right-2 text-slate-600 hover:text-red-400 opacity-0 group-hover:opacity-100 text-xs"><i class="fa-solid fa-xmark"></i></button>
+                            <button data-amr-manipulate="remove" :disabled="fields.length <= 1" aria-label="Remove field" @click="removeField(i)" class="forge-icon-action absolute top-2 right-2 text-slate-600 hover:text-red-400 opacity-0 group-hover:opacity-100 text-xs"><i class="fa-solid fa-xmark"></i></button>
                             <input aria-label="Field name" type="text" x-model="f.name" class="bg-transparent border-b border-white/10 text-white text-sm w-full mb-2 font-mono focus:outline-none focus:border-teal-400" placeholder="field_name">
                             <div class="grid grid-cols-2 gap-2 mb-2">
                                 <div>
@@ -20539,7 +20539,7 @@ END-IF."></textarea>
                             </div>
                         </div>
                     </template>
-                    <button @click="addField()" x-show="fields.length < 12" class="w-full border border-dashed border-white/15 text-slate-500 hover:text-white py-2 rounded-lg text-xs mt-2">+ Add Field</button>
+                    <button data-amr-manipulate="add" @click="addField()" x-show="fields.length < 12" class="w-full border border-dashed border-white/15 text-slate-500 hover:text-white py-2 rounded-lg text-xs mt-2">+ Add Field</button>
                 </div>
                 <div x-show="!readiness.ready" class="bg-red-900/10 border border-red-500/30 p-3 rounded-xl">
                     <h4 class="text-[11px] text-red-400 font-bold mb-1">Ship-Readiness Gate Failures</h4>
@@ -20626,7 +20626,7 @@ END-IF."></textarea>
                     <h3 class="font-mono text-[10px] text-slate-500 uppercase mb-3 font-bold border-b border-white/10 pb-2">Customer Touchpoints</h3>
                     <template x-radar-pages="Touchpoint" x-for="(t, i) in touchpoints" :key="i">
                         <div data-radar-page :data-radar-item="t.name" class="bg-white/5 border border-white/10 p-3 rounded-lg mb-2 relative group">
-                            <button aria-label="Remove touchpoint" @click="removeTouchpoint(i)" class="absolute top-2 right-2 text-slate-600 hover:text-red-400 opacity-0 group-hover:opacity-100 text-xs"><i class="fa-solid fa-xmark"></i></button>
+                            <button data-amr-manipulate="remove" :disabled="touchpoints.length <= 1" aria-label="Remove touchpoint" @click="removeTouchpoint(i)" class="absolute top-2 right-2 text-slate-600 hover:text-red-400 opacity-0 group-hover:opacity-100 text-xs"><i class="fa-solid fa-xmark"></i></button>
                             <input type="text" aria-label="Touchpoint" x-model="t.name" class="bg-transparent border-b border-white/10 text-white text-sm w-full mb-2 focus:outline-none focus:border-red-400" placeholder="Touchpoint">
                             <div>
                                 <div class="flex justify-between text-[10px]"><span class="text-slate-400">Your Signal</span><span class="text-white font-mono" x-text="t.bankSignal + '/10'"></span></div>
@@ -20640,7 +20640,7 @@ END-IF."></textarea>
                             <input type="text" aria-label="Product at risk" x-model="t.productAtRisk" placeholder="Product at risk" class="bg-black/30 border border-white/10 text-white w-full p-1 rounded text-[11px] mt-1.5">
                         </div>
                     </template>
-                    <button @click="addTouchpoint()" x-show="touchpoints.length < 10" class="w-full border border-dashed border-white/15 text-slate-500 hover:text-white py-2 rounded-lg text-xs mt-2">+ Add Touchpoint</button>
+                    <button data-amr-manipulate="add" @click="addTouchpoint()" x-show="touchpoints.length < 10" class="w-full border border-dashed border-white/15 text-slate-500 hover:text-white py-2 rounded-lg text-xs mt-2">+ Add Touchpoint</button>
                 </div>
                 <button data-radar-run @click="calculate()" class="w-full bg-red-600 hover:bg-red-500 text-white font-bold py-3 rounded-lg flex items-center justify-center gap-2">
                     <span x-show="!loading"><i class="fa-solid fa-network-wired"></i> MAP THREATS</span>
@@ -20809,9 +20809,9 @@ END-IF."></textarea>
                     <template x-for="(l, i) in layers" :key="i">
                         <div x-id="['forge-geology-l-voltage', 'forge-geology-l-decade']" class="bg-white/5 border border-white/10 p-3 rounded-lg mb-2 relative group">
                             <div class="absolute top-1 right-1 flex gap-1 opacity-0 group-hover:opacity-100">
-                                <button aria-label="Move layer up" @click="moveUp(i)" class="forge-icon-action text-slate-600 hover:text-white text-[10px]" title="Move up"><i class="fa-solid fa-arrow-up"></i></button>
-                                <button aria-label="Move layer down" @click="moveDown(i)" class="forge-icon-action text-slate-600 hover:text-white text-[10px]" title="Move down"><i class="fa-solid fa-arrow-down"></i></button>
-                                <button aria-label="Remove layer" @click="removeLayer(i)" class="forge-icon-action text-slate-600 hover:text-red-400 text-[10px]"><i class="fa-solid fa-xmark"></i></button>
+                                <button data-amr-manipulate="reorder" :disabled="i === 0" aria-label="Move layer up" @click="moveUp(i)" class="forge-icon-action text-slate-600 hover:text-white text-[10px]" title="Move up"><i class="fa-solid fa-arrow-up"></i></button>
+                                <button data-amr-manipulate="reorder" :disabled="i === layers.length - 1" aria-label="Move layer down" @click="moveDown(i)" class="forge-icon-action text-slate-600 hover:text-white text-[10px]" title="Move down"><i class="fa-solid fa-arrow-down"></i></button>
+                                <button data-amr-manipulate="remove" :disabled="layers.length <= 2" aria-label="Remove layer" @click="removeLayer(i)" class="forge-icon-action text-slate-600 hover:text-red-400 text-[10px]"><i class="fa-solid fa-xmark"></i></button>
                             </div>
                             <input aria-label="Layer name" type="text" x-model="l.name" class="bg-transparent border-b border-white/10 text-white text-sm w-full mb-2 focus:outline-none focus:border-amber-400" placeholder="Layer name">
                             <div class="grid grid-cols-2 gap-2 mb-2">
@@ -20832,7 +20832,7 @@ END-IF."></textarea>
                             </div>
                         </div>
                     </template>
-                    <button @click="addLayer()" x-show="layers.length < 8" class="w-full border border-dashed border-white/15 text-slate-500 hover:text-white py-2 rounded-lg text-xs mt-2">+ Add Layer</button>
+                    <button data-amr-manipulate="add" @click="addLayer()" x-show="layers.length < 8" class="w-full border border-dashed border-white/15 text-slate-500 hover:text-white py-2 rounded-lg text-xs mt-2">+ Add Layer</button>
                 </div>
                 <button data-forge-run @click="calculate()" class="w-full bg-amber-600 hover:bg-amber-500 text-white font-bold py-3 rounded-lg transition-all flex items-center justify-center gap-2">
                     <span x-show="!loading"><i class="fa-solid fa-layer-group"></i> SCAN GEOLOGY</span>
@@ -20920,7 +20920,7 @@ END-IF."></textarea>
                     <h3 class="font-mono text-[10px] text-slate-500 uppercase mb-4 font-bold border-b border-white/10 pb-2">Product Lines</h3>
                     <template x-for="(p, i) in products" :key="i">
                         <div class="bg-white/5 border border-white/10 p-3 rounded-lg mb-2 relative group">
-                            <button aria-label="Remove product" @click="removeProduct(i)" class="forge-icon-action absolute top-2 right-2 text-slate-600 hover:text-red-400 opacity-0 group-hover:opacity-100 text-xs"><i class="fa-solid fa-xmark"></i></button>
+                            <button data-amr-manipulate="remove" :disabled="products.length <= 1" aria-label="Remove product" @click="removeProduct(i)" class="forge-icon-action absolute top-2 right-2 text-slate-600 hover:text-red-400 opacity-0 group-hover:opacity-100 text-xs"><i class="fa-solid fa-xmark"></i></button>
                             <input aria-label="Product name" type="text" x-model="p.name" class="bg-transparent border-b border-white/10 text-white text-sm w-full mb-2 focus:outline-none focus:border-rose-400" placeholder="Product name">
                             <input aria-label="Margin source" type="text" x-model="p.marginSource" class="bg-transparent border-b border-white/10 text-slate-400 text-[11px] w-full mb-3 focus:outline-none focus:border-rose-400" placeholder="Margin source (e.g. hidden FX rate)">
                             <div class="mb-2">
@@ -20937,7 +20937,7 @@ END-IF."></textarea>
                             </div>
                         </div>
                     </template>
-                    <button @click="addProduct()" x-show="products.length < 8" class="w-full border border-dashed border-white/15 text-slate-500 hover:text-white py-2 rounded-lg text-xs mt-2">+ Add Product</button>
+                    <button data-amr-manipulate="add" @click="addProduct()" x-show="products.length < 8" class="w-full border border-dashed border-white/15 text-slate-500 hover:text-white py-2 rounded-lg text-xs mt-2">+ Add Product</button>
                 </div>
                 <button data-forge-run @click="calculate()" class="w-full bg-rose-600 hover:bg-rose-500 text-white font-bold py-3 rounded-lg transition-all flex items-center justify-center gap-2">
                     <span x-show="!loading"><i class="fa-solid fa-magnifying-glass-dollar"></i> HUNT HIDDEN SPREADS</span>
@@ -21031,7 +21031,7 @@ END-IF."></textarea>
                     <h3 class="font-mono text-[10px] text-slate-500 uppercase mb-3 font-bold border-b border-white/10 pb-2">Product Portfolio</h3>
                     <template x-radar-pages="Product" x-for="(p, i) in products" :key="i">
                         <div data-radar-page :data-radar-item="p.name" class="bg-white/5 border border-white/10 p-3 rounded-lg mb-2 relative group">
-                            <button aria-label="Remove product" @click="removeProduct(i)" class="absolute top-2 right-2 text-slate-600 hover:text-red-400 opacity-0 group-hover:opacity-100 text-xs"><i class="fa-solid fa-xmark"></i></button>
+                            <button data-amr-manipulate="remove" :disabled="products.length <= 1" aria-label="Remove product" @click="removeProduct(i)" class="absolute top-2 right-2 text-slate-600 hover:text-red-400 opacity-0 group-hover:opacity-100 text-xs"><i class="fa-solid fa-xmark"></i></button>
                             <input type="text" aria-label="Product" x-model="p.name" class="bg-transparent border-b border-white/10 text-white text-sm w-full mb-2 focus:outline-none focus:border-indigo-400" placeholder="Product">
                             <div class="grid grid-cols-2 gap-2 mb-2">
                                 <select aria-label="Service type" x-model="p.serviceType" class="bg-black/30 border border-white/10 text-white w-full p-1 rounded text-[11px]">
@@ -21053,7 +21053,7 @@ END-IF."></textarea>
                             </div>
                         </div>
                     </template>
-                    <button @click="addProduct()" x-show="products.length < 10" class="w-full border border-dashed border-white/15 text-slate-500 hover:text-white py-2 rounded-lg text-xs mt-2">+ Add Product</button>
+                    <button data-amr-manipulate="add" @click="addProduct()" x-show="products.length < 10" class="w-full border border-dashed border-white/15 text-slate-500 hover:text-white py-2 rounded-lg text-xs mt-2">+ Add Product</button>
                 </div>
                 <button data-radar-run @click="calculate()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 rounded-lg transition-all flex items-center justify-center gap-2">
                     <span x-show="!loading"><i class="fa-solid fa-eye-slash"></i> MAP INVISIBILITY</span>
@@ -22574,7 +22574,7 @@ END-IF."></textarea>
                 <div class="bg-white/5 border border-white/10 rounded-2xl p-4">
                     <div class="flex items-center justify-between mb-2">
                         <div class="font-mono text-[10px] uppercase text-amber-400 font-bold">Upstream gates (before sprint)</div>
-                        <button @click="addUpstream()" class="text-[10px] px-2 py-1 rounded bg-blue-500/20 text-blue-300 hover:bg-blue-500/30">+ Add gate</button>
+                        <button data-amr-manipulate="add" @click="addUpstream()" class="text-[10px] px-2 py-1 rounded bg-blue-500/20 text-blue-300 hover:bg-blue-500/30">+ Add gate</button>
                     </div>
                     <template x-radar-pages="Upstream gate" x-for="(g, i) in upstream" :key="'u' + i">
                         <div data-radar-page :data-radar-item="g.name" class="radar-editor-row grid grid-cols-12 gap-2 mb-2 items-center">
@@ -22583,7 +22583,7 @@ END-IF."></textarea>
                             <label class="col-span-3 text-[10px] text-slate-300 flex items-center gap-1">
                                 <input type="checkbox" x-model="g.embedded"> embedded
                             </label>
-                            <button aria-label="Remove upstream" @click="removeUpstream(i)" class="col-span-1 text-red-400 text-xs">&times;</button>
+                            <button data-amr-manipulate="remove" aria-label="Remove upstream" @click="removeUpstream(i)" class="col-span-1 text-red-400 text-xs">&times;</button>
                         </div>
                     </template>
                 </div>
@@ -22592,7 +22592,7 @@ END-IF."></textarea>
                 <div class="bg-white/5 border border-white/10 rounded-2xl p-4">
                     <div class="flex items-center justify-between mb-2">
                         <div class="font-mono text-[10px] uppercase text-rose-400 font-bold">Downstream gates (after sprint)</div>
-                        <button @click="addDownstream()" class="text-[10px] px-2 py-1 rounded bg-blue-500/20 text-blue-300 hover:bg-blue-500/30">+ Add gate</button>
+                        <button data-amr-manipulate="add" @click="addDownstream()" class="text-[10px] px-2 py-1 rounded bg-blue-500/20 text-blue-300 hover:bg-blue-500/30">+ Add gate</button>
                     </div>
                     <template x-radar-pages="Downstream gate" x-for="(g, i) in downstream" :key="'d' + i">
                         <div data-radar-page :data-radar-item="g.name" class="radar-editor-row grid grid-cols-12 gap-2 mb-2 items-center">
@@ -22601,7 +22601,7 @@ END-IF."></textarea>
                             <label class="col-span-3 text-[10px] text-slate-300 flex items-center gap-1">
                                 <input type="checkbox" x-model="g.embedded"> embedded
                             </label>
-                            <button aria-label="Remove downstream" @click="removeDownstream(i)" class="col-span-1 text-red-400 text-xs">&times;</button>
+                            <button data-amr-manipulate="remove" aria-label="Remove downstream" @click="removeDownstream(i)" class="col-span-1 text-red-400 text-xs">&times;</button>
                         </div>
                     </template>
                 </div>
@@ -22912,7 +22912,7 @@ END-IF."></textarea>
                 <div class="bg-white/5 border border-white/10 rounded-2xl p-3">
                     <div class="flex items-center justify-between mb-2">
                         <div class="font-mono text-[10px] uppercase text-green-400 font-bold">KPI evidence inventory</div>
-                        <button @click="addKpi()" class="text-[10px] px-2 py-1 rounded bg-green-500/20 text-green-300 hover:bg-green-500/30">+ Add KPI</button>
+                        <button data-amr-manipulate="add" @click="addKpi()" class="text-[10px] px-2 py-1 rounded bg-green-500/20 text-green-300 hover:bg-green-500/30">+ Add KPI</button>
                     </div>
                     <div class="radar-editor-head grid grid-cols-12 gap-2 mb-2 text-[10px] text-slate-400 uppercase font-bold">
                         <div class="col-span-4">KPI</div>
@@ -22931,7 +22931,7 @@ END-IF."></textarea>
                             <label class="radar-row-field col-span-1"><span>Assurance</span><input type="number" min="0" max="3" x-model.number="k.assurance" class="col-span-1 bg-slate-900 border border-white/10 rounded px-1 py-1 text-white text-xs text-center"></label>
                             <label class="radar-row-field col-span-1"><span>Automation</span><input type="number" min="0" max="3" x-model.number="k.automation" class="col-span-1 bg-slate-900 border border-white/10 rounded px-1 py-1 text-white text-xs text-center"></label>
                             <label class="radar-row-field col-span-1"><span>Recomputation</span><input type="number" min="0" max="3" x-model.number="k.recompute" class="col-span-1 bg-slate-900 border border-white/10 rounded px-1 py-1 text-white text-xs text-center"></label>
-                            <button aria-label="Remove kpi" @click="removeKpi(i)" class="col-span-1 text-red-400 text-xs">&times;</button>
+                            <button data-amr-manipulate="remove" aria-label="Remove kpi" @click="removeKpi(i)" class="col-span-1 text-red-400 text-xs">&times;</button>
                             <div class="col-span-2"></div>
                         </div>
                     </template>
@@ -23030,9 +23030,9 @@ END-IF."></textarea>
                     <div class="grid grid-cols-2 gap-3">
                         <div class="block"><label for="forge-funding-squads" class="block text-[10px] text-slate-400 uppercase mb-1">Persistent squads</label>
                             <div class="flex gap-1 items-center">
-                                <button aria-label="Remove squad" @click="removeSquad()" class="forge-icon-action px-2 py-1 bg-slate-800 text-white rounded">−</button>
+                                <button data-amr-manipulate="remove" :disabled="inputs.persistentSquads === 1" aria-label="Remove squad" @click="removeSquad()" class="forge-icon-action px-2 py-1 bg-slate-800 text-white rounded">−</button>
                                 <input id="forge-funding-squads" type="number" inputmode="numeric" required min="0" x-model.number="inputs.persistentSquads" class="flex-1 bg-slate-900 border border-white/10 rounded px-2 py-1 text-white text-sm text-center">
-                                <button aria-label="Add squad" @click="addSquad()" class="forge-icon-action px-2 py-1 bg-slate-800 text-white rounded">+</button>
+                                <button data-amr-manipulate="add" aria-label="Add squad" @click="addSquad()" class="forge-icon-action px-2 py-1 bg-slate-800 text-white rounded">+</button>
                             </div>
                         </div>
                         <label class="block"><div class="text-[10px] text-slate-400 uppercase mb-1">Squad cost / yr $</div><input type="number" inputmode="decimal" required min="0" step="any" x-model.number="inputs.squadCostPerYear" class="w-full bg-slate-900 border border-white/10 rounded px-2 py-1 text-white text-sm"></label>
@@ -23208,7 +23208,7 @@ END-IF."></textarea>
                 <div class="bg-white/5 border border-white/10 rounded-2xl p-3">
                     <div class="flex items-center justify-between mb-2">
                         <div class="font-mono text-[10px] uppercase text-red-400 font-bold">EUC inventory</div>
-                        <button @click="addSheet()" class="text-[10px] px-2 py-1 rounded bg-red-500/20 text-red-300 hover:bg-red-500/30">+ Add sheet</button>
+                        <button data-amr-manipulate="add" @click="addSheet()" class="text-[10px] px-2 py-1 rounded bg-red-500/20 text-red-300 hover:bg-red-500/30">+ Add sheet</button>
                     </div>
                     <div class="radar-editor-head grid grid-cols-12 gap-2 mb-2 text-[10px] text-slate-400 uppercase font-bold">
                         <div class="col-span-3">Spreadsheet</div>
@@ -23233,7 +23233,7 @@ END-IF."></textarea>
                             <label class="radar-row-field col-span-1"><span>External links</span><input type="number" min="1" max="5" x-model.number="s.externalLinks" class="col-span-1 bg-slate-900 border border-white/10 rounded px-1 py-1 text-white text-xs text-center"></label>
                             <label class="radar-row-field col-span-1"><span>Version control</span><select x-model="s.version" class="col-span-1 bg-slate-900 border border-white/10 rounded px-1 py-1 text-white text-xs"><option>No</option><option>Partial</option><option>Yes</option></select></label>
                             <label class="radar-row-field col-span-1"><span>Test coverage</span><select x-model="s.testCoverage" class="col-span-1 bg-slate-900 border border-white/10 rounded px-1 py-1 text-white text-xs"><option>No</option><option>Partial</option><option>Yes</option></select></label>
-                            <button aria-label="Remove sheet" @click="removeSheet(i)" class="col-span-1 text-red-400 text-xs">&times;</button>
+                            <button data-amr-manipulate="remove" aria-label="Remove sheet" @click="removeSheet(i)" class="col-span-1 text-red-400 text-xs">&times;</button>
                         </div>
                     </template>
                 </div>
@@ -23408,8 +23408,8 @@ END-IF."></textarea>
         </div>
 
         <div class="flex justify-end gap-2 mb-2">
-            <button @click="setAll('yes')" class="text-[10px] px-3 py-1 rounded bg-green-500/20 text-green-300">All YES</button>
-            <button @click="setAll('no')" class="text-[10px] px-3 py-1 rounded bg-red-500/20 text-red-300">All NO</button>
+            <button data-amr-choice @click="setAll('yes')" class="text-[10px] px-3 py-1 rounded bg-green-500/20 text-green-300">All YES</button>
+            <button data-amr-choice @click="setAll('no')" class="text-[10px] px-3 py-1 rounded bg-red-500/20 text-red-300">All NO</button>
         </div>
 
         <div x-forge-sections="result" class="grid lg:grid-cols-12 gap-6">
@@ -23438,8 +23438,8 @@ END-IF."></textarea>
                             <div class="flex items-start justify-between gap-3 py-1 border-b border-white/5">
                                 <div class="text-sm text-slate-200 flex-1" x-text="i.label"></div>
                                 <div class="flex gap-1 shrink-0">
-                                    <button @click="i.value='yes'" :class="i.value==='yes' ? 'bg-green-500/30 text-green-200 border-green-400' : 'bg-slate-800 text-slate-300 border-white/10'" class="text-[10px] px-2 py-1 rounded border">Yes</button>
-                                    <button @click="i.value='no'" :class="i.value==='no' ? 'bg-red-500/30 text-red-200 border-red-400' : 'bg-slate-800 text-slate-300 border-white/10'" class="text-[10px] px-2 py-1 rounded border">No</button>
+                                    <button data-amr-choice data-amr-single-choice :aria-pressed="i.value === 'yes'" @click="i.value='yes'" :class="i.value==='yes' ? 'bg-green-500/30 text-green-200 border-green-400' : 'bg-slate-800 text-slate-300 border-white/10'" class="text-[10px] px-2 py-1 rounded border">Yes</button>
+                                    <button data-amr-choice data-amr-single-choice :aria-pressed="i.value === 'no'" @click="i.value='no'" :class="i.value==='no' ? 'bg-red-500/30 text-red-200 border-red-400' : 'bg-slate-800 text-slate-300 border-white/10'" class="text-[10px] px-2 py-1 rounded border">No</button>
                                 </div>
                             </div>
                         </template>
@@ -23642,10 +23642,10 @@ END-IF."></textarea>
                                     <label class="forge-inline-field"><span class="forge-phone-only">Theme</span><input aria-label="Theme" x-model="b.theme" class="col-span-3 bg-slate-900 border border-white/10 rounded px-2 py-1 text-white text-xs"></label>
                                     <label class="forge-inline-field"><span class="forge-phone-only">Goal</span><input aria-label="Goal" x-model="b.goal" class="col-span-7 bg-slate-900 border border-white/10 rounded px-2 py-1 text-white text-xs"></label>
                                     <label class="forge-inline-field"><span class="forge-phone-only">Confidence (1–5)</span><input aria-label="Confidence" type="number" inputmode="numeric" min="1" max="5" x-model.number="b.confidence" class="col-span-1 bg-slate-900 border border-white/10 rounded px-1 py-1 text-white text-xs text-center" title="Confidence 1-5"></label>
-                                    <button aria-label="Remove bet" @click="removeBet(p.key, idx)" class="forge-icon-action col-span-1 text-red-400 text-xs">&times;</button>
+                                    <button data-amr-manipulate="remove" aria-label="Remove bet" @click="removeBet(p.key, idx)" class="forge-icon-action col-span-1 text-red-400 text-xs">&times;</button>
                                 </div>
                             </template>
-                            <button @click="addBet(p.key)" class="text-[10px] px-2 py-1 rounded bg-fuchsia-500/20 text-fuchsia-300 hover:bg-fuchsia-500/30">+ Add bet</button>
+                            <button data-amr-manipulate="add" @click="addBet(p.key)" class="text-[10px] px-2 py-1 rounded bg-fuchsia-500/20 text-fuchsia-300 hover:bg-fuchsia-500/30">+ Add bet</button>
                         </div>
                     </div>
                 </template>
@@ -23715,9 +23715,9 @@ END-IF."></textarea>
    <script src="js/mascot/amr-comparisons.js?v=presence-1" defer></script>
    <script src="js/mascot/amr-result-memory.js?v=sense-1" defer></script>
    <script src="js/mascot/amr-memory-sync.js?v=linked-3" defer></script>
-   <script src="js/mascot/amr-tool-choreography.js?v=still-2" defer></script>
+   <script src="js/mascot/amr-tool-choreography.js?v=props-1" defer></script>
    <script src="js/mascot/amr-tasks.js?v=devices-1" defer></script>
-   <script src="js/mascot/amr-tool-activity.js?v=linked-3" defer></script>
+   <script src="js/mascot/amr-tool-activity.js?v=props-1" defer></script>
    <script src="js/mascot/amr-coach.js?v=amr-audit-2" defer></script>
    <script src="js/mascot/amr-scenarios.js?v=devices-1" defer></script>
    <script src="js/mascot/amr-sync-settings.js?v=linked-3" defer></script>
@@ -23761,7 +23761,7 @@ END-IF."></textarea>
    <script src="js/mascot/amr-effects.js?v=ten-1" defer></script>
    <script src="js/mascot/amr-character.js?v=companion-2" defer></script>
    <script src="js/mascot/amr-proportions.js?v=presence-1" defer></script>
-   <script src="js/mascot/amr-skeleton.js?v=natural-1" defer></script>
+   <script src="js/mascot/amr-skeleton.js?v=props-1" defer></script>
    <script src="js/mascot/amr-studio.js?v=natural-1" defer></script>
    <script src="js/mascot/amr-moments.js?v=stories-1" defer></script>
    <script src="js/mascot/amr-packs.js?v=stories-1" defer></script>
@@ -23773,7 +23773,7 @@ END-IF."></textarea>
    <script src="js/mascot/amr-rest.js?v=stories-1" defer></script>
    <script src="js/mascot/amr-life.js?v=expressions-1" defer></script>
    <script src="js/mascot/amr-dialogue.js?v=amr-audit-2" defer></script>
-   <script src="js/mascot/mascot-loader.js?v=expressions-1" defer></script>
+   <script src="js/mascot/mascot-loader.js?v=props-1" defer></script>
    <script src="js/mascot/amr-page.js?v=natural-1" defer></script>
    <script>
        // The phone check is opt-in and uses the regular tilt and chat controls.

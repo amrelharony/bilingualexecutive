@@ -21,12 +21,45 @@ function scene() {
         },
         requestAnimationFrame:fn=>{raf=fn;return 1;},cancelAnimationFrame:()=>{raf=null;}};
     for(const file of ['scenes','actions','tool-choreography','character','proportions','studio']) runInNewContext(source(file),env);
-    runInNewContext(source('skeleton').replace('window.AmrSkeleton=','window.internal={mesh,deform,fineMotion};window.AmrSkeleton='),env);
+    runInNewContext(source('skeleton').replace('window.AmrSkeleton=','window.internal={mesh,deform,fineMotion,followProp};window.AmrSkeleton='),env);
     runInNewContext(source('art').replace('window.AmrArt = {','window.art={frames,clips,propTrack};window.AmrArt = {'),env);
     return {window,document,seen,handlers,rig:window.AmrSkeleton,art:window.art,
         show:(sprite,visible)=>listener([{target:sprite,isIntersecting:visible}]),
         frame:()=>{const fn=raf;raf=null;now+=93;fn?.(now);}};
 }
+
+test('Tool strokes keep both wrists registered, plant the feet and focus on the edited side',()=>{
+    const {window,rig,art}=scene();
+    const {followProp}=window.internal;
+    for (const tool of window.AmrToolChoreography.tools) {
+        const track=art.propTrack(tool,'tool-input','neutral',{tool,control:'text',phase:'work'});
+        const bind=rig.bind(track.cells[1]);
+        const rest=rig.sample(bind,.1,.36,0,0);
+        for(const move of ['press','release','write','scan','adjust','compare','balance','sort','inspect','place','present']) {
+            const motion={move,side:'right',level:.8};
+            const parts=rig.sample(bind,.1,.36,0,0,motion,'work');
+            assert.ok(parts.flat().every(Number.isFinite),tool);
+            assert.deepEqual(parts[4],parts[8],tool);
+            assert.deepEqual(parts[4],parts[16],tool);
+            for(const boot of [12,20]) assert.deepEqual(parts[boot],rest[boot],tool);
+            assert.notDeepEqual(parts[4],rest[4],tool);
+        }
+        if (bind.faceGrip) continue;
+        const state={rig:bind,x:0,y:0,eyeX:0,eyeY:0};
+        for (const side of ['left','right']) {
+            const sign=side==='left'?-1:1;
+            for (let i=0;i<10;i++) followProp(state,{move:'press',side},50);
+            assert.ok(state.eyeX*sign>0 && state.x*sign>0 && state.eyeY>0,tool);
+        }
+        for (let i=0;i<15;i++) followProp(state,{move:'present',side:'left'},50);
+        assert.ok(Math.abs(state.eyeX)<.01 && Math.abs(state.y)<.01,tool);
+        state.tracking={closest:()=>true};
+        const before=state.eyeX;
+        followProp(state,{move:'write',side:'left'},100);
+        assert.equal(state.eyeX,before);
+        assert.equal(state.propFocus,null);
+    }
+});
 
 test('Each registered atlas cell including replacements and running has a measured, articulated bind pose',t=>{
     const {window,rig,art}=scene();
