@@ -922,7 +922,7 @@ TONE: Expert but accessible. Use analogies. Be specific to banking, not generic.
                 const overlay = event.state?.bookOverlay;
                 if (overlay) {
                     if (overlay === 'book-preview' && app.viewMode === 'ebook') {
-                        document.querySelector('[aria-label="Open 3D book preview"]')?.click();
+                        document.querySelector('.book-preview-toggle')?.click();
                     } else if (overlay === 'document-reader' && app.viewer.url) {
                         app.openViewer(app.viewer.url, app.viewer.title, app.viewer.type);
                     } else if (app.viewMode === 'academy' && app.activeChapterId &&

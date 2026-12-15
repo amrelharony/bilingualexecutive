@@ -5,7 +5,11 @@
 }
 /* Preserve the compact navigation layout when a large default font would
    otherwise put the desktop tabs across the book title. */
-@media (min-width: 1150px) and (max-width: 64em) {
+@media (min-width: 1150px) {
+    .app-shell { container: page-shell / inline-size; }
+}
+/* A rem-based container query also sees text scaling applied after page load. */
+@container page-shell (min-width: 1150px) and (max-width: 64rem) {
     .app-shell .section-nav {
         inset: auto 0 10px; transform: none; width: min(90%, 38rem);
         height: auto; margin-inline: auto; padding: 5px; background: var(--shell-fill);
@@ -14,7 +18,10 @@
     .app-shell .section-nav-inner { display: grid; height: auto; }
     .app-shell .section-nav button { display: grid; font-size: .72rem; padding: 4px; gap: 4px; }
     .app-shell .section-nav button[aria-current="page"] { background: var(--shell-selected); }
-    .app-shell #app-content { padding-bottom: calc(7rem + env(safe-area-inset-bottom)); }
+    .app-shell #app-content {
+        padding-bottom: calc(7rem + env(safe-area-inset-bottom));
+        scroll-padding-block-end: calc(100px + env(safe-area-inset-bottom));
+    }
 }
 .reader-header h2 { min-width: 0; overflow-wrap: anywhere; }
 .reader-header .reader-mode { padding-inline: min(.5rem, 3vw); }

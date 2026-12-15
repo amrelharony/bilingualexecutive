@@ -14,12 +14,12 @@ function reader(files = new Map()) {
         hidden: false,
         deny: false,
         advance(seconds) { time += seconds * 1000; },
-        event(name) { events.get(name)(); },
+        event(name, detail) { events.get(name)(detail); },
         addEventListener(name, callback) { events.set(name, callback); },
         querySelector() { return null; }
     };
     runInNewContext(source, {
-        document: tab, window: tab, history: {},
+        document: tab, window: tab, history: {}, location: {hash: ""},
         localStorage: {
             getItem: key => files.get(key),
             setItem(key, data) {
@@ -38,6 +38,21 @@ function reader(files = new Map()) {
     tab.store.init();
     return tab;
 }
+
+test('browser Forward restores the 3D preview only in the reader', () => {
+    const tab = reader();
+    let opens = 0;
+    const html = readFileSync(join(__dirname, '../index.html'), 'utf8');
+    assert.match(html, /<button[^>]+class="book-preview-toggle"/);
+    tab.querySelector = selector => selector === '.book-preview-toggle'
+        ? {click() { opens++; }} : null;
+    tab.app.viewMode = 'ebook';
+    tab.event('popstate', {state:{bookOverlay:'book-preview'}});
+    assert.equal(opens, 1);
+    tab.app.viewMode = 'tools';
+    tab.event('popstate', {state:{bookOverlay:'book-preview'}});
+    assert.equal(opens, 1);
+});
 
 test('bookmark edits merge changes made since another tab opened', () => {
     const files = new Map();

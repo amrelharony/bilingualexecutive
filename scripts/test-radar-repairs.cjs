@@ -158,3 +158,25 @@ test('a stronger role fit cannot lose the positive verdict just by becoming more
     assert.equal(c.result.roleFit,100);
     assert.doesNotMatch(c.result.verdictDesc,/3\/5/);
 });
+
+test('lock-in briefs follow the assessed architecture and keep the submitted inputs', () => {
+    const c=component('radar/ai-lockin');
+    const layer=c.dims.find(d=>d.id==='abstraction');
+    c.dims.find(d=>d.id==='vendorPct').score=5;
+    for (const [score,label] of [[1,'production gateway'],[2,'internal SDK'],[5,'first workload to migrate']]) {
+        c.primaryVendor='Provider A';
+        c.spend.monthlyAI=1234;
+        layer.score=score;
+        c.calculate();
+        const brief=c.generatePrompt();
+        assert.ok(brief.includes(label));
+        if (score<=2) {
+            assert.match(brief,/provider-switch test/);
+            assert.doesNotMatch(brief,/through the gateway FIRST|first workload to migrate|choose the abstraction architecture/i);
+        }
+        c.primaryVendor='Provider B';
+        c.spend.monthlyAI=8888;
+        layer.score=score===5?1:5;
+        assert.equal(c.generatePrompt(),brief);
+    }
+});

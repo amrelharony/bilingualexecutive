@@ -97,7 +97,14 @@ document.addEventListener('alpine:init', () => {
             this.result = {
                 lockInIndex, verdict, color, desc, urgency,
                 exitCost: this.exitCost,
-                abstractionTier, exposures, recs,
+                abstractionTier, abstraction, exposures, recs,
+                // Keep the brief aligned with the report if the form changes before copying.
+                vendor: this.primaryVendor,
+                monthlySpend: Number(this.spend.monthlyAI) || 0,
+                dimensionScores: this.dims.map(d => {
+                    const score = Math.max(1, Math.min(5, parseInt(d.score) || 3));
+                    return { name: d.name, score, label: d.scale[score - 1] };
+                }),
                 radarLabels: this.dims.map(d => d.name.length > 18 ? d.name.slice(0, 16) + '…' : d.name),
                 radarValues: this.dims.map(d => Math.max(1, Math.min(5, parseInt(d.score) || 3)))
             };
@@ -121,15 +128,22 @@ document.addEventListener('alpine:init', () => {
         generatePrompt() {
             if (!this.result) return '';
             const r = this.result;
-            const dimLines = this.dims.map(d => {
-                const sc = Math.max(1, Math.min(5, parseInt(d.score) || 3));
-                return `- ${d.name}: ${sc}/5 — ${d.scale[sc - 1]}`;
-            }).join('\n');
+            const dimLines = r.dimensionScores.map(d =>
+                `- ${d.name}: ${d.score}/5 — ${d.label}`
+            ).join('\n');
+            const layer = r.abstraction === 1 ? 'production gateway' : 'internal SDK';
+            const plan = r.abstraction <= 2
+                ? `1. Review the existing ${layer}. Identify any critical workloads outside its coverage and verify routing and fallback policies.
+2. Pick one representative production workflow for a controlled provider-switch test. State its success criteria and rollback steps.
+3. Draft a short note for AI Engineering on maintaining the existing layer and handling exceptions.`
+                : `1. Compare managed and in-house gateways against the current architecture and recommend an approach.
+2. Choose the first workload to migrate and explain how the team would verify it and roll it back.
+3. Draft a short note for AI Engineering describing when new code should use the shared gateway.`;
             return `ACT AS: A platform engineering director designing an LLM portability strategy.
 
 ## DATA (AI VENDOR LOCK-IN)
-Primary vendor: ${this.primaryVendor}
-Monthly AI spend: $${(parseFloat(this.spend.monthlyAI) || 0).toLocaleString()}
+Primary vendor: ${r.vendor}
+Monthly AI spend: $${r.monthlySpend.toLocaleString()}
 Lock-in index: ${r.lockInIndex}/100
 Verdict: ${r.verdict} — ${r.desc}
 Abstraction tier today: ${r.abstractionTier}
@@ -143,9 +157,7 @@ ${dimLines}
 ${r.recs.map(x => '- ' + x).join('\n')}
 
 ## YOUR MISSION
-1. Choose the abstraction architecture (gateway-as-a-service vs in-house gateway vs LiteLLM-style proxy). Justify with build vs buy.
-2. Define the migration sequence: which app or service routes through the gateway FIRST, and why (low risk + high learning).
-3. Write the 6-line message to the head of AI Engineering explaining why direct vendor SDK calls must be banned in new code.
+${plan}
 4. Pre-empt 3 objections (latency, dev velocity, vendor-specific features) — give the technical counter for each.
 5. Define the KPI the board sees quarterly to confirm portability is improving (one number, defensible).
 

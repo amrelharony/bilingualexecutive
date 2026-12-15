@@ -14707,7 +14707,14 @@ window.AmrScenarioModels.register("ailockin", ({window,document,Alpine,setTimeou
             this.result = {
                 lockInIndex, verdict, color, desc, urgency,
                 exitCost: this.exitCost,
-                abstractionTier, exposures, recs,
+                abstractionTier, abstraction, exposures, recs,
+                // Keep the brief aligned with the report if the form changes before copying.
+                vendor: this.primaryVendor,
+                monthlySpend: Number(this.spend.monthlyAI) || 0,
+                dimensionScores: this.dims.map(d => {
+                    const score = $am("dimensionScores","max",(1),($am("dimensionScores","min",(5),(parseInt(d.score) || 3))));
+                    return { name: d.name, score, label: d.scale[$am("label","-",(score),(1))] };
+                }),
                 radarLabels: this.dims.map(d => $am("radarLabels",">",(d.name.length),(18)) ? d.name.slice(0, 16) + '…' : d.name),
                 radarValues: this.dims.map(d => $am("radarValues","max",(1),($am("radarValues","min",(5),(parseInt(d.score) || 3)))))
             };
@@ -14731,15 +14738,22 @@ window.AmrScenarioModels.register("ailockin", ({window,document,Alpine,setTimeou
         generatePrompt() {
             if (!this.result) return '';
             const r = this.result;
-            const dimLines = this.dims.map(d => {
-                const sc = $am("dimLines","max",(1),($am("dimLines","min",(5),(parseInt(d.score) || 3))));
-                return `- ${d.name}: ${sc}/5 — ${d.scale[$am("dimLines","-",(sc),(1))]}`;
-            }).join('\n');
+            const dimLines = r.dimensionScores.map(d =>
+                `- ${d.name}: ${d.score}/5 — ${d.label}`
+            ).join('\n');
+            const layer = $am("layer","===",(r.abstraction),(1)) ? 'production gateway' : 'internal SDK';
+            const plan = $am("plan","<=",(r.abstraction),(2))
+                ? `1. Review the existing ${layer}. Identify any critical workloads outside its coverage and verify routing and fallback policies.
+2. Pick one representative production workflow for a controlled provider-switch test. State its success criteria and rollback steps.
+3. Draft a short note for AI Engineering on maintaining the existing layer and handling exceptions.`
+                : `1. Compare managed and in-house gateways against the current architecture and recommend an approach.
+2. Choose the first workload to migrate and explain how the team would verify it and roll it back.
+3. Draft a short note for AI Engineering describing when new code should use the shared gateway.`;
             return `ACT AS: A platform engineering director designing an LLM portability strategy.
 
 ## DATA (AI VENDOR LOCK-IN)
-Primary vendor: ${this.primaryVendor}
-Monthly AI spend: $${(parseFloat(this.spend.monthlyAI) || 0).toLocaleString()}
+Primary vendor: ${r.vendor}
+Monthly AI spend: $${r.monthlySpend.toLocaleString()}
 Lock-in index: ${r.lockInIndex}/100
 Verdict: ${r.verdict} — ${r.desc}
 Abstraction tier today: ${r.abstractionTier}
@@ -14753,9 +14767,7 @@ ${dimLines}
 ${r.recs.map(x => '- ' + x).join('\n')}
 
 ## YOUR MISSION
-1. Choose the abstraction architecture (gateway-as-a-service vs in-house gateway vs LiteLLM-style proxy). Justify with build vs buy.
-2. Define the migration sequence: which app or service routes through the gateway FIRST, and why (low risk + high learning).
-3. Write the 6-line message to the head of AI Engineering explaining why direct vendor SDK calls must be banned in new code.
+${plan}
 4. Pre-empt 3 objections (latency, dev velocity, vendor-specific features) — give the technical counter for each.
 5. Define the KPI the board sees quarterly to confirm portability is improving (one number, defensible).
 
@@ -36200,7 +36212,7 @@ TONE: Expert but accessible. Use analogies. Be specific to banking, not generic.
                 const overlay = event.state?.bookOverlay;
                 if (overlay) {
                     if (overlay === 'book-preview' && app.viewMode === 'ebook') {
-                        document.querySelector('[aria-label="Open 3D book preview"]')?.click();
+                        document.querySelector('.book-preview-toggle')?.click();
                     } else if (overlay === 'document-reader' && app.viewer.url) {
                         app.openViewer(app.viewer.url, app.viewer.title, app.viewer.type);
                     } else if (app.viewMode === 'academy' && app.activeChapterId &&
@@ -41821,6 +41833,58 @@ const APP_ANIM = (() => {
 
 let rawPdfDoc = null;
 let pendingPdfLoad = null;
+// Keep PDF.js objects outside Alpine's proxies. A quick reopen can reuse one
+// ready chapter document without retaining any of its on-screen canvases.
+const readerDeckLifetime = 60000;
+const readerPaintTasks = new Map();
+let recentReaderDeck = null;
+let activeReaderVip = null;
+
+function disposeReaderPdf(resource) {
+    try { resource?.destroy()?.catch(() => {}); } catch { /* Already disposed. */ }
+}
+
+function discardReaderDeck() {
+    if (!recentReaderDeck) return;
+    clearTimeout(recentReaderDeck.timer);
+    disposeReaderPdf(recentReaderDeck.pdf);
+    recentReaderDeck = null;
+}
+
+function rememberReaderDeck(pdf, url, vip) {
+    discardReaderDeck();
+    recentReaderDeck = {
+        pdf, url, vip, until: Date.now() + readerDeckLifetime,
+        timer: setTimeout(discardReaderDeck, readerDeckLifetime)
+    };
+}
+
+function takeReaderDeck(url, vip) {
+    const deck = recentReaderDeck;
+    if (!deck) return null;
+    if (deck.url !== url || deck.vip !== vip || Date.now() >= deck.until) {
+        discardReaderDeck();
+        return null;
+    }
+    clearTimeout(deck.timer);
+    recentReaderDeck = null;
+    return deck.pdf;
+}
+
+function paintReaderPage(page, canvas, viewport) {
+    const job = page.render({ canvasContext: canvas.getContext('2d'), viewport });
+    readerPaintTasks.set(job, canvas);
+    return job.promise.finally(() => readerPaintTasks.delete(job));
+}
+
+function cancelReaderPaints() {
+    for (const [job, canvas] of readerPaintTasks) {
+        job.cancel();
+        canvas.width = canvas.height = 0;
+    }
+    readerPaintTasks.clear();
+}
+
 const readerScriptLoads = new Map();
 
 function loadReaderScript(url, type = 'text/javascript') {
@@ -42352,11 +42416,12 @@ document.addEventListener('alpine:init', () => {
 
 renderPage(num) {
     if (!rawPdfDoc) return;
+    const requestId = this.viewer.requestId;
     const canvas = document.getElementById('the-canvas');
     if (!canvas) return;
     this.pdfState.pageRendering = true;
     rawPdfDoc.getPage(num).then((page) => {
-        const ctx = canvas.getContext('2d');
+        if (this.viewer.requestId !== requestId) return;
         const container = document.getElementById('pdf-container');
         let clientWidth = container?.clientWidth || 800;
         if (clientWidth < 320) clientWidth = Math.min(window.innerWidth - 40, 800);
@@ -42366,18 +42431,21 @@ renderPage(num) {
         const scaledViewport = page.getViewport({ scale });
         canvas.width = scaledViewport.width;
         canvas.height = scaledViewport.height;
-        page.render({ canvasContext: ctx, viewport: scaledViewport }).promise.then(() => {
+        return paintReaderPage(page, canvas, scaledViewport).then(() => {
+            if (this.viewer.requestId !== requestId) return;
             this.pdfState.pageRendering = false;
             if (this.pdfState.pageNumPending !== null) {
                 this.renderPage(this.pdfState.pageNumPending);
                 this.pdfState.pageNumPending = null;
             }
-        }).catch(() => { this.pdfState.pageRendering = false; });
-    }).catch(() => { this.pdfState.pageRendering = false; });
+        });
+    }).catch(() => {
+        if (this.viewer.requestId === requestId) this.pdfState.pageRendering = false;
+    });
     this.pdfState.pageNum = num;
 },
 
-_teardownPdf() {
+_teardownPdf(keepDeck = false) {
     if (rawPdfDoc) this._saveReadingPosition();
     this.pdfViewer.selectedScrollTop = null;
     clearTimeout(this.pdfViewer._saveTimer);
@@ -42386,7 +42454,7 @@ _teardownPdf() {
     this.pdfViewer.textLines = [];
     this.viewer.requestId++;
     if (pendingPdfLoad) {
-        pendingPdfLoad.destroy().catch(() => {});
+        disposeReaderPdf(pendingPdfLoad);
         pendingPdfLoad = null;
     }
     if (this.pdfViewer.observer) {
@@ -42395,11 +42463,24 @@ _teardownPdf() {
     }
     this.pdfViewer.resizeObserver?.disconnect();
     this.pdfViewer.resizeObserver = null;
+    cancelReaderPaints();
+    document.querySelectorAll('.pdf-scroll-inner canvas, #the-canvas').forEach(canvas => {
+        canvas.width = canvas.height = 0;
+    });
     const inner = document.querySelector('.pdf-scroll-inner');
     if (inner) inner.innerHTML = '';
+    if (rawPdfDoc) {
+        if (keepDeck && !this.viewer.error && !this.viewer.loading && this.activeChapter &&
+                this.viewer.url === this.getSlideUrl(this.activeChapter) &&
+                this.isVipMode === activeReaderVip && (!this.activeChapter.vip || this.isVipMode) &&
+                Object.values(this.pdfViewer.renderedPages).some(done => done === true)) {
+            rememberReaderDeck(rawPdfDoc, this.viewer.url, activeReaderVip);
+        } else disposeReaderPdf(rawPdfDoc);
+        rawPdfDoc = null;
+    }
+    activeReaderVip = null;
     this.pdfViewer.renderedPages = {};
     this._removePinchZoom();
-    if (rawPdfDoc) { try { rawPdfDoc.destroy(); } catch(e) {} rawPdfDoc = null; }
     clearTimeout(this.pdfViewer._scrollNavTimeout);
     this.pdfViewer._scrollNavTimeout = null;
     if (this._zoomRenderTimer) { clearTimeout(this._zoomRenderTimer); this._zoomRenderTimer = null; }
@@ -42411,7 +42492,7 @@ closeViewer() {
         else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
     }
     this.viewerFullscreen = false;
-    this._teardownPdf();
+    this._teardownPdf(true);
     this._resetImageViewer();
     this._removeImageViewerListeners();
     this.viewer.active = false;
@@ -42755,6 +42836,7 @@ togglePageText() {
 async initPdfScrollViewer() {
     const container = document.getElementById('pdf-scroll-container');
     if (!container || !rawPdfDoc) return;
+    const requestId = this.viewer.requestId;
     let inner = container.querySelector('.pdf-scroll-inner');
     if (!inner) {
         inner = document.createElement('div');
@@ -42778,7 +42860,7 @@ async initPdfScrollViewer() {
         const viewport = firstPage.getViewport({ scale: 1 });
         pageAspect = viewport.height / viewport.width;
     } catch (_) { /* Keep the placeholder until each page renders. */ }
-    if (pdf !== rawPdfDoc) return;
+    if (pdf !== rawPdfDoc || requestId !== this.viewer.requestId) return;
     const placeholderH = Math.round(baseWidth * pageAspect);
 
     for (let i = 1; i <= rawPdfDoc.numPages; i++) {
@@ -42810,6 +42892,7 @@ async initPdfScrollViewer() {
     restoreWhenVisible();
     if (this.pdfViewer.observer) this.pdfViewer.observer.disconnect();
     this.pdfViewer.observer = new IntersectionObserver((entries) => {
+        if (requestId !== this.viewer.requestId) return;
         entries.forEach(entry => {
             if (entry.isIntersecting) {
                 const pageNum = parseInt(entry.target.dataset.page, 10);
@@ -42827,6 +42910,7 @@ async initPdfScrollViewer() {
 
     this._setupPinchZoom(container);
     this.pdfViewer.resizeObserver = new ResizeObserver(() => {
+        if (requestId !== this.viewer.requestId) return;
         restoreWhenVisible();
         const width = Math.min(container.clientWidth - 24, 900);
         if (width <= 0 || width === this.pdfViewer._basePageWidth) return;
@@ -42860,9 +42944,10 @@ _renderScrollPage(num) {
         wrapper.dataset.aspect = String(aspectRatio);
         wrapper.style.width = displayW + 'px';
         wrapper.style.height = displayH + 'px';
-        return page.render({ canvasContext: buffer.getContext('2d'), viewport: renderViewport }).promise.then(() => {
+        return paintReaderPage(page, buffer, renderViewport).then(() => {
             if (rendered !== this.pdfViewer.renderedPages || !canvas.isConnected) return;
             canvas.replaceWith(buffer);
+            canvas.width = canvas.height = 0;
             rendered[num] = true;
         });
     }).catch(() => { rendered[num] = false; });
@@ -42985,6 +43070,7 @@ _applyZoom() {
     this._saveReadingPosition();
     if (this._zoomRenderTimer) clearTimeout(this._zoomRenderTimer);
     this._zoomRenderTimer = setTimeout(() => {
+        cancelReaderPaints();
         this.pdfViewer.renderedPages = {};
         const observer = this.pdfViewer.observer;
         if (observer) {
@@ -43062,11 +43148,15 @@ _applyZoom() {
                     }
                     if (this.viewer.requestId !== requestId) return;
                     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-                    pendingPdfLoad = pdfjsLib.getDocument(url);
-                    const pdf = await pendingPdfLoad.promise;
-                    if (this.viewer.requestId !== requestId) return;
-                    pendingPdfLoad = null;
-                    rawPdfDoc = pdf;
+                    activeReaderVip = this.isVipMode;
+                    rawPdfDoc = takeReaderDeck(url, activeReaderVip);
+                    if (!rawPdfDoc) {
+                        pendingPdfLoad = pdfjsLib.getDocument(url);
+                        const pdf = await pendingPdfLoad.promise;
+                        if (this.viewer.requestId !== requestId) return;
+                        pendingPdfLoad = null;
+                        rawPdfDoc = pdf;
+                    }
                     this.pdfState.numPages = rawPdfDoc.numPages;
                     this.viewer.loading = false;
                     await this.$nextTick();
@@ -43075,12 +43165,14 @@ _applyZoom() {
                     else this.renderPage(1);
                 } catch (error) {
                     if (this.viewer.requestId !== requestId) return;
+                    disposeReaderPdf(pendingPdfLoad);
                     pendingPdfLoad = null;
                     console.error('Error loading PDF:', error);
                     this.viewer.error = true;
                     this.viewer.loading = false;
                 }
             } else {
+                discardReaderDeck();
                 this._resetImageViewer();
                 this.viewer.url = '';
                 await this.$nextTick();
@@ -43700,7 +43792,14 @@ if (Alpine.store('academy')) {
                 });
             });
 
+            window.addEventListener('pagehide', discardReaderDeck);
+            window.addEventListener('amr-sync-scope-change', discardReaderDeck);
+            window.addEventListener('storage', event => {
+                if (event.key === null || event.key === 'vip_granted' || event.key === 'vip_session_start') discardReaderDeck();
+            });
+            this.$watch('isVipMode', () => discardReaderDeck());
             this.$watch('activeChapterId', (val, oldVal) => {
+                if (val !== oldVal) discardReaderDeck();
                 if (val && this.viewMode === 'academy') Alpine.store('academy').startChapterClock(val);
                 else Alpine.store('academy').stopChapterClock();
                 if (oldVal && !val && this.viewMode === 'academy') {
