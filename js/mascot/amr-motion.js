@@ -218,7 +218,7 @@
         {part:'head', tau:68, x:0, y:0},
         {part:'shoulders', tau:112, x:0, y:0}
     ];
-    let targetX = 0, targetY = 0, followFrame = 0, lastTick = 0, headOnly = false, nodTimer;
+    let targetX = 0, targetY = 0, followFrame = 0, lastTick = 0, headOnly = false, nodTimer, nodHome;
     function trace(now) {
         followFrame = 0;
         const dt = Math.min(50, Math.max(1, now - lastTick));
@@ -243,7 +243,7 @@
     }
     function track(x, y, head = false) {
         // A fresh input owns the joints, even when it matches the reading target.
-        if (nodTimer) { clearTimeout(nodTimer); nodTimer = 0; }
+        if (nodTimer) { clearTimeout(nodTimer); nodTimer = 0; nodHome = ''; }
         if (glanceTimer) { clearTimeout(glanceTimer); glanceTimer = 0; }
         const strength = mode() === 'professional' ? .35 : playful() || listening && checkingTilt() ? 1 : .62;
         if (following && headOnly === head && targetX === clamp(x) * strength && targetY === clamp(y) * strength) return;
@@ -273,9 +273,17 @@
             !activeFigure() || checkingTilt() || glanceTimer || touching || look || lastLean ||
             targetX || targetY || document.activeElement?.matches('button,a[href],[role=button]')) return;
         track(0,.86,true);
+        const current = window.AmrPose?.current;
+        nodHome = current?.pose === 'tool-input' && current.activity?.tool
+            ? 'tool-' + current.activity.tool : '';
         nodTimer = setTimeout(stopNod,195);
     });
-    window.addEventListener('amr-pose-change',stopNod);
+    window.addEventListener('amr-pose-change',({detail})=>{
+        // Finishing the input animation returns to the same tool. Its
+        // neutral pose can carry the rest of the nod without restarting it.
+        if (nodHome && detail?.pose === nodHome && !detail.activity) return;
+        stopNod();
+    });
     window.addEventListener('amr-mode-change',stopNod);
     for (const name of ['input','keydown','pointerdown','focusin'])
         document.addEventListener(name,stopNod,{capture:true,passive:true});

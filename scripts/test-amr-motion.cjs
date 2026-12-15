@@ -926,6 +926,17 @@ test('a corrected field earns one quiet nod on blur without replacing the tool p
         assert.equal(+s.figure.style['--amr-head-y'],0);
         edit(true);blur();s.tick(600);assert.equal(nods(),1);
     }
+    for (const next of ['tool-mysteryshop','tool-roi','tool-result']) {
+        const {s,invalid,edit,blur,pose,nods}=fixture(5);
+        invalid();edit(true);pose('tool-input');s.tick(580);
+        blur();s.tick(410);
+        s.window.emit('amr-pose-change',{detail:{pose:next}});
+        s.tick(120);
+        assert.equal(nods(),1);
+        const angle=+s.figure.style['--amr-head-y'];
+        assert.ok(next==='tool-mysteryshop' ? angle>.4 : angle<.2,next+' '+angle);
+        s.tick(700);assert.equal(+s.figure.style['--amr-head-y'],0);
+    }
     for(const stop of ['valid-first','invalid','script','scroll','result','task','keyboard','focus','removed','quiet','professional','reduced']) {
         const {s,field,pose,invalid,edit,blur,nods}=fixture(5,['quiet','professional'].includes(stop)?stop:'balanced');
         if(stop!=='valid-first')invalid();
