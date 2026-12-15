@@ -1,0 +1,60 @@
+/* On-demand guidance sits in the chat's scroll area, never above a field. */
+#amr-chat .amr-focus-review {
+    display:block;
+    margin: 0 2px 14px 0;
+    border-inline-start: 3px solid var(--shell-accent);
+    background:var(--shell-selected);
+    color:var(--shell-ink);
+    padding: 7px 12px 11px;
+    border-radius: 3px 11px 11px 3px;
+    font-size:.95rem;
+    overflow-wrap:anywhere;
+    min-width:0;
+}
+#amr-chat .amr-focus-review[hidden],
+#amr-chat.amr-finding .amr-focus-review,
+[data-amr-personality="silent"] #amr-chat :is(.amr-welcome-listen,.amr-read-answer,.amr-pause-answer) {display:none!important}
+#amr-chat .amr-focus-review summary {
+    min-height:44px;
+    font-weight:720;
+    line-height:1.4;
+    padding-block:10px;
+    cursor:pointer;
+}
+#amr-chat .amr-focus-review p {line-height:1.55; margin:0 0 5px; color:inherit}
+#amr-chat .amr-focus-review :is(.amr-rate-hint,div) {
+    display:flex; flex-wrap:wrap; gap:6px; align-items:center;
+}
+#amr-chat .amr-focus-review .amr-rate-hint {
+    margin-bottom:9px; padding-bottom:5px; font-size:.84rem;
+    border-bottom:1px solid color-mix(in srgb,var(--shell-muted) 27%,transparent);
+}
+#amr-chat .amr-focus-review [aria-label="This helped"] {margin-inline-start:auto}
+#amr-chat .amr-focus-review button {
+    min-width:44px;min-height:44px; padding:6px 10px; font-weight:680; font-size:inherit;
+    border-radius:8px;color:var(--shell-accent); background:transparent;
+}
+#amr-chat .amr-focus-review button:is(:hover,[aria-pressed=true]) {background:var(--shell-fill)}
+#amr-chat .amr-focus-review button.amr-review-primary {
+    flex:1; color:var(--shell-ink);background:var(--shell-fill);border:1px solid var(--shell-accent);
+}
+#amr-chat .amr-focus-review[data-hand=right] > div {flex-direction:row-reverse}
+#amr-chat .amr-focus-review[data-hand=left] .amr-rate-hint {flex-direction:row-reverse}
+#amr-chat .amr-focus-review :is(summary,button):focus-visible,
+#amr-placement select:focus-visible {outline:2px solid var(--shell-accent);outline-offset:2px}
+#amr-chat #amr-placement .amr-progress-link {
+    width:100%; margin-block:10px 0; min-height:44px;
+    background:var(--shell-selected); color:var(--shell-accent); font-weight:700;
+    border:1px solid var(--shell-accent); justify-content:space-between;
+}
+#amr-chat #amr-placement .amr-progress-link::after {content:'›';font-size:1.25rem}
+@media (max-width:750px) {
+    #amr-chat .amr-focus-review:is([data-hand=right],[data-hand=left]) .amr-review-primary {
+        flex:0 1 auto; min-width:min(72%,210px);
+    }
+}
+:is(#amr-placement,.amr-modes) [data-amr-personality-picker] {
+    appearance:auto; width:100%; padding:8px 10px; border-radius:9px; font-size:16px;
+    border:1px solid var(--shell-muted); min-height:44px; min-width:0;
+    color:var(--shell-ink);background:var(--shell-fill);
+}

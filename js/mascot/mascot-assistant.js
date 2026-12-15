@@ -49,6 +49,7 @@
         </div>
         <div class="amr-chat-thread" role="log" aria-label="Conversation with Amr" aria-live="polite" aria-relevant="additions"></div>
         <aside class="amr-chat-result" aria-label="Tool result" hidden><strong>Your latest result</strong><p></p><small hidden></small></aside>
+        <section class="amr-focus-review" aria-label="Current step" hidden></section>
         <div class="mascot-prompts"></div>
         <div class="amr-chat-shortcuts">
           <button type="button" data-shortcut="guide"><i aria-hidden="true" class="fa-solid fa-route"></i>Guide me</button>
@@ -472,7 +473,7 @@
 
   function playCue(frequency) {
     const audio = window._spatialAudio;
-    if (animatedChat() && audio?.isEnabled()) window._sono?.chime(frequency, 0.12, 0.045, audio.panFromElement(portrait));
+    if (!window.AmrBehavior?.silent() && animatedChat() && audio?.isEnabled()) window._sono?.chime(frequency, 0.12, 0.045, audio.panFromElement(portrait));
   }
 
   function updateViewport() {
@@ -495,6 +496,78 @@
   window.addEventListener('amr-bridge-change',()=>{if(panel.open) updateShortcuts();});
   window.addEventListener('amr-guide-change',()=>{if(panel.open) updateShortcuts();});
   let lastPanelPoint = -Infinity;
+  // Only open the review after the reader has asked for chat. Data shown
+  // here is local and separate from the conversation and cloud attachments.
+  const focusCard=panel.querySelector('.amr-focus-review');
+  const persona=()=>window.AmrBehavior?.personality() || 'mentor';
+  function reviewContext() {
+    const {tool,outcome}=context;
+    focusCard.hidden=true;
+    focusCard.replaceChildren();
+    if (mode!=='ask' || !tool || !window.AmrTutor || outcome?.historical || outcome?.preview) return;
+    const recent=window.AmrBehavior?.context(tool.id);
+    const driver=outcome && window.AmrTutor.driver();
+    const insight=!outcome && recent && window.AmrTutor.context(recent.field);
+    if (!driver && !insight || insight && insight.tool!==tool.id) return;
+    const kind=driver?'result':'field';
+    const liked=window.AmrProgress?.helpful(tool.id,kind);
+    const title=document.createElement('summary');
+    const copy=document.createElement('p');
+    const row=document.createElement('div');
+    const primary=document.createElement('button');
+    primary.type='button';
+    primary.className='amr-review-primary';
+    primary.setAttribute('aria-haspopup','dialog');
+    primary.textContent=driver?'Show the calculation':'Walk me through';
+    if (driver) {
+      title.textContent=driver.title;
+      copy.textContent=driver.detail;
+      if (!window.AmrScenarioModels?.tools?.includes(tool.id)) primary.textContent='Walk me through';
+      primary.onclick=()=>chooseMode('numbers');
+    } else {
+      title.textContent=insight.field;
+      const intro={invalid:'Check the entry',revision:'Review this step',pause:'A place to start',experiment:'Compare one change'};
+      title.textContent=(intro[recent.reason]?intro[recent.reason]+' · ':'')+insight.field;
+      copy.textContent=insight.hint || 'Follow this field through the tool, one step at a time.';
+      primary.onclick=()=>{stopVoice();window.AmrTutor.open(primary,recent.field);};
+    }
+    row.append(primary);
+    if (recent?.reason==='experiment' && window.AmrScenarios?.open && window.AmrScenarioModels?.tools?.includes(tool.id)) {
+      const trial=document.createElement('button');
+      trial.type='button';
+      trial.textContent='What if';
+      trial.onclick=()=>chooseMode('whatif');
+      row.append(trial);
+    }
+    const details=document.createElement('details');
+    const helpful=document.createElement('div');
+    helpful.className='amr-rate-hint';
+    const label=document.createElement('span');
+    label.textContent='Helpful?';
+    helpful.append(label);
+    details.open=liked!==false && persona()!=='silent';
+    for (const positive of [true,false]) {
+      const choice=document.createElement('button');
+      choice.type='button';
+      choice.textContent=positive?'Yes':'No';
+      choice.setAttribute('aria-label',positive?'This helped':'Show fewer tips like this');
+      choice.setAttribute('aria-pressed',String(liked===positive));
+      choice.onclick=()=>{
+        window.AmrProgress?.feedback(tool.id,kind,positive);
+        helpful.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===choice)));
+        label.textContent=positive?'Noted':'Fewer tips';
+      };
+      helpful.append(choice);
+    }
+    details.append(title,copy,helpful);
+    focusCard.append(details,row);
+    focusCard.dataset.hand=window.AmrBehavior?.hand() || '';
+    focusCard.hidden=false;
+  }
+  window.addEventListener('amr-personality-change',()=>{
+    if (window.AmrBehavior?.silent()) { stopVoice();hideNotice();clearBadge(); }
+    if (panel.open) {reviewContext();if (context.outcome) initialPrompts();}
+  });
   function openPanel(invoker, requestedMode) {
     // A close event is queued. Finish clearing the old voice/request state
     // before a rapid reopen starts a new exchange.
@@ -512,6 +585,7 @@
     clearBadge();
     hideNotice();
     const changedContext = refreshContext();
+    reviewContext();
     // Measure the companion before the modal makes the workspace inert.
     const anchor = pageFigure?.getBoundingClientRect();
     panel.dataset.side = anchor?.width && anchor.left + anchor.width / 2 < innerWidth / 2 ? 'left' : 'right';
@@ -540,7 +614,12 @@
     } else restPortrait();
     updateViewport();
     updateSend();
-    if (showLatest || context.outcome || (conversation && changedContext)) updateScroll(true);
+    if (!focusCard.hidden && !requestedMode) {
+      // Keep the result and its explanation together, above the prompt list.
+      const first=context.outcome && resultCard.isConnected ? resultCard : focusCard;
+      if (conversation || first.getBoundingClientRect().bottom>log.getBoundingClientRect().bottom) revealReply(first,true);
+      else log.scrollTop=0;
+    } else if (showLatest || context.outcome || (conversation && changedContext)) updateScroll(true);
     playCue(460);
     if (requestedMode==='check-voice') showVoiceCheck();
     else if (requestedMode) chooseMode(requestedMode);
@@ -676,7 +755,11 @@
       info.hidden = !info.textContent;
       if (changed || !thread.contains(resultCard)) thread.append(resultCard);
     } else resultCard.remove();
-    if (changed) { initialPrompts();updateSend(); }
+    if (changed) {
+      focusCard.hidden=true;
+      initialPrompts();updateSend();
+      if (panel.open && !streaming) reviewContext();
+    }
     syncFinder();
     return changed;
   }
@@ -767,7 +850,7 @@
       if (outcome.comparison?.summary || outcome.repeated) ask(changeQuestion, changeQuestion, 'arrow-right-arrow-left');
       else ask('Explain this result', 'Explain this result', 'circle-info');
       ask(nextQuestion, nextQuestion, 'arrow-right');
-      if (!outcome.preview) action('Walk through my numbers', 'calculator', ()=>chooseMode('numbers'));
+      if (!outcome.preview && focusCard.hidden) action('Walk through my numbers', 'calculator', ()=>chooseMode('numbers'));
       return;
     }
     if (saved) ask(saved.persisted === false ? 'Show last result' : savedQuestion, savedQuestion, 'clock-rotate-left');
@@ -861,6 +944,7 @@
   }
 
   function chooseMode(id, question='') {
+    focusCard.hidden=true;
     if (!Object.hasOwn(modes, id)) return;
     cancelReply();
     askDraft='';
@@ -1457,7 +1541,10 @@
     // Keep the tool's own guidance and separate it from the local review questions.
     const guidance = window.AmrCoach?.answer('explain', '', coachContext()) || '';
     const views = chat.answerParts(guidance).filter(part => part.title).map(part => part.title + ' · ' + part.copy);
-    presentLocal([text, ...views].join('\n'), context.tool.label, focusReply);
+    const style=persona();
+    const lead=style==='friendly' && context.outcome?.tone==='caution' ? 'Let’s look at what you can change. ' : '';
+    const concise=style==='executive' || style==='silent' || window.AmrProgress?.experience(context.tool.id)==='experienced';
+    presentLocal([lead+text, ...views.slice(0,concise?0:views.length)].join('\n'), context.tool.label, focusReply);
   }
 
   // Story names and numbered miniature scenes are available in the same library.
@@ -1514,6 +1601,7 @@
   }
 
   function submitQuestion(value, focusReply = false, clearDraft = true) {
+    if (value?.trim()) focusCard.hidden=true;
     const question = value.trim();
     if (!question || input.disabled || value.length>input.maxLength) return;
     const command = mode === 'ask' && sceneCommand(question);
@@ -1626,6 +1714,10 @@
     const facts = [readingContext, perspective.value === 'both'
       ? 'When useful, explain both the business impact and the technical implementation.'
       : 'Explain for a ' + perspective.value + ' audience. Use plain language and give one practical next step.'];
+    const style=persona();
+    if (style==='executive') facts.push('Lead with a short takeaway and the decision. Keep material caveats.');
+    if (style==='friendly') facts.push('Use a warm, conversational tone. Avoid automatic praise.');
+    if (style==='mentor') facts.push('Explain one step at a time with a relevant example.');
     const included=!localOnly && attach.checked ? dialogue.preview(outcome) : [];
     attach.checked=false;
     facts.push(...included);
@@ -1722,6 +1814,7 @@
   let session,again,dictationOnly=false;
   function offerMicrophone(once) {
     stopVoice();
+    if (window.AmrBehavior?.silent()) once=true;
     dictationOnly=once;
     intro.hidden=talkBox.hidden=false;
     intro.scrollTop=0;
@@ -1964,6 +2057,10 @@
 
   function showVoiceCheck() {
     stopVoice();
+    if (window.AmrBehavior?.silent()) {
+      voiceStatus.textContent='Spoken replies are off in Silent. Choose another personality in More options to listen.';
+      return;
+    }
     clearVoiceCheck();
     if (!gallery.hidden) showScenes(false, false);
     if (panel.classList.contains('amr-finding')) showFinder(false, false);
@@ -2003,6 +2100,7 @@
 
   // Only an explicitly started session can read a reply or reopen the mic.
   function readAnswer(button, text, conversation=null) {
+    if (window.AmrBehavior?.silent()) return;
     const same=narration?.button===button;
     const authorized=!conversation && browserVoicePrompt===button;
     stopVoice(!!conversation);
@@ -2249,6 +2347,7 @@
 
   function notify(item) {
     if (!item || item.operational || !animatedChat() || pauseNotices() || window.AmrToolActivity?.lastOutcome()) return;
+    if (window.AmrBehavior?.decide('notice','milestone',3000).allowed===false) return;
     const follow = atEnd();
     const note = appendMessage('bot', [item.title, item.message].filter(Boolean).join(' · '), false);
     note.classList.add('mascot-update');

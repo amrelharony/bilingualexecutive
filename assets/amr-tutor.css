@@ -1,0 +1,65 @@
+/* The tutor stays inside the existing book guide and follows its light
+   and dark palette. The tool underneath remains unmodified. */
+.amr-guide .ag-tutor-result {
+    border-inline-start: .24rem solid var(--shell-accent);
+    gap: .55rem;
+}
+.amr-guide .ag-tutor-feedback {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) repeat(2,minmax(3.35rem,auto));
+    align-items: center;
+    gap: .38rem;
+    border-top: 1px solid var(--shell-line);
+    padding-top: .52rem;
+    margin-top: .24rem;
+}
+.amr-guide .ag-tutor-feedback button {
+    min-height: 44px;
+    padding: .45rem .55rem;
+    font-size: .88rem;
+}
+.amr-guide .ag-tutor-feedback button[aria-pressed=true] {
+    background: var(--shell-action);
+    color: var(--shell-action-ink);
+}
+#amr-guide-tour.ag-tutor-fields .ag-tour-lead {
+    border-bottom: 1px solid var(--shell-line);
+}
+#amr-guide-tour.ag-tutor-fields h2 {
+    font-size: clamp(.95rem, 3.8vw, 1.08rem);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+#amr-guide-tour.ag-tutor-fields .ag-step-body {
+    gap: .55rem;
+    -webkit-overflow-scrolling: touch;
+}
+#amr-guide-tour.ag-tutor-fields .ag-workings summary {
+    color: var(--shell-accent);
+    font-weight: 650;
+    cursor: pointer;
+    min-height: 44px;
+    padding-block: .65rem;
+}
+#amr-guide-tour.ag-tutor-fields .ag-actions {
+    gap: .38rem;
+    padding: .55rem;
+    border-top: 1px solid var(--shell-line);
+}
+#amr-guide-tour.ag-tutor-fields .ag-actions button { min-height: 44px; }
+#amr-guide-tour.ag-tutor-fields .ag-ring {
+    pointer-events: none;
+    outline: 2px solid var(--shell-bg);
+}
+@media (max-height: 415px) {
+    #amr-guide-tour.ag-tutor-fields .ag-actions { padding: .24rem .45rem; }
+    #amr-guide-tour.ag-tutor-fields .ag-tour-lead { padding: 0 .35rem 0 .65rem; }
+    #amr-guide-tour.ag-tutor-fields h2 { -webkit-line-clamp: 1; }
+}
+@media (forced-colors: active) {
+    #amr-guide-tour.ag-tutor-fields .ag-ring { outline: 3px solid Highlight; }
+    .amr-guide .ag-tutor-feedback button[aria-pressed=true] { outline: 2px solid Highlight; }
+}

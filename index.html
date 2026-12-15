@@ -214,6 +214,9 @@
 
     
     <link rel="stylesheet" href="assets/amr-agile-panel.css?v=expressions-1">
+    <link rel="stylesheet" href="assets/amr-behavior.css?v=11-1">
+    <link rel="stylesheet" href="assets/amr-progress.css?v=11-1">
+    <link rel="stylesheet" href="assets/amr-tutor.css?v=11-1">
     <link rel="stylesheet" href="assets/amr-placement.css?v=companion-2">
 </head>
 <body class="bg-dark text-textMain font-sans h-screen overflow-hidden flex flex-col md:flex-row selection:bg-primary selection:text-dark">
@@ -281,6 +284,14 @@
                 <details class="amr-settings-group" id="amr-behavior-settings" x-effect="if (!open) $el.open = false">
                     <summary class="sidebar-item"><span class="sidebar-label">Amr’s behavior</span><i class="fa-solid fa-sliders" aria-hidden="true"></i></summary>
                     <div class="amr-modes">
+                        <label for="amr-personality">Personality</label>
+                        <select id="amr-personality" data-amr-personality-picker aria-describedby="amr-personality-info">
+                            <option value="executive">Executive</option>
+                            <option value="mentor" selected>Mentor</option>
+                            <option value="friendly">Friendly</option>
+                            <option value="silent">Silent</option>
+                        </select>
+                        <p id="amr-personality-info" aria-live="polite"></p>
                         <label for="amr-style">Interaction style</label>
                         <select id="amr-style" aria-describedby="amr-style-info">
                             <option value="professional">Professional</option>
@@ -289,6 +300,9 @@
                             <option value="quiet">Quiet</option>
                         </select>
                         <p id="amr-style-info" aria-live="polite"></p>
+                        <label class="sidebar-item" for="amr-economy">Lighter animation <input type="checkbox" id="amr-economy" aria-describedby="amr-economy-info"></label>
+                        <p id="amr-economy-info">Use less processing power. Amr also adapts to Data Saver and slow frames.</p>
+                        <button class="sidebar-item" type="button" data-amr-view-progress aria-haspopup="dialog"><i class="fa-solid fa-chart-line"></i> My progress &amp; goals</button>
                         <button type="button" class="sidebar-item" data-amr-office aria-haspopup="dialog"><i class="fa-solid fa-briefcase"></i> Visit Amr’s office</button>
                         <button type="button" class="sidebar-item" id="amr-auto-position" hidden>Reset position</button>
                         <label class="sidebar-item" for="amr-seasonal">Seasonal scenes <input type="checkbox" id="amr-seasonal" checked></label>
@@ -23717,8 +23731,10 @@ END-IF."></textarea>
    <script src="js/mascot/amr-memory-sync.js?v=linked-3" defer></script>
    <script src="js/mascot/amr-tool-choreography.js?v=props-1" defer></script>
    <script src="js/mascot/amr-tasks.js?v=devices-1" defer></script>
-   <script src="js/mascot/amr-tool-activity.js?v=props-2" defer></script>
-   <script src="js/mascot/amr-coach.js?v=amr-audit-2" defer></script>
+   <script src="js/mascot/amr-behavior.js?v=11-1" defer></script>
+   <script src="js/mascot/amr-progress.js?v=11-1" defer></script>
+   <script src="js/mascot/amr-tool-activity.js?v=11-1" defer></script>
+   <script src="js/mascot/amr-coach.js?v=11-1" defer></script>
    <script src="js/mascot/amr-scenarios.js?v=devices-1" defer></script>
    <script src="js/mascot/amr-sync-settings.js?v=linked-3" defer></script>
    <dialog id="amr-qr-dialog" class="amr-pair-sheet" aria-labelledby="amr-qr-heading">
@@ -23760,9 +23776,9 @@ END-IF."></textarea>
    <script src="js/mascot/amr-actions.js?v=natural-1" defer></script>
    <script src="js/mascot/amr-effects.js?v=ten-1" defer></script>
    <script src="js/mascot/amr-character.js?v=companion-2" defer></script>
-   <script src="js/mascot/amr-proportions.js?v=presence-1" defer></script>
-   <script src="js/mascot/amr-skeleton.js?v=props-1" defer></script>
-   <script src="js/mascot/amr-studio.js?v=natural-1" defer></script>
+   <script src="js/mascot/amr-proportions.js?v=11-1" defer></script>
+   <script src="js/mascot/amr-skeleton.js?v=11-1" defer></script>
+   <script src="js/mascot/amr-studio.js?v=11-1" defer></script>
    <script src="js/mascot/amr-moments.js?v=stories-1" defer></script>
    <script src="js/mascot/amr-packs.js?v=stories-1" defer></script>
    <script src="js/mascot/amr-context.js?v=stories-1" defer></script>
@@ -23771,10 +23787,10 @@ END-IF."></textarea>
    <script src="js/mascot/amr-gallery.js?v=expressions-1" defer></script>
    <script src="js/mascot/amr-interactions.js?v=expressions-1" defer></script>
    <script src="js/mascot/amr-rest.js?v=stories-1" defer></script>
-   <script src="js/mascot/amr-life.js?v=expressions-1" defer></script>
+   <script src="js/mascot/amr-life.js?v=11-1" defer></script>
    <script src="js/mascot/amr-dialogue.js?v=amr-audit-2" defer></script>
-   <script src="js/mascot/mascot-loader.js?v=props-1" defer></script>
-   <script src="js/mascot/amr-page.js?v=natural-1" defer></script>
+   <script src="js/mascot/mascot-loader.js?v=11-1" defer></script>
+   <script src="js/mascot/amr-page.js?v=11-1" defer></script>
    <script>
        // The phone check is opt-in and uses the regular tilt and chat controls.
        if (new URLSearchParams(location.search).get('amr-check') === '1') {
@@ -23790,11 +23806,12 @@ END-IF."></textarea>
        }
    </script>
    <script src="js/mascot/amr-motion.js?v=natural-3" defer></script>
-   <script src="js/mascot/amr-placement.js?v=stories-1" defer></script>
+   <script src="js/mascot/amr-placement.js?v=11-1" defer></script>
    <script src="js/mascot/amr-awareness.js?v=expressions-1" defer></script>
    <script src="js/mascot/amr-milestones.js?v=stories-1" defer></script>
    <script src="js/mascot/amr-office.js?v=express-1" defer></script>
-   <script src="js/mascot/amr-guide.js?v=still-2" defer></script>
+   <script src="js/mascot/amr-guide.js?v=11-1" defer></script>
+   <script src="js/mascot/amr-tutor.js?v=11-1" defer></script>
    <script src="js/mascot/amr-bank-model.js?v=amr-audit-2" defer></script>
    <script src="js/mascot/amr-bank.js?v=rest-1" defer></script>
    <script src="js/mascot/amr-handoff.js?v=finish-1" defer></script>

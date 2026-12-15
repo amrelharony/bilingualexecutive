@@ -123,6 +123,9 @@
     function render(s,now) {
         const {g,canvas,pose}=s;
         const t=s.still?0:(now-s.start)/1000;
+        const body=window.AmrSkeleton;
+        const mood=body?.expression?.(s,Math.min(125,Math.max(0,now-s.last)));
+        const inhale=body?.breathing || (time=>Math.sin(time*1.55));
         const counting=pose==='count-steps';
         const count= Math.min(3, Math.floor(t/.61)+1);
         const pulse=counting&&!s.still&&t<1.83?Math.sin(t%.61*Math.PI/.61):0;
@@ -135,10 +138,11 @@
         const arch=contact ? Math.sin(Math.PI*Math.min(1,(now-s.contactAt)/470)) : 0;
         const startled=pose==='poked'?Math.sin(Math.min(1,t*1.9)*Math.PI):0;
         const welcome=pose==='welcome-in'?Math.sin(Math.min(t*.48,1)*Math.PI):0;
-        const breath=Math.sin(t*2.1), sway=Math.sin(t*1.28);
+        const breath=inhale(t), sway=Math.sin(.89*t+.27*Math.sin(.45*t));
         const shift=4*sway+4*s.bodyX, lift=3*breath+startled*4-2*s.bodyY;
         g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,canvas.width,canvas.height);
-        g.setTransform(1/3,0,0,1/3,64/3,0);
+        const scale=canvas.height/1536;
+        g.setTransform(scale,0,0,scale,64*scale,0);
         function pivot(x,y,angle,paint) {
             g.save();g.translate(x,y);g.rotate(angle);g.translate(-x,-y);paint();g.restore();
         }
@@ -178,13 +182,13 @@
                 const left=sign<0, shoulder=left?350:674, elbow=left?258:766;
                 // Jacket tails lag the torso. Keep an overlap across the waist
                 // and the button placket so that no seam opens as he turns.
-                const hem=s.still?0:sign*(.013*Math.sin(2.1*t-sign*.32)+.033*startled+.017*welcome)+s.bodyX*.012;
+                const hem=s.still?0:sign*(.013*inhale(t-.26-sign*.08)+.033*startled+.017*welcome)+s.bodyX*.012;
                 pivot(left?460:563,700,hem,()=>cut(left?
                     [349,696,459,696,453,901,310,901]:[571,696,677,696,716,901,572,901]));
                 const reach=counting&&left?-.08+.085*pulse:-.20+sign*s.bodyX*.042+.21*welcome+.026*breath+.12*startled;
                 pivot(shoulder,541,-sign*reach,()=>{
                     cut(left?[336,470,353,478,367,616,290,713,209,639]:[688,470,671,478,657,616,734,713,815,639]);
-                    pivot(elbow,654,sign*(.095*welcome+.045*breath+.028),()=>{
+                    pivot(elbow,654,sign*(.095*welcome+.045*(s.still ? 0 : inhale(t-.13))+.028),()=>{
                         cut(left?[214,623,296,702,201,832,132,793]:[810,623,728,702,823,832,892,793]);
                         // Work in hand-local coordinates to mirror the digit pivots.
                         g.save();
@@ -195,7 +199,7 @@
                             hand([121,792,147,784,192,812,174,891,147,898,95,879,92,854,43,842,46,809]);
                             const digits=[[100,861,45,900,61,920,118,874],[115,871,62,931,87,947,135,881],
                                 [131,881,91,946,117,953,149,886],[145,884,125,944,152,949,164,887]];
-                            digits.forEach(([x,y,...rest],i)=>pivot(left?x:1024-x,y,sign*(.018*Math.sin(t*3+i)+.028*welcome+
+                            digits.forEach(([x,y,...rest],i)=>pivot(left?x:1024-x,y,sign*(.019*Math.sin(t*2.45-i*.43+sign*.23)+.028*welcome+
                                 (left&&i===count-1 ? .052*pulse : 0)),
                                 ()=>hand([x-3,y-4,...rest,x+18,y-4])));
                         });
@@ -203,18 +207,18 @@
                     });
                 });
             }
-            g.save();g.translate(6*s.headX,4*s.headY);
+            g.save();g.translate(6*s.headX,4*s.headY+6*(mood?.dip || 0));
             // A single uniform scale at the neck keeps the eyes, smile and
             // hair together through turns. The collar stays on the jacket.
             g.translate(516,416);g.scale(head/1.09,head/1.05);g.translate(-516,-416);
-            pivot(516,416,.07*s.headX-.046*startled,()=>{
+            pivot(516,416,.07*s.headX-.046*startled+(mood?.angle || 0),()=>{
                 cut([312,0,699,0,699,383,594,405,576,446,452,446,431,390,312,380]);
                 const blink=blinkAt(t);
-                const closed=blink+(1-blink)*.6*narrow;
+                const closed=blink+(1-blink)*Math.max(.6*narrow,mood?.squint || 0);
                 for (const [x,y] of [[458,243],[577,236]]) {
                     eye(g,x,y,s.eyeX,s.eyeY,closed);
                     const rise=Math.max(0,-5*s.headY)+startled*10+welcome*4-narrow*(x<500?5:-4)
-                        +arch*(x<500?4:3)-1.5*blink;
+                        +arch*(x<500?4:3)-1.5*blink+6*((x<500?mood?.left:mood?.right) || 0);
                     if (Math.abs(rise)>1) {
                         // Fill the old brow with the surrounding skin as it lifts.
                         const d=Math.min(8,rise);
@@ -244,7 +248,9 @@
         for (const [sprite,s] of actors) {
             if (!sprite.isConnected) {clear(sprite);continue;}
             if (!s.visible || !image.naturalWidth) continue;
-            if (now-s.last>=40) {render(s,now);sprite.dataset.rig='active';s.last=now;}
+            if (now-s.last>=(window.AmrBehavior?.economy?.() ? 74 : 40)) {
+                render(s,now);sprite.dataset.rig='active';s.last=now;
+            }
             any=true;
         }
         if(any) start();
@@ -283,7 +289,8 @@
         }
         const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
         if(!g)return;
-        canvas.width=384;canvas.height=512;canvas.setAttribute('aria-hidden','true');
+        const resolution=window.AmrBehavior?.economy?.() && sprite.clientHeight<=155 ? 1 : 2;
+        canvas.width=192*resolution;canvas.height=256*resolution;canvas.setAttribute('aria-hidden','true');
         canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
         if (!still && !actors.size) {
             for(const name of ['pointermove','pointerdown','focusin']) document.addEventListener(name,point,{passive:true,capture:true});

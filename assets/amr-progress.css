@@ -1,0 +1,61 @@
+/* The fifth view fits beside the existing memory tabs at 320px. */
+#amr-coach .coach-tabs:has([data-section="progress"]) {
+    grid-template-columns: .86fr 1fr 1fr 1fr 1.07fr;
+}
+#amr-coach .progress-intro {
+    background: linear-gradient(144deg, var(--shell-selected), var(--shell-fill) 76%);
+}
+#amr-coach .progress-heading { flex: 1 0 auto; }
+#amr-coach .progress-intro .coach-row > button { flex: 0 1 auto; }
+#amr-coach .progress-count {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .6rem;
+    font-size: .95rem; font-weight: 600;
+}
+#amr-coach .progress-count strong {
+    font: 600 2.25rem/1 var(--edition-serif, serif);
+    color: var(--shell-accent); font-variant-numeric: tabular-nums;
+}
+#amr-coach .progress-week {
+    display: grid; grid-template-columns: repeat(7,1fr); gap: .25rem;
+    text-align: center; color: var(--shell-muted); font-size: .76rem; font-weight: 600;
+}
+#amr-coach .progress-week b {
+    display: block; margin-top: .2rem; border-radius: .45rem;
+    background: var(--shell-bg); line-height: 1.45rem; font-size: .95rem;
+}
+#amr-coach .progress-week .progress-active b {
+    background: var(--shell-action); color: var(--shell-action-ink);
+}
+#amr-coach .progress-weeks {
+    display: grid; gap: .7rem; margin: 0; padding: 0;
+    font-size: .84rem; font-variant-numeric: tabular-nums; list-style: none;
+}
+#amr-coach .progress-weeks li {
+    display: grid; grid-template-columns: 4.6rem minmax(0,1fr) 3.3rem 3.6rem;
+    gap: .3rem; align-items: center;
+}
+#amr-coach .progress-weeks :is(strong,p) { text-align: right; font-size: .84rem; }
+#amr-coach .progress-weeks progress {
+    display: block; border: 0; border-radius: 99px; width: 100%; height: .55rem;
+    background: var(--shell-selected); accent-color: var(--shell-accent); overflow: hidden;
+}
+#amr-coach .progress-weeks progress::-webkit-progress-bar { background: var(--shell-selected); }
+#amr-coach .progress-weeks progress::-webkit-progress-value { background: var(--shell-accent); border-radius: 99px; }
+#amr-coach .progress-weeks progress::-moz-progress-bar { background: var(--shell-accent); border-radius: 99px; }
+#amr-coach .coach-rating { width: 100%; gap: .45rem; font-size: .88rem; color: var(--shell-muted); }
+#amr-coach .coach-rating button { min-width: 44px; flex: 0 1 auto; }
+#amr-coach .coach-rating button[aria-pressed="true"] {
+    background: var(--shell-action); color: var(--shell-action-ink); font-weight: 700;
+}
+#amr-coach .progress-rating {
+    display: grid; gap: .4rem; padding-block-start: .6rem;
+    border-top: 1px solid var(--shell-line); font-size: .9rem;
+}
+@media (max-width: 385px) {
+    #amr-coach .coach-tabs { padding-inline: .4rem; gap: .05rem; }
+    #amr-coach .coach-tabs button { font-size: .76rem; }
+}
+@media (max-width: 333px) {
+    #amr-coach .progress-weeks li { grid-template-columns: 1fr auto auto; gap: .35rem .75rem; }
+    #amr-coach .progress-weeks progress { grid-column: 1/-1; grid-row: 2; }
+}

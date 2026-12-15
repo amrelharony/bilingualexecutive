@@ -206,6 +206,10 @@
     }
     let gestureId=0;
     function gesturePose(pose, milliseconds = 0, source = 'direct', after) {
+        if (pose && (source==='direct' || source==='invitation')) {
+            const vote=window.AmrBehavior?.decide(source,pose,milliseconds);
+            if (vote && !vote.allowed) return;
+        }
         const id=++gestureId;
         clearTimeout(poseTimer);
         local = pose;
@@ -714,6 +718,8 @@
         if (local && (localSource === 'direct' || localSource === 'invitation' || localSource === 'sensor' && !sensor)) return;
         // A real pickup is distinct from a speculative return while reading.
         if (local && localSource === 'life' && !sensor && ['listen','curious-return','bookmark','doze'].includes(e.detail.pose)) return;
+        const vote=window.AmrBehavior?.decide(e.detail.source,e.detail.pose,e.detail.duration);
+        if (vote && !vote.allowed) return;
         e.detail.played = true;
         if (e.detail.source === 'sensor' && e.detail.pose.startsWith('gaze-') && ambient.startsWith('tool-')) {
             if (localSource === 'sensor') gesturePose('');
@@ -728,7 +734,7 @@
             return;
         }
         if (localSource === 'life') note.hidden = true;
-        gesturePose(e.detail.pose, e.detail.duration, e.detail.source, e.detail.after);
+        gesturePose(e.detail.pose, vote?.duration ?? e.detail.duration, e.detail.source, e.detail.after);
         if (e.detail.caption) showNote(e.detail.caption, e.detail.duration);
     });
     figure.addEventListener('amr-rest-stop', () => { if (localSource === 'rest') gesturePose(''); });
@@ -762,10 +768,11 @@
     }
     function showNote(message, duration) {
         clearTimeout(noteTimer);
+        if (window.AmrBehavior?.silent()) {note.hidden=true;return;}
         note.textContent = message;
         note.hidden = false;
         const focus = document.activeElement;
-        if (focus?.closest(editor) || hidesContent()) note.hidden = true;
+        if (window.AmrBehavior?.anticipatingKeyboard() || focus?.closest(editor) || hidesContent()) note.hidden = true;
         noteTimer = setTimeout(() => { note.hidden = true; }, duration);
     }
     function cancelLife() {

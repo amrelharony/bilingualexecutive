@@ -34,11 +34,34 @@
         const status = pop.querySelector('[role=status]');
         const motion = pop.querySelector('.amr-placement-motion');
         const controls = pop.querySelectorAll('input');
+        const settings = document.getElementById('amr-personality');
+        if (settings) {
+            const group = document.createElement('fieldset');
+            const list = settings.cloneNode(true);
+            list.id = 'amr-chat-personality';
+            list.removeAttribute('aria-describedby');
+            group.className = 'amr-choice-box';
+            group.innerHTML = '<legend>Personality</legend>';
+            list.setAttribute('aria-label','Personality');
+            group.append(list);
+            const progress = document.createElement('button');
+            progress.type = 'button';
+            progress.className = 'amr-progress-link';
+            progress.textContent = 'My progress & goals';
+            progress.setAttribute('aria-haspopup','dialog');
+            progress.addEventListener('click',()=>{
+                close();
+                window.AmrCoach?.open(trigger,'progress');
+            });
+            motion.before(group,progress);
+        }
         trigger.setAttribute('aria-controls', pop.id);
         trigger.setAttribute('aria-expanded', 'false');
         panel.append(pop);
 
         function refresh() {
+            const picker=pop.querySelector('[data-amr-personality-picker]');
+            if (picker) picker.value=window.AmrBehavior?.personality() || 'mentor';
             const corner = window.AmrStage?.corner?.();
             for (const control of controls) {
                 control.checked = control.value === corner;

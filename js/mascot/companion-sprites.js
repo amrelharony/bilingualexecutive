@@ -181,13 +181,18 @@
                 // the same edit, even after its separate save delay has elapsed.
                 if (!live) lastInput = null;
             }
+            const duration = pose === 'tool-result' ? (style === 'playful' ? 4800 : style === 'professional' ? 1400 : 2300)
+                : pose === 'tool-input' && style !== 'playful' ? 1000 : 2200;
+            const source = pose === 'tool-input' ? (activity?.phase === 'invalid' ? 'validation' : 'input') :
+                pose === 'tool-result' ? 'result' : pose === 'thinking' ? 'direct' : 'attention';
+            const vote = window.AmrBehavior?.decide(source,pose,duration);
+            if (vote && !vote.allowed) return;
+            if (source === 'result') window.AmrBehavior?.outcome(activity);
             const replay = !pose.startsWith('tool-') || transient?.[0] !== pose;
             transient = [pose, message, activity];
             clearTimeout(timer);
             render(replay);
-            const duration = pose === 'tool-result' ? (style === 'playful' ? 4800 : style === 'professional' ? 1400 : 2300)
-                : pose === 'tool-input' && style !== 'playful' ? 1000 : 2200;
-            timer = setTimeout(clearTransient,duration);
+            timer = setTimeout(clearTransient,vote?.duration ?? duration);
         }
 
         function refreshCalendar() {

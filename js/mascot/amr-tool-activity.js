@@ -84,7 +84,7 @@
         if (receiver) receiver(kind, detail);
         else window.dispatchEvent(new Event('amr-activity-wake'));
     }
-    function working(action, phase, target, prior) {
+    function working(action, phase, target, prior, correcting = false) {
         const director = window.AmrToolChoreography;
         if (!director) {
             if (phase !== 'invalid' && phase !== 'calculating') publish(action, 'tool-input');
@@ -92,6 +92,8 @@
         }
         const now = Date.now();
         const control = director.controlFor?.(target) || '';
+        window.AmrProgress?.working?.(action.id);
+        window.AmrBehavior?.working(action.id,target,phase,control,correcting);
         const continuous = prior?.editTarget === target && prior?.gesture?.control === control && !prior.completed;
         const elapsed = continuous ? now - prior.gestureAt : Infinity;
         // A held slider or keyboard produces many native events. Let the
@@ -159,6 +161,7 @@
         clearTimeout(pendingCue);
         if (action.review?.cancelled) return;
         const detail = persist(action, receipt);
+        if (!detail.preview && receipt.snapshot?.kind !== 'decision') window.AmrProgress?.completed?.(action.id);
         window.RunReview?.display(action.panel, detail);
         editedPanels.delete(action.panel);
         if (!show) return;
@@ -283,7 +286,7 @@
         const phase = correcting ? 'edit' : resuming ? 'work' : touched.has(target) ? 'edit' :
             prior?.editTarget ? 'work' : 'start';
         touched.add(target);
-        working(action,phase,target,prior);
+        working(action,phase,target,prior,correcting);
         // Adding or rearranging draft rows can rebuild the visible output
         // container without producing a fresh result.
         if (action.draftOnly) return;
@@ -336,7 +339,10 @@
     }, true);
     function prepareProp(event) {
         const field = event.target.closest?.('input,textarea,select,button,[role=radio],[role=button]');
-        if (field && workspace(field)) window.AmrArt?.warmTool(route());
+        if (field && workspace(field)) {
+            if (event.type === 'focusin') window.AmrBehavior?.focus(route(),field);
+            window.AmrArt?.warmTool(route());
+        }
     }
     document.addEventListener('focusin', prepareProp, true);
     document.addEventListener('pointerdown', prepareProp, { capture:true, passive:true });

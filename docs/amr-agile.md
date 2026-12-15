@@ -10,6 +10,29 @@ The [Agile Toolkit](https://agile.amrelharony.com/) informed the interactions, c
 - Choose Scenes to browse the book artwork. The current time, weather and calendar can supply additional choices. Check the seasonal setting and fasting rules when displaying and playing scenes.
 - In Balanced, Amr follows touches, mouse movement and scroll direction. After a short greeting and another quiet gesture he rests until a new interaction. Idle scenes yield to tool work, text entry and cautious results. Quiet and reduced motion keep the artwork still.
 
+## Amr 11
+
+Open a tool, edit a field and tap Amr. **Walk me through** starts from that control. The spotlight points to the form and **Take over** returns focus to the field. A separate example never writes to your draft. After a run, tap Amr to review the result and open **Numbers** for the model, previous comparable reading and alternatives where available. Decision reviews cover the choice already made.
+
+- **Mystery Shop** breaks down the weighted gap between the two journeys.
+- **Fintech Immune** compares capability and threat scores.
+- **ROI** tests a separate 10% increase in each eligible input. **Swamp Detector** tests a one-point change in each eligible dimension. These are sensitivity tests. They do not establish causality.
+- Where an isolated calculation is unavailable, Amr uses the tool's guide, observed output and next step. Previews do not create a personal baseline.
+
+### Preferences and progress
+
+Choose **Personality** in the chat's More options menu or Settings → Amr’s behavior. Mentor is the default. Executive shortens guidance, Friendly adds encouragement, and Silent keeps visual cues with optional text chat and dictation. Interaction style and reduced motion remain independent. **Lighter animation** reduces rendering work without changing sprite size.
+
+Open **My progress & goals** for weekly targets, summaries, recent activity, experience and unfinished tools. Weeks run Monday through Sunday in local time. The four-week view uses retained readings, so it may undercount older activity. Summaries are opt-in and shown in the app. Ratings, weekly settings and unfinished tool bookmarks are local. A bookmark reopens a tool without copying typed values. Use the existing device handoff to move a draft.
+
+### How reactions are chosen
+
+Direct actions and genuine outcomes take priority over ambient reactions. A pause, a correction and a repeated slider experiment have separate cues. Amr does not announce observations or diagnose the reader's mood. Scrolls, typing and keyboard transitions suppress incidental gestures. A few consistent thumb taps influence the side of a chat action for this session only. Crossing the screen never changes the mascot’s saved position.
+
+### Animation checks
+
+Run `node --test scripts/test-amr-*-outcomes.cjs` for the behavior and registration checks, or `node scripts/check-amr-quality.cjs` for the sprite report. With Sharp available to Node, add `--pixels` for transparency, edge and contact checks. The gate verifies known artwork hashes, proportions, joint registration and motion geometry. Review new art visually against the reference before accepting a new hash. These checks cannot judge facial likeness on their own.
+
 ## Tool gestures
 
 Balanced mode uses the six existing drawings for each tool. The hands reach, press, write, turn or release according to the control. The eyes lead the head toward the prop, then return to the reader for a presentation. Playful adds the illustrated effects. Quiet and Professional skip input gestures.

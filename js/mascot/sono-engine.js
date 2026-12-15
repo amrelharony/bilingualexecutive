@@ -25,13 +25,13 @@
     catch (_) { return false; }
   }
   var enabledPref = window.Alpine?.store('audio')?.enabled ?? savedSoundEnabled();
-  function isEnabled() { return enabledPref; }
+  function isEnabled() { return enabledPref && !window.AmrBehavior?.silent(); }
 
   // ── Audio graph (created lazily) ──
   var ctx = null, master = null, comp = null, hasPanner = false;
 
   function ensureCtx() {
-    if (!enabledPref) return null;
+    if (!isEnabled()) return null;
     if (ctx) { if (ctx.state === 'suspended') { try { ctx.resume(); } catch (_) {} } return ctx; }
     try {
       var Ctx = window.AudioContext || window.webkitAudioContext;

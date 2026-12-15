@@ -667,7 +667,14 @@
             .map(([tool,reason]) => {
                 const locked = needsAccess(tool);
                 return {tool,reason,label:label(tool) + (locked ? ' · VIP' : ''),locked,already:latest.has(tool)};
-            }).sort((a,b) => Number(a.locked) - Number(b.locked) || Number(a.already) - Number(b.already));
+            });
+        // Respect explicit feedback within the chapter, after access checks.
+        const preference = step => {
+            const liked=window.AmrProgress?.helpful(step.tool,'next');
+            return liked===false ? 1 : liked===true ? -1 : 0;
+        };
+        steps.sort((a,b) => Number(a.locked) - Number(b.locked) ||
+            preference(a)-preference(b) || Number(a.already) - Number(b.already));
         return {prefs,study,records,latest,focus,track,selected,link,steps,priority};
     }
     function next(context, question = '') {
@@ -829,6 +836,8 @@
             else if (level === 2) lines.push('Take the board’s perspective. Set a limit, choose an owner and give the decision a review date.');
         }
         if (mode === 'progress') {
+            const summary=window.AmrProgress?.summary(records);
+            if (summary && !brief) lines.push(summary);
             lines.push(review, prefs.goal && 'Goal · ' + prefs.goal,
                 records.length ? records.length + ' saved ' + (records.length === 1 ? 'task' : 'tasks') + ' across ' +
                 latest.size + (latest.size === 1 ? ' tool.' : ' tools.') : 'No saved results yet. Run a tool with your own values to start a comparison.');
@@ -863,9 +872,12 @@
             lines.push(level===2 ? 'What would make you stop the rollout, and who can make that call?' :
                 'What observation would reverse your decision? Check it against a second source.');
         }
+        const alternate = selected && window.AmrProgress?.helpful(selected,'result')===false ?
+            exercise(selected)?.test : '';
         if (mode === 'explain' && focus?.snapshot.nextStep) {
             const guide = short(focus.snapshot.nextStep,350);
             lines.push(brief ? guide.match(/^.+?[.!?](?=\s|$)/)?.[0] || guide : guide);
+            if (!brief && alternate && alternate!==guide) lines.push('Another check · '+alternate);
         }
         if (mode === 'explain' && !focus) {
             const hint = window.forgeFieldGuides?.[selected]?.[0] || catalog().get(selected)?.desc;
@@ -873,18 +885,25 @@
         }
         if (mode === 'coach' || detailed || /next|missing|path/.test(ask)) {
             lines.push((step.already ? 'Revisit ' : 'Try ') + step.label + ' · ' + step.reason);
+            if (mode==='coach' && !brief && level==null && selected && !review && !focus?.preview) {
+                const experience=window.AmrProgress?.experience(selected);
+                if (experience==='beginner') lines.push('Start with one example you can verify.');
+                if (experience==='practiced') lines.push('Change just one assumption and check what moves.');
+                if (experience==='experienced') lines.push('What evidence would overturn your interpretation?');
+            }
         }
         if (mode !== 'progress' || detailed || question) lines.push(views(which,business,technology,together));
         if (detailed) {
             lines.push((study.chapters.includes(track.chapter) ? 'Revisit' : 'Explore') + ' Chapter ' + track.chapter +
                 ' for practice on ' + track.name + '.');
-            if (mode === 'coach' && focus?.snapshot.nextStep) lines.push(short(focus.snapshot.nextStep, 350));
+            if (mode === 'coach' && focus?.snapshot.nextStep) lines.push(alternate || short(focus.snapshot.nextStep, 350));
         }
         return lines.filter(Boolean).join('\n');
     }
 
     // Build the sheet on demand, keeping all user-supplied text out of HTML.
     const tabs = {profile:'Profile',results:'Results',insights:'Insights',path:'My path'};
+    if (window.AmrProgress) tabs.progress='Progress';
     let dialog, body, status, nav, returnTo, section;
     function element(tag, text, className) {
         const el = document.createElement(tag);
@@ -926,6 +945,7 @@
         if (section === 'results') renderResults();
         if (section === 'insights') renderInsights();
         if (section === 'path') renderPath();
+        if (section === 'progress') renderProgress();
         body.scrollTop = top;
         if (keep) selectedTab().focus({preventScroll:true});
     }
@@ -966,6 +986,7 @@
             ? {label:m.label,unit:m.unit,value:m.value} : null;
         const result = {
             exportedAt:new Date().toISOString(), profile:prefs, style:style(),
+            localProgress:window.AmrProgress?.exportLocal(),
             ...journal,
             study:progress(prefs), history:window.AmrMemorySync?.state().linked ? 'linked cache' : 'browser',
             results:localRecords().map(({snapshot,comparison,savedAt,previousAt,trend}) => ({
@@ -1028,6 +1049,7 @@
             })),
             note('Amr keeps these settings on this browser unless you choose to transfer them to a paired device.'),
             button('My commitments →',() => render('path')));
+        if (window.AmrProgress) controls.append(button('Set a weekly target →',()=>render('progress')));
         const settings = card(title('How Amr responds'),
             dropdown('Explanation depth',prefs.depth,{brief:'Brief',standard:'Standard',detailed:'Detailed'},v => update({depth:v})),
             dropdown('Default perspective',prefs.perspective,{both:'Both perspectives',business:'Business',technology:'Technology'},v => update({perspective:v})));
@@ -1061,13 +1083,14 @@
         renderStudy(study);
         const privacy = card(title('Your data'),studyLabel,studyBlock,
             button('Export memory as JSON',exportData),
-            note('Includes your profile, current decisions and reasons, practice totals, enabled study activity and available results. It excludes the private link code.'),
-            confirmAction('Delete profile…','Remove goals and commitments on this browser and reset Amr’s preferences? Results are managed separately.',() => {
+            note('Includes your profile, decisions and reasons, practice totals, enabled study activity, available results, weekly settings, unfinished tool bookmarks and feedback. It excludes the private link code.'),
+            confirmAction('Delete profile…','Remove your goals, commitments, feedback and unfinished tool bookmarks on this browser and reset Amr’s preferences? Results are managed separately.',() => {
                 const success = storage?.remove(profileKey);
+                const cleared = window.AmrProgress?.reset() ?? true;
                 session = null;
                 setStyle('balanced');
                 changed();
-                return success;
+                return success && cleared;
             }));
         if (window.AmrBridge?.open) {
             const transfer=button('Transfer to a paired device',()=>window.AmrBridge.open(transfer,'continuity'));
@@ -1120,7 +1143,10 @@
             item.append(heading);
             if (r.comparison?.summary) item.append(element('p',r.comparison.summary));
             if (r.trend?.length) item.append(note('Recent readings available here'),readings(r));
-            if (s.nextStep) item.append(note(s.nextStep));
+            if (s.nextStep) {
+                item.append(note(s.nextStep));
+                if (window.AmrProgress) item.append(rating(s.tool,'result','Advice for '+label(s.tool)));
+            }
             const actions = group(button(needsAccess(s.tool) ? 'Open tool · VIP' : 'Open tool',() => {
                 if (!needsAccess(s.tool)) window.AmrTasks?.select(s.tool,s.taskKey);
                 visit(s.tool);
@@ -1184,6 +1210,155 @@
         body.append(follow);
     }
 
+    function rating(tool,kind,description) {
+        const progress=window.AmrProgress;
+        const row=group(element('span','Helpful?'));
+        row.classList.add('coach-rating');
+        row.setAttribute('role','group');
+        row.setAttribute('aria-label',description+' · Helpful?');
+        const choices=[true,false].map(value=>{
+            const toggle=button(value?'Yes':'No',()=>{
+                const next=progress.helpful(tool,kind)===value ? null : value;
+                const saved=progress.feedback(tool,kind,next);
+                refresh();
+                message(!saved ? 'Feedback lasts for this visit only.' :
+                    next===null ? 'Rating cleared.' : kind==='next' ? 'Amr will use this rating next time he suggests a tool.' :
+                    'Rating saved on this browser.');
+            });
+            row.append(toggle);
+            return toggle;
+        });
+        function refresh() {
+            const liked=progress.helpful(tool,kind);
+            choices.forEach((b,i)=>b.setAttribute('aria-pressed',String(liked===(i===0))));
+        }
+        refresh();
+        return row;
+    }
+    function renderProgress() {
+        const progress=window.AmrProgress;
+        const prefs=read();
+        const {weeks,themes,open}=progress.report(localRecords(),tracks);
+        const {target,weekly,level,ratings}=progress.exportLocal();
+        const current=weeks[0];
+        const date=t=>new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+        const count=(n,word)=>n+' '+word+(n===1?'':'s');
+        function configure(patch) {
+            const saved=progress.configure(patch);
+            message(saved ? 'Saved on this browser.' : 'Storage unavailable. Changes last for this visit only.');
+        }
+
+        const heading=element('h3','This week','progress-heading');
+        const link=button(prefs.goal?'Edit goal':'Set a goal',()=>render('profile'));
+        const intro=card(group(heading,link));
+        intro.classList.add('progress-intro');
+        if (prefs.goal) intro.append(element('p',prefs.goal,'coach-evidence'));
+        const line=element('p',null,'progress-count');
+        const strip=element('div',null,'progress-week');
+        const names=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+        strip.setAttribute('role','img');
+        const activeDays=names.filter((_,i)=>current.active[i]);
+        strip.setAttribute('aria-label',activeDays.length ? 'Days with results · '+activeDays.join(', ') : 'No results this week');
+        names.forEach((name,i)=>{
+            const day=element('span',name);
+            day.append(element('b',current.active[i]?'✓':'·'));
+            if (current.active[i]) day.className='progress-active';
+            strip.append(day);
+        });
+        const targetText=note('');
+        const days=dropdown('Weekly target',String(target),
+            {0:'No target',1:'1 day',2:'2 days',3:'3 days',4:'4 days',5:'5 days',6:'6 days',7:'7 days'},value=>{
+                configure({target:Number(value)});
+                refresh();
+            });
+        const opt=element('input');
+        opt.type='checkbox';
+        opt.checked=weekly;
+        const toggle=element('label','Show a weekly summary here and in progress replies','coach-check');
+        toggle.prepend(opt);
+        const digest=element('p',null,'coach-evidence');
+        function refresh() {
+            const {target}=progress.exportLocal();
+            const n=current.days;
+            line.replaceChildren(element('strong',target ? n+' / '+target : String(n)),
+                element('span',(target || n!==1 ? 'days' : 'day')+' with saved results'));
+            targetText.textContent=target && n>=target ? 'You’ve reached this week’s target.' :
+                'Each day counts once. The week starts on Monday.';
+            digest.hidden=!opt.checked;
+            digest.textContent=opt.checked ? progress.describe(current,weeks[1],target) : '';
+        }
+        opt.addEventListener('change',()=>{configure({weekly:opt.checked});refresh();});
+        refresh();
+        intro.append(line,strip,targetText,days,toggle,digest);
+        body.append(intro);
+
+        if (open.length) {
+            const resume=card(title('Pick up where you left off'),
+                note('These bookmarks reopen tools on this browser. Unsaved entries may need to be entered again.'));
+            for (const row of open) {
+                const dismiss=button('Dismiss',()=>{
+                    progress.completed(row.tool);
+                    render('progress',true);
+                    message(progress.durable ? 'Bookmark removed.' : 'Bookmark hidden for this visit.');
+                });
+                dismiss.setAttribute('aria-label','Dismiss bookmark for '+label(row.tool));
+                resume.append(group(button('Open '+label(row.tool)+(needsAccess(row.tool)?' · VIP':''),()=>visit(row.tool)),
+                    note(date(row.at)),dismiss));
+            }
+            body.append(resume);
+        }
+
+        const history=card(title('Last four weeks'));
+        const list=element('ol',null,'progress-weeks');
+        for (const [i,w] of weeks.entries()) {
+            const row=element('li');
+            const bar=element('progress');
+            bar.max=7;
+            bar.value=w.days;
+            bar.setAttribute('aria-hidden','true');
+            row.append(element('span',i===0?'This week':date(w.from)),bar,element('strong',count(w.days,'day')),
+                note(count(w.tools,'tool')));
+            list.append(row);
+        }
+        history.append(list,note('Based on the current history and up to five older readings per task. Older weeks may be incomplete. Searches, examples and mid-simulation choices are excluded.'),
+            button('See saved results →',()=>render('results')));
+        body.append(history);
+
+        if (themes.length) {
+            const concerns=card(title('Warnings worth comparing'),
+                note('These tools raised warnings in the same chapter over the last four weeks. Check that the cases are related before drawing conclusions.'));
+            for (const t of themes) {
+                const item=element('details');
+                item.append(element('summary',count(t.tools.length,'tool')+' · '+t.name),
+                    element('p',t.tools.map(label).join(' · ')),element('p',t.question),
+                    button('Compare evidence →',()=>render('insights')));
+                concerns.append(item);
+            }
+            body.append(concerns);
+        }
+
+        const response=card(title('How Amr explains things'),
+            dropdown('Experience',level,progress.levels,choice=>configure({level:choice})),
+            note('Automatic starts with the basics, adds a practical check after a saved outcome, then asks deeper questions after three different weeks using a tool. Your explanation depth still applies.'));
+        if (!prefs.useStudy) response.append(note('Automatic stays at the basics and bookmarks are off while tool activity is disabled in Profile.'));
+        if (ratings.length) {
+            const list=element('details');
+            list.append(element('summary','Your feedback · '+ratings.length),
+                note('Tap the selected answer again to clear a rating.'));
+            for (const r of ratings) {
+                const description=label(r.tool)+' · '+progress.kinds[r.kind];
+                const item=element('div',null,'progress-rating');
+                item.append(element('strong',description),rating(r.tool,r.kind,description));
+                list.append(item);
+            }
+            response.append(list);
+        } else response.append(note('Rate advice in Results or My path. Your ratings will appear here.'));
+        response.append(note('Targets, bookmarks, experience settings and ratings stay on this browser. There are no scheduled messages.'),
+            confirmAction('Reset progress settings…','Clear the weekly target, summary setting, experience setting, bookmarks and feedback? Your goal, commitments and saved results will stay.',progress.reset));
+        body.append(response);
+    }
+
+
     function renderPath() {
         const {prefs,study,focus,steps,track} = prepare({},'','coach');
         const path = card(title('Practise ' + track.name),note(prefs.goal ? 'Goal · ' + prefs.goal : 'You can set a personal goal in Profile.'));
@@ -1195,8 +1370,10 @@
         }
         for (const [index,step] of steps.entries()) {
             const item = element('div',null,'coach-step');
-            item.append(element('strong',String(index+1)),group(element('p',step.reason),
-                button((step.already ? 'Revisit ' : 'Try ') + step.label,() => visit(step.tool))));
+            const details=group(element('p',step.reason),
+                button((step.already ? 'Revisit ' : 'Try ') + step.label,() => visit(step.tool)));
+            if (window.AmrProgress) details.append(rating(step.tool,'next','Suggested tool · '+step.label));
+            item.append(element('strong',String(index+1)),details);
             path.append(item);
         }
         const commitments = card(title('My commitments'));
@@ -1292,7 +1469,7 @@
             }
         });
         function refreshResults(){
-            if(!dialog.open||!['results','insights','path'].includes(section))return;
+            if(!dialog.open||!['results','insights','path','progress'].includes(section))return;
             const previous=body.querySelector('input[type=search]');
             const query=previous?.value;
             const active=previous&&previous===document.activeElement;

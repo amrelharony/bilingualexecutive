@@ -51,6 +51,9 @@
             typing() && priority < 5 ||
             playing && playing.until > now && playing.priority > priority) return false;
         if (priority < 3 && playing?.pose === pose && now < playing.until + 1600) return false;
+        const vote = window.AmrBehavior?.decide(priority === 3 ? 'milestone' : 'life',pose,duration,priority);
+        if (vote && !vote.allowed) return false;
+        duration=vote?.duration ?? duration;
         const detail = {pose, duration, caption:typing() ? '' : caption, source:'life', played:false};
         window.dispatchEvent(new CustomEvent('amr-life-play',{detail}));
         if (!detail.played) return false;
@@ -742,6 +745,7 @@
     let battery, low = false, generation = 0;
     function powerChange() {
         if (!battery) return;
+        window.AmrBehavior?.power(!battery.charging && battery.level<=.2);
         if (battery.charging && low) {
             low = false;
             cue('charging',window.AmrMoments?.catalog?.['device-charging']?'device-charging':'feel-relaxed-2',1900);
@@ -755,6 +759,7 @@
         battery?.removeEventListener('levelchange',powerChange);
         battery?.removeEventListener('chargingchange',powerChange);
         battery = null;
+        window.AmrBehavior?.power(false);
         low = false;
         if (mode !== 'playful' || reduced.matches || document.hidden || !window.navigator?.getBattery ||
             window.safeStorage?.get('amr-page-visible') === 'false') return;

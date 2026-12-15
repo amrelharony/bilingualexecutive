@@ -934,6 +934,9 @@
         const lead=card(wrap('ag-lead',sprite('key-point'),wrap('ag-stack',eyebrow('Chapter '+info.chapter+' · '+track.name),h(heading),p(hint))),
             mode && button(mode==='decisions'?'Review decision':mode==='teach'?'Try the case':'Show the numbers',()=>render(mode)));
         content.append(lead);
+        const field=id===current() && !info.locked && window.AmrTutor?.context();
+        if (field) content.append(card(eyebrow('Current field · '+(field.index+1)+' of '+field.total),h(field.field),p(field.hint),
+            button('Guide me here',()=>{state.leaving=true; window.AmrTutor.open();},'ag-main')));
         const how=card(h(info.title),p(info.lesson?.question || tidy(tools().find(t=>t.id===id)?.desc) || track.together),
             launch(info,state),!info.locked && note('Amr points to the real controls. Examples run separately. Stop or take over at any step.'));
         if (prefs.depth==='detailed') how.append(note(track.technology),note(track.together));
@@ -1009,13 +1012,13 @@
     }
     // Use one common zero-based scale for both readings. Negative values
     // extend to the left. Category changes and unavailable values stay textual.
-    function visual(a,b) {
+    function visual(a,b,names=['Start','Trial']) {
         const graph=wrap('ag-readings',eyebrow(a.label));
         const numbers=Number.isFinite(a.value) && Number.isFinite(b.value) && a.unit===b.unit;
         const lower=numbers?Math.min(0,a.value,b.value):0;
         const span=numbers?Math.max(0,a.value,b.value)-lower:0;
         const zero=span?-lower/span*100:0;
-        for (const [name,m] of [['Start',a],['Trial',b]]) {
+        for (const [name,m] of [[names[0],a],[names[1],b]]) {
             const line=wrap('ag-reading',el('span',name),el('strong',showMetric(m).slice(m.label.length+1)));
             if (numbers) {
                 const fill=el('i');
@@ -1112,9 +1115,43 @@
         selectField();
         return wrapTrial;
     }
+    function feedback(id,kind,onFeedback) {
+        const progress=window.AmrProgress;
+        if (!progress?.feedback || !progress?.helpful) return null;
+        const controls=row(note('Useful?'));
+        const buttons=[true,false].map(value=>button(value?'Yes':'No',()=>{
+            progress.feedback(id,kind,value);
+            refresh();
+            onFeedback?.(value);
+        }));
+        const refresh=()=>buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(progress.helpful(id,kind)===(i===0))));
+        controls.classList.add('ag-tutor-feedback');
+        controls.setAttribute('role','group');
+        controls.setAttribute('aria-label',kind==='field'?'Was this field explanation useful?':'Was this analysis useful?');
+        controls.append(...buttons);
+        refresh();
+        return controls;
+    }
     function numbers(content,info,render,state) {
         const {record,result,id,track}=info;
         const model=result && example(id,true);
+        const review=result && !info.locked && window.AmrTutor?.result(model);
+        if (review) {
+            const block=card(eyebrow('What stands out'),h(review.title),p(review.detail));
+            block.classList.add('ag-tutor-result');
+            const t=review.trial;
+            if (t) {
+                if (!review.detail.includes(t.text)) block.append(note(t.text));
+                block.append(visual(t.from,t.to),note('Isolated trial · your inputs stay unchanged.'));
+            }
+            if (review.prior) {
+                const {from,to,change}=review.prior;
+                block.append(eyebrow('Same task · '+change),visual(from,to,['Previous','Now']));
+            }
+            const rate=feedback(id,'result');
+            if (rate) block.append(rate);
+            content.append(block);
+        }
         if (result && model) {
             const list=el('ol');
             const run=workings(model);
@@ -1126,7 +1163,8 @@
                 for (const f of model.fields) inputs.append(wrap('ag-input-value',el('span',f.label),el('strong',describe(f,f.start))));
             });
             content.append(card(eyebrow(result.preview?'Example values':'Current calculation'),h(info.title),list,calculations(run),inputs,
-                launch(info,state,true)),card(h('Try a different assumption'),note('This comparison leaves the original run unchanged.'),comparison(model)));
+                launch(info,state,true)),card(h('Try a different assumption'),note('This comparison leaves the original run unchanged.'),
+                    comparison(model,review?.trial?.index,review?.trial?.value)));
         } else if (record || result) {
             const s=record?.snapshot || result;
             const item=card(eyebrow(record?(result?'Current result':'Last saved in this tool')+' · '+shortDate(record.savedAt):'Example'),
@@ -1504,9 +1542,59 @@
         return steps;
     }
 
-    function showTour(info,root,model,numeric) {
-        const steps=walk(info,root,model,numeric);
-        const {d,listen,close}=dialog('amr-guide-tour',info.title+' guided tour');
+    // Start from the actual field, even when it belongs to a repeated row.
+    // A draft gets an isolated example. A confirmed run can be compared
+    // against itself without applying the trial to the underlying form.
+    function tourFields(trigger,id,root,pick) {
+        const tutor=window.AmrTutor;
+        if (!tutor || current()!==id || !pick.fields.length || !visible(pick.target)) return false;
+        const info=guidance(id);
+        if (info.locked || info.id!==id) return false;
+        const numeric=!!info.result && !info.result.preview;
+        const model=!info.lesson?.rehearsal && example(id,numeric);
+        const style=window.AmrBehavior?.personality?.();
+        const depth=window.AmrProgress?.experience?.(id);
+        const steps=pick.fields.map((target,index)=>({
+            target,heading:tutor.fieldTitle(target,index),
+            get body() {return tutor.hint(id,target,info.lesson,rules[id],style,depth,window.AmrProgress?.helpful?.(id,'field'));},
+            draw(){
+                const item=wrap('ag-stack');
+                const at=tutor.match(model,target,root);
+                const field=model?.fields[at];
+                if (field) {
+                    const trial=tutor.experiment(model,at,tutor.alternative(field));
+                    const details=el('details',null,'ag-workings');
+                    details.append(el('summary',numeric?'Try a change here':'Try an example here'));
+                    details.addEventListener('toggle',()=>{
+                        if (details.open && details.childElementCount===1)
+                            details.append(comparison(model,at,trial?.value));
+                    });
+                    item.append(eyebrow(numeric?'Current calculation':'Separate example'));
+                    if (trial) item.append(note(trial.text+' '+trial.transfer),visual(trial.from,trial.to));
+                    else item.append(note('Try an alternative to check the effect on this result.'));
+                    item.append(details);
+                } else {
+                    const tip=root.querySelector('.sim-model-note')?.textContent;
+                    const prompt=tip || info.lesson?.test || info.track.together;
+                    if (prompt && prompt!==this.body) item.append(note(prompt));
+                }
+                const response=status();
+                const useful=feedback(id,'field',liked=>{
+                    response.textContent=liked?'I’ll keep this style of explanation.':
+                        tutor.hint(id,target,info.lesson,rules[id],style,depth,false);
+                    response.scrollIntoView({block:'nearest'});
+                });
+                if (useful) item.append(useful,response);
+                return item;
+            }
+        }));
+        showTour(info,root,model,numeric,{steps,index:pick.index,trigger});
+        return true;
+    }
+    function showTour(info,root,model,numeric,fields) {
+        const steps=fields?.steps || walk(info,root,model,numeric);
+        const {d,listen,close}=dialog('amr-guide-tour',info.title+' guided tour',fields?.trigger);
+        if (fields) d.classList.add('ag-tutor-fields');
         const ring=wrap('ag-ring');
         ring.setAttribute('aria-hidden','true');
         const heading=el('h2');
@@ -1531,6 +1619,7 @@
                 target=(visible(shop) && shop) || exact || controls(info.id)[0] || target;
             }
             const input=target.matches('input,select,textarea,button,summary,[tabindex]') ? target : controls(info.id)[0];
+            if (fields && active?.d===d) active.leaving=true;
             close();
             if (input && visible(input)) {
                 input.focus({preventScroll:true});
@@ -1580,6 +1669,11 @@
             ring.hidden=w<=0 || h<=0;
             Object.assign(ring.style,{left:(visibleLeft-5)+'px',top:(visibleTop-5)+'px',width:(w+10)+'px',height:(h+10)+'px'});
             if (align && !figure.hidden) {
+                if (fields && window.AmrLife?.mode==='balanced' && !reduced.matches && !document.hidden) {
+                    const towardLeft=rect.left+rect.width/2 < figure.getBoundingClientRect().left+figure.offsetWidth/2;
+                    window.AmrArt.paint(figure,'point-'+(towardLeft?'left':'right')+'-'+(wide?'middle':above?'up':'down'));
+                    return;
+                }
                 clearTimeout(timer);
                 clearTimeout(propTimer);
                 const playful=()=>d.open && !document.hidden && window.AmrLife?.mode==='playful' &&
@@ -1588,9 +1682,11 @@
                 const perform=()=>{
                     if (!playful()) return;
                     const action=steps[index];
-                    const showResult=action.trial || index>=steps.length-2;
+                    const showResult=!fields && (action.trial || index>=steps.length-2);
+                    const prop=window.AmrToolChoreography;
                     window.AmrArt.paint(figure,showResult?'tool-result':'tool-input',null,
-                        {tool:info.id,phase:showResult?'preview':'edit',tone:'neutral'});
+                        {tool:info.id,phase:showResult?'preview':'edit',tone:'neutral',
+                            control:fields && prop?.controlFor(action.target),inputCue:fields && prop?.inputCue(info.id,action.target)});
                 };
                 if (playful()) {
                     window.AmrArt.paint(figure,left?'walk-left':'walk-right');
@@ -1604,7 +1700,7 @@
             const item=steps[n];
             ring.textContent=item.sample;
             const last=n===steps.length-1;
-            count.textContent=(numeric && !info.result?.preview?'Your calculation':model?'Example':'Guided tour')+' · '+(n+1)+' of '+steps.length;
+            count.textContent=(fields?'Field':numeric && !info.result?.preview?'Your calculation':model?'Example':'Guided tour')+' · '+(n+1)+' of '+steps.length;
             heading.textContent=item.heading;
             body.replaceChildren(p(item.body));
             if (item.draw) body.append(item.draw());
@@ -1612,7 +1708,7 @@
                 trial ||= comparison(model,item.demo?.index,item.demo?.value);
                 body.append(trial);
             }
-            if (last) {
+            if (last && !fields) {
                 const step=info.steps.find(s=>!s.locked);
                 if (step) body.append(note(step.reason),button('Guide me through '+step.label,()=>{
                     close();
@@ -1634,7 +1730,7 @@
         document.addEventListener('scroll',reposition,true);
         d.addEventListener('close',()=>{clearTimeout(timer);clearTimeout(propTimer);document.removeEventListener('scroll',reposition,true);},{once:true});
         d.showModal();
-        move(0);
+        move(fields?.index || 0);
     }
     async function start(info,state,numeric) {
         if (info.locked || !state.d.open) return;
@@ -1659,6 +1755,6 @@
         const progress=practices()[chapter];
         return progress?.attempts>0 && [0,1,2].includes(progress.level) ? progress.level : null;
     }
-    window.AmrGuide=Object.freeze({open,intent,reviewDue,practiceLevel,exportMemory,importMemory,visual,validMemory:data=>!!cleanMemory(data),
+    window.AmrGuide=Object.freeze({open,intent,reviewDue,practiceLevel,exportMemory,importMemory,visual,tourFields,rule:id=>rules[id],validMemory:data=>!!cleanMemory(data),
         practiceFocus:chapter=>development(practices()[chapter])});
 })();

@@ -188,7 +188,8 @@
         if (file==='executive/atelier10' && index>=6) {
             // The raised canopy needs space. Both umbrella frames already
             // include the offset that keeps the tip in the sampling window.
-            return {x:[[0,0],[52,47],[132,145],[192,192]],y:[[0,0],[38,34],[110,118],[150,158],[223,228],[250,255]]};
+            const bottom=index===7 ? 255 : 250;
+            return {x:[[0,0],[52,47],[132,145],[192,192]],y:[[0,0],[38,34],[110,118],[150,158],[223,228],[bottom,255]]};
         }
         const row = file.startsWith('scenes/')?scenes[file.slice(7)]:index>=4 && second[file] || groups[file];
         if (!row) return;
@@ -206,7 +207,7 @@
         const y=[[0,Math.max(0,cap-top)],[top,cap],[neck,chin],[belt,master.waist],
             [ankle,master.ankle],[base,master.sole],[256,master.sole+256-base]];
         // The unused wide trolley drawing spans the free gutter on the left.
-        if (file==='executive/burden10' && index===6) return {x:[[-12,3],[18,16],[94,106],[186,189]],y};
+        if (file==='executive/burden10' && index===6) return {x:[[-16,3],[18,16],[94,106],[186,189]],y};
         // On the ladder both shoes rise off the baseline. Leave room for
         // the extra rung while keeping head height proportional to width.
         if (file==='executive/summit10') {
@@ -283,7 +284,7 @@
         const [u,v]=cell.position.split(' ').map(parseFloat);
         const sx=Math.round(u*(image.naturalWidth-192*scale)/100);
         const sy=Math.round(v*(image.naturalHeight-256*scale)/100);
-        const resolution=skinned && (scale<=1 || sprite.clientHeight<=155) ? 1 : 2;
+        const resolution=skinned && (scale<=1 || sprite.clientHeight<=155 || window.AmrBehavior?.economy?.()) ? 1 : 2;
         if (pair.canvas.width!==192*resolution) {
             pair.canvas.width=192*resolution;pair.canvas.height=256*resolution;
         }
