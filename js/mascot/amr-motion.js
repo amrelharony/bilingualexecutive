@@ -91,8 +91,14 @@
     }
     for (const event of ['amr-pose-change','amr-rest-change','amr-mode-change','hashchange'])
         window.addEventListener(event,endContact);
-    for (const event of ['pointerdown','keydown','focusin','input'])
+    for (const event of ['pointerdown','keydown','input'])
         document.addEventListener(event,endContact,{capture:true,passive:true});
+    document.addEventListener('focusin',event=>{
+        // A first tap can focus the scrollable reading surface in Chrome.
+        // Keep that tap's glance while handing real controls their focus.
+        if (look?.pressed && event.target.matches?.('#app-content,.reader-scroll')) return;
+        endContact();
+    },{capture:true,passive:true});
     function leaveFigure() {
         clearTimeout(faceTimer);
         if (pageFigure.dataset.amrContact === 'face') endContact();

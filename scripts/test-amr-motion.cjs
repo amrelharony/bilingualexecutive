@@ -1041,6 +1041,7 @@ test('Amr meets a resting pointer once without changing the weather scene or ope
 test('a reading touch returns to the reader once and yields immediately to another task',()=>{
     const tap=s=>{
         s.document.emit('pointerdown',{isPrimary:true,pointerType:'touch',clientX:70,clientY:410});
+        s.document.emit('focusin',{target:s.node({matches:q=>q.includes('#app-content')})});
         s.tick(95);s.document.emit('touchend',{touches:[]});
     };
     for(const mode of ['balanced','playful']) {
@@ -1051,7 +1052,7 @@ test('a reading touch returns to the reader once and yields immediately to anoth
         s.document.emit('input');assert.equal(s.figure.dataset.amrContact,undefined);
         tap(s);s.tick(500);assert.equal(s.figure.dataset.amrContact,undefined);
     }
-    for (const stop of ['scroll','touchcancel','keydown','input','multitouch','tool','reduce','rest','quiet','professional']) {
+    for (const stop of ['scroll','touchcancel','keydown','input','focusin','multitouch','tool','reduce','rest','quiet','professional']) {
         const s=stage();
         tap(s);
         if (stop==='tool') s.window.emit('amr-pose-change',{detail:{pose:'tool-result'}});
