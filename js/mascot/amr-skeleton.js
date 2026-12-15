@@ -129,20 +129,21 @@
     }
     // Bone order matches the skin weights below. All transforms use the
     // original bind pose, so there is no cumulative drift on looping clips.
-    function sample(rig,t,u=1,x=0,y=0,beat,phase,emphasis=0) {
+    function sample(rig,t,u=1,x=0,y=0,beat,phase,emphasis=0,shoulderX=x,acknowledgment=0) {
         const {p,hips,shoulders,neck,grip,gait,air,free,low}=rig;
         const breath=Math.sin(1.78*t),sway=Math.sin(1.25*t),pulse=Math.sin(Math.PI*u);
         const period=rig.file==='executive/transfer10'?2:4;
         const stride=gait ? Math.sin((rig.slot+u)*Math.PI/period) : air ? Math.sin(5*t) : 0;
         const roll=gait ? stride*.018 : sway*.009;
         const pelvis=rig.seated ? identity : bone(identity,hips,roll,.7*sway,.28*breath);
-        const spine=bone(pelvis,midpoint(hips,shoulders,.25),-.65*roll+.008*breath+.008*x,0,-1.18*breath);
+        const spine=bone(pelvis,midpoint(hips,shoulders,.25),-.65*roll+.008*breath+.008*shoulderX,0,-1.18*breath);
         const chest=bone(spine,shoulders,.006*sway-.012*stride,0,-.3*breath-.9*emphasis);
         const [dx,dy,angle]=contact(rig,beat,phase,u,breath);
         const prop=rig.fixed || rig.seated ? identity : free ? chest : bone(chest,grip,angle,dx,dy-.85*emphasis);
         const nod=phase==='improved'?-.8*pulse:phase==='invalid'?pulse:.38*Math.sin(t*2.25);
         const head=rig.dialogue ? identity : rig.faceGrip ? prop :
-            bone(chest,neck,.089*x+.022*y-.009*sway+.011*nod,1.5*x,2.6*y+nod);
+            bone(chest,neck,.089*x+.022*y-.009*sway+.011*nod+.021*acknowledgment,
+                1.5*x,2.6*y+nod+2.2*acknowledgment);
         const parts=[pelvis,spine,chest,head,prop];
         for (let k=0;k<2;k++) {
             const side=k?-1:1;
@@ -212,7 +213,9 @@
         const {eyes,digits}=rig.detail;
         const [left,right]=eyes.map(q=>move(head,q.iris));
         const tilt=Math.atan2(right[1]-left[1],right[0]-left[0]);
-        const gaze=Math.sin(1.45*t)*.16+Math.sin(.77*t)*.12;
+        // Both eyes settle on the same spot. Tiny refocusing movements
+        // subside during eye contact and resume with the next glance.
+        const gaze=s.contact ? 0 : Math.sin(1.45*t)*.12+Math.sin(.77*t)*.08;
         const lift=['invalid','worse'].includes(phase) ? -.36 : phase==='improved' ? .75 : 0;
         s.fine.fill(0);
         for(const [i,eye] of eyes.entries()) {
@@ -220,15 +223,15 @@
             const side=i?1:-1;
             const blink=rig.file==='executive/expression' && rig.slot===0 ||
                 rig.file==='amr-character' && rig.slot===1;
-            const targetX=x*.93+gaze+.045*side*Math.sin(t*3);
-            const targetY=y*.51+.095*Math.cos(t*1.6+side*.09);
+            const targetX=(s.eyeX ?? x)*.95+gaze;
+            const targetY=(s.eyeY ?? y)*.56+(s.contact ? 0 : .08*Math.cos(t*1.6));
             if (!blink && distance(left,right)>9) {
                 stamp(s,i?right:left,targetX*strength,targetY*strength,5.5,3.5,tilt);
             }
             // The speaking portrait already has its own brow and blink
             // layers. Keep them registered rather than duplicating them.
             if (!rig.dialogue) {
-                const attention=.26*Math.sin(t*2.15+side*.7)+lift;
+                const attention=.22*Math.sin(t*2.15+side*.7)+lift+(s.brow || 0)*(i ? .74 : 1);
                 const brow=attention+.54*side*x-.3*y;
                 stamp(s,move(head,eye.brow),side*.15*attention,-strength*brow,9,3.1,tilt);
             }
@@ -447,21 +450,42 @@
         if (!s.src && !capture(s)) {clear(sprite,true);sprite.dataset.skeleton='still';return;}
         const {rig,clip,index}=s;
         const pointer=target && target.until>now;
-        const ex=s.tracking?.style.getPropertyValue('--amr-eyes-x');
-        const ey=s.tracking?.style.getPropertyValue('--amr-eyes-y');
-        const rect=pointer && !ex && sprite.getBoundingClientRect();
-        const side=ex ? +ex : rect ? (target.x-rect.left-rect.width*.5)/Math.max(95,rect.width*1.7) : 0;
-        const down=ey ? +ey : rect ? (target.y-rect.top-rect.height*.21)/Math.max(110,rect.height) : 0;
         const elapsed=clamp(now-s.last,0,125);
         s.time+=elapsed/1000;s.last=now;
-        s.x+=(clamp(side)*(s.mirror?-1:1)-s.x)*.32;s.y+=(clamp(down)-s.y)*.32;
+        const sign=s.mirror ? -1 : 1;
+        const controlled=s.tracking && window.AmrStage;
+        if (controlled) {
+            // The motion controller has already smoothed each joint. Raw
+            // pointer events must not bypass a scroll, quiet mode or editor.
+            const axis=name=>clamp(+s.tracking.style.getPropertyValue('--amr-'+name) || 0);
+            s.eyeX=sign*axis('eyes-x');s.eyeY=axis('eyes-y');
+            s.x=sign*axis('head-x');s.y=axis('head-y');
+            s.shoulderX=sign*axis('shoulders-x');
+        } else {
+            const rect=pointer && sprite.getBoundingClientRect();
+            const x=rect ? sign*clamp((target.x-rect.left-rect.width*.5)/Math.max(95,rect.width*1.7)) : 0;
+            const y=rect ? clamp((target.y-rect.top-rect.height*.21)/Math.max(110,rect.height)) : 0;
+            const ease=1-Math.exp(-elapsed/104);
+            s.x+=(x-s.x)*ease;s.y+=(y-s.y)*ease;
+            s.eyeX=x;s.eyeY=y;s.shoulderX=s.x;
+        }
+        // A quick brow lift, then a small dip and a slower recovery. Do not
+        // break hand-to-face contact or move a prop when the reader returns.
+        const contact=controlled && !rig.dialogue && !rig.faceGrip && !rig.air && !rig.gait &&
+            s.tracking.dataset.amrContact;
+        if (contact && !s.contact) s.contactAt=now;
+        s.contact=contact;
+        const age=contact ? now-s.contactAt : Infinity;
+        const pulse=(start,length)=>Math.sin(Math.PI*clamp((age-start)/length,0,1))**2;
+        s.brow=age<400 ? .96*pulse(0,400) : 0;
+        const acknowledge=age<700 ? pulse(110,590) : 0;
         const u=clamp((now-s.start)/s.duration,0,1);
         // Keep the facial overlay in its authored position. While speaking,
         // carry stressed syllables through the shoulders and clasped hands.
         const cue=s.pose==='speaking' && sprite.dataset.prosody;
         const stress=cue==='emphasis' ? 1 : cue==='question' ? .72 : cue==='pause' ? -.28 : 0;
         s.emphasis+=(stress-s.emphasis)*.55;
-        const parts=sample(rig,s.time,u,s.x,s.y,clip?.beats?.[index],clip?.phase,s.emphasis);
+        const parts=sample(rig,s.time,u,s.x,s.y,clip?.beats?.[index],clip?.phase,s.emphasis,s.shoulderX,acknowledge);
         deform(s.mesh,parts,s.uv);
         fineMotion(s,parts,u);
         raster(s);
@@ -470,7 +494,7 @@
             const [a,b,x,y]=parts[3];
             s.lids.style.transform='translate('+(x/W*100)+'%,'+(y/H*100)+'%) rotate('+Math.atan2(b,a)+'rad)';
         }
-        s.interval=(pointer || u<1 || rig.gait || rig.air) ? 46 : 81;
+        s.interval=contact || pointer ? 36 : (u<1 || rig.gait || rig.air) ? 46 : 81;
     }
     function tick(now) {
         clock=0;

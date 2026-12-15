@@ -6,8 +6,8 @@
     // The umbrella swings slightly into the transparent gutter. Move the
     // sampling windows together to keep its tip and the open palm intact.
     const offsets = {'weather~1':-16,'weather~2':-16,'coach~3':-5};
-    // Both stages share the same contact frame. A hold can last as long as
-    // the reader wants, and release starts from exactly that posture.
+    // The two stages meet at the contact frame. The complete scene also
+    // supplies any approach frames a short hold hasn't reached yet.
     const holds = Object.freeze({
         pat: {ready:'pat-ready', release:'pat-smile', scene:'friendly-pat'},
         'high-five': {ready:'high-five-ready', release:'high-five-return', scene:'high-five-together'},
@@ -50,6 +50,7 @@
             performanceClip(info.ready, ready, id==='high-five' ? 2 : ready[0][1].length-1);
             performanceClip(info.release, release, still, accents);
             const start = clips.get(info.ready), finish = clips.get(info.release);
+            finish.continueFrom = {ready:info.ready, scene:info.scene};
             // Scene previews and keyboard users get the whole gesture at once.
             const offset = start.cells.length-1;
             if (optionalFrom) finish.optionalFrom = optionalFrom;
@@ -61,17 +62,20 @@
                 still:id==='high-five' ? offset : offset+still, loop:-1
             });
         }
+        // Ease into the first wave, make the return brisker, then let the
+        // wink and open palm read before the arm comes back to rest.
         performanceClip('wave-back', [
-            ['wave','012343454267',[85,95,140,180,185,185,180,325,175,145,110,190]]
+            ['wave','012343454267',[80,105,145,225,175,160,150,300,220,150,95,190]]
         ], 4, {4:'spark',7:'spark'});
         hold('pat', [['pat','0123',[85,105,140,290]]],
-            [['pat','34567',[180,420,350,320,250]]], 1, {1:'heart'});
+            [['pat','34567',[135,455,305,365,260]]], 1, {1:'heart'});
         hold('high-five', [['high-five','0123',[70,100,130,230]]], [
-            ['high-five','34567',[105,255,115,125,95]],
-            ['delight','1657',[110,535,135,190]]
+            ['high-five','34567',[90,230,110,135,145]],
+            ['delight','1657',[125,510,130,190]]
         ], 1, {1:'spark',6:'star'}, 5);
+        // The hop slows at the apex and settles through bent knees.
         hold('poked', [['land','7543',[70,110,130,240]]],
-            [['land','32101234567',[90,80,100,170,100,90,175,120,130,350,180]]], 3, {3:'spark'});
+            [['land','32101234567',[85,85,125,155,125,85,140,120,155,310,200]]], 3, {3:'spark'});
         sequence('straighten','suit','01213',[110,135,180,100,380]);
         sequence('loosen-collar','suit','3212010',[310,220,290,440,170,230,780]);
         if(clips.has('time-sunset'))reprise('meeting-watch','time-sunset','012321',[200,210,560,450,300,340]);

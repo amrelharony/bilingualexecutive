@@ -65,7 +65,37 @@
     // A quick stroke can enter and leave the head in one animation frame.
     let dwellAt, dwellTimer, greeted = false, lastBashful = -Infinity, lastPat = -Infinity;
     const stroke = [];
+    // A single glance back to the reader after following a point of interest.
+    // Let the current illustration keep its expression, stance and props.
+    let faceTimer, contactTimer, lastContact = -Infinity;
+    function endContact() {
+        if (look) look.canReturn = false;
+        clearTimeout(faceTimer);
+        clearTimeout(contactTimer);
+        delete pageFigure.dataset.amrContact;
+    }
+    function meetReader(kind) {
+        const now = performance.now();
+        if (!canGreet() || !activeFigure() || window.AmrRest?.active || window.AmrStage?.busy?.() ||
+            window.AmrLife?.cautious?.() || reduced.matches || navigator.connection?.saveData ||
+            document.hidden || hoverTarget || lastLean || nodTimer || glanceTimer ||
+            now-lastContact < (playful() ? 4000 : 7000)) return;
+        lastContact = now;
+        pageFigure.dataset.amrContact = kind;
+        contactTimer = setTimeout(endContact,820);
+    }
+    function settleLook() {
+        const acknowledge = look?.canReturn && !interrupted() && Math.hypot(targetX,targetY) > .22;
+        clearLook();
+        if (acknowledge) meetReader('return');
+    }
+    for (const event of ['amr-pose-change','amr-rest-change','amr-mode-change','hashchange'])
+        window.addEventListener(event,endContact);
+    for (const event of ['pointerdown','keydown','focusin','input'])
+        document.addEventListener(event,endContact,{capture:true,passive:true});
     function leaveFigure() {
+        clearTimeout(faceTimer);
+        if (pageFigure.dataset.amrContact === 'face') endContact();
         if (!dwellAt && !greeted && !stroke.length) return;
         clearTimeout(dwellTimer);
         dwellAt = null;
@@ -92,6 +122,12 @@
             clearTimeout(dwellTimer);
             if (!dwellAt && performance.now()-lastBashful >= 20000) window.AmrArt?.warm?.('bashful');
             dwellAt = { x, y };
+            clearTimeout(faceTimer);
+            if (y <= box.height*.34 && Math.abs(x-box.width/2) < box.width*.3) {
+                faceTimer = setTimeout(() => {
+                    if (!greeted && !pageFigure.matches(':active')) meetReader('face');
+                },210);
+            } else if (pageFigure.dataset.amrContact) endContact();
             dwellTimer = setTimeout(() => {
                 const now = performance.now();
                 if (now - lastBashful < 20000 || pageFigure.matches(':active')) return;
@@ -407,6 +443,7 @@
         setup?.update(state);
     }
     function clearLook() {
+        endContact();
         cancelAnimationFrame(frame);
         frame = 0;
         look = null;
@@ -429,6 +466,8 @@
         if (!frame) frame = requestAnimationFrame(applyLook);
     }
     function pointer(event) {
+        if (!event.isPrimary && event.pointerType === 'touch') endContact();
+        if (pageFigure.dataset.amrContact === 'return' && event.isPrimary) endContact();
         if (event.isPrimary) onFigure(event);
         if (!event.isPrimary || interrupted() || event.target.closest?.('[data-amr-tilt],.amr-invitations')) return;
         const control = event.target.closest?.(formField);
@@ -449,9 +488,12 @@
         clearTimeout(touchTimeout);
         // When tilt is enabled, touchEnd owns the handoff. A timer here
         // would let the sensors take over while a finger is still down.
+        const pressed = event.type === 'pointerdown';
+        const canReturn = !control && canGreet() && !companion.contains(event.target) &&
+            !event.target.closest?.('a,button,label,summary,select,dialog,canvas,[role=button],[role=link],[draggable=true]');
         if (event.pointerType !== 'touch' || !listening)
-            touchTimeout = setTimeout(clearLook, event.pointerType === 'touch' ? 800 : 3300);
-        schedule({ x: event.clientX, y: event.clientY, pressed: event.type === 'pointerdown', speed, control: !!control });
+            touchTimeout = setTimeout(pressed ? clearLook : settleLook, pressed ? 900 : 2250);
+        schedule({ x: event.clientX, y: event.clientY, pressed, speed, control: !!control, canReturn });
     }
     // The thumb can move while the pointer stays put, especially when an
     // arrow key or accessibility control changes the slider.
@@ -469,6 +511,8 @@
     }
     for(const event of ['focusin','input']) document.addEventListener(event,thumb,{passive:true});
     function touchMove(event) {
+        if (look?.pressed && (event.touches.length !== 1 ||
+            Math.hypot(event.touches[0].clientX-look.x,event.touches[0].clientY-look.y) > 12)) look.canReturn = false;
         if (event.touches.length !== 1) { swiping = null; return; }
         const y = event.touches[0]?.clientY;
         if (swiping && expressive()) {
@@ -491,12 +535,13 @@
         swiping = null;
         if (!touching || !event) return;
         if (event.type === 'touchcancel') { clearLook(); return; }
-        if (!listening || event.touches?.length) return;
+        if (event.touches?.length) { if (look) look.canReturn = false; return; }
         // Keep the glance readable after a tap, then return control to tilt.
         clearTimeout(touchTimeout);
-        touchTimeout = setTimeout(clearLook, 320);
+        touchTimeout = setTimeout(settleLook, listening ? 320 : 460);
     }
     function pauseTracking(stopSensor = false) {
+        endContact();
         if (leanRest?.poseTimer) forgetRest();
         spinUntil = 0;
         resetPhone();
@@ -959,6 +1004,7 @@
             if (!glanceTimer) track(0, 0);
             return;
         }
+        if (pageFigure.dataset.amrContact) endContact();
         tiltSector = aim(horizontal, vertical, tiltSector, 4, 25);
         // Ordinary tilt only moves the head and gently leans the current pose.
         // Rich reactions are reserved for Playful outside tools and the check.

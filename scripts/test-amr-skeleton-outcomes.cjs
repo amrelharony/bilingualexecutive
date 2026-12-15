@@ -136,6 +136,18 @@ test('Local pupil, brow and finger movements are independent of the head and wri
     assert.notDeepEqual(digits.map(d=>xy(d.tip)),hands);
 });
 
+test('reading gaze, head turns and a single acknowledgment keep the illustrated body independent',()=>{
+    const {rig,art}=scene();
+    const bind=rig.bind(art.clips.get('weather-cold').cells.at(-1));
+    const still=rig.sample(bind,.95,1,0,0,null,null,0,0);
+    const head=rig.sample(bind,.95,1,.83,0,null,null,0,0);
+    const nod=rig.sample(bind,.95,1,0,0,null,null,0,0,1);
+    for(const action of [head,nod]) {
+        assert.notDeepEqual(action[3],still[3]);
+        action.forEach((part,k)=>{if(k!==3)assert.deepEqual(part,still[k]);});
+    }
+});
+
 test('Grounded props, standing feet and dialogue anchors stay planted while other bones respond',()=>{
     const {rig}=scene();
     const sample=(file,index=0,beat)=>rig.sample(rig.bind({file,index}),1,.57,.9,.5,beat);

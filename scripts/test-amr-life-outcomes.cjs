@@ -162,6 +162,12 @@ test('every new sheet is a transparent 4 × 2 WebP with eight reachable cells an
     for (const {ready,release,scene} of Object.values(w.AmrActions.holds)) {
         assert.equal(clips.get(ready).cells.at(-1),clips.get(release).cells[0]);
         assert.deepEqual(clips.get(scene).cells,clips.get(ready).cells.slice(0,-1).concat(clips.get(release).cells));
+        assert.equal(clips.get(release).continueFrom.ready,ready);
+        assert.equal(clips.get(release).continueFrom.scene,scene);
+        // The release timer includes 550 ms for settling. Even a lift at
+        // the very start of the hold must fit the complete gesture.
+        const duration=id=>clips.get(id).timing.reduce((sum,ms)=>sum+ms,0);
+        assert.ok(duration(scene)<=duration(release)+550,release);
     }
     const used=new Set();
     for(const [id,clip] of clips){

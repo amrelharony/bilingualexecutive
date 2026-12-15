@@ -197,8 +197,9 @@
         // Keep the prop in hand. Tracking during a tool never swaps in a bare-handed body.
         // The skeleton already follows the eyes. Keep the body and its props
         // when a pointer crosses an ambient or section illustration.
-        const glance = gaze && (playful() || ambient === 'idle') && !ambient.startsWith('tool-') && !important();
-        const tracking = window.AmrStudio && animated() && (glance || ambient==='idle');
+        const tracking = window.AmrStudio && animated() && ambient==='idle';
+        const glance = !window.AmrStudio && gaze && (playful() || ambient === 'idle') &&
+            !ambient.startsWith('tool-') && !important();
         const pose = local || (tracking ? 'living' : (glance && gaze) || ambient);
         sprite.toggleAttribute('data-resting', !local && !glance && !important() && ambient !== 'wave');
         window.AmrArt?.paint(sprite, pose, onReady, local || glance ? undefined : toolActivity, !local && !glance);

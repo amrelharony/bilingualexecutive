@@ -93,6 +93,67 @@ function player(plugins={}) {
     };
 }
 
+test('a quick release finishes the approach from the cell on screen, including on a cold phone',async()=>{
+    const plugins={};
+    runInNewContext(readFileSync(join(root,'js/mascot/amr-actions.js'),'utf8'),{window:plugins});
+    const gestures=[
+        ['pat-ready','pat-smile','motion-pat','12345678'],
+        ['high-five-ready','high-five-return','motion-high-five','12345678'],
+        ['hop-ready','hop-land','motion-land','86543212345678']
+    ];
+    for (const [ready,release,sheet,order] of gestures) {
+        for (const index of [-1,0,1,2,3]) {
+            const s=player(plugins), el=sprite();
+            s.art.paint(el,ready);
+            if (index>=0) {
+                await s.load(sheet);
+                s.visible(el,true);
+                for (let i=0;i<index;i++) s.step();
+                assert.equal(el.dataset.frame,sheet+'-'+order[index]);
+            }
+            const painted=[];
+            s.art.paint(el,release,()=>painted.push('first'));
+            s.art.paint(el,release,()=>painted.push('latest'));
+            if (index<0) await s.load(sheet); else await flush();
+            assert.deepEqual(painted,['latest']);
+            if (sheet==='motion-high-five') await s.load('motion-delight');
+            s.visible(el,true);
+            const frames=[el.dataset.frame];
+            while (s.timers.size && frames.length<20) {
+                s.step();
+                frames.push(el.dataset.frame);
+                s.art.paint(el,release);
+                await flush();
+                assert.equal(el.dataset.pose,release);
+            }
+            const expected=[...order.slice(Math.max(0,index))].map(n=>sheet+'-'+n);
+            if (sheet==='motion-high-five') expected.push(...[2,7,6,8].map(n=>'motion-delight-'+n));
+            assert.deepEqual(frames,expected,release+' from '+index);
+            s.art.cancel(el);s.drained();
+        }
+    }
+});
+
+test('cancelling a pending release or switching to reduced motion never revives a gesture',async()=>{
+    const plugins={};
+    runInNewContext(readFileSync(join(root,'js/mascot/amr-actions.js'),'utf8'),{window:plugins});
+    for (const action of ['cancel','reduce']) {
+        const s=player(plugins),el=sprite();
+        s.art.paint(el,'pat-ready');
+        s.art.paint(el,'pat-smile');
+        if (action==='cancel') s.art.cancel(el); else s.reduce(true);
+        await s.load('motion-pat');
+        if (action==='cancel') assert.equal(el.dataset.frame,undefined);
+        else {
+            s.visible(el,true);
+            assert.equal(el.dataset.frame,'motion-pat-5');
+            assert.equal(s.timers.size,0);
+            s.art.cancel(el);
+        }
+        s.drained();
+    }
+});
+
 test('a slow or missing thumbs-up never stalls the high five or arrives after it ends',async()=>{
     const plugins={};
     runInNewContext(readFileSync(join(root,'js/mascot/amr-actions.js'),'utf8'),{window:plugins});
@@ -959,6 +1020,51 @@ function overAmr(s, x, y=.18, props={}) {
     s.document.emit('pointermove',{target:s.figure,isPrimary:true,pointerType:'mouse',
         clientX:b.left+b.width*x,clientY:b.top+b.height*y,...props});
 }
+
+test('Amr meets a resting pointer once without changing the weather scene or opening chat',()=>{
+    const s=stage();
+    s.window.AmrStudio={};s.mode('playful');
+    s.window.emit('amr-pose-change',{detail:{pose:'weather-rain'}});
+    s.tick(150);
+    const pose=s.pose(), box=s.box();
+    overAmr(s,.5);s.tick(180);assert.equal(s.figure.dataset.amrContact,undefined);
+    s.tick(60);assert.equal(s.figure.dataset.amrContact,'face');
+    assert.equal(s.pose(),pose);
+    s.tick(810);assert.equal(s.figure.dataset.amrContact,undefined);
+    assert.equal(s.chats(),0);
+    assert.deepEqual(s.box(),box);
+    overAmr(s,.7);s.tick(300);
+    assert.equal(s.figure.dataset.amrContact,undefined,'no repeated brow lift');
+    assert.equal(s.pose(),pose);
+});
+
+test('a reading touch returns to the reader once and yields immediately to another task',()=>{
+    const tap=s=>{
+        s.document.emit('pointerdown',{isPrimary:true,pointerType:'touch',clientX:70,clientY:410});
+        s.tick(95);s.document.emit('touchend',{touches:[]});
+    };
+    for(const mode of ['balanced','playful']) {
+        const s=stage();s.mode(mode);
+        tap(s);s.tick(510);
+        assert.equal(s.figure.dataset.amrContact,'return');
+        s.tick(490);assert.equal(+s.figure.style['--amr-head-x'],0);
+        s.document.emit('input');assert.equal(s.figure.dataset.amrContact,undefined);
+        tap(s);s.tick(500);assert.equal(s.figure.dataset.amrContact,undefined);
+    }
+    for (const stop of ['scroll','touchcancel','keydown','input','multitouch','tool','reduce','rest','quiet','professional']) {
+        const s=stage();
+        tap(s);
+        if (stop==='tool') s.window.emit('amr-pose-change',{detail:{pose:'tool-result'}});
+        else if (stop==='multitouch') s.document.emit('pointerdown',{pointerType:'touch',isPrimary:false});
+        else if (stop==='reduce') s.reduce();
+        else if (stop==='rest') s.window.AmrRest={active:true};
+        else if (['quiet','professional'].includes(stop)) s.mode(stop);
+        else s.document.emit(stop,{target:s.node()});
+        s.tick(550);
+        assert.equal(s.figure.dataset.amrContact,undefined,stop);
+        assert.equal(s.chats(),0);
+    }
+});
 
 test('a still mouse prompts one shy reaction per visit, respecting slop and the 20 second cooldown',()=>{
     for(const mode of ['balanced','playful']) {

@@ -39,8 +39,8 @@
 }
 .amr-pause-answer:disabled {opacity:.65}
 @media (prefers-reduced-motion:no-preference) {
-    .amr-eyes { animation: amr-blinking 4.8s steps(1,end) infinite; }
-    .amr-brows { animation: amr-raising 4.8s ease-in-out infinite; }
+    .amr-eyes { animation: amr-blinking 16s ease-in-out infinite; }
+    .amr-brows { animation: amr-raising 8.6s ease-in-out infinite; }
     .amr-brows-far { animation-delay:.14s }
     [data-prosody] .amr-brows {animation:none;transition:translate .09s ease-out}
     [data-prosody="question"] .amr-brows {translate:0 -.35%}
@@ -53,8 +53,12 @@
     [data-mood="sleepy"] [data-articulated] {animation-duration:6.4s}
     [data-amr-mode="quiet"] :is(.amr-joint,[data-articulated]) { animation:none }
 }
-@keyframes amr-blinking {0%,34%,100%{opacity:0}35%,92%{opacity:1}37%,94%{opacity:0}}
-@keyframes amr-raising {0%,45%,60%,100%{translate:0 0}52%{translate:0 -.45%}}
+/* Close faster than the eyes reopen and let the brows move independently. */
+@keyframes amr-blinking {
+    0%,12%,13.4%,38%,39.4%,58%,59.4%,91%,92.4%,100% {opacity:0}
+    12.45%,12.7%,38.45%,38.7%,58.45%,58.7%,91.45%,91.7% {opacity:1}
+}
+@keyframes amr-raising {0%,36%,43%,100%{translate:0 0}39%{translate:0 -.38%}}
 @keyframes amr-breathe {0%,100%{translate:0 0}50%{translate:.25% -.65%}}
 .amr-furniture { position:absolute;pointer-events:none;display:block; }
 .amr-seat { left:23%;top:63%;width:50%;height:8%;border-radius:30%;border:1px solid #4a2614;

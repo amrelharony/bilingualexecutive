@@ -366,20 +366,27 @@
 
     function paint(sprite, pose, onReady, activity, ambient = false) {
         const prop = activity && propTrack(activity.tool, pose, activity.tone, activity);
-        const track = prop || clips.get(pose);
+        const requested = prop || clips.get(pose);
         const occurrence = prop && pose === 'tool-result' ? activity : undefined;
-        const first = track ? track.cells[stillMode() ? track.still : 0] : frames.get(pose);
         const prior = selections.get(sprite);
-        if (!first) return;
-        if (prior?.pose === pose && prior.clip === track && prior.occurrence === occurrence) {
+        if (prior && prior.pose === pose && prior.requested === requested && prior.occurrence === occurrence) {
             // A second tap while downloading hands the pending clip to the new timer.
             if (!prior.ready && onReady) prior.readyCallback=onReady;
             return;
         }
+        // A finger can lift while the hand is still rising. Continue the
+        // full gesture from the visible cell without jumping to contact.
+        const from = requested?.continueFrom;
+        const continuing = from && prior?.pose === from.ready && !stillMode() &&
+            (!prior.ready || prior.index < prior.clip.cells.length-1);
+        const track = continuing ? clips.get(from.scene) : requested;
+        const entry = continuing && prior.ready ? prior.index : 0;
+        const first = track ? track.cells[stillMode() ? track.still : entry] : frames.get(pose);
+        if (!first) return;
         cancel(sprite,true);
         const remember = ambient && sceneIds.has(pose);
         const previous = remember && lastScene.get(sprite);
-        const state = { sprite, pose, clip:track, occurrence, remember, readyCallback:onReady, index:0, timer:0, visible:false, ready:false };
+        const state = { sprite, pose, requested, clip:track, occurrence, remember, readyCallback:onReady, index:entry, timer:0, visible:false, ready:false };
         selections.set(sprite, state);
         let prepared;
         if (track?.inserts?.length && !stillMode() && !navigator.connection?.saveData) {
@@ -433,7 +440,7 @@
                 return;
             }
             if (track) {
-                state.index = stillMode() ? track.still : previous?.pose === pose ? previous.index : 0;
+                state.index = stillMode() ? track.still : previous?.pose === pose ? previous.index : entry;
                 draw(sprite, track.cells[state.index], pose, track.mirror);
                 playing.add(state);
                 observer.observe(sprite);

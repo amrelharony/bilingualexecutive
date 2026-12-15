@@ -63,6 +63,63 @@
             target={x:r.left+r.width/2,y:r.top+r.height/2,until:performance.now()+2500};
         } else target={x:e.clientX,y:e.clientY,until:performance.now()+1700};
     }
+    // Unequal gaps, with a brisk close and a slightly slower return. One
+    // shared blink curve keeps both eyes together even at 20 frames/second.
+    const blinks=[1.86,6.12,9.28,14.34];
+    function blinkAt(t) {
+        const phase=t%17.8;
+        for (const start of blinks) {
+            const dt=phase-start;
+            if (dt<0 || dt>=.25) continue;
+            const u=Math.min(1,dt/.075,(.25-dt)/.125);
+            return u*u*(3-2*u);
+        }
+        return 0;
+    }
+    function aim(s,now,t,count) {
+        if (s.still) return;
+        const follow=target && target.until>now;
+        const focused=s.pose==='follow-field' && follow;
+        // AmrStage already smooths each joint and pauses during scrolling.
+        // Missing axes are at rest. A fresh pointer mustn't bypass those
+        // decisions while the motion controller is waiting for its first turn.
+        if (s.tracking && window.AmrStage && !focused && !count) {
+            const axis=key=>clamp(+s.tracking.style.getPropertyValue('--amr-'+key)||0);
+            s.eyeX=axis('eyes-x'); s.eyeY=axis('eyes-y');
+            s.headX=axis('head-x'); s.headY=axis('head-y');
+            s.bodyX=axis('shoulders-x'); s.bodyY=axis('shoulders-y');
+            return;
+        }
+        // Gallery previews, counting and a deliberate glance at a field
+        // have their own targets. Keep the delay stable on slower phones.
+        const r=follow && !count && s.canvas.getBoundingClientRect();
+        const x=count ? -.65+count*.15 : r ? clamp((target.x-r.left-r.width/2)/Math.max(90,r.width*1.8)) : Math.sin(t*1.15)*.25;
+        const y=count ? .82 : r ? clamp((target.y-r.top-r.height*.21)/Math.max(95,r.height)) : Math.cos(t*2)*.12;
+        const dt=Math.min(125,now-s.last);
+        const eyes=1-Math.exp(-dt/32),head=1-Math.exp(-dt/80),body=1-Math.exp(-dt/140);
+        s.eyeX+=(x-s.eyeX)*eyes; s.eyeY+=(y-s.eyeY)*eyes;
+        s.headX+=(s.eyeX-s.headX)*head; s.headY+=(s.eyeY-s.headY)*head;
+        s.bodyX+=(s.headX-s.bodyX)*body; s.bodyY+=(s.headY-s.bodyY)*body;
+    }
+    // Move the iris and surrounding whites together inside the opening.
+    // Compress the same texture for a squint and for the eyelid closing.
+    function eye(g,x,y,side,up,closed) {
+        if (!closed && !side && !up) return;
+        const dx=5*side, dy=2*up*(1-closed);
+        const top=y-9+12*closed+dy, height=18-17*closed;
+        g.save();g.beginPath();g.ellipse(x,y,36,18,-.05,0,Math.PI*2);g.clip();
+        g.drawImage(image,x-37,y-20,74,11,x-37,y-20,74,top-y+20);
+        g.drawImage(image,x-37,y-9,25,18,x-37,top,25+dx,height);
+        g.drawImage(image,x-12,y-9,24,18,x-12+dx,top,24,height);
+        g.drawImage(image,x+12,y-9,25,18,x+12+dx,top,25-dx,height);
+        g.drawImage(image,x-37,y+9,74,11,x-37,top+height,74,y+20-top-height);
+        if (closed>.75) {
+            g.globalAlpha=(closed-.75)*4;
+            g.strokeStyle='#512a20';g.lineWidth=3;g.beginPath();g.moveTo(x-25,y+2);
+            g.quadraticCurveTo(x,y+7,x+25,y);g.stroke();
+        }
+        g.restore();
+    }
     function render(s,now) {
         const {g,canvas,pose}=s;
         const t=s.still?0:(now-s.start)/1000;
@@ -71,18 +128,15 @@
         const pulse=counting&&!s.still&&t<1.83?Math.sin(t%.61*Math.PI/.61):0;
         const study=pose==='squint' || pose==='follow-field';
         const narrow=study ? (s.still ? .7 : Math.sin(Math.min(1,t/1.62)*Math.PI)) : 0;
-        const follow=!s.still && target && target.until>now;
-        const r=follow && canvas.getBoundingClientRect();
-        // The page can start tracking before the first sprite is loaded.
-        const eye=axis=>s.tracking?.style.getPropertyValue('--amr-eyes-'+axis);
-        const focused=pose==='follow-field' && follow;
-        const side=s.still?0:counting?-.65+count*.15:eye('x')&&!focused?clamp(+eye('x')):follow?clamp((target.x-r.left-r.width/2)/Math.max(90,r.width*1.8)):Math.sin(t*1.15)*.25;
-        const up=s.still?0:counting ? .82 : eye('y')&&!focused?clamp(+eye('y')):follow?clamp((target.y-r.top-r.height*.21)/Math.max(95,r.height)):Math.cos(t*2)*.12;
+        aim(s,now,t,counting?count:0);
+        const contact=!s.still && pose==='living' && s.tracking?.hasAttribute('data-amr-contact');
+        if (!contact) s.contactAt=null;
+        else s.contactAt??=now;
+        const arch=contact ? Math.sin(Math.PI*Math.min(1,(now-s.contactAt)/470)) : 0;
         const startled=pose==='poked'?Math.sin(Math.min(1,t*1.9)*Math.PI):0;
         const welcome=pose==='welcome-in'?Math.sin(Math.min(t*.48,1)*Math.PI):0;
-        s.x+=(side-s.x)*.29; s.y+=(up-s.y)*.29;
         const breath=Math.sin(t*2.1), sway=Math.sin(t*1.28);
-        const shift=4*sway+4*s.x, lift=3*breath+startled*4;
+        const shift=4*sway+4*s.bodyX, lift=3*breath+startled*4-2*s.bodyY;
         g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,canvas.width,canvas.height);
         g.setTransform(1/3,0,0,1/3,64/3,0);
         function pivot(x,y,angle,paint) {
@@ -116,7 +170,7 @@
             g.restore();
         }
         g.save();g.translate(512,belt);g.scale(1.09,1.05);g.translate(-512+shift,-799-lift);
-        pivot(510,799,.008*sway+.013*s.x,()=>{
+        pivot(510,799,.008*sway+.013*s.bodyX,()=>{
             // Backing at the collar keeps the neck continuous on a head turn.
             cut([435,413,587,413,625,453,705,479,659,625,678,711,601,711,583,902,
                 445,902,425,711,347,711,365,620,319,479,406,448]);
@@ -124,10 +178,10 @@
                 const left=sign<0, shoulder=left?350:674, elbow=left?258:766;
                 // Jacket tails lag the torso. Keep an overlap across the waist
                 // and the button placket so that no seam opens as he turns.
-                const hem=s.still?0:sign*(.013*Math.sin(2.1*t-sign*.32)+.033*startled+.017*welcome)+s.x*.012;
+                const hem=s.still?0:sign*(.013*Math.sin(2.1*t-sign*.32)+.033*startled+.017*welcome)+s.bodyX*.012;
                 pivot(left?460:563,700,hem,()=>cut(left?
                     [349,696,459,696,453,901,310,901]:[571,696,677,696,716,901,572,901]));
-                const reach=counting&&left?-.08+.085*pulse:-.20+sign*s.x*.042+.21*welcome+.026*breath+.12*startled;
+                const reach=counting&&left?-.08+.085*pulse:-.20+sign*s.bodyX*.042+.21*welcome+.026*breath+.12*startled;
                 pivot(shoulder,541,-sign*reach,()=>{
                     cut(left?[336,470,353,478,367,616,290,713,209,639]:[688,470,671,478,657,616,734,713,815,639]);
                     pivot(elbow,654,sign*(.095*welcome+.045*breath+.028),()=>{
@@ -149,31 +203,18 @@
                     });
                 });
             }
-            g.save();g.translate(6*s.x,4*s.y);
+            g.save();g.translate(6*s.headX,4*s.headY);
             // A single uniform scale at the neck keeps the eyes, smile and
             // hair together through turns. The collar stays on the jacket.
             g.translate(516,416);g.scale(head/1.09,head/1.05);g.translate(-516,-416);
-            pivot(516,416,.07*s.x-.046*startled,()=>{
+            pivot(516,416,.07*s.headX-.046*startled,()=>{
                 cut([312,0,699,0,699,383,594,405,576,446,452,446,431,390,312,380]);
-                const blink=(t+2.36)%4.17<.14 || t%11.5>11.35;
+                const blink=blinkAt(t);
+                const closed=blink+(1-blink)*.6*narrow;
                 for (const [x,y] of [[458,243],[577,236]]) {
-                    // Eyelid, pupil and brow respond at different rates.
-                    if (blink) {
-                        g.fillStyle='#bb7755';g.beginPath();g.ellipse(x,y,26,10,-.05,0,Math.PI*2);g.fill();
-                        g.strokeStyle='#512a20';g.lineWidth=3;g.beginPath();g.moveTo(x-23,y);
-                        g.quadraticCurveTo(x,y+9,x+23,y-1);g.stroke();
-                    } else {
-                        g.drawImage(image,x-12,y-9,24,17,x-12+5*side,y-9+2*up,24,17);
-                    }
-                    if (narrow>.05 && !blink) {
-                        const h=7*narrow;
-                        g.save();g.beginPath();g.ellipse(x,y,40,17,-.05,0,Math.PI*2);g.clip();
-                        g.drawImage(image,x-41,y-18,82,10,x-41,y-18,82,10+h);
-                        g.drawImage(image,x-41,y-8,82,17,x-41,y-8+h,82,17-h*1.5);
-                        g.drawImage(image,x-41,y+9,82,10,x-41,y+9-h*.5,82,10+h*.5);
-                        g.restore();
-                    }
-                    const rise=Math.max(0,-5*s.y)+startled*10+welcome*4-narrow*(x<500?5:-4);
+                    eye(g,x,y,s.eyeX,s.eyeY,closed);
+                    const rise=Math.max(0,-5*s.headY)+startled*10+welcome*4-narrow*(x<500?5:-4)
+                        +arch*(x<500?4:3)-1.5*blink;
                     if (Math.abs(rise)>1) {
                         // Fill the old brow with the surrounding skin as it lifts.
                         const d=Math.min(8,rise);
@@ -250,7 +291,9 @@
         }
         sprite.appendChild(canvas);
         const tracking=sprite.closest('.amr-page-figure');
-        const state={canvas,pose,g,tracking,still,x:0,y:0,last:-100,start:performance.now(),visible:false};
+        const startTime=performance.now();
+        const state={canvas,pose,g,tracking,still,eyeX:0,eyeY:0,headX:0,headY:0,bodyX:0,bodyY:0,
+            last:startTime-40,start:startTime,visible:false};
         if (!still && pose==='follow-field' && document.activeElement) point({type:'focusin',target:document.activeElement});
         render(state,state.start);
         sprite.dataset.rig=still?'still':'active';
