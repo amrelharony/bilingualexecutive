@@ -672,9 +672,11 @@ function stage(panel = null, display = {}) {
         querySelectorAll:k => k === '[data-amr-tilt]' ? [button] : [],
         getElementById:id => ({'amr-page-companion':container,'amr-auto-position':automatic})[id]
     });
+    const app = {viewMode:'book'};
+    let routeChanged;
     const window = node({
         screen:display, isSecureContext:true, DeviceOrientationEvent:{}, DeviceMotionEvent:{},
-        Alpine:{$data:() => ({viewMode:'book'}), effect:f => f(), nextTick:f => f()},
+        Alpine:{$data:() => app, effect:f => { routeChanged = f; f(); }, nextTick:f => f()},
         safeStorage:{get() {}, set() {}, getJSON() {}, setJSON(key, value) { saved = value; },remove(){saved=undefined;}},
         AmrArt:{has:() => true, paint(el, pose) { paint = pose; }, cancel() {}},
         AmrLife:{mode:'balanced'}, openAmr() { chats++; }
@@ -727,6 +729,7 @@ function stage(panel = null, display = {}) {
             runInNewContext(readFileSync(join(root,'js/mascot/amr-life.js'),'utf8'),context,{filename:'amr-life.js'});
         },
         pose:() => paint, chats:() => chats, saved:() => saved, box,
+        route(fields) { Object.assign(app,fields); routeChanged(); tick(30); },
         mode(value) { window.AmrLife.mode = value; window.emit('amr-mode-change'); },
         reduce() { reduced.matches = true; reduced.emit('change'); },
         point(type, x, y) {
@@ -734,6 +737,26 @@ function stage(panel = null, display = {}) {
         }
     };
 }
+
+test('chapter practice restores the floating launcher and Back returns to chapter chat', () => {
+    const p = stage();
+    const chapter = {viewMode:'academy', activeChapterId:1, currentTab:'dashboard'};
+    p.route(chapter);
+    assert.equal(p.container.hidden,true);
+    assert.equal(p.window.AmrStage.inWorkspace,false);
+    for (const currentTab of ['fintechimmune','fintechattack']) {
+        p.route({viewMode:'tools',currentTab});
+        assert.equal(p.window.Alpine.$data().activeChapterId,1);
+        assert.equal(p.container.hidden,false);
+        assert.equal(p.window.AmrStage.inWorkspace,true);
+        p.route({vipTerminal:{active:true}});
+        assert.equal(p.container.hidden,true);
+        p.route({vipTerminal:{active:false}});
+        assert.equal(p.container.hidden,false);
+        p.route(chapter);
+        assert.equal(p.container.hidden,true);
+    }
+});
 
 test('phone sizing survives rotation even with a fine primary pointer', () => {
     for (const input of [

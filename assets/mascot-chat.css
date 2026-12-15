@@ -458,3 +458,20 @@ html[data-amr-mode="quiet"] :is(.mascot-notify-bubble,.toast-stack .toast-v2:not
     }
     .mascot-panel.amr-low-height .amr-talk, .mascot-panel.amr-low-height .amr-chat-field {grid-column:1/-1}
 }
+
+/* Keep the first-use voice choice next to the play button, inside chat. */
+#amr-chat .amr-voice-offer {
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    margin:8px 0 14px;padding:12px;border:1px solid #accac0;
+    border-radius:14px;background:#f5faf7;color:#173f39;
+    font:normal .9rem/1.4 system-ui,sans-serif;letter-spacing:normal;text-align:start;
+}
+#amr-chat .amr-voice-offer :is(strong,span) { flex-basis:100%;color:inherit; }
+#amr-chat .amr-voice-offer button {
+    min-height:44px;flex:1 1 auto;padding:8px 10px;border:1px solid #75a198;
+    border-radius:10px;background:#fff;color:#184b42;
+    font:600 .88rem/1.3 system-ui,sans-serif;white-space:normal;
+}
+#amr-chat .amr-voice-offer button:first-of-type { flex-basis:100%;color:white;background:#14584f; }
+#amr-chat .amr-voice-offer button:focus-visible { outline:3px solid #bf8136;outline-offset:1px; }
+[data-amr-personality="silent"] [data-amr-test-voice] { display:none!important; }

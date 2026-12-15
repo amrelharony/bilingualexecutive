@@ -113,7 +113,7 @@
     <link rel="stylesheet" href="assets/editorial-workspaces.css?v=2">
     <link rel="stylesheet" href="assets/community-dialog.css?v=1">
     <link rel="stylesheet" href="assets/tool-inputs.css?v=1">
-    <link rel="stylesheet" href="assets/mascot-chat.css?v=portrait-3">
+    <link rel="stylesheet" href="assets/mascot-chat.css?v=male-1">
     <link rel="stylesheet" href="assets/amr-tasks.css?v=sense-1">
     <link rel="stylesheet" href="assets/amr-character.css?v=natural-1">
     <link rel="stylesheet" href="assets/amr-coach.css?v=sense-1">
@@ -307,6 +307,11 @@
                         <p id="amr-style-info" aria-live="polite"></p>
                         <label class="sidebar-item" for="amr-economy">Lighter animation <input type="checkbox" id="amr-economy" aria-describedby="amr-economy-info"></label>
                         <p id="amr-economy-info">Use less processing power. Amr also adapts to Data Saver and slow frames.</p>
+                        <button type="button" class="sidebar-item" data-amr-test-voice aria-haspopup="dialog"
+                                @click="open = false; window.openAmr($refs.optionsToggle, 'check-voice')">
+                            <span class="sidebar-label">Amr’s voice</span>
+                            <i class="fa-solid fa-headphones" aria-hidden="true"></i>
+                        </button>
                         <button class="sidebar-item" type="button" data-amr-view-progress aria-haspopup="dialog"><i class="fa-solid fa-chart-line"></i> My progress &amp; goals</button>
                         <button type="button" class="sidebar-item" data-amr-office aria-haspopup="dialog"><i class="fa-solid fa-briefcase"></i> Visit Amr’s office</button>
                         <button type="button" class="sidebar-item" id="amr-auto-position" hidden>Reset position</button>
@@ -23849,8 +23854,9 @@ END-IF."></textarea>
    <script src="js/mascot/amr-rest.js?v=stories-1" defer></script>
    <script src="js/mascot/amr-life.js?v=audit-168-1" defer></script>
    <script src="js/mascot/amr-dialogue.js?v=amr-audit-2" defer></script>
-   <script src="js/mascot/mascot-loader.js?v=audit-168-1" defer></script>
-   <script src="js/mascot/amr-page.js?v=11-1" defer></script>
+   <script src="js/mascot/amr-natural-voice.js?v=male-1" defer></script>
+   <script src="js/mascot/mascot-loader.js?v=male-1" defer></script>
+   <script src="js/mascot/amr-page.js?v=chapter-practice-1" defer></script>
    <script>
        // The phone check is opt-in and uses the regular tilt and chat controls.
        if (new URLSearchParams(location.search).get('amr-check') === '1') {

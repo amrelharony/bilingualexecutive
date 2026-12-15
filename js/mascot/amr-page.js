@@ -178,7 +178,9 @@
         else return false;
         return true;
     }
-    window.AmrStage = Object.freeze({ eligible, busy, indicate, place:placeCorner, corner });
+    window.AmrStage = Object.freeze({ eligible, busy, indicate, place:placeCorner, corner,
+        get inWorkspace() { return inWorkspace; }
+    });
     // A delayed pointer or slider cue must not replace an active tool prop.
     function indicate(pose,duration) {
         if (!eligible() || !animated() || drag || glide || !window.AmrArt?.has(pose) ||
@@ -902,7 +904,9 @@
     function bindApp() {
         const app = window.Alpine.$data(shell);
         window.Alpine.effect(() => {
-            inWorkspace = !app.activeChapterId && !app.showLanding && !app.viewer?.active && !app.imageViewer?.active && !app.vipTerminal?.active;
+            // An exercise keeps its originating chapter for Back, but the chapter chat is hidden there.
+            const readingChapter = app.viewMode === 'academy' && app.activeChapterId;
+            inWorkspace = !readingChapter && !app.showLanding && !app.viewer?.active && !app.imageViewer?.active && !app.vipTerminal?.active;
             const next = [app.viewMode, app.currentTab, app.currentGroup, app.activeChapterId].join('/');
             if (next !== route) {
                 if (!status.hidden) closeStatus();

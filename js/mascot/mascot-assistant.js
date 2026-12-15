@@ -682,6 +682,7 @@
     context.recalling = false;
     endExchange();
     stopVoice();
+    window.AmrNaturalVoice?.forget();
     clearVoiceCheck();
     clearTimeout(gestureTimer);
     window.AmrArt?.cancel(sprite);
@@ -1348,7 +1349,7 @@
   }, {root:sceneList,rootMargin:'100px'}) : null;
 
   const previewInChat = () => streaming || !pageFigure || document.body.classList.contains('zen-mode') ||
-    Boolean(window.Alpine?.$data(appShell)?.activeChapterId) ||
+    window.AmrStage?.inWorkspace === false ||
     pageFigure.closest('[data-yielding]') || document.querySelector('[data-amr-page-toggle]')?.getAttribute('aria-pressed') === 'false';
   function playScene(scene) {
     if (scene.kind ? !window.AmrScenes?.allowed(scene.pose) : !window.AmrGallery?.duration(scene.id)) {
@@ -1900,6 +1901,7 @@
   });
   let narration = null;
   function stopVoice(keepSession=false) {
+    window.AmrNaturalVoice?.dismiss();
     clearTimeout(again);
     if (browserVoicePrompt) {
       browserVoicePrompt.textContent='Listen';
@@ -2053,7 +2055,8 @@
     return lines;
   }
 
-  let voiceCheck,browserVoicePrompt,preferredEnglish='';
+  const natural = window.AmrNaturalVoice;
+  let voiceCheck,browserVoicePrompt,preferredEnglish=natural?.device || '';
   const retryVoice=new WeakMap();
   const voiceId=v=>v.voiceURI || v.name;
   function browserVoices() {
@@ -2097,7 +2100,7 @@
     const started=!conversation;
     beginConversation();
     // This is a disposable local reply. No question or chat history entry.
-    const reply=appendMessage('bot','Hi, I’m Amr. This is my voice on your phone.',false);
+    const reply=appendMessage('bot','Hi, I’m Amr. Let’s take a look at your results together.',false);
     reply.classList.add('amr-voice-check');
     const listen=labelAnswer(reply,'Voice check');
     const label=document.createElement('label'),select=document.createElement('select');
@@ -2107,15 +2110,28 @@
     reply.append(label,help);
     function refresh() {
       const voices=installedVoices('en-US');
-      label.hidden=!listen || voices.length<2;
-      select.replaceChildren(...voices.map(v=>new Option(v.name,voiceId(v))));
-      help.textContent=!listen?'Speech playback is unavailable in this browser. Open the link in Chrome or Safari.':
+      label.hidden=!listen || (!natural && voices.length<2);
+      const options=voices.map(v=>new Option(v.name,voiceId(v)));
+      if (natural) options.unshift(new Option('Amr · Natural male','amr-male'));
+      select.replaceChildren(...options);
+      if (natural?.selected) select.value='amr-male';
+      else if (voices.length) select.value=voiceId(voices[0]);
+      help.textContent=natural?.selected && listen ?
+        'Tap Listen for a short preview. '+(natural.installed?'English replies use this voice on this device.':'Full replies need a one-time download of about 66 MB.') :
+        !listen?'Speech playback is unavailable in this browser. Open the link in Chrome or Safari.':
         !voices.length?'Tap Listen to try the browser voice. Your browser may process text online.':
         'Tap Listen. If it’s silent, check media volume and Bluetooth output.'+(voices.length>1?' You can also try another voice.':'');
     }
     select.onchange=()=>{
       stopVoice();
-      preferredEnglish=select.value;
+      if (natural && select.value==='amr-male') {
+        natural.chooseMale();
+        preferredEnglish='';
+      } else {
+        preferredEnglish=select.value;
+        natural?.chooseDevice(preferredEnglish);
+      }
+      refresh();
       retryVoice.delete(listen);
       listen.textContent='Listen';
     };
@@ -2128,7 +2144,7 @@
   }
 
   // Only an explicitly started session can read a reply or reopen the mic.
-  function readAnswer(button, text, conversation=null) {
+  function readAnswer(button, text, conversation=null, approved=false) {
     if (window.AmrBehavior?.silent()) return;
     const same=narration?.button===button;
     const authorized=!conversation && browserVoicePrompt===button;
@@ -2137,6 +2153,25 @@
     stopPresentation();
     const lines=spokenLines(text);
     if (!lines.length) return;
+    const sample=voiceCheck?.reply.contains(button) === true;
+    const male=natural?.selected && lines.some(line=>line.lang.startsWith('en'));
+    // A tap on the preview reads a small recording. Ask before fetching the
+    // larger on-device model, even when a voice conversation started the turn.
+    function offerVoice(retry=false) {
+      stopVoice();
+      natural.prompt(button,()=>readAnswer(button,text,null,true),()=>{
+        natural.chooseDevice('');
+        preferredEnglish='';
+        voiceCheck?.refresh();
+        readAnswer(button,text);
+      },retry);
+    }
+    if (male && !sample && !approved && !natural.installed) return offerVoice();
+    let audio;
+    if (male) {
+      try { audio=natural.open(button); }
+      catch { return offerVoice(true); }
+    }
     if (conversation) startTalk.textContent='Interrupt & speak';
     const synth=window.speechSynthesis;
     const pause=document.createElement('button');
@@ -2151,6 +2186,7 @@
       end() {
         if (narration!==current) return;
         narration=null;
+        audio?.close();
         clearInterval(timer);
         window.AmrCharacter?.speak(sprite,false);
         panel.classList.remove('amr-speaking');
@@ -2194,6 +2230,66 @@
         again=setTimeout(()=>{
           if (session===conversation && !recognition && !narration && !input.value.trim() && available()) listen();
         },Math.max(360,1550-(Date.now()-lastSubmit)));
+        return;
+      }
+      if (audio && line.lang.startsWith('en')) {
+        const next=lines[index+1];
+        const active=()=>narration===current;
+        const status='Reading with Amr…';
+        let paused=false;
+        pause.disabled=true;
+        pause.textContent='Pause';
+        const preparing=()=>index ? 'Preparing the next part…' : 'Preparing Amr’s voice…';
+        voiceStatus.textContent=preparing();
+        const queued=performance.now();
+        timer=setInterval(()=>{
+          if (!active() || !available(true)) return stopVoice();
+          if (voiceStatus.textContent.startsWith('Preparing') && performance.now()-queued>4000) {
+            voiceStatus.textContent=preparing()+' '+Math.floor((performance.now()-queued)/1000)+'s';
+          }
+        },3000);
+        pause.onclick=async()=>{
+          if (!active() || pause.disabled) return;
+          pause.disabled=true;
+          try {
+            if (paused) await audio.resume();
+            else await audio.pause();
+            if (!active()) return;
+            paused=!paused;
+            pause.textContent=paused?'Resume':'Pause';
+            voiceStatus.textContent=paused?'Paused':status;
+            window.AmrCharacter?.speechEvent(sprite,paused?'pause':'resume');
+          } catch { if (active()) failed('interrupted'); }
+          finally { if (active()) pause.disabled=false; }
+        };
+        audio.read(line.text,{
+          sample, ahead:next?.lang.startsWith('en')?next.text:null,
+          progress:value=>{
+            if (active()) voiceStatus.textContent=value>=90?preparing():
+              'Loading Amr’s voice · '+Math.round(value)+'%';
+          },
+          start:duration=>{
+            clearInterval(timer);
+            if (!active()) return;
+            if (!available(true)) return stopVoice();
+            voiceStatus.textContent=status;
+            pause.disabled=false;
+            const words=line.text.trim().split(/\s+/u).length;
+            const rate=Math.max(.65,Math.min(1.5,words/(duration*2.55)));
+            window.AmrCharacter?.speak(sprite,true,line.text,rate,'amr-male');
+          },
+          end:()=>{
+            if (!active()) return;
+            if (paused || !available(true)) return stopVoice();
+            window.AmrCharacter?.speechEvent(sprite,'end',{});
+            readLine(index+1);
+          },
+          fail:()=>{
+            if (!active()) return;
+            if (available(true)) offerVoice(true);
+            else stopVoice();
+          }
+        });
         return;
       }
       const voices=browserVoices(),pool=installedVoices(line.lang,voices);
