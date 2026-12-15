@@ -383,6 +383,8 @@
         const entry = continuing && prior.ready ? prior.index : 0;
         const first = track ? track.cells[stillMode() ? track.still : entry] : frames.get(pose);
         if (!first) return;
+        if (ambient && !activity && pose.startsWith('tool-') && !stillMode() &&
+            window.AmrLife?.mode !== 'professional') warmTool(pose.slice(5));
         cancel(sprite,true);
         const remember = ambient && sceneIds.has(pose);
         const previous = remember && lastScene.get(sprite);
@@ -405,8 +407,29 @@
         }
         const urls = !track || stillMode() ? [first.url] : [...new Set(required.map(cell=>cell.url))];
         const assets = urls.length === 1 ? load(first.url) : Promise.all(urls.map(load)).then(loaded=>loaded.every(Boolean));
+        // A mobile download can outlast a whole input gesture. If the full
+        // sheet is slow, articulate the same tool already in the reader's
+        // hands once, and reserve the downloaded poses for the next action.
+        if (prop && pose === 'tool-input' && prior?.ready && prior.pose === 'tool-' + activity.tool &&
+            !stillMode() && !navigator.connection?.saveData) {
+            const poster = frames.get(prior.pose);
+            const contact = prop.motions?.[prop.order.indexOf(2)];
+            if (poster && contact) state.timer = setTimeout(() => {
+                state.timer = 0;
+                if (selections.get(sprite) !== state || document.hidden || stillMode()) return;
+                state.clip = {cells:[poster], timing:[570], motions:[contact], phase:prop.phase, still:0, loop:-1};
+                state.index = 0;
+                draw(sprite,poster,pose,false);
+                state.ready = true;
+                playing.add(state);
+                observer.observe(sprite);
+                state.readyCallback?.();
+                state.readyCallback = null;
+            },165);
+        }
         assets.then(async ready => {
-            if (selections.get(sprite) !== state) return;
+            if (selections.get(sprite) !== state || state.ready) return;
+            pause(state);
             // Bound the wait on a cold network. Never swap illustrations in
             // the middle of an action when an optional file arrives late.
             if (ready && prepared) {

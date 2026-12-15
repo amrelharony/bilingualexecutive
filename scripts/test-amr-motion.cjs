@@ -11,6 +11,42 @@ const baseURI = 'https://example.test/book/';
 const flush = () => new Promise(resolve => setImmediate(resolve));
 const sprite = () => ({ dataset: {}, style: {} });
 
+test('A slow first sheet uses the current tool for one gesture and never replays a late download', async()=>{
+    const copy={AmrLife:{mode:'balanced'}};
+    runInNewContext(readFileSync(join(root,'js/mascot/amr-tool-choreography.js'),'utf8'),{window:copy});
+    const draws=[];
+    copy.AmrSkeleton={bind(){},clear(){},draw(el,bind,surface,pose,clip,index){
+        draws.push([pose,clip?.motions?.[index]?.move]);
+    }};
+    const p=player(copy),el=sprite();
+    const tool='fintechimmune',pose='tool-'+tool;
+    const open=()=>p.art.paint(el,pose,undefined,undefined,true);
+    open();
+    const sheet=[...p.requests.keys()].find(url=>url.includes('tool-actions/fintechimmune.'));
+    assert.ok(sheet,'prefetch the active tool when its illustration opens');
+    const poster=[...p.requests.keys()].find(url=>url!==sheet);
+    await p.settle(poster);
+    let ready=0;
+    const edit=()=>p.art.paint(el,'tool-input',()=>ready++,{tool,control:'add',phase:'start'});
+    edit();
+    p.step();
+    assert.equal(ready,1);
+    assert.equal(el.dataset.frame,pose);
+    assert.deepEqual(draws.at(-1),['tool-input','place']);
+    await p.settle(sheet);
+    assert.equal(ready,1);
+    assert.equal(el.dataset.frame,pose);
+    assert.equal(p.timers.size,0);
+    open();await flush();
+    edit();await flush();
+    assert.equal(ready,2);
+    assert.equal(el.dataset.frame,'prop-fintechimmune-rest');
+    p.visible(el,true);
+    p.step();p.step();
+    assert.equal(el.dataset.frame,'prop-fintechimmune-use');
+    assert.equal(p.timers.size,0);
+});
+
 // Control real paint() requests, timers and browser notifications independently.
 function player(plugins={}) {
     const requests = new Map();
