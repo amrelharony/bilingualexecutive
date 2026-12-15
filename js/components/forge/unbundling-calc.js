@@ -14,6 +14,7 @@ document.addEventListener('alpine:init', () => {
         _chart: null,
         result: null,
         loading: false,
+        calculationTimer: null,
         history: [],
 
         init() {
@@ -31,24 +32,27 @@ document.addEventListener('alpine:init', () => {
         calculate() {
             Alpine.store('gamification').trackToolUse('unbundle', 'forge');
             Alpine.store('gamification').trackCalculation('Unbundling Calculator');
-            this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runMath(); this.loading = false; }, 600);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 600);
         },
 
-        // --- S-CURVE: penetration(t) = ceiling / (1 + exp(-growth_rate * (t - midpoint))) ---
+        // Logistic growth anchored at the observed share. A lower ceiling cannot erase today's share.
         sCurve(t, ceiling, growthRate, currentPen) {
-            // Solve for midpoint from current penetration: midpoint = -ln(ceiling/currentPen - 1) / growthRate
-            const ceilFrac = ceiling / 100;
-            const curFrac = Math.max(currentPen / 100, 0.01);
-            const rate = growthRate / 100;
-            const midpoint = (curFrac < ceilFrac) ? -Math.log(ceilFrac / curFrac - 1) / rate : 0;
-            const pen = ceilFrac / (1 + Math.exp(-rate * (t - midpoint)));
-            return Math.min(pen, ceilFrac);
+            const start = currentPen / 100;
+            if (start === 0 || currentPen >= ceiling || !growthRate || !t) return start;
+            return (ceiling / 100) / (1 + (ceiling / currentPen - 1) * Math.exp(-growthRate * t / 100));
         },
 
         runMath() {
             const years = Number(this.inputs.projectionYears);
+            if (!Number.isInteger(years) || years < 1 || years > 20 || this.inputs.products.some(p =>
+                [p.revenue, p.fintechPenetration, p.growthRate, p.ceiling].some(x => x == null || x === '' || !Number.isFinite(Number(x))) ||
+                p.revenue < 0 || p.fintechPenetration < 0 || p.fintechPenetration > 100 ||
+                p.growthRate < 0 || p.ceiling < 0 || p.ceiling > 100)) {
+                this.result = null;
+                return;
+            }
 
             const productAnalysis = this.inputs.products
                 .filter(p => p.name && Number(p.revenue) > 0)
@@ -92,7 +96,7 @@ document.addEventListener('alpine:init', () => {
                         erosionPct: ((totalErosion / revenue) * 100).toFixed(1),
                         yearlyProjections,
                         vulnerability,
-                        critical_year: critical_year !== null ? critical_year : '>5'
+                        critical_year: critical_year !== null ? critical_year : '>' + years
                     };
                 });
 

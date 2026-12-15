@@ -15,17 +15,19 @@ document.addEventListener('alpine:init', () => {
         calculate() {
             Alpine.store('gamification').trackToolUse('sprintcheck', 'sims');
             Alpine.store('gamification').trackCalculation('Sprint Health');
-            this.loading = true;
-            
-            // Simulate "Vital Signs Scan"
-            setTimeout(() => {
-                this.runDiagnostics();
-                this.loading = false;
-            }, 600);
+            this.runDiagnostics();
         },
 
         runDiagnostics() {
             const i = this.inputs;
+            const bounds = { day:[1,10], plannedPts:[1,Infinity], completedPts:[0,Infinity], addedPts:[0,Infinity], mood:[1,10], blockers:[0,2] };
+            if (Object.entries(bounds).some(([key,[lo,hi]]) => {
+                const n = Number(i[key]);
+                return i[key] == null || String(i[key]).trim() === '' || !Number.isSafeInteger(n) || n < lo || n > hi;
+            })) {
+                this.analysis = null;
+                return;
+            }
             const totalScope = parseInt(i.plannedPts, 10) + parseInt(i.addedPts, 10);
             
             const timeElapsedPct = (i.day / 10);
@@ -47,7 +49,7 @@ document.addEventListener('alpine:init', () => {
             
             let creepScore = Math.max(0, 100 - (creepPct * 2)); // Penalty for adding scope
             
-            let blockerScore = i.blockers === 0 ? 100 : (i.blockers === 1 ? 50 : 0);
+            let blockerScore = [100, 50, 0][Number(i.blockers)];
 
             // Weighted Average
             const probability = (velocityScore * 0.4) + (moodScore * 0.3) + (creepScore * 0.2) + (blockerScore * 0.1);

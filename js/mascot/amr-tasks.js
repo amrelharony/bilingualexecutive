@@ -12,9 +12,12 @@
     // unnamed history. Remember only task identifiers, never form values or nicknames.
     const tabKey = 'amr_selected_tasks_v1';
     const scope = () => window.AmrMemorySync?.historyScope?.() || 'device';
+    // Distinguish a first run in progress from a previously saved task
+    // whose receipt has since been removed in a different tab.
+    const hasReceipt = (tool,id) => !!window.AmrResultMemory?.get(tool,id);
     function remember() {
         try {
-            if (selected.size) window.sessionStorage.setItem(tabKey,JSON.stringify({scope:scope(),tasks:[...selected]}));
+            if (selected.size) window.sessionStorage.setItem(tabKey,JSON.stringify({scope:scope(),tasks:[...selected].map(([tool,id])=>[tool,id,hasReceipt(tool,id)])}));
             else window.sessionStorage.removeItem(tabKey);
         } catch { /* Keep the active task in memory in restricted browsers. */ }
     }
@@ -23,9 +26,8 @@
         if (prior?.scope === scope() && Array.isArray(prior.tasks)) {
             for (const pair of prior.tasks) {
                 if (!Array.isArray(pair)) continue;
-                const [tool,id] = pair;
-                if (typeof tool === 'string' && api.supportsTasks(tool) && valid(id) &&
-                    window.AmrResultMemory?.get(tool,id)) selected.set(tool,id);
+                const [tool,id,saved=true] = pair;
+                if (typeof tool === 'string' && api.supportsTasks(tool) && valid(id) && (saved===false || hasReceipt(tool,id))) selected.set(tool,id);
             }
         }
         remember();
@@ -152,7 +154,6 @@
         const id=key(tool);
         const caption=valid(id)?'Task · '+label(tool,id):'Compared with the last run of this tool';
         control.replaceChildren(node('span',caption),node('strong','Change task'));
-        control.setAttribute('aria-label',caption+'. Change task');
     }
     function attach(tool,panel) {
         close();
@@ -178,7 +179,7 @@
     }
     window.addEventListener('amr-sync-scope-change',clear);
     window.addEventListener('amr-stored-results-change',e=>{
-        if (!e.detail?.removed) return;
+        if (!e.detail?.removed) { if (selected.size) remember(); return; }
         close();
         if (!e.detail.key) return clear();
         const [tool,id]=e.detail.key.split('/');

@@ -15,6 +15,41 @@ function coach(records=[]) {
 }
 const receipt=(tool,tone,savedAt=3,taskKey='a')=>({snapshot:{tool,tone,caption:'Observation',kind:'result',taskKey},savedAt});
 
+test('Teach uses only the live calculation’s matching receipt, including before a reload',()=>{
+    const run=(task,runId,value,savedAt=3)=>({
+        ...receipt('capex','neutral',savedAt,task),runId,
+        snapshot:{...receipt('capex','neutral',savedAt,task).snapshot,
+            metric:{label:'CapEx share',value,unit:'%'}}
+    });
+    const api=coach([run('b','second',90,4),run('a','first',50)]);
+    const outcome={tool:'capex',caption:'Observation',savedAt:3,taskKey:'a',runId:'first'};
+    const evidence=overrides=>api.guidance({tool:'capex',outcome:{...outcome,...overrides}}).focus.snapshot.metric;
+    const metric=evidence({});
+    assert.equal(metric.value,50);
+    const claim='I would test one approval because control adds 2 days.';
+    assert.match(guide.mark(5,'My CapEx share is 80%. '+claim,0,metric).concern,/50%/);
+    assert.equal(guide.mark(5,'My CapEx share is 50%. '+claim,0,metric).concern,'');
+    assert.equal(guide.mark(5,'My target CapEx share is 80%. '+claim,0,metric).concern,'');
+    for(const mismatch of [{runId:'old'},{taskKey:'b'},{savedAt:4},{preview:true},{recallScope:'tool'}]){
+        assert.equal(evidence(mismatch),undefined);
+    }
+});
+
+test('an elapsed duration does not count as a scheduled review',()=>{
+    const count=text=>guide.mark(5,text,2).matches[4];
+    const line='I would test one approval because the cost of control includes 2 days of waiting.';
+    for (const text of [line,'The review already costs our team 2 days.',
+        'I will test one approval tomorrow.','We will not review next week.',
+        'We will review the cost. Friday is a holiday.','فريق العمليات ينتظر يومين بسبب الموافقات.']) {
+        assert.equal(count(text),false,text);
+    }
+    for (const text of [line+' Our operations team will review every Friday.',
+        'We will check the result in two weeks.','Tomorrow the owner will follow up.',
+        'سيراجع فريق العمليات القرار غدا.']) {
+        assert.equal(count(text),true,text);
+    }
+});
+
 test('guide and teach intents accept chat requests without hijacking a regular question',()=>{
     for (const [message,mode] of [
         ['Show me how to reduce customer onboarding friction','guide'],

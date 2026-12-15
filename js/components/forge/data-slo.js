@@ -21,6 +21,7 @@ document.addEventListener('alpine:init', () => {
         errorBudgetWindow: 30,
         result: null,
         loading: false,
+        calculationTimer: null,
         chartInstance: null,
 
         addDataset() {
@@ -40,17 +41,19 @@ document.addEventListener('alpine:init', () => {
         calculate() {
             Alpine.store('gamification').trackToolUse('dataslo', 'forge');
             Alpine.store('gamification').trackCalculation('Data SLO Compliance');
-            this.loading = true;
             this.result = null;
-            setTimeout(() => {
-                this.runMath();
-                this.loading = false;
-            }, 600);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 600);
         },
 
         runMath() {
-            const budgetWindow = parseFloat(this.errorBudgetWindow) || 30;
-            const elapsed = parseFloat(this.daysElapsed) || 15;
+            const budgetWindow = this.errorBudgetWindow;
+            const elapsed = this.daysElapsed;
+            if (!Number.isInteger(budgetWindow) || budgetWindow < 1 || budgetWindow > 365 ||
+                !Number.isInteger(elapsed) || elapsed < 0 || elapsed > budgetWindow) {
+                this.result = null;
+                return;
+            }
 
             const datasetResults = this.datasets.map(d => {
                 const sloCalc = (target, actual, isLowerBetter) => {
@@ -71,16 +74,19 @@ document.addEventListener('alpine:init', () => {
                     }
 
                     // Burn rate: consumed budget per day elapsed
-                    burnRate = elapsed > 0 ? Math.round((consumed / elapsed) * 10000) / 10000 : 0;
+                    burnRate = elapsed > 0 ? Math.round((consumed / elapsed) * 10000) / 10000 : null;
                     const budgetRemaining = errorBudget - consumed;
-                    timeToBreachDays = burnRate > 0 ? Math.round((budgetRemaining / burnRate) * 10) / 10 : Infinity;
+                    const exhausted = consumed > 0 && budgetRemaining <= 0;
+                    timeToBreachDays = exhausted ? 0 : burnRate > 0 ? Math.round((budgetRemaining / burnRate) * 10) / 10 : null;
+                    const projection = exhausted ? 'Budget exhausted' : elapsed === 0 ? 'No burn rate yet' :
+                        timeToBreachDays == null ? 'No current burn' : 'Budget exhausted in ' + timeToBreachDays + ' days';
 
                     return {
                         target: t, actual: a, compliant,
                         errorBudget: Math.round(errorBudget * 1000) / 1000,
                         consumed: Math.round(consumed * 1000) / 1000,
                         budgetRemainingPct: Math.round(budgetRemainingPct * 10) / 10,
-                        burnRate, timeToBreachDays
+                        burnRate, timeToBreachDays, projection
                     };
                 };
 
@@ -97,13 +103,14 @@ document.addEventListener('alpine:init', () => {
                 const slosMet = Object.values(slos).filter(s => s.compliant).length;
                 const overallCompliant = slosMet === 4;
                 const minBudget = Math.min(...Object.values(slos).map(s => s.budgetRemainingPct));
-                const minTimeToBreak = Math.min(...Object.values(slos).map(s => s.timeToBreachDays));
+                const estimates = Object.values(slos).map(s => s.timeToBreachDays).filter(Number.isFinite);
+                const minTimeToBreak = estimates.length ? Math.min(...estimates) : null;
 
                 // Breach risk assessment
                 let breachRisk, riskColor;
                 if (!overallCompliant) {
                     breachRisk = 'BREACHED'; riskColor = 'text-red-500';
-                } else if (minBudget < 20 || minTimeToBreak < budgetWindow - elapsed) {
+                } else if (minBudget < 20 || (minTimeToBreak != null && minTimeToBreak < budgetWindow - elapsed)) {
                     breachRisk = 'HIGH'; riskColor = 'text-orange-400';
                 } else if (minBudget < 50) {
                     breachRisk = 'MEDIUM'; riskColor = 'text-yellow-400';
@@ -191,7 +198,7 @@ document.addEventListener('alpine:init', () => {
             const r = this.result;
             const dsData = r.datasetResults.map(d => {
                 const sloLines = Object.entries(d.slos).map(([key, s]) =>
-                    `  ${key}: target=${s.target}${s.unit} actual=${s.actual}${s.unit} ${s.compliant ? 'PASS' : 'FAIL'} | budget_remaining=${s.budgetRemainingPct}% | burn_rate=${s.burnRate}/${key === 'freshness' ? 'min' : '%'}/day | time_to_breach=${s.timeToBreachDays === Infinity ? 'Safe' : s.timeToBreachDays + ' days'}`
+                    `  ${key}: target=${s.target}${s.unit} actual=${s.actual}${s.unit} ${s.compliant ? 'PASS' : 'FAIL'} | budget_remaining=${s.budgetRemainingPct}% | burn_rate=${s.burnRate == null ? "unavailable" : s.burnRate + (key === "freshness" ? " min/day" : " %/day")} | ${s.projection}`
                 ).join('\n');
                 return `${d.name} [${d.breachRisk}] (${d.slosMet}/4 SLOs met):\n${sloLines}`;
             }).join('\n\n');
@@ -209,8 +216,9 @@ Summary:
 
 Burn Rate Projections:
 ${r.datasetResults.map(d => {
-    const critical = Object.entries(d.slos).filter(([, s]) => s.timeToBreachDays !== Infinity && s.timeToBreachDays < r.errorBudgetWindow);
-    return critical.length > 0 ? `- ${d.name}: ${critical.map(([k, s]) => `${k} breaches in ${s.timeToBreachDays} days at current burn rate of ${s.burnRate}/day`).join('; ')}` : `- ${d.name}: No projected breaches within window`;
+    if (r.daysElapsed === 0) return '- ' + d.name + ': No burn rate yet.';
+    const critical = Object.entries(d.slos).filter(([, s]) => s.timeToBreachDays != null && s.timeToBreachDays <= r.errorBudgetWindow - r.daysElapsed);
+    return critical.length > 0 ? `- ${d.name}: ${critical.map(([k, s]) => `${k} — ${s.projection} at ${s.burnRate}/day`).join('; ')}` : `- ${d.name}: No projected breaches within window`;
 }).join('\n')}
 
 Based on this SLO analysis, provide:

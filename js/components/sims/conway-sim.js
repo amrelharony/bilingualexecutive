@@ -16,10 +16,14 @@ document.addEventListener('alpine:init', () => {
         newTeamType: 'silo', // silo, squad, platform, gatekeeper
 
         addTeam() {
-            if (!this.newTeamName) return _toast("Name required.", 'warning');
+            const name = this.newTeamName.trim().replace(/\s+/g, ' ');
+            if (!name) return _toast('Enter a team name.', 'warning');
+            if (this.teams.some(t => t.name.toLowerCase() === name.toLowerCase())) {
+                return _toast('Use a different name so each team can be identified.', 'warning');
+            }
             this.teams.push({
-                id: Date.now(),
-                name: this.newTeamName,
+                id: Math.max(Date.now(), ...this.teams.map(t => t.id + 1)),
+                name,
                 type: this.newTeamType
             });
             this.newTeamName = '';
@@ -42,6 +46,9 @@ document.addEventListener('alpine:init', () => {
                 this.dependencies.push({ from: fromId, to: toId });
             }
             this.calculateTopology();
+            // This is an open-ended simulation. A first dependency produces a
+            // relationship to evaluate, while adding isolated names does not.
+            if (this.dependencies.length) Alpine.store('gamification').recordSimulation?.('conway');
         },
 
         hasDependency(fromId, toId) {

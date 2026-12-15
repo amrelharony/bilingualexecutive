@@ -2,6 +2,7 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('legacyScannerComponent', () => ({
         input: "IF ORDER-AMT > CUST-CREDIT-LIMIT\n    MOVE 'Y' TO REJECT-FLAG\n    PERFORM REJECT-ROUTINE\n    GO TO EXIT-PARA\nELSE\n    COMPUTE NEW-BAL = OLD-BAL + ORDER-AMT\nEND-IF.",
         loading: false,
+        calculationTimer: null,
         analysis: null,
         
         // Configuration
@@ -36,14 +37,11 @@ document.addEventListener('alpine:init', () => {
             Alpine.store('gamification').trackToolUse('legacy', 'forge'); Alpine.store('gamification').trackPromptGenerated('forge');
             if (!this.input.trim()) return _toast("Paste some code first.", 'warning');
             
-            this.loading = true;
             this.analysis = null;
 
             // Simulate processing delay
-            setTimeout(() => {
-                this.runHeuristics();
-                this.loading = false;
-            }, 800);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runHeuristics(), 800);
         },
 
         runHeuristics() {

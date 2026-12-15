@@ -11,6 +11,7 @@ document.addEventListener('alpine:init', () => {
         journeyName: 'SME Loan Application',
         frames: [],
         loading: false,
+        calculationTimer: null,
         result: null,
         nextId: 1,
 
@@ -89,9 +90,9 @@ document.addEventListener('alpine:init', () => {
                 Alpine.store('gamification')?.trackCalculation('Storyboard Audit');
             } catch (_) {}
 
-            this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runAnalysis(); this.loading = false; }, 400);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runAnalysis(), 400);
         },
 
         runAnalysis() {
@@ -160,12 +161,14 @@ document.addEventListener('alpine:init', () => {
         },
 
         loadStarter() {
+            window.ForgeRuns?.cancel(this);
             this.frames = this.starterFrames.map((f, i) => ({ ...f, id: i + 1 }));
             this.nextId = this.frames.length + 1;
             this.result = null;
         },
 
         clearAll() {
+            window.ForgeRuns?.cancel(this);
             this.frames = [];
             this.nextId = 1;
             this.result = null;

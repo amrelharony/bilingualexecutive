@@ -175,17 +175,25 @@ document.addEventListener('alpine:init', () => {
 
     Alpine.data('bookCoverPreview', () => ({
         previewState: 'closed',
+        modelAttempt: 0,
+        previewRequest: 0,
+        closePreview() {
+            this.previewRequest++;
+            this.previewState = 'closed';
+            Alpine.store('academy').showDialog(this.$refs.previewDialog, false);
+        },
         async openPreview() {
             const dialog = this.$refs.previewDialog;
-            if (!dialog.open) dialog.showModal();
+            const request = ++this.previewRequest;
+            Alpine.store('academy').showDialog(dialog, true);
             this.previewState = 'loading';
             try {
                 if (!customElements.get('model-viewer')) {
                     await loadReaderScript('https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js', 'module');
                 }
-                if (dialog.open) this.previewState = 'ready';
+                if (request === this.previewRequest && dialog.open) this.previewState = 'ready';
             } catch (_) {
-                if (dialog.open) this.previewState = 'error';
+                if (request === this.previewRequest && dialog.open) this.previewState = 'error';
             }
         }
     }));
@@ -209,7 +217,7 @@ document.addEventListener('alpine:init', () => {
         isMobile: false,
 
         // Theme: 'auto' follows time-of-day, 'dark'/'light' are manual overrides
-        themeMode: localStorage.getItem('bilingual_theme') || 'auto',
+        themeMode: window.safeStorage?.get('bilingual_theme') || 'auto',
         isDaylight: false,
 
         get effectiveTheme() {
@@ -235,7 +243,7 @@ document.addEventListener('alpine:init', () => {
         toggleTheme() {
             const cycle = { auto: 'light', light: 'dark', dark: 'auto' };
             this.themeMode = cycle[this.themeMode];
-            localStorage.setItem('bilingual_theme', this.themeMode);
+            window.safeStorage?.set('bilingual_theme', this.themeMode);
             this._applyTheme();
         },
 
@@ -346,6 +354,9 @@ document.addEventListener('alpine:init', () => {
         // FLASHCARD STATE
         showFlashcards: false,
         flashcardDeck: [],
+        flashcardRequest: 0,
+        flashcardChapter: null,
+        flashcardError: '',
         currentCardIndex: 0,
         isFlipped: false,
         flashcardLoading: false,
@@ -549,6 +560,7 @@ renderPage(num) {
 
 _teardownPdf() {
     if (rawPdfDoc) this._saveReadingPosition();
+    this.pdfViewer.selectedScrollTop = null;
     clearTimeout(this.pdfViewer._saveTimer);
     this.pdfViewer.textRequest++;
     this.pdfViewer.textMode = false;
@@ -790,9 +802,31 @@ _setupImageViewerListeners() {
     this._removeImageViewerListeners();
     this._boundImgKeydown = (e) => this._imgKeydown(e);
     document.addEventListener('keydown', this._boundImgKeydown);
+    const container = document.getElementById('image-viewer-container');
+    if (container) {
+        let width = 0, height = 0;
+        this._imageResize = new ResizeObserver(() => {
+            const img = document.getElementById('image-viewer-img');
+            if (!img?.offsetWidth || !img.offsetHeight) return;
+            const iv = this.imageViewer;
+            if (width && height) {
+                iv.panX *= img.offsetWidth / width;
+                iv.panY *= img.offsetHeight / height;
+            }
+            width = img.offsetWidth;
+            height = img.offsetHeight;
+            this._clampPan();
+            this._applyImageTransform();
+        });
+        this._imageResize.observe(container);
+        const img = document.getElementById('image-viewer-img');
+        if (img) this._imageResize.observe(img);
+    }
 },
 
 _removeImageViewerListeners() {
+    this._imageResize?.disconnect();
+    this._imageResize = null;
     if (this._boundImgKeydown) {
         document.removeEventListener('keydown', this._boundImgKeydown);
         this._boundImgKeydown = null;
@@ -852,6 +886,7 @@ _restoreReadingPosition(anchor) {
         behavior: 'instant'
     });
     this.pdfState.pageNum = anchor.page;
+    this.pdfViewer.selectedScrollTop = container.scrollTop;
 },
 
 async readPageText() {
@@ -1017,6 +1052,11 @@ _renderScrollPage(num) {
 _updateScrollPageNum() {
     const container = document.getElementById('pdf-scroll-container');
     if (!container?.clientHeight || !rawPdfDoc || this.pdfViewer.textMode) return;
+    // Several short slides can share the same clamped bottom offset. An
+    // explicit selection wins until the reader actually moves the scroller.
+    if (this.pdfViewer.selectedScrollTop != null &&
+        Math.abs(container.scrollTop - this.pdfViewer.selectedScrollTop) < 2) return;
+    this.pdfViewer.selectedScrollTop = null;
     const containerRect = container.getBoundingClientRect();
     const targetY = containerRect.top + Math.min(48, containerRect.height / 4);
     const wrappers = container.querySelectorAll('.pdf-page-wrapper');
@@ -1025,6 +1065,9 @@ _updateScrollPageNum() {
         const rect = w.getBoundingClientRect();
         if (rect.top <= targetY) currentPage = parseInt(w.dataset.page, 10);
     });
+    if (container.scrollTop > 0 && container.scrollHeight - container.clientHeight - container.scrollTop < 2) {
+        currentPage = rawPdfDoc.numPages;
+    }
     this.pdfState.pageNum = currentPage;
     clearTimeout(this.pdfViewer._saveTimer);
     this.pdfViewer._saveTimer = setTimeout(() => this._saveReadingPosition(), 150);
@@ -1068,11 +1111,20 @@ _removePinchZoom() {
 },
 
 scrollToPage(num, behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth') {
-    if (this.pdfViewer._scrollNavTimeout) clearTimeout(this.pdfViewer._scrollNavTimeout);
-    this.pdfViewer._scrollNavTimeout = setTimeout(() => { this.pdfViewer._scrollNavTimeout = null; }, 600);
     const container = document.getElementById('pdf-scroll-container');
     const target = container?.querySelector(`.pdf-page-wrapper[data-page="${num}"]`);
-    if (target) target.scrollIntoView({ behavior: this.pdfViewer.textMode ? 'instant' : behavior, block: 'start' });
+    if (!target) return;
+    clearTimeout(this.pdfViewer._scrollNavTimeout);
+    const immediate = this.pdfViewer.textMode || behavior === 'instant' || Math.abs(num - this.pdfState.pageNum) > 1;
+    const top = container.scrollTop + target.getBoundingClientRect().top - container.getBoundingClientRect().top;
+    const limit = container.scrollHeight - container.clientHeight;
+    this.pdfViewer.selectedScrollTop = Math.max(0, Math.min(limit, top));
+    container.scrollTo({ top, behavior: immediate ? 'instant' : behavior });
+    this.pdfViewer._scrollNavTimeout = immediate ? null : setTimeout(() => {
+        this.pdfViewer._scrollNavTimeout = null;
+        this._updateScrollPageNum();
+        this._saveReadingPosition();
+    }, 600);
     this.pdfState.pageNum = num;
     if (this.pdfViewer.textMode) this.readPageText();
     this._saveReadingPosition();
@@ -1245,6 +1297,9 @@ _applyZoom() {
         history.pushState({ ...history.state, bookChapter: id }, '');
     }
     Alpine.store('academy')?.chapterVisit(id);
+    if (this.showFlashcards) this.closeFlashcards();
+    document.querySelector('#chapter-detail audio')?.pause();
+    Alpine.store('academy').progressWarning = '';
     this.activeChapterId = id;
     this.$nextTick(() => {
         const reader = document.getElementById('chapter-detail');
@@ -1270,13 +1325,18 @@ _applyZoom() {
     this.acPlaying = false;
     this.acCurrentTime = 0;
     this.acDuration = 0;
+    this.acPlayerStatus = 'loading';
 
     const gen = ++this._acGeneration;
 
     await this._ensureYouTubeAPI();
 
     this.$nextTick(() => {
-        if (gen !== this._acGeneration || !window.YT?.Player) return;
+        if (gen !== this._acGeneration) return;
+        if (!window.YT?.Player) {
+            this.acPlayerStatus = 'unavailable';
+            return;
+        }
         const chapter = this.activeChapter; 
         if (!chapter) return;
 
@@ -1293,12 +1353,30 @@ _applyZoom() {
             },
             events: {
                 onReady: (event) => {
+                    if (gen !== this._acGeneration) return;
+                    this.acPlayerStatus = 'ready';
                     this.acDuration = event.target.getDuration();
-                    this.acVolume = 50;
-                    event.target.setVolume(50);
+                    event.target.setVolume(this.acVolumeBeforeMute || 50);
+                    if (this.acMuted) event.target.mute();
+                    else event.target.unMute();
+                    this.acVolume = this.acMuted ? 0 : this.acVolumeBeforeMute;
+                },
+                onError: () => {
+                    if (gen !== this._acGeneration) return;
+                    this.acPlayerStatus = 'unavailable';
+                    this.acPlaying = false;
+                    clearInterval(this.acUpdateInterval);
                 },
                 onStateChange: (event) => {
+                    if (gen !== this._acGeneration) return;
                     if (event.data === YT.PlayerState.PLAYING) {
+                        if (this.viewMode !== 'academy' || !document.querySelector('#academy-player-wrapper')?.closest('details')?.open) {
+                            event.target.pauseVideo();
+                            return;
+                        }
+                        this.acDuration = event.target.getDuration();
+                        document.querySelector('#chapter-detail audio')?.pause();
+                        if (this.acMuted) event.target.mute();
                         this.acPlaying = true;
                         if (this.acUpdateInterval) clearInterval(this.acUpdateInterval);
                         this.acUpdateInterval = setInterval(() => {
@@ -1324,10 +1402,13 @@ _applyZoom() {
         closeChapter() {
     Alpine.store('haptics')?.fire('dismiss');
     const chapterId = this.activeChapterId;
+    this._acGeneration++;
+    if (this.showFlashcards) this.closeFlashcards();
     this.clearChapterReturn();
     if (chapterId && history.state?.bookChapter === chapterId && !location.hash) history.back();
     this.activeChapterId = null;
     this.$nextTick(() => {
+        Alpine.store('academy')?.renderAnalyticsCharts();
         if (this.viewMode === 'academy') document.querySelector('.academy-chapter-open[data-chapter-id="' + chapterId + '"]')?.focus({ preventScroll: true });
     });
     
@@ -1348,33 +1429,46 @@ _applyZoom() {
 
 // --- ACADEMY PROGRESS ENGINE ---
         
-        // 1. Save current status to LocalStorage
-        saveAcademyProgress() {
+        // Advance only the changed chapters. A stale tab must never downgrade
+        // a completion that the reader earned in a different tab.
+        saveAcademyProgress(changes) {
+            const academy = Alpine.store('academy');
+            const key = 'bilingual_academy_progress';
+            const rank = ['locked', 'active', 'completed'];
+            const chapters = this.metroMap.flatMap(part => part.chapters);
             const progress = {};
-            this.metroMap.forEach(part => {
-                part.chapters.forEach(c => {
-                    progress[c.id] = c.status;
-                });
-            });
-            localStorage.setItem('bilingual_academy_progress', JSON.stringify(progress));
+            try {
+                const latest = JSON.parse(localStorage.getItem(key) || '{}') || {};
+                for (const chapter of chapters) {
+                    const id = chapter.id;
+                    progress[id] = rank[Math.max(0, rank.indexOf(chapter.status), rank.indexOf(latest[id]), rank.indexOf(changes[id]))];
+                }
+                localStorage.setItem(key, JSON.stringify(progress));
+            } catch {
+                academy.progressWarning = 'Progress not saved. Free up browser storage and try again.';
+                window._toast?.(academy.progressWarning, 'error');
+                return false;
+            }
+            for (const chapter of chapters) chapter.status = progress[chapter.id];
+            academy.progressWarning = '';
+            return true;
         },
 
         // 2. Load status on startup
         loadAcademyProgress() {
-            const saved = localStorage.getItem('bilingual_academy_progress');
+            const saved = window.safeStorage.get('bilingual_academy_progress');
             if (saved) {
                 try {
                     const progress = JSON.parse(saved);
                     this.metroMap.forEach(part => {
                         part.chapters.forEach(c => {
-                            if (progress[c.id]) {
+                            if (['locked', 'active', 'completed'].includes(progress[c.id])) {
                                 c.status = progress[c.id];
                             }
                         });
                     });
                 } catch (e) {
-                    console.warn('Corrupt academy progress, resetting', e);
-                    localStorage.removeItem('bilingual_academy_progress');
+                    console.warn('Unable to read academy progress', e);
                 }
             }
         },
@@ -1384,9 +1478,20 @@ _applyZoom() {
             const chapters = this.metroMap.flatMap(part => part.chapters);
             const next = chapters.find((chapter, index) => chapter.vip && chapter.status === 'locked' && chapters[index - 1]?.status === 'completed');
             if (next) {
-                next.status = 'active';
-                this.saveAcademyProgress();
+                if (!this.saveAcademyProgress({ [next.id]: 'active' })) next.status = 'active';
             }
+        },
+
+        get nextVipChapter() {
+            if (this.isVipMode) return null;
+            const chapters = this.metroMap.flatMap(part => part.chapters);
+            return chapters.find((chapter, i) => chapter.vip && chapters[i - 1]?.status === 'completed' &&
+                chapter.status !== 'completed') || null;
+        },
+
+        unlockChapter(id) {
+            if (this.nextVipChapter?.id !== id) return;
+            this.openVipTerminal('', null, id);
         },
 
         // 3. The "Complete" Action
@@ -1398,17 +1503,11 @@ _applyZoom() {
             const allChapters = this.metroMap.flatMap(part => part.chapters);
             const currentIndex = allChapters.findIndex(c => c.id === currentId);
             
-            // B. Mark current as completed
-            const current = allChapters[currentIndex];
-            current.status = 'completed';
-
-            // C. Unlock next chapter (if exists)
+            const changes = { [currentId]: 'completed' };
             const nextChapter = allChapters[currentIndex + 1];
             const needsVip = nextChapter?.vip && !this.isVipMode;
-            if (!needsVip && nextChapter?.status === 'locked') nextChapter.status = 'active';
-
-            // D. Save & Close
-            this.saveAcademyProgress();
+            if (!needsVip && nextChapter?.status === 'locked') changes[nextChapter.id] = 'active';
+            if (!this.saveAcademyProgress(changes)) return;
             Alpine.store('academy')?.chapterVisit(currentId, allChapters[currentIndex + 1]?.id ?? null);
             Alpine.store('gamification')?.trackChapterComplete(currentId);
             if (Alpine.store('academy')) Alpine.store('academy').logActivity('chapter_complete');
@@ -1417,7 +1516,27 @@ _applyZoom() {
         },
         
        // Flashcard Engine
+        closeFlashcards() {
+            this.flashcardRequest++;
+            this._cardFetch?.abort();
+            this._cardFetch = null;
+            this.showFlashcards = false;
+            this.flashcardChapter = null;
+            this.flashcardLoading = this.cardTransitioning = false;
+            this.flashcardDeck = [];
+        },
+
         async launchFlashcards(chapter) {
+            if (!chapter || chapter.id !== this.activeChapterId) return;
+            this._cardFetch?.abort();
+            const controller = new AbortController();
+            this._cardFetch = controller;
+            const request = ++this.flashcardRequest;
+            const current = () => request === this.flashcardRequest && chapter.id === this.activeChapterId && this.showFlashcards;
+            this.flashcardChapter = chapter.id;
+            this.flashcardError = '';
+            Alpine.store('academy').gradeWarning = '';
+            this.cardTransitioning = false;
             if (Alpine.store('academy')) Alpine.store('academy').logActivity('flashcard_launch');
             this.showFlashcards = true;
             this.flashcardLoading = true;
@@ -1429,9 +1548,10 @@ _applyZoom() {
                 // FIXED: Use chapter.folder directly (e.g. 'ch01')
                 const csvUrl = `assets/${chapter.folder}/flashcards.csv`;
                 
-                const response = await fetch(csvUrl);
+                const response = await fetch(csvUrl, { signal: controller.signal });
                 if (!response.ok) throw new Error("CSV not found");
                 const text = (await response.text()).replace(/\r\n?/g, '\n');
+                if (!current()) return;
 
                 // 1. ROBUST CSV PARSER
                 // This regex matches:
@@ -1464,32 +1584,42 @@ _applyZoom() {
 
                 this.flashcardDeck = deck;
 
-            } catch (e) {
-                console.error("Flashcard Error:", e);
-                this.flashcardDeck = [{ 
-                    q: "Error Loading Deck", 
-                    a: "Could not parse CSV. Please check console for details." 
-                }];
+            } catch {
+                if (current()) this.flashcardError = 'Could not load this deck. Check your connection and try again.';
             } finally {
-                this.flashcardLoading = false;
+                if (current()) {
+                    this.flashcardLoading = false;
+                    this._cardFetch = null;
+                }
             }
         },
         
 
-        nextCard() {
-            if (this.cardTransitioning) return; 
+        nextCard(grade = null) {
+            if (this.cardTransitioning || !this.showFlashcards || !this.flashcardDeck[this.currentCardIndex] ||
+                this.flashcardChapter !== this.activeChapterId) return;
+            if (grade !== null && (!this.isFlipped ||
+                !Alpine.store('academy').gradeFlashcard(this.flashcardChapter, this.currentCardIndex, grade))) return;
+            const request = this.flashcardRequest;
             
             this.cardTransitioning = true;
             this.isFlipped = false;
             Alpine.store('gamification')?.trackFlashcard();
 
             setTimeout(() => {
+                if (request !== this.flashcardRequest || !this.showFlashcards) return;
                 if (this.currentCardIndex < this.flashcardDeck.length - 1) {
                     this.currentCardIndex++;
                 } else {
                     this.currentCardIndex = 0; 
                 }
                 this.cardTransitioning = false;
+                this.$nextTick(() => {
+                    if (request !== this.flashcardRequest || !this.showFlashcards) return;
+                    const card = document.querySelector('#study-cards .study-card');
+                    card?.parentElement.scrollTo(0, 0);
+                    card?.focus({ preventScroll: true });
+                });
             }, 300);
         },
         
@@ -1726,10 +1856,15 @@ if (Alpine.store('academy')) {
 
             this.$watch('viewMode', (val, oldVal) => {
                 if (val !== 'academy' && Alpine.store('academy')) {
+                    Alpine.store('academy').stopChapterClock();
+                    if (this.showFlashcards) this.closeFlashcards();
+                    this.acPlayer?.pauseVideo?.();
+                    document.querySelector('#chapter-detail audio')?.pause();
                     Alpine.store('academy').closeQuiz();
                     if (Alpine.store('academy').notes.active) Alpine.store('academy').closeNotes();
                     Alpine.store('academy').closeAiTutor();
                 }
+                if (val === 'academy' && this.activeChapterId) Alpine.store('academy').startChapterClock(this.activeChapterId);
                 this.$nextTick(() => {
                     if (val === 'ebook') APP_ANIM.animateBookHero();
                     else if (val === 'academy') APP_ANIM.animateMetroMap();
@@ -1747,6 +1882,8 @@ if (Alpine.store('academy')) {
             });
 
             this.$watch('activeChapterId', (val, oldVal) => {
+                if (val && this.viewMode === 'academy') Alpine.store('academy').startChapterClock(val);
+                else Alpine.store('academy').stopChapterClock();
                 if (oldVal && !val && this.viewMode === 'academy') {
                     this.$nextTick(() => APP_ANIM.animateMetroMap());
                 }
@@ -1909,6 +2046,15 @@ window.addEventListener('theme-changed', () => {
             const id = location.hash.startsWith(prefix) ? location.hash.slice(prefix.length) : '';
             const group = id && Object.keys(this.tools).find(name => this.tools[name].some(tool => tool.id === id));
             if (!group) {
+                if (location.hash.startsWith(prefix)) {
+                    this.clearToolLocation();
+                    this.showLanding = false;
+                    this.viewMode = 'tools';
+                    this.toolQuery = '';
+                    this.showToolDirectory();
+                    window._toast?.('This tool link is unavailable. Search for a tool by name.', 'warn');
+                    return;
+                }
                 const origin = !location.hash && history.state?.bookPracticeReturn;
                 const chapter = origin && this.metroMap.flatMap(part => part.chapters).find(ch => ch.id === origin.chapterId);
                 if (chapter && chapter.status !== 'locked' && (!chapter.vip || this.isVipMode)) {
@@ -2182,6 +2328,7 @@ initYouTubePlayer() {
 
         // --- ACADEMY PLAYER STATE ---
         acPlayer: null,
+        acPlayerStatus: 'loading',
         acPlaying: false,
         acMuted: false,
         acCurrentTime: 0,
@@ -2690,6 +2837,8 @@ teamManager: {
     view: 'intro', // intro, dashboard
     joinInput: '',
     createInput: '',
+    get validName() { return !!this.createInput.trim(); },
+    get validCode() { return /^[A-Z0-9]{6}$/.test(this.joinInput.trim().toUpperCase()); },
     
     // 1. Create a Team
     async createTeam() {
@@ -2700,7 +2849,7 @@ teamManager: {
         this.isLoading = true;
 
         // Generate a simple 6-char code
-        const code = Math.random().toString(36).substring(2, 8).toUpperCase();
+        const code = Math.random().toString(36).slice(2, 8).padEnd(6, '0').toUpperCase();
 
         try {
             const { data, error } = await this.supabase
@@ -2730,7 +2879,8 @@ teamManager: {
     async joinTeam() {
         if (this.isLoading) return false;
         const code = this.joinInput.trim().toUpperCase();
-        if (!code) { _toast("Enter a code.", 'warning'); return false; }
+        this.joinInput = code;
+        if (!this.validCode) { _toast("Enter the six letters or digits in your team code.", 'warning'); return false; }
         if (!this.supabase) { _toast("Database unavailable.", 'error'); return; }
         this.isLoading = true;
 
@@ -2872,7 +3022,7 @@ teamManager: {
         this.activeTeam = null;
         this.memberResults = [];
         this.view = 'intro';
-        localStorage.removeItem('bilingual_active_team');
+        window.safeStorage.remove('bilingual_active_team');
     },
 
     // Helper for Chart.js
@@ -3578,7 +3728,23 @@ toggleVideoMute() {
     }
 },
 
+acPlayerKey(event) {
+    if (this.acPlayerStatus !== 'ready' || event.altKey || event.metaKey || event.ctrlKey || event.target !== event.currentTarget) return;
+    switch (event.key.toLowerCase()) {
+        case ' ': this.acTogglePlay(); break;
+        case 'arrowleft': this.acSeek(Math.max(0, this.acCurrentTime - 5)); break;
+        case 'arrowright': this.acSeek(Math.min(this.acDuration, this.acCurrentTime + 5)); break;
+        case 'arrowup': this.acSetVolume(Math.min(100, Number(this.acVolume) + 10)); break;
+        case 'arrowdown': this.acSetVolume(Math.max(0, Number(this.acVolume) - 10)); break;
+        case 'm': this.acToggleMute(); break;
+        case 'f': this.toggleFullscreen('academy-player-wrapper'); break;
+        default: return;
+    }
+    event.preventDefault();
+},
+
 acTogglePlay() {
+    if (this.acPlayerStatus !== 'ready') return;
     Alpine.store('haptics')?.fire('doubleTap');
     if (this.acPlayer && this.acPlayer.getPlayerState) {
         if (this.acPlaying) {
@@ -3589,8 +3755,8 @@ acTogglePlay() {
                 this.acUpdateInterval = null;
             }
         } else {
+            document.querySelector('#chapter-detail audio')?.pause();
             this.acPlayer.playVideo();
-            this.acPlaying = true;
         }
     }
 },
@@ -3608,15 +3774,11 @@ acSetVolume(newVolume) {
     Alpine.store('haptics')?.fire('slide');
     const volume = parseInt(newVolume, 10);
     this.acVolume = volume;
-    if (this.acPlayer && this.acPlayer.setVolume) {
-        this.acPlayer.setVolume(volume);
-        if (volume === 0) {
-            this.acMuted = true;
-        } else {
-            this.acMuted = false;
-            this.acVolumeBeforeMute = volume;
-        }
-    }
+    this.acMuted = volume === 0;
+    if (volume > 0) this.acVolumeBeforeMute = volume;
+    this.acPlayer?.setVolume?.(volume);
+    if (this.acMuted) this.acPlayer?.mute?.();
+    else this.acPlayer?.unMute?.();
 },
 
 acToggleMute() {
@@ -3677,16 +3839,24 @@ acShowControls() {
 
 
         requestedVipTool: null,
+        requestedVipChapter: null,
         get requestedAccess() {
             return this.requestedVipTool && Object.values(this.tools).flat().find(t => t.id === this.requestedVipTool);
         },
         showFreeAlternatives() {
             const group = this.currentGroup === 'radar' ? 'radar' : 'forge';
+            if (history.state?.bookPracticeChapter) this.clearToolLocation();
             this.dismissVipPrompt();
             this.navigateToSection(group);
-            this.$nextTick(() => { this.toolQuery = ''; this.toolFilter = 'free'; });
+            this.$nextTick(() => {
+                this.toolQuery = '';
+                this.toolFilter = 'free';
+                document.getElementById('tool-search')?.focus({ preventScroll: true });
+            });
         },
         dismissVipPrompt() {
+            const chapter = this.requestedVipChapter;
+            this.requestedVipChapter = null;
             if (this.requestedVipTool && history.state?.bookPracticeChapter && !this.toolRouteId && location.hash === '#tool/' + this.requestedVipTool) {
                 history.back();
                 return;
@@ -3695,14 +3865,15 @@ acShowControls() {
             this.vipTerminal._submitting = false;
             Alpine.store('app').vipTerminalActive = false;
             const id = CSS.escape(this.requestedVipTool || '');
-            const opener = this.viewMode === 'academy' && this.activeChapterId
+            const opener = chapter ? document.getElementById('academy-vip-unlock') : this.viewMode === 'academy' && this.activeChapterId
                 ? document.querySelector('.chapter-exercise[data-exercise="' + id + '"]')
                 : document.querySelector('.directory-card[data-tool-id="' + id + '"]');
             this.requestedVipTool = null;
             this.$nextTick(() => (opener || document.querySelector('.section-nav button[aria-current="page"]') || document.querySelector('.welcome-enter'))?.focus({ preventScroll: true }));
         },
-        openVipTerminal(prefill, toolId = null) {
+        openVipTerminal(prefill, toolId = null, chapterId = null) {
             this.requestedVipTool = toolId;
+            this.requestedVipChapter = chapterId;
             this.vipTerminal.active = true;
             Alpine.store('app').vipTerminalActive = true;
             this.vipTerminal.phase = 'prompt';
@@ -3857,6 +4028,13 @@ acShowControls() {
             Alpine.store('app').vipTerminalActive = false;
             const requested = this.tools[this.currentGroup]?.find(tool => tool.id === this.requestedVipTool);
             this.requestedVipTool = null;
+            const chapter = this.requestedVipChapter;
+            this.requestedVipChapter = null;
+            if (chapter) {
+                this.viewMode = 'academy';
+                this.openChapter(chapter);
+                return;
+            }
             if (requested) {
                 if (history.state?.bookPracticeChapter && location.hash === '#tool/' + requested.id) this.syncToolLocation();
                 else this.openDirectoryTool(requested);

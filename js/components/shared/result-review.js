@@ -25,7 +25,12 @@
         const approve = document.createElement('button');
         approve.type = 'button';
         bar.append(text, approve);
-        run.before(bar);
+        // Keep the review separate from the Run / Reset row. Sharing its
+        // flex space left only a few pixels for actions on small phones.
+        const row = run.parentElement;
+        const grouped = row && row !== inputs && row.querySelectorAll(':scope > button').length > 1;
+        if (grouped) row.classList.add('run-actions');
+        (grouped ? row : run).before(bar);
         const notice = document.createElement('div');
         notice.className = 'report-origin';
         notice.hidden = true;
@@ -36,10 +41,16 @@
 
         let touched = new WeakSet();
         let edited = false, choice = null, original, confirmed, carried = false;
-        const signature = () => JSON.stringify([...inputs.querySelectorAll('input,textarea,select,[role=radio],button[aria-pressed]')]
-            .filter(el => !el.closest(ignore))
-            .map(el => el.matches('[role=radio],button') ? el.getAttribute('aria-checked') ?? el.getAttribute('aria-pressed') :
-                el.matches('[type=checkbox],[type=radio]') ? el.checked : el.value));
+        const list = { jargonbuilder: 'terms', claylayer: 'layers' }[id];
+        function signature() {
+            const values = [...inputs.querySelectorAll('input,textarea,select,[role=radio],button[aria-pressed]')]
+                .filter(el => !el.closest(ignore))
+                .map(el => el.matches('[role=radio],button') ? el.getAttribute('aria-checked') ?? el.getAttribute('aria-pressed') :
+                    el.matches('[type=checkbox],[type=radio]') ? el.checked : el.value);
+            // Both tools clear the editor when committing an item to the list.
+            if (list) values.push(Alpine.$data(tool)[list].map(({id, ...fields}) => fields));
+            return JSON.stringify(values);
+        }
         function status() {
             if (choice === true && confirmed !== signature()) choice = null;
             const rows = Array.from(inputs.querySelectorAll('[data-radar-page]'));
@@ -68,15 +79,22 @@
         });
         function adjust(event) {
             if (event.target.closest(ignore)) return;
-            if (event.type === 'click' && !event.target.closest('[role=radio],button[aria-pressed],[data-amr-choice]')) return;
+            if (event.type === 'click' && !event.target.closest('[role=radio],button[aria-pressed],[data-amr-choice]')) {
+                const button = event.target.closest('button');
+                if (!list || !button || button === run || !button.hasAttribute('@click')) return;
+            }
             const item = event.target.closest('[data-radar-page]');
             if (item) touched.add(item);
             edited = true;
             if (choice === true) choice = null;
-            queueMicrotask(render);
+            if (list) Alpine.nextTick(render);
+            else queueMicrotask(render);
         }
         const handlers = ['click','input','change','amr-tool-input'];
         handlers.forEach(type => inputs.addEventListener(type, adjust, true));
+        // Terms can be removed from the report, outside of the editor.
+        const remove = event => { if (event.target.closest('[data-amr-manipulate="remove"]')) adjust(event); };
+        if (list) report.addEventListener('click', remove, true);
         function decide() {
             const {personal,changed,count} = status();
             const decision = {personal,example:!changed && !count && !carried};
@@ -116,6 +134,8 @@
         Alpine.nextTick(init);
         return () => {
             handlers.forEach(type => inputs.removeEventListener(type, adjust, true));
+            if (list) report.removeEventListener('click', remove, true);
+            if (grouped) row.classList.remove('run-actions');
             inputs.removeEventListener('focusin', init);
             inputs.removeEventListener('pointerdown', init);
             mounted.delete(reset);

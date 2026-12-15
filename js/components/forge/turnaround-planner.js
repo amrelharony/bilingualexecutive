@@ -16,13 +16,17 @@ document.addEventListener('alpine:init', () => {
             Alpine.store('gamification').trackCalculation('Turnaround Planner');
             if (!this.inputs.painPoint) return _toast('Describe the pain point.', 'warning');
             this.clearReport();
-            this.loading = true;
-            this.calculationTimer = setTimeout(() => { this.runMath(); this.loading = false; }, 600);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 600);
         },
 
         runMath() {
             const i = this.inputs;
-            const budget = parseInt(i.budget, 10) || 500000;
+            const budget = Number(i.budget);
+            if (i.budget == null || i.budget === '' || !Number.isFinite(budget) || budget < 0) {
+                this.result = null;
+                return;
+            }
             const teamSize = parseInt(i.teamSize, 10) || 10;
             const execSupport = parseInt(i.execSupport, 10) || 3;
 

@@ -49,11 +49,11 @@
     const datesKey='amr-office-earned-dates-v1';
     const localDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'});
     function awardsOn(date){
-        const dates=storage?.getJSON(datesKey)||{};
+        const dates={...storage?.getJSON(datesKey),...pendingDates};
         return [...known].filter(id=>dates[id]===date).map(id=>finds[id]);
     }
-    const saved=storage?.getJSON(key);
-    const known=new Set(Array.isArray(saved)?saved.filter(id=>Object.hasOwn(finds,id)):[]);
+    const known=new Set(),pendingIds=new Set(),pendingDates={},pendingStyle={};
+    let saveStatus;
     const clock=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
     const scenes=()=>window.AmrPose?.scenes||[];
     const get=kind=>scenes().find(s=>s.kind===kind);
@@ -65,8 +65,44 @@
     const roomsByObject={gestures:'lab',lab:'lab',sketch:'lab',wardrobe:'lab',meeting:'meeting',vault:'vault'};
     const interiors={lab:'meridian-lab',meeting:'meridian-board',vault:'meridian-vault'};
     const cabinet='amr-study-style-v10';
-    const storedStyle=storage?.getJSON(cabinet);
-    const style=storedStyle && typeof storedStyle==='object'?storedStyle:{};
+    const style={};
+    // Only merge local changes, never an old copy of another tab's wardrobe.
+    function readOffice() {
+        const saved=storage?.getJSON(key);
+        known.clear();
+        if(Array.isArray(saved))for(const id of saved)if(Object.hasOwn(finds,id))known.add(id);
+        for(const id of pendingIds)known.add(id);
+        const stored=storage?.getJSON(cabinet);
+        for(const k of ['outfit','furniture','fern','light','banner'])style[k]=pendingStyle[k]??stored?.[k];
+    }
+    function showSaveStatus() {
+        if(!saveStatus)return;
+        saveStatus.hidden=!pendingIds.size&&!Object.keys(pendingDates).length&&!Object.keys(pendingStyle).length;
+        saveStatus.textContent=saveStatus.hidden?'':'Storage unavailable. Some changes are temporary.';
+    }
+    function writeOffice(storageKey,value) {
+        const saved=storage?.setJSON(storageKey,value);
+        // Older storage adapters do not return a boolean. Verify their write.
+        return saved===true || (saved===undefined&&JSON.stringify(storage?.getJSON(storageKey))===JSON.stringify(value));
+    }
+    function changeStyle(field,value) {
+        readOffice();
+        pendingStyle[field]=style[field]=value(style[field]);
+        if(writeOffice(cabinet,style))for(const k of Object.keys(pendingStyle))delete pendingStyle[k];
+        showSaveStatus();
+        refreshWardrobe();
+    }
+    function refreshWardrobe() {
+        if(!dialog?.open)return;
+        decorate();
+        for(const b of pane.querySelectorAll('[data-outfit],[data-decor],[data-item]')){
+            const {outfit,decor,item}=b.dataset;
+            const selected=outfit?outfit===stand():decor?!!style[decor]:item===style.furniture;
+            b.setAttribute('aria-pressed',String(!b.disabled&&selected));
+        }
+        if(!playing&&!glancing)window.AmrArt.paint(actor,stand());
+    }
+    readOffice();
     const banker=()=>window.AmrBank?.state?.()||{level:1,rank:'Analyst',quarter:1,day:1};
     const outfits=[['living','Olive blazer',0],['navy-suit','Navy suit',1],['camel-suit','Camel jacket',2]];
     const decor=[['fern','Brass planter',1],['light','Reading lamp',2],['banner','Gold pennant',3]];
@@ -109,20 +145,30 @@
         decorate();
     }
     function discover(id) {
+        if (!Object.hasOwn(finds,id))return;
+        readOffice();
         // Both graduation animations are earned by the same ten chapters.
         if(id==='graduate-ten' && canOpen()) discover('graduate');
-        if (!Object.hasOwn(finds,id) || known.has(id) || id==='open-vault' && !canOpen()) return;
+        if (known.has(id) || id==='open-vault' && !canOpen()) return;
         known.add(id);
-        storage?.setJSON(key,Array.from(known));
-        const dates=storage?.getJSON(datesKey)||{};
-        storage?.setJSON(datesKey,{...dates,[id]:localDay.format(Date.now())});
+        pendingIds.add(id);
+        pendingDates[id]=localDay.format(Date.now());
+        if(writeOffice(key,Array.from(known))){
+            pendingIds.clear();
+            if(writeOffice(datesKey,{...storage.getJSON(datesKey),...pendingDates}))
+                for(const k of Object.keys(pendingDates))delete pendingDates[k];
+        }
+        showSaveStatus();
         return true;
     }
     function reconcileGraduation() {
         if(canOpen())discover('graduate-ten');
     }
     function reset() {
+        pendingIds.clear();
+        for(const k of Object.keys(pendingDates))delete pendingDates[k];
         known.clear();storage?.remove(key);storage?.remove(datesKey);reconcileGraduation();
+        showSaveStatus();
         if(dialog?.open) pick('shelf',true);
     }
     // Direct gestures can come from pointer, keyboard or the opt-in sensors.
@@ -416,13 +462,10 @@
                 const available=earned(n);
                 const selected=()=>outfit?stand()===name:!!style[name];
                 const btn=action(label+(available?'':' · tier '+n),()=>{
-                    if (outfit) style.outfit=name;else style[name]=!style[name];
-                    storage?.setJSON(cabinet,style);
-                    decorate();act(stand(),label+(selected()?' selected.':' put away.'),3200);
-                    for (const b of pane.querySelectorAll('[data-outfit]')) b.setAttribute('aria-pressed',String(b.dataset.outfit===stand()));
-                    btn.setAttribute('aria-pressed',String(selected()));
+                    changeStyle(outfit?'outfit':name,v=>outfit?name:!v);
+                    act(stand(),label+(selected()?' selected.':' put away.'),3200);
                 },available?(outfit?'shirt':{fern:'leaf',light:'lightbulb',banner:'flag'}[name]):'lock');
-                if (outfit) btn.dataset.outfit=name;
+                if (outfit) btn.dataset.outfit=name;else btn.dataset.decor=name;
                 btn.disabled=!available;btn.setAttribute('aria-pressed',String(available&&selected()));
             }
             outfits.forEach(o=>option(o,true));decor.forEach(o=>option(o,false));
@@ -432,10 +475,7 @@
             for(const [item,label,level] of furniture){
                 const available=owner(level);
                 const btn=button(collection,label,()=>{
-                    style.furniture=style.furniture===item?'':item;
-                    storage?.setJSON(cabinet,style);
-                    decorate();
-                    for(const el of collection.children)el.setAttribute('aria-pressed',String(el.dataset.item===style.furniture));
+                    changeStyle('furniture',v=>v===item?'':item);
                     readout.textContent=label+(style.furniture===item?' is in your study.':' put away.');
                 },'office-action');
                 btn.dataset.item=item;
@@ -651,6 +691,8 @@
         const copy=make('div',header);
         stamp=make('span',copy,'office-time');
         make('h2',copy,'','Amr’s office').id='office-heading';
+        saveStatus=make('small',copy,'office-save-status');
+        saveStatus.setAttribute('role','status');showSaveStatus();
         const close=button(header,'Close office',()=>dialog.close(),'office-close','xmark');
         close.autofocus=true;
         navigation=make('nav',dialog,'office-tabs');
@@ -745,12 +787,17 @@
         window.addEventListener(event,updatePrivate);
     window.addEventListener('storage',event=>{
         if(event.key===null||event.key?.startsWith('amr-decisions-v1/'))updatePrivate();
+        if(event.key===null||event.key===key||event.key===cabinet){
+            readOffice();
+            refreshWardrobe();
+        }
     });
     window.addEventListener('pageshow',updatePrivate);
     function open(trigger,destination='') {
         if (!dialog) build();
         if (dialog.open) return;
         invoker=trigger;
+        readOffice();showSaveStatus();
         reconcileGraduation();dialog.showModal();update();pick(destination);
         interval=setInterval(update,10000);
         if(destination) return;

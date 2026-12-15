@@ -25,7 +25,7 @@ document.addEventListener('alpine:init', () => {
         { id: 'week_warrior',     name: 'Week Warrior',      desc: '7-day streak',                             icon: 'fa-fire',       xp: 100, trigger: 'streak',        check: s => s.bestStreak >= 7 },
         { id: 'fortnight_master', name: 'Fortnight Master',  desc: '14-day streak',                            icon: 'fa-fire-flame-curved', xp: 200, trigger: 'streak', check: s => s.bestStreak >= 14 },
         { id: 'monthly_grind',    name: 'Monthly Discipline', desc: '30-day streak',                           icon: 'fa-dragon',     xp: 500, trigger: 'streak',        check: s => s.bestStreak >= 30 },
-        { id: 'sim_veteran',      name: 'Simulation Veteran', desc: 'Complete 5 different sims',               icon: 'fa-medal',      xp: 150, trigger: 'game-complete', check: s => s.simsTools >= 5 },
+        { id: 'sim_veteran',      name: 'Simulation Veteran', desc: 'Complete 5 different sims',               icon: 'fa-medal',      xp: 150, trigger: 'game-complete', check: s => s.completedSims >= 5 },
         { id: 'calculator_ace',   name: 'Calculator Ace',    desc: 'Use 10 FORGE tools',                       icon: 'fa-calculator', xp: 150, trigger: 'tool-open',     check: s => s.forgeTools >= 10 },
         { id: 'diagnostician',    name: 'Diagnostician',     desc: 'Use 10 RADAR tools',                       icon: 'fa-stethoscope', xp: 150, trigger: 'tool-open',    check: s => s.radarTools >= 10 },
         { id: 'session_champ',    name: 'Session Champion',  desc: 'Earn 500 XP in one session',               icon: 'fa-bolt',       xp: 100, trigger: 'xp-award',      check: s => s.sessionXp >= 500 },
@@ -98,6 +98,7 @@ document.addEventListener('alpine:init', () => {
         promptsGenerated: 0,
         calculationsRun: 0,
         gamesCompleted: 0,
+        completedSims: [],
         gamesWon: 0,
         pdfsViewed: 0,
         flashcardsCompleted: 0,
@@ -177,6 +178,8 @@ document.addEventListener('alpine:init', () => {
                 if (!raw) return;
                 const data = JSON.parse(raw);
                 Object.assign(this, data);
+                this.completedSims = Array.isArray(data.completedSims)
+                    ? [...new Set(data.completedSims.filter(id => typeof id === 'string' && id))] : [];
             } catch (_) {}
         },
 
@@ -190,6 +193,7 @@ document.addEventListener('alpine:init', () => {
                 promptsGenerated: this.promptsGenerated,
                 calculationsRun: this.calculationsRun,
                 gamesCompleted: this.gamesCompleted,
+                completedSims: this.completedSims,
                 gamesWon: this.gamesWon,
                 pdfsViewed: this.pdfsViewed,
                 flashcardsCompleted: this.flashcardsCompleted,
@@ -268,7 +272,10 @@ document.addEventListener('alpine:init', () => {
                 // Session tracking
                 if (this.session) {
                     if (this.session.tools.indexOf(ctx.toolId) === -1) this.session.tools.push(ctx.toolId);
-                    if (ctx.group && this.session.groups.indexOf(ctx.group) === -1) this.session.groups.push(ctx.group);
+                    if (ctx.group && !this.session.groups.includes(ctx.group)) {
+                        this.session.groups.push(ctx.group);
+                        this._checkAchievements('session');
+                    }
 
                     // Bilingual bonus (RADAR + FORGE in same session)
                     if (!this.session.bilingualGiven &&
@@ -306,6 +313,7 @@ document.addEventListener('alpine:init', () => {
 
             // Check achievements matching this action
             this._checkAchievements(actionType,ctx.toolId);
+            if (amount && this.session?.xpEarned >= 500) this._checkAchievements('xp-award');
 
             this.dirty = true;
             this._save();
@@ -343,9 +351,10 @@ document.addEventListener('alpine:init', () => {
             return {
                 uniqueTools: toolIds.length,
                 radarTools, forgeTools, simsTools, maxToolUses,
+                completedSims: this.completedSims.length,
                 bestStreak: this.bestStreak,
                 sessionXp: (this.session && this.session.xpEarned) || 0,
-                sessionGroups: (this.session && this.session.groups.length) || 0,
+                sessionGroups: ['sims', 'radar', 'forge'].filter(group => this.session?.groups.includes(group)).length,
                 vipUnlocked: this.vipUnlocked,
                 deepWorkTriggered: !!(this.session && this.session.deepWorkGiven),
                 comebackTriggered: this.comebackTriggered || false,
@@ -398,6 +407,7 @@ document.addEventListener('alpine:init', () => {
                 this.session.xpEarned = (this.session.xpEarned || 0) + 25;
                 deepWork = true;
                 this._checkAchievements('deep-work');
+                this._checkAchievements('xp-award');
             }
             this.session.activeToolId = null;
             this.session.activeToolStart = 0;
@@ -433,6 +443,13 @@ document.addEventListener('alpine:init', () => {
         trackChapterComplete(chapterId) { this.trackAction('chapter-read', { chapterId }); },
         trackPromptGenerated(s) { this.trackAction('prompt-generated', { source: s }); },
         trackCalculation(s) { this.trackAction('calculation', { source: s }); },
+        // A tool visit or a repeated win is not another distinct completed simulation.
+        recordSimulation(id) {
+            if (!id || this.completedSims.includes(id)) return;
+            this.completedSims.push(id);
+            this._checkAchievements('game-complete');
+            this._save();
+        },
         trackGameComplete(won) { this.trackAction('game-complete', { won, group: 'sims' }); },
         trackAssessment() { this.trackAction('assessment', { group: 'radar' }); },
         trackTeamJoin() { this.trackAction('team-join', {}); },

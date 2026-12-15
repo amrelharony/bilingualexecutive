@@ -726,7 +726,10 @@
         [/\b(?:votes?|voted|voting|voters?|tally|ballots?|majority|approval|approved)\b|board support|تصويت|[أا]صوات|موافقة|صوت(?:ان|ين|وا|ت)?|المعارضين|المؤيدين/i,0,'yes votes'],
         [/automat(?:e|ion|ing)|أتمت|اتمت/i,2,'automation points',d=>d.ops.after[2],1],
         [/budget|ميزانية/i,1,'remaining budget credits',d=>d.remainingBudget,1],
-        [/starting budget|opening budget|initial budget|budget before|الميزانية (?:الأصلية|قبل)/i,1,'starting budget credits',d=>d.remainingBudget+d.spend,1]
+        [/starting budget|opening budget|initial budget|budget before|الميزانية (?:الأصلية|قبل)/i,1,'starting budget credits',d=>d.remainingBudget+d.spend,1],
+        [/\b(?:applicants?|demand|attempts?|application starts?)\b|المتقدمين|الطلبات الواردة/i,5,'applicants',d=>d.demand,1],
+        [/\b(?:fail\w*|incomplete|unsuccessful|abandon\w*|drop(?:ped)?[ -]?off|uncompleted|(?:not|never)\s+(?:complete|finish)\w*)\b|n['’]t\s+(?:complete|finish)|لم يكمل/i,
+            5,'incomplete applications',d=>d.demand-d.finances.accounts,-1]
     ];
     function boardTopic(text,previous) {
         const has=i=>issues[i][0].test(text);
@@ -739,7 +742,12 @@
         if(has(10))return 10;
         if(has(9))return 9;
         if(has(13))return 13;
-        if(has(6)||(/onboard|completion|إكمال/i.test(text)&&/%|٪|percentage|نسبة/i.test(text)))return 6;
+        const applications=has(15)||/\b(?:applications?|accounts?|customers?|people|users?)\b|طلبات|حسابات/i.test(text);
+        const percentage=/%|٪|percent|نسبة/i.test(text);
+        if(applications&&has(16))return percentage||has(6)?-1:16;
+        if(has(6)||(/onboard|complet|إكمال/i.test(text)&&percentage))return 6;
+        if(applications&&/\b(?:complet\w*|finish\w*|successful\w*)\b|أكمل/i.test(text))return 7;
+        if(has(15)||applications&&/\b(?:start\w*|beg[ai]n\w*|attempt\w*)\b/i.test(text))return 15;
         if(has(3))return 3;
         if(has(2))return 2;
         if(has(0))return 0;
@@ -763,7 +771,7 @@
             'Which measure should I check? Name one, such as completion rate (%), completed accounts, risk, automation points, net credits or yes votes.'});
         // Predictions cover the current proposal only. Do not reinterpret
         // a historical or multi-period question as a current threshold.
-        if(topic<0||/\b(?:last|previous|next|prior)\s+(?:quarter|year|period|day|month|round|turn|vote|meeting)\b|yesterday|الماضي|السابق|القادم/i.test(query))
+        if(topic<0||/\b(?:last|previous|next|prior)\s+(?:quarter|year|period|day|month|round|turn|vote|meeting)\b|yesterday|\bhow (?:long|many (?:seconds|minutes|hours|days|weeks|months|years))\b|الماضي|السابق|القادم/i.test(query))
             return unclear();
         // A number inherits the proposal's unit only if no incompatible unit
         // was stated. Game credits have no exchange rate to actual currency.
@@ -781,16 +789,20 @@
             (/%|٪|percent|بالمئة|بالمائة|في المئة|في المائة/i.test(query)&&topic!==6)||
             (/\bcredits?\b|أرصدة|رصيد/i.test(query)&&![8,9,10,13,14].includes(topic))||
             (/\bpoints?\b|نقاط|نقطة/i.test(query)&&![1,2,3,4,5,12].includes(topic))||
-            (/\d\s*(?:people|persons?|users?|members?|employees?|staff|humans?|voters?|players?|teams?|أشخاص|شخص|مستخدم|أفراد|موظف|أعضاء|عضو)/i.test(query)&&topic!==11)||
-            (/\b(?:applicants?|accounts?|customers?)\b/i.test(query)&&![6,7].includes(topic))||
+            (/\d\s*(?:people|persons?|users?|أشخاص|شخص|مستخدم)/i.test(query)&&![7,11,15,16].includes(topic))||
+            (/\d\s*(?:members?|employees?|staff|humans?|voters?|players?|teams?|أفراد|موظف|أعضاء|عضو)/i.test(query)&&topic!==11)||
+            (/\b(?:applicants?|accounts?|customers?)\b/i.test(query)&&![6,7,15,16].includes(topic))||
             (topic===6&&/\d\s*(?:applicants?|accounts?|customers?|حساب|عميل|عملاء)|(?:accounts?|applicants?|customers?|people|users?)\s*[:=]\s*\d/i.test(query))||
             (topic===6&&!bounded(limit,0,100))||
-            (topic===7&&(!Number.isInteger(limit)||limit<0))||
+            ([7,15,16].includes(topic)&&(!Number.isInteger(limit)||limit<0))||
             (topic===11&&(!Number.isInteger(limit)||!bounded(limit,0,6)))))return unitError();
         if(topic===6&&/\b(?:accounts?|applicants?|customers?)\b/i.test(query)&&
             /\b(?:count|how many|number of)\b/i.test(query))return unclear();
-        const format=(value,unit)=>topic===6?value+'% completion':value+' '+(value===1?unit.replace(/votes$/,'vote'):unit);
+        const format=(value,unit)=>topic===6?value+'% completion':value+' '+(value===1?unit.replace(/(votes|applicants|applications|accounts)$/u,x=>x.slice(0,-1)):unit);
         const threshold=(value,unit)=>numbers.length?' That is '+(value===limit?'equal to':value>limit?'above':'below')+' '+format(limit,unit)+'.':'';
+        if(topic===15||topic===16)return {topic,target,response:'This turn assumes '+d.demand+' applicants. '+
+            'The proposal projects '+d.finances.accounts+' completed accounts and '+format(d.demand-d.finances.accounts,issues[16][2])+'.'+
+            (numbers.length?' For '+label+', '+measure(d)+' is '+(measure(d)===limit?'equal to':measure(d)>limit?'above':'below')+' '+format(limit,label)+'.':'')};
         if(topic===14)return {topic,target,response:'The starting budget is '+s.budget+' credits.'+threshold(s.budget,label)+
             ' The plan spends '+d.spend+' credits and leaves '+d.remainingBudget+' remaining.'};
         if(topic===11){
@@ -837,6 +849,10 @@
             ' The current tally is '+count.yes+' of 6.';
         return {topic,target,response:first+answer};
     }
+    function affordablePlan(round,budget,preferred=0) {
+        const choices=plans[round%6];
+        return choices[preferred][2]<=budget?preferred:choices.findIndex(choice=>choice[2]<=budget);
+    }
     function commit(s,study=null,seats={},override=false) {
         const d=preview(s,study);
         const ballot=tally(d,seats);
@@ -854,9 +870,10 @@
         };
         const complete=periodEnd && allTrue(skills) && ballot.decision;
         const remainder=s.budget-d.spend;
-        return {...s,round:s.round+1,plan:0,guard:0,assignment:0,points:d.after.slice(),skills,operations:d.ops.after,
+        const budget=periodEnd?18+Math.min(2,remainder):remainder;
+        return {...s,round:s.round+1,plan:affordablePlan(s.round+1,budget),guard:0,assignment:0,points:d.after.slice(),skills,operations:d.ops.after,
             graduated:s.graduated||complete,history:[...s.history,entry].slice(-24),
-            budget:periodEnd?18+Math.min(2,remainder):remainder,quarterNet:periodEnd?0:net,
+            budget,quarterNet:periodEnd?0:net,
             totalNet:s.totalNet+d.finances.net,completed:s.completed+d.finances.accounts};
     }
     const values=(v,len,test)=>Array.isArray(v)&&v.length===len&&v.every(test);
@@ -887,7 +904,7 @@
         const common=s=>({round:s.round,plan:s.plan,guard:s.guard,assignment:s.assignment||0,budget:s.budget,
             settings:Object.fromEntries(settings.map(([k])=>[k,s.settings[k]??defaults[k]])),
             quarterNet:s.quarterNet,...(s.operations?{operations:s.operations.slice()}:{})});
-        return {...initial(),...common(raw),points:raw.points.slice(),skills:raw.skills.slice(),
+        return {...initial(),...common(raw),plan:affordablePlan(raw.round,raw.budget,raw.plan),points:raw.points.slice(),skills:raw.skills.slice(),
             totalNet:raw.totalNet,completed:raw.completed,graduated:raw.graduated,
             mentored:raw.mentored?.slice()||ranks.map(()=>false),
             history:raw.history.map(r=>({...common(r),before:r.before.slice(),after:r.after.slice(),

@@ -4,6 +4,7 @@
         // Anchored to: Ch.1 Wise/TransferWise — info asymmetry as endangered margin
         // Mechanic: inverts unbundling — finds YOUR bank's "Wise moments" before someone else does
         loading: false,
+        calculationTimer: null,
         result: null,
         history: [],
         chartInstance: null,
@@ -59,9 +60,9 @@
         calculate() {
             Alpine.store('gamification').trackToolUse('hiddenspread', 'forge');
             Alpine.store('gamification').trackCalculation('Hidden Spread Hunter');
-            this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runMath(); this.loading = false; }, 600);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 600);
         },
 
         runMath() {

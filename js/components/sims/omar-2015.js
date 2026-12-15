@@ -195,7 +195,11 @@ document.addEventListener('alpine:init', () => {
                 fintechMinutes, omarMinutesLost, speedMultiplier
             };
 
-            try { Alpine.store('gamification')?.trackGameComplete?.(verdictKey === 'BEAT_THE_BANK'); } catch (_) {}
+            try {
+                const profile = Alpine.store('gamification');
+                profile?.trackGameComplete?.(verdictKey === 'BEAT_THE_BANK');
+                profile?.recordSimulation?.('omar2015');
+            } catch (_) {}
             try {
                 window.StorageHelpers?.save('omar2015', {
                     day: this.day, verdict: verdictKey, stress: this.state.stress,

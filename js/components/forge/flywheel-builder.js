@@ -5,6 +5,7 @@ document.addEventListener('alpine:init', () => {
         links: [],
         result: null,
         loading: false,
+        calculationTimer: null,
         chartInstance: null,
 
         addNode() {
@@ -46,12 +47,13 @@ document.addEventListener('alpine:init', () => {
             Alpine.store('gamification').trackToolUse('flywheel', 'forge');
             Alpine.store('gamification').trackCalculation('Flywheel Builder');
             if (this.nodes.length < 4) return _toast('Need at least 4 nodes for a flywheel.', 'warning');
-            this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runMath(); this.loading = false; }, 600);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 600);
         },
 
         runMath() {
+            if (this.links.length < 4) { this.result = null; return; }
             const n = this.links.length;
             const strengths = this.links.map(l => l.strength);
             const product = strengths.reduce((acc, s) => acc * s, 1);
@@ -206,6 +208,7 @@ TONE: Strategic, systems-thinking, obsessed with compounding effects. Think Amaz
         },
 
         reset() {
+            window.ForgeRuns?.cancel(this);
             this.inputs = { nodeName: '' };
             this.nodes = [];
             this.links = [];

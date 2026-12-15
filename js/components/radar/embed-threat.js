@@ -15,7 +15,7 @@ document.addEventListener('alpine:init', () => {
 
         addTouchpoint() {
             if (this.touchpoints.length >= 10) return;
-            this.touchpoints.push({ name: 'New Touchpoint', bankSignal: 5, competitor: 'TBD', compSignal: 5, productAtRisk: 'TBD' });
+            this.touchpoints.push({ name: window.RadarRows.next(this.touchpoints, 'New Touchpoint'), bankSignal: 5, competitor: 'TBD', compSignal: 5, productAtRisk: 'TBD' });
         },
         removeTouchpoint(i) { if (this.touchpoints.length <= 1) return; this.touchpoints.splice(i, 1); },
 
@@ -24,8 +24,8 @@ document.addEventListener('alpine:init', () => {
         calculate() {
             Alpine.store('gamification').trackToolUse('embedthreat', 'radar');
             this.loading = true; this.result = null;
-            setTimeout(() => {
-                const mapped = this.touchpoints.map(t => {
+            try {
+                const mapped = (window.RadarRows?.labeled(this.touchpoints) ?? this.touchpoints).map(t => {
                     const asymmetry = Math.max(0, t.compSignal - t.bankSignal);
                     let action, color, urgency;
                     if (asymmetry >= 6) { action = 'EMBED — partner before they replace you'; color = 'text-red-400'; urgency = 'CRITICAL'; }
@@ -58,8 +58,7 @@ document.addEventListener('alpine:init', () => {
                 });
 
                 if (window.StorageHelpers) { window.StorageHelpers.save('embedthreat', { totalAsymmetry, verdict }, 10); this.history = window.StorageHelpers.load('embedthreat'); }
-                this.loading = false;
-            }, 600);
+            } finally { this.loading = false; }
         },
 
         generatePrompt() {

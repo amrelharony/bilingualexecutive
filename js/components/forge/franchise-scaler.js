@@ -11,6 +11,7 @@ document.addEventListener('alpine:init', () => {
         },
         result: null,
         loading: false,
+        calculationTimer: null,
         chartInstance: null,
 
         calculate() {
@@ -19,13 +20,10 @@ document.addEventListener('alpine:init', () => {
 
             if (!this.inputs.targetTeams || this.inputs.targetTeams < 2) return _toast('Need at least 2 target teams.', 'warning');
 
-            this.loading = true;
             this.result = null;
 
-            setTimeout(() => {
-                this.runMath();
-                this.loading = false;
-            }, 600);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 600);
         },
 
         runMath() {
@@ -33,10 +31,10 @@ document.addEventListener('alpine:init', () => {
             const pilotSize = parseInt(i.pilotTeamSize, 10) || 8;
             const targetTeams = parseInt(i.targetTeams, 10) || 10;
             const trainingWeeks = parseInt(i.trainingTimePerTeam, 10) || 4;
-            const teamCost = parseInt(i.teamCostPerWeek, 10) || 16000;
-            const infraCost = parseInt(i.infraReplicationCost, 10) || 50000;
+            const teamCost = Number(i.teamCostPerWeek);
+            const infraCost = Number(i.infraReplicationCost);
             const rampWeeks = parseInt(i.productivityRamp, 10) || 6;
-            const weeklyValue = parseInt(i.weeklyValuePerTeam, 10) || 25000;
+            const weeklyValue = Number(i.weeklyValuePerTeam);
 
             // --- Waves of 3 teams ---
             const waveSize = 3;
@@ -138,7 +136,7 @@ document.addEventListener('alpine:init', () => {
                     value: Math.round(cumulativeValue)
                 });
 
-                if (!breakEvenQuarter && cumulativeValue >= totalCost) {
+                if (weeklyValue > 0 && !breakEvenQuarter && cumulativeValue >= totalCost) {
                     breakEvenQuarter = q;
                 }
             }
@@ -152,7 +150,7 @@ document.addEventListener('alpine:init', () => {
                 totalWaves,
                 totalFTE,
                 totalCost,
-                breakEvenQuarter: breakEvenQuarter || 'Beyond Q12',
+                breakEvenQuarter: weeklyValue === 0 ? 'No return' : totalCost === 0 ? 'No investment' : breakEvenQuarter || 'Beyond Q12',
                 waves,
                 quarterData,
                 trainerSavings: Math.round(trainerSavings),
@@ -257,6 +255,7 @@ TONE: Operational excellence, franchise playbook style. Think McDonald's systems
         },
 
         reset() {
+            window.ForgeRuns?.cancel(this);
             this.inputs = { pilotTeamSize: 8, targetTeams: 10, trainingTimePerTeam: 4, teamCostPerWeek: 16000, infraReplicationCost: 50000, productivityRamp: 6, weeklyValuePerTeam: 25000 };
             this.result = null;
             if (this.chartInstance) { this.chartInstance.destroy(); this.chartInstance = null; }

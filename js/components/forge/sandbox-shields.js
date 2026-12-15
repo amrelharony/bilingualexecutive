@@ -40,6 +40,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         loading: false,
+        calculationTimer: null,
         result: null,
 
         init() {},
@@ -50,9 +51,9 @@ document.addEventListener('alpine:init', () => {
                 Alpine.store('gamification')?.trackCalculation('Sandbox Shields');
             } catch (_) {}
 
-            this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runMath(); this.loading = false; }, 400);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 400);
         },
 
         runMath() {
@@ -61,7 +62,11 @@ document.addEventListener('alpine:init', () => {
             const totalSandboxExposure = v.customerCap * v.valuePerTxn;             // $K
             const stressLossUSD        = totalSandboxExposure * (v.assumedDefault / 100); // $K
             const stressLossM          = stressLossUSD / 1000;                       // $M
-            const capitalImpactPct     = v.bankCapital > 0 ? (stressLossM / v.bankCapital) * 100 : 0;
+            if (!Number.isFinite(Number(v.bankCapital)) || !(v.bankCapital > 0)) {
+                this.result = null;
+                return;
+            }
+            const capitalImpactPct = (stressLossM / v.bankCapital) * 100;
             const fiduciaryShieldOK    = capitalImpactPct < 0.05; // < 0.05% of capital = trivial
 
             // ── 2. Manual Fallback ───────────────────────────────────────

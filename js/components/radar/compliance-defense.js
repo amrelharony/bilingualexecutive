@@ -19,12 +19,12 @@ document.addEventListener('alpine:init', () => {
             data:  { name: 'GDPR / data sharing', reality: 'GDPR allows vendor processing under DPAs. The "no sharing" excuse is a Compliance Defense.', stillReal: 'no' },
             kyc:   { name: 'KYC / customer due diligence', reality: 'KYC requires identity verification, NOT manual document review. Digital ID + behavioral biometrics are explicitly allowed.', stillReal: 'partial' },
             aml:   { name: 'AML / Anti-Money Laundering', reality: 'AML requires SAR filing and transaction monitoring, NOT a specific tech stack. RegTech automation is encouraged by FATF.', stillReal: 'partial' },
-            process: { name: 'Internal process', reality: 'Wet-ink, paper-only, in-branch-only — these are 1995 internal policies, NOT regulator rules. Pure Compliance Defense.', stillReal: 'no' },
+            process: { name: 'Internal process', reality: 'Check the current policy and its owner. The process category alone cannot establish a legal requirement.', stillReal: 'no' },
             audit: { name: 'Audit requirement', reality: 'Audit needs evidence trails, NOT specific tools. Continuous Auditing (Ch.4) is faster AND more rigorous.', stillReal: 'partial' },
             reporting: { name: 'Regulatory reporting', reality: 'Most reporting is format-specified, not method-specified. Excel Factory is a self-imposed constraint.', stillReal: 'no' }
         },
 
-        addExcuse() { if (this.excuses.length >= 10) return; this.excuses.push({ text: 'New excuse', category: 'process', age: 2000 }); },
+        addExcuse() { if (this.excuses.length >= 10) return; this.excuses.push({ text: window.RadarRows.next(this.excuses, 'New excuse', 'text'), category: 'process', age: 2000 }); },
         removeExcuse(i) { if (this.excuses.length <= 1) return; this.excuses.splice(i, 1); },
 
         init() { this.history = window.StorageHelpers ? window.StorageHelpers.load('compdef') : []; },
@@ -32,16 +32,20 @@ document.addEventListener('alpine:init', () => {
         calculate() {
             Alpine.store('gamification').trackToolUse('compdef', 'radar');
             this.loading = true; this.result = null;
-            setTimeout(() => {
-                const classified = this.excuses.map(e => {
+            try {
+                const classified = (window.RadarRows?.labeled(this.excuses, 'text') ?? this.excuses).map(e => {
                     const reg = this.realRegulations[e.category] || { name: 'Unknown', reality: 'No specific regulation matches this excuse', stillReal: 'no' };
                     let classification, color, score;
-                    if (reg.stillReal === 'no') { classification = 'COMPLIANCE DEFENSE — pure inertia'; color = 'text-red-400'; score = 90; }
+                    if (e.category === 'process') {
+                        classification = 'VERIFY INTERNAL POLICY';
+                        color = 'text-yellow-400';
+                        score = e.age < 2010 ? 65 : 40;
+                    } else if (reg.stillReal === 'no') { classification = 'COMPLIANCE DEFENSE — pure inertia'; color = 'text-red-400'; score = 90; }
                     else if (reg.stillReal === 'partial') {
                         if (e.age < 2010) { classification = 'STALE — real reg exists but excuse is outdated'; color = 'text-orange-400'; score = 65; }
                         else { classification = 'PARTIAL — real constraint, but workaround exists'; color = 'text-yellow-400'; score = 40; }
                     } else { classification = 'REAL — genuine regulatory constraint'; color = 'text-green-400'; score = 10; }
-                    return { ...e, ...reg, classification, color, defenseScore: score };
+                    return { ...e, ...reg, reality: reg.name + ' (' + e.age + '). ' + reg.reality, classification, color, defenseScore: score };
                 });
 
                 const avgDefense = Math.round(classified.reduce((s, c) => s + c.defenseScore, 0) / classified.length);
@@ -53,7 +57,7 @@ document.addEventListener('alpine:init', () => {
                 };
 
                 let verdict, verdictColor;
-                if (avgDefense >= 70) { verdict = 'COMPLIANCE THEATER — orgs running on 1995 rules'; verdictColor = 'text-red-400'; }
+                if (avgDefense >= 70) { verdict = 'REVIEW POLICY EVIDENCE'; verdictColor = 'text-red-400'; }
                 else if (avgDefense >= 50) { verdict = 'MIXED — real constraints + inertia'; verdictColor = 'text-orange-400'; }
                 else if (avgDefense >= 30) { verdict = 'MOSTLY GENUINE'; verdictColor = 'text-yellow-400'; }
                 else { verdict = 'REGULATOR-DRIVEN'; verdictColor = 'text-green-400'; }
@@ -73,8 +77,7 @@ document.addEventListener('alpine:init', () => {
                 });
 
                 if (window.StorageHelpers) { window.StorageHelpers.save('compdef', { avgDefense, verdict }, 10); this.history = window.StorageHelpers.load('compdef'); }
-                this.loading = false;
-            }, 600);
+            } finally { this.loading = false; }
         },
 
         generatePrompt() {
@@ -101,7 +104,7 @@ ${lines}
 2. For each **STALE** excuse, identify the modern equivalent that satisfies the regulator (e.g., manual KYC → Digital ID + behavioral biometrics).
 3. Reference the **DBS Gandalf 47-rule Pipeline** (Ch.4): how would automating each "Compliance Defense" turn it into a Guardrail rather than a Gate?
 4. Identify which excuse, if killed, would unlock the most velocity. Quantify the speedup.
-5. Draft a one-paragraph memo to the CRO titled: "Why we are voluntarily killing Policy 402 — written in 1995 — by Q4."
+5. Draft a short memo to the CRO listing the evidence needed to confirm the cited policies.
 6. End with the Ch.5 Bilingual Move: "Move from manual sign-offs (which slow us down) to automated code checks (which keep us safe)."
 
 TONE: Hard-edged, regulator-grounded. Not anti-compliance — pro-genuine-compliance.`;

@@ -5,7 +5,8 @@ document.addEventListener('alpine:init', () => {
         gameOver: false,
         round: 0,
         maxRounds: 8,
-        metrics: { budget: 100, migratedCount: 0, riskEventsHit: 0, totalRiskCost: 0, totalSpent: 0, vendorCostPaid: 0 },
+        startingBudget: 280,
+        metrics: { budget: 280, migratedCount: 0, riskEventsHit: 0, totalRiskCost: 0, totalSpent: 0, vendorCostPaid: 0 },
         history: [],
         outcome: null,
         migrated: [],
@@ -41,7 +42,7 @@ document.addEventListener('alpine:init', () => {
             this.outcome = null;
             this.parallelThisTurn = 0;
             this.metrics = {
-                budget: 100,
+                budget: this.startingBudget,
                 totalSpent: 0,
                 vendorCostPaid: 0,
                 migratedCount: 0,
@@ -79,6 +80,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         startMigration(capId, draw = Math.random) {
+            if (!this.active || this.gameOver) return;
             const cap = this.capabilities.find(c => c.id === capId);
             if (!cap) return;
             if (this.migrated.includes(capId)) return;
@@ -138,6 +140,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         endTurn() {
+            if (!this.active || this.gameOver) return;
             this.round++;
             this.parallelThisTurn = 0;
 
@@ -156,7 +159,7 @@ document.addEventListener('alpine:init', () => {
 
             // Vendor cost decreases as capabilities migrate
             const vendorReduction = this.migrated.length * 10;
-            const vendorCost = Math.max(0, this.vendorCostBase - vendorReduction);
+            const vendorCost = this.migrated.length === this.capabilities.length ? 0 : Math.max(0, this.vendorCostBase - vendorReduction);
             this.metrics.budget -= vendorCost;
             this.metrics.vendorCostPaid += vendorCost;
 
@@ -167,7 +170,7 @@ document.addEventListener('alpine:init', () => {
             }
 
             // Check end conditions
-            if (this.migrated.length === 6) {
+            if (this.migrated.length === this.capabilities.length && this.metrics.budget >= 0) {
                 this.endGame(true, 'all-migrated');
             } else if (this.metrics.budget <= 0) {
                 this.endGame(false, 'budget-exhausted');
@@ -220,6 +223,7 @@ document.addEventListener('alpine:init', () => {
         restart() {
             this.active = false;
             this.gameOver = false;
+            this.outcome = null;
         },
 
         generatePrompt() {
@@ -235,7 +239,7 @@ ${depGraph}
 - Outcome: ${this.outcome?.won ? 'SUCCESS' : 'FAILURE'} (${this.outcome?.reason})
 - Archetype: ${this.outcome?.archetype}
 - Migrated: ${this.outcome?.migratedCount}/6 (${this.outcome?.migratedList?.join(', ') || 'none'})
-- Budget: Started $100M | Spent $${this.metrics.totalSpent}M migration | $${this.metrics.vendorCostPaid}M vendor fees | $${this.metrics.budget}M remaining
+- Budget: Started $${this.startingBudget}M | Spent $${this.metrics.totalSpent}M migration | $${this.metrics.vendorCostPaid}M vendor fees | $${this.metrics.budget}M remaining
 - Risk Events: ${this.metrics.riskEventsHit} hit, $${this.metrics.totalRiskCost}M additional cost
 - Rounds Used: ${this.round}/${this.maxRounds}
 

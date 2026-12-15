@@ -49,7 +49,7 @@
         ['Show evidence','Connect a number and its unit, or a specific observation, to the issue.'],
         ['Choose an action','Say what you would change or test.',/\b(test|try|pilot|run|split|remove|reduce|stop|add|set|change|trace|assign|start|introduce|cut|review|check|verify|delay|increase|decrease|replace|switch|audit|automate|ask|keep|build|train|escalate|simplify|shorten|pause|limit|redesign|compare|instrument)\b/i],
         ['Protect against a downside','Describe when you would stop or change course.',/\b(if|unless|risk|trade.?off|but|while|however|guardrail|except|threshold|otherwise|until|rollback|worse|constraint|harm)\b/i],
-        ['Plan a review','Name an owner and when to revisit the decision.',/\b(team|owner|manager|lead|analyst|director|officer|head|staff|engineer|operations|committee|board|i|we)\b.*\b(by|after|weekly|daily|monthly|tomorrow|next|every|week|days?|month|hours?)\b|\b(after|next|every|by)\b.*\b(team|owner|manager|lead|we|i|analyst|director)\b/i]
+        ['Plan a review','Name an owner and when to revisit the decision.']
     ];
     const levels=['First pass','Trade-offs','Leadership review'];
     // Check a proposal against the specific case. Ignore a risk being named,
@@ -117,6 +117,21 @@
             return limit || (trigger && (response.test(line) || choosesAction(line))) ||
                 (response.test(line) && /\bat\s+\d+(?:\.\d+)?\s*(?:%|(?:errors?|complaints?|incidents?|failures?|losses?)\b)/.test(line));
         });
+    }
+    function reviewPlan(line) {
+        if (refusal.test(line)) return false;
+        const owner=/\b(?:team|owner|manager|lead|analyst|director|officer|head|staff|engineer|operations|committee|board|i|we)\b/;
+        const review=/\b(?:review|revisit|reassess|follow[ -]?up|check(?: back)?|recheck|monitor|compare|evaluate|measure|verify|retest|audit|reconsider)\b/;
+        const schedule=/\b(?:daily|weekly|monthly|quarterly|tomorrow|tonight|(?:on |every |by |next )?(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:next|every|each|this) (?:day|week|month|quarter|sprint|release|year)|(?:after|in|within|every) (?:\d+|one|two|three|four|five|six|seven|ten|a) (?:hours?|days?|weeks?|months?|sprints?)|(?:on|by) (?:\d{1,4}[-/]\d{1,2}(?:[-/]\d{1,4})?|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w* \d{1,2}))\b/;
+        const actor=line.search(owner);
+        if (actor<0 || !schedule.test(line)) return false;
+        // Ignore a baseline duration and nouns such as “the review”. A
+        // scheduled decision to stop on a specific signal is a checkpoint too.
+        const phrase=line.slice(actor).split(/\b(?:because|since|although|but)\b/)[0];
+        const action=phrase.search(review);
+        const planned=action>=0 && !/\b(?:the|this|a|our|my|of|for|cost of)\s+$/.test(phrase.slice(0,action));
+        const rollback=/\b(?:if|when|unless)\b/.test(line) && /\b(?:will|would|shall) (?:stop|revert|pause|roll back)\b/.test(phrase);
+        return (planned || rollback) && schedule.test(line.slice(0,actor)+phrase);
     }
     function evidenceFor(chapter,text) {
         const issue=lessons[chapter-1][3];
@@ -229,8 +244,9 @@
             text.split(/[!?؟؛;]|\.(?!\d)/).some(s=>issue.test(s)&&(units.test(s)||observation.test(s))),
             !concern && positive.some(s=>action.test(s)),
             safeguard,
-            positive.some(s=>/(?:فريق|مدير|قائد|مسؤول|لجنه|موظف|محلل|مهندس|انا|نحن|ساراجع|سنراجع)/.test(s)&&
-                /غدا|غدًا|بكره|اسبوع|يوم|شهر|ساعه|اليوم|الاثنين|الاحد|الثلاثاء|الاربعاء|الخميس|السبت|الجمعه|بعد \d/.test(s))
+            positive.some(s=>/(?:فريق|مدير|قائد|مسؤول|لجنه|موظف|محلل|مهندس|انا|نحن|ساراجع|سنراجع)/.test(s) &&
+                /(?:[انيت](?:راجع|قيم|فحص|راقب|تابع|قارن|قيس|تحقق|وقف)|مراجعه)/.test(s) &&
+                /غدا|بكره|اليوم|الاثنين|الاحد|الثلاثاء|الاربعاء|الخميس|السبت|الجمعه|(?:بعد|خلال|كل) (?:\d+ )?(?:ساع|يوم|ايام|اسبوع|شهر)|(?:الاسبوع|الشهر) القادم/.test(s))
         ];
         return {matches,missing:matches.slice(0,level+3).findIndex(ok=>!ok),concern,arabic:true,
             unscored:!!concern || (negated.test(text) && (!matches[2] || (level>0 && !matches[3]))),
@@ -243,7 +259,7 @@
         matches[1]=evidenceFor(chapter,text);
         matches[2]=proposals(text).some(choosesAction);
         matches[3]=safeguard(text);
-        matches[4]=text.split(/[;!?\n]|\.(?!\d)/).some(line=>!refusal.test(line) && criteria[4][2].test(line));
+        matches[4]=text.split(/[;!?\n]|\.(?!\d)/).some(reviewPlan);
         const concern=reasoning(chapter,text,metric);
         if (concern) matches[2]=false;
         const missing=matches.slice(0,level+3).findIndex(ok=>!ok);
@@ -697,8 +713,9 @@
         }
     }
     const fieldSelector='input:not([type=hidden],[type=password],[type=file],[type=submit],[type=button],[type=reset]),select,textarea,[role=radio],button[aria-pressed],[data-amr-choice],[data-sim-choice],[data-sim-option]';
-    function controls(id) {
-        return [...(panel(id)?.querySelectorAll(fieldSelector) || [])].filter(el=>!el.disabled && visible(el) &&
+    function controls(id,includePanes=false) {
+        return [...(panel(id)?.querySelectorAll(fieldSelector) || [])].filter(el=>!el.disabled &&
+            (visible(el) || (includePanes && el.closest('.forge-inputs,.forge-results') && !el.closest('[hidden],[inert]'))) &&
             !el.closest('nav,.run-review,.forge-view-switch,.forge-field-guide,.study-segments,[role=tablist],.radar-page-picker,.radar-page-moves'));
     }
     function fieldName(el) {
@@ -1074,14 +1091,21 @@
                 editor.inputMode=f.step>=1?'numeric':'decimal';
                 editor.min=f.min;
                 if (f.max!=null) editor.max=f.max;
-                editor.step=f.step>=1?1:'any';
+                editor.step=f.step>=1?f.step:'any';
                 editor.value=next;
             }
             const calculate=()=>{
                 const value=f.values?f.values[Number(editor.value)]:editor.valueAsNumber;
                 let result;
                 detail.replaceChildren();
+                if (!f.values && editor.validity.stepMismatch && !editor.validity.rangeOverflow && !editor.validity.rangeUnderflow) {
+                    editor.setAttribute('aria-invalid','true');
+                    output.textContent=f.step===1 ? (f.label.includes('($)')?'Enter a whole dollar amount.':'Enter a whole number.')
+                        : 'Use increments of '+f.step+' starting at '+f.min+'.';
+                    return;
+                }
                 try {result=model.walkthrough?model.walkthrough(i,value):model.trial(i,value);} catch { /* Invalid or incomplete combination. */ }
+                editor.setAttribute('aria-invalid',String(!result));
                 if (!result) {
                     output.textContent='Choose a valid value'+(f.values?'.':' from '+f.min+(f.max!=null?' to '+f.max:' or higher')+'.');
                     return;
@@ -1465,8 +1489,11 @@
     }
 
     function walk(info,root,model,numeric) {
-        const fields=controls(info.id);
-        const find=selector=>[...root.querySelectorAll(selector)].find(visible);
+        const fields=controls(info.id,true);
+        const find=selector=>{
+            const choices=[...root.querySelectorAll(selector)];
+            return choices.find(visible) || choices.find(el=>el.closest('.forge-inputs,.forge-results') && !el.closest('[hidden],[inert]'));
+        };
         const title=find('h2,h3,h1') || fields[0] || root;
         const submit=find('.shop-primary,[data-forge-run],[data-radar-run],[data-amr-run] button[type=submit],button[data-amr-run],button[type=submit],.forge-primary,.radar-primary') ||
             find('button[data-amr-choice],button[data-sim-choice],button[data-sim-option]');
@@ -1594,6 +1621,24 @@
     function showTour(info,root,model,numeric,fields) {
         const steps=fields?.steps || walk(info,root,model,numeric);
         const {d,listen,close}=dialog('amr-guide-tour',info.title+' guided tour',fields?.trigger);
+        // Forge mounts both panes on phones. Use its own switch so a tour
+        // never rebuilds the form, reruns the model or writes the trial value.
+        const paneButtons=[...root.querySelectorAll('.forge-view-switch button[aria-controls]')];
+        const originalPane=paneButtons.find(button=>button.getAttribute('aria-pressed')==='true');
+        const settle=fn=>requestAnimationFrame(()=>requestAnimationFrame(fn));
+        let handoff=false;
+        function reveal(target) {
+            const pane=target?.closest('.forge-inputs,.forge-results');
+            if (!pane || visible(pane)) return false;
+            const choice=paneButtons.find(button=>button.getAttribute('aria-controls')===pane.id);
+            if (!visible(choice) || choice.getAttribute('aria-pressed')==='true') return false;
+            choice.click();
+            return true;
+        }
+        d.addEventListener('close',()=>{
+            if (!handoff && current()===info.id && originalPane?.isConnected &&
+                    originalPane.getAttribute('aria-pressed')!=='true') originalPane.click();
+        },{once:true});
         if (fields) d.classList.add('ag-tutor-fields');
         const ring=wrap('ag-ring');
         ring.setAttribute('aria-hidden','true');
@@ -1615,16 +1660,20 @@
                 // the trial value into the user's live inputs.
                 const path=model.fields[Number(trial.querySelector('select').value)]?.path;
                 const shop=info.id==='mysteryshop' && path && document.getElementById('shop-'+path.replace('.','-'));
-                const exact=boundField(controls(info.id),model.fields.find(f=>f.path===path));
+                const exact=boundField(controls(info.id,true),model.fields.find(f=>f.path===path));
                 target=(visible(shop) && shop) || exact || controls(info.id)[0] || target;
             }
             const input=target.matches('input,select,textarea,button,summary,[tabindex]') ? target : controls(info.id)[0];
             if (fields && active?.d===d) active.leaving=true;
+            handoff=true;
             close();
-            if (input && visible(input)) {
+            const focus=()=>{
+                if (!input || current()!==info.id || !visible(input)) return;
                 input.focus({preventScroll:true});
                 input.scrollIntoView({block:'center',behavior:'instant'});
-            }
+            };
+            if (reveal(input)) settle(focus);
+            else focus();
         });
         const actions=wrap('ag-actions',back,takeover,forward);
         const box=wrap('ag-tour-card',top,body,actions);
@@ -1644,6 +1693,11 @@
             if (!d.open) return;
             if (current()!==info.id || !root.isConnected) {close();return;}
             const target=steps[index].target;
+            if (align && reveal(target)) {
+                ring.hidden=true;
+                settle(()=>{ if (d.open && target===steps[index].target) position(true); });
+                return;
+            }
             if (!visible(target)) {ring.hidden=true;return;}
             const vp=window.visualViewport;
             const height=vp?.scale===1 ? vp.height : window.innerHeight;

@@ -30,7 +30,7 @@ document.addEventListener('alpine:init', () => {
 
         addProduct() {
             if (this.products.length >= 10) { _toast('Max 10 products.', 'warning'); return; }
-            this.products.push({ name: 'New Product', serviceType: 'transaction', currentVisibility: 'visible', trustImpact: 5, embeddedRisk: 5 });
+            this.products.push({ name: window.RadarRows.next(this.products, 'New Product'), serviceType: 'transaction', currentVisibility: 'visible', trustImpact: 5, embeddedRisk: 5 });
         },
         removeProduct(i) {
             if (this.products.length <= 1) return;
@@ -41,8 +41,8 @@ document.addEventListener('alpine:init', () => {
             Alpine.store('gamification').trackToolUse('invismap', 'radar');
             this.loading = true;
             this.result = null;
-            setTimeout(() => {
-                const mapped = this.products.map(p => {
+            try {
+                const mapped = (window.RadarRows?.labeled(this.products) ?? this.products).map(p => {
                     const ideal = this.idealPlacement(p.serviceType);
                     const aligned = p.currentVisibility === ideal;
                     let leakRisk = 0;
@@ -108,8 +108,7 @@ document.addEventListener('alpine:init', () => {
                     window.StorageHelpers.save('invismap', { trustPremium, verdict }, 10);
                     this.history = window.StorageHelpers.load('invismap');
                 }
-                this.loading = false;
-            }, 600);
+            } finally { this.loading = false; }
         },
 
         generatePrompt() {

@@ -82,7 +82,7 @@ document.addEventListener('alpine:init', () => {
         const binding = range.getAttributeNames().find(name => name.startsWith('x-model') || name === ':value');
         if (binding) {
             const read = evaluateLater(range.getAttribute(binding));
-            effect(() => read(() => Alpine.nextTick(paintTrack)));
+            effect(() => read(() => Alpine.nextTick(() => { paintTrack(); setAccessibleName(); })));
         }
         range.addEventListener('input', paintTrack);
         Alpine.nextTick(setAccessibleName);

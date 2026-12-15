@@ -1,0 +1,58 @@
+/* Review copy belongs above the controls, even when text is enlarged. */
+.app-shell .run-actions { display: flex; flex-wrap: wrap; }
+.app-shell .run-actions > button { min-height: 44px; min-width: min(100%, 6rem); }
+.app-shell .run-actions > :is([data-forge-run], [data-radar-run], [data-amr-run]) {
+    flex: 1 1 10rem;
+    min-width: min(100%, 10rem);
+}
+.app-shell .run-review { min-width: 0; max-width: 100%; }
+#app-content .forge-tool .forge-row-heading {
+    display: flex;
+    gap: .5rem;
+    align-items: center;
+    flex-wrap: nowrap;
+}
+#app-content .forge-tool .forge-row-heading > input { min-width: 0; flex: 1 1 0%; margin-bottom: 0; }
+#app-content .forge-tool .forge-row-heading > span { flex-shrink: 0; }
+#app-content .forge-tool .forge-layer-controls { justify-content: flex-end; margin-bottom: .25rem; }
+#app-content .forge-tool .forge-layer-controls button { width: 44px; height: 44px; }
+#app-content .forge-tool .forge-source-code { display: block; min-height: 13rem; height: clamp(13rem, 35dvh, 25rem); }
+#app-content .forge-tool .forge-scan-actions { padding: 0 .75rem .75rem; }
+#app-content .forge-tool .forge-scan-actions [data-forge-run] { min-height: 44px; width: 100%; justify-content: center; }
+#app-content .forge-tool .forge-terminal { height: auto; }
+#app-content .forge-tool .forge-check {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+}
+#app-content .forge-tool label:has(> .forge-check:focus-visible) {
+    outline: 3px solid var(--shell-accent);
+    outline-offset: 2px;
+}
+#app-content .forge-tool button[data-forge-stale] { opacity: .6; cursor: not-allowed; }
+#app-content .forge-tool .forge-winner { background: var(--shell-selected); }
+#app-content .forge-tool .forge-matrix-issue { color: var(--shell-ink); font-weight: 600; }
+#app-content .forge-decision-matrix input[type=number]:invalid { outline: 2px solid currentColor; }
+
+/* Solid foregrounds keep recommendations legible on tinted report cards. */
+html[data-theme="light"] #app-content .forge-results :is(
+    .text-pink-200, .text-teal-200, .text-lime-200, .text-violet-200, .text-sky-200,
+    .text-indigo-400\/70, .text-green-400\/70, .text-red-300\/70,
+    .text-red-400\/70, .text-orange-400\/70
+) { color: var(--shell-ink) !important; }
+html[data-theme="light"] #app-content #forge-turnaround-report .text-emerald-300 { color: var(--shell-ink) !important; }
+html[data-theme="light"] #app-content .forge-results .text-yellow-500 { color: #774300 !important; }
+html[data-theme="light"] #app-content .forge-results .forge-winner :is(h3, span, p) {
+    color: var(--shell-ink) !important;
+}
+html[data-theme="light"] #app-content .forge-winner .bg-indigo-500 { background: var(--shell-fill) !important; }
+@media (max-width: 425px) {
+    .app-shell .run-actions > button { flex: 1 1 100%; }
+    #app-content .forge-tool .forge-row-heading:has([data-amr-manipulate="reorder"]) { flex-wrap: wrap; }
+    #app-content .forge-tool .forge-row-heading:has([data-amr-manipulate="reorder"]) > input {
+        order: -1;
+        flex-basis: 100%;
+    }
+    #app-content .forge-tool .forge-row-heading > div:has([data-amr-manipulate="reorder"]) { flex-direction: row; }
+}

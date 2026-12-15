@@ -13,17 +13,15 @@ document.addEventListener('alpine:init', () => {
         ],
         result: null,
         loading: false,
+        calculationTimer: null,
         chartInstance: null,
 
         calculate() {
             Alpine.store('gamification').trackToolUse('aivelocity', 'forge');
             Alpine.store('gamification').trackCalculation('AI Velocity Multiplier');
-            this.loading = true;
             this.result = null;
-            setTimeout(() => {
-                this.runMath();
-                this.loading = false;
-            }, 600);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 600);
         },
 
         runMath() {
@@ -83,8 +81,11 @@ document.addEventListener('alpine:init', () => {
             }
 
             // ROI of AI tooling
-            const roiPercent = toolCost > 0 ? Math.round(((dollarSavings - toolCost) / toolCost) * 100) : 0;
-            const roiPaybackMonths = dollarSavings > 0 ? Math.round((toolCost / (dollarSavings / 12)) * 10) / 10 : 0;
+            const roiPercent = toolCost > 0 ? Math.round(((dollarSavings - toolCost) / toolCost) * 100) : null;
+            const roiPaybackMonths = toolCost === 0 ? 0 :
+                dollarSavings > 0 ? Math.round((toolCost / (dollarSavings / 12)) * 10) / 10 : null;
+            const paybackText = toolCost === 0 ? 'No cost to recover' :
+                roiPaybackMonths == null ? 'No payback' : roiPaybackMonths + ' months';
             const netSavings = dollarSavings - toolCost;
 
             // Highest and lowest impact phases
@@ -104,7 +105,7 @@ document.addEventListener('alpine:init', () => {
                 phaseResults, compositeMultiplier, totalCurrentPerSprint, totalAiPerSprint,
                 totalSavedPerSprint, annualHoursSaved, dollarSavings, fteFeed,
                 maturityTier, maturityColor, maturityDesc, nextTierTarget, hoursToNextTier,
-                roiPercent, roiPaybackMonths, netSavings, toolCost,
+                roiPercent, roiPaybackMonths, paybackText, netSavings, toolCost,
                 topPhase, lowestPhase,
                 hourlyRate: rate, sprintsPerYear: sprintsYr
             };
@@ -160,9 +161,9 @@ AI Maturity: ${r.maturityTier}
 ${r.nextTierTarget ? `- To reach ${r.nextTierTarget.tier} (${r.nextTierTarget.multiplier}x): reduce ${r.hoursToNextTier}h more per sprint` : '- Already at highest tier'}
 
 ROI of AI Tooling ($${r.toolCost.toLocaleString()}/yr):
-- ROI: ${r.roiPercent}%
+- ROI: ${r.roiPercent == null ? "No tool cost" : r.roiPercent + "%"}
 - Net Savings: $${r.netSavings.toLocaleString()}/yr
-- Payback Period: ${r.roiPaybackMonths} months
+- Payback Period: ${r.paybackText}
 
 Impact Extremes:
 - Highest Impact: ${r.topPhase.name} (${r.topPhase.annualHoursSaved}h/yr, ${r.topPhase.multiplier}x)

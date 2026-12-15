@@ -43,7 +43,7 @@ document.addEventListener('alpine:init', () => {
             Alpine.store('gamification').trackToolUse('batchgauge', 'radar');
             this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runAnalysis(); this.loading = false; }, 600);
+            try { this.runAnalysis(); } finally { this.loading = false; }
         },
 
         runAnalysis() {
@@ -114,15 +114,17 @@ document.addEventListener('alpine:init', () => {
             const criticalBatch = analyzed.filter(df => df.currentMode === 'Batch' && df.criticality >= 4);
 
             let verdict, verdictColor, verdictDescription;
-            if (readinessScore >= 80) {
-                verdict = 'REAL-TIME READY'; verdictColor = 'text-green-400';
-                verdictDescription = 'Most critical flows operate in real-time. The bank can compete on speed.';
-            } else if (readinessScore >= 50) {
+            const breaches = analyzed.filter(flow => flow.slaBreachProbability > 0).length;
+            const upgradeCount = analyzed.filter(flow => flow.needsUpgrade).length;
+            if (criticalBatch.length) {
+                verdict = 'CRITICAL BATCH FLOWS'; verdictColor = 'text-red-400';
+                verdictDescription = criticalBatch.length + ' critical flows run in batch. Check their deadlines first.';
+            } else if (breaches || upgradeCount) {
                 verdict = 'MODERNIZING'; verdictColor = 'text-yellow-400';
-                verdictDescription = 'Some real-time capability exists but critical flows still run in batch.';
+                verdictDescription = breaches + ' flows exceed the target interval. ' + upgradeCount + ' need a faster mode.';
             } else {
-                verdict = 'BATCH-BOUND'; verdictColor = 'text-red-400';
-                verdictDescription = 'The bank operates on yesterday\'s data. Real-time competitors will outmaneuver you.';
+                verdict = 'TARGETS MET'; verdictColor = 'text-green-400';
+                verdictDescription = 'The assessed flows meet the selected timing targets. Monitor them as demand changes.';
             }
 
             this.result = {

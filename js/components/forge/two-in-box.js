@@ -2,7 +2,8 @@
     Alpine.data('twoInBoxComponent', () => ({
         // Tier C #13 — Two-in-a-Box Pairing Lab
         // Anchored to: Ch.6 DBS Two-in-a-Box; Ch.9 Tariq+Maya pairing
-        loading: false, result: null, history: [], chartInstance: null,
+        loading: false,
+        calculationTimer: null, result: null, history: [], chartInstance: null,
 
         productLine: 'Consumer Lending',
         bizCandidate:  { name: 'Tariq', tenure: 10, p_l_ownership: 8, customerEmpathy: 9, techLiteracy: 5, riskAppetite: 6 },
@@ -12,8 +13,9 @@
 
         calculate() {
             Alpine.store('gamification').trackToolUse('twoinbox', 'forge');
-            this.loading = true; this.result = null;
-            setTimeout(() => {
+            this.result = null;
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => {
                 const b = this.bizCandidate, t = this.techCandidate;
                 const complementary = {
                     bizSpike: b.customerEmpathy + b.p_l_ownership - b.techLiteracy,
@@ -52,7 +54,6 @@
                     }
                 });
                 if (window.StorageHelpers) { window.StorageHelpers.save('twoinbox', { pairStrength, verdict }, 10); this.history = window.StorageHelpers.load('twoinbox'); }
-                this.loading = false;
             }, 600);
         },
 

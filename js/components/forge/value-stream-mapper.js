@@ -16,6 +16,7 @@ document.addEventListener('alpine:init', () => {
         targetEfficiency: 40,
         result: null,
         loading: false,
+        calculationTimer: null,
         chartInstance: null,
 
         addStep() {
@@ -39,14 +40,14 @@ document.addEventListener('alpine:init', () => {
         calculate() {
             Alpine.store('gamification').trackToolUse('vsm', 'forge');
             Alpine.store('gamification').trackCalculation('Value Stream Map');
-            this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runMath(); this.loading = false; }, 600);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 600);
         },
 
         runMath() {
             if (this.steps.length === 0) return;
-            const handoffCost = parseFloat(this.avgHandoffCost) || 150;
+            const handoffCost = Number(this.avgHandoffCost);
             const target = parseFloat(this.targetEfficiency) || 40;
 
             const stepResults = this.steps.map((s, i) => {
@@ -66,10 +67,11 @@ document.addEventListener('alpine:init', () => {
             const totalWorkTime = stepResults.reduce((a, s) => a + s.workTime, 0);
             const totalWaitTime = stepResults.reduce((a, s) => a + s.waitTime, 0);
             const leadTime = totalWorkTime + totalWaitTime;
-            const efficiency = leadTime > 0 ? Math.round((totalWorkTime / leadTime) * 1000) / 10 : 0;
+            if (!(leadTime > 0)) { this.result = null; return; }
+            const efficiency = Math.round((totalWorkTime / leadTime) * 1000) / 10;
 
             // Bottleneck: max wait time
-            const bottleneck = [...stepResults].sort((a, b) => b.waitTime - a.waitTime)[0];
+            const bottleneck = totalWaitTime > 0 ? [...stepResults].sort((a, b) => b.waitTime - a.waitTime)[0] : null;
 
             // Handoff cost
             const totalHandoffs = stepResults.reduce((a, s) => a + s.handoffs, 0);
@@ -162,7 +164,7 @@ document.addEventListener('alpine:init', () => {
             const saved = window.StorageHelpers.loadLatest('forge_vsm');
             if (saved && saved.steps) {
                 this.steps = saved.steps;
-                this.avgHandoffCost = saved.avgHandoffCost || 150;
+                this.avgHandoffCost = saved.avgHandoffCost ?? 150;
                 this.targetEfficiency = saved.targetEfficiency || 40;
                 this.result = saved.result;
                 if (this.result) this.renderChart();
@@ -189,7 +191,7 @@ document.addEventListener('alpine:init', () => {
 - **Wait Time:** ${r.totalWaitTime}h (${r.waitTimeDays} days)
 - **Process Efficiency:** ${r.efficiency}%
 - **Lean Classification:** ${r.leanClass} - ${r.leanDesc}
-- **Bottleneck:** ${r.bottleneck.name} (${r.bottleneck.waitTime}h wait)
+- **Bottleneck:** ${r.bottleneck ? `${r.bottleneck.name} (${r.bottleneck.waitTime}h wait)` : "No waiting time recorded"}
 - **Total Handoffs:** ${r.totalHandoffs} | **Handoff Cost:** $${r.totalHandoffCost.toLocaleString()}
 - **Automation Potential:** ${r.automationPotential}h wait reduction (60% of manual wait)
 
@@ -223,6 +225,7 @@ TONE: Data-driven, lean-obsessed, Toyota Production System mindset.`;
         },
 
         reset() {
+            window.ForgeRuns?.cancel(this);
             this.steps = [
                 { id: 1, name: 'Feature Request', workTime: 2, waitTime: 24, handoffs: 1, automated: false },
                 { id: 2, name: 'Requirements Refinement', workTime: 4, waitTime: 48, handoffs: 2, automated: false },

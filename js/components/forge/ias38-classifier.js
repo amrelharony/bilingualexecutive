@@ -13,6 +13,7 @@ document.addEventListener('alpine:init', () => {
         hourlyRate: 125,
         result: null,
         loading: false,
+        calculationTimer: null,
 
         addItem() {
             if (this.items.length >= 15) return _toast('Maximum 15 items.', 'warning');
@@ -27,9 +28,9 @@ document.addEventListener('alpine:init', () => {
         calculate() {
             Alpine.store('gamification').trackToolUse('ias38', 'forge');
             Alpine.store('gamification').trackCalculation('IAS 38 Classification');
-            this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runMath(); this.loading = false; }, 600);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 600);
         },
 
         _classifyItem(item) {
@@ -249,6 +250,7 @@ TONE: Precise, audit-ready, with specific IAS 38 paragraph references. Think Big
         },
 
         reset() {
+            window.ForgeRuns?.cancel(this);
             this.items = [
                 { id: 1, name: 'Customer Portal Redesign', type: 'New Feature', hours: 120 },
                 { id: 2, name: 'Payment Gateway Integration', type: 'New Feature', hours: 200 },

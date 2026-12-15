@@ -30,9 +30,7 @@ document.addEventListener('alpine:init', () => {
 
         calculate() {
             Alpine.store('gamification').trackToolUse('agenticready', 'radar');
-            this.loading = true;
-            this.result = null;
-            setTimeout(() => { this.runAnalysis(); this.loading = false; }, 600);
+            this.runAnalysis();
         },
 
         runAnalysis() {
@@ -83,20 +81,15 @@ document.addEventListener('alpine:init', () => {
             let nextTier = null, nextTierGap = null, prerequisitesNeeded = [];
             if (currentIdx < tierOrder.length - 1) {
                 nextTier = tierOrder[currentIdx + 1];
-                const nextMin = this.tiers[nextTier].min;
+                // Two whole-number questions per pillar give 10-point score steps.
+                const nextMin = Math.ceil(this.tiers[nextTier].min / 10) * 10;
                 nextTierGap = Math.max(0, nextMin - readiness);
-
-                if (nextTier === 'Augmented') {
-                    this.pillars.forEach(p => {
-                        if (pillarScores[p] < 3) prerequisitesNeeded.push(`${p} must reach 3.0 (currently ${pillarScores[p]})`);
-                    });
-                } else if (nextTier === 'Autonomous') {
-                    this.pillars.forEach(p => {
-                        if (pillarScores[p] < 4) prerequisitesNeeded.push(`${p} must reach 4.0 (currently ${pillarScores[p]})`);
-                    });
-                }
+                const target = nextMin / 20;
+                this.pillars.forEach(p => {
+                    if (pillarScores[p] < target) prerequisitesNeeded.push(p + ' must reach ' + target.toFixed(1) + ' (currently ' + pillarScores[p] + ')');
+                });
             }
-
+            const chartTarget = nextTier ? (readiness + nextTierGap) / 20 : 5;
             const radarLabels = this.pillars;
             const radarValues = this.pillars.map(p => pillarScores[p]);
 
@@ -112,8 +105,8 @@ document.addEventListener('alpine:init', () => {
             this.$nextTick(() => {
                 if (window.ChartHelpers) {
                     this.chartInstance = window.ChartHelpers.renderRadarChart(
-                        'agenticRadarChart', radarLabels, radarValues, [4, 4, 4, 4], this.chartInstance,
-                        { title: 'Agentic Readiness by Pillar (target: 4.0)' }
+                        'agenticRadarChart', radarLabels, radarValues, radarLabels.map(() => chartTarget), this.chartInstance,
+                        { title: 'Agentic Readiness by Pillar (target ' + chartTarget.toFixed(1) + ')' }
                     );
                 }
             });

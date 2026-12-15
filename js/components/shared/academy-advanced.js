@@ -25,6 +25,55 @@ document.addEventListener('alpine:init', () => {
 
     function todayKey() { return localDateKey(new Date()); }
 
+    // Native shaping handles Arabic joining and mixed-direction names where
+    // the built-in PDF fonts cannot. Keep standard Latin lines selectable.
+    const needsShaping = text => /[^\x20-\x7e]/.test(text);
+    function shapedText(size, bold = false) {
+        const scale = 10; // pixels per millimetre
+        const px = size * 25.4 / 72 * scale;
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        const font = (bold ? 'bold ' : '') + px + 'px Arial, sans-serif';
+        ctx.font = font;
+        const width = text => ctx.measureText(text).width / scale;
+        function wrap(text, maxWidth) {
+            const lines = [];
+            let line = '';
+            for (const word of text.split(/(\s+)/)) {
+                if (line && width(line + word) > maxWidth) {
+                    lines.push(line.trimEnd());
+                    line = '';
+                }
+                if (width(word) > maxWidth) {
+                    for (const letter of word) {
+                        if (width(line + letter) > maxWidth) {
+                            lines.push(line);
+                            line = '';
+                        }
+                        line += letter;
+                    }
+                } else if (line || word.trim()) line += word;
+            }
+            lines.push(line.trimEnd());
+            return lines;
+        }
+        function draw(doc, text, x, baseline, align, color) {
+            if (!text.trim()) return;
+            canvas.width = Math.ceil(width(text) * scale + px);
+            canvas.height = Math.ceil(px * 2);
+            ctx.font = font;
+            ctx.direction = /^[^\p{Letter}]*[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(text) ? 'rtl' : 'ltr';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = color;
+            ctx.fillText(text, canvas.width / 2, px * 1.3);
+            const w = canvas.width / scale;
+            const left = align === 'center' ? x - w / 2 :
+                (ctx.direction === 'rtl' ? x - w + px / (2 * scale) : x - px / (2 * scale));
+            doc.addImage(canvas, 'PNG', left, baseline - px * 1.3 / scale, w, canvas.height / scale, undefined, 'FAST');
+        }
+        return { width, wrap, draw };
+    }
+
     // ──────────────────────────────────────────────────────
     //  ALPINE STORE: academy
     // ──────────────────────────────────────────────────────
@@ -34,7 +83,9 @@ document.addEventListener('alpine:init', () => {
         // focus isolation and restore the opener even when dismissed by Escape.
         showDialog(dialog, active) {
             if (active && !dialog.open) {
-                history.pushState({ ...history.state, bookOverlay: dialog.id }, '');
+                if (history.state?.bookOverlay !== dialog.id) {
+                    history.pushState({ ...history.state, bookOverlay: dialog.id }, '');
+                }
                 dialog.showModal();
                 dialog.querySelector('.study-body')?.scrollTo(0, 0);
             } else if (!active && dialog.open) {
@@ -45,7 +96,7 @@ document.addEventListener('alpine:init', () => {
 
         recent: loadJSON('bilingual_academy_recent', { opened: [], next: null }),
         chapterVisit(id, next = id) {
-            const opened = [...new Set([id, ...this.recent.opened])];
+            const opened = [...new Set([id, ...loadJSON('bilingual_academy_recent', this.recent).opened])];
             this.recent = { opened, next };
             saveJSON('bilingual_academy_recent', this.recent);
         },
@@ -67,6 +118,13 @@ document.addEventListener('alpine:init', () => {
             if (name === 'analyticsOpen' && isOpening) {
                 setTimeout(() => { if (this.analyticsOpen) this.renderAnalyticsCharts(); }, 200);
             }
+            if (name === 'heatmapOpen' && isOpening) {
+                this.activityDay = todayKey();
+                Alpine.nextTick(() => requestAnimationFrame(() => {
+                    const strip = document.getElementById('academy-weeks');
+                    if (strip) strip.scrollLeft = strip.scrollWidth;
+                }));
+            }
         },
 
         toggleSearch() {
@@ -86,6 +144,38 @@ document.addEventListener('alpine:init', () => {
         // ── Feature 1: Analytics Dashboard ──────────────────
         analyticsOpen: false,
         analyticsCharts: {},
+        bookmarkWarning: '',
+        progressWarning: '',
+        gradeWarning: '',
+        _chapterClock: null,
+
+        startChapterClock(id) {
+            if (this._chapterClock?.id === id) return;
+            this.stopChapterClock();
+            const now = Date.now();
+            this._chapterClock = { id, last: document.hidden ? 0 : now, activeUntil: now + 90000, elapsed: 0,
+                interval: setInterval(() => this.flushChapterTime(), 15000) };
+        },
+        flushChapterTime() {
+            const clock = this._chapterClock;
+            if (!clock) return;
+            const now = Date.now();
+            // Listening to a lesson is study time even without pointer activity.
+            if (clock.last && !document.hidden && (document.querySelector('#chapter-detail audio')?.paused === false ||
+                    Alpine.$data(document.querySelector('.app-shell')).acPlaying)) {
+                clock.activeUntil = now + 90000;
+            }
+            if (clock.last) clock.elapsed += Math.max(0, Math.min(now, clock.activeUntil) - clock.last);
+            clock.last = document.hidden ? 0 : now;
+            const seconds = Math.floor(clock.elapsed / 1000);
+            if (seconds && this.trackTimeSpent(clock.id, seconds)) clock.elapsed -= seconds * 1000;
+        },
+        stopChapterClock() {
+            if (!this._chapterClock) return;
+            clearInterval(this._chapterClock.interval);
+            this.flushChapterTime();
+            this._chapterClock = null;
+        },
 
         get completionRate() {
             const all = this._allChapters();
@@ -102,11 +192,13 @@ document.addEventListener('alpine:init', () => {
         trackTimeSpent(chapterId, seconds) {
             const data = loadJSON(STORAGE_KEYS.ANALYTICS, { timePerChapter: {} });
             data.timePerChapter[chapterId] = (data.timePerChapter[chapterId] || 0) + seconds;
-            saveJSON(STORAGE_KEYS.ANALYTICS, data);
+            return saveJSON(STORAGE_KEYS.ANALYTICS, data);
         },
 
         renderAnalyticsCharts() {
-            setTimeout(() => {
+            if (!this.analyticsOpen) return;
+            clearTimeout(this._redraw);
+            this._redraw = setTimeout(() => {
                 if (!this.analyticsOpen) return;
                 const { chartGridColor, chartLabelColor } = window.ChartHelpers;
                 // Completion Donut
@@ -188,8 +280,13 @@ document.addEventListener('alpine:init', () => {
             card.lastGrade = grade;
 
             cards[key] = card;
-            saveJSON(STORAGE_KEYS.SPACED_REP, cards);
+            this.gradeWarning = '';
+            if (!saveJSON(STORAGE_KEYS.SPACED_REP, cards)) {
+                this.gradeWarning = 'Grade not saved. Free up browser storage and choose your grade again.';
+                return false;
+            }
             this.logActivity('flashcard_review');
+            return true;
         },
 
         getDueCount(chapterId, deckLength) {
@@ -330,8 +427,10 @@ document.addEventListener('alpine:init', () => {
             const prev = scores[this.quiz.chapterId]?.best || 0;
             const pct = totalQs > 0 ? Math.round(correct / totalQs * 100) : 0;
             scores[this.quiz.chapterId] = { best: Math.max(prev, pct), last: pct, attempts: (scores[this.quiz.chapterId]?.attempts || 0) + 1 };
-            saveJSON(STORAGE_KEYS.QUIZ_SCORES, scores);
+            this.quiz.unsaved = !saveJSON(STORAGE_KEYS.QUIZ_SCORES, scores);
+            if (this.quiz.unsaved) return;
             this.quizScores = scores;
+            this.renderAnalyticsCharts();
             this.logActivity('quiz_complete');
             try { Alpine.store('gamification')?.trackAction?.('Quiz completed'); } catch {}
         },
@@ -421,7 +520,7 @@ document.addEventListener('alpine:init', () => {
             setTimeout(() => URL.revokeObjectURL(link.href), 30000);
         },
 
-        async exportNotesAsPdf() {
+        async exportNotes(format = 'pdf') {
             const draft = this.notes;
             if (draft.exporting) return;
             this.saveNote();
@@ -431,6 +530,12 @@ document.addEventListener('alpine:init', () => {
                 draft.exportStatus = 'Write a note first. You have no notes to export.';
                 return;
             }
+            const text = () => chapters.map(c => 'Chapter ' + c.id + ' — ' + c.title + '\n' + allNotes[c.id]).join('\n\n');
+            if (format === 'text') {
+                this.downloadText(text(), 'Academy_Notes');
+                draft.exportStatus = 'Text download requested.';
+                return;
+            }
             draft.exporting = true;
             draft.exportStatus = 'Preparing all notes…';
             try {
@@ -438,8 +543,7 @@ document.addEventListener('alpine:init', () => {
                 this.renderNotesPdf(jsPDF, chapters, allNotes);
                 draft.exportStatus = 'PDF download requested.';
             } catch {
-                const text = chapters.map(c => 'Chapter ' + c.id + ' — ' + c.title + '\n' + allNotes[c.id]).join('\n\n');
-                this.downloadText(text, 'Academy_Notes');
+                this.downloadText(text(), 'Academy_Notes');
                 draft.exportStatus = 'PDF unavailable. Downloading a text file instead.';
             } finally { draft.exporting = false; }
         },
@@ -460,12 +564,19 @@ document.addEventListener('alpine:init', () => {
                 y += 8;
                 doc.setFontSize(10);
                 doc.setFont('helvetica', 'normal');
-                const lines = doc.splitTextToSize(note, 170);
-                lines.forEach(line => {
-                    if (y > 275) { doc.addPage(); y = 20; }
-                    doc.text(line, 20, y);
-                    y += 5;
-                });
+                const shaped = shapedText(10);
+                for (const paragraph of note.split(/\r?\n/)) {
+                    const complex = needsShaping(paragraph);
+                    const lines = complex ? shaped.wrap(paragraph, 170) : doc.splitTextToSize(paragraph, 170);
+                    for (const line of lines) {
+                        if (y > 275) { doc.addPage(); y = 20; }
+                        if (complex) {
+                            const rtl = /^[^\p{Letter}]*[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(line);
+                            shaped.draw(doc, line, rtl ? 190 : 20, y, 'start', '#111827');
+                        } else doc.text(line, 20, y);
+                        y += 5.6;
+                    }
+                }
                 y += 10;
             });
             doc.save('Academy_Notes.pdf');
@@ -522,19 +633,27 @@ TONE: Expert but accessible. Use analogies. Be specific to banking, not generic.
         initBookmarks() { this.bookmarks = loadJSON(STORAGE_KEYS.BOOKMARKS, []); },
 
         toggleBookmark(chapterId) {
-            const idx = this.bookmarks.indexOf(chapterId);
-            if (idx >= 0) this.bookmarks.splice(idx, 1);
-            else this.bookmarks.push(chapterId);
-            saveJSON(STORAGE_KEYS.BOOKMARKS, this.bookmarks);
+            const current = loadJSON(STORAGE_KEYS.BOOKMARKS, []);
+            const next = current.includes(chapterId)
+                ? current.filter(id => id !== chapterId) : [...current, chapterId];
+            if (!saveJSON(STORAGE_KEYS.BOOKMARKS, next)) {
+                this.bookmarkWarning = 'Bookmark change not saved. Free up browser storage and try again.';
+                window._toast?.(this.bookmarkWarning, 'error');
+                return;
+            }
+            this.bookmarkWarning = '';
+            this.bookmarks = next;
         },
 
         isBookmarked(chapterId) { return this.bookmarks.includes(chapterId); },
 
         searchAcademy(query) {
             if (!query?.trim()) { this.search.results = []; return; }
-            const q = query.toLowerCase();
+            const q = query.trim().replace(/\s+/g, ' ').toLowerCase();
+            const number = q.match(/^chapter\s*0*(\d+)$/);
             const chapters = this._allChapters();
             this.search.results = chapters.filter(ch => {
+                if (number) return ch.id === Number(number[1]);
                 if (ch.title.toLowerCase().includes(q) || ch.desc.toLowerCase().includes(q) || `chapter ${ch.id}`.includes(q)) return true;
                 const quiz = this.quizData[ch.id] || [];
                 return quiz.some(item => item.q.toLowerCase().includes(q) || item.opts.some(o => o.toLowerCase().includes(q)));
@@ -575,6 +694,18 @@ TONE: Expert but accessible. Use analogies. Be specific to banking, not generic.
         // ── Feature 9: Activity Heatmap ─────────────────────
         heatmapOpen: false,
 
+        activity: loadJSON(STORAGE_KEYS.ACTIVITY, {}),
+        activityDay: todayKey(),
+        todayKey,
+        actionLabel(count) {
+            return count === 1 ? '1 action' : (count || 0) + ' actions';
+        },
+        selectActivityDay(value) {
+            if (!value) return;
+            this.activityDay = value;
+            document.querySelector('#academy-weeks [data-day="' + value + '"]')
+                ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        },
         logActivity(type) {
             const log = loadJSON(STORAGE_KEYS.ACTIVITY, {});
             const today = todayKey();
@@ -587,11 +718,11 @@ TONE: Expert but accessible. Use analogies. Be specific to banking, not generic.
             for (const k of Object.keys(log)) {
                 if (k < cutoffKey) delete log[k];
             }
-            saveJSON(STORAGE_KEYS.ACTIVITY, log);
+            if (saveJSON(STORAGE_KEYS.ACTIVITY, log)) this.activity = log;
         },
 
         getHeatmapData() {
-            const log = loadJSON(STORAGE_KEYS.ACTIVITY, {});
+            const log = this.activity;
             const weeks = [];
             const today = new Date();
             const dow = today.getDay();
@@ -615,7 +746,7 @@ TONE: Expert but accessible. Use analogies. Be specific to banking, not generic.
         },
 
         getActivityStreak() {
-            const log = loadJSON(STORAGE_KEYS.ACTIVITY, {});
+            const log = this.activity;
             let streak = 0;
             const d = new Date();
             const todayStr = todayKey();
@@ -634,7 +765,7 @@ TONE: Expert but accessible. Use analogies. Be specific to banking, not generic.
         },
 
         getTotalActiveDays() {
-            const log = loadJSON(STORAGE_KEYS.ACTIVITY, {});
+            const log = this.activity;
             return Object.keys(log).filter(k => log[k]?.actions > 0).length;
         },
 
@@ -685,10 +816,27 @@ TONE: Expert but accessible. Use analogies. Be specific to banking, not generic.
             doc.setTextColor(148, 163, 184);
             doc.text('This certifies that', w / 2, 75, { align: 'center' });
 
-            doc.setFontSize(24);
             doc.setFont('helvetica', 'bold');
             doc.setTextColor(244, 114, 182);
-            doc.text(name, w / 2, 92, { align: 'center' });
+            const complex = needsShaping(name);
+            const maxWidth = w - 48;
+            let size = 24;
+            let shaped = shapedText(size, true);
+            doc.setFontSize(size);
+            while (size > 16 && (complex ? shaped.width(name) : doc.getTextWidth(name)) > maxWidth) {
+                doc.setFontSize(--size);
+                shaped = shapedText(size, true);
+            }
+            const lines = complex ? shaped.wrap(name, maxWidth) : doc.splitTextToSize(name, maxWidth);
+            if (lines.length > 2) {
+                this.certificate.status = 'Please use a shorter display name to fit the certificate.';
+                return;
+            }
+            lines.forEach((line, index) => {
+                const y = lines.length === 1 ? 92 : 88 + index * 8;
+                if (complex) shaped.draw(doc, line, w / 2, y, 'center', '#f472b6');
+                else doc.text(line, w / 2, y, { align: 'center' });
+            });
             doc.setFont('helvetica', 'normal');
 
             doc.setFontSize(11);
@@ -698,7 +846,10 @@ TONE: Expert but accessible. Use analogies. Be specific to banking, not generic.
 
             const quizScores = this.getQuizScores();
             const avgScore = Object.values(quizScores).reduce((sum, s) => sum + (s.best || 0), 0) / Math.max(Object.keys(quizScores).length, 1);
-            doc.text(`Average Quiz Score: ${Math.round(avgScore)}%  |  Chapters: 10/10  |  Date: ${new Date().toLocaleDateString()}`, w / 2, 132, { align: 'center' });
+            const count = Object.keys(quizScores).length;
+            const scoreLabel = count ? `Mean of best quiz scores ${Math.round(avgScore)}% (${count} of 10 quizzes attempted)` : 'No quizzes attempted';
+            doc.text(scoreLabel, w / 2, 132, { align: 'center' });
+            doc.text('10 of 10 chapters complete  |  ' + new Date().toLocaleDateString('en-GB'), w / 2, 140, { align: 'center' });
 
             const certId = `BEA-${Date.now().toString(36).toUpperCase()}`;
             doc.setFontSize(8);
@@ -720,16 +871,44 @@ TONE: Expert but accessible. Use analogies. Be specific to banking, not generic.
         init() {
             this.initBookmarks();
             this.logActivity('session_start');
-            window.addEventListener('pagehide', () => this.saveNote());
+            window.addEventListener('storage', ({ key }) => {
+                if (key === STORAGE_KEYS.BOOKMARKS) this.initBookmarks();
+                if (key === STORAGE_KEYS.ACTIVITY) this.activity = loadJSON(key);
+                if (key === STORAGE_KEYS.QUIZ_SCORES) this.quizScores = loadJSON(key);
+                if (key === 'bilingual_academy_progress') {
+                    Alpine.$data(document.querySelector('.app-shell')).loadAcademyProgress();
+                }
+                if (['bilingual_academy_progress', STORAGE_KEYS.ANALYTICS, STORAGE_KEYS.QUIZ_SCORES].includes(key)) {
+                    this.renderAnalyticsCharts();
+                }
+            });
+            const resume = () => {
+                const clock = this._chapterClock;
+                if (!clock || document.hidden) return;
+                const now = Date.now();
+                if (!clock.last || clock.activeUntil < now) clock.last = now;
+                clock.activeUntil = now + 90000;
+            };
+            for (const event of ['pointerdown', 'keydown', 'scroll', 'pageshow']) {
+                window.addEventListener(event, resume, { capture: true, passive: true });
+            }
+            window.addEventListener('pagehide', () => {
+                this.flushChapterTime();
+                if (this._chapterClock) this._chapterClock.last = 0;
+                this.saveNote();
+            });
             document.addEventListener('visibilitychange', () => {
-                if (document.hidden) this.saveNote();
+                if (document.hidden) {
+                    this.flushChapterTime();
+                    this.saveNote();
+                } else resume();
             });
             if (history.state?.bookOverlay) {
                 const { bookOverlay, ...base } = history.state;
                 history.replaceState(base, '');
             }
             window.addEventListener('popstate', event => {
-                const dialog = document.querySelector('dialog.study-dialog[open], #document-reader[open]');
+                const dialog = document.querySelector('dialog.study-dialog[open], #document-reader[open], #book-preview[open]');
                 if (dialog && !event.state?.bookOverlay) {
                     dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
                     // Keep a failed note save open, including its Back entry.
@@ -738,8 +917,23 @@ TONE: Expert but accessible. Use analogies. Be specific to banking, not generic.
                     }
                     return;
                 }
-                if (location.hash || event.state?.bookPracticeReturn || event.state?.bookOverlay) return;
+                if (location.hash || event.state?.bookPracticeReturn) return;
                 const app = Alpine.$data(document.querySelector('.app-shell'));
+                const overlay = event.state?.bookOverlay;
+                if (overlay) {
+                    if (overlay === 'book-preview' && app.viewMode === 'ebook') {
+                        document.querySelector('[aria-label="Open 3D book preview"]')?.click();
+                    } else if (overlay === 'document-reader' && app.viewer.url) {
+                        app.openViewer(app.viewer.url, app.viewer.title, app.viewer.type);
+                    } else if (app.viewMode === 'academy' && app.activeChapterId &&
+                               event.state.bookChapter === app.activeChapterId) {
+                        if (overlay === 'study-quiz') this.startQuiz(app.activeChapterId);
+                        if (overlay === 'study-cards') app.launchFlashcards(app.activeChapter);
+                        if (overlay === 'study-notes') this.openNotes(app.activeChapterId);
+                        if (overlay === 'study-tutor') this.openAiTutor(app.activeChapterId);
+                    }
+                    return;
+                }
                 if (app.viewMode !== 'academy') return;
                 if (event.state?.bookChapter && event.state.bookChapter !== app.activeChapterId) {
                     app.openChapter(event.state.bookChapter, { restoring: true });

@@ -1,6 +1,7 @@
 [
   "js/mascot/amr-scenario-models.js",
   "js/components/shared/learning-copy.js",
+  "js/components/shared/numeric-paste.js",
   "js/components/shared/precise-value.js",
   "js/components/shared/tool-finder.js",
   "js/components/shared/tool-result.js",

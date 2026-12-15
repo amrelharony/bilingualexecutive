@@ -28,6 +28,8 @@ document.addEventListener('alpine:init', () => {
 
     Alpine.store('audio', {
         enabled: false,
+        supported: typeof (window.AudioContext || window.webkitAudioContext) === 'function',
+        get label() { return !this.supported ? 'Sound unavailable' : this.enabled ? 'Sound on' : 'Sound off'; },
         ready: false,
         ctx: null,
         masterGain: null,
@@ -42,11 +44,11 @@ document.addEventListener('alpine:init', () => {
         _scrollTimer: null,
 
         init() {
-            this.enabled = savedSoundEnabled();
+            this.enabled = this.supported && savedSoundEnabled();
 
             window.addEventListener('storage', event => {
                 if (event.key !== 'audio.enabled' && event.key !== null) return;
-                this.enabled = savedSoundEnabled();
+                this.enabled = this.supported && savedSoundEnabled();
                 if (!this.enabled) this._teardown();
             });
 
@@ -125,10 +127,12 @@ document.addEventListener('alpine:init', () => {
         },
 
         enable() {
+            if (!this.supported) return;
             this.enabled = true;
+            this._boot();
+            if (!this.ready) return;
             try { localStorage.setItem('audio.enabled', '1'); } catch (_) {}
             window.dispatchEvent(new CustomEvent('app-sound-change', { detail: true }));
-            this._boot();
         },
 
         disable() {
@@ -196,7 +200,7 @@ document.addEventListener('alpine:init', () => {
             if (!this.enabled || this.ctx) return;
             try {
                 const Ctx = window.AudioContext || window.webkitAudioContext;
-                if (!Ctx) return;
+                if (!Ctx) throw new Error('Audio context unavailable');
                 this.ctx = new Ctx();
                 this.masterGain = this.ctx.createGain();
                 this.masterGain.gain.value = 0.15;
@@ -217,11 +221,13 @@ document.addEventListener('alpine:init', () => {
                 this.masterGain.connect(this.ctx.destination);
 
                 this.ready = true;
+                this._recover();
                 this._applyMood();
                 this._applySpatial();
                 this._applyScroll();
             } catch (_) {
-                this.ready = false;
+                this.supported = false;
+                this.disable();
             }
         },
 
@@ -229,7 +235,7 @@ document.addEventListener('alpine:init', () => {
             try {
                 this.droneOscs.forEach(o => { try { o.stop(); } catch (_) {} });
                 this.droneOscs = [];
-                if (this.ctx) this.ctx.close();
+                if (this.ctx) this.ctx.close()?.catch?.(() => {});
             } catch (_) {}
             this.ctx = null;
             this.masterGain = this.pannerNode = this.filterNode = this.droneGain = null;
@@ -237,11 +243,15 @@ document.addEventListener('alpine:init', () => {
         },
 
         _recover() {
+            const context = this.ctx;
+            const failed = () => {
+                if (this.ctx !== context) return;
+                this.supported = false;
+                this.disable();
+            };
             try {
-                if (this.ctx && this.ctx.state === 'suspended') {
-                    this.ctx.resume();
-                }
-            } catch (_) {}
+                if (context?.state === 'suspended') context.resume()?.catch(failed);
+            } catch (_) { failed(); }
         },
 
         _applyMood() {

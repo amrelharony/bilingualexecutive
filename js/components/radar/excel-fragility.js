@@ -17,20 +17,20 @@ document.addEventListener('alpine:init', () => {
         ],
 
         addSheet() {
-            this.sheets.push({ name: 'New spreadsheet', vol: 1, regCrit: 1, keyPerson: 1, age: 1, version: 'Yes', testCoverage: 'Yes', macros: 1, externalLinks: 1 });
+            this.sheets.push({ name: window.RadarRows.next(this.sheets, 'New spreadsheet'), vol: 1, regCrit: 1, keyPerson: 1, age: 1, version: 'Yes', testCoverage: 'Yes', macros: 1, externalLinks: 1 });
         },
         removeSheet(i) { this.sheets.splice(i, 1); },
 
         calculate() {
             try { Alpine.store('gamification')?.trackToolUse('excelfragility', 'radar'); Alpine.store('gamification')?.trackCalculation('Excel Fragility'); } catch (_) {}
             this.loading = true; this.result = null;
-            setTimeout(() => { this.runAnalysis(); this.loading = false; }, 400);
+            try { this.runAnalysis(); } finally { this.loading = false; }
         },
 
         runAnalysis() {
             // Per-sheet fragility = weighted sum of risk dims, normalised 0..100
             // Dimensions all scored 1..5; version & testCoverage are categorical mitigators
-            const evaluated = this.sheets.map(s => {
+            const evaluated = (window.RadarRows?.labeled(this.sheets) ?? this.sheets).map(s => {
                 const vol = Math.max(1, Math.min(5, parseInt(s.vol) || 1));
                 const regCrit = Math.max(1, Math.min(5, parseInt(s.regCrit) || 1));
                 const keyPerson = Math.max(1, Math.min(5, parseInt(s.keyPerson) || 1));

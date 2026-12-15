@@ -1,7 +1,4 @@
-// NOTE (P3 hygiene): `teamManagerComponent` is defined here (Supabase team-codes +
-// leaderboards) but no x-data binding exists in index.html. Functional code that's
-// not currently wired into a tab. To activate: add a tab section with `x-data="teamManagerComponent"`
-// and a slug + nav entry. Otherwise, delete to remove dead code.
+// Agile Audit embeds the manager in the optional Team Mode forms.
 document.addEventListener('alpine:init', () => {
     Alpine.data('teamManagerComponent', () => ({
         activeTeam: null, // { id, name, code }
@@ -10,19 +7,22 @@ document.addEventListener('alpine:init', () => {
         view: 'intro', // intro, dashboard
         joinInput: '',
         createInput: '',
+        get validName() { return this.createInput.trim().length > 0; },
+        get validCode() { return /^[A-Z0-9]{6}$/.test(this.joinInput.trim().toUpperCase()); },
         
         // 1. Create a Team
         async createTeam() {
-            if (!this.createInput) return _toast("Please enter a team name.", 'warning');
+            if (this.isLoading) return;
+            if (!this.validName) return _toast("Please enter a team name.", 'warning');
             const supabase = Alpine.store('app')?.supabase;
             if (!supabase) return _toast("Database not available.", 'error');
             this.isLoading = true;
             
-            const code = Math.random().toString(36).substring(2, 8).toUpperCase();
+            const code = Math.random().toString(36).slice(2, 8).padEnd(6, '0').toUpperCase();
             
             const { data, error } = await supabase
                 .from('teams')
-                .insert({ name: this.createInput, join_code: code })
+                .insert({ name: this.createInput.trim(), join_code: code })
                 .select()
                 .single();
 
@@ -37,18 +37,20 @@ document.addEventListener('alpine:init', () => {
                 this.view = 'dashboard';
                 this.createInput = '';
                 // Save to local storage so they stay logged in on refresh
-                localStorage.setItem('bilingual_active_team', JSON.stringify(data));
+                window.safeStorage.setJSON('bilingual_active_team', data);
             }
         },
 
         // 2. Join a Team
         async joinByLink(code) {
-            this.joinInput = code;
+            this.joinInput = String(code || '').trim().toUpperCase();
             await this.joinTeam();
         },
 
         async joinTeam() {
-            if (!this.joinInput) return _toast("Enter a code.", 'warning');
+            if (this.isLoading) return;
+            this.joinInput = this.joinInput.trim().toUpperCase();
+            if (!this.validCode) return _toast("Enter the six letters or digits in your team code.", 'warning');
             const supabase = Alpine.store('app')?.supabase;
             if (!supabase) return _toast("Database not available.", 'error');
             this.isLoading = true;
@@ -56,7 +58,7 @@ document.addEventListener('alpine:init', () => {
             const { data, error } = await supabase
                 .from('teams')
                 .select('*')
-                .eq('join_code', this.joinInput.toUpperCase())
+                .eq('join_code', this.joinInput)
                 .single();
 
             this.isLoading = false;
@@ -67,7 +69,7 @@ document.addEventListener('alpine:init', () => {
                 Alpine.store('gamification').trackTeamJoin();
                 this.activeTeam = data;
                 this.view = 'dashboard';
-                localStorage.setItem('bilingual_active_team', JSON.stringify(data));
+                window.safeStorage.setJSON('bilingual_active_team', data);
                 this.fetchResults(); // Get existing members
             }
         },
@@ -145,7 +147,7 @@ document.addEventListener('alpine:init', () => {
             this.activeTeam = null;
             this.memberResults = [];
             this.view = 'intro';
-            localStorage.removeItem('bilingual_active_team');
+            window.safeStorage.remove('bilingual_active_team');
         },
 
         // Helper for Chart.js

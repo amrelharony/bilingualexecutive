@@ -110,7 +110,7 @@ document.addEventListener('alpine:init', () => {
             } catch (_) {}
             this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runAnalysis(); this.loading = false; }, 500);
+            try { this.runAnalysis(); } finally { this.loading = false; }
         },
 
         runAnalysis() {

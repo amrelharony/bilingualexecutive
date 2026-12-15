@@ -94,13 +94,18 @@ document.addEventListener('alpine:init', () => {
             this._initialized = true;
 
             this.userId = getDeviceId();
+            // The database primary key is a UUID. user_id is indexed but not unique.
+            const cached = window.safeStorage?.get(SESSION_KEY);
+            this._sessionKey = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(cached || '')
+                ? cached : window.crypto?.randomUUID?.();
+            if (this._sessionKey) window.safeStorage?.set(SESSION_KEY, this._sessionKey);
             this._focusStart = Date.now();
 
             await this._upsertSession('online');
             await this._fetchOnlineUsers();
             await this._fetchActivityFeed();
             await this._fetchLiveStats();
-            await this._postFeedEvent('join');
+            if (this.isConnected) await this._postFeedEvent('join');
 
             this._startHeartbeat();
             this._startIdleDetection();
@@ -136,11 +141,12 @@ document.addEventListener('alpine:init', () => {
             };
 
             try {
-                const { data } = await sb.from('presence_sessions')
-                    .upsert(payload, { onConflict: 'user_id' })
-                    .select('id')
-                    .single();
-                if (data) this.sessionId = data.id;
+                const session = this._sessionKey || this.sessionId;
+                const table = sb.from('presence_sessions');
+                const write = session ? table.upsert({ ...payload, id: session }, { onConflict: 'id' }) : table.insert(payload);
+                const { data, error } = await write.select('id').single();
+                if (error || !data?.id) throw error || new Error('Presence registration returned no session');
+                this.sessionId = data.id;
                 this.isConnected = true;
             } catch (e) {
                 this.isConnected = false;
@@ -149,12 +155,13 @@ document.addEventListener('alpine:init', () => {
         },
 
         async _goOffline() {
+            if (!this.sessionId) return;
             const sb = Alpine.store('app')?.supabase;
             if (!sb) return;
             try {
                 await sb.from('presence_sessions')
                     .update({ status: 'offline', last_heartbeat: new Date().toISOString() })
-                    .eq('user_id', this.userId);
+                    .eq('id', this.sessionId);
             } catch (_) {}
             this._postFeedEvent('leave');
         },

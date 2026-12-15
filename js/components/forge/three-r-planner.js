@@ -9,6 +9,7 @@ document.addEventListener('alpine:init', () => {
 
         roles: [],
         loading: false,
+        calculationTimer: null,
         result: null,
         nextId: 1,
 
@@ -100,9 +101,9 @@ document.addEventListener('alpine:init', () => {
                 Alpine.store('gamification')?.trackCalculation('3 Rs Workforce Planner');
             } catch (_) {}
 
-            this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runMath(); this.loading = false; }, 400);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 400);
         },
 
         runMath() {

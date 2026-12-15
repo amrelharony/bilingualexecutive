@@ -25,7 +25,7 @@ document.addEventListener('alpine:init', () => {
             Alpine.store('gamification').trackToolUse('watermelonscan', 'radar');
             this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runAnalysis(); this.loading = false; }, 600);
+            try { this.runAnalysis(); } finally { this.loading = false; }
         },
 
         runAnalysis() {
@@ -50,7 +50,7 @@ document.addEventListener('alpine:init', () => {
 
                 // Mismatch severity: incorporates project budget
                 const rawMismatch = reportedScore - realityScore;
-                const mismatchSeverity = Math.round(Math.max(0, (statusNum - (realityScore / 33.33)) * (budget / 1000)) * 10) / 10;
+                const mismatchSeverity = Math.round(Math.max(0, Math.abs(rawMismatch) - 25) * (budget / 1000) * 10) / 10;
 
                 // Detection confidence: more reality-check mismatches = higher confidence it's a watermelon
                 const realityChecks = [
@@ -84,7 +84,7 @@ document.addEventListener('alpine:init', () => {
             const totalProjects = analyzed.length;
 
             // Org honesty score
-            const honestyScore = totalProjects > 0 ? Math.round((1 - watermelonCount / totalProjects) * 100) : 100;
+            const honestyScore = totalProjects > 0 ? Math.round(honestCount / totalProjects * 100) : 0;
 
             // Financial risk exposure: sum of all mismatched project budgets
             const financialRiskExposure = analyzed.filter(p => p.isWatermelon).reduce((s, p) => s + p.budget, 0);
@@ -93,7 +93,11 @@ document.addEventListener('alpine:init', () => {
             const totalMismatchSeverity = Math.round(analyzed.reduce((s, p) => s + p.mismatchSeverity, 0) * 10) / 10;
 
             let verdict, verdictColor, verdictDescription;
-            if (watermelonCount === 0) {
+            const overCautious = totalProjects - honestCount - watermelonCount;
+            if (!watermelonCount && overCautious) {
+                verdict = 'OVER-CAUTIOUS REPORTING'; verdictColor = 'text-yellow-400';
+                verdictDescription = overCautious + ' projects report worse health than the evidence suggests.';
+            } else if (watermelonCount === 0) {
                 verdict = 'TRANSPARENT'; verdictColor = 'text-green-400';
                 verdictDescription = 'Status reporting is honest. Leadership sees reality.';
             } else if (watermelonCount <= 2) {
@@ -104,6 +108,7 @@ document.addEventListener('alpine:init', () => {
                 verdictDescription = 'Systemic dishonesty in reporting. Leadership is flying blind.';
             }
 
+            if (watermelonCount && overCautious) verdictDescription += ' Another ' + overCautious + ' assessments are over-cautious.';
             const worstOffender = [...analyzed].sort((a, b) => b.mismatchSeverity - a.mismatchSeverity)[0];
 
             this.result = {
@@ -141,7 +146,7 @@ document.addEventListener('alpine:init', () => {
 
 ## WATERMELON PROJECT SCAN
 - **Watermelon Count:** ${r.watermelonCount}/${r.totalProjects} projects
-- **Org Honesty Score:** ${r.honestyScore}% (= (1 - watermelons/total) x 100)
+- **Org Honesty Score:** ${r.honestyScore}% (= accurately reported projects / total x 100)
 - **Financial Risk Exposure:** $${r.financialRiskExposure}K in misreported project budgets
 - **Total Mismatch Severity:** ${r.totalMismatchSeverity}
 - **Verdict:** ${r.verdict}
@@ -153,7 +158,7 @@ ${projectLines}
 
 ## WORST OFFENDER
 **${wo.name}** (Reported: ${wo.reportedStatus}, Reality: ${wo.realityScore}/100, Severity: ${wo.mismatchSeverity}, Budget: $${wo.budget}K, Detection Confidence: ${wo.detectionConfidence}%)
-This project has ${wo.mismatchCount} out of 4 reality-check mismatches, indicating ${wo.detectionConfidence >= 75 ? 'near-certain' : wo.detectionConfidence >= 50 ? 'likely' : 'possible'} watermelon status.
+This project was classified as ${wo.classification}. Check the evidence behind any mismatch before attributing a cause.
 
 ## MISSION
 1. $${r.financialRiskExposure}K is hidden behind green/amber statuses. For each watermelon project, identify the likely root cause (fear culture? incentive misalignment? lack of automated metrics?).

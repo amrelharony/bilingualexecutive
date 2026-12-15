@@ -56,7 +56,7 @@
           <button type="button" data-shortcut="bank"><i aria-hidden="true" class="fa-solid fa-landmark"></i>Run the bank</button>
           <button type="button" data-shortcut="coach"><i aria-hidden="true" class="fa-solid fa-compass"></i>Coach me</button>
           <button type="button" data-shortcut="whatif"><i aria-hidden="true" class="fa-solid fa-code-branch"></i>What if</button>
-          <button type="button" class="amr-chat-office" aria-label="Visit Amr’s office" aria-haspopup="dialog" title="Visit Amr’s office" hidden><i class="fa-solid fa-door-open" aria-hidden="true"></i><span>Visit office</span></button>
+          <button type="button" class="amr-chat-office" aria-label="Visit office with Amr" aria-haspopup="dialog" title="Visit Amr’s office" hidden><i class="fa-solid fa-door-open" aria-hidden="true"></i><span>Visit office</span></button>
           <button type="button" data-shortcut="decisions" hidden>Review decisions</button>
           <button type="button" data-shortcut="remote" hidden>Phone remote</button>
         </div>
@@ -483,6 +483,11 @@
     panel.style.setProperty('--amr-viewport-bottom', Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) + 'px');
     panel.classList.toggle('amr-compact', viewport.height < 410);
     panel.classList.toggle('amr-low-height', viewport.height < 290);
+    if (document.activeElement === input && input.selectionEnd === input.value.length) {
+      requestAnimationFrame(() => {
+        if (document.activeElement === input && input.selectionEnd === input.value.length) input.scrollTop = input.scrollHeight;
+      });
+    }
   }
 
   function updateShortcuts() {
@@ -568,6 +573,19 @@
     if (window.AmrBehavior?.silent()) { stopVoice();hideNotice();clearBadge(); }
     if (panel.open) {reviewContext();if (context.outcome) initialPrompts();}
   });
+  // Browser Back closes chat before it navigates away from the current task.
+  // Draft text stays in this tab and is never written into the history entry.
+  let chatEntry = null;
+  window.addEventListener('popstate', () => {
+    if (history.state?.amrChat === location.hash && location.hash.startsWith('#tool/')) {
+      chatEntry = location.hash;
+      if (!panel.open) openPanel(pageFigure);
+      return;
+    }
+    if (!chatEntry || !panel.open) return;
+    chatEntry = null;
+    panel.close();
+  });
   function openPanel(invoker, requestedMode) {
     // A close event is queued. Finish clearing the old voice/request state
     // before a rapid reopen starts a new exchange.
@@ -591,6 +609,14 @@
     panel.dataset.side = anchor?.width && anchor.left + anchor.width / 2 < innerWidth / 2 ? 'left' : 'right';
     panel.dataset.edge = anchor?.height && anchor.top + anchor.height / 2 < innerHeight / 2 ? 'top' : 'bottom';
     panel.showModal();
+    if (history.state?.amrChat === location.hash) chatEntry = location.hash;
+    else if (location.hash.startsWith('#tool/')) {
+      const key = location.hash;
+      try {
+        history.pushState({ ...history.state, amrChat:key }, '', location.href);
+        chatEntry = key;
+      } catch { /* Native dialog dismissal remains available. */ }
+    }
     panel.classList.add('open');
     readPerspective();
     office.hidden = !window.AmrOffice?.open;
@@ -650,6 +676,9 @@
     attach.checked=false;
     privacy.querySelector('.amr-data-preview').textContent='';
     panel.classList.remove('open');
+    const ownedEntry = chatEntry;
+    chatEntry = null;
+    if (ownedEntry && history.state?.amrChat === ownedEntry && location.hash === ownedEntry) history.back();
     context.recalling = false;
     endExchange();
     stopVoice();

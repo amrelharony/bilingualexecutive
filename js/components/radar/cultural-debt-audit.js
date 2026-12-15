@@ -56,6 +56,8 @@ document.addEventListener('alpine:init', () => {
         get allAnswered()   { return this.answeredCount === this.questions.length; },
 
         resetAnswers() {
+            clearTimeout(this.scoreTimer);
+            this.loading = false;
             Object.keys(this.answers).forEach(k => { this.answers[k] = null; });
             this.result = null;
         },
@@ -71,9 +73,13 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
 
+            clearTimeout(this.scoreTimer);
+            const submitted = JSON.stringify(this.answers);
             this.loading = true;
-            this.result = null;
-            setTimeout(() => { this.runMath(); this.loading = false; }, 400);
+            this.scoreTimer = setTimeout(() => {
+                this.loading = false;
+                if (submitted === JSON.stringify(this.answers) && this.allAnswered) this.runMath();
+            }, 400);
         },
 
         runMath() {

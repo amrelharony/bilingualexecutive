@@ -189,9 +189,8 @@ document.addEventListener('alpine:init', () => {
                 this.completedRoutes.push({ from: this.selectedTile, to: targetDept, fromDept: sourceDept });
                 this.metrics.totalRouted++;
 
-                // Combo bonus: routing all 3 tiles from one dept to same target in one round = +3 PC
-                const fromSameDept = this.completedRoutes.filter(r => r.fromDept === sourceDept && r.to === targetDept);
-                if (fromSameDept.length === 3) {
+                // Each round contains at least three distinct required routes.
+                if (this.completedRoutes.length === 3) {
                     this.politicalCapital += 3;
                     this.metrics.comboBonus += 3;
                 }
@@ -225,7 +224,17 @@ document.addEventListener('alpine:init', () => {
             return this.blockedRoutes.some(b => b.from === fromDept && b.to === toDept && !b.opened);
         },
 
+        get outOfMoves() {
+            return this.roundActive && !this.requiredRoutes.some(route => {
+                if (route.completed) return false;
+                const source = this.findTile(route.from)?.dept;
+                const lock = this.blockedRoutes.find(b => b.from === source && b.to === route.to && !b.opened);
+                return !lock || lock.cost <= this.politicalCapital;
+            });
+        },
+
         endRound() {
+            if (!this.roundActive) return;
             this.stopTimer();
             this.roundActive = false;
             const routed = this.requiredRoutes.filter(r => r.completed).length;

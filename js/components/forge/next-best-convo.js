@@ -41,6 +41,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         loading: false,
+        calculationTimer: null,
         result: null,
 
         init() {
@@ -56,9 +57,9 @@ document.addEventListener('alpine:init', () => {
                 Alpine.store('gamification')?.trackCalculation('Next-Best-Conversation');
             } catch (_) {}
 
-            this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runMath(); this.loading = false; }, 400);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 400);
         },
 
         runMath() {
@@ -73,14 +74,14 @@ document.addEventListener('alpine:init', () => {
             this.selectedTriggers.forEach((t, i) => {
                 cumulativeReduction += t.revLiftPctChurn * Math.pow(0.7, i); // each subsequent trigger discounted
             });
-            const totalChurnReductionPct = Math.min(50, Math.round(cumulativeReduction));
+            const annualAlerts = this.selectedTriggers.length * customers * 0.04;
+            const dailyAlerts = Math.round(annualAlerts / 365);
+            const viable = baselineChurn > 0 && dailyAlerts > 0 && p.cciAlertsPerDay > 0;
+            const totalChurnReductionPct = viable ? Math.min(50, Math.round(cumulativeReduction)) : 0;
             const churnPrevented = baselineChurn * (totalChurnReductionPct / 100);
             const revenueSavedM = (churnPrevented * p.avgRevPerCustomer) / 1_000_000;
 
             // Operational feasibility: how many alerts/day will fire?
-            // Crude estimate: each trigger on average fires once/yr per relevant customer cohort.
-            const annualAlerts = this.selectedTriggers.length * customers * 0.04;
-            const dailyAlerts = Math.round(annualAlerts / 365);
             const feasible = dailyAlerts <= p.cciAlertsPerDay;
             const overflow = Math.max(0, dailyAlerts - p.cciAlertsPerDay);
 
@@ -97,6 +98,12 @@ document.addEventListener('alpine:init', () => {
                 verdict = 'NO TRIGGERS';
                 verdictColor = 'text-slate-400'; verdictBg = 'bg-slate-500/10';
                 verdictTitle = 'Pick at least one conversation trigger.'; verdictDesc = ''; action = '';
+            } else if (!viable) {
+                verdict = 'NO BASELINE';
+                verdictColor = 'text-amber-400'; verdictBg = 'bg-amber-500/10';
+                verdictTitle = 'No measurable churn reduction.';
+                verdictDesc = 'The model needs customers at risk, daily alerts and staff who can act on them.';
+                action = 'Check the customer base, baseline churn and daily alert capacity before planning a pilot.';
             } else if (!feasible) {
                 verdict = 'OVERLOADED';
                 verdictTitle = `Overloaded — ${dailyAlerts} alerts/day exceeds your ${p.cciAlertsPerDay} capacity.`;

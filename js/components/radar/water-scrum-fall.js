@@ -21,20 +21,20 @@ document.addEventListener('alpine:init', () => {
             { name: 'Audit / Compliance close-out', days: 10, embedded: false }
         ],
 
-        addUpstream()   { this.upstream.push({   name: 'New gate', days: 5, embedded: false }); },
+        addUpstream()   { this.upstream.push({   name: window.RadarRows.next([...this.upstream, ...this.downstream], 'New gate'), days: 5, embedded: false }); },
         removeUpstream(i){ this.upstream.splice(i, 1); },
-        addDownstream() { this.downstream.push({ name: 'New gate', days: 5, embedded: false }); },
+        addDownstream() { this.downstream.push({ name: window.RadarRows.next([...this.upstream, ...this.downstream], 'New gate'), days: 5, embedded: false }); },
         removeDownstream(i){ this.downstream.splice(i, 1); },
 
         calculate() {
             try { Alpine.store('gamification')?.trackToolUse('waterscrumfall', 'radar'); Alpine.store('gamification')?.trackCalculation('Water-Scrum-Fall'); } catch (_) {}
             this.loading = true; this.result = null;
-            setTimeout(() => { this.runAnalysis(); this.loading = false; }, 400);
+            try { this.runAnalysis(); } finally { this.loading = false; }
         },
 
         runAnalysis() {
             // Embedded SMEs effectively halve the gate's days
-            const eff = (gate) => gate.embedded ? Math.max(0, gate.days / 2) : gate.days;
+            const eff = gate => Math.max(0, Number(gate.days)) / (gate.embedded ? 2 : 1);
             const upstreamDays   = this.upstream.reduce((s, g) => s + eff(g), 0);
             const downstreamDays = this.downstream.reduce((s, g) => s + eff(g), 0);
             const sprintDays = (parseInt(this.sprint.weeks) || 2) * 5;
@@ -44,7 +44,9 @@ document.addEventListener('alpine:init', () => {
 
             // Bottleneck: longest single non-embedded gate
             const all = [...this.upstream.map(g => ({...g, side:'up'})), ...this.downstream.map(g => ({...g, side:'down'}))];
-            const bottlenecks = [...all].sort((a, b) => eff(b) - eff(a)).slice(0, 3);
+            const gates = window.RadarRows?.labeled(all) ?? all;
+            const bottlenecks = gates.map(g => ({ ...g, days: eff(g) }))
+                    .filter(g => g.days > 0).sort((a, b) => b.days - a.days).slice(0, 3);
 
             // Cost of the wait time (team idle)
             const teamSize = parseInt(this.sprint.teamSize) || 6;
@@ -53,13 +55,13 @@ document.addEventListener('alpine:init', () => {
 
             // Verdict
             let verdict;
-            if (speedLossPct >= 80)      verdict = { label: 'WATER-SCRUM-FALL CONFIRMED',  color: 'text-red-400',    desc: 'Less than 20% of cycle time is actual sprint work. Embed SMEs in the squad immediately.' };
+            if (flowEfficiency <= 0.2)      verdict = { label: 'WATER-SCRUM-FALL CONFIRMED',  color: 'text-red-400',    desc: '20% or less of cycle time is actual sprint work. Embed SMEs in the squad immediately.' };
             else if (speedLossPct >= 60) verdict = { label: 'AGILE FACADE',                color: 'text-amber-400',  desc: 'Sprint exists but is buried inside waterfall gates. The squad can\'t move faster than the slowest gate.' };
             else if (speedLossPct >= 40) verdict = { label: 'GATE DRAG',                   color: 'text-yellow-400', desc: 'Some gates are hurting flow. Pick the top 2 to embed first.' };
             else                          verdict = { label: 'HEALTHY FLOW',                color: 'text-green-400',  desc: 'Most cycle time is actual work. Keep going.' };
 
             // Recommendations: which gates to embed
-            const recs = [...all].filter(g => !g.embedded).sort((a, b) => b.days - a.days).slice(0, 3)
+            const recs = gates.filter(g => !g.embedded && g.days > 0).sort((a, b) => b.days - a.days).slice(0, 3)
                 .map(g => `Embed ${g.name} into the squad (current ${g.days} days → halved or eliminated).`);
 
             this.result = { upstreamDays, downstreamDays, sprintDays, totalDays, flowEfficiency, speedLossPct, bottlenecks, waitCost, verdict, recs };
@@ -88,7 +90,7 @@ ${upList}
 ### Downstream gates
 ${dnList}
 
-### Top 3 bottlenecks
+### ${r.bottlenecks.length ? 'Longest effective delays' : 'No reported gate delays'}
 ${r.bottlenecks.map(b => '- ' + b.name + ' (' + b.days + 'd, ' + b.side + 'stream)').join('\n')}
 
 ## YOUR MISSION

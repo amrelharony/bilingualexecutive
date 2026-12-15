@@ -135,6 +135,8 @@ dialog.study-dialog {
     position: relative; isolation: isolate; overflow: hidden; min-width: 0; display: grid;
     justify-items: start; align-content: center; gap: .8rem; padding: 1.25rem max(1rem, 4%);
 }
+/* Decorative chapter watermark. The chapter number is included in the heading. */
+.academy-folio::before { content: attr(data-folio); }
 .academy-folio {
     position: absolute; z-index: -1; right: .3rem; bottom: -.15em;
     font: italic 400 clamp(6.5rem, 15vw, 11rem)/1 var(--academy-serif); color: #ffffff10; letter-spacing: -.08em;

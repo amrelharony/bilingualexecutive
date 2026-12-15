@@ -654,7 +654,14 @@
         const track = trackByTool.get(selected) || topic || chapter || goal
             || trackByTool.get(study.frequent[0]?.tool) || tracks.find(t => !study.chapters.includes(t.chapter)) || tracks[0];
         const matching = focus && records.find(r=>r.snapshot.tool===selected && r.savedAt===focus.savedAt &&
-            r.snapshot.taskKey===focus.snapshot.taskKey);
+            r.snapshot.taskKey===focus.snapshot.taskKey && (!live?.runId || live.runId===r.runId) &&
+            (!live?.fingerprint || live.fingerprint===r.snapshot.fingerprint));
+        // The live caption is intentionally compact. Teach needs the measurement
+        // from this exact receipt, never the last calculation in a different task.
+        if (matching && current && !current.preview && !current.otherTask) {
+            current.snapshot = {...matching.snapshot, ...live};
+            current.runId = matching.runId;
+        }
         if (matching) latest.set(selected,matching);
         const link = !focus || current?.preview || current?.otherTask || matching?.savedAt !== focus.savedAt ||
             matching?.snapshot.taskKey !== focus.snapshot.taskKey

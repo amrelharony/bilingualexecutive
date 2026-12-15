@@ -31,7 +31,7 @@ document.addEventListener('alpine:init', () => {
 
         addStakeholder() {
             if (this.stakeholders.length >= 5) return;
-            this.stakeholders.push({ name: 'Stakeholder ' + (this.stakeholders.length + 1), q1: 3, q2: 3, q3: 3, q4: 3, influence: 3 });
+            this.stakeholders.push({ name: window.RadarRows.next(this.stakeholders, 'Stakeholder'), q1: 3, q2: 3, q3: 3, q4: 3, influence: 3 });
         },
 
         removeStakeholder(index) {
@@ -41,9 +41,7 @@ document.addEventListener('alpine:init', () => {
 
         calculate() {
             Alpine.store('gamification').trackToolUse('resisttype', 'radar');
-            this.loading = true;
-            this.result = null;
-            setTimeout(() => { this.runAnalysis(); this.loading = false; }, 600);
+            this.runAnalysis();
         },
 
         classifyArchetype(q1, q2, q3, q4) {
@@ -56,7 +54,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         runAnalysis() {
-            const analyzed = this.stakeholders.map(s => {
+            const analyzed = (window.RadarRows?.labeled(this.stakeholders) ?? this.stakeholders).map(s => {
                 const q1 = Math.max(1, Math.min(5, parseInt(s.q1) || 3));
                 const q2 = Math.max(1, Math.min(5, parseInt(s.q2) || 3));
                 const q3 = Math.max(1, Math.min(5, parseInt(s.q3) || 3));

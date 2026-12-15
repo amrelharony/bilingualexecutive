@@ -37,14 +37,15 @@ document.addEventListener('alpine:init', () => {
         ],
         result: null,
         loading: false,
+        calculationTimer: null,
         chartInstance: null,
 
         calculate() {
             Alpine.store('gamification').trackToolUse('greenlight', 'forge');
             Alpine.store('gamification').trackCalculation('Green Light Protocol');
-            this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runMath(); this.loading = false; }, 600);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 600);
         },
 
         runMath() {
@@ -226,6 +227,7 @@ TONE: Authoritative but empathetic. Think McKinsey culture report meets team coa
         },
 
         reset() {
+            window.ForgeRuns?.cancel(this);
             this.inputs = {
                 escalationTrigger: 'production_incident', responseSLA: 4,
                 noBlameGuarantee: 'We commit to treating every escalation as a learning opportunity. No individual will face disciplinary action for raising concerns, reporting failures, or making good-faith decisions that led to unintended outcomes. This guarantee is backed by leadership and applies without exception.',

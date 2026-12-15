@@ -10,6 +10,7 @@ document.addEventListener('alpine:init', () => {
         ],
         metrics: null,
         loading: false,
+        calculationTimer: null,
 
         addStep() {
             this.steps.push({ 
@@ -29,14 +30,11 @@ document.addEventListener('alpine:init', () => {
 
         calculate() {
             Alpine.store('gamification').trackToolUse('flow', 'forge'); Alpine.store('gamification').trackCalculation('Flow Efficiency');
-            this.loading = true;
             this.metrics = null;
 
             // Simulate "Process Mapping"
-            setTimeout(() => {
-                this.runMath();
-                this.loading = false;
-            }, 600);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 600);
         },
 
         runMath() {
@@ -46,12 +44,17 @@ document.addEventListener('alpine:init', () => {
 
             // 1. Flow Efficiency Ratio
             // Formula: (Value Add Time / Total Lead Time) * 100
-            const efficiency = totalLeadTime === 0 ? 0 : Math.round((totalWork / totalLeadTime) * 100);
+            if (!Number.isFinite(totalLeadTime) || totalLeadTime <= 0) {
+                this.metrics = null;
+                _toast("Enter work or wait time for at least one step.", "warning");
+                return;
+            }
+            const efficiency = Math.round((totalWork / totalLeadTime) * 100);
 
             // 2. Bottleneck Identification
             // Find the step with the highest Wait Time
             if (this.steps.length === 0) return;
-            const bottleneckStep = this.steps.reduce((prev, current) => (prev.wait > current.wait) ? prev : current);
+            const bottleneckStep = totalWait > 0 ? this.steps.reduce((prev, current) => Number(prev.wait) > Number(current.wait) ? prev : current) : null;
 
             // 3. Diagnosis
             let verdict = "";
@@ -96,12 +99,12 @@ document.addEventListener('alpine:init', () => {
 - **Waste (Wait Time):** ${m.totalWait} ${this.unit}
 
 ## BOTTLENECK
-Step: "${m.bottleneck.name}" (Wait Time: ${m.bottleneck.wait} ${this.unit})
+${m.bottleneck ? `Step: "${m.bottleneck.name}" (Wait Time: ${m.bottleneck.wait} ${this.unit})` : "No waiting time recorded."}
 
 ## MISSION
-1. Identify the root cause of the wait time at the bottleneck.
+1. ${m.bottleneck ? "Identify what causes the longest delay." : "Check that no delays were overlooked and explain how to sustain this flow."}
 2. Propose a way to run steps in parallel instead of sequence.
-3. Calculate the cost savings if efficiency improves to 50%.`;
+3. ${m.efficiency < 50 ? "Estimate savings at 50% efficiency." : "Identify the quality risks of further changes."}`;
         }
     }));
 });

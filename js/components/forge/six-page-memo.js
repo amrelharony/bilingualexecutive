@@ -14,6 +14,7 @@ document.addEventListener('alpine:init', () => {
 
         memoText: '',
         loading: false,
+        calculationTimer: null,
         result: null,
 
         // Common known acronyms that ARE allowed without expansion (industry baseline)
@@ -50,11 +51,13 @@ I am asking the committee to approve the $1.4M budget, name the accountable exec
         init() { },
 
         loadSample() {
+            window.ForgeRuns?.cancel(this);
             this.memoText = this.sampleMemo;
             this.result = null;
         },
 
         clear() {
+            window.ForgeRuns?.cancel(this);
             this.memoText = '';
             this.result = null;
         },
@@ -65,9 +68,9 @@ I am asking the committee to approve the $1.4M budget, name the accountable exec
                 Alpine.store('gamification')?.trackCalculation('Six-Page Memo Enforcer');
             } catch (_) {}
 
-            this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runAnalysis(); this.loading = false; }, 400);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runAnalysis(), 400);
         },
 
         runAnalysis() {

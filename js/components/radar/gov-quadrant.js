@@ -28,7 +28,7 @@ document.addEventListener('alpine:init', () => {
             Alpine.store('gamification').trackToolUse('govquadrant', 'radar');
             this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runAnalysis(); this.loading = false; }, 600);
+            try { this.runAnalysis(); } finally { this.loading = false; }
         },
 
         runAnalysis() {

@@ -32,6 +32,7 @@ document.addEventListener('alpine:init', () => {
         ],
 
         loading: false,
+        calculationTimer: null,
         result: null,
 
         init() {
@@ -51,15 +52,17 @@ document.addEventListener('alpine:init', () => {
                 Alpine.store('gamification')?.trackCalculation('Reskilling Planner');
             } catch (_) {}
 
-            this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runMath(); this.loading = false; }, 400);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 400);
         },
 
         runMath() {
             const p = this.program;
+            if (!(p.programDurationMo > 0)) { this.result = null; return; }
             const atRiskHeadcount   = Math.round(p.totalHeadcount * (p.atRiskPct / 100));
             const redeploymentGoal  = Math.round(p.totalHeadcount * (p.redeploymentTarget / 100));
+            const seatGap = Math.max(0, redeploymentGoal - atRiskHeadcount);
 
             // Budget = headcount × $/seat × sum(module cost multipliers)
             const moduleMult = this.selectedModules.reduce((s, m) => s + m.costMult, 0);
@@ -82,6 +85,12 @@ document.addEventListener('alpine:init', () => {
             if (this.selectedModules.length === 0) {
                 verdict = 'NO MODULES'; verdictColor = 'text-slate-400'; verdictBg = 'bg-slate-500/10';
                 verdictTitle = 'Pick at least one curriculum module.'; verdictDesc = ''; action = '';
+            } else if (seatGap || !atRiskHeadcount) {
+                verdict = 'CHECK TRAINING CAPACITY';
+                verdictTitle = seatGap ? seatGap.toLocaleString() + ' more training seats needed.' : 'No learners are funded.';
+                verdictDesc = 'The target is ' + redeploymentGoal.toLocaleString() + ' people across the whole workforce. The program funds ' + atRiskHeadcount.toLocaleString() + ' learners.';
+                action = 'Review the number of funded seats and the workforce target before making a commitment.';
+                verdictColor = 'text-amber-400'; verdictBg = 'bg-amber-500/15 border-amber-500/40';
             } else if (hrsPerWeek > 8) {
                 verdict = 'OVERLOADED CURRICULUM';
                 verdictTitle = `Overloaded — ${hrsPerWeek} hrs/wk per learner is unsustainable alongside their day job.`;
@@ -103,7 +112,7 @@ document.addEventListener('alpine:init', () => {
             }
 
             this.result = {
-                atRiskHeadcount, redeploymentGoal, totalCostK, totalCostM,
+                atRiskHeadcount, redeploymentGoal, seatGap, totalCostK, totalCostM,
                 costPerHead, costRatio,
                 moduleCount: this.selectedModules.length,
                 totalHrsPerLearner: Math.round(totalHrsPerLearner), hrsPerWeek,
@@ -132,7 +141,7 @@ document.addEventListener('alpine:init', () => {
 - **Program**: ${this.program.programName}
 - **Total headcount**: ${this.program.totalHeadcount}
 - **At-risk staff** (in roles facing automation): ${r.atRiskHeadcount} (${this.program.atRiskPct}%)
-- **Redeployment commitment**: ${r.redeploymentGoal} learners (${this.program.redeploymentTarget}%)
+- **Redeployment target**: ${r.redeploymentGoal} people (${this.program.redeploymentTarget}% of all staff). Additional seats needed: ${r.seatGap}.
 - **Duration**: ${this.program.programDurationMo} months
 - **Total budget**: $${r.totalCostM.toFixed(1)}M ($${r.costPerHead}K/learner — ${r.costRatio}× OCBC's $${(r.ocbcBenchmark.costM * 1000 / r.ocbcBenchmark.staff).toFixed(2)}K)
 - **Curriculum load**: ${r.totalHrsPerLearner} hrs total per learner (${r.hrsPerWeek} hrs/wk)
@@ -143,7 +152,7 @@ ${moduleList}
 ## YOUR MISSION
 1. **Honest read** (3 sentences): Will the at-risk staff actually take this program seriously, or will it become "compliance training nobody completes"?
 2. **The OCBC parallel**: Briefly explain how OCBC achieved $20M / 29K-staff / 1,300-redeployed. What ONE element from their playbook is your plan missing?
-3. **The redeployment commitment**: How do you LOCK IN the redeployment number so HR can't quietly drop it when the budget gets tight?
+3. **The redeployment commitment**: Compare the workforce target with funded seats and address any shortfall before committing.
 4. **The curriculum sequence**: Order the selected modules into a 4-quarter sequence. Which module MUST come first to unlock the others?
 5. **Anti-pattern watch**: Name the failure mode where the program "succeeds" (high completion rate) but at month 18 the at-risk staff are still in their old roles.
 6. **Comms paragraph**: Draft 80 words for the all-staff announcement that explains the program WITHOUT triggering panic among the staff who weren't selected.

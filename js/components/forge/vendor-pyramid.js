@@ -10,6 +10,7 @@ document.addEventListener('alpine:init', () => {
         contractOptions: ['T&M', 'Fixed', 'Outcome'],
         result: null,
         loading: false,
+        calculationTimer: null,
         chartInstance: null,
 
         addVendor() {
@@ -29,15 +30,15 @@ document.addEventListener('alpine:init', () => {
         calculate() {
             Alpine.store('gamification').trackToolUse('vendorpyramid', 'forge');
             Alpine.store('gamification').trackCalculation('Vendor Pyramid');
-            this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runMath(); this.loading = false; }, 600);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 600);
         },
 
         _scoreVendor(vendor) {
-            const align = parseInt(vendor.strategicAlign) || 1;
-            const risk = parseInt(vendor.riskScore) || 1;
-            const innovation = parseInt(vendor.innovationScore) || 1;
+            const align = Number(vendor.strategicAlign) || 1;
+            const risk = Number(vendor.riskScore) || 1;
+            const innovation = Number(vendor.innovationScore) || 1;
             const contract = vendor.contractType;
 
             // Contract score: Outcome=5, Fixed=3, T&M=1
@@ -241,6 +242,7 @@ TONE: Strategic procurement, data-driven, focused on value creation not cost cut
         },
 
         reset() {
+            window.ForgeRuns?.cancel(this);
             this.vendors = [
                 { id: 1, name: 'CloudScale Inc.', strategicAlign: 5, riskScore: 4, innovationScore: 5, contractType: 'Outcome', annualSpend: 2400000 },
                 { id: 2, name: 'DevTools Corp', strategicAlign: 3, riskScore: 2, innovationScore: 4, contractType: 'T&M', annualSpend: 800000 },

@@ -4,6 +4,7 @@ document.addEventListener('alpine:init', () => {
         // Translates plain-English risk policy into structured JSON-DMN rules
         // with auto-generated test cases (passing + edge + failing).
         loading: false,
+        calculationTimer: null,
         result: null,
 
         input: {
@@ -250,9 +251,9 @@ Manual review required if:
                 Alpine.store('gamification')?.trackToolUse('policyencoder', 'forge');
                 Alpine.store('gamification')?.trackCalculation('Policy Encoder');
             } catch (_) {}
-            this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runCompile(); this.loading = false; }, 600);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runCompile(), 600);
         },
 
         runCompile() {

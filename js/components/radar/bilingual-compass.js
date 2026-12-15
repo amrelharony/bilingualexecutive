@@ -71,7 +71,7 @@ document.addEventListener('alpine:init', () => {
 
             this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runMath(); this.loading = false; }, 400);
+            try { this.runMath(); } finally { this.loading = false; }
         },
 
         runMath() {

@@ -44,9 +44,7 @@ document.addEventListener('alpine:init', () => {
 
         calculate() {
             Alpine.store('gamification').trackToolUse('expgap', 'radar');
-            this.loading = true;
-            this.result = null;
-            setTimeout(() => { this.runAnalysis(); this.loading = false; }, 600);
+            this.runAnalysis();
         },
 
         getGapColor(weightedGap) {

@@ -12,6 +12,7 @@ document.addEventListener('alpine:init', () => {
         filterRisk: 0,
         result: null,
         loading: false,
+        calculationTimer: null,
         chartInstance: null,
 
         presets: [
@@ -74,12 +75,13 @@ document.addEventListener('alpine:init', () => {
             Alpine.store('gamification').trackToolUse('jargonbuilder', 'forge');
             Alpine.store('gamification').trackCalculation('Jargon Builder');
             if (this.terms.length === 0) return _toast('Add at least one term.', 'warning');
-            this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runMath(); this.loading = false; }, 600);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 600);
         },
 
         runMath() {
+            if (!this.terms.length) { this.result = null; return; }
             const total = this.terms.length;
             const avgRisk = this.terms.reduce((sum, t) => sum + t.miscommunicationRisk, 0) / total;
 
@@ -203,6 +205,7 @@ TONE: Clear, empathetic, zero condescension. Think bilingual diplomat who bridge
         },
 
         reset() {
+            window.ForgeRuns?.cancel(this);
             this.inputs = { techTerm: '', businessTranslation: '', context: '', example: '', miscommunicationRisk: 3 };
             this.terms = [];
             this.searchQuery = '';

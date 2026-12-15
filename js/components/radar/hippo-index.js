@@ -80,7 +80,7 @@ document.addEventListener('alpine:init', () => {
             Alpine.store('gamification').trackToolUse('hippo', 'radar');
             this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runAnalysis(); this.loading = false; }, 600);
+            try { this.runAnalysis(); } finally { this.loading = false; }
         },
 
         runAnalysis() {
@@ -145,7 +145,10 @@ document.addEventListener('alpine:init', () => {
             // Correlation analysis
             const hippoSuccessRate = hippoDecisions > 0 ? Math.round((hippoSuccesses / hippoDecisions) * 100) : 0;
             const dataSuccessRate = dataDecisions > 0 ? Math.round((dataSuccesses / dataDecisions) * 100) : 0;
-            const correlationDelta = dataSuccessRate - hippoSuccessRate;
+            const correlationDelta = dataDecisions && hippoDecisions ? dataSuccessRate - hippoSuccessRate : null;
+            const comparison = correlationDelta === null ? 'Both groups need recorded decisions' :
+                correlationDelta === 0 ? 'Equal success rates' : correlationDelta > 0 ? 'Data-led decisions ahead' : 'Overrides ahead';
+            const deltaLabel = correlationDelta === null ? 'N/A' : Math.abs(correlationDelta) + ' pp';
 
             let verdict, verdictColor, verdictDescription;
             if (hippoScore >= 70) {
@@ -165,7 +168,7 @@ document.addEventListener('alpine:init', () => {
                 analyzed, hippoScore, decisionQualityRatio, verdict, verdictColor, verdictDescription,
                 hippoCount: hippoDecisions, dataCount: dataDecisions,
                 hippoOverrideCost, overrideFailureRate: Math.round(overrideFailureRate * 100),
-                hippoSuccessRate, dataSuccessRate, correlationDelta, worstArea
+                hippoSuccessRate, dataSuccessRate, correlationDelta, comparison, deltaLabel, hippoDecisions, dataDecisions, worstArea
             };
 
             // Render bar chart: scenario scores
@@ -205,8 +208,8 @@ ${this.historyTrend.label !== 'insufficient' ? `- **Trend:** ${this.historyTrend
 - **HIPPO Decisions:** ${r.hippoCount} | **Data Decisions:** ${r.dataCount}
 - **HIPPO Override Failure Rate:** ${r.overrideFailureRate}%
 - **Estimated HIPPO Override Cost:** $${r.hippoOverrideCost}K (avg project value x failure rate x override count)
-- **HIPPO Success Rate:** ${r.hippoSuccessRate}% vs **Data-Driven Success Rate:** ${r.dataSuccessRate}%
-- **Correlation Delta:** Data-driven decisions succeed ${r.correlationDelta}% more often
+- **Override success rate:** ${r.hippoDecisions ? r.hippoSuccessRate + "%" : "N/A"} (n=${r.hippoDecisions}) vs **Data-led success rate:** ${r.dataDecisions ? r.dataSuccessRate + "%" : "N/A"} (n=${r.dataDecisions})
+- **Correlation Delta:** ${r.comparison} (${r.deltaLabel})
 
 ## SCENARIO BREAKDOWN
 ${scenarioLines}
@@ -218,7 +221,7 @@ ${scenarioLines}
 1. **${r.worstArea.title}** is the most HIPPO-driven area with $${r.worstArea.projectValue}K at stake. Design a decision-making framework that structurally prevents opinion-override in this specific domain.
 2. The data shows HIPPO decisions fail ${r.overrideFailureRate}% of the time, costing ~$${r.hippoOverrideCost}K. Present this as a board-ready business case for investing in data-driven decision infrastructure.
 3. Propose 3 "Nudge Interventions" that shift culture from HIPPO to data without threatening senior leaders' authority.
-4. Data-driven decisions succeed ${r.correlationDelta}% more often. Design a "Decision Log" template that makes this correlation visible to the entire organization.
+4. ${r.comparison} (${r.deltaLabel}). Design a "Decision Log" template that makes this correlation visible to the entire organization.
 
 TONE: Diplomatic but unflinching, behaviorally informed, practical.`;
         }

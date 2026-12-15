@@ -449,7 +449,7 @@
             // the focused control. Keep the hint visible above its row.
             slot.append(help);extra.append(slot);row.before(extra);
             help=extra;
-        } else (field.closest('label') || field).before(help);
+        } else (field.closest('[data-field-advice-group]') || field.closest('label') || field).before(help);
         const old=field.getAttribute('aria-describedby');
         field.setAttribute('aria-describedby',[old,text.id].filter(Boolean).join(' '));
         text.textContent=fieldAdvice(field);

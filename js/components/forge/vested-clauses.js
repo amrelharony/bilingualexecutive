@@ -36,6 +36,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         loading: false,
+        calculationTimer: null,
         result: null,
 
         init() {},
@@ -48,9 +49,9 @@ document.addEventListener('alpine:init', () => {
                 Alpine.store('gamification')?.trackCalculation('Vested Clauses');
             } catch (_) {}
 
-            this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runMath(); this.loading = false; }, 400);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 400);
         },
 
         runMath() {
@@ -60,9 +61,11 @@ document.addEventListener('alpine:init', () => {
             // ── KPI scoring: per-KPI achievement % toward target ──
             const kpiResults = this.kpis.map(k => {
                 const cur = parseFloat(k.current) || 0;
-                const tgt = parseFloat(k.target)  || 1;
+                const tgt = Number(k.target);
                 let pct;
-                if (k.lowerIsBetter) {
+                if (tgt === 0) {
+                    pct = k.lowerIsBetter && cur !== 0 ? 0 : 100;
+                } else if (k.lowerIsBetter) {
                     // Lower = better. Achievement = how far below target you are.
                     // Hit at target = 100%, half target = 200% (capped).
                     pct = Math.max(0, Math.min(150, Math.round((tgt / Math.max(cur, 0.01)) * 100)));

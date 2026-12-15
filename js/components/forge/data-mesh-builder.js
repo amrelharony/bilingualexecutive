@@ -9,6 +9,7 @@ document.addEventListener('alpine:init', () => {
         dependencies: [],
         result: null,
         loading: false,
+        calculationTimer: null,
         chartInstance: null,
 
         addDomain() {
@@ -46,9 +47,9 @@ document.addEventListener('alpine:init', () => {
         calculate() {
             Alpine.store('gamification').trackToolUse('datamesh', 'forge');
             Alpine.store('gamification').trackCalculation('Data Mesh Topology');
-            this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runMath(); this.loading = false; }, 600);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 600);
         },
 
         // DFS-based circular dependency detection

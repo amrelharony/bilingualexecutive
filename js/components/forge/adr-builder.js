@@ -27,6 +27,10 @@ document.addEventListener('alpine:init', () => {
         ],
 
         winner: null,
+        winningMargin: 0,
+        matrixIssue: '',
+
+        init() { this.calculate(); },
 
         // Demo Data
         loadDemo() {
@@ -61,25 +65,22 @@ document.addEventListener('alpine:init', () => {
         },
 
         calculate() {
-            let maxScore = -1;
-            let winningOption = null;
-
+            const valid = n => Number.isInteger(Number(n)) && n >= 1 && n <= 5;
+            const invalid = this.criteria.some(c => !valid(c.weight) || this.options.some(o => !valid(o.scores[c.id])));
+            this.winningMargin = 0;
+            if (invalid) {
+                this.options.forEach(o => { o.total = null; });
+                this.winner = null;
+                this.matrixIssue = 'Enter whole numbers from 1 to 5 for every weight and score.';
+                return;
+            }
             this.options.forEach(opt => {
-                let sum = 0;
-                this.criteria.forEach(crit => {
-                    const s = parseInt(opt.scores[crit.id] || 0, 10);
-                    const w = parseInt(crit.weight || 0, 10);
-                    sum += (s * w);
-                });
-                opt.total = sum;
-
-                if (sum > maxScore) {
-                    maxScore = sum;
-                    winningOption = opt;
-                }
+                opt.total = this.criteria.reduce((sum, c) => sum + c.weight * opt.scores[c.id], 0);
             });
-
-            this.winner = winningOption;
+            const [first, second] = [...this.options].sort((a, b) => b.total - a.total);
+            this.winningMargin = first.total - second.total;
+            this.winner = this.winningMargin > 0 ? first : null;
+            this.matrixIssue = this.winner ? '' : 'Tie at ' + first.total + ' points. Add a deciding criterion or review the weights before drafting the decision.';
         },
 
         // --- ADVANCED PROMPT GENERATOR ---

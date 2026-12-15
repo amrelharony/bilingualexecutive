@@ -3,6 +3,7 @@
         // Tier A #3 — The Architectural Geology Scanner
         // Anchored to: Ch.2 Spaghetti Architecture, Power Plant analogy, Anti-Corruption Layer, Legacy Modernization Ladder
         loading: false,
+        calculationTimer: null,
         result: null,
         history: [],
         chartInstance: null,
@@ -88,9 +89,9 @@
         calculate() {
             Alpine.store('gamification').trackToolUse('geology', 'forge');
             Alpine.store('gamification').trackCalculation('Geology Scanner');
-            this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runMath(); this.loading = false; }, 600);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 600);
         },
 
         runMath() {

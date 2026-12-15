@@ -137,7 +137,9 @@ document.addEventListener('alpine:init', () => {
         _unloadHandler: null,
         _pagehideHandler: null,
         _setupUnloadTracking() {
+            let sent = false;
             const sendEnd = () => {
+                if (sent) return;
                 const duration = Date.now() - this._sessionStart;
                 const appStore = Alpine.store('app');
                 if (!appStore?.supabase) return;
@@ -152,6 +154,7 @@ document.addEventListener('alpine:init', () => {
                 });
                 const url = appStore.supabaseUrl + '/rest/v1/visitor_analytics';
                 const key = appStore.supabaseKey;
+                sent = true;
                 try {
                     fetch(url, {
                         method: 'POST',
@@ -163,7 +166,7 @@ document.addEventListener('alpine:init', () => {
                         },
                         body: payload,
                         keepalive: true,
-                    });
+                    }).catch(() => {}); // Unload is best effort. A blocked request cannot be retried here.
                 } catch (_) {}
             };
             this._unloadHandler = sendEnd;

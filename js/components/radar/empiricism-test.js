@@ -28,7 +28,7 @@ document.addEventListener('alpine:init', () => {
         calculate() {
             try { Alpine.store('gamification')?.trackToolUse('empiricism', 'radar'); Alpine.store('gamification')?.trackCalculation('Empiricism Test'); } catch (_) {}
             this.loading = true; this.result = null;
-            setTimeout(() => { this.runAnalysis(); this.loading = false; }, 400);
+            try { this.runAnalysis(); } finally { this.loading = false; }
         },
 
         runAnalysis() {

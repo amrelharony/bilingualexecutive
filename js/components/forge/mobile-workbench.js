@@ -1,3 +1,30 @@
+// Calculations run after a short delay. Only the most recent, unedited request
+// may write a report, chart or history entry. The timer belongs to this tool.
+window.ForgeRuns = {
+    cancel(model) {
+        if (model?.calculationTimer == null) return false;
+        clearTimeout(model.calculationTimer);
+        model.calculationTimer = null;
+        model.loading = false;
+        return true;
+    },
+
+    // Isolated what-if models use a synchronous setTimeout shim instead.
+    scheduler(model) {
+        return (compute, delay) => {
+            this.cancel(model);
+            model.loading = true;
+            const job = setTimeout(() => {
+                if (model.calculationTimer !== job) return;
+                model.calculationTimer = null;
+                try { compute(); }
+                finally { model.loading = false; }
+            }, delay);
+            model.calculationTimer = job;
+        };
+    }
+};
+
 document.addEventListener('alpine:init', () => {
     const phone = window.matchMedia('(max-width: 699px)');
 
@@ -8,6 +35,7 @@ document.addEventListener('alpine:init', () => {
     function fieldError(field) {
         const name = fieldName(field);
         if (field.validity.badInput) return name + ' needs a number.';
+        if (field.id === 'forge-shields-volume-bankcapital' && field.validity.rangeUnderflow) return 'Bank capital must be greater than zero.';
         if (field.validity.valueMissing) return 'Enter a value for ' + name + '.';
         if (field.validity.rangeUnderflow || field.validity.rangeOverflow) {
             if (field.min !== '' && field.max !== '') return name + ' must be between ' + field.min + ' and ' + field.max + '.';
@@ -39,13 +67,21 @@ document.addEventListener('alpine:init', () => {
 
         function check() {
             clear();
-            const field = Array.from(panel.querySelectorAll('input, textarea, select')).find(el =>
+            let field = Array.from(panel.querySelectorAll('input, textarea, select')).find(el =>
                 el.willValidate && el.getClientRects().length && !el.validity.valid);
+            let issue;
+            if (!field && (id === 'flow' || id === 'vsm')) {
+                const times = [...panel.querySelectorAll('input[id*="-step-work"], input[id*="-step-wait"]')];
+                if (times.length && !times.some(input => input.valueAsNumber > 0)) {
+                    field = times[0];
+                    issue = 'Enter work or wait time for at least one step.';
+                }
+            }
             if (!field) return true;
             invalid = field;
             field.setAttribute('aria-invalid', 'true');
             field.setAttribute('aria-describedby', [field.getAttribute('aria-describedby'), alert.id].filter(Boolean).join(' '));
-            alert.textContent = fieldError(field);
+            alert.textContent = issue || fieldError(field);
             alert.hidden = false;
             (field.closest('label') || field).after(alert);
             field.focus({ preventScroll: true });
@@ -54,6 +90,7 @@ document.addEventListener('alpine:init', () => {
         }
 
         function recheck(event) {
+            if (invalid && (id === 'flow' || id === 'vsm') && invalid.validity.valid && event.target.valueAsNumber > 0) clear();
             if (event.target !== invalid) return;
             if (invalid.validity.valid) clear();
             else alert.textContent = fieldError(invalid);
@@ -177,8 +214,27 @@ document.addEventListener('alpine:init', () => {
             });
         }
 
+        function showStale(value) {
+            stale.hidden = !value;
+            for (const button of results.querySelectorAll('.tool-prompt-action')) {
+                if (value && !button.disabled) {
+                    button.dataset.forgeStale = '';
+                    button.disabled = true;
+                } else if (!value && button.hasAttribute('data-forge-stale')) {
+                    delete button.dataset.forgeStale;
+                    button.disabled = false;
+                }
+            }
+        }
+
         function markChanged(event) {
-            if (run && hasResult && !event.target.closest('.forge-field-guide, [data-forge-display-unit]')) stale.hidden = false;
+            if (event.target.closest('.forge-field-guide, [data-forge-display-unit], .run-review')) return;
+            if (window.ForgeRuns.cancel(Alpine.$data(tool))) pending = false;
+            if (run && hasResult) showStale(true);
+        }
+
+        function editList(event) {
+            if (event.target.closest('[data-amr-manipulate="remove"]')) markChanged(event);
         }
 
         function requestReport(event) {
@@ -200,6 +256,7 @@ document.addEventListener('alpine:init', () => {
             Alpine.nextTick(() => run?.click());
         });
         inputs.addEventListener('click', requestReport, true);
+        results.addEventListener('click', editList, true);
         inputs.addEventListener('input', markChanged);
         inputs.addEventListener('change', markChanged);
         const updateGuide = () => Alpine.nextTick(() => guides[current].update());
@@ -214,13 +271,12 @@ document.addEventListener('alpine:init', () => {
             nav.hidden = !hasResult;
             grid.classList.toggle('forge-has-results', hasResult);
             guides[1].card.hidden = !hasResult;
+            showStale(false);
             if (!hasResult) {
-                stale.hidden = true;
                 if (current) select(0, false);
                 if (value?.error) pending = false;
                 return;
             }
-            stale.hidden = true;
             if (pending) {
                 pending();
                 pending = false;
@@ -229,7 +285,9 @@ document.addEventListener('alpine:init', () => {
         }));
         cleanup(() => {
             removeReview?.();
+            window.ForgeRuns.cancel(Alpine.$data(tool));
             inputs.removeEventListener('click', requestReport, true);
+            results.removeEventListener('click', editList, true);
             inputs.removeEventListener('input', markChanged);
             inputs.removeEventListener('change', markChanged);
             phone.removeEventListener('change', updateGuide);

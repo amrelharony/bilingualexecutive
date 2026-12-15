@@ -12,6 +12,7 @@ document.addEventListener('alpine:init', () => {
         },
         result: null,
         loading: false,
+        calculationTimer: null,
         chartInstance: null,
 
         bizLabels: {
@@ -61,13 +62,10 @@ document.addEventListener('alpine:init', () => {
             Alpine.store('gamification').trackToolUse('skillmatrix', 'forge');
             Alpine.store('gamification').trackCalculation('Skills Matrix');
 
-            this.loading = true;
             this.result = null;
 
-            setTimeout(() => {
-                this.runMath();
-                this.loading = false;
-            }, 600);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 600);
         },
 
         runMath() {
@@ -256,6 +254,7 @@ TONE: Developmental, data-driven, career-strategic. Think executive coaching mee
         },
 
         reset() {
+            window.ForgeRuns?.cancel(this);
             this.inputs = {
                 bizSkills: { pnl: 3, risk: 3, regulation: 3, strategy: 3, customer: 3, marketing: 3, operations: 3, hr: 3, compliance: 3, governance: 3 },
                 techSkills: { cloud: 3, api: 3, data: 3, aiml: 3, devops: 3, security: 3, architecture: 3, ux: 3, agile: 3, analytics: 3 }

@@ -10,6 +10,9 @@ document.addEventListener('alpine:init', () => {
         teams: [],
         trainingLevels: { Low: 5, Med: 15, High: 25 },
         milestoneHit: false,
+        teamCount: 1,
+        trainingLevel: 'Med',
+        get projectedCost() { return this.teamCount * this.trainingLevels[this.trainingLevel]; },
 
         start() {
             Alpine.store('gamification').trackToolUse('lighthousescale', 'sims');
@@ -17,6 +20,8 @@ document.addEventListener('alpine:init', () => {
             this.gameOver = false;
             this.round = 1;
             this.milestoneHit = false;
+            this.teamCount = 1;
+            this.trainingLevel = 'Med';
             this.teams = [{ id: 1, name: 'Lighthouse Team', quality: 100, launched: 0 }];
             this.history = [];
             this.outcome = null;
@@ -31,8 +36,10 @@ document.addEventListener('alpine:init', () => {
         },
 
         scaleDecision(newTeams, trainingLevel, draw = Math.random) {
+            if (!this.active || this.gameOver || !Object.hasOwn(this.trainingLevels, trainingLevel)) return;
             newTeams = Math.max(0, Math.min(3, parseInt(newTeams) || 0));
-            const trainingCost = this.trainingLevels[trainingLevel] || 15;
+            const totalCost = this.trainingLevels[trainingLevel] * newTeams;
+            if (totalCost > this.metrics.budget) return false;
             const trainingBonus = trainingLevel === 'High' ? 15 : trainingLevel === 'Med' ? 8 : 0;
 
             // Cultural resistance grows with total teams
@@ -55,7 +62,6 @@ document.addEventListener('alpine:init', () => {
             if (newTeams >= 2) patienceDrop -= 5;
 
             // Budget cost
-            const totalCost = trainingCost * Math.max(1, newTeams);
             this.metrics.budget -= totalCost;
             this.metrics.trainingSpend += totalCost;
 
@@ -67,7 +73,7 @@ document.addEventListener('alpine:init', () => {
                 const degradation = 15 - trainingBonus;
                 const roll = Math.round(draw() * 6 - 3);
                 qualityRolls.push(roll);
-                const newQuality = Math.max(30, baseQ - degradation + roll);
+                const newQuality = Math.min(100, Math.max(30, baseQ - degradation + roll));
                 const team = { id: this.teams.length + 1, name: `Team ${this.teams.length + 1}`, quality: newQuality, launched: this.round };
                 this.teams.push(team);
                 addedTeams.push(team);
@@ -77,7 +83,8 @@ document.addEventListener('alpine:init', () => {
             this.teams.forEach(t => {
                 if (addedTeams.includes(t)) return;
                 const resistanceDrag = Math.round(this.metrics.culturalResistance / this.teams.length);
-                if (trainingLevel === 'High') t.quality = Math.min(100, t.quality + 5 - resistanceDrag);
+                if (!newTeams) t.quality = Math.max(30, t.quality - resistanceDrag);
+                else if (trainingLevel === 'High') t.quality = Math.min(100, t.quality + 5 - resistanceDrag);
                 else if (trainingLevel === 'Med') t.quality = Math.max(30, t.quality - resistanceDrag + 2);
                 else t.quality = Math.max(30, t.quality - 5 - resistanceDrag);
             });
@@ -157,7 +164,8 @@ document.addEventListener('alpine:init', () => {
                 patience: this.metrics.execPatience,
                 resistance: this.metrics.culturalResistance,
                 trainingSpend: this.metrics.trainingSpend,
-                endingDescription: endingDescriptions[reason],
+                budgetRemaining: this.metrics.budget,
+                endingDescription: endingDescriptions[reason] + ' Training cost $' + this.metrics.trainingSpend + 'M of $200M. Remaining budget $' + this.metrics.budget + 'M.',
                 summary: `${archetype}: ${this.teams.length} teams, ${this.metrics.avgQuality}% quality, ${this.metrics.execPatience}% patience. ${won ? 'SUCCESS' : 'FAILURE'}. Score: ${score}.`
             };
 
@@ -174,6 +182,7 @@ document.addEventListener('alpine:init', () => {
         restart() {
             this.active = false;
             this.gameOver = false;
+            this.outcome = null;
         },
 
         generatePrompt() {

@@ -321,7 +321,7 @@
     })),(a,d)=>{
         const s=model(a,'capabilities riskEvents maxRounds startMigration endTurn',{
             round:1,vendorCostBase:60,migrated:[],inProgress:[],parallelThisTurn:0,
-            metrics:{budget:100,totalSpent:0,vendorCostPaid:0,migratedCount:0,riskEventsHit:0,totalRiskCost:0}});
+            metrics:{budget:a.startingBudget,totalSpent:0,vendorCostPaid:0,migratedCount:0,riskEventsHit:0,totalRiskCost:0}});
         for(const [round,index,event] of d.choices){
             guard(round>=s.round&&round<=d.round);
             while(s.round<round)s.endTurn();
@@ -351,19 +351,19 @@
     const levels=['Low','Med','High'];
     tools('lighthousescale',{choices:list(5,tuple(int(2),list(3,int(3,-3)))),teams:int(3),training:int(2)},active(a=>({
         choices:a.history.map(h=>[levels.indexOf(h.trainingLevel),h.qualityRolls]),
-        teams:Number(a.$refs?.teamCount?.value??1),training:levels.indexOf(a.$refs?.trainingLevel?.value??'Med')
+        teams:a.teamCount,training:levels.indexOf(a.trainingLevel)
     })),(a,d)=>{
         const s=model(a,'maxRounds trainingLevels scaleDecision',{
             round:1,milestoneHit:false,teams:[{id:1,name:'Lighthouse Team',quality:100,launched:0}],
             metrics:{totalTeams:1,avgQuality:100,execPatience:100,culturalResistance:2,trainingSpend:0,budget:200}});
         for(const [level,rolls] of d.choices){
             let j=0;
-            s.scaleDecision(rolls.length,levels[level],()=>Math.min(.99,(rolls[j++]+3)/6));
+            guard(s.scaleDecision(rolls.length,levels[level],()=>Math.min(.99,(rolls[j++]+3)/6)) !== false);
         }
         const details=s.history.map(h=>'Q'+h.round+' · '+h.newTeams+' teams · '+h.trainingLevel+' training');
         details.push('Next · '+d.teams+' teams · '+levels[d.training]+' training');
         return result(s,'Scaling · quarter '+s.round,details,
-            live=>fields(live,{teamCount:d.teams,trainingLevel:levels[d.training]}));
+            live=>{live.teamCount=d.teams;live.trainingLevel=levels[d.training];});
     });
     tools('instantloanmvp',{choices:list(11,tuple(int(5),bit))},
         active(a=>({choices:a.history.map(h=>[id(a.actions,h.actionId),!!h.event])})),(a,d)=>{
@@ -538,7 +538,7 @@
     tools('silobreaker',{past:list(2,tuple(int(60),routes)),running:bit,seconds:int(60),steps:routes,selected:int(11,-1)},
         active(a=>({past:a.roundResults.map(r=>[r.timeLeft,r.steps]),running:a.roundActive,seconds:a.timer,
             steps:a.roundActive?a.routingSteps:[],selected:a.roundActive?id(tiles(a),a.selectedTile):-1})),(a,d)=>{
-            const s=model(a,'roundConfigs timePerRound routeCostMatrix getRouteCost loadRound selectTile routeTo openBlockedRoute findTile endRound',{
+            const s=model(a,'roundConfigs timePerRound routeCostMatrix getRouteCost loadRound selectTile routeTo openBlockedRoute findTile endRound outOfMoves',{
                 round:0,roundResults:[],politicalCapital:10,deptData:JSON.parse(JSON.stringify(a.deptData)),
                 metrics:{totalRouted:0,totalRequired:0,capitalSpent:0,comboBonus:0}});
             const play=(seconds,steps)=>{
@@ -559,7 +559,7 @@
             };
             for(const [seconds,steps] of d.past){
                 play(seconds,steps);
-                if(s.roundActive){guard(!seconds);s.endRound();}
+                if(s.roundActive){guard(!seconds || s.outOfMoves);s.endRound();}
             }
             if(d.running){
                 play(d.seconds,d.steps);

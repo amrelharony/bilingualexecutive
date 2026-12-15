@@ -2,7 +2,8 @@
     Alpine.data('adaptationFlywheelComponent', () => ({
         // Tier D #19 — Continuous Adaptation Flywheel Engine
         // Anchored to: Ch.10 Sense → Decide → Execute (specific 3-gear model)
-        loading: false, result: null, history: [], chartInstance: null,
+        loading: false,
+        calculationTimer: null, result: null, history: [], chartInstance: null,
 
         gears: {
             sense: {
@@ -37,8 +38,9 @@
 
         calculate() {
             Alpine.store('gamification').trackToolUse('adaptflywheel', 'forge');
-            this.loading = true; this.result = null;
-            setTimeout(() => {
+            this.result = null;
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => {
                 const senseScore = Math.round(Object.values(this.gears.sense).reduce((s, v) => s + v, 0) / Object.keys(this.gears.sense).length);
                 const decideScore = Math.round(Object.values(this.gears.decide).reduce((s, v) => s + v, 0) / Object.keys(this.gears.decide).length);
                 const executeScore = Math.round(Object.values(this.gears.execute).reduce((s, v) => s + v, 0) / Object.keys(this.gears.execute).length);
@@ -99,7 +101,6 @@
                 });
 
                 if (window.StorageHelpers) { window.StorageHelpers.save('adaptflywheel', { rotationSpeed, verdict }, 10); this.history = window.StorageHelpers.load('adaptflywheel'); }
-                this.loading = false;
             }, 600);
         },
 

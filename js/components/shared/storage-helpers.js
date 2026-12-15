@@ -253,6 +253,21 @@
 
     // Expose globally
     window.safeStorage = safeStorage;
+    // Handle denied site storage separately from a full storage quota.
+    try { window.localStorage.getItem('bilingual_theme'); }
+    catch (error) {
+        if (error.name === 'SecurityError') {
+            const notify = () => {
+                const bar = document.createElement('div');
+                bar.className = 'app-storage-notice';
+                bar.setAttribute('role','status');
+                bar.textContent = 'Browser storage is blocked. Changes may be lost when you leave. Allow site data to save your progress.';
+                document.getElementById('app-content')?.prepend(bar);
+            };
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', notify, {once:true});
+            else notify();
+        }
+    }
     window.StorageHelpers = {
         save: saveToolResult,
         load: loadToolHistory,

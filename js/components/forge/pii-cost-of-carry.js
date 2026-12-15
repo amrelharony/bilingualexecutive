@@ -26,6 +26,7 @@ document.addEventListener('alpine:init', () => {
         equifaxBenchmark: { records: 147, settlementM: 700, ratePerRecord: 4.76 },
 
         loading: false,
+        calculationTimer: null,
         result: null,
 
         init() {},
@@ -36,9 +37,9 @@ document.addEventListener('alpine:init', () => {
                 Alpine.store('gamification')?.trackCalculation('PII Cost-of-Carry');
             } catch (_) {}
 
-            this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runMath(); this.loading = false; }, 400);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 400);
         },
 
         runMath() {
@@ -50,7 +51,7 @@ document.addEventListener('alpine:init', () => {
             const governedPct   = parseInt(p.governedPct)      || 0;
             const finePerRec    = parseFloat(p.finePerRecord)  || 0;
             const classMult     = parseFloat(p.classActionMult)|| 1;
-            const deletePct     = parseInt(p.deletePolicyPct)  || 0;
+            const deletePct     = Number(p.deletePolicyPct)  || 0;
 
             // ── Annual breach probability ────────────────────────────────
             // Industry baseline: 0.4% chance of a major data breach in a given year for a Tier-1 bank.
@@ -81,7 +82,7 @@ document.addEventListener('alpine:init', () => {
             const deletionCostM     = (deletedRecordsM * 50_000) / 1_000_000; // $M
             // Expected fine reduction = the deleted % of fullFineM × cumulative breach prob
             const expectedFineReductionM = (fullFineM * (deletePct / 100)) * cumulativeProb;
-            const deleteROI         = deletionCostM > 0 ? Math.round((expectedFineReductionM / deletionCostM) * 10) / 10 : 0;
+            const deleteROI         = deletionCostM > 0 ? Math.round((expectedFineReductionM / deletionCostM) * 10) / 10 : null;
 
             // ── Verdict ──────────────────────────────────────────────────
             let verdict, verdictColor, verdictBg, verdictTitle, verdictDesc, action;
@@ -95,7 +96,9 @@ document.addEventListener('alpine:init', () => {
                 verdict = 'TOXIC';
                 verdictTitle = 'Toxic Carry — manageable but compounding.';
                 verdictDesc  = `Annual expected loss $${annualLossM}M. Without intervention this compounds to $${cumulativeLossM}M cumulative across the retention window.`;
-                action       = `Implement a deletion policy. At ${deletePct || '5'}% deletion the ROI is ${deleteROI || 'TBD'}× — increase deletePct above to model more aggressive cleanup.`;
+                action = deleteROI == null
+                    ? 'Enter a Proposed deletion-policy % above zero for eligible records to compare cleanup costs with the expected reduction in fines.'
+                    : 'At ' + deletePct + '% deletion, the expected reduction in fines is ' + deleteROI + '× the cleanup cost. Check retention obligations before deleting any records.';
                 verdictColor = 'text-amber-400'; verdictBg = 'bg-amber-500/15 border-amber-500/40';
             } else {
                 verdict = 'MANAGED';
@@ -147,13 +150,13 @@ document.addEventListener('alpine:init', () => {
 - **Annual expected loss**: $${r.annualLossM}M
 - **Cumulative expected loss**: $${r.cumulativeLossM}M
 - **Toxicity score**: ${r.toxicity}/100
-- **Deletion ROI** at ${this.portfolio.deletePolicyPct}% policy: ${r.deleteROI}× (cost $${r.deletionCostM}M, fine reduction $${r.expectedFineReductionM}M)
+- **Deletion ROI** at ${this.portfolio.deletePolicyPct}% policy: ${r.deleteROI == null ? "not modeled" : r.deleteROI + "×"} (cost $${r.deletionCostM}M, fine reduction $${r.expectedFineReductionM}M)
 - **Verdict**: ${r.verdictTitle}
 
 ## YOUR MISSION
 1. **Honest read** (3 sentences): Translate the toxicity score into Board-language. What is the "Equifax moment" risk we are carrying right now?
 2. **The Uranium parallel**: Briefly explain the book's metaphor — PII is uranium, not oil. Apply it to THIS dataset specifically.
-3. **The deletion policy**: ${r.deleteROI > 1 ? `Deletion ROI is ${r.deleteROI}× — make the case for a 90-day cleanup sprint with named accountable executive.` : `Deletion ROI is below 1×. Either the dataset is too small to matter, or the deletion cost assumption is wrong. Diagnose.`}
+3. **The deletion policy**: ${r.deleteROI == null ? "Compare deletion scenarios for legally eligible records." : r.deleteROI > 1 ? `Deletion ROI is ${r.deleteROI}× — make the case for a 90-day cleanup sprint with named accountable executive.` : `Deletion ROI is below 1×. Either the dataset is too small to matter, or the deletion cost assumption is wrong. Diagnose.`}
 4. **Quick wins**: Name 3 specific records / fields / table-columns we could delete this week with no business impact.
 5. **Anti-pattern watch**: Name the failure mode where the audit committee approves the deletion policy but Marketing / Legal / Sales each invoke a "we still need this" exception that defeats the purpose.
 6. **Regulator pre-empt**: Draft the 60-word talking point the CEO uses if the DPA / regulator calls tomorrow asking why we still hold ${r.recordsM}M records.

@@ -9,6 +9,7 @@ document.addEventListener('alpine:init', () => {
         frequencyOptions: ['weekly', 'monthly', 'per-release'],
         result: null,
         loading: false,
+        calculationTimer: null,
         chartInstance: null,
 
         addGate() {
@@ -23,9 +24,9 @@ document.addEventListener('alpine:init', () => {
         calculate() {
             Alpine.store('gamification').trackToolUse('guardrails', 'forge');
             Alpine.store('gamification').trackCalculation('Guardrails Automation');
-            this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runMath(); this.loading = false; }, 600);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 600);
         },
 
         _freqPerYear(freq) {
@@ -55,7 +56,7 @@ document.addEventListener('alpine:init', () => {
                 const waitDays = parseFloat(g.currentWaitDays) || 0;
                 const freqPerYear = this._freqPerYear(g.frequency);
                 const teamSize = parseInt(g.teamSize) || 5;
-                const teamHourly = parseFloat(g.teamHourly) || 85;
+                const teamHourly = Number(g.teamHourly);
 
                 // annual_wait = days x freq_per_year
                 const annualWait = waitDays * freqPerYear;

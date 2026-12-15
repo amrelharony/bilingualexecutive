@@ -63,7 +63,7 @@
         // Strategy postures describe allocation preferences; their display colors identify categories.
         stratcompass: ['posture',null,'balanceScore','balance #/100'],
         agenticready: ['currentTier','tierInfo.color','readiness','readiness #/100'],
-        factsaudit: ['grade','gradeColor','overallAvg','FACTS score #/5'],
+        factsaudit: ['reviewStatus','gradeColor','overallAvg','FACTS score #/5'],
         factspentest: ['verdict','verdictColor','totalScore','defense #/100'],
         ailockin: ['verdict','color','lockInIndex','lock-in #/100'],
         invismap: ['verdict','verdictColor','trustPremium','trust premium #/100'],

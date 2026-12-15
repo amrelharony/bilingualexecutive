@@ -13,6 +13,7 @@ document.addEventListener('alpine:init', () => {
             q6: false, q7: false, q8: false, q9: false, q10: false
         },
         loading: false,
+        calculationTimer: null,
         result: null,
         history: [],
 
@@ -86,6 +87,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         resetChecks() {
+            window.ForgeRuns?.cancel(this);
             Object.keys(this.checks).forEach(k => { this.checks[k] = false; });
             this.result = null;
         },
@@ -96,9 +98,9 @@ document.addEventListener('alpine:init', () => {
                 Alpine.store('gamification')?.trackCalculation('Lighthouse Gate (Tool C)');
             } catch (_) {}
 
-            this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runMath(); this.loading = false; }, 400);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 400);
         },
 
         runMath() {

@@ -10,6 +10,7 @@ document.addEventListener('alpine:init', () => {
         ],
         result: null,
         loading: false,
+        calculationTimer: null,
         chartInstance: null,
 
         get selectedCount() {
@@ -20,9 +21,9 @@ document.addEventListener('alpine:init', () => {
             if (this.selectedCount === 0) return;
             Alpine.store('gamification').trackToolUse('agilecompliance', 'forge');
             Alpine.store('gamification').trackCalculation('Agile Compliance');
-            this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runMath(); this.loading = false; }, 600);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 600);
         },
 
         // Regulation DB: requirements mapped to agile artifacts with severity weights

@@ -14,18 +14,22 @@ document.addEventListener('alpine:init', () => {
         loading: false, // Ensure this defaults to false
 
         calculate() {
-            // UI Feedback
-            this.loading = true;
-            
-            // Simulate calculation delay
-            setTimeout(() => {
-                this.runFinancialModel();
-                this.loading = false;
-            }, 800);
+            this.runFinancialModel();
         },
 
         runFinancialModel() {
-            const i = this.inputs;
+            // Alpine and restored drafts can supply numeric strings.
+            const i = { ...this.inputs };
+            for (const key of ['initialCost','monthlyCost','monthlyHardSavings','teamSize','efficiencyGain','avgSalary','confidence']) {
+                const value = i[key];
+                const number = Number(value);
+                if (value == null || String(value).trim() === '' || !Number.isFinite(number) || number < 0 ||
+                    (['confidence','efficiencyGain'].includes(key) && number > 100)) {
+                    this.results = null;
+                    return;
+                }
+                i[key] = number;
+            }
             
             // 1. Calculate Soft Benefits Value
             const monthlySalaryLoad = (i.teamSize * i.avgSalary) / 12;
@@ -37,7 +41,7 @@ document.addEventListener('alpine:init', () => {
             let month = 0;
             let paybackMonth = null;
             let dataPoints = [];
-            let minPoint = -i.initialCost;
+            let minPoint = -i.initialCost || 0;
 
             for (month = 1; month <= 24; month++) {
                 const monthlyNet = (i.monthlyHardSavings + adjustedSoftSavings) - i.monthlyCost;
@@ -52,7 +56,7 @@ document.addEventListener('alpine:init', () => {
 
             // 3. Final Metrics
             const totalValue = balance;
-            const roi = i.initialCost === 0 ? 0 : ((balance + i.initialCost) / i.initialCost) * 100;
+            const roi = i.initialCost === 0 ? null : (balance / i.initialCost) * 100;
             const hardOnlyMonthly = i.monthlyHardSavings - i.monthlyCost;
             const isHardPositive = hardOnlyMonthly > 0;
 
@@ -60,7 +64,10 @@ document.addEventListener('alpine:init', () => {
             let verdict = "";
             let color = "";
             
-            if (paybackMonth === null) {
+            if (i.initialCost === 0 && totalValue === 0) {
+                verdict = "BREAK-EVEN";
+                color = "text-slate-400";
+            } else if (paybackMonth === null) {
                 verdict = "MONEY PIT";
                 color = "text-red-500";
             } else if (paybackMonth <= 12) {
@@ -75,8 +82,9 @@ document.addEventListener('alpine:init', () => {
             }
 
             this.results = {
-                payback: paybackMonth ? `${paybackMonth} Months` : "> 2 Years",
-                roi24: Math.round(roi),
+                payback: i.initialCost === 0 ? "No upfront investment" : paybackMonth ? paybackMonth + (paybackMonth === 1 ? " Month" : " Months") : "> 2 Years",
+                inputs: i,
+                roi24: roi === null ? null : Math.round(roi),
                 endingBalance: Math.round(balance),
                 softContribution: Math.round((adjustedSoftSavings * 24)),
                 hardContribution: Math.round(((i.monthlyHardSavings - i.monthlyCost) * 24) - i.initialCost),
@@ -93,11 +101,12 @@ document.addEventListener('alpine:init', () => {
             Alpine.store('gamification').trackToolUse('dt_tracker', 'radar');
             Alpine.store('gamification').trackPromptGenerated('radar');
             const r = this.results;
-            const i = this.inputs;
+            const i = r.inputs;
 
-            const hardStatus = i.monthlyHardSavings > i.monthlyCost 
-                ? "positive cash flow on Hard Savings alone" 
-                : "dependent on Soft Benefits (Efficiency) to break even";
+            const hardStatus = r.hardContribution > 0 ? "Hard savings alone cover the outlay and running costs"
+                : r.hardContribution === 0 ? "Hard savings and total costs balance over 24 months"
+                : r.endingBalance >= 0 ? "Break-even depends on estimated efficiency gains"
+                : "The project does not recover its costs within 24 months";
 
             return `ACT AS: A Chief Financial Officer (CFO).
 
@@ -105,17 +114,17 @@ document.addEventListener('alpine:init', () => {
 I have modeled the P&L for this initiative over a 24-month horizon.
 - **Initial Outlay:** $${i.initialCost.toLocaleString()}
 - **Break-Even Point:** ${r.payback}
-- **2-Year ROI:** ${r.roi24}% (Net Value: $${r.endingBalance.toLocaleString()})
-- **Financial Profile:** The project is ${hardStatus}.
+- **2-Year ROI:** ${r.roi24 === null ? "Not defined with zero upfront cost" : r.roi24 + "%"} (Net Value: $${r.endingBalance.toLocaleString()})
+- **Financial Profile:** ${hardStatus}.
 
 ## VALUE COMPOSITION
-- **Hard P&L Impact:** $${r.hardContribution.toLocaleString()} (Cost Reductions - Running Costs)
+- **Hard P&L Impact:** $${r.hardContribution.toLocaleString()} (Cost Reductions - Running Costs - Initial Outlay)
 - **Strategic Value:** $${r.softContribution.toLocaleString()} (Efficiency Gains @ ${i.confidence}% Confidence)
 
 ## YOUR MISSION
-Write a **Board Investment Memo** defending this spend.
-1. **The J-Curve Defense:** Explain why the initial dip in cash flow (down to $${r.minPoint.toLocaleString()}) is a necessary "Construction Cost".
-2. **The "Soft" Defense:** The model attributes $${r.softContribution.toLocaleString()} to "Efficiency". Translate this into concrete business value (e.g., "Developer hours freed up").
+Write a **Board Investment Memo** evaluating this spend and flag any case with no net gain.
+1. **Cash flow:** ${r.minPoint < 0 ? "Assess the funding needed at the low point of $" + r.minPoint.toLocaleString() + " and whether the return justifies it." : "There is no projected cash deficit. Identify assumptions that could change this."}
+2. **Efficiency:** ${r.softContribution ? "Explain how to verify the estimated efficiency gains in practice." : "No efficiency gains are included. Do not assume unmeasured savings."}
 3. **The Risk Mitigation:** Propose a "Stage-Gate" funding model.
 
 TONE: Fiscally responsible, forward-looking, rigorous.`;

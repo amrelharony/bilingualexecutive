@@ -26,12 +26,13 @@ document.addEventListener('alpine:init', () => {
             Alpine.store('gamification').trackToolUse('marginrisk', 'radar');
             this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runAnalysis(); this.loading = false; }, 600);
+            try { this.runAnalysis(); } finally { this.loading = false; }
         },
 
-        // S-curve adoption model: penetration_t = ceiling / (1 + e^(-growth*(t-midpoint)))
-        sCurve(ceiling, growth, midpoint, t) {
-            return ceiling / (1 + Math.exp(-growth * (t - midpoint)));
+        // A logistic curve anchored at today's measured share.
+        sCurve(ceiling, growth, current, t) {
+            if (!t || !growth || !current || current >= ceiling) return current;
+            return ceiling / (1 + (ceiling / current - 1) * Math.exp(-growth * t));
         },
 
         runAnalysis() {
@@ -40,18 +41,17 @@ document.addEventListener('alpine:init', () => {
             const analyzed = this.products.map(p => {
                 const revenue = Math.max(0, parseFloat(p.revenue) || 0);
                 const currentPen = Math.max(0, Math.min(100, parseFloat(p.currentPenetration) || 0));
-                const ceiling = Math.max(currentPen + 1, Math.min(100, parseFloat(p.ceiling) || 60));
-                const growthRate = Math.max(0.1, Math.min(2.0, parseFloat(p.growthRate) / 10 || 0.15));
-                const midpoint = Math.max(1, Math.min(10, parseFloat(p.midpoint) || 3));
+                const ceiling = Math.max(currentPen, Math.min(100, Number(p.ceiling)));
+                const growthRate = Math.max(0, Math.min(50, Number(p.growthRate))) / 100;
 
                 // Generate S-curve projections for each year
                 const yearlyProjection = [];
                 let criticalYear = null;
                 for (let t = 0; t <= years; t++) {
-                    const penetration = Math.min(ceiling, this.sCurve(ceiling, growthRate, midpoint, t));
+                    const penetration = Math.min(ceiling, this.sCurve(ceiling, growthRate, currentPen, t));
                     const atRisk = revenue * (penetration / 100);
                     yearlyProjection.push({ year: t, penetration: Math.round(penetration * 10) / 10, atRisk: Math.round(atRisk * 10) / 10 });
-                    if (!criticalYear && penetration >= 50) criticalYear = t;
+                    if (criticalYear === null && penetration >= 50) criticalYear = t;
                 }
 
                 const currentAtRisk = revenue * (currentPen / 100);
@@ -67,8 +67,8 @@ document.addEventListener('alpine:init', () => {
                 else { severity = 'LOW'; severityColor = 'text-green-400'; }
 
                 return {
-                    name: p.name, revenue, currentPenetration: currentPen, ceiling, growthRate: Math.round(growthRate * 100) / 10,
-                    midpoint, currentAtRisk: Math.round(currentAtRisk * 10) / 10,
+                    name: p.name, revenue, currentPenetration: currentPen, ceiling, growthRate: Math.round(growthRate * 100),
+                    currentAtRisk: Math.round(currentAtRisk * 10) / 10,
                     projectedPenetration: finalProjection.penetration, projectedRisk: finalProjection.atRisk,
                     yearlyProjection, vulnerabilityScore, criticalYear,
                     severity, severityColor
@@ -86,7 +86,7 @@ document.addEventListener('alpine:init', () => {
             const riskRanked = [...analyzed].sort((a, b) => b.vulnerabilityScore - a.vulnerabilityScore);
 
             // Find earliest critical year across all products
-            const earliestCritical = analyzed.filter(p => p.criticalYear).sort((a, b) => a.criticalYear - b.criticalYear)[0];
+            const earliestCritical = analyzed.filter(p => p.criticalYear !== null).sort((a, b) => a.criticalYear - b.criticalYear)[0];
 
             let verdict, verdictColor;
             if (projectedErosionRate >= 50) { verdict = 'EXISTENTIAL THREAT'; verdictColor = 'text-red-500'; }
@@ -124,7 +124,7 @@ document.addEventListener('alpine:init', () => {
             if (!this.result) return 'Run the analysis first.';
             const r = this.result;
             const productLines = r.riskRanked.map(p =>
-                `- ${p.name}: Revenue $${p.revenue}M | Today: ${p.currentPenetration}% ($${p.currentAtRisk}M at risk) | ${r.years}yr S-curve: ${p.projectedPenetration}% ($${p.projectedRisk}M) | Ceiling: ${p.ceiling}% | Vulnerability: ${p.vulnerabilityScore} | ${p.severity}${p.criticalYear ? ' | CRITICAL YEAR: ' + p.criticalYear : ''}`
+                `- ${p.name}: Revenue $${p.revenue}M | Today: ${p.currentPenetration}% ($${p.currentAtRisk}M at risk) | ${r.years}yr S-curve: ${p.projectedPenetration}% ($${p.projectedRisk}M) | Ceiling: ${p.ceiling}% | Vulnerability: ${p.vulnerabilityScore} | ${p.severity}${p.criticalYear === 0 ? ' | Already at or above 50%' : p.criticalYear ? ' | CRITICAL YEAR: ' + p.criticalYear : ''}`
             ).join('\n');
             const ec = r.earliestCritical;
 
@@ -135,18 +135,18 @@ document.addEventListener('alpine:init', () => {
 - **Revenue at Risk Today:** $${r.totalAtRisk}M (${r.erosionRate}%)
 - **${r.years}-Year S-Curve Projected Risk:** $${r.totalProjectedRisk}M (${r.projectedErosionRate}%)
 - **Verdict:** ${r.verdict}
-${ec ? `- **Earliest Critical Erosion:** ${ec.name} reaches 50% penetration at Year ${ec.criticalYear}` : ''}
+${ec ? `- **Earliest Critical Erosion:** ${ec.name} ${ec.criticalYear === 0 ? 'is already at or above 50% penetration' : 'reaches 50% penetration in year ' + ec.criticalYear}` : ''}
 ${this.historyTrend.label !== 'insufficient' ? `- **Trend:** ${this.historyTrend.arrow} Erosion rate ${this.historyTrend.label} vs last assessment` : ''}
 
 ## PRODUCT LINE RISK RANKING (by vulnerability score)
 ${productLines}
 
 ## S-CURVE MODEL EXPLANATION
-Each product uses a logistic S-curve: penetration(t) = ceiling / (1 + e^(-growth*(t-midpoint))). This models the reality that fintech adoption accelerates through a midpoint then decelerates near market saturation.
+The logistic projection starts at the entered penetration. The annual growth rate applies to the odds of adoption relative to the ceiling. At zero growth or zero starting share, penetration remains unchanged.
 
 ## MISSION
 1. **${r.riskRanked[0].name}** has the highest vulnerability score (${r.riskRanked[0].vulnerabilityScore}). Propose a defensive pricing or bundling strategy specific to this product.
-${ec ? `2. **${ec.name}** hits critical 50% erosion at Year ${ec.criticalYear}. What must happen BEFORE that year to prevent revenue collapse?` : '2. No product reaches critical erosion within the projection window, but which is closest and what preventive measures should be taken?'}
+${ec?.criticalYear === 0 ? `2. **${ec.name}** is already at or above 50%. What action should we take now?` : ec ? `2. **${ec.name}** hits critical 50% erosion at Year ${ec.criticalYear}. What must happen BEFORE that year to prevent revenue collapse?` : '2. No product reaches critical erosion within the projection window, but which is closest and what preventive measures should be taken?'}
 3. Identify which product line should be "surrendered" to fintechs vs. defended aggressively, given the S-curve ceilings.
 4. Propose 3 new revenue streams leveraging regulatory moat advantages that fintechs cannot replicate.
 

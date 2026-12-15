@@ -30,8 +30,11 @@ document.addEventListener('alpine:init', () => {
 
         init() { this.history = window.StorageHelpers ? window.StorageHelpers.load('singleview') : []; },
 
+        get measured() {
+            return this.lifeEvents.reduce((sum, e) => sum + this.silos.filter(s => Number.isFinite(this.propagationHours[e][s])).length, 0);
+        },
         setHours(event, silo, value) {
-            this.propagationHours[event][silo] = parseFloat(value) || 0;
+            this.propagationHours[event][silo] = value === "" ? null : Number(value);
         },
 
         // Quick presets
@@ -45,54 +48,52 @@ document.addEventListener('alpine:init', () => {
 
         calculate() {
             Alpine.store('gamification').trackToolUse('singleview', 'radar');
-            this.loading = true; this.result = null;
-            setTimeout(() => {
-                // Empathy Score per event = % of silos that get truth in <24h
-                const eventScores = this.lifeEvents.map(e => {
-                    const propagated24 = this.silos.filter(s => this.propagationHours[e][s] <= 24).length;
-                    const pct24h = Math.round((propagated24 / this.silos.length) * 100);
-                    const avgHrs = Math.round(this.silos.reduce((s, x) => s + (this.propagationHours[e][x] || 0), 0) / this.silos.length);
-                    const sev = this.eventSeverity[e];
-                    return { event: e, sev: sev.lvl, fineRisk: sev.fineRisk, pct24h, avgHrs, empathyWeight: sev.empathyWeight };
-                });
+            if (this.measured !== this.lifeEvents.length * this.silos.length) { this.result = null; return; }
+            // Empathy Score per event = % of silos that get truth within 24h
+            const eventScores = this.lifeEvents.map(e => {
+                const propagated24 = this.silos.filter(s => this.propagationHours[e][s] <= 24).length;
+                const pct24h = Math.round((propagated24 / this.silos.length) * 100);
+                const avgHrs = Math.round(this.silos.reduce((s, x) => s + (this.propagationHours[e][x] || 0), 0) / this.silos.length);
+                const sev = this.eventSeverity[e];
+                return { event: e, sev: sev.lvl, fineRisk: sev.fineRisk, pct24h, avgHrs, empathyWeight: sev.empathyWeight };
+            });
 
-                // Weighted average so perfect propagation reaches 100, not 74
-                const weightSum = eventScores.reduce((s, e) => s + e.empathyWeight, 0);
-                const empathyScore = weightSum > 0
-                    ? Math.round(eventScores.reduce((s, e) => s + e.pct24h * e.empathyWeight, 0) / weightSum)
-                    : 0;
-                const worstEvent = [...eventScores].sort((a, b) => a.pct24h - b.pct24h)[0];
-                const broken = eventScores.filter(e => e.pct24h < 30);
+            // Weighted average so perfect propagation reaches 100, not 74
+            const weightSum = eventScores.reduce((s, e) => s + e.empathyWeight, 0);
+            const empathyScore = weightSum > 0
+                ? Math.round(eventScores.reduce((s, e) => s + e.pct24h * e.empathyWeight, 0) / weightSum)
+                : 0;
+            const worstEvent = [...eventScores].sort((a, b) => a.pct24h - b.pct24h)[0];
+            const broken = eventScores.filter(e => e.pct24h < 30);
 
-                let verdict, verdictColor;
-                if (empathyScore >= 75) { verdict = 'SINGLE-VIEW INTACT'; verdictColor = 'text-green-400'; }
-                else if (empathyScore >= 50) { verdict = 'PARTIAL — Some events leak'; verdictColor = 'text-yellow-400'; }
-                else if (empathyScore >= 25) { verdict = 'FRAGMENTED'; verdictColor = 'text-orange-400'; }
-                else { verdict = 'BROKEN — Santander-class FCA risk'; verdictColor = 'text-red-400'; }
+            let verdict, verdictColor;
+            if (broken.some(e => e.sev === 'CRITICAL')) { verdict = 'CRITICAL HANDOFFS MISSED'; verdictColor = 'text-red-400'; }
+            else if (empathyScore >= 75) { verdict = 'SINGLE-VIEW INTACT'; verdictColor = 'text-green-400'; }
+            else if (empathyScore >= 50) { verdict = 'PARTIAL — Some events leak'; verdictColor = 'text-yellow-400'; }
+            else if (empathyScore >= 25) { verdict = 'FRAGMENTED'; verdictColor = 'text-orange-400'; }
+            else { verdict = 'BROKEN — Santander-class FCA risk'; verdictColor = 'text-red-400'; }
 
-                // Per-silo lag heatmap
-                const siloAvgLag = {};
-                this.silos.forEach(s => {
-                    siloAvgLag[s] = Math.round(this.lifeEvents.reduce((sum, e) => sum + this.propagationHours[e][s], 0) / this.lifeEvents.length);
-                });
+            // Per-silo lag heatmap
+            const siloAvgLag = {};
+            this.silos.forEach(s => {
+                siloAvgLag[s] = Math.round(this.lifeEvents.reduce((sum, e) => sum + this.propagationHours[e][s], 0) / this.lifeEvents.length);
+            });
 
-                this.result = { eventScores, empathyScore, worstEvent, broken, siloAvgLag, verdict, verdictColor };
+            this.result = { eventScores, empathyScore, worstEvent, broken, siloAvgLag, verdict, verdictColor };
 
-                this.$nextTick(() => {
-                    if (window.ChartHelpers) {
-                        const labels = eventScores.map(e => e.event);
-                        const values = eventScores.map(e => e.pct24h);
-                        const target = eventScores.map(() => 80);
-                        this.chartInstance = window.ChartHelpers.renderRadarChart(
-                            'singleViewRadar', labels, values, target, this.chartInstance,
-                            { max: 100, label: '% Silos Updated <24h', benchmarkLabel: 'Empathy Threshold (80%)' }
-                        );
-                    }
-                });
+            this.$nextTick(() => {
+                if (window.ChartHelpers) {
+                    const labels = eventScores.map(e => e.event);
+                    const values = eventScores.map(e => e.pct24h);
+                    const target = eventScores.map(() => 80);
+                    this.chartInstance = window.ChartHelpers.renderRadarChart(
+                        'singleViewRadar', labels, values, target, this.chartInstance,
+                        { max: 100, label: '% Silos Updated within 24h', benchmarkLabel: 'Empathy Threshold (80%)' }
+                    );
+                }
+            });
 
-                if (window.StorageHelpers) { window.StorageHelpers.save('singleview', { empathyScore, verdict }, 10); this.history = window.StorageHelpers.load('singleview'); }
-                this.loading = false;
-            }, 600);
+            if (window.StorageHelpers) { window.StorageHelpers.save('singleview', { empathyScore, verdict }, 10); this.history = window.StorageHelpers.load('singleview'); }
         },
 
         formatHours(h) {
@@ -106,7 +107,7 @@ document.addEventListener('alpine:init', () => {
             if (!this.result) return 'Run audit first.';
             const r = this.result;
             const eventLines = r.eventScores.map(e =>
-                `- **${e.event}** (${e.sev}) | ${e.pct24h}% silos in <24h | Avg lag ${this.formatHours(e.avgHrs)} | Risk: ${e.fineRisk}`
+                `- **${e.event}** (${e.sev}) | ${e.pct24h}% silos within 24h | Avg lag ${this.formatHours(e.avgHrs)} | Risk: ${e.fineRisk}`
             ).join('\n');
             const siloLines = Object.entries(r.siloAvgLag).map(([s, h]) => `- ${s}: avg ${this.formatHours(h)}`).join('\n');
             return `ACT AS: A retail bank Chief Customer Officer auditing the Ch.2 Single View through life events.

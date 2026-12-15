@@ -9,6 +9,7 @@ document.addEventListener('alpine:init', () => {
         layers: [],
         result: null,
         loading: false,
+        calculationTimer: null,
         chartInstance: null,
 
         resistLabels: {
@@ -73,12 +74,13 @@ document.addEventListener('alpine:init', () => {
             Alpine.store('gamification').trackToolUse('claylayer', 'forge');
             Alpine.store('gamification').trackCalculation('Clay Layer Analysis');
             if (this.layers.length === 0) return _toast('Add at least one clay layer.', 'warning');
-            this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runMath(); this.loading = false; }, 600);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 600);
         },
 
         runMath() {
+            if (!this.layers.length) { this.result = null; return; }
             const db = this._classDB();
             const counts = { Fear: 0, Control: 0, Ignorance: 0, Inertia: 0 };
             this.layers.forEach(l => { counts[l.classification] = (counts[l.classification] || 0) + 1; });
@@ -164,6 +166,7 @@ Generate a per-layer engagement plan:
         },
 
         reset() {
+            window.ForgeRuns?.cancel(this);
             this.inputs = { layerName: '', influence: 5, resists: { change: false, technology: false, process: false, communication: false, leadership: false }, primaryObjection: '' };
             this.layers = [];
             this.result = null;

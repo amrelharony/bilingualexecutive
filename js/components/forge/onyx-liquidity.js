@@ -3,6 +3,7 @@
         // Tier B #9 — Onyx Tokenization Liquidity Calculator
         // Anchored to: Ch.10 T+2 Problem + JPM Onyx + tokenization of RWA
         loading: false,
+        calculationTimer: null,
         result: null,
         history: [],
         chartInstance: null,
@@ -30,9 +31,9 @@
         calculate() {
             Alpine.store('gamification').trackToolUse('onyx', 'forge');
             Alpine.store('gamification').trackCalculation('Onyx Liquidity');
-            this.loading = true;
             this.result = null;
-            setTimeout(() => {
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => {
                 const p = this.portfolio;
                 const dailyRate = this.annualBpToDaily(p.costOfFundsBp);
 
@@ -97,7 +98,6 @@
                     window.StorageHelpers.save('onyx', { totalNetBenefit, verdict }, 10);
                     this.history = window.StorageHelpers.load('onyx');
                 }
-                this.loading = false;
             }, 600);
         },
 

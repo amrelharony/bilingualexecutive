@@ -2,7 +2,8 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('phygitalBranchComponent', () => ({
         // Tier D #17 — Phygital Branch Designer
         // Anchored to: Ch.10 Apple Store model + Virgin Money Lounge + DBS/OCBC reskilling
-        loading: false, result: null, history: [], chartInstance: null,
+        loading: false,
+        calculationTimer: null, result: null, history: [], chartInstance: null,
 
         current: {
             sqFt: 4000,
@@ -41,16 +42,21 @@ document.addEventListener('alpine:init', () => {
 
         calculate() {
             Alpine.store('gamification').trackToolUse('phygital', 'forge');
-            this.loading = true; this.result = null;
-            setTimeout(() => {
+            this.result = null;
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => {
                 const c = this.current;
+                if (!(c.sqFt > 0) || !Number.isInteger(c.tellers) || c.tellers < 0) {
+                    this.loading = false;
+                    return;
+                }
                 const chosen = this.zones.filter(z => this.selectedZones.includes(z.id));
                 const totalRedesignSqFt = chosen.reduce((s, z) => s + z.sqFt, 0);
                 const totalCapex = chosen.reduce((s, z) => s + z.capexK, 0);
                 const newStaff = chosen.reduce((s, z) => s + z.staff, 0);
 
                 // Floor space utilization
-                const utilizationPct = Math.min(100, Math.round((totalRedesignSqFt / c.sqFt) * 100));
+                const utilizationPct = Math.round((totalRedesignSqFt / c.sqFt) * 100);
 
                 // Expected lifts
                 const npsLift = chosen.reduce((s, z) => s + (z.npsLift || 0), 0);
@@ -62,7 +68,7 @@ document.addEventListener('alpine:init', () => {
                 const oldTellers = c.tellers;
                 const tellersAfter = Math.max(0, oldTellers - 2); // 2 fewer teller stations needed
                 const retrain = Math.ceil(oldTellers * 0.5);
-                const redeploy = Math.ceil(oldTellers * 0.3);
+                const redeploy = Math.min(oldTellers - retrain, Math.ceil(oldTellers * 0.3));
                 const release = oldTellers - retrain - redeploy;
 
                 // Branch financials projected
@@ -77,7 +83,10 @@ document.addEventListener('alpine:init', () => {
                 const paybackMonths = totalCapex * 1000 / Math.max(1, totalAnnualBenefit / 12);
 
                 let verdict, verdictColor;
-                if (paybackMonths <= 12 && npsLift >= 25) { verdict = 'STRONG PHYGITAL CASE — Virgin-class'; verdictColor = 'text-green-400'; }
+                if (totalRedesignSqFt > c.sqFt) {
+                    verdict = 'INSUFFICIENT SPACE — remove zones or add ' + (totalRedesignSqFt - c.sqFt) + ' sq ft before investing.';
+                    verdictColor = 'text-red-400';
+                } else if (paybackMonths <= 12 && npsLift >= 25) { verdict = 'STRONG PHYGITAL CASE — Virgin-class'; verdictColor = 'text-green-400'; }
                 else if (paybackMonths <= 24 && npsLift >= 15) { verdict = 'BUILDABLE — Apple-Store-Lite'; verdictColor = 'text-yellow-400'; }
                 else { verdict = 'EXPERIMENTAL — Pilot one branch first'; verdictColor = 'text-orange-400'; }
 
@@ -109,7 +118,6 @@ document.addEventListener('alpine:init', () => {
                 });
 
                 if (window.StorageHelpers) { window.StorageHelpers.save('phygital', { totalAnnualBenefit, verdict }, 10); this.history = window.StorageHelpers.load('phygital'); }
-                this.loading = false;
             }, 600);
         },
 

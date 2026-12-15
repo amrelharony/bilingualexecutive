@@ -2,6 +2,49 @@ document.addEventListener('alpine:init', () => {
     // Each game supplies only the state that advances its decision, never a ticking timer.
     Alpine.directive('sim-stage', (panel, { expression }, { evaluateLater, effect, cleanup }) => {
         const readStage = evaluateLater(expression);
+        const id = panel.getAttributeNames().find(name => name.startsWith('x-sim-guide:'))?.split(':')[1];
+        const state = Alpine.$data(panel);
+        const clock = {
+            silobreaker: ['timerInterval', 'startTimer'],
+            zombieroom: ['timerInterval', 'startTimer'],
+            redscreen: ['timerInterval', 'startTimer'],
+            lighthouseconsole: ['demoTimerHandle', 'resumeDemoTimer'],
+            future: ['timer', 'playSimulation']
+        }[id];
+        if (clock) {
+            const [handle, start] = clock;
+            let paused = false;
+            let disposed = false;
+            const stop = () => {
+                clearInterval(state[handle]);
+                state[handle] = null;
+            };
+            const syncClock = () => {
+                if (disposed) return;
+                const running = id === 'future' ? state.isPlaying && !state.activeEvent :
+                    state.active && !state.gameOver && (id !== 'silobreaker' || state.roundActive) &&
+                    (id !== 'lighthouseconsole' || state.inDemo);
+                if (!running) { paused = false; return; }
+                if (state.currentTab !== id || document.hidden) {
+                    if (state[handle]) { stop(); paused = true; }
+                } else if (paused) {
+                    paused = false;
+                    if (!state[handle]) state[start]();
+                }
+            };
+            effect(() => {
+                // Listen to navigation and timer replacement, never to each tick.
+                void state.currentTab;
+                void state[handle];
+                queueMicrotask(syncClock);
+            });
+            document.addEventListener('visibilitychange', syncClock);
+            cleanup(() => {
+                disposed = true;
+                document.removeEventListener('visibilitychange', syncClock);
+                stop();
+            });
+        }
         let lastStage;
         let completed;
         const visible = node => node.getClientRects().length && getComputedStyle(node).visibility !== 'hidden';
@@ -25,9 +68,22 @@ document.addEventListener('alpine:init', () => {
 
             Alpine.nextTick(() => requestAnimationFrame(() => {
                 if (stage !== lastStage || !visible(panel)) return;
-                if (stage === 'result') { completed?.(); completed = null; }
+                if (stage === 'result') {
+                    if (firstVisible(panel, '.sim-outcome')) {
+                        Alpine.store('gamification')?.recordSimulation?.(id);
+                        if (clock && window.AmrToolActivity?.simulationFinished) {
+                            window.AmrToolActivity.simulationFinished(panel);
+                        } else {
+                            completed?.();
+                        }
+                    }
+                    completed = null;
+                }
                 const focused = document.activeElement;
-                if (focused !== document.body && !panel.contains(focused)) return;
+                // Tapping in WebKit often leaves focus on the scroll region.
+                // Preserve focus in other controls and dialogs, including chat.
+                if (focused && !panel.contains(focused) && !focused.contains(panel)) return;
+                if (document.querySelector('dialog[open]')) return;
                 const selector = stage === 'result' || stage === 'leaderboard' ? '.sim-outcome'
                     : stage === 'brief' ? '.sim-briefing, .sim-briefing-options' : '.sim-play';
                 const content = firstVisible(panel, selector) || panel;
@@ -37,7 +93,19 @@ document.addEventListener('alpine:init', () => {
                 const target = heading || step;
                 target.setAttribute('tabindex', '-1');
                 target.focus({ preventScroll: true });
-                target.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+                const result = stage === 'result';
+                // Keep the opening icon and week label with their heading on
+                // taller screens. In landscape, prioritize the verdict itself.
+                const anchor = result && content !== panel &&
+                    target.getBoundingClientRect().top - content.getBoundingClientRect().top < window.innerHeight / 4
+                    ? content : target;
+                anchor.scrollIntoView({ block: result ? 'start' : 'nearest', behavior: 'instant' });
+                // Leaving controls can stay in layout while their Alpine transition runs.
+                if (result) setTimeout(() => {
+                    if (stage !== lastStage || !visible(panel) || document.activeElement !== target) return;
+                    if (anchor.getBoundingClientRect().top < 64)
+                        anchor.scrollIntoView({block:'start', behavior:'instant'});
+                }, 250);
             }));
         }));
     });

@@ -26,7 +26,7 @@ document.addEventListener('alpine:init', () => {
 
         addUseCase() {
             if (this.useCases.length >= 3) return;
-            this.useCases.push({ name: 'AI Use Case ' + (this.useCases.length + 1), scores: { fairness: 3, accountability: 3, completeness: 3, transparency: 3, security: 3 } });
+            this.useCases.push({ name: window.RadarRows.next(this.useCases, 'AI Use Case'), scores: { fairness: 3, accountability: 3, completeness: 3, transparency: 3, security: 3 } });
         },
 
         removeUseCase(index) {
@@ -38,11 +38,11 @@ document.addEventListener('alpine:init', () => {
             Alpine.store('gamification').trackToolUse('factsaudit', 'radar');
             this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runAnalysis(); this.loading = false; }, 600);
+            try { this.runAnalysis(); } finally { this.loading = false; }
         },
 
         runAnalysis() {
-            const analyzed = this.useCases.map(uc => {
+            const analyzed = (window.RadarRows?.labeled(this.useCases) ?? this.useCases).map(uc => {
                 const scores = {};
                 this.dimensions.forEach(d => {
                     scores[d] = Math.max(1, Math.min(5, parseInt(uc.scores[d]) || 3));
@@ -105,7 +105,13 @@ document.addEventListener('alpine:init', () => {
 
             // EU AI Act readiness
             const highRiskCount = analyzed.filter(uc => uc.euRiskClass === 'High-Risk' || uc.euRiskClass === 'Unacceptable').length;
-            const euReadiness = highRiskCount === 0 ? 'Compliant Posture' : `${highRiskCount} use case(s) require immediate EU AI Act attention`;
+            const needsReview = criticalFindings.length > 0 || highRiskCount > 0;
+            if (needsReview) {
+                gradeColor = 'text-red-400';
+                gradeDescs[grade] = 'Review required. ' + criticalFindings.length + ' critical findings and ' + highRiskCount +
+                    ' high-risk or unacceptable cases. The grade reflects the average only.';
+            }
+            const euReadiness = needsReview ? 'Review flagged cases before proceeding' : 'No high-risk cases flagged by this assessment.';
 
             // Radar data: aggregate
             const radarLabels = this.dimensions.map(d => this.dimensionLabels[d]);
@@ -115,7 +121,7 @@ document.addEventListener('alpine:init', () => {
                 useCases: analyzed, aggregateScores, radarLabels, radarValues,
                 overallAvg, weakestDim: this.dimensionLabels[weakestDim],
                 weakestDimScore: aggregateScores[weakestDim],
-                grade, gradeColor, gradeDesc: gradeDescs[grade],
+                grade, reviewStatus: needsReview ? 'Review required' : grade, gradeColor, gradeDesc: gradeDescs[grade],
                 criticalFindings, euReadiness, highRiskCount
             };
 

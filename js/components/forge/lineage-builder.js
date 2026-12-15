@@ -19,6 +19,7 @@ document.addEventListener('alpine:init', () => {
         _chart: null,
         result: null,
         loading: false,
+        calculationTimer: null,
         history: [],
         nodeTypes: ['Source', 'Transform', 'Storage', 'Consumer'],
         refreshOptions: ['Real-time', 'Hourly', 'Daily', 'Weekly', 'Monthly', 'On-demand'],
@@ -64,9 +65,9 @@ document.addEventListener('alpine:init', () => {
         calculate() {
             Alpine.store('gamification').trackToolUse('lineage', 'forge');
             Alpine.store('gamification').trackCalculation('Lineage Builder');
-            this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runMath(); this.loading = false; }, 600);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 600);
         },
 
         // --- BFS longest path from any root ---

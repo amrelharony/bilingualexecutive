@@ -3,6 +3,7 @@ document.addEventListener('alpine:init', () => {
         // Phase 3.3 — Lighthouse → Colony → Tribe → Enterprise (Ch.7)
         // Phased Gantt-style scaling plan.
         loading: false,
+        calculationTimer: null,
         result: null,
 
         inputs: {
@@ -81,8 +82,9 @@ document.addEventListener('alpine:init', () => {
 
         calculate() {
             try { Alpine.store('gamification')?.trackToolUse('scaleroadmap', 'forge'); Alpine.store('gamification')?.trackCalculation('Scale Roadmap'); } catch (_) {}
-            this.loading = true; this.result = null;
-            setTimeout(() => { this.runAnalysis(); this.loading = false; }, 400);
+            this.result = null;
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runAnalysis(), 400);
         },
 
         runAnalysis() {

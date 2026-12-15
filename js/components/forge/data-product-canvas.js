@@ -16,14 +16,15 @@ document.addEventListener('alpine:init', () => {
         accessMethods: ['API', 'SQL', 'File', 'Streaming', 'GraphQL'],
         result: null,
         loading: false,
+        calculationTimer: null,
         chartInstance: null,
 
         calculate() {
             Alpine.store('gamification').trackToolUse('dpcanvas', 'forge');
             Alpine.store('gamification').trackCalculation('Data Product Canvas');
-            this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runMath(); this.loading = false; }, 600);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 600);
         },
 
         _sloTier(val) {
@@ -81,7 +82,7 @@ document.addEventListener('alpine:init', () => {
             );
 
             // --- Consumer value = slo_tier_rank * consumers * criticality ---
-            const consumers = parseInt(inp.consumerCount) || consumerList.length || 1;
+            const consumers = Number(inp.consumerCount);
             const criticality = parseInt(inp.criticality) || 5;
             const consumerValue = overallRank * consumers * criticality;
 
@@ -134,7 +135,7 @@ document.addEventListener('alpine:init', () => {
             c += `Product: ${inp.productName || '[TBD]'} | Owner: ${inp.domainOwner || '[TBD]'}\n`;
             c += `SLO Tier: ${tier} | Access: ${inp.accessMethod} | Date: ${new Date().toISOString().split('T')[0]}\n\n`;
             c += `--- SLOs ---\nAvailability: ${inp.sloAvailability}% | Completeness: ${inp.sloCompleteness}% | Accuracy: ${inp.sloAccuracy}%\n\n`;
-            c += `--- Consumers (${consumers.length}) ---\n${consumers.map((v, i) => `${i + 1}. ${v}`).join('\n') || '(None)'}\n\n`;
+            c += `--- Consumers (${inp.consumerCount}) • ${consumers.length} named ---\n${consumers.map((v, i) => `${i + 1}. ${v}`).join('\n') || '(None)'}\n\n`;
             c += `--- Schema (${schema.length} fields) ---\n${schema.map(s => `  ${s}`).join('\n') || '(Not defined)'}\n\n`;
             c += `--- Quality Checks (${checks.length}) ---\n${checks.map((v, i) => `${i + 1}. ${v}`).join('\n') || '(None)'}\n`;
             return c;

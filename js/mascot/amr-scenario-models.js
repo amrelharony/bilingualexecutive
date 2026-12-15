@@ -432,7 +432,7 @@
             case 'storyboard': m.frames=m.starterFrames;break;
             case 'jargonbuilder': m.terms=m.presets;break;
             case 'three-r': m.roles=[{...m.roleArchetypes[0],headcount:10}];break;
-            case 'flywheel': m.links=[{strength:2,fromName:'A',toName:'B'},{strength:3,fromName:'B',toName:'A'}];break;
+            case 'flywheel': m.links=[2,3,4,3].map((strength,i)=>({strength,fromName:'ABCD'[i],toName:'BCDA'[i]}));break;
             case 'silodensity':
                 m.departments=['Sales','Operations','Support'].map(name=>({name}));
                 m.rebuildPairs();

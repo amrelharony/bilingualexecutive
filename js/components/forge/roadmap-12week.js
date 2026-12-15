@@ -104,12 +104,8 @@ document.addEventListener('alpine:init', () => {
             if (!this.inputs.goal) return _toast('Please define your goal.', 'warning');
 
             this.clearReport();
-            this.loading = true;
-
-            this.calculationTimer = setTimeout(() => {
-                this.runMath();
-                this.loading = false;
-            }, 600);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 600);
         },
 
         runMath() {

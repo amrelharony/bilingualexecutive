@@ -201,20 +201,25 @@ document.addEventListener('alpine:init', () => {
 
         finalize() {
             this.calculateMetrics();
-            const won = this.metrics.bionicScore >= 65 && this.metrics.avgCompliance >= 60 && this.metrics.avgRisk < 40;
+            const critical = this.metrics.details.some(p => p.compliance < 50 || p.aiPercent > p.regulatoryCap);
+            const won = !critical && this.metrics.bionicScore >= 65 && this.metrics.avgCompliance >= 60 && this.metrics.avgRisk < 40;
             Alpine.store('gamification').trackGameComplete(won);
             this.gameOver = true;
 
             // Determine optimization quality
             let archetype;
-            if (this.metrics.bionicScore >= 80 && this.metrics.warnings.length === 0) archetype = 'Bionic Visionary';
+            if (critical || this.metrics.avgCompliance < 60) archetype = 'Compliance Recovery';
+            else if (this.metrics.bionicScore >= 80 && this.metrics.warnings.length === 0) archetype = 'Bionic Visionary';
             else if (this.metrics.bionicScore >= 70 && this.metrics.avgCx >= 70) archetype = 'Customer Champion';
             else if (this.metrics.bionicScore >= 65 && this.metrics.avgRisk < 20) archetype = 'Risk-Aware Optimizer';
             else if (this.metrics.avgEfficiency >= 70 && this.metrics.avgCx < 50) archetype = 'Efficiency Addict';
             else if (this.metrics.avgRisk > 40) archetype = 'Reckless Automator';
-            else archetype = 'Cautious Modernizer';
+            else if (this.processes.every(p => p.aiPercent < p.maxAi / 2)) archetype = 'Cautious Modernizer';
+            else archetype = 'Mixed Allocation';
 
             const endingDescriptions = {
+                'Compliance Recovery': 'Review flagged processes before expanding automation. Lower AI allocation where compliance fell short and restore human oversight. Compare the new compliance and risk scores before scaling.',
+                'Mixed Allocation': 'Inspect each process for trade-offs between efficiency, customer experience and risk. Change one allocation at a time and compare scores.',
                 'Bionic Visionary': 'You found the optimal human-AI balance across all processes. The bank operates at peak efficiency with high customer satisfaction, manageable risk, and full compliance. This is the future of banking.',
                 'Customer Champion': 'You prioritized customer experience alongside efficiency. Some processes could be more automated, but your customers love the balance of speed and human touch.',
                 'Risk-Aware Optimizer': 'You took a conservative approach that minimizes risk while still achieving bionic status. Regulators approve. Growth may be slower but it is sustainable.',
@@ -252,6 +257,7 @@ document.addEventListener('alpine:init', () => {
         restart() {
             this.active = false;
             this.gameOver = false;
+            this.outcome = null;
         },
 
         generatePrompt() {

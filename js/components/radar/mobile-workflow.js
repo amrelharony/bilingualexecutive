@@ -1,3 +1,23 @@
+// Editable labels can repeat, even after a row is removed and replaced.
+// Give generated values unused names and annotate duplicates before ranking.
+window.RadarRows = Object.freeze({
+    next(rows, stem, field = 'name') {
+        const used = new Set(rows.map(r => r[field]?.trim().toLowerCase()));
+        let n = 1;
+        while (used.has((stem + ' ' + n).toLowerCase())) n++;
+        return stem + ' ' + n;
+    },
+    labeled(rows, field = 'name') {
+        const names = rows.map(r => (r[field] || '').trim().toLowerCase());
+        return rows.map((row, i) => {
+            const key = names[i];
+            if (key && names.indexOf(key) === names.lastIndexOf(key)) return row;
+            const label = key ? row[field].trim() + ' · ' : '';
+            return { ...row, [field]: label + 'Row ' + (i + 1) };
+        });
+    }
+});
+
 document.addEventListener('alpine:init', () => {
     const phone = window.matchMedia('(max-width: 699px)');
 
@@ -148,13 +168,15 @@ document.addEventListener('alpine:init', () => {
         edit.addEventListener('click', () => focusSection(inputs));
         let focusAtRun;
         const onRun = event => {
-            const invalid = [...inputs.querySelectorAll('input[type=number]')].find(field => field.willValidate && !field.validity.valid);
+            const invalid = [...inputs.querySelectorAll('input[type=number], input[required], select[required], textarea[required]')].find(field => field.willValidate && !field.validity.valid);
             if (invalid) {
                 event.preventDefault();
                 event.stopImmediatePropagation();
                 invalid.dispatchEvent(new Event('radar-reveal', { bubbles: true }));
-                focusSection(invalid);
-                invalid.reportValidity();
+                Alpine.nextTick(() => {
+                    focusSection(invalid);
+                    invalid.reportValidity();
+                });
                 return;
             }
             focusAtRun = document.activeElement;

@@ -76,7 +76,10 @@ document.addEventListener('alpine:init', () => {
             if (this.checkWin()) {
                 const wasBingo = this.metrics.status === "BINGO!";
                 this.metrics.status = "BINGO!";
-                if (!wasBingo) Alpine.store('gamification').trackGameComplete(true);
+                if (!wasBingo) {
+                    Alpine.store('gamification').trackGameComplete(true);
+                    Alpine.store('gamification').recordSimulation?.('bingo');
+                }
             } else {
                 this.metrics.status = "IN SESSION";
             }

@@ -28,16 +28,16 @@ document.addEventListener('alpine:init', () => {
 
         calculate() {
             Alpine.store('gamification').trackToolUse('dataswamp', 'radar');
-            this.loading = true;
-            this.result = null;
-            setTimeout(() => { this.runAnalysis(); this.loading = false; }, 600);
+            this.runAnalysis();
         },
 
         runAnalysis() {
-            const teamSize = Math.max(1, parseInt(this.teamSize) || 25);
-            const inputHours = parseFloat(this.hoursWasted);
-            const hoursWasted = Math.max(0, Number.isFinite(inputHours) ? inputHours : 8);
-            const hourlyRate = Math.max(10, parseFloat(this.hourlyRate) || 75);
+            const [teamSize, hoursWasted, hourlyRate] = [this.teamSize, this.hoursWasted, this.hourlyRate].map(Number);
+            if (![teamSize, hoursWasted, hourlyRate].every(Number.isFinite) || teamSize < 1 ||
+                String(this.hoursWasted ?? "").trim() === "" || hoursWasted < 0 || hourlyRate < 10) {
+                this.result = null;
+                return;
+            }
 
             // Score and apply cross-penalty: if Lineage < 3, all other dimensions get 0.8 multiplier
             const lineageDim = this.dimensions.find(d => d.name === 'Lineage');

@@ -12,6 +12,7 @@ document.addEventListener('alpine:init', () => {
         _chart: null,
         result: null,
         loading: false,
+        calculationTimer: null,
         history: [],
 
         init() {
@@ -21,9 +22,9 @@ document.addEventListener('alpine:init', () => {
         calculate() {
             Alpine.store('gamification').trackToolUse('fintechplan', 'forge');
             Alpine.store('gamification').trackCalculation('Fintech Planner');
-            this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runMath(); this.loading = false; }, 600);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 600);
         },
 
         runMath() {

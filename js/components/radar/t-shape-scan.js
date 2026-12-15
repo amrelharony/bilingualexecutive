@@ -26,7 +26,7 @@ document.addEventListener('alpine:init', () => {
             Alpine.store('gamification').trackToolUse('tshape', 'radar');
             this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runAnalysis(); this.loading = false; }, 600);
+            try { this.runAnalysis(); } finally { this.loading = false; }
         },
 
         stdDev(arr) {
@@ -42,9 +42,10 @@ document.addEventListener('alpine:init', () => {
                 const tRatio = Math.round((breadthAvg / depth) * 100) / 100;
 
                 let profile, profileColor;
-                if (tRatio > 0.8) { profile = 'Dash-Shaped'; profileColor = 'text-yellow-400'; }
-                else if (tRatio > 0.5) { profile = 'T-Shaped'; profileColor = 'text-green-400'; }
-                else if (tRatio > 0.3) { profile = 'Emerging T'; profileColor = 'text-cyan-400'; }
+                // Depth has ten points, each breadth domain has five.
+                if (depth >= 7 && breadthAvg >= 3.5) { profile = 'T-Shaped'; profileColor = 'text-green-400'; }
+                else if (depth < 7 && breadthAvg >= 3.5) { profile = 'Dash-Shaped'; profileColor = 'text-yellow-400'; }
+                else if (breadthAvg >= 2.5) { profile = 'Emerging T'; profileColor = 'text-cyan-400'; }
                 else { profile = 'I-Shaped'; profileColor = 'text-blue-400'; }
 
                 return { name: m.name, depth, breadthScores, breadthAvg: Math.round(breadthAvg * 10) / 10, tRatio, profile, profileColor };

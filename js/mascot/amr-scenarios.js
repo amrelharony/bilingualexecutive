@@ -84,7 +84,7 @@
     const clamp=(n,min,max)=>Math.min(max,Math.max(min,Number(n.toFixed(5))));
     function limits(field) {
         const {nudge,start,min,max,step}=field;
-        const tick=nudge || Math.max(step, Math.round(start*.2) || 10000);
+        const tick=nudge || Math.max(step,start===0 ? 10000 : Math.round(Math.abs(start)*.2));
         const upper=max ?? Math.max(min+step*10,start*2,start+Math.abs(tick)*2);
         return {tick,upper};
     }
@@ -206,7 +206,7 @@
         make(body,'p','amr-trial-guide',ui.demo?
             'Example journey · No changes are saved.' : 'Private preview · Your inputs, results and history stay unchanged.');
         let timer;
-        function update(value) {
+        function update(value,warning) {
             const trial=value===field.start ? before : session.trial(index,value);
             reset.disabled=value===field.start;
             const [question,cta]=idea(id,before,field,hypothesis,ui.demo);
@@ -220,7 +220,7 @@
                 delta.textContent='';
                 secondary.textContent='';
                 draw?.(before.extra,before.extra);
-                prompt.textContent=note.textContent='Choose a valid value within the limits of this tool.';
+                prompt.textContent=note.textContent=warning || 'Choose a valid value within the limits of this tool.';
                 return;
             }
             const metric=trial.metrics[0];
@@ -255,7 +255,11 @@
                 pick.addEventListener('change',()=>change(field.values[Number(pick.value)]));
             } else {
                 const {min,max,step}=field;
-                const {upper}=limits(field);
+                // Separate a useful starting scale from the model's hard cap.
+                // Exact typing can extend the scale, Reset brings it back.
+                const {tick}=limits(field);
+                const upper=Math.min(max ?? Number.MAX_SAFE_INTEGER,
+                    Math.max(min+step*10,field.start*2,field.start+Math.abs(tick)*2,hypothesis));
                 const group=make(editor,'div','amr-trial-stepper');
                 const decrease=button(group,'','−',()=>bump(-1),'Decrease '+field.label);
                 const value=make(group,'input');
@@ -274,20 +278,26 @@
                 const scale=make(editor,'small','amr-trial-origin');
                 function bump(direction) {
                     const n=Number.isFinite(value.valueAsNumber)?value.valueAsNumber:field.start;
-                    change(clamp(n+direction*step,min,max??Number.MAX_SAFE_INTEGER));
+                    const offset=(n-min)/step;
+                    const steps=direction>0 ? Math.floor(offset+1e-9)+1 : Math.ceil(offset-1e-9)-1;
+                    change(clamp(Number((min+steps*step).toFixed(8)),min,max??Number.MAX_SAFE_INTEGER));
                 }
                 change=(v,typed=false)=>{
                     if (!typed) value.value=String(v);
-                    if (Number.isFinite(v)) {
-                        if (max===null && v>upper && v<=Number.MAX_SAFE_INTEGER) range.max=String(v);
+                    const valid=value.validity.valid && Number.isSafeInteger(Math.trunc(v));
+                    if (valid) {
+                        if (typed || v===field.start || v>Number(range.max)) range.max=String(Math.max(upper,v));
                         range.value=String(v);
                     }
+                    range.disabled=!valid;
                     decrease.disabled=v<=min;
                     increase.disabled=max!==null && v>=max;
                     scale.textContent=field.scale?.[v] || '';
-                    const valid=value.validity.valid && Number.isFinite(v);
                     value.setAttribute('aria-invalid',String(!valid));
-                    update(valid?v:NaN);
+                    const mismatch=value.validity.stepMismatch && !value.validity.rangeOverflow && !value.validity.rangeUnderflow;
+                    const hint=step===1 ? (field.label.includes('($)')?'Enter a whole dollar amount.':'Enter a whole number.')
+                        : 'Use increments of '+step+' starting at '+min+'.';
+                    update(valid?v:NaN,mismatch?hint:'');
                 };
                 value.addEventListener('input',()=>change(value.valueAsNumber,true));
                 range.addEventListener('input',()=>change(range.valueAsNumber));

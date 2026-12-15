@@ -4,6 +4,7 @@ document.addEventListener('alpine:init', () => {
         // Protective measures around a Lighthouse pilot. Ensures the pilot is
         // shielded from corporate antibodies (process, finance, governance).
         loading: false,
+        calculationTimer: null,
         result: null,
 
         kit: {
@@ -67,8 +68,9 @@ document.addEventListener('alpine:init', () => {
 
         calculate() {
             try { Alpine.store('gamification')?.trackToolUse('bubblekit', 'forge'); Alpine.store('gamification')?.trackCalculation('Bubble Kit'); } catch (_) {}
-            this.loading = true; this.result = null;
-            setTimeout(() => { this.runAnalysis(); this.loading = false; }, 400);
+            this.result = null;
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runAnalysis(), 400);
         },
 
         runAnalysis() {

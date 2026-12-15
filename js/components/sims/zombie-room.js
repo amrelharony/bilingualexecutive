@@ -269,7 +269,7 @@ document.addEventListener('alpine:init', () => {
             Alpine.store('gamification').trackGameComplete(won);
         },
 
-        restart() { this.stopTimer(); this.active = false; this.gameOver = false; },
+        restart() { this.stopTimer(); this.active = false; this.gameOver = false; this.outcome = null; },
         formatTime(seconds) { const m = Math.floor(seconds / 60); const s = seconds % 60; return `${m}:${s.toString().padStart(2, '0')}`; },
 
         generatePrompt() {

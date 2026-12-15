@@ -47,7 +47,7 @@ document.addEventListener('alpine:init', () => {
             }
             try { Alpine.store('gamification')?.trackToolUse('featurefactory', 'radar'); Alpine.store('gamification')?.trackCalculation('Feature Factory'); } catch (_) {}
             this.loading = true; this.result = null;
-            setTimeout(() => { this.runAnalysis(); this.loading = false; }, 400);
+            try { this.runAnalysis(); } finally { this.loading = false; }
         },
 
         runAnalysis() {

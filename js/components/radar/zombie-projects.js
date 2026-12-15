@@ -11,7 +11,7 @@ document.addEventListener('alpine:init', () => {
 
         addProject() {
             if (this.projects.length >= 5) return;
-            this.projects.push({ name: 'Project ' + (this.projects.length + 1), monthsSinceValue: 3, budgetConsumed: 50, budgetTotal: 400, ftCount: 3, timeRemaining: 6, businessCaseValid: 'yes', sponsorEngaged: 'yes', morale: 3 });
+            this.projects.push({ name: window.RadarRows.next(this.projects, 'Project'), monthsSinceValue: 3, budgetConsumed: 50, budgetTotal: 400, ftCount: 3, timeRemaining: 6, businessCaseValid: 'yes', sponsorEngaged: 'yes', morale: 3 });
         },
 
         removeProject(index) {
@@ -23,11 +23,11 @@ document.addEventListener('alpine:init', () => {
             Alpine.store('gamification').trackToolUse('zombieproj', 'radar');
             this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runAnalysis(); this.loading = false; }, 600);
+            try { this.runAnalysis(); } finally { this.loading = false; }
         },
 
         runAnalysis() {
-            const analyzed = this.projects.map(p => {
+            const analyzed = (window.RadarRows?.labeled(this.projects) ?? this.projects).map(p => {
                 const months = Math.max(0, parseInt(p.monthsSinceValue) || 0);
                 const inputBudget = parseInt(p.budgetConsumed);
                 const budget = Math.max(0, Math.min(100, Number.isFinite(inputBudget) ? inputBudget : 50));
@@ -61,7 +61,7 @@ document.addEventListener('alpine:init', () => {
 
                 // Financial analysis
                 const budgetAtRisk = Math.round(budgetTotal * (budget / 100));
-                const sunkCost = Math.round(budgetTotal * (score / 100) * (timeRemaining / 12));
+                const sunkCost = budgetAtRisk; // Budget already consumed, independent of time remaining.
                 const opportunityCost = ftCount * this.marketRatePerFTE * timeRemaining;
 
                 return {

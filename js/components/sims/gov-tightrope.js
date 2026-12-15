@@ -281,7 +281,7 @@ document.addEventListener('alpine:init', () => {
             Alpine.store('gamification').trackGameComplete(won);
         },
 
-        restart() { this.active = false; this.gameOver = false; },
+        restart() { this.active = false; this.gameOver = false; this.outcome = null; },
 
         generatePrompt() {
             const historyText = this.history.map(h => {

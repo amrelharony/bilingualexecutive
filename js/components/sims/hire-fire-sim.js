@@ -358,6 +358,7 @@ document.addEventListener('alpine:init', () => {
         restart() {
             this.active = false;
             this.gameOver = false;
+            this.outcome = null;
         },
 
         generatePrompt() {

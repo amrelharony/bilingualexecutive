@@ -47,7 +47,7 @@ function fixture(id,factory) {
     if (id==='storyboard') m.frames=m.starterFrames;
     if (id==='jargonbuilder') m.terms=m.presets;
     if (id==='three-r') m.roles=[{...m.roleArchetypes[0],headcount:10}];
-    if (id==='flywheel') m.links=[{strength:2,fromName:'A',toName:'B'},{strength:3,fromName:'B',toName:'A'}];
+    if (id==='flywheel') m.links=[2,3,4,3].map((strength,i)=>({strength,fromName:'ABCD'[i],toName:'BCDA'[i]}));
     if (id==='silodensity') { m.departments=['A','B','C'].map(name=>({name}));m.rebuildPairs(); }
     if (id==='shadowrisk') { m.newToolName='Example';m.addTool(); }
     if (id==='claylayer') {m.inputs.layerName='Management';m.inputs.primaryObjection='Costs';m.addLayer();}

@@ -9,6 +9,8 @@ document.addEventListener('alpine:init', () => {
             quality: 5 // 1-10 (Current satisfaction)
         },
         analysis: {},
+        contractLabels: { tm: 'Time & Materials (Hourly)', fixed: 'Fixed Price (Project)', outcome: 'Managed Service' },
+        unreadReply: false,
         
         // Simulation State
         sim: {
@@ -52,6 +54,7 @@ document.addEventListener('alpine:init', () => {
             const wasteAmount = Math.round(i.spend * wasteFactor);
 
             this.analysis = {
+                contract: this.contractLabels[i.model],
                 leverage: Math.round(leverage),
                 waste: wasteAmount,
                 trap: trap,
@@ -123,8 +126,22 @@ document.addEventListener('alpine:init', () => {
         },
 
         addSimMessage(role, text) {
+            const log = this.$refs?.negotiationLog;
+            const pinned = !log || !this.sim.history.length || this.atLatest(log);
             this.sim.history.push({ role, text });
-            // Auto-scroll logic would go here
+            if (!log) return;
+            if (pinned) this.$nextTick(() => this.jumpToLatest());
+            else this.unreadReply = true;
+        },
+
+        atLatest(log) {
+            return log.scrollHeight - log.clientHeight - log.scrollTop < 24;
+        },
+
+        jumpToLatest() {
+            const log = this.$refs.negotiationLog;
+            log.scrollTop = log.scrollHeight;
+            this.unreadReply = false;
         },
 
         // --- ADVANCED PROMPT GENERATOR ---
@@ -137,7 +154,7 @@ document.addEventListener('alpine:init', () => {
 
 ## THE CONTRACT AUDIT
 I am renegotiating a contract with "${i.vendorName}".
-- **Current Model:** ${i.model === 'tm' ? "Time & Materials (Body Shop)" : "Fixed Price (Waterfall)"}
+- **Current Model:** ${a.contract}
 - **Annual Spend:** $${i.spend.toLocaleString()}
 - **Performance:** ${i.quality}/10 Quality Score.
 - **My Leverage:** ${a.leverage}/100.

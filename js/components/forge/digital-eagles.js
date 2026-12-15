@@ -40,6 +40,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         loading: false,
+        calculationTimer: null,
         result: null,
 
         init() {
@@ -55,13 +56,14 @@ document.addEventListener('alpine:init', () => {
                 Alpine.store('gamification')?.trackCalculation('Digital Eagles');
             } catch (_) {}
 
-            this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runMath(); this.loading = false; }, 400);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 400);
         },
 
         runMath() {
             const p = this.program;
+            if (!(p.totalBranchStaff > 0)) { this.result = null; return; }
             const targetVolunteers = Math.round(p.totalBranchStaff * (p.volunteerTargetPct / 100));
             const customerHours    = targetVolunteers * p.customerTeachingHrsPerYr;
             const customersTaught  = Math.round(customerHours / 0.75); // ~45 min per customer interaction
@@ -86,7 +88,8 @@ document.addEventListener('alpine:init', () => {
             // Digital adoption lift among taught customers
             // Each Eagle teaches ~customersTaught/realVolunteers customers; assume 50% adoption lift in taught cohort
             const adoptionLiftAbsolute = Math.round((customersTaught * 0.5) / 1000);  // K customers gaining digital fluency
-            const newDigitalAdoptionPct = Math.min(95, p.digitalAdoptionBaseline + Math.round((customersTaught * 0.5) / (p.totalBranchStaff * 30) * 100));
+            const lift = Math.round((customersTaught * 0.5) / (p.totalBranchStaff * 30) * 100);
+            const newDigitalAdoptionPct = p.digitalAdoptionBaseline + Math.min(lift, Math.max(0, 95 - p.digitalAdoptionBaseline));
 
             // Verdict
             let verdict, verdictColor, verdictBg, verdictTitle, verdictDesc, action;
@@ -109,7 +112,7 @@ document.addEventListener('alpine:init', () => {
             } else {
                 verdict = 'BARCLAYS-GRADE';
                 verdictTitle = `Barclays-Grade — projected ${realVolunteers} volunteers teaching ${customersTaught.toLocaleString()} customers/year.`;
-                verdictDesc = `Reframe score ${Math.round(reframeScore)}/100. Employee engagement lift +${engagementLiftPct} pp. Digital adoption rises to ${newDigitalAdoptionPct}%.`;
+                verdictDesc = `Reframe score ${Math.round(reframeScore)}/100. Employee engagement lift +${engagementLiftPct} pp. Projected digital adoption is ${newDigitalAdoptionPct}%.`;
                 action = 'Launch with a high-visibility moment: 100 inaugural Eagles named publicly. Run weekly "Eagle of the Week" stories. Track teaching hours as a celebrated metric, never a target.';
                 verdictColor = 'text-green-400'; verdictBg = 'bg-green-500/15 border-green-500/40';
             }

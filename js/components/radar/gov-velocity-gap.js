@@ -29,9 +29,7 @@ document.addEventListener('alpine:init', () => {
 
         calculate() {
             Alpine.store('gamification').trackToolUse('govgap', 'radar');
-            this.loading = true;
-            this.result = null;
-            setTimeout(() => { this.runAnalysis(); this.loading = false; }, 600);
+            this.runAnalysis();
         },
 
         runAnalysis() {
@@ -57,11 +55,11 @@ document.addEventListener('alpine:init', () => {
             // Velocity waste percentage
             const velocityWastePct = Math.round(((rawVelocity - effectiveVelocity) / rawVelocity) * 100);
 
-            // Annual waste cost (26 sprints/year)
-            const annualWasteCost = Math.round((velocityWastePct / 100) * teamCount * sprintCost * 26);
+            const sprintsPerYear = 364 / sprintDays; // 52 weeks of calendar days
+            const annualWasteCost = Math.round((velocityWastePct / 100) * teamCount * sprintCost * sprintsPerYear);
 
             // Bottleneck ranking
-            const bottleneckRanking = [...steps].sort((a, b) => b.waitDays - a.waitDays);
+            const bottleneckRanking = steps.filter(step => step.waitDays > 0).sort((a, b) => b.waitDays - a.waitDays);
 
             // Gap score
             const gapScore = Math.min(100, Math.round(dragCoefficient * 100));
@@ -85,7 +83,7 @@ document.addEventListener('alpine:init', () => {
                 gapScore, governanceDrag: Math.round(governanceDrag * 100) / 100,
                 dragCoefficient: Math.round(dragCoefficient * 100) / 100,
                 rawVelocity, effectiveVelocity, velocityWastePct,
-                totalApprovalWait, annualWasteCost, teamCount, sprintCost,
+                totalApprovalWait, annualWasteCost, sprintsPerYear, teamCount, sprintCost,
                 severity, severityColor, severityDesc,
                 bottleneckRanking, steps,
                 barLabels: steps.map(s => s.name),
@@ -114,6 +112,9 @@ document.addEventListener('alpine:init', () => {
         generatePrompt() {
             if (!this.result) return '';
             const r = this.result;
+            if (r.totalApprovalWait === 0) {
+                return 'There are no reported approval waits. Estimated waiting cost is $0. Review the controls that keep this process moving and how to monitor for future delays.';
+            }
             const bottleneckList = r.bottleneckRanking.map((b, i) =>
                 `${i + 1}. ${b.name}: ${b.waitDays} days (${Math.round((b.waitDays / r.totalApprovalWait) * 100)}% of total wait)`
             ).join('\n');
@@ -130,7 +131,7 @@ Governance Drag: ${r.governanceDrag} (total wait / sprint duration)
 Total Approval Wait: ${r.totalApprovalWait} days per sprint (of ${this.inputs.sprintDurationDays} day sprint)
 Raw Velocity: ${r.rawVelocity} pts -> Effective: ${r.effectiveVelocity} pts
 Velocity Waste: ${r.velocityWastePct}%
-Annual Waste Cost: $${r.annualWasteCost.toLocaleString()} (${r.velocityWastePct}% waste x ${r.teamCount} teams x $${r.sprintCost.toLocaleString()}/sprint x 26 sprints/yr)
+Annual Waste Cost: $${r.annualWasteCost.toLocaleString()} (${r.velocityWastePct}% waste x ${r.teamCount} teams x $${r.sprintCost.toLocaleString()}/sprint x ${Number(r.sprintsPerYear.toFixed(2))} sprints/yr over 52 weeks)
 ${trend}
 
 ### Bottleneck Ranking (by wait time):

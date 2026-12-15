@@ -59,6 +59,7 @@
         padding-bottom: 24px;
         scroll-padding-bottom: 24px;
     }
+    body:has(.app-shell[data-amr-corner][data-tool-open="true"]:not([data-amr-compact])) #amr-page-companion:not([data-dragging]) .amr-launcher-label { display:none; }
     body:has(.app-shell[data-amr-corner][data-tool-open="true"]:not([data-amr-compact])) #amr-page-companion:not([data-dragging]) .amr-tool-prompt {
         position: absolute; right: 100%; top: 0; height: 100%;
         width: calc(100vw - 64px - env(safe-area-inset-right) - env(safe-area-inset-left));

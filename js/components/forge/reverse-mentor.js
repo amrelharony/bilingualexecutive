@@ -13,6 +13,7 @@ document.addEventListener('alpine:init', () => {
         },
         result: null,
         loading: false,
+        calculationTimer: null,
         chartInstance: null,
 
         topicLabels: {
@@ -93,13 +94,10 @@ document.addEventListener('alpine:init', () => {
             if (selectedTopics.length === 0) return _toast('Select at least one topic.', 'warning');
             if (this.inputs.numSeniors < 1 || this.inputs.numJuniors < 1) return _toast('Need at least 1 senior and 1 junior.', 'warning');
 
-            this.loading = true;
             this.result = null;
 
-            setTimeout(() => {
-                this.runMath();
-                this.loading = false;
-            }, 600);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 600);
         },
 
         runMath() {
@@ -108,7 +106,7 @@ document.addEventListener('alpine:init', () => {
             const juniors = parseInt(i.numJuniors, 10);
             const months = parseInt(i.duration, 10);
             const seniorityGap = parseInt(i.seniorityGap, 10) || 3;
-            const costPerHour = parseInt(i.opportunityCostPerHour, 10) || 150;
+            const costPerHour = Number(i.opportunityCostPerHour);
             const selectedTopics = Object.entries(i.topics).filter(([, v]) => v).map(([k]) => k);
 
             // --- Topic sequencing by prerequisite ---
@@ -281,6 +279,7 @@ TONE: People-first, evidence-based, organizationally savvy. Think Google's g2g p
         },
 
         reset() {
+            window.ForgeRuns?.cancel(this);
             this.inputs = {
                 numSeniors: 5, numJuniors: 5, seniorityGap: 3,
                 topics: { cloud: false, ai: false, agile: false, data: false, ux: false, apis: false, devops: false, security: false },

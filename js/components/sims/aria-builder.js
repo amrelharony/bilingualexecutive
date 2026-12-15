@@ -147,7 +147,13 @@ document.addEventListener('alpine:init', () => {
             if (!this.outcome) return 'Run simulation first.';
             const o = this.outcome;
             const vaultLines = Object.entries(o.vaults).filter(([k, v]) => v > 0).map(([k, v]) => `- ${k}: $${v}`).join('\n');
-            const ruleLines = o.ruleConfig.map(r => `- When ${r.when}${r.threshold ? ' (>$' + r.threshold + ')' : ''}: ${r.action} ${r.amount}${r.action === 'sweep' ? '%' : '$'} → ${r.target}`).join('\n');
+            const ruleLines = o.ruleConfig.map(r => {
+                const operator = { savings_below: '<', surplus_above: '>' }[r.when];
+                const trigger = r.when + (operator ? ' (' + operator + '$' + (r.threshold ?? 0) + ')' : '');
+                const action = r.action === 'alert_only' ? 'alert_only' :
+                    r.action + ' ' + (r.action === 'sweep' ? r.amount + '%' : '$' + r.amount) + ' → ' + r.target;
+                return '- When ' + trigger + ': ' + action;
+            }).join('\n');
             return `ACT AS: A Bilingual Executive AI product strategist analyzing my custom Aria-style autonomous money agent (Ch.10 Layla scenario).
 
 ## SIMULATION RESULT

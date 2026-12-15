@@ -35,7 +35,7 @@ document.addEventListener('alpine:init', () => {
         calculate() {
             try { Alpine.store('gamification')?.trackToolUse('ailockin', 'radar'); Alpine.store('gamification')?.trackCalculation('AI Lock-In'); } catch (_) {}
             this.loading = true; this.result = null;
-            setTimeout(() => { this.runAnalysis(); this.loading = false; }, 400);
+            try { this.runAnalysis(); } finally { this.loading = false; }
         },
 
         runAnalysis() {
@@ -75,7 +75,11 @@ document.addEventListener('alpine:init', () => {
                 urgency = 'Maintain';
             }
 
-            // Top exposures
+            if (abstraction <= 2 && lockInIndex >= 50) {
+                    desc = 'Verify that the existing ' + (abstraction === 1 ? 'production gateway' : 'internal SDK') +
+                        ' covers each critical workload. Prioritize the remaining exposure scores below.';
+                }
+                // Top exposures
             const exposures = [...this.dims]
                 .map(d => ({ ...d, score: Math.max(1, Math.min(5, parseInt(d.score) || 3)) }))
                 .filter(d => d.score >= 4)

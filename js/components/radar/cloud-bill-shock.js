@@ -31,14 +31,14 @@ document.addEventListener('alpine:init', () => {
 
         get momGrowth() {
             const cur = Math.max(0, parseFloat(this.spend.currentMonthly) || 0);
-            const past = Math.max(1, parseFloat(this.spend.threeMoAgo) || 1);
+            const past = Math.max(0, Number(this.spend.threeMoAgo));
+            if (!past) return cur ? null : 0;
             return Math.round(((cur / past) ** (1 / 3) - 1) * 100); // monthly compound rate
         },
 
         calculate() {
             try { Alpine.store('gamification')?.trackToolUse('cloudbillshock', 'radar'); Alpine.store('gamification')?.trackCalculation('Cloud Bill Shock'); } catch (_) {}
-            this.loading = true; this.result = null;
-            setTimeout(() => { this.runAnalysis(); this.loading = false; }, 400);
+            this.runAnalysis();
         },
 
         runAnalysis() {
@@ -49,14 +49,15 @@ document.addEventListener('alpine:init', () => {
             // Probability of bill-shock event in next 90 days
             // Low hygiene + high MoM growth → high probability
             const hygienePenalty = (100 - hygiene);                // 0..100
-            const growthPenalty = Math.max(0, Math.min(50, mom * 5)); // each 1pp adds 5
+            const growthPenalty = mom === null ? 0 : Math.max(0, Math.min(50, mom * 5)); // each 1pp adds 5
             const shockProb = Math.min(100, Math.round(hygienePenalty * 0.7 + growthPenalty));
 
             // Estimated savings (from typical FinOps benchmarks)
             // Tagging gap, idle, shutdown, rightsize, reserved each unlock ~5-15%
             const a = this.answers;
             const idleSavings      = Math.max(0, (4 - parseInt(a.idle)))      * 0.04 * cur;
-            const shutdownSavings  = Math.max(0, (4 - parseInt(a.shutdown)))  * 0.03 * cur;
+            const eligible = cur * (1 - Math.min(100, Math.max(0, Number(this.spend.prodPct))) / 100);
+            const shutdownSavings  = Math.max(0, (4 - parseInt(a.shutdown)))  * 0.03 * eligible;
             const rightsizeSavings = Math.max(0, (4 - parseInt(a.rightsize))) * 0.025 * cur;
             const reservedSavings  = Math.max(0, (4 - parseInt(a.reserved)))  * 0.06 * cur;
             const orphanSavings    = Math.max(0, (4 - parseInt(a.orphans)))   * 0.015 * cur;
@@ -70,7 +71,7 @@ document.addEventListener('alpine:init', () => {
                 { lever: 'Right-sizing review',            savings: Math.round(rightsizeSavings), level: parseInt(a.rightsize) },
                 { lever: 'Reserved / committed-use plans', savings: Math.round(reservedSavings),  level: parseInt(a.reserved) },
                 { lever: 'Orphan resource cleanup',        savings: Math.round(orphanSavings),    level: parseInt(a.orphans) }
-            ].sort((a, b) => b.savings - a.savings);
+            ].filter(row => row.savings > 0).sort((a, b) => b.savings - a.savings);
             const topLeaks = leakTable.slice(0, 3);
 
             // Verdict
@@ -126,7 +127,7 @@ document.addEventListener('alpine:init', () => {
 
 ## DATA (CLOUD BILL SHOCK)
 Current monthly spend: $${r.currentMonthly.toLocaleString()}
-3-month CAGR: ${r.mom}% / month
+Compound monthly change over 3 months: ${r.mom == null ? 'New spend, no previous base' : r.mom + '% / month'}
 FinOps hygiene score: ${r.hygieneScore}/100
 Bill-shock probability (90d): ${r.shockProb}%
 Verdict: ${r.verdict} — ${r.desc}
@@ -135,12 +136,12 @@ Verdict: ${r.verdict} — ${r.desc}
 ${detail}
 
 ### Top recoverable leaks
-${leaks}
+${leaks || "No recoverable leaks identified."}
 Estimated savings: $${r.totalSavings.toLocaleString()}/mo (~$${r.annualSavings.toLocaleString()}/yr)
 
 ## YOUR MISSION
-1. Sequence the 3 highest-savings levers across the next 30 / 60 / 90 days.
-2. For the top lever, name the runbook owner, the dependency on engineering teams, and the kill-switch if savings don't materialise.
+1. ${r.topLeaks.length ? 'Prioritize only the listed savings opportunities over the next 90 days.' : 'Check for overlooked costs before recommending cuts.'}
+2. ${r.topLeaks.length ? 'For the top lever, identify the owner, engineering dependencies and when to stop if savings fall short.' : 'Name the owner of the next cost review and the measurements to check.'}
 3. Define the FinOps KPI tree the CFO should see weekly (3 leading + 2 lagging metrics).
 4. Predict the political objections from Engineering / Product and pre-write the 1-line response to each.
 5. Draft the 100-word memo to the CTO arguing why FinOps needs a dedicated squad, not a hat worn by infra leads.

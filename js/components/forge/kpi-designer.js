@@ -22,7 +22,12 @@ document.addEventListener('alpine:init', () => {
         ],
 
         // Navigation Actions
+        trimForm() {
+            for (const key of ['project', 'who', 'pain', 'value']) this.form[key] = (this.form[key] || '').trim();
+        },
+
         next() {
+            this.trimForm();
             if (this.step === 1 && !this.form.project) return _toast("Please define the project first.", 'warning');
             if (this.step === 2 && !this.form.who) return _toast("Who is this for?", 'warning');
             if (this.step === 3 && !this.form.pain) return _toast("What is the pain point?", 'warning');
@@ -42,8 +47,13 @@ document.addEventListener('alpine:init', () => {
         },
 
         generate() {
+            this.trimForm();
+            const missing = ['project', 'who', 'pain', 'value'].findIndex(key => !this.form[key]);
+            if (missing >= 0) {
+                this.step = missing + 1;
+                return _toast('Complete this question before generating KPIs.', 'warning');
+            }
             Alpine.store('gamification').trackToolUse('kpi', 'forge'); Alpine.store('gamification').trackPromptGenerated('forge');
-            if (!this.form.value) return _toast("Please define the business value.", 'warning');
             
             this.loading = true;
             this.step = 5; // Go to Result Screen

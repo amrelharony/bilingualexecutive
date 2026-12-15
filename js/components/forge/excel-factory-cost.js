@@ -14,15 +14,16 @@ document.addEventListener('alpine:init', () => {
         },
         result: null,
         loading: false,
+        calculationTimer: null,
         chartBar: null,
         chartLine: null,
 
         calculate() {
             Alpine.store('gamification').trackToolUse('excelfactory', 'forge');
             Alpine.store('gamification').trackCalculation('Excel Factory Cost');
-            this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runMath(); this.loading = false; }, 600);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 600);
         },
 
         runMath() {
@@ -35,10 +36,11 @@ document.addEventListener('alpine:init', () => {
             const fteCount = Number(this.inputs.fteCount) || 1;
             const marketRate = Number(this.inputs.marketRate) || 0;
             const automationCost = Number(this.inputs.automationCost) || 0;
-            const discountRate = (Number(this.inputs.discountRate) || 8) / 100;
+            const discountRate = Number(this.inputs.discountRate) / 100;
 
             // --- Annual maintenance = sheets x hours x 52 x cost ---
-            const annualMaintenance = sheets * hoursWeek * 52 * hourlyRate;
+            const maintenanceHours = sheets * hoursWeek * 52;
+            const annualMaintenance = maintenanceHours * hourlyRate;
 
             // --- Annual errors = errors x 4 x cost_per_error ---
             const annualErrors = errorsQtr * 4;
@@ -66,7 +68,7 @@ document.addEventListener('alpine:init', () => {
             const npvSavings = npvExcel - npvAutomated;
 
             // FTE equivalents
-            const totalHoursWasted = (hoursWeek * 52) + (auditHoursQtr * 4);
+            const totalHoursWasted = maintenanceHours + (auditHoursQtr * 4);
             const fteEquivalents = (totalHoursWasted / 2080).toFixed(1);
 
             // Risk score
@@ -149,7 +151,7 @@ document.addEventListener('alpine:init', () => {
 
 EXCEL FACTORY PROFILE:
 - Spreadsheets: ${this.inputs.numCriticalSpreadsheets} | Weekly Hours: ${this.inputs.avgHoursPerWeek} | Rate: $${this.inputs.hourlyCost}/hr
-- Errors/Qtr: ${this.inputs.errorsPerQuarter} at $${this.formatCurrency(Number(this.inputs.avgCostPerError))} each
+- Errors/Qtr: ${this.inputs.errorsPerQuarter} at ${this.formatCurrency(Number(this.inputs.avgCostPerError))} each
 - FTEs tied up: ${this.inputs.fteCount} | Market rate gap: $${this.inputs.marketRate - this.inputs.hourlyCost}/hr
 
 ANNUAL COSTS:

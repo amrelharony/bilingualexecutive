@@ -10,6 +10,7 @@ document.addEventListener('alpine:init', () => {
         ],
         result: null,
         loading: false,
+        calculationTimer: null,
         chartInstance: null,
 
         addSprint() {
@@ -29,12 +30,9 @@ document.addEventListener('alpine:init', () => {
         calculate() {
             Alpine.store('gamification').trackToolUse('velvalue', 'forge');
             Alpine.store('gamification').trackCalculation('Velocity-Value Correlation');
-            this.loading = true;
             this.result = null;
-            setTimeout(() => {
-                this.runMath();
-                this.loading = false;
-            }, 600);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 600);
         },
 
         runMath() {

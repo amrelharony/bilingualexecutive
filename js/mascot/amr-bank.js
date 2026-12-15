@@ -20,7 +20,7 @@
     const chips=(vector)=>vector.map((n,i)=>n?names[i]+' '+movement(i,n):'').filter(Boolean).join(' · ')||'No index change';
     const effects=values=>values.map((v,i)=>v?M.channels[i]+' '+signed(v):'').filter(Boolean).join(' · ');
     const summaryOf=d=>[chips(d.review),effects(d.extra)].filter(Boolean).join(' · ');
-    let state,dialog,invoker,content,footer,nav,stage,status,bar;
+    let state,dialog,invoker,content,footer,nav,stage,status,bar,saveStatus;
     let view='bank',person=0,slide=0,from='board',override=false,confirmed=false;
     let localOnly=false,recover=false,currentFile=null;
     let debateTimer=0;
@@ -92,6 +92,12 @@
         if (dialog?.open) {show('bank');announce('This bank changed in another tab. Review the current plan.');}
         broadcast();return true;
     }
+    function updateSaveStatus() {
+        if(!saveStatus)return;
+        saveStatus.hidden=!recover&&!localOnly;
+        saveStatus.textContent=recover?'This save could not be read. Play temporarily or reset it in Career.':
+            localOnly?'Storage unavailable. Progress lasts only until this page closes.':'';
+    }
     function save(next,event=false,force=false) {
         if (external()) return false;
         state=next;
@@ -100,6 +106,7 @@
             localOnly=!store?.set(key,raw);
             if(!localOnly) {currentFile=raw;recover=false;}
         }
+        updateSaveStatus();
         if(event) broadcast();
         return true;
     }
@@ -250,6 +257,9 @@
         for(let i=0;i<6;i++) make('span',group,i<n?'mb-done':i===n?'mb-current':'');
     }
     function change(values) {
+        // Choosing the current proposal again is not a revision of the ballot.
+        if(Object.entries(values).every(([key,value])=>key==='settings'?
+            Object.keys(M.defaults).every(k=>state.settings[k]===value[k]):state[key]===value))return;
         if (!save({...state,...values})) return;
         resetBallot();show(view,true);
     }
@@ -330,7 +340,8 @@
             const last=s.history.at(-1);
             small(section(side),'Last turn · '+fmt(last.accounts)+' completions · '+signed(last.net)+' net credits.');
         }
-        action(d.affordable?'Review plan':'Choose another',()=>show('lab'),d.affordable?previewLine(d):'Over budget',!d.affordable);
+        if(d.affordable)action('Review plan',()=>show('lab'),previewLine(d));
+        else action('Choose another',()=>pick.querySelector('button:enabled')?.focus(),'Over budget');
     }
     function select(box,id,name,choices,current,handler) {
         const wrap=make('div',box,'mb-field');
@@ -440,6 +451,7 @@
             small(row,tip[k]);
             const combined=k==='weight'&&chosen.length?p(row,'Combined effect · '+summaryOf(d),'mb-check'):null;
             el.addEventListener('input',()=>{
+                if(state.settings[k]===el.valueAsNumber)return;
                 const settings={...state.settings,[k]:el.valueAsNumber};
                 if(!save({...state,settings}))return;
                 resetBallot();
@@ -793,7 +805,7 @@
         const r=state.history.at(-1),career=M.career(state);
         const [main,side]=columns();
         const quarterEnd=state.round%6===0;
-        if(quarterEnd&&state.graduated)diploma(main);
+        if(quarterEnd&&state.graduated&&r.level<6&&r.ballot.filter(Boolean).length>=4)diploma(main);
         else coach(main,'read-chart',reflection(r),'Amr’s debrief');
         if(r.skill) {
             const award=section(main);
@@ -920,6 +932,7 @@
     const headings={bank:'Bank',lab:'Plan',board:'Board',history:'Results',career:'Career',deck:'Review',debrief:'Decision result'};
     function show(next,preserve=false,playing=false) {
         pauseDebate();
+        if(next==='history'&&!preserve)archive=-1;
         const focus=preserve?document.activeElement?.dataset.key:null,top=content.scrollTop;
         if(stage){window.AmrArt?.cancel(stage);stage=null;}
         if(view!==next) confirmed=override=false;
@@ -930,10 +943,7 @@
         const c=M.career(state);
         bar.textContent='Q'+c.quarter+' · Day '+c.day+' · '+state.budget+' credits';
         content.setAttribute('aria-label',headings[view]);
-        if(recover || localOnly) {
-            const txt=recover?'This save could not be read. Play temporarily or reset it in Career.':'Storage unavailable. Progress lasts only until this page closes.';
-            p(content,txt,'mb-alert');
-        }
+        updateSaveStatus();
         pages[view](playing);
         notifyBoard();
         nav.hidden=view==='deck';
@@ -961,6 +971,7 @@
         }
         const close=button(actions,'',()=>dialog.close(),'mb-top','xmark','close');
         close.setAttribute('aria-label','Close Meridian Trust');
+        saveStatus=make('p',dialog,'mb-alert');saveStatus.setAttribute('role','status');
         status=make('p',dialog,'mb-status');status.setAttribute('role','status');
         content=make('div',dialog,'mb-scroll');
         content.tabIndex=-1;content.autofocus=true;content.setAttribute('role','region');

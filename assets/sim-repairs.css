@@ -1,0 +1,36 @@
+/* Keep long team names readable inside the dependency grid. */
+.app-shell .sim-teams :is(.group, .sim-team-name, button, span) {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+.app-shell .sim-workspace .sim-outcome,
+.app-shell .sim-workspace .sim-outcome :is(h2,h3,h4,[data-sim-question]) {
+    scroll-margin-block-start: calc(72px + env(safe-area-inset-top));
+}
+.app-shell .sim-workspace .sim-budget-preview,
+.app-shell .sim-workspace .sim-moves-note { margin-block: .8rem; line-height: 1.5; }
+.app-shell .sim-moves-note .sim-finish-round,
+.app-shell .sim-workspace .sim-outcome button.sim-replay-action {
+    color: var(--shell-ink) !important;
+    background: var(--shell-fill) !important;
+    border: 1px solid currentColor;
+    border-radius: .625rem;
+    min-height: 44px;
+    padding: .625rem 1rem;
+}
+.app-shell .sim-workspace [data-sim-record="Execute quarter"]:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+}
+@media (max-width: 600px) {
+    .app-shell .sim-risk-dojo .sim-outcome :has(> .amr-scenario-open) {
+        flex-wrap: wrap;
+        gap: .625rem;
+    }
+    .app-shell .sim-risk-dojo .sim-outcome .amr-scenario-open {
+        flex-basis: 100%;
+        width: 100%;
+    }
+}

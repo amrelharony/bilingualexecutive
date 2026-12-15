@@ -3,6 +3,7 @@ document.addEventListener('alpine:init', () => {
         // Tier B #6 — Three-Level AI Strategy Designer
         // Anchored to: Ch.10 Oracle / Creator / Actor taxonomy
         loading: false,
+        calculationTimer: null,
         result: null,
         history: [],
         chartInstance: null,
@@ -66,9 +67,9 @@ document.addEventListener('alpine:init', () => {
         calculate() {
             Alpine.store('gamification').trackToolUse('threelevelai', 'forge');
             Alpine.store('gamification').trackCalculation('Three-Level AI Strategy');
-            this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runMath(); this.loading = false; }, 600);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 600);
         },
 
         runMath() {

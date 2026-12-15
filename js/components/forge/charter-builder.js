@@ -25,6 +25,7 @@ document.addEventListener('alpine:init', () => {
         selectedRole: '',
         result: null,
         loading: false,
+        calculationTimer: null,
         chartInstance: null,
 
         addMetric() {
@@ -47,14 +48,14 @@ document.addEventListener('alpine:init', () => {
         calculate() {
             Alpine.store('gamification').trackToolUse('charter', 'forge');
             Alpine.store('gamification').trackCalculation('Lighthouse Charter');
-            this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runMath(); this.loading = false; }, 600);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 600);
         },
 
         runMath() {
             const c = this.charter;
-            const timeline = parseInt(c.timeline) || 12;
+            const timeline = Number(c.timeline);
             const budget = parseFloat(c.budget) || 0;
             const team = c.teamComposition;
 

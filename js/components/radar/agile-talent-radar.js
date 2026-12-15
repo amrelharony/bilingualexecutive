@@ -50,7 +50,7 @@ document.addEventListener('alpine:init', () => {
 
             this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runMath(); this.loading = false; }, 400);
+            try { this.runMath(); } finally { this.loading = false; }
         },
 
         runMath() {
@@ -84,34 +84,41 @@ document.addEventListener('alpine:init', () => {
 
             // Verdict
             let verdict, verdictColor, verdictBg, verdictTitle, verdictDesc, action;
-            if (spikeScore < 25) {
-                verdict = 'MEDIOCRE GENERALIST';
-                verdictColor = 'text-red-400';
-                verdictBg = 'bg-red-500/15 border-red-500/40';
-                verdictTitle = '"Mediocre Generalist" — anti-pattern.';
-                verdictDesc  = `Flat 3/5 across all axes (spike score ${spikeScore}/100). The book is explicit: "We do NOT look for someone who is a 3/5 on everything."`;
-                action       = 'Reject. Either re-interview to find a hidden spike, or pass entirely. A flat profile clogs the squad without adding edge.';
+            if (roleFit >= 75 && (spikeScore < 25 || min >= 4 || roleFit === 100)) {
+                verdict = 'STRONG ROLE FIT';
+                verdictColor = 'text-green-400';
+                verdictBg = 'bg-green-500/15 border-green-500/40';
+                verdictTitle = 'Strong fit for ' + this.candidate.role;
+                verdictDesc = 'Role fit ' + roleFit + '/100. Ratings range from ' + min + ' to ' + max + ' out of 5.';
+                action = 'Check examples of applied skills and discuss any remaining role requirements.';
+            } else if (spikeScore < 25) {
+                verdict = 'EVEN PROFILE';
+                verdictColor = 'text-amber-400';
+                verdictBg = 'bg-amber-500/15 border-amber-500/40';
+                verdictTitle = 'Similar ratings across the assessed skills';
+                verdictDesc = 'Average rating ' + avg.toFixed(1) + '/5. Role fit ' + roleFit + '/100.';
+                action = 'Request examples against the largest gaps in the target role.';
             } else if (roleFit >= 75) {
                 verdict = 'STRONG SPIKY MATCH';
                 verdictColor = 'text-green-400';
                 verdictBg = 'bg-green-500/15 border-green-500/40';
                 verdictTitle = `Strong Spiky Match for ${this.candidate.role}.`;
                 verdictDesc  = `Spike score ${spikeScore}/100 with role fit ${roleFit}/100. Spikes on ${spikes.join(', ') || '(none)'}. Gaps on ${gaps.join(', ') || '(none)'}. The gaps must be backfilled by squad-mates.`;
-                action       = `Hire. Pair them deliberately with a squad-mate strong in ${gaps[0] || 'their weakest axis'}. Confirm via reference check — spiky profiles are easy to fake on a CV.`;
+                action = 'Confirm the strongest skills with work samples and discuss how the team would cover any gaps.';
             } else if (roleFit >= 50) {
                 verdict = 'WORKABLE BUT BACKFILL NEEDED';
                 verdictColor = 'text-amber-400';
                 verdictBg = 'bg-amber-500/15 border-amber-500/40';
                 verdictTitle = `Workable Spiky Profile for ${this.candidate.role} — but backfill required.`;
                 verdictDesc  = `Spike score ${spikeScore}/100 with role fit only ${roleFit}/100. Spikes on ${spikes.join(', ') || '(none)'}. Gaps on ${gaps.join(', ') || '(none)'}.`;
-                action       = `Hire only if the squad already has compensating strength in ${deficits.sort((a,b)=>b.gap-a.gap)[0]?.axis}. Otherwise pass.`;
+                action = 'Explore team support for ' + [...deficits].sort((a,b) => b.gap-a.gap)[0].axis + '.';
             } else {
                 verdict = 'WRONG SHAPE FOR ROLE';
                 verdictColor = 'text-red-400';
                 verdictBg = 'bg-red-500/15 border-red-500/40';
                 verdictTitle = `Wrong shape for ${this.candidate.role}.`;
                 verdictDesc  = `Spike score ${spikeScore}/100 with role fit only ${roleFit}/100. Their spikes don't match the role's needs.`;
-                action       = 'Pass for THIS role. Consider for a different role where their actual spikes are needed.';
+                action = 'Review the unmet role targets and ask for evidence before drawing a conclusion.';
             }
 
             this.result = {

@@ -4,6 +4,7 @@ document.addEventListener('alpine:init', () => {
         // Anchored to: Ch.5 Data as Product + Ch.9 Maya's Data Contracts (Meridian)
         // Mechanic: emits executable artifacts — JSON-Schema, dbt yml, Great Expectations, monitor alerts
         loading: false,
+        calculationTimer: null,
         result: null,
         activeArtifact: 'jsonschema',
         history: [],
@@ -68,8 +69,8 @@ document.addEventListener('alpine:init', () => {
             }
             Alpine.store('gamification').trackToolUse('datacontract', 'forge');
             Alpine.store('gamification').trackCalculation('Data Contract Compiler');
-            this.loading = true;
-            setTimeout(() => {
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => {
                 this.result = {
                     jsonschema: this.buildJsonSchema(),
                     dbt: this.buildDbtTests(),
@@ -78,7 +79,6 @@ document.addEventListener('alpine:init', () => {
                     summary: this.buildSummary()
                 };
                 this.activeArtifact = 'jsonschema';
-                this.loading = false;
                 if (window.StorageHelpers) {
                     window.StorageHelpers.save('datacontract', { productName: this.contract.productName, fieldCount: this.fields.length }, 10);
                     this.history = window.StorageHelpers.load('datacontract');
@@ -157,20 +157,14 @@ document.addEventListener('alpine:init', () => {
 
         buildGreatExpectations() {
             const expectations = [];
+            const completeness = Number(this.contract.sloCompleteness) / 100;
             this.fields.forEach(f => {
-                if (!f.nullable) expectations.push({ expectation_type: 'expect_column_values_to_not_be_null', kwargs: { column: f.name } });
+                if (!f.nullable) expectations.push({ expectation_type: 'expect_column_values_to_not_be_null', kwargs: { column: f.name, mostly: completeness } });
                 if (f.isPK)      expectations.push({ expectation_type: 'expect_column_values_to_be_unique', kwargs: { column: f.name } });
                 if (f.regex)     expectations.push({ expectation_type: 'expect_column_values_to_match_regex', kwargs: { column: f.name, regex: f.regex } });
                 if (f.min !== '' && f.max !== '') {
                     expectations.push({ expectation_type: 'expect_column_values_to_be_between', kwargs: { column: f.name, min_value: parseFloat(f.min), max_value: parseFloat(f.max) } });
                 }
-            });
-            const completenessThresh = (parseFloat(this.contract.sloCompleteness) || 99.5) / 100;
-            this.fields.filter(f => !f.nullable).forEach(f => {
-                expectations.push({
-                    expectation_type: 'expect_column_proportion_of_unique_values_to_be_between',
-                    kwargs: { column: f.name, min_value: completenessThresh - 0.01, max_value: 1.01 }
-                });
             });
             return JSON.stringify({
                 expectation_suite_name: `${this.contract.productName}.contract`,

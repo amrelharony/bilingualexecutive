@@ -52,6 +52,11 @@ document.addEventListener('alpine:init', () => {
         totalCount: 0,
         page: 0,
         loading: false,
+        readError: '',
+        retryAppend: false,
+        _readVersion: 0,
+        _searchTimer: null,
+        _loadedQuery: '',
         hasMore: true,
         showPanel: false,
         newMessage: '',
@@ -71,7 +76,7 @@ document.addEventListener('alpine:init', () => {
             if (this._initialized) return;
 
             const sb = Alpine.store('app')?.supabase;
-            if (!sb) return;
+            if (!sb) { this.readError = 'Guestbook is unavailable. Check your connection and retry.'; return; }
 
             this._initialized = true;
             await this.fetchEntries();
@@ -81,8 +86,18 @@ document.addEventListener('alpine:init', () => {
 
         // ── Fetch Entries ──────────────────────────────────────────────
         async fetchEntries(append = false) {
+            clearTimeout(this._searchTimer);
+            const version = ++this._readVersion;
+            this.readError = '';
+            this.retryAppend = append;
+            const queryKey = JSON.stringify([this.filter, this.sortBy, this.searchQuery.trim()]);
+            if (this._loadedQuery !== queryKey) this.entries = [];
             const sb = Alpine.store('app')?.supabase;
-            if (!sb) return;
+            if (!sb) {
+                this.readError = 'Guestbook is unavailable. Check your connection and retry.';
+                this.loading = false;
+                return;
+            }
             this.loading = true;
 
             try {
@@ -93,29 +108,60 @@ document.addEventListener('alpine:init', () => {
                 if (this.filter === 'pinned') query = query.eq('is_pinned', true);
                 if (this.filter === 'mine') query = query.eq('user_id', getDeviceId());
 
+                // Filter before applying the page range. Quoting keeps commas and
+                // parentheses in a search term out of the PostgREST filter grammar.
+                const term = this.searchQuery.trim();
+                if (term) {
+                    const pattern = JSON.stringify('%' + term.replace(/[\\%_*]/g, '\\$&') + '%');
+                    query = query.or('message.ilike.' + pattern + ',display_name.ilike.' + pattern);
+                }
+
                 if (this.sortBy === 'newest') query = query.order('is_pinned', { ascending: false }).order('created_at', { ascending: false });
                 else if (this.sortBy === 'oldest') query = query.order('created_at', { ascending: true });
 
                 const offset = append ? this.entries.length : 0;
-                query = query.range(offset, offset + PER_PAGE - 1);
+                query = query.order('id', { ascending: false }).range(offset, offset + PER_PAGE);
 
                 const { data, error } = await query;
-                if (error) { window._handleDbError?.(error); throw error; }
+                if (version !== this._readVersion) return;
+                if (error) throw error;
 
                 if (data) {
+                    this._loadedQuery = queryKey;
                     if (append) {
-                        this.entries = [...this.entries, ...data];
+                        this.entries = [...this.entries, ...data.slice(0, PER_PAGE)];
                     } else {
-                        this.entries = data;
+                        this.entries = data.slice(0, PER_PAGE);
                     }
-                    this.hasMore = data.length === PER_PAGE;
+                    this.hasMore = data.length > PER_PAGE;
 
-                    const entryIds = data.map(e => e.id);
+                    const entryIds = data.slice(0, PER_PAGE).map(e => e.id);
+                    this.retryAppend = false;
                     if (entryIds.length) await this._fetchReactionsForEntries(entryIds);
                     await this._fetchReplies(entryIds);
                 }
-            } catch (e) { window._handleDbError?.(e); }
-            this.loading = false;
+            } catch (e) {
+                if (version !== this._readVersion) return;
+                this.readError = 'Could not load guestbook entries. Check your connection and retry.';
+                window._handleDbError?.(e);
+            } finally {
+                if (version === this._readVersion) this.loading = false;
+            }
+        },
+
+        search(value) {
+            this.searchQuery = value;
+            this._readVersion++;
+            clearTimeout(this._searchTimer);
+            this.readError = '';
+            this.loading = true;
+            this.entries = [];
+            this._searchTimer = setTimeout(() => this.refresh(), 280);
+        },
+
+        retryRead() {
+            if (!this._initialized) return this.init();
+            return this.fetchEntries(this.retryAppend);
         },
 
         async _fetchReplies(parentIds) {
@@ -293,7 +339,9 @@ document.addEventListener('alpine:init', () => {
                                 }
                             }
                         } else {
-                            if (!this.entries.find(e => e.id === entry.id)) {
+                            if (this.searchQuery.trim() || this.filter !== 'all' || this.sortBy !== 'newest') {
+                                this.refresh();
+                            } else if (!this.entries.find(e => e.id === entry.id)) {
                                 this.entries.unshift(entry);
                             }
                         }
@@ -362,8 +410,8 @@ document.addEventListener('alpine:init', () => {
         // ── Computed ───────────────────────────────────────────────────
         get filteredEntries() {
             let result = [...this.entries];
-            if (this.searchQuery) {
-                const q = this.searchQuery.toLowerCase();
+            if (this.searchQuery.trim()) {
+                const q = this.searchQuery.trim().toLowerCase();
                 result = result.filter(e =>
                     (e.message || '').toLowerCase().includes(q) ||
                     (e.display_name || '').toLowerCase().includes(q)

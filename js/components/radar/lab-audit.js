@@ -35,7 +35,7 @@ document.addEventListener('alpine:init', () => {
         calculate() {
             Alpine.store('gamification').trackToolUse('labaudit', 'radar');
             this.loading = true; this.result = null;
-            setTimeout(() => {
+            try {
                 const l = this.lab;
                 let organRejectionProb = 50;
                 const issues = [];
@@ -97,8 +97,7 @@ document.addEventListener('alpine:init', () => {
                 });
 
                 if (window.StorageHelpers) { window.StorageHelpers.save('labaudit', { organRejectionProb, verdict }, 10); this.history = window.StorageHelpers.load('labaudit'); }
-                this.loading = false;
-            }, 600);
+            } finally { this.loading = false; }
         },
 
         generatePrompt() {

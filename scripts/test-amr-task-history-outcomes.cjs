@@ -226,6 +226,20 @@ test('a storage removal from another tab clears the matching rendered result onl
     assert.equal(model.history.length,0);
 });
 
+test('a new task survives a same-tab reload before the first run and observes later removal',()=>{
+    const {window,context,receipts,signal}=browser(), tab=new Map();
+    window.sessionStorage={getItem:k=>tab.get(k)||null,setItem:(k,v)=>tab.set(k,v),removeItem:k=>tab.delete(k)};
+    const reload=()=>{runInNewContext(read('js/mascot/amr-tasks.js'),context);return window.AmrTasks};
+    const tool='dataswamp',original=window.AmrTasks.key(tool),key=tool+'/'+alpha;
+    window.AmrTasks.select(tool,alpha);
+    assert.equal(reload().key(tool),alpha);
+    receipts.set(key,{snapshot:{tool,taskKey:alpha}});
+    signal('amr-stored-results-change',{key});
+    assert.equal(reload().key(tool),alpha);
+    receipts.delete(key);
+    assert.equal(reload().key(tool),original);
+});
+
 test('a saved task survives a same-tab reload without crossing device, deletion or clear boundaries',()=>{
     const {window,context,receipts,signal}=browser();
     const tab=new Map();

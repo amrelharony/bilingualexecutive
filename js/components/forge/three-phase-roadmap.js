@@ -4,6 +4,7 @@ document.addEventListener('alpine:init', () => {
         // Long-horizon roadmap. Distinct from roadmap-12week (short tactical)
         // and bilingual-90day (sim).
         loading: false,
+        calculationTimer: null,
         result: null,
 
         org: 'Bank of Tomorrow',
@@ -64,13 +65,14 @@ document.addEventListener('alpine:init', () => {
 
         calculate() {
             try { Alpine.store('gamification')?.trackToolUse('threephaseroadmap', 'forge'); Alpine.store('gamification')?.trackCalculation('Three-Phase Roadmap'); } catch (_) {}
-            this.loading = true; this.result = null;
-            setTimeout(() => { this.runAnalysis(); this.loading = false; }, 400);
+            this.result = null;
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runAnalysis(), 400);
         },
 
         runAnalysis() {
             // Validate investment % sums to ≤100; warn if not
-            const totalPct = this.phases.reduce((s, p) => s + (parseInt(p.investmentPct) || 0), 0);
+            const totalPct = Number(this.phases.reduce((s, p) => s + Number(p.investmentPct), 0).toFixed(8));
             const warn = totalPct !== 100;
 
             // Per-phase confidence + bet count

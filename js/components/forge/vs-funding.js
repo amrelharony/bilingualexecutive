@@ -4,6 +4,7 @@ document.addEventListener('alpine:init', () => {
         // Models the P&L impact of moving project-funded portfolio to persistent
         // value-stream budgets. Multi-year projection + sensitivity slider.
         loading: false,
+        calculationTimer: null,
         result: null,
         chartInstance: null,
 
@@ -32,8 +33,9 @@ document.addEventListener('alpine:init', () => {
 
         calculate() {
             try { Alpine.store('gamification')?.trackToolUse('vsfunding', 'forge'); Alpine.store('gamification')?.trackCalculation('Value Stream Funding'); } catch (_) {}
-            this.loading = true; this.result = null;
-            setTimeout(() => { this.runAnalysis(); this.loading = false; }, 400);
+            this.result = null;
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runAnalysis(), 400);
         },
 
         runAnalysis() {

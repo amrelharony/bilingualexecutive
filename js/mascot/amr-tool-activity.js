@@ -483,6 +483,11 @@
             else window.dispatchEvent(new Event('amr-result-memory-change'));
             return Boolean(cleared && calculators);
         },
+        simulationFinished(panel) {
+            // A timer may finish long after the previous move was already saved.
+            if (workspace(panel) !== panel || !panel.querySelector('.sim-outcome')?.getClientRects().length) return;
+            result(remember(panel));
+        },
         resultFor(target) {
             const panel = workspace(target);
             const action = panel && intent?.panel === panel && canFinish(intent) ? intent : null;

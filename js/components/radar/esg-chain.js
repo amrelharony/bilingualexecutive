@@ -19,20 +19,20 @@ document.addEventListener('alpine:init', () => {
         ],
 
         addKpi() {
-            this.kpis.push({ name: 'New KPI', sourceMaturity: 1, lineage: 1, assurance: 0, automation: 0, recompute: 0 });
+            this.kpis.push({ name: window.RadarRows.next(this.kpis, 'New KPI'), sourceMaturity: 1, lineage: 1, assurance: 0, automation: 0, recompute: 0 });
         },
         removeKpi(i) { this.kpis.splice(i, 1); },
 
         calculate() {
             try { Alpine.store('gamification')?.trackToolUse('esgchain', 'radar'); Alpine.store('gamification')?.trackCalculation('ESG Evidence Chain'); } catch (_) {}
             this.loading = true; this.result = null;
-            setTimeout(() => { this.runAnalysis(); this.loading = false; }, 400);
+            try { this.runAnalysis(); } finally { this.loading = false; }
         },
 
         runAnalysis() {
             // Each dimension scored 0..3, weighted, summed to 0..100 per KPI
             const weights = { sourceMaturity: 0.20, lineage: 0.25, assurance: 0.25, automation: 0.15, recompute: 0.15 };
-            const evaluated = this.kpis.map(k => {
+            const evaluated = (window.RadarRows?.labeled(this.kpis) ?? this.kpis).map(k => {
                 const dims = ['sourceMaturity', 'lineage', 'assurance', 'automation', 'recompute'];
                 const raw = dims.reduce((s, dim) => s + (Math.max(0, Math.min(3, parseInt(k[dim]) || 0)) / 3) * weights[dim], 0);
                 const score = Math.round(raw * 100);
@@ -62,7 +62,7 @@ document.addEventListener('alpine:init', () => {
             } else if (avg >= 50) {
                 portfolio = 'PARTIAL EVIDENCE';
                 color = 'text-yellow-400';
-                desc = 'Reasonable on the easy KPIs (own emissions). Scope 3 and supply-chain remain claim-only — these will dominate any TCFD review.';
+                desc = claimOnly ? 'Review the claim-only metrics first.' : 'Some evidence is incomplete. Check the weakest metrics before relying on this report.';
             } else if (avg >= 25) {
                 portfolio = 'GREENWASH RISK';
                 color = 'text-orange-400';
@@ -77,7 +77,12 @@ document.addEventListener('alpine:init', () => {
             const radarLabels = evaluated.map(k => k.name.length > 18 ? k.name.slice(0, 16) + '…' : k.name);
             const radarValues = evaluated.map(k => Math.round(k.score / 25));     // 0..4 scale
 
-            this.result = {
+            if (claimOnly) {
+                    portfolio = 'EVIDENCE GAPS';
+                    color = 'text-orange-400';
+                    desc = 'Claim-only metrics include ' + evaluated.filter(k => k.verdict === 'CLAIM-ONLY').map(k => k.name).join(', ') + '. Request supporting records first.';
+                }
+                this.result = {
                 evaluated, weakest, avg, claimOnly, greenwashRisk,
                 portfolio, color, desc, radarLabels, radarValues
             };

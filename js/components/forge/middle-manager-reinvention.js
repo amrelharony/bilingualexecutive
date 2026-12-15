@@ -20,6 +20,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         loading: false,
+        calculationTimer: null,
         result: null,
 
         shifts: [
@@ -66,9 +67,9 @@ document.addEventListener('alpine:init', () => {
                 Alpine.store('gamification')?.trackCalculation('Middle-Manager Reinvention');
             } catch (_) {}
 
-            this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runMath(); this.loading = false; }, 400);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runMath(), 400);
         },
 
         runMath() {

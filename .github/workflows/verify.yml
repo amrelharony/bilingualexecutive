@@ -44,5 +44,8 @@ jobs:
           node scripts/register-amr-sprites.cjs --check
           node scripts/test-amr-motion.cjs
 
+      - name: Verify audit repairs across calculators, reader and simulations
+        run: node --test scripts/test-*-repairs*.cjs
+
       - name: Verify Amr's reactions to tool results
         run: node --test scripts/test-amr-*-outcomes.cjs

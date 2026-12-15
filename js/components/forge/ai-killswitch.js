@@ -4,6 +4,7 @@ document.addEventListener('alpine:init', () => {
         // Anchored to: Ch.10 FACTS framework. Generates a 1-page runbook with
         // auto-triggers, manual triggers, rollback steps, and regulator notice.
         loading: false,
+        calculationTimer: null,
         result: null,
 
         config: {
@@ -59,9 +60,9 @@ document.addEventListener('alpine:init', () => {
                 Alpine.store('gamification')?.trackToolUse('aikillswitch', 'forge');
                 Alpine.store('gamification')?.trackCalculation('AI Killswitch');
             } catch (_) {}
-            this.loading = true;
             this.result = null;
-            setTimeout(() => { this.runBuild(); this.loading = false; }, 500);
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => this.runBuild(), 500);
         },
 
         runBuild() {

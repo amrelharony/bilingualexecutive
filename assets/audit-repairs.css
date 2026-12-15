@@ -1,0 +1,51 @@
+/* Keep the row action separate from the editable title at tablet and desktop sizes. */
+@media (min-width: 700px) {
+    .radar-tool .group:has(> button.absolute[data-amr-manipulate="remove"]) {
+        padding-inline-end: 3.5rem;
+    }
+    .radar-tool .group > button.absolute[data-amr-manipulate="remove"] {
+        width: 40px;
+        height: 40px;
+        display: grid;
+        place-items: center;
+        border-radius: .6rem;
+        opacity: 1;
+        color: var(--shell-muted);
+        background: var(--shell-fill);
+    }
+}
+.radar-tool button[data-amr-manipulate="remove"]:focus-visible {
+    outline: 2px solid var(--shell-accent);
+}
+html[data-theme="light"] .app-shell .radar-tool [x-radar-results] :is(.bg-emerald-500\/10,[data-radar-status]) {
+    background-color: #e1f5ec !important;
+    border-color: #99c4b8 !important;
+}
+html[data-theme="light"] .app-shell .radar-tool [x-radar-results] :is(.bg-emerald-500\/10,[data-radar-status]) :is([class*="text-emerald-"],.text-slate-300,.text-slate-400,.text-slate-500,.text-white) {
+    color: #124e42 !important;
+}
+html[data-theme="light"] .app-shell .radar-tool [x-radar-results] [data-radar-status] :is(.text-red-400,.text-rose-400) {
+    color:#972924 !important;
+}
+.app-storage-notice { padding: 5px 12px; text-align:center; background:#fff2da; color:#71330c; font:600 13px/1.4 system-ui,sans-serif; }
+@media (max-width:699px) and (max-height:499px) {
+    .app-shell[data-amr-corner][data-tool-open="true"]:not([data-amr-compact]) :is(.tool-flow-frame,.tool-overlay) {
+        right: calc(64px + env(safe-area-inset-right));
+        width: auto;
+    }
+}
+#amr-chat.amr-low-height .mascot-chat { flex:1 1 0; min-height:0; }
+#amr-chat.amr-low-height .mascot-panel-inner { overflow: hidden; }
+#amr-chat.amr-low-height .mascot-input-wrap { padding-block: 2px; gap: 3px; }
+#amr-chat.amr-low-height .mascot-input { max-height: 44px; }
+#amr-chat.amr-low-height .amr-chat-field { min-width: 0; }
+@media (min-width:500px) and (max-width:699px) {
+    #amr-chat.amr-low-height .mascot-input-wrap:has(.amr-talk[hidden] + .amr-voice-status:empty):not(:has(.amr-reconnect:not([hidden]),.amr-stop-reply:not([hidden]))) {
+        display: grid;
+        grid-template-columns: auto minmax(0,1fr);
+        align-items: center;
+    }
+    #amr-chat.amr-low-height .amr-voice-status:empty { display:none; }
+    #amr-chat.amr-low-height .amr-data-bar { width:auto; }
+    #amr-chat.amr-low-height .amr-chat-field { grid-column:1 / -1; }
+}

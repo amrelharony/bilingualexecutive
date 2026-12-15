@@ -3,6 +3,7 @@ document.addEventListener('alpine:init', () => {
         // Tier B #10 — Bionic Squad Economics Modeler
         // Anchored to: Ch.4 Klarna's "code is cheap" + Bionic Squad + Velocity Trap
         loading: false,
+        calculationTimer: null,
         result: null,
         history: [],
         chartInstance: null,
@@ -27,10 +28,19 @@ document.addEventListener('alpine:init', () => {
         calculate() {
             Alpine.store('gamification').trackToolUse('bioniceconomics', 'forge');
             Alpine.store('gamification').trackCalculation('Bionic Economics');
-            this.loading = true;
             this.result = null;
-            setTimeout(() => {
+            const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
+            defer(() => {
                 const s = this.squad;
+                const bounds = [
+                    [s.engineers, 1, 50, 1], [s.avgFTECostK, 50, 500],
+                    [s.currentReleasesPerMonth, 0, 60, 1], [s.currentPrCycleDays, 1, 60],
+                    [s.complianceReviewDays, 1, 180, 1], [s.genaiToolingPerSeatK, 0, 20, 0.5]
+                ];
+                if (bounds.some(([v, min, max, step]) => !Number.isFinite(v) || v < min || v > max || (step && v % step))) {
+                    this.loading = false;
+                    return;
+                }
                 const baselineCost = s.engineers * s.avgFTECostK;
 
                 // Bionic squad scenarios
@@ -110,7 +120,6 @@ document.addEventListener('alpine:init', () => {
                     window.StorageHelpers.save('bionic', { productivityValueK, verdict }, 10);
                     this.history = window.StorageHelpers.load('bionic');
                 }
-                this.loading = false;
             }, 600);
         },
 
