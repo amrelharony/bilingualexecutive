@@ -148,8 +148,22 @@ document.addEventListener('alpine:init', () => {
         panel.prepend(toolbar, changed);
         const removeReview = window.RunReview.mount(tool, inputs, panel, run);
 
+        // Some brief generators combine report metrics with editable fields.
+        // Keep review unavailable until the user has run the edited scenario.
+        function setStale(stale) {
+            changed.hidden = !stale;
+            for (const action of panel.querySelectorAll('button.tool-prompt-action, button[data-radar-export]')) {
+                if (stale && !action.disabled) {
+                    action.dataset.radarStale = '';
+                    action.disabled = true;
+                } else if (!stale && action.hasAttribute('data-radar-stale')) {
+                    delete action.dataset.radarStale;
+                    action.disabled = false;
+                }
+            }
+        }
         const edited = event => {
-            if (showingResult && !event.target.closest('.radar-page-picker, .radar-page-moves')) changed.hidden = false;
+            if (showingResult && !event.target.closest('.radar-page-picker, .radar-page-moves, .run-review')) setStale(true);
         };
         const editedButton = event => {
             const control = event.target.closest('button');
@@ -157,6 +171,7 @@ document.addEventListener('alpine:init', () => {
         };
         inputs.addEventListener('input', edited);
         inputs.addEventListener('change', edited);
+        inputs.addEventListener('amr-tool-input', edited);
         inputs.addEventListener('click', editedButton);
         recalculate.addEventListener('click', () => {
             if (run.disabled) focusSection(inputs);
@@ -191,7 +206,7 @@ document.addEventListener('alpine:init', () => {
             }
             showingResult = !!result;
             toolbar.hidden = !result;
-            changed.hidden = true;
+            setStale(false);
             if (!result || !requested) return;
             if (!result.error) requested();
             requested = false;
@@ -208,6 +223,7 @@ document.addEventListener('alpine:init', () => {
             run.removeEventListener('click', onRun, true);
             inputs.removeEventListener('input', edited);
             inputs.removeEventListener('change', edited);
+            inputs.removeEventListener('amr-tool-input', edited);
             inputs.removeEventListener('click', editedButton);
             toolbar.remove();
             changed.remove();

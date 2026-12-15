@@ -40,7 +40,7 @@ document.addEventListener('alpine:init', () => {
         // Quick presets
         applyPreset(preset) {
             if (preset === 'realtime') {
-                this.lifeEvents.forEach(e => { this.silos.forEach(s => { this.propagationHours[e][s] = 1; }); });
+                this.lifeEvents.forEach(e => { this.silos.forEach(s => { this.propagationHours[e][s] = 0; }); });
             } else if (preset === 'broken') {
                 this.lifeEvents.forEach(e => { this.silos.forEach(s => { this.propagationHours[e][s] = 720; }); });
             }
@@ -53,7 +53,7 @@ document.addEventListener('alpine:init', () => {
             const eventScores = this.lifeEvents.map(e => {
                 const propagated24 = this.silos.filter(s => this.propagationHours[e][s] <= 24).length;
                 const pct24h = Math.round((propagated24 / this.silos.length) * 100);
-                const avgHrs = Math.round(this.silos.reduce((s, x) => s + (this.propagationHours[e][x] || 0), 0) / this.silos.length);
+                const avgHrs = this.silos.reduce((s, x) => s + this.propagationHours[e][x], 0) / this.silos.length;
                 const sev = this.eventSeverity[e];
                 return { event: e, sev: sev.lvl, fineRisk: sev.fineRisk, pct24h, avgHrs, empathyWeight: sev.empathyWeight };
             });
@@ -76,7 +76,7 @@ document.addEventListener('alpine:init', () => {
             // Per-silo lag heatmap
             const siloAvgLag = {};
             this.silos.forEach(s => {
-                siloAvgLag[s] = Math.round(this.lifeEvents.reduce((sum, e) => sum + this.propagationHours[e][s], 0) / this.lifeEvents.length);
+                siloAvgLag[s] = this.lifeEvents.reduce((sum, e) => sum + this.propagationHours[e][s], 0) / this.lifeEvents.length;
             });
 
             this.result = { eventScores, empathyScore, worstEvent, broken, siloAvgLag, verdict, verdictColor };
@@ -97,8 +97,9 @@ document.addEventListener('alpine:init', () => {
         },
 
         formatHours(h) {
-            if (h <= 1) return '<1h';
-            if (h <= 24) return h + 'h';
+            if (h === 0) return '0h (instant)';
+            if (h < 1) return '<1h';
+            if (h <= 24) return Math.round(h * 10) / 10 + 'h';
             if (h <= 168) return Math.round(h / 24) + 'd';
             return Math.round(h / 168) + 'w';
         },

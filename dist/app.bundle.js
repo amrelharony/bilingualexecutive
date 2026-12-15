@@ -1080,8 +1080,22 @@ document.addEventListener('alpine:init', () => {
         panel.prepend(toolbar, changed);
         const removeReview = window.RunReview.mount(tool, inputs, panel, run);
 
+        // Some brief generators combine report metrics with editable fields.
+        // Keep review unavailable until the user has run the edited scenario.
+        function setStale(stale) {
+            changed.hidden = !stale;
+            for (const action of panel.querySelectorAll('button.tool-prompt-action, button[data-radar-export]')) {
+                if (stale && !action.disabled) {
+                    action.dataset.radarStale = '';
+                    action.disabled = true;
+                } else if (!stale && action.hasAttribute('data-radar-stale')) {
+                    delete action.dataset.radarStale;
+                    action.disabled = false;
+                }
+            }
+        }
         const edited = event => {
-            if (showingResult && !event.target.closest('.radar-page-picker, .radar-page-moves')) changed.hidden = false;
+            if (showingResult && !event.target.closest('.radar-page-picker, .radar-page-moves, .run-review')) setStale(true);
         };
         const editedButton = event => {
             const control = event.target.closest('button');
@@ -1089,6 +1103,7 @@ document.addEventListener('alpine:init', () => {
         };
         inputs.addEventListener('input', edited);
         inputs.addEventListener('change', edited);
+        inputs.addEventListener('amr-tool-input', edited);
         inputs.addEventListener('click', editedButton);
         recalculate.addEventListener('click', () => {
             if (run.disabled) focusSection(inputs);
@@ -1123,7 +1138,7 @@ document.addEventListener('alpine:init', () => {
             }
             showingResult = !!result;
             toolbar.hidden = !result;
-            changed.hidden = true;
+            setStale(false);
             if (!result || !requested) return;
             if (!result.error) requested();
             requested = false;
@@ -1140,6 +1155,7 @@ document.addEventListener('alpine:init', () => {
             run.removeEventListener('click', onRun, true);
             inputs.removeEventListener('input', edited);
             inputs.removeEventListener('change', edited);
+            inputs.removeEventListener('amr-tool-input', edited);
             inputs.removeEventListener('click', editedButton);
             toolbar.remove();
             changed.remove();
@@ -5317,7 +5333,7 @@ window.AmrScenarioModels.register("sprintcheck", ({window,document,Alpine,setTim
         },
 
         runDiagnostics() {
-            const i = this.inputs;
+            const i = { ...this.inputs };
             const bounds = { day:[1,10], plannedPts:[1,Infinity], completedPts:[0,Infinity], addedPts:[0,Infinity], mood:[1,10], blockers:[0,2] };
             if (Object.entries(bounds).some(([key,[lo,hi]]) => {
                 const n = Number(i[key]);
@@ -5326,16 +5342,16 @@ window.AmrScenarioModels.register("sprintcheck", ({window,document,Alpine,setTim
                 this.analysis = null;
                 return;
             }
-            const totalScope = $am("totalScope","+",(parseInt(i.plannedPts, 10)),(parseInt(i.addedPts, 10)));
+            for (const key of Object.keys(bounds)) i[key] = Number(i[key]);
+            const totalScope = $am("totalScope","+",(i.plannedPts),(i.addedPts));
             
             const timeElapsedPct = ($am("timeElapsedPct","/",(i.day),(10)));
             const idealCompletion = $am("idealCompletion","*",(totalScope),(timeElapsedPct));
             
-            const delta = $am("delta","-",(parseInt(i.completedPts, 10)),(idealCompletion));
+            const delta = $am("delta","-",(i.completedPts),(idealCompletion));
             const driftPct = $am("driftPct","===",(totalScope),(0)) ? 0 : $am("driftPct","*",($am("driftPct","/",(delta),(totalScope))),(100));
 
-            const plannedPts = parseInt(i.plannedPts, 10);
-            const creepPct = $am("creepPct","===",(plannedPts),(0)) ? 0 : $am("creepPct","*",($am("creepPct","/",(parseInt(i.addedPts, 10)),(plannedPts))),(100));
+            const creepPct = $am("creepPct","*",($am("creepPct","/",(i.addedPts),(i.plannedPts))),(100));
 
             // 4. PROBABILITY ENGINE (Weighted Score 0-100)
             // Weights: Velocity (40%), Mood (30%), Creep (20%), Blockers (10%)
@@ -5372,6 +5388,7 @@ window.AmrScenarioModels.register("sprintcheck", ({window,document,Alpine,setTim
             }
 
             this.analysis = {
+                inputs: i,
                 score: $am("runDiagnostics","round",(probability)),
                 weather,
                 color,
@@ -5386,7 +5403,7 @@ window.AmrScenarioModels.register("sprintcheck", ({window,document,Alpine,setTim
         generateStandupPrompt() {
             if (!this.analysis) return "Run diagnostics first.";
             const a = this.analysis;
-            const i = this.inputs;
+            const i = a.inputs;
 
             return `ACT AS: An Agile Coach and Crisis Manager.
 
@@ -5403,7 +5420,7 @@ I have run a health check on the current sprint (Day ${i.day}/10).
 
 ## YOUR MISSION
 Write a **"Standup Intervention Script"** for tomorrow morning.
-1. **The Reality Check:** A script to show the team the data without blaming them (e.g., "Math says we are 20% behind").
+1. **The Reality Check:** Use the measured completion rate of ${a.completionRate}% and the ideal ${$am("generateStandupPrompt","*",(i.day),(10))}% for day ${i.day}. Describe the gap without blaming the team.
 2. **The Hard Choice:** A specific question to ask the Product Owner about what to cut *today* to save the sprint goal.
 3. **The Morale Boost:** A 1-sentence rally cry acknowledging the hard work despite the ${a.weather} conditions.
 
@@ -10018,6 +10035,12 @@ window.AmrScenarioModels.register("talent-radar", ({window,document,Alpine,setTi
             }));
             const totalDeficit = deficits.reduce((sum, d) => $am("totalDeficit","+",(sum),(d.gap)), 0);
             const roleFit = $am("roleFit","max",(0),($am("roleFit","round",($am("roleFit","-",(100),($am("roleFit","*",(totalDeficit),(12))))))));
+            // A rating can be above the generic low-score cutoff and still
+            // fall short of this role's target. Use the same deficits as roleFit.
+            const missing = deficits.filter(d => $am("missing",">",(d.gap),(0))).sort((a, b) => $am("missing","-",(b.gap),(a.gap)));
+            const targetNote = missing.length
+                ? missing.map(d => $am("targetNote","+",($am("targetNote","+",(d.axis + ' is '),(d.actual)) + '/5 against a target of '),(d.target)) + '/5.').join(' ')
+                : 'All five role targets are met.';
 
             // Verdict
             let verdict, verdictColor, verdictBg, verdictTitle, verdictDesc, action;
@@ -10026,8 +10049,11 @@ window.AmrScenarioModels.register("talent-radar", ({window,document,Alpine,setTi
                 verdictColor = 'text-green-400';
                 verdictBg = 'bg-green-500/15 border-green-500/40';
                 verdictTitle = 'Strong fit for ' + this.candidate.role;
-                verdictDesc = $am("verdictDesc","+",($am("verdictDesc","+",('Role fit ' + roleFit + '/100. Ratings range from '),(min)) + ' to '),(max)) + ' out of 5.';
-                action = 'Check examples of applied skills and discuss any remaining role requirements.';
+                verdictDesc = $am("verdictDesc","+",('Role fit ' + roleFit + '/100. '),($am("verdictDesc","===",(min),(max))
+                    ? 'All five skills scored ' + min + '/5.'
+                    : $am("verdictDesc","+",('Ratings range from ' + min + ' to '),(max)) + ' out of 5.'));
+                action = missing.length ? 'Check examples of applied skills against the remaining role requirements.'
+                    : 'Ask for work samples that demonstrate these skills in practice.';
             } else if ($am("spikeScore","<",(spikeScore),(25))) {
                 verdict = 'EVEN PROFILE';
                 verdictColor = 'text-amber-400';
@@ -10040,15 +10066,15 @@ window.AmrScenarioModels.register("talent-radar", ({window,document,Alpine,setTi
                 verdictColor = 'text-green-400';
                 verdictBg = 'bg-green-500/15 border-green-500/40';
                 verdictTitle = `Strong Spiky Match for ${this.candidate.role}.`;
-                verdictDesc  = `Spike score ${spikeScore}/100 with role fit ${roleFit}/100. Spikes on ${spikes.join(', ') || '(none)'}. Gaps on ${gaps.join(', ') || '(none)'}. The gaps must be backfilled by squad-mates.`;
-                action = 'Confirm the strongest skills with work samples and discuss how the team would cover any gaps.';
+                verdictDesc = `Spike score ${spikeScore}/100 with role fit ${roleFit}/100. Strengths include ${spikes.join(', ')}.`;
+                action = 'Ask for a work sample that demonstrates ' + missing[0].axis + '.';
             } else if ($am("roleFit",">=",(roleFit),(50))) {
                 verdict = 'WORKABLE BUT BACKFILL NEEDED';
                 verdictColor = 'text-amber-400';
                 verdictBg = 'bg-amber-500/15 border-amber-500/40';
                 verdictTitle = `Workable Spiky Profile for ${this.candidate.role} — but backfill required.`;
-                verdictDesc  = `Spike score ${spikeScore}/100 with role fit only ${roleFit}/100. Spikes on ${spikes.join(', ') || '(none)'}. Gaps on ${gaps.join(', ') || '(none)'}.`;
-                action = 'Explore team support for ' + [...deficits].sort((a,b) => $am("action","-",(b.gap),(a.gap)))[0].axis + '.';
+                verdictDesc = `Spike score ${spikeScore}/100 with role fit ${roleFit}/100.`;
+                action = 'Explore team support for ' + missing[0].axis + '.';
             } else {
                 verdict = 'WRONG SHAPE FOR ROLE';
                 verdictColor = 'text-red-400';
@@ -10061,8 +10087,8 @@ window.AmrScenarioModels.register("talent-radar", ({window,document,Alpine,setTi
             this.result = {
                 values, targetVals, avg: $am("avg","/",($am("avg","round",($am("avg","*",(avg),(10))))),(10)), max, min,
                 spikeScore, spikes, gaps,
-                deficits, roleFit,
-                verdict, verdictColor, verdictBg, verdictTitle, verdictDesc, action,
+                deficits, roleFit, targetNote, targetRole: this.candidate.role,
+                verdict, verdictColor, verdictBg, verdictTitle, verdictDesc: $am("verdictDesc","+",(verdictDesc + ' '),(targetNote)), action,
                 radarLabels: this.axes.map(a => a.label)
             };
 
@@ -10090,13 +10116,16 @@ window.AmrScenarioModels.register("talent-radar", ({window,document,Alpine,setTi
         generatePrompt() {
             if (!this.result) return '';
             const r = this.result;
-            const scoreList = this.axes.map(a => `- ${a.label}: ${this.scores[a.id]}/5 (target for ${this.candidate.role}: ${this.squadTargets[this.candidate.role]?.[a.id] || '?'}/5)`).join('\n');
+            const scoreList = r.deficits.map(d => `- ${d.axis}: ${d.actual}/5 (target for ${r.targetRole}: ${d.target}/5)`).join('\n');
+            const roleCheck = r.deficits.some(d => $am("roleCheck",">",(d.gap),(0)))
+                ? 'Identify the largest shortfall against the target and suggest a work sample to assess it.'
+                : 'All targets are met. Suggest a work sample to verify the strongest ratings.';
 
             return `ACT AS: An Agile Hiring Manager applying the canonical Agile Talent Radar (book Ch.8) to a candidate evaluation.
 
 ## DATA
 - **Candidate**: ${this.candidate.name || '(unnamed)'}
-- **Target role**: ${this.candidate.role}
+- **Target role**: ${r.targetRole}
 - **5-axis spike profile**:
 ${scoreList}
 - **Spike score**: ${r.spikeScore}/100 (100 = single-spike, 0 = flat generalist)
@@ -10106,7 +10135,7 @@ ${scoreList}
 ## YOUR MISSION
 1. **Honest read** (2 sentences): Should this candidate be hired for this role? Don't soften the answer.
 2. **The Spike**: Identify the candidate's strongest axis. Which squad-position would maximise that spike's value?
-3. **The Backfill**: Identify the largest gap vs the role's target. Which existing squad-mate must be 5/5 in that axis to make this hire safe?
+3. **Role requirements**: ${r.targetNote} ${roleCheck}
 4. **Anti-pattern watch**: The book warns against the "Mediocre Generalist." If this candidate is 3/5 on everything, name the failure mode you'd expect at month 6.
 5. **Reference-check question**: Give me ONE specific question I can ask their previous manager that will validate or destroy their highest-scored axis.
 
@@ -14569,7 +14598,7 @@ window.AmrScenarioModels.register("cloudbillshock", ({window,document,Alpine,set
         generatePrompt() {
             if (!this.result) return '';
             const r = this.result;
-            const detail = this.questions.map(q => `- ${q.text} → ${q.scale[parseInt(this.answers[q.id]) || 0]}`).join('\n');
+            const detail = this.questions.map((q, index) => `- ${q.text} → ${q.scale[r.radarValues[index]]}`).join('\n');
             const leaks = r.topLeaks.map(l => `- ${l.lever}: ~$${l.savings.toLocaleString()}/mo recoverable`).join('\n');
             return `ACT AS: A FinOps platform lead writing a 90-day remediation plan.
 
@@ -16986,7 +17015,7 @@ window.AmrScenarioModels.register("singleview", ({window,document,Alpine,setTime
         // Quick presets
         applyPreset(preset) {
             if (preset === 'realtime') {
-                this.lifeEvents.forEach(e => { this.silos.forEach(s => { this.propagationHours[e][s] = 1; }); });
+                this.lifeEvents.forEach(e => { this.silos.forEach(s => { this.propagationHours[e][s] = 0; }); });
             } else if (preset === 'broken') {
                 this.lifeEvents.forEach(e => { this.silos.forEach(s => { this.propagationHours[e][s] = 720; }); });
             }
@@ -16999,7 +17028,7 @@ window.AmrScenarioModels.register("singleview", ({window,document,Alpine,setTime
             const eventScores = this.lifeEvents.map(e => {
                 const propagated24 = $am("propagated24","count",(this.silos.filter(s => $am("propagated24","<=",(this.propagationHours[e][s]),(24))).length));
                 const pct24h = $am("pct24h","round",($am("pct24h","*",($am("pct24h","/",(propagated24),(this.silos.length))),(100))));
-                const avgHrs = $am("avgHrs","round",($am("avgHrs","/",(this.silos.reduce((s, x) => $am("avgHrs","+",(s),(this.propagationHours[e][x] || 0)), 0)),(this.silos.length))));
+                const avgHrs = $am("avgHrs","/",(this.silos.reduce((s, x) => $am("avgHrs","+",(s),(this.propagationHours[e][x])), 0)),(this.silos.length));
                 const sev = this.eventSeverity[e];
                 return { event: e, sev: sev.lvl, fineRisk: sev.fineRisk, pct24h, avgHrs, empathyWeight: sev.empathyWeight };
             });
@@ -17022,7 +17051,7 @@ window.AmrScenarioModels.register("singleview", ({window,document,Alpine,setTime
             // Per-silo lag heatmap
             const siloAvgLag = {};
             this.silos.forEach(s => {
-                siloAvgLag[s] = $am("calculate","round",($am("calculate","/",(this.lifeEvents.reduce((sum, e) => $am("sum","+",(sum),(this.propagationHours[e][s])), 0)),(this.lifeEvents.length))));
+                siloAvgLag[s] = $am("calculate","/",(this.lifeEvents.reduce((sum, e) => $am("sum","+",(sum),(this.propagationHours[e][s])), 0)),(this.lifeEvents.length));
             });
 
             this.result = { eventScores, empathyScore, worstEvent, broken, siloAvgLag, verdict, verdictColor };
@@ -17043,8 +17072,9 @@ window.AmrScenarioModels.register("singleview", ({window,document,Alpine,setTime
         },
 
         formatHours(h) {
-            if (h <= 1) return '<1h';
-            if (h <= 24) return h + 'h';
+            if (h === 0) return '0h (instant)';
+            if (h < 1) return '<1h';
+            if (h <= 24) return Math.round(h * 10) / 10 + 'h';
             if (h <= 168) return Math.round(h / 24) + 'd';
             return Math.round(h / 168) + 'w';
         },

@@ -121,7 +121,7 @@ document.addEventListener('alpine:init', () => {
         generatePrompt() {
             if (!this.result) return '';
             const r = this.result;
-            const detail = this.questions.map(q => `- ${q.text} → ${q.scale[parseInt(this.answers[q.id]) || 0]}`).join('\n');
+            const detail = this.questions.map((q, index) => `- ${q.text} → ${q.scale[r.radarValues[index]]}`).join('\n');
             const leaks = r.topLeaks.map(l => `- ${l.lever}: ~$${l.savings.toLocaleString()}/mo recoverable`).join('\n');
             return `ACT AS: A FinOps platform lead writing a 90-day remediation plan.
 

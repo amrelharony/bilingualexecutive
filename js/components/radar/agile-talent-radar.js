@@ -81,6 +81,12 @@ document.addEventListener('alpine:init', () => {
             }));
             const totalDeficit = deficits.reduce((sum, d) => sum + d.gap, 0);
             const roleFit = Math.max(0, Math.round(100 - totalDeficit * 12));
+            // A rating can be above the generic low-score cutoff and still
+            // fall short of this role's target. Use the same deficits as roleFit.
+            const missing = deficits.filter(d => d.gap > 0).sort((a, b) => b.gap - a.gap);
+            const targetNote = missing.length
+                ? missing.map(d => d.axis + ' is ' + d.actual + '/5 against a target of ' + d.target + '/5.').join(' ')
+                : 'All five role targets are met.';
 
             // Verdict
             let verdict, verdictColor, verdictBg, verdictTitle, verdictDesc, action;
@@ -89,8 +95,11 @@ document.addEventListener('alpine:init', () => {
                 verdictColor = 'text-green-400';
                 verdictBg = 'bg-green-500/15 border-green-500/40';
                 verdictTitle = 'Strong fit for ' + this.candidate.role;
-                verdictDesc = 'Role fit ' + roleFit + '/100. Ratings range from ' + min + ' to ' + max + ' out of 5.';
-                action = 'Check examples of applied skills and discuss any remaining role requirements.';
+                verdictDesc = 'Role fit ' + roleFit + '/100. ' + (min === max
+                    ? 'All five skills scored ' + min + '/5.'
+                    : 'Ratings range from ' + min + ' to ' + max + ' out of 5.');
+                action = missing.length ? 'Check examples of applied skills against the remaining role requirements.'
+                    : 'Ask for work samples that demonstrate these skills in practice.';
             } else if (spikeScore < 25) {
                 verdict = 'EVEN PROFILE';
                 verdictColor = 'text-amber-400';
@@ -103,15 +112,15 @@ document.addEventListener('alpine:init', () => {
                 verdictColor = 'text-green-400';
                 verdictBg = 'bg-green-500/15 border-green-500/40';
                 verdictTitle = `Strong Spiky Match for ${this.candidate.role}.`;
-                verdictDesc  = `Spike score ${spikeScore}/100 with role fit ${roleFit}/100. Spikes on ${spikes.join(', ') || '(none)'}. Gaps on ${gaps.join(', ') || '(none)'}. The gaps must be backfilled by squad-mates.`;
-                action = 'Confirm the strongest skills with work samples and discuss how the team would cover any gaps.';
+                verdictDesc = `Spike score ${spikeScore}/100 with role fit ${roleFit}/100. Strengths include ${spikes.join(', ')}.`;
+                action = 'Ask for a work sample that demonstrates ' + missing[0].axis + '.';
             } else if (roleFit >= 50) {
                 verdict = 'WORKABLE BUT BACKFILL NEEDED';
                 verdictColor = 'text-amber-400';
                 verdictBg = 'bg-amber-500/15 border-amber-500/40';
                 verdictTitle = `Workable Spiky Profile for ${this.candidate.role} — but backfill required.`;
-                verdictDesc  = `Spike score ${spikeScore}/100 with role fit only ${roleFit}/100. Spikes on ${spikes.join(', ') || '(none)'}. Gaps on ${gaps.join(', ') || '(none)'}.`;
-                action = 'Explore team support for ' + [...deficits].sort((a,b) => b.gap-a.gap)[0].axis + '.';
+                verdictDesc = `Spike score ${spikeScore}/100 with role fit ${roleFit}/100.`;
+                action = 'Explore team support for ' + missing[0].axis + '.';
             } else {
                 verdict = 'WRONG SHAPE FOR ROLE';
                 verdictColor = 'text-red-400';
@@ -124,8 +133,8 @@ document.addEventListener('alpine:init', () => {
             this.result = {
                 values, targetVals, avg: Math.round(avg * 10) / 10, max, min,
                 spikeScore, spikes, gaps,
-                deficits, roleFit,
-                verdict, verdictColor, verdictBg, verdictTitle, verdictDesc, action,
+                deficits, roleFit, targetNote, targetRole: this.candidate.role,
+                verdict, verdictColor, verdictBg, verdictTitle, verdictDesc: verdictDesc + ' ' + targetNote, action,
                 radarLabels: this.axes.map(a => a.label)
             };
 
@@ -153,13 +162,16 @@ document.addEventListener('alpine:init', () => {
         generatePrompt() {
             if (!this.result) return '';
             const r = this.result;
-            const scoreList = this.axes.map(a => `- ${a.label}: ${this.scores[a.id]}/5 (target for ${this.candidate.role}: ${this.squadTargets[this.candidate.role]?.[a.id] || '?'}/5)`).join('\n');
+            const scoreList = r.deficits.map(d => `- ${d.axis}: ${d.actual}/5 (target for ${r.targetRole}: ${d.target}/5)`).join('\n');
+            const roleCheck = r.deficits.some(d => d.gap > 0)
+                ? 'Identify the largest shortfall against the target and suggest a work sample to assess it.'
+                : 'All targets are met. Suggest a work sample to verify the strongest ratings.';
 
             return `ACT AS: An Agile Hiring Manager applying the canonical Agile Talent Radar (book Ch.8) to a candidate evaluation.
 
 ## DATA
 - **Candidate**: ${this.candidate.name || '(unnamed)'}
-- **Target role**: ${this.candidate.role}
+- **Target role**: ${r.targetRole}
 - **5-axis spike profile**:
 ${scoreList}
 - **Spike score**: ${r.spikeScore}/100 (100 = single-spike, 0 = flat generalist)
@@ -169,7 +181,7 @@ ${scoreList}
 ## YOUR MISSION
 1. **Honest read** (2 sentences): Should this candidate be hired for this role? Don't soften the answer.
 2. **The Spike**: Identify the candidate's strongest axis. Which squad-position would maximise that spike's value?
-3. **The Backfill**: Identify the largest gap vs the role's target. Which existing squad-mate must be 5/5 in that axis to make this hire safe?
+3. **Role requirements**: ${r.targetNote} ${roleCheck}
 4. **Anti-pattern watch**: The book warns against the "Mediocre Generalist." If this candidate is 3/5 on everything, name the failure mode you'd expect at month 6.
 5. **Reference-check question**: Give me ONE specific question I can ask their previous manager that will validate or destroy their highest-scored axis.
 

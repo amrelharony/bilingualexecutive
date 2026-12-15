@@ -19,7 +19,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         runDiagnostics() {
-            const i = this.inputs;
+            const i = { ...this.inputs };
             const bounds = { day:[1,10], plannedPts:[1,Infinity], completedPts:[0,Infinity], addedPts:[0,Infinity], mood:[1,10], blockers:[0,2] };
             if (Object.entries(bounds).some(([key,[lo,hi]]) => {
                 const n = Number(i[key]);
@@ -28,16 +28,16 @@ document.addEventListener('alpine:init', () => {
                 this.analysis = null;
                 return;
             }
-            const totalScope = parseInt(i.plannedPts, 10) + parseInt(i.addedPts, 10);
+            for (const key of Object.keys(bounds)) i[key] = Number(i[key]);
+            const totalScope = i.plannedPts + i.addedPts;
             
             const timeElapsedPct = (i.day / 10);
             const idealCompletion = totalScope * timeElapsedPct;
             
-            const delta = parseInt(i.completedPts, 10) - idealCompletion;
+            const delta = i.completedPts - idealCompletion;
             const driftPct = totalScope === 0 ? 0 : (delta / totalScope) * 100;
 
-            const plannedPts = parseInt(i.plannedPts, 10);
-            const creepPct = plannedPts === 0 ? 0 : (parseInt(i.addedPts, 10) / plannedPts) * 100;
+            const creepPct = (i.addedPts / i.plannedPts) * 100;
 
             // 4. PROBABILITY ENGINE (Weighted Score 0-100)
             // Weights: Velocity (40%), Mood (30%), Creep (20%), Blockers (10%)
@@ -74,6 +74,7 @@ document.addEventListener('alpine:init', () => {
             }
 
             this.analysis = {
+                inputs: i,
                 score: Math.round(probability),
                 weather,
                 color,
@@ -88,7 +89,7 @@ document.addEventListener('alpine:init', () => {
         generateStandupPrompt() {
             if (!this.analysis) return "Run diagnostics first.";
             const a = this.analysis;
-            const i = this.inputs;
+            const i = a.inputs;
 
             return `ACT AS: An Agile Coach and Crisis Manager.
 
@@ -105,7 +106,7 @@ I have run a health check on the current sprint (Day ${i.day}/10).
 
 ## YOUR MISSION
 Write a **"Standup Intervention Script"** for tomorrow morning.
-1. **The Reality Check:** A script to show the team the data without blaming them (e.g., "Math says we are 20% behind").
+1. **The Reality Check:** Use the measured completion rate of ${a.completionRate}% and the ideal ${i.day * 10}% for day ${i.day}. Describe the gap without blaming the team.
 2. **The Hard Choice:** A specific question to ask the Product Owner about what to cut *today* to save the sprint goal.
 3. **The Morale Boost:** A 1-sentence rally cry acknowledging the hard work despite the ${a.weather} conditions.
 

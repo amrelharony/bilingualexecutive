@@ -76,6 +76,20 @@ test('all propagation times required, inclusive 24h boundary, critical failures 
     assert.match(c.result.verdict,/CRITICAL/);
 });
 
+test('Realtime has no propagation delay, and a full hour is distinct from a partial hour', () => {
+    const c=component('radar/single-view-audit');
+    c.applyPreset('realtime');
+    c.calculate();
+    assert.ok(c.result.eventScores.every(e => e.avgHrs===0));
+    assert.match(c.generatePrompt(),/Avg lag 0h \(instant\)/);
+    c.setHours('death','mortgage','1');
+    c.calculate();
+    assert.match(c.generatePrompt(),/Avg lag <1h/);
+    c.silos.forEach(s=>c.setHours('death',s,'1'));
+    c.calculate();
+    assert.match(c.generatePrompt(),/Avg lag 1h/);
+});
+
 test('growth starts at the observed share and never regresses with a higher rate', () => {
     const c=component('radar/margin-erosion');
     assert.equal(c.sCurve(90,.2,38,0),38);
@@ -96,6 +110,18 @@ test('cloud growth and shutdown savings handle no baseline and a production-only
     c.spend.prodPct=95;
     c.calculate();
     assert.ok(c.result.totalSavings > prod && c.result.totalSavings <= prod+5000);
+});
+
+test('Cloud FinOps prompts describe the scored answers until recalculation', () => {
+    const c=component('radar/cloud-bill-shock');
+    c.calculate();
+    const before=c.generatePrompt();
+    c.answers.tagging=4;
+    c.spend.currentMonthly=77777;
+    assert.equal(c.generatePrompt(),before);
+    c.calculate();
+    assert.notEqual(c.generatePrompt(),before);
+    assert.ok(c.generatePrompt().includes(c.questions[0].scale[4]));
 });
 
 test('waste uses actual sprint cadence and no waiting is a zero cost', () => {
@@ -179,4 +205,48 @@ test('lock-in briefs follow the assessed architecture and keep the submitted inp
         layer.score=score===5?1:5;
         assert.equal(c.generatePrompt(),brief);
     }
+});
+
+test('Radar pauses review after editing and respects controls disabled for other reasons', () => {
+    let mount, publish;
+    const noop = () => {};
+    const events = {};
+    const action = disabled => ({
+        disabled, dataset: {},
+        hasAttribute(name) { return name === 'data-radar-stale' && 'radarStale' in this.dataset; }
+    });
+    const allowed = action(false), unavailable = action(true);
+    const element = () => ({ setAttribute: noop, addEventListener: noop, append: noop });
+    const run = element();
+    const inputs = {
+        querySelector: () => run,
+        addEventListener: (name, handler) => { events[name] = handler; }
+    };
+    const tool = {querySelector: () => inputs};
+    const panel = {
+        closest: () => tool, prepend: noop,
+        querySelectorAll: selector => {
+            assert.match(selector, /data-radar-export/);
+            assert.match(selector, /tool-prompt-action/);
+            return [allowed, unavailable];
+        }
+    };
+    load('radar/mobile-workflow', {
+        document: { addEventListener: (_, init) => init(), createElement: element },
+        window: { matchMedia: () => ({}), RunReview: { mount: noop } },
+        Alpine: { directive: (name, fn) => { if (name === 'radar-results') mount = fn; } }
+    });
+    mount(panel, {}, {
+        evaluateLater: () => callback => { publish = callback; },
+        effect: fn => fn(), cleanup: noop
+    });
+    publish({score: 60});
+    events.input({target: {closest: () => true}});
+    assert.equal(allowed.disabled, false);
+    events.change({target: {closest: () => null}});
+    events.input({target: {closest: () => null}});
+    assert.equal(allowed.disabled, true);
+    publish({score: 75});
+    assert.equal(allowed.disabled, false);
+    assert.equal(unavailable.disabled, true);
 });

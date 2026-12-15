@@ -93,7 +93,7 @@
     <script defer src="dist/vendor/gsap@3.15.1/dist/ScrollTrigger.min.js"></script>
     <script defer src="dist/vendor/gsap@3.15.1/dist/Flip.min.js"></script>
     <!-- Register app components after their dependencies and before Alpine boots. -->
-    <script defer src="dist/app.bundle.js?v=verified-168-2"></script>
+    <script defer src="dist/app.bundle.js?v=verified-168-3"></script>
     <script defer src="dist/vendor/@alpinejs/collapse@3.17.5/dist/cdn.min.js"></script>
     <script defer src="dist/vendor/alpinejs@3.13.3/dist/cdn.min.js"></script>
 
@@ -6393,7 +6393,7 @@ END-IF."></textarea>
                         </div>
                         <div class="w-full bg-white/5 h-4 rounded-full overflow-hidden relative">
                             <!-- Ideal Marker -->
-                            <div class="absolute top-0 bottom-0 w-1 bg-white z-10 opacity-50" :style="`left: ${($data.inputs.day * 10)}%`" title="Today"></div>
+                            <div class="absolute top-0 bottom-0 w-1 bg-white z-10 opacity-50" :style="`left: ${(($data.analysis?.inputs?.day ?? 0) * 10)}%`" title="Today"></div>
                             <!-- Actual Bar -->
                             <div class="h-full transition-all duration-1000 ease-out"
                                  :class="$data.analysis?.drift < -10 ? 'bg-red-500' : 'bg-green-500'"
@@ -8806,7 +8806,7 @@ END-IF."></textarea>
 
             <!-- RIGHT: RESULTS -->
             <div x-radar-results="result" class="lg:col-span-7 relative min-h-[400px]">
-                <p class="radar-result-note" x-show="result"><strong>Reading your result</strong> The gap compares raw delivery capacity with capacity left after approvals. Review the largest bottleneck before changing the sprint plan.</p>
+                    <p class="radar-result-note" x-show="result"><strong>Reading your result</strong> The gap compares raw delivery capacity with capacity left after approvals. <span x-show="result?.totalApprovalWait > 0">Review the largest bottleneck before changing the sprint plan.</span></p>
                 <div x-show="!result" class="absolute inset-0 flex flex-col items-center justify-center border-2 border-dashed border-white/10 rounded-xl text-slate-500">
                     <i class="fa-solid fa-arrows-left-right text-6xl mb-4 opacity-20"></i>
                     <p class="font-mono text-xs uppercase">Configure and run analysis</p>
@@ -22004,13 +22004,13 @@ END-IF."></textarea>
                     <div>
                         <div class="text-[10px] uppercase tracking-wider text-slate-500 font-mono mb-1 flex items-center justify-between">
                             <span>Board script</span>
-                            <button @click="copyScript()" class="text-fuchsia-400 hover:text-fuchsia-300 normal-case">
+                            <button data-radar-export @click="copyScript()" class="text-fuchsia-400 hover:text-fuchsia-300 normal-case">
                                 <i class="fa-solid fa-copy mr-1"></i>copy
                             </button>
                         </div>
                         <p class="text-xs text-slate-300 leading-relaxed" x-text="result?.boardScript || ''"></p>
                     </div>
-                    <button @click="copyPrompt()" class="w-full py-2 bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 text-purple-200 rounded-lg text-xs font-mono uppercase tracking-wider transition-all">
+                    <button data-radar-export @click="copyPrompt()" class="w-full py-2 bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 text-purple-200 rounded-lg text-xs font-mono uppercase tracking-wider transition-all">
                         <i class="fa-solid fa-wand-magic-sparkles mr-2"></i>Copy AI prompt for board pack
                     </button>
                 </div>
@@ -22106,7 +22106,7 @@ END-IF."></textarea>
                             </template>
                         </ol>
                     </div>
-                    <button @click="copyPrompt()" class="w-full py-2 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-200 rounded-lg text-xs font-mono uppercase tracking-wider transition-all">
+                    <button data-radar-export @click="copyPrompt()" class="w-full py-2 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-200 rounded-lg text-xs font-mono uppercase tracking-wider transition-all">
                         <i class="fa-solid fa-wand-magic-sparkles mr-2"></i>Copy AI prompt for quarterly review
                     </button>
                 </div>
@@ -22743,7 +22743,7 @@ END-IF."></textarea>
                             </ul>
                         </div>
 
-                        <button @click="copyPrompt()" class="w-full bg-fuchsia-500/20 border border-fuchsia-500/30 text-fuchsia-300 font-bold py-2 rounded-xl hover:bg-fuchsia-500/30 text-sm">
+                        <button data-radar-export @click="copyPrompt()" class="w-full bg-fuchsia-500/20 border border-fuchsia-500/30 text-fuchsia-300 font-bold py-2 rounded-xl hover:bg-fuchsia-500/30 text-sm">
                             <i class="fa-solid fa-copy mr-1"></i> Copy COO remediation memo prompt
                         </button>
                     </div>
@@ -22850,7 +22850,7 @@ END-IF."></textarea>
                             <canvas id="cloudBillShockChart" height="220"></canvas>
                         </div>
 
-                        <button @click="copyPrompt()" class="w-full bg-fuchsia-500/20 border border-fuchsia-500/30 text-fuchsia-300 font-bold py-2 rounded-xl hover:bg-fuchsia-500/30 text-sm">
+                        <button data-radar-export @click="copyPrompt()" class="w-full bg-fuchsia-500/20 border border-fuchsia-500/30 text-fuchsia-300 font-bold py-2 rounded-xl hover:bg-fuchsia-500/30 text-sm">
                             <i class="fa-solid fa-copy mr-1"></i> Copy FinOps remediation memo
                         </button>
                     </div>
@@ -22957,7 +22957,7 @@ END-IF."></textarea>
                             </ul>
                         </div>
 
-                        <button @click="copyPrompt()" class="w-full bg-fuchsia-500/20 border border-fuchsia-500/30 text-fuchsia-300 font-bold py-2 rounded-xl hover:bg-fuchsia-500/30 text-sm">
+                        <button data-radar-export @click="copyPrompt()" class="w-full bg-fuchsia-500/20 border border-fuchsia-500/30 text-fuchsia-300 font-bold py-2 rounded-xl hover:bg-fuchsia-500/30 text-sm">
                             <i class="fa-solid fa-copy mr-1"></i> Copy LLM-portability strategy prompt
                         </button>
                     </div>
@@ -23062,7 +23062,7 @@ END-IF."></textarea>
                             </ul>
                         </div>
 
-                        <button @click="copyPrompt()" class="w-full bg-fuchsia-500/20 border border-fuchsia-500/30 text-fuchsia-300 font-bold py-2 rounded-xl hover:bg-fuchsia-500/30 text-sm">
+                        <button data-radar-export @click="copyPrompt()" class="w-full bg-fuchsia-500/20 border border-fuchsia-500/30 text-fuchsia-300 font-bold py-2 rounded-xl hover:bg-fuchsia-500/30 text-sm">
                             <i class="fa-solid fa-copy mr-1"></i> Copy CSO audit-readiness prompt
                         </button>
                     </div>
@@ -23253,7 +23253,7 @@ END-IF."></textarea>
                             </ul>
                         </div>
 
-                        <button @click="copyPrompt()" class="w-full bg-fuchsia-500/20 border border-fuchsia-500/30 text-fuchsia-300 font-bold py-2 rounded-xl hover:bg-fuchsia-500/30 text-sm">
+                        <button data-radar-export @click="copyPrompt()" class="w-full bg-fuchsia-500/20 border border-fuchsia-500/30 text-fuchsia-300 font-bold py-2 rounded-xl hover:bg-fuchsia-500/30 text-sm">
                             <i class="fa-solid fa-copy mr-1"></i> Copy Agile coach prompt
                         </button>
                     </div>
@@ -23366,7 +23366,7 @@ END-IF."></textarea>
                             </ul>
                         </div>
 
-                        <button @click="copyPrompt()" class="w-full bg-fuchsia-500/20 border border-fuchsia-500/30 text-fuchsia-300 font-bold py-2 rounded-xl hover:bg-fuchsia-500/30 text-sm">
+                        <button data-radar-export @click="copyPrompt()" class="w-full bg-fuchsia-500/20 border border-fuchsia-500/30 text-fuchsia-300 font-bold py-2 rounded-xl hover:bg-fuchsia-500/30 text-sm">
                             <i class="fa-solid fa-copy mr-1"></i> Copy CRO board prompt
                         </button>
                     </div>
@@ -23458,7 +23458,7 @@ END-IF."></textarea>
                             </ul>
                         </div>
 
-                        <button @click="copyPrompt()" class="w-full bg-fuchsia-500/20 border border-fuchsia-500/30 text-fuchsia-300 font-bold py-2 rounded-xl hover:bg-fuchsia-500/30 text-sm">
+                        <button data-radar-export @click="copyPrompt()" class="w-full bg-fuchsia-500/20 border border-fuchsia-500/30 text-fuchsia-300 font-bold py-2 rounded-xl hover:bg-fuchsia-500/30 text-sm">
                             <i class="fa-solid fa-copy mr-1"></i> Copy product coach prompt
                         </button>
                     </div>
