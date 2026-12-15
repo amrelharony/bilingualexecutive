@@ -129,3 +129,11 @@ test('chapter search matches display numbering and pasted titles, with live acti
     a.logActivity('note_save');
     assert.equal(a.actionLabel(latest().count), '2 actions');
 });
+
+test('the phone-only AR control includes its visible words in the voice command', () => {
+    const html = readFileSync(join(__dirname, '../index.html'), 'utf8');
+    const button = html.match(/<button\b[^>]*slot="ar-button"[^>]*>([^<]+)<\/button>/);
+    assert.ok(button);
+    const spokenName = button[0].match(/aria-label="([^"]+)"/)?.[1] || button[1];
+    assert.ok(spokenName.toLowerCase().includes(button[1].trim().toLowerCase()));
+});
