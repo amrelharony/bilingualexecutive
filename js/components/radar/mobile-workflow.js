@@ -174,9 +174,9 @@ document.addEventListener('alpine:init', () => {
         const edited = event => {
             if (!showingResult || event.target.closest('.radar-page-picker, .radar-page-moves, .run-review, .run-undo')) return;
             setStale(true);
-            if (tool.matches('[x-data="dataSwampComponent"]')) {
-                Alpine.nextTick(() => { if (showingResult) setStale(window.RunReview.changed(tool)); });
-            }
+            window.RunReview.reconcile?.(tool, () => {
+                if (showingResult) setStale(false);
+            });
         };
         const editedButton = event => {
             const control = event.target.closest('button');

@@ -483,10 +483,10 @@
             'The journey costs '+fmt(a)+'× the rival’s friction, while the broader assessment shows no measured gap.',
             'Is this customer journey in the assessment?',
             'Check that the same step, segment and benchmark appear in the touchpoint list.');
-        check('sprintcheck','flow',['%','%'],(a,b)=>a>=80 && b<25 &&
-            'Sprint success is estimated at '+fmt(a)+'%, but work occupies just '+fmt(b)+'% of elapsed time.',
-            'Is a sprint forecast masking wait time?',
-            'This coaching check flags forecasts of at least 80% with less than 25% active work. Verify the handoff dates.');
+        check('sprintcheck','flow',['/100','%'],(a,b)=>a>=80 && b<25 &&
+            'Sprint health is '+fmt(a)+'/100, but work occupies just '+fmt(b)+'% of elapsed time.',
+            'Is a strong sprint health score masking wait time?',
+            'This coaching check flags health scores of at least 80/100 with less than 25% active work. Verify the handoff dates.');
         check('agenticready','factspentest',['/100','/100'],(a,b)=>a>=80 && b<50 &&
             'Readiness is '+fmt(a)+'/100 alongside a control score of '+fmt(b)+'/100.',
             'Are readiness and control checks aligned?',

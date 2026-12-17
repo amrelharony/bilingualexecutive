@@ -63,3 +63,12 @@ html[data-theme] #amr-chat{
 #amr-chat.amr-low-height.amr-options-open .amr-chat-controls{bottom:100%}
 #amr-chat.amr-low-height.amr-options-open .amr-data-bar{bottom:calc(100% + 46px)}
 #amr-chat.amr-low-height .amr-talk[hidden] ~ .amr-voice-status:not(:empty){width:100%;order:-1}
+/* In a shallow landscape window the compact menu replaces two inline control
+   groups. Let the question span both remaining tracks of the landscape grid. */
+@media (min-width:700px) {
+  #amr-chat.amr-compact.amr-low-height .mascot-input-wrap:has(.amr-talk[hidden] + .amr-voice-status:empty) .amr-chat-field {
+    grid-column: 2 / -1;
+  }
+}
+#amr-chat:has(.mascot-input:disabled) .amr-jump,
+#amr-chat.amr-compact:has(.amr-talk:not([hidden]) .amr-talk-intro:not([hidden])) .amr-jump { display:none }

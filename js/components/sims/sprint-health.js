@@ -64,9 +64,9 @@ document.addEventListener('alpine:init', () => {
             if (complete) {
                 weather = 'Delivered';
                 const extra = i.completedPts - totalScope;
-                const scope = i.addedPts === i.plannedPts ? 'Scope doubled.' : i.addedPts ? 'Scope grew by ' + i.addedPts + ' points.' : 'Scope was unchanged.';
+                const scope = i.addedPts === i.plannedPts ? 'Scope doubled.' : i.addedPts ? 'Scope grew by ' + i.addedPts + (i.addedPts === 1 ? ' point.' : ' points.') : 'Scope was unchanged.';
                 prescription = totalScope + ' of ' + totalScope + ' points delivered. ' + scope +
-                    (extra ? ' Check the ' + extra + ' additional points against the recorded scope.' : '') +
+                    (extra ? ' Check the ' + extra + (extra === 1 ? ' additional point' : ' additional points') + ' against the recorded scope.' : '') +
                     ' Review workload and blockers with the team.';
             } else if (health < 40) {
                 weather = "Hurricane";

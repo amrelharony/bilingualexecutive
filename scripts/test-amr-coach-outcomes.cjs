@@ -37,9 +37,9 @@ function fixture(items = new Map(), rpc) {
     if (rpc) scripts.push('js/mascot/amr-memory-sync.js');
     for (const path of scripts) runInNewContext(source(path),env,{filename:path});
     const memory = window.AmrResultMemory;
-    function save(tool, caption, tone = 'caution', taskKey = 'same', kind = 'result') {
+    function save(tool, caption, tone = 'caution', taskKey = 'same', kind = 'result', metric) {
         const old = memory.get(tool,taskKey);
-        const snapshot = {tool,caption,tone,taskKey,kind,metric:{label:'Test metric',value:items.size,unit:'%'},
+        const snapshot = {tool,caption,tone,taskKey,kind,metric:metric || {label:'Test metric',value:items.size,unit:'%'},
             measures:[],fingerprint:'digest-'+caption,nextStep:'Review a published guide.'};
         const savedAt = Math.max(Date.now(),(old?.savedAt || 0) + 1);
         memory.save({snapshot,savedAt,comparison:old ? window.AmrComparisons.compare(old.snapshot,snapshot) : null});
@@ -206,4 +206,14 @@ test('first link and subsequent writes never upload local coaching or trend hist
     await window.AmrMemorySync.refresh();
     assert.equal(writes.length,2);
     assert.doesNotMatch(JSON.stringify(writes),/trend|Private commitment|amr-coach-v1/);
+});
+
+test('Sprint and Flow coaching compares a health score to the active-time percentage',()=>{
+    const {coach,save}=fixture();
+    save('sprintcheck','Delivered','positive','same','result',{label:'Sprint health',value:86,unit:'/100'});
+    save('flow','Long queues','caution','same','result',{label:'Flow efficiency',value:19,unit:'%'});
+    const pending=coach.guidance({tool:'sprintcheck'}).link;
+    const answer=coach.confirmComparison(pending.evidence);
+    assert.match(answer.test,/Sprint health is 86\/100.*19%/);
+    assert.doesNotMatch(answer.test,/success|forecast|probability/i);
 });

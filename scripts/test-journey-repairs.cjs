@@ -68,3 +68,34 @@ test('Directory filters only restore in their original collection',()=>{
     assert.equal(a.toolQuery,'');
     assert.equal(a.toolFilter,'all');
 });
+
+test('Selecting a destination consumes the modal without leaving a phantom Back entry',()=>{
+    const history={state:{bookLayer:'vip'},calls:[],
+        pushState(...params){this.calls.push('push');this.state=params[0];},
+        replaceState(...params){this.calls.push('replace');this.state=params[0];}};
+    const {api:{BookRoutes:router}}=load('shared/section-history',{history});
+    router.destination({...history.state,layerTarget:{id:'roi'},bookToolFromDirectory:true},'#tool/roi');
+    assert.deepEqual(Object.keys(history.state),['bookToolFromDirectory']);
+    router.destination({bookChapter:2},'');
+    assert.deepEqual(history.calls,['replace','push']);
+});
+
+test('Tool chat preserves the previous tool when the next search result requires access',()=>{
+    const location=new URL('https://example.org/?section=radar#tool/dataswamp');
+    const history={state:{amrChat:location.hash},
+        replaceState(state,_,url){ this.state=state;if(url)location.href=url; }};
+    const {api:{BookRoutes:router}}=load('shared/section-history',{location,history,URL});
+    const a={toolRouteId:'dataswamp',openVipTerminal(_,id){this.requested=id;},
+        syncToolLocation(){this.result=location.hash;}};
+    const roi={id:'roi',vip:true};
+    router.selectTool(a,'forge',roi);
+    assert.equal(a.requested,'roi');
+    assert.equal(history.state.bookLayer,'vip');
+    assert.equal(location.hash,'#tool/dataswamp');
+    a.isVipMode=true;
+    router.selectTool(a,'forge',roi);
+    assert.equal(a.result,'#tool/roi');
+    assert.equal(location.search,'?section=forge');
+    assert.equal(history.state.bookLayer,undefined);
+    assert.equal(history.state.bookToolFromDirectory,true);
+});

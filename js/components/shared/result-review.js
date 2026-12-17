@@ -266,6 +266,16 @@
             render();
             return decision;
         }
+        // Keep exports blocked until Alpine has settled input bindings and row
+        // mutations. Only compare forms whose report inputs are fully represented
+        // by signature(), and never revive a pending or cleared calculation.
+        function reconcile(restore) {
+            if (!headlines[id] || !lastNotice || submitted === undefined) return;
+            const receipt = lastNotice;
+            Alpine.nextTick(() => {
+                if (stale && receipt === lastNotice && submitted === signature()) restore();
+            });
+        }
         function reset() {
             // Approval and edited-row counts belong to this task, not to
             // the form values carried into a different task or linked vault.
@@ -294,7 +304,7 @@
             if (model?.showingResults) model.showingResults=false;
             return true;
         }
-        reviews.set(tool,{decide,publish,reset,discard,draft,present:header.present,
+        reviews.set(tool,{decide,publish,reset,discard,draft,reconcile,present:header.present,
             changed:() => submitted === undefined || submitted !== signature()});
         mounted.add(reset);
         // Capture before the first user action, after Alpine has populated x-for inputs.
@@ -323,6 +333,7 @@
         snapshot:id => decisions.get(id),
         present:(tool,value) => reviews.get(tool)?.present(value),
         draft:(tool,state) => reviews.get(tool)?.draft(state),
+        reconcile:(tool,restore) => reviews.get(tool)?.reconcile(restore),
         changed:tool => reviews.get(tool)?.changed() ?? true,
         display(tool, detail) {
             // Some tools accept only explicit inputs and have no example review bar.

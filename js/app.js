@@ -1518,7 +1518,7 @@ _applyZoom() {
     if (!restoring) {
         this.clearChapterReturn();
         const bookOutline = this.outlineReturn ? {...this.outlineReturn} : null;
-        history.pushState({ ...history.state, bookChapter: id, bookOutline }, '');
+        window.BookRoutes.destination({ ...history.state, bookChapter: id, bookOutline }, location.href);
     } else if (history.state?.bookChapter === id) {
         this.viewMode = 'academy';
         this.outlineReturn = history.state.bookOutline || null;
@@ -2262,7 +2262,11 @@ this.$watch('talentSkills', () => {
                     try { saved = JSON.parse(sessionStorage.getItem('book_position')); } catch {}
                     const section=window.BookRoutes.target();
                     if (window.BookRoutes.valid(section)) saved={section,chapter:history.state?.bookChapter};
-                    if (saved?.section === 'learning') this.openLearningDirectory({restoring:true});
+                    if (section==='sims' && !this.isVipMode) {
+                        // Keep a real, accessible screen behind the access prompt.
+                        window.BookRoutes.move(this,'ebook',{replace:true});
+                        this.$nextTick(()=>this.openVipTerminal('',null,null,true));
+                    } else if (saved?.section === 'learning') this.openLearningDirectory({restoring:true});
                     else if (['academy','radar','forge'].includes(saved?.section) || (saved?.section === 'sims' && this.isVipMode)) {
                         if (saved.section === 'academy') {
                             this.viewMode = 'academy';
@@ -2374,7 +2378,7 @@ window.addEventListener('theme-changed', () => {
                 document.querySelector('#chapter-detail audio')?.pause();
             }
             delete state.bookPracticeReturn;
-            history.pushState(state, '', url);
+            window.BookRoutes.destination(state,url);
             Alpine.store('haptics')?.fire('nav');
             this.syncToolLocation();
         },
@@ -2435,6 +2439,8 @@ window.addEventListener('theme-changed', () => {
             if (!this.isVipMode && (tool.vip || group === 'sims')) {
                 this.clearToolLocation();
                 this.currentTab = 'dashboard';
+                if (group==='sims') this.viewMode='ebook';
+                window.BookRoutes.move(this,group==='sims'?'ebook':group,{replace:true});
                 this.$nextTick(() => this.openVipTerminal('', id));
                 return;
             }
@@ -2703,8 +2709,6 @@ initYouTubePlayer() {
             phase: 'prompt',
             code: '',
             result: '',
-            bootLines: [],
-            _skipBoot: false,
             _submitting: false,
         },
         vipTapCount: 0,
@@ -4242,6 +4246,7 @@ acShowControls() {
             });
         },
         dismissVipPrompt() {
+            clearTimeout(this.vipTimer);
             const chapter = this.requestedVipChapter;
             this.requestedVipChapter = null;
             if (chapter && this.outlineReturn) this.returnToOutline();
@@ -4259,7 +4264,18 @@ acShowControls() {
             this.requestedVipTool = null;
             this.$nextTick(() => (opener || document.querySelector('.section-nav button[aria-current="page"]') || document.querySelector('.welcome-enter'))?.focus({ preventScroll: true }));
         },
+        trapVipFocus(event) {
+            if (!this.vipTerminal.active || this.vipTerminal.phase!=='prompt') return;
+            const controls=Array.from(event.currentTarget.querySelectorAll('a[href],button:enabled,input:enabled'))
+                .filter(node=>node.getClientRects().length);
+            const first=controls[0], last=controls[controls.length-1];
+            if (first && document.activeElement===(event.shiftKey?first:last)) {
+                event.preventDefault();
+                (event.shiftKey?last:first).focus();
+            }
+        },
         openVipTerminal(prefill, toolId = null, chapterId = null, preview = false) {
+            clearTimeout(this.vipTimer);
             this.showSimsPreview = preview;
             this.requestedVipTool = toolId;
             this.requestedVipChapter = chapterId;
@@ -4268,12 +4284,16 @@ acShowControls() {
             this.vipTerminal.phase = 'prompt';
             this.vipTerminal.code = prefill || '';
             this.vipTerminal.result = '';
-            this.vipTerminal.bootLines = [];
-            this.vipTerminal._skipBoot = false;
             this.vipTerminal._submitting = false;
             this.$nextTick(() => {
-                this.$refs.vipInput?.focus();
-                if (prefill) setTimeout(() => this.submitVipCode(), 600);
+                const focusInput=attempts=>{
+                    if (!this.vipTerminal.active || this.vipTerminal.phase!=='prompt') return;
+                    const input=this.$refs.vipInput;
+                    if (input?.getClientRects().length) input.focus();
+                    else if (attempts>0) requestAnimationFrame(()=>focusInput(attempts-1));
+                };
+                requestAnimationFrame(()=>focusInput(5));
+                if (prefill) this.vipTimer=setTimeout(() => this.submitVipCode(), 600);
             });
         },
 
@@ -4287,117 +4307,18 @@ acShowControls() {
                     const grantEl = document.querySelector('[x-show="vipTerminal.result === \'granted\'"]');
                     if (grantEl) APP_ANIM.animateVipGrant(grantEl);
                 });
-                setTimeout(() => this.runBootSequence(), 800);
+                // Keep the confirmation brief and prevent a dismissed prompt
+                // from opening a tool later in the session.
+                clearTimeout(this.vipTimer);
+                this.vipTimer=setTimeout(() => {
+                    if (this.vipTerminal.active && this.vipTerminal._submitting) this.activateVip();
+                },400);
             } else {
                 Alpine.store('haptics')?.fire('error');
                 this.vipTerminal.result = 'denied';
-                setTimeout(() => { this.vipTerminal.result = ''; }, 2000);
+                clearTimeout(this.vipTimer);
+                this.vipTimer=setTimeout(() => { this.vipTerminal.result = ''; }, 2000);
             }
-        },
-
-        async runBootSequence() {
-            // PHASE 1: GLITCH CHAOS (0-2s) - full-screen RGB glitch + scramble
-            this.vipTerminal.phase = 'glitch';
-            Alpine.store('haptics')?.fire('error');
-            this.$nextTick(() => {
-                const glitchEl = document.querySelector('[x-show="vipTerminal.phase === \'glitch\'"]');
-                if (glitchEl && typeof APP_ANIM !== 'undefined' && APP_ANIM.animateGlitchScramble) {
-                    APP_ANIM.animateGlitchScramble(glitchEl.querySelector('.glitch-scramble-target'), 'ACCESS GRANTED', 1200);
-                }
-                // Screen shake
-                if (typeof gsap !== 'undefined') {
-                    const wrapper = document.querySelector('.vip-terminal');
-                    if (wrapper) {
-                        gsap.fromTo(wrapper,
-                            { x: 0 },
-                            { x: 0, keyframes: [{x: -6}, {x: 6}, {x: -4}, {x: 4}, {x: -2}, {x: 0}], duration: 0.6, ease: 'power2.out' }
-                        );
-                    }
-                }
-            });
-            await new Promise(r => setTimeout(r, 2000));
-            if (this.vipTerminal._skipBoot) return;
-
-            // PHASE 2: BOOT SEQUENCE (2-6s) - expanded with 6 new lines
-            this.vipTerminal.phase = 'boot';
-            this.vipTerminal.bootLines = [];
-            const lines = [
-                '> SCANNING BIOMETRIC SIGNATURE...',
-                '[OK]',
-                '> VERIFYING NFC TOKEN: vip_nfc_001',
-                '[VALID]',
-                '> ESTABLISHING SECURE TUNNEL...',
-                '[OK]',
-                '> DECRYPTING VAULT PARTITION...',
-                '[OK]',
-                '> UNLOCKING /vault/architect_tools',
-                '[OK]',
-                '> LOADING 18 SIMULATION ENGINES...',
-                '[OK]',
-                '> MOUNTING /dev/architect...',
-                '[OK]',
-                '> SYNCING PREMIUM KNOWLEDGE GRAPH...',
-                '[OK]',
-                '> BYPASSING CORPORATE FIREWALL...',
-                '[OK]',
-                '> ELEVATING USER PRIVILEGES...',
-                '[ROOT]',
-            ];
-
-            for (let i = 0; i < lines.length; i++) {
-                if (this.vipTerminal._skipBoot) return;
-                Alpine.store('haptics')?.fire('terminal');
-                this.vipTerminal.bootLines.push(lines[i]);
-                await new Promise(r => setTimeout(r, lines[i].startsWith('>') ? 220 : 140));
-            }
-
-            if (this.vipTerminal._skipBoot) return;
-
-            // PHASE 3: ASCII REVEAL + MATRIX CRESCENDO (6-8s)
-            this.vipTerminal.phase = 'ascii';
-            Alpine.store('haptics')?.fire('rankUp');
-            this.$nextTick(() => {
-                const asciiBox = document.querySelector('[x-show="vipTerminal.phase === \'ascii\'"]');
-                if (asciiBox) APP_ANIM.animateVipAscii(asciiBox);
-            });
-            await new Promise(r => setTimeout(r, 1800));
-
-            if (this.vipTerminal._skipBoot) return;
-
-            // PHASE 4: RESOLVE TO PREMIUM (8-10s) - matrix fades, globe appears, cyan/gold accents
-            this.spawnMatrixRain();
-            this.vipTerminal.phase = 'resolve';
-            Alpine.store('haptics')?.fire('prestige');
-            this.$nextTick(() => {
-                const resolveEl = document.querySelector('[x-show="vipTerminal.phase === \'resolve\'"]');
-                if (resolveEl && typeof APP_ANIM !== 'undefined' && APP_ANIM.animateResolvePhase) {
-                    APP_ANIM.animateResolvePhase(resolveEl);
-                }
-            });
-            await new Promise(r => setTimeout(r, 2200));
-
-            if (this.vipTerminal._skipBoot) return;
-
-            // PHASE 5: DISMISS (10-12s) - confetti burst + auto-navigate
-            this.$nextTick(() => {
-                const container = document.querySelector('.vip-terminal');
-                if (container && typeof APP_ANIM !== 'undefined' && APP_ANIM.animateConfettiBurst) {
-                    APP_ANIM.animateConfettiBurst(container, ['#06b6d4', '#fbbf24', '#00ff41']);
-                }
-            });
-            await new Promise(r => setTimeout(r, 600));
-
-            if (this.vipTerminal._skipBoot) return;
-            this.activateVip();
-        },
-
-        skipBoot() {
-            if (this.vipTerminal._skipBoot) return;
-            Alpine.store('haptics')?.fire('press');
-            this.vipTerminal._skipBoot = true;
-            this.spawnMatrixRain();
-            this.vipTerminal.phase = 'rain';
-            setTimeout(() => this.activateVip(), 800);
         },
 
         activateVip() {
@@ -4415,7 +4336,8 @@ acShowControls() {
             this.vipTerminal.active = false;
             this.vipTerminal._submitting = false;
             Alpine.store('app').vipTerminalActive = false;
-            const requested = this.tools[this.currentGroup]?.find(tool => tool.id === this.requestedVipTool);
+            const group = Object.keys(this.tools).find(key => this.tools[key].some(tool => tool.id === this.requestedVipTool));
+            const requested = this.tools[group]?.find(tool => tool.id === this.requestedVipTool);
             this.requestedVipTool = null;
             const chapter = this.requestedVipChapter;
             this.requestedVipChapter = null;
@@ -4426,13 +4348,10 @@ acShowControls() {
             }
             if (requested) {
                 if (history.state?.bookPracticeChapter && location.hash === '#tool/' + requested.id) this.syncToolLocation();
-                else this.openDirectoryTool(requested);
+                else window.BookRoutes.selectTool(this,group,requested);
                 return;
             }
-            this.viewMode = 'tools';
-            this.currentGroup = 'sims';
-            this.currentTab = 'dashboard';
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            this.navigateToSection('sims');
         },
 
         showVipWelcomeBack() {
@@ -4605,27 +4524,6 @@ acShowControls() {
                 const saved = localStorage.getItem('vip_console_history');
                 if (saved) this.vipConsole.history = JSON.parse(saved);
             } catch (e) {}
-        },
-
-        spawnMatrixRain() {
-            const container = this.$refs.matrixRain;
-            if (!container) return;
-            container.innerHTML = '';
-            const chars = 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン0123456789ABCDEF';
-            const cols = Math.floor(window.innerWidth / 20);
-            for (let i = 0; i < cols; i++) {
-                const col = document.createElement('span');
-                col.className = 'matrix-col';
-                col.style.left = (i * 20) + 'px';
-                col.style.animationDuration = (1.5 + Math.random() * 2) + 's';
-                col.style.animationDelay = (Math.random() * 1.5) + 's';
-                let text = '';
-                for (let j = 0; j < 20 + Math.floor(Math.random() * 15); j++) {
-                    text += chars[Math.floor(Math.random() * chars.length)];
-                }
-                col.textContent = text;
-                container.appendChild(col);
-            }
         },
 
         handleNavClick(tab) {

@@ -1159,9 +1159,14 @@ TONE: Expert but accessible. Use analogies. Be specific to banking, not generic.
                     }
                     return;
                 }
-                if (location.hash || event.state?.bookPracticeReturn) return;
-                const app = Alpine.$data(document.querySelector('.app-shell'));
+                if (event.state?.bookPracticeReturn) return;
                 const overlay = event.state?.bookOverlay;
+                // Only the glossary owns a summary in tool history. Forward should
+                // restore its reader without consuming unrelated tool entries.
+                const glossary = location.hash === '#tool/glossary' && overlay === 'document-reader';
+                if (location.hash && !glossary) return;
+                const app = Alpine.$data(document.querySelector('.app-shell'));
+                if (glossary && (app.currentTab !== 'glossary' || app.viewer.url !== app.bookConfig.pdfPath)) return;
                 if (overlay) {
                     if (overlay === 'book-preview' && app.viewMode === 'ebook') {
                         document.querySelector('.book-preview-toggle')?.click();

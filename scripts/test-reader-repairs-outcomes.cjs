@@ -11,6 +11,7 @@ function reader(files = new Map()) {
     let time = 1000;
     const tab = {
         app: {acPlaying: false},
+        location: {hash: ""},
         hidden: false,
         deny: false,
         advance(seconds) { time += seconds * 1000; },
@@ -19,7 +20,7 @@ function reader(files = new Map()) {
         querySelector() { return null; }
     };
     runInNewContext(source, {
-        document: tab, window: tab, history: {}, location: {hash: ""},
+        document: tab, window: tab, history: {}, location: tab.location,
         localStorage: {
             getItem: key => files.get(key),
             removeItem: key => files.delete(key),
@@ -53,6 +54,28 @@ test('browser Forward restores the 3D preview only in the reader', () => {
     tab.app.viewMode = 'tools';
     tab.event('popstate', {state:{bookOverlay:'book-preview'}});
     assert.equal(opens, 1);
+});
+
+test('Forward reopens a glossary summary without reviving other documents in a tool', () => {
+    const tab = reader();
+    const url = 'assets/book_summary.pdf';
+    const opened = [];
+    tab.location.hash = '#tool/glossary';
+    Object.assign(tab.app, {
+        currentTab:'glossary', viewMode:'tools', bookConfig:{pdfPath:url},
+        viewer:{url,title:'Executive Summary',type:'pdf'},
+        openViewer(...args) { opened.push(args); }
+    });
+    const forward = () => tab.event('popstate', {state:{bookOverlay:'document-reader'}});
+    forward();
+    tab.app.viewer.url = 'assets/ch01/slides.pdf';
+    forward();
+    tab.app.viewer.url = url;
+    tab.app.currentTab = 'translator';
+    forward();
+    tab.location.hash = '#tool/translator';
+    forward();
+    assert.deepEqual(opened, [[url, 'Executive Summary', 'pdf']]);
 });
 
 test('bookmark edits merge changes made since another tab opened', () => {

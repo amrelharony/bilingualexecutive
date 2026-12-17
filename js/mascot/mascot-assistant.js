@@ -154,6 +154,7 @@
   const send = panel.querySelector('.mascot-send');
   const close = panel.querySelector('.mascot-close-btn');
   const form = panel.querySelector('form');
+  const compactOptions = form.querySelector('.amr-short-menu');
   const routeLabel = form.querySelector('.amr-route');
   const reconnect = form.querySelector('.amr-reconnect');
   const stopReply = form.querySelector('.amr-stop-reply');
@@ -207,7 +208,7 @@
   };
   privacy.querySelector('header button').onclick=privacy.querySelector('.amr-data-done').onclick=()=>privacy.close();
   privacy.oncancel=()=>{attach.checked=false;};
-  privacy.onclose=()=>{ if(panel.open) {updateSend();routeLabel.focus({preventScroll:true});} };
+  privacy.onclose=()=>{ if(panel.open) {updateSend();composerControl(routeLabel).focus({preventScroll:true});} };
   function freshChat() {
     cancelReply();
     stopVoice();
@@ -485,7 +486,17 @@
     panel.style.setProperty('--amr-viewport-height', viewport.height + 'px');
     panel.style.setProperty('--amr-viewport-bottom', Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) + 'px');
     panel.classList.toggle('amr-compact', viewport.height < 410);
-    panel.classList.toggle('amr-low-height', viewport.height < 290);
+    const wasCompact = panel.classList.contains('amr-low-height');
+    const low = viewport.height < 290;
+    const active = document.activeElement;
+    panel.classList.toggle('amr-low-height', low);
+    if (wasCompact !== low) {
+      // Rotation or the soft keyboard can replace the row that held focus.
+      collapseOptions();
+      if (!form.hidden && (active === compactOptions || active?.closest('.amr-chat-controls,.amr-data-bar'))) {
+        composerControl(active === compactOptions ? routeLabel : active).focus({preventScroll:true});
+      }
+    }
     if (document.activeElement === input && input.selectionEnd === input.value.length) {
       requestAnimationFrame(() => {
         if (document.activeElement === input && input.selectionEnd === input.value.length) input.scrollTop = input.scrollHeight;
@@ -928,6 +939,10 @@
     syncFinder();
   }
 
+  function composerControl(preferred = modeButton) {
+    if (preferred.getClientRects().length) return preferred;
+    return compactOptions.getClientRects().length ? compactOptions : close;
+  }
   function showModes(open, focus) {
     if (open) stopVoice();
     log.hidden = form.hidden = open;
@@ -943,7 +958,7 @@
       if (focus) back.focus({preventScroll:true});
     } else {
       updateSend();
-      if (focus) modeButton.focus({preventScroll:true});
+      if (focus) composerControl().focus({preventScroll:true});
     }
   }
   for (const [id, [name, glyph, description]] of Object.entries(modes)) {
@@ -1014,14 +1029,16 @@
     const destination=['guide','teach','profile','decisions','numbers'].includes(id)?'AmrGuide':
       ['remote','scan','draft','continuity'].includes(id)?'AmrBridge':id==='bank'?'AmrBank':'';
     if (destination) {
-      modeButton.focus({preventScroll:true});
-      if(window[destination]?.open) window[destination].open(modeButton,id,question);
+      const trigger = composerControl();
+      trigger.focus({preventScroll:true});
+      if(window[destination]?.open) window[destination].open(trigger,id,question);
       else voiceStatus.textContent='This feature could not load. Please reconnect and retry.';
       return;
     }
     if (id === 'whatif') {
-      modeButton.focus({preventScroll:true});
-      if (window.AmrScenarios?.open) window.AmrScenarios.open(modeButton);
+      const trigger = composerControl();
+      trigger.focus({preventScroll:true});
+      if (window.AmrScenarios?.open) window.AmrScenarios.open(trigger);
       else voiceStatus.textContent = 'What if could not load. Try again after reconnecting.';
       return;
     }
@@ -1036,7 +1053,7 @@
       initialPrompts();
       updateScroll(true);
       restPortrait();
-      modeButton.focus({preventScroll:true});
+      composerControl().focus({preventScroll:true});
       return;
     }
     beginConversation();
@@ -1113,7 +1130,7 @@
     stopVoice();
     window.AmrCoach.open(trigger, tab);
     document.getElementById('amr-coach')?.addEventListener('close', () => {
-      if (panel.open && !trigger.isConnected) modeButton.focus({preventScroll:true});
+      if (panel.open && !trigger.isConnected) composerControl().focus({preventScroll:true});
     }, {once:true});
   }
 
@@ -1279,6 +1296,7 @@
     clearSearchNote();
     const searching = panel.classList.contains('amr-finding');
     const secondary = !modeList.hidden || !gallery.hidden || searching;
+    panel.querySelector('.amr-jump').hidden = secondary;
     shortcuts.querySelector('[data-shortcut="guide"]').hidden = !conversation && Boolean(context.tool);
     finder.hidden = !searching;
     find.hidden = secondary;
@@ -1323,7 +1341,13 @@
       link.firstElementChild.textContent = query ? tool.label + (locked ? ' · VIP' : '') : popular.get(tool.id);
       link.querySelector('small').textContent = query ? tool.desc || group : tool.label + (locked ? ' · VIP' : '');
       link.addEventListener('click', event => {
-        if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) panel.close();
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        if ((!location.hash && !view.activeChapterId && view.currentTab === 'dashboard') ||
+            (view.toolRouteId && history.state?.amrChat===location.hash)) {
+          event.preventDefault();
+          window.BookRoutes.selectTool(view,group,tool);
+        }
+        panel.close();
       });
       results.appendChild(link);
     }
@@ -1494,23 +1518,29 @@
   window.addEventListener('amr-scenes-change', () => { if (!gallery.hidden) renderScenes(); });
   function collapseOptions() {
     panel.classList.remove('amr-options-open');
-    panel.querySelector('.amr-short-menu').setAttribute('aria-expanded','false');
+    compactOptions.setAttribute('aria-expanded','false');
   }
-  panel.querySelector('.amr-short-menu').onclick=e=>{
+  compactOptions.onclick=e=>{
     const expanded=panel.classList.toggle('amr-options-open');
     e.currentTarget.setAttribute('aria-expanded',String(expanded));
     if(expanded)panel.querySelector('.amr-route')?.focus();
   };
   panel.addEventListener('keydown',e=>{
     if(e.key==='Escape'&&panel.classList.contains('amr-options-open')){
-      e.preventDefault();e.stopImmediatePropagation();collapseOptions();panel.querySelector('.amr-short-menu').focus();
+      e.preventDefault();e.stopImmediatePropagation();collapseOptions();compactOptions.focus();
     }
   },true);
   panel.querySelector('.amr-jump').onclick=()=>input.focus();
+  input.addEventListener('focus',collapseOptions);
   panel.querySelector('[data-book-find]').onclick=e=>showFinder(true,true,e.currentTarget);
   panel.querySelector('[data-book-read]').onclick=()=>{
     const app=window.Alpine.$data(appShell);
-    const open=()=>app.readBookPdf();
+    const open=()=>{
+      // The chat opener is gone by the time the reader captures its return target.
+      const trigger = [app.$refs.bookRead, companionTrigger()].find(visible);
+      trigger?.focus({preventScroll:true});
+      app.readBookPdf();
+    };
     if(history.state?.bookLayer==='chat') window.addEventListener('popstate',open,{once:true});
     else requestAnimationFrame(open);
     panel.close();
@@ -1909,7 +1939,7 @@
     voiceButton.setAttribute('aria-label',label);
     voiceButton.setAttribute('aria-pressed',String(active));
   }
-  endTalk.onclick=()=>{const trigger=dictationOnly?voiceButton:modeButton;stopVoice();updateSend();trigger.focus({preventScroll:true});};
+  endTalk.onclick=()=>{const trigger=dictationOnly?voiceButton:modeButton;stopVoice();updateSend();composerControl(trigger).focus({preventScroll:true});};
   startTalk.onclick=()=>{
     if (recognition) return recognition.stop();
     if (!available() || streaming) {voiceStatus.textContent='Finish the current reply first.';return;}

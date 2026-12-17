@@ -38,8 +38,57 @@
             title(a);
         }));
     }
+    // Replace a modal's entry with the destination. Copying its layer flag
+    // into a tool or chapter would let the close handler undo the navigation.
+    function destination(state,url) {
+        const {bookLayer,layerTarget,...view}=state;
+        history[layer()?'replaceState':'pushState'](view,'',url);
+    }
+    function selectTool(a,group,tool) {
+        // Tool chat already owns a hash entry. Reuse that single entry so
+        // Back brings the reader to the original tool with its edits intact.
+        if (a.toolRouteId && location.hash.startsWith('#tool/') &&
+            (history.state?.amrChat===location.hash || layer()==='vip')) {
+            if (tool.id===a.toolRouteId) return;
+            if (!a.isVipMode && (tool.vip || group==='sims')) {
+                history.replaceState({bookLayer:'vip',layerTarget:{id:tool.id}},'');
+                a.openVipTerminal('',tool.id);
+                return;
+            }
+            const url=new URL(location.href);
+            url.hash='tool/'+tool.id;
+            url.searchParams.set('section',group==='academy'?'learning':group);
+            history.replaceState({bookToolFromDirectory:true},'',url);
+            a.syncToolLocation();
+            return;
+        }
+        if (!a.isVipMode && (group==='sims'||tool.vip)) {
+            opened('vip',{id:tool.id});
+            a.openVipTerminal('',tool.id);
+            return;
+        }
+        if (a.currentTab==='dashboard' && a.viewMode==='tools' && a.currentGroup===group) {
+            a.openDirectoryTool(tool);
+            return;
+        }
+        move(a,group==='academy'?'learning':group);
+        a.currentGroup=group;
+        a.currentTab='dashboard';
+        a.viewMode='tools';
+        a.toolFilter='all';
+        a.toolQuery='';
+        a.$nextTick(()=>{
+            document.getElementById('app-content')?.scrollTo(0,0);
+            a.openDirectoryTool(tool);
+        });
+    }
     function opened(name,extra={}) {
         if(location.hash||layer()===name||history.state?.bookOverlay)return;
+        if (!layer()) {
+            const a=window.Alpine?.$data(document.querySelector('.app-shell'));
+            if(a && !a.activeChapterId) history.replaceState({...history.state,
+                bookSection:current(a),bookScroll:document.getElementById('app-content')?.scrollTop||0},'');
+        }
         const state={...history.state,bookLayer:name,layerTarget:extra};
         history[layer()?'replaceState':'pushState'](state,'');
     }
@@ -59,6 +108,20 @@
         });
         a.$watch('$store.gamification.showProfile',v=>v?opened('profile'):close('profile'));
         window.addEventListener('popstate',e=>{
+            // A cross-collection jump may change the query and hash together.
+            // Browsers need not dispatch hashchange for that traversal.
+            if (a.toolRouteId && location.hash.startsWith('#tool/') &&
+                location.hash!=='#tool/'+a.toolRouteId && !e.state?.bookOverlay) {
+                a.syncToolLocation();
+                return;
+            }
+            if(location.hash && a.toolRouteId && !e.state?.bookOverlay) {
+                if (e.state?.bookLayer==='vip' && !a.vipTerminal.active && !a.isVipMode)
+                    a.openVipTerminal('',e.state.layerTarget?.id);
+                else if (a.vipTerminal.active && a.requestedVipTool && e.state?.bookLayer!=='vip')
+                    a.dismissVipPrompt();
+                return;
+            }
             if(location.hash||e.state?.bookOverlay||e.state?.bookPracticeReturn)return;
             const key=e.state?.bookLayer;
             const dialog=document.querySelector('.tool-finder');
@@ -79,5 +142,5 @@
             }
         });
     }
-    window.BookRoutes={install,move,focus,opened,close,restore,title,valid,target};
+    window.BookRoutes={install,move,focus,opened,close,restore,title,valid,target,destination,selectTool};
 })();

@@ -22,7 +22,7 @@ test('search handles missing hyphens, reordered terms and collection names', () 
     assert.equal(match('external').length,0);
 });
 
-function fixture(pages = 0) {
+function fixture(pages = 0, id = 'test') {
     const window = {}, storage = new Map();
     const document = {
         createElement: () => ({
@@ -38,10 +38,10 @@ function fixture(pages = 0) {
     const inputs = document.createElement();
     const rows = Array.from({length:pages},()=>({}));
     const fields = Array.from({length:pages||1},(_,i)=>({
-        value:'5',matches:()=>false,closest:s=>s.includes('[data-radar-page]') ? rows[i] : null
+        value:'5',getAttribute:()=>null,matches:()=>false,closest:s=>s.includes('[data-radar-page]') ? rows[i] : null
     }));
     inputs.querySelectorAll = selector => selector.includes('[data-radar-page]') ? rows : fields;
-    const tool = {classList:{contains:()=>false},getAttribute:()=>"currentTab === 'test'"};
+    const tool = {classList:{contains:()=>false},getAttribute:()=>"currentTab === '"+id+"'"};
     let button, notice;
     const cleanup = window.RunReview.mount(tool,inputs,
         {querySelector:()=>null,getAttribute:()=>null,removeAttribute(){},prepend:n=>notice=n},{before:bar=>button=bar.children[1]});
@@ -55,7 +55,13 @@ function fixture(pages = 0) {
         fields[i].value=value;
         inputs.handlers.input({type:'input',target:fields[i]});
     }
-    return {run,edit,confirm:()=>button.handlers.click(),cleanup,button,inputs};
+    function canRestore(){
+        let recovered = false;
+        window.RunReview.draft(tool, true);
+        window.RunReview.reconcile(tool, () => { recovered=true; });
+        return recovered;
+    }
+    return {run,edit,canRestore,confirm:()=>button.handlers.click(),cleanup,button,inputs};
 }
 
 test('pressing and focusing the review control preserves the tap target until a native click', () => {
@@ -102,4 +108,17 @@ test('a partial multi-page report needs explicit confirmation to enter history',
     for(let i=2;i<8;i++) f.edit(i,'7');
     assert.equal(f.run().count,2);
     f.cleanup();
+});
+
+test('reviewed draft recovery requires all values to match the last published result',()=>{
+    for(const id of ['cloudbillshock','sprintcheck','unbundle','dataswamp','marginrisk']){
+        const f=fixture(0,id);
+        f.confirm();
+        assert.equal(f.run().personal,true);
+        f.edit(0,'10');
+        assert.equal(f.canRestore(),false);
+        f.edit(0,'5');
+        assert.equal(f.canRestore(),true);
+        f.cleanup();
+    }
 });

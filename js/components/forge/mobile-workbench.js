@@ -231,7 +231,12 @@ document.addEventListener('alpine:init', () => {
         function markChanged(event) {
             if (event.target.closest('.forge-field-guide, [data-forge-display-unit], .run-review')) return;
             if (window.ForgeRuns.cancel(Alpine.$data(tool))) pending = false;
-            if (run && hasResult) showStale(true);
+            if (run && hasResult) {
+                showStale(true);
+                window.RunReview.reconcile?.(tool, () => {
+                    if (hasResult && !pending) showStale(false);
+                });
+            }
         }
 
         function editList(event) {

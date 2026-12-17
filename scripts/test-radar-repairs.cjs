@@ -78,7 +78,7 @@ test('Sprint Check reports observed delivery before estimating health', () => {
             assert.match(prompt,/sticky/i);
             assert.doesNotMatch(prompt,/carry.?over|cut |descope/i);
         }
-        if (completedPts===81) assert.match(prompt,/1 additional/);
+        if (completedPts===81) assert.match(prompt,/1 additional point against/);
     }
     Object.assign(c.inputs,{completedPts:0,plannedPts:0,addedPts:0});
     c.calculate();

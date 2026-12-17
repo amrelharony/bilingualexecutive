@@ -84,12 +84,7 @@ document.addEventListener('alpine:init', () => {
         },
         selectMatch(match) {
             this.$refs.finder.close();
-            window.BookRoutes.move(this,match.group==='academy'?'learning':match.group,{replace:true});
-            this.currentGroup = match.group;
-            this.viewMode = 'tools';
-            this.toolFilter = 'all';
-            this.toolQuery = '';
-            this.$nextTick(() => this.openDirectoryTool(match.tool));
+            window.BookRoutes.selectTool(this,match.group,match.tool);
         }
     }));
 });
