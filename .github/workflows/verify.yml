@@ -36,6 +36,9 @@ jobs:
       - name: Validate JSON config + SEO/a11y invariants
         run: node .github/scripts/validate.mjs
 
+      - name: Verify the welcome page split is lossless
+        run: node scripts/build-welcome.mjs
+
       - name: Verify simulated transfers preserve funds
         run: node scripts/test-aria-transfers.cjs
 

@@ -93,7 +93,7 @@
     <script defer src="dist/vendor/gsap@3.15.1/dist/ScrollTrigger.min.js"></script>
     <script defer src="dist/vendor/gsap@3.15.1/dist/Flip.min.js"></script>
     <!-- Register app components after their dependencies and before Alpine boots. -->
-    <script defer src="dist/app.bundle.js?v=ux36-1"></script>
+    <script defer src="dist/app.bundle.js?v=ux36-2"></script>
     <script defer src="dist/vendor/@alpinejs/collapse@3.17.5/dist/cdn.min.js"></script>
     <script defer src="dist/vendor/alpinejs@3.13.3/dist/cdn.min.js"></script>
 
@@ -2289,7 +2289,7 @@
 </dialog>
 
     <!-- EBOOK & SUMMARY TAB -->
-    <section x-show="viewMode === 'ebook'" x-cloak class="book-shelf editorial-book" aria-labelledby="book-title">
+    <section x-show="!showLanding && viewMode === 'ebook'" x-cloak class="book-shelf editorial-book" aria-labelledby="book-title">
         <button type="button" class="book-last-task" data-open-last hidden><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i><span>Recent result<strong></strong></span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
         <button type="button" x-show="resumeTool" class="book-resume" @click="resumeById(resumeTool.id)">
             <span><small>Recently opened</small><strong x-text="resumeTool?.label"></strong></span>
