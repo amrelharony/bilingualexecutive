@@ -1,0 +1,208 @@
+[
+  [
+    {
+      "title": "The bilingual executive"
+    },
+    {
+      "text": "A strategic transformation playbook for bridging the boardroom and the server room."
+    },
+    {
+      "visual": "A suit is solid fabric on one side and a network of connected nodes on the other."
+    }
+  ],
+  [
+    {
+      "title": "The dangerous silence"
+    },
+    {
+      "items": [
+        "Boards routinely challenge financial numbers. A technical architecture drawing can produce silence.",
+        "Leaders who cannot question the mechanics of code and data may miss business risk."
+      ]
+    },
+    {
+      "visual": "Financial charts for net interest margin and return on equity face a tangled technology diagram with warning symbols."
+    }
+  ],
+  [
+    {
+      "title": "Technical literacy"
+    },
+    {
+      "items": [
+        "Value includes profit and loss, risk appetite, customer segmentation and regulation.",
+        "Possibility includes scalability, latency, data lineage and AI capabilities.",
+        "Translate a refactor into its effect. Splitting a monolith into services may improve speed while affecting short-term stability."
+      ]
+    },
+    {
+      "visual": "The overlap of two circles places the bilingual executive between value and possibility."
+    }
+  ],
+  [
+    {
+      "title": "JPMC as proof of concept"
+    },
+    {
+      "items": [
+        "The example cites a $12 billion technology budget, 50,000 engineers and $500 billion market capitalization.",
+        "Jamie Dimon studied cloud strategy and how APIs work. The slide describes benchmarking against Google and Stripe."
+      ]
+    },
+    {
+      "visual": "An executive looks into a digital operations room. Three figures sit beside the picture."
+    }
+  ],
+  [
+    {
+      "title": "The T-shaped leader"
+    },
+    {
+      "items": [
+        "Deep expertise may come from credit, finance, law or compliance.",
+        "Add data literacy, technology fundamentals and product strategy to work across disciplines."
+      ]
+    },
+    {
+      "visual": "A vertical pillar of professional authority supports a horizontal beam of broader skills."
+    }
+  ],
+  [
+    {
+      "title": "Infrastructure foundations"
+    },
+    {
+      "items": [
+        "Data quality is a business problem. Understand structured and unstructured data.",
+        "Cybersecurity involves continuous verification through zero trust.",
+        "Understand how open banking and screen scraping differ.",
+        "Cloud computing changes how capacity scales and how operating expenditure compares with purchasing hardware."
+      ]
+    },
+    {
+      "visual": "Four learning cards show a database, shield, plug and cloud."
+    }
+  ],
+  [
+    {
+      "title": "Strategic levers"
+    },
+    {
+      "items": [
+        "FinOps makes developers accountable for the cost of running their code.",
+        "An AI gateway allows a change of models through configuration.",
+        "Agile product ownership supports autonomy, proportionate documentation and verification of results."
+      ]
+    },
+    {
+      "visual": "Three cards illustrate a budget guardrail, an AI gateway and gears moving together."
+    }
+  ],
+  [
+    {
+      "title": "The bilingual compass"
+    },
+    {
+      "items": [
+        "Traditional banks can get stuck in the southwest. Reckless fintechs can go too far northeast.",
+        "The Anne Boden and Starling Bank case illustrates protecting a license while reinventing a product."
+      ]
+    },
+    {
+      "visual": "North is value and growth. South is operational efficiency. West represents risk and governance. East represents innovation and speed."
+    }
+  ],
+  [
+    {
+      "title": "Innovation happens in translation"
+    },
+    {
+      "items": [
+        "The BBVA Simple case illustrates isolating innovators from the core bank.",
+        "The Uber analogy asks whether a request for a better taxi dispatch system would have revealed the potential of GPS for ride sharing."
+      ]
+    },
+    {
+      "visual": "A wall of intermediaries blocks messages between business and technology."
+    }
+  ],
+  [
+    {
+      "title": "The agile talent radar"
+    },
+    {
+      "items": [
+        "Build teams with complementary strengths. Hiring for a uniform three out of five can leave critical gaps.",
+        "DBS Hack2Hire used coding auditions. The slide describes hiring more than 100 developers in 24 hours."
+      ]
+    },
+    {
+      "visual": "The chart maps technical skill, business acumen, data literacy, empathy and tolerance for change. The profile peaks at business acumen and empathy."
+    }
+  ],
+  [
+    {
+      "title": "Changing the lens on retention"
+    },
+    {
+      "text": "The OCBC example describes investing $20 million to retrain 29,000 staff. Retraining preserves institutional knowledge while adding digital skills."
+    },
+    {
+      "visual": "One employee badge changes from bank teller and operations to digital ambassador and account manager."
+    }
+  ],
+  [
+    {
+      "title": "The clay layer"
+    },
+    {
+      "text": "Resistance can reflect fear of obsolescence, power tied to gatekeeping and a decision to wait out change."
+    },
+    {
+      "visual": "A solid layer of middle management separates leadership strategy from squad execution."
+    }
+  ],
+  [
+    {
+      "title": "Political tactics to break the clay"
+    },
+    {
+      "items": [
+        "Pair legacy experts with younger engineers to document the systems.",
+        "Reward automated workflows and speed in place of staff numbers.",
+        "Offer a credible path to status in the new model and clarify when leaders must commit to the decision."
+      ]
+    },
+    {
+      "visual": "Three illustrations show overlapping generations of engineers, a shift in status and a bridge to new roles."
+    }
+  ],
+  [
+    {
+      "title": "Five leadership habits"
+    },
+    {
+      "items": [
+        "Question technology with the rigor used for the profit and loss statement.",
+        "Use FinOps budget controls.",
+        "Audition candidates for distinctive strengths.",
+        "Break knowledge monopolies.",
+        "See how the software works firsthand."
+      ]
+    },
+    {
+      "visual": "A checked list breaks through the clay layer."
+    }
+  ],
+  [
+    {
+      "title": "The bank is the wiring, code and data"
+    },
+    {
+      "text": "A bank leader need not be a technologist. The leader does need enough fluency to connect technology decisions to business consequences."
+    },
+    {
+      "visual": "Orange connections converge on a central chip."
+    }
+  ]
+]

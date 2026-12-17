@@ -22,6 +22,7 @@ function reader(files = new Map()) {
         document: tab, window: tab, history: {}, location: {hash: ""},
         localStorage: {
             getItem: key => files.get(key),
+            removeItem: key => files.delete(key),
             setItem(key, data) {
                 if (tab.deny) throw Error('Quota exceeded');
                 files.set(key, data);
@@ -136,4 +137,110 @@ test('the phone-only AR control includes its visible words in the voice command'
     assert.ok(button);
     const spokenName = button[0].match(/aria-label="([^"]+)"/)?.[1] || button[1];
     assert.ok(spokenName.toLowerCase().includes(button[1].trim().toLowerCase()));
+});
+
+test('every authored and shuffled quiz resists a fixed answer and retains its explanations', () => {
+    const a = reader().store, allIds = new Set();
+    let count = 0;
+    for (const [chapter, bank] of Object.entries(a.quizData)) {
+        const checkBalance = items => {
+            for (const slot of [0, 1, 2, 3]) {
+                const right = items.filter(q => q.correct === slot).length;
+                assert.ok(right > 0 && right < Math.ceil(items.length * .8), 'Chapter ' + chapter + ', option ' + slot);
+            }
+        };
+        checkBalance(bank);
+        for (const q of bank) {
+            count++;
+            assert.equal(new Set(q.opts).size, 4);
+            assert.equal(q.ids.length, 4);
+            for (const id of q.ids) {
+                assert.ok(id && !allIds.has(id), 'Choice ID ' + id);
+                allIds.add(id);
+            }
+        }
+        for (let attempt = 0; attempt < 5; attempt++) {
+            a.startQuiz(chapter);
+            checkBalance(a.quiz.questions);
+            for (const q of bank) {
+                const current = a.getCurrentQuizQuestion();
+                assert.equal(current.q, q.q);
+                assert.equal(current.explain, q.explain);
+                assert.equal(current.opts[current.correct], q.opts[q.correct]);
+                current.ids.forEach((id, n) => assert.equal(current.opts[n], q.opts[q.ids.indexOf(id)]));
+                a.submitQuizAnswer(current.correct);
+                a.nextQuizQuestion();
+            }
+            assert.equal(a.quiz.score, bank.length);
+            assert.ok(a.quiz.passed);
+            a.finishQuiz();
+            assert.equal(a.quizScores[chapter].attempts, attempt + 1);
+        }
+    }
+    assert.equal(count, 55);
+});
+
+test('a reopened quiz keeps choice IDs, answer letters, feedback and the exact next question', () => {
+    const files = new Map(), first = reader(files).store;
+    first.startQuiz(2);
+    for (const selected of [3, 0, 2]) {
+        first.submitQuizAnswer(selected);
+        first.nextQuizQuestion();
+    }
+    const before = JSON.stringify(first.quiz);
+    first.closeQuiz();
+    const reopened = reader(files).store;
+    reopened.startQuiz(2);
+    assert.ok(reopened.quiz.resumeOffer);
+    reopened.submitQuizAnswer(1);
+    reopened.nextQuizQuestion();
+    reopened.quiz.resumeOffer = false;
+    assert.equal(JSON.stringify(reopened.quiz), before);
+    assert.equal(reopened.quiz.currentQ, 3);
+    reopened.submitQuizAnswer(0);
+    const other = reader(files).store;
+    other.startQuiz(2);
+    assert.equal(other.quiz.selectedIdx, 0);
+    assert.equal(other.quiz.answered, true);
+    assert.equal(JSON.stringify(other.quiz.answers), JSON.stringify(reopened.quiz.answers));
+    other.startQuiz(1);
+    other.submitQuizAnswer(2);
+    other.startQuiz(2, true);
+    assert.equal(other.quiz.answers.length, 0);
+    assert.equal(other.quiz.resumeOffer, false);
+    assert.equal(files.has('bilingual_quiz_draft_v1_2'), false);
+    other.startQuiz(1);
+    assert.equal(other.quiz.selectedIdx, 2);
+    assert.ok(other.quiz.resumeOffer);
+
+    const invalid = JSON.parse(files.get('bilingual_quiz_draft_v1_1'));
+    invalid.orders[0][2] = 'removed-choice';
+    files.set('bilingual_quiz_draft_v1_1', JSON.stringify(invalid));
+    other.startQuiz(1);
+    assert.equal(other.quiz.resumeOffer, false);
+    assert.equal(other.quiz.answers.length, 0);
+});
+
+test('coverage shows a real zero, a perfect score and unattempted quizzes distinctly', () => {
+    const a = reader().store;
+    assert.equal(a.quizCoverage.summary, '0 of 10 attempted');
+    for (const chapter of [1, 2]) {
+        a.startQuiz(chapter);
+        for (const q of a.quiz.questions) {
+            a.submitQuizAnswer(chapter === 1 ? (q.correct + 1) % 4 : q.correct);
+            a.nextQuizQuestion();
+        }
+    }
+    assert.deepEqual(Array.from(a.quizCoverage.list, row => row.score).slice(0, 3), [0, 100, null]);
+    assert.equal(a.quizCoverage.summary, '2 of 10 attempted · 50% average best score');
+});
+
+test('again cards and untouched cards stay due while successful reviews are scheduled later', () => {
+    const a = reader().store;
+    a.gradeFlashcard(1, 0, 0);
+    a.gradeFlashcard(1, 1, 4);
+    a.gradeFlashcard(1, 2, 5);
+    assert.deepEqual([...a.dueCards(1, 4)], [0, 3]);
+    assert.equal(a.getDueCount(1, 4), 2);
+    assert.equal(a.getDueCount(2, 4), 4);
 });

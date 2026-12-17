@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-function tool(component) {
+function tool(component, overrides = {}) {
     const jobs = new Map();
     let sequence = 0, factory;
     const Alpine = {
@@ -13,7 +13,7 @@ function tool(component) {
         store: () => ({ trackToolUse() {}, trackCalculation() {}, trackPromptGenerated() {} }),
         directive() {}
     };
-    const window = { Alpine, matchMedia: () => ({ matches: false }) };
+    const window = { Alpine, matchMedia: () => ({ matches: false }), ...overrides };
     const env = {
         window, Alpine, document: { addEventListener: (_, fn) => fn() }, _toast() {},
         setTimeout(fn) { jobs.set(++sequence, fn); return sequence; },
@@ -58,6 +58,46 @@ test('Market share starts at the measured value and remains steady at zero growt
     m.inputs.projectionYears = '';
     m.runMath();
     assert.equal(m.result, null);
+});
+
+test('Unbundling refuses impossible ceilings and lists all joint leaders', () => {
+    const m = tool('unbundling-calc',{RunReview:{isPreview:()=>true}});
+    m.inputs.products[0].fintechPenetration = 95;
+    m.runMath();
+    assert.equal(m.result, null);
+    m.inputs.products[0].ceiling = 95;
+    m.runMath();
+    const {leaders,totals} = m.result;
+    assert.ok(leaders.includes('Payments') && leaders.includes('Lending'));
+    assert.equal(totals.additionalAtRisk, totals.endErosion - totals.currentAtRisk);
+    assert.ok(totals.additionalAtRisk >= 0);
+    assert.ok(m.generatePrompt().includes(leaders.join(', ')));
+});
+
+test('Mystery Shop displays and exports the same ratio without rounding the calculation', () => {
+    const m = tool('mystery-shop');
+    Object.assign(m.own,{clicks:18,screens:5,fields:4,timeMin:15});
+    Object.assign(m.rival,{clicks:5,screens:2,fields:3,timeMin:4});
+    assert.equal(m.formatRatio(m.compare().ratio),'2.98');
+    m.own.clicks=8;
+    m.result=m.compare();
+    assert.equal(m.result.ratio,54 / 21.5);
+    assert.equal(m.formatRatio(m.result.ratio),'2.51');
+    assert.match(m.result.verdictTitle,/11 extra minutes/);
+    assert.match(m.generatePrompt(),/2\.51×/);
+});
+
+test('Three-Phase Roadmap keeps both the bet count and each submitted goal for review', () => {
+    const m = tool('three-phase-roadmap');
+    m.runAnalysis();
+    const before = m.generatePrompt();
+    assert.equal(m.result.phaseStats[0].bets,m.phases[0].bets.length);
+    assert.ok(before.includes(m.phases[0].bets[0].goal));
+    m.org='A new organization';
+    m.phases[0].bets=[];
+    assert.equal(m.generatePrompt(),before);
+    m.runAnalysis();
+    assert.match(m.generatePrompt(),/No bets defined/);
 });
 
 test('An ADR cannot select invalid scores or break a tie by moving columns', () => {

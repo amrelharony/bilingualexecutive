@@ -160,9 +160,10 @@ test('changing tasks resets manual approval and clearing mid-run discards a late
     const model={history:[],loading:false,result:null};
     mount('dataswamp',model);
     const panel=window.document.querySelector('[x-show="currentTab === \'dataswamp\'"]');
+    panel.classList={contains:()=>false};
     panel.getAttribute=()=>"currentTab === 'dataswamp'";
     window.document.createElement=()=>({
-        dataset:{},events:{},children:[],setAttribute(){},remove(){},
+        dataset:{},events:{},children:[],setAttribute(){},before(){},remove(){},
         append(...nodes){this.children.push(...nodes)},
         addEventListener(k,f){this.events[k]=f},removeEventListener(){}
     });
@@ -171,7 +172,7 @@ test('changing tasks resets manual approval and clearing mid-run discards a late
     inputs.querySelectorAll=()=>[];
     runInNewContext(read('js/components/shared/result-review.js'),context);
     let approve;
-    const review=window.RunReview,dispose=review.mount(panel,inputs,{querySelector:()=>null,prepend(){}},
+    const review=window.RunReview,dispose=review.mount(panel,inputs,{querySelector:()=>null,getAttribute:()=>null,removeAttribute(){},prepend(){}},
         {before:bar=>approve=bar.children[1]});
     tasks.select('dataswamp',alpha);
     approve.events.click();

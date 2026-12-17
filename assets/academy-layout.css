@@ -85,6 +85,18 @@ dialog.study-dialog {
 }
 .study-card span { font: 1.4rem/1.4 var(--academy-serif); color: var(--academy-ink); }
 .study-card small { font-size: .9rem; }
+.quiz-coverage { margin-block: .5rem; color: var(--academy-accent); font-weight: 600; }
+.quiz-coverage-list { display: grid; gap: .4rem; margin-block: .75rem; }
+.quiz-coverage-list > div {
+    display: flex; gap: .25rem 1rem; justify-content: space-between; flex-wrap: wrap;
+    padding-bottom: .4rem; border-bottom: 1px solid var(--academy-rule); font-size: .91rem;
+}
+.quiz-coverage-list dd { font-weight: 650; }
+.quiz-coverage-list .quiz-unattempted { color: var(--academy-muted); font-weight: 400; }
+.card-review button, .study-feedback button { margin-top: .65rem; }
+.study-tool .translation-tabs { display: grid; grid-template-columns: 1fr 1.35fr; width: min(100%, 26rem); }
+.study-tool .translation-tabs button { font-size: .92rem; padding: .4rem .3rem; }
+.study-tool .translation-tabs span { margin-inline-start: .25rem; font-size: .8rem; }
 .study-frame textarea {
     width: 100%; font-size: 1rem; line-height: 1.55; color: var(--academy-ink) !important; background: var(--academy-panel) !important;
     padding: .85rem; border: 1px solid var(--academy-rule); border-radius: .4rem; resize: none;

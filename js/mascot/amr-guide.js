@@ -386,7 +386,7 @@
         'boardtriage':'For each risk subtract its rating and mitigations from 5, down to zero. Subtract the total unresolved share of 12 points from 100%.',
         'repairkit':'Calculate severity for each failure pattern and average the pattern scores.',
         'waterscrumfall':'Halve the time of embedded gates before calculating flow efficiency. Speed loss is the remaining share of the timeline.',
-        'cloudbillshock':'Take 70% of the hygiene penalty and add the growth penalty. Cap the estimate at 100%.',
+        'cloudbillshock':'Take 70% of the hygiene penalty and add the growth penalty. Cap the scenario score at 100 points.',
         'ailockin':'Convert each 1–5 rating to 0–100 by subtracting one and multiplying by 25. Combine using dimension weights.',
         'esgchain':'Count evaluated claims with no supporting evidence as a percentage of all evaluated claims.',
         'empiricism':'Divide the sum of answer ratings by 32 and multiply by 100.',

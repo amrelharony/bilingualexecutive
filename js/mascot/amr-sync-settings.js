@@ -12,12 +12,30 @@
     const recent = document.getElementById('amr-recent-settings');
     const list = document.getElementById('recent-results-list');
     function renderRecent() {
-        if (!recent.open) { list.replaceChildren(); return; }
+        if (!recent.open) list.replaceChildren();
         const app = window.Alpine?.$data(document.querySelector('.app-shell'));
         if (!app) return;
         const tools = new Map(Object.values(app.tools).flat().map(tool => [tool.id,tool.label]));
         const runs = (window.AmrResultMemory?.all() || []).filter(r => tools.has(r.snapshot.tool))
             .sort((a,b) => b.savedAt-a.savedAt);
+        const quick=document.querySelector('[data-open-last]');
+        if (quick) {
+            const last=runs[0]?.snapshot;
+            quick.hidden=!last;
+            quick.parentElement?.classList.toggle('has-last-result', !!last && app.resumeTool?.id===last.tool);
+            if (last) {
+                const name=window.AmrTasks?.label(last.tool,last.taskKey);
+                quick.querySelector('strong').textContent=tools.get(last.tool)+(name?' · '+name:'');
+                quick.onclick=()=>{
+                    if(name&&!window.AmrTasks.select(last.tool,last.taskKey)) {
+                        window._toast?.('Wait for the current calculation to finish.','warn');
+                        return;
+                    }
+                    app.resumeById(last.tool);
+                };
+            } else quick.onclick=null;
+        }
+        if(!recent.open)return;
         const summary = document.createElement('p');
         summary.textContent = runs.length ? 'Latest result per task · ' + (sync?.state().linked ? 'Linked history' : 'This browser') :
             'No saved results yet. Run a tool with your own values to start a history.';
@@ -53,6 +71,8 @@
         list.replaceChildren(fragment);
     }
     recent.addEventListener('toggle', renderRecent);
+    window.addEventListener('pageshow',renderRecent);
+    renderRecent();
     window.addEventListener('amr-sync-scope-change', renderRecent);
     window.addEventListener('amr-result-memory-change', renderRecent);
     let busy = false, reveal = false, confirmClear = false;

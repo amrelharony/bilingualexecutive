@@ -874,6 +874,7 @@
             const receipt = shell.dataset.toolOpen === 'true' && window.AmrToolActivity?.lastOutcome?.();
             const title = !receipt?.caption ? 'Chat about this tool' :
                 receipt.preview ? 'Ask about the example' :
+                window.AmrComparisons?.isLookup?.(receipt.tool) ? 'Ask about this search' :
                 receipt.historical ? 'Review your last result' :
                 receipt.comparison?.summary && !receipt.repeated ? 'Discuss what changed' :
                 'Ask about this result';

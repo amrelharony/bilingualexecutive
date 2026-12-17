@@ -8,6 +8,15 @@ const readerDeckLifetime = 60000;
 const readerPaintTasks = new Map();
 let recentReaderDeck = null;
 let activeReaderVip = null;
+let readerPages = null;
+
+function readerSavedPosition(url) {
+    try {
+        const value = JSON.parse(localStorage.getItem('bilingual_pdf_position:' + url));
+        if (Number.isInteger(value?.page) && value.page > 0 && value.page <= 21) return value;
+    } catch { /* Private browsing and storage errors leave the reader usable. */ }
+    return null;
+}
 
 function disposeReaderPdf(resource) {
     try { resource?.destroy()?.catch(() => {}); } catch { /* Already disposed. */ }
@@ -157,7 +166,10 @@ function reviewAiPrompt(text, forgeTool = null) {
     const editor = dialog.querySelector('textarea');
     const status = dialog.querySelector('[role="status"]');
     const copy = dialog.querySelector('[data-copy]');
-    editor.value = text;
+    const toolId = opener?.closest('[x-show*="currentTab ==="]')?.getAttribute('x-show')?.match(/'([^']+)'/)?.[1];
+    const example = toolId && window.RunReview?.isPreview(toolId);
+    editor.value = example && !text.startsWith('Scenario preview') ?
+        'Scenario preview. May contain sample values. Verify all assumptions before using this draft.\n\n' + text : text;
     const selectAll = () => {
         editor.focus();
         editor.select();
@@ -406,6 +418,12 @@ document.addEventListener('alpine:init', () => {
         // FLASHCARD STATE
         showFlashcards: false,
         flashcardDeck: [],
+        cardQueue: [],
+        cardRatings: [],
+        cardDue: [],
+        cardMastered: 0,
+        cardSaveWarning: '',
+        cardResumed: false,
         flashcardRequest: 0,
         flashcardChapter: null,
         flashcardError: '',
@@ -449,10 +467,15 @@ document.addEventListener('alpine:init', () => {
             scale: 1.5,
             numPages: 0
         },
+        lastSummaryPage: 0,
+        outlineReturn: null,
         pdfViewer: {
+            size: 18, roomy: false, settings: false, restoring: false,
             mode: 'scroll',
             zoom: 1,
             textMode: false,
+            requestedText: false,
+            requestedPage: 0,
             textLines: [],
             textStatus: '',
             textRequest: 0,
@@ -615,7 +638,10 @@ renderPage(num) {
 },
 
 _teardownPdf(keepDeck = false) {
-    if (rawPdfDoc) this._saveReadingPosition();
+    if (rawPdfDoc || readerPages) this._saveReadingPosition();
+    readerPages = null;
+    this.pdfViewer.settings = false;
+    this.pdfViewer.restoring = false;
     this.pdfViewer.selectedScrollTop = null;
     clearTimeout(this.pdfViewer._saveTimer);
     this.pdfViewer.textRequest++;
@@ -671,6 +697,7 @@ _dismissPreloader() {
     const el = document.getElementById('app-preloader');
     if (!el) return;
     el.classList.add('done');
+    window.finishBookOpening?.();
     setTimeout(() => el.remove(), 500);
 },
 
@@ -937,8 +964,12 @@ _readingPosition() {
 },
 
 _saveReadingPosition() {
-    const anchor = this._readingPosition();
-    if (!anchor || !this.viewer.url || !rawPdfDoc) return;
+    const textMode = this.pdfViewer.textMode;
+    if (!this.viewer.url || this.viewer.loading || this.viewer.error || this.pdfViewer.restoring) return;
+    const anchor = textMode ? this._textPosition() : this._readingPosition();
+    if (!anchor || (!rawPdfDoc && !readerPages)) return;
+    anchor.textMode = textMode;
+    if (this.viewer.url === this.bookConfig.pdfPath) this.lastSummaryPage = anchor.page;
     try { localStorage.setItem('bilingual_pdf_position:' + this.viewer.url, JSON.stringify(anchor)); }
     catch { /* Viewing still works with browser storage disabled. */ }
 },
@@ -958,51 +989,123 @@ _restoreReadingPosition(anchor) {
     this.pdfViewer.selectedScrollTop = container.scrollTop;
 },
 
-async readPageText() {
-    const state = this.pdfViewer;
-    const request = ++state.textRequest;
-    state.textStatus = 'Reading page…';
-    state.textLines = [];
+_textPosition() {
     const area = document.getElementById('reader-page-text');
-    area?.scrollTo(0, 0);
-    try {
-        const page = await rawPdfDoc.getPage(this.pdfState.pageNum);
-        const content = await page.getTextContent();
-        if (state.textRequest !== request) return;
-        // PDF.js supplies fragments, often one per word. Wrap them into
-        // paragraphs at headings, list markers and paragraph breaks.
-        let line = '', height = 0, previousY = null;
-        const paragraphs = [];
-        for (const item of content.items) {
-            const part = item.str?.trim();
-            if (!part) continue;
-            const y = item.transform[5];
-            const size = item.height || Math.abs(item.transform[3]);
-            const gap = previousY === null ? 0 : Math.abs(y - previousY);
-            if (line && (gap > height * 1.65 || (gap > 2 && Math.abs(size - height) > 1)
-                || /^(?:[•●▪]|\d+[.)]\s)/.test(part))) {
-                paragraphs.push(line);
-                line = '';
-            }
-            line += (line && !/^[.,;:!?)]/.test(part) ? ' ' : '') + part;
-            previousY = y;
-            height = size;
-        }
-        if (line) paragraphs.push(line);
-        state.textLines = paragraphs;
-        state.textStatus = paragraphs.length ? '' : 'This page contains only images. Switch to Page view to see them.';
-    } catch {
-        if (state.textRequest === request) state.textStatus = 'Unable to read this page as text. Switch to Page view or open the original file.';
+    if (!area?.clientHeight || !this.pdfViewer.textMode || !this.pdfViewer.textLines.length) return null;
+    const top = area.getBoundingClientRect().top;
+    const nodes = [...area.querySelectorAll('[data-reader-block]')];
+    const index = nodes.findIndex(node => node.getBoundingClientRect().bottom > top);
+    const box = nodes[index]?.getBoundingClientRect();
+    return {
+        page: this.pdfState.pageNum,
+        zoom: this.pdfViewer.zoom,
+        textMode: true,
+        index,
+        offset: box ? (top - box.top) / Math.max(1, box.height) : 0,
+        ratio: area.scrollTop / Math.max(1, area.scrollHeight - area.clientHeight)
+    };
+},
+
+_restoreTextPosition(anchor) {
+    const area = document.getElementById('reader-page-text');
+    if (!area?.clientHeight || !this.pdfViewer.textMode) return;
+    const block = area.querySelectorAll('[data-reader-block]')[anchor?.index];
+    const bounds = block?.getBoundingClientRect();
+    const point = bounds ? area.scrollTop + bounds.top - area.getBoundingClientRect().top
+        + anchor.offset * bounds.height : (anchor?.ratio || 0) * (area.scrollHeight - area.clientHeight);
+    area.scrollTop = Number.isFinite(point) && anchor?.ratio !== 0 ? point : 0;
+},
+
+rememberTextScroll() {
+    if (!this.pdfViewer.textMode || this.pdfViewer.restoring) return;
+    clearTimeout(this.pdfViewer._saveTimer);
+    this.pdfViewer._saveTimer = setTimeout(() => this._saveReadingPosition(), 140);
+},
+
+adjustText(size, space) {
+    const anchor = this._textPosition();
+    this.pdfViewer.size = Math.max(16, Math.min(26, size));
+    this.pdfViewer.roomy = space;
+    try { localStorage.setItem('book_reader_style', JSON.stringify({size:this.pdfViewer.size, roomy:space})); } catch {}
+    this.$nextTick(() => this._restoreTextPosition(anchor));
+},
+
+async readPageText(anchor = null) {
+    const state = this.pdfViewer;
+    if (!state.textMode) return;
+    const request = ++state.textRequest;
+    state.restoring = true;
+    state.textLines = readerPages?.[this.pdfState.pageNum - 1] || [];
+    state.textStatus = state.textLines.length ? '' : 'No transcript available. Open the original page to read it.';
+    await this.$nextTick();
+    // A cached response can beat the frame that reveals the dialog. Applying
+    // the anchor to a hidden article leaves the previous page scrolled.
+    const area = document.getElementById('reader-page-text');
+    for (let i = 0; i < 5 && !area.clientHeight && state.textRequest === request; i++) {
+        await new Promise(resolve => requestAnimationFrame(resolve));
+    }
+    if (state.textRequest !== request) return;
+    this._restoreTextPosition(anchor);
+    state.restoring = false;
+    this._saveReadingPosition();
+},
+
+async togglePageText() {
+    await this.openViewer(this.viewer.url, this.viewer.title, 'pdf', {
+        page:this.pdfState.pageNum, textMode:!this.pdfViewer.textMode
+    });
+    if (this.viewer.active && !this.viewer.error) {
+        document.getElementById(this.pdfViewer.textMode ? 'reader-page-text' : 'pdf-scroll-container')?.focus({preventScroll:true});
     }
 },
 
-togglePageText() {
-    this.pdfViewer.textMode = !this.pdfViewer.textMode;
-    if (this.pdfViewer.textMode) this.readPageText();
-    this.$nextTick(() => document.getElementById(this.pdfViewer.textMode ? 'reader-page-text' : 'pdf-scroll-container')?.focus());
+get summaryResume() {
+    return this.lastSummaryPage || readerSavedPosition(this.bookConfig.pdfPath)?.page || 1;
 },
 
-async initPdfScrollViewer() {
+readSummaryChapter(id) {
+    const page = [1, 3, 5, 7, 9, 11, 13, 15, 18, 20][Number(id) - 1];
+    if (page) return this.readBookPdf(page);
+},
+
+outlineLesson(id) {
+    return this.metroMap.flatMap(part => part.chapters).find(chapter => chapter.id === id);
+},
+
+openOutlineLesson(id) {
+    const lesson = this.outlineLesson(id);
+    if (!lesson) return;
+    const origin = { id, scroll:document.getElementById('app-content').scrollTop };
+    // The chapter owns the next history entry. Do not leave an extra Academy
+    // landing page between the lesson and the point the reader left.
+    this.navigateToSection('academy', {replace:true});
+    this.outlineReturn = origin;
+    this.followChapterStep(lesson);
+    if (!this.activeChapterId && !this.vipTerminal.active) this.returnToOutline();
+},
+
+returnToOutline() {
+    const origin = this.outlineReturn;
+    this.outlineReturn = null;
+    if (!origin) return;
+    this.$nextTick(() => requestAnimationFrame(() => {
+        if (this.activeChapterId) return;
+        if (this.viewMode === 'academy') this.navigateToSection('ebook', {replace:true});
+        if (this.viewMode !== 'ebook') return;
+        this.$nextTick(() => requestAnimationFrame(() => {
+            document.getElementById('app-content').scrollTop = origin.scroll;
+            document.getElementById('outline-lesson-' + origin.id)?.focus({ preventScroll:true });
+        }));
+    }));
+},
+
+slideSize(chapter) {
+    const size = [18.2,14.1,13.7,13.5,11.5,12.6,12.6,17.2,13.4,14.9][chapter?.id - 1];
+    return size ? size + ' MB' : '';
+},
+
+
+async initPdfScrollViewer(position) {
     const container = document.getElementById('pdf-scroll-container');
     if (!container || !rawPdfDoc) return;
     const requestId = this.viewer.requestId;
@@ -1014,9 +1117,7 @@ async initPdfScrollViewer() {
     }
     inner.innerHTML = '';
     this.pdfViewer.renderedPages = {};
-    let anchor;
-    try { anchor = JSON.parse(localStorage.getItem('bilingual_pdf_position:' + this.viewer.url)); } catch {}
-    if (!Number.isInteger(anchor?.page) || anchor.page < 1 || anchor.page > rawPdfDoc.numPages) anchor = null;
+    let anchor = position && position.page <= rawPdfDoc.numPages ? position : null;
     this.pdfViewer.zoom = Math.max(.5, Math.min(3, Number(anchor?.zoom) || 1));
     const containerWidth = container.clientWidth || window.innerWidth;
     this.pdfViewer._basePageWidth = Math.min(containerWidth - 24, 900);
@@ -1184,6 +1285,13 @@ _removePinchZoom() {
 },
 
 scrollToPage(num, behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth') {
+    if (this.pdfViewer.textMode) {
+        if (Number.isInteger(num) && num >= 1 && num <= this.pdfState.numPages) {
+            this.pdfState.pageNum = num;
+            this.readPageText();
+        }
+        return;
+    }
     const container = document.getElementById('pdf-scroll-container');
     const target = container?.querySelector(`.pdf-page-wrapper[data-page="${num}"]`);
     if (!target) return;
@@ -1199,7 +1307,6 @@ scrollToPage(num, behavior = window.matchMedia('(prefers-reduced-motion: reduce)
         this._saveReadingPosition();
     }, 600);
     this.pdfState.pageNum = num;
-    if (this.pdfViewer.textMode) this.readPageText();
     this._saveReadingPosition();
 },
 
@@ -1292,9 +1399,9 @@ _applyZoom() {
         },
 
         // ── Global Viewer API ─────────────────────────────────
-        async openViewer(url, title, type) {
+        async openViewer(url, title, type, options = {}) {
             if (!url) return;
-            this._teardownPdf();
+            this._teardownPdf(this.viewer.url === url);
             this._removeImageViewerListeners();
             const requestId = this.viewer.requestId;
             const isPdf = type === 'pdf' || (!type && /\.pdf(\?|$)/i.test(url));
@@ -1310,7 +1417,43 @@ _applyZoom() {
                 this.pdfState.pageNum = 1;
                 this.pdfState.pageRendering = false;
                 this.pdfState.pageNumPending = null;
-                this.pdfViewer.zoom = 1;
+                const saved = readerSavedPosition(url);
+                const summary = url === this.bookConfig.pdfPath;
+                const slide = /^assets\/ch\d\d\/slides\.pdf$/.test(url);
+                const preferText = options.textMode ?? saved?.textMode ?? (slide || window.matchMedia('(max-width: 767px)').matches);
+                this.pdfViewer.requestedText = (summary || slide) && preferText;
+                this.pdfViewer.requestedPage = options.page || 0;
+                const page = options.page || saved?.page || 1;
+                const position = { page, zoom:saved?.zoom || 1 };
+                this.pdfViewer.zoom = position.zoom;
+                // Fetch only the accessible edition when reading text. Opening
+                // the original PDF is an independent, explicit choice.
+                if (this.pdfViewer.requestedText) {
+                    try {
+                        const response = await fetch(url.replace(/\.pdf$/, '.json?v=1'));
+                        if (!response.ok) throw Error('Reader text unavailable');
+                        const pages = await response.json();
+                        if (this.viewer.requestId !== requestId) return;
+                        if (!Array.isArray(pages) || !pages.length) throw Error('Invalid reader text');
+                        readerPages = pages;
+                        this.pdfState.numPages = pages.length;
+                        this.pdfState.pageNum = page <= pages.length ? page : 1;
+                        try {
+                            const style = JSON.parse(localStorage.getItem('book_reader_style'));
+                            this.pdfViewer.size = Math.max(16, Math.min(26, Number(style?.size) || 18));
+                            this.pdfViewer.roomy = !!style?.roomy;
+                        } catch {}
+                        this.pdfViewer.textMode = true;
+                        this.viewer.loading = false;
+                        await this.readPageText(!options.page && saved?.textMode ? saved : null);
+                        return;
+                    } catch {
+                        if (this.viewer.requestId !== requestId) return;
+                        this.viewer.error = true;
+                        this.viewer.loading = false;
+                        return;
+                    }
+                }
                 try {
                     if (!window.pdfjsLib) {
                         await loadReaderScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
@@ -1330,7 +1473,7 @@ _applyZoom() {
                     this.viewer.loading = false;
                     await this.$nextTick();
                     if (this.viewer.requestId !== requestId) return;
-                    if (this.pdfViewer.mode === 'scroll') await this.initPdfScrollViewer();
+                    if (this.pdfViewer.mode === 'scroll') await this.initPdfScrollViewer(!options.page && !saved?.textMode ? saved : position);
                     else this.renderPage(1);
                 } catch (error) {
                     if (this.viewer.requestId !== requestId) return;
@@ -1357,9 +1500,9 @@ _applyZoom() {
             if (this.viewer.active) Alpine.store('gamification')?.trackPdfView();
         },
 
-        async readBookPdf() {
+        async readBookPdf(page) {
             const url = this.bookConfig?.pdfPath;
-            await this.openViewer(url, 'Executive Summary', 'pdf');
+            await this.openViewer(url, 'Executive Summary', 'pdf', {page});
         },
 
         async viewImage(chapter, type) {
@@ -1374,7 +1517,12 @@ _applyZoom() {
     Alpine.store('haptics')?.fire('heavy');
     if (!restoring) {
         this.clearChapterReturn();
-        history.pushState({ ...history.state, bookChapter: id }, '');
+        const bookOutline = this.outlineReturn ? {...this.outlineReturn} : null;
+        history.pushState({ ...history.state, bookChapter: id, bookOutline }, '');
+    } else if (history.state?.bookChapter === id) {
+        this.viewMode = 'academy';
+        this.outlineReturn = history.state.bookOutline || null;
+        window.BookRoutes.title(this);
     }
     Alpine.store('academy')?.chapterVisit(id);
     if (this.showFlashcards) this.closeFlashcards();
@@ -1487,6 +1635,7 @@ _applyZoom() {
     this.clearChapterReturn();
     if (chapterId && history.state?.bookChapter === chapterId && !location.hash) history.back();
     this.activeChapterId = null;
+    this.returnToOutline();
     this.$nextTick(() => {
         Alpine.store('academy')?.renderAnalyticsCharts();
         if (this.viewMode === 'academy') document.querySelector('.academy-chapter-open[data-chapter-id="' + chapterId + '"]')?.focus({ preventScroll: true });
@@ -1569,14 +1718,46 @@ _applyZoom() {
                 chapter.status !== 'completed') || null;
         },
 
+        chapterStep(chapter) {
+            if (!chapter) return;
+            const chapters = this.metroMap.flatMap(part => part.chapters);
+            let target = chapters.find(c => c.id === chapter.id);
+            while (target?.status === 'locked' && target.id !== this.nextVipChapter?.id) {
+                const previous = chapters.find(c => c.id === target.id - 1);
+                if (!previous || previous.status === 'completed') break;
+                target = previous;
+            }
+            return target;
+        },
+
+        chapterStepLabel(chapter) {
+            const target = this.chapterStep(chapter);
+            if (!target) return '';
+            if (target.id === chapter.id) {
+                if (target.vip && !this.isVipMode) return 'Unlock with VIP code';
+                return target.status === 'completed' ? 'Completed' : 'Open chapter';
+            }
+            const need = 'Complete Chapter ' + (chapter.id - 1) + ' first';
+            const access = target.vip && !this.isVipMode;
+            if (access) return need + ' · Unlock Chapter ' + target.id + ' with VIP';
+            return need + ' · Open Chapter ' + target.id;
+        },
+
+        followChapterStep(chapter) {
+            const target = this.chapterStep(chapter);
+            if (!target) return;
+            if (target.vip && !this.isVipMode) this.openVipTerminal('', null, target.id);
+            else this.openChapter(target.id);
+        },
+
         unlockChapter(id) {
             if (this.nextVipChapter?.id !== id) return;
             this.openVipTerminal('', null, id);
         },
 
         // 3. The "Complete" Action
-        completeActiveChapter() {
-            if (!this.activeChapter) return;
+        completeActiveChapter({ stay = false } = {}) {
+            if (!this.activeChapter || this.activeChapter.status === 'completed') return;
             const currentId = this.activeChapter.id;
             
             // A. Create a flat list of all chapters to find the index easily
@@ -1591,7 +1772,7 @@ _applyZoom() {
             Alpine.store('academy')?.chapterVisit(currentId, allChapters[currentIndex + 1]?.id ?? null);
             Alpine.store('gamification')?.trackChapterComplete(currentId);
             if (Alpine.store('academy')) Alpine.store('academy').logActivity('chapter_complete');
-            this.closeChapter();
+            if (!stay) this.closeChapter();
             if (needsVip) window._toast('The next chapter requires VIP mode.', 'info');
         },
         
@@ -1604,6 +1785,64 @@ _applyZoom() {
             this.flashcardChapter = null;
             this.flashcardLoading = this.cardTransitioning = false;
             this.flashcardDeck = [];
+            this.cardQueue = [];
+            this.cardRatings = [];
+            this.cardDue = [];
+            this.cardResumed = false;
+            this.cardSaveWarning = '';
+        },
+
+        get cardFinished() {
+            return this.cardQueue.length > 0 && this.cardRatings.length === this.cardQueue.length;
+        },
+
+        get cardsToRepeat() {
+            return this.cardQueue.filter((_, pos) => this.cardRatings[pos] === 0 || this.cardRatings[pos] === 3);
+        },
+
+        get cardSkipped() {
+            return this.cardRatings.filter(grade => grade === null).length;
+        },
+
+        saveCardSession() {
+            this.cardSaveWarning = '';
+            try {
+                localStorage.setItem('academy_cards_v1_' + this.flashcardChapter, JSON.stringify({
+                    size: this.flashcardDeck.length, queue: this.cardQueue, ratings: this.cardRatings
+                }));
+            } catch {
+                this.cardSaveWarning = 'Your place could not be saved on this device.';
+            }
+        },
+
+        refreshCardStats() {
+            const academy = Alpine.store('academy');
+            this.cardDue = academy.dueCards(this.flashcardChapter, this.flashcardDeck.length);
+            this.cardMastered = academy.getRetentionStats(this.flashcardChapter, this.flashcardDeck.length).mastered;
+        },
+
+        startCardSession(queue = null) {
+            this.cardQueue = queue ? [...queue] : this.flashcardDeck.map((_, i) => i);
+            this.cardRatings = [];
+            this.currentCardIndex = this.cardQueue[0];
+            this.cardResumed = this.isFlipped = this.cardTransitioning = false;
+            this.saveCardSession();
+            this.focusCard();
+        },
+
+        finishCards() {
+            try { localStorage.removeItem('academy_cards_v1_' + this.flashcardChapter); }
+            catch { window._toast?.('Could not clear this review on your device.', 'error'); }
+            this.closeFlashcards();
+        },
+
+        focusCard() {
+            this.$nextTick(() => {
+                if (!this.showFlashcards) return;
+                const target = document.querySelector(this.cardFinished ? '#study-cards .card-review h3' : '#study-cards .study-card');
+                target?.closest('.study-body')?.scrollTo(0, 0);
+                target?.focus({ preventScroll: true });
+            });
         },
 
         async launchFlashcards(chapter) {
@@ -1663,6 +1902,18 @@ _applyZoom() {
                 }
 
                 this.flashcardDeck = deck;
+                let saved;
+                try { saved = JSON.parse(localStorage.getItem('academy_cards_v1_' + chapter.id)); } catch {}
+                const queue = saved?.queue, ratings = saved?.ratings;
+                const resume = saved?.size === deck.length && Array.isArray(queue) && queue.length &&
+                    new Set(queue).size === queue.length && queue.every(i => Number.isInteger(i) && i >= 0 && i < deck.length) &&
+                    Array.isArray(ratings) && ratings.length <= queue.length &&
+                    ratings.every(grade => [0, 3, 4, 5, null].includes(grade));
+                this.cardQueue = resume ? queue : deck.map((_, i) => i);
+                this.cardRatings = resume ? ratings : [];
+                this.currentCardIndex = this.cardQueue[this.cardRatings.length] ?? this.cardQueue.at(-1);
+                this.cardResumed = !!resume && ratings.length > 0;
+                this.refreshCardStats();
 
             } catch {
                 if (current()) this.flashcardError = 'Could not load this deck. Check your connection and try again.';
@@ -1676,33 +1927,26 @@ _applyZoom() {
         
 
         nextCard(grade = null) {
-            if (this.cardTransitioning || !this.showFlashcards || !this.flashcardDeck[this.currentCardIndex] ||
-                this.flashcardChapter !== this.activeChapterId) return;
+            if (this.cardTransitioning || this.cardFinished || !this.showFlashcards ||
+                !this.flashcardDeck[this.currentCardIndex] || this.flashcardChapter !== this.activeChapterId) return;
             if (grade !== null && (!this.isFlipped ||
                 !Alpine.store('academy').gradeFlashcard(this.flashcardChapter, this.currentCardIndex, grade))) return;
             const request = this.flashcardRequest;
-            
             this.cardTransitioning = true;
-            this.isFlipped = false;
+            this.cardResumed = this.isFlipped = false;
+            // Commit the cursor before any transition, including closing the dialog mid-tap.
+            this.cardRatings.push(grade);
+            if (!this.cardFinished) this.currentCardIndex = this.cardQueue[this.cardRatings.length];
+            this.saveCardSession();
+            this.refreshCardStats();
             Alpine.store('gamification')?.trackFlashcard();
-
             setTimeout(() => {
                 if (request !== this.flashcardRequest || !this.showFlashcards) return;
-                if (this.currentCardIndex < this.flashcardDeck.length - 1) {
-                    this.currentCardIndex++;
-                } else {
-                    this.currentCardIndex = 0; 
-                }
                 this.cardTransitioning = false;
-                this.$nextTick(() => {
-                    if (request !== this.flashcardRequest || !this.showFlashcards) return;
-                    const card = document.querySelector('#study-cards .study-card');
-                    card?.parentElement.scrollTo(0, 0);
-                    card?.focus({ preventScroll: true });
-                });
-            }, 300);
+                this.focusCard();
+            }, 180);
         },
-        
+
         // ------------------------------------------------------------------
         // INITIALIZATION
         // ------------------------------------------------------------------
@@ -1760,7 +2004,8 @@ _applyZoom() {
         
 
         
-            this.showLanding = !previewAmr && (window.safeStorage.get('app_entered') !== 'true'
+            window.BookRoutes.install(this);
+            this.showLanding = !previewAmr && !window.BookRoutes.valid(params.get('section')) && (window.safeStorage.get('app_entered') !== 'true'
                 || (!location.hash && params.get('welcome') === '1'));
             if (previewAmr) window.safeStorage.set('app_entered', 'true');
             this.$nextTick(() => {
@@ -1852,7 +2097,7 @@ if (Alpine.store('academy')) {
 }
 
                 this.$nextTick(() => {
-        this.updateTalentChart();
+        if (this.currentTab === 'talent') this.updateTalentChart();
     });
 
     this.$nextTick(() => APP_ANIM.initScrollReveal());
@@ -1869,6 +2114,7 @@ if (Alpine.store('academy')) {
             const section = this.viewMode === 'tools' ? (this.currentGroup === 'academy' ? 'learning' : this.currentGroup) : this.viewMode;
             try { sessionStorage.setItem('book_position', JSON.stringify({section, chapter:this.activeChapterId})); } catch {}
         }
+        if (!this.showLanding) window.BookRoutes.title(this);
         if (Alpine.store('app')) Alpine.store('app').onMainScreen = onMain;
     };
     this.$watch('viewMode',        updateNavForRoute);
@@ -1954,14 +2200,16 @@ if (Alpine.store('academy')) {
             });
 
             this.$watch('currentGroup', () => {
-                this.toolQuery = '';
-                this.toolFilter = 'all';
+                if (this.viewMode === 'tools' && this.currentTab === 'dashboard') window.BookRoutes.restore(this);
                 this.$nextTick(() => {
                     if (this.viewMode === 'tools' && this.currentTab === 'dashboard') APP_ANIM.animateToolCards();
                 });
             });
 
-            window.addEventListener('pagehide', discardReaderDeck);
+            window.addEventListener('pagehide', () => {
+                if (this.viewer.active && this.viewer.type === 'pdf') this._saveReadingPosition();
+                discardReaderDeck();
+            });
             window.addEventListener('amr-sync-scope-change', discardReaderDeck);
             window.addEventListener('storage', event => {
                 if (event.key === null || event.key === 'vip_granted' || event.key === 'vip_session_start') discardReaderDeck();
@@ -2012,7 +2260,9 @@ this.$watch('talentSkills', () => {
                 if (!this.showLanding && !location.hash && !window.AmrQRScan?.read()) {
                     let saved;
                     try { saved = JSON.parse(sessionStorage.getItem('book_position')); } catch {}
-                    if (saved?.section === 'learning') this.openLearningDirectory();
+                    const section=window.BookRoutes.target();
+                    if (window.BookRoutes.valid(section)) saved={section,chapter:history.state?.bookChapter};
+                    if (saved?.section === 'learning') this.openLearningDirectory({restoring:true});
                     else if (['academy','radar','forge'].includes(saved?.section) || (saved?.section === 'sims' && this.isVipMode)) {
                         if (saved.section === 'academy') {
                             this.viewMode = 'academy';
@@ -2021,6 +2271,7 @@ this.$watch('talentSkills', () => {
                         } else {
                             this.viewMode = 'tools';
                             this.currentGroup = saved.section;
+                            window.BookRoutes.restore(this);
                         }
                     }
                 }
@@ -2254,30 +2505,34 @@ window.addEventListener('theme-changed', () => {
             }));
         },
 
-        openLearningDirectory() {
+        openLearningDirectory(options={}) {
+            window.BookRoutes.move(this,'learning',options);
             this.toolDirectoryScroll = 0;
             this.toolQuery = '';
             this.toolFilter = 'all';
             this.currentTab = 'dashboard';
             this.currentGroup = 'academy';
             this.viewMode = 'tools';
+            if (options.restoring) window.BookRoutes.restore(this);
             this.$nextTick(() => requestAnimationFrame(() => {
                 document.getElementById('app-content').scrollTop = 0;
                 document.getElementById('directory-heading')?.focus({ preventScroll: true });
             }));
         },
 
-        navigateToSection(section) {
+        navigateToSection(section,options={}) {
             if (section === 'sims' && !this.isVipMode) {
                 Alpine.store('haptics')?.fire('press');
-                this.openVipTerminal();
+                this.openVipTerminal('', null, null, true);
                 return;
             }
             Alpine.store('haptics')?.fire('nav');
+            this.outlineReturn = null;
             if (this.vipTerminal.active) this.dismissVipPrompt();
             if (this.currentTab !== 'dashboard') Alpine.store('gamification')?.endToolSession(this.currentTab);
             this.clearToolLocation();
             this.clearChapterReturn();
+            window.BookRoutes.move(this,section,options);
             if (history.state?.bookChapter) {
                 const next = { ...history.state };
                 delete next.bookChapter;
@@ -2291,7 +2546,8 @@ window.addEventListener('theme-changed', () => {
                 this.currentGroup = section;
                 this.viewMode = 'tools';
             }
-            this.$nextTick(() => document.getElementById('app-content')?.scrollTo(0, 0));
+            if (this.viewMode==='tools') window.BookRoutes.restore(this);
+            window.BookRoutes.focus(this);
         },
 
         _ytApiPromise: null,
@@ -3402,7 +3658,7 @@ tools: {
         // === Ch.5 — Governing the Goldmine ===
         { id: 'govquadrant', label: 'Gov Quadrant', desc: 'Plot on Agile Data Governance Matrix.', icon: 'fa-solid fa-border-all', color: 'text-blue-400' },
         { id: 'shadowrisk', label: 'Shadow IT Deep', desc: 'Deep-dive shadow IT governance risk.', icon: 'fa-solid fa-user-secret', color: 'text-purple-500' },
-        { id: 'cloudbillshock', label: 'Cloud Bill Shock', desc: 'FinOps health scan: tagging, idle, auto-shutdown, Reserved coverage. Bill-shock probability + savings.', icon: 'fa-solid fa-cloud-bolt', color: 'text-sky-400' },
+        { id: 'cloudbillshock', label: 'Cloud Bill Shock', desc: 'FinOps health scan: tagging, idle, auto-shutdown, Reserved coverage. Cloud cost exposure score and potential savings.', icon: 'fa-solid fa-cloud-bolt', color: 'text-sky-400' },
         { id: 'shadow', label: 'Shadow IT', desc: 'Audit SaaS sprawl and calculate the "Integration Tax".', icon: 'fa-solid fa-ghost', color: 'text-purple-400' },
         { id: 'datagov', label: 'Data Health', desc: 'Monitor SLOs, Lineage, and Quality in real-time.', icon: 'fa-solid fa-traffic-light', color: 'text-blue-500' },
 
@@ -3925,6 +4181,50 @@ acShowControls() {
         copyToClipboard: copyBookText,
 
 
+        simulationBrief(id) {
+            // Progress refers to resuming unfinished play. Storing a final score
+            // or explicitly handing off a checkpoint does not resume on reload.
+            if (id === 'omar2015') return 'Business owner · Up to 6 decisions · Progress saved in this browser';
+            const brief = ({
+                fintechattack: 'Fintech founder · Up to 3 rounds',
+                conway: 'Team designer · Open practice',
+                escaperoom: 'IT lead · Up to 3 levels · Wins go to the leaderboard',
+                silobreaker: 'Operations lead · 3 timed rounds',
+                strangler: 'Technology lead · Up to 8 rounds',
+                swampescape: 'Data lead · 5 decisions',
+                'national-rails': 'Bank strategist · 4 quarters',
+                andoncord: 'Team member · 6 rounds',
+                workingsoftware: 'Committee chair · 8 quarters',
+                clapforred: 'CEO · 5 board meetings',
+                redscreen: 'Incident lead · 5 timed decisions',
+                bingo: 'Meeting observer · 1 bingo card',
+                zombieroom: 'Scrum coach · 5 ceremonies, 3-minute limit',
+                auditgame: 'Delivery lead · 8 rounds',
+                regsim: 'Compliance lead · 1 regulation, 3 inputs',
+                risksim: 'Project lead · 3 rounds with the risk chief',
+                govtightrope: 'Governance lead · Up to 6 decisions',
+                hirefire: 'Staffing lead · 4 quarters',
+                bubblesim: 'Pilot lead · Up to 5 waves',
+                lighthousescale: 'Program lead · Up to 6 quarters',
+                lighthouseconsole: 'Pilot lead · 12 decisions and a timed demo',
+                gemba: 'Visiting executive · 4 questions',
+                hipposim: 'Data advocate · 4 executives',
+                resistneg: 'Change lead · 3 negotiations',
+                bilingual90day: 'Executive · 3 phases, 13 rituals',
+                roleplay: 'Chief digital officer · 2–4 replies to the CFO',
+                whatif: 'Executive · 2–3 decisions',
+                meridianday1: 'Chief digital officer · Up to 8 decisions',
+                instantloanmvp: 'Chief digital officer · Up to 12 weekly decisions',
+                simulator: 'Chief digital officer · 3 decisions',
+                future: 'Bank strategist · 1 strategy, 2 crises',
+                aria: 'Rule designer · 1 simulated month',
+                selfdrive: 'Account holder · 6 decisions',
+                bionicbank: 'Operations lead · 8 processes',
+                superbuilder: 'Platform lead · Up to 6 turns'
+            })[id];
+            return brief ? brief + ' · Progress resets on reload' : '';
+        },
+        showSimsPreview:false,
         requestedVipTool: null,
         requestedVipChapter: null,
         get requestedAccess() {
@@ -3944,6 +4244,7 @@ acShowControls() {
         dismissVipPrompt() {
             const chapter = this.requestedVipChapter;
             this.requestedVipChapter = null;
+            if (chapter && this.outlineReturn) this.returnToOutline();
             if (this.requestedVipTool && history.state?.bookPracticeChapter && !this.toolRouteId && location.hash === '#tool/' + this.requestedVipTool) {
                 history.back();
                 return;
@@ -3952,13 +4253,14 @@ acShowControls() {
             this.vipTerminal._submitting = false;
             Alpine.store('app').vipTerminalActive = false;
             const id = CSS.escape(this.requestedVipTool || '');
-            const opener = chapter ? document.getElementById('academy-vip-unlock') : this.viewMode === 'academy' && this.activeChapterId
+            const opener = this.showSimsPreview ? document.getElementById('sims-nav') : chapter ? document.getElementById('academy-vip-unlock') : this.viewMode === 'academy' && this.activeChapterId
                 ? document.querySelector('.chapter-exercise[data-exercise="' + id + '"]')
                 : document.querySelector('.directory-card[data-tool-id="' + id + '"]');
             this.requestedVipTool = null;
             this.$nextTick(() => (opener || document.querySelector('.section-nav button[aria-current="page"]') || document.querySelector('.welcome-enter'))?.focus({ preventScroll: true }));
         },
-        openVipTerminal(prefill, toolId = null, chapterId = null) {
+        openVipTerminal(prefill, toolId = null, chapterId = null, preview = false) {
+            this.showSimsPreview = preview;
             this.requestedVipTool = toolId;
             this.requestedVipChapter = chapterId;
             this.vipTerminal.active = true;
@@ -4992,7 +5294,7 @@ TONE: Visionary, urgent, but grounded in banking reality.`;
         ],
         
         get filteredDictionary() { 
-            const q = this.searchQuery.trim().toLowerCase();
+            const q = this.translatorQuery.trim().toLowerCase();
             return this.dictionary.filter(i => i.banker.toLowerCase().includes(q) || i.tech.toLowerCase().includes(q) || i.translation.toLowerCase().includes(q)); 
         },
 
@@ -5134,10 +5436,25 @@ TONE: Objective, high-standards, focused on resource efficiency.`;
               metric: 'Cost-per-feature, year-over-year', financialOutcome: 'Compound efficiency: cost-per-feature drops 15-30% per year as team learning compounds.' }
         ],
 
+        // Older handoffs store separate draft fields. Read the active one and
+        // keep both synchronized when the user changes a term or a tab.
+        get translatorQuery() {
+            return this.translatorView === 'reporting' ? this.boardSearch : this.searchQuery;
+        },
+        set translatorQuery(value) {
+            this.searchQuery = this.boardSearch = value;
+        },
+        chooseTranslation(view) {
+            const query = this.translatorQuery;
+            this.translatorView = view;
+            this.translatorQuery = query;
+            if (view === 'dict') this.boardFilter = 'all';
+        },
+
         get filteredBoard() {
             let items = this.boardPairings;
             if (this.boardFilter && this.boardFilter !== 'all') items = items.filter(p => p.category === this.boardFilter);
-            const q = this.boardSearch.toLowerCase().trim();
+            const q = this.translatorQuery.toLowerCase().trim();
             if (!q) return items;
             return items.filter(p =>
                 p.tech.toLowerCase().includes(q) ||
@@ -5225,10 +5542,24 @@ TONE: Objective, high-standards, focused on resource efficiency.`;
               ref: 'See Chapter 7' }
         ],
 
+        // Keep the chapter in the same query so phone handoff and Back restore
+        // both controls, and Chapter 1 never matches the Chapter 10 reference.
+        get glossaryCriteria() {
+            const q = (this.glossarySearch || '').trim();
+            const match = q.match(/\b(?:see\s+)?(?:chapter|ch\.?)\s*(\d+)\b/i) || q.match(/^(\d+)$/);
+            return {
+                chapter: match ? String(Number(match[1])) : '',
+                words: (match ? q.replace(match[0], '') : q).trim()
+            };
+        },
+        filterGlossary(chapter) {
+            this.glossarySearch = [this.glossaryCriteria.words, chapter && 'Chapter ' + chapter].filter(Boolean).join(' ');
+        },
         get filteredGlossary() {
-            const q = (this.glossarySearch || '').trim().toLowerCase();
-            return !q ? this.glossaryData : this.glossaryData.filter(i =>
-                [i.term, i.def, i.ref].some(value => (value || '').toLowerCase().includes(q))
+            const { chapter, words } = this.glossaryCriteria;
+            return this.glossaryData.filter(i =>
+                (!chapter || i.ref === 'See Chapter ' + chapter) &&
+                (!words || [i.term, i.def, i.ref].some(value => (value || '').toLowerCase().includes(words.toLowerCase())))
             );
         },
 
@@ -7614,119 +7945,6 @@ TONE: Observational, witty, constructive. Reference "Tribal Leadership" concepts
         },
 
         // ------------------------------------------------------------------
-        // SPRINT HEALTH CHECK (Deterministic Forecasting Engine)
-        // ------------------------------------------------------------------
-        sprintHealth: {
-            inputs: {
-                day: 5,           // Current day (1-10)
-                plannedPts: 40,   // Committed points
-                completedPts: 10, // Done so far
-                addedPts: 0,      // Scope creep
-                blockers: 1,      // 0=None, 1=Minor, 2=Major
-                mood: 7           // 1-10 Team Morale
-            },
-            analysis: null,
-            loading: false,
-
-            calculate() {
-                this.loading = true;
-                
-                // Simulate "Vital Signs Scan"
-                setTimeout(() => {
-                    this.runDiagnostics();
-                    this.loading = false;
-                }, 600);
-            },
-
-            runDiagnostics() {
-                const i = this.inputs;
-                const totalScope = parseInt(i.plannedPts, 10) + parseInt(i.addedPts, 10);
-                
-                const timeElapsedPct = (i.day / 10);
-                const idealCompletion = totalScope * timeElapsedPct;
-                
-                const delta = parseInt(i.completedPts, 10) - idealCompletion;
-                const driftPct = totalScope === 0 ? 0 : (delta / totalScope) * 100;
-
-                const plannedPts = parseInt(i.plannedPts, 10);
-                const creepPct = plannedPts === 0 ? 0 : (parseInt(i.addedPts, 10) / plannedPts) * 100;
-
-                // 4. PROBABILITY ENGINE (Weighted Score 0-100)
-                // Weights: Velocity (40%), Mood (30%), Creep (20%), Blockers (10%)
-                
-                let velocityScore = 100;
-                if (driftPct < 0) velocityScore = Math.max(0, 100 - (Math.abs(driftPct) * 2)); // Penalty for being behind
-                
-                let moodScore = i.mood * 10;
-                
-                let creepScore = Math.max(0, 100 - (creepPct * 2)); // Penalty for adding scope
-                
-                let blockerScore = i.blockers === 0 ? 100 : (i.blockers === 1 ? 50 : 0);
-
-                // Weighted Average
-                const probability = (velocityScore * 0.4) + (moodScore * 0.3) + (creepScore * 0.2) + (blockerScore * 0.1);
-
-                // 5. DIAGNOSIS
-                let weather = "Sunny";
-                let color = "text-green-400";
-                let prescription = "Stay the course. Protect the team from interference.";
-
-                if (probability < 40) {
-                    weather = "Hurricane";
-                    color = "text-red-500";
-                    prescription = "EMERGENCY: Descope immediately. Cut 30% of the backlog today.";
-                } else if (probability < 70) {
-                    weather = "Turbulence";
-                    color = "text-orange-400";
-                    prescription = "Risk of carry-over. Focus on finishing 'In Progress' before starting new.";
-                } else if (creepPct > 10) {
-                    weather = "Foggy";
-                    color = "text-yellow-400";
-                    prescription = "Scope Creep detected. Reject any new requests.";
-                }
-
-                this.analysis = {
-                    score: Math.round(probability),
-                    weather,
-                    color,
-                    prescription,
-                    drift: Math.round(driftPct),
-                    creep: Math.round(creepPct),
-                    completionRate: totalScope === 0 ? 0 : Math.round((i.completedPts / totalScope) * 100)
-                };
-            },
-
-            // --- ADVANCED PROMPT GENERATOR ---
-            generateStandupPrompt() {
-                if (!this.analysis) return "Run diagnostics first.";
-                const a = this.analysis;
-                const i = this.inputs;
-
-                return `ACT AS: An Agile Coach and Crisis Manager.
-
-## THE SPRINT DIAGNOSTIC REPORT
-I have run a health check on the current sprint (Day ${i.day}/10).
-- **Success Probability:** ${a.score}% (${a.weather})
-- **Velocity Drift:** ${a.drift > 0 ? "+" : ""}${a.drift}% vs Ideal Trend.
-- **Scope Creep:** ${a.creep}% added work.
-- **Team Morale:** ${i.mood}/10.
-- **Blocker Status:** ${i.blockers === 2 ? "CRITICAL STOP" : (i.blockers === 1 ? "Drag" : "Clear")}.
-
-## THE PRESCRIPTION
-"${a.prescription}"
-
-## YOUR MISSION
-Write a **"Standup Intervention Script"** for tomorrow morning.
-1. **The Reality Check:** A script to show the team the data without blaming them (e.g., "Math says we are 20% behind").
-2. **The Hard Choice:** A specific question to ask the Product Owner about what to cut *today* to save the sprint goal.
-3. **The Morale Boost:** A 1-sentence rally cry acknowledging the hard work despite the ${a.weather} conditions.
-
-TONE: Urgent, supportive, data-driven.`;
-            }
-        },
-
-        
-// ------------------------------------------------------------------
         // CONTINUOUS ADAPTATION MONITOR (Deterministic Radar Engine)
         // ------------------------------------------------------------------
         adaptMonitor: {

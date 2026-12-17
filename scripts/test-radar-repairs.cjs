@@ -8,11 +8,11 @@ function load(name, sandbox) {
     const file = path.resolve(__dirname, '../js/components', name + '.js');
     vm.runInNewContext(fs.readFileSync(file, 'utf8'), sandbox, {filename: file});
 }
-function component(name) {
+function component(name, window = {}) {
     const noop = () => {};
     let factory;
     load(name, {
-        window: {},
+        window,
         document: {addEventListener: (_,fn) => fn()},
         Alpine: {data: (_,fn) => {factory=fn;}, store: () => new Proxy({}, {get: () => noop})}
     });
@@ -60,6 +60,56 @@ test('sprint points and days must describe an actual sprint before a forecast is
     c.inputs.day='10';
     c.calculate();
     assert.ok(c.analysis);
+});
+
+test('Sprint Check reports observed delivery before estimating health', () => {
+    const c=component('sims/sprint-health');
+    Object.assign(c.inputs,{day:10, plannedPts:40, addedPts:40, mood:7, blockers:1});
+    for (const completedPts of [79,80,81]) {
+        c.inputs.completedPts=completedPts;
+        c.calculate();
+        assert.equal(c.analysis.complete,completedPts>=80);
+        assert.equal(c.analysis.completionRate,completedPts>=80 ? 100 : 99);
+        const prompt=c.generateStandupPrompt();
+        assert.doesNotMatch(prompt,/success probability/i);
+        if (completedPts>=80) {
+            assert.match(prompt,/80 of 80 points delivered. Scope doubled/);
+            assert.match(prompt,/retrospective/i);
+            assert.match(prompt,/sticky/i);
+            assert.doesNotMatch(prompt,/carry.?over|cut |descope/i);
+        }
+        if (completedPts===81) assert.match(prompt,/1 additional/);
+    }
+    Object.assign(c.inputs,{completedPts:0,plannedPts:0,addedPts:0});
+    c.calculate();
+    assert.equal(c.analysis,null);
+});
+
+test('Cloud Bill Shock distinguishes a single edited figure from a reviewed scenario', () => {
+    const review={personal:false,confirmed:false,spend:['currentMonthly'],reviewed:[]};
+    const c=component('radar/cloud-bill-shock',{RunReview:{snapshot:()=>review}});
+    c.spend.currentMonthly=500000;
+    c.calculate();
+    const prompt=c.generatePrompt();
+    assert.equal(c.result.scenario,true);
+    assert.equal(c.result.assumptions.length,10);
+    assert.equal(c.result.assumedSpend.length,2);
+    assert.match(prompt,/^Scenario preview/);
+    assert.equal(prompt.match(/\(assumed\)/g).length,12);
+    assert.match(prompt,/100\/100/);
+    assert.doesNotMatch(prompt,/probability|halt new workloads|freeze new workloads/i);
+    review.personal=review.confirmed=true;
+    c.calculate();
+    assert.equal(c.result.scenario,false);
+    assert.doesNotMatch(c.generatePrompt(),/\(assumed\)/);
+});
+
+test('AI prompt actions open a review dialog before copying', () => {
+    const html=fs.readFileSync(path.resolve(__dirname,'../index.html'),'utf8');
+    assert.doesNotMatch(html,/@click="(?:\$data\.)?copyPrompt\(/);
+    const actions=html.match(/<button[^>]*data-review-prompt[^>]*>/g);
+    assert.ok(actions.length>=16);
+    for (const action of actions) assert.match(action,/reviewAiPrompt\(/);
 });
 
 test('all propagation times required, inclusive 24h boundary, critical failures override average', () => {
@@ -219,12 +269,13 @@ test('Radar pauses review after editing and respects controls disabled for other
     const element = () => ({ setAttribute: noop, addEventListener: noop, append: noop });
     const run = element();
     const inputs = {
+        hasAttribute: () => false,
         querySelector: () => run,
         addEventListener: (name, handler) => { events[name] = handler; }
     };
-    const tool = {querySelector: () => inputs};
+    const tool = {matches: () => false, querySelector: () => inputs};
     const panel = {
-        closest: () => tool, prepend: noop,
+        closest: () => tool, prepend: noop, querySelector: () => null,
         querySelectorAll: selector => {
             assert.match(selector, /data-radar-export/);
             assert.match(selector, /tool-prompt-action/);
@@ -233,7 +284,7 @@ test('Radar pauses review after editing and respects controls disabled for other
     };
     load('radar/mobile-workflow', {
         document: { addEventListener: (_, init) => init(), createElement: element },
-        window: { matchMedia: () => ({}), RunReview: { mount: noop } },
+        window: { matchMedia: () => ({}), RunReview: { mount: noop, draft: noop, present:noop } },
         Alpine: { directive: (name, fn) => { if (name === 'radar-results') mount = fn; } }
     });
     mount(panel, {}, {

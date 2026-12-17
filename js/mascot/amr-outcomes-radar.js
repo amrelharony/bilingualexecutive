@@ -51,7 +51,7 @@
         govgap: ['severity','severityColor','gapScore','governance gap #/100'],
         govquadrant: ['quadrant','quadrantColor','governanceMaturity','#% governance maturity'],
         shadowrisk: ['aggregateLevel','aggregateColor','avgRisk','average risk #/100'],
-        cloudbillshock: ['verdict','color','shockProb','#% bill shock probability'],
+        cloudbillshock: ['verdict','color','shockProb','#/100 bill shock risk'],
         p2pready: ['tier','tierColor','readiness','readiness #/100'],
         maturity: ['maturityStage','stageColor','effectiveLevel','level #/5'],
         zombieproj: ['portfolioHealth','healthColor','avgScore','zombie score #/100'],
@@ -92,7 +92,7 @@
         },
         dumbpipe: panel => summarize(scope(panel)?.dumbPipeCalc?.result, 'verdict','color','score','utility risk #/100'),
         dt_tracker: panel => summarize(scope(panel)?.results, 'verdict','color','roi24','two-year ROI #%'),
-        sprintcheck: panel => summarize(scope(panel)?.analysis, 'weather','color','score','#% sprint success probability'),
+        sprintcheck: panel => summarize(scope(panel)?.analysis, 'weather','color','score','#/100 sprint health'),
         culture(panel) {
             const model = scope(panel);
             if (!model?.history?.length || !model.status) return null;

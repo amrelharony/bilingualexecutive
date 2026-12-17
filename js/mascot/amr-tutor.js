@@ -150,7 +150,9 @@
             const trial=trialFor(model,preferred);
             if (trial) return {title:'One change worth testing',detail:trial.text+' '+trial.transfer,trial};
         }
-        const title=receipt.kind==='document'?'Review the document':receipt.kind==='lookup'?'Review your match':'Check the outcome';
+        const empty = receipt.metric?.value === 0 || /^No matching /.test(receipt.caption || '');
+        const title=receipt.kind==='document'?'Review the document':
+            receipt.kind==='lookup'?(empty ? 'Try another search' : 'Review your match'):'Check the outcome';
         const detail=[receipt.caption,receipt.nextStep || lesson?.test].filter(Boolean).join(' ');
         return detail ? {title,detail} : null;
     }

@@ -31,6 +31,8 @@ document.addEventListener('alpine:init', () => {
             for (const key of Object.keys(bounds)) i[key] = Number(i[key]);
             const totalScope = i.plannedPts + i.addedPts;
             
+            if (!Number.isSafeInteger(totalScope)) { this.analysis = null; return; }
+            const complete = i.completedPts >= totalScope;
             const timeElapsedPct = (i.day / 10);
             const idealCompletion = totalScope * timeElapsedPct;
             
@@ -39,7 +41,7 @@ document.addEventListener('alpine:init', () => {
 
             const creepPct = (i.addedPts / i.plannedPts) * 100;
 
-            // 4. PROBABILITY ENGINE (Weighted Score 0-100)
+            // 4. SPRINT HEALTH (Weighted Score 0-100)
             // Weights: Velocity (40%), Mood (30%), Creep (20%), Blockers (10%)
             
             let velocityScore = 100;
@@ -52,18 +54,25 @@ document.addEventListener('alpine:init', () => {
             let blockerScore = [100, 50, 0][Number(i.blockers)];
 
             // Weighted Average
-            const probability = (velocityScore * 0.4) + (moodScore * 0.3) + (creepScore * 0.2) + (blockerScore * 0.1);
+            const health = (velocityScore * 0.4) + (moodScore * 0.3) + (creepScore * 0.2) + (blockerScore * 0.1);
 
             // 5. DIAGNOSIS
             let weather = "Sunny";
             let color = "text-green-400";
             let prescription = "Stay the course. Protect the team from interference.";
 
-            if (probability < 40) {
+            if (complete) {
+                weather = 'Delivered';
+                const extra = i.completedPts - totalScope;
+                const scope = i.addedPts === i.plannedPts ? 'Scope doubled.' : i.addedPts ? 'Scope grew by ' + i.addedPts + ' points.' : 'Scope was unchanged.';
+                prescription = totalScope + ' of ' + totalScope + ' points delivered. ' + scope +
+                    (extra ? ' Check the ' + extra + ' additional points against the recorded scope.' : '') +
+                    ' Review workload and blockers with the team.';
+            } else if (health < 40) {
                 weather = "Hurricane";
                 color = "text-red-500";
-                prescription = "EMERGENCY: Descope immediately. Cut 30% of the backlog today.";
-            } else if (probability < 70) {
+                prescription = "Review the blockers with your team and decide what can still be delivered.";
+            } else if (health < 70) {
                 weather = "Turbulence";
                 color = "text-orange-400";
                 prescription = "Risk of carry-over. Focus on finishing 'In Progress' before starting new.";
@@ -74,14 +83,14 @@ document.addEventListener('alpine:init', () => {
             }
 
             this.analysis = {
-                inputs: i,
-                score: Math.round(probability),
+                inputs: i, totalScope, complete,
+                score: Math.round(health),
                 weather,
                 color,
                 prescription,
                 drift: Math.round(driftPct),
                 creep: Math.round(creepPct),
-                completionRate: totalScope === 0 ? 0 : Math.round((i.completedPts / totalScope) * 100)
+                completionRate: complete ? 100 : Math.min(99, Math.round((i.completedPts / totalScope) * 100))
             };
         },
 
@@ -91,11 +100,17 @@ document.addEventListener('alpine:init', () => {
             const a = this.analysis;
             const i = a.inputs;
 
-            return `ACT AS: An Agile Coach and Crisis Manager.
+            if (a.complete) {
+                return "Prepare a brief sprint retrospective for day " + i.day + "/10. " + a.prescription +
+                    "\nPlanned points " + i.plannedPts + ", added " + i.addedPts + ", completed " + i.completedPts + "." +
+                    "\nTeam morale " + i.mood + "/10. Blocker status " + ["clear","sticky","critical"][i.blockers] + "." +
+                    "\nDiscuss the pace, any changes in scope, and what made delivery easier or harder. Agree on one action for next sprint.";
+            }
+            return `ACT AS: An Agile Coach facilitating a short standup.
 
 ## THE SPRINT DIAGNOSTIC REPORT
 I have run a health check on the current sprint (Day ${i.day}/10).
-- **Success Probability:** ${a.score}% (${a.weather})
+- **Health score:** ${a.score}/100 (${a.weather})
 - **Velocity Drift:** ${a.drift > 0 ? "+" : ""}${a.drift}% vs Ideal Trend.
 - **Scope Creep:** ${a.creep}% added work.
 - **Team Morale:** ${i.mood}/10.
@@ -105,9 +120,9 @@ I have run a health check on the current sprint (Day ${i.day}/10).
 "${a.prescription}"
 
 ## YOUR MISSION
-Write a **"Standup Intervention Script"** for tomorrow morning.
+Prepare a brief check-in about the ${a.totalScope - i.completedPts} points still open.
 1. **The Reality Check:** Use the measured completion rate of ${a.completionRate}% and the ideal ${i.day * 10}% for day ${i.day}. Describe the gap without blaming the team.
-2. **The Hard Choice:** A specific question to ask the Product Owner about what to cut *today* to save the sprint goal.
+2. **The Hard Choice:** Ask the Product Owner which remaining item to prioritize, taking current blockers into account.
 3. **The Morale Boost:** A 1-sentence rally cry acknowledging the hard work despite the ${a.weather} conditions.
 
 TONE: Urgent, supportive, data-driven.`;

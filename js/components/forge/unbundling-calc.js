@@ -49,7 +49,7 @@ document.addEventListener('alpine:init', () => {
             if (!Number.isInteger(years) || years < 1 || years > 20 || this.inputs.products.some(p =>
                 [p.revenue, p.fintechPenetration, p.growthRate, p.ceiling].some(x => x == null || x === '' || !Number.isFinite(Number(x))) ||
                 p.revenue < 0 || p.fintechPenetration < 0 || p.fintechPenetration > 100 ||
-                p.growthRate < 0 || p.ceiling < 0 || p.ceiling > 100)) {
+                p.growthRate < 0 || p.ceiling < 0 || p.ceiling > 100 || Number(p.ceiling) < Number(p.fintechPenetration))) {
                 this.result = null;
                 return;
             }
@@ -102,10 +102,11 @@ document.addEventListener('alpine:init', () => {
 
             productAnalysis.sort((a, b) => b.vulnerability - a.vulnerability);
             const mostVulnerable = productAnalysis[0] || null;
+            const leaders = productAnalysis.filter(p => p.vulnerability === mostVulnerable.vulnerability).map(p => p.name);
 
             // --- AGGREGATE TOTALS ---
             const totalCurrentRevenue = productAnalysis.reduce((s, p) => s + p.revenue, 0);
-            const totalCurrentAtRisk = productAnalysis.reduce((s, p) => s + p.revenue * parseFloat(p.currentPenetration) / 100, 0);
+            const totalCurrentAtRisk = productAnalysis.reduce((s, p) => s + p.yearlyProjections[0].atRisk, 0);
             const totalEndErosion = productAnalysis.reduce((s, p) => s + p.totalErosion, 0);
 
             // --- AGGREGATE EROSION CURVE ---
@@ -126,12 +127,13 @@ document.addEventListener('alpine:init', () => {
 
             this.result = {
                 products: productAnalysis,
-                mostVulnerable,
+                mostVulnerable, leaders,
                 totals: {
                     currentRevenue: totalCurrentRevenue,
                     currentAtRisk: totalCurrentAtRisk,
                     currentAtRiskPct: totalCurrentRevenue > 0 ? ((totalCurrentAtRisk / totalCurrentRevenue) * 100).toFixed(1) : '0',
                     endErosion: totalEndErosion,
+                    additionalAtRisk: totalEndErosion - totalCurrentAtRisk,
                     endErosionPct: totalCurrentRevenue > 0 ? ((totalEndErosion / totalCurrentRevenue) * 100).toFixed(1) : '0'
                 },
                 erosionCurve,
@@ -160,7 +162,7 @@ document.addEventListener('alpine:init', () => {
             this.history.push({
                 date: new Date().toISOString(),
                 totalErosionPct: this.result.totals.endErosionPct,
-                mostVulnerable: mostVulnerable ? mostVulnerable.name : 'N/A'
+                mostVulnerable: leaders.join(', ') || 'N/A'
             });
             if (this.history.length > 20) this.history.shift();
             window.StorageHelpers.save('unbundle', { result: this.result, history: this.history });
@@ -189,7 +191,7 @@ document.addEventListener('alpine:init', () => {
 
             return `You are a banking unbundling strategist. Analyze fintech disruption using S-curve projections.
 
-S-CURVE MODEL: penetration(t) = ceiling / (1 + exp(-growth_rate * (t - midpoint)))
+The S-curve starts at each current share and approaches the ceiling at the stated growth rate. The vulnerability score is capped at 100. Treat equal scores as ties.
 
 PRODUCT LINE ANALYSIS:
 ${productLines}
@@ -198,7 +200,8 @@ AGGREGATE METRICS:
 - Total Revenue: ${this.formatCurrency(r.totals.currentRevenue)}
 - Current At Risk: ${this.formatCurrency(r.totals.currentAtRisk)} (${r.totals.currentAtRiskPct}%)
 - ${r.projectionYears}-Year Projected Erosion: ${this.formatCurrency(r.totals.endErosion)} (${r.totals.endErosionPct}%)
-- Most Vulnerable: ${r.mostVulnerable ? r.mostVulnerable.name + ' (score: ' + r.mostVulnerable.vulnerability + '/100)' : 'N/A'}
+- Additional exposure vs today: ${this.formatCurrency(r.totals.additionalAtRisk)}
+- Highest vulnerability: ${r.mostVulnerable ? r.leaders.join(", ") + ' (score: ' + r.mostVulnerable.vulnerability + '/100)' : 'N/A'}
 
 Please provide:
 1. Risk assessment for each product with specific year-by-year projections

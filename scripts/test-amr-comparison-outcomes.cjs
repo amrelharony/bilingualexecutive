@@ -221,9 +221,14 @@ test('search queries, open definitions, and reporting periods have separate iden
 });
 
 test('dictionary, glossary and board guidance responds to empty results and available controls', () => {
-    const {panel,read} = fixture();
+    const {panel,read,window} = fixture();
+    assert.equal(window.AmrComparisons.isLookup('translator'), true);
+    assert.equal(window.AmrComparisons.isLookup('glossary'), true);
+    assert.equal(window.AmrComparisons.isLookup('dataswamp'), false);
     const translator = panel({translatorView:'dict',searchQuery:'private unmatched text',filteredDictionary:[]});
     assert.match(read('translator',translator).nextStep,/shorter banking or engineering term.*Clear search/);
+    translator.model.filteredBoard = [{tech:'Cloud OPEX'}];
+    assert.match(read('translator',translator).nextStep,/Choose Board reporting/);
     translator.model.filteredDictionary = [{banker:'Board Pack',tech:'Dashboard'}];
     assert.match(read('translator',translator).nextStep,/Copy translation/);
     Object.assign(translator.model,{translatorView:'reporting',boardSearch:'private unmatched text',boardFilter:'strategy',filteredBoard:[]});
@@ -371,4 +376,20 @@ test('authored prescriptions follow the reported diagnosis and never echo user d
     assert.match(snapshot.nextStep,/lowest-rated handoff/);
     assert.doesNotMatch(snapshot.nextStep,/1\/5/);
     assert.doesNotMatch(JSON.stringify(snapshot),/Private/i);
+});
+
+test('Swamp cost changes are compared even when the score stays flat', () => {
+    const {window, panel, compare} = fixture();
+    function run(teamSize) {
+        const data = { teamSize, hoursWasted:8, hourlyRate:75, annualDataTax:teamSize*8*75*52, swampIndex:2.06 };
+        return window.AmrComparisons.snapshot('dataswamp',panel({result:data}),null,{caption:'Data swamp · 2.06/5',tone:'warning'});
+    }
+    const first=run(150), second=run(200);
+    const result=compare(first,second);
+    assert.match(result.summary,/\+\$1\.56M \(33\.3%\)/);
+    assert.match(result.summary,/150 → 200/);
+    assert.match(result.summary,/unchanged at 2\.06\/5/);
+    assert.match(compare({...first,measures:[]},second).summary,/unavailable/);
+    assert.equal(compare(first,first).changed,false);
+    assert.equal(compare(first,{...second,taskKey:'other'}),null);
 });

@@ -1,0 +1,183 @@
+[
+  [
+    {
+      "title": "The shift from project to product"
+    },
+    {
+      "text": "A blueprint for banking flow. Structure money, people and partners around lasting digital products."
+    },
+    {
+      "visual": "Tangled red paths gradually become parallel green lines."
+    }
+  ],
+  [
+    {
+      "title": "Start funding your future"
+    },
+    {
+      "text": "Understanding the code is a strategic asset. Deutsche Bank’s Project Kraken example describes hiring over 3,000 full-time engineers to replace consultants and simplifying 45 operating systems to four."
+    },
+    {
+      "visual": "Short projects repeatedly ramp up and lose knowledge when teams disband. The green product curve retains institutional memory."
+    }
+  ],
+  [
+    {
+      "title": "Funding capacity"
+    },
+    {
+      "items": [
+        "Keep the team together and reprioritize the work as evidence changes.",
+        "The Barclays example describes identifying over 80 value streams and funding them in place of 500 projects. The case reports twice the throughput with the same headcount."
+      ]
+    },
+    {
+      "visual": "Annual funding flows into separate project buckets. Stable funding flows through consumer lending and payments teams."
+    }
+  ],
+  [
+    {
+      "title": "The CAPEX trap"
+    },
+    {
+      "items": [
+        "The IAS 38 discussion explores classifying individual stories rather than entire phases. Finance can review work that creates assets separately from operating expenses.",
+        "The Target case describes using Jira tags to automate labor tracking for capitalization."
+      ]
+    },
+    {
+      "visual": "Jira or Azure DevOps tags route new feature work toward CAPEX and maintenance toward OPEX for a CFO report."
+    }
+  ],
+  [
+    {
+      "title": "The product owner as mini-CEO"
+    },
+    {
+      "items": [
+        "An effective product owner is accountable for outcomes, profit and loss, return on investment and priority decisions.",
+        "The ING Netherlands example removes layers of management and gives product owners authority to respond to markets."
+      ]
+    },
+    {
+      "visual": "A project manager asks when work will finish. A product owner asks whether it will solve the customer’s problem."
+    }
+  ],
+  [
+    {
+      "title": "Bridging the talent gap"
+    },
+    {
+      "items": [
+        "DBS pairs business and technology leaders. They share measures, with revenue accountability for technology and stability accountability for business.",
+        "Capital One’s internal product college teaches analysts user experience and technology, while technical leads learn profit and loss."
+      ]
+    },
+    {
+      "visual": "A failed relay between business and IT gives way to two interlocking puzzle pieces and a graduation cap."
+    }
+  ],
+  [
+    {
+      "title": "Measuring outcomes"
+    },
+    {
+      "items": [
+        "A team contracted to ship an app may deliver it even if it performs poorly. A team responsible for an outcome can adapt.",
+        "The Nubank example contrasts a Net Promoter Score of +87 with roughly 30 for a traditional bank and describes organic growth."
+      ]
+    },
+    {
+      "visual": "A scale compares on-time delivery, budget and lines of code against customer behavior, NPS and conversion."
+    }
+  ],
+  [
+    {
+      "title": "Managing the ecosystem"
+    },
+    {
+      "items": [
+        "Keep strategic understanding inside the bank while sourcing additional capacity.",
+        "The DBS case compares 85% outsourced in 2009 with 85% insourced later. Time to market fell from 18 months to three in the example."
+      ]
+    },
+    {
+      "visual": "A vendor’s gears turn into billable revenue. An employee points to company growth."
+    }
+  ],
+  [
+    {
+      "title": "The vendor partnership pyramid"
+    },
+    {
+      "items": [
+        "Level 1. Fixed prices suit commodity maintenance, but can encourage minimum delivery.",
+        "Level 2. Time and materials help teams scale yet reward billing more hours.",
+        "Level 3. Shared risk and rewards align innovation with results. The NASA and SpaceX case contrasts cost-plus payments with payment for outcomes."
+      ]
+    },
+    {
+      "visual": "Three levels rise from routine maintenance through capacity to co-creation."
+    }
+  ],
+  [
+    {
+      "title": "A level three contract"
+    },
+    {
+      "items": [
+        "Buy team capacity with room to reprioritize without a change request fee.",
+        "An illustrative 15% bonus pool depends on targets such as adoption above 20% and satisfaction above 4.5.",
+        "Penalize severe outages. The Microsoft and Accenture example protects vendor margin when automation eliminates work."
+      ]
+    },
+    {
+      "visual": "Three contract clauses connect to flexibility, value and stability."
+    }
+  ],
+  [
+    {
+      "title": "The strangler pattern for legacy contracts"
+    },
+    {
+      "items": [
+        "Stop routing new features through vendor change requests. Build externally through APIs.",
+        "Separate the interface and own the customer experience.",
+        "Negotiate removal of digital-channel exclusivity. The CBA example keeps an SAP core while owning real-time decisions and the interface."
+      ]
+    },
+    {
+      "visual": "Digital services surround a locked-in core and connect through APIs."
+    }
+  ],
+  [
+    {
+      "title": "The bilingual executive’s playbook"
+    },
+    {
+      "items": [
+        "Fund continuous value streams and automate capitalization tracking through story tags.",
+        "Give product owners financial authority and build bilingual leadership through paired roles or training.",
+        "Keep expertise inside, align strategic contracts with shared outcomes and reduce lock-in incrementally."
+      ]
+    },
+    {
+      "visual": "Three checked columns correspond to finance, people and procurement."
+    }
+  ],
+  [
+    {
+      "title": "Your first call Monday"
+    },
+    {
+      "items": [
+        "Ask the CFO how much is spent on ramp-up and handover for external teams.",
+        "Ask the product owner which low-value feature could be dropped to go faster.",
+        "Check the largest software contract. Does it pay for hours while expecting innovation?"
+      ]
+    },
+    {
+      "visual": "Three questions connect the CFO, product owner and procurement team."
+    }
+  ]
+]

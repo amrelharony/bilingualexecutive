@@ -1,0 +1,182 @@
+[
+  [
+    {
+      "title": "The digital transformation playbook"
+    },
+    {
+      "text": "Build an agile bank through a visible pilot. Focus on one problem before trying to change the whole institution."
+    },
+    {
+      "visual": "A lighthouse sends a narrow beam over dark water."
+    }
+  ],
+  [
+    {
+      "title": "The roadmap trap"
+    },
+    {
+      "text": "Asking 10,000 employees to change on Monday morning can trigger resistance and accumulated cultural debt. Agility grows through practice."
+    },
+    {
+      "visual": "A three-year consulting roadmap ends at digital nirvana but is stamped “Doomed”."
+    }
+  ],
+  [
+    {
+      "title": "Think big, start small, scale fast"
+    },
+    {
+      "items": [
+        "A lighthouse is an isolated pilot. Its first purpose is to prove that agile delivery and data governance improve results.",
+        "Its second purpose is to show others what good looks like and create demand for change."
+      ]
+    },
+    {
+      "visual": "The chaotic ocean of the legacy bank faces a focused, protected and visible lighthouse."
+    }
+  ],
+  [
+    {
+      "title": "ABN AMRO’s Tikkie effect"
+    },
+    {
+      "items": [
+        "A small team built Tikkie, a bill-splitting app for WhatsApp, while avoiding a core banking overhaul.",
+        "The slide reports eight million users in a population of 17 million. Inside the bank, people started asking how they could reproduce the team’s success."
+      ]
+    },
+    {
+      "visual": "A phone shows a shared payment request."
+    }
+  ],
+  [
+    {
+      "title": "Selecting a pilot in the Goldilocks zone"
+    },
+    {
+      "items": [
+        "An HR tool or cafeteria menu may be too safe to influence skeptics.",
+        "Choose a customer-facing problem involving real money, such as small-business onboarding. It should run independently of the mainframe.",
+        "Replacing core banking or the main mobile app may overwhelm the pilot."
+      ]
+    },
+    {
+      "visual": "A scale places high pain with manageable risk between trivial work and an overwhelming core replacement."
+    }
+  ],
+  [
+    {
+      "title": "The lighthouse scoring matrix"
+    },
+    {
+      "items": [
+        "Customer pain carries weight 3. The scores are 5 and 2.",
+        "Data readiness carries weight 2. Scores are 4 and 1.",
+        "Ease of building in 90 days carries weight 2. Scores are 3 and 1.",
+        "Regulatory risk carries weight 1. Scores are 2 and 5.",
+        "Select the highest score and reject pilots scoring below 3 on data readiness."
+      ]
+    },
+    {
+      "visual": "A weighted table compares an SME loan with a chatbot. The loan wins 31 to 15."
+    }
+  ],
+  [
+    {
+      "title": "Why pilots stall on the way into the business"
+    },
+    {
+      "items": [
+        "Procurement may require six months to approve a $50 tool.",
+        "Individual performance curves can damage collaboration.",
+        "Outdated security rules can block cloud access."
+      ]
+    },
+    {
+      "visual": "A leader describes standing guard to keep institutional resistance away from the team."
+    }
+  ],
+  [
+    {
+      "title": "Establish the bubble"
+    },
+    {
+      "items": [
+        "Choose an executive sponsor with veto authority.",
+        "Secure a signed 90-day exemption from routine committees where appropriate.",
+        "Give the team a separate workspace.",
+        "Arrange advance approval for a cloud sandbox.",
+        "Keep the team small, with a product owner, scrum master, data steward and four or five developers."
+      ]
+    },
+    {
+      "visual": "A protective circle surrounds a five-point checklist."
+    }
+  ],
+  [
+    {
+      "title": "The regulatory sandbox"
+    },
+    {
+      "text": "Keep anti-money-laundering and customer verification requirements in place. The example limits the pilot to 1,000 customers or $5 million of exposure so governance teams can evaluate a bounded risk."
+    },
+    {
+      "visual": "A red cross rejects impunity. A green check marks a controlled experiment."
+    }
+  ],
+  [
+    {
+      "title": "The 90-day rule"
+    },
+    {
+      "text": "The goal is real value for real customers within 90 days. A working release builds momentum before organizational resistance regroups."
+    },
+    {
+      "visual": "A line from day zero to day 90 ends at a check for working software."
+    }
+  ],
+  [
+    {
+      "title": "Goldman Sachs launches Marcus"
+    },
+    {
+      "items": [
+        "The case begins with a high-yield savings account. It avoided payment and card complexity while funding lending.",
+        "The product expanded through personal loans and then cards such as Apple Card."
+      ]
+    },
+    {
+      "visual": "Three bars show savings, personal loans and cards in sequence. The first is labeled $100 billion in deposits."
+    }
+  ],
+  [
+    {
+      "title": "Scaling up without blowing up"
+    },
+    {
+      "items": [
+        "Copy standards and methods before expanding headcount.",
+        "Package the tested process as a golden path that other teams can follow.",
+        "A center of excellence provides support and removes obstacles."
+      ]
+    },
+    {
+      "visual": "One pilot expands to three teams and then twelve enterprise units."
+    }
+  ],
+  [
+    {
+      "title": "The golden rules"
+    },
+    {
+      "items": [
+        "Protect one small pilot that solves a painful problem.",
+        "Deliver working value in 90 days.",
+        "Scale the tested approach through shared standards. Begin pilot selection now."
+      ]
+    },
+    {
+      "visual": "Three cards summarize the pilot, time limit and scaling method."
+    }
+  ]
+]

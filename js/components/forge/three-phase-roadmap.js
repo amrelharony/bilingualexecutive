@@ -80,7 +80,7 @@ document.addEventListener('alpine:init', () => {
                 const bets = p.bets.length;
                 const avgConf = bets === 0 ? 0 : (p.bets.reduce((s, b) => s + (parseInt(b.confidence) || 0), 0) / bets).toFixed(1);
                 const lowConf = p.bets.filter(b => parseInt(b.confidence) <= 2).length;
-                return { ...p, bets, avgConf, lowConf };
+                return { ...p, bets, submittedBets: p.bets.map(b => ({ ...b })), avgConf, lowConf };
             });
 
             // Coherence score: balance of investment, confidence drop-off, bet count
@@ -116,7 +116,7 @@ document.addEventListener('alpine:init', () => {
             }
 
             this.result = {
-                totalPct, warn, phaseStats, coherence,
+                org: this.org, totalPct, warn, phaseStats, coherence,
                 verdict, color, desc
             };
 
@@ -127,7 +127,7 @@ document.addEventListener('alpine:init', () => {
             if (!this.result) return '';
             const r = this.result;
             const phaseLines = r.phaseStats.map(p => {
-                const bets = p.bets.length === 0 ? '- No bets defined' : p.bets.map(b => `  • ${b.theme}: ${b.goal} (conf ${b.confidence}/5)`).join('\n');
+                const bets = p.submittedBets.length === 0 ? '- No bets defined' : p.submittedBets.map(b => `  • ${b.theme}: ${b.goal} (conf ${b.confidence}/5)`).join('\n');
                 return `### ${p.label} — ${p.investmentPct}% of investment
 Stance: ${p.stance}
 Bets:
@@ -139,7 +139,7 @@ Kill signals: ${p.killSignals.join('; ')}`;
             return `ACT AS: A bank CEO defending a 5-year three-horizon strategy to the board.
 
 ## DATA (THREE-PHASE ROADMAP)
-Org: ${this.org}
+Org: ${r.org}
 Coherence score: ${r.coherence}/100
 Verdict: ${r.verdict} — ${r.desc}
 Investment mix: ${r.totalPct}% (target 100%)

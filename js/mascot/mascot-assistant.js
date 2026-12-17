@@ -39,11 +39,13 @@
         <button type="button" class="amr-chat-enlarge" aria-label="Enlarge chat" title="Enlarge chat" aria-pressed="false"><i class="fa-solid fa-up-right-and-down-left-from-center" aria-hidden="true"></i></button>
         <button type="button" class="mascot-close-btn" aria-label="Close chat" title="Close chat" autofocus><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
       </header>
+      <button type="button" class="amr-jump">Go to question</button>
       <div class="mascot-chat">
         <div class="amr-chat-welcome">
           <div>
             <div class="amr-welcome-actions"><small>Explore the book</small><button type="button" class="amr-welcome-listen" aria-pressed="false" hidden>Listen</button></div>
             <h3>What are you working on?</h3><p></p>
+            <div class="amr-book-tasks"><button type="button" data-book-find>Find a tool</button><button type="button" data-book-read>Read summary</button></div>
             <button type="button" class="amr-context-guide" aria-haspopup="dialog" hidden>How to use this tool <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
           </div>
         </div>
@@ -77,6 +79,7 @@
       </section>
       <span class="sr-only amr-search-status" role="status" aria-atomic="true"></span>
       <form class="mascot-input-wrap">
+        <button type="button" class="amr-short-menu" aria-label="Privacy and chat options" aria-expanded="false"><i class="fa-solid fa-lock" aria-hidden="true"></i></button>
         <div class="amr-data-bar">
           <button class="amr-route" type="button" aria-haspopup="dialog"><i aria-hidden="true" class="fa-solid fa-lock"></i><span>Chat privacy</span></button>
           <button type="button" class="amr-reconnect" hidden>Reconnect</button>
@@ -548,19 +551,21 @@
     const helpful=document.createElement('div');
     helpful.className='amr-rate-hint';
     const label=document.createElement('span');
-    label.textContent='Helpful?';
+    label.setAttribute('role','status');
     helpful.append(label);
     details.open=liked!==false && persona()!=='silent';
     for (const positive of [true,false]) {
       const choice=document.createElement('button');
       choice.type='button';
-      choice.textContent=positive?'Yes':'No';
-      choice.setAttribute('aria-label',positive?'This helped':'Show fewer tips like this');
+      choice.textContent=positive?'Helpful':'Fewer tips like this';
       choice.setAttribute('aria-pressed',String(liked===positive));
       choice.onclick=()=>{
-        window.AmrProgress?.feedback(tool.id,kind,positive);
-        helpful.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===choice)));
-        label.textContent=positive?'Noted':'Fewer tips';
+        const undo=choice.getAttribute('aria-pressed')==='true';
+        const newValue=undo?null:positive;
+        const saved=window.AmrProgress?.feedback(tool.id,kind,newValue);
+        if(saved===false){label.textContent='Could not save preference.';return;}
+        helpful.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(!undo&&b===choice)));
+        label.textContent=undo?'Preference removed.':(positive?'Marked helpful.':'Fewer tips enabled.')+' Press again to undo.';
       };
       helpful.append(choice);
     }
@@ -577,12 +582,16 @@
   // Draft text stays in this tab and is never written into the history entry.
   let chatEntry = null;
   window.addEventListener('popstate', () => {
+    if (history.state?.bookLayer==='chat' && !location.hash) {
+      if (!panel.open) openPanel(pageFigure);
+      return;
+    }
     if (history.state?.amrChat === location.hash && location.hash.startsWith('#tool/')) {
       chatEntry = location.hash;
       if (!panel.open) openPanel(pageFigure);
       return;
     }
-    if (!chatEntry || !panel.open) return;
+    if (!panel.open || (!chatEntry && location.hash)) return;
     chatEntry = null;
     panel.close();
   });
@@ -617,6 +626,7 @@
         chatEntry = key;
       } catch { /* Native dialog dismissal remains available. */ }
     }
+    if(!location.hash) window.BookRoutes?.opened('chat');
     panel.classList.add('open');
     readPerspective();
     office.hidden = !window.AmrOffice?.open;
@@ -668,6 +678,7 @@
   });
   panel.addEventListener('click', event => { if (event.target === panel) panel.close(); });
   panel.addEventListener('close', finishClose);
+  panel.addEventListener('close', () => { if (!panel.open) collapseOptions(); });
   function finishClose() {
     if (panel.open || !panel.classList.contains('open')) return;
     clearSearchNote();
@@ -676,6 +687,7 @@
     attach.checked=false;
     privacy.querySelector('.amr-data-preview').textContent='';
     panel.classList.remove('open');
+    window.BookRoutes?.close('chat');
     const ownedEntry = chatEntry;
     chatEntry = null;
     if (ownedEntry && history.state?.amrChat === ownedEntry && location.hash === ownedEntry) history.back();
@@ -768,7 +780,10 @@
     panel.classList.toggle('amr-discussing-result', Boolean(outcome));
     resultCard.hidden = !outcome;
     if (outcome) {
-      let label = outcome.preview ? (outcome.example ? 'Example result' : 'Preview result') : 'Your latest result';
+      const lookup = window.AmrComparisons?.isLookup?.(outcome.tool);
+      let label = outcome.preview ? (outcome.example ? 'Example result' : 'Preview result') :
+        lookup ? 'Your search' : 'Your latest result';
+      resultCard.setAttribute('aria-label', lookup ? 'Tool search' : 'Tool result');
       if (outcome.historical) label = outcome.recallScope === 'tool' ? 'Last saved in this tool' : 'Saved result for this task';
       if (outcome.historical && outcome.persisted === false) label = 'Earlier result from this visit';
       resultCard.querySelector('strong').textContent = label;
@@ -778,6 +793,9 @@
       info.textContent = outcome.preview ? 'Excluded from history and sync. Confirm the inputs to use this as your baseline.' :
         outcome.persisted === false ? 'Available for this visit. Browser storage is unavailable.' :
         when ? (outcome.historical ? 'Completed ' : 'Compared with ') + savedDate.format(when) : '';
+      if (tool?.id === 'dataswamp' && outcome.comparison?.summary && !outcome.preview && !outcome.historical) {
+        info.textContent = outcome.comparison.summary + (info.textContent ? ' ' + info.textContent : '');
+      }
       const sync = window.AmrMemorySync?.state();
       if (!outcome.preview && sync?.linked && (sync.phase === 'pending' || sync.phase === 'error')) {
         info.textContent = [info.textContent, 'Waiting to sync with your other devices.'].filter(Boolean).join(' · ');
@@ -877,10 +895,15 @@
     shortcuts.hidden = mode !== 'ask';
     if (mode !== 'ask') return modePrompts();
     if (outcome) {
+      const lookup = window.AmrComparisons?.isLookup?.(outcome.tool);
+      if (lookup && /^No matching /.test(outcome.caption)) {
+        ask(nextQuestion, nextQuestion, 'arrow-right');
+        return;
+      }
       if (outcome.comparison?.summary || outcome.repeated) ask(changeQuestion, changeQuestion, 'arrow-right-arrow-left');
       else ask('Explain this result', 'Explain this result', 'circle-info');
       ask(nextQuestion, nextQuestion, 'arrow-right');
-      if (!outcome.preview && focusCard.hidden) action('Walk through my numbers', 'calculator', ()=>chooseMode('numbers'));
+      if (!lookup && !outcome.preview && focusCard.hidden) action('Walk through my numbers', 'calculator', ()=>chooseMode('numbers'));
       return;
     }
     if (saved) ask(saved.persisted === false ? 'Show last result' : savedQuestion, savedQuestion, 'clock-rotate-left');
@@ -1234,16 +1257,7 @@
 
   // Offer tasks alongside the composer on the home screen. Reuse this
   // finder as a separate view when a conversation or result needs the space.
-  const popular = new Map([
-    ['mysteryshop', 'Compare journeys'],
-    ['expgap', 'Score your app'],
-    ['dataswamp', 'Check data quality'],
-    ['roi', 'Estimate a return'],
-    ['silodensity', 'Find team silos'],
-    ['translator', 'Translate jargon'],
-    ['marginrisk', 'Assess revenue risk'],
-    ['glossary', 'Look up a term']
-  ]);
+  const popular = new Map(Object.entries(window.ToolSearch.tasks));
   // The visible counter updates as the reader types. Screen readers hear
   // only the last count once they have paused, never the whole opening list.
   const searchStatus = panel.querySelector('.amr-search-status');
@@ -1266,18 +1280,14 @@
     const searching = panel.classList.contains('amr-finding');
     const secondary = !modeList.hidden || !gallery.hidden || searching;
     shortcuts.querySelector('[data-shortcut="guide"]').hidden = !conversation && Boolean(context.tool);
-    const inline = !conversation && !context.tool && !context.outcome && !context.chapter && mode === 'ask' && !searching;
-    if (inline && finder.parentNode !== log) {
-      log.prepend(finder);
-      finderQuery.value = '';
-      renderMatches();
-    } else if (!inline && finder.parentNode === log) form.before(finder);
-    finder.hidden = !inline && !searching;
-    find.hidden = inline || secondary;
+    finder.hidden = !searching;
+    find.hidden = secondary;
+    panel.querySelector('.amr-book-tasks').hidden=!!(context.tool||context.chapter||conversation||mode!=='ask');
+    if(secondary)collapseOptions();
     scenes.hidden = !modeList.hidden || searching;
     heading.textContent = secondary ? 'Amr' : 'Ask Amr';
     subtitle.textContent = !gallery.hidden ? 'Scenes' : !modeList.hidden ? 'Choose a mode' :
-      inline || searching ? 'Find the right tool' : context.tool?.label || context.chapter?.title || 'The Bilingual Executive';
+      searching ? 'Find the right tool' : context.tool?.label || context.chapter?.title || 'The Bilingual Executive';
   }
 
   function renderMatches(event) {
@@ -1298,6 +1308,12 @@
     const rows = query ? matches : [...popular.keys()].map(id => matches.find(row => row.tool.id === id)).filter(Boolean);
     if (query) count.textContent = matches.length ? matches.length + (matches.length === 1 ? ' matching tool' : ' matching tools') : 'No matching tools. Try “data”, “cost” or “risk”.';
     else count.textContent = rows.length ? 'Popular tasks' : 'Loading the toolkit…';
+    if (query && !matches.length) {
+      const retry=document.createElement('button');
+      retry.type='button';retry.className='amr-retry-search';retry.textContent='Show popular tasks';
+      retry.onclick=()=>{finderQuery.value='';renderMatches();finderQuery.focus();};
+      results.append(retry);
+    }
     if (event?.type === 'input') searchNote(finderQuery, count.textContent);
     for (const {tool, group} of rows) {
       const link = document.createElement('a');
@@ -1476,6 +1492,29 @@
     next.focus();
   });
   window.addEventListener('amr-scenes-change', () => { if (!gallery.hidden) renderScenes(); });
+  function collapseOptions() {
+    panel.classList.remove('amr-options-open');
+    panel.querySelector('.amr-short-menu').setAttribute('aria-expanded','false');
+  }
+  panel.querySelector('.amr-short-menu').onclick=e=>{
+    const expanded=panel.classList.toggle('amr-options-open');
+    e.currentTarget.setAttribute('aria-expanded',String(expanded));
+    if(expanded)panel.querySelector('.amr-route')?.focus();
+  };
+  panel.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&panel.classList.contains('amr-options-open')){
+      e.preventDefault();e.stopImmediatePropagation();collapseOptions();panel.querySelector('.amr-short-menu').focus();
+    }
+  },true);
+  panel.querySelector('.amr-jump').onclick=()=>input.focus();
+  panel.querySelector('[data-book-find]').onclick=e=>showFinder(true,true,e.currentTarget);
+  panel.querySelector('[data-book-read]').onclick=()=>{
+    const app=window.Alpine.$data(appShell);
+    const open=()=>app.readBookPdf();
+    if(history.state?.bookLayer==='chat') window.addEventListener('popstate',open,{once:true});
+    else requestAnimationFrame(open);
+    panel.close();
+  };
   find.addEventListener('click', () => showFinder(true, true, find));
   back.addEventListener('click', () => {
     if (!gallery.hidden) showScenes(false,true);

@@ -22,6 +22,7 @@
             const hit = item && model(item).item;
             if (hit && s.filteredBoard.includes(hit)) return neutral(hit.tech + ' · ' + hit.metric);
             const n = s.filteredBoard?.length;
+            if (n === 0 && s.filteredDictionary?.length) return neutral('No matching board pairings. I found ' + count(s.filteredDictionary.length, 'translation') + '.');
             return receipt('neutral', Number.isInteger(n) && (n ? count(n, 'board pairing') : 'No matching board pairings.'));
         }
         const n = s.filteredDictionary?.length;
@@ -30,6 +31,7 @@
             const row = s.filteredDictionary[0];
             return neutral(row.banker + ' · ' + row.tech);
         }
+        if (!n && s.filteredBoard?.length) return neutral('No matching translations. I found ' + count(s.filteredBoard.length, 'board example') + '.');
         return neutral(n ? count(n, 'matching translation') : 'No matching translations.');
     }
     Object.assign(readers, {

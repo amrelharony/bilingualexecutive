@@ -64,7 +64,7 @@
         squad:['velocity','Velocity'], capex:['ratio','CapEx share','%'], flow:['efficiency','Flow efficiency','%'],
         adr:['total','Leading weighted score'], fintechimmune:['immunityScore','Immunity','/100'],
         dumbpipe:['score','Utility risk','/100'], dt_tracker:['roi24','Two-year ROI','%'],
-        sprintcheck:['score','Sprint success probability','%'], tshape:['collaborationReadiness','Collaboration readiness','/5'],
+        sprintcheck:['score','Sprint health','/100'], tshape:['collaborationReadiness','Collaboration readiness','/5'],
         assessment:['total','Audit score','/75'], culture:['currentScore','Cultural debt','%'],
         shadow:['highRiskCount','High-risk tools'], conway:['couplingScore','Coupling'],
         fintechattack:['marketShare','Market share','%'], escaperoom:['finalScore','Final score',' points'],
@@ -260,10 +260,16 @@
     function studyStep(id, s, data) {
         switch (id) {
             case 'translator':
+                if (Array.isArray(data) && !data.length) {
+                    if (s.translatorView !== 'reporting' && s.filteredBoard?.length) return 'Choose Board reporting to see the examples with this search.';
+                }
                 if (s.translatorView === 'reporting') {
-                    if (Array.isArray(data) && !data.length) return s.boardFilter && s.boardFilter !== 'all'
-                        ? 'Choose All discussions to widen the search, or use Show all pairings to clear both filters.'
-                        : 'Try a shorter search term or use Show all pairings to browse the board examples.';
+                    if (Array.isArray(data) && !data.length) {
+                        const hint = s.filteredDictionary?.length ? 'Choose Dictionary to see translations with this search. ' : '';
+                        return hint + (s.boardFilter && s.boardFilter !== 'all'
+                            ? 'Choose All discussions to widen the search, or use Show all pairings to clear both filters.'
+                            : 'Try a shorter search term or use Show all pairings to browse the board examples.');
+                    }
                     return Array.isArray(data) ? 'Open “Metrics behind this example” on a pairing to see the technical measure and the financial outcome to check.' :
                         'Use Copy pairing to take the technical measure and financial outcome into your board report.';
                 }
@@ -363,6 +369,10 @@
         const data = resultData(id,s,panel,origin,ending);
         const measure = currentMetric(id,s,data,ending,outcome,origin);
         let measures = simulations.has(id) ? window.BookSimDecision?.measuresFor?.(panel,id) || [] : [];
+        if (id==='dataswamp') measures = [
+            metric(data?.annualDataTax,'Annual estimate','$'), metric(data?.teamSize,'Team size'),
+            metric(data?.hoursWasted,'Hours lost per week'), metric(data?.hourlyRate,'Hourly cost','$')
+        ].filter(Boolean);
         if (id==='twoinbox') measures=[metric(data?.pairStrength,'Pair strength','/100')].filter(Boolean);
         if (id==='national-rails' && ending) {
             const claim=metric(data?.state?.defaultChannelClaim,'Default-channel claim','/100');
@@ -378,6 +388,7 @@
         };
     }
     function amount(m) {
+        if (m.label==='Friction' && m.unit==='×') return new Intl.NumberFormat('en',{maximumFractionDigits:2}).format(m.value)+'×';
         const number = m.value && Math.abs(m.value)<.001 ?
             m.value.toLocaleString('en-US',{maximumSignificantDigits:3}) : numbers.format(m.value);
         if (m.unit === '$' || m.unit === '$M') return '$'+number+(m.unit === '$M' ? 'M' : '');
@@ -398,9 +409,34 @@
         const [first,next]=pairs.map(([a,b])=>Math.sign(b.value-a.value));
         return {pairs,first,next,tradeoff:first*next<0};
     }
+    function compareSwamp(previous, current) {
+        const metricFor=(snap,label)=>snap.measures?.find(m=>m.label===label)?.value;
+        const before=metricFor(previous,'Annual estimate'), after=metricFor(current,'Annual estimate');
+        if (!Number.isFinite(after)) return null;
+        const old=previous.metric?.value, next=current.metric?.value;
+        const score=Number.isFinite(old)&&Number.isFinite(next) ?
+            (old===next ? 'Swamp index unchanged at '+next+'/5.' : 'Swamp index '+old+' → '+next+'/5.') : '';
+        if (!Number.isFinite(before)) return {changed:true, cue:'Annual estimate available',
+            summary:'Previous cost unavailable. Current estimate '+amount({value:after,unit:'$'})+' per year. '+score};
+        if (before===after) return null;
+        const delta=after-before;
+        const cash=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',notation:Math.abs(n)>=1e6?'compact':'standard',maximumFractionDigits:2,minimumFractionDigits:0}).format(n);
+        const cue='Annual cost '+(delta>0?'+':'−')+cash(Math.abs(delta));
+        const rate=before?' ('+numbers.format(Math.round(Math.abs(delta)*1000/before)/10)+'%)':'';
+        const changes=['Team size','Hours lost per week','Hourly cost'].flatMap(label=>{
+            const a=metricFor(previous,label), b=metricFor(current,label);
+            return Number.isFinite(a)&&Number.isFinite(b)&&a!==b ? [label+' '+numbers.format(a)+' → '+numbers.format(b)] : [];
+        });
+        return {changed:true,cue,summary:cue+rate+', from '+cash(before)+' to '+cash(after)+'. '+
+            (changes.length?changes.join(' · ')+'. ':'')+score};
+    }
     function compare(previous, current) {
         if (!previous || !current || previous.tool !== current.tool || previous.taskKey !== current.taskKey) return null;
         if (previous.fingerprint === current.fingerprint) return {changed:false,cue:'Same result', summary:'This result matches your previous run.'};
+        if (current.tool==='dataswamp') {
+            const comparison=compareSwamp(previous,current);
+            if (comparison) return comparison;
+        }
         const movement=pairedChanges(previous,current);
         if (movement && (movement.first || movement.next)) {
             const {pairs,tradeoff}=movement;
@@ -459,5 +495,5 @@
         const stage = simulation && !ending ? window.BookSimDecision?.currentStageFor?.(panel, id) : undefined;
         return task(id, window.Alpine.$data(panel), panel, null, ending, stage);
     }
-    window.AmrComparisons = Object.freeze({snapshot,compare,pairedChanges,taskKeyFor,supportsTasks,defaultKey,safeRecord,dataSwampThresholds});
+    window.AmrComparisons = Object.freeze({snapshot,compare,pairedChanges,taskKeyFor,supportsTasks,defaultKey,safeRecord,dataSwampThresholds,isLookup:id=>lookups.has(id)});
 })();

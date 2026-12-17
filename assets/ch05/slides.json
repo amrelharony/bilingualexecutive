@@ -1,0 +1,153 @@
+[
+  [
+    {
+      "title": "Governing the goldmine"
+    },
+    {
+      "text": "The agile data governance framework helps a bank move quickly while retaining control. The chapter moves from the fortress to Formula 1."
+    },
+    {
+      "visual": "A bank vault opens to outward streams of data."
+    }
+  ],
+  [
+    {
+      "title": "Why speed and control can coexist"
+    },
+    {
+      "items": [
+        "Delivery teams can see governance as paperwork. Governance officers may see developers as cowboys creating silos.",
+        "A car traveling at 200 mph needs exceptional brakes. Good controls give teams confidence to accelerate."
+      ]
+    },
+    {
+      "visual": "A tug of war between teams gives way to the brakes of a racing car."
+    }
+  ],
+  [
+    {
+      "title": "The agile data governance matrix"
+    },
+    {
+      "items": [
+        "Q1, Data Swamp. Low control and low velocity create inefficiency.",
+        "Q2, Fragile Fintech. High velocity with weak control creates instability.",
+        "Q3, Bureaucratic Fortress. High control with low velocity slows innovation.",
+        "Q4, Agile Bank. Strong control supports fast delivery."
+      ]
+    },
+    {
+      "visual": "Velocity increases to the right and control rises upward. Locate the last major release on this grid."
+    }
+  ],
+  [
+    {
+      "title": "Two danger zones"
+    },
+    {
+      "items": [
+        "Data Swamp. A three-month release cycle still produces incorrect reports. Manuals go unread.",
+        "Fragile Fintech. Appealing features mask back-office debt.",
+        "The Revolut example describes reported compliance concerns and a delay in UK licensing. User growth alone cannot replace controls."
+      ]
+    },
+    {
+      "visual": "The lower half of the grid highlights Q1 and Q2, both weak in control."
+    }
+  ],
+  [
+    {
+      "title": "The bureaucratic fortress"
+    },
+    {
+      "text": "Golden sources and data stewards protect information, yet a new dataset can take six months to obtain. The quoted experience describes nine months of waiting. A market opportunity may close before approval."
+    },
+    {
+      "visual": "The highlighted fortress stands for high control and low velocity."
+    }
+  ],
+  [
+    {
+      "title": "The agile bank"
+    },
+    {
+      "items": [
+        "Teams access data through self-service APIs. Automated checks put compliance in the code.",
+        "Invest in back-office governance alongside front-office growth. A release can then be checked as it happens."
+      ]
+    },
+    {
+      "visual": "The gold upper-right quadrant combines high velocity with high control."
+    }
+  ],
+  [
+    {
+      "title": "From gatekeepers to guardrails"
+    },
+    {
+      "items": [
+        "Manual sign-offs halt work until paperwork is approved.",
+        "Automated checks allow continuous movement. Just-in-time governance corrects errors at their source."
+      ]
+    },
+    {
+      "visual": "A road barrier stops each vehicle. A continuous guardrail keeps traffic on the road."
+    }
+  ],
+  [
+    {
+      "title": "Capital One’s Cloud Custodian"
+    },
+    {
+      "text": "The rule requires encrypted databases. In this example, the system detects a violation in seconds and corrects it automatically without human intervention."
+    },
+    {
+      "visual": "A rules engine checks a database deployment for encryption. Yes leads to deployment. No leads to remediation or shutdown."
+    }
+  ],
+  [
+    {
+      "title": "Data as a product"
+    },
+    {
+      "items": [
+        "Identify a customer who consumes the data.",
+        "Name a product owner accountable for both value and quality.",
+        "Define service level objectives that make quality measurable. Bad data means a broken product."
+      ]
+    },
+    {
+      "visual": "A leaking pipe contrasts with a packaged service."
+    }
+  ],
+  [
+    {
+      "title": "The data product canvas"
+    },
+    {
+      "items": [
+        "Record the domain, consumer and source. Define quality objectives, governance policies and refresh frequency.",
+        "The data product owner agrees on service levels with consumers before coding and ensures compliance with organizational guardrails."
+      ]
+    },
+    {
+      "visual": "A planning board groups product name, customer and data source above quality, governance and refresh fields."
+    }
+  ],
+  [
+    {
+      "title": "The road to the agile bank"
+    },
+    {
+      "items": [
+        "Treat governance as an accelerator.",
+        "Aim for high velocity and high control.",
+        "Replace repetitive sign-offs with automated guardrails.",
+        "Give each data product an owner and a quality guarantee."
+      ]
+    },
+    {
+      "visual": "An arrow rises across a control and velocity chart toward the Agile Bank."
+    }
+  ]
+]

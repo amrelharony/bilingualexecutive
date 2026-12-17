@@ -1,0 +1,158 @@
+[
+  [
+    {
+      "title": "Beyond sprints"
+    },
+    {
+      "text": "Agile as a strategic mindset in banking. Move from “Zombie Scrum” to creating value through observation and experimentation."
+    },
+    {
+      "visual": "Grid lines and an architectural drawing set up a new design for banking."
+    }
+  ],
+  [
+    {
+      "title": "Moving the body without the brain"
+    },
+    {
+      "items": [
+        "The ritual includes 9 am stand-ups, diagonal burndown charts, on-track Jira tickets and sticky notes.",
+        "The reality may include late delivery, a broken test environment, missing compliance input and features that earn no money."
+      ]
+    },
+    {
+      "visual": "An orderly grid of notes contrasts with a broken pattern of scattered red notes."
+    }
+  ],
+  [
+    {
+      "title": "Learning faster than you plan"
+    },
+    {
+      "items": [
+        "The Bó example describes a £100 million bet, fewer than 11,000 users and closure in six months.",
+        "Monzo developed with its community. The slide cites nine million customers and profitability."
+      ]
+    },
+    {
+      "visual": "The orange prediction line spends 18 months developing in secret before dropping at launch. The green line launches early and climbs by inspecting, adapting and growing."
+    }
+  ],
+  [
+    {
+      "title": "If bad news is punished, dashboards will lie"
+    },
+    {
+      "items": [
+        "The Microsoft case discusses the shift away from stack ranking toward a learning culture under Satya Nadella. The slide charts growth from $300 billion to over $3 trillion in market capitalization.",
+        "Inspection and adaptation depend on people reporting errors."
+      ]
+    },
+    {
+      "visual": "Fear causes people to hide mistakes. Hidden risks lead to failure, stronger punishment and renewed fear."
+    }
+  ],
+  [
+    {
+      "title": "The definition of done"
+    },
+    {
+      "items": [
+        "The code works.",
+        "Data lineage is documented.",
+        "The security scan passes.",
+        "The compliance checklist is verified."
+      ]
+    },
+    {
+      "visual": "A clipboard has four checked requirements. Compliance moves from a late gate into each sprint."
+    }
+  ],
+  [
+    {
+      "title": "The DBS “Gandalf” transformation"
+    },
+    {
+      "items": [
+        "The example describes DBS overcoming a reputation for slowness by requiring code to pass automated checks before merging.",
+        "The slide cites digital bank recognition, a 43% cost-to-income ratio and a shift from four releases per year to on-demand releases."
+      ]
+    },
+    {
+      "visual": "The pipeline checks encryption, logging, data privacy and 47 regulatory rules. Rejected changes stop. Verified changes reach release."
+    }
+  ],
+  [
+    {
+      "title": "Solving problems across departments"
+    },
+    {
+      "text": "In 2015 ING Netherlands organized cross-functional squads using the Spotify model. Members worked together on a problem. The case reports reducing time to market from weeks to days."
+    },
+    {
+      "visual": "A crossed-out handoff chain contrasts with a round table linking development, marketing, legal and data analysis."
+    }
+  ],
+  [
+    {
+      "title": "From police officer to safety inspector"
+    },
+    {
+      "text": "An audit report issued long after fieldwork catalogs historical problems. Early auditor involvement allows teams to correct risks during delivery."
+    },
+    {
+      "visual": "A six-month traditional audit arrow sits above three two-week sprint loops, each moving from finding to fix."
+    }
+  ],
+  [
+    {
+      "title": "The velocity trap"
+    },
+    {
+      "text": "Rapid coding with manual governance creates a review bottleneck. Risk and burnout can rise even when code is produced faster."
+    },
+    {
+      "visual": "AI generation enters a wide funnel at an illustrative 100× speed. Human review runs at 1× through a narrow opening before release."
+    }
+  ],
+  [
+    {
+      "title": "When code is cheap, strategy matters more"
+    },
+    {
+      "items": [
+        "The Klarna example cites daily GenAI use by 89% of employees.",
+        "Let AI help with syntax while people focus on strategy. Automate the definition of done and reinvest efficiency gains in architecture."
+      ]
+    },
+    {
+      "visual": "A balance tilts toward product strategy and architecture, away from syntax and coding."
+    }
+  ],
+  [
+    {
+      "title": "Agile governance for the entire bank"
+    },
+    {
+      "text": "Inspect and adapt based on what teams observe. Automate compliance checks to govern AI-assisted work at the speed it is produced."
+    },
+    {
+      "visual": "A layered model rests on psychological safety and transparency. Its core is empiricism, supported by the definition of done."
+    }
+  ],
+  [
+    {
+      "title": "Monday morning checklist"
+    },
+    {
+      "items": [
+        "Ask the team what small risk is being hidden. Silence can signal fear.",
+        "Compare time to code with time to security review. A tenfold difference highlights the review bottleneck.",
+        "Automate guardrails so teams can move safely."
+      ]
+    },
+    {
+      "visual": "A clipboard pairs a safety audit with a velocity check."
+    }
+  ]
+]

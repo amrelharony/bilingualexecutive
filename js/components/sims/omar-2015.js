@@ -85,7 +85,45 @@ document.addEventListener('alpine:init', () => {
             }
         ],
 
+        checkpoint: null,
+        restoring: false,
+        saveFailed: false,
+        init() {
+            // Only persist the authored choice IDs. Recompute every effect using the current model.
+            try {
+                const saved = JSON.parse(localStorage.getItem('book.omar2015.v1'));
+                if (!Array.isArray(saved?.choices) || !saved.choices.length || saved.choices.length > this.events.length ||
+                    !saved.choices.every((id,i)=>this.events[i].choices.some(c=>c.id===id))) return;
+                this.checkpoint = saved;
+                if (saved.done) this.resumeVisit();
+            } catch { /* An unreadable snapshot must never block starting over. */ }
+        },
+        saveVisit() {
+            if (this.restoring) return;
+            const data={choices:this.history.map(r=>r.choiceId),done:this.gameOver,review:Boolean(this.feedback)};
+            try {
+                if(data.choices.length) localStorage.setItem('book.omar2015.v1',JSON.stringify(data));
+                else localStorage.removeItem('book.omar2015.v1');
+                this.saveFailed=false;
+            } catch { this.saveFailed=true; }
+        },
+        resumeVisit() {
+            const saved=this.checkpoint;
+            if(!saved)return;
+            this.restoring=true;
+            try {
+                this.start();
+                for (const [index,id] of saved.choices.entries()) {
+                    const choice=this.currentEvent.choices.find(c=>c.id===id);
+                    if(!choice||this.gameOver)break;
+                    this.applyChoice(choice);
+                    if (!saved.review || index+1<saved.choices.length) this.nextDecision();
+                }
+            } finally {this.restoring=false;}
+            if(!this.gameOver)this.focusStep();
+        },
         focusStep() {
+            if(this.restoring)return;
             this.$nextTick(() => {
                 const heading = document.querySelector('.omar-sim .omar-step-title');
                 if (heading?.getClientRects().length) heading.focus();
@@ -93,7 +131,8 @@ document.addEventListener('alpine:init', () => {
         },
 
         start() {
-            try { Alpine.store('gamification')?.trackToolUse('omar2015', 'sims'); } catch (_) {}
+            this.checkpoint=null;
+            if(!this.restoring)try { Alpine.store('gamification')?.trackToolUse('omar2015', 'sims'); } catch (_) {}
             this.active = true;
             this.gameOver = false;
             this.day = 0;
@@ -105,6 +144,7 @@ document.addEventListener('alpine:init', () => {
                 documentsReady: false, paperBacklog: 0, riskAnalystAvailable: false, attemptsLeft: 6
             };
             this.currentEvent = this.events[0];
+            this.saveVisit();
             this.focusStep();
         },
 
@@ -131,7 +171,7 @@ document.addEventListener('alpine:init', () => {
             this.state.attemptsLeft -= 1;
 
             this.history.push({
-                day: this.day, eventId: this.currentEvent.id,
+                day: this.day, eventId: this.currentEvent.id, choiceId:c.id,
                 choiceLabel: c.label, msg: c.msg,
                 elapsed: fx.day || 0, stressChange: this.state.stress - previousStress,
                 stress: this.state.stress, stage: this.state.applicationStage
@@ -143,6 +183,7 @@ document.addEventListener('alpine:init', () => {
             } else {
                 this.feedback = this.history[this.history.length - 1];
             }
+            this.saveVisit();
             this.focusStep();
         },
 
@@ -150,6 +191,7 @@ document.addEventListener('alpine:init', () => {
             if (!this.feedback || this.gameOver) return;
             this.currentEvent = this.events[this.history.length];
             this.feedback = null;
+            this.saveVisit();
             this.focusStep();
         },
 
@@ -195,6 +237,7 @@ document.addEventListener('alpine:init', () => {
                 fintechMinutes, omarMinutesLost, speedMultiplier
             };
 
+            if(this.restoring)return;
             try {
                 const profile = Alpine.store('gamification');
                 profile?.trackGameComplete?.(verdictKey === 'BEAT_THE_BANK');

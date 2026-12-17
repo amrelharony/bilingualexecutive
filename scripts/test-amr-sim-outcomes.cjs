@@ -49,6 +49,8 @@ test('lookup tools use catalog matches and report empty results', () => {
     const { panel, readers } = fixture();
     panel.state = { translatorView: 'dict', searchQuery: 'private search text', filteredDictionary: [] };
     assert.equal(readers.translator(panel).caption, 'No matching translations.');
+    panel.state.filteredBoard = [{tech:'Cloud OPEX'}];
+    assert.equal(readers.translator(panel).caption, 'No matching translations. I found 1 board example.');
     panel.state.filteredDictionary.push({ banker: 'Board Pack', tech: 'Dashboard' });
     assert.equal(readers.translator(panel).caption, 'Board Pack · Dashboard');
     panel.state = { view: 'stack', visibleCount: 0 };

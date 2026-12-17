@@ -37,6 +37,7 @@ document.addEventListener('alpine:init', () => {
         if (field.validity.badInput) return name + ' needs a number.';
         if (field.id === 'forge-shields-volume-bankcapital' && field.validity.rangeUnderflow) return 'Bank capital must be greater than zero.';
         if (field.validity.valueMissing) return 'Enter a value for ' + name + '.';
+        if (field.id.includes('unbundle-prod-ceiling') && field.validity.rangeUnderflow) return 'Raise the ceiling to at least ' + field.min + '% or correct the current share.';
         if (field.validity.rangeUnderflow || field.validity.rangeOverflow) {
             if (field.min !== '' && field.max !== '') return name + ' must be between ' + field.min + ' and ' + field.max + '.';
             return name + (field.validity.rangeUnderflow ? ' must be at least ' + field.min : ' must be at most ' + field.max) + '.';
@@ -164,14 +165,13 @@ document.addEventListener('alpine:init', () => {
         const stale = document.createElement('div');
         stale.className = 'forge-review-changes';
         stale.hidden = true;
-        stale.append('Inputs have changed since this result. ');
         const refresh = document.createElement('button');
         refresh.type = 'button';
         refresh.textContent = 'Update result';
         stale.append(refresh);
         results.prepend(stale);
         const removeReview = window.RunReview.mount(tool, inputs, results, run);
-        let pending = false;
+        let pending = false, focusAtRun;
         let current = 0;
         let hasResult = false;
 
@@ -216,7 +216,8 @@ document.addEventListener('alpine:init', () => {
 
         function showStale(value) {
             stale.hidden = !value;
-            for (const button of results.querySelectorAll('.tool-prompt-action')) {
+            window.RunReview.draft(tool,value);
+            for (const button of results.querySelectorAll('.tool-prompt-action, [data-review-prompt]')) {
                 if (value && !button.disabled) {
                     button.dataset.forgeStale = '';
                     button.disabled = true;
@@ -248,6 +249,8 @@ document.addEventListener('alpine:init', () => {
                 event.stopImmediatePropagation();
                 return;
             }
+            focusAtRun = document.activeElement;
+            window.RunReview.decision(tool);
             pending = window.captureBookToolResult(tool);
         }
 
@@ -259,6 +262,7 @@ document.addEventListener('alpine:init', () => {
         results.addEventListener('click', editList, true);
         inputs.addEventListener('input', markChanged);
         inputs.addEventListener('change', markChanged);
+        inputs.addEventListener('amr-tool-input', markChanged);
         const updateGuide = () => Alpine.nextTick(() => guides[current].update());
         phone.addEventListener('change', updateGuide);
         select(0, false);
@@ -269,6 +273,7 @@ document.addEventListener('alpine:init', () => {
             }
             hasResult = Boolean(value && !value.error);
             nav.hidden = !hasResult;
+            window.RunReview.present(tool,hasResult ? value : null);
             grid.classList.toggle('forge-has-results', hasResult);
             guides[1].card.hidden = !hasResult;
             showStale(false);
@@ -281,6 +286,11 @@ document.addEventListener('alpine:init', () => {
                 pending();
                 pending = false;
                 if (phone.matches && grid.getClientRects().length) select(1, true);
+                else Alpine.nextTick(() => requestAnimationFrame(() => {
+                    if (!results.getClientRects().length || !hasResult || ![focusAtRun,run,document.body].includes(document.activeElement)) return;
+                    results.focus({preventScroll:true});
+                    results.scrollIntoView({block:'start', behavior:'instant'});
+                }));
             }
         }));
         cleanup(() => {
@@ -290,6 +300,7 @@ document.addEventListener('alpine:init', () => {
             results.removeEventListener('click', editList, true);
             inputs.removeEventListener('input', markChanged);
             inputs.removeEventListener('change', markChanged);
+            inputs.removeEventListener('amr-tool-input', markChanged);
             phone.removeEventListener('change', updateGuide);
             validator.destroy();
             guides.forEach(guide => guide.card.remove());

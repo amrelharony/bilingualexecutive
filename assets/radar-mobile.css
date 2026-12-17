@@ -212,3 +212,39 @@
     .radar-tool .grid-cols-2:has(> div > :is(input:not([type="range"]), select)) { grid-template-columns: 1fr; }
     .radar-tool .flex:has(> h3):has(> .flex > button) { flex-wrap: wrap; gap: .5rem; }
 }
+
+/* The report heading stays reachable after long forms at every width. */
+.app-shell .radar-tool .radar-report-nav:not([hidden]) {
+    display:flex; align-items:center; justify-content:space-between; gap: .75rem;
+    padding-bottom:.4rem; border-bottom:1px solid var(--shell-line);
+}
+.app-shell :is(.radar-report-nav button, .run-back, .run-undo button) {
+    background:var(--shell-fill); color:var(--shell-accent); border:1px solid var(--shell-line);
+    padding:.45rem .8rem; border-radius:.55rem; font-weight:600; min-height:44px;
+}
+.app-shell .run-undo {
+    display:flex; align-items:center; gap:.65rem; flex-wrap:wrap; padding:.5rem 2.5rem .5rem 0;
+    font-size:.94rem; color:var(--shell-ink); overflow-wrap:anywhere;
+}
+.app-shell [data-review-product], .app-shell [data-radar-page] { scroll-margin-block-start:1rem; }
+.app-shell .run-guide summary {
+    color:var(--shell-accent); font-weight:600; min-height:44px; padding:.65rem 0;
+    cursor:pointer;
+}
+.app-shell .run-guide .radar-result-note strong { display:none; }
+#app-content .run-headline:not([hidden]) {
+    margin-block:.75rem; color:var(--shell-ink); font:600 1.16rem/1.4 var(--edition-serif, Georgia, serif);
+    overflow-wrap:anywhere;
+}
+.app-shell .row-review-status { display:block; color:var(--shell-accent); font-weight:600; font-size:.88rem; }
+.app-shell .share-warning { display:block; font-size:.9rem; margin-bottom:.35rem; color:var(--shell-ink); }
+.app-shell :is(.run-back,.run-headline,.run-guide)[hidden] {display:none!important;}
+@media (max-width:699px) {
+    .app-shell .run-back { display:none; }
+    .app-shell [data-review-product] { scroll-margin-block-start:4rem; }
+}
+@media (min-width:700px) {
+    .app-shell :is(.forge-inputs,.forge-results,[data-radar-inputs],.radar-report-nav h3) {
+        scroll-margin-block-start: .8rem;
+    }
+}

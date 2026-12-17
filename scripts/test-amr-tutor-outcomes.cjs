@@ -11,6 +11,13 @@ const receipt=(tool,kind='result')=>({tool,kind,caption:'Current result',savedAt
 const ids=[...source('js/app.js').split('tools: {')[1].split('dashboardTools: [')[0]
     .matchAll(/\{ id: '([^']+)', label: '([^']+)'/g)].map(m=>m[1]);
 
+test('empty lookup results offer recovery without claiming a match',()=>{
+    const id='translator', r=receipt(id,'lookup');
+    const review=caption=>tutor.diagnose({id,receipt:{...r,caption}}).title;
+    assert.equal(review('No matching translations. I found 1 board example.'),'Try another search');
+    assert.equal(review('Cloud OPEX'),'Review your match');
+});
+
 // Exercise the same compiled, isolated factories served to the application.
 let ready;
 async function isolated() {

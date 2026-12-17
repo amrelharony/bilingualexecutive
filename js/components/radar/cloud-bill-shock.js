@@ -2,7 +2,7 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('cloudBillShockComponent', () => ({
         // Phase 2.5 — Cloud Bill Shock Diagnostic (Ch.5)
         // Detects FinOps hygiene leaks: idle resources, missing tags, no auto-shutdown,
-        // surprise OPEX growth. Outputs bill-shock probability, top leaks, savings prediction.
+        // surprise OPEX growth. The risk score and potential savings are planning estimates.
         loading: false,
         result: null,
 
@@ -46,8 +46,7 @@ document.addEventListener('alpine:init', () => {
             const mom = this.momGrowth;
             const cur = Math.max(0, parseFloat(this.spend.currentMonthly) || 0);
 
-            // Probability of bill-shock event in next 90 days
-            // Low hygiene + high MoM growth → high probability
+            // This capped points model has no calibrated probability or forecast horizon.
             const hygienePenalty = (100 - hygiene);                // 0..100
             const growthPenalty = mom === null ? 0 : Math.max(0, Math.min(50, mom * 5)); // each 1pp adds 5
             const shockProb = Math.min(100, Math.round(hygienePenalty * 0.7 + growthPenalty));
@@ -77,24 +76,31 @@ document.addEventListener('alpine:init', () => {
             // Verdict
             let verdict, color, desc;
             if (shockProb >= 75) {
-                verdict = 'IMMINENT BILL SHOCK';
+                verdict = 'HIGH EXPOSURE';
                 color = 'text-red-400';
-                desc = 'Hygiene is poor and spend is climbing. A surprise overrun in the next 90 days is highly likely. Stop new workloads until tagging + auto-shutdown are in place.';
+                desc = 'Check the survey and billing period. Verify which growth is planned before changing workloads.';
             } else if (shockProb >= 50) {
                 verdict = 'EXPOSED';
                 color = 'text-orange-400';
-                desc = 'Several FinOps levers are underused. The next product launch or migration will likely cause a bill spike.';
+                desc = 'Review cost controls and planned changes against actual billing records.';
             } else if (shockProb >= 25) {
                 verdict = 'WATCH-LIST';
                 color = 'text-yellow-400';
-                desc = 'Hygiene is okay, but anomaly detection and reserved-instance coverage are weak. Improve before scaling.';
+                desc = 'Check the lowest-rated controls with their owners.';
             } else {
                 verdict = 'HEALTHY FINOPS';
                 color = 'text-green-400';
-                desc = 'Tight hygiene, predictable spend. Maintain via continuous reviews.';
+                desc = 'Continue to check actual costs against the budget.';
             }
 
+            const review = window.RunReview?.snapshot?.('cloudbillshock');
+            const assumptions = this.questions.filter((q, index) =>
+                !review?.confirmed && !review?.reviewed?.includes(index)).map(q => q.id);
+            const assumedSpend = ['currentMonthly','threeMoAgo','prodPct'].filter(key =>
+                !review?.confirmed && !review?.spend?.includes(key));
+            const scenario = Boolean(assumptions.length || assumedSpend.length || !review?.personal);
             this.result = {
+                assumptions, assumedSpend, scenario, baseline: Number(this.spend.threeMoAgo), prodPct: Number(this.spend.prodPct),
                 hygieneScore: hygiene, shockProb, mom,
                 currentMonthly: cur, totalSavings, annualSavings,
                 topLeaks, leakTable, verdict, color, desc,
@@ -121,15 +127,17 @@ document.addEventListener('alpine:init', () => {
         generatePrompt() {
             if (!this.result) return '';
             const r = this.result;
-            const detail = this.questions.map((q, index) => `- ${q.text} → ${q.scale[r.radarValues[index]]}`).join('\n');
+            const detail = this.questions.map((q, index) => `- ${q.text} → ${q.scale[r.radarValues[index]]}${r.assumptions.includes(q.id) ? " (assumed)" : ""}`).join('\n');
             const leaks = r.topLeaks.map(l => `- ${l.lever}: ~$${l.savings.toLocaleString()}/mo recoverable`).join('\n');
-            return `ACT AS: A FinOps platform lead writing a 90-day remediation plan.
+            return `${r.scenario ? "Scenario preview. Verify all assumptions against actual invoices and controls." : "Reviewed scenario. Validate estimates against actual billing."}\nACT AS: A FinOps platform lead reviewing a 90-day plan.
 
 ## DATA (CLOUD BILL SHOCK)
-Current monthly spend: $${r.currentMonthly.toLocaleString()}
+Current monthly spend: $${r.currentMonthly.toLocaleString()}${r.assumedSpend.includes('currentMonthly') ? ' (assumed)' : ''}
+Three months ago: $${r.baseline.toLocaleString()}${r.assumedSpend.includes('threeMoAgo') ? ' (assumed)' : ''}
+Production share: ${r.prodPct}%${r.assumedSpend.includes('prodPct') ? ' (assumed)' : ''}
 Compound monthly change over 3 months: ${r.mom == null ? 'New spend, no previous base' : r.mom + '% / month'}
 FinOps hygiene score: ${r.hygieneScore}/100
-Bill-shock probability (90d): ${r.shockProb}%
+Exposure score: ${r.shockProb}/100. This is a planning score. Do not infer a likelihood or deadline from it.
 Verdict: ${r.verdict} — ${r.desc}
 
 ### Survey
@@ -137,23 +145,14 @@ ${detail}
 
 ### Top recoverable leaks
 ${leaks || "No recoverable leaks identified."}
-Estimated savings: $${r.totalSavings.toLocaleString()}/mo (~$${r.annualSavings.toLocaleString()}/yr)
+Illustrative potential savings before checking for overlap: $${r.totalSavings.toLocaleString()}/mo (~$${r.annualSavings.toLocaleString()}/yr)
 
 ## YOUR MISSION
 1. ${r.topLeaks.length ? 'Prioritize only the listed savings opportunities over the next 90 days.' : 'Check for overlooked costs before recommending cuts.'}
 2. ${r.topLeaks.length ? 'For the top lever, identify the owner, engineering dependencies and when to stop if savings fall short.' : 'Name the owner of the next cost review and the measurements to check.'}
 3. Define the FinOps KPI tree the CFO should see weekly (3 leading + 2 lagging metrics).
-4. Predict the political objections from Engineering / Product and pre-write the 1-line response to each.
-5. Draft the 100-word memo to the CTO arguing why FinOps needs a dedicated squad, not a hat worn by infra leads.
-
-TONE: Operational, blunt, ROI-first. End with: "If we don't, the next bill is on you."`;
-        },
-
-        copyPrompt() {
-            navigator.clipboard.writeText(this.generatePrompt()).then(() => {
-                try { Alpine.store('gamification')?.trackPromptGenerated('radar'); } catch (_) {}
-                if (typeof _toast === 'function') _toast('FinOps memo prompt copied.', 'success');
-            });
+4. List evidence that would invalidate the estimates, including overlapping savings.
+5. Draft a neutral 100-word CTO summary distinguishing verified figures from assumptions.`;
         }
     }));
 });

@@ -61,7 +61,7 @@
         const existing=panel.querySelector('.amr-scenario-open');
         if (!receipt(context)) {existing?.remove();return;}
         if (existing) return;
-        const target=panel.querySelector('.shop-action, .report-origin:not([hidden]), .tool-result-summary, .radar-result-note, .sim-model-note, .sim-outcome h3, .radar-report-nav')
+        const target=panel.querySelector('.report-origin:not([hidden])') || panel.querySelector('.shop-action, .tool-result-summary, .radar-result-note, .sim-model-note, .sim-outcome h3, .radar-report-nav')
             || panel.querySelector('[id$="-report"] h3, [x-show="result"] h3, [x-show="analysis"] h3');
         if (!target) return;
         const b=document.createElement('button');

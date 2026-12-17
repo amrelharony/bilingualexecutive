@@ -19,7 +19,6 @@ window.RadarRows = Object.freeze({
 });
 
 document.addEventListener('alpine:init', () => {
-    const phone = window.matchMedia('(max-width: 699px)');
 
     function button(label) {
         const element = document.createElement('button');
@@ -137,14 +136,23 @@ document.addEventListener('alpine:init', () => {
         title.tabIndex = -1;
         const edit = button('Edit inputs');
         toolbar.append(title, edit);
+        const guide = panel.querySelector(':scope > .radar-result-note');
+        if (guide) {
+            const details = document.createElement('details');
+            details.className = 'run-guide';
+            const label = document.createElement('summary');
+            label.textContent = guide.querySelector('strong')?.textContent || 'How to read this result';
+            guide.before(details);
+            details.append(label,guide);
+            details.hidden = true;
+        }
+        if (!inputs.hasAttribute('tabindex')) inputs.tabIndex = -1;
         const changed = document.createElement('div');
         changed.className = 'radar-recalculate';
         changed.hidden = true;
-        const status = document.createElement('span');
-        status.setAttribute('role', 'status');
-        status.textContent = 'Your inputs changed since this report.';
+        // The report's live region announces the draft against the saved baseline.
         const recalculate = button('Update results');
-        changed.append(status, recalculate);
+        changed.append(recalculate);
         panel.prepend(toolbar, changed);
         const removeReview = window.RunReview.mount(tool, inputs, panel, run);
 
@@ -152,7 +160,8 @@ document.addEventListener('alpine:init', () => {
         // Keep review unavailable until the user has run the edited scenario.
         function setStale(stale) {
             changed.hidden = !stale;
-            for (const action of panel.querySelectorAll('button.tool-prompt-action, button[data-radar-export]')) {
+            window.RunReview.draft(tool, stale);
+            for (const action of panel.querySelectorAll('button.tool-prompt-action, button[data-radar-export], button[data-review-prompt]')) {
                 if (stale && !action.disabled) {
                     action.dataset.radarStale = '';
                     action.disabled = true;
@@ -163,7 +172,11 @@ document.addEventListener('alpine:init', () => {
             }
         }
         const edited = event => {
-            if (showingResult && !event.target.closest('.radar-page-picker, .radar-page-moves, .run-review')) setStale(true);
+            if (!showingResult || event.target.closest('.radar-page-picker, .radar-page-moves, .run-review, .run-undo')) return;
+            setStale(true);
+            if (tool.matches('[x-data="dataSwampComponent"]')) {
+                Alpine.nextTick(() => { if (showingResult) setStale(window.RunReview.changed(tool)); });
+            }
         };
         const editedButton = event => {
             const control = event.target.closest('button');
@@ -195,6 +208,7 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
             focusAtRun = document.activeElement;
+            window.RunReview.decision(tool);
             requested = window.captureBookToolResult(tool);
         };
         run.addEventListener('click', onRun, true);
@@ -206,12 +220,14 @@ document.addEventListener('alpine:init', () => {
             }
             showingResult = !!result;
             toolbar.hidden = !result;
+            if (guide) guide.parentElement.hidden = !result;
+            window.RunReview.present(tool, result);
             setStale(false);
             if (!result || !requested) return;
             if (!result.error) requested();
             requested = false;
             Alpine.nextTick(() => requestAnimationFrame(() => {
-                if (phone.matches && panel.getClientRects().length &&
+                if (panel.getClientRects().length &&
                     (document.activeElement === focusAtRun || document.activeElement === run || document.activeElement === document.body)) {
                     focusSection(title);
                 }
@@ -225,6 +241,7 @@ document.addEventListener('alpine:init', () => {
             inputs.removeEventListener('change', edited);
             inputs.removeEventListener('amr-tool-input', edited);
             inputs.removeEventListener('click', editedButton);
+            if (guide) guide.parentElement.replaceWith(guide);
             toolbar.remove();
             changed.remove();
         });

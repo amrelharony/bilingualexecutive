@@ -60,7 +60,7 @@
                 details:trial.history.map(h=>h.dept+' · '+h.question)};
         }
         if(step>=a.events.length)return;
-        const trial={...patch,day:0,feedback:null,maxDays:a.maxDays,events:a.events,currentEvent:a.events[0],endGame,focusStep(){},
+        const trial={...patch,day:0,feedback:null,maxDays:a.maxDays,events:a.events,currentEvent:a.events[0],endGame,focusStep(){},saveVisit(){},
             state:{applicationStage:'NotStarted',stress:30,discountIntactPct:100,documentsReady:false,
                 paperBacklog:0,riskAnalystAvailable:false,attemptsLeft:6}};
         for(const [i,v] of choices.entries()){
@@ -69,7 +69,7 @@
             a.applyChoice.call(trial,c);
             if(i<step)a.nextDecision.call(trial);
         }
-        const {events,maxDays,endGame:unused,focusStep,...progress}=trial;
+        const {events,maxDays,endGame:unused,focusStep,saveVisit,...progress}=trial;
         return {patch:progress,summary:'Decision '+(step+1)+' of '+events.length,
             details:trial.history.map(h=>h.choiceLabel)};
     }

@@ -1,0 +1,65 @@
+/* Reading, discovery and comparison share the book's typography and palette. */
+.skip-section,#amr-chat .amr-jump{position:absolute;inset-inline-start:-9999px;top:0}
+.skip-section:focus,#amr-chat .amr-jump:focus{position:fixed;z-index:1000;inset-inline-start:8px;top:8px;padding:12px;background:var(--shell-action);color:var(--shell-action-ink);border-radius:6px}
+.finder-refine{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.finder-refine label{min-height:44px;display:flex;align-items:center;gap:8px;font-weight:600;font-size:.9rem}
+.finder-refine input{accent-color:var(--shell-accent);height:18px;width:18px}
+.finder-refine .finder-count{margin-block:0}
+.finder-results button span{min-width:0}
+.finder-results button small{display:block;overflow-wrap:anywhere;line-height:1.35;white-space:normal}
+.finder-results button .finder-vip{flex-shrink:0}
+.finder-empty button,.amr-retry-search{color:var(--shell-accent);font-weight:600;min-height:44px}
+.setting-section{font-size:.73rem;text-transform:uppercase;letter-spacing:.1em;font-weight:700;color:var(--shell-muted);padding:14px 10px 6px;border-top:1px solid var(--shell-line)}
+.setting-section:first-child{border:0;padding-top:7px}
+.sync-help,.simulation-preview{font-size:.92rem;line-height:1.5;color:var(--shell-muted)}
+.simulation-preview{background:var(--shell-selected);padding:12px;border-radius:6px}
+.amr-sync-controls .sync-help{margin-bottom:8px}
+.swamp-baseline{display:block;font-size:.85rem;font-weight:600;color:var(--shell-ink)}
+.editorial-book .book-last-task:not([hidden]){display:flex;align-items:center;gap:15px;background:var(--shell-selected);border-radius:8px;color:var(--shell-accent);text-align:left;width:100%;margin-bottom:16px;padding:12px 16px;font-size:.84rem}
+.book-last-task span{flex:1;overflow-wrap:anywhere}
+.book-last-task strong{display:block;font-size:1rem;color:var(--shell-ink)}
+.book-last-task[hidden],.has-last-result .book-resume{display:none!important}
+.directory-copy .sim-facts:not(:empty),.sim-feature{display:block;font-weight:600;color:var(--shell-accent);font-size:.8rem;line-height:1.4;margin-top:4px}
+.sim-feature{color:inherit;font-weight:400}
+.edition-collection .collection-feature:has(.sim-feature:not([style*="display: none"])){height:auto}
+.pilot-rules{margin-top:16px;text-align:left}
+.pilot-rules summary,.restart-visit{color:var(--shell-accent);padding:12px;min-height:44px;font-weight:700;cursor:pointer}
+.omar-intro .restart-visit{display:block;width:100%;text-align:center}
+.omar-workspace .omar-step-title{scroll-margin:110px 0 125px}
+#landing-page .welcome-promise{max-width:45ch;margin:14px 0;color:var(--ink);font:500 1rem/1.45 var(--edition-sans,system-ui)}
+#landing-page .welcome-actions button{white-space:normal;line-height:1.25}
+#landing-page .welcome-read{padding:8px 10px}
+@media(max-width:420px){#landing-page .welcome-read i{display:none}}
+/* Chat inherits the light or dark palette rather than introducing a third theme. */
+html[data-theme] #amr-chat{
+ --shell-bg:inherit;--shell-fill:inherit;--shell-ink:inherit;--shell-muted:inherit;--shell-line:inherit;
+ --shell-action:inherit;--shell-action-ink:inherit;--shell-selected:inherit;--shell-accent:inherit;
+ --amr-outline:var(--shell-line);--amr-shadow:transparent;--amr-script:var(--edition-serif,Georgia,serif);
+ border:1px solid var(--shell-line);border-radius:14px;box-shadow:0 12px 48px #0b262b30;
+}
+#amr-chat .amr-chat-heading h2{font:600 1.15rem/1.15 var(--edition-serif,Georgia,serif);transform:none;background:transparent;border:0;box-shadow:none;padding:0}
+#amr-chat .amr-chat-welcome>div,#amr-chat .amr-tool-query,#amr-chat .amr-chat-field,#amr-chat .amr-chat-thread>div:not(.amr-chat-avatar){border-width:1px;box-shadow:none;border-radius:8px}
+#amr-chat .amr-chat-field:focus-within,#amr-chat .amr-tool-query:focus-within{outline:2px solid var(--shell-accent);outline-offset:-2px}
+#amr-chat .amr-chat-welcome h3{font:600 1.25rem/1.24 var(--edition-serif,Georgia,serif)}
+#amr-chat .amr-book-tasks:not([hidden]){display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+#amr-chat .amr-book-tasks button{min-height:44px;text-align:center;flex:1 1 105px;color:var(--shell-accent);font-size:.9rem;line-height:1.2;background:var(--shell-selected);border-radius:7px;font-weight:650;padding:6px}
+#amr-chat .amr-chat-find{color:var(--shell-accent)}
+#amr-chat .amr-rate-hint{display:flex;flex-wrap:wrap;align-items:center}
+#amr-chat .amr-rate-hint span:not(:empty){flex-basis:100%}
+#amr-chat .amr-rate-hint span:empty{display:none}
+#amr-chat .amr-rate-hint button{min-height:44px;white-space:normal}
+#amr-chat .amr-short-menu{display:none}
+#amr-chat .amr-chat-bar{flex-shrink:0}
+#amr-chat.amr-low-height .amr-chat-bar{min-height:40px;height:42px;padding:0 2px}
+#amr-chat.amr-low-height .amr-chat-mark,#amr-chat.amr-low-height .amr-chat-subtitle{display:none}
+#amr-chat.amr-low-height .amr-chat-bar button{width:38px;min-width:38px;height:38px;min-height:38px}
+#amr-chat.amr-low-height .mascot-panel-inner:has(.amr-talk[hidden]){padding:0 3px 2px;overflow-y:auto}
+#amr-chat.amr-low-height .mascot-panel-inner:has(.amr-talk[hidden]) .mascot-chat{min-height:0;flex:1 1 0%;padding-block:4px}
+#amr-chat.amr-low-height .mascot-input-wrap:has(.amr-talk[hidden]):not([hidden]){display:flex;flex-wrap:wrap;gap:2px;padding:2px 0;align-items:center;flex:0 0 auto;position:relative}
+#amr-chat.amr-low-height .amr-talk[hidden] ~ .amr-chat-field{flex:1 1 0;min-width:0;margin:0;min-height:42px;padding-block:0}
+#amr-chat.amr-low-height .mascot-input-wrap:has(.amr-talk[hidden]) .amr-short-menu{display:block;min-height:42px;min-width:38px;color:var(--shell-accent)}
+#amr-chat.amr-low-height .mascot-input-wrap:has(.amr-talk[hidden]) :is(.amr-data-bar,.amr-chat-controls){display:none}
+#amr-chat.amr-low-height.amr-options-open .mascot-input-wrap:has(.amr-talk[hidden]) :is(.amr-data-bar,.amr-chat-controls){display:flex;z-index:10;position:absolute;left:0;right:0;background:var(--shell-fill);border:1px solid var(--shell-line);width:100%;margin:0;padding:0 4px;min-height:44px}
+#amr-chat.amr-low-height.amr-options-open .amr-chat-controls{bottom:100%}
+#amr-chat.amr-low-height.amr-options-open .amr-data-bar{bottom:calc(100% + 46px)}
+#amr-chat.amr-low-height .amr-talk[hidden] ~ .amr-voice-status:not(:empty){width:100%;order:-1}

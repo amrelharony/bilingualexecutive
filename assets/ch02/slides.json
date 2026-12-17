@@ -1,0 +1,169 @@
+[
+  [
+    {
+      "title": "Data, millstone or engine?"
+    },
+    {
+      "text": "Why are banks drowning in data while starving for information? The same records can be a liability or an asset."
+    },
+    {
+      "visual": "A swimmer pulled under by a weight faces an engine ready to deliver power."
+    }
+  ],
+  [
+    {
+      "title": "We have the gold but cannot mine it"
+    },
+    {
+      "items": [
+        "David, a senior risk analyst, must report commercial real estate exposure to the CFO by 2 pm.",
+        "The information already exists across a mainframe, a legacy platform and the cloud. Reconciling those systems turns the request into a Monday morning fire drill."
+      ]
+    },
+    {
+      "visual": "A timeline compares a modern automated query taking 15 seconds with five hours of manual spreadsheet work at a large bank."
+    }
+  ],
+  [
+    {
+      "title": "The shadow data economy"
+    },
+    {
+      "items": [
+        "When authors leave, manual processes break. Marketing and finance may disagree, and emailing unencrypted data creates exposure.",
+        "The London Whale case illustrates spreadsheet risk. A value-at-risk calculation used a sum instead of an average in the denominator. The example cites $6.2 billion in losses."
+      ]
+    },
+    {
+      "visual": "A board dashboard sits above the waterline. Submerged spreadsheets, links and formulas form the rest of the iceberg."
+    }
+  ],
+  [
+    {
+      "title": "The myth of the single view"
+    },
+    {
+      "text": "The Westpac case describes a missing link between 19.5 million international transactions and customer profiles. The slide cites 23 million anti-money-laundering breaches and an AUD 1.3 billion fine."
+    },
+    {
+      "visual": "A shattered customer profile separates the saver in the core, borrower in credit and lead in marketing."
+    }
+  ],
+  [
+    {
+      "title": "The green data trap"
+    },
+    {
+      "items": [
+        "Scope 3 reporting can require data about the footprint of borrowers. Lenders may lack detailed industry codes such as SIC or NACE.",
+        "The DWS case describes a raid involving 50 officers and marketing claims about ESG integration. The lesson is to keep evidence and trace data to its source."
+      ]
+    },
+    {
+      "visual": "A net-zero pledge peels back to reveal missing values in a borrower emissions table."
+    }
+  ],
+  [
+    {
+      "title": "The GenAI multiplier"
+    },
+    {
+      "items": [
+        "Missing information can appear as a blank in analytics or as an invented answer in generated text.",
+        "In the Air Canada example a chatbot gave incorrect bereavement policy information and the airline was held responsible."
+      ]
+    },
+    {
+      "visual": "Fragmented data enters an AI system. A confident refund message emerges, stamped false."
+    }
+  ],
+  [
+    {
+      "title": "The geology of the bank"
+    },
+    {
+      "items": [
+        "Modern apps speak JSON and use APIs.",
+        "Layers of middleware and wrappers translate between technologies.",
+        "Forty-year-old COBOL mainframes form the bedrock. A customer request passes through multiple generations of systems."
+      ]
+    },
+    {
+      "visual": "A cross section shows three levels. A city and phones sit above tangled cables, with old machinery below."
+    }
+  ],
+  [
+    {
+      "title": "Conway’s law"
+    },
+    {
+      "items": [
+        "Software often mirrors the organization chart.",
+        "In the Wells Fargo case, Retail was rewarded for sales while Risk could not see account use. The slide cites 3.5 million empty accounts."
+      ]
+    },
+    {
+      "visual": "Retail, Risk and Compliance keep separate databases. Arrows bounce inside each department."
+    }
+  ],
+  [
+    {
+      "title": "Leapfrogging in emerging markets"
+    },
+    {
+      "items": [
+        "The slide contrasts decades of legacy infrastructure with faster development in Brazil and Egypt.",
+        "Egypt’s InstaPay went directly to instant settlement, with 800 million transactions in the first two years in this example. Isolate legacy components while building the new service."
+      ]
+    },
+    {
+      "visual": "A knot of old wires represents legacy debt. A cloud and lightning bolt represent instant settlement."
+    }
+  ],
+  [
+    {
+      "title": "From exhaust to product"
+    },
+    {
+      "items": [
+        "Keeping data just in case creates risk. The Equifax example cites the exposure of 147 million people’s information.",
+        "Manage data as a product and remove obsolete copies. The Capital One example describes closing eight data centers, moving to cloud infrastructure and reducing provisioning from months to minutes."
+      ]
+    },
+    {
+      "visual": "Old filing cabinets contrast with a managed data pipeline."
+    }
+  ],
+  [
+    {
+      "title": "The legacy modernization ladder"
+    },
+    {
+      "items": [
+        "Encapsulate. Place API wrappers around COBOL.",
+        "Differentiate. Buy generic ledgers and build distinctive capabilities.",
+        "Strangle. Run a cloud database alongside the original and feed both.",
+        "Migrate. Shift traffic incrementally, from 1% to 5% to 50% and onward.",
+        "Decommission. Retire the mainframe only once the transition is safe."
+      ]
+    },
+    {
+      "visual": "Five ascending steps replace a single high-risk rewrite."
+    }
+  ],
+  [
+    {
+      "title": "The bilingual imperative"
+    },
+    {
+      "items": [
+        "Audit risk models that depend on fragile versioned spreadsheets.",
+        "Ground GenAI in verified source data.",
+        "Improve interfaces to reduce errors. The slide cites Citigroup’s $500 million interface example. Clean data powers the bank."
+      ]
+    },
+    {
+      "visual": "Three cards connect risk models, trusted source data and interface design."
+    }
+  ]
+]

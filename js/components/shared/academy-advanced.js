@@ -6,6 +6,7 @@ document.addEventListener('alpine:init', () => {
         BOOKMARKS: 'bilingual_bookmarks',
         ACTIVITY: 'bilingual_activity_log',
         QUIZ_SCORES: 'bilingual_quiz_scores',
+        QUIZ_DRAFT: 'bilingual_quiz_draft_v1_',
         ANALYTICS: 'bilingual_analytics',
     };
 
@@ -231,19 +232,6 @@ document.addEventListener('alpine:init', () => {
                     });
                 }
 
-                // Quiz Score Radar
-                const radarEl = document.getElementById('analyticsQuizRadar');
-                if (radarEl) {
-                    if (this.analyticsCharts.radar) this.analyticsCharts.radar.destroy();
-                    const scores = this.getQuizScores();
-                    const labels = Array.from({ length: 10 }, (_, i) => `Ch ${i + 1}`);
-                    const values = labels.map((_, i) => scores[i + 1]?.best || 0);
-                    this.analyticsCharts.radar = window.ChartHelpers.mount(radarEl, {
-                        type: 'radar',
-                        data: { labels, datasets: [{ label: 'Best Score %', data: values, borderColor: '#f472b6', backgroundColor: 'rgba(244,114,182,0.15)', pointBackgroundColor: '#f472b6' }] },
-                        options: { responsive: true, scales: { r: { min: 0, max: 100, grid: { color: chartGridColor }, angleLines: { color: chartGridColor }, pointLabels: { color: chartLabelColor, font: { size: 11 } }, ticks: { display: false } } }, plugins: { legend: { display: false } } }
-                    });
-                }
             }, 100);
         },
 
@@ -289,16 +277,18 @@ document.addEventListener('alpine:init', () => {
             return true;
         },
 
-        getDueCount(chapterId, deckLength) {
+        dueCards(chapterId, deckLength) {
             const cards = loadJSON(STORAGE_KEYS.SPACED_REP, {});
-            const today = todayKey();
-            let due = 0;
+            const today = todayKey(), due = [];
             for (let i = 0; i < deckLength; i++) {
-                const key = `${chapterId}_${i}`;
-                const c = cards[key];
-                if (!c || c.nextReview <= today) due++;
+                const card = cards[chapterId + '_' + i];
+                if (!card || card.status === 'learning' || card.nextReview <= today) due.push(i);
             }
             return due;
+        },
+
+        getDueCount(chapterId, deckLength) {
+            return this.dueCards(chapterId, deckLength).length;
         },
 
         getRetentionStats(chapterId, deckLength) {
@@ -318,127 +308,379 @@ document.addEventListener('alpine:init', () => {
 
         quizData: {
             1: [
-                { q: "What is the 'Fintech Tsunami'?", opts: ["A new banking regulation", "The unbundling of banking by agile competitors", "A type of cryptocurrency", "A merger strategy"], correct: 1, explain: "Fintech companies are dismantling the universal bank model by offering specialized, superior services." },
-                { q: "What does 'Interchange Zero' refer to?", opts: ["Free ATM withdrawals", "Neobanks subsidizing payments to acquire users cheaply", "Zero-fee wire transfers", "Blockchain settlement"], correct: 1, explain: "Neobanks use interchange-zero strategies to acquire customers at near-zero cost." },
-                { q: "What is 'lazy loyalty' in banking?", opts: ["Customer retention through rewards", "Customers staying due to switching friction, not satisfaction", "Brand loyalty programs", "Employee retention strategy"], correct: 1, explain: "Traditional banks rely on switching costs rather than genuine customer satisfaction." },
-                { q: "Which model is described as 'dead'?", opts: ["Digital-only banking", "The Universal Bank model", "Open banking", "Investment banking"], correct: 1, explain: "The book argues the one-size-fits-all universal bank is being dismantled." },
-                { q: "What is the 'Dumb Pipe' risk?", opts: ["Network infrastructure failure", "Banks becoming invisible commodity utilities", "Data pipeline errors", "API rate limiting"], correct: 1, explain: "Banks risk becoming invisible infrastructure while fintechs own the customer relationship." }
+                { q: "What illustrates the “Fintech Tsunami”?",
+                  opts: ["Two banks merge their retail and business operations","One bank standardizes every branch on the same software","Specialists win payments, loans and savings separately","A lender sells more services through its existing branches"],
+                  ids: ["e37fcc11db","b6a078a795","6e1b67c7d6","84791ac41a"], correct: 2,
+                  explain: "A specialist can win one service at a time. Customers can assemble their own bundle across providers." },
+                { q: "A new entrant subsidizes everyday payments. What strategic benefit could justify the cost?",
+                  opts: ["Raising the margin on each current payment","Acquiring customers for other services","Reducing the number of active accounts","Increasing the yield of its existing loan book"],
+                  ids: ["754d98843b","8962e67e49","c36aa4509a","229b1631bc"], correct: 1,
+                  explain: "Lower payment fees can attract frequent use and create an opening to offer other products." },
+                { q: "A customer stays because moving salary payments and direct debits is difficult. What explains this retention?",
+                  opts: ["Trust built through consistent service","A reward for holding several products","Preference for face-to-face banking","Switching friction, or “lazy loyalty”"],
+                  ids: ["37968526aa","a65eb66119","5e5d624267","36a816993c"], correct: 3,
+                  explain: "The customer is avoiding the effort of moving. Easier account switching may expose underlying dissatisfaction." },
+                { q: "Which model faces the most direct challenge when customers choose a different specialist for each need?",
+                  opts: ["A universal bank selling a full bundle","A lender focused on one kind of loan","A platform that compares multiple providers","A payments specialist with low fees"],
+                  ids: ["3ecd966001","bc8727cd4a","d066eafb07","00e7941bb2"], correct: 0,
+                  explain: "The universal bank depends on keeping several services together in one customer relationship." },
+                { q: "A bank settles transactions while another company owns the app and sets the customer experience. What risk does the bank face?",
+                  opts: ["Relying too heavily on branch referrals","Making too many direct sales online","Competing with its own premium card","Becoming an interchangeable utility"],
+                  ids: ["c3ee341b94","47b0c10458","96da04230d","7fd9b7337a"], correct: 3,
+                  explain: "The bank supplies essential infrastructure while the platform controls the relationship. The book calls this the “Dumb Pipe” risk." }
             ],
             2: [
-                { q: "How should banks treat data according to the book?", opts: ["Like oil (hoard it)", "Like water (it must flow)", "Like gold (lock it away)", "Like sand (it's everywhere)"], correct: 1, explain: "Data must flow through the organization to create value, not be hoarded." },
-                { q: "What is a 'Data Swamp'?", opts: ["A data lake with poor governance", "A type of database", "An analytics tool", "A backup strategy"], correct: 0, explain: "A Data Swamp is what happens when a Data Lake lacks proper governance and quality controls." },
-                { q: "What architecture is recommended for data?", opts: ["Monolithic warehouse", "Data Mesh with domain ownership", "Single centralized lake", "Flat file system"], correct: 1, explain: "Data Mesh assigns ownership to domain teams rather than centralizing everything." },
-                { q: "Why do monolithic data warehouses fail?", opts: ["Too expensive", "They create bottlenecks and single points of failure", "Not enough storage", "Too fast"], correct: 1, explain: "Centralized ownership creates bottlenecks as every team depends on one data team." },
-                { q: "What is domain-oriented data ownership?", opts: ["IT owns all data", "Each business domain owns and serves its data", "External vendors manage data", "Data is unowned"], correct: 1, explain: "Domain teams own, produce, and serve their data as a product." }
+                { q: "A lender needs verified customer data held in another division. Which action reflects the book’s view of data as water?",
+                  opts: ["Copy the records into a private spreadsheet","Keep the records within the original team","Provide a governed feed for approved uses","Create a second customer register in lending"],
+                  ids: ["9b065e3c92","58abddfec8","de6a32a1d3","7a2a3cab41"], correct: 2,
+                  explain: "Value comes from helping data flow safely to the people who can use it." },
+                { q: "Which observation best identifies a data swamp?",
+                  opts: ["Teams cannot establish a dataset’s origin or quality","Data arrives from several different source systems","Analysts retain raw files for future investigations","Storage has expanded faster than the customer base"],
+                  ids: ["f6e857d16f","d9ea7cf691","2a276c4f19","f40ef92553"], correct: 0,
+                  explain: "Without ownership, provenance and quality controls, a large data lake becomes difficult to trust." },
+                { q: "Which design gives each business domain responsibility for its published data?",
+                  opts: ["A shared warehouse run by a reporting team","A data mesh with domain-owned products","A central archive organized by source","A single analytics team handling every request"],
+                  ids: ["ce18bab159","4cf2d7c3d2","f61856cdd1","868179fd0f"], correct: 1,
+                  explain: "A data mesh gives domains ownership while shared standards make products usable across teams." },
+                { q: "Every change to a bank’s warehouse must go through one specialist team. Which risk grows as more teams need changes?",
+                  opts: ["Domains release incompatible updates independently","Requests queue behind one shared dependency","Data owners negotiate too many bilateral contracts","Analysts deploy changes without central oversight"],
+                  ids: ["f4db8f33a4","669dc23cf0","bca1587651","c3e75fdff5"], correct: 1,
+                  explain: "A single team becomes a bottleneck. Its capacity limits the delivery speed of every consumer." },
+                { q: "What would a lending team do if it treated its data as a product?",
+                  opts: ["Ask consumers to reconcile differences after delivery","Transfer loan files to IT and close the delivery ticket","Provide a one-time extract to each reporting analyst","Publish loan data with a named owner and quality targets"],
+                  ids: ["d9849470ca","c439555161","149b7217c9","4a9e803faf"], correct: 3,
+                  explain: "Product ownership includes serving users, maintaining quality and resolving issues after publication." }
             ],
             3: [
-                { q: "What is 'Cultural Debt'?", opts: ["Financial obligations", "Accumulated organizational dysfunction that slows change", "Technical debt in culture apps", "HR budget deficit"], correct: 1, explain: "Cultural debt is the hidden cost of dysfunctional behaviors and processes." },
-                { q: "What does a 'Watermelon Report' look like?", opts: ["Green outside, red inside", "All red", "All green", "Yellow throughout"], correct: 0, explain: "Green on the outside (looks fine) but red on the inside (hiding real problems)." },
-                { q: "What kills psychological safety?", opts: ["Too much autonomy", "Punishing failure", "Remote work", "Flat hierarchies"], correct: 1, explain: "When failure is punished, people hide problems instead of surfacing them early." },
-                { q: "What is the HiPPO effect?", opts: ["A data analysis method", "Highest Paid Person's Opinion dominates decisions", "A hiring framework", "A testing protocol"], correct: 1, explain: "HiPPO: decisions driven by the highest-paid person rather than data." },
-                { q: "How does the book recommend making decisions?", opts: ["By committee vote", "By data, not by hierarchy", "By external consultants", "By senior leadership only"], correct: 1, explain: "Data-driven decision making removes bias and hierarchy from the process." }
+                { q: "What is an example of cultural debt?",
+                  opts: ["An old platform needs a costly version upgrade","A business unit has borrowed against next year’s budget","Teams routinely hide delays because bad news draws blame","A project has postponed a set of integration tests"],
+                  ids: ["c234d42e4b","e23911c32b","51a715e612","e057f43f53"], correct: 2,
+                  explain: "Repeated behaviors such as hiding problems can accumulate and make future change harder." },
+                { q: "Which status update fits a “Watermelon Report”?",
+                  opts: ["Red dashboard with a published recovery plan","Amber dashboard awaiting customer validation","Green dashboard after independent acceptance","Green dashboard despite a failed end-to-end test"],
+                  ids: ["2846ccd23a","3e5bbdd6a1","cfb5292085","b405409251"], correct: 3,
+                  explain: "The outside looks healthy while the underlying work is in trouble. Ask to see a working transaction." },
+                { q: "Which response makes it less likely that a team will report the next near miss?",
+                  opts: ["Rank the people involved publicly by blame","Review the sequence of events with the team","Offer a confidential route for reporting risks","Assign an owner to improve the failed control"],
+                  ids: ["5caf78189a","2371a632f2","c739a51afb","383bcf3fff"], correct: 0,
+                  explain: "Punishment makes early disclosure personally risky and can delay the next warning." },
+                { q: "What is the HiPPO effect?",
+                  opts: ["The group favors the forecast with the largest benefit","Risk approval takes longer than implementation","Teams copy the most successful competitor’s strategy","The highest-paid person’s view overrides the evidence"],
+                  ids: ["245e3bb761","a289b454f7","ebf86e2fd5","46a657d8de"], correct: 3,
+                  explain: "Seniority can outweigh evidence in a discussion, especially when junior staff feel unsafe challenging it." },
+                { q: "Two executives disagree about why customers abandon a form. What is the most useful next step?",
+                  opts: ["Adopt the view of the executive who owns the budget","Observe drop-offs and test a specific explanation","Average the two executives’ abandonment forecasts","Ask the steering committee to vote on the cause"],
+                  ids: ["a0be2f83a0","8091162263","a8869a5f42","cda97bd35b"], correct: 1,
+                  explain: "Observed customer behavior gives the team a way to test competing explanations." }
             ],
             4: [
-                { q: "What does empiricism ask a team to do when customer evidence challenges its plan?", opts: ["Protect the original forecast", "Move the deadline", "Inspect the evidence and adapt the plan", "Wait for the annual review"], correct: 2, explain: "Empiricism uses observed results to decide what to try next." },
-                { q: "Which demonstration would have exposed the Sterling Bank team's problem?", opts: ["A burndown chart", "A customer transaction running end to end", "A sprint attendance report", "A presentation about the design"], correct: 1, explain: "The team had completed sprints while its feature still could not process a real transaction." },
-                { q: "How can a bank make its Definition of Done safer?", opts: ["Include security and compliance checks", "Defer testing until rollout", "Measure how many meetings were held", "Extend each sprint by a week"], correct: 0, explain: "Teams can verify security and compliance as part of completing each increment." },
-                { q: "Which signal suggests a team is practising Zombie Scrum?", opts: ["Customers attend reviews", "The team tests assumptions", "Leaders welcome bad news", "The plan stays fixed despite new evidence"], correct: 3, explain: "Agile ceremonies lose their purpose when teams cannot act on what they learn." },
-                { q: "What makes it easier for a team to surface bad news early?", opts: ["A larger dashboard", "Psychological safety", "More detailed forecasts", "Individual performance rankings"], correct: 1, explain: "People raise risks sooner when speaking up does not invite blame." }
+                { q: "New customer evidence contradicts the delivery plan. How does an empirical team respond?",
+                  opts: ["Protect the forecast until the entire release ships","Record the exception for the annual planning cycle","Inspect the evidence and adapt its next experiment","Adjust the status report to reflect planned progress"],
+                  ids: ["eb69523397","04b64d0e90","e109083c05","4b393181dc"], correct: 2,
+                  explain: "An empirical team uses observed outcomes to decide what to try next." },
+                { q: "Which demonstration would have exposed the Sterling Bank team’s problem?",
+                  opts: ["A report of accepted user stories","A walkthrough of the approved prototype","A customer transaction running end to end","A graph of sprint velocity over time"],
+                  ids: ["030fc1c6bd","0739cda6bd","a0b688a5b1","5c1bc8510d"], correct: 2,
+                  explain: "The team had completed sprints while its feature still could not process a real transaction." },
+                { q: "Which change improves the Definition of Done for a regulated feature?",
+                  opts: ["Ask the owner to book a review after handover","Require evidence of relevant security and compliance checks","Record testing as a separate future backlog item","Set a target number of tests for each development team"],
+                  ids: ["dd3c594013","025cb4e731","471b4ca3cd","9e82260871"], correct: 1,
+                  explain: "A shared definition lets the team verify the controls before declaring an increment complete." },
+                { q: "Which signal points to Zombie Scrum?",
+                  opts: ["Customers challenge the team during a review","A team drops a feature after an unsuccessful trial","Developers and compliance officers plan together","The plan stays fixed despite contrary evidence at reviews"],
+                  ids: ["c1c299112a","71bfa6b493","ac0fcf81df","5806c9d14a"], correct: 3,
+                  explain: "Ceremonies have little value when the team cannot act on what it learns." },
+                { q: "A developer spots a risk hours before a demo. What makes early disclosure more likely?",
+                  opts: ["A leader who thanks people for flagging risks","An individual ranking based on defect counts","A larger dashboard showing delivery dates","A promise that no milestones will move"],
+                  ids: ["dfb91b1894","1664775af5","ac2b26bc96","3f737ccbdc"], correct: 0,
+                  explain: "Psychological safety makes it easier to raise a risk while there is still time to respond." }
             ],
             5: [
-                { q: "What is 'Governance as Code'?", opts: ["Writing legal documents", "Automating compliance checks in CI/CD pipelines", "A programming language", "Manual audit processes"], correct: 1, explain: "Embed governance rules as automated checks rather than manual review boards." },
-                { q: "What are 'Gatekeepers' in the context of governance?", opts: ["Security guards", "Manual review boards that create bottlenecks", "API gateways", "Access controls"], correct: 1, explain: "Manual review boards slow everything down and become organizational bottlenecks." },
-                { q: "What should replace Gatekeepers?", opts: ["More managers", "Guardrails — automated policy checks", "External auditors", "No governance"], correct: 1, explain: "Automated guardrails enforce rules without creating human bottlenecks." },
-                { q: "Complete the quote: 'If it's not automated...'", opts: ["...it's artisan", "...it's not governed", "...it's manual", "...it's agile"], correct: 1, explain: "Manual governance is unreliable; true governance must be automated and consistent." },
-                { q: "Where should compliance checks run?", opts: ["In board meetings", "In the CI/CD pipeline", "Annually", "On paper"], correct: 1, explain: "Embedding checks in the pipeline ensures every change is validated automatically." }
+                { q: "What does governance as code look like in a deployment pipeline?",
+                  opts: ["A shared folder stores the latest policy documents","A ticket reminds a manager to review each release","A dashboard records the dates of committee meetings","A test blocks a release that violates an approved rule"],
+                  ids: ["4a30734d6f","c4beab4c73","f606199149","f4231ec9c0"], correct: 3,
+                  explain: "An executable check applies the policy consistently and produces evidence for each release." },
+                { q: "Which part of a release process is acting as a manual gatekeeper?",
+                  opts: ["A tool that records the results of automated checks","A service that verifies encryption for each build","A committee that approves each routine deployment","A team that updates the policy when regulations change"],
+                  ids: ["d3b3ac243d","a9d5d4fa40","d6ef8856d8","a3d4b8a0f4"], correct: 2,
+                  explain: "A queue for routine human approval can delay every deployment, including low-risk changes." },
+                { q: "How can a bank replace repetitive approvals without weakening control?",
+                  opts: ["Automate standard checks and escalate exceptions","Combine all approvals into one monthly meeting","Increase the number of forms submitted per change","Rotate reviewers between business units each week"],
+                  ids: ["8bb275b071","1d91a673a1","2dd3d4be6c","17ce557373"], correct: 0,
+                  explain: "Automated guardrails handle routine cases. Exceptions still reach people who can assess them." },
+                { q: "What would give an auditor the clearest evidence that a deployment met a specific control?",
+                  opts: ["A screenshot of a policy from the intranet","A dated test result tied to that release and rule","An attendance list for compliance training","A copy of the team’s annual risk assessment"],
+                  ids: ["8e1dde07b1","ba2c910649","14985e2b11","991c769aec"], correct: 1,
+                  explain: "Release-specific evidence links a control to the change it evaluated." },
+                { q: "Where should a repeatable software policy check run to catch problems early?",
+                  opts: ["In the month-end operating review","In the delivery pipeline on each relevant change","During the annual audit of the portfolio","After customers report production incidents"],
+                  ids: ["2f546026dc","049b05aa6c","dc3e1e9014","c15d875c78"], correct: 1,
+                  explain: "Testing during delivery catches a violation while the change is still in the team’s hands." }
             ],
             6: [
-                { q: "What's the difference between Project and Product?", opts: ["Budget vs revenue", "Temporary vs long-lived teams that iterate", "Waterfall vs scrum", "Internal vs external"], correct: 1, explain: "Projects disband after delivery; Products have long-lived teams that continuously improve." },
-                { q: "What does 'Fund teams, not projects' mean?", opts: ["Pay people more", "Invest in persistent teams rather than temporary initiatives", "Outsource projects", "Reduce headcount"], correct: 1, explain: "Persistent teams accumulate knowledge; project teams lose it when they disband." },
-                { q: "What is the 'Metro Map' strategy?", opts: ["A subway navigation tool", "Gradual modernization through parallel tracks", "A project management tool", "A testing framework"], correct: 1, explain: "Modernize gradually through parallel tracks rather than risky big-bang rewrites." },
-                { q: "Why do big-bang transformations fail?", opts: ["Too cheap", "Too much risk concentrated in one massive change", "Not enough people", "Too fast"], correct: 1, explain: "Concentrating all risk in one large change creates catastrophic failure potential." },
-                { q: "What is a 'Value Stream'?", opts: ["Revenue forecast", "End-to-end flow of delivering value to customers", "A type of meeting", "Financial reporting"], correct: 1, explain: "A value stream maps the complete flow from concept to customer value delivery." }
+                { q: "What changes when a bank moves from a project team to a product team?",
+                  opts: ["The team stays responsible for outcomes after launch","The team hands over ownership once the budget ends","A new team handles every subsequent release","Delivery ends when the original scope is accepted"],
+                  ids: ["d94b30c002","b9b8d6e44f","9e2aaf2090","460ece04db"], correct: 0,
+                  explain: "Product teams stay with a customer problem and learn from the results of each release." },
+                { q: "What does funding a team mean in practice?",
+                  opts: ["Approve a new staffing request for every feature","Disband the team and bid out the next phase","Invest in continuing capacity around a customer outcome","Allocate all funds against a fixed list of deliverables"],
+                  ids: ["531d3c9442","393c882e64","c6732870a8","6fcd79b2fe"], correct: 2,
+                  explain: "Keeping a team together lets it retain domain knowledge and adapt priorities." },
+                { q: "Which modernization plan fits the chapter’s staged approach?",
+                  opts: ["Replace all core functions during one cutover","Move one capability at a time with a fallback route","Rewrite each component before any one goes live","Defer customer testing until every system is migrated"],
+                  ids: ["bdaf9860c5","048fa988b4","80cdad2b6e","6e90f8c73b"], correct: 1,
+                  explain: "Staged migration allows the bank to validate each step and learn before widening the change." },
+                { q: "Why can one large cutover be difficult to recover from?",
+                  opts: ["Many dependencies change at once, complicating rollback","Small releases expose defects before the full rollout","Different user groups try the change at different times","Teams learn how to operate each service in isolation"],
+                  ids: ["5b317cbc20","02fde23e8e","6913f41eea","be7d83c712"], correct: 0,
+                  explain: "A single cutover concentrates risk and makes it harder to isolate the source of a problem." },
+                { q: "Which description captures a lending value stream?",
+                  opts: ["The finance department’s quarterly revenue estimate","The list of servers supporting the application","The time developers spend writing loan software","The steps from a customer’s application to funding"],
+                  ids: ["612239b1d1","c40c0d4b2a","3e0a975de8","18c2aeed3b"], correct: 3,
+                  explain: "A value stream follows the work through handoffs until a customer receives the benefit." }
             ],
             7: [
-                { q: "What is a 'Lighthouse Pilot'?", opts: ["A navigation system", "A small, visible project that proves transformation value", "A testing tool", "A hiring program"], correct: 1, explain: "A lighthouse pilot demonstrates value at small scale before organization-wide rollout." },
-                { q: "Why must a pilot be visible?", opts: ["For marketing", "To build political capital and inspire wider adoption", "For compliance", "For documentation"], correct: 1, explain: "Visibility creates momentum and proves the new way of working actually works." },
-                { q: "What is the biggest risk of a pilot?", opts: ["Success", "It stays a pilot and never scales", "Cost", "Timeline"], correct: 1, explain: "Many pilots succeed but never scale because there's no plan for broader adoption." },
-                { q: "How should pilot success be measured?", opts: ["By committee opinion", "By predefined business KPIs", "By team satisfaction", "By lines of code"], correct: 1, explain: "Define measurable business outcomes before starting so success is objective." },
-                { q: "What makes a good pilot candidate?", opts: ["The biggest project", "A bounded problem with measurable outcomes and visible impact", "The cheapest option", "A legacy system"], correct: 1, explain: "Choose problems that are bounded, measurable, and visible to leadership." }
+                { q: "Which proposal best fits a lighthouse pilot?",
+                  opts: ["Replace the whole core before demonstrating any benefit","Improve one visible customer journey with a measurable target","Fund several broad initiatives with one shared deadline","Run a technology showcase disconnected from customer use"],
+                  ids: ["1833da9f58","d0c80c3412","8152e58975","61300fa100"], correct: 1,
+                  explain: "A focused pilot makes the value of a new way of working visible at a manageable scale." },
+                { q: "Why show a successful pilot to other business units?",
+                  opts: ["Guarantee that each unit receives an identical budget","Eliminate the need to compare local customer needs","Give peers evidence they can use to adopt the approach","Make the pilot team responsible for all future changes"],
+                  ids: ["a4bd1e1965","3f8d2c68d6","10c1a0d781","e32b074729"], correct: 2,
+                  explain: "Visible results help potential adopters assess the approach and win support for their own experiments." },
+                { q: "A pilot hit its targets, yet no other team uses it. What should leaders investigate?",
+                  opts: ["Whether the launch event reached enough journalists","Whether the pilot met its original staffing estimate","Who owns adoption and the path to scaling","How many slides were included in the final review"],
+                  ids: ["71983359ab","e780b7116c","3726337adb","f4b943118d"], correct: 2,
+                  explain: "A successful trial can stall if nobody owns the next stage or helps other teams adopt it." },
+                { q: "Which measure gives the strongest evidence of success for a faster loan pilot?",
+                  opts: ["Change in time to funding against a baseline","Number of developers assigned to the pilot","Number of demonstrations given to executives","Percentage of planned screens implemented"],
+                  ids: ["f8fd963dec","e3992ac31b","8d501f4a3b","170331d401"], correct: 0,
+                  explain: "A baseline and a target tied to customer value let the team judge whether delivery improved the outcome." },
+                { q: "Which pilot offers the clearest test within 90 days?",
+                  opts: ["Redesign every product across three countries","Migrate the full customer archive and every channel","Agree a ten-year vision for the enterprise architecture","Cut delays in one high-volume loan approval step"],
+                  ids: ["b7936d01a1","71b955bcbf","20bdeeac9d","c018b39f9f"], correct: 3,
+                  explain: "A bounded problem with visible pain and an observable result makes progress easier to test." }
             ],
             8: [
-                { q: "What is a 'Bilingual Executive'?", opts: ["Someone who speaks two languages", "A leader fluent in both business and technology", "A translator", "A consultant"], correct: 1, explain: "A leader who can bridge the gap between business strategy and technical execution." },
-                { q: "What is the 'Translation Gap'?", opts: ["Language barrier", "The disconnect between business and technology leaders", "A software bug", "A skills gap"], correct: 1, explain: "Business and tech speak different languages, causing billions in failed transformations." },
-                { q: "What do Bankers optimize for?", opts: ["Speed and agility", "Stability, compliance, and predictable returns", "Innovation", "Market share"], correct: 1, explain: "Bankers prioritize stability and regulatory compliance above all else." },
-                { q: "What do Technologists optimize for?", opts: ["Regulatory compliance", "Speed, cloud-native architecture, and agility", "Cost reduction", "Headcount"], correct: 1, explain: "Tech leaders push for velocity, modern architecture, and iterative delivery." },
-                { q: "How does a Bilingual Executive 'link Code to Cash'?", opts: ["By coding financial software", "By translating technical decisions into business impact metrics", "By reducing IT costs", "By hiring developers"], correct: 1, explain: "They express technical investments in terms of revenue, risk reduction, and ROI." },
-                { q: "What kind of people should you hire?", opts: ["Mercenaries (just for money)", "Missionaries (believe in the mission)", "Only externals", "Only internals"], correct: 1, explain: "Missionaries care about the mission and will fight through obstacles; mercenaries leave when it gets hard." },
-                { q: "What questions should Board Directors ask?", opts: ["How much did we spend on IT?", "How fast can we deliver value to customers?", "How many people are in IT?", "What vendors do we use?"], correct: 1, explain: "Shift board conversations from cost-center thinking to value-delivery speed." },
-                { q: "What is the ultimate sign of transformation success?", opts: ["Cost reduction", "Business and tech speaking the same language at the same table", "New technology", "More headcount"], correct: 1, explain: "True success is when the wall between business and technology disappears." }
+                { q: "What is the “bilingual” skill in this book?",
+                  opts: ["Connecting technical choices to business outcomes","Translating banking documents into two languages","Alternating leadership between finance and technology","Keeping strategy and software decisions separate"],
+                  ids: ["6b5ae534f4","faf26c2d7d","3c12a81fc5","a9f6c5b65d"], correct: 0,
+                  explain: "A bilingual executive can reason about business goals and the technology needed to achieve them." },
+                { q: "Which exchange illustrates the translation gap?",
+                  opts: ["Two teams agree to measure completed applications","A director asks for the cost of an outage in customer terms","A product owner ties a platform change to reduced wait time","The team reports uptime while the board asks about lost sales"],
+                  ids: ["3b837f448a","676c1f5345","a93c4ca45a","61cb8fe1ca"], correct: 3,
+                  explain: "Technical metrics need a connection to the business decision being made." },
+                { q: "Which question best reflects the banking perspective in the chapter?",
+                  opts: ["How frequently can we release an updated service?","Which components can the team deploy independently?","How does this change affect risk and expected returns?","How quickly can we recreate a test environment?"],
+                  ids: ["92d7546a24","00b3ecf673","0424facc33","a190895a20"], correct: 2,
+                  explain: "The banking perspective emphasizes stability, compliance and predictable returns." },
+                { q: "Which measure best captures the delivery speed a technology leader wants to improve?",
+                  opts: ["Time from an approved change to production","Annual revenue per relationship manager","Weighted cost of capital for the bank","Percentage of branches meeting sales targets"],
+                  ids: ["29a367832d","0ddf04f8f9","f2f1f35059","49b5487b52"], correct: 0,
+                  explain: "Lead time shows how quickly the organization can deliver and learn from a change." },
+                { q: "Which statement links code to cash?",
+                  opts: ["The team migrated ten services to a new platform","Fewer failed payments recovered $40,000 in monthly sales","The release introduced a new version of the database","Engineers completed 50 deployment tickets this month"],
+                  ids: ["494f02875a","4ed4e1fbe9","e60d5691ea","960fb3c03b"], correct: 1,
+                  explain: "Connecting an engineering improvement to measured customer or financial impact makes its value visible." },
+                { q: "Which behavior best shows commitment to the mission?",
+                  opts: ["Maximizing billable hours within the existing contract","Following up after launch to see whether customers benefited","Optimizing personal delivery counts across several teams","Moving to the next assignment as soon as code is accepted"],
+                  ids: ["1e85f1b43c","fa1ce98458","84ab7f61a2","e2bb57072e"], correct: 1,
+                  explain: "The chapter emphasizes hiring people who feel responsible for the outcome after delivery." },
+                { q: "What should a director ask to assess how quickly the bank delivers customer value?",
+                  opts: ["How long did the last improvement take to reach customers?","How many people work in the technology organization?","How many software licenses did the bank renew?","What share of the budget went to outside suppliers?"],
+                  ids: ["a506b37c57","eb30106fd4","90dce48859","af7708e8eb"], correct: 0,
+                  explain: "The time it takes for customers to benefit reveals how quickly the organization can adapt." },
+                { q: "Which meeting best demonstrates bilingual leadership?",
+                  opts: ["A board delegates every technology decision to procurement","Technology presents a service inventory without customer measures","Finance and engineering use shared evidence to choose a trade-off","A sponsor sets targets without hearing delivery constraints"],
+                  ids: ["c6a8114335","51a90d7b45","2b891d3348","db550f3ef0"], correct: 2,
+                  explain: "Shared measures let teams choose a course of action and explain the business consequence." }
             ],
             9: [
-                { q: "What is a 'Zombie Project'?", opts: ["A horror game", "A project that is dead but no one will kill it", "An archived repo", "A backup system"], correct: 1, explain: "Zombie projects consume resources but will never deliver value." },
-                { q: "Why do zombie projects survive?", opts: ["They're valuable", "Sunk cost fallacy and political protection", "They're almost done", "Legal requirements"], correct: 1, explain: "People protect their investments even when the project is clearly failing." },
-                { q: "How should you kill a zombie project?", opts: ["Slowly", "Make killing fast, clean, and celebrated", "Secretly", "By committee"], correct: 1, explain: "Celebrate the decision to stop wasting resources — it frees capacity for real value." },
-                { q: "What is the 'Sunk Cost Fallacy'?", opts: ["A financial strategy", "Continuing investment because of past spending, not future value", "A budgeting method", "A cost reduction technique"], correct: 1, explain: "Past investment is irrelevant — only future value matters for continuation decisions." },
-                { q: "What question kills zombie projects?", opts: ["How much did we spend?", "Would we start this project today knowing what we know now?", "Who approved this?", "When will it be done?"], correct: 1, explain: "If you wouldn't start it today, you shouldn't continue it." },
-                { q: "What does 'Day 1' refer to?", opts: ["Company founding", "Your first 90 days leading transformation", "Monday", "January 1st"], correct: 1, explain: "The playbook for a new leader's first 90 days driving digital transformation." },
-                { q: "What should you do in the first 30 days?", opts: ["Launch a major project", "Listen, observe, and map the political landscape", "Fire underperformers", "Rewrite strategy"], correct: 1, explain: "The first 30 days are for listening, understanding, and building relationships." }
+                { q: "Which initiative shows the clearest sign of a zombie project?",
+                  opts: ["A small experiment is awaiting its first scheduled review","A critical service receives a planned maintenance update","A product team adjusts a feature based on customer feedback","Funding continues after evidence has undermined its business case"],
+                  ids: ["3cd5c68b0b","5080e13602","962f6bd9e1","6aea45185d"], correct: 3,
+                  explain: "A zombie project continues to consume resources despite a lack of credible future value." },
+                { q: "What protects a zombie project from scrutiny?",
+                  opts: ["A powerful sponsor defending prior investment","A fresh comparison with alternative uses of the budget","Transparent evidence of customer outcomes","Routine decisions to continue, change or stop work"],
+                  ids: ["0d36f7dcb1","6d89a47837","abf8d59cb5","364d353668"], correct: 0,
+                  explain: "Political sponsorship and sunk costs can make it difficult to reassess an existing commitment." },
+                { q: "How should Sarah handle a project that no longer justifies investment?",
+                  opts: ["Keep a token budget open to protect the original plan","Delay the decision until the sponsor leaves","Transfer the project to another cost center","Explain the decision, capture lessons and redeploy the team"],
+                  ids: ["b697eca2c5","66cac1ebf9","58febd06c1","3ce1adf6f7"], correct: 3,
+                  explain: "A clear decision releases people for higher-value work and makes it safer to raise concerns." },
+                { q: "Which argument relies on the sunk cost fallacy?",
+                  opts: ["The next phase has a positive expected return","We must finish because we have already spent so much","The remaining work protects a critical obligation","The customer evidence supports one more experiment"],
+                  ids: ["b424761ee3","b87f52af13","027c9cde3b","ce874deec5"], correct: 1,
+                  explain: "Money already spent cannot be recovered by continuing. The decision depends on future costs and benefits." },
+                { q: "What question helps Sarah reassess a stalled program?",
+                  opts: ["Which executive approved the original investment?","How many pages were in the first business case?","Knowing what we know now, would we start it today?","Which vendor led the initial procurement exercise?"],
+                  ids: ["91e56f080f","bf31177d74","7bbf35762e","232fd419e4"], correct: 2,
+                  explain: "Starting with today’s evidence makes it easier to challenge the momentum of an old decision." },
+                { q: "What is the purpose of the new leader’s first 90 days?",
+                  opts: ["Complete the migration of every legacy service","Freeze all decisions until the annual strategy review","Build understanding and demonstrate a focused improvement","Replace the operating model across the whole bank"],
+                  ids: ["ddb3190276","0026eb8161","79c4b18f9a","53e7bc6c4b"], correct: 2,
+                  explain: "The opening period combines diagnosis, alignment and a visible experiment." },
+                { q: "Which action belongs early in Sarah’s first month?",
+                  opts: ["Commit to a bank-wide replacement before meeting teams","Observe the work and map the people who influence it","Announce a merger of all delivery departments","Lock in the roadmap before hearing customer feedback"],
+                  ids: ["e08104c6c2","b3c418552c","a6f5c1bd38","a3391305e4"], correct: 1,
+                  explain: "Listening first reveals incentives, constraints and potential allies." }
             ],
             10: [
-                { q: "What technology will reshape banking most?", opts: ["Blockchain only", "AI Agents and embedded finance", "Virtual reality", "Quantum computing"], correct: 1, explain: "AI agents and embedded finance will fundamentally change how banking services are delivered." },
-                { q: "What is 'Embedded Finance'?", opts: ["Finance inside banks", "Financial services embedded in non-financial platforms", "Embedded systems", "Internal tools"], correct: 1, explain: "Banking services delivered where customers already are — inside other apps and platforms." },
-                { q: "What is the risk of not adapting?", opts: ["Lower profits", "Becoming an invisible utility (Dumb Pipe)", "Higher costs", "Losing employees"], correct: 1, explain: "Banks that don't adapt become invisible commodity infrastructure behind fintech interfaces." },
-                { q: "How will AI Agents change banking?", opts: ["Replace all humans", "Automate routine decisions and personalize services at scale", "Eliminate branches", "Reduce security"], correct: 1, explain: "AI agents handle routine work while humans focus on complex, relationship-driven tasks." },
-                { q: "What is the 'Platform' model for banks?", opts: ["A social media strategy", "Banks as platforms enabling third-party services", "A type of core banking system", "A testing environment"], correct: 1, explain: "Banks become platforms that enable an ecosystem of services rather than doing everything internally." }
+                { q: "Which pair of changes shifts where customers make banking decisions in the final chapter?",
+                  opts: ["Branch scheduling and revised teller training","Data center consolidation and server procurement","New reporting lines and annual budgeting","AI agents and embedded financial services"],
+                  ids: ["ceb7dd9a81","b73b91bd21","26563a16e4","d773853de0"], correct: 3,
+                  explain: "Agents can act on a customer’s instructions, and financial services can appear within everyday platforms." },
+                { q: "Which customer experience illustrates embedded finance?",
+                  opts: ["An online store offers financing inside checkout","A bank moves a loan application to its own website","A branch adds a kiosk for existing account holders","A customer downloads statements from a banking app"],
+                  ids: ["ab2e8cae22","b13aab7cf3","6e7f20f2f0","6e4d8cfefa"], correct: 0,
+                  explain: "The financial service appears within an activity the customer is already doing on a non-bank platform." },
+                { q: "What could happen if a bank leaves the entire customer interface to other platforms?",
+                  opts: ["Its own app becomes the main point of customer contact","Its infrastructure becomes interchangeable behind the scenes","It takes over the platform’s customer relationship","It gains exclusive control over product discovery"],
+                  ids: ["a93dc14738","749a9a849e","1e3c4c7e1e","b0b06161cb"], correct: 1,
+                  explain: "An invisible supplier may lose influence over how customers choose and compare services." },
+                { q: "Which arrangement uses an AI agent with clear limits?",
+                  opts: ["The agent sets its own authority without oversight","The bank removes all review from disputed transactions","The agent handles routine tasks and escalates exceptions","The team lets the model change every policy it applies"],
+                  ids: ["d8d435f5f4","682508b1ca","f6ec520830","a58dba9a95"], correct: 2,
+                  explain: "Boundaries and escalation leave complex decisions with people while routine actions can be automated." },
+                { q: "What would distinguish a platform bank from a closed product catalog?",
+                  opts: ["Partners can build services through governed interfaces","Every external request requires a new custom integration","Only employees can access the bank’s capabilities","All products must be delivered through one bank-owned app"],
+                  ids: ["615c5e10df","0267a73376","bc4ba2c126","e9ab2812f3"], correct: 0,
+                  explain: "A platform exposes capabilities that partners can combine into services under agreed controls." }
             ]
         },
 
-        startQuiz(chapterId) {
-            this.quiz = { active: true, chapterId, currentQ: 0, answers: [], score: null, passed: null, answered: false, selectedIdx: null };
-            this.logActivity('quiz_start');
+        get quizCoverage() {
+            const list = Object.keys(this.quizData).map(id => ({
+                id, score: this.quizScores[id]?.best ?? null
+            }));
+            const taken = list.filter(row => row.score !== null);
+            const mean = taken.length ? Math.round(taken.reduce((n, row) => n + row.score, 0) / taken.length) : null;
+            return { list, summary: taken.length + ' of ' + list.length + ' attempted' +
+                (mean === null ? '' : ' · ' + mean + '% average best score') };
+        },
+
+        // Balance the correct position within each attempt. Keep the authored choice
+        // IDs separate from the displayed letters so a resumed review is identical.
+        startQuiz(chapterId, restart = false) {
+            const bank = this.quizData[chapterId];
+            if (!bank) return;
+            const key = STORAGE_KEYS.QUIZ_DRAFT + chapterId;
+            const draft = restart ? null : loadJSON(key, null);
+            const lastId = loadJSON(STORAGE_KEYS.QUIZ_SCORES)[chapterId]?.lastId;
+            const valid = draft && draft.id && draft.id !== lastId &&
+                Number.isInteger(draft.currentQ) && draft.currentQ >= 0 && draft.currentQ < bank.length &&
+                Array.isArray(draft.orders) && draft.orders.length === bank.length &&
+                Array.isArray(draft.choices) && draft.choices.length > 0 &&
+                [draft.currentQ, draft.currentQ + 1].includes(draft.choices.length) &&
+                bank.every((q, i) => {
+                    const ids = draft.orders[i];
+                    return Array.isArray(ids) && ids.length === q.ids.length && q.ids.every(id => ids.includes(id)) &&
+                        (i >= draft.choices.length || ids.includes(draft.choices[i]));
+                });
+            const shuffle = values => {
+                for (let i = values.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [values[i], values[j]] = [values[j], values[i]];
+                }
+                return values;
+            };
+            const positions = shuffle([0, 1, 2, 3]);
+            const slots = shuffle(bank.map((_, i) => positions[i % positions.length]));
+            const orders = valid ? draft.orders : bank.map((q, i) => {
+                const ids = shuffle(q.ids.filter((_, n) => n !== q.correct));
+                ids.splice(slots[i], 0, q.ids[q.correct]);
+                return ids;
+            });
+            const questions = bank.map((q, i) => ({
+                q: q.q, explain: q.explain,
+                ids: orders[i],
+                opts: orders[i].map(id => q.opts[q.ids.indexOf(id)]),
+                correct: orders[i].indexOf(q.ids[q.correct])
+            }));
+            const currentQ = valid ? draft.currentQ : 0;
+            const answers = valid ? draft.choices.map((choice, i) => {
+                const { ids, correct } = questions[i], selected = ids.indexOf(choice);
+                return { choice, selected, correct, isCorrect: selected === correct };
+            }) : [];
+            this.quiz = {
+                id: valid ? draft.id : Date.now().toString(36) + Math.random().toString(36).slice(2),
+                active: true, chapterId, currentQ, questions, answers, score: null, passed: null,
+                answered: !!answers[currentQ], selectedIdx: answers[currentQ]?.selected ?? null,
+                resumeOffer: !!valid, draftWarning: false
+            };
+            if (!valid) {
+                if (restart) {
+                    try { localStorage.removeItem(key); } catch { this.quiz.draftWarning = true; }
+                }
+                this.logActivity('quiz_start');
+            }
+        },
+
+        saveQuizDraft() {
+            const q = this.quiz;
+            q.draftWarning = !saveJSON(STORAGE_KEYS.QUIZ_DRAFT + q.chapterId, {
+                id: q.id, currentQ: q.currentQ, orders: q.questions.map(item => item.ids),
+                choices: q.answers.map(item => item.choice)
+            });
         },
 
         submitQuizAnswer(optIdx) {
-            if (this.quiz.answered) return;
+            const q = this.getCurrentQuizQuestion();
+            if (!q?.ids[optIdx] || this.quiz.resumeOffer || this.quiz.answered || this.quiz.score !== null) return;
             this.quiz.selectedIdx = optIdx;
             this.quiz.answered = true;
-            const q = this.quizData[this.quiz.chapterId]?.[this.quiz.currentQ];
-            this.quiz.answers.push({ selected: optIdx, correct: q?.correct, isCorrect: optIdx === q?.correct });
+            this.quiz.answers.push({ choice: q.ids[optIdx], selected: optIdx, correct: q.correct, isCorrect: optIdx === q.correct });
+            this.saveQuizDraft();
         },
 
         nextQuizQuestion() {
-            const totalQs = this.quizData[this.quiz.chapterId]?.length || 5;
-            if (this.quiz.currentQ < totalQs - 1) {
+            if (this.quiz.resumeOffer || !this.quiz.answered || this.quiz.score !== null) return;
+            if (this.quiz.currentQ < this.quiz.questions.length - 1) {
                 this.quiz.currentQ++;
                 this.quiz.answered = false;
                 this.quiz.selectedIdx = null;
+                this.saveQuizDraft();
             } else {
                 this.finishQuiz();
             }
         },
 
         finishQuiz() {
-            const correct = this.quiz.answers.filter(a => a.isCorrect).length;
-            const totalQs = this.quizData[this.quiz.chapterId]?.length || 5;
-            this.quiz.score = correct;
-            this.quiz.passed = correct >= Math.ceil(totalQs * 0.8);
+            const q = this.quiz;
+            if (!q.chapterId || q.resumeOffer || (q.score !== null && !q.unsaved)) return;
+            const total = this.quizData[q.chapterId].length;
+            if (q.active && q.answers.length !== total) return;
+            q.score = q.answers.filter(a => a.isCorrect).length;
+            q.passed = q.score >= Math.ceil(total * 0.8);
             const scores = loadJSON(STORAGE_KEYS.QUIZ_SCORES, {});
-            const prev = scores[this.quiz.chapterId]?.best || 0;
-            const pct = totalQs > 0 ? Math.round(correct / totalQs * 100) : 0;
-            scores[this.quiz.chapterId] = { best: Math.max(prev, pct), last: pct, attempts: (scores[this.quiz.chapterId]?.attempts || 0) + 1 };
-            this.quiz.unsaved = !saveJSON(STORAGE_KEYS.QUIZ_SCORES, scores);
-            if (this.quiz.unsaved) return;
+            const prev = scores[q.chapterId];
+            if (q.id && prev?.lastId === q.id) {
+                q.unsaved = false;
+                this.quizScores = scores;
+                return;
+            }
+            const pct = Math.round(q.score / total * 100);
+            scores[q.chapterId] = { best: Math.max(prev?.best || 0, pct), last: pct,
+                attempts: (prev?.attempts || 0) + 1, lastId: q.id };
+            q.unsaved = !saveJSON(STORAGE_KEYS.QUIZ_SCORES, scores);
+            if (q.unsaved) return;
+            const key = STORAGE_KEYS.QUIZ_DRAFT + q.chapterId;
+            if (q.id && loadJSON(key).id === q.id) {
+                try { localStorage.removeItem(key); } catch { /* Ignore this completed ID on reopen. */ }
+            }
             this.quizScores = scores;
             this.renderAnalyticsCharts();
             this.logActivity('quiz_complete');
             try { Alpine.store('gamification')?.trackAction?.('Quiz completed'); } catch {}
         },
 
-        closeQuiz() { this.quiz = { active: false, chapterId: null, currentQ: 0, answers: [], score: null, passed: null, answered: false, selectedIdx: null }; },
+        closeQuiz() {
+            this.quiz = { active: false, chapterId: null, currentQ: 0, answers: [], questions: [], score: null,
+                passed: null, answered: false, selectedIdx: null, resumeOffer: false };
+        },
 
         getCurrentQuizQuestion() {
-            return this.quizData[this.quiz.chapterId]?.[this.quiz.currentQ] || null;
+            return this.quiz.questions?.[this.quiz.currentQ] || null;
         },
 
         // ── Feature 4: Video Timestamps ─────────────────────
@@ -934,7 +1176,7 @@ TONE: Expert but accessible. Use analogies. Be specific to banking, not generic.
                     }
                     return;
                 }
-                if (app.viewMode !== 'academy') return;
+                if (app.viewMode !== 'academy' && !(app.viewMode === 'ebook' && event.state?.bookOutline && event.state.bookChapter)) return;
                 if (event.state?.bookChapter && event.state.bookChapter !== app.activeChapterId) {
                     app.openChapter(event.state.bookChapter, { restoring: true });
                 } else if (!event.state?.bookChapter && app.activeChapterId) app.closeChapter();

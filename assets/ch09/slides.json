@@ -1,0 +1,212 @@
+[
+  [
+    {
+      "title": "The resurrection of Meridian Trust"
+    },
+    {
+      "text": "A case study in overcoming organizational resistance to digital transformation."
+    },
+    {
+      "visual": "A vault and stone pillar share a page with the bank’s phone app."
+    }
+  ],
+  [
+    {
+      "title": "From paralysis to agility"
+    },
+    {
+      "items": [
+        "Meridian, a 100-year-old bank with $80 billion in assets, lost 12% of its youth market share in one quarter. Account opening took 45 minutes.",
+        "Legacy systems, Project Olympus and fear of risk stalled improvement.",
+        "A protected pilot demonstrated automated governance and working software."
+      ]
+    },
+    {
+      "visual": "A falling share line leads to a tangle of systems and a lighthouse marking a 90-day pilot."
+    }
+  ],
+  [
+    {
+      "title": "The crisis was in the process"
+    },
+    {
+      "items": [
+        "Meridian required 45 minutes, three signatures and a branch visit.",
+        "Nova offered three-minute approval in the app with no signatures.",
+        "Changing the app alone would leave the internal bureaucracy intact."
+      ]
+    },
+    {
+      "visual": "Youth market share falls steeply in the last quarter. A comparison shows slow onboarding against a rapid alternative."
+    }
+  ],
+  [
+    {
+      "title": "The spreadsheet factory"
+    },
+    {
+      "items": [
+        "A four-hour manual extraction, repeated cleaning and error-prone VLOOKUPs contribute to a 24-hour delay.",
+        "A data governance failure looked like understaffing because people were doing the work of middleware."
+      ]
+    },
+    {
+      "visual": "Tangled lines connect a legacy mainframe, Ahmed’s spreadsheet and the CRM system."
+    }
+  ],
+  [
+    {
+      "title": "The failure of Project Olympus"
+    },
+    {
+      "text": "Eighteen months produced zero working products. Sarah sought to stop spending the remaining $20 million on a platform and redirect effort to a product."
+    },
+    {
+      "visual": "A $50 million allocation is crossed out above $30 million spent. A sequence from requirements to design to build ends at a cliff."
+    }
+  ],
+  [
+    {
+      "title": "The lighthouse strategy"
+    },
+    {
+      "items": [
+        "The SME lending pilot had eight people, 90 days and an exemption from the architecture board.",
+        "The goal was approval in under ten minutes."
+      ]
+    },
+    {
+      "visual": "A large block of legacy systems sits apart from a small pilot circle and a target."
+    }
+  ],
+  [
+    {
+      "title": "Assembling the squad"
+    },
+    {
+      "items": [
+        "Tariq, the head of sales and product owner, has authority to push back on scope.",
+        "Maya, engineering lead and bridge builder, knows the legacy mainframe.",
+        "Ahmed moves from analyst to data steward, implementing data contracts at the source."
+      ]
+    },
+    {
+      "visual": "Three portraits identify the decision makers."
+    }
+  ],
+  [
+    {
+      "title": "Speed and safety"
+    },
+    {
+      "items": [
+        "David in Risk trusts paper review and asks who is accountable if an algorithm discriminates.",
+        "Sarah proposes encoding the rules in software. Fear of consequences explains the resistance."
+      ]
+    },
+    {
+      "visual": "A pile of paperwork on David’s side contrasts with a screen of code on Sarah’s."
+    }
+  ],
+  [
+    {
+      "title": "The red screen"
+    },
+    {
+      "items": [
+        "The team submits a simulated loan for a sanctioned entity.",
+        "The system blocks the request in 400 milliseconds.",
+        "A suspicious activity report reaches the risk officer immediately. The live demonstration makes the check visible."
+      ]
+    },
+    {
+      "visual": "A red phone screen displays a blocked transaction, a sanctioned entity warning and a report identifier."
+    }
+  ],
+  [
+    {
+      "title": "Demo day"
+    },
+    {
+      "text": "The case reports three minutes and forty seconds to cash. The retail banking leader recognizes that the delay was in the process and asks to see working software in future."
+    },
+    {
+      "visual": "A phone and boardroom display show a $15,000 loan approval."
+    }
+  ],
+  [
+    {
+      "title": "Stated versus verified data"
+    },
+    {
+      "items": [
+        "The old flow used an application form, PDF uploads, a credit bureau check and human review.",
+        "The Kabbage and Amex example connects to PayPal or QuickBooks, analyzes real-time cash flow and automates the decision."
+      ]
+    },
+    {
+      "visual": "The top path has four manual stages. The lower path uses three connected digital stages."
+    }
+  ],
+  [
+    {
+      "title": "Scale the standards"
+    },
+    {
+      "items": [
+        "Ahmed leads automated quality checks at a data center of excellence.",
+        "Tariq teaches product ownership.",
+        "Maya creates standards for safe deployments. Together these support moving from project administration to value stream management."
+      ]
+    },
+    {
+      "visual": "The lighthouse team branches into three capabilities that can serve other teams."
+    }
+  ],
+  [
+    {
+      "title": "A shift in vocabulary"
+    },
+    {
+      "items": [
+        "Filling out a form becomes tracing data lineage.",
+        "A false green status gives way to the red screen.",
+        "Waiting for approval becomes managing a backlog.",
+        "A project milestone becomes working software."
+      ]
+    },
+    {
+      "visual": "Arrows match four old habits with four new practices."
+    }
+  ],
+  [
+    {
+      "title": "Transformation as a political act"
+    },
+    {
+      "items": [
+        "Cancel failing projects such as Olympus to release resources.",
+        "Shield the pilot from legacy bureaucracy.",
+        "Build trust with skeptical stakeholders by shipping working software."
+      ]
+    },
+    {
+      "visual": "Three numbered columns summarize cancellation, protection and proof."
+    }
+  ],
+  [
+    {
+      "title": "Your first call Monday"
+    },
+    {
+      "items": [
+        "Identify your own stalled project and draft a memo to stop it.",
+        "Find the person holding the spreadsheets together. Ask which single automated data feed would save the most time.",
+        "Choose one problem, assemble a squad and request a demo in 90 days."
+      ]
+    },
+    {
+      "visual": "A three-item checklist connects decision, diagnosis and delivery."
+    }
+  ]
+]

@@ -77,6 +77,10 @@ document.addEventListener('alpine:init', () => {
             return Number(value).toLocaleString(undefined, { maximumSignificantDigits: 6 });
         },
 
+        formatRatio(value) {
+            return Number(value).toLocaleString('en', {maximumFractionDigits: 2});
+        },
+
         compare() {
             const ownScore = this.score(this.own);
             const rivalScore = this.score(this.rival);
@@ -154,7 +158,7 @@ document.addEventListener('alpine:init', () => {
 - **Journey**: ${this.journeyName}
 - **Our bank score (${this.own.name})**: ${r.ownScore} (${this.own.clicks} clicks, ${this.own.screens} screens, ${this.own.fields} fields, ${this.own.timeMin} min)
 - **Rival score (${this.rival.name})**:    ${r.rivalScore} (${this.rival.clicks} clicks, ${this.rival.screens} screens, ${this.rival.fields} fields, ${this.rival.timeMin} min)
-- **Friction ratio**: ${this.formatScore(r.ratio)}× (1.0 = parity)
+- **Friction ratio**: ${this.formatRatio(r.ratio)}× (1.0 = parity)
 - **Friction tags WE have that the rival does NOT**: ${extras}
 - **Main difference**: ${r.verdictTitle} Lower scores mean less friction.
 

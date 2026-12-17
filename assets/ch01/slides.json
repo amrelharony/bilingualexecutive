@@ -1,0 +1,204 @@
+[
+  [
+    {
+      "title": "The fintech tsunami"
+    },
+    {
+      "text": "Why the universal bank is losing its advantage and how to avoid becoming invisible infrastructure for someone else’s brand."
+    },
+    {
+      "visual": "A breaking wave tears through a classical bank’s stone foundation."
+    }
+  ],
+  [
+    {
+      "title": "If you remember nothing else"
+    },
+    {
+      "items": [
+        "The fortress model fails when profitable products can no longer subsidize expensive branches.",
+        "Specialists target high-margin niches and leave the bank with the costs.",
+        "The bank risks becoming a “dumb pipe” for brands that own the customer relationship.",
+        "Use data and agility to make compliance a safety architect."
+      ]
+    },
+    {
+      "visual": "A cracked tower, missing pie slice, pipe and speedboat illustrate four stages."
+    }
+  ],
+  [
+    {
+      "title": "The death of the fortress model"
+    },
+    {
+      "items": [
+        "From 1920 to 2010 capital, licenses and branches made entry difficult. Banks expected a checking customer to take out a mortgage and credit card too.",
+        "Customers can now leave salary and custody with a bank while moving spending and trading to fintechs. Friction no longer keeps the bundle together."
+      ]
+    },
+    {
+      "visual": "Mortgages, credit cards and foreign exchange support a bank on a cracking base of custody and branches."
+    }
+  ],
+  [
+    {
+      "title": "The great unbundling"
+    },
+    {
+      "items": [
+        "Wise takes foreign exchange revenue with transparent, low-cost transfers.",
+        "Stripe takes payments with integrated APIs.",
+        "Robinhood offers gamified investing.",
+        "Affirm offers buy now, pay later lending."
+      ]
+    },
+    {
+      "visual": "Puzzle pieces leave the bank, revealing regulated custody at the center."
+    }
+  ],
+  [
+    {
+      "title": "The experience gap"
+    },
+    {
+      "items": [
+        "Omar applies on paper, works around branch hours and waits three weeks for a loan.",
+        "Layla expects digital access around the clock. Alternative data enables approval in three minutes.",
+        "People compare a banking app with Instagram and Spotify."
+      ]
+    },
+    {
+      "visual": "A branch, forms and calendar on Omar’s side face a phone and Spotify logo on Layla’s side."
+    }
+  ],
+  [
+    {
+      "title": "Speed as a weapon"
+    },
+    {
+      "items": [
+        "The slide credits Wise’s transparent fees with saving customers £1.5 billion in hidden fees in 2023.",
+        "Rocket Mortgage used APIs to verify income instantly. The example compares eight days to close with an industry average of 45 and describes overtaking Wells Fargo."
+      ]
+    },
+    {
+      "visual": "The first chart shows a tall hidden-cost bar beside a short transparent-fee bar. The second compares 45 days with eight."
+    }
+  ],
+  [
+    {
+      "title": "The innovation illusion"
+    },
+    {
+      "items": [
+        "Innovation labs can produce meetings and sticky notes without shipping working code.",
+        "Anne Boden of Starling Bank warns that consensus and committees slow incumbents. Autonomous teams can move faster."
+      ]
+    },
+    {
+      "visual": "A small fintech speedboat turns around a bank supertanker covered with sticky notes."
+    }
+  ],
+  [
+    {
+      "title": "The regulatory shield is cracking"
+    },
+    {
+      "items": [
+        "Open banking can turn historic customer data into a resource competitors also use.",
+        "Brazil’s Pix instant payments illustrate the threat to fee revenue. The slide cites 8.1 billion transactions in the first quarter of 2023."
+      ]
+    },
+    {
+      "visual": "A bridge marked Open Banking APIs leads across the fortress moat."
+    }
+  ],
+  [
+    {
+      "title": "The compliance defense"
+    },
+    {
+      "items": [
+        "The excuse is that compliance will never allow the work. Fintechs face the same rules.",
+        "The difference is implementation. Teams can automate repeatable checks instead of relying exclusively on analysts.",
+        "Compliance can design safety into the process."
+      ]
+    },
+    {
+      "visual": "A checklist overlays a red NO stamp. Risk assessment, real-time fraud monitoring and reporting are checked."
+    }
+  ],
+  [
+    {
+      "title": "The “dumb pipe” scenario"
+    },
+    {
+      "items": [
+        "The utility provider carries costs at low margin. The interface owner receives brand loyalty and customer data.",
+        "In the slide’s Apple Card case, Apple owned the interface and Goldman Sachs provided the balance sheet and absorbed credit losses. The author uses the partnership’s breakdown as a warning."
+      ]
+    },
+    {
+      "visual": "An invisible utility network contrasts with a branded phone interface."
+    }
+  ],
+  [
+    {
+      "title": "The fintech immune response matrix"
+    },
+    {
+      "items": [
+        "Build high-importance, low-complexity products like the mobile storefront with in-house squads.",
+        "Buy high-importance, complex capabilities like an AI credit model to save time.",
+        "Ignore low-importance, low-complexity niche features.",
+        "Partner on low-importance, complex remittance rails using APIs such as Wise or Stripe."
+      ]
+    },
+    {
+      "visual": "Strategic importance rises vertically. Complexity increases to the right."
+    }
+  ],
+  [
+    {
+      "title": "The bilingual executive"
+    },
+    {
+      "items": [
+        "Close the value gap by defending profitable niches.",
+        "Close the experience gap by replacing branch friction with digital speed.",
+        "Close the governance gap with automated guardrails."
+      ]
+    },
+    {
+      "visual": "One head combines the banker’s risk, capital and governance skills with the technologist’s API, agile and cloud skills."
+    }
+  ],
+  [
+    {
+      "title": "Your first call Monday"
+    },
+    {
+      "items": [
+        "Mystery shop. Compare competitor onboarding at Revolut or Wise with your own. Count the clicks and identify friction.",
+        "Unbundling audit. Find high-margin products with low customer satisfaction. Those are likely targets for a fintech entrant."
+      ]
+    },
+    {
+      "visual": "A phone task list repeats two practical exercises."
+    }
+  ],
+  [
+    {
+      "title": "The tsunami is here"
+    },
+    {
+      "items": [
+        "The change is already happening. Banks still have capital, trust and data.",
+        "Copying a speedboat’s features is insufficient. Learn how quickly its crew makes decisions and adapts."
+      ]
+    },
+    {
+      "visual": "A fast boat cuts through a breaking wave."
+    }
+  ]
+]

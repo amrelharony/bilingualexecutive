@@ -26,7 +26,7 @@ function fixture(pages = 0) {
     const window = {}, storage = new Map();
     const document = {
         createElement: () => ({
-            dataset:{}, children:[], handlers:{}, setAttribute(){}, remove(){},
+            dataset:{}, children:[], handlers:{}, setAttribute(){}, before(){}, remove(){},
             append(...nodes){this.children.push(...nodes);},
             addEventListener(type,fn){this.handlers[type]=fn;}, removeEventListener(){},
         })
@@ -38,13 +38,13 @@ function fixture(pages = 0) {
     const inputs = document.createElement();
     const rows = Array.from({length:pages},()=>({}));
     const fields = Array.from({length:pages||1},(_,i)=>({
-        value:'5',matches:()=>false,closest:s=>s==='[data-radar-page]' ? rows[i] : null
+        value:'5',matches:()=>false,closest:s=>s.includes('[data-radar-page]') ? rows[i] : null
     }));
-    inputs.querySelectorAll = selector => selector === '[data-radar-page]' ? rows : fields;
-    const tool = {getAttribute:()=>"currentTab === 'test'"};
+    inputs.querySelectorAll = selector => selector.includes('[data-radar-page]') ? rows : fields;
+    const tool = {classList:{contains:()=>false},getAttribute:()=>"currentTab === 'test'"};
     let button, notice;
     const cleanup = window.RunReview.mount(tool,inputs,
-        {querySelector:()=>null,prepend:n=>notice=n},{before:bar=>button=bar.children[1]});
+        {querySelector:()=>null,getAttribute:()=>null,removeAttribute(){},prepend:n=>notice=n},{before:bar=>button=bar.children[1]});
     function run() {
         const review = window.RunReview.decision(tool);
         window.StorageHelpers.save('test',{score:4});

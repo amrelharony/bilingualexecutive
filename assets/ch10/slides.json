@@ -1,0 +1,222 @@
+[
+  [
+    {
+      "title": "Beyond Digital"
+    },
+    {
+      "text": "The rise of the agentic bank. A strategic roadmap from 2024 to 2030."
+    },
+    {
+      "visual": "A wireframe cube opens into a curved mesh."
+    }
+  ],
+  [
+    {
+      "title": "Your next customer is a bot"
+    },
+    {
+      "items": [
+        "Digital banking offers self-service apps that help people make decisions, with each step waiting on a person.",
+        "In agentic banking, a bot negotiates through an API. A task can run automatically in the background."
+      ]
+    },
+    {
+      "visual": "A hand taps a screen on the left. On the right a gear connects directly to a server."
+    }
+  ],
+  [
+    {
+      "title": "A day in the life of self-driving money in 2030"
+    },
+    {
+      "items": [
+        "8:00 a.m. Layla receives a $5,000 invoice payment.",
+        "8:01 a.m. Aria sends 20% ($1,000) to a tax vault.",
+        "8:02 a.m. The remaining $4,000 moves to a high-yield ETF.",
+        "8:05 a.m. Negotiation reduces her internet bill by $15 a month."
+      ]
+    },
+    {
+      "visual": "A timeline traces Layla’s invoice, two transfers and a lower bill, all without her logging in."
+    }
+  ],
+  [
+    {
+      "title": "Three levels of AI evolution"
+    },
+    {
+      "items": [
+        "The Oracle. Predictive AI interprets history for insights such as fraud detection and risk models.",
+        "The Creator. Generative AI produces content from patterns to help marketing and coding teams work faster.",
+        "The Agent. Agentic AI takes action such as negotiating rates or moving money."
+      ]
+    },
+    {
+      "visual": "Each successive step adds a capability. The third step, autonomous action, is highlighted."
+    }
+  ],
+  [
+    {
+      "title": "Why AI fails beneath the surface"
+    },
+    {
+      "items": [
+        "The Zillow Offers example describes a buying algorithm that lacked qualitative data about smells and damage.",
+        "The case cites a $569 million writedown to illustrate how quickly weak data can magnify a mistake."
+      ]
+    },
+    {
+      "visual": "Only Layla’s app is visible above the waterline. Underneath are real-time events, trusted and governed data, product APIs and automated compliance."
+    }
+  ],
+  [
+    {
+      "title": "The trust bottleneck"
+    },
+    {
+      "items": [
+        "Streaming services can tolerate an occasional bad song recommendation.",
+        "Banking errors can cause an overdraft or a regulatory fine. Automated financial actions need reliable checks on the result."
+      ]
+    },
+    {
+      "visual": "The banking side of a balance scale weighs more than the music side."
+    }
+  ],
+  [
+    {
+      "title": "The algorithmic trust shield"
+    },
+    {
+      "items": [
+        "Fairness. Test for bias against protected groups.",
+        "Accountability. Assign a human owner to AI actions.",
+        "Confidentiality. Respect privacy and GDPR.",
+        "Transparency. Explain decisions.",
+        "Safety. Provide a way to stop the system if it invents information."
+      ]
+    },
+    {
+      "visual": "A shield spells FACTS. Alongside is the Apple Card and Goldman Sachs example of an unexplained 20-fold credit limit difference between spouses and the investigation that followed."
+    }
+  ],
+  [
+    {
+      "title": "The invisible bank"
+    },
+    {
+      "items": [
+        "Embedded payments and loans happen in the background. Fraud, important life events and financial advice call for visible help.",
+        "The Tesla Insurance example uses braking and speed to price risk. The slide reports savings of 20–40% for safe drivers compared with pricing by ZIP code."
+      ]
+    },
+    {
+      "visual": "A small circle for visible advice sits inside a larger one for invisible services."
+    }
+  ],
+  [
+    {
+      "title": "A settlement revolution in liquidity"
+    },
+    {
+      "items": [
+        "In a T+2 process the trade goes to a clearing house and settles two days later.",
+        "With tokenization the ledger settles the trade immediately, freeing capital.",
+        "The J.P. Morgan Onyx example cites over $1 billion a day, intraday repo trading and round-the-clock cross-border payments."
+      ]
+    },
+    {
+      "visual": "Two arrows compare the time from trade execution to settlement."
+    }
+  ],
+  [
+    {
+      "title": "The bionic bank"
+    },
+    {
+      "items": [
+        "Klarna’s 2024 example reports 2.3 million conversations and work equivalent to 700 agents.",
+        "Resolution time fell from 11 minutes to 2 minutes."
+      ]
+    },
+    {
+      "visual": "A wide AI base handles high volumes of standard procedures. The smaller human tier handles complex cases requiring empathy or fraud investigation."
+    }
+  ],
+  [
+    {
+      "title": "The physical and digital branch"
+    },
+    {
+      "items": [
+        "Virgin Money Lounges offered bowling alleys, pianos and coworking spaces.",
+        "The case reports that lounge users were three times as likely to buy products."
+      ]
+    },
+    {
+      "visual": "A transaction counter gives way to a lounge where an adviser sits with a customer, following the Apple Store model."
+    }
+  ],
+  [
+    {
+      "title": "The three Rs of workforce strategy"
+    },
+    {
+      "items": [
+        "Retrain. Help tellers become customer success managers who solve problems.",
+        "Redeploy. Help Excel experts become low-code engineers.",
+        "Release. Offer generous transition programs when roles such as manual data entry disappear."
+      ]
+    },
+    {
+      "visual": "Three panels show a heart, tools and an open door. The Nordea example describes Nora taking smaller accounts so people could move upmarket."
+    }
+  ],
+  [
+    {
+      "title": "Continuous adaptation"
+    },
+    {
+      "items": [
+        "Sense. A data mesh captures market signals.",
+        "Decide. AI chooses the best action.",
+        "Execute. Agile teams ship code and agents trade. The cycle starts again."
+      ]
+    },
+    {
+      "visual": "Three circular arrows around the word “Velocity” show how the bank can keep adapting."
+    }
+  ],
+  [
+    {
+      "title": "The strategic horizon to 2030"
+    },
+    {
+      "items": [
+        "Now. Build a foundation with agile data governance and contain losses.",
+        "Two years out. Retrain the workforce, use generative AI and establish FACTS governance.",
+        "Five years out. Introduce agentic APIs and tokenized liquidity.",
+        "2030. Compete on trust as finance becomes autonomous."
+      ]
+    },
+    {
+      "visual": "Overlapping arrows across four phases show one stage starting as the previous one finishes."
+    }
+  ],
+  [
+    {
+      "title": "The Bilingual Executive’s manifesto"
+    },
+    {
+      "items": [
+        "Prepare for the agent. Your API is your new front door.",
+        "Build trust. Fix data problems before deploying AI and implement FACTS.",
+        "Give people the work that needs empathy and use AI for processing.",
+        "Keep transactions in the background and make advice visible."
+      ]
+    },
+    {
+      "visual": "Four checkmarks introduce the recommendations. The closing message compares disruption to a wave and welcomes autonomous finance."
+    }
+  ]
+]

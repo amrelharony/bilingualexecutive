@@ -440,7 +440,7 @@
         ['greenlight','watermelonscan','/100','%',80,'<',50,'Does the escalation process reach the status report?','Check the first alert against the next published update.'],
         ['safetyplan','psysafety','/100','/100',80,'<',50,'Do written protections match the team’s experience?','Check which obstacle remains after the proposed changes.'],
         ['empiricism','hippo','/100','/100',80,'≥',70,'Who has the final word when evidence disagrees?','Review whether an experiment actually changed a decision.'],
-        ['sprintcheck','zombiescrum','%','/100',80,'≥',70,'Does a good sprint forecast hide ineffective meetings?','Trace one meeting decision to shipped work.'],
+        ['sprintcheck','zombiescrum','/100','/100',80,'≥',70,'Does a good sprint health score hide ineffective meetings?','Trace one meeting decision to shipped work.'],
         ['dodaudit','featurefactory','%','/100',90,'≥',70,'Is the team checking delivery but missing impact?','Review a finished item and its measured customer outcome.'],
         ['dodaudit','zombiescrum','%','/100',90,'≥',70,'Do daily routines support the release checklist?','Follow one release item from planning to acceptance.'],
         ['featurefactory','velvalue','/100','',70,'≥',0.7,'Does measured value improve despite a focus on output?','Check sample size, benefits and time periods before interpreting correlation.'],

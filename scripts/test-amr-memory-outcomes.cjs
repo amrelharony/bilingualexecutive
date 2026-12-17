@@ -99,15 +99,16 @@ function linkedFixture() {
         timestamp:prior=>Math.max(Date.now(),(prior||0)+1)
     };
     document.createElement=()=>({
-        dataset:{}, handlers:{}, children:[], setAttribute(){},
+        dataset:{}, handlers:{}, children:[], setAttribute(){}, before(){},
         append(...items){ this.children.push(...items); },
         addEventListener(name,fn){ this.handlers[name]=fn; }
     });
     runInNewContext(readFileSync(join(__dirname,'../js/components/shared/result-review.js'),'utf8'),f.env);
     const inputs=document.createElement();
     inputs.querySelectorAll=()=>[];
+    f.panels.a.classList={contains:()=>false};
     f.panels.a.getAttribute=()=>"currentTab === 'a'";
-    window.RunReview.mount(f.panels.a,inputs,{querySelector:()=>null,prepend:el=>notice=el},
+    window.RunReview.mount(f.panels.a,inputs,{querySelector:()=>null,getAttribute:()=>null,prepend:el=>notice=el},
         {before:bar=>button=bar.children[1]});
     const toggle=()=>button.handlers.click();
     toggle();

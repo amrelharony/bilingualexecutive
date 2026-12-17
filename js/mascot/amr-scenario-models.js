@@ -54,7 +54,7 @@
         dumbpipe: plan('score','Utility risk','/100',[pct('inputs.commodity_share','Commodity revenue',-10),pct('inputs.aggregator_share','Aggregator traffic',-10),pct('inputs.daily_logins','Daily logins'),n('inputs.nps','NPS',-100,100,1,10)]),
         fintechimmune: plan('immunityScore','Immunity','/100',[score('competitors.*.capability','Capability',10),score('competitors.*.threatLevel','Threat',10)]),
         adaptation: plan('aq','Adaptability','/100',[score('dimensions.*.val','Rating',10)]),
-        sprintcheck: plan('score','Sprint success probability','%',[n('inputs.completedPts','Completed points',0,null,1,5),n('inputs.addedPts','Added points'),n('inputs.mood','Team morale',1,10)]),
+        sprintcheck: plan('score','Sprint health','/100',[n('inputs.completedPts','Completed points',0,null,1,5),n('inputs.addedPts','Added points'),n('inputs.mood','Team morale',1,10)]),
         cognitive: plan('score','Cognitive load','%',[n('inputs.interruptions','Daily interruptions',0,50,1,-5),n('inputs.meetings','Weekly meeting hours',0,40,1,-2),score('inputs.ambiguity','Ambiguity',10)]),
 
         // Radar. Include the impact of caps, vetoes and weighted ratings.
@@ -92,7 +92,7 @@
         boardtriage: plan('confidence','Board confidence','/100',[score('risks.*.score')]),
         repairkit: plan('overall','Severity','/100',[n('answers.*.*','Severity',0,3)]),
         waterscrumfall: plan('speedLossPct','Speed loss','%',[n('upstream.*.days','Upstream days',0,null,1,-2),n('downstream.*.days','Downstream days',0,null,1,-2),n('sprint.weeks','Sprint weeks',1,6)],metric('waitCost','Wait cost','$')),
-        cloudbillshock: plan('shockProb','Bill shock probability','%',[n('answers.*','Hygiene',0,4),money('spend.currentMonthly','Current monthly spend')],metric('hygieneScore','Cost hygiene','/100')),
+        cloudbillshock: plan('shockProb','Bill shock risk','/100',[n('answers.*','Hygiene',0,4),money('spend.currentMonthly','Current monthly spend')],metric('hygieneScore','Cost hygiene','/100')),
         ailockin: plan('lockInIndex','Lock-in','/100',[score('dims.*.score'),money('spend.monthlyAI','Monthly AI spend')],metric('exitCost','Exit cost','$')),
         esgchain: plan('greenwashRisk','Greenwashing risk','%',['sourceMaturity','lineage','assurance','automation','recompute'].map(k=>n('kpis.*.'+k,k,0,3)),metric('avg','Average maturity')),
         empiricism: plan('score','Empiricism','/100',[n('answers.*','Rating',0,4)]),
