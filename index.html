@@ -153,10 +153,17 @@
         /* The cover can be read while the rest of the toolkit initializes. */
         html[data-opening] #landing-page[x-cloak] { display:block!important }
         html[data-opening] #app-preloader { display:none }
+        html[data-opening] #app-content { visibility:hidden }
+        html[data-opening] .welcome-copy { position:relative }
         html[data-opening] #landing-page #welcome-trailer { display:none!important }
         .opening-actions { display:none }
-        html[data-opening] .opening-actions { display:block; color:var(--teal); margin-block:10px }
-        html[data-opening] .opening-actions a { display:inline-block; padding:12px 0; text-decoration:underline; animation:offer-summary 0s 6s forwards; visibility:hidden }
+        html[data-opening] .opening-actions {
+            display:block; position:absolute; inset-inline:0; top:100%; z-index:1;
+            color:var(--ink); pointer-events:none; font-size:.94rem;
+        }
+        html[data-opening] .opening-actions :is(p,a) { width:fit-content; padding:8px 12px; background:var(--paper); border-radius:6px }
+        html[data-opening] .opening-actions p { margin:0 }
+        html[data-opening] .opening-actions a { display:inline-block; pointer-events:auto; min-height:44px; text-decoration:underline; animation:offer-summary 0s 6s forwards; visibility:hidden }
         html[data-opening] .opening-actions [role=status]:empty { display:none }
         /* Prevent flash of unstyled Alpine content */
         [x-cloak] { display: none !important; }
@@ -250,7 +257,11 @@
             event.stopImmediatePropagation();event.preventDefault();
             pending=button;
             const status=document.querySelector('.opening-actions [role=status]');
-            if(status)status.textContent='Opening '+(button.innerText.trim()||'the companion')+'…';
+            if(status)status.textContent=button.matches('.welcome-search')?'Opening free tools…':
+                button.matches('.welcome-read')?'Opening the summary…':
+                button.matches('.welcome-start')?'Opening Chapter 1…':
+                button.matches('.welcome-watch')?'Loading the trailer…':
+                button.matches('.welcome-theme')?'Updating the theme…':'Opening the book…';
         };
         document.addEventListener('click',onClick,true);
         window.finishBookOpening=()=>{
@@ -1601,7 +1612,7 @@
     </div>
 
     <!-- ACADEMY VIEW -->
-<div x-show="viewMode === 'academy'" class="pb-8">
+<div x-show="viewMode === 'academy'" x-cloak class="pb-8">
 
     <!-- Academy curriculum -->
     <div x-show="!activeChapterId">
