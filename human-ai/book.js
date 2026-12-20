@@ -37,7 +37,7 @@ const storage = {
 const config = {
   read: ['chapters', 'Read online or download each chapter as an EPUB or PDF.'],
   tools: ['tools', 'Choose a decision to work through. Use your own details or try the example.'],
-  academy: ['study guides', 'Choose a chapter to study with interactive briefings and flashcards.']
+  academy: ['study guides', 'Study a chapter with flashcards, an interactive briefing, audio and illustrated guides.']
 }[view]
 const label = n => view === 'tools' ? tools[n-1].name : chapters[n-1][0]
 const bookName = 'Leading Human–AI Teams'

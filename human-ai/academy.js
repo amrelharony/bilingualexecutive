@@ -50,11 +50,6 @@ function resources(panel, chapter, study) {
     `<span>Interactive briefing <small>${exercises[chapter - 1]}</small></span>`)
   briefing.className = 'ac-brief'
   panel.append(briefing)
-  if (!files.mindmap || !files.infographic || !files.deck || !files.slides || !files.audio) {
-    const note = document.createElement('p')
-    note.textContent = 'More media is being added. You can use the briefing and flashcards now.'
-    panel.append(note)
-  }
 
   // Leave large media entirely unloaded until the reader opens a player.
   for (const [type, title] of [['audio', 'Audio discussion'], ['video', 'Video overview']]) {

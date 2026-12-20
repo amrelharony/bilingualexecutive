@@ -77,10 +77,12 @@ test('All Academy chapters have study files, and remote assets use only the publ
     const cards = JSON.parse(read('study/'+id+'.json'))
     assert.ok(cards.length && cards.every(pair=>pair.length===2 && pair.every(word=>word.trim())))
     count += cards.length
-    for (const [type,url] of Object.entries(media[i])) {
-      if (url) verify(url,'ch'+id+'/'+type+'-')
+    for (const type of ['audio','video','slides','deck','mindmap','infographic']) {
+      if (type === 'video' && id === '09') continue
+      verify(media[i][type],'ch'+id+'/'+type+'-')
     }
   }
   assert.equal(count,599)
+  assert.equal(urls.size,78)
   assert.equal(media[8].video,null)
 })

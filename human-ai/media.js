@@ -83,26 +83,26 @@ export const media = [
   },
   {
     "audio": "https://pub-fafafe2a62594937b094305a3b9ef698.r2.dev/human-ai/ch11/audio-252aa7fd57.m4a",
-    "video": null,
-    "slides": null,
-    "deck": null,
-    "mindmap": null,
-    "infographic": null
+    "video": "https://pub-fafafe2a62594937b094305a3b9ef698.r2.dev/human-ai/ch11/video-d21585b06d.mp4",
+    "slides": "https://pub-fafafe2a62594937b094305a3b9ef698.r2.dev/human-ai/ch11/slides-af804421c7.pdf",
+    "deck": "https://pub-fafafe2a62594937b094305a3b9ef698.r2.dev/human-ai/ch11/deck-f585c0bcf9.pdf",
+    "mindmap": "https://pub-fafafe2a62594937b094305a3b9ef698.r2.dev/human-ai/ch11/mindmap-add8774c2e.png",
+    "infographic": "https://pub-fafafe2a62594937b094305a3b9ef698.r2.dev/human-ai/ch11/infographic-2a1e85687b.png"
   },
   {
-    "audio": null,
-    "video": null,
-    "slides": null,
-    "deck": null,
-    "mindmap": null,
-    "infographic": null
+    "audio": "https://pub-fafafe2a62594937b094305a3b9ef698.r2.dev/human-ai/ch12/audio-d8e18ad328.m4a",
+    "video": "https://pub-fafafe2a62594937b094305a3b9ef698.r2.dev/human-ai/ch12/video-d247e25600.mp4",
+    "slides": "https://pub-fafafe2a62594937b094305a3b9ef698.r2.dev/human-ai/ch12/slides-6f1c7338cc.pdf",
+    "deck": "https://pub-fafafe2a62594937b094305a3b9ef698.r2.dev/human-ai/ch12/deck-3acf5ed269.pdf",
+    "mindmap": "https://pub-fafafe2a62594937b094305a3b9ef698.r2.dev/human-ai/ch12/mindmap-f8199076b0.png",
+    "infographic": "https://pub-fafafe2a62594937b094305a3b9ef698.r2.dev/human-ai/ch12/infographic-91ac3ea813.png"
   },
   {
-    "audio": null,
-    "video": null,
-    "slides": null,
-    "deck": null,
-    "mindmap": null,
+    "audio": "https://pub-fafafe2a62594937b094305a3b9ef698.r2.dev/human-ai/ch13/audio-a7d731fa73.m4a",
+    "video": "https://pub-fafafe2a62594937b094305a3b9ef698.r2.dev/human-ai/ch13/video-3e49e29745.mp4",
+    "slides": "https://pub-fafafe2a62594937b094305a3b9ef698.r2.dev/human-ai/ch13/slides-ea4f2b1324.pdf",
+    "deck": "https://pub-fafafe2a62594937b094305a3b9ef698.r2.dev/human-ai/ch13/deck-6eedcfb34b.pdf",
+    "mindmap": "https://pub-fafafe2a62594937b094305a3b9ef698.r2.dev/human-ai/ch13/mindmap-1481f4e80a.png",
     "infographic": "https://pub-fafafe2a62594937b094305a3b9ef698.r2.dev/human-ai/ch13/infographic-732c8b9c79.png"
   }
 ];
