@@ -46,6 +46,7 @@ test('Book 2 can retry the original route when installation left its cache empty
   assert.equal(response.headers.get('cache-control'),'no-store')
   const text = await response.text()
   assert.match(text,/<a href="">Try again<\/a>/)
+  for (const type of ['epub','pdf']) assert.ok(text.includes('href="leading-human-ai-teams.'+type+'"'))
   assert.doesNotMatch(text,/chapter=3/)
   await w.finished()
 })
@@ -62,7 +63,7 @@ test('A saved Book 2 page wins early and the abandoned network request ends',asy
 
 test('The public Book 2 cache skips private or unrelated resources',()=>{
   const w = worker()
-  for(const path of ['../','study/03.mp3','leading-human-ai-teams.epub','../api/results','book.js?code=x']){
+  for(const path of ['../','study/03.mp3','leading-human-ai-teams.epub','leading-human-ai-teams.pdf','../api/results','book.js?code=x']){
     assert.equal(w.request(path),undefined)
   }
   assert.equal(w.request('book.js',{headers:new Headers({authorization:'test'})}),undefined)
@@ -107,7 +108,7 @@ test('Book 2 restores missing interface files together without using legacy scri
   const waitUntil = job=>pending.push(job)
   handlers.install({waitUntil})
   await Promise.all(pending)
-  const snapshot = stores.get('human-ai-interface-v3')
+  const snapshot = stores.get('human-ai-interface-v4')
   assert.ok(snapshot.has(root) && snapshot.has(root+'labs.js') && snapshot.has(root+'mentor.js'))
   const size = snapshot.size
   const read = file=>{

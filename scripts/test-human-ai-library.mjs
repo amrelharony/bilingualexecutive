@@ -13,17 +13,28 @@ const fragments = new Map([
   ...extras.map(({id}) => ['extra='+id,read('extras/'+id+'.html')])
 ])
 
-test('The series links both books, with a complete EPUB and separate chapters', () => {
+test('The series offers the full book and all chapters as EPUB and PDF', () => {
   const home = read('../index.html')
+  const book = read('index.html')
   assert.match(home,/href="\?section=ebook"/)
   assert.match(home,/href="human-ai\/"/)
-  assert.match(read('index.html'),/href="leading-human-ai-teams\.epub" download/)
+  const schema = html => JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]+?)<\/script>/)[1])
+  const metadata = schema(book)
+  assert.deepEqual(schema(home).hasPart.find(part=>part.position===2).encoding,metadata.encoding)
+  for (const [ext,type] of [['epub','application/epub+zip'],['pdf','application/pdf']]) {
+    const file = 'leading-human-ai-teams.'+ext
+    assert.ok(home.includes('href="human-ai/'+file+'" download'))
+    assert.ok(book.includes('href="'+file+'" download'))
+    assert.ok(metadata.encoding.some(media=>media.encodingFormat===type && media.contentUrl===metadata.url+file))
+  }
   assert.equal(fragments.size,30)
   assert.equal(new Set(extras.map(item => item.id)).size,17)
   for (const {title,before} of extras) {
     assert.ok(title && Number.isInteger(before) && before >= 1 && before <= 14)
   }
-  for (const id of ids) assert.equal(binary('chapters/'+id+'.pdf').subarray(0,5).toString(),'%PDF-')
+  for (const name of ['leading-human-ai-teams.pdf',...ids.map(id => 'chapters/'+id+'.pdf')]) {
+    assert.equal(binary(name).subarray(0,5).toString(),'%PDF-', name)
+  }
   for (const name of ['leading-human-ai-teams.epub',...ids.map(id => 'chapters/'+id+'.epub')]) {
     const file = binary(name)
     assert.equal(file.readUInt32LE(0),0x04034b50)

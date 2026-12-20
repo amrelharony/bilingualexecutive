@@ -74,6 +74,9 @@
     .volume-links { display: grid; grid-template-columns: 1fr 1fr; }
     .companion-brand .companion-mark { display: none; }
 }
-@media(max-width:560px) {
-  .volume-two .volume-links { display:grid; grid-template-columns:repeat(3,1fr); }
+@media (max-width:560px), (min-width:980px) and (max-width:1130px) {
+    /* Two downloads and the trailer above the four interactive sections. */
+    .volume-two .volume-links { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); }
+    .volume-two .volume-links a { grid-column:span 3; }
+    .volume-two .volume-links a:nth-child(-n+3) { grid-column:span 4; }
 }

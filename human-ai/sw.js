@@ -9,7 +9,7 @@ const root = new URL('./',self.location)
 // Keep one complete interface for slow return visits. The chapter and Academy
 // data cache survives interface updates, but a previous worker must not be
 // able to overwrite a new module with a response from its own installation.
-const interfaceCache = 'human-ai-interface-v3'
+const interfaceCache = 'human-ai-interface-v4'
 const bundle = new Set([
   './', 'book.js', 'book.css', 'academy.js', 'academy.css', 'media.js',
   'mentor.js', 'mentor.css', 'mentor-answers.js', 'mentor-voice.js',
@@ -71,7 +71,7 @@ self.addEventListener('install',event=>{
 })
 
 self.addEventListener('activate',event=>{
-  event.waitUntil(caches.delete('human-ai-interface-v2').catch(()=>{}))
+  event.waitUntil(Promise.all(['human-ai-interface-v2','human-ai-interface-v3'].map(name=>caches.delete(name))).catch(()=>{}))
 })
 
 // Browser storage can disappear even between activation and the first
@@ -126,7 +126,8 @@ self.addEventListener('fetch',event=>{
       a:first-of-type{background:#07574f;color:white;border-radius:.6rem;text-decoration:none}</style>
       <main>Leading Human–AI Teams<h1>The page took too long to load</h1>
       <p>Check your connection, then try again to return to this page.</p>
-      <a href="">Try again</a> <a href="leading-human-ai-teams.epub">Open EPUB</a></main></html>`,
+      <a href="">Try again</a> <a href="leading-human-ai-teams.epub">Open EPUB</a>
+      <a href="leading-human-ai-teams.pdf">Open PDF</a></main></html>`,
       {status:503,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}}))
   })())
 })

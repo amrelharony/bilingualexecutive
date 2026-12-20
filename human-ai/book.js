@@ -210,7 +210,8 @@ async function reader() {
     <div><button id="smaller" aria-label="A− Decrease text size">A−</button><button id="larger" aria-label="A+ Increase text size">A+</button><button id="night" aria-label="Night reading" title="Night reading" aria-pressed="false">
         <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="1.9" fill="none"><path d="M20.9 14.1a9.4 9.4 0 0 1-11-11A9.1 9.1 0 1 0 20.9 14.1Z"/></svg>
       </button></div>
-    <div>${extra ? '<a href="leading-human-ai-teams.epub" download>Full EPUB ↓</a>' :
+    <div>${extra ? `<a href="leading-human-ai-teams.epub" download aria-label="Download full EPUB">Full EPUB <span aria-hidden="true">↓</span></a>
+      <a href="leading-human-ai-teams.pdf" download aria-label="Download full PDF">Full PDF <span aria-hidden="true">↓</span></a>` :
       '<a href="'+root+'.epub" download>EPUB ↓</a><a href="'+root+'.pdf" download>PDF ↓</a>'}</div>
     <progress id="progress" max="100" value="0" aria-label="Reading progress"></progress>
   </div>
@@ -239,7 +240,7 @@ async function reader() {
       wrap.setAttribute('aria-label',wrap.querySelector('caption')?.textContent || 'Table')
     })
   } catch {
-    article.innerHTML = `<p role="alert">The chapter could not load. <a href="${extra ? extraLink(extra.id) : link(chapter)}">Try again</a> or <a href="leading-human-ai-teams.epub" download>download the full EPUB</a>.</p>`
+    article.innerHTML = `<p role="alert">This section could not load. <a href="${extra ? extraLink(extra.id) : link(chapter)}">Try again</a> or download the full book as <a href="leading-human-ai-teams.epub" download>EPUB</a> or <a href="leading-human-ai-teams.pdf" download>PDF</a>.</p>`
     return
   }
   const nav = document.createElement('details')
@@ -354,7 +355,7 @@ async function start() {
     } catch {
       const alert = document.createElement('p')
       alert.setAttribute('role','alert')
-      alert.textContent = 'The full contents could not load. The numbered chapters and EPUB are still available.'
+      alert.textContent = 'The full contents could not load. The numbered chapters, EPUB and PDF are still available.'
       $('#content').prepend(alert)
     }
     if (!chapter) extra = extras.find(item => item.id === params.get('extra'))

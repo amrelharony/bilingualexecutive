@@ -132,13 +132,15 @@ progress::-webkit-progress-value { background:var(--teal); }
   .book-info { align-self:end; }
   .actions { align-self:start; gap:.9rem; }
 }
+@media(max-width:1200px) {
+  .actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); max-width:27rem; align-items:stretch; }
+}
 @media(max-width:600px) {
   .library { font-size:1.1rem; }
   .mast nav a:first-child { display:none; }
   .mast,.book-footer { font-size:.82rem; }
   .kicker { font-size:.66rem; letter-spacing:.085em; }
-  .actions .primary,.actions .secondary { font-size:.86rem; flex:auto; padding-inline:.5em; }
-  #intro { width:100%; }
+  .actions .primary,.actions .secondary,#intro { font-size:.86rem; padding-inline:.5em; }
   .modes { justify-content:space-between; }
   .modes a { flex:1; }
   .directory-top { margin-top:1.45rem; }
@@ -155,7 +157,10 @@ progress::-webkit-progress-value { background:var(--teal); }
   .modes { gap:.25rem; }
   .read-actions :is(a,button) { padding-inline:.38rem; }
   .book-info h1 { font-size:1.85rem; }
-  .actions .primary,.actions .secondary { width:100%; }
+  .actions .primary span { display:none; }
+}
+@media(max-width:440px) {
+  .read-actions a span { display:none; }
 }
 @media print {
   .mast, .book-footer,.chapter-nav,.modes,.neighbors,.outline,.practice,.read-actions { display:none; }
