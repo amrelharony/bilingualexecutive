@@ -142,7 +142,7 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
     document.addEventListener('pointercancel',()=>{preserveSelection=false})
     document.addEventListener('selectionchange',()=>{
       const selected = window.getSelection()
-      if (dialog.open || preserveSelection) return
+      if (dialog.open || (preserveSelection && selected?.isCollapsed)) return
       const start = selected?.rangeCount && selected.getRangeAt(0).startContainer
       selection = start && article.contains(start) && article.contains(selected.getRangeAt(0).endContainer) ? selected.toString().trim().slice(0,450) : ''
       const parent = start?.nodeType === 1 ? start : start?.parentElement
@@ -399,6 +399,9 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
   }
   function open(action) {
     if (dialog.open) return
+    // The dock press has delivered its selection. Don't suppress a new range
+    // immediately after chat closes, including keyboard selections.
+    preserveSelection=false
     track()
     returnTo = document.activeElement
     $('.mn-context').textContent = label
