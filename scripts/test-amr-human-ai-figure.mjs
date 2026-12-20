@@ -63,7 +63,7 @@ test('Tilt stays bounded, a pickup waves once, shake requires reversals and disa
   const stop = followDevice({ style }, pose => events.push(pose))
   tilt(0, 0)
   tilt(0, 45)
-  assert.equal(lean, '3.0deg')
+  assert.equal(lean, '10.0deg')
   tilt(65, 0)
   tilt(70, 0)
   now += 5000
@@ -93,7 +93,7 @@ test('A motion-only browser can tilt from gravity and ignores bumps', () => {
   gravity(3, 0, -9.4)
   gravity(15, 0, -9.4)
   stop()
-  assert.deepEqual(samples, ['0.0deg', '2.4deg'])
+  assert.deepEqual(samples, ['0.0deg', '10.0deg'])
 })
 
 function phone(t, angle = 0) {
@@ -125,7 +125,7 @@ test('Upright turns lean both ways without reacting to equivalent angle pairs or
   p.tilt(285, 90, 75)
   assert.equal(p.lean, 0)
   p.tilt(0, 90, 20)
-  assert.ok(p.lean > 2 && p.lean <= 3)
+  assert.ok(p.lean >= 8 && p.lean <= 10)
   const held = p.lean
   p.tick(1400)
   p.gravity(0, 9.8, 0)
@@ -144,7 +144,7 @@ test('A phone picked up from flat calibrates its upright angle and resets on rot
   assert.deepEqual(p.poses, ['pickup'])
   assert.equal(p.lean, 0)
   p.tilt(40, 83, 25)
-  assert.equal(p.lean, 3)
+  assert.equal(p.lean, 10)
   screen.orientation.angle = 90
   p.tilt(40, 0, -80)
   assert.equal(p.lean, 0)
@@ -169,7 +169,7 @@ for (const sign of [1, -1]) {
     assert.equal(p.lean, 0)
     gravity(-3)
     const right = p.lean
-    assert.ok(right > 2 && right < 3)
+    assert.ok(right >= 8 && right <= 10)
     gravity(3)
     assert.equal(p.lean, -right)
     p.tilt(0, 0, -18)
@@ -184,3 +184,16 @@ for (const sign of [1, -1]) {
     assert.equal(p.lean, undefined)
   })
 }
+
+test('A small intentional lean visibly moves the head while hand tremor stays neutral', t => {
+  const p = phone(t)
+  p.tilt(0,0,0)
+  p.tilt(0,0,2)
+  assert.equal(p.lean,0)
+  p.tilt(0,0,10)
+  assert.ok(p.lean >= 6 && p.lean < 8)
+  p.tilt(0,0,-10)
+  assert.ok(p.lean <= -6 && p.lean > -8)
+  p.tilt(0,0,1)
+  assert.equal(p.lean,0)
+})

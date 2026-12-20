@@ -37,3 +37,15 @@
 @media (prefers-reduced-motion: reduce) {
   .amr-figure { transform: none; transition: none; }
 }
+
+/* A pair of short strokes on the leading side makes a deliberate lean
+   readable at phone size. The hit area and stance stay fixed. */
+@media (prefers-reduced-motion: no-preference) {
+  .mentor-dock .amr-figure[data-lean]::after {
+    content:""; position:absolute; width:12px; height:16px; top:9%;
+    background:#bc6a10;
+    clip-path:polygon(0 10%,16% 0,74% 43%,100% 0,100% 47%,79% 70%,80% 89%,9% 100%,5% 79%,62% 70%);
+  }
+  .mentor-dock .amr-figure[data-lean="left"]::after { left:1px; }
+  .mentor-dock .amr-figure[data-lean="right"]::after { right:1px; transform:scaleX(-1); }
+}

@@ -462,7 +462,7 @@ function setupMotion(figure,dock,avatar,reduced,quiet) {
   if (!check || !document.querySelector('.chapter-title')) return
   const test = node('aside',null,'mn-check')
   test.innerHTML = `<strong>Try Amr on this phone</strong>
-    <p>Scroll the chapter, tap Amr and choose Enable tilt in his settings. Close the chat and gently lean your phone.</p>
+    <p>Scroll the chapter, tap Amr and choose Enable tilt in his settings. Close the chat and slowly lean left, then right. Watch Amr beside the chat button.</p>
     <div><span data-check="scroll">Scroll</span><span data-check="tap">Tap</span><span data-check="tilt">Tilt</span></div>
     <a href="?chapter=1">Finish check</a>`
   document.querySelector('.chapter-title').after(test)
@@ -478,7 +478,32 @@ function setupMotion(figure,dock,avatar,reduced,quiet) {
     const b = avatar.getBoundingClientRect()
     if (scrollY>40 && b.top >= 0 && b.bottom <= innerHeight+1 && avatar.closest('.mentor-dock')) pass('scroll')
   },{passive:true})
-  new MutationObserver(()=>{
-    if (Math.abs(parseFloat(sprite.style.getPropertyValue('--amr-lean'))) >= 1) pass('tilt')
-  }).observe(sprite,{attributes:true,attributeFilter:['style']})
+  // Confirm what appeared in the dock, even when a transition was interrupted.
+  const directions = new Set()
+  let measuring = false
+  function observeLean() {
+    if (measuring || !enabled || !dock.contains(avatar) || document.hidden) return
+    measuring = true
+    const end = performance.now() + 400
+    function sample() {
+      if (enabled && dock.contains(avatar) && !document.hidden) {
+        const matrix = getComputedStyle(sprite).transform
+        if (matrix !== 'none') {
+          const rotation = new DOMMatrixReadOnly(matrix)
+          const degrees = Math.atan2(rotation.b,rotation.a)*180/Math.PI
+          if (Math.abs(degrees) >= 4) {
+            directions.add(Math.sign(degrees))
+            pass('tilt')
+            const chip = test.querySelector('[data-check="tilt"]')
+            const caption = directions.size === 2 ? 'Both ways ✓' : degrees < 0 ? 'Left ✓' : 'Right ✓'
+            if (chip.textContent !== caption) chip.textContent = caption
+          }
+        }
+        if (directions.size < 2 && performance.now() < end) return requestAnimationFrame(sample)
+      }
+      measuring = false
+    }
+    requestAnimationFrame(sample)
+  }
+  new MutationObserver(observeLean).observe(sprite,{attributes:true,attributeFilter:['style']})
 }

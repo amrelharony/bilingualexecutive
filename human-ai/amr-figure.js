@@ -113,9 +113,15 @@ function followDevice(figure, gesture) {
         offset += (across - offset) * Math.min(1, (.72 - Math.abs(z)) / .42)
       }
     }
-    const lean = Math.abs(offset) < .035 ? 0 : Math.max(-3, Math.min(3, 8 * offset))
+    // A 3° lean moves the head only four pixels on a phone. Keep a quiet
+    // center, then move the head about 9–15 pixels on a deliberate turn.
+    const lean = Math.sign(offset) * Math.min(10, Math.max(0, Math.abs(offset) - .05) * 52)
     const value = lean.toFixed(1) + 'deg'
     if (value !== lastLean) figure.style.setProperty('--amr-lean', value)
+    if (figure.dataset && value !== lastLean) {
+      if (Math.abs(lean) >= 5) figure.dataset.lean = lean < 0 ? 'left' : 'right'
+      else if (Math.abs(lean) < 3) delete figure.dataset.lean
+    }
     lastLean = value
     if (z > .94) flat = true
     if (flat && up > .68) {
@@ -175,6 +181,7 @@ function followDevice(figure, gesture) {
     window.removeEventListener('deviceorientation', tilt)
     window.removeEventListener('devicemotion', move)
     figure.style.removeProperty('--amr-lean')
+    if (figure.dataset) delete figure.dataset.lean
   }
 }
 
