@@ -181,3 +181,19 @@ progress::-webkit-progress-value { background:var(--teal); }
   .jacket { max-width:10.5rem; }
   .chapter-title h1 { overflow-wrap: anywhere; }
 }
+
+.read-actions > div { display:flex; gap:.28rem; }
+.read-actions :is(a,button) { margin:0; }
+.reading .book-location { background:#fff2c4; }
+.night-reading {
+  color-scheme:dark;
+  --paper:#14282d; --ink:#f5f0e3; --muted:#c1cec6; --teal:#8ed5c4; --line:#485b58;
+}
+.night-reading :is(.reading, .reading figcaption, .reading caption) { color:var(--ink); }
+.night-reading :is(.reading table,#jump,.practice,.reading th,.secondary:hover) { background:#1b373b; }
+.night-reading :is(.reading th,.reading .book-location,.reading :target) { background:#274b4a; }
+.night-reading :is(.practice .primary,#night) { color:var(--paper); background:var(--teal); }
+@media (max-width:350px) {
+  .read-actions :is(a,button) { font-size:.75rem; padding-inline:.35rem; }
+  .read-actions > div { gap:.15rem; }
+}

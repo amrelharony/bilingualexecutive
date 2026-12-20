@@ -60,6 +60,7 @@ function film() {
   if (!intro) return
   toggle.hidden = false
   toggle.onclick = () => {
+    $('#film [role=status]').textContent = ''
     dialog.showModal()
     if (!video.src) video.src = intro
     video.play().catch(() => {})
@@ -77,14 +78,19 @@ function directory() {
     shelf.before(header)
     document.title = (view === 'tools' ? 'Tools' : 'Academy') + ' · ' + bookName
   }
-  const previous = last && sequence.find(s => last.extra ? s.extra === last.extra : s.n === last.n)
-  if (view === 'read' && previous) {
+  function showBookmark() {
+    const bookmark = storage.get(positionKey)
+    const previous = bookmark && sequence.find(s => bookmark.extra ? s.extra === bookmark.extra : s.n === bookmark.n)
     const box = $('#resume')
+    if (!previous || view !== 'read') { box.hidden = true; return }
     box.hidden = false
     box.innerHTML = `<a href="${previous.url}&amp;resume=1"><span>Continue reading</span>${previous.title} →</a>
       <button type="button" aria-label="Clear saved reading position on this device">Clear</button>`
     box.querySelector('button').onclick = () => { storage.remove(positionKey); box.hidden = true }
   }
+  showBookmark()
+  window.addEventListener('pageshow',showBookmark)
+  window.addEventListener('storage',showBookmark)
   $('#list-heading').textContent = chapters.length + ' free ' + config[0]
   $('#guide').textContent = config[1]
   const items = chapters.map(([title,summary],i) => {
@@ -124,8 +130,9 @@ function directory() {
   window.addEventListener('pageshow', () => search.oninput())
 }
 function setType(article,delta=0) {
-  const saved = Number(storage.get(sizeKey))
+  const saved = Number.parseInt(article.dataset.textSize || storage.get(sizeKey),10)
   const size = Math.max(16, Math.min(28, (saved || 20) + delta))
+  article.dataset.textSize = size
   article.style.fontSize = size / 16 + 'rem'
   $('#smaller').disabled = size <= 16
   $('#larger').disabled = size >= 28
@@ -134,18 +141,40 @@ function setType(article,delta=0) {
 
 function readingProgress(article) {
   const meter = $('#progress')
-  const sections = [...article.querySelectorAll('h2[id]')]
+  const blocks = Array.from(article.children)
+  // Anchor to the text itself so changes in screen width or type size are safe.
+  function visibleBlock() {
+    let start = 0, end = blocks.length
+    const top = $('.read-actions').getBoundingClientRect().height + 12
+    while (start < end) {
+      const mid = Math.floor((start + end)/2)
+      if (blocks[mid].getBoundingClientRect().bottom < top) start = mid + 1
+      else end = mid
+    }
+    return Math.min(start, blocks.length - 1)
+  }
+  for (const [selector,delta] of [['#smaller',-2],['#larger',2]]) {
+    $(selector).onclick = () => {
+      const anchor = blocks[visibleBlock()]
+      const before = anchor?.getBoundingClientRect().top
+      setType(article,delta)
+      if (anchor && article.getBoundingClientRect().top < 0) scrollBy(0,anchor.getBoundingClientRect().top - before)
+    }
+  }
   const remember = () => {
     const first = article.getBoundingClientRect()
     const done = Math.min(1,Math.max(0, (innerHeight - first.top) / Math.max(1,first.height)))
     meter.value = Math.round(done * 100)
-    const section = sections.filter(h => h.getBoundingClientRect().top <= innerHeight * .3).at(-1)
-    storage.set(positionKey,{n:chapter, extra:extra?.id, id:section?.id || ''})
+    storage.set(positionKey,{n:chapter, extra:extra?.id, block:visibleBlock()})
   }
   if (location.hash) {
-    document.getElementById(location.hash.slice(1))?.scrollIntoView()
-  } else if (params.has('resume') && last?.n === chapter && last.extra === extra?.id && last.id) {
-    document.getElementById(last.id)?.scrollIntoView()
+    const target = document.getElementById(location.hash.slice(1))
+    target?.scrollIntoView()
+    target?.classList.add('book-location')
+    addEventListener('hashchange',()=>target?.classList.remove('book-location'),{once:true})
+  } else if (params.has('resume') && last?.n === chapter && last.extra === extra?.id) {
+    if (Number.isInteger(last.block) && last.block > 0) blocks[last.block]?.scrollIntoView()
+    else if (last.id) document.getElementById(last.id)?.scrollIntoView()
   }
   let timer
   addEventListener('scroll',() => {
@@ -160,7 +189,9 @@ function readingProgress(article) {
 async function reader() {
   const root = extra ? 'extras/'+extra.id : 'chapters/' + padded(chapter)
   content.innerHTML = `<div class="read-actions">
-    <div><button id="smaller" aria-label="Decrease text size">A−</button><button id="larger" aria-label="Increase text size">A+</button></div>
+    <div><button id="smaller" aria-label="A− Decrease text size">A−</button><button id="larger" aria-label="A+ Increase text size">A+</button><button id="night" aria-label="Night reading" title="Night reading" aria-pressed="false">
+        <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="1.9" fill="none"><path d="M20.9 14.1a9.4 9.4 0 0 1-11-11A9.1 9.1 0 1 0 20.9 14.1Z"/></svg>
+      </button></div>
     <div>${extra ? '<a href="leading-human-ai-teams.epub" download>Full EPUB ↓</a>' :
       '<a href="'+root+'.epub" download>EPUB ↓</a><a href="'+root+'.pdf" download>PDF ↓</a>'}</div>
     <progress id="progress" max="100" value="0" aria-label="Reading progress"></progress>
@@ -168,8 +199,17 @@ async function reader() {
   <article class="reading" aria-labelledby="chapter-heading"><p role="status">Loading chapter…</p></article>`
   const article = $('.reading')
   setType(article)
-  $('#smaller').onclick = () => setType(article,-2)
-  $('#larger').onclick = () => setType(article,2)
+  function night(enabled) {
+    document.documentElement.classList.toggle('night-reading',enabled)
+    $('#night').setAttribute('aria-pressed',String(enabled))
+    $('meta[name="theme-color"]').content = enabled ? '#14282d' : '#faf9f4'
+  }
+  night(storage.get('night') === true)
+  $('#night').onclick = () => {
+    const enabled = $('#night').getAttribute('aria-pressed') !== 'true'
+    night(enabled)
+    storage.set('night',enabled)
+  }
   try {
     const response = await fetch(root+'.html')
     if (!response.ok) throw Error()
@@ -248,6 +288,7 @@ function openChapter() {
 }
 document.querySelectorAll('.modes a').forEach(a => {
   a.href = link(chapter,a.dataset.mode)
+  if (chapter && view !== 'read' && a.dataset.mode === 'read' && last?.n === chapter) a.href += '&resume=1'
   if (a.dataset.mode === view) a.setAttribute('aria-current','page')
 })
 async function start() {
