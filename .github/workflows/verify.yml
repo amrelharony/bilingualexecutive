@@ -25,7 +25,7 @@ jobs:
       - name: Syntax-check all application JavaScript
         run: |
           err=0
-          for f in $(find api js -name '*.js' -type f); do
+          for f in $(find api js human-ai -name '*.js' -type f); do
             if ! node --check "$f"; then
               echo "::error file=$f::JavaScript syntax error"
               err=1
@@ -51,7 +51,7 @@ jobs:
         run: node --test scripts/test-*-repairs*.cjs
 
       - name: Verify series navigation, chapter assets, study files and worksheets
-        run: node --test scripts/test-human-ai-*.mjs
+        run: node --test scripts/test-human-ai-*.mjs scripts/test-amr-human-ai-*.mjs
 
       - name: Verify Amr's reactions to tool results
         run: node --test scripts/test-amr-*-outcomes.cjs

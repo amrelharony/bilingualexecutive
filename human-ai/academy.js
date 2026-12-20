@@ -1,5 +1,7 @@
 import { media } from './media.js'
 
+export let activeCard = null
+
 const exercises = [
   'Draft a workflow boundary card.',
   'Test how quickly a review queue grows.',
@@ -127,6 +129,10 @@ function flashcards(panel, cards, chapter) {
   const progress = panel.querySelector('progress')
   function render() {
     const id = order[position]
+    const card = {chapter,id,position,question:cards[id][0],answer:cards[id][1],revealed:answer,saved:saved.has(id)}
+    const previous = activeCard
+    activeCard = card
+    if (previous) window.dispatchEvent(new CustomEvent('human-ai:card', {detail:card}))
     progress.max = order.length
     progress.value = position + 1
     actions.flip.classList.toggle('ac-answer', answer)

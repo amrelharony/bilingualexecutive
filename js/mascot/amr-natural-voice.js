@@ -5,7 +5,8 @@
   if (!Context || !window.Worker || !window.WebAssembly || !window.fetch) return;
   const preference = 'amr_english_voice_v1';
   const model = 'amr-male-1';
-  const base = 'assets/amr-voice/';
+  const base = typeof document !== 'undefined' && document.currentScript?.hasAttribute?.('data-book-two')
+    ? '../assets/amr-voice/' : 'assets/amr-voice/';
   let worker, next = 0, idle, choice = '', offer;
   try { choice = localStorage.getItem(preference) || ''; } catch { /* This visit only. */ }
   function select(value) {

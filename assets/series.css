@@ -74,3 +74,6 @@
     .volume-links { display: grid; grid-template-columns: 1fr 1fr; }
     .companion-brand .companion-mark { display: none; }
 }
+@media(max-width:560px) {
+  .volume-two .volume-links { display:grid; grid-template-columns:repeat(3,1fr); }
+}

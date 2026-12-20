@@ -19,7 +19,7 @@ const chapters = [
 ]
 const $ = selector => document.querySelector(selector)
 const params = new URLSearchParams(location.search)
-const view = ['tools','academy'].includes(params.get('view')) ? params.get('view') : 'read'
+const view = ['tools','academy','radar','forge'].includes(params.get('view')) ? params.get('view') : 'read'
 const number = Number(params.get('chapter'))
 const chapter = Number.isInteger(number) && number > 0 && number <= chapters.length ? number : 0
 const padded = n => String(n).padStart(2,'0')
@@ -64,6 +64,14 @@ function film() {
     dialog.showModal()
     if (!video.src) video.src = intro
     video.play().catch(() => {})
+  }
+  if (params.get('trailer') === '1') {
+    dialog.showModal()
+    video.preload = 'metadata'
+    video.src = intro
+    const clean = new URL(location.href)
+    clean.searchParams.delete('trailer')
+    history.replaceState(history.state,'',clean)
   }
   video.onerror = () => $('#film [role=status]').textContent = 'This video could not load. Check your connection and try again.'
   dialog.onclose = () => { video.pause(); video.removeAttribute('src'); video.load() }
@@ -292,6 +300,23 @@ document.querySelectorAll('.modes a').forEach(a => {
   if (a.dataset.mode === view) a.setAttribute('aria-current','page')
 })
 async function start() {
+  if (view === 'radar' || view === 'forge') {
+    $('#hero').hidden = true
+    const work = $('#labs')
+    work.hidden = false
+    work.append(shelf.querySelector('.modes'))
+    shelf.hidden = true
+    document.documentElement.classList.remove('opening')
+    try {
+      const { mountLabs } = await import('./labs.js')
+      const app = mountLabs(work, view, params.get('app'))
+      return {app}
+    } catch (error) {
+      console.error(error)
+      work.insertAdjacentHTML('beforeend','<p role="alert">This collection could not load. Check your connection and <a href="">try again</a>.</p>')
+    }
+    return {}
+  }
   if (view === 'read') {
     try {
       const response = await fetch('extras/index.json')
@@ -315,4 +340,15 @@ async function start() {
   if (chapter || extra) await openChapter()
   else directory()
 }
-start()
+// The book and all calculations stay usable even when the character is unavailable.
+const mentor = import('./mentor.js')
+mentor.catch(() => {})
+start().then(async result => {
+  try {
+    const {mountMentor} = await mentor
+    mountMentor({chapter:result?.app?.chapter || (result ? 0 : chapter), view, extra, chapters, tools, app:result?.app, link})
+  } catch (error) {
+    console.warn('Amr could not start', error)
+    document.querySelectorAll('.wb-ask-amr, [data-lab-ask]').forEach(button => button.hidden = true)
+  }
+})

@@ -5,7 +5,8 @@ const note = (id, label, hint) => ({ ...text(id, label, hint), type: 'textarea' 
 const number = (id, label, step = 1) => ({ id, label, type: 'number', step })
 const choice = (id, label, options) => ({ id, label, options, type: 'select' })
 const flag = (id, label) => ({ id, label, type: 'checkbox' })
-const result = (title, advice, rows = [], next = []) => ({ title, advice, rows, next })
+// Pass derived values to Amr so his explanation uses the same calculation as the worksheet.
+const result = (title, advice, rows = [], next = [], summary = {}) => ({ title, advice, rows, next, summary })
 const format = value => value.toLocaleString('en-US', { maximumFractionDigits: 2 })
 const usd = value => value.toLocaleString('en-US', { style: 'currency', currency: 'USD' })
 const plural = (n, word) => format(n) + ' ' + word + (n === 1 ? '' : 's')
@@ -83,7 +84,8 @@ const flow = {
       'The ledger balances. Opening work plus arrivals equals acceptances, withdrawals and closing work. Track operational resolutions separately.', rows,
       [growth > 0 ? 'At this exit pace, ' + format(accepted + s.withdrawn) + ' arrivals would keep the queue level next period. Check the case mix and avoid relying on withdrawals.' :
         'Compare review effort and case mix across periods before attributing a change to faster preparation.',
-      ...(s.closing ? [s.wait ? 'Find who can resolve the oldest delay and agree a review date.' : 'Open the oldest item and identify the decision or evidence it needs.'] : [])])
+      ...(s.closing ? [s.wait ? 'Find who can resolve the oldest delay and agree a review date.' : 'Open the oldest item and identify the decision or evidence it needs.'] : [])],
+      { accepted, growth })
   }
 }
 
@@ -126,7 +128,8 @@ const routeFinder = {
     return result(gaps.length ? gapTitles[gaps[0][0]] : s.alternative ? route : 'Set a comparison',
       gaps.length ? 'Resolve the missing conditions before starting. Revisit the route after the first gap is repaired.' : advice,
       [['Route to explore', route], ['Comparison', s.alternative || 'Unspecified']],
-      next.length ? next : ['Use the same case mix, decision boundary and quality standard. Include human review and correction time.'])
+      next.length ? next : ['Use the same case mix, decision boundary and quality standard. Include human review and correction time.'],
+      { gaps: gaps.length, route })
   }
 }
 
@@ -162,7 +165,7 @@ const rehearsal = {
     return result(next.length ? 'Coverage gaps remain' : 'Cover identified for rehearsal',
       'Accepting evidence for a stated purpose leaves operational action with its authorised owner.',
       [['Waiting decision', decisions[s.absent]], ['Absent', owner || 'Unassigned'], ['Cover', s.cover || 'Unassigned'],
-       ['If challenged', s.pause || 'No route recorded']], next)
+       ['If challenged', s.pause || 'No route recorded']], next, { affected: affected.length })
   }
 }
 
@@ -193,7 +196,8 @@ const brief = {
     }
     return result(missing.length ? plural(missing.length, 'field') + ' to complete' : 'Draft ready to rehearse',
       tests[s.challenge], layers.map(([title, , ...items]) => [title, items.map(f => s[f.id] || '[' + f.label + ']').join('\n')]),
-      missing.length ? ['Start with “' + missing[0].label + '”.'] : ['Compare the two responses and resolve disagreement in the brief before increasing volume.'])
+      missing.length ? ['Start with “' + missing[0].label + '”.'] : ['Compare the two responses and resolve disagreement in the brief before increasing volume.'],
+      { missing: missing.length, first: missing[0]?.id })
   }
 }
 
@@ -305,7 +309,8 @@ const capacity = {
     } else if (!next.length) next.push('Agree how interruptions will be handled. Confirm the right reviewers are available for return visits.')
     return result((balance < 0 ? format(-balance) + ' min short' : shortage > 0 ? 'Specialist gap' : balance ? format(balance) + ' min spare' : 'No spare review time'),
       'This plan covers ' + plural(s.simple + s.hard, 'first review') + ' and ' + plural(s.repeats, 'return visit') + '. Accepted results depend on the review.',
-      [['Available', format(available) + ' min'], ['Demand', format(demand) + ' min'], ['Specialist demand', format(specialist) + ' of ' + format(s.specialist) + ' min']], next)
+      [['Available', format(available) + ' min'], ['Demand', format(demand) + ' min'], ['Specialist demand', format(specialist) + ' of ' + format(s.specialist) + ' min']], next,
+      { available, demand, balance, shortage })
   }
 }
 
@@ -346,7 +351,7 @@ const acceptance = {
     return result(critical ? 'Hold this version' : revise ? 'Correction required' : pending ? 'Evaluation incomplete' : !s.version ? 'Identify this version' : 'All 18 meet the rubric',
       next.length ? 'Each result applies to this configuration. Other passes cannot cancel a critical finding.' :
         'This small, reused set supports a limited review. Before broader use, add untouched challenges and verify operating coverage, fallback and pause conditions.',
-      counts, next)
+      counts, next, Object.fromEntries(counts))
   }
 }
 
@@ -380,10 +385,12 @@ const facts = {
   ],
   evaluate(s) {
     const holds = []
+    const failures = []
     const next = []
     const rows = principles.map(([id, label]) => {
       const values = [s[id + '1'], s[id + '2']]
       const failure = values.includes('failed')
+      if (failure) failures.push(label)
       const complete = values.every(v => v === 'shown') && s[id + 'proof']
       if (!complete && s[id + 'required']) holds.push(label)
       if (failure) next.push(label + ' failed. Record the condition, affected use and restriction before retesting.')
@@ -395,7 +402,7 @@ const facts = {
     if (!s.action) next.push('Assign an owner and date to review the scope or restriction.')
     return result(holds.length ? 'Hold the affected use' : next.length ? 'Review open concerns' : 'Evidence recorded for both cases',
       holds.length ? 'Resolve the mandatory gaps in ' + holds.join(', ') + '. Other results cannot offset them.' :
-        'Read each pair as ordinary case / exception. These observations apply only to the tested conditions.', rows, next)
+        'Read each pair as ordinary case / exception. These observations apply only to the tested conditions.', rows, next, { holds, failures })
   }
 }
 
@@ -489,7 +496,8 @@ const economics = {
       'Cost equivalent across ' + plural(s.windows, 'window') + '. Staff time is valued at the planning rate. With payroll unchanged, extra cash outlay is ' + usd(cash) + '.',
       [['Baseline → pilot', format(a) + ' → ' + format(b) + ' min'], ['Preparation reduction', format(s.prepA - s.prepB) + ' min'],
        [delta < 0 ? 'Added time per window' : 'Time released per window', format(Math.abs(delta)) + ' h'],
-       ['Time value per window', usd(value)], ['After technology per window', usd(difference)], ['New cash over horizon', usd(cash)]], next)
+       ['Time value per window', usd(value)], ['After technology per window', usd(difference)], ['New cash over horizon', usd(cash)]], next,
+      { delta, net, cash, difference })
   }
 }
 
@@ -545,7 +553,8 @@ const planner = {
     return result(s.mandatory ? 'Hold the affected use' : first >= 0 ? 'Next review · Day ' + (first + 1) * 15 : titles[s.decision],
       first >= 0 ? calendar[first][0] + '. A date on the calendar grants no permission to proceed.' :
         'Keep the original decision and evidence together. Reopen the relevant review if the source, scope or authority changes.',
-      calendar.map(([title], i) => [dayLabel(i, s.start), title + ' · ' + (s['owner' + i] || 'Unassigned') + (ready(i) ? ' · Reviewed' : s['status' + i] === 'held' ? ' · Held' : ' · Open')]), next)
+      calendar.map(([title], i) => [dayLabel(i, s.start), title + ' · ' + (s['owner' + i] || 'Unassigned') + (ready(i) ? ' · Reviewed' : s['status' + i] === 'held' ? ' · Held' : ' · Open')]), next,
+      { first, reviewed: calendar.filter((_, i) => ready(i)).length })
   }
 }
 
@@ -661,9 +670,18 @@ function record(tool, state, assessment) {
   return output.join('\n')
 }
 
+let currentAdvice = null
+let resultObserver
+
+export function getToolAdvice() {
+  return currentAdvice
+}
+
 export function mountTool(container, chapter) {
   const tool = worksheets[chapter - 1]
   if (!tool) throw new RangeError('Select a chapter between 1 and 13.')
+  currentAdvice = null
+  resultObserver?.disconnect()
   const storageKey = 'human-ai:tool:v1:' + chapter
   const fields = tool.sections.flatMap(group => group.rows.flat())
   const workbench = node('div', 'workbench')
@@ -688,7 +706,7 @@ export function mountTool(container, chapter) {
   fallback.hidden = true
   fallback.rows = 5
   const source = node('span', 'wb-source')
-  const privacy = node('p', 'wb-privacy', 'One draft per tool, visible to anyone using this browser profile. Avoid sensitive details.')
+  const privacy = node('p', 'wb-privacy', 'This browser profile can keep one saved draft and compare the last two results per tool. Clear removes both. Avoid sensitive details.')
   for (const group of tool.sections) {
     const section = node('fieldset', 'wb-section')
     section.append(node('legend', '', group.title))
@@ -710,31 +728,43 @@ export function mountTool(container, chapter) {
     }))
   }
 
-  function evaluate() {
+  function evaluate(values) {
     const invalid = fields.find(f => !form.elements.namedItem(f.id).validity.valid)
     if (invalid) {
       const help = invalid.type === 'number'
         ? 'Enter a ' + (invalid.step === 1 ? 'whole number' : 'number with up to two decimal places') + ' from 0 to 1,000,000.'
         : 'Enter a valid date.'
-      return result('Check “' + invalid.label + '”', help)
+      return result('Check “' + invalid.label + '”', help, [], [], { invalid: invalid.id })
     }
-    return tool.evaluate(state())
+    return tool.evaluate(values)
+  }
+
+  let assessment, values, mentor, field
+  let seen = false
+  function notify(kind) {
+    if (!mentor || !workbench.isConnected) return
+    if (['result', 'ask', 'save', 'copy'].includes(kind)) seen = true
+    currentAdvice = mentor(kind, values, assessment, field)
+    window.dispatchEvent(new CustomEvent('human-ai:tool', { detail: currentAdvice }))
   }
 
   function refresh() {
     feedback.textContent = ''
     fallback.hidden = true
     fallback.value = ''
-    const assessment = evaluate()
+    seen = false
+    values = state()
+    assessment = evaluate(values)
     if (headline.textContent !== assessment.title) headline.textContent = assessment.title
     const detail = resultBody(assessment)
     if (assessment.rows.length && [agencyMap, capacity, economics].includes(tool)) {
-      detail.prepend(visual(tool, state()))
+      detail.prepend(visual(tool, values))
     }
     body.replaceChildren(detail)
   }
 
   function fill(values, label) {
+    field = ''
     for (const f of fields) {
       const input = form.elements.namedItem(f.id)
       const value = values?.[f.id]
@@ -753,6 +783,7 @@ export function mountTool(container, chapter) {
       localStorage.setItem(storageKey, JSON.stringify(state()))
       source.textContent = 'Saved in this browser'
       feedback.textContent = 'Draft saved.'
+      notify('save')
     } catch {
       feedback.textContent = 'This browser could not save the draft. Copy the record to keep it.'
     }
@@ -760,11 +791,15 @@ export function mountTool(container, chapter) {
 
   async function copy() {
     if (!form.reportValidity()) return
-    const report = record(tool, state(), evaluate())
+    const snapshot = assessment
+    const report = record(tool, values, snapshot)
     try {
       await navigator.clipboard.writeText(report)
+      if (snapshot !== assessment) return
       feedback.textContent = 'Record copied.'
+      notify('copy')
     } catch {
+      if (snapshot !== assessment) return
       fallback.hidden = false
       fallback.value = report
       fallback.focus()
@@ -774,8 +809,9 @@ export function mountTool(container, chapter) {
   }
 
   function clear() {
-    if (!window.confirm('Clear these entries and delete the saved draft for this tool?')) return
+    if (!window.confirm('Clear these entries, the saved draft and the result comparison for this tool?')) return
     fill({}, 'Cleared')
+    notify('clear')
     try {
       localStorage.removeItem(storageKey)
       form.focus()
@@ -792,12 +828,20 @@ export function mountTool(container, chapter) {
   toolbar.append(button('Load example', () => {
     if (window.confirm('Replace these entries with an illustrative example? Your saved draft stays until you save again.')) {
       fill(tool.sample, 'Editable example')
+      notify('example')
       jump(form)
     }
   }, 'wb-link'))
-  toolbar.append(button('See result ↓', () => jump(live), 'wb-link wb-jump'))
+  toolbar.append(button('See result ↓', () => {
+    notify('result')
+    jump(live)
+  }, 'wb-link wb-jump'))
+  const ask = button('Ask Amr about this result', () => notify('ask'), 'wb-ask-amr')
+  ask.setAttribute('aria-controls', 'mentor-chat')
+  ask.setAttribute('aria-haspopup', 'dialog')
+  ask.hidden = true
   actions.append(button('Save draft', save, 'wb-primary'), button('Copy record', copy), button('Clear', clear, 'wb-link'))
-  live.append(node('p', 'wb-kicker', 'Live result'), headline, body, actions, feedback, fallback, privacy,
+  live.append(node('p', 'wb-kicker', 'Live result'), headline, body, ask, actions, feedback, fallback, privacy,
     button('Edit inputs ↑', () => jump(form), 'wb-link wb-jump'))
   const grid = node('div', 'wb-layout')
   grid.append(form, live)
@@ -809,8 +853,34 @@ export function mountTool(container, chapter) {
   if (saved && typeof saved === 'object' && !Array.isArray(saved)) fill(saved, 'Saved in this browser')
   else if (tool.showSample) fill(tool.sample, 'Editable example')
   else fill({}, 'New worksheet')
-  form.addEventListener('input', () => {
+  form.addEventListener('focusin', event => {
+    if (!event.target.name) return
+    field = event.target.name
+    notify('field')
+  })
+  form.addEventListener('input', event => {
+    field = event.target.name
     source.textContent = 'Unsaved changes'
     refresh()
+    notify('edit')
+  })
+
+  // The worksheet stays usable even when the optional mentor cannot load.
+  return import('./amr-tools.js').then(({ createToolMentor }) => {
+    if (!workbench.isConnected) return
+    mentor = createToolMentor(Number(chapter), tool)
+    ask.hidden = false
+    notify('ready')
+    const onResult = () => { if (!seen) notify('result') }
+    live.addEventListener('pointerenter', onResult)
+    live.addEventListener('focusin', onResult)
+    if ('IntersectionObserver' in window) {
+      resultObserver = new IntersectionObserver(entries => {
+        if (entries.some(entry => entry.isIntersecting)) onResult()
+      })
+      resultObserver.observe(headline)
+    }
+  }, () => {
+    ask.hidden = true
   })
 }

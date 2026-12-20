@@ -173,6 +173,11 @@
   padding: .6rem .875rem;
 }
 .workbench .wb-primary { color: white; background: var(--teal); }
+.workbench .wb-ask-amr {
+  width: 100%;
+  margin-top: 1.1rem;
+  border-color: #9cbfb7;
+}
 .workbench .wb-link {
   background: transparent;
   border-color: transparent;
