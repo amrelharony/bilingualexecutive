@@ -93,13 +93,14 @@ test('Book 2 restores missing interface files together without using legacy scri
     return { match:async url=>files.get(url), put:async (url,response)=>files.set(url,response) }
   }}
   let online = true
+  let landing = '<a href="leading-human-ai-teams.epub" download>Download EPUB</a>'
   runInNewContext(source,{
     self,URL,Response,AbortSignal,AbortController,caches,setTimeout:()=>0,clearTimeout(){},
     async fetch(url){
       if (!online || typeof url !== 'string') throw Error('Offline')
       requested.push(url)
       const type = url.endsWith('.css') ? 'text/css' : url.endsWith('.js') ? 'text/javascript' : 'text/html'
-      return new Response('current',{headers:{'content-type':type}})
+      return new Response(url===root ? landing : 'current',{headers:{'content-type':type}})
     }
   })
   const old = await caches.open('human-ai-public-v1')
@@ -107,8 +108,12 @@ test('Book 2 restores missing interface files together without using legacy scri
   const pending = []
   const waitUntil = job=>pending.push(job)
   handlers.install({waitUntil})
+  await assert.rejects(pending.pop(),/Missing book download/)
+  assert.equal(stores.get('human-ai-interface-v5').size,0)
+  landing += '<a href="leading-human-ai-teams.pdf" download>Download PDF</a>'
+  handlers.install({waitUntil})
   await Promise.all(pending)
-  const snapshot = stores.get('human-ai-interface-v4')
+  const snapshot = stores.get('human-ai-interface-v5')
   assert.ok(snapshot.has(root) && snapshot.has(root+'labs.js') && snapshot.has(root+'mentor.js'))
   const size = snapshot.size
   const read = file=>{

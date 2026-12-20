@@ -17,6 +17,15 @@ const chapters = [
   ['Your First 90 Days of Human–AI Leadership', 'Plan the first three months of a pilot and its continuation review.']
 ]
 const $ = selector => document.querySelector(selector)
+// An older returning reader may receive the EPUB-only page from the previous
+// worker while the new scripts arrive. Restore the missing option in place.
+const epub = $('.actions a[download][href$=".epub"]')
+if (epub && !$('.actions a[download][href$=".pdf"]')) {
+  const pdf = epub.cloneNode(false)
+  pdf.href = 'leading-human-ai-teams.pdf'
+  pdf.textContent = 'Download PDF'
+  epub.after(pdf)
+}
 const params = new URLSearchParams(location.search)
 const view = ['tools','academy','radar','forge'].includes(params.get('view')) ? params.get('view') : 'read'
 const number = Number(params.get('chapter'))

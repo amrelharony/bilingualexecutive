@@ -9,7 +9,7 @@ const root = new URL('./',self.location)
 // Keep one complete interface for slow return visits. The chapter and Academy
 // data cache survives interface updates, but a previous worker must not be
 // able to overwrite a new module with a response from its own installation.
-const interfaceCache = 'human-ai-interface-v4'
+const interfaceCache = 'human-ai-interface-v5'
 const bundle = new Set([
   './', 'book.js', 'book.css', 'academy.js', 'academy.css', 'media.js',
   'mentor.js', 'mentor.css', 'mentor-answers.js', 'mentor-voice.js',
@@ -60,7 +60,14 @@ async function saveInterface(cache) {
     if (!eligible(response,url)) throw Error('Incomplete Book 2 update')
     // Buffer the small, public interface so a broken transfer fails before
     // writing any entries. The shell must retain the original navigation URL.
-    return [url,new Response(await response.blob(),{headers:response.headers})]
+    const body = await response.blob()
+    if (url === root.href) {
+      const html = await body.text()
+      if (!['epub','pdf'].every(ext => html.includes('href="leading-human-ai-teams.' + ext + '" download'))) {
+        throw Error('Missing book download in cached page')
+      }
+    }
+    return [url,new Response(body,{headers:response.headers})]
   }))
   await Promise.all(entries.map(([key,value])=>cache.put(key,value)))
 }
@@ -71,7 +78,7 @@ self.addEventListener('install',event=>{
 })
 
 self.addEventListener('activate',event=>{
-  event.waitUntil(Promise.all(['human-ai-interface-v2','human-ai-interface-v3'].map(name=>caches.delete(name))).catch(()=>{}))
+  event.waitUntil(Promise.all(['human-ai-interface-v2','human-ai-interface-v3','human-ai-interface-v4'].map(name=>caches.delete(name))).catch(()=>{}))
 })
 
 // Browser storage can disappear even between activation and the first

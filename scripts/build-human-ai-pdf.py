@@ -14,6 +14,7 @@ from lxml import etree
 from reportlab.lib.colors import HexColor, white
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfgen.canvas import Canvas
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import (BaseDocTemplate, Flowable, Frame, Image,
     KeepTogether, PageBreak, PageTemplate, Paragraph, Spacer, Table, TableStyle)
@@ -90,7 +91,11 @@ def anchor(n, el):
 
 
 def inline(n, el):
-    value = anchor(n, el) + html(el.text)
+    # Keep the destination with the citation when its opening bracket wraps.
+    if el.get('class') == 'citation' and (el.text or '').startswith('['):
+        value = '[' + anchor(n, el) + html(el.text[1:])
+    else:
+        value = anchor(n, el) + html(el.text)
     for child in el:
         inside = inline(n, child)
         if child.tag == 'a':
@@ -251,7 +256,8 @@ def grids(n, el, prefix):
 
 
 def blocks(z, n, el, opening=False):
-    for index, e in enumerate(el):
+    children_iter = enumerate(el)
+    for index, e in children_iter:
         tag, cls = e.tag, e.get('class')
         if n == 29 and index >= 2:
             # Each finder entry links a chapter to its three lines of guidance.
@@ -278,7 +284,15 @@ def blocks(z, n, el, opening=False):
             fmt = (description if cls == 'figure-description' else
                    note if cls == 'chapter-endnote' or n == 26 else
                    lead if (index == 1 and opening and n in chapters | parts | {2,21}) else body)
-            yield Paragraph(inline(n, e), fmt)
+            if n == 26 and index >= 2:
+                # Keep each reference with its chapter links.
+                if index % 2 == 0:
+                    refs = inline(n, e) + '<br/>' + inline(n, el[index+1])
+                    yield KeepTogether([Paragraph(refs, note)])
+            elif cls == 'chapter-endnote' and index > 1:
+                yield KeepTogether([Paragraph(inline(n, e), note)])
+            else:
+                yield Paragraph(inline(n, e), fmt)
         elif tag in ('ul','ol'):
             for j, li in enumerate(e, 1):
                 yield Paragraph(inline(n, li), item, bulletText='•' if tag == 'ul' else str(j)+'.')
@@ -288,12 +302,25 @@ def blocks(z, n, el, opening=False):
             img = Image(BytesIO(z.read('EPUB/'+src[3:])))
             img.drawWidth = WIDTH
             img.drawHeight = WIDTH * img.imageHeight / img.imageWidth
-            yield KeepTogether([Paragraph(anchor(n, e)+inline(n, e.find('figcaption')),caption),img])
+            group = [Paragraph(anchor(n, e)+inline(n, e.find('figcaption')), caption), img]
+            # The EPUB places the accessible description immediately after the figure.
+            following = e.getnext()
+            if following is not None and following.get('class') == 'figure-description':
+                next(children_iter)
+                group.append(Paragraph(inline(n, following), description))
+            yield KeepTogether(group)
         elif tag in ('div','table'):
             yield from grids(n, e, '')
             yield Spacer(1, 7)
         else:
             raise ValueError(tag)
+
+
+class BookCanvas(Canvas):
+    def linkURL(self, url, rect, *args, **kwargs):
+        # A wrapped URL can leave a zero-width annotation on the preceding line.
+        if rect[0] != rect[2] and rect[1] != rect[3]:
+            return super().linkURL(url, rect, *args, **kwargs)
 
 
 def build():
@@ -317,7 +344,7 @@ def build():
         doc.section = 1
         frame = Frame(MARGIN, 57, WIDTH, H-116, leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0)
         doc.addPageTemplates([PageTemplate('reading', [frame], onPageEnd=decorate)])
-        doc.build(flow)
+        doc.build(flow, canvasmaker=BookCanvas)
         print(f'{doc.page} pages, {output.stat().st_size:,} bytes')
 
 

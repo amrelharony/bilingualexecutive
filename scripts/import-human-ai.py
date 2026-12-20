@@ -333,8 +333,15 @@ def write_epub(path, chapters, modified, cover=None):
     add("contents", "nav.xhtml", page_type, xhtml("Contents", nav), "nav", linear=full)
     for ch in chapters:
         name = f"ch{ch.number}"
+        # Fixed image dimensions reserve space on the web but override
+        # responsive CSS in some EPUB readers, cropping the figures.
+        root = ET.fromstring(f"<article>{ch.body}</article>")
+        for image in root.iter("img"):
+            image.attrib.pop("width", None)
+            image.attrib.pop("height", None)
+        content = ET.tostring(root, encoding="unicode")[len("<article>"):-len("</article>")]
         chapter = (f'<section epub:type="chapter"><p class="number">CHAPTER {int(ch.number)}</p>'
-                   f'<h1>{escape(ch.title)}</h1>\n{ch.body}</section>')
+                   f'<h1>{escape(ch.title)}</h1>\n{content}</section>')
         add(name, f"{name}.xhtml", page_type, xhtml(ch.label, chapter), linear=True)
         for i, (src, data) in enumerate(ch.images.items()):
             add(f"{name}-fig{i + 1}", src, "image/png", data)
