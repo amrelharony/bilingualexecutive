@@ -142,13 +142,14 @@ const rota = {
   // Radar's protected minutes already exclude reserves. Do not subtract them twice.
   fromRadar: s => ({ ...pick(s, 'opening', 'arrivals', 'minutes', 'lost', 'review', 'returns', 'revisit', 'qualified'), reserve: 0 }),
   evaluate(s) {
-    const perCase = s.review + s.returns * s.revisit / 100
+    const hundredthsPerCase = s.review * 100 + s.returns * s.revisit
+    const perCase = hundredthsPerCase / 100
     const overloaded = s.reserve + s.lost > s.minutes
     const duplicate = s.backup.trim().toLowerCase() === s.lead.trim().toLowerCase() && s.cover > 0
     const lead = s.qualified ? Math.max(0, s.minutes - s.reserve - s.lost) : 0
     const cover = s.confirmed && !duplicate ? s.cover : 0
     // Round separately. Two people with half a slot each cannot carry one independent review.
-    const slots = minutes => Math.floor(minutes * 100 / (s.review * 100 + s.returns * s.revisit))
+    const slots = minutes => Math.floor(minutes * 100 / hundredthsPerCase)
     let waiting = s.opening
     let firstGap = 0
     let peak = 0
@@ -432,12 +433,14 @@ const memo = {
     // Match Radar's units, including its half-step chart inputs. Keep balances and
     // comparisons in cents and round only once across the full planning horizon.
     const cents = price => Math.round(price * 100)
-    const unitsPerHour = 60 * 200
-    const setup = cents(s.setup) * unitsPerHour
+    const unitsPerHour = 12000n
+    const setup = BigInt(cents(s.setup)) * unitsPerHour
     const netCents = extra => {
-      const timeValue = Math.round((s.minutes - extra) * 200) * s.cases * cents(s.rate)
-      const margin = timeValue - cents(s.recurring) * unitsPerHour
-      return Math.round((margin * s.windows - setup) / unitsPerHour) || 0
+      const timeValue = BigInt(Math.round((s.minutes - extra) * 200) * s.cases) * BigInt(cents(s.rate))
+      const margin = timeValue - BigInt(cents(s.recurring)) * unitsPerHour
+      const total = margin * BigInt(s.windows) - setup
+      // Round half cents away from zero, as in the Radar balance.
+      return Number((total + (total < 0n ? -6000n : 6000n)) / unitsPerHour)
     }
     const cashCents = cents(s.setup) + s.windows * cents(s.recurring)
     const cash = cashCents / 100

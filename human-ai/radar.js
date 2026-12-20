@@ -133,7 +133,9 @@ const queue = {
     const stress = simulateQueue(s, available)
     const total = s.opening + 10 * s.arrivals
     const growth = stress.open - s.opening
-    const demand = s.arrivals * (s.review + s.returns / 100 * s.revisit)
+    // Keep the return share in hundredths until after multiplication. At
+    // exact capacity a floating-point remainder would request another minute.
+    const demand = s.arrivals * (100 * s.review + s.returns * s.revisit) / 100
     const blocked = (stress.waiting && available < s.review) || (stress.returning && available < s.revisit)
     const summary = (label, model) => label + ' uses ' + count(model.firstVisits, 'first visit') + ' and ' + count(model.repeatVisits, 'return visit') + '. ' +
       fmt(model.accepted) + ' accepted plus ' + fmt(model.open) + ' open reconciles to ' + fmt(total) + ' unique cases.'
@@ -304,25 +306,27 @@ const value = {
   ],
   sample: { cases: 40, minutes: 6, extra: 3, rate: 75, recurring: 87.50, setup: 2250, windows: 12, comparable: true },
   evaluate(s) {
-    const cash = s.recurring * s.windows + s.setup
-    const perMinute = s.cases * s.rate / 60
     // Scale prices to cents and minutes to half-hundredths (the chart halves
-    // the stress input). This keeps exact parity from slipping to a later window.
-    const cents = price => Math.round(price * 100)
-    const unitsPerHour = 60 * 200
+    // the stress input). A valid multi-window total can exceed safe integer
+    // precision before division. Round once, with half cents away from zero.
+    const cents = price => BigInt(Math.round(price * 100))
+    const cash = Number(cents(s.recurring) * BigInt(s.windows) + cents(s.setup)) / 100
+    const perMinute = s.cases * s.rate / 60
+    const unitsPerHour = 12000n
     const setup = cents(s.setup) * unitsPerHour
-    const margin = extra => Math.round((s.minutes - extra) * 200) * s.cases * cents(s.rate) - cents(s.recurring) * unitsPerHour
-    const operating = extra => margin(extra) / unitsPerHour / 100
-    const net = extra => Math.round((margin(extra) * s.windows - setup) / unitsPerHour) / 100 || 0
+    const margin = extra => BigInt(Math.round((s.minutes - extra) * 200) * s.cases) * cents(s.rate) - cents(s.recurring) * unitsPerHour
+    const dollars = amount => Number((amount + (amount < 0n ? -6000n : 6000n)) / unitsPerHour) / 100
+    const operating = extra => dollars(margin(extra))
+    const net = extra => dollars(margin(extra) * BigInt(s.windows) - setup)
     const base = net(0)
     const stressed = net(s.extra)
     const threshold = perMinute ? s.minutes - cash / (s.windows * perMinute) : null
     const limit = threshold === null ? 'No time value' : threshold < 0 && base < 0 ? 'Already below parity' : fmt(Math.max(0, threshold), 4) + ' min/case'
     const horizon = extra => {
       const gain = margin(extra)
-      if (gain < 0 || gain === 0 && s.setup > 0) return 'No break-even at this pace'
+      if (gain < 0n || gain === 0n && s.setup > 0) return 'No break-even at this pace'
       if (!s.setup) return 'In the first window'
-      return count(Math.ceil(setup / gain), 'window')
+      return count(Number((setup + gain - 1n) / gain), 'window')
     }
     return {
       tone: !s.comparable || base < 0 ? 'hold' : stressed <= 0 ? 'watch' : 'good',

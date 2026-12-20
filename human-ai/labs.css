@@ -52,7 +52,7 @@
 .lab-sheet fieldset { border:0; margin:0; padding:0; min-width:0; }
 .lab-sheet legend { font:500 clamp(1.6rem,2.5vw,2rem)/1.14 var(--serif); letter-spacing:-.03em; padding:0; margin:0 0 .55rem; }
 .lab-sheet legend:focus,.lab-output:focus { outline:none; }
-.lab-field { margin-top:1.25rem; }
+.lab-field { margin-top:1.25rem; scroll-margin-top:1rem; }
 .lab-field label { font-weight:600; display:block; }
 .lab-field small,.lab-metrics small { display:block; margin-top:.4rem; }
 .lab-field :is(input:not([type="checkbox"]),select,textarea),.lab-next textarea {
@@ -64,7 +64,9 @@
 .lab-check label { display:flex; min-height:46px; align-items:center; gap:.75rem; cursor:pointer; font-size:.96rem; }
 .lab-check input { width:22px; height:22px; flex:none; accent-color:var(--teal); margin:0; }
 .lab-field [aria-invalid="true"] { border-color:#ab3b21 !important; }
-.lab-error:not(:empty) { color:#923012; font-weight:500; margin-top:.9rem; }
+.lab-error:not(:empty) { color:#923012; font-size:.9rem; font-weight:600; margin-top:.35rem; }
+.lab-signed { display:flex; align-items:end; gap:.5rem; }
+.lab-signed button { flex:none; min-height:48px; min-width:48px; font-size:1.05rem; }
 .lab-stage,.lab-bottom { justify-content:space-between; flex-wrap:wrap; }
 .lab-stage { padding-bottom:1rem; margin-bottom:1.2rem; border-bottom:1px solid var(--line); }
 .lab-steps { gap:.45rem; flex-wrap:wrap; }

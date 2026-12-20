@@ -223,6 +223,27 @@ test('A half-cent transfer preserves Radar’s tie, planning value and stress de
   assert.equal(stressed.tone, 'good')
 })
 
+test('A large transfer keeps the last cent when the investment option ties', () => {
+  const value = radar.find(app => app.id === 'value')
+  const input = { ...value.sample, cases: 9999, windows: 3650, minutes: 1316.60, rate: 150.01, setup: 0, recurring: 0, extra: 0 }
+  const diagnosis = value.evaluate(input)
+  const report = evaluate(memo, { ...memo.fromRadar(input), other: 120135744540.74, allocated: true })
+  assert.equal(metric(diagnosis, 'Base balance'), '$120,135,744,540.74')
+  assert.equal(metric(report, 'Pilot balance'), 'USD 120,135,744,540.74')
+  assert.match(report.explanation, /ties the proposed alternative/)
+})
+
+test('Half-cent losses match the per-window amount, stress chart and memo', () => {
+  const value = radar.find(app => app.id === 'value')
+  const input = { ...value.sample, cases: 1, windows: 1, minutes: 0, rate: 81, setup: 0, recurring: 0, extra: 0.1 }
+  const diagnosis = value.evaluate(input)
+  const report = evaluate(memo, memo.fromRadar(input))
+  assert.equal(metric(diagnosis, 'Stress balance'), '-$0.14')
+  assert.equal(diagnosis.metrics[1].detail, '-$0.14 per window before setup')
+  assert.equal(diagnosis.chart.points[2].value, -0.14)
+  assert.equal(metric(report, 'Harder pilot case'), 'USD -0.14')
+})
+
 test('Base and stress balances agree with Radar across decimal prices, parity and negative margins', () => {
   const value = radar.find(app => app.id === 'value')
   const dollars = amount => 'USD ' + amount.replace('$', '')

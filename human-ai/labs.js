@@ -45,7 +45,9 @@ function plot(chart) {
     bar.style.left = Math.min(zero, (value-min)*100/distance)+'%'
     bar.style.width = Math.abs(value)*100/distance+'%'
     track.append(bar)
-    row.append(el('span',null,label), track, el('b',null,value.toLocaleString('en-US',{maximumFractionDigits:3})))
+    // The independent failure model has positive probability even below floating point range.
+    const text = chart.unit === '%' && value < .001 ? '<0.001' : value.toLocaleString('en-US',{maximumFractionDigits:3})
+    row.append(el('span',null,label), track, el('b',null,text))
     figure.append(row)
   }
   return figure
@@ -107,6 +109,19 @@ function fieldControl(field) {
     item.classList.add('lab-check')
     label.prepend(control)
     item.append(label)
+  } else if (field.type==='number' && field.min < 0) {
+    const entry = el('div','lab-signed')
+    const invert = action('+/−',()=>{
+      if (Number.isFinite(control.valueAsNumber)) {
+        control.valueAsNumber = -control.valueAsNumber
+        control.dispatchEvent(new Event('input',{bubbles:true}))
+      }
+      control.focus()
+    })
+    invert.setAttribute('aria-label','Switch between a positive and negative amount')
+    invert.setAttribute('aria-controls',name)
+    entry.append(control,invert)
+    item.append(label,entry)
   } else item.append(label,control)
   if (field.hint) {
     const hint = el('small',null,field.hint)
@@ -152,6 +167,17 @@ function studio(root,view,app,index) {
   const bottom = el('div','lab-bottom')
   const error = el('p','lab-error')
   error.setAttribute('role','alert')
+  error.id = 'lab-error'
+  let invalid
+  function clearError() {
+    if (!invalid) return
+    invalid.removeAttribute('aria-invalid')
+    const hint = invalid.getAttribute('aria-describedby')?.split(' ').filter(id=>id!==error.id).join(' ')
+    if (hint) invalid.setAttribute('aria-describedby',hint)
+    else invalid.removeAttribute('aria-describedby')
+    error.textContent=''
+    invalid=null
+  }
   const output = el('section','lab-output')
   output.tabIndex = -1
   output.hidden = true
@@ -233,7 +259,7 @@ function studio(root,view,app,index) {
     focus = ''
     output.hidden=true
     listing.hidden=false
-    error.textContent=''
+    clearError()
     fieldsets.forEach((fs,j)=>{
       fs.hidden = i!==j
       if (j===i) buttons[j].setAttribute('aria-current','step')
@@ -262,10 +288,18 @@ function studio(root,view,app,index) {
     const f = app.groups[i].fields.find(f=>!complete(f))
     if (!f) return true
     if (i!==step) move(i)
+    clearError()
     const c=controls.get(f.id)
+    invalid=c
+    const field = c.closest('.lab-field')
+    const input = field.querySelector('.lab-signed') || c
+    input.after(error)
     c.setAttribute('aria-invalid','true')
-    error.textContent = f.label+' · '+(c.validationMessage || 'Enter a value to continue.')
-    c.focus()
+    c.setAttribute('aria-describedby',[error.id,c.getAttribute('aria-describedby')].filter(Boolean).join(' '))
+    error.textContent = c.validationMessage || 'Enter a value to continue.'
+    c.focus({preventScroll:true})
+    // Leave space above the keyboard for the label, input and its error together.
+    field.scrollIntoView({block:'start',behavior:'instant'})
     return false
   }
   function save() {
@@ -403,8 +437,20 @@ function studio(root,view,app,index) {
     manual.readOnly=true; manual.hidden=true
     manual.setAttribute('aria-label','Record to copy')
     buttons.append(action('Copy',async()=>{
-      try { await navigator.clipboard.writeText(report()); feedback.textContent='Record copied.'; notify('copy') }
-      catch { manual.hidden=false; manual.value=report(); manual.focus(); manual.select(); feedback.textContent='Select and copy the record.' }
+      const snapshot=report()
+      try {
+        await navigator.clipboard.writeText(snapshot)
+        if (!manual.isConnected) return
+        feedback.textContent='Record copied.'
+        notify('copy')
+      } catch {
+        if (!manual.isConnected) return
+        manual.hidden=false
+        manual.value=snapshot
+        manual.focus()
+        manual.select()
+        feedback.textContent='Select and copy the record.'
+      }
     }),action('Download',download),action('Print',()=>window.print()))
     side.append(buttons,feedback,manual,action('Edit inputs',()=>move(0),'secondary'))
     output.replaceChildren(body,side)
@@ -413,8 +459,10 @@ function studio(root,view,app,index) {
     output.scrollIntoView({block:'start'})
   }
   form.oninput=e=>{
-    e.target.removeAttribute('aria-invalid')
-    error.textContent=''
+    if (e.target===invalid) {
+      if (complete(fields.find(f=>f.id===invalid.name))) clearError()
+      else error.textContent=invalid.validationMessage || 'Enter a value to continue.'
+    }
     dirty=true
     sample=isSample()
     status.textContent=sample?'Example scenario':'Unsaved changes'

@@ -80,6 +80,14 @@ test('Interruption and missing qualification remain visible even when the other 
   assert.equal(evaluate(queue, { lost: 0 }).tone, 'good')
 })
 
+test('An exact queue load does not request a phantom minute of daily cover', () => {
+  const input = { opening: 0, arrivals: 10, review: 1, returns: 14, revisit: 10, minutes: 24, lost: 0 }
+  const level = evaluate(queue, input)
+  assert.equal(metrics(level)[2], '24 min')
+  assert.doesNotMatch(level.next, /restoring/)
+  assert.match(evaluate(queue, { ...input, lost: 1 }).next, /restoring at least 1 minute per day/)
+})
+
 test('The independent sample model shows its assumptions and never lets pass volume clear a failed release gate', () => {
   assert.deepEqual(metrics(evaluate(release)), ['18 / 18', '83.45%', '299 runs'])
   const adequate = { runs: 299, independent: true, coverage: true, operations: true }

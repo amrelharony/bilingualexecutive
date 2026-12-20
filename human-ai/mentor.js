@@ -76,7 +76,10 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link}) 
   const settings = $('#mn-prefs')
   const options = $('.mn-options')
   const voice = mountVoice(dialog,figure.react)
-  const state = () => [current?.id,advice?.explanation,advice?.focus,activeCard?.id,activeCard?.revealed,selection].join('|')
+  const state = () => JSON.stringify([
+    current?.id, advice?.kind === 'field', advice?.explanation, advice?.focus,
+    advice?.change, advice?.next, advice?.hasResult, activeCard?.id, activeCard?.revealed, selection
+  ])
   function react(pose, deliberate = false) {
     if (!pose || document.hidden || (!deliberate && performance.now()-lastReaction<2400)) return
     lastReaction = performance.now()
@@ -200,7 +203,9 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link}) 
       source = 'Your worksheet'
       pose = advice.pose
     } else if (action === 'change') {
-      text = advice?.change || 'I don’t have a previous completed result to compare on this browser yet.'
+      text = advice?.change || (app
+        ? 'Pin a result for comparison, edit the inputs and run again in this visit. Replacing the baseline starts a new comparison.'
+        : 'I don’t have a previous completed result to compare on this browser yet.')
     } else if (action === 'next') text = advice?.next || lesson?.tool
     else if (action === 'field') text = advice?.focus
     else if (action === 'card' && card) {
@@ -372,6 +377,17 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link}) 
   dialog.oncancel = event => { event.preventDefault(); close() }
   $('.mn-close').onclick = close
   dialog.addEventListener('click',e=>{
+    // A link out of chat replaces its temporary history entry. Back returns to the page once.
+    const link = e.target.closest('a[href]')
+    if (link && history.state?.mentor && !e.defaultPrevented && e.button === 0 &&
+        !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && !link.target &&
+        !link.hasAttribute('download') && link.origin === location.origin && link.href !== location.href) {
+      e.preventDefault()
+      dialog.close()
+      finish()
+      location.replace(link.href)
+      return
+    }
     if (e.target !== dialog) return
     const box = dialog.getBoundingClientRect()
     if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) close()
@@ -394,6 +410,7 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link}) 
     settings.hidden = true
     options.setAttribute('aria-expanded','false')
     respond('welcome')
+    options.focus({preventScroll:true})
   }
   input.oninput = () => { send.disabled = !!request || !input.value.trim() }
   input.onkeydown = e => {

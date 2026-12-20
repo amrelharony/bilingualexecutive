@@ -1,6 +1,8 @@
 // The Book 1 voice worker only loads after the reader explicitly chooses Listen.
-const lines = text => (text.match(/[^.!?]+(?:[.!?]+|$)/g) || [text])
-  .flatMap(part => part.match(/.{1,150}(?:\s|$)|\S{1,150}/g) || [part])
+// Only punctuation followed by whitespace ends a sentence. Both voices need
+// the full number in one utterance to distinguish 22.5 from 22 followed by 5.
+const lines = text => text.replace(/([.!?؟]["”’)]?)\s+/gu,'$1\n').split(/[\r\n]+/u)
+  .flatMap(part => part.match(/.{1,150}(?:\s|$)|\S{1,150}/gu) || [part])
   .map(s => s.trim()).filter(Boolean)
 
 export function mountVoice(dialog, react) {
@@ -19,7 +21,11 @@ export function mountVoice(dialog, react) {
     const current = active
     active = null
     if (current?.audio) current.audio.close()
-    else if (current?.device) synth.cancel()
+    else if (current?.device) {
+      synth.cancel()
+      // Some device voices leave the queue paused even after cancellation.
+      if (synth.paused) synth.resume()
+    }
     if (recognition) {
       const old = recognition
       recognition = null
@@ -37,7 +43,7 @@ export function mountVoice(dialog, react) {
     const local = natural && natural.selected && !device && !/[\u0600-\u06ff]/.test(text)
     const offer = retry => natural.prompt(el, () => listen(el,text,false,true), () => listen(el,text,true),retry)
     if (local && !confirmed && !natural.installed) return offer(false)
-    if (!local && !synth) { note.textContent = 'Speech is unavailable in this browser.'; return }
+    if (!local && (!synth || !window.SpeechSynthesisUtterance)) { note.textContent = 'Speech is unavailable in this browser.'; return }
     let audio
     try { if (local) audio = natural.open(el) } catch { return offer(true) }
     const session = {audio,device:!local}
@@ -63,9 +69,14 @@ export function mountVoice(dialog, react) {
         if (audio) {
           if (paused) { paused = false; await audio.resume(playing); return }
           await audio.pause()
-        } else if (paused) synth.resume()
-        else synth.pause()
-        paused = !paused
+          paused = true
+        } else {
+          paused = !paused
+          if (paused) synth.pause()
+          else synth.resume()
+          if (active !== session) return
+          if (typeof synth.paused === 'boolean') paused = synth.paused
+        }
         playing()
       } catch { failed() }
     }
@@ -82,16 +93,22 @@ export function mountVoice(dialog, react) {
           progress:p => { if (active === session) status.textContent = 'Loading voice '+Math.round(p)+'%' }
         })
       } else {
-        const line = new SpeechSynthesisUtterance(part)
-        line.lang = /[\u0600-\u06ff]/.test(part) ? 'ar-EG' : 'en-US'
-        const voices = synth.getVoices().filter(v => v.lang.startsWith(line.lang.slice(0,2)))
-        const voice = voices.find(v => v.voiceURI === natural?.device) ||
-          voices.find(v => /david|george|daniel|ryan|\bmale\b/i.test(v.name))
-        if (voice) line.voice = voice
-        line.onstart = playing
-        line.onend = next
-        line.onerror = failed
-        synth.speak(line)
+        try {
+          const line = new window.SpeechSynthesisUtterance(part)
+          line.lang = /[\u0600-\u06ff]/.test(part) ? 'ar-EG' : 'en-US'
+          const voices = synth.getVoices().filter(v => v.lang.startsWith(line.lang.slice(0,2)))
+          const voice = voices.find(v => v.voiceURI === natural?.device) ||
+            voices.find(v => /david|george|daniel|ryan|\bmale\b/i.test(v.name))
+          if (voice) line.voice = voice
+          line.onstart = playing
+          line.onpause = () => { paused=true; playing() }
+          line.onresume = () => { paused=false; playing() }
+          // Android can end a paused utterance instead of sending an error.
+          // Keep the next sentence silent until the reader explicitly retries.
+          line.onend = () => paused || synth.paused ? failed() : next()
+          line.onerror = failed
+          synth.speak(line)
+        } catch { failed() }
       }
     }
     document.querySelectorAll('audio,video').forEach(e => { if (!e.paused) e.pause() })
