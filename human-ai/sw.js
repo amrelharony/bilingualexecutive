@@ -1,6 +1,6 @@
 // Scoped to Book 2. A normal visit always tries the network first.
-// The same public HTML shell serves every chapter and tool. Never save reader query
-// strings, private entries, answers, API calls, downloads or media in this cache.
+// Never save reader query strings, private entries, answers, API calls,
+// downloads or video/audio in this cache.
 const cacheName = 'human-ai-public-v1'
 const root = new URL('./',self.location)
 // These are the exact shared files requested by Book 2. A separate cache
@@ -9,7 +9,7 @@ const root = new URL('./',self.location)
 // Keep one complete interface for slow return visits. The chapter and Academy
 // data cache survives interface updates, but a previous worker must not be
 // able to overwrite a new module with a response from its own installation.
-const interfaceCache = 'human-ai-interface-v5'
+const interfaceCache = 'human-ai-interface-v6'
 const bundle = new Set([
   './', 'book.js', 'book.css', 'academy.js', 'academy.css', 'media.js',
   'mentor.js', 'mentor.css', 'mentor-answers.js', 'mentor-voice.js',
@@ -25,6 +25,7 @@ const shared = new Set([
   '/js/vendor/qrcode-generator-2.0.4.mjs'
 ])
 const atlas = /^\/assets\/companion\/(?:[a-z0-9-]+\/)?[a-z0-9-]+\.webp$/
+const figure = /^chapters\/(?:0[1-9]|1[0-3])-\d+\.png$/
 const asset = /^(?:[a-z0-9-]+\.(?:js|css)|extras\/index\.json|(?:chapters|extras)\/\d\d\.html|study\/\d\d\.json)$/
 
 function target(request) {
@@ -36,7 +37,7 @@ function target(request) {
   if (!url.pathname.startsWith(root.pathname)) return
   const file = url.pathname.slice(root.pathname.length)
   if (request.mode === 'navigate' && (!file || file === 'index.html')) return root.href
-  if (!url.search && asset.test(file) && !['sw.js','index.html'].includes(file)) return url.href
+  if (!url.search && (asset.test(file) || figure.test(file)) && file !== 'sw.js') return url.href
 }
 
 function eligible(response, key) {
@@ -45,6 +46,7 @@ function eligible(response, key) {
   const type = response.headers.get('content-type') || ''
   const path = new URL(key).pathname
   if (path.endsWith('.webp')) return type.includes('image/webp')
+  if (path.endsWith('.png')) return type.includes('image/png')
   if (path.endsWith('.js') || path.endsWith('.mjs')) return type.includes('javascript')
   if (key.endsWith('.json')) return type.includes('json')
   if (key.endsWith('.css')) return type.includes('text/css')
@@ -78,7 +80,7 @@ self.addEventListener('install',event=>{
 })
 
 self.addEventListener('activate',event=>{
-  event.waitUntil(Promise.all(['human-ai-interface-v2','human-ai-interface-v3','human-ai-interface-v4'].map(name=>caches.delete(name))).catch(()=>{}))
+  event.waitUntil(Promise.all(['human-ai-interface-v2','human-ai-interface-v3','human-ai-interface-v4','human-ai-interface-v5'].map(name=>caches.delete(name))).catch(()=>{}))
 })
 
 // Browser storage can disappear even between activation and the first
@@ -97,6 +99,10 @@ function restoreInterface(cache) {
 self.addEventListener('fetch',event=>{
   const key = target(event.request)
   if (!key) return
+  // A complete chapter replaces the old fragment request. Only a public,
+  // numbered reader can use this fallback. Keep tools and the catalog separate.
+  const chapter = key === root.href && new URL(event.request.url).search.match(/^\?chapter=([1-9]|1[0-3])(?:&resume=1)?$/)?.[1]
+  const reader = chapter && new URL('chapter-'+chapter+'.html', root).href
   const art = !key.startsWith(root.href)
   const packaged = bundle.has(key)
   const cache = caches.open(art ? artCache : packaged ? interfaceCache : cacheName).catch(()=>null)
@@ -109,12 +115,18 @@ self.addEventListener('fetch',event=>{
   // A slow link may fail halfway through a navigation. Never partially
   // replace the installed snapshot. Live responses still win when available.
   event.waitUntil(network.then(async response=>{
-    if (packaged || !eligible(response,key)) return
+    if ((packaged && !reader) || !eligible(response,key)) return
     const copy = response.clone()
     const store = await cache
-    if (store) await store.put(key,copy)
+    if (!store) return
+    if (!reader) return store.put(key,copy)
+    const html = await copy.text()
+    if (html.includes('data-chapter="'+chapter+'"')) {
+      // Drop the original URL, including any resume flag.
+      await store.put(reader,new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8'}}))
+    }
   }).catch(()=>{}))
-  const saved = cache.then(store=>store?.match(key)).catch(()=>null)
+  const saved = cache.then(async store=>(reader && await store?.match(reader)) || store?.match(key)).catch(()=>null)
   if (packaged) event.waitUntil(saved.then(hit=>hit ? undefined : cache.then(restoreInterface)))
   const later = new Promise(resolve=>setTimeout(()=>resolve(null),key === root.href ? 2500 : art ? 500 : 1200))
   event.respondWith((async()=>{

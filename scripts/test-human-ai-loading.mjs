@@ -82,6 +82,45 @@ test('Only supported public companion URLs enter the separate presentation cache
   await w.finished()
 })
 
+test('A saved reader serves the same chapter offline without leaking into tools or retaining query strings',async()=>{
+  const handlers = {}
+  const saved = new Map([[root,new Response('catalog')]])
+  let online = true
+  const page = '<article data-chapter="7">Chapter seven</article>'
+  runInNewContext(source,{
+    self:{location:root+'sw.js', addEventListener:(key,fn)=>{handlers[key]=fn}},
+    URL,Response,AbortController,setTimeout:()=>0,clearTimeout(){},
+    caches:{open:async()=>({
+      match:async url=>saved.get(url)?.clone(),
+      put:async (url,response)=>saved.set(url,response)
+    })},
+    async fetch(){
+      if (!online) throw Error('Offline')
+      return new Response(page,{headers:{'content-type':'text/html'}})
+    }
+  })
+  const navigate = async search=>{
+    let reply
+    const pending = []
+    handlers.fetch({
+      request:{url:root+search,method:'GET',mode:'navigate',headers:new Headers()},
+      waitUntil:job=>pending.push(job), respondWith:job=>{reply=job}
+    })
+    await Promise.all(pending)
+    return (await reply).text()
+  }
+  await navigate('?chapter=7&token=private')
+  await navigate('?chapter=8')
+  assert.equal(saved.size,1)
+  assert.equal(await navigate('?chapter=7&resume=1'),page)
+  assert.deepEqual([...saved.keys()], [root,root+'chapter-7.html'])
+  online = false
+  assert.equal(await navigate('?chapter=7'),page)
+  for(const route of ['?chapter=7&view=tools','?chapter=7&view=academy','?chapter=8','']){
+    assert.equal(await navigate(route),'catalog')
+  }
+})
+
 test('Book 2 restores missing interface files together without using legacy scripts',async()=>{
   const handlers = {}
   const stores = new Map()
@@ -109,11 +148,11 @@ test('Book 2 restores missing interface files together without using legacy scri
   const waitUntil = job=>pending.push(job)
   handlers.install({waitUntil})
   await assert.rejects(pending.pop(),/Missing book download/)
-  assert.equal(stores.get('human-ai-interface-v5').size,0)
+  assert.equal(stores.get('human-ai-interface-v6').size,0)
   landing += '<a href="leading-human-ai-teams.pdf" download>Download PDF</a>'
   handlers.install({waitUntil})
   await Promise.all(pending)
-  const snapshot = stores.get('human-ai-interface-v5')
+  const snapshot = stores.get('human-ai-interface-v6')
   assert.ok(snapshot.has(root) && snapshot.has(root+'labs.js') && snapshot.has(root+'mentor.js'))
   const size = snapshot.size
   const read = file=>{

@@ -2,19 +2,19 @@ let tools = [], mountTool, getToolAdvice, academy
 const after = ms => new Promise(resolve=>setTimeout(resolve,ms))
 
 const chapters = [
-  ['From Assistants to Agents', 'Distinguish a fixed rule from an agent and decide who can act on its output.'],
-  ['The Velocity Trap Returns', 'Trace the delay between a finished investigation and a useful answer.'],
-  ['Selecting Work for AI Agents', 'Choose between a rule, an agent and a person for each request.'],
-  ['Who Decides When Agents Act?', 'Make approval rights clear, including when the usual owner is away.'],
-  ['Turning Business Intent into Delegated Work', 'Write a brief that spells out what “resolve the mismatch” means.'],
-  ['Enforcing the Boundaries of Autonomy', 'Check how a change in permissions alters an agent’s responsibilities.'],
-  ['Prioritising Work and Coordinating Handoffs', 'Decide which request comes first and what the next person needs.'],
-  ['Protecting Human Capacity, Judgment and Skills', 'Plan for the skilled review time a team can actually provide.'],
-  ['Evidence for Acceptance and Readiness', 'Decide what evidence is enough to accept a result or release a capability.'],
-  ['Trust in Practice: Putting FACTS to Work', 'Test fairness, accountability, confidentiality, transparency and safety.'],
-  ['When Agents Fail', 'Contain a problem, trace its effects and decide what can restart.'],
-  ['From Velocity to Value', 'Compare the value of a pilot with its full cost and the time people spend.'],
-  ['Your First 90 Days of Human–AI Leadership', 'Plan the first three months of a pilot and its continuation review.']
+  ["From Assistants to Agents", "Distinguish a fixed rule from an agent and decide who can act on its output."],
+  ["The Velocity Trap Returns", "Trace the delay between a finished investigation and a useful answer."],
+  ["Selecting Work for AI Agents", "Choose between a rule, an agent and a person for each request."],
+  ["Who Decides When Agents Act?", "Make approval rights clear, including when the usual owner is away."],
+  ["Turning Business Intent into Delegated Work", "Write a brief that spells out what “resolve the mismatch” means."],
+  ["Enforcing the Boundaries of Autonomy", "Check how a change in permissions alters an agent’s responsibilities."],
+  ["Prioritising Work and Coordinating Handoffs", "Decide which request comes first and what the next person needs."],
+  ["Protecting Human Capacity, Judgment and Skills", "Plan for the skilled review time a team can actually provide."],
+  ["Evidence for Acceptance and Readiness", "Decide what evidence is enough to accept a result or release a capability."],
+  ["Trust in Practice: Putting FACTS to Work", "Test fairness, accountability, confidentiality, transparency and safety."],
+  ["When Agents Fail", "Contain a problem, trace its effects and decide what can restart."],
+  ["From Velocity to Value", "Compare the value of a pilot with its full cost and the time people spend."],
+  ["Your First 90 Days of Human–AI Leadership", "Plan the first three months of a pilot and its continuation review."]
 ]
 const $ = selector => document.querySelector(selector)
 // An older returning reader may receive the EPUB-only page from the previous
@@ -28,8 +28,10 @@ if (epub && !$('.actions a[download][href$=".pdf"]')) {
 }
 const params = new URLSearchParams(location.search)
 const view = ['tools','academy','radar','forge'].includes(params.get('view')) ? params.get('view') : 'read'
-const number = Number(params.get('chapter'))
+const published = $('#chapter-body .reading[data-chapter]')
+const number = Number(params.get('chapter') || published?.dataset.chapter)
 const chapter = Number.isInteger(number) && number > 0 && number <= chapters.length ? number : 0
+const readyArticle = view === 'read' && chapter === Number(published?.dataset.chapter) ? published : null
 const padded = n => String(n).padStart(2,'0')
 function link(n, mode=view) {
   const p = new URLSearchParams()
@@ -108,6 +110,8 @@ function directory() {
   window.addEventListener('storage',showBookmark)
   $('#list-heading').textContent = chapters.length + ' free ' + config[0]
   $('#guide').textContent = config[1]
+  // Replace the static chapter catalog with the searchable list, without duplicates.
+  $('#catalog').replaceChildren()
   const items = chapters.map(([title,summary],i) => {
     const n = i+1
     const li = document.createElement('li')
@@ -207,7 +211,7 @@ const loadText = async root => {
   const response = await fetch(root+'.html',{signal:AbortSignal.timeout(10000)})
   return response.ok ? response.text() : ''
 }
-const requestedText = view === 'read' && chapter
+const requestedText = view === 'read' && chapter && !readyArticle
   ? loadText('chapters/'+padded(chapter)).catch(()=>'') : null
 const requestedCards = view === 'academy' && chapter
   ? fetch('study/'+padded(chapter)+'.json',{signal:AbortSignal.timeout(10000)})
@@ -215,7 +219,7 @@ const requestedCards = view === 'academy' && chapter
 
 async function reader() {
   const root = extra ? 'extras/'+extra.id : 'chapters/' + padded(chapter)
-  content.innerHTML = `<div class="read-actions">
+  const actions = `<div class="read-actions">
     <div><button id="smaller" aria-label="A− Decrease text size">A−</button><button id="larger" aria-label="A+ Increase text size">A+</button><button id="night" aria-label="Night reading" title="Night reading" aria-pressed="false">
         <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="1.9" fill="none"><path d="M20.9 14.1a9.4 9.4 0 0 1-11-11A9.1 9.1 0 1 0 20.9 14.1Z"/></svg>
       </button></div>
@@ -223,8 +227,12 @@ async function reader() {
       <a href="leading-human-ai-teams.pdf" download aria-label="Download full PDF">Full PDF <span aria-hidden="true">↓</span></a>` :
       '<a href="'+root+'.epub" download>EPUB ↓</a><a href="'+root+'.pdf" download>PDF ↓</a>'}</div>
     <progress id="progress" max="100" value="0" aria-label="Reading progress"></progress>
-  </div>
-  <article class="reading" aria-labelledby="chapter-heading"><p role="status">Loading chapter…</p></article>`
+  </div>`
+  if (readyArticle) {
+    content.querySelector('.read-actions').outerHTML = actions
+  } else {
+    content.innerHTML = actions + '<article class="reading" aria-labelledby="chapter-heading"><p role="status">Loading chapter…</p></article>'
+  }
   const article = $('.reading')
   setType(article)
   function night(enabled) {
@@ -239,10 +247,12 @@ async function reader() {
     storage.set('night',enabled)
   }
   try {
-    const html = await (requestedText || loadText(root))
-    if (!html.trim() || html.includes('<script') || html.includes('<body')) throw Error()
-    // Fragments are generated from the author's PDFs by the local importer.
-    article.innerHTML = html
+    if (!readyArticle) {
+      const html = await (requestedText || loadText(root))
+      if (!html.trim() || html.includes('<script') || html.includes('<body')) throw Error()
+      // Fragments are generated from the author's PDFs by the local importer.
+      article.innerHTML = html
+    }
     article.querySelectorAll('.table-wrap').forEach(wrap => {
       wrap.tabIndex = 0
       wrap.setAttribute('role','region')
@@ -252,19 +262,21 @@ async function reader() {
     article.innerHTML = `<p role="alert">This section could not load. <a href="${extra ? extraLink(extra.id) : link(chapter)}">Try again</a> or download the full book as <a href="leading-human-ai-teams.epub" download>EPUB</a> or <a href="leading-human-ai-teams.pdf" download>PDF</a>.</p>`
     return
   }
-  const nav = document.createElement('details')
-  nav.className = 'outline'
-  const summary = document.createElement('summary')
-  summary.textContent = 'In this chapter'
-  nav.append(summary)
-  article.querySelectorAll('h2[id]').forEach(h => {
-    const a = document.createElement('a')
-    a.textContent = h.textContent
-    a.href = '#' + h.id
-    a.onclick = () => { nav.open = false }
-    nav.append(a)
-  })
-  if (nav.querySelector('a')) article.before(nav)
+  const nav = content.querySelector('.outline') || document.createElement('details')
+  if (!nav.isConnected) {
+    nav.className = 'outline'
+    const summary = document.createElement('summary')
+    summary.textContent = 'In this chapter'
+    nav.append(summary)
+    article.querySelectorAll('h2[id]').forEach(h => {
+      const a = document.createElement('a')
+      a.textContent = h.textContent
+      a.href = '#' + h.id
+      nav.append(a)
+    })
+    if (nav.querySelector('a')) article.before(nav)
+  }
+  nav.querySelectorAll('a').forEach(a => { a.onclick = () => { nav.open = false } })
   if (extra) return readingProgress(article)
   const next = document.createElement('aside')
   next.className = 'practice'
@@ -276,7 +288,7 @@ async function reader() {
 }
 
 function openChapter() {
-  $('#hero').hidden = shelf.hidden = true
+  if (shelf) $('#hero').hidden = shelf.hidden = true
   detail.hidden = false
   document.body.dataset.view = view
   const title = extra?.title || label(chapter)
@@ -284,6 +296,7 @@ function openChapter() {
   back.textContent = '← All ' + config[0]
   back.href = link(0)
   const jump = $('#jump')
+  jump.hidden = false
   sequence.forEach(entry => jump.add(new Option((entry.n ? padded(entry.n)+' · ' : '')+entry.title,entry.url)))
   const index = sequence.findIndex(entry => extra ? extra.id === entry.extra : chapter === entry.n)
   jump.selectedIndex = index
@@ -293,13 +306,17 @@ function openChapter() {
     jump.setAttribute('aria-label','Switch section')
     $('#detail .modes').hidden = true
   }
-  document.title = title + ' · ' + bookName
-  if (view === 'read') $('link[rel=canonical]').href += sequence[index].url
+  if (!readyArticle) document.title = title + ' · ' + bookName + ' · Amr Elharony'
+  if (view === 'read') {
+    const canonical = $('link[rel=canonical]')
+    canonical.href = new URL(sequence[index].url, canonical.href).href
+  }
   $('#chapter-label').textContent = extra ? 'Leading Human–AI Teams' : 'Book 02 / Chapter ' + padded(chapter)
   $('#chapter-heading').textContent = title
   if (!extra) $('.chapter-title').id = 'book-chapter-'+padded(chapter)
   $('#purpose').textContent = view === 'read' ? '' : view === 'tools' ? tools[chapter-1].description : chapters[chapter-1][1]
   const footer = $('.neighbors')
+  footer.replaceChildren()
   for (const to of [index-1, index+1]) {
     const prefix = to < index ? '← Previous' : 'Next →'
     const entry = sequence[to]
@@ -397,6 +414,8 @@ Promise.race([window.bookStyles, after(1200)]).then(start).then(async result => 
     document.querySelectorAll('.wb-ask-amr, [data-lab-ask]').forEach(button => button.hidden = true)
   }
 }).catch(()=>{
+  // The chapter and its download links remain usable if enhancement fails.
+  if (readyArticle) return
   document.documentElement.classList.add('opening')
   $('#boot [role=status]').textContent = 'This page couldn’t load. Check your connection and try again.'
 })

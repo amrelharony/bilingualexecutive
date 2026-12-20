@@ -1,0 +1,169 @@
+// Pre-render the same public reader for everyone. Use --preview=... for local
+// inspection. Only the Vercel build may overwrite the source landing document.
+import assert from 'node:assert/strict'
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const root = fileURLToPath(new URL('../human-ai', import.meta.url))
+const read = file => readFileSync(join(root, file), 'utf8')
+const shell = read('index.html')
+const metadata = JSON.parse(shell.match(/<script type="application\/ld\+json">([\s\S]+?)<\/script>/)[1])
+const { url:library, name:book, author:person, image:cover, isPartOf:collection } = metadata
+const { url:site, name:series } = collection
+const { url:profile, name:author } = person
+const image = shell.match(/<meta property="og:image" content="([^"]+)"/)[1]
+const pad = n => String(n).padStart(2, '0')
+const escape = text => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+const chapterURL = n => library + '?chapter=' + n
+
+// The chapter names and summaries come from the same catalog the app searches.
+const chapters = JSON.parse(read('book.js').match(/^const chapters = (\[[\s\S]*?^\])/m)[1])
+assert.equal(chapters.length, 13)
+const css = read('book.css')
+
+function catalog() {
+  const items = chapters.map(([name, intro], i) => `<li><a class="chapter-link" href="?chapter=${i+1}">
+    <span class="index">${pad(i+1)}</span>
+    <span><strong>${escape(name)}</strong><small>${escape(intro)}</small></span>
+    <span class="go" aria-hidden="true">→</span></a></li>`)
+  assert.match(shell, /<ol id="catalog"><\/ol>/)
+  return shell.replace('<ol id="catalog"></ol>', `<ol id="catalog">${items.join('\n')}</ol>`)
+    .replace('Enable JavaScript to use the reader, chapter tools and Academy.', 'Enable JavaScript for the introduction, additional sections, tools and Academy.')
+}
+
+function meta(n, name, intro) {
+  const url = chapterURL(n)
+  const heading = name + ' · ' + author
+  const description = `${intro} Read chapter ${n} of ${book} by ${author} for free.`
+  const summary = escape(description)
+  const title = escape(heading)
+  const data = {
+    '@context':'https://schema.org',
+    '@graph':[
+      {
+        ...metadata.hasPart[n - 1],
+        author:person, description, inLanguage:'en', isAccessibleForFree:true,
+        mainEntityOfPage:url, image:cover,
+        isPartOf:{
+          '@type':'Book', '@id':metadata['@id'], url:library, name:book, position:metadata.position,
+          author:{'@id':person['@id']}, isPartOf:collection
+        },
+        encoding:['epub','pdf'].map(ext => ({
+          '@type':'MediaObject',
+          encodingFormat:ext === 'pdf' ? 'application/pdf' : 'application/epub+zip',
+          contentUrl:library+'chapters/'+pad(n)+'.'+ext
+        }))
+      },
+      {
+        '@type':'BreadcrumbList', '@id':url+'#breadcrumbs',
+        itemListElement:[ [series, site], [book, library], [name, url] ].map(([name, item], i) =>
+          ({'@type':'ListItem', position:i+1, name, item}))
+      }
+    ]
+  }
+  return `<title>${title}</title>
+  <meta name="description" content="${summary}">
+  <link rel="canonical" href="${url}">
+  <meta property="og:type" content="article">
+  <meta property="article:author" content="${profile}">
+  <meta property="og:site_name" content="${series}">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="${title}">
+  <meta property="og:description" content="${summary}">
+  <meta property="og:url" content="${url}">
+  <meta property="og:image" content="${image}">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="${book} by ${author}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="${title}">
+  <meta name="twitter:description" content="${summary}">
+  <meta name="twitter:image" content="${image}">
+  <meta name="twitter:image:alt" content="${book} by ${author}">
+  <script type="application/ld+json">${JSON.stringify(data).replaceAll('<', '\\u003c')}</script>`
+}
+
+function chapterPage(n, [name, intro]) {
+  assert.equal(metadata.hasPart[n-1].name, name, 'Chapter title differs from the landing page')
+  assert.equal(metadata.hasPart[n-1].url, chapterURL(n), 'Chapter URL differs from the landing page')
+  const id = pad(n)
+  const source = read('chapters/'+id+'.html')
+  assert.match(source, /^<p class="lead">/)
+  assert.doesNotMatch(source, /<(?:script|style|iframe|form|body|template|h1)\b/i)
+  const outline = [...source.matchAll(/<h2 id="([a-z0-9-]+)">(.+?)<\/h2>/g)].map(([, key, label]) =>
+    `<a href="#${key}">${label}</a>`)
+  assert.ok(outline.length)
+  const neighbor = (i, label) => {
+    const entry = chapters[i-1]
+    return `<a href="${entry ? './?chapter='+i : './'}"><small>${label}</small>${escape(entry?.[0] || book)}</a>`
+  }
+  const main = `<main id="content" tabindex="-1">
+    <div id="detail">
+      <div class="chapter-nav">
+        <a id="contents" href="./">← All chapters</a>
+        <select id="jump" aria-label="Switch chapter" hidden></select>
+      </div>
+      <nav class="modes" aria-label="Use this chapter">
+        <a data-mode="read" href="./?chapter=${n}" aria-current="page">Read</a>
+        <a data-mode="tools" href="./?chapter=${n}&amp;view=tools">Tool</a>
+        <a data-mode="academy" href="./?chapter=${n}&amp;view=academy">Academy</a>
+      </nav>
+      <header class="chapter-title" id="book-chapter-${id}">
+        <p class="kicker" id="chapter-label">Book 02 / Chapter ${id}</p>
+        <h1 id="chapter-heading">${escape(name)}</h1>
+        <p class="chapter-credit">By <a href="../amr-elharony/" rel="author">${author}</a> in <a href="./">${book}</a></p>
+        <p id="purpose"></p>
+      </header>
+      <div id="chapter-body">
+        <div class="read-actions">
+          <div><a href="chapters/${id}.epub" download aria-label="Download chapter ${n} EPUB">EPUB ↓</a>
+          <a href="chapters/${id}.pdf" download aria-label="Download chapter ${n} PDF">PDF ↓</a></div>
+        </div>
+        <details class="outline"><summary>In this chapter</summary>${outline.join('')}</details>
+        <article class="reading" aria-labelledby="chapter-heading" data-chapter="${n}">${source}</article>
+      </div>
+      <nav class="neighbors" aria-label="Continue through the book">
+        ${neighbor(n-1, n===1 ? 'Contents' : '← Previous')}
+        ${neighbor(n+1, n===chapters.length ? 'Contents' : 'Next →')}
+      </nav>
+    </div>
+  </main>`
+  // A complete reader can be used immediately, even if the enhancements fail.
+  // Avoid loading the app's book-level metadata and hero on individual chapters.
+  const html = shell
+    .replace(/^\s*<(?:meta (?:name|property)="(?:description|og:[^"]+|twitter:[^"]+|book:[^"]+)"|link rel="canonical")[^>]*>/gm,'')
+    .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g, '')
+    .replace(/<title>.*?<\/title>/, () => meta(n, name, intro))
+    .replace("document.documentElement.classList.add('opening')", '')
+    .replace("['book','labs',", "['labs',")
+    .replace('<noscript><link rel="stylesheet" href="./book.css"></noscript>', () => `<style>${css}</style>`)
+    .replace('<body>', '<body data-view="read">')
+    .replace(/<main id="content".*?<\/main>/s, () => main)
+  assert.ok(html.includes(main) && html.includes(css) && html.includes(chapterURL(n)))
+  return html
+}
+
+export function buildPages() {
+  const pages = new Map([['index.html', catalog()]])
+  for (const [i, item] of chapters.entries()) pages.set('chapter-'+(i+1)+'.html', chapterPage(i+1, item))
+  return pages
+}
+
+if (resolve(process.argv[1] || '') === fileURLToPath(import.meta.url)) {
+  const pages = buildPages()
+  const deploy = process.argv.includes('--deploy') && process.env.VERCEL === '1'
+  const preview = process.argv.find(arg=>arg.startsWith('--preview='))?.slice(10)
+  if (deploy || preview) {
+    const dir = deploy ? root : resolve(preview, 'human-ai')
+    if (!deploy) assert.notEqual(dir.toLowerCase(), root.toLowerCase(), 'Choose an isolated preview directory')
+    mkdirSync(dir, {recursive:true})
+    for (const [file, html] of pages) writeFileSync(join(dir, file), html)
+    // Vercel resolves physical indexes before query-based rewrites. Its
+    // final /human-ai/ rewrite serves reader.html for non-chapter requests.
+    // Static mirrors and local previews continue to use index.html.
+    if (deploy) renameSync(join(dir,'index.html'), join(dir,'reader.html'))
+  }
+  console.log('Book 2 catalog and %d complete chapters validated', pages.size-1)
+}

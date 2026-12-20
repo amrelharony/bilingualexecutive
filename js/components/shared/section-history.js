@@ -17,7 +17,10 @@
     }
     function title(a) {
         const tool=a.currentTab!=='dashboard'&&a.tools?.[a.currentGroup]?.find(t=>t.id===a.currentTab);
-        document.title=(tool?.label||names[current(a)]||'Book')+' · The Bilingual Executive';
+        const section = tool?.label || names[current(a)];
+        const series = a.showLanding ? 'The Bilingual Executive | Banking & AI Books by Amr Elharony' :
+            'The Bilingual Executive by Amr Elharony';
+        document.title = a.showLanding || !section || section === 'Book' ? series : section + ' · ' + series;
     }
     function move(a,section,opts={}) {
         if (opts.restoring || !valid(section) || location.hash) return;

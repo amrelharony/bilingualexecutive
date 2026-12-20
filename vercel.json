@@ -1,5 +1,5 @@
 {
-  "buildCommand": "npm run build && node scripts/build-welcome.mjs --deploy",
+  "buildCommand": "npm run build && node scripts/build-welcome.mjs --deploy && node scripts/build-human-ai-seo.mjs --deploy",
   "outputDirectory": ".",
   "crons": [
     {
@@ -7,7 +7,26 @@
       "schedule": "0 8 * * *"
     }
   ],
+  "redirects": [
+    { "source": "/human-ai", "destination": "/human-ai/", "permanent": false },
+    { "source": "/human-ai/index.html", "destination": "/human-ai/", "permanent": true }
+  ],
+  "rewrites": [
+    {
+      "source": "/human-ai/",
+      "has": [{"type": "query", "key": "chapter", "value": "(?<number>1[0-3]|[1-9])"}],
+      "missing": [{"type": "query", "key": "view"}],
+      "destination": "/human-ai/chapter-:number.html"
+    },
+    { "source": "/human-ai/", "destination": "/human-ai/reader.html" }
+  ],
   "headers": [
+    {"source": "/full.html", "headers": [{"key": "X-Robots-Tag", "value": "noindex"}]},
+    {"source": "/human-ai/:folder(chapters|extras|study)/:id.html", "headers": [{"key": "X-Robots-Tag", "value": "noindex"}]},
+    {"source": "/", "has": [{"type": "query", "key": "access"}], "headers": [{"key": "X-Robots-Tag", "value": "noindex"}]},
+    {"source": "/", "has": [{"type": "query", "key": "team_code"}], "headers": [{"key": "X-Robots-Tag", "value": "noindex"}]},
+    {"source": "/", "has": [{"type": "query", "key": "challenger"}], "headers": [{"key": "X-Robots-Tag", "value": "noindex"}]},
+    {"source": "/", "has": [{"type": "query", "key": "team"}], "headers": [{"key": "X-Robots-Tag", "value": "noindex"}]},
     {
       "source": "/(.*)",
       "headers": [

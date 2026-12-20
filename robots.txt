@@ -1,4 +1,4 @@
-# The Bilingual Executive — companion app
+# The Bilingual Executive by Amr Elharony
 User-agent: *
 Allow: /
 

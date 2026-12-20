@@ -80,3 +80,19 @@
     .volume-two .volume-links a { grid-column:span 3; }
     .volume-two .volume-links a:nth-child(-n+3) { grid-column:span 4; }
 }
+
+.series-intro [rel="author"], .series-author .author-link { color:var(--teal);font-weight:600;text-decoration:underline;text-underline-offset:.2em }
+#landing-page .volume h2 a, #landing-page .series-author h2 a { color:inherit }
+#landing-page .volume h2 a:hover, #landing-page .series-author h2 a:hover { text-decoration:underline;text-underline-offset:.12em }
+.series-author { display:flex;align-items:center;gap:1.3rem;margin:clamp(2rem,4vw,3.5rem) auto 1rem;padding-top:1.65rem;border-top:1px solid var(--rule);max-width:44rem }
+.series-author img { border-radius:50%;flex-shrink:0;height:auto }
+#landing-page .series-author h2 { font:500 1.55rem/1.2 var(--display);letter-spacing:-.025em;color:var(--ink) }
+.series-author p {font-size:.95rem;line-height:1.6;margin-top:.4rem;color:var(--secondary-ink);max-width:78ch}
+.series-author .author-link { display:inline-flex;align-items:center;min-height:44px;gap:.6em;white-space:nowrap;margin-left:auto;font-size:.91rem }
+@media(min-width:980px) {.series-author{max-width:none}}
+@media(max-width:660px) {
+  .series-author { display:grid;grid-template-columns:3.2rem 1fr;gap:.6rem 1rem }
+  .series-author div {display:contents}
+  .series-author p,.series-author .author-link {grid-column:1/-1;margin:0}
+  .series-author .author-link {justify-self:start}
+}

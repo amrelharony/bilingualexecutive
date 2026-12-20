@@ -1,11 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>https://bilingualexecutive.amrelharony.com/</loc>
-    <changefreq>weekly</changefreq>
-    <priority>1.0</priority>
-  </url>
-  <url><loc>https://bilingualexecutive.amrelharony.com/?section=ebook</loc></url>
+  <url><loc>https://bilingualexecutive.amrelharony.com/</loc></url>
+  <url><loc>https://bilingualexecutive.amrelharony.com/amr-elharony/</loc></url>
+  <url><loc>https://bilingualexecutive.amrelharony.com/the-bilingual-executive/</loc></url>
   <url><loc>https://bilingualexecutive.amrelharony.com/human-ai/</loc></url>
   <url><loc>https://bilingualexecutive.amrelharony.com/human-ai/?chapter=1</loc></url>
   <url><loc>https://bilingualexecutive.amrelharony.com/human-ai/?chapter=2</loc></url>
