@@ -84,6 +84,11 @@ const flush = () => new Promise(resolve=>setImmediate(resolve))
 test('Taps chat, holds pause at contact, cancelled touches and quiet mode stay still without a rig',async t=>{
   t.mock.timers.enable({apis:['setTimeout']})
   globalThis.window = new EventTarget()
+  // Node 20 has no navigator. Supply the same minimum browser environment as newer runners.
+  if (!globalThis.navigator) {
+    globalThis.navigator = {onLine:true}
+    t.after(()=>{delete globalThis.navigator})
+  }
   globalThis.document = Object.assign(new EventTarget(),{createElement:()=>new Element(),querySelector:()=>null})
   globalThis.matchMedia = () => new EventTarget()
   globalThis.IntersectionObserver = class {
