@@ -201,7 +201,7 @@ export function mountAcademy(container, chapter) {
   const panel = root.querySelector('.ac-practice')
   async function load() {
     try {
-      const response = await fetch(`${study}.json`)
+      const response = await fetch(`${study}.json`, {signal:AbortSignal.timeout(10000)})
       if (!response.ok) throw new Error('Flashcards unavailable')
       const cards = await response.json()
       flashcards(panel, cards, chapter)

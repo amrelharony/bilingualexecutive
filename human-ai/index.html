@@ -13,13 +13,34 @@
   <meta name="theme-color" content="#faf9f4">
   <link rel="canonical" href="https://bilingualexecutive.amrelharony.com/human-ai/">
   <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./book.css">
-  <link rel="stylesheet" href="./labs.css">
-  <link rel="stylesheet" href="./amr-figure.css">
-  <link rel="stylesheet" href="./mentor.css">
-  <script defer data-book-two src="../js/mascot/amr-natural-voice.js?v=series-1"></script>
-  <link rel="stylesheet" href="./tools.css">
-  <link rel="stylesheet" href="./academy.css">
+  <style>
+    :where(img,video,canvas,svg) {max-width:100%}
+    :where(:root) {color:#102f34;background:#faf9f4;font:1rem/1.55 system-ui}
+    [hidden],#boot,.opening #content,.opening .book-footer,
+    body:not(.with-mentor) :is(.wb-ask-amr,[data-lab-ask]) {display:none!important}
+    html.opening #boot {display:block!important;max-width:32rem;margin:12vh auto;padding:1.25rem;font:1rem/1.6 system-ui;color:#154946;background:#faf9f4;border-radius:12px}
+    #boot a {color:#07574f;display:inline-block;padding:.7rem 1rem .7rem 0}
+  </style>
+  <script>
+    document.documentElement.classList.add('opening')
+    const route = new URLSearchParams(location.search).get('view')
+    const firstStyles = []
+    for (const sheet of ['book','labs','amr-figure','mentor', ...(['tools','academy'].includes(route)?[route]:[])]) {
+      const link = document.createElement('link')
+      link.rel = 'stylesheet'
+      link.href = './'+sheet+'.css'
+      link.media = 'print'
+      link.fetchPriority = sheet === 'book' ? 'high' : 'auto'
+      firstStyles.push(new Promise(done=>{
+        link.onload = () => { link.media = 'all'; done() }
+        link.onerror = done
+      }))
+      document.head.append(link)
+    }
+    window.bookStyles = Promise.all(firstStyles)
+  </script>
+  <noscript><link rel="stylesheet" href="./book.css"></noscript>
+  <script async data-book-two src="../js/mascot/amr-natural-voice.js?v=series-1"></script>
   <script type="application/ld+json">
   {
     "@context":"https://schema.org",
@@ -36,12 +57,6 @@
     "encoding":{"@type":"MediaObject","encodingFormat":"application/epub+zip","contentUrl":"https://bilingualexecutive.amrelharony.com/human-ai/leading-human-ai-teams.epub"}
   }
   </script>
-  <script>
-    if (/[?&](chapter|extra|view)=/.test(location.search)) {
-      document.documentElement.classList.add('opening')
-      setTimeout(() => document.documentElement.classList.remove('opening'), 3500)
-    }
-  </script>
   <script type="module" src="book.js"></script>
 </head>
 <body>
@@ -50,6 +65,12 @@
     <a href="../?welcome=1" class="library"><i aria-hidden="true"></i><span>The Bilingual Executive</span></a>
     <nav aria-label="Books"><a href="../?section=ebook">Book 1</a><a href="../?welcome=1">All books</a></nav>
   </header>
+  <div id="boot">
+    <strong>Leading Human–AI Teams</strong>
+    <p role="status">Opening Book 2…</p>
+    <a href="">Try again</a>
+    <a href="leading-human-ai-teams.epub">Open EPUB</a>
+  </div>
   <main id="content" tabindex="-1">
     <section id="hero" aria-labelledby="title">
       <div class="book-info">

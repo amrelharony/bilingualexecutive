@@ -1,7 +1,5 @@
 import {mountFigure} from './amr-figure.js'
 import {lessonFor, lessons} from './amr-lessons.js'
-import {getToolAdvice} from './tools.js'
-import {activeCard} from './academy.js'
 import {mountVoice} from './mentor-voice.js'
 import {bestPassage, passages, askBook} from './mentor-answers.js'
 
@@ -11,7 +9,7 @@ function node(tag, text, cls) {
   if (text) el.textContent = text
   return el
 }
-export function mountMentor({chapter, view, extra, chapters, tools, app, link}) {
+export function mountMentor({chapter, view, extra, chapters, tools, app, link, activeCard, getToolAdvice}) {
   const worksheet = app || (view === 'tools' ? tools[chapter-1] : null)
   const title = worksheet?.name || extra?.title || chapters[chapter-1]?.[0] ||
     ({tools:'Chapter tools',academy:'Academy',forge:'Forge',radar:'Radar'})[view] || 'Leading Human–AI Teams'
@@ -107,7 +105,7 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link}) 
     react(pose, ['result','save','copy','clear','example'].includes(kind))
   })
   window.addEventListener('human-ai:card',e=>{
-    const card = e.detail
+    const card = activeCard = e.detail
     react(card.saved ? 'write' : card.revealed ? 'read' : 'quiz')
     track()
   })

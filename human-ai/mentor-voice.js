@@ -6,7 +6,6 @@ const lines = text => text.replace(/([.!?؟]["”’)]?)\s+/gu,'$1\n').split(/[\
   .map(s => s.trim()).filter(Boolean)
 
 export function mountVoice(dialog, react) {
-  const natural = window.AmrNaturalVoice
   const bar = dialog.querySelector('.mn-audio')
   const status = bar.querySelector('span')
   const pause = bar.querySelector('[data-pause]')
@@ -17,7 +16,7 @@ export function mountVoice(dialog, react) {
   const note = dialog.querySelector('.mn-note')
   let active, recognition
   const stop = () => {
-    natural?.dismiss()
+    window.AmrNaturalVoice?.dismiss()
     const current = active
     active = null
     if (current?.audio) current.audio.close()
@@ -40,6 +39,7 @@ export function mountVoice(dialog, react) {
   function listen(el, text, device = false, confirmed = false) {
     stop()
     note.textContent = ''
+    const natural = window.AmrNaturalVoice
     const local = natural && natural.selected && !device && !/[\u0600-\u06ff]/.test(text)
     const offer = retry => natural.prompt(el, () => listen(el,text,false,true), () => listen(el,text,true),retry)
     if (local && !confirmed && !natural.installed) return offer(false)

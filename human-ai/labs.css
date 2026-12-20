@@ -136,3 +136,6 @@
   .lab-lines,.lab-point,.lab-metrics { break-inside:avoid; }
 }
 .lab-metrics dd small { font:400 .86rem/1.45 var(--sans); }
+.lab-partner { display:contents; }
+.route-loading { padding:1.2rem 0; color:var(--muted); }
+.route-loading a { display:inline-block; padding:.75rem; }

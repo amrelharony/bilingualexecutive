@@ -1,6 +1,3 @@
-import {radar} from './radar.js'
-import {forge} from './forge.js'
-
 const get = (el,selector) => el.querySelector(selector)
 const el = (tag,cls,text) => {
   const item = document.createElement(tag)
@@ -133,8 +130,10 @@ function fieldControl(field) {
 }
 function studio(root,view,app,index) {
   const isRadar = view === 'radar'
-  const pair = isRadar ? forge[index] : radar[index]
   const pairedView = isRadar ? 'forge' : 'radar'
+  // Each model loads independently. A slow partner cannot block this worksheet.
+  const partner = (isRadar ? import('./forge.js') : import('./radar.js'))
+    .then(models=>models[pairedView][index]).catch(()=>null)
   const collection = isRadar ? 'Radar' : 'Forge'
   const title = app.name
   document.title = title+' · '+collection+' · Leading Human–AI Teams'
@@ -423,15 +422,25 @@ function studio(root,view,app,index) {
     side.append(el('h2',null,'Next step'),el('p',null,result.next))
     const feedback=el('p','lab-feedback')
     feedback.setAttribute('role','status')
-    function transfer() {
+    function transfer(pair) {
       try {
         const carried = pair.fromRadar(resultState)
         sessionStorage.setItem('human-ai:carry:'+pair.id,JSON.stringify({values:carried,source:title,sample}))
         location.assign(labUrl('forge',pair)+'&import=1')
       } catch { feedback.textContent='Your browser blocked the transfer. Download the record first.' }
     }
-    if (isRadar && pair.fromRadar) side.append(action('Use in Forge →',transfer,'primary'),el('small',null,'Carry matching fields to '+pair.name+' in this tab.'))
-    else side.append(go('Open '+pair.name+' →',labUrl(pairedView,pair),'secondary'))
+    const slot = el('div','lab-partner')
+    side.append(slot)
+    partner.then(pair=>{
+      if (!slot.isConnected) return
+      if (!pair) {
+        slot.append(go('Browse '+(isRadar?'Forge':'Radar')+' →',labUrl(pairedView),'secondary'))
+      } else if (isRadar) {
+        slot.append(action('Use in Forge →',()=>transfer(pair),'primary'),el('small',null,'Carry matching fields to '+pair.name+' in this tab.'))
+      } else {
+        slot.append(go('Open '+pair.name+' →',labUrl(pairedView,pair),'secondary'))
+      }
+    })
     const buttons=el('div','lab-actions')
     const manual=el('textarea')
     manual.readOnly=true; manual.hidden=true
@@ -481,8 +490,7 @@ function studio(root,view,app,index) {
   move(0,false)
   return model
 }
-export function mountLabs(root,view,slug) {
-  const apps = view==='radar' ? radar : forge
+export function mountLabs(root,view,slug,apps) {
   const index = apps.findIndex(app=>app.id===slug)
   root.dataset.collection=view
   if (index===-1) { directory(root,view,apps); return null }

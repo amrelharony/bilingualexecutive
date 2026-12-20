@@ -1,6 +1,5 @@
-import {intro} from './media.js'
-import {tools, mountTool} from './tools.js'
-import {mountAcademy} from './academy.js'
+let tools = [], mountTool, getToolAdvice, academy
+const after = ms => new Promise(resolve=>setTimeout(resolve,ms))
 
 const chapters = [
   ['From Assistants to Agents', 'Distinguish a fixed rule from an agent and decide who can act on its output.'],
@@ -53,7 +52,7 @@ const sequence = []
 const extraLink = id => '?extra=' + id
 const isPart = item => item.title.startsWith('Part ')
 
-function film() {
+function film(intro) {
   const dialog = $('#film')
   const video = $('video')
   const toggle = $('#intro')
@@ -77,7 +76,6 @@ function film() {
   dialog.onclose = () => { video.pause(); video.removeAttribute('src'); video.load() }
 }
 function directory() {
-  film()
   if (view !== 'read') {
     $('#hero').hidden = true
     const header = document.createElement('header')
@@ -104,7 +102,7 @@ function directory() {
   const items = chapters.map(([title,summary],i) => {
     const n = i+1
     const li = document.createElement('li')
-    const tool = tools[i]
+    const tool = tools[i] || {name:title,description:summary}
     li.innerHTML = `<a class="chapter-link" href="${link(n)}">
       <span class="index">${padded(n)}</span>
       <span><strong>${label(n)}</strong><small>${view === 'tools' ? tool.description : summary}</small></span>
@@ -219,7 +217,7 @@ async function reader() {
     storage.set('night',enabled)
   }
   try {
-    const response = await fetch(root+'.html')
+    const response = await fetch(root+'.html',{signal:AbortSignal.timeout(10000)})
     if (!response.ok) throw Error()
     const html = await response.text()
     if (!html.trim() || html.includes('<script') || html.includes('<body')) throw Error()
@@ -250,8 +248,8 @@ async function reader() {
   if (extra) return readingProgress(article)
   const next = document.createElement('aside')
   next.className = 'practice'
-  next.innerHTML = `<p class="kicker">Apply chapter ${chapter}</p><h2>${tools[chapter-1].name}</h2>
-    <p>${tools[chapter-1].description}</p><a class="primary" href="${link(chapter,'tools')}">Open tool →</a>
+  next.innerHTML = `<p class="kicker">Apply chapter ${chapter}</p><h2>${tools[chapter-1]?.name || 'Chapter tool'}</h2>
+    <p>${tools[chapter-1]?.description || chapters[chapter-1][1]}</p><a class="primary" href="${link(chapter,'tools')}">Open tool →</a>
     <a class="secondary" href="${link(chapter,'academy')}">Study in Academy</a>`
   article.after(next)
   readingProgress(article)
@@ -291,7 +289,7 @@ function openChapter() {
     footer.append(a)
   }
   if (view === 'tools') return mountTool(content, chapter)
-  if (view === 'academy') return mountAcademy(content, chapter)
+  if (view === 'academy') return academy.mountAcademy(content, chapter)
   return reader()
 }
 document.querySelectorAll('.modes a').forEach(a => {
@@ -306,20 +304,41 @@ async function start() {
     work.hidden = false
     work.append(shelf.querySelector('.modes'))
     shelf.hidden = true
+    const loading = document.createElement('p')
+    loading.setAttribute('role','status')
+    loading.className = 'route-loading'
+    loading.textContent = view === 'radar' ? 'Loading Radar… ' : 'Loading Forge… '
+    const retry = document.createElement('a')
+    retry.href = location.href
+    retry.textContent = 'Try again'
+    loading.append(retry)
+    work.append(loading)
     document.documentElement.classList.remove('opening')
     try {
-      const { mountLabs } = await import('./labs.js')
-      const app = mountLabs(work, view, params.get('app'))
+      const [{mountLabs}, models] = await Promise.all([
+        import('./labs.js'), view === 'radar' ? import('./radar.js') : import('./forge.js')
+      ])
+      const app = mountLabs(work, view, params.get('app'), models[view])
+      loading.remove()
       return {app}
-    } catch (error) {
-      console.error(error)
-      work.insertAdjacentHTML('beforeend','<p role="alert">This collection could not load. Check your connection and <a href="">try again</a>.</p>')
+    } catch {
+      loading.setAttribute('role','alert')
+      loading.replaceChildren('This collection could not load. ',retry)
     }
     return {}
   }
+  if (view === 'read' && !chapter && !params.has('extra')) {
+    document.documentElement.classList.remove('opening')
+    import('./media.js').then(({intro})=>film(intro)).catch(()=>{
+      if (params.has('trailer')) $('#guide').textContent = 'The trailer could not load. Reload this page to try again.'
+    })
+  }
+  if (view === 'academy' && chapter) academy = await import('./academy.js')
+  const catalog = view === 'academy' ? null : import('./tools.js')
+  if (view === 'read') catalog.catch(()=>{})
   if (view === 'read') {
     try {
-      const response = await fetch('extras/index.json')
+      const response = await fetch('extras/index.json',{signal:AbortSignal.timeout(3200)})
       if (!response.ok) throw Error()
       extras = await response.json()
     } catch {
@@ -329,6 +348,11 @@ async function start() {
       $('#content').prepend(alert)
     }
     if (!chapter) extra = extras.find(item => item.id === params.get('extra'))
+  }
+  // Chapter tools are optional for the text. A slow calculator must not block reading.
+  if (catalog) {
+    const toolkit = view === 'tools' ? await catalog : await Promise.race([catalog.catch(()=>null), after(700)])
+    if (toolkit) ({tools, mountTool, getToolAdvice} = toolkit)
   }
   for (let n = 1; n <= chapters.length + 1; n++) {
     for (const item of extras.filter(item => item.before === n)) {
@@ -343,12 +367,20 @@ async function start() {
 // The book and all calculations stay usable even when the character is unavailable.
 const mentor = import('./mentor.js')
 mentor.catch(() => {})
-start().then(async result => {
+// Keep the reading position stable when the CSS arrives after the chapter.
+Promise.race([window.bookStyles, after(1200)]).then(start).then(async result => {
   try {
     const {mountMentor} = await mentor
-    mountMentor({chapter:result?.app?.chapter || (result ? 0 : chapter), view, extra, chapters, tools, app:result?.app, link})
+    mountMentor({activeCard:academy?.activeCard, getToolAdvice, chapter:result?.app?.chapter || (result ? 0 : chapter), view, extra, chapters, tools, app:result?.app, link})
   } catch (error) {
     console.warn('Amr could not start', error)
     document.querySelectorAll('.wb-ask-amr, [data-lab-ask]').forEach(button => button.hidden = true)
   }
+}).catch(()=>{
+  document.documentElement.classList.add('opening')
+  $('#boot [role=status]').textContent = 'This page couldn’t load. Check your connection and try again.'
 })
+
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{})
+}

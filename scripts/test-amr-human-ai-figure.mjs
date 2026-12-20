@@ -95,3 +95,92 @@ test('A motion-only browser can tilt from gravity and ignores bumps', () => {
   stop()
   assert.deepEqual(samples, ['0.0deg', '2.4deg'])
 })
+
+function phone(t, angle = 0) {
+  let now = 0, lean
+  const oldWindow = globalThis.window, oldScreen = globalThis.screen
+  globalThis.window = Object.assign(new EventTarget(), { DeviceOrientationEvent: class {} })
+  globalThis.screen = { orientation: { angle } }
+  t.mock.method(performance, 'now', () => now)
+  const style = {
+    setProperty: (_, value) => { lean = parseFloat(value) },
+    removeProperty: () => { lean = undefined }
+  }
+  const poses = []
+  const stop = followDevice({ style }, pose => poses.push(pose))
+  t.after(() => { stop(); globalThis.window = oldWindow; globalThis.screen = oldScreen })
+  const emit = (type, data) => window.dispatchEvent(Object.assign(new Event(type), data))
+  return {
+    poses, stop,
+    get lean() { return lean },
+    tick(ms) { now += ms },
+    tilt(alpha, beta, gamma) { emit('deviceorientation', { alpha, beta, gamma }) },
+    gravity(x, y, z) { emit('devicemotion', { accelerationIncludingGravity: { x, y, z } }) }
+  }
+}
+
+test('Upright turns lean both ways without reacting to equivalent angle pairs or a held phone', t => {
+  const p = phone(t)
+  p.tilt(0, 90, 0)
+  p.tilt(285, 90, 75)
+  assert.equal(p.lean, 0)
+  p.tilt(0, 90, 20)
+  assert.ok(p.lean > 2 && p.lean <= 3)
+  const held = p.lean
+  p.tick(1400)
+  p.gravity(0, 9.8, 0)
+  assert.equal(p.lean, held)
+  p.tilt(0, 90, -20)
+  assert.equal(p.lean, -held)
+  p.tilt(0, 90, .5)
+  assert.equal(p.lean, 0)
+  assert.deepEqual(p.poses, [])
+})
+
+test('A phone picked up from flat calibrates its upright angle and resets on rotation', t => {
+  const p = phone(t)
+  p.tilt(0, 0, 0)
+  p.tilt(40, 83, 0)
+  assert.deepEqual(p.poses, ['pickup'])
+  assert.equal(p.lean, 0)
+  p.tilt(40, 83, 25)
+  assert.equal(p.lean, 3)
+  screen.orientation.angle = 90
+  p.tilt(40, 0, -80)
+  assert.equal(p.lean, 0)
+  p.tilt(40, 16, -80)
+  assert.ok(p.lean > 1)
+  p.tilt(40, -16, -80)
+  assert.ok(p.lean < -1)
+  assert.deepEqual(p.poses, ['pickup'])
+})
+
+for (const sign of [1, -1]) {
+  test('An initial orientation followed by gravity keeps its neutral angle and yields on recovery, sign ' + sign, t => {
+    const p = phone(t)
+    const gravity = x => p.gravity(x * sign, 0, 9.3 * sign)
+    p.tilt(0, 0, 0)
+    p.tick(100)
+    gravity(-3)
+    assert.equal(p.lean, 0)
+    p.tick(600)
+    p.tilt(null, null, null)
+    gravity(14)
+    assert.equal(p.lean, 0)
+    gravity(-3)
+    const right = p.lean
+    assert.ok(right > 2 && right < 3)
+    gravity(3)
+    assert.equal(p.lean, -right)
+    p.tilt(0, 0, -18)
+    assert.ok(Math.abs(p.lean + right) < .15)
+    gravity(-3)
+    assert.ok(p.lean < -2)
+    p.tilt(0, 0, 0)
+    assert.equal(p.lean, 0)
+    p.stop()
+    p.tick(600)
+    gravity(3)
+    assert.equal(p.lean, undefined)
+  })
+}

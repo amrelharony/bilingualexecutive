@@ -73,7 +73,8 @@ function cellAt(file, index) {
 // is handled by the settings UI. No samples leave this closure.
 function followDevice(figure, gesture) {
   const rad = Math.PI / 180
-  let baseline, gravitySign, flat = false, lastGesture = -Infinity
+  let baseline, upright, gravitySign, lastLean, orientation
+  let flat = false, lastGesture = -Infinity
   const peaks = new Map()
   function cue(pose) {
     const now = performance.now()
@@ -81,38 +82,77 @@ function followDevice(figure, gesture) {
     lastGesture = now
     gesture(pose)
   }
-  function leanFromGravity(x, y, z) {
-    const angle = (screen.orientation?.angle ?? window.orientation ?? 0) * rad
+  function screenAngle() {
+    return (screen.orientation?.angle ?? window.orientation ?? 0) * rad
+  }
+  function leanFromGravity(x, y, z, angles) {
+    const angle = screenAngle()
     const side = x * Math.cos(angle) + y * Math.sin(angle)
     const up = y * Math.cos(angle) - x * Math.sin(angle)
-    if (baseline?.angle !== angle) baseline = { angle, side }
-    const lean = Math.max(-3, Math.min(3, 8 * (side - baseline.side)))
-    figure.style.setProperty('--amr-lean', lean.toFixed(1) + 'deg')
+    if (baseline?.angle !== angle) {
+      baseline = { angle, side }
+      upright = undefined
+      flat = false
+    }
+    let offset = side - baseline.side
+    // At a steep reading angle even a large turn can leave gravity unchanged.
+    // As in Book 1, compare screen normals in the original device frame. Paired
+    // alpha/gamma jumps cancel out when the phone passes through vertical.
+    if (!angles || Math.abs(z) >= .72) upright = undefined
+    else {
+      upright ??= angles
+      const turn = angles.alpha - upright.alpha
+      const nx = Math.sin(angles.g), ny = -Math.sin(angles.b) * Math.cos(angles.g)
+      const rx = nx * Math.cos(turn) - ny * Math.sin(turn)
+      const ry = nx * Math.sin(turn) + ny * Math.cos(turn)
+      const rz = z * Math.cos(upright.b) - ry * Math.sin(upright.b)
+      const right = rx * Math.cos(upright.g) - rz * Math.sin(upright.g)
+      const down = -ry * Math.cos(upright.b) - z * Math.sin(upright.b)
+      const across = right * Math.cos(angle) + down * Math.sin(angle)
+      if (Math.abs(across) > Math.abs(offset) && (Math.abs(offset) < .05 || across * offset > 0)) {
+        offset += (across - offset) * Math.min(1, (.72 - Math.abs(z)) / .42)
+      }
+    }
+    const lean = Math.abs(offset) < .035 ? 0 : Math.max(-3, Math.min(3, 8 * offset))
+    const value = lean.toFixed(1) + 'deg'
+    if (value !== lastLean) figure.style.setProperty('--amr-lean', value)
+    lastLean = value
     if (z > .94) flat = true
     if (flat && up > .68) {
       flat = false
       cue('pickup')
     }
   }
-  function tilt({beta, gamma}) {
+  function tilt({alpha, beta, gamma}) {
     if (!Number.isFinite(beta) || !Number.isFinite(gamma)) return
     const b = beta * rad, g = gamma * rad
-    leanFromGravity(Math.sin(g) * Math.cos(b), Math.sin(b), Math.cos(g) * Math.cos(b))
+    const x = Math.sin(g) * Math.cos(b), y = Math.sin(b), z = Math.cos(g) * Math.cos(b)
+    orientation = {time:performance.now(), x, y, z, angle:screenAngle()}
+    leanFromGravity(x, y, z, Number.isFinite(alpha) ? {alpha:alpha * rad, b, g} : undefined)
   }
   function move(event) {
-    // Motion-only browsers can supply gravity directly. Ignore strong jolts
-    // and never substitute this reading for a denied orientation permission.
+    // Setup has already checked both permissions. A browser can advertise
+    // orientation but send just one sample. Use valid gravity if updates stall.
+    const now = performance.now()
     const gravity = event.accelerationIncludingGravity
-    if (!window.DeviceOrientationEvent && gravity) {
+    if (gravity && (!orientation || now - orientation.time >= 600)) {
       const {x, y, z} = gravity
       const length = Math.hypot(x, y, z)
       if (length > 8 && length < 11.5 && [x, y, z].every(Number.isFinite)) {
-        gravitySign ??= Math.sign(Math.abs(z) > 3 ? z : y) || 1
+        const angle = screenAngle()
+        const up = y * Math.cos(angle) + x * Math.sin(angle)
+        gravitySign ??= Math.sign(Math.abs(z) > 3 ? z : up) || 1
         const scale = gravitySign / length
-        leanFromGravity(-x * scale, y * scale, z * scale)
+        const gx = -x * scale, gy = y * scale, gz = z * scale
+        // A steady held turn can also stop orientation events. Preserve it
+        // until a genuine change, then let gravity carry the same calibration.
+        if (!orientation || orientation.angle !== angle ||
+            Math.hypot(gx - orientation.x, gy - orientation.y, gz - orientation.z) > .05) {
+          orientation = undefined
+          leanFromGravity(gx, gy, gz)
+        }
       }
     }
-    const now = performance.now()
     // Two quick reversals on one axis distinguish a shake from a single bump.
     for (const axis of ['x', 'y', 'z']) {
       const value = event.acceleration?.[axis] ?? event.accelerationIncludingGravity?.[axis]
