@@ -35,6 +35,7 @@ test('Sitemap, canonical URLs, previews and reader-facing titles describe the sa
   const titles = new Set(), descriptions = new Set(), images = new Set()
   for (const [url, src] of pages) {
     const head = src.split('</head>')[0]
+    if (url.includes('/human-ai/')) assert.ok(src.includes('<a href="https://amrelharony.com/">'),url)
     assert.equal(one(head, /<link rel="canonical" href="([^"]+)"/g), url)
     assert.equal(one(head, /<meta property="og:url" content="([^"]+)"/g), url)
     assert.doesNotMatch(head, /noindex/i)
