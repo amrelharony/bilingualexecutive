@@ -80,3 +80,49 @@ test('Only supported public companion URLs enter the separate presentation cache
   await assert.rejects(reply)
   await w.finished()
 })
+
+test('Book 2 restores missing interface files together without using legacy scripts',async()=>{
+  const handlers = {}
+  const stores = new Map()
+  const requested = []
+  const self = { location: root+'sw.js', addEventListener:(key,fn)=>{handlers[key]=fn}, skipWaiting(){} }
+  const caches = { async open(name){
+    if (!stores.has(name)) stores.set(name,new Map())
+    const files = stores.get(name)
+    return { match:async url=>files.get(url), put:async (url,response)=>files.set(url,response) }
+  }}
+  let online = true
+  runInNewContext(source,{
+    self,URL,Response,AbortSignal,AbortController,caches,setTimeout:()=>0,clearTimeout(){},
+    async fetch(url){
+      if (!online || typeof url !== 'string') throw Error('Offline')
+      requested.push(url)
+      const type = url.endsWith('.css') ? 'text/css' : url.endsWith('.js') ? 'text/javascript' : 'text/html'
+      return new Response('current',{headers:{'content-type':type}})
+    }
+  })
+  const old = await caches.open('human-ai-public-v1')
+  await old.put(root+'labs.js',new Response('obsolete'))
+  const pending = []
+  const waitUntil = job=>pending.push(job)
+  handlers.install({waitUntil})
+  await Promise.all(pending)
+  const snapshot = stores.get('human-ai-interface-v2')
+  assert.ok(snapshot.has(root) && snapshot.has(root+'labs.js') && snapshot.has(root+'mentor.js'))
+  const size = snapshot.size
+  const read = file=>{
+    let reply
+    handlers.fetch({request:{url:root+file,method:'GET',headers:new Headers()},waitUntil,respondWith:p=>{reply=p}})
+    return reply
+  }
+  snapshot.clear()
+  requested.length = 0
+  // Simulate a storage eviction and two slow foreground requests.
+  await Promise.all([assert.rejects(read('labs.js')),assert.rejects(read('mentor.js'))])
+  await Promise.all(pending)
+  assert.equal(requested.length,size)
+  assert.equal(snapshot.size,size)
+  online = false
+  assert.equal(await (await read('labs.js')).text(),'current')
+  await Promise.all(pending)
+})

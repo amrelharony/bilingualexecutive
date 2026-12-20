@@ -6,6 +6,16 @@ const root = new URL('./',self.location)
 // These are the exact shared files requested by Book 2. A separate cache
 // keeps the book shell independent of presentation assets. Never cache voice
 // output, reader queries or any unrelated request from the Book 1 app.
+// Keep one complete interface for slow return visits. The chapter and Academy
+// data cache survives interface updates, but a previous worker must not be
+// able to overwrite a new module with a response from its own installation.
+const interfaceCache = 'human-ai-interface-v2'
+const bundle = new Set([
+  './', 'book.js', 'book.css', 'academy.js', 'academy.css', 'media.js',
+  'mentor.js', 'mentor.css', 'mentor-answers.js', 'mentor-voice.js',
+  'amr-figure.js', 'amr-figure.css', 'amr-lessons.js', 'amr-tools.js',
+  'tools.js', 'tools.css', 'labs.js', 'labs.css', 'radar.js', 'forge.js'
+].map(path=>new URL(path,root).href))
 const artCache = 'human-ai-companion-v1'
 const shared = new Set([
   '/js/mascot/amr-proportions.js?v=11-1',
@@ -41,40 +51,60 @@ function eligible(response, key) {
   return type.includes('text/html')
 }
 
-self.addEventListener('install',event=>{
-  // This worker changes only public fetches, so open reading tabs can stay open.
-  event.waitUntil(self.skipWaiting())
-  // Keep the cache usable on the very next navigation, even after one visit.
-  event.waitUntil(caches.open(cacheName).then(cache=>Promise.allSettled(
-    ['./','book.js','book.css'].map(async path=>{
-      const key = new URL(path,root).href
-      const response = await fetch(key,{cache:'force-cache',signal:AbortSignal.timeout(10000)})
-      if (eligible(response,key)) await cache.put(key,response)
+async function saveInterface(cache) {
+  const signal = AbortSignal.timeout(18000)
+  const entries = await Promise.all([...bundle].map(async url=>{
+    const response = await fetch(url,{
+      mode:'same-origin', credentials:'omit', redirect:'error', cache:'no-cache', signal
     })
-  )).catch(()=>{}))
+    if (!eligible(response,url)) throw Error('Incomplete Book 2 update')
+    // Buffer the small, public interface so a broken transfer fails before
+    // writing any entries. The shell must retain the original navigation URL.
+    return [url,new Response(await response.blob(),{headers:response.headers})]
+  }))
+  await Promise.all(entries.map(([key,value])=>cache.put(key,value)))
+}
+
+self.addEventListener('install',event=>{
+  // A failed update leaves the previous worker in control.
+  event.waitUntil(caches.open(interfaceCache).then(saveInterface).then(()=>self.skipWaiting()))
 })
+
+// Browser storage can disappear even between activation and the first
+// controlled page. Repair the whole snapshot on a miss, once per batch.
+let repair
+let retryAfter = 0
+function restoreInterface(cache) {
+  if (!cache || Date.now() < retryAfter) return
+  if (!repair) {
+    repair = saveInterface(cache).catch(()=>{ retryAfter = Date.now()+30000 })
+      .finally(()=>{ repair = null })
+  }
+  return repair
+}
 
 self.addEventListener('fetch',event=>{
   const key = target(event.request)
   if (!key) return
   const art = !key.startsWith(root.href)
-  const cache = caches.open(art ? artCache : cacheName).catch(()=>null)
+  const packaged = bundle.has(key)
+  const cache = caches.open(art ? artCache : packaged ? interfaceCache : cacheName).catch(()=>null)
   // A newly installed worker may have no saved copy if the connection
   // dropped during installation. Bound the wait for document headers even
   // in that case. Leave an in-progress body alone once headers arrive.
   const controller = new AbortController()
   const timeout = setTimeout(()=>controller.abort(), 12000)
   const network = fetch(event.request,{signal: controller.signal}).finally(()=>clearTimeout(timeout))
-  // Store the canonical HTML without the navigation URL. This also keeps
-  // relative links on the requested chapter when a different route is slow.
+  // A slow link may fail halfway through a navigation. Never partially
+  // replace the installed snapshot. Live responses still win when available.
   event.waitUntil(network.then(async response=>{
-    if (!eligible(response,key)) return
+    if (packaged || !eligible(response,key)) return
     const copy = response.clone()
     const store = await cache
-    if (store) await store.put(key,key === root.href
-      ? new Response(copy.body,{headers:copy.headers}) : copy)
+    if (store) await store.put(key,copy)
   }).catch(()=>{}))
   const saved = cache.then(store=>store?.match(key)).catch(()=>null)
+  if (packaged) event.waitUntil(saved.then(hit=>hit ? undefined : cache.then(restoreInterface)))
   const later = new Promise(resolve=>setTimeout(()=>resolve(null),key === root.href ? 2500 : art ? 500 : 1200))
   event.respondWith((async()=>{
     const response = await Promise.race([network.catch(()=>null),later])
