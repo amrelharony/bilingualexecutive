@@ -1,0 +1,142 @@
+[
+  [
+    "What is the primary operational rule to follow when an agent result fails downstream?",
+    "Follow the result directly into the work it influenced to establish which runs, copies, and downstream actions must be held."
+  ],
+  [
+    "When containing an agent incident with incomplete facts, what should be established before explaining the cause?",
+    "Establish the impact and work at risk, including whether affected requests were prepared, approved, or committed to downstream recipients."
+  ],
+  [
+    "In agent incident containment, what is the role of a technical pause?",
+    "To stop pilot execution, halt queued runs, and hold unreviewed output from creating further affected outputs."
+  ],
+  [
+    "In agent incident containment, what is the role of an operational hold?",
+    "To restrict downstream human actions and hold progressed requests through existing operational processes."
+  ],
+  [
+    "In agent failure recovery, into which two parallel pathways does an initial detection and preservation step branch?",
+    "Detection and preservation branch into a Technical pause (runs and affected output) and an Operational hold (downstream human actions)."
+  ],
+  [
+    "How does a timestamp freshness check differ from semantic field validation?",
+    "A freshness check only answers when a record was updated, whereas semantic field validation establishes which specific business event the field actually proves."
+  ],
+  [
+    "In the Meridian maintenance failure, why did a completion indicator mislead the agent and reviewer?",
+    "The completion indicator could be set administratively when a work order was closed, masking an upstream transaction where the replacement was cancelled and rescheduled."
+  ],
+  [
+    "What essential evidence must be preserved when an agent's accepted result is challenged?",
+    "The original result, what the reviewer saw, the specific permissions and tools active at the time, and the human decision the result informed."
+  ],
+  [
+    "What two-step method helps reveal evidence missing from an initial human review of an agent output?",
+    "Show a second reviewer only the original records to see where they stop, then reveal the hidden transaction to pinpoint evidence the original review could not recover on its own."
+  ],
+  [
+    "What is the 'bilingual move' when managing systemic software update failures (e.g., CrowdStrike 2024)?",
+    "Assign containment of the source of harm (corrected update) and operational recovery of affected assets (restoring devices) as separate, distinct milestones."
+  ],
+  [
+    "What is the 'bilingual move' when a public AI tool remains online after adding input restrictions (e.g., PAK'nSAVE Savey Meal-bot)?",
+    "Test user inputs and outputs under the new configuration, record what the restriction covers, identify who can restrict the tool further, and define trigger evidence."
+  ],
+  [
+    "Why does updating a customer-facing chatbot fail to fully resolve a negligent misrepresentation incident (e.g., Moffatt v. Air Canada)?",
+    "Updating the chatbot improves future responses but does not contact, correct, or remedy individuals who already relied on previous inaccurate advice."
+  ],
+  [
+    "What is the primary objective of a blameless postmortem in site reliability engineering?",
+    "To record impact, contributing causes, and follow-up actions while avoiding personal blame, ensuring open inquiry and clear accountability."
+  ],
+  [
+    "When authority for a dispatched intent is withdrawn or expired, how must the original effect be reconciled before resuming?",
+    "Either the service establishes no effect and blocks late creation, or an authorized operator verifies release or expiry while late creation remains blocked."
+  ],
+  [
+    "In automated request recovery, who holds the sole authority to cancel an existing hold or reservation?",
+    "Only an authorized human operator; an automated agent pause is insufficient."
+  ],
+  [
+    "How must a system handle a delayed creation attempt after an authorization deadline has passed or been withdrawn?",
+    "The service must check current authority at the point of creation and explicitly reject any delayed or duplicate creation attempts."
+  ],
+  [
+    "What is evaluated under the 'Reconstruction' criterion of the restart diagnostic?",
+    "Whether an investigator can fully recover the challenged decision using only the versions and evidence available at the time of acceptance."
+  ],
+  [
+    "What is evaluated under the 'Repair' criterion of the restart diagnostic?",
+    "Whether the system modification successfully handles the failed condition as well as representative ordinary cases."
+  ],
+  [
+    "What is evaluated under the 'Recipient and fallback' criterion of the restart diagnostic?",
+    "Whether the people receiving the result can use the updated output and follow the human fallback route without assistance from system designers."
+  ],
+  [
+    "What is evaluated under the 'Downstream effects' criterion of the restart diagnostic?",
+    "Whether every affected downstream action has been reconciled or remains assigned to an owner with an enforceable restriction."
+  ],
+  [
+    "What three status options are used to record answers on a restart diagnostic card?",
+    "Supported, unresolved, or outside the proposed restart scope."
+  ],
+  [
+    "What happens if a diagnostic item for a proposed restart is marked as unresolved or unavailable?",
+    "The affected use cannot resume; any restart must be narrowed to a scope an authorized owner can support with repair tests and fallbacks."
+  ],
+  [
+    "In an Incident and Recovery Card, what is recorded under 'Situation and known effect'?",
+    "The precise nature of the failure, what influenced human decisions, which agent permissions held, and the identified scope of exposure."
+  ],
+  [
+    "In an Incident and Recovery Card, what is recorded under 'Assigned and restricted'?",
+    "Open dependencies, the operational owners responsible for resolving them, active restrictions, and the specific evidence required to lift restrictions."
+  ],
+  [
+    "How should a team respond to the objection: 'If we report every near miss, the pilot will look unsuccessful'?",
+    "Report the actual effect, what prevented it from worsening, and what changed, giving decision-makers clear evidence of what can be relied upon."
+  ],
+  [
+    "What action should be taken during the 'Trace a stop through the service' exercise?",
+    "Map what happens to in-flight tasks, prepared outputs, distributed copies, and downstream actions, identifying who can intervene at each point."
+  ],
+  [
+    "What action should be taken during the 'Replay a difficult decision' exercise?",
+    "Preserve the original result and test what a reviewer could reasonably establish from available evidence before revealing incident investigation findings."
+  ],
+  [
+    "What action should be taken during the 'Inspect a restart' exercise?",
+    "Examine the repair evidence, fallback usability, remaining restrictions, follow-up ownership, and where recovery effort enters the value assessment."
+  ],
+  [
+    "Why must recovery effort (e.g., extra reviews, source investigations, manual reconciliations) be explicitly recorded?",
+    "To accurately account for the operational cost of running the human-AI workflow within the overall value assessment."
+  ],
+  [
+    "How can a pilot team resume operations when an upstream data source fix is delayed?",
+    "Enforce a narrower local rule and handoff route for uncertain cases within the pilot, without waiting for the full upstream data product correction."
+  ],
+  [
+    "What must be verified regarding the fallback route before an agent restart is authorized?",
+    "Reviewers and operational recipients who did not design the change must test and successfully execute the fallback route without designer assistance."
+  ],
+  [
+    "What communication details must be provided to sponsors and affected teams during an incident?",
+    "Confirmed effects, potential exposure, current restrictions, who is investigating, and when the next progress update will occur."
+  ],
+  [
+    "What defines 'exposure reconciliation' in agent incident recovery?",
+    "Identifying all recipients, distributed copies, and downstream cases that used the same flawed interpretation or agent logic."
+  ],
+  [
+    "Why is linking a subsequent rerun or correction to the original decision record necessary?",
+    "It allows future reviewers to evaluate both why the output was originally accepted and whether the repaired system handles the condition correctly."
+  ],
+  [
+    "What boundary must be set when pausing an agent that produces distributed outputs (e.g., candidate summaries)?",
+    "Locate all previously distributed copies in circulation, clarify their status to recipients, and enforce approved data handling routes."
+  ]
+]

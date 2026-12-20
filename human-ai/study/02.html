@@ -1,0 +1,2029 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="narrative">
+  <meta name="design-style" content="briefing">
+  <title>The Velocity Trap Returns — Leading Human–AI Teams, Chapter 2</title>
+  <style>
+    :root {
+      color-scheme: light;
+
+      /* 1. Briefing style tokens */
+      --background: #faf9f5;
+      --surface-container-low: #ffffff;
+      --surface-container: #f1efe8;
+      --surface-container-high: #e6e2d6;
+
+      --on-surface: #17181a;
+      --on-surface-variant: #56585c;
+
+      --outline: #17181a;
+      --outline-variant: #dedad0;
+
+      --primary: #17181a;
+      --on-primary: #faf9f5;
+      --primary-container: #f2b705;
+      --on-primary-container: #17181a;
+      --secondary: #1f4e5f;
+      --tertiary: #785008;
+      --error: #b42318;
+      --on-error: #ffffff;
+
+      --data-1: #1f4e5f;
+      --data-2: #d99000;
+      --data-3: #2b6e52;
+      --data-4: #b84a39;
+      --data-context: #c4bfb2;
+
+      --font-headline: 'Source Serif 4', Georgia, serif;
+      --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+      --font-label: 'Geist Mono', monospace;
+
+      --rounded: 0.25rem;
+      --rounded-lg: 0.375rem;
+      --rounded-full: 0.25rem;
+
+      --section-rule: 1.5px solid var(--outline);
+      --card-border: 1px solid var(--outline-variant);
+      --badge-radius: 2px;
+      --heading-tracking: -0.02em;
+      --label-tracking: 0.08em;
+
+      /* 2. Harmonized surface & status tokens (zero inline hex in body) */
+      --tag-warm-bg: #f5e6c4;
+      --secondary-tint: #e9f1f4;
+      --positive-tint: #eaf3ee;
+      --error-tint: #fbeeed;
+      --button-border: #c8c4b8;
+      --hover-ink: #2c2e33;
+
+      /* 3. Shared design foundation tokens */
+      --positive: #2b6e52;
+      --warning: #785008;
+      --focus: #1f4e5f;
+
+      /* Narrative type scale */
+      --display-size: clamp(2.5rem, 1.5rem + 3.8vw, 4.25rem);
+      --headline-size: clamp(1.75rem, 1.2rem + 1.8vw, 2.5rem);
+      --subhead-size: clamp(1.1875rem, 1.05rem + 0.55vw, 1.4375rem);
+      --body-size: clamp(1.03125rem, 0.98rem + 0.2vw, 1.125rem);
+      --label-size: clamp(0.75rem, 0.72rem + 0.12vw, 0.8125rem);
+
+      /* Spacing scale (4pt base) */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 6rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    header { position: static !important; }
+
+    /* Focus rings */
+    :focus-visible {
+      outline: 2.5px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .page-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-2xl);
+      padding: var(--space-xl) var(--space-lg) var(--space-3xl);
+      max-width: 1120px;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Dossier section bar */
+    .dossier-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      border-bottom: var(--section-rule);
+      padding-bottom: var(--space-sm);
+      margin-bottom: var(--space-lg);
+    }
+    .dossier-bar-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+    .dossier-pill {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      font-family: var(--font-body);
+      font-weight: 700;
+      font-size: 0.6875rem;
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      padding: 0.2rem 0.55rem;
+      border-radius: var(--badge-radius);
+      display: inline-block;
+    }
+    .dossier-meta {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    /* Typography */
+    h1, h2, h3, h4 {
+      margin: 0;
+      font-family: var(--font-headline);
+      font-weight: 600;
+      letter-spacing: var(--heading-tracking);
+      color: var(--on-surface);
+    }
+    .title {
+      font-size: var(--display-size);
+      line-height: 1.06;
+      max-width: 18ch;
+    }
+    .section-title {
+      font-size: var(--headline-size);
+      line-height: 1.12;
+      margin-bottom: var(--space-sm);
+    }
+    .subhead {
+      font-family: var(--font-headline);
+      font-size: var(--subhead-size);
+      font-weight: 600;
+      line-height: 1.25;
+      margin-bottom: var(--space-sm);
+    }
+    .standfirst {
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: clamp(1.0625rem, 1rem + 0.35vw, 1.25rem);
+      line-height: 1.45;
+      color: var(--secondary);
+      margin-top: var(--space-md);
+      max-width: 62ch;
+    }
+    p {
+      margin: 0 0 var(--space-md);
+      max-width: 65ch;
+    }
+    p:last-child { margin-bottom: 0; }
+
+    /* Prose + asymmetric layout splits */
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: var(--space-xl);
+      align-items: start;
+    }
+    .split-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.28fr);
+      gap: var(--space-xl);
+      align-items: start;
+    }
+    .split-layout-even {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+
+    /* Figure cards & aside boxes */
+    .figure-card {
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+    }
+    .figure-card .value {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    .aside-box {
+      background: var(--surface-container);
+      border-top: var(--section-rule);
+      padding: var(--space-lg);
+      border-radius: 0 0 var(--rounded-lg) var(--rounded-lg);
+    }
+
+    /* Numbered index badges */
+    .index-list {
+      display: grid;
+      gap: var(--space-md);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .index-item {
+      display: grid;
+      grid-template-columns: 2.25rem minmax(0, 1fr);
+      gap: var(--space-sm);
+      align-items: start;
+      padding-top: var(--space-sm);
+      border-top: 1px solid var(--outline-variant);
+    }
+    .index-item:first-child {
+      border-top: none;
+      padding-top: 0;
+    }
+    .index-num {
+      font-family: var(--font-label);
+      font-weight: 600;
+      font-size: var(--label-size);
+      color: var(--secondary);
+      background: var(--surface-container);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 2rem;
+      height: 1.75rem;
+      border-radius: var(--badge-radius);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Dialogue & pull quote */
+    .scene-dialogue {
+      background: var(--surface-container);
+      border-left: 3px solid var(--secondary);
+      padding: var(--space-md) var(--space-lg);
+      margin: var(--space-md) 0;
+      max-width: 65ch;
+    }
+    .dialogue-line {
+      margin-bottom: var(--space-sm);
+    }
+    .dialogue-line:last-child { margin-bottom: 0; }
+    .speaker {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--secondary);
+      margin-right: var(--space-xs);
+    }
+
+    /* Buttons & tabs */
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      align-items: center;
+    }
+    button {
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: 0.875rem;
+      line-height: 1.2;
+      min-height: 44px;
+      padding: 0.55rem 0.95rem;
+      border-radius: var(--rounded);
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out),
+                  color var(--dur-micro) var(--ease-out),
+                  box-shadow var(--dur-micro) var(--ease-out);
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: var(--on-primary);
+      border: 1px solid var(--primary);
+    }
+    .btn-primary:hover {
+      background: var(--hover-ink);
+    }
+    .btn-secondary {
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+      border: 1px solid var(--button-border);
+    }
+    .btn-secondary:hover {
+      background: var(--surface-container);
+    }
+    .btn-secondary[aria-pressed="true"],
+    .scenario-btn[aria-pressed="true"] {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+    .btn-secondary:disabled,
+    .btn-primary:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    /* Tags & status chips */
+    .tag {
+      display: inline-block;
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 0.2rem 0.5rem;
+      border-radius: var(--rounded-full);
+      background: var(--tag-warm-bg);
+      color: var(--tertiary);
+    }
+    .tag-slate {
+      background: var(--secondary-tint);
+      color: var(--secondary);
+    }
+    .tag-positive {
+      background: var(--positive-tint);
+      color: var(--positive);
+    }
+    .tag-error {
+      background: var(--error-tint);
+      color: var(--error);
+    }
+
+    /* Boundary Explorer SVG & Clock Readouts */
+    .diagram-frame {
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+    }
+    .diagram-svg-wrap {
+      width: 100%;
+      overflow-x: auto;
+      padding-bottom: var(--space-xs);
+    }
+    .diagram-svg-wrap svg {
+      display: block;
+      width: 100%;
+      min-width: 620px;
+      height: auto;
+    }
+    .clock-readouts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+      gap: var(--space-md);
+      margin-top: var(--space-md);
+    }
+    .clock-box {
+      background: var(--background);
+      border: var(--card-border);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+    }
+    .clock-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+      margin-bottom: var(--space-xs);
+    }
+    .clock-status {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: 1.15rem;
+      color: var(--on-surface);
+    }
+
+    /* Simulator Controls & Inputs */
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+      gap: var(--space-md);
+      align-items: end;
+      margin-bottom: var(--space-lg);
+    }
+    .control-field {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+    .control-field label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--on-surface-variant);
+    }
+    .dual-input {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 4.5rem;
+      gap: var(--space-sm);
+      align-items: center;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--secondary);
+      min-height: 44px;
+      cursor: pointer;
+    }
+    input[type="number"],
+    input[type="text"],
+    select {
+      font-family: var(--font-label);
+      font-size: 0.9375rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--on-surface);
+      background: var(--surface-container-low);
+      border: 1px solid var(--button-border);
+      border-radius: var(--rounded);
+      min-height: 44px;
+      padding: 0.45rem 0.65rem;
+      width: 100%;
+    }
+    select {
+      padding-right: 2rem;
+    }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      min-height: 44px;
+      padding: var(--space-xs) var(--space-sm);
+      background: var(--surface-container);
+      border-radius: var(--rounded);
+    }
+    .checkbox-row input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      accent-color: var(--secondary);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .checkbox-row label {
+      font-family: var(--font-body);
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--on-surface);
+      cursor: pointer;
+    }
+
+    /* Metrics row */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+      gap: var(--space-md);
+      margin-bottom: var(--space-lg);
+    }
+    .kpi-tile {
+      background: var(--background);
+      border: var(--card-border);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+    }
+    .kpi-tile .kpi-label {
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+    }
+    .kpi-tile .kpi-val {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: 2rem;
+      line-height: 1.1;
+      margin-top: var(--space-xs);
+      font-variant-numeric: lining-nums tabular-nums;
+      color: var(--on-surface);
+    }
+    .kpi-tile .kpi-sub {
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      color: var(--on-surface-variant);
+      margin-top: var(--space-xs);
+    }
+
+    /* Chart container */
+    .chart-box {
+      min-height: 280px;
+      width: 100%;
+      margin-bottom: var(--space-lg);
+    }
+    .chart-box svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface-container-low);
+      font-size: 0.9375rem;
+    }
+    th {
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+      text-align: left;
+      padding: 0.65rem 0.75rem;
+      border-bottom: var(--section-rule);
+    }
+    th.num, td.num {
+      text-align: right;
+      font-family: var(--font-label);
+      font-variant-numeric: tabular-nums;
+    }
+    td {
+      padding: 0.65rem 0.75rem;
+      border-bottom: 1px solid var(--outline-variant);
+      vertical-align: top;
+    }
+    tr.total-row td {
+      font-weight: 700;
+      background: var(--surface-container);
+      border-top: var(--section-rule);
+      border-bottom: var(--section-rule);
+    }
+
+    /* Gate reconciliation bar */
+    .gate-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      margin-top: var(--space-md);
+      padding: var(--space-md);
+      background: var(--surface-container);
+      border-radius: var(--rounded);
+      border-left: 4px solid var(--positive);
+      font-family: var(--font-label);
+      font-size: 0.8125rem;
+    }
+
+    /* Case study grid */
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr));
+      gap: var(--space-lg);
+    }
+    .evidence-card {
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+    .evidence-card-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      border-bottom: 1px solid var(--outline-variant);
+      padding-bottom: var(--space-sm);
+    }
+    .evidence-stat {
+      font-family: var(--font-headline);
+      font-weight: 700;
+      font-size: 1.75rem;
+      line-height: 1.1;
+      color: var(--secondary);
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    .evidence-part {
+      font-size: 0.9375rem;
+      line-height: 1.5;
+    }
+    .evidence-part strong {
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    /* Diagnostic Symptom Explorer */
+    .symptom-list {
+      display: grid;
+      gap: var(--space-sm);
+    }
+    .symptom-btn {
+      width: 100%;
+      text-align: left;
+      background: var(--surface-container-low);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      display: grid;
+      grid-template-columns: 2.25rem minmax(0, 1fr);
+      gap: var(--space-sm);
+      align-items: center;
+      color: var(--on-surface);
+    }
+    .symptom-btn:hover {
+      background: var(--surface-container);
+    }
+    .symptom-btn[aria-pressed="true"] {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+    .symptom-btn[aria-pressed="true"] .index-num {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+    }
+
+    /* Checklist items */
+    .checklist {
+      display: grid;
+      gap: var(--space-sm);
+    }
+    .check-item {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-sm);
+      padding: var(--space-md);
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded);
+      cursor: pointer;
+    }
+    .check-item input[type="checkbox"] {
+      width: 22px;
+      height: 22px;
+      margin-top: 2px;
+      accent-color: var(--positive);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .check-item.is-done {
+      background: var(--positive-tint);
+      border-color: var(--positive);
+    }
+
+    /* Reveal animation */
+    .reveal-section {
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity var(--dur-long) var(--ease-out),
+                  transform var(--dur-long) var(--ease-out);
+    }
+    .reveal-section.will-reveal {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+    .reveal-section.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Container queries for internal card layout */
+    .card-wrapper { container-type: inline-size; }
+    @container (max-width: 480px) {
+      .container-two-col {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Page-level responsive rules */
+    @media (max-width: 820px) {
+      .hero-grid,
+      .split-layout,
+      .split-layout-even {
+        grid-template-columns: 1fr;
+      }
+    }
+    @media (max-width: 640px) {
+      .page-grid {
+        padding: var(--space-md) var(--space-md) var(--space-2xl);
+        gap: var(--space-xl);
+      }
+      .figure-card,
+      .aside-box,
+      .diagram-frame {
+        padding: var(--space-md);
+      }
+      .dual-input {
+        grid-template-columns: minmax(0, 1fr) 4rem;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+
+<script>
+  window.notebookAppApi = {
+    getAppState() {
+      return JSON.parse(sessionStorage.getItem('human-ai:briefing:02'));
+    },
+    setAppState(state) {
+      sessionStorage.setItem('human-ai:briefing:02', JSON.stringify(state));
+    },
+    triggerFileDownload({ content, filename }) {
+      const file = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(file);
+      link.download = filename;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    }
+  };
+</script>
+</head>
+<body>
+  <main class="page-grid">
+
+    <!-- HERO / OPENING BRIEFING -->
+    <header>
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">Briefing · Ch. 02</span>
+          <span class="dossier-meta">Leading Human–AI Teams · Operational Flow &amp; Review Capacity</span>
+        </div>
+        <span class="dossier-meta">Meridian Field Study</span>
+      </div>
+
+      <div class="hero-grid">
+        <div>
+          <h1 class="title">The Velocity Trap Returns</h1>
+          <p class="standfirst">The agent has finished. The reviewer has not started. On a technology dashboard, that can look like success. To the person waiting for the answer, it is still a delay.</p>
+        </div>
+
+        <aside class="aside-box" aria-label="Core chapter takeaways">
+          <span class="dossier-meta" style="display:block; margin-bottom: var(--space-sm); color: var(--on-surface);">If You Remember Nothing Else</span>
+          <p style="font-weight: 600; margin-bottom: var(--space-md);">Measure the movement of accepted work through the whole workflow.</p>
+          <ol class="index-list">
+            <li class="index-item">
+              <span class="index-num">01</span>
+              <span>A shorter generation time is useful only in relation to the work and waiting that follow it.</span>
+            </li>
+            <li class="index-item">
+              <span class="index-num">02</span>
+              <span>Review capacity is consumed by three efforts: understanding evidence, resolving disagreement, and returning incomplete work.</span>
+            </li>
+            <li class="index-item">
+              <span class="index-num">03</span>
+              <span>Limit what enters a constrained workflow while you improve the constraint. A growing queue is a decision made by default.</span>
+            </li>
+          </ol>
+        </aside>
+      </div>
+    </header>
+
+    <!-- OPENING SCENE: NADIA OPENS THE QUEUE -->
+    <section class="reveal-section" aria-labelledby="sec-nadia">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">01 · Ground View</span>
+          <span class="dossier-meta">Where prepared packs meet human accountability</span>
+        </div>
+      </div>
+
+      <div class="split-layout">
+        <div>
+          <h2 id="sec-nadia" class="section-title">When every subject line says “urgent,” nobody has a priority rule</h2>
+          <p>At Meridian, faster AI investigation met the same limit that faster coding once hit in compliance: evidence review and operational follow-through. When the next batch arrived, Nadia—the operational analyst assigned to review the packs—already had three windows open.</p>
+          <p>One held an operational exception a service planner needed resolved. Another asked why an earlier investigation remained open. The third held the pilot’s prepared evidence packs—and the count had climbed again. The pilot had made preparation faster, but it had not created agreement about what deserved attention, protected reviewer time, or made asset owners available.</p>
+        </div>
+
+        <div class="figure-card">
+          <div class="scene-dialogue" style="margin-top: 0;">
+            <p class="dialogue-line"><span class="speaker">Ahmed</span> “Are the new packs easier to use than the old collection of screenshots and forwarded emails?”</p>
+            <p class="dialogue-line"><span class="speaker">Nadia</span> “Some are. I can see the extract dates without hunting. But I still have to read them. Then I have to ask someone whether the machine was actually replaced.”</p>
+            <p class="dialogue-line"><span class="speaker">Ahmed</span> “Which cases are you reviewing first?”</p>
+            <p class="dialogue-line"><span class="speaker">Nadia</span> “The urgent ones.”</p>
+            <p class="dialogue-line"><span class="speaker">Ahmed</span> “According to whom?”</p>
+            <p class="dialogue-line"><span class="speaker">Nadia</span> “If I read the new packs, the earlier cases wait. If I follow up the earlier cases, the new count grows. Which promise am I meant to keep?”</p>
+          </div>
+          <p style="font-size: 0.9375rem; color: var(--on-surface-variant);">Ahmed had once carried Meridian’s reporting burden himself. He knew how easily an institution could mistake a person’s workarounds for spare capacity. Together they stopped watching the machine’s last action and began following the organisation’s next one.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: TWO FINISH LINES (INTERACTIVE BOUNDARY EXPLORER) -->
+    <section class="reveal-section" aria-labelledby="sec-finish-lines">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">02 · Two Finish Lines</span>
+          <span class="dossier-meta">Interactive Boundary Explorer · Based on Figure 2.1</span>
+        </div>
+      </div>
+
+      <h2 id="sec-finish-lines" class="section-title">Acceptance and operational resolution have different boundaries</h2>
+      <p>Different people at Meridian were counting different finish lines. Maya’s engineering team counted when a run produced a pack. Nadia counted when she checked references and accepted or returned a pack. The operational owner counted when the underlying hardware question was actually resolved. Combining those clocks into one reassuring average hides real waiting.</p>
+
+      <div class="diagram-frame" style="margin-top: var(--space-lg);">
+        <div class="btn-row" role="group" aria-label="Select workflow scenario to inspect boundaries" style="margin-bottom: var(--space-md);">
+          <button type="button" class="scenario-btn btn-secondary" data-scenario="clean" aria-pressed="true" onclick="selectBoundaryScenario('clean')">1. First-pass acceptance &amp; closure</button>
+          <button type="button" class="scenario-btn btn-secondary" data-scenario="return" aria-pressed="false" onclick="selectBoundaryScenario('return')">2. Returned for rework</button>
+          <button type="button" class="scenario-btn btn-secondary" data-scenario="open_fact" aria-pressed="false" onclick="selectBoundaryScenario('open_fact')">3. Accepted with open physical fact</button>
+          <button type="button" class="scenario-btn btn-secondary" data-scenario="hidden_wait" aria-pressed="false" onclick="selectBoundaryScenario('hidden_wait')">4. Hidden pre-review wait</button>
+          <button type="button" class="scenario-btn btn-secondary" data-scenario="withdrawal" aria-pressed="false" onclick="selectBoundaryScenario('withdrawal')">5. Explicit withdrawal</button>
+        </div>
+
+        <div class="diagram-svg-wrap">
+          <svg id="boundary-svg" viewBox="0 0 880 250" role="img" aria-label="Workflow boundary diagram separating investigation pack acceptance from operational resolution">
+            <!-- Boundary Brackets -->
+            <rect x="16" y="18" width="590" height="175" rx="6" fill="var(--secondary-tint)" fill-opacity="0.45" stroke="var(--data-1)" stroke-width="1.5" stroke-dasharray="5 4"></rect>
+            <text x="28" y="39" font-family="Geist Mono, monospace" font-size="11" font-weight="600" fill="var(--data-1)">INVESTIGATION BOUNDARY · PACK ACCEPTANCE CLOCK</text>
+
+            <rect x="622" y="18" width="242" height="175" rx="6" fill="var(--tag-warm-bg)" fill-opacity="0.45" stroke="var(--data-2)" stroke-width="1.5" stroke-dasharray="5 4"></rect>
+            <text x="634" y="39" font-family="Geist Mono, monospace" font-size="11" font-weight="600" fill="var(--tertiary)">OPERATIONAL BOUNDARY · SERVICE CLOCK</text>
+
+            <!-- Connectors -->
+            <line id="edge-rel-prep" x1="126" y1="100" x2="156" y2="100" stroke="var(--data-context)" stroke-width="2"></line>
+            <line id="edge-prep-wait" x1="256" y1="100" x2="286" y2="100" stroke="var(--data-context)" stroke-width="2"></line>
+            <line id="edge-wait-rev" x1="386" y1="100" x2="416" y2="100" stroke="var(--data-context)" stroke-width="2"></line>
+            <line id="edge-rev-acc" x1="504" y1="100" x2="534" y2="100" stroke="var(--data-context)" stroke-width="2"></line>
+            <line id="edge-acc-op" x1="600" y1="100" x2="642" y2="100" stroke="var(--data-context)" stroke-width="2"></line>
+            <line id="edge-op-res" x1="744" y1="100" x2="772" y2="100" stroke="var(--data-context)" stroke-width="2"></line>
+
+            <!-- Return loop -->
+            <path id="edge-return-loop" d="M 460 126 L 460 165 L 206 165 L 206 126" fill="none" stroke="var(--data-context)" stroke-width="2" stroke-dasharray="4 3"></path>
+            <text x="333" y="158" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" fill="var(--on-surface-variant)">RETURNED FOR REWORK (SAME ITEM ID)</text>
+
+            <!-- Withdrawal exit -->
+            <path id="edge-withdraw" d="M 460 74 L 460 54 L 534 54" fill="none" stroke="var(--data-context)" stroke-width="2"></path>
+            <text x="539" y="58" font-family="Geist Mono, monospace" font-size="10" fill="var(--on-surface-variant)">EXPLICIT WITHDRAWAL</text>
+
+            <!-- Nodes -->
+            <g id="node-release">
+              <rect x="28" y="74" width="98" height="52" rx="4" fill="var(--surface-container-low)" stroke="var(--outline-variant)" stroke-width="1.5"></rect>
+              <text x="77" y="97" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="var(--on-surface)">Release</text>
+              <text x="77" y="114" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" fill="var(--on-surface-variant)">WIP starts</text>
+            </g>
+
+            <g id="node-prepared">
+              <rect x="156" y="74" width="100" height="52" rx="4" fill="var(--surface-container-low)" stroke="var(--outline-variant)" stroke-width="1.5"></rect>
+              <text x="206" y="97" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="var(--on-surface)">Prepared</text>
+              <text x="206" y="114" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" fill="var(--on-surface-variant)">Agent pack</text>
+            </g>
+
+            <g id="node-waiting">
+              <rect x="286" y="74" width="100" height="52" rx="4" fill="var(--surface-container-low)" stroke="var(--outline-variant)" stroke-width="1.5"></rect>
+              <text x="336" y="97" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="var(--on-surface)">Waiting</text>
+              <text x="336" y="114" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" fill="var(--on-surface-variant)">Queue sit time</text>
+            </g>
+
+            <g id="node-review">
+              <rect x="416" y="74" width="88" height="52" rx="4" fill="var(--surface-container-low)" stroke="var(--outline-variant)" stroke-width="1.5"></rect>
+              <text x="460" y="97" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="var(--on-surface)">Review</text>
+              <text x="460" y="114" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" fill="var(--on-surface-variant)">Nadia checks</text>
+            </g>
+
+            <g id="node-accepted">
+              <rect x="534" y="74" width="66" height="52" rx="4" fill="var(--surface-container-low)" stroke="var(--outline-variant)" stroke-width="1.5"></rect>
+              <text x="567" y="97" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700" fill="var(--on-surface)">Accept</text>
+              <text x="567" y="114" text-anchor="middle" font-family="Geist Mono, monospace" font-size="9.5" fill="var(--on-surface-variant)">Finish #1</text>
+            </g>
+
+            <g id="node-op-owner">
+              <rect x="642" y="74" width="102" height="52" rx="4" fill="var(--surface-container-low)" stroke="var(--outline-variant)" stroke-width="1.5"></rect>
+              <text x="693" y="97" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="600" fill="var(--on-surface)">Asset Owner</text>
+              <text x="693" y="114" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" fill="var(--on-surface-variant)">Fact &amp; decision</text>
+            </g>
+
+            <g id="node-resolved">
+              <rect x="772" y="74" width="80" height="52" rx="4" fill="var(--surface-container-low)" stroke="var(--outline-variant)" stroke-width="1.5"></rect>
+              <text x="812" y="97" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700" fill="var(--on-surface)">Resolved</text>
+              <text x="812" y="114" text-anchor="middle" font-family="Geist Mono, monospace" font-size="9.5" fill="var(--on-surface-variant)">Finish #2</text>
+            </g>
+
+            <!-- Footer note inside SVG -->
+            <text x="16" y="224" font-family="Geist Mono, monospace" font-size="10.5" fill="var(--on-surface-variant)">KEY RULE: A returned pack stays inside Investigation WIP. An accepted pack with an open physical fact stops Finish #1 while Finish #2 stays open.</text>
+          </svg>
+        </div>
+
+        <div class="clock-readouts">
+          <div class="clock-box">
+            <div class="clock-label">Clock 1 · Investigation Boundary</div>
+            <div id="clock1-status" class="clock-status">Stopped at Acceptance</div>
+            <p id="clock1-detail" style="margin-top: var(--space-xs); font-size: 0.9rem;">Nadia accepts the pack on first review; one unique item leaves investigation WIP.</p>
+          </div>
+          <div class="clock-box">
+            <div class="clock-label">Clock 2 · Operational Service Boundary</div>
+            <div id="clock2-status" class="clock-status">Stopped at Operational Resolution</div>
+            <p id="clock2-detail" style="margin-top: var(--space-xs); font-size: 0.9rem;">Operational owner confirms the fact and closes the internal case path.</p>
+          </div>
+          <div class="clock-box" style="background: var(--surface-container);">
+            <div class="clock-label">Reporting Distortion vs. Boundary Truth</div>
+            <div id="clock3-status" class="clock-status" style="color: var(--secondary);">Both clocks aligned</div>
+            <p id="clock3-detail" style="margin-top: var(--space-xs); font-size: 0.9rem;">When first-pass evidence is complete and the owner is available, preparation speed reaches the service planner.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: THE SMALL LEDGER (INTERACTIVE 5-DAY QUEUE SIMULATOR) -->
+    <section class="reveal-section" aria-labelledby="sec-ledger">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">03 · The Small Ledger</span>
+          <span class="dossier-meta">Interactive Flow Reconciliation · Table 2.1 Teaching Model</span>
+        </div>
+      </div>
+
+      <h2 id="sec-ledger" class="section-title">When 12 packs arrive daily and review accepts 8, the queue grows by 4 every evening</h2>
+      <p>In Meridian’s illustrative five-day model, the pilot starts with zero open investigations, prepares twelve new unique evidence packs a day, and review accepts eight. A report celebrating every completed run records sixty packs prepared—while an unacknowledged backlog climbs from four on Monday to twenty by Friday.</p>
+
+      <div class="figure-card" style="margin-top: var(--space-lg);">
+        <div class="btn-row" style="margin-bottom: var(--space-lg); justify-content: space-between;">
+          <div class="btn-row" role="group" aria-label="Load flow ledger scenario preset">
+            <button type="button" class="btn-secondary" onclick="loadLedgerPreset('source')">Source Case (12 vs 8)</button>
+            <button type="button" class="btn-secondary" onclick="loadLedgerPreset('wip')">WIP-Limited Batch (8 vs 8)</button>
+            <button type="button" class="btn-secondary" onclick="loadLedgerPreset('rework')">Rework Spiral (30% Returned)</button>
+          </div>
+          <span id="preset-badge" class="tag">Loaded: Table 2.1 Source Model</span>
+        </div>
+
+        <div class="controls-grid">
+          <div class="control-field">
+            <label for="sim-release-num">New Unique Packs / Day</label>
+            <div class="dual-input">
+              <input type="range" id="sim-release-slider" min="2" max="20" step="1" value="12" oninput="syncReleaseFromSlider(this.value)">
+              <input type="number" id="sim-release-num" min="2" max="20" step="1" value="12" oninput="syncReleaseFromNumber(this.value)">
+            </div>
+          </div>
+
+          <div class="control-field">
+            <label for="sim-accept-num">Review Capacity (Packs / Day)</label>
+            <div class="dual-input">
+              <input type="range" id="sim-accept-slider" min="2" max="20" step="1" value="8" oninput="syncAcceptFromSlider(this.value)">
+              <input type="number" id="sim-accept-num" min="2" max="20" step="1" value="8" oninput="syncAcceptFromNumber(this.value)">
+            </div>
+          </div>
+
+          <div class="control-field">
+            <label for="sim-return-num">Returned &amp; Reworked Share (%)</label>
+            <div class="dual-input">
+              <input type="range" id="sim-return-slider" min="0" max="50" step="5" value="10" oninput="syncReturnFromSlider(this.value)">
+              <input type="number" id="sim-return-num" min="0" max="50" step="5" value="10" oninput="syncReturnFromNumber(this.value)">
+            </div>
+          </div>
+
+          <div class="control-field">
+            <label for="sim-opening-num">Opening Stock (Monday AM)</label>
+            <div class="dual-input">
+              <input type="range" id="sim-opening-slider" min="0" max="24" step="2" value="0" oninput="syncOpeningFromSlider(this.value)">
+              <input type="number" id="sim-opening-num" min="0" max="24" step="2" value="0" oninput="syncOpeningFromNumber(this.value)">
+            </div>
+          </div>
+        </div>
+
+        <div class="checkbox-row" style="margin-bottom: var(--space-lg);">
+          <input type="checkbox" id="sim-rework-drag" onchange="updateLedgerModel()">
+          <label for="sim-rework-drag">Model rework consuming reviewer capacity (when unchecked, matches Table 2.1’s illustrative net acceptance; when checked, every returned pack consumes a second review slot)</label>
+        </div>
+
+        <!-- KPI Readouts -->
+        <div class="kpi-strip">
+          <div class="kpi-tile">
+            <div class="kpi-label">5-Day Unique Arrivals</div>
+            <div id="kpi-arrivals" class="kpi-val">60</div>
+            <div class="kpi-sub">Released into WIP</div>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-label">5-Day Unique Accepted</div>
+            <div id="kpi-accepted" class="kpi-val" style="color: var(--data-3);">40</div>
+            <div id="kpi-firstpass" class="kpi-sub">36 first-pass · 4 after return</div>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-label">Friday Closing Queue</div>
+            <div id="kpi-closing" class="kpi-val" style="color: var(--data-4);">20</div>
+            <div id="kpi-queue-delta" class="kpi-sub">+4 packs added per day</div>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-label">Total Review Visits</div>
+            <div id="kpi-visits" class="kpi-val" style="color: var(--secondary);">44</div>
+            <div class="kpi-sub">Extra visits = effort on existing IDs</div>
+          </div>
+        </div>
+
+        <!-- SVG Chart -->
+        <div class="chart-box" id="ledger-chart-container" style="min-height: 290px;">
+          <svg id="ledger-chart" viewBox="0 0 760 270" role="img" aria-label="Five-day cumulative arrivals, acceptances, and ending queue chart"></svg>
+        </div>
+
+        <!-- Table 2.1 Live Ledger -->
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Day</th>
+                <th class="num">New Unique Packs Prepared</th>
+                <th class="num">Unique Packs Accepted</th>
+                <th class="num">Rework Visits</th>
+                <th class="num">Outstanding at Day’s End</th>
+              </tr>
+            </thead>
+            <tbody id="ledger-table-body"></tbody>
+          </table>
+        </div>
+
+        <div id="ledger-gate-bar" class="gate-bar">
+          <span id="gate-equation">RECONCILIATION GATE: 0 (opening) + 60 (arrivals) = 40 (accepted) + 0 (withdrawn) + 20 (closing)</span>
+          <span class="tag tag-positive">Balanced · Rework kept attached</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: REVIEW IS WORK & EMPIRICAL EVIDENCE -->
+    <section class="reveal-section" aria-labelledby="sec-evidence">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">04 · Evidence &amp; Limits</span>
+          <span class="dossier-meta">Digital Gemba + Six External Benchmarks</span>
+        </div>
+      </div>
+
+      <h2 id="sec-evidence" class="section-title">Why polished summaries don’t eliminate review work</h2>
+      <div class="split-layout-even" style="margin-bottom: var(--space-xl);">
+        <div>
+          <p>Nadia’s review required reading the operational question, checking that cited records referred to the same logical terminal, comparing dates, and identifying what the pack failed to establish. A confident AI narrative sometimes made a missing assumption harder to notice.</p>
+          <p>When Maya sat beside Nadia for a Digital Gemba—observing the work where a person has to trust, question, or use the result—she watched Nadia open a reference and still hunt through a long extract for the right row. “The reference is there,” Maya said. “Yes,” Nadia replied. “It gets me to the building. I need the room.”</p>
+        </div>
+        <aside class="aside-box">
+          <span class="dossier-meta" style="display:block; margin-bottom: var(--space-xs); color: var(--on-surface);">What Helped vs. What Added Effort</span>
+          <p style="font-size: 0.9375rem;"><strong>Reduced effort:</strong> consistent deep-links to the exact row, separating established facts from unresolved questions, and stating concisely why a lookup failed.</p>
+          <p style="font-size: 0.9375rem;"><strong>Increased effort:</strong> long narratives obscuring one missing fact, unversioned pack rewrites, and automated retries producing fresh wording without fresh evidence.</p>
+        </aside>
+      </div>
+
+      <div class="btn-row" role="group" aria-label="Filter external evidence cases" style="margin-bottom: var(--space-lg);">
+        <button type="button" class="filter-btn btn-secondary" data-filter="all" aria-pressed="true" onclick="filterEvidenceCases('all')">All 6 Cases</button>
+        <button type="button" class="filter-btn btn-secondary" data-filter="speed" aria-pressed="false" onclick="filterEvidenceCases('speed')">Perceived vs. Measured Speed</button>
+        <button type="button" class="filter-btn btn-secondary" data-filter="governance" aria-pressed="false" onclick="filterEvidenceCases('governance')">Autonomy &amp; Accountability</button>
+        <button type="button" class="filter-btn btn-secondary" data-filter="backlog" aria-pressed="false" onclick="filterEvidenceCases('backlog')">Backlogs &amp; Error Scaling</button>
+      </div>
+
+      <div id="evidence-grid" class="card-grid">
+        <article class="evidence-card" data-category="speed">
+          <div class="evidence-card-head">
+            <div>
+              <span class="tag tag-error">Controlled Trial</span>
+              <h3 class="subhead" style="margin-top: var(--space-xs); margin-bottom: 0;">METR Developer Study</h3>
+            </div>
+            <span class="evidence-stat">+19% time</span>
+          </div>
+          <p class="evidence-part"><strong>The Finding (July 2025 &amp; Feb 2026)</strong>Across 246 tasks by 16 experienced open-source developers in familiar repositories, tasks took 19% longer with AI allowed—even though participants believed the tools helped them move faster. A Feb 2026 update noted selection effects weakened measurement of later experiments.</p>
+          <p class="evidence-part"><strong>The Evidence Limit</strong>Bounded to that developer setting; the later update cautioned its newer data offered weak evidence on speedup magnitude.</p>
+          <p class="evidence-part"><strong>The Bilingual Move</strong>Treat perceived speed as a starting point for measurement; follow comparable work through actual completion conditions.</p>
+        </article>
+
+        <article class="evidence-card" data-category="speed">
+          <div class="evidence-card-head">
+            <div>
+              <span class="tag tag-slate">Enterprise Rollout</span>
+              <h3 class="subhead" style="margin-top: var(--space-xs); margin-bottom: 0;">DBS Corporate Credit</h3>
+            </div>
+            <span class="evidence-stat">~1,500 staff</span>
+          </div>
+          <p class="evidence-part"><strong>The Finding (19 Aug 2026)</strong>Following a 150-participant pilot, DBS rolled out specialised agents handling 70+ tasks to produce first-draft credit memos for banker and credit-risk review, targeting at least a 30% cut in memo-related time.</p>
+          <p class="evidence-part"><strong>The Evidence Limit</strong>The announcement supplies a target, not a measured reduction or evidence of reviewer time actually released for other work.</p>
+          <p class="evidence-part"><strong>The Bilingual Move</strong>Time preparation, revision, and credit review separately on comparable cases; identify which decisions still demand human judgement.</p>
+        </article>
+
+        <article class="evidence-card" data-category="governance">
+          <div class="evidence-card-head">
+            <div>
+              <span class="tag">Sector Survey</span>
+              <h3 class="subhead" style="margin-top: var(--space-xs); margin-bottom: 0;">Bank of England &amp; FCA</h3>
+            </div>
+            <span class="evidence-stat">2% broad</span>
+          </div>
+          <p class="evidence-part"><strong>The Finding (26 Oct 2026)</strong>Among 105 full-survey respondents in UK financial services, 80% reported agents deployed: 80% decision-support, 46% constrained execution, and only 2% broad autonomy (overlapping categories).</p>
+          <p class="evidence-part"><strong>The Evidence Limit</strong>Self-reported arrangements; does not measure review effort, queue length, or whether human oversight is adequately resourced.</p>
+          <p class="evidence-part"><strong>The Bilingual Move</strong>When systems send recommendations to people, trace where those recommendations wait and which commitments compete for the reviewer’s time.</p>
+        </article>
+
+        <article class="evidence-card" data-category="governance">
+          <div class="evidence-card-head">
+            <div>
+              <span class="tag tag-slate">Regulatory Position</span>
+              <h3 class="subhead" style="margin-top: var(--space-xs); margin-bottom: 0;">FCA · Nikhil Rathi</h3>
+            </div>
+            <span class="evidence-stat">Firm-owned</span>
+          </div>
+          <p class="evidence-part"><strong>The Finding (24 June 2026)</strong>Addressing techUK’s Agents of Change conference, FCA chief executive Nikhil Rathi emphasised clear firm-level accountability for regulated activities and outcomes, backed by effective human oversight.</p>
+          <p class="evidence-part"><strong>The Evidence Limit</strong>Drafted speech text stating a regulatory position; does not establish a new rule or demonstrate effective oversight capacity at any firm.</p>
+          <p class="evidence-part"><strong>The Bilingual Move</strong>Before scaling authority, name the accountable role for each outcome—then secure the information, competence, and protected time they need.</p>
+        </article>
+
+        <article class="evidence-card" data-category="backlog">
+          <div class="evidence-card-head">
+            <div>
+              <span class="tag tag-error">Scaled Failure</span>
+              <h3 class="subhead" style="margin-top: var(--space-xs); margin-bottom: 0;">Australia’s Robodebt</h3>
+            </div>
+            <span class="evidence-stat">AUD 1.763B</span>
+          </div>
+          <p class="evidence-part"><strong>The Finding (2021–2026)</strong>Automated income averaging asserted at least AUD 1.763 billion in unlawful debts (~AUD 751 million recovered). Following the 2023 Royal Commission, the NACC (March 2026) found serious corrupt conduct by two of six individuals investigated.</p>
+          <p class="evidence-part"><strong>The Evidence Limit</strong>Rules-based public administration rather than AI agents; court and inquiry records do not estimate AI-agent effects.</p>
+          <p class="evidence-part"><strong>The Bilingual Move</strong>Before scaling consequential decisions, test what inputs actually establish, who can suspend the pipeline, and watch returned cases closely.</p>
+        </article>
+
+        <article class="evidence-card" data-category="backlog">
+          <div class="evidence-card-head">
+            <div>
+              <span class="tag tag-positive">Bounded Backlog</span>
+              <h3 class="subhead" style="margin-top: var(--space-xs); margin-bottom: 0;">Itaú &amp; Devin</h3>
+            </div>
+            <span class="evidence-stat">~70% auto</span>
+          </div>
+          <p class="evidence-part"><strong>The Finding (Sept 2026)</strong>Cognition reported Itaú Unibanco using Devin on a backlog of findings from static-analysis security scanning tools, stating roughly 70% of that backlog was resolved automatically.</p>
+          <p class="evidence-part"><strong>The Evidence Limit</strong>Vendor account of findings from named static-analysis tools; not an independent evaluation or proof across broader engineering work.</p>
+          <p class="evidence-part"><strong>The Bilingual Move</strong>Agree what counts as resolved with the people who accept the fix, and track corrections and review effort beside automated closure claims.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- SECTION 5: SYMPTOM DIAGNOSTIC (TABLE 2.2) & RESISTANCE PLAYBOOK -->
+    <section class="reveal-section" aria-labelledby="sec-diagnostic">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">05 · Diagnostic &amp; Control</span>
+          <span class="dossier-meta">Table 2.2 Symptom Investigator · Controlling Entry</span>
+        </div>
+      </div>
+
+      <h2 id="sec-diagnostic" class="section-title">Locate the queue before buying more speed</h2>
+      <p>Pick a small sample by workflow state—including the oldest open item, a first-pass acceptance, a returned item, an explicit withdrawal, and an accepted pack waiting downstream. Select any symptom below to inspect what question to test first.</p>
+
+      <div class="split-layout" style="margin-top: var(--space-lg); margin-bottom: var(--space-xl);">
+        <div class="symptom-list" role="group" aria-label="Select observed workflow symptom">
+          <button type="button" class="symptom-btn" data-symptom="flat" aria-pressed="true" onclick="selectSymptom('flat')">
+            <span class="index-num">01</span>
+            <span><strong>Prepared work grows while acceptance is flat</strong></span>
+          </button>
+          <button type="button" class="symptom-btn" data-symptom="versions" aria-pressed="false" onclick="selectSymptom('versions')">
+            <span class="index-num">02</span>
+            <span><strong>Several versions have no new evidence</strong></span>
+          </button>
+          <button type="button" class="symptom-btn" data-symptom="quick" aria-pressed="false" onclick="selectSymptom('quick')">
+            <span class="index-num">03</span>
+            <span><strong>Review is quick once it starts</strong></span>
+          </button>
+          <button type="button" class="symptom-btn" data-symptom="downstream" aria-pressed="false" onclick="selectSymptom('downstream')">
+            <span class="index-num">04</span>
+            <span><strong>Accepted packs still wait operationally</strong></span>
+          </button>
+          <button type="button" class="symptom-btn" data-symptom="rework" aria-pressed="false" onclick="selectSymptom('rework')">
+            <span class="index-num">05</span>
+            <span><strong>Total throughput rises but first-pass acceptance falls</strong></span>
+          </button>
+        </div>
+
+        <div class="figure-card" id="symptom-detail-card">
+          <span class="tag" id="sym-tag">Symptom 01 · Intake Exceeds Capacity</span>
+          <h3 id="sym-title" class="subhead" style="margin-top: var(--space-sm);">Prepared work grows while acceptance is flat</h3>
+          <div style="display: grid; gap: var(--space-md); margin-top: var(--space-md);">
+            <div style="border-top: 1px solid var(--outline-variant); padding-top: var(--space-sm);">
+              <span class="dossier-meta" style="display:block; color: var(--secondary);">Question to Test</span>
+              <p id="sym-question" style="margin-top: var(--space-xs); font-weight: 600;">Does release exceed usable review capacity?</p>
+            </div>
+            <div style="border-top: 1px solid var(--outline-variant); padding-top: var(--space-sm);">
+              <span class="dossier-meta" style="display:block; color: var(--tertiary);">First Response to Consider</span>
+              <p id="sym-response" style="margin-top: var(--space-xs);">Reduce release and inspect the oldest work.</p>
+            </div>
+            <div style="background: var(--surface-container); padding: var(--space-md); border-radius: var(--rounded);">
+              <span class="dossier-meta" style="display:block; color: var(--on-surface);">Meridian Application</span>
+              <p id="sym-meridian" style="margin-top: var(--space-xs); font-size: 0.9375rem;">Concurrent agent execution threads do not decide how many investigations Nadia and her colleagues can absorb. Meridian moved intake into an ordered request list and capped simultaneous active WIP.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Resistance Playbook & Recruitment Transfer -->
+      <div class="split-layout-even">
+        <div class="figure-card">
+          <span class="tag">The Resistance Playbook</span>
+          <h3 class="subhead" style="margin-top: var(--space-sm);">“We bought faster technology. Why would we slow it down?”</h3>
+          <p style="font-size: 0.9375rem;">The objection rests on a false premise: the technology was sped up, the workflow was not. Without evidence, a WIP limit looks like bureaucracy; paired with age, capacity, and return reasons, it makes a real trade-off visible.</p>
+          <button type="button" id="toggle-response-btn" class="btn-primary" aria-expanded="false" onclick="togglePlaybookResponse()" style="margin-top: var(--space-xs);">Show Bilingual Response &amp; Evidence</button>
+          <div id="playbook-response" hidden style="margin-top: var(--space-md); padding: var(--space-md); background: var(--secondary-tint); border-radius: var(--rounded); border-left: 3px solid var(--secondary);">
+            <p style="font-weight: 600; color: var(--secondary);">“We have made preparation faster. Now we need the rest of the workflow to benefit. Let us release work at a rate the review process can use, fix the causes of returns and show whether the service improves.”</p>
+            <p style="font-size: 0.875rem; margin-top: var(--space-xs);">Bring three facts to the room: the age of open work, available protected review hours, and the exact reasons packs are returning. If reviewers sit idle because a rule blocks them, inspect the rule; if “simple” cases stall, inspect classification.</p>
+          </div>
+        </div>
+
+        <div class="figure-card">
+          <span class="tag tag-slate">Transfer Exercise · Recruitment</span>
+          <h3 class="subhead" style="margin-top: var(--space-sm);">20 AI screening summaries ≠ 20 hiring decisions</h3>
+          <p style="font-size: 0.9375rem;">Imagine a recruitment team using AI to prepare candidate-screening summaries. Recruiters still verify evidence and hiring managers still decide whom to interview.</p>
+          <div class="btn-row" role="group" aria-label="Inspect recruitment bottleneck explanations" style="margin-top: var(--space-xs);">
+            <button type="button" class="recruit-btn btn-secondary" data-recruit="evidence" aria-pressed="true" onclick="selectRecruitCase('evidence')">Evidence Check</button>
+            <button type="button" class="recruit-btn btn-secondary" data-recruit="manager" aria-pressed="false" onclick="selectRecruitCase('manager')">Manager Slot</button>
+            <button type="button" class="recruit-btn btn-secondary" data-recruit="criteria" aria-pressed="false" onclick="selectRecruitCase('criteria')">Unclear Criterion</button>
+          </div>
+          <p id="recruit-output" style="margin-top: var(--space-md); padding: var(--space-md); background: var(--surface-container); border-radius: var(--rounded); font-size: 0.9375rem;"><strong>Recruiter evidence checking:</strong> Keep corrected summaries linked to the same candidate and vacancy ID. Experiment with a clearer return reason or protected verification slot.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 6: MONDAY CALL & INTERACTIVE FLOW CHECK (STATE-PERSISTED) -->
+    <section class="reveal-section" aria-labelledby="sec-monday">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">06 · Monday Action</span>
+          <span class="dossier-meta">Your First Call Monday &amp; Saved Flow Check</span>
+        </div>
+      </div>
+
+      <h2 id="sec-monday" class="section-title">Turn visibility into a smaller, deliberate batch</h2>
+      <p>At Meridian’s next review, Nadia brought the oldest open investigation instead of the newest impressive pack. Its machine steps had finished promptly—then it waited for a missing source explanation and returned twice with new wording on the same unresolved question. Fixing the row link and capping the batch made Tariq’s exception rule explicit: to expedite a Retail request, name which agreed item it displaces.</p>
+
+      <div class="split-layout" style="margin-top: var(--space-lg);">
+        <div>
+          <h3 class="subhead">Your First Call Monday</h3>
+          <div class="checklist" id="monday-checklist">
+            <label class="check-item" id="check-wrap-1">
+              <input type="checkbox" id="chk-finish-lines" onchange="toggleMondayCheck(1, this.checked)">
+              <span><strong>1. Draw the actual finish lines.</strong> Walk one recent case with producer, reviewer, and operational recipient. Mark what each calls complete and measure the gaps between them.</span>
+            </label>
+            <label class="check-item" id="check-wrap-2">
+              <input type="checkbox" id="chk-oldest-item" onchange="toggleMondayCheck(2, this.checked)">
+              <span><strong>2. Open the oldest item.</strong> Trace its waiting, returns, and handoffs. Ask which decision or missing evidence allows it to move—never open by demanding a faster reviewer.</span>
+            </label>
+            <label class="check-item" id="check-wrap-3">
+              <input type="checkbox" id="chk-reconcile" onchange="toggleMondayCheck(3, this.checked)">
+              <span><strong>3. Reconcile one period of flow.</strong> Count opening work, new unique arrivals, and every exit, keeping rework attached to the original item. Agree one release or review experiment.</span>
+            </label>
+          </div>
+          <p id="checklist-progress" class="dossier-meta" style="margin-top: var(--space-md);">0 of 3 Monday commitments checked · Saved in this tab</p>
+        </div>
+
+        <div class="figure-card">
+          <span class="tag tag-slate">Personal Flow Check Worksheet</span>
+          <h3 class="subhead" style="margin-top: var(--space-xs);">Reconcile your team’s last period</h3>
+          <div class="controls-grid" style="grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); margin-top: var(--space-md); margin-bottom: var(--space-md);">
+            <div class="control-field">
+              <label for="fc-opening">Opening Open Items</label>
+              <input type="number" id="fc-opening" min="0" value="0" oninput="updatePersonalFlowCheck()">
+            </div>
+            <div class="control-field">
+              <label for="fc-arrivals">New Unique Arrivals</label>
+              <input type="number" id="fc-arrivals" min="0" value="12" oninput="updatePersonalFlowCheck()">
+            </div>
+            <div class="control-field">
+              <label for="fc-accepted">Unique Accepted</label>
+              <input type="number" id="fc-accepted" min="0" value="8" oninput="updatePersonalFlowCheck()">
+            </div>
+            <div class="control-field">
+              <label for="fc-withdrawn">Explicit Withdrawals</label>
+              <input type="number" id="fc-withdrawn" min="0" value="0" oninput="updatePersonalFlowCheck()">
+            </div>
+          </div>
+
+          <div class="control-field" style="margin-bottom: var(--space-md);">
+            <label for="fc-next-exp">Next Experiment Owner &amp; Boundary Note</label>
+            <input type="text" id="fc-next-exp" placeholder="e.g., Cap batch at 8 until source row links land" oninput="updatePersonalFlowCheck()">
+          </div>
+
+          <div id="fc-result-box" class="gate-bar" style="margin-top: 0; margin-bottom: var(--space-md);">
+            <span id="fc-summary">Expected Closing Stock: 4 items (Queue grew by +4)</span>
+          </div>
+
+          <div class="btn-row">
+            <button type="button" class="btn-secondary" onclick="exportFlowSummary()">Export Flow Brief (.txt)</button>
+            <button type="button" id="reset-worksheet-btn" class="btn-secondary" onclick="resetWorksheet(this)">Reset Worksheet</button>
+          </div>
+          <p id="worksheet-status" class="dossier-meta" style="margin-top: var(--space-sm);"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SOURCES & CREDITS FOOTER -->
+    <footer style="border-top: var(--section-rule); padding-top: var(--space-lg);">
+      <span class="dossier-meta" style="display:block; margin-bottom: var(--space-sm); color: var(--on-surface);">Chapter Sources &amp; Attribution</span>
+      <p style="font-size: 0.875rem; color: var(--on-surface-variant); max-width: 85ch;">
+        Adapted from <em>Leading Human–AI Teams</em>, Chapter 2: “The Velocity Trap Returns.” Supporting references cited in plain text: Kanban Guides, <em>The Kanban Guide</em> (May 2025, kanbanguides.org); DBS corporate credit rollout announcement (19 August 2026, dbs.com) and finews.asia coverage; Royal Commission into the Robodebt Scheme (2023, robodebt.royalcommission.gov.au), Federal Court of Australia settlement judgment <em>Prygodicz v Commonwealth of Australia (No 2)</em> [2021] FCA 634, and National Anti-Corruption Commission Operation Myrtleford summary (11 March 2026, nacc.gov.au); METR developer productivity studies by Becker, Rush, Barnes, Rein, Cunningham, and Mahamud (10 July 2025 and 24 February 2026, metr.org); Bank of England and FCA, <em>Artificial intelligence in UK financial services – 2026</em> (26 October 2026, bankofengland.co.uk); FCA Chief Executive Nikhil Rathi’s drafted speech at techUK’s Agents of Change conference (24 June 2026, fca.org.uk); Cognition reports on Itaú Unibanco and Devin (22 September 2026, devin.ai and cognition.com).
+      </p>
+    </footer>
+
+  </main>
+
+  <api-shim></api-shim>
+  <script>
+    const BOUNDARY_SCENARIOS = {
+      clean: {
+        activeNodes: [`node-release`, `node-prepared`, `node-waiting`, `node-review`, `node-accepted`, `node-op-owner`, `node-resolved`],
+        activeEdges: [`edge-rel-prep`, `edge-prep-wait`, `edge-wait-rev`, `edge-rev-acc`, `edge-acc-op`, `edge-op-res`],
+        clock1Status: `Stopped at Acceptance`,
+        clock1Detail: `Nadia verifies references and accepts the pack on first review; one unique investigation exits WIP.`,
+        clock2Status: `Stopped at Operational Resolution`,
+        clock2Detail: `The operational owner confirms the hardware state and closes the internal service path.`,
+        truthStatus: `Both clocks aligned`,
+        truthDetail: `Only when evidence is usable AND the downstream owner can act does faster generation speed up service delivery.`
+      },
+      return: {
+        activeNodes: [`node-release`, `node-prepared`, `node-waiting`, `node-review`],
+        activeEdges: [`edge-rel-prep`, `edge-prep-wait`, `edge-wait-rev`, `edge-return-loop`],
+        clock1Status: `Still Running (Inside WIP)`,
+        clock1Detail: `Pack lacked a clear distinction between a maintenance plan and completion; Nadia returns it with a specific reason.`,
+        clock2Status: `Not Yet Reached`,
+        clock2Detail: `The service planner cannot safely act until the investigation pack establishes what the records actually prove.`,
+        truthStatus: `Naive count trap: false throughput`,
+        truthDetail: `If a returned pack is marked “finished” and its replacement counted as a new arrival, rework makes throughput look healthy.`
+      },
+      open_fact: {
+        activeNodes: [`node-release`, `node-prepared`, `node-waiting`, `node-review`, `node-accepted`, `node-op-owner`],
+        activeEdges: [`edge-rel-prep`, `edge-prep-wait`, `edge-wait-rev`, `edge-rev-acc`, `edge-acc-op`],
+        clock1Status: `Stopped at Acceptance`,
+        clock1Detail: `The pack legitimately establishes what permitted records contain and names the exact physical fact needing confirmation.`,
+        clock2Status: `Still Running (Awaiting Asset Owner)`,
+        clock2Detail: `The service planner still needs the asset owner to confirm whether the machine was physically replaced.`,
+        truthStatus: `Success in View 1, Open in View 2`,
+        truthDetail: `Never infer operational closure by subtracting pack acceptances from the queue. Track both intervals together.`
+      },
+      hidden_wait: {
+        activeNodes: [`node-release`, `node-prepared`, `node-waiting`],
+        activeEdges: [`edge-rel-prep`, `edge-prep-wait`],
+        clock1Status: `Running — Sitting Unopened`,
+        clock1Detail: `The agent finished in minutes, but Nadia’s inbox is full of “urgent” requests so the pack sits days before review opens.`,
+        clock2Status: `Delayed Upstream`,
+        clock2Detail: `The service planner sees only delay, regardless of how fast the agent step completed.`,
+        truthStatus: `Clock-start distortion`,
+        truthDetail: `If elapsed time starts only when the reviewer opens the pack, days spent waiting in the queue disappear from metrics.`
+      },
+      withdrawal: {
+        activeNodes: [`node-release`, `node-prepared`, `node-waiting`, `node-review`],
+        activeEdges: [`edge-rel-prep`, `edge-prep-wait`, `edge-wait-rev`, `edge-withdraw`],
+        clock1Status: `Closed by Explicit Withdrawal`,
+        clock1Detail: `Named withdrawal owner records an explicit withdrawal with a reason. Item leaves investigation WIP without counting as accepted.`,
+        clock2Status: `No Operational Action Required`,
+        clock2Detail: `Keeping withdrawals distinct from acceptances prevents cancelled requests from distorting acceptance rates.`,
+        truthStatus: `Explicit exit recorded`,
+        truthDetail: `Reconciliation requires every exit type—acceptances and explicit withdrawals—to balance against opening stock and arrivals.`
+      }
+    };
+
+    const SYMPTOM_DATA = {
+      flat: {
+        tag: `Symptom 01 · Intake Exceeds Capacity`,
+        title: `Prepared work grows while acceptance is flat`,
+        question: `Does release exceed usable review capacity?`,
+        response: `Reduce release and inspect the oldest work.`,
+        meridian: `Concurrent agent execution threads do not decide how many investigations Nadia and her colleagues can absorb. Meridian moved intake into an ordered request list and capped simultaneous active WIP.`
+      },
+      versions: {
+        tag: `Symptom 02 · Unactionable Returns`,
+        title: `Several versions have no new evidence`,
+        question: `Is a return reason actionable?`,
+        response: `Name the missing fact before another run.`,
+        meridian: `“Please clarify” was too vague and triggered polished rewrites of the same gap. Meridian switched to specific prompts like “Show whether this note records a plan or confirms completion”—or handed off if permitted sources lacked the fact.`
+      },
+      quick: {
+        tag: `Symptom 03 · Protected Time Gap`,
+        title: `Review is quick once it starts`,
+        question: `Is protected review time unavailable?`,
+        response: `Examine allocation and interruption patterns.`,
+        meridian: `Nadia was juggling live planner exceptions, follow-up threads, and new batches without protected review slots. Ahmed took that trade-off to the sponsor instead of asking Nadia to absorb it.`
+      },
+      downstream: {
+        tag: `Symptom 04 · Downstream Boundary`,
+        title: `Accepted packs still wait operationally`,
+        question: `Is the next fact or decision owned?`,
+        response: `Take one precise question to that owner.`,
+        meridian: `A handoff that named the exact physical fact needing confirmation—with history attached—allowed the service planner to take one concrete question to the asset owner.`
+      },
+      rework: {
+        tag: `Symptom 05 · Rework Masking`,
+        title: `Total throughput rises but first-pass acceptance falls`,
+        question: `Is extra rework consuming the gain?`,
+        response: `Compare unique accepted items and human effort.`,
+        meridian: `Meridian kept every returned pack attached to its original stable ID and counted first-pass acceptance separately from acceptance after correction.`
+      }
+    };
+
+    const RECRUIT_CASES = {
+      evidence: `<strong>Recruiter evidence checking:</strong> Keep corrected candidate summaries linked to the same candidate and vacancy ID. Test a clearer return reason or protected recruiter verification slot rather than generating more summaries.`,
+      manager: `<strong>Hiring manager availability:</strong> Twenty prepared summaries sit idle if interview decisions wait on an overbooked manager. Limit release to match manager review capacity and name who absorbs urgent exceptions.`,
+      criteria: `<strong>Unresolved selection criterion:</strong> No AI rewrite resolves a vacancy where stakeholders disagree on required experience. Stop retries and take the exact criterion question to the hiring owner.`
+    };
+
+    const ALL_NODES = [`node-release`, `node-prepared`, `node-waiting`, `node-review`, `node-accepted`, `node-op-owner`, `node-resolved`];
+    const ALL_EDGES = [`edge-rel-prep`, `edge-prep-wait`, `edge-wait-rev`, `edge-rev-acc`, `edge-acc-op`, `edge-op-res`, `edge-return-loop`, `edge-withdraw`];
+
+    let appState = {
+      checks: [false, false, false],
+      fcOpening: 0,
+      fcArrivals: 12,
+      fcAccepted: 8,
+      fcWithdrawn: 0,
+      fcNote: ``
+    };
+
+    function selectBoundaryScenario(key) {
+      const data = BOUNDARY_SCENARIOS[key];
+      if (!data) return;
+
+      document.querySelectorAll(`.scenario-btn`).forEach(function (btn) {
+        btn.setAttribute(`aria-pressed`, btn.dataset.scenario === key ? `true` : `false`);
+      });
+
+      ALL_NODES.forEach(function (id) {
+        const g = document.getElementById(id);
+        if (!g) return;
+        const rect = g.querySelector(`rect`);
+        if (!rect) return;
+        const isActive = data.activeNodes.indexOf(id) !== -1;
+        const isOp = id === `node-op-owner` || id === `node-resolved`;
+        rect.setAttribute(`stroke`, isActive ? (isOp ? `var(--data-2)` : `var(--data-1)`) : `var(--outline-variant)`);
+        rect.setAttribute(`stroke-width`, isActive ? `2.5` : `1.5`);
+        rect.setAttribute(`fill`, isActive ? (isOp ? `var(--tag-warm-bg)` : `var(--secondary-tint)`) : `var(--surface-container-low)`);
+      });
+
+      ALL_EDGES.forEach(function (id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const isActive = data.activeEdges.indexOf(id) !== -1;
+        const isReturn = id === `edge-return-loop`;
+        const isOp = id === `edge-acc-op` || id === `edge-op-res`;
+        el.setAttribute(`stroke`, isActive ? (isReturn ? `var(--data-4)` : (isOp ? `var(--data-2)` : `var(--data-1)`)) : `var(--data-context)`);
+        el.setAttribute(`stroke-width`, isActive ? `3` : `1.75`);
+      });
+
+      const c1s = document.getElementById(`clock1-status`);
+      const c1d = document.getElementById(`clock1-detail`);
+      const c2s = document.getElementById(`clock2-status`);
+      const c2d = document.getElementById(`clock2-detail`);
+      const c3s = document.getElementById(`clock3-status`);
+      const c3d = document.getElementById(`clock3-detail`);
+
+      if (c1s) c1s.textContent = data.clock1Status;
+      if (c1d) c1d.textContent = data.clock1Detail;
+      if (c2s) c2s.textContent = data.clock2Status;
+      if (c2d) c2d.textContent = data.clock2Detail;
+      if (c3s) c3s.textContent = data.truthStatus;
+      if (c3d) c3d.textContent = data.truthDetail;
+    }
+
+    function syncReleaseFromSlider(val) {
+      const num = document.getElementById(`sim-release-num`);
+      if (num) num.value = val;
+      setPresetBadge(`Custom Simulation`);
+      updateLedgerModel();
+    }
+    function syncReleaseFromNumber(val) {
+      const clamped = Math.max(2, Math.min(20, Number(val) || 2));
+      const slider = document.getElementById(`sim-release-slider`);
+      if (slider) slider.value = clamped;
+      setPresetBadge(`Custom Simulation`);
+      updateLedgerModel();
+    }
+
+    function syncAcceptFromSlider(val) {
+      const num = document.getElementById(`sim-accept-num`);
+      if (num) num.value = val;
+      setPresetBadge(`Custom Simulation`);
+      updateLedgerModel();
+    }
+    function syncAcceptFromNumber(val) {
+      const clamped = Math.max(2, Math.min(20, Number(val) || 2));
+      const slider = document.getElementById(`sim-accept-slider`);
+      if (slider) slider.value = clamped;
+      setPresetBadge(`Custom Simulation`);
+      updateLedgerModel();
+    }
+
+    function syncReturnFromSlider(val) {
+      const num = document.getElementById(`sim-return-num`);
+      if (num) num.value = val;
+      setPresetBadge(`Custom Simulation`);
+      updateLedgerModel();
+    }
+    function syncReturnFromNumber(val) {
+      const clamped = Math.max(0, Math.min(50, Number(val) || 0));
+      const slider = document.getElementById(`sim-return-slider`);
+      if (slider) slider.value = clamped;
+      setPresetBadge(`Custom Simulation`);
+      updateLedgerModel();
+    }
+
+    function syncOpeningFromSlider(val) {
+      const num = document.getElementById(`sim-opening-num`);
+      if (num) num.value = val;
+      setPresetBadge(`Custom Simulation`);
+      updateLedgerModel();
+    }
+    function syncOpeningFromNumber(val) {
+      const clamped = Math.max(0, Math.min(24, Number(val) || 0));
+      const slider = document.getElementById(`sim-opening-slider`);
+      if (slider) slider.value = clamped;
+      setPresetBadge(`Custom Simulation`);
+      updateLedgerModel();
+    }
+
+    function setPresetBadge(text) {
+      const badge = document.getElementById(`preset-badge`);
+      if (badge) badge.textContent = text;
+    }
+
+    function loadLedgerPreset(preset) {
+      const relS = document.getElementById(`sim-release-slider`);
+      const relN = document.getElementById(`sim-release-num`);
+      const accS = document.getElementById(`sim-accept-slider`);
+      const accN = document.getElementById(`sim-accept-num`);
+      const retS = document.getElementById(`sim-return-slider`);
+      const retN = document.getElementById(`sim-return-num`);
+      const opS = document.getElementById(`sim-opening-slider`);
+      const opN = document.getElementById(`sim-opening-num`);
+      const drag = document.getElementById(`sim-rework-drag`);
+
+      if (preset === `source`) {
+        if (relS) relS.value = 12; if (relN) relN.value = 12;
+        if (accS) accS.value = 8;  if (accN) accN.value = 8;
+        if (retS) retS.value = 10; if (retN) retN.value = 10;
+        if (opS)  opS.value = 0;   if (opN)  opN.value = 0;
+        if (drag) drag.checked = false;
+        setPresetBadge(`Loaded: Table 2.1 Source Model`);
+      } else if (preset === `wip`) {
+        if (relS) relS.value = 8;  if (relN) relN.value = 8;
+        if (accS) accS.value = 8;  if (accN) accN.value = 8;
+        if (retS) retS.value = 10; if (retN) retN.value = 10;
+        if (opS)  opS.value = 0;   if (opN)  opN.value = 0;
+        if (drag) drag.checked = false;
+        setPresetBadge(`Loaded: Meridian WIP-Limited Batch`);
+      } else if (preset === `rework`) {
+        if (relS) relS.value = 12; if (relN) relN.value = 12;
+        if (accS) accS.value = 8;  if (accN) accN.value = 8;
+        if (retS) retS.value = 30; if (retN) retN.value = 30;
+        if (opS)  opS.value = 4;   if (opN)  opN.value = 4;
+        if (drag) drag.checked = true;
+        setPresetBadge(`Loaded: Rework Spiral (Capacity Drag)`);
+      }
+      updateLedgerModel();
+    }
+
+    function updateLedgerModel() {
+      const releaseRate = Math.max(0, Number(document.getElementById(`sim-release-num`)?.value) || 0);
+      const acceptCap = Math.max(0, Number(document.getElementById(`sim-accept-num`)?.value) || 0);
+      const returnPct = Math.max(0, Number(document.getElementById(`sim-return-num`)?.value) || 0);
+      const opening = Math.max(0, Number(document.getElementById(`sim-opening-num`)?.value) || 0);
+      const reworkConsumesCap = Boolean(document.getElementById(`sim-rework-drag`)?.checked);
+
+      const days = [`Monday`, `Tuesday`, `Wednesday`, `Thursday`, `Friday`];
+      let stock = opening;
+      let cumArrived = 0;
+      let cumAccepted = 0;
+      let totalReworkVisits = 0;
+      const rows = [];
+
+      for (let i = 0; i < days.length; i++) {
+        const available = stock + releaseRate;
+        let acceptedToday = Math.min(available, acceptCap);
+        let reworkToday = Math.round(acceptedToday * (returnPct / 100));
+
+        if (reworkConsumesCap && reworkToday > 0) {
+          const reducedCap = Math.max(1, acceptCap - reworkToday);
+          acceptedToday = Math.min(available, reducedCap);
+          reworkToday = Math.round(acceptedToday * (returnPct / 100));
+        }
+
+        stock = available - acceptedToday;
+        cumArrived += releaseRate;
+        cumAccepted += acceptedToday;
+        totalReworkVisits += reworkToday;
+
+        rows.push({
+          day: days[i],
+          prepared: releaseRate,
+          accepted: acceptedToday,
+          rework: reworkToday,
+          ending: stock,
+          cumArrived: cumArrived,
+          cumAccepted: cumAccepted
+        });
+      }
+
+      const firstPass = Math.max(0, cumAccepted - totalReworkVisits);
+      const totalVisits = cumAccepted + totalReworkVisits;
+      const queueDelta = stock - opening;
+
+      const elArr = document.getElementById(`kpi-arrivals`);
+      const elAcc = document.getElementById(`kpi-accepted`);
+      const elFp = document.getElementById(`kpi-firstpass`);
+      const elClose = document.getElementById(`kpi-closing`);
+      const elDelta = document.getElementById(`kpi-queue-delta`);
+      const elVisits = document.getElementById(`kpi-visits`);
+      const elGate = document.getElementById(`gate-equation`);
+
+      if (elArr) elArr.textContent = String(cumArrived);
+      if (elAcc) elAcc.textContent = String(cumAccepted);
+      if (elFp) elFp.textContent = `${firstPass} first-pass · ${totalReworkVisits} after return`;
+      if (elClose) {
+        elClose.textContent = String(stock);
+        elClose.style.color = stock > opening ? `var(--data-4)` : `var(--data-3)`;
+      }
+      if (elDelta) {
+        if (queueDelta > 0) elDelta.textContent = `+${queueDelta} added to backlog over 5 days`;
+        else if (queueDelta < 0) elDelta.textContent = `${queueDelta} backlog cleared over 5 days`;
+        else elDelta.textContent = `Queue stable (entry matches exit)`;
+      }
+      if (elVisits) elVisits.textContent = String(totalVisits);
+      if (elGate) {
+        elGate.textContent = `RECONCILIATION GATE: ${opening} (opening) + ${cumArrived} (arrivals) = ${cumAccepted} (accepted) + 0 (withdrawn) + ${stock} (closing)`;
+      }
+
+      const tbody = document.getElementById(`ledger-table-body`);
+      if (tbody) {
+        let html = ``;
+        rows.forEach(function (r) {
+          html += `<tr>
+            <td><strong>${r.day}</strong></td>
+            <td class="num">${r.prepared}</td>
+            <td class="num">${r.accepted}</td>
+            <td class="num">${r.rework}</td>
+            <td class="num"><strong>${r.ending}</strong></td>
+          </tr>`;
+        });
+        html += `<tr class="total-row">
+          <td>5-Day Total</td>
+          <td class="num">${cumArrived}</td>
+          <td class="num">${cumAccepted}</td>
+          <td class="num">${totalReworkVisits}</td>
+          <td class="num">${stock}</td>
+        </tr>`;
+        tbody.innerHTML = html;
+      }
+
+      renderLedgerChart(rows, opening);
+    }
+
+    function renderLedgerChart(rows, opening) {
+      const svg = document.getElementById(`ledger-chart`);
+      if (!svg) return;
+
+      const W = 760;
+      const H = 260;
+      const padL = 52;
+      const padR = 135;
+      const padT = 26;
+      const padB = 38;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      let maxY = Math.max(20, opening);
+      rows.forEach(function (r) {
+        maxY = Math.max(maxY, r.cumArrived, r.cumAccepted, r.ending);
+      });
+      maxY = Math.ceil(maxY / 10) * 10;
+
+      function xPos(idx) {
+        return padL + (idx / (rows.length - 1)) * plotW;
+      }
+      function yPos(val) {
+        return padT + plotH - (val / maxY) * plotH;
+      }
+
+      let out = ``;
+      // Gridlines
+      for (let t = 0; t <= 4; t++) {
+        const val = Math.round((maxY / 4) * t);
+        const y = yPos(val);
+        out += `<line x1="${padL}" y1="${y}" x2="${padL + plotW}" y2="${y}" stroke="var(--outline-variant)" stroke-width="1" stroke-dasharray="3 3" />`;
+        out += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-family="Geist Mono, monospace" font-size="11" fill="var(--on-surface-variant)">${val}</text>`;
+      }
+
+      // Baseline
+      out += `<line x1="${padL}" y1="${padT + plotH}" x2="${padL + plotW}" y2="${padT + plotH}" stroke="var(--outline)" stroke-width="1.5" />`;
+
+      // Outstanding queue bars
+      rows.forEach(function (r, idx) {
+        const cx = xPos(idx);
+        const barW = 34;
+        const barH = Math.max(2, (r.ending / maxY) * plotH);
+        const by = padT + plotH - barH;
+        out += `<rect x="${cx - barW / 2}" y="${by}" width="${barW}" height="${barH}" rx="2" fill="var(--data-2)" fill-opacity="0.32" stroke="var(--data-2)" stroke-width="1.5" />`;
+        out += `<text x="${cx}" y="${by - 6}" text-anchor="middle" font-family="Geist Mono, monospace" font-size="11" font-weight="600" fill="var(--tertiary)">${r.ending} open</text>`;
+        out += `<text x="${cx}" y="${padT + plotH + 20}" text-anchor="middle" font-family="Geist Mono, monospace" font-size="11" fill="var(--on-surface)">${r.day.slice(0, 3).toUpperCase()}</text>`;
+      });
+
+      // Cumulative arrivals line
+      const arrPts = rows.map(function (r, i) { return `${xPos(i)},${yPos(r.cumArrived)}`; }).join(` `);
+      out += `<polyline points="${arrPts}" fill="none" stroke="var(--data-1)" stroke-width="3" stroke-linejoin="round" />`;
+
+      // Cumulative accepted line
+      const accPts = rows.map(function (r, i) { return `${xPos(i)},${yPos(r.cumAccepted)}`; }).join(` `);
+      out += `<polyline points="${accPts}" fill="none" stroke="var(--data-3)" stroke-width="3" stroke-linejoin="round" />`;
+
+      // End dots & direct labels
+      const last = rows[rows.length - 1];
+      const lx = xPos(rows.length - 1);
+      const yArr = yPos(last.cumArrived);
+      const yAcc = yPos(last.cumAccepted);
+
+      out += `<circle cx="${lx}" cy="${yArr}" r="4.5" fill="var(--data-1)" />`;
+      out += `<text x="${lx + 10}" y="${yArr + 4}" font-family="Geist Mono, monospace" font-size="11.5" font-weight="600" fill="var(--data-1)">${last.cumArrived} prepared</text>`;
+
+      const accLabelY = Math.abs(yAcc - yArr) < 16 ? yArr + 20 : yAcc + 4;
+      out += `<circle cx="${lx}" cy="${yAcc}" r="4.5" fill="var(--data-3)" />`;
+      out += `<text x="${lx + 10}" y="${accLabelY}" font-family="Geist Mono, monospace" font-size="11.5" font-weight="600" fill="var(--data-3)">${last.cumAccepted} accepted</text>`;
+
+      svg.innerHTML = out;
+    }
+
+    function filterEvidenceCases(category) {
+      document.querySelectorAll(`.filter-btn`).forEach(function (btn) {
+        btn.setAttribute(`aria-pressed`, btn.dataset.filter === category ? `true` : `false`);
+      });
+      document.querySelectorAll(`#evidence-grid .evidence-card`).forEach(function (card) {
+        const show = category === `all` || card.dataset.category === category;
+        card.style.display = show ? `flex` : `none`;
+      });
+    }
+
+    function selectSymptom(key) {
+      const item = SYMPTOM_DATA[key];
+      if (!item) return;
+
+      document.querySelectorAll(`.symptom-btn`).forEach(function (btn) {
+        btn.setAttribute(`aria-pressed`, btn.dataset.symptom === key ? `true` : `false`);
+      });
+
+      const elTag = document.getElementById(`sym-tag`);
+      const elTitle = document.getElementById(`sym-title`);
+      const elQ = document.getElementById(`sym-question`);
+      const elR = document.getElementById(`sym-response`);
+      const elM = document.getElementById(`sym-meridian`);
+
+      if (elTag) elTag.textContent = item.tag;
+      if (elTitle) elTitle.textContent = item.title;
+      if (elQ) elQ.textContent = item.question;
+      if (elR) elR.textContent = item.response;
+      if (elM) elM.textContent = item.meridian;
+    }
+
+    function togglePlaybookResponse() {
+      const box = document.getElementById(`playbook-response`);
+      const btn = document.getElementById(`toggle-response-btn`);
+      if (!box || !btn) return;
+      const isHidden = box.hasAttribute(`hidden`);
+      if (isHidden) {
+        box.removeAttribute(`hidden`);
+        btn.setAttribute(`aria-expanded`, `true`);
+        btn.textContent = `Hide Bilingual Response & Evidence`;
+      } else {
+        box.setAttribute(`hidden`, ``);
+        btn.setAttribute(`aria-expanded`, `false`);
+        btn.textContent = `Show Bilingual Response & Evidence`;
+      }
+    }
+
+    function selectRecruitCase(key) {
+      document.querySelectorAll(`.recruit-btn`).forEach(function (btn) {
+        btn.setAttribute(`aria-pressed`, btn.dataset.recruit === key ? `true` : `false`);
+      });
+      const out = document.getElementById(`recruit-output`);
+      if (out && RECRUIT_CASES[key]) out.innerHTML = RECRUIT_CASES[key];
+    }
+
+    function toggleMondayCheck(index, checked) {
+      appState.checks[index - 1] = Boolean(checked);
+      applyMondayChecksToDOM();
+      saveState();
+    }
+
+    function applyMondayChecksToDOM() {
+      const ids = [`chk-finish-lines`, `chk-oldest-item`, `chk-reconcile`];
+      const wraps = [`check-wrap-1`, `check-wrap-2`, `check-wrap-3`];
+      let count = 0;
+
+      for (let i = 0; i < 3; i++) {
+        const done = Boolean(appState.checks[i]);
+        if (done) count++;
+        const cb = document.getElementById(ids[i]);
+        const wrap = document.getElementById(wraps[i]);
+        if (cb) cb.checked = done;
+        if (wrap) {
+          if (done) wrap.classList.add(`is-done`);
+          else wrap.classList.remove(`is-done`);
+        }
+      }
+
+      const prog = document.getElementById(`checklist-progress`);
+      if (prog) prog.textContent = `${count} of 3 Monday commitments checked · Saved in this tab`;
+    }
+
+    function updatePersonalFlowCheck() {
+      appState.fcOpening = Math.max(0, Number(document.getElementById(`fc-opening`)?.value) || 0);
+      appState.fcArrivals = Math.max(0, Number(document.getElementById(`fc-arrivals`)?.value) || 0);
+      appState.fcAccepted = Math.max(0, Number(document.getElementById(`fc-accepted`)?.value) || 0);
+      appState.fcWithdrawn = Math.max(0, Number(document.getElementById(`fc-withdrawn`)?.value) || 0);
+      appState.fcNote = document.getElementById(`fc-next-exp`)?.value || ``;
+
+      renderPersonalFlowSummary();
+      saveState();
+    }
+
+    function renderPersonalFlowSummary() {
+      const totalSupply = appState.fcOpening + appState.fcArrivals;
+      const totalExits = appState.fcAccepted + appState.fcWithdrawn;
+      const closing = totalSupply - totalExits;
+      const box = document.getElementById(`fc-result-box`);
+      const sum = document.getElementById(`fc-summary`);
+
+      if (!sum || !box) return;
+
+      if (closing < 0) {
+        box.style.borderLeftColor = `var(--error)`;
+        sum.textContent = `Impossible exit count: exits (${totalExits}) exceed opening + arrivals (${totalSupply}). Check if returns were counted as separate completions.`;
+      } else {
+        const delta = closing - appState.fcOpening;
+        const deltaTxt = delta > 0 ? `Queue grew by +${delta}` : (delta < 0 ? `Queue shrank by ${delta}` : `Queue stayed flat`);
+        box.style.borderLeftColor = delta > 0 ? `var(--warning)` : `var(--positive)`;
+        sum.textContent = `Reconciled Closing Stock: ${closing} items (${deltaTxt})`;
+      }
+    }
+
+    function exportFlowSummary() {
+      const totalSupply = appState.fcOpening + appState.fcArrivals;
+      const totalExits = appState.fcAccepted + appState.fcWithdrawn;
+      const closing = totalSupply - totalExits;
+      const content = [
+        `LEADING HUMAN-AI TEAMS — CH. 2 FLOW CHECK`,
+        `=========================================`,
+        `Opening Open Items:   ${appState.fcOpening}`,
+        `New Unique Arrivals:  ${appState.fcArrivals}`,
+        `Unique Accepted:      ${appState.fcAccepted}`,
+        `Explicit Withdrawals: ${appState.fcWithdrawn}`,
+        `Closing Open Items:   ${closing}`,
+        `Experiment & Owner:   ${appState.fcNote || `(Not specified yet)`}`,
+        ``,
+        `Monday Commitments Completed:`,
+        `[${appState.checks[0] ? `x` : ` `}] Draw the actual finish lines`,
+        `[${appState.checks[1] ? `x` : ` `}] Open the oldest item`,
+        `[${appState.checks[2] ? `x` : ` `}] Reconcile one period of flow`
+      ].join(`\n`);
+
+      const status = document.getElementById(`worksheet-status`);
+      if (window.notebookAppApi && typeof window.notebookAppApi.triggerFileDownload === `function`) {
+        window.notebookAppApi.triggerFileDownload({
+          content: content,
+          contentType: `text/plain`,
+          encoding: `UTF-8`,
+          filename: `chapter2-flow-check.txt`
+        });
+        if (status) status.textContent = `Exported chapter2-flow-check.txt`;
+      } else {
+        if (status) status.textContent = `Summary ready: Closing stock ${closing} items (${appState.checks.filter(Boolean).length}/3 Monday actions checked).`;
+      }
+    }
+
+    function resetWorksheet(btn) {
+      if (!btn) return;
+      if (btn.dataset.armed !== `true`) {
+        btn.dataset.armed = `true`;
+        btn.textContent = `Click again to confirm reset`;
+        return;
+      }
+      btn.dataset.armed = `false`;
+      btn.textContent = `Reset Worksheet`;
+
+      appState = {
+        checks: [false, false, false],
+        fcOpening: 0,
+        fcArrivals: 12,
+        fcAccepted: 8,
+        fcWithdrawn: 0,
+        fcNote: ``
+      };
+
+      const elOp = document.getElementById(`fc-opening`);
+      const elAr = document.getElementById(`fc-arrivals`);
+      const elAc = document.getElementById(`fc-accepted`);
+      const elWi = document.getElementById(`fc-withdrawn`);
+      const elNo = document.getElementById(`fc-next-exp`);
+      const status = document.getElementById(`worksheet-status`);
+
+      if (elOp) elOp.value = 0;
+      if (elAr) elAr.value = 12;
+      if (elAc) elAc.value = 8;
+      if (elWi) elWi.value = 0;
+      if (elNo) elNo.value = ``;
+      if (status) status.textContent = `Worksheet reset to baseline values.`;
+
+      applyMondayChecksToDOM();
+      renderPersonalFlowSummary();
+      saveState();
+    }
+
+    async function saveState() {
+      if (window.notebookAppApi && typeof window.notebookAppApi.setAppState === `function`) {
+        try {
+          await window.notebookAppApi.setAppState(appState);
+        } catch (err) {
+          // Non-fatal in preview environments
+        }
+      }
+    }
+
+    async function initApp() {
+      selectBoundaryScenario(`clean`);
+      updateLedgerModel();
+      selectSymptom(`flat`);
+      selectRecruitCase(`evidence`);
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === `function`) {
+        try {
+          const saved = await window.notebookAppApi.getAppState();
+          if (saved && typeof saved === `object`) {
+            if (Array.isArray(saved.checks) && saved.checks.length === 3) {
+              appState.checks = saved.checks;
+            }
+            if (typeof saved.fcOpening === `number`) appState.fcOpening = saved.fcOpening;
+            if (typeof saved.fcArrivals === `number`) appState.fcArrivals = saved.fcArrivals;
+            if (typeof saved.fcAccepted === `number`) appState.fcAccepted = saved.fcAccepted;
+            if (typeof saved.fcWithdrawn === `number`) appState.fcWithdrawn = saved.fcWithdrawn;
+            if (typeof saved.fcNote === `string`) appState.fcNote = saved.fcNote;
+
+            const elOp = document.getElementById(`fc-opening`);
+            const elAr = document.getElementById(`fc-arrivals`);
+            const elAc = document.getElementById(`fc-accepted`);
+            const elWi = document.getElementById(`fc-withdrawn`);
+            const elNo = document.getElementById(`fc-next-exp`);
+
+            if (elOp) elOp.value = appState.fcOpening;
+            if (elAr) elAr.value = appState.fcArrivals;
+            if (elAc) elAc.value = appState.fcAccepted;
+            if (elWi) elWi.value = appState.fcWithdrawn;
+            if (elNo) elNo.value = appState.fcNote;
+          }
+        } catch (err) {
+          // Ignore state load errors
+        }
+      }
+
+      applyMondayChecksToDOM();
+      renderPersonalFlowSummary();
+
+      if (`IntersectionObserver` in window) {
+        const sections = document.querySelectorAll(`.reveal-section`);
+        const obs = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add(`is-visible`);
+              entry.target.classList.remove(`will-reveal`);
+              obs.unobserve(entry.target);
+            }
+          });
+        }, { threshold: 0.1 });
+
+        sections.forEach(function (sec) {
+          const rect = sec.getBoundingClientRect();
+          if (rect.top > window.innerHeight * 0.92) {
+            sec.classList.add(`will-reveal`);
+          }
+          obs.observe(sec);
+        });
+      }
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === `function`) {
+        window.notebookAppApi.notifyAppReady();
+      }
+    }
+
+    document.addEventListener(`DOMContentLoaded`, initApp);
+  </script>
+</body>
+</html>

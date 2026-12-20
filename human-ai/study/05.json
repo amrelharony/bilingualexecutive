@@ -1,0 +1,178 @@
+[
+  [
+    "What is the foundational rule for drafting an AI delegation brief?",
+    "Write the assignment so that the person requesting the work and the person accepting it recognize the same result."
+  ],
+  [
+    "Why are shorthand business requests like 'Clean the data' or 'Improve service' inadequate as delegated assignments?",
+    "They leave missing operational context and intent for the AI system, reviewer, or future recipient to supply ambiguously."
+  ],
+  [
+    "Why did Maya and Nadia replace the action verb 'resolve' with 'investigate' in their team's assignment?",
+    "'Resolve' improperly tasked the tool with settling questions belonging to the asset owner, whereas 'investigate' framed the task around gathering evidence and identifying open questions."
+  ],
+  [
+    "In delegating work to an AI system, what defines a 'useful ending' when evidence is incomplete?",
+    "The output clearly shows what has been checked, what remains unknown, and who can answer the remaining question without rebuilding prior work."
+  ],
+  [
+    "How is 'context' defined within an executable delegation brief?",
+    "Context is selected information with explicit meaning, temporal boundaries, and evidential limits tailored to a specific decision."
+  ],
+  [
+    "Why is timestamping critical when supplying historical data as context to an AI agent?",
+    "Without explicit timestamps, an AI system may combine past asset records with later notes and present them as a single contemporary fact."
+  ],
+  [
+    "According to governance rules for execution memory, what is the condition for reusing 'Current task context'?",
+    "Rebuild context from the current brief and permitted sources for each run; never silently carry over transcripts from another case."
+  ],
+  [
+    "What is the purpose and ownership of a 'Durable case record'?",
+    "The service owner maintains case status, references, decisions, and pending work under approved access and retention rules."
+  ],
+  [
+    "What condition must be met before relying on an 'Optional reusable summary' from a prior execution?",
+    "Treat it as a lead and verify its source versions and timestamps before relying on its conclusions."
+  ],
+  [
+    "If optional cross-case memory is enabled, what operational requirement must be established?",
+    "A named content owner must control approval, correction, and retirement of summaries, including purging governed indexes and caches."
+  ],
+  [
+    "Why is a fluent, articulate AI output insufficient proof of work quality?",
+    "Fluent outputs can cite incorrect sources; work must be inspectable via structured claims, underlying references, and explicit timeframes."
+  ],
+  [
+    "How should the compressed request 'Resolve the mismatch' be translated into an executable instruction?",
+    "Investigate the identified terminal and physical-hardware discrepancy using relevant records, dates, and explicit findings."
+  ],
+  [
+    "How should the compressed instruction 'Use the latest data' be translated into required evidence?",
+    "State the specific source versions used, the exact time the finding concerns, and any material timing conflicts."
+  ],
+  [
+    "When clarifying the instruction 'Escalate if uncertain', what specific details must the handoff pack contain?",
+    "The specific missing fact, the checks already performed, and the designated operational function responsible for completing the task."
+  ],
+  [
+    "What is the operational risk of prescribing a rigid activity route (e.g., 'Always make six tool calls') instead of specifying a result?",
+    "It forces unnecessary activity, such as making tool calls even after an initial lookup proves a case is outside scope."
+  ],
+  [
+    "When evaluating human process checklists for automation, why should leaders ask why each step exists?",
+    "To separate essential control steps (such as location verification) from UI navigation workarounds caused by inconvenient tool interfaces."
+  ],
+  [
+    "What operational boundary is illustrated by the launch design of ChatGPT Wallet?",
+    "It pairs preparation (searching and item selection) with explicit purchase execution authority (user review and security check approval)."
+  ],
+  [
+    "What are the 5 connected layers of a delegation brief from top to bottom?",
+    "1. Purpose; 2. Inputs and meaning; 3. Discretion and limits; 4. Evidence and handoff; 5. Acceptance."
+  ],
+  [
+    "In a 5-layer delegation brief, what core question is addressed by the 'Purpose' layer?",
+    "Who needs which decision?"
+  ],
+  [
+    "In a 5-layer delegation brief, what core question is addressed by the 'Inputs and meaning' layer?",
+    "What can each source establish?"
+  ],
+  [
+    "In a 5-layer delegation brief, what core question is addressed by the 'Discretion and limits' layer?",
+    "What may happen and when must it stop?"
+  ],
+  [
+    "In a 5-layer delegation brief, what core question is addressed by the 'Evidence and handoff' layer?",
+    "What supports the result or remains unknown?"
+  ],
+  [
+    "In a 5-layer delegation brief, what core question is addressed by the 'Acceptance' layer?",
+    "Who accepts it and what does that permit?"
+  ],
+  [
+    "Why can't writing more detail in execution layers fix a flawed delegation brief?",
+    "Execution layers cannot repair structural gaps in high-level purpose, source definitions, or acceptance criteria."
+  ],
+  [
+    "How does a strong delegation brief entry clarify the directive 'Use approved sources'?",
+    "It explicitly defines what each source establishes, such as distinguishing authoritative installation evidence from scheduled intentions."
+  ],
+  [
+    "Why is returning a numeric 'confidence score' considered a weak entry in a delegation brief?",
+    "A confidence score obscures missing information; a stronger entry explicitly names the unconfirmed fact and its confirmation route."
+  ],
+  [
+    "What should an agent return if execution limits (such as timeouts) are reached before completing a brief?",
+    "A partial pack preserving references, checks performed, and unresolved questions."
+  ],
+  [
+    "What key evidence limit exists regarding Amazon's reported effort savings using Amazon Q Developer?",
+    "The savings were an internal company estimate against a counterfactual, not an independently measured proof of cash expenditure savings."
+  ],
+  [
+    "What 'bilingual move' should teams make when delegating automated code transformations?",
+    "Define eligible applications, target versions, automated test criteria, and an operational routing path for applications that fail transformation."
+  ],
+  [
+    "In Meridian's worked delegation assignment, what is the starting condition for a case missing a logical terminal ID?",
+    "The request is returned to intake for correction rather than being provisionally processed."
+  ],
+  [
+    "How should restricted evidence links be handled if an end reviewer lacks authorization to view them directly?",
+    "Preserve the restricted source links and request an authorized extract or intermediary rather than omitting evidence."
+  ],
+  [
+    "In handoff reporting, how does a timed-out source read differ from a completed source read?",
+    "A timed-out read indicates a missing result, whereas a completed read establishes the explicit finding (or absence of data) returned by the source."
+  ],
+  [
+    "What 'bilingual move' should be made when deploying shared enterprise AI platforms like Gemini?",
+    "Start each workflow with a delegated result, a named recipient, and a data boundary before treating platform investment as operational capability."
+  ],
+  [
+    "Why is paper testing of contrasting case examples essential before deploying an AI delegation brief?",
+    "It allows human requesters and reviewers to uncover and resolve conflicting operational assumptions before running automated tasks at scale."
+  ],
+  [
+    "When analyzing asset records, why is stating document creation dates insufficient for answering an operational question?",
+    "Document creation dates state when records were created, but findings must state the exact point in time being answered."
+  ],
+  [
+    "Why was the draft summary 'Newer serial identified following planned replacement' deemed unacceptable by reviewers?",
+    "It falsely implied the replacement actually occurred when completion was not confirmed in permitted operational sources."
+  ],
+  [
+    "Why should an AI agent reject a request missing a logical terminal ID rather than searching provisionally by location name?",
+    "Searching by location can select the wrong asset, forcing reviewers to spend time reviewing a completed investigation of the wrong machine."
+  ],
+  [
+    "What three types of test cases must be included when evaluating a delegation brief on paper?",
+    "1. A case with sufficient evidence; 2. A case with a material gap; 3. A case outside operational scope."
+  ],
+  [
+    "What is the diagnostic test used to verify if two people execute the same delegation intention?",
+    "Give the brief and an unfamiliar case to an engineer and operational reviewer separately, and compare their independent descriptions of the expected result."
+  ],
+  [
+    "During diagnostic testing of a delegation brief, which types of disagreements require pausing deployment?",
+    "Disagreements over completion criteria, authority boundaries, or sufficient evidence standards."
+  ],
+  [
+    "How should a team resolve a diagnostic disagreement between an engineer and a reviewer regarding an unconfirmed serial number?",
+    "Update the brief and test examples to preserve unconfirmed status explicitly, rather than allowing the AI system to output a guess."
+  ],
+  [
+    "How should leaders respond to the objection: 'We already have a procedure; why write another document?'",
+    "Explain that procedures cover the overall process, while the delegation brief defines the specific task delegated, permitted sources, and accepted results."
+  ],
+  [
+    "What is the total economic trade-off of generating shorter, simplified AI reports for human review?",
+    "Shorter AI reports that omit critical evidence increase downstream human investigation time, raising total operational costs across the end-to-end path."
+  ],
+  [
+    "What action should a team take on 'First Call Monday' to begin refining automated delegation?",
+    "Select one compressed instruction, ask the requester and recipient to independently describe completion, and compare their answers."
+  ]
+]

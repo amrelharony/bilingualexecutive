@@ -1,0 +1,2640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="narrative">
+  <meta name="design-style" content="briefing">
+  <title>Protecting Human Capacity, Judgment and Skills — Chapter 8 Field Briefing</title>
+  <style>
+    :root {
+      color-scheme: light;
+
+      /* Page and surfaces: warm stone-white paper */
+      --background: #faf9f5;
+      --surface-container-low: #ffffff;
+      --surface-container: #f1efe8;
+      --surface-container-high: #e6e2d6;
+
+      /* Ink */
+      --on-surface: #17181a;
+      --on-surface-variant: #56585c;
+
+      /* Rules */
+      --outline: #17181a;
+      --outline-variant: #dedad0;
+      --border-input: #c8c4b8;
+
+      /* Accents */
+      --primary: #17181a;
+      --on-primary: #faf9f5;
+      --primary-container: #f2b705;
+      --on-primary-container: #17181a;
+      --secondary: #1f4e5f;
+      --secondary-soft: #e9f1f4;
+      --tertiary: #785008;
+      --tertiary-soft: #f5e6c4;
+      --error: #b42318;
+      --on-error: #ffffff;
+      --error-soft: #fbeae8;
+
+      /* Data series */
+      --data-1: #1f4e5f;
+      --data-2: #d99000;
+      --data-3: #2b6e52;
+      --data-4: #b84a39;
+      --data-context: #c4bfb2;
+
+      /* Semantic */
+      --positive: #2b6e52;
+      --positive-soft: #e7f2ed;
+      --warning: #785008;
+      --warning-soft: #f5e6c4;
+
+      /* Focus ring */
+      --focus: #1f4e5f;
+
+      /* Fonts */
+      --font-headline: 'Source Serif 4', Georgia, serif;
+      --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+      --font-label: 'Geist Mono', monospace;
+
+      /* Shape */
+      --rounded: 0.25rem;
+      --rounded-lg: 0.375rem;
+      --rounded-full: 0.25rem;
+
+      /* Style effects */
+      --section-rule: 1.5px solid var(--outline);
+      --card-border: 1px solid var(--outline-variant);
+      --badge-radius: 2px;
+      --heading-tracking: -0.02em;
+      --label-tracking: 0.08em;
+
+      /* Type scale (Narrative) */
+      --display-size:  clamp(2.25rem, 1.35rem + 3.4vw, 3.65rem);
+      --headline-size: clamp(1.65rem, 1.2rem + 1.6vw, 2.25rem);
+      --subhead-size:  clamp(1.18rem, 1.06rem + 0.45vw, 1.4rem);
+      --body-size:     clamp(1.02rem, 0.98rem + 0.18vw, 1.125rem);
+      --label-size:    clamp(0.75rem, 0.72rem + 0.12vw, 0.8125rem);
+
+      /* Spacing scale (4pt base) */
+      --space-2xs: 0.125rem;
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 6rem;
+
+      /* Motion */
+      --ease-out:    cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    header { position: static !important; }
+
+    /* Focus rings */
+    :focus-visible {
+      outline: 2.5px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .page-grid {
+      display: grid;
+      gap: var(--space-2xl);
+      padding: var(--space-xl) var(--space-lg) var(--space-3xl);
+      max-width: 1140px;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Typography */
+    h1, h2, h3, h4 {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      letter-spacing: var(--heading-tracking);
+      color: var(--on-surface);
+      margin: 0;
+    }
+    h1 {
+      font-size: var(--display-size);
+      line-height: 1.07;
+    }
+    h2 {
+      font-size: var(--headline-size);
+      line-height: 1.14;
+    }
+    h3 {
+      font-size: var(--subhead-size);
+      line-height: 1.22;
+    }
+    p {
+      margin: 0;
+      max-width: 65ch;
+    }
+    .prose-stack {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+      max-width: 65ch;
+    }
+
+    /* Briefing Dossier Section Bar */
+    .dossier-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      border-bottom: var(--section-rule);
+      padding-bottom: var(--space-sm);
+      margin-bottom: var(--space-md);
+    }
+    .dossier-bar-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+    .dossier-pill {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      font-family: var(--font-body);
+      font-weight: 700;
+      font-size: 0.6875rem;
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--badge-radius);
+      line-height: 1.2;
+    }
+    .dossier-meta {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      color: var(--on-surface-variant);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .standfirst {
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: clamp(1.08rem, 1rem + 0.35vw, 1.25rem);
+      line-height: 1.45;
+      color: var(--secondary);
+      margin-top: var(--space-md);
+      max-width: 62ch;
+    }
+
+    /* Hero section & thesis strip */
+    .hero-section {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-lg);
+    }
+    .thesis-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-md);
+      margin-top: var(--space-sm);
+    }
+    .figure-card {
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+    }
+    .thesis-card {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+    .index-num {
+      font-family: var(--font-label);
+      font-weight: 600;
+      font-size: var(--label-size);
+      color: var(--secondary);
+      letter-spacing: 0.06em;
+    }
+    .thesis-title {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: 1.125rem;
+      color: var(--on-surface);
+    }
+    .thesis-body {
+      font-size: 0.95rem;
+      line-height: 1.5;
+      color: var(--on-surface-variant);
+    }
+
+    /* Quick contents jump strip */
+    .contents-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+      padding: var(--space-sm) 0;
+      border-top: var(--card-border);
+      border-bottom: var(--card-border);
+    }
+    .contents-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+      margin-right: var(--space-xs);
+    }
+    .jump-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      min-height: 44px;
+      padding: var(--space-xs) var(--space-md);
+      background: var(--surface-container-low);
+      border: 1px solid var(--border-input);
+      border-radius: var(--rounded);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: 0.875rem;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+    .jump-btn:hover {
+      background: var(--surface-container);
+      border-color: var(--outline);
+    }
+
+    /* Narrative Opening Vignette (Meridian Case) */
+    .asymmetric-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: var(--space-xl);
+      align-items: start;
+    }
+    .aside-box {
+      background: var(--surface-container);
+      border-top: var(--section-rule);
+      padding: var(--space-lg);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+    }
+    .aside-heading {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--secondary);
+    }
+    .cast-list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    .cast-item {
+      padding-bottom: var(--space-sm);
+      border-bottom: 1px solid var(--outline-variant);
+      font-size: 0.92rem;
+      line-height: 1.45;
+    }
+    .cast-item:last-child {
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+    .cast-role {
+      font-weight: 700;
+      color: var(--on-surface);
+    }
+    .cast-note {
+      color: var(--on-surface-variant);
+    }
+
+    /* Pull quote / insight strip */
+    .callout-quote {
+      border-left: 3px solid var(--secondary);
+      padding: var(--space-sm) var(--space-lg);
+      background: var(--surface-container-low);
+      border-top: var(--card-border);
+      border-right: var(--card-border);
+      border-bottom: var(--card-border);
+      border-radius: 0 var(--rounded-lg) var(--rounded-lg) 0;
+      max-width: 65ch;
+    }
+    .callout-quote p {
+      font-family: var(--font-headline);
+      font-style: italic;
+      font-size: 1.15rem;
+      line-height: 1.5;
+      color: var(--on-surface);
+    }
+    .callout-attribution {
+      display: block;
+      margin-top: var(--space-xs);
+      font-family: var(--font-label);
+      font-style: normal;
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+    }
+
+    /* Section wrapper */
+    .narrative-section {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-lg);
+    }
+    .section-header {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+
+    /* Buttons & Interactive Chips */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-xs);
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--rounded);
+      font-family: var(--font-body);
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: var(--on-primary);
+      border: 1px solid var(--primary);
+    }
+    .btn-primary:hover {
+      background: var(--secondary);
+      border-color: var(--secondary);
+    }
+    .btn-secondary {
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+      border: 1px solid var(--border-input);
+    }
+    .btn-secondary:hover {
+      background: var(--surface-container);
+    }
+    .btn-chip {
+      min-height: 44px;
+      padding: var(--space-xs) var(--space-md);
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+      border: 1px solid var(--border-input);
+      border-radius: var(--rounded);
+      font-family: var(--font-body);
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+    }
+    .btn-chip:hover {
+      background: var(--surface-container);
+    }
+    .btn-chip[aria-pressed="true"],
+    .btn-chip.active {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+
+    .tag-amber {
+      display: inline-block;
+      background: var(--tertiary-soft);
+      color: var(--tertiary);
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: var(--space-2xs) var(--space-sm);
+      border-radius: var(--rounded);
+    }
+    .tag-positive {
+      display: inline-block;
+      background: var(--positive-soft);
+      color: var(--positive);
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: var(--space-2xs) var(--space-sm);
+      border-radius: var(--rounded);
+    }
+    .tag-error {
+      display: inline-block;
+      background: var(--error-soft);
+      color: var(--error);
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: var(--space-2xs) var(--space-sm);
+      border-radius: var(--rounded);
+    }
+    .tag-petrol {
+      display: inline-block;
+      background: var(--secondary-soft);
+      color: var(--secondary);
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: var(--space-2xs) var(--space-sm);
+      border-radius: var(--rounded);
+    }
+
+    /* Interactive 1: Capability & Capacity 2x2 Map */
+    .matrix-shell {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+    .matrix-container {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: var(--space-sm);
+      align-items: stretch;
+    }
+    .y-axis-label {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      text-align: center;
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--on-surface-variant);
+      display: flex;
+      justify-content: space-between;
+      padding: var(--space-sm) 0;
+    }
+    .matrix-grid-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+    .quadrant-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-sm);
+    }
+    .quadrant-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      text-align: left;
+      gap: var(--space-xs);
+      min-height: 138px;
+      padding: var(--space-md);
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      cursor: pointer;
+      transition: background-color var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out);
+    }
+    .quadrant-btn:hover {
+      background: var(--surface-container);
+    }
+    .quadrant-btn.selected {
+      background: var(--surface-container-low);
+      box-shadow: inset 0 0 0 2px var(--secondary);
+    }
+    .quadrant-btn.quad-workable.selected {
+      box-shadow: inset 0 0 0 2px var(--positive);
+    }
+    .quadrant-btn.quad-gap.selected {
+      box-shadow: inset 0 0 0 2px var(--error);
+    }
+    .quadrant-kicker {
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+    }
+    .quadrant-title {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: 1.05rem;
+      line-height: 1.25;
+      color: var(--on-surface);
+    }
+    .quadrant-sub {
+      font-size: 0.85rem;
+      line-height: 1.4;
+      color: var(--on-surface-variant);
+    }
+    .x-axis-label {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--on-surface-variant);
+      padding: var(--space-xs) var(--space-xs) 0;
+      border-top: var(--section-rule);
+    }
+    .scenario-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      margin-top: var(--space-sm);
+    }
+    .detail-panel {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+      min-height: 310px;
+    }
+    .detail-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      padding-bottom: var(--space-sm);
+      border-bottom: var(--card-border);
+    }
+    .detail-block {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2xs);
+    }
+    .detail-label {
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--secondary);
+    }
+    .detail-text {
+      font-size: 0.96rem;
+      line-height: 1.55;
+      color: var(--on-surface);
+    }
+
+    /* Interactive 2: Review Capacity Envelope Simulator */
+    .simulator-presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      align-items: center;
+    }
+    .simulator-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+    .controls-panel {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+    }
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      padding-bottom: var(--space-sm);
+      border-bottom: 1px solid var(--outline-variant);
+    }
+    .control-group:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+    .control-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: var(--space-sm);
+    }
+    .control-label {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--on-surface);
+    }
+    .control-unit {
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      color: var(--on-surface-variant);
+    }
+    .slider-number-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 84px;
+      gap: var(--space-md);
+      align-items: end;
+    }
+    input[type="range"] {
+      width: 100%;
+      min-height: 44px;
+      accent-color: var(--secondary);
+      cursor: pointer;
+    }
+    input[type="number"],
+    select {
+      width: 100%;
+      min-height: 44px;
+      padding: var(--space-xs) var(--space-sm);
+      font-family: var(--font-label);
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--on-surface);
+      background: var(--surface-container-low);
+      border: 1px solid var(--border-input);
+      border-radius: var(--rounded);
+    }
+    select {
+      padding-right: var(--space-lg);
+      font-family: var(--font-body);
+    }
+
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--space-sm);
+    }
+    .kpi-tile {
+      background: var(--surface-container);
+      border-radius: var(--rounded);
+      padding: var(--space-sm) var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2xs);
+    }
+    .kpi-label {
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+    }
+    .kpi-val {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: 1.45rem;
+      line-height: 1.1;
+      font-variant-numeric: lining-nums tabular-nums;
+      color: var(--on-surface);
+    }
+    .kpi-val.is-shortfall { color: var(--error); }
+    .kpi-val.is-fit { color: var(--positive); }
+    .kpi-val.is-warn { color: var(--tertiary); }
+    .kpi-sub {
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      color: var(--on-surface-variant);
+    }
+
+    /* SVG Capacity Envelope Chart */
+    .envelope-chart-box {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+      padding: var(--space-md) 0;
+    }
+    .chart-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-md);
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      color: var(--on-surface-variant);
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+    }
+    .legend-swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+    .swatch-known { background: var(--data-1); }
+    .swatch-ambig { background: var(--data-2); }
+    .swatch-returns { background: var(--data-3); }
+    .swatch-reserve { background: var(--data-context); }
+    .swatch-shortfall { background: var(--error); }
+
+    .svg-chart-wrap {
+      width: 100%;
+      min-height: 165px;
+    }
+    .svg-chart-wrap svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      overflow: visible;
+    }
+
+    /* Diagnostic banner inside simulator */
+    .planner-alert {
+      padding: var(--space-md);
+      border-radius: var(--rounded);
+      border-left: 4px solid var(--secondary);
+      background: var(--surface-container);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+    .planner-alert.status-error {
+      border-left-color: var(--error);
+      background: var(--error-soft);
+    }
+    .planner-alert.status-warn {
+      border-left-color: var(--tertiary);
+      background: var(--warning-soft);
+    }
+    .planner-alert.status-ok {
+      border-left-color: var(--positive);
+      background: var(--positive-soft);
+    }
+    .planner-alert-title {
+      font-weight: 700;
+      font-size: 0.92rem;
+      color: var(--on-surface);
+    }
+    .planner-alert-body {
+      font-size: 0.88rem;
+      line-height: 1.45;
+      color: var(--on-surface);
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+    }
+    table.briefing-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+    table.briefing-table th {
+      text-align: left;
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+      padding: var(--space-sm) var(--space-md);
+      border-bottom: var(--section-rule);
+      background: var(--surface-container);
+    }
+    table.briefing-table td {
+      padding: var(--space-sm) var(--space-md);
+      border-bottom: 1px solid var(--outline-variant);
+      vertical-align: top;
+      line-height: 1.45;
+    }
+    table.briefing-table tr:last-child td {
+      border-bottom: none;
+    }
+    table.briefing-table .num {
+      text-align: right;
+      font-family: var(--font-label);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    table.briefing-table tr.total-row td {
+      font-weight: 700;
+      background: var(--surface-container);
+      border-top: var(--section-rule);
+    }
+
+    /* Empirical Research Grid */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      align-items: center;
+    }
+    .evidence-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+      gap: var(--space-lg);
+    }
+    .study-card {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+      transition: opacity var(--dur-short) var(--ease-out);
+    }
+    .study-card.is-hidden {
+      display: none;
+    }
+    .study-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-xs);
+      padding-bottom: var(--space-xs);
+      border-bottom: var(--card-border);
+    }
+    .study-source {
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+    }
+    .study-title {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: 1.15rem;
+      line-height: 1.25;
+      color: var(--on-surface);
+    }
+    .study-trio {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+      margin-top: var(--space-xs);
+    }
+    .trio-row {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .trio-label {
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--secondary);
+    }
+    .trio-label.limit { color: var(--tertiary); }
+    .trio-label.move { color: var(--positive); }
+    .trio-text {
+      font-size: 0.92rem;
+      line-height: 1.5;
+      color: var(--on-surface);
+    }
+
+    /* BCG & Support Worker Visual Card */
+    .frontier-visual-card {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--space-xl);
+      align-items: center;
+    }
+    .frontier-bars {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+    }
+    .bar-row {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+    .bar-label-line {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+    .bar-num {
+      font-family: var(--font-label);
+      font-weight: 600;
+    }
+    .bar-num.pos { color: var(--positive); }
+    .bar-num.neg { color: var(--error); }
+    .bar-track {
+      height: 14px;
+      background: var(--surface-container);
+      border-radius: 2px;
+      position: relative;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 2px;
+    }
+    .bar-fill.pos { background: var(--data-3); }
+    .bar-fill.petrol { background: var(--data-1); }
+    .bar-fill.neg { background: var(--data-4); }
+
+    /* Interactive 4: Transition Agreement & Resistance Playbook */
+    .agreement-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+    .agreement-rows {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+    .agreement-row {
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 170px;
+      gap: var(--space-md);
+      align-items: end;
+    }
+    .agreement-area {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: 1.05rem;
+      color: var(--on-surface);
+    }
+    .agreement-q {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--secondary);
+      margin-top: var(--space-2xs);
+    }
+    .agreement-evidence {
+      font-size: 0.85rem;
+      color: var(--on-surface-variant);
+      margin-top: var(--space-2xs);
+    }
+    .select-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2xs);
+    }
+    .select-label {
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+    }
+    .route4-summary {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+    }
+    .status-counts {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-sm);
+    }
+    .status-pill-box {
+      padding: var(--space-sm);
+      border-radius: var(--rounded);
+      background: var(--surface-container);
+      text-align: center;
+    }
+    .status-pill-box .count {
+      font-family: var(--font-headline);
+      font-size: 1.5rem;
+      font-weight: 600;
+      display: block;
+      line-height: 1.1;
+    }
+    .status-pill-box .lbl {
+      font-family: var(--font-label);
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--on-surface-variant);
+    }
+
+    /* Resistance Playbook */
+    .playbook-card {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+    }
+    .objection-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+    }
+    .playbook-body {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+      gap: var(--space-lg);
+      padding-top: var(--space-sm);
+      border-top: var(--card-border);
+    }
+
+    /* First Call Monday & Footer */
+    .monday-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-md);
+    }
+    .sources-footer {
+      border-top: var(--section-rule);
+      padding-top: var(--space-lg);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+      color: var(--on-surface-variant);
+      font-size: 0.88rem;
+      line-height: 1.55;
+    }
+    .sources-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+      gap: var(--space-sm) var(--space-lg);
+      padding: 0;
+      margin: 0;
+      list-style: none;
+    }
+    .sources-list li {
+      padding-left: var(--space-sm);
+      border-left: 2px solid var(--outline-variant);
+    }
+
+    /* Collapsible details */
+    details.inline-note {
+      background: var(--surface-container);
+      border-radius: var(--rounded);
+      padding: var(--space-sm) var(--space-md);
+      border: var(--card-border);
+      max-width: 65ch;
+    }
+    details.inline-note summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.92rem;
+      color: var(--secondary);
+      min-height: 36px;
+      display: flex;
+      align-items: center;
+      gap: var(--space-xs);
+    }
+    details.inline-note[open] summary {
+      margin-bottom: var(--space-sm);
+      border-bottom: 1px solid var(--outline-variant);
+      padding-bottom: var(--space-xs);
+    }
+
+    /* Scroll reveal */
+    .reveal-item {
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity var(--dur-long) var(--ease-out), transform var(--dur-long) var(--ease-out);
+    }
+    .reveal-item.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 900px) {
+      .thesis-grid,
+      .asymmetric-split,
+      .matrix-shell,
+      .simulator-grid,
+      .frontier-visual-card,
+      .agreement-layout,
+      .playbook-body,
+      .monday-grid {
+        grid-template-columns: 1fr;
+      }
+      .kpi-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 640px) {
+      .page-grid {
+        padding: var(--space-md) var(--space-sm) var(--space-2xl);
+        gap: var(--space-xl);
+      }
+      .quadrant-grid,
+      .agreement-row,
+      .kpi-strip {
+        grid-template-columns: 1fr;
+      }
+      .y-axis-label {
+        writing-mode: horizontal-tb;
+        transform: none;
+        padding: 0;
+        flex-direction: row;
+      }
+      .matrix-container {
+        grid-template-columns: 1fr;
+      }
+      .figure-card {
+        padding: var(--space-md);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration:  0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior:     auto !important;
+      }
+      .reveal-item {
+        opacity: 1;
+        transform: none;
+      }
+    }
+  </style>
+
+<script>
+  window.notebookAppApi = {
+    getAppState() {
+      return JSON.parse(sessionStorage.getItem('human-ai:briefing:08'));
+    },
+    setAppState(state) {
+      sessionStorage.setItem('human-ai:briefing:08', JSON.stringify(state));
+    },
+    triggerFileDownload({ content, filename }) {
+      const file = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(file);
+      link.download = filename;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    }
+  };
+</script>
+</head>
+<body>
+  <main class="page-grid">
+
+    <!-- HERO / OPENING BRIEFING -->
+    <section class="hero-section">
+      <header class="section-header">
+        <div class="dossier-bar">
+          <div class="dossier-bar-left">
+            <span class="dossier-pill">Briefing</span>
+            <span class="dossier-meta">Chapter 08 · Leading Human–AI Teams</span>
+          </div>
+          <span class="dossier-meta">Operational Capacity &amp; Judgment Guide</span>
+        </div>
+        <h1>Protecting Human Capacity, Judgment and Skills</h1>
+        <p class="standfirst">
+          A name on the allocation sheet is not a workable assignment. Admit work against competent, authorised attention—and protect the time that keeps human judgment usable.
+        </p>
+      </header>
+
+      <div class="thesis-grid" aria-label="Core Chapter Principles">
+        <div class="figure-card thesis-card">
+          <span class="index-num">01 · ADMISSION ARITHMETIC</span>
+          <div class="thesis-title">Match the batch to authorised attention</div>
+          <p class="thesis-body">Count first reviews and return visits on existing cases without inventing new cases—and never substitute an unauthorised colleague’s minutes.</p>
+        </div>
+        <div class="figure-card thesis-card">
+          <span class="index-num">02 · THE REAL LOAD</span>
+          <div class="thesis-title">Protect calibration before promising</div>
+          <p class="thesis-body">Reserve improvement, calibration, and learning time before quoting a batch forecast, or recurring work will permanently crowd out fixes.</p>
+        </div>
+        <div class="figure-card thesis-card">
+          <span class="index-num">03 · THE CHANGED ROLE</span>
+          <div class="thesis-title">Agree duties, authority, and support</div>
+          <p class="thesis-body">A changed role requires an explicit allocation and support agreement with the person carrying it—not reassurance about AI adoption.</p>
+        </div>
+      </div>
+
+      <nav class="contents-strip" aria-label="Section index">
+        <span class="contents-label">Jump to section</span>
+        <button type="button" class="jump-btn" onclick="scrollToSection('sec-map')">01 · Capability &amp; Capacity Map</button>
+        <button type="button" class="jump-btn" onclick="scrollToSection('sec-envelope')">02 · Capacity Envelope Simulator</button>
+        <button type="button" class="jump-btn" onclick="scrollToSection('sec-evidence')">03 · Research &amp; Evidence Limits</button>
+        <button type="button" class="jump-btn" onclick="scrollToSection('sec-agreement')">04 · Transition Agreement &amp; Playbook</button>
+      </nav>
+    </section>
+
+    <!-- OPENING VIGNETTE: THE CAPACITY THAT EXISTED ON PAPER -->
+    <section class="narrative-section reveal-item">
+      <div class="asymmetric-split">
+        <div class="prose-stack">
+          <h2>The capacity that existed only on paper</h2>
+          <p>
+            “Two reviewers,” Maya read from the planning sheet. “Does the protected allocation cover this batch and the improvement work?”
+          </p>
+          <p>
+            Nadia turned her calendar toward the screen. As the operational analyst reviewing Meridian’s pilot evidence packs, her protected blocks sat wedged between service queries, existing reporting duties, and a meeting about an unresolved asset record. The planning sheet gave two names equal space; their calendars told a less convenient story.
+          </p>
+          <p>
+            The pilot had cleared simpler checks from the backlog, leaving behind less uniform work—some packs requiring a quick comparison against an agreed reference, others carrying replacement histories that were difficult to interpret, and a few returning after reviewers requested missing evidence. Nadia hesitated over a block she had reserved to improve pack-version comparisons. Surrendering that time would let her check more packs today, yet leave her reading versions line by line again next month.
+          </p>
+          <div class="callout-quote">
+            <p>“If I give you that time as well, I can check more packs. Next time I will still be comparing versions line by line before I can review the change.”</p>
+            <span class="callout-attribution">Nadia · Operational Analyst, Meridian Pilot</span>
+          </div>
+        </div>
+
+        <aside class="aside-box" aria-label="Meridian Pilot Roles and Dependencies">
+          <div class="aside-heading">Meridian Working Boundary</div>
+          <ul class="cast-list">
+            <li class="cast-item">
+              <span class="cast-role">Nadia (Operational Analyst):</span>
+              <span class="cast-note">Carries authorised judgment for ambiguous packs and designs version-comparison improvements.</span>
+            </li>
+            <li class="cast-item">
+              <span class="cast-role">Maya (Planning Lead):</span>
+              <span class="cast-note">Must settle protected review time before settling batch size.</span>
+            </li>
+            <li class="cast-item">
+              <span class="cast-role">Hana (Operational Service Owner):</span>
+              <span class="cast-note">Confirms installed hardware downstream via asset-owner checks—visible as a dependency, not counted in routine reviewer minutes.</span>
+            </li>
+            <li class="cast-item">
+              <span class="cast-role">Ahmed (Data CoE):</span>
+              <span class="cast-note">Supplies comparison examples, which still require Nadia’s judgment on what reviewers need to see.</span>
+            </li>
+            <li class="cast-item">
+              <span class="cast-role">Tariq (Retail Sponsor):</span>
+              <span class="cast-note">Needs a forecast range with conditions attached and explicit business trade-offs when urgent work displaces planned batches.</span>
+            </li>
+          </ul>
+        </aside>
+      </div>
+    </section>
+
+    <!-- SECTION 01: CAPABILITY & CAPACITY MAP -->
+    <section id="sec-map" class="narrative-section reveal-item">
+      <div class="section-header">
+        <div class="dossier-bar">
+          <div class="dossier-bar-left">
+            <span class="dossier-pill">Section 01</span>
+            <span class="dossier-meta">Figure 8.1 &amp; Table 8.1 · Task Readiness vs. Protected Time</span>
+          </div>
+          <span class="dossier-meta">Workable Assignment Diagnostic</span>
+        </div>
+        <h2>Separate task judgment from available time before assigning work</h2>
+      </div>
+
+      <div class="prose-stack">
+        <p>
+          The phrase “AI will free people for higher-value work” often conceals an unfinished management decision. Repeated source lookups shrink while ambiguous exceptions become a larger share of the day. The visible case count can fall even as the judgment required for each remaining case rises—alongside invisible work such as recovering context after interruptions, consulting source owners, or explaining why a recommendation is unsuitable.
+        </p>
+        <p>
+          Learning readiness and working time are separate decisions. A capable reviewer without protected capacity becomes the service’s hidden queue; someone with spare time but incomplete case judgment is left guessing. Neither condition is described by an AI adoption percentage.
+        </p>
+      </div>
+
+      <div class="matrix-shell">
+        <div class="figure-card">
+          <div class="dossier-meta" style="margin-bottom: var(--space-sm);">Interactive Map · Select a quadrant or test a role scenario</div>
+          <div class="matrix-container">
+            <div class="y-axis-label" aria-hidden="true">
+              <span>High Capability</span>
+              <span>Low Capability</span>
+            </div>
+            <div class="matrix-grid-wrap">
+              <div class="quadrant-grid" role="group" aria-label="Capability and capacity quadrants">
+                <button type="button" class="quadrant-btn" id="quad-btn-underresourced" onclick="selectQuadrant('underresourced')" aria-pressed="false">
+                  <span class="quadrant-kicker">High Judgment · Low Time</span>
+                  <span class="quadrant-title">Sound judgment, no available time</span>
+                  <span class="quadrant-sub">Capable reviewer becomes a hidden queue.</span>
+                </button>
+                <button type="button" class="quadrant-btn quad-workable" id="quad-btn-workable" onclick="selectQuadrant('workable')" aria-pressed="false">
+                  <span class="quadrant-kicker">High Judgment · High Time</span>
+                  <span class="quadrant-title">Readiness &amp; capacity demonstrated</span>
+                  <span class="quadrant-sub">Bounded assignment is workable with a review date.</span>
+                </button>
+                <button type="button" class="quadrant-btn quad-gap" id="quad-btn-undesigned" onclick="selectQuadrant('undesigned')" aria-pressed="false">
+                  <span class="quadrant-kicker">Low Judgment · Low Time</span>
+                  <span class="quadrant-title">Neither readiness nor time established</span>
+                  <span class="quadrant-sub">Role announced before it was designed.</span>
+                </button>
+                <button type="button" class="quadrant-btn" id="quad-btn-learning" onclick="selectQuadrant('learning')" aria-pressed="false">
+                  <span class="quadrant-kicker">Low Judgment · High Time</span>
+                  <span class="quadrant-title">Available time, unsupported decisions</span>
+                  <span class="quadrant-sub">Tool speed without domain exception judgment.</span>
+                </button>
+              </div>
+              <div class="x-axis-label" aria-hidden="true">
+                <span>Low Protected Capacity</span>
+                <span>High Protected Capacity</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="scenario-row" aria-label="Test chapter role scenarios">
+            <span class="dossier-meta" style="align-self: center; margin-right: var(--space-xs);">Test case:</span>
+            <button type="button" class="btn-chip" onclick="applyMapScenario('nadia_unprotected')">Nadia before calendar review</button>
+            <button type="button" class="btn-chip" onclick="applyMapScenario('procurement')">Procurement analyst (fast with tool)</button>
+            <button type="button" class="btn-chip" onclick="applyMapScenario('nadia_bounded')">Nadia after Maya’s replan</button>
+            <button type="button" class="btn-chip" onclick="applyMapScenario('announced_role')">Unprepared rollout target</button>
+          </div>
+        </div>
+
+        <div class="figure-card detail-panel" id="quadrant-detail-panel" aria-live="polite">
+          <!-- Populated dynamically by selectQuadrant() -->
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 02: THE REVIEW CAPACITY ENVELOPE -->
+    <section id="sec-envelope" class="narrative-section reveal-item">
+      <div class="section-header">
+        <div class="dossier-bar">
+          <div class="dossier-bar-left">
+            <span class="dossier-pill">Section 02</span>
+            <span class="dossier-meta">Figure 8.2, Table 8.2 &amp; Table 8.3 · Meridian Admission Arithmetic</span>
+          </div>
+          <span class="dossier-meta">Interactive Batch Simulator</span>
+        </div>
+        <h2>A small calculation exposes what happens when returns and calibration are ignored</h2>
+      </div>
+
+      <div class="prose-stack">
+        <p>
+          For planning, Meridian separated work into three local review classes: <strong>known-pattern first reviews</strong> with complete references (~10 min), <strong>ambiguous first reviews</strong> with conflicting or incomplete history (~25 min), and <strong>return visits on existing cases</strong> (~15 min). Keeping the same investigation identifier through returns ensures returned packs do not masquerade as new cases—while urgency remains separate from difficulty.
+        </p>
+        <p>
+          Aggregate reviewer minutes only after checking who holds authority for each class: Nadia’s protected minutes must cover ambiguous reviews because an unauthorised colleague’s time cannot substitute for that judgment. Use the Meridian envelope simulator below to test how case mix, returns, interruptions, and calibration reserves interact.
+        </p>
+      </div>
+
+      <div class="figure-card" style="display: flex; flex-direction: column; gap: var(--space-md);">
+        <div class="simulator-presets" role="group" aria-label="Batch planning presets">
+          <span class="dossier-meta">Load Scenario:</span>
+          <button type="button" class="btn-chip" id="preset-proposed" onclick="loadEnvelopePreset('proposed')">Meridian Proposed (Overfull: 210m)</button>
+          <button type="button" class="btn-chip" id="preset-revised" onclick="loadEnvelopePreset('revised')">Meridian Revised (Fits: 180m)</button>
+          <button type="button" class="btn-chip" id="preset-interruption" onclick="loadEnvelopePreset('interruption')">Urgent Interruption (−30m)</button>
+          <button type="button" class="btn-chip" id="preset-noreserve" onclick="loadEnvelopePreset('noreserve')">Surrendered Reserve (0m Calibration)</button>
+        </div>
+
+        <div class="simulator-grid">
+          <!-- Controls -->
+          <div class="controls-panel">
+            <div class="control-group">
+              <div class="control-label-row">
+                <label class="control-label" for="input-protected">Protected reviewer time (2 reviewers)</label>
+                <span class="control-unit">minutes / day</span>
+              </div>
+              <div class="slider-number-row">
+                <input type="range" id="slider-protected" min="60" max="360" step="10" value="210" oninput="syncProtectedFromSlider(this.value)">
+                <input type="number" id="input-protected" min="60" max="360" step="10" value="210" oninput="syncProtectedFromNumber(this.value)">
+              </div>
+            </div>
+
+            <div class="control-group">
+              <div class="control-label-row">
+                <label class="control-label" for="input-reserve">Reserved calibration &amp; comparison time</label>
+                <span class="control-unit">protected reserve</span>
+              </div>
+              <div class="slider-number-row">
+                <input type="range" id="slider-reserve" min="0" max="90" step="5" value="30" oninput="syncReserveFromSlider(this.value)">
+                <input type="number" id="input-reserve" min="0" max="90" step="5" value="30" oninput="syncReserveFromNumber(this.value)">
+              </div>
+            </div>
+
+            <div class="control-group">
+              <div class="control-label-row">
+                <label class="control-label" for="input-known">Known-pattern first reviews (10 min each)</label>
+                <span class="control-unit" id="known-mins-label">80 min</span>
+              </div>
+              <div class="slider-number-row">
+                <input type="range" id="slider-known" min="0" max="20" step="1" value="8" oninput="syncKnownFromSlider(this.value)">
+                <input type="number" id="input-known" min="0" max="20" step="1" value="8" oninput="syncKnownFromNumber(this.value)">
+              </div>
+            </div>
+
+            <div class="control-group">
+              <div class="control-label-row">
+                <label class="control-label" for="input-ambig">Ambiguous first reviews (25 min each)</label>
+                <span class="control-unit" id="ambig-mins-label">100 min</span>
+              </div>
+              <div class="slider-number-row">
+                <input type="range" id="slider-ambig" min="0" max="12" step="1" value="4" oninput="syncAmbigFromSlider(this.value)">
+                <input type="number" id="input-ambig" min="0" max="12" step="1" value="4" oninput="syncAmbigFromNumber(this.value)">
+              </div>
+            </div>
+
+            <div class="control-group">
+              <div class="control-label-row">
+                <label class="control-label" for="input-returns">Return visits on existing cases (15 min each)</label>
+                <span class="control-unit" id="returns-mins-label">30 min</span>
+              </div>
+              <div class="slider-number-row">
+                <input type="range" id="slider-returns" min="0" max="10" step="1" value="2" oninput="syncReturnsFromSlider(this.value)">
+                <input type="number" id="input-returns" min="0" max="10" step="1" value="2" oninput="syncReturnsFromNumber(this.value)">
+              </div>
+            </div>
+          </div>
+
+          <!-- Output Panel -->
+          <div style="display: flex; flex-direction: column; gap: var(--space-md);">
+            <div class="kpi-strip">
+              <div class="kpi-tile">
+                <span class="kpi-label">Case Envelope</span>
+                <span class="kpi-val" id="kpi-envelope">180m</span>
+                <span class="kpi-sub" id="kpi-envelope-sub">210m − 30m reserve</span>
+              </div>
+              <div class="kpi-tile">
+                <span class="kpi-label">Total Demand</span>
+                <span class="kpi-val" id="kpi-demand">210m</span>
+                <span class="kpi-sub" id="kpi-visits-sub">12 new + 2 returns</span>
+              </div>
+              <div class="kpi-tile">
+                <span class="kpi-label">Envelope Margin</span>
+                <span class="kpi-val is-shortfall" id="kpi-margin">−30m</span>
+                <span class="kpi-sub" id="kpi-margin-sub">Shortfall before interruption</span>
+              </div>
+              <div class="kpi-tile">
+                <span class="kpi-label">New Cases</span>
+                <span class="kpi-val" id="kpi-new-cases">12</span>
+                <span class="kpi-sub">14 total review visits</span>
+              </div>
+            </div>
+
+            <div class="envelope-chart-box">
+              <div class="chart-legend">
+                <span class="legend-item"><span class="legend-swatch swatch-known"></span>Known-pattern</span>
+                <span class="legend-item"><span class="legend-swatch swatch-ambig"></span>Ambiguous</span>
+                <span class="legend-item"><span class="legend-swatch swatch-returns"></span>Return visits</span>
+                <span class="legend-item"><span class="legend-swatch swatch-reserve"></span>Calibration reserve</span>
+                <span class="legend-item"><span class="legend-swatch swatch-shortfall"></span>Over-envelope demand</span>
+              </div>
+              <div class="svg-chart-wrap" id="envelope-svg-container" aria-label="Review capacity envelope comparison chart">
+                <!-- Rendered dynamically via SVG -->
+              </div>
+            </div>
+
+            <div class="planner-alert status-error" id="envelope-diagnostic" aria-live="polite">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="asymmetric-split">
+        <div class="table-wrap">
+          <table class="briefing-table">
+            <thead>
+              <tr>
+                <th>Observation (Table 8.3)</th>
+                <th>Planning Response</th>
+                <th>Consequence to Make Explicit</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>More new cases than review attention can support</strong></td>
+                <td>Admit a smaller batch</td>
+                <td>Which recipients wait and when they hear</td>
+              </tr>
+              <tr>
+                <td><strong>One case class needs much longer review</strong></td>
+                <td>Separate its forecast or narrow its scope</td>
+                <td>The slower class does not inherit the easy-case promise</td>
+              </tr>
+              <tr>
+                <td><strong>Returns consume the reserve repeatedly</strong></td>
+                <td>Inspect the recurring return reason</td>
+                <td>Preparation, acceptance clarity or source quality may need work</td>
+              </tr>
+              <tr>
+                <td><strong>Urgent work displaces protected time</strong></td>
+                <td>Replan with the reviewer and owner</td>
+                <td>Existing promises change even if machine capacity does not</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <aside class="aside-box">
+          <div class="aside-heading">Forecast a range with its conditions attached</div>
+          <p style="font-size: 0.94rem; line-height: 1.55;">
+            Tariq needed a date for Operations; Nadia insisted a planning conversation cannot become a personal promise. Combining easy and ambiguous work into one average hides uncertainty in the presentation while leaving it inside the service.
+          </p>
+          <p style="font-size: 0.94rem; line-height: 1.55;">
+            Forecast an accepted evidence handoff separately from downstream physical confirmation, document the assumptions (reviewer availability, source refresh schedules, return share), and notify Operations while it can still adapt—not after the forecast date passes.
+          </p>
+        </aside>
+      </div>
+    </section>
+
+    <!-- SECTION 03: RESEARCH FINDINGS & EVIDENCE LIMITS -->
+    <section id="sec-evidence" class="narrative-section reveal-item">
+      <div class="section-header">
+        <div class="dossier-bar">
+          <div class="dossier-bar-left">
+            <span class="dossier-pill">Section 03</span>
+            <span class="dossier-meta">Empirical Field Evidence · Findings, Limits &amp; Bilingual Moves</span>
+          </div>
+          <span class="dossier-meta">7 Grounded Studies</span>
+        </div>
+        <h2>Faster delivery can coexist with weaker stability, eroded thinking, and uneven frontiers</h2>
+      </div>
+
+      <div class="prose-stack">
+        <p>
+          Adding AI preparation capacity does not supply a missing reviewer or resolve an ambiguous business fact. Across large-scale engineering, customer service, and consulting studies, local speed gains repeatedly appear alongside downstream instability, declining critical-thinking effort, or steep accuracy drops outside the system’s capability frontier.
+        </p>
+        <p>
+          Every finding below carries an explicit <strong>Evidence Limit</strong>—so leaders resist treating a single study as a universal staffing rule—paired with the practical <strong>Bilingual Move</strong> for service planning.
+        </p>
+      </div>
+
+      <!-- Visual comparison of the jagged frontier & experience gap -->
+      <div class="figure-card frontier-visual-card">
+        <div class="prose-stack">
+          <span class="tag-amber">Empirical Divergence</span>
+          <h3>Why averages mislead when work crosses a capability boundary</h3>
+          <p style="font-size: 0.95rem; color: var(--on-surface-variant);">
+            In Dell’Acqua et al.’s preregistered BCG experiment (758 consultants), GPT-4 boosted speed and output inside the frontier—but dropped correct answers by <strong>19 percentage points</strong> below unassisted consultants on a task outside it. Meanwhile, Brynjolfsson, Li &amp; Raymond (5,172 support workers) found novices gained both speed and quality while the most experienced workers gained slight speed as quality slipped slightly.
+          </p>
+        </div>
+        <div class="frontier-bars" aria-label="BCG and Support Worker Empirical Divergences">
+          <div class="bar-row">
+            <div class="bar-label-line">
+              <span>BCG inside capability frontier (speed)</span>
+              <span class="bar-num pos">+25.1% faster</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill pos" style="width: 75%;"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-label-line">
+              <span>BCG inside capability frontier (tasks completed)</span>
+              <span class="bar-num petrol">+12.2% tasks</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill petrol" style="width: 42%;"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-label-line">
+              <span>BCG outside frontier (correct-answer rate vs. unassisted)</span>
+              <span class="bar-num neg">−19.0 pp</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill neg" style="width: 62%;"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-label-line">
+              <span>Support workers overall (Brynjolfsson et al., 5,172 agents)</span>
+              <span class="bar-num petrol">+15.0% issues/hr</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill petrol" style="width: 50%;"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="filter-bar" role="group" aria-label="Filter research studies">
+        <span class="dossier-meta">Filter evidence:</span>
+        <button type="button" class="btn-chip active" id="filter-all" onclick="filterEvidence('all')">All Studies (7)</button>
+        <button type="button" class="btn-chip" id="filter-load" onclick="filterEvidence('load')">Workload &amp; Stability</button>
+        <button type="button" class="btn-chip" id="filter-judgment" onclick="filterEvidence('judgment')">Judgment &amp; Skill</button>
+        <button type="button" class="btn-chip" id="filter-enterprise" onclick="filterEvidence('enterprise')">Exposure &amp; Bank Rollouts</button>
+      </div>
+
+      <div class="evidence-grid" id="evidence-grid">
+        <article class="figure-card study-card" data-category="load">
+          <div class="study-header">
+            <span class="study-source">Google SRE Workbook · Ch. 17</span>
+            <span class="tag-amber">Workload &amp; Stability</span>
+          </div>
+          <h3 class="study-title">Recurring work crowds out improvement</h3>
+          <div class="study-trio">
+            <div class="trio-row">
+              <span class="trio-label">The Finding</span>
+              <p class="trio-text">Recurring operational demands displaced the very engineering work intended to reduce that operational load.</p>
+            </div>
+            <div class="trio-row">
+              <span class="trio-label limit">The Evidence Limit</span>
+              <p class="trio-text">Examples describe Google site reliability teams; their workload measures reflect that specific setting.</p>
+            </div>
+            <div class="trio-row">
+              <span class="trio-label move">The Bilingual Move</span>
+              <p class="trio-text">Ask what the team will still pay next month if every available hour clears this week’s queue. Protect Nadia’s version-comparison work.</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="figure-card study-card" data-category="load">
+          <div class="study-header">
+            <span class="study-source">2025 DORA Report · ~5,000 Pros</span>
+            <span class="tag-amber">Workload &amp; Stability</span>
+          </div>
+          <h3 class="study-title">Throughput rises while stability drops</h3>
+          <div class="study-trio">
+            <div class="trio-row">
+              <span class="trio-label">The Finding</span>
+              <p class="trio-text">Across nearly 5,000 technology professionals and 100+ qualitative hours, AI adoption correlated positively with delivery throughput but negatively with delivery stability.</p>
+            </div>
+            <div class="trio-row">
+              <span class="trio-label limit">The Evidence Limit</span>
+              <p class="trio-text">These are observational associations, not a controlled causal estimate or proof that human review queues caused instability.</p>
+            </div>
+            <div class="trio-row">
+              <span class="trio-label move">The Bilingual Move</span>
+              <p class="trio-text">Pair every speed metric with downstream quality and effort required to use the result. Ask where extra volume goes.</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="figure-card study-card" data-category="load">
+          <div class="study-header">
+            <span class="study-source">Alibaba Taobao RCT · 680,676 Chats</span>
+            <span class="tag-amber">Workload &amp; Stability</span>
+          </div>
+          <h3 class="study-title">Late human handoffs deteriorate service</h3>
+          <div class="study-trio">
+            <div class="trio-row">
+              <span class="trio-label">The Finding</span>
+              <p class="trio-text">In a 17-day RCT of 647 workers, overall duration fell, but ratings declined on AI-eligible chats. Technical escalations held quality; later emotional escalations ran longer with worse ratings and retrial outcomes.</p>
+            </div>
+            <div class="trio-row">
+              <span class="trio-label limit">The Evidence Limit</span>
+              <p class="trio-text">One platform over 17 days (5.8% AI-eligible, 17% rated) with an Alibaba co-author; escalation-timing splits need caution and give no Meridian staffing rule.</p>
+            </div>
+            <div class="trio-row">
+              <span class="trio-label move">The Bilingual Move</span>
+              <p class="trio-text">Spot signs that a case is becoming harder to recover, protect early intervention attention, and measure post-handoff quality.</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="figure-card study-card" data-category="judgment">
+          <div class="study-header">
+            <span class="study-source">CHI 2025 · 319 Knowledge Workers</span>
+            <span class="tag-petrol">Judgment &amp; Skill</span>
+          </div>
+          <h3 class="study-title">Confidence in AI vs. critical thinking</h3>
+          <div class="study-trio">
+            <div class="trio-row">
+              <span class="trio-label">The Finding</span>
+              <p class="trio-text">Higher confidence in AI was linked to lower self-reported critical-thinking effort, whereas confidence in one’s own task capability correlated with more critical thinking as work shifted to verification and integration.</p>
+            </div>
+            <div class="trio-row">
+              <span class="trio-label limit">The Evidence Limit</span>
+              <p class="trio-text">Self-reported survey behaviour; does not prove AI use inevitably damages individual thinking ability.</p>
+            </div>
+            <div class="trio-row">
+              <span class="trio-label move">The Bilingual Move</span>
+              <p class="trio-text">Design workflows so reviewers see underlying evidence—not just polished conclusions—and provide a low-friction route to disagree.</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="figure-card study-card" data-category="judgment">
+          <div class="study-header">
+            <span class="study-source">Brynjolfsson, Li &amp; Raymond · 5,172 Workers</span>
+            <span class="tag-petrol">Judgment &amp; Skill</span>
+          </div>
+          <h3 class="study-title">Divergent effects on novices and experts</h3>
+          <div class="study-trio">
+            <div class="trio-row">
+              <span class="trio-label">The Finding</span>
+              <p class="trio-text">Workers resolved 15% more issues/hour overall. Less experienced staff improved both speed and quality; the most experienced gained slight speed while quality fell slightly.</p>
+            </div>
+            <div class="trio-row">
+              <span class="trio-label limit">The Evidence Limit</span>
+              <p class="trio-text">Single support setting examining brief outages; leaves open how well skills persist after prolonged tool withdrawal or role transfer.</p>
+            </div>
+            <div class="trio-row">
+              <span class="trio-label move">The Bilingual Move</span>
+              <p class="trio-text">Evaluate novice and expert outcomes separately. Give novices supervised practice; verify suggestions help experts keep quality intact.</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="figure-card study-card" data-category="judgment">
+          <div class="study-header">
+            <span class="study-source">BCG Field Experiment · 758 Consultants</span>
+            <span class="tag-petrol">Judgment &amp; Skill</span>
+          </div>
+          <h3 class="study-title">The uneven technological frontier</h3>
+          <div class="study-trio">
+            <div class="trio-row">
+              <span class="trio-label">The Finding</span>
+              <p class="trio-text">Inside GPT-4’s frontier: +12.2% more tasks, +25.1% faster, higher quality. Outside the frontier on a managerial task: accuracy fell 19 percentage points below the unassisted group.</p>
+            </div>
+            <div class="trio-row">
+              <span class="trio-label limit">The Evidence Limit</span>
+              <p class="trio-text">Covers selected consulting tasks and one outside-frontier assignment; cannot estimate every complex operational case.</p>
+            </div>
+            <div class="trio-row">
+              <span class="trio-label move">The Bilingual Move</span>
+              <p class="trio-text">Practise difficult local decisions with and without assistance—such as distinguishing two valid identifiers from different dates.</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="figure-card study-card" data-category="enterprise">
+          <div class="study-header">
+            <span class="study-source">ILO 2025 · Standard Bank &amp; Maybank</span>
+            <span class="tag-positive">Exposure &amp; Bank Rollouts</span>
+          </div>
+          <h3 class="study-title">Exposure means transformation, not automatic capacity</h3>
+          <div class="study-trio">
+            <div class="trio-row">
+              <span class="trio-label">The Finding</span>
+              <p class="trio-text">ILO Working Paper 140 identifies job transformation as the broad pattern. Standard Bank reported &gt;39,000 active gen-AI users (72% of workforce); Maybank announced Copilot for 44,000 staff and a ServiceNow operations centre.</p>
+            </div>
+            <div class="trio-row">
+              <span class="trio-label limit">The Evidence Limit</span>
+              <p class="trio-text">Self-reported usage and partnership announcements leave open how individual workloads, reviewer capacity, or service outcomes changed.</p>
+            </div>
+            <div class="trio-row">
+              <span class="trio-label move">The Bilingual Move</span>
+              <p class="trio-text">When expanding access, specify what employees do differently and name who checks whether they have time and support to do it.</p>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <details class="inline-note">
+        <summary>Preserve the ability to investigate: What if the agent is paused for a day?</summary>
+        <div class="prose-stack" style="gap: var(--space-sm);">
+          <p style="font-size: 0.94rem;">
+            Junior staff historically learned by handling routine cases before stepping into exceptions. If AI absorbs all routine work and leaves only ambiguous edge cases with instructions to “learn quickly,” the apprenticeship route collapses.
+          </p>
+          <p style="font-size: 0.94rem;">
+            Ask three operational questions: <strong>Who could identify urgent cases if the agent paused for a day? Which work could continue manually? What institutional knowledge is needed to restore the service safely?</strong> Keep guided cases, source walkthroughs, and paired investigations on the schedule—protected before the queue is cleared, not after.
+          </p>
+        </div>
+      </details>
+    </section>
+
+    <!-- SECTION 04: WORKABLE TRANSITION AGREEMENT & RESISTANCE PLAYBOOK -->
+    <section id="sec-agreement" class="narrative-section reveal-item">
+      <div class="section-header">
+        <div class="dossier-bar">
+          <div class="dossier-bar-left">
+            <span class="dossier-pill">Section 04</span>
+            <span class="dossier-meta">Table 8.4, Toolkit Route 4 &amp; Resistance Playbook</span>
+          </div>
+          <span class="dossier-meta">Operating Agreement &amp; Diagnostic</span>
+        </div>
+        <h2>Turn role reassurance into an explicit operating agreement</h2>
+      </div>
+
+      <div class="prose-stack">
+        <p>
+          Individual targets based on accepted packs penalise reviewers who take on uncertain cases or catch serious defects that slow throughput to protect the service. When the work changes, leaders must resolve competing expectations rather than leaving employees to survive the week.
+        </p>
+        <p>
+          A short written transition agreement is an <strong>operating agreement</strong>—not a career guarantee, and not a substitute for authorised people or procurement processes when headcount or supplier changes are proposed. Mark each area below using Toolkit Route 4 statuses to check whether an assignment is ready to go live.
+        </p>
+      </div>
+
+      <div class="agreement-layout">
+        <div class="agreement-rows" id="agreement-rows">
+          <!-- Populated dynamically from grounded Table 8.4 data -->
+        </div>
+
+        <aside class="figure-card route4-summary" id="route4-summary" aria-live="polite">
+          <!-- Live readiness summary -->
+        </aside>
+      </div>
+
+      <!-- Resistance Playbook -->
+      <div class="figure-card playbook-card">
+        <div class="dossier-bar" style="margin-bottom: 0;">
+          <div class="dossier-bar-left">
+            <span class="dossier-pill">Playbook</span>
+            <span class="dossier-meta">Responding to Common Pushback Without Overpromising</span>
+          </div>
+        </div>
+
+        <div class="objection-tabs" role="group" aria-label="Select leadership objection">
+          <button type="button" class="btn-chip active" id="obj-btn-date" onclick="selectObjection('date')">Objection 01: “Why not one firm date?”</button>
+          <button type="button" class="btn-chip" id="obj-btn-adapt" onclick="selectObjection('adapt')">Objection 02: “People just need to adapt”</button>
+          <button type="button" class="btn-chip" id="obj-btn-obsolete" onclick="selectObjection('obsolete')">Quieter Objection: “Am I making myself unnecessary?”</button>
+        </div>
+
+        <div class="playbook-body" id="playbook-body" aria-live="polite">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- Two Checks & First Call Monday -->
+      <div class="section-header" style="margin-top: var(--space-md);">
+        <div class="dossier-bar">
+          <div class="dossier-bar-left">
+            <span class="dossier-pill">Action Checklist</span>
+            <span class="dossier-meta">Diagnostic &amp; Your First Call Monday</span>
+          </div>
+        </div>
+        <h3>Three moves before admitting the next batch</h3>
+      </div>
+
+      <div class="monday-grid">
+        <div class="figure-card thesis-card">
+          <span class="index-num">01 · MONDAY CALL</span>
+          <div class="thesis-title">Test the whole assignment</div>
+          <p class="thesis-body">Bring a reviewer and the manager allocating their time. Compare changed duties against protected periods, competent judgment, and specialist help—using an approved practice case without the designer beside them.</p>
+        </div>
+        <div class="figure-card thesis-card">
+          <span class="index-num">02 · MONDAY CALL</span>
+          <div class="thesis-title">Choose what waits</div>
+          <p class="thesis-body">Replan one overfull batch by case class and returns. Preserve the learning and calibration reserve and tell the affected operational recipient which commitment moved.</p>
+        </div>
+        <div class="figure-card thesis-card">
+          <span class="index-num">03 · MONDAY CALL</span>
+          <div class="thesis-title">Make support reviewable</div>
+          <p class="thesis-body">Distinguish an unfamiliar interface from a source, authority, or knowledge gap. Record the support owner and review trigger; keep changed allocations conditional until confirmed.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SOURCES FOOTER -->
+    <footer class="sources-footer">
+      <div>
+        <span class="dossier-meta" style="color: var(--on-surface);">Sources &amp; Grounding</span>
+        <p style="margin-top: var(--space-xs); max-width: none;">
+          Synthesised from <em>Leading Human–AI Teams</em>, Chapter 8: “Protecting Human Capacity, Judgment and Skills” (including the Meridian Bank pilot case, Figures 8.1–8.2, Tables 8.1–8.4, and Toolkit Route 4). Empirical findings cited within the chapter:
+        </p>
+      </div>
+      <ul class="sources-list">
+        <li>Peetz, Quesada Torres, Melo &amp; Bates — <em>Identifying and Recovering from Overload</em>, Ch. 17, <em>The Site Reliability Workbook</em> (Google).</li>
+        <li>Harvey &amp; DeBellis — <em>2025 DORA Report: State of AI-Assisted Software Development</em> (Google Cloud, Sep 2025).</li>
+        <li>Wang, Zhu, Feng, Lu &amp; Jia — <em>Agentic AI and Human-in-the-Loop Interventions: Field Experimental Evidence from Alibaba’s Customer Service Operations</em> (arXiv:2605.14830v2, Jun 2026).</li>
+        <li>International Labour Organization — <em>Generative AI and Jobs: A Refined Global Index of Occupational Exposure</em> (Working Paper 140, May 2025).</li>
+        <li>Lee et al. — <em>The Impact of Generative AI on Critical Thinking: Self-Reported Reductions in Cognitive Effort and Confidence Effects</em> (CHI 2025).</li>
+        <li>Brynjolfsson, Li &amp; Raymond — <em>Generative AI at Work</em>, <em>Quarterly Journal of Economics</em> 140(2), 2025, pp. 889–942.</li>
+        <li>Dell’Acqua et al. — <em>Navigating the Jagged Technological Frontier</em>, <em>Organization Science</em> 37(2), 2026, pp. 403–423.</li>
+        <li>ITWeb (Aug 2026) on Standard Bank Group active generative-AI adoption; Maybank press releases (Aug 2025 &amp; Oct 2026) on Microsoft 365 Copilot and ServiceNow agreements.</li>
+      </ul>
+    </footer>
+  </main>
+
+  <api-shim></api-shim>
+  <script>
+    /* ================================================================
+       STATE & DATA DEFINITIONS (Backticks used for all text strings)
+       ================================================================ */
+    const QUADRANTS = {
+      underresourced: {
+        id: `underresourced`,
+        badge: `Under-resourced`,
+        badgeClass: `tag-error`,
+        title: `Sound case judgment, no available time`,
+        interpretation: `The assignment is under-resourced. A capable reviewer without protected capacity becomes the service’s hidden queue.`,
+        action: `Reduce intake, remove competing duties, or agree explicit coverage before admitting more cases.`,
+        example: `Nadia holds the domain judgment to interpret conflicting replacement histories, but blocks on her calendar sit wedged between service queries and reporting work. Domain knowledge does not create two spare hours in the working day.`
+      },
+      workable: {
+        id: `workable`,
+        badge: `Workable`,
+        badgeClass: `tag-positive`,
+        title: `Readiness and capacity are demonstrated`,
+        interpretation: `A bounded assignment may be workable under clear scope and authority.`,
+        action: `Confirm decision authority, specialist escalation support, and an explicit review date when the task or case mix changes.`,
+        example: `After Maya and Nadia settle the protected periods, reserve 30 minutes for calibration and comparison improvements, and defer three known-pattern packs, the bounded assignment fits within 180 case-review minutes.`
+      },
+      undesigned: {
+        id: `undesigned`,
+        badge: `Role Gap`,
+        badgeClass: `tag-error`,
+        title: `Neither readiness nor time is established`,
+        interpretation: `The role has been announced before it is designed. Calling a person “resistant to AI” avoids a management resource decision.`,
+        action: `Rework the workload allocation and learning plan together before assigning independent acceptance decisions.`,
+        example: `Announcing a broad AI rollout target and expecting staff to absorb exception reviews without removed duties or practice cases leaves both capability and capacity missing.`
+      },
+      learning: {
+        id: `learning`,
+        badge: `Incomplete Learning Route`,
+        badgeClass: `tag-amber`,
+        title: `Available time, unsupported decisions`,
+        interpretation: `The learning route is incomplete. Having spare calendar hours or tool speed does not equal judgment on material exceptions.`,
+        action: `Provide guided walkthroughs, paired cases, and structured feedback against clear criteria before independent work.`,
+        example: `For an illustrative procurement analyst, an agent prepares invoice comparisons while the analyst checks exceptions. Being quick with the tool does not establish understanding of a disputed receipt.`
+      }
+    };
+
+    const SCENARIO_TO_QUADRANT = {
+      nadia_unprotected: {
+        quad: `underresourced`,
+        note: `Scenario: Nadia before calendar review — high case judgment, fragmented calendar.`
+      },
+      procurement: {
+        quad: `learning`,
+        note: `Scenario: Procurement analyst — has allocated time and tool fluency, needs paired practice on disputed receipts.`
+      },
+      nadia_bounded: {
+        quad: `workable`,
+        note: `Scenario: Nadia after Maya’s replan — protected 180m envelope + 30m reserve + confirmed authority.`
+      },
+      announced_role: {
+        quad: `undesigned`,
+        note: `Scenario: Unprepared rollout target — duties added via announcement without removed work or practice.`
+      }
+    };
+
+    const AGREEMENT_AREAS = [
+      {
+        id: `responsibilities`,
+        area: `Responsibilities`,
+        question: `What is starting, ending or changing?`,
+        evidence: `A task inventory with explicit exclusions (including Hana’s separate operational confirmation).`
+      },
+      {
+        id: `capacity`,
+        area: `Capacity`,
+        question: `What will be removed or covered?`,
+        evidence: `An allocation agreed with the relevant operational manager—including interruption rules.`
+      },
+      {
+        id: `capability`,
+        area: `Capability`,
+        question: `What must the person be able to assess?`,
+        evidence: `Approved practice cases and feedback against clear criteria, without the designer beside them.`
+      },
+      {
+        id: `authority`,
+        area: `Authority`,
+        question: `What can they challenge, pause or escalate?`,
+        evidence: `A route to return inadequate evidence or escalate to specialists without informal favours.`
+      },
+      {
+        id: `evaluation`,
+        area: `Evaluation`,
+        question: `How will contribution be judged?`,
+        evidence: `Expectations reflecting case difficulty, rework prevented, and learning—not raw pack counts.`
+      },
+      {
+        id: `review`,
+        area: `Review`,
+        question: `When will the arrangement be reconsidered?`,
+        evidence: `A named owner and a specific review date (renewed whenever task mix or evaluation grows).`
+      }
+    ];
+
+    const OBJECTIONS = {
+      date: {
+        title: `“We have two reviewers. Why can you not give me one firm completion date?”`,
+        response: `“Their available time, the mix of cases and the amount of returned work determine what we can reasonably forecast. We can give you an expectation for the selected batch, explain its assumptions and agree what we will do if those conditions change.”`,
+        commitment: `Use recent comparable cases, confirm protected availability, and inspect forecasts at the batch level rather than turning time estimates into individual productivity targets. Distinguish accepted evidence handoffs from downstream operational resolutions.`
+      },
+      adapt: {
+        title: `“We cannot design a different transition plan for everyone. People need to adapt.”`,
+        response: `“We can use a common process and still examine the actual work. The responsibilities and support differ. If we add review duties without allocating capacity, the delay will appear in the service whether or not we record it in the plan.”`,
+        commitment: `Adaptation is a shared responsibility: staff engage with learning and surface support needs, while leaders provide a credible assignment, clear expectations, and committed resources.`
+      },
+      obsolete: {
+        title: `“If I show the team how to do this, am I making myself unnecessary?”`,
+        response: `“I cannot settle future staffing decisions in this meeting. I can make the teaching part of your agreed workload, recognise the contribution and show you which decisions are being considered.”`,
+        commitment: `Answer strictly at the level of your authority—never offer reassurance you cannot keep. Make knowledge-sharing paid, visible work and invite the experienced analyst to shape evaluation cases and new guidance.`
+      }
+    };
+
+    let appState = {
+      selectedQuadrant: `underresourced`,
+      scenarioNote: ``,
+      envelope: {
+        protectedMins: 210,
+        reserveMins: 30,
+        knownCount: 8,
+        ambigCount: 4,
+        returnCount: 2,
+        preset: `proposed`
+      },
+      evidenceFilter: `all`,
+      route4: {
+        responsibilities: `confirmed`,
+        capacity: `conditional`,
+        capability: `confirmed`,
+        authority: `confirmed`,
+        evaluation: `conditional`,
+        review: `conditional`
+      },
+      selectedObjection: `date`
+    };
+
+    /* ================================================================
+       PERSISTENCE HELPERS (notebookAppApi)
+       ================================================================ */
+    async function persistState() {
+      try {
+        if (window.notebookAppApi && typeof window.notebookAppApi.setAppState === 'function') {
+          await window.notebookAppApi.setAppState(appState);
+        }
+      } catch (err) {
+        // Gracefully ignore when running outside host
+      }
+    }
+
+    async function hydrateState() {
+      try {
+        if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === 'function') {
+          const saved = await window.notebookAppApi.getAppState();
+          if (saved && typeof saved === 'object') {
+            if (saved.selectedQuadrant && QUADRANTS[saved.selectedQuadrant]) {
+              appState.selectedQuadrant = saved.selectedQuadrant;
+            }
+            if (typeof saved.scenarioNote === 'string') {
+              appState.scenarioNote = saved.scenarioNote;
+            }
+            if (saved.envelope && typeof saved.envelope === 'object') {
+              appState.envelope = Object.assign({}, appState.envelope, saved.envelope);
+            }
+            if (typeof saved.evidenceFilter === 'string') {
+              appState.evidenceFilter = saved.evidenceFilter;
+            }
+            if (saved.route4 && typeof saved.route4 === 'object') {
+              appState.route4 = Object.assign({}, appState.route4, saved.route4);
+            }
+            if (saved.selectedObjection && OBJECTIONS[saved.selectedObjection]) {
+              appState.selectedObjection = saved.selectedObjection;
+            }
+          }
+        }
+      } catch (err) {
+        // Fallback to defaults
+      }
+    }
+
+    /* ================================================================
+       NAVIGATION HELPER
+       ================================================================ */
+    function scrollToSection(id) {
+      const target = document.getElementById(id);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    /* ================================================================
+       INTERACTIVE 1: CAPABILITY & CAPACITY MAP
+       ================================================================ */
+    function selectQuadrant(quadId, fromScenario) {
+      if (!QUADRANTS[quadId]) return;
+      appState.selectedQuadrant = quadId;
+      if (!fromScenario) {
+        appState.scenarioNote = ``;
+      }
+
+      const ids = Object.keys(QUADRANTS);
+      for (let i = 0; i < ids.length; i++) {
+        const key = ids[i];
+        const btn = document.getElementById(`quad-btn-` + key);
+        if (btn) {
+          const isSelected = key === quadId;
+          btn.classList.toggle('selected', isSelected);
+          btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+        }
+      }
+
+      const q = QUADRANTS[quadId];
+      const panel = document.getElementById('quadrant-detail-panel');
+      if (panel) {
+        const scenarioBanner = appState.scenarioNote
+          ? `<div class="tag-petrol" style="align-self: flex-start;">${appState.scenarioNote}</div>`
+          : ``;
+        panel.innerHTML = `
+          ${scenarioBanner}
+          <div class="detail-meta-row">
+            <span class="${q.badgeClass}">${q.badge}</span>
+            <span class="dossier-meta">Table 8.1 Guidance</span>
+          </div>
+          <h3 style="margin-bottom: var(--space-xs);">${q.title}</h3>
+          <div class="detail-block">
+            <span class="detail-label">What the conversation reveals</span>
+            <p class="detail-text">${q.interpretation}</p>
+          </div>
+          <div class="detail-block">
+            <span class="detail-label">Useful management action</span>
+            <p class="detail-text">${q.action}</p>
+          </div>
+          <div class="detail-block" style="padding-top: var(--space-xs); border-top: var(--card-border);">
+            <span class="detail-label">Grounded chapter illustration</span>
+            <p class="detail-text" style="color: var(--on-surface-variant);">${q.example}</p>
+          </div>
+        `;
+      }
+      persistState();
+    }
+
+    function applyMapScenario(scenarioKey) {
+      const entry = SCENARIO_TO_QUADRANT[scenarioKey];
+      if (!entry) return;
+      appState.scenarioNote = entry.note;
+      selectQuadrant(entry.quad, true);
+    }
+
+    /* ================================================================
+       INTERACTIVE 2: REVIEW CAPACITY ENVELOPE SIMULATOR
+       ================================================================ */
+    function clampInt(val, min, max, fallback) {
+      const n = parseInt(val, 10);
+      if (isNaN(n)) return fallback;
+      return Math.max(min, Math.min(max, n));
+    }
+
+    function syncProtectedFromSlider(val) {
+      const n = clampInt(val, 60, 360, 210);
+      appState.envelope.protectedMins = n;
+      appState.envelope.preset = `custom`;
+      const numEl = document.getElementById('input-protected');
+      if (numEl) numEl.value = n;
+      updateEnvelopeView();
+    }
+    function syncProtectedFromNumber(val) {
+      const n = clampInt(val, 60, 360, 210);
+      appState.envelope.protectedMins = n;
+      appState.envelope.preset = `custom`;
+      const slEl = document.getElementById('slider-protected');
+      if (slEl) slEl.value = n;
+      updateEnvelopeView();
+    }
+
+    function syncReserveFromSlider(val) {
+      const n = clampInt(val, 0, 90, 30);
+      appState.envelope.reserveMins = n;
+      appState.envelope.preset = `custom`;
+      const numEl = document.getElementById('input-reserve');
+      if (numEl) numEl.value = n;
+      updateEnvelopeView();
+    }
+    function syncReserveFromNumber(val) {
+      const n = clampInt(val, 0, 90, 30);
+      appState.envelope.reserveMins = n;
+      appState.envelope.preset = `custom`;
+      const slEl = document.getElementById('slider-reserve');
+      if (slEl) slEl.value = n;
+      updateEnvelopeView();
+    }
+
+    function syncKnownFromSlider(val) {
+      const n = clampInt(val, 0, 20, 8);
+      appState.envelope.knownCount = n;
+      appState.envelope.preset = `custom`;
+      const numEl = document.getElementById('input-known');
+      if (numEl) numEl.value = n;
+      updateEnvelopeView();
+    }
+    function syncKnownFromNumber(val) {
+      const n = clampInt(val, 0, 20, 8);
+      appState.envelope.knownCount = n;
+      appState.envelope.preset = `custom`;
+      const slEl = document.getElementById('slider-known');
+      if (slEl) slEl.value = n;
+      updateEnvelopeView();
+    }
+
+    function syncAmbigFromSlider(val) {
+      const n = clampInt(val, 0, 12, 4);
+      appState.envelope.ambigCount = n;
+      appState.envelope.preset = `custom`;
+      const numEl = document.getElementById('input-ambig');
+      if (numEl) numEl.value = n;
+      updateEnvelopeView();
+    }
+    function syncAmbigFromNumber(val) {
+      const n = clampInt(val, 0, 12, 4);
+      appState.envelope.ambigCount = n;
+      appState.envelope.preset = `custom`;
+      const slEl = document.getElementById('slider-ambig');
+      if (slEl) slEl.value = n;
+      updateEnvelopeView();
+    }
+
+    function syncReturnsFromSlider(val) {
+      const n = clampInt(val, 0, 10, 2);
+      appState.envelope.returnCount = n;
+      appState.envelope.preset = `custom`;
+      const numEl = document.getElementById('input-returns');
+      if (numEl) numEl.value = n;
+      updateEnvelopeView();
+    }
+    function syncReturnsFromNumber(val) {
+      const n = clampInt(val, 0, 10, 2);
+      appState.envelope.returnCount = n;
+      appState.envelope.preset = `custom`;
+      const slEl = document.getElementById('slider-returns');
+      if (slEl) slEl.value = n;
+      updateEnvelopeView();
+    }
+
+    function loadEnvelopePreset(presetKey) {
+      const presets = {
+        proposed: { protectedMins: 210, reserveMins: 30, knownCount: 8, ambigCount: 4, returnCount: 2 },
+        revised: { protectedMins: 210, reserveMins: 30, knownCount: 5, ambigCount: 4, returnCount: 2 },
+        interruption: { protectedMins: 180, reserveMins: 30, knownCount: 5, ambigCount: 4, returnCount: 2 },
+        noreserve: { protectedMins: 210, reserveMins: 0, knownCount: 8, ambigCount: 4, returnCount: 2 }
+      };
+      const p = presets[presetKey];
+      if (!p) return;
+      appState.envelope = Object.assign({}, p, { preset: presetKey });
+      syncInputsToState();
+      updateEnvelopeView();
+    }
+
+    function syncInputsToState() {
+      const e = appState.envelope;
+      const pairs = [
+        ['protected', e.protectedMins],
+        ['reserve', e.reserveMins],
+        ['known', e.knownCount],
+        ['ambig', e.ambigCount],
+        ['returns', e.returnCount]
+      ];
+      for (let i = 0; i < pairs.length; i++) {
+        const sl = document.getElementById(`slider-` + pairs[i][0]);
+        const num = document.getElementById(`input-` + pairs[i][0]);
+        if (sl) sl.value = pairs[i][1];
+        if (num) num.value = pairs[i][1];
+      }
+    }
+
+    function updateEnvelopeView() {
+      const e = appState.envelope;
+      const knownMins = e.knownCount * 10;
+      const ambigMins = e.ambigCount * 25;
+      const returnMins = e.returnCount * 15;
+      const totalDemand = knownMins + ambigMins + returnMins;
+      const availableCaseEnvelope = Math.max(0, e.protectedMins - e.reserveMins);
+      const margin = availableCaseEnvelope - totalDemand;
+      const newCases = e.knownCount + e.ambigCount;
+      const totalVisits = newCases + e.returnCount;
+
+      const presetIds = ['proposed', 'revised', 'interruption', 'noreserve'];
+      for (let i = 0; i < presetIds.length; i++) {
+        const btn = document.getElementById(`preset-` + presetIds[i]);
+        if (btn) btn.classList.toggle('active', e.preset === presetIds[i]);
+      }
+
+      const setTxt = function(id, text) {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+      };
+
+      setTxt('known-mins-label', `${knownMins} min`);
+      setTxt('ambig-mins-label', `${ambigMins} min`);
+      setTxt('returns-mins-label', `${returnMins} min`);
+
+      setTxt('kpi-envelope', `${availableCaseEnvelope}m`);
+      setTxt('kpi-envelope-sub', `${e.protectedMins}m − ${e.reserveMins}m reserve`);
+      setTxt('kpi-demand', `${totalDemand}m`);
+      setTxt('kpi-visits-sub', `${newCases} new + ${e.returnCount} returns`);
+      setTxt('kpi-new-cases', `${newCases}`);
+
+      const marginEl = document.getElementById('kpi-margin');
+      if (marginEl) {
+        marginEl.classList.remove('is-shortfall', 'is-fit', 'is-warn');
+        if (margin < 0) {
+          marginEl.textContent = `−${Math.abs(margin)}m`;
+          marginEl.classList.add('is-shortfall');
+          setTxt('kpi-margin-sub', `Shortfall before interruption`);
+        } else if (margin === 0) {
+          marginEl.textContent = `0m`;
+          marginEl.classList.add('is-warn');
+          setTxt('kpi-margin-sub', `Full: zero interruption buffer`);
+        } else {
+          marginEl.textContent = `+${margin}m`;
+          marginEl.classList.add('is-fit');
+          setTxt('kpi-margin-sub', `Spare interruption buffer`);
+        }
+      }
+
+      renderEnvelopeSvg(e.protectedMins, e.reserveMins, availableCaseEnvelope, knownMins, ambigMins, returnMins, totalDemand);
+      renderEnvelopeDiagnostic(e, availableCaseEnvelope, totalDemand, margin, returnMins);
+      persistState();
+    }
+
+    function renderEnvelopeSvg(protectedMins, reserveMins, envelopeMins, knownMins, ambigMins, returnMins, totalDemand) {
+      const container = document.getElementById('envelope-svg-container');
+      if (!container) return;
+
+      const maxScale = Math.max(protectedMins, totalDemand + reserveMins, 240);
+      const vbW = 540;
+      const vbH = 168;
+      const leftPad = 112;
+      const rightPad = 24;
+      const plotW = vbW - leftPad - rightPad;
+      const toW = function(mins) {
+        return Math.max(0, (mins / maxScale) * plotW);
+      };
+
+      const envX = leftPad + toW(envelopeMins);
+      const capCaseW = toW(envelopeMins);
+      const capResW = toW(reserveMins);
+
+      const fitDemand = Math.min(totalDemand, envelopeMins);
+      const overDemand = Math.max(0, totalDemand - envelopeMins);
+
+      const dKnownW = toW(knownMins);
+      const dAmbigW = toW(ambigMins);
+      const dRetW = toW(returnMins);
+      const dOverX = leftPad + toW(envelopeMins);
+      const dOverW = toW(overDemand);
+
+      const tickStep = maxScale > 300 ? 60 : 30;
+      let ticksSvg = ``;
+      for (let t = 0; t <= maxScale; t += tickStep) {
+        const tx = leftPad + toW(t);
+        ticksSvg += `
+          <line x1="${tx}" y1="18" x2="${tx}" y2="128" stroke="var(--outline-variant)" stroke-width="1" />
+          <text x="${tx}" y="148" text-anchor="middle" fill="var(--on-surface-variant)" font-family="var(--font-label)" font-size="11">${t}m</text>
+        `;
+      }
+
+      const overOverlay = overDemand > 0
+        ? `<rect x="${dOverX}" y="82" width="${dOverW}" height="28" fill="none" stroke="var(--error)" stroke-width="2" stroke-dasharray="4 2" rx="2" />
+           <text x="${dOverX + dOverW / 2}" y="76" text-anchor="middle" fill="var(--error)" font-family="var(--font-label)" font-size="11" font-weight="600">+${overDemand}m over</text>`
+        : ``;
+
+      const reserveLabel = reserveMins > 0
+        ? `<text x="${leftPad + capCaseW + capResW / 2}" y="53" text-anchor="middle" fill="var(--on-surface)" font-family="var(--font-label)" font-size="10">${reserveMins}m</text>`
+        : ``;
+
+      container.innerHTML = `
+        <svg viewBox="0 0 ${vbW} ${vbH}" role="img" aria-label="Protected time vs case demand chart">
+          ${ticksSvg}
+          <text x="0" y="53" fill="var(--on-surface)" font-family="var(--font-label)" font-size="11" font-weight="600">PROTECTED POOL</text>
+          <rect x="${leftPad}" y="34" width="${capCaseW}" height="28" fill="var(--secondary-soft)" stroke="var(--secondary)" stroke-width="1.5" rx="2" />
+          <text x="${leftPad + capCaseW / 2}" y="52" text-anchor="middle" fill="var(--secondary)" font-family="var(--font-label)" font-size="11" font-weight="600">${envelopeMins}m review envelope</text>
+          <rect x="${leftPad + capCaseW}" y="34" width="${capResW}" height="28" fill="var(--data-context)" rx="2" />
+          ${reserveLabel}
+
+          <text x="0" y="100" fill="var(--on-surface)" font-family="var(--font-label)" font-size="11" font-weight="600">BATCH DEMAND</text>
+          <rect x="${leftPad}" y="82" width="${dKnownW}" height="28" fill="var(--data-1)" rx="2" />
+          <rect x="${leftPad + dKnownW}" y="82" width="${dAmbigW}" height="28" fill="var(--data-2)" />
+          <rect x="${leftPad + dKnownW + dAmbigW}" y="82" width="${dRetW}" height="28" fill="var(--data-3)" rx="2" />
+          ${overOverlay}
+
+          <line x1="${envX}" y1="22" x2="${envX}" y2="128" stroke="var(--outline)" stroke-width="2" stroke-dasharray="4 3" />
+          <text x="${envX}" y="14" text-anchor="middle" fill="var(--on-surface)" font-family="var(--font-label)" font-size="11" font-weight="600">LIMIT: ${envelopeMins}m</text>
+        </svg>
+      `;
+    }
+
+    function renderEnvelopeDiagnostic(e, envelopeMins, totalDemand, margin, returnMins) {
+      const box = document.getElementById('envelope-diagnostic');
+      if (!box) return;
+      box.classList.remove('status-error', 'status-warn', 'status-ok');
+
+      if (e.reserveMins === 0) {
+        box.classList.add('status-error');
+        box.innerHTML = `
+          <span class="planner-alert-title">Improvement reserve surrendered (0 min protected)</span>
+          <span class="planner-alert-body">Clearing this batch by cutting the 30-minute calibration and comparison block leaves Nadia rereading returned packs line by line next month. Protect improvement time before promising intake.</span>
+        `;
+      } else if (margin < 0) {
+        const deferKnown = Math.ceil(Math.abs(margin) / 10);
+        box.classList.add('status-error');
+        box.innerHTML = `
+          <span class="planner-alert-title">Batch exceeds qualified review envelope by ${Math.abs(margin)} minutes</span>
+          <span class="planner-alert-body">Table 8.3 response: admit a smaller batch and make explicit which recipients wait and when they hear. For example, deferring ${deferKnown} known-pattern first review(s) restores fit while protecting the ${e.reserveMins}m calibration reserve.</span>
+        `;
+      } else if (returnMins > envelopeMins * 0.25) {
+        box.classList.add('status-warn');
+        box.innerHTML = `
+          <span class="planner-alert-title">Returns consume ${Math.round((returnMins / Math.max(1, envelopeMins)) * 100)}% of the review envelope</span>
+          <span class="planner-alert-body">Table 8.3 response: inspect the recurring return reason (missing evidence, changed source, repaired identifier, or presentation). Otherwise a return allowance subsidises avoidable rework.</span>
+        `;
+      } else if (margin === 0) {
+        box.classList.add('status-warn');
+        box.innerHTML = `
+          <span class="planner-alert-title">Fits exact envelope—with zero interruption buffer</span>
+          <span class="planner-alert-body">The batch fits ${envelopeMins} case-review minutes while preserving the ${e.reserveMins}m reserve. Calling all ${envelopeMins}m available does not make an uninterrupted day probable: agree beforehand what waits if an urgent service query arrives.</span>
+        `;
+      } else {
+        box.classList.add('status-ok');
+        box.innerHTML = `
+          <span class="planner-alert-title">Bounded batch fits with ${margin}m interruption reserve</span>
+          <span class="planner-alert-body">Case demand (${totalDemand}m) sits inside the ${envelopeMins}m envelope, keeping ${e.reserveMins}m for calibration and ${margin}m buffer. Confirm Nadia’s authority covers the ${e.ambigCount} ambiguous case(s) and keep Hana’s confirmation separate.</span>
+        `;
+      }
+    }
+
+    /* ================================================================
+       INTERACTIVE 3: EMPIRICAL EVIDENCE FILTER
+       ================================================================ */
+    function filterEvidence(category) {
+      appState.evidenceFilter = category;
+      const btns = ['all', 'load', 'judgment', 'enterprise'];
+      for (let i = 0; i < btns.length; i++) {
+        const b = document.getElementById(`filter-` + btns[i]);
+        if (b) b.classList.toggle('active', btns[i] === category);
+      }
+
+      const cards = document.querySelectorAll('#evidence-grid .study-card');
+      for (let j = 0; j < cards.length; j++) {
+        const cardCat = cards[j].getAttribute('data-category');
+        const show = category === 'all' || cardCat === category;
+        cards[j].classList.toggle('is-hidden', !show);
+      }
+      persistState();
+    }
+
+    /* ================================================================
+       INTERACTIVE 4: TRANSITION AGREEMENT & RESISTANCE PLAYBOOK
+       ================================================================ */
+    function renderAgreementRows() {
+      const container = document.getElementById('agreement-rows');
+      if (!container) return;
+
+      let html = ``;
+      for (let i = 0; i < AGREEMENT_AREAS.length; i++) {
+        const item = AGREEMENT_AREAS[i];
+        const status = appState.route4[item.id] || `conditional`;
+        html += `
+          <div class="agreement-row">
+            <div>
+              <div class="agreement-area">${item.area}</div>
+              <div class="agreement-q">${item.question}</div>
+              <div class="agreement-evidence">Workable evidence: ${item.evidence}</div>
+            </div>
+            <div class="select-group">
+              <label class="select-label" for="route4-select-${item.id}">Route 4 Status</label>
+              <select id="route4-select-${item.id}" onchange="updateRoute4Status('${item.id}', this.value)">
+                <option value="confirmed" ${status === 'confirmed' ? 'selected' : ''}>Confirmed</option>
+                <option value="conditional" ${status === 'conditional' ? 'selected' : ''}>Conditional</option>
+                <option value="unavailable" ${status === 'unavailable' ? 'selected' : ''}>Unavailable</option>
+              </select>
+            </div>
+          </div>
+        `;
+      }
+      container.innerHTML = html;
+      updateRoute4Summary();
+    }
+
+    function updateRoute4Status(areaId, val) {
+      appState.route4[areaId] = val;
+      updateRoute4Summary();
+      persistState();
+    }
+
+    function updateRoute4Summary() {
+      const summary = document.getElementById('route4-summary');
+      if (!summary) return;
+
+      let confirmed = 0;
+      let conditional = 0;
+      let unavailable = 0;
+      const keys = Object.keys(appState.route4);
+      for (let i = 0; i < keys.length; i++) {
+        const s = appState.route4[keys[i]];
+        if (s === 'confirmed') confirmed++;
+        else if (s === 'conditional') conditional++;
+        else unavailable++;
+      }
+
+      const authBlocked = appState.route4.authority === 'unavailable' || appState.route4.capability === 'unavailable';
+      const capBlocked = appState.route4.capacity === 'unavailable';
+
+      let verdictClass = `status-ok`;
+      let verdictTitle = `Agreement confirmed across all six areas`;
+      let verdictText = `The transition agreement is workable. Link it to the service capacity worksheet and renew when task mix or evaluation grows.`;
+
+      if (authBlocked) {
+        verdictClass = `status-error`;
+        verdictTitle = `Assignment blocked: authority or mandatory capability unavailable`;
+        verdictText = `Chapter rule: unavailable authority or a missing mandatory qualification blocks the affected assignment. Neither problem can be solved by weakening acceptance checks.`;
+      } else if (capBlocked) {
+        verdictClass = `status-error`;
+        verdictTitle = `Additional intake blocked: capacity unavailable`;
+        verdictText = `Chapter rule: missing capacity blocks additional intake even when the reviewer is capable. Do not use evenings to hide an allocation conflict.`;
+      } else if (unavailable > 0) {
+        verdictClass = `status-error`;
+        verdictTitle = `${unavailable} commitment(s) unavailable`;
+        verdictText = `Resolve missing commitments with the accountable owner before expanding intake.`;
+      } else if (conditional > 0) {
+        verdictClass = `status-warn`;
+        verdictTitle = `Conditional assignment (${conditional} item(s) pending)`;
+        verdictText = `A changed allocation remains conditional until the authorised manager confirms coverage, evaluation expectations, and a specific review date.`;
+      }
+
+      summary.innerHTML = `
+        <div class="dossier-meta">Toolkit Route 4 · Commitment Gate</div>
+        <h3 style="margin: 0;">Transition Readiness Status</h3>
+        <div class="status-counts">
+          <div class="status-pill-box">
+            <span class="count" style="color: var(--positive);">${confirmed}</span>
+            <span class="lbl">Confirmed</span>
+          </div>
+          <div class="status-pill-box">
+            <span class="count" style="color: var(--tertiary);">${conditional}</span>
+            <span class="lbl">Conditional</span>
+          </div>
+          <div class="status-pill-box">
+            <span class="count" style="color: var(--error);">${unavailable}</span>
+            <span class="lbl">Unavailable</span>
+          </div>
+        </div>
+        <div class="planner-alert ${verdictClass}">
+          <span class="planner-alert-title">${verdictTitle}</span>
+          <span class="planner-alert-body">${verdictText}</span>
+        </div>
+        <div style="border-top: var(--card-border); padding-top: var(--space-sm); font-size: 0.88rem; color: var(--on-surface-variant);">
+          <strong>Boundary reminder:</strong> This operating agreement records duties, support, and allocation. Any headcount, hiring, contractor, or supplier change must route through authorised people or procurement processes.
+        </div>
+      `;
+    }
+
+    function selectObjection(key) {
+      const item = OBJECTIONS[key];
+      if (!item) return;
+      appState.selectedObjection = key;
+
+      const keys = ['date', 'adapt', 'obsolete'];
+      for (let i = 0; i < keys.length; i++) {
+        const btn = document.getElementById(`obj-btn-` + keys[i]);
+        if (btn) btn.classList.toggle('active', keys[i] === key);
+      }
+
+      const body = document.getElementById('playbook-body');
+      if (body) {
+        body.innerHTML = `
+          <div>
+            <span class="detail-label">The Objection</span>
+            <p style="font-family: var(--font-headline); font-size: 1.18rem; line-height: 1.35; margin-top: var(--space-xs); color: var(--on-surface);">${item.title}</p>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: var(--space-sm);">
+            <div>
+              <span class="detail-label" style="color: var(--positive);">The Bilingual Response</span>
+              <p style="margin-top: var(--space-xs); font-size: 0.96rem;">${item.response}</p>
+            </div>
+            <div style="background: var(--surface-container); padding: var(--space-sm) var(--space-md); border-radius: var(--rounded);">
+              <span class="detail-label" style="color: var(--tertiary);">Required Accompanying Decision</span>
+              <p style="margin-top: 2px; font-size: 0.9rem; color: var(--on-surface-variant);">${item.commitment}</p>
+            </div>
+          </div>
+        `;
+      }
+      persistState();
+    }
+
+    /* ================================================================
+       SCROLL REVEAL & BOOTSTRAP
+       ================================================================ */
+    function initScrollReveals() {
+      const els = document.querySelectorAll('.reveal-item');
+      if (!('IntersectionObserver' in window)) {
+        for (let i = 0; i < els.length; i++) els[i].classList.add('is-visible');
+        return;
+      }
+      const obs = new IntersectionObserver(function(entries, observer) {
+        for (let i = 0; i < entries.length; i++) {
+          if (entries[i].isIntersecting) {
+            entries[i].target.classList.add('is-visible');
+            observer.unobserve(entries[i].target);
+          }
+        }
+      }, { threshold: 0.08 });
+      for (let j = 0; j < els.length; j++) {
+        obs.observe(els[j]);
+      }
+    }
+
+    async function initApp() {
+      await hydrateState();
+      selectQuadrant(appState.selectedQuadrant, Boolean(appState.scenarioNote));
+      syncInputsToState();
+      updateEnvelopeView();
+      filterEvidence(appState.evidenceFilter);
+      renderAgreementRows();
+      selectObjection(appState.selectedObjection);
+      initScrollReveals();
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === 'function') {
+        window.notebookAppApi.notifyAppReady();
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>

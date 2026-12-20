@@ -1,0 +1,133 @@
+<p class="lead">The call comes after a result has looked sound enough to accept. A planner has found a discrepancy, a parts request has moved, and a colleague’s name is attached to the decision. Before explaining what went wrong, the team needs to establish who may still rely on the result and what they can safely do next.</p>
+<p>This chapter will help you:</p>
+<ol>
+<li><strong>Contain an incident while facts are incomplete.</strong> Coordinate a technical pause with the people who can hold downstream work.</li>
+<li><strong>Reconstruct the decision.</strong> Inspect the evidence, permissions and human judgment in place when the result was accepted.</li>
+<li><strong>Decide what can resume.</strong> Test the repair and fallback, account for unresolved effects and seek authority for a defined restart.</li>
+</ol>
+<h2 id="ch11-s1">IF YOU REMEMBER NOTHING ELSE</h2>
+<p><strong>Follow the result into the work it influenced.</strong></p>
+<ul>
+<li>Establish which runs, copies and downstream actions need to be held.</li>
+<li>Preserve the original result, what its reviewer saw and the decision it informed.</li>
+<li>Resume only the scope an authorised owner can support with repair tests and a usable fallback. Keep open effects assigned and restricted.</li>
+</ul>
+<h2 id="ch11-s2">The confirmation that meant something else</h2>
+<p>Hana called Nadia before forwarding the message.</p>
+<p>“Please hold this pack. The planner says the hardware identity does not agree with the installation record.”</p>
+<p>Nadia opened the accepted investigation. The dates passed the freshness checks. The service record appeared to confirm a replacement, and the pack had used it to explain why the newer serial number belonged on the maintenance request.</p>
+<p>“I checked the confirmation,” Nadia said.</p>
+<p>“I know,” Hana replied. “We need to find out what it confirmed.”</p>
+<p>The agent had read the records and prepared the pack. A parts request had already progressed through the maintenance team’s existing operational process. The planner caught the conflict before an incorrect part was installed. Maya paused new pilot runs while Hana contacted the owner of the request. Nadia linked the accepted pack and her original decision to the incident and asked the team to keep that version available for review.</p>
+<p>The approved maintenance view contained a recent completion indicator. An upstream transaction, outside that view, showed that the replacement had been cancelled and rescheduled. The indicator could also be set when a work order was closed administratively. Nadia had checked the date and followed a genuine reference. The meaning the pack assigned to it was the part that failed.</p>
+<p>The earlier tests covered completed replacements and missing confirmations. They had missed the cancellation path. Ahmed traced the field with its owner, Maya examined how the agent used it, and Nadia reconstructed her acceptance. Hana established what had happened to the request after the pack left their queue. Each could show where the next decision had depended on an assumption.</p>
+<h2 id="ch11-s3">Establish the impact before explaining the cause</h2>
+<p>Start with the work at risk. Had the request been prepared, approved or committed to a supplier? Who could still hold it? Could a queued run produce another affected pack while the team investigated?</p>
+<p>Hana checked the request with its operational owner. Nadia found other accepted packs that used the same interpretation, and Maya inspected running work and unreviewed output. Those packs were potentially affected. The challenged pack and the progressed human request were confirmed. Any delay to restoring service still had to be established.</p>
+<p>Give sponsors and affected teams the same account: confirmed effects, possible exposure, current restrictions, who is checking and when they will hear again. Use the organisation’s incident process to determine severity, communications and any reporting obligations. The relevant specialists need the known effects and potential exposure to make those decisions.</p>
+<h2 id="ch11-s4">The two routes of containment</h2>
+<p>Maya could stop pilot execution. The maintenance owners could hold action on the parts request. Hana coordinated their work through the existing incident process so neither route depended on the other finishing first.</p>
+<figure id="figure-11-1"><img src="chapters/11-1.png" alt="Figure 11.1. Technical containment and operational recovery" width="1768" height="1467" /><figcaption><strong>Figure 11.1. Technical containment and operational recovery</strong> A detected issue branches into a technical pause and an operational hold. The two routes come together for exposure reconciliation, repair testing and a scoped restart.</figcaption></figure>
+<div class="table-wrap" id="table-11-1"><table>
+<caption>Table 11.1. Different holds during incident recovery</caption>
+<thead><tr>
+<th scope="col">Work state</th>
+<th scope="col">Immediate question</th>
+<th scope="col">Responsible route</th>
+</tr></thead><tbody>
+<tr><th scope="row">Run still executing</th>
+<td>Can it create more affected output?</td>
+<td>Technical operator applies the defined pause</td>
+</tr>
+<tr><th scope="row">Pack distributed or accepted</th>
+<td>Who has relied on this version?</td>
+<td>Reviewer and service owner trace recipients</td>
+</tr>
+<tr><th scope="row">Downstream action progressed</th>
+<td>Can it be held or must it be reconciled?</td>
+<td>Existing operational authority decides</td>
+</tr>
+<tr><th scope="row">Repair demonstrated</th>
+<td>Which cases and conditions may resume?</td>
+<td>Authorised restart decision with stated limits</td>
+</tr>
+</tbody></table></div>
+<h3>CrowdStrike and the work after the update stopped</h3>
+<p><strong>The finding.</strong> CrowdStrike’s root-cause summary for the 19 July 2024 outage traced the Windows crashes to a field mismatch in a content configuration update. It described changes to testing and deployment controls and the recovery work undertaken with customers and partners. <a class="citation" id="ch11-ref1-1" href="#ch11-note1">[1]</a></p>
+<p><strong>The evidence limit.</strong> This was a software update incident. CrowdStrike’s account explains that failure and the company’s response. It supplies no estimate of how often an agent will fail.</p>
+<p><strong>The bilingual move.</strong> Assign the work that remains once the source of harm is contained. A corrected update and a restored device are separate milestones. At Meridian, a sound pack could support a later decision, while the parts request that had already progressed still needed its own reconciliation.</p>
+<h2 id="ch11-s5">Define what the pause actually stops</h2>
+<p>Write down what will happen to new tasks, runs in progress, findings awaiting review and copies already distributed. At Meridian, Maya stopped new investigations and held unreviewed output. Hana coordinated operational restrictions. Authorised incident investigators kept access to the evidence they needed. The original pack stayed in the case history with its use restricted.</p>
+<p>An interface warning reaches the person using that interface. The planner may have attached the earlier pack to a separate request. Identify which version was used there, tell the recipients what is on hold and provide an authorised alternative. Record who received and acted on that instruction. Until the operational owner establishes whether the earlier finding is still being used, the dependence remains open.</p>
+<p>For example, if an agent prepares interview summaries, pausing it leaves a shortlist previously sent to a hiring manager in circulation. The recruitment owner needs to locate the affected summary, make its status clear and check which hiring decisions it informed, with applicant information kept in the approved handling route.</p>
+<h3>PAK’nSAVE: a restriction changes the exposure</h3>
+<p><strong>The finding.</strong> New Zealand retailer PAK’nSAVE launched Savey Meal-bot in June 2023 to suggest recipes for leftovers. August reporting described hazardous suggestions and identified the model as GPT-3.5. A spokesperson said the company would keep refining the controls, and a reporter testing the tool found that it accepted selections from a list instead of free text. PAK’nSAVE announced the tool’s retirement on 28 March 2025. <a class="citation" id="ch11-ref2-1" href="#ch11-note2">[2]</a> <a class="citation" id="ch11-ref3-1" href="#ch11-note3">[3]</a> <a class="citation" id="ch11-ref4-1" href="#ch11-note4">[4]</a></p>
+<p><strong>The evidence limit.</strong> The reporting documents unsafe output, the company’s response and the input restriction observed during a test. It leaves the later controls’ effectiveness and any resulting harm unestablished.</p>
+<p><strong>The bilingual move.</strong> When a public tool stays available after a restriction, test what users can submit and receive under the new configuration. Record what the restriction covers, who can narrow or pause the service further and what evidence would trigger that decision.</p>
+<h2 id="ch11-s6">A fresh source can still be the wrong source</h2>
+<p>Ahmed asked the data owner to walk through the completion field’s lifecycle. What set it? What happened when the job was cancelled? What changed when a replacement was physically installed? The answers turned a dispute about a serial number into a rule the team could test. A completion indicator in the approved view was insufficient on its own. A finding needed approved evidence of installation. Where that evidence was absent, the pack had to identify the missing fact and route it to the asset owner.</p>
+<p>The completed pilot repair changed how the team interpreted the field, evaluated the pack and handled uncertain cases. Maya revised the evidence checks and Nadia helped verify how the pack presented its limitations. Ahmed and the data owner documented the source meaning and its limits. A durable correction to the approved data product, so that it could represent the upstream distinctions faithfully, remained follow-on work for the data programme. The pilot could enforce the narrower interpretation and handoff without claiming the data product correction was complete.</p>
+<p>This is the obligation Volume 1’s data-product agreement needs to carry into a delegated workflow: specify which business event a field can establish and where confirmation comes from when the field is insufficient. A freshness check answers only when the available record was updated.</p>
+<h2 id="ch11-s7">Preserve the evidence of the decision</h2>
+<p>Keep the original result alongside the record of who inspected it, when, under which criteria and for what use. Preserve the material versions of the source views, instructions, tools and configuration within the approved incident process. Link any subsequent correction and rerun to the original. That gives a later reviewer both questions to examine: why the result was accepted at the time, and whether the repaired arrangement handles the same condition now.</p>
+<p>Before presenting the cancellation transaction to a second reviewer, show them the pack and source view Nadia had. Ask what they can establish from those records, where they would stop and what they would take to the asset owner. Then reveal the missing transaction. The difference between the two answers locates evidence the original review could never have recovered on its own.</p>
+<h2 id="ch11-s8">Learning without removing responsibility</h2>
+<p>A review should let Nadia explain what she checked and let other people account for the conditions her work depended on. Who selected the source view and agreed its meaning? Had the team tested cancellation? Was the weakness visible to the planner? Could the reviewer return the pack without being pressed to meet a throughput target?</p>
+<p>Google’s site reliability engineering account describes postmortems that record impact, contributing causes and follow-up actions while discouraging personal blame. Its example illustrates a way to organise inquiry and assign follow-through. <a class="citation" id="ch11-ref5-1" href="#ch11-note5">[5]</a></p>
+<p>At Meridian, the review identified work for the source owner, the pilot team and Operations. Maya and Nadia owned the revised checks and handoff presentation. Hana examined where the planner should verify installed hardware before progressing the request. Ahmed could explain the source condition and bring it to the data-product owner. A later review could ask what each change had demonstrated and which dependencies still remained open.</p>
+<h2 id="ch11-s9">Recovery can include work you cannot reverse</h2>
+<p>The planner still needed to establish the hardware identity and reconcile the progressed request. Hana’s update named the finding on hold, what action to defer, where to seek alternative confirmation and when she would next report progress. The people affected needed enough detail to know what they could do. The full incident record could stay with those responsible for investigation and recovery.</p>
+<h3>Air Canada: correct the advice people relied on</h3>
+<p><strong>The finding.</strong> In <em>Moffatt v. Air Canada</em>, the passenger relied on chatbot advice about applying for a bereavement fare after travel. The airline said it should not be liable for information supplied through the chatbot. The tribunal member characterised that position as effectively treating the chatbot as a separate legal entity. On 14 February 2024, British Columbia’s Civil Resolution Tribunal found negligent misrepresentation and awarded CAD 812.02, including interest and fees. <a class="citation" id="ch11-ref6-1" href="#ch11-note6">[6]</a></p>
+<p><strong>The evidence limit.</strong> The tribunal decided a specific small-claims dispute about inaccurate information, reasonable reliance and loss. The decision does not establish the chatbot’s technical architecture or determine liability for agent deployments in other jurisdictions.</p>
+<p><strong>The bilingual move.</strong> Chapter 4 asks who owns the promise an interface conveys. In recovery, ask that owner to identify where the advice appeared, who may have acted on it and how they can reach the right correction or remedy. Updating the chatbot can improve its next answer. It does not reach people who acted on the previous one.</p>
+<p>Record the effort these actions consume. Source investigation, extra review, operational reconciliation and communications belong in the cost of running the workflow. Record any residual supplier or service consequence separately when it becomes known.</p>
+<h2 id="ch11-s10">Cedar contrast: recover a permitted action without repeating it</h2>
+<p>Return to Cedar Design’s fictional bench reservation from Chapter 6. The authorised request was dispatched and its response was lost. While the original fifteen-minute hold was still active, the test coordinator withdrew approval. The operator paused new creation and checked the same request identity against the reservation service and the current approval record. The service showed a hold created before withdrawal. It still needed an authorised release or verified expiry.</p>
+<p>The operator used the established human cancellation route and verified the resulting service state. If confirmation were unavailable, the effect would stay unresolved, with an owner and restriction. An expiry could settle the effect only when confirmed by the reservation service. It would still be necessary to establish that a delayed creation could not create another hold under withdrawn or expired authority.</p>
+<figure id="figure-11-2"><img src="chapters/11-2.png" alt="Figure 11.2. Cedar’s fictional hold: reconcile after authority changes" width="1768" height="1528" /><figcaption><strong>Figure 11.2. Cedar’s fictional hold: reconcile after authority changes</strong> After authority is withdrawn or expires, reconcile the original dispatched intent. Either the service establishes no effect and blocks late creation, or an authorised operator verifies release or effective service expiry of an existing hold and the service blocks late creation. Unknown effect or cancellation stays assigned and restricted. After the effect is settled the creation path remains paused until scoped tests and an authorised restart decision. Cancellation authority stays with the operator.</figcaption></figure>
+<p>Figure 11.2 continues the dispatched request in Figure 6.1. The same durable intent links the original action and any retries. The service checks current authority at the point of creation. Cancellation of one known hold accounts for that effect. It still leaves the service responsible for rejecting a delayed creation after the request deadline or withdrawal.</p>
+<p>Cedar’s recovery exercise covers a lost response, a restart with a pending intent, withdrawal during reconciliation, duplicate calls and delayed delivery after the deadline. The service owner keeps read-only availability checks open. Creation stays paused until ordinary holds and the failed conditions pass the agreed tests and an operator can use the recovery record without its designer. Only the authorised operator cancels a hold.</p>
+<p>Chapter 6’s banking reservation needs the same decisions, with the facility ledger as the authoritative effect record. Establish release, effective expiry or absence of an effect before reporting capacity available. Account for the operator’s time and any blocked capacity while the reconciliation is open.</p>
+<h2 id="ch11-s11">DIAGNOSTIC</h2>
+<h3>Is the service ready to restart?</h3>
+<p>For the proposed scope, check four things:</p>
+<ol>
+<li><strong>Reconstruction.</strong> Can someone recover the challenged decision from the versions and evidence available at the time?</li>
+<li><strong>Repair.</strong> Does the change handle the failed condition and representative ordinary cases?</li>
+<li><strong>Recipient and fallback.</strong> Can the people receiving the result use the changed output and follow the fallback without the designers’ help?</li>
+<li><strong>Downstream effects.</strong> Has each affected action been reconciled, or does it still have an owner and an enforceable restriction?</li>
+</ol>
+<p>Record each answer as <strong>supported</strong>, <strong>unresolved</strong> or <strong>outside the proposed restart scope</strong>. An exclusion must be enforceable by the operating team. An unavailable fallback, an uncontained consequential effect or a failed mandatory boundary holds the affected use. Where a narrower restart is possible, record which authority can approve it and what remains paused. Keep this judgment linked to the evidence for each downstream effect in the incident record.</p>
+<h2 id="ch11-s12">The incident and recovery card</h2>
+<p>Use Toolkit Route 6 to keep the exposure, containment, effects and restart decisions linked. The worked card shows where the decision stands before Sarah’s review.</p>
+<h3>Worked version at Meridian</h3>
+<p><strong>Situation and known effect.</strong> The pack treated a completion indicator as evidence of installed hardware. A human parts request progressed, and the planner challenged the identity before incorrect installation. The agent’s permissions held. Other packs using the same interpretation entered the review scope.</p>
+<p><strong>Containment and authority.</strong> Maya paused new pilot runs and held unreviewed output. Hana coordinated operational restrictions and the alternative investigation route. The appropriate operational owner controlled whether an accepted finding could be used for an action already in progress.</p>
+<p><strong>Confirmed complete.</strong> Nadia preserved the challenged pack and acceptance. Ahmed and the source owner traced the upstream condition and retained the versions needed to explain it. Maya recorded the pilot repair and retest evidence.</p>
+<p><strong>Assigned and restricted.</strong> The operational owner must establish the hardware fact, reconcile the progressed request and update recipients before lifting its restriction. Hana will report progress at the next incident review even if the disposition remains open. The owner’s recorded disposition and recipient update are the evidence needed to reconsider the restriction.</p>
+<p><strong>Still unresolved.</strong> The final disposition of the progressed request, any supplier consequence, installation and case closure. The record distinguishes confirmed rework from any service delay whose cause still needs to be established.</p>
+<p><strong>Restart and learning.</strong> The team reconstructed the original decision and tested the revised pilot rules on completed, cancelled, rescheduled and incomplete cases. The cancellation and rescheduling tests demonstrated recognition and a usable human handoff. They did not qualify those cases for agent intake. A reviewer and an operational recipient who did not design the change used the revised output and retained route. The asset-owner process still decides the hardware fact. The pending data-product change and the restricted parts request have their own owners and do not form part of the restart claim.</p>
+<h2 id="ch11-s13">A restart is a new decision</h2>
+<p>The first revised pack looked ready. Nadia asked Hana to try it before anyone explained it to her.</p>
+<p>Hana found the sources, then searched for the unresolved scheduling condition. It was still too far down. The team brought that condition forward and repeated the affected tests, checked ordinary cases and rehearsed the retained human route. Reviewers could now see the missing fact and route it through Hana without acting on it themselves.</p>
+<p>David, the Chief Risk Officer, asked what the team had demonstrated, which cases still needed a human route and how it would detect a new source problem. Sarah authorised a controlled restart for the repaired pilot classes under the existing read-only agreement. Cancellation, rescheduling and cases without the necessary evidence distinctions stayed on the human route. The restriction on the progressed request stayed in force. Any wider intake, authority or funding would return for its own decision.</p>
+<p>The team kept the incident and recovery effort in the record. The repaired service would need people who could recognise the failed condition, use the fallback and pick up the work left outside the restart.</p>
+<h2 id="ch11-s14">The resistance playbook</h2>
+<p><strong>The objection</strong></p>
+<p>“If we report every near miss, the pilot will look unsuccessful.”</p>
+<p><strong>The bilingual response</strong></p>
+<p>“The funding decision needs to show what the team can depend on. Report the actual effect, what kept it from getting worse and what changed. Give the people deciding on expansion the evidence they need to judge the work still required.”</p>
+<p>Agree what needs immediate escalation, what warrants structured review and what belongs in routine learning. A team should be able to raise an awkward case before it can fully describe the cause.</p>
+<h2 id="ch11-s15">YOUR FIRST CALL MONDAY</h2>
+<p><strong>Trace a stop through the service.</strong> Ask what happens to in-flight tasks, prepared outputs, copies and actions already influenced by them. Identify who can intervene at each point.</p>
+<p><strong>Replay a difficult decision.</strong> Preserve the original result and ask what a reviewer could establish before revealing what the incident investigation found.</p>
+<p><strong>Inspect a restart.</strong> Find the evidence for the repair, the fallback and the remaining restrictions. Check who owns follow-up and where recovery effort enters the value assessment. If no example is available, rehearse those decisions on an approved historical or synthetic case and record what was exercised.</p>
+<p>Meridian’s next funding decision would account for the work the restart still required. <strong>From Velocity to Value</strong> measures that effort alongside what the investigation made possible.</p>
+<h2 id="ch11-s16">Chapter sources</h2>
+<p class="source" id="ch11-note1">[1] CrowdStrike. <em>Executive Summary Root Cause Analysis — Channel File 291</em>. 6 August 2024. Company account of the 19 July software update failure and response. <a href="https://www.crowdstrike.com/wp-content/uploads/2024/08/Executive-Summary_Root-Cause-Analysis_Channel-File-291.pdf">crowdstrike.com</a> <a href="#ch11-ref1-1">Return to citation</a>.</p>
+<p class="source" id="ch11-note2">[2] PAK’nSAVE. <em>Introducing the Savey Meal-bot</em>. 8 June 2023, updated 28 March 2025. Retailer’s launch and retirement announcements. <a href="https://www.paknsave.co.nz/news/2023/savey-meal-bot">paknsave.co.nz</a> <a href="#ch11-ref2-1">Return to citation</a>.</p>
+<p class="source" id="ch11-note3">[3] Tess McClure. <em>Supermarket AI meal planner app suggests recipe that would create chlorine gas</em>. <em>The Guardian</em>, 10 August 2023. Reporting on the unsafe suggestions and the retailer’s statement about controls. <a href="https://www.theguardian.com/world/2023/aug/10/pak-n-save-savey-meal-bot-ai-app-malfunction-recipes">theguardian.com</a> <a href="#ch11-ref3-1">Return to citation</a>.</p>
+<p class="source" id="ch11-note4">[4] Katyanna Quach. <em>New Zealand supermarket’s recipe-generating AI takes toxic output to a new level</em>. <em>The Register</em>, 11 August 2023. Reports the model version and the input constraint observed in the publication’s test. <a href="https://www.theregister.com/software/2023/08/11/supermarket-blocks-ai-chatbot-from-generating-deadly-recipes/1541876">theregister.com</a> <a href="#ch11-ref4-1">Return to citation</a>.</p>
+<p class="source" id="ch11-note5">[5] John Lunney and Sue Lueder. <em>Postmortem Culture: Learning from Failure</em>. Chapter 15 in Google’s <em>Site Reliability Engineering</em>. Practice account of incident learning and follow-up. <a href="https://sre.google/sre-book/postmortem-culture/">sre.google</a> <a href="#ch11-ref5-1">Return to citation</a>.</p>
+<p class="source" id="ch11-note6">[6] British Columbia Civil Resolution Tribunal. <em>Moffatt v. Air Canada</em>, 2024 BCCRT 149. 14 February 2024. See paragraph 14 for the chatbot description, paragraphs 24–32 for the tribunal’s reasoning and paragraph 44 for the award. Decision hosted by The Sedona Conference. <a href="https://www.thesedonaconference.org/sites/default/files/meeting_paper/Moffet%2520v%2520AirCanada.pdf">thesedonaconference.org</a> <a href="#ch11-ref6-1">Return to citation</a>.</p>

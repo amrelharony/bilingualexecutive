@@ -1,0 +1,2161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="narrative">
+  <meta name="design-style" content="briefing">
+  <title>Selecting Work for AI Agents — Leading Human-AI Teams</title>
+  <style>
+    :root {
+      color-scheme: light;
+
+      /* 1. Briefing style tokens */
+      --background: #faf9f5;
+      --surface-container-low: #ffffff;
+      --surface-container: #f1efe8;
+      --surface-container-high: #e6e2d6;
+
+      --on-surface: #17181a;
+      --on-surface-variant: #56585c;
+
+      --outline: #17181a;
+      --outline-variant: #dedad0;
+      --outline-button: #c8c4b8;
+
+      --primary: #17181a;
+      --on-primary: #faf9f5;
+      --primary-container: #f2b705;
+      --on-primary-container: #17181a;
+      --secondary: #1f4e5f;
+      --on-secondary: #ffffff;
+      --tertiary: #785008;
+      --tertiary-container: #f5e6c4;
+      --error: #b42318;
+      --error-container: #fdeceb;
+      --on-error: #ffffff;
+
+      /* Data series */
+      --data-1: #1f4e5f;
+      --data-2: #d99000;
+      --data-3: #2b6e52;
+      --data-4: #b84a39;
+      --data-context: #c4bfb2;
+
+      /* Fonts */
+      --font-headline: 'Source Serif 4', Georgia, serif;
+      --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+      --font-label: 'Geist Mono', monospace;
+
+      /* Shape */
+      --rounded: 0.25rem;
+      --rounded-lg: 0.375rem;
+      --rounded-full: 0.25rem;
+
+      /* Style effects */
+      --section-rule: 1.5px solid var(--outline);
+      --card-border: 1px solid var(--outline-variant);
+      --badge-radius: 2px;
+      --heading-tracking: -0.02em;
+      --label-tracking: 0.08em;
+
+      /* 2. Shared semantic & foundation tokens */
+      --positive: #2b6e52;
+      --positive-container: #e6f2ec;
+      --warning: #785008;
+      --warning-container: #f5e6c4;
+      --focus: #1f4e5f;
+
+      /* Narrative type scale */
+      --display-size: clamp(2.5rem, 1.5rem + 4vw, 4.25rem);
+      --headline-size: clamp(1.75rem, 1.25rem + 1.9vw, 2.5rem);
+      --subhead-size: clamp(1.2rem, 1.05rem + 0.55vw, 1.45rem);
+      --body-size: clamp(1rem, 0.96rem + 0.22vw, 1.125rem);
+      --label-size: clamp(0.72rem, 0.7rem + 0.12vw, 0.8rem);
+
+      /* Spacing scale */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 5.5rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.62;
+      -webkit-font-smoothing: antialiased;
+    }
+    header { position: static !important; }
+
+    .page-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-2xl);
+      padding: var(--space-xl) var(--space-lg) var(--space-3xl);
+      max-width: 1120px;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Focus rings */
+    :focus-visible {
+      outline: 2.5px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    /* Typography */
+    h1, h2, h3, h4 {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      letter-spacing: var(--heading-tracking);
+      color: var(--on-surface);
+      margin: 0;
+    }
+    p {
+      margin: 0;
+      max-width: 65ch;
+    }
+    p + p {
+      margin-top: var(--space-md);
+    }
+
+    /* Briefing Defining Treatment 1: Dossier bar */
+    .dossier-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      border-bottom: var(--section-rule);
+      padding-bottom: var(--space-sm);
+      margin-bottom: var(--space-md);
+    }
+    .dossier-bar-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+    .dossier-pill {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      font-family: var(--font-body);
+      font-weight: 700;
+      font-size: 0.6875rem;
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--badge-radius);
+      display: inline-block;
+    }
+    .dossier-meta {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+      text-transform: uppercase;
+    }
+
+    /* Briefing Defining Treatment 2: Serif headline + petrol-slate standfirst */
+    .hero-title {
+      font-size: var(--display-size);
+      line-height: 1.06;
+      max-width: 18ch;
+    }
+    .standfirst {
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: var(--subhead-size);
+      line-height: 1.42;
+      color: var(--secondary);
+      margin-top: var(--space-md);
+      max-width: 62ch;
+    }
+
+    .section-title {
+      font-size: var(--headline-size);
+      line-height: 1.12;
+      max-width: 28ch;
+    }
+    .section-deck {
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: clamp(1rem, 0.95rem + 0.3vw, 1.1875rem);
+      color: var(--secondary);
+      margin-top: var(--space-xs);
+      max-width: 62ch;
+    }
+
+    /* Briefing Defining Treatment 3: Crisp white bordered figure cards */
+    .figure-card {
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+    }
+    .figure-card .value {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-variant-numeric: lining-nums tabular-nums;
+      font-size: clamp(1.75rem, 1.4rem + 1.2vw, 2.35rem);
+      line-height: 1.1;
+      color: var(--on-surface);
+    }
+
+    /* Briefing Defining Treatment 4: Numbered index badges */
+    .index-num {
+      font-family: var(--font-label);
+      font-weight: 600;
+      font-size: var(--label-size);
+      color: var(--secondary);
+      background: var(--surface-container);
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--badge-radius);
+      display: inline-block;
+      letter-spacing: 0.06em;
+    }
+
+    /* Briefing Defining Treatment 5: Warm stone methodology callout */
+    .aside-box {
+      background: var(--surface-container);
+      border-top: var(--section-rule);
+      padding: var(--space-lg);
+      border-radius: 0 0 var(--rounded-lg) var(--rounded-lg);
+    }
+    .aside-box-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      color: var(--tertiary);
+      margin-bottom: var(--space-xs);
+    }
+
+    /* Layout structures */
+    .hero-section {
+      display: grid;
+      gap: var(--space-lg);
+    }
+    .takeaway-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+      gap: var(--space-md);
+      margin-top: var(--space-sm);
+    }
+    .takeaway-card {
+      display: grid;
+      gap: var(--space-sm);
+      align-content: start;
+    }
+    .takeaway-card h3 {
+      font-size: 1.2rem;
+      line-height: 1.25;
+    }
+    .takeaway-card p {
+      font-size: 0.95rem;
+      color: var(--on-surface-variant);
+      line-height: 1.55;
+    }
+
+    .anchor-banner {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+      margin-top: var(--space-sm);
+    }
+    .quote-rule {
+      border-left: 3px solid var(--primary-container);
+      padding-left: var(--space-md);
+      font-family: var(--font-headline);
+      font-size: clamp(1.15rem, 1.05rem + 0.4vw, 1.35rem);
+      line-height: 1.38;
+      color: var(--on-surface);
+    }
+
+    /* Section wrapper */
+    .narrative-section {
+      display: grid;
+      gap: var(--space-lg);
+      padding-top: var(--space-md);
+    }
+
+    /* Two-column editorial split */
+    .editorial-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.25fr);
+      gap: var(--space-xl);
+      align-items: start;
+    }
+    .editorial-split-reverse {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      gap: var(--space-xl);
+      align-items: start;
+    }
+
+    /* Buttons */
+    .btn {
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: 0.9rem;
+      line-height: 1.2;
+      padding: 0.65rem 1rem;
+      border-radius: var(--rounded);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-sm);
+      min-height: 44px;
+      border: 1px solid transparent;
+      transition: background-color var(--dur-micro) var(--ease-out),
+                  color var(--dur-micro) var(--ease-out),
+                  border-color var(--dur-micro) var(--ease-out),
+                  transform var(--dur-micro) var(--ease-out);
+    }
+    .btn:active {
+      transform: translateY(1px);
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+    .btn-primary:hover {
+      background: var(--secondary);
+      border-color: var(--secondary);
+    }
+    .btn-secondary {
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+      border-color: var(--outline-button);
+    }
+    .btn-secondary:hover {
+      background: var(--surface-container);
+      border-color: var(--outline);
+    }
+    .btn-secondary[aria-pressed="true"],
+    .btn-choice[aria-pressed="true"] {
+      background: var(--secondary);
+      color: var(--on-secondary);
+      border-color: var(--secondary);
+    }
+    .btn-danger-outline {
+      background: var(--surface-container-low);
+      color: var(--error);
+      border-color: var(--outline-button);
+    }
+    .btn-danger-outline:hover {
+      background: var(--error-container);
+      border-color: var(--error);
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      align-items: center;
+    }
+
+    /* Tags & Status Chips */
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 0.25rem 0.55rem;
+      border-radius: var(--rounded);
+      background: var(--tertiary-container);
+      color: var(--tertiary);
+    }
+    .tag-positive {
+      background: var(--positive-container);
+      color: var(--positive);
+    }
+    .tag-secondary {
+      background: var(--surface-container);
+      color: var(--secondary);
+    }
+    .tag-error {
+      background: var(--error-container);
+      color: var(--error);
+    }
+
+    /* Interactive Queue Triage (Section 1) */
+    .queue-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+    .queue-card {
+      display: grid;
+      gap: var(--space-md);
+      align-content: space-between;
+      container-type: inline-size;
+    }
+    .queue-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-sm);
+      border-bottom: var(--card-border);
+      padding-bottom: var(--space-sm);
+    }
+    .queue-label {
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      color: var(--on-surface-variant);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .route-options {
+      display: grid;
+      gap: var(--space-xs);
+    }
+    .route-btn {
+      width: 100%;
+      justify-content: flex-start;
+      text-align: left;
+      font-size: 0.85rem;
+      padding: 0.55rem 0.75rem;
+    }
+    .route-feedback {
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--rounded);
+      font-size: 0.875rem;
+      line-height: 1.5;
+      background: var(--surface-container);
+      border-left: 3px solid var(--outline-variant);
+    }
+    .route-feedback.is-correct {
+      background: var(--positive-container);
+      border-left-color: var(--positive);
+    }
+    .route-feedback.is-misrouted {
+      background: var(--warning-container);
+      border-left-color: var(--warning);
+    }
+
+    /* Discovery & Repair Tabs (Inline switcher inside Section 2) */
+    .case-switcher {
+      display: grid;
+      gap: var(--space-md);
+    }
+    .discovery-chain {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+    .chain-step {
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md);
+      display: grid;
+      gap: var(--space-xs);
+      align-content: start;
+    }
+    .chain-step.is-reversal {
+      background: var(--surface-container);
+      border-top: var(--section-rule);
+    }
+
+    /* Table 3.1 */
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md) var(--space-lg);
+    }
+    .dossier-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.92rem;
+    }
+    .dossier-table th {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+      padding: var(--space-sm) var(--space-md) var(--space-sm) 0;
+      border-bottom: var(--section-rule);
+    }
+    .dossier-table td {
+      padding: var(--space-md) var(--space-md) var(--space-md) 0;
+      border-bottom: var(--card-border);
+      vertical-align: top;
+    }
+    .dossier-table tr:last-child td {
+      border-bottom: 0;
+    }
+    .dossier-table tr.is-highlighted {
+      background: var(--surface-container);
+    }
+    .dossier-table .num-col {
+      text-align: right;
+      font-family: var(--font-label);
+      font-variant-numeric: tabular-nums;
+      padding-right: 0;
+    }
+    .dossier-table th.num-col {
+      text-align: right;
+      padding-right: 0;
+    }
+
+    /* Evidence Limits Cards (Section 3) */
+    .evidence-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+    .evidence-card {
+      display: grid;
+      gap: var(--space-sm);
+      align-content: start;
+    }
+    .evidence-card h3 {
+      font-size: 1.15rem;
+    }
+    .evidence-part {
+      font-size: 0.88rem;
+      line-height: 1.5;
+    }
+    .evidence-part strong {
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--secondary);
+      display: block;
+      margin-bottom: 2px;
+    }
+    .evidence-part.is-limit strong {
+      color: var(--tertiary);
+    }
+
+    /* SVG Charts */
+    .chart-box {
+      width: 100%;
+      min-height: 220px;
+    }
+    .chart-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    /* Harbour Arrangement Comparison (Section 4) */
+    .arrangement-panel {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+
+    /* Four Delegation Gates (Section 5) */
+    .gates-container {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+    .gate-list {
+      display: grid;
+      gap: var(--space-sm);
+    }
+    .gate-step-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-md);
+      padding: var(--space-md);
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      cursor: pointer;
+      text-align: left;
+      min-height: 54px;
+      font-family: var(--font-body);
+      color: var(--on-surface);
+      transition: background-color var(--dur-micro) var(--ease-out),
+                  border-color var(--dur-micro) var(--ease-out);
+    }
+    .gate-step-btn:hover {
+      background: var(--surface-container);
+    }
+    .gate-step-btn[aria-pressed="true"] {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+    .gate-step-btn[aria-pressed="true"] .index-num {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+    }
+    .gate-step-title {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: 1.08rem;
+    }
+    .gate-detail-grid {
+      display: grid;
+      gap: var(--space-md);
+    }
+    .gate-sub-block {
+      background: var(--surface-container);
+      padding: var(--space-md);
+      border-radius: var(--rounded);
+      border-left: 3px solid var(--secondary);
+    }
+    .gate-sub-block.is-missing {
+      border-left-color: var(--tertiary);
+    }
+
+    /* Diagnostic & Selection Record Workbench (Section 6) */
+    .workbench-card {
+      display: grid;
+      gap: var(--space-lg);
+    }
+    .diagnostic-list {
+      display: grid;
+      gap: var(--space-md);
+    }
+    .diagnostic-item {
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md);
+      background: var(--background);
+      display: grid;
+      gap: var(--space-sm);
+    }
+    .diagnostic-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: var(--space-md);
+    }
+    .diagnostic-question {
+      font-weight: 600;
+      font-size: 1rem;
+      max-width: 52ch;
+    }
+    .field-group {
+      display: grid;
+      gap: var(--space-xs);
+    }
+    .field-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+    }
+    .text-input, .select-input {
+      font-family: var(--font-body);
+      font-size: 0.92rem;
+      color: var(--on-surface);
+      background: var(--surface-container-low);
+      border: 1px solid var(--outline-button);
+      border-radius: var(--rounded);
+      padding: 0.55rem 0.75rem;
+      min-height: 44px;
+      width: 100%;
+    }
+    .select-input {
+      padding-right: 2rem;
+    }
+    .builder-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+    .sentence-preview {
+      background: var(--surface-container);
+      border-top: var(--section-rule);
+      padding: var(--space-lg);
+      border-radius: 0 0 var(--rounded-lg) var(--rounded-lg);
+      font-family: var(--font-headline);
+      font-size: clamp(1.1rem, 1rem + 0.35vw, 1.3rem);
+      line-height: 1.45;
+    }
+    .sentence-preview strong {
+      color: var(--secondary);
+      text-decoration: underline;
+      text-decoration-color: var(--primary-container);
+      text-decoration-thickness: 2px;
+      text-underline-offset: 3px;
+    }
+    .verdict-banner {
+      padding: var(--space-md) var(--space-lg);
+      border-radius: var(--rounded-lg);
+      border: var(--card-border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-md);
+    }
+    .verdict-banner.is-ready {
+      background: var(--positive-container);
+      border-color: var(--positive);
+    }
+    .verdict-banner.is-blocked {
+      background: var(--warning-container);
+      border-color: var(--warning);
+    }
+    .status-msg {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--secondary);
+      min-height: 1.2em;
+    }
+
+    /* Four Decision Rights & Resistance (Section 7) */
+    .rights-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+    .monday-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+
+    /* Footer / Sources */
+    .sources-footer {
+      border-top: var(--section-rule);
+      padding-top: var(--space-lg);
+      display: grid;
+      gap: var(--space-md);
+    }
+    .sources-list {
+      margin: 0;
+      padding-left: var(--space-lg);
+      display: grid;
+      gap: var(--space-xs);
+      font-size: 0.875rem;
+      color: var(--on-surface-variant);
+      max-width: 78ch;
+    }
+
+    /* Scroll reveal utility */
+    .reveal-item {
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity var(--dur-long) var(--ease-out),
+                  transform var(--dur-long) var(--ease-out);
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 820px) {
+      .anchor-banner,
+      .editorial-split,
+      .editorial-split-reverse,
+      .arrangement-panel,
+      .gates-container {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+    @media (max-width: 640px) {
+      .page-grid {
+        padding: var(--space-md) var(--space-md) var(--space-2xl);
+        gap: var(--space-xl);
+      }
+      .figure-card {
+        padding: var(--space-md);
+      }
+      .btn-row {
+        align-items: stretch;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+
+<script>
+  window.notebookAppApi = {
+    getAppState() {
+      return JSON.parse(sessionStorage.getItem('human-ai:briefing:03'));
+    },
+    setAppState(state) {
+      sessionStorage.setItem('human-ai:briefing:03', JSON.stringify(state));
+    },
+    triggerFileDownload({ content, filename }) {
+      const file = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(file);
+      link.download = filename;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    }
+  };
+</script>
+</head>
+<body>
+  <main class="page-grid">
+
+    <!-- OPENING BRIEFING HEADER -->
+    <header class="hero-section">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">Chapter 3 Briefing</span>
+          <span class="dossier-meta">Leading Human-AI Teams · Service Intake &amp; Selection</span>
+        </div>
+        <span class="dossier-meta">Meridian Trust &amp; Harbour Learning</span>
+      </div>
+
+      <div>
+        <h1 class="hero-title">Selecting Work for AI Agents</h1>
+        <p class="standfirst">
+          Three requests reach the same queue: one needs a rule, one may benefit from an agent, and one needs a person to establish a missing fact. Routing all three through one pilot makes the demonstration busier and the service harder to run.
+        </p>
+      </div>
+
+      <div class="anchor-banner">
+        <div class="aside-box">
+          <div class="aside-box-label">If You Remember Nothing Else</div>
+          <blockquote class="quote-rule" style="margin:0;">
+            Select a bounded problem whose result you can evaluate and use. Missing evidence and unclear authority are reasons to redesign the assignment, not instructions for the model to sound more confident.
+          </blockquote>
+        </div>
+
+        <div class="figure-card">
+          <div class="dossier-meta" style="margin-bottom: var(--space-xs);">Core Selection Discipline</div>
+          <p style="font-size: 0.95rem;">
+            A recurring task is not automatically a good candidate for agent execution. Examine the simplest adequate alternative first—including improving the underlying data or process—before committing to autonomous steps.
+          </p>
+        </div>
+      </div>
+
+      <div class="takeaway-grid">
+        <article class="figure-card takeaway-card">
+          <span class="index-num">01</span>
+          <h3>The problem before the proposal</h3>
+          <p>Define the waiting recipient, their current workaround, and the service baseline before selecting an AI capability.</p>
+        </article>
+        <article class="figure-card takeaway-card">
+          <span class="index-num">02</span>
+          <h3>The alternatives worth comparing</h3>
+          <p>Match validation rules, reviewable assistance, bounded agents, and human fact-finding to distinct parts of a workflow.</p>
+        </article>
+        <article class="figure-card takeaway-card">
+          <span class="index-num">03</span>
+          <h3>The selection decision</h3>
+          <p>A candidate proceeds only when value, evidence, consequences, and capacity are each settled; scores must never hide judgment.</p>
+        </article>
+      </div>
+    </header>
+
+    <!-- SECTION 1: THREE ITEMS FROM THE SAME QUEUE -->
+    <section class="narrative-section" aria-labelledby="sec-queue-title">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">01 · Intake Triage</span>
+          <span class="dossier-meta">Meridian Trust ATM Hardware Exceptions</span>
+        </div>
+        <span class="dossier-meta" id="triage-progress-label">0 of 3 items routed</span>
+      </div>
+
+      <div>
+        <h2 class="section-title" id="sec-queue-title">One queue label hid three completely different interventions</h2>
+        <p class="section-deck">
+          Nadia brought three ATM hardware investigations that looked identical at intake: all were labelled “data-quality exceptions.” Test routing each item before reading how the team split the work.
+        </p>
+      </div>
+
+      <div class="queue-grid" id="queue-triage-grid">
+        <!-- Item 1 -->
+        <article class="figure-card queue-card" id="triage-card-1">
+          <div>
+            <div class="queue-card-header">
+              <span class="index-num">CASE 01</span>
+              <span class="queue-label">Label: Data-quality exception</span>
+            </div>
+            <h3 style="margin-top: var(--space-sm); font-size: 1.2rem;">Stale Extract Beyond Policy Age</h3>
+            <p style="margin-top: var(--space-xs); font-size: 0.93rem; color: var(--on-surface-variant);">
+              The hardware extract attached to the ticket is older than policy allows. A current approved extract is required before anyone can read the serial numbers.
+            </p>
+          </div>
+          <div class="route-options" role="group" aria-label="Select route for Case 01">
+            <button type="button" class="btn btn-secondary route-btn" id="q1-btn-rule" onclick="selectQueueRoute(1, 'rule')">Route to fixed validation rule</button>
+            <button type="button" class="btn btn-secondary route-btn" id="q1-btn-agent" onclick="selectQueueRoute(1, 'agent')">Route to bounded agent pilot</button>
+            <button type="button" class="btn btn-secondary route-btn" id="q1-btn-human" onclick="selectQueueRoute(1, 'human')">Route to operational confirmation</button>
+          </div>
+          <div class="route-feedback" id="q1-feedback" aria-live="polite">
+            Choose a route above to test whether an agent adds value here.
+          </div>
+        </article>
+
+        <!-- Item 2 -->
+        <article class="figure-card queue-card" id="triage-card-2">
+          <div>
+            <div class="queue-card-header">
+              <span class="index-num">CASE 02</span>
+              <span class="queue-label">Label: Data-quality exception</span>
+            </div>
+            <h3 style="margin-top: var(--space-sm); font-size: 1.2rem;">Differently Dated Records &amp; Note</h3>
+            <p style="margin-top: var(--space-xs); font-size: 0.93rem; color: var(--on-surface-variant);">
+              Records show conflicting dates alongside a maintenance note—possibly a legitimate hardware replacement history. Which source to check next depends on what the earlier identifier lookup finds.
+            </p>
+          </div>
+          <div class="route-options" role="group" aria-label="Select route for Case 02">
+            <button type="button" class="btn btn-secondary route-btn" id="q2-btn-rule" onclick="selectQueueRoute(2, 'rule')">Route to fixed validation rule</button>
+            <button type="button" class="btn btn-secondary route-btn" id="q2-btn-agent" onclick="selectQueueRoute(2, 'agent')">Route to bounded agent pilot</button>
+            <button type="button" class="btn btn-secondary route-btn" id="q2-btn-human" onclick="selectQueueRoute(2, 'human')">Route to operational confirmation</button>
+          </div>
+          <div class="route-feedback" id="q2-feedback" aria-live="polite">
+            Choose a route above to test whether an agent adds value here.
+          </div>
+        </article>
+
+        <!-- Item 3 -->
+        <article class="figure-card queue-card" id="triage-card-3">
+          <div>
+            <div class="queue-card-header">
+              <span class="index-num">CASE 03</span>
+              <span class="queue-label">Label: Data-quality exception</span>
+            </div>
+            <h3 style="margin-top: var(--space-sm); font-size: 1.2rem;">Scheduled Visit Without Proof</h3>
+            <p style="margin-top: var(--space-xs); font-size: 0.93rem; color: var(--on-surface-variant);">
+              Approved digital records mention only a planned maintenance visit, with no confirmation that the installation ever happened in the field.
+            </p>
+          </div>
+          <div class="route-options" role="group" aria-label="Select route for Case 03">
+            <button type="button" class="btn btn-secondary route-btn" id="q3-btn-rule" onclick="selectQueueRoute(3, 'rule')">Route to fixed validation rule</button>
+            <button type="button" class="btn btn-secondary route-btn" id="q3-btn-agent" onclick="selectQueueRoute(3, 'agent')">Route to bounded agent pilot</button>
+            <button type="button" class="btn btn-secondary route-btn" id="q3-btn-human" onclick="selectQueueRoute(3, 'human')">Route to operational confirmation</button>
+          </div>
+          <div class="route-feedback" id="q3-feedback" aria-live="polite">
+            Choose a route above to test whether an agent adds value here.
+          </div>
+        </article>
+      </div>
+
+      <div class="btn-row">
+        <button type="button" class="btn btn-primary" onclick="revealMeridianSplit()">Apply Meridian’s Intake Split</button>
+        <button type="button" class="btn btn-secondary" onclick="resetQueueTriage()">Clear Queue Selections</button>
+      </div>
+    </section>
+
+    <!-- SECTION 2: BEGIN WITH A PERSON'S NEED & DISCOVERY -->
+    <section class="narrative-section" aria-labelledby="sec-need-title">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">02 · Unresolved Need</span>
+          <span class="dossier-meta">Workarounds Before Mechanisms</span>
+        </div>
+        <span class="dossier-meta">Discovery &amp; Reversal Tests</span>
+      </div>
+
+      <div class="editorial-split">
+        <div>
+          <h2 class="section-title" id="sec-need-title">“Build an agent” asks for a mechanism before naming who is stuck</h2>
+          <p class="section-deck" style="margin-bottom: var(--space-md);">
+            Write the need in a single sentence the recipient recognises, and watch their unvarnished workaround before automating anything.
+          </p>
+          <p>
+            At Meridian Trust, a fluent explanation was only an intermediate artifact. The real service need belonged to the service planner: <em>“The service planner needs enough evidence about installed hardware to decide what operational step can proceed.”</em>
+          </p>
+          <p>
+            When teams ask someone to demonstrate a “manual process” without tidying it up, awkward detours reveal dependencies that formal diagrams omit. Some manual work is valuable judgment; some is repetitive copying; some compensates for two departments never agreeing who owns a field. Generating more AI interpretations around an unowned field simply enlarges the queue.
+          </p>
+        </div>
+
+        <div class="figure-card case-switcher">
+          <div class="dossier-bar" style="margin-bottom: 0;">
+            <span class="dossier-meta">Discovery Discipline · Select Case</span>
+            <div class="btn-row" role="group" aria-label="Choose discovery case">
+              <button type="button" class="btn btn-secondary btn-choice" id="disc-btn-meridian" aria-pressed="true" onclick="selectDiscoveryCase('meridian')">Meridian Source Repair</button>
+              <button type="button" class="btn btn-secondary btn-choice" id="disc-btn-harbour" aria-pressed="false" onclick="selectDiscoveryCase('harbour')">Harbour Learning Pivot</button>
+            </div>
+          </div>
+
+          <p id="disc-summary" style="font-size: 0.94rem; color: var(--on-surface-variant);">
+            Hana brought back the observation behind Meridian’s source-navigation repair: faster preparation had still left the planner having another conversation to link a conclusion to its dated installation evidence.
+          </p>
+
+          <div class="discovery-chain" id="disc-chain-grid">
+            <div class="chain-step">
+              <span class="tag tag-secondary">1. Observation</span>
+              <p id="disc-obs" style="font-size: 0.9rem;">The planner could not locate the cited installation record without help, forcing extra follow-up conversations.</p>
+            </div>
+            <div class="chain-step">
+              <span class="tag tag-secondary">2. Explanation</span>
+              <p id="disc-exp" style="font-size: 0.9rem;">Poor reference navigation—rather than missing analytical prose—was creating avoidable reconstruction work.</p>
+            </div>
+            <div class="chain-step">
+              <span class="tag tag-positive">3. Proposed Change</span>
+              <p id="disc-chg" style="font-size: 0.9rem;">Open the cited record directly while preserving its identifier and date; narrow the promise so unconfirmed installs stay routed to humans.</p>
+            </div>
+            <div class="chain-step is-reversal">
+              <span class="tag">4. What Reverses It</span>
+              <p id="disc-rev" style="font-size: 0.9rem;">If the installation fact itself is absent from the source, better link navigation cannot supply it—investigate the source or handoff instead.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: TASK-LEVEL MECHANISM & EVIDENCE LIMITS -->
+    <section class="narrative-section" aria-labelledby="sec-mech-title">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">03 · Mechanism &amp; Evidence</span>
+          <span class="dossier-meta">Task-Level Routing &amp; External Trial Limits</span>
+        </div>
+        <span class="dossier-meta">Table 3.1 + Empirical Benchmarks</span>
+      </div>
+
+      <div>
+        <h2 class="section-title" id="sec-mech-title">Match the mechanism to the task, and read external percentages alongside their limits</h2>
+        <p class="section-deck">
+          A service needs no single mode of work. Keep fixed validation at intake, offer reviewable assistance for notes, reserve bounded agents for adaptive lookups, and hand off missing operational facts.
+        </p>
+      </div>
+
+      <div class="table-wrap">
+        <div class="dossier-bar" style="margin-bottom: var(--space-sm);">
+          <span class="dossier-meta">Table 3.1 · Different Routes Through One Service</span>
+          <span class="dossier-meta">Click a row to inspect conditions</span>
+        </div>
+        <table class="dossier-table" aria-label="Different routes through one service">
+          <thead>
+            <tr>
+              <th>Situation</th>
+              <th>First approach to test</th>
+              <th>Why it fits</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr id="t31-row-0" class="is-highlighted" onclick="highlightRouteRow(0)" style="cursor: pointer;">
+              <td><strong>An extract fails a defined freshness condition</strong></td>
+              <td><span class="tag tag-secondary">Fixed validation &amp; routing rule</span></td>
+              <td>The condition is explicit and repeatable; better data or rules keep the boundary clean without model inference.</td>
+            </tr>
+            <tr id="t31-row-1" onclick="highlightRouteRow(1)" style="cursor: pointer;">
+              <td><strong>An analyst needs help understanding a maintenance note</strong></td>
+              <td><span class="tag tag-secondary">Assistance with reviewable source references</span></td>
+              <td>A person retains the investigative choices while getting faster interpretation tied to checkable sources.</td>
+            </tr>
+            <tr id="t31-row-2" onclick="highlightRouteRow(2)" style="cursor: pointer;">
+              <td><strong>The next useful lookup depends on returned evidence</strong></td>
+              <td><span class="tag tag-positive">Bounded agent investigation</span></td>
+              <td>Adaptive selection across permitted tools may reduce repeated manual preparation—and stays auditable against human baselines.</td>
+            </tr>
+            <tr id="t31-row-3" onclick="highlightRouteRow(3)" style="cursor: pointer;">
+              <td><strong>A physical installation fact is absent from permitted evidence</strong></td>
+              <td><span class="tag">Handoff via operational confirmation</span></td>
+              <td>The missing fact must be established outside the pilot; emphatic prompts cannot fabricate physical proof.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="editorial-split-reverse">
+        <div class="evidence-grid">
+          <article class="figure-card evidence-card">
+            <h3>Google People &amp; AI Guidebook</h3>
+            <div class="evidence-part"><strong>The finding</strong>Design guidance starts with user needs and existing workflows, comparing AI against simpler rules and weighing automation alongside assistance.</div>
+            <div class="evidence-part is-limit"><strong>The evidence limit</strong>Offers design methods; does not establish performance for a specific agent or service.</div>
+            <div class="evidence-part"><strong>Bilingual move</strong>State proposed benefits in terms the recipient recognises—watching what a planner can do next.</div>
+          </article>
+
+          <article class="figure-card evidence-card">
+            <h3>Copilot HTTP Server Trial</h3>
+            <div class="evidence-part"><strong>The finding</strong>95 professional programmers recruited (70 completers, 35 per group) to build a JavaScript HTTP server; Copilot group averaged 55.8% lower completion time (95% CI: 21%–89%).</div>
+            <div class="evidence-part is-limit"><strong>The evidence limit</strong>Did not examine code quality; conditional on completers; wide interval; GitHub and Microsoft Research affiliations; pair programming, not autonomous agents.</div>
+            <div class="evidence-part"><strong>Bilingual move</strong>Compare user familiarity, quality checks, and post-generation work on a local test—not a contest over percentages.</div>
+          </article>
+
+          <article class="figure-card evidence-card">
+            <h3>Citi &amp; ANZ Developer Trials</h3>
+            <div class="evidence-part"><strong>The finding</strong>Citi prepared a Copilot roadmap for ~40,000 developers; ANZ timed ~105 artificial problems across ~1,000 engineers, reporting up to 50% faster completion excluding confidential data.</div>
+            <div class="evidence-part is-limit"><strong>The evidence limit</strong>Citi’s figure was planned population, not measured results; ANZ’s covered artificial problems in a single bank-reported trial, not production engineering.</div>
+            <div class="evidence-part"><strong>Bilingual move</strong>Start with changes engineers can inspect before merging, under realistic data permissions.</div>
+          </article>
+
+          <article class="figure-card evidence-card">
+            <h3>Nubank ETL Migration</h3>
+            <div class="evidence-part"><strong>The finding</strong>Used Devin on repetitive migration work across 6M+ lines of ETL code; completed in weeks, with accounts citing 8× or 12× efficiency and &gt;20× cost savings.</div>
+            <div class="evidence-part is-limit"><strong>The evidence limit</strong>Reported by the organisations doing and selling the work; differing efficiency definitions make it a poor numerical benchmark elsewhere.</div>
+            <div class="evidence-part"><strong>Bilingual move</strong>Separate verifiable repetitive edits from design choices; compare preparation, review, and integration costs under both methods.</div>
+          </article>
+        </div>
+
+        <div class="figure-card">
+          <div class="dossier-meta" style="margin-bottom: var(--space-xs);">Study Precision · Why Local Tests Matter</div>
+          <h3 style="font-size: 1.25rem; margin-bottom: var(--space-sm);">One coding task is not the whole job</h3>
+          <p style="font-size: 0.92rem; color: var(--on-surface-variant); margin-bottom: var(--space-md);">
+            Even in a controlled JavaScript HTTP server experiment (35 completers per arm), the reported time reduction spans a wide 68-point confidence interval—and excludes code quality and repository maintenance.
+          </p>
+          <div class="chart-box" style="min-height: 210px;">
+            <svg class="chart-svg" viewBox="0 0 420 215" role="img" aria-label="Chart showing GitHub Copilot HTTP server trial 55.8 percent mean time reduction with 21 to 89 percent confidence interval">
+              <line x1="40" y1="150" x2="390" y2="150" stroke="var(--outline)" stroke-width="1.5"/>
+              <!-- Grid ticks -->
+              <line x1="40" y1="145" x2="40" y2="155" stroke="var(--outline)" stroke-width="1.5"/>
+              <line x1="127.5" y1="50" x2="127.5" y2="155" stroke="var(--outline-variant)" stroke-width="1" stroke-dasharray="3 3"/>
+              <line x1="215" y1="50" x2="215" y2="155" stroke="var(--outline-variant)" stroke-width="1" stroke-dasharray="3 3"/>
+              <line x1="302.5" y1="50" x2="302.5" y2="155" stroke="var(--outline-variant)" stroke-width="1" stroke-dasharray="3 3"/>
+              <line x1="390" y1="50" x2="390" y2="155" stroke="var(--outline-variant)" stroke-width="1" stroke-dasharray="3 3"/>
+
+              <!-- Scale labels -->
+              <text x="40" y="172" text-anchor="middle" fill="var(--on-surface-variant)" font-family="var(--font-label)" font-size="11">0%</text>
+              <text x="127.5" y="172" text-anchor="middle" fill="var(--on-surface-variant)" font-family="var(--font-label)" font-size="11">25%</text>
+              <text x="215" y="172" text-anchor="middle" fill="var(--on-surface-variant)" font-family="var(--font-label)" font-size="11">50%</text>
+              <text x="302.5" y="172" text-anchor="middle" fill="var(--on-surface-variant)" font-family="var(--font-label)" font-size="11">75%</text>
+              <text x="390" y="172" text-anchor="middle" fill="var(--on-surface-variant)" font-family="var(--font-label)" font-size="11">100%</text>
+
+              <!-- 95% CI Bar (21% to 89%): x = 40 + 0.21*350 = 113.5; x2 = 40 + 0.89*350 = 351.5 -->
+              <rect x="113.5" y="88" width="238" height="20" rx="3" fill="var(--primary-container)" opacity="0.45"/>
+              <line x1="113.5" y1="80" x2="113.5" y2="116" stroke="var(--tertiary)" stroke-width="2"/>
+              <line x1="351.5" y1="80" x2="351.5" y2="116" stroke="var(--tertiary)" stroke-width="2"/>
+              <line x1="113.5" y1="98" x2="351.5" y2="98" stroke="var(--tertiary)" stroke-width="2.5"/>
+
+              <!-- Mean marker 55.8%: x = 40 + 0.558*350 = 235.3 -->
+              <circle cx="235.3" cy="98" r="8" fill="var(--data-1)"/>
+
+              <!-- Direct labels -->
+              <text x="235.3" y="64" text-anchor="middle" fill="var(--on-surface)" font-family="var(--font-headline)" font-weight="600" font-size="15">55.8% faster</text>
+              <text x="235.3" y="78" text-anchor="middle" fill="var(--secondary)" font-family="var(--font-label)" font-size="10">REPORTED COMPLETER MEAN</text>
+              <text x="113.5" y="133" text-anchor="middle" fill="var(--tertiary)" font-family="var(--font-label)" font-size="11">21% low</text>
+              <text x="351.5" y="133" text-anchor="middle" fill="var(--tertiary)" font-family="var(--font-label)" font-size="11">89% high</text>
+              <text x="215" y="198" text-anchor="middle" fill="var(--on-surface-variant)" font-family="var(--font-body)" font-size="11">95% confidence interval across 70 completers (code quality unmeasured)</text>
+            </svg>
+          </div>
+          <div class="aside-box" style="margin-top: var(--space-md); padding: var(--space-md);">
+            <div class="aside-box-label">Usable Comparison Rule</div>
+            <p style="font-size: 0.88rem;">
+              Always keep conditions beside the result: did both approaches receive the same approved records, did either rely on an expert explaining a field, and were cases straightforward or ambiguous?
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: ONE AGENT VS SEVERAL (HARBOUR LEARNING TABLE 3.3) -->
+    <section class="narrative-section" aria-labelledby="sec-multi-title">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">04 · Coordination Cost</span>
+          <span class="dossier-meta">Harbour Learning Task HLP-01</span>
+        </div>
+        <span class="dossier-meta">Table 3.3 · Authored Teaching Figures</span>
+      </div>
+
+      <div>
+        <h2 class="section-title" id="sec-multi-title">The number of agents is not a maturity score</h2>
+        <p class="section-deck">
+          Harbour Learning compared three ways to produce the exact same discovery note (catalogue v2 + attendance policy v4, capped at 11 calls). Adding parallel investigators hit the call ceiling and took the most human time.
+        </p>
+      </div>
+
+      <div class="figure-card arrangement-panel">
+        <div>
+          <div class="btn-row" role="group" aria-label="Select Harbour Learning arrangement" style="margin-bottom: var(--space-md);">
+            <button type="button" class="btn btn-secondary btn-choice" id="arr-btn-0" aria-pressed="false" onclick="selectArrangement(0)">Fixed Retrieval</button>
+            <button type="button" class="btn btn-secondary btn-choice" id="arr-btn-1" aria-pressed="true" onclick="selectArrangement(1)">One Agent (Chosen)</button>
+            <button type="button" class="btn btn-secondary btn-choice" id="arr-btn-2" aria-pressed="false" onclick="selectArrangement(2)">Two Investigators + Coordinator</button>
+          </div>
+
+          <div class="chart-box" style="min-height: 230px;">
+            <svg class="chart-svg" viewBox="0 0 480 230" role="img" aria-label="Comparison of model calls and human effort minutes across three Harbour Learning arrangements">
+              <!-- Headers -->
+              <text x="10" y="22" fill="var(--on-surface-variant)" font-family="var(--font-label)" font-size="11">ARRANGEMENT</text>
+              <text x="275" y="22" text-anchor="middle" fill="var(--data-1)" font-family="var(--font-label)" font-size="11">MODEL CALLS</text>
+              <text x="415" y="22" text-anchor="middle" fill="var(--data-2)" font-family="var(--font-label)" font-size="11">HUMAN EFFORT</text>
+              <line x1="10" y1="30" x2="470" y2="30" stroke="var(--outline)" stroke-width="1.5"/>
+
+              <!-- Row 0: Fixed retrieval (0 calls, 35 min) -->
+              <g id="svg-arr-0">
+                <rect x="10" y="38" width="460" height="52" rx="4" fill="transparent"/>
+                <text x="18" y="60" fill="var(--on-surface)" font-family="var(--font-body)" font-weight="600" font-size="13">Fixed retrieval + human</text>
+                <text x="18" y="76" fill="var(--on-surface-variant)" font-family="var(--font-label)" font-size="11">Baseline comparison</text>
+                <!-- Calls bar: 0 -->
+                <rect x="215" y="54" width="4" height="16" rx="2" fill="var(--data-context)"/>
+                <text x="227" y="67" fill="var(--on-surface)" font-family="var(--font-label)" font-weight="600" font-size="12">0 calls</text>
+                <!-- Human bar: 35/45 * 100 = 78 -->
+                <rect x="355" y="54" width="78" height="16" rx="2" fill="var(--data-2)" opacity="0.7"/>
+                <text x="439" y="67" fill="var(--on-surface)" font-family="var(--font-label)" font-weight="600" font-size="12">35m</text>
+              </g>
+
+              <!-- Row 1: One agent (6 calls, 30 min) -->
+              <g id="svg-arr-1">
+                <rect x="10" y="96" width="460" height="52" rx="4" fill="var(--surface-container)"/>
+                <text x="18" y="118" fill="var(--on-surface)" font-family="var(--font-body)" font-weight="700" font-size="13">One agent + tools</text>
+                <text x="18" y="134" fill="var(--positive)" font-family="var(--font-label)" font-size="11">SELECTED PROTOTYPE</text>
+                <!-- Calls bar: 6/11 * 110 = 60 -->
+                <rect x="215" y="112" width="60" height="16" rx="2" fill="var(--data-1)"/>
+                <text x="282" y="125" fill="var(--on-surface)" font-family="var(--font-label)" font-weight="600" font-size="12">6 calls</text>
+                <!-- Human bar: 30/45 * 100 = 67 -->
+                <rect x="355" y="112" width="67" height="16" rx="2" fill="var(--data-2)"/>
+                <text x="428" y="125" fill="var(--on-surface)" font-family="var(--font-label)" font-weight="600" font-size="12">30m</text>
+              </g>
+
+              <!-- Row 2: Two investigators + coordinator (11 calls, 45 min) -->
+              <g id="svg-arr-2">
+                <rect x="10" y="154" width="460" height="52" rx="4" fill="transparent"/>
+                <text x="18" y="176" fill="var(--on-surface)" font-family="var(--font-body)" font-weight="600" font-size="13">Two investigators + coord.</text>
+                <text x="18" y="192" fill="var(--tertiary)" font-family="var(--font-label)" font-size="11">Hit 11-call budget cap</text>
+                <!-- Calls bar: 11/11 * 110 = 110 -->
+                <rect x="215" y="170" width="110" height="16" rx="2" fill="var(--data-4)"/>
+                <text x="331" y="183" fill="var(--on-surface)" font-family="var(--font-label)" font-weight="600" font-size="12">11 calls</text>
+                <!-- Human bar: 45/45 * 100 = 100 -->
+                <rect x="355" y="170" width="100" height="16" rx="2" fill="var(--data-2)" opacity="0.85"/>
+                <text x="461" y="183" fill="var(--on-surface)" font-family="var(--font-label)" font-weight="600" font-size="12">45m</text>
+              </g>
+
+              <text x="10" y="224" fill="var(--on-surface-variant)" font-family="var(--font-body)" font-size="11">Human effort includes framing, source checking, conflict resolution, and synthesis (elapsed time not tracked).</text>
+            </svg>
+          </div>
+        </div>
+
+        <div class="aside-box" id="arr-detail-panel" aria-live="polite">
+          <div class="aside-box-label" id="arr-detail-kicker">Arrangement 02 · Chosen for Next Prototype</div>
+          <h3 id="arr-detail-title" style="font-size: 1.3rem; margin-bottom: var(--space-sm);">One agent with approved tools (6 calls · 30 min human)</h3>
+          <p id="arr-detail-body" style="font-size: 0.94rem;">
+            The product lead selected the single-agent arrangement over maintaining parallel branches. However, the apparent five-minute human advantage over fixed retrieval still requires testing and technology-cost evidence—it does not establish financial savings or production readiness, and fixed retrieval remains valid if adequate.
+          </p>
+          <div style="margin-top: var(--space-md); padding-top: var(--space-sm); border-top: var(--card-border);">
+            <span class="dossier-meta" id="arr-detail-lesson">Key principle: A team removes no coordination by drawing it inside an agent box.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 5: CONSEQUENCES & FOUR DELEGATION GATES -->
+    <section class="narrative-section" aria-labelledby="sec-gates-title">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">05 · Delegation Gates</span>
+          <span class="dossier-meta">Figure 3.1 &amp; Table 3.2</span>
+        </div>
+        <span class="dossier-meta">Must Settle Before Scoring</span>
+      </div>
+
+      <div>
+        <h2 class="section-title" id="sec-gates-title">Four sequential gates settle need, evidence, consequences, and capacity</h2>
+        <p class="section-deck">
+          Read-only execution reduces exposure but never makes downstream reliance harmless. Inspect each gate before comparing attractive proposals or trusting any composite score.
+        </p>
+      </div>
+
+      <div class="gates-container">
+        <div class="gate-list" role="group" aria-label="Four sequential delegation gates">
+          <button type="button" class="gate-step-btn" id="gate-btn-0" aria-pressed="true" onclick="selectGate(0)">
+            <span style="display:flex; align-items:center; gap:var(--space-sm);">
+              <span class="index-num">GATE 01</span>
+              <span class="gate-step-title">Recognisable need</span>
+            </span>
+            <span class="dossier-meta">Inspect →</span>
+          </button>
+          <button type="button" class="gate-step-btn" id="gate-btn-1" aria-pressed="false" onclick="selectGate(1)">
+            <span style="display:flex; align-items:center; gap:var(--space-sm);">
+              <span class="index-num">GATE 02</span>
+              <span class="gate-step-title">Obtainable evidence</span>
+            </span>
+            <span class="dossier-meta">Inspect →</span>
+          </button>
+          <button type="button" class="gate-step-btn" id="gate-btn-2" aria-pressed="false" onclick="selectGate(2)">
+            <span style="display:flex; align-items:center; gap:var(--space-sm);">
+              <span class="index-num">GATE 03</span>
+              <span class="gate-step-title">Contained consequences</span>
+            </span>
+            <span class="dossier-meta">Inspect →</span>
+          </button>
+          <button type="button" class="gate-step-btn" id="gate-btn-3" aria-pressed="false" onclick="selectGate(3)">
+            <span style="display:flex; align-items:center; gap:var(--space-sm);">
+              <span class="index-num">GATE 04</span>
+              <span class="gate-step-title">Usable capacity</span>
+            </span>
+            <span class="dossier-meta">Inspect →</span>
+          </button>
+
+          <div class="aside-box" style="margin-top: var(--space-sm);">
+            <div class="aside-box-label">Use Scores Cautiously</div>
+            <p style="font-size: 0.88rem;">
+              Never let a strong commercial score cancel an unresolved critical boundary. If two people disagree about source availability, do not average their scores—find out whether the source is available.
+            </p>
+          </div>
+        </div>
+
+        <div class="figure-card gate-detail-grid" id="gate-detail-card" aria-live="polite">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:var(--space-sm); border-bottom: var(--card-border); padding-bottom: var(--space-sm);">
+            <h3 id="gate-detail-title" style="font-size: 1.35rem;">Gate 01 · Recognisable need</h3>
+            <span class="tag tag-secondary" id="gate-detail-badge">Sequential Check 1 of 4</span>
+          </div>
+
+          <div class="gate-sub-block">
+            <div class="dossier-meta" style="color: var(--secondary); margin-bottom: var(--space-xs);">Evidence to Bring</div>
+            <p id="gate-detail-bring" style="font-weight: 600;">A named recipient, their current workaround, and the specific operational decision delayed.</p>
+          </div>
+
+          <div class="gate-sub-block is-missing">
+            <div class="dossier-meta" style="color: var(--tertiary); margin-bottom: var(--space-xs);">If It Is Missing</div>
+            <p id="gate-detail-missing">Observe the actual work before choosing any technology. Do not dress up an unowned data dispute as an AI requirement.</p>
+          </div>
+
+          <div>
+            <div class="dossier-meta" style="margin-bottom: var(--space-xs);">How Meridian Settled This Gate</div>
+            <p id="gate-detail-meridian" style="font-size: 0.94rem; color: var(--on-surface-variant);">
+              Meridian anchored selection on the service planner’s need to identify installed hardware so an operational step could proceed—distinguishing an eligible ambiguous case from a stale extract lacking its prerequisite.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 6: INTERACTIVE DIAGNOSTIC & SELECTION RECORD BUILDER -->
+    <section class="narrative-section" aria-labelledby="sec-diag-title">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">06 · Selection Workbench</span>
+          <span class="dossier-meta">5-Question Diagnostic &amp; Toolkit Route 1 Record</span>
+        </div>
+        <span class="dossier-meta">Saved in this tab</span>
+      </div>
+
+      <div>
+        <h2 class="section-title" id="sec-diag-title">The candidate that loses its demonstration</h2>
+        <p class="section-deck">
+          Imagine the sponsor, demonstrator, and domain expert are unavailable for the next ordinary batch. Ask someone who will receive the work to answer these five questions—an unsupported “yes” remains an unknown.
+        </p>
+      </div>
+
+      <div class="figure-card workbench-card">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:var(--space-md);">
+          <div class="field-group" style="min-width: 260px; flex: 1;">
+            <label class="field-label" for="preset-select">Load Worked Scenario or Draft Your Own</label>
+            <select id="preset-select" class="select-input" onchange="loadDiagnosticPreset(this.value)">
+              <option value="meridian_middle">Meridian Trust — Ambiguous Hardware History (Middle Case)</option>
+              <option value="meridian_scheduled">Meridian Trust — Scheduled Visit Confirmation (Case 03)</option>
+              <option value="harbour_recommender">Harbour Learning — Personalised Course Recommender</option>
+              <option value="custom">Custom Candidate — Blank Selection Record</option>
+            </select>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" onclick="exportSelectionRecord()">Export Record (.txt)</button>
+            <button type="button" class="btn btn-danger-outline" id="reset-workbench-btn" onclick="resetWorkbench(this)">Reset Workbench</button>
+          </div>
+        </div>
+
+        <div class="verdict-banner is-ready" id="diag-verdict-banner" aria-live="polite">
+          <div>
+            <div class="dossier-meta" id="diag-verdict-kicker">Diagnostic Status · 5 of 5 Verified</div>
+            <strong id="diag-verdict-title" style="font-size: 1.05rem;">Candidate clears the five-question check for a bounded pilot</strong>
+          </div>
+          <span class="tag tag-positive" id="diag-verdict-tag">Ready to Compare</span>
+        </div>
+
+        <div class="diagnostic-list" id="diagnostic-questions-list">
+          <!-- Question 1 -->
+          <div class="diagnostic-item">
+            <div class="diagnostic-top">
+              <div class="diagnostic-question">
+                <span class="index-num" style="margin-right: var(--space-xs);">Q1</span>
+                Can I state the need without naming a product?
+              </div>
+              <div class="btn-row" role="group" aria-label="Status for Question 1">
+                <button type="button" class="btn btn-secondary" id="q-status-0-verified" aria-pressed="true" onclick="setQuestionStatus(0, 'verified')">Verified with record</button>
+                <button type="button" class="btn btn-secondary" id="q-status-0-unknown" aria-pressed="false" onclick="setQuestionStatus(0, 'unknown')">Unknown / missing</button>
+              </div>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="q-note-0">Supporting Record or Step</label>
+              <input type="text" class="text-input" id="q-note-0" oninput="updateQuestionNote(0, this.value)">
+            </div>
+          </div>
+
+          <!-- Question 2 -->
+          <div class="diagnostic-item">
+            <div class="diagnostic-top">
+              <div class="diagnostic-question">
+                <span class="index-num" style="margin-right: var(--space-xs);">Q2</span>
+                Can I obtain the minimum inputs through approved access?
+              </div>
+              <div class="btn-row" role="group" aria-label="Status for Question 2">
+                <button type="button" class="btn btn-secondary" id="q-status-1-verified" aria-pressed="true" onclick="setQuestionStatus(1, 'verified')">Verified with record</button>
+                <button type="button" class="btn btn-secondary" id="q-status-1-unknown" aria-pressed="false" onclick="setQuestionStatus(1, 'unknown')">Unknown / missing</button>
+              </div>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="q-note-1">Permitted Sources &amp; Boundaries</label>
+              <input type="text" class="text-input" id="q-note-1" oninput="updateQuestionNote(1, this.value)">
+            </div>
+          </div>
+
+          <!-- Question 3 -->
+          <div class="diagnostic-item">
+            <div class="diagnostic-top">
+              <div class="diagnostic-question">
+                <span class="index-num" style="margin-right: var(--space-xs);">Q3</span>
+                Can I distinguish an acceptable finding from a useful handoff and an out-of-scope request?
+              </div>
+              <div class="btn-row" role="group" aria-label="Status for Question 3">
+                <button type="button" class="btn btn-secondary" id="q-status-2-verified" aria-pressed="true" onclick="setQuestionStatus(2, 'verified')">Verified with record</button>
+                <button type="button" class="btn btn-secondary" id="q-status-2-unknown" aria-pressed="false" onclick="setQuestionStatus(2, 'unknown')">Unknown / missing</button>
+              </div>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="q-note-2">Boundary &amp; Partial Finding Rule</label>
+              <input type="text" class="text-input" id="q-note-2" oninput="updateQuestionNote(2, this.value)">
+            </div>
+          </div>
+
+          <!-- Question 4 -->
+          <div class="diagnostic-item">
+            <div class="diagnostic-top">
+              <div class="diagnostic-question">
+                <span class="index-num" style="margin-right: var(--space-xs);">Q4</span>
+                Can I identify who checks the result and who decides the downstream action?
+              </div>
+              <div class="btn-row" role="group" aria-label="Status for Question 4">
+                <button type="button" class="btn btn-secondary" id="q-status-3-verified" aria-pressed="true" onclick="setQuestionStatus(3, 'verified')">Verified with record</button>
+                <button type="button" class="btn btn-secondary" id="q-status-3-unknown" aria-pressed="false" onclick="setQuestionStatus(3, 'unknown')">Unknown / missing</button>
+              </div>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="q-note-3">Reviewer &amp; Downstream Decision Owner</label>
+              <input type="text" class="text-input" id="q-note-3" oninput="updateQuestionNote(3, this.value)">
+            </div>
+          </div>
+
+          <!-- Question 5 -->
+          <div class="diagnostic-item">
+            <div class="diagnostic-top">
+              <div class="diagnostic-question">
+                <span class="index-num" style="margin-right: var(--space-xs);">Q5</span>
+                Can I compare the whole effort with one credible alternative?
+              </div>
+              <div class="btn-row" role="group" aria-label="Status for Question 5">
+                <button type="button" class="btn btn-secondary" id="q-status-4-verified" aria-pressed="true" onclick="setQuestionStatus(4, 'verified')">Verified with record</button>
+                <button type="button" class="btn btn-secondary" id="q-status-4-unknown" aria-pressed="false" onclick="setQuestionStatus(4, 'unknown')">Unknown / missing</button>
+              </div>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="q-note-4">Baseline Alternative (Preparation + Review)</label>
+              <input type="text" class="text-input" id="q-note-4" oninput="updateQuestionNote(4, this.value)">
+            </div>
+          </div>
+        </div>
+
+        <div style="border-top: var(--section-rule); padding-top: var(--space-lg); display: grid; gap: var(--space-md);">
+          <div class="dossier-meta">Toolkit Route 1 · One-Sentence Delegation Selection Record</div>
+          <div class="builder-grid">
+            <div class="field-group">
+              <label class="field-label" for="rec-class">Class of Requests</label>
+              <input type="text" class="text-input" id="rec-class" oninput="updateRecordField('requestClass', this.value)">
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="rec-route">Route to Test</label>
+              <input type="text" class="text-input" id="rec-route" oninput="updateRecordField('testRoute', this.value)">
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="rec-alt">Credible Alternative</label>
+              <input type="text" class="text-input" id="rec-alt" oninput="updateRecordField('alternative', this.value)">
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="rec-retained">Retained Human Decisions</label>
+              <input type="text" class="text-input" id="rec-retained" oninput="updateRecordField('retained', this.value)">
+            </div>
+          </div>
+
+          <div class="sentence-preview" id="sentence-preview" aria-live="polite">
+            “For <strong>ambiguous hardware-history investigations</strong>, we will test <strong>bounded read-only agent investigation</strong> against <strong>the current analyst gathering method</strong>, while retaining <strong>pack acceptance, physical confirmation, source correction, and operational action</strong>.”
+          </div>
+
+          <div class="status-msg" id="workbench-status-msg" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 7: DECISION RIGHTS, RESISTANCE & FIRST CALL MONDAY -->
+    <section class="narrative-section" aria-labelledby="sec-rights-title">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">07 · Governance &amp; Next Step</span>
+          <span class="dossier-meta">Meridian’s Final Agreement</span>
+        </div>
+        <span class="dossier-meta">Your First Call Monday</span>
+      </div>
+
+      <div>
+        <h2 class="section-title" id="sec-rights-title">One service carried four distinct decision rights</h2>
+        <p class="section-deck">
+          Calling everyone an “owner” leaves difficult boundary cases unresolved. Meridian named who decides what happens next—written down, not implied—and placed excluded scope beside the benefit.
+        </p>
+      </div>
+
+      <div class="rights-grid">
+        <article class="figure-card">
+          <span class="index-num">RIGHT 01</span>
+          <h3 style="margin-top: var(--space-sm); font-size: 1.15rem;">Operational Analyst</h3>
+          <p style="margin-top: var(--space-xs); font-size: 0.9rem; color: var(--on-surface-variant);">Accepts or returns the prepared evidence pack under normal review allocation.</p>
+        </article>
+        <article class="figure-card">
+          <span class="index-num">RIGHT 02</span>
+          <h3 style="margin-top: var(--space-sm); font-size: 1.15rem;">Operational Owner</h3>
+          <p style="margin-top: var(--space-xs); font-size: 0.9rem; color: var(--on-surface-variant);">Establishes missing physical installation facts outside the pilot boundary.</p>
+        </article>
+        <article class="figure-card">
+          <span class="index-num">RIGHT 03</span>
+          <h3 style="margin-top: var(--space-sm); font-size: 1.15rem;">Engineering</h3>
+          <p style="margin-top: var(--space-xs); font-size: 0.9rem; color: var(--on-surface-variant);">Maintains the pilot environment, versioned exports, and permitted tool boundaries.</p>
+        </article>
+        <article class="figure-card">
+          <span class="index-num">RIGHT 04</span>
+          <h3 style="margin-top: var(--space-sm); font-size: 1.15rem;">Service Sponsor</h3>
+          <p style="margin-top: var(--space-xs); font-size: 0.9rem; color: var(--on-surface-variant);">Decides which service outcome justifies further investment and scope changes.</p>
+        </article>
+      </div>
+
+      <div class="aside-box">
+        <div class="aside-box-label">The Resistance Playbook</div>
+        <div class="editorial-split" style="gap: var(--space-lg); margin-top: var(--space-sm);">
+          <div>
+            <div class="dossier-meta">The Objection</div>
+            <p style="font-family: var(--font-headline); font-size: 1.15rem; margin-top: var(--space-xs);">
+              “If we choose only a narrow workflow, the pilot will be too small to matter.”
+            </p>
+          </div>
+          <div>
+            <div class="dossier-meta" style="color: var(--secondary);">The Bilingual Response</div>
+            <p style="font-size: 0.95rem; margin-top: var(--space-xs);">
+              “The planner has a real problem, and this class of investigations may be worth improving. We can compare the agent with the current method, including review and handoff. If the result is useful, we will have evidence for the next decision. If it is expensive to use, we need to know that while the scope is still small.”
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="dossier-meta" style="margin-bottom: var(--space-sm);">Your First Call Monday</div>
+        <div class="monday-list">
+          <article class="figure-card">
+            <span class="index-num">MONDAY 01</span>
+            <h3 style="margin-top: var(--space-sm); font-size: 1.15rem;">Ask for the need without the solution</h3>
+            <p style="margin-top: var(--space-xs); font-size: 0.9rem; color: var(--on-surface-variant);">Invite the requester to name the person waiting, the decision they cannot make, and the current workaround before mentioning any AI product.</p>
+          </article>
+          <article class="figure-card">
+            <span class="index-num">MONDAY 02</span>
+            <h3 style="margin-top: var(--space-sm); font-size: 1.15rem;">Compare one simpler alternative</h3>
+            <p style="margin-top: var(--space-xs); font-size: 0.9rem; color: var(--on-surface-variant);">Test whether a clearer rule, cleaner source field, or narrower assisted interaction removes enough of the problem on similar cases.</p>
+          </article>
+          <article class="figure-card">
+            <span class="index-num">MONDAY 03</span>
+            <h3 style="margin-top: var(--space-sm); font-size: 1.15rem;">Write exclusions beside the benefit</h3>
+            <p style="margin-top: var(--space-xs); font-size: 0.9rem; color: var(--on-surface-variant);">Record unavailable evidence, retained human decisions, and review capacity; take unresolved conditions to their owner before funding or launch.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAPTER SOURCES -->
+    <footer class="sources-footer">
+      <div class="dossier-meta">Chapter 3 Sources &amp; Attribution</div>
+      <ol class="sources-list">
+        <li>Primary chapter narrative: <em>Leading Human-AI Teams</em>, Chapter 3: “Selecting Work for AI Agents” (Meridian Trust &amp; Harbour Learning teaching cases, Toolkit Route 1, Table 3.1, Figure 3.1, Table 3.2, Table 3.3).</li>
+        <li>Google People and AI Research. <em>People and AI Guidebook: User Needs and Defining Success</em> (pair.withgoogle.com).</li>
+        <li>Peng, S., Kalliamvakou, E., Cihon, P., and Demirer, M. <em>The Impact of AI on Developer Productivity: Evidence from GitHub Copilot</em>, February 2023 (arxiv.org / microsoft.com); completer counts cross-checked with GitHub Blog (github.blog).</li>
+        <li>Crosman, P., American Banker. <em>Why Citi is rolling out generative AI to all its developers</em>, 27 February 2024 (americanbanker.com); Citi Ventures, <em>Citi Gen AI Summit 2024 takeaways</em> (citi.com); Business Insider, August 2026 (businessinsider.com).</li>
+        <li>iTnews. <em>ANZ targets 3000 engineers to use GitHub Copilot</em>, October 2023 (itnews.com.au).</li>
+        <li>Nubank Engineering, <em>Enhancing engineering workflows with AI: a real-world experience</em> (building.nubank.com); Cognition, <em>How Nubank refactors millions of lines of code with Devin</em> and <em>Building the Future of Software Engineering in Latin America</em>, September 2026 (devin.ai / cognition.com).</li>
+        <li>OpenAI. <em>Evaluation best practices</em>: sections on multi-agent architectures and handoff evaluation (developers.openai.com).</li>
+      </ol>
+    </footer>
+
+  </main>
+
+  <api-shim></api-shim>
+  <script>
+    // Data records using backtick template literals for defensive string safety
+    const QUEUE_EXPLANATIONS = {
+      1: {
+        correct: `rule`,
+        rule: `Maya’s call: “We can detect the stale extract with a rule.” Because the policy age limit is explicit and repeatable, fixed validation catches it immediately without wasting an agent run.`,
+        agent: `Misrouted: An elaborate agent investigation would only rediscover that the extract is older than policy allows. Detect freshness with a fixed rule first.`,
+        human: `Misrouted: This is a predictable digital freshness threshold, not a field investigation. A fixed validation rule handles it automatically.`
+      },
+      2: {
+        correct: `agent`,
+        rule: `Too rigid: Differently dated records plus a maintenance note may represent a valid replacement history—what to check next depends on what earlier permitted lookups return.`,
+        agent: `Nadia’s pilot candidate: “Here I have to decide where to look next. The result of one lookup changes what I need from the next source.” Test bounded read-only preparation against the analyst baseline.`,
+        human: `Premature fallback: An analyst still inspects and accepts the evidence pack, but a bounded read-only agent may reduce repeated manual preparation across permitted lookups.`
+      },
+      3: {
+        correct: `human`,
+        rule: `Insufficient: Rules cannot verify whether a scheduled field visit actually resulted in a physical installation.`,
+        agent: `Misrouted: Ahmed’s warning—“None of our models can turn a scheduled replacement into proof that it happened.” Asking an agent to pick a winner hides a missing operational fact.`,
+        human: `Ahmed’s call: Someone with access to the operational confirmation process must establish whether the physical installation occurred.`
+      }
+    };
+
+    const DISCOVERY_CASES = {
+      meridian: {
+        summary: `Hana brought back the observation behind Meridian’s source-navigation repair: faster preparation had still left the planner having another conversation to link a conclusion to its dated installation evidence.`,
+        obs: `The planner could not locate the cited installation record without help, forcing extra follow-up conversations.`,
+        exp: `Poor reference navigation—rather than missing analytical prose—was creating avoidable reconstruction work.`,
+        chg: `Open the cited record directly while preserving its identifier and date; narrow the promise so unconfirmed installs stay routed to humans.`,
+        rev: `If the installation fact itself is absent from the source, better link navigation cannot supply it—investigate the source or handoff instead.`
+      },
+      harbour: {
+        summary: `At Harbour Learning, a product lead asked for an AI course recommender for new staff. Examining real learner workarounds revealed two completely different obstacles before any recommender was built.`,
+        obs: `One learner could not tell two similarly named modules apart; another did not know if “self-paced” meant permission to attend during working hours.`,
+        exp: `“People need personalisation” was an untested explanation—not a finding. Unclear module format and hidden attendance rules were the actual friction.`,
+        chg: `Build a small course comparison card beside an explicit attendance-authority route. No employee profile inferred, no enrolment triggered, no manager contacted.`,
+        rev: `If the learner still cannot pick a next step without the trainer explaining the card—or if clear rules solve the bottleneck—ranking stays below the rule fix.`
+      }
+    };
+
+    const ARRANGEMENTS = [
+      {
+        kicker: `Arrangement 01 · Human Baseline`,
+        title: `Fixed retrieval and human comparison (0 model calls · 35 min human)`,
+        body: `Uses deterministic retrieval from catalogue version 2 and attendance policy version 4, followed by human framing, conflict resolution, and synthesis. Remains completely valid whenever fixed retrieval proves adequate.`,
+        lesson: `Key check: Do not discard a simple deterministic baseline just because an agent demo looks more active.`
+      },
+      {
+        kicker: `Arrangement 02 · Chosen for Next Prototype`,
+        title: `One agent with approved tools (6 calls · 30 min human)`,
+        body: `The product lead chose the single-agent arrangement over maintaining parallel branches. However, the apparent five-minute human advantage still requires testing and technology-cost evidence—it establishes neither financial savings nor production readiness.`,
+        lesson: `Key principle: A team removes no coordination by drawing it inside an agent box.`
+      },
+      {
+        kicker: `Arrangement 03 · Rejected for Prototype`,
+        title: `Two investigators and coordinator (11 calls · 45 min human)`,
+        body: `Split catalogue and policy into two 4-call branches plus a 3-call coordinator. The branches disagreed (“self-paced” format vs. work-hours manager approval), hit the 11-call ceiling, and demanded the most human synthesis time.`,
+        lesson: `Reserve parallel branches for genuinely separate, time-sensitive searches—with synthesis burden and budgets included.`
+      }
+    ];
+
+    const GATES = [
+      {
+        title: `Gate 01 · Recognisable need`,
+        badge: `Sequential Check 1 of 4`,
+        bring: `A named recipient, their current workaround, and the specific operational decision delayed.`,
+        missing: `Observe the actual work before choosing any technology. Do not dress up an unowned data dispute as an AI requirement.`,
+        meridian: `Meridian anchored selection on the service planner’s need to identify installed hardware so an operational step could proceed—distinguishing an eligible ambiguous case from a stale extract lacking its prerequisite.`
+      },
+      {
+        title: `Gate 02 · Obtainable evidence`,
+        badge: `Sequential Check 2 of 4`,
+        bring: `Permitted sources with usable meanings, clear field ownership, and reliable dates—without relying on an invisible colleague’s unofficial spreadsheet.`,
+        missing: `Repair meaning, purpose, and authorised access with the relevant owner, or narrow the scope and retain a human fact-finding step.`,
+        meridian: `Meridian restricted the pilot to approved pilot extracts, identifier history, and maintenance metadata. Planned visits without physical proof stayed outside what the system could settle.`
+      },
+      {
+        title: `Gate 03 · Contained consequences`,
+        badge: `Sequential Check 3 of 4`,
+        bring: `An explicit action boundary and a clear response to uncertainty tailored to downstream stakes.`,
+        missing: `Narrow the assignment before execution. Uncertainty tolerable in a draft can be unacceptable if used to order parts or alter production records.`,
+        meridian: `Tariq and Nadia kept the output read-only and refused to recommend a “winning” serial number when physical confirmation was missing, surfacing the exact confirmation question instead.`
+      },
+      {
+        title: `Gate 04 · Usable capacity`,
+        badge: `Sequential Check 4 of 4`,
+        bring: `A named reviewer, an available downstream recipient, and protected acceptance time—not borrowed evenings.`,
+        missing: `Secure operational participation or reduce release volume before starting.`,
+        meridian: `A designated operational analyst accepts or returns each evidence pack within agreed review allocation; missing physical confirmation follows the existing asset-owner process.`
+      }
+    ];
+
+    const PRESETS = {
+      meridian_middle: {
+        statuses: [`verified`, `verified`, `verified`, `verified`, `verified`],
+        notes: [
+          `Service planner needs enough evidence on installed ATM hardware to decide the next operational step.`,
+          `Approved pilot extracts, identifier history, and maintenance metadata via permitted read-only access.`,
+          `Acceptable: sourced evidence pack; Handoff: unconfirmed physical install; Out-of-scope: ordering parts or closing cases.`,
+          `Designated operational analyst accepts or returns pack; operational owner confirms physical facts.`,
+          `Compare preparation and review effort against the current analyst method on ambiguous-history cases.`
+        ],
+        requestClass: `ambiguous hardware-history investigations`,
+        testRoute: `bounded read-only agent investigation`,
+        alternative: `the current analyst gathering method`,
+        retained: `pack acceptance, physical confirmation, source correction, and operational action`
+      },
+      meridian_scheduled: {
+        statuses: [`verified`, `unknown`, `verified`, `verified`, `verified`],
+        notes: [
+          `Service planner needs confirmation that a planned ATM hardware replacement actually occurred.`,
+          `Missing: digital records show only a scheduled visit—physical confirmation is not in approved digital sources.`,
+          `Must route as an explicit operational handoff; do not guess completion from a planned visit date.`,
+          `Operational asset owner establishes physical confirmation outside the pilot.`,
+          `Direct operational confirmation route vs. unnecessary model preparation.`
+        ],
+        requestClass: `cases lacking physical installation confirmation`,
+        testRoute: `explicit handoff through the operational confirmation process`,
+        alternative: `manual back-and-forth reconstruction`,
+        retained: `all physical verification and downstream operational dispatch`
+      },
+      harbour_recommender: {
+        statuses: [`unknown`, `verified`, `verified`, `verified`, `unknown`],
+        notes: [
+          `Unknown: “people need personalisation” was an untested assumption; learners actually lacked clear module differentiation and attendance-permission rules.`,
+          `Approved anonymised learner questions, catalogue v2, and attendance policy v4.`,
+          `Show comparison card and attendance route; do not infer employee profiles or contact managers automatically.`,
+          `Trainer and product lead review comparison card clarity before changing backlog.`,
+          `Unknown: personalised ranking had not yet been compared against a static comparison card + attendance rule.`
+        ],
+        requestClass: `new-staff introductory module questions`,
+        testRoute: `a course comparison card paired with an explicit attendance-authority route`,
+        alternative: `a personalised AI course recommender`,
+        retained: `employee enrolment choices and manager attendance approvals`
+      },
+      custom: {
+        statuses: [`unknown`, `unknown`, `unknown`, `unknown`, `unknown`],
+        notes: [``, ``, ``, ``, ``],
+        requestClass: `your target class of requests`,
+        testRoute: `your proposed route`,
+        alternative: `one simpler baseline alternative`,
+        retained: `these specific human decisions`
+      }
+    };
+
+    // Application state (persisted via window.notebookAppApi)
+    let appState = {
+      triage: { 1: null, 2: null, 3: null },
+      discoveryCase: `meridian`,
+      highlightedRouteRow: 2,
+      arrangement: 1,
+      gate: 0,
+      diagnostic: {
+        preset: `meridian_middle`,
+        statuses: [...PRESETS.meridian_middle.statuses],
+        notes: [...PRESETS.meridian_middle.notes],
+        requestClass: PRESETS.meridian_middle.requestClass,
+        testRoute: PRESETS.meridian_middle.testRoute,
+        alternative: PRESETS.meridian_middle.alternative,
+        retained: PRESETS.meridian_middle.retained
+      }
+    };
+
+    async function persistState() {
+      try {
+        if (window.notebookAppApi && typeof window.notebookAppApi.setAppState === 'function') {
+          await window.notebookAppApi.setAppState(appState);
+        }
+      } catch (err) {
+        // Ignore persistence errors outside sandbox
+      }
+    }
+
+    // Section 1: Queue Triage
+    function selectQueueRoute(caseId, choice) {
+      appState.triage[caseId] = choice;
+      renderQueueTriage();
+      persistState();
+    }
+
+    function revealMeridianSplit() {
+      appState.triage[1] = `rule`;
+      appState.triage[2] = `agent`;
+      appState.triage[3] = `human`;
+      renderQueueTriage();
+      persistState();
+    }
+
+    function resetQueueTriage() {
+      appState.triage = { 1: null, 2: null, 3: null };
+      renderQueueTriage();
+      persistState();
+    }
+
+    function renderQueueTriage() {
+      let routedCount = 0;
+      const choices = [`rule`, `agent`, `human`];
+
+      for (let id = 1; id <= 3; id++) {
+        const picked = appState.triage[id];
+        if (picked) routedCount++;
+
+        choices.forEach(function(c) {
+          const btn = document.getElementById(`q` + id + `-btn-` + c);
+          if (btn) {
+            btn.setAttribute(`aria-pressed`, picked === c ? `true` : `false`);
+          }
+        });
+
+        const fb = document.getElementById(`q` + id + `-feedback`);
+        if (fb) {
+          fb.classList.remove(`is-correct`, `is-misrouted`);
+          if (!picked) {
+            fb.textContent = `Choose a route above to test whether an agent adds value here.`;
+          } else {
+            const info = QUEUE_EXPLANATIONS[id];
+            fb.textContent = info[picked];
+            fb.classList.add(picked === info.correct ? `is-correct` : `is-misrouted`);
+          }
+        }
+      }
+
+      const prog = document.getElementById(`triage-progress-label`);
+      if (prog) {
+        prog.textContent = routedCount + ` of 3 items routed`;
+      }
+    }
+
+    // Section 2: Discovery Case Switcher
+    function selectDiscoveryCase(key) {
+      if (!DISCOVERY_CASES[key]) return;
+      appState.discoveryCase = key;
+      renderDiscoveryCase();
+      persistState();
+    }
+
+    function renderDiscoveryCase() {
+      const key = appState.discoveryCase;
+      const data = DISCOVERY_CASES[key];
+      const btnM = document.getElementById(`disc-btn-meridian`);
+      const btnH = document.getElementById(`disc-btn-harbour`);
+      if (btnM) btnM.setAttribute(`aria-pressed`, key === `meridian` ? `true` : `false`);
+      if (btnH) btnH.setAttribute(`aria-pressed`, key === `harbour` ? `true` : `false`);
+
+      const elSum = document.getElementById(`disc-summary`);
+      const elObs = document.getElementById(`disc-obs`);
+      const elExp = document.getElementById(`disc-exp`);
+      const elChg = document.getElementById(`disc-chg`);
+      const elRev = document.getElementById(`disc-rev`);
+      if (elSum) elSum.textContent = data.summary;
+      if (elObs) elObs.textContent = data.obs;
+      if (elExp) elExp.textContent = data.exp;
+      if (elChg) elChg.textContent = data.chg;
+      if (elRev) elRev.textContent = data.rev;
+    }
+
+    // Section 3: Table 3.1 Highlight
+    function highlightRouteRow(idx) {
+      appState.highlightedRouteRow = idx;
+      for (let i = 0; i < 4; i++) {
+        const row = document.getElementById(`t31-row-` + i);
+        if (row) {
+          if (i === idx) {
+            row.classList.add(`is-highlighted`);
+          } else {
+            row.classList.remove(`is-highlighted`);
+          }
+        }
+      }
+      persistState();
+    }
+
+    // Section 4: Harbour Arrangement Comparison
+    function selectArrangement(idx) {
+      if (idx < 0 || idx > 2) return;
+      appState.arrangement = idx;
+      renderArrangement();
+      persistState();
+    }
+
+    function renderArrangement() {
+      const idx = appState.arrangement;
+      const info = ARRANGEMENTS[idx];
+      for (let i = 0; i < 3; i++) {
+        const btn = document.getElementById(`arr-btn-` + i);
+        if (btn) btn.setAttribute(`aria-pressed`, i === idx ? `true` : `false`);
+
+        const svgGroup = document.getElementById(`svg-arr-` + i);
+        if (svgGroup) {
+          const rect = svgGroup.querySelector(`rect`);
+          if (rect) {
+            rect.setAttribute(`fill`, i === idx ? `var(--surface-container)` : `transparent`);
+          }
+        }
+      }
+
+      const kicker = document.getElementById(`arr-detail-kicker`);
+      const title = document.getElementById(`arr-detail-title`);
+      const body = document.getElementById(`arr-detail-body`);
+      const lesson = document.getElementById(`arr-detail-lesson`);
+      if (kicker) kicker.textContent = info.kicker;
+      if (title) title.textContent = info.title;
+      if (body) body.textContent = info.body;
+      if (lesson) lesson.textContent = info.lesson;
+    }
+
+    // Section 5: Four Delegation Gates
+    function selectGate(idx) {
+      if (idx < 0 || idx > 3) return;
+      appState.gate = idx;
+      renderGate();
+      persistState();
+    }
+
+    function renderGate() {
+      const idx = appState.gate;
+      const g = GATES[idx];
+      for (let i = 0; i < 4; i++) {
+        const btn = document.getElementById(`gate-btn-` + i);
+        if (btn) btn.setAttribute(`aria-pressed`, i === idx ? `true` : `false`);
+      }
+
+      const elTitle = document.getElementById(`gate-detail-title`);
+      const elBadge = document.getElementById(`gate-detail-badge`);
+      const elBring = document.getElementById(`gate-detail-bring`);
+      const elMissing = document.getElementById(`gate-detail-missing`);
+      const elMeridian = document.getElementById(`gate-detail-meridian`);
+
+      if (elTitle) elTitle.textContent = g.title;
+      if (elBadge) elBadge.textContent = g.badge;
+      if (elBring) elBring.textContent = g.bring;
+      if (elMissing) elMissing.textContent = g.missing;
+      if (elMeridian) elMeridian.textContent = g.meridian;
+    }
+
+    // Section 6: Diagnostic & Selection Record Workbench
+    function loadDiagnosticPreset(presetKey) {
+      const p = PRESETS[presetKey];
+      if (!p) return;
+      appState.diagnostic = {
+        preset: presetKey,
+        statuses: [...p.statuses],
+        notes: [...p.notes],
+        requestClass: p.requestClass,
+        testRoute: p.testRoute,
+        alternative: p.alternative,
+        retained: p.retained
+      };
+      renderDiagnostic();
+      persistState();
+      setWorkbenchStatus(`Loaded scenario: ` + presetKey.replace(`_`, ` `));
+    }
+
+    function setQuestionStatus(qIdx, status) {
+      appState.diagnostic.statuses[qIdx] = status;
+      renderDiagnostic();
+      persistState();
+    }
+
+    function updateQuestionNote(qIdx, val) {
+      appState.diagnostic.notes[qIdx] = val;
+      persistState();
+    }
+
+    function updateRecordField(field, val) {
+      appState.diagnostic[field] = val;
+      renderSentencePreview();
+      persistState();
+    }
+
+    function setWorkbenchStatus(msg) {
+      const el = document.getElementById(`workbench-status-msg`);
+      if (el) el.textContent = msg;
+    }
+
+    function renderDiagnostic() {
+      const d = appState.diagnostic;
+      const sel = document.getElementById(`preset-select`);
+      if (sel) sel.value = d.preset;
+
+      let verifiedCount = 0;
+      for (let i = 0; i < 5; i++) {
+        const st = d.statuses[i];
+        if (st === `verified`) verifiedCount++;
+
+        const btnV = document.getElementById(`q-status-` + i + `-verified`);
+        const btnU = document.getElementById(`q-status-` + i + `-unknown`);
+        if (btnV) btnV.setAttribute(`aria-pressed`, st === `verified` ? `true` : `false`);
+        if (btnU) btnU.setAttribute(`aria-pressed`, st === `unknown` ? `true` : `false`);
+
+        const noteEl = document.getElementById(`q-note-` + i);
+        if (noteEl && noteEl.value !== d.notes[i]) {
+          noteEl.value = d.notes[i];
+        }
+      }
+
+      const fClass = document.getElementById(`rec-class`);
+      const fRoute = document.getElementById(`rec-route`);
+      const fAlt = document.getElementById(`rec-alt`);
+      const fRet = document.getElementById(`rec-retained`);
+      if (fClass && fClass.value !== d.requestClass) fClass.value = d.requestClass;
+      if (fRoute && fRoute.value !== d.testRoute) fRoute.value = d.testRoute;
+      if (fAlt && fAlt.value !== d.alternative) fAlt.value = d.alternative;
+      if (fRet && fRet.value !== d.retained) fRet.value = d.retained;
+
+      const banner = document.getElementById(`diag-verdict-banner`);
+      const kicker = document.getElementById(`diag-verdict-kicker`);
+      const title = document.getElementById(`diag-verdict-title`);
+      const tag = document.getElementById(`diag-verdict-tag`);
+
+      if (banner && kicker && title && tag) {
+        kicker.textContent = `Diagnostic Status · ` + verifiedCount + ` of 5 Verified`;
+        banner.classList.remove(`is-ready`, `is-blocked`);
+        tag.classList.remove(`tag-positive`, `tag`);
+        if (verifiedCount === 5) {
+          banner.classList.add(`is-ready`);
+          tag.classList.add(`tag`, `tag-positive`);
+          tag.textContent = `Ready to Compare`;
+          title.textContent = `Candidate clears all five checks for a bounded comparison`;
+        } else {
+          banner.classList.add(`is-blocked`);
+          tag.classList.add(`tag`);
+          tag.textContent = `Preparation Needed`;
+          title.textContent = `An unknown answer identifies preparation or scope narrowing—do not guess`;
+        }
+      }
+
+      renderSentencePreview();
+    }
+
+    function renderSentencePreview() {
+      const d = appState.diagnostic;
+      const preview = document.getElementById(`sentence-preview`);
+      if (!preview) return;
+
+      const safeText = function(txt, fallback) {
+        return (txt && txt.trim()) ? txt.trim() : fallback;
+      };
+
+      preview.textContent = ``;
+      const lead = document.createTextNode(`“For `);
+      const s1 = document.createElement(`strong`);
+      s1.textContent = safeText(d.requestClass, `this class of requests`);
+      const mid1 = document.createTextNode(`, we will test `);
+      const s2 = document.createElement(`strong`);
+      s2.textContent = safeText(d.testRoute, `this route`);
+      const mid2 = document.createTextNode(` against `);
+      const s3 = document.createElement(`strong`);
+      s3.textContent = safeText(d.alternative, `this alternative`);
+      const mid3 = document.createTextNode(`, while retaining `);
+      const s4 = document.createElement(`strong`);
+      s4.textContent = safeText(d.retained, `these decisions`);
+      const tail = document.createTextNode(`.”`);
+
+      preview.appendChild(lead);
+      preview.appendChild(s1);
+      preview.appendChild(mid1);
+      preview.appendChild(s2);
+      preview.appendChild(mid2);
+      preview.appendChild(s3);
+      preview.appendChild(mid3);
+      preview.appendChild(s4);
+      preview.appendChild(tail);
+    }
+
+    function resetWorkbench(btn) {
+      if (!btn) return;
+      if (btn.dataset.armed !== `true`) {
+        btn.dataset.armed = `true`;
+        btn.textContent = `Click again to confirm reset`;
+        return;
+      }
+      btn.dataset.armed = `false`;
+      btn.textContent = `Reset Workbench`;
+      loadDiagnosticPreset(`custom`);
+      setWorkbenchStatus(`Workbench cleared to a blank custom candidate.`);
+    }
+
+    function exportSelectionRecord() {
+      const d = appState.diagnostic;
+      const questions = [
+        `1. Need stated without naming a product`,
+        `2. Minimum inputs obtainable through approved access`,
+        `3. Acceptable finding vs. useful handoff vs. out-of-scope clear`,
+        `4. Result checker and downstream decision owner identified`,
+        `5. Whole effort compared with one credible alternative`
+      ];
+
+      let lines = [
+        `DELEGATION SELECTION RECORD (TOOLKIT ROUTE 1)`,
+        `=============================================`,
+        `Scenario Preset: ` + d.preset,
+        ``,
+        `Selection Decision Sentence:`,
+        `For ` + d.requestClass + `, we will test ` + d.testRoute + ` against ` + d.alternative + `, while retaining ` + d.retained + `.`,
+        ``,
+        `Five-Question Diagnostic:`
+      ];
+
+      for (let i = 0; i < 5; i++) {
+        lines.push(questions[i] + `: [` + d.statuses[i].toUpperCase() + `]`);
+        lines.push(`   Evidence / Step: ` + (d.notes[i] || `(none recorded)`));
+      }
+
+      const content = lines.join(`\n`);
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.triggerFileDownload === 'function') {
+        window.notebookAppApi.triggerFileDownload({
+          content: content,
+          contentType: `text/plain`,
+          encoding: `UTF-8`,
+          filename: `delegation-selection-record.txt`
+        });
+        setWorkbenchStatus(`Selection record exported as delegation-selection-record.txt`);
+      } else {
+        setWorkbenchStatus(`Download unavailable. Copy the record to keep it.`);
+      }
+    }
+
+    async function initApp() {
+      try {
+        if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === 'function') {
+          const saved = await window.notebookAppApi.getAppState();
+          if (saved && typeof saved === 'object') {
+            if (saved.triage) appState.triage = saved.triage;
+            if (saved.discoveryCase) appState.discoveryCase = saved.discoveryCase;
+            if (typeof saved.highlightedRouteRow === 'number') appState.highlightedRouteRow = saved.highlightedRouteRow;
+            if (typeof saved.arrangement === 'number') appState.arrangement = saved.arrangement;
+            if (typeof saved.gate === 'number') appState.gate = saved.gate;
+            if (saved.diagnostic) appState.diagnostic = saved.diagnostic;
+          }
+        }
+      } catch (err) {
+        // Fallback cleanly to initial state
+      }
+
+      renderQueueTriage();
+      renderDiscoveryCase();
+      highlightRouteRow(appState.highlightedRouteRow);
+      renderArrangement();
+      renderGate();
+      renderDiagnostic();
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === 'function') {
+        window.notebookAppApi.notifyAppReady();
+      }
+    }
+
+    document.addEventListener(`DOMContentLoaded`, initApp);
+  </script>
+</body>
+</html>

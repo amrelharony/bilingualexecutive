@@ -1,0 +1,2265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="artifact-type" content="narrative">
+<meta name="design-style" content="briefing">
+<title>From Velocity to Value — Meridian AI Pilot Dossier</title>
+<style>
+:root {
+  color-scheme: light;
+
+  /* 1. Briefing Style Tokens */
+  --background: #faf9f5;
+  --surface-container-low: #ffffff;
+  --surface-container: #f1efe8;
+  --surface-container-high: #e6e2d6;
+
+  --on-surface: #17181a;
+  --on-surface-variant: #56585c;
+
+  --outline: #17181a;
+  --outline-variant: #dedad0;
+  --border-button: #c8c4b8;
+
+  --primary: #17181a;
+  --on-primary: #faf9f5;
+  --primary-container: #f2b705;
+  --on-primary-container: #17181a;
+  --secondary: #1f4e5f;
+  --tertiary: #785008;
+  --error: #b42318;
+  --on-error: #ffffff;
+
+  --data-1: #1f4e5f;
+  --data-2: #d99000;
+  --data-3: #2b6e52;
+  --data-4: #b84a39;
+  --data-context: #c4bfb2;
+
+  --font-headline: 'Source Serif 4', Georgia, serif;
+  --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-label: 'Geist Mono', monospace;
+
+  --rounded: 0.25rem;
+  --rounded-lg: 0.375rem;
+  --rounded-full: 0.25rem;
+
+  --section-rule: 1.5px solid var(--outline);
+  --card-border: 1px solid var(--outline-variant);
+  --badge-radius: 2px;
+  --heading-tracking: -0.02em;
+  --label-tracking: 0.08em;
+
+  /* 2. Shared Design Foundation Tokens */
+  --positive: #2b6e52;
+  --warning: #785008;
+  --focus: #1f4e5f;
+
+  /* Tinted surface tokens */
+  --tag-bg: #f5e6c4;
+  --positive-tint: #ebf4ef;
+  --warning-tint: #fdf3dc;
+  --error-tint: #fbeae8;
+  --secondary-tint: #e8f0f2;
+
+  /* Narrative Type Scale */
+  --display-size: clamp(2.5rem, 1.5rem + 4vw, 4.25rem);
+  --headline-size: clamp(1.75rem, 1.25rem + 1.8vw, 2.5rem);
+  --subhead-size: clamp(1.1875rem, 1.05rem + 0.5vw, 1.4375rem);
+  --body-size: clamp(1rem, 0.96rem + 0.2vw, 1.09375rem);
+  --label-size: clamp(0.75rem, 0.72rem + 0.12vw, 0.8125rem);
+
+  /* Spacing Scale (4pt base) */
+  --space-xs: 0.25rem;
+  --space-sm: 0.5rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2.5rem;
+  --space-2xl: 4rem;
+  --space-3xl: 6rem;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --dur-long: 420ms;
+}
+
+/* Base Reset */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { overflow-x: clip; margin: 0; padding: 0; }
+header { position: static !important; }
+
+body {
+  background-color: var(--background);
+  color: var(--on-surface);
+  font-family: var(--font-body);
+  font-size: var(--body-size);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+.page-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-xl);
+  padding: var(--space-lg);
+  max-width: 1120px;
+  margin: 0 auto;
+  overflow: hidden;
+}
+.page-grid * { min-width: 0; }
+
+/* Focus accessibility */
+:focus-visible {
+  outline: 2.5px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Typography & Editorial Structure */
+.dossier-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm) var(--space-md);
+  border-bottom: var(--section-rule);
+  padding-bottom: var(--space-sm);
+  margin-bottom: var(--space-md);
+}
+
+.dossier-pill {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 0.6875rem;
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+  padding: 0.25rem 0.5625rem;
+  border-radius: var(--badge-radius);
+  display: inline-block;
+}
+
+.dossier-meta {
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  font-weight: 500;
+  color: var(--on-surface-variant);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.title {
+  font-family: var(--font-headline);
+  font-weight: 600;
+  font-size: var(--display-size);
+  letter-spacing: var(--heading-tracking);
+  line-height: 1.06;
+  color: var(--on-surface);
+  margin: 0;
+}
+
+h2.section-title {
+  font-family: var(--font-headline);
+  font-weight: 600;
+  font-size: var(--headline-size);
+  letter-spacing: var(--heading-tracking);
+  line-height: 1.12;
+  color: var(--on-surface);
+  margin: 0 0 var(--space-xs) 0;
+}
+
+h3.subhead {
+  font-family: var(--font-headline);
+  font-weight: 600;
+  font-size: var(--subhead-size);
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  color: var(--on-surface);
+  margin: 0 0 var(--space-sm) 0;
+}
+
+.standfirst {
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: clamp(1.0625rem, 1rem + 0.35vw, 1.25rem);
+  line-height: 1.45;
+  color: var(--secondary);
+  margin: var(--space-sm) 0 var(--space-lg) 0;
+  max-width: 68ch;
+}
+
+.prose {
+  max-width: 66ch;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+.prose p {
+  margin: 0;
+}
+
+.index-num {
+  font-family: var(--font-label);
+  font-weight: 600;
+  font-size: var(--label-size);
+  color: var(--secondary);
+  background: var(--surface-container);
+  padding: 0.125rem 0.45rem;
+  border-radius: var(--badge-radius);
+}
+
+/* KPI Strip & Figure Cards */
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: var(--space-md);
+}
+
+.figure-card {
+  background: var(--surface-container-low);
+  border: var(--card-border);
+  border-radius: var(--rounded-lg);
+  padding: var(--space-md) var(--space-lg);
+}
+
+.figure-card .kicker {
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--on-surface-variant);
+  margin-bottom: var(--space-xs);
+  display: block;
+}
+
+.figure-card .value {
+  font-family: var(--font-headline);
+  font-weight: 600;
+  font-size: clamp(1.625rem, 1.35rem + 0.9vw, 2.125rem);
+  line-height: 1.1;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--on-surface);
+  display: block;
+}
+
+.figure-card .value.accent-secondary { color: var(--secondary); }
+.figure-card .value.accent-positive { color: var(--positive); }
+.figure-card .value.accent-tertiary { color: var(--tertiary); }
+.figure-card .value.accent-error { color: var(--error); }
+
+.figure-card .note {
+  font-size: 0.875rem;
+  color: var(--on-surface-variant);
+  margin-top: var(--space-xs);
+  line-height: 1.4;
+}
+
+/* Section Jump Index */
+.jump-index {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  padding: var(--space-md) 0;
+  border-top: var(--card-border);
+  border-bottom: var(--card-border);
+}
+
+.jump-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 44px;
+  padding: var(--space-xs) var(--space-sm);
+  background: var(--surface-container-low);
+  border: var(--card-border);
+  border-radius: var(--rounded);
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  color: var(--on-surface);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+}
+.jump-link:hover {
+  background: var(--surface-container);
+  border-color: var(--outline);
+}
+.jump-link .num {
+  color: var(--secondary);
+  font-weight: 600;
+}
+
+/* Section Spacing */
+.story-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  padding-top: var(--space-lg);
+}
+
+/* Split Layouts */
+.editorial-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: var(--space-lg);
+  align-items: start;
+}
+
+.card-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: var(--space-lg);
+}
+
+.card-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: var(--space-md);
+}
+
+/* Aside / Methodology Callout */
+.aside-box {
+  background: var(--surface-container);
+  border-top: var(--section-rule);
+  padding: var(--space-md) var(--space-lg);
+  border-radius: 0 0 var(--rounded) var(--rounded);
+}
+
+.aside-box h4 {
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--secondary);
+  margin: 0 0 var(--space-xs) 0;
+}
+
+.aside-box p {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--on-surface);
+}
+
+/* Buttons & Controls */
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  align-items: center;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  min-height: 44px;
+  padding: 0 var(--space-md);
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  font-weight: 600;
+  border-radius: var(--rounded);
+  cursor: pointer;
+  border: 1px solid var(--border-button);
+  background: var(--surface-container-low);
+  color: var(--on-surface);
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+}
+.btn:hover {
+  background: var(--surface-container);
+  border-color: var(--outline);
+}
+.btn.active, .btn-primary {
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: var(--primary);
+}
+.btn.active:hover, .btn-primary:hover {
+  background: var(--secondary);
+  border-color: var(--secondary);
+}
+
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1875rem 0.5rem;
+  border-radius: var(--rounded);
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  font-weight: 500;
+  background: var(--tag-bg);
+  color: var(--tertiary);
+}
+.tag-chip.positive { background: var(--positive-tint); color: var(--positive); }
+.tag-chip.secondary { background: var(--secondary-tint); color: var(--secondary); }
+.tag-chip.error { background: var(--error-tint); color: var(--error); }
+
+/* Interactive Chart Containers */
+.chart-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--space-md);
+  margin-bottom: var(--space-md);
+  padding-bottom: var(--space-sm);
+  border-bottom: var(--card-border);
+}
+
+.chart-title {
+  font-family: var(--font-headline);
+  font-weight: 600;
+  font-size: 1.25rem;
+  margin: 0;
+  color: var(--on-surface);
+}
+
+.chart-sub {
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  color: var(--on-surface-variant);
+  margin: var(--space-xs) 0 0 0;
+}
+
+.chart-stage {
+  width: 100%;
+  min-height: 310px;
+  position: relative;
+}
+
+.svg-chart {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+.waterfall-bar-group {
+  cursor: pointer;
+}
+.waterfall-bar-group:focus-visible rect.hit-area {
+  stroke: var(--focus);
+  stroke-width: 2;
+}
+
+.detail-panel {
+  background: var(--surface-container);
+  border-left: 3px solid var(--secondary);
+  padding: var(--space-md);
+  border-radius: 0 var(--rounded) var(--rounded) 0;
+  margin-top: var(--space-md);
+}
+
+/* Funnel Stages */
+.funnel-track {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: var(--space-md);
+}
+
+.funnel-stage {
+  background: var(--surface-container-low);
+  border: var(--card-border);
+  border-radius: var(--rounded-lg);
+  padding: var(--space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.funnel-bar-bg {
+  height: 10px;
+  width: 100%;
+  background: var(--surface-container-high);
+  border-radius: var(--badge-radius);
+  overflow: hidden;
+  display: flex;
+}
+.funnel-seg-positive { background: var(--data-3); height: 100%; }
+.funnel-seg-secondary { background: var(--data-1); height: 100%; }
+.funnel-seg-warning { background: var(--data-2); height: 100%; }
+.funnel-seg-error { background: var(--data-4); height: 100%; }
+
+/* Value Realisation Ladder */
+.ladder-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: var(--space-lg);
+  align-items: start;
+}
+
+.ladder-steps {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--space-sm);
+}
+
+.ladder-btn {
+  width: 100%;
+  text-align: left;
+  min-height: 54px;
+  padding: var(--space-sm) var(--space-md);
+  background: var(--surface-container-low);
+  border: var(--card-border);
+  border-radius: var(--rounded);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+}
+.ladder-btn:hover {
+  background: var(--surface-container);
+  border-color: var(--outline);
+}
+.ladder-btn.active {
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: var(--primary);
+}
+.ladder-btn.active .rung-meta {
+  color: var(--primary-container);
+}
+
+.rung-title {
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+.rung-meta {
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  color: var(--secondary);
+  white-space: nowrap;
+}
+
+/* Data Tables */
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+table.dossier-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+  background: var(--surface-container-low);
+}
+
+table.dossier-table th {
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--on-surface-variant);
+  text-align: left;
+  padding: var(--space-sm) var(--space-md);
+  border-bottom: var(--section-rule);
+  white-space: nowrap;
+}
+
+table.dossier-table th.num,
+table.dossier-table td.num {
+  text-align: right;
+  font-family: var(--font-label);
+  font-variant-numeric: tabular-nums;
+}
+
+table.dossier-table td {
+  padding: var(--space-sm) var(--space-md);
+  border-bottom: var(--card-border);
+  vertical-align: top;
+}
+
+table.dossier-table tr.highlight-row {
+  background: var(--secondary-tint);
+}
+
+/* Simulator Controls */
+.sim-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: var(--space-lg);
+  align-items: start;
+}
+
+.control-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding-bottom: var(--space-md);
+  border-bottom: var(--card-border);
+}
+.control-group:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.control-label {
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--on-surface);
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.control-row {
+  display: flex;
+  align-items: end;
+  gap: var(--space-sm);
+}
+
+input[type="range"] {
+  flex: 1;
+  min-height: 44px;
+  accent-color: var(--secondary);
+  cursor: pointer;
+}
+
+input[type="number"] {
+  width: 96px;
+  min-height: 44px;
+  padding: var(--space-xs) var(--space-sm);
+  font-family: var(--font-label);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--border-button);
+  border-radius: var(--rounded);
+  background: var(--surface-container-low);
+  color: var(--on-surface);
+  text-align: right;
+}
+
+.verdict-banner {
+  padding: var(--space-md);
+  border-radius: var(--rounded);
+  border-left: 4px solid var(--secondary);
+  background: var(--secondary-tint);
+  margin-bottom: var(--space-md);
+}
+.verdict-banner.warn {
+  border-left-color: var(--error);
+  background: var(--error-tint);
+}
+.verdict-banner.good {
+  border-left-color: var(--positive);
+  background: var(--positive-tint);
+}
+
+/* Audit Checklist */
+.audit-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-md);
+  align-items: center;
+  padding: var(--space-md);
+  background: var(--surface-container-low);
+  border: var(--card-border);
+  border-radius: var(--rounded);
+}
+
+.audit-status-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.status-pill-btn {
+  min-height: 44px;
+  padding: 0 var(--space-sm);
+  border-radius: var(--rounded);
+  border: 1px solid var(--border-button);
+  background: var(--surface-container-low);
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  color: var(--on-surface-variant);
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+.status-pill-btn:hover {
+  background: var(--surface-container);
+  color: var(--on-surface);
+}
+.status-pill-btn.sel-observed {
+  background: var(--positive);
+  color: var(--on-error);
+  border-color: var(--positive);
+}
+.status-pill-btn.sel-estimated {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  border-color: var(--primary-container);
+  font-weight: 600;
+}
+.status-pill-btn.sel-missing {
+  background: var(--error);
+  color: var(--on-error);
+  border-color: var(--error);
+}
+
+/* Sources List */
+.source-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: var(--space-sm) var(--space-lg);
+}
+.source-list li {
+  font-size: 0.875rem;
+  color: var(--on-surface-variant);
+  padding-left: var(--space-md);
+  position: relative;
+}
+.source-list li::before {
+  content: '—';
+  position: absolute;
+  left: 0;
+  color: var(--secondary);
+}
+
+/* Scroll Reveal */
+.reveal {
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity var(--dur-long) var(--ease-out), transform var(--dur-long) var(--ease-out);
+}
+.reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (max-width: 860px) {
+  .editorial-split,
+  .ladder-grid,
+  .sim-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .page-grid {
+    padding: var(--space-md);
+    gap: var(--space-lg);
+  }
+  .audit-item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .figure-card {
+    padding: var(--space-md);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+
+<script>
+  window.notebookAppApi = {
+    getAppState() {
+      return JSON.parse(sessionStorage.getItem('human-ai:briefing:12'));
+    },
+    setAppState(state) {
+      sessionStorage.setItem('human-ai:briefing:12', JSON.stringify(state));
+    },
+    triggerFileDownload({ content, filename }) {
+      const file = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(file);
+      link.download = filename;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    }
+  };
+</script>
+</head>
+<body>
+
+<main class="page-grid">
+
+  <!-- MASTHEAD -->
+  <header>
+    <div class="dossier-bar">
+      <span class="dossier-pill">Dossier · Chapter 12</span>
+      <span class="dossier-meta">Leading Human-AI Teams · Meridian Operating Economics &amp; Investment Review</span>
+    </div>
+    <h1 class="title">From Velocity to Value</h1>
+    <p class="standfirst">Why faster AI generation rarely equals cash saved—and how to audit the human work required to make an agent usable before funding an expansion.</p>
+
+    <div class="kpi-strip" aria-label="Meridian 40-case baseline versus pilot summary">
+      <div class="figure-card">
+        <span class="kicker">01 · Gross Prep Reduced</span>
+        <span class="value accent-positive">&minus;640 min</span>
+        <p class="note">Preparation falls from 900 to 260 minutes across 40 frozen investigations.</p>
+      </div>
+      <div class="figure-card">
+        <span class="kicker">02 · Net Hours Released</span>
+        <span class="value accent-secondary">4.0 hrs</span>
+        <p class="note">+400 minutes added in review, monitoring, and incident recovery leave 240 net minutes.</p>
+      </div>
+      <div class="figure-card">
+        <span class="kicker">03 · Payroll Cash Saved</span>
+        <span class="value">$0</span>
+        <p class="note">Salaries remain unchanged; pilot adds $87.50 in new incremental technology cash.</p>
+      </div>
+      <div class="figure-card">
+        <span class="kicker">04 · 12-Window Lead</span>
+        <span class="value accent-tertiary">Fixed +$450</span>
+        <p class="note">Fixed checks yield +$750 net cost-equivalent advantage vs. +$300 for the agent.</p>
+      </div>
+    </div>
+  </header>
+
+  <nav class="jump-index" aria-label="Dossier sections">
+    <a class="jump-link" href="#sec-missing-hours"><span class="num">01</span> Missing Hours</a>
+    <a class="jump-link" href="#sec-unit-value"><span class="num">02</span> Unit of Value</a>
+    <a class="jump-link" href="#sec-ladder"><span class="num">03</span> Value Ladder</a>
+    <a class="jump-link" href="#sec-alternatives"><span class="num">04</span> Alternatives &amp; Exit</a>
+    <a class="jump-link" href="#sec-simulator"><span class="num">05</span> Scaling Simulator</a>
+    <a class="jump-link" href="#sec-scorecard"><span class="num">06</span> Decision Scorecard</a>
+  </nav>
+
+  <!-- SECTION 01: MISSING HOURS -->
+  <section id="sec-missing-hours" class="story-section reveal">
+    <div>
+      <div class="dossier-bar">
+        <span class="dossier-pill">Section 01</span>
+        <span class="dossier-meta">Complete Operating Cost · Meridian Forty-Case Ledger</span>
+      </div>
+      <h2 class="section-title">The pilot cut preparation by 640 minutes—and gave 400 minutes back elsewhere</h2>
+    </div>
+
+    <div class="editorial-split">
+      <div class="prose">
+        <p>Every pilot review eventually hits a question a live demonstration cannot answer: is this the best use of the organisation’s money and people’s time? When Tariq looked from the Meridian pilot’s projected savings slide to Nadia’s operating notes, the chart rose neatly from left to right because it multiplied the minutes an analyst previously spent preparing each pack by a faster draft time.</p>
+        <p><strong>&ldquo;Where is the review time?&rdquo;</strong> the Chief Product Officer asked. Operating records already showed the hours Nadia and her reviewers spent checking evidence, returning unsupported packs, clarifying source meaning with asset owners, and reconciling the recent cancellation near miss before a restricted restart.</p>
+        <p>As Nadia put it, the team had counted the work the system took over—not all the work it gave back. Even when those hours are absorbed by another team such as Operations or the Data CoE, omitting them turns a business case into an internal transfer of inconvenience.</p>
+      </div>
+
+      <aside class="aside-box">
+        <h4>Planning Valuation vs. Cash</h4>
+        <p>Meridian’s teaching ledger values included human effort at an illustrative <strong>$75 per hour ($1.25/min)</strong>. That creates a <em>labour-capacity equivalent</em>—a planning metric, not realised payroll savings. Only the <strong>$87.50</strong> tool and compute charge represents incremental cash expenditure.</p>
+      </aside>
+    </div>
+
+    <div class="figure-card">
+      <div class="chart-header">
+        <div>
+          <h3 class="chart-title">Where the gross preparation gain goes across forty frozen cases</h3>
+          <p class="chart-sub">Click any waterfall bar to inspect the hidden effort inside that activity category</p>
+        </div>
+        <div class="btn-row" role="group" aria-label="Waterfall display unit">
+          <button type="button" class="btn active" id="wf-btn-min" onclick="setWaterfallUnit('minutes')">Minutes</button>
+          <button type="button" class="btn" id="wf-btn-usd" onclick="setWaterfallUnit('usd')">Cost Equivalent ($75/hr)</button>
+        </div>
+      </div>
+
+      <div class="chart-stage" id="waterfall-container">
+        <svg id="waterfall-svg" class="svg-chart" viewBox="0 0 860 320" role="img" aria-label="Effort bridge waterfall from 1,500 baseline minutes to 1,260 pilot minutes"></svg>
+      </div>
+
+      <div class="detail-panel" id="waterfall-detail" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- SECTION 02: UNIT OF VALUE -->
+  <section id="sec-unit-value" class="story-section reveal">
+    <div>
+      <div class="dossier-bar">
+        <span class="dossier-pill">Section 02</span>
+        <span class="dossier-meta">Scope, Denominator &amp; Cutoff · Table 12.3 Reconciliation</span>
+      </div>
+      <h2 class="section-title">An accepted pack is not a resolved problem—keep the denominator at forty</h2>
+    </div>
+
+    <div class="prose">
+      <p>An AI workflow can generate multiple artefacts while helping solve one issue: an initial draft pack, a revision after reviewer feedback, and a handoff. Counting each as a separate unit of value rewards rework. Instead, Meridian measures unique eligible investigations reaching an agreed usable finding or explicit unresolved handoff—and follows those forty cases to the service planner’s next decision.</p>
+      <p>Crucially, unfinished work and excluded cases stay visible. Dropping the difficult cancellation class after its near miss, or reporting only accepted packs while eight cases sit waiting for an owner, makes a pilot look cleaner than the service it supports.</p>
+    </div>
+
+    <div class="figure-card">
+      <div class="chart-header">
+        <div>
+          <h3 class="chart-title">Forty-case reconciliation from first review to planner decision</h3>
+          <p class="chart-sub">Filter by case class to trace how consistent, conflicting, missing-evidence, and excluded cases move</p>
+        </div>
+        <div class="btn-row" role="group" aria-label="Filter case class">
+          <button type="button" class="btn active" id="case-btn-all" onclick="setCaseFilter('all')">All 40 Cases</button>
+          <button type="button" class="btn" id="case-btn-consistent" onclick="setCaseFilter('consistent')">Consistent (24)</button>
+          <button type="button" class="btn" id="case-btn-conflict" onclick="setCaseFilter('conflict')">Conflicts (10)</button>
+          <button type="button" class="btn" id="case-btn-missing" onclick="setCaseFilter('missing')">Missing Evidence (6)</button>
+          <button type="button" class="btn" id="case-btn-cancelled" onclick="setCaseFilter('cancelled')">Excluded Cancellations</button>
+        </div>
+      </div>
+
+      <div class="funnel-track" id="funnel-stages"></div>
+
+      <div class="detail-panel" id="case-detail" aria-live="polite"></div>
+    </div>
+
+    <aside class="aside-box">
+      <h4>Do Not Monetise Elapsed Waiting</h4>
+      <p>Eight unresolved handoffs remained waiting for a source owner at cutoff. Two elapsed days awaiting an answer do not mean forty-eight paid hours were consumed: record active chasing or reconstruction as effort, keep elapsed delay visible, and investigate service consequences separately.</p>
+    </aside>
+  </section>
+
+  <!-- SECTION 03: VALUE REALISATION LADDER -->
+  <section id="sec-ladder" class="story-section reveal">
+    <div>
+      <div class="dossier-bar">
+        <span class="dossier-pill">Section 03</span>
+        <span class="dossier-meta">Evidence Thresholds &amp; Real-World Disclosures</span>
+      </div>
+      <h2 class="section-title">Four distinct claims collapse into one headline—each step requires new proof</h2>
+    </div>
+
+    <div class="prose">
+      <p>More generated drafts can support more accepted work; accepted work may improve the service; an improved service may eventually justify a financial commitment. Each rung on the Value Realisation Ladder needs its own evidence. Funding a useful preparation tool is legitimate before customer outcomes move—presenting released minutes as already-realised cash savings is not.</p>
+    </div>
+
+    <div class="figure-card">
+      <div class="chart-header">
+        <div>
+          <h3 class="chart-title">The Value Realisation Ladder</h3>
+          <p class="chart-sub">Select a rung from bottom to top to inspect the evidence required and what it authorises</p>
+        </div>
+      </div>
+
+      <div class="ladder-grid">
+        <div class="ladder-steps" id="ladder-buttons" role="group" aria-label="Value Realisation Ladder rungs"></div>
+        <div class="detail-panel" id="ladder-detail" style="margin-top: 0;" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <div class="figure-card">
+      <div class="chart-header">
+        <div>
+          <h3 class="chart-title">Testing real-world AI disclosures against the ladder</h3>
+          <p class="chart-sub">Select an industry disclosure to see what was measured, where the evidence stops, and the bilingual move</p>
+        </div>
+      </div>
+
+      <div class="btn-row" id="industry-tabs" role="group" aria-label="Industry disclosures" style="margin-bottom: var(--space-md);"></div>
+      <div id="industry-detail" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- SECTION 04: CREDIBLE ALTERNATIVES & EXIT COSTS -->
+  <section id="sec-alternatives" class="story-section reveal">
+    <div>
+      <div class="dossier-bar">
+        <span class="dossier-pill">Section 04</span>
+        <span class="dossier-meta">Tables 12.4 &amp; 12.5 · Baseline Selection &amp; Exit Conditions</span>
+      </div>
+      <h2 class="section-title">Against fixed checks, the bounded agent trails by $450 over twelve windows</h2>
+    </div>
+
+    <div class="prose">
+      <p>&ldquo;Before AI&rdquo; often hides the real alternative: improving a database query, clarifying source ownership, or pairing <strong>deterministic fixed checks with human exception handling</strong>. An agent should not take credit for straightforward cases that simple rules already solve—nor for improvements that arrived alongside it.</p>
+      <p>At Meridian, fixed checks handle the 24 consistent cases and route the 16 exceptions to analysts, reaching the exact same acceptance standard (30 findings, 10 explicit handoffs) with 1,380 human minutes and $25 in technology cash per window.</p>
+    </div>
+
+    <div class="figure-card">
+      <div class="chart-header">
+        <div>
+          <h3 class="chart-title">Three-way operating comparison at equivalent acceptance quality</h3>
+          <p class="chart-sub">Toggle between a single 40-case window and the 12-window prospective investment scenario</p>
+        </div>
+        <div class="btn-row" role="group" aria-label="Comparison horizon">
+          <button type="button" class="btn active" id="alt-btn-1" onclick="setAltHorizon(1)">1 Window (40 Cases)</button>
+          <button type="button" class="btn" id="alt-btn-12" onclick="setAltHorizon(12)">12-Window Scenario</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="dossier-table" id="alt-table"></table>
+      </div>
+
+      <div class="detail-panel" id="alt-note" aria-live="polite"></div>
+    </div>
+
+    <div>
+      <h3 class="subhead">A cheaper offer with an expensive exit</h3>
+      <p style="max-width: 66ch; margin: 0 0 var(--space-md) 0;">Contract price is only part of the cost. When comparing two bounded evidence-preparation suppliers, leaving version history and model-change reconstruction out of the contract hides an operating subsidy inside the lower headline rate.</p>
+
+      <div class="card-grid-2">
+        <div class="figure-card">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: var(--space-sm); margin-bottom: var(--space-sm);">
+            <span class="index-num">SUPPLIER A</span>
+            <span class="tag-chip error">Set Aside</span>
+          </div>
+          <h4 style="font-family: var(--font-headline); font-size: 1.1875rem; margin: 0 0 var(--space-xs) 0;">Lower generation fee, unpriced exit</h4>
+          <p style="font-size: 0.9375rem; color: var(--on-surface-variant); margin: 0 0 var(--space-sm) 0;">Cannot export case identities, inspected versions, and decision history, or define how replacement models enter service.</p>
+          <p style="font-size: 0.9375rem; margin: 0;"><strong>Hidden cost:</strong> Reviewers reconstruct accepted evidence on model changes, or Engineering builds and tests an independent record store.</p>
+        </div>
+
+        <div class="figure-card">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: var(--space-sm); margin-bottom: var(--space-sm);">
+            <span class="index-num">SUPPLIER B</span>
+            <span class="tag-chip secondary">Conditional Candidate</span>
+          </div>
+          <h4 style="font-family: var(--font-headline); font-size: 1.1875rem; margin: 0 0 var(--space-xs) 0;">Higher fee, auditable departure conditions</h4>
+          <p style="font-size: 0.9375rem; color: var(--on-surface-variant); margin: 0 0 var(--space-sm) 0;">Proposes a defined export format, model change notice, and dispute support—still requires live evaluation before approval.</p>
+          <p style="font-size: 0.9375rem; margin: 0;"><strong>Required proof:</strong> Demonstrated version-linked export, read-only access boundary, and an operator who can run the fallback.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 05: INTERACTIVE ECONOMICS & SCALING SIMULATOR -->
+  <section id="sec-simulator" class="story-section reveal">
+    <div>
+      <div class="dossier-bar">
+        <span class="dossier-pill">Section 05</span>
+        <span class="dossier-meta">Diagnostic &amp; Scaling Sensitivity · 40 to 1,600 Cases</span>
+      </div>
+      <h2 class="section-title">Test when volume scales—and how ten extra review minutes flip the case</h2>
+    </div>
+
+    <div class="prose">
+      <p>The forty-case comparison does not determine whether adaptive AI pays off at scale—or whether extra review wipes out its edge. When intake rises to <strong>1,600 eligible cases per window</strong> (holding mix, 24 agent case minutes, and acceptance standards constant), fixed monitoring and platform costs spread across more work—until review effort or monitoring blocks climb.</p>
+      <p>Load any of the five documented scenarios from Chapter 12 below, or adjust volume, review effort, monitoring, platform fee, hourly planning rate, and horizon to test where fixed checks beat the agent—and where payroll cash still stays unchanged.</p>
+    </div>
+
+    <div class="figure-card">
+      <div class="chart-header">
+        <div>
+          <h3 class="chart-title">Economics &amp; Sensitivity Simulator</h3>
+          <p class="chart-sub">Saved in this tab · Labour-capacity equivalents and cash outlays stay strictly separated</p>
+        </div>
+        <div class="btn-row" role="group" aria-label="Chapter 12 documented scenarios">
+          <button type="button" class="btn active" id="preset-40-base" onclick="applyPreset('40-base')">40 Cases · Base</button>
+          <button type="button" class="btn" id="preset-40-shock" onclick="applyPreset('40-shock')">40 Cases · +2h Review</button>
+          <button type="button" class="btn" id="preset-1600-base" onclick="applyPreset('1600-base')">1,600 · Base</button>
+          <button type="button" class="btn" id="preset-1600-mon" onclick="applyPreset('1600-mon')">1,600 · 4&times; Mon + $500</button>
+          <button type="button" class="btn" id="preset-1600-rev" onclick="applyPreset('1600-rev')">1,600 · +10m Review</button>
+        </div>
+      </div>
+
+      <div class="sim-layout">
+        <!-- INPUTS -->
+        <div style="display: flex; flex-direction: column; gap: var(--space-md);">
+          <div class="control-group">
+            <label class="control-label" for="input-cases">
+              <span>Eligible Cases / Window</span>
+              <span id="lbl-cases-val">40 cases</span>
+            </label>
+            <div class="control-row">
+              <input type="range" id="slider-cases" min="40" max="2000" step="20" value="40" aria-label="Eligible cases slider" oninput="syncCasesFromSlider(this.value)">
+              <input type="number" id="input-cases" min="40" max="5000" step="10" value="40" oninput="syncCasesFromNumber(this.value)">
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label class="control-label" for="input-review-delta">
+              <span>Agent Review Shift (min / case)</span>
+              <span id="lbl-review-val">+0 min</span>
+            </label>
+            <div class="control-row">
+              <input type="range" id="slider-review-delta" min="-5" max="15" step="0.5" value="0" aria-label="Agent review shift slider" oninput="syncReviewFromSlider(this.value)">
+              <input type="number" id="input-review-delta" min="-10" max="30" step="0.5" value="0" oninput="syncReviewFromNumber(this.value)">
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label class="control-label" for="input-fixed-min">
+              <span>Monitoring + Recovery (min / window)</span>
+              <span id="lbl-fixed-min-val">300 min</span>
+            </label>
+            <div class="control-row">
+              <input type="range" id="slider-fixed-min" min="180" max="780" step="30" value="300" aria-label="Monitoring and recovery minutes slider" oninput="syncFixedMinFromSlider(this.value)">
+              <input type="number" id="input-fixed-min" min="0" max="2000" step="30" value="300" oninput="syncFixedMinFromNumber(this.value)">
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label class="control-label" for="input-platform-fee">
+              <span>Agent Platform Fee ($ / window)</span>
+              <span id="lbl-fee-val">$12.50</span>
+            </label>
+            <div class="control-row">
+              <input type="range" id="slider-platform-fee" min="0" max="1000" step="12.5" value="12.5" aria-label="Platform fee slider" oninput="syncFeeFromSlider(this.value)">
+              <input type="number" id="input-platform-fee" min="0" max="5000" step="12.5" value="12.5" oninput="syncFeeFromNumber(this.value)">
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label class="control-label" for="input-rate">
+              <span>Planning Rate ($ / hr) &amp; Horizon</span>
+              <span id="lbl-rate-val">$75/hr</span>
+            </label>
+            <div class="control-row">
+              <input type="range" id="slider-rate" min="40" max="150" step="5" value="75" aria-label="Planning hourly rate slider" oninput="syncRateFromSlider(this.value)">
+              <input type="number" id="input-rate" min="25" max="300" step="5" value="75" oninput="syncRateFromNumber(this.value)">
+            </div>
+            <div class="btn-row" style="margin-top: var(--space-xs);" role="group" aria-label="Comparison horizon windows">
+              <button type="button" class="btn" id="hor-btn-1" onclick="setSimHorizon(1)">1 Window</button>
+              <button type="button" class="btn" id="hor-btn-6" onclick="setSimHorizon(6)">6 Windows</button>
+              <button type="button" class="btn active" id="hor-btn-12" onclick="setSimHorizon(12)">12 Windows</button>
+              <button type="button" class="btn" id="hor-btn-18" onclick="setSimHorizon(18)">18 Windows</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- OUTPUTS -->
+        <div>
+          <div class="verdict-banner" id="sim-verdict" aria-live="polite"></div>
+
+          <div class="card-grid-3" id="sim-kpis" style="margin-bottom: var(--space-md);"></div>
+
+          <div style="border-top: var(--card-border); padding-top: var(--space-md);">
+            <p class="chart-sub" style="margin-bottom: var(--space-sm);">Total Cost Equivalent Breakdown per Horizon (Labour-Capacity Eq. + Tech Cash + Implementation Cash)</p>
+            <div class="chart-stage" style="min-height: 220px;">
+              <svg id="sim-svg" class="svg-chart" viewBox="0 0 600 220" role="img" aria-label="Live arrangement cost-equivalent comparison"></svg>
+            </div>
+          </div>
+
+          <div class="aside-box" id="sim-capacity-box" style="margin-top: var(--space-md);"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 06: DECISION SCORECARD & MONDAY AUDIT -->
+  <section id="sec-scorecard" class="story-section reveal">
+    <div>
+      <div class="dossier-bar">
+        <span class="dossier-pill">Section 06</span>
+        <span class="dossier-meta">Meridian Options &amp; Five-Part Pilot Audit</span>
+      </div>
+      <h2 class="section-title">Separate the commitment—and run this five-part audit before Monday’s review</h2>
+    </div>
+
+    <div class="card-grid-3">
+      <div class="figure-card">
+        <span class="index-num">OPTION A</span>
+        <h3 class="subhead" style="margin-top: var(--space-xs);">Fixed checks for straightforward cases</h3>
+        <p style="font-size: 0.9375rem; margin: 0; color: var(--on-surface-variant);">Handles the 24 consistent investigations at lower implementation cash ($750) and leads the 12-window comparison by $450.</p>
+      </div>
+      <div class="figure-card">
+        <span class="index-num">OPTION B</span>
+        <h3 class="subhead" style="margin-top: var(--space-xs);">Capped evaluation on conflicts</h3>
+        <p style="font-size: 0.9375rem; margin: 0; color: var(--on-surface-variant);">Tests whether adaptive AI adds value on conflicting evidence alone—with an explicit effort cap and qualified reviewer cover (not yet authorised).</p>
+      </div>
+      <div class="figure-card">
+        <span class="index-num">OPTION C</span>
+        <h3 class="subhead" style="margin-top: var(--space-xs);">Human route for missing &amp; cancelled</h3>
+        <p style="font-size: 0.9375rem; margin: 0; color: var(--on-surface-variant);">Retains human handling for missing-evidence and cancellation classes, alongside Ahmed’s durable data-product repair and the eight waiting cases.</p>
+      </div>
+    </div>
+
+    <div class="figure-card">
+      <div class="chart-header">
+        <div>
+          <h3 class="chart-title">Your First Call Monday: Pilot Value &amp; Cost Scorecard Audit</h3>
+          <p class="chart-sub">Mark each criterion on your own AI pilot as Observed, Estimated, or Missing / Gap (saved in this tab)</p>
+        </div>
+        <button type="button" class="btn" id="audit-reset-btn" onclick="resetAudit(this)">Reset Audit</button>
+      </div>
+
+      <div id="audit-summary" class="verdict-banner" aria-live="polite"></div>
+
+      <div id="audit-list" style="display: flex; flex-direction: column; gap: var(--space-sm);"></div>
+    </div>
+  </section>
+
+  <!-- FOOTER / SOURCES -->
+  <footer class="aside-box" style="margin-top: var(--space-md);">
+    <h4>Sources &amp; Methodological Note</h4>
+    <p style="margin-bottom: var(--space-md);">Built from Chapter 12 (&ldquo;From Velocity to Value&rdquo;) of <em>Leading Human-AI Teams</em>. The Meridian forty-case ledger, twelve-window investment scenario, and 1,600-case sensitivity analysis use the chapter’s constructed teaching inputs ($75/hr planning capacity valuation and stipulated technology charges) rather than live bank figures. Industry disclosures referenced in Section 03:</p>
+    <ul class="source-list">
+      <li>Erik Brynjolfsson, Danielle Li &amp; Lindsey Raymond, <em>Generative AI at Work</em>, Quarterly Journal of Economics (May 2025).</li>
+      <li>NatWest Group, <em>Annual Results 2025</em> (Feb 2026, Simplification section).</li>
+      <li>DBS Group Holdings Ltd, <em>Annual Report 2025</em> (CFO statement).</li>
+      <li>Klarna Bank AB release (PRNewswire, Feb 2024) &amp; Klarna Group plc, <em>Form 20-F</em> (FY 2025).</li>
+      <li>Saskia Koopman, <em>Nationwide warns returns from corporate AI are still hard to measure</em>, City A.M. (Aug 2026).</li>
+      <li>Lawrence White, Reuters syndication (Oct 2026) &amp; Barclays PLC, <em>Q3 2026 Results Announcement</em> (Oct 2026).</li>
+    </ul>
+  </footer>
+
+</main>
+
+<api-shim></api-shim>
+<script>
+// === DATA DEFINITIONS (All strings in backtick template literals) ===
+
+const WATERFALL_STEPS = [
+  {
+    id: `baseline`,
+    label: `Baseline`,
+    shortLabel: `Baseline`,
+    minDelta: 1500,
+    startMin: 0,
+    endMin: 1500,
+    type: `total`,
+    summary: `Existing analyst method: 1,500 minutes (25.0 hrs) across 40 frozen investigations.`,
+    breakdown: `Includes 900 min investigation preparation (22.5 min/case), 360 min review and clarification (9.0 min/case), and 240 min operational follow-through (6.0 min/case). Planning capacity equivalent: $1,875 at $75/hr.`
+  },
+  {
+    id: `prep`,
+    label: `Preparation`,
+    shortLabel: `Prep`,
+    minDelta: -640,
+    startMin: 1500,
+    endMin: 860,
+    type: `save`,
+    summary: `Preparation drops by 640 minutes (900 to 260 min)—the gross gain shown on the sponsor’s slide.`,
+    breakdown: `Agent drafting cuts manual assembly from 22.5 to 6.5 minutes per case. However, counting only this −$800 planning saving omits 400 minutes of new human work created elsewhere in the loop.`
+  },
+  {
+    id: `review`,
+    label: `Review & Clarif.`,
+    shortLabel: `Review`,
+    minDelta: 100,
+    startMin: 860,
+    endMin: 960,
+    type: `add`,
+    summary: `Review and clarification rise by +100 minutes (360 to 460 min).`,
+    breakdown: `Nadia’s notes captured short interruptions: inspecting evidence links, checking eight returned packs, conversing with source owners, and adjudicating whether an unexplained refusal met the rubric.`
+  },
+  {
+    id: `monitoring`,
+    label: `Monitoring`,
+    shortLabel: `Monitor`,
+    minDelta: 120,
+    startMin: 960,
+    endMin: 1080,
+    type: `add`,
+    summary: `Pilot monitoring and coordination add +120 minutes (0 to 120 min).`,
+    breakdown: `Ongoing quality checks, cross-team coordination with Operations and the Data CoE, and tracking unfinished cases waiting past cutoff.`
+  },
+  {
+    id: `recovery`,
+    label: `Incident Recov.`,
+    shortLabel: `Recovery`,
+    minDelta: 180,
+    startMin: 1080,
+    endMin: 1260,
+    type: `add`,
+    summary: `Attributable incident recovery retains a +180-minute allocation.`,
+    breakdown: `Covers establishing source semantics, restricting the unresolved parts request, reconciliation work, test improvements, and rehearsing the fallback. A successful retest does not erase this cost.`
+  },
+  {
+    id: `pilot`,
+    label: `Pilot Net Total`,
+    shortLabel: `Pilot Net`,
+    minDelta: 1260,
+    startMin: 0,
+    endMin: 1260,
+    type: `total`,
+    summary: `Net pilot human effort ends at 1,260 minutes (21.0 hrs)—4.0 net hours released.`,
+    breakdown: `Operational follow-through stays constant at 240 minutes in both arrangements. Net labour-capacity equivalent is $300 ($1,875 − $1,575). Subtracting $87.50 in incremental tech cash yields a $212.50 combined cost-equivalent difference—with $0 saved in payroll cash.`
+  }
+];
+
+const CASE_CLASSES = {
+  all: {
+    title: `All 40 Frozen Eligible Investigations`,
+    intake: 40,
+    firstAccepted: 32,
+    firstPct: `80%`,
+    returned: 8,
+    finalFindings: 30,
+    finalHandoffs: 10,
+    directNext: 26,
+    clarifiedNext: 6,
+    waitingCutoff: 8,
+    detail: `Across all 40 frozen cases, 8 packs failed first review (20%): 2 proposed an identity without adequate source support, and 6 lacked a clear source link or next-owner explanation. After repair, all 40 reached usable states (30 supported findings, 10 explicit unresolved handoffs). At the planner walkthrough, 26 next decisions proceeded directly, 6 needed clarification, and 8 remained waiting at cutoff.`
+  },
+  consistent: {
+    title: `Consistent Identity Evidence (24 Cases)`,
+    intake: 24,
+    firstAccepted: 24,
+    firstPct: `100%`,
+    returned: 0,
+    finalFindings: 24,
+    finalHandoffs: 0,
+    directNext: 22,
+    clarifiedNext: 2,
+    waitingCutoff: 0,
+    detail: `All 24 straightforward cases support a finding cleanly. However, fixed deterministic checks can already handle these 24 cases at lower cost—meaning the bounded agent should not claim credit for them when justifying adaptive AI overhead.`
+  },
+  conflict: {
+    title: `Conflicting Evidence Requiring Investigation (10 Cases)`,
+    intake: 10,
+    firstAccepted: 5,
+    firstPct: `50%`,
+    returned: 5,
+    finalFindings: 6,
+    finalHandoffs: 4,
+    directNext: 4,
+    clarifiedNext: 3,
+    waitingCutoff: 3,
+    detail: `This is the contested middle where adaptive AI might add value. Six conflicts resolve into supported findings after review; four still require a human source decision and become explicit unresolved handoffs. Meridian’s options paper proposes isolating this class for a separate, effort-capped evaluation.`
+  },
+  missing: {
+    title: `Missing Evidence (6 Cases)`,
+    intake: 6,
+    firstAccepted: 3,
+    firstPct: `50%`,
+    returned: 3,
+    finalFindings: 0,
+    finalHandoffs: 6,
+    directNext: 0,
+    clarifiedNext: 1,
+    waitingCutoff: 5,
+    detail: `All 6 missing-evidence cases end as explicit unresolved handoffs. Nadia and a covering reviewer initially disagreed on one refusal: the rubric accepts an honest limit only after permitted sources are exhausted and a named owner is identified. Missing-evidence cases retain the human route.`
+  },
+  cancelled: {
+    title: `Excluded Cancellation / Rescheduling Class`,
+    intake: 0,
+    firstAccepted: 0,
+    firstPct: `N/A`,
+    returned: 0,
+    finalFindings: 0,
+    finalHandoffs: 0,
+    directNext: 0,
+    clarifiedNext: 0,
+    waitingCutoff: 0,
+    detail: `Remains outside agent intake following the earlier near miss. Passing automated recognition and handoff tests did not return cancellations to the agent; dropping this class from metrics would flatter the pilot without deciding how the service handles it. Its human route continues with no benefit claimed.`
+  }
+};
+
+const LADDER_RUNGS = [
+  {
+    level: 1,
+    claim: `Preparation takes less effort`,
+    shortMeta: `Rung 01 · Activity`,
+    evidence: `Comparable case mix, identical acceptance standard, and complete human effort record (including review, returns, monitoring, and recovery).`,
+    decision: `Whether to investigate a potentially useful capacity gain.`,
+    meridianStatus: `Demonstrated in constructed 40-case dossier (−640 prep min; 4.0 net hrs released after +400 added min).`,
+    statusType: `positive`
+  },
+  {
+    level: 2,
+    claim: `Capacity has been released`,
+    shortMeta: `Rung 02 · Allocation`,
+    evidence: `Available, contiguous time in the right role plus an agreed allocation naming who receives the hours and which work changes.`,
+    decision: `Which backlog, defect investigation, or overtime demand receives that capacity.`,
+    meridianStatus: `Conditional: 4.0 hrs/window exist only on paper until Tariq and operational managers assign a named destination and verify fragments aren’t lost to interruptions.`,
+    statusType: `secondary`
+  },
+  {
+    level: 3,
+    claim: `Service has improved`,
+    shortMeta: `Rung 03 · Outcome`,
+    evidence: `Recipient or customer outcome measured under a defined comparison (e.g., faster hardware restoration, fewer repeat enquiries, lower defect severity).`,
+    decision: `Whether the contribution merits continued operational support.`,
+    meridianStatus: `Unknown: the 40-case exercise stops at the planner walkthrough; no maintenance resolution or restored ATM service is established.`,
+    statusType: `warning`
+  },
+  {
+    level: 4,
+    claim: `Cash expenditure has fallen`,
+    shortMeta: `Rung 04 · Economics`,
+    evidence: `An actual payment or committed cost changes over the decision horizon (reduced overtime, avoided external purchase, or changed payroll).`,
+    decision: `A cash-saving claim or net budget reduction over the stated horizon.`,
+    meridianStatus: `Not supported ($0 payroll cash saved; +$87.50/window and +$2,250 implementation cash are net new outlays).`,
+    statusType: `error`
+  }
+];
+
+const INDUSTRY_CASES = [
+  {
+    id: `brynjolfsson`,
+    name: `Brynjolfsson et al. (2025)`,
+    headline: `+15% issues resolved per hour across 5,172 customer-support workers`,
+    reported: `A staggered rollout study at one firm published in the Quarterly Journal of Economics (May 2025) estimated that conversational assistant access raised resolutions per hour by 15% on average, with wide variation across staff.`,
+    limit: `Measures a defined service outcome inside an assisted support workflow at one company. It supplies no estimate of agent performance in banking or the value Meridian could realise.`,
+    move: `Choose a unit that follows the work: track Meridian investigations to the planner’s next decision and watch where review effort rises, rather than letting an average conceal harder case classes.`
+  },
+  {
+    id: `natwest_dbs`,
+    name: `NatWest & DBS (2025)`,
+    headline: `£100m investment capacity / 70k retail hrs (NatWest); S$1bn AI/ML value (DBS)`,
+    reported: `NatWest’s 2025 results cited ~£100m in investment capacity from simplification, AI, and cloud, plus 70,000 retail summarisation hours; DBS’s 2025 annual report estimated ~S$1bn of economic value across its analytics and AI/ML portfolio.`,
+    limit: `Portfolio-level disclosures use incompatible units and cover broad programmes. Neither isolates a single agent or proves cash savings on its own.`,
+    move: `A portfolio claim requires a portfolio account; a single pilot still requires a controlled comparison showing which expenditure changed or which named allocation received released hours.`
+  },
+  {
+    id: `klarna`,
+    name: `Klarna (2024–2025)`,
+    headline: `2.3M chats in month one (~700 full-time agent equivalent)`,
+    reported: `Launch release reported the assistant handled two-thirds of customer-service chats, equal to 700 FTEs, with faster resolution and forecast profit gains. Later FY 2025 Form 20-F describes continued AI deployment alongside human support.`,
+    limit: `Conversations routed to an assistant, staff expenditure, and customer outcomes are distinct measures; launch figures combined observed chat counts with a profit forecast.`,
+    move: `Before citing a workforce equivalent, verify which cash costs actually fell, where released capacity went, and what difficult work remained in the human route.`
+  },
+  {
+    id: `nationwide`,
+    name: `Nationwide (Aug 2026)`,
+    headline: `Letter drafting cut from ~45 min to 10–15 min; 16,000-staff rollout`,
+    reported: `City A.M. interview reported GPT-4 with human review sped up customer-letter drafting alongside 1,000 finance Copilot licences and 2,500 GitHub Copilot seats—while noting overall financial return remained hard to quantify.`,
+    limit: `Seat counts measure access, not outcomes; faster first-draft timing excludes downstream checking and correction effort.`,
+    move: `Count the time spent inspecting and fixing drafted letters, then check whether the workflow changed an outcome the service actually cares about before renewal.`
+  },
+  {
+    id: `barclays`,
+    name: `Barclays (Oct 2026)`,
+    headline: `~5,000 planned role reductions (~5% of workforce) & £501m structural cost actions`,
+    reported: `Reuters reported ~5,000 planned cuts (1,000 already completed; ~60% in support functions) alongside £201m Q3 and ~£300m Q4 structural cost actions in Q3 2026 results.`,
+    limit: `Workforce plans and structural cost actions were described as enabled by technology—not quantified as causally attributable to AI alone.`,
+    move: `When a business case invokes AI to justify headcount plans, separate completed actions from forecasts and require proof of the technology’s specific contribution.`
+  }
+];
+
+const AUDIT_ITEMS = [
+  {
+    id: `outcome`,
+    title: `01 · Unique Outcome Unit`,
+    desc: `Counts unique eligible cases reaching an agreed usable result or explicit handoff—excluding intermediate revisions and keeping unfinished/waiting work visible.`
+  },
+  {
+    id: `standard`,
+    title: `02 · Comparable Acceptance Standard`,
+    desc: `Compares against a credible alternative (such as fixed checks or query repair) at the exact same quality rubric and case mix.`
+  },
+  {
+    id: `effort`,
+    title: `03 · Complete Human & Cross-Team Effort`,
+    desc: `Includes review, clarification, returned packs, monitoring, source maintenance, and incident recovery—validated by recipient teams.`
+  },
+  {
+    id: `cash_cap`,
+    title: `04 · Cash vs. Capacity Separation`,
+    desc: `Separates incremental technology/implementation cash from planning labour-capacity equivalents; never claims payroll savings unless cash expenditure actually changes.`
+  },
+  {
+    id: `destination`,
+    title: `05 · Named Capacity Destination`,
+    desc: `Identifies who receives any released hours, confirms contiguous usable time, and specifies which backlog or defect work changes.`
+  },
+  {
+    id: `sensitivity`,
+    title: `06 · Sensitivity & Exit Controls`,
+    desc: `Tests whether small plausible shifts in review effort or volume flip the decision, and verifies supplier export/fallback conditions.`
+  }
+];
+
+// === APPLICATION STATE ===
+let wfUnit = `minutes`;
+let wfSelectedId = `prep`;
+let currentCaseFilter = `all`;
+let currentLadderRung = 2;
+let currentIndustryId = `brynjolfsson`;
+let currentAltHorizon = 1;
+
+let simState = {
+  cases: 40,
+  reviewDelta: 0,
+  fixedMin: 300,
+  platformFee: 12.5,
+  rate: 75,
+  horizon: 12,
+  activePreset: `40-base`
+};
+
+let auditState = {
+  outcome: `observed`,
+  standard: `observed`,
+  effort: `observed`,
+  cash_cap: `observed`,
+  destination: `missing`,
+  sensitivity: `estimated`
+};
+
+// === PERSISTENCE ===
+async function savePersistedState() {
+  try {
+    if (window.notebookAppApi && typeof window.notebookAppApi.setAppState === `function`) {
+      await window.notebookAppApi.setAppState({
+        simState: simState,
+        auditState: auditState
+      });
+    }
+  } catch (err) {
+    // Silent fallback if outside host container
+  }
+}
+
+async function loadPersistedState() {
+  try {
+    if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === `function`) {
+      const saved = await window.notebookAppApi.getAppState();
+      if (saved && typeof saved === `object`) {
+        if (saved.simState && typeof saved.simState === `object`) {
+          simState = Object.assign({}, simState, saved.simState);
+        }
+        if (saved.auditState && typeof saved.auditState === `object`) {
+          auditState = Object.assign({}, auditState, saved.auditState);
+        }
+      }
+    }
+  } catch (err) {
+    // Ignore host errors
+  }
+}
+
+// === SECTION 01: WATERFALL ===
+function setWaterfallUnit(unit) {
+  wfUnit = unit;
+  const btnMin = document.getElementById(`wf-btn-min`);
+  const btnUsd = document.getElementById(`wf-btn-usd`);
+  if (btnMin) btnMin.classList.toggle(`active`, unit === `minutes`);
+  if (btnUsd) btnUsd.classList.toggle(`active`, unit === `usd`);
+  renderWaterfall();
+}
+
+function selectWaterfallStep(id) {
+  wfSelectedId = id;
+  renderWaterfall();
+}
+
+function renderWaterfall() {
+  const svg = document.getElementById(`waterfall-svg`);
+  const detail = document.getElementById(`waterfall-detail`);
+  if (!svg || !detail) return;
+
+  const isUsd = wfUnit === `usd`;
+  const factor = isUsd ? (75 / 60) : 1;
+  const maxVal = 1650 * factor;
+
+  const leftPad = 68;
+  const rightPad = 24;
+  const topPad = 34;
+  const bottomPad = 48;
+  const chartW = 860 - leftPad - rightPad;
+  const chartH = 320 - topPad - bottomPad;
+  const stepW = chartW / WATERFALL_STEPS.length;
+  const barW = Math.min(72, stepW * 0.58);
+
+  function yOf(val) {
+    return topPad + chartH - (val / maxVal) * chartH;
+  }
+
+  function fmt(val, signed) {
+    if (isUsd) {
+      const absStr = `$${Math.abs(Math.round(val)).toLocaleString(`en-US`)}`;
+      if (!signed) return absStr;
+      return val >= 0 ? `+${absStr}` : `−${absStr}`;
+    }
+    const absStr = `${Math.abs(Math.round(val)).toLocaleString(`en-US`)}m`;
+    if (!signed) return absStr;
+    return val >= 0 ? `+${absStr}` : `−${absStr}`;
+  }
+
+  let out = ``;
+  const ticks = isUsd ? [0, 500, 1000, 1500, 2000] : [0, 500, 1000, 1500];
+  ticks.forEach(function(t) {
+    const ty = yOf(t);
+    out += `<line x1="${leftPad}" y1="${ty}" x2="${860 - rightPad}" y2="${ty}" stroke="var(--outline-variant)" stroke-width="1" stroke-dasharray="3 3" />`;
+    out += `<text x="${leftPad - 10}" y="${ty + 4}" text-anchor="end" fill="var(--on-surface-variant)" font-family="var(--font-label)" font-size="11">${isUsd ? `$${t.toLocaleString(`en-US`)}` : `${t}m`}</text>`;
+  });
+
+  // Zero baseline
+  const zeroY = yOf(0);
+  out += `<line x1="${leftPad}" y1="${zeroY}" x2="${860 - rightPad}" y2="${zeroY}" stroke="var(--on-surface)" stroke-width="1.5" />`;
+
+  // Connectors & Bars
+  WATERFALL_STEPS.forEach(function(step, idx) {
+    const cx = leftPad + idx * stepW + stepW / 2;
+    const x = cx - barW / 2;
+    const startVal = step.startMin * factor;
+    const endVal = step.endMin * factor;
+
+    const topY = yOf(Math.max(startVal, endVal));
+    const botY = yOf(Math.min(startVal, endVal));
+    const h = Math.max(4, botY - topY);
+
+    let fillVar = `var(--data-1)`;
+    if (step.type === `save`) fillVar = `var(--data-3)`;
+    if (step.type === `add`) fillVar = `var(--data-4)`;
+
+    const isSelected = step.id === wfSelectedId;
+
+    // Dashed connector to next step
+    if (idx < WATERFALL_STEPS.length - 1) {
+      const nextStep = WATERFALL_STEPS[idx + 1];
+      if (nextStep.type !== `total`) {
+        const connY = yOf(endVal);
+        const nextCx = leftPad + (idx + 1) * stepW + stepW / 2;
+        out += `<line x1="${cx + barW / 2}" y1="${connY}" x2="${nextCx - barW / 2}" y2="${connY}" stroke="var(--on-surface-variant)" stroke-width="1" stroke-dasharray="2 2" />`;
+      }
+    }
+
+    const valLabel = fmt(step.minDelta * factor, step.type !== `total`);
+
+    out += `<g class="waterfall-bar-group" tabindex="0" role="button" aria-label="${step.label}: ${valLabel}" onclick="selectWaterfallStep('${step.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectWaterfallStep('${step.id}')}">`;
+    out += `<rect class="hit-area" x="${cx - stepW / 2 + 4}" y="${topPad - 10}" width="${stepW - 8}" height="${chartH + 45}" fill="transparent" />`;
+    if (isSelected) {
+      out += `<rect x="${x - 4}" y="${topY - 4}" width="${barW + 8}" height="${h + 8}" rx="4" fill="none" stroke="var(--primary-container)" stroke-width="3" />`;
+    }
+    out += `<rect x="${x}" y="${topY}" width="${barW}" height="${h}" rx="2" fill="${fillVar}" />`;
+    out += `<text x="${cx}" y="${topY - 9}" text-anchor="middle" fill="var(--on-surface)" font-family="var(--font-label)" font-size="12" font-weight="600">${valLabel}</text>`;
+    out += `<text x="${cx}" y="${zeroY + 20}" text-anchor="middle" fill="${isSelected ? `var(--on-surface)` : `var(--on-surface-variant)`}" font-family="var(--font-label)" font-size="11" font-weight="${isSelected ? `600` : `500`}">${step.shortLabel}</text>`;
+    out += `</g>`;
+  });
+
+  svg.innerHTML = out;
+
+  const active = WATERFALL_STEPS.find(function(s) { return s.id === wfSelectedId; }) || WATERFALL_STEPS[1];
+  const valStr = isUsd
+    ? `${active.type === `total` ? `` : (active.minDelta >= 0 ? `+` : `−`)}$${Math.abs(Math.round(active.minDelta * factor)).toLocaleString(`en-US`)} planning equiv.`
+    : `${active.type === `total` ? `` : (active.minDelta >= 0 ? `+` : `−`)}${Math.abs(active.minDelta).toLocaleString(`en-US`)} min`;
+
+  detail.innerHTML = `
+    <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:var(--space-sm); margin-bottom:var(--space-xs);">
+      <strong style="font-family:var(--font-headline); font-size:1.125rem;">${active.label}</strong>
+      <span class="tag-chip ${active.type === `save` ? `positive` : (active.type === `add` ? `error` : `secondary`)}">${valStr}</span>
+    </div>
+    <p style="margin:0 0 var(--space-xs) 0; font-weight:600;">${active.summary}</p>
+    <p style="margin:0; font-size:0.9375rem; color:var(--on-surface-variant);">${active.breakdown}</p>
+  `;
+}
+
+// === SECTION 02: 40-CASE FUNNEL ===
+function setCaseFilter(filterKey) {
+  currentCaseFilter = filterKey;
+  const keys = [`all`, `consistent`, `conflict`, `missing`, `cancelled`];
+  keys.forEach(function(k) {
+    const btn = document.getElementById(`case-btn-${k}`);
+    if (btn) btn.classList.toggle(`active`, k === filterKey);
+  });
+  renderFunnel();
+}
+
+function renderFunnel() {
+  const container = document.getElementById(`funnel-stages`);
+  const detail = document.getElementById(`case-detail`);
+  if (!container || !detail) return;
+
+  const d = CASE_CLASSES[currentCaseFilter] || CASE_CLASSES.all;
+
+  if (currentCaseFilter === `cancelled`) {
+    container.innerHTML = `
+      <div class="funnel-stage" style="grid-column: 1 / -1; background: var(--error-tint); border-color: var(--error);">
+        <span class="kicker" style="font-family:var(--font-label); font-size:var(--label-size); color:var(--error); font-weight:600;">EXCLUDED FROM AGENT INTAKE · 0 CASES IN PILOT DENOMINATOR</span>
+        <strong style="font-family:var(--font-headline); font-size:1.25rem;">Human Route Retained After Near Miss</strong>
+        <p style="margin:0; font-size:0.9375rem;">Cancellations and rescheduling remain outside automated intake. No benefit is claimed for this work, and its human handling cost stays visible in the service account.</p>
+      </div>
+    `;
+  } else {
+    const total = d.intake;
+    const pct = function(n) { return total > 0 ? Math.round((n / total) * 100) : 0; };
+    container.innerHTML = `
+      <div class="funnel-stage">
+        <span class="index-num">STAGE 01 · FIRST REVIEW</span>
+        <strong style="font-family:var(--font-headline); font-size:1.5rem;">${d.firstAccepted} / ${total} accepted (${d.firstPct})</strong>
+        <div class="funnel-bar-bg">
+          <div class="funnel-seg-positive" style="width:${pct(d.firstAccepted)}%"></div>
+          <div class="funnel-seg-error" style="width:${pct(d.returned)}%"></div>
+        </div>
+        <span style="font-size:0.875rem; color:var(--on-surface-variant);">${d.returned} returned for repair (same cases, not extra outputs).</span>
+      </div>
+      <div class="funnel-stage">
+        <span class="index-num">STAGE 02 · FINAL PACK STATE</span>
+        <strong style="font-family:var(--font-headline); font-size:1.5rem;">${d.finalFindings} findings · ${d.finalHandoffs} handoffs</strong>
+        <div class="funnel-bar-bg">
+          <div class="funnel-seg-positive" style="width:${pct(d.finalFindings)}%"></div>
+          <div class="funnel-seg-warning" style="width:${pct(d.finalHandoffs)}%"></div>
+        </div>
+        <span style="font-size:0.875rem; color:var(--on-surface-variant);">All ${total} reach usable investigation states—not resolved maintenance issues.</span>
+      </div>
+      <div class="funnel-stage">
+        <span class="index-num">STAGE 03 · PLANNER CUTOFF</span>
+        <strong style="font-family:var(--font-headline); font-size:1.5rem;">${d.directNext} direct · ${d.clarifiedNext} clarified · ${d.waitingCutoff} waiting</strong>
+        <div class="funnel-bar-bg">
+          <div class="funnel-seg-positive" style="width:${pct(d.directNext)}%"></div>
+          <div class="funnel-seg-secondary" style="width:${pct(d.clarifiedNext)}%"></div>
+          <div class="funnel-seg-warning" style="width:${pct(d.waitingCutoff)}%"></div>
+        </div>
+        <span style="font-size:0.875rem; color:var(--on-surface-variant);">${d.waitingCutoff} still awaiting source owners at cutoff (future effort unknown).</span>
+      </div>
+    `;
+  }
+
+  detail.innerHTML = `
+    <strong style="font-family:var(--font-headline); font-size:1.0625rem; display:block; margin-bottom:var(--space-xs);">${d.title}</strong>
+    <p style="margin:0; font-size:0.9375rem; color:var(--on-surface-variant);">${d.detail}</p>
+  `;
+}
+
+// === SECTION 03: VALUE REALISATION LADDER & INDUSTRY ===
+function selectLadderRung(level) {
+  currentLadderRung = level;
+  renderLadder();
+}
+
+function renderLadder() {
+  const btnsEl = document.getElementById(`ladder-buttons`);
+  const detailEl = document.getElementById(`ladder-detail`);
+  if (!btnsEl || !detailEl) return;
+
+  btnsEl.innerHTML = LADDER_RUNGS.map(function(r) {
+    const isAct = r.level === currentLadderRung;
+    return `
+      <button type="button" class="ladder-btn ${isAct ? `active` : ``}" onclick="selectLadderRung(${r.level})">
+        <span class="rung-title">${r.claim}</span>
+        <span class="rung-meta">${r.shortMeta}</span>
+      </button>
+    `;
+  }).join(``);
+
+  const active = LADDER_RUNGS.find(function(r) { return r.level === currentLadderRung; }) || LADDER_RUNGS[0];
+  detailEl.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:var(--space-sm); margin-bottom:var(--space-sm);">
+      <span class="index-num">${active.shortMeta}</span>
+      <span class="tag-chip ${active.statusType}">Meridian Status</span>
+    </div>
+    <h4 style="font-family:var(--font-headline); font-size:1.25rem; margin:0 0 var(--space-sm) 0;">Claim: &ldquo;${active.claim}&rdquo;</h4>
+    <p style="margin:0 0 var(--space-sm) 0; font-size:0.9375rem;"><strong>Evidence required:</strong> ${active.evidence}</p>
+    <p style="margin:0 0 var(--space-sm) 0; font-size:0.9375rem;"><strong>Decision it supports:</strong> ${active.decision}</p>
+    <p style="margin:0; font-size:0.9375rem; color:var(--on-surface-variant);"><strong>In the Meridian pilot:</strong> ${active.meridianStatus}</p>
+  `;
+}
+
+function selectIndustryCase(id) {
+  currentIndustryId = id;
+  renderIndustry();
+}
+
+function renderIndustry() {
+  const tabsEl = document.getElementById(`industry-tabs`);
+  const detailEl = document.getElementById(`industry-detail`);
+  if (!tabsEl || !detailEl) return;
+
+  tabsEl.innerHTML = INDUSTRY_CASES.map(function(c) {
+    return `<button type="button" class="btn ${c.id === currentIndustryId ? `active` : ``}" onclick="selectIndustryCase('${c.id}')">${c.name}</button>`;
+  }).join(``);
+
+  const item = INDUSTRY_CASES.find(function(c) { return c.id === currentIndustryId; }) || INDUSTRY_CASES[0];
+  detailEl.innerHTML = `
+    <div style="margin-bottom:var(--space-md);">
+      <span class="index-num">REPORTED HEADLINE</span>
+      <h4 style="font-family:var(--font-headline); font-size:1.25rem; margin:var(--space-xs) 0 0 0;">${item.headline}</h4>
+    </div>
+    <div class="card-grid-3">
+      <div class="aside-box">
+        <h4>What Was Disclosed</h4>
+        <p>${item.reported}</p>
+      </div>
+      <div class="aside-box">
+        <h4>The Evidence Limit</h4>
+        <p>${item.limit}</p>
+      </div>
+      <div class="aside-box">
+        <h4>The Bilingual Move</h4>
+        <p>${item.move}</p>
+      </div>
+    </div>
+  `;
+}
+
+// === SECTION 04: THREE-WAY ALTERNATIVE TABLE ===
+function setAltHorizon(windows) {
+  currentAltHorizon = windows;
+  const b1 = document.getElementById(`alt-btn-1`);
+  const b12 = document.getElementById(`alt-btn-12`);
+  if (b1) b1.classList.toggle(`active`, windows === 1);
+  if (b12) b12.classList.toggle(`active`, windows === 12);
+  renderAltTable();
+}
+
+function renderAltTable() {
+  const tbl = document.getElementById(`alt-table`);
+  const note = document.getElementById(`alt-note`);
+  if (!tbl || !note) return;
+
+  const w = currentAltHorizon;
+  const rows = [
+    {
+      name: `Existing analyst method`,
+      hrs: 25 * w,
+      capEq: 1875 * w,
+      techCash: 0,
+      implCash: 0,
+      highlight: false
+    },
+    {
+      name: `Fixed checks + human exceptions`,
+      hrs: 23 * w,
+      capEq: 1725 * w,
+      techCash: 25 * w,
+      implCash: w === 12 ? 750 : 0,
+      highlight: true
+    },
+    {
+      name: `Bounded agent + human review`,
+      hrs: 21 * w,
+      capEq: 1575 * w,
+      techCash: 87.5 * w,
+      implCash: w === 12 ? 2250 : 0,
+      highlight: false
+    }
+  ];
+
+  const baseTotal = 1875 * w;
+
+  tbl.innerHTML = `
+    <thead>
+      <tr>
+        <th>Arrangement (${w === 1 ? `1 Window · 40 Cases` : `12 Windows · 480 Cases`})</th>
+        <th class="num">Human Hours</th>
+        <th class="num">Labour-Cap. Eq.</th>
+        <th class="num">Run Tech Cash</th>
+        ${w === 12 ? `<th class="num">New Impl. Cash</th>` : ``}
+        <th class="num">Total Cost Eq.</th>
+        <th class="num">Net vs. Baseline</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${rows.map(function(r) {
+        const totalEq = r.capEq + r.techCash + r.implCash;
+        const netAdv = baseTotal - totalEq;
+        const netStr = netAdv === 0 ? `—` : (netAdv > 0 ? `+$${netAdv.toLocaleString(`en-US`, { minimumFractionDigits: netAdv % 1 ? 2 : 0 })}` : `−$${Math.abs(netAdv).toLocaleString(`en-US`)}`);
+        return `
+          <tr class="${r.highlight ? `highlight-row` : ``}">
+            <td><strong>${r.name}</strong></td>
+            <td class="num">${r.hrs.toLocaleString(`en-US`)} hrs</td>
+            <td class="num">$${r.capEq.toLocaleString(`en-US`)}</td>
+            <td class="num">$${r.techCash.toLocaleString(`en-US`, { minimumFractionDigits: r.techCash % 1 ? 2 : 0 })}</td>
+            ${w === 12 ? `<td class="num">$${r.implCash.toLocaleString(`en-US`)}</td>` : ``}
+            <td class="num"><strong>$${totalEq.toLocaleString(`en-US`, { minimumFractionDigits: totalEq % 1 ? 2 : 0 })}</strong></td>
+            <td class="num"><strong>${netStr}</strong></td>
+          </tr>
+        `;
+      }).join(``)}
+    </tbody>
+  `;
+
+  if (w === 1) {
+    note.innerHTML = `<strong>Single-window view:</strong> Fixed checks release 2 hours ($125 combined advantage); the bounded agent releases 4 hours ($212.50 combined advantage, or $87.50 over fixed checks)—before counting new implementation cash.`;
+  } else {
+    note.innerHTML = `<strong>12-window investment view:</strong> Prospective cash outlays are <strong>$1,050</strong> for fixed checks ($750 impl + $300 run) vs. <strong>$3,300</strong> for the agent ($2,250 impl + $1,050 run). Fixed checks lead by <strong>$450</strong> (+$750 vs. +$300 net cost-equivalent advantage) while releasing 24 vs. 48 planning hours. Neither yields salary cash savings.`;
+  }
+}
+
+// === SECTION 05: SCALING & SENSITIVITY SIMULATOR ===
+function applyPreset(key) {
+  simState.activePreset = key;
+  if (key === `40-base`) {
+    simState.cases = 40; simState.reviewDelta = 0; simState.fixedMin = 300; simState.platformFee = 12.5; simState.rate = 75; simState.horizon = 12;
+  } else if (key === `40-shock`) {
+    simState.cases = 40; simState.reviewDelta = 3; simState.fixedMin = 300; simState.platformFee = 12.5; simState.rate = 75; simState.horizon = 12;
+  } else if (key === `1600-base`) {
+    simState.cases = 1600; simState.reviewDelta = 0; simState.fixedMin = 300; simState.platformFee = 12.5; simState.rate = 75; simState.horizon = 1;
+  } else if (key === `1600-mon`) {
+    simState.cases = 1600; simState.reviewDelta = 0; simState.fixedMin = 660; simState.platformFee = 500; simState.rate = 75; simState.horizon = 1;
+  } else if (key === `1600-rev`) {
+    simState.cases = 1600; simState.reviewDelta = 10; simState.fixedMin = 660; simState.platformFee = 500; simState.rate = 75; simState.horizon = 1;
+  }
+  syncSimInputsToState();
+  updateSimulator();
+  savePersistedState();
+}
+
+function syncCasesFromSlider(val) {
+  simState.cases = Math.max(40, Number(val) || 40);
+  simState.activePreset = `custom`;
+  const numEl = document.getElementById(`input-cases`);
+  if (numEl) numEl.value = simState.cases;
+  updateSimulator();
+  savePersistedState();
+}
+function syncCasesFromNumber(val) {
+  simState.cases = Math.max(40, Math.min(5000, Number(val) || 40));
+  simState.activePreset = `custom`;
+  const slEl = document.getElementById(`slider-cases`);
+  if (slEl) slEl.value = Math.min(2000, simState.cases);
+  updateSimulator();
+  savePersistedState();
+}
+
+function syncReviewFromSlider(val) {
+  simState.reviewDelta = Number(val) || 0;
+  simState.activePreset = `custom`;
+  const numEl = document.getElementById(`input-review-delta`);
+  if (numEl) numEl.value = simState.reviewDelta;
+  updateSimulator();
+  savePersistedState();
+}
+function syncReviewFromNumber(val) {
+  simState.reviewDelta = Math.max(-10, Math.min(30, Number(val) || 0));
+  simState.activePreset = `custom`;
+  const slEl = document.getElementById(`slider-review-delta`);
+  if (slEl) slEl.value = Math.max(-5, Math.min(15, simState.reviewDelta));
+  updateSimulator();
+  savePersistedState();
+}
+
+function syncFixedMinFromSlider(val) {
+  simState.fixedMin = Number(val) || 0;
+  simState.activePreset = `custom`;
+  const numEl = document.getElementById(`input-fixed-min`);
+  if (numEl) numEl.value = simState.fixedMin;
+  updateSimulator();
+  savePersistedState();
+}
+function syncFixedMinFromNumber(val) {
+  simState.fixedMin = Math.max(0, Math.min(2000, Number(val) || 0));
+  simState.activePreset = `custom`;
+  const slEl = document.getElementById(`slider-fixed-min`);
+  if (slEl) slEl.value = Math.max(180, Math.min(780, simState.fixedMin));
+  updateSimulator();
+  savePersistedState();
+}
+
+function syncFeeFromSlider(val) {
+  simState.platformFee = Number(val) || 0;
+  simState.activePreset = `custom`;
+  const numEl = document.getElementById(`input-platform-fee`);
+  if (numEl) numEl.value = simState.platformFee;
+  updateSimulator();
+  savePersistedState();
+}
+function syncFeeFromNumber(val) {
+  simState.platformFee = Math.max(0, Math.min(5000, Number(val) || 0));
+  simState.activePreset = `custom`;
+  const slEl = document.getElementById(`slider-platform-fee`);
+  if (slEl) slEl.value = Math.min(1000, simState.platformFee);
+  updateSimulator();
+  savePersistedState();
+}
+
+function syncRateFromSlider(val) {
+  simState.rate = Number(val) || 75;
+  simState.activePreset = `custom`;
+  const numEl = document.getElementById(`input-rate`);
+  if (numEl) numEl.value = simState.rate;
+  updateSimulator();
+  savePersistedState();
+}
+function syncRateFromNumber(val) {
+  simState.rate = Math.max(25, Math.min(300, Number(val) || 75));
+  simState.activePreset = `custom`;
+  const slEl = document.getElementById(`slider-rate`);
+  if (slEl) slEl.value = Math.max(40, Math.min(150, simState.rate));
+  updateSimulator();
+  savePersistedState();
+}
+
+function setSimHorizon(w) {
+  simState.horizon = w;
+  simState.activePreset = `custom`;
+  updateSimulator();
+  savePersistedState();
+}
+
+function syncSimInputsToState() {
+  const map = [
+    [`slider-cases`, Math.min(2000, simState.cases)],
+    [`input-cases`, simState.cases],
+    [`slider-review-delta`, Math.max(-5, Math.min(15, simState.reviewDelta))],
+    [`input-review-delta`, simState.reviewDelta],
+    [`slider-fixed-min`, Math.max(180, Math.min(780, simState.fixedMin))],
+    [`input-fixed-min`, simState.fixedMin],
+    [`slider-platform-fee`, Math.min(1000, simState.platformFee)],
+    [`input-platform-fee`, simState.platformFee],
+    [`slider-rate`, Math.max(40, Math.min(150, simState.rate))],
+    [`input-rate`, simState.rate]
+  ];
+  map.forEach(function(pair) {
+    const el = document.getElementById(pair[0]);
+    if (el) el.value = pair[1];
+  });
+}
+
+function updateSimulator() {
+  const presetKeys = [`40-base`, `40-shock`, `1600-base`, `1600-mon`, `1600-rev`];
+  presetKeys.forEach(function(k) {
+    const btn = document.getElementById(`preset-${k}`);
+    if (btn) btn.classList.toggle(`active`, simState.activePreset === k);
+  });
+  [1, 6, 12, 18].forEach(function(h) {
+    const btn = document.getElementById(`hor-btn-${h}`);
+    if (btn) btn.classList.toggle(`active`, simState.horizon === h);
+  });
+
+  const lblCases = document.getElementById(`lbl-cases-val`);
+  const lblRev = document.getElementById(`lbl-review-val`);
+  const lblFix = document.getElementById(`lbl-fixed-min-val`);
+  const lblFee = document.getElementById(`lbl-fee-val`);
+  const lblRate = document.getElementById(`lbl-rate-val`);
+  if (lblCases) lblCases.textContent = `${simState.cases.toLocaleString(`en-US`)} cases`;
+  if (lblRev) lblRev.textContent = `${simState.reviewDelta >= 0 ? `+` : ``}${simState.reviewDelta} min`;
+  if (lblFix) lblFix.textContent = `${simState.fixedMin} min`;
+  if (lblFee) lblFee.textContent = `$${simState.platformFee.toLocaleString(`en-US`, { minimumFractionDigits: simState.platformFee % 1 ? 2 : 0 })}`;
+  if (lblRate) lblRate.textContent = `$${simState.rate}/hr`;
+
+  // Exact Chapter 12 unit economics:
+  // Baseline analyst: 37.5 min/case, $0 tech
+  // Fixed checks: 34.5 min/case, $0.625/case tech, $750 impl cash (when horizon > 1)
+  // Bounded agent: (24 + reviewDelta) min/case + fixedMin/window, $1.875/case tech + platformFee/window, $2,250 impl cash (when horizon > 1)
+  const w = simState.horizon;
+  const c = simState.cases;
+  const r = simState.rate;
+  const includeImpl = w > 1;
+
+  const baseHrsWin = (c * 37.5) / 60;
+  const baseCapEq = baseHrsWin * r * w;
+  const baseTotal = baseCapEq;
+
+  const fixHrsWin = (c * 34.5) / 60;
+  const fixCapEq = fixHrsWin * r * w;
+  const fixRunCash = c * 0.625 * w;
+  const fixImplCash = includeImpl ? 750 : 0;
+  const fixTotal = fixCapEq + fixRunCash + fixImplCash;
+
+  const agHrsWin = ((c * (24 + simState.reviewDelta)) + simState.fixedMin) / 60;
+  const agCapEq = agHrsWin * r * w;
+  const agRunCash = ((c * 1.875) + simState.platformFee) * w;
+  const agImplCash = includeImpl ? 2250 : 0;
+  const agTotal = agCapEq + agRunCash + agImplCash;
+
+  const agVsFix = fixTotal - agTotal; // positive = agent advantage over fixed checks
+  const agVsBase = baseTotal - agTotal;
+  const fixVsBase = baseTotal - fixTotal;
+
+  const verdictEl = document.getElementById(`sim-verdict`);
+  const kpisEl = document.getElementById(`sim-kpis`);
+  const svgEl = document.getElementById(`sim-svg`);
+  const capEl = document.getElementById(`sim-capacity-box`);
+
+  const fmtMoney = function(v) {
+    const abs = Math.abs(v);
+    const str = `$${abs.toLocaleString(`en-US`, { maximumFractionDigits: 2, minimumFractionDigits: abs % 1 !== 0 ? 2 : 0 })}`;
+    return v < 0 ? `−${str}` : str;
+  };
+
+  if (verdictEl) {
+    let cls = ``;
+    let title = ``;
+    let sub = ``;
+    if (agVsBase < 0 && fixVsBase <= 0) {
+      cls = `warn`;
+      title = `Operating Disadvantage: Baseline Analyst Method Leads`;
+      sub = `Under these assumptions, neither automated route recovers its added review, monitoring, and cash costs.`;
+    } else if (agVsFix > 0.5) {
+      cls = `good`;
+      title = `Bounded Agent Leads Fixed Checks by ${fmtMoney(agVsFix)} (${w} ${w === 1 ? `Window` : `Windows`})`;
+      sub = `Agent operating cost equivalent is ${fmtMoney(agTotal)} vs. ${fmtMoney(fixTotal)} for fixed checks${includeImpl ? ` (including $2,250 vs. $750 implementation cash)` : ` (operating window before implementation)`}.`;
+    } else {
+      cls = Math.abs(agVsBase) < 1 || agVsBase < 0 ? `warn` : ``;
+      title = `Fixed Checks Lead Bounded Agent by ${fmtMoney(Math.abs(agVsFix))} (${w} ${w === 1 ? `Window` : `Windows`})`;
+      sub = `Agent total cost equivalent (${fmtMoney(agTotal)}) trails fixed checks (${fmtMoney(fixTotal)})—${agVsBase < 0 ? `and trails the analyst baseline by ${fmtMoney(Math.abs(agVsBase))}.` : `leaving fixed checks the stronger commitment.`}`;
+    }
+    verdictEl.className = `verdict-banner ${cls}`;
+    verdictEl.innerHTML = `<strong style="font-family:var(--font-headline); font-size:1.125rem; display:block;">${title}</strong><span style="font-size:0.9375rem;">${sub}</span>`;
+  }
+
+  if (kpisEl) {
+    const agNetCash = agRunCash + agImplCash;
+    const fixNetCash = fixRunCash + fixImplCash;
+    const releasedVsBase = (baseHrsWin - agHrsWin) * w;
+    kpisEl.innerHTML = `
+      <div class="figure-card" style="padding:var(--space-sm) var(--space-md);">
+        <span class="kicker">Agent Hours / Win</span>
+        <span class="value" style="font-size:1.5rem;">${agHrsWin.toFixed(1)}h</span>
+        <p class="note" style="font-size:0.8125rem;">vs. ${fixHrsWin.toFixed(1)}h fixed checks</p>
+      </div>
+      <div class="figure-card" style="padding:var(--space-sm) var(--space-md);">
+        <span class="kicker">New Tech Cash Outlay</span>
+        <span class="value accent-tertiary" style="font-size:1.5rem;">${fmtMoney(agNetCash)}</span>
+        <p class="note" style="font-size:0.8125rem;">Fixed checks cash: ${fmtMoney(fixNetCash)}</p>
+      </div>
+      <div class="figure-card" style="padding:var(--space-sm) var(--space-md);">
+        <span class="kicker">Capacity vs. Baseline</span>
+        <span class="value ${releasedVsBase >= 0 ? `accent-positive` : `accent-error`}" style="font-size:1.5rem;">${releasedVsBase >= 0 ? `+` : ``}${releasedVsBase.toFixed(1)}h</span>
+        <p class="note" style="font-size:0.8125rem;">$0 payroll cash saved</p>
+      </div>
+    `;
+  }
+
+  if (svgEl) {
+    const bars = [
+      { label: `Analyst Baseline`, cap: baseCapEq, cash: 0, impl: 0, total: baseTotal },
+      { label: `Fixed Checks`, cap: fixCapEq, cash: fixRunCash, impl: fixImplCash, total: fixTotal },
+      { label: `Bounded Agent`, cap: agCapEq, cash: agRunCash, impl: agImplCash, total: agTotal }
+    ];
+    const maxT = Math.max(baseTotal, fixTotal, agTotal, 100) * 1.18;
+    const leftPad = 148;
+    const rightPad = 92;
+    const topPad = 24;
+    const rowH = 58;
+    const barH = 26;
+    const maxW = 600 - leftPad - rightPad;
+
+    let out = ``;
+    // Legend at top
+    out += `<rect x="${leftPad}" y="4" width="10" height="10" fill="var(--data-1)" rx="1" />`;
+    out += `<text x="${leftPad + 14}" y="13" font-family="var(--font-label)" font-size="10" fill="var(--on-surface-variant)">Labour-Cap. Eq.</text>`;
+    out += `<rect x="${leftPad + 125}" y="4" width="10" height="10" fill="var(--data-2)" rx="1" />`;
+    out += `<text x="${leftPad + 139}" y="13" font-family="var(--font-label)" font-size="10" fill="var(--on-surface-variant)">Run Tech Cash</text>`;
+    if (includeImpl) {
+      out += `<rect x="${leftPad + 240}" y="4" width="10" height="10" fill="var(--data-4)" rx="1" />`;
+      out += `<text x="${leftPad + 254}" y="13" font-family="var(--font-label)" font-size="10" fill="var(--on-surface-variant)">Impl. Cash</text>`;
+    }
+
+    bars.forEach(function(b, idx) {
+      const y = topPad + idx * rowH + 10;
+      const wCap = (b.cap / maxT) * maxW;
+      const wCash = (b.cash / maxT) * maxW;
+      const wImpl = (b.impl / maxT) * maxW;
+      const endX = leftPad + wCap + wCash + wImpl;
+
+      out += `<text x="${leftPad - 10}" y="${y + 17}" text-anchor="end" font-family="var(--font-body)" font-size="12" font-weight="600" fill="var(--on-surface)">${b.label}</text>`;
+      out += `<rect x="${leftPad}" y="${y}" width="${Math.max(2, wCap)}" height="${barH}" fill="var(--data-1)" />`;
+      if (wCash > 0) out += `<rect x="${leftPad + wCap}" y="${y}" width="${Math.max(2, wCash)}" height="${barH}" fill="var(--data-2)" />`;
+      if (wImpl > 0) out += `<rect x="${leftPad + wCap + wCash}" y="${y}" width="${Math.max(2, wImpl)}" height="${barH}" fill="var(--data-4)" />`;
+      out += `<text x="${endX + 8}" y="${y + 17}" font-family="var(--font-label)" font-size="12" font-weight="600" fill="var(--on-surface)">${fmtMoney(b.total)}</text>`;
+    });
+    svgEl.innerHTML = out;
+  }
+
+  if (capEl) {
+    const netHrsWin = baseHrsWin - agHrsWin;
+    capEl.innerHTML = `
+      <h4>Capacity Destination Check</h4>
+      <p>${netHrsWin >= 0
+        ? `At ${c.toLocaleString(`en-US`)} cases per window, the bounded agent releases <strong>${netHrsWin.toFixed(1)} hours per window</strong> vs. baseline (${(netHrsWin * w).toFixed(1)} hrs over ${w} ${w === 1 ? `window` : `windows`}). Before counting that time as value, confirm which named owner receives it, whether it forms usable blocks rather than scattered interruptions, and which backlog or defect investigation will change.`
+        : `At ${c.toLocaleString(`en-US`)} cases per window, added review and monitoring leave the agent <strong>${Math.abs(netHrsWin).toFixed(1)} hours slower per window</strong> than the analyst baseline.`}</p>
+    `;
+  }
+}
+
+// === SECTION 06: AUDIT SCORECARD ===
+function setAuditStatus(id, status) {
+  auditState[id] = status;
+  renderAudit();
+  savePersistedState();
+}
+
+function resetAudit(btn) {
+  if (!btn) return;
+  if (btn.dataset.armed !== `true`) {
+    btn.dataset.armed = `true`;
+    btn.textContent = `Click again to clear`;
+    return;
+  }
+  btn.dataset.armed = `false`;
+  btn.textContent = `Reset Audit`;
+  AUDIT_ITEMS.forEach(function(item) {
+    auditState[item.id] = `unchecked`;
+  });
+  renderAudit();
+  savePersistedState();
+}
+
+function renderAudit() {
+  const listEl = document.getElementById(`audit-list`);
+  const sumEl = document.getElementById(`audit-summary`);
+  if (!listEl || !sumEl) return;
+
+  let observed = 0;
+  let estimated = 0;
+  let missing = 0;
+
+  listEl.innerHTML = AUDIT_ITEMS.map(function(item) {
+    const st = auditState[item.id] || `unchecked`;
+    if (st === `observed`) observed++;
+    else if (st === `estimated`) estimated++;
+    else if (st === `missing`) missing++;
+
+    return `
+      <div class="audit-item">
+        <div>
+          <strong style="font-family:var(--font-body); font-size:1rem; display:block;">${item.title}</strong>
+          <span style="font-size:0.875rem; color:var(--on-surface-variant);">${item.desc}</span>
+        </div>
+        <div class="audit-status-group" role="group" aria-label="Status for ${item.title}">
+          <button type="button" class="status-pill-btn ${st === `observed` ? `sel-observed` : ``}" onclick="setAuditStatus('${item.id}', 'observed')">Observed</button>
+          <button type="button" class="status-pill-btn ${st === `estimated` ? `sel-estimated` : ``}" onclick="setAuditStatus('${item.id}', 'estimated')">Estimated</button>
+          <button type="button" class="status-pill-btn ${st === `missing` ? `sel-missing` : ``}" onclick="setAuditStatus('${item.id}', 'missing')">Missing / Gap</button>
+        </div>
+      </div>
+    `;
+  }).join(``);
+
+  let cls = ``;
+  let heading = ``;
+  let desc = ``;
+  if (missing > 0) {
+    cls = `warn`;
+    heading = `Hold Expansion Claim · ${observed}/6 Observed, ${estimated}/6 Estimated, ${missing}/6 Missing`;
+    desc = `One or more critical controls (such as a named capacity destination or complete cross-team effort) remain unverified. Fund the missing observation before committing expansion cash.`;
+  } else if (observed === 6) {
+    cls = `good`;
+    heading = `Ready for Bounded Commitment · 6/6 Criteria Observed`;
+    desc = `All six evidence gates are directly observed. Present the compared alternatives, cash outlay, and named capacity agreement together for leadership approval.`;
+  } else if (observed + estimated === 6) {
+    cls = ``;
+    heading = `Conditional Review · ${observed}/6 Observed, ${estimated}/6 Estimated`;
+    desc = `No known gaps remain, but ${estimated} inputs rely on estimates. Record which observation would settle each assumption and test sensitivity before scaling.`;
+  } else {
+    cls = ``;
+    heading = `Audit In Progress · ${observed + estimated}/6 Scored`;
+    desc = `Mark each diagnostic criterion above to test whether your pilot’s value claim survives a complete operating comparison.`;
+  }
+
+  sumEl.className = `verdict-banner ${cls}`;
+  sumEl.innerHTML = `<strong style="font-family:var(--font-headline); font-size:1.0625rem; display:block;">${heading}</strong><span style="font-size:0.9375rem;">${desc}</span>`;
+}
+
+// === SCROLL REVEAL ===
+function initRevealObserver() {
+  const els = document.querySelectorAll(`.reveal`);
+  if (!(`IntersectionObserver` in window)) {
+    els.forEach(function(el) { el.classList.add(`is-visible`); });
+    return;
+  }
+  const obs = new IntersectionObserver(function(entries) {
+    entries.forEach(function(entry) {
+      if (entry.isIntersecting) {
+        entry.target.classList.add(`is-visible`);
+        obs.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.08 });
+  els.forEach(function(el) { obs.observe(el); });
+}
+
+// === INITIALIZATION ===
+async function initApp() {
+  await loadPersistedState();
+
+  renderWaterfall();
+  renderFunnel();
+  renderLadder();
+  renderIndustry();
+  renderAltTable();
+  syncSimInputsToState();
+  updateSimulator();
+  renderAudit();
+  initRevealObserver();
+
+  if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === `function`) {
+    window.notebookAppApi.notifyAppReady();
+  }
+}
+
+document.addEventListener(`DOMContentLoaded`, function() {
+  initApp();
+});
+</script>
+</body>
+</html>

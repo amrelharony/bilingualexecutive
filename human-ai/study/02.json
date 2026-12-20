@@ -1,0 +1,186 @@
+[
+  [
+    "What is the 'Velocity Trap' in human-AI operational workflows?",
+    "Accelerating AI output generation without increasing human review or downstream operational capacity, resulting in growing queues and unresolved delays."
+  ],
+  [
+    "What are the three primary efforts that consume human reviewer capacity?",
+    "1. Understanding evidence\n2. Resolving disagreement\n3. Returning incomplete work"
+  ],
+  [
+    "Why is a shorter AI generation time insufficient on its own to improve service delivery?",
+    "Because generation time is only useful relative to the waiting and downstream operational work that follow it."
+  ],
+  [
+    "In a human-AI operational workflow, why must teams track two separate finish lines?",
+    "To distinguish between evidence pack acceptance (investigation complete) and operational resolution (service decision rendered)."
+  ],
+  [
+    "How is evidence pack acceptance narrowly defined?",
+    "A pack is accepted when a designated analyst judges its evidence and handoff usable for the specified investigation."
+  ],
+  [
+    "Does accepting an evidence pack authorize source corrections or close an operational case?",
+    "No. Acceptance confirms usable evidence for handoff; it does not authorize underlying source changes or resolve the operational case."
+  ],
+  [
+    "Where do operational queues typically accumulate in human-AI workflows?",
+    "At handoff points between team responsibilities, where work is sent by a producer but waits unreviewed by the recipient."
+  ],
+  [
+    "What defines the boundaries of an item's Work in Progress (WIP) during an investigation?",
+    "It enters WIP upon release for execution, remains open during investigation/review/rework, and exits upon analyst acceptance or explicit withdrawal."
+  ],
+  [
+    "According to the Kanban Guide, what are the four key measures of flow?",
+    "1. Work in progress (WIP)\n2. Throughput\n3. Work-item age\n4. Cycle time"
+  ],
+  [
+    "What occurs if elapsed time measurement starts only when a reviewer opens a pack?",
+    "Days spent sitting in the pre-review queue disappear from flow metrics."
+  ],
+  [
+    "How does marking a returned pack as 'finished' and creating a new item distort throughput metrics?",
+    "It makes rework look like genuine new throughput while hiding overall system inefficiency."
+  ],
+  [
+    "In the investigation workflow, what happens when a pack requires revision during review?",
+    "It is returned with a reason to the Prepared Pack state while remaining inside the open investigation boundary."
+  ],
+  [
+    "How do the Investigation finish line and the Operational decision boundary differ?",
+    "The investigation finish line ends at Accepted Pack, whereas the service clock continues until the Operational Decision resolves the service need."
+  ],
+  [
+    "In the DBS corporate credit assessment pilot, what was the primary target metric for AI agents?",
+    "Reducing time spent on credit memo-related preparation work by at least 30 percent."
+  ],
+  [
+    "What evidence limit exists in public reporting for AI credit draft generation systems like DBS's?",
+    "Initial announcements showed draft generation scale but lacked measured evidence of released reviewer time or downstream capacity gains."
+  ],
+  [
+    "If a system prepares 12 new packs daily and human review accepts 8 daily (with zero returns or withdrawals), how much does the daily backlog grow?",
+    "The backlog grows by 4 packs per day (12 - 8 = 4)."
+  ],
+  [
+    "If 12 packs are prepared daily and 8 are accepted daily over 5 days (starting with 0 stock), what is the outstanding queue at the end of Friday?",
+    "20 outstanding packs (5 × 4 = 20)."
+  ],
+  [
+    "What is the mandatory accounting equation for reconciling inventory within a workflow boundary?",
+    "Opening Stock + Unique Arrivals = Accepted Items + Explicit Withdrawals + Closing Stock"
+  ],
+  [
+    "Why must an investigation return be treated as rework rather than a new unique arrival?",
+    "Because a returned pack belongs to the existing investigation; counting it as a new arrival artificially inflates business demand."
+  ],
+  [
+    "What does a low first-pass acceptance rate reveal about a human-AI workflow?",
+    "It indicates high internal rework, showing that generation output is consuming extra reviewer effort before becoming usable."
+  ],
+  [
+    "What key operational flaw was highlighted by Australia's automated Robodebt scheme?",
+    "Automating decision rules at scale without adequate human validation multiplies systemic errors and unlawful outcomes."
+  ],
+  [
+    "Before scaling an automated process that issues consequential decisions, what must a management team test?",
+    "What the underlying input actually establishes and who holds explicit authority to suspend the process upon discovering systemic flaws."
+  ],
+  [
+    "How can polished AI output formatting inadvertently increase human review effort?",
+    "Confident, well-structured wording can obscure missing data or unverified assumptions, making errors harder to detect."
+  ],
+  [
+    "Which structural features in an AI summary reduce human review time?",
+    "Consistent source cross-references, clear separation of verified facts from open questions, and precise failure explanations."
+  ],
+  [
+    "What is a 'Digital Gemba' in executive management?",
+    "Directly observing knowledge work at the precise interface where a human must trust, question, or act on AI-generated outputs."
+  ],
+  [
+    "What did the METR developer productivity study reveal regarding subjective speed versus measured completion time?",
+    "Tasks took 19 percent longer when developers used AI tools, despite participants subjectively feeling they worked faster."
+  ],
+  [
+    "Why is developer self-perception of speed an unreliable metric for evaluating AI efficiency?",
+    "Perceived fluency during generation obscures subtle cognitive effort spent context-switching, debugging, and verifying generated code."
+  ],
+  [
+    "Why is placing a Work-in-Progress (WIP) limit ineffective without intake authority?",
+    "If managers keep releasing items, the limit becomes an unkept promise that shifts stress onto bottleneck reviewers."
+  ],
+  [
+    "In the 2026 Bank of England/FCA survey on AI financial deployments, what percentage of firms reported 'broad autonomy'?",
+    "Only 2 percent reported broad autonomous execution."
+  ],
+  [
+    "According to regulatory positions (e.g., FCA guidance), can accountability for regulated decisions be transferred to an AI system?",
+    "No. Accountability remains entirely with the regulated firm and specified human oversight roles."
+  ],
+  [
+    "What key information and conditions must be provided to a designated human accountable officer?",
+    "1. Clear system state context\n2. Technical competence\n3. Protected review time free from competing operational pressures"
+  ],
+  [
+    "Why should teams limit work entry into an AI pipeline while solving downstream bottlenecks?",
+    "Controlling intake prevents queue accumulation and preserves focus needed to diagnose and fix structural constraints."
+  ],
+  [
+    "What is the drawback of allowing informal 'urgent' priority tags in request queues?",
+    "Informal urgency tags act as pseudo-prioritisation that disrupts agreed WIP rules and creates hidden fast lanes."
+  ],
+  [
+    "Why is returning a pack with a vague instruction like 'Please clarify' counterproductive?",
+    "Vague comments fail to guide rework, causing repetitive AI rewrites without adding new factual evidence."
+  ],
+  [
+    "What is an actionable return statement for an incomplete evidence pack?",
+    "A precise instruction identifying the missing factual evidence (e.g., 'Confirm whether this note records a plan or completion')."
+  ],
+  [
+    "In static security remediation (e.g., Itaú Unibanco using Devin), what evaluation boundary must be maintained?",
+    "Vendor claims of automated fix rates must be validated against human acceptance criteria, failed checks, and total review effort."
+  ],
+  [
+    "In workflow diagnostics, what issue does 'Prepared work grows while acceptance is flat' indicate?",
+    "Upstream release volume exceeds usable downstream review capacity."
+  ],
+  [
+    "If multiple versions of an evidence pack yield no new evidence, what is the primary operational response?",
+    "Name the specific missing fact or explicit reason before triggering another execution run."
+  ],
+  [
+    "In workflow diagnostics, what is indicated when 'Accepted packs still wait operationally'?",
+    "The downstream operational decision or physical fact lacks a clear decision owner."
+  ],
+  [
+    "What diagnostic conclusion should be drawn if total throughput rises but first-pass acceptance falls?",
+    "Increased rework is consuming capacity, masking a decrease in actual high-quality throughput."
+  ],
+  [
+    "In recruitment automation, why does preparing 20 candidate summaries not equal 20 hiring decisions?",
+    "Preparation speed does not alter recruiter validation capacity, hiring manager availability, or selection decisions."
+  ],
+  [
+    "How should executives respond to the objection: 'We bought faster technology, why slow it down?'",
+    "By demonstrating that faster preparation creates queues unless intake matches downstream review capacity and returns are resolved."
+  ],
+  [
+    "How did Meridian improve UI navigation for reviewers checking deep citations?",
+    "They updated source links to open directly at the cited row rather than linking broadly to long extracted documents."
+  ],
+  [
+    "What rule governed priority exceptions for urgent cases in Meridian's pilot setup?",
+    "An urgent request required explicitly naming the item it displaced in the queue and stating the operational reason."
+  ],
+  [
+    "Why is an unmanaged, growing pre-review queue described as 'a decision made by default'?",
+    "Failing to set deliberate WIP limits forces random delays and prioritisation decisions onto overburdened individual reviewers."
+  ],
+  [
+    "What are the first three practical actions to take on 'Monday morning' to address a velocity trap?",
+    "1. Draw actual finish lines\n2. Open and trace the oldest item\n3. Reconcile one full flow period with the team"
+  ]
+]

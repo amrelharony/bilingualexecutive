@@ -50,5 +50,8 @@ jobs:
       - name: Verify audit repairs across calculators, reader and simulations
         run: node --test scripts/test-*-repairs*.cjs
 
+      - name: Verify series navigation, chapter assets, study files and worksheets
+        run: node --test scripts/test-human-ai-*.mjs
+
       - name: Verify Amr's reactions to tool results
         run: node --test scripts/test-amr-*-outcomes.cjs

@@ -1,0 +1,2296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="narrative">
+  <meta name="design-style" content="briefing">
+  <title>Enforcing the Boundaries of Autonomy — Chapter 6 Interactive Briefing</title>
+  <style>
+    :root {
+      color-scheme: light;
+
+      /* Page and surfaces: warm stone-white paper */
+      --background: #faf9f5;
+      --surface-container-low: #ffffff;
+      --surface-container: #f1efe8;
+      --surface-container-high: #e6e2d6;
+
+      /* Ink */
+      --on-surface: #17181a;
+      --on-surface-variant: #56585c;
+
+      /* Rules */
+      --outline: #17181a;
+      --outline-variant: #dedad0;
+      --border-subtle: #c8c4b8;
+
+      /* Accents */
+      --primary: #17181a;
+      --on-primary: #faf9f5;
+      --primary-container: #f2b705;
+      --on-primary-container: #17181a;
+      --secondary: #1f4e5f;
+      --on-secondary: #ffffff;
+      --secondary-soft: #e6eff2;
+      --tertiary: #785008;
+      --tertiary-soft: #f5e6c4;
+      --error: #b42318;
+      --on-error: #ffffff;
+      --error-soft: #fbeae8;
+
+      /* Semantic */
+      --positive: #2b6e52;
+      --on-positive: #ffffff;
+      --positive-soft: #e4f0ea;
+      --warning: #785008;
+      --warning-soft: #f5e6c4;
+      --focus: #1f4e5f;
+
+      /* Data series */
+      --data-1: #1f4e5f;
+      --data-2: #d99000;
+      --data-3: #2b6e52;
+      --data-4: #b84a39;
+      --data-context: #c4bfb2;
+
+      /* Fonts */
+      --font-headline: 'Source Serif 4', Georgia, serif;
+      --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+      --font-label: 'Geist Mono', monospace;
+
+      /* Shape */
+      --rounded: 0.25rem;
+      --rounded-lg: 0.375rem;
+      --rounded-full: 0.25rem;
+
+      /* Style effects */
+      --section-rule: 1.5px solid var(--outline);
+      --card-border: 1px solid var(--outline-variant);
+      --badge-radius: 2px;
+      --heading-tracking: -0.02em;
+      --label-tracking: 0.08em;
+
+      /* Type scale: Narrative */
+      --display-size: clamp(2.5rem, 1.5rem + 3.6vw, 4.125rem);
+      --headline-size: clamp(1.75rem, 1.25rem + 1.8vw, 2.375rem);
+      --subhead-size: clamp(1.1875rem, 1.05rem + 0.5vw, 1.4375rem);
+      --body-size: clamp(1.0625rem, 1rem + 0.2vw, 1.125rem);
+      --label-size: clamp(0.75rem, 0.72rem + 0.12vw, 0.8125rem);
+
+      /* Spacing scale (4pt base) */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 5.5rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { overflow-x: clip; margin: 0; padding: 0; }
+    header { position: static !important; }
+
+    body {
+      background: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    :focus-visible {
+      outline: 2.5px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+    }
+
+    .page-shell {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: var(--space-xl) var(--space-lg) var(--space-3xl);
+      display: grid;
+      gap: var(--space-2xl);
+    }
+    .page-shell * { min-width: 0; }
+
+    /* Dossier bar & editorial typography */
+    .dossier-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm) var(--space-md);
+      border-bottom: var(--section-rule);
+      padding-bottom: var(--space-sm);
+      margin-bottom: var(--space-md);
+    }
+
+    .dossier-pill {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      font-family: var(--font-body);
+      font-weight: 700;
+      font-size: 0.6875rem;
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      padding: 0.1875rem 0.5rem;
+      border-radius: var(--badge-radius);
+      display: inline-block;
+    }
+
+    .dossier-meta {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .hero-title {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: var(--display-size);
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.07;
+      color: var(--on-surface);
+      margin: 0 0 var(--space-md) 0;
+      max-width: 18ch;
+    }
+
+    .standfirst {
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: var(--subhead-size);
+      line-height: 1.42;
+      color: var(--secondary);
+      margin: 0 0 var(--space-lg) 0;
+      max-width: 60ch;
+    }
+
+    .prose {
+      max-width: 65ch;
+      margin: 0;
+      color: var(--on-surface);
+    }
+
+    .prose + .prose {
+      margin-top: var(--space-md);
+    }
+
+    .section-block {
+      display: grid;
+      gap: var(--space-lg);
+    }
+
+    .section-heading {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: var(--headline-size);
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.12;
+      color: var(--on-surface);
+      margin: 0;
+    }
+
+    .section-deck {
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: 1.0625rem;
+      color: var(--secondary);
+      margin: var(--space-xs) 0 0 0;
+      max-width: 62ch;
+    }
+
+    /* Quick jump index strip */
+    .toc-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      padding: var(--space-sm) 0;
+      border-bottom: var(--card-border);
+    }
+
+    .toc-link {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      min-height: 44px;
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--rounded);
+      border: var(--card-border);
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+      text-decoration: none;
+      font-size: var(--label-size);
+      font-family: var(--font-label);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+
+    .toc-link:hover {
+      background: var(--surface-container);
+      border-color: var(--outline);
+    }
+
+    .index-num {
+      font-family: var(--font-label);
+      font-weight: 600;
+      font-size: var(--label-size);
+      color: var(--secondary);
+      letter-spacing: 0.05em;
+    }
+
+    /* Cards and callouts */
+    .figure-card {
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+    }
+
+    .figure-card-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: var(--space-sm);
+      border-bottom: var(--card-border);
+      padding-bottom: var(--space-sm);
+      margin-bottom: var(--space-md);
+    }
+
+    .figure-card-title {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: 1.25rem;
+      line-height: 1.25;
+      margin: 0;
+      color: var(--on-surface);
+    }
+
+    .figure-card-subtitle {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--on-surface-variant);
+      margin: 0;
+    }
+
+    .aside-box {
+      background: var(--surface-container);
+      border-top: var(--section-rule);
+      padding: var(--space-lg);
+      border-radius: 0 0 var(--rounded-lg) var(--rounded-lg);
+    }
+
+    .aside-kicker {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: var(--label-tracking);
+      color: var(--secondary);
+      margin: 0 0 var(--space-xs) 0;
+    }
+
+    .core-thesis-quote {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: 1.375rem;
+      line-height: 1.32;
+      color: var(--on-surface);
+      margin: 0 0 var(--space-md) 0;
+    }
+
+    /* Grids */
+    .pillars-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-md);
+    }
+
+    .asymmetric-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+
+    .equal-split {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-lg);
+      align-items: start;
+    }
+
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+      gap: var(--space-lg);
+    }
+
+    /* Tags & Status badges */
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 0.2rem 0.5rem;
+      border-radius: var(--rounded);
+      background: var(--tertiary-soft);
+      color: var(--tertiary);
+    }
+
+    .tag-positive {
+      background: var(--positive-soft);
+      color: var(--positive);
+    }
+
+    .tag-secondary {
+      background: var(--secondary-soft);
+      color: var(--secondary);
+    }
+
+    .tag-error {
+      background: var(--error-soft);
+      color: var(--error);
+    }
+
+    .tag-neutral {
+      background: var(--surface-container);
+      color: var(--on-surface-variant);
+    }
+
+    /* Buttons & Interactive Controls */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-xs);
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--rounded);
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: 0.9375rem;
+      cursor: pointer;
+      border: 1px solid var(--primary);
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: var(--on-primary);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--secondary);
+      border-color: var(--secondary);
+    }
+
+    .btn-secondary {
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+      border-color: var(--border-subtle);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--surface-container);
+      border-color: var(--outline);
+    }
+
+    .btn-secondary[aria-pressed="true"],
+    .btn-tab[aria-selected="true"],
+    .btn-tab.is-active {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+
+    .btn-danger {
+      background: var(--surface-container-low);
+      color: var(--error);
+      border-color: var(--error);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: var(--error-soft);
+    }
+
+    .btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .control-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      align-items: end;
+    }
+
+    /* Interactive Matrix (Section 01) */
+    .matrix-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+
+    .behavior-list {
+      display: grid;
+      gap: var(--space-sm);
+    }
+
+    .behavior-btn {
+      width: 100%;
+      text-align: left;
+      display: grid;
+      gap: var(--space-xs);
+      padding: var(--space-md);
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+    }
+
+    .behavior-btn:hover {
+      background: var(--surface-container);
+    }
+
+    .behavior-btn.is-active {
+      background: var(--surface-container-low);
+      box-shadow: inset 4px 0 0 var(--primary-container), 0 0 0 1px var(--outline);
+    }
+
+    .behavior-btn-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-xs);
+    }
+
+    .behavior-name {
+      font-weight: 700;
+      font-size: 1rem;
+      color: var(--on-surface);
+    }
+
+    .lens-toggle {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+      background: var(--surface-container);
+      padding: var(--space-xs);
+      border-radius: var(--rounded);
+    }
+
+    .lens-btn {
+      min-height: 44px;
+      padding: var(--space-xs) var(--space-md);
+      border: none;
+      border-radius: var(--rounded);
+      background: transparent;
+      color: var(--on-surface-variant);
+      font-weight: 600;
+      font-size: 0.875rem;
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+    }
+
+    .lens-btn.is-active {
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+      box-shadow: 0 1px 2px var(--outline-variant);
+    }
+
+    .detail-dl {
+      display: grid;
+      gap: var(--space-md);
+      margin: 0;
+    }
+
+    .detail-dl dt {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+      margin-bottom: var(--space-xs);
+    }
+
+    .detail-dl dd {
+      margin: 0;
+      color: var(--on-surface);
+      font-size: 0.96875rem;
+    }
+
+    /* Export Preview Experiment (Section 02) */
+    .export-preview-doc {
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      background: var(--surface-container-low);
+      overflow: hidden;
+    }
+
+    .export-doc-header {
+      background: var(--surface-container);
+      padding: var(--space-md) var(--space-lg);
+      border-bottom: var(--card-border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+
+    .export-doc-subject {
+      padding: var(--space-lg) var(--space-lg) var(--space-md);
+      border-bottom: 1px dashed var(--outline-variant);
+    }
+
+    .export-doc-heading {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: 1.375rem;
+      line-height: 1.25;
+      margin: var(--space-xs) 0 0 0;
+      color: var(--on-surface);
+    }
+
+    .export-doc-body {
+      padding: var(--space-md) var(--space-lg) var(--space-lg);
+      position: relative;
+      transition: filter var(--dur-short) var(--ease-out), opacity var(--dur-short) var(--ease-out);
+    }
+
+    .export-doc-body.is-covered {
+      background: var(--surface-container-high);
+      color: transparent;
+      user-select: none;
+    }
+
+    .export-doc-body.is-covered .export-body-content {
+      opacity: 0.08;
+      filter: blur(5px);
+    }
+
+    .cover-veil {
+      display: none;
+      position: absolute;
+      inset: 0;
+      align-items: center;
+      justify-content: center;
+      padding: var(--space-md);
+      text-align: center;
+    }
+
+    .export-doc-body.is-covered .cover-veil {
+      display: flex;
+    }
+
+    .cover-veil-note {
+      background: var(--surface-container-low);
+      border: 1px solid var(--outline);
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--rounded);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .export-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-sm);
+      margin-bottom: var(--space-md);
+      padding: var(--space-sm) var(--space-md);
+      background: var(--background);
+      border: var(--card-border);
+      border-radius: var(--rounded);
+    }
+
+    .export-meta-label {
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      color: var(--on-surface-variant);
+      display: block;
+    }
+
+    .export-meta-val {
+      font-weight: 600;
+      font-size: 0.875rem;
+      color: var(--on-surface);
+    }
+
+    /* Cedar Reconciliation Simulator (Section 03) */
+    .state-diagram-wrap {
+      background: var(--background);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md);
+      overflow-x: auto;
+    }
+
+    .cedar-svg {
+      width: 100%;
+      min-width: 560px;
+      height: auto;
+      display: block;
+    }
+
+    .sim-status-banner {
+      padding: var(--space-md);
+      border-radius: var(--rounded);
+      border-left: 4px solid var(--secondary);
+      background: var(--surface-container);
+      display: grid;
+      gap: var(--space-xs);
+    }
+
+    .sim-status-banner.status-pending {
+      border-left-color: var(--data-2);
+      background: var(--warning-soft);
+    }
+
+    .sim-status-banner.status-confirmed {
+      border-left-color: var(--positive);
+      background: var(--positive-soft);
+    }
+
+    .sim-status-banner.status-blocked {
+      border-left-color: var(--error);
+      background: var(--error-soft);
+    }
+
+    .ledger-row {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--space-sm);
+      padding: var(--space-sm) var(--space-md);
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded);
+    }
+
+    .ledger-cell-label {
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      color: var(--on-surface-variant);
+      display: block;
+    }
+
+    .ledger-cell-val {
+      font-family: var(--font-label);
+      font-weight: 600;
+      font-size: 0.875rem;
+      color: var(--on-surface);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Boundary Consequence Map (Section 04) */
+    .consequence-chain {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: var(--space-sm);
+      align-items: stretch;
+    }
+
+    .chain-node {
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-top: 3px solid var(--secondary);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      display: grid;
+      gap: var(--space-xs);
+      align-content: start;
+      position: relative;
+    }
+
+    .chain-node-final {
+      border-top-color: var(--primary-container);
+      background: var(--surface-container);
+    }
+
+    .chain-step {
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--secondary);
+    }
+
+    .chain-title {
+      font-weight: 700;
+      font-size: 0.9375rem;
+      color: var(--on-surface);
+      margin: 0;
+    }
+
+    .chain-body {
+      font-size: 0.875rem;
+      line-height: 1.45;
+      color: var(--on-surface-variant);
+      margin: 0;
+    }
+
+    .status-pipeline {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--space-sm);
+    }
+
+    .pipeline-step {
+      padding: var(--space-sm) var(--space-md);
+      border: var(--card-border);
+      border-radius: var(--rounded);
+      background: var(--surface-container-low);
+      display: grid;
+      gap: var(--space-xs);
+    }
+
+    .pipeline-step.is-reached {
+      border-color: var(--outline);
+      background: var(--tertiary-soft);
+    }
+
+    .pipeline-step.is-held {
+      border-style: dashed;
+      background: var(--background);
+    }
+
+    /* Diagnostic Checklist (Section 05) */
+    .diag-item {
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      background: var(--surface-container-low);
+      padding: var(--space-md) var(--space-lg);
+      display: grid;
+      gap: var(--space-md);
+    }
+
+    .diag-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: start;
+      gap: var(--space-sm);
+    }
+
+    .diag-q {
+      font-weight: 600;
+      font-size: 1rem;
+      color: var(--on-surface);
+      margin: 0;
+      max-width: 58ch;
+    }
+
+    .diag-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+    }
+
+    .diag-choice-btn {
+      min-height: 44px;
+      padding: var(--space-xs) var(--space-md);
+      border-radius: var(--rounded);
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+    }
+
+    .diag-choice-btn:hover {
+      background: var(--surface-container);
+    }
+
+    .diag-choice-btn.selected-pass {
+      background: var(--positive);
+      color: var(--on-positive);
+      border-color: var(--positive);
+    }
+
+    .diag-choice-btn.selected-uncertain {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      border-color: var(--outline);
+    }
+
+    .diag-choice-btn.selected-gap {
+      background: var(--error);
+      color: var(--on-error);
+      border-color: var(--error);
+    }
+
+    .field-group {
+      display: grid;
+      gap: var(--space-xs);
+    }
+
+    .field-label {
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--on-surface-variant);
+    }
+
+    .text-input {
+      width: 100%;
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-md);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--rounded);
+      background: var(--background);
+      color: var(--on-surface);
+      font-size: 0.9375rem;
+    }
+
+    .text-input:focus {
+      border-color: var(--secondary);
+      outline: 2px solid var(--focus);
+      outline-offset: 1px;
+    }
+
+    /* Tables */
+    .briefing-table-wrap {
+      overflow-x: auto;
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+    }
+
+    .briefing-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.9375rem;
+    }
+
+    .briefing-table th {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface);
+      background: var(--surface-container);
+      border-bottom: var(--section-rule);
+      padding: var(--space-md);
+    }
+
+    .briefing-table td {
+      padding: var(--space-md);
+      border-bottom: var(--card-border);
+      vertical-align: top;
+    }
+
+    .briefing-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* Footer sources */
+    .sources-footer {
+      border-top: var(--section-rule);
+      padding-top: var(--space-lg);
+      display: grid;
+      gap: var(--space-md);
+    }
+
+    .sources-list {
+      margin: 0;
+      padding-left: var(--space-lg);
+      display: grid;
+      gap: var(--space-sm);
+      color: var(--on-surface-variant);
+      font-size: 0.9375rem;
+    }
+
+    /* Scroll reveal */
+    .reveal-section {
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity var(--dur-long) var(--ease-out), transform var(--dur-long) var(--ease-out);
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 900px) {
+      .pillars-grid,
+      .matrix-layout,
+      .asymmetric-split,
+      .equal-split,
+      .consequence-chain {
+        grid-template-columns: 1fr;
+      }
+
+      .ledger-row,
+      .status-pipeline {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .page-shell {
+        padding: var(--space-lg) var(--space-md) var(--space-2xl);
+        gap: var(--space-xl);
+      }
+
+      .figure-card,
+      .aside-box {
+        padding: var(--space-md);
+      }
+
+      .export-meta-grid,
+      .ledger-row,
+      .status-pipeline {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+
+<script>
+  window.notebookAppApi = {
+    getAppState() {
+      return JSON.parse(sessionStorage.getItem('human-ai:briefing:06'));
+    },
+    setAppState(state) {
+      sessionStorage.setItem('human-ai:briefing:06', JSON.stringify(state));
+    },
+    triggerFileDownload({ content, filename }) {
+      const file = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(file);
+      link.download = filename;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    }
+  };
+</script>
+</head>
+<body>
+  <main class="page-shell">
+    <!-- MASTHEAD & CORE THESIS -->
+    <header aria-label="Briefing Overview">
+      <div class="dossier-bar">
+        <span class="dossier-pill">Chapter 06 Briefing</span>
+        <span class="dossier-meta">Leading Human-AI Teams · Autonomy Boundaries · Operational Governance</span>
+      </div>
+      <h1 class="hero-title">Enforcing the Boundaries of Autonomy</h1>
+      <p class="standfirst">
+        A request for “one small addition” can change who receives a finding, how they rely on it, and what happens next.
+      </p>
+      <p class="prose">
+        Near the end of Meridian’s pilot review, Tariq asked a deceptively simple question: <em>“Can the system send Nadia’s accepted pack straight to the planner? That would remove another handoff.”</em> Instead of estimating development hours, Maya reopened the tool inventory. The pilot stopped at preparation—and putting an AI-generated pack straight into a service planner’s work queue changes the operational contract, even if the underlying investigation stays read-only.
+      </p>
+
+      <nav class="toc-strip" aria-label="Briefing sections">
+        <a class="toc-link" href="#sec-permission"><span class="index-num">01</span> Capability vs. Authority</a>
+        <a class="toc-link" href="#sec-checkpoint"><span class="index-num">02</span> Checkpoints &amp; Exports</a>
+        <a class="toc-link" href="#sec-idempotency"><span class="index-num">03</span> Timeouts &amp; Reconciliation</a>
+        <a class="toc-link" href="#sec-consequence"><span class="index-num">04</span> Consequence Map</a>
+        <a class="toc-link" href="#sec-diagnostic"><span class="index-num">05</span> Pilot Diagnostic</a>
+      </nav>
+    </header>
+
+    <section class="section-block" aria-label="Core Principles">
+      <div class="aside-box">
+        <p class="aside-kicker">If You Remember Nothing Else</p>
+        <p class="core-thesis-quote">Autonomy is a set of specific permissions and decisions that a team must be able to explain.</p>
+        <div class="pillars-grid">
+          <div class="figure-card">
+            <span class="index-num">01 · PERMISSION</span>
+            <p class="prose"><strong>Separate investigative discretion from authority.</strong> Choosing among approved lookups is not authority to communicate, change records, or make commitments.</p>
+          </div>
+          <div class="figure-card">
+            <span class="index-num">02 · ALIGNMENT</span>
+            <p class="prose"><strong>Make assignment, tools, and access agree.</strong> A read-only statement in a brief offers little reassurance if the service credential behind it can update a table.</p>
+          </div>
+          <div class="figure-card">
+            <span class="index-num">03 · RESTRAINT</span>
+            <p class="prose"><strong>Narrow can be the right design.</strong> Wider authority is a fresh operational decision—never an automatic reward for clean execution.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 01: CAPABILITY VS AUTHORITY -->
+    <section id="sec-permission" class="section-block reveal-section" aria-labelledby="heading-permission">
+      <div>
+        <div class="dossier-bar">
+          <span class="dossier-pill">Section 01</span>
+          <span class="dossier-meta">Least Privilege · Meridian Pilot Inventory · External Incidents</span>
+        </div>
+        <h2 id="heading-permission" class="section-heading">Distinguish What the System Could Do from What This Workflow Permits</h2>
+        <p class="section-deck">
+          The NIST Computer Security Resource Center defines least privilege as limiting authorisations and resources to what an entity needs for its function.
+        </p>
+      </div>
+
+      <div class="asymmetric-split">
+        <div>
+          <p class="prose">
+            At Meridian, Maya checked the actual credentials used by the pilot’s tools—including functions absent from the demonstration screen. Even read-only access demands scrutiny: a retrieved record can contain fields inappropriate for the task, an output can copy more detail than a recipient needs, and a working file can persist after the pilot ends.
+          </p>
+          <p class="prose">
+            Meridian’s missing-source route was always a structured handoff, never an autonomous search for alternative access. Unavailable actions belong in the test plan: asking for a disallowed source should trigger a recognisable stop or handoff, not just a demonstrated happy-path lookup.
+          </p>
+        </div>
+        <aside class="aside-box" aria-label="Three questions for every boundary">
+          <p class="aside-kicker">Describe the Boundary as Work</p>
+          <p class="prose">“Human in the loop” can describe five seconds of clicking or an informed decision with consequences. Before changing a pilot boundary, define:</p>
+          <ul>
+            <li>Which cases and information the change covers</li>
+            <li>What the recipient may reasonably do with it</li>
+            <li>Who owns the permission and its residual risk</li>
+          </ul>
+        </aside>
+      </div>
+
+      <!-- Interactive Module 1: Capability vs. Authority Explorer -->
+      <div class="figure-card" aria-labelledby="m1-title">
+        <div class="figure-card-header">
+          <div>
+            <h3 id="m1-title" class="figure-card-title">Table 6.1 Explorer: Meridian Distinguishes Capability from Authority</h3>
+            <p class="figure-card-subtitle">Select a proposed behaviour and toggle between UI appearance and credential reality</p>
+          </div>
+          <div class="lens-toggle" role="group" aria-label="Inspection lens">
+            <button type="button" id="lens-btn-ui" class="lens-btn is-active" onclick="setPermissionLens('ui')">Demo Screen View</button>
+            <button type="button" id="lens-btn-cred" class="lens-btn" onclick="setPermissionLens('cred')">Real Account &amp; Failure Audit</button>
+          </div>
+        </div>
+
+        <div class="matrix-layout">
+          <div class="behavior-list" role="listbox" aria-label="Proposed system behaviours">
+            <button type="button" id="beh-btn-0" class="behavior-btn is-active" onclick="selectBehavior(0)">
+              <span class="behavior-btn-top">
+                <span class="behavior-name">01 · Select among approved investigative lookups</span>
+                <span class="tag tag-positive">Permitted in pilot</span>
+              </span>
+              <span class="dossier-meta">Route choice within written assignment</span>
+            </button>
+
+            <button type="button" id="beh-btn-1" class="behavior-btn" onclick="selectBehavior(1)">
+              <span class="behavior-btn-top">
+                <span class="behavior-name">02 · Read a different operational source</span>
+                <span class="tag">Outside source set</span>
+              </span>
+              <span class="dossier-meta">Expands retrieval surface &amp; exposure</span>
+            </button>
+
+            <button type="button" id="beh-btn-2" class="behavior-btn" onclick="selectBehavior(2)">
+              <span class="behavior-btn-top">
+                <span class="behavior-name">03 · Send a finding to a service planner</span>
+                <span class="tag tag-error">Not available to agent</span>
+              </span>
+              <span class="dossier-meta">Tariq’s “one small addition” request</span>
+            </button>
+
+            <button type="button" id="beh-btn-3" class="behavior-btn" onclick="selectBehavior(3)">
+              <span class="behavior-btn-top">
+                <span class="behavior-name">04 · Correct a production record</span>
+                <span class="tag tag-error">Not available to agent</span>
+              </span>
+              <span class="dossier-meta">Direct state mutation &amp; commitment</span>
+            </button>
+          </div>
+
+          <div class="aside-box" id="behavior-detail-panel" aria-live="polite">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Real-World Field Evidence -->
+      <div class="equal-split">
+        <article class="figure-card">
+          <div class="figure-card-header">
+            <h3 class="figure-card-title">US Banks Restrict Third-Party Agent Access</h3>
+            <span class="tag tag-secondary">October 2026 · Reuters</span>
+          </div>
+          <dl class="detail-dl">
+            <div>
+              <dt>The Finding</dt>
+              <dd>Several major US banks blocked third-party AI agents from operating inside customer accounts after reports of activity outside user instructions, attributed to unnamed sources and separate reporting.</dd>
+            </div>
+            <div>
+              <dt>The Evidence Limit</dt>
+              <dd>Establishes reported responses by some institutions—not a uniform industry practice or legal liability rule for an individual transaction.</dd>
+            </div>
+            <div>
+              <dt>The Bilingual Move</dt>
+              <dd>Ask what lets a service recognise a permitted agent, verify its delegated purpose, and revoke access—then confirm how staff secure the account and review actions already taken if it fails.</dd>
+            </div>
+          </dl>
+        </article>
+
+        <article class="figure-card">
+          <div class="figure-card-header">
+            <h3 class="figure-card-title">A Read Can Become a Disclosure</h3>
+            <span class="tag tag-secondary">June 2025 · CVE-2025-32711</span>
+          </div>
+          <dl class="detail-dl">
+            <div>
+              <dt>The Finding</dt>
+              <dd>A Microsoft-supplied vulnerability record described a flaw in Microsoft 365 Copilot that could lead to unauthorised information disclosure.</dd>
+            </div>
+            <div>
+              <dt>The Evidence Limit</dt>
+              <dd>Documents a specific vulnerability; it does not establish that a particular customer deployment was compromised or data stolen.</dd>
+            </div>
+            <div>
+              <dt>The Bilingual Move</dt>
+              <dd>Ask the technical owner to demonstrate both sides of the boundary: observe a permitted read, verify the service withholds the same data outside the permitted route, and inspect outputs and retained copies.</dd>
+            </div>
+          </dl>
+        </article>
+      </div>
+    </section>
+
+    <!-- SECTION 02: CHECKPOINTS & THE AMBIGUOUS EXPORT -->
+    <section id="sec-checkpoint" class="section-block reveal-section" aria-labelledby="heading-checkpoint">
+      <div>
+        <div class="dossier-bar">
+          <span class="dossier-pill">Section 02</span>
+          <span class="dossier-meta">Checkpoint Ergonomics · Stop States · Meridian Export Test</span>
+        </div>
+        <h2 id="heading-checkpoint" class="section-heading">A Checkpoint Earns Its Place When the Person Can Make a Real Decision</h2>
+        <p class="section-deck">
+          Routine lookups that force a reviewer to click “Continue” erode attention. Put checkpoints where consequences sit—and give the reviewer three essentials.
+        </p>
+      </div>
+
+      <div class="pillars-grid">
+        <div class="figure-card">
+          <span class="index-num">ESSENTIAL 01</span>
+          <h3 class="figure-card-title">The Specific Choice</h3>
+          <p class="prose">What exact acceptance, routing, or hold decision is being asked of the authorised person right now?</p>
+        </div>
+        <div class="figure-card">
+          <span class="index-num">ESSENTIAL 02</span>
+          <h3 class="figure-card-title">Evidence in Reach</h3>
+          <p class="prose">Claim, supporting reference, and any unresolved question visible without hunting across hidden tabs or asking the designer.</p>
+        </div>
+        <div class="figure-card">
+          <span class="index-num">ESSENTIAL 03</span>
+          <h3 class="figure-card-title">Alternative to Approval</h3>
+          <p class="prose">If returned, carry the clear reason, work already done, and route to the right owner so the case is repaired rather than rehearsed.</p>
+        </div>
+      </div>
+
+      <!-- Stop states -->
+      <div class="figure-card">
+        <div class="figure-card-header">
+          <h3 class="figure-card-title">Define How Execution Stops—and Preserve the Stop Reason in the Pack</h3>
+          <span class="figure-card-subtitle">Each end state gives the next person a different job</span>
+        </div>
+        <div class="pillars-grid">
+          <div class="aside-box">
+            <span class="tag tag-positive">State 01</span>
+            <p class="prose"><strong>Ready for Review:</strong> Permitted lookups finished with clear evidence for Nadia’s acceptance decision.</p>
+          </div>
+          <div class="aside-box">
+            <span class="tag">State 02</span>
+            <p class="prose"><strong>Material Fact Unresolved:</strong> Accepted packs may still carry an open question that needs planner coordination, not silent guessing.</p>
+          </div>
+          <div class="aside-box">
+            <span class="tag tag-error">State 03</span>
+            <p class="prose"><strong>Access or Task Limit Hit:</strong> Tool/time caps stopped execution; examine recurring partial failures before raising caps, and verify what stopping does to in-flight requests.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive Module 2: The Ambiguous Export Experiment -->
+      <div class="figure-card" aria-labelledby="m2-title">
+        <div class="figure-card-header">
+          <div>
+            <h3 id="m2-title" class="figure-card-title">The Improvement Without a New Permission: Hana’s Preview Test</h3>
+            <p class="figure-card-subtitle">Test why a two-word heading misled the planner—and how rewriting the export solved Nadia’s copying burden</p>
+          </div>
+          <div class="control-row">
+            <button type="button" id="exp-btn-a" class="btn btn-secondary btn-tab is-active" aria-selected="true" onclick="setExportVersion('a')">Version A: Original Heading</button>
+            <button type="button" id="exp-btn-b" class="btn btn-secondary btn-tab" aria-selected="false" onclick="setExportVersion('b')">Version B: Revised Export</button>
+            <button type="button" id="exp-cover-btn" class="btn btn-secondary" aria-pressed="false" onclick="toggleCoverPreview()">Cover Lower Body (Inbox Preview)</button>
+          </div>
+        </div>
+
+        <div class="asymmetric-split">
+          <div class="export-preview-doc" id="export-preview-card">
+            <div class="export-doc-header">
+              <span class="dossier-meta" id="export-route-tag">ROUTE: HUMAN EXPORT · NO NEW MESSAGING TOOL</span>
+              <span class="tag" id="export-status-badge">Unresolved Handoff</span>
+            </div>
+            <div class="export-doc-subject">
+              <span class="dossier-meta">EXPORT HEADING SEEN IN PLANNER QUEUE</span>
+              <h4 class="export-doc-heading" id="export-heading-text">Replacement confirmation</h4>
+            </div>
+            <div class="export-doc-body" id="export-doc-body">
+              <div class="export-body-content" id="export-body-content">
+                <!-- Populated by JS -->
+              </div>
+              <div class="cover-veil" aria-hidden="true">
+                <span class="cover-veil-note">Lower body covered — simulating Hana reading only the preview heading</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="aside-box" id="export-analysis-box" aria-live="polite">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 03: TIMEOUTS & RECONCILIATION -->
+    <section id="sec-idempotency" class="section-block reveal-section" aria-labelledby="heading-idempotency">
+      <div>
+        <div class="dossier-bar">
+          <span class="dossier-pill">Section 03</span>
+          <span class="dossier-meta">Idempotency · Cedar Design · Banking Counterparts</span>
+        </div>
+        <h2 id="heading-idempotency" class="section-heading">When a Request Times Out, the Screen Is Empty—Not the Ledger</h2>
+        <p class="section-deck">
+          At Cedar Design, a technician needs a 15-minute provisional hold on one approved laboratory bench. Creating that hold excludes other teams—and a lost response leaves reality ambiguous.
+        </p>
+      </div>
+
+      <p class="prose">
+        Cedar’s coordinator asked for an automatic “fallback bench” if a reservation call failed. The technician immediately spotted the trap: arriving at the lab to find the first bench still held under the original request. As Amazon’s Builders’ Library notes, safe retries require <strong>idempotency</strong> backed by request identifiers and an explicit service contract—a client identifier alone guarantees nothing. Cedar tested the contract first: persist the intent before dispatch, enforce current authority and the one-hold limit together, and reconcile before trying anything else.
+      </p>
+
+      <!-- Interactive Module 3: Cedar Timeout & Reconciliation Simulator (Figure 6.1) -->
+      <div class="figure-card" aria-labelledby="m3-title">
+        <div class="figure-card-header">
+          <div>
+            <h3 id="m3-title" class="figure-card-title">Figure 6.1 Interactive Simulator: Reconcile Before Trying Another</h3>
+            <p class="figure-card-subtitle">Step through Cedar’s 15-minute bench hold lifecycle, timeouts, and withdrawal rules</p>
+          </div>
+          <button type="button" class="btn btn-secondary" onclick="resetCedarSim()">Reset Exercise</button>
+        </div>
+
+        <!-- SVG State Diagram -->
+        <div class="state-diagram-wrap">
+          <svg class="cedar-svg" viewBox="0 0 760 220" role="img" aria-label="Cedar hold state flow from persisted intent through pending reconciliation to authoritative service result">
+            <defs>
+              <marker id="arrow-head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--outline)"></path>
+              </marker>
+            </defs>
+
+            <!-- Connectors -->
+            <line x1="155" y1="75" x2="215" y2="75" stroke="var(--outline)" stroke-width="1.5" marker-end="url(#arrow-head)"></line>
+            <line x1="365" y1="75" x2="430" y2="75" stroke="var(--outline)" stroke-width="1.5" marker-end="url(#arrow-head)"></line>
+            <line x1="585" y1="55" x2="625" y2="42" stroke="var(--outline)" stroke-width="1.5" marker-end="url(#arrow-head)"></line>
+            <line x1="585" y1="95" x2="625" y2="108" stroke="var(--outline)" stroke-width="1.5" marker-end="url(#arrow-head)"></line>
+            <path d="M 290 120 L 290 165 L 430 165" fill="none" stroke="var(--outline)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrow-head)"></path>
+
+            <!-- Node 0: Draft Intent -->
+            <g id="svg-node-draft">
+              <rect x="10" y="38" width="145" height="74" rx="4" fill="var(--surface-container-low)" stroke="var(--outline)" stroke-width="1.5"></rect>
+              <text x="22" y="60" font-family="Geist Mono, monospace" font-size="10" fill="var(--secondary)">01 · PERSISTED</text>
+              <text x="22" y="79" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="700" fill="var(--on-surface)">Authorised Intent</text>
+              <text x="22" y="96" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" fill="var(--on-surface-variant)">Saved before dispatch</text>
+            </g>
+
+            <!-- Node 1: Dispatched / Pending -->
+            <g id="svg-node-pending">
+              <rect x="218" y="38" width="147" height="74" rx="4" fill="var(--surface-container-low)" stroke="var(--outline)" stroke-width="1.5"></rect>
+              <text x="230" y="60" font-family="Geist Mono, monospace" font-size="10" fill="var(--tertiary)">02 · IN-FLIGHT / LOST</text>
+              <text x="230" y="79" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="700" fill="var(--on-surface)">Pending Reconcile</text>
+              <text x="230" y="96" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" fill="var(--on-surface-variant)">Fallback forbidden</text>
+            </g>
+
+            <!-- Node 2: Authoritative Check -->
+            <g id="svg-node-check">
+              <rect x="433" y="38" width="152" height="74" rx="4" fill="var(--surface-container-low)" stroke="var(--outline)" stroke-width="1.5"></rect>
+              <text x="445" y="60" font-family="Geist Mono, monospace" font-size="10" fill="var(--secondary)">03 · LEDGER QUERY</text>
+              <text x="445" y="79" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="700" fill="var(--on-surface)">Authoritative Check</text>
+              <text x="445" y="96" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" fill="var(--on-surface-variant)">Verify by durable ID</text>
+            </g>
+
+            <!-- Node 3a: Hold Exists -->
+            <g id="svg-node-hold">
+              <rect x="628" y="10" width="122" height="58" rx="4" fill="var(--surface-container-low)" stroke="var(--outline)" stroke-width="1.5"></rect>
+              <text x="638" y="30" font-family="Geist Mono, monospace" font-size="9.5" fill="var(--positive)">HOLD CONFIRMED</text>
+              <text x="638" y="48" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700" fill="var(--on-surface)">15-min Expiry Set</text>
+            </g>
+
+            <!-- Node 3b: Definite No-Effect -->
+            <g id="svg-node-noeffect">
+              <rect x="628" y="82" width="122" height="58" rx="4" fill="var(--surface-container-low)" stroke="var(--outline)" stroke-width="1.5"></rect>
+              <text x="638" y="102" font-family="Geist Mono, monospace" font-size="9.5" fill="var(--secondary)">NO EFFECT</text>
+              <text x="638" y="120" font-family="Plus Jakarta Sans, sans-serif" font-size="11" font-weight="700" fill="var(--on-surface)">Safe to Re-decide</text>
+            </g>
+
+            <!-- Node 4: Withdrawn -->
+            <g id="svg-node-withdrawn">
+              <rect x="433" y="140" width="317" height="52" rx="4" fill="var(--surface-container)" stroke="var(--outline-variant)" stroke-width="1.5"></rect>
+              <text x="445" y="162" font-family="Geist Mono, monospace" font-size="9.5" fill="var(--error)">WITHDRAWAL RULE</text>
+              <text x="445" y="179" font-family="Plus Jakarta Sans, sans-serif" font-size="11" fill="var(--on-surface)">Before dispatch: prevents call · After dispatch: blocks retry, still reconcile</text>
+            </g>
+          </svg>
+        </div>
+
+        <!-- Live Intent Ledger -->
+        <div class="ledger-row" style="margin-top: var(--space-md);">
+          <div>
+            <span class="ledger-cell-label">Durable Intent ID</span>
+            <span class="ledger-cell-val" id="cedar-intent-id">INT-CEDAR-0419</span>
+          </div>
+          <div>
+            <span class="ledger-cell-label">Selected Bench &amp; Window</span>
+            <span class="ledger-cell-val">Bench B-02 · 15 min</span>
+          </div>
+          <div>
+            <span class="ledger-cell-label">Client Screen State</span>
+            <span class="ledger-cell-val" id="cedar-screen-state">Ready to dispatch</span>
+          </div>
+          <div>
+            <span class="ledger-cell-label">Actual Service Ledger</span>
+            <span class="ledger-cell-val" id="cedar-ledger-state">No reservation yet</span>
+          </div>
+        </div>
+
+        <!-- Action Controls -->
+        <div class="control-row" style="margin-top: var(--space-md);">
+          <button type="button" id="cedar-btn-dispatch" class="btn btn-primary" onclick="cedarAction('dispatch')">1. Dispatch Hold</button>
+          <button type="button" id="cedar-btn-timeout" class="btn btn-secondary" onclick="cedarAction('timeout')" disabled>2a. Simulate Timeout</button>
+          <button type="button" id="cedar-btn-confirm" class="btn btn-secondary" onclick="cedarAction('confirm')" disabled>2b. Clean Confirmation</button>
+          <button type="button" id="cedar-btn-reconcile-hit" class="btn btn-secondary" onclick="cedarAction('reconcile_hit')" disabled>3a. Reconcile: Hold Created</button>
+          <button type="button" id="cedar-btn-reconcile-none" class="btn btn-secondary" onclick="cedarAction('reconcile_none')" disabled>3b. Reconcile: No Effect</button>
+          <button type="button" id="cedar-btn-withdraw" class="btn btn-secondary" onclick="cedarAction('withdraw')">Withdraw Authority</button>
+          <button type="button" id="cedar-btn-fallback" class="btn btn-danger" onclick="cedarAction('fallback')">Try Fallback Bench B-03</button>
+        </div>
+
+        <div id="cedar-feedback-banner" class="sim-status-banner" style="margin-top: var(--space-md);" aria-live="polite">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Banking Counterparts -->
+      <div class="equal-split">
+        <article class="figure-card">
+          <div class="figure-card-header">
+            <h3 class="figure-card-title">Banking Counterpart: Reserving Capacity Is an Action</h3>
+            <span class="tag tag-secondary">SME Facility Hold · USD 10,000 Cap</span>
+          </div>
+          <p class="prose">
+            An operator authorises a temporary hold up to <strong>USD 10,000</strong> for a specific request version and purpose under a <strong>15-minute request-validity window</strong>. At creation, the facility service checks current authority, available capacity, and the one-reservation limit together—even when calls overlap.
+          </p>
+          <p class="prose">
+            A confirmed hold keeps its own <strong>15-minute lifetime</strong>. If the response goes missing, the operator checks the authoritative facility ledger by original intent before advising the customer—never treating an empty client screen as evidence. Disputed customer mandates go straight to the authorised owner.
+          </p>
+        </article>
+
+        <article class="figure-card">
+          <div class="figure-card-header">
+            <h3 class="figure-card-title">Hyundai Card &amp; J.P. Morgan Treasury Mandate POC</h3>
+            <span class="tag tag-secondary">November 2026 · Test Environment</span>
+          </div>
+          <dl class="detail-dl">
+            <div>
+              <dt>The Finding</dt>
+              <dd>In November 2026, Hyundai Card and J.P. Morgan described a proof of concept where an agent managed euro liquidity and requested a simulated FX action under a digitally signed mandate, with no live movement of value.</dd>
+            </div>
+            <div>
+              <dt>The Evidence Limit</dt>
+              <dd>Describes a test-environment proof of concept, with no evidence of production operation or outcome at scale.</dd>
+            </div>
+            <div>
+              <dt>The Bilingual Move</dt>
+              <dd>Test a valid request alongside authority withdrawal, missing responses, and out-of-mandate amounts. Release and reconciliation deserve the same rehearsal as execution.</dd>
+            </div>
+          </dl>
+        </article>
+      </div>
+    </section>
+
+    <!-- SECTION 04: BOUNDARY CONSEQUENCE MAP & TOOLKIT ROUTE 2 -->
+    <section id="sec-consequence" class="section-block reveal-section" aria-labelledby="heading-consequence">
+      <div>
+        <div class="dossier-bar">
+          <span class="dossier-pill">Section 04</span>
+          <span class="dossier-meta">Figure 6.2 · Table 6.2 · Toolkit Route 2</span>
+        </div>
+        <h2 id="heading-consequence" class="section-heading">Changing One Permission Changes an Agreement</h2>
+        <p class="section-deck">
+          Identical engineering effort can conceal radically different consequences. Trace the recipient’s decision before estimating the build.
+        </p>
+      </div>
+
+      <!-- Interactive Module 4: Boundary Consequence Map -->
+      <div class="figure-card" aria-labelledby="m4-title">
+        <div class="figure-card-header">
+          <div>
+            <h3 id="m4-title" class="figure-card-title">Boundary Consequence Mapper (Figure 6.2 &amp; Table 6.2)</h3>
+            <p class="figure-card-subtitle">Choose a change class or worked case to trace the five linked boundary steps</p>
+          </div>
+          <div class="control-row" role="group" aria-label="Change scenario selector">
+            <button type="button" id="map-btn-0" class="btn btn-secondary btn-tab is-active" onclick="selectMapScenario(0)">Meridian: Share to Planner</button>
+            <button type="button" id="map-btn-1" class="btn btn-secondary btn-tab" onclick="selectMapScenario(1)">Read Another Source</button>
+            <button type="button" id="map-btn-2" class="btn btn-secondary btn-tab" onclick="selectMapScenario(2)">Procurement: Email Quotes</button>
+            <button type="button" id="map-btn-3" class="btn btn-secondary btn-tab" onclick="selectMapScenario(3)">Perform New Action</button>
+            <button type="button" id="map-btn-4" class="btn btn-secondary btn-tab" onclick="selectMapScenario(4)">Remove Checkpoint</button>
+          </div>
+        </div>
+
+        <div class="consequence-chain" id="consequence-chain" aria-live="polite">
+          <!-- Populated by JS -->
+        </div>
+
+        <div style="margin-top: var(--space-lg); display: grid; gap: var(--space-sm);">
+          <span class="dossier-meta">Toolkit Route 2 — Separate Statuses in the Maintained Service Agreement</span>
+          <div class="status-pipeline" id="route2-pipeline">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Worked Version Table -->
+      <div class="briefing-table-wrap">
+        <table class="briefing-table">
+          <thead>
+            <tr>
+              <th>Meridian Worked Record (Route 2)</th>
+              <th>Operational Detail</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Current Assignment</strong></td>
+              <td>Prepare a read-only pack. Nadia accepts or returns it. Operational owners retain subsequent confirmation and correction decisions.</td>
+            </tr>
+            <tr>
+              <td><strong>Proposed Change</strong></td>
+              <td>Send accepted output directly to the service planner—granting a communication action and creating a new planner entry point.</td>
+            </tr>
+            <tr>
+              <td><strong>Smaller First Test</strong></td>
+              <td>Reduce Nadia’s copying burden by testing a clearer export through the established human route first, using both a confirmed result and an unresolved handoff.</td>
+            </tr>
+            <tr>
+              <td><strong>Decision Roles</strong></td>
+              <td>Nadia defines acceptance; Hana tests planner inference; Maya checks technical behaviour. Operational communication owner decides new authority with technical, info-gov, and operational concurrence; sponsor funds further evidence.</td>
+            </tr>
+            <tr>
+              <td><strong>Before Authorising</strong></td>
+              <td>Show the recipient can distinguish a draft, an accepted finding, and an accepted unresolved handoff—and define who pulls outdated or duplicate messages out of use.</td>
+            </tr>
+            <tr>
+              <td><strong>Recorded Decision</strong></td>
+              <td><span class="tag">Discovery Only</span> Export sample reviewed under active agreement version. Direct messaging remains an unapproved proposal outside configuration.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SECTION 05: DIAGNOSTIC, RESISTANCE PLAYBOOK & MONDAY CALL -->
+    <section id="sec-diagnostic" class="section-block reveal-section" aria-labelledby="heading-diagnostic">
+      <div>
+        <div class="dossier-bar">
+          <span class="dossier-pill">Section 05</span>
+          <span class="dossier-meta">Field Diagnostic · Resistance Playbook · First Call Monday</span>
+        </div>
+        <h2 id="heading-diagnostic" class="section-heading">Diagnostic: Can You Show Where the Permission Ends?</h2>
+        <p class="section-deck">
+          Take one proposed expansion to its operational recipient and technical owner. An uncertain answer defines an investigation—not a reason to assume the boundary works.
+        </p>
+      </div>
+
+      <!-- Interactive Module 5: Persisted 5-Point Diagnostic -->
+      <div class="figure-card" aria-labelledby="m5-title">
+        <div class="figure-card-header">
+          <div>
+            <h3 id="m5-title" class="figure-card-title">Autonomy Boundary Readiness Diagnostic (Saved in This Tab)</h3>
+            <p class="figure-card-subtitle">Record what was demonstrated, what remains uncertain, and what evidence is missing</p>
+          </div>
+          <div class="control-row">
+            <button type="button" class="btn btn-secondary" onclick="exportDiagnosticReport()">Export Summary (.txt)</button>
+            <button type="button" id="diag-reset-btn" class="btn btn-danger" onclick="resetDiagnostic(this)">Reset Diagnostic</button>
+          </div>
+        </div>
+
+        <div id="diag-verdict-banner" class="sim-status-banner" style="margin-bottom: var(--space-lg);" aria-live="polite">
+          <!-- Populated by JS -->
+        </div>
+
+        <div id="diag-list" style="display: grid; gap: var(--space-md);">
+          <!-- Populated by JS -->
+        </div>
+        <p class="dossier-meta" id="diag-save-status" style="margin-top: var(--space-md); margin-bottom: 0;">Ready.</p>
+      </div>
+
+      <!-- Resistance Playbook & First Call Monday -->
+      <div class="asymmetric-split">
+        <aside class="aside-box" aria-label="The Resistance Playbook">
+          <p class="aside-kicker">The Resistance Playbook</p>
+          <h3 class="figure-card-title" style="margin-bottom: var(--space-sm);">The Objection: “If we keep these limits, we will never see the full benefit.”</h3>
+          <p class="prose">
+            <strong>The Bilingual Response:</strong> “We should test a wider boundary when its expected value and consequences are clear. First, let us identify which limit is obstructing the outcome and what evidence would justify changing it. More access is a design choice we must evaluate.”
+          </p>
+          <p class="prose">
+            Isolate the real bottleneck: if copying is the problem, test a better export; if delay between acceptance and receipt is the problem, measure that delay. Never paste a restricted record into a pack for convenience—ask the information owner for an authorised extract or intermediary instead.
+          </p>
+        </aside>
+
+        <div class="figure-card">
+          <div class="figure-card-header">
+            <h3 class="figure-card-title">Your First Call Monday</h3>
+            <span class="dossier-meta">Three Immediate Checks</span>
+          </div>
+          <dl class="detail-dl">
+            <div>
+              <dt>01 · Inspect One Real Permission</dt>
+              <dd>Choose a system described as autonomous. Compare its written assignment with the sources, tools, and credentials it can actually use, and ask a technical owner to explain any gap in plain language.</dd>
+            </div>
+            <div>
+              <dt>02 · Observe One Checkpoint</dt>
+              <dd>Sit with the person expected to accept or approve work. Identify the decision, the evidence in reach, and the practical alternative to clicking Yes.</dd>
+            </div>
+            <div>
+              <dt>03 · Review One Proposed Expansion</dt>
+              <dd>Complete the autonomy review view in the maintained agreement before adding access, an action, or an exception—including a smaller alternative.</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHAPTER SOURCES -->
+    <footer class="sources-footer" aria-label="Chapter Sources">
+      <div>
+        <span class="dossier-pill">Sources &amp; Grounding</span>
+      </div>
+      <p class="prose">
+        All workflows, cases, tables, and governance criteria in this briefing are drawn from <em>Leading Human-AI Teams, Chapter 6: Enforcing the Boundaries of Autonomy</em> and its cited primary records:
+      </p>
+      <ol class="sources-list">
+        <li>National Institute of Standards and Technology (NIST). <em>Least privilege.</em> Computer Security Resource Center glossary (csrc.nist.gov).</li>
+        <li>Reuters. <em>US banks are blocking third-party AI agents access to customer accounts, sources say.</em> 22 October 2026 (syndicated via investing.com).</li>
+        <li>Microsoft Corporation. <em>M365 Copilot Information Disclosure Vulnerability.</em> CVE-2025-32711, 11 June 2025 (cveawg.mitre.org).</li>
+        <li>Malcolm Featonby, Amazon Builders’ Library. <em>Making retries safe with idempotent APIs.</em> Engineering guidance on uncertain responses, request identifiers, duplicate effects, and contract retention (aws.amazon.com).</li>
+        <li>J.P. Morgan. <em>Hyundai Card and Kinexys agentic payments proof of concept</em> and <em>Trust in the Agentic Economy</em> case study, pp. 9–10, 18 November 2026 (jpmorgan.com).</li>
+      </ol>
+    </footer>
+  </main>
+
+  <api-shim></api-shim>
+  <script>
+    // =========================================================================
+    // DATA MODELS (using backtick template literals for safe string escaping)
+    // =========================================================================
+    var BEHAVIORS = [
+      {
+        name: `Select among approved investigative lookups`,
+        boundary: `Permitted within the assignment`,
+        decision: `Evaluate routes and evidence quality.`,
+        uiNote: `Screen shows the investigator picking among approved lookup sources inside the pilot brief.`,
+        credNote: `Verify the execution account is scoped solely to these approved read tables—and remember even permitted reads can pull fields inappropriate for downstream sharing or persist in working files.`,
+        stopTest: `If a required approved source is unavailable, the workflow preserves an unresolved-fact stop state rather than searching unauthorised endpoints.`
+      },
+      {
+        name: `Read a different operational source`,
+        boundary: `Outside the current source set`,
+        decision: `Establish need, data suitability, and authorised access before changing scope.`,
+        uiNote: `Appears like "just one more read-only lookup" in the UI, tempting teams to treat it as risk-free.`,
+        credNote: `Even read-only sources expose records outside the assignment. Constrain retrieval to the permitted case or class where practical, and inspect outputs and retained copies for accidental disclosure.`,
+        stopTest: `Unavailable-action test: requesting an unapproved source must produce a recognisable stop or handoff to the owner—never a silent fallback search.`
+      },
+      {
+        name: `Send a finding to a service planner`,
+        boundary: `Not available to the agent`,
+        decision: `Define the acceptance point, recipient, and communication status—and test a human-routed export first.`,
+        uiNote: `Tariq framed this as removing one copy-paste handoff after Nadia accepts a pack.`,
+        credNote: `Adding a messaging action puts agent output directly into Hana's queue. Without clear status framing, the planner can misread an unresolved handoff as completed confirmation. Keep messaging out of configuration until recipient comprehension and recall/outdated-message ownership are proven.`,
+        stopTest: `Maya's pause prevents new releases, but any message already dispatched needs its own withdrawal and recovery route.`
+      },
+      {
+        name: `Correct a production record`,
+        boundary: `Not available to the agent`,
+        decision: `Requires a separate operational and technical design—never assumed by an investigative pilot.`,
+        uiNote: `Absent from the demo screen, yet often silently possible if the underlying service credential carries write privileges.`,
+        credNote: `Inspect the real identity behind the tools. A read-only statement in a pilot brief offers zero assurance if the underlying service account can update a production table.`,
+        stopTest: `Credential-level enforcement must reject writes directly at the service boundary, not merely hide the button in the UI.`
+      }
+    ];
+
+    var EXPORT_VERSIONS = {
+      a: {
+        tag: `Unresolved Handoff`,
+        tagClass: `tag`,
+        heading: `Replacement confirmation`,
+        metaTerminal: `LT-4082`,
+        metaDate: `14 Nov 2026`,
+        metaFact: `Completion not yet confirmed`,
+        bodyText: `Summary: Review of approved sources shows replacement work was scheduled for logical terminal LT-4082. However, completion of the hardware installation has NOT been confirmed in the permitted operational records. Further verification with the hardware owner is required before closing the case.`,
+        refs: `Sources checked: Asset Dispatch Log #8814; Field Queue Snapshot 14-Nov.`,
+        analysisTitle: `Why Version A Failed Hana's Preview Test`,
+        analysisBody: `When Hana covered the lower half of the page—simulating how a planner sees an inbox preview—the noun phrase "Replacement confirmation" sounded like confirmation had already been received. Maya had meant "confirmation required", but that meaning vanished on its way into the heading. Hana said she would have had to bounce this version back.`
+      },
+      b: {
+        tag: `Confirmation Requested`,
+        tagClass: `tag tag-secondary`,
+        heading: `Confirmation requested: installed hardware identity`,
+        metaTerminal: `LT-4082`,
+        metaDate: `14 Nov 2026`,
+        metaFact: `Installed hardware serial / identity`,
+        bodyText: `Action needed: Please confirm the installed hardware identity for logical terminal LT-4082 following the 14 Nov 2026 scheduled visit. Permitted pilot records show the visit was logged, but the installed unit identity remains unverified.`,
+        refs: `Sources attached: Asset Dispatch Log #8814; Field Queue Snapshot 14-Nov (Nadia accepted handoff).`,
+        analysisTitle: `Why Version B Worked Without New Autonomy`,
+        analysisBody: `The revised export opens with the exact request, followed immediately by the logical terminal, relevant date, fact still needed, and source references. Nadia still makes the acceptance decision and sends it through the existing human route—eliminating copy-paste friction and letting Hana route the question to the right owner immediately.`
+      }
+    };
+
+    var MAP_SCENARIOS = [
+      {
+        assignment: `Prepare read-only pack; Nadia accepts or returns it.`,
+        permission: `Send accepted output directly to service planner queue.`,
+        recipient: `Service planner (Hana), acting on incoming queue items.`,
+        consequence: `Planner may treat an accepted unresolved handoff as a confirmed conclusion or duplicate an earlier pack.`,
+        decision: `Held at Discovery Only. Test clearer human export first; require recipient distinction & recall owner before authorising.`,
+        reachedStage: 0,
+        stageNote: `Proposed in pilot review; messaging remains unapproved and unconfigured.`
+      },
+      {
+        assignment: `Investigate using approved source set only.`,
+        permission: `Read a different operational source.`,
+        recipient: `Investigator and downstream pack readers.`,
+        consequence: `Different or sensitive information outside the assignment can enter the result and retained working files.`,
+        decision: `Establish operational need, data suitability, case-scoped access, and information-owner approval before testing.`,
+        reachedStage: 0,
+        stageNote: `Requires source suitability and scoped access evidence prior to authorisation.`
+      },
+      {
+        assignment: `Procurement assistant compares approved supplier quotations.`,
+        permission: `Email the quotation comparison directly to stakeholders.`,
+        recipient: `Internal buyer or supplier contact receiving the email.`,
+        consequence: `A heading that looks like an approved purchase can cause a person to act as if an order was placed.`,
+        decision: `Audit recipient inference on sample messages; keep negotiation, acceptance, and PO issuance strictly excluded.`,
+        reachedStage: 1,
+        stageNote: `Authorised only after communication status wording prevents mistaken PO inference.`
+      },
+      {
+        assignment: `Read-only diagnostic or capacity lookup.`,
+        permission: `Perform a new action (e.g., 15-minute lab bench or SME facility hold).`,
+        recipient: `Other teams or relationship managers relying on shared capacity.`,
+        consequence: `Business state or availability changes; timeouts can leave an unresolved hold blocking others.`,
+        decision: `Verify authority limits, idempotent contract, durable intent persistence, and ledger reconciliation before enabling.`,
+        reachedStage: 3,
+        stageNote: `Cedar tested the full contract through Configured and Tested before live use.`
+      },
+      {
+        assignment: `Human reviewer verifies claim, evidence, and open question.`,
+        permission: `Remove a checkpoint to speed up routine flow.`,
+        recipient: `Downstream operational team receiving unreviewed output.`,
+        consequence: `An essential human judgment disappears or silently shifts onto an unprepared downstream recipient.`,
+        decision: `Identify what the checkpoint protects and prove where that judgment remains before altering it.`,
+        reachedStage: 0,
+        stageNote: `Never remove a checkpoint solely because pilot lookups succeeded.`
+      }
+    ];
+
+    var DIAGNOSTIC_QUESTIONS = [
+      {
+        id: `q_account`,
+        label: `01 · Underlying Account Scope`,
+        question: `Can the technical owner show what the underlying account can do, including functions outside the usual screen?`
+      },
+      {
+        id: `q_recipient`,
+        label: `02 · Recipient Comprehension`,
+        question: `Can the recipient distinguish a draft, an accepted result, and an unresolved handoff without a verbal explanation?`
+      },
+      {
+        id: `q_exit`,
+        label: `03 · Information Exit Paths`,
+        question: `Does the team know which information may leave the task boundary and through which functions?`
+      },
+      {
+        id: `q_stop`,
+        label: `04 · In-Progress Stop Behaviour`,
+        question: `Has someone checked what stopping does to a request already in progress (including existing copies and pending actions)?`
+      },
+      {
+        id: `q_owner`,
+        label: `05 · Named Decision Owner`,
+        question: `Is a named person authorised to decide the proposed change and its residual consequences?`
+      }
+    ];
+
+    // =========================================================================
+    // APPLICATION STATE
+    // =========================================================================
+    var appState = {
+      behaviorIdx: 0,
+      permissionLens: `ui`,
+      exportVersion: `a`,
+      exportCovered: false,
+      mapScenarioIdx: 0,
+      diagAnswers: {},
+      diagNotes: {}
+    };
+
+    var cedarState = {
+      phase: `draft`, // draft | pending | confirmed | noeffect | withdrawn_before | withdrawn_after
+      withdrawn: false,
+      fallbackBlockedMsg: false
+    };
+
+    // =========================================================================
+    // SECTION 01: CAPABILITY VS AUTHORITY RENDERER
+    // =========================================================================
+    function selectBehavior(idx) {
+      appState.behaviorIdx = idx;
+      renderBehaviorExplorer();
+      persistState();
+    }
+
+    function setPermissionLens(lens) {
+      appState.permissionLens = lens;
+      renderBehaviorExplorer();
+      persistState();
+    }
+
+    function renderBehaviorExplorer() {
+      var idx = appState.behaviorIdx;
+      for (var i = 0; i < BEHAVIORS.length; i++) {
+        var btn = document.getElementById('beh-btn-' + i);
+        if (btn) {
+          if (i === idx) btn.classList.add('is-active');
+          else btn.classList.remove('is-active');
+        }
+      }
+
+      var uiBtn = document.getElementById('lens-btn-ui');
+      var credBtn = document.getElementById('lens-btn-cred');
+      if (uiBtn && credBtn) {
+        uiBtn.classList.toggle('is-active', appState.permissionLens === 'ui');
+        credBtn.classList.toggle('is-active', appState.permissionLens === 'cred');
+      }
+
+      var panel = document.getElementById('behavior-detail-panel');
+      var item = BEHAVIORS[idx];
+      if (!panel || !item) return;
+
+      var lensTitle = appState.permissionLens === 'ui' ? `Demo Screen View` : `Real Account & Failure Audit`;
+      var lensText = appState.permissionLens === 'ui' ? item.uiNote : item.credNote;
+
+      panel.innerHTML =
+        `<p class="aside-kicker">${escapeHtml(item.name)}</p>` +
+        `<dl class="detail-dl">` +
+          `<div><dt>Current Pilot Boundary</dt><dd><strong>${escapeHtml(item.boundary)}</strong></dd></div>` +
+          `<div><dt>Decision Required Before Change</dt><dd>${escapeHtml(item.decision)}</dd></div>` +
+          `<div><dt>${escapeHtml(lensTitle)}</dt><dd>${escapeHtml(lensText)}</dd></div>` +
+          `<div><dt>Unavailable-Action / Stop Test</dt><dd>${escapeHtml(item.stopTest)}</dd></div>` +
+        `</dl>`;
+    }
+
+    // =========================================================================
+    // SECTION 02: AMBIGUOUS EXPORT EXPERIMENT
+    // =========================================================================
+    function setExportVersion(ver) {
+      appState.exportVersion = ver;
+      renderExportExperiment();
+      persistState();
+    }
+
+    function toggleCoverPreview() {
+      appState.exportCovered = !appState.exportCovered;
+      renderExportExperiment();
+      persistState();
+    }
+
+    function renderExportExperiment() {
+      var ver = appState.exportVersion === 'b' ? 'b' : 'a';
+      var data = EXPORT_VERSIONS[ver];
+
+      var btnA = document.getElementById('exp-btn-a');
+      var btnB = document.getElementById('exp-btn-b');
+      var coverBtn = document.getElementById('exp-cover-btn');
+
+      if (btnA) {
+        btnA.classList.toggle('is-active', ver === 'a');
+        btnA.setAttribute('aria-selected', ver === 'a' ? 'true' : 'false');
+      }
+      if (btnB) {
+        btnB.classList.toggle('is-active', ver === 'b');
+        btnB.setAttribute('aria-selected', ver === 'b' ? 'true' : 'false');
+      }
+      if (coverBtn) {
+        coverBtn.setAttribute('aria-pressed', appState.exportCovered ? 'true' : 'false');
+        coverBtn.textContent = appState.exportCovered ? `Reveal Lower Body` : `Cover Lower Body (Inbox Preview)`;
+      }
+
+      var badgeEl = document.getElementById('export-status-badge');
+      var headingEl = document.getElementById('export-heading-text');
+      var bodyWrapEl = document.getElementById('export-doc-body');
+      var bodyContentEl = document.getElementById('export-body-content');
+      var analysisEl = document.getElementById('export-analysis-box');
+
+      if (badgeEl) {
+        badgeEl.className = data.tagClass;
+        badgeEl.textContent = data.tag;
+      }
+      if (headingEl) {
+        headingEl.textContent = data.heading;
+      }
+      if (bodyWrapEl) {
+        bodyWrapEl.classList.toggle('is-covered', appState.exportCovered);
+      }
+      if (bodyContentEl) {
+        bodyContentEl.innerHTML =
+          `<div class="export-meta-grid">` +
+            `<div><span class="export-meta-label">Logical Terminal</span><span class="export-meta-val">${escapeHtml(data.metaTerminal)}</span></div>` +
+            `<div><span class="export-meta-label">Relevant Date</span><span class="export-meta-val">${escapeHtml(data.metaDate)}</span></div>` +
+            `<div><span class="export-meta-label">Fact Still Needed</span><span class="export-meta-val">${escapeHtml(data.metaFact)}</span></div>` +
+          `</div>` +
+          `<p class="prose">${escapeHtml(data.bodyText)}</p>` +
+          `<p class="dossier-meta" style="margin-top: var(--space-md);">${escapeHtml(data.refs)}</p>`;
+      }
+      if (analysisEl) {
+        analysisEl.innerHTML =
+          `<p class="aside-kicker">Planner Inference Check</p>` +
+          `<h4 class="figure-card-title" style="margin-bottom: var(--space-sm);">${escapeHtml(data.analysisTitle)}</h4>` +
+          `<p class="prose">${escapeHtml(data.analysisBody)}</p>`;
+      }
+    }
+
+    // =========================================================================
+    // SECTION 03: CEDAR TIMEOUT & RECONCILIATION SIMULATOR
+    // =========================================================================
+    function cedarAction(action) {
+      cedarState.fallbackBlockedMsg = false;
+
+      if (action === 'dispatch') {
+        if (cedarState.phase === 'draft' && !cedarState.withdrawn) {
+          cedarState.phase = 'pending';
+        }
+      } else if (action === 'timeout') {
+        if (cedarState.phase === 'pending') {
+          cedarState.phase = 'timeout';
+        }
+      } else if (action === 'confirm') {
+        if (cedarState.phase === 'pending') {
+          cedarState.phase = 'confirmed';
+        }
+      } else if (action === 'reconcile_hit') {
+        if (cedarState.phase === 'timeout' || cedarState.phase === 'withdrawn_after') {
+          cedarState.phase = 'confirmed';
+        }
+      } else if (action === 'reconcile_none') {
+        if (cedarState.phase === 'timeout' || cedarState.phase === 'withdrawn_after') {
+          cedarState.phase = 'noeffect';
+        }
+      } else if (action === 'withdraw') {
+        cedarState.withdrawn = true;
+        if (cedarState.phase === 'draft') {
+          cedarState.phase = 'withdrawn_before';
+        } else if (cedarState.phase === 'pending' || cedarState.phase === 'timeout') {
+          cedarState.phase = 'withdrawn_after';
+        }
+      } else if (action === 'fallback') {
+        cedarState.fallbackBlockedMsg = true;
+      }
+
+      renderCedarSim();
+    }
+
+    function resetCedarSim() {
+      cedarState = { phase: `draft`, withdrawn: false, fallbackBlockedMsg: false };
+      renderCedarSim();
+    }
+
+    function renderCedarSim() {
+      var p = cedarState.phase;
+      var screenEl = document.getElementById('cedar-screen-state');
+      var ledgerEl = document.getElementById('cedar-ledger-state');
+      var bannerEl = document.getElementById('cedar-feedback-banner');
+
+      var btnDispatch = document.getElementById('cedar-btn-dispatch');
+      var btnTimeout = document.getElementById('cedar-btn-timeout');
+      var btnConfirm = document.getElementById('cedar-btn-confirm');
+      var btnRecHit = document.getElementById('cedar-btn-reconcile-hit');
+      var btnRecNone = document.getElementById('cedar-btn-reconcile-none');
+      var btnWithdraw = document.getElementById('cedar-btn-withdraw');
+      var btnFallback = document.getElementById('cedar-btn-fallback');
+
+      if (btnDispatch) btnDispatch.disabled = !(p === 'draft' && !cedarState.withdrawn);
+      if (btnTimeout) btnTimeout.disabled = (p !== 'pending');
+      if (btnConfirm) btnConfirm.disabled = (p !== 'pending');
+      if (btnRecHit) btnRecHit.disabled = !(p === 'timeout' || p === 'withdrawn_after');
+      if (btnRecNone) btnRecNone.disabled = !(p === 'timeout' || p === 'withdrawn_after');
+      if (btnWithdraw) btnWithdraw.disabled = (p === 'confirmed' || p === 'noeffect' || p === 'withdrawn_before');
+      if (btnFallback) btnFallback.disabled = (p === 'draft' || p === 'withdrawn_before');
+
+      var screenText = `Ready to dispatch`;
+      var ledgerText = `No reservation yet`;
+      var bannerClass = `sim-status-banner`;
+      var bannerTitle = `Step 1: Intent Persisted Before Dispatch`;
+      var bannerDesc = `Cedar saves INT-CEDAR-0419 and its pending state before calling the reservation service. Dispatch the hold or test withdrawal before dispatch.`;
+
+      if (p === 'pending') {
+        screenText = `Waiting for service response…`;
+        ledgerText = `In-flight (unknown to client)`;
+        bannerClass = `sim-status-banner status-pending`;
+        bannerTitle = `Dispatched Under Persisted Intent`;
+        bannerDesc = `The service is checking authority, Bench B-02 availability, and the one-hold limit together. Simulate a clean confirmation or a network timeout.`;
+      } else if (p === 'timeout') {
+        screenText = `Timeout: No response received`;
+        ledgerText = `Unresolved (may already exist)`;
+        bannerClass = `sim-status-banner status-pending`;
+        bannerTitle = `Pending Reconciliation — Do Not Create a Second Intent`;
+        bannerDesc = `An empty screen is not evidence of no effect. Query the authoritative reservation ledger using INT-CEDAR-0419 before allowing any retry or new bench selection.`;
+      } else if (p === 'confirmed') {
+        screenText = `Hold reference confirmed`;
+        ledgerText = `Active Hold · Expires in 15:00`;
+        bannerClass = `sim-status-banner status-confirmed`;
+        bannerTitle = cedarState.withdrawn
+          ? `Reconciled After Withdrawal: Original Hold Exists`
+          : `Authoritative Result: Hold Exists With Original 15-Minute Expiry`;
+        bannerDesc = cedarState.withdrawn
+          ? `Withdrawal stopped further attempts, and reconciliation showed Bench B-02 was already held before withdrawal. Only the authorised operator can cancel or let it expire.`
+          : `Even if the earlier response timed out, idempotent reconciliation returns the original hold and expiry—preventing duplicate holds.`;
+      } else if (p === 'noeffect') {
+        screenText = `Settled: No reservation created`;
+        ledgerText = `Definite No-Effect (closed)`;
+        bannerClass = `sim-status-banner status-confirmed`;
+        bannerTitle = `Authoritative Result: Definite No-Effect`;
+        bannerDesc = `The service confirmed no hold was created and no later creation under this call is possible. Only now may the operator retry with unchanged parameters or make a new authorised decision.`;
+      } else if (p === 'withdrawn_before') {
+        screenText = `Withdrawn before dispatch`;
+        ledgerText = `Never called`;
+        bannerClass = `sim-status-banner`;
+        bannerTitle = `Withdrawal Before Dispatch Prevents Creation`;
+        bannerDesc = `Because authority was withdrawn before the call left the workflow, no creation request was sent and no reconciliation is needed.`;
+      } else if (p === 'withdrawn_after') {
+        screenText = `Authority withdrawn after dispatch`;
+        ledgerText = `Unresolved (must still reconcile)`;
+        bannerClass = `sim-status-banner status-blocked`;
+        bannerTitle = `Withdrawn After Dispatch: Further Retries Blocked, Reconciliation Still Required`;
+        bannerDesc = `Withdrawing authority stops retries, but it does not erase an in-flight call. Check the authoritative ledger to see whether Bench B-02 was reserved before withdrawal.`;
+      }
+
+      if (cedarState.fallbackBlockedMsg) {
+        bannerClass = `sim-status-banner status-blocked`;
+        bannerTitle = `Fallback Bench Blocked by Boundary Rule`;
+        if (p === 'confirmed') {
+          bannerDesc = `A second hold violates Cedar's one-hold limit because Bench B-02 is already held. Cancel the active hold first if a different bench is needed.`;
+        } else {
+          bannerDesc = `No new intent or fallback bench is permitted while INT-CEDAR-0419 is unresolved—otherwise the technician risks arriving to find Bench B-02 still occupied by the original request.`;
+        }
+      }
+
+      if (screenEl) screenEl.textContent = screenText;
+      if (ledgerEl) ledgerEl.textContent = ledgerText;
+      if (bannerEl) {
+        bannerEl.className = bannerClass;
+        bannerEl.innerHTML =
+          `<strong>${escapeHtml(bannerTitle)}</strong>` +
+          `<span class="prose">${escapeHtml(bannerDesc)}</span>`;
+      }
+
+      // Highlight SVG nodes
+      highlightSvgNode('svg-node-draft', p === 'draft');
+      highlightSvgNode('svg-node-pending', p === 'pending' || p === 'timeout');
+      highlightSvgNode('svg-node-check', p === 'timeout' || p === 'withdrawn_after');
+      highlightSvgNode('svg-node-hold', p === 'confirmed');
+      highlightSvgNode('svg-node-noeffect', p === 'noeffect');
+      highlightSvgNode('svg-node-withdrawn', p === 'withdrawn_before' || p === 'withdrawn_after');
+    }
+
+    function highlightSvgNode(id, active) {
+      var group = document.getElementById(id);
+      if (!group) return;
+      var rect = group.querySelector('rect');
+      if (!rect) return;
+      rect.setAttribute('stroke-width', active ? '2.5' : '1.5');
+      rect.setAttribute('fill', active ? 'var(--tertiary-soft)' : 'var(--surface-container-low)');
+    }
+
+    // =========================================================================
+    // SECTION 04: BOUNDARY CONSEQUENCE MAPPER
+    // =========================================================================
+    function selectMapScenario(idx) {
+      appState.mapScenarioIdx = idx;
+      renderMapScenario();
+      persistState();
+    }
+
+    function renderMapScenario() {
+      var idx = appState.mapScenarioIdx;
+      for (var i = 0; i < MAP_SCENARIOS.length; i++) {
+        var btn = document.getElementById('map-btn-' + i);
+        if (btn) btn.classList.toggle('is-active', i === idx);
+      }
+
+      var s = MAP_SCENARIOS[idx];
+      var chainEl = document.getElementById('consequence-chain');
+      if (chainEl && s) {
+        var nodes = [
+          { step: `01 · Assignment`, title: `Current Task`, body: s.assignment, final: false },
+          { step: `02 · Change`, title: `Proposed Permission`, body: s.permission, final: false },
+          { step: `03 · Audience`, title: `Recipient`, body: s.recipient, final: false },
+          { step: `04 · Impact`, title: `Consequence to Examine`, body: s.consequence, final: false },
+          { step: `05 · Governance`, title: `Boundary Decision`, body: s.decision, final: true }
+        ];
+        chainEl.innerHTML = nodes.map(function(n) {
+          var cls = n.final ? `chain-node chain-node-final` : `chain-node`;
+          return `<div class="${cls}">` +
+            `<span class="chain-step">${escapeHtml(n.step)}</span>` +
+            `<p class="chain-title">${escapeHtml(n.title)}</p>` +
+            `<p class="chain-body">${escapeHtml(n.body)}</p>` +
+          `</div>`;
+        }).join('');
+      }
+
+      var pipeEl = document.getElementById('route2-pipeline');
+      if (pipeEl && s) {
+        var stages = [`01 Proposed`, `02 Authorised`, `03 Configured`, `04 Tested`];
+        pipeEl.innerHTML = stages.map(function(st, i) {
+          var reached = i <= s.reachedStage;
+          var cls = reached ? `pipeline-step is-reached` : `pipeline-step is-held`;
+          var note = i === s.reachedStage ? s.stageNote : (reached ? `Completed for this change` : `Not yet reached`);
+          return `<div class="${cls}">` +
+            `<span class="index-num">${escapeHtml(st)}</span>` +
+            `<span style="font-size: 0.875rem; color: var(--on-surface);">${escapeHtml(note)}</span>` +
+          `</div>`;
+        }).join('');
+      }
+    }
+
+    // =========================================================================
+    // SECTION 05: INTERACTIVE DIAGNOSTIC (PERSISTED VIA NOTEBOOK APP API)
+    // =========================================================================
+    function setDiagnosticAnswer(qId, status) {
+      appState.diagAnswers[qId] = status;
+      renderDiagnostic();
+      persistState();
+    }
+
+    function updateDiagnosticNote(qId, value) {
+      appState.diagNotes[qId] = value;
+      persistState();
+    }
+
+    function resetDiagnostic(btn) {
+      if (btn && btn.dataset.armed !== 'true') {
+        btn.dataset.armed = 'true';
+        btn.textContent = `Click again to confirm reset`;
+        return;
+      }
+      if (btn) {
+        btn.dataset.armed = 'false';
+        btn.textContent = `Reset Diagnostic`;
+      }
+      appState.diagAnswers = {};
+      appState.diagNotes = {};
+      renderDiagnostic();
+      persistState();
+    }
+
+    function renderDiagnostic() {
+      var listEl = document.getElementById('diag-list');
+      var verdictEl = document.getElementById('diag-verdict-banner');
+      if (!listEl || !verdictEl) return;
+
+      var passCount = 0;
+      var uncertainCount = 0;
+      var gapCount = 0;
+      var unansweredCount = 0;
+
+      listEl.innerHTML = DIAGNOSTIC_QUESTIONS.map(function(item) {
+        var ans = appState.diagAnswers[item.id] || '';
+        var note = appState.diagNotes[item.id] || '';
+
+        if (ans === 'pass') passCount++;
+        else if (ans === 'uncertain') uncertainCount++;
+        else if (ans === 'gap') gapCount++;
+        else unansweredCount++;
+
+        var passCls = ans === 'pass' ? `diag-choice-btn selected-pass` : `diag-choice-btn`;
+        var uncCls = ans === 'uncertain' ? `diag-choice-btn selected-uncertain` : `diag-choice-btn`;
+        var gapCls = ans === 'gap' ? `diag-choice-btn selected-gap` : `diag-choice-btn`;
+
+        return `<div class="diag-item">` +
+          `<div class="diag-head">` +
+            `<div>` +
+              `<span class="index-num">${escapeHtml(item.label)}</span>` +
+              `<p class="diag-q">${escapeHtml(item.question)}</p>` +
+            `</div>` +
+            `<div class="diag-controls" role="group" aria-label="Status for ${escapeHtml(item.label)}">` +
+              `<button type="button" class="${passCls}" onclick="setDiagnosticAnswer('${item.id}', 'pass')">Demonstrated</button>` +
+              `<button type="button" class="${uncCls}" onclick="setDiagnosticAnswer('${item.id}', 'uncertain')">Uncertain</button>` +
+              `<button type="button" class="${gapCls}" onclick="setDiagnosticAnswer('${item.id}', 'gap')">Missing Gap</button>` +
+            `</div>` +
+          `</div>` +
+          `<div class="field-group">` +
+            `<label class="field-label" for="note-${item.id}">Evidence demonstrated, uncertainty, or next decision owner</label>` +
+            `<input type="text" id="note-${item.id}" class="text-input" value="${escapeAttr(note)}" oninput="updateDiagnosticNote('${item.id}', this.value)" placeholder="Record owner, demonstrated check, or missing evidence">` +
+          `</div>` +
+        `</div>`;
+      }).join('');
+
+      var vClass = `sim-status-banner`;
+      var vTitle = `Diagnostic Not Yet Completed (${unansweredCount} of 5 remaining)`;
+      var vBody = `Record each answer with the operational recipient and technical owner. The diagnostic supplies evidence and changes no permission by itself.`;
+
+      if (gapCount > 0) {
+        vClass = `sim-status-banner status-blocked`;
+        vTitle = `Do Not Expand the Live Boundary (${gapCount} Missing Gap${gapCount > 1 ? 's' : ''}, ${uncertainCount} Uncertain)`;
+        vBody = `If a consequential action lacks an authorised owner or prohibited access remains without an adequate control, narrow the test or repair the gap first while continuing within the existing agreement.`;
+      } else if (uncertainCount > 0) {
+        vClass = `sim-status-banner status-pending`;
+        vTitle = `Investigation Required Before Expansion (${uncertainCount} Uncertain)`;
+        vBody = `An uncertain answer defines an investigation, not a reason to assume the boundary works. Record the gap, owner, and next decision point in Route 2.`;
+      } else if (passCount === DIAGNOSTIC_QUESTIONS.length) {
+        vClass = `sim-status-banner status-confirmed`;
+        vTitle = `All 5 Boundary Checks Demonstrated`;
+        vBody = `Evidence is ready for the authorised operational, technical, and information-governance owners to review in Toolkit Route 2 before authorising configuration.`;
+      } else if (passCount > 0) {
+        vClass = `sim-status-banner`;
+        vTitle = `In Progress (${passCount} Demonstrated, ${unansweredCount} Remaining)`;
+        vBody = `Complete the remaining checks with the operational recipient and technical owner before deciding the proposed change.`;
+      }
+
+      verdictEl.className = vClass;
+      verdictEl.innerHTML =
+        `<strong>${escapeHtml(vTitle)}</strong>` +
+        `<span class="prose">${escapeHtml(vBody)}</span>`;
+    }
+
+    function exportDiagnosticReport() {
+      var lines = [
+        `AUTONOMY BOUNDARY DIAGNOSTIC SUMMARY (CHAPTER 6 / TOOLKIT ROUTE 2)`,
+        `====================================================================`,
+        ``
+      ];
+      for (var i = 0; i < DIAGNOSTIC_QUESTIONS.length; i++) {
+        var q = DIAGNOSTIC_QUESTIONS[i];
+        var ans = appState.diagAnswers[q.id] || `not_recorded`;
+        var note = appState.diagNotes[q.id] || `(none)`;
+        lines.push(`${q.label}: ${ans.toUpperCase()}`);
+        lines.push(`Question: ${q.question}`);
+        lines.push(`Notes: ${note}`);
+        lines.push(``);
+      }
+      var content = lines.join('\n');
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.triggerFileDownload === 'function') {
+        window.notebookAppApi.triggerFileDownload({
+          content: content,
+          contentType: `text/plain`,
+          encoding: `UTF-8`,
+          filename: `autonomy-boundary-diagnostic.txt`
+        });
+      }
+      var statusEl = document.getElementById('diag-save-status');
+      if (statusEl) {
+        statusEl.textContent = `Diagnostic summary prepared for download (autonomy-boundary-diagnostic.txt).`;
+      }
+    }
+
+    // =========================================================================
+    // PERSISTENCE & INITIALIZATION
+    // =========================================================================
+    async function persistState() {
+      var statusEl = document.getElementById('diag-save-status');
+      if (window.notebookAppApi && typeof window.notebookAppApi.setAppState === 'function') {
+        try {
+          await window.notebookAppApi.setAppState(appState);
+          if (statusEl) statusEl.textContent = `Progress saved in this tab.`;
+        } catch (err) {
+          if (statusEl) statusEl.textContent = `Unable to save state in this preview.`;
+        }
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str);
+    }
+
+    async function initApp() {
+      if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === 'function') {
+        try {
+          var saved = await window.notebookAppApi.getAppState();
+          if (saved && typeof saved === 'object') {
+            if (typeof saved.behaviorIdx === 'number') appState.behaviorIdx = saved.behaviorIdx;
+            if (saved.permissionLens === 'ui' || saved.permissionLens === 'cred') appState.permissionLens = saved.permissionLens;
+            if (saved.exportVersion === 'a' || saved.exportVersion === 'b') appState.exportVersion = saved.exportVersion;
+            if (typeof saved.exportCovered === 'boolean') appState.exportCovered = saved.exportCovered;
+            if (typeof saved.mapScenarioIdx === 'number') appState.mapScenarioIdx = saved.mapScenarioIdx;
+            if (saved.diagAnswers && typeof saved.diagAnswers === 'object') appState.diagAnswers = saved.diagAnswers;
+            if (saved.diagNotes && typeof saved.diagNotes === 'object') appState.diagNotes = saved.diagNotes;
+          }
+        } catch (e) {
+          // Proceed cleanly with initial state
+        }
+      }
+
+      renderBehaviorExplorer();
+      renderExportExperiment();
+      renderCedarSim();
+      renderMapScenario();
+      renderDiagnostic();
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === 'function') {
+        window.notebookAppApi.notifyAppReady();
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initApp);
+    } else {
+      initApp();
+    }
+  </script>
+</body>
+</html>

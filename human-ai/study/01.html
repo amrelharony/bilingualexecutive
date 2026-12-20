@@ -1,0 +1,2163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="narrative">
+  <meta name="design-style" content="briefing">
+  <title>From Assistants to Agents — Leading Human–AI Teams</title>
+  <style>
+    :root {
+      color-scheme: light;
+
+      /* Page and surfaces: warm stone-white paper */
+      --background: #faf9f5;
+      --surface-container-low: #ffffff;
+      --surface-container: #f1efe8;
+      --surface-container-high: #e6e2d6;
+
+      /* Ink */
+      --on-surface: #17181a;
+      --on-surface-variant: #56585c;
+
+      /* Rules */
+      --outline: #17181a;
+      --outline-variant: #dedad0;
+      --outline-button: #c8c4b8;
+
+      /* Accents */
+      --primary: #17181a;
+      --on-primary: #faf9f5;
+      --primary-container: #f2b705;
+      --on-primary-container: #17181a;
+      --secondary: #1f4e5f;
+      --secondary-soft: #eaf1f4;
+      --tertiary: #785008;
+      --tag-bg: #f5e6c4;
+      --error: #b42318;
+      --error-bg: #fdf0ee;
+      --on-error: #ffffff;
+
+      /* Data series, in order of use */
+      --data-1: #1f4e5f;
+      --data-2: #d99000;
+      --data-3: #2b6e52;
+      --data-4: #b84a39;
+      --data-context: #c4bfb2;
+
+      /* Fonts */
+      --font-headline: 'Source Serif 4', Georgia, serif;
+      --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+      --font-label: 'Geist Mono', monospace;
+
+      /* Shape */
+      --rounded: 0.25rem;
+      --rounded-lg: 0.375rem;
+      --rounded-full: 0.25rem;
+
+      /* Style effects */
+      --section-rule: 1.5px solid var(--outline);
+      --card-border: 1px solid var(--outline-variant);
+      --badge-radius: 2px;
+      --heading-tracking: -0.02em;
+      --label-tracking: 0.08em;
+
+      /* Semantic tokens harmonized with palette */
+      --positive: #2b6e52;
+      --positive-bg: #ebf4ef;
+      --warning: #785008;
+      --warning-bg: #fbf1d6;
+      --warning-border: #d99000;
+      --focus: #1f4e5f;
+
+      /* Narrative type scale */
+      --display-size: clamp(2.35rem, 1.4rem + 3.6vw, 4rem);
+      --headline-size: clamp(1.65rem, 1.2rem + 1.8vw, 2.35rem);
+      --subhead-size: clamp(1.15rem, 1.05rem + 0.5vw, 1.375rem);
+      --body-size: clamp(1rem, 0.96rem + 0.2vw, 1.09375rem);
+      --label-size: clamp(0.75rem, 0.72rem + 0.12vw, 0.8125rem);
+
+      /* Spacing scale (4pt base) */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 5.5rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { overflow-x: clip; margin: 0; padding: 0; }
+    header { position: static !important; }
+
+    body {
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .page-grid {
+      display: grid;
+      gap: var(--space-2xl);
+      padding: var(--space-xl) var(--space-lg) var(--space-3xl);
+      max-width: 1120px;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Focus rings */
+    :focus-visible {
+      outline: 2.5px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    /* Typography */
+    h1, h2, h3, h4 {
+      margin: 0;
+      font-family: var(--font-headline);
+      font-weight: 600;
+      letter-spacing: var(--heading-tracking);
+      color: var(--on-surface);
+    }
+
+    p {
+      margin: 0;
+      max-width: 65ch;
+    }
+
+    .prose-stack {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+    }
+
+    /* Dossier bars & section headers */
+    .dossier-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      border-bottom: var(--section-rule);
+      padding-bottom: var(--space-sm);
+      margin-bottom: var(--space-lg);
+    }
+
+    .dossier-bar-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+
+    .dossier-pill {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      font-family: var(--font-body);
+      font-weight: 700;
+      font-size: 0.6875rem;
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      padding: 0.1875rem 0.55rem;
+      border-radius: var(--badge-radius);
+      display: inline-block;
+      line-height: 1.4;
+    }
+
+    .dossier-meta {
+      font-family: var(--font-label);
+      font-weight: 500;
+      font-size: var(--label-size);
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+      text-transform: uppercase;
+    }
+
+    .hero-title {
+      font-size: var(--display-size);
+      line-height: 1.07;
+      max-width: 22ch;
+    }
+
+    .section-title {
+      font-size: var(--headline-size);
+      line-height: 1.14;
+      margin-bottom: var(--space-sm);
+    }
+
+    .standfirst {
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: var(--subhead-size);
+      line-height: 1.4;
+      color: var(--secondary);
+      margin-top: var(--space-md);
+      max-width: 58ch;
+    }
+
+    .section-lead {
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: var(--subhead-size);
+      line-height: 1.42;
+      color: var(--secondary);
+      margin-bottom: var(--space-lg);
+      max-width: 60ch;
+    }
+
+    /* Quick chapter index strip */
+    .chapter-jump-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      margin-top: var(--space-lg);
+      padding-top: var(--space-md);
+      border-top: var(--card-border);
+    }
+
+    .jump-link {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      min-height: 44px;
+      padding: var(--space-xs) var(--space-sm);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface);
+      text-decoration: none;
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded);
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+
+    .jump-link:hover {
+      background: var(--surface-container);
+      border-color: var(--outline);
+    }
+
+    .index-num {
+      font-family: var(--font-label);
+      font-weight: 600;
+      font-size: var(--label-size);
+      color: var(--secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Figure cards & aside boxes */
+    .figure-card {
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+    }
+
+    .figure-card .value {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+
+    .aside-box {
+      background: var(--surface-container);
+      border-top: var(--section-rule);
+      padding: var(--space-lg);
+      border-radius: 0 0 var(--rounded-lg) var(--rounded-lg);
+    }
+
+    .aside-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--tertiary);
+      margin-bottom: var(--space-xs);
+      display: block;
+    }
+
+    /* Grids */
+    .asymmetric-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+      gap: var(--space-xl);
+      align-items: start;
+    }
+
+    .equal-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+
+    /* Three takeaways grid */
+    .takeaway-card {
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md) var(--space-lg);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    .takeaway-head {
+      display: flex;
+      align-items: baseline;
+      gap: var(--space-sm);
+    }
+
+    .takeaway-title {
+      font-family: var(--font-headline);
+      font-size: 1.15rem;
+      font-weight: 600;
+      color: var(--on-surface);
+    }
+
+    .takeaway-body {
+      font-size: 0.95rem;
+      color: var(--on-surface-variant);
+      line-height: 1.5;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-sm);
+      min-height: 44px;
+      padding: 0.55rem 1rem;
+      font-family: var(--font-body);
+      font-size: 0.9375rem;
+      font-weight: 600;
+      border-radius: var(--rounded);
+      cursor: pointer;
+      border: 1px solid transparent;
+      text-decoration: none;
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+
+    .btn-primary:hover {
+      background: var(--secondary);
+      border-color: var(--secondary);
+    }
+
+    .btn-secondary {
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+      border-color: var(--outline-button);
+    }
+
+    .btn-secondary:hover {
+      background: var(--surface-container);
+      border-color: var(--outline);
+    }
+
+    .btn-secondary[aria-pressed="true"],
+    .seg-btn[aria-pressed="true"] {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      align-items: center;
+    }
+
+    /* Segmented controls */
+    .seg-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+    }
+
+    .seg-btn {
+      min-height: 44px;
+      padding: 0.5rem 0.95rem;
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+      border: 1px solid var(--outline-button);
+      border-radius: var(--rounded);
+      font-family: var(--font-body);
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+    }
+
+    .seg-btn:hover {
+      background: var(--surface-container);
+    }
+
+    /* Status badges */
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 0.25rem 0.6rem;
+      border-radius: var(--rounded);
+    }
+
+    .status-positive {
+      background: var(--positive-bg);
+      color: var(--positive);
+    }
+
+    .status-warning {
+      background: var(--warning-bg);
+      color: var(--warning);
+    }
+
+    .status-tag {
+      background: var(--tag-bg);
+      color: var(--tertiary);
+    }
+
+    .status-neutral {
+      background: var(--surface-container);
+      color: var(--on-surface-variant);
+    }
+
+    /* Scene 1: Meridian ATM Terminal Case */
+    .case-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      padding-bottom: var(--space-md);
+      border-bottom: var(--card-border);
+      margin-bottom: var(--space-md);
+    }
+
+    .evidence-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+      gap: var(--space-sm);
+      margin-bottom: var(--space-md);
+    }
+
+    .evidence-record {
+      background: var(--background);
+      border: var(--card-border);
+      border-radius: var(--rounded);
+      padding: var(--space-sm) var(--space-md);
+    }
+
+    .evidence-label {
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+      display: block;
+      margin-bottom: 0.2rem;
+    }
+
+    .evidence-val {
+      font-family: var(--font-label);
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--on-surface);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .evidence-note {
+      font-size: 0.85rem;
+      color: var(--on-surface-variant);
+      margin-top: 0.2rem;
+    }
+
+    .outcome-banner {
+      padding: var(--space-md);
+      border-radius: var(--rounded);
+      border-left: 4px solid var(--outline);
+      background: var(--surface-container);
+      transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out);
+    }
+
+    .outcome-banner.is-green {
+      background: var(--positive-bg);
+      border-left-color: var(--positive);
+    }
+
+    .outcome-banner.is-amber {
+      background: var(--warning-bg);
+      border-left-color: var(--warning-border);
+    }
+
+    .outcome-title {
+      font-family: var(--font-headline);
+      font-size: 1.15rem;
+      font-weight: 600;
+      margin-bottom: var(--space-xs);
+    }
+
+    .quote-pair {
+      display: grid;
+      gap: var(--space-sm);
+      margin-top: var(--space-md);
+      padding-top: var(--space-md);
+      border-top: var(--card-border);
+    }
+
+    .dialogue-line {
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+
+    .speaker-name {
+      font-family: var(--font-label);
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--secondary);
+      margin-right: var(--space-xs);
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.95rem;
+    }
+
+    thead th {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+      background: var(--surface-container);
+      padding: 0.85rem 1rem;
+      border-bottom: var(--section-rule);
+    }
+
+    tbody td {
+      padding: 0.85rem 1rem;
+      border-bottom: var(--card-border);
+      vertical-align: top;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody tr.is-highlighted td {
+      background: var(--secondary-soft);
+    }
+
+    .row-action-btn {
+      background: none;
+      border: none;
+      padding: 0;
+      font: inherit;
+      font-weight: 700;
+      color: var(--secondary);
+      cursor: pointer;
+      text-align: left;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    /* Pattern simulator & step-through */
+    .step-timeline {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+      margin-top: var(--space-md);
+    }
+
+    .step-item {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: var(--space-md);
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--rounded);
+      border: var(--card-border);
+      background: var(--background);
+      transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out);
+    }
+
+    .step-item.is-active {
+      background: var(--secondary-soft);
+      border-color: var(--secondary);
+    }
+
+    .step-item.is-done {
+      background: var(--surface-container-low);
+    }
+
+    .step-item.is-pending {
+      opacity: 0.58;
+    }
+
+    .step-actor {
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--tertiary);
+    }
+
+    /* SVG Diagrams */
+    .diagram-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .matrix-point {
+      cursor: pointer;
+      transition: transform var(--dur-micro) var(--ease-out);
+    }
+
+    .matrix-point:focus-visible {
+      outline: 2.5px solid var(--focus);
+    }
+
+    /* Field Evidence & Anthropic Chart */
+    .evidence-card {
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+
+    .evidence-card-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-xs);
+    }
+
+    .evidence-card h3 {
+      font-size: 1.25rem;
+    }
+
+    .triad-row {
+      padding-top: var(--space-sm);
+      border-top: var(--card-border);
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+
+    .triad-kicker {
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--secondary);
+    }
+
+    .triad-kicker.is-limit {
+      color: var(--tertiary);
+    }
+
+    .triad-kicker.is-move {
+      color: var(--positive);
+    }
+
+    /* Bar comparison chart */
+    .token-chart {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+      margin-top: var(--space-md);
+    }
+
+    .bar-row {
+      display: grid;
+      grid-template-columns: 155px minmax(0, 1fr) 62px;
+      gap: var(--space-sm);
+      align-items: center;
+    }
+
+    .bar-label {
+      font-family: var(--font-body);
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--on-surface);
+    }
+
+    .bar-track {
+      height: 24px;
+      background: var(--surface-container);
+      border-radius: var(--rounded);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: var(--rounded);
+      transition: width var(--dur-long) var(--ease-out);
+    }
+
+    .bar-fill.c1 { background: var(--data-context); }
+    .bar-fill.c2 { background: var(--data-1); }
+    .bar-fill.c3 { background: var(--data-2); }
+
+    .bar-val {
+      font-family: var(--font-label);
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      color: var(--on-surface);
+    }
+
+    /* Diagnostic checklist & Boundary Card */
+    .diag-item {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: var(--space-md);
+      align-items: start;
+      padding: var(--space-md);
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded);
+      cursor: pointer;
+    }
+
+    .diag-item:hover {
+      border-color: var(--outline);
+    }
+
+    .diag-checkbox {
+      width: 22px;
+      height: 22px;
+      margin-top: 2px;
+      accent-color: var(--secondary);
+      cursor: pointer;
+    }
+
+    .diag-question {
+      font-weight: 600;
+      color: var(--on-surface);
+      display: block;
+    }
+
+    .diag-answer {
+      font-size: 0.92rem;
+      color: var(--on-surface-variant);
+      margin-top: 0.25rem;
+      display: block;
+    }
+
+    .form-grid {
+      display: grid;
+      gap: var(--space-md);
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .field-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface);
+    }
+
+    .field-input, .field-textarea, .field-select {
+      width: 100%;
+      font-family: var(--font-body);
+      font-size: 0.95rem;
+      line-height: 1.5;
+      color: var(--on-surface);
+      background: var(--surface-container-low);
+      border: 1px solid var(--outline-button);
+      border-radius: var(--rounded);
+      padding: 0.6rem 0.75rem;
+      transition: border-color var(--dur-micro) var(--ease-out);
+    }
+
+    .field-select {
+      padding-right: 2.25rem;
+    }
+
+    .field-textarea {
+      min-height: 76px;
+      resize: vertical;
+    }
+
+    .field-input:focus, .field-textarea:focus, .field-select:focus {
+      border-color: var(--secondary);
+    }
+
+    .boundary-preview {
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-top: 3px solid var(--primary);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+    }
+
+    .boundary-row {
+      padding-bottom: var(--space-sm);
+      border-bottom: var(--card-border);
+    }
+
+    .boundary-row:last-child {
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+
+    .boundary-key {
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--secondary);
+      margin-bottom: 0.2rem;
+    }
+
+    .inline-feedback {
+      font-family: var(--font-label);
+      font-size: 0.82rem;
+      color: var(--positive);
+      min-height: 1.2em;
+    }
+
+    /* Collapsible details */
+    details.inline-detail {
+      background: var(--surface-container);
+      border-radius: var(--rounded);
+      border: var(--card-border);
+      padding: var(--space-sm) var(--space-md);
+    }
+
+    details.inline-detail summary {
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+      min-height: 36px;
+      display: flex;
+      align-items: center;
+      color: var(--secondary);
+    }
+
+    details.inline-detail[open] summary {
+      margin-bottom: var(--space-sm);
+      padding-bottom: var(--space-xs);
+      border-bottom: var(--card-border);
+    }
+
+    /* Footer / Sources */
+    .sources-list {
+      margin: 0;
+      padding-left: 1.25rem;
+      display: grid;
+      gap: 0.45rem;
+      font-size: 0.88rem;
+      color: var(--on-surface-variant);
+    }
+
+    @media (max-width: 820px) {
+      .asymmetric-split, .equal-split {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .page-grid {
+        padding: var(--space-md) var(--space-sm) var(--space-2xl);
+        gap: var(--space-xl);
+      }
+      .figure-card, .aside-box, .evidence-card, .boundary-preview {
+        padding: var(--space-md);
+      }
+      .bar-row {
+        grid-template-columns: 1fr;
+        gap: 0.25rem;
+      }
+      .bar-val {
+        text-align: left;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+
+<script>
+  window.notebookAppApi = {
+    getAppState() {
+      return JSON.parse(sessionStorage.getItem('human-ai:briefing:01'));
+    },
+    setAppState(state) {
+      sessionStorage.setItem('human-ai:briefing:01', JSON.stringify(state));
+    },
+    triggerFileDownload({ content, filename }) {
+      const file = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(file);
+      link.download = filename;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    }
+  };
+</script>
+</head>
+<body>
+  <main class="page-grid">
+
+    <!-- HERO / OPENING BRIEFING -->
+    <header>
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">Briefing</span>
+          <span class="dossier-meta">Chapter 01 · Leading Human–AI Teams</span>
+        </div>
+        <span class="dossier-meta">Interactive Leadership Dossier</span>
+      </div>
+
+      <h1 class="hero-title">From Assistants to Agents: Who Completes the Work?</h1>
+      <p class="standfirst">
+        Once an AI system can choose some of its own investigative steps, a leader has to separate what the system can do from the decisions people still own.
+      </p>
+
+      <div class="chapter-jump-nav" aria-label="Briefing sections">
+        <a class="jump-link" href="#sec-investigation"><span class="index-num">01</span> The Amber Handoff</a>
+        <a class="jump-link" href="#sec-designs"><span class="index-num">02</span> Three Designs</a>
+        <a class="jump-link" href="#sec-matrix"><span class="index-num">03</span> Agency vs. Authority</a>
+        <a class="jump-link" href="#sec-evidence"><span class="index-num">04</span> Field Evidence</a>
+        <a class="jump-link" href="#sec-toolkit"><span class="index-num">05</span> Boundary Card</a>
+      </div>
+    </header>
+
+    <!-- CORE RULE & THREE SHIFTS -->
+    <section aria-labelledby="core-takeaways-heading">
+      <div class="asymmetric-split">
+        <div class="prose-stack">
+          <h2 id="core-takeaways-heading" class="section-title">Make the boundary of delegation visible before you approve a pilot</h2>
+          <p>
+            At Meridian Trust, Ahmed (head of the Data Centre of Excellence), Maya (Principal Engineer and pilot lead), and Sarah (Chief Digital Officer) tested a narrow operational problem before scaling anything wider. Two approved extracts disagreed on the serial number of an ATM. A service planner needed the true installed hardware identity before ordering a replacement part.
+          </p>
+          <p>
+            Maya’s prototype finished its assigned steps and displayed a green badge: <em>Complete</em>. Yet the planner still could not order the part. That gap—between a system finishing its steps and a person having an answer they can act on—is the central leadership challenge of agentic AI.
+          </p>
+        </div>
+
+        <aside class="aside-box" aria-label="Core leadership rules">
+          <span class="aside-label">If You Remember Nothing Else</span>
+          <div class="prose-stack">
+            <p><strong>Ask three questions:</strong> who chooses the next step, which tools the system can use, and what it can change.</p>
+            <p><strong>Separate states of work:</strong> treat a <em>produced result</em> and an <em>accepted result</em> as different states.</p>
+            <p><strong>Keep it simple:</strong> choose the simplest approach that meets the need—an agent, a rule, or a capable person.</p>
+          </div>
+        </aside>
+      </div>
+
+      <div class="card-grid" style="margin-top: var(--space-lg);">
+        <div class="takeaway-card">
+          <div class="takeaway-head">
+            <span class="index-num">01</span>
+            <h3 class="takeaway-title">The change in the work</h3>
+          </div>
+          <p class="takeaway-body">How assistance, fixed workflows, and agents differ in who picks the next step—and where one service combines all three.</p>
+        </div>
+        <div class="takeaway-card">
+          <div class="takeaway-head">
+            <span class="index-num">02</span>
+            <h3 class="takeaway-title">The change in responsibility</h3>
+          </div>
+          <p class="takeaway-body">Why an agent’s ability to inspect tools and choose lookups does not grant authority to amend a record or accept an outcome.</p>
+        </div>
+        <div class="takeaway-card">
+          <div class="takeaway-head">
+            <span class="index-num">03</span>
+            <h3 class="takeaway-title">The first leadership decision</h3>
+          </div>
+          <p class="takeaway-body">How to make discretion, tool permissions, acceptance criteria, and stop conditions explicit before a pilot begins.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 01: THE MERIDIAN INVESTIGATION -->
+    <section id="sec-investigation" aria-labelledby="sec1-title">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">Case Study</span>
+          <span class="dossier-meta">Section 01 · Produced Result vs. Accepted Result</span>
+        </div>
+        <span class="dossier-meta">Meridian Trust ATM Discrepancy</span>
+      </div>
+
+      <h2 id="sec1-title" class="section-title">A green “Complete” label hid an unresolved physical fact</h2>
+      <p class="section-lead">
+        Inspect the evidence Maya’s prototype gathered on the ATM mismatch, then compare how two different outcome labels change what the service planner sees next.
+      </p>
+
+      <div class="figure-card">
+        <div class="case-header">
+          <div>
+            <span class="index-num">PILOT CASE · ATM IDENTITY MISMATCH</span>
+            <h3 style="margin-top: 0.2rem;">Logical Terminal ID Matched — Hardware Serial Numbers Disagreed</h3>
+          </div>
+          <div id="meridian-status-badge" class="status-badge status-warning">Amber · Waiting for Asset Owner</div>
+        </div>
+
+        <div class="evidence-grid">
+          <div class="evidence-record">
+            <span class="evidence-label">Approved Extract A (Earlier)</span>
+            <div class="evidence-val">Hardware Serial A</div>
+            <div class="evidence-note">Snapshot taken prior to maintenance window.</div>
+          </div>
+          <div class="evidence-record">
+            <span class="evidence-label">Approved Extract B (Later)</span>
+            <div class="evidence-val">Hardware Serial B</div>
+            <div class="evidence-note">Snapshot differs; logical terminal ID matches.</div>
+          </div>
+          <div class="evidence-record">
+            <span class="evidence-label">Maintenance Log</span>
+            <div class="evidence-val">Replacement Scheduled</div>
+            <div class="evidence-note">Planned between the two extract dates.</div>
+          </div>
+          <div class="evidence-record">
+            <span class="evidence-label">Completion Evidence</span>
+            <div class="evidence-val">None Found</div>
+            <div class="evidence-note">Physical completion unconfirmed in permitted sources.</div>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-bottom: var(--space-md);">
+          <span class="dossier-meta" style="margin-right: var(--space-xs);">View Screen Output:</span>
+          <button type="button" class="seg-btn" id="btn-label-amber" aria-pressed="true" onclick="setMeridianLabel('amber')">
+            Honest Amber Handoff (Revised)
+          </button>
+          <button type="button" class="seg-btn" id="btn-label-green" aria-pressed="false" onclick="setMeridianLabel('green')">
+            Original Green “Complete” Label
+          </button>
+          <button type="button" class="seg-btn" id="btn-label-naive" aria-pressed="false" onclick="setMeridianLabel('naive')">
+            Naive Rule (“Pick Newest Serial”)
+          </button>
+        </div>
+
+        <div id="meridian-outcome-banner" class="outcome-banner is-amber" aria-live="polite">
+          <div class="outcome-title" id="meridian-outcome-title">Investigation prepared. Waiting for the asset owner.</div>
+          <p id="meridian-outcome-desc">
+            Names both conflicting extracts and their snapshot dates, cites the scheduled maintenance note, states plainly that physical completion remains unconfirmed in permitted sources, and hands the case to a named asset owner. No correction is proposed as an established fact.
+          </p>
+        </div>
+
+        <div class="quote-pair" id="meridian-dialogue">
+          <div class="dialogue-line">
+            <span class="speaker-name">Ahmed</span>
+            “This is useful. The next analyst does not have to start again. But the planner still cannot choose the part.”
+          </div>
+          <div class="dialogue-line">
+            <span class="speaker-name">Sarah</span>
+            “Then let us say that. Investigation prepared. Waiting for the asset owner.”
+          </div>
+        </div>
+      </div>
+
+      <div class="asymmetric-split" style="margin-top: var(--space-lg);">
+        <div class="prose-stack">
+          <h3>Why a useful stop is a successful outcome</h3>
+          <p>
+            If your performance dashboard rewards only definitive answers, an unresolved handoff looks like poor productivity. Compare <em>“Cannot determine the answer”</em> with <em>“The planned replacement falls between these two extracts; physical completion is unconfirmed and needs the asset owner’s check.”</em> The second gives a colleague somewhere concrete to begin.
+          </p>
+        </div>
+        <div class="aside-box">
+          <span class="aside-label">NIST AI RMF 1.0 · Practical Anchor</span>
+          <p style="font-size: 0.94rem;">
+            The NIST AI Risk Management Framework 1.0 calls for clear organisational responsibilities and differentiated human–AI oversight roles. It is voluntary guidance, not a liability rule—its practical lesson is that the organisation must decide who is empowered to supervise and accept risk decisions.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 02: THREE DESIGNS + BOUNDED AGENT LOOP -->
+    <section id="sec-designs" aria-labelledby="sec2-title">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">Architecture</span>
+          <span class="dossier-meta">Section 02 · Choosing the Next Step</span>
+        </div>
+        <span class="dossier-meta">Assistance · Fixed Workflow · Agent Execution</span>
+      </div>
+
+      <h2 id="sec2-title" class="section-title">Three ways to investigate the exact same ATM problem</h2>
+      <p class="section-lead">
+        Hold the business need constant—prepare sufficient evidence for a responsible person to resolve the discrepancy—and inspect how control shifts across the three designs.
+      </p>
+
+      <div class="table-wrap" style="margin-bottom: var(--space-xl);">
+        <table>
+          <thead>
+            <tr>
+              <th>Design Pattern</th>
+              <th>Who selects the next step</th>
+              <th>Expected result</th>
+              <th>Inspect Trace</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr id="row-pattern-assistant">
+              <td><strong>Assistance</strong></td>
+              <td>The analyst directs the investigation</td>
+              <td>An explanation, suggestion, or draft</td>
+              <td><button type="button" class="row-action-btn" onclick="selectPattern('assistant')">Load trace</button></td>
+            </tr>
+            <tr id="row-pattern-workflow">
+              <td><strong>Fixed workflow</strong></td>
+              <td>The predefined process selects the route</td>
+              <td>A processed result or routed exception</td>
+              <td><button type="button" class="row-action-btn" onclick="selectPattern('workflow')">Load trace</button></td>
+            </tr>
+            <tr id="row-pattern-agent" class="is-highlighted">
+              <td><strong>Agent execution</strong></td>
+              <td>The model selects steps within the permitted process</td>
+              <td>Evidence and a result, or a useful handoff</td>
+              <td><button type="button" class="row-action-btn" onclick="selectPattern('agent')">Load trace</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="asymmetric-split">
+        <!-- Interactive step-through trace -->
+        <div class="figure-card">
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-sm); margin-bottom: var(--space-md);">
+            <div>
+              <span class="index-num">INTERACTIVE TRACE</span>
+              <h3 id="trace-heading" style="margin-top: 0.15rem;">Agent Execution</h3>
+            </div>
+            <div class="seg-group">
+              <button type="button" class="seg-btn" id="pat-btn-assistant" aria-pressed="false" onclick="selectPattern('assistant')">Assistance</button>
+              <button type="button" class="seg-btn" id="pat-btn-workflow" aria-pressed="false" onclick="selectPattern('workflow')">Fixed Workflow</button>
+              <button type="button" class="seg-btn" id="pat-btn-agent" aria-pressed="true" onclick="selectPattern('agent')">Agent</button>
+            </div>
+          </div>
+
+          <p id="trace-summary" style="font-size: 0.95rem; color: var(--on-surface-variant); margin-bottom: var(--space-md);">
+            Given the mismatch and a permitted set of lookups, the model chooses the order of checks based on what each tool returns.
+          </p>
+
+          <div class="btn-row" style="margin-bottom: var(--space-sm);">
+            <button type="button" class="btn btn-primary" id="btn-step-next" onclick="advanceTraceStep()">Next Step</button>
+            <button type="button" class="btn btn-secondary" onclick="resetTraceStep()">Restart Trace</button>
+            <span class="dossier-meta" id="trace-step-counter">Step 1 of 4</span>
+          </div>
+
+          <div id="trace-steps-container" class="step-timeline" aria-live="polite"></div>
+        </div>
+
+        <!-- Figure 1.1 SVG: The Bounded Agent Loop -->
+        <div class="figure-card">
+          <span class="index-num">FIGURE 1.1 · OPERATING ENVIRONMENT</span>
+          <h3 style="margin-top: 0.15rem; margin-bottom: var(--space-sm);">The bounded agent loop</h3>
+          <p style="font-size: 0.9rem; color: var(--on-surface-variant); margin-bottom: var(--space-md);">
+            A model supplies capabilities; the surrounding system supplies the information, permitted tools, and stop limits.
+          </p>
+
+          <svg class="diagram-svg" viewBox="0 0 420 350" role="img" aria-label="Diagram of the bounded agent loop: goal and operating limits lead to choosing a permitted next step, inspecting returned tool evidence, and either continuing within limits or finishing with evidence or handing work back.">
+            <defs>
+              <marker id="arrow-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--outline)" />
+              </marker>
+              <marker id="arrow-petrol" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--secondary)" />
+              </marker>
+            </defs>
+
+            <!-- Outer boundary frame -->
+            <rect x="10" y="10" width="400" height="330" rx="6" fill="var(--background)" stroke="var(--outline-variant)" stroke-width="1.5" stroke-dasharray="5 4" />
+            <text x="24" y="30" font-family="var(--font-label)" font-size="10" font-weight="600" fill="var(--tertiary)" letter-spacing="0.06em">PERMITTED OPERATING BOUNDARY (NO LIVE WRITES)</text>
+
+            <!-- Node 1: Goal & limits -->
+            <rect id="loop-node-1" x="85" y="46" width="250" height="52" rx="4" fill="var(--surface-container-low)" stroke="var(--outline)" stroke-width="1.5" />
+            <text x="210" y="68" text-anchor="middle" font-family="var(--font-body)" font-size="12.5" font-weight="700" fill="var(--on-surface)">1. Goal &amp; operating limits</text>
+            <text x="210" y="85" text-anchor="middle" font-family="var(--font-label)" font-size="10" fill="var(--on-surface-variant)">Read-only extracts · retry cap · pause rule</text>
+
+            <!-- Arrow 1 -> 2 -->
+            <line x1="210" y1="98" x2="210" y2="124" stroke="var(--outline)" stroke-width="1.5" marker-end="url(#arrow-ink)" />
+
+            <!-- Node 2: Choose next step -->
+            <rect id="loop-node-2" x="85" y="128" width="250" height="52" rx="4" fill="var(--secondary-soft)" stroke="var(--secondary)" stroke-width="1.5" />
+            <text x="210" y="150" text-anchor="middle" font-family="var(--font-body)" font-size="12.5" font-weight="700" fill="var(--secondary)">2. Choose permitted next step</text>
+            <text x="210" y="167" text-anchor="middle" font-family="var(--font-label)" font-size="10" fill="var(--on-surface-variant)">Select lookup from approved toolset</text>
+
+            <!-- Arrow 2 -> 3 -->
+            <line x1="210" y1="180" x2="210" y2="206" stroke="var(--outline)" stroke-width="1.5" marker-end="url(#arrow-ink)" />
+
+            <!-- Node 3: Inspect evidence -->
+            <rect id="loop-node-3" x="85" y="210" width="250" height="52" rx="4" fill="var(--surface-container-low)" stroke="var(--outline)" stroke-width="1.5" />
+            <text x="210" y="232" text-anchor="middle" font-family="var(--font-body)" font-size="12.5" font-weight="700" fill="var(--on-surface)">3. Inspect returned evidence</text>
+            <text x="210" y="249" text-anchor="middle" font-family="var(--font-label)" font-size="10" fill="var(--on-surface-variant)">Observed output informs next check</text>
+
+            <!-- Loop back arrow (left side) -->
+            <path d="M 85 236 L 42 236 L 42 154 L 81 154" fill="none" stroke="var(--secondary)" stroke-width="1.5" marker-end="url(#arrow-petrol)" />
+            <text x="48" y="196" font-family="var(--font-label)" font-size="9.5" font-weight="600" fill="var(--secondary)" transform="rotate(-90 48 196)" text-anchor="middle">WITHIN LIMITS</text>
+
+            <!-- Arrow 3 -> 4 -->
+            <line x1="210" y1="262" x2="210" y2="284" stroke="var(--outline)" stroke-width="1.5" marker-end="url(#arrow-ink)" />
+
+            <!-- Node 4: Finish or hand back -->
+            <rect id="loop-node-4" x="65" y="288" width="290" height="40" rx="4" fill="var(--warning-bg)" stroke="var(--warning-border)" stroke-width="1.5" />
+            <text x="210" y="312" text-anchor="middle" font-family="var(--font-body)" font-size="12" font-weight="700" fill="var(--warning)">4. Return evidence or hand work back</text>
+          </svg>
+
+          <p style="font-size: 0.88rem; color: var(--on-surface-variant); margin-top: var(--space-sm);">
+            Each cycle consumes time and resources. A system that hits an error and keeps retrying without a limit creates recovery work for someone else.
+          </p>
+        </div>
+      </div>
+
+      <details class="inline-detail" style="margin-top: var(--space-lg);">
+        <summary>Why “agentic” product labels mislead in vendor reviews</summary>
+        <p style="font-size: 0.95rem;">
+          One service can combine all three patterns: a fixed intake check, an agent-led investigation, and a required human decision. An assistant can use tools inside a chat window, and a fixed workflow can call a language model to summarise a maintenance note without ever selecting its own route. When a supplier describes its platform as “agentic,” ask them to map these three patterns onto your actual workflow—and inspect the tool credentials alongside the model name.
+        </p>
+      </details>
+    </section>
+
+    <!-- SECTION 03: AGENCY & AUTHORITY MAP -->
+    <section id="sec-matrix" aria-labelledby="sec3-title">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">Governance</span>
+          <span class="dossier-meta">Section 03 · Discretion vs. Consequence</span>
+        </div>
+        <span class="dossier-meta">Figure 1.2 &amp; Table 1.2</span>
+      </div>
+
+      <h2 id="sec3-title" class="section-title">Agency and authority are separate leadership decisions</h2>
+      <p class="section-lead">
+        When a sponsor asks for a “more autonomous” system, Engineering hears fewer interruptions, Operations hears permission to close cases, and Risk hears access to more systems. Separate process discretion from consequential authority.
+      </p>
+
+      <div class="asymmetric-split">
+        <!-- Interactive 2x2 Matrix SVG -->
+        <div class="figure-card">
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--space-sm); margin-bottom: var(--space-sm);">
+            <div>
+              <span class="index-num">FIGURE 1.2 · DISCUSSION FRAMEWORK</span>
+              <h3 style="margin-top: 0.15rem;">Discretion &amp; consequence matrix</h3>
+            </div>
+            <span class="status-badge status-tag">Not a maturity ladder</span>
+          </div>
+
+          <p style="font-size: 0.88rem; color: var(--on-surface-variant); margin-bottom: var(--space-md);">
+            Select a system archetype or proposed permission change to inspect its boundary and the question the owner must answer.
+          </p>
+
+          <svg class="diagram-svg" viewBox="0 0 460 350" role="img" aria-label="Two-by-two matrix separating Process Discretion on the horizontal axis from Authority Over Consequences on the vertical axis. Meridian sits at high discretion and low consequence authority.">
+            <!-- Matrix grid -->
+            <rect x="64" y="24" width="372" height="270" fill="var(--background)" stroke="var(--outline-variant)" stroke-width="1" />
+            <!-- Quadrant fills -->
+            <rect x="64" y="24" width="186" height="135" fill="var(--surface-container-low)" />
+            <rect x="250" y="24" width="186" height="135" fill="var(--error-bg)" opacity="0.6" />
+            <rect x="64" y="159" width="186" height="135" fill="var(--surface-container-low)" />
+            <rect x="250" y="159" width="186" height="135" fill="var(--secondary-soft)" opacity="0.7" />
+
+            <!-- Axes lines -->
+            <line x1="250" y1="24" x2="250" y2="294" stroke="var(--outline-variant)" stroke-width="1.5" stroke-dasharray="4 4" />
+            <line x1="64" y1="159" x2="436" y2="159" stroke="var(--outline-variant)" stroke-width="1.5" stroke-dasharray="4 4" />
+            <rect x="64" y="24" width="372" height="270" fill="none" stroke="var(--outline)" stroke-width="1.5" />
+
+            <!-- Quadrant captions -->
+            <text x="76" y="44" font-family="var(--font-label)" font-size="9.5" font-weight="600" fill="var(--on-surface-variant)">PREDEFINED EXECUTION</text>
+            <text x="262" y="44" font-family="var(--font-label)" font-size="9.5" font-weight="600" fill="var(--error)">HIGH DISCRETION + HIGH CONSEQUENCE</text>
+            <text x="76" y="282" font-family="var(--font-label)" font-size="9.5" font-weight="600" fill="var(--on-surface-variant)">ASSISTANT / DRAFT ONLY</text>
+            <text x="262" y="282" font-family="var(--font-label)" font-size="9.5" font-weight="600" fill="var(--secondary)">ADAPTIVE INVESTIGATION (READ-ONLY)</text>
+
+            <!-- Axis Titles -->
+            <text x="250" y="324" text-anchor="middle" font-family="var(--font-label)" font-size="10.5" font-weight="600" fill="var(--on-surface)">DISCRETION OVER THE PROCESS (LOW → HIGH)</text>
+            <text x="22" y="159" text-anchor="middle" font-family="var(--font-label)" font-size="10.5" font-weight="600" fill="var(--on-surface)" transform="rotate(-90 22 159)">AUTHORITY OVER CONSEQUENCES (LOW → HIGH)</text>
+
+            <!-- Movement vector line (updated dynamically) -->
+            <line id="matrix-vector" x1="345" y1="224" x2="345" y2="224" stroke="var(--data-4)" stroke-width="2.5" stroke-dasharray="5 3" opacity="0" />
+
+            <!-- Archetype Points -->
+            <g class="matrix-point" tabindex="0" role="button" aria-label="Inspect Assistant / Draft Only" onclick="selectMatrixItem('assistant')" onkeydown="if(event.key==='Enter'||event.key===' ')selectMatrixItem('assistant')">
+              <circle cx="135" cy="224" r="9" fill="var(--data-context)" stroke="var(--outline)" stroke-width="1.5" />
+              <text x="135" y="247" text-anchor="middle" font-family="var(--font-body)" font-size="11" font-weight="600" fill="var(--on-surface)">Analyst Assistant</text>
+            </g>
+
+            <g class="matrix-point" tabindex="0" role="button" aria-label="Inspect Fixed Payment Process" onclick="selectMatrixItem('payment')" onkeydown="if(event.key==='Enter'||event.key===' ')selectMatrixItem('payment')">
+              <circle cx="135" cy="86" r="9" fill="var(--data-2)" stroke="var(--outline)" stroke-width="1.5" />
+              <text x="135" y="110" text-anchor="middle" font-family="var(--font-body)" font-size="11" font-weight="600" fill="var(--on-surface)">Fixed Payment Process</text>
+            </g>
+
+            <g class="matrix-point" tabindex="0" role="button" aria-label="Inspect Meridian ATM Pilot" onclick="selectMatrixItem('meridian')" onkeydown="if(event.key==='Enter'||event.key===' ')selectMatrixItem('meridian')">
+              <circle id="meridian-dot" cx="345" cy="224" r="11" fill="var(--data-1)" stroke="var(--outline)" stroke-width="2" />
+              <text x="345" y="249" text-anchor="middle" font-family="var(--font-body)" font-size="11.5" font-weight="700" fill="var(--secondary)">Meridian Pilot</text>
+            </g>
+
+            <!-- Target highlight dot (shown for Table 1.2 changes) -->
+            <circle id="matrix-target-dot" cx="345" cy="224" r="8" fill="var(--primary-container)" stroke="var(--outline)" stroke-width="2" opacity="0" />
+          </svg>
+        </div>
+
+        <!-- Inspector & Table 1.2 Controls -->
+        <div class="prose-stack">
+          <div class="figure-card" id="matrix-inspector" aria-live="polite">
+            <span class="index-num" id="matrix-inspector-kicker">MERIDIAN PILOT POSITION</span>
+            <h3 id="matrix-inspector-title" style="margin-top: 0.2rem;">Adaptive investigation, restricted consequence boundary</h3>
+            <p id="matrix-inspector-body" style="margin-top: var(--space-sm); font-size: 0.95rem;">
+              Maya allowed the prototype to choose among approved lookups while forbidding any production write, parts order, or customer message. Read-only access does not remove the need for verification—because evidence still shapes a human decision—but it gives the team a clear boundary to govern.
+            </p>
+            <div class="aside-box" style="margin-top: var(--space-md); padding: var(--space-md);">
+              <span class="aside-label" id="matrix-question-label">Question for the owner</span>
+              <p id="matrix-inspector-question" style="font-size: 0.92rem; font-weight: 600;">
+                David (Chief Risk Officer): “If it cannot confirm the replacement, does it say so—or does it decide that the new record is probably right?”
+              </p>
+            </div>
+          </div>
+
+          <div class="figure-card">
+            <span class="index-num">TABLE 1.2 · LOCATE THE PERMISSION BEING REQUESTED</span>
+            <p style="font-size: 0.88rem; color: var(--on-surface-variant); margin: var(--space-xs) 0 var(--space-sm);">
+              Select a proposed change from Meridian’s baseline to see which dimension moves:
+            </p>
+            <div class="btn-row">
+              <button type="button" class="seg-btn" id="mat-btn-meridian" aria-pressed="true" onclick="selectMatrixItem('meridian')">Meridian Baseline</button>
+              <button type="button" class="seg-btn" id="mat-btn-lookup" aria-pressed="false" onclick="selectMatrixItem('lookup')">Choose another lookup</button>
+              <button type="button" class="seg-btn" id="mat-btn-source" aria-pressed="false" onclick="selectMatrixItem('source')">Retrieve newly permitted source</button>
+              <button type="button" class="seg-btn" id="mat-btn-amend" aria-pressed="false" onclick="selectMatrixItem('amend')">Amend master record</button>
+              <button type="button" class="seg-btn" id="mat-btn-send" aria-pressed="false" onclick="selectMatrixItem('send')">Send finding to customer</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 04: FIELD EVIDENCE & THE QUEUE TRAP -->
+    <section id="sec-evidence" aria-labelledby="sec4-title">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">Evidence</span>
+          <span class="dossier-meta">Section 04 · Grounding Claims in Operating Design</span>
+        </div>
+        <span class="dossier-meta">2025–2026 Industry Cases</span>
+      </div>
+
+      <h2 id="sec4-title" class="section-title">What real deployments prove—and what they leave unmeasured</h2>
+      <p class="section-lead">
+        Press announcements describe hosting choices, tokenised rails, and staffing plans. A bilingual leader separates the confirmed finding from its evidence limit before signing off on a pilot.
+      </p>
+
+      <div class="equal-split" style="margin-bottom: var(--space-lg);">
+        <!-- Emirates NBD -->
+        <article class="evidence-card">
+          <div class="evidence-card-top">
+            <span class="index-num">CASE 01 · SOVEREIGN INFERENCE</span>
+            <span class="status-badge status-neutral">19 Oct 2026</span>
+          </div>
+          <h3>Emirates NBD &amp; OpenAI in the UAE</h3>
+          <div class="triad-row">
+            <span class="triad-kicker">The finding</span>
+            <p style="font-size: 0.92rem;">Announced an agreement to run GPT models on inference infrastructure inside the UAE across customer engagement, risk and compliance, workflow automation, and employee productivity.</p>
+          </div>
+          <div class="triad-row">
+            <span class="triad-kicker is-limit">The evidence limit</span>
+            <p style="font-size: 0.92rem;">Establishes a hosting choice for inference; supplies no operating results and does not establish where every copy of customer data, log, or support record is held or accessed.</p>
+          </div>
+          <div class="triad-row">
+            <span class="triad-kicker is-move">The bilingual move</span>
+            <p style="font-size: 0.92rem;">Map what leaves the bank during inference and where it can be stored, accessed, or recovered afterwards, and take that end-to-end account to data and risk owners.</p>
+          </div>
+        </article>
+
+        <!-- Mastercard Agent Pay -->
+        <article class="evidence-card">
+          <div class="evidence-card-top">
+            <span class="index-num">CASE 02 · PAYMENT RAILS</span>
+            <span class="status-badge status-neutral">Apr / Sep 2025</span>
+          </div>
+          <h3>Mastercard Agent Pay &amp; PayOS</h3>
+          <div class="triad-row">
+            <span class="triad-kicker">The finding</span>
+            <p style="font-size: 0.92rem;">Introduced tokenised credentials for agent-initiated payments with additional tools in September, alongside a reported live PayOS transaction using an agentic token.</p>
+          </div>
+          <div class="triad-row">
+            <span class="triad-kicker is-limit">The evidence limit</span>
+            <p style="font-size: 0.92rem;">Launch material and a reported live transaction describe a design and milestone—giving little evidence on merchant-wide performance or out-of-bounds transactions.</p>
+          </div>
+          <div class="triad-row">
+            <span class="triad-kicker is-move">The bilingual move</span>
+            <p style="font-size: 0.92rem;">Ask which system verifies customer intent and enforces payment limits, and make that control and its stop conditions inspectable at transaction time.</p>
+          </div>
+        </article>
+
+        <!-- OCBC -->
+        <article class="evidence-card">
+          <div class="evidence-card-top">
+            <span class="index-num">CASE 03 · CHANNEL ALLOCATION</span>
+            <span class="status-badge status-neutral">1 Jul 2026</span>
+          </div>
+          <h3>OCBC Wealth Avatars &amp; Hiring Plan</h3>
+          <div class="triad-row">
+            <span class="triad-kicker">The finding</span>
+            <p style="font-size: 0.92rem;">Unveiled a wealth app with two AI-powered avatars while Reuters reported a plan to add 600 relationship managers over three years.</p>
+          </div>
+          <div class="triad-row">
+            <span class="triad-kicker is-limit">The evidence limit</span>
+            <p style="font-size: 0.92rem;">The app launch and hiring plan are separate commitments; they show no measured change in advisers’ workload, client outcomes, or realised headcount.</p>
+          </div>
+          <div class="triad-row">
+            <span class="triad-kicker is-move">The bilingual move</span>
+            <p style="font-size: 0.92rem;">Ask which needs the digital channel should cover, which must reach a relationship manager, and what evidence would justify changing either allocation.</p>
+          </div>
+        </article>
+
+        <!-- Anthropic Multi-Agent Research + Quantitative Chart -->
+        <article class="evidence-card">
+          <div class="evidence-card-top">
+            <span class="index-num">CASE 04 · OPERATING DESIGN</span>
+            <span class="status-badge status-tag">Jun 2025 · Provider Data</span>
+          </div>
+          <h3>Anthropic’s Multi-Agent Research System</h3>
+          <p style="font-size: 0.92rem;">
+            Early versions duplicated searches, assigned too many agents to simple questions, and kept searching unnecessarily. The team tightened task boundaries, tool descriptions, resource guidance, and evaluation—finding the pattern fit independent breadth-first searches far better than tightly dependent work.
+          </p>
+
+          <div style="padding-top: var(--space-xs);">
+            <span class="triad-kicker">Relative token consumption vs. chat interactions</span>
+            <div class="token-chart" role="img" aria-label="Bar chart showing relative token usage: chat interaction 1x baseline, single agent about 4x, multi-agent system about 15x">
+              <div class="bar-row">
+                <span class="bar-label">Chat interaction</span>
+                <div class="bar-track"><div class="bar-fill c1" style="width: 6.67%;"></div></div>
+                <span class="bar-val">1× base</span>
+              </div>
+              <div class="bar-row">
+                <span class="bar-label">Single agent</span>
+                <div class="bar-track"><div class="bar-fill c2" style="width: 26.67%;"></div></div>
+                <span class="bar-val">~4×</span>
+              </div>
+              <div class="bar-row">
+                <span class="bar-label">Multi-agent system</span>
+                <div class="bar-track"><div class="bar-fill c3" style="width: 100%;"></div></div>
+                <span class="bar-val">~15×</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="triad-row">
+            <span class="triad-kicker is-move">The bilingual move</span>
+            <p style="font-size: 0.92rem;">Agent count is an architectural choice, not a business outcome. Put a resource limit around searches and compare against one agent or a simpler rule.</p>
+          </div>
+        </article>
+      </div>
+
+      <!-- Meridian changes the question: The Queue Trap -->
+      <div class="aside-box">
+        <span class="aside-label">Meridian Changes the Question · Tariq’s Review</span>
+        <div class="asymmetric-split">
+          <div class="prose-stack">
+            <h3 style="font-size: 1.25rem;">“When does this stop being an analyst convenience and become a service improvement?”</h3>
+            <p style="font-size: 0.95rem;">
+              When Tariq (Chief Product Officer for Retail Banking) reviewed the end-to-end flow, an early batch had produced a queue of prepared investigations. The agent finished its assigned lookups faster—yet reviewers still had other responsibilities, and asset owners did not suddenly become free just because drafts arrived sooner.
+            </p>
+          </div>
+          <div class="prose-stack">
+            <p style="font-size: 0.95rem;">
+              <strong>Keep the economics honest:</strong> preparation, tool integration, and human review all consume capacity. Measure the same cases end to end, before and after—counting preparation, integration, and review hours alike—to learn whether the pilot reduces total effort or simply moves effort into checking.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 05: INTERACTIVE DIAGNOSTIC & WORKFLOW BOUNDARY CARD -->
+    <section id="sec-toolkit" aria-labelledby="sec5-title">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">Toolkit</span>
+          <span class="dossier-meta">Section 05 · Your First Call Monday</span>
+        </div>
+        <span class="dossier-meta">Diagnostic &amp; Boundary Card</span>
+      </div>
+
+      <h2 id="sec5-title" class="section-title">Run the Product Label Test and agree the Workflow Boundary Card</h2>
+      <p class="section-lead">
+        Before approving wider permissions, walk through one actual run from records—not a supplier slide deck—and capture the five boundary decisions with the business owner, engineer, and reviewer.
+      </p>
+
+      <div class="equal-split">
+        <!-- Part A: The Product Label Test (5 Questions) -->
+        <div class="figure-card">
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--space-sm); margin-bottom: var(--space-md);">
+            <div>
+              <span class="index-num">DIAGNOSTIC · THE PRODUCT LABEL TEST</span>
+              <h3 style="margin-top: 0.15rem;">Verify 5 questions on a recent run</h3>
+            </div>
+            <span id="diag-score-badge" class="status-badge status-neutral">0 / 5 verified</span>
+          </div>
+
+          <div class="prose-stack" id="diag-checklist">
+            <label class="diag-item" for="diag-q1">
+              <input type="checkbox" class="diag-checkbox" id="diag-q1" onchange="toggleDiagCheck(0)">
+              <span>
+                <span class="diag-question">1. Which next step did the model select, and what returned evidence influenced it?</span>
+                <span class="diag-answer">Meridian check: inspected dates first, saw replacement scheduled between snapshots, then searched for installation sign-off.</span>
+              </span>
+            </label>
+
+            <label class="diag-item" for="diag-q2">
+              <input type="checkbox" class="diag-checkbox" id="diag-q2" onchange="toggleDiagCheck(1)">
+              <span>
+                <span class="diag-question">2. Which actions could the credentials actually perform?</span>
+                <span class="diag-answer">Meridian check: read-only on approved extracts and metadata; blocked from asset register writes, parts orders, and case closure.</span>
+              </span>
+            </label>
+
+            <label class="diag-item" for="diag-q3">
+              <input type="checkbox" class="diag-checkbox" id="diag-q3" onchange="toggleDiagCheck(2)">
+              <span>
+                <span class="diag-question">3. Where did the run stop, and what made that ending appropriate?</span>
+                <span class="diag-answer">Meridian check: stopped at missing physical completion proof and returned an amber handoff rather than guessing.</span>
+              </span>
+            </label>
+
+            <label class="diag-item" for="diag-q4">
+              <input type="checkbox" class="diag-checkbox" id="diag-q4" onchange="toggleDiagCheck(3)">
+              <span>
+                <span class="diag-question">4. What did its recipient still have to decide?</span>
+                <span class="diag-answer">Meridian check: designated analyst checks the pack; asset owner confirms installed hardware before parts ordering.</span>
+              </span>
+            </label>
+
+            <label class="diag-item" for="diag-q5">
+              <input type="checkbox" class="diag-checkbox" id="diag-q5" onchange="toggleDiagCheck(4)">
+              <span>
+                <span class="diag-question">5. Could someone reconstruct those answers without the demonstrator present?</span>
+                <span class="diag-answer">If not, record which actual permissions and logs still need to be inspected before wider deployment.</span>
+              </span>
+            </label>
+          </div>
+
+          <div class="aside-box" style="margin-top: var(--space-md); padding: var(--space-md);" id="diag-interpretation" aria-live="polite">
+            <span class="aside-label">Diagnostic Interpretation</span>
+            <p style="font-size: 0.92rem;" id="diag-interpretation-text">
+              Check off each item verified from actual run records. If the route is entirely predefined, label that part a workflow even when it uses AI; if it adapts, name the permitted choices.
+            </p>
+          </div>
+        </div>
+
+        <!-- Part B: Workflow Boundary Card Builder -->
+        <div class="figure-card">
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-sm); margin-bottom: var(--space-md);">
+            <div>
+              <span class="index-num">TOOLKIT · WORKFLOW BOUNDARY CARD</span>
+              <h3 style="margin-top: 0.15rem;">Draft &amp; inspect the 5-part agreement</h3>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary" onclick="loadMeridianPreset()">Load Meridian Preset</button>
+              <button type="button" class="btn btn-secondary" id="btn-clear-card" onclick="clearBoundaryCard(this)">Clear Fields</button>
+            </div>
+          </div>
+
+          <form class="form-grid" onsubmit="return false;">
+            <div class="field-group">
+              <label class="field-label" for="bc-purpose">1. Purpose (Service outcome)</label>
+              <input type="text" class="field-input" id="bc-purpose" oninput="updateBoundaryField('purpose', this.value)">
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="bc-choices">2. Delegated choices (Process discretion)</label>
+              <input type="text" class="field-input" id="bc-choices" oninput="updateBoundaryField('choices', this.value)">
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="bc-access">3. Access &amp; actions (Credential boundary)</label>
+              <textarea class="field-textarea" id="bc-access" oninput="updateBoundaryField('access', this.value)"></textarea>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="bc-acceptance">4. Acceptance &amp; handoff (Human authority)</label>
+              <textarea class="field-textarea" id="bc-acceptance" oninput="updateBoundaryField('acceptance', this.value)"></textarea>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="bc-limits">5. Limits &amp; pause owner</label>
+              <input type="text" class="field-input" id="bc-limits" oninput="updateBoundaryField('limits', this.value)">
+            </div>
+          </form>
+
+          <div class="btn-row" style="margin-top: var(--space-md);">
+            <button type="button" class="btn btn-primary" onclick="exportBoundaryCard()">Export Boundary Card (.txt)</button>
+            <span id="export-feedback" class="inline-feedback" aria-live="polite"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Signed Preview of Boundary Card + Resistance Playbook -->
+      <div class="asymmetric-split" style="margin-top: var(--space-lg);">
+        <div class="boundary-preview" aria-live="polite">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: var(--space-sm); flex-wrap: wrap;">
+            <span class="index-num">ACTIVE WORKFLOW BOUNDARY CARD PREVIEW</span>
+            <span class="status-badge status-positive" id="card-completeness-badge">5 / 5 defined</span>
+          </div>
+          <div class="boundary-row">
+            <div class="boundary-key">Purpose</div>
+            <div id="prev-purpose"></div>
+          </div>
+          <div class="boundary-row">
+            <div class="boundary-key">Delegated choices</div>
+            <div id="prev-choices"></div>
+          </div>
+          <div class="boundary-row">
+            <div class="boundary-key">Access and actions</div>
+            <div id="prev-access"></div>
+          </div>
+          <div class="boundary-row">
+            <div class="boundary-key">Acceptance and handoff</div>
+            <div id="prev-acceptance"></div>
+          </div>
+          <div class="boundary-row">
+            <div class="boundary-key">Limits</div>
+            <div id="prev-limits"></div>
+          </div>
+        </div>
+
+        <aside class="aside-box" aria-label="The Resistance Playbook">
+          <span class="aside-label">The Resistance Playbook</span>
+          <h3 style="font-size: 1.15rem; margin-bottom: var(--space-sm);">“If a person must still review it, why are we calling it an agent?”</h3>
+          <p style="font-size: 0.94rem; margin-bottom: var(--space-sm);">
+            <strong>The Bilingual Response:</strong> “We are delegating part of the investigation. The system can choose the next permitted lookup and prepare evidence without us directing each step. The asset owner still decides whether a governed correction is justified. We will measure whether this arrangement improves the work.”
+          </p>
+          <p style="font-size: 0.9rem; color: var(--on-surface-variant);">
+            Reviewers fear the job becomes checking boxes. Ask which part of the work requires their judgment and which part they would gladly stop doing—otherwise you risk removing the investigation they value and leaving them more checking.
+          </p>
+        </aside>
+      </div>
+    </section>
+
+    <!-- CHAPTER SOURCES -->
+    <footer style="border-top: var(--section-rule); padding-top: var(--space-lg);">
+      <span class="dossier-meta" style="display: block; margin-bottom: var(--space-sm);">Sources &amp; Grounding</span>
+      <ol class="sources-list">
+        <li>Meridian Trust case narrative (Ahmed, Maya, Sarah, David, Tariq) and worked Workflow Boundary Card from <em>Leading Human–AI Teams, Chapter 1: From Assistants to Agents</em>.</li>
+        <li>Anthropic Engineering, <em>Building effective agents</em> (19 December 2024) — architectural distinction between predefined workflows and adaptive agents; and <em>How we built our multi-agent research system</em> (13 June 2025) — delegation boundaries and relative token consumption data.</li>
+        <li>OpenAI, <em>A practical guide to building agents</em> — model, tools, instructions, and human intervention design requirements.</li>
+        <li>Emirates NBD &amp; FF News (19 October 2026) — UAE sovereign-hosted OpenAI inference deployment announcement.</li>
+        <li>Mastercard &amp; PYMNTS (April / September 2025) — Agent Pay tokenised credentials and PayOS live agentic-token transaction.</li>
+        <li>NIST, <em>AI Risk Management Framework 1.0</em> (2023) — organisational responsibilities and differentiated human–AI oversight roles (GOVERN 2.1, 2.3, 3.2).</li>
+        <li>OCBC &amp; Reuters (1 July 2026) — OCBC wealth avatar banking app launch and 600 relationship-manager hiring plan.</li>
+      </ol>
+    </footer>
+
+  </main>
+
+  <api-shim></api-shim>
+  <script>
+    const MERIDIAN_DEFAULTS = {
+      purpose: `Prepare usable evidence about an ATM identity discrepancy for the service planner.`,
+      choices: `Select among approved date, identifier-history and maintenance lookups.`,
+      access: `Read approved extracts and metadata; draft source-linked findings. No production writes, parts orders, customer messages or operational case closure.`,
+      acceptance: `A designated analyst checks the pack. The asset-owner process establishes any missing installation fact and retains operational authority.`,
+      limits: `Return a useful partial finding when permitted evidence or configured resources are exhausted. Maya, the pilot lead, can pause execution.`
+    };
+
+    const PATTERN_DATA = {
+      assistant: {
+        title: `Assistance`,
+        summary: `The analyst directs the investigation. The assistant drafts queries or suggests explanations, while the person decides which check to run next.`,
+        steps: [
+          { actor: `Analyst`, text: `Supplies the two conflicting ATM extract rows and asks for possible causes.` },
+          { actor: `Assistant`, text: `Notes that the extract snapshot dates differ and drafts a maintenance-table lookup query.` },
+          { actor: `Analyst`, text: `Decides to run the query manually, inspects the scheduled replacement, and checks installation logs.` },
+          { actor: `Analyst + Owner`, text: `Packages the unresolved discrepancy and contacts the named asset owner.` }
+        ]
+      },
+      workflow: {
+        title: `Fixed Workflow`,
+        summary: `A predefined process selects every branch in a fixed sequence. It may call a model to summarise text, but cannot re-order its own checks.`,
+        steps: [
+          { actor: `Fixed Rule 1`, text: `Joins Extract A and Extract B on logical terminal ID and flags unequal serial numbers.` },
+          { actor: `Fixed Rule 2`, text: `Queries the specified maintenance table along the predefined branch.` },
+          { actor: `Model (Bounded)`, text: `Summarises the maintenance note into a standard exception template.` },
+          { actor: `Router`, text: `Routes the unresolved case to the exception queue—even if a different lookup order might have helped.` }
+        ]
+      },
+      agent: {
+        title: `Agent Execution`,
+        summary: `Given the mismatch and a permitted set of lookups, the model chooses the order of checks dynamically based on what each tool returns.`,
+        steps: [
+          { actor: `Agent Choice 1`, text: `Decides to compare extract snapshot dates first and discovers a gap between Extract A and Extract B.` },
+          { actor: `Agent Choice 2`, text: `Date gap prompts a lookup in approved maintenance records, revealing a scheduled replacement.` },
+          { actor: `Agent Choice 3`, text: `Searches permitted sources for physical completion confirmation; finds none.` },
+          { actor: `Useful Handoff`, text: `Stops within limits and produces an amber pack naming both extracts, the maintenance note, and the asset owner.` }
+        ]
+      }
+    };
+
+    const MATRIX_ITEMS = {
+      meridian: {
+        kicker: `MERIDIAN PILOT POSITION`,
+        title: `Adaptive investigation, restricted consequence boundary`,
+        body: `Maya allowed the prototype to choose among approved lookups while forbidding production writes, parts orders, or customer messages. Read-only access still requires verification because its evidence influences a human decision.`,
+        questionLabel: `Risk-challenge question (David, CRO)`,
+        question: `“If it cannot confirm the replacement, does it say so—or does it decide that the new record is probably right?”`,
+        tx: 345, ty: 224, showVector: false
+      },
+      assistant: {
+        kicker: `LOW DISCRETION · LOW CONSEQUENCE`,
+        title: `Analyst Assistant (Draft & suggest only)`,
+        body: `Suggests explanations or drafts queries when asked, while the analyst retains every choice over which step to take next and holds all authority over the record.`,
+        questionLabel: `Leadership check`,
+        question: `Does a chat window conceal tool access? Always inspect what tools the assistant can invoke.`,
+        tx: 135, ty: 224, showVector: false
+      },
+      payment: {
+        kicker: `LOW DISCRETION · HIGH CONSEQUENCE`,
+        title: `Fixed Payment Process`,
+        body: `Executes a consequential financial transaction according to predefined rules without choosing its own investigative route. Greater authority to act does not imply adaptive intelligence.`,
+        questionLabel: `Control check`,
+        question: `Are transaction limits and stop conditions inspectable at the exact point the payment takes effect?`,
+        tx: 135, ty: 86, showVector: false
+      },
+      lookup: {
+        kicker: `TABLE 1.2 · INVESTIGATIVE DISCRETION`,
+        title: `Proposed change: Choose another approved lookup`,
+        body: `Moves further right in investigative discretion inside the read-only quadrant. The system gains flexibility in selecting among already-permitted sources.`,
+        questionLabel: `Question for the owner`,
+        question: `What findings justify that choice?`,
+        tx: 392, ty: 224, showVector: true
+      },
+      source: {
+        kicker: `TABLE 1.2 · ACCESS BOUNDARY`,
+        title: `Proposed change: Retrieve a newly permitted source`,
+        body: `Expands the data boundary the agent can inspect during an investigation. Even without write access, new sources carry privacy, context, and verification implications.`,
+        questionLabel: `Question for the owner`,
+        question: `Is its use appropriate for this purpose?`,
+        tx: 385, ty: 185, showVector: true
+      },
+      amend: {
+        kicker: `TABLE 1.2 · CONSEQUENTIAL AUTHORITY`,
+        title: `Proposed change: Amend the master record`,
+        body: `Crosses from read-only investigation into high-consequence authority. This is a governance boundary change—never an automatic upgrade from better search accuracy.`,
+        questionLabel: `Question for the owner`,
+        question: `Who authorises the exact change?`,
+        tx: 345, ty: 82, showVector: true
+      },
+      send: {
+        kicker: `TABLE 1.2 · COMMUNICATION AUTHORITY`,
+        title: `Proposed change: Send the finding to a customer`,
+        body: `Crosses into external commitment and communication authority. An unreviewed automated explanation can create unintended promises or regulatory exposure.`,
+        questionLabel: `Question for the owner`,
+        question: `What promise could the wording create?`,
+        tx: 375, ty: 102, showVector: true
+      }
+    };
+
+    let appState = {
+      meridianLabel: `amber`,
+      activePattern: `agent`,
+      traceStep: 1,
+      matrixItem: `meridian`,
+      diagChecks: [false, false, false, false, false],
+      boundaryCard: Object.assign({}, MERIDIAN_DEFAULTS)
+    };
+
+    async function persistState() {
+      if (window.notebookAppApi && typeof window.notebookAppApi.setAppState === 'function') {
+        try {
+          await window.notebookAppApi.setAppState(appState);
+        } catch (err) {
+          // Safe fallback if host rejects transient write
+        }
+      }
+    }
+
+    function setMeridianLabel(mode) {
+      appState.meridianLabel = mode;
+      const badge = document.getElementById('meridian-status-badge');
+      const banner = document.getElementById('meridian-outcome-banner');
+      const title = document.getElementById('meridian-outcome-title');
+      const desc = document.getElementById('meridian-outcome-desc');
+      const btnAmber = document.getElementById('btn-label-amber');
+      const btnGreen = document.getElementById('btn-label-green');
+      const btnNaive = document.getElementById('btn-label-naive');
+
+      if (btnAmber) btnAmber.setAttribute('aria-pressed', String(mode === 'amber'));
+      if (btnGreen) btnGreen.setAttribute('aria-pressed', String(mode === 'green'));
+      if (btnNaive) btnNaive.setAttribute('aria-pressed', String(mode === 'naive'));
+
+      if (!badge || !banner || !title || !desc) return;
+
+      if (mode === 'green') {
+        badge.className = 'status-badge status-positive';
+        badge.textContent = 'Green · Complete';
+        banner.className = 'outcome-banner is-green';
+        title.textContent = `Complete (as originally displayed)`;
+        desc.textContent = `The prototype finished the investigative steps Maya gave it—yet neither source record changed, physical completion remained unconfirmed, and the service planner still could not order the part.`;
+      } else if (mode === 'naive') {
+        badge.className = 'status-badge status-positive';
+        badge.textContent = 'Green · Obeyed Literal Rule';
+        banner.className = 'outcome-banner is-green';
+        title.textContent = `Selected newest serial record (unverified)`;
+        desc.textContent = `If the assignment had simply been “select the newest serial number,” the system could obey perfectly and still leave the service planner without evidence of what hardware is actually installed.`;
+      } else {
+        badge.className = 'status-badge status-warning';
+        badge.textContent = 'Amber · Waiting for Asset Owner';
+        banner.className = 'outcome-banner is-amber';
+        title.textContent = `Investigation prepared. Waiting for the asset owner.`;
+        desc.textContent = `Names both conflicting extracts and their snapshot dates, cites the scheduled maintenance note, states plainly that physical completion remains unconfirmed in permitted sources, and hands the case to a named asset owner. No correction is proposed as an established fact.`;
+      }
+      persistState();
+    }
+
+    function selectPattern(patternKey) {
+      if (!PATTERN_DATA[patternKey]) return;
+      appState.activePattern = patternKey;
+      appState.traceStep = 1;
+      renderPatternTrace();
+      persistState();
+    }
+
+    function advanceTraceStep() {
+      const data = PATTERN_DATA[appState.activePattern];
+      if (!data) return;
+      if (appState.traceStep < data.steps.length) {
+        appState.traceStep += 1;
+      } else {
+        appState.traceStep = 1;
+      }
+      renderPatternTrace();
+      persistState();
+    }
+
+    function resetTraceStep() {
+      appState.traceStep = 1;
+      renderPatternTrace();
+      persistState();
+    }
+
+    function renderPatternTrace() {
+      const key = appState.activePattern;
+      const data = PATTERN_DATA[key];
+      if (!data) return;
+
+      ['assistant', 'workflow', 'agent'].forEach(function(k) {
+        const btn = document.getElementById('pat-btn-' + k);
+        const row = document.getElementById('row-pattern-' + k);
+        if (btn) btn.setAttribute('aria-pressed', String(k === key));
+        if (row) row.classList.toggle('is-highlighted', k === key);
+      });
+
+      const heading = document.getElementById('trace-heading');
+      const summary = document.getElementById('trace-summary');
+      const counter = document.getElementById('trace-step-counter');
+      const nextBtn = document.getElementById('btn-step-next');
+      const container = document.getElementById('trace-steps-container');
+
+      if (heading) heading.textContent = data.title;
+      if (summary) summary.textContent = data.summary;
+      if (counter) counter.textContent = `Step ${appState.traceStep} of ${data.steps.length}`;
+      if (nextBtn) {
+        nextBtn.textContent = appState.traceStep < data.steps.length ? 'Next Step' : 'Replay From Step 1';
+      }
+
+      if (container) {
+        container.innerHTML = '';
+        data.steps.forEach(function(step, idx) {
+          const stepNum = idx + 1;
+          const item = document.createElement('div');
+          let stateClass = 'is-pending';
+          if (stepNum === appState.traceStep) stateClass = 'is-active';
+          else if (stepNum < appState.traceStep) stateClass = 'is-done';
+
+          item.className = 'step-item ' + stateClass;
+
+          const numEl = document.createElement('span');
+          numEl.className = 'index-num';
+          numEl.textContent = '0' + stepNum;
+
+          const bodyEl = document.createElement('div');
+          const actorEl = document.createElement('div');
+          actorEl.className = 'step-actor';
+          actorEl.textContent = step.actor;
+
+          const textEl = document.createElement('div');
+          textEl.style.fontSize = '0.93rem';
+          textEl.textContent = step.text;
+
+          bodyEl.appendChild(actorEl);
+          bodyEl.appendChild(textEl);
+          item.appendChild(numEl);
+          item.appendChild(bodyEl);
+          container.appendChild(item);
+        });
+      }
+    }
+
+    function selectMatrixItem(key) {
+      const item = MATRIX_ITEMS[key];
+      if (!item) return;
+      appState.matrixItem = key;
+
+      ['meridian', 'lookup', 'source', 'amend', 'send'].forEach(function(k) {
+        const btn = document.getElementById('mat-btn-' + k);
+        if (btn) btn.setAttribute('aria-pressed', String(k === key));
+      });
+
+      const kicker = document.getElementById('matrix-inspector-kicker');
+      const title = document.getElementById('matrix-inspector-title');
+      const body = document.getElementById('matrix-inspector-body');
+      const qLabel = document.getElementById('matrix-question-label');
+      const qText = document.getElementById('matrix-inspector-question');
+
+      if (kicker) kicker.textContent = item.kicker;
+      if (title) title.textContent = item.title;
+      if (body) body.textContent = item.body;
+      if (qLabel) qLabel.textContent = item.questionLabel;
+      if (qText) qText.textContent = item.question;
+
+      const vector = document.getElementById('matrix-vector');
+      const targetDot = document.getElementById('matrix-target-dot');
+      if (vector && targetDot) {
+        if (item.showVector) {
+          vector.setAttribute('x1', '345');
+          vector.setAttribute('y1', '224');
+          vector.setAttribute('x2', String(item.tx));
+          vector.setAttribute('y2', String(item.ty));
+          vector.setAttribute('opacity', '1');
+          targetDot.setAttribute('cx', String(item.tx));
+          targetDot.setAttribute('cy', String(item.ty));
+          targetDot.setAttribute('opacity', '1');
+        } else {
+          vector.setAttribute('opacity', '0');
+          targetDot.setAttribute('cx', String(item.tx));
+          targetDot.setAttribute('cy', String(item.ty));
+          targetDot.setAttribute('opacity', key === 'meridian' ? '0' : '1');
+        }
+      }
+      persistState();
+    }
+
+    function toggleDiagCheck(index) {
+      const cb = document.getElementById('diag-q' + (index + 1));
+      if (!cb) return;
+      appState.diagChecks[index] = cb.checked;
+      renderDiagSummary();
+      persistState();
+    }
+
+    function renderDiagSummary() {
+      let count = 0;
+      appState.diagChecks.forEach(function(val, idx) {
+        const cb = document.getElementById('diag-q' + (idx + 1));
+        if (cb) cb.checked = Boolean(val);
+        if (val) count += 1;
+      });
+
+      const badge = document.getElementById('diag-score-badge');
+      const interp = document.getElementById('diag-interpretation-text');
+      if (badge) {
+        badge.textContent = `${count} / 5 verified`;
+        badge.className = count === 5 ? 'status-badge status-positive' : (count > 0 ? 'status-badge status-tag' : 'status-badge status-neutral');
+      }
+      if (interp) {
+        if (count === 5) {
+          interp.textContent = `All five questions verified from records. You have one corrected operating description and can surface any unresolved ownership question before approving wider access.`;
+        } else if (count >= 1) {
+          interp.textContent = `${count} of 5 questions verified. Complete the remaining checks with an actual run open—without someone demonstrating from memory—before signing off on the pilot label.`;
+        } else {
+          interp.textContent = `Check off each item verified from actual run records. If the route is entirely predefined, label that part a workflow even when it uses AI; if it adapts, name the permitted choices.`;
+        }
+      }
+    }
+
+    function updateBoundaryField(field, value) {
+      appState.boundaryCard[field] = value;
+      renderBoundaryPreview();
+      persistState();
+    }
+
+    function loadMeridianPreset() {
+      appState.boundaryCard = Object.assign({}, MERIDIAN_DEFAULTS);
+      syncBoundaryInputs();
+      renderBoundaryPreview();
+      const fb = document.getElementById('export-feedback');
+      if (fb) fb.textContent = 'Loaded Meridian Trust worked example.';
+      persistState();
+    }
+
+    function clearBoundaryCard(btn) {
+      if (btn && btn.dataset.armed !== 'true') {
+        btn.dataset.armed = 'true';
+        btn.textContent = 'Click again to clear';
+        return;
+      }
+      if (btn) {
+        btn.dataset.armed = 'false';
+        btn.textContent = 'Clear Fields';
+      }
+      appState.boundaryCard = { purpose: '', choices: '', access: '', acceptance: '', limits: '' };
+      syncBoundaryInputs();
+      renderBoundaryPreview();
+      const fb = document.getElementById('export-feedback');
+      if (fb) fb.textContent = 'Boundary card cleared for your own pilot draft.';
+      persistState();
+    }
+
+    function syncBoundaryInputs() {
+      ['purpose', 'choices', 'access', 'acceptance', 'limits'].forEach(function(key) {
+        const input = document.getElementById('bc-' + key);
+        if (input) input.value = appState.boundaryCard[key] || '';
+      });
+    }
+
+    function renderBoundaryPreview() {
+      let filled = 0;
+      ['purpose', 'choices', 'access', 'acceptance', 'limits'].forEach(function(key) {
+        const val = (appState.boundaryCard[key] || '').trim();
+        if (val.length > 0) filled += 1;
+        const target = document.getElementById('prev-' + key);
+        if (target) {
+          if (val.length > 0) {
+            target.textContent = val;
+            target.style.color = 'var(--on-surface)';
+          } else {
+            target.textContent = 'Not yet defined — enter a concrete agreement for this pilot.';
+            target.style.color = 'var(--on-surface-variant)';
+          }
+        }
+      });
+      const badge = document.getElementById('card-completeness-badge');
+      if (badge) {
+        badge.textContent = `${filled} / 5 defined`;
+        badge.className = filled === 5 ? 'status-badge status-positive' : 'status-badge status-warning';
+      }
+    }
+
+    function exportBoundaryCard() {
+      const c = appState.boundaryCard;
+      const text = [
+        `WORKFLOW BOUNDARY CARD`,
+        `======================`,
+        `1. Purpose: ${c.purpose || '[Not defined]'}`,
+        `2. Delegated choices: ${c.choices || '[Not defined]'}`,
+        `3. Access and actions: ${c.access || '[Not defined]'}`,
+        `4. Acceptance and handoff: ${c.acceptance || '[Not defined]'}`,
+        `5. Limits: ${c.limits || '[Not defined]'}`,
+        ``,
+        `Product Label Test verified: ${appState.diagChecks.filter(Boolean).length} / 5`
+      ].join('\n');
+
+      const fb = document.getElementById('export-feedback');
+      if (window.notebookAppApi && typeof window.notebookAppApi.triggerFileDownload === 'function') {
+        window.notebookAppApi.triggerFileDownload({
+          content: text,
+          contentType: 'text/plain',
+          encoding: 'UTF-8',
+          filename: 'workflow-boundary-card.txt'
+        });
+        if (fb) fb.textContent = 'Exported workflow-boundary-card.txt';
+      } else if (fb) {
+        fb.textContent = 'Download unavailable. Copy the preview to keep a record.';
+      }
+    }
+
+    async function initArtifact() {
+      if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === 'function') {
+        try {
+          const saved = await window.notebookAppApi.getAppState();
+          if (saved && typeof saved === 'object') {
+            if (saved.meridianLabel) appState.meridianLabel = saved.meridianLabel;
+            if (saved.activePattern && PATTERN_DATA[saved.activePattern]) appState.activePattern = saved.activePattern;
+            if (typeof saved.traceStep === 'number') appState.traceStep = saved.traceStep;
+            if (saved.matrixItem && MATRIX_ITEMS[saved.matrixItem]) appState.matrixItem = saved.matrixItem;
+            if (Array.isArray(saved.diagChecks) && saved.diagChecks.length === 5) appState.diagChecks = saved.diagChecks;
+            if (saved.boundaryCard && typeof saved.boundaryCard === 'object') {
+              appState.boundaryCard = Object.assign({}, MERIDIAN_DEFAULTS, saved.boundaryCard);
+            }
+          }
+        } catch (err) {
+          // Proceed with defaults if getAppState fails
+        }
+      }
+
+      setMeridianLabel(appState.meridianLabel);
+      renderPatternTrace();
+      selectMatrixItem(appState.matrixItem);
+      renderDiagSummary();
+      syncBoundaryInputs();
+      renderBoundaryPreview();
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === 'function') {
+        window.notebookAppApi.notifyAppReady();
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', initArtifact);
+  </script>
+</body>
+</html>

@@ -1,0 +1,178 @@
+[
+  [
+    "What is the primary organizational goal of the first 90 days of Human-AI leadership?",
+    "To leave the organization able to make a commitment it can explain and honor based on supporting evidence."
+  ],
+  [
+    "Why must a team renew a capacity and people agreement before making the next pilot commitment?",
+    "Because initial staffing allocations cover only agreed review work; additional evaluation, recovery retests, or learning time require updated, manager-approved coverage."
+  ],
+  [
+    "What three potential outcomes must a 90-day pilot continuation decision be framed around?",
+    "1. Continuing within a defined scope\n2. Redesigning and evaluating again\n3. Stopping and retaining a suitable human or alternative process"
+  ],
+  [
+    "In Human-AI team learning sessions, what three historical case types should be used to train reviewers?",
+    "1. A case with sufficient evidence for a useful pack\n2. A case requiring a human handoff\n3. A case revisiting a source-meaning gap behind a near miss"
+  ],
+  [
+    "What core rule governs starting a new evaluation phase when reviewer coverage is declined?",
+    "The new evaluation remains unstarted and waits for its effort cap and manager-approved coverage rather than assuming capacity exists."
+  ],
+  [
+    "What is the purpose of writing a plain-language decision paper at the start of a pilot?",
+    "To explicitly state the recipient's problem, current method, credible alternatives, and the specific claims required to justify continuing."
+  ],
+  [
+    "Which operational elements must be included when establishing a workflow baseline?",
+    "Case mix, active human effort, elapsed waiting time, returns, unfinished dependencies, and informal workarounds across the entire workflow boundary."
+  ],
+  [
+    "Why must informal workarounds (such as off-system lookup calls) be included in a pilot baseline?",
+    "Because the pilot must account for necessary unrecorded domain knowledge before claiming to replace a existing workflow step."
+  ],
+  [
+    "In the Morgan Stanley Debrief case study, why was the reported 98 percent adoption metric misleading regarding the new tool?",
+    "The 98 percent adoption rate referred to adviser teams adopting an earlier Assistant product, not independent proof of financial return for the new Debrief tool."
+  ],
+  [
+    "What is the 'bilingual move' when an organization introduces a new AI task after a previous deployment?",
+    "Rebuilding the evaluation test set and permissions around the new task rather than carrying forward metrics from a different task context."
+  ],
+  [
+    "What are the primary focus and required evidence during Days 1–15 of the 90-day plan?",
+    "Main question: Which problem and workflow merit investigation? Evidence: Recipient problem statement, credible alternatives, baseline, and access requests."
+  ],
+  [
+    "What are the primary focus and required evidence during Days 16–30 of the 90-day plan?",
+    "Main question: What exactly will be delegated? Evidence: Delegation charter, role definitions, access permissions, and evaluation plan."
+  ],
+  [
+    "What are the primary focus and required evidence during Days 31–45 of the 90-day plan?",
+    "Main question: Can the design handle representative cases? Evidence: Offline test results, documented limitations, and revised instructions."
+  ],
+  [
+    "What are the primary focus and required evidence during Days 46–60 of the 90-day plan?",
+    "Main question: Can the whole workflow operate within its limits? Evidence: Controlled service observations and measured review effort."
+  ],
+  [
+    "What are the primary focus and required evidence during Days 61–75 of the 90-day plan?",
+    "Main question: What happens under exceptions and change? Evidence: Recovery test results, updated complete costs, and Day-75 gate review."
+  ],
+  [
+    "What are the primary focus and required evidence during Days 76–90 of the 90-day plan?",
+    "Main question: What should happen next? Evidence: Evidence-based continue, redesign, or stop decision with assigned service ownership."
+  ],
+  [
+    "What are the 5 sequential evidence gates of the bounded Lighthouse framework for Human-AI leadership?",
+    "Problem, Boundary, Evaluation, Operation, Decision."
+  ],
+  [
+    "At the 'Problem and Alternatives' gate, what evidence justifies holding or redesigning the pilot?",
+    "The absence of a real recipient/useful problem, or the availability of a simpler, adequate non-AI method."
+  ],
+  [
+    "At the 'Delegation Boundary' gate, what condition requires holding the commitment?",
+    "The presence of unowned authority or unnecessary consequential access in the design."
+  ],
+  [
+    "At the 'Representative Evaluation' gate, what evidence causes a hold or redesign?",
+    "Material unsupported AI findings or omitted core case classes in the evaluation test set."
+  ],
+  [
+    "At the 'Operating Readiness' gate, what evidence forces a pilot hold?",
+    "The service depending on unavailable human capacity, unworkable handoffs, or unrehearsed recovery pathways."
+  ],
+  [
+    "At the 'Continuation Decision' gate, what evidence indicates a flawed commitment?",
+    "Claimed benefit exceeding documented evidence, or recurring service burden remaining unowned."
+  ],
+  [
+    "What lesson does the GenA.I. Sandbox++ cohort selection provide regarding AI announcements?",
+    "Sandbox selection reports planned trials and intake, but provides zero evidence of production outcomes or operational feasibility."
+  ],
+  [
+    "How does an AI workforce academy launch (e.g., Deutsche Bank) differ from workflow approval?",
+    "An academy demonstrates investment in learning reach; approving a specific workflow requires proving what trained employees can do and what qualified support they require."
+  ],
+  [
+    "Why is enterprise platform deployment (e.g., Lloyds M365 deployment) insufficient to fund a specific service?",
+    "Platform access only establishes software availability; funding a service requires identifying a specific recipient, targeted task, and workflow baseline."
+  ],
+  [
+    "What key detail must a deployment report specify to establish a bounded operating role (e.g., CommBank 5-agent system)?",
+    "Who retains authority for consequential actions and what exact evidence that human decision-maker must receive."
+  ],
+  [
+    "Why should average review time be evaluated cautiously during continuation reviews?",
+    "Average review times can mask a small subset of highly complex exception cases that consume the majority of specialist capacity."
+  ],
+  [
+    "Why is expanding an AI agent's scope treated as a separate decision from pilot continuation?",
+    "Expansion alters volume, context, or authority boundaries, requiring new comparative evidence rather than treating pilot approval as a permanent expansion license."
+  ],
+  [
+    "What is the purpose of conducting a pre-continuation tabletop review diagnostic?",
+    "To test how five key roles handle operational disruptions before formal approval, ensuring fallbacks, owners, and recovery evidence are defined."
+  ],
+  [
+    "What five failure scenarios should be evaluated in a pilot tabletop review?",
+    "1. Regular reviewer is absent\n2. Required source becomes unavailable\n3. Material field changes meaning\n4. Plausible accepted result is disputed\n5. Technology bill exceeds budget boundary"
+  ],
+  [
+    "What are the three response status ratings used in a pilot tabletop review?",
+    "1. Rehearsed\n2. Described only\n3. Unowned"
+  ],
+  [
+    "What does a status of 'Rehearsed' signify in a tabletop diagnostic record?",
+    "It records that the exercise physically took place; it does not signify that the operational response was successful or flawless."
+  ],
+  [
+    "Why must 'Described only' status remain unpromoted when a pilot continuation date arrives?",
+    "Because reaching a calendar date does not constitute evidence of an observed, operational failure exercise."
+  ],
+  [
+    "What function does Toolkit Route 7 serve in human-AI governance?",
+    "It provides a linked decision cover sheet over existing controlled records, stating permitted scope, unmet start conditions, and review dates without granting unapproved permissions."
+  ],
+  [
+    "What is an 'employee handbook for agents' in Human-AI governance?",
+    "A explicit control plane record that defines assigned permissions, tracking rules, human review steps, and stop routes for AI agents before scaling workload."
+  ],
+  [
+    "How should an organization update delegation records after a near-miss incident?",
+    "Update current source conditions and restrictions in the active agreement while keeping previous versions, original case packs, and incident records linked."
+  ],
+  [
+    "In the Meridian case study, what human decision was strictly retained under the read-only investigation mode?",
+    "Decisions to accept the evidence pack, confirm underlying facts, and authorize operational actions (e.g., ordering parts or closing cases)."
+  ],
+  [
+    "In the Cedar case study, what human decisions were retained under the bounded external action delegation mode?",
+    "Authorizing the request, reconciling or canceling external effects, and deciding selective service restarts."
+  ],
+  [
+    "In the Harbour case study, what human decisions were retained under the assisted discovery mode?",
+    "Framing the business problem, choosing product experiments, and selecting system architecture."
+  ],
+  [
+    "What is the recommended response to executives claiming a 90-day pilot must yield a positive continuation recommendation?",
+    "Commit to delivering a clear, evidence-based decision (continue, redesign, or stop) by the target date without pre-promising a favorable technical result."
+  ],
+  [
+    "What steps constitute a responsible close when a pilot is stopped?",
+    "Preserve useful process learnings, remove unnecessary system access, transfer open work to named accepting owners, and explain the decision transparently."
+  ],
+  [
+    "What is the 'First Call Monday' action regarding the decision sentence?",
+    "Specify the exact workflow, affected people, target decision at pilot end, and the precise evidence that would change your mind."
+  ],
+  [
+    "What is the 'First Call Monday' action regarding missing operating work?",
+    "Identify omitted review, learning, support, and recovery capacity, and take those resource gaps to line managers who can fund them."
+  ],
+  [
+    "What is the 'First Call Monday' action regarding agenda setting?",
+    "Place three distinct outcomes (continuation, redesign, stopping) on the agenda prior to demonstration, assigning each a responsible owner."
+  ]
+]

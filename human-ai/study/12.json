@@ -1,0 +1,122 @@
+[
+  [
+    "What is the core principle for evaluating the economic value of an AI system pilot?",
+    "Measure the work the organization can use, together with the human work required to make it usable."
+  ],
+  [
+    "Why is counting generated intermediate artefacts (such as initial drafts or revisions) a flawed metric for measuring AI pilot value?",
+    "Counting intermediate outputs rewards activity that may simply be rework, rather than measuring completed, usable outcomes."
+  ],
+  [
+    "How should an organization define the 'unit of value' when evaluating an AI workflow?",
+    "Select a unit defined by unique eligible cases reaching an agreed usable finding or handoff aligned with the recipient's decision boundary."
+  ],
+  [
+    "What baseline should an AI pilot be compared against when making a continuation decision?",
+    "Compare the pilot with a credible, practical alternative (e.g., query optimization or data defect fixes) rather than a rushed manual workaround."
+  ],
+  [
+    "Which operational activities must be included to calculate the complete operating cost of an AI agent system?",
+    "Include review, clarification, returned rework, ongoing monitoring, source maintenance, and attributable incident recovery time alongside technology charges."
+  ],
+  [
+    "Why must pilot evaluators validate review and operational effort with recipient teams (such as Operations or Data CoE)?",
+    "Without recipient validation, added operational work remains hidden in recipient teams, turning the efficiency claim into an internal transfer of inconvenience."
+  ],
+  [
+    "How can a lower upfront software pricing offer conceal higher total operational costs?",
+    "Lack of decision history, change notices, or identity-preserving export formats forces internal engineering and reviewers to build separate record stores and perform manual reconstruction."
+  ],
+  [
+    "What is the fundamental difference between a 'labour-capacity equivalent' and a 'cash saving'?",
+    "A labour-capacity equivalent is a planning valuation of freed human time, whereas cash savings only occur when actual payroll or committed vendor expenditures decrease."
+  ],
+  [
+    "In the illustrative 40-case pilot dossier, how did human preparation effort change under the AI agent arrangement?",
+    "Investigation preparation dropped from 900 minutes in the manual baseline to 260 minutes in the pilot—a gross reduction of 640 minutes."
+  ],
+  [
+    "In the 40-case pilot dossier, what added human activities reduced the gross preparation time savings?",
+    "Review and clarification increased by 100 minutes, pilot monitoring added 120 minutes, and incident recovery added 180 minutes."
+  ],
+  [
+    "What was the final net time savings achieved in the 40-case pilot dossier?",
+    "A net reduction of 240 minutes (4 hours), lowering total human effort from 1,500 minutes to 1,260 minutes."
+  ],
+  [
+    "What are the four sequential steps of the Value Realization Ladder?",
+    "Generated activity, Accepted result, Service effect, and Economic decision."
+  ],
+  [
+    "What specific evidence is needed to transition from 'Generated Activity' (Level 1) to an 'Accepted Result' (Level 2) on the value realization ladder?",
+    "Acceptance evidence demonstrating that generated work satisfies standard inspection rules and usable workflow criteria."
+  ],
+  [
+    "What evidence is required to progress from an 'Accepted Result' (Level 2) to a 'Service Effect' (Level 3)?",
+    "Outcome evidence proving a measurable improvement in recipient operational decisions or customer experience under a defined comparison."
+  ],
+  [
+    "What evidence is required to move from a 'Service Effect' (Level 3) to an 'Economic Decision' (Level 4)?",
+    "Cost and allocation evidence confirming an actual reduction in cash payments or an explicit, funded reallocation of released capacity."
+  ],
+  [
+    "According to the value claim evidence matrix, what evidence is required to prove that 'Capacity has been released'?",
+    "Documented available human time combined with an agreed, formal management allocation plan."
+  ],
+  [
+    "According to the value claim evidence matrix, what evidence is required to support a claim that 'Cash expenditure has fallen'?",
+    "Proof of an actual decrease in cash payments or committed operational expenditure over the defined decision horizon."
+  ],
+  [
+    "How do added review, monitoring, and recovery demands impact gross AI preparation gains?",
+    "They consume part of the gross savings. In the worked example, USD 800 in preparation savings falls to USD 300 in net capacity after review, monitoring, and recovery."
+  ],
+  [
+    "What requirement must be fulfilled before released employee capacity can be counted as an operational benefit?",
+    "The released capacity must be assigned to a specific destination, given a clear purpose, and paired with an agreed management allocation."
+  ],
+  [
+    "Why does aggregating short, scattered minutes of saved time fail to produce real operational capacity?",
+    "Isolated minutes scattered across constant task interruptions cannot equal a consolidated block of protected time required for high-value analytical work."
+  ],
+  [
+    "Why is it mathematically improper to apply an analyst's hourly wage rate to elapsed waiting time?",
+    "Elapsed waiting time represents process latency rather than active human labor; multiplying wait hours by wage rates invents false financial precision."
+  ],
+  [
+    "Why can a high first-pass acceptance rate lead to false confidence in an AI pilot?",
+    "A high acceptance rate can be caused by lax or superficial checking by human reviewers rather than high-quality AI output."
+  ],
+  [
+    "How should high-severity, low-frequency AI failure risks be treated in pilot evaluation scorecards?",
+    "Transparently present the uncertainty, unacceptable impact thresholds, and required controls, rather than using arbitrary probability formulas to downplay risk."
+  ],
+  [
+    "Why do user licence metrics or task execution timing improvements fail to prove software ROI during vendor renewals?",
+    "Task speed and licence counts establish usage velocity, but renewal decisions require evidence showing how overall service outcomes or expenditure actually changed."
+  ],
+  [
+    "What are the five essential steps of a complete benefit reconciliation diagnostic?",
+    "1. Name the unique outcome.\n2. Maintain comparable acceptance standards.\n3. Include total human and tech effort.\n4. State the comparison horizon.\n5. Identify the destination for released capacity."
+  ],
+  [
+    "If a small, plausible shift in review effort reverses an AI pilot's economic advantage during sensitivity testing, what action should leaders take?",
+    "Fund a targeted, bounded observation to settle the review effort assumption before authorizing pilot expansion."
+  ],
+  [
+    "In the 40-case dossier reconciliation, what was the final disposition of the processed evidence packs?",
+    "30 packs resulted in supported findings and 10 resulted in explicit unresolved handoffs."
+  ],
+  [
+    "In the 40-case dossier recipient walkthrough, how did the downstream service planner handle the 30 supported findings?",
+    "26 findings supported immediate downstream decisions, while 4 required additional operational clarification."
+  ],
+  [
+    "In the 12-window investment scenario, why did fixed rule-based checks yield a higher net cost-equivalent advantage (USD 750) than the AI agent arrangement (USD 300)?",
+    "The AI agent required higher implementation cash (USD 2,250 vs USD 750) and ongoing technology fees, which outweighed its incremental 2-hour labor capacity savings per window."
+  ],
+  [
+    "When scaling an evaluation from 40 to 1,600 cases per window, which variables determine whether an AI agent retains a cost advantage over fixed checks?",
+    "Whether review effort per case, monitoring blocks, platform fees, and recovery allowances scale linearly with case volume or remain fixed."
+  ]
+]

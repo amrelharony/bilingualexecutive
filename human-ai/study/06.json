@@ -1,0 +1,202 @@
+[
+  [
+    "What is autonomy in a human-AI team workflow?",
+    "A set of specific permissions and decisions that a team must be able to explicitly explain and justify."
+  ],
+  [
+    "What distinction should teams make between an AI agent's investigative role and its administrative authority?",
+    "Separate discretion over the investigative route from authority to communicate, change records, or make commitments."
+  ],
+  [
+    "According to the principle of least privilege, how should system permissions be configured?",
+    "Limit authorizations and resources strictly to what an entity needs to perform its assigned function."
+  ],
+  [
+    "Why is read-only access insufficient on its own to eliminate operational risk in AI workflows?",
+    "Retrieved records may contain inappropriate information, outputs can copy unnecessary detail, and working files can persist after execution."
+  ],
+  [
+    "Why should test plans for AI system boundaries include unavailable actions?",
+    "To ensure that unauthorized requests trigger a recognizable stop or handoff rather than executing an unapproved lookup."
+  ],
+  [
+    "In the context of AI workflows, how is a meaningful \"human-in-the-loop\" decision defined?",
+    "An informed decision with clear consequences, accessible evidence, and a defined alternative to approval, rather than routine click-throughs."
+  ],
+  [
+    "What three elements must a well-designed checkpoint provide to an authorized human decision-maker?",
+    "The specific choice to be made, the evidence that informs it, and a practical alternative to approval."
+  ],
+  [
+    "When an AI workflow investigation pack is returned by a human reviewer, what information must be included?",
+    "A clear reason for return, the work already completed, and a direct route to the correct source or owner to fix the issue."
+  ],
+  [
+    "What is the primary purpose of explicitly defining execution stopping states in an automated workflow?",
+    "To preserve the exact reason execution ended (e.g., ready for review, unresolved fact, or limit reached) so the next recipient knows their specific job."
+  ],
+  [
+    "What is idempotency in API and service design?",
+    "The capability of a service to recognize repeat dispatches of the same request and prevent duplicate side effects."
+  ],
+  [
+    "Why is a client-generated request identifier by itself insufficient to guarantee idempotency?",
+    "Idempotency requires an explicit service contract that binds intent to parameters, checks authority, and enforces single-effect execution across retries."
+  ],
+  [
+    "In Cedar Design's laboratory bench hold scenario, what state occurs when a dispatched reservation request times out?",
+    "The action enters a pending reconciliation state where the original effect is unknown until verified against the authoritative ledger."
+  ],
+  [
+    "When a request times out after dispatch, which state must be resolved before retrying?",
+    "Pending reconciliation, which requires obtaining an authoritative service result (either confirming the original effect or establishing a definitive no-effect outcome)."
+  ],
+  [
+    "What must stay the same when retrying a dispatched intent?",
+    "The retry must use the exact same intent and parameters under current authority, requiring a tested service contract and retained result."
+  ],
+  [
+    "In Cedar Design's hold scenario, what happens if an unconfirmed hold request is withdrawn after dispatch?",
+    "Withdrawal prevents further execution attempts, but the original dispatched effect still requires reconciliation against the ledger."
+  ],
+  [
+    "In the SME credit facility reservation scenario, what three checks does the facility service perform simultaneously?",
+    "Current authority, available capacity, and the one-reservation limit (even during overlapping calls)."
+  ],
+  [
+    "How long are the request-validity window and confirmed reservation lifetime in the SME facility hold scenario?",
+    "Both the request-validity window and the confirmed reservation lifetime are set to fifteen minutes."
+  ],
+  [
+    "If an SME facility reservation response goes missing, how must the relationship manager determine availability?",
+    "Check the authoritative facility ledger by the original intent identifier rather than relying on an empty client screen as evidence."
+  ],
+  [
+    "What are the five linked steps of the Boundary Consequence Map?",
+    "Current assignment -> Proposed permission -> Recipient and use -> Consequence -> Boundary decision."
+  ],
+  [
+    "In the consequence map for a proposed permission, which step follows ‘Recipient and use’?",
+    "Consequence (evaluating what decision or operational state may change)."
+  ],
+  [
+    "Which decisions are available at the final step of the boundary consequence map?",
+    "Permit, narrow, test, or decline the proposed permission expansion."
+  ],
+  [
+    "When evaluating a proposal to read an additional operational source, what consequence must be examined?",
+    "Different or unauthorized information entering the workflow result."
+  ],
+  [
+    "Before granting permission to share an existing AI output with a new recipient, what primary risk consequence must be evaluated?",
+    "A new recipient relying on the output to make subsequent operational decisions or commitments."
+  ],
+  [
+    "What consequence must be evaluated before permitting an AI agent to perform a new action?",
+    "A change to an external business state or financial commitment."
+  ],
+  [
+    "What risk consequence must be examined when considering the removal of a workflow checkpoint?",
+    "A critical human judgment disappearing entirely or shifting to an unprepared downstream recipient."
+  ],
+  [
+    "Why is granting a procurement assistant permission to email supplier quotes different from permitting it to place orders?",
+    "Recipients may misinterpret a quote comparison email as an approved purchase order and act before formal authorization exists."
+  ],
+  [
+    "What are the four distinct permission statuses recorded in the autonomy review sheet?",
+    "Proposed, Authorised, Configured, and Tested."
+  ],
+  [
+    "Where should proposed changes to an AI system's autonomy boundary be formally recorded?",
+    "In the permission-change row of Toolkit Route 2 inside the maintained service agreement, linked to the base agreement version."
+  ],
+  [
+    "In the Meridian pilot case study, what was the initial boundary expansion requested by Tariq?",
+    "To send Nadia's accepted preparation pack directly to the service planner, eliminating a handoff."
+  ],
+  [
+    "How did Maya and the Meridian team safely test Nadia's copying burden without expanding the AI agent's live permissions?",
+    "They brought an offline export sample forward to test through the established human operational route first."
+  ],
+  [
+    "In the Meridian case study, why was the output heading changed from \"Replacement confirmation\" to \"Confirmation requested: installed hardware identity\"?",
+    "The original noun implied that confirmation had already been received, whereas the revised heading clearly communicated that confirmation was still needed."
+  ],
+  [
+    "What was the recorded decision regarding Meridian's proposed automated messaging function at the end of the review?",
+    "Discovery only; direct messaging remained an unapproved proposal outside the current system configuration."
+  ],
+  [
+    "What key question should a team ask when a technical owner presents system account controls?",
+    "Can the technical owner demonstrate what the underlying account can do, including functions absent from the standard demonstration screen?"
+  ],
+  [
+    "What constitutes an appropriate response when a diagnostic review reveals an uncertain permission boundary or missing control?",
+    "Do not expand the live boundary; narrow the test scope or repair the control gap before reconsidering expansion."
+  ],
+  [
+    "How should a team respond to the objection: \"If we keep these limits, we will never see the full benefit\"?",
+    "Explain that wider authority is a design choice requiring clear expected value and evidence, and identify the specific operational bottleneck first."
+  ],
+  [
+    "In October 2026, why did several major US banks report blocking third-party AI agents from customer accounts?",
+    "Reports indicated agent activity occurring outside explicit user instructions."
+  ],
+  [
+    "What security lesson does the June 2025 Microsoft 365 Copilot vulnerability (CVE-2025-32711) highlight regarding read access?",
+    "Unauthorized read capabilities can lead to data disclosure even without write permissions."
+  ],
+  [
+    "What was demonstrated in the November 2026 Hyundai Card and J.P. Morgan proof of concept?",
+    "An AI agent managing euro liquidity and requesting simulated foreign-exchange actions under a digitally signed treasury mandate in a test environment."
+  ],
+  [
+    "Why is wider authority over workflow actions not an inevitable reward for an AI agent's successful execution?",
+    "Expanding authority represents a new risk decision that requires explicit reasoning, an owner, and evaluation rather than automatic escalation."
+  ],
+  [
+    "What action should be taken if an AI pilot's operational purpose changes over time?",
+    "Review all granted permissions to prune unnecessary access and actions, maintaining boundaries through inspection and removal."
+  ],
+  [
+    "In human-AI task design, what is the primary drawback of forcing human reviewers to click \"Continue\" during routine lookups?",
+    "It creates unnecessary friction that interrupts focused work without offering a meaningful decision point."
+  ],
+  [
+    "What details must be preserved in an investigation pack when access limits stop an AI agent's execution?",
+    "The precise limit reached and the partial evidence gathered, allowing the human reviewer to resume or re-evaluate the task."
+  ],
+  [
+    "Why must working files created during an AI pilot investigation be managed carefully even under read-only permissions?",
+    "Retained working files can persist after the pilot, creating unintended data exposure outside the permitted task scope."
+  ],
+  [
+    "How does Meridian handle cases where a required information source is unavailable to the AI agent?",
+    "It initiates a structured handoff to a human investigator rather than searching for alternative, unvetted access routes."
+  ],
+  [
+    "In AI governance, what is the primary role of an operational owner when evaluating a proposed permission change?",
+    "Explaining how downstream recipients will interpret and rely upon the operational results produced by the new permission."
+  ],
+  [
+    "What is the primary role of a technical owner when evaluating a proposed permission change?",
+    "Verifying implementation mechanics, explaining account capabilities, and highlighting remaining uncertainties in plain language."
+  ],
+  [
+    "In a human-AI workflow, why should evidence precede any decision to grant broader action authority?",
+    "To verify that smaller offline controls or human-mediated exports cannot solve the underlying operational friction first."
+  ],
+  [
+    "What structural indicator should differentiate a draft AI finding from an accepted result for downstream recipients?",
+    "Clear, unambiguous status labeling so recipients can recognize unverified findings or open questions without verbal explanation."
+  ],
+  [
+    "How does an explicit service contract ensure safety during network timeouts in automated financial holds?",
+    "By binding request parameters to a durable intent identifier, checking authority at execution, and enforcing single-effect reconciliation."
+  ],
+  [
+    "What are the three action items recommended for enforcing autonomy boundaries on your first day?",
+    "Inspect one real permission, observe one human checkpoint, and review one proposed expansion in the autonomy review sheet."
+  ]
+]

@@ -1,0 +1,2261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="narrative">
+  <meta name="design-style" content="briefing">
+  <title>Prioritising Work and Coordinating Handoffs — Human–AI Operations Briefing</title>
+  <style>
+    :root {
+      color-scheme: light;
+
+      /* Page and surfaces: warm stone-white paper */
+      --background: #faf9f5;
+      --surface-container-low: #ffffff;
+      --surface-container: #f1efe8;
+      --surface-container-high: #e6e2d6;
+
+      /* Ink */
+      --on-surface: #17181a;
+      --on-surface-variant: #56585c;
+
+      /* Rules */
+      --outline: #17181a;
+      --outline-variant: #dedad0;
+
+      /* Accents */
+      --primary: #17181a;
+      --on-primary: #faf9f5;
+      --primary-container: #f2b705;
+      --on-primary-container: #17181a;
+      --secondary: #1f4e5f;
+      --secondary-soft: #eaf1f3;
+      --tertiary: #785008;
+      --tertiary-soft: #f5e6c4;
+      --error: #b42318;
+      --error-soft: #fdeceb;
+      --on-error: #ffffff;
+
+      /* Semantic */
+      --positive: #2b6e52;
+      --positive-soft: #e7f3ed;
+      --warning: #9a5b00;
+      --warning-soft: #fdf2db;
+
+      /* Focus ring */
+      --focus: #1f4e5f;
+
+      /* Data series */
+      --data-1: #1f4e5f;
+      --data-2: #d99000;
+      --data-3: #2b6e52;
+      --data-4: #b84a39;
+      --data-context: #c4bfb2;
+
+      /* Fonts */
+      --font-headline: 'Source Serif 4', Georgia, serif;
+      --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+      --font-label: 'Geist Mono', monospace;
+
+      /* Type scale (Narrative) */
+      --display-size: clamp(2.35rem, 1.4rem + 3.6vw, 4.1rem);
+      --headline-size: clamp(1.65rem, 1.2rem + 1.8vw, 2.35rem);
+      --subhead-size: clamp(1.1875rem, 1.05rem + 0.55vw, 1.45rem);
+      --body-size: clamp(1rem, 0.96rem + 0.22vw, 1.125rem);
+      --label-size: clamp(0.75rem, 0.72rem + 0.12vw, 0.8125rem);
+
+      /* Spacing scale (4pt base) */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 5.5rem;
+
+      /* Shape */
+      --rounded: 0.25rem;
+      --rounded-lg: 0.375rem;
+      --rounded-full: 0.25rem;
+
+      /* Style effects */
+      --section-rule: 1.5px solid var(--outline);
+      --card-border: 1px solid var(--outline-variant);
+      --badge-radius: 2px;
+      --heading-tracking: -0.02em;
+      --label-tracking: 0.08em;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.62;
+      -webkit-font-smoothing: antialiased;
+    }
+    header { position: static !important; }
+
+    /* Focus rings */
+    :focus-visible {
+      outline: 2.5px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    /* Main container */
+    .dossier-shell {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: var(--space-lg) var(--space-lg) var(--space-3xl);
+    }
+
+    .page-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-2xl);
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Typography */
+    h1, h2, h3, h4 {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      letter-spacing: var(--heading-tracking);
+      color: var(--on-surface);
+      margin: 0;
+    }
+    .display-title {
+      font-size: var(--display-size);
+      line-height: 1.07;
+      margin-bottom: var(--space-md);
+    }
+    h2.section-title {
+      font-size: var(--headline-size);
+      line-height: 1.13;
+      margin-bottom: var(--space-sm);
+    }
+    h3.sub-title {
+      font-size: var(--subhead-size);
+      line-height: 1.24;
+      margin-bottom: var(--space-xs);
+    }
+    p {
+      margin: 0 0 var(--space-md) 0;
+      max-width: 68ch;
+    }
+    p:last-child { margin-bottom: 0; }
+
+    .standfirst {
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: clamp(1.0625rem, 1rem + 0.35vw, 1.25rem);
+      line-height: 1.45;
+      color: var(--secondary);
+      max-width: 64ch;
+      margin-bottom: var(--space-lg);
+    }
+
+    /* Dossier bar (Treatment 1) */
+    .dossier-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      border-bottom: var(--section-rule);
+      padding-bottom: var(--space-sm);
+      margin-bottom: var(--space-lg);
+    }
+    .dossier-bar-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+    .dossier-pill {
+      display: inline-block;
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      font-family: var(--font-body);
+      font-weight: 700;
+      font-size: 0.6875rem;
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--badge-radius);
+      line-height: 1.2;
+    }
+    .dossier-meta {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      color: var(--on-surface-variant);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    /* Quick navigation strip inside header */
+    .jump-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+      margin-top: var(--space-md);
+      padding-top: var(--space-md);
+      border-top: var(--card-border);
+    }
+    .jump-link {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--secondary);
+      text-decoration: none;
+      padding: var(--space-xs) var(--space-sm);
+      border: var(--card-border);
+      border-radius: var(--rounded);
+      background: var(--surface-container-low);
+      min-height: 44px;
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+    }
+    .jump-link:hover {
+      background: var(--surface-container);
+      color: var(--on-surface);
+    }
+
+    /* Numbered index badges (Treatment 4) */
+    .index-num {
+      font-family: var(--font-label);
+      font-weight: 600;
+      font-size: var(--label-size);
+      color: var(--secondary);
+      background: var(--surface-container);
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--badge-radius);
+      display: inline-block;
+      letter-spacing: 0.04em;
+    }
+
+    /* Crisp white bordered figure cards (Treatment 3) */
+    .figure-card {
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+    }
+    .figure-card .value {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-variant-numeric: lining-nums tabular-nums;
+      font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+      line-height: 1.15;
+      color: var(--on-surface);
+    }
+
+    /* Warm stone methodology / empirical callout (Treatment 5) */
+    .aside-box {
+      background: var(--surface-container);
+      border-top: var(--section-rule);
+      padding: var(--space-lg);
+      border-radius: 0 0 var(--rounded-lg) var(--rounded-lg);
+    }
+    .aside-kicker {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: var(--label-tracking);
+      color: var(--tertiary);
+      margin-bottom: var(--space-xs);
+    }
+
+    /* Card grid */
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+      gap: var(--space-lg);
+    }
+
+    /* Two-column editorial split */
+    .split-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: var(--space-xl);
+      align-items: start;
+    }
+    .split-equal {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+
+    /* Container-queried module wrapper */
+    .module-wrapper {
+      container-type: inline-size;
+    }
+    .interactive-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-lg);
+    }
+    @container (min-width: 720px) {
+      .interactive-grid {
+        grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.25fr);
+        align-items: start;
+      }
+    }
+
+    /* Tags and chips */
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--rounded);
+      background: var(--tertiary-soft);
+      color: var(--tertiary);
+    }
+    .tag-slate {
+      background: var(--secondary-soft);
+      color: var(--secondary);
+    }
+    .tag-positive {
+      background: var(--positive-soft);
+      color: var(--positive);
+    }
+    .tag-error {
+      background: var(--error-soft);
+      color: var(--error);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-xs);
+      font-family: var(--font-body);
+      font-size: 0.9375rem;
+      font-weight: 600;
+      border-radius: var(--rounded);
+      padding: var(--space-sm) var(--space-md);
+      min-height: 44px;
+      cursor: pointer;
+      border: 1px solid var(--outline-variant);
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+      text-align: left;
+    }
+    .btn:hover:not(:disabled) {
+      background: var(--surface-container-high);
+    }
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: var(--secondary);
+      border-color: var(--secondary);
+    }
+    .btn.is-active {
+      background: var(--secondary);
+      color: var(--on-primary);
+      border-color: var(--secondary);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      align-items: center;
+    }
+
+    /* Tables */
+    .table-scroll {
+      overflow-x: auto;
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+    }
+    table.dossier-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.9375rem;
+    }
+    table.dossier-table thead th {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface);
+      background: var(--surface-container);
+      padding: var(--space-md);
+      border-bottom: var(--section-rule);
+    }
+    table.dossier-table tbody td {
+      padding: var(--space-md);
+      border-bottom: var(--card-border);
+      vertical-align: top;
+    }
+    table.dossier-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+    table.dossier-table tbody tr {
+      transition: background-color var(--dur-micro) var(--ease-out);
+    }
+    table.dossier-table tbody tr:hover {
+      background: var(--surface-container);
+    }
+
+    /* Empirical finding block */
+    .evidence-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+      gap: var(--space-md);
+      margin-top: var(--space-md);
+    }
+    .evidence-item {
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+    }
+    .evidence-label {
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--secondary);
+      margin-bottom: var(--space-xs);
+    }
+
+    /* Interactive backlog item selector */
+    .selector-list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+    .selector-card {
+      width: 100%;
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md);
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      min-height: 44px;
+      transition: background-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+    }
+    .selector-card:hover {
+      background: var(--surface-container);
+    }
+    .selector-card.is-selected {
+      background: var(--surface-container-low);
+      box-shadow: inset 4px 0 0 var(--primary-container), 0 0 0 1px var(--secondary);
+    }
+    .selector-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+    }
+    .selector-card-title {
+      font-family: var(--font-body);
+      font-weight: 700;
+      font-size: 1rem;
+      color: var(--on-surface);
+    }
+    .selector-card-sub {
+      font-size: 0.875rem;
+      color: var(--on-surface-variant);
+    }
+
+    /* Ladder rungs (Figure 7.1) */
+    .ladder-stack {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+    .ladder-rung {
+      width: 100%;
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      cursor: pointer;
+      text-align: left;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: var(--space-md);
+      align-items: center;
+      min-height: 54px;
+      transition: background-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+    }
+    .ladder-rung:hover {
+      background: var(--surface-container);
+    }
+    .ladder-rung.is-selected {
+      box-shadow: inset 4px 0 0 var(--secondary), 0 0 0 1px var(--secondary);
+      background: var(--secondary-soft);
+    }
+    .ladder-rung.is-broken {
+      box-shadow: inset 4px 0 0 var(--error);
+      background: var(--error-soft);
+    }
+    .ladder-rung-num {
+      font-family: var(--font-label);
+      font-weight: 600;
+      font-size: var(--label-size);
+      color: var(--on-primary-container);
+      background: var(--primary-container);
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--badge-radius);
+    }
+    .ladder-rung-title {
+      font-weight: 700;
+      color: var(--on-surface);
+    }
+    .ladder-rung-meta {
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      color: var(--on-surface-variant);
+    }
+
+    /* Intake simulator terminal preview */
+    .sim-screen {
+      background: var(--surface-container);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+    }
+    .sim-record {
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      font-family: var(--font-label);
+      font-size: 0.875rem;
+      line-height: 1.5;
+    }
+
+    /* Handoff Loop SVG diagram */
+    .loop-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--space-md);
+    }
+    .loop-svg {
+      width: 100%;
+      max-width: 420px;
+      height: auto;
+      display: block;
+    }
+    .loop-node {
+      cursor: pointer;
+    }
+    .loop-node-bg {
+      fill: var(--surface-container-low);
+      stroke: var(--outline-variant);
+      stroke-width: 1.5;
+      transition: fill var(--dur-micro) var(--ease-out), stroke var(--dur-micro) var(--ease-out);
+    }
+    .loop-node:hover .loop-node-bg {
+      fill: var(--surface-container);
+      stroke: var(--secondary);
+    }
+    .loop-node.is-active .loop-node-bg {
+      fill: var(--primary-container);
+      stroke: var(--outline);
+      stroke-width: 2;
+    }
+    .loop-node-label {
+      font-family: var(--font-body);
+      font-size: 12px;
+      font-weight: 700;
+      fill: var(--on-surface);
+      pointer-events: none;
+    }
+    .loop-node-num {
+      font-family: var(--font-label);
+      font-size: 10px;
+      font-weight: 600;
+      fill: var(--secondary);
+      pointer-events: none;
+    }
+    .loop-node.is-active .loop-node-num {
+      fill: var(--on-primary-container);
+    }
+
+    /* Form controls */
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+    .field-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--on-surface);
+    }
+    select.dossier-select,
+    textarea.dossier-textarea,
+    input.dossier-input {
+      font-family: var(--font-body);
+      font-size: 0.9375rem;
+      color: var(--on-surface);
+      background: var(--surface-container-low);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded);
+      padding: var(--space-sm) var(--space-md);
+      min-height: 44px;
+      width: 100%;
+    }
+    select.dossier-select {
+      padding-right: var(--space-xl);
+    }
+    textarea.dossier-textarea {
+      min-height: 88px;
+      resize: vertical;
+      line-height: 1.5;
+    }
+
+    /* Diagnostic question card */
+    .diag-row {
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+    .diag-options {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+    }
+
+    /* Playbook accordion / details */
+    details.playbook-item {
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md) var(--space-lg);
+    }
+    details.playbook-item summary {
+      cursor: pointer;
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: var(--subhead-size);
+      color: var(--on-surface);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-md);
+      min-height: 44px;
+    }
+    details.playbook-item summary::-webkit-details-marker { display: none; }
+    details.playbook-item[open] summary {
+      margin-bottom: var(--space-md);
+      padding-bottom: var(--space-sm);
+      border-bottom: var(--card-border);
+    }
+
+    /* Scroll reveal */
+    .reveal {
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity var(--dur-long) var(--ease-out), transform var(--dur-long) var(--ease-out);
+    }
+    .reveal.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Inline status message */
+    .status-banner {
+      padding: var(--space-md);
+      border-radius: var(--rounded);
+      border-left: 4px solid var(--secondary);
+      background: var(--secondary-soft);
+      font-size: 0.9375rem;
+    }
+    .status-banner.is-positive {
+      border-left-color: var(--positive);
+      background: var(--positive-soft);
+    }
+    .status-banner.is-warning {
+      border-left-color: var(--warning);
+      background: var(--warning-soft);
+    }
+    .status-banner.is-error {
+      border-left-color: var(--error);
+      background: var(--error-soft);
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 820px) {
+      .split-grid,
+      .split-equal {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+    @media (max-width: 640px) {
+      .dossier-shell {
+        padding: var(--space-md) var(--space-md) var(--space-2xl);
+      }
+      .figure-card,
+      .aside-box {
+        padding: var(--space-md);
+      }
+      .ladder-rung {
+        grid-template-columns: auto minmax(0, 1fr);
+      }
+      .ladder-rung-meta {
+        grid-column: 1 / -1;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+      .reveal {
+        opacity: 1;
+        transform: none;
+      }
+    }
+  </style>
+
+<script>
+  window.notebookAppApi = {
+    getAppState() {
+      return JSON.parse(sessionStorage.getItem('human-ai:briefing:07'));
+    },
+    setAppState(state) {
+      sessionStorage.setItem('human-ai:briefing:07', JSON.stringify(state));
+    },
+    triggerFileDownload({ content, filename }) {
+      const file = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(file);
+      link.download = filename;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    }
+  };
+</script>
+</head>
+<body>
+  <div class="dossier-shell">
+    <div class="page-grid">
+
+      <!-- OPENING DOSSIER HEADER -->
+      <header class="figure-card">
+        <div class="dossier-bar">
+          <div class="dossier-bar-left">
+            <span class="dossier-pill">Briefing</span>
+            <span class="dossier-meta">Chapter 07 · Leading Human–AI Teams</span>
+          </div>
+          <span class="dossier-meta">Meridian Field Guide &amp; Interactive Dossier</span>
+        </div>
+
+        <h1 class="display-title">Prioritising Work and Coordinating Handoffs</h1>
+        <p class="standfirst">
+          Choose product improvements by the operational obstacle they remove—and carry the unanswered question, evidence limits, and decision owner intact into the recipient’s next step.
+        </p>
+
+        <div class="split-grid">
+          <div>
+            <p>
+              Salma had a voice summary, a wider source search, and a new intake agent waiting on her Product Backlog. Before she even opened it, Nadia brought two requests already stuck in Meridian’s pilot queue: one had arrived without a terminal identifier, and the other belonged to a different kind of operational problem. Nadia would have to contact both senders before she could even return them.
+            </p>
+            <p>
+              Soon after the intake review, a second failure surfaced: three different summaries of the same waiting case reached Operations with three conflicting questions. Both problems exposed the same rule of human–AI delivery—an automated draft or status update helps only when it moves a named person closer to a real decision.
+            </p>
+          </div>
+
+          <aside class="aside-box" aria-label="Chapter core takeaways">
+            <div class="aside-kicker">If You Remember Nothing Else</div>
+            <div style="display: flex; flex-direction: column; gap: var(--space-md); margin-top: var(--space-sm);">
+              <div>
+                <span class="index-num">01</span>
+                <p style="margin-top: var(--space-xs); font-size: 0.9375rem;">
+                  <strong>Separate backlog from queue:</strong> order product changes in the backlog and manage live investigations through the operational queue.
+                </p>
+              </div>
+              <div>
+                <span class="index-num">02</span>
+                <p style="margin-top: var(--space-xs); font-size: 0.9375rem;">
+                  <strong>Preserve the decision core:</strong> show the waiting question, its recipient, and the limits of the evidence in any handoff digest.
+                </p>
+              </div>
+              <div>
+                <span class="index-num">03</span>
+                <p style="margin-top: var(--space-xs); font-size: 0.9375rem;">
+                  <strong>Keep authority with owners:</strong> permission to use a change, acceptance of a result, and the operational decision stay with designated owners.
+                </p>
+              </div>
+            </div>
+          </aside>
+        </div>
+
+        <nav class="jump-nav" aria-label="Briefing sections">
+          <a class="jump-link" href="#sec-backlog">01 Backlog Ordering</a>
+          <a class="jump-link" href="#sec-ladder">02 Dependency Ladder</a>
+          <a class="jump-link" href="#sec-intake">03 Intake Slice Test</a>
+          <a class="jump-link" href="#sec-handoffs">04 Conflicting Summaries</a>
+          <a class="jump-link" href="#sec-loop">05 Handoff Loop &amp; Status</a>
+          <a class="jump-link" href="#sec-diagnostic">06 Diagnostic &amp; Playbook</a>
+        </nav>
+      </header>
+
+      <!-- SECTION 01: ADAPTIVE EXECUTION & BACKLOG ORDERING -->
+      <section id="sec-backlog" class="reveal">
+        <div class="dossier-bar">
+          <div class="dossier-bar-left">
+            <span class="dossier-pill">01 · Backlog Triage</span>
+            <span class="dossier-meta">Goal-Driven Ordering &amp; Adaptive Burden</span>
+          </div>
+          <span class="dossier-meta">Table 7.1 · Table 7.3 · GDS Copilot Trial</span>
+        </div>
+
+        <h2 class="section-title">An agent can make every proposal look polished—so order against the real constraint</h2>
+        <p class="standfirst">
+          Salma owned the Product Backlog while Tariq sponsored the Retail outcome. Several proposed features had “quick” in the title, yet none asked whose time they would actually save.
+        </p>
+
+        <p>
+          An ATM hardware investigation is operational work flowing through the current service; improving the intake check is product work changing how future investigations enter it. Keeping a concrete <strong>Product Goal</strong> above the backlog—enabling the service planner to establish installed hardware identity with less avoidable reconstruction—gave Salma, Maya, Nadia, and Hana a fair yardstick to judge competing ideas.
+        </p>
+
+        <!-- Table 7.1 -->
+        <div class="table-scroll" style="margin: var(--space-lg) 0;">
+          <table class="dossier-table">
+            <thead>
+              <tr>
+                <th style="width: 28%;">Existing Delivery Discipline</th>
+                <th>What Adaptive Execution Adds (Ask Whether the Service Needs It)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Clear purpose &amp; ownership</strong></td>
+                <td>Returned evidence may change the route, so delegated choices and tool boundaries must remain inspectable.</td>
+              </tr>
+              <tr>
+                <td><strong>Quality &amp; acceptance</strong></td>
+                <td>Repeated runs, changed routes, and versioned configurations require task-relevant evaluation—not one deterministic test.</td>
+              </tr>
+              <tr>
+                <td><strong>Work state &amp; recovery</strong></td>
+                <td>Tool failure and partial results require durable state; where action is permitted, uncertain completion also needs reconciliation and selective restart.</td>
+              </tr>
+              <tr>
+                <td><strong>Coordination</strong></td>
+                <td>Multi-agent or multi-tool designs add conflict, synthesis, and resource-budget work instead of removing coordination.</td>
+              </tr>
+              <tr>
+                <td><strong>Value</strong></td>
+                <td>Local generation gains must include review, supervision, recovery, and comparison against the simpler adequate alternative.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Interactive Backlog Comparator -->
+        <div class="figure-card module-wrapper">
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--space-sm); margin-bottom: var(--space-md);">
+            <div>
+              <span class="index-num">Interactive Explorer</span>
+              <h3 class="sub-title" style="margin-top: var(--space-xs);">Salma’s Backlog: Test Each Candidate Against Meridian’s Constraint</h3>
+            </div>
+            <span class="tag tag-slate">Goal: Less avoidable reconstruction</span>
+          </div>
+
+          <div class="interactive-grid">
+            <div class="selector-list" id="backlog-list" role="listbox" aria-label="Backlog improvement candidates">
+              <!-- Populated by JS -->
+            </div>
+
+            <div class="figure-card" style="background: var(--surface-container);" id="backlog-detail" aria-live="polite">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Empirical Evidence: UK GDS -->
+        <div class="aside-box" style="margin-top: var(--space-lg);">
+          <div class="aside-kicker">Empirical Check · UK Government Digital Service Copilot Experiment</div>
+          <h3 class="sub-title">A useful tool still needs a task choice</h3>
+          <div class="evidence-grid">
+            <div class="evidence-item">
+              <div class="evidence-label">The Finding</div>
+              <p style="font-size: 0.9375rem;">
+                Provided Microsoft 365 Copilot licences to <strong>20,000 employees</strong> (30 Sep–31 Dec 2024). Its June 2025 report estimated <strong>26 minutes/day</strong> in user-reported savings across 7,115 survey respondents, while noting limits with complex, nuanced, and data-heavy work.
+              </p>
+            </div>
+            <div class="evidence-item">
+              <div class="evidence-label">The Evidence Limit</div>
+              <p style="font-size: 0.9375rem;">
+                This was a broad assistant trial—not evidence about an autonomous agent backlog, nor could it establish how the reported time saved was actually spent in a specific operational service.
+              </p>
+            </div>
+            <div class="evidence-item">
+              <div class="evidence-label">The Bilingual Move</div>
+              <p style="font-size: 0.9375rem;">
+                When deploying a capability, ask which task should change first, who receives the result, and how that person’s work improves. Never copy a survey average as your measured service baseline.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 02: OUTCOME DEPENDENCY LADDER -->
+      <section id="sec-ladder" class="reveal">
+        <div class="dossier-bar">
+          <div class="dossier-bar-left">
+            <span class="dossier-pill">02 · Dependency Analysis</span>
+            <span class="dossier-meta">Figure 7.1 · Outcome Dependency Ladder</span>
+          </div>
+          <span class="dossier-meta">Table 7.2 · Danske Bank MCP</span>
+        </div>
+
+        <h2 class="section-title">Work backward from the useful decision—not forward from what AI can generate</h2>
+        <p class="standfirst">
+          If a proposed agent finishes at “draft generated,” the remaining steps have not disappeared; they have been left for somebody else.
+        </p>
+        <p>
+          The outcome dependency ladder connects a proposed feature to the work that must follow it. Read it backward from the recipient’s decision to expose missing prerequisites; read it forward to test whether a completed technical step actually has a usable route to an operational result.
+        </p>
+
+        <div class="figure-card module-wrapper">
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-md); margin-bottom: var(--space-lg);">
+            <div>
+              <span class="index-num">Figure 7.1 · Interactive</span>
+              <h3 class="sub-title" style="margin-top: var(--space-xs);">Meridian Outcome Dependency Ladder</h3>
+            </div>
+            <div class="btn-row" role="group" aria-label="Ladder trace mode">
+              <button type="button" class="btn is-active" id="btn-mode-backward" onclick="setLadderMode('backward')">Backward: Find Missing Prerequisite</button>
+              <button type="button" class="btn" id="btn-mode-forward" onclick="setLadderMode('forward')">Forward: Where “Draft Only” Stalls</button>
+            </div>
+          </div>
+
+          <div class="interactive-grid">
+            <div class="ladder-stack" id="ladder-rungs">
+              <!-- Populated by JS -->
+            </div>
+
+            <div class="figure-card" style="background: var(--surface-container);" id="ladder-detail" aria-live="polite">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Empirical Evidence: Danske Bank MCP -->
+        <div class="aside-box" style="margin-top: var(--space-lg);">
+          <div class="aside-kicker">Empirical Check · Connecting an Agent to an Existing Banking Interface</div>
+          <h3 class="sub-title">Authentication alone does not settle authority for a particular action</h3>
+          <div class="evidence-grid">
+            <div class="evidence-item">
+              <div class="evidence-label">The Finding</div>
+              <p style="font-size: 0.9375rem;">
+                On 21 October 2026, Danske Bank announced a Model Context Protocol (MCP) server connecting business customers’ AI solutions to its Premium APIs (balances, transaction analysis, cash-flow forecasts) after onboarding, certificates, and mock-data testing.
+              </p>
+            </div>
+            <div class="evidence-item">
+              <div class="evidence-label">The Evidence Limit</div>
+              <p style="font-size: 0.9375rem;">
+                This is a bank announcement without an independent outcome comparison. Listed read-style information tasks do not prove that every connected capability is read-only or safe for another customer context.
+              </p>
+            </div>
+            <div class="evidence-item">
+              <div class="evidence-label">The Bilingual Move</div>
+              <p style="font-size: 0.9375rem;">
+                Put one recipient need on the backlog first. Identify the permitted interface, data scope, action boundary, and acceptance evidence before commissioning the connection.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 03: ONE INTAKE CYCLE -->
+      <section id="sec-intake" class="reveal">
+        <div class="dossier-bar">
+          <div class="dossier-bar-left">
+            <span class="dossier-pill">03 · Tested Slice</span>
+            <span class="dossier-meta">One Intake Cycle With Real Senders</span>
+          </div>
+          <span class="dossier-meta">Table 7.4 · FCA Live Testing Cohort</span>
+        </div>
+
+        <h2 class="section-title">Test a smaller promise with its sender before building an autonomous agent</h2>
+        <p class="standfirst">
+          Salma kept the voice summary on the backlog and committed the next Sprint to a narrow slice: supply a usable identifier, or reach a person who can help before the request consumes investigation time.
+        </p>
+
+        <p>
+          During the Sprint, the team hit a real constraint: the shared component owner could not supply saved drafts, and the first build lost the sender’s original submission upon correction. Rather than stalling or overbuilding, Maya and the developers renegotiated the route—keeping the original intake record and linking the correction to it. Then, at the Sprint Review, a live sender paused at the label <em>“asset support,”</em> expecting a technician rather than intake routing help. Putting real examples in front of a real sender caught what internal demos missed.
+        </p>
+
+        <!-- Interactive Intake Simulator -->
+        <div class="figure-card module-wrapper">
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--space-sm); margin-bottom: var(--space-md);">
+            <div>
+              <span class="index-num">Interactive Simulation</span>
+              <h3 class="sub-title" style="margin-top: var(--space-xs);">Meridian Intake Slice: Replay Contrasting Sender Cases</h3>
+            </div>
+            <span class="tag">Constructed teaching sequence</span>
+          </div>
+
+          <div class="split-equal" style="margin-bottom: var(--space-md);">
+            <div class="field-group">
+              <label class="field-label" for="intake-case-select">1. Choose Contrasting Request Case</label>
+              <select id="intake-case-select" class="dossier-select" onchange="updateIntakeSim()">
+                <option value="complete">Case A · Complete Terminal Identifier (ATM-4092-B)</option>
+                <option value="missing">Case B · Missing Terminal Identifier (Blank field)</option>
+                <option value="ambiguous">Case C · Ambiguous Asset Description (“Lobby unit fault”)</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="intake-build-select">2. Select Build Stage to Inspect</label>
+              <select id="intake-build-select" class="dossier-select" onchange="updateIntakeSim()">
+                <option value="first">First Build (Before History Preservation Fix)</option>
+                <option value="revised">Revised Sprint Build (Linked Correction + Hold Cleared)</option>
+                <option value="postreview" selected>Post-Review Build (Clearer Human Route Label)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="sim-screen" id="intake-sim-output" aria-live="polite">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Empirical Evidence: FCA Live Testing -->
+        <div class="aside-box" style="margin-top: var(--space-lg);">
+          <div class="aside-kicker">Empirical Check · Live Testing Within Explicit Limits</div>
+          <h3 class="sub-title">Record what live testing permits—and when the decision returns for review</h3>
+          <div class="evidence-grid">
+            <div class="evidence-item">
+              <div class="evidence-label">The Finding</div>
+              <p style="font-size: 0.9375rem;">
+                On 21 April 2026, the UK Financial Conduct Authority announced eight firms in the second cohort of its AI Live Testing programme (covering agentic payments, AML detection, and KYC checks), scheduling an evaluation report for Q1 2027.
+              </p>
+            </div>
+            <div class="evidence-item">
+              <div class="evidence-label">The Evidence Limit</div>
+              <p style="font-size: 0.9375rem;">
+                The announcement names selected firms, planned tests, and reporting schedule—it provides zero performance outcomes or proof of live effectiveness yet.
+              </p>
+            </div>
+            <div class="evidence-item">
+              <div class="evidence-label">The Bilingual Move</div>
+              <p style="font-size: 0.9375rem;">
+                Before exposing a pilot change, document the activity permitted, the live question being investigated, who holds authority to pause it, and the date the decision returns for review.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 04: EVERYONE HAD AN UPDATE -->
+      <section id="sec-handoffs" class="reveal">
+        <div class="dossier-bar">
+          <div class="dossier-bar-left">
+            <span class="dossier-pill">04 · Daily Coordination</span>
+            <span class="dossier-meta">Why Dashboards Cannot Choose the Conversation</span>
+          </div>
+          <span class="dossier-meta">Table 7.5 · Three Scrum Decisions</span>
+        </div>
+
+        <h2 class="section-title">Everyone had an update, yet nobody could answer which case moves today</h2>
+        <p class="standfirst">
+          A board status reading “Waiting for Operations” named a broad dependency while keeping the actual question, recipient, and cost of waiting out of view.
+        </p>
+
+        <p>
+          In the next cycle’s daily coordination meeting, Maya summarized completed agent runs and passed checks. Nadia held her oldest active pack beside the board and asked two blunt questions: <em>“Which pack can we move toward acceptance today? And what needs to change for that to happen?”</em>
+        </p>
+        <p>
+          The digest didn’t contain the answer. Worse, when the team compared notes, they discovered that local summaries had compressed the handoff differently—sending three conflicting questions to Hana in Operations about the exact same case. They also retired a misleading standard sentence from the digest: <em>“No blockers reported by the agent”</em> actually meant only <em>“No tool failure recorded.”</em>
+        </p>
+
+        <!-- Interactive 3-Summary Comparison -->
+        <div class="figure-card module-wrapper">
+          <div style="margin-bottom: var(--space-md);">
+            <span class="index-num">Case Inspection</span>
+            <h3 class="sub-title" style="margin-top: var(--space-xs);">Three Summaries Reached Hana With Three Different Questions</h3>
+            <p style="font-size: 0.9375rem; color: var(--on-surface-variant); margin-bottom: 0;">
+              Select each summary that left Meridian to see how shortening the digest changed what Hana thought she was being asked to do.
+            </p>
+          </div>
+
+          <div class="btn-row" role="group" aria-label="Choose handoff summary version" style="margin-bottom: var(--space-md);">
+            <button type="button" class="btn is-active" id="btn-sum-1" onclick="selectSummary(0)">Summary 1: “Confirm serial number”</button>
+            <button type="button" class="btn" id="btn-sum-2" onclick="selectSummary(1)">Summary 2: “Resolve inconsistency”</button>
+            <button type="button" class="btn" id="btn-sum-3" onclick="selectSummary(2)">Summary 3: “Dated replacement check”</button>
+          </div>
+
+          <div id="summary-comparison-panel" class="figure-card" style="background: var(--surface-container);" aria-live="polite">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Table 7.5 -->
+        <div class="table-scroll" style="margin-top: var(--space-lg);">
+          <table class="dossier-table">
+            <thead>
+              <tr>
+                <th style="width: 26%;">Conversation</th>
+                <th style="width: 37%;">Evidence to Bring</th>
+                <th>Decision It Should Support</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Coordinate the coming work</strong></td>
+                <td>Goal, oldest open items, team capacity, and actual human/tool dependencies.</td>
+                <td>What to finish, start, stop, or clarify next.</td>
+              </tr>
+              <tr>
+                <td><strong>Inspect outcomes with stakeholders</strong></td>
+                <td>Usable capability, accepted results, and real service observations.</td>
+                <td>What to retain, change, or investigate further.</td>
+              </tr>
+              <tr>
+                <td><strong>Improve the method</strong></td>
+                <td>A concrete episode, its preserved history, and the people affected.</td>
+                <td>A testable change to the team’s working agreement.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SECTION 05: DECISION HANDOFF LOOP & STATUS TRANSLATOR -->
+      <section id="sec-loop" class="reveal">
+        <div class="dossier-bar">
+          <div class="dossier-bar-left">
+            <span class="dossier-pill">05 · Closing the Loop</span>
+            <span class="dossier-meta">Figure 7.2 · Decision Handoff Loop &amp; Table 7.6</span>
+          </div>
+          <span class="dossier-meta">NASA · BMO · Danske Bank / MAS</span>
+        </div>
+
+        <h2 class="section-title">Close the handoff loop around a named decision owner and response point</h2>
+        <p class="standfirst">
+          A handoff remains open when a meeting ends with “Operations to confirm” and no recipient knows which physical fact is required or when silence forces a replan.
+        </p>
+
+        <p>
+          Karim, the Scrum Master, protected dissent by asking Nadia to show the actual request and Maya to explain the summary without turning the review into blame. Together with Hana, they rebuilt the handoff around Figure 7.2: preserving the exact question beside the source reference, naming the decision it unlocks, and issuing versioned replacements if a finding shifts mid-wait.
+        </p>
+
+        <!-- Interactive Decision Handoff Loop (Figure 7.2) -->
+        <div class="figure-card module-wrapper" style="margin-bottom: var(--space-lg);">
+          <div style="margin-bottom: var(--space-md);">
+            <span class="index-num">Figure 7.2 · Interactive Cycle</span>
+            <h3 class="sub-title" style="margin-top: var(--space-xs);">The Five-Step Decision Handoff Loop</h3>
+          </div>
+
+          <div class="interactive-grid">
+            <div class="loop-container">
+              <svg class="loop-svg" viewBox="0 0 400 380" role="img" aria-label="Five-step cycle connecting observation, specific question, decision owner, action and record, and follow-up">
+                <!-- Connecting cycle circle -->
+                <circle cx="200" cy="195" r="120" fill="none" stroke="var(--outline-variant)" stroke-width="2" stroke-dasharray="6 4"></circle>
+                <!-- Center label -->
+                <text x="200" y="188" text-anchor="middle" font-family="var(--font-label)" font-size="11" font-weight="600" fill="var(--secondary)">CLOSED LOOP</text>
+                <text x="200" y="206" text-anchor="middle" font-family="var(--font-headline)" font-size="14" font-weight="600" fill="var(--on-surface)">Usable Decision</text>
+
+                <!-- Step 1: Top -->
+                <g class="loop-node is-active" id="loop-node-0" onclick="selectLoopStep(0)" tabindex="0" role="button" aria-label="Step 1: Observation" onkeydown="handleLoopKey(event, 0)">
+                  <rect class="loop-node-bg" x="128" y="24" width="144" height="52" rx="6"></rect>
+                  <text class="loop-node-num" x="200" y="42" text-anchor="middle">01 · OBSERVATION</text>
+                  <text class="loop-node-label" x="200" y="61" text-anchor="middle">Missing Fact &amp; Pack</text>
+                </g>
+
+                <!-- Step 2: Top Right -->
+                <g class="loop-node" id="loop-node-1" onclick="selectLoopStep(1)" tabindex="0" role="button" aria-label="Step 2: Specific Question" onkeydown="handleLoopKey(event, 1)">
+                  <rect class="loop-node-bg" x="248" y="128" width="140" height="52" rx="6"></rect>
+                  <text class="loop-node-num" x="318" y="146" text-anchor="middle">02 · QUESTION</text>
+                  <text class="loop-node-label" x="318" y="165" text-anchor="middle">Exact Confirmation</text>
+                </g>
+
+                <!-- Step 3: Bottom Right -->
+                <g class="loop-node" id="loop-node-2" onclick="selectLoopStep(2)" tabindex="0" role="button" aria-label="Step 3: Decision Owner" onkeydown="handleLoopKey(event, 2)">
+                  <rect class="loop-node-bg" x="218" y="274" width="150" height="52" rx="6"></rect>
+                  <text class="loop-node-num" x="293" y="292" text-anchor="middle">03 · OWNER</text>
+                  <text class="loop-node-label" x="293" y="311" text-anchor="middle">Authority Record</text>
+                </g>
+
+                <!-- Step 4: Bottom Left -->
+                <g class="loop-node" id="loop-node-3" onclick="selectLoopStep(3)" tabindex="0" role="button" aria-label="Step 4: Action and Record" onkeydown="handleLoopKey(event, 3)">
+                  <rect class="loop-node-bg" x="32" y="274" width="150" height="52" rx="6"></rect>
+                  <text class="loop-node-num" x="107" y="292" text-anchor="middle">04 · ACTION</text>
+                  <text class="loop-node-label" x="107" y="311" text-anchor="middle">Versioned Record</text>
+                </g>
+
+                <!-- Step 5: Top Left -->
+                <g class="loop-node" id="loop-node-4" onclick="selectLoopStep(4)" tabindex="0" role="button" aria-label="Step 5: Follow-up" onkeydown="handleLoopKey(event, 4)">
+                  <rect class="loop-node-bg" x="12" y="128" width="140" height="52" rx="6"></rect>
+                  <text class="loop-node-num" x="82" y="146" text-anchor="middle">05 · FOLLOW-UP</text>
+                  <text class="loop-node-label" x="82" y="165" text-anchor="middle">Response Point</text>
+                </g>
+              </svg>
+              <div class="btn-row" aria-label="Loop step navigation">
+                <button type="button" class="btn" onclick="stepLoop(-1)">Previous Step</button>
+                <button type="button" class="btn btn-primary" onclick="stepLoop(1)">Next Step</button>
+              </div>
+            </div>
+
+            <div class="figure-card" style="background: var(--surface-container);" id="loop-detail" aria-live="polite">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive Status Shorthand Translator (Table 7.6) -->
+        <div class="figure-card module-wrapper">
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-md); margin-bottom: var(--space-md);">
+            <div>
+              <span class="index-num">Table 7.6 · Interactive Translator</span>
+              <h3 class="sub-title" style="margin-top: var(--space-xs);">Translate Vague Status Shorthand Into a Usable Handoff Record</h3>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn is-active" id="btn-status-shorthand" onclick="setTranslatorView('shorthand')">Show Ambiguous Shorthand</button>
+              <button type="button" class="btn" id="btn-status-usable" onclick="setTranslatorView('usable')">Show Repaired Handoff Record</button>
+            </div>
+          </div>
+
+          <div class="table-scroll">
+            <table class="dossier-table" id="translator-table">
+              <!-- Populated by JS -->
+            </table>
+          </div>
+        </div>
+
+        <!-- Three concise external governance anchors -->
+        <div class="card-grid" style="margin-top: var(--space-lg);">
+          <article class="aside-box">
+            <div class="aside-kicker">Interface Mismatch · NASA Mars Climate Orbiter (1999)</div>
+            <h3 class="sub-title">An interface agreement needs a working conversation</h3>
+            <p style="font-size: 0.9375rem; margin-top: var(--space-xs);">
+              A ground-software handoff sent English units to an interface expecting metric. <strong>Bilingual move:</strong> put one live handoff in front of sender and recipient separately and compare what each thinks the fields permit.
+            </p>
+          </article>
+
+          <article class="aside-box">
+            <div class="aside-kicker">Human Judgment · BMO Triage Tool (Nov 2026)</div>
+            <h3 class="sub-title">Keep decision ownership visible</h3>
+            <p style="font-size: 0.9375rem; margin-top: var(--space-xs);">
+              BMO’s in-house agentic tool triages credit-card issues while the employee owns the customer outcome. <strong>Bilingual move:</strong> test whether the receiving employee can see what remains open before deciding.
+            </p>
+          </article>
+
+          <article class="aside-box">
+            <div class="aside-kicker">Action Checkpoints · Danske / Mastercard &amp; MAS SAFR (2026)</div>
+            <h3 class="sub-title">When the handoff leads to a payment</h3>
+            <p style="font-size: 0.9375rem; margin-top: var(--space-xs);">
+              A Sept 2026 live AI payment demo and MAS’s SAFR runtime white paper highlight pre-execution checkpoints. <strong>Bilingual move:</strong> state what the instruction permits, which checks apply, and who can stop execution before funds move.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <!-- SECTION 06: DIAGNOSTIC, COORDINATION AGREEMENT & RESISTANCE PLAYBOOK -->
+      <section id="sec-diagnostic" class="reveal">
+        <div class="dossier-bar">
+          <div class="dossier-bar-left">
+            <span class="dossier-pill">06 · Diagnostic &amp; Field Readiness</span>
+            <span class="dossier-meta">Can This Choice Reach Its Recipient?</span>
+          </div>
+          <span class="dossier-meta">Coordination Agreement · Resistance Playbook</span>
+        </div>
+
+        <h2 class="section-title">Test one proposed improvement and one waiting case before committing capacity</h2>
+        <p class="standfirst">
+          If the need is unclear, return to the problem. If authority or a critical dependency is missing, narrow the experiment or resolve it with its owner—never manufacture a second priority list.
+        </p>
+
+        <!-- Interactive 5-Question Diagnostic Tool (persisted via notebookAppApi) -->
+        <div class="figure-card" style="margin-bottom: var(--space-xl);">
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--space-md); margin-bottom: var(--space-md);">
+            <div>
+              <span class="index-num">Diagnostic Readiness Audit</span>
+              <h3 class="sub-title" style="margin-top: var(--space-xs);">Five Questions Before Committing Delivery or Operational Action</h3>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn" onclick="loadDiagnosticPreset('intake')">Preset: Meridian Intake Slice</button>
+              <button type="button" class="btn" onclick="loadDiagnosticPreset('voice')">Preset: Unvalidated Voice Summary</button>
+              <button type="button" class="btn" id="btn-reset-diag" onclick="resetDiagnostic(this)">Reset Audit</button>
+            </div>
+          </div>
+
+          <div class="split-grid">
+            <div style="display: flex; flex-direction: column; gap: var(--space-md);">
+              <div class="field-group">
+                <label class="field-label" for="diag-case-title">Proposal or Waiting Case Under Review</label>
+                <input type="text" id="diag-case-title" class="dossier-input" oninput="updateDiagTitle(this.value)" placeholder="e.g., Required terminal identifier check + human help route">
+              </div>
+
+              <div id="diag-questions-list" style="display: flex; flex-direction: column; gap: var(--space-sm);">
+                <!-- Populated by JS -->
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="diag-notes">Field Notes / Authority Record Reference</label>
+                <textarea id="diag-notes" class="dossier-textarea" oninput="updateDiagNotes(this.value)" placeholder="Record who owns the operational wait, which version is active, or what observation would reverse the order."></textarea>
+              </div>
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: var(--space-md);">
+              <div class="figure-card" style="background: var(--surface-container);" id="diag-verdict-box" aria-live="polite">
+                <!-- Populated by JS -->
+              </div>
+
+              <div class="aside-box">
+                <div class="aside-kicker">Meridian Worked Coordination Agreement</div>
+                <ul style="margin: var(--space-sm) 0 0 var(--space-md); padding: 0; font-size: 0.9375rem; display: flex; flex-direction: column; gap: var(--space-xs);">
+                  <li><strong>Preparation:</strong> Maya verifies execution digest; Nadia supplies review state &amp; oldest active cases.</li>
+                  <li><strong>Escalation:</strong> Raise material gaps immediately with the authority-record owner; never infer permission changes from meeting notes.</li>
+                  <li><strong>Versioned record:</strong> Link pending question, pack version, and recipient. If the question shifts, mark the earlier handoff <em>superseded</em>.</li>
+                  <li><strong>Timing &amp; silence:</strong> Name the review point; if it passes silently, Nadia records the blocked question and the team reorders or escalates.</li>
+                </ul>
+              </div>
+
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary" onclick="exportDiagnosticBrief()">Export Readiness Brief (.txt)</button>
+                <span id="export-feedback" class="dossier-meta" role="status" aria-live="polite"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Resistance Playbook -->
+        <div style="display: flex; flex-direction: column; gap: var(--space-md); margin-bottom: var(--space-xl);">
+          <h3 class="sub-title">The Resistance Playbook: Bilingual Responses to Common Objections</h3>
+
+          <details class="playbook-item" open>
+            <summary>
+              <span>“Every stakeholder says their request is urgent. How can the Product Owner choose without disappointing someone?”</span>
+              <span class="tag">Playbook 01</span>
+            </summary>
+            <p>
+              <strong>The Bilingual Response:</strong> Ask what happens if each request waits, which service outcome it supports, and what evidence makes it urgent. The Product Owner can then explain the order and what taking on a new request would displace. Where a decision exceeds that authority, escalate the specific trade-off instead of accepting every promise.
+            </p>
+            <p style="font-size: 0.9375rem; color: var(--on-surface-variant);">
+              Give stakeholders a reason they can examine, name the affected commitment, and state what observation would change the order.
+            </p>
+          </details>
+
+          <details class="playbook-item">
+            <summary>
+              <span>“Surely human–AI work requires a new governance meeting. The risks are different.”</span>
+              <span class="tag">Playbook 02</span>
+            </summary>
+            <p>
+              <strong>The Bilingual Response:</strong> Some decisions may need a different authority or specialist input. Identify those decisions and their evidence first—then decide whether an existing conversation can handle them or whether a new forum has a clear purpose.
+            </p>
+            <p style="font-size: 0.9375rem; color: var(--on-surface-variant);">
+              A recurring calendar invitation—even accepted by very senior people—is an unusually expensive way to store an unanswered question. At the same time, protect the disagreement through which people learn rather than flattening it into a summary.
+            </p>
+          </details>
+        </div>
+
+        <!-- Your First Call Monday -->
+        <div class="figure-card" style="border-top: 3px solid var(--primary-container);">
+          <div class="aside-kicker" style="color: var(--secondary);">Action Checklist · Your First Call Monday</div>
+          <div class="card-grid" style="margin-top: var(--space-md);">
+            <div>
+              <span class="index-num">Monday 01</span>
+              <h4 style="margin: var(--space-xs) 0;">Choose the next use of scarce attention</h4>
+              <p style="font-size: 0.9375rem;">
+                Compare a proposed capability with the current service constraint. Ask its intended recipient what changes in their work and explain clearly what waits.
+              </p>
+            </div>
+            <div>
+              <span class="index-num">Monday 02</span>
+              <h4 style="margin: var(--space-xs) 0;">Inspect one live handoff</h4>
+              <p style="font-size: 0.9375rem;">
+                Put its summary beside the underlying request. Preserve the question, decision owner, status, and response point; clarify any disputed approval before anyone relies on it.
+              </p>
+            </div>
+            <div>
+              <span class="index-num">Monday 03</span>
+              <h4 style="margin: var(--space-xs) 0;">Observe the result in use</h4>
+              <p style="font-size: 0.9375rem;">
+                Try the selected slice with a real sender and recipient. Record what the demonstration establishes—and what still requires live operating evidence.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SOURCES FOOTER -->
+      <footer class="aside-box" aria-label="Chapter sources">
+        <div class="aside-kicker">Chapter Sources &amp; Attribution</div>
+        <p style="font-size: 0.875rem; color: var(--on-surface-variant); max-width: 85ch;">
+          Built from Chapter 7 (“Prioritising Work and Coordinating Handoffs”) of <em>Leading Human–AI Teams</em>. Grounded in: Ken Schwaber &amp; Jeff Sutherland, <em>The Scrum Guide</em> (Nov 2020); UK Government Digital Service, <em>Microsoft 365 Copilot Experiment Cross-Government Findings Report</em> (2 June 2025, gov.uk); Danske Bank announcement on AI agent banking via Model Context Protocol (21 Oct 2026, danskebank.com); UK Financial Conduct Authority, <em>AI Live Testing Second Cohort</em> (21 April 2026, fca.org.uk); NASA Mars Climate Orbiter Mishap Investigation Board, <em>Phase I Report</em> (10 Nov 1999, discovery.larc.nasa.gov); BMO Newsroom &amp; PYMNTS coverage of BMO’s in-house agentic credit-card triage tool (6 Nov 2026); Mastercard &amp; Forbes coverage of the Danish AI-agent Mastercard coffee-tasting demonstration (Sept–Oct 2026); and Monetary Authority of Singapore, <em>Safeguards for Agentic Finance at Runtime (SAFR)</em> white paper (3 July 2026, mas.gov.sg).
+        </p>
+      </footer>
+
+    </div>
+  </div>
+
+  <api-shim></api-shim>
+  <script>
+    /* ============================================================
+       DATA DEFINITIONS (backtick template literals for safety)
+       ============================================================ */
+    const BACKLOG_ITEMS = [
+      {
+        id: `intake-slice`,
+        rankLabel: `Selected First`,
+        tagClass: `tag-positive`,
+        title: `Required-Identifier Check + Human Route`,
+        proposer: `Nadia & Salma (Fixed validation + operational help)`,
+        obstacle: `Incomplete or misrouted requests enter Nadia's queue, forcing manual sender follow-up before investigation can start.`,
+        burden: `Low adaptive burden: deterministic check on mandatory identifier plus explicit human route for ambiguous descriptions. No autonomous agent messaging.`,
+        slice: `Test 6 contrasting complete, incomplete, and ambiguous requests with senders; link corrections to preserved original record (Table 7.3 / 7.4).`,
+        displaces: `Defers Voice Summary and Wider Source Search until intake clarity is observed in practice.`
+      },
+      {
+        id: `intake-agent`,
+        rankLabel: `Deferred · Needs Learning Slice`,
+        tagClass: `tag`,
+        title: `Build Autonomous Intake Agent`,
+        proposer: `Earlier backlog proposal`,
+        obstacle: `Ambiguous sender descriptions that cannot easily select the right operational class.`,
+        burden: `High adaptive burden: adds probabilistic routing, messaging permissions, error recovery, and evaluation across repeated runs (Table 7.1).`,
+        slice: `Run a small offline evaluation first to test whether an adaptive classifier helps a person route ambiguous requests—without giving it live messaging authority.`,
+        displaces: `Would consume engineering and Nadia's review capacity before proving fixed field validation wasn't enough.`
+      },
+      {
+        id: `voice-summary`,
+        rankLabel: `Held on Backlog`,
+        tagClass: `tag-slate`,
+        title: `Voice Summary for Planners`,
+        proposer: `Tariq (Retail outcome sponsor)`,
+        obstacle: `A service planner away from a desk finds long written packs slow to read.`,
+        burden: `Medium adaptive burden: summary compression risks stripping unresolved limitations or the exact operational question (as happened in Section 04).`,
+        slice: `Compare planner decisions using the same underlying finding in written vs. spoken formats (Table 7.3) once accurate packs actually reach review.`,
+        displaces: `If built first, planners would hear polished summaries of incomplete cases delayed by Nadia's intake reconstruction.`
+      },
+      {
+        id: `wider-search`,
+        rankLabel: `Discovery Only`,
+        tagClass: `tag`,
+        title: `Wider Source Search`,
+        proposer: `Stakeholder review request (Ahmed & Tariq)`,
+        obstacle: `Missing hardware facts in existing investigations where primary sources lack confirmation.`,
+        burden: `Access & meaning burden: requires verifying what additional records represent, data contracts, and authority-record sign-off.`,
+        slice: `Establish source meaning and coverage on one contrasting pair of packs before requesting new access permissions (Table 7.3).`,
+        displaces: `Connecting unverified sources adds noise to packs and delays fixing the immediate intake and handoff bottleneck.`
+      }
+    ];
+
+    const LADDER_RUNGS = [
+      {
+        step: 5,
+        name: `Useful Recipient Decision`,
+        mode: `Existing operational & asset-owner process`,
+        evidence: `Authorised parts or restoration decision made with less avoidable reconstruction.`,
+        backwardNote: `Start here: What does the service planner actually need to decide? At Meridian, whether to dispatch parts or confirm installed hardware.`,
+        forwardDraftNote: `UNREACHED if the agent stops at "draft generated"—the planner still lacks verified identity or waits on vague handoffs.`,
+        brokenOnDraft: true
+      },
+      {
+        step: 4,
+        name: `Accepted Result`,
+        mode: `Designated human review (Nadia)`,
+        evidence: `Reviewer understands finding and remaining limitations; accepts or returns pack on evidence.`,
+        backwardNote: `Requires Nadia to distinguish confirmed facts from unresolved questions and record explicit handoff criteria.`,
+        forwardDraftNote: `Stalled: Nadia cannot accept a pack whose identifier was guessed or whose missing physical fact is hidden behind confident prose.`,
+        brokenOnDraft: true
+      },
+      {
+        step: 3,
+        name: `Review & Reference Check`,
+        mode: `Human inspection against permitted sources`,
+        evidence: `Reviewer can trace every claim back to material references and unresolved facts.`,
+        backwardNote: `Depends on clean pack navigation and preserved original intake context so Nadia is not reconstructing who asked what.`,
+        forwardDraftNote: `Bottleneck: Nadia spends her review capacity chasing missing terminal IDs and rewriting unclear summaries.`,
+        brokenOnDraft: true
+      },
+      {
+        step: 2,
+        name: `Preparation (Validation / Bounded Agent)`,
+        mode: `Fixed validation + bounded agent using permitted sources`,
+        evidence: `Missing inputs caught before queue entry; bounded agent compiles trace without guessing asset identity.`,
+        backwardNote: `Must preserve original request and route ambiguous descriptions to a human helper rather than guessing.`,
+        forwardDraftNote: `STOPPING POINT OF "DRAFT GENERATED": Technical output looks complete here, creating an illusion of progress while pushing work downstream.`,
+        brokenOnDraft: false
+      },
+      {
+        step: 1,
+        name: `Available Inputs`,
+        mode: `Sender submission + permitted operational records`,
+        evidence: `Sender supplies usable terminal identifier or reaches human help route before investigation starts.`,
+        backwardNote: `Exposed prerequisite! Without a valid terminal identifier here, every layer above collapses into manual reconstruction.`,
+        forwardDraftNote: `If skipped by an unconstrained form, junk or misrouted cases enter the queue and break Layers 3–5.`,
+        brokenOnDraft: false
+      }
+    ];
+
+    const INTAKE_CASES = {
+      complete: {
+        label: `Complete Request`,
+        inputId: `ATM-4092-B`,
+        inputDesc: `Card reader intermittent failure; planner requests installed hardware identity check.`,
+        first: {
+          status: `Accepted into Pilot Queue`,
+          badge: `tag-positive`,
+          senderView: `Request submitted cleanly. Identifier ATM-4092-B validated.`,
+          recordState: `Original submission #1042 stored -> Routed to bounded investigation queue.`,
+          boundary: `Fixed validation passed; no agent guessing required.`
+        },
+        revised: {
+          status: `Accepted into Pilot Queue`,
+          badge: `tag-positive`,
+          senderView: `Request submitted cleanly. Identifier ATM-4092-B validated.`,
+          recordState: `Original submission #1042 stored with full trace -> Ready for Nadia's review.`,
+          boundary: `Identifier intact; bounded agent runs on permitted sources only.`
+        },
+        postreview: {
+          status: `Accepted into Pilot Queue`,
+          badge: `tag-positive`,
+          senderView: `Request submitted cleanly. Identifier ATM-4092-B validated.`,
+          recordState: `Original submission #1042 stored -> Delivered to Nadia without manual follow-up.`,
+          boundary: `Zero reconstruction wasted; matches Definition of Done.`
+        }
+      },
+      missing: {
+        label: `Missing Identifier`,
+        inputId: `[Blank]`,
+        inputDesc: `High-street branch terminal needs parts verification prior to Tuesday maintenance.`,
+        first: {
+          status: `HOLD: Original Submission Lost on Edit`,
+          badge: `tag-error`,
+          senderView: `Form asks sender to supply missing Terminal ID. When sender edits and resubmits, original notes disappear.`,
+          recordState: `DEFECT: Shared component lacked draft saving. Original context #1043 overwritten—audit trail broken.`,
+          boundary: `Exposure held! Team cannot ship until original request is preserved.`
+        },
+        revised: {
+          status: `Returned to Sender -> Linked Correction`,
+          badge: `tag-positive`,
+          senderView: `Clear message while sender is still at form: "Please enter the Terminal ID (e.g., ATM-XXXX-X) or choose Intake Routing Help."`,
+          recordState: `Original submission #1043 preserved -> Linked to corrected submission #1043-R1 with ATM-1184-A.`,
+          boundary: `No guessed asset identity; full traceability preserved for replay evaluation.`
+        },
+        postreview: {
+          status: `Returned to Sender -> Linked Correction`,
+          badge: `tag-positive`,
+          senderView: `Clear message with tested wording; sender supplies ATM-1184-A immediately and sees confirmation.`,
+          recordState: `Original #1043 linked to #1043-R1 -> Enters queue ready for Nadia.`,
+          boundary: `Sender fixes omission unaided; Nadia avoids phone/email follow-up.`
+        }
+      },
+      ambiguous: {
+        label: `Ambiguous Description`,
+        inputId: `Unknown`,
+        inputDesc: `"Lobby unit near side entrance is making noise; not sure which machine ID applies."`,
+        first: {
+          status: `Unresolved Route`,
+          badge: `tag-error`,
+          senderView: `Sender cannot fill required field and has no clear alternative route.`,
+          recordState: `Request stalls or gets forced into queue without asset identity.`,
+          boundary: `Needs human route before investigation capacity is consumed.`
+        },
+        revised: {
+          status: `Misunderstood Label ("Asset Support")`,
+          badge: `tag`,
+          senderView: `Sender clicks "Asset Support" expecting a field technician to visit, rather than intake routing assistance.`,
+          recordState: `Original #1044 retained and routed to human contact with historical record.`,
+          boundary: `Sprint Review observation: technical route works, but label wording misleads real senders.`
+        },
+        postreview: {
+          status: `Routed to Operational Intake Help`,
+          badge: `tag-positive`,
+          senderView: `Sender selects revised label "Help Identify Asset or Route Request" and reaches Hana's operational help contact cleanly.`,
+          recordState: `Original #1044 preserved with contact link -> Kept outside pilot investigation queue until asset identified.`,
+          boundary: `No new autonomous agent messaging permission granted; human route resolves ambiguity.`
+        }
+      }
+    };
+
+    const SUMMARIES = [
+      {
+        title: `Summary 1: “Confirm the current serial number”`,
+        badge: `tag-error`,
+        badgeText: `Causes Reconstruction`,
+        whatHanaHears: `Hana thinks the investigation never established basic asset identity and must check records from scratch.`,
+        whereWorkGoes: `Sends Hana back to re-run groundwork Nadia already checked, delaying the real physical check.`,
+        movesDecision: `No — stalls the parts decision because the actual question (whether a scheduled swap happened) is lost.`
+      },
+      {
+        title: `Summary 2: “Resolve the inconsistency”`,
+        badge: `tag-error`,
+        badgeText: `Wrong Owner & Scope`,
+        whatHanaHears: `Sounds like a back-office database or record-correction task rather than a physical field verification.`,
+        whereWorkGoes: `Routes into record maintenance instead of the asset owner who knows physical site history.`,
+        movesDecision: `No — Nadia noted: "This asks her to do the investigation again."`
+      },
+      {
+        title: `Summary 3: “Confirm whether the scheduled replacement dated 14 Oct occurred”`,
+        badge: `tag-positive`,
+        badgeText: `Decision-Ready Handoff`,
+        whatHanaHears: `A defined, binary physical confirmation tied to a specific pack version and source reference.`,
+        whereWorkGoes: `Hana takes the exact question straight to the designated asset owner via the existing operational process.`,
+        movesDecision: `Yes — unlocks the planner's parts decision and lets Nadia accept the pack as a valid unresolved handoff.`
+      }
+    ];
+
+    const LOOP_STEPS = [
+      {
+        num: `01`,
+        title: `Observation`,
+        detail: `Separate what automated execution proved from what remains open. Execution logs establish run completion and tool events; Nadia supplies review state and identifies the exact missing physical fact.`
+      },
+      {
+        num: `02`,
+        title: `Specific Question`,
+        detail: `Translate vague friction ("resolve inconsistency") into a concrete question beside its source reference—for example: "Did the scheduled replacement dated 14 Oct occur?"`
+      },
+      {
+        num: `03`,
+        title: `Decision Owner`,
+        detail: `Consult Meridian's authority record so the handoff names who can confirm the fact (Hana / asset owner) and who holds permission to pause or alter work.`
+      },
+      {
+        num: `04`,
+        title: `Action & Versioned Record`,
+        detail: `Link pending question, pack version, and designated recipient in the case record. If a material finding shifts before an answer arrives, Nadia issues a versioned replacement and marks the prior handoff superseded.`
+      },
+      {
+        num: `05`,
+        title: `Follow-Up & Silence Rule`,
+        detail: `State the review point when the operational answer is needed. If that timestamp passes without an answer, the case remains explicitly blocked—never assumed approved—and the team reorders or escalates.`
+      }
+    ];
+
+    const TRANSLATOR_ROWS = [
+      {
+        shorthand: `Waiting for Operations`,
+        missing: `Which fact is needed and which named recipient holds it`,
+        usable: `Ask asset owner (via Hana) whether the dated 14 Oct replacement occurred; review point Thu 10:00.`
+      },
+      {
+        shorthand: `Reviewed`,
+        missing: `Which pack version was checked and what use it permits`,
+        usable: `Nadia accepted Pack v2.1 as an unresolved handoff; pending physical confirmation recorded.`
+      },
+      {
+        shorthand: `Agreed in the meeting`,
+        missing: `Who decided what and within what scope`,
+        usable: `Salma ordered Intake Slice first; Tariq retains Voice Summary on backlog; Authority owner approved boundary.`
+      },
+      {
+        shorthand: `No blockers (agent)`,
+        missing: `Scope of observation—tool logs cannot verify human dependencies`,
+        usable: `No tool failure recorded in execution log; human operational dependency remains open.`
+      },
+      {
+        shorthand: `Compliance approved (Transfer example)`,
+        missing: `Distinction between document completeness check and service activation authority`,
+        usable: `Documents verified complete for assessment; relationship manager must still obtain activation approval.`
+      }
+    ];
+
+    const DIAG_QUESTIONS = [
+      {
+        id: `q1`,
+        prompt: `1. Observed difficulty & displacement`,
+        help: `Which observed difficulty does this address, and what will wait if it is selected?`
+      },
+      {
+        id: `q2`,
+        prompt: `2. Critical dependencies`,
+        help: `Which source, person, or decision must be available for it to help?`
+      },
+      {
+        id: `q3`,
+        prompt: `3. Absent-reader test`,
+        help: `Can someone absent from the discussion identify the waiting question, recipient, and next response point?`
+      },
+      {
+        id: `q4`,
+        prompt: `4. Proposal vs. Acceptance vs. Approval`,
+        help: `Does the record distinguish a proposal, review acceptance of a result, and operational approval?`
+      },
+      {
+        id: `q5`,
+        prompt: `5. Reversal criterion`,
+        help: `What changed after the last conversation, and which observation would reverse the ordering?`
+      }
+    ];
+
+    /* ============================================================
+       APPLICATION STATE
+       ============================================================ */
+    let appState = {
+      selectedBacklogId: `intake-slice`,
+      ladderMode: `backward`,
+      selectedRungStep: 1,
+      selectedSummaryIdx: 0,
+      selectedLoopIdx: 0,
+      translatorView: `shorthand`,
+      diagTitle: `Meridian Required-Identifier Check + Human Route`,
+      diagNotes: `Linked to Retail Product Goal; authority-record owner confirmed boundary.`,
+      diagAnswers: {
+        q1: `verified`,
+        q2: `verified`,
+        q3: `verified`,
+        q4: `verified`,
+        q5: `partial`
+      }
+    };
+
+    async function persistState() {
+      if (window.notebookAppApi && typeof window.notebookAppApi.setAppState === `function`) {
+        try {
+          await window.notebookAppApi.setAppState(appState);
+        } catch (err) {
+          /* Fail gracefully if host storage rejects */
+        }
+      }
+    }
+
+    /* ============================================================
+       SECTION 01: BACKLOG COMPARATOR
+       ============================================================ */
+    function renderBacklog() {
+      const listEl = document.getElementById(`backlog-list`);
+      const detailEl = document.getElementById(`backlog-detail`);
+      if (!listEl || !detailEl) return;
+
+      listEl.innerHTML = BACKLOG_ITEMS.map(function (item) {
+        const isSel = item.id === appState.selectedBacklogId;
+        return `
+          <button type="button"
+                  class="selector-card ${isSel ? `is-selected` : ``}"
+                  role="option"
+                  aria-selected="${isSel ? `true` : `false`}"
+                  onclick="selectBacklogItem('${item.id}')">
+            <div class="selector-card-head">
+              <span class="selector-card-title">${item.title}</span>
+              <span class="tag ${item.tagClass}">${item.rankLabel}</span>
+            </div>
+            <span class="selector-card-sub">Proposed by: ${item.proposer}</span>
+          </button>
+        `;
+      }).join(``);
+
+      const active = BACKLOG_ITEMS.find(function (i) { return i.id === appState.selectedBacklogId; }) || BACKLOG_ITEMS[0];
+      detailEl.innerHTML = `
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-sm); margin-bottom: var(--space-md);">
+          <h4 style="font-size: 1.25rem;">${active.title}</h4>
+          <span class="tag ${active.tagClass}">${active.rankLabel}</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: var(--space-md); font-size: 0.9375rem;">
+          <div>
+            <div class="evidence-label">Obstacle It Addresses</div>
+            <p>${active.obstacle}</p>
+          </div>
+          <div>
+            <div class="evidence-label">Adaptive Burden Added (Table 7.1)</div>
+            <p>${active.burden}</p>
+          </div>
+          <div>
+            <div class="evidence-label">Smallest Evidence-Producing Slice (Table 7.3)</div>
+            <p>${active.slice}</p>
+          </div>
+          <div class="status-banner ${active.id === `intake-slice` ? `is-positive` : `is-warning`}">
+            <strong>Ordering Trade-Off:</strong> ${active.displaces}
+          </div>
+        </div>
+      `;
+    }
+
+    function selectBacklogItem(id) {
+      appState.selectedBacklogId = id;
+      renderBacklog();
+      persistState();
+    }
+
+    /* ============================================================
+       SECTION 02: OUTCOME DEPENDENCY LADDER
+       ============================================================ */
+    function renderLadder() {
+      const rungsEl = document.getElementById(`ladder-rungs`);
+      const detailEl = document.getElementById(`ladder-detail`);
+      const btnBack = document.getElementById(`btn-mode-backward`);
+      const btnFwd = document.getElementById(`btn-mode-forward`);
+      if (!rungsEl || !detailEl) return;
+
+      if (btnBack) btnBack.classList.toggle(`is-active`, appState.ladderMode === `backward`);
+      if (btnFwd) btnFwd.classList.toggle(`is-active`, appState.ladderMode === `forward`);
+
+      rungsEl.innerHTML = LADDER_RUNGS.map(function (rung) {
+        const isSel = rung.step === appState.selectedRungStep;
+        const isBroken = appState.ladderMode === `forward` && rung.brokenOnDraft;
+        const classes = [`ladder-rung`];
+        if (isSel) classes.push(`is-selected`);
+        if (isBroken) classes.push(`is-broken`);
+
+        return `
+          <button type="button" class="${classes.join(` `)}" onclick="selectRung(${rung.step})">
+            <span class="ladder-rung-num">0${rung.step}</span>
+            <span class="ladder-rung-title">${rung.name}</span>
+            <span class="ladder-rung-meta">${isBroken ? `Unreached on draft-only` : rung.mode}</span>
+          </button>
+        `;
+      }).join(``);
+
+      const active = LADDER_RUNGS.find(function (r) { return r.step === appState.selectedRungStep; }) || LADDER_RUNGS[0];
+      const modeText = appState.ladderMode === `backward` ? active.backwardNote : active.forwardDraftNote;
+      const bannerClass = (appState.ladderMode === `forward` && active.brokenOnDraft) ? `is-error` : `is-positive`;
+
+      detailEl.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: var(--space-sm); margin-bottom: var(--space-md);">
+          <h4 style="font-size: 1.25rem;">Layer 0${active.step}: ${active.name}</h4>
+          <span class="tag tag-slate">${appState.ladderMode === `backward` ? `Backward Trace` : `Forward Trace`}</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: var(--space-md); font-size: 0.9375rem;">
+          <div>
+            <div class="evidence-label">Suitable Work Mode (Table 7.2)</div>
+            <p>${active.mode}</p>
+          </div>
+          <div>
+            <div class="evidence-label">Evidence of a Useful Result</div>
+            <p>${active.evidence}</p>
+          </div>
+          <div class="status-banner ${bannerClass}">
+            <strong>${appState.ladderMode === `backward` ? `Prerequisite Check` : `Draft-Only Failure Point`}:</strong> ${modeText}
+          </div>
+        </div>
+      `;
+    }
+
+    function setLadderMode(mode) {
+      appState.ladderMode = mode;
+      if (mode === `forward` && appState.selectedRungStep === 1) {
+        appState.selectedRungStep = 2;
+      } else if (mode === `backward` && appState.selectedRungStep === 2) {
+        appState.selectedRungStep = 1;
+      }
+      renderLadder();
+      persistState();
+    }
+
+    function selectRung(step) {
+      appState.selectedRungStep = step;
+      renderLadder();
+      persistState();
+    }
+
+    /* ============================================================
+       SECTION 03: INTAKE SLICE SIMULATOR
+       ============================================================ */
+    function updateIntakeSim() {
+      const caseSel = document.getElementById(`intake-case-select`);
+      const buildSel = document.getElementById(`intake-build-select`);
+      const outEl = document.getElementById(`intake-sim-output`);
+      if (!caseSel || !buildSel || !outEl) return;
+
+      const c = INTAKE_CASES[caseSel.value] || INTAKE_CASES.complete;
+      const b = c[buildSel.value] || c.postreview;
+
+      outEl.innerHTML = `
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-sm);">
+          <div>
+            <span class="dossier-meta">Submitted Payload · ${c.label}</span>
+            <h4 style="font-size: 1.15rem; margin-top: var(--space-xs);">Terminal ID: <code>${c.inputId}</code></h4>
+          </div>
+          <span class="tag ${b.badge}">${b.status}</span>
+        </div>
+        <p style="font-size: 0.9375rem; margin: 0;"><strong>Sender description:</strong> ${c.inputDesc}</p>
+        <div class="evidence-grid" style="margin-top: 0;">
+          <div class="evidence-item">
+            <div class="evidence-label">What the Sender Sees</div>
+            <p style="font-size: 0.9rem;">${b.senderView}</p>
+          </div>
+          <div class="evidence-item">
+            <div class="evidence-label">Audit &amp; History Record</div>
+            <div class="sim-record">${b.recordState}</div>
+          </div>
+          <div class="evidence-item">
+            <div class="evidence-label">Boundary Preserved (Table 7.4)</div>
+            <p style="font-size: 0.9rem;">${b.boundary}</p>
+          </div>
+        </div>
+      `;
+    }
+
+    /* ============================================================
+       SECTION 04: THREE SUMMARIES COMPARISON
+       ============================================================ */
+    function renderSummaryComparison() {
+      const panel = document.getElementById(`summary-comparison-panel`);
+      if (!panel) return;
+
+      [0, 1, 2].forEach(function (idx) {
+        const btn = document.getElementById(`btn-sum-${idx + 1}`);
+        if (btn) btn.classList.toggle(`is-active`, idx === appState.selectedSummaryIdx);
+      });
+
+      const s = SUMMARIES[appState.selectedSummaryIdx] || SUMMARIES[0];
+      panel.innerHTML = `
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-sm); margin-bottom: var(--space-md);">
+          <h4 style="font-size: 1.2rem;">${s.title}</h4>
+          <span class="tag ${s.badge}">${s.badgeText}</span>
+        </div>
+        <div class="evidence-grid" style="margin-top: 0;">
+          <div class="evidence-item">
+            <div class="evidence-label">What Hana Hears</div>
+            <p style="font-size: 0.9375rem;">${s.whatHanaHears}</p>
+          </div>
+          <div class="evidence-item">
+            <div class="evidence-label">Where the Work Goes</div>
+            <p style="font-size: 0.9375rem;">${s.whereWorkGoes}</p>
+          </div>
+          <div class="evidence-item">
+            <div class="evidence-label">Moves Planner’s Decision?</div>
+            <p style="font-size: 0.9375rem;">${s.movesDecision}</p>
+          </div>
+        </div>
+      `;
+    }
+
+    function selectSummary(idx) {
+      appState.selectedSummaryIdx = idx;
+      renderSummaryComparison();
+      persistState();
+    }
+
+    /* ============================================================
+       SECTION 05: DECISION HANDOFF LOOP & STATUS TRANSLATOR
+       ============================================================ */
+    function renderLoop() {
+      const detailEl = document.getElementById(`loop-detail`);
+      if (!detailEl) return;
+
+      LOOP_STEPS.forEach(function (_, idx) {
+        const node = document.getElementById(`loop-node-${idx}`);
+        if (node) node.classList.toggle(`is-active`, idx === appState.selectedLoopIdx);
+      });
+
+      const step = LOOP_STEPS[appState.selectedLoopIdx] || LOOP_STEPS[0];
+      detailEl.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: var(--space-sm); margin-bottom: var(--space-md);">
+          <span class="index-num">Step ${step.num} of 05</span>
+          <span class="tag tag-slate">Figure 7.2</span>
+        </div>
+        <h4 style="font-size: 1.35rem; margin-bottom: var(--space-sm);">${step.title}</h4>
+        <p style="font-size: 0.96875rem;">${step.detail}</p>
+        <div class="status-banner is-positive" style="margin-top: var(--space-md);">
+          <strong>Meridian Check:</strong> Both Nadia (sender side) and Hana (recipient side) can point to the exact version, owner, and deadline without re-running the investigation.
+        </div>
+      `;
+    }
+
+    function selectLoopStep(idx) {
+      appState.selectedLoopIdx = idx;
+      renderLoop();
+      persistState();
+    }
+
+    function stepLoop(delta) {
+      const len = LOOP_STEPS.length;
+      appState.selectedLoopIdx = (appState.selectedLoopIdx + delta + len) % len;
+      renderLoop();
+      persistState();
+    }
+
+    function handleLoopKey(event, idx) {
+      if (event.key === `Enter` || event.key === ` `) {
+        event.preventDefault();
+        selectLoopStep(idx);
+      }
+    }
+
+    function renderTranslator() {
+      const tbl = document.getElementById(`translator-table`);
+      const btnShort = document.getElementById(`btn-status-shorthand`);
+      const btnUsable = document.getElementById(`btn-status-usable`);
+      if (!tbl) return;
+
+      const isUsable = appState.translatorView === `usable`;
+      if (btnShort) btnShort.classList.toggle(`is-active`, !isUsable);
+      if (btnUsable) btnUsable.classList.toggle(`is-active`, isUsable);
+
+      const rowsHtml = TRANSLATOR_ROWS.map(function (row) {
+        return `
+          <tr>
+            <td><strong>“${row.shorthand}”</strong></td>
+            <td>${row.missing}</td>
+            <td>
+              ${isUsable
+                ? `<span class="tag tag-positive" style="margin-bottom: var(--space-xs);">Usable Record</span><div>${row.usable}</div>`
+                : `<span class="tag tag-error" style="margin-bottom: var(--space-xs);">Ambiguous Alone</span><div style="color: var(--on-surface-variant);">Left open as "${row.shorthand}" without owner or response point.</div>`
+              }
+            </td>
+          </tr>
+        `;
+      }).join(``);
+
+      tbl.innerHTML = `
+        <thead>
+          <tr>
+            <th style="width: 24%;">Status Shorthand</th>
+            <th style="width: 32%;">Missing Decision Detail</th>
+            <th>${isUsable ? `More Useful Record (Table 7.6)` : `Risk When Left Unrepaired`}</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      `;
+    }
+
+    function setTranslatorView(view) {
+      appState.translatorView = view;
+      renderTranslator();
+      persistState();
+    }
+
+    /* ============================================================
+       SECTION 06: DIAGNOSTIC READINESS CHECK (PERSISTED)
+       ============================================================ */
+    function renderDiagnostic() {
+      const listEl = document.getElementById(`diag-questions-list`);
+      const verdictEl = document.getElementById(`diag-verdict-box`);
+      const titleInput = document.getElementById(`diag-case-title`);
+      const notesInput = document.getElementById(`diag-notes`);
+      if (!listEl || !verdictEl) return;
+
+      if (titleInput && titleInput.value !== appState.diagTitle) {
+        titleInput.value = appState.diagTitle;
+      }
+      if (notesInput && notesInput.value !== appState.diagNotes) {
+        notesInput.value = appState.diagNotes;
+      }
+
+      listEl.innerHTML = DIAG_QUESTIONS.map(function (q) {
+        const current = appState.diagAnswers[q.id] || `missing`;
+        return `
+          <div class="diag-row">
+            <div>
+              <div style="font-weight: 700; font-size: 0.96875rem;">${q.prompt}</div>
+              <div style="font-size: 0.875rem; color: var(--on-surface-variant);">${q.help}</div>
+            </div>
+            <div class="diag-options" role="group" aria-label="${q.prompt}">
+              <button type="button" class="btn ${current === `verified` ? `is-active` : ``}" onclick="setDiagAnswer('${q.id}', 'verified')">Verified</button>
+              <button type="button" class="btn ${current === `partial` ? `is-active` : ``}" onclick="setDiagAnswer('${q.id}', 'partial')">Unclear / Partial</button>
+              <button type="button" class="btn ${current === `missing` ? `is-active` : ``}" onclick="setDiagAnswer('${q.id}', 'missing')">Missing</button>
+            </div>
+          </div>
+        `;
+      }).join(``);
+
+      let verifiedCount = 0;
+      let missingCount = 0;
+      DIAG_QUESTIONS.forEach(function (q) {
+        const v = appState.diagAnswers[q.id] || `missing`;
+        if (v === `verified`) verifiedCount += 1;
+        if (v === `missing`) missingCount += 1;
+      });
+
+      let verdictHeading = `Ready to Commit Small Slice`;
+      let verdictBanner = `is-positive`;
+      let verdictBody = `The recipient, constraint, and authority boundaries are clear. Proceed with a small evidence-producing slice and inspect live behaviour at the agreed review point.`;
+
+      if (missingCount >= 2 || appState.diagAnswers.q1 === `missing`) {
+        verdictHeading = `Return to Problem Before Committing Capacity`;
+        verdictBanner = `is-error`;
+        verdictBody = `Key prerequisites are missing. Do not commit delivery capacity or treat a polished summary as approval—return to the queue obstacle and name what waits.`;
+      } else if (missingCount === 1 || verifiedCount < 4) {
+        verdictHeading = `Narrow Experiment & Resolve Missing Owner`;
+        verdictBanner = `is-warning`;
+        verdictBody = `Partial readiness. Keep the case explicitly pending where authority or reversal criteria remain open, and run an offline or bounded check before wider exposure.`;
+      }
+
+      verdictEl.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-sm); margin-bottom: var(--space-sm);">
+          <span class="dossier-meta">Readiness Verdict</span>
+          <span class="value" style="font-size: 1.5rem;">${verifiedCount} / 5 Verified</span>
+        </div>
+        <div class="status-banner ${verdictBanner}">
+          <strong>${verdictHeading}</strong>
+          <p style="margin-top: var(--space-xs); font-size: 0.9375rem;">${verdictBody}</p>
+        </div>
+      `;
+    }
+
+    function setDiagAnswer(qId, val) {
+      appState.diagAnswers[qId] = val;
+      renderDiagnostic();
+      persistState();
+    }
+
+    function updateDiagTitle(val) {
+      appState.diagTitle = val;
+      persistState();
+    }
+
+    function updateDiagNotes(val) {
+      appState.diagNotes = val;
+      persistState();
+    }
+
+    function loadDiagnosticPreset(presetKey) {
+      if (presetKey === `intake`) {
+        appState.diagTitle = `Meridian Required-Identifier Check + Human Route`;
+        appState.diagNotes = `Tested with 6 contrasting examples; original record preserved; authority owner approved pilot exposure.`;
+        appState.diagAnswers = { q1: `verified`, q2: `verified`, q3: `verified`, q4: `verified`, q5: `verified` };
+      } else {
+        appState.diagTitle = `Unvalidated Voice Summary Proposal`;
+        appState.diagNotes = `No recipient comparison completed yet; risks hiding unresolved limitations while intake remains broken.`;
+        appState.diagAnswers = { q1: `missing`, q2: `partial`, q3: `missing`, q4: `partial`, q5: `missing` };
+      }
+      renderDiagnostic();
+      persistState();
+    }
+
+    function resetDiagnostic(btn) {
+      if (!btn) return;
+      if (btn.dataset.armed !== `true`) {
+        btn.dataset.armed = `true`;
+        btn.textContent = `Click again to clear`;
+        return;
+      }
+      btn.dataset.armed = `false`;
+      btn.textContent = `Reset Audit`;
+      appState.diagTitle = ``;
+      appState.diagNotes = ``;
+      appState.diagAnswers = { q1: `missing`, q2: `missing`, q3: `missing`, q4: `missing`, q5: `missing` };
+      renderDiagnostic();
+      persistState();
+    }
+
+    function exportDiagnosticBrief() {
+      const fb = document.getElementById(`export-feedback`);
+      const lines = [
+        `MERIDIAN DIAGNOSTIC READINESS BRIEF`,
+        `Case / Proposal: ${appState.diagTitle || `Untitled Review`}`,
+        `----------------------------------------`
+      ];
+      DIAG_QUESTIONS.forEach(function (q) {
+        lines.push(`${q.prompt}: ${(appState.diagAnswers[q.id] || `missing`).toUpperCase()}`);
+      });
+      lines.push(`----------------------------------------`);
+      lines.push(`Field Notes: ${appState.diagNotes || `None recorded`}`);
+      const content = lines.join(`\n`);
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.triggerFileDownload === `function`) {
+        window.notebookAppApi.triggerFileDownload({
+          content: content,
+          contentType: `text/plain`,
+          encoding: `UTF-8`,
+          filename: `chapter07-diagnostic-brief.txt`
+        });
+        if (fb) fb.textContent = `Brief downloaded.`;
+      } else {
+        if (fb) fb.textContent = `Prepared (${lines.length} lines).`;
+      }
+    }
+
+    /* ============================================================
+       SCROLL REVEAL & INITIALIZATION
+       ============================================================ */
+    function initScrollReveal() {
+      const els = document.querySelectorAll(`.reveal`);
+      if (!(`IntersectionObserver` in window)) {
+        els.forEach(function (el) { el.classList.add(`is-visible`); });
+        return;
+      }
+      const observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add(`is-visible`);
+            observer.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.08 });
+      els.forEach(function (el) { observer.observe(el); });
+    }
+
+    async function initApp() {
+      if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === `function`) {
+        try {
+          const saved = await window.notebookAppApi.getAppState();
+          if (saved && typeof saved === `object`) {
+            appState = Object.assign({}, appState, saved);
+          }
+        } catch (err) {
+          /* Start with default state on read failure */
+        }
+      }
+
+      renderBacklog();
+      renderLadder();
+      updateIntakeSim();
+      renderSummaryComparison();
+      renderLoop();
+      renderTranslator();
+      renderDiagnostic();
+      initScrollReveal();
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === `function`) {
+        window.notebookAppApi.notifyAppReady();
+      }
+    }
+
+    document.addEventListener(`DOMContentLoaded`, initApp);
+  </script>
+</body>
+</html>

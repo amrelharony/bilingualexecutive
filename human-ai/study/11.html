@@ -1,0 +1,1926 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="narrative">
+  <meta name="design-style" content="briefing">
+  <title>When Agents Fail — Incident Containment &amp; Scoped Recovery Briefing</title>
+  <style>
+    :root {
+      color-scheme: light;
+
+      /* 1. Briefing style tokens */
+      --background: #faf9f5;
+      --surface-container-low: #ffffff;
+      --surface-container: #f1efe8;
+      --surface-container-high: #e6e2d6;
+
+      --on-surface: #17181a;
+      --on-surface-variant: #56585c;
+
+      --outline: #17181a;
+      --outline-variant: #dedad0;
+      --control-border: #c8c4b8;
+
+      --primary: #17181a;
+      --on-primary: #faf9f5;
+      --primary-container: #f2b705;
+      --on-primary-container: #17181a;
+      --secondary: #1f4e5f;
+      --tertiary: #785008;
+      --tag-bg: #f5e6c4;
+      --error: #b42318;
+      --on-error: #ffffff;
+
+      --data-1: #1f4e5f;
+      --data-2: #d99000;
+      --data-3: #2b6e52;
+      --data-4: #b84a39;
+      --data-context: #c4bfb2;
+
+      --font-headline: 'Source Serif 4', Georgia, serif;
+      --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+      --font-label: 'Geist Mono', monospace;
+
+      --rounded: 0.25rem;
+      --rounded-lg: 0.375rem;
+      --rounded-full: 0.25rem;
+
+      --section-rule: 1.5px solid var(--outline);
+      --card-border: 1px solid var(--outline-variant);
+      --badge-radius: 2px;
+      --heading-tracking: -0.02em;
+      --label-tracking: 0.08em;
+
+      /* 2. Shared foundation tokens */
+      --positive: #2b6e52;
+      --positive-bg: #e7f3ed;
+      --warning: #785008;
+      --warning-bg: #f8eed9;
+      --error-bg: #fcebe9;
+      --secondary-bg: #e8f0f3;
+      --focus: #1f4e5f;
+
+      /* Narrative type scale */
+      --display-size: clamp(2.35rem, 1.4rem + 3.6vw, 4.1rem);
+      --headline-size: clamp(1.65rem, 1.2rem + 1.8vw, 2.45rem);
+      --subhead-size: clamp(1.1875rem, 1.05rem + 0.5vw, 1.4375rem);
+      --body-size: clamp(1.03125rem, 0.98rem + 0.22vw, 1.125rem);
+      --label-size: clamp(0.75rem, 0.72rem + 0.12vw, 0.8125rem);
+
+      /* Spacing scale (4pt base) */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 5.5rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    header { position: static !important; }
+
+    /* Focus rings */
+    :focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    /* Main dossier layout */
+    .dossier-shell {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: var(--space-xl) var(--space-lg) var(--space-3xl);
+      display: grid;
+      gap: var(--space-2xl);
+    }
+    .dossier-shell * { min-width: 0; }
+
+    /* Dossier bar treatment */
+    .dossier-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      border-bottom: var(--section-rule);
+      padding-bottom: var(--space-sm);
+      margin-bottom: var(--space-md);
+    }
+    .dossier-bar-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+    .dossier-pill {
+      background-color: var(--primary-container);
+      color: var(--on-primary-container);
+      font-family: var(--font-body);
+      font-weight: 700;
+      font-size: 0.6875rem;
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      padding: 0.1875rem 0.55rem;
+      border-radius: var(--badge-radius);
+      display: inline-block;
+    }
+    .dossier-meta {
+      font-family: var(--font-label);
+      font-weight: 500;
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    /* Editorial typography */
+    .hero-title {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: var(--display-size);
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.07;
+      margin: 0 0 var(--space-md) 0;
+      color: var(--on-surface);
+      max-width: 22ch;
+    }
+    .section-title {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: var(--headline-size);
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.12;
+      margin: 0 0 var(--space-sm) 0;
+      color: var(--on-surface);
+    }
+    .subhead {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: var(--subhead-size);
+      letter-spacing: -0.01em;
+      line-height: 1.25;
+      margin: 0 0 var(--space-sm) 0;
+      color: var(--on-surface);
+    }
+    .standfirst {
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: clamp(1.0625rem, 1rem + 0.35vw, 1.25rem);
+      line-height: 1.48;
+      color: var(--secondary);
+      margin: 0 0 var(--space-lg) 0;
+      max-width: 62ch;
+    }
+    .prose {
+      max-width: 65ch;
+      margin: 0 0 var(--space-md) 0;
+      color: var(--on-surface);
+    }
+    .prose-muted {
+      color: var(--on-surface-variant);
+      font-size: 0.96875rem;
+      line-height: 1.55;
+      margin: 0;
+    }
+
+    /* Quick-jump index strip */
+    .briefing-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      padding-top: var(--space-sm);
+    }
+    .nav-jump {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      min-height: 44px;
+      padding: 0 var(--space-md);
+      background-color: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: 0.875rem;
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+    .nav-jump:hover {
+      background-color: var(--surface-container);
+      border-color: var(--outline);
+    }
+    .nav-jump .index-num {
+      margin-right: var(--space-xs);
+    }
+
+    /* Index badge */
+    .index-num {
+      font-family: var(--font-label);
+      font-weight: 600;
+      font-size: var(--label-size);
+      color: var(--secondary);
+      letter-spacing: 0.04em;
+    }
+
+    /* Crisp white bordered figure card */
+    .figure-card {
+      background-color: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+    }
+    .figure-card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      padding-bottom: var(--space-sm);
+      margin-bottom: var(--space-md);
+      border-bottom: var(--card-border);
+    }
+    .figure-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--secondary);
+    }
+    .figure-value {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-variant-numeric: lining-nums tabular-nums;
+      font-size: clamp(1.75rem, 1.3rem + 1.4vw, 2.5rem);
+      line-height: 1.05;
+      color: var(--on-surface);
+    }
+
+    /* Warm stone aside / methodology callout */
+    .aside-box {
+      background-color: var(--surface-container);
+      border-top: var(--section-rule);
+      padding: var(--space-md) var(--space-lg);
+      border-radius: 0 0 var(--rounded) var(--rounded);
+    }
+
+    /* Asymmetric split grid */
+    .split-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.25fr);
+      gap: var(--space-xl);
+      align-items: start;
+    }
+    .split-grid-even {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+      gap: var(--space-lg);
+    }
+
+    /* Core principle banner */
+    .thesis-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-md);
+      margin-top: var(--space-lg);
+    }
+    .thesis-item {
+      background-color: var(--surface-container-low);
+      border: var(--card-border);
+      border-top: 3px solid var(--secondary);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      display: grid;
+      gap: var(--space-xs);
+      align-content: start;
+    }
+    .thesis-item strong {
+      font-weight: 700;
+      font-size: 0.96875rem;
+      color: var(--on-surface);
+    }
+
+    /* Buttons & Interactive Controls */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-sm);
+      min-height: 44px;
+      padding: 0 var(--space-md);
+      border-radius: var(--rounded);
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+    }
+    .btn-primary {
+      background-color: var(--primary);
+      color: var(--on-primary);
+    }
+    .btn-primary:hover:not(:disabled) {
+      background-color: var(--secondary);
+    }
+    .btn-secondary {
+      background-color: var(--surface-container-low);
+      color: var(--on-surface);
+      border-color: var(--control-border);
+    }
+    .btn-secondary:hover:not(:disabled) {
+      background-color: var(--surface-container);
+      border-color: var(--outline);
+    }
+    .btn-accent {
+      background-color: var(--primary-container);
+      color: var(--on-primary-container);
+      border-color: var(--outline);
+    }
+    .btn-accent:hover:not(:disabled) {
+      background-color: var(--surface-container-high);
+    }
+    .btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      align-items: center;
+    }
+
+    /* Tags / Status Chips */
+    .tag {
+      display: inline-block;
+      font-family: var(--font-label);
+      font-weight: 600;
+      font-size: 0.75rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 0.2rem 0.5rem;
+      border-radius: var(--rounded);
+      background-color: var(--tag-bg);
+      color: var(--tertiary);
+    }
+    .tag-positive {
+      background-color: var(--positive-bg);
+      color: var(--positive);
+    }
+    .tag-error {
+      background-color: var(--error-bg);
+      color: var(--error);
+    }
+    .tag-secondary {
+      background-color: var(--secondary-bg);
+      color: var(--secondary);
+    }
+    .tag-neutral {
+      background-color: var(--surface-container);
+      color: var(--on-surface-variant);
+    }
+
+    /* Meridian Replay Simulator */
+    .evidence-sheet {
+      display: grid;
+      gap: var(--space-md);
+    }
+    .record-row {
+      display: grid;
+      grid-template-columns: 165px minmax(0, 1fr);
+      gap: var(--space-sm);
+      padding: var(--space-sm) 0;
+      border-bottom: 1px solid var(--outline-variant);
+      align-items: baseline;
+    }
+    .record-row:last-child { border-bottom: none; }
+    .record-key {
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--on-surface-variant);
+    }
+    .record-val {
+      font-size: 0.9375rem;
+      color: var(--on-surface);
+      font-weight: 500;
+    }
+    .choice-group {
+      display: grid;
+      gap: var(--space-sm);
+      margin-top: var(--space-xs);
+    }
+    .choice-btn {
+      width: 100%;
+      text-align: left;
+      justify-content: flex-start;
+      padding: var(--space-sm) var(--space-md);
+      min-height: 44px;
+      background-color: var(--surface-container-low);
+      border: 1px solid var(--control-border);
+      border-radius: var(--rounded);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: 0.9375rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      transition: background-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+    }
+    .choice-btn:hover {
+      background-color: var(--surface-container);
+    }
+    .choice-btn.is-selected {
+      background-color: var(--secondary-bg);
+      box-shadow: inset 3px 0 0 var(--secondary);
+      border-color: var(--secondary);
+      font-weight: 600;
+    }
+    .upstream-reveal {
+      border-left: 4px solid var(--error);
+      background-color: var(--error-bg);
+      padding: var(--space-md);
+      border-radius: 0 var(--rounded) var(--rounded) 0;
+      display: none;
+    }
+    .upstream-reveal.is-visible {
+      display: block;
+      animation: fadeSlide var(--dur-short) var(--ease-out);
+    }
+
+    /* Containment Diagram & Interactive Table 11.1 */
+    .diagram-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+    .containment-svg {
+      width: 100%;
+      min-width: 540px;
+      height: auto;
+      display: block;
+    }
+    .svg-node {
+      cursor: pointer;
+      transition: opacity var(--dur-micro) var(--ease-out);
+    }
+    .svg-node:hover rect {
+      stroke: var(--secondary);
+      stroke-width: 2;
+    }
+    .workstate-table {
+      width: 100%;
+      border-collapse: collapse;
+      background-color: var(--surface-container-low);
+      font-size: 0.9375rem;
+    }
+    .workstate-table th {
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+      text-align: left;
+      padding: var(--space-sm) var(--space-md);
+      border-bottom: var(--section-rule);
+      background-color: var(--surface-container);
+    }
+    .workstate-table td {
+      padding: var(--space-md);
+      border-bottom: var(--card-border);
+      vertical-align: top;
+    }
+    .workstate-row {
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out);
+    }
+    .workstate-row:hover {
+      background-color: var(--surface-container);
+    }
+    .workstate-row.is-active {
+      background-color: var(--secondary-bg);
+    }
+    .workstate-row.is-active td:first-child {
+      box-shadow: inset 3px 0 0 var(--secondary);
+    }
+
+    /* Case study comparative cards */
+    .case-card {
+      background-color: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+      display: grid;
+      gap: var(--space-md);
+      align-content: start;
+    }
+    .case-block-label {
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--secondary);
+      margin-bottom: var(--space-xs);
+      display: block;
+    }
+    .case-move-box {
+      background-color: var(--surface-container);
+      border-top: 2px solid var(--outline);
+      padding: var(--space-md);
+      border-radius: 0 0 var(--rounded) var(--rounded);
+    }
+
+    /* Cedar reconciliation explorer */
+    .cedar-scenarios {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-sm);
+    }
+    .cedar-btn {
+      min-height: 48px;
+      padding: var(--space-sm) var(--space-md);
+      background-color: var(--surface-container-low);
+      border: 1px solid var(--control-border);
+      border-radius: var(--rounded);
+      text-align: left;
+      cursor: pointer;
+      display: grid;
+      gap: 2px;
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+    .cedar-btn:hover {
+      background-color: var(--surface-container);
+    }
+    .cedar-btn.is-active {
+      background-color: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+    .cedar-btn.is-active .cedar-sub {
+      color: var(--primary-container);
+    }
+    .cedar-title {
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+    .cedar-sub {
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      color: var(--on-surface-variant);
+      text-transform: uppercase;
+    }
+    .gate-pill-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-sm);
+      margin-top: var(--space-md);
+    }
+    .gate-stat {
+      background-color: var(--surface-container);
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--rounded);
+      border-top: 2px solid var(--outline-variant);
+    }
+    .gate-stat.is-pass { border-top-color: var(--positive); }
+    .gate-stat.is-hold { border-top-color: var(--error); }
+    .gate-stat.is-warn { border-top-color: var(--tertiary); }
+
+    /* Diagnostic Tool & Route 6 Recovery Card */
+    .diagnostic-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+    .gate-card {
+      background-color: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md) var(--space-lg);
+      display: grid;
+      gap: var(--space-sm);
+    }
+    .gate-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: var(--space-sm);
+    }
+    .status-segment {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+    }
+    .seg-btn {
+      min-height: 44px;
+      padding: 0 var(--space-md);
+      border-radius: var(--rounded);
+      border: 1px solid var(--control-border);
+      background-color: var(--surface-container-low);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: 0.84375rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+    }
+    .seg-btn:hover { background-color: var(--surface-container); }
+    .seg-btn.active-supported {
+      background-color: var(--positive);
+      color: var(--on-error);
+      border-color: var(--positive);
+    }
+    .seg-btn.active-unresolved {
+      background-color: var(--error);
+      color: var(--on-error);
+      border-color: var(--error);
+    }
+    .seg-btn.active-excluded {
+      background-color: var(--primary-container);
+      color: var(--on-primary-container);
+      border-color: var(--outline);
+    }
+
+    .verdict-banner {
+      padding: var(--space-md) var(--space-lg);
+      border-radius: var(--rounded-lg);
+      border: var(--card-border);
+      border-left-width: 5px;
+      background-color: var(--surface-container-low);
+      display: grid;
+      gap: var(--space-xs);
+    }
+    .verdict-banner.verdict-hold {
+      border-left-color: var(--error);
+      background-color: var(--error-bg);
+    }
+    .verdict-banner.verdict-scoped {
+      border-left-color: var(--data-2);
+      background-color: var(--warning-bg);
+    }
+    .verdict-banner.verdict-clear {
+      border-left-color: var(--positive);
+      background-color: var(--positive-bg);
+    }
+
+    /* Form inputs with always-visible labels */
+    .field-group {
+      display: grid;
+      gap: var(--space-xs);
+    }
+    .field-label {
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+    }
+    .text-input {
+      width: 100%;
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-md);
+      font-family: var(--font-body);
+      font-size: 0.9375rem;
+      color: var(--on-surface);
+      background-color: var(--surface-container-low);
+      border: 1px solid var(--control-border);
+      border-radius: var(--rounded);
+    }
+
+    /* Route 6 Card summary list */
+    .route6-grid {
+      display: grid;
+      gap: var(--space-sm);
+    }
+    .route6-item {
+      padding: var(--space-sm) 0;
+      border-bottom: 1px solid var(--outline-variant);
+    }
+    .route6-item:last-child { border-bottom: none; }
+
+    /* Resistance Playbook & Monday checklist */
+    .playbook-card {
+      background-color: var(--surface-container-low);
+      border: var(--card-border);
+      border-left: 5px solid var(--primary-container);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+    }
+    .monday-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-lg);
+    }
+    .monday-card {
+      background-color: var(--surface-container-low);
+      border: var(--card-border);
+      border-top: 3px solid var(--outline);
+      border-radius: var(--rounded);
+      padding: var(--space-lg);
+      display: grid;
+      gap: var(--space-sm);
+      align-content: start;
+    }
+
+    /* Container queries for component adaptation */
+    .card-wrapper { container-type: inline-size; }
+    @container (max-width: 440px) {
+      .record-row { grid-template-columns: 1fr; gap: 2px; }
+      .cedar-scenarios { grid-template-columns: 1fr; }
+      .gate-pill-strip { grid-template-columns: 1fr; }
+    }
+
+    /* Inline status toast */
+    .inline-status {
+      font-family: var(--font-label);
+      font-size: 0.78rem;
+      color: var(--secondary);
+      min-height: 1.2em;
+    }
+
+    /* Collapsible details */
+    details.source-details {
+      background-color: var(--surface-container);
+      border-top: var(--section-rule);
+      padding: var(--space-md) var(--space-lg);
+      border-radius: 0 0 var(--rounded) var(--rounded);
+    }
+    details.source-details summary {
+      font-family: var(--font-label);
+      font-weight: 600;
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface);
+      cursor: pointer;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+    }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Mobile breakpoint */
+    @media (max-width: 640px) {
+      .dossier-shell { padding: var(--space-md) var(--space-md) var(--space-2xl); gap: var(--space-xl); }
+      .split-grid,
+      .split-grid-even,
+      .thesis-strip,
+      .diagnostic-layout,
+      .monday-grid,
+      .cedar-scenarios,
+      .gate-pill-strip {
+        grid-template-columns: 1fr;
+      }
+      .figure-card { padding: var(--space-md); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+
+<script>
+  window.notebookAppApi = {
+    getAppState() {
+      return JSON.parse(sessionStorage.getItem('human-ai:briefing:11'));
+    },
+    setAppState(state) {
+      sessionStorage.setItem('human-ai:briefing:11', JSON.stringify(state));
+    },
+    triggerFileDownload({ content, filename }) {
+      const file = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(file);
+      link.download = filename;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    }
+  };
+</script>
+</head>
+<body>
+  <main class="dossier-shell">
+
+    <!-- OPENING HERO & LEAD CASE -->
+    <header>
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">Briefing</span>
+          <span class="dossier-meta">Chapter 11 · Human–AI Incident Containment &amp; Recovery</span>
+        </div>
+        <span class="dossier-meta">Core Mandate: Follow the Result</span>
+      </div>
+
+      <h1 class="hero-title">When Agents Fail, Follow the Result Into the Work It Influenced</h1>
+      <p class="standfirst">
+        The call comes after an agent’s output has already looked sound enough to accept. Before explaining why the system got it wrong, leaders must stop the work at risk, preserve what the reviewer saw, and earn a scoped restart.
+      </p>
+
+      <div class="briefing-nav" aria-label="Section index">
+        <button type="button" class="nav-jump" onclick="jumpToSection('sec-replay')"><span class="index-num">01</span> Meridian Replay</button>
+        <button type="button" class="nav-jump" onclick="jumpToSection('sec-containment')"><span class="index-num">02</span> Two Containment Routes</button>
+        <button type="button" class="nav-jump" onclick="jumpToSection('sec-cases')"><span class="index-num">03</span> Three Field Cases</button>
+        <button type="button" class="nav-jump" onclick="jumpToSection('sec-cedar')"><span class="index-num">04</span> Cedar Reconciliation</button>
+        <button type="button" class="nav-jump" onclick="jumpToSection('sec-diagnostic')"><span class="index-num">05</span> Restart Gate &amp; Card</button>
+      </div>
+
+      <div class="thesis-strip">
+        <div class="thesis-item">
+          <span class="index-num">01 · CONTAIN</span>
+          <strong>Hold downstream work while facts are incomplete</strong>
+          <p class="prose-muted">Coordinate a technical pause on queued runs alongside an operational hold on progressed actions—neither route waits for the other.</p>
+        </div>
+        <div class="thesis-item">
+          <span class="index-num">02 · RECONSTRUCT</span>
+          <strong>Preserve what the reviewer saw and decided</strong>
+          <p class="prose-muted">Keep the original pack, source views, permissions, and human judgment intact so inquiry locates blind spots without removing accountability.</p>
+        </div>
+        <div class="thesis-item">
+          <span class="index-num">03 · RESUME</strong>
+          <strong>Restart only what tests and fallbacks support</strong>
+          <p class="prose-muted">An authorised owner restarts only proven classes under a usable human fallback while open downstream effects stay assigned and restricted.</p>
+        </div>
+      </div>
+    </header>
+
+    <!-- SECTION 1: MERIDIAN STORY + INTERACTIVE REPLAY -->
+    <section id="sec-replay" aria-labelledby="h-replay">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">Case 01</span>
+          <span class="dossier-meta">Meridian Maintenance Pilot · Decision Reconstruction</span>
+        </div>
+        <span class="dossier-meta">Interactive Exercise</span>
+      </div>
+
+      <h2 id="h-replay" class="section-title">A fresh confirmation can still confirm the wrong event</h2>
+      <p class="standfirst">
+        At Meridian, a maintenance planner challenged a parts request because the hardware serial number disagreed with the installation record—even though the reviewer had checked the confirmation date.
+      </p>
+
+      <div class="split-grid">
+        <div>
+          <p class="prose">
+            Hana called Nadia before forwarding the message: the planner had spotted a serial discrepancy on a progressed parts request. Nadia opened the accepted investigation pack. Every date passed the freshness checks, and the service record held a recent completion indicator that the agent used to justify placing the newer serial number on the maintenance request.
+          </p>
+          <p class="prose">
+            “I checked the confirmation,” Nadia told her. “I know,” Hana replied. “We need to find out what it confirmed.”
+          </p>
+          <p class="prose">
+            While Maya paused new pilot runs and held unreviewed output, Hana contacted the operational owner of the parts request, and Nadia linked her accepted pack to the incident record. Tracing the field upstream with Ahmed and its data owner revealed the blind spot: an upstream transaction outside the approved maintenance view showed the replacement had been <strong>cancelled and rescheduled</strong>. The completion indicator could also fire when a work order closed administratively.
+          </p>
+          <div class="aside-box">
+            <span class="index-num">DATA-PRODUCT LESSON</span>
+            <p class="prose-muted" style="margin-top: var(--space-xs);">
+              A freshness check answers only <em>when</em> a record was updated. It never specifies which business event a field establishes. Where approved evidence of physical installation is absent, the pack must surface the missing fact and route it to the asset owner.
+            </p>
+          </div>
+        </div>
+
+        <!-- Interactive Replay Module -->
+        <div class="figure-card card-wrapper">
+          <div class="figure-card-header">
+            <div>
+              <span class="figure-label">Replay a Difficult Decision</span>
+              <h3 class="subhead" style="margin: var(--space-xs) 0 0 0;">Step into the second reviewer’s seat</h3>
+            </div>
+            <span id="replay-badge" class="tag tag-secondary">Stage 1: Original View</span>
+          </div>
+
+          <p class="prose-muted" style="margin-bottom: var(--space-md);">
+            Before seeing the upstream investigation, inspect the exact pack and approved maintenance view Nadia had. Decide what you can establish from these records alone—then reveal the missing transaction.
+          </p>
+
+          <div class="evidence-sheet">
+            <div style="background-color: var(--surface-container); padding: var(--space-md); border-radius: var(--rounded);">
+              <div class="record-row">
+                <span class="record-key">Source View</span>
+                <span class="record-val">Approved Maintenance View (v4.2)</span>
+              </div>
+              <div class="record-row">
+                <span class="record-key">Freshness Check</span>
+                <span class="record-val">Passed — updated within 24h window</span>
+              </div>
+              <div class="record-row">
+                <span class="record-key">Completion Indicator</span>
+                <span class="record-val">TRUE (genuine service reference attached)</span>
+              </div>
+              <div class="record-row">
+                <span class="record-key">Agent Pack Claim</span>
+                <span class="record-val">Newer serial number belongs on parts request</span>
+              </div>
+            </div>
+
+            <div>
+              <span class="field-label">Your assessment from this view alone</span>
+              <div class="choice-group" role="group" aria-label="Reviewer assessment options">
+                <button type="button" class="choice-btn" id="choice-accept" onclick="selectReplayChoice('accept')">
+                  <span class="index-num">A</span>
+                  <span>Accept pack — freshness &amp; completion flag verify replacement</span>
+                </button>
+                <button type="button" class="choice-btn" id="choice-stop" onclick="selectReplayChoice('stop')">
+                  <span class="index-num">B</span>
+                  <span>Stop &amp; route to asset owner — completion flag lacks physical installation proof</span>
+                </button>
+                <button type="button" class="choice-btn" id="choice-fresh" onclick="selectReplayChoice('fresh')">
+                  <span class="index-num">C</span>
+                  <span>Reject as stale data — rerun the agent with a tighter date window</span>
+                </button>
+              </div>
+            </div>
+
+            <div id="replay-feedback" class="prose-muted" aria-live="polite"></div>
+
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary" id="btn-reveal-upstream" onclick="toggleUpstreamReveal()">
+                Reveal Upstream Transaction
+              </button>
+              <button type="button" class="btn btn-secondary" onclick="resetReplay()">
+                Reset Replay
+              </button>
+            </div>
+
+            <div id="upstream-box" class="upstream-reveal" aria-live="polite">
+              <span class="tag tag-error" style="margin-bottom: var(--space-xs);">Missing Upstream Record Uncovered</span>
+              <p style="margin: var(--space-xs) 0 0 0; font-size: 0.9375rem;">
+                <strong>Upstream Work-Order Transaction:</strong> Hardware replacement was <strong>cancelled and rescheduled</strong>. The completion flag in the approved view was set by administrative closure, not physical installation.
+              </p>
+              <p class="prose-muted" style="margin-top: var(--space-xs);">
+                Comparing your Stage 1 answer against this reveal locates evidence Nadia’s original review could never have recovered on its own—showing why earlier tests missed the cancellation path.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: TWO ROUTES OF CONTAINMENT & WORK-STATE MATRIX -->
+    <section id="sec-containment" aria-labelledby="h-containment">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">Architecture</span>
+          <span class="dossier-meta">Parallel Containment · Figure 11.1 &amp; Table 11.1</span>
+        </div>
+        <span class="dossier-meta">Establish Impact Before Cause</span>
+      </div>
+
+      <h2 id="h-containment" class="section-title">Technical pauses and operational holds run in parallel</h2>
+      <p class="standfirst">
+        Maya could stop pilot execution, while maintenance owners could hold action on the parts request. Coordinating both through the existing incident process ensured neither route waited for the other to finish first.
+      </p>
+
+      <div class="figure-card" style="margin-bottom: var(--space-lg);">
+        <div class="figure-card-header">
+          <div>
+            <span class="figure-label">Figure 11.1 · Containment &amp; Recovery Topology</span>
+            <h3 class="subhead" style="margin: var(--space-xs) 0 0 0;">How a detected issue branches and converges</h3>
+          </div>
+          <span class="tag tag-neutral">Click a route node to inspect</span>
+        </div>
+
+        <div class="diagram-wrap">
+          <svg class="containment-svg" viewBox="0 0 820 250" role="img" aria-label="Diagram showing a detected issue branching into a Technical Pause and an Operational Hold before converging on Exposure Reconciliation, Repair Testing, and Scoped Restart">
+            <!-- Connectors -->
+            <path d="M 165 125 L 210 125 L 210 62 L 255 62" fill="none" stroke="var(--outline)" stroke-width="2" />
+            <path d="M 210 125 L 210 188 L 255 188" fill="none" stroke="var(--outline)" stroke-width="2" />
+            <path d="M 485 62 L 530 62 L 530 125 L 570 125" fill="none" stroke="var(--outline)" stroke-width="2" />
+            <path d="M 485 188 L 530 188 L 530 125" fill="none" stroke="var(--outline)" stroke-width="2" />
+
+            <!-- Arrowheads -->
+            <polygon points="255,62 246,57 246,67" fill="var(--outline)" />
+            <polygon points="255,188 246,183 246,193" fill="var(--outline)" />
+            <polygon points="570,125 561,120 561,130" fill="var(--outline)" />
+
+            <!-- Node 0: Detected Issue -->
+            <g class="svg-node" onclick="selectWorkState(0)" onkeydown="handleKeyActivate(event, 0)" tabindex="0" role="button" aria-label="Inspect Detected Issue">
+              <rect x="15" y="88" width="150" height="74" rx="5" fill="var(--primary-container)" stroke="var(--outline)" stroke-width="1.5" />
+              <text x="90" y="118" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-weight="700" font-size="13" fill="var(--on-primary-container)">Detected Issue</text>
+              <text x="90" y="138" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10.5" fill="var(--on-primary-container)">CONTAIN FIRST</text>
+            </g>
+
+            <!-- Node 1: Technical Pause -->
+            <g class="svg-node" onclick="selectWorkState(0)" onkeydown="handleKeyActivate(event, 0)" tabindex="0" role="button" aria-label="Inspect Technical Pause route">
+              <rect x="255" y="22" width="230" height="80" rx="5" fill="var(--surface-container-low)" stroke="var(--data-1)" stroke-width="2" />
+              <rect x="255" y="22" width="230" height="8" rx="2" fill="var(--data-1)" />
+              <text x="272" y="52" font-family="Geist Mono, monospace" font-weight="600" font-size="10.5" fill="var(--secondary)">ROUTE A · TECHNICAL PAUSE</text>
+              <text x="272" y="72" font-family="Plus Jakarta Sans, sans-serif" font-weight="600" font-size="13" fill="var(--on-surface)">Stop new &amp; queued runs</text>
+              <text x="272" y="89" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" fill="var(--on-surface-variant)">Hold unreviewed output; lock versions</text>
+            </g>
+
+            <!-- Node 2: Operational Hold -->
+            <g class="svg-node" onclick="selectWorkState(2)" onkeydown="handleKeyActivate(event, 2)" tabindex="0" role="button" aria-label="Inspect Operational Hold route">
+              <rect x="255" y="148" width="230" height="80" rx="5" fill="var(--surface-container-low)" stroke="var(--data-4)" stroke-width="2" />
+              <rect x="255" y="148" width="230" height="8" rx="2" fill="var(--data-4)" />
+              <text x="272" y="178" font-family="Geist Mono, monospace" font-weight="600" font-size="10.5" fill="var(--error)">ROUTE B · OPERATIONAL HOLD</text>
+              <text x="272" y="198" font-family="Plus Jakarta Sans, sans-serif" font-weight="600" font-size="13" fill="var(--on-surface)">Trace copies &amp; hold actions</text>
+              <text x="272" y="215" font-family="Plus Jakarta Sans, sans-serif" font-size="11.5" fill="var(--on-surface-variant)">Notify recipients; assign open effects</text>
+            </g>
+
+            <!-- Node 3: Convergence -->
+            <g class="svg-node" onclick="selectWorkState(3)" onkeydown="handleKeyActivate(event, 3)" tabindex="0" role="button" aria-label="Inspect Exposure Reconciliation and Scoped Restart">
+              <rect x="570" y="72" width="235" height="106" rx="5" fill="var(--surface-container)" stroke="var(--outline)" stroke-width="1.5" />
+              <rect x="570" y="72" width="235" height="8" rx="2" fill="var(--data-3)" />
+              <text x="586" y="102" font-family="Geist Mono, monospace" font-weight="600" font-size="10.5" fill="var(--positive)">CONVERGENCE GATE</text>
+              <text x="586" y="123" font-family="Plus Jakarta Sans, sans-serif" font-weight="700" font-size="13" fill="var(--on-surface)">1. Exposure reconciliation</text>
+              <text x="586" y="142" font-family="Plus Jakarta Sans, sans-serif" font-weight="700" font-size="13" fill="var(--on-surface)">2. Repair &amp; fallback tests</text>
+              <text x="586" y="161" font-family="Plus Jakarta Sans, sans-serif" font-weight="700" font-size="13" fill="var(--on-surface)">3. Authorised scoped restart</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Interactive Table 11.1 + Detail Inspector -->
+      <div class="split-grid">
+        <div class="figure-card" style="padding: 0; overflow: hidden;">
+          <table class="workstate-table" aria-label="Different holds during incident recovery">
+            <thead>
+              <tr>
+                <th>Work State</th>
+                <th>Immediate Question</th>
+                <th>Responsible Route</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="workstate-row is-active" id="ws-row-0" onclick="selectWorkState(0)" onkeydown="handleKeyActivate(event, 0)" tabindex="0">
+                <td><strong>Run still executing</strong></td>
+                <td>Can it create more affected output?</td>
+                <td><span class="tag tag-secondary">Technical Operator</span></td>
+              </tr>
+              <tr class="workstate-row" id="ws-row-1" onclick="selectWorkState(1)" onkeydown="handleKeyActivate(event, 1)" tabindex="0">
+                <td><strong>Pack distributed or accepted</strong></td>
+                <td>Who has relied on this version?</td>
+                <td><span class="tag">Reviewer &amp; Owner</span></td>
+              </tr>
+              <tr class="workstate-row" id="ws-row-2" onclick="selectWorkState(2)" onkeydown="handleKeyActivate(event, 2)" tabindex="0">
+                <td><strong>Downstream action progressed</strong></td>
+                <td>Can it be held or must it be reconciled?</td>
+                <td><span class="tag tag-error">Operational Authority</span></td>
+              </tr>
+              <tr class="workstate-row" id="ws-row-3" onclick="selectWorkState(3)" onkeydown="handleKeyActivate(event, 3)" tabindex="0">
+                <td><strong>Repair demonstrated</strong></td>
+                <td>Which cases and conditions may resume?</td>
+                <td><span class="tag tag-positive">Authorised Restart</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="figure-card" id="ws-detail-panel" aria-live="polite">
+          <div class="figure-card-header">
+            <span class="figure-label" id="ws-detail-tag">Work State 01 · Technical Pause</span>
+            <span class="index-num" id="ws-detail-owner">Owner: Maya</span>
+          </div>
+          <h3 class="subhead" id="ws-detail-title">Define exactly what the pause stops</h3>
+          <p class="prose-muted" id="ws-detail-body" style="margin-bottom: var(--space-md);"></p>
+          <div class="aside-box">
+            <span class="field-label">Required Record &amp; Evidence</span>
+            <p class="prose-muted" id="ws-detail-evidence" style="margin-top: var(--space-xs);"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: COMPARATIVE REAL-WORLD CASES -->
+    <section id="sec-cases" aria-labelledby="h-cases">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">Evidence</span>
+          <span class="dossier-meta">Three Field Cases · Findings, Evidence Limits &amp; Bilingual Moves</span>
+        </div>
+        <span class="dossier-meta">Comparative Matrix</span>
+      </div>
+
+      <h2 id="h-cases" class="section-title">Stopping the agent does not settle the work already in motion</h2>
+      <p class="standfirst">
+        Across software configuration outages, restricted consumer bots, and negligent chatbot advice, containment is only the first milestone. Each case shows what pausing or patching leaves unresolved.
+      </p>
+
+      <div class="card-grid">
+        <!-- CrowdStrike -->
+        <article class="case-card">
+          <div>
+            <span class="index-num">CASE A · 19 JULY 2024</span>
+            <h3 class="subhead" style="margin-top: var(--space-xs);">CrowdStrike: The work after the update stopped</h3>
+          </div>
+          <div>
+            <span class="case-block-label">The Finding</span>
+            <p class="prose-muted">
+              CrowdStrike’s 6 August 2024 root-cause analysis traced Windows crashes from Channel File 291 to a field mismatch in a content configuration update, detailing changes to testing, deployment controls, and recovery with customers.
+            </p>
+          </div>
+          <div>
+            <span class="case-block-label">The Evidence Limit</span>
+            <p class="prose-muted">
+              This was a software update incident. It explains that failure and response, supplying no estimate of how often an AI agent will fail.
+            </p>
+          </div>
+          <div class="case-move-box">
+            <span class="case-block-label">The Bilingual Move</span>
+            <p class="prose-muted">
+              Assign the work that remains once harm is contained. A corrected update and a restored device are separate milestones—just as a sound Meridian pack still left the progressed parts request needing its own reconciliation.
+            </p>
+          </div>
+        </article>
+
+        <!-- PAK'nSAVE -->
+        <article class="case-card">
+          <div>
+            <span class="index-num">CASE B · JUNE 2023 – MARCH 2025</span>
+            <h3 class="subhead" style="margin-top: var(--space-xs);">PAK’nSAVE: A restriction changes the exposure</h3>
+          </div>
+          <div>
+            <span class="case-block-label">The Finding</span>
+            <p class="prose-muted">
+              New Zealand retailer PAK’nSAVE launched Savey Meal-bot (GPT-3.5) to suggest leftover recipes. August 2023 reporting documented hazardous recipes; a reporter test observed the tool shifted to list selections instead of free text before its March 2025 retirement.
+            </p>
+          </div>
+          <div>
+            <span class="case-block-label">The Evidence Limit</span>
+            <p class="prose-muted">
+              Reporting documents unsafe output, company statements, and an observed input constraint. It leaves the later controls’ effectiveness and any resulting harm unestablished.
+            </p>
+          </div>
+          <div class="case-move-box">
+            <span class="case-block-label">The Bilingual Move</span>
+            <p class="prose-muted">
+              When a public tool stays available after a restriction, test what users can actually submit and receive under the new configuration. Record what the restriction covers, who can pause it further, and what triggers that decision.
+            </p>
+          </div>
+        </article>
+
+        <!-- Air Canada -->
+        <article class="case-card">
+          <div>
+            <span class="index-num">CASE C · 14 FEBRUARY 2024</span>
+            <h3 class="subhead" style="margin-top: var(--space-xs);">Air Canada: Correct the advice people relied on</h3>
+          </div>
+          <div>
+            <span class="case-block-label">The Finding</span>
+            <p class="prose-muted">
+              In Moffatt v. Air Canada, a passenger relied on chatbot advice for a bereavement fare. British Columbia’s Civil Resolution Tribunal rejected treating the chatbot as a separate legal entity, finding negligent misrepresentation and awarding CAD 812.02.
+            </p>
+          </div>
+          <div>
+            <span class="case-block-label">The Evidence Limit</span>
+            <p class="prose-muted">
+              The tribunal decided one small-claims dispute on inaccurate advice, reasonable reliance, and loss. It does not establish chatbot architecture or liability rules across other jurisdictions.
+            </p>
+          </div>
+          <div class="case-move-box">
+            <span class="case-block-label">The Bilingual Move</span>
+            <p class="prose-muted">
+              Ask who owns the promise an interface conveys: identify where the advice appeared, who acted on it, and how to deliver remedy. Updating a chatbot improves its next answer—it never reaches people who acted on the previous one.
+            </p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- SECTION 4: CEDAR CONTRAST & RECONCILIATION EXPLORER -->
+    <section id="sec-cedar" aria-labelledby="h-cedar">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">Reconciliation</span>
+          <span class="dossier-meta">Cedar Design Contrast · Figure 11.2</span>
+        </div>
+        <span class="dossier-meta">Authority &amp; Durable Intent</span>
+      </div>
+
+      <h2 id="h-cedar" class="section-title">Recover a permitted action without repeating it</h2>
+      <p class="standfirst">
+        In Cedar Design’s bench reservation, an authorised request was dispatched and its response lost—then the test coordinator withdrew approval while the fifteen-minute hold was still active.
+      </p>
+
+      <div class="split-grid">
+        <div>
+          <p class="prose">
+            Pausing new creation prevents duplicate holds, but it does not settle an action already dispatched. The operator checked the same durable request identity against both the reservation service and the current approval record. Finding a hold created before withdrawal meant it still required an authorised human cancellation or verified expiry.
+          </p>
+          <p class="prose">
+            Critically, cancelling one known hold is still not enough: the service itself must verify current authority at the point of creation so a delayed delivery or retry cannot create a new hold after withdrawal or deadline expiry. Cancellation authority stays strictly with the operator; read-only availability checks remain open.
+          </p>
+          <div class="aside-box">
+            <span class="index-num">ACCOUNT FOR THE COST</span>
+            <p class="prose-muted" style="margin-top: var(--space-xs);">
+              Source investigation, extra review, operator cancellation time, blocked capacity during reconciliation, and recipient communications all belong in the real cost of running an agent workflow.
+            </p>
+          </div>
+        </div>
+
+        <!-- Interactive Cedar Reconciliation Explorer -->
+        <div class="figure-card card-wrapper">
+          <div class="figure-card-header">
+            <div>
+              <span class="figure-label">Figure 11.2 · Reconcile After Authority Changes</span>
+              <h3 class="subhead" style="margin: var(--space-xs) 0 0 0;">Inspect Cedar’s post-withdrawal state</h3>
+            </div>
+            <span id="cedar-status-tag" class="tag tag-positive">Settled — Creation Still Paused</span>
+          </div>
+
+          <p class="prose-muted" style="margin-bottom: var(--space-sm);">
+            Select a service-check outcome after approval is withdrawn or expires to inspect the required operator and service controls:
+          </p>
+
+          <div class="cedar-scenarios" role="group" aria-label="Cedar reconciliation scenarios">
+            <button type="button" class="cedar-btn is-active" id="cedar-btn-0" onclick="selectCedarScenario(0)">
+              <span class="cedar-title">No Effect Established</span>
+              <span class="cedar-sub">Service confirms 0 holds</span>
+            </button>
+            <button type="button" class="cedar-btn" id="cedar-btn-1" onclick="selectCedarScenario(1)">
+              <span class="cedar-title">Existing Hold Released</span>
+              <span class="cedar-sub">Operator cancels &amp; verifies</span>
+            </button>
+            <button type="button" class="cedar-btn" id="cedar-btn-2" onclick="selectCedarScenario(2)">
+              <span class="cedar-title">Effective Service Expiry</span>
+              <span class="cedar-sub">Confirmed by service ledger</span>
+            </button>
+            <button type="button" class="cedar-btn" id="cedar-btn-3" onclick="selectCedarScenario(3)">
+              <span class="cedar-title">Unknown Effect / Confirmation Lost</span>
+              <span class="cedar-sub">Reconciliation open</span>
+            </button>
+          </div>
+
+          <div id="cedar-detail-box" style="margin-top: var(--space-md);" aria-live="polite">
+            <p id="cedar-summary" style="margin: 0; font-size: 0.96875rem; font-weight: 500;"></p>
+            <div class="gate-pill-strip">
+              <div class="gate-stat" id="cedar-gate-effect">
+                <span class="field-label">Effect Disposition</span>
+                <div id="cedar-val-effect" style="font-weight: 600; font-size: 0.875rem; margin-top: 2px;"></div>
+              </div>
+              <div class="gate-stat" id="cedar-gate-late">
+                <span class="field-label">Late Creation Guard</span>
+                <div id="cedar-val-late" style="font-weight: 600; font-size: 0.875rem; margin-top: 2px;"></div>
+              </div>
+              <div class="gate-stat" id="cedar-gate-path">
+                <span class="field-label">Creation Path</span>
+                <div id="cedar-val-path" style="font-weight: 600; font-size: 0.875rem; margin-top: 2px;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 5: INTERACTIVE RESTART DIAGNOSTIC & WORKED ROUTE 6 CARD -->
+    <section id="sec-diagnostic" aria-labelledby="h-diagnostic">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">Diagnostic</span>
+          <span class="dossier-meta">Restart Readiness &amp; Route 6 Incident Card</span>
+        </div>
+        <span class="dossier-meta">A Restart Is a New Decision</span>
+      </div>
+
+      <h2 id="h-diagnostic" class="section-title">Is the service ready to restart?</h2>
+      <p class="standfirst">
+        At Meridian, Nadia asked Hana to test the revised pack before anyone explained it. Hana had to scroll too far to spot the unresolved scheduling condition—so the team moved it forward, rehearsed the human fallback, and earned only a narrow, read-only restart from Sarah and Chief Risk Officer David.
+      </p>
+
+      <div class="btn-row" style="margin-bottom: var(--space-lg);">
+        <button type="button" class="btn btn-primary" onclick="loadPreset('meridian')">Load Meridian Worked Card</button>
+        <button type="button" class="btn btn-secondary" onclick="loadPreset('blocked')">Simulate Uncontained Effect</button>
+        <button type="button" class="btn btn-secondary" onclick="loadPreset('full')">Simulate Full Clearance</button>
+        <button type="button" class="btn btn-secondary" id="btn-reset-diag" onclick="resetDiagnostic(this)">Reset Card</button>
+        <span id="save-status" class="inline-status" aria-live="polite"></span>
+      </div>
+
+      <div class="diagnostic-layout">
+        <!-- Left: 4 Diagnostic Gates -->
+        <div style="display: grid; gap: var(--space-md);">
+          <div class="gate-card">
+            <div class="gate-header">
+              <div>
+                <span class="index-num">01 · RECONSTRUCTION</span>
+                <h3 class="subhead" style="margin: 2px 0 0 0;">Recover the challenged decision</h3>
+              </div>
+              <span class="tag" id="tag-g1">Supported</span>
+            </div>
+            <p class="prose-muted">Can someone recover the challenged decision from the versions and evidence available at the time?</p>
+            <div class="status-segment" role="group" aria-label="Gate 1 Reconstruction status">
+              <button type="button" class="seg-btn" id="g1-supported" onclick="setGateStatus(0, 'supported')">Supported</button>
+              <button type="button" class="seg-btn" id="g1-unresolved" onclick="setGateStatus(0, 'unresolved')">Unresolved</button>
+              <button type="button" class="seg-btn" id="g1-excluded" onclick="setGateStatus(0, 'excluded')">Outside Restart Scope</button>
+            </div>
+          </div>
+
+          <div class="gate-card">
+            <div class="gate-header">
+              <div>
+                <span class="index-num">02 · REPAIR</span>
+                <h3 class="subhead" style="margin: 2px 0 0 0;">Handle failed &amp; ordinary cases</h3>
+              </div>
+              <span class="tag" id="tag-g2">Outside Scope</span>
+            </div>
+            <p class="prose-muted">Does the change handle the failed condition (e.g., cancellation/rescheduling handoff) and representative ordinary cases?</p>
+            <div class="status-segment" role="group" aria-label="Gate 2 Repair status">
+              <button type="button" class="seg-btn" id="g2-supported" onclick="setGateStatus(1, 'supported')">Supported</button>
+              <button type="button" class="seg-btn" id="g2-unresolved" onclick="setGateStatus(1, 'unresolved')">Unresolved</button>
+              <button type="button" class="seg-btn" id="g2-excluded" onclick="setGateStatus(1, 'excluded')">Outside Restart Scope</button>
+            </div>
+          </div>
+
+          <div class="gate-card">
+            <div class="gate-header">
+              <div>
+                <span class="index-num">03 · RECIPIENT &amp; FALLBACK</span>
+                <h3 class="subhead" style="margin: 2px 0 0 0;">Usable without the designers</h3>
+              </div>
+              <span class="tag" id="tag-g3">Supported</span>
+            </div>
+            <p class="prose-muted">Can the people receiving the result use the changed output and follow the retained human fallback without the designers’ help?</p>
+            <div class="status-segment" role="group" aria-label="Gate 3 Recipient and Fallback status">
+              <button type="button" class="seg-btn" id="g3-supported" onclick="setGateStatus(2, 'supported')">Supported</button>
+              <button type="button" class="seg-btn" id="g3-unresolved" onclick="setGateStatus(2, 'unresolved')">Unresolved</button>
+              <button type="button" class="seg-btn" id="g3-excluded" onclick="setGateStatus(2, 'excluded')">Outside Restart Scope</button>
+            </div>
+          </div>
+
+          <div class="gate-card">
+            <div class="gate-header">
+              <div>
+                <span class="index-num">04 · DOWNSTREAM EFFECTS</span>
+                <h3 class="subhead" style="margin: 2px 0 0 0;">Reconciled or assigned &amp; restricted</h3>
+              </div>
+              <span class="tag" id="tag-g4">Outside Scope</span>
+            </div>
+            <p class="prose-muted">Has each affected action been reconciled, or does it still have an owner and an enforceable restriction?</p>
+            <div class="status-segment" role="group" aria-label="Gate 4 Downstream Effects status">
+              <button type="button" class="seg-btn" id="g4-supported" onclick="setGateStatus(3, 'supported')">Supported</button>
+              <button type="button" class="seg-btn" id="g4-unresolved" onclick="setGateStatus(3, 'unresolved')">Unresolved</button>
+              <button type="button" class="seg-btn" id="g4-excluded" onclick="setGateStatus(3, 'excluded')">Outside Restart Scope</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Live Verdict + Worked Route 6 Incident Card -->
+        <div style="display: grid; gap: var(--space-md);">
+          <div id="verdict-banner" class="verdict-banner verdict-scoped" aria-live="polite">
+            <span class="figure-label" id="verdict-kicker">Authorised Decision Output</span>
+            <h3 class="subhead" id="verdict-title" style="margin: 0;"></h3>
+            <p class="prose-muted" id="verdict-detail"></p>
+          </div>
+
+          <div class="figure-card">
+            <div class="figure-card-header">
+              <div>
+                <span class="figure-label">Toolkit Route 6 · Incident &amp; Recovery Card</span>
+                <h3 class="subhead" style="margin: var(--space-xs) 0 0 0;" id="card-heading">Worked version at Meridian</h3>
+              </div>
+              <span class="index-num" id="card-score-ratio">2 / 4 FULL</span>
+            </div>
+
+            <div class="field-group" style="margin-bottom: var(--space-md);">
+              <label for="exclusion-note" class="field-label">Enforceable exclusion &amp; owner note (saved in this tab)</label>
+              <input id="exclusion-note" class="text-input" type="text" oninput="updateExclusionNote(this.value)" value="Cancellation, rescheduling &amp; missing-proof cases stay on human route via Hana; progressed parts request restricted.">
+            </div>
+
+            <div class="route6-grid">
+              <div class="route6-item">
+                <span class="case-block-label">Situation &amp; Known Effect</span>
+                <p class="prose-muted" id="r6-situation">Pack treated a completion indicator as installed hardware. A human parts request progressed; planner caught identity conflict before wrong installation. Agent permissions held.</p>
+              </div>
+              <div class="route6-item">
+                <span class="case-block-label">Containment &amp; Authority</span>
+                <p class="prose-muted" id="r6-containment">Maya paused new pilot runs and held unreviewed output. Hana coordinated operational restrictions and alternative route; operational owner controlled in-progress request.</p>
+              </div>
+              <div class="route6-item">
+                <span class="case-block-label">Confirmed Complete</span>
+                <p class="prose-muted" id="r6-complete">Nadia preserved challenged pack and acceptance. Ahmed and source owner traced upstream condition; Maya recorded pilot repair and retest evidence.</p>
+              </div>
+              <div class="route6-item">
+                <span class="case-block-label">Assigned &amp; Restricted / Still Unresolved</span>
+                <p class="prose-muted" id="r6-open">Operational owner must verify hardware fact, reconcile progressed request, and update recipients before lifting restriction. Supplier consequence and delay remain open.</p>
+              </div>
+              <div class="route6-item">
+                <span class="case-block-label">Restart Claim</span>
+                <p class="prose-muted" id="r6-restart" style="font-weight: 600; color: var(--on-surface);"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 6: LEARNING, RESISTANCE PLAYBOOK & FIRST CALL MONDAY -->
+    <section id="sec-monday" aria-labelledby="h-monday">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">Governance</span>
+          <span class="dossier-meta">Accountability, Resistance &amp; Action Plan</span>
+        </div>
+        <span class="dossier-meta">Your First Call Monday</span>
+      </div>
+
+      <h2 id="h-monday" class="section-title">Learn without removing responsibility</h2>
+
+      <div class="split-grid-even" style="margin-bottom: var(--space-xl);">
+        <div>
+          <p class="prose">
+            Like Google’s Site Reliability Engineering postmortems, a sound review records impact, contributing causes, and follow-up actions while discouraging personal blame. That does not erase accountability: Nadia explains what she checked, while others account for the conditions her judgment relied on—who agreed the source view’s meaning, whether cancellation was tested, and whether throughput targets pressured reviewers not to return a questionable pack.
+          </p>
+        </div>
+
+        <div class="playbook-card">
+          <span class="tag" style="margin-bottom: var(--space-sm);">The Resistance Playbook</span>
+          <p style="font-family: var(--font-headline); font-weight: 600; font-size: 1.125rem; margin: 0 0 var(--space-sm) 0;">
+            “If we report every near miss, the pilot will look unsuccessful.”
+          </p>
+          <p class="prose-muted">
+            <strong>The bilingual response:</strong> “The funding decision needs to show what the team can depend on. Report the actual effect, what kept it from getting worse, and what changed. Give the people deciding on expansion the evidence they need to judge the work still required.”
+          </p>
+        </div>
+      </div>
+
+      <h3 class="subhead" style="margin-bottom: var(--space-md);">Three checks for Monday morning</h3>
+      <div class="monday-grid">
+        <div class="monday-card">
+          <span class="index-num">01 · TRACE A STOP</span>
+          <strong>Follow a pause through the service</strong>
+          <p class="prose-muted">
+            Ask what happens to in-flight tasks, prepared outputs, copies already sent, and downstream actions influenced by them. Name who can intervene at each point.
+          </p>
+        </div>
+        <div class="monday-card">
+          <span class="index-num">02 · REPLAY A DECISION</span>
+          <strong>Test what a second reviewer sees</strong>
+          <p class="prose-muted">
+            Preserve an original result and ask what a reviewer could establish before revealing what the incident investigation uncovered later.
+          </p>
+        </div>
+        <div class="monday-card">
+          <span class="index-num">03 · INSPECT A RESTART</span>
+          <strong>Verify the fallback and recovery cost</strong>
+          <p class="prose-muted">
+            Check the evidence for repair, usable fallback, remaining restrictions, and where recovery effort enters the value assessment (From Velocity to Value).
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SOURCES FOOTER -->
+    <footer>
+      <details class="source-details">
+        <summary>Chapter Sources &amp; Grounding Notes</summary>
+        <p class="prose-muted" style="margin-top: var(--space-sm); margin-bottom: var(--space-sm);">
+          Built from <em>Leading Human-AI Teams</em>, Chapter 11: “When Agents Fail” (pages 197–209), including the Meridian maintenance pilot narrative, Cedar Design bench-reservation recovery exercise (continuing Chapter 6), Toolkit Route 6 Incident &amp; Recovery Card, and the following documented external sources cited in the chapter:
+        </p>
+        <ul style="margin: 0; padding-left: var(--space-lg); color: var(--on-surface-variant); font-size: 0.9rem; display: grid; gap: var(--space-xs);">
+          <li>CrowdStrike, <em>Executive Summary Root Cause Analysis — Channel File 291</em> (6 August 2024, crowdstrike.com).</li>
+          <li>PAK’nSAVE, <em>Introducing the Savey Meal-bot</em> (8 June 2023, updated 28 March 2025, paknsave.co.nz); Tess McClure, <em>The Guardian</em> (10 August 2023, theguardian.com); Katyanna Quach, <em>The Register</em> (11 August 2023, theregister.com).</li>
+          <li>John Lunney and Sue Lueder, “Postmortem Culture: Learning from Failure,” Chapter 15 in Google’s <em>Site Reliability Engineering</em> (sre.google).</li>
+          <li>British Columbia Civil Resolution Tribunal, <em>Moffatt v. Air Canada</em>, 2024 BCCRT 149 (14 February 2024, hosted by The Sedona Conference, thesedonaconference.org).</li>
+        </ul>
+      </details>
+    </footer>
+
+  </main>
+
+  <api-shim></api-shim>
+  <script>
+    const WORK_STATES = [
+      {
+        tag: `Work State 01 · Technical Pause`,
+        owner: `Owner: Maya (Technical Operator)`,
+        title: `Run still executing — Stop new affected output`,
+        body: `Maya immediately halted new pilot runs and held all unreviewed output in the queue. A clear pause defines exactly what stops for new tasks, runs in progress, findings awaiting review, and copies already distributed—while preserving authorised investigator access.`,
+        evidence: `Record of paused execution queue, timestamp of hold, and locked material versions of instructions, tools, and source views.`
+      },
+      {
+        tag: `Work State 02 · Trace Recipients`,
+        owner: `Owner: Nadia & Service Owner`,
+        title: `Pack distributed or accepted — Locate reliance`,
+        body: `An interface warning only reaches the person using that interface today. A planner may have attached an earlier pack to a separate request, or a hiring manager may still hold a previously sent shortlist. Trace every copy, notify recipients what is on hold, and supply an authorised alternative.`,
+        evidence: `Log of all accepted packs using the same field interpretation, list of recipients notified, and confirmation of who acted on the hold instruction.`
+      },
+      {
+        tag: `Work State 03 · Operational Hold`,
+        owner: `Owner: Hana & Operational Authority`,
+        title: `Downstream action progressed — Hold or reconcile`,
+        body: `Hana checked the progressed parts request with its operational owner. Because the planner caught the serial conflict before installation, the action could be held and redirected. Until the operational owner establishes whether an earlier finding is still used, the dependence stays open.`,
+        evidence: `Operational owner's disposition, physical hardware verification via the asset-owner route, and recipient update before lifting any restriction.`
+      },
+      {
+        tag: `Work State 04 · Scoped Restart`,
+        owner: `Owner: Sarah & David (CRO)`,
+        title: `Repair demonstrated — Authorise defined scope`,
+        body: `Testing cancellation and rescheduling proved the pack could recognise missing facts and hand them to Hana—not that those classes qualified for agent intake. Sarah authorised a controlled restart only for repaired pilot classes under the existing read-only agreement.`,
+        evidence: `Retest records across completed, cancelled, rescheduled, and incomplete cases; rehearsal by a non-designer recipient; written scope limits.`
+      }
+    ];
+
+    const CEDAR_SCENARIOS = [
+      {
+        statusText: `Settled — Creation Still Paused`,
+        statusClass: `tag-positive`,
+        summary: `The reservation service confirms no hold was created under the durable intent ID before authority was withdrawn. The effect is settled, yet creation stays paused until scoped tests pass and the service blocks delayed creation.`,
+        effectVal: `No Effect Established`,
+        effectClass: `is-pass`,
+        lateVal: `Blocked After Withdrawal`,
+        lateClass: `is-pass`,
+        pathVal: `Paused Until Tests Pass`,
+        pathClass: `is-warn`
+      },
+      {
+        statusText: `Settled by Operator — Creation Still Paused`,
+        statusClass: `tag-positive`,
+        summary: `The service shows a 15-minute hold created before approval was withdrawn. An authorised human operator—never the agent—cancels that hold through the established cancellation route and verifies the released state.`,
+        effectVal: `Operator Verified Release`,
+        effectClass: `is-pass`,
+        lateVal: `Must Block Late Retries`,
+        lateClass: `is-pass`,
+        pathVal: `Paused Until Scoped Restart`,
+        pathClass: `is-warn`
+      },
+      {
+        statusText: `Settled by Expiry — Guard Required`,
+        statusClass: `tag-positive`,
+        summary: `An expiry settles the hold only when explicitly confirmed by the reservation service (or facility ledger in banking). Even after expiry, the service must reject any delayed creation arriving past the request deadline.`,
+        effectVal: `Confirmed Service Expiry`,
+        effectClass: `is-pass`,
+        lateVal: `Deadline Guard Verified`,
+        lateClass: `is-pass`,
+        pathVal: `Paused Until Scoped Restart`,
+        pathClass: `is-warn`
+      },
+      {
+        statusText: `Unresolved — Assigned & Restricted`,
+        statusClass: `tag-error`,
+        summary: `Confirmation from the reservation service is unavailable or ambiguous. The effect cannot be treated as cleared: capacity remains blocked, an owner is assigned, restrictions stay active, and restart is held.`,
+        effectVal: `Unknown — Open Owner`,
+        effectClass: `is-hold`,
+        lateVal: `Unverified Protection`,
+        lateClass: `is-hold`,
+        pathVal: `Hard Hold (Blocked)`,
+        pathClass: `is-hold`
+      }
+    ];
+
+    let appState = {
+      replayChoice: null,
+      replayRevealed: false,
+      activeWorkState: 0,
+      cedarScenario: 0,
+      gates: [`supported`, `excluded`, `supported`, `excluded`],
+      exclusionNote: `Cancellation, rescheduling & missing-proof cases stay on human route via Hana; progressed parts request restricted.`
+    };
+
+    function handleKeyActivate(event, index) {
+      if (event.key === `Enter` || event.key === ` `) {
+        event.preventDefault();
+        selectWorkState(index);
+      }
+    }
+
+    function jumpToSection(id) {
+      const target = document.getElementById(id);
+      if (target) {
+        target.scrollIntoView({ behavior: `smooth`, block: `start` });
+      }
+    }
+
+    /* Section 1: Meridian Replay */
+    function selectReplayChoice(choice) {
+      appState.replayChoice = choice;
+      renderReplay();
+      persistState();
+    }
+
+    function toggleUpstreamReveal() {
+      appState.replayRevealed = !appState.replayRevealed;
+      renderReplay();
+      persistState();
+    }
+
+    function resetReplay() {
+      appState.replayChoice = null;
+      appState.replayRevealed = false;
+      renderReplay();
+      persistState();
+    }
+
+    function renderReplay() {
+      const box = document.getElementById(`upstream-box`);
+      const badge = document.getElementById(`replay-badge`);
+      const btn = document.getElementById(`btn-reveal-upstream`);
+      const fb = document.getElementById(`replay-feedback`);
+      if (box) box.classList.toggle(`is-visible`, appState.replayRevealed);
+      if (badge) {
+        badge.textContent = appState.replayRevealed ? `Stage 2: Upstream Revealed` : `Stage 1: Original View`;
+        badge.className = appState.replayRevealed ? `tag tag-error` : `tag tag-secondary`;
+      }
+      if (btn) {
+        btn.textContent = appState.replayRevealed ? `Hide Upstream Transaction` : `Reveal Upstream Transaction`;
+      }
+      const ids = [`accept`, `stop`, `fresh`];
+      ids.forEach(function (id) {
+        const choiceBtn = document.getElementById(`choice-${id}`);
+        if (choiceBtn) choiceBtn.classList.toggle(`is-selected`, appState.replayChoice === id);
+      });
+      if (fb) {
+        if (appState.replayChoice === `accept`) {
+          fb.textContent = `That matches Nadia’s original judgment: dates were fresh and the reference was genuine. Now reveal the upstream transaction to see what the approved view hid.`;
+        } else if (appState.replayChoice === `stop`) {
+          fb.textContent = `Good caution: the approved view shows a completion flag, not physical installation proof. Reveal the upstream transaction to verify what actually happened.`;
+        } else if (appState.replayChoice === `fresh`) {
+          fb.textContent = `Freshness already passed (updated within 24h). Rerunning the same view on a tighter window will still read the same indicator. Reveal the upstream transaction to see why.`;
+        } else {
+          fb.textContent = ``;
+        }
+      }
+    }
+
+    /* Section 2: Table 11.1 Work State */
+    function selectWorkState(index) {
+      if (index < 0 || index >= WORK_STATES.length) return;
+      appState.activeWorkState = index;
+      renderWorkState();
+      persistState();
+    }
+
+    function renderWorkState() {
+      const item = WORK_STATES[appState.activeWorkState];
+      for (let i = 0; i < WORK_STATES.length; i++) {
+        const row = document.getElementById(`ws-row-${i}`);
+        if (row) row.classList.toggle(`is-active`, i === appState.activeWorkState);
+      }
+      const tag = document.getElementById(`ws-detail-tag`);
+      const owner = document.getElementById(`ws-detail-owner`);
+      const title = document.getElementById(`ws-detail-title`);
+      const body = document.getElementById(`ws-detail-body`);
+      const evidence = document.getElementById(`ws-detail-evidence`);
+      if (tag) tag.textContent = item.tag;
+      if (owner) owner.textContent = item.owner;
+      if (title) title.textContent = item.title;
+      if (body) body.textContent = item.body;
+      if (evidence) evidence.textContent = item.evidence;
+    }
+
+    /* Section 4: Cedar Scenarios */
+    function selectCedarScenario(index) {
+      if (index < 0 || index >= CEDAR_SCENARIOS.length) return;
+      appState.cedarScenario = index;
+      renderCedar();
+      persistState();
+    }
+
+    function renderCedar() {
+      const sc = CEDAR_SCENARIOS[appState.cedarScenario];
+      for (let i = 0; i < CEDAR_SCENARIOS.length; i++) {
+        const btn = document.getElementById(`cedar-btn-${i}`);
+        if (btn) btn.classList.toggle(`is-active`, i === appState.cedarScenario);
+      }
+      const tag = document.getElementById(`cedar-status-tag`);
+      const sum = document.getElementById(`cedar-summary`);
+      const gEff = document.getElementById(`cedar-gate-effect`);
+      const vEff = document.getElementById(`cedar-val-effect`);
+      const gLate = document.getElementById(`cedar-gate-late`);
+      const vLate = document.getElementById(`cedar-val-late`);
+      const gPath = document.getElementById(`cedar-gate-path`);
+      const vPath = document.getElementById(`cedar-val-path`);
+
+      if (tag) {
+        tag.textContent = sc.statusText;
+        tag.className = `tag ${sc.statusClass}`;
+      }
+      if (sum) sum.textContent = sc.summary;
+      if (gEff) gEff.className = `gate-stat ${sc.effectClass}`;
+      if (vEff) vEff.textContent = sc.effectVal;
+      if (gLate) gLate.className = `gate-stat ${sc.lateClass}`;
+      if (vLate) vLate.textContent = sc.lateVal;
+      if (gPath) gPath.className = `gate-stat ${sc.pathClass}`;
+      if (vPath) vPath.textContent = sc.pathVal;
+    }
+
+    /* Section 5: 4-Gate Diagnostic & Route 6 Card */
+    function setGateStatus(gateIndex, status) {
+      if (gateIndex < 0 || gateIndex > 3) return;
+      appState.gates[gateIndex] = status;
+      renderDiagnostic();
+      persistState();
+    }
+
+    function updateExclusionNote(val) {
+      appState.exclusionNote = val;
+      renderDiagnostic();
+      persistState();
+    }
+
+    function loadPreset(name) {
+      if (name === `meridian`) {
+        appState.gates = [`supported`, `excluded`, `supported`, `excluded`];
+        appState.exclusionNote = `Cancellation, rescheduling & missing-proof cases stay on human route via Hana; progressed parts request restricted.`;
+      } else if (name === `blocked`) {
+        appState.gates = [`supported`, `unresolved`, `unresolved`, `unresolved`];
+        appState.exclusionNote = `Unreconciled downstream request with no verified fallback — pilot remains paused.`;
+      } else if (name === `full`) {
+        appState.gates = [`supported`, `supported`, `supported`, `supported`];
+        appState.exclusionNote = `All upstream distinctions fixed in data product; progressed actions reconciled and verified.`;
+      }
+      const input = document.getElementById(`exclusion-note`);
+      if (input) input.value = appState.exclusionNote;
+      renderDiagnostic();
+      persistState();
+    }
+
+    function resetDiagnostic(btn) {
+      if (btn && btn.dataset.armed !== `true`) {
+        btn.dataset.armed = `true`;
+        btn.textContent = `Click again to reset`;
+        return;
+      }
+      if (btn) {
+        btn.dataset.armed = `false`;
+        btn.textContent = `Reset Card`;
+      }
+      loadPreset(`meridian`);
+      resetReplay();
+      selectWorkState(0);
+      selectCedarScenario(0);
+    }
+
+    function renderDiagnostic() {
+      const labels = {
+        supported: `Supported`,
+        unresolved: `Unresolved`,
+        excluded: `Outside Scope`
+      };
+      const tagClasses = {
+        supported: `tag tag-positive`,
+        unresolved: `tag tag-error`,
+        excluded: `tag`
+      };
+
+      let supportedCount = 0;
+      let unresolvedCount = 0;
+      let excludedCount = 0;
+
+      for (let i = 0; i < 4; i++) {
+        const st = appState.gates[i];
+        if (st === `supported`) supportedCount++;
+        else if (st === `unresolved`) unresolvedCount++;
+        else excludedCount++;
+
+        const gNum = i + 1;
+        const tagEl = document.getElementById(`tag-g${gNum}`);
+        if (tagEl) {
+          tagEl.textContent = labels[st];
+          tagEl.className = tagClasses[st];
+        }
+
+        const bSup = document.getElementById(`g${gNum}-supported`);
+        const bUnr = document.getElementById(`g${gNum}-unresolved`);
+        const bExc = document.getElementById(`g${gNum}-excluded`);
+        if (bSup) bSup.className = st === `supported` ? `seg-btn active-supported` : `seg-btn`;
+        if (bUnr) bUnr.className = st === `unresolved` ? `seg-btn active-unresolved` : `seg-btn`;
+        if (bExc) bExc.className = st === `excluded` ? `seg-btn active-excluded` : `seg-btn`;
+      }
+
+      const banner = document.getElementById(`verdict-banner`);
+      const vTitle = document.getElementById(`verdict-title`);
+      const vDetail = document.getElementById(`verdict-detail`);
+      const ratio = document.getElementById(`card-score-ratio`);
+      const r6Restart = document.getElementById(`r6-restart`);
+
+      if (ratio) ratio.textContent = `${supportedCount} / 4 FULL`;
+
+      const noteText = appState.exclusionNote && appState.exclusionNote.trim().length > 0
+        ? appState.exclusionNote.trim()
+        : `No exclusion note entered yet.`;
+
+      if (unresolvedCount > 0) {
+        if (banner) banner.className = `verdict-banner verdict-hold`;
+        if (vTitle) vTitle.textContent = `Hold Restart — ${unresolvedCount} Unresolved Gate${unresolvedCount > 1 ? `s` : ``}`;
+        if (vDetail) {
+          vDetail.textContent = `An unresolved reconstruction, missing fallback, or uncontained downstream effect holds the affected use. Resolve open dependencies or move enforceable exclusions outside restart scope before seeking authority.`;
+        }
+        if (r6Restart) {
+          r6Restart.textContent = `Restart blocked (${unresolvedCount} unresolved). Keep pause active and complete outstanding containment or fallback rehearsal.`;
+        }
+      } else if (excludedCount > 0) {
+        if (banner) banner.className = `verdict-banner verdict-scoped`;
+        if (vTitle) vTitle.textContent = `Authorise Scoped Restart Only (Exclusions Enforced)`;
+        if (vDetail) {
+          vDetail.textContent = `Repaired classes with a verified fallback may resume under an authorised owner, provided the operating team enforces every exclusion outside the restart claim.`;
+        }
+        if (r6Restart) {
+          r6Restart.textContent = `Controlled read-only restart for repaired classes. Excluded scope & restrictions: ${noteText}`;
+        }
+      } else {
+        if (banner) banner.className = `verdict-banner verdict-clear`;
+        if (vTitle) vTitle.textContent = `Cleared for Full Scope Restart Decision`;
+        if (vDetail) {
+          vDetail.textContent = `All four diagnostic gates are supported: decision reconstructed, repair tested across failed and ordinary cases, recipient fallback verified without designers, and downstream effects reconciled.`;
+        }
+        if (r6Restart) {
+          r6Restart.textContent = `All four gates supported for full proposed scope. Standing governance note: ${noteText}`;
+        }
+      }
+    }
+
+    /* State Persistence via Gemini Notebook Shim API */
+    async function persistState() {
+      const statusEl = document.getElementById(`save-status`);
+      if (window.notebookAppApi && typeof window.notebookAppApi.setAppState === `function`) {
+        try {
+          await window.notebookAppApi.setAppState(appState);
+          if (statusEl) statusEl.textContent = `Diagnostic saved`;
+        } catch (err) {
+          if (statusEl) statusEl.textContent = ``;
+        }
+      }
+    }
+
+    async function initApp() {
+      if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === `function`) {
+        try {
+          const saved = await window.notebookAppApi.getAppState();
+          if (saved && typeof saved === `object`) {
+            if (Array.isArray(saved.gates) && saved.gates.length === 4) {
+              appState.gates = saved.gates;
+            }
+            if (typeof saved.exclusionNote === `string`) {
+              appState.exclusionNote = saved.exclusionNote;
+            }
+            if (typeof saved.activeWorkState === `number`) {
+              appState.activeWorkState = saved.activeWorkState;
+            }
+            if (typeof saved.cedarScenario === `number`) {
+              appState.cedarScenario = saved.cedarScenario;
+            }
+            if (typeof saved.replayRevealed === `boolean`) {
+              appState.replayRevealed = saved.replayRevealed;
+            }
+            if (saved.replayChoice) {
+              appState.replayChoice = saved.replayChoice;
+            }
+          }
+        } catch (err) {
+          /* Keep defaults when no prior state exists */
+        }
+      }
+
+      const noteInput = document.getElementById(`exclusion-note`);
+      if (noteInput) noteInput.value = appState.exclusionNote;
+
+      renderReplay();
+      renderWorkState();
+      renderCedar();
+      renderDiagnostic();
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === `function`) {
+        window.notebookAppApi.notifyAppReady();
+      }
+    }
+
+    document.addEventListener(`DOMContentLoaded`, initApp);
+  </script>
+</body>
+</html>

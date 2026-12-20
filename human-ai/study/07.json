@@ -1,0 +1,162 @@
+[
+  [
+    "What is the primary criterion for prioritizing product improvements in a service backlog?",
+    "Choose work by the specific operational obstacle it removes."
+  ],
+  [
+    "What three elements must be carried forward into a recipient's next step during an operational handoff?",
+    "The waiting question, the supporting evidence, and the designated decision owner."
+  ],
+  [
+    "How does adaptive execution modify traditional project ownership when evidence is returned from a tool?",
+    "Returned evidence may alter the operational path, requiring delegated choices and tool boundaries to remain inspectable."
+  ],
+  [
+    "Why does adaptive execution require task-relevant evaluation instead of a single deterministic test?",
+    "Repeated runs, changed operational routes, and versioned AI configurations make standard single deterministic testing insufficient."
+  ],
+  [
+    "How does multi-agent design impact operational coordination efforts?",
+    "It introduces conflict resolution, synthesis, and resource-budget management overhead rather than eliminating coordination."
+  ],
+  [
+    "What costs must be included when evaluating local AI generation gains?",
+    "Human review, ongoing supervision, recovery from failures, and the simpler adequate non-AI alternative."
+  ],
+  [
+    "What is the structural distinction between an operational queue item and a product backlog item?",
+    "An operational queue item is a case flowing through the existing service, while a product backlog item alters how future work flows through the service."
+  ],
+  [
+    "How should an intake interface handle a request submitted with a missing mandatory identifier?",
+    "Notify the sender immediately while they are present, and provide a usable human route if they cannot identify the missing asset."
+  ],
+  [
+    "Why should technical solution concepts (e.g., 'Build intake agent') be kept out of backlog item titles?",
+    "To ensure the backlog item focuses on the recipient's underlying service need rather than locking into a pre-selected implementation."
+  ],
+  [
+    "How does establishing a long-term Product Goal assist in backlog ordering?",
+    "It provides a clear standard for discussion so that polished technical proposals do not displace more critical operational problems."
+  ],
+  [
+    "What is the primary role of an authority record in team governance?",
+    "It explicitly identifies who is designated to approve changes to data access, operations, risk controls, or funding."
+  ],
+  [
+    "What key limitation prevents broad AI assistant trials from being used as direct evidence for autonomous agent business cases?",
+    "Broad trial averages reflect routine task fit rather than specific, complex service outcomes or verified allocation of saved time."
+  ],
+  [
+    "When someone proposes deploying an AI capability uniformly across all workflows, what questions should be asked first?",
+    "Identify which specific task should change first, who receives the result, and exactly how that person's work will improve."
+  ],
+  [
+    "Why can a product team not assume a shared platform capability on an engineering route is immediately usable?",
+    "Platform dependencies require a verified current state, a responsible contact, and a workable alternative if delivery is delayed."
+  ],
+  [
+    "Before connecting an autonomous agent to an external operational interface (such as a banking API), what four conditions must be established?",
+    "The permitted interface, allowed data access, permitted actions, and required acceptance evidence."
+  ],
+  [
+    "Which method prioritises improvements by working backwards from a useful recipient decision to the available inputs?",
+    "The Outcome Dependency Ladder: tracing backward from a useful recipient decision through accepted results, reviews, preparation, and inputs."
+  ],
+  [
+    "What risk is revealed when reading the Outcome Dependency Ladder in a forward direction?",
+    "It exposes whether a completed technical output actually has a usable route to a final recipient decision or leaves steps unaddressed."
+  ],
+  [
+    "How should technical enabling work (such as standardizing data contracts) be justified in a product backlog?",
+    "By explicitly naming the specific usable recipient decision it enables before ordering it against feature candidates."
+  ],
+  [
+    "What defines an effective 'slice' of a product backlog item for a single Sprint?",
+    "It enables a user to make a better operational decision or generates testable evidence of real task utility."
+  ],
+  [
+    "When multiple product enhancements are claimed to be urgent, how should the Product Owner select between them?",
+    "Order work by identifying which candidate directly addresses the bottleneck stalling the current operational path."
+  ],
+  [
+    "What operational capacity factors must be included when estimating effort for human-AI tasks?",
+    "Access permissions, system knowledge, human review availability, expected returns, and final operational confirmation."
+  ],
+  [
+    "Which work mode is best suited for handling mandatory missing intake information?",
+    "Fixed validation with an explicit human return route."
+  ],
+  [
+    "Which work mode is appropriate for investigating hardware identity exceptions using multiple sources?",
+    "A bounded agent restricted to explicitly permitted data sources."
+  ],
+  [
+    "Why is keeping historical submission links essential when building intake form corrections?",
+    "It preserves traceability so reviewers can inspect original requests alongside corrected submissions."
+  ],
+  [
+    "What non-functional items belong in a human-AI team's Definition of Done for a product slice?",
+    "Integration, end-to-end traceability, applicable access verification, task evaluation, and operator guidance."
+  ],
+  [
+    "Why is the phrase 'No blockers reported by the agent' dangerous in execution digests?",
+    "It only confirms that no technical tool failures occurred, while masking unresolved human dependencies and open questions."
+  ],
+  [
+    "What essential details must accompany a status shorthand like 'Waiting for Operations' on a daily tracking board?",
+    "The specific waiting question, the designated recipient, wait duration, required evidence, and the reconsider point."
+  ],
+  [
+    "What primary decision is supported by the Daily Scrum / daily planning conversation?",
+    "Deciding what work to finish, start, stop, or clarify next based on current capacity and real dependencies."
+  ],
+  [
+    "What evidence should be presented during a Sprint Review or stakeholder outcome inspection?",
+    "Demonstrable capabilities, accepted operational results, and observed service performance data."
+  ],
+  [
+    "What output should result from inspecting working methods in a Sprint Retrospective?",
+    "A concrete, testable change to the team's working agreement grounded in a specific episode."
+  ],
+  [
+    "What are the five steps of the Decision Handoff Loop?",
+    "The Decision Handoff Loop: Observation defines a specific question, routed to a decision owner, driving action and record, checked in follow-up."
+  ],
+  [
+    "How does the status shorthand 'Reviewed' fail in operational handoff logs?",
+    "It omits which version was inspected and whether the reviewer granted operational approval or merely acknowledged complete files."
+  ],
+  [
+    "What critical lesson did the 1999 NASA Mars Climate Orbiter investigation offer regarding published interface agreements?",
+    "Published specifications can fail in active operation if teams do not actively test and compare field units and assumptions in live handoffs."
+  ],
+  [
+    "What technique helps protect team members who identify operational gaps from being silenced by polished AI outputs?",
+    "Make the specific operational observation discussable before asking anyone to defend or accept a broad summary conclusion."
+  ],
+  [
+    "Why is a joint review with both senders and recipients necessary for operational handoff refinements?",
+    "It allows both sides to demonstrate the exact point where information was missing or misinterpreted in live workflows."
+  ],
+  [
+    "What safeguards are recommended before enabling an autonomous agent to execute financial actions at runtime?",
+    "Define human instruction limits, enforce runtime checkpoints to verify transactions, and log actions before funds move."
+  ],
+  [
+    "What protocol should a team follow if an operational question changes while a case is waiting for a decision?",
+    "Issue a versioned replacement, mark the earlier handoff superseded, and request confirmation on the revised question."
+  ],
+  [
+    "How should a Product Owner respond when every stakeholder claims their feature request is urgent?",
+    "Ask what outcome breaks if the item waits, evaluate the supporting evidence, and make visible what existing commitment would be displaced."
+  ],
+  [
+    "What is the primary operational risk of replacing active team coordination conversations with automated AI summaries?",
+    "Summaries obscure the constructive disagreement and context through which team members build shared understanding."
+  ],
+  [
+    "When auditing an operational handoff, what four attributes must be preserved alongside the status?",
+    "The specific question, the named decision owner, current status age, and the agreed response point."
+  ]
+]

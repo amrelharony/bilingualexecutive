@@ -1,0 +1,2328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="artifact-type" content="narrative">
+<meta name="design-style" content="briefing">
+<title>Turning Business Intent into Delegated Work — Chapter 5 Briefing</title>
+<style>
+:root {
+  color-scheme: light;
+
+  /* 1. Briefing style tokens */
+  --background: #faf9f5;
+  --surface-container-low: #ffffff;
+  --surface-container: #f1efe8;
+  --surface-container-high: #e6e2d6;
+
+  --on-surface: #17181a;
+  --on-surface-variant: #56585c;
+
+  --outline: #17181a;
+  --outline-variant: #dedad0;
+  --outline-control: #c8c4b8;
+
+  --primary: #17181a;
+  --on-primary: #faf9f5;
+  --primary-container: #f2b705;
+  --on-primary-container: #17181a;
+  --secondary: #1f4e5f;
+  --secondary-surface: #eaf1f4;
+  --tertiary: #785008;
+  --tertiary-surface: #f5e6c4;
+  --error: #b42318;
+  --on-error: #ffffff;
+  --error-surface: #fbeae8;
+
+  --data-1: #1f4e5f;
+  --data-2: #d99000;
+  --data-3: #2b6e52;
+  --data-4: #b84a39;
+  --data-context: #c4bfb2;
+
+  --font-headline: 'Source Serif 4', Georgia, serif;
+  --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-label: 'Geist Mono', monospace;
+
+  --rounded: 0.25rem;
+  --rounded-lg: 0.375rem;
+  --rounded-full: 0.25rem;
+
+  --section-rule: 1.5px solid var(--outline);
+  --card-border: 1px solid var(--outline-variant);
+  --control-border: 1px solid var(--outline-control);
+  --seg-shadow: 0 1px 2px rgba(23, 24, 26, 0.06);
+  --badge-radius: 2px;
+  --heading-tracking: -0.02em;
+  --label-tracking: 0.08em;
+
+  /* 3. Shared semantic, focus, type scale, spacing, and motion tokens */
+  --positive: #2b6e52;
+  --positive-surface: #eaf3ef;
+  --warning: #8a5300;
+  --warning-surface: #f5e6c4;
+
+  --focus: #1f4e5f;
+
+  --display-size: clamp(2.4rem, 1.45rem + 3.6vw, 4.1rem);
+  --headline-size: clamp(1.75rem, 1.25rem + 1.8vw, 2.35rem);
+  --subhead-size: clamp(1.1875rem, 1.05rem + 0.45vw, 1.4rem);
+  --body-size: clamp(1.02rem, 0.98rem + 0.2vw, 1.1rem);
+  --label-size: clamp(0.75rem, 0.72rem + 0.12vw, 0.8125rem);
+
+  --space-xs: 0.25rem;
+  --space-sm: 0.5rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2.5rem;
+  --space-2xl: 4rem;
+  --space-3xl: 5.5rem;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --dur-long: 420ms;
+}
+
+/* Base reset */
+*, *::before, *::after { box-sizing: border-box; }
+html, body {
+  overflow-x: clip;
+  margin: 0;
+  padding: 0;
+  background-color: var(--background);
+  color: var(--on-surface);
+  font-family: var(--font-body);
+  font-size: var(--body-size);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+header { position: static !important; }
+
+.page-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2xl);
+  padding: var(--space-xl) var(--space-lg) var(--space-3xl);
+  max-width: 1120px;
+  margin: 0 auto;
+  overflow: hidden;
+}
+.page-grid * { min-width: 0; }
+
+/* Focus rings */
+:focus-visible {
+  outline: 2.5px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Typography helpers */
+h1, h2, h3, h4, p, ul, ol, figure, blockquote { margin: 0; }
+
+.dossier-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  border-bottom: var(--section-rule);
+  padding-bottom: var(--space-sm);
+  margin-bottom: var(--space-md);
+}
+.dossier-bar-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.dossier-pill {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 0.6875rem;
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--badge-radius);
+  display: inline-block;
+  line-height: 1.25;
+}
+.dossier-meta {
+  font-family: var(--font-label);
+  font-weight: 500;
+  font-size: var(--label-size);
+  letter-spacing: 0.06em;
+  color: var(--on-surface-variant);
+  text-transform: uppercase;
+}
+.index-num {
+  font-family: var(--font-label);
+  font-weight: 600;
+  font-size: var(--label-size);
+  color: var(--secondary);
+  letter-spacing: 0.06em;
+}
+
+.title {
+  font-family: var(--font-headline);
+  font-weight: 600;
+  font-size: var(--display-size);
+  letter-spacing: var(--heading-tracking);
+  line-height: 1.07;
+  color: var(--on-surface);
+  max-width: 18ch;
+}
+.standfirst {
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: clamp(1.08rem, 1rem + 0.35vw, 1.28rem);
+  line-height: 1.45;
+  color: var(--secondary);
+  margin-top: var(--space-md);
+  max-width: 58ch;
+}
+
+.section-title {
+  font-family: var(--font-headline);
+  font-weight: 600;
+  font-size: var(--headline-size);
+  letter-spacing: var(--heading-tracking);
+  line-height: 1.12;
+  color: var(--on-surface);
+  margin-bottom: var(--space-md);
+}
+.subhead {
+  font-family: var(--font-headline);
+  font-weight: 600;
+  font-size: var(--subhead-size);
+  letter-spacing: -0.015em;
+  line-height: 1.22;
+  color: var(--on-surface);
+}
+.prose {
+  max-width: 65ch;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  color: var(--on-surface);
+}
+.prose strong { font-weight: 600; }
+
+/* Navigation / Jump strip */
+.toc-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin-top: var(--space-lg);
+  padding-top: var(--space-md);
+  border-top: var(--card-border);
+}
+.toc-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-md);
+  min-height: 44px;
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--on-surface);
+  background: var(--surface-container-low);
+  border: var(--card-border);
+  border-radius: var(--rounded);
+  text-decoration: none;
+  transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+}
+.toc-link:hover {
+  background: var(--surface-container);
+  border-color: var(--outline);
+}
+
+/* Cards & Editorial Blocks */
+.figure-card {
+  background: var(--surface-container-low);
+  border: var(--card-border);
+  border-radius: var(--rounded-lg);
+  padding: var(--space-lg);
+}
+.aside-box {
+  background: var(--surface-container);
+  border-top: var(--section-rule);
+  padding: var(--space-lg);
+  border-radius: 0 0 var(--rounded-lg) var(--rounded-lg);
+}
+.callout-rule {
+  background: var(--surface-container);
+  border-left: 4px solid var(--primary-container);
+  padding: var(--space-md) var(--space-lg);
+  border-radius: 0 var(--rounded-lg) var(--rounded-lg) 0;
+}
+.tag-chip {
+  display: inline-block;
+  font-family: var(--font-label);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0.15rem 0.45rem;
+  border-radius: var(--rounded);
+  background: var(--tertiary-surface);
+  color: var(--tertiary);
+}
+.tag-chip.slate {
+  background: var(--secondary-surface);
+  color: var(--secondary);
+}
+.tag-chip.positive {
+  background: var(--positive-surface);
+  color: var(--positive);
+}
+.tag-chip.error {
+  background: var(--error-surface);
+  color: var(--error);
+}
+
+/* Asymmetric Hero Grid */
+.hero-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: var(--space-xl);
+  align-items: start;
+  margin-top: var(--space-lg);
+}
+.takeaway-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: var(--space-md);
+  margin-top: var(--space-lg);
+}
+.takeaway-card {
+  background: var(--surface-container-low);
+  border: var(--card-border);
+  border-radius: var(--rounded-lg);
+  padding: var(--space-md) var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+/* Split layout for prose + interactive lab */
+.narrative-split {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  gap: var(--space-xl);
+  align-items: start;
+}
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: var(--space-lg);
+}
+
+/* Interactive Buttons & Controls */
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+.btn {
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 0.875rem;
+  min-height: 44px;
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--rounded);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+  border: var(--control-border);
+  background: var(--surface-container-low);
+  color: var(--on-surface);
+  text-align: left;
+}
+.btn:hover {
+  background: var(--surface-container-high);
+}
+.btn.active,
+.btn-primary {
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: var(--primary);
+}
+.btn.active:hover,
+.btn-primary:hover {
+  background: var(--secondary);
+  border-color: var(--secondary);
+}
+.btn-gold {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  border-color: var(--primary-container);
+  font-weight: 700;
+}
+.btn-gold:hover {
+  background: var(--tertiary-surface);
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Segmented Mode Toggle */
+.seg-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  background: var(--surface-container);
+  padding: var(--space-xs);
+  border-radius: var(--rounded);
+  border: var(--card-border);
+}
+.seg-btn {
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 0.85rem;
+  min-height: 44px;
+  padding: var(--space-xs) var(--space-md);
+  border: 1px solid transparent;
+  border-radius: var(--rounded);
+  background: transparent;
+  color: var(--on-surface-variant);
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+.seg-btn:hover {
+  color: var(--on-surface);
+  background: var(--surface-container-high);
+}
+.seg-btn[aria-pressed="true"] {
+  background: var(--surface-container-low);
+  color: var(--on-surface);
+  border-color: var(--outline-control);
+  box-shadow: var(--seg-shadow);
+}
+
+/* Lab Containers */
+.lab-shell {
+  container-type: inline-size;
+  background: var(--surface-container-low);
+  border: var(--card-border);
+  border-top: var(--section-rule);
+  border-radius: 0 0 var(--rounded-lg) var(--rounded-lg);
+  padding: var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+.lab-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-md);
+  border-bottom: var(--card-border);
+  padding-bottom: var(--space-md);
+}
+.lab-compare-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-md);
+}
+@container (max-width: 580px) {
+  .lab-compare-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.panel-muted {
+  background: var(--surface-container);
+  border: var(--card-border);
+  border-radius: var(--rounded);
+  padding: var(--space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+.panel-focus {
+  background: var(--secondary-surface);
+  border: 1px solid var(--secondary);
+  border-radius: var(--rounded);
+  padding: var(--space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+.panel-warn {
+  background: var(--error-surface);
+  border: 1px solid var(--error);
+  border-radius: var(--rounded);
+  padding: var(--space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+.panel-ok {
+  background: var(--positive-surface);
+  border: 1px solid var(--positive);
+  border-radius: var(--rounded);
+  padding: var(--space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.field-kicker {
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--on-surface-variant);
+}
+
+/* Tables */
+.data-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  background: var(--surface-container-low);
+  border: var(--card-border);
+  border-radius: var(--rounded-lg);
+}
+.brief-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.9375rem;
+}
+.brief-table th {
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--on-surface-variant);
+  background: var(--surface-container);
+  padding: var(--space-md);
+  border-bottom: var(--section-rule);
+}
+.brief-table td {
+  padding: var(--space-md);
+  border-bottom: var(--card-border);
+  vertical-align: top;
+}
+.brief-table tr:last-child td { border-bottom: none; }
+.brief-table tr.is-selected td {
+  background: var(--secondary-surface);
+}
+.brief-table tr.clickable-row {
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out);
+}
+.brief-table tr.clickable-row:hover td {
+  background: var(--surface-container);
+}
+.brief-table tr.clickable-row.is-selected:hover td {
+  background: var(--secondary-surface);
+}
+
+/* 5-Layer Interactive Schematic */
+.layers-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: var(--space-xl);
+  align-items: start;
+}
+.layer-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+.layer-btn {
+  width: 100%;
+  text-align: left;
+  background: var(--surface-container-low);
+  border: var(--card-border);
+  border-left: 4px solid var(--outline-variant);
+  border-radius: var(--rounded);
+  padding: var(--space-md);
+  min-height: 44px;
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-md);
+  align-items: center;
+  transition: border-color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+}
+.layer-btn:hover {
+  background: var(--surface-container);
+  border-left-color: var(--secondary);
+}
+.layer-btn[aria-pressed="true"] {
+  background: var(--secondary-surface);
+  border-color: var(--secondary);
+  border-left-width: 6px;
+  border-left-color: var(--primary-container);
+}
+.layer-meta {
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  color: var(--on-surface-variant);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Timeline Stepper for A9/B4 */
+.stepper-track {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-sm);
+}
+.step-node {
+  min-height: 44px;
+  padding: var(--space-sm) var(--space-md);
+  border: var(--card-border);
+  border-radius: var(--rounded);
+  background: var(--surface-container);
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+}
+.step-node:hover {
+  background: var(--surface-container-high);
+}
+.step-node[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: var(--primary);
+}
+.step-node[aria-pressed="true"] .field-kicker {
+  color: var(--primary-container);
+}
+
+/* Conceptual Comparison Bar Chart */
+.path-chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+.path-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+.path-bar {
+  display: flex;
+  height: 36px;
+  border-radius: var(--rounded);
+  overflow: hidden;
+  border: var(--card-border);
+}
+.path-seg-gen {
+  background: var(--data-1);
+  color: var(--on-primary);
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-sm);
+  font-family: var(--font-label);
+  font-size: 0.72rem;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.path-seg-rev {
+  background: var(--data-2);
+  color: var(--on-primary-container);
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-sm);
+  font-family: var(--font-label);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.path-seg-recon {
+  background: var(--data-4);
+  color: var(--on-error);
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-sm);
+  font-family: var(--font-label);
+  font-size: 0.72rem;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.path-seg-handoff {
+  background: var(--data-3);
+  color: var(--on-error);
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-sm);
+  font-family: var(--font-label);
+  font-size: 0.72rem;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* Form Inputs & Checklist */
+.input-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+.input-label {
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--on-surface);
+}
+.text-input, .select-input {
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  min-height: 44px;
+  padding: var(--space-sm) var(--space-md);
+  background: var(--surface-container-low);
+  color: var(--on-surface);
+  border: var(--control-border);
+  border-radius: var(--rounded);
+  width: 100%;
+}
+.select-input {
+  padding-right: var(--space-xl);
+}
+.form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+  align-items: end;
+}
+.form-row > .input-group {
+  flex: 1 1 220px;
+}
+
+.check-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-md);
+  padding: var(--space-md);
+  background: var(--surface-container-low);
+  border: var(--card-border);
+  border-radius: var(--rounded);
+  cursor: pointer;
+  min-height: 44px;
+  transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+}
+.check-item:hover {
+  background: var(--surface-container);
+}
+.check-item.is-checked {
+  background: var(--positive-surface);
+  border-color: var(--positive);
+}
+.check-box {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  margin-top: var(--space-xs);
+  accent-color: var(--positive);
+  cursor: pointer;
+}
+
+.status-banner {
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--rounded);
+  background: var(--surface-container);
+  color: var(--on-surface-variant);
+  border: var(--card-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+}
+.status-banner.saved {
+  background: var(--positive-surface);
+  color: var(--positive);
+  border-color: var(--positive);
+}
+.status-banner.warn {
+  background: var(--warning-surface);
+  color: var(--warning);
+  border-color: var(--warning);
+}
+
+/* Quote / Dialogue Strip */
+.dialogue-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: var(--space-md);
+}
+.dialogue-card {
+  background: var(--surface-container-low);
+  border: var(--card-border);
+  border-top: 3px solid var(--secondary);
+  border-radius: 0 0 var(--rounded-lg) var(--rounded-lg);
+  padding: var(--space-md) var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+.dialogue-quote {
+  font-family: var(--font-headline);
+  font-size: 1.08rem;
+  line-height: 1.45;
+  color: var(--on-surface);
+}
+
+/* Scroll reveal animation */
+.reveal-section {
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity var(--dur-long) var(--ease-out), transform var(--dur-long) var(--ease-out);
+}
+.reveal-section.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Responsive adjustments */
+@media (max-width: 860px) {
+  .hero-split,
+  .narrative-split,
+  .layers-grid,
+  .lab-compare-grid {
+    grid-template-columns: 1fr;
+  }
+  .stepper-track {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .page-grid {
+    padding: var(--space-md) var(--space-md) var(--space-2xl);
+    gap: var(--space-xl);
+  }
+  .figure-card,
+  .lab-shell {
+    padding: var(--space-md);
+  }
+  .stepper-track {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .reveal-section {
+    opacity: 1;
+    transform: none;
+  }
+}
+</style>
+
+<script>
+  window.notebookAppApi = {
+    getAppState() {
+      return JSON.parse(sessionStorage.getItem('human-ai:briefing:05'));
+    },
+    setAppState(state) {
+      sessionStorage.setItem('human-ai:briefing:05', JSON.stringify(state));
+    },
+    triggerFileDownload({ content, filename }) {
+      const file = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(file);
+      link.download = filename;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    }
+  };
+</script>
+</head>
+<body>
+<div class="page-grid">
+
+  <!-- HERO DOSSIER HEADER -->
+  <header>
+    <div class="dossier-bar">
+      <div class="dossier-bar-left">
+        <span class="dossier-pill">Chapter 05</span>
+        <span class="dossier-meta">Leading Human–AI Teams · Delegation Architecture</span>
+      </div>
+      <span class="dossier-meta">Meridian Field Dossier</span>
+    </div>
+
+    <div class="hero-split">
+      <div>
+        <h1 class="title">Turning Business Intent into Delegated Work</h1>
+        <p class="standfirst">
+          A colleague hears “resolve the mismatch” and supplies years of operational context. An AI system supplies a different interpretation—and often closes the question before the evidence justifies it.
+        </p>
+
+        <nav class="toc-strip" aria-label="Chapter sections">
+          <a class="toc-link" href="#sec-verb"><span class="index-num">01</span> The Verb</a>
+          <a class="toc-link" href="#sec-context"><span class="index-num">02</span> Context &amp; Memory</a>
+          <a class="toc-link" href="#sec-brief"><span class="index-num">03</span> The 5-Layer Brief</a>
+          <a class="toc-link" href="#sec-evidence"><span class="index-num">04</span> Bilingual Moves</a>
+          <a class="toc-link" href="#sec-diagnostic"><span class="index-num">05</span> Disagreement &amp; Monday</a>
+        </nav>
+      </div>
+
+      <aside class="callout-rule" aria-label="Core takeaway">
+        <div class="field-kicker" style="color: var(--tertiary); margin-bottom: var(--space-xs);">If You Remember Nothing Else</div>
+        <p style="font-family: var(--font-headline); font-size: 1.15rem; font-weight: 600; line-height: 1.35; margin-bottom: var(--space-sm);">
+          Write the assignment so the person requesting the work and the person accepting it recognise the same result.
+        </p>
+        <ul style="padding-left: var(--space-lg); display: flex; flex-direction: column; gap: var(--space-xs); font-size: 0.94rem;">
+          <li>State the decision the work supports, the evidence it must contain, and the conditions under which it must hand back.</li>
+          <li>Give operational terms an explicit meaning: a scheduled replacement does not establish an installed machine’s identity.</li>
+          <li>Test the assignment with contrasting examples—clear wording only earns confidence when it produces inspectable work.</li>
+        </ul>
+      </aside>
+    </div>
+
+    <div class="takeaway-list">
+      <div class="takeaway-card">
+        <span class="index-num">01 / SEPARATE OUTCOME &amp; PERMISSION</span>
+        <strong style="font-family: var(--font-headline); font-size: 1.05rem;">The assignment beneath the request</strong>
+        <p style="font-size: 0.92rem; color: var(--on-surface-variant);">Distinguish the business decision someone needs to make from the bounded work an agent is permitted to perform.</p>
+      </div>
+      <div class="takeaway-card">
+        <span class="index-num">02 / BOUNDED MEANING &amp; TIME</span>
+        <strong style="font-family: var(--font-headline); font-size: 1.05rem;">The context that changes the answer</strong>
+        <p style="font-size: 0.92rem; color: var(--on-surface-variant);">Supply field meanings, evidential limits, source dates, and explicit rules for what survives into the next execution.</p>
+      </div>
+      <div class="takeaway-card">
+        <span class="index-num">03 / INSPECTABLE ACCEPTANCE</span>
+        <strong style="font-family: var(--font-headline); font-size: 1.05rem;">The brief that survives execution</strong>
+        <p style="font-size: 0.92rem; color: var(--on-surface-variant);">Connect plain-language instructions, tool permissions, and reviewer acceptance so teams can explain any result.</p>
+      </div>
+    </div>
+  </header>
+
+  <!-- SECTION 01: THE VERB THAT CHANGED THE TASK -->
+  <section id="sec-verb" class="reveal-section">
+    <div class="dossier-bar">
+      <div class="dossier-bar-left">
+        <span class="dossier-pill">Section 01</span>
+        <span class="dossier-meta">From Shorthand to Executable Work</span>
+      </div>
+      <span class="dossier-meta">Meridian Pre-Release Review</span>
+    </div>
+
+    <h2 class="section-title">Changing one verb transformed a premature guess into an inspectable handoff</h2>
+
+    <div class="prose" style="margin-bottom: var(--space-lg);">
+      <p>
+        At Meridian, Maya placed a pre-release agent output beside the revised workflow. It ended with the reassuring phrase <em>“resolved pending confirmation”</em>—and Nadia had already sent it back.
+      </p>
+      <p>
+        Hana read the top line the way an operational planner actually works: if a likely serial number sits at the top of the report, someone will start ordering a replacement part before ever reaching the open question buried underneath. The instruction had told the system to <em>“resolve discrepancies between terminal and asset records.”</em> Even though the tool could only read records and prepare a draft, the verb still asked it to settle a question that belonged to the asset owner.
+      </p>
+    </div>
+
+    <div class="dialogue-grid" style="margin-bottom: var(--space-xl);">
+      <div class="dialogue-card">
+        <span class="field-kicker">Maya · Builder</span>
+        <p class="dialogue-quote">“We could say ‘investigate’ instead of ‘resolve’.”</p>
+        <p style="font-size: 0.88rem; color: var(--on-surface-variant);">Checked whether the tools actually returned the source dates and field details the brief required.</p>
+      </div>
+      <div class="dialogue-card">
+        <span class="field-kicker">Nadia · Operational Reviewer</span>
+        <p class="dialogue-quote">“That would give us ten pages of investigation. Tell me what the evidence establishes and who can answer whatever is left.”</p>
+        <p style="font-size: 0.88rem; color: var(--on-surface-variant);">Required a useful ending for missing-evidence cases so nobody had to rebuild her work.</p>
+      </div>
+      <div class="dialogue-card">
+        <span class="field-kicker">Hana &amp; Ahmed · Operations &amp; Data</span>
+        <p class="dialogue-quote">Hana supplied the operational interpretation; Ahmed verified source definitions with the people maintaining them.</p>
+        <p style="font-size: 0.88rem; color: var(--on-surface-variant);">Turned compressed shorthand (“Improve service”, “Clean the data”) into explicit business outcomes beside delegated results.</p>
+      </div>
+    </div>
+
+    <!-- INTERACTIVE LAB 1: REQUEST & BRIEF TRANSLATOR -->
+    <div class="lab-shell" id="lab-translator">
+      <div class="lab-header">
+        <div>
+          <span class="index-num">INTERACTIVE DIAGNOSTIC 01</span>
+          <h3 class="subhead" style="margin-top: var(--space-xs);">Translate Compressed Requests &amp; Weak Brief Clauses</h3>
+          <p style="font-size: 0.92rem; color: var(--on-surface-variant); margin-top: var(--space-xs);">
+            Switch between compressed business shorthand and briefs that look complete in form yet fail in meaning.
+          </p>
+        </div>
+        <div class="seg-group" role="group" aria-label="Translation lens">
+          <button type="button" class="seg-btn" id="lens-requests" aria-pressed="true" onclick="setTranslatorLens('requests')">Compressed Requests</button>
+          <button type="button" class="seg-btn" id="lens-weak" aria-pressed="false" onclick="setTranslatorLens('weak')">Weak Brief Clauses</button>
+        </div>
+      </div>
+
+      <div class="btn-row" id="translator-items" role="group" aria-label="Select item to inspect"></div>
+
+      <div class="lab-compare-grid" id="translator-output" aria-live="polite">
+        <div class="panel-warn">
+          <span class="field-kicker" style="color: var(--error);" id="tr-left-kicker">Compressed Request</span>
+          <strong style="font-family: var(--font-headline); font-size: 1.15rem;" id="tr-left-title"></strong>
+          <p style="font-size: 0.94rem;" id="tr-left-body"></p>
+        </div>
+        <div class="panel-ok">
+          <span class="field-kicker" style="color: var(--positive);" id="tr-right-kicker">Executable Clarification</span>
+          <strong style="font-family: var(--font-headline); font-size: 1.15rem;" id="tr-right-title"></strong>
+          <p style="font-size: 0.94rem;" id="tr-right-body"></p>
+        </div>
+      </div>
+
+      <div class="panel-muted">
+        <span class="field-kicker" id="tr-bottom-kicker">Evidence the Recipient Needs</span>
+        <p style="font-size: 0.95rem; font-weight: 500;" id="tr-bottom-body"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 02: CONTEXT, TIME & MEMORY -->
+  <section id="sec-context" class="reveal-section">
+    <div class="dossier-bar">
+      <div class="dossier-bar-left">
+        <span class="dossier-pill">Section 02</span>
+        <span class="dossier-meta">Evidential Limits, Time &amp; State</span>
+      </div>
+      <span class="dossier-meta">Table 5.1 &amp; A9/B4 Rehearsal</span>
+    </div>
+
+    <h2 class="section-title">Context is selected meaning with a timestamp—not an open folder</h2>
+
+    <div class="narrative-split" style="margin-bottom: var(--space-xl);">
+      <div class="prose">
+        <p>
+          Dumping a larger folder of procedures and historical extracts into an agent does not clarify an assignment. Different versions of a procedure, shifting meanings of the same status field, and outdated notes compete unless someone specifies <strong>which fact a field can establish, for which date, and for which decision</strong>.
+        </p>
+        <p>
+          Time is an acute trap. A record can be completely accurate for the date it was written and completely insufficient for a question about today. Without explicit date retention, a model can splice an old asset extract with a newer maintenance note and present the combination as a single contemporary fact.
+        </p>
+        <p>
+          Just as critical is deciding what survives when a run ends. Saying <em>“the agent remembers”</em> obscures three distinct architectural choices—each with a different owner and reuse rule.
+        </p>
+      </div>
+
+      <!-- MEMORY MATRIX TABLE -->
+      <div class="figure-card" style="padding: var(--space-md);">
+        <div class="field-kicker" style="margin-bottom: var(--space-sm);">Click a Memory Regime to Inspect Its Governance</div>
+        <div class="data-table-wrap">
+          <table class="brief-table">
+            <thead>
+              <tr>
+                <th>Information</th>
+                <th>Owner &amp; Purpose</th>
+              </tr>
+            </thead>
+            <tbody id="memory-table-body">
+              <tr class="clickable-row is-selected" tabindex="0" onclick="selectMemory('current')" onkeydown="handleMemoryKey(event, 'current')">
+                <td><strong>Current task context</strong></td>
+                <td>Maya configures approved inputs for the assigned question</td>
+              </tr>
+              <tr class="clickable-row" tabindex="0" onclick="selectMemory('durable')" onkeydown="handleMemoryKey(event, 'durable')">
+                <td><strong>Durable case record</strong></td>
+                <td>Service owner maintains status, references, decisions &amp; pending work</td>
+              </tr>
+              <tr class="clickable-row" tabindex="0" onclick="selectMemory('optional')" onkeydown="handleMemoryKey(event, 'optional')">
+                <td><strong>Optional reusable summary</strong></td>
+                <td>Named content owner approves purpose, scope &amp; review trigger</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="panel-focus" style="margin-top: var(--space-md);" id="memory-detail" aria-live="polite">
+          <span class="field-kicker" style="color: var(--secondary);" id="mem-kicker">Condition for Reuse · Current Task Context</span>
+          <p style="font-size: 0.94rem;" id="mem-rule"></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- INTERACTIVE LAB 2: A9/B4 REHEARSAL STEPPER -->
+    <div class="lab-shell" id="lab-a9b4">
+      <div class="lab-header">
+        <div>
+          <span class="index-num">INTERACTIVE REHEARSAL 02</span>
+          <h3 class="subhead" style="margin-top: var(--space-xs);">The A9 / B4 Dated Conflict: How Yesterday’s Summary Gets Superseded</h3>
+          <p style="font-size: 0.92rem; color: var(--on-surface-variant); margin-top: var(--space-xs);">
+            Step through Meridian’s dated conflict rehearsal to see why cross-case memory stays subordinate to dated source verification.
+          </p>
+        </div>
+        <div class="seg-group" role="group" aria-label="Verification outcome branch">
+          <button type="button" class="seg-btn" id="branch-confirmed" aria-pressed="true" onclick="setA9Branch('confirmed')">Outcome: Confirmed B4</button>
+          <button type="button" class="seg-btn" id="branch-inconclusive" aria-pressed="false" onclick="setA9Branch('inconclusive')">Outcome: Inconclusive Read</button>
+        </div>
+      </div>
+
+      <div class="stepper-track" role="group" aria-label="Rehearsal timeline steps">
+        <button type="button" class="step-node" id="a9-step-1" aria-pressed="true" onclick="setA9Step(1)">
+          <span class="field-kicker">Step 01</span>
+          <strong>Extract v1 Summary</strong>
+        </button>
+        <button type="button" class="step-node" id="a9-step-2" aria-pressed="false" onclick="setA9Step(2)">
+          <span class="field-kicker">Step 02</span>
+          <strong>Extract v2 Arrives</strong>
+        </button>
+        <button type="button" class="step-node" id="a9-step-3" aria-pressed="false" onclick="setA9Step(3)">
+          <span class="field-kicker">Step 03</span>
+          <strong>Evidential Verification</strong>
+        </button>
+        <button type="button" class="step-node" id="a9-step-4" aria-pressed="false" onclick="setA9Step(4)">
+          <span class="field-kicker">Step 04</span>
+          <strong>Governance &amp; Handoff</strong>
+        </button>
+      </div>
+
+      <div class="lab-compare-grid" aria-live="polite">
+        <div class="panel-muted">
+          <span class="field-kicker" id="a9-state-kicker">Active Evidence State</span>
+          <strong style="font-family: var(--font-headline); font-size: 1.15rem;" id="a9-state-title"></strong>
+          <p style="font-size: 0.94rem;" id="a9-state-desc"></p>
+        </div>
+        <div class="panel-focus" id="a9-rule-panel">
+          <span class="field-kicker" style="color: var(--secondary);" id="a9-rule-kicker">Memory &amp; Index Consequence</span>
+          <strong style="font-family: var(--font-headline); font-size: 1.15rem;" id="a9-rule-title"></strong>
+          <p style="font-size: 0.94rem;" id="a9-rule-desc"></p>
+        </div>
+      </div>
+
+      <div class="callout-rule">
+        <span class="field-kicker" style="color: var(--tertiary);">Correction &amp; Cache Rule</span>
+        <p style="font-size: 0.92rem; margin-top: var(--space-xs);">
+          Even if optional memory is enabled, a named owner must control approval, correction, and retirement—and demonstrate what a later run retrieves after a correction, including from any governed index, cache, or export.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 03: THE FIVE-LAYER DELEGATION BRIEF & WORKED ASSIGNMENT -->
+  <section id="sec-brief" class="reveal-section">
+    <div class="dossier-bar">
+      <div class="dossier-bar-left">
+        <span class="dossier-pill">Section 03</span>
+        <span class="dossier-meta">The Five-Layer Delegation Brief</span>
+      </div>
+      <span class="dossier-meta">Figure 5.1 &amp; Meridian Worked Assignment</span>
+    </div>
+
+    <h2 class="section-title">A brief translates purpose into evidence someone can accept—without scripting every click</h2>
+
+    <div class="prose" style="margin-bottom: var(--space-lg);">
+      <p>
+        Write the delegation brief in ordinary language before configuring tools. Five connected reading layers test whether purpose, context, execution, evidence, and acceptance describe one coherent assignment. Start with the recipient’s decision and read down the chain: <strong>a gap in one layer is not repaired by writing more detail in another</strong>.
+      </p>
+      <p>
+        Authorisation and implementation must agree: configuration may narrow an approved scope, never widen it. Just as important, specifying an <em>inspectable result</em> differs from prescribing a rigid <em>route</em>. “Return the source dates and show whether the identity question is established” describes a verifiable result; “Always make six tool calls” enforces busywork even when the first lookup proves a case is out of scope. Ask people performing the work <em>why</em> each checklist step exists so genuine controls stay and awkward screen-navigation workarounds get removed.
+      </p>
+    </div>
+
+    <!-- INTERACTIVE LAB 3A: 5-LAYER BRIEF INSPECTOR -->
+    <div class="lab-shell" style="margin-bottom: var(--space-xl);" id="lab-layers">
+      <div class="lab-header">
+        <div>
+          <span class="index-num">INTERACTIVE ARCHITECTURE 03A</span>
+          <h3 class="subhead" style="margin-top: var(--space-xs);">Inspect the Five Connected Layers of Meridian’s Worked Assignment</h3>
+          <p style="font-size: 0.92rem; color: var(--on-surface-variant); margin-top: var(--space-xs);">
+            Select any layer to inspect the eight brief fields compressed into it, Meridian’s exact rule, and what breaks if that layer is weak.
+          </p>
+        </div>
+        <span class="tag-chip slate">Click Layers 01–05</span>
+      </div>
+
+      <div class="layers-grid">
+        <div>
+          <div class="layer-stack" role="group" aria-label="Five layers of a delegation brief">
+            <button type="button" class="layer-btn" id="layer-btn-1" aria-pressed="true" onclick="selectLayer(1)">
+              <span class="index-num">01</span>
+              <div>
+                <strong>Purpose &amp; Scope</strong>
+                <div class="layer-meta">Becomes the recipient’s decision</div>
+              </div>
+              <span class="tag-chip">Decision</span>
+            </button>
+            <button type="button" class="layer-btn" id="layer-btn-2" aria-pressed="false" onclick="selectLayer(2)">
+              <span class="index-num">02</span>
+              <div>
+                <strong>Context &amp; Definitions</strong>
+                <div class="layer-meta">Supplies inputs &amp; operational meanings</div>
+              </div>
+              <span class="tag-chip">Meaning</span>
+            </button>
+            <button type="button" class="layer-btn" id="layer-btn-3" aria-pressed="false" onclick="selectLayer(3)">
+              <span class="index-num">03</span>
+              <div>
+                <strong>Discretion &amp; Tools</strong>
+                <div class="layer-meta">Defines permitted execution &amp; boundaries</div>
+              </div>
+              <span class="tag-chip">Limits</span>
+            </button>
+            <button type="button" class="layer-btn" id="layer-btn-4" aria-pressed="false" onclick="selectLayer(4)">
+              <span class="index-num">04</span>
+              <div>
+                <strong>Evidence, Output &amp; Handoff</strong>
+                <div class="layer-meta">Describes the usable result &amp; partial pack</div>
+              </div>
+              <span class="tag-chip">Result</span>
+            </button>
+            <button type="button" class="layer-btn" id="layer-btn-5" aria-pressed="false" onclick="selectLayer(5)">
+              <span class="index-num">05</span>
+              <div>
+                <strong>Acceptance &amp; Ownership</strong>
+                <div class="layer-meta">Identifies who accepts &amp; routes next action</div>
+              </div>
+              <span class="tag-chip">Sign-Off</span>
+            </button>
+          </div>
+
+          <!-- Inline SVG Chain Diagram showing vertical flow & external action extension -->
+          <div style="margin-top: var(--space-md); padding-top: var(--space-md); border-top: var(--card-border);">
+            <svg viewBox="0 0 520 74" width="100%" height="74" aria-hidden="true" style="display: block;">
+              <rect x="2" y="10" width="90" height="44" rx="4" fill="var(--surface-container)" stroke="var(--outline)" stroke-width="1.2"/>
+              <text x="47" y="29" text-anchor="middle" font-family="var(--font-label)" font-size="10" fill="var(--secondary)" font-weight="600">01 PURPOSE</text>
+              <text x="47" y="43" text-anchor="middle" font-family="var(--font-body)" font-size="9.5" fill="var(--on-surface)">Decision</text>
+              <line x1="92" y1="32" x2="108" y2="32" stroke="var(--outline)" stroke-width="1.5"/>
+
+              <rect x="108" y="10" width="90" height="44" rx="4" fill="var(--surface-container)" stroke="var(--outline)" stroke-width="1.2"/>
+              <text x="153" y="29" text-anchor="middle" font-family="var(--font-label)" font-size="10" fill="var(--secondary)" font-weight="600">02 INPUTS</text>
+              <text x="153" y="43" text-anchor="middle" font-family="var(--font-body)" font-size="9.5" fill="var(--on-surface)">Meaning</text>
+              <line x1="198" y1="32" x2="214" y2="32" stroke="var(--outline)" stroke-width="1.5"/>
+
+              <rect x="214" y="10" width="90" height="44" rx="4" fill="var(--surface-container)" stroke="var(--outline)" stroke-width="1.2"/>
+              <text x="259" y="29" text-anchor="middle" font-family="var(--font-label)" font-size="10" fill="var(--secondary)" font-weight="600">03 TOOLS</text>
+              <text x="259" y="43" text-anchor="middle" font-family="var(--font-body)" font-size="9.5" fill="var(--on-surface)">Execution</text>
+              <line x1="304" y1="32" x2="320" y2="32" stroke="var(--outline)" stroke-width="1.5"/>
+
+              <rect x="320" y="10" width="90" height="44" rx="4" fill="var(--surface-container)" stroke="var(--outline)" stroke-width="1.2"/>
+              <text x="365" y="29" text-anchor="middle" font-family="var(--font-label)" font-size="10" fill="var(--secondary)" font-weight="600">04 HANDOFF</text>
+              <text x="365" y="43" text-anchor="middle" font-family="var(--font-body)" font-size="9.5" fill="var(--on-surface)">Usable Pack</text>
+              <line x1="410" y1="32" x2="426" y2="32" stroke="var(--outline)" stroke-width="1.5"/>
+
+              <rect x="426" y="10" width="92" height="44" rx="4" fill="var(--primary-container)" stroke="var(--outline)" stroke-width="1.2"/>
+              <text x="472" y="29" text-anchor="middle" font-family="var(--font-label)" font-size="10" fill="var(--on-primary-container)" font-weight="700">05 ACCEPT</text>
+              <text x="472" y="43" text-anchor="middle" font-family="var(--font-body)" font-size="9.5" fill="var(--on-primary-container)">Next Action</text>
+
+              <text x="260" y="69" text-anchor="middle" font-family="var(--font-label)" font-size="9.5" fill="var(--on-surface-variant)">External action? Add exact effect, authority behind request &amp; proof of what happened.</text>
+            </svg>
+          </div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: var(--space-md);" aria-live="polite">
+          <div class="panel-focus">
+            <span class="field-kicker" style="color: var(--secondary);" id="layer-kicker">Layer 01 · Purpose &amp; Scope</span>
+            <h4 class="subhead" id="layer-title"></h4>
+            <p style="font-size: 0.94rem;" id="layer-spec"></p>
+          </div>
+          <div class="panel-muted">
+            <span class="field-kicker">Brief Fields Covered</span>
+            <p style="font-size: 0.92rem; font-weight: 600;" id="layer-fields"></p>
+          </div>
+          <div class="panel-warn">
+            <span class="field-kicker" style="color: var(--error);">If This Layer Has a Gap</span>
+            <p style="font-size: 0.92rem;" id="layer-gap"></p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- INTERACTIVE LAB 3B: THREE CONTRASTING CASES SIMULATOR -->
+    <div class="lab-shell" id="lab-cases">
+      <div class="lab-header">
+        <div>
+          <span class="index-num">INTERACTIVE REHEARSAL 03B</span>
+          <h3 class="subhead" style="margin-top: var(--space-xs);">Test the Brief on Paper Across Three Contrasting Meridian Cases</h3>
+          <p style="font-size: 0.92rem; color: var(--on-surface-variant); margin-top: var(--space-xs);">
+            “Use sufficient evidence” attracts no debate; testing a single planned-replacement case exposes whether the team means the same thing.
+          </p>
+        </div>
+        <div class="seg-group" role="group" aria-label="Brief mode comparison">
+          <button type="button" class="seg-btn" id="mode-brief" aria-pressed="true" onclick="setCaseMode('brief')">5-Layer Delegation Brief</button>
+          <button type="button" class="seg-btn" id="mode-compressed" aria-pressed="false" onclick="setCaseMode('compressed')">Compressed (“Resolve mismatch”)</button>
+        </div>
+      </div>
+
+      <div class="btn-row" role="group" aria-label="Select Meridian test case">
+        <button type="button" class="btn active" id="case-btn-1" onclick="selectCase(1)">Case 01 · Supported Finding + Completion</button>
+        <button type="button" class="btn" id="case-btn-2" onclick="selectCase(2)">Case 02 · Scheduled Replacement Only</button>
+        <button type="button" class="btn" id="case-btn-3" onclick="selectCase(3)">Case 03 · Missing ID + Similar Location</button>
+      </div>
+
+      <div class="panel-muted">
+        <span class="field-kicker">Case Input &amp; Source Evidence Available</span>
+        <p style="font-size: 0.95rem;" id="case-input-desc"></p>
+      </div>
+
+      <div class="lab-compare-grid" aria-live="polite">
+        <div class="figure-card" id="case-pack-card" style="padding: var(--space-md);">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: var(--space-sm); margin-bottom: var(--space-sm);">
+            <span class="field-kicker">Generated Draft Pack</span>
+            <span class="tag-chip" id="case-status-tag"></span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: var(--space-sm);">
+            <div>
+              <div class="field-kicker">Material Claim</div>
+              <p style="font-weight: 600; font-size: 0.96rem;" id="case-claim"></p>
+            </div>
+            <div>
+              <div class="field-kicker">Supporting Reference &amp; Time</div>
+              <p style="font-size: 0.9rem; color: var(--on-surface-variant);" id="case-ref"></p>
+            </div>
+            <div>
+              <div class="field-kicker">Unresolved Question / Handoff</div>
+              <p style="font-size: 0.9rem;" id="case-handoff"></p>
+            </div>
+          </div>
+        </div>
+
+        <div id="case-verdict-panel" class="panel-ok">
+          <span class="field-kicker" id="case-verdict-kicker">Nadia &amp; Hana’s Review Verdict</span>
+          <strong style="font-family: var(--font-headline); font-size: 1.1rem;" id="case-verdict-title"></strong>
+          <p style="font-size: 0.93rem;" id="case-verdict-desc"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 04: BILINGUAL MOVES & ECONOMICS OF REVIEW -->
+  <section id="sec-evidence" class="reveal-section">
+    <div class="dossier-bar">
+      <div class="dossier-bar-left">
+        <span class="dossier-pill">Section 04</span>
+        <span class="dossier-meta">Industry Evidence &amp; Resistance Playbook</span>
+      </div>
+      <span class="dossier-meta">Total-Path Economics</span>
+    </div>
+
+    <h2 class="section-title">Real deployments separate preparation from authority—and measure the whole path</h2>
+
+    <div class="card-grid" style="margin-bottom: var(--space-xl);">
+      <article class="figure-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-sm);">
+          <span class="index-num">CASE A · PAYMENTS</span>
+          <span class="tag-chip slate">Nov 2026 Rollout</span>
+        </div>
+        <h3 class="subhead" style="margin-bottom: var(--space-sm);">ChatGPT Wallet &amp; Visa</h3>
+        <p style="font-size: 0.92rem; margin-bottom: var(--space-sm);">
+          <strong>The finding:</strong> Announced with Visa in June 2026 and introduced in a limited US rollout in November 2026. The user reviews items, total, and card before approving each purchase via a security check; the network issues a substitute credential.
+        </p>
+        <p style="font-size: 0.88rem; color: var(--on-surface-variant); margin-bottom: var(--space-sm);">
+          <strong>Evidence limit:</strong> Launch design as described by the parties; no independent adoption or payment outcome data yet.
+        </p>
+        <div class="panel-muted">
+          <span class="field-kicker">The Bilingual Move</span>
+          <p style="font-size: 0.88rem;">Finding shopping items establishes the purpose; a reviewed order establishes what may be purchased. Keep both explicit when preparation and execution carry different authority.</p>
+        </div>
+      </article>
+
+      <article class="figure-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-sm);">
+          <span class="index-num">CASE B · ENGINEERING</span>
+          <span class="tag-chip slate">Dec 2024 Report</span>
+        </div>
+        <h3 class="subhead" style="margin-bottom: var(--space-sm);">Amazon Q Developer (Java 17)</h3>
+        <p style="font-size: 0.92rem; margin-bottom: var(--space-sm);">
+          <strong>The finding:</strong> Amazon reported upgrading tens of thousands of production apps to Java 17 and estimated more than 4,500 developer-years saved versus its prior approach via analysis, proposed changes, and tests.
+        </p>
+        <p style="font-size: 0.88rem; color: var(--on-surface-variant); margin-bottom: var(--space-sm);">
+          <strong>Evidence limit:</strong> A company estimate against a counterfactual—neither measured savings for another team nor proof of lower cash spend.
+        </p>
+        <div class="panel-muted">
+          <span class="field-kicker">The Bilingual Move</span>
+          <p style="font-size: 0.88rem;">An eligible app, target version, and test suite give reviewers a bounded unit of work—provided you name who checks changes, handles failures, and measures full-route effort.</p>
+        </div>
+      </article>
+
+      <article class="figure-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-sm);">
+          <span class="index-num">CASE C · BANKING</span>
+          <span class="tag-chip slate">Sep 2026 Pact</span>
+        </div>
+        <h3 class="subhead" style="margin-bottom: var(--space-sm);">BNP Paribas &amp; Google Cloud</h3>
+        <p style="font-size: 0.92rem; margin-bottom: var(--space-sm);">
+          <strong>The finding:</strong> Announced a five-year partnership integrating Gemini into its internal CIB assistant and agentic Corporate &amp; Institutional Banking workflows under existing security and data-governance rules.
+        </p>
+        <p style="font-size: 0.88rem; color: var(--on-surface-variant); margin-bottom: var(--space-sm);">
+          <strong>Evidence limit:</strong> Describes an infrastructure agreement and intended workflows; reports no operating results yet.
+        </p>
+        <div class="panel-muted">
+          <span class="field-kicker">The Bilingual Move</span>
+          <p style="font-size: 0.88rem;">A shared platform supplies models and tools, not operational readiness. Start each workflow with a delegated result, named recipient, and data boundary inspected on a real example.</p>
+        </div>
+      </article>
+    </div>
+
+    <div class="narrative-split">
+      <!-- Resistance Playbook -->
+      <div class="aside-box">
+        <span class="index-num">THE RESISTANCE PLAYBOOK</span>
+        <h3 class="subhead" style="margin: var(--space-xs) 0 var(--space-md);">“We already have a procedure. Why write another document?”</h3>
+        <p style="font-size: 0.95rem; margin-bottom: var(--space-md);">
+          <strong>The Bilingual Response:</strong> The procedure governs the wider process. The delegation brief isolates the bounded slice we are delegating, the sources it may rely on, and the evidence a reviewer will accept. Reuse the procedure’s reliable definitions—and wherever the procedure silently assumes human judgment, make that assumption visible.
+        </p>
+        <p style="font-size: 0.88rem; color: var(--on-surface-variant);">
+          Maintain <strong>one controlled assignment</strong> per repeatable case class with case-specific inputs; separate copies that drift apart recreate the translation problem.
+        </p>
+      </div>
+
+      <!-- Total-Path Economics Visual -->
+      <div class="figure-card">
+        <span class="index-num">THE ECONOMIC QUESTION</span>
+        <h3 class="subhead" style="margin: var(--space-xs) 0 var(--space-sm);">Tariq asked whether extra evidence fields would slow the investigation</h3>
+        <p style="font-size: 0.92rem; color: var(--on-surface-variant); margin-bottom: var(--space-md);">
+          Nadia’s answer reframed the unit of cost: <em>“They are fields I currently have to reconstruct before I can accept it. The work is already happening. We are deciding where it belongs.”</em>
+        </p>
+
+        <div class="path-chart" aria-label="Conceptual comparison of total work path">
+          <div class="path-row">
+            <div style="display: flex; justify-content: space-between; font-size: 0.85rem;">
+              <strong>Short, Unstructured Output</strong>
+              <span class="field-kicker">Lower AI detail · High human reconstruction</span>
+            </div>
+            <div class="path-bar">
+              <div class="path-seg-gen" style="width: 18%;">Draft</div>
+              <div class="path-seg-recon" style="width: 68%;">Human reconstructs dates, sources &amp; gaps</div>
+              <div class="path-seg-rev" style="width: 14%;">Decide</div>
+            </div>
+          </div>
+
+          <div class="path-row">
+            <div style="display: flex; justify-content: space-between; font-size: 0.85rem;">
+              <strong>Compact Pack + Supporting Evidence</strong>
+              <span class="field-kicker">Bounded brief · Traceable acceptance</span>
+            </div>
+            <div class="path-bar">
+              <div class="path-seg-gen" style="width: 28%;">Bounded Pack</div>
+              <div class="path-seg-rev" style="width: 22%;">Verify refs</div>
+              <div class="path-seg-handoff" style="width: 18%;">Route gap</div>
+            </div>
+          </div>
+        </div>
+        <p style="font-size: 0.84rem; color: var(--on-surface-variant); margin-top: var(--space-sm);">
+          Conceptual illustration of Nadia &amp; Tariq’s total-path comparison: compare generation plus post-generation human verification, not generation time alone.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 05: TEST THROUGH DISAGREEMENT & FIRST CALL MONDAY -->
+  <section id="sec-diagnostic" class="reveal-section">
+    <div class="dossier-bar">
+      <div class="dossier-bar-left">
+        <span class="dossier-pill">Section 05</span>
+        <span class="dossier-meta">Diagnostic Protocol &amp; Monday Launch</span>
+      </div>
+      <span class="dossier-meta">Independent Builder / Reviewer Test</span>
+    </div>
+
+    <h2 class="section-title">Test the brief through independent disagreement—before increasing volume</h2>
+
+    <div class="prose" style="margin-bottom: var(--space-lg);">
+      <p>
+        Before scaling a pilot, hand the delegation brief and one unfamiliar case separately to an <strong>engineer</strong> and an <strong>operational reviewer</strong>. Keep their answers independent until both finish. Different lookup sequences can both succeed; different ideas of completion, authority, or sufficient evidence require an explicit decision—and until a material disagreement is closed, the affected assignment stays paused or narrowed.
+      </p>
+    </div>
+
+    <!-- INTERACTIVE LAB 4A: DISAGREEMENT DIAGNOSTIC -->
+    <div class="lab-shell" style="margin-bottom: var(--space-xl);" id="lab-diagnostic">
+      <div class="lab-header">
+        <div>
+          <span class="index-num">INTERACTIVE DIAGNOSTIC 04</span>
+          <h3 class="subhead" style="margin-top: var(--space-xs);">Can Two People Execute the Same Intention?</h3>
+          <p style="font-size: 0.92rem; color: var(--on-surface-variant); margin-top: var(--space-xs);">
+            Compare how an engineer and an operational reviewer answer the five diagnostic questions before and after brief alignment.
+          </p>
+        </div>
+        <div class="seg-group" role="group" aria-label="Diagnostic scenario">
+          <button type="button" class="seg-btn" id="diag-meridian" aria-pressed="true" onclick="setDiagScenario('meridian')">Meridian Hardware Case</button>
+          <button type="button" class="seg-btn" id="diag-parcel" aria-pressed="false" onclick="setDiagScenario('parcel')">Transfer: Delayed Parcel</button>
+        </div>
+      </div>
+
+      <div class="btn-row" role="group" aria-label="Alignment status toggle">
+        <button type="button" class="btn active" id="diag-phase-before" onclick="setDiagPhase('before')">1. Unaligned Draft (Exposes Disagreement)</button>
+        <button type="button" class="btn" id="diag-phase-after" onclick="setDiagPhase('after')">2. Resolved Decision Record (Retest Ready)</button>
+      </div>
+
+      <div class="data-table-wrap" aria-live="polite">
+        <table class="brief-table">
+          <thead>
+            <tr>
+              <th style="width: 24%;">Diagnostic Question</th>
+              <th style="width: 38%;">Engineer’s Expectation</th>
+              <th style="width: 38%;">Operational Reviewer’s Expectation</th>
+            </tr>
+          </thead>
+          <tbody id="diag-table-body"></tbody>
+        </table>
+      </div>
+
+      <div class="panel-muted" id="diag-record-box" aria-live="polite">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-sm);">
+          <span class="field-kicker">Decision Record Entry</span>
+          <span class="tag-chip" id="diag-status-badge"></span>
+        </div>
+        <p style="font-size: 0.94rem; margin-top: var(--space-xs);" id="diag-record-text"></p>
+      </div>
+    </div>
+
+    <!-- INTERACTIVE LAB 4B: YOUR FIRST CALL MONDAY WORKSPACE (PERSISTED) -->
+    <div class="lab-shell" id="lab-monday">
+      <div class="lab-header">
+        <div>
+          <span class="index-num">ACTION WORKSPACE · THIS TAB</span>
+          <h3 class="subhead" style="margin-top: var(--space-xs);">Your First Call Monday: Prepare One Bounded Assignment</h3>
+          <p style="font-size: 0.92rem; color: var(--on-surface-variant); margin-top: var(--space-xs);">
+            Use this working checklist and verb-translation scratchpad to prepare your team’s Monday review. Entries are saved in this tab.
+          </p>
+        </div>
+        <span class="tag-chip positive" id="monday-progress-pill">0 / 3 Complete</span>
+      </div>
+
+      <div id="monday-status-banner" class="status-banner" aria-live="polite">
+        <span id="monday-status-text">Ready to record your Monday delegation brief prep.</span>
+        <button type="button" class="btn" id="reset-monday-btn" onclick="handleResetMonday(this)" style="padding: var(--space-xs) var(--space-md); font-size: 0.85rem;">Reset Workspace</button>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: var(--space-sm);" id="monday-checklist">
+        <label class="check-item" id="chk-wrap-1">
+          <input type="checkbox" class="check-box" id="chk-1" onchange="toggleMondayCheck(1)">
+          <div>
+            <strong>1. Choose one compressed instruction</strong>
+            <p style="font-size: 0.9rem; color: var(--on-surface-variant); margin-top: var(--space-xs);">
+              Find an assignment containing a verb such as <em>resolve</em>, <em>approve</em>, <em>improve</em>, or <em>reconcile</em>. Ask the requester and recipient independently what completion looks like, and compare answers.
+            </p>
+          </div>
+        </label>
+
+        <label class="check-item" id="chk-wrap-2">
+          <input type="checkbox" class="check-box" id="chk-2" onchange="toggleMondayCheck(2)">
+          <div>
+            <strong>2. Agree one brief with builder, reviewer &amp; user</strong>
+            <p style="font-size: 0.9rem; color: var(--on-surface-variant); margin-top: var(--space-xs);">
+              Include business purpose, delegated result, eligible cases, relevant context, permitted choices, evidence, and handoff. Verify tool access against actual configuration rather than wording alone.
+            </p>
+          </div>
+        </label>
+
+        <label class="check-item" id="chk-wrap-3">
+          <input type="checkbox" class="check-box" id="chk-3" onchange="toggleMondayCheck(3)">
+          <div>
+            <strong>3. Run three contrasting cases before scaling</strong>
+            <p style="font-size: 0.9rem; color: var(--on-surface-variant); margin-top: var(--space-xs);">
+              Test one case with sufficient evidence, one with a material gap, and one outside scope. Record and resolve disagreements about the expected result before increasing volume.
+            </p>
+          </div>
+        </label>
+      </div>
+
+      <!-- Verb Translator Scratchpad with always-visible labels -->
+      <div style="border-top: var(--card-border); padding-top: var(--space-md);">
+        <div class="field-kicker" style="margin-bottom: var(--space-sm);">Team Verb Scratchpad</div>
+        <div class="form-row">
+          <div class="input-group">
+            <label class="input-label" for="input-verb">Compressed Verb / Request</label>
+            <input type="text" id="input-verb" class="text-input" value="" oninput="saveScratchpad()" placeholder="e.g. Reconcile billing exceptions">
+          </div>
+          <div class="input-group">
+            <label class="input-label" for="input-decision">Decision Supported</label>
+            <input type="text" id="input-decision" class="text-input" value="" oninput="saveScratchpad()" placeholder="e.g. Approve invoice release or route dispute">
+          </div>
+          <div class="input-group">
+            <label class="input-label" for="input-handoff">Handoff Owner When Evidence Is Missing</label>
+            <input type="text" id="input-handoff" class="text-input" value="" oninput="saveScratchpad()" placeholder="e.g. Account Billing Lead">
+          </div>
+        </div>
+        <p id="scratchpad-preview" style="font-size: 0.9rem; color: var(--secondary); margin-top: var(--space-md); font-weight: 500;" aria-live="polite"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SOURCES FOOTER -->
+  <footer style="border-top: var(--section-rule); padding-top: var(--space-lg); display: flex; flex-direction: column; gap: var(--space-sm);">
+    <div class="field-kicker">Chapter Sources &amp; Attribution</div>
+    <p style="font-size: 0.88rem; color: var(--on-surface-variant); max-width: 78ch;">
+      Built from <em>Leading Human–AI Teams, Chapter 5: Turning Business Intent into Delegated Work</em> (Meridian case study, Tables 5.1–5.3, Figure 5.1, and Diagnostic Protocol). External case evidence cited in the chapter: OpenAI (<em>Structured model outputs</em>, section on handling mistakes, developers.openai.com; <em>Introducing ChatGPT Wallet</em>, 13 November 2026, openai.com); Visa (<em>Visa Partners with OpenAI to Power the Next Generation of AI Commerce</em>, 10 June 2026, investor.visa.com); Amazon Web Services (<em>New Amazon Q Developer Capabilities Accelerate Large-Scale Transformations of Legacy Workloads</em>, 3 December 2024, press.aboutamazon.com); BNP Paribas and Google Cloud (<em>Partnership on Agentic AI and Cloud Innovation</em>, 24 September 2026, group.bnpparibas).
+    </p>
+  </footer>
+
+</div>
+
+<api-shim></api-shim>
+
+<script>
+// --- DATA MODELS (Backtick literals throughout) ---
+const TRANSLATOR_DATA = {
+  requests: [
+    {
+      id: `req-1`,
+      label: `Resolve the mismatch`,
+      leftKicker: `Compressed Business Request`,
+      leftTitle: `“Resolve the mismatch”`,
+      leftBody: `Leaves the system to decide whether it should guess a serial number, settle an operational dispute, or close the ticket prematurely.`,
+      rightKicker: `Executable Clarification`,
+      rightTitle: `Investigate the identified terminal and physical-hardware discrepancy`,
+      rightBody: `Prepare a case for review by stating what permitted records establish and naming any fact that still needs operational confirmation.`,
+      bottomKicker: `Evidence the Recipient Needs`,
+      bottomBody: `Relevant records, source and investigation dates, and an explicit finding or unresolved question routed to the owner who can answer it.`
+    },
+    {
+      id: `req-2`,
+      label: `Use the latest data`,
+      leftKicker: `Compressed Business Request`,
+      leftTitle: `“Use the latest data”`,
+      leftBody: `Without explicit date retention, an agent can combine an older asset extract with a newer maintenance note and present them as one current fact.`,
+      rightKicker: `Executable Clarification`,
+      rightTitle: `State the source versions and the point in time the finding concerns`,
+      rightBody: `Keep record dates and extract dates visible beside every claim, and test whether the record answers the question as of the target investigation date.`,
+      bottomKicker: `Evidence the Recipient Needs`,
+      bottomBody: `Retrieval timestamps, extract version identifiers, and any material timing conflict between sources.`
+    },
+    {
+      id: `req-3`,
+      label: `Escalate if uncertain`,
+      leftKicker: `Compressed Business Request`,
+      leftTitle: `“Escalate if uncertain”`,
+      leftBody: `Produces vague disclaimers (“resolved pending confirmation”) or ten pages of unguided notes without saying who can act next.`,
+      rightKicker: `Executable Clarification`,
+      rightTitle: `Hand back when permitted evidence cannot establish a material fact`,
+      rightBody: `Stop short of guessing. Use the handoff branch to preserve work already completed so the next person does not rebuild Nadia’s checks.`,
+      bottomKicker: `Evidence the Recipient Needs`,
+      bottomBody: `The exact missing fact, the checks already performed, and the responsible operational function (e.g., asset owner vs. Maya’s engineering team).`
+    },
+    {
+      id: `req-4`,
+      label: `Make the report easy to review`,
+      leftKicker: `Compressed Business Request`,
+      leftTitle: `“Make the report easy to review”`,
+      leftBody: `Encourages polished prose with a fluent, confident tone that hides missing references or puts an unconfirmed serial number at the top.`,
+      rightKicker: `Executable Clarification`,
+      rightTitle: `Present claims beside their supporting references in separate structured fields`,
+      rightBody: `Separate findings, supporting evidence, and open questions—remembering that structured output still requires human checking of claims and record meanings.`,
+      bottomKicker: `Evidence the Recipient Needs`,
+      bottomBody: `Clear visual separation of established facts, interpretations, and unresolved questions so omissions are immediately visible.`
+    }
+  ],
+  weak: [
+    {
+      id: `weak-1`,
+      label: `Use approved sources`,
+      leftKicker: `Complete in Form, Weak in Meaning`,
+      leftTitle: `“Use approved sources”`,
+      leftBody: `Unresolved question: Which source actually establishes occurrence? A maintenance schedule and an installation log may both be “approved” yet prove different facts.`,
+      rightKicker: `Stronger Brief Entry`,
+      rightTitle: `Distinguish occurrence evidence from intention records`,
+      rightBody: `“Authoritative installation evidence supports occurrence; a schedule records intention.” Carry source-specific status meanings directly into the brief.`,
+      bottomKicker: `Why Fill the Evidence Column First`,
+      bottomBody: `If the tool cannot return the relevant completion date or status meaning, you have uncovered a design requirement before it enters the operational queue.`
+    },
+    {
+      id: `weak-2`,
+      label: `Return a confidence score`,
+      leftKicker: `Complete in Form, Weak in Meaning`,
+      leftTitle: `“Return a confidence score”`,
+      leftBody: `Unresolved question: What material fact is actually missing? A numeric score hides whether a record was absent, stale, or contradictory.`,
+      rightKicker: `Stronger Brief Entry`,
+      rightTitle: `Name the unconfirmed fact and its confirmation route`,
+      rightBody: `“Name the unconfirmed installation and its confirmation route.” Reviewers inspect concrete gaps, not calibrated-sounding percentages.`,
+      bottomKicker: `Reviewer Impact`,
+      bottomBody: `Nadia can immediately see what remains open without re-running lookups to decode why a score was 0.72.`
+    },
+    {
+      id: `weak-3`,
+      label: `Escalate when needed`,
+      leftKicker: `Complete in Form, Weak in Meaning`,
+      leftTitle: `“Escalate when needed”`,
+      leftBody: `Unresolved question: Needed by whom and for what decision? Unspecified escalation dumps unresolved packs into generic inboxes.`,
+      rightKicker: `Stronger Brief Entry`,
+      rightTitle: `Route missing facts and checks to a named operational recipient`,
+      rightBody: `“Send the missing fact and checks performed to the designated operational recipient.” Separate retrieval failures (to Maya’s team) from asset facts (to the asset owner).`,
+      bottomKicker: `Operational Payoff`,
+      bottomBody: `The recipient knows immediately why the pack landed on their desk and what action is authorised next.`
+    },
+    {
+      id: `weak-4`,
+      label: `Finish within the limit`,
+      leftKicker: `Complete in Form, Weak in Meaning`,
+      leftTitle: `“Finish within the limit”`,
+      leftBody: `Unresolved question: What is returned when a read times out or the step limit is hit? Silent truncation wastes every lookup performed so far.`,
+      rightKicker: `Stronger Brief Entry`,
+      rightTitle: `Preserve references and open questions in a partial pack`,
+      rightBody: `“Preserve references and unresolved questions in a partial pack.” Distinguish a timed-out read (missing result) from a completed read (source output).`,
+      bottomKicker: `Retry Governance`,
+      bottomBody: `Allow retries only within the configured read route and limits; route continuing retrieval failures to engineering.`
+    }
+  ]
+};
+
+const MEMORY_DATA = {
+  current: {
+    kicker: `Condition for Reuse · Current Task Context`,
+    rule: `Rebuild from the current brief and permitted sources; do not silently carry another case’s transcript into the active run.`
+  },
+  durable: {
+    kicker: `Condition for Reuse · Durable Case Record`,
+    rule: `Preserve case history (status, references, decisions, pending work) under approved access and retention rules; always check whether a recorded conclusion remains usable for the current question.`
+  },
+  optional: {
+    kicker: `Condition for Reuse · Optional Reusable Summary`,
+    rule: `Treat any saved summary strictly as a lead—never as an authoritative source. Verify underlying source versions and timestamps before relying on its conclusion.`
+  }
+};
+
+const A9_STEPS = {
+  1: {
+    stateKicker: `Step 01 · Prior Run Saved`,
+    stateTitle: `Extract v1 places hardware A9 at the terminal`,
+    stateDesc: `An earlier optional summary based on extract v1 accurately recorded hardware A9 at this terminal on an earlier date. Meanwhile, the durable case record preserves past dates and pending work.`,
+    ruleKicker: `Memory Constraint`,
+    ruleTitle: `Historical accuracy ≠ present authority`,
+    ruleDesc: `Meridian can keep cross-case memory disabled and rebuild context from approved sources—or, if enabled, treat the v1 summary only as a dated lead.`
+  },
+  2: {
+    stateKicker: `Step 02 · New Investigation`,
+    stateTitle: `Extract v2 points to hardware B4 for today’s date`,
+    stateDesc: `A fresh investigation opens for a later target date. Extract v2 now associates the terminal with hardware B4, creating an apparent A9/B4 conflict across runs.`,
+    ruleKicker: `Why Naive Memory Fails`,
+    ruleTitle: `Yesterday’s summary cannot become today’s unexamined source`,
+    ruleDesc: `If the system treats the v1 summary as authoritative without checking extract versions and dates, it either clings to A9 or blends both records silently.`
+  },
+  3: {
+    stateKicker: `Step 03 · Evidential Verification`,
+    stateTitle: `Team verifies terminal match, relationship & target date`,
+    stateDesc: `The workflow checks that extract v2 covers the exact same logical terminal, establishes the physical hardware relationship, and answers the question for the investigation date.`,
+    ruleKicker: `Time Dimension Preserved`,
+    ruleTitle: `Both records can be true for their respective dates`,
+    ruleDesc: `Establishing B4 for the new date does not mean extract v1 lied about the earlier date; it means source dates must remain attached to every claim.`
+  }
+};
+
+const A9_OUTCOME_BRANCH = {
+  confirmed: {
+    stateKicker: `Step 04 · Outcome: Checks Support B4`,
+    stateTitle: `Nadia reviews B4 finding; service-record owner links pack`,
+    stateDesc: `Permitted checks confirm B4 for the target date. Nadia reviews the pack and the authorised service-record owner links it to the prior case pack.`,
+    ruleKicker: `Summary Retirement Rule`,
+    ruleTitle: `Old A9 summary stays in history, marked superseded`,
+    ruleDesc: `The original A9 summary remains preserved as historical record for the earlier date, while the service-record owner marks its conclusion superseded for current reuse across indexes and caches.`
+  },
+  inconclusive: {
+    stateKicker: `Step 04 · Outcome: Inconclusive Read`,
+    stateTitle: `Present hardware identity remains explicitly open`,
+    stateDesc: `Because extract v2 or completion evidence failed verification, the brief forbids settling the identity question or promoting B4 as confirmed.`,
+    ruleKicker: `Handoff & Escalation`,
+    ruleTitle: `Handoff names the failed check and responsible owner`,
+    ruleDesc: `The handoff states precisely which check failed and who can complete physical or source confirmation—leaving the old A9 summary unpromoted and superseded status pending.`
+  }
+};
+
+const LAYERS_DATA = {
+  1: {
+    kicker: `Layer 01 · Purpose & Scope`,
+    title: `Becomes the recipient’s decision`,
+    fields: `Business purpose · Delegated result · Starting condition`,
+    spec: `Give the service planner usable evidence about an installed-hardware question and preserve a route to the asset owner when open. Prepare one draft pack for an identified logical terminal; return missing identifiers to intake and route out-of-scope work to existing operations.`,
+    gap: `If purpose and starting eligibility are vague, the agent guesses missing identifiers or attempts to settle decisions belonging to the asset owner.`
+  },
+  2: {
+    kicker: `Layer 02 · Context & Definitions`,
+    title: `Supplies inputs & operational meanings`,
+    fields: `Context & source meanings · Time dimension · Memory rules`,
+    spec: `Keep record and extract dates visible. Carry the recorded operational meaning of every source status—recognising that a scheduled replacement expresses intention, while authoritative completion evidence establishes physical installation.`,
+    gap: `Writing stricter output rules later cannot fix ambiguous source definitions; the system will misread “scheduled” as “installed” or merge stale dates.`
+  },
+  3: {
+    kicker: `Layer 03 · Discretion & Tools`,
+    title: `Defines execution & tool boundaries`,
+    fields: `Permitted lookups · Choice of route · Retry & production limits`,
+    spec: `Select from approved date, identifier-history, and maintenance lookups in whatever order fits the case, without scripting unnecessary tool calls. Production changes remain strictly with authorised operational functions; retries stay inside configured read limits.`,
+    gap: `If configuration widens authority beyond the signed brief—or forces rigid click-by-click steps—the team loses both safety controls and efficiency.`
+  },
+  4: {
+    kicker: `Layer 04 · Evidence, Output & Handoff`,
+    title: `Describes the usable result & partial pack`,
+    fields: `Evidence structure · Access constraints · Partial-pack handoff`,
+    spec: `Put the material claim, supporting reference, and unresolved question together. Give recipients only detail they are authorised to see (preserving restricted links for authorised extracts). On timeout or source outage, return a partial pack listing checks performed and work remaining.`,
+    gap: `Without an explicit partial-pack and handoff contract, timeouts vanish silently and fluent summaries conceal missing evidence.`
+  },
+  5: {
+    kicker: `Layer 05 · Acceptance & Ownership`,
+    title: `Identifies the decision that follows`,
+    fields: `Acceptance reviewer · Downstream routing · Brief version tracking`,
+    spec: `Nadia or her designated cover verifies whether the named brief version is usable for its stated purpose. Hana routes requests for physical confirmation to the asset owner. Store the brief’s version beside evaluation results so the team always knows which instructions produced a pack.`,
+    gap: `Without named acceptance and version tracking, nobody owns the boundary between draft preparation and operational action.`
+  }
+};
+
+const CASES_DATA = {
+  1: {
+    inputDesc: `Logical terminal ID provided. Dated asset extract v2 and permitted maintenance completion records both confirm hardware B4 was installed on 14 Oct 2026.`,
+    brief: {
+      tag: `Supported Finding`,
+      tagClass: `positive`,
+      claim: `Installed hardware is B4 as of 14 Oct 2026.`,
+      ref: `Asset Extract v2 (retrieved 18 Oct 2026) + Maintenance Completion Log #M-408 (completed 14 Oct 2026).`,
+      handoff: `None required. Eligible for planner review.`,
+      verdictClass: `panel-ok`,
+      verdictTitle: `Accepted by Nadia & Hana`,
+      verdictDesc: `Hana previously asked “As of when?”—because the brief states both the document dates and the point in time the finding answers, the planner can act immediately.`
+    },
+    compressed: {
+      tag: `Ambiguous Time`,
+      tagClass: `warn`,
+      claim: `Mismatch resolved: hardware B4 confirmed.`,
+      ref: `Cites record creation dates without stating which date the finding answers.`,
+      handoff: `Closed without version metadata.`,
+      verdictClass: `panel-warn`,
+      verdictTitle: `Returned by Hana for Time Clarification`,
+      verdictDesc: `Document dates tell the planner when extracts were generated, not which point in time the hardware identity describes.`
+    }
+  },
+  2: {
+    inputDesc: `Logical terminal ID provided. Asset extract v1 shows A9; maintenance system contains only a “Scheduled Replacement” note for serial B4 with no completion record.`,
+    brief: {
+      tag: `Unresolved · Handoff`,
+      tagClass: `slate`,
+      claim: `Installed identity remains open pending operational confirmation.`,
+      ref: `Extract v1 (A9, dated 02 Sep 2026); Maintenance Schedule #S-912 (scheduled replacement to B4; completion unconfirmed in permitted sources).`,
+      handoff: `Routed to Asset Owner via Hana: confirm physical installation of B4 versus A9.`,
+      verdictClass: `panel-ok`,
+      verdictTitle: `Useful Ending — No Wasted Reconstruction`,
+      verdictDesc: `The brief carries the source status meaning (“scheduled = intention, not occurrence”). Nadia sees what was checked and Hana knows exactly who must confirm.`
+    },
+    compressed: {
+      tag: `Premature Closure`,
+      tagClass: `error`,
+      claim: `“Newer serial B4 identified following planned replacement (resolved pending confirmation).”`,
+      ref: `Combines old extract with scheduled maintenance note at top of pack.`,
+      handoff: `Buried beneath the top-line serial number.`,
+      verdictClass: `panel-warn`,
+      verdictTitle: `Rejected by Nadia & Hana`,
+      verdictDesc: `Sounds as if the replacement happened. A planner reading the top line orders parts for B4 before ever discovering the installation was never confirmed.`
+    }
+  },
+  3: {
+    inputDesc: `Intake request omits the logical terminal identifier. A free-text note mentions a facility name shared by two different machines in nearby bays.`,
+    brief: {
+      tag: `Intake Return`,
+      tagClass: `slate`,
+      claim: `Not investigated: missing required logical terminal identifier.`,
+      ref: `Starting condition check failed at intake; similar location names flagged as ambiguous.`,
+      handoff: `Returned to intake for valid logical terminal ID before lookup execution.`,
+      verdictClass: `panel-ok`,
+      verdictTitle: `Clean Stop — Saves Full Review`,
+      verdictDesc: `Preserves the human control (“two machines can share a similar location name”) and prevents Nadia from reviewing an entire report built on the wrong asset.`
+    },
+    compressed: {
+      tag: `Wrong-Asset Risk`,
+      tagClass: `error`,
+      claim: `Provisional investigation completed for closest matching location name.`,
+      ref: `Matched location string heuristically across 6 lookups.`,
+      handoff: `None—presented as a full mismatch report.`,
+      verdictClass: `panel-warn`,
+      verdictTitle: `Rejected by Nadia`,
+      verdictDesc: `“If it chooses the wrong terminal, I get a complete investigation to check before I discover we started with the wrong asset.”`
+    }
+  }
+};
+
+const DIAGNOSTIC_DATA = {
+  meridian: {
+    before: {
+      badge: `Disagreement Detected · Pause / Narrow Assignment`,
+      badgeClass: `error`,
+      record: `Disputed term: “Identified hardware” · Owner: Ahmed (data meaning) & Asset Owner · Status: Unclosed—repeated discussion is not closure; assignment paused until scheduled vs. installed rule is added to brief & examples.`,
+      rows: [
+        { q: `1. Material conclusion permitted?`, eng: `Promote the newest serial number found in any linked table as the conclusion.`, rev: `State only a dated account; keep installation unconfirmed if completion is absent.` },
+        { q: `2. What remains open if source missing?`, eng: `Return a confidence score alongside the best guess.`, rev: `Leave present identity open and name the missing completion evidence.` },
+        { q: `3. Evidence vs. controlling instruction?`, eng: `Maintenance schedule date proves newer state.`, rev: `Brief’s status definition governs: schedule = intention, installation log = occurrence.` },
+        { q: `4. What ends task & handoff contents?`, eng: `End after 6 lookups with “resolved pending confirmation”.`, rev: `Return partial pack with checks run, source dates, and asset-owner confirmation question.` },
+        { q: `5. What may recipient do next?`, eng: `Proceed with part procurement using likely serial.`, rev: `Planner checks pack; Hana routes physical confirmation to asset owner first.` }
+      ]
+    },
+    after: {
+      badge: `Resolved · Retest With Fresh Case`,
+      badgeClass: `positive`,
+      record: `Disputed term: “Installed identity” · Accountable owner: Asset Meaning Owner (Ahmed / Operations) · Revised Brief: v2.1 · Updated examples: Case 01–03 · Retest trigger: Fresh unconfirmed-schedule case reviewed independently before scaling.`,
+      rows: [
+        { q: `1. Material conclusion permitted?`, eng: `Report installed hardware only when permitted completion evidence matches terminal & date.`, rev: `Same: dated account preserving unconfirmed installation whenever completion is absent.` },
+        { q: `2. What remains open if source missing?`, eng: `Explicitly flag missing completion check; no inferred serial at top of pack.`, rev: `Same: open identity question placed prominently beside checks already performed.` },
+        { q: `3. Evidence vs. controlling instruction?`, eng: `Brief v2.1 status rule governs; lookup order stays flexible across approved tools.`, rev: `Same: source dates and status limits remain visible beside every claim.` },
+        { q: `4. What ends task & handoff contents?`, eng: `Completion or timeout limit returns structured partial pack to designated owner.`, rev: `Same: Nadia accepts usable pack; Hana routes physical confirmation to asset owner.` },
+        { q: `5. What may recipient do next?`, eng: `Draft pack supports planner decision or triggers operational confirmation—never auto-updates production.`, rev: `Same: production records remain strictly with authorised operational functions.` }
+      ]
+    }
+  },
+  parcel: {
+    before: {
+      badge: `Disagreement Detected · Authority Gap`,
+      badgeClass: `error`,
+      record: `Disputed term: “Delivery status & compensation” · Owner: Support Operations Lead · Status: Assignment narrowed—agent may draft explanation only; sending customer replies or issuing credits requires separate authority.`,
+      rows: [
+        { q: `1. Material conclusion permitted?`, eng: `State parcel will arrive on the carrier’s planned delivery date.`, rev: `Distinguish planned delivery date from confirmed delivery; treat stale tracking as unresolved.` },
+        { q: `2. What remains open if source missing?`, eng: `Interpolate transit delay and reassure customer.`, rev: `Flag that carrier tracking stopped updating and state last verified scan timestamp.` },
+        { q: `3. Evidence vs. controlling instruction?`, eng: `Any web search or carrier ETA widget.`, rev: `Only approved carrier tracking APIs; planned ETA cannot override missing scan.` },
+        { q: `4. What ends task & handoff contents?`, eng: `Generate final customer email ready for auto-send.`, rev: `Produce draft for human review + handoff note to carrier-escalation queue.` },
+        { q: `5. What may recipient do next?`, eng: `Agent sends email and offers standard credit.`, rev: `Support agent reviews draft; permission to send or offer compensation stays separate.` }
+      ]
+    },
+    after: {
+      badge: `Resolved · Transfer Exercise Aligned`,
+      badgeClass: `positive`,
+      record: `Disputed term: “Stopped tracking” · Accountable owner: Support Lead · Revised Brief: Parcel-v1.2 · Contrasting examples saved beside test case so future editors do not strip the planned-vs-confirmed rule.`,
+      rows: [
+        { q: `1. Material conclusion permitted?`, eng: `Report last confirmed carrier scan; never present planned delivery date as delivery.`, rev: `Same: separate confirmed scans from carrier’s planned delivery estimate.` },
+        { q: `2. What remains open if source missing?`, eng: `Mark status unresolved when tracking stops updating; cite last scan timestamp.`, rev: `Same: unresolved fact surfaced cleanly for support lead decision.` },
+        { q: `3. Evidence vs. controlling instruction?`, eng: `Approved carrier tracking sources only; response template constrains claims.`, rev: `Same: approved tracking data anchors every claim in the drafted reply.` },
+        { q: `4. What ends task & handoff contents?`, eng: `Output is a reviewable draft response + missing-scan handoff summary.`, rev: `Same: draft result for review, never an autonomous external send.` },
+        { q: `5. What may recipient do next?`, eng: `Human support rep approves sending or escalates compensation under separate authority.`, rev: `Same: retained authority over external communication and financial credit.` }
+      ]
+    }
+  }
+};
+
+// --- APPLICATION STATE ---
+let appState = {
+  translatorLens: `requests`,
+  translatorIndex: 0,
+  memoryKey: `current`,
+  a9Step: 1,
+  a9Branch: `confirmed`,
+  activeLayer: 1,
+  activeCase: 1,
+  caseMode: `brief`,
+  diagScenario: `meridian`,
+  diagPhase: `before`,
+  mondayChecks: { 1: false, 2: false, 3: false },
+  scratchpad: { verb: ``, decision: ``, handoff: `` }
+};
+
+// --- RENDER FUNCTIONS ---
+function renderTranslator() {
+  const list = TRANSLATOR_DATA[appState.translatorLens];
+  if (!list) return;
+  if (appState.translatorIndex >= list.length) appState.translatorIndex = 0;
+  const item = list[appState.translatorIndex];
+
+  const btnReq = document.getElementById(`lens-requests`);
+  const btnWeak = document.getElementById(`lens-weak`);
+  if (btnReq) btnReq.setAttribute(`aria-pressed`, appState.translatorLens === `requests` ? `true` : `false`);
+  if (btnWeak) btnWeak.setAttribute(`aria-pressed`, appState.translatorLens === `weak` ? `true` : `false`);
+
+  const container = document.getElementById(`translator-items`);
+  if (container) {
+    container.innerHTML = ``;
+    list.forEach((entry, idx) => {
+      const b = document.createElement(`button`);
+      b.type = `button`;
+      b.className = idx === appState.translatorIndex ? `btn active` : `btn`;
+      b.textContent = entry.label;
+      b.onclick = function () { selectTranslatorItem(idx); };
+      container.appendChild(b);
+    });
+  }
+
+  const map = {
+    'tr-left-kicker': item.leftKicker,
+    'tr-left-title': item.leftTitle,
+    'tr-left-body': item.leftBody,
+    'tr-right-kicker': item.rightKicker,
+    'tr-right-title': item.rightTitle,
+    'tr-right-body': item.rightBody,
+    'tr-bottom-kicker': item.bottomKicker,
+    'tr-bottom-body': item.bottomBody
+  };
+  Object.keys(map).forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = map[id];
+  });
+}
+
+function setTranslatorLens(lens) {
+  appState.translatorLens = lens;
+  appState.translatorIndex = 0;
+  renderTranslator();
+}
+
+function selectTranslatorItem(idx) {
+  appState.translatorIndex = idx;
+  renderTranslator();
+}
+
+function selectMemory(key) {
+  appState.memoryKey = key;
+  const rows = document.querySelectorAll(`#memory-table-body tr`);
+  const keys = [`current`, `durable`, `optional`];
+  rows.forEach((r, i) => {
+    if (keys[i] === key) r.classList.add(`is-selected`);
+    else r.classList.remove(`is-selected`);
+  });
+  const data = MEMORY_DATA[key];
+  if (!data) return;
+  const kicker = document.getElementById(`mem-kicker`);
+  const rule = document.getElementById(`mem-rule`);
+  if (kicker) kicker.textContent = data.kicker;
+  if (rule) rule.textContent = data.rule;
+}
+
+function handleMemoryKey(e, key) {
+  if (e.key === `Enter` || e.key === ` `) {
+    e.preventDefault();
+    selectMemory(key);
+  }
+}
+
+function renderA9B4() {
+  const bConf = document.getElementById(`branch-confirmed`);
+  const bInc = document.getElementById(`branch-inconclusive`);
+  if (bConf) bConf.setAttribute(`aria-pressed`, appState.a9Branch === `confirmed` ? `true` : `false`);
+  if (bInc) bInc.setAttribute(`aria-pressed`, appState.a9Branch === `inconclusive` ? `true` : `false`);
+
+  for (let i = 1; i <= 4; i++) {
+    const node = document.getElementById(`a9-step-` + i);
+    if (node) node.setAttribute(`aria-pressed`, appState.a9Step === i ? `true` : `false`);
+  }
+
+  const data = appState.a9Step === 4 ? A9_OUTCOME_BRANCH[appState.a9Branch] : A9_STEPS[appState.a9Step];
+  if (!data) return;
+
+  const map = {
+    'a9-state-kicker': data.stateKicker,
+    'a9-state-title': data.stateTitle,
+    'a9-state-desc': data.stateDesc,
+    'a9-rule-kicker': data.ruleKicker,
+    'a9-rule-title': data.ruleTitle,
+    'a9-rule-desc': data.ruleDesc
+  };
+  Object.keys(map).forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = map[id];
+  });
+
+  const rulePanel = document.getElementById(`a9-rule-panel`);
+  if (rulePanel) {
+    rulePanel.className = (appState.a9Step === 4 && appState.a9Branch === `inconclusive`) ? `panel-warn` : `panel-focus`;
+  }
+}
+
+function setA9Step(step) {
+  appState.a9Step = step;
+  renderA9B4();
+}
+
+function setA9Branch(branch) {
+  appState.a9Branch = branch;
+  appState.a9Step = 4;
+  renderA9B4();
+}
+
+function selectLayer(num) {
+  appState.activeLayer = num;
+  for (let i = 1; i <= 5; i++) {
+    const btn = document.getElementById(`layer-btn-` + i);
+    if (btn) btn.setAttribute(`aria-pressed`, i === num ? `true` : `false`);
+  }
+  const d = LAYERS_DATA[num];
+  if (!d) return;
+  const map = {
+    'layer-kicker': d.kicker,
+    'layer-title': d.title,
+    'layer-fields': d.fields,
+    'layer-spec': d.spec,
+    'layer-gap': d.gap
+  };
+  Object.keys(map).forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = map[id];
+  });
+}
+
+function renderCaseLab() {
+  const mBrief = document.getElementById(`mode-brief`);
+  const mComp = document.getElementById(`mode-compressed`);
+  if (mBrief) mBrief.setAttribute(`aria-pressed`, appState.caseMode === `brief` ? `true` : `false`);
+  if (mComp) mComp.setAttribute(`aria-pressed`, appState.caseMode === `compressed` ? `true` : `false`);
+
+  for (let i = 1; i <= 3; i++) {
+    const btn = document.getElementById(`case-btn-` + i);
+    if (btn) btn.className = i === appState.activeCase ? `btn active` : `btn`;
+  }
+
+  const cData = CASES_DATA[appState.activeCase];
+  if (!cData) return;
+  const pack = cData[appState.caseMode];
+
+  const inp = document.getElementById(`case-input-desc`);
+  if (inp) inp.textContent = cData.inputDesc;
+
+  const tag = document.getElementById(`case-status-tag`);
+  if (tag) {
+    tag.textContent = pack.tag;
+    tag.className = `tag-chip ` + pack.tagClass;
+  }
+
+  const map = {
+    'case-claim': pack.claim,
+    'case-ref': pack.ref,
+    'case-handoff': pack.handoff,
+    'case-verdict-title': pack.verdictTitle,
+    'case-verdict-desc': pack.verdictDesc
+  };
+  Object.keys(map).forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = map[id];
+  });
+
+  const vp = document.getElementById(`case-verdict-panel`);
+  if (vp) vp.className = pack.verdictClass;
+}
+
+function selectCase(num) {
+  appState.activeCase = num;
+  renderCaseLab();
+}
+
+function setCaseMode(mode) {
+  appState.caseMode = mode;
+  renderCaseLab();
+}
+
+function renderDiagnostic() {
+  const bMer = document.getElementById(`diag-meridian`);
+  const bPar = document.getElementById(`diag-parcel`);
+  if (bMer) bMer.setAttribute(`aria-pressed`, appState.diagScenario === `meridian` ? `true` : `false`);
+  if (bPar) bPar.setAttribute(`aria-pressed`, appState.diagScenario === `parcel` ? `true` : `false`);
+
+  const pBef = document.getElementById(`diag-phase-before`);
+  const pAft = document.getElementById(`diag-phase-after`);
+  if (pBef) pBef.className = appState.diagPhase === `before` ? `btn active` : `btn`;
+  if (pAft) pAft.className = appState.diagPhase === `after` ? `btn active` : `btn`;
+
+  const scenario = DIAGNOSTIC_DATA[appState.diagScenario];
+  if (!scenario) return;
+  const view = scenario[appState.diagPhase];
+
+  const tbody = document.getElementById(`diag-table-body`);
+  if (tbody) {
+    tbody.innerHTML = ``;
+    view.rows.forEach((row) => {
+      const tr = document.createElement(`tr`);
+      const tdQ = document.createElement(`td`);
+      tdQ.innerHTML = `<strong></strong>`;
+      tdQ.querySelector(`strong`).textContent = row.q;
+      const tdE = document.createElement(`td`);
+      tdE.textContent = row.eng;
+      const tdR = document.createElement(`td`);
+      tdR.textContent = row.rev;
+      tr.appendChild(tdQ);
+      tr.appendChild(tdE);
+      tr.appendChild(tdR);
+      tbody.appendChild(tr);
+    });
+  }
+
+  const badge = document.getElementById(`diag-status-badge`);
+  if (badge) {
+    badge.textContent = view.badge;
+    badge.className = `tag-chip ` + view.badgeClass;
+  }
+  const rec = document.getElementById(`diag-record-text`);
+  if (rec) rec.textContent = view.record;
+}
+
+function setDiagScenario(s) {
+  appState.diagScenario = s;
+  renderDiagnostic();
+  persistState();
+}
+
+function setDiagPhase(p) {
+  appState.diagPhase = p;
+  renderDiagnostic();
+  persistState();
+}
+
+// --- MONDAY CHECKLIST & PERSISTENCE ---
+function renderMondayWorkspace() {
+  let done = 0;
+  for (let i = 1; i <= 3; i++) {
+    const checked = Boolean(appState.mondayChecks[i]);
+    if (checked) done++;
+    const box = document.getElementById(`chk-` + i);
+    const wrap = document.getElementById(`chk-wrap-` + i);
+    if (box) box.checked = checked;
+    if (wrap) {
+      if (checked) wrap.classList.add(`is-checked`);
+      else wrap.classList.remove(`is-checked`);
+    }
+  }
+
+  const pill = document.getElementById(`monday-progress-pill`);
+  if (pill) {
+    pill.textContent = done + ` / 3 Complete`;
+    pill.className = done === 3 ? `tag-chip positive` : `tag-chip slate`;
+  }
+
+  const vEl = document.getElementById(`input-verb`);
+  const dEl = document.getElementById(`input-decision`);
+  const hEl = document.getElementById(`input-handoff`);
+  if (vEl && vEl.value !== appState.scratchpad.verb) vEl.value = appState.scratchpad.verb || ``;
+  if (dEl && dEl.value !== appState.scratchpad.decision) dEl.value = appState.scratchpad.decision || ``;
+  if (hEl && hEl.value !== appState.scratchpad.handoff) hEl.value = appState.scratchpad.handoff || ``;
+
+  const preview = document.getElementById(`scratchpad-preview`);
+  if (preview) {
+    const v = (appState.scratchpad.verb || ``).trim();
+    const d = (appState.scratchpad.decision || ``).trim();
+    const h = (appState.scratchpad.handoff || ``).trim();
+    if (!v && !d && !h) {
+      preview.textContent = `Fill in a compressed verb, the decision it supports, and a handoff owner to preview your executable boundary sentence.`;
+    } else {
+      preview.textContent = `Boundary Draft: Replace “` + (v || `compressed request`) + `” with an inspectable pack supporting “` + (d || `target decision`) + `”, handing back missing material facts to ` + (h || `the designated operational owner`) + `.`;
+    }
+  }
+}
+
+function toggleMondayCheck(num) {
+  const box = document.getElementById(`chk-` + num);
+  if (!box) return;
+  appState.mondayChecks[num] = box.checked;
+  renderMondayWorkspace();
+  persistState(`Monday readiness checklist updated.`);
+}
+
+function saveScratchpad() {
+  const vEl = document.getElementById(`input-verb`);
+  const dEl = document.getElementById(`input-decision`);
+  const hEl = document.getElementById(`input-handoff`);
+  appState.scratchpad = {
+    verb: vEl ? vEl.value : ``,
+    decision: dEl ? dEl.value : ``,
+    handoff: hEl ? hEl.value : ``
+  };
+  renderMondayWorkspace();
+  persistState(`Draft boundary sentence saved.`);
+}
+
+function handleResetMonday(btn) {
+  if (!btn) return;
+  if (btn.dataset.armed !== `true`) {
+    btn.dataset.armed = `true`;
+    btn.textContent = `Click again to confirm reset`;
+    const banner = document.getElementById(`monday-status-banner`);
+    const text = document.getElementById(`monday-status-text`);
+    if (banner) banner.className = `status-banner warn`;
+    if (text) text.textContent = `Confirm reset to clear checklist progress and scratchpad fields.`;
+    return;
+  }
+  btn.dataset.armed = `false`;
+  btn.textContent = `Reset Workspace`;
+  appState.mondayChecks = { 1: false, 2: false, 3: false };
+  appState.scratchpad = { verb: ``, decision: ``, handoff: `` };
+  const vEl = document.getElementById(`input-verb`);
+  const dEl = document.getElementById(`input-decision`);
+  const hEl = document.getElementById(`input-handoff`);
+  if (vEl) vEl.value = ``;
+  if (dEl) dEl.value = ``;
+  if (hEl) hEl.value = ``;
+  renderMondayWorkspace();
+  persistState(`Workspace cleared.`);
+}
+
+async function persistState(message) {
+  const banner = document.getElementById(`monday-status-banner`);
+  const text = document.getElementById(`monday-status-text`);
+  const resetBtn = document.getElementById(`reset-monday-btn`);
+  if (resetBtn && resetBtn.dataset.armed === `true` && message !== `Workspace cleared.`) {
+    resetBtn.dataset.armed = `false`;
+    resetBtn.textContent = `Reset Workspace`;
+  }
+  if (window.notebookAppApi && typeof window.notebookAppApi.setAppState === `function`) {
+    try {
+      await window.notebookAppApi.setAppState({
+        mondayChecks: appState.mondayChecks,
+        scratchpad: appState.scratchpad,
+        diagScenario: appState.diagScenario,
+        diagPhase: appState.diagPhase
+      });
+      if (banner && message) {
+        banner.className = `status-banner saved`;
+        if (text) text.textContent = message;
+      }
+    } catch (err) {
+      if (banner) banner.className = `status-banner warn`;
+      if (text) text.textContent = `Could not persist state in this session.`;
+    }
+  } else if (banner && message) {
+    banner.className = `status-banner saved`;
+    if (text) text.textContent = message;
+  }
+}
+
+function initScrollReveals() {
+  const sections = document.querySelectorAll(`.reveal-section`);
+  if (!(`IntersectionObserver` in window)) {
+    sections.forEach((s) => s.classList.add(`is-visible`));
+    return;
+  }
+  const obs = new IntersectionObserver((entries, observer) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add(`is-visible`);
+        observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.1 });
+  sections.forEach((s) => obs.observe(s));
+}
+
+async function initApp() {
+  if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === `function`) {
+    try {
+      const saved = await window.notebookAppApi.getAppState();
+      if (saved && typeof saved === `object`) {
+        if (saved.mondayChecks) appState.mondayChecks = saved.mondayChecks;
+        if (saved.scratchpad) appState.scratchpad = saved.scratchpad;
+        if (saved.diagScenario) appState.diagScenario = saved.diagScenario;
+        if (saved.diagPhase) appState.diagPhase = saved.diagPhase;
+      }
+    } catch (err) {
+      // Continue with clean defaults
+    }
+  }
+
+  renderTranslator();
+  selectMemory(appState.memoryKey);
+  renderA9B4();
+  selectLayer(appState.activeLayer);
+  renderCaseLab();
+  renderDiagnostic();
+  renderMondayWorkspace();
+  initScrollReveals();
+
+  if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === `function`) {
+    window.notebookAppApi.notifyAppReady();
+  }
+}
+
+document.addEventListener(`DOMContentLoaded`, initApp);
+</script>
+</body>
+</html>

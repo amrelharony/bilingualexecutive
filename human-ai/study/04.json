@@ -1,0 +1,202 @@
+[
+  [
+    "What three elements must be clearly identified for every key decision in a human-AI workflow?",
+    "The specific decision, the person authorized to make it, and the evidence required to support it."
+  ],
+  [
+    "Why is adding job titles to an organization chart insufficient for defining workflow accountability?",
+    "A person's job title does not specify what concrete decisions they are authorized to make, pause, or hand over."
+  ],
+  [
+    "In human-AI governance, what does 'acceptance of the assignment' signify?",
+    "It confirms that the case falls within the approved pilot scope and that sufficient capacity exists to handle the work."
+  ],
+  [
+    "What does a reviewer confirm when performing 'acceptance of the evidence pack'?",
+    "That the prepared result is usable for its stated investigative purpose, without authorizing downstream operational actions."
+  ],
+  [
+    "Why does accepting an evidence pack fail to grant permission for an operational source correction?",
+    "Operational changes require separate authorization from the specific role governed by the existing process for that action."
+  ],
+  [
+    "In a human-AI workflow, what action is permitted when a pilot lead releases an eligible investigation?",
+    "It permits bounded evidence preparation using approved data sources."
+  ],
+  [
+    "Which role holds authority to confirm a physical operational fact, such as installed hardware?",
+    "The relevant operational asset owner operating through their established process."
+  ],
+  [
+    "Who is authorized to pause pilot execution when service performance drifts outside defined boundaries?",
+    "The designated pilot lead, supported by an explicit stop-concern channel open to all team members."
+  ],
+  [
+    "Under the IIA Three Lines Model, what primary role belongs to operational management?",
+    "Achieving operational objectives and directly managing organizational risk."
+  ],
+  [
+    "What is the function of internal audit under the IIA Three Lines Model in human-AI systems?",
+    "Providing independent assurance on whether practical risk controls function as designed."
+  ],
+  [
+    "Which technologies were explicitly placed outside the interagency guidance accompanying SR 26-2 in April 2026?",
+    "Generative and agentic AI systems."
+  ],
+  [
+    "What does Principle 1.5 of the OECD AI Principles require for AI system governance?",
+    "Traceability of relevant data, processes, and decisions to ensure accountability."
+  ],
+  [
+    "Why does fulfilling the OECD AI accountability principle not determine legal liability in individual cases?",
+    "The OECD principle provides a broad governance framework, which does not supersede legal standards of liability."
+  ],
+  [
+    "How can a team make AI decision chains reconstructable in practice?",
+    "By linking every evidence pack version directly to its reviewer, intended purpose, and explicit operational limits."
+  ],
+  [
+    "What three resources must a reviewer receive to meaningfully fulfill their approval responsibility?",
+    "Direct access to source evidence, protected review time, and an explicit escalation route for incomplete findings."
+  ],
+  [
+    "What occurs to a reviewer's prior approval if an agent modifies an evidence pack post-review?",
+    "The prior approval becomes void and cannot automatically apply to the newly modified output."
+  ],
+  [
+    "What action should management take when a required decision dependency cannot be provided to a reviewer?",
+    "Narrow the scope of the responsibility promise rather than assigning an unmanageable expectation to an individual."
+  ],
+  [
+    "Why is relying on a shared team mailbox insufficient for maintaining reviewer coverage during absences?",
+    "A shared mailbox confirms message delivery, not qualified evaluation by an authorized substitute reviewer."
+  ],
+  [
+    "In governed AI workflows, what should occur when a review deadline passes without an available reviewer?",
+    "The system must trigger an explicit escalation rather than allowing approval by silence."
+  ],
+  [
+    "What is the primary operational role of a business sponsor during workflow resource conflicts?",
+    "To evaluate trade-offs, secure capacity, and decide what existing work gets displaced."
+  ],
+  [
+    "How should a design team translate trade-offs when a project sponsor requests a governance shortcut?",
+    "Inform the sponsor of the cost of delay while detailing which missing fact or authority requires their explicit decision."
+  ],
+  [
+    "How are creditworthiness evaluation systems classified under the EU AI Act?",
+    "They are classified as high-risk AI systems under Annex III, subject to specific fraud-detection exceptions."
+  ],
+  [
+    "What core control capabilities does Article 14 of the EU AI Act require for human oversight?",
+    "The ability to disregard or reverse system outputs, and to intervene or stop system operations."
+  ],
+  [
+    "On what date do specified high-risk rules take effect for Annex III systems under the EU AI Act?",
+    "December 2, 2027."
+  ],
+  [
+    "Which law updated Colorado's framework for automated decision-making technology starting January 1, 2027?",
+    "Senate Bill 26-189 (SB 26-189)."
+  ],
+  [
+    "What customer right does Colorado's SB 26-189 establish for adverse financial decisions driven by automated technology?",
+    "The right to request meaningful human review and reconsideration of the adverse outcome."
+  ],
+  [
+    "What five principles for agentic commerce were established by global banks in September 2026?",
+    "Transparency, safety, privacy and data, choice, and interoperability."
+  ],
+  [
+    "What initial approach should be taken when a reviewer expresses vague hesitation like 'not comfortable'?",
+    "Ask what specific anomaly they noticed rather than immediately requiring a formal technical objection."
+  ],
+  [
+    "What legal principle was confirmed in Moffatt v. Air Canada regarding AI communication channels?",
+    "An organization is legally responsible for negligent misrepresentations made to customers by its AI chatbot."
+  ],
+  [
+    "How can organizations protect against legal liability for erroneous AI customer service advice?",
+    "Assign explicit service ownership for automated outputs and provide clear routes to challenge and correct errors."
+  ],
+  [
+    "Why is an open stop-concern channel essential in automated decision workflows?",
+    "It allows immediate halting of work before unverified or defective output corrupts downstream operations."
+  ],
+  [
+    "Which role determines whether a proposed repair or restart after an AI execution pause is material?",
+    "The designated incident and change owner."
+  ],
+  [
+    "What three prerequisites are required before an executive can authorize a material service restart?",
+    "Proof of technical repair, confirmation of operational readiness, and completion of the required risk review."
+  ],
+  [
+    "Which executive leads formal challenges against material boundary changes in AI service operations?",
+    "The Chief Risk Officer (CRO)."
+  ],
+  [
+    "What are the four responsibility lanes in the decision chain, in order?",
+    "1. Agent read-only\n2. Reviewer\n3. Operational owner\n4. Action authoriser"
+  ],
+  [
+    "Why can’t the AI agent close a case in Meridian’s decision chain?",
+    "The agent operates strictly in a read-only capacity; only the operational owner can verify and record final outcomes."
+  ],
+  [
+    "How does reading a decision chain backwards assist during workflow auditing?",
+    "It traces a disputed action back to its authorizing decision, the underlying confirmed fact, and the exact evidence pack version used."
+  ],
+  [
+    "What precise decision definition should replace the vague sign-off label 'AI Approved'?",
+    "'Reviewer accepted this pack for this purpose.'"
+  ],
+  [
+    "What precise decision definition should replace the vague sign-off label 'Business Signed Off'?",
+    "'Authorised owner approved this specified action.'"
+  ],
+  [
+    "What precise decision definition should replace the vague sign-off label 'Risk Cleared'?",
+    "'Relevant risk decision recorded for this scope.'"
+  ],
+  [
+    "What precise decision definition should replace the vague sign-off label 'Sent to Operations'?",
+    "'Recipient received this unresolved question.'"
+  ],
+  [
+    "What three audit details must be retained when replacing the label 'AI Approved' with a precise decision?",
+    "The specific pack version, the reviewer identity, and any stated operational limitations."
+  ],
+  [
+    "What is the primary objective of an 'absent owner rehearsal' diagnostic?",
+    "To test whether a substitute reviewer can process handoffs using existing records during an unplanned absence."
+  ],
+  [
+    "Besides an unassigned role, what hidden vulnerability does an absent owner rehearsal reveal?",
+    "A named substitute who lacks actual system access, decision authority, or protected operational time."
+  ],
+  [
+    "In claims processing, why is accepting an evidence summary's accuracy distinct from approving insurance coverage?",
+    "Summary acceptance verifies facts for evaluation, whereas coverage approval is a separate decision bound to policy governance."
+  ],
+  [
+    "What purpose does an Ownership and Decision Record serve in Toolkit Route 2?",
+    "It maps authority sources, designated cover, and escalation timelines for every material decision in a service agreement."
+  ],
+  [
+    "How does defining discrete decision rights counter the objection that human oversight creates excessive bureaucracy?",
+    "It clarifies routine responsibilities and prevents minor operational ambiguities from triggering committee escalations."
+  ],
+  [
+    "Why should system objectives prompt agents for 'bounded investigation' rather than generic 'resolution'?",
+    "Generic resolution blurs human decision boundaries, whereas bounded investigation maintains clear handoffs and human authority."
+  ],
+  [
+    "What is the purpose of walking through a disagreement during initial workflow design?",
+    "To define clear routes for returning work and pausing execution before an operational incident occurs."
+  ],
+  [
+    "Which role in the workflow decision chain verifies and records the final outcome?",
+    "The Operational owner."
+  ]
+]

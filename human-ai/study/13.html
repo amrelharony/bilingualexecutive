@@ -1,0 +1,2382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="narrative">
+  <meta name="design-style" content="charter">
+  <title>Your First 90 Days of Human–AI Leadership</title>
+  <style>
+    :root {
+      color-scheme: light;
+
+      /* Page and surfaces (Charter) */
+      --background: #f7f4ec;
+      --surface-container-low: #fffdf8;
+      --surface-container: #ece5d4;
+      --surface-container-high: #e3dac4;
+
+      /* Ink */
+      --on-surface: #1c1f26;
+      --on-surface-variant: #4f5360;
+
+      /* Rules */
+      --outline: #b08d57;
+      --outline-variant: #d9cfb8;
+
+      /* Accents */
+      --primary: #14213d;
+      --on-primary: #f7f4ec;
+      --primary-container: #e3e6ee;
+      --on-primary-container: #14213d;
+      --secondary: #2d5a4a;
+      --tertiary: #8a6a35;
+      --error: #9b2c2c;
+      --on-error: #f7f4ec;
+
+      /* Data series */
+      --data-1: #14213d;
+      --data-2: #8a6a35;
+      --data-3: #2d5a4a;
+      --data-4: #5b7aa0;
+      --data-context: #c2bba9;
+
+      /* Fonts */
+      --font-headline: 'Libre Caslon Text', Georgia, serif;
+      --font-body: 'Inter', system-ui, sans-serif;
+      --font-label: 'Inter', system-ui, sans-serif;
+
+      /* Shape */
+      --rounded: 0.125rem;
+      --rounded-lg: 0.125rem;
+      --rounded-full: 0.125rem;
+
+      /* Style effects */
+      --brass-rule: 2px solid var(--outline);
+      --hairline: 1px solid var(--outline-variant);
+      --leaf-underline: 0 1px 0 var(--outline-variant);
+
+      /* Shared semantic & derived tokens */
+      --positive: #2d5a4a;
+      --warning: #8a6a35;
+      --focus: #14213d;
+      --positive-wash: color-mix(in srgb, var(--secondary) 11%, var(--surface-container-low));
+      --warning-wash: color-mix(in srgb, var(--tertiary) 12%, var(--surface-container-low));
+      --error-wash: color-mix(in srgb, var(--error) 10%, var(--surface-container-low));
+      --navy-brass-text: color-mix(in srgb, var(--outline) 75%, var(--on-primary));
+      --navy-muted-text: color-mix(in srgb, var(--on-primary) 78%, var(--primary));
+      --navy-rule: color-mix(in srgb, var(--outline) 55%, var(--primary));
+
+      /* Narrative type scale */
+      --display-size: clamp(2.25rem, 1.35rem + 3.4vw, 3.75rem);
+      --headline-size: clamp(1.625rem, 1.2rem + 1.6vw, 2.35rem);
+      --subhead-size: clamp(1.15rem, 1.05rem + 0.45vw, 1.4rem);
+      --body-size: clamp(1rem, 0.96rem + 0.2vw, 1.0625rem);
+      --label-size: clamp(0.75rem, 0.72rem + 0.12vw, 0.8125rem);
+
+      /* Spacing scale (4pt base) */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 5.5rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { overflow-x: clip; margin: 0; padding: 0; }
+    header { position: static !important; }
+
+    body {
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Accessibility focus ring */
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    /* Title Band (Charter signature treatment #1 & #2) */
+    .title-band {
+      background-color: var(--primary);
+      color: var(--on-primary);
+      border-bottom: 3px solid var(--outline);
+      padding: var(--space-2xl) var(--space-lg) var(--space-xl);
+    }
+
+    .title-band-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    .title-kicker {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--navy-brass-text);
+      margin: 0 0 var(--space-sm) 0;
+    }
+
+    .title-band h1 {
+      font-family: var(--font-headline);
+      font-weight: 400;
+      font-size: var(--display-size);
+      line-height: 1.08;
+      letter-spacing: -0.01em;
+      color: var(--on-primary);
+      margin: 0;
+      max-width: 22ch;
+      padding-bottom: var(--space-md);
+      border-bottom: 1px solid var(--navy-rule);
+    }
+
+    .title-band .lede {
+      font-size: var(--subhead-size);
+      line-height: 1.48;
+      color: var(--navy-muted-text);
+      max-width: 60ch;
+      margin: var(--space-md) 0 0 0;
+    }
+
+    .title-band .focus-visible,
+    .title-band :focus-visible {
+      outline-color: var(--on-primary);
+    }
+
+    /* Main narrative flow container */
+    .page-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-2xl);
+      padding: var(--space-xl) var(--space-lg) var(--space-3xl);
+      max-width: 1120px;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Jump navigation bar */
+    .chapter-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm) var(--space-lg);
+      padding-bottom: var(--space-md);
+      border-bottom: var(--hairline);
+    }
+
+    .chapter-nav-link {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--on-surface-variant);
+      text-decoration: none;
+      padding: var(--space-xs) 0;
+      border-bottom: 2px solid transparent;
+      transition: color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .chapter-nav-link:hover,
+    .chapter-nav-link.active {
+      color: var(--primary);
+      border-bottom-color: var(--outline);
+    }
+
+    /* Section header with brass rule (Treatment #5) */
+    .section-head {
+      border-top: var(--brass-rule);
+      padding-top: var(--space-md);
+      border-bottom: var(--hairline);
+      padding-bottom: var(--space-md);
+      margin-bottom: var(--space-lg);
+    }
+
+    .section-kicker {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--tertiary);
+      margin: 0 0 var(--space-xs) 0;
+    }
+
+    .section-head h2 {
+      font-family: var(--font-headline);
+      font-weight: 400;
+      font-size: var(--headline-size);
+      line-height: 1.14;
+      letter-spacing: -0.01em;
+      color: var(--on-surface);
+      margin: 0;
+      max-width: 34ch;
+    }
+
+    .section-standfirst {
+      margin: var(--space-sm) 0 0 0;
+      color: var(--on-surface-variant);
+      max-width: 65ch;
+      font-size: var(--body-size);
+    }
+
+    /* Asymmetric split layout for narrative + visual/notes */
+    .editorial-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: var(--space-xl);
+      align-items: start;
+    }
+
+    .prose-col {
+      max-width: 65ch;
+    }
+
+    .prose-col p {
+      margin: 0 0 var(--space-md) 0;
+    }
+
+    .prose-col p:last-child {
+      margin-bottom: 0;
+    }
+
+    h3 {
+      font-family: var(--font-headline);
+      font-weight: 700;
+      font-size: var(--subhead-size);
+      line-height: 1.25;
+      color: var(--on-surface);
+      margin: 0 0 var(--space-sm) 0;
+    }
+
+    /* Key statement figures (Treatment #3 & #4) */
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+      gap: var(--space-lg);
+    }
+
+    .figure-card {
+      background: var(--surface-container-low);
+      border-top: var(--brass-rule);
+      box-shadow: var(--leaf-underline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md) var(--space-lg);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    .figure-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--on-surface-variant);
+    }
+
+    .figure-value {
+      font-family: var(--font-headline);
+      font-weight: 400;
+      font-size: clamp(1.75rem, 1.3rem + 1.4vw, 2.35rem);
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums lining-nums;
+      color: var(--on-surface);
+    }
+
+    .figure-delta {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--tertiary);
+      margin-top: var(--space-xs);
+    }
+
+    .figure-delta.positive {
+      color: var(--secondary);
+    }
+
+    .figure-note {
+      font-size: 0.9rem;
+      color: var(--on-surface-variant);
+      margin: var(--space-xs) 0 0 0;
+      line-height: 1.45;
+    }
+
+    /* Rule callout / Pull statement */
+    .memorandum-note {
+      background: var(--surface-container-low);
+      border-left: 3px solid var(--primary);
+      border-top: var(--hairline);
+      border-right: var(--hairline);
+      border-bottom: var(--hairline);
+      padding: var(--space-md) var(--space-lg);
+      border-radius: var(--rounded);
+    }
+
+    .memorandum-note strong {
+      color: var(--primary);
+    }
+
+    .quote-block {
+      margin: var(--space-lg) 0;
+      padding: var(--space-md) var(--space-lg);
+      border-left: 3px solid var(--outline);
+      background: var(--surface-container-low);
+    }
+
+    .quote-block p {
+      font-family: var(--font-headline);
+      font-size: var(--subhead-size);
+      line-height: 1.4;
+      color: var(--on-surface);
+      margin: 0 0 var(--space-xs) 0;
+    }
+
+    .quote-attr {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--tertiary);
+    }
+
+    /* Buttons (Charter) */
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      align-items: center;
+    }
+
+    .btn {
+      font-family: var(--font-label);
+      font-size: 0.875rem;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      border-radius: var(--rounded);
+      padding: 0.625rem 1rem;
+      min-height: 44px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-sm);
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+
+    .btn-primary {
+      background-color: var(--primary);
+      color: var(--on-primary);
+      border: 1px solid var(--primary);
+    }
+
+    .btn-primary:hover {
+      background-color: var(--on-surface);
+      border-color: var(--on-surface);
+    }
+
+    .btn-secondary {
+      background-color: transparent;
+      color: var(--primary);
+      border: 1px solid var(--primary);
+    }
+
+    .btn-secondary:hover {
+      background-color: var(--primary-container);
+    }
+
+    .btn-secondary[aria-pressed="true"],
+    .btn-secondary.is-active {
+      background-color: var(--primary);
+      color: var(--on-primary);
+    }
+
+    .btn-subtle {
+      background-color: var(--surface-container);
+      color: var(--on-surface);
+      border: 1px solid var(--outline-variant);
+    }
+
+    .btn-subtle:hover {
+      background-color: var(--surface-container-high);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Stamps / Tags (Squared 2px, never pills) */
+    .stamp {
+      display: inline-flex;
+      align-items: center;
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 0.2rem 0.5rem;
+      border-radius: var(--rounded);
+      border: 1px solid var(--outline);
+      color: var(--tertiary);
+      background: transparent;
+      white-space: nowrap;
+    }
+
+    .stamp-approved {
+      border-color: var(--secondary);
+      color: var(--secondary);
+      background: var(--positive-wash);
+    }
+
+    .stamp-pending {
+      border-color: var(--tertiary);
+      color: var(--tertiary);
+      background: var(--warning-wash);
+    }
+
+    .stamp-held {
+      border-color: var(--error);
+      color: var(--error);
+      background: var(--error-wash);
+    }
+
+    .stamp-neutral {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: var(--primary-container);
+    }
+
+    /* Interactive panel container */
+    .ledger-panel {
+      background: var(--surface-container-low);
+      border-top: var(--brass-rule);
+      border-bottom: var(--hairline);
+      border-left: var(--hairline);
+      border-right: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+    }
+
+    .panel-header-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: var(--space-md);
+      padding-bottom: var(--space-md);
+      border-bottom: var(--hairline);
+      margin-bottom: var(--space-lg);
+    }
+
+    /* Capacity Agreement Explorer */
+    .capacity-rows {
+      display: grid;
+      gap: var(--space-sm);
+    }
+
+    .capacity-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) auto minmax(0, 1.2fr);
+      gap: var(--space-md);
+      align-items: center;
+      padding: var(--space-sm) var(--space-md);
+      border-bottom: var(--hairline);
+      transition: background-color var(--dur-micro) var(--ease-out);
+    }
+
+    .capacity-row:last-child {
+      border-bottom: none;
+    }
+
+    .capacity-row-title {
+      font-weight: 600;
+      color: var(--on-surface);
+    }
+
+    .capacity-row-sub {
+      font-size: 0.875rem;
+      color: var(--on-surface-variant);
+      margin-top: var(--space-xs);
+    }
+
+    .capacity-hours {
+      font-family: var(--font-label);
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+      color: var(--primary);
+      text-align: right;
+    }
+
+    /* Learning 3-case grid */
+    .three-col-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+
+    .case-tile {
+      background: var(--surface-container-low);
+      border: var(--hairline);
+      border-top: 2px solid var(--primary);
+      padding: var(--space-md);
+      border-radius: var(--rounded);
+    }
+
+    /* 90-Day & 5 Gates Interactive Schematic */
+    .gates-svg-wrap {
+      width: 100%;
+      overflow-x: auto;
+      padding: var(--space-sm) 0 var(--space-md);
+    }
+
+    .gates-svg-wrap svg {
+      display: block;
+      width: 100%;
+      min-width: 620px;
+      height: auto;
+    }
+
+    .gate-node-btn {
+      cursor: pointer;
+    }
+
+    .gate-node-btn:focus-visible {
+      outline: 2px solid var(--focus);
+    }
+
+    .period-strip {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: var(--space-xs);
+      margin-bottom: var(--space-lg);
+    }
+
+    .period-btn {
+      text-align: left;
+      background: var(--surface-container);
+      border: 1px solid var(--outline-variant);
+      border-top: 2px solid transparent;
+      border-radius: var(--rounded);
+      padding: var(--space-sm) var(--space-sm);
+      min-height: 64px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: var(--space-xs);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+
+    .period-btn:hover {
+      background: var(--surface-container-high);
+    }
+
+    .period-btn.is-selected {
+      background: var(--surface-container-low);
+      border-color: var(--outline);
+      border-top: 3px solid var(--primary);
+    }
+
+    .period-btn-days {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .period-btn-gate {
+      font-size: 0.8125rem;
+      line-height: 1.25;
+      color: var(--on-surface-variant);
+    }
+
+    .gate-detail-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+      gap: var(--space-lg);
+      padding-top: var(--space-md);
+    }
+
+    .detail-block {
+      border-left: 2px solid var(--outline-variant);
+      padding-left: var(--space-md);
+    }
+
+    .detail-block.accent-hold {
+      border-left-color: var(--error);
+    }
+
+    .detail-block.accent-evidence {
+      border-left-color: var(--secondary);
+    }
+
+    .detail-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--on-surface-variant);
+      margin-bottom: var(--space-xs);
+    }
+
+    /* Tables (Charter style) */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    table.charter-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.9375rem;
+      background: var(--surface-container-low);
+    }
+
+    table.charter-table thead th {
+      background: var(--surface-container-high);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--on-surface);
+      padding: var(--space-sm) var(--space-md);
+      border-bottom: var(--brass-rule);
+    }
+
+    table.charter-table tbody td {
+      padding: var(--space-md);
+      border-bottom: var(--hairline);
+      vertical-align: top;
+      line-height: 1.5;
+    }
+
+    table.charter-table tbody tr:hover {
+      background: var(--surface-container);
+    }
+
+    .num-cell {
+      text-align: right;
+      font-variant-numeric: tabular-nums lining-nums;
+      white-space: nowrap;
+    }
+
+    /* Tabletop interactive diagnostic */
+    .tabletop-controls {
+      display: inline-flex;
+      gap: 2px;
+      background: var(--surface-container);
+      padding: 2px;
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded);
+    }
+
+    .status-choice {
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      border: none;
+      background: transparent;
+      color: var(--on-surface-variant);
+      padding: 0.45rem 0.65rem;
+      min-height: 44px;
+      cursor: pointer;
+      border-radius: var(--rounded);
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+    }
+
+    .status-choice:hover {
+      background: var(--surface-container-high);
+      color: var(--on-surface);
+    }
+
+    .status-choice.active-rehearsed {
+      background: var(--secondary);
+      color: var(--on-primary);
+    }
+
+    .status-choice.active-described {
+      background: var(--tertiary);
+      color: var(--on-primary);
+    }
+
+    .status-choice.active-unowned {
+      background: var(--error);
+      color: var(--on-error);
+    }
+
+    /* Record linkage interactive selector */
+    .record-tabs {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+      gap: var(--space-sm);
+      margin-bottom: var(--space-md);
+    }
+
+    .record-tab-btn {
+      background: var(--surface-container);
+      border: 1px solid var(--outline-variant);
+      border-left: 3px solid var(--outline);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      text-align: left;
+      cursor: pointer;
+      min-height: 44px;
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      transition: background-color var(--dur-micro) var(--ease-out);
+    }
+
+    .record-tab-btn:hover {
+      background: var(--surface-container-high);
+    }
+
+    .record-tab-btn.is-selected {
+      background: var(--primary-container);
+      border-left-color: var(--primary);
+    }
+
+    /* Form inputs (Always visible labels above inputs) */
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+      gap: var(--space-md);
+      align-items: end;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    .field-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--on-surface);
+    }
+
+    .field-input,
+    .field-select {
+      width: 100%;
+      min-height: 44px;
+      padding: 0.625rem 0.75rem;
+      background: var(--surface-container-low);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded);
+      font-family: var(--font-body);
+      font-size: 0.9375rem;
+      color: var(--on-surface);
+      transition: border-color var(--dur-micro) var(--ease-out);
+    }
+
+    .field-select {
+      padding-right: 2rem;
+    }
+
+    .field-input:focus,
+    .field-select:focus {
+      border-color: var(--primary);
+      outline: 2px solid var(--focus);
+      outline-offset: 1px;
+    }
+
+    /* Checklist items */
+    .checklist-grid {
+      display: grid;
+      gap: var(--space-sm);
+    }
+
+    .checklist-item {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-md);
+      padding: var(--space-md);
+      background: var(--surface-container-low);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      cursor: pointer;
+      min-height: 44px;
+      transition: background-color var(--dur-micro) var(--ease-out);
+    }
+
+    .checklist-item:hover {
+      background: var(--surface-container);
+    }
+
+    .checklist-item input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      margin-top: 2px;
+      accent-color: var(--primary);
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .checklist-item.is-checked {
+      background: var(--positive-wash);
+      border-color: var(--secondary);
+    }
+
+    /* Inline collapsible details */
+    details.charter-details {
+      border-top: var(--hairline);
+      border-bottom: var(--hairline);
+      padding: var(--space-md) 0;
+    }
+
+    details.charter-details summary {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--primary);
+      cursor: pointer;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      list-style: none;
+    }
+
+    details.charter-details summary::-webkit-details-marker {
+      display: none;
+    }
+
+    /* Sources footer */
+    .sources-footer {
+      border-top: var(--brass-rule);
+      padding-top: var(--space-xl);
+      color: var(--on-surface-variant);
+      font-size: 0.875rem;
+    }
+
+    .sources-list {
+      margin: var(--space-md) 0 0 0;
+      padding-left: var(--space-lg);
+      display: grid;
+      gap: var(--space-xs);
+    }
+
+    /* Scroll reveal */
+    .reveal-section {
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity var(--dur-short) var(--ease-out), transform var(--dur-short) var(--ease-out);
+    }
+
+    .reveal-section.is-pending {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+
+    /* Container queries for adaptive cards */
+    .card-wrapper {
+      container-type: inline-size;
+    }
+
+    @container (max-width: 480px) {
+      .capacity-row {
+        grid-template-columns: 1fr;
+        gap: var(--space-xs);
+      }
+      .capacity-hours {
+        text-align: left;
+      }
+    }
+
+    @media (max-width: 900px) {
+      .editorial-split {
+        grid-template-columns: 1fr;
+      }
+      .period-strip {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .page-grid {
+        grid-template-columns: 1fr;
+        padding: var(--space-lg) var(--space-md) var(--space-2xl);
+        gap: var(--space-xl);
+      }
+      .title-band {
+        padding: var(--space-xl) var(--space-md) var(--space-lg);
+      }
+      .period-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .ledger-panel {
+        padding: var(--space-md);
+      }
+      .tabletop-controls {
+        flex-wrap: wrap;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+
+<script>
+  window.notebookAppApi = {
+    getAppState() {
+      return JSON.parse(sessionStorage.getItem('human-ai:briefing:13'));
+    },
+    setAppState(state) {
+      sessionStorage.setItem('human-ai:briefing:13', JSON.stringify(state));
+    },
+    triggerFileDownload({ content, filename }) {
+      const file = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(file);
+      link.download = filename;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    }
+  };
+</script>
+</head>
+<body>
+  <header class="title-band">
+    <div class="title-band-inner">
+      <p class="title-kicker">Chapter 13 Executive Briefing &amp; Pilot Charter Playbook</p>
+      <h1>Your First 90 Days of Human–AI Leadership</h1>
+      <p class="lede">
+        Plan the first 90 days backwards from a commitment the organisation can explain and honour—naming the business problem, funding the human work of review and recovery, and deciding in advance what evidence justifies continuation, redesign, or stopping.
+      </p>
+    </div>
+  </header>
+
+  <main class="page-grid">
+    <nav class="chapter-nav" aria-label="Playbook sections">
+      <a class="chapter-nav-link active" href="#act-capacity">01 · Capacity Renewal</a>
+      <a class="chapter-nav-link" href="#act-cadence">02 · 90-Day Gates</a>
+      <a class="chapter-nav-link" href="#act-claims">03 · Claims vs. Evidence</a>
+      <a class="chapter-nav-link" href="#act-tabletop">04 · Monday Tabletop</a>
+      <a class="chapter-nav-link" href="#act-charter">05 · Charter &amp; Records</a>
+      <a class="chapter-nav-link" href="#act-monday">06 · First Call Monday</a>
+    </nav>
+
+    <!-- Opening Statement Figures -->
+    <section aria-label="Meridian continuation anchor figures">
+      <div class="card-grid">
+        <div class="figure-card">
+          <span class="figure-label">Review Architecture</span>
+          <span class="figure-value">90 Days · 6 Periods</span>
+          <span class="figure-delta">5 Lighthouse Evidence Gates</span>
+          <p class="figure-note">Progress is the ability to make a better-supported decision, not the count of gates marked complete.</p>
+        </div>
+        <div class="figure-card">
+          <span class="figure-label">Meridian Forty-Case Comparison</span>
+          <span class="figure-value">12 Windows</span>
+          <span class="figure-delta positive">Fixed checks beat adaptive agent on cost-equivalence</span>
+          <p class="figure-note">Neither alternative had yet demonstrated faster hardware restoration or salary-cash reduction.</p>
+        </div>
+        <div class="figure-card">
+          <span class="figure-label">Meridian Continuation Outcome</span>
+          <span class="figure-value">1 of 4 Routes</span>
+          <span class="figure-delta">Approved for ongoing operation</span>
+          <p class="figure-note">Wider rollout declined (USD 2,250 scenario); conflicting-evidence eval held pending cap and coverage.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACT I: CAPACITY & PEOPLE AGREEMENT -->
+    <section id="act-capacity" class="reveal-section">
+      <div class="section-head">
+        <p class="section-kicker">Act I · Start at the Continuation Review</p>
+        <h2>Renew the people agreement before promising the next commitment</h2>
+        <p class="section-standfirst">
+          Meridian’s continuation review begins not with model accuracy, but with two competing versions of reviewer Nadia’s calendar after a near miss.
+        </p>
+      </div>
+
+      <div class="editorial-split">
+        <div class="prose-col">
+          <p>
+            After a near miss in which an approved view showed a completed maintenance field while the physical hardware replacement had been cancelled in an unlinked scheduling transaction, Meridian could no longer rely on its original staffing plan. Reviewers needed time to inspect source semantics, rehearse revised acceptance checks, and practise recovery retests.
+          </p>
+          <p>
+            <strong>Nadia could not spend the same hour twice.</strong> She proposed shifting routine reporting to a colleague on rotation so she could keep a weekly block marked <em>learning</em>—because assessing an unfamiliar exception requires knowing how sources can diverge.
+          </p>
+          <p>
+            Ahmed, Head of the Data CoE, remembered carrying reporting work in his evenings to make a dashboard look effortless; he refused to hide unfinished human work under a column labelled <em>AI efficiency</em>. When Hana, the service owner, took the rotation request to Nadia’s line manager, the answer was blunt: another analyst already carried a reporting deadline. Moving Nadia’s reports merely moved someone else’s missed commitment.
+          </p>
+
+          <div class="quote-block">
+            <p>“The reporting work still has a recipient. I can keep the time we already agreed. I cannot approve this extra rotation for the next review period.”</p>
+            <span class="quote-attr">Nadia’s Line Manager · Meridian Capacity Review</span>
+          </div>
+
+          <p>
+            Rather than pretend the calendar was resolved, Hana kept the declined rotation visible and left the conflicting-evidence evaluation <strong>unstarted</strong> until Sarah (sponsor) and the relevant capacity owners approved both its effort cap and manager-backed reviewer coverage.
+          </p>
+        </div>
+
+        <!-- Interactive Capacity Agreement Comparison -->
+        <div class="ledger-panel card-wrapper" aria-labelledby="capacity-panel-title">
+          <div class="panel-header-bar">
+            <div>
+              <span class="section-kicker" style="margin-bottom: 2px;">Meridian Capacity Record</span>
+              <h3 id="capacity-panel-title" style="margin: 0;">Two versions of Nadia’s allocation</h3>
+            </div>
+            <div class="btn-row" role="group" aria-label="Select agreement version">
+              <button type="button" class="btn btn-secondary is-active" id="btn-cap-original" aria-pressed="true" onclick="setCapacityMode('original')">Original Plan</button>
+              <button type="button" class="btn btn-secondary" id="btn-cap-revised" aria-pressed="false" onclick="setCapacityMode('revised')">Post-Incident Renewal</button>
+            </div>
+          </div>
+
+          <div id="capacity-rows-container" class="capacity-rows" aria-live="polite">
+            <!-- Populated by JS -->
+          </div>
+
+          <div class="memorandum-note" style="margin-top: var(--space-md);" id="capacity-summary-note">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- What post-incident learning required -->
+      <div style="margin-top: var(--space-xl);">
+        <h3>Making the near miss teachable without turning difficulty into a score</h3>
+        <p style="max-width: 68ch; color: var(--on-surface-variant); margin: 0 0 var(--space-md) 0;">
+          Ahmed and Maya built a short learning session around three approved historical cases. A reviewer who only recognises the shape of a generated report fails when an unfamiliar exception appears—so Meridian kept manual investigation practice and paired junior reviewers with colleagues who could explain the source logic.
+        </p>
+        <div class="three-col-grid">
+          <div class="case-tile">
+            <span class="stamp stamp-approved">Case 01 · Useful Pack</span>
+            <h3 style="margin-top: var(--space-sm);">Sufficient approved evidence</h3>
+            <p style="margin: 0; font-size: 0.9375rem; color: var(--on-surface-variant);">
+              Participants identify which source fields justify acceptance and verify the terminal identifier directly against approved extracts.
+            </p>
+          </div>
+          <div class="case-tile">
+            <span class="stamp stamp-neutral">Case 02 · Handoff Required</span>
+            <h3 style="margin-top: var(--space-sm);">Recognising the open question</h3>
+            <p style="margin: 0; font-size: 0.9375rem; color: var(--on-surface-variant);">
+              Nadia identifies the operational question the planner still needs answered and pauses acceptance without pretending to hold asset-owner authority.
+            </p>
+          </div>
+          <div class="case-tile">
+            <span class="stamp stamp-held">Case 03 · Source-Meaning Gap</span>
+            <h3 style="margin-top: var(--space-sm);">Scheduled outside the view</h3>
+            <p style="margin: 0; font-size: 0.9375rem; color: var(--on-surface-variant);">
+              Nadia traces why a completed maintenance field looked plausible, then brings Maya in to explain the unlinked scheduling transaction. Difficulty tests the interface and support gap—not an individual performance score.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACT II: WORKING BACK TO DAY 1 — 90-DAY CADENCE & 5 LIGHTHOUSE GATES -->
+    <section id="act-cadence" class="reveal-section">
+      <div class="section-head">
+        <p class="section-kicker">Act II · Working Back to the First Week</p>
+        <h2>Six review periods driven by five Lighthouse evidence gates</h2>
+        <p class="section-standfirst">
+          Begin with a plain-language decision paper and a whole-workflow baseline—including informal phone calls that establish facts absent from the formal queue. The calendar organises the work; the five evidence gates determine what the next commitment can be.
+        </p>
+      </div>
+
+      <div class="ledger-panel">
+        <div class="panel-header-bar">
+          <div>
+            <span class="section-kicker" style="margin-bottom: 2px;">Interactive Progression</span>
+            <h3 style="margin: 0;">Select a period or evidence gate to inspect its hold triggers</h3>
+          </div>
+          <span class="stamp" id="active-gate-badge">Gate 1 of 5 · Days 1–15</span>
+        </div>
+
+        <!-- Inline SVG Schematic: 5 Lighthouse Evidence Gates -->
+        <div class="gates-svg-wrap" aria-label="Five Lighthouse evidence gates schematic">
+          <svg viewBox="0 0 920 132" role="img" aria-labelledby="svg-gates-title">
+            <title id="svg-gates-title">Five Lighthouse Evidence Gates from Problem Selection to Continuation Decision</title>
+            <!-- Connector baseline -->
+            <line x1="90" y1="54" x2="830" y2="54" stroke="var(--outline)" stroke-width="2" />
+            <!-- Loopback arrow showing teams can revisit earlier gates when a source changes -->
+            <path d="M 650 86 Q 460 122 270 86" fill="none" stroke="var(--outline-variant)" stroke-width="1.5" stroke-dasharray="4 3" />
+            <polygon points="270,86 278,84 275,92" fill="var(--outline-variant)" />
+            <text x="460" y="118" text-anchor="middle" fill="var(--on-surface-variant)" font-family="Inter, sans-serif" font-size="11" font-weight="500">Revisit an earlier gate whenever a source changes or an assumption fails</text>
+
+            <!-- Gate 1 -->
+            <g class="gate-node-btn" id="svg-gate-0" onclick="selectPeriod(0)" tabindex="0" role="button" aria-label="Gate 1: Problem and alternatives, Days 1 to 15">
+              <rect x="18" y="20" width="144" height="68" rx="2" fill="var(--surface-container-low)" stroke="var(--primary)" stroke-width="2" />
+              <text x="30" y="40" fill="var(--tertiary)" font-family="Inter, sans-serif" font-size="10" font-weight="700" letter-spacing="0.8">GATE 01 · DAYS 1–15</text>
+              <text x="30" y="59" fill="var(--on-surface)" font-family="Libre Caslon Text, serif" font-size="13">Problem &amp;</text>
+              <text x="30" y="75" fill="var(--on-surface)" font-family="Libre Caslon Text, serif" font-size="13">Alternatives</text>
+            </g>
+
+            <!-- Gate 2 -->
+            <g class="gate-node-btn" id="svg-gate-1" onclick="selectPeriod(1)" tabindex="0" role="button" aria-label="Gate 2: Delegation boundary, Days 16 to 30">
+              <rect x="198" y="20" width="144" height="68" rx="2" fill="var(--surface-container-low)" stroke="var(--outline-variant)" stroke-width="1.5" />
+              <text x="210" y="40" fill="var(--tertiary)" font-family="Inter, sans-serif" font-size="10" font-weight="700" letter-spacing="0.8">GATE 02 · DAYS 16–30</text>
+              <text x="210" y="59" fill="var(--on-surface)" font-family="Libre Caslon Text, serif" font-size="13">Delegation</text>
+              <text x="210" y="75" fill="var(--on-surface)" font-family="Libre Caslon Text, serif" font-size="13">Boundary</text>
+            </g>
+
+            <!-- Gate 3 -->
+            <g class="gate-node-btn" id="svg-gate-2" onclick="selectPeriod(2)" tabindex="0" role="button" aria-label="Gate 3: Representative evaluation, Days 31 to 45">
+              <rect x="378" y="20" width="154" height="68" rx="2" fill="var(--surface-container-low)" stroke="var(--outline-variant)" stroke-width="1.5" />
+              <text x="390" y="40" fill="var(--tertiary)" font-family="Inter, sans-serif" font-size="10" font-weight="700" letter-spacing="0.8">GATE 03 · DAYS 31–45</text>
+              <text x="390" y="59" fill="var(--on-surface)" font-family="Libre Caslon Text, serif" font-size="13">Representative</text>
+              <text x="390" y="75" fill="var(--on-surface)" font-family="Libre Caslon Text, serif" font-size="13">Evaluation</text>
+            </g>
+
+            <!-- Gate 4 -->
+            <g class="gate-node-btn" id="svg-gate-3" onclick="selectPeriod(3)" tabindex="0" role="button" aria-label="Gate 4: Operating readiness, Days 46 to 75">
+              <rect x="568" y="20" width="144" height="68" rx="2" fill="var(--surface-container-low)" stroke="var(--outline-variant)" stroke-width="1.5" />
+              <text x="580" y="40" fill="var(--tertiary)" font-family="Inter, sans-serif" font-size="10" font-weight="700" letter-spacing="0.8">GATE 04 · DAYS 46–75</text>
+              <text x="580" y="59" fill="var(--on-surface)" font-family="Libre Caslon Text, serif" font-size="13">Operating</text>
+              <text x="580" y="75" fill="var(--on-surface)" font-family="Libre Caslon Text, serif" font-size="13">Readiness</text>
+            </g>
+
+            <!-- Gate 5 -->
+            <g class="gate-node-btn" id="svg-gate-4" onclick="selectPeriod(5)" tabindex="0" role="button" aria-label="Gate 5: Continuation decision, Days 76 to 90">
+              <rect x="748" y="20" width="154" height="68" rx="2" fill="var(--surface-container-low)" stroke="var(--outline-variant)" stroke-width="1.5" />
+              <text x="760" y="40" fill="var(--tertiary)" font-family="Inter, sans-serif" font-size="10" font-weight="700" letter-spacing="0.8">GATE 05 · DAYS 76–90</text>
+              <text x="760" y="59" fill="var(--on-surface)" font-family="Libre Caslon Text, serif" font-size="13">Continuation</text>
+              <text x="760" y="75" fill="var(--on-surface)" font-family="Libre Caslon Text, serif" font-size="13">Decision</text>
+            </g>
+          </svg>
+        </div>
+
+        <!-- 6 Period Selector Strip -->
+        <div class="period-strip" role="tablist" aria-label="90-day pilot periods">
+          <button type="button" role="tab" class="period-btn is-selected" id="period-tab-0" aria-selected="true" onclick="selectPeriod(0)">
+            <span class="period-btn-days">Days 1–15</span>
+            <span class="period-btn-gate">Problem &amp; Baseline</span>
+          </button>
+          <button type="button" role="tab" class="period-btn" id="period-tab-1" aria-selected="false" onclick="selectPeriod(1)">
+            <span class="period-btn-days">Days 16–30</span>
+            <span class="period-btn-gate">Boundary &amp; Cover</span>
+          </button>
+          <button type="button" role="tab" class="period-btn" id="period-tab-2" aria-selected="false" onclick="selectPeriod(2)">
+            <span class="period-btn-days">Days 31–45</span>
+            <span class="period-btn-gate">Offline Cases</span>
+          </button>
+          <button type="button" role="tab" class="period-btn" id="period-tab-3" aria-selected="false" onclick="selectPeriod(3)">
+            <span class="period-btn-days">Days 46–60</span>
+            <span class="period-btn-gate">Controlled Live</span>
+          </button>
+          <button type="button" role="tab" class="period-btn" id="period-tab-4" aria-selected="false" onclick="selectPeriod(4)">
+            <span class="period-btn-days">Days 61–75</span>
+            <span class="period-btn-gate">Exceptions &amp; Day 75</span>
+          </button>
+          <button type="button" role="tab" class="period-btn" id="period-tab-5" aria-selected="false" onclick="selectPeriod(5)">
+            <span class="period-btn-days">Days 76–90</span>
+            <span class="period-btn-gate">Continue / Stop</span>
+          </button>
+        </div>
+
+        <!-- Active Period & Gate Detail -->
+        <div id="period-detail-panel" aria-live="polite">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <div class="memorandum-note" style="margin-top: var(--space-lg);">
+        <strong>Watch distributions, not averages:</strong> A strong average acceptance rate can hide a small, complex case class consuming most specialist attention. In an illustrative insurance-document pilot, Gate 1 can show that a fixed missing-field check solves most of the problem while an agent only prepares comparisons—producing a better choice of method even when it makes a smaller technical demonstration.
+      </div>
+    </section>
+
+    <!-- ACT III: INDUSTRY EVIDENCE CLAIMS VS. EVIDENCE LIMITS -->
+    <section id="act-claims" class="reveal-section">
+      <div class="section-head">
+        <p class="section-kicker">Act III · Distinguishing Signals from Proof</p>
+        <h2>What a launch, sandbox, or rollout actually establishes</h2>
+        <p class="section-standfirst">
+          A training academy, a platform deployment, and a bounded operating service answer different questions. Record what each announcement proves before letting it justify the next commitment gate.
+        </p>
+      </div>
+
+      <div class="btn-row" style="margin-bottom: var(--space-lg);" role="group" aria-label="Filter industry cases by claim type">
+        <button type="button" class="btn btn-secondary is-active" id="filter-claim-all" aria-pressed="true" onclick="filterClaims('all')">All Cases (6)</button>
+        <button type="button" class="btn btn-secondary" id="filter-claim-eval" aria-pressed="false" onclick="filterClaims('eval')">New Task &amp; Evals</button>
+        <button type="button" class="btn btn-secondary" id="filter-claim-rollout" aria-pressed="false" onclick="filterClaims('rollout')">Training &amp; Rollouts</button>
+        <button type="button" class="btn btn-secondary" id="filter-claim-operating" aria-pressed="false" onclick="filterClaims('operating')">Agents &amp; Sandboxes</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="charter-table" aria-label="Industry announcements versus their evidence limits">
+          <thead>
+            <tr>
+              <th style="width: 22%;">Organisation &amp; Date</th>
+              <th style="width: 39%;">What the Announcement Establishes</th>
+              <th style="width: 39%;">Evidence Limit &amp; Bilingual Leadership Move</th>
+            </tr>
+          </thead>
+          <tbody id="claims-table-body">
+            <!-- Populated by JS -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ACT IV: DIAGNOSTIC — WOULD THE PILOT SURVIVE THE MONDAY AFTER APPROVAL? -->
+    <section id="act-tabletop" class="reveal-section">
+      <div class="section-head">
+        <p class="section-kicker">Act IV · Pre-Continuation Diagnostic</p>
+        <h2>Would the pilot survive the Monday after approval?</h2>
+        <p class="section-standfirst">
+          Before the continuation meeting, hold a short tabletop review across five failure scenarios. Mark each response <strong>Rehearsed</strong>, <strong>Described only</strong>, or <strong>Unowned</strong>—remembering that “rehearsed” records that the exercise happened, not that it passed, and “described only” never becomes “rehearsed” simply because the calendar arrives.
+        </p>
+      </div>
+
+      <div class="ledger-panel">
+        <div class="panel-header-bar">
+          <div>
+            <span class="section-kicker" style="margin-bottom: 2px;">Tabletop Stress-Test Ledger</span>
+            <h3 style="margin: 0;">Carry tabletop states directly into the pilot charter</h3>
+          </div>
+          <div class="btn-row" role="group" aria-label="Tabletop mode">
+            <button type="button" class="btn btn-secondary is-active" id="btn-mode-meridian" aria-pressed="true" onclick="loadTabletopPreset('meridian')">Meridian Worked Record</button>
+            <button type="button" class="btn btn-secondary" id="btn-mode-strict" aria-pressed="false" onclick="loadTabletopPreset('strict')">All Unowned Stress Test</button>
+            <button type="button" class="btn btn-secondary" id="btn-mode-rehearsed" aria-pressed="false" onclick="loadTabletopPreset('rehearsed')">All Rehearsed Target</button>
+          </div>
+        </div>
+
+        <div class="card-grid" style="margin-bottom: var(--space-lg);" id="tabletop-kpis" aria-live="polite">
+          <!-- Populated by JS -->
+        </div>
+
+        <div class="table-wrap">
+          <table class="charter-table" aria-label="Five tabletop survival scenarios">
+            <thead>
+              <tr>
+                <th style="width: 24%;">Monday Scenario</th>
+                <th style="width: 30%;">Response Readiness State</th>
+                <th style="width: 46%;">Decision Consequence &amp; Meridian Context</th>
+              </tr>
+            </thead>
+            <tbody id="tabletop-body">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACT V: THE 90-DAY CHARTER, LINKED RECORDS & RESISTANCE PLAYBOOK -->
+    <section id="act-charter" class="reveal-section">
+      <div class="section-head">
+        <p class="section-kicker">Act V · The Continuation Commitment</p>
+        <h2>Four distinct decisions, one connected chain of records</h2>
+        <p class="section-standfirst">
+          Meridian’s charter links controlled agreements without copying them—preserving what the reviewer saw at the time while carrying repair work, capacity limits, and unmet start conditions forward.
+        </p>
+      </div>
+
+      <!-- Meridian Decision Status Table 13.5 -->
+      <div class="table-wrap" style="margin-bottom: var(--space-xl);">
+        <table class="charter-table" aria-label="Meridian decision status after the continuation review">
+          <thead>
+            <tr>
+              <th style="width: 26%;">Decision Class</th>
+              <th style="width: 26%;">Status &amp; Authority Boundary</th>
+              <th style="width: 48%;">Owner &amp; Next Trigger</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Fixed checks for straightforward discrepancies</strong></td>
+              <td><span class="stamp stamp-approved">Approved Operating Route</span><br><span style="font-size: 0.875rem; color: var(--on-surface-variant);">Read-only; existing authority</span></td>
+              <td>Sarah funds the route; Hana and Maya review operating evidence at the named continuation point. Restoration and customer waiting remain outcomes to establish, not benefits assumed by continuing fixed checks.</td>
+            </tr>
+            <tr>
+              <td><strong>Wider agent rollout &amp; USD 2,250 scenario</strong></td>
+              <td><span class="stamp stamp-held">Not Approved</span><br><span style="font-size: 0.875rem; color: var(--on-surface-variant);">Declined for rollout</span></td>
+              <td>Any later proposal must return with new comparative evidence and its own authority decision. No production writes, parts orders, customer messages, or case closures.</td>
+            </tr>
+            <tr>
+              <td><strong>Capped evaluation of conflicting-evidence cases</strong></td>
+              <td><span class="stamp stamp-pending">Not Approved to Start</span><br><span style="font-size: 0.875rem; color: var(--on-surface-variant);">Pending stated conditions</span></td>
+              <td>Maya prepares the read-only proposal; Sarah and the relevant capacity owners decide the effort cap and manager-approved reviewer coverage before work begins. If it draws capacity from data repair, it waits.</td>
+            </tr>
+            <tr>
+              <td><strong>Missing evidence; cancelled or rescheduled cases</strong></td>
+              <td><span class="stamp stamp-neutral">Retained Human Route</span><br><span style="font-size: 0.875rem; color: var(--on-surface-variant);">No implied unlimited capacity</span></td>
+              <td>Hana and operational owners review route age, active effort, and qualified cover. When capacity is unavailable, cases wait visibly and intake or funding returns for an authorised decision.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Interactive Connected Records Tracer (Table 13.4) -->
+      <div class="ledger-panel" style="margin-bottom: var(--space-xl);">
+        <div class="panel-header-bar">
+          <div>
+            <span class="section-kicker" style="margin-bottom: 2px;">One Record Through a Changed Decision</span>
+            <h3 style="margin: 0;">How Meridian preserved history after the near miss</h3>
+          </div>
+          <span class="stamp stamp-neutral">Toolkit Route 7 Linked Cover</span>
+        </div>
+
+        <div class="record-tabs" role="tablist" aria-label="Connected pilot records">
+          <button type="button" role="tab" class="record-tab-btn is-selected" id="rec-tab-0" aria-selected="true" onclick="selectRecord(0)">
+            <span class="figure-label">Record 01</span>
+            <div style="font-weight: 600; margin-top: 2px;">Delegation Brief &amp; Ownership</div>
+          </button>
+          <button type="button" role="tab" class="record-tab-btn" id="rec-tab-1" aria-selected="false" onclick="selectRecord(1)">
+            <span class="figure-label">Record 02</span>
+            <div style="font-weight: 600; margin-top: 2px;">Individual Case &amp; Acceptance</div>
+          </button>
+          <button type="button" role="tab" class="record-tab-btn" id="rec-tab-2" aria-selected="false" onclick="selectRecord(2)">
+            <span class="figure-label">Record 03</span>
+            <div style="font-weight: 600; margin-top: 2px;">Recovery, Delivery &amp; Effort</div>
+          </button>
+        </div>
+
+        <div id="record-detail-box" class="gate-detail-grid" aria-live="polite">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Resistance Playbook + Transfers Across Cases -->
+      <div class="editorial-split">
+        <div class="ledger-panel">
+          <span class="section-kicker">The Resistance Playbook</span>
+          <h3>Handling board pressure at Day 90</h3>
+          <div class="quote-block" style="margin: var(--space-md) 0;">
+            <p>“The board expects a result in 90 days. We cannot finish with another recommendation to evaluate.”</p>
+            <span class="quote-attr">Common Executive Objection</span>
+          </div>
+          <p style="margin: 0 0 var(--space-md) 0;">
+            <strong>The Bilingual Response:</strong> “We should finish with a decision and the evidence behind it. That may support a controlled service, a specific redesign or a stop. We can commit to the work and the decision date without promising a favourable technical result before we have examined it.”
+          </p>
+          <p style="margin: 0; font-size: 0.9375rem; color: var(--on-surface-variant);">
+            “More testing” is too vague. Any extension must state the unanswered question, the work required, and the decision it could change. Stopping responsibly preserves findings, removes unneeded access without erasing audit evidence, and assigns every open case to a named owner.
+          </p>
+        </div>
+
+        <div class="ledger-panel">
+          <span class="section-kicker">Cross-Case Synthesis</span>
+          <h3>What transfers across teaching cases</h3>
+          <p style="font-size: 0.9375rem; color: var(--on-surface-variant); margin: 0 0 var(--space-md) 0;">
+            Purpose, boundary, evidence, a usable human decision, and learning recur everywhere; action state and multi-agent synthesis are conditional burdens.
+          </p>
+          <div style="display: grid; gap: var(--space-sm);">
+            <div style="border-bottom: var(--hairline); padding-bottom: var(--space-sm);">
+              <strong>Meridian · Adaptive read-only investigation</strong>
+              <div style="font-size: 0.875rem; color: var(--on-surface-variant);">Keep separate: accepting the pack, confirming facts, and authorising operational action.</div>
+            </div>
+            <div style="border-bottom: var(--hairline); padding-bottom: var(--space-sm);">
+              <strong>Cedar · One bounded external action</strong>
+              <div style="font-size: 0.875rem; color: var(--on-surface-variant);">Manage durable intent and uncertain completion; humans authorise, reconcile or cancel, and decide selective restart.</div>
+            </div>
+            <div>
+              <strong>Harbour · Assisted discovery &amp; multi-agent comparison</strong>
+              <div style="font-size: 0.875rem; color: var(--on-surface-variant);">Watch unsupported options and synthesis cost; humans frame the problem, choose the experiment, and select architecture.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACT VI: YOUR FIRST CALL MONDAY -->
+    <section id="act-monday" class="reveal-section">
+      <div class="section-head">
+        <p class="section-kicker">Act VI · Putting It Into Practice</p>
+        <h2>Your first call Monday morning</h2>
+        <p class="section-standfirst">
+          Use this working brief to draft your own pilot decision sentence and verify the three Monday commitments before any demonstration runs. Changes save automatically in this tab.
+        </p>
+      </div>
+
+      <div class="ledger-panel" style="margin-bottom: var(--space-xl);">
+        <div class="panel-header-bar">
+          <div>
+            <span class="section-kicker" style="margin-bottom: 2px;">Action 01 · Write the Decision Sentence</span>
+            <h3 style="margin: 0;">Frame the Day-90 question before building</h3>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-subtle" onclick="loadMeridianDecisionExample()">Load Meridian Example</button>
+            <button type="button" class="btn btn-primary" onclick="exportMondayBrief()">Export Charter Brief (.txt)</button>
+          </div>
+        </div>
+
+        <div class="field-grid">
+          <div class="field-group">
+            <label class="field-label" for="input-workflow">Workflow &amp; Case Class</label>
+            <input class="field-input" id="input-workflow" type="text" placeholder="e.g., ATM hardware identity checks" oninput="updateDecisionSentence()">
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="input-recipient">Recipient / Downstream Owner</label>
+            <input class="field-input" id="input-recipient" type="text" placeholder="e.g., Field maintenance planners" oninput="updateDecisionSentence()">
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="input-falsifier">Evidence That Changes Your Mind</label>
+            <input class="field-input" id="input-falsifier" type="text" placeholder="e.g., Unlinked cancellation fields or unowned review tail" oninput="updateDecisionSentence()">
+          </div>
+        </div>
+
+        <div class="memorandum-note" style="margin-top: var(--space-lg);" id="decision-sentence-preview" aria-live="polite">
+          <!-- Populated by JS -->
+        </div>
+        <p id="export-status-msg" style="margin: var(--space-sm) 0 0 0; font-size: 0.875rem; color: var(--secondary);" aria-live="polite"></p>
+      </div>
+
+      <!-- Actions 02 & 03 Checklist -->
+      <div class="ledger-panel">
+        <div class="panel-header-bar">
+          <div>
+            <span class="section-kicker" style="margin-bottom: 2px;">Actions 02 &amp; 03 · Monday Agenda</span>
+            <h3 style="margin: 0;">Name missing operating work &amp; prepare all three outcomes</h3>
+          </div>
+          <span class="stamp stamp-neutral" id="checklist-progress-badge">0 of 5 Verified</span>
+        </div>
+
+        <div class="checklist-grid" id="monday-checklist">
+          <!-- Populated by JS -->
+        </div>
+
+        <div class="btn-row" style="margin-top: var(--space-md); justify-content: space-between;">
+          <span style="font-size: 0.875rem; color: var(--on-surface-variant);">
+            “The pilot should be allowed to teach you something you did not intend to hear.”
+          </span>
+          <button type="button" class="btn btn-subtle" id="btn-reset-checklist" onclick="resetMondayChecklist(this)">Reset Checklist</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sources Note -->
+    <footer class="sources-footer">
+      <details class="charter-details" open>
+        <summary>
+          <span>Sources &amp; Case Attribution</span>
+          <span style="font-weight: 400; color: var(--on-surface-variant);">Chapter 13 &amp; 8 Industry Accounts</span>
+        </summary>
+        <div style="padding-top: var(--space-sm);">
+          <p style="margin: 0 0 var(--space-sm) 0;">
+            Grounded in <strong>Chapter 13: Your First 90 Days of Human–AI Leadership</strong> (worked case study at Meridian, comparative references to Cedar and Harbour, the Lighthouse evidence gates, and Toolkit Route 7), together with the chapter’s eight referenced industry accounts:
+          </p>
+          <ol class="sources-list">
+            <li>Morgan Stanley — Wealth Management release on Assistant rollout and Debrief (26 June 2024; morganstanley.com).</li>
+            <li>OpenAI — Customer account on Morgan Stanley evaluation practice, expert grading, and regression tests (accessed 13 November 2026; openai.com).</li>
+            <li>Hong Kong Monetary Authority — Announcement of the first cohort of GenA.I. Sandbox++ (27 August 2026; hkma.gov.hk).</li>
+            <li>Deutsche Bank — Private Bank release on launching the AI Academy for more than 20,000 employees (5 November 2026; deutsche-bank.biz).</li>
+            <li>Microsoft UK Stories — Vendor account of Lloyds Banking Group’s group-wide Microsoft 365 Frontier Suite rollout (June 2026; ukstories.microsoft.com).</li>
+            <li>Finextra — Trade coverage of Lloyds Banking Group’s group-wide Microsoft 365 Frontier Suite rollout (June 2026; finextra.com).</li>
+            <li>Commonwealth Bank of Australia — Account of its five-agent AI shield supporting cyber-defence investigations (18 November 2026; commbank.com.au).</li>
+            <li>Lianhe Zaobao (English edition) — Interview with DBS Group CIO Eugene Huang on agent employee handbooks and the agentic control plane (November 2026; zaobao.com.sg).</li>
+          </ol>
+        </div>
+      </details>
+    </footer>
+  </main>
+
+  <api-shim></api-shim>
+  <script>
+    // =========================================================================
+    // DATA DEFINITIONS (All strings use backticks per defensive JS rules)
+    // =========================================================================
+
+    const CAPACITY_DATA = {
+      original: {
+        rows: [
+          {
+            title: `Evidence-pack review &amp; routine improvement`,
+            sub: `Original agreed allocation for standard pilot intake`,
+            hours: `Protected`,
+            badge: `Agreed`,
+            badgeClass: `stamp-approved`
+          },
+          {
+            title: `Weekly learning block`,
+            sub: `Time to study unfamiliar cases and how sources diverge`,
+            hours: `Protected`,
+            badge: `Intact`,
+            badgeClass: `stamp-approved`
+          },
+          {
+            title: `Routine reporting commitment`,
+            sub: `Carried by Nadia on the regular team schedule`,
+            hours: `Assigned`,
+            badge: `Active`,
+            badgeClass: `stamp-neutral`
+          },
+          {
+            title: `Recovery retests &amp; conflicting-evidence evaluation`,
+            sub: `Not yet requested prior to the near-miss incident`,
+            hours: `0 hrs`,
+            badge: `Not in Scope`,
+            badgeClass: `stamp-neutral`
+          }
+        ],
+        note: `<strong>Original state:</strong> Covered agreed review and routine improvement only. After the near miss and Chapter 12 comparison, it no longer covered recovery retests, revised acceptance practice, or the proposed conflicting-evidence evaluation.`
+      },
+      revised: {
+        rows: [
+          {
+            title: `Approved-case review &amp; existing learning block`,
+            sub: `Line manager confirmed Nadia’s protected learning time stays in the week`,
+            hours: `Protected`,
+            badge: `Confirmed`,
+            badgeClass: `stamp-approved`
+          },
+          {
+            title: `Requested rotation of routine reports`,
+            sub: `Another analyst already covered a reporting commitment; shifting it moved their deadline`,
+            hours: `0 hrs freed`,
+            badge: `Declined`,
+            badgeClass: `stamp-held`
+          },
+          {
+            title: `Post-incident source-meaning learning session`,
+            sub: `Ahmed &amp; Maya run 3 historical case walkthroughs; no performance scoring`,
+            hours: `Within Block`,
+            badge: `Scheduled`,
+            badgeClass: `stamp-approved`
+          },
+          {
+            title: `Capped conflicting-evidence evaluation`,
+            sub: `Hana recorded delay; waits for effort cap and manager-approved reviewer coverage`,
+            hours: `Unstarted`,
+            badge: `Pending Cap &amp; Cover`,
+            badgeClass: `stamp-pending`
+          }
+        ],
+        note: `<strong>Renewed transition state:</strong> Declined rotation stays visible rather than hidden. Extra evaluation waits for Sarah and capacity owners to approve its effort cap and coverage; Hana owns scheduling the workload review before any intake increase.`
+      }
+    };
+
+    const PERIODS_DATA = [
+      {
+        days: `Days 1–15`,
+        gateNum: `Gate 1 of 5`,
+        gateName: `Problem &amp; Alternatives`,
+        question: `Which problem and workflow merit investigation?`,
+        produce: `Selection record, credible alternatives (source repair, fixed checks, analyst assistance, bounded investigation), whole-workflow baseline (including informal phone calls), and source-access requests.`,
+        evidenceChanges: `A real recipient, a documented baseline across preparation, review, and handoff, and a credible comparison.`,
+        holdReason: `No useful business problem, or a simpler adequate method solves most of it. Close the proposal early—a better method choice is a valid result.`,
+        rule: `A pending source-access request grants no access. Agree proportionate baseline sampling transparently so staff know it informs workflow decisions, not concealed individual rankings.`
+      },
+      {
+        days: `Days 16–30`,
+        gateNum: `Gate 2 of 5`,
+        gateName: `Delegation Boundary`,
+        question: `What exactly will be delegated?`,
+        produce: `Delegation brief, named decision owners, excluded consequential actions, pause rights, representative evaluation cases, and verified access against the written boundary.`,
+        evidenceChanges: `Agreed decisions, explicit data access, and clearly excluded actions.`,
+        holdReason: `Unowned authority or unnecessary consequential access (such as production writes, parts orders, or operational case closure).`,
+        rule: `Secure reviewer coverage with the managers who actually allocate staff time. Unavailable mandatory access holds dependent evaluation.`
+      },
+      {
+        days: `Days 31–45`,
+        gateNum: `Gate 3 of 5`,
+        gateName: `Representative Evaluation`,
+        question: `Can the design handle representative cases?`,
+        produce: `Offline results under a recorded system version and source context, limitations, revised instructions, and rehearsed minimum pause, handoff, and recovery route.`,
+        evidenceChanges: `Both ordinary and difficult cases assessed against the intended operational use.`,
+        holdReason: `Material unsupported findings or omitted case classes.`,
+        rule: `Test convincing-but-unsupported conclusions before controlled live use; the later exception phase cannot supply the team’s first workable stop route.`
+      },
+      {
+        days: `Days 46–60`,
+        gateNum: `Gate 4 of 5`,
+        gateName: `Operating Readiness`,
+        question: `Can the whole workflow operate within its limits?`,
+        produce: `Controlled service observations across the full handoff: active reviewer effort, recipient usefulness, returns, and any growing unresolved queues.`,
+        evidenceChanges: `Verified review capacity, usable operational handoffs, and rehearsed recovery.`,
+        holdReason: `The service depends on unavailable people, unagreed cover, or an unworkable fallback.`,
+        rule: `Limit intake strictly to supported classes and volume. Take material resource choices to the sponsor while the operational evidence is fresh.`
+      },
+      {
+        days: `Days 61–75`,
+        gateNum: `Gate 4 → 5`,
+        gateName: `Exceptions &amp; Day-75 Gate`,
+        question: `What happens under exceptions and change?`,
+        produce: `Rehearsed recovery scenarios (unavailable sources, absent reviewers, contradictions, paused in-progress work), updated full cost, recurring support estimate, and Day-75 gate review.`,
+        evidenceChanges: `Each gate owner separates supported evidence from unresolved conditions before the continuation meeting.`,
+        holdReason: `Critical holds such as missing mandatory access, an unworkable stop route, or an unowned recurring burden.`,
+        rule: `Exercise exceptions using approved scenarios without manufacturing a live operational failure.`
+      },
+      {
+        days: `Days 76–90`,
+        gateNum: `Gate 5 of 5`,
+        gateName: `Continuation Decision`,
+        question: `What should happen next?`,
+        produce: `Evidence-based recommendation per work class (continue within scope, redesign, or stop), complete cost, named sustainable service owner, funded capacity, and actual next review date.`,
+        evidenceChanges: `Supported value-ladder level, complete cost, explicit limits, and named owner.`,
+        holdReason: `Claimed benefit exceeds available evidence, or recurring operational burden remains unowned.`,
+        rule: `Expansion is a separate decision about changed volume, context, or authority—never treat original pilot approval as a permanent licence.`
+      }
+    ];
+
+    const CLAIMS_DATA = [
+      {
+        category: `eval`,
+        org: `Morgan Stanley`,
+        date: `Jun 2024 · Nov 2026`,
+        establishes: `Launched internal Assistant (Sept 2023; 98% reported adoption by adviser teams) and introduced Debrief (June 2024) for client-consented meeting notes, action items, and adviser-edited draft emails. OpenAI account details expert grading, meeting-type evaluations, and regression tests.`,
+        limit: `Supplier and company accounts supply no independent assurance or ROI estimate. The bilingual move: carry evaluation discipline forward, but rebuild test sets and permissions when moving from internal retrieval to client meeting follow-up.`
+      },
+      {
+        category: `operating`,
+        org: `HKMA &amp; Cyberport (GenA.I. Sandbox++)`,
+        date: `August 2026`,
+        establishes: `Selected 36 use cases from nearly 100 proposals across 30 financial institutions and 27 technology partners, including agentic payments, onboarding, and AI-monitoring-AI approaches.`,
+        limit: `Reports selection and planned trials, not production outcomes. Define acceptance criteria before intake, and specify how one monitoring system will itself be tested before relying on it.`
+      },
+      {
+        category: `rollout`,
+        org: `Deutsche Bank Private Bank`,
+        date: `November 2026`,
+        establishes: `Opened a role-based AI Academy to roughly 3,500 employees with plans to extend reach beyond 20,000, demonstrating an institutional investment in workforce preparation.`,
+        limit: `Training reach does not prove operational workflow readiness. Before approving a workflow, ask what people can actually do inside it and what qualified support they still require.`
+      },
+      {
+        category: `rollout`,
+        org: `Lloyds Banking Group (M365 Frontier Suite)`,
+        date: `June 2026`,
+        establishes: `Vendor announcement and trade coverage confirm the scope of a group-wide platform rollout across the bank.`,
+        limit: `Platform access is not a service business case. To justify funding a specific workflow, name its operational recipient, the task to improve, and the whole-workflow baseline.`
+      },
+      {
+        category: `operating`,
+        org: `Commonwealth Bank of Australia`,
+        date: `November 2026`,
+        establishes: `Bank account reports a five-agent system supporting parts of cyber-defence investigations while human experts assess the evidence and decide how to act.`,
+        limit: `Remains the bank’s own account of the deployment. For your own service, define explicitly who holds authority for each consequential action and what evidence that person must inspect.`
+      },
+      {
+        category: `operating`,
+        org: `DBS Group (Agent Employee Handbook)`,
+        date: `November 2026`,
+        establishes: `CIO Eugene Huang described treating agents like new employees with a permission-tracking control plane and plans to redirect released capacity toward legacy-system work.`,
+        limit: `Describes architecture and intent; operational effectiveness and genuinely released capacity require separate local evidence. Embed named people, review steps, and stop routes in your service agreement before scaling.`
+      }
+    ];
+
+    const TABLETOP_SCENARIOS = [
+      {
+        id: `absent`,
+        title: `Regular reviewer absent`,
+        meridianStatus: `described`,
+        meridianContext: `Chapter 4 coverage rule names qualified cover or waiting, but no observed absence run was executed.`,
+        consequences: {
+          rehearsed: `Exercise executed: qualified backup reviewer steps in under recorded cover rules; intake pauses if cover is busy.`,
+          described: `Hold the pack or reconsider intake whenever qualified cover is unavailable—no live cover assumed.`,
+          unowned: `CRITICAL HOLD: Unowned absence forces informal evening workarounds or unreviewed acceptance. Stop expansion.`
+        }
+      },
+      {
+        id: `source`,
+        title: `Required source unavailable`,
+        meridianStatus: `described`,
+        meridianContext: `Delegation brief returns a useful missing-source handoff; no live outage was simulated.`,
+        consequences: {
+          rehearsed: `Exercise executed: missing-source handoff verified and cases route cleanly to the established human queue.`,
+          described: `Keep affected cases unresolved and route them through the established human investigation path.`,
+          unowned: `CRITICAL HOLD: Missing mandatory access or unowned outage fallback holds the affected service class.`
+        }
+      },
+      {
+        id: `field`,
+        title: `Material field changes meaning`,
+        meridianStatus: `rehearsed`,
+        meridianContext: `Rehearsed in Chapter 11 authored recovery exercise tracing source semantics, retest, and selective restart.`,
+        consequences: {
+          rehearsed: `Pause affected use; Ahmed and Maya link source meaning to evaluation before Sarah’s selective restart decision.`,
+          described: `Untested semantic shift risk: restrict intake until source owner and technical lead verify retest criteria.`,
+          unowned: `CRITICAL HOLD: Silent semantic drift undermines acceptance integrity. Suspend affected class immediately.`
+        }
+      },
+      {
+        id: `disputed`,
+        title: `Plausible accepted result disputed`,
+        meridianStatus: `rehearsed`,
+        meridianContext: `Rehearsed in authored near-miss exercise; original pack and acceptance stay visible with later qualification.`,
+        consequences: {
+          rehearsed: `Hana coordinates operational consequences; pack acceptance supplies no downstream correction authority.`,
+          described: `Dispute path documented only: clarify operational escalation owner before allowing downstream reliance.`,
+          unowned: `CRITICAL HOLD: Unowned dispute resolution leaves planners acting on flawed packs without an audit trail.`
+        }
+      },
+      {
+        id: `budget`,
+        title: `Technology bill exceeds boundary`,
+        meridianStatus: `described`,
+        meridianContext: `Proposed budget response documented; no actual spend overrun has been observed yet.`,
+        consequences: {
+          rehearsed: `Automated or manual spend stop verified; billing, attempts, and open work preserved cleanly.`,
+          described: `Recorded budget authority limits or stops chargeable execution; Sarah and owners decide revised cap before resuming.`,
+          unowned: `HOLD EXPANSION: Unowned recurring technology burden prevents scaling beyond fixed low-cost checks.`
+        }
+      }
+    ];
+
+    const RECORDS_DATA = [
+      {
+        title: `Delegation Brief &amp; Ownership Agreement`,
+        update: `Updated with current source conditions, investigation-wide restrictions (read-only boundary, no production writes or parts orders), and named decision owners.`,
+        linked: `Previous agreement version and the documented change reason remain linked—making visible why restrictions tightened without conflating a service rule with a single case.`,
+        rule: `A restriction applying to all investigations belongs in the current delegation agreement.`
+      },
+      {
+        title: `Individual Case &amp; Acceptance Evidence`,
+        update: `Records the planner’s challenge, the later qualification explaining the missing cancellation context, and the current operational handoff.`,
+        linked: `Preserves the original generated pack, exact source versions retrieved at the time, Nadia’s original acceptance, and the separate human parts request.`,
+        rule: `Preserve the decision as it was made—never rewrite history to pretend the reviewer could see missing context earlier.`
+      },
+      {
+        title: `Recovery, Delivery &amp; Effort Records`,
+        update: `Tracks durable source-context repair work in the data programme, evaluation versions, restart scope limits, and real support effort.`,
+        linked: `Connects the incident record, tested system version, Nadia’s capacity agreement, and the scheduled next review date.`,
+        rule: `Recovery and capacity records inform Sarah’s investment choice, but never pre-accept a pack or authorise downstream action. Keep personal development feedback in restricted HR records.`
+      }
+    ];
+
+    const MONDAY_CHECKLIST_ITEMS = [
+      {
+        id: `chk_recipient`,
+        title: `Reviewed the workflow plan with someone who accepts packs and someone who owns the downstream action`,
+        detail: `Confirmed separate accountability for pack acceptance, fact verification, and operational action.`
+      },
+      {
+        id: `chk_hidden_work`,
+        title: `Added review, learning, support, and recovery hours omitted from the technical plan`,
+        detail: `Brought capacity gaps to the line managers who actually allocate staff calendars.`
+      },
+      {
+        id: `chk_baseline`,
+        title: `Captured informal workarounds (phone calls, side spreadsheets) inside the whole-workflow baseline`,
+        detail: `Avoided comparing easy pilot cases against the full complexity of the existing service.`
+      },
+      {
+        id: `chk_outcomes`,
+        title: `Prepared explicit conditions for all three Day-90 outcomes: Continue, Redesign, and Stop`,
+        detail: `Named the responsible owner and practical next step for each outcome before running the demo.`
+      },
+      {
+        id: `chk_exit`,
+        title: `Defined a responsible stop route with no abandoned operational queue`,
+        detail: `Named owners for remaining cases, preserved audit evidence, and planned access removal.`
+      }
+    ];
+
+    // =========================================================================
+    // PERSISTENT APP STATE
+    // =========================================================================
+
+    let appState = {
+      capacityMode: `original`,
+      selectedPeriod: 0,
+      claimFilter: `all`,
+      tabletopStatuses: {
+        absent: `described`,
+        source: `described`,
+        field: `rehearsed`,
+        disputed: `rehearsed`,
+        budget: `described`
+      },
+      selectedRecord: 0,
+      decisionInputs: {
+        workflow: `selected ATM hardware identity cases`,
+        recipient: `field maintenance planners`,
+        falsifier: `unlinked cancellation transactions, unowned review queues, or missing source coverage`
+      },
+      checkedItems: []
+    };
+
+    async function persistState() {
+      if (window.notebookAppApi && typeof window.notebookAppApi.setAppState === `function`) {
+        try {
+          await window.notebookAppApi.setAppState(appState);
+        } catch (err) {
+          // Graceful no-op if host rejects
+        }
+      }
+    }
+
+    // =========================================================================
+    // HOISTED INTERACTIVE HANDLERS (function declarations)
+    // =========================================================================
+
+    function setCapacityMode(mode) {
+      appState.capacityMode = mode;
+      renderCapacityPanel();
+      persistState();
+    }
+
+    function selectPeriod(idx) {
+      appState.selectedPeriod = idx;
+      renderPeriodPanel();
+      persistState();
+    }
+
+    function filterClaims(category) {
+      appState.claimFilter = category;
+      renderClaimsTable();
+      persistState();
+    }
+
+    function setTabletopStatus(scenarioId, status) {
+      appState.tabletopStatuses[scenarioId] = status;
+      renderTabletop();
+      persistState();
+    }
+
+    function loadTabletopPreset(preset) {
+      if (preset === `meridian`) {
+        appState.tabletopStatuses = {
+          absent: `described`,
+          source: `described`,
+          field: `rehearsed`,
+          disputed: `rehearsed`,
+          budget: `described`
+        };
+      } else if (preset === `strict`) {
+        appState.tabletopStatuses = {
+          absent: `unowned`,
+          source: `unowned`,
+          field: `unowned`,
+          disputed: `unowned`,
+          budget: `unowned`
+        };
+      } else if (preset === `rehearsed`) {
+        appState.tabletopStatuses = {
+          absent: `rehearsed`,
+          source: `rehearsed`,
+          field: `rehearsed`,
+          disputed: `rehearsed`,
+          budget: `rehearsed`
+        };
+      }
+      renderTabletop(preset);
+      persistState();
+    }
+
+    function selectRecord(idx) {
+      appState.selectedRecord = idx;
+      renderRecordBox();
+      persistState();
+    }
+
+    function updateDecisionSentence() {
+      const wfEl = document.getElementById(`input-workflow`);
+      const recEl = document.getElementById(`input-recipient`);
+      const falEl = document.getElementById(`input-falsifier`);
+      if (!wfEl || !recEl || !falEl) return;
+
+      appState.decisionInputs = {
+        workflow: wfEl.value,
+        recipient: recEl.value,
+        falsifier: falEl.value
+      };
+      renderDecisionSentencePreview();
+      persistState();
+    }
+
+    function loadMeridianDecisionExample() {
+      appState.decisionInputs = {
+        workflow: `selected ATM hardware identity cases`,
+        recipient: `field maintenance planners`,
+        falsifier: `unlinked cancellation transactions, unowned review queues, or missing source coverage`
+      };
+      syncDecisionInputsToDOM();
+      renderDecisionSentencePreview();
+      persistState();
+    }
+
+    function toggleChecklistItem(itemId) {
+      const idx = appState.checkedItems.indexOf(itemId);
+      if (idx === -1) {
+        appState.checkedItems.push(itemId);
+      } else {
+        appState.checkedItems.splice(idx, 1);
+      }
+      renderMondayChecklist();
+      persistState();
+    }
+
+    function resetMondayChecklist(btn) {
+      if (!btn) return;
+      if (btn.dataset.armed !== `true`) {
+        btn.dataset.armed = `true`;
+        btn.textContent = `Click again to reset`;
+        return;
+      }
+      btn.dataset.armed = `false`;
+      btn.textContent = `Reset Checklist`;
+      appState.checkedItems = [];
+      renderMondayChecklist();
+      persistState();
+    }
+
+    function exportMondayBrief() {
+      const wf = (appState.decisionInputs.workflow || `[workflow]`).trim();
+      const rec = (appState.decisionInputs.recipient || `[recipient]`).trim();
+      const fal = (appState.decisionInputs.falsifier || `[falsifying evidence]`).trim();
+      const lines = [
+        `FIRST 90 DAYS OF HUMAN-AI LEADERSHIP — MONDAY CHARTER BRIEF`,
+        `=============================================================`,
+        ``,
+        `DECISION SENTENCE:`,
+        `Should we continue this service for ${wf} so that ${rec} can act on usable evidence?`,
+        `Conditions that would hold, redesign, or stop the pilot: ${fal}.`,
+        ``,
+        `TABLETOP DIAGNOSTIC STATES:`,
+        ...TABLETOP_SCENARIOS.map(s => {
+          const st = appState.tabletopStatuses[s.id] || `described`;
+          return `- ${s.title}: ${st.toUpperCase()} -> ${s.consequences[st]}`;
+        }),
+        ``,
+        `MONDAY READINESS CHECKLIST (${appState.checkedItems.length}/${MONDAY_CHECKLIST_ITEMS.length} verified):`,
+        ...MONDAY_CHECKLIST_ITEMS.map(item => {
+          const mark = appState.checkedItems.includes(item.id) ? `[x]` : `[ ]`;
+          return `${mark} ${item.title}`;
+        })
+      ];
+      const textContent = lines.join(`\n`);
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.triggerFileDownload === `function`) {
+        window.notebookAppApi.triggerFileDownload({
+          content: textContent,
+          contentType: `text/plain`,
+          encoding: `UTF-8`,
+          filename: `90-day-pilot-charter-brief.txt`
+        });
+      }
+      const msgEl = document.getElementById(`export-status-msg`);
+      if (msgEl) {
+        msgEl.textContent = `Prepared 90-day-pilot-charter-brief.txt with your decision sentence, tabletop states, and Monday checklist.`;
+      }
+    }
+
+    // =========================================================================
+    // RENDER FUNCTIONS
+    // =========================================================================
+
+    function renderCapacityPanel() {
+      const mode = appState.capacityMode === `revised` ? `revised` : `original`;
+      const data = CAPACITY_DATA[mode];
+      const container = document.getElementById(`capacity-rows-container`);
+      const noteEl = document.getElementById(`capacity-summary-note`);
+      const btnOrig = document.getElementById(`btn-cap-original`);
+      const btnRev = document.getElementById(`btn-cap-revised`);
+
+      if (btnOrig) {
+        btnOrig.classList.toggle(`is-active`, mode === `original`);
+        btnOrig.setAttribute(`aria-pressed`, mode === `original` ? `true` : `false`);
+      }
+      if (btnRev) {
+        btnRev.classList.toggle(`is-active`, mode === `revised`);
+        btnRev.setAttribute(`aria-pressed`, mode === `revised` ? `true` : `false`);
+      }
+      if (container) {
+        container.innerHTML = data.rows.map(row => `
+          <div class="capacity-row">
+            <div>
+              <div class="capacity-row-title">${row.title}</div>
+              <div class="capacity-row-sub">${row.sub}</div>
+            </div>
+            <div class="capacity-hours">${row.hours}</div>
+            <div style="text-align: right;">
+              <span class="stamp ${row.badgeClass}">${row.badge}</span>
+            </div>
+          </div>
+        `).join(``);
+      }
+      if (noteEl) {
+        noteEl.innerHTML = data.note;
+      }
+    }
+
+    function renderPeriodPanel() {
+      const idx = Math.max(0, Math.min(PERIODS_DATA.length - 1, appState.selectedPeriod));
+      const p = PERIODS_DATA[idx];
+      const badge = document.getElementById(`active-gate-badge`);
+      const detail = document.getElementById(`period-detail-panel`);
+
+      if (badge) {
+        badge.textContent = `${p.gateNum} · ${p.days}`;
+      }
+
+      for (let i = 0; i < PERIODS_DATA.length; i++) {
+        const tab = document.getElementById(`period-tab-${i}`);
+        if (tab) {
+          const selected = i === idx;
+          tab.classList.toggle(`is-selected`, selected);
+          tab.setAttribute(`aria-selected`, selected ? `true` : `false`);
+        }
+      }
+
+      // Highlight active gate in SVG schematic
+      const periodToSvgGate = [0, 1, 2, 3, 3, 4];
+      const activeSvgIdx = periodToSvgGate[idx];
+      for (let g = 0; g < 5; g++) {
+        const node = document.getElementById(`svg-gate-${g}`);
+        if (node) {
+          const rect = node.querySelector(`rect`);
+          if (rect) {
+            rect.setAttribute(`stroke`, g === activeSvgIdx ? `var(--primary)` : `var(--outline-variant)`);
+            rect.setAttribute(`stroke-width`, g === activeSvgIdx ? `2.5` : `1.5`);
+            rect.setAttribute(`fill`, g === activeSvgIdx ? `var(--primary-container)` : `var(--surface-container-low)`);
+          }
+        }
+      }
+
+      if (detail) {
+        detail.innerHTML = `
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-sm); align-items: baseline; padding-bottom: var(--space-sm); border-bottom: var(--hairline);">
+            <h3 style="margin: 0;">${p.days}: ${p.question}</h3>
+            <span class="stamp stamp-neutral">${p.gateName}</span>
+          </div>
+          <div class="gate-detail-grid">
+            <div class="detail-block">
+              <div class="detail-label">Evidence to Produce</div>
+              <p style="margin: 0;">${p.produce}</p>
+            </div>
+            <div class="detail-block accent-evidence">
+              <div class="detail-label">Evidence That Changes the Decision</div>
+              <p style="margin: 0;">${p.evidenceChanges}</p>
+            </div>
+            <div class="detail-block accent-hold">
+              <div class="detail-label">Reason to Hold or Redesign</div>
+              <p style="margin: 0;">${p.holdReason}</p>
+            </div>
+          </div>
+          <div class="memorandum-note" style="margin-top: var(--space-md);">
+            <strong>Operational Rule:</strong> ${p.rule}
+          </div>
+        `;
+      }
+    }
+
+    function renderClaimsTable() {
+      const filter = appState.claimFilter || `all`;
+      const buttons = [
+        { id: `filter-claim-all`, key: `all` },
+        { id: `filter-claim-eval`, key: `eval` },
+        { id: `filter-claim-rollout`, key: `rollout` },
+        { id: `filter-claim-operating`, key: `operating` }
+      ];
+      buttons.forEach(b => {
+        const el = document.getElementById(b.id);
+        if (el) {
+          const active = filter === b.key;
+          el.classList.toggle(`is-active`, active);
+          el.setAttribute(`aria-pressed`, active ? `true` : `false`);
+        }
+      });
+
+      const tbody = document.getElementById(`claims-table-body`);
+      if (!tbody) return;
+
+      const filtered = filter === `all`
+        ? CLAIMS_DATA
+        : CLAIMS_DATA.filter(c => c.category === filter);
+
+      tbody.innerHTML = filtered.map(c => `
+        <tr>
+          <td>
+            <strong>${c.org}</strong>
+            <div style="font-size: 0.8125rem; color: var(--on-surface-variant); margin-top: 2px;">${c.date}</div>
+          </td>
+          <td>${c.establishes}</td>
+          <td>${c.limit}</td>
+        </tr>
+      `).join(``);
+    }
+
+    function renderTabletop(activePreset) {
+      const kpis = document.getElementById(`tabletop-kpis`);
+      const tbody = document.getElementById(`tabletop-body`);
+
+      const counts = { rehearsed: 0, described: 0, unowned: 0 };
+      TABLETOP_SCENARIOS.forEach(s => {
+        const st = appState.tabletopStatuses[s.id] || `described`;
+        counts[st] = (counts[st] || 0) + 1;
+      });
+
+      const presetButtons = [
+        { id: `btn-mode-meridian`, key: `meridian` },
+        { id: `btn-mode-strict`, key: `strict` },
+        { id: `btn-mode-rehearsed`, key: `rehearsed` }
+      ];
+      if (activePreset) {
+        presetButtons.forEach(pb => {
+          const el = document.getElementById(pb.id);
+          if (el) {
+            el.classList.toggle(`is-active`, pb.key === activePreset);
+            el.setAttribute(`aria-pressed`, pb.key === activePreset ? `true` : `false`);
+          }
+        });
+      }
+
+      if (kpis) {
+        const continuationVerdict = counts.unowned > 0
+          ? `Critical Hold`
+          : counts.described > 0
+            ? `Narrow Continuation Only`
+            : `All 5 Exercises Executed`;
+        const verdictClass = counts.unowned > 0 ? `` : counts.described > 0 ? `` : `positive`;
+
+        kpis.innerHTML = `
+          <div class="figure-card">
+            <span class="figure-label">Rehearsed</span>
+            <span class="figure-value">${counts.rehearsed} / 5</span>
+            <span class="figure-delta positive">Exercise executed (not an assurance score)</span>
+          </div>
+          <div class="figure-card">
+            <span class="figure-label">Described Only</span>
+            <span class="figure-value">${counts.described} / 5</span>
+            <span class="figure-delta">Requires restriction or waiting rule</span>
+          </div>
+          <div class="figure-card">
+            <span class="figure-label">Unowned / Charter Verdict</span>
+            <span class="figure-value">${counts.unowned} / 5</span>
+            <span class="figure-delta ${verdictClass}">${continuationVerdict}</span>
+          </div>
+        `;
+      }
+
+      if (tbody) {
+        tbody.innerHTML = TABLETOP_SCENARIOS.map(s => {
+          const st = appState.tabletopStatuses[s.id] || `described`;
+          const stampClass = st === `rehearsed` ? `stamp-approved` : st === `described` ? `stamp-pending` : `stamp-held`;
+          const stampLabel = st === `rehearsed` ? `Rehearsed` : st === `described` ? `Described Only` : `Unowned`;
+
+          return `
+            <tr>
+              <td>
+                <strong>${s.title}</strong>
+                <div style="margin-top: var(--space-xs);"><span class="stamp ${stampClass}">${stampLabel}</span></div>
+              </td>
+              <td>
+                <div class="tabletop-controls" role="group" aria-label="Status for ${s.title}">
+                  <button type="button" class="status-choice ${st === `rehearsed` ? `active-rehearsed` : ``}" onclick="setTabletopStatus('${s.id}', 'rehearsed')">Rehearsed</button>
+                  <button type="button" class="status-choice ${st === `described` ? `active-described` : ``}" onclick="setTabletopStatus('${s.id}', 'described')">Described</button>
+                  <button type="button" class="status-choice ${st === `unowned` ? `active-unowned` : ``}" onclick="setTabletopStatus('${s.id}', 'unowned')">Unowned</button>
+                </div>
+              </td>
+              <td>
+                <div>${s.consequences[st]}</div>
+                <div style="font-size: 0.85rem; color: var(--on-surface-variant); margin-top: var(--space-xs);">
+                  <strong>Meridian note:</strong> ${s.meridianContext}
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join(``);
+      }
+    }
+
+    function renderRecordBox() {
+      const idx = Math.max(0, Math.min(RECORDS_DATA.length - 1, appState.selectedRecord));
+      const rec = RECORDS_DATA[idx];
+      for (let i = 0; i < RECORDS_DATA.length; i++) {
+        const tab = document.getElementById(`rec-tab-${i}`);
+        if (tab) {
+          const selected = i === idx;
+          tab.classList.toggle(`is-selected`, selected);
+          tab.setAttribute(`aria-selected`, selected ? `true` : `false`);
+        }
+      }
+      const box = document.getElementById(`record-detail-box`);
+      if (box) {
+        box.innerHTML = `
+          <div class="detail-block accent-evidence">
+            <div class="detail-label">Update After the Near Miss</div>
+            <p style="margin: 0;">${rec.update}</p>
+          </div>
+          <div class="detail-block">
+            <div class="detail-label">Keep Linked (Audit Trail)</div>
+            <p style="margin: 0;">${rec.linked}</p>
+          </div>
+          <div class="detail-block" style="border-left-color: var(--primary);">
+            <div class="detail-label">Boundary Principle</div>
+            <p style="margin: 0;"><strong>${rec.rule}</strong></p>
+          </div>
+        `;
+      }
+    }
+
+    function syncDecisionInputsToDOM() {
+      const wfEl = document.getElementById(`input-workflow`);
+      const recEl = document.getElementById(`input-recipient`);
+      const falEl = document.getElementById(`input-falsifier`);
+      if (wfEl) wfEl.value = appState.decisionInputs.workflow || ``;
+      if (recEl) recEl.value = appState.decisionInputs.recipient || ``;
+      if (falEl) falEl.value = appState.decisionInputs.falsifier || ``;
+    }
+
+    function renderDecisionSentencePreview() {
+      const preview = document.getElementById(`decision-sentence-preview`);
+      if (!preview) return;
+      const wf = (appState.decisionInputs.workflow || `this workflow`).trim();
+      const rec = (appState.decisionInputs.recipient || `the downstream owner`).trim();
+      const fal = (appState.decisionInputs.falsifier || `unsupported conclusions or unowned capacity`).trim();
+
+      preview.innerHTML = `
+        <div class="detail-label" style="margin-bottom: var(--space-xs);">Draft Day-90 Decision Sentence</div>
+        <p style="margin: 0; font-family: var(--font-headline); font-size: var(--subhead-size); color: var(--on-surface);">
+          “Should we continue this investigation service for <strong>${escapeHtml(wf)}</strong> so that <strong>${escapeHtml(rec)}</strong> can act on usable evidence—unless testing reveals <strong>${escapeHtml(fal)}</strong>?”
+        </p>
+      `;
+    }
+
+    function renderMondayChecklist() {
+      const container = document.getElementById(`monday-checklist`);
+      const badge = document.getElementById(`checklist-progress-badge`);
+      if (badge) {
+        badge.textContent = `${appState.checkedItems.length} of ${MONDAY_CHECKLIST_ITEMS.length} Verified`;
+      }
+      if (!container) return;
+
+      container.innerHTML = MONDAY_CHECKLIST_ITEMS.map(item => {
+        const checked = appState.checkedItems.includes(item.id);
+        return `
+          <label class="checklist-item ${checked ? `is-checked` : ``}">
+            <input type="checkbox" ${checked ? `checked` : ``} onchange="toggleChecklistItem('${item.id}')">
+            <div>
+              <div style="font-weight: 600; color: var(--on-surface);">${item.title}</div>
+              <div style="font-size: 0.875rem; color: var(--on-surface-variant); margin-top: 2px;">${item.detail}</div>
+            </div>
+          </label>
+        `;
+      }).join(``);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, `&amp;`)
+        .replace(/</g, `&lt;`)
+        .replace(/>/g, `&gt;`)
+        .replace(/"/g, `&quot;`)
+        .replace(/'/g, `&#39;`);
+    }
+
+    // =========================================================================
+    // SCROLL REVEAL & KEYBOARD SUPPORT
+    // =========================================================================
+
+    function setupScrollReveal() {
+      const sections = document.querySelectorAll(`.reveal-section`);
+      if (!(`IntersectionObserver` in window)) return;
+      const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            entry.target.classList.remove(`is-pending`);
+            observer.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.08 });
+
+      sections.forEach(sec => {
+        const rect = sec.getBoundingClientRect();
+        if (rect.top > window.innerHeight * 0.95) {
+          sec.classList.add(`is-pending`);
+        }
+        observer.observe(sec);
+      });
+    }
+
+    function setupKeyboardSvgGates() {
+      const gateMap = [0, 1, 2, 3, 5];
+      for (let g = 0; g < 5; g++) {
+        const node = document.getElementById(`svg-gate-${g}`);
+        if (node) {
+          node.addEventListener(`keydown`, function(e) {
+            if (e.key === `Enter` || e.key === ` `) {
+              e.preventDefault();
+              selectPeriod(gateMap[g]);
+            }
+          });
+        }
+      }
+    }
+
+    // =========================================================================
+    // INITIALIZATION
+    // =========================================================================
+
+    async function initApp() {
+      if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === `function`) {
+        try {
+          const saved = await window.notebookAppApi.getAppState();
+          if (saved && typeof saved === `object`) {
+            if (saved.capacityMode) appState.capacityMode = saved.capacityMode;
+            if (typeof saved.selectedPeriod === `number`) appState.selectedPeriod = saved.selectedPeriod;
+            if (saved.claimFilter) appState.claimFilter = saved.claimFilter;
+            if (saved.tabletopStatuses && typeof saved.tabletopStatuses === `object`) {
+              appState.tabletopStatuses = Object.assign({}, appState.tabletopStatuses, saved.tabletopStatuses);
+            }
+            if (typeof saved.selectedRecord === `number`) appState.selectedRecord = saved.selectedRecord;
+            if (saved.decisionInputs && typeof saved.decisionInputs === `object`) {
+              appState.decisionInputs = Object.assign({}, appState.decisionInputs, saved.decisionInputs);
+            }
+            if (Array.isArray(saved.checkedItems)) {
+              appState.checkedItems = saved.checkedItems;
+            }
+          }
+        } catch (err) {
+          // Proceed with default state
+        }
+      }
+
+      renderCapacityPanel();
+      renderPeriodPanel();
+      renderClaimsTable();
+      renderTabletop();
+      renderRecordBox();
+      syncDecisionInputsToDOM();
+      renderDecisionSentencePreview();
+      renderMondayChecklist();
+      setupKeyboardSvgGates();
+      setupScrollReveal();
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === `function`) {
+        window.notebookAppApi.notifyAppReady();
+      }
+    }
+
+    document.addEventListener(`DOMContentLoaded`, initApp);
+  </script>
+</body>
+</html>

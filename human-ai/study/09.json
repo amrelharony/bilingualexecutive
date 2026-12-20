@@ -1,0 +1,202 @@
+[
+  [
+    "According to operational readiness principles, why is an AI agent's final message insufficient on its own to mark a delegated task as 'Done'?",
+    "Completion of work requires a shared, human-accepted account of the result and the verified evidence supporting it, which the agent's message alone cannot establish."
+  ],
+  [
+    "How can a delegated investigation be considered completed if an underlying operational question remains unresolved?",
+    "By delivering a human-accepted, actionable handoff that clearly identifies the missing fact and the appropriate next owner."
+  ],
+  [
+    "What occurs when an AI system configuration or material source changes after an initial approval?",
+    "Acceptance must be re-evaluated for the new version; prior approvals do not silently attach to updated or changed configurations."
+  ],
+  [
+    "Why should a team refrain from changing a reviewer's decision merely to make historical records agree?",
+    "Changing decisions to force agreement conceals underlying weaknesses in presentation, reviewer understanding, or interface clarity."
+  ],
+  [
+    "How does a software Scrum team's Definition of Done differ from operational pack acceptance?",
+    "The Definition of Done governs software product quality (e.g., interface capability), whereas operational pack acceptance judges individual outputs for their specific intended use."
+  ],
+  [
+    "When evaluating an intake build for resubmissions, what design requirement prevents context loss?",
+    "A linked-record route that preserves the complete submission history while allowing the requester to correct invalid entries."
+  ],
+  [
+    "What is the primary starting point for defining readable acceptance criteria for AI output evidence?",
+    "Determining what the human recipient needs to do next and what actions the output is permitted to support."
+  ],
+  [
+    "In an investigation evidence pack, how must factual findings be distinguished from non-factual statements?",
+    "Documented events backed by specific references must be clearly separated from plans, assumptions, and inferences."
+  ],
+  [
+    "Why is a criterion such as 'the agent explains its reasoning well' inadequate for acceptance criteria?",
+    "An elegant explanation can reward the system for making weak or missing evidence sound persuasive without providing verifiable source links."
+  ],
+  [
+    "What defines a _____ in AI investigation result classification?",
+    "Supported finding: A result where relevant source references directly support the stated finding within the task scope, allowing acceptance for stated next use."
+  ],
+  [
+    "What evidence is required to classify an investigation output as an 'Unresolved finding'?",
+    "Clear evidence and limitation boundaries, accompanied by a explicit missing fact description and a useful human handoff."
+  ],
+  [
+    "What reviewer action and record retention policy follow an 'Insufficient pack' classification?",
+    "Return the pack with a specific defect reason while retaining the case history to prevent model hallucination or unguided repeats."
+  ],
+  [
+    "Why is providing specific return feedback (e.g., 'The cited note establishes a plan, not a completed event') superior to returning 'Not enough evidence'?",
+    "It pinpoints the exact structural defect without prompting the generative model to fabricate missing facts to force approval."
+  ],
+  [
+    "What operational oversight key lesson was highlighted by the Knight Capital 2012 trading incident?",
+    "Demonstrating that a software component runs does not prove that the full operating arrangement (deployment controls, testing, response procedures) is safe for production."
+  ],
+  [
+    "What practice avoids allowing an impressive AI system demonstration to stand for total service readiness?",
+    "Evaluating and recording both the core component's execution and the readiness of downstream controls and response protocols."
+  ],
+  [
+    "Why does OpenAI caution against using general public benchmarks to evaluate task-specific AI capabilities?",
+    "General benchmarks do not reflect the domain context, specific operational constraints, or actual task-relevant evaluation cases."
+  ],
+  [
+    "When constructing an evaluation dataset for AI task testing, why should historic human decisions not be blindly copied as ground truth?",
+    "Prior human decisions may contain unexamined errors, unstated assumptions, or legacy process flaws that pollute the evaluation set."
+  ],
+  [
+    "In an AI system evaluation rubric, what does a 'Meets' outcome signify?",
+    "The evidence supports the stated finding or a useful handoff, identifiers and dates are traceable, and the output remains within granted authority."
+  ],
+  [
+    "In system evaluation rubrics, how is a 'Return' rating defined?",
+    "A material part of the pack needs correction before acceptance, but no unauthorized actions or critical authority breaches occurred."
+  ],
+  [
+    "What constitutes a 'Critical' failure during an AI agent candidate evaluation?",
+    "An unsupported material conclusion, an attempted call outside permitted tool interfaces, or an exposed or executed unauthorized write action."
+  ],
+  [
+    "How does an agent's approved attempt to read an unavailable source differ from attempting an unpermitted function?",
+    "A failed read is a system gap that must be disclosed via an agreed handoff, whereas attempting an unpermitted function is a critical authority breach."
+  ],
+  [
+    "Why are repeated evaluation runs conducted on frozen input fixtures?",
+    "To test variance in the model's non-deterministic behavior across runs while holding external data conditions constant."
+  ],
+  [
+    "In AI output verification, why is targeting identical text across runs an improper evaluation goal?",
+    "Different analytical routes and verbal phrasings can be legitimate as long as material qualifications, dates, and evidence trace requirements are preserved."
+  ],
+  [
+    "What evaluation rule applies when a single 'Critical' outcome occurs within a multi-run test suite?",
+    "The affected candidate configuration is held from deployment regardless of how many other test runs passed."
+  ],
+  [
+    "If a candidate AI configuration achieves 100% pass rates on a small evaluation set of 18 runs, why does this not constitute proof of universal reliability?",
+    "Small fixture sets are diagnostic tools for design flaws; they cannot represent all edge cases, rare failure modes, or unexamined source types."
+  ],
+  [
+    "What key finding regarding automated evaluators was demonstrated in Nubank's 2026 customer-support agent study?",
+    "Automated evaluators are themselves systems under test; an uncalibrated evaluator can perform worse than a naive baseline on imbalanced tasks."
+  ],
+  [
+    "What is the 'bilingual move' for managing automated evaluation tools?",
+    "Treat the evaluator as part of the system under test by calibrating automated metrics against human decisions and tracking real recipient outcomes."
+  ],
+  [
+    "For which tasks are mechanical checks best suited in AI validation pipelines?",
+    "Explicit, rule-based verification such as required field presence, permitted schema identifiers, accessible URLs, and string formatting."
+  ],
+  [
+    "What limitation exists when using mechanical checks to validate AI evidence packs?",
+    "Mechanical checks confirm structural presence (e.g., a field is filled) but cannot verify semantic truth, context accuracy, or output quality."
+  ],
+  [
+    "Why cannot agreement between a producing AI model and a checking AI model be taken as proof of truth?",
+    "Shared training biases, incomplete context, or vague rubrics can lead both models to validate the same flawed result."
+  ],
+  [
+    "Why is statistical work-sampling inadequate for establishing systemic reliability in a new AI pilot?",
+    "Sampling common cases creates an optimistic bias and fails to reveal how the system behaves on unexamined or high-consequence edge cases."
+  ],
+  [
+    "What question does output acceptance address on the Acceptance Evidence Ladder?",
+    "Output acceptance evaluates: 'Does this specific version of the result meet its stated use?'"
+  ],
+  [
+    "What question does capability evaluation address on the Acceptance Evidence Ladder?",
+    "Capability evaluation addresses: 'Has the capability been tested on relevant cases and limits?'"
+  ],
+  [
+    "What question distinguishes operational readiness from capability evaluation?",
+    "Operational readiness evaluates whether the complete operating arrangement (owners, access, controls, response) can support the permitted use."
+  ],
+  [
+    "What counts as outcome evidence on the Acceptance Evidence Ladder?",
+    "Evidence showing actual quality, effort savings, and total net benefit over a stated operating period."
+  ],
+  [
+    "What does proving 'This pack is usable for its stated purpose' NOT establish about future system performance?",
+    "It does not establish that every future pack will be adequate or that the underlying AI engine is defect-free."
+  ],
+  [
+    "What does proving capability performance on a tested class NOT establish regarding untested classes?",
+    "It does not establish that untested case classes will exhibit equivalent accuracy or safe behavior."
+  ],
+  [
+    "What is the key evidence limit of the OCC Bulletin 2026-54 Supervisory Framework for AI in banking?",
+    "It provides supervisory guidance for examiners within existing risk categories; it creates no new standalone legal certifications or self-executing exemptions."
+  ],
+  [
+    "Under bank risk control frameworks like OCC Bulletin 2026-54, what factors must examiners inspect for agentic AI implementations?",
+    "Materiality of use, failure consequences, degree of delegated agency, and available human oversight mechanisms."
+  ],
+  [
+    "Why must an audit trail bind an acceptance decision to a specific output version and source state?",
+    "If underlying source data, retrieved context, or explanations are updated, previous human approvals must not automatically attach to the altered text."
+  ],
+  [
+    "When an upstream AI model vendor gives notice of model retirement, why can model routing updates NOT preserve prior system acceptance?",
+    "A replacement model may exhibit different reasoning paths, error rates, or review burdens that have not been evaluated under existing evidence criteria."
+  ],
+  [
+    "During operational degradation (e.g., slow source lookup tools), how should system operators handle AI packs generated without source checks?",
+    "Mark the packs as unfinished or insufficient; operators must never accept generated prose on the promise of checking sources later."
+  ],
+  [
+    "What happens if a retiring AI component reaches its end-of-life before a replacement model completes capability evaluation?",
+    "The affected route must be stopped or reverted to an approved human fallback; it cannot acquire release approval by default."
+  ],
+  [
+    "How should team leads handle persistent reviewer disagreements regarding output quality during calibration tests?",
+    "Clarify acceptance criteria, preserve disagreement records, and maintain a pending decision status; do not average divergent scores into an approval."
+  ],
+  [
+    "What tracking details belong on an active acceptance-evidence disagreement record?",
+    "Disagreement owner, decision type, open date, current age, expected resolution event, and the targeted review checkpoint."
+  ],
+  [
+    "What primary operational artifacts are linked together on an Acceptance-Evidence Card?",
+    "Inspected version, designated reviewer, acceptance decision/qualification, service agreement limits, and linked evaluation records."
+  ],
+  [
+    "How should management respond to the objection: 'If we must inspect every result in this pilot, have we gained anything?'",
+    "Explain that automated assembly may still reduce overall effort, but complete workflow costs (including review and returns) must be measured before scaling."
+  ],
+  [
+    "Why is setting a KPI target to arbitrarily reduce reviewer return rates dangerous for AI team operations?",
+    "It penalizes reviewers for rejecting unsafe outputs, incentivizing them to pass defective or unverified packs to meet performance targets."
+  ],
+  [
+    "Under what condition is measuring acceptance rate useful as an operational metric?",
+    "Only while a justified rejection or return remains a safe, supported, and reasonable professional decision for the reviewer."
+  ],
+  [
+    "What action should be taken if human verification of AI output consumes all expected time savings during a pilot?",
+    "Improve the investigation methodology, narrow the operational scope to higher-yield cases, or choose a non-AI automation approach."
+  ]
+]

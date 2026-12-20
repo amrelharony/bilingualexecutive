@@ -35,39 +35,58 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <title>The Bilingual Executive — Interactive Toolkit for the Agile Bank</title>
+    <title>The Bilingual Executive Series · Amr Elharony</title>
 
     <!-- SEO / discovery -->
-    <meta name="description" content="The interactive companion to Amr Elharony's book 'The Bilingual Executive' — assess your bank's maturity with diagnostics, builders, and simulations to build the agile bank and survive the fintech tsunami.">
+    <meta name="description" content="Explore Amr Elharony’s books on agile banking and human–AI teams. Read all 13 chapters of Leading Human–AI Teams free, download the ebook and try the chapter tools.">
     <meta name="author" content="Amr Elharony">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://bilingualexecutive.amrelharony.com/">
 
     <!-- Open Graph / social cards -->
     <meta property="og:type" content="website">
-    <meta property="og:site_name" content="The Bilingual Executive">
-    <meta property="og:title" content="The Bilingual Executive — Interactive Toolkit for the Agile Bank">
-    <meta property="og:description" content="Diagnostics, builders, and simulations from Amr Elharony's field manual for bank and fintech leaders. Build the agile bank and survive the fintech tsunami.">
+    <meta property="og:site_name" content="The Bilingual Executive Series">
+    <meta property="og:title" content="The Bilingual Executive Series · Amr Elharony">
+    <meta property="og:description" content="Explore Amr Elharony’s books on agile banking and human–AI teams. Read all 13 chapters of Leading Human–AI Teams free, download the ebook and try the chapter tools.">
     <meta property="og:url" content="https://bilingualexecutive.amrelharony.com/">
     <meta property="og:image" content="https://bilingualexecutive.amrelharony.com/assets/book-cover.png">
     <meta property="og:image:alt" content="The Bilingual Executive — book cover">
     <meta property="og:locale" content="en_US">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="The Bilingual Executive — Interactive Toolkit for the Agile Bank">
-    <meta name="twitter:description" content="Diagnostics, builders, and simulations from Amr Elharony's field manual for bank and fintech leaders.">
+    <meta name="twitter:title" content="The Bilingual Executive Series · Amr Elharony">
+    <meta name="twitter:description" content="Explore Amr Elharony’s books on agile banking and human–AI teams. Read all 13 chapters of Leading Human–AI Teams free, download the ebook and try the chapter tools.">
     <meta name="twitter:image" content="https://bilingualexecutive.amrelharony.com/assets/book-cover.png">
 
-    <!-- Structured data: the book this app accompanies -->
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "Book",
-      "name": "The Bilingual Executive: How to Build the Agile Bank and Survive the Fintech Tsunami",
-      "author": { "@type": "Person", "name": "Amr Elharony", "url": "https://amrelharony.com" },
-      "inLanguage": "en",
+      "@type": "BookSeries",
+      "name": "The Bilingual Executive",
+      "author": {
+        "@type": "Person",
+        "name": "Amr Elharony",
+        "url": "https://amrelharony.com"
+      },
       "url": "https://bilingualexecutive.amrelharony.com/",
-      "image": "https://bilingualexecutive.amrelharony.com/assets/book-cover.png",
-      "description": "A field manual for bank and fintech leaders on closing the gap between Bankers and Technologists — treating data as a product, agile as empiricism, and risk as automated guardrails."
+      "inLanguage": "en",
+      "description": "Explore Amr Elharony’s books on agile banking and human–AI teams. Read all 13 chapters of Leading Human–AI Teams free, download the ebook and try the chapter tools.",
+      "hasPart": [
+        {
+          "@type": "Book",
+          "name": "The Bilingual Executive: How to Build the Agile Bank and Survive the Fintech Tsunami",
+          "position": 1,
+          "url": "https://bilingualexecutive.amrelharony.com/?section=ebook",
+          "image": "https://bilingualexecutive.amrelharony.com/assets/book-cover.png"
+        },
+        {
+          "@type": "Book",
+          "name": "Leading Human–AI Teams",
+          "position": 2,
+          "url": "https://bilingualexecutive.amrelharony.com/human-ai/",
+          "image": "https://bilingualexecutive.amrelharony.com/human-ai/cover.jpg",
+          "isAccessibleForFree": true
+        }
+      ]
     }
     </script>
 
@@ -93,7 +112,7 @@
     <script defer src="dist/vendor/gsap@3.15.1/dist/ScrollTrigger.min.js"></script>
     <script defer src="dist/vendor/gsap@3.15.1/dist/Flip.min.js"></script>
     <!-- Register app components after their dependencies and before Alpine boots. -->
-    <script defer src="dist/app.bundle.js?v=ux36-3"></script>
+    <script defer src="dist/app.bundle.js?v=series-1"></script>
     <script defer src="dist/vendor/@alpinejs/collapse@3.17.5/dist/cdn.min.js"></script>
     <script defer src="dist/vendor/alpinejs@3.13.3/dist/cdn.min.js"></script>
 
@@ -131,6 +150,7 @@
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/amr-study.css?v=life-1">
     <link rel="stylesheet" href="assets/reading-room.css?v=calm-1">
 
+    <link rel="stylesheet" href="assets/series.css?v=1">
     <!-- Tailwind theme (colors/shadows/fonts/animations) now lives in tailwind.config.js
          and is compiled into dist/tailwind.css. -->
 
@@ -244,10 +264,12 @@
     <script>
     // Delegate only until Alpine owns the buttons. Queue one action, never a double click.
     (() => {
-        let first=false;
         const params=new URLSearchParams(location.search);
-        try {first=localStorage.getItem('app_entered')!=='true'||params.get('welcome')==='1';} catch {first=true;}
-        if(!first||location.hash||window.AmrQRScan?.read()||['section','access','team','challenger','amr','lab','guide','bank'].some(k=>params.has(k)))return;
+        // Keep existing bookmarks, Amr links and in-app Back entries in Book 1.
+        window.isSeriesHome=!location.hash && !window.AmrQRScan?.read()
+            && (params.get('welcome')==='1' || (!history.state?.bookSection && !history.state?.bookLayer
+                && !['section','access','team','team_code','challenger','amr','lab','guide','office','bank'].some(k=>params.has(k))));
+        if(!window.isSeriesHome)return;
         const root=document.documentElement;
         root.dataset.opening='';
         let pending;
@@ -286,34 +308,58 @@
                  class="welcome-page editorial-welcome">
             <div class="welcome-inner">
                 <header class="welcome-masthead">
-                    <div class="editorial-imprint"><span class="companion-mark" aria-hidden="true"></span> Book companion</div>
+                    <a class="editorial-imprint" href="https://amrelharony.com" rel="noopener" target="_blank"><span class="companion-mark" aria-hidden="true"></span> Amr Elharony</a>
                     <button type="button" class="welcome-theme" @click="$store.app.toggleTheme()"
                             :aria-label="'Change color theme. Current setting: ' + $store.app.themeLabel">
                         <i class="fa-solid" :class="$store.app.themeIcon" aria-hidden="true"></i><span x-text="$store.app.themeLabel">Auto</span>
                     </button>
                 </header>
-                <div class="welcome-hero">
-                    <div class="welcome-copy">
-                        <a class="editorial-byline" href="https://amrelharony.com" target="_blank" rel="noopener">Amr Elharony</a>
-                        <h1 id="welcome-title">The Bilingual <em>Executive</em></h1>
-                        <p class="welcome-subtitle" x-text="bookConfig.subtitle">How to Build the Agile Bank and Survive the Fintech Tsunami</p>
-                        <p class="welcome-promise">Practice a banking decision with a chapter, a free diagnostic or a simulation.</p>
-                        <div class="welcome-actions">
-                            <button type="button" class="welcome-read" @click="enterApp(); $nextTick(() => { $refs.bookRead.focus({preventScroll:true}); readBookPdf() })">Read the 21-page summary <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
-                            <button type="button" class="welcome-start" @click="enterApp(); navigateToSection('academy'); openChapter(1)">Start Chapter 1</button>
-                            <button type="button" aria-haspopup="dialog" class="welcome-search" @click="enterApp(); $nextTick(() => { document.querySelector('.finder-open')?.focus({preventScroll:true}); $dispatch('open-tool-finder',{free:true}) })"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Try a free tool</button>
-                            <button type="button" class="welcome-watch" aria-controls="welcome-trailer" :aria-expanded="trailerOpen"
-                                    @click="toggleIntroduction()">
-                                <i class="fa-solid" :class="trailerOpen ? 'fa-chevron-up' : 'fa-circle-play'" aria-hidden="true"></i>
-                                <span x-text="trailerOpen ? 'Hide trailer' : 'Watch trailer'">Watch trailer</span>
-                            </button>
+                <div class="series-intro">
+                    <p class="series-overline">The book series</p>
+                    <h1 id="welcome-title">The Bilingual <em>Executive</em></h1>
+                    <p>Practical guides for leaders who work across banking and technology.</p>
+                </div>
+                <div class="series-shelf">
+                    <article class="volume welcome-copy" aria-labelledby="agile-volume">
+                        <div class="volume-main">
+                            <a class="volume-cover" href="?section=ebook" aria-label="Open Book 1, The Bilingual Executive">
+                                <img src="assets/book-cover.png" alt="" width="1600" height="2560">
+                            </a>
+                            <div>
+                                <p class="volume-label">Book 01 <span>10 chapters</span></p>
+                                <h2 id="agile-volume">The Bilingual Executive</h2>
+                                <p class="volume-sub">How to Build the Agile Bank and Survive the Fintech Tsunami</p>
+                                <button class="welcome-enter volume-open" type="button" @click="enterApp()">Explore Book 1 <span aria-hidden="true">→</span></button>
+                            </div>
+                        </div>
+                        <div class="volume-links">
+                            <button type="button" class="welcome-read" @click="enterApp(); $nextTick(() => { $refs.bookRead.focus({preventScroll:true}); readBookPdf() })">21-page summary</button>
+                            <button type="button" class="welcome-start" @click="enterApp(); navigateToSection('academy'); openChapter(1)">Chapter 1</button>
+                            <button type="button" aria-haspopup="dialog" class="welcome-search" @click="enterApp(); $nextTick(() => { document.querySelector('.finder-open')?.focus({preventScroll:true}); $dispatch('open-tool-finder',{free:true}) })">Free tools</button>
+                            <button type="button" class="welcome-watch" aria-controls="welcome-trailer" :aria-expanded="trailerOpen" @click="toggleIntroduction()"
+                                    x-text="trailerOpen ? 'Hide trailer' : 'Trailer'">Trailer</button>
                         </div>
                         <div class="opening-actions"><p role="status"></p><a href="assets/book_summary.pdf">Open summary PDF directly</a></div>
-                    </div>
-                    <img class="welcome-studio" src="assets/book-studio.webp"
-                         srcset="assets/book-studio-small.webp 720w, assets/book-studio.webp 1440w"
-                         sizes="(max-width: 679px) calc(100vw - 40px), (max-width: 1450px) 50vw, 680px"
-                         width="1440" height="960" alt="The navy and teal book jacket resting on sunlit stone" fetchpriority="high">
+                    </article>
+                    <article class="volume volume-two" aria-labelledby="ai-volume">
+                        <div class="volume-main">
+                            <a class="volume-cover" href="human-ai/" aria-label="Open Book 2, Leading Human–AI Teams">
+                                <img src="human-ai/cover.jpg" alt="" width="1600" height="2560">
+                            </a>
+                            <div>
+                                <p class="volume-label">Book 02 <span>13 free chapters</span></p>
+                                <h2 id="ai-volume">Leading <span>Human–AI</span> Teams</h2>
+                                <p class="volume-sub">A Practical Playbook for Banking and Transformation Leaders</p>
+                                <a class="volume-open" href="human-ai/">Read for free <span aria-hidden="true">→</span></a>
+                            </div>
+                        </div>
+                        <div class="volume-links">
+                            <a href="human-ai/leading-human-ai-teams.epub" download>Free EPUB</a>
+                            <a href="human-ai/?chapter=1">Chapter 1</a>
+                            <a href="human-ai/?view=tools">13 tools</a>
+                            <a href="human-ai/?view=academy">Academy</a>
+                        </div>
+                    </article>
                 </div>
                 <section x-show="trailerOpen" x-cloak id="welcome-trailer" tabindex="-1" x-ref="trailer" aria-label="Video introduction">
                     <header><h2>Video introduction</h2><a href="https://www.youtube.com/watch?v=8GvrODrkQ7M" target="_blank" rel="noopener">Watch on YouTube <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a></header>
@@ -398,10 +444,7 @@
 
 </div>
                 </section>
-                <button class="welcome-enter welcome-guide" type="button" @click="enterApp()">
-                    <span><strong>Explore the book guide</strong><small>10 chapters · 21-page summary · Tools and simulations</small></span>
-                    <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
-                </button>
+
             </div>
         </section>
 
@@ -1477,7 +1520,8 @@
                 <span class="companion-mark" aria-hidden="true"></span><span>The Bilingual Executive</span>
             </button>
             <div class="companion-extras">
-                <button type="button" class="finder-open" @click="$dispatch('open-tool-finder')" aria-label="Find a tool across all collections" title="Find a tool (Ctrl or Command + K)" aria-haspopup="dialog">
+                <a class="series-back" href="?welcome=1" aria-label="All books in the series">All books</a>
+                <button type="button" class="finder-open" @click="$dispatch('open-tool-finder')" aria-label="Find a Book 1 tool across all collections" title="Find a tool (Ctrl or Command + K)" aria-haspopup="dialog">
                     <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><span>Find a tool</span>
                 </button>
             </div>

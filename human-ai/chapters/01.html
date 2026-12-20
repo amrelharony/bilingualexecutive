@@ -1,0 +1,188 @@
+<p class="lead">An AI system has finished an investigation. A person is still waiting for an answer they can use. Who has completed what?</p>
+<p>Once a system can choose some of its own investigative steps, a leader has to define the work it can do and the decisions people still own. At Meridian Trust, the team has one narrow data investigation through which to work out the difference. Follow the evidence as it leaves the system and reaches the person who needs it.</p>
+<p>This chapter will help you:</p>
+<ol>
+<li><strong>The change in the work.</strong> How assistance, fixed workflows and agents differ, and where they overlap.</li>
+<li><strong>The change in responsibility.</strong> Why an agent’s ability to act does not establish its authority to change a record or accept an outcome.</li>
+<li><strong>The first leadership decision.</strong> How to identify what you are actually delegating before you approve a pilot.</li>
+</ol>
+<h2 id="ch01-s1">IF YOU REMEMBER NOTHING ELSE</h2>
+<p><strong>When you delegate steps to an agent, make the boundary of that delegation visible.</strong></p>
+<ul>
+<li>Ask who chooses the next step, which tools the system can use and what it can change.</li>
+<li>Treat a produced result and an accepted result as different states of work.</li>
+<li>Choose the simplest approach that can meet the need: an agent, a rule or a capable person.</li>
+</ul>
+<h2 id="ch01-s2">The investigation that was complete</h2>
+<p>Ahmed put his coffee down when the green label appeared.</p>
+<p>“Complete,” he read aloud. “Which part of the work is complete?”</p>
+<p>“The steps we gave it,” Maya said. “Neither source has changed.”</p>
+<p>They were reviewing Meridian Trust’s next experiment. Ahmed now headed the Data Centre of Excellence (Data CoE). Maya, the Principal Engineer, helped teams use the Golden Path: the shared delivery tools and standards adopted after the bank’s first transformation. Sarah, the Chief Digital Officer, had asked them to bring one narrow workflow to the review, with its limits visible.</p>
+<p>Maya also served as the designated pilot lead, releasing eligible investigations within the agreed intake policy and pausing execution when a concern needed examination. That role gave her no authority over source corrections or a material restart decision.</p>
+<p>They had chosen a routine operational problem. Two approved extracts disagreed about the serial number of an ATM. The logical terminal identifier matched, but the hardware details did not. An analyst would normally inspect the records, look for a replacement history and ask an asset owner to resolve anything the documents could not establish.</p>
+<p>A service planner needed the installed machine’s identity before ordering a replacement part. Choosing the wrong hardware record could mean another round of queries and a longer wait to restore the machine.</p>
+<p>Maya’s prototype had done part of that investigation. It compared the extract dates, looked up an approved maintenance record and found a replacement scheduled between the two snapshots. It then searched for confirmation that the replacement had happened. It found none in the permitted sources.</p>
+<p>The result on screen was more careful than its green label. It identified the conflicting records, cited the maintenance note and stated that physical completion remained unconfirmed. It handed the case back for a named asset owner to check. No correction had been proposed as an established fact.</p>
+<p>Ahmed read it twice. “This is useful. The next analyst does not have to start again. But the planner still cannot choose the part.”</p>
+<p>Sarah pointed at the label. “Then let us say that. Investigation prepared. Waiting for the asset owner.”</p>
+<p>Maya changed the wording. The green became amber.</p>
+<h2 id="ch01-s3">What we have started delegating</h2>
+<p>In the first book, I used Oracle, Creator and Actor to explain the movement from AI that predicts, to AI that generates, to AI that takes action. That remains a useful introduction. It needs a closer examination when you begin designing the work.</p>
+<p>A single system can do all three. It might predict an exception, draft an explanation and call a tool. Those capabilities do not tell you how the next step was selected, or who authorised it.</p>
+<p>Consider the team’s investigation. Someone must decide whether to compare timestamps, inspect maintenance history, request another source or stop. In the old workflow, those choices sat with an analyst. Delegating some of them changes the way the team supervises the work, even when the system has no permission to alter production data.</p>
+<p>For this book, an <strong>agent</strong> is a system in which an AI model can select some next steps in pursuit of a goal, use permitted tools, and respond to what those tools return. The organisation supplies the operating boundary and decides how the result will be accepted. Definitions vary; this working distinction follows the architectural separation between predefined workflows and adaptive agent execution described by Anthropic. <a class="citation" id="ch01-ref1-1" href="#ch01-note1">[1]</a></p>
+<p>For your next review, ask the team to show one of those choices. What did the system find, and how did that finding change its next step? The answer will tell you more than the product label.</p>
+<h2 id="ch01-s4">Three ways to investigate the same problem</h2>
+<p>Take the ATM mismatch and hold the business need constant: prepare sufficient evidence for a responsible person to resolve the discrepancy. Three designs support that need.</p>
+<p><strong>An assistant supports the analyst’s next move.</strong> The analyst supplies the conflicting rows and asks for possible explanations. The assistant suggests that the dates differ or drafts a query; the analyst decides which suggestion to pursue and brings back the result. An assistant may retrieve information or use tools; a chat window alone does not reveal the system’s operating design.</p>
+<p><strong>A fixed workflow follows a designed route.</strong> It joins the approved extracts, identifies unequal serial numbers, checks a specified maintenance table and routes unresolved cases. Its branches can be extensive. It may even use a language model to summarise a maintenance note. The sequence remains governed by predefined orchestration, although an individual model-generated output can still be uncertain. <a class="citation" id="ch01-ref1-2" href="#ch01-note1">[1]</a></p>
+<p><strong>An agent selects some of the route.</strong> Given the mismatch and a permitted set of lookups, it decides to inspect the dates first. What it finds leads it to the maintenance history. It then seeks confirmation and, when the available evidence is insufficient, produces a handoff. Another case may require a different order of checks.</p>
+<div class="table-wrap" id="table-1-1"><table>
+<caption>Table 1.1. Three designs for the same investigation</caption>
+<thead><tr>
+<th scope="col">Design</th>
+<th scope="col">Who selects the next step</th>
+<th scope="col">Expected result</th>
+</tr></thead><tbody>
+<tr><th scope="row">Assistance</th>
+<td>The analyst directs the investigation</td>
+<td>An explanation, suggestion or draft</td>
+</tr>
+<tr><th scope="row">Fixed workflow</th>
+<td>The predefined process selects the route</td>
+<td>A processed result or routed exception</td>
+</tr>
+<tr><th scope="row">Agent execution</th>
+<td>The model selects steps within the permitted process</td>
+<td>Evidence and a result, or a useful handoff</td>
+</tr>
+</tbody></table></div>
+<p>One service can combine all three patterns: a fixed intake check, an agent-led investigation and a required human decision. When a supplier describes its platform as “agentic,” ask it to place those patterns on your workflow. A product label is a poor substitute for that drawing.</p>
+<h2 id="ch01-s5">The model needs an operating environment</h2>
+<p>A model supplies capabilities. The surrounding system determines which information it receives, which tools are exposed and how execution proceeds. OpenAI’s practical guide describes model, tools and instructions as core components of an agent, with intervention designed for failed attempts and consequential actions. These are design requirements, rather than guarantees of dependable behaviour. <a class="citation" id="ch01-ref2-1" href="#ch01-note2">[2]</a></p>
+<p>At Meridian, the approved tools could retrieve selected records and metadata from the pilot environment. They could not update the asset register, order a part, contact a customer or close an operational case. Those restrictions belonged in the tool permissions as well as the written instructions.</p>
+<p>At the review, ask to see the tools and permissions alongside the model name: the same model might prepare evidence from approved extracts or write directly to a live application. That is where the practical meaning of “can act” becomes visible.</p>
+<figure id="figure-1-1"><img src="chapters/01-1.png" alt="Figure 1.1. The bounded agent loop" width="1768" height="1440" /><figcaption><strong>Figure 1.1. The bounded agent loop</strong> Goal and operating limits lead to choosing a permitted next step, inspecting returned tool evidence, then continuing within limits or finishing with evidence or handing work back.</figcaption></figure>
+<p>The diagram shows a permitted pattern of operation. Each cycle consumes time and resources; the team defines when to finish or hand work back, and the observed result should inform the next step. A system that repeatedly receives an error and keeps trying without a useful limit creates work for someone else to recover.</p>
+<h3>Emirates NBD: bringing inference into the UAE</h3>
+<p><strong>The finding.</strong> On 19 October 2026 Emirates NBD and OpenAI announced an agreement to run GPT models on inference infrastructure in the United Arab Emirates. The bank described the proposed use across customer engagement, risk and compliance, workflow automation and employee productivity. <a class="citation" id="ch01-ref3-1" href="#ch01-note3">[3]</a><a class="citation" id="ch01-ref4-1" href="#ch01-note4">[4]</a></p>
+<p><strong>The evidence limit.</strong> The announcement establishes a hosting choice for inference. It supplies no operating results and does not establish where every copy of customer data, log or support record is held or accessed.</p>
+<p><strong>The bilingual move.</strong> Map what leaves the bank during inference and where it can be stored, accessed or recovered afterwards. Take that end-to-end account to the relevant data and risk owners before treating a hosting choice as sufficient evidence for a particular service.</p>
+<h2 id="ch01-s6">Agency and authority are separate decisions</h2>
+<p>Maya had allowed the prototype to choose among several approved lookups. She had given it discretion over the investigation, with no authority to correct the source.</p>
+<p>That combination matters. A read-only research system can be agentic. A fixed payment process can execute a consequential transaction without choosing its own investigative route. Greater authority to change things does not necessarily imply greater intelligence or more adaptive behaviour.</p>
+<p>I want you to examine both dimensions whenever a team proposes a new use of AI:</p>
+<ul>
+<li><strong>Discretion over the process:</strong> Which steps can the system select or revise?</li>
+<li><strong>Authority over consequences:</strong> Which records, commitments or communications can it change?</li>
+</ul>
+<p>Picture the meeting in which a sponsor asks for a “more autonomous” solution. Engineering hears fewer interruptions. Operations hears permission to close cases. Risk hears access to more systems. The minutes record agreement. The team leaves with three different services to build.</p>
+<p>Make the proposed change concrete. “The system may choose which approved source to inspect next” is a different decision from “The system may overwrite a customer’s address.” Each needs an appropriate owner and evidence.</p>
+<p>David, the Chief Risk Officer, held the pilot’s risk-challenge role. At the review he asked what would happen if the programme sought another permission. He wanted to see how the team would recognise a material boundary change and raise it with the right people before acting.</p>
+<p>“If it cannot confirm the replacement,” he asked, “does it say so, or does it decide that the new record is probably right?”</p>
+<p>Maya brought up the handoff in the demonstration. David could see the uncertainty there. What he wanted to know was whether the system would preserve it across other conflicting and incomplete cases. The team added those cases to its evaluation. That case-level handoff would have to work beyond the example everyone had just watched.</p>
+<h2 id="ch01-s7">The agency and authority map</h2>
+<p>Use two questions to locate the proposal in Figure 1.2. How much discretion does the system have over its route? How much authority does it have over consequences? This is an author-designed discussion framework, not a maturity ladder. The top-right position is not a destination every service should seek.</p>
+<figure id="figure-1-2"><img src="chapters/01-2.png" alt="Figure 1.2. Discretion and consequence are separate design choices" width="1768" height="1373" /><figcaption><strong>Figure 1.2. Discretion and consequence are separate design choices</strong> Two by two conceptual matrix separates low or high process discretion from low or high authority over consequences. Meridian uses adaptive investigation with no production action authority.</figcaption></figure>
+<p>The fixed payment process and the read-only research agent from earlier sit in opposite corners of Figure 1.2: one moves money according to a predefined rule, the other exercises considerable discretion while reading approved material and changing nothing outside its workspace. Calling both systems autonomous would conceal the distinction that matters to their owners.</p>
+<div class="table-wrap" id="table-1-2"><table>
+<caption>Table 1.2. Locate the permission being requested</caption>
+<thead><tr>
+<th scope="col">Proposed change</th>
+<th scope="col">Dimension that changes</th>
+<th scope="col">Question for the owner</th>
+</tr></thead><tbody>
+<tr><th scope="row">Choose another approved lookup</th>
+<td>Investigative discretion</td>
+<td>What findings justify that choice?</td>
+</tr>
+<tr><th scope="row">Retrieve a newly permitted source</th>
+<td>Access boundary</td>
+<td>Is its use appropriate for this purpose?</td>
+</tr>
+<tr><th scope="row">Amend the master record</th>
+<td>Consequential authority</td>
+<td>Who authorises the exact change?</td>
+</tr>
+<tr><th scope="row">Send the finding to a customer</th>
+<td>Communication authority</td>
+<td>What promise could the wording create?</td>
+</tr>
+</tbody></table></div>
+<p>Place today’s workflow on the map. Place the proposed version separately. Then explain the movement in ordinary language. A request for better investigation should not arrive at implementation carrying an unexamined permission to communicate or write.</p>
+<p>For Meridian, the pilot occupies the adaptive-investigation side with a restricted consequence boundary. Its evidence can influence a later human decision, so read-only access does not remove the need for verification. It does give the team a precise permission question to discuss before considering any wider deployment.</p>
+<h3>Agent Pay: payments bounded by the network rails</h3>
+<p><strong>The finding.</strong> Mastercard announced Agent Pay in April 2025. Its design introduced tokenised credentials for agent-initiated payments and described work with AI and commerce providers. Mastercard announced additional tools in September, and PayOS reported a live Mastercard transaction using an agentic token. <a class="citation" id="ch01-ref5-1" href="#ch01-note5">[5]</a><a class="citation" id="ch01-ref6-1" href="#ch01-note6">[6]</a><a class="citation" id="ch01-ref7-1" href="#ch01-note7">[7]</a></p>
+<p><strong>The evidence limit.</strong> Launch material and a reported live transaction describe a design and a milestone. They give little evidence about performance across merchants or what happens when a particular transaction falls outside its authorised conditions.</p>
+<p><strong>The bilingual move.</strong> Ask which system verifies the customer’s intent and applies the payment limits. Make that control and its stop conditions inspectable at the point the transaction can take effect.</p>
+<h2 id="ch01-s8">A useful stop is a result</h2>
+<p>In the demonstration, the investigation had reached its evidence boundary; the appropriate response was to return the supported finding and the missing fact for human follow-through. That handoff did not itself require pausing the whole service — a concern about the design, behaviour or permitted boundary would need its own pause decision. It was not enough for the system to display “I am uncertain”: the analyst needed to know what was missing and where to continue.</p>
+<p>A useful handoff named the two source records and their dates, the maintenance note, the unresolved question and who could answer it. Compare “Cannot determine the answer” with “The planned replacement falls between these two extracts; physical completion is unconfirmed and needs the asset owner’s check” — the second gives a colleague somewhere to begin.</p>
+<p>This is a leadership decision about good performance. If your dashboard rewards only definitive answers, a useful unresolved handoff may look like poor productivity. If your acceptance criteria reward supported evidence and a usable next step, the handoff can count as a successful outcome of the delegated task.</p>
+<p>Be equally careful with a green result. Suppose the assignment had simply been to select the newest serial number. The system could obey perfectly and still leave the planner without evidence of what was installed. Acceptance needs to examine whether the assignment served the business purpose as well as whether the system followed it.</p>
+<p>The United States National Institute of Standards and Technology (NIST) AI Risk Management Framework 1.0 calls for clear organisational responsibilities and differentiated human–AI oversight roles. It is voluntary guidance, not a universal liability rule. Its relevance here is practical: the organisation must decide who is empowered to supervise and make risk decisions. <a class="citation" id="ch01-ref8-1" href="#ch01-note8">[8]</a></p>
+<h3>Anthropic’s research agents needed an operating design</h3>
+<p><strong>The finding.</strong> In June 2025, Anthropic described taking its multi-agent Research system from prototype to production. A lead agent planned research and delegated parallel investigations. Early versions duplicated searches, assigned too many agents to simple questions and continued searching unnecessarily. The team improved task boundaries, tool descriptions, resource guidance and evaluation. Its account said the design fitted valuable breadth-first research that could be divided into independent searches, but fitted work with tightly dependent steps or shared context less well. In its data, agents typically used about four times as many tokens as chat interactions, and multi-agent systems about fifteen times. <a class="citation" id="ch01-ref9-1" href="#ch01-note9">[9]</a></p>
+<p><strong>The evidence limit.</strong> This is the provider’s engineering account of its own system. Its internal results do not establish a productivity gain for Meridian or prove that adding more agents improves every task.</p>
+<p><strong>The bilingual move.</strong> When a team demonstrates several agents, ask which work became easier, which coordination work was added and how the system knows it has enough evidence. Compare the arrangement with one agent and put a resource limit around the search: agent count is an architectural choice, not the business outcome.</p>
+<h2 id="ch01-s9">Start with the work you understand</h2>
+<p>Meridian began with one identifiable problem and sources the team could inspect. The existing analyst approach supplied a comparison. The pilot could be examined case by case: what did it retrieve, which finding did it produce, what remained unresolved, and could the reviewer use the result?</p>
+<p>Some mismatches needed only a freshness check. Others involved deciding which evidence to seek next. As the Bilingual Executive, hold the service problem steady while the team compares those designs under comparable quality and access conditions. We will make that selection in Chapter 3. For now, give the team permission to discover that a simpler design works better without feeling that it has failed an AI strategy.</p>
+<p>Keep the pilot’s economics honest. Preparation, tool integration and human review all consume capacity. A shorter investigation may be worthwhile, but the team should establish whether it reduces total effort or simply moves effort into checking the result: measure the same cases end to end, before and after, counting preparation, integration and review hours alike. We will examine that problem in Chapter 2.</p>
+<h3>OCBC: avatars and front-line hiring in one announcement</h3>
+<p><strong>The finding.</strong> On 1 July 2026 OCBC unveiled a wealth app with two AI-powered avatars. Reuters also reported that the bank planned to add 600 relationship managers over three years. <a class="citation" id="ch01-ref10-1" href="#ch01-note10">[10]</a></p>
+<p><strong>The evidence limit.</strong> The app launch and the hiring plan are separate commitments. They provide no measured change in advisers’ workload, client outcomes or realised headcount.</p>
+<p><strong>The bilingual move.</strong> Ask which needs the digital channel should cover, which should reach a relationship manager and what evidence would justify changing either allocation.</p>
+<h2 id="ch01-s10">DIAGNOSTIC</h2>
+<h3>The product label test</h3>
+<p>Choose a recent run and answer these questions from records rather than a supplier presentation.</p>
+<ol>
+<li>Which next step did the model select, and what returned evidence influenced it?</li>
+<li>Which actions could the credentials actually perform?</li>
+<li>Where did the run stop, and what made that ending appropriate?</li>
+<li>What did its recipient still have to decide?</li>
+<li>Could someone reconstruct those answers without the demonstrator present?</li>
+</ol>
+<p><strong>Interpretation:</strong> if the route is entirely predefined, describe that part as a workflow even when it uses AI. If the route adapts, identify the permitted choices. Neither answer establishes quality; it establishes what you must evaluate.</p>
+<p><strong>Try it outside banking:</strong> a university research assistant might choose which approved archive to inspect next while preparing a bibliography — discretion that does not authorise it to submit the student’s work or contact an interview subject. Ask the supervisor to mark both boundaries and name who accepts the bibliography.</p>
+<p>The diagnostic should produce one corrected description of the service and one unresolved decision with an owner. If it produces only a more fashionable label, repeat it with an actual run open.</p>
+<h2 id="ch01-s11">The workflow boundary card</h2>
+<p>Start the service agreement with five questions: purpose, delegated choices, actual access, acceptance and limits. The boundary card from the book’s toolkit (route 2) is this first view; Chapter 5 develops it into the delegation brief. The following preview describes Meridian’s initial assignment.</p>
+<h3>Worked version at Meridian</h3>
+<p><strong>Purpose:</strong> Prepare usable evidence about an ATM identity discrepancy for the service planner.</p>
+<p><strong>Delegated choices:</strong> Select among approved date, identifier-history and maintenance lookups.</p>
+<p><strong>Access and actions:</strong> Read approved extracts and metadata; draft source-linked findings. No production writes, parts orders, customer messages or operational case closure.</p>
+<p><strong>Acceptance and handoff:</strong> A designated analyst checks the pack. The asset-owner process establishes any missing installation fact and retains operational authority.</p>
+<p><strong>Limits:</strong> Return a useful partial finding when permitted evidence or configured resources are exhausted. Maya, the pilot lead, can pause execution.</p>
+<p>Read the preview with the sponsor, engineer and reviewer. Who acts next if installation remains unconfirmed? Resolve different answers in this agreement before requesting wider permission. Link its later versions to case evidence and human decisions; the fuller brief develops this record rather than creating a second authority.</p>
+<h2 id="ch01-s12">The resistance playbook</h2>
+<p><strong>The Objection</strong></p>
+<p>“If a person must still review it, why are we calling it an agent?”</p>
+<p><strong>The Bilingual Response</strong></p>
+<p>“We are delegating part of the investigation. The system can choose the next permitted lookup and prepare evidence without us directing each step. The asset owner still decides whether a governed correction is justified. We will measure whether this arrangement improves the work.”</p>
+<p>That explanation leaves room for an honest result: the pilot might reduce repetitive effort, produce findings too expensive to verify, or lose to a simpler workflow on common cases.</p>
+<p>Reviewers will fear the job becomes checking boxes. Ask which part of the current work requires their judgment and which part they would gladly stop doing; a useful pilot learns from that distinction. Otherwise you may remove the investigation they value and leave them more checking.</p>
+<h2 id="ch01-s13">Meridian changes the question</h2>
+<p>At the next pilot review, Tariq asked to see an investigation from beginning to end. He was Chief Product Officer for Retail Banking and sponsored the improvement to the Retail service. Sarah sponsored the experiment across the bank functions whose participation it needed. Tariq wanted to see what the people running the service could use.</p>
+<p>Maya showed the lookups. Ahmed showed the unresolved replacement question and the handoff to the asset owner. Tariq kept asking who would use each result next.</p>
+<p>“When does this stop being an analyst convenience and become a service improvement?” Tariq asked.</p>
+<p>“When the service planner can identify the installed hardware without another round of queries,” Ahmed said. “A quicker investigation is only part of the result.”</p>
+<p>Sarah kept the next pilot narrow. The system would prepare investigations from the approved sources. A designated analyst would accept or return the evidence pack; operational owners would retain their existing correction decisions. The team would record both the machine’s execution and the human work that followed it.</p>
+<p>An early batch produced a queue of prepared investigations. The agent had finished its assigned steps. The reviewers still had other responsibilities, and the asset owners did not become available simply because the drafts arrived faster. The new workflow had found the next place where the bank would need to make a choice.</p>
+<p>Meridian had learned what it was delegating. Its next task was to discover how much of that work the whole system could absorb.</p>
+<h2 id="ch01-s14">YOUR FIRST CALL MONDAY</h2>
+<p><strong>Find one workflow with an AI label.</strong> Ask the person closest to the work to walk through a recent case. Note who selected each next step, what the system read and what it changed. If an approved walkthrough is the only evidence available, record which actual permissions still need to be checked.</p>
+<p><strong>Write the boundary card together.</strong> Include the business owner, someone who understands the tools and a person who accepts the result. Record any disagreement about what “complete” means. Resolve that disagreement before requesting wider permissions.</p>
+<p><strong>Follow one result beyond generation.</strong> Trace the review, correction and handoff that follow it, and ask the recipient whether the output saved work, moved work or created work — a more useful answer than the number of agent runs on a dashboard.</p>
+<p>The next chapter begins with the queue Meridian has created: <strong>The Velocity Trap Returns</strong>.</p>
+<h2 id="ch01-s15">Chapter sources</h2>
+<p class="source" id="ch01-note1">[1] Anthropic Engineering. <em>Building effective agents</em>. 19 December 2024. Architectural definitions and workflow selection. <a href="https://www.anthropic.com/research/building-effective-agents">anthropic.com</a> Return to citation <a href="#ch01-ref1-1">1</a>, <a href="#ch01-ref1-2">2</a>.</p>
+<p class="source" id="ch01-note2">[2] OpenAI. <em>A practical guide to building agents</em>. Components, tools and human intervention. <a href="https://openai.com/business/guides-and-resources/a-practical-guide-to-building-ai-agents/">openai.com</a> <a href="#ch01-ref2-1">Return to citation</a>.</p>
+<p class="source" id="ch01-note3">[3] FF News, 19 October 2026. Emirates NBD sovereign-hosted OpenAI deployment. <a href="https://ffnews.com/news/emirates-nbd-becomes-first-mena-bank-to-harness-openai-s-sovereign-ai-infrastruc-09cf5332">ffnews.com</a> <a href="#ch01-ref3-1">Return to citation</a>.</p>
+<p class="source" id="ch01-note4">[4] Emirates NBD. <em>Emirates NBD becomes first MENA bank to harness OpenAI’s sovereign AI infrastructure for customers in the UAE</em>. 19 October 2026. Joint collaboration announcement. <a href="https://www.emiratesnbd.com/en/media-center/emirates-nbd-becomes-first-mena-bank-to-harness">emiratesnbd.com</a> <a href="#ch01-ref4-1">Return to citation</a>.</p>
+<p class="source" id="ch01-note5">[5] Mastercard. <em>Mastercard unveils new tools and collaborations to power smarter, safer agentic commerce</em>. 10 September 2025. Press release distributed by Business Wire (vendor-reported). <a href="https://www.mastercard.com/global/en/news-and-trends/press/2025/september/mastercard-unveils-new-tools-and-collaborations-to-power-smarter,-safer-agentic-commerce.html">mastercard.com</a> <a href="#ch01-ref5-1">Return to citation</a>.</p>
+<p class="source" id="ch01-note6">[6] Mastercard. <em>Mastercard unveils Agent Pay, pioneering agentic payments technology to power commerce in the age of AI</em>. 29 April 2025. Initial announcement of Agent Pay and Mastercard Agentic Tokens. <a href="https://www.mastercard.com/ie/en/news-and-trends/press/2025/april/mastercard-unveils-agent-pay-pioneering-agentic-payments-technology-to-power-commerce-in-the-age-of-ai.html">mastercard.com</a> <a href="#ch01-ref6-1">Return to citation</a>.</p>
+<p class="source" id="ch01-note7">[7] PYMNTS, September 2025. PayOS first live agentic-token transaction with Mastercard. <a href="https://www.pymnts.com/artificial-intelligence-2/2025/payos-mastercard-complete-first-ai-payment/">pymnts.com</a> <a href="#ch01-ref7-1">Return to citation</a>.</p>
+<p class="source" id="ch01-note8">[8] NIST. <em>AI Risk Management Framework 1.0</em>. 2023. Core, GOVERN 2.1, 2.3 and 3.2. <a href="https://airc.nist.gov/airmf-resources/airmf/5-sec-core/">airc.nist.gov</a> <a href="#ch01-ref8-1">Return to citation</a>.</p>
+<p class="source" id="ch01-note9">[9] Anthropic Engineering. <em>How we built our multi-agent research system</em>. 13 June 2025. Primary provider account of architecture, delegation failures, evaluation and resource use; not an independent productivity experiment. <a href="https://www.anthropic.com/research/multi-agent-research-system">anthropic.com</a> <a href="#ch01-ref9-1">Return to citation</a>.</p>
+<p class="source" id="ch01-note10">[10] Reuters. <em>Singapore’s OCBC to hire 600 relationship managers, launches AI avatar app for wealth</em>. 1 July 2026. Syndicated at <a href="https://www.marketscreener.com/news/singapore-s-ocbc-to-hire-600-relationship-managers-launches-ai-avatar-app-in-wealth-push-ce7f5fdddc88f225">marketscreener.com</a>. See also OCBC, <em>OCBC unveils avatar banking to transform customer journeys</em>. 1 July 2026. <a href="https://www.ocbc.com/group/media/release/2026/ocbc-unveils-avatar-banking.page">ocbc.com</a> <a href="#ch01-ref10-1">Return to citation</a>.</p>

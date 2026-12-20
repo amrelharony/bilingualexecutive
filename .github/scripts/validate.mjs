@@ -16,15 +16,17 @@ try {
 
 const html = readFileSync('index.html', 'utf8');
 
-// 2) The JSON-LD block must parse and be a Book.
+// 2) The JSON-LD block must identify the series and each book.
 const ld = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
 if (!ld) {
   fail('no JSON-LD block found in index.html');
 } else {
   try {
     const data = JSON.parse(ld[1]);
-    if (data['@type'] !== 'Book') fail('JSON-LD @type is not "Book"');
-    else pass('JSON-LD is valid Book structured data');
+    if (data['@type'] !== 'BookSeries' || !Array.isArray(data.hasPart) || data.hasPart.length < 2 ||
+        data.hasPart.some(part => part['@type'] !== 'Book' || !part.name || !part.url)) {
+      fail('JSON-LD must describe the book series and its volumes');
+    } else pass('JSON-LD describes the series and each book');
   } catch (e) {
     fail('JSON-LD does not parse: ' + e.message);
   }

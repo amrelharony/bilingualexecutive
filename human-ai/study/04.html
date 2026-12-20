@@ -1,0 +1,1939 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="narrative">
+  <meta name="design-style" content="charter">
+  <title>Who Decides When Agents Act? — Decision Rights at Meridian Trust</title>
+  <style>
+    :root {
+      color-scheme: light;
+
+      /* 1. Charter style tokens */
+      --background: #f7f4ec;
+      --surface-container-low: #fffdf8;
+      --surface-container: #ece5d4;
+      --surface-container-high: #e3dac4;
+
+      --on-surface: #1c1f26;
+      --on-surface-variant: #4f5360;
+
+      --outline: #b08d57;
+      --outline-variant: #d9cfb8;
+
+      --primary: #14213d;
+      --on-primary: #f7f4ec;
+      --primary-container: #e3e6ee;
+      --on-primary-container: #14213d;
+      --secondary: #2d5a4a;
+      --tertiary: #8a6a35;
+      --error: #9b2c2c;
+      --on-error: #f7f4ec;
+
+      --data-1: #14213d;
+      --data-2: #8a6a35;
+      --data-3: #2d5a4a;
+      --data-4: #5b7aa0;
+      --data-context: #c2bba9;
+
+      --font-headline: 'Libre Caslon Text', Georgia, serif;
+      --font-body: 'Inter', system-ui, sans-serif;
+      --font-label: 'Inter', system-ui, sans-serif;
+
+      --rounded: 0.125rem;
+      --rounded-lg: 0.125rem;
+      --rounded-full: 0.125rem;
+
+      --brass-rule: 2px solid var(--outline);
+      --hairline: 1px solid var(--outline-variant);
+      --leaf-underline: 0 1px 0 var(--outline-variant);
+
+      /* 2. Shared semantic, focus, scale, spacing, and motion tokens */
+      --positive: #2d5a4a;
+      --positive-bg: #e4ede9;
+      --warning: #8a6a35;
+      --error-bg: #f5e6e6;
+      --focus: #14213d;
+      --brass-on-navy: color-mix(in srgb, var(--outline) 75%, var(--on-primary));
+      --lede-on-navy: color-mix(in srgb, var(--on-primary) 82%, var(--primary));
+
+      --display-size: clamp(2.35rem, 1.5rem + 3.2vw, 3.6rem);
+      --headline-size: clamp(1.65rem, 1.25rem + 1.6vw, 2.25rem);
+      --subhead-size: clamp(1.1875rem, 1.05rem + 0.45vw, 1.375rem);
+      --body-size: clamp(1rem, 0.98rem + 0.2vw, 1.0625rem);
+      --label-size: clamp(0.75rem, 0.72rem + 0.12vw, 0.8125rem);
+
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 6rem;
+
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    header { position: static !important; }
+
+    /* Focus visibility */
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    /* Title band — Charter #1 & #2 */
+    .title-band {
+      background: var(--primary);
+      color: var(--on-primary);
+      padding: var(--space-2xl) var(--space-lg) var(--space-xl);
+      border-bottom: 3px solid var(--outline);
+    }
+    .title-band-inner {
+      max-width: 1160px;
+      margin: 0 auto;
+    }
+    .title-kicker {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--brass-on-navy);
+      margin-bottom: var(--space-sm);
+    }
+    .title-band h1 {
+      font-family: var(--font-headline);
+      font-weight: 400;
+      font-size: var(--display-size);
+      line-height: 1.08;
+      letter-spacing: -0.01em;
+      color: var(--on-primary);
+      margin: 0 0 var(--space-md);
+      max-width: 20ch;
+    }
+    .title-band h1 em {
+      font-style: italic;
+      color: var(--brass-on-navy);
+    }
+    .title-rule {
+      border: 0;
+      border-top: 1px solid var(--outline);
+      margin: var(--space-md) 0;
+      max-width: 36rem;
+    }
+    .title-band .lede {
+      font-size: var(--subhead-size);
+      line-height: 1.48;
+      color: var(--lede-on-navy);
+      max-width: 60ch;
+      margin: 0 0 var(--space-lg);
+    }
+    .title-rule-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+      gap: var(--space-md);
+      border-top: 1px solid var(--outline);
+      padding-top: var(--space-md);
+    }
+    .title-rule-item {
+      border-left: 2px solid var(--outline);
+      padding-left: var(--space-md);
+    }
+    .title-rule-item .label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--brass-on-navy);
+      display: block;
+      margin-bottom: var(--space-xs);
+    }
+    .title-rule-item p {
+      margin: 0;
+      font-size: 0.9375rem;
+      color: var(--on-primary);
+      line-height: 1.45;
+    }
+    .title-band :focus-visible {
+      outline: 2px solid var(--on-primary);
+      outline-offset: 2px;
+    }
+
+    /* Section navigation bar (in-flow, non-sticky) */
+    .contents-bar {
+      background: var(--surface-container-low);
+      border-bottom: var(--hairline);
+      padding: var(--space-sm) var(--space-lg);
+    }
+    .contents-nav {
+      max-width: 1160px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm) var(--space-lg);
+      align-items: center;
+    }
+    .contents-nav a {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--primary);
+      text-decoration: none;
+      padding: var(--space-xs) 0;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      border-bottom: 2px solid transparent;
+      transition: border-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+    }
+    .contents-nav a:hover {
+      border-bottom-color: var(--outline);
+    }
+
+    /* Main page grid */
+    .page-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-2xl);
+      padding: var(--space-xl) var(--space-lg) var(--space-3xl);
+      max-width: 1160px;
+      margin: 0 auto;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Statement figures strip — Charter #3 & #4 */
+    .figures-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+      gap: var(--space-lg);
+    }
+    .figure-card {
+      background: var(--surface-container-low);
+      border-top: var(--brass-rule);
+      box-shadow: var(--leaf-underline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md) var(--space-lg);
+    }
+    .figure-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--on-surface-variant);
+      margin-bottom: var(--space-xs);
+    }
+    .figure-value {
+      font-family: var(--font-headline);
+      font-weight: 400;
+      font-size: clamp(2rem, 1.5rem + 1.5vw, 2.75rem);
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums lining-nums;
+      color: var(--on-surface);
+      margin: 0;
+    }
+    .figure-delta {
+      font-size: 0.9375rem;
+      color: var(--tertiary);
+      font-weight: 600;
+      margin-top: var(--space-xs);
+      line-height: 1.4;
+    }
+    .figure-note {
+      font-size: 0.9375rem;
+      color: var(--on-surface-variant);
+      margin: var(--space-xs) 0 0;
+      line-height: 1.45;
+    }
+
+    /* Section headings — Charter #5 */
+    .narrative-section {
+      display: grid;
+      gap: var(--space-lg);
+    }
+    .section-head {
+      border-top: var(--brass-rule);
+      padding-top: var(--space-md);
+      border-bottom: var(--hairline);
+      padding-bottom: var(--space-sm);
+    }
+    .section-kicker {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--tertiary);
+      margin: 0 0 var(--space-xs);
+    }
+    .section-head h2 {
+      font-family: var(--font-headline);
+      font-weight: 400;
+      font-size: var(--headline-size);
+      line-height: 1.15;
+      letter-spacing: -0.01em;
+      color: var(--on-surface);
+      margin: 0;
+    }
+    .section-deck {
+      font-size: 1.0625rem;
+      color: var(--on-surface-variant);
+      max-width: 65ch;
+      margin: var(--space-sm) 0 0;
+    }
+
+    /* Typography helpers */
+    .prose {
+      max-width: 65ch;
+      display: grid;
+      gap: var(--space-md);
+    }
+    .prose p {
+      margin: 0;
+    }
+    .prose h3, h3.subhead {
+      font-family: var(--font-headline);
+      font-weight: 700;
+      font-size: var(--subhead-size);
+      line-height: 1.25;
+      color: var(--on-surface);
+      margin: var(--space-sm) 0 0;
+    }
+    .lead-quote {
+      border-left: 3px solid var(--outline);
+      padding: var(--space-sm) 0 var(--space-sm) var(--space-md);
+      font-family: var(--font-headline);
+      font-size: 1.1875rem;
+      line-height: 1.45;
+      color: var(--primary);
+      margin: 0;
+    }
+    .lead-quote cite {
+      display: block;
+      font-family: var(--font-label);
+      font-style: normal;
+      font-size: var(--label-size);
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--on-surface-variant);
+      margin-top: var(--space-xs);
+    }
+
+    /* Asymmetric 2-column editorial layout */
+    .split-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      gap: var(--space-xl);
+      align-items: start;
+    }
+    .split-layout-wide {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.9fr);
+      gap: var(--space-xl);
+      align-items: start;
+    }
+
+    /* Interactive buttons & controls */
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      align-items: center;
+    }
+    button {
+      font-family: var(--font-body);
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: var(--on-primary);
+      border: 1px solid var(--primary);
+      border-radius: var(--rounded);
+      padding: 0.625rem var(--space-md);
+      min-height: 44px;
+      font-size: 0.9375rem;
+      font-weight: 500;
+      letter-spacing: 0.03em;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      transition: background-color var(--dur-micro) var(--ease-out);
+    }
+    .btn-primary:hover {
+      background: color-mix(in srgb, var(--primary) 88%, var(--on-surface));
+    }
+    .btn-secondary {
+      background: transparent;
+      color: var(--primary);
+      border: 1px solid var(--primary);
+      border-radius: var(--rounded);
+      padding: 0.625rem var(--space-md);
+      min-height: 44px;
+      font-size: 0.9375rem;
+      font-weight: 500;
+      letter-spacing: 0.03em;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+    }
+    .btn-secondary:hover {
+      background: var(--primary-container);
+    }
+    .btn-secondary[aria-pressed="true"],
+    .btn-tab[aria-pressed="true"],
+    .btn-tab[aria-selected="true"] {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+    .btn-tab {
+      background: var(--surface-container-low);
+      color: var(--primary);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded);
+      padding: 0.5625rem var(--space-md);
+      min-height: 44px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      text-align: left;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-sm);
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+    .btn-tab:hover {
+      background: var(--primary-container);
+      border-color: var(--primary);
+    }
+
+    /* Tags — Charter squared stamps */
+    .tag {
+      display: inline-block;
+      border: 1px solid var(--outline);
+      border-radius: var(--rounded);
+      padding: 0.125rem 0.5rem;
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--tertiary);
+      background: transparent;
+    }
+    .tag-positive {
+      border-color: var(--positive);
+      color: var(--positive);
+      background: var(--positive-bg);
+    }
+    .tag-error {
+      border-color: var(--error);
+      color: var(--error);
+      background: var(--error-bg);
+    }
+
+    /* Stakeholder panel */
+    .panel-leaf {
+      background: var(--surface-container-low);
+      border-top: var(--brass-rule);
+      box-shadow: var(--leaf-underline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+      display: grid;
+      gap: var(--space-md);
+    }
+    .panel-cream {
+      background: var(--surface-container);
+      border-top: var(--brass-rule);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+      display: grid;
+      gap: var(--space-md);
+    }
+    .meta-pair {
+      display: grid;
+      gap: var(--space-xs);
+      border-top: var(--hairline);
+      padding-top: var(--space-sm);
+    }
+    .meta-pair:first-child {
+      border-top: 0;
+      padding-top: 0;
+    }
+    .meta-key {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--on-surface-variant);
+    }
+    .meta-val {
+      margin: 0;
+      color: var(--on-surface);
+    }
+
+    /* Card grids */
+    .card-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+      gap: var(--space-lg);
+    }
+    .card-wrapper {
+      container-type: inline-size;
+    }
+
+    /* Charter Tables */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      background: var(--surface-container-low);
+      border-top: var(--brass-rule);
+      box-shadow: var(--leaf-underline);
+    }
+    table.charter-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.9375rem;
+    }
+    .charter-table thead th {
+      background: var(--surface-container-high);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--on-surface);
+      padding: 0.75rem var(--space-md);
+      border-bottom: 1px solid var(--outline);
+    }
+    .charter-table tbody td {
+      padding: 0.875rem var(--space-md);
+      border-bottom: var(--hairline);
+      vertical-align: top;
+      color: var(--on-surface);
+    }
+    .charter-table tbody tr:last-child td {
+      border-bottom: var(--brass-rule);
+    }
+    .charter-table tbody tr.is-highlighted td {
+      background: var(--primary-container);
+    }
+
+    /* Interactive 4-Lane Decision Chain (Figure 4.1) */
+    .chain-controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: end;
+      gap: var(--space-md);
+    }
+    .control-group {
+      display: grid;
+      gap: var(--space-xs);
+    }
+    .control-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--on-surface-variant);
+    }
+    .chain-board {
+      background: var(--surface-container-low);
+      border-top: var(--brass-rule);
+      box-shadow: var(--leaf-underline);
+      padding: var(--space-lg);
+      display: grid;
+      gap: var(--space-lg);
+    }
+    .chain-svg-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+    .chain-svg {
+      width: 100%;
+      min-width: 680px;
+      height: auto;
+      display: block;
+    }
+    .lane-node {
+      cursor: pointer;
+      transition: opacity var(--dur-short) var(--ease-out);
+    }
+    .lane-node:focus-visible rect.node-box {
+      stroke: var(--primary);
+      stroke-width: 3;
+    }
+    .chain-inspector {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+      gap: var(--space-md);
+      border-top: var(--hairline);
+      padding-top: var(--space-md);
+    }
+
+    /* Sign-off translator */
+    .translator-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.35fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+    .signoff-list {
+      display: grid;
+      gap: var(--space-sm);
+    }
+    .signoff-btn {
+      width: 100%;
+      justify-content: space-between;
+    }
+
+    /* Absent Owner Rehearsal Simulator */
+    .rehearsal-shell {
+      display: grid;
+      gap: var(--space-lg);
+    }
+    .rehearsal-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-lg);
+      align-items: end;
+      background: var(--surface-container);
+      border-top: var(--brass-rule);
+      padding: var(--space-md) var(--space-lg);
+    }
+    .rehearsal-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+    .status-list {
+      display: grid;
+      gap: var(--space-sm);
+    }
+    .status-row {
+      background: var(--surface-container-low);
+      border-left: 3px solid var(--outline-variant);
+      border-bottom: var(--hairline);
+      padding: var(--space-sm) var(--space-md);
+      display: grid;
+      gap: var(--space-xs);
+    }
+    .status-row.is-ok {
+      border-left-color: var(--positive);
+    }
+    .status-row.is-fail {
+      border-left-color: var(--error);
+      background: var(--error-bg);
+    }
+    .status-row.is-warn {
+      border-left-color: var(--warning);
+    }
+    .check-item {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-sm);
+      padding: var(--space-sm) 0;
+      border-bottom: var(--hairline);
+      cursor: pointer;
+      min-height: 44px;
+    }
+    .check-item:last-of-type {
+      border-bottom: 0;
+    }
+    .check-item input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      margin-top: 2px;
+      accent-color: var(--primary);
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    /* Stop concern route */
+    .escalation-steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+    .esc-step {
+      background: var(--surface-container-low);
+      border-top: var(--brass-rule);
+      box-shadow: var(--leaf-underline);
+      padding: var(--space-md);
+      text-align: left;
+      border-right: 0;
+      border-bottom: 0;
+      border-left: 0;
+      display: grid;
+      gap: var(--space-xs);
+      align-content: start;
+      min-height: 44px;
+      transition: background-color var(--dur-micro) var(--ease-out);
+    }
+    .esc-step:hover {
+      background: var(--primary-container);
+    }
+    .esc-step[aria-pressed="true"] {
+      background: var(--primary-container);
+      border-top-color: var(--primary);
+    }
+
+    /* Governance Anchors Explorer */
+    .anchor-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.25fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+    .anchor-list {
+      display: grid;
+      gap: var(--space-xs);
+    }
+    .anchor-btn {
+      width: 100%;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .bilingual-triad {
+      display: grid;
+      gap: var(--space-md);
+    }
+    .triad-block {
+      border-left: 2px solid var(--outline);
+      padding-left: var(--space-md);
+    }
+    .triad-block.is-move {
+      border-left-color: var(--positive);
+    }
+
+    /* Worked Record Grid */
+    @container (min-width: 560px) {
+      .record-inner {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+    .record-inner {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--space-md);
+    }
+
+    /* Monday actions */
+    .action-num {
+      font-family: var(--font-headline);
+      font-size: 1.75rem;
+      font-weight: 400;
+      color: var(--primary);
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Sources footer */
+    .sources-footer {
+      border-top: var(--brass-rule);
+      padding-top: var(--space-lg);
+      margin-top: var(--space-lg);
+      display: grid;
+      gap: var(--space-md);
+    }
+    .sources-list {
+      margin: 0;
+      padding-left: var(--space-lg);
+      display: grid;
+      gap: var(--space-xs);
+      font-size: 0.875rem;
+      color: var(--on-surface-variant);
+    }
+
+    /* Scroll reveal */
+    .reveal {
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity var(--dur-long) var(--ease-out), transform var(--dur-long) var(--ease-out);
+    }
+    .reveal.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Mobile breakpoint */
+    @media (max-width: 640px) {
+      .title-band { padding: var(--space-xl) var(--space-md) var(--space-lg); }
+      .contents-bar { padding: var(--space-sm) var(--space-md); }
+      .page-grid { padding: var(--space-lg) var(--space-md) var(--space-2xl); gap: var(--space-xl); }
+      .split-layout,
+      .split-layout-wide,
+      .translator-grid,
+      .rehearsal-grid,
+      .anchor-layout {
+        grid-template-columns: 1fr;
+      }
+      .rehearsal-toolbar { padding: var(--space-md); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+      .reveal { opacity: 1; transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="title-band">
+    <div class="title-band-inner">
+      <div class="title-kicker">Meridian Trust Case Study &middot; Decision Rights in Human&ndash;AI Workflows</div>
+      <h1>Who Decides When <em>Agents</em> Act?</h1>
+      <hr class="title-rule">
+      <p class="lede">A workflow can name everyone involved and still leave the next person wondering whether they are allowed to act. This briefing follows one deceptively simple hardware-identity investigation at Meridian Trust to show how organisations replace a vague &ldquo;Approved&rdquo; box with enforceable human decision rights.</p>
+      <div class="title-rule-grid">
+        <div class="title-rule-item">
+          <span class="label">Core Rule</span>
+          <p>Name the decision, the person authorised to make it, and the evidence they need.</p>
+        </div>
+        <div class="title-rule-item">
+          <span class="label">Boundary Principle</span>
+          <p>Business sponsorship, technical ownership, and operational acceptance are not interchangeable titles.</p>
+        </div>
+        <div class="title-rule-item">
+          <span class="label">Operational Test</span>
+          <p>A person given responsibility must have a usable way to question, stop, or escalate the work.</p>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="contents-bar" aria-label="Briefing sections">
+    <div class="contents-nav">
+      <a href="#sec-ambiguous">01 &middot; The Green Box</a>
+      <a href="#sec-chain">02 &middot; Four-Lane Chain</a>
+      <a href="#sec-rehearsal">03 &middot; Absent Owner Rehearsal</a>
+      <a href="#sec-governance">04 &middot; Pause &amp; Governance</a>
+      <a href="#sec-agreement">05 &middot; Working Agreement</a>
+    </div>
+  </nav>
+
+  <main class="page-grid">
+    <!-- Key Statement Figures -->
+    <section aria-label="Key structural principles">
+      <div class="figures-row">
+        <div class="figure-card">
+          <div class="figure-label">Hidden Inside One &ldquo;Approved&rdquo; Box</div>
+          <p class="figure-value">3</p>
+          <div class="figure-delta">Assignment &middot; Evidence Pack &middot; Operational Action</div>
+          <p class="figure-note">Accepting an evidence pack for investigation does not authorise a source correction.</p>
+        </div>
+        <div class="figure-card">
+          <div class="figure-label">Distinct Responsibility Lanes</div>
+          <p class="figure-value">4</p>
+          <div class="figure-delta">Read-Only Agent to Action Authoriser</div>
+          <p class="figure-note">No stage silently inherits permission from a prior decision; the chain must read both ways.</p>
+        </div>
+        <div class="figure-card">
+          <div class="figure-label">Absence Continuity Standard</div>
+          <p class="figure-value">0</p>
+          <div class="figure-delta">Cases Closed by Silence or Shared Inbox</div>
+          <p class="figure-note">Without qualified cover, a pack stays visibly unaccepted and missed dates trigger escalation.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 1: THE AMBIGUOUS GREEN BOX -->
+    <section id="sec-ambiguous" class="narrative-section reveal">
+      <div class="section-head">
+        <p class="section-kicker">Section 01 &middot; Diagnosing Vague Sign-Offs</p>
+        <h2>Hana asks the question that breaks the diagram: &ldquo;Approved for what?&rdquo;</h2>
+        <p class="section-deck">At Meridian Trust, a service planner needed to verify which hardware was installed in a retail terminal. The prototype agent&rsquo;s investigation label had been refined, yet the workflow diagram still ended in a single green box marked <em>Approved</em>.</p>
+      </div>
+
+      <div class="split-layout">
+        <div class="prose">
+          <p>Four people looked at that single green box and saw four incompatible commitments. Because the label never stated which decision had been made, each participant filled the gap with their own assumption—and an assumption hidden inside a handoff travels much further than the original report.</p>
+          <blockquote class="lead-quote">
+            &ldquo;If I ask the asset owner to approve this report, they may tell me the report looks fine. The planner will still be waiting.&rdquo;
+            <cite>Hana &middot; Operational Coordinator, Meridian Trust</cite>
+          </blockquote>
+          <p>Organisations often try to repair unclear accountability by adding more names to a chart. Yet a job title or a person&rsquo;s name does not tell anyone what that person can decide. Meridian removed the single approval box and started with the <strong>decisions inside the workflow</strong> instead.</p>
+          <p>Select each participant beside this prose to inspect what they believed the green box meant—and how that unspoken promise failed the service planner.</p>
+        </div>
+
+        <div class="panel-leaf" aria-live="polite">
+          <div class="control-label">Inspect Stakeholder Assumption</div>
+          <div class="btn-row" role="group" aria-label="Select Meridian Trust participant">
+            <button type="button" class="btn-tab" id="role-btn-maya" aria-pressed="true" onclick="selectStakeholder('maya')">Maya (Tech Lead)</button>
+            <button type="button" class="btn-tab" id="role-btn-ahmed" aria-pressed="false" onclick="selectStakeholder('ahmed')">Ahmed (Source Lead)</button>
+            <button type="button" class="btn-tab" id="role-btn-nadia" aria-pressed="false" onclick="selectStakeholder('nadia')">Nadia (Reviewer)</button>
+            <button type="button" class="btn-tab" id="role-btn-planner" aria-pressed="false" onclick="selectStakeholder('planner')">Service Planner</button>
+          </div>
+          <div id="stakeholder-detail"></div>
+        </div>
+      </div>
+
+      <h3 class="subhead">Three distinct meanings hidden inside acceptance</h3>
+      <div class="card-grid-3">
+        <div class="figure-card">
+          <div class="figure-label">01 &middot; Intake Boundary</div>
+          <h3 class="subhead" style="margin-top:0;">Acceptance of the Assignment</h3>
+          <p class="figure-note" style="color:var(--on-surface);">The team agrees the case belongs inside the pilot. Its sources and requested outcome fit the approved scope, and capacity exists to handle it. Requests outside that boundary need another route, regardless of how confidently the agent answers.</p>
+        </div>
+        <div class="figure-card">
+          <div class="figure-label">02 &middot; Investigative Quality</div>
+          <h3 class="subhead" style="margin-top:0;">Acceptance of the Evidence Pack</h3>
+          <p class="figure-note" style="color:var(--on-surface);">An authorised reviewer judges the prepared result usable for its stated purpose. A pack can be accepted while still identifying an unresolved physical fact, provided that limitation and its next handoff are explicit.</p>
+        </div>
+        <div class="figure-card">
+          <div class="figure-label">03 &middot; Governed Change</div>
+          <h3 class="subhead" style="margin-top:0;">Authorisation of Operational Action</h3>
+          <p class="figure-note" style="color:var(--on-surface);">Belongs strictly to the existing process for that action. Confirming installed hardware, changing a governed record, and ordering a part are separate events with their own authorisers. Pilot status never replaces them.</p>
+        </div>
+      </div>
+
+      <h3 class="subhead">Table 4.1 &middot; Decisions that must remain distinct at Meridian Trust</h3>
+      <div class="table-wrap">
+        <table class="charter-table">
+          <thead>
+            <tr>
+              <th scope="col">Decision</th>
+              <th scope="col">Human Role at Meridian</th>
+              <th scope="col">What the Decision Permits</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Release an eligible investigation</strong></td>
+              <td>Maya, the designated pilot lead, under the intake policy</td>
+              <td>Start bounded preparation using approved sources</td>
+            </tr>
+            <tr>
+              <td><strong>Accept an evidence pack</strong></td>
+              <td>Nadia or another designated reviewer</td>
+              <td>Use the pack for its stated investigative purpose</td>
+            </tr>
+            <tr>
+              <td><strong>Confirm installed hardware</strong></td>
+              <td>The relevant operational asset owner through the existing process</td>
+              <td>Establish the physical fact within that process</td>
+            </tr>
+            <tr>
+              <td><strong>Authorise a source correction</strong></td>
+              <td>The role already authorised for that source and action</td>
+              <td>Make the specified governed change</td>
+            </tr>
+            <tr>
+              <td><strong>Pause pilot execution</strong></td>
+              <td>Maya as pilot lead, with a stop-concern route for any participant</td>
+              <td>Halt further pilot work pending examination</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SECTION 2: FOUR-LANE DECISION CHAIN -->
+    <section id="sec-chain" class="narrative-section reveal">
+      <div class="section-head">
+        <p class="section-kicker">Section 02 &middot; Figure 4.1 &amp; Traceability</p>
+        <h2>Follow the decision through the handoff—forwards and backwards</h2>
+        <p class="section-deck">Removing the green approval box exposes four responsibility lanes. Step through how work advances from preparation to verification, then reverse the direction to verify audit traceability backwards from a governed correction.</p>
+      </div>
+
+      <div class="chain-controls">
+        <div class="control-group">
+          <span class="control-label">Stage in the Decision Chain</span>
+          <div class="btn-row" role="group" aria-label="Decision chain stages">
+            <button type="button" class="btn-tab" id="stage-btn-0" aria-pressed="true" onclick="setChainStep(0)">1. Prepare</button>
+            <button type="button" class="btn-tab" id="stage-btn-1" aria-pressed="false" onclick="setChainStep(1)">2. Accept Pack</button>
+            <button type="button" class="btn-tab" id="stage-btn-2" aria-pressed="false" onclick="setChainStep(2)">3. Confirm Fact</button>
+            <button type="button" class="btn-tab" id="stage-btn-3" aria-pressed="false" onclick="setChainStep(3)">4. Authorise Action</button>
+            <button type="button" class="btn-tab" id="stage-btn-4" aria-pressed="false" onclick="setChainStep(4)">5. Verify &amp; Close</button>
+          </div>
+        </div>
+        <div class="control-group">
+          <span class="control-label">Chain Direction</span>
+          <div class="btn-row" role="group" aria-label="Chain reading direction">
+            <button type="button" class="btn-secondary" id="dir-btn-fwd" aria-pressed="true" onclick="setChainDirection('forward')">Read Forwards (Execution)</button>
+            <button type="button" class="btn-secondary" id="dir-btn-bwd" aria-pressed="false" onclick="setChainDirection('backward')">Read Backwards (Audit)</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="chain-board">
+        <div class="chain-svg-wrap">
+          <svg class="chain-svg" viewBox="0 0 920 356" role="img" aria-label="Four responsibility lanes showing handoffs between read-only agent, reviewer, operational owner, and action authoriser">
+            <!-- Lane backgrounds -->
+            <rect x="0" y="10" width="920" height="76" fill="var(--background)" stroke="var(--outline-variant)" stroke-width="1" />
+            <rect x="0" y="96" width="920" height="76" fill="var(--surface-container-low)" stroke="var(--outline-variant)" stroke-width="1" />
+            <rect x="0" y="182" width="920" height="76" fill="var(--background)" stroke="var(--outline-variant)" stroke-width="1" />
+            <rect x="0" y="268" width="920" height="76" fill="var(--surface-container-low)" stroke="var(--outline-variant)" stroke-width="1" />
+
+            <!-- Lane labels (left column) -->
+            <text x="16" y="38" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="var(--on-surface-variant)">LANE 1</text>
+            <text x="16" y="58" font-family="Libre Caslon Text, serif" font-size="15" font-weight="700" fill="var(--on-surface)">Read-Only Agent</text>
+            <text x="16" y="74" font-family="Inter, sans-serif" font-size="11" fill="var(--on-surface-variant)">Cannot write or close case</text>
+
+            <text x="16" y="124" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="var(--on-surface-variant)">LANE 2</text>
+            <text x="16" y="144" font-family="Libre Caslon Text, serif" font-size="15" font-weight="700" fill="var(--on-surface)">Designated Reviewer</text>
+            <text x="16" y="160" font-family="Inter, sans-serif" font-size="11" fill="var(--on-surface-variant)">Nadia or qualified cover</text>
+
+            <text x="16" y="210" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="var(--on-surface-variant)">LANE 3</text>
+            <text x="16" y="230" font-family="Libre Caslon Text, serif" font-size="15" font-weight="700" fill="var(--on-surface)">Operational Owner</text>
+            <text x="16" y="246" font-family="Inter, sans-serif" font-size="11" fill="var(--on-surface-variant)">Asset owner &amp; Hana</text>
+
+            <text x="16" y="296" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="var(--on-surface-variant)">LANE 4</text>
+            <text x="16" y="316" font-family="Libre Caslon Text, serif" font-size="15" font-weight="700" fill="var(--on-surface)">Action Authoriser</text>
+            <text x="16" y="332" font-family="Inter, sans-serif" font-size="11" fill="var(--on-surface-variant)">Governed record authority</text>
+
+            <!-- Vertical lane divider -->
+            <line x1="210" y1="10" x2="210" y2="344" stroke="var(--outline)" stroke-width="1.5" />
+
+            <!-- Connector paths (updated dynamically in JS for forward vs backward emphasis) -->
+            <path id="conn-0-1" d="M 300 72 L 300 108 L 360 108" fill="none" stroke="var(--data-context)" stroke-width="2" />
+            <path id="conn-1-2" d="M 445 162 L 445 194 L 505 194" fill="none" stroke="var(--data-context)" stroke-width="2" />
+            <path id="conn-2-3" d="M 590 248 L 590 280 L 650 280" fill="none" stroke="var(--data-context)" stroke-width="2" />
+            <path id="conn-3-4" d="M 735 280 L 735 248 L 775 248" fill="none" stroke="var(--data-context)" stroke-width="2" />
+
+            <!-- Stage Nodes -->
+            <g class="lane-node" id="node-0" tabindex="0" role="button" aria-label="Stage 1: Prepare bounded evidence pack" onclick="setChainStep(0)" onkeydown="handleNodeKey(event, 0)">
+              <rect class="node-box" x="230" y="24" width="140" height="48" rx="2" fill="var(--surface-container-low)" stroke="var(--outline)" stroke-width="1.5" />
+              <text x="242" y="44" font-family="Inter, sans-serif" font-size="10" font-weight="700" fill="var(--tertiary)">STAGE 1 &middot; PREPARE</text>
+              <text x="242" y="61" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="var(--on-surface)">Draft Evidence Pack</text>
+            </g>
+
+            <g class="lane-node" id="node-1" tabindex="0" role="button" aria-label="Stage 2: Accept or return evidence pack" onclick="setChainStep(1)" onkeydown="handleNodeKey(event, 1)">
+              <rect class="node-box" x="360" y="108" width="170" height="52" rx="2" fill="var(--surface-container-low)" stroke="var(--outline)" stroke-width="1.5" />
+              <text x="372" y="128" font-family="Inter, sans-serif" font-size="10" font-weight="700" fill="var(--tertiary)">STAGE 2 &middot; REVIEW</text>
+              <text x="372" y="145" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="var(--on-surface)">Accept Pack Version</text>
+            </g>
+
+            <g class="lane-node" id="node-2" tabindex="0" role="button" aria-label="Stage 3: Confirm physical hardware fact" onclick="setChainStep(2)" onkeydown="handleNodeKey(event, 2)">
+              <rect class="node-box" x="505" y="194" width="170" height="52" rx="2" fill="var(--surface-container-low)" stroke="var(--outline)" stroke-width="1.5" />
+              <text x="517" y="214" font-family="Inter, sans-serif" font-size="10" font-weight="700" fill="var(--tertiary)">STAGE 3 &middot; CONFIRM</text>
+              <text x="517" y="231" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="var(--on-surface)">Verify Physical Serial #</text>
+            </g>
+
+            <g class="lane-node" id="node-3" tabindex="0" role="button" aria-label="Stage 4: Authorise specific source correction" onclick="setChainStep(3)" onkeydown="handleNodeKey(event, 3)">
+              <rect class="node-box" x="650" y="280" width="175" height="52" rx="2" fill="var(--surface-container-low)" stroke="var(--outline)" stroke-width="1.5" />
+              <text x="662" y="300" font-family="Inter, sans-serif" font-size="10" font-weight="700" fill="var(--tertiary)">STAGE 4 &middot; AUTHORISE</text>
+              <text x="662" y="317" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="var(--on-surface)">Approve Specific Action</text>
+            </g>
+
+            <g class="lane-node" id="node-4" tabindex="0" role="button" aria-label="Stage 5: Verify outcome and close case" onclick="setChainStep(4)" onkeydown="handleNodeKey(event, 4)">
+              <rect class="node-box" x="765" y="194" width="142" height="52" rx="2" fill="var(--surface-container-low)" stroke="var(--outline)" stroke-width="1.5" />
+              <text x="777" y="214" font-family="Inter, sans-serif" font-size="10" font-weight="700" fill="var(--tertiary)">STAGE 5 &middot; VERIFY</text>
+              <text x="777" y="231" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="var(--on-surface)">Verify &amp; Close Case</text>
+            </g>
+          </svg>
+        </div>
+
+        <div id="chain-inspector" class="chain-inspector" aria-live="polite"></div>
+      </div>
+
+      <h3 class="subhead">Table 4.2 &middot; Replace a vague sign-off with a precise decision</h3>
+      <div class="translator-grid">
+        <div class="signoff-list" role="group" aria-label="Select vague workflow label to translate">
+          <button type="button" class="btn-tab signoff-btn" id="signoff-btn-0" aria-pressed="true" onclick="selectSignoff(0)">
+            <span>&ldquo;AI approved&rdquo;</span>
+            <span class="tag">Inspect</span>
+          </button>
+          <button type="button" class="btn-tab signoff-btn" id="signoff-btn-1" aria-pressed="false" onclick="selectSignoff(1)">
+            <span>&ldquo;Business signed off&rdquo;</span>
+            <span class="tag">Inspect</span>
+          </button>
+          <button type="button" class="btn-tab signoff-btn" id="signoff-btn-2" aria-pressed="false" onclick="selectSignoff(2)">
+            <span>&ldquo;Risk cleared&rdquo;</span>
+            <span class="tag">Inspect</span>
+          </button>
+          <button type="button" class="btn-tab signoff-btn" id="signoff-btn-3" aria-pressed="false" onclick="selectSignoff(3)">
+            <span>&ldquo;Sent to Operations&rdquo;</span>
+            <span class="tag">Inspect</span>
+          </button>
+        </div>
+        <div class="panel-leaf" id="signoff-detail" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: ABSENT OWNER REHEARSAL -->
+    <section id="sec-rehearsal" class="narrative-section reveal">
+      <div class="section-head">
+        <p class="section-kicker">Section 03 &middot; Capacity, Cover &amp; Diagnostic</p>
+        <h2>A workflow should survive annual leave before it faces a serious incident</h2>
+        <p class="section-deck">It is easy to assign someone an outcome they cannot control. Nadia needed cited evidence, uninterrupted review time, version binding, and qualified cover—because Nadia&rsquo;s personal inbox cannot be the bank&rsquo;s continuity plan.</p>
+      </div>
+
+      <div class="rehearsal-shell">
+        <div class="rehearsal-toolbar">
+          <div class="control-group">
+            <span class="control-label">Case Scenario</span>
+            <div class="btn-row" role="group" aria-label="Select rehearsal case">
+              <button type="button" class="btn-tab" id="case-btn-meridian" aria-pressed="true" onclick="setRehearsalCase('meridian')">Meridian Hardware Discrepancy</button>
+              <button type="button" class="btn-tab" id="case-btn-insurance" aria-pressed="false" onclick="setRehearsalCase('insurance')">Insurance Claims Transfer</button>
+            </div>
+          </div>
+          <div class="control-group">
+            <span class="control-label">Staffing Condition</span>
+            <div class="btn-row" role="group" aria-label="Select staffing condition">
+              <button type="button" class="btn-secondary" id="cond-btn-present" aria-pressed="false" onclick="setRehearsalCondition('present')">Owner Present</button>
+              <button type="button" class="btn-secondary" id="cond-btn-inbox" aria-pressed="true" onclick="setRehearsalCondition('inbox')">On Leave (Inbox Trap)</button>
+              <button type="button" class="btn-secondary" id="cond-btn-cover" aria-pressed="false" onclick="setRehearsalCondition('cover')">On Leave (Qualified Cover)</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="rehearsal-grid">
+          <div class="panel-leaf" aria-live="polite">
+            <div id="rehearsal-header"></div>
+            <div class="status-list" id="rehearsal-status-list"></div>
+          </div>
+
+          <div class="panel-cream">
+            <div class="control-label">Diagnostic &middot; Five-Point Boundary Check</div>
+            <p style="margin:0;font-size:0.9375rem;">Remove your most knowledgeable participant and test the records actually available during an ordinary absence. Check each condition your current workflow satisfies:</p>
+            <div id="checklist-items">
+              <label class="check-item">
+                <input type="checkbox" id="chk-0" onchange="updateChecklist()">
+                <span><strong>1. Active authority:</strong> We can name who currently holds authority for the waiting decision.</span>
+              </label>
+              <label class="check-item">
+                <input type="checkbox" id="chk-1" onchange="updateChecklist()">
+                <span><strong>2. Legible limits:</strong> The substitute can distinguish a handoff from a confirmed fact on screen.</span>
+              </label>
+              <label class="check-item">
+                <input type="checkbox" id="chk-2" onchange="updateChecklist()">
+                <span><strong>3. Escalation on silence:</strong> Missed review dates escalate rather than granting consent by silence.</span>
+              </label>
+              <label class="check-item">
+                <input type="checkbox" id="chk-3" onchange="updateChecklist()">
+                <span><strong>4. Pause &amp; trace:</strong> Someone can halt execution and trace packs already in use.</span>
+              </label>
+              <label class="check-item">
+                <input type="checkbox" id="chk-4" onchange="updateChecklist()">
+                <span><strong>5. Handoff receipt:</strong> A recorded event proves the next recipient accepted the handoff.</span>
+              </label>
+            </div>
+            <div id="checklist-verdict" class="meta-pair" aria-live="polite"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: DISAGREEMENT, PAUSING & GOVERNANCE ANCHORS -->
+    <section id="sec-governance" class="narrative-section reveal">
+      <div class="section-head">
+        <p class="section-kicker">Section 04 &middot; Challenge, Pause &amp; External Mandates</p>
+        <h2>Pausing should not require a political campaign</h2>
+        <p class="section-deck">A working agreement must define disagreement before the first serious dispute occurs. Otherwise hierarchy, urgency, or personal confidence supplies the default. At Meridian, returning a pack or raising a stop concern is a standard operational control.</p>
+      </div>
+
+      <div class="split-layout-wide">
+        <div class="prose">
+          <h3 class="subhead" style="margin-top:0;">Who can challenge the result</h3>
+          <p>Nadia can return any pack that lacks the information required for acceptance—she does not have to prove the agent&rsquo;s conclusion false first. Even &ldquo;not comfortable&rdquo; is a legitimate starting signal if someone asks what the reviewer noticed rather than demanding a formal legal brief.</p>
+          <p>Maya&rsquo;s technical team can challenge a workflow change that exceeds permitted tool scope. Hana can challenge an interpretation that diverges from operational process. Ahmed can raise an ownership or source-definition dispute and bring domain owners in.</p>
+        </div>
+        <div class="panel-leaf">
+          <div class="control-label">Sponsor Trade-Off Rule</div>
+          <p style="margin:0;font-size:0.9375rem;"><strong>Tariq</strong> sponsors the Retail outcome and balances displacement trade-offs with the Product Owner. <strong>Sarah</strong> (CDO) brings functions together for joint decisions and holds the delegated material restart decision—requiring her at every routine review would only put a meeting between Nadia and her work.</p>
+        </div>
+      </div>
+
+      <h3 class="subhead">Meridian&rsquo;s five-step stop &amp; material restart route</h3>
+      <div class="escalation-steps" role="group" aria-label="Stop and material restart sequence">
+        <button type="button" class="esc-step" id="esc-btn-0" aria-pressed="true" onclick="selectEscalation(0)">
+          <span class="figure-label">Step 01</span>
+          <strong>Raise Stop Concern</strong>
+          <span style="font-size:0.875rem;color:var(--on-surface-variant);">Any participant</span>
+        </button>
+        <button type="button" class="esc-step" id="esc-btn-1" aria-pressed="false" onclick="selectEscalation(1)">
+          <span class="figure-label">Step 02</span>
+          <strong>Suspend &amp; Trace</strong>
+          <span style="font-size:0.875rem;color:var(--on-surface-variant);">Maya &amp; Ops Owner</span>
+        </button>
+        <button type="button" class="esc-step" id="esc-btn-2" aria-pressed="false" onclick="selectEscalation(2)">
+          <span class="figure-label">Step 03</span>
+          <strong>Classify Materiality</strong>
+          <span style="font-size:0.875rem;color:var(--on-surface-variant);">Incident &amp; Change Owner</span>
+        </button>
+        <button type="button" class="esc-step" id="esc-btn-3" aria-pressed="false" onclick="selectEscalation(3)">
+          <span class="figure-label">Step 04</span>
+          <strong>Risk Challenge</strong>
+          <span style="font-size:0.875rem;color:var(--on-surface-variant);">David (CRO)</span>
+        </button>
+        <button type="button" class="esc-step" id="esc-btn-4" aria-pressed="false" onclick="selectEscalation(4)">
+          <span class="figure-label">Step 05</span>
+          <strong>Material Restart</strong>
+          <span style="font-size:0.875rem;color:var(--on-surface-variant);">Sarah (CDO)</span>
+        </button>
+      </div>
+      <div class="panel-leaf" id="escalation-detail" aria-live="polite"></div>
+
+      <h3 class="subhead">Connecting the working agreement to external governance and law</h3>
+      <p style="max-width:65ch;margin:0;color:var(--on-surface-variant);">Check the exact scope of any framework cited in governance reviews. Select a precedent below to examine <em>the finding</em>, <em>its evidence limit</em>, and <em>the bilingual move</em> that translates external rules into concrete workflow controls.</p>
+
+      <div class="btn-row" role="group" aria-label="Filter governance anchors by category">
+        <button type="button" class="btn-secondary" id="gov-filter-all" aria-pressed="true" onclick="filterAnchors('all')">All Precedents (7)</button>
+        <button type="button" class="btn-secondary" id="gov-filter-gov" aria-pressed="false" onclick="filterAnchors('governance')">Banking &amp; Governance</button>
+        <button type="button" class="btn-secondary" id="gov-filter-law" aria-pressed="false" onclick="filterAnchors('statutory')">Statutory Oversight</button>
+        <button type="button" class="btn-secondary" id="gov-filter-case" aria-pressed="false" onclick="filterAnchors('precedent')">Tribunal &amp; Industry</button>
+      </div>
+
+      <div class="anchor-layout">
+        <div class="anchor-list" id="anchor-list"></div>
+        <div class="panel-leaf" id="anchor-detail" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- SECTION 5: WORKED RECORD, RESISTANCE PLAYBOOK & MONDAY -->
+    <section id="sec-agreement" class="narrative-section reveal">
+      <div class="section-head">
+        <p class="section-kicker">Section 05 &middot; Toolkit Route 2 &amp; First Call Monday</p>
+        <h2>The ownership and decision record at Meridian Trust</h2>
+        <p class="section-deck">Once Meridian clarified its decision rights, the broad <em>Approved</em> label vanished. Yet Maya noticed one lingering defect: the system&rsquo;s prompt still began with &ldquo;resolve the mismatch&rdquo; instead of asking for a bounded investigation and a useful handoff.</p>
+      </div>
+
+      <div class="card-wrapper">
+        <div class="panel-leaf">
+          <div class="control-label">Worked Authority-Row Agreement &middot; Meridian Trust Retail Hardware Pilot</div>
+          <div class="record-inner">
+            <div class="meta-pair" style="border-top:0;padding-top:0;">
+              <span class="meta-key">Outcome and Scope</span>
+              <p class="meta-val">Prepare a usable account of a hardware-identity discrepancy under the pilot&rsquo;s read-only agreement.</p>
+            </div>
+            <div class="meta-pair" style="border-top:0;padding-top:0;">
+              <span class="meta-key">Decisions and Authority</span>
+              <p class="meta-val">Maya releases eligible work under intake policy. Nadia or designated cover accepts or returns the named pack version. Hana coordinates confirmation; the asset owner establishes the physical fact; source corrections keep existing authorisers.</p>
+            </div>
+            <div class="meta-pair">
+              <span class="meta-key">Pending Decisions</span>
+              <p class="meta-val">Record when the question opened, what evidence or decision closes it, the next review date, and the escalation if that date passes. Cases without qualified cover stay visible in the queue.</p>
+            </div>
+            <div class="meta-pair">
+              <span class="meta-key">Evidence and Capacity</span>
+              <p class="meta-val">Reviewers receive source references, dates, pack version, and the open question. The asset owner receives the exact fact to confirm. Managers protect uninterrupted time for both roles.</p>
+            </div>
+            <div class="meta-pair">
+              <span class="meta-key">Disagreement and Pause</span>
+              <p class="meta-val">Maya handles execution pauses; operational owners trace outputs already in use. The incident and change owner classifies repair materiality. Sarah takes material restart decisions via the risk route.</p>
+            </div>
+            <div class="meta-pair">
+              <span class="meta-key">Handoff and Record</span>
+              <p class="meta-val">Recipients see why a pack was accepted and which decision remains theirs. Operational owners verify action outcomes before closing. Revisit the agreement whenever a new source, recipient, or interface changes reliance.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <h3 class="subhead">The resistance playbook: answering the bureaucracy objection</h3>
+      <div class="split-layout">
+        <div class="signoff-list" role="group" aria-label="Select common objection to decision-rights mapping">
+          <button type="button" class="btn-tab signoff-btn" id="obj-btn-0" aria-pressed="true" onclick="selectObjection(0)">
+            <span>&ldquo;We&rsquo;ll create more bureaucracy than the old process.&rdquo;</span>
+            <span class="tag">Response</span>
+          </button>
+          <button type="button" class="btn-tab signoff-btn" id="obj-btn-1" aria-pressed="false" onclick="selectObjection(1)">
+            <span>&ldquo;Sponsors shouldn&rsquo;t have to approve routine lookups.&rdquo;</span>
+            <span class="tag">Response</span>
+          </button>
+          <button type="button" class="btn-tab signoff-btn" id="obj-btn-2" aria-pressed="false" onclick="selectObjection(2)">
+            <span>&ldquo;Every returned pack turns into a committee.&rdquo;</span>
+            <span class="tag">Response</span>
+          </button>
+        </div>
+        <div class="panel-cream" id="objection-detail" aria-live="polite"></div>
+      </div>
+
+      <h3 class="subhead">Your first call Monday</h3>
+      <div class="card-grid-3">
+        <div class="figure-card">
+          <div class="action-num">01</div>
+          <h3 class="subhead">Choose one ambiguous approval</h3>
+          <p class="figure-note" style="color:var(--on-surface);">Ask what action it permits, what it does not permit, and which evidence supports it. Propose a specific decision label where different people have supplied different meanings.</p>
+        </div>
+        <div class="figure-card">
+          <div class="action-num">02</div>
+          <h3 class="subhead">Test responsibility against influence</h3>
+          <p class="figure-note" style="color:var(--on-surface);">Ask a reviewer or operational owner what access, time, or escalation they lack. Take one blocking dependency to the role able to repair it and agree who follows up.</p>
+        </div>
+        <div class="figure-card">
+          <div class="action-num">03</div>
+          <h3 class="subhead">Walk through a disagreement</h3>
+          <p class="figure-note" style="color:var(--on-surface);">Use a recent unresolved case to test who can return work, pause further execution, and decide what happens next—before expanding the pilot&rsquo;s sources or authority.</p>
+        </div>
+      </div>
+
+      <!-- Sources Note -->
+      <footer class="sources-footer">
+        <div class="control-label">Chapter Sources &amp; Reference Basis</div>
+        <p style="margin:0;font-size:0.875rem;color:var(--on-surface-variant);max-width:75ch;">Adapted from Chapter 4 (&ldquo;Who Decides When Agents Act?&rdquo;) of <em>Leading Human&ndash;AI Teams</em>. Grounded in the following regulatory, governance, and legal materials cited in the text:</p>
+        <ol class="sources-list">
+          <li>The Institute of Internal Auditors, <em>Three Lines Model: Assurance and Advice in Support of Effective Governance</em> (Statement of Position, July 2026).</li>
+          <li>Board of Governors of the Federal Reserve System, Office of the Comptroller of the Currency, and Federal Deposit Insurance Corporation, <em>Revised Guidance on Model Risk Management</em> (SR 26-2, superseding SR 11-7, 17 April 2026, purpose and scope, footnote 3).</li>
+          <li>OECD.AI, <em>Accountability, OECD AI Principle 1.5</em> (principle and explanatory rationale on traceability and accountability vs. legal liability).</li>
+          <li>European Union Regulation 2024/1689 (Artificial Intelligence Act), Articles 6, 14, and 26, and Annex III, point 5(b).</li>
+          <li>European Union Regulation 2026/1744 (Digital Omnibus on AI), amendments to the Artificial Intelligence Act including Article 113 application dates.</li>
+          <li>Colorado General Assembly, Senate Bill 24-205, <em>Consumer Protections for Artificial Intelligence</em> (17 May 2024).</li>
+          <li>Colorado General Assembly, Senate Bill 25B-004, <em>Increase Transparency for Algorithmic Systems</em>.</li>
+          <li>Colorado General Assembly, Senate Bill 26-189, <em>Automated Decision-Making Technology</em> (14 May 2026, effective 1 January 2027).</li>
+          <li>Commonwealth Bank of Australia, <em>Global banks collaborate on principles for trusted agentic commerce</em> (September 2026).</li>
+          <li>Commonwealth Bank of Australia, ASB, Bank of America, Capital One, ING, and NatWest, <em>Building Trust in Agentic Commerce</em> (September 2026).</li>
+          <li>Civil Resolution Tribunal of British Columbia, <em>Moffatt v. Air Canada</em>, 2024 BCCRT 149 (14 February 2024, paragraphs 2&ndash;4 and 24&ndash;32).</li>
+        </ol>
+      </footer>
+    </section>
+  </main>
+
+  <script>
+    const STAKEHOLDERS = {
+      maya: {
+        role: `Maya &middot; Technical Delivery Lead`,
+        assumed: `The agent&rsquo;s prepared output has entered human review.`,
+        missing: `Generic &ldquo;approval required&rdquo; rules never told her technical team whether the interface should block a source correction, display an unresolved fact, or route a confirmation handoff.`,
+        repaired: `Maya releases eligible investigations under the intake policy and handles execution pauses when behaviour drifts.`
+      },
+      ahmed: {
+        role: `Ahmed &middot; Source &amp; Data Alignment`,
+        assumed: `The designated reviewer has accepted the underlying evidence.`,
+        missing: `Establishing what source records mean does not grant authority to alter governed records or confirm physical hardware in the field.`,
+        repaired: `Ahmed helps source owners define record meaning and raises ownership disputes to bring domain specialists into the decision.`
+      },
+      nadia: {
+        role: `Nadia &middot; Designated Reviewer`,
+        assumed: `She can verify that cited sources support the summary and that any open question is stated clearly—not resolve the physical fact herself.`,
+        missing: `Accepting a pack while an open question remains must never silently authorise a source correction or apply to a later changed version.`,
+        repaired: `Nadia (or qualified cover) accepts or returns a named pack version for its stated investigative purpose only.`
+      },
+      planner: {
+        role: `Retail Service Planner &middot; Operational Recipient`,
+        assumed: `Seeing a green &ldquo;Approved&rdquo; box looked like permission to go ahead with a hardware correction immediately.`,
+        missing: `If the asset owner merely &ldquo;approves the report,&rdquo; the planner is still left waiting for the actual serial-number confirmation.`,
+        repaired: `Hana frames the exact operational question for the asset owner: which serial number was installed on this terminal at the time in question?`
+      }
+    };
+
+    const CHAIN_STAGES = [
+      {
+        stage: `Stage 1 &middot; Release &amp; Prepare`,
+        lane: `Lane 1 &middot; Read-Only Agent (Released by Maya)`,
+        decision: `Release an eligible investigation under intake and capacity policy`,
+        permits: `Start bounded preparation using approved, read-only sources. Agent cannot write to governed systems or close the case.`,
+        auditQuestion: `Backward check: Was this case inside pilot scope and capacity before preparation began?`,
+        evidence: `Intake policy match, approved source list, and initial assignment record.`
+      },
+      {
+        stage: `Stage 2 &middot; Accept Evidence Pack`,
+        lane: `Lane 2 &middot; Designated Reviewer (Nadia or Qualified Cover)`,
+        decision: `Accept or return the named evidence pack version for investigative use`,
+        permits: `Use the pack for its stated purpose, even while an unresolved physical fact remains clearly flagged for handoff.`,
+        auditQuestion: `Backward check: Which exact pack version informed the confirmation request, and who accepted it with what stated limits?`,
+        evidence: `Pack version ID, reviewer identity (or authorised substitute), source dates, and stated limitation.`
+      },
+      {
+        stage: `Stage 3 &middot; Confirm Physical Fact`,
+        lane: `Lane 3 &middot; Operational Owner (Asset Owner, coordinated by Hana)`,
+        decision: `Establish which hardware serial number was installed on the terminal at the time in question`,
+        permits: `Establishes the operational fact inside the bank&rsquo;s existing asset process. Does not itself overwrite governed records.`,
+        auditQuestion: `Backward check: Which confirmed physical fact supported the downstream source-correction request?`,
+        evidence: `Operational confirmation record, timestamp, and asset owner identity.`
+      },
+      {
+        stage: `Stage 4 &middot; Authorise Operational Action`,
+        lane: `Lane 4 &middot; Action Authoriser (Existing Governed Role)`,
+        decision: `Approve a specified source correction, record update, or part order`,
+        permits: `Executes the specific governed change under pre-existing operational mandates—never inherited from pilot pack acceptance.`,
+        auditQuestion: `Backward check: Which authorised role approved this specific source correction, and under what conditions?`,
+        evidence: `Specific action authorised, authority mandate, supporting evidence, and any conditions.`
+      },
+      {
+        stage: `Stage 5 &middot; Verify Outcome &amp; Close`,
+        lane: `Lane 3 &middot; Operational Owner`,
+        decision: `Verify the recorded action outcome against the case and pack version`,
+        permits: `Closes the open case only after confirmation and governed action match. Until verified, the case remains visibly open.`,
+        auditQuestion: `Backward check: Does the verified outcome reconcile cleanly against both the authorised action and original case?`,
+        evidence: `Verification log tying case ID, pack version, action record, and closure sign-off.`
+      }
+    ];
+
+    const SIGNOFFS = [
+      {
+        vague: `&ldquo;AI approved&rdquo;`,
+        risk: `Implies either that the model approved its own output or that every downstream operational action is already cleared.`,
+        precise: `Reviewer accepted this pack for this purpose`,
+        retained: `Pack version, designated reviewer identity, and stated limitation (including any unresolved physical fact).`
+      },
+      {
+        vague: `&ldquo;Business signed off&rdquo;`,
+        risk: `Blurs sponsorship, backlog priority, and specific operational change authority into one untraceable label.`,
+        precise: `Authorised owner approved this specified action`,
+        retained: `Specified action, source of authority, supporting evidence, and explicit conditions.`
+      },
+      {
+        vague: `&ldquo;Risk cleared&rdquo;`,
+        risk: `Reads as permanent blanket immunity rather than a bounded review tied to stated assumptions and triggers.`,
+        precise: `Relevant risk decision recorded for this scope`,
+        retained: `Recorded decision, boundary assumptions, and escalation triggers requiring re-examination.`
+      },
+      {
+        vague: `&ldquo;Sent to Operations&rdquo;`,
+        risk: `Treats email or queue delivery as acceptance—creating silent backlogs when capacity or clarity is missing.`,
+        precise: `Recipient received this unresolved question`,
+        retained: `Named recipient, specific open question, and explicit acknowledgement state.`
+      }
+    ];
+
+    const REHEARSAL_DATA = {
+      meridian: {
+        title: `Meridian Trust &middot; Hardware-Identity Discrepancy`,
+        context: `Nadia is the designated reviewer for evidence packs; the operational asset owner confirms terminal serial numbers; Maya leads pilot execution.`,
+        conditions: {
+          present: {
+            summary: `Owner Present &middot; Baseline Operation`,
+            tagClass: `tag-positive`,
+            tagText: `Operational`,
+            rows: [
+              { state: `is-ok`, label: `1. Waiting Decision &amp; Authority`, text: `Pack v1.4 awaits Nadia&rsquo;s investigative acceptance; hardware confirmation waits on the retail asset owner.` },
+              { state: `is-ok`, label: `2. Visible Evidence &amp; Limits`, text: `Nadia sees source dates, citations, pack version, and the flagged open serial-number question.` },
+              { state: `is-ok`, label: `3. Disagreement / Non-Response`, text: `Nadia can return the pack directly; unanswered asset requests stay open in the queue.` },
+              { state: `is-ok`, label: `4. Pause &amp; Output Tracing`, text: `Maya pauses execution on concern; operational owner traces packs already relied upon.` },
+              { state: `is-ok`, label: `5. Handoff Acceptance Event`, text: `Asset owner explicitly acknowledges the specific confirmation question before closure.` }
+            ]
+          },
+          inbox: {
+            summary: `On Leave &middot; Shared Mailbox Trap (Unrepaired Workflow)`,
+            tagClass: `tag-error`,
+            tagText: `Boundary Failure`,
+            rows: [
+              { state: `is-fail`, label: `1. Waiting Decision &amp; Authority`, text: `Failure: Nadia is on annual leave. Packs route to her personal inbox or a shared mailbox with no named substitute authority.` },
+              { state: `is-fail`, label: `2. Visible Evidence &amp; Limits`, text: `Failure: An ad-hoc stand-in cannot tell from the screen whether the pack is a handoff or a confirmed hardware finding.` },
+              { state: `is-fail`, label: `3. Disagreement / Non-Response`, text: `Failure: Queue age is hidden; silence risks being treated as tacit approval or stalls the planner indefinitely.` },
+              { state: `is-warn`, label: `4. Pause &amp; Output Tracing`, text: `At risk: If Maya is also reassigned, stop-concern routing depends on informal personal knowledge.` },
+              { state: `is-fail`, label: `5. Handoff Acceptance Event`, text: `Failure: Shared mailbox shows delivery only—not acceptance by an authorised recipient.` }
+            ]
+          },
+          cover: {
+            summary: `On Leave &middot; Qualified Cover Under Working Agreement`,
+            tagClass: `tag-positive`,
+            tagText: `Resilient`,
+            rows: [
+              { state: `is-ok`, label: `1. Waiting Decision &amp; Authority`, text: `Protected: Designated substitute holds explicit authority, system access, and manager-protected review capacity.` },
+              { state: `is-ok`, label: `2. Visible Evidence &amp; Limits`, text: `Verified: Substitute already passed a live-screen rehearsal on an unresolved pack before leave began.` },
+              { state: `is-ok`, label: `3. Disagreement / Non-Response`, text: `Protected: If cover is unavailable, pack stays visibly unaccepted; missed review dates trigger automatic escalation.` },
+              { state: `is-ok`, label: `4. Pause &amp; Output Tracing`, text: `Protected: Stop-concern channel remains open to all participants; Maya suspends runs and ops traces active packs.` },
+              { state: `is-ok`, label: `5. Handoff Acceptance Event`, text: `Protected: Case record preserves prior decisions and unresolved questions—never buried in a personal inbox.` }
+            ]
+          }
+        }
+      },
+      insurance: {
+        title: `Transfer Exercise &middot; Claims Evidence Summary`,
+        context: `An agent prepares a claims evidence summary. A claims handler accepts its accuracy for assessment; an authorised claims role decides coverage under policy rules.`,
+        conditions: {
+          present: {
+            summary: `Owner Present &middot; Handler &amp; Coverage Separated`,
+            tagClass: `tag-positive`,
+            tagText: `Operational`,
+            rows: [
+              { state: `is-ok`, label: `1. Waiting Decision &amp; Authority`, text: `Handler accepts summary accuracy for assessment; authorised claims officer holds coverage authority.` },
+              { state: `is-ok`, label: `2. Visible Evidence &amp; Limits`, text: `Summary states open policy exclusions clearly so sending it forward is never mistaken for coverage approval.` },
+              { state: `is-ok`, label: `3. Disagreement / Non-Response`, text: `Handler returns incomplete summaries without needing to disprove coverage eligibility.` },
+              { state: `is-ok`, label: `4. Pause &amp; Output Tracing`, text: `Claims lead can halt automated summary generation and trace assessments issued under a flawed version.` },
+              { state: `is-ok`, label: `5. Handoff Acceptance Event`, text: `Coverage role logs receipt of the assessed summary and open policy question.` }
+            ]
+          },
+          inbox: {
+            summary: `On Leave &middot; Handler Absence Without Qualified Cover`,
+            tagClass: `tag-error`,
+            tagText: `Boundary Failure`,
+            rows: [
+              { state: `is-fail`, label: `1. Waiting Decision &amp; Authority`, text: `Failure: Handler is absent; claims officer receives raw agent summaries assuming accuracy was already vetted.` },
+              { state: `is-fail`, label: `2. Visible Evidence &amp; Limits`, text: `Failure: Substitute handler cannot identify which coverage questions remain unresolved versus verified.` },
+              { state: `is-fail`, label: `3. Disagreement / Non-Response`, text: `Failure: Ageing claims wait silently in an unmonitored queue with no escalation trigger.` },
+              { state: `is-warn`, label: `4. Pause &amp; Output Tracing`, text: `At risk: Unverified summaries influence downstream coverage rulings before a defect is diagnosed.` },
+              { state: `is-fail`, label: `5. Handoff Acceptance Event`, text: `Failure: File transfer looks like coverage clearance because no acknowledgement state separates them.` }
+            ]
+          },
+          cover: {
+            summary: `On Leave &middot; Rehearsed Handler Cover`,
+            tagClass: `tag-positive`,
+            tagText: `Resilient`,
+            rows: [
+              { state: `is-ok`, label: `1. Waiting Decision &amp; Authority`, text: `Protected: Authorised backup handler holds protected capacity and assessment sign-off rights.` },
+              { state: `is-ok`, label: `2. Visible Evidence &amp; Limits`, text: `Verified: Substitute demonstrated during rehearsal they can spot both the open question and coverage owner.` },
+              { state: `is-ok`, label: `3. Disagreement / Non-Response`, text: `Protected: Uncovered claims stay flagged in queue and escalate on deadline rather than closing by silence.` },
+              { state: `is-ok`, label: `4. Pause &amp; Output Tracing`, text: `Protected: Any participant can trigger a stop concern; affected assessments are traced by summary version.` },
+              { state: `is-ok`, label: `5. Handoff Acceptance Event`, text: `Protected: Coverage decision logs explicit reliance on the accepted summary version.` }
+            ]
+          }
+        }
+      }
+    };
+
+    const ESCALATION_STEPS = [
+      {
+        title: `01 &middot; Any Participant Raises a Stop Concern`,
+        owner: `Any pilot participant (Nadia, Hana, Ahmed, Maya, or Ops)`,
+        detail: `Pausing does not require building a political campaign or proving a defect in full first. Anyone can flag an unexpected output, boundary drift, or unresolved reliance concern through the agreed stop-concern channel.`
+      },
+      {
+        title: `02 &middot; Suspend Execution &amp; Trace In-Use Packs`,
+        owner: `Maya (Pilot Lead) + Operational Owner`,
+        detail: `Maya immediately suspends further pilot releases or automated runs. Simultaneously, the operational owner traces any packs already handed off or relied upon by planners so silent downstream errors do not spread.`
+      },
+      {
+        title: `03 &middot; Classify Whether Repair or Restart Is Material`,
+        owner: `Existing Incident &amp; Change Owner`,
+        detail: `Materiality is judged under established bank incident and change governance—not ad-hoc optimism. If the classification itself is disputed, the affected pilot work remains paused until resolved.`
+      },
+      {
+        title: `04 &middot; Challenge Material Boundary Changes`,
+        owner: `David (Chief Risk Officer) via Established Escalation Route`,
+        detail: `Second-line risk and compliance challenge any proposed boundary change, technical fix, and operational control under their assigned mandates before a restart can be considered.`
+      },
+      {
+        title: `05 &middot; Delegated Material Restart Decision`,
+        owner: `Sarah (Chief Digital Officer)`,
+        detail: `Sarah decides a material restart only after receiving three concrete inputs: evidence of technical repair, operational readiness confirmation, and the required risk review.`
+      }
+    ];
+
+    const GOVERNANCE_ANCHORS = [
+      {
+        id: `iia`,
+        category: `governance`,
+        short: `IIA Three Lines Model (2026)`,
+        badge: `Governance`,
+        finding: `The Institute of Internal Auditors&rsquo; July 2026 Three Lines Model separates management&rsquo;s responsibility for objectives and risk management (first line), specialist support and challenge (second line), and independent assurance by internal audit (third line).`,
+        limit: `Governance roles depend on the bank&rsquo;s actual reporting lines and mandates. A job title alone never tells you which decision authority an individual holds.`,
+        move: `Business and operational owners maintain the service boundary, reserve capacity, and make case decisions; risk and compliance challenge via assigned mandates; internal audit examines controls independently.`
+      },
+      {
+        id: `sr26`,
+        category: `governance`,
+        short: `US Interagency Guidance SR 26-2`,
+        badge: `Banking`,
+        finding: `Issued 17 April 2026 by the Federal Reserve, OCC, and FDIC, revised model risk management guidance accompanying SR 26-2 superseded SR 11-7—and explicitly places generative and agentic AI outside that guidance.`,
+        limit: `Citing SR 26-2 does not validate or exempt an agentic workflow; its own scope excludes generative and agentic systems.`,
+        move: `Check the scope of every cited framework first, then ask risk and compliance specialists which other rules, supervisory expectations (such as subsequent OCC frameworks), and internal controls govern the service.`
+      },
+      {
+        id: `oecd`,
+        category: `governance`,
+        short: `OECD AI Principle 1.5`,
+        badge: `Traceability`,
+        finding: `The OECD connects AI accountability to actors&rsquo; roles and context, calling for traceability of relevant data, processes, and decisions across the lifecycle.`,
+        limit: `This governance principle does not determine legal liability in an individual case.`,
+        move: `Make every decision reconstructable. At Meridian, the record ties one pack version to the reviewer, stated purpose, and limits so a planner knows how far evidence was accepted and where operational authority still sits.`
+      },
+      {
+        id: `euai`,
+        category: `statutory`,
+        short: `EU AI Act (Arts. 14, 26 &amp; 113)`,
+        badge: `Statutory`,
+        finding: `Generally classifies systems assessing natural persons&rsquo; creditworthiness or credit score as high-risk (with a fraud-detection exception). Article 14 mandates design for effective human oversight—ability to disregard, reverse, or stop the system. Article 26 requires deployers to assign oversight to competent, authorised people.`,
+        limit: `Applicability depends on specific use and role. Amended Article 113 (under the 2026 Digital Omnibus on AI) phases in specified high-risk rules from 2 December 2027 (Annex III) and 2 August 2028 (Annex I).`,
+        move: `If specialists confirm these provisions apply, walk one hard case with the designated overseer. Test what they can see, what they can change, and how they stop the work—then return unresolved gaps to the service owner.`
+      },
+      {
+        id: `colorado`,
+        category: `statutory`,
+        short: `Colorado SB 26-189`,
+        badge: `Statutory`,
+        finding: `Enacted in May 2026 (replacing postponed SB 24-205), SB 26-189 sets requirements starting 1 January 2027 for covered automated decision-making technology that materially influences consequential financial or lending decisions, including a right to request meaningful human review and reconsideration.`,
+        limit: `The statute defines covered uses and specified exemptions; naming financial services does not automatically settle whether a given internal workflow is covered.`,
+        move: `Ask counsel or compliance to record the applicable statutory text, deadline, and accountable owner—then trace how a real customer request reaches a reviewer authorised to reconsider the outcome.`
+      },
+      {
+        id: `sixbanks`,
+        category: `precedent`,
+        short: `Six Banks Agentic Commerce`,
+        badge: `Industry`,
+        finding: `In September 2026, Commonwealth Bank of Australia, ASB, Bank of America, Capital One, ING, and NatWest published shared principles for trusted agentic commerce covering transparency, safety, privacy and data, choice, and interoperability.`,
+        limit: `The paper states a voluntary industry position; implementation was left for further work and no operating results were reported.`,
+        move: `Take one prospective transaction and establish which participant verifies customer choice, verifies authority to act, and handles disputes—then write that answer into the inter-participant agreement.`
+      },
+      {
+        id: `aircanada`,
+        category: `precedent`,
+        short: `Moffatt v. Air Canada (2024)`,
+        badge: `Case Law`,
+        finding: `British Columbia&rsquo;s Civil Resolution Tribunal held Air Canada liable for negligent misrepresentation after its website chatbot gave inaccurate bereavement-fare advice, rejecting the airline&rsquo;s attempt to distance itself from information supplied on its own site.`,
+        limit: `A small-claims tribunal decision on specific facts and reliance; it did not establish the underlying model architecture or bind other jurisdictions.`,
+        move: `Identify the service owner accountable for information communicated through the interface, and give both customers and staff a direct route to challenge and correct inaccurate answers.`
+      }
+    ];
+
+    const OBJECTIONS = [
+      {
+        objection: `&ldquo;If we name every decision, we will create more bureaucracy than the old process.&rdquo;`,
+        response: `&ldquo;We are clarifying the decisions people already make. We can keep the record short and keep routine work with the relevant role. The alternative is to discover the boundaries again whenever a difficult case crosses them.&rdquo;`,
+        diagnosis: `Clarity reduces unnecessary escalation while exposing genuine missing decisions that should never have been bypassed.`
+      },
+      {
+        objection: `&ldquo;Why does our executive sponsor have to approve routine lookups?&rdquo;`,
+        response: `If a working agreement forces a sponsor to approve routine lookups, the agreement assigned that decision at the wrong organisational level.`,
+        diagnosis: `Reassign routine release decisions under intake policy to the operational or pilot lead, reserving sponsor attention for priority and capacity trade-offs.`
+      },
+      {
+        objection: `&ldquo;Every time a reviewer returns an incomplete pack, it triggers a committee.&rdquo;`,
+        response: `If a reviewer cannot resolve an ordinary return reason without convening a committee, the delegation is incomplete.`,
+        diagnosis: `Name the specific return reason and the individual role empowered to settle it, keeping the waiting case visible without committee overhead.`
+      }
+    ];
+
+    let currentChainStep = 0;
+    let currentChainDir = `forward`;
+    let currentRehearsalCase = `meridian`;
+    let currentRehearsalCond = `inbox`;
+    let currentAnchorFilter = `all`;
+    let currentAnchorId = `iia`;
+
+    function selectStakeholder(key) {
+      const keys = [`maya`, `ahmed`, `nadia`, `planner`];
+      keys.forEach(function (k) {
+        const btn = document.getElementById(`role-btn-${k}`);
+        if (btn) btn.setAttribute(`aria-pressed`, k === key ? `true` : `false`);
+      });
+      const data = STAKEHOLDERS[key];
+      const target = document.getElementById(`stakeholder-detail`);
+      if (!target || !data) return;
+      target.innerHTML =
+        `<div class="meta-pair" style="border-top:0;padding-top:0;">` +
+        `<span class="meta-key">${data.role}</span>` +
+        `<p class="meta-val"><strong>What they thought &ldquo;Approved&rdquo; meant:</strong> ${data.assumed}</p>` +
+        `</div>` +
+        `<div class="meta-pair">` +
+        `<span class="meta-key">Where the assumption breaks</span>` +
+        `<p class="meta-val">${data.missing}</p>` +
+        `</div>` +
+        `<div class="meta-pair">` +
+        `<span class="meta-key">Clarified decision right</span>` +
+        `<p class="meta-val" style="color:var(--positive);font-weight:500;">${data.repaired}</p>` +
+        `</div>`;
+    }
+
+    function setChainStep(idx) {
+      currentChainStep = idx;
+      renderChain();
+    }
+
+    function setChainDirection(dir) {
+      currentChainDir = dir;
+      const fwd = document.getElementById(`dir-btn-fwd`);
+      const bwd = document.getElementById(`dir-btn-bwd`);
+      if (fwd) fwd.setAttribute(`aria-pressed`, dir === `forward` ? `true` : `false`);
+      if (bwd) bwd.setAttribute(`aria-pressed`, dir === `backward` ? `true` : `false`);
+      renderChain();
+    }
+
+    function handleNodeKey(e, idx) {
+      if (e.key === `Enter` || e.key === ` `) {
+        e.preventDefault();
+        setChainStep(idx);
+      }
+    }
+
+    function renderChain() {
+      for (let i = 0; i < CHAIN_STAGES.length; i++) {
+        const btn = document.getElementById(`stage-btn-${i}`);
+        if (btn) btn.setAttribute(`aria-pressed`, i === currentChainStep ? `true` : `false`);
+        const node = document.getElementById(`node-${i}`);
+        if (node) {
+          const box = node.querySelector(`rect.node-box`);
+          if (box) {
+            if (i === currentChainStep) {
+              box.setAttribute(`fill`, `var(--primary-container)`);
+              box.setAttribute(`stroke`, `var(--primary)`);
+              box.setAttribute(`stroke-width`, `2.5`);
+            } else {
+              box.setAttribute(`fill`, `var(--surface-container-low)`);
+              box.setAttribute(`stroke`, `var(--outline)`);
+              box.setAttribute(`stroke-width`, `1.5`);
+            }
+          }
+          const dimmed = currentChainDir === `forward` ? i > currentChainStep : i < currentChainStep;
+          node.style.opacity = dimmed ? `0.55` : `1`;
+        }
+      }
+
+      const connectors = [`conn-0-1`, `conn-1-2`, `conn-2-3`, `conn-3-4`];
+      connectors.forEach(function (cid, idx) {
+        const path = document.getElementById(cid);
+        if (!path) return;
+        const active = currentChainDir === `forward`
+          ? idx < currentChainStep
+          : idx >= currentChainStep;
+        path.setAttribute(`stroke`, active ? (currentChainDir === `forward` ? `var(--primary)` : `var(--tertiary)`) : `var(--data-context)`);
+        path.setAttribute(`stroke-width`, active ? `2.5` : `1.5`);
+      });
+
+      const s = CHAIN_STAGES[currentChainStep];
+      const insp = document.getElementById(`chain-inspector`);
+      if (!insp || !s) return;
+      insp.innerHTML =
+        `<div>` +
+        `<div class="meta-key">${s.stage}</div>` +
+        `<p class="meta-val" style="margin-top:var(--space-xs);font-weight:600;">${s.lane}</p>` +
+        `<p class="meta-val" style="margin-top:var(--space-xs);">${s.decision}</p>` +
+        `</div>` +
+        `<div>` +
+        `<div class="meta-key">${currentChainDir === `forward` ? `What This Decision Permits` : `Traceability Audit Question (Backwards)`}</div>` +
+        `<p class="meta-val" style="margin-top:var(--space-xs);">${currentChainDir === `forward` ? s.permits : s.auditQuestion}</p>` +
+        `</div>` +
+        `<div>` +
+        `<div class="meta-key">Evidence Retained in Record</div>` +
+        `<p class="meta-val" style="margin-top:var(--space-xs);">${s.evidence}</p>` +
+        `</div>`;
+    }
+
+    function selectSignoff(idx) {
+      for (let i = 0; i < SIGNOFFS.length; i++) {
+        const btn = document.getElementById(`signoff-btn-${i}`);
+        if (btn) btn.setAttribute(`aria-pressed`, i === idx ? `true` : `false`);
+      }
+      const item = SIGNOFFS[idx];
+      const target = document.getElementById(`signoff-detail`);
+      if (!target || !item) return;
+      target.innerHTML =
+        `<div class="meta-pair" style="border-top:0;padding-top:0;">` +
+        `<span class="meta-key">Label to Question</span>` +
+        `<p class="meta-val"><strong>${item.vague}</strong> &mdash; ${item.risk}</p>` +
+        `</div>` +
+        `<div class="meta-pair">` +
+        `<span class="meta-key">More Precise Decision</span>` +
+        `<p class="meta-val" style="color:var(--primary);font-weight:600;">${item.precise}</p>` +
+        `</div>` +
+        `<div class="meta-pair">` +
+        `<span class="meta-key">Evidence to Retain</span>` +
+        `<p class="meta-val">${item.retained}</p>` +
+        `</div>`;
+    }
+
+    function setRehearsalCase(caseKey) {
+      currentRehearsalCase = caseKey;
+      const m = document.getElementById(`case-btn-meridian`);
+      const ins = document.getElementById(`case-btn-insurance`);
+      if (m) m.setAttribute(`aria-pressed`, caseKey === `meridian` ? `true` : `false`);
+      if (ins) ins.setAttribute(`aria-pressed`, caseKey === `insurance` ? `true` : `false`);
+      renderRehearsal();
+    }
+
+    function setRehearsalCondition(condKey) {
+      currentRehearsalCond = condKey;
+      const p = document.getElementById(`cond-btn-present`);
+      const i = document.getElementById(`cond-btn-inbox`);
+      const c = document.getElementById(`cond-btn-cover`);
+      if (p) p.setAttribute(`aria-pressed`, condKey === `present` ? `true` : `false`);
+      if (i) i.setAttribute(`aria-pressed`, condKey === `inbox` ? `true` : `false`);
+      if (c) c.setAttribute(`aria-pressed`, condKey === `cover` ? `true` : `false`);
+      renderRehearsal();
+    }
+
+    function renderRehearsal() {
+      const scenario = REHEARSAL_DATA[currentRehearsalCase];
+      if (!scenario) return;
+      const view = scenario.conditions[currentRehearsalCond];
+      const header = document.getElementById(`rehearsal-header`);
+      const list = document.getElementById(`rehearsal-status-list`);
+      if (!header || !list || !view) return;
+
+      header.innerHTML =
+        `<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--space-sm);">` +
+        `<span class="meta-key">${scenario.title}</span>` +
+        `<span class="tag ${view.tagClass}">${view.tagText}</span>` +
+        `</div>` +
+        `<p style="margin:var(--space-xs) 0 0;font-weight:600;color:var(--primary);">${view.summary}</p>` +
+        `<p style="margin:var(--space-xs) 0 0;font-size:0.9375rem;color:var(--on-surface-variant);">${scenario.context}</p>`;
+
+      list.innerHTML = view.rows.map(function (r) {
+        return `<div class="status-row ${r.state}">` +
+          `<span class="meta-key">${r.label}</span>` +
+          `<p style="margin:0;font-size:0.9375rem;">${r.text}</p>` +
+          `</div>`;
+      }).join(``);
+    }
+
+    function updateChecklist() {
+      let passed = 0;
+      for (let i = 0; i < 5; i++) {
+        const box = document.getElementById(`chk-${i}`);
+        if (box && box.checked) passed++;
+      }
+      const verdict = document.getElementById(`checklist-verdict`);
+      if (!verdict) return;
+      if (passed === 5) {
+        verdict.innerHTML =
+          `<span class="tag tag-positive" style="justify-self:start;">5 of 5 Verified</span>` +
+          `<p class="meta-val">All five absence-rehearsal conditions pass. Keep uncovered queues visible and re-test whenever sources or interfaces change.</p>`;
+      } else {
+        verdict.innerHTML =
+          `<span class="tag tag-error" style="justify-self:start;">${passed} of 5 Verified &middot; Repair Required</span>` +
+          `<p class="meta-val">Record each missing condition (authority, access, time, or escalation) and take it to the role able to repair it before wider release.</p>`;
+      }
+    }
+
+    function selectEscalation(idx) {
+      for (let i = 0; i < ESCALATION_STEPS.length; i++) {
+        const btn = document.getElementById(`esc-btn-${i}`);
+        if (btn) btn.setAttribute(`aria-pressed`, i === idx ? `true` : `false`);
+      }
+      const step = ESCALATION_STEPS[idx];
+      const detail = document.getElementById(`escalation-detail`);
+      if (!detail || !step) return;
+      detail.innerHTML =
+        `<div class="meta-pair" style="border-top:0;padding-top:0;">` +
+        `<span class="meta-key">${step.title} &middot; Owner: ${step.owner}</span>` +
+        `<p class="meta-val">${step.detail}</p>` +
+        `</div>`;
+    }
+
+    function filterAnchors(cat) {
+      currentAnchorFilter = cat;
+      const filters = {
+        all: `gov-filter-all`,
+        governance: `gov-filter-gov`,
+        statutory: `gov-filter-law`,
+        precedent: `gov-filter-case`
+      };
+      Object.keys(filters).forEach(function (k) {
+        const btn = document.getElementById(filters[k]);
+        if (btn) btn.setAttribute(`aria-pressed`, k === cat ? `true` : `false`);
+      });
+
+      const visible = GOVERNANCE_ANCHORS.filter(function (a) {
+        return cat === `all` || a.category === cat;
+      });
+      if (visible.length > 0 && !visible.some(function (a) { return a.id === currentAnchorId; })) {
+        currentAnchorId = visible[0].id;
+      }
+      renderAnchorList(visible);
+      renderAnchorDetail();
+    }
+
+    function selectAnchor(id) {
+      currentAnchorId = id;
+      const visible = GOVERNANCE_ANCHORS.filter(function (a) {
+        return currentAnchorFilter === `all` || a.category === currentAnchorFilter;
+      });
+      renderAnchorList(visible);
+      renderAnchorDetail();
+    }
+
+    function renderAnchorList(visible) {
+      const list = document.getElementById(`anchor-list`);
+      if (!list) return;
+      list.innerHTML = visible.map(function (a) {
+        const active = a.id === currentAnchorId ? `true` : `false`;
+        return `<button type="button" class="btn-tab anchor-btn" aria-pressed="${active}" onclick="selectAnchor('${a.id}')">` +
+          `<span>${a.short}</span>` +
+          `<span class="tag">${a.badge}</span>` +
+          `</button>`;
+      }).join(``);
+    }
+
+    function renderAnchorDetail() {
+      const target = document.getElementById(`anchor-detail`);
+      const item = GOVERNANCE_ANCHORS.find(function (a) { return a.id === currentAnchorId; });
+      if (!target || !item) return;
+      target.innerHTML =
+        `<div style="display:flex;justify-content:space-between;align-items:center;gap:var(--space-sm);">` +
+        `<span class="meta-key">${item.short}</span>` +
+        `<span class="tag">${item.badge}</span>` +
+        `</div>` +
+        `<div class="bilingual-triad">` +
+        `<div class="triad-block">` +
+        `<span class="meta-key">The Finding</span>` +
+        `<p class="meta-val">${item.finding}</p>` +
+        `</div>` +
+        `<div class="triad-block">` +
+        `<span class="meta-key">The Evidence Limit</span>` +
+        `<p class="meta-val">${item.limit}</p>` +
+        `</div>` +
+        `<div class="triad-block is-move">` +
+        `<span class="meta-key" style="color:var(--positive);">The Bilingual Move</span>` +
+        `<p class="meta-val">${item.move}</p>` +
+        `</div>` +
+        `</div>`;
+    }
+
+    function selectObjection(idx) {
+      for (let i = 0; i < OBJECTIONS.length; i++) {
+        const btn = document.getElementById(`obj-btn-${i}`);
+        if (btn) btn.setAttribute(`aria-pressed`, i === idx ? `true` : `false`);
+      }
+      const obj = OBJECTIONS[idx];
+      const detail = document.getElementById(`objection-detail`);
+      if (!detail || !obj) return;
+      detail.innerHTML =
+        `<div class="meta-pair" style="border-top:0;padding-top:0;">` +
+        `<span class="meta-key">The Objection</span>` +
+        `<p class="meta-val"><strong>${obj.objection}</strong></p>` +
+        `</div>` +
+        `<div class="meta-pair">` +
+        `<span class="meta-key">The Bilingual Response</span>` +
+        `<p class="meta-val">${obj.response}</p>` +
+        `</div>` +
+        `<div class="meta-pair">` +
+        `<span class="meta-key">What This Reveals</span>` +
+        `<p class="meta-val" style="color:var(--primary);font-weight:500;">${obj.diagnosis}</p>` +
+        `</div>`;
+    }
+
+    function initReveals() {
+      const els = document.querySelectorAll(`.reveal`);
+      if (!(`IntersectionObserver` in window)) {
+        els.forEach(function (el) { el.classList.add(`is-visible`); });
+        return;
+      }
+      const io = new IntersectionObserver(function (entries, obs) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) return;
+          entry.target.classList.add(`is-visible`);
+          obs.unobserve(entry.target);
+        });
+      }, { threshold: 0.1 });
+      els.forEach(function (el) { io.observe(el); });
+    }
+
+    document.addEventListener(`DOMContentLoaded`, function () {
+      selectStakeholder(`maya`);
+      renderChain();
+      selectSignoff(0);
+      renderRehearsal();
+      updateChecklist();
+      selectEscalation(0);
+      filterAnchors(`all`);
+      selectObjection(0);
+      initReveals();
+    });
+  </script>
+</body>
+</html>

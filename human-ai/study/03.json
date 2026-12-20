@@ -1,0 +1,162 @@
+[
+  [
+    "What core operational question must be answered before evaluating an AI agent proposal?",
+    "What is the recipient's unresolved need and current workaround, defined without naming a technology solution?"
+  ],
+  [
+    "A recurring task in a workflow is automatically a good candidate for AI agent execution.",
+    "False. A recurring task must first be evaluated against simpler alternatives, such as fixed rules or data quality fixes."
+  ],
+  [
+    "In workflow intake, how should an exception caused by a stale data extract be handled?",
+    "Route it through a fixed validation and routing rule."
+  ],
+  [
+    "In workflow intake, how should an investigation be routed when a physical fact is missing from digital evidence?",
+    "Hand it off to a human through the operational confirmation process."
+  ],
+  [
+    "When is a bounded AI agent investigation the appropriate mechanism to test in a workflow?",
+    "When the next useful data lookup strictly depends on evidence returned from earlier lookups."
+  ],
+  [
+    "Why is treating all manual work as a single category problematic during service selection?",
+    "It conflates valuable human judgment, repetitive copying, and workarounds created to compensate for broken underlying systems."
+  ],
+  [
+    "What three elements must be explicitly separated in a formal discovery note?",
+    "1. Observation\n2. Explanation\n3. Proposed change"
+  ],
+  [
+    "According to Google's People and AI Guidebook, what is the starting point for AI service design?",
+    "User needs and existing workflows, comparing AI options against simpler rules and assistance."
+  ],
+  [
+    "What is meant by the 'bilingual move' when evaluating AI product claims?",
+    "Translating technical capabilities or empirical study results into specific, recipient-recognized operational changes within a local workflow."
+  ],
+  [
+    "In the Harbour Learning case study, what was the actual obstacle preventing new staff from selecting training modules?",
+    "Uncertainty regarding manager permission for working-hours attendance, rather than a need for personalized AI recommendations."
+  ],
+  [
+    "Why should a baseline comparison for an AI pilot test both methods under identical case ambiguity?",
+    "Testing an AI agent only on complete, simple cases creates an unfair advantage over human processes handling difficult exceptions."
+  ],
+  [
+    "What reported efficiency gain was observed in the 2023 GitHub Copilot study for JavaScript HTTP server completion?",
+    "A 55.8% reduction in average completion time among task completers."
+  ],
+  [
+    "Why can external coding productivity benchmarks (like the 2023 Copilot study) not be directly applied to broad enterprise delivery?",
+    "They measure single, isolated tasks among completers without evaluating code quality, maintenance, operational uncertainty, or repository governance."
+  ],
+  [
+    "What is the recommended operating route when an analyst needs help interpreting complex maintenance notes?",
+    "Assistance with reviewable source references, ensuring the human analyst retains investigative choices."
+  ],
+  [
+    "How should an intake system handle a candidate investigation known to lack a required prerequisite?",
+    "Route it directly to the owner or process capable of supplying the missing prerequisite before initiating automated execution."
+  ],
+  [
+    "What constitutes a 'useful partial finding' in an AI agent investigation?",
+    "A well-supported assembly of evidence that clearly identifies an unexpected data gap without forcing an unverified conclusion."
+  ],
+  [
+    "Why is increasing system prompt confidence an invalid fix for missing physical facts?",
+    "Prompt instructions cannot manufacture physical facts that are absent from permitted source records."
+  ],
+  [
+    "How do operational consequences dictate the required level of evidence for AI outputs?",
+    "Consequential actions (such as ordering parts or changing production records) demand strict evidence and verification, whereas internal draft generation tolerates higher uncertainty."
+  ],
+  [
+    "Why did Meridian refuse to let its hardware investigation pilot recommend a 'winning' serial number record?",
+    "Recommending a winner would hide unconfirmed physical installation gaps from the service planner."
+  ],
+  [
+    "What key distinction should be made when evaluating automated tools for large-scale code migrations?",
+    "Separate highly verifiable, repetitive changes from architectural design choices requiring human engineering review."
+  ],
+  [
+    "What is the 'invisible colleague' risk in AI demonstrations?",
+    "An expert sitting beside the demo who silently provides unrecorded contextual knowledge, making the AI system appear more autonomous than it is."
+  ],
+  [
+    "Why does read-only agent execution fail to eliminate operational risk?",
+    "Downstream reliance on inaccurate read-only outputs can still lead humans to make flawed operational decisions."
+  ],
+  [
+    "What hidden cost subsidy often distorts the reported cost of AI pilot projects?",
+    "Unrecorded evening or overtime labor by domain experts, technical reviewers, and rule maintainers."
+  ],
+  [
+    "Why should composite scoring matrices be used with caution during candidate selection?",
+    "Composite scores can mathematically obscure critical qualitative failures or unresolved operational boundaries."
+  ],
+  [
+    "Which four gates must a team pass before selecting an operating route?",
+    "1. Recognisable need\n2. Obtainable evidence\n3. Contained consequences\n4. Usable capacity"
+  ],
+  [
+    "What evidence must be established for the 'Recognisable Need' gate?",
+    "A clearly identified human recipient, their current workaround, and the specific decision being delayed."
+  ],
+  [
+    "What is the mandatory action if the 'Obtainable Evidence' gate fails during intake evaluation?",
+    "Repair data meaning/access with the owner, narrow the scope, or retain a human fact-finding step."
+  ],
+  [
+    "What key condition must be established for the 'Contained Consequences' gate?",
+    "An explicit action boundary and a defined fallback route for handling uncertainty."
+  ],
+  [
+    "What evidence is required to clear the 'Usable Capacity' gate?",
+    "Demonstrated availability and commitment of time from human reviewers and downstream recipients."
+  ],
+  [
+    "In the 'ordinary batch' diagnostic test, what does an unsupported 'yes' or unknown answer indicate?",
+    "It indicates missing operational preparation that must be resolved before starting the technical implementation."
+  ],
+  [
+    "What standard sentence format should be used to record a candidate selection decision?",
+    "“For this class of requests, we will test this route against this alternative, while retaining these decisions.”"
+  ],
+  [
+    "In Harbour Learning's prototype comparison, how did a multi-agent parallel setup compare to a single-agent setup?",
+    "The multi-agent setup required nearly double the model calls (11 vs 6) and increased human effort (45 min vs 30 min) due to coordination and synthesis."
+  ],
+  [
+    "How should a multi-agent coordinator handle a branch that runs out of call budget or uses inconsistent source versions?",
+    "Mark that branch's contribution as incomplete rather than guessing or fabricating results."
+  ],
+  [
+    "What is the recommended bilingual response to the objection: 'If we choose only a narrow workflow, the pilot will be too small to matter'?",
+    "Explain that a narrow scope provides a manageable place to test real value, review effort, and costs before committing larger investment."
+  ],
+  [
+    "What distinct decision rights were established in Meridian's hardware investigation pilot?",
+    "1. Operational analyst accepts evidence packs\n2. Operational owner establishes physical facts\n3. Engineering maintains environment\n4. Sponsor decides investment"
+  ],
+  [
+    "Why is it important to separate high-frequency cases from high-consequence cases during workflow intake?",
+    "High-frequency low-effort cases often yield little net benefit once review costs are factored in, whereas rare high-consequence cases may require specialized human oversight."
+  ],
+  [
+    "What is the primary objective of 'First Call Monday' action item #1 when receiving an AI feature request?",
+    "Ask for the human need and current workaround without allowing the requester to name an AI product or mechanism."
+  ],
+  [
+    "What is the primary objective of 'First Call Monday' action item #2 during AI candidate evaluation?",
+    "Compare at least one simpler alternative (e.g., a clearer rule, better source data, or assisted UI) on identical case conditions."
+  ],
+  [
+    "What is the primary objective of 'First Call Monday' action item #3 before securing funding for an AI project?",
+    "Explicitly record exclusions (unavailable evidence, retained human decisions, required review capacity) alongside proposed benefits."
+  ],
+  [
+    "The process of evaluating AI agent proposals by checking value, evidence, consequences, and capacity sequentially is managed using the _____ Gates.",
+    "Delegation"
+  ]
+]

@@ -1975,7 +1975,7 @@ _applyZoom() {
 
             if (storedVip) {
                 this.isVipMode = true;
-                if (!previewAmr && !location.hash.startsWith('#tool/')) this.showVipWelcomeBack();
+                if (!window.isSeriesHome && !previewAmr && !location.hash.startsWith('#tool/')) this.showVipWelcomeBack();
                 this._loadVipHistory();
             } else if (urlCode === 'vip_nfc_001') {
                 this.openVipTerminal(urlCode);
@@ -2005,8 +2005,8 @@ _applyZoom() {
 
         
             window.BookRoutes.install(this);
-            this.showLanding = !previewAmr && !window.BookRoutes.valid(params.get('section')) && (window.safeStorage.get('app_entered') !== 'true'
-                || (!location.hash && params.get('welcome') === '1'));
+            this.showLanding = !previewAmr && !window.BookRoutes.valid(params.get('section')) &&
+                (window.isSeriesHome || window.safeStorage.get('app_entered') !== 'true');
             if (previewAmr) window.safeStorage.set('app_entered', 'true');
             this.$nextTick(() => {
                 this._dismissPreloader();
@@ -4156,7 +4156,9 @@ acShowControls() {
   enterApp() {
     window.safeStorage.set('app_entered', 'true');
     const entryUrl = new URL(location.href);
-    if (entryUrl.searchParams.has('welcome')) {
+    if (window.isSeriesHome || entryUrl.searchParams.has('welcome')) {
+        window.isSeriesHome = false;
+        if (!entryUrl.hash && !entryUrl.searchParams.has('section')) entryUrl.searchParams.set('section','ebook');
         entryUrl.searchParams.delete('welcome');
         history.replaceState(history.state, '', entryUrl);
     }

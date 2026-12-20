@@ -1,0 +1,239 @@
+<p class="lead">Three requests reach the same queue: one needs a rule, one may benefit from an agent and one needs a person to establish a missing fact. Routing all three through one pilot makes the demonstration busier and the service harder to run.</p>
+<p>This chapter chooses where agent execution belongs in a service through Meridian Trust’s intake decisions: compare alternatives, test the evidence, select an experiment that matters to its recipient.</p>
+<p>This chapter will help you:</p>
+<ol>
+<li><strong>The problem before the proposal.</strong> Define the service need and baseline before selecting an AI capability.</li>
+<li><strong>The alternatives worth comparing.</strong> Match rules, assistance, agents and human work to different parts of a workflow.</li>
+<li><strong>The selection decision.</strong> A candidate proceeds only when value, evidence, consequences and capacity are each settled; a score may order eligible proposals but must not hide judgment inside a number.</li>
+</ol>
+<h2 id="ch03-s1">IF YOU REMEMBER NOTHING ELSE</h2>
+<p><strong>Select a bounded problem whose result you can evaluate and use.</strong></p>
+<ul>
+<li>A recurring task is not automatically a good candidate for agent execution.</li>
+<li>Examine the simplest adequate alternative, including improving the underlying data or process.</li>
+<li>Missing evidence and unclear authority are reasons to redesign the assignment, not instructions for the model to sound more confident.</li>
+</ul>
+<h2 id="ch03-s2">Three items from the same queue</h2>
+<p>Nadia brought three investigations to the selection session, chosen because they looked alike in intake. All concerned apparent disagreement about ATM hardware; all were labelled data-quality exceptions.</p>
+<p>She opened the first. Its extract was older than policy allowed, so a current approved extract was needed before reading the serial numbers. An elaborate investigation would only rediscover it.</p>
+<p>The second held differently dated records and a maintenance note — possibly a legitimate replacement history. The useful next step depended on the permitted identifier and maintenance lookups.</p>
+<p>The third could not be resolved from the approved digital evidence: the note described a planned visit, with no confirmation the installation had happened. Someone with access to the operational confirmation process had to establish it.</p>
+<p>“We gave these the same label,” Nadia said. “Then we expected the same tool to make progress on all of them.”</p>
+<p>Maya pointed at the first item. “We can detect the stale extract with a rule.”</p>
+<p>Ahmed pointed at the last. “And none of our models can turn a scheduled replacement into proof that it happened.”</p>
+<p>Nadia returned to the middle case. “Here I have to decide where to look next. The result of one lookup changes what I need from the next source. This is the work I want us to test.”</p>
+<p>The pilot’s value is the comparison a reviewer can audit — the agent’s preparation against the existing analyst method — testable even before the software is trusted to act.</p>
+<p>They needed different routes, not a larger vocabulary for the three exceptions.</p>
+<h2 id="ch03-s3">Begin with a person’s unresolved need</h2>
+<p>“Build an agent” is a request for a mechanism. Before agreeing, find the person who needs the result: what can they not do today?</p>
+<p>At Meridian, the useful problem was helping the service planner identify installed hardware so an operational decision could proceed on adequate evidence. A well-written explanation was an intermediate result, valuable only when it helped the right person decide with less searching and fewer handoffs.</p>
+<p>Ask that person to show you one example and their current workaround; resist tidying the process as they explain it. The awkward detour may reveal a dependency the formal workflow omits. “Manual process” tells you little about which effort is necessary and which compensates for a broken system.</p>
+<p>Some manual work is valuable judgment; some is repetitive copying; some exists because two departments never agreed who owns a field. Each calls for a different intervention; if the problem is unowned data, generating more interpretations enlarges the queue around the same unresolved responsibility.</p>
+<p>Write the need in a sentence the recipient recognises. For Meridian: “The service planner needs enough evidence about installed hardware to decide what operational step can proceed.” Keep it visible during selection.</p>
+<h2 id="ch03-s4">Use the discovery behind the repair</h2>
+<p>At the selection session Hana brings back the observation that had prompted the repair — the source-navigation fix that now makes the links open at the cited record: faster preparation had still left the planner another conversation connecting a conclusion to its dated installation evidence — avoidable reconstruction for the recipient.</p>
+<p>The discovery note separates <strong>observation</strong>, <strong>explanation</strong> and <strong>proposed change</strong>. The planner could not locate the relevant record without help. Poor reference navigation was one explanation to test; opening the cited record while preserving its identifier and date was the proposed repair. If the installation fact itself was absent, better navigation would not supply it.</p>
+<p>An earlier paper walkthrough exposed that limit: the planner could follow the source link but could not confirm an installation described only as scheduled. Before implementing the repair, the team narrowed its promise — remove unnecessary searching, retain the route for missing facts.</p>
+<p>When selecting your next experiment, identify the observation that would reverse the proposal. If the recipient can already use the result easily, a new presentation deserves little priority; if the source cannot establish the fact, investigate the source or handoff instead. Chapter 7 applies this question to a different intake constraint.</p>
+<h3>Start with the need — Google’s People and AI Guidebook</h3>
+<p><strong>The finding.</strong> Google’s design guidance begins with user needs and existing workflows. It asks teams to compare AI with simpler rules and to weigh automation alongside assistance. <a class="citation" id="ch03-ref1-1" href="#ch03-note1">[1]</a></p>
+<p><strong>The evidence limit.</strong> The guide offers design methods. It does not establish performance for a specific agent or service.</p>
+<p><strong>The bilingual move.</strong> Write the proposed benefit in terms the recipient recognises. For Meridian, that meant watching a planner and an analyst use an investigation and comparing what they could do next.</p>
+<h3>Harbour Learning: alternatives before an agent</h3>
+<p>At Harbour Learning, a fictional staff-training provider, the choice begins with a question from new employees.</p>
+<p>A product lead asks for an AI course recommender because new staff keep asking which introductory module to take. A trainer and a learner examine the workaround: the learner can find a relevant module but cannot tell whether attendance during working hours needs a manager’s agreement; another cannot tell two similarly named modules apart. Those are different obstacles; “people need personalisation” is an explanation to test, not a finding.</p>
+<p>Using approved, anonymised example questions and the current catalogue, the team asks an AI assistant to propose competing options and their assumptions. It suggests a search improvement, a comparison card and a personalised recommendation flow, the last claiming to cut onboarding time in half — an unsupported promise the product lead removes. A fluent option is an idea to examine, not evidence of demand or impact.</p>
+<p>The trainer adds a fourth option the first draft missed: put the attendance rule beside the course choice. Each option becomes a question: is the course hard to find, is the difference between modules unclear, is permission the real obstacle? The assistant helps rewrite the questions and draft cards; people decide which claims the approved sources support.</p>
+<p>They choose a small prototype combining a course comparison with an explicit attendance route. No employee profile is inferred, no enrolment occurs, no manager is contacted by the system. The product lead records why this precedes a recommender and what would reverse it. The next observation must show whether a learner can pick a next step without the trainer explaining the card; learning outcomes and wider adoption remain unknown.</p>
+<p>This use of AI expands the team’s options while leaving the problem open to correction: an assistant can co-create a prototype without becoming an agent executing the training process.</p>
+<h3>Harbour Learning changes the next item</h3>
+<p>The product lead brings the AI-assisted comparison card to a learner with an approved example question. The learner distinguishes the modules and reads “self-paced” as permission to attend during working hours. The card clarifies the course choice while leaving the attendance question unresolved.</p>
+<p>The trainer splits course format and attendance authority into separate fields. In the next walkthrough the learner finds the module and the route for getting a manager’s agreement. Recommending a course can wait while the team tests that route.</p>
+<p>The product lead moves the next backlog item from personalised ranking to making the attendance rule and responsible contact visible beside the catalogue. That slice needs a content owner, a versioned policy link, accessible comparison text and an unresolved-approval example; ranking stays below it; the two-module ambiguity is kept for a later check — one walkthrough has not settled the service.</p>
+<p>The trainer gives up a planned recommendation demo to test that slice, so the decision has a cost somebody can name. If the current rule and a clear comparison solve the problem, the simpler service needs no recommendation agent.</p>
+<h2 id="ch03-s5">Establish a usable comparison</h2>
+<p>For the hardware investigation, the team examined how an analyst gathered the permitted records and prepared a handoff, recording useful outputs, missing evidence and the effort of making results usable, plus differences between straightforward and ambiguous cases.</p>
+<p>Keep the conditions with the result. Did both approaches receive the same approved records? Did either depend on an expert explaining a field? Was it straightforward or ambiguous? A new method tested only on complete cases receives an easier assignment than an old one used on every difficult exception; a pilot with senior experts on call receives support ordinary operation lacks.</p>
+<p>For Nadia’s middle case, the comparison needed to include preparation and review. Could the agent assemble a history she could evaluate with less avoidable work, and did it preserve unresolved questions? A fluent answer to a supplied example could not answer them.</p>
+<h3>One coding task is not the whole job</h3>
+<p>A design guide asks what a person needs and whether AI is a suitable method. This experiment asks a narrower question: what happened on one defined task. Put the two together to design a local test, not a product strategy.</p>
+<p><strong>The finding.</strong> A controlled experiment reported in February 2023 recruited 95 professional programmers to implement an HTTP server in JavaScript. Seventy completed the task and survey, 35 in each group; among completers, the group with GitHub Copilot had a reported average completion time 55.8 per cent lower than the control group, with a 95 per cent confidence interval of 21 per cent–89 per cent. <a class="citation" id="ch03-ref2-1" href="#ch03-note2">[2]</a></p>
+<p><strong>The evidence limit.</strong> The study did not examine code quality. The completion-time estimate is conditional on the 70 completers, has a wide interval, and the authors included GitHub and Microsoft Research affiliations. It establishes no corresponding gain for maintaining repositories, resolving operational uncertainty or managing a delivery service, and Copilot there was an AI pair programmer — not evidence that more autonomous execution is better.</p>
+<p><strong>The bilingual move.</strong> Put the experimental task beside your proposed assignment and compare the user’s familiarity, inputs, quality conditions and work after generation. The useful question is which local experiment could show your workflow benefits. The result belongs beside Chapter 2’s different study setting, not in a contest over percentages.</p>
+<h2 id="ch03-s6">Choose the mechanism at the level of the task</h2>
+<p>The service needs no single mode of work: Meridian could keep fixed validation at intake, use an agent for a bounded investigation and require a person to resolve the operational exception.</p>
+<div class="table-wrap" id="table-3-1"><table>
+<caption>Table 3.1. Different routes through one service</caption>
+<thead><tr>
+<th scope="col">Situation</th>
+<th scope="col">First approach to test</th>
+<th scope="col">Why it fits</th>
+</tr></thead><tbody>
+<tr><th scope="row">An extract fails a defined freshness condition</th>
+<td>A fixed validation and routing rule</td>
+<td>The condition is explicit and repeatable</td>
+</tr>
+<tr><th scope="row">An analyst needs help understanding a maintenance note</th>
+<td>Assistance with reviewable source references</td>
+<td>A person retains the investigative choices</td>
+</tr>
+<tr><th scope="row">The next useful lookup depends on returned evidence</th>
+<td>Bounded agent investigation</td>
+<td>Adaptive selection may reduce repeated manual preparation</td>
+</tr>
+<tr><th scope="row">A physical installation fact is absent from permitted evidence</th>
+<td>Handoff through the operational confirmation process</td>
+<td>The missing fact must be established outside the pilot</td>
+</tr>
+</tbody></table></div>
+<p>Apply the table to an actual request and explain why its route fits, combining routes where needed and revisiting when source quality or case types change. Better data may remove the ambiguity that justified an agent; a freshness rule can remain a rule and do its job.</p>
+<p>If the simpler route fails, record the unmet condition and the service need still waiting, then decide whether to repair that route, test another bounded approach or change the commitment. Failure alone does not show an agent can meet the condition.</p>
+<p>If adaptive investigation remains worth testing, compare one agent with any parallel investigators and a coordinator: branch assignment, conflicting sources, synthesis, shared limits and human checking. The sequence beginning in <strong>Harbour Learning: alternatives before an agent</strong> follows it: extra agents need a reason grounded in the work, not a more impressive demonstration.</p>
+<h3>Citi: starting with a task engineers can review</h3>
+<p><strong>The finding.</strong> In February 2024 American Banker reported that Citi was preparing a Copilot rollout roadmap for its developer population of about 40,000. Citi later confirmed it was rolling out tools including GitHub Copilot. Industry reporting described other large banks exploring coding assistants. <a class="citation" id="ch03-ref3-1" href="#ch03-note3">[3]</a><a class="citation" id="ch03-ref4-1" href="#ch03-note4">[4]</a></p>
+<p><strong>The evidence limit.</strong> The initial figure described the planned population. It establishes neither actual use by that many developers nor measured results from the rollout.</p>
+<p><strong>The bilingual move.</strong> Start by identifying the change an engineer can inspect before it reaches a shared codebase. Retain normal review and measure the work it takes to get an acceptable result.</p>
+<h3>ANZ: a controlled trial before scale</h3>
+<p><strong>The finding.</strong> In October 2023 ANZ’s chief technology officer Tim Hogarth reported around 1,000 engineers using GitHub Copilot and a target of roughly 3,000 by the end of the financial year. Before widening use, the bank timed around 105 artificial programming problems with and without the tool. It reported that some work was completed up to 50 per cent faster and said early use excluded confidential and restricted data. <a class="citation" id="ch03-ref5-1" href="#ch03-note5">[5]</a></p>
+<p><strong>The evidence limit.</strong> The limits are equally instructive: the figure covers a bounded set of artificial problems, not production engineering, and it is a single bank-reported trial.</p>
+<p><strong>The bilingual move.</strong> Choose tasks your engineers can inspect under realistic data permissions. Record the quality and review effort needed before deciding whether to widen the trial.</p>
+<h2 id="ch03-s7">Look for evidence the system can actually obtain</h2>
+<p>Watch for the expert beside the demonstration who explains an abbreviation, opens an unofficial spreadsheet or supplies a remembered operational fact; their contribution disappears from the proposed workflow as the model produces its convincing account.</p>
+<p>Keep it visible; a pilot depending on that contribution must record the person and their capacity, or the agent has inherited an invisible colleague.</p>
+<p>For each candidate, trace the evidence path. Which records are required, and are they available through permitted access? What do dates and status fields mean? Who explains a conflict, and what happens when a required source is unavailable?</p>
+<p>At Meridian, the absence of physical confirmation was an explicit limit: the system could prepare the history and identify the gap, but not close it by averaging two serial numbers, choosing the newer string or treating a planned visit as completed.</p>
+<p>At intake, separate two situations. Route an investigation with a known missing prerequisite to whoever can supply it. If an eligible investigation later discovers an unexpected gap, a well-supported partial finding may be its useful result; screening cannot make every unknown visible in advance.</p>
+<p>When a gap recurs, decide whether to add a permitted source, retain a human step or change the scope. More emphatic instructions cannot supply a physical fact the records omit.</p>
+<h2 id="ch03-s8">Consequences change what counts as sufficient</h2>
+<p>The same uncertainty can be tolerable in a draft and unacceptable in a consequential action. An incorrect draft may be caught before use; an accepted but incorrect conclusion sends work the wrong way. Read-only execution reduces some exposure; it does not make downstream reliance harmless.</p>
+<p>Consider what follows the output. Will someone use it to allocate scarce operational capacity, amend a record or contact a customer? Where can a mistake be caught before it matters, and how hard is correction after use?</p>
+<p>Use the answers to decide how much evidence the assignment needs and where a person must decide: a draft for discussion and a finding that guides a parts request deserve different scrutiny from the same system.</p>
+<p>Tariq asked whether the pilot could recommend the preferred hardware record to the planner, so the output would help the next person move rather than leave them two possibilities and no direction.</p>
+<p>Nadia understood the request. “If I were the planner, I would want that too. But if the physical change is unconfirmed, I would still need someone to establish it. We can show the evidence and name that question. Recommending a winner would hide it.”</p>
+<p>“Then make the next question easy to act on,” Tariq said. “I still leave the planner waiting for confirmation, but I do not want a recommendation that hides why.”</p>
+<p>That became part of the narrower promise. Tariq retained an inconvenient operational dependency rather than manufacture a winning record. The planner receives the relevant history and a precise confirmation request — not a confident guess or a vague instruction.</p>
+<h3>Nubank: narrowing an engineering migration</h3>
+<p><strong>The finding.</strong> Nubank used Devin for repetitive migration work in an extract, transform and load (ETL) system with more than six million lines of code. Its engineering account reports work completed in weeks. Cognition’s customer story gives an 8× efficiency figure in its headline and 12× elsewhere, alongside cost savings above 20× for the cited work. Cognition subsequently described Nubank as part of its expansion in Brazil. <a class="citation" id="ch03-ref6-1" href="#ch03-note6">[6]</a><a class="citation" id="ch03-ref7-1" href="#ch03-note7">[7]</a></p>
+<p><strong>The evidence limit.</strong> The figures come from the organisations doing and selling the work. Their different descriptions of efficiency make the example a poor numerical benchmark for another team.</p>
+<p><strong>The bilingual move.</strong> Separate repetitive changes that can be verified from design choices requiring deeper review. Compare the cost of preparing, reviewing and integrating a migration slice under both methods before you extend the assignment.</p>
+<h2 id="ch03-s9">Include the cost of making the pilot usable</h2>
+<p>Before selecting a candidate, ask the people it will depend on to examine it: a valuable task can still make a poor first pilot if access is unresolved, no one can review the evidence or the operational owner cannot join.</p>
+<p>Give an unready candidate a next step — agreement on source ownership, an interface repair or protected acceptance capacity. “Not yet” is useful when someone knows what must change first.</p>
+<p>Make the preparation visible. Tool access, representative cases, source explanations, reviewer availability, exception handlers and rule maintainers all affect feasibility. A pilot borrowing their evenings receives a subsidy its cost report should not conceal.</p>
+<p>Meridian’s smaller batch created space to inspect these conditions. Maya identified a repeated source-navigation problem; Ahmed found a status field needing a clearer business explanation; Nadia identified which case types required the same missing operational confirmation.</p>
+<p>Those findings changed selection. Stale extracts took the validation route; known missing prerequisites went to their owners; ambiguous history cases remained for the experiment, with fewer unsuitable cases competing for Nadia’s attention.</p>
+<h3>Before purchasing the route</h3>
+<p>Ask the supplier to test relevant failures within the proposed access boundary, and require a usable fallback and version-linked case export before accepting dependence. Chapter 12 covers the commercial consequences of model changes, support and exit; a cheap execution price does not settle them.</p>
+<h2 id="ch03-s10">Examine the cases hidden by the average</h2>
+<p>The three cases on Nadia’s screen were more useful than any “average investigation”: each exposed a different dependency. Use the method on your own queue.</p>
+<p>Ask the team to describe the common case, a difficult case and one that should be excluded. A frequent, simple condition may justify a fixed check; a less frequent but expensive investigation may suit adaptive preparation; a rare case with an unavailable source may need an explicit handoff, not a more ambitious instruction.</p>
+<p>Keep frequency and consequence separate. A few consequential cases can deserve significant attention without belonging in the first agent pilot; many low-effort cases create apparent volume but little benefit once review costs count.</p>
+<p>Turn those examples into intake guidance someone outside the selection meeting can use. Ask a colleague to route a few cases and explain the choices; where they hesitate, improve the examples or expose the decision. A category understood only by its authors soon becomes another source of returns.</p>
+<h2 id="ch03-s11">Use scores to support discussion cautiously</h2>
+<p>Use the first volume’s Lighthouse scoring matrix to compare the commercial promise of proposals that pass the delegation gates. Figure 3.1 checks the conditions that must be present first, including permissions, sources and a named acceptance owner.</p>
+<p>For the first selection, I recommend a short written judgment before any composite number: why this candidate deserves a test, which alternative it must improve on and which unresolved condition could stop it starting. Let colleagues disagree with the reasoning.</p>
+<p>If you use a score, explain how weights and thresholds were chosen, and treat them as an author or team heuristic unless validated for the intended purpose. Never let a strong commercial score cancel an unresolved critical boundary.</p>
+<p>If two people disagree about source availability, do not settle it by averaging scores — find out whether the source is available. The disagreement identifies work the selection process must do.</p>
+<h2 id="ch03-s12">The delegation gates</h2>
+<p>Use Figure 3.1 before comparing attractive proposals. The gates organise the selection record without a second approval pack — record evidence once and reference it.</p>
+<figure id="figure-3-1"><img src="chapters/03-1.png" alt="Figure 3.1. Four gates before selecting the operating route" width="1768" height="1478" /><figcaption><strong>Figure 3.1. Four gates before selecting the operating route</strong> Four sequential questions about need, evidence, consequences and capacity precede selection of a suitable operating route and comparison.</figcaption></figure>
+<div class="table-wrap" id="table-3-2"><table>
+<caption>Table 3.2. What each gate must establish</caption>
+<thead><tr>
+<th scope="col">Gate</th>
+<th scope="col">Evidence to bring</th>
+<th scope="col">If it is missing</th>
+</tr></thead><tbody>
+<tr><th scope="row">Recognisable need</th>
+<td>A recipient, current workaround and decision delayed</td>
+<td>Observe the work before choosing technology</td>
+</tr>
+<tr><th scope="row">Obtainable evidence</th>
+<td>Permitted sources with usable meanings and dates</td>
+<td>Repair meaning, purpose and authorised access with the relevant owner, or narrow the scope; retain a human fact-finding step</td>
+</tr>
+<tr><th scope="row">Contained consequences</th>
+<td>An explicit action boundary and response to uncertainty</td>
+<td>Narrow the assignment before execution</td>
+</tr>
+<tr><th scope="row">Usable capacity</th>
+<td>A reviewer, downstream recipient and available time</td>
+<td>Secure participation or reduce release</td>
+</tr>
+</tbody></table></div>
+<p>At Meridian, the gates distinguish an eligible investigation that discovers a new gap from a request already known to lack its current approved extract. The first may produce a useful partial finding; the second needs its prerequisite first.</p>
+<h2 id="ch03-s13">DIAGNOSTIC</h2>
+<h3>The candidate that loses its demonstration</h3>
+<p>Imagine the sponsor, demonstrator and domain expert are unavailable for the next ordinary batch. Ask someone who will receive the work to answer five questions, showing the relevant record or step for each. An unsupported “yes” remains an unknown.</p>
+<ol>
+<li>Can I state the need without naming a product?</li>
+<li>Can I obtain the minimum inputs through approved access?</li>
+<li>Can I distinguish an acceptable finding from a useful handoff and an out-of-scope request?</li>
+<li>Can I identify who checks the result and who decides the downstream action?</li>
+<li>Can I compare the whole effort with one credible alternative?</li>
+</ol>
+<p><strong>Interpretation:</strong> an unknown answer identifies preparation, not an invitation to guess. A missing permission, accountable recipient or way to check a consequential finding prevents starting the route; other gaps may be resolved by narrowing the case class.</p>
+<p><strong>Worked selection:</strong> consider a hypothetical purchasing team comparing supplier records. Fixed matching may handle exact duplicate registration numbers; an assistant may help a buyer interpret a contract; adaptive investigation may assemble permitted evidence when the next lookup depends on what is found. A missing registration number returns to its owner — an agent should not pick a similarly named supplier to keep the workflow moving — and payment approval stays a separate authority.</p>
+<p>Write the resulting choice as a sentence: “For this class of requests, we will test this route against this alternative, while retaining these decisions.” If you cannot finish the sentence, the candidate needs another conversation before it needs another model.</p>
+<h2 id="ch03-s14">The delegation selection record</h2>
+<p>Toolkit Route 1, “Choose useful work”, contains the reusable selection record. Keep the chosen route and the rejected alternatives with the service agreement so cases can point back to the decision.</p>
+<h3>Worked version at Meridian</h3>
+<p><strong>The need:</strong> Help the service planner obtain a usable account of a hardware-identity discrepancy. The current analyst method gathers dated records, investigates relevant history and requests confirmation where necessary.</p>
+<p><strong>The alternatives:</strong> Route stale extracts with an explicit validation rule. Offer assistance for interpreting a supplied note. Test adaptive investigation only where the next permitted lookup depends on earlier findings.</p>
+<p><strong>The evidence and boundaries:</strong> Read approved pilot extracts, identifier history and maintenance metadata. Prepare an evidence pack. Do not infer physical completion from a planned visit, alter a production record, order a part or close a case.</p>
+<p><strong>The acceptance and capacity:</strong> A designated operational analyst accepts or returns the pack. Missing physical confirmation goes through the existing asset-owner process. The release policy respects the available review allocation.</p>
+<p><strong>The experiment:</strong> Compare preparation and review effort for the selected ambiguous-history class, using similar inputs and acceptance conditions. Record useful handoffs as well as accepted conclusions. Route known missing prerequisites elsewhere; allow an investigation that discovers an unexpected gap to return a supported partial finding. Exclude wider action authority; revisit selection when repeated returns reveal a different problem.</p>
+<p><strong>The selection decision:</strong> Test bounded read-only investigation against the current human route for the selected ambiguous-history class, keeping pack acceptance, physical confirmation, source correction and operational action as human decisions. Maya owns selection within the pilot agreement and maintains the evaluation record linked to the Chapter 4 authority entry. Operational and product owners review the evidence after the batch. Material scope or funding changes follow the agreed sponsorship and escalation route. A missing consequential authority, unusable handoff or repeated return from the same task-design gap stops or narrows the test.</p>
+<h3>Harbour Learning compares one agent with several</h3>
+<p>When Harbour returns to the question, the product lead wants an evidence note comparing the course card and attendance guidance with a guided question flow. Could parallel investigators retain disagreement and deliver a synthesis someone can challenge? OpenAI’s evaluation guidance treats coordination and handoffs as additional behaviour to test. <a class="citation" id="ch03-ref8-1" href="#ch03-note8">[8]</a></p>
+<p>For this small question the team could use fixed retrieval with a human comparison, one agent choosing approved lookups, or two bounded investigators with a coordinator. All owe the same usable result: options, relevant source versions, unresolved conflicts and a challengeable recommendation. The number of agents is not a maturity score.</p>
+<p>One investigator examines catalogue descriptions. Another studies the learner-question examples and attendance policy. They share task HLP-01 and a source register naming catalogue version 2 and policy version 4. Each branch gets four calls and the coordinator gets three, making eleven calls available for the whole teaching example. A branch cannot add calls by launching another investigator. The product lead owns the final decision. The engineer controls execution limits.</p>
+<p>The two readings disagree. The catalogue investigator reports that a self-paced course needs no prior agreement. The policy investigator finds that attendance during work hours requires a manager’s agreement. The coordinator carries both claims and their references into review. The trainer confirms that the catalogue describes format, and the policy owner confirms that the policy governs working time. The product lead repairs the note so the learner can see both facts and the route to approval.</p>
+<p>Shared sources, design choices and model weaknesses can affect both branches. When a branch is missing, over budget or using a different source version, the coordinator marks its contribution incomplete. The product lead accepts a narrower note if it supports a useful decision or holds the recommendation. A rerun must use the agreed versions and remaining budget. Preserve the returns and the human correction. Reopen the finding when a relevant source changes.</p>
+<div class="table-wrap" id="table-3-3"><table>
+<caption>Table 3.3. Compare arrangements for the same discovery note. The values are illustrative.</caption>
+<thead><tr>
+<th scope="col">Arrangement</th>
+<th scope="col">Model calls</th>
+<th scope="col">Human effort</th>
+</tr></thead><tbody>
+<tr><th scope="row">Fixed retrieval and human comparison</th>
+<td>0</td>
+<td>35 minutes</td>
+</tr>
+<tr><th scope="row">One agent with approved tools</th>
+<td>6</td>
+<td>30 minutes</td>
+</tr>
+<tr><th scope="row">Two investigators and coordinator</th>
+<td>11</td>
+<td>45 minutes</td>
+</tr>
+</tbody></table></div>
+<p>The teaching figures separate model activity from human effort. Human time includes framing, source checking, conflict resolution and synthesis. The parallel design meets its eleven-call ceiling and takes the most human time. A real cost comparison would also need request sizes, model prices and tool charges. The table does not track elapsed time.</p>
+<p>For the next prototype, the product lead chooses the single-agent arrangement rather than maintaining the parallel design. The apparent five-minute human advantage still needs testing and technology-cost evidence; it establishes neither financial saving nor grounds for production adoption. If fixed retrieval proves adequate, it remains valid. Parallel work may merit another experiment for genuinely separate, time-sensitive searches, with its synthesis burden and limits included.</p>
+<p>The record now explains what the complex design added: branch assignment, shared versions, budget enforcement, joining results, conflict handling and human synthesis. Chapter 7 develops the coordination agreement recording who owns that work. A team removes no coordination by drawing it inside an agent box. Harbour’s parallel branches and Meridian’s human handoffs meet the same test: does the record preserve the decision-relevant difference for the next person?</p>
+<h2 id="ch03-s15">The resistance playbook</h2>
+<p><strong>The Objection</strong></p>
+<p>“If we choose only a narrow workflow, the pilot will be too small to matter.”</p>
+<p><strong>The Bilingual Response</strong></p>
+<p>“The planner has a real problem, and this class of investigations may be worth improving. We can compare the agent with the current method, including review and handoff. If the result is useful, we will have evidence for the next decision. If it is expensive to use, we need to know that while the scope is still small.”</p>
+<p>For your own proposal, replace the planner and investigation with the actual recipient and task, and name why those cases deserve attention. Narrow scope alone is no reason to invest; it gives you a manageable place to test a reason that matters.</p>
+<h2 id="ch03-s16">Meridian chooses the middle case</h2>
+<p>The selection record changed the pilot’s intake: a freshness failure went to fixed validation, a case missing a required operational fact received an explicit handoff, and the agent investigation was reserved for the class where one permitted source usefully determines which lookup follows. Nadia wrote examples of each route using the three investigations that opened the session. Maya checked that the tools reflected the permitted boundary. Ahmed arranged for unresolved source meanings to be recorded rather than repaired privately. The next selector would have more than “data-quality exception” for guidance.</p>
+<p>Tariq asked for the service outcome and excluded scope to appear together in the pilot summary, so the bank would see both the opportunity and the dependency it chose to retain. One service now carried four decision rights: the analyst accepted the evidence pack, an operational owner established a physical fact, Engineering maintained the environment and the sponsor decided which outcome justified investment. Calling all of them “owners” would leave the difficult decisions unresolved.</p>
+<p>When a difficult case crosses those boundaries, the selection session names who decides what happens next; the answer is written down, not implied.</p>
+<h2 id="ch03-s17">YOUR FIRST CALL MONDAY</h2>
+<p><strong>Ask for the need without the solution.</strong> Invite the requester to describe the person waiting, the decision they cannot make and the current workaround — written down before any AI product or agent role.</p>
+<p><strong>Compare one simpler alternative.</strong> Test whether a clearer rule, better source or narrower assisted interaction removes enough of the problem, on similar cases and conditions.</p>
+<p><strong>Write the exclusions beside the benefit.</strong> Record unavailable evidence, retained human decisions and needed review capacity; take an unresolved condition to its owner before any funding or launch commitment.</p>
+<p>Chapter 4 turns the selected workflow into explicit responsibilities: <strong>Who Decides When Agents Act?</strong></p>
+<h2 id="ch03-s18">Chapter sources</h2>
+<p class="source" id="ch03-note1">[1] Google People and AI Research. <em>People and AI Guidebook: User Needs and Defining Success</em>. Guidance on user needs, workflow mapping, AI suitability, automation and augmentation. <a href="https://pair.withgoogle.com/guidebook-v2/chapter/user-needs/">pair.withgoogle.com</a> <a href="#ch03-ref1-1">Return to citation</a>.</p>
+<p class="source" id="ch03-note2">[2] Peng, S., Kalliamvakou, E., Cihon, P., and Demirer, M. <em>The Impact of AI on Developer Productivity: Evidence from GitHub Copilot</em>. February 2023. Controlled experiment on implementing a JavaScript HTTP server; limited task setting, not a general agent-productivity estimate. <a href="https://www.microsoft.com/en-us/research/publication/the-impact-of-ai-on-developer-productivity-evidence-from-github-copilot/">microsoft.com</a> Primary paper: <a href="https://arxiv.org/abs/2302.06590">arxiv.org</a>. Completer counts cross-checked with GitHub, <em>Research: quantifying GitHub Copilot’s impact on developer productivity and happiness</em>, 7 September 2022, updated 21 May 2024; its rounded completion rates corroborate 35 completers per group. <a href="https://github.blog/news-insights/research/research-quantifying-github-copilots-impact-on-developer-productivity-and-happiness/">github.blog</a> <a href="#ch03-ref2-1">Return to citation</a>.</p>
+<p class="source" id="ch03-note3">[3] Penny Crosman, American Banker. <em>Why Citi is rolling out generative AI to all its developers</em>. 27 February 2024. <a href="https://www.americanbanker.com/news/why-citi-is-rolling-out-generative-ai-to-all-its-developers">americanbanker.com</a> See also Citi Ventures, <em>Citi Gen AI Summit 2024 takeaways</em>. <a href="https://www.citi.com/ventures/perspectives/news/citi-gen-ai-summit-2024_gen-ai-citi">citi.com</a> <a href="#ch03-ref3-1">Return to citation</a>.</p>
+<p class="source" id="ch03-note4">[4] Business Insider, August 2026. <em>Everything we know about how the biggest Wall Street banks are using AI</em>. Trade reporting about separate bank strategies. <a href="https://www.businessinsider.com/wall-street-banks-ai-strategy-spending-jpmorgan-citi-goldman-2026">businessinsider.com</a> <a href="#ch03-ref4-1">Return to citation</a>.</p>
+<p class="source" id="ch03-note5">[5] iTnews. <em>ANZ targets 3000 engineers to use GitHub Copilot</em>. October 2023. Trade-press report of an internal controlled trial; speed figures are bank-reported trial results, not audited. <a href="https://www.itnews.com.au/news/anz-targets-3000-engineers-to-use-github-copilot-601195">itnews.com.au</a> <a href="#ch03-ref5-1">Return to citation</a>.</p>
+<p class="source" id="ch03-note6">[6] Nubank, <em>Enhancing engineering workflows with AI: a real-world experience</em>. Engineering account of the migration. <a href="https://building.nubank.com/enhancing-engineering-workflows-with-ai-a-real-world-experience/">building.nubank.com</a> See also Cognition, <em>How Nubank refactors millions of lines of code to improve engineering efficiency with Devin</em>. <a href="https://devin.ai/customers/nubank">devin.ai</a> <a href="#ch03-ref6-1">Return to citation</a>.</p>
+<p class="source" id="ch03-note7">[7] Cognition. <em>Building the Future of Software Engineering in Latin America</em>. 22 September 2026. Company account of customer work and its expansion in Brazil. <a href="https://cognition.com/blog/devin-comes-to-sao-paulo">cognition.com</a> <a href="#ch03-ref7-1">Return to citation</a>.</p>
+<p class="source" id="ch03-note8">[8] OpenAI. <em>Evaluation best practices</em>. Sections on multi-agent architectures and handoff evaluation. <a href="https://developers.openai.com/api/docs/guides/evaluation-best-practices">developers.openai.com</a> <a href="#ch03-ref8-1">Return to citation</a>.</p>

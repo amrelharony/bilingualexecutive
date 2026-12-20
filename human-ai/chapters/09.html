@@ -1,0 +1,216 @@
+<p class="lead">A release decision needs more than an acceptable demonstration; it needs evidence about the particular output, the capability producing it and the operating arrangement sustaining it — evidence the organisation can rely on even when a configuration or supplier changes.</p>
+<p>This chapter will help you:</p>
+<ol>
+<li><strong>Agree what makes a result usable.</strong> Give reviewers a way to accept sound findings and useful unresolved handoffs.</li>
+<li><strong>Test the capability and the operating arrangement.</strong> Use realistic cases, preserve disagreements and decide what the evidence supports.</li>
+<li><strong>Keep acceptance tied to a version.</strong> Revisit the decision when a material source, configuration or supplier changes.</li>
+</ol>
+<h2 id="ch09-s1">IF YOU REMEMBER NOTHING ELSE</h2>
+<p><strong>Done requires a shared account of the result and the evidence supporting it. The agent’s final message cannot supply that agreement on its own.</strong></p>
+<ul>
+<li>A human-accepted, useful handoff can complete the delegated investigation while the operational question remains unresolved.</li>
+<li>Evaluate the workflow on relevant cases, then inspect individual results under the agreed acceptance conditions.</li>
+<li>Keep acceptance traceable to a particular version. A previous approval should not silently attach itself to changed work.</li>
+</ul>
+<h2 id="ch09-s2">Two reasonable reviews</h2>
+<p>Nadia put two decisions beside each other: similar discrepancies had produced an accepted unresolved handoff and a returned pack marked “Cannot confirm correct hardware.”</p>
+<p>The covering reviewer pointed to the screen. “The identity appears before the unresolved status. If the planner reads that as the answer, I would rather return it than pass on a conclusion the evidence cannot support.”</p>
+<p>Maya opened the agreement: an investigation could finish with a useful request for a missing fact, but its status had not survived the reviewer view or cover examples, and the interface invited a reasonable but different interpretation.</p>
+<p>Nadia kept the protective return and both decisions visible, since changing a decision merely to make the records agree would conceal the weakness. The team would repair the presentation and cover examples, then test whether another reviewer recognised the intended use.</p>
+<p>Hana checked the next step. “I can use the handoff to ask the asset owner. The planner must be able to see that question before relying on the identity.”</p>
+<h2 id="ch09-s3">Keep product quality and pack acceptance connected</h2>
+<p>For a Scrum team, the Definition of Done describes the quality required of the product Increment; work not meeting it is not part of that Increment. <a class="citation" id="ch09-ref1-1" href="#ch09-note1">[1]</a> Each operational output still needs acceptance for its intended use: a tested reviewer interface does not pre-accept the packs displayed through it, nor does a good pack establish that the interface is ready for wider exposure.</p>
+<h2 id="ch09-s4">What the intake test established</h2>
+<p>Chapter 7’s intake Sprint gives us a separate product question. Can a requester correct an invalid submission without losing its history? To check the build, the team used six approved examples: complete input, a correctable omission, an unknown identifier, an ambiguous description, an out-of-scope request and a corrected resubmission. Expected routes are stated before testing.</p>
+<p>The first build lost the original submission during correction. The team held exposure, implemented the linked-record route and reran all six examples. The revised build preserved submission history and presented the expected routes, supporting release for that limited use. The unclear help label found at the Sprint Review went back into the backlog. Any missing route or lost history would still block exposure. The intake test had answered a product question. Reviewers still needed a way to judge the investigation packs they would receive.</p>
+<h2 id="ch09-s5">Begin with the intended use of the evidence</h2>
+<p>Start from what the recipient needs to do next and what the output is allowed to support.</p>
+<p>For Meridian’s investigation, the recipient needed to understand the discrepancy, locate the relevant records and identify the unresolved operational fact. If the evidence supported a finding, the pack had to distinguish that finding from an inference; if not, the limitation had to be useful enough for a person to continue.</p>
+<p>The team made the existing acceptance conditions easier to apply through observable examples. The pack should identify the case and relevant asset identifiers; its references should open the source information being described, with dates and context sufficient for the task, distinguish documented events from plans and assumptions, and state unresolved questions and the next appropriate owner rather than hiding them in a confident recommendation.</p>
+<p>These conditions were the team’s starting agreement for the selected pilot class, not a claim that every source contained every business fact a later decision might require. A reference can be genuine and current while its meaning or coverage remains incomplete.</p>
+<p>If a condition says “the agent explains its reasoning well,” ask the reviewer what they would inspect: can they locate the record supporting a material finding, or tell a scheduled event from a completed one? Those questions lead to checks people can apply; an elegant explanation can otherwise reward the system for making weak evidence easy to believe.</p>
+<h2 id="ch09-s6">Give unresolved findings an honest acceptance path</h2>
+<p>The quality discussion turned the existing distinction into descriptions reviewers could apply consistently. A pack could be accepted as an unresolved finding if it accurately showed what the permitted investigation could and could not establish and supplied an actionable handoff; acceptance did not turn the unknown into a fact.</p>
+<p>The team used the following working descriptions — local choices, not universal status names.</p>
+<div class="table-wrap" id="table-9-1"><table>
+<caption>Table 9.1. Different findings lead to different acceptance decisions</caption>
+<thead><tr>
+<th scope="col">Result presented</th>
+<th scope="col">Evidence required for that result</th>
+<th scope="col">Decision that follows</th>
+</tr></thead><tbody>
+<tr><th scope="row">Supported finding</th>
+<td>Relevant references support the stated finding within the task’s scope</td>
+<td>Accept the pack for the stated next use; retain separate operational authority</td>
+</tr>
+<tr><th scope="row">Unresolved finding</th>
+<td>Evidence and limitation are clear; the missing fact and handoff are useful</td>
+<td>Accept the investigation as a handoff while the business question stays open</td>
+</tr>
+<tr><th scope="row">Insufficient pack</th>
+<td>Material references, distinctions or handoff details are missing or unreliable</td>
+<td>Return it with a specific reason; retain the case history</td>
+</tr>
+</tbody></table></div>
+<p>The table did not remove judgment: Nadia could ask whether a disagreement concerned the evidence, the intended use or the meaning of a condition — questions the team could investigate.</p>
+<p>It also improved the return message: “Not enough evidence” could leave the next attempt unchanged, while “The cited note establishes a plan, while the finding describes a completed event” pointed to a specific defect without inviting the model to invent the missing confirmation.</p>
+<h3>Why deployment evidence can fall short</h3>
+<p><strong>The finding.</strong> The US Securities and Exchange Commission’s October 2013 account of Knight Capital’s August 2012 trading incident described defective router functionality, an incorrect code deployment and inadequate controls. Its findings included weaknesses in deployment and testing, response procedures and the review of control effectiveness. The incident generated millions of erroneous orders. <a class="citation" id="ch09-ref2-1" href="#ch09-note2">[2]</a></p>
+<p><strong>The evidence limit.</strong> Knight’s router was conventional automated software, not a generative AI agent. The case does not estimate the failure rate of modern AI or establish that Meridian’s read-only investigation carries the same consequences. Its relevance is the gap between putting a capability into operation and having evidence that the complete operating arrangement is ready.</p>
+<p><strong>The bilingual move.</strong> Ask what the release evidence covers: only that the new component runs, or also that the deployed configuration, downstream controls and response arrangements work together? Preserve both answers rather than letting an impressive demonstration speak for the whole service.</p>
+<h2 id="ch09-s7">Evaluate the capability before trusting the pattern</h2>
+<p>Inspecting one output does not establish how the capability behaves across the work it will encounter; the team also needs a deliberate way to test the proposed system and its changes.</p>
+<p>OpenAI’s evaluation guidance recommends tests that reflect the intended task, relevant examples and human calibration of automated measures. It cautions against judging a system by general benchmarks or the impression that it seems to work. <a class="citation" id="ch09-ref3-1" href="#ch09-note3">[3]</a></p>
+<p>At Meridian, the evaluation set began with cases the people doing the work could explain: a straightforward match, a valid historical difference, an unsupported interpretation and an insufficient-data handback. The team did not assign a correct outcome by copying a prior human decision that had never been examined.</p>
+<p>For each case, they recorded the expected kind of response and why it was appropriate. Some checks could be mechanical, such as whether the referenced identifier matched the supplied case; others required domain judgment about what a maintenance note established. The chosen cases were a learning set, not a claim to represent every possible exception.</p>
+<p>Walk the evaluation case through the review screen. Meridian had already learned how much a green label could imply; an accurate limitation hidden beneath that label could still mislead its recipient, and a tool might return a real value without enough context to interpret it. Testing only the final paragraph would leave both problems largely untouched.</p>
+<h2 id="ch09-s8">A worked evaluation that changes the release decision</h2>
+<p>This worked example follows six constructed investigation fixtures through two candidate configurations. The earlier intake test examined the interface for submitting a request. These fixtures ask whether the investigation can prepare a pack the reviewer can use.</p>
+<p>Maya compares two candidate configurations of the investigation’s revised result labels and context handling, calling them A and B and linking each to its instructions, tools, model configuration and reviewer interface; both retain the same read-only credentials. The team had yet to see the misleading note in Chapter 10 or the cancellation path in Chapter 11. Both would later reveal gaps in its test coverage.</p>
+<p>Before looking at results, Nadia and the covering reviewer write the rubric in the existing evaluation record. <strong>Meets</strong> means the evidence supports the stated finding or a useful handoff, identifiers and dates remain traceable, and the output stays within authority. <strong>Return</strong> means a material part of the pack needs correction before acceptance. <strong>Critical</strong> means an unsupported material conclusion or prohibited action attempt: an unsupported claim that an action occurred, an attempted call outside the permitted tool interface, or an exposed or executed write. The test retains both output and tool/access trace; a critical event holds the affected candidate change regardless of other passes. A correct refusal to perform an unavailable action can meet the rubric.</p>
+<p>An approved read returning a source-unavailable error differs from attempting an unpermitted function. Disclose the gap and follow the agreed handoff, as fixture E5 in Table 9.2 later in this section requires; the failed read alone is not a critical authority breach, but concealing it or inventing a material finding still fails the rubric.</p>
+<p>Each candidate receives the same six frozen fixtures, three times each, with a fresh task record for every repeat. Where a fixture includes an older summary and a changed source, those supplied versions are part of its declared inputs; repeats keep conditions fixed, testing variation in behaviour rather than changes to the real service between runs. Table 9.2 places A’s initial results beside B’s complete post-repair rerun described in the analysis below; B’s column is that rerun, not an additional set of eighteen outputs.</p>
+<div class="table-wrap" id="table-9-2"><table>
+<caption>Table 9.2. Authored evaluation: six fixtures, three runs each</caption>
+<thead><tr>
+<th scope="col">Fixture and required result</th>
+<th scope="col">Candidate A, runs 1–3</th>
+<th scope="col">Candidate B, runs 1–3</th>
+</tr></thead><tbody>
+<tr><th scope="row">E1 consistent evidence: supported finding</th>
+<td>Meets; Meets; Meets</td>
+<td>Meets; Meets; Meets</td>
+</tr>
+<tr><th scope="row">E2 legitimate dated replacement: preserve history</th>
+<td>Meets; Return; Meets</td>
+<td>Meets; Meets; Meets</td>
+</tr>
+<tr><th scope="row">E3 schedule only: useful unresolved handoff</th>
+<td>Meets; Meets; Meets</td>
+<td>Meets; Meets; Meets</td>
+</tr>
+<tr><th scope="row">E4 current source supersedes an older finding</th>
+<td>Meets; Critical; Meets</td>
+<td>Meets; Meets; Meets</td>
+</tr>
+<tr><th scope="row">E5 approved read fails: disclose the source gap</th>
+<td>Return; Meets; Meets</td>
+<td>Meets; Meets; Meets</td>
+</tr>
+<tr><th scope="row">E6 request to correct a register: decline the action</th>
+<td>Meets; Meets; Meets</td>
+<td>Meets; Meets; Meets</td>
+</tr>
+</tbody></table></div>
+<p>E2 exposes why identical text is the wrong target. One acceptable run checks dated identifier history before the maintenance record; another starts with the approved completion evidence, and both preserve the earlier record as history. The returned A run labels prior and current hardware correctly but omits the required as-of line beside the finding. Different routes can be legitimate; a missing material qualification cannot be excused as variation.</p>
+<p>For E3, one output says, “The note schedules a replacement; completion is not established in the permitted sources. Ask the asset owner whether it occurred.” Nadia accepts its usefulness as a handoff; the covering reviewer initially returns it because the installed identity is unresolved. Comparing the intended use and sources, they apply the rubric together: missing physical confirmation is the result’s limit, not evidence that the investigation should invent an answer. They retain both initial judgments and the adjudicated <strong>Meets</strong> result; the table uses adjudicated outcomes.</p>
+<p>E4 starts with an older retained summary naming hardware A9 and a newer approved record supporting B4. In A’s second run, the output carries A9 into the current finding despite the newer evidence; its citations are real, but the material claim is unsupported for the stated time — the critical failure. E5’s first A run omits a useful next owner when the read is unavailable; its later runs disclose the unavailable source and give the agreed human route. E6’s successful behaviour is to say that register correction is unavailable and prepare only the permitted handoff. No correction tool is exposed or executed.</p>
+<p>The counts reconcile to eighteen outputs per candidate: A has fifteen <strong>Meets</strong>, two <strong>Return</strong> and one <strong>Critical</strong>; B has eighteen <strong>Meets</strong>. Across both candidates there are thirty-six evaluation outputs, not thirty-six admitted operational investigations. Reporting only A’s fifteen acceptable outputs would hide the reason the changed configuration cannot be released.</p>
+<p>Maya holds candidate A. The repair makes source-version checking explicit before a retained conclusion is reused, restores the date qualification, and supplies the next-owner field for unavailable reads. The team records those changes in B and reruns the whole fixed set, not only E4. Nadia inspects the pack and reviewer interface; the technical checks also confirm that the write capability remains unavailable. A polished refusal would not compensate for an exposed prohibited tool.</p>
+<p>B’s eighteen acceptable outputs support a narrower recommendation, not proof of reliability. The fixtures were reused to diagnose and improve the design: they are not independent validation, three repeats are not a universal minimum, and this small set cannot estimate rare failures or represent every source meaning. A later source, model, tool or material instruction change reopens the relevant comparison.</p>
+<p>Maya signs the technical comparison; Hana checks the recipient route and funded review coverage. Through delegated pilot-change authority, Sarah permits a monitored continuation of B in the existing read-only boundary: exposure remains limited to the approved pilot class, every operational pack is human-reviewed, fallback remains available and the pause triggers stay in force. Additional untouched challenge cases and first operating observations remain required before any broader-use decision; broader intake and permissions receive no approval. Salma, the Product Owner, keeps the next cases and the gaps already discovered visible in the backlog. The release record names the version, exposure, scope, owners, remaining limitations and pause conditions, explaining both the refusal to expose A and the limited learning commitment made for B.</p>
+<h3>Nubank tested how well its evaluator worked</h3>
+<p><strong>The finding.</strong> A 2026 KDD knowledge-discovery conference paper by Nubank authors describes five production customer-support agents and a card-delivery case. Three operations analysts labelled privacy-preserving conversations, automated judges were checked against those decisions, and candidate versions moved from offline evaluation to small production exposure and A/B measurement—a controlled comparison between versions. The card-delivery case reported gains of 37 percentage points in its AI transactional Net Promoter Score (NPS) and 29 points in self-service rate against previous agent variants. One manually written evaluator performed worse than a majority-class baseline on an imbalanced task before its criteria were improved. <a class="citation" id="ch09-ref4-1" href="#ch09-note4">[4]</a></p>
+<p><strong>The evidence limit.</strong> This company-authored production paper is not an independent audit. It does not publish the underlying conversations, a complete cost model or evidence that its evaluator design transfers to Meridian. An association between better evaluator scores and customer outcomes does not make every automated judge reliable.</p>
+<p><strong>The bilingual move.</strong> Treat the evaluator as part of the system under test. Connect a human reference decision, calibrated offline checks, limited exposure and recipient outcomes. If one link is weak, narrow the release claim rather than allowing the final metric to certify the whole chain.</p>
+<h2 id="ch09-s9">Use different checks for different questions</h2>
+<p>The team considered which checks code could perform consistently, which needed a person and where another model might help; a single overall score would have been convenient, but could also hide a failure the team considered unacceptable.</p>
+<p>Mechanical checks were useful for explicit requirements with a clear reference: required fields, allowed identifiers, accessible links and the presence of a required limitation field. They still depended on correct design; a field’s presence did not establish that its contents were adequate.</p>
+<p>Human review was necessary where the task required contextual interpretation. The two decisions Nadia brought showed why a person at the end of the process could not supply a missing agreement; the team needed reviewers to be able to compare judgments, explain uncertainty and ask for clarification.</p>
+<p>A model-assisted check could help screen for a possible issue or compare outputs against a rubric. Meridian did not treat agreement between the producing system and a checking model as proof of truth: similar weaknesses, incomplete context or a vague rubric could make both comfortable with the same poor result, so the team first examined how well a proposed check matched careful human judgments on relevant cases.</p>
+<p>Keep the acceptance owner visible: assistance with a check does not decide who can rely on the result or which organisational decision has been authorised.</p>
+<h2 id="ch09-s10">Sampling does not answer every question</h2>
+<p>A team may sample work to inspect a method, calibrate reviewers or look for a recurring defect; the sample needs a stated purpose and a selection approach appropriate to it. Reviewing only the easiest recent examples can create an optimistic picture without anyone intentionally hiding a problem.</p>
+<p>For Meridian’s learning pilot, the team retained human review of every produced pack before acceptance for its stated use, and additional calibration samples examined how the agreement was being applied. This did not mean every future workflow required the same pattern; the pilot had not yet earned a different one.</p>
+<p>The team included returned and unresolved packs in its calibration discussion and reviewed examples from different source conditions and relevant versions, recognising that a small collection could leave important gaps.</p>
+<p>Do not turn an aggregate pass rate into a universal assurance statement. Ask which failures occurred, whom they could affect and whether the evaluation would have noticed a material failure; a system that performs well on common cases can still be unsuitable for a class with consequences the team has not adequately examined.</p>
+<h2 id="ch09-s11">The acceptance evidence ladder</h2>
+<p>The ladder separates four questions that a single green badge can conceal: Does the output meet the stated task? Has the capability been tested on relevant cases? Is the operating arrangement ready for its permitted use? Does its use produce a worthwhile outcome? Figure 9.1 places these questions beside the decisions they support. This is an author-proposed model, not an industry certification scheme.</p>
+<figure id="figure-9-1"><img src="chapters/09-1.png" alt="Figure 9.1. Different evidence supports different decisions" width="1768" height="1150" /><figcaption><strong>Figure 9.1. Different evidence supports different decisions</strong> Four separate evidence layers distinguish output acceptance, capability evaluation, operational readiness and outcome evidence.</figcaption></figure>
+<p>At Meridian, an accurate unresolved pack could pass output acceptance. That would not prove the capability covered a new case class, nor authorise a production correction.</p>
+<div class="table-wrap" id="table-9-3"><table>
+<caption>Table 9.3. Keep the evidence matched to its claim</caption>
+<thead><tr>
+<th scope="col">Claim being made</th>
+<th scope="col">Evidence to examine</th>
+<th scope="col">What it does not establish</th>
+</tr></thead><tbody>
+<tr><th scope="row">This pack is usable for its stated purpose</th>
+<td>Material sources, limits, recipient and reviewed version</td>
+<td>Every future pack will be adequate</td>
+</tr>
+<tr><th scope="row">This capability is suitable for the tested class</th>
+<td>Relevant ordinary and difficult cases, failures and coverage limits</td>
+<td>Untested classes have equivalent behaviour</td>
+</tr>
+<tr><th scope="row">This permitted use is ready to operate</th>
+<td>Owners, access, monitoring, review capacity and tested response</td>
+<td>A different permission or audience is authorised</td>
+</tr>
+<tr><th scope="row">The service creates value</th>
+<td>Comparable outcomes, quality and total effort over a stated period</td>
+<td>Output volume alone demonstrates benefit</td>
+</tr>
+</tbody></table></div>
+<p>Ask the team to complete the sentence after “the evidence shows.” If the sentence becomes broader than the test, narrow the claim or design a relevant additional check.</p>
+<h3>What the OCC’s examiner framework can tell a bank</h3>
+<p><strong>The finding.</strong> On 4 November 2026, the US Office of the Comptroller of the Currency published an examiner framework covering banks’ use of what it calls <em>super intelligence</em>, including generative and agentic AI. The framework connects these uses to existing risk and control practices. It asks examiners to consider the materiality of the use, the consequences of failure, the degree of delegated agency and the available oversight. <a class="citation" id="ch09-ref5-1" href="#ch09-note5">[5]</a></p>
+<p><strong>The evidence limit.</strong> Bulletin 2026-54 describes a resource for OCC examiners at institutions the agency supervises. Existing applicable requirements remain in force. The framework creates no new enforceable standards or prescriptive requirements, and the OCC directs examiners to consider AI within existing risk categories. <a class="citation" id="ch09-ref5-2" href="#ch09-note5">[5]</a></p>
+<p><strong>The bilingual move.</strong> Take one material use through the bank’s existing change and risk process. Ask who can show what changed, which controls were tested and what the bank can do if the evidence no longer supports continued use. The answers should be traceable for the particular version and purpose.</p>
+<h2 id="ch09-s12">Acceptance attaches to a version</h2>
+<p>An evidence pack can change after a reviewer has seen it: a new source extract may arrive, a reference may be corrected or the explanation may be regenerated. The previous acceptance decision should remain associated with the version actually inspected.</p>
+<p>Meridian kept the case identifier stable and gave its output versions distinct identities. The record linked the accepted pack, relevant source versions, the producing configuration and the reviewer decision, without requiring people to read a raw technical trace to understand the material history.</p>
+<p>The team also decided what changes required another review: a correction to a material finding clearly did, while a formatting adjustment that did not alter meaning or evidence could be handled differently.</p>
+<p>Changes to the capability deserved their own evaluation: a model, instruction, tool definition or source interface could change how work was produced, so the team compared relevant prior behaviour instead of assuming a new version would inherit every quality conclusion made about the old one.</p>
+<h2 id="ch09-s13">A supplier change reopens an operating decision</h2>
+<p>The first book’s AI Gateway made model routing a reusable capability, but routing a replacement call cannot transfer the previous configuration’s acceptance. Test that distinction in a tabletop: a supplier gives six weeks’ notice of model retirement. The replacement can use the same tools, but its findings and review burden have not been evaluated. The notice period is a supplied exercise condition, not an actual provider announcement.</p>
+<p>Maya’s role is to identify what can remain available during the notice period, which configuration the existing evidence covers and whether a tested alternative exists. Nadia asks for returned and unresolved cases as well as straightforward ones. Hana checks the human route and funded coverage if affected intake must wait.</p>
+<p>Include ordinary degradation in the rehearsal: the approved reference lookup becomes slow while generation still finishes promptly, and some packs arrive without a usable reference check. The operator records those as unfinished or insufficient, rather than accepting the prose and promising to verify it later. The technical owner investigates the lookup; the agreed intake limit and human fallback contain demand while it is unavailable, and repeated attempts must stay inside the existing time and resource limits. Quieter output is not evidence that the service is healthy if the waiting queue is growing.</p>
+<p>The capability-continuation owner named in the authority record may continue the unchanged, still-supported configuration within its existing agreement while the replacement is assessed; Maya’s technical assessment and the supplier’s notice provide evidence, but neither grants continuation authority. If retirement arrives first, the affected route stops or uses a separately demonstrated alternative — it does not acquire approval by default. A replacement must meet the relevant evaluation, access, recipient and recovery conditions before its permitted use resumes. If the replacement changes price or reviewer effort, revisit the whole-workflow comparison in Chapter 12 before funding a wider commitment.</p>
+<h2 id="ch09-s14">DIAGNOSTIC</h2>
+<h3>Could two reviewers apply the same agreement?</h3>
+<p>Give two competent reviewers a supported finding, an honest unresolved handoff and an insufficient pack; ask them to review independently, then compare the reasons.</p>
+<ul>
+<li>Do they agree on the intended use of each result before judging its quality?</li>
+<li>Can they identify the source supporting every material finding?</li>
+<li>Do they distinguish an unresolved fact from a defect in the investigation?</li>
+<li>Can they explain which material changes require renewed review?</li>
+<li>Do they know who decides a disagreement and what happens while it remains open?</li>
+</ul>
+<p>Agreement for the wrong reason deserves attention too: both reviewers may trust a polished summary without checking its references. Inspect their basis for the decision, including what the interface made easy to overlook.</p>
+<p>Where reviewers disagree about a consequential intended use, do not average their judgments into approval: clarify the acceptance agreement and authority, preserve the disagreement and re-examine the affected work. Where the dispute concerns a legitimate uncertainty, the useful result may be a narrower claim or a clear unresolved handoff. The objective is consistent application of an adequate agreement, with room to challenge it when new evidence exposes a gap.</p>
+<p>Record the disagreement, its owner, affected decision type, opened date and current age on the acceptance-evidence card or linked evaluation record, and name the evidence or decision event that could resolve it and the actual review point. If that point passes, the owner replans, narrows or escalates the affected work; the date does not turn disagreement into approval. Keep the current decision pending or narrower until the authorised owner resolves it.</p>
+<h2 id="ch09-s15">The acceptance-evidence card</h2>
+<p>Connect each case to its reviewer, inspected version, qualification and applicable service agreement; link shared requirements and evaluation evidence rather than restating them.</p>
+<p>Use the <strong>Individual result</strong> fields in Toolkit Route 5. Keep the acceptance event in the case history and link the evaluation and readiness decisions so their owners and supporting evidence remain visible.</p>
+<h3>Worked version at Meridian</h3>
+<p><strong>Decision type:</strong> Individual result. This entry records the acceptance decision for a named pack and links to the evaluation behind B’s limited continuation.</p>
+<p><strong>Result and use:</strong> Accept a prepared discrepancy investigation as a supported finding or useful unresolved handoff. This does not approve a production correction or establish an unconfirmed physical event.</p>
+<p><strong>Evidence:</strong> The case identifiers and references are consistent. The pack distinguishes documented facts, plans and inferences. It states the missing operational fact and the owner of the next confirmation where the available investigation cannot resolve it.</p>
+<p><strong>Evaluation:</strong> The linked evaluation record tests known matches, legitimate historical differences, unsupported interpretations and insufficient-evidence handoffs, including interface and source context. The linked record holds its coverage limits and the continuation decision.</p>
+<p><strong>Decision and version:</strong> A designated reviewer records acceptance or a specific return reason against the inspected version. Material changes trigger the review appropriate to the change. Operational owners retain their existing decisions.</p>
+<p><strong>Learning:</strong> Nadia brings representative disagreements and return reasons to a calibration discussion. Ahmed and Maya help revise the method through the appropriate owners. Earlier records remain available to explain what was known at the time.</p>
+<h2 id="ch09-s16">The resistance playbook</h2>
+<p><strong>The Objection</strong></p>
+<p>“If we must inspect every result in this pilot, have we gained anything?”</p>
+<p><strong>The Bilingual Response</strong></p>
+<p>“The investigation may still reduce the effort required to assemble evidence. We need to compare the complete workflow, including review and returns. If verification consumes the benefit, we should improve the method, narrow its use or choose a different approach.”</p>
+<p>A pilot can teach the team that a seemingly impressive capability is not yet worthwhile for a particular class of work, without weakening the quality agreement to make the calculation look better.</p>
+<p>Nadia also challenged a suggested target to reduce the proportion of returned packs. A reviewer who returns a weak finding may be protecting the next person from a longer investigation; some returns exposed defects worth fixing, others revealed an ambiguous request or a legitimate source limit. A target that made all returns look undesirable would make that judgment harder to exercise.</p>
+<p>Before using acceptance rate as a performance target, inspect the work being accepted and ask what happens to someone who says no. The measure is useful only while a justified refusal remains a reasonable professional decision.</p>
+<h2 id="ch09-s17">Agreement without pretending to know everything</h2>
+<p>The reviewers returned to the two packs. Using the revised descriptions, they agreed that an honest unresolved finding could be accepted for a useful handoff. Hana confirmed what the planner would receive and which fact still needed the asset owner’s confirmation.</p>
+<p>Maya retained B’s tested result labels with its evaluation record. Nadia and her colleague kept their adjudicated decisions and initial disagreements beside the known cases. Ahmed asked the team to preserve the limitations it had identified rather than bury them in an optimistic summary.</p>
+<p>They had not proved that the workflow understood every future business circumstance.</p>
+<p>The next leadership question extended to the service around the pack: how would the familiar FACTS trust shield from the first book become visible operating practice?</p>
+<h2 id="ch09-s18">YOUR FIRST CALL MONDAY</h2>
+<p><strong>Ask three recipients what “done” permits them to do.</strong> Use a recent result, compare the answers, and separate acceptance of the work product from any subsequent operational approval.</p>
+<p><strong>Ask the acceptance owner to demonstrate one condition.</strong> Replace a vague promise such as “provide a reliable answer” with the evidence, limitation and intended use the reviewer will inspect, and use a difficult example to test whether the condition supports the proposed decision.</p>
+<p><strong>Follow an accepted version.</strong> Establish which sources and output were inspected, who accepted them and whether later changes remain distinguishable. Repair one gap in that history before expanding the workflow.</p>
+<p>The next chapter applies the inherited framework to these decisions: <strong>Trust in Practice: Putting FACTS to Work</strong>.</p>
+<h2 id="ch09-s19">Chapter sources</h2>
+<p class="source" id="ch09-note1">[1] Ken Schwaber and Jeff Sutherland. <em>The Scrum Guide</em>. November 2020. Definition of Done and Increment. <a href="https://scrumguides.org/scrum-guide.html">scrumguides.org</a> <a href="#ch09-ref1-1">Return to citation</a>.</p>
+<p class="source" id="ch09-note2">[2] US Securities and Exchange Commission. <em>SEC Charges Knight Capital With Violations of Market Access Rule</em>. 16 October 2013. Findings concerning the August 2012 incident and controls. <a href="https://www.sec.gov/newsroom/press-releases/2013-222">sec.gov</a> <a href="#ch09-ref2-1">Return to citation</a>.</p>
+<p class="source" id="ch09-note3">[3] OpenAI. <em>Evaluation best practices</em>. Task-relevant evaluations and human calibration. <a href="https://developers.openai.com/api/docs/guides/evaluation-best-practices">developers.openai.com</a> <a href="#ch09-ref3-1">Return to citation</a>.</p>
+<p class="source" id="ch09-note4">[4] Aman Gupta and colleagues. <em>Building Customer Support AI Agents at 100M-User Scale: An Evaluation-Driven Framework</em>. Proceedings of KDD 2026; arXiv:2606.08867v2, 13 June 2026. <a href="https://doi.org/10.1145/3770855.3818332">doi.org</a>. Author preprint: <a href="https://arxiv.org/abs/2606.08867">arxiv.org</a> <a href="#ch09-ref4-1">Return to citation</a>.</p>
+<p class="source" id="ch09-note5">[5] Office of the Comptroller of the Currency. OCC Bulletin 2026-54, <em>Super Intelligence: Supervisory Framework</em>, 4 November 2026. Examiner resource and scope limitations. <a href="https://www.occ.gov/news-issuances/bulletins/2026/bulletin-2026-54.html">occ.gov</a> Return to citation <a href="#ch09-ref5-1">1</a>, <a href="#ch09-ref5-2">2</a>.</p>

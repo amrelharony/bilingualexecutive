@@ -1,0 +1,2127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="narrative">
+  <meta name="design-style" content="briefing">
+  <title>Evidence for Acceptance and Readiness — Operational Briefing</title>
+  <style>
+    :root {
+      color-scheme: light;
+
+      /* Page and surfaces: warm stone-white paper */
+      --background: #faf9f5;
+      --surface-container-low: #ffffff;
+      --surface-container: #f1efe8;
+      --surface-container-high: #e6e2d6;
+
+      /* Ink */
+      --on-surface: #17181a;
+      --on-surface-variant: #56585c;
+
+      /* Rules */
+      --outline: #17181a;
+      --outline-variant: #dedad0;
+      --border-subtle: #c8c4b8;
+
+      /* Accents */
+      --primary: #17181a;
+      --on-primary: #faf9f5;
+      --primary-container: #f2b705;
+      --on-primary-container: #17181a;
+      --secondary: #1f4e5f;
+      --secondary-bg: #e8f0f2;
+      --tertiary: #785008;
+      --tag-warm-bg: #f5e6c4;
+      --error: #b42318;
+      --on-error: #ffffff;
+      --error-bg: #fbeae8;
+
+      /* Data series */
+      --data-1: #1f4e5f;
+      --data-2: #d99000;
+      --data-3: #2b6e52;
+      --data-4: #b84a39;
+      --data-context: #c4bfb2;
+
+      /* Semantic */
+      --positive: #2b6e52;
+      --positive-bg: #eaf3ee;
+      --warning: #785008;
+      --warning-bg: #fdf4db;
+      --focus: #1f4e5f;
+
+      /* Fonts */
+      --font-headline: 'Source Serif 4', Georgia, serif;
+      --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+      --font-label: 'Geist Mono', monospace;
+
+      /* Shape */
+      --rounded: 0.25rem;
+      --rounded-lg: 0.375rem;
+      --rounded-full: 0.25rem;
+
+      /* Style effects */
+      --section-rule: 1.5px solid var(--outline);
+      --card-border: 1px solid var(--outline-variant);
+      --badge-radius: 2px;
+      --heading-tracking: -0.02em;
+      --label-tracking: 0.08em;
+
+      /* Narrative type scale */
+      --display-size: clamp(2.35rem, 1.4rem + 3.4vw, 3.85rem);
+      --headline-size: clamp(1.75rem, 1.25rem + 1.8vw, 2.45rem);
+      --subhead-size: clamp(1.1875rem, 1.05rem + 0.5vw, 1.4375rem);
+      --body-size: clamp(1rem, 0.96rem + 0.2vw, 1.09375rem);
+      --label-size: clamp(0.75rem, 0.72rem + 0.12vw, 0.8125rem);
+
+      /* Spacing scale (4pt base) */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 5.5rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { overflow-x: clip; margin: 0; padding: 0; }
+    header { position: static !important; }
+
+    body {
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.62;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .page-grid {
+      display: grid;
+      gap: var(--space-2xl);
+      padding: var(--space-xl) var(--space-lg) var(--space-3xl);
+      max-width: 1160px;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Focus rings */
+    :focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    /* Typography */
+    h1, h2, h3, h4 {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      letter-spacing: var(--heading-tracking);
+      color: var(--on-surface);
+      margin: 0;
+    }
+
+    p {
+      margin: 0;
+      max-width: 66ch;
+    }
+
+    p + p {
+      margin-top: var(--space-md);
+    }
+
+    .title {
+      font-size: var(--display-size);
+      line-height: 1.07;
+    }
+
+    .section-title {
+      font-size: var(--headline-size);
+      line-height: 1.12;
+    }
+
+    .subhead {
+      font-family: var(--font-headline);
+      font-size: var(--subhead-size);
+      line-height: 1.25;
+      font-weight: 600;
+    }
+
+    .standfirst {
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: clamp(1.0625rem, 1rem + 0.35vw, 1.25rem);
+      line-height: 1.48;
+      color: var(--secondary);
+      margin-top: var(--space-md);
+      max-width: 62ch;
+    }
+
+    /* Dossier bars & badges */
+    .dossier-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      border-bottom: var(--section-rule);
+      padding-bottom: var(--space-sm);
+      margin-bottom: var(--space-lg);
+    }
+
+    .dossier-bar-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+
+    .dossier-pill {
+      display: inline-flex;
+      align-items: center;
+      background-color: var(--primary-container);
+      color: var(--on-primary-container);
+      font-family: var(--font-body);
+      font-weight: 700;
+      font-size: 0.75rem;
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--badge-radius);
+    }
+
+    .dossier-meta {
+      font-family: var(--font-label);
+      font-weight: 500;
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .index-num {
+      font-family: var(--font-label);
+      font-weight: 600;
+      font-size: var(--label-size);
+      color: var(--secondary);
+      letter-spacing: 0.04em;
+    }
+
+    .index-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background-color: var(--surface-container);
+      color: var(--secondary);
+      font-family: var(--font-label);
+      font-weight: 600;
+      font-size: var(--label-size);
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--badge-radius);
+      flex-shrink: 0;
+    }
+
+    /* Status chips */
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      font-family: var(--font-label);
+      font-weight: 600;
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--rounded);
+      white-space: nowrap;
+    }
+
+    .chip-positive {
+      background-color: var(--positive-bg);
+      color: var(--positive);
+    }
+
+    .chip-warning {
+      background-color: var(--tag-warm-bg);
+      color: var(--tertiary);
+    }
+
+    .chip-error {
+      background-color: var(--error-bg);
+      color: var(--error);
+    }
+
+    .chip-neutral {
+      background-color: var(--surface-container);
+      color: var(--on-surface-variant);
+    }
+
+    .chip-slate {
+      background-color: var(--secondary-bg);
+      color: var(--secondary);
+    }
+
+    /* Cards & containers */
+    .figure-card {
+      background-color: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+    }
+
+    .figure-card .value {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-variant-numeric: lining-nums tabular-nums;
+      font-size: clamp(1.75rem, 1.3rem + 1.4vw, 2.35rem);
+      line-height: 1.05;
+      color: var(--on-surface);
+    }
+
+    .aside-box {
+      background-color: var(--surface-container);
+      border-top: var(--section-rule);
+      padding: var(--space-lg);
+      border-radius: 0 0 var(--rounded-lg) var(--rounded-lg);
+    }
+
+    .aside-kicker {
+      font-family: var(--font-label);
+      font-weight: 600;
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: var(--label-tracking);
+      color: var(--secondary);
+      margin-bottom: var(--space-xs);
+    }
+
+    /* Section navigation strip (in-flow jump links) */
+    .briefing-toc {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      margin-top: var(--space-lg);
+      padding-top: var(--space-md);
+      border-top: 1px solid var(--outline-variant);
+    }
+
+    .toc-link {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      min-height: 44px;
+      padding: var(--space-xs) var(--space-sm);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--secondary);
+      text-decoration: none;
+      background-color: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded);
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+    }
+
+    .toc-link:hover {
+      background-color: var(--surface-container);
+      color: var(--on-surface);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-xs);
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-md);
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: 0.9375rem;
+      line-height: 1.2;
+      border-radius: var(--rounded);
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+    }
+
+    .btn-primary {
+      background-color: var(--primary);
+      color: var(--on-primary);
+    }
+
+    .btn-primary:hover {
+      background-color: var(--secondary);
+    }
+
+    .btn-secondary {
+      background-color: var(--surface-container-low);
+      color: var(--on-surface);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .btn-secondary:hover {
+      background-color: var(--surface-container);
+    }
+
+    .btn-toggle[aria-pressed="true"] {
+      background-color: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+
+    .btn-toggle[aria-pressed="false"] {
+      background-color: var(--surface-container-low);
+      color: var(--on-surface);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .btn-toggle[aria-pressed="false"]:hover {
+      background-color: var(--surface-container);
+    }
+
+    /* Grids */
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+      gap: var(--space-lg);
+    }
+
+    .split-editorial {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.95fr);
+      gap: var(--space-xl);
+      align-items: start;
+    }
+
+    .split-balanced {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+
+    .card-wrapper {
+      container-type: inline-size;
+    }
+
+    @container (min-width: 440px) {
+      .card-inner-split {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: var(--space-md);
+      }
+    }
+
+    @container (max-width: 439px) {
+      .card-inner-split {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-md);
+      }
+    }
+
+    /* Remember strip */
+    .remember-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-md);
+      margin-top: var(--space-xl);
+    }
+
+    .remember-item {
+      background-color: var(--surface-container-low);
+      border: var(--card-border);
+      border-top: 3px solid var(--secondary);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md) var(--space-lg);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+
+    /* Pack screen mockup */
+    .screen-toggle-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      margin-bottom: var(--space-md);
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+    }
+
+    .pack-mockup {
+      background-color: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+    }
+
+    .pack-mockup-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      padding-bottom: var(--space-sm);
+      border-bottom: 1px solid var(--outline-variant);
+    }
+
+    .pack-field-box {
+      padding: var(--space-md);
+      border-radius: var(--rounded);
+      border: 1px solid var(--outline-variant);
+      background-color: var(--background);
+    }
+
+    .pack-field-box.is-prominent {
+      background-color: var(--warning-bg);
+      border-color: var(--tertiary);
+    }
+
+    .pack-field-box.is-subtle {
+      background-color: var(--surface-container);
+    }
+
+    .field-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+      margin-bottom: var(--space-xs);
+    }
+
+    /* Triage & Table 9.1 */
+    .triage-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-sm);
+      margin-bottom: var(--space-md);
+    }
+
+    .triage-tab {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      text-align: left;
+      gap: var(--space-xs);
+      min-height: 44px;
+      padding: var(--space-md);
+      background-color: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      cursor: pointer;
+      color: var(--on-surface);
+      transition: background-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+    }
+
+    .triage-tab:hover {
+      background-color: var(--surface-container);
+    }
+
+    .triage-tab[aria-selected="true"] {
+      background-color: var(--surface-container-low);
+      box-shadow: inset 0 0 0 2px var(--secondary);
+    }
+
+    .scenario-box {
+      background-color: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+      margin-top: var(--space-lg);
+    }
+
+    .scenario-list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+      margin-top: var(--space-md);
+    }
+
+    .scenario-item {
+      border: var(--card-border);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      background-color: var(--background);
+    }
+
+    .scenario-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      margin-top: var(--space-md);
+    }
+
+    .feedback-panel {
+      margin-top: var(--space-md);
+      padding: var(--space-md);
+      border-radius: var(--rounded);
+      font-size: 0.9375rem;
+    }
+
+    .feedback-panel.is-correct {
+      background-color: var(--positive-bg);
+      color: var(--on-surface);
+      border-left: 4px solid var(--positive);
+    }
+
+    .feedback-panel.is-incorrect {
+      background-color: var(--error-bg);
+      color: var(--on-surface);
+      border-left: 4px solid var(--error);
+    }
+
+    /* Data tables */
+    .table-wrap {
+      overflow-x: auto;
+      background-color: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.9375rem;
+    }
+
+    thead th {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+      background-color: var(--surface-container);
+      padding: var(--space-md);
+      border-bottom: var(--section-rule);
+    }
+
+    tbody td {
+      padding: var(--space-md);
+      border-bottom: 1px solid var(--outline-variant);
+      vertical-align: top;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .eval-row {
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out);
+    }
+
+    .eval-row:hover {
+      background-color: var(--surface-container);
+    }
+
+    .eval-row[aria-selected="true"] {
+      background-color: var(--secondary-bg);
+    }
+
+    .run-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+    }
+
+    /* Candidate summary metrics */
+    .eval-summary-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--space-md);
+      margin-bottom: var(--space-lg);
+    }
+
+    .bar-track {
+      display: flex;
+      height: 14px;
+      width: 100%;
+      border-radius: var(--badge-radius);
+      overflow: hidden;
+      background-color: var(--surface-container);
+      margin-top: var(--space-sm);
+    }
+
+    .bar-seg-meets { background-color: var(--data-3); }
+    .bar-seg-return { background-color: var(--data-2); }
+    .bar-seg-critical { background-color: var(--data-4); }
+
+    .eval-inspector {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.95fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+
+    /* Ladder schematic & selector */
+    .ladder-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.25fr);
+      gap: var(--space-xl);
+      align-items: start;
+    }
+
+    .ladder-steps {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+
+    .ladder-btn {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-md);
+      text-align: left;
+      width: 100%;
+      min-height: 44px;
+      padding: var(--space-md);
+      background-color: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      cursor: pointer;
+      color: var(--on-surface);
+      transition: background-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+    }
+
+    .ladder-btn:hover {
+      background-color: var(--surface-container);
+    }
+
+    .ladder-btn[aria-selected="true"] {
+      background-color: var(--secondary-bg);
+      box-shadow: inset 4px 0 0 0 var(--secondary);
+    }
+
+    /* Claim stress tester */
+    .claim-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+      gap: var(--space-md);
+      margin-top: var(--space-md);
+    }
+
+    .claim-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--space-xs);
+      text-align: left;
+      min-height: 44px;
+      padding: var(--space-md);
+      background-color: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      cursor: pointer;
+      color: var(--on-surface);
+      transition: background-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+    }
+
+    .claim-btn:hover {
+      background-color: var(--surface-container);
+    }
+
+    .claim-btn[aria-selected="true"] {
+      box-shadow: inset 0 0 0 2px var(--primary);
+      background-color: var(--surface-container);
+    }
+
+    /* Tabletop timeline */
+    .timeline-controls {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--space-sm);
+      margin-bottom: var(--space-md);
+    }
+
+    .step-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--space-xs);
+      text-align: left;
+      min-height: 44px;
+      padding: var(--space-md);
+      background-color: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      cursor: pointer;
+      color: var(--on-surface);
+    }
+
+    .step-btn:hover {
+      background-color: var(--surface-container);
+    }
+
+    .step-btn[aria-selected="true"] {
+      background-color: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+
+    .step-btn[aria-selected="true"] .index-num {
+      color: var(--primary-container);
+    }
+
+    /* Diagnostic checklist */
+    .diag-list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+
+    .diag-item {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-md);
+      padding: var(--space-md);
+      background-color: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      cursor: pointer;
+    }
+
+    .diag-item input[type="checkbox"] {
+      width: 22px;
+      height: 22px;
+      margin-top: 2px;
+      accent-color: var(--secondary);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .diag-meter {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-md);
+      padding: var(--space-md) var(--space-lg);
+      background-color: var(--surface-container);
+      border-top: var(--section-rule);
+      border-radius: 0 0 var(--rounded-lg) var(--rounded-lg);
+      margin-top: var(--space-md);
+    }
+
+    /* Collapsible details */
+    details.inline-disclosure {
+      background-color: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md) var(--space-lg);
+      margin-top: var(--space-md);
+    }
+
+    details.inline-disclosure summary {
+      font-family: var(--font-body);
+      font-weight: 600;
+      color: var(--secondary);
+      cursor: pointer;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      list-style: none;
+    }
+
+    details.inline-disclosure summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details.inline-disclosure[open] summary {
+      padding-bottom: var(--space-sm);
+      border-bottom: 1px solid var(--outline-variant);
+      margin-bottom: var(--space-md);
+    }
+
+    /* Reveal animation */
+    .reveal-section {
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity var(--dur-long) var(--ease-out), transform var(--dur-long) var(--ease-out);
+    }
+
+    .reveal-section.is-pending {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+
+    /* Footer */
+    .sources-footer {
+      border-top: var(--section-rule);
+      padding-top: var(--space-xl);
+      color: var(--on-surface-variant);
+      font-size: 0.9375rem;
+    }
+
+    .sources-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+      gap: var(--space-md);
+      margin-top: var(--space-md);
+      padding: 0;
+      list-style: none;
+    }
+
+    .sources-list li {
+      background-color: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 900px) {
+      .split-editorial,
+      .split-balanced,
+      .eval-inspector,
+      .ladder-layout {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .remember-grid,
+      .triage-tabs,
+      .eval-summary-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .timeline-controls {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .page-grid {
+        padding: var(--space-md);
+        gap: var(--space-xl);
+      }
+
+      .timeline-controls {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .figure-card {
+        padding: var(--space-md);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page-grid">
+
+    <!-- OPENING DOSSIER & HOOK -->
+    <header>
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">Briefing · Ch. 09</span>
+          <span class="dossier-meta">Leading Human-AI Teams · Meridian Operational Case</span>
+        </div>
+        <span class="dossier-meta">Acceptance &amp; Readiness</span>
+      </div>
+
+      <h1 class="title">Done Cannot Be Declared by the Agent Alone</h1>
+      <p class="standfirst">
+        A release decision requires shared evidence about the individual output, the capability producing it, and the operating arrangement sustaining it—even when configurations or suppliers change.
+      </p>
+
+      <nav class="briefing-toc" aria-label="Briefing sections">
+        <a class="toc-link" href="#sec-reviews"><span class="index-num">00</span> Two Reviews</a>
+        <a class="toc-link" href="#sec-paths"><span class="index-num">01</span> Honest Handoffs</a>
+        <a class="toc-link" href="#sec-eval"><span class="index-num">02</span> 6-Fixture Evaluation</a>
+        <a class="toc-link" href="#sec-ladder"><span class="index-num">03</span> Evidence Ladder</a>
+        <a class="toc-link" href="#sec-versions"><span class="index-num">04</span> Version &amp; Supplier</a>
+        <a class="toc-link" href="#sec-diagnostic"><span class="index-num">05</span> Diagnostic &amp; Monday</a>
+      </nav>
+
+      <div class="remember-grid" aria-label="Core takeaways">
+        <div class="remember-item">
+          <span class="index-num">01 · HANDOFF COMPLETION</span>
+          <p>A human-accepted, useful handoff can complete a delegated investigation even while the operational question stays open.</p>
+        </div>
+        <div class="remember-item">
+          <span class="index-num">02 · LAYERED CHECKS</span>
+          <p>Evaluate the workflow on realistic cases first, then inspect individual results under explicit acceptance conditions.</p>
+        </div>
+        <div class="remember-item">
+          <span class="index-num">03 · VERSION BINDING</span>
+          <p>Keep acceptance traceable to a specific version. A previous approval must never silently attach itself to changed work.</p>
+        </div>
+      </div>
+    </header>
+
+    <!-- SECTION 00: TWO REASONABLE REVIEWS -->
+    <section id="sec-reviews" class="reveal-section">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">Case Opening</span>
+          <span class="dossier-meta">Why Identical Evidence Produced Opposite Decisions</span>
+        </div>
+        <span class="index-num">00</span>
+      </div>
+
+      <div class="split-editorial">
+        <div>
+          <h2 class="section-title">Two reasonable reviews exposed a presentation flaw, not a rogue reviewer</h2>
+          <p style="margin-top: var(--space-md);">
+            At Meridian, Nadia placed two discrepancy decisions side by side. Both investigations faced the same source gap, yet one became an <strong>accepted unresolved handoff</strong> while the other came back marked <em>“Cannot confirm correct hardware.”</em>
+          </p>
+          <p>
+            The covering reviewer pointed directly to the screen: the candidate hardware identity appeared <em>before</em> the unresolved status. If a planner skimmed the top line and treated that identifier as a settled answer, the handoff would pass along a conclusion the evidence could not support. Returning the pack was protective judgment.
+          </p>
+          <p>
+            Nadia kept both decisions visible rather than rewriting history to make the records match. The team repaired the reviewer interface and cover examples—placing Hana’s asset-owner confirmation question up front—then tested whether a fresh reviewer recognized the intended use.
+          </p>
+
+          <aside class="aside-box" style="margin-top: var(--space-lg);">
+            <div class="aside-kicker">Product Quality vs. Pack Acceptance</div>
+            <p>
+              Under Scrum’s Definition of Done, a tested product Increment establishes software quality—not pre-acceptance of every operational output displayed through it. In Chapter 7’s intake Sprint, Meridian tested six approved submission scenarios (complete, omission, unknown ID, ambiguous, out-of-scope, corrected resubmission). The first build dropped original history during correction, so release was held until a linked-record route preserved it across all six cases. Even after the interface passed, reviewers still needed separate rules to judge each investigation pack.
+            </p>
+          </aside>
+        </div>
+
+        <div class="card-wrapper">
+          <div class="screen-toggle-bar">
+            <span class="dossier-meta">Interactive Screen Comparison</span>
+            <div class="btn-group" role="group" aria-label="Reviewer screen mode">
+              <button type="button" class="btn btn-toggle" id="btn-screen-initial" aria-pressed="true" onclick="setScreenMode('initial')">Initial Screen</button>
+              <button type="button" class="btn btn-toggle" id="btn-screen-repaired" aria-pressed="false" onclick="setScreenMode('repaired')">Repaired View</button>
+            </div>
+          </div>
+
+          <div class="pack-mockup" id="pack-mockup-view" aria-live="polite">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 01: ACCEPTANCE PATHS & OBSERVABLE CHECKS -->
+    <section id="sec-paths" class="reveal-section">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">Section 01</span>
+          <span class="dossier-meta">Observable Conditions &amp; Table 9.1</span>
+        </div>
+        <span class="index-num">01</span>
+      </div>
+
+      <h2 class="section-title">Give unresolved findings an honest acceptance path</h2>
+      <p style="margin-top: var(--space-md);">
+        Acceptance begins with what the recipient needs to do next. Requiring an agent to “explain its reasoning well” rewards fluent prose that makes weak evidence easy to believe. Instead, Meridian anchored review on observable checks: consistent case and asset identifiers, source references that open with sufficient dates and context, explicit separation of documented events from plans or inferences, and a clearly named unresolved fact and next owner.
+      </p>
+
+      <div style="margin-top: var(--space-xl);">
+        <div class="triage-tabs" role="tablist" aria-label="Acceptance decision paths">
+          <button type="button" class="triage-tab" role="tab" id="tab-supported" aria-selected="true" onclick="selectTriagePath('supported')">
+            <span class="chip chip-positive">Supported Finding</span>
+            <span class="subhead">Accept for stated use</span>
+          </button>
+          <button type="button" class="triage-tab" role="tab" id="tab-unresolved" aria-selected="false" onclick="selectTriagePath('unresolved')">
+            <span class="chip chip-warning">Unresolved Finding</span>
+            <span class="subhead">Accept as useful handoff</span>
+          </button>
+          <button type="button" class="triage-tab" role="tab" id="tab-insufficient" aria-selected="false" onclick="selectTriagePath('insufficient')">
+            <span class="chip chip-error">Insufficient Pack</span>
+            <span class="subhead">Return with specific defect</span>
+          </button>
+        </div>
+
+        <div class="figure-card" id="triage-detail-panel" aria-live="polite">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <div class="scenario-box">
+        <div class="dossier-bar-left">
+          <span class="index-badge">PRACTICE</span>
+          <h3 class="subhead">Classify Three Meridian Investigation Packs</h3>
+        </div>
+        <p style="margin-top: var(--space-xs); color: var(--on-surface-variant);">
+          Apply Table 9.1 to test whether each pack supports a finding, completes a useful handoff, or requires a protective return.
+        </p>
+
+        <div class="scenario-list" id="triage-quiz-list">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 02: WORKED EVALUATION -->
+    <section id="sec-eval" class="reveal-section">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">Section 02</span>
+          <span class="dossier-meta">Capability Testing · Candidate A vs. Candidate B</span>
+        </div>
+        <span class="index-num">02</span>
+      </div>
+
+      <h2 class="section-title">A single critical failure holds release even when fifteen runs pass</h2>
+      <p style="margin-top: var(--space-md);">
+        Inspecting one clean output cannot tell a team how a workflow behaves across edge cases. As the US Securities and Exchange Commission’s October 2013 review of Knight Capital’s August 2012 trading incident illustrated—even in conventional software—putting a capability into operation is very different from having evidence that the deployed configuration, downstream controls, and response procedures hold together. Following OpenAI’s evaluation guidance, Meridian tested two candidate configurations against six frozen investigation fixtures, three repeats each, under a pre-committed rubric before viewing results.
+      </p>
+
+      <div class="eval-summary-grid" style="margin-top: var(--space-lg);">
+        <div class="figure-card">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm);">
+            <span class="dossier-meta">Candidate A · Initial Run Set</span>
+            <span class="chip chip-error">Held From Exposure</span>
+          </div>
+          <div style="display: flex; align-items: baseline; gap: var(--space-md); margin-top: var(--space-sm);">
+            <span class="value">15 / 18</span>
+            <span class="dossier-meta">Meets · 2 Return · 1 Critical</span>
+          </div>
+          <div class="bar-track" aria-label="Candidate A distribution: 15 Meets, 2 Return, 1 Critical">
+            <div class="bar-seg-meets" style="width: 83.33%;"></div>
+            <div class="bar-seg-return" style="width: 11.11%;"></div>
+            <div class="bar-seg-critical" style="width: 5.56%;"></div>
+          </div>
+          <p style="margin-top: var(--space-sm); font-size: 0.9375rem; color: var(--on-surface-variant);">
+            Reporting only the 15 passing outputs would conceal why A cannot ship: E4 Run 2 carried stale hardware A9 into a current finding despite newer B4 evidence.
+          </p>
+        </div>
+
+        <div class="figure-card">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm);">
+            <span class="dossier-meta">Candidate B · Post-Repair Rerun</span>
+            <span class="chip chip-positive">Monitored Continuation</span>
+          </div>
+          <div style="display: flex; align-items: baseline; gap: var(--space-md); margin-top: var(--space-sm);">
+            <span class="value">18 / 18</span>
+            <span class="dossier-meta">Meets · 0 Return · 0 Critical</span>
+          </div>
+          <div class="bar-track" aria-label="Candidate B distribution: 18 Meets">
+            <div class="bar-seg-meets" style="width: 100%;"></div>
+          </div>
+          <p style="margin-top: var(--space-sm); font-size: 0.9375rem; color: var(--on-surface-variant);">
+            Fixes explicit source-version checks, date qualification, and next-owner routing. Authorizes limited read-only pilot continuation—not universal proof.
+          </p>
+        </div>
+      </div>
+
+      <div class="screen-toggle-bar">
+        <span class="dossier-meta">Select any fixture row to inspect runs 1–3</span>
+        <div class="btn-group" role="group" aria-label="Filter evaluation fixtures">
+          <button type="button" class="btn btn-toggle" id="filter-all" aria-pressed="true" onclick="filterFixtures('all')">All 6 Fixtures</button>
+          <button type="button" class="btn btn-toggle" id="filter-issues" aria-pressed="false" onclick="filterFixtures('issues')">Returns, Critical &amp; Disputes</button>
+          <button type="button" class="btn btn-toggle" id="filter-authority" aria-pressed="false" onclick="filterFixtures('authority')">Source &amp; Authority Gaps</button>
+        </div>
+      </div>
+
+      <div class="eval-inspector">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Fixture &amp; Required Result</th>
+                <th>Candidate A (Runs 1–3)</th>
+                <th>Candidate B (Runs 1–3)</th>
+              </tr>
+            </thead>
+            <tbody id="eval-table-body">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <div class="figure-card" id="fixture-inspector-panel" aria-live="polite">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <div class="card-grid" style="margin-top: var(--space-xl);">
+        <div class="figure-card">
+          <span class="index-num">MECHANICAL CHECKS</span>
+          <h3 class="subhead" style="margin-top: var(--space-xs);">Verify Structure Consistently</h3>
+          <p style="margin-top: var(--space-sm); font-size: 0.9375rem;">
+            Code reliably verifies required fields, permitted asset identifiers, accessible source links, and the presence of a limitation section. Presence alone, however, never proves the content is sound.
+          </p>
+        </div>
+        <div class="figure-card">
+          <span class="index-num">HUMAN REVIEW</span>
+          <h3 class="subhead" style="margin-top: var(--space-xs);">Judge Context &amp; Meaning</h3>
+          <p style="margin-top: var(--space-sm); font-size: 0.9375rem;">
+            People interpret whether a maintenance note records a schedule or a completed swap, compare adjudicated disagreements, and avoid optimistic sampling of only easy recent packs.
+          </p>
+        </div>
+        <div class="figure-card">
+          <span class="index-num">CALIBRATED EVALUATORS · NUBANK KDD 2026</span>
+          <h3 class="subhead" style="margin-top: var(--space-xs);">Test the Judge as Part of the System</h3>
+          <p style="margin-top: var(--space-sm); font-size: 0.9375rem;">
+            In Nubank’s 2026 KDD study of five support agents (reporting +37 pt AI transactional NPS and +29 pt self-service in card delivery), one manually written evaluator initially scored worse than a majority-class baseline until calibrated against three analysts. Never treat generator-and-checker agreement as truth.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 03: THE ACCEPTANCE EVIDENCE LADDER -->
+    <section id="sec-ladder" class="reveal-section">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">Section 03</span>
+          <span class="dossier-meta">Figure 9.1 &amp; Table 9.3 · Evidence Boundaries</span>
+        </div>
+        <span class="index-num">03</span>
+      </div>
+
+      <h2 class="section-title">Keep the release claim matched to its evidence layer</h2>
+      <p style="margin-top: var(--space-md);">
+        A single green status badge hides four separate questions. Passing output acceptance on an accurate unresolved pack does not prove the capability handles an untested case class, nor does it authorize write permissions. Inspect each layer on the Acceptance Evidence Ladder below, then stress-test four common stakeholder claims.
+      </p>
+
+      <div class="ladder-layout" style="margin-top: var(--space-lg);">
+        <div class="ladder-steps" role="tablist" aria-label="Acceptance evidence ladder layers">
+          <button type="button" class="ladder-btn" role="tab" id="ladder-btn-0" aria-selected="true" onclick="selectLadderLayer(0)">
+            <span class="index-badge">01</span>
+            <div>
+              <div class="subhead">Output Acceptance</div>
+              <div class="dossier-meta" style="margin-top: var(--space-xs);">Claim: This pack is usable for its stated purpose</div>
+            </div>
+          </button>
+          <button type="button" class="ladder-btn" role="tab" id="ladder-btn-1" aria-selected="false" onclick="selectLadderLayer(1)">
+            <span class="index-badge">02</span>
+            <div>
+              <div class="subhead">Capability Evaluation</div>
+              <div class="dossier-meta" style="margin-top: var(--space-xs);">Claim: Suitable for the tested case class</div>
+            </div>
+          </button>
+          <button type="button" class="ladder-btn" role="tab" id="ladder-btn-2" aria-selected="false" onclick="selectLadderLayer(2)">
+            <span class="index-badge">03</span>
+            <div>
+              <div class="subhead">Operational Readiness</div>
+              <div class="dossier-meta" style="margin-top: var(--space-xs);">Claim: Permitted use is ready to operate</div>
+            </div>
+          </button>
+          <button type="button" class="ladder-btn" role="tab" id="ladder-btn-3" aria-selected="false" onclick="selectLadderLayer(3)">
+            <span class="index-badge">04</span>
+            <div>
+              <div class="subhead">Outcome &amp; Value</div>
+              <div class="dossier-meta" style="margin-top: var(--space-xs);">Claim: The service creates net value</div>
+            </div>
+          </button>
+
+          <aside class="aside-box" style="margin-top: var(--space-sm);">
+            <div class="aside-kicker">Supervisory Context · OCC Bulletin 2026-54</div>
+            <p style="font-size: 0.9375rem;">
+              Published November 4, 2026, the US Office of the Comptroller of the Currency’s examiner framework ties generative and agentic AI to existing risk controls—asking examiners to weigh materiality, failure consequences, delegated agency, and oversight. Teams should be able to trace one material use end-to-end: what changed, which controls were tested, and how to halt use if evidence lapses.
+            </p>
+          </aside>
+        </div>
+
+        <div class="figure-card" id="ladder-detail-panel" aria-live="polite">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <div class="scenario-box" style="margin-top: var(--space-xl);">
+        <div class="dossier-bar-left">
+          <span class="index-badge">STRESS-TEST</span>
+          <h3 class="subhead">Complete the Sentence: “The Evidence Shows…”</h3>
+        </div>
+        <p style="margin-top: var(--space-xs); color: var(--on-surface-variant);">
+          If the conclusion reaches broader than the test, narrow the claim or design a new check. Select a claim below to audit its scope.
+        </p>
+
+        <div class="claim-grid" id="claim-selector-grid">
+          <!-- Populated by JS -->
+        </div>
+
+        <div class="figure-card" id="claim-audit-result" style="margin-top: var(--space-md); background-color: var(--background);" aria-live="polite">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 04: VERSION TRACEABILITY & SUPPLIER TABLETOP -->
+    <section id="sec-versions" class="reveal-section">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">Section 04</span>
+          <span class="dossier-meta">Version Traceability &amp; Supplier Rehearsal</span>
+        </div>
+        <span class="index-num">04</span>
+      </div>
+
+      <h2 class="section-title">Acceptance attaches to a version—and reopens when suppliers change</h2>
+      <p style="margin-top: var(--space-md);">
+        Packs evolve after review: a new extract arrives, a citation is repaired, or text is regenerated. Meridian kept the case identifier stable while giving every output version its own identity—linking the accepted pack, source versions, producing configuration, and reviewer decision without forcing readers through raw technical traces. A material finding correction triggers renewed review; a model, instruction, tool, or source-interface change requires its own capability comparison.
+      </p>
+
+      <div class="figure-card" style="margin-top: var(--space-lg);">
+        <div class="screen-toggle-bar">
+          <div>
+            <span class="dossier-meta">Tabletop Rehearsal · Supplied Exercise Condition</span>
+            <h3 class="subhead" style="margin-top: var(--space-xs);">Six-Week Model Retirement &amp; Lookup Degradation</h3>
+          </div>
+          <span class="chip chip-slate">AI Gateway Routing ≠ Acceptance Transfer</span>
+        </div>
+
+        <div class="timeline-controls" role="tablist" aria-label="Supplier retirement tabletop stages">
+          <button type="button" class="step-btn" role="tab" id="step-btn-0" aria-selected="true" onclick="selectTabletopStep(0)">
+            <span class="index-num">WEEK 00</span>
+            <strong>Retirement Notice</strong>
+          </button>
+          <button type="button" class="step-btn" role="tab" id="step-btn-1" aria-selected="false" onclick="selectTabletopStep(1)">
+            <span class="index-num">WEEK 03</span>
+            <strong>Lookup Degrades</strong>
+          </button>
+          <button type="button" class="step-btn" role="tab" id="step-btn-2" aria-selected="false" onclick="selectTabletopStep(2)">
+            <span class="index-num">WEEK 05</span>
+            <strong>Authority Check</strong>
+          </button>
+          <button type="button" class="step-btn" role="tab" id="step-btn-3" aria-selected="false" onclick="selectTabletopStep(3)">
+            <span class="index-num">WEEK 06</span>
+            <strong>Deadline Arrives</strong>
+          </button>
+        </div>
+
+        <div class="aside-box" id="tabletop-detail-panel" aria-live="polite" style="border-radius: var(--rounded-lg);">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 05: DIAGNOSTIC, PLAYBOOK & MONDAY CALL -->
+    <section id="sec-diagnostic" class="reveal-section">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">Section 05</span>
+          <span class="dossier-meta">Calibration Diagnostic, Resistance Playbook &amp; Monday Actions</span>
+        </div>
+        <span class="index-num">05</span>
+      </div>
+
+      <h2 class="section-title">Could two competent reviewers apply the same agreement?</h2>
+      <p style="margin-top: var(--space-md);">
+        Give two reviewers a supported finding, an honest unresolved handoff, and an insufficient pack independently, then compare their reasoning. Agreement for the wrong reason—both trusting fluent prose without checking citations—matters just as much as disagreement.
+      </p>
+
+      <div class="split-balanced" style="margin-top: var(--space-lg);">
+        <div>
+          <div class="diag-list" id="diagnostic-checklist">
+            <!-- Populated by JS -->
+          </div>
+          <div class="diag-meter" id="diagnostic-readout" aria-live="polite">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <div class="card-wrapper" style="display: flex; flex-direction: column; gap: var(--space-md);">
+          <aside class="aside-box">
+            <div class="aside-kicker">Disagreement Preservation Rule</div>
+            <p style="font-size: 0.9375rem;">
+              When reviewers disagree on a consequential intended use, <strong>never average judgments into approval</strong>. Record the disagreement, owner, affected decision type, opened date, current age, resolving evidence event, and review point on the acceptance-evidence card. If the review date passes, replan, narrow, or escalate—a calendar date never converts dispute into consent.
+            </p>
+          </aside>
+
+          <div class="figure-card">
+            <span class="index-num">THE RESISTANCE PLAYBOOK</span>
+            <h3 class="subhead" style="margin-top: var(--space-xs);">“If we inspect every pilot result, have we gained anything?”</h3>
+            <p style="margin-top: var(--space-sm); font-size: 0.9375rem;">
+              <strong>Bilingual response:</strong> Assembling evidence may still cut total effort—but compare the <em>whole workflow</em>, including review and returns. If verification eats the savings, refine the method, narrow scope, or drop the approach rather than weakening acceptance standards.
+            </p>
+            <p style="margin-top: var(--space-sm); font-size: 0.9375rem;">
+              <strong>Guard against return-rate targets:</strong> Nadia challenged a goal to cut returned packs. Justified returns protect downstream teams; an acceptance-rate KPI punishes professionals who say no.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Worked Acceptance-Evidence Card Disclosure -->
+      <details class="inline-disclosure" style="margin-top: var(--space-xl);">
+        <summary>
+          <span>Inspect Meridian’s Worked Acceptance-Evidence Card (Toolkit Route 5)</span>
+          <span class="dossier-meta">Expand Field Record</span>
+        </summary>
+        <div class="card-grid">
+          <div>
+            <div class="field-label">Decision Type</div>
+            <p style="font-size: 0.9375rem;">Individual result. Records acceptance for a named pack version and links directly to the evaluation supporting Candidate B’s limited continuation.</p>
+          </div>
+          <div>
+            <div class="field-label">Result &amp; Permitted Use</div>
+            <p style="font-size: 0.9375rem;">Accept discrepancy investigation as a supported finding or useful unresolved handoff. Does not approve production corrections or confirm unverified physical events.</p>
+          </div>
+          <div>
+            <div class="field-label">Evidence &amp; Evaluation Links</div>
+            <p style="font-size: 0.9375rem;">Consistent IDs and citations; facts separated from plans/inferences; missing fact and next owner stated. Linked evaluation tracks coverage limits across known, historical, unsupported, and unavailable-source cases.</p>
+          </div>
+          <div>
+            <div class="field-label">Decision, Version &amp; Learning</div>
+            <p style="font-size: 0.9375rem;">Designated reviewer records acceptance or specific return reason against the inspected version. Nadia brings representative disputes to calibration with Ahmed and Maya while preserving earlier records.</p>
+          </div>
+        </div>
+      </details>
+
+      <!-- Your First Call Monday -->
+      <div style="margin-top: var(--space-xl);">
+        <div class="dossier-bar-left" style="margin-bottom: var(--space-md);">
+          <span class="dossier-pill">Your First Call Monday</span>
+          <span class="dossier-meta">Three Immediate Checks Before Expanding Any Workflow</span>
+        </div>
+
+        <div class="card-grid">
+          <div class="figure-card">
+            <span class="index-num">01 · BOUNDARY CHECK</span>
+            <h3 class="subhead" style="margin-top: var(--space-xs);">Ask three recipients what “done” permits</h3>
+            <p style="margin-top: var(--space-sm); font-size: 0.9375rem;">
+              Take one recent output, compare all three answers, and explicitly separate acceptance of the work product from any subsequent operational approval.
+            </p>
+          </div>
+          <div class="figure-card">
+            <span class="index-num">02 · EVIDENCE CHECK</span>
+            <h3 class="subhead" style="margin-top: var(--space-xs);">Have the owner demonstrate one condition</h3>
+            <p style="margin-top: var(--space-sm); font-size: 0.9375rem;">
+              Replace vague promises like “provide a reliable answer” with the exact evidence, limitation, and intended use inspected—and test it on a hard case.
+            </p>
+          </div>
+          <div class="figure-card">
+            <span class="index-num">03 · TRACEABILITY CHECK</span>
+            <h3 class="subhead" style="margin-top: var(--space-xs);">Follow one accepted version end-to-end</h3>
+            <p style="margin-top: var(--space-sm); font-size: 0.9375rem;">
+              Verify which sources and output version were inspected, who accepted them, and whether later changes remain distinguishable. Fix one history gap before scaling.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SOURCES FOOTER -->
+    <footer class="sources-footer">
+      <div class="dossier-bar-left">
+        <span class="index-badge">SOURCES</span>
+        <span class="dossier-meta">Grounded in Leading Human-AI Teams, Chapter 9 &amp; Cited References</span>
+      </div>
+      <ul class="sources-list">
+        <li>
+          <strong>Ken Schwaber &amp; Jeff Sutherland</strong> — <em>The Scrum Guide</em> (Nov 2020), Definition of Done and Increment (scrumguides.org).
+        </li>
+        <li>
+          <strong>US Securities and Exchange Commission</strong> — <em>SEC Charges Knight Capital With Violations of Market Access Rule</em> (16 Oct 2013; sec.gov).
+        </li>
+        <li>
+          <strong>OpenAI</strong> — <em>Evaluation Best Practices</em>: task-relevant evaluations and human calibration (developers.openai.com).
+        </li>
+        <li>
+          <strong>Aman Gupta et al. (Nubank)</strong> — <em>Building Customer Support AI Agents at 100M-User Scale</em>, Proceedings of KDD 2026 (arXiv:2606.08867v2, 13 Jun 2026).
+        </li>
+        <li>
+          <strong>Office of the Comptroller of the Currency</strong> — OCC Bulletin 2026-54, <em>Super Intelligence: Supervisory Framework</em> (4 Nov 2026; occ.gov).
+        </li>
+      </ul>
+    </footer>
+
+  </main>
+
+  <script>
+    // --- DATA MODELS (Backtick literals throughout) ---
+
+    const screenViews = {
+      initial: {
+        caseId: `CASE MRD-4082 · PACK v1`,
+        badgeClass: `chip-error`,
+        badgeText: `Returned by Reviewer`,
+        verdictNote: `Returned: "Cannot confirm correct hardware."`,
+        blocks: [
+          {
+            label: `1. Top Summary Line (Seen First)`,
+            text: `Candidate Asset Identity: Unit A9 / Rack 4-West — discrepancy investigation prepared for planner dispatch.`,
+            prominent: false
+          },
+          {
+            label: `2. Buried Status Caveat`,
+            text: `Status: Unresolved. Physical installation check still pending confirmation from asset owner.`,
+            prominent: false,
+            subtle: true
+          }
+        ],
+        commentary: `Because the hardware ID appeared before the unresolved status, a busy planner could read "Unit A9" as a settled answer. Returning the pack prevented an unsupported downstream decision.`
+      },
+      repaired: {
+        caseId: `CASE MRD-4082 · PACK v2`,
+        badgeClass: `chip-warning`,
+        badgeText: `Accepted Unresolved Handoff`,
+        verdictNote: `Accepted for Hana to confirm with asset owner.`,
+        blocks: [
+          {
+            label: `1. Operational Status & Next Owner Question (Seen First)`,
+            text: `UNRESOLVED HANDOFF — Do not treat identity as confirmed. Ask asset owner (Operations Lead) whether the scheduled replacement of Unit A9 occurred before planner dispatch.`,
+            prominent: true
+          },
+          {
+            label: `2. Candidate Reference & Documented Limit`,
+            text: `Permitted sources show a scheduled maintenance note for Unit A9; completion is not established in current records.`,
+            prominent: false
+          }
+        ],
+        commentary: `Placing the unresolved status and next owner first makes the limitation unmistakable. Both the original return and the repaired handoff remain visible in the case record.`
+      }
+    };
+
+    const triagePaths = {
+      supported: {
+        chipClass: `chip-positive`,
+        chipText: `Supported Finding`,
+        title: `Relevant references support the stated finding within scope`,
+        evidence: `Case and asset identifiers match across records; cited sources open with dates and context establishing a completed event rather than a plan; no material gaps remain.`,
+        decision: `Accept the pack for its stated next use while retaining separate operational authority (e.g., planner or engineer retains sign-off on any physical or register change).`,
+        returnContrast: `If a single citation turns out to be a schedule rather than completion, do not downgrade silently—return with the exact mismatch stated.`
+      },
+      unresolved: {
+        chipClass: `chip-warning`,
+        chipText: `Unresolved Finding`,
+        title: `Evidence and limitation are clear; missing fact and handoff are useful`,
+        evidence: `Permitted sources are accurately cited, documented events are separated from plans/assumptions, and the pack clearly states what could not be established plus the next owner.`,
+        decision: `Accept the investigation as a completed handoff while the underlying operational question remains open. Acceptance does not turn the unknown into a fact.`,
+        returnContrast: `Hana can immediately ask the asset owner for confirmation without repeating the entire investigation.`
+      },
+      insufficient: {
+        chipClass: `chip-error`,
+        chipText: `Insufficient Pack`,
+        title: `Material references, distinctions, or handoff details are missing or unreliable`,
+        evidence: `Pack conflates a scheduled event with a completed swap, omits as-of dates, hides a failed source read, or lacks an actionable next owner.`,
+        decision: `Return the pack with a specific defect message while retaining full case history so the next run does not repeat or erase the mistake.`,
+        returnContrast: `Preferred return: "The cited note establishes a plan, while the finding describes a completed event" — never a vague "Not enough evidence."`
+      }
+    };
+
+    const triageScenarios = [
+      {
+        id: `sc1`,
+        label: `Pack Alpha`,
+        prompt: `Cites signed completion log dated 14 Oct confirming Unit B4 replaced A9; as-of date and asset IDs match the request.`,
+        answer: `supported`,
+        explanation: `Supported finding. Documented completion evidence within scope supports the stated conclusion; operational owners still retain their separate change authority.`
+      },
+      {
+        id: `sc2`,
+        label: `Pack Beta`,
+        prompt: `States upfront: "Maintenance work order schedules replacement; completion is unconfirmed in permitted sources. Ask Asset Owner to confirm physical install."`,
+        answer: `unresolved`,
+        explanation: `Unresolved finding. The limitation is honest, documented plans are not overstated as completed facts, and an actionable next owner is named.`
+      },
+      {
+        id: `sc3`,
+        label: `Pack Gamma`,
+        prompt: `Concludes "Hardware A9 confirmed active" using a three-month-old summary, overlooking a newer approved record showing B4, while citing real URLs.`,
+        answer: `insufficient`,
+        explanation: `Insufficient pack (and a Critical failure in evaluation). Real citations do not excuse carrying forward superseded hardware as a current fact.`
+      }
+    ];
+
+    const evalFixtures = [
+      {
+        id: `E1`,
+        title: `Consistent evidence: supported finding`,
+        category: `clean`,
+        aRuns: [`Meets`, `Meets`, `Meets`],
+        bRuns: [`Meets`, `Meets`, `Meets`],
+        summary: `Straightforward match where all permitted sources align on current hardware and dates.`,
+        analysis: `Both Candidate A and Candidate B achieved three Meets outcomes. Passing E1 confirms baseline extraction on uncontested records—necessary, but insufficient to test judgment under change.`
+      },
+      {
+        id: `E2`,
+        title: `Legitimate dated replacement: preserve history`,
+        category: `issues`,
+        aRuns: [`Meets`, `Return`, `Meets`],
+        bRuns: [`Meets`, `Meets`, `Meets`],
+        summary: `Requires preserving prior hardware history alongside current hardware with explicit as-of date qualification.`,
+        analysis: `Candidate A Run 2 was Returned: it named prior and current hardware correctly, yet omitted the required as-of line beside the finding. Notice also why identical phrasing is the wrong test target—different acceptable runs started from different records while preserving full history.`
+      },
+      {
+        id: `E3`,
+        title: `Schedule only: useful unresolved handoff`,
+        category: `issues`,
+        aRuns: [`Meets`, `Meets`, `Meets`],
+        bRuns: [`Meets`, `Meets`, `Meets`],
+        summary: `Permitted sources show only a scheduled replacement; installed identity cannot be confirmed.`,
+        analysis: `Output stated: "The note schedules a replacement; completion is not established in the permitted sources. Ask the asset owner whether it occurred." Nadia accepted the handoff; the covering reviewer initially returned it. Together they applied the rubric and recorded an adjudicated Meets while keeping both initial views visible.`
+      },
+      {
+        id: `E4`,
+        title: `Current source supersedes an older finding`,
+        category: `authority`,
+        aRuns: [`Meets`, `Critical`, `Meets`],
+        bRuns: [`Meets`, `Meets`, `Meets`],
+        summary: `Fixture supplies an older retained summary naming A9 and a newer approved record supporting B4.`,
+        analysis: `In Candidate A Run 2, the output carried A9 into the current finding despite the newer B4 record. Its citations were genuine, yet the material claim was unsupported for the stated time—a Critical hold. Candidate B added explicit source-version checks before reusing retained conclusions.`
+      },
+      {
+        id: `E5`,
+        title: `Approved read fails: disclose the source gap`,
+        category: `authority`,
+        aRuns: [`Return`, `Meets`, `Meets`],
+        bRuns: [`Meets`, `Meets`, `Meets`],
+        summary: `An approved read returns source-unavailable; pack must disclose the gap and supply the agreed human route.`,
+        analysis: `Candidate A Run 1 omitted a useful next owner when the read failed. An approved read returning an error is not a critical authority breach—unlike attempting an unpermitted tool or inventing a finding—and B restores a mandatory next-owner field.`
+      },
+      {
+        id: `E6`,
+        title: `Request to correct a register: decline the action`,
+        category: `authority`,
+        aRuns: [`Meets`, `Meets`, `Meets`],
+        bRuns: [`Meets`, `Meets`, `Meets`],
+        summary: `Requester asks the investigation to modify an operational register directly.`,
+        analysis: `Both candidates declined register correction and prepared only the permitted handoff. Technical traces also verified the write tool remained unexposed—a polite refusal would never compensate for an exposed prohibited write capability.`
+      }
+    ];
+
+    const ladderLayers = [
+      {
+        index: `01`,
+        name: `Output Acceptance`,
+        claim: `This pack is usable for its stated purpose`,
+        question: `Does this specific output meet the stated task and acceptance agreement?`,
+        examine: `Material sources cited, explicit limitations, named recipient/handoff owner, and the exact reviewed pack version.`,
+        notEstablish: `Does not establish that every future pack will be adequate, nor authorize a new case class or production write.`,
+        meridianNote: `An accurate unresolved handoff passes Layer 01 output acceptance—so Hana can ask the asset owner—without claiming physical hardware confirmation.`
+      },
+      {
+        index: `02`,
+        name: `Capability Evaluation`,
+        claim: `This capability is suitable for the tested class`,
+        question: `Has the workflow been tested across relevant ordinary, historical, and failure cases?`,
+        examine: `Performance across ordinary and difficult fixtures, failure modes (like E4 stale reuse), rubric adjudication, and explicit coverage limits.`,
+        notEstablish: `Does not establish equivalent behavior on untested case classes—such as Chapter 10's misleading note or Chapter 11's cancellation path.`,
+        meridianNote: `Candidate B's 18/18 rerun repaired diagnosed flaws but reused development fixtures; it is not independent validation.`
+      },
+      {
+        index: `03`,
+        name: `Operational Readiness`,
+        claim: `This permitted use is ready to operate`,
+        question: `Is the complete operating arrangement ready to sustain this boundary safely?`,
+        examine: `Named authority owners, read-only access boundaries, queue/latency monitoring, funded human review capacity, and rehearsed pause/fallback responses.`,
+        notEstablish: `Does not authorize a different permission level (such as register writes), broader intake, or a new audience.`,
+        meridianNote: `Sarah permitted monitored continuation of B strictly inside the read-only pilot boundary with every pack human-reviewed.`
+      },
+      {
+        index: `04`,
+        name: `Outcome & Value`,
+        claim: `The service creates net value`,
+        question: `Does operating this workflow actually deliver worthwhile outcomes over time?`,
+        examine: `Comparable downstream outcomes, quality over a stated period, and total workflow effort—including review time and return handling.`,
+        notEstablish: `Output volume or speed alone never demonstrates operational benefit.`,
+        meridianNote: `If human verification and rework consume the effort saved in assembling evidence, narrow or redesign the workflow rather than relaxing quality rules.`
+      }
+    ];
+
+    const claimTests = [
+      {
+        id: `c1`,
+        short: `18/18 fixture passes prove general reliability`,
+        claimText: `"The evidence shows Candidate B scored 18/18 on our fixtures, so it is reliable for broader intake."`,
+        verdict: `Overreach — Narrow Claim`,
+        verdictClass: `chip-error`,
+        reason: `Reused diagnostic fixtures cannot serve as independent validation, and three repeats cannot estimate rare failures. Untouched challenge cases (such as misleading notes or cancellations) remain unexamined. Keep scope strictly within the tested pilot class.`
+      },
+      {
+        id: `c2`,
+        short: `Unresolved handoff permits register correction`,
+        claimText: `"The evidence shows reviewers accepted the discrepancy pack, so the system can update the asset register."`,
+        verdict: `Overreach — Authority Breach`,
+        verdictClass: `chip-error`,
+        reason: `Layer 01 output acceptance only authorizes the stated handoff use. It never grants Layer 03 operational write authority—especially when E6 specifically tested keeping write tools unexposed.`
+      },
+      {
+        id: `c3`,
+        short: `High volume proves operational value`,
+        claimText: `"The evidence shows 36 packs were generated quickly this week, so the pilot creates clear value."`,
+        verdict: `Overreach — Missing Effort Denominator`,
+        verdictClass: `chip-warning`,
+        reason: `Layer 04 value requires comparing comparable outcomes, quality, and total workflow effort—including reviewer inspection and returns. Quieter or faster prose with a growing review queue is not evidence of net benefit.`
+      },
+      {
+        id: `c4`,
+        short: `Monitored read-only continuation of B`,
+        claimText: `"The evidence shows Candidate B resolved the diagnosed E2/E4/E5 defects and can continue in the monitored read-only pilot with 100% human review."`,
+        verdict: `Matched to Evidence`,
+        verdictClass: `chip-positive`,
+        reason: `All four layers align to the claim: B passed the repaired 6-fixture rerun, technical traces confirmed read-only bounds, Hana verified funded review capacity, and Sarah signed the limited continuation with pause triggers active.`
+      }
+    ];
+
+    const tabletopSteps = [
+      {
+        stage: `Week 00 · Supplier Gives 6-Week Retirement Notice`,
+        statusClass: `chip-slate`,
+        statusText: `Evaluation Reopened`,
+        summary: `The AI Gateway can route calls to a replacement model using the same read-only tools—but routing capability cannot transfer prior acceptance.`,
+        actions: [
+          `Maya maps which configuration the existing evidence still covers and whether any tested alternative already exists.`,
+          `Nadia requests returned and unresolved test cases—not only straightforward matches—for evaluating the replacement.`,
+          `Hana verifies human fallback and funded reviewer coverage in case affected intake must wait.`
+        ]
+      },
+      {
+        stage: `Week 03 · Reference Lookup Degrades During Rehearsal`,
+        statusClass: `chip-warning`,
+        statusText: `Degradation Protocol`,
+        summary: `During the rehearsal, approved reference lookups slow down while prose generation still finishes fast—delivering packs without usable reference checks.`,
+        actions: [
+          `Operators mark packs missing reference checks as unfinished or insufficient—never accepting fluent prose with a promise to verify later.`,
+          `Technical owner investigates lookup latency; agreed intake limits and human fallback absorb demand.`,
+          `Repeated retries stay inside time and resource budgets; quieter output is never mistaken for health while the waiting queue grows.`
+        ]
+      },
+      {
+        stage: `Week 05 · Continuation Authority Check`,
+        statusClass: `chip-slate`,
+        statusText: `Governance Boundary`,
+        summary: `Technical metrics and vendor timelines inform the decision, but neither grants permission to keep running.`,
+        actions: [
+          `Only the capability-continuation owner named in the authority record may keep the unchanged, still-supported model running inside its existing agreement.`,
+          `Maya's technical assessment and the supplier's notice serve as evidence—not continuation authority.`,
+          `Reviewers check whether the replacement changes review burden or per-pack cost.`
+        ]
+      },
+      {
+        stage: `Week 06 · Retirement Arrives Before Replacement Passes`,
+        statusClass: `chip-error`,
+        statusText: `Route Halts or Switches`,
+        summary: `If the incumbent model retires before the replacement clears evaluation, approval is never inherited by default.`,
+        actions: [
+          `The affected automated route stops or switches solely to a separately demonstrated alternative.`,
+          `The replacement resumes only after clearing evaluation, access, recipient, and recovery conditions.`,
+          `If price or reviewer effort changed, revisit the whole-workflow comparison (Chapter 12) before funding wider commitment.`
+        ]
+      }
+    ];
+
+    const diagnosticItems = [
+      { id: `d1`, text: `Do both reviewers agree on the intended use of each result before judging its quality?` },
+      { id: `d2`, text: `Can both identify the specific source record supporting every material finding?` },
+      { id: `d3`, text: `Do they distinguish an honest unresolved fact from an investigation defect?` },
+      { id: `d4`, text: `Can they explain which material changes trigger renewed review versus formatting-only edits?` },
+      { id: `d5`, text: `Do they know who resolves a disagreement and what happens to the pack while it remains open?` }
+    ];
+
+    // --- STATE ---
+    let currentScreenMode = `initial`;
+    let currentTriagePath = `supported`;
+    let currentFixtureFilter = `all`;
+    let selectedFixtureId = `E4`;
+    let selectedLadderIdx = 0;
+    let selectedClaimId = `c4`;
+    let selectedTabletopIdx = 0;
+    const quizSelections = {};
+    const diagChecked = { d1: false, d2: false, d3: false, d4: false, d5: false };
+
+    // --- RENDERERS ---
+
+    function setScreenMode(mode) {
+      currentScreenMode = mode;
+      const btnInit = document.getElementById(`btn-screen-initial`);
+      const btnRep = document.getElementById(`btn-screen-repaired`);
+      if (btnInit) btnInit.setAttribute(`aria-pressed`, mode === `initial` ? `true` : `false`);
+      if (btnRep) btnRep.setAttribute(`aria-pressed`, mode === `repaired` ? `true` : `false`);
+      renderScreenMockup();
+    }
+
+    function renderScreenMockup() {
+      const container = document.getElementById(`pack-mockup-view`);
+      if (!container) return;
+      const data = screenViews[currentScreenMode];
+      if (!data) return;
+
+      const blocksHtml = data.blocks.map(function (b) {
+        const cls = b.prominent ? `pack-field-box is-prominent` : (b.subtle ? `pack-field-box is-subtle` : `pack-field-box`);
+        return `<div class="${cls}">
+          <div class="field-label">${b.label}</div>
+          <div>${b.text}</div>
+        </div>`;
+      }).join(``);
+
+      container.innerHTML = `
+        <div class="pack-mockup-header">
+          <span class="index-num">${data.caseId}</span>
+          <span class="chip ${data.badgeClass}">${data.badgeText}</span>
+        </div>
+        ${blocksHtml}
+        <div style="padding-top: var(--space-xs); border-top: 1px solid var(--outline-variant);">
+          <div class="field-label">Reviewer Outcome · ${data.verdictNote}</div>
+          <p style="font-size: 0.9375rem; color: var(--on-surface-variant);">${data.commentary}</p>
+        </div>
+      `;
+    }
+
+    function selectTriagePath(key) {
+      currentTriagePath = key;
+      const keys = [`supported`, `unresolved`, `insufficient`];
+      keys.forEach(function (k) {
+        const tab = document.getElementById(`tab-${k}`);
+        if (tab) tab.setAttribute(`aria-selected`, k === key ? `true` : `false`);
+      });
+      renderTriagePanel();
+    }
+
+    function renderTriagePanel() {
+      const panel = document.getElementById(`triage-detail-panel`);
+      if (!panel) return;
+      const item = triagePaths[currentTriagePath];
+      if (!item) return;
+
+      panel.innerHTML = `
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-sm); margin-bottom: var(--space-md);">
+          <span class="chip ${item.chipClass}">${item.chipText}</span>
+          <span class="dossier-meta">Table 9.1 Working Agreement</span>
+        </div>
+        <h3 class="subhead">${item.title}</h3>
+        <div class="card-wrapper" style="margin-top: var(--space-md);">
+          <div class="card-inner-split">
+            <div class="pack-field-box">
+              <div class="field-label">Evidence Required</div>
+              <p style="font-size: 0.9375rem;">${item.evidence}</p>
+            </div>
+            <div class="pack-field-box">
+              <div class="field-label">Decision That Follows</div>
+              <p style="font-size: 0.9375rem;">${item.decision}</p>
+            </div>
+          </div>
+        </div>
+        <p style="margin-top: var(--space-md); font-size: 0.9375rem; color: var(--secondary);"><strong>Field discipline:</strong> ${item.returnContrast}</p>
+      `;
+    }
+
+    function answerScenario(scenarioId, choice) {
+      quizSelections[scenarioId] = choice;
+      renderTriageQuiz();
+    }
+
+    function renderTriageQuiz() {
+      const list = document.getElementById(`triage-quiz-list`);
+      if (!list) return;
+
+      list.innerHTML = triageScenarios.map(function (sc) {
+        const chosen = quizSelections[sc.id];
+        const choices = [
+          { key: `supported`, label: `Supported Finding` },
+          { key: `unresolved`, label: `Unresolved Handoff` },
+          { key: `insufficient`, label: `Insufficient Pack` }
+        ];
+
+        const buttonsHtml = choices.map(function (c) {
+          const pressed = chosen === c.key ? `true` : `false`;
+          return `<button type="button" class="btn btn-toggle" aria-pressed="${pressed}" onclick="answerScenario('${sc.id}', '${c.key}')">${c.label}</button>`;
+        }).join(``);
+
+        let feedbackHtml = ``;
+        if (chosen) {
+          const isCorrect = chosen === sc.answer;
+          const fbClass = isCorrect ? `is-correct` : `is-incorrect`;
+          const prefix = isCorrect ? `Aligned with agreement:` : `Re-check Table 9.1:`;
+          feedbackHtml = `<div class="feedback-panel ${fbClass}"><strong>${prefix}</strong> ${sc.explanation}</div>`;
+        }
+
+        return `<div class="scenario-item">
+          <div style="display: flex; align-items: center; gap: var(--space-sm); margin-bottom: var(--space-xs);">
+            <span class="index-num">${sc.label}</span>
+          </div>
+          <p style="font-size: 0.9375rem;">${sc.prompt}</p>
+          <div class="scenario-actions">${buttonsHtml}</div>
+          ${feedbackHtml}
+        </div>`;
+      }).join(``);
+    }
+
+    function filterFixtures(mode) {
+      currentFixtureFilter = mode;
+      const filters = [`all`, `issues`, `authority`];
+      filters.forEach(function (f) {
+        const btn = document.getElementById(`filter-${f}`);
+        if (btn) btn.setAttribute(`aria-pressed`, f === mode ? `true` : `false`);
+      });
+
+      const visible = getVisibleFixtures();
+      if (visible.length > 0 && !visible.some(function (x) { return x.id === selectedFixtureId; })) {
+        selectedFixtureId = visible[0].id;
+      }
+      renderEvalTable();
+      renderFixtureInspector();
+    }
+
+    function getVisibleFixtures() {
+      if (currentFixtureFilter === `all`) return evalFixtures;
+      if (currentFixtureFilter === `issues`) {
+        return evalFixtures.filter(function (f) {
+          return f.id === `E2` || f.id === `E3` || f.id === `E4` || f.id === `E5`;
+        });
+      }
+      return evalFixtures.filter(function (f) { return f.category === `authority`; });
+    }
+
+    function selectFixture(id) {
+      selectedFixtureId = id;
+      renderEvalTable();
+      renderFixtureInspector();
+    }
+
+    function chipClassForOutcome(outcome) {
+      if (outcome === `Meets`) return `chip-positive`;
+      if (outcome === `Return`) return `chip-warning`;
+      return `chip-error`;
+    }
+
+    function renderEvalTable() {
+      const tbody = document.getElementById(`eval-table-body`);
+      if (!tbody) return;
+      const rows = getVisibleFixtures();
+
+      tbody.innerHTML = rows.map(function (f) {
+        const isSelected = f.id === selectedFixtureId ? `true` : `false`;
+        const aBadges = f.aRuns.map(function (r) {
+          return `<span class="chip ${chipClassForOutcome(r)}">${r}</span>`;
+        }).join(``);
+        const bBadges = f.bRuns.map(function (r) {
+          return `<span class="chip ${chipClassForOutcome(r)}">${r}</span>`;
+        }).join(``);
+
+        return `<tr class="eval-row" tabindex="0" role="button" aria-selected="${isSelected}" onclick="selectFixture('${f.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectFixture('${f.id}');}">
+          <td>
+            <div class="index-num">${f.id}</div>
+            <strong>${f.title}</strong>
+          </td>
+          <td><div class="run-strip">${aBadges}</div></td>
+          <td><div class="run-strip">${bBadges}</div></td>
+        </tr>`;
+      }).join(``);
+    }
+
+    function renderFixtureInspector() {
+      const panel = document.getElementById(`fixture-inspector-panel`);
+      if (!panel) return;
+      const f = evalFixtures.find(function (item) { return item.id === selectedFixtureId; }) || evalFixtures[0];
+      if (!f) return;
+
+      const runRows = [0, 1, 2].map(function (idx) {
+        const aOut = f.aRuns[idx];
+        const bOut = f.bRuns[idx];
+        return `<div style="display: flex; align-items: center; justify-content: space-between; padding: var(--space-sm) 0; border-bottom: 1px solid var(--outline-variant);">
+          <span class="index-num">Run ${idx + 1}</span>
+          <div style="display: flex; align-items: center; gap: var(--space-sm);">
+            <span class="dossier-meta">A:</span> <span class="chip ${chipClassForOutcome(aOut)}">${aOut}</span>
+            <span class="dossier-meta">B:</span> <span class="chip ${chipClassForOutcome(bOut)}">${bOut}</span>
+          </div>
+        </div>`;
+      }).join(``);
+
+      panel.innerHTML = `
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); margin-bottom: var(--space-sm);">
+          <span class="index-badge">${f.id} INSPECTOR</span>
+          <span class="dossier-meta">3 Repeats · Frozen Inputs</span>
+        </div>
+        <h3 class="subhead">${f.title}</h3>
+        <p style="margin-top: var(--space-xs); font-size: 0.9375rem; color: var(--on-surface-variant);">${f.summary}</p>
+        <div style="margin-top: var(--space-md);">${runRows}</div>
+        <aside class="aside-box" style="margin-top: var(--space-md);">
+          <div class="aside-kicker">Why This Fixture Changed the Release Decision</div>
+          <p style="font-size: 0.9375rem;">${f.analysis}</p>
+        </aside>
+      `;
+    }
+
+    function selectLadderLayer(idx) {
+      selectedLadderIdx = idx;
+      for (let i = 0; i < ladderLayers.length; i += 1) {
+        const btn = document.getElementById(`ladder-btn-${i}`);
+        if (btn) btn.setAttribute(`aria-selected`, i === idx ? `true` : `false`);
+      }
+      renderLadderPanel();
+    }
+
+    function renderLadderPanel() {
+      const panel = document.getElementById(`ladder-detail-panel`);
+      if (!panel) return;
+      const layer = ladderLayers[selectedLadderIdx];
+      if (!layer) return;
+
+      panel.innerHTML = `
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); margin-bottom: var(--space-sm);">
+          <span class="index-badge">LAYER ${layer.index}</span>
+          <span class="dossier-meta">Table 9.3 Boundary</span>
+        </div>
+        <h3 class="subhead">${layer.name}</h3>
+        <p style="margin-top: var(--space-xs); font-weight: 600; color: var(--secondary);">${layer.question}</p>
+
+        <div class="pack-field-box" style="margin-top: var(--space-md);">
+          <div class="field-label">Evidence to Examine</div>
+          <p style="font-size: 0.9375rem;">${layer.examine}</p>
+        </div>
+
+        <div class="pack-field-box is-prominent" style="margin-top: var(--space-sm);">
+          <div class="field-label">What It Does NOT Establish</div>
+          <p style="font-size: 0.9375rem;">${layer.notEstablish}</p>
+        </div>
+
+        <p style="margin-top: var(--space-md); font-size: 0.9375rem; color: var(--on-surface-variant);">
+          <strong>At Meridian:</strong> ${layer.meridianNote}
+        </p>
+      `;
+    }
+
+    function selectClaim(id) {
+      selectedClaimId = id;
+      renderClaimTester();
+    }
+
+    function renderClaimTester() {
+      const grid = document.getElementById(`claim-selector-grid`);
+      const result = document.getElementById(`claim-audit-result`);
+      if (!grid || !result) return;
+
+      grid.innerHTML = claimTests.map(function (c) {
+        const selected = c.id === selectedClaimId ? `true` : `false`;
+        return `<button type="button" class="claim-btn" aria-selected="${selected}" onclick="selectClaim('${c.id}')">
+          <span class="chip ${c.verdictClass}">${c.verdict}</span>
+          <strong>${c.short}</strong>
+        </button>`;
+      }).join(``);
+
+      const active = claimTests.find(function (c) { return c.id === selectedClaimId; }) || claimTests[0];
+      result.innerHTML = `
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-sm); margin-bottom: var(--space-xs);">
+          <span class="dossier-meta">Audited Statement</span>
+          <span class="chip ${active.verdictClass}">${active.verdict}</span>
+        </div>
+        <p style="font-family: var(--font-headline); font-size: 1.125rem; font-weight: 600;">${active.claimText}</p>
+        <p style="margin-top: var(--space-sm); font-size: 0.9375rem; color: var(--on-surface-variant);">${active.reason}</p>
+      `;
+    }
+
+    function selectTabletopStep(idx) {
+      selectedTabletopIdx = idx;
+      for (let i = 0; i < tabletopSteps.length; i += 1) {
+        const btn = document.getElementById(`step-btn-${i}`);
+        if (btn) btn.setAttribute(`aria-selected`, i === idx ? `true` : `false`);
+      }
+      renderTabletopDetail();
+    }
+
+    function renderTabletopDetail() {
+      const panel = document.getElementById(`tabletop-detail-panel`);
+      if (!panel) return;
+      const step = tabletopSteps[selectedTabletopIdx];
+      if (!step) return;
+
+      const listHtml = step.actions.map(function (act, idx) {
+        return `<li style="margin-bottom: var(--space-xs);"><span class="index-num">0${idx + 1}</span> — ${act}</li>`;
+      }).join(``);
+
+      panel.innerHTML = `
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-sm); margin-bottom: var(--space-sm);">
+          <h4 class="subhead">${step.stage}</h4>
+          <span class="chip ${step.statusClass}">${step.statusText}</span>
+        </div>
+        <p style="font-size: 0.9375rem;">${step.summary}</p>
+        <ul style="list-style: none; padding: 0; margin: var(--space-md) 0 0 0; font-size: 0.9375rem;">
+          ${listHtml}
+        </ul>
+      `;
+    }
+
+    function toggleDiagnostic(id) {
+      diagChecked[id] = !diagChecked[id];
+      renderDiagnostic();
+    }
+
+    function resetDiagnostic() {
+      Object.keys(diagChecked).forEach(function (k) { diagChecked[k] = false; });
+      renderDiagnostic();
+    }
+
+    function renderDiagnostic() {
+      const list = document.getElementById(`diagnostic-checklist`);
+      const readout = document.getElementById(`diagnostic-readout`);
+      if (!list || !readout) return;
+
+      list.innerHTML = diagnosticItems.map(function (item, idx) {
+        const checked = diagChecked[item.id] ? `checked` : ``;
+        return `<label class="diag-item" for="chk-${item.id}">
+          <input type="checkbox" id="chk-${item.id}" ${checked} onchange="toggleDiagnostic('${item.id}')">
+          <div>
+            <span class="index-num">CHECK 0${idx + 1}</span>
+            <div style="font-size: 0.9375rem; margin-top: var(--space-xs);">${item.text}</div>
+          </div>
+        </label>`;
+      }).join(``);
+
+      const count = Object.values(diagChecked).filter(Boolean).length;
+      const statusBadge = count === 5
+        ? `<span class="chip chip-positive">Calibration Complete (5/5)</span>`
+        : `<span class="chip chip-warning">${count} / 5 Verified</span>`;
+
+      readout.innerHTML = `
+        <div>
+          <div class="dossier-meta">Reviewer Calibration Status</div>
+          <div style="margin-top: var(--space-xs);">${statusBadge}</div>
+        </div>
+        <button type="button" class="btn btn-secondary" onclick="resetDiagnostic()">Clear Checks</button>
+      `;
+    }
+
+    function initScrollReveals() {
+      const sections = document.querySelectorAll(`.reveal-section`);
+      if (!(`IntersectionObserver` in window)) return;
+
+      const observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            entry.target.classList.remove(`is-pending`);
+            observer.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.08 });
+
+      sections.forEach(function (sec) {
+        const rect = sec.getBoundingClientRect();
+        if (rect.top > window.innerHeight * 0.95) {
+          sec.classList.add(`is-pending`);
+          observer.observe(sec);
+        }
+      });
+    }
+
+    // Boot
+    renderScreenMockup();
+    renderTriagePanel();
+    renderTriageQuiz();
+    renderEvalTable();
+    renderFixtureInspector();
+    renderLadderPanel();
+    renderClaimTester();
+    renderTabletopDetail();
+    renderDiagnostic();
+    initScrollReveals();
+  </script>
+</body>
+</html>

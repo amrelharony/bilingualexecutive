@@ -1,0 +1,202 @@
+[
+  [
+    "What principles compose the FACTS framework for evaluating trust in AI systems?",
+    "Fairness, Accountability, Confidentiality, Transparency, and Safety."
+  ],
+  [
+    "When does an AI trust principle become operationally useful?",
+    "When someone can explicitly show and demonstrate how it affects the actual work."
+  ],
+  [
+    "How should information retrieved by an AI agent be treated regarding authorization?",
+    "It must be treated as information to assess, not as permission to change system assignments or permissions."
+  ],
+  [
+    "Why is judging fairness or safety based solely on an overall model score insufficient?",
+    "A high average score can conceal performance degradation, long delays, or complete service failures for specific sub-groups or exception types."
+  ],
+  [
+    "Which five steps connect a material trust concern to a reviewable decision?",
+    "1. Concern (Who may be affected)\n2. Owner (Who can decide)\n3. Treatment (What changes the work)\n4. Evidence (What was demonstrated)\n5. Decision (Scope and review trigger)"
+  ],
+  [
+    "In the FACTS evidence chain, what primary question defines the 'Concern' step?",
+    "Who may be affected?"
+  ],
+  [
+    "In the FACTS evidence chain, what primary question defines the 'Owner' step?",
+    "Who can decide?"
+  ],
+  [
+    "In the FACTS evidence chain, what primary question defines the 'Treatment' step?",
+    "What changes the work?"
+  ],
+  [
+    "In the FACTS evidence chain, what primary question defines the 'Evidence' step?",
+    "What was demonstrated?"
+  ],
+  [
+    "In the FACTS evidence chain, what two components define the 'Decision' step?",
+    "Defining the permitted operational scope and establishing the review trigger event."
+  ],
+  [
+    "What is the core operating question used to assess Fairness in a workflow?",
+    "Which cases or service groups experience worse outcomes?"
+  ],
+  [
+    "What specific evidence should be inspected to evaluate Fairness across a service?",
+    "Results and waiting times broken down by relevant case type, language, and information coverage."
+  ],
+  [
+    "What is the core operating question used to assess Accountability across system boundaries?",
+    "Who owns the decision at each boundary?"
+  ],
+  [
+    "What evidence must be inspected to verify Accountability in an automated or AI-assisted process?",
+    "Named responsibilities, acceptance records, and designated escalation routes."
+  ],
+  [
+    "What is the core operating question used to evaluate Confidentiality in an AI workflow?",
+    "What information and tools are necessary?"
+  ],
+  [
+    "What operational evidence confirms that Confidentiality requirements are being met?",
+    "Approved access configurations, data handling logs, and permission reviews."
+  ],
+  [
+    "What is the core operating question used to evaluate Transparency for reviewers?",
+    "Can a reviewer reconstruct the material steps?"
+  ],
+  [
+    "What evidence artifacts should be inspected to demonstrate Transparency?",
+    "Data sources, artifact versions, recorded tool actions, and a concise decision rationale."
+  ],
+  [
+    "What is the core operating question used to evaluate Safety in an operational system?",
+    "How are harmful effects prevented, detected, and contained?"
+  ],
+  [
+    "What operational evidence demonstrates Safety enforcement in an AI system?",
+    "Tested operational limits, system monitoring, documented pause procedures, and recovery evidence."
+  ],
+  [
+    "If a review receives evidence showing 'A policy says review is required,' what does this actually establish?",
+    "It establishes an intended requirement, but fails to prove whether reviewers can actually inspect and decline unsupported results."
+  ],
+  [
+    "When evaluating evidence that a system 'passed a demonstration,' what missing question must be asked?",
+    "Were difficult exception cases and the real operational recipient represented during the demonstration?"
+  ],
+  [
+    "When a named owner accepts evaluation evidence, what critical question remains open?",
+    "Which future operational change or observation requires reassessment?"
+  ],
+  [
+    "Does a measured difference in system performance between demographic or case groups establish legal discrimination?",
+    "No; it reveals an operational discrepancy that indicates where to investigate missing data, process differences, or retrieval issues."
+  ],
+  [
+    "What rule should govern the selection of comparison groups when auditing service fairness?",
+    "Select comparison groups that are relevant to the decision and proportionate to required information; never collect sensitive personal attributes merely to populate dashboards."
+  ],
+  [
+    "What operational condition must be verified to ensure a human fallback route is effective?",
+    "The fallback operators must have actual capacity, time, and authority to receive and resolve handed-back cases."
+  ],
+  [
+    "In administrative AI oversight, how does automated selection for review differ from a final determination?",
+    "Automated selection flags a case for human inspection; it is a separate operational step from making an official decision (such as repayment or denial)."
+  ],
+  [
+    "What three elements are required to make human decision ownership real beyond a basic role matrix?",
+    "Protected time, necessary information access, and a usable escalation route."
+  ],
+  [
+    "How should transparency and customer support be handled in co-branded automated services?",
+    "Clear ownership must define who holds the core decision, what front-line support can explain, and how cross-organizational disputes are resolved."
+  ],
+  [
+    "Why does restricting data permissions at the source database level fail to guarantee confidentiality?",
+    "Confidentiality is a property of the entire route; sensitive content can still leak through summaries, diagnostic logs, temporary storage, or shared export files."
+  ],
+  [
+    "Why should an AI service identity be restricted from accessing all systems accessible by its human operator?",
+    "Automated system access should adhere strictly to the specific inputs and interfaces required for its approved workflow task."
+  ],
+  [
+    "Why does summarizing or shortening a restricted document fail to make it safe for wider distribution?",
+    "Summarizing text does not alter its underlying data classification or expand its list of authorized recipients."
+  ],
+  [
+    "What six locations must be included when tracing operational copies in an AI workflow?",
+    "Permitted inputs, temporary context, diagnostic logs, test packs, indexes, and support exports."
+  ],
+  [
+    "How can technical teams preserve security and logic test lessons without retaining sensitive data?",
+    "By documenting the lesson using synthetic test fixtures, version numbers, recipient settings, and observed results."
+  ],
+  [
+    "What fundamental tension exists between Confidentiality and Transparency in AI evidence retention?",
+    "Retaining full inputs indefinitely simplifies audit reconstruction but creates data exposure; deleting all inputs minimizes exposure but makes reconstructing past decisions impossible."
+  ],
+  [
+    "How should transparency outputs be tailored for different stakeholders in an AI system?",
+    "Provide detailed execution logs for technical teams, summary findings and missing evidence for managers, and plain-language explanations with correction routes for end users."
+  ],
+  [
+    "Why are read-only database permissions insufficient to eliminate system safety risks?",
+    "Read-only outputs can still influence human decisions, waste review resources, obscure critical uncertainty, or misinterpret non-authoritative instructions within source documents."
+  ],
+  [
+    "What mechanism allows indirect prompt injection to alter an AI agent's task execution?",
+    "Malicious or misleading instructions embedded within retrieved content can trick the agent into treating untrusted data as authoritative system directives."
+  ],
+  [
+    "What key limitation of pre-release AI testing was highlighted by public conversational exploits?",
+    "Pre-release filtering and stress tests cannot anticipate all adversarial techniques or live multi-user interaction dynamics outside the test conditions."
+  ],
+  [
+    "What operational criteria must a safety 'pause procedure' satisfy to be an effective safeguard?",
+    "It must be clearly scoped, executable under ordinary working conditions without high-level executive delays, and connected to an established decision route."
+  ],
+  [
+    "What control safeguard protects against high-consequence fraud carried out via synthetic media or deepfakes?",
+    "Mandatory multi-channel verification of consequential instructions through an independently established, out-of-band communication channel."
+  ],
+  [
+    "What three formal rating categories are used to evaluate evidence in a FACTS diagnostic review?",
+    "'Demonstrated for stated conditions', 'Asserted', and 'Unknown' (alongside recording explicit 'Observed failures')."
+  ],
+  [
+    "In a FACTS audit, what does the rating 'Demonstrated for stated conditions' signify?",
+    "The control has been validated through explicit test or operational data, including documented versions, evaluators, and defined limitations."
+  ],
+  [
+    "In a FACTS audit, how does an 'Asserted' evidence rating differ from an 'Unknown' rating?",
+    "'Asserted' means a control is described but lacks demonstration in use; 'Unknown' means the review cannot locate an answer or control description."
+  ],
+  [
+    "Why is calculating an average or composite score across the five FACTS principles forbidden?",
+    "A critical failure or missing permission boundary in any single principle blocks operational release, regardless of positive results in other areas."
+  ],
+  [
+    "How should observed system failures be categorized in a FACTS diagnostic review?",
+    "As explicit failure entries detailing specific test conditions and affected uses, rather than re-labeling them as 'asserted' or 'unknown'."
+  ],
+  [
+    "What system updates should automatically trigger a re-review of a FACTS evidence record?",
+    "Changes to source data views, tool access permissions, evidence presentation methods, or unexpected boundary failures."
+  ],
+  [
+    "How should governance leads address objections that prior security approvals make trust re-evaluations redundant?",
+    "Acknowledge prior security assurance for approved designs, while focusing new work on how full workflows handle altered inputs, indirect prompts, or expanded scope."
+  ],
+  [
+    "Why should an AI evidence pack be reviewed by individuals who were not involved in its design?",
+    "To confirm that the pack provides sufficient, clear, and unassisted context for a third-party reader to make an informed operational decision."
+  ],
+  [
+    "What two verification checks should a recipient perform when reading an AI evidence pack?",
+    "Separate observed facts from AI interpretation, and verify that cited source references directly support all material conclusions."
+  ]
+]
