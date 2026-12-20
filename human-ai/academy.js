@@ -189,7 +189,7 @@ function flashcards(panel, cards, chapter) {
   render()
 }
 
-export function mountAcademy(container, chapter) {
+export function mountAcademy(container, chapter, requestedCards) {
   const study = new URL(`study/${String(chapter).padStart(2, '0')}`, import.meta.url)
   const root = document.createElement('div')
   root.className = 'ac-academy'
@@ -199,11 +199,12 @@ export function mountAcademy(container, chapter) {
   container.replaceChildren(root)
   resources(root.querySelector('.ac-resources'), chapter, study)
   const panel = root.querySelector('.ac-practice')
-  async function load() {
+  async function load(initial) {
     try {
-      const response = await fetch(`${study}.json`, {signal:AbortSignal.timeout(10000)})
-      if (!response.ok) throw new Error('Flashcards unavailable')
-      const cards = await response.json()
+      // A retry must make a new request, even if the initial one failed.
+      const cards = await (initial || fetch(`${study}.json`, {signal:AbortSignal.timeout(10000)})
+        .then(r=>r.ok ? r.json() : null))
+      if (!cards) throw new Error('Flashcards unavailable')
       flashcards(panel, cards, chapter)
     } catch {
       panel.innerHTML = '<p role="alert">Couldn’t load the flashcards.</p><button type="button">Try again</button>'
@@ -213,5 +214,5 @@ export function mountAcademy(container, chapter) {
       }
     }
   }
-  return load()
+  return load(requestedCards)
 }

@@ -192,6 +192,18 @@ function readingProgress(article) {
   remember()
 }
 
+// Start the requested content alongside the optional index and styles.
+// Only the selected chapter is fetched. Consume the body before the timeout.
+const loadText = async root => {
+  const response = await fetch(root+'.html',{signal:AbortSignal.timeout(10000)})
+  return response.ok ? response.text() : ''
+}
+const requestedText = view === 'read' && chapter
+  ? loadText('chapters/'+padded(chapter)).catch(()=>'') : null
+const requestedCards = view === 'academy' && chapter
+  ? fetch('study/'+padded(chapter)+'.json',{signal:AbortSignal.timeout(10000)})
+      .then(r=>r.ok ? r.json() : null).catch(()=>null) : null
+
 async function reader() {
   const root = extra ? 'extras/'+extra.id : 'chapters/' + padded(chapter)
   content.innerHTML = `<div class="read-actions">
@@ -217,9 +229,7 @@ async function reader() {
     storage.set('night',enabled)
   }
   try {
-    const response = await fetch(root+'.html',{signal:AbortSignal.timeout(10000)})
-    if (!response.ok) throw Error()
-    const html = await response.text()
+    const html = await (requestedText || loadText(root))
     if (!html.trim() || html.includes('<script') || html.includes('<body')) throw Error()
     // Fragments are generated from the author's PDFs by the local importer.
     article.innerHTML = html
@@ -289,7 +299,7 @@ function openChapter() {
     footer.append(a)
   }
   if (view === 'tools') return mountTool(content, chapter)
-  if (view === 'academy') return academy.mountAcademy(content, chapter)
+  if (view === 'academy') return academy.mountAcademy(content, chapter, requestedCards)
   return reader()
 }
 document.querySelectorAll('.modes a').forEach(a => {

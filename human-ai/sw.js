@@ -25,6 +25,8 @@ function eligible(response, key) {
 }
 
 self.addEventListener('install',event=>{
+  // This worker changes only public fetches, so open reading tabs can stay open.
+  event.waitUntil(self.skipWaiting())
   // Keep the cache usable on the very next navigation, even after one visit.
   event.waitUntil(caches.open(cacheName).then(cache=>Promise.allSettled(
     ['./','book.js','book.css'].map(async path=>{
@@ -39,7 +41,12 @@ self.addEventListener('fetch',event=>{
   const key = target(event.request)
   if (!key) return
   const cache = caches.open(cacheName).catch(()=>null)
-  const network = fetch(event.request)
+  // A newly installed worker may have no saved copy if the connection
+  // dropped during installation. Bound the wait for document headers even
+  // in that case. Leave an in-progress body alone once headers arrive.
+  const controller = new AbortController()
+  const timeout = setTimeout(()=>controller.abort(), 12000)
+  const network = fetch(event.request,{signal:controller.signal}).finally(()=>clearTimeout(timeout))
   // Store the canonical HTML without the navigation URL. This also keeps
   // relative links on the requested chapter when a different route is slow.
   event.waitUntil(network.then(async response=>{
@@ -54,6 +61,20 @@ self.addEventListener('fetch',event=>{
   event.respondWith((async()=>{
     const response = await Promise.race([network.catch(()=>null),later])
     if (response && response.status < 500) return response
-    return (await saved) || response || network
+    const fallback = await saved
+    if (fallback) return fallback
+    if (key !== root.href) return response || network
+    // Let a slow first visit finish before offering a manual retry. The empty
+    // href resolves against the original chapter URL, including its query.
+    return response || network.catch(()=>new Response(`<!doctype html>
+      <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>Try again · Leading Human–AI Teams</title>
+      <style>body{margin:12vh auto;padding:1.4rem;max-width:28rem;background:#faf9f4;color:#123836;font:1.08rem/1.55 system-ui}
+      h1{font:700 2rem/1.15 Georgia,serif}a{display:inline-block;color:#07574f;padding:1rem;margin:.4rem 0}
+      a:first-of-type{background:#07574f;color:white;border-radius:.6rem;text-decoration:none}</style>
+      <main>Leading Human–AI Teams<h1>The page took too long to load</h1>
+      <p>Check your connection, then try again to return to this page.</p>
+      <a href="">Try again</a> <a href="leading-human-ai-teams.epub">Open EPUB</a></main></html>`,
+      {status:503,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}}))
   })())
 })
