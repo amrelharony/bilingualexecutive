@@ -119,7 +119,11 @@ export function mountVoice(dialog, react) {
   mic.onclick = () => {
     if (recognition) { recognition.stop(); return }
     stop()
-    const engine = new Speech()
+    // Do not transcribe an Academy discussion playing in the same tab.
+    document.querySelectorAll('audio,video').forEach(e => { if (!e.paused) e.pause() })
+    let engine
+    try { engine = new Speech() }
+    catch { note.textContent = 'Dictation isn’t available. Type a question instead.'; return }
     recognition = engine
     engine.lang = 'en-US'
     engine.onresult = event => {

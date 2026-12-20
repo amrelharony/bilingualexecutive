@@ -1,7 +1,7 @@
 import {mountFigure} from './amr-figure.js'
 import {lessonFor, lessons} from './amr-lessons.js'
 import {mountVoice} from './mentor-voice.js'
-import {bestPassage, passages, askBook} from './mentor-answers.js'
+import {bestPassage, passages, askBook, localIntent, cardNote, readingNote} from './mentor-answers.js'
 
 function node(tag, text, cls) {
   const el = document.createElement(tag)
@@ -20,7 +20,7 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
   const headings = Array.from(article?.querySelectorAll('h2[id]') || [])
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   let current, advice = entry ? (app?.advice || getToolAdvice()) : null
-  let selectionHeading, preserveSelection=false
+  let selectionHeading, selectedPassage, preserveSelection=false
   let lastReaction = -Infinity, returnTo, request, quiz, selection = '', timer
   let previous = null, pendingAnswer = null
   const personalised = () => lessonFor(chapter, selectionHeading?.id || current?.id)
@@ -39,15 +39,35 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
   dialog.innerHTML = `<header>
     <div class="mn-slot"></div>
     <div><h2 id="mn-heading">Ask Amr</h2><p class="mn-context"></p></div>
+    <button class="mn-size" aria-label="Enlarge chat" aria-pressed="false" title="Enlarge chat">⤢</button>
     <button class="mn-options" aria-label="Amr settings" aria-controls="mn-prefs" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h4m4 0h8M4 16h9m4 0h3"/><circle cx="10" cy="8" r="2"/><circle cx="15" cy="16" r="2"/></svg></button>
     <button class="mn-close" aria-label="Close chat" autofocus>×</button>
   </header>
   <section id="mn-prefs" hidden>
     <h3>How Amr joins in</h3>
-    <p>Amr stays silent until you choose Listen. Tilt is optional and uses this device only.</p>
+    <p>Amr stays silent until you choose Listen. Tilt is optional and stays in this tab across Book 2.</p>
+    <label>Interaction style <select data-style>
+      <option value="professional">Professional</option><option value="balanced">Balanced</option>
+      <option value="playful">Playful</option><option value="quiet">Quiet</option>
+    </select></label>
+    <p data-style-note></p>
     <div><button data-motion></button><button data-clear>Clear chat</button></div>
     <p data-motion-note role="status"></p>
     <a href="?chapter=1&amp;check=amr">Check Amr on this phone →</a>
+    <button data-browse>Find a chapter or tool</button>
+    <details class="mn-device">
+      <summary>Open on another device</summary>
+      <p>Scan the QR code to open this chapter or tool. Your entries, results and chat stay on this device.</p>
+      <canvas hidden aria-label="QR code for this Book 2 page"></canvas>
+      <a></a>
+    </details>
+  </section>
+  <section id="mn-browse" hidden aria-label="Chapters and tools">
+    <button class="mn-return">← Back to chat</button>
+    <h3>Find a chapter or tool</h3>
+    <input type="search" placeholder="Try capacity or chapter 8" aria-label="Search Book 2">
+    <p role="status"></p>
+    <div class="mn-matches"></div>
   </section>
   <div class="mn-log" role="log" aria-label="Conversation with Amr" tabindex="0"></div>
   <div class="mn-choices"></div>
@@ -65,6 +85,9 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
   document.body.classList.add('with-mentor')
   let style
   try { style = localStorage.getItem('amr-style') } catch {}
+  const mode = $('[data-style]')
+  if (![...mode.options].some(o=>o.value===style)) style='balanced'
+  mode.value=style
   const figure = mountFigure(avatar,{chapter,view,style})
   const log = $('.mn-log')
   const choices = $('.mn-choices')
@@ -75,8 +98,8 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
   const options = $('.mn-options')
   const voice = mountVoice(dialog,figure.react)
   const state = () => JSON.stringify([
-    current?.id, advice?.kind === 'field', advice?.explanation, advice?.focus,
-    advice?.change, advice?.next, advice?.hasResult, activeCard?.id, activeCard?.revealed, selection
+    current?.id, ['field','edit'].includes(advice?.kind), advice?.explanation, advice?.focus,
+    advice?.scenario, advice?.change, advice?.next, advice?.hasResult, activeCard?.id, activeCard?.revealed, activeCard?.saved, selection
   ])
   function react(pose, deliberate = false) {
     if (!pose || document.hidden || (!deliberate && performance.now()-lastReaction<2400)) return
@@ -89,7 +112,7 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
       if (current && next) react('read')
       current = next
     }
-    const cue = entry && advice ? (advice.kind === 'field' || advice.hasResult===false ? 'Help with this step' : 'Explain my result')
+    const cue = entry && advice ? (['field','edit'].includes(advice.kind) || advice.hasResult===false ? 'Help with this step' : 'Explain my result')
       : activeCard ? 'Discuss this card' : current ? 'Explain this section' : chapter ? 'Explore chapter '+chapter : 'Find a starting point'
     caption.textContent = selection ? 'Explain selected text' : cue
   }
@@ -110,7 +133,9 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
     track()
   })
   document.addEventListener('play',e=>{ if (e.target.matches('audio,video')) react(e.target.tagName === 'AUDIO' ? 'listen':'watch') },true)
-  window.addEventListener('offline',()=>{ if (dialog.open) note.textContent = 'Offline. Chapter guidance and practice still work here.' })
+  const offlineNote = 'Offline. Use the guidance and practice already loaded on this page.'
+  window.addEventListener('offline',()=>{ if (dialog.open) note.textContent = offlineNote })
+  window.addEventListener('online',()=>{ if (note.textContent===offlineNote) note.textContent='' })
   if (view === 'read' && article) {
     dock.addEventListener('pointerdown',()=>{preserveSelection=true})
     document.addEventListener('pointerup',()=>setTimeout(()=>{preserveSelection=false},100))
@@ -119,11 +144,18 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
       const selected = window.getSelection()
       if (dialog.open || preserveSelection) return
       const start = selected?.rangeCount && selected.getRangeAt(0).startContainer
-      selection = start && article.contains(start) ? selected.toString().trim().slice(0,450) : ''
+      selection = start && article.contains(start) && article.contains(selected.getRangeAt(0).endContainer) ? selected.toString().trim().slice(0,450) : ''
+      const parent = start?.nodeType === 1 ? start : start?.parentElement
+      selectedPassage = selection ? parent?.closest('p,li,td,th')?.textContent : ''
       selectionHeading = selection ? headings.filter(h => h.contains(start) || (h.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING)).at(-1) : null
       if (selection) caption.textContent = 'Explain selected text'
       else track()
     })
+  }
+  function revealMessage(bubble) {
+    // Long answers should open at the beginning, including after a resize.
+    const offset = bubble.getBoundingClientRect().top - log.getBoundingClientRect().top
+    log.scrollTop = Math.max(0, log.scrollTop + offset - 12)
   }
   function addMessage(text, who='amr', source='') {
     const bubble = node('div',null,'mn-message mn-'+who)
@@ -138,7 +170,8 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
     }
     log.append(bubble)
     while (log.children.length > 24) log.firstElementChild.remove()
-    log.scrollTop = log.scrollHeight
+    revealMessage(bubble)
+    requestAnimationFrame(()=>{ if (log.lastElementChild===bubble && dialog.open) revealMessage(bubble) })
     return bubble
   }
   function addAction(text, command, url) {
@@ -148,6 +181,7 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
       voice.stop()
       cancel()
       note.textContent = ''
+      if (command==='browse') return browse()
       respond(command,text)
     }
     choices.append(item)
@@ -170,6 +204,9 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
       if (advice.change) addAction('What changed?','change')
       if (advice.focus) addAction('Field help','field')
       addAction('Next step','next')
+      if (advice.scenario) addAction('What if?','scenario')
+      addAction('How to use it','how')
+      addAction('Book connection','book')
     }
     if (activeCard) addAction(activeCard.revealed ? 'Explain card' : 'Card hint','card')
     if (chapter) {
@@ -182,13 +219,15 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
       if (view !== 'read') addAction('Read chapter ↗',null,link(chapter,'read')+'&resume=1')
       else addAction('Flashcards ↗',null,link(chapter,'academy'))
     } else {
-      if (extra) addAction('Key idea','idea')
+      if (extra) addAction(selection ? 'Selected text' : 'Key idea','idea')
       addAction('Find my chapter','choose')
       addAction('Radar or Forge?','collections')
       addAction('Chapter 1 ↗',null,link(1,'read'))
       addAction('Radar ↗',null,'?view=radar')
       addAction('Forge ↗',null,'?view=forge')
     }
+    if (chapter) addAction('Two perspectives','perspectives')
+    addAction('Find a tool','browse')
   }
   function respond(action, question) {
     if (question) addMessage(question,'user')
@@ -196,23 +235,48 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
     const card = activeCard
     let text, source, pose = 'talk'
     quiz = false
-    if (action === 'result' && advice) {
+    if (action === 'result' && advice?.hasResult===false) {
+      text = [advice.explanation, advice.next].filter(Boolean).join('\n\n')
+      source = 'Getting started'
+      pose = 'read'
+    } else if (action === 'scenario' && entry) {
+      text = advice?.scenario || 'Finish a valid run first. I can then change one assumption and show the effect without editing your entries.'
+      source = 'What if? · Inputs unchanged'
+      pose = 'think'
+    } else if (action === 'how' && entry) {
+      text = [worksheet.description, app ? 'Choose Try example for a walkthrough. Edit the values, then '+(view==='radar'?'choose Show diagnosis.':'choose Build document.')+' Pin a result to compare a second scenario.' : 'Load the editable example or enter your own values. The result updates as you work. Choose Ask Amr about this result for an explanation.',advice?.focus].filter(Boolean).join('\n\n')
+      source = title
+      pose = 'write'
+    } else if (action === 'book' && lesson) {
+      text = [lesson.takeaway,worksheet?.description,advice?.next].filter(Boolean).join('\n\n')
+      source = 'Chapter '+chapter+' · '+chapters[chapter-1][0]
+      pose = 'read'
+    } else if (action === 'perspectives' && lesson) {
+      const [business,technical] = viewpoints[chapter-1]
+      text = 'Business\n'+business+'\n\nTechnology\n'+technical
+      if (advice?.hasResult && advice.next) text += '\n\n'+advice.next
+      source = 'Chapter '+chapter+' · Two perspectives'
+    } else if (action === 'result' && advice) {
       text = [advice.explanation,advice.change,advice.next].filter(Boolean).join('\n\n')
       source = 'Your worksheet'
       pose = advice.pose
     } else if (action === 'change') {
       text = advice?.change || (app
-        ? 'Pin a result for comparison, edit the inputs and run again in this visit. Replacing the baseline starts a new comparison.'
+        ? 'Run your own scenario twice in this browser to compare results. Examples stay separate. Pin a result to choose a baseline for this visit.'
         : 'I don’t have a previous completed result to compare on this browser yet.')
     } else if (action === 'next') text = advice?.next || lesson?.tool
     else if (action === 'field') text = advice?.focus
     else if (action === 'card' && card) {
-      text = card.revealed ? card.answer+'\n\n'+lesson.example :
-        'Try answering in your own words first. '+(bestPassage(card.question,[{text:lesson.example},{text:lesson.takeaway}])?.text || lesson.takeaway)
+      text = cardNote(lesson,card)
       source = 'Current flashcard'
       pose = 'quiz'
+    } else if (selection && (!action || action==='idea' || action==='welcome')) {
+      const related = excerpt.find(p=>p.id===selectionHeading?.id && !p.text.includes(selection) && p.text!==selectedPassage)
+      text = readingNote(lesson, selection, selectedPassage, related?.text)
+      source = selectionHeading?.textContent || title
+      pose = 'read'
     } else if (action === 'idea') {
-      text = selection ? (lesson?.hint || findMaterial(selection)) : lesson?.hint || excerpt[0]?.text
+      text = lesson?.hint || (extra && [extraGuides[extra.id],excerpt[0]?.text].filter(Boolean).join('\n\n')) || excerpt[0]?.text
       source = selectionHeading?.textContent || current?.textContent || title
       pose = 'read'
     } else if (action === 'example') { text = lesson?.example; pose = 'watch' }
@@ -228,7 +292,7 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
       text = 'What decision are you facing? Start with chapter 3 to choose work, 6 to limit permissions, 8 to protect reviewer time, or 12 to check the economics.'
     } else if (action === 'collections') text = 'Start in Radar to diagnose a risk or test a scenario. Use Forge to turn the findings into a working agreement, staffing rota, evidence plan, exit runbook or investment memo.'
     else if (entry && advice) {
-      text = advice.kind === 'field' && advice.focus ? advice.focus : advice.explanation
+      text = ['field','edit'].includes(advice.kind) && advice.focus ? advice.focus : [advice.explanation,advice.change].filter(Boolean).join('\n\n')
       source = 'Current worksheet'
       pose = advice.pose
     } else if (card) {
@@ -240,12 +304,14 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
       pose = 'read'
     } else if (view==='radar') text = 'Which risk do you need to test? Look at reach for a slow emergency stop, queue for a backlog, release for evidence, exit for supplier dependence or break-even for cost.'
     else if (view==='forge') text = 'What do you need to take to the next meeting? Build a service agreement, review rota, evidence plan, exit runbook or investment memo. Each builder gives you an editable example.'
-    else if (extra) text = excerpt[0]?.text || 'This section connects the ideas in the book. Choose a chapter or ask me how to apply one of the frameworks.'
+    else if (extra) text = extraGuides[extra.id] || excerpt[0]?.text || 'This section connects the ideas in the book. Choose a chapter or ask me how to apply one of the frameworks.'
     else text = 'I’m Amr. Tell me where your team is getting stuck, or choose a starting point. I can walk you through a chapter, test your understanding or help interpret a result.'
     addMessage(text || lesson?.takeaway || 'What decision would you like to work through?', 'amr',source)
     optionsForPage()
     if (action === 'choose') {
       choices.replaceChildren()
+      addAction('All chapters and tools','browse')
+      addAction('Back to help','welcome')
       for (const n of [3,6,8,12]) addAction('Ch. '+n+' · '+['Work','Access','People','Value'][[3,6,8,12].indexOf(n)],null,link(n,'read'))
     }
     react(pose,true)
@@ -262,14 +328,12 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
   async function ask(question) {
     voice.stop()
     note.textContent = ''
-    const local = [
-      [/^(?:show |explain |what is |help me understand |how did (?:I|you) get )?(?:my |the |this )?(?:score|results?|outcome|calculation)\??$/i,'result'],
-      [/\bwhat(?:'s| has)? changed\b/i,'change'],[/^quiz me\b/i,'quiz'],
-      [/^show (?:the )?answer/i,'solution'],[/^(next step|what (?:should i do )?next)\??$/i,'next'],
-      [/^give me an example/i,'example']
-    ].find(([pattern])=>pattern.test(question))
-    if (entry && advice?.focus && /^(?:field help|help with this (?:field|step)|what (?:do|should) I enter(?: here)?)\??$/i.test(question)) return respond('field',question)
-    if (local && chapter && (entry || !['result','change'].includes(local[1]))) return respond(local[1],question)
+    const local = localIntent(question)
+    if (local === 'browse') return browse()
+    if (local === 'card' && activeCard) return respond(local,question)
+    if (local && chapter && (entry || !['result','change','field','how','book','scenario'].includes(local)) &&
+        local!=='card' && (local!=='solution'||quiz)) return respond(local,question)
+    if (local === 'idea' && extra) return respond('idea',question)
     if (quiz && chapter) {
       const lesson = personalised()
       addMessage(question,'user')
@@ -283,6 +347,7 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
     const n = Number(chapterRequest?.[1])
     if (n>0 && n<=13 && /^(?:open |go to |take me to )?(?:chapter|ch\.?)\s*\d{1,2}[?.]?$/i.test(question)) {
       addMessage(question,'user')
+      react('read',true)
       addMessage(lessons[n-1].takeaway,'amr',chapters[n-1][0])
       optionsForPage()
       addAction('Open chapter '+n,null,link(n,'read'))
@@ -292,6 +357,11 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
     const source = findMaterial(question)
     const context = [label,worksheet?.description,guide?.takeaway,current?.textContent,guide?.hint,guide?.example,source,activeCard?.question,activeCard?.revealed && activeCard.answer].filter(Boolean).join('\n')
     addMessage(question,'user')
+    if (!navigator.onLine) {
+      addMessage(source || guide?.hint || offlineNote,'amr','Book guidance · Offline')
+      optionsForPage()
+      return
+    }
     const controller = new AbortController()
     request = controller
     send.disabled = true
@@ -325,7 +395,7 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
       (v?.height < innerHeight - 80 || document.activeElement === input))
     dialog.style.setProperty('--mn-height',(v?.height || innerHeight)+'px')
     dialog.style.setProperty('--mn-y',(v?.offsetTop || 0)+'px')
-    if (dialog.open) log.scrollTop = log.scrollHeight
+    if (dialog.open && log.lastElementChild) revealMessage(log.lastElementChild)
   }
   function open(action) {
     if (dialog.open) return
@@ -335,24 +405,29 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
     settings.hidden = true
     options.setAttribute('aria-expanded','false')
     $('.mn-slot').append(avatar)
-    avatar.tabIndex = -1
-    avatar.setAttribute('aria-hidden','true')
-    avatar.inert = true
+    avatar.setAttribute('aria-label','Go to question')
+    avatar.removeAttribute('aria-haspopup')
+    avatar.removeAttribute('aria-controls')
+    avatar.title = 'Go to question'
+    if (!navigator.onLine) note.textContent = offlineNote
+    else if (note.textContent===offlineNote) note.textContent=''
     viewport()
     dialog.showModal()
     document.documentElement.classList.add('mn-open')
     if (!history.state?.mentor) history.pushState({...history.state,mentor:true},'')
     if (action || !log.children.length || state() !== previous) respond(action || 'welcome')
-    else { log.scrollTop = log.scrollHeight; react('wave',true) }
+    else { revealMessage(log.lastElementChild); react('wave',true) }
   }
   function finish() {
     voice.stop()
     window.AmrNaturalVoice?.forget()
     cancel()
     dock.append(avatar)
-    avatar.removeAttribute('aria-hidden')
-    avatar.inert = false
-    avatar.tabIndex = 0
+    avatar.setAttribute('aria-label','Ask Amr')
+    avatar.setAttribute('aria-haspopup','dialog')
+    avatar.setAttribute('aria-controls','mentor-chat')
+    avatar.removeAttribute('title')
+    resetPanels()
     document.documentElement.classList.remove('mn-open')
     figure.react('rest')
     if (selection && !window.getSelection()?.toString().trim()) { selection=''; selectionHeading=null; track() }
@@ -372,7 +447,11 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
     if (dialog.open && !history.state?.mentor) { dialog.close(); finish() }
     else if (!dialog.open && history.state?.mentor) open()
   })
-  dialog.oncancel = event => { event.preventDefault(); close() }
+  dialog.oncancel = event => {
+    event.preventDefault()
+    if (!catalog.hidden || !settings.hidden) return resetPanels(true)
+    close()
+  }
   $('.mn-close').onclick = close
   dialog.addEventListener('click',e=>{
     // A link out of chat replaces its temporary history entry. Back returns to the page once.
@@ -390,20 +469,136 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
     const box = dialog.getBoundingClientRect()
     if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) close()
   })
-  summon.onclick = avatar.onclick = () => open()
+  summon.onclick = () => open()
+  avatar.onclick = () => {
+    if (!dialog.open) return open()
+    resetPanels()
+    input.focus()
+  }
   input.addEventListener('focus',viewport)
   input.addEventListener('blur',viewport)
   window.visualViewport?.addEventListener('resize',viewport)
   window.visualViewport?.addEventListener('scroll',viewport)
-  options.onclick = () => {
-    settings.hidden = !settings.hidden
-    options.setAttribute('aria-expanded',String(!settings.hidden))
+  const catalog = $('#mn-browse')
+  const search = catalog.querySelector('input')
+  const matches = catalog.querySelector('.mn-matches')
+  const summary = catalog.querySelector('[role=status]')
+  const enlarge = $('.mn-size')
+  enlarge.onclick = () => {
+    const expanded = dialog.classList.toggle('mn-large')
+    enlarge.setAttribute('aria-pressed',String(expanded))
+    enlarge.title = expanded ? 'Restore chat size' : 'Enlarge chat'
+    enlarge.setAttribute('aria-label',enlarge.title)
+    viewport()
   }
+  const device = $('.mn-device')
+  const canvas = device.querySelector('canvas')
+  device.ontoggle = async () => {
+    if (!device.open) {
+      window.AmrLinkQR?.clear(canvas)
+      canvas.hidden=true
+      return
+    }
+    // Build a public destination from known fields only. Never transfer the
+    // original query, draft, selection, import flag or link credentials.
+    const dest = new URL('./',location.href)
+    if (view!=='read') dest.searchParams.set('view',view)
+    if (app) {
+      const id=new URLSearchParams(location.search).get('app')
+      if (/^[a-z]+$/.test(id)) dest.searchParams.set('app',id)
+    } else if (chapter) dest.searchParams.set('chapter',chapter)
+    else if (extra) dest.searchParams.set('extra',extra.id)
+    if (view==='read' && current?.id) dest.hash=current.id
+    const a=device.querySelector('a')
+    a.textContent=dest.href
+    a.href=dest.href
+    try {
+      await import('../js/mascot/amr-link-qr.js')
+      if (!device.open) return
+      await window.AmrLinkQR.draw(canvas,dest.href)
+      if (!device.open) return
+      canvas.hidden=false
+      device.scrollIntoView({block:'nearest'})
+    } catch { canvas.hidden=true }
+  }
+  function resetPanels(focus=false) {
+    device.open=false
+    catalog.hidden = settings.hidden = true
+    options.setAttribute('aria-expanded','false')
+    if (focus) options.focus({preventScroll:true})
+  }
+  options.onclick = () => {
+    const show = settings.hidden
+    resetPanels()
+    if (!show) return
+    voice.stop()
+    settings.hidden=false
+    settings.scrollTop=0
+    options.setAttribute('aria-expanded','true')
+  }
+  let rows, readyGroups = 0
+  function filterCatalog() {
+    const words = search.value.toLowerCase().trim().split(/\s+/)
+    const visible = rows.filter(item => words.every(w=>item.search.includes(w)))
+    summary.textContent = visible.length ? visible.length+' matches' : 'No matches. Try a topic or chapter number.'
+    matches.replaceChildren()
+    let group=''
+    for (const item of visible) {
+      if (group!==item.group) {
+        group=item.group
+        matches.append(node('h4',group))
+      }
+      const a = node('a',item.label)
+      a.href=item.href
+      matches.append(a)
+    }
+    if (readyGroups<3) {
+      const hint=node('p','More tools load when connected.')
+      matches.append(hint)
+      for (const key of ['tools','radar','forge']) {
+        const link=node('a',({tools:'Chapter tools',radar:'Radar',forge:'Forge'})[key]+' ↗')
+        link.href='?view='+key
+        matches.append(link)
+      }
+    }
+  }
+  function browse() {
+    resetPanels()
+    voice.stop()
+    catalog.hidden=false
+    search.value=''
+    catalog.scrollTop=0
+    catalog.querySelector('button').focus({preventScroll:true})
+    if (!rows) {
+      rows = chapters.map(([name,desc],i)=>({
+        group:'Chapters',label:(i+1)+' · '+name,href:link(i+1,'read'),
+        search:('chapter '+(i+1)+' '+name+' '+desc).toLowerCase()
+      }))
+      const collect = (key,group) => mod => {
+        for (const [i,t] of mod[key].entries()) {
+          const n = t.chapter || i+1
+          rows.push({group, label:t.name+' · Ch. '+n,
+            search:(group+' chapter '+n+' '+t.name+' '+t.description).toLowerCase(),
+            href:key==='tools' ? link(n,key) : '?view='+key+'&app='+t.id})
+        }
+        readyGroups++
+        if (!catalog.hidden) filterCatalog()
+      }
+      import('./tools.js').then(collect('tools','Chapter tools')).catch(()=>{})
+      import('./radar.js').then(collect('radar','Radar')).catch(()=>{})
+      import('./forge.js').then(collect('forge','Forge')).catch(()=>{})
+    }
+    filterCatalog()
+  }
+  $('[data-browse]').onclick = browse
+  search.oninput = filterCatalog
+  catalog.querySelector('button').onclick=()=>resetPanels(true)
   $('[data-clear]').onclick = () => {
     voice.stop()
     cancel()
     input.value = ''
     send.disabled = true
+    note.textContent=''
     log.replaceChildren()
     settings.hidden = true
     options.setAttribute('aria-expanded','false')
@@ -425,7 +620,24 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
     send.disabled = true
     ask(question)
   }
-  setupMotion(figure, dock, avatar, reduced,style==='quiet')
+  const updateStyle = setupMotion(figure, dock, avatar, reduced,style==='quiet')
+  const describe = () => {
+    $('[data-style-note]').textContent = ({
+      professional:'Amr focuses on your work and results.',
+      balanced:'Tap to chat. Hold his jacket for a high five or his head for a pat.',
+      playful:'Try a high five or a pat. With motion enabled, Amr also notices turns and pickups.',
+      quiet:'Amr stays still. Tap to chat as usual.'
+    })[mode.value]+' Your style applies to both books on this device.'
+  }
+  mode.onchange = () => {
+    style=mode.value
+    figure.setStyle(style)
+    updateStyle(style==='quiet')
+    describe()
+    try { localStorage.setItem('amr-style', style) }
+    catch { $('[data-style-note]').textContent='Style changed for this page only.' }
+  }
+  describe()
 }
 
 function setupMotion(figure,dock,avatar,reduced,quiet) {
@@ -440,6 +652,10 @@ function setupMotion(figure,dock,avatar,reduced,quiet) {
     enabled = value && supported && !reduced.matches && !quiet
     clearTimeout(sensorTimer)
     figure.setMotion(enabled)
+    try {
+      if (enabled) sessionStorage.setItem('human-ai:motion','on')
+      else sessionStorage.removeItem('human-ai:motion')
+    } catch {}
     if (enabled) sensorTimer = setTimeout(()=>{
       if (enabled && !sprite.style.getPropertyValue('--amr-lean')) {
         update(false,'No tilt signal received. Check motion access in your browser, then try again.')
@@ -447,7 +663,7 @@ function setupMotion(figure,dock,avatar,reduced,quiet) {
     },5500)
     button.textContent = enabled ? 'Turn off tilt' : 'Enable tilt'
     button.disabled = !supported || reduced.matches || quiet
-    message.textContent = quiet ? 'Quiet mode is on in Book 1.' : reduced.matches ? 'Reduced motion is on.' : !supported ? 'This browser does not offer motion sensors.' : status || (enabled ? 'Hold the phone normally, then lean it to either side.' : '')
+    message.textContent = quiet ? 'Quiet mode is on.' : reduced.matches ? 'Reduced motion is on.' : !supported ? 'This browser does not offer motion sensors.' : status || (enabled ? 'Hold the phone normally, then lean it to either side.' : '')
   }
   button.onclick = async () => {
     if (enabled) { update(false); return }
@@ -457,14 +673,18 @@ function setupMotion(figure,dock,avatar,reduced,quiet) {
       update(true)
     } catch { update(false,'Motion access was denied. You can still use touch.') }
   }
-  update(false,'Enable tilt for this page, then close the chat to try it.')
+  let resume = false
+  try { resume = sessionStorage.getItem('human-ai:motion')==='on' } catch {}
+  update(resume, resume ? '' : 'Enable tilt for this tab, then close the chat to try it.')
+  const changeStyle = value => { quiet = value; update(enabled) }
   reduced.addEventListener('change',()=>update(enabled))
-  if (!check || !document.querySelector('.chapter-title')) return
+  if (!check || !document.querySelector('.chapter-title')) return changeStyle
   const test = node('aside',null,'mn-check')
   test.innerHTML = `<strong>Try Amr on this phone</strong>
     <p>Scroll the chapter, tap Amr and choose Enable tilt in his settings. Close the chat and slowly lean left, then right. Watch Amr beside the chat button.</p>
     <div><span data-check="scroll">Scroll</span><span data-check="tap">Tap</span><span data-check="tilt">Tilt</span></div>
     <a href="?chapter=1">Finish check</a>`
+  test.querySelector('a').href = '?chapter='+(Number(new URLSearchParams(location.search).get('chapter')) || 1)
   document.querySelector('.chapter-title').after(test)
   function pass(name) {
     const chip = test.querySelector('[data-check="'+name+'"]')
@@ -506,4 +726,42 @@ function setupMotion(figure,dock,avatar,reduced,quiet) {
     requestAnimationFrame(sample)
   }
   new MutationObserver(observeLean).observe(sprite,{attributes:true,attributeFilter:['style']})
+  return changeStyle
+}
+
+// Paired questions connect the chapter to two people in the same decision.
+const viewpoints = [
+  ['Who can act on the investigation, and who accepts it?', 'Which lookups can the agent choose? Which writes must the system block?'],
+  ['How long does the recipient wait for usable work?', 'Trace the timestamps from first submission through review and any rework.'],
+  ['Which cases actually need judgment or an investigation?', 'Test a fixed rule against the same cases before adding an agent.'],
+  ['Who can make the decision when the usual owner is away?', 'Demonstrate how an unresolved case reaches an authorised substitute.'],
+  ['What evidence would the recipient accept as complete?', 'Show how instructions, source limits and stop conditions are enforced.'],
+  ['Who could act on an unchecked message or a changed record?', 'Test the smallest permission set and prove the stop route works.'],
+  ['Which case should be accepted first when two teams are waiting?', 'Trace a handoff that the receiving team rejects. Who owns the open case?'],
+  ['Which work will move to protect qualified review time?', 'Measure queue growth after interruptions, absences and returned cases.'],
+  ['Which finding would stop the release regardless of the average?', 'Repeat the same case and capture the evidence behind each difference.'],
+  ['Whose trust is at risk if the service makes a mistake?', 'Link each required FACTS check to evidence for this version of the service.'],
+  ['Who owns unresolved cases during containment and recovery?', 'Show how to reconcile uncertain actions before restoring access.'],
+  ['Which released hours can the team actually use, and what cash cost changes?', 'Vary review effort, run cost and failure volume. Which assumption reverses the decision?'],
+  ['Who decides whether the pilot can continue at the next review?', 'Rehearse the fallback and preserve a dated record of what changed.']
+]
+
+const extraGuides = {
+  '01':'Use this page to check the edition and permissions before you share a passage or adapt a worksheet.',
+  '02':'Follow one piece of work from the system’s green light to the person who needs to use it. Where does responsibility change hands?',
+  '03':'Start by separating the work an agent can choose from the decisions a person owns. Chapter 3 helps you compare that route with a simpler rule.',
+  '07':'Try writing a delegation brief before granting access. Then test what happens when the decision owner is away.',
+  '11':'Trace one handoff across teams and check whether the receiving team has enough qualified time to review it.',
+  '14':'Read the next chapters as three decisions. What evidence earns release? What sustains trust? What would justify a restart?',
+  '18':'Compare the extra cost of the pilot with the time the team can really use. Carry that evidence into the next funding decision.',
+  '21':'Return to the person waiting for an answer. What can they do now that they could not do before the system finished?',
+  '22':'Choose a live decision first. Find a tool below to work through it, then use Radar to test a risk or Forge to prepare a document.',
+  '23':'Pick one dependency and rehearse how the team would keep serving people during a supplier change. Try the supplier exit rehearsal in Radar.',
+  '24':'Start with one planning period and a single unit of work. Vary review effort and check when the pilot stops paying off.',
+  '25':'Select a term and its definition to keep them together in chat. Try explaining that term to the person who accepts the work.',
+  '26':'Start with the claim you need to check, then match it to the source, date and scope of the evidence.',
+  '27':'Use these questions to plan a review with the accountable specialists. Record which evidence applies to the service you are actually deploying.',
+  '28':'Choose a term, follow it into the chapter, then ask me to explain that section or give an example.',
+  '29':'Choose the decision you need to make. Use Find a tool below to locate the worksheet, stress test or builder that fits it.',
+  '30':'Use the figure or table title to find the relevant chapter. Ask what each comparison measures and which decision would change if the numbers moved.'
 }

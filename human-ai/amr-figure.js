@@ -1,7 +1,10 @@
 // Reuse the original illustrations, their measured joints and the Book 1 renderer.
 // Book 2 has its own page lifecycle, so it doesn't start Book 1's app controllers.
-import '../js/mascot/amr-proportions.js?v=11-1'
-import '../js/mascot/amr-skeleton.js?v=11-1'
+// A slow joint map must never block chat, tapping or the first illustration.
+const rigReady = Promise.all([
+  import('../js/mascot/amr-proportions.js?v=11-1'),
+  import('../js/mascot/amr-skeleton.js?v=11-1')
+]).then(() => true, () => false)
 
 // In chapter order. Each tool sheet has rest, reach, use, show, approve and inspect.
 const props = [
@@ -11,7 +14,6 @@ const props = [
   ['factsaudit', 'scan'], ['aikillswitch', 'press'], ['roi', 'press'], ['bilingual90day', 'plot']
 ]
 const directories = { tools: ['cognitive', 'build'], radar: ['assessment', 'scan'], forge: ['roadmap12', 'plot'] }
-const wide = new Set(['threelevelai', 'risksim', 'guardrails', 'twoinbox', 'assessment', 'aikillswitch', 'cognitive'])
 
 // Frame numbers are zero-based. The last hold gives a gesture time to register.
 function clip(file, frames, timing, still, phase) {
@@ -29,7 +31,17 @@ const gestures = {
   quiz: clip('life/study', '1231', [260, 460, 920, 320], 3),
   watch: clip('amr-motion-idle', '12367', [200, 480, 380, 230, 320], 2),
   pat: clip('amr-motion-pat', '01234567', [85, 105, 140, 290, 455, 305, 255, 260], 4),
-  shake: clip('life/physical', '012103', [125, 170, 300, 200, 140, 430], 1)
+  'high-five': clip('amr-motion-high-five', '01234567', [70, 100, 130, 230, 310, 165, 135, 185], 3),
+  'pickup-book': clip('life/coach', '45676', [250, 180, 250, 1120, 290], 7),
+  shake: clip('life/physical', '012103', [125, 170, 300, 200, 140, 430], 1),
+  // Keep the feet planted through the turn, even in the compact dock.
+  spin: clip('amr-motion-attention', '45676501210', [95, 100, 130, 175, 105, 95, 105, 130, 175, 115, 190], 6),
+  'look-around': clip('amr-motion-attention', '01214564', [75, 105, 200, 100, 85, 100, 210, 150], 2),
+  peek: clip('amr-motion-curious', '01234567', [90, 105, 120, 150, 420, 155, 110, 170], 4),
+  offline: clip('executive/expression', '123', [230, 660, 760], 3, 'invalid'),
+  online: clip('executive/dialogue', '3703', [200, 250, 145, 560], 3),
+  highlight: clip('life/reading', '4567', [180, 240, 385, 530], 6),
+  'chapter-done': clip('life/reading', '3210', [320, 215, 220, 780], 0)
 }
 
 // The voice controller explicitly releases a sustained pose on pause or stop.
@@ -71,26 +83,65 @@ function cellAt(file, index) {
 
 // Called only while enabled, visible and outside reduced-motion mode. Permission
 // is handled by the settings UI. No samples leave this closure.
-function followDevice(figure, gesture) {
+function followDevice(figure, gesture, playful = false) {
   const rad = Math.PI / 180
   let baseline, upright, gravitySign, lastLean, orientation
-  let flat = false, lastGesture = -Infinity
+  let flat = false, lastGesture = -Infinity, lastPickup = -Infinity
+  let heading, invertedSince, faceDownSince
   const peaks = new Map()
   function cue(pose) {
     const now = performance.now()
-    if (now - lastGesture < 4500) return
+    if (now - lastGesture < (pose === 'pickup' ? 2600 : 4500)) return
+    if (pose === 'pickup') {
+      if (now - lastPickup < 30000) pose = 'pickup-book'
+      lastPickup = now
+    }
     lastGesture = now
     gesture(pose)
   }
   function screenAngle() {
     return (screen.orientation?.angle ?? window.orientation ?? 0) * rad
   }
+  function playTurn(angles, up, z) {
+    const now = performance.now()
+    // A brief pass through landscape isn't a flip. Wait for the reader to
+    // return to a position where they can see the gesture.
+    if (up < -.75) invertedSince ??= now
+    else if (invertedSince != null) {
+      if (now - invertedSince >= 500) cue('peek')
+      invertedSince = undefined
+    }
+    if (z < -.75) faceDownSince ??= now
+    else if (faceDownSince != null) {
+      if (now - faceDownSince >= 500) cue('peek')
+      faceDownSince = undefined
+    }
+    // Match Book 1's screen-up steering gesture. Single compass jumps and
+    // ordinary portrait/landscape turns must not trigger it.
+    if (!angles || z < .83) { heading = null; return }
+    const angle = angles.alpha / rad
+    const step = heading && ((angle - heading.angle + 540) % 360) - 180
+    if (!heading || now - heading.last > 140 || now - heading.start > 640 ||
+        Math.abs(step) > 35 || step * Math.sign(heading.arc) < -3) {
+      heading = { angle, start: now, last: now, arc: 0 }
+      return
+    }
+    heading.angle = angle
+    heading.last = now
+    heading.arc += step
+    if (now - heading.start >= 100 && Math.abs(heading.arc) >= 46) {
+      heading = null
+      cue('spin')
+    }
+  }
   function leanFromGravity(x, y, z, angles) {
     const angle = screenAngle()
     const side = x * Math.cos(angle) + y * Math.sin(angle)
     const up = y * Math.cos(angle) - x * Math.sin(angle)
     if (baseline?.angle !== angle) {
+      if (baseline && playful) cue('look-around')
       baseline = { angle, side }
+      heading = null
       upright = undefined
       flat = false
     }
@@ -123,7 +174,9 @@ function followDevice(figure, gesture) {
       else if (Math.abs(lean) < 3) delete figure.dataset.lean
     }
     lastLean = value
-    if (z > .94) flat = true
+    if (playful) playTurn(angles, Math.min(y, up), z)
+    if (up < -.75 || z < -.75) flat = false
+    else if (z > .94) flat = true
     if (flat && up > .68) {
       flat = false
       cue('pickup')
@@ -187,9 +240,9 @@ function followDevice(figure, gesture) {
 
 export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanced'} = {}) {
   const poses = repertoire(chapter, view)
-  const { AmrProportions, AmrSkeleton } = window
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const quiet = () => style === 'quiet' || reduced.matches
+  const expressive = () => !quiet() && style !== 'professional' && !navigator.connection?.saveData
   const figure = document.createElement('span')
   const sprite = document.createElement('span')
   figure.className = 'amr-figure'
@@ -198,7 +251,12 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
   figure.append(sprite)
   button.append(figure)
   let destroyed = false, visible = false, motion = false, stopMotion
-  let current, timer, held
+  let current, timer, held, upgrade, press
+  let ignoreClickUntil = 0
+  rigReady.then(ready => {
+    if (ready && !destroyed && !document.hidden) upgrade?.()
+    upgrade = undefined
+  })
   const sheets = new Map()
   function load(file) {
     if (!sheets.has(file)) {
@@ -217,19 +275,24 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
     const still = quiet() || navigator.connection?.saveData
     const slot = still ? track.still : Number(track.frames[beat])
     const cell = cellAt(track.file, slot)
-    const rig = AmrSkeleton.bind(cell, still)
     figure.dataset.pose = pose
     sprite.dataset.frame = track.file + ':' + slot
     sprite.dataset.pose = pose
     sprite.dataset.atlas = track.file
-    sprite.toggleAttribute('data-wide', wide.has(track.file.split('/')[1]) || track.file === 'life/physical')
-    const surface = AmrProportions.draw(sprite, cell, image, beat, true)
-    // Show the original illustration if the browser has disabled canvas.
-    sprite.style.background = surface ? '' :
-      'url("' + image.src + '") ' + cell.position + ' / ' + cell.cols * 100 + '% 200% no-repeat'
-    AmrSkeleton.draw(sprite, rig, surface, pose, track, beat, false)
+    function draw() {
+      const {AmrProportions, AmrSkeleton} = window
+      const ready = AmrProportions && AmrSkeleton
+      const surface = ready && AmrProportions.draw(sprite, cell, image, beat, true)
+      // Keep the original cell if canvas is unavailable or either import fails.
+      sprite.style.background = surface ? '' :
+        'url("' + image.src + '") ' + cell.position + ' / ' + cell.cols * 100 + '% 200% no-repeat'
+      if (ready) AmrSkeleton.draw(sprite, AmrSkeleton.bind(cell, still), surface, pose, track, beat, false)
+      upgrade = ready ? undefined : draw
+    }
+    draw()
     const last = beat + 1 === track.frames.length
-    if (pose === 'rest' || (held && still) || (held === 'listen' && last)) return
+    if (pose === 'rest' || (held && still) || (held === 'listen' && last) ||
+        (press?.active && press.pose === pose && slot === 3)) return
     timer = setTimeout(() => {
       if (held === 'talk' && last) paint(image, pose, track, 0)
       else if (!still && !last) paint(image, pose, track, beat + 1)
@@ -258,26 +321,121 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
     else if (held) return
     if (!document.hidden && (current?.pose !== pose || current.held !== held)) play(pose)
   }
-  function contact(event) {
-    if (event.button !== 0 || !event.isPrimary || quiet()) return
-    const box = sprite.getBoundingClientRect()
-    react(event.clientY < box.top + box.height * .36 ? 'pat' : 'wave')
+  function endPress(cancel) {
+    if (!press) return
+    const {active, pose, delay, controller} = press
+    press = undefined
+    controller.abort()
+    clearTimeout(delay)
+    if (active || cancel) ignoreClickUntil = performance.now() + 650
+    if (!active || current?.pose !== pose) return
+    if (cancel) react('rest')
+    else if (sprite.dataset.frame === poses[pose].file + ':3') {
+      // Resume from the contact frame instead of raising his hand twice.
+      const request = current
+      load(poses[pose].file).then(image => {
+        if (image && !destroyed && current === request) paint(image, pose, poses[pose], 3)
+      })
+    }
   }
+  function contact(event) {
+    if (event.button !== 0 || !event.isPrimary) return
+    endPress(true)
+    ignoreClickUntil = 0
+    if (!expressive() || button.inert || held || button.closest?.('#mentor-chat')) return
+    const box = sprite.getBoundingClientRect()
+    const pose = event.clientY < box.top + box.height * .36 ? 'pat' : 'high-five'
+    const controller = new AbortController()
+    const options = {signal:controller.signal, capture:true, passive:true}
+    const delay = setTimeout(() => {
+      if (button.inert || held || document.hidden) return endPress(true)
+      press.active = true
+      react(pose)
+    }, 460)
+    press = {pose, controller, delay}
+    const moved = e => Math.hypot(e.clientX-event.clientX, e.clientY-event.clientY) > 12
+    document.addEventListener('pointermove', e => {
+      if (e.pointerId === event.pointerId && moved(e)) endPress(true)
+    }, options)
+    document.addEventListener('pointerup', e => {
+      if (e.pointerId === event.pointerId) endPress(moved(e))
+    }, options)
+    document.addEventListener('pointerdown', () => endPress(true), options)
+    document.addEventListener('pointercancel', () => endPress(true), options)
+    // Focus moving from a worksheet or flashcard to Amr is a normal tap.
+    window.addEventListener('blur', () => endPress(true), {signal:controller.signal})
+  }
+  function afterPress(event) {
+    // Keyboard and assistive clicks always open chat.
+    if (event.detail && performance.now() < ignoreClickUntil) {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      ignoreClickUntil = 0
+    }
+  }
+  function menu(event) { if (press) event.preventDefault() }
+  const canNotice = () => expressive() && visible && !destroyed && !document.hidden &&
+    !button.inert && !press && current?.pose === 'rest' &&
+    !document.activeElement?.matches('textarea, input, select, [contenteditable]') &&
+    !document.querySelector('dialog[open]')
   function syncMotion() {
     if (motion && !destroyed && visible && !document.hidden && !quiet()) {
       stopMotion ||= followDevice(figure, pose => {
-        if (current?.pose === 'rest') react(pose)
-      })
+        if (canNotice()) react(pose)
+      }, style === 'playful')
     } else {
       stopMotion?.()
       stopMotion = undefined
     }
   }
+  // Ambient cues never queue behind a result, a voice session or a dialog.
+  // One small page turn after a long pause, then wait for real activity.
+  let idleTimer, selectionTimer, endTimer, completed = false, noticedOffline = false
+  let lastHighlight = -Infinity
+  function activity() {
+    clearTimeout(idleTimer)
+    clearTimeout(endTimer)
+    clearTimeout(selectionTimer)
+    if (!expressive() || document.hidden || view !== 'read') return
+    idleTimer = setTimeout(() => {
+      if (canNotice() && !window.getSelection()?.toString()) react('read')
+    }, style === 'playful' ? 75000 : 180000)
+  }
+  function scroll() {
+    activity()
+    if (view !== 'read' || !chapter || completed || !expressive()) return
+    endTimer = setTimeout(() => {
+      if (!canNotice() || !document.querySelector('.reading h2') || scrollY < innerHeight ||
+          scrollY + innerHeight < document.documentElement.scrollHeight - 10) return
+      completed = true
+      react('chapter-done')
+    }, 2400)
+  }
+  function selection() {
+    clearTimeout(selectionTimer)
+    if (view !== 'read' || !expressive() || performance.now()-lastHighlight < 15000) return
+    selectionTimer = setTimeout(() => {
+      const selected = window.getSelection()
+      if (!canNotice() || !selected?.toString().trim() ||
+          !document.querySelector('.reading')?.contains(selected.anchorNode)) return
+      lastHighlight = performance.now()
+      react('highlight')
+    }, 700)
+  }
+  function connection(event) {
+    const offline = event.type === 'offline'
+    if (offline === noticedOffline) return
+    noticedOffline = offline && style === 'playful' && canNotice()
+    if (style === 'playful' && canNotice()) react(offline ? 'offline' : 'online')
+  }
   function reset() {
+    endPress(true)
+    activity()
+    if (style === 'playful' && expressive() && !document.hidden) load(poses.offline.file)
     syncMotion()
     clearTimeout(timer)
     current = undefined
-    AmrSkeleton.clear(sprite)
+    window.AmrSkeleton?.clear(sprite)
     if (!document.hidden) play(held || 'rest')
   }
   const observer = new IntersectionObserver(entries => {
@@ -285,28 +443,47 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
     syncMotion()
   })
   observer.observe(button)
-  button.addEventListener('pointerdown', contact, { passive: true })
-  document.addEventListener('visibilitychange', reset)
-  reduced.addEventListener('change', reset)
-  play('rest')
+  const listeners = new AbortController()
+  const options = {signal:listeners.signal, passive:true}
+  button.addEventListener('pointerdown', contact, options)
+  button.addEventListener('click', afterPress, {capture:true, signal:listeners.signal})
+  button.addEventListener('contextmenu', menu, {signal:listeners.signal})
+  for (const type of ['pointerdown', 'keydown', 'input']) document.addEventListener(type, activity, options)
+  document.addEventListener('selectionchange', selection, options)
+  window.addEventListener('scroll', scroll, options)
+  window.addEventListener('offline', connection, options)
+  window.addEventListener('online', connection, options)
+  document.addEventListener('visibilitychange', reset, options)
+  reduced.addEventListener('change', reset, options)
+  reset()
 
   return {
     react,
+    setStyle(value) {
+      if (destroyed || !['quiet','professional','balanced','playful'].includes(value) || style === value) return
+      style = value
+      if (quiet()) motion = false
+      stopMotion?.()
+      stopMotion = undefined
+      reset()
+    },
     setMotion(enabled) {
       motion = !!enabled
       syncMotion()
-      if (!motion && ['pickup', 'shake'].includes(current?.pose)) react('rest')
+      if (!motion && ['pickup', 'pickup-book', 'shake', 'spin', 'peek', 'look-around'].includes(current?.pose)) react('rest')
     },
     destroy() {
       destroyed = true
+      endPress(true)
+      listeners.abort()
       clearTimeout(timer)
+      clearTimeout(idleTimer)
+      clearTimeout(selectionTimer)
+      clearTimeout(endTimer)
       syncMotion()
       observer.disconnect()
-      button.removeEventListener('pointerdown', contact)
-      document.removeEventListener('visibilitychange', reset)
-      reduced.removeEventListener('change', reset)
-      AmrSkeleton.clear(sprite)
-      AmrProportions.clear(sprite)
+      window.AmrSkeleton?.clear(sprite)
+      window.AmrProportions?.clear(sprite)
       sheets.clear()
       figure.remove()
     }

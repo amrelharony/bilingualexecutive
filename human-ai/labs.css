@@ -130,7 +130,7 @@
   #library-list > .modes a,#labs > .modes a { font-size:.78rem; }
 }
 @media print {
-  .mast,.book-footer,.modes,.lab-top,.lab-actions,.lab-status,.lab-guide,.lab-next :is(a,button,small,textarea),.lab-check input { display:none; }
+  .lab-local,.mast,.book-footer,.modes,.lab-top,.lab-actions,.lab-status,.lab-guide,.lab-next :is(a,button,small,textarea),.lab-check input { display:none; }
   .lab-paper,.lab-next { padding:0; border:none; }
   .lab-output { display:block; }
   .lab-lines,.lab-point,.lab-metrics { break-inside:avoid; }

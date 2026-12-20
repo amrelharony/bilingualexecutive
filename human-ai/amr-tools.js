@@ -215,11 +215,12 @@ function interpret(chapter, s, { title, summary: m, advice, next }, prompts) {
         category('The handoff', s.stage, stages), ['Missing request details', missing.length], status('The decision record', s.action))
     }
     case 8: {
-      const gap = m.shortage > 0 ? ' Specialist cover is ' + count(m.shortage, 'minute') + ' short.'
+      const gap = m.shortage > 0 ? ' Specialist cover is ' + count(m.shortage, 'minute') + ' short.' +
+          (m.balance < 0 ? ' The overall shortfall is ' + count(-m.balance, 'minute') + '.' : '')
         : m.balance < 0 ? ' You’re ' + count(-m.balance, 'minute') + ' short.'
         : m.balance ? ' That leaves ' + count(m.balance, 'minute') + ' spare.' : ' There’s no slack for interruptions.'
       return answer('You have ' + count(m.available, 'minute') + ' after reserves for ' + count(m.demand, 'minute') + ' of reviews.' + gap,
-        first, m.shortage > 0 || m.balance < 0 ? 'caution' : m.balance ? 'approve' : 'think',
+        first, m.shortage > 0 || m.balance < 0 ? 'caution' : m.balance && m.demand ? 'approve' : 'think',
         ['The review balance', m.balance, n => format(n) + ' min'], ['The specialist shortfall', Math.max(0, m.shortage), n => format(n) + ' min'],
         ['Review demand', m.demand, n => format(n) + ' min'])
     }
@@ -262,7 +263,7 @@ function interpret(chapter, s, { title, summary: m, advice, next }, prompts) {
       return answer(scope + 'a ' + title + ' with ' + hours + ' New cash cost is ' + usd(m.cash) + '.',
         !s.scope || !s.comparable ? first : m.difference <= 0 ? 'Test a lower recurring cost or a smaller review burden before adding setup costs.'
         : m.net <= 0 ? next.at(-1) : m.delta > 0 && !s.use ? first : 'Try another window with more review time. Does the planning advantage survive?',
-        m.net < 0 ? 'caution' : 'think', ['The planning balance', m.net, usd], ['New cash cost', m.cash, usd],
+        m.net < 0 || !s.scope || !s.comparable ? 'caution' : 'think', ['The planning balance', m.net, usd], ['New cash cost', m.cash, usd],
         ['Time released per window', m.delta, n => format(n) + ' h'])
     }
     case 13: {
@@ -330,10 +331,12 @@ export function createToolMentor(chapter, tool) {
     const { explanation, next, pose, metrics } = interpret(chapter, s, report, prompts)
     const focus = prompts[field] || prompts[fields[0].id]
     return {
-      chapter, kind, focus, next,
-      explanation: (sample ? 'Example — ' : '') + explanation,
+      chapter, kind, focus, hasResult: !empty,
+      next: empty ? 'Fill in the worksheet or choose Load example to see a worked case.' : next,
+      explanation: empty ? 'Let’s start with “' + fields[0].label + '”. ' + prompts[fields[0].id] :
+        (sample ? 'Example — ' : '') + explanation,
       change: compare(kind, sample || empty ? [] : metrics),
-      pose: kind === 'field' || kind === 'ready' ? 'read' : kind === 'edit' ? 'write' : pose
+      pose: empty || kind === 'field' || kind === 'ready' ? 'read' : kind === 'edit' ? 'write' : pose
     }
   }
 }

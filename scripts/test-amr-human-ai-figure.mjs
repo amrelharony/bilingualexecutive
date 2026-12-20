@@ -6,8 +6,8 @@ import { readFileSync } from 'node:fs'
 globalThis.window = new EventTarget()
 const moduleURL = new URL('../human-ai/amr-figure.js', import.meta.url)
 const source = readFileSync(moduleURL, 'utf8')
-  .replace(/^import '(.+)'$/gm, (_, path) => "import '" + new URL(path, moduleURL) + "'")
-const code = source + '\nexport {repertoire, sustained, cellAt, followDevice}'
+  .replace(/import\('([^']+)'\)/g, (_, path) => "import('" + new URL(path, moduleURL) + "')")
+const code = source + '\nawait rigReady; export {repertoire, sustained, cellAt, followDevice}'
 const { repertoire, sustained, cellAt, followDevice } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
 
 test('Each chapter uses its own tool for focus, work, approval and inspection', () => {

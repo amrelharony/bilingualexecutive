@@ -15,7 +15,12 @@
   background: radial-gradient(ellipse, #28201148, transparent 70%);
 }
 /* The registered 3:4 canvas includes transparent gutters around the figure.
-   Center on his feet and allow room for the wider, two-handed props. */
+   Keep one scale across props, gestures, reading and speech. */
+.mentor-dock .mn-avatar {
+  -webkit-touch-callout:none;
+  -webkit-user-select:none;
+  user-select:none;
+}
 .amr-figure > .amr-sprite {
   position: absolute;
   display: block;
@@ -26,8 +31,6 @@
   height: 100%;
   filter: drop-shadow(0 1px 1px #24191233);
 }
-.amr-figure > .amr-sprite[data-atlas^="tool-actions/"] { height: 89%; }
-.amr-figure > .amr-sprite[data-wide] { height: 80%; }
 .amr-figure .amr-registration {
   display: block;
   width: 100%;
@@ -41,6 +44,15 @@
 /* A pair of short strokes on the leading side makes a deliberate lean
    readable at phone size. The hit area and stance stay fixed. */
 @media (prefers-reduced-motion: no-preference) {
+  .mentor-dock .amr-figure[data-pose=spin] > .amr-sprite::after {
+    content:"";
+    position:absolute;
+    inset:72% 9% 16%;
+    border:2px solid transparent;
+    border-inline-color:#bc6a10;
+    border-radius:50%;
+    animation:amr-turn 1.2s ease-in-out both;
+  }
   .mentor-dock .amr-figure[data-lean]::after {
     content:""; position:absolute; width:12px; height:16px; top:9%;
     background:#bc6a10;
@@ -48,4 +60,10 @@
   }
   .mentor-dock .amr-figure[data-lean="left"]::after { left:1px; }
   .mentor-dock .amr-figure[data-lean="right"]::after { right:1px; transform:scaleX(-1); }
+}
+@keyframes amr-turn {
+  0%,100% {opacity:0}
+  30%,70% {opacity:1}
+  from {transform:rotate(-16deg)}
+  to {transform:rotate(16deg)}
 }

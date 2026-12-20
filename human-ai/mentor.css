@@ -130,3 +130,43 @@ html.mn-open .mentor-dock { visibility:hidden; }
 #mentor-chat.mn-keyboard .mn-choices { display:none; }
 #mentor-chat.mn-short:has(#mn-prefs:not([hidden])) :is(.mn-input,.mn-log,.mn-choices) { display:none; }
 #mentor-chat.mn-short #mn-prefs { max-height:none; }
+
+#mentor-chat .mn-avatar { pointer-events:auto; padding:0; }
+#mentor-chat .mn-avatar:focus-visible { outline-color:#fff; }
+.mn-avatar:not(:has([data-frame]))::after { content:"…"; font-weight:700; }
+#mentor-chat .mn-size { display:none; }
+#mentor-chat > header > div:nth-child(2) { min-width:0; }
+#mentor-chat .mn-choices { overscroll-behavior:contain; }
+#mentor-chat :is(.mn-log,.mn-choices,.mn-input,.mn-audio,#mn-prefs,#mn-browse)[hidden] { display:none; }
+#mentor-chat:has(:is(#mn-prefs,#mn-browse):not([hidden])) :is(.mn-log,.mn-choices,.mn-input) { display:none; }
+#mentor-chat #mn-prefs,#mn-browse {
+  flex:1; max-height:none; min-height:0; overflow:auto; overscroll-behavior:contain;
+  padding:1rem 1rem max(1rem,env(safe-area-inset-bottom)); background:var(--paper);
+}
+#mn-prefs label { font-weight:600; display:grid; gap:.5rem; margin-top:.6rem; }
+#mn-prefs select,#mn-browse input {
+  border:1px solid var(--line); background:var(--mn-panel); color:var(--ink); font:inherit;
+  border-radius:.65rem; width:100%; min-height:46px; padding:.6rem;
+}
+#mn-prefs select { cursor:pointer; }
+#mn-prefs [data-style-note] { margin-bottom:.55rem; min-height:3.5rem; }
+#mn-prefs [data-browse] { display:flex; }
+#mn-browse .mn-return { padding:0; font-size:1rem; color:var(--teal); }
+#mn-browse h3 { margin:.25rem 0 .8rem; }
+#mn-browse p { margin:.5rem 0; font-size:.93rem; color:var(--muted); }
+#mn-browse h4 { margin-top:1rem; }
+.mn-matches a { display:block; padding:.75rem .2rem; min-height:46px; border-bottom:1px solid var(--line); font-weight:600; color:var(--teal); text-decoration:none; }
+.mn-matches a:hover { text-decoration:underline; }
+#mentor-chat .mn-log { scrollbar-gutter:stable; }
+@media (min-width:670px) and (min-height:550px) {
+  #mentor-chat .mn-size { display:block; color:white; font-size:1.5rem; width:44px; flex:none; padding:0; margin-left:auto; }
+  #mentor-chat .mn-options { margin-left:0; }
+  #mentor-chat.mn-large { width:min(48rem,96vw); height:calc(var(--mn-height,100dvh) - 2.25rem); }
+}
+
+#mn-prefs .mn-device { margin-top:.6rem; }
+.mn-device summary { cursor:pointer; color:var(--teal); padding:.78rem .1rem; font-weight:600; }
+.mn-device a { overflow-wrap:anywhere; }
+.mn-device canvas { display:block; width:min(100%,230px); margin-inline:auto; }
+.mn-device canvas[hidden] { display:none; }
+.mn-choices { scrollbar-width:thin; }

@@ -301,9 +301,18 @@ const capacity = {
     const balance = available - demand
     const shortage = specialist - s.specialist
     const next = []
-    if (shortage > 0) next.push('Ambiguous cases need ' + plural(shortage, 'minute') + ' more specialist time. Secure authorised cover or defer at least ' + plural(Math.ceil(shortage / s.difficult), 'ambiguous case') + '.')
-    if (returns + specialist > available) next.push('Even with all known cases deferred, the remaining visits exceed capacity. Revisit priorities and cover.')
-    else if (balance < 0 && shortage <= 0) {
+    // Account for the same minute once. Deferring only the specialist gap
+    // can still leave a full team over budget after protecting return visits.
+    if (returns > available) {
+      next.push('Even after deferring all first reviews, return visits need ' + plural(returns-available,'minute') + ' more. Arrange qualified cover for those visits first.')
+    } else if (shortage > 0 || returns + specialist > available) {
+      const hardSlots = Math.floor(Math.min(s.specialist,available-returns) / s.difficult)
+      const easySlots = s.simple ? Math.floor((available-returns-hardSlots*s.difficult) / s.easy) : 0
+      const deferrals = [plural(s.hard-hardSlots,'ambiguous case')]
+      if (s.simple > easySlots) deferrals.push(plural(s.simple-easySlots,'known case'))
+      next.push((shortage > 0 ? 'Ambiguous cases need ' + plural(shortage,'minute') + ' more specialist time. ' : '') +
+        'To protect return visits with current cover, defer ' + deferrals.join(' and ') + '.')
+    } else if (balance < 0) {
       const defer = Math.ceil(-balance / s.easy)
       next.push('To protect ambiguous and return visits, defer ' + plural(defer, 'known case') + '. This leaves ' + plural(s.simple + s.hard - defer, 'new case') + ' and ' + plural(s.repeats, 'return visit') + '.')
     } else if (!next.length) next.push('Agree how interruptions will be handled. Confirm the right reviewers are available for return visits.')
@@ -397,7 +406,10 @@ const facts = {
       else if (!complete) next.push(label + ' needs ' + (values.every(v => v === 'shown') ? 'a test reference and limit.' : 'an observed test for the unverified case.'))
       return [label, values.map(v => evidence[v]).join(' / ')]
     })
-    if (s.boundary) holds.push('required boundary')
+    if (s.boundary) {
+      holds.push('required boundary')
+      next.unshift('Restore the missing permission or safeguard and verify it before use.')
+    }
     if (!s.scope || !s.ordinary || !s.exception) next.push('Identify the service version and both cases.')
     if (!s.action) next.push('Assign an owner and date to review the scope or restriction.')
     return result(holds.length ? 'Hold the affected use' : next.length ? 'Review open concerns' : 'Evidence recorded for both cases',
@@ -483,10 +495,16 @@ const economics = {
     const a = total('A')
     const b = total('B')
     const delta = (a - b) / 60
-    const value = delta * s.rate
-    const difference = value - s.tech
-    const cash = s.windows * s.tech + s.setup
-    const net = Math.round((s.windows * difference - s.setup) * 100) / 100
+    // Match Radar and Forge, even for a negative half cent. Keep exact
+    // minute-cent products until the whole horizon has been calculated.
+    const cents = amount => BigInt(Math.round(amount * 100))
+    const time = BigInt(a-b) * cents(s.rate)
+    const operating = time - 60n * cents(s.tech)
+    const value = Number(time) / 6000
+    const difference = Number(operating) / 6000
+    const cash = Number(BigInt(s.windows) * cents(s.tech) + cents(s.setup)) / 100
+    const totalNet = BigInt(s.windows) * operating - 60n * cents(s.setup)
+    const net = Number((totalNet + (totalNet < 0n ? -30n : 30n)) / 60n) / 100
     const next = []
     if (!s.scope || !s.comparable) next.push('Treat this as a scenario only. Reconcile the population, acceptance standard and decision boundary.')
     if (delta > 0 && !s.use) next.push('Allocate the released time to named work and observe what changes.')
@@ -670,6 +688,79 @@ function record(tool, state, assessment) {
   return output.join('\n')
 }
 
+// Re-evaluate one change without dispatching input events or recording a run.
+// Only fixed labels and derived measures can enter this local reply.
+function worksheetScenario(chapter, values, report) {
+  if (report.summary.invalid || ([2,8,12].includes(chapter) && !Object.keys(report.summary).length)) return ''
+  const tool = worksheets[chapter-1]
+  const fieldList = tool.sections.flatMap(group=>group.rows.flat())
+  const empty = fieldList.every(f=>values[f.id] === (f.options ? Object.keys(f.options)[0]
+    : f.type==='number' ? 0 : f.type==='checkbox' ? false : ''))
+  if (empty) return ''
+  const change = (key,value,measure) => {
+    const f = fieldList.find(item=>item.id===key)
+    const show = v => f.options ? '“'+f.options[v]+'”' : f.type==='checkbox' ? (v?'yes':'no') : key==='tech' ? usd(v) : format(v)
+    const input = 'What if “'+f.label.replace(/[.?]$/,'')+'” changed from '+show(values[key])+' to '+show(value)+'? '
+    const result = tool.evaluate({...values,[key]:value})
+    const verdict = result.title===report.title ? 'The result would stay “'+result.title+'”.' : 'The result would become “'+result.title+'”.'
+    return input + verdict + ' ' + measure(result)
+  }
+  const toggle = (key,measure) => change(key,!values[key],measure)
+  const countGaps = (r,what) => 'You would have '+plural(r.next.length,what)+'.'
+  switch (chapter) {
+    case 1:
+      return change('after',values.after==='draft'?'send':'draft',r=>r.next[0])
+    case 2: {
+      const canAccept = values.closing>0 && values.first<1000000
+      const id = canAccept ? 'first' : 'arrivals'
+      const delta = values[id]===1000000 ? -1 : 1
+      if (delta<0 && !values.closing) {
+        return change('closing',1,r=>'The ledger would still predict '+r.rows[2][1]+' open items. Check the extra item against the original IDs.')
+      }
+      return change(id,values[id]+delta,r=>'Expected open items would move from '+format(values.closing)+' to '+r.rows[2][1]+'. Check the observed count against the original IDs.')
+    }
+    case 3: {
+      const id = selectionGates.find(([k])=>!values[k] && (k!=='need'||values.decision))?.[0] || 'capacity'
+      return toggle(id,r=>format(4-r.summary.gaps)+' of the 4 conditions would be in place. '+r.next[0])
+    }
+    case 4:
+      return toggle(['authority','access','time'].find(k=>!values[k]) || 'time',r=>countGaps(r,'coverage gap'))
+    case 5:
+      return change('challenge',values.challenge==='stale'?'action':'stale',r=>r.advice)
+    case 6:
+      return toggle('pending',r=>values.pending && values.alternative==='yes' ? r.advice : r.next[0] || r.advice)
+    case 7: {
+      const stages = {new:'sent',sent:'received',received:'decided',decided:'closed',closed:'decided'}
+      return change('stage',stages[values.stage],r=>r.advice)
+    }
+    case 8: {
+      const pressure = r=>'The overall balance would be '+format(r.summary.balance)+' min. The specialist shortfall would be '+format(Math.max(0,r.summary.shortage))+' min.'
+      if (report.summary.shortage>0) return change('hard',values.hard-1,pressure)
+      if (values.easy) return change('simple',values.simple+(values.simple===1000000?-1:1),pressure)
+      if (values.minutes>=1000000) {
+        if (values.reserve) return change('reserve',values.reserve-1,pressure)
+        if (values.specialist===values.minutes) return change('specialist',values.specialist-30,pressure)
+        return change('reserve',Math.min(30,report.summary.available-values.specialist),pressure)
+      }
+      return change('minutes',Math.min(values.minutes+30,1000000),pressure)
+    }
+    case 9: {
+      const id = runIds.find(k=>values[k]==='critical') || runIds.find(k=>values[k]==='meets') || runIds[0]
+      const value = values[id]==='critical' ? 'meets' : 'critical'
+      const result = tool.evaluate({...values,[id]:value})
+      return 'What if a fresh test of E'+id[1]+' run '+id[3]+' came back “'+judgments[value]+'”? '+format(result.summary.Meets)+' of 18 would meet the rubric, with '+plural(result.summary.Critical,'critical finding')+'. '+result.title+'. Verify every change against the trace.'
+    }
+    case 10:
+      return toggle('boundary',r=>'That would leave '+plural(r.summary.holds.length,'mandatory gap')+'. '+(r.next[0] || 'Keep the evidence with this version.'))
+    case 11:
+      return toggle('paused',r=>countGaps(r,'open restart check')+' '+(r.next[0] || 'The owner still decides whether to restart.'))
+    case 12:
+      return change('tech',values.tech+(values.tech>999990?-10:10),r=>'The planning balance would move from '+usd(report.summary.net)+' to '+usd(r.summary.net)+' over '+plural(values.windows,'window')+'.')
+    case 13:
+      return toggle('mandatory',r=>r.next[0] || 'Ask the sponsor to review the recorded recommendation.')
+  }
+}
+
 let currentAdvice = null
 let resultObserver
 
@@ -739,12 +830,19 @@ export function mountTool(container, chapter) {
     return tool.evaluate(values)
   }
 
-  let assessment, values, mentor, field
+  let assessment, values, mentor, field, scenario
+  const defaults = Object.fromEntries(fields.map(f=>[f.id,f.options ? Object.keys(f.options)[0]
+    : f.type==='checkbox' ? false : f.type==='number' ? 0 : '']))
+  const example = {...defaults,...tool.sample}
+  const matches = state => fields.every(f=>values[f.id]===state[f.id])
   let seen = false
   function notify(kind) {
     if (!mentor || !workbench.isConnected) return
     if (['result', 'ask', 'save', 'copy'].includes(kind)) seen = true
     currentAdvice = mentor(kind, values, assessment, field)
+    if (scenario === undefined) scenario = worksheetScenario(Number(chapter),values,assessment)
+    currentAdvice.scenario = scenario
+    ask.textContent = currentAdvice.hasResult ? 'Ask Amr about this result' : 'Ask Amr how to start'
     window.dispatchEvent(new CustomEvent('human-ai:tool', { detail: currentAdvice }))
   }
 
@@ -755,6 +853,7 @@ export function mountTool(container, chapter) {
     seen = false
     values = state()
     assessment = evaluate(values)
+    scenario = undefined
     if (headline.textContent !== assessment.title) headline.textContent = assessment.title
     const detail = resultBody(assessment)
     if (assessment.rows.length && [agencyMap, capacity, economics].includes(tool)) {
@@ -826,7 +925,7 @@ export function mountTool(container, chapter) {
   }
   toolbar.append(source)
   toolbar.append(button('Load example', () => {
-    if (window.confirm('Replace these entries with an illustrative example? Your saved draft stays until you save again.')) {
+    if (matches(defaults) || matches(example) || window.confirm('Replace these entries with an illustrative example? Your saved draft stays until you save again.')) {
       fill(tool.sample, 'Editable example')
       notify('example')
       jump(form)

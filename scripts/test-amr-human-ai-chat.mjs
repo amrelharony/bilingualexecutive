@@ -69,3 +69,32 @@ test('The server selects the right volume and retains the same rate check for bo
   assert.doesNotMatch(requests[1].messages[0].content,/Leading Human–AI Teams/)
   assert.equal(JSON.parse(requests[0].messages.at(-1).content).reference,'Current chapter')
 })
+
+test('Selected passages use the highlighted sentence and supporting points in the same section',async()=>{
+  const {readingNote} = await moduleFrom('human-ai/mentor-answers.js')
+  const lesson={hint:'Identify the owner.',hints:{a:'A capacity shortage changes the queue.',b:'Check the proposed permission first.'}}
+  const first=readingNote(lesson,'capacity shortage')
+  const second=readingNote(lesson,'proposed permission')
+  assert.match(first,/changes the queue/)
+  assert.match(second,/permission first/)
+  assert.notEqual(first,second)
+})
+
+test('Common follow-ups stay local and longer questions remain questions',async()=>{
+  const {localIntent} = await moduleFrom('human-ai/mentor-answers.js')
+  for (const [text,action] of [
+    ['Please explain my result?','result'],['What does my score mean?','result'],
+    ['What if?','scenario'],['Explain this card','card'],['How to use it','how'],
+    ['Two perspectives','perspectives'],['Find a tool','browse'],['What has changed?','change'],
+    ['Explain selected text','idea'],['What should I enter here?','field']
+  ]) assert.equal(localIntent(text),action,text)
+  assert.equal(localIntent('What if the reviewer is absent tomorrow?'),undefined)
+})
+
+test('A card hint does not repeat an unrevealed answer and an explanation includes it',async()=>{
+  const {cardNote} = await moduleFrom('human-ai/mentor-answers.js')
+  const lesson={takeaway:'Trace the decision.',hints:{a:'Review capacity is 32 minutes.'}}
+  const card={question:'How much review capacity is available?',answer:'32 minutes'}
+  assert.doesNotMatch(cardNote(lesson,card),/32 minutes/)
+  assert.match(cardNote(lesson,{...card,revealed:true}),/32 minutes/)
+})

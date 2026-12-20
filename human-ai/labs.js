@@ -128,6 +128,98 @@ function fieldControl(field) {
   }
   return {item,control}
 }
+// Store only model-selected numbers and a tone index. Keep free text, dates,
+// documents and case details out of Amr’s result comparisons.
+function labMemory(view,app) {
+  const name = 'human-ai:amr:lab:v1:'+view+':'+app.id
+  const tones = ['hold','watch','good']
+  const labels = ['hold','review needed','ready for review']
+  let {last, previous} = load(name) || {}
+  return {
+    clear() {
+      last=previous=null
+      localStorage.removeItem(name)
+    },
+    record(outcome, sample) {
+      if (sample || !outcome.comparison) return ''
+      const keys = Object.keys(outcome.comparison)
+      const values = [tones.indexOf(outcome.tone),...Object.values(outcome.comparison)]
+      const valid = row => Array.isArray(row) && row.length===values.length &&
+        row.every(Number.isFinite) && labels[row[0]]
+      if (!valid(values)) return ''
+      if (!valid(last) || values.some((v,i)=>v!==last[i])) {
+        previous=valid(last) ? last : null
+        last=values
+        try { localStorage.setItem(name,JSON.stringify({last,previous})) } catch { /* In-memory comparison only. */ }
+      }
+      if (!valid(previous)) return ''
+      const changes = []
+      if (last[0]!==previous[0]) changes.push('The recommendation changed from '+labels[previous[0]]+' to '+labels[last[0]]+'.')
+      keys.forEach((label,i)=>{
+        const show = n=>n.toLocaleString('en-US',{maximumFractionDigits:2})
+        const before=show(previous[i+1]), after=show(last[i+1])
+        if (before!==after) changes.push(label+' changed from '+before+' to '+after+'.')
+      })
+      return changes.length ? 'Since your previous result in this browser, '+changes.slice(0,2).join(' ').replace(/^./, c=>c.toLowerCase()) : ''
+    }
+  }
+}
+
+function fieldPrompt(f,g) {
+  const label = f.label+(/[.?!]$/.test(f.label)?' ':'. ')
+  if (f.type==='number') {
+    const fmt = n=>n.toLocaleString('en-US')
+    const limits = (f.step===1?'Enter a whole number':'Enter a number with up to two decimals')+
+      ' from '+fmt(f.min)+' to '+fmt(f.max)+(f.unit?' '+f.unit:'')+'.'
+    return label+limits+' '+(f.hint || g.hint)
+  }
+  if (f.type==='checkbox') return label+'Check this only if you can verify it. '+(f.hint || g.hint)
+  return label+(f.hint || g.hint)
+}
+
+// Work on a copy only. A hypothetical is never a draft, pin or history entry.
+function labScenario(view,app,values,result) {
+  if (!result?.comparison) return ''
+  const vary = (key,amount) => {
+    const f = app.groups.flatMap(g=>g.fields).find(f=>f.id===key)
+    const next = values[key]+amount > f.max ? values[key]-amount : values[key]+amount
+    return [key,Math.round(next*100)/100]
+  }
+  function adjustment() {
+    switch (view+'/'+app.id) {
+      case 'radar/reach': return vary('minutes',Math.max(1,Math.floor(values.minutes/2)))
+      case 'radar/queue': return values.lost ? ['lost',0] :
+        values.minutes ? ['lost',Math.ceil(values.minutes/4)] : vary('arrivals',1)
+      case 'radar/release': return vary('stress',Math.max(.01,Math.round(values.stress*50)/100))
+      case 'radar/exit':
+      case 'forge/exit': return vary('transition',7)
+      case 'radar/value':
+      case 'forge/memo': return vary('extra',1)
+      case 'forge/agreement': return ['stop',values.stop==='tested'?'failed':'tested']
+      case 'forge/rota': return vary('arrivals',1)
+      case 'forge/evidence': return values.critical ? ['critical',values.critical-1] :
+        values.returns===values.runs ? ['returns',values.returns-1] : ['critical',1]
+    }
+  }
+  const [key,value] = adjustment() || []
+  if (!key) return ''
+  const field = app.groups.flatMap(g=>g.fields).find(f=>f.id===key)
+  const trial = app.evaluate({...values,[key]:value})
+  if (!trial.comparison) return ''
+  const fmt = n=>n.toLocaleString('en-US',{maximumFractionDigits:2})
+  const display = n=>{
+    if (field.options) return '“'+field.options[n]+'”'
+    if (field.unit==='%') return fmt(n)+'%'
+    const unit = n===1 ? field.unit.replace(/s(?=\/|$)/,'') : field.unit
+    return fmt(n)+' '+unit
+  }
+  const changed = Object.keys(result.comparison).filter(k=>fmt(trial.comparison[k])!==fmt(result.comparison[k]))
+  const effect = changed.length ? changed.slice(0,2).map(k=>k+' would move from '+fmt(result.comparison[k])+' to '+fmt(trial.comparison[k])+'.').join(' ') :
+    'The key measures would stay the same. '+trial.next
+  const verdict = result.title===trial.title ? 'The result would stay “'+trial.title+'”.' : 'The result would become “'+trial.title+'”.'
+  return 'What if “'+field.label+'” changed from '+display(values[key])+' to '+display(value)+'? '+verdict+' '+effect
+}
+
 function studio(root,view,app,index) {
   const isRadar = view === 'radar'
   const pairedView = isRadar ? 'forge' : 'radar'
@@ -142,13 +234,14 @@ function studio(root,view,app,index) {
   const fields = app.groups.flatMap(g=>g.fields)
   const controls = new Map()
   const saved = load(draftKey)
+  const memory = labMemory(view,app)
   const take = !isRadar && new URLSearchParams(location.search).get('import') === '1'
   const handoff = take && load(transferKey,true)
   if (take) {
     try { sessionStorage.removeItem(transferKey) } catch {}
     history.replaceState(history.state,'',labUrl(view,app))
   }
-  let step=0, dirty=!!handoff, sample=false, result, resultState, baseline, change='', focus=''
+  let step=0, dirty=!!handoff, sample=false, result, resultState, baseline, change='', focus='', scenario=''
   const model = {chapter:app.chapter,name:title,description:app.description,advice:null}
   const head = el('header','lab-title')
   const top = el('div','lab-top')
@@ -191,7 +284,7 @@ function studio(root,view,app,index) {
       const {item,control} = fieldControl(f)
       controls.set(f.id,control)
       control.onfocus = () => {
-        focus = f.label+(/[.?!]$/.test(f.label) ? ' ' : '. ')+(f.hint || g.hint)
+        focus = fieldPrompt(f,g)
         notify('field')
       }
       panel.append(item)
@@ -208,7 +301,8 @@ function studio(root,view,app,index) {
   bottom.append(back,submit)
   form.append(stage,...fieldsets,error,bottom)
   listing.append(form,summary)
-  root.append(head,actions,status,listing,output)
+  const privacy = el('small','lab-helper lab-local','Amr compares the last two different results in this browser. Examples are skipped. Clear removes saved results and drafts for this app.')
+  root.append(head,actions,status,listing,output,privacy)
   const buttons = [...track.children]
   const value = f => {
     const input = controls.get(f.id)
@@ -228,12 +322,17 @@ function studio(root,view,app,index) {
   const isSample = () => fields.every(f=>f.type==='checkbox' ? value(f)===!!app.sample[f.id] : String(value(f)??'')===String(app.sample[f.id]??''))
   function notify(kind) {
     const part = app.groups[step]
+    const missing = part.fields.find(f=>!complete(f))
+    const direction = missing ? 'Complete “'+missing.label+'” to continue.'
+      : step+1<app.groups.length ? 'Continue to '+app.groups[step+1].title.toLowerCase()+'.'
+      : app.groups.every(ok) ? (isRadar?'Choose Show diagnosis to see your result.':'Choose Build document to see your draft.')
+      : 'Return to the first open step and complete the missing fields.'
     const metrics = result?.metrics.slice(0,3).map(m=>m.label+' '+m.value).join(' · ')
     const help = result ? [result.title,result.explanation,metrics].filter(Boolean).join('\n') :
       (focus || part.title+'. '+part.hint)
-    const detail = {chapter:app.chapter,kind,hasResult:!!result,focus:focus || part.hint,explanation:(sample?'Example · ':'')+help,
-      next:result?.next || 'Finish '+part.title.toLowerCase()+' to continue.',change:result ? change : '',
-      pose:result ? ({good:'approve',hold:'caution',watch:'think'})[result.tone] : kind==='field'?'think':'write'}
+    const detail = {chapter:app.chapter,kind,hasResult:!!result,scenario,focus:focus || part.hint,explanation:(sample?'Example · ':'')+help,
+      next:result?.next || direction,change:result ? change : '',
+      pose:result ? ({good:'approve',hold:'caution',watch:'think'})[result.tone] : invalid?'caution':kind==='field'?'think':'write'}
     model.advice = detail
     window.dispatchEvent(new CustomEvent('human-ai:tool',{detail}))
   }
@@ -253,6 +352,7 @@ function studio(root,view,app,index) {
   function move(i,scroll=true) {
     step=i
     result = resultState = null
+    scenario = ''
     change = ''
     output.replaceChildren()
     focus = ''
@@ -296,7 +396,10 @@ function studio(root,view,app,index) {
     c.setAttribute('aria-invalid','true')
     c.setAttribute('aria-describedby',[error.id,c.getAttribute('aria-describedby')].filter(Boolean).join(' '))
     error.textContent = c.validationMessage || 'Enter a value to continue.'
-    c.focus({preventScroll:true})
+    if (document.activeElement===c) {
+      focus=fieldPrompt(f,app.groups[i])
+      notify('field')
+    } else c.focus({preventScroll:true})
     // Leave space above the keyboard for the label, input and its error together.
     field.scrollIntoView({block:'start',behavior:'instant'})
     return false
@@ -314,13 +417,14 @@ function studio(root,view,app,index) {
     return !dirty || window.confirm('Replace your unsaved entries?')
   }
   function clear() {
-    if (!window.confirm('Clear your inputs, pinned result and saved draft for this app?')) return
-    try { localStorage.removeItem(draftKey) } catch { status.textContent='The browser blocked removal of the saved draft.'; return }
+    if (!window.confirm('Clear your inputs, saved draft, pinned result and comparison history for this app?')) return
+    let cleared=true
+    try { memory.clear(); localStorage.removeItem(draftKey) } catch { cleared=false }
     fill({})
     restore.remove()
     baseline=null
     dirty=false
-    status.textContent='Worksheet cleared.'
+    status.textContent=cleared?'Worksheet cleared.':'Entries cleared here. The browser blocked removal of saved data.'
     move(0)
     notify('clear')
   }
@@ -330,7 +434,6 @@ function studio(root,view,app,index) {
     dirty=true
     status.textContent='Illustrative example. Edit any field to test your own scenario.'
     move(0,false)
-    notify('example')
     run()
   })
   actions.append(example, action('Save draft',save), action('Clear',clear))
@@ -356,7 +459,7 @@ function studio(root,view,app,index) {
       return f.label+' — '+(f.type==='checkbox'?(v?'Yes':'No'):f.options?.[v]??v??'')+(f.unit?' '+f.unit:'')
     })])
     return [title, sample?'Illustrative example':'Working draft',result.title,result.explanation,'',...result.metrics.map(m=>m.label+' — '+m.value),
-      change,...rows,'','Next step',result.next,'','Inputs',...inputs].join('\n')
+      baseline ? change : '',...rows,'','Next step',result.next,'','Inputs',...inputs].join('\n')
   }
   function download() {
     const url=URL.createObjectURL(new Blob([report()],{type:'text/plain;charset=utf-8'}))
@@ -379,7 +482,9 @@ function studio(root,view,app,index) {
     for (let i=0;i<fieldsets.length;i++) if (!validate(i)) return
     resultState=data()
     result=app.evaluate(resultState)
-    change=compare()
+    scenario=labScenario(view,app,resultState,result)
+    const recent=memory.record(result,sample)
+    change=baseline ? compare() : recent
     listing.hidden=true
     output.hidden=false
     const body=el('div','lab-paper')
@@ -403,11 +508,12 @@ function studio(root,view,app,index) {
       baseline = result
       change = ''
       delta.textContent='Baseline pinned for this visit. Change an input and run again to compare.'
+      delta.classList.remove('lab-local')
       delta.hidden=false
       edits.lastChild.textContent='Replace baseline'
       notify('save')
     }))
-    const delta=el('p','lab-delta',change)
+    const delta=el('p',baseline?'lab-delta':'lab-delta lab-local',change)
     delta.hidden=!change
     body.append(top,metrics,edits,delta,ask)
     if (result.chart?.points.length) body.append(plot(result.chart))
@@ -472,6 +578,8 @@ function studio(root,view,app,index) {
       if (complete(fields.find(f=>f.id===invalid.name))) clearError()
       else error.textContent=invalid.validationMessage || 'Enter a value to continue.'
     }
+    const edited = app.groups[step].fields.find(f=>f.id===e.target.name)
+    if (edited) focus=fieldPrompt(edited,app.groups[step])
     dirty=true
     sample=isSample()
     status.textContent=sample?'Example scenario':'Unsaved changes'

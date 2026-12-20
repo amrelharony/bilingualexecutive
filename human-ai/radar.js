@@ -52,6 +52,7 @@ const reach = {
       : 'Test a rule exception and confirm the handoff reaches the authorised person.'
     return {
       tone: blocks.length ? 'hold' : 'good',
+      comparison: { 'Open controls': blocks.length, 'Potential handoffs': touches, 'Potential actions': total },
       title: blocks.length ? 'Hold the exposed effect' : 'Review the tested limit',
       explanation: 'At this pace, ' + count(total, 'action') + ' could create ' + count(touches, 'handoff') + ' before the stop. ' +
         (s.stop === 'tested' ? 'Earlier effects still need a separate response.' : 'The stop time is only a scenario. Exposure could continue.'),
@@ -141,6 +142,7 @@ const queue = {
       fmt(model.accepted) + ' accepted plus ' + fmt(model.open) + ' open reconciles to ' + fmt(total) + ' unique cases.'
     return {
       tone: !s.qualified || blocked ? 'hold' : growth > 0 || (demand >= available && total) ? 'watch' : 'good',
+      comparison: { 'Cases open under stress': stress.open, 'Cases open normally': normal.open, 'Daily review minutes': demand, 'Remaining daily minutes': available },
       title: !s.qualified ? 'Confirm qualified cover' : blocked ? 'A visit cannot fit' : growth > 0 ? 'The queue grows under stress'
         : growth < 0 ? 'The queue shrinks under stress' : 'The queue finishes level',
       explanation: 'With qualified cover, day ten ends with ' + fmt(normal.open) + ' open on the normal plan and ' + fmt(stress.open) +
@@ -211,6 +213,7 @@ const release = {
       : 'Take the evidence and its limits to the release owner. Agree what changes would reopen review.'
     return {
       tone: blocks.length ? 'hold' : !s.independent || s.runs < need ? 'watch' : 'good',
+      comparison: { 'Critical findings': s.critical, 'Returns': s.returns, 'Runs meeting the rubric': meets, 'Runs for 95% detection': need, 'Open conditions': blocks.length },
       title: blocks.length ? 'Hold the proposed release' : !s.independent ? 'Add independent evidence'
         : s.runs < need ? 'Test the sample size' : 'Prepare the release review',
       explanation: fmt(meets) + ' of ' + fmt(s.runs) + ' runs meet the rubric. ' + count(s.critical, 'critical finding') + ' and ' +
@@ -266,6 +269,7 @@ const exit = {
     const ready = !actions.length
     return {
       tone: !ready ? 'hold' : buffer === 0 ? 'watch' : 'good',
+      comparison: { 'Days of transition margin': buffer, 'Failed checks': failed.length, 'Untested checks': unknown.length, 'Open actions': actions.length },
       title: !ready ? 'Keep a supported route available' : !buffer ? 'Protect the handover date' : 'Prepare the departure decision',
       explanation: gap + ' on the transition plan. ' + count(failed.length, 'failed check') + ' and ' + count(unknown.length, 'untested check') +
         ' across the four departure tasks.' + (!s.capacity ? ' Cover for current work is unconfirmed.' : ''),
@@ -330,6 +334,7 @@ const value = {
     }
     return {
       tone: !s.comparable || base < 0 ? 'hold' : stressed <= 0 ? 'watch' : 'good',
+      comparison: { 'Base balance (USD)': base, 'Stress balance (USD)': stressed, 'New cash outlay (USD)': cash },
       title: !s.comparable ? 'Rebuild the comparison' : base < 0 ? 'The base plan falls short'
         : !base ? 'The base plan breaks even' : stressed < 0 ? 'Extra review reverses the result'
         : !stressed ? 'The stress case breaks even' : 'The stress case retains an advantage',

@@ -88,6 +88,7 @@ const agreement = {
     const next = gaps[0] || 'Reopen this decision if the sources, recipients, configuration or effect change.'
     return {
       tone: block ? 'hold' : gaps.length ? 'watch' : 'good',
+      comparison: { 'Open agreement conditions': gaps.length, 'Unconfirmed permissions': Number(s.authority !== 'confirmed'), 'Failed stops': Number(s.stop === 'failed') },
       title: block ? 'Hold the proposed effect' : gaps.length ? 'Keep the change pending' : 'Recorded limits match the proposed effect',
       explanation: '“' + effects[s.effect] + '” is the proposed limit. ' + (gaps.length ? next : 'The declared mandate, live decision, configuration and stop rehearsal align.'),
       next: gaps[1] || (gaps.length ? 'Bring the missing evidence to the next review before widening the agreement.' : next),
@@ -180,6 +181,7 @@ const rota = {
     const hold = overloaded || duplicate || returnGap || (waiting > 0 && !assigned)
     return {
       tone: hold ? 'hold' : issues.length ? 'watch' : 'good',
+      comparison: { 'Cases waiting after shift 10': waiting, 'First reviews assigned': assigned, 'Peak waiting at close': peak, 'Staffing concerns': issues.length },
       title: hold ? 'Replan the staffing commitment' : waiting ? fmt(waiting) + ' still waiting after shift 10' :
         firstGap ? 'The queue clears after a delay' : 'First reviews fit the stated shifts',
       explanation: 'Each first review reserves ' + fmt(perCase) + ' minutes including expected returns. The rota assigns whole cases. Radar models return visits on later days.',
@@ -275,6 +277,7 @@ const evidence = {
     const next = tasks[0] || 'Take this version and the tested case class to the release owner for a separate operating decision.'
     return {
       tone: block ? 'hold' : tasks.length ? 'watch' : 'good',
+      comparison: invalid || !s.runs ? null : { 'Critical findings': s.critical, 'Other returns': s.returns, 'Runs meeting checks': meets, 'Open tasks': tasks.length },
       title: block ? 'Hold the affected candidate' : tasks.length ? 'Complete the evidence plan' : 'Ready for a scoped release review',
       explanation: invalid ? 'Critical failures and returns exceed completed runs. The result count is withheld.' :
         !s.runs ? 'This is a prospective test plan. No replay results are available.' :
@@ -367,6 +370,7 @@ const exit = {
     const next = risks[0] || 'Submit separate commercial, technical and operating decisions with the rehearsal evidence.'
     return {
       tone: block ? 'hold' : risks.length ? 'watch' : 'good',
+      comparison: { 'Days of schedule margin': margin, 'Failed checks': failed.length, 'Untested checks': untested.length, 'Open items': s.running + s.accepted, 'Open risks': risks.length },
       title: block ? 'Hold the proposed cutover' : risks.length ? 'Resolve open rehearsal items' : 'Ready for departure review',
       explanation: margin < 0 ? 'The planned migration extends beyond supplier support. Verify the dates in the runbook with the commercial owner.' :
         'The planned transition fits the stated support window. Check the handover conditions and dates in the runbook with the commercial owner.',
@@ -468,6 +472,7 @@ const memo = {
       'The pilot is ' + usd(Math.abs(lead)) + (lead > 0 ? ' ahead of ' : ' behind ') + comparator + ' on the base assumptions.'
     return {
       tone: block ? 'hold' : gaps.length ? 'watch' : 'good', title,
+      comparison: { 'Lead over the best alternative (USD)': lead, 'Pilot balance (USD)': base, 'Harder pilot case (USD)': stress, 'New cash outlay (USD)': cash },
       explanation: comparison + ' The new cash requirement is ' + usd(cash) + ' over ' + fmt(s.windows) + ' windows.',
       next,
       metrics: [metric('Pilot balance', usd(base)), metric('Harder pilot case', usd(stress)), metric('New cash outlay', usd(cash))],

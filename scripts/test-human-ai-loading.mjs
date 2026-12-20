@@ -68,3 +68,15 @@ test('The public Book 2 cache skips private or unrelated resources',()=>{
   assert.equal(w.request('book.js',{headers:new Headers({authorization:'test'})}),undefined)
   assert.equal(w.request('?chapter=1',{method:'POST'}),undefined)
 })
+
+test('Only supported public companion URLs enter the separate presentation cache',async()=>{
+  const w=worker()
+  assert.equal(w.request('../assets/companion/life/reading.webp?v=other'),undefined)
+  assert.equal(w.request('../js/mascot/amr-skeleton.js?v=11-1&session=example'),undefined)
+  assert.equal(w.request('../api/chat'),undefined)
+  const reply=w.request('../js/mascot/amr-skeleton.js?v=11-1',{mode:'cors'})
+  w.advance(500)
+  w.advance(12000)
+  await assert.rejects(reply)
+  await w.finished()
+})
