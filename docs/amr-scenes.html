@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="robots" content="noindex">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <base href="../">
   <title>Amr’s scene gallery · The Bilingual Executive</title>
@@ -179,7 +180,7 @@
     }
     document.getElementById('replay').addEventListener('click', () => AmrArt.replay(drawing));
     document.getElementById('backdrop').addEventListener('click', event => {
-      const dark = drawing.parentElement.classList.toggle('dark');
+      const dark = drawing.closest('.board').classList.toggle('dark');
       event.currentTarget.setAttribute('aria-pressed', String(dark));
       event.currentTarget.textContent = dark ? 'Light' : 'Dark';
     });

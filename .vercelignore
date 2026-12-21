@@ -5,7 +5,8 @@ site-output/
 supabase/
 *.sql
 *.py
-docs/
+docs/*
+!docs/amr-scenes.html
 design-system/
 .claude/
 .cursor/

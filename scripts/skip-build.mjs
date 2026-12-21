@@ -9,7 +9,7 @@ if (/^[a-f0-9]{40}$/i.test(base || '')) {
       'diff', '--name-only', '--no-renames', '-z', base, 'HEAD', '--'
     ], {encoding: 'utf8', stdio: ['ignore','pipe','ignore']}).split('\0').filter(Boolean);
     const tooling = /^(?:\.github\/|\.claude\/|\.cursor\/|docs\/|design-system\/|README\.md$|scripts\/test-[^/]+\.(?:mjs|cjs|sql)$)/;
-    if (files.length && files.every(file => tooling.test(file))) {
+    if (files.length && files.every(file => file !== 'docs/amr-scenes.html' && tooling.test(file))) {
       console.log('Only development files changed.');
       process.exitCode = 0;
     }

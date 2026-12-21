@@ -7,7 +7,9 @@ import { dirname, join } from 'node:path';
 const read = file => readFileSync(file, 'utf8');
 const out = 'site-output';
 assert.equal(JSON.parse(read('vercel.json')).outputDirectory, out);
-const files = new Set(['robots.txt', 'sitemap.xml', 'styles.css']);
+// The gallery loads the tool labels without the rest of the reader bundle.
+const gallery = 'docs/amr-scenes.html';
+const files = new Set(['robots.txt', 'sitemap.xml', 'styles.css', gallery, 'js/components/shared/tab-registry.js']);
 const bundled = new Set(JSON.parse(read('scripts/js-bundle.manifest.json')));
 const skip = new Set(['human-ai/index.html', 'assets/mascot.glb']);
 const list = dir => readdirSync(dir, { recursive: true }).map(p => p.replaceAll('\\', '/'));
@@ -20,6 +22,13 @@ for (const dir of ['assets', 'dist', 'js', 'human-ai', 'amr-elharony', 'the-bili
 }
 const deployed = new Set(['index.html', 'full.html', 'human-ai/reader.html']);
 const shell = read(join(out, 'index.html'));
+assert.ok(shell.includes('href="' + gallery + '"'), 'Missing reaction gallery link');
+const scenes = read(gallery);
+assert.ok(scenes.includes('<meta name="robots" content="noindex">'));
+for (const [,url] of scenes.matchAll(/(?:src|href)="((?:js|assets)\/[^"?]+)(?:\?[^"]*)?"/g)) {
+  assert.ok(files.has(url), 'Missing gallery dependency: ' + url);
+}
+assert.deepEqual([...files].filter(file => file.startsWith('docs/')), [gallery]);
 const layouts = shell.match(/src="(dist\/tool-layouts-[a-f0-9]{16}\.js)"/);
 assert.ok(layouts, 'Missing tool layouts');
 deployed.add(layouts[1]);
