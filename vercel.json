@@ -1,6 +1,7 @@
 {
-  "buildCommand": "npm run build && node scripts/build-welcome.mjs --deploy && node scripts/build-human-ai-seo.mjs --deploy",
-  "outputDirectory": ".",
+  "ignoreCommand": "node scripts/skip-build.mjs",
+  "buildCommand": "npm run build && node scripts/build-welcome.mjs --preview=site-output && node scripts/build-human-ai-seo.mjs --preview=site-output && node scripts/stage-public.mjs",
+  "outputDirectory": "site-output",
   "crons": [
     {
       "path": "/api/keep-alive",
@@ -43,13 +44,6 @@
       "source": "/dist/(.*)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=300, must-revalidate" }
-      ]
-    },
-    {
-      "source": "/assets/mascot.glb",
-      "has": [{ "type": "query", "key": "v" }],
-      "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
       ]
     },
     {

@@ -42,7 +42,10 @@ jobs:
         run: node .github/scripts/validate.mjs
 
       - name: Verify the welcome page split is lossless
-        run: node scripts/build-welcome.mjs
+        run: |
+          node scripts/build-welcome.mjs --preview=site-output
+          node scripts/build-human-ai-seo.mjs --preview=site-output
+          node scripts/stage-public.mjs
 
       - name: Verify simulated transfers preserve funds
         run: node scripts/test-aria-transfers.cjs

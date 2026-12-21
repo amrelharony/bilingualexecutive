@@ -1,8 +1,7 @@
 # Dev artifacts / source material not used by the app
 replace_tools.py
 _replace_forge.py
-book.txt
-The Bilingual Executive_Ebook.pdf
+# book.txt and the Book 1 PDF are tracked runtime sources for Ask Amr.
 
 # Build tooling — node_modules is restored via `npm ci`.
 # NOTE: dist/ IS committed on purpose so the site stays styled on pure-static
@@ -13,3 +12,4 @@ node_modules/
 .env
 .env.*
 .vercel
+site-output/

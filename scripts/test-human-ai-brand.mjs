@@ -91,7 +91,8 @@ test('The profile, series, books and chapters attribute one author and resolve t
 
 test('Chapter rewrites leave interactive views to the reader and keep app fragments out of search', () => {
   const config = JSON.parse(read('vercel.json'))
-  assert.ok(config.buildCommand.includes('build-human-ai-seo.mjs --deploy'))
+  assert.equal(config.outputDirectory, 'site-output')
+  assert.ok(config.buildCommand.includes('build-human-ai-seo.mjs --preview=site-output && node scripts/stage-public.mjs'))
   const [chapter,reader] = config.rewrites.filter(r=>r.source==='/human-ai/')
   assert.equal(chapter.destination, '/human-ai/chapter-:number.html')
   const re = new RegExp('^'+chapter.has.find(q=>q.key==='chapter').value+'$')

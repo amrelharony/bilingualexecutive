@@ -4,6 +4,16 @@ Static SPA (Tailwind + Alpine + GSAP, Supabase, `<model-viewer>`) deployed on Ve
 
 ## Build
 
+The Vercel build in `vercel.json` stages the website in `site-output/`.
+The static mirror still uses the original index and the files in `dist/`.
+The staging step verifies the split welcome page, browser assets, chapter
+files and reader rewrites. Keep standalone scripts outside the bundle
+manifest. Add any new public root files to `scripts/stage-public.mjs`.
+Keep the Book 1 PDF and `book.txt` at their existing public paths for
+Ask Amr. The build checks both files byte for byte. Test scripts, SQL,
+the unused GLB and individual sources already compiled into the app bundle
+stay out of the deployed site. Vercel builds `api/` as functions separately.
+
 `npm run build` produces two artifacts in `dist/`:
 
 ```bash

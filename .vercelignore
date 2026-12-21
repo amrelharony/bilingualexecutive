@@ -1,0 +1,12 @@
+# Keep the Book 1 PDF and text available for Ask Amr.
+!The Bilingual Executive_Ebook.pdf
+!book.txt
+site-output/
+supabase/
+*.sql
+*.py
+docs/
+design-system/
+.claude/
+.cursor/
+.github/
