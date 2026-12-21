@@ -217,10 +217,11 @@ body .mast { padding-block:3px; }
 #hero .actions > a { border-radius:9px }
 @media(max-width:600px) {
   .mast .library { font-size:.83rem }
-  #hero .actions { display:grid; grid-template-columns:1fr 1fr }
+  #hero { padding-block:1rem; row-gap:1rem }
+  #hero .actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem }
   #hero .actions #start { grid-column:1/-1 }
-  #hero .actions #intro { grid-column:1/-1; justify-self:center }
-  #hero .actions:not(:has([hidden])) { row-gap:.3rem }
+  #hero .actions:has(#intro:not([hidden])) #start { grid-column:1 }
+  #hero .actions #intro { grid-area:1/2; justify-self:stretch; border:1px solid var(--line); border-radius:9px; gap:.3rem; padding-inline:.2rem }
 }
 
 .mast nav a[aria-current] {color:var(--ink);text-decoration:underline; text-underline-offset:.27em}
