@@ -131,16 +131,19 @@ test('The author page connects each series to a single author and points to curr
   const community = 'https://fintechbilinguals.amrelharony.com/'
   const podcast = profile.mentions.find(n=>n['@type']==='PodcastSeries')
   assert.equal(podcast['@id'], community+'#podcast')
-  assert.equal(podcast.url, community)
+  assert.equal(podcast.url, community+'podcast')
   assert.equal(podcast.creator['@id'], person)
   const comics = profile.mentions.find(n=>n['@type']==='BookSeries')
   assert.equal(comics['@id'], portfolio+'books#agile-at-work')
   assert.equal(comics.hasPart.length,2)
+  const volume2 = comics.hasPart.find(work=>work.position===2)
+  assert.equal(volume2.name, 'Agile at Work, Volume 2')
+  assert.equal(volume2.alternativeHeadline, 'Who Invited AI to the Standup?')
   for (const work of [...comics.hasPart,...profile.mentions.filter(n=>n['@type']==='Book')]) {
     assert.equal(work.author['@id'],person)
     assert.ok(src.includes('href="'+work.url.replace(root,'/')+'"'),work.url)
   }
-  for (const link of [portfolio+'books',portfolio+'speaking#sessions',community,podcast.sameAs]) {
+  for (const link of [portfolio+'books',portfolio+'speaking#sessions',community,podcast.url,podcast.sameAs]) {
     assert.ok(src.includes('href="'+link+'"'),link)
   }
   assert.ok(pages.get(root+'human-ai/').includes('href="'+portfolio+'agentic-banking"'))

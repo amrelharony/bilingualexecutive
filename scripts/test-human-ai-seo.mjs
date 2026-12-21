@@ -68,6 +68,14 @@ test('Book 2 serves a linked contents page and all 13 complete public texts with
   }
 })
 
+test('Reader supplements keep the catalog address while numbered chapters can restore their own',()=>{
+  const catalog = pages.get('index.html')
+  assert.equal(single(catalog, /<link rel="canonical" href="([^"]+)"/g),library)
+  assert.equal(single(catalog, /<meta property="og:url" content="([^"]+)"/g),library)
+  const reader = readFileSync(new URL('../human-ai/book.js',import.meta.url),'utf8')
+  assert.match(reader, /if \(view === 'read' && chapter\) \{\s+const canonical = \$\('link\[rel=canonical\]'\)/)
+})
+
 test('Each chapter has a distinct public identity linked to Amr Elharony, the book and series',()=>{
   const titles=new Set(), descriptions=new Set()
   for (const n of chapterNumbers) {

@@ -310,7 +310,9 @@ function openChapter() {
     $('#detail .modes').hidden = true
   }
   if (!readyArticle) document.title = title + ' · ' + bookName + ' · Amr Elharony'
-  if (view === 'read') {
+  // Only numbered chapters have standalone pages. Supplements open inside
+  // the catalog and retain its canonical URL and social preview.
+  if (view === 'read' && chapter) {
     const canonical = $('link[rel=canonical]')
     canonical.href = new URL(sequence[index].url, canonical.href).href
   }
