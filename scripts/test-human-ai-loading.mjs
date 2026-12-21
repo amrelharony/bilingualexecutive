@@ -6,11 +6,11 @@ import { runInNewContext } from 'node:vm'
 const source = readFileSync(new URL('../human-ai/sw.js', import.meta.url),'utf8')
 const root = 'https://book.test/human-ai/'
 
-function worker(saved) {
+function worker(saved, savedKey = root) {
   const timers = new Map()
   const handlers = {}
   const pending = []
-  const store = { match: async key => key === root ? saved : null }
+  const store = { match: async key => key === savedKey ? saved : null }
   const self = { location: root+'sw.js', addEventListener: (k,fn)=>{ handlers[k]=fn } }
   runInNewContext(source, {
     self, URL, Response, AbortController,
@@ -68,6 +68,22 @@ test('The public Book 2 cache skips private or unrelated resources',()=>{
   }
   assert.equal(w.request('book.js',{headers:new Headers({authorization:'test'})}),undefined)
   assert.equal(w.request('?chapter=1',{method:'POST'}),undefined)
+})
+
+test('Mobile navigation bypasses stale day-long CSS caches, including offline readers',async()=>{
+  const url = '../assets/amr-network.css?v=mobile-2'
+  for(const path of ['index.html','human-ai/index.html','amr-elharony/index.html','the-bilingual-executive/index.html']){
+    const file = readFileSync(new URL('../'+path,import.meta.url),'utf8')
+    assert.ok(file.includes('href="'+url.slice(2)+'"'),path)
+  }
+  const cached = new Response('saved stylesheet')
+  const w = worker(cached, new URL(url,root).href)
+  assert.equal(w.request('../assets/amr-network.css?v=unrelated'),undefined)
+  const reply=w.request(url,{mode:'cors'})
+  w.advance(500)
+  assert.equal(await reply,cached)
+  w.advance(12000)
+  await w.finished()
 })
 
 test('Only supported public companion URLs enter the separate presentation cache',async()=>{

@@ -18,7 +18,7 @@ const bundle = new Set([
 ].map(path=>new URL(path,root).href))
 const artCache = 'human-ai-companion-v1'
 const shared = new Set([
-  '/assets/amr-network.css', '/js/amr-network.js', '/js/series-theme.js',
+  '/assets/amr-network.css?v=mobile-2', '/js/amr-network.js', '/js/series-theme.js',
   '/js/mascot/amr-proportions.js?v=11-1',
   '/js/mascot/amr-skeleton.js?v=11-1',
   '/js/mascot/amr-natural-voice.js?v=series-1',
