@@ -228,13 +228,21 @@
       }
     </script>
   <script type="module" src="book.js"></script>
+    <script src="/js/series-theme.js"></script>
+    <link rel="stylesheet" href="/assets/amr-network.css">
+    <script defer src="/js/amr-network.js"></script>
 </head>
 <body>
   <a class="skip" href="#content">Skip to content</a>
-  <header class="mast">
-    <a href="../?welcome=1" class="library"><i aria-hidden="true"></i><span>The Bilingual Executive</span></a>
-    <nav aria-label="Books"><a href="../?section=ebook">Book 1</a><a href="../?welcome=1">All books</a></nav>
-  </header>
+  <div data-amr-network="books"></div>
+    <header class="mast">
+        <a href="/?welcome=1" class="imprint library">All books</a>
+        <nav aria-label="Books and author">
+            <a href="/the-bilingual-executive/">Book 1</a>
+            <a href="/human-ai/" aria-current="page">Book 2</a>
+            <a href="/amr-elharony/">Author</a>
+        </nav>
+    </header>
   <div id="boot" data-nosnippet>
     <strong>Leading Human–AI Teams</strong>
     <p role="status">Opening Book 2…</p>
@@ -251,9 +259,9 @@
       </div>
       <img class="jacket" fetchpriority="high" src="cover.jpg" alt="Leading Human–AI Teams by Amr Elharony" width="1600" height="2560">
       <div class="actions">
-        <a class="primary" href="leading-human-ai-teams.epub" download>Download EPUB <span aria-hidden="true">↓</span></a>
-        <a class="primary" href="leading-human-ai-teams.pdf" download>Download PDF <span aria-hidden="true">↓</span></a>
-        <a class="secondary" id="start" href="?extra=02">Read online <span aria-hidden="true">→</span></a>
+        <a class="primary" id="start" href="?extra=02">Read online <span aria-hidden="true">→</span></a>
+        <a class="secondary" aria-label="Download EPUB" href="leading-human-ai-teams.epub" download>Download EPUB <span aria-hidden="true">↓</span></a>
+        <a class="secondary" aria-label="Download PDF" href="leading-human-ai-teams.pdf" download>Download PDF <span aria-hidden="true">↓</span></a>
         <button id="intro" type="button" hidden aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path fill="currentColor" d="m10 8 6 4-6 4z"/></svg>Watch trailer</button>
       </div>
     </section>

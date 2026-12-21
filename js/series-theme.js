@@ -1,0 +1,33 @@
+// Apply the reader's preference before first paint, including standalone chapters.
+(() => {
+  const root = document.documentElement;
+  const system = matchMedia('(prefers-color-scheme: dark)');
+  const reader = location.pathname.includes('/human-ai/');
+  let mode = 'auto';
+  try {
+    const shared = document.cookie.match(/(?:^|;\s*)amr_theme=(dark|light)(?:;|$)/)?.[1];
+    const saved = shared || localStorage.getItem('bilingual_theme');
+    if (saved === 'light' || saved === 'dark') mode = saved;
+    else if (!saved && reader && localStorage.getItem('human-ai:night') === 'true') mode = 'dark';
+  } catch {}
+  function apply() {
+    const theme = mode === 'auto' ? (system.matches ? 'dark' : 'light') : mode;
+    root.dataset.theme = root.dataset.amrTheme = theme;
+    if (reader) root.classList.toggle('night-reading',theme === 'dark');
+    document.getElementById('night')?.setAttribute('aria-pressed', String(theme === 'dark'));
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#102329' : '#faf9f5');
+    window.dispatchEvent(new CustomEvent('series:color',{detail:{mode,theme}}));
+  }
+  function choose(value) {
+    if (!['auto','dark','light'].includes(value)) return;
+    mode = value;
+    try { localStorage.setItem('bilingual_theme',mode); } catch {}
+    window.AmrNetwork?.remember(mode);
+    apply();
+  }
+  window.SeriesTheme = {get mode(){return mode;},choose};
+  window.addEventListener('amr:theme', event=>choose(event.detail.theme));
+  system.addEventListener?.('change',()=>{ if(mode==='auto') apply(); });
+  apply();
+  window.__initialTheme = root.dataset.theme;
+})();

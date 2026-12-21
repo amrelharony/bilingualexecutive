@@ -189,13 +189,13 @@
     <script defer src="dist/vendor/gsap@3.15.1/dist/ScrollTrigger.min.js"></script>
     <script defer src="dist/vendor/gsap@3.15.1/dist/Flip.min.js"></script>
     <!-- Register app components after their dependencies and before Alpine boots. -->
-    <script defer src="dist/app.bundle.js?v=series-1"></script>
+    <script defer src="dist/app.bundle.js?v=brand-2"></script>
     <script defer src="dist/vendor/@alpinejs/collapse@3.17.5/dist/cdn.min.js"></script>
     <script defer src="dist/vendor/alpinejs@3.13.3/dist/cdn.min.js"></script>
 
     <!-- YOUR LOCAL FILES -->
     <link rel="stylesheet" href="styles.css">
-    <link rel="stylesheet" href="assets/app-shell.css?v=qr-link-1">
+    <link rel="stylesheet" href="assets/app-shell.css?v=brand-2">
     <link rel="stylesheet" href="assets/tool-workspace.css?v=recall-1">
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/radar-mobile.css?v=ux36-1">
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/forge-mobile.css?v=devices-1">
@@ -205,7 +205,7 @@
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/reader-mobile.css?v=review-1">
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/academy-layout.css?v=ux36-1">
     <link rel="stylesheet" href="assets/companion-edition.css?v=recall-1">
-    <link rel="stylesheet" href="assets/editorial-home.css">
+    <link rel="stylesheet" href="assets/editorial-home.css?v=brand-2">
     <link rel="stylesheet" href="assets/editorial-workspaces.css?v=2">
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/community-dialog.css?v=1">
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/tool-inputs.css?v=1">
@@ -227,25 +227,14 @@
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/amr-study.css?v=life-1">
     <link rel="stylesheet" href="assets/reading-room.css?v=calm-1">
 
-    <link rel="stylesheet" href="assets/series.css?v=4">
+    <link rel="stylesheet" href="assets/series.css?v=5">
     <!-- Tailwind theme (colors/shadows/fonts/animations) now lives in tailwind.config.js
          and is compiled into dist/tailwind.css. -->
 
-    <script>
-        (function(){
-            var mode = 'auto';
-            // localStorage access can throw in storage-restricted contexts
-            // (sandboxed iframes, strict privacy modes) — never let it break theming.
-            try { mode = localStorage.getItem('bilingual_theme') || 'auto'; } catch (e) {}
-            var theme = mode;
-            if (mode === 'auto') {
-                var h = new Date().getHours();
-                theme = (h >= 6 && h < 18) ? 'light' : 'dark';
-            }
-            document.documentElement.setAttribute('data-theme', theme);
-            window.__initialTheme = theme;
-        })();
-    </script>
+    <script src="/js/series-theme.js"></script>
+    <link rel="stylesheet" href="/assets/amr-network.css">
+    <script defer src="/js/amr-network.js"></script>
+    <script defer src="/js/series-shelf.js"></script>
     <style>
         /* The cover can be read while the rest of the toolkit initializes. */
         html[data-opening] #landing-page[x-cloak] { display:block!important }
@@ -402,14 +391,8 @@
 
         <section x-show="showLanding" x-cloak id="landing-page" role="main" aria-labelledby="welcome-title"
                  class="welcome-page editorial-welcome">
+            <div data-amr-network="books"></div>
             <div class="welcome-inner">
-                <header class="welcome-masthead">
-                    <a class="editorial-imprint" href="https://amrelharony.com" rel="noopener" target="_blank"><span class="companion-mark" aria-hidden="true"></span> Amr Elharony</a>
-                    <button type="button" class="welcome-theme" @click="$store.app.toggleTheme()"
-                            :aria-label="'Change color theme. Current setting: ' + $store.app.themeLabel">
-                        <i class="fa-solid" :class="$store.app.themeIcon" aria-hidden="true"></i><span x-text="$store.app.themeLabel">Auto</span>
-                    </button>
-                </header>
                 <div class="series-intro">
                     <p class="series-overline">The book series</p>
                     <h1 id="welcome-title">The Bilingual <em>Executive</em></h1>
@@ -446,7 +429,7 @@
                                 <p class="volume-label">Book 02 <span>13 free chapters</span></p>
                                 <h2 id="ai-volume"><a href="human-ai/">Leading <span>Human–AI</span> Teams</a></h2>
                                 <p class="volume-sub">A Practical Playbook for Banking and Transformation Leaders</p>
-                                <a class="volume-open" href="human-ai/">Read for free <span aria-hidden="true">→</span></a>
+                                <a class="volume-open" href="human-ai/" id="book-two-open">Read for free <span aria-hidden="true">→</span></a>
                             </div>
                         </div>
                         <div class="volume-links">

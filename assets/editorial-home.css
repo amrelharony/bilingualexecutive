@@ -1,24 +1,24 @@
 .editorial-welcome,
 .editorial-book {
-    --paper: #14282d;
-    --paper-raised: #1c3337;
-    --ink: #f5f0e3;
-    --secondary-ink: #c1cec6;
-    --teal: #8ed5c4;
+    --paper: #102329;
+    --paper-raised: #193037;
+    --ink: #f7f4eb;
+    --secondary-ink: #bbcdcc;
+    --teal: #80d7c6;
     --brass: #ceab73;
-    --rule: #485b58;
+    --rule: #344d50;
     --button-ink: #10302d;
     --display: Georgia, 'Times New Roman', serif;
     color: var(--ink);
 }
 html[data-theme="light"] :is(.editorial-welcome, .editorial-book) {
-    --paper: #f6f3eb;
-    --paper-raised: #faf8f2;
-    --ink: #122b32;
-    --secondary-ink: #435853;
-    --teal: #145e58;
-    --brass: #986d32;
-    --rule: #cdcbbd;
+    --paper: #faf9f5;
+    --paper-raised: #ffffff;
+    --ink: #102f35;
+    --secondary-ink: #506465;
+    --teal: #006b61;
+    --brass: #ae602d;
+    --rule: #d8e0da;
     --button-ink: #fffdf6;
 }
 #landing-page.editorial-welcome {

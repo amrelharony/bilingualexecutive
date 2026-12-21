@@ -1,5 +1,5 @@
 /* Series bookshelf. Keep the companion's theme and its separate Book 1 controls. */
-#landing-page .welcome-inner { width: min(100%, 88rem); padding-inline: max(1rem, 4vw, env(safe-area-inset-left)) max(1rem, 4vw, env(safe-area-inset-right)); }
+#landing-page .welcome-inner { width: min(100%, 1200px + 48px); padding-inline: max(1rem, min(4vw,24px),env(safe-area-inset-left)) max(1rem, min(4vw,24px),env(safe-area-inset-right)); }
 .series-intro { text-align: center; padding-block: clamp(1.25rem, 4.2vw, 4.4rem) clamp(1.25rem, 3vw, 3.5rem); }
 .series-intro .series-overline, .volume-label {
     color: var(--teal); letter-spacing: .14em; text-transform: uppercase;
@@ -62,11 +62,11 @@
 }
 @media (max-width: 479px) {
     #landing-page .series-intro h1 { max-width: 12ch; }
-    .series-intro p:last-child { font-size: .85rem; }
-    #landing-page .volume-open { font-size: .83rem; padding: .55em .85em; margin-top: .85em; }
+    .series-intro p:last-child { font-size: .95rem; line-height: 1.55; }
+    #landing-page .volume-open { font-size: .9rem; padding: .55em .85em; margin-top: .85em; }
     .volume-main { grid-template-columns: 33% 1fr; }
     .volume-sub { font-size: .9rem; }
-    .volume-label { font-size: .64rem; }
+    .volume-label { font-size: .71rem; }
     .volume-label span { font-size: .72rem; }
     .series-back { font-size: .8rem; padding-inline: .15rem; }
 }
@@ -96,3 +96,10 @@
   .series-author p,.series-author .author-link {grid-column:1/-1;margin:0}
   .series-author .author-link {justify-self:start}
 }
+
+#landing-page .volume-open { min-height:46px; border-radius:9px; line-height:1.3 }
+#landing-page .volume-open:hover { filter:none; box-shadow:0 3px 10px #002c241f }
+#landing-page .volume-links a, #landing-page .volume-links button { font-variant-numeric:tabular-nums; min-width:44px }
+#landing-page .volume-links > :is(a,button):hover { background:color-mix(in srgb,var(--teal) 8%, transparent); border-radius:8px }
+@media (min-width:980px) { .volume-main { column-gap:6%; grid-template-columns:35% 1fr } }
+@media (max-width:410px) { #landing-page .volume-open { padding-inline:.62em; gap:.42em } }

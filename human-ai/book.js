@@ -235,15 +235,16 @@ async function reader() {
   }
   const article = $('.reading')
   setType(article)
-  function night(enabled) {
-    document.documentElement.classList.toggle('night-reading',enabled)
-    $('#night').setAttribute('aria-pressed',String(enabled))
-    $('meta[name="theme-color"]').content = enabled ? '#14282d' : '#faf9f4'
-  }
-  night(storage.get('night') === true)
-  $('#night').onclick = () => {
-    const enabled = $('#night').getAttribute('aria-pressed') !== 'true'
-    night(enabled)
+  // Keep the in-reader shortcut in step with the global colour choice.
+  const night = $('#night')
+  const isNight = () => document.documentElement.classList.contains('night-reading')
+  if (!window.SeriesTheme) document.documentElement.classList.toggle('night-reading',storage.get('night')===true)
+  night.setAttribute('aria-pressed',String(isNight()))
+  night.onclick = () => {
+    const enabled = !isNight()
+    if (window.SeriesTheme) window.SeriesTheme.choose(enabled ? 'dark' : 'light')
+    else document.documentElement.classList.toggle('night-reading',enabled)
+    night.setAttribute('aria-pressed',String(enabled))
     storage.set('night',enabled)
   }
   try {

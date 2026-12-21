@@ -42853,48 +42853,32 @@ document.addEventListener('alpine:init', () => {
         viewMode: 'ebook',
         isMobile: false,
 
-        // Theme: 'auto' follows time-of-day, 'dark'/'light' are manual overrides
-        themeMode: window.safeStorage?.get('bilingual_theme') || 'auto',
-        isDaylight: false,
-
-        get effectiveTheme() {
-            if (this.themeMode === 'auto') return this.isDaylight ? 'light' : 'dark';
-            return this.themeMode;
-        },
-
+        // System appearance and deliberate changes share a single source of truth.
+        themeMode: window.SeriesTheme?.mode || 'auto',
+        effectiveTheme: window.__initialTheme,
         initTheme() {
-            this._updateDaylightFlag();
-            this._applyTheme();
-            // Re-check every minute for auto-transitions
-            setInterval(() => {
-                this._updateDaylightFlag();
-                if (this.themeMode === 'auto') this._applyTheme();
-            }, 60000);
-        },
-
-        _updateDaylightFlag() {
-            const hour = new Date().getHours();
-            this.isDaylight = hour >= 6 && hour < 18;
+            window.addEventListener('series:color', ({detail}) => {
+                this.themeMode = detail.mode;
+                this.effectiveTheme = detail.theme;
+                window.dispatchEvent(new CustomEvent('theme-changed', {detail:detail.theme}));
+            });
+            this.themeMode = window.SeriesTheme?.mode || 'auto';
+            this.effectiveTheme = document.documentElement.dataset.theme || 'light';
         },
 
         toggleTheme() {
             const cycle = { auto: 'light', light: 'dark', dark: 'auto' };
-            this.themeMode = cycle[this.themeMode];
-            window.safeStorage?.set('bilingual_theme', this.themeMode);
-            this._applyTheme();
-        },
-
-        _applyTheme() {
-            const theme = this.effectiveTheme;
-            document.documentElement.setAttribute('data-theme', theme);
-            document.querySelector('meta[name="theme-color"]')
-                ?.setAttribute('content', theme === 'light' ? '#cdd9ea' : '#0f172a');
-            window.dispatchEvent(new CustomEvent('theme-changed', { detail: theme }));
+            const next = cycle[this.themeMode];
+            if (window.SeriesTheme) return window.SeriesTheme.choose(next);
+            // Allow theme changes if an offline page predates the shared theme script.
+            this.themeMode = next;
+            this.effectiveTheme = next === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : next;
+            document.documentElement.dataset.theme = this.effectiveTheme;
+            window.safeStorage?.set('bilingual_theme',next);
         },
 
         get themeIcon() {
-            if (this.themeMode === 'auto') return this.isDaylight ? 'fa-sun' : 'fa-moon';
-            return this.themeMode === 'light' ? 'fa-sun' : 'fa-moon';
+            return this.effectiveTheme === 'light' ? 'fa-sun' : 'fa-moon';
         },
 
         get themeLabel() {

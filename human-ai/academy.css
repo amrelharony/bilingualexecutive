@@ -9,7 +9,7 @@
 
 .ac-academy section {
   min-width: 0;
-  background: white;
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: clamp(.875rem, 2.4vw, 1.65rem);
@@ -94,7 +94,7 @@
   background: var(--paper);
 }
 
-.ac-academy .ac-answer { background: #edf6f1; }
+.ac-academy .ac-answer { background: var(--tint); }
 .ac-position {
   text-transform: uppercase;
   letter-spacing: .1em;
@@ -125,14 +125,14 @@
   place-content: center;
   padding: .65rem 1.1rem;
   background: var(--teal);
-  color: white;
+  color: var(--on-teal);
   border-radius: 10px;
 }
 
 .ac-actions { margin-top: 1rem; }
 .ac-actions button { min-width: 44px; border-color: var(--line); }
 .ac-actions [data-action=save] { padding-inline: .85rem; }
-.ac-actions [aria-pressed=true] { background: #fff2db; color: var(--ink); }
+.ac-actions [aria-pressed=true] { background: var(--warm); color: var(--ink); }
 .ac-actions [aria-pressed=true] svg { fill: var(--gold); }
 .ac-academy [data-action=review] { margin: .65rem auto 0; text-decoration: underline; text-underline-offset: .2em; }
 
@@ -151,7 +151,7 @@
   border-radius: 10px;
   font-size: 1rem;
   color: white;
-  background: var(--ink);
+  background: #102f35;
 }
 
 .ac-brief small {
@@ -176,7 +176,7 @@
 .ac-resources summary::-webkit-details-marker { display: none; }
 .ac-resources details[open] summary svg:last-child { transform: rotate(180deg); }
 .ac-resources :is(audio, video) { width: 100%; display: block; margin: .25rem 0 1rem; border-radius: 10px; }
-.ac-resources video { aspect-ratio: 16/9; background: var(--ink); }
+.ac-resources video { aspect-ratio: 16/9; background: #102f35; }
 
 @media (min-width: 50rem) {
   .ac-academy { grid-template-columns: minmax(0, 1.6fr) minmax(19rem, 1fr); }
@@ -184,6 +184,6 @@
 
 @media (hover: hover) {
   .ac-academy button:enabled:hover { border-color: var(--teal); }
-  .ac-academy .ac-brief:hover, .ac-card:hover .ac-flip { background: #00534b; }
+  .ac-academy .ac-brief:hover, .ac-card:hover .ac-flip { color:var(--on-teal); background: color-mix(in srgb, var(--teal) 91%, var(--ink)); }
   .ac-resources a:not(.ac-brief):hover, .ac-resources summary:hover { color: var(--teal); text-decoration: underline; text-underline-offset: .2em; }
 }

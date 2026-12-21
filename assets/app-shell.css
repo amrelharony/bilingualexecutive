@@ -1,23 +1,23 @@
 :root {
-    --shell-ink: #eef5f4;
-    --shell-muted: #b0c2c5;
-    --shell-accent: #83ded0;
-    --shell-fill: #132331;
-    --shell-bg: #0d1926;
-    --shell-line: #314452;
+    --shell-ink: #f7f4eb;
+    --shell-muted: #bbcdcc;
+    --shell-accent: #80d7c6;
+    --shell-fill: #193037;
+    --shell-bg: #102329;
+    --shell-line: #344d50;
     --shell-selected: #203e45;
-    --shell-action: #8ae0d1;
+    --shell-action: #80d7c6;
     --shell-action-ink: #0e3032;
 }
 html[data-theme="light"] {
-    --shell-ink: #152c3b;
-    --shell-muted: #4c636a;
-    --shell-accent: #17685f;
+    --shell-ink: #102f35;
+    --shell-muted: #506465;
+    --shell-accent: #006b61;
     --shell-fill: #ffffff;
-    --shell-bg: #f4f7f5;
-    --shell-line: #cbd9d6;
+    --shell-bg: #faf9f5;
+    --shell-line: #d8e0da;
     --shell-selected: #deeee9;
-    --shell-action: #155e57;
+    --shell-action: #006b61;
     --shell-action-ink: white;
 }
 .app-shell { flex-direction: column; height: 100dvh; min-width: 0; }

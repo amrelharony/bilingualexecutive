@@ -77,7 +77,7 @@ html.mn-open .mentor-dock { visibility:hidden; }
 }
 @media (min-width:1020px) and (min-height:540px) {
   :root { --mn-foot:0px; }
-  body.with-mentor { padding-right:max(9.3rem,env(safe-area-inset-right)); }
+  body.with-mentor { --mn-rail:max(9.3rem,env(safe-area-inset-right)); padding-right:var(--mn-rail); }
   .mentor-dock { inset:auto 15px 26px auto; width:118px; padding:0; height:auto; flex-direction:column-reverse; justify-content:end; gap:4px; border:0; background:transparent; box-shadow:none; }
   .mentor-dock .mn-avatar { width:94px; height:160px; align-self:center; }
   .mentor-dock .mn-summon { min-height:44px; padding:.45rem .85rem; border:1px solid var(--line); background:var(--paper); border-radius:2rem; gap:.25rem; }
@@ -109,7 +109,7 @@ html.mn-open .mentor-dock { visibility:hidden; }
 .mn-meta .amr-voice-offer { order:3; flex:1 0 100%; }
 @media(min-width:540px) and (max-height:520px) {
   :root { --mn-foot:0px; }
-  body.with-mentor { padding-right:102px; }
+  body.with-mentor { --mn-rail:102px; padding-right:var(--mn-rail); }
   .mentor-dock {
     inset:auto 7px max(.6rem,env(safe-area-inset-bottom)) auto; padding:0; width:88px; border:none;
     height:auto; background:none; box-shadow:none; flex-direction:column-reverse; gap:0;
@@ -170,3 +170,5 @@ html.mn-open .mentor-dock { visibility:hidden; }
 .mn-device canvas { display:block; width:min(100%,230px); margin-inline:auto; }
 .mn-device canvas[hidden] { display:none; }
 .mn-choices { scrollbar-width:thin; }
+
+body.with-mentor > [data-amr-network] {width:calc(100% + var(--mn-rail,0px))}

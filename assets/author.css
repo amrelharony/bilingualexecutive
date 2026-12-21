@@ -1,15 +1,27 @@
 /* Public pages use the same paper, ink and teal as the book reader. */
 :root {
-  color-scheme: light dark;
-  --paper:#faf8f0; --ink:#103332; --copy:#344f4c; --muted:#536663;
-  --link:#07645e; --rule:#c9d2ca; --accent:#a26a28;
-  background:var(--paper); color:var(--ink); font:100%/1.6 system-ui,sans-serif;
+  color-scheme:light;
+  --paper:#faf9f5; --ink:#102f35; --copy:#344f4c; --muted:#506465;
+  --link:#006b61; --rule:#d8e0da; --accent:#ae602d;
+  background:var(--paper); color:var(--ink); font:100%/1.6 Inter,system-ui,sans-serif;
 }
-@media (prefers-color-scheme: dark) {
-  :root {--paper:#102525;--ink:#faf7ee;--copy:#d6e2dc;--muted:#aec2bb;--link:#7ce3d1;--rule:#395756;--accent:#e3bc75}
+:root[data-amr-theme="dark"] {
+  color-scheme:dark;
+  --paper:#102329; --ink:#f7f4eb; --copy:#d6e2dc; --muted:#bbcdcc;
+  --link:#80d7c6; --rule:#344d50; --accent:#e3bc75;
 }
 * {box-sizing:border-box}
-body {max-width:76rem;margin:0 auto;padding:0 clamp(1.1rem,5vw,4.8rem)}
+body {margin:0}
+body > :is(.mast,main,footer) {width:min(71rem,100% - 2 * clamp(1rem,4.5vw,3.5rem));margin-inline:auto}
+.mast .imprint span {display:none}
+body .mast {padding-block:3px}
+body .mast .imprint {font:600 .91rem Inter,system-ui,sans-serif; color:var(--link)}
+.mast .imprint::before {content:"←"; font-size:1.2em}
+@media (max-width:560px) {
+  body .mast {gap:0}
+  .mast nav {gap:12px}
+  body .mast :is(.imprint,a) {font-size:.82rem}
+}
 a {color:var(--link);text-underline-offset:.19em;text-decoration-thickness:.07em}
 a:hover {text-decoration-thickness:.13em}
 a:focus-visible {outline:3px solid var(--accent);outline-offset:4px}
@@ -41,7 +53,7 @@ p {color:var(--copy);margin:.85em 0 0;text-wrap:pretty}
 .lead {font:clamp(1.32rem,2.45vw,1.9rem)/1.3 Georgia,serif;color:var(--ink);margin-top:.45em}
 .eyebrow {font-size:.74rem;line-height:1.5;letter-spacing:.12em;color:var(--link);font-weight:750;text-transform:uppercase;margin:0}
 .actions {gap:.6rem 1.35rem;margin-top:1.5rem}
-.cta {border-radius:6px;background:var(--link);color:var(--paper);padding:.75em 1.1em}
+.cta {border-radius:9px;background:var(--link);color:var(--paper);padding:.75em 1.1em}
 .cta:hover {filter:brightness(1.08)}
 .block {border-top:1px solid var(--rule);padding-block:clamp(2.5rem,5vw,4rem)}
 .measure {max-width:68ch;font-size:1.07rem}
@@ -65,3 +77,17 @@ p {color:var(--copy);margin:.85em 0 0;text-wrap:pretty}
   .contents {grid-template-columns:1fr 1fr;gap:2rem 3rem}
 }
 @media (min-width:59rem) {.pair {grid-template-columns:1fr 1fr;gap:3.3rem}}
+
+/* At phone widths, put the artwork beside the heading. Give actions the full row. */
+@media (max-width:41.99rem) {
+  .hero { grid-template-columns:minmax(0,1fr) 30%; align-items:center; gap: .55rem .9rem; padding-block:1.8rem }
+  .hero > :not(.art) {display:contents}
+  .hero .art {grid-column:2; grid-row:1 / 3; width:100%; margin:0 4px 0 -4px; justify-self:end}
+  .hero p, .hero .actions {grid-column:1/-1}
+  .hero .eyebrow {grid-column:1; align-self:end; font-size:.68rem; letter-spacing:.09em}
+  .hero h1 {font-size:clamp(2rem,9vw,3.8rem); line-height:1.02; margin:0; align-self:start; grid-column:1}
+  .hero h1 em {display:block}
+  .hero .lead {font-size:1.25rem; margin-top:.75rem}
+  .hero .actions {margin-top:.55rem; gap:.4rem .95rem}
+  .hero .actions a {justify-content:center; text-align:center; flex:auto}
+}
