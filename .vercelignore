@@ -1,6 +1,6 @@
-# Keep the Book 1 PDF and text available for Ask Amr.
-!The Bilingual Executive_Ebook.pdf
-!book.txt
+# Private Book 1 sources stay local even during a manual deploy.
+The Bilingual Executive_Ebook.pdf
+book.txt
 site-output/
 supabase/
 *.sql

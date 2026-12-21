@@ -9,10 +9,11 @@ The static mirror still uses the original index and the files in `dist/`.
 The staging step verifies the split welcome page, browser assets, chapter
 files and reader rewrites. Keep standalone scripts outside the bundle
 manifest. Add any new public root files to `scripts/stage-public.mjs`.
-Keep the Book 1 PDF and `book.txt` at their existing public paths for
-Ask Amr. The build checks both files byte for byte. Test scripts, SQL,
-the unused GLB and individual sources already compiled into the app bundle
-stay out of the deployed site. Vercel builds `api/` as functions separately.
+The original Book 1 text and ebook stay local. Ask Amr uses the server
+synopsis, current tool context and a local question library. Visitors can
+still read the summary and download the free second book. The build
+excludes test scripts, SQL, the unused GLB and individual sources already
+compiled into the app bundle. Vercel builds `api/` as functions separately.
 
 `npm run build` produces two artifacts in `dist/`:
 

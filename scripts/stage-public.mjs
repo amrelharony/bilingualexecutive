@@ -7,9 +7,7 @@ import { dirname, join } from 'node:path';
 const read = file => readFileSync(file, 'utf8');
 const out = 'site-output';
 assert.equal(JSON.parse(read('vercel.json')).outputDirectory, out);
-// Ask Amr also uses these direct paths outside the navigation menus.
-const bookSources = ['book.txt', 'The Bilingual Executive_Ebook.pdf'];
-const files = new Set(['robots.txt', 'sitemap.xml', 'styles.css', ...bookSources]);
+const files = new Set(['robots.txt', 'sitemap.xml', 'styles.css']);
 const bundled = new Set(JSON.parse(read('scripts/js-bundle.manifest.json')));
 const skip = new Set(['human-ai/index.html', 'assets/mascot.glb']);
 const list = dir => readdirSync(dir, { recursive: true }).map(p => p.replaceAll('\\', '/'));
@@ -55,8 +53,6 @@ for (const file of files) {
   copyFileSync(file, target);
 }
 const sizes = [...files, ...deployed].map(path => lstatSync(join(out,path)).size);
-for (const file of bookSources) {
-  const original = readFileSync(file);
-  assert.ok(original.length > 0 && original.equals(readFileSync(join(out, file))), 'Check Ask Amr source ' + file);
-}
+assert.ok(!list(out).some(f => /(^|\/)(book\.txt|The Bilingual Executive_Ebook\.pdf)$/i.test(f)),
+  'Book 1 manuscripts are private. Publish the reader summary only.');
 console.log('Public book files:', sizes.length, 'bytes:', sizes.reduce((a,b) => a + b, 0));
