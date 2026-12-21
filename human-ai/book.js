@@ -87,6 +87,8 @@ function film(intro) {
   dialog.onclose = () => { video.pause(); video.removeAttribute('src'); video.load() }
 }
 function directory() {
+  // Static readers start at Chapter 1. Offer the introduction only when available.
+  if (view === 'read' && extras.some(item => item.id === '02')) $('#start').href = extraLink('02')
   if (view !== 'read') {
     $('#hero').hidden = true
     const header = document.createElement('header')
@@ -323,6 +325,12 @@ function openChapter() {
   }
   heading.textContent = title
   if (!extra) $('.chapter-title').id = 'book-chapter-'+padded(chapter)
+  // Also cover visits served by the offline catalog instead of the chapter HTML.
+  const review = $('#review-case')
+  if (review && view === 'read' && chapter === 8) {
+    review.hidden = false
+    if (location.hash === '#review-case') review.open = true
+  }
   $('#purpose').textContent = view === 'read' ? '' : view === 'tools' ? tools[chapter-1].description : chapters[chapter-1][1]
   const footer = $('.neighbors')
   footer.replaceChildren()

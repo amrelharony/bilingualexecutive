@@ -22,6 +22,9 @@ const chapterURL = n => library + '?chapter=' + n
 const chapters = JSON.parse(read('book.js').match(/^const chapters = (\[[\s\S]*?^\])/m)[1])
 assert.equal(chapters.length, 13)
 const css = read('book.css')
+// Reuse the offline reader's exercise and keep the chapter manuscript unchanged.
+const reviewCase = shell.match(/<details class="review-case" id="review-case" hidden>[\s\S]*?<\/details>/)?.[0]
+assert.ok(reviewCase, 'Missing Chapter 8 review exercise')
 
 // A second route through the book for readers arriving at an individual chapter.
 // Keep these editorial links outside the manuscript, downloads and progress tracker.
@@ -146,6 +149,7 @@ function chapterPage(n, [name, intro]) {
         <p class="chapter-credit">By <a href="../amr-elharony/" rel="author">${author}</a> in <a href="./">${book}</a></p>
         <p id="purpose"></p>
       </header>
+      ${n === 8 ? reviewCase.replace(' hidden>', '>') : ''}
       <div id="chapter-body">
         <div class="read-actions">
           <div><a href="chapters/${id}.epub" download aria-label="Download chapter ${n} EPUB">EPUB ↓</a>

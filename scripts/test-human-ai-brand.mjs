@@ -186,3 +186,35 @@ test('The reader catalog has a single headline and the Academy title mounts only
   assert.equal([...catalog.matchAll(/<h1\b/g)].length,1)
   assert.match(pages.get(root),/<template x-if="!showLanding && viewMode === 'academy' && !activeChapterId">\s*<h1 tabindex="-1">The Academy<\/h1>/)
 })
+
+test('Both homepage paths offer the full book and the author before the first volume', () => {
+  const home = pages.get(root)
+  const intro = one(home, /<div class="series-intro">([\s\S]*?)<\/div>/g)
+  const fallback = one(home, /<main class="plain-library">([\s\S]*?)<\/main>/g)
+  for (const section of [intro,fallback]) {
+    assert.match(section,/Leading Human–AI Teams/)
+    assert.match(section,/for free/)
+    assert.match(section,/href="human-ai\/">[^<]+13 chapters/i)
+    assert.match(section,/href="amr-elharony\/" rel="author">Amr Elharony/)
+    for (const format of ['pdf','epub']) assert.ok(section.includes('href="human-ai/leading-human-ai-teams.'+format+'" download'))
+  }
+  assert.ok(pages.get(root+'human-ai/').includes('id="start" href="?chapter=1"'))
+  assert.match(pages.get(author),/href="https:\/\/amrelharony\.com\/ar" hreflang="ar" lang="ar" dir="rtl">[^<]*عمرو الحاروني/)
+  assert.ok(pages.get(author).includes('href="https://amrelharony.com/speaker-kit"'))
+})
+
+test('A chapter 8 exercise links to both review scenarios and the English and Arabic worked examples', () => {
+  const library = root+'human-ai/'
+  const url = one(pages.get(library), /class="review-invite" href="([^"]+)"/g)
+  assert.equal(url,'?chapter=8#review-case')
+  for (let n = 1; n <= 13; n++) {
+    const page = pages.get(library+'?chapter='+n)
+    assert.equal(page.includes('id="review-case"'),n===8)
+    if (n !== 8) continue
+    const exercise = one(page, /<details class="review-case" id="review-case">([\s\S]*?)<\/details>/g)
+    for (const anchor of ['review-time','review-50']) assert.ok(exercise.includes('href="'+portfolio+'agentic-banking#'+anchor+'"'))
+    for (const path of ['','ar/']) assert.ok(exercise.includes('href="https://fintechbilinguals.amrelharony.com/'+path+'review-capacity"'))
+    assert.ok(exercise.includes('hreflang="ar" lang="ar" dir="rtl"'))
+    assert.match(exercise,/five hours[\s\S]*seven hours/)
+  }
+})

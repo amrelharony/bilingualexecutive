@@ -12,7 +12,14 @@
     color: var(--ink); letter-spacing: -.055em; text-wrap: balance;
 }
 .series-intro em { color: var(--teal); }
-.series-intro p:last-child { font-size: clamp(.92rem,1.35vw,1.1rem); color: var(--secondary-ink); text-wrap: balance; }
+.series-intro h1 + p { font-size: clamp(.92rem,1.35vw,1.1rem); color: var(--secondary-ink); text-wrap: balance; }
+.series-access { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:.35rem; margin-top:.8rem; }
+#landing-page .series-access a {
+    display:inline-flex; gap:.32em; align-items:center; min-height:44px; padding:.5rem clamp(.5rem,2vw,1rem);
+    border:1px solid var(--rule); border-radius:9px; color:var(--teal); font:600 clamp(.82rem,2vw,.94rem)/1.3 Inter,Arial,sans-serif;
+}
+#landing-page .series-access a:first-child { color:var(--button-ink); background:var(--teal); border-color:var(--teal); }
+#landing-page .series-access a:hover { text-decoration:underline; text-underline-offset:.2em; }
 .series-shelf { display: grid; gap: clamp(1rem, 2vw, 2rem); max-width: 44rem; margin-inline: auto; }
 .volume {
     --tint: var(--brass); border-radius: 14px; border: 1px solid var(--rule); position: relative;
@@ -62,7 +69,7 @@
 }
 @media (max-width: 479px) {
     #landing-page .series-intro h1 { max-width: 12ch; }
-    .series-intro p:last-child { font-size: .95rem; line-height: 1.55; }
+    .series-intro h1 + p { font-size: .95rem; line-height: 1.55; }
     #landing-page .volume-open { font-size: .9rem; padding: .55em .85em; margin-top: .85em; }
     .volume-main { grid-template-columns: 33% 1fr; }
     .volume-sub { font-size: .9rem; }

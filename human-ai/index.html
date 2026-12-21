@@ -38,7 +38,7 @@
     .book-context {max-width:43rem;margin:2.5rem auto 1rem;line-height:1.65}
     .book-context p {margin-top:.85rem}
     .book-info .kicker a {text-underline-offset:.22em;color:inherit}
-    body[data-view]:not([data-view="read"]) .book-context {display:none}
+    #hero[hidden] ~ #library-list :is(.book-context,.review-invite) {display:none}
   </style>
   <script>
     document.documentElement.classList.add('opening')
@@ -59,6 +59,7 @@
     window.bookStyles = Promise.all(firstStyles)
   </script>
   <noscript><link rel="stylesheet" href="./book.css"></noscript>
+  <noscript><style>.modes { display:none!important }</style></noscript>
   <script async data-book-two src="../js/mascot/amr-natural-voice.js?v=series-1"></script>
   <script type="application/ld+json">
       {
@@ -300,7 +301,7 @@
       </div>
       <img class="jacket" fetchpriority="high" src="cover.jpg" alt="Leading Human–AI Teams by Amr Elharony" width="1600" height="2560">
       <div class="actions">
-        <a class="primary" id="start" href="?extra=02">Read online <span aria-hidden="true">→</span></a>
+        <a class="primary" id="start" href="?chapter=1">Read online <span aria-hidden="true">→</span></a>
         <a class="secondary" aria-label="Download EPUB" href="leading-human-ai-teams.epub" download>Download EPUB <span aria-hidden="true">↓</span></a>
         <a class="secondary" aria-label="Download PDF" href="leading-human-ai-teams.pdf" download>Download PDF <span aria-hidden="true">↓</span></a>
         <button id="intro" type="button" hidden aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path fill="currentColor" d="m10 8 6 4-6 4z"/></svg>Watch trailer</button>
@@ -318,7 +319,11 @@
       </nav>
       <section class="directory" aria-labelledby="list-heading">
         <div class="directory-top">
-          <div><h2 id="list-heading">13 free chapters</h2><p id="guide">Read online or download each chapter as an EPUB or PDF.</p></div>
+          <div>
+            <h2 id="list-heading">13 free chapters</h2>
+            <p id="guide">Read online or download each chapter as an EPUB or PDF.</p>
+            <a class="review-invite" href="?chapter=8#review-case">Try the Chapter 8 calculator for a queue of 60 cases →</a>
+          </div>
           <input type="search" aria-label="Search titles and topics" id="search" placeholder="Search titles and topics" hidden>
         </div>
         <p id="count" role="status"></p>
@@ -348,6 +353,19 @@
         <h2 id="chapter-heading"></h2>
         <p id="purpose"></p>
       </header>
+      <details class="review-case" id="review-case" hidden>
+        <summary>Try the calculator · Can your team review 60 cases in four hours?</summary>
+        <p>At a fictional bank, a reviewer checks each case for three minutes. Every exception takes eight more minutes. The team has four hours a day.</p>
+        <div class="case-presets">
+          <a href="https://amrelharony.com/agentic-banking#review-time">Calculate with 25% exceptions ↗</a>
+          <a href="https://amrelharony.com/agentic-banking#review-50">Compare with 50% exceptions ↗</a>
+        </div>
+        <p>The first pass takes three hours. Investigating 15 exceptions adds two hours, bringing the total to <strong>five hours</strong>. With 30 exceptions, the total reaches <strong>seven hours</strong>. Which cases would you defer if the team had only four?</p>
+        <div class="case-notes">
+          <a href="https://fintechbilinguals.amrelharony.com/review-capacity">Read the worked example on Fintech Bilinguals ↗</a>
+          <a href="https://fintechbilinguals.amrelharony.com/ar/review-capacity" hreflang="ar" lang="ar" dir="rtl">شرح المثال بالعربية</a>
+        </div>
+      </details>
       <div id="chapter-body"></div>
       <nav class="neighbors" aria-label="Continue through the book"></nav>
     </div>

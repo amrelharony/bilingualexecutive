@@ -9,7 +9,7 @@ const root = new URL('./',self.location)
 // Keep one complete interface for slow return visits. The chapter and Academy
 // data cache survives interface updates, but a previous worker must not be
 // able to overwrite a new module with a response from its own installation.
-const interfaceCache = 'human-ai-interface-v8'
+const interfaceCache = 'human-ai-interface-v9'
 const bundle = new Set([
   './', 'book.js', 'book.css', 'academy.js', 'academy.css', 'media.js',
   'mentor.js', 'mentor.css', 'mentor-answers.js', 'mentor-voice.js',
@@ -81,7 +81,7 @@ self.addEventListener('install',event=>{
 })
 
 self.addEventListener('activate',event=>{
-  event.waitUntil(Promise.all(['human-ai-interface-v2','human-ai-interface-v3','human-ai-interface-v4','human-ai-interface-v5','human-ai-interface-v6'].map(name=>caches.delete(name))).catch(()=>{}))
+  event.waitUntil(Promise.all(['human-ai-interface-v2','human-ai-interface-v3','human-ai-interface-v4','human-ai-interface-v5','human-ai-interface-v6','human-ai-interface-v7'].map(name=>caches.delete(name))).catch(()=>{}))
 })
 
 // Browser storage can disappear even between activation and the first
