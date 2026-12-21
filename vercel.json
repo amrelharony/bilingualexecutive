@@ -9,7 +9,14 @@
     }
   ],
   "redirects": [
-    { "source": "/human-ai", "destination": "/human-ai/", "permanent": false },
+    { "source": "/index.html", "destination": "/", "permanent": true },
+    { "source": "/amr-elharony/index.html", "destination": "/amr-elharony/", "permanent": true },
+    { "source": "/amr-elharony", "destination": "/amr-elharony/", "permanent": true },
+    { "source": "/the-bilingual-executive/index.html", "destination": "/the-bilingual-executive/", "permanent": true },
+    { "source": "/the-bilingual-executive", "destination": "/the-bilingual-executive/", "permanent": true },
+    { "source": "/human-ai/reader.html", "destination": "/human-ai/", "permanent": true },
+    { "source": "/human-ai/chapter-:number(1[0-3]|[1-9]).html", "destination": "/human-ai/?chapter=:number", "permanent": true },
+    { "source": "/human-ai", "destination": "/human-ai/", "permanent": true },
     { "source": "/human-ai/index.html", "destination": "/human-ai/", "permanent": true }
   ],
   "rewrites": [
@@ -22,6 +29,7 @@
     { "source": "/human-ai/", "destination": "/human-ai/reader.html" }
   ],
   "headers": [
+    {"source": "/human-ai/", "has": [{"type": "query", "key": "view"}], "headers": [{"key": "X-Robots-Tag", "value": "noindex"}]},
     {"source": "/full.html", "headers": [{"key": "X-Robots-Tag", "value": "noindex"}]},
     {"source": "/human-ai/:folder(chapters|extras|study)/:id.html", "headers": [{"key": "X-Robots-Tag", "value": "noindex"}]},
     {"source": "/", "has": [{"type": "query", "key": "access"}], "headers": [{"key": "X-Robots-Tag", "value": "noindex"}]},

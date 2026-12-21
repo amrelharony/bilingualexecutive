@@ -313,7 +313,15 @@ function openChapter() {
     canonical.href = new URL(sequence[index].url, canonical.href).href
   }
   $('#chapter-label').textContent = extra ? 'Leading Human–AI Teams' : 'Book 02 / Chapter ' + padded(chapter)
-  $('#chapter-heading').textContent = title
+  // The catalog has its own h1. Only promote this heading in a standalone view.
+  let heading = $('#chapter-heading')
+  if (heading.tagName !== 'H1') {
+    const h1 = document.createElement('h1')
+    h1.id = heading.id
+    heading.replaceWith(h1)
+    heading = h1
+  }
+  heading.textContent = title
   if (!extra) $('.chapter-title').id = 'book-chapter-'+padded(chapter)
   $('#purpose').textContent = view === 'read' ? '' : view === 'tools' ? tools[chapter-1].description : chapters[chapter-1][1]
   const footer = $('.neighbors')

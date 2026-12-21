@@ -88,11 +88,11 @@
           "@type": "Person",
           "@id": "https://amrelharony.com/#person",
           "name": "Amr Elharony",
-          "url": "https://bilingualexecutive.amrelharony.com/amr-elharony/",
+          "url": "https://amrelharony.com/",
           "image": "https://bilingualexecutive.amrelharony.com/assets/profile.jpg",
           "sameAs": [
-            "https://amrelharony.com/",
-            "https://www.linkedin.com/in/amrelharony",
+            "https://bilingualexecutive.amrelharony.com/amr-elharony/",
+            "https://www.linkedin.com/in/amrelharony/",
             "https://www.youtube.com/@amrmelharony",
             "https://www.everand.com/author/954904237/Amr-Elharony",
             "https://adplist.org/mentors/amr-elharony"
@@ -204,7 +204,21 @@
             "position": 13,
             "url": "https://bilingualexecutive.amrelharony.com/human-ai/?chapter=13"
           }
-        ]
+        ],
+        "mainEntityOfPage": {
+          "@type": "WebPage",
+          "@id": "https://bilingualexecutive.amrelharony.com/human-ai/#page",
+          "url": "https://bilingualexecutive.amrelharony.com/human-ai/",
+          "isPartOf": {
+            "@id": "https://bilingualexecutive.amrelharony.com/#website",
+            "@type": "WebSite",
+            "name": "The Bilingual Executive",
+            "url": "https://bilingualexecutive.amrelharony.com/"
+          },
+          "breadcrumb": {
+            "@id": "https://bilingualexecutive.amrelharony.com/human-ai/#breadcrumbs"
+          }
+        }
       }
     </script>
   <script type="application/ld+json">
@@ -225,7 +239,8 @@
             "name": "Leading Human–AI Teams",
             "item": "https://bilingualexecutive.amrelharony.com/human-ai/"
           }
-        ]
+        ],
+        "@id": "https://bilingualexecutive.amrelharony.com/human-ai/#breadcrumbs"
       }
     </script>
   <script type="module" src="book.js"></script>
@@ -313,7 +328,8 @@
       <section class="book-context" aria-labelledby="book-context-title">
         <h2 id="book-context-title">About this book</h2>
         <p>When an AI agent investigates a banking case, who decides what happens next? <a href="../amr-elharony/" rel="author">Amr Elharony</a> follows the people at Meridian Trust as they assign work, check evidence and take responsibility for the outcome.</p>
-        <p>Start with <a href="?chapter=1">From Assistants to Agents</a>, explore <a href="?chapter=8">human review capacity</a> or plan <a href="?chapter=13">your first 90 days</a>. For the bank’s earlier story, see <a href="../the-bilingual-executive/">The Bilingual Executive</a>.</p>
+        <p>Start with <a href="?chapter=1">From Assistants to Agents</a>, explore <a href="?chapter=8">human review capacity</a> or plan <a href="?chapter=13">your first 90 days</a>. For the bank’s earlier story, see <a href="../the-bilingual-executive/#chapter-9">the Meridian Trust case study in The Bilingual Executive</a>.</p>
+        <p>For a team discussion, use <a href="https://amrelharony.com/agentic-banking">Amr Elharony’s agentic banking checklist ↗</a> to work through a decision before assigning it to an AI agent.</p>
       </section>
     </div>
     <div id="labs" hidden></div>
@@ -329,7 +345,7 @@
       </nav>
       <header class="chapter-title">
         <p class="kicker" id="chapter-label"></p>
-        <h1 id="chapter-heading"></h1>
+        <h2 id="chapter-heading"></h2>
         <p id="purpose"></p>
       </header>
       <div id="chapter-body"></div>

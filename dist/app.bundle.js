@@ -658,6 +658,7 @@ document.addEventListener('alpine:init', () => {
 /* ===== js/components/shared/section-history.js ===== */
 // Section entries carry only view state. Tool hashes and chapter entries have their own handlers.
 (() => {
+    const landingTitle = document.title;
     const names={ebook:'Book',academy:'Academy',radar:'Radar',forge:'Forge',sims:'Simulations',learning:'Learning tools'};
     const current=a=>a.viewMode==='tools'?(a.currentGroup==='academy'?'learning':a.currentGroup):a.viewMode;
     const valid=s=>Object.hasOwn(names,s);
@@ -676,8 +677,7 @@ document.addEventListener('alpine:init', () => {
     function title(a) {
         const tool=a.currentTab!=='dashboard'&&a.tools?.[a.currentGroup]?.find(t=>t.id===a.currentTab);
         const section = tool?.label || names[current(a)];
-        const series = a.showLanding ? 'The Bilingual Executive | Banking & AI Books by Amr Elharony' :
-            'The Bilingual Executive by Amr Elharony';
+        const series = a.showLanding ? landingTitle : 'The Bilingual Executive by Amr Elharony';
         document.title = a.showLanding || !section || section === 'Book' ? series : section + ' · ' + series;
     }
     function move(a,section,opts={}) {

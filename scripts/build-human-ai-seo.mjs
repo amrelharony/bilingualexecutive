@@ -11,7 +11,8 @@ const shell = read('index.html')
 const metadata = JSON.parse(shell.match(/<script type="application\/ld\+json">([\s\S]+?)<\/script>/)[1])
 const { url:library, name:book, author:person, image:cover, isPartOf:collection } = metadata
 const { url:site, name:series } = collection
-const { url:profile, name:author } = person
+const { name:author } = person
+const profile = shell.match(/<link rel="author" href="([^"]+)"/)[1]
 const image = shell.match(/<meta property="og:image" content="([^"]+)"/)[1]
 const pad = n => String(n).padStart(2, '0')
 const escape = text => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
@@ -21,6 +22,25 @@ const chapterURL = n => library + '?chapter=' + n
 const chapters = JSON.parse(read('book.js').match(/^const chapters = (\[[\s\S]*?^\])/m)[1])
 assert.equal(chapters.length, 13)
 const css = read('book.css')
+
+// A second route through the book for readers arriving at an individual chapter.
+// Keep these editorial links outside the manuscript, downloads and progress tracker.
+const topics = [
+  ['AI agents in banking', 'What can an agent decide after it finishes an investigation?', 4],
+  ['Banking workflow delays', 'How much skilled review time does the team have?', 8],
+  ['Choosing work for AI', 'What should the brief tell an agent about the evidence it must return?', 5],
+  ['Decision rights', 'How can a team stop an agent from exceeding its authority?', 6],
+  ['Delegating work to AI agents', 'What evidence would let a reviewer accept the result?', 9],
+  ['Agent permissions', 'If a boundary fails, what needs to stop and who can restart it?', 11],
+  ['Banking handoffs', 'How can a faster investigation still leave a customer waiting?', 2],
+  ['Human oversight of AI', 'How does the cost of human review change the value of a pilot?', 12],
+  ['Reviewing AI evidence', 'Who can approve the next action if the usual owner is absent?', 4],
+  ['Fairness and accountability', 'Who is accountable for approving the work after a handoff?', 4],
+  ['AI incident response', 'Which permissions and checkpoints could have limited the impact?', 6],
+  ['Measuring AI pilot outcomes', 'Would a rule or a person handle the same task more effectively?', 3],
+  ['Leading an AI pilot', 'How will the team keep its review capacity realistic as the pilot grows?', 8]
+]
+assert.equal(topics.length, chapters.length)
 
 function catalog() {
   const items = chapters.map(([name, intro], i) => `<li><a class="chapter-link" href="?chapter=${i+1}">
@@ -34,7 +54,8 @@ function catalog() {
 
 function meta(n, name, intro) {
   const url = chapterURL(n)
-  const heading = name + ' · ' + author
+  const [topic] = topics[n-1]
+  const heading = [name, ...(name.length <= 26 ? [book] : []), author].join(' · ')
   const description = `${intro} Read chapter ${n} of ${book} by ${author} for free.`
   const summary = escape(description)
   const title = escape(heading)
@@ -44,7 +65,8 @@ function meta(n, name, intro) {
       {
         ...metadata.hasPart[n - 1],
         author:person, description, inLanguage:'en', isAccessibleForFree:true,
-        mainEntityOfPage:url, image:cover,
+        mainEntityOfPage:{'@id':url+'#page'}, image:cover,
+        about:{'@type':'Thing', name:topic},
         isPartOf:{
           '@type':'Book', '@id':metadata['@id'], url:library, name:book, position:metadata.position,
           author:{'@id':person['@id']}, isPartOf:collection
@@ -59,6 +81,12 @@ function meta(n, name, intro) {
         '@type':'BreadcrumbList', '@id':url+'#breadcrumbs',
         itemListElement:[ [series, site], [book, library], [name, url] ].map(([name, item], i) =>
           ({'@type':'ListItem', position:i+1, name, item}))
+      },
+      {
+        '@type':'WebPage', '@id':url+'#page', url, name:heading, description, inLanguage:'en',
+        mainEntity:{'@id':metadata.hasPart[n - 1]['@id']}, author:{'@id':person['@id']},
+        isPartOf:{'@type':'WebSite', '@id':site+'#website', url:site, name:series},
+        breadcrumb:{'@id':url+'#breadcrumbs'}
       }
     ]
   }
@@ -99,6 +127,8 @@ function chapterPage(n, [name, intro]) {
     const entry = chapters[i-1]
     return `<a href="${entry ? './?chapter='+i : './'}"><small>${label}</small>${escape(entry?.[0] || book)}</a>`
   }
+  const [topic, question, related] = topics[n-1]
+  assert.ok(chapters[related-1] && Math.abs(related - n) > 1, 'Do not repeat chapter navigation')
   const main = `<main id="content" tabindex="-1">
     <div id="detail">
       <div class="chapter-nav">
@@ -128,6 +158,11 @@ function chapterPage(n, [name, intro]) {
         ${neighbor(n-1, n===1 ? 'Contents' : '← Previous')}
         ${neighbor(n+1, n===chapters.length ? 'Contents' : 'Next →')}
       </nav>
+      <aside class="related-reading" aria-label="Related reading">
+        <p class="kicker">${escape(topic)}</p>
+        <p>${escape(question)}</p>
+        <a href="./?chapter=${related}">Chapter ${related} · ${escape(chapters[related-1][0])} →</a>
+      </aside>
     </div>
   </main>`
   // A complete reader can be used immediately, even if the enhancements fail.

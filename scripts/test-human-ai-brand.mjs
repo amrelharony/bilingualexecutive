@@ -5,7 +5,8 @@ import { buildPages } from './build-human-ai-seo.mjs'
 
 const root = 'https://bilingualexecutive.amrelharony.com/'
 const author = root + 'amr-elharony/'
-const person = 'https://amrelharony.com/#person'
+const portfolio = 'https://amrelharony.com/'
+const person = portfolio + '#person'
 const read = file => readFileSync(new URL('../'+file, import.meta.url), 'utf8')
 const pages = new Map(['', 'amr-elharony/', 'the-bilingual-executive/']
   .map(path => [root + path, read(path+'index.html')]))
@@ -65,17 +66,20 @@ test('Sitemap, canonical URLs, previews and reader-facing titles describe the sa
 test('The profile, series, books and chapters attribute one author and resolve to public destinations', () => {
   const profile = nodes(pages.get(author)).find(n => n['@type']==='ProfilePage')
   assert.equal(profile.mainEntity['@id'], person)
-  assert.equal(profile.mainEntity.url,author)
+  assert.equal(profile.mainEntity.url,portfolio)
   assert.equal(profile.mainEntity.name,'Amr Elharony')
-  assert.ok(profile.mainEntity.sameAs.includes('https://amrelharony.com/'))
+  assert.ok(profile.mainEntity.sameAs.includes(author))
   const series = nodes(pages.get(root)).find(n=>n['@type']==='BookSeries')
-  assert.deepEqual(profile.hasPart.map(v=>v['@id']),series.hasPart.map(v=>v['@id']))
+  assert.deepEqual(profile.mentions.filter(v=>v['@type']==='Book').map(v=>v['@id']),series.hasPart.map(v=>v['@id']))
   for (const [url,src] of pages) {
     if (url === author) continue
     const entity = nodes(src).find(n=>['BookSeries','Book','Chapter'].includes(n['@type']))
     assert.equal(entity.url,url)
     assert.equal(entity.author['@id'],person)
-    assert.equal(entity.author.url,author)
+    assert.equal(entity.author.url,portfolio)
+    assert.ok(entity.author.sameAs.includes(author))
+    assert.equal(one(src, /<link rel="author" href="([^"]+)"/g), author)
+    assert.equal(entity.mainEntityOfPage['@id'],url+'#page')
     if (url === root+'the-bilingual-executive/') {
       // Book 1 is a reading guide. Its chapter titles do not advertise free texts.
       assert.equal(entity.hasPart.length,10)
@@ -95,7 +99,7 @@ test('The free Book 2 pages point to the same Amazon edition as the author and s
   for (const url of [root, author, library]) {
     const src = pages.get(url)
     const entity = nodes(src)[0]
-    const book = url === library ? entity : entity.hasPart.find(part => part.url === library)
+    const book = url === library ? entity : (entity.mentions || entity.hasPart).find(part => part.url === library)
     assert.equal(book.sameAs,store)
     assert.equal(book.isAccessibleForFree,true)
     if (url !== author) {
@@ -119,4 +123,66 @@ test('Chapter rewrites leave interactive views to the reader and keep app fragme
   assert.ok(blocked.some(h=>h.source.includes('chapters')))
   assert.ok(blocked.some(h=>h.source==='/full.html'))
   assert.ok(blocked.filter(h=>h.source==='/').every(h=>h.has?.length))
+})
+
+test('The author page connects each series to a single author and points to current profiles', () => {
+  const src = pages.get(author)
+  const profile = nodes(src)[0]
+  const community = 'https://fintechbilinguals.amrelharony.com/'
+  const podcast = profile.mentions.find(n=>n['@type']==='PodcastSeries')
+  assert.equal(podcast['@id'], community+'#podcast')
+  assert.equal(podcast.url, community)
+  assert.equal(podcast.creator['@id'], person)
+  const comics = profile.mentions.find(n=>n['@type']==='BookSeries')
+  assert.equal(comics['@id'], portfolio+'books#agile-at-work')
+  assert.equal(comics.hasPart.length,2)
+  for (const work of [...comics.hasPart,...profile.mentions.filter(n=>n['@type']==='Book')]) {
+    assert.equal(work.author['@id'],person)
+    assert.ok(src.includes('href="'+work.url.replace(root,'/')+'"'),work.url)
+  }
+  for (const link of [portfolio+'books',portfolio+'speaking#sessions',community,podcast.sameAs]) {
+    assert.ok(src.includes('href="'+link+'"'),link)
+  }
+  assert.ok(pages.get(root+'human-ai/').includes('href="'+portfolio+'agentic-banking"'))
+  for (const [url,html] of pages) {
+    assert.doesNotMatch(html,/https:\/\/blog\.amrelharony\.com\//)
+    for (const [,href] of html.matchAll(/<a [^>]*?href="([^"]*the-bilingual-executive\/#chapter-\d+)"/g)) {
+      const target = new URL(href,url)
+      assert.ok(pages.get(root+'the-bilingual-executive/').includes('id="'+target.hash.slice(1)+'"'),href)
+    }
+  }
+  const original = pages.get(root+'the-bilingual-executive/')
+  assert.ok(original.includes('href="'+nodes(original)[0].sameAs+'"'))
+})
+
+test('Only canonical reader URLs are advertised, with permanent redirects for file aliases', () => {
+  const { redirects, headers } = JSON.parse(read('vercel.json'))
+  const targets = new Map(redirects.filter(r=>r.permanent).map(r=>[r.source,r.destination]))
+  assert.equal(targets.get('/index.html'),'/')
+  for (const path of ['/human-ai','/the-bilingual-executive','/amr-elharony']) {
+    for (const entry of [path,path+'/index.html']) assert.equal(targets.get(entry),path+'/')
+    assert.equal(targets.has(path+'/'),false)
+  }
+  assert.equal(targets.get('/human-ai/reader.html'),'/human-ai/')
+  assert.equal(targets.get('/human-ai/chapter-:number(1[0-3]|[1-9]).html'),'/human-ai/?chapter=:number')
+  const block = headers.find(h=>h.source==='/human-ai/' && h.has?.some(q=>q.key==='view'))
+  assert.ok(block?.headers.some(h=>h.key==='X-Robots-Tag' && h.value==='noindex'))
+})
+
+test('The series headline and preview distinguish the free second book from the companion', () => {
+  const home = pages.get(root)
+  const title = one(home, /<title>([^<]+)<\/title>/g)
+  const description = one(home, /<meta name="description" content="([^"]+)"/g)
+  assert.equal(title,one(home, /<meta property="og:title" content="([^"]+)"/g))
+  assert.equal(title,one(home, /<meta name="twitter:title" content="([^"]+)"/g))
+  assert.equal(description,one(home, /<meta property="og:description" content="([^"]+)"/g))
+  assert.equal(description,one(home, /<meta name="twitter:description" content="([^"]+)"/g))
+  assert.match(description,/13 chapters of Leading Human–AI Teams free/)
+  assert.equal(nodes(home).find(n=>n['@type']==='CollectionPage').name,title.replace('&amp;','&'))
+})
+
+test('The reader catalog has a single headline and the Academy title mounts only when selected', () => {
+  const catalog = pages.get(root+'human-ai/')
+  assert.equal([...catalog.matchAll(/<h1\b/g)].length,1)
+  assert.match(pages.get(root),/<template x-if="!showLanding && viewMode === 'academy' && !activeChapterId">\s*<h1 tabindex="-1">The Academy<\/h1>/)
 })

@@ -93,6 +93,9 @@ body > header, main, .book-footer { width:min(100%,71rem + 2 * var(--gutter)); m
 .chapter-credit a { text-underline-offset:.2em; }
 #purpose:not(:empty) { color:var(--muted); max-width:62ch; font-size:1.08rem; margin-top:1em; }
 .neighbors { margin-top:2rem; align-items:stretch; }
+.related-reading { margin-block:2rem; padding-inline-end:min(12vw,4rem); }
+.related-reading p + p { margin-block:.5rem; font:500 1.35rem/1.3 var(--serif); }
+.related-reading a { display:inline-flex; align-items:center; min-height:44px; }
 .neighbors a { text-decoration:none; flex:1; font:500 clamp(1.1rem,2vw,1.4rem)/1.25 var(--serif); border-block:1px solid var(--line); padding-block:.9rem; }
 .neighbors small { display:block; font:600 .82rem/1.6 var(--sans); color:var(--muted); margin-bottom:.5em; }
 .neighbors a:last-child { text-align:right; }
@@ -172,7 +175,7 @@ progress::-webkit-progress-value { background:var(--teal); }
   .read-actions a span { display:none; }
 }
 @media print {
-  .mast, .book-footer,.chapter-nav,.modes,.neighbors,.outline,.practice,.read-actions { display:none; }
+  .mast, .book-footer,.chapter-nav,.modes,.neighbors,.related-reading,.outline,.practice,.read-actions { display:none; }
   body { padding:0; }
   .reading { font-size:12pt !important; }
   figure,tr { break-inside:avoid; }
