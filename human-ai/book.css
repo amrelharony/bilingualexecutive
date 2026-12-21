@@ -44,6 +44,10 @@ body > header, main, .book-footer { width:min(100%,71rem + 2 * var(--gutter)); m
   box-shadow:1px 1px 0 #9c988b, 3px 2px 0 #faf7e8,4px 3px 0 #b0a894,6px 4px 0 #113d42,10px 13px 12px -8px #10242b77,15px 24px 27px -11px #15343355;
 }
 .actions { grid-area:actions; display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; }
+.actions .book-store {
+  grid-column:1/-1; display:inline-flex; justify-self:center; align-items:center; justify-content:center;
+  min-height:44px; gap:.3em; font:600 .9rem/1.35 var(--sans);
+}
 .primary,.secondary,#intro,.practice a,#resume button, #film button,.read-actions :is(a,button),.chapter-nav a {
   display:inline-flex; min-height:46px; align-items:center; justify-content:center; border-radius:8px; color:var(--teal);
   font:600 .94rem/1.35 var(--sans); background:transparent; padding:.7em .9em; border:1px solid var(--line);

@@ -89,6 +89,22 @@ test('The profile, series, books and chapters attribute one author and resolve t
   }
 })
 
+test('The free Book 2 pages point to the same Amazon edition as the author and series metadata', () => {
+  const store = 'https://www.amazon.com/dp/B0HX13K5TC'
+  const library = root+'human-ai/'
+  for (const url of [root, author, library]) {
+    const src = pages.get(url)
+    const entity = nodes(src)[0]
+    const book = url === library ? entity : entity.hasPart.find(part => part.url === library)
+    assert.equal(book.sameAs,store)
+    assert.equal(book.isAccessibleForFree,true)
+    if (url !== author) {
+      const area = url === library ? src.match(/<section id="hero"[\s\S]*?<\/section>/)[0] : src.match(/<article class="volume volume-two"[\s\S]*?<\/article>/)[0]
+      assert.equal(one(area, /<a [^>]*href="(https:\/\/www\.amazon\.com\/dp\/[^"]+)"[^>]*>/g),store)
+    }
+  }
+})
+
 test('Chapter rewrites leave interactive views to the reader and keep app fragments out of search', () => {
   const config = JSON.parse(read('vercel.json'))
   assert.equal(config.outputDirectory, 'site-output')

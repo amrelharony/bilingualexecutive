@@ -74,12 +74,11 @@
     .volume-links { display: grid; grid-template-columns: 1fr 1fr; }
     .companion-brand .companion-mark { display: none; }
 }
-@media (max-width:560px), (min-width:980px) and (max-width:1130px) {
-    /* Two downloads and the trailer above the four interactive sections. */
-    .volume-two .volume-links { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); }
-    .volume-two .volume-links a { grid-column:span 3; }
-    .volume-two .volume-links a:nth-child(-n+3) { grid-column:span 4; }
+@media (min-width:371px) {
+    /* Keep the book and store links together, with the four interactive sections below. */
+    .volume-two .volume-links { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
 }
+.volume-two .volume-links a[target="_blank"] { gap:.22em; }
 
 .series-intro [rel="author"], .series-author .author-link { color:var(--teal);font-weight:600;text-decoration:underline;text-underline-offset:.2em }
 #landing-page .volume h2 a, #landing-page .series-author h2 a { color:inherit }
