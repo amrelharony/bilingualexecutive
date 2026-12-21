@@ -130,6 +130,10 @@ function chapterPage(n, [name, intro]) {
     const entry = chapters[i-1]
     return `<a href="${entry ? './?chapter='+i : './'}"><small>${label}</small>${escape(entry?.[0] || book)}</a>`
   }
+  // The reading sequence includes part introductions once the app starts.
+  // Keep the direct chapter links independent of that enhanced navigation.
+  const chapterLinks = chapters.map(([title], i) =>
+    `<a href="./?chapter=${i+1}"${i+1 === n ? ' aria-current="page"' : ''}>${pad(i+1)} · ${escape(title)}</a>`)
   const [topic, question, related] = topics[n-1]
   assert.ok(chapters[related-1] && Math.abs(related - n) > 1, 'Do not repeat chapter navigation')
   const main = `<main id="content" tabindex="-1">
@@ -162,6 +166,10 @@ function chapterPage(n, [name, intro]) {
         ${neighbor(n-1, n===1 ? 'Contents' : '← Previous')}
         ${neighbor(n+1, n===chapters.length ? 'Contents' : 'Next →')}
       </nav>
+      <details class="outline chapter-index">
+        <summary>All ${chapters.length} chapters</summary>
+        <nav aria-label="Book chapters">${chapterLinks.join('\n')}</nav>
+      </details>
       <aside class="related-reading" aria-label="Related reading">
         <p class="kicker">${escape(topic)}</p>
         <p>${escape(question)}</p>

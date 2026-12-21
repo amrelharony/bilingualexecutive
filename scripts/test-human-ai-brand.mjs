@@ -117,6 +117,10 @@ test('Chapter rewrites leave interactive views to the reader and keep app fragme
   assert.equal(chapter.destination, '/human-ai/chapter-:number.html')
   const re = new RegExp('^'+chapter.has.find(q=>q.key==='chapter').value+'$')
   for(let n=0;n<=15;n++) assert.equal(re.test(String(n)),n>=1 && n<=13)
+  for(let n=1;n<=13;n++) {
+    for(const value of [String(n),'0'+n]) assert.equal(re.exec(value)?.groups.number,String(n))
+  }
+  for(const value of ['00','014','008','-1','extra']) assert.equal(re.test(value),false)
   assert.ok(chapter.missing.some(q=>q.key==='view'))
   assert.equal(reader.destination,'/human-ai/reader.html')
   const blocked=config.headers.filter(h=>h.headers.some(v=>v.key==='X-Robots-Tag' && v.value==='noindex'))

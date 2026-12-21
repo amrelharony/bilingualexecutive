@@ -128,10 +128,12 @@ test('A saved reader serves the same chapter offline without leaking into tools 
   await navigate('?chapter=7&token=private')
   await navigate('?chapter=8')
   assert.equal(saved.size,1)
-  assert.equal(await navigate('?chapter=7&resume=1'),page)
+  assert.equal(await navigate('?chapter=07&resume=1'),page)
   assert.deepEqual([...saved.keys()], [root,root+'chapter-7.html'])
   online = false
   assert.equal(await navigate('?chapter=7'),page)
+  assert.equal(await navigate('?chapter=07'),page)
+  assert.equal(await navigate('?chapter=7&resume=1'),page)
   for(const route of ['?chapter=7&view=tools','?chapter=7&view=academy','?chapter=8','']){
     assert.equal(await navigate(route),'catalog')
   }
@@ -164,11 +166,11 @@ test('Book 2 restores missing interface files together without using legacy scri
   const waitUntil = job=>pending.push(job)
   handlers.install({waitUntil})
   await assert.rejects(pending.pop(),/Missing book download/)
-  assert.equal(stores.get('human-ai-interface-v10').size,0)
+  assert.equal(stores.get('human-ai-interface-v11').size,0)
   landing += '<a href="leading-human-ai-teams.pdf" download>Download PDF</a>'
   handlers.install({waitUntil})
   await Promise.all(pending)
-  const snapshot = stores.get('human-ai-interface-v10')
+  const snapshot = stores.get('human-ai-interface-v11')
   assert.ok(snapshot.has(root) && snapshot.has(root+'labs.js') && snapshot.has(root+'mentor.js'))
   const size = snapshot.size
   const read = file=>{

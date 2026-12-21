@@ -121,6 +121,11 @@ progress::-webkit-progress-value { background:var(--teal); }
 .outline summary,.outline a { min-height:44px; padding:.65rem .25rem; cursor:pointer; color:var(--teal); }
 .outline summary { font-weight:600; }
 .outline a { display:block; }
+.chapter-index nav {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));
+  column-gap:1.5rem; overflow-wrap:anywhere;
+}
+.chapter-index a[aria-current] { color:var(--ink); font-weight:700; text-decoration:none; }
 .reading { font:400 1.25rem/1.68 var(--serif); color:#1f3235; overflow-wrap:anywhere; }
 .reading p,.reading ul,.reading ol { margin-block:1.1em; }
 .reading ol,.reading ul { padding-inline-start:1.4em; }

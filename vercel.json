@@ -22,7 +22,7 @@
   "rewrites": [
     {
       "source": "/human-ai/",
-      "has": [{"type": "query", "key": "chapter", "value": "(?<number>1[0-3]|[1-9])"}],
+      "has": [{"type": "query", "key": "chapter", "value": "0?(?<number>1[0-3]|[1-9])"}],
       "missing": [{"type": "query", "key": "view"}],
       "destination": "/human-ai/chapter-:number.html"
     },

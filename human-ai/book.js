@@ -346,6 +346,24 @@ function openChapter() {
   }
   if (view === 'tools') return mountTool(content, chapter)
   if (view === 'academy') return academy.mountAcademy(content, chapter, requestedCards)
+  // Offline and static mirrors may start a chapter from the catalog shell.
+  if (chapter && !extra && !$('.chapter-index')) {
+    const details = document.createElement('details')
+    details.className = 'outline chapter-index'
+    const summary = document.createElement('summary')
+    summary.textContent = 'All ' + chapters.length + ' chapters'
+    const nav = document.createElement('nav')
+    nav.setAttribute('aria-label', 'Book chapters')
+    chapters.forEach(([name], i) => {
+      const a = document.createElement('a')
+      a.href = link(i+1, 'read')
+      a.textContent = padded(i+1) + ' · ' + name
+      if (chapter === i+1) a.setAttribute('aria-current','page')
+      nav.append(a)
+    })
+    details.append(summary, nav)
+    footer.after(details)
+  }
   return reader()
 }
 document.querySelectorAll('.modes a').forEach(a => {

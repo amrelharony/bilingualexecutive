@@ -62,8 +62,24 @@ test('Book 2 serves a linked contents page and all 13 complete public texts with
     assert.ok(html.includes('href="'+file+'.epub" download') && html.includes('href="'+file+'.pdf" download'))
     assert.ok(html.includes('href="../amr-elharony/" rel="author">Amr Elharony</a>'))
     for(const [,id] of text.matchAll(/<h2 id="([^"]+)"/g)) assert.ok(html.includes('href="#'+id+'"'),id)
+    const neighbors = single(html, /<nav class="neighbors"[^>]*>([\s\S]*?)<\/nav>/g)
     for(const neighbor of [n-1,n+1].filter(i=>i>=1&&i<=13)) {
-      assert.ok(html.includes('href="./?chapter='+neighbor+'"'))
+      assert.ok(neighbors.includes('href="./?chapter='+neighbor+'"'))
+    }
+  }
+})
+
+test('Each reader links all chapter titles directly outside the enhanced reading sequence',()=>{
+  for (const n of chapterNumbers) {
+    const html = pages.get('chapter-'+n+'.html')
+    const index = single(html, /<details class="outline chapter-index">([\s\S]*?)<\/details>/g)
+    assert.match(index, /<summary>All 13 chapters<\/summary>/)
+    const links = [...index.matchAll(/<a href="\.\/\?chapter=(\d+)"( aria-current="page")?>([^<]+)<\/a>/g)]
+    assert.deepEqual(links.map(link=>Number(link[1])),chapterNumbers)
+    for (const [,number,current,label] of links) {
+      const title = single(pages.get('chapter-'+number+'.html'), /<h1[^>]*>([^<]+)<\/h1>/g)
+      assert.equal(label,number.padStart(2,'0')+' · '+title)
+      assert.equal(Boolean(current),Number(number)===n)
     }
   }
 })
