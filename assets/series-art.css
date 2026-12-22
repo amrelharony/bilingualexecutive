@@ -44,17 +44,18 @@
   transform:perspective(1300px) rotateX(3deg) rotateY(var(--turn)); transition:transform .55s cubic-bezier(.2,.7,.2,1);
 }
 .book-3d.book-3d > img {
-  display:block; width:100%; height:auto; max-width:none; max-height:none; margin:0; border-radius:1px 3px 3px 1px; box-shadow:none; background:#14244c;
+  display:block; width:100%; height:auto; max-width:none; max-height:none; margin:0; border-radius:1px 3px 3px 1px; box-shadow:1px 0 0 #07413e; background:#14244c;
   transform:translateZ(calc(var(--thick) / 2)); backface-visibility:hidden;
 }
-.book-spine,.book-pages { position:absolute; top:0; height:100%; width:var(--thick); }
+.book-spine,.book-pages { position:absolute; top:0; height:100%; width:var(--thick); backface-visibility:hidden; }
 .book-spine {
   left:calc(var(--thick) / -2); transform:rotateY(-90deg);
   background:linear-gradient(180deg,transparent 9%,#ffc509 9% 10%,transparent 10% 11%,#ffc509 11% 11.4%,transparent 11.4% 88%,#ffc509 88% 88.4%,transparent 88.4% 89.4%,#ffc509 89.4% 90.4%,transparent 90.4%),linear-gradient(90deg,#0b1531,#22376c 45%,#14244c);
 }
 .book-pages {
-  right:calc(var(--thick) / -2); top:1.2%; height:97.6%; transform:rotateY(90deg);
-  background:repeating-linear-gradient(90deg,#f4eedb 0 1px,#cfc6ac 1px 2px);
+  /* Set back a little, so that the boards stand proud of the paper as they do on a bound book. */
+  right:calc(var(--thick) / -2 + 3px); top:1.2%; height:97.6%; transform:rotateY(90deg);
+  background:linear-gradient(90deg,#3a2f1455,transparent 22%,transparent 80%,#3a2f1430),repeating-linear-gradient(90deg,#f1ead6 0 1px,#dfd6be 1px 2px);
 }
 .book-3d::before {
   content:""; position:absolute; inset:0; background:#0a4a47; transform:translateZ(calc(var(--thick) / -2));
@@ -97,7 +98,7 @@ a:hover > .book-3d, a:focus-visible > .book-3d { transform:perspective(1300px) r
 #landing-page .volume-cover { transform:none; box-shadow:none; border-radius:2px; padding-inline:6%; }
 #landing-page .volume-cover::after { content:""; inset:auto 2% -1.1rem; height:1.5rem; border-radius:50%; background:radial-gradient(closest-side,#0a1a2e66,transparent); z-index:-1; }
 #landing-page .volume-main { isolation:isolate; }
-#landing-page .volume-two .book-3d { --turn:-27deg; --spin:turn-left; }
+#landing-page .volume .book-3d { --turn:-27deg; --spin:turn-left; }
 
 /* The bank from the books, cut open. Every room is a link, placed in hundredths of the picture's height. */
 .bank-tour { margin-top:clamp(3rem,6vw,5.5rem); }
@@ -350,7 +351,7 @@ body:has(> main > .hero.art-field) { overflow-x:clip; }
 .hero .jacket .book-3d { --turn:-27deg; --spin:turn-left; }
 .hero.art-field .portrait img { box-shadow:none; outline:.45rem solid #fffdf4; }
 .cover .book-3d { --thick:14px; }
-.pair article + article .book-3d { --turn:-27deg; --spin:turn-left; }
+.pair .book-3d { --turn:-27deg; --spin:turn-left; }
 .contents li:has(.plate) { display:grid; grid-template-columns:minmax(6.4rem,38%) minmax(0,1fr); gap:0 1.3rem; padding:1.4rem 0 0; align-items:start; }
 .contents li:has(.plate)::before { position:static; grid-column:2; grid-row:1; }
 .contents li .plate { grid-row:1 / 3; }
