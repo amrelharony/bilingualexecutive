@@ -28,6 +28,44 @@ function scene() {
         frame:()=>{const fn=raf;raf=null;now+=93;fn?.(now);}};
 }
 
+test('Repeated holds join exactly on the contact cell and settle with one quieter recovery',()=>{
+    const {window,rig,art}=scene();
+    for (const {ready,release} of Object.values(window.AmrActions.holds)) {
+        const start=art.clips.get(ready), first=art.clips.get(release);
+        const again=art.clips.get(release+'-again');
+        assert.equal(again.cells[0],start.cells.at(-1));
+        assert.equal(again.continueFrom.ready,ready);
+        const full=art.clips.get(again.continueFrom.scene);
+        assert.deepEqual(full.cells,start.cells.slice(0,-1).concat(again.cells));
+        assert.equal(full.timing.length,full.cells.length);
+        assert.equal(full.loop,-1);
+        assert.notDeepEqual(again.cells,first.cells);
+        for (const [idx,cell] of full.cells.entries()) {
+            const bind=rig.bind(cell);
+            const beat=rig.performanceBeat(bind,release,full,idx,.5);
+            const parts=rig.sample(bind,.1,.5,0,0,null,null,0,0,0,null,null,beat);
+            assert.ok(parts.flat().every(Number.isFinite));
+            // One foot is always planted even during heel accents.
+            assert.equal(Array.from(parts[11]).join(','),'1,0,0,0');
+            const [a,b,tx,ty]=parts[19];
+            const toeX=bind.p[12][0]-14, toeY=bind.p[12][1]+14;
+            assert.ok(Math.abs(a*toeX-b*toeY+tx-toeX)<1e-6);
+            assert.ok(Math.abs(b*toeX+a*toeY+ty-toeY)<1e-6);
+        }
+    }
+});
+
+test('Result accents keep neutral and caution separate from a positive verdict',()=>{
+    const {rig}=scene();
+    const bind=rig.bind({file:'tool-actions/assessment',index:4});
+    const response=(phase,finish)=>rig.performanceBeat(bind,'tool-result',{phase,finish,timing:[500]},0,.5);
+    assert.equal(response('first').ink,'glint');
+    assert.equal(response('improved','expression@1').ink,'pause');
+    for(const phase of ['invalid','worse','same','changed','preview'])
+        assert.ok(!['pleased','delighted'].includes(response(phase).mood));
+    assert.equal(rig.performanceBeat(bind,'rest',{},0,.5),undefined);
+});
+
 test('Tool strokes keep both wrists registered, plant the feet and focus on the edited side',()=>{
     const {window,rig,art}=scene();
     const {followProp}=window.internal;

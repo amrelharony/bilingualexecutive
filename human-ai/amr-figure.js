@@ -3,7 +3,7 @@
 // A slow joint map must never block chat, tapping or the first illustration.
 const rigReady = Promise.all([
   import('../js/mascot/amr-proportions.js?v=11-1'),
-  import('../js/mascot/amr-skeleton.js?v=human-1')
+  import('../js/mascot/amr-skeleton.js?v=human-2')
 ]).then(() => true, () => false)
 
 // In chapter order. Each tool sheet has rest, reach, use, show, approve and inspect.
@@ -29,6 +29,12 @@ const gestures = {
   listen: clip('amr-motion-curious', '01234567', [100, 115, 175, 295, 745, 200, 180, 175], 4),
   talk: clip('executive/dialogue', '012101354', [140, 165, 135, 180, 130, 155, 210, 525, 730], 5),
   quiz: clip('life/study', '1231', [260, 460, 920, 320], 3),
+  'open-card': clip('life/study','0121',[145,230,410,290],1),
+  reveal: clip('life/study','123',[195,330,870],3),
+  'save-card': clip('life/study','3210',[165,260,280,550],0),
+  guide: clip('life/coach','0123',[155,350,345,710],3),
+  explain: clip('life/reading','14567',[140,195,240,380,690],7),
+  compare: clip('life/audit','01230',[225,380,340,475,330],0),
   watch: clip('amr-motion-idle', '12367', [200, 480, 380, 230, 320], 2),
   ear: clip('amr-motion-curious', '01234567', [85,115,140,125,550,190,330,200], 4),
   shoe: clip('amr-motion-land', '75432101234567', [70,110,130,100,90,125,155,125,85,140,120,155,310,200], 3),
@@ -45,6 +51,16 @@ const gestures = {
   highlight: clip('life/reading', '4567', [180, 240, 385, 530], 6),
   'chapter-done': clip('life/reading', '3210', [320, 215, 220, 780], 0)
 }
+
+// Start and hold on the same frame. The second release is a small
+// acknowledgment, never a chain of increasingly large reactions.
+const repeatContact = {
+  pat: clip('amr-motion-pat','0123234567',[85,105,140,100,165,195,495,345,210,200],4),
+  ear: clip('amr-motion-curious','0123454567',[85,115,140,110,310,180,370,180,325,170],4),
+  'high-five': clip('amr-motion-high-five','0123567',[70,100,130,255,195,380,270],3),
+  shoe: clip('amr-motion-land','75434567',[70,110,130,130,195,235,510,310],3)
+}
+for (const track of Object.values(repeatContact)) track.repeat = true
 
 // The voice controller explicitly releases a sustained pose on pause or stop.
 // Keep the same face and stance between syllables. Hold the listening hand still.
@@ -72,6 +88,12 @@ function repertoire(chapter, view) {
       poses.read = clip(file, '010', [140, 850, 200], 1)
       poses.write = clip(file, '121', [240, 840, 370], 2)
       poses.write.motions = ['reach', move, 'settle'].map(move => ({ move, side: 'right', level: .75 }))
+      // Keep the working prop in view when saving or comparing a draft.
+      // Neither operation is evidence that the result improved.
+      poses['save-card'] = clip(file,'1230',[180,350,470,320],2)
+      poses.compare = clip(file,'01210',[160,310,475,355,260],2)
+      poses['save-card'].motions = ['reach',move,'present','settle'].map(move => ({move,side:'right',level:.68}))
+      poses.compare.motions = ['reach','inspect','compare','inspect','settle'].map(move => ({move,side:'right',level:.74}))
     }
   }
   return poses
@@ -291,7 +313,7 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
   figure.append(sprite)
   button.append(figure)
   let destroyed = false, visible = false, motion = false, stopMotion
-  let current, timer, held, upgrade, press, rig, lids
+  let current, timer, held, upgrade, press, rig, lids, lastRelease
   let ignoreClickUntil = 0
   rigReady.then(ready => {
     if (ready && !destroyed && !document.hidden) upgrade?.()
@@ -355,7 +377,7 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
   async function play(pose) {
     if (destroyed || !Object.hasOwn(poses, pose)) return
     clearTimeout(timer)
-    const track = held ? sustained[held] : poses[pose]
+    const track = held ? sustained[held] : press?.pose === pose ? press.track : poses[pose]
     const request = current = { pose, held }
     const image = await load(track.file)
     if (destroyed || current !== request) return
@@ -375,18 +397,20 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
   }
   function endPress(cancel) {
     if (!press) return
-    const {active, pose, delay, controller} = press
+    const {active, pose, delay, controller, track} = press
     press = undefined
     controller.abort()
     clearTimeout(delay)
     if (active || cancel) ignoreClickUntil = performance.now() + 650
     if (!active || current?.pose !== pose) return
     if (cancel) react('rest')
-    else if (sprite.dataset.frame === poses[pose].file + ':3') {
+    else {
+      lastRelease = track.repeat ? undefined : {pose,at:performance.now()}
+      if (sprite.dataset.frame !== track.file + ':3') return
       // Resume from the contact frame instead of raising his hand twice.
       const request = current
-      load(poses[pose].file).then(image => {
-        if (image && !destroyed && current === request) paint(image, pose, poses[pose], 3)
+      load(track.file).then(image => {
+        if (image && !destroyed && current === request) paint(image, pose, track, 3)
       })
     }
   }
@@ -405,9 +429,10 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
     const delay = setTimeout(() => {
       if (button.inert || held || document.hidden) return endPress(true)
       press.active = true
-      react(pose)
+      play(pose)
     }, 460)
-    press = {pose, controller, delay}
+    const repeat = lastRelease?.pose === pose && performance.now()-lastRelease.at < 11000
+    press = {pose, controller, delay, track:repeat ? repeatContact[pose] : poses[pose]}
     const moved = e => Math.hypot(e.clientX-event.clientX, e.clientY-event.clientY) > 12
     document.addEventListener('pointermove', e => {
       if (e.pointerId === event.pointerId && moved(e)) endPress(true)
