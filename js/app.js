@@ -2365,6 +2365,12 @@ window.addEventListener('theme-changed', () => {
             const days = { weeks: academy.getHeatmapData(), chosen: academy.activityDay, today: academy.todayKey(), say: count => academy.actionLabel(count), choose: day => academy.selectActivityDay(day) };
             import(new URL('js/activity-city.js?v=1', document.baseURI)).then(({ draw }) => draw(host, days)).catch(() => { host.hidden = true; });
         },
+        // Some tools show their result as a live model as well (js/tool-results.js).
+        drawToolModel(host, name, result) {
+            if (!result) return;
+            const plain = JSON.parse(JSON.stringify(result));
+            import(new URL('js/tool-results.js?v=1', document.baseURI)).then(({ draw }) => draw(host, name, plain)).catch(() => { host.hidden = true; });
+        },
         // The quiz result as a bridge with a span for each question. A span opens its answer below.
         drawQuizBridge(host) {
             const { score, passed, answers } = Alpine.store('academy').quiz;

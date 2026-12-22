@@ -8209,6 +8209,7 @@ END-IF."></textarea>
                         <h3 class="text-2xl font-bold font-mono" :class="result?.classColor" x-text="result?.classification"></h3>
                         <p class="text-sm text-slate-400 mt-1" x-text="result?.classDescription"></p>
                     </div>
+                    <div class="tool-model" x-effect="drawToolModel($el, 'swamp', result)"></div>
                     <div class="grid grid-cols-3 gap-3">
                         <div class="bg-white/5 border border-white/10 p-4 rounded-xl text-center">
                             <p class="text-[9px] text-slate-500 uppercase">Swamp Index</p>
@@ -8458,6 +8459,7 @@ END-IF."></textarea>
                         <h3 class="text-2xl font-bold font-mono" :class="result?.verdictColor" x-text="result?.verdict"></h3>
                         <p class="text-sm text-slate-400 mt-1" x-text="result?.verdictDescription"></p>
                     </div>
+                    <div class="tool-model" x-effect="drawToolModel($el, 'melons', result)"></div>
                     <div class="grid grid-cols-3 gap-3">
                         <div class="bg-white/5 border border-white/10 p-4 rounded-xl text-center">
                             <p class="text-[9px] text-slate-500 uppercase">Watermelons</p>
@@ -8805,6 +8807,7 @@ END-IF."></textarea>
                         <p class="text-[10px] text-slate-400 uppercase mb-1">Severity</p>
                         <h3 class="text-2xl font-bold font-mono" :class="result?.severityColor" x-text="result?.severity"></h3>
                     </div>
+                    <div class="tool-model" x-effect="drawToolModel($el, 'silos', result)"></div>
                     <div class="grid grid-cols-4 gap-3">
                         <div class="bg-white/5 border border-white/10 p-3 rounded-xl text-center">
                             <p class="text-[9px] text-slate-500 uppercase">Silo Density</p>
