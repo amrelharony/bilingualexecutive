@@ -524,3 +524,17 @@ button.model-note::before { content:""; position:absolute; inset:-.35rem -.15rem
   .tool-city { aspect-ratio:.86; margin-inline:calc(50% - 50vw); border-radius:0; }
   .tool-city .model-note { font-size:.7rem; }
 }
+
+/* The page for an address that leads nowhere */
+.lost.art-field { min-height:min(100svh - 7.4rem, 52rem, max(34rem, 62vw)); align-content:center; }
+.lost.art-field .relief-at { display:block; position:absolute; grid-area:auto; right:25%; top:50%; width:1px; height:0; }
+.lost h1 { font-size:clamp(2.6rem,5.6vw,5rem); line-height:1; margin:.9rem 0 1.2rem; max-width:9em; }
+.lost-links { display:flex; flex-wrap:wrap; gap:.7rem; margin-top:1.6rem; }
+.lost-links a { display:inline-flex; align-items:center; min-height:48px; padding:.6rem 1.15rem; border:1px solid currentColor; border-radius:.3rem; color:inherit; font-weight:650; text-decoration:none; }
+.lost-links a:first-child { background:#ffc509; border-color:#ffc509; color:#14244c; }
+.lost-links a:hover { text-decoration:underline; }
+@media (max-width:800px) {
+  .lost.art-field { min-height:min(100svh - 6.5rem, 48rem); display:flex; flex-direction:column; justify-content:flex-end; align-items:stretch; padding-top:min(82vw,38rem); }
+  .lost > .words { display:block; }
+  .lost.art-field .relief-at { inset:min(41vw,19rem) auto auto 50%; }
+}

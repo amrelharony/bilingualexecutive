@@ -62,14 +62,14 @@ function around(pen, words, reach, above, size, room) {
   });
   return whole / reach;
 }
-async function emblem(icon, name) {
-  const probe = document.createElement('i'); probe.className = icon; probe.style.cssText = 'position:absolute;visibility:hidden'; document.body.append(probe);
+async function emblem(icon, name, words) {
+  const probe = document.createElement('i'); probe.className = icon || ''; probe.style.cssText = 'position:absolute;visibility:hidden'; document.body.append(probe);
   const style = getComputedStyle(probe, '::before'), glyph = style.content.replace(/^["']|["']$/g, ''), font = `${style.fontWeight} 100px ${style.fontFamily}`; probe.remove();
   let ready = false;
   try { if (glyph && glyph !== 'none' && glyph !== 'normal') ready = (await Promise.race([document.fonts.load(font, glyph), new Promise(done => setTimeout(done, 4000, []))])).length > 0; } catch {}
   const pen = sheet(), reach = radius * .84;
   // Without the icon font the coin carries the tool's initials.
-  const words = ready ? glyph : name.replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean).slice(0, 2).map(word => word[0].toUpperCase()).join('');
+  words ||= ready ? glyph : name.replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean).slice(0, 2).map(word => word[0].toUpperCase()).join('');
   pen.font = ready ? font : '700 100px Georgia, "Times New Roman", serif';
   const box = pen.measureText(words), w = box.actualBoundingBoxLeft + box.actualBoundingBoxRight, h = box.actualBoundingBoxAscent + box.actualBoundingBoxDescent;
   const by = Math.min(reach / h, reach * 1.12 / w, reach * 1.3 / Math.hypot(w, h));
@@ -77,9 +77,10 @@ async function emblem(icon, name) {
   return alpha(pen);
 }
 
-export async function strike({icon, name, foot, ground:place}) {
+// A mark is a word or number that takes the emblem's place.
+export async function strike({icon, name, foot, mark:own, ground:place}) {
   const [mark, ground] = await Promise.all([
-    emblem(icon, name),
+    emblem(icon, name, own),
     fetch(new URL(`${place}-relief-small.webp?v=${window.SeriesArt.edition}`, plates)).then(r => { if (!r.ok) throw Error(place + ' did not load'); return r.blob(); }).then(file => createImageBitmap(file, {colorSpaceConversion:'none', premultiplyAlpha:'none'}))
   ]);
   const pen = sheet();
