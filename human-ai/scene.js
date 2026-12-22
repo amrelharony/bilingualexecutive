@@ -14,3 +14,23 @@ export function setScene(header, name) {
   header.append(canvas,words,spot)
   window.SeriesArt?.mount(canvas)
 }
+
+// A working 3D model of a result, in the same ink. js/series-model.js builds it from
+// the parts that human-ai/models.js derives from the reader's own entries.
+const open = new Set()
+export async function setModel(host, build) {
+  host.classList.add('model')
+  for (const item of open) if (!item.host.isConnected) { item.stage.destroy(); open.delete(item) }
+  if (!window.SeriesArt?.ink) return host.classList.add('is-missing')
+  const [{stage},models] = await Promise.all([import('../js/series-model.js?v=1'),import('./models.js')])
+  if (!host.isConnected) return
+  const item = {host,stage:stage(host)}
+  open.add(item)
+  const show = () => {
+    const model = build(models)
+    host.classList.toggle('is-empty',!model)
+    if (model) item.stage.show(model)
+  }
+  show()
+  return show
+}

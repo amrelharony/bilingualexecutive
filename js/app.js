@@ -1987,12 +1987,16 @@ _applyZoom() {
             // still 'ebook' or 'academy', that wrapper stays display:none and
             // the tool's content is invisible (only its top bar overlay shows).
             // Force viewMode='tools' whenever a non-dashboard tab is active.
+            this.$watch('currentGroup', () => { this.toolDistrict = ''; });
             this.$watch('currentTab', (val) => {
                 if (!val || val === 'dashboard') return;
                 // Mount a tool on its first visit, then keep its form and results for this session.
                 this.visitedTools.add(val);
                 if (this.viewMode !== 'tools') this.viewMode = 'tools';
+                this.$nextTick(() => this.drawToolFace());
             });
+            // A simulation that starts again returns to its briefing.
+            document.addEventListener('click', event => { if (event.target.closest?.('.tool-overlay, .tool-flow-frame')) this.$nextTick(() => this.drawToolFace(0)); });
 
         
 
@@ -2294,7 +2298,7 @@ window.addEventListener('theme-changed', () => {
         },
         get directoryEdition() { return this.directoryEditions[this.currentGroup] || this.directoryEditions.radar; },
         get featuredTool() { return this.tools[this.currentGroup]?.find(tool => tool.id === this.directoryEdition.feature); },
-        get showFeature() { return !!this.featuredTool && !this.toolQuery.trim() && this.toolFilter === 'all'; },
+        get showFeature() { return !!this.featuredTool && !this.toolQuery.trim() && this.toolFilter === 'all' && !this.toolDistrict; },
         get toolIndex() { return this.showFeature ? this.matchingTools.filter(tool => tool.id !== this.featuredTool.id) : this.matchingTools; },
         get resumeTool() {
             const id = this.recentToolIds[0];
@@ -2315,7 +2319,43 @@ window.addEventListener('theme-changed', () => {
         recentToolIds: [],
         toolQuery: '',
         toolFilter: 'all',
+        toolDistrict: '',
         toolDirectoryScroll: 0,
+        // Tools are listed in chapter order. This is where each chapter starts.
+        districtStarts: {
+            radar: { fintechimmune: 1, dataswamp: 2, 'cultural-debt': 3, psysafety: 4, govquadrant: 5, p2pready: 6, maturity: 7, 'bilingual-compass': 8, agenticready: 10, readiness: 'Toolkit' },
+            forge: { mysteryshop: 1, piicarry: 2, greenlight: 3, safetyplan: 4, guardrails: 5, vsfunding: 6, goldilocks: 7, skillmatrix: 8, policyencoder: 9, threelevelai: 10 },
+            sims: { omar2015: 'Prologue', fintechattack: 1, conway: 2, andoncord: 3, zombieroom: 4, auditgame: 5, hirefire: 6, bubblesim: 7, gemba: 8, meridianday1: 9, future: 10 }
+        },
+        get toolDistricts() {
+            const starts = this.districtStarts[this.currentGroup], districts = [];
+            if (!starts || (this.currentGroup === 'sims' && !this.isVipMode)) return districts;
+            const titles = new Map(this.metroMap.flatMap(part => part.chapters).map(ch => [String(ch.id), ch.title]));
+            for (const tool of this.tools[this.currentGroup]) {
+                if (starts[tool.id]) {
+                    const key = String(starts[tool.id]);
+                    districts.push({ key, name: Number(key) ? 'Chapter ' + key : key, title: titles.get(key) || '', tools: [] });
+                }
+                districts.at(-1)?.tools.push(tool);
+            }
+            return districts;
+        },
+        get currentDistrict() { return this.toolDistricts.find(district => district.key === this.toolDistrict); },
+        // The open tool starts with its chapter's scene and its own coin.
+        drawToolFace(tries = 12) {
+            const tool = this.currentTool;
+            if (this.viewMode !== 'tools' || this.showLanding || !tool) return;
+            const district = this.toolDistricts.find(item => item.tools.includes(tool));
+            if (!window.ToolFace.show(tool, district) && tries) requestAnimationFrame(() => this.drawToolFace(tries - 1));
+        },
+        // The list as a city: a block for each chapter and a building for each tool.
+        drawToolCity(host) {
+            if (this.viewMode !== 'tools' || this.currentTab !== 'dashboard' || this.showLanding) return;
+            const city = { group: this.currentGroup, districts: this.toolDistricts, district: this.toolDistrict, shown: this.matchingTools.map(tool => tool.id),
+                searching: !!this.toolQuery.trim() || this.toolFilter !== 'all', opened: [...this.recentToolIds],
+                choose: key => { this.toolDistrict = this.toolDistrict === key ? '' : key; }, open: id => this.openDirectoryTool(this.tools[this.currentGroup].find(tool => tool.id === id)) };
+            import(new URL('js/tool-city.js?v=1', document.baseURI)).then(({ draw }) => draw(host, city)).catch(() => { host.hidden = true; });
+        },
         toolRouteId: null,
 
         get matchingTools() {
@@ -2329,6 +2369,7 @@ window.addEventListener('theme-changed', () => {
             } else if (this.toolFilter === 'free') {
                 matches = tools.filter(tool => !tool.vip);
             }
+            if (this.currentDistrict) matches = matches.filter(tool => this.currentDistrict.tools.includes(tool));
             const group = this.currentGroup === 'academy' ? 'Learning tools' : this.currentGroup;
             return this.toolQuery.trim() ? window.ToolSearch.filter(matches, group, this.toolQuery) : matches;
         },

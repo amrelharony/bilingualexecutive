@@ -1,4 +1,4 @@
-import {setScene} from './scene.js'
+import {setScene,setModel} from './scene.js'
 let tools = [], mountTool, getToolAdvice, academy
 const after = ms => new Promise(resolve=>setTimeout(resolve,ms))
 
@@ -425,7 +425,7 @@ async function start() {
       const [{mountLabs}, models] = await Promise.all([
         import('./labs.js'), view === 'radar' ? import('./radar.js') : import('./forge.js')
       ])
-      const app = mountLabs(work, view, params.get('app'), models[view], setScene)
+      const app = mountLabs(work, view, params.get('app'), models[view], {setScene,setModel})
       loading.remove()
       return {app}
     } catch {

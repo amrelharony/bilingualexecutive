@@ -131,3 +131,4 @@
 .night-reading #labs[data-collection="forge"] { --accent:#ffc183; --soft:var(--warm) }
 .night-reading .lab-track span { background:var(--teal) }
 .night-reading .lab-track span.negative { background:var(--alert) }
+.lab-model { margin-top:1.35rem; }

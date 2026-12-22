@@ -31,7 +31,9 @@
     // changes the theme, including reports they can return to with Back.
     window.addEventListener('theme-changed', () => {
         for (const chart of Object.values(window.Chart?.instances || {})) {
-            if (chart.canvas?.closest('.tool-overlay, .tool-flow-frame, #academy-analytics')) chart.update('none');
+            if (!chart.canvas?.closest('.tool-overlay, .tool-flow-frame, #academy-analytics')) continue;
+            window.ChartEngraving?.refresh(chart);
+            chart.update('none');
         }
     });
 
@@ -102,7 +104,7 @@
                 return;
             }
             window.Chart.getChart(canvas)?.destroy();
-            chart = new window.Chart(canvas, config);
+            chart = new window.Chart(canvas, window.ChartEngraving?.apply(config) || config);
             window.AmrAwareness?.watchChart?.(canvas);
         }
         // Some stores prepare their data while the Book tab is visible.

@@ -200,21 +200,20 @@
 @container workbench (min-width: 47rem) {
   .workbench .wb-layout { grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); }
   .workbench .wb-jump { display: none; }
-  .workbench .wb-result {
-    position: sticky;
-    top: 6.5rem;
-
-  }
+  /* The headline and its model stay in view beside a long form. */
+  .workbench .wb-result { align-self: stretch; }
+  .workbench .wb-face { position: sticky; top: 6.2rem; z-index: 1; margin: 0 -1rem; padding: .35rem 1rem .75rem; background: var(--tint); }
 }
 
 @media (max-height: 35rem), print {
-  .workbench .wb-result { position: static; max-height: none; overflow: visible; }
+  .workbench .wb-face { position: static; }
 }
 @media print {
-  .workbench .wb-toolbar, .workbench .wb-button, .workbench .wb-privacy { display: none; }
+  .workbench .wb-toolbar, .workbench .wb-button, .workbench .wb-privacy, .wb-model, .lab-model { display: none; }
 }
 
-
+/* The model carries the same comparison, so these take over only where it cannot be drawn. */
+.workbench .wb-face:has(.model.is-drawn:not(.is-empty)) ~ div .wb-bars { display: none; }
 .workbench .wb-visual { margin: .9rem 0 1rem; }
 .workbench .wb-matrix {
   display: grid;

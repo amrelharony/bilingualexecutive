@@ -63,6 +63,10 @@ The covers split into navy and teal, and the site's artwork follows them. The le
 - `human-ai/scene.js` turns a Book 2 heading into a live scene. The figures inside Book 2 stay as grey PNGs, and two SVG filters in `human-ai/index.html` colour them for the light and dark themes.
 - `assets/series-art.css` holds the headers, the CSS 3D books (`.book-3d`) and plate layouts. It also carries a 56-pixel proof of every scene, written by `bake.mjs`, so a soft version is there from the first paint. Bump `?v=` in the HTML pages and `human-ai/sw.js` together.
 - After changing a relief, raise `edition` in `js/series-art.js` and the matching `-relief.webp?v=` in the pages, `scripts/build-human-ai-seo.mjs` and `human-ai/sw.js`. Browsers keep these files for a year. The pages request their first scene from the head (`window.seriesScene`), so it does not wait for other scripts.
+- `js/series-model.js` draws a small 3D model live and prints it with the same ink. `stage(host).show(model)` takes a list of parts (boxes, cylinders, columns, people) with a `key`, and moves each part to its new place when the numbers change. Labels are HTML, so they stay sharp and readable. `human-ai/models.js` turns each Book 2 tool's result into such a model, and the thin bars stay in the page for readers without WebGL2.
+- `js/tool-city.js` draws the Radar and Forge lists of Book 1 as a city, with a block for each chapter and a building for each tool. `districtStarts` in `js/app.js` names the first tool of each chapter. Keep it in step when you add or move tools.
+- `js/components/shared/tool-face.js` gives the open Radar, Forge or Sims tool its opening picture. `js/tool-coin.js` strikes the coin from the tool's `label` and `icon`, so a new tool gets one without any artwork.
+- `js/components/shared/chart-engraving.js` prints every chart that goes through `ChartHelpers`. It keeps the meaning of a tool's colours and uses the nearest of five inks, each checked for colour-blind readers in both themes.
 
 ## Amr and the book chat
 

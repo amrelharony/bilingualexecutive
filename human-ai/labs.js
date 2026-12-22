@@ -217,7 +217,7 @@ function labScenario(view,app,values,result) {
   return 'What if “'+field.label+'” changed from '+display(values[key])+' to '+display(value)+'? '+verdict+' '+effect
 }
 
-function studio(root,view,app,index) {
+function studio(root,view,app,index,setModel) {
   const isRadar = view === 'radar'
   const pairedView = isRadar ? 'forge' : 'radar'
   // Each model loads independently. A slow partner cannot block this worksheet.
@@ -513,6 +513,9 @@ function studio(root,view,app,index) {
     const delta=el('p',baseline?'lab-delta':'lab-delta lab-local',change)
     delta.hidden=!change
     body.append(top,metrics,edits,delta,ask)
+    const figure = el('div','lab-model')
+    metrics.before(figure)
+    setModel?.(figure,models=>models.labModel(app.id,resultState,result)).catch(()=>figure.remove())
     if (result.chart?.points.length) body.append(plot(result.chart))
     for (const section of result.sections) {
       const block=el('section','lab-lines')
@@ -595,9 +598,9 @@ function studio(root,view,app,index) {
   move(0,false)
   return model
 }
-export function mountLabs(root,view,slug,apps,setScene) {
+export function mountLabs(root,view,slug,apps,{setScene,setModel} = {}) {
   const index = apps.findIndex(app=>app.id===slug)
   root.dataset.collection=view
   if (index===-1) { directory(root,view,apps,setScene); return null }
-  return studio(root,view,apps[index],index)
+  return studio(root,view,apps[index],index,setModel)
 }

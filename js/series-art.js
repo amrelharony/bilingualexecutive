@@ -92,6 +92,8 @@ void main(){
   const here = document.currentScript?.src || '';
   const base = here ? new URL('../assets/plates/', here).href : '';
   const edition = 4;
+  // Scenes that a page makes for itself, by name. Each one returns its relief.
+  const made = window.seriesScenes ??= new Map();
   const hero = /^(city|machine|vault|hall)$/;
   const lightAt = x => [x, .62, .62];
   const pause = ms => new Promise(done => setTimeout(done, ms));
@@ -130,7 +132,7 @@ void main(){
         g.deleteSync(mark); return performance.now() - from;
       },
       load(image) {
-        rw = (image.naturalWidth || image.width) / 2; rh = (image.naturalHeight || image.height) / 3;
+        rw = (image.naturalWidth || image.width) / 2; rh = (image.naturalHeight || image.height) / 3; this.at = image.at ?? .5;
         g.bindTexture(g.TEXTURE_2D, relief); g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
         g.texImage2D(g.TEXTURE_2D, 0, g.R8, g.RED, g.UNSIGNED_BYTE, image); filter();
       },
@@ -213,7 +215,7 @@ void main(){
         const a = at(host.querySelector('.jacket, .art, .book-3d, .relief-at')) || {x:w * .7, y:h * .3, w:w * .1, h:h * .4};
         const size = Math.max(a.h * 2.15, Math.min(h, host.querySelector('.relief-at') ? w * .72 : h) * 1.08), cx = a.x + a.w / 2;
         const cy = a.y + a.h / 2;
-        return {cx, cy, fw:size * k, fh:size, seam:cx, pool:cy + size / 2 < h - 4 ? 1 : 0};
+        return {cx:cx - (machine.at - .5) * size * k, cy, fw:size * k, fh:size, seam:cx, pool:cy + size / 2 < h - 4 ? 1 : 0};
       }
       // The links over the rooms are placed by the same measure, so nothing here may be cropped.
       if (mode === 'cutaway') {
@@ -260,7 +262,7 @@ void main(){
       if (!ready || machine.gl.isContextLost()) return;
       const {cx, cy, fw, fh, seam, pool} = place(), from = host.getBoundingClientRect();
       const spot = room?.getBoundingClientRect(), fineness = mode === 'cutaway' ? .82 : 1;
-      const quiet = [...host.querySelectorAll('.series-intro, [data-quiet]')].flatMap(n => {
+      const quiet = [...(host.matches('.tool-face-scene') ? host.parentElement : host).querySelectorAll('.series-intro, [data-quiet]')].flatMap(n => {
         const r = n.getBoundingClientRect(); if (r.width || !n.offsetParent && getComputedStyle(n).display !== 'contents') return [r];
         // On phones the author pages dissolve this box, so measure its lines instead.
         return [...n.children].map(child => { const lines = document.createRange(); lines.selectNodeContents(child); return lines.getBoundingClientRect(); });
@@ -324,11 +326,11 @@ void main(){
         // Decoding a scene takes about a tenth of a second, so it happens off the page's own thread.
         // Pages ask for their first scene in the head, before this script arrives.
         const early = window.seriesScene?.name === name && window.seriesScene.file; delete window.seriesScene;
-        const scene = (early || fetch(base + name + '-relief' + (small.matches && mode !== 'cutaway' ? '-small' : '') + '.webp?v=' + edition)).then(r => { if (!r.ok) throw Error(name + ' did not load'); return r.blob(); })
+        const scene = made.get(name)?.() ?? (early || fetch(base + name + '-relief' + (small.matches && mode !== 'cutaway' ? '-small' : '') + '.webp?v=' + edition)).then(r => { if (!r.ok) throw Error(name + ' did not load'); return r.blob(); })
           .then(file => createImageBitmap(file, {colorSpaceConversion:'none', premultiplyAlpha:'none'}));
         const [image] = await Promise.all([scene, machine.compiled().catch(error => { machine = null; throw error; }), changed && pause(450)]);
-        if (loaded !== name) return image.close();
-        machine.load(image); image.close(); ready = true;
+        if (loaded !== name) return image.close?.();
+        machine.load(image); image.close?.(); ready = true;
       } catch (error) {
         if (loaded !== name) return;
         console.warn('Series artwork:', error.message); machine ??= null; if (machine) loaded = '';
@@ -433,7 +435,7 @@ void main(){
   const mounted = new WeakSet();
   const add = canvas => { if (!mounted.has(canvas)) { mounted.add(canvas); mount(canvas); } };
   // Pages that build their header later hand its canvas to mount().
-  window.SeriesArt = {print, mount:add};
+  window.SeriesArt = {print, mount:add, ink:inking, vertex, edition};
   // Start on each scene as soon as its part of the page is there, ahead of the other scripts.
   function start() {
     const parsing = document.readyState === 'loading';

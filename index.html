@@ -240,7 +240,7 @@
     <link rel="stylesheet" href="/assets/amr-network.css?v=mobile-2">
     <script defer src="/js/amr-network.js"></script>
     <script defer src="/js/series-shelf.js"></script>
-    <script async src="/js/series-art.js?v=6"></script>
+    <script async src="/js/series-art.js?v=7"></script>
     <style>
         /* The cover can be read while the rest of the toolkit initializes. */
         html[data-opening] #landing-page[x-cloak] { display:block!important }
@@ -331,7 +331,7 @@
     <link rel="stylesheet" href="assets/audit-repairs.css?v=1">
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/reader-repairs.css?v=ux36-1">
     <link rel="stylesheet" href="assets/experience.css?v=ux36-3">
-    <link rel="stylesheet" href="assets/series-art.css?v=6">
+    <link rel="stylesheet" href="assets/series-art.css?v=7">
 </head>
 <body class="bg-dark text-textMain font-sans h-screen overflow-hidden flex flex-col md:flex-row selection:bg-primary selection:text-dark">
 
@@ -2687,8 +2687,14 @@
             <button type="button" :aria-pressed="toolFilter === 'recent'" @click="toolFilter = 'recent'">Recent</button>
         </div>
         </div>
+        <!-- A building for each tool. Drawn by js/tool-city.js from the same list as below. -->
+        <figure class="tool-city-frame" x-show="toolDistricts.length">
+            <div class="tool-city" aria-label="Map of tools" x-effect="drawToolCity($el)"></div>
+            <figcaption>Each building is a tool and each block is a chapter. Gold roofs are tools you have opened.</figcaption>
+        </figure>
         <div class="collection-list-head">
-            <h2 x-text="toolFilter === 'saved' ? 'Bookmarked tools' : (toolFilter === 'recent' ? 'Recently opened' : (toolQuery.trim() ? 'Search results' : 'Tool index'))"></h2>
+            <h2 x-text="(toolFilter === 'saved' ? 'Bookmarked tools' : (toolFilter === 'recent' ? 'Recently opened' : (toolQuery.trim() ? 'Search results' : (currentDistrict ? currentDistrict.name : 'Tool index')))) + (currentDistrict?.title ? ' · ' + currentDistrict.title : '')"></h2>
+            <button type="button" class="all-districts" x-show="currentDistrict" x-cloak @click="toolDistrict = ''">All chapters</button>
             <span role="status" x-text="matchingTools.length + (matchingTools.length === 1 ? ' tool' : ' tools')"></span>
         </div>
         <p class="tool-search-empty" role="status" x-show="!matchingTools.length">
