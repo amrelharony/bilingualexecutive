@@ -264,6 +264,16 @@
     }
     // Bone order matches the skin weights below. All transforms use the
     // original bind pose, so there is no cumulative drift on looping clips.
+    // Keep the portrait inside the mesh's travel limit as one rigid unit.
+    // Limiting individual vertices at diagonal extremes could compress an
+    // eye or stretch the smile when the shoulder and neck turned together.
+    function portrait(head,center) {
+        const [x,y]=move(head,center);
+        const turn=.085*Math.tanh(Math.atan2(head[1],head[0])/.085);
+        const room=6.6-Math.abs(turn)*42;
+        const bound=offset=>room*Math.tanh(offset/room);
+        return bone(identity,center,turn,bound(x-center[0]),bound(y-center[1]));
+    }
     function sample(rig,t,u=1,x=0,y=0,beat,phase,emphasis=0,shoulderX=x,acknowledgment=0,face,entry,pose) {
         const {p,hips,shoulders,neck,grip,gait,air,free,low}=rig;
         const breath=breathing(t),sway=Math.sin(.89*t+.27*Math.sin(.45*t)),pulse=Math.sin(Math.PI*u);
@@ -290,7 +300,7 @@
         const head=rig.dialogue ? identity : rig.faceGrip ? prop :
             bone(chest,neck,-.034*listen+.089*x+.022*y-.009*sway+.011*nod+.021*acknowledgment+(face?.angle || 0),
                 (live?4.5:1.5)*x+(entry?.headX || 0),2.6*y+nod+2.2*acknowledgment+(face?.dip || 0)+(entry?.headY || 0));
-        const parts=[pelvis,spine,chest,head,prop];
+        const parts=[pelvis,spine,chest,(live || pose?.gyro) ? portrait(head,p[0]) : head,prop];
         for (let k=0;k<2;k++) {
             const side=k?-1:1;
             const shoulder=p[1+k],elbow=p[3+k],wrist=p[5+k];
@@ -383,6 +393,7 @@
         const head=parts[3],beat=clip?.motions?.[index] || clip?.beats?.[index],phase=clip?.phase;
         const {eyes,digits}=rig.detail;
         const live=s.performance?.balance ? s.performance : null;
+        const preserve=live || s.performance?.gyro;
         const [left,right]=eyes.map(q=>move(head,q.iris));
         const cupped=rig.file==='amr-motion-curious' && (rig.slot===3 || rig.slot===4);
         const raised=rig.file==='amr-motion-high-five' && rig.slot===3;
@@ -392,17 +403,23 @@
         const gaze=s.contact ? 0 : Math.sin(1.45*t)*.12+Math.sin(.77*t)*.08;
         const lift=['invalid','worse'].includes(phase) ? -.36 : phase==='improved' ? .75 : 0;
         s.fine.fill(0);
+        // The broad gestures already contain a painted direction of gaze.
+        // In a continuous hold keep both pupils together and inside their
+        // original lids, even when only one landmark is high confidence.
+        const spacing=distance(left,right);
+        const pair=spacing>15 && spacing<31 && !rig.fixedEyes ?
+            clamp((Math.min(eyes[0].confidence,eyes[1].confidence)-.69)*5,0,1) : 0;
         for(const [i,eye] of eyes.entries()) {
-            const strength=clamp((eye.confidence-.59)*4,0,1);
+            const strength=preserve ? pair : clamp((eye.confidence-.59)*4,0,1);
             const side=i?1:-1;
-            const targetX=(s.eyeX ?? x)*(live?1.62:.95)+gaze;
-            const targetY=(s.eyeY ?? y)*(live?1.21:.56)+(s.contact ? 0 : .08*Math.cos(t*1.6));
-            if (!rig.fixedEyes && distance(left,right)>9) {
+            const targetX=preserve ? .44*(live?.gazeX || 0) : (s.eyeX ?? x)*.95+gaze;
+            const targetY=preserve ? .25*(live?.gazeY || 0) : (s.eyeY ?? y)*.56+(s.contact ? 0 : .08*Math.cos(t*1.6));
+            if (!rig.fixedEyes && spacing>9) {
                 const iris=i?right:left;
                 stamp(s,iris,targetX*strength,targetY*strength,5.5,3.5,tilt);
                 // Follow the local eye axis. Both lids narrow slightly
                 // together during a smile without disturbing the pupils.
-                if (strength && s.expression?.squint>.025 && !rig.dialogue) {
+                if (!preserve && strength && s.expression?.squint>.025 && !rig.dialogue) {
                     const narrow=clamp(s.expression.squint*3,0,.62)*strength;
                     const ax=-Math.sin(tilt),ay=Math.cos(tilt);
                     for (const sign of [-1,1]) {
@@ -416,21 +433,9 @@
             if (!rig.dialogue) {
                 const mood=i ? s.expression?.right : s.expression?.left;
                 const attention=.22*Math.sin(t*2.15+side*.7)+lift+(s.brow || 0)*(i ? .74 : 1)+(mood || 0);
-                const brow=attention+(live ? .94 : .54)*side*x-.3*y+(live?.roll || 0)*side*.55;
-                stamp(s,move(head,eye.brow),side*.15*attention,-strength*brow,9,3.1,tilt);
-            }
-        }
-        // Follow the eye line for the cheek and smile corners. Skip covered,
-        // oblique or uncertain faces. The teeth and chin remain registered.
-        const spacing=distance(left,right);
-        if (live && !rig.fixedEyes && spacing>15 && spacing<31 && eyes.every(e=>e.confidence>.72)) {
-            const [cx,cy]=midpoint(left,right),c=Math.cos(tilt),b=Math.sin(tilt);
-            for (const side of [-1,1]) {
-                const smile=live.smile*(1+.25*side*live.neckX);
-                stamp(s,[cx+spacing*(.47*side*c-.73*b),cy+spacing*(.73*c+.47*side*b)],
-                    side*.59*smile,-1.08*smile,6,5,tilt);
-                stamp(s,[cx+spacing*(.67*side*c-.43*b),cy+spacing*(.43*c+.67*side*b)],
-                    side*.32*smile,-.72*smile,6,4,tilt);
+                const brow=preserve ? .35*clamp(.55*attention+.3*side*x-.25*y-.1*(live?.smile || 0)) :
+                    attention+.54*side*x-.3*y;
+                stamp(s,move(head,eye.brow),preserve ? 0 : side*.15*attention,-strength*brow,9,3.1,tilt);
             }
         }
         const impulse=Math.sin(Math.PI*u),tap=beat?.move ? ['press','mark','stamp'].includes(beat.move) :
@@ -895,7 +900,7 @@
         if (sprite.dataset && sprite.dataset.emotion!==mood.name) sprite.dataset.emotion=mood.name;
         const entry=settle(s.entry,now-s.start,s.duration);
         const parts=sample(rig,s.time,u,s.x,s.y,motion,clip?.phase,s.emphasis,s.shoulderX,acknowledge,mood,entry,s.performance);
-        deform(s.mesh,parts,s.uv,!!follow);
+        deform(s.mesh,parts,s.uv,!!(follow || s.performance?.gyro));
         fineMotion(s,parts,u);
         raster(s);
         s.surface.g.putImageData(s.output,0,0);

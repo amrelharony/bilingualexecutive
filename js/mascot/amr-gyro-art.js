@@ -10,12 +10,14 @@
     // Use the same illustrated side for both directions. Mirror the whole
     // stage, including the contact point, eyes and the handedness of the dial.
     for (const side of ['left','right']) {
-        track('turn-'+side,'attention','0123210',[70,105,185,525,190,145,180],3,side==='right');
-        track('sweep-'+side,'poke','1234567',[135,185,385,250,180,225,125],3,side==='left');
+        // Face the target directly. Skip the reverse glance and highly
+        // arched brow, and blink only once while opening the hands.
+        track('turn-'+side,'attention','04240',[95,205,705,205,190],2,side==='right');
+        track('sweep-'+side,'poke','123457',[135,185,465,115,400,185],3,side==='left');
     }
-    track('pitch-forward','eyes-down','01326210',[80,100,205,265,270,205,110,150],2);
-    track('pitch-back','eyes-up','012357410',[75,100,155,195,220,280,170,120,125],3);
-    track('twist','startle','01234567',[85,150,175,265,245,225,145,155],3);
+    track('pitch-forward','eyes-down','0162610',[100,125,290,270,320,125,155],6);
+    track('pitch-back','eyes-up','014656410',[75,100,155,195,270,230,170,120,125],5);
+    track('twist','startle','06234567',[85,150,175,265,345,125,145,155],3);
     function motion(pose,beat,u) {
         const t=tracks[pose];
         if (!t) return;

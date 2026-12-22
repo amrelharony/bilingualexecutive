@@ -1533,6 +1533,37 @@ test('ordinary diagonals move both eyes, head and full body before any prop, the
     assert.equal(art.follow(host,360),undefined);
 });
 
+test('gyro gestures omit exaggerated faces and keep both eyes inside the rigid portrait at diagonal limits',()=>{
+    const window={};
+    for (const name of ['amr-gyro-art.js','amr-skeleton.js'])
+        runInNewContext(readFileSync(join(root,'js/mascot',name),'utf8'),{window,atob});
+    const art=window.AmrGyroArt,rig=window.AmrSkeleton;
+    const avoid={'amr-motion-attention':'13','amr-motion-eyes-down':'3',
+        'amr-motion-eyes-up':'23','amr-motion-startle':'1'};
+    for (const {file,frames} of Object.values(art.tracks)) {
+        for (const k of frames) assert.ok(!avoid[file]?.includes(k),file+' #'+k);
+    }
+    const distance=([x,y],[u,v])=>Math.hypot(x-u,y-v);
+    for (const [file,index] of [['scenes/time-night',3],['life/reading',0],['amr-motion-idle',0]]) {
+        const bound=rig.bind({file,index});
+        for(const x of [-1,1]) for(const y of [-1,1]) for(const z of [-1,1]) {
+            const host={};
+            art.connect(host,{read:()=>({x,y,z,vx:0,vy:0,vz:0})});
+            let m;
+            for(let t=0;t<900;t+=40)m=art.follow(host,t);
+            const [a,b,c,d]=rig.sample(bound,0,1,m.neckX,m.neckY,null,null,0,m.chest,0,
+                {angle:m.turn,dip:m.dip},null,m)[3];
+            const move=([u,v])=>[a*u-b*v+c,b*u+a*v+d];
+            const [left,right]=bound.detail.eyes.map(eye=>eye.iris);
+            assert.ok(Math.abs(distance(move(left),move(right))-distance(left,right))<1e-6);
+            for(const [u,v] of [left,right,...bound.detail.eyes.map(eye=>eye.brow)]) {
+                const [U,V]=move([u,v]);
+                assert.ok(Math.abs(U-u)<7 && Math.abs(V-v)<7,'avoid local mesh clipping');
+            }
+        }
+    }
+});
+
 test('rotation follows the screen axes and rejects a lone spike or a stale half-turn',()=>{
     const s=stage(null,{gyro:true}), gyro=s.window.AmrGyro.createGyro();
     const send=(t,v)=>gyro.sample({beta:v},t,90);
