@@ -58,6 +58,8 @@
     }
     window.bookStyles = Promise.all(firstStyles)
   </script>
+  <link rel="stylesheet" href="../assets/series-art.css?v=1">
+  <script defer src="../js/series-art.js?v=1"></script>
   <noscript><link rel="stylesheet" href="./book.css"></noscript>
   <noscript><style>.modes { display:none!important }</style></noscript>
   <script async data-book-two src="../js/mascot/amr-natural-voice.js?v=series-1"></script>
@@ -295,14 +297,15 @@
     <a href="leading-human-ai-teams.pdf">Open PDF</a>
   </div>
   <main id="content" tabindex="-1">
-    <section id="hero" aria-labelledby="title">
-      <div class="book-info">
+    <section id="hero" class="art-field" aria-labelledby="title">
+      <canvas data-series-art="aside" aria-hidden="true"></canvas>
+      <div class="book-info" data-quiet>
         <p class="kicker">Book 02 &nbsp; / &nbsp; <a href="../amr-elharony/" rel="author">Amr Elharony</a></p>
         <h1 id="title">Leading <em><span>Human–AI</span> Teams</em></h1>
         <p class="subtitle">A Practical Playbook for Banking and Transformation Leaders</p>
       </div>
-      <img class="jacket" fetchpriority="high" src="cover.jpg" alt="Leading Human–AI Teams by Amr Elharony" width="1600" height="2560">
-      <div class="actions">
+      <span class="jacket book-3d"><img fetchpriority="high" src="cover.jpg" alt="Leading Human–AI Teams by Amr Elharony" width="1600" height="2560"><i class="book-spine"></i><i class="book-pages"></i></span>
+      <div class="actions" data-quiet>
         <a class="primary" id="start" href="?chapter=1">Read online <span aria-hidden="true">→</span></a>
         <a class="secondary" aria-label="Download EPUB" href="leading-human-ai-teams.epub" download>Download EPUB <span aria-hidden="true">↓</span></a>
         <a class="secondary" aria-label="Download PDF" href="leading-human-ai-teams.pdf" download>Download PDF <span aria-hidden="true">↓</span></a>
@@ -350,6 +353,7 @@
         <a data-mode="tools">Tool</a>
         <a data-mode="academy">Academy</a>
       </nav>
+      <img class="chapter-plate" id="chapter-plate" alt="" width="480" height="320" hidden>
       <header class="chapter-title">
         <p class="kicker" id="chapter-label"></p>
         <h2 id="chapter-heading"></h2>

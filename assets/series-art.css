@@ -1,0 +1,163 @@
+/* Series artwork: the engraved and digital halves of the covers, solid books
+   and chapter plates. Shared by the shelf, both books and the author page. */
+.art-field {
+  --bank:#14244c; --data:#08736d; --signal:#ffc509;
+  position:relative; isolation:isolate; overflow:hidden; color:#f7f4eb;
+  background:linear-gradient(84.86deg,var(--bank) 50%,var(--data) 50%);
+}
+:root[data-theme="dark"] .art-field { --bank:#101c3b; --data:#075a57; }
+.art-field > canvas[data-series-art] {
+  position:absolute; inset:0; width:100%; height:100%; max-width:none; z-index:-1; pointer-events:none;
+  opacity:0; transition:opacity .5s;
+}
+.art-field > canvas.is-drawn { opacity:1; }
+.art-field :focus-visible { outline-color:var(--signal); }
+
+/* A bound book with a spine, a page block and a shadow on the table. */
+.book-3d {
+  --turn:27deg; --thick:clamp(14px,2.2vw,26px);
+  display:block; position:relative; transform-style:preserve-3d; border-radius:0; box-shadow:none;
+  transform:perspective(1300px) rotateX(3deg) rotateY(var(--turn)); transition:transform .55s cubic-bezier(.2,.7,.2,1);
+}
+.book-3d.book-3d > img {
+  display:block; width:100%; height:auto; max-width:none; max-height:none; margin:0; border-radius:1px 3px 3px 1px; box-shadow:none; background:#14244c;
+  transform:translateZ(calc(var(--thick) / 2)); backface-visibility:hidden;
+}
+.book-spine,.book-pages { position:absolute; top:0; height:100%; width:var(--thick); }
+.book-spine {
+  left:calc(var(--thick) / -2); transform:rotateY(-90deg);
+  background:linear-gradient(180deg,transparent 9%,#ffc509 9% 10%,transparent 10% 11%,#ffc509 11% 11.4%,transparent 11.4% 88%,#ffc509 88% 88.4%,transparent 88.4% 89.4%,#ffc509 89.4% 90.4%,transparent 90.4%),linear-gradient(90deg,#0b1531,#22376c 45%,#14244c);
+}
+.book-pages {
+  right:calc(var(--thick) / -2); top:1.2%; height:97.6%; transform:rotateY(90deg);
+  background:repeating-linear-gradient(90deg,#f4eedb 0 1px,#cfc6ac 1px 2px);
+}
+.book-3d::before {
+  content:""; position:absolute; inset:0; background:#0a4a47; transform:translateZ(calc(var(--thick) / -2));
+}
+/* A raking light across the cloth */
+.book-3d::after {
+  content:""; position:absolute; inset:0; pointer-events:none; border-radius:1px 3px 3px 1px;
+  transform:translateZ(calc(var(--thick) / 2 + .5px));
+  background:linear-gradient(90deg,#0004,#fff2 2.5%,#0003 5%,transparent 9%),linear-gradient(112deg,#fff3,transparent 38%,transparent 70%,#0003);
+}
+a:hover > .book-3d, a:focus-visible > .book-3d { transform:perspective(1300px) rotateX(1deg) rotateY(calc(var(--turn) * .3)) translateY(-4px); }
+
+/* Plates */
+.plate { display:block; width:100%; height:auto; aspect-ratio:3/2; border-radius:4px; object-fit:cover; background:#14244c; }
+.chapter-plate {
+  display:block; width:100%; height:clamp(10.5rem,28vw,15rem); object-fit:contain; border-radius:6px; margin-top:1.25rem;
+  background:linear-gradient(84.86deg,#14244c 50%,#08736d 50%);
+}
+.chapter-plate[hidden] { display:none; }
+
+/* Shelf */
+#landing-page .series-hero { padding:clamp(2.5rem,6.5vw,6rem) 1.25rem clamp(7rem,11vw,10rem); }
+#landing-page .series-hero .series-intro {
+  --ink:#fffdf4; --secondary-ink:#e6efe9; --teal:#c4fbec; --brass:#ffc509; --rule:#ffffff66; --button-ink:#14244c;
+  padding:0; width:fit-content; max-width:100%; margin-inline:auto; position:relative;
+}
+#landing-page .series-hero h1 { color:#fffdf4; }
+#landing-page .series-access a:first-child { background:#ffc509; border-color:#ffc509; }
+#landing-page .series-access a:not(:first-child) { background:#0c5a5a; }
+#landing-page .series-shelf { margin-top:clamp(-7.5rem,-8vw,-4.5rem); position:relative; }
+#landing-page .volume { box-shadow:0 1px 2px #0a1a2e1f,0 18px 40px -18px #0a1a2e59; }
+#landing-page .volume-main { background:none; }
+#landing-page .volume-cover { transform:none; box-shadow:none; border-radius:2px; padding-inline:6%; }
+#landing-page .volume-cover::after { content:""; inset:auto 2% -1.1rem; height:1.5rem; border-radius:50%; background:radial-gradient(closest-side,#0a1a2e66,transparent); z-index:-1; }
+#landing-page .volume-main { isolation:isolate; }
+#landing-page .volume-two .book-3d { --turn:-27deg; }
+
+.plate-shelf { margin:clamp(2.5rem,5vw,4.5rem) auto 0; max-width:44rem; }
+@media (min-width:980px) { .plate-shelf { max-width:none; } }
+#landing-page .plate-shelf h2 { font:500 clamp(1.6rem,3vw,2.3rem)/1.15 var(--display); letter-spacing:-.035em; color:var(--ink); margin-bottom:1rem; }
+.plate-shelf ol {
+  display:grid; grid-auto-flow:column; grid-auto-columns:clamp(12.5rem,23vw,17.5rem); gap:1.1rem; margin:0; padding:0 0 1rem; list-style:none;
+  overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x proximity; scrollbar-width:thin; scrollbar-color:var(--teal) transparent;
+}
+.plate-shelf li { scroll-snap-align:start; min-width:0; }
+.plate-shelf a { display:block; color:var(--ink); padding:4px; }
+.plate-shelf img { display:block; width:100%; height:auto; border-radius:4px; transition:transform .3s; }
+.plate-shelf a:hover img { transform:translateY(-3px); }
+.plate-shelf span { display:block; margin-top:.7rem; font-size:.82rem; font-weight:600; color:var(--teal); }
+.plate-shelf strong { display:block; margin-top:.1rem; font:500 1.12rem/1.25 var(--display); letter-spacing:-.02em; text-wrap:pretty; }
+.plate-shelf a:hover strong { text-decoration:underline; text-underline-offset:.18em; }
+
+/* Book 2 reader */
+/* Both levels, so the clip stays on the body instead of moving to the viewport. */
+html:has(#hero.art-field) { overflow-x:hidden; }
+body:has(#hero.art-field) { overflow-x:clip; }
+#hero.art-field {
+  --ink:#fffdf4; --teal:#c4fbec; --muted:#dfe9e6; --line:#ffffff66; --panel:#0e2f52; --on-teal:#14244c;
+  /* The page reserves a column for Amr on the right. Run the artwork beneath it. */
+  margin-inline:calc(50% - 50vw) calc(50% - 50vw - 8rem); padding-inline:calc(50vw - 50%) calc(50vw - 50% + 8rem);
+  background:linear-gradient(84.86deg,var(--bank) 76%,var(--data) 76%);
+}
+#hero.art-field .primary { background:#ffc509; border-color:#ffc509; }
+#hero .jacket { box-shadow:none; border-radius:0; transform:perspective(1300px) rotateX(3deg) rotateY(-27deg); --turn:-27deg; --thick:clamp(12px,2.4vw,30px); }
+#hero.art-field .secondary:hover { background:#14406a; }
+#hero .actions .secondary, #hero .actions #intro { background:#14305c; }
+#hero ~ #library-list, #hero ~ #resume:not([hidden]) { margin-top:1.75rem; }
+#hero[hidden] ~ #library-list { margin-top:0; }
+#catalog .chapter-link { grid-template-columns:clamp(9rem,17vw,12.5rem) minmax(0,1fr) 1.5rem; grid-template-rows:auto auto; column-gap:clamp(1rem,2.6vw,2rem); row-gap:.1rem; padding-block:1.1rem; }
+#catalog .chapter-link .plate { grid-column:1; grid-row:1 / 3; }
+#catalog .chapter-link .index { grid-column:2; grid-row:1; align-self:end; padding:0; }
+#catalog .chapter-link .index + span { grid-column:2; grid-row:2; align-self:start; }
+#catalog .chapter-link .go { grid-column:3; grid-row:1 / 3; }
+@media (max-width:600px) {
+  #catalog .chapter-link { grid-template-columns:6.4rem minmax(0,1fr); column-gap:.9rem; }
+  #catalog .chapter-link .plate { align-self:start; margin-top:.2rem; }
+  #catalog .chapter-link .go { display:none; }
+}
+
+/* Author and Book 1 guide */
+html:has(main > .hero.art-field) { overflow-x:hidden; }
+body:has(> main > .hero.art-field) { overflow-x:clip; }
+.hero.art-field {
+  --ink:#fffdf4; --copy:#e3ece8; --link:#c4fbec; --accent:#ffc509;
+  margin-inline:calc(50% - 50vw); padding-inline:calc(50vw - 50%); background:linear-gradient(84.86deg,var(--bank) 72%,var(--data) 72%);
+}
+.hero.art-field .cta { background:#ffc509; color:#14244c; }
+.hero.art-field + .block { border-top:0; }
+.hero .jacket { transform:none; }
+.hero .jacket .book-3d { --turn:-27deg; }
+.hero.art-field .portrait img { box-shadow:none; outline:.45rem solid #fffdf4; }
+.cover .book-3d { --thick:14px; }
+.pair article + article .book-3d { --turn:-27deg; }
+.contents li:has(.plate) { display:grid; grid-template-columns:minmax(6.4rem,38%) minmax(0,1fr); gap:0 1.3rem; padding:1.4rem 0 0; align-items:start; }
+.contents li:has(.plate)::before { position:static; grid-column:2; grid-row:1; }
+.contents li .plate { grid-row:1 / 3; }
+.contents li > div { grid-column:2; }
+
+/* Book 1 companion */
+.editorial-book .book-intro.art-field {
+  --ink:#fffdf4; --secondary-ink:#e3ece8; --teal:#c4fbec; --brass:#ffc509; --rule:#ffffff66; --button-ink:#14244c; --paper-raised:#0f3a5e;
+  border:0; border-radius:8px; background:linear-gradient(84.86deg,var(--bank) 50%,var(--data) 50%);
+}
+.editorial-book .art-field .book-cover-stage, html:not([data-theme="light"]) .editorial-book .art-field .book-cover-stage { background:none; }
+.editorial-book .book-cover-stage .book-3d { width:min(90%,10rem); margin-inline:auto; --thick:clamp(10px,1.6vw,20px); }
+@media (min-width:620px) { .editorial-book .book-cover-stage .book-3d { width:min(70%,10.5rem); } }
+.editorial-book .art-field .book-preview-toggle { background:#14305c; border-radius:7px; padding-inline:.8rem; }
+.editorial-book .art-field .book-read { background:#ffc509; }
+.editorial-paths .path-plate { width:5.6rem; }
+.editorial-paths button:has(.path-plate) { grid-template-columns:5.6rem minmax(0,1fr) max-content; align-items:center; }
+.editorial-paths button .path-plate ~ .path-arrow { padding-top:0; }
+.outline-chapters li:has(.plate:not([style*="none"])) { grid-template-columns:clamp(6rem,24%,9rem) minmax(0,1fr); column-gap:1.1rem; }
+.outline-chapters li .plate { grid-row:1 / 3; align-self:start; }
+.outline-chapters li:has(.plate:not([style*="none"])) > :not(.plate) { grid-column:2; }
+
+/* Academy: the next chapter's plate runs into its title panel. */
+.academy-progress .academy-next { background:#14244c; }
+.academy-progress:has(.academy-next) { background:#08736d; border-color:#08736d; }
+@media (max-width:41.99rem) { .academy-progress .academy-folio.academy-folio { opacity:.5; } }
+.academy-progress .academy-folio {
+  inset:0 0 0 auto; width:62%; height:auto; opacity:1; transform:none; background:right center / auto 100% no-repeat;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 45%); mask-image:linear-gradient(90deg,transparent,#000 45%);
+}
+.academy-progress .academy-folio::before { content:none; }
+
+@media (prefers-reduced-motion:reduce) {
+  .book-3d, .plate-shelf img, .art-field > canvas { transition:none; }
+}
+@media (forced-colors:active) { .art-field > canvas { display:none; } }
+@media print { .art-field > canvas, .chapter-plate { display:none; } .art-field { background:none; color:inherit; } }

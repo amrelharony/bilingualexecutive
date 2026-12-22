@@ -188,6 +188,8 @@
     <script src="/js/series-theme.js"></script>
     <link rel="stylesheet" href="/assets/amr-network.css?v=mobile-2">
     <script defer src="/js/amr-network.js"></script>
+    <link rel="stylesheet" href="/assets/series-art.css?v=1">
+    <script defer src="/js/series-art.js?v=1"></script>
 </head>
 <body>
     <a class="skip" href="#content">Skip to content</a>
@@ -226,9 +228,10 @@
         </nav>
     </header>
     <main id="content">
-        <section class="hero bio" aria-labelledby="author">
+        <section class="hero bio art-field" aria-labelledby="author">
+            <canvas data-series-art="aside" aria-hidden="true"></canvas>
             <div class="art portrait"><img src="/assets/profile.jpg" alt="Amr Elharony" width="400" height="400" fetchpriority="high"></div>
-            <div class="words">
+            <div class="words" data-quiet>
                 <p class="eyebrow">Author · Speaker · Mentor</p>
                 <h1 id="author">Amr <em>Elharony</em></h1>
                 <p class="lead">Amr Elharony writes about banking and AI through the people who have to make decisions at Meridian Trust, a fictional bank.</p>
@@ -242,14 +245,14 @@
             <p class="measure">The first book follows a bank trying to change how it delivers products. The second asks what happens when AI agents begin doing some of that work. Both follow the fictional Meridian Trust through decisions you can try with your own team.</p>
             <div class="pair">
                 <article>
-                    <a class="cover" href="/the-bilingual-executive/" aria-label="Explore The Bilingual Executive"><img src="/assets/book-cover.png" alt="" width="1600" height="2560"></a>
+                    <a class="cover" href="/the-bilingual-executive/" aria-label="Explore The Bilingual Executive"><span class="book-3d"><img src="/assets/book-cover.png" alt="" width="1600" height="2560"><i class="book-spine"></i><i class="book-pages"></i></span></a>
                     <div><p class="eyebrow">Book 1 · Agile banking</p>
                         <h3><a href="/the-bilingual-executive/">The Bilingual Executive</a></h3>
                         <p>Where does a customer’s loan application spend the most time waiting? Follow the handoffs between teams to find out.</p>
                         <a class="text-link" href="/the-bilingual-executive/">Explore the 10 chapters →</a></div>
                 </article>
                 <article>
-                    <a class="cover" href="/human-ai/" aria-label="Read Leading Human–AI Teams"><img src="/human-ai/cover.jpg" alt="" width="1600" height="2560"></a>
+                    <a class="cover" href="/human-ai/" aria-label="Read Leading Human–AI Teams"><span class="book-3d"><img src="/human-ai/cover.jpg" alt="" width="1600" height="2560"><i class="book-spine"></i><i class="book-pages"></i></span></a>
                     <div><p class="eyebrow">Book 2 · AI leadership</p>
                         <h3><a href="/human-ai/">Leading Human–AI Teams</a></h3>
                         <p>An AI agent finishes an investigation. Who can act on its findings, and what evidence should they ask for?</p>

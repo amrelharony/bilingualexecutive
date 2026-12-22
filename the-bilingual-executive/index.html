@@ -169,6 +169,8 @@
     <script src="/js/series-theme.js"></script>
     <link rel="stylesheet" href="/assets/amr-network.css?v=mobile-2">
     <script defer src="/js/amr-network.js"></script>
+    <link rel="stylesheet" href="/assets/series-art.css?v=1">
+    <script defer src="/js/series-art.js?v=1"></script>
 </head>
 <body>
     <a class="skip" href="#content">Skip to content</a>
@@ -207,9 +209,10 @@
         </nav>
     </header>
     <main id="content">
-        <section class="hero volume" aria-labelledby="book">
-            <div class="art jacket"><img src="/assets/book-cover.png" alt="The Bilingual Executive by Amr Elharony" width="1600" height="2560" fetchpriority="high"></div>
-            <div class="words">
+        <section class="hero volume art-field" aria-labelledby="book">
+            <canvas data-series-art="aside" aria-hidden="true"></canvas>
+            <div class="art jacket"><span class="book-3d"><img src="/assets/book-cover.png" alt="The Bilingual Executive by Amr Elharony" width="1600" height="2560" fetchpriority="high"><i class="book-spine"></i><i class="book-pages"></i></span></div>
+            <div class="words" data-quiet>
                 <p class="eyebrow">Book 1 · Agile banking</p>
                 <h1 id="book">The Bilingual <em>Executive</em></h1>
                 <p class="lead">How to Build the Agile Bank and Survive the Fintech Tsunami</p>
@@ -228,16 +231,16 @@
             <p class="eyebrow">Reading guide</p>
             <h2>Ten chapters on changing a bank</h2>
             <ol class="contents">
-                <li id="chapter-1"><h3>The Fintech Tsunami</h3><p>Compare a loan application that takes weeks with one that takes seconds. Where does the difference come from?</p></li>
-                <li id="chapter-2"><h3>Data — Millstone or the Engine?</h3><p>Trace a decision back to the data it relies on and the person who can correct it.</p></li>
-                <li id="chapter-3"><h3>The Cultural Debt</h3><p>Look for the habits and incentives that turn a small experiment into a long approval process.</p></li>
-                <li id="chapter-4"><h3>Beyond Sprints — Agile as a Strategic Mindset</h3><p>Ask what a shorter delivery cycle teaches the bank about its customers.</p></li>
-                <li id="chapter-5"><h3>Governing the Goldmine</h3><p>Examine who owns data quality when the same customer record serves several products.</p></li>
-                <li id="chapter-6"><h3>The Shift from Project to Product</h3><p>Follow responsibility for a service beyond its launch date.</p></li>
-                <li id="chapter-7"><h3>The Digital Transformation Playbook</h3><p>Choose a first initiative that can demonstrate a measurable change in how the bank works.</p></li>
-                <li id="chapter-8"><h3>The New Leader — The Bilingual Executive</h3><p>Translate a technical trade-off into a decision about customer outcomes, cost and risk.</p></li>
-                <li id="chapter-9"><h3>Case Study — The Resurrection of Meridian Trust</h3><p>See how the fictional bank brings the decisions from the previous chapters together.</p></li>
-                <li id="chapter-10"><h3>The Future Bank — A Continuous Adaptation Machine</h3><p>Consider which feedback the bank needs to keep adapting after the initial change.</p></li>
+                <li id="chapter-1"><img class="plate" src="/assets/plates/b1-01.svg" alt="" width="480" height="320" loading="lazy"><div><h3>The Fintech Tsunami</h3><p>Compare a loan application that takes weeks with one that takes seconds. Where does the difference come from?</p></div></li>
+                <li id="chapter-2"><img class="plate" src="/assets/plates/b1-02.svg" alt="" width="480" height="320" loading="lazy"><div><h3>Data — Millstone or the Engine?</h3><p>Trace a decision back to the data it relies on and the person who can correct it.</p></div></li>
+                <li id="chapter-3"><img class="plate" src="/assets/plates/b1-03.svg" alt="" width="480" height="320" loading="lazy"><div><h3>The Cultural Debt</h3><p>Look for the habits and incentives that turn a small experiment into a long approval process.</p></div></li>
+                <li id="chapter-4"><img class="plate" src="/assets/plates/b1-04.svg" alt="" width="480" height="320" loading="lazy"><div><h3>Beyond Sprints — Agile as a Strategic Mindset</h3><p>Ask what a shorter delivery cycle teaches the bank about its customers.</p></div></li>
+                <li id="chapter-5"><img class="plate" src="/assets/plates/b1-05.svg" alt="" width="480" height="320" loading="lazy"><div><h3>Governing the Goldmine</h3><p>Examine who owns data quality when the same customer record serves several products.</p></div></li>
+                <li id="chapter-6"><img class="plate" src="/assets/plates/b1-06.svg" alt="" width="480" height="320" loading="lazy"><div><h3>The Shift from Project to Product</h3><p>Follow responsibility for a service beyond its launch date.</p></div></li>
+                <li id="chapter-7"><img class="plate" src="/assets/plates/b1-07.svg" alt="" width="480" height="320" loading="lazy"><div><h3>The Digital Transformation Playbook</h3><p>Choose a first initiative that can demonstrate a measurable change in how the bank works.</p></div></li>
+                <li id="chapter-8"><img class="plate" src="/assets/plates/b1-08.svg" alt="" width="480" height="320" loading="lazy"><div><h3>The New Leader — The Bilingual Executive</h3><p>Translate a technical trade-off into a decision about customer outcomes, cost and risk.</p></div></li>
+                <li id="chapter-9"><img class="plate" src="/assets/plates/b1-09.svg" alt="" width="480" height="320" loading="lazy"><div><h3>Case Study — The Resurrection of Meridian Trust</h3><p>See how the fictional bank brings the decisions from the previous chapters together.</p></div></li>
+                <li id="chapter-10"><img class="plate" src="/assets/plates/b1-10.svg" alt="" width="480" height="320" loading="lazy"><div><h3>The Future Bank — A Continuous Adaptation Machine</h3><p>Consider which feedback the bank needs to keep adapting after the initial change.</p></div></li>
             </ol>
         </section>
         <section class="block">

@@ -119,6 +119,7 @@ function directory() {
     const li = document.createElement('li')
     const tool = tools[i] || {name:title,description:summary}
     li.innerHTML = `<a class="chapter-link" href="${link(n)}">
+      <img class="plate" src="../assets/plates/b2-${padded(n)}.svg" alt="" width="480" height="320" loading="lazy">
       <span class="index">${padded(n)}</span>
       <span><strong>${label(n)}</strong><small>${view === 'tools' ? tool.description : summary}</small></span>
       <span class="go" aria-hidden="true">→</span></a>`
@@ -315,6 +316,11 @@ function openChapter() {
   if (view === 'read' && chapter) {
     const canonical = $('link[rel=canonical]')
     canonical.href = new URL(sequence[index].url, canonical.href).href
+  }
+  const plate = $('#chapter-plate')
+  if (plate) {
+    plate.hidden = view !== 'read' || Boolean(extra)
+    if (!plate.hidden && !plate.hasAttribute('src')) plate.src = '../assets/plates/b2-' + padded(chapter) + '.svg'
   }
   $('#chapter-label').textContent = extra ? 'Leading Human–AI Teams' : 'Book 02 / Chapter ' + padded(chapter)
   // The catalog has its own h1. Only promote this heading in a standalone view.

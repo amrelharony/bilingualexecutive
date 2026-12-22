@@ -51,6 +51,14 @@ production always gets fresh artifacts.
 Third-party libraries (Alpine, Supabase, GSAP, Chart.js, …) stay on CDN, and the `api/`
 Edge functions need no build.
 
+## Series artwork
+
+The covers split into navy and teal, and the site's artwork follows them. The left half is engraved like a banknote. The right half shows the same lines as data.
+
+- `scripts/build-plates.mjs` draws the 23 chapter plates and three section emblems in `assets/plates/`. Edit a motif there, run the script and commit the SVGs. `--check` reports any that are out of date.
+- `js/series-art.js` draws the hero on any `<canvas data-series-art>`. Use the value `aside` to centre it on the cover or portrait. It rests after about four seconds, follows a mouse pointer and stays still for reduced motion.
+- `assets/series-art.css` holds the heroes, the CSS 3D books (`.book-3d`) and plate layouts. Bump its `?v=` in the HTML pages and `human-ai/sw.js` together.
+
 ## Amr and the book chat
 
 Amr floats over the Book screen and the toolkit. Each catalog tool has a dedicated full-body illustration and a matching prop animation. As you enter information, he works with that prop. When a result is available, his caption reports the tool’s output. His expression follows its verdict. For searches and documents he presents the result without grading it.
