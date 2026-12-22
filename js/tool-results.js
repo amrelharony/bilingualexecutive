@@ -145,6 +145,73 @@ const builders = {
     labels.push({at:[0, (lit ? top + .96 : base + done * rise + .56), 0], value:`${done} of 10`, text:' signals ready', gold:done >= 8});
     if (!lit) labels.push({at:[.74, base + 8 * rise, .74], text:'8 Alpha only'}, {at:[-.74, top + .1, -.74], text:'10 Production funding'});
     return {parts, labels, tip:.2, caption:`A lighthouse with ${done} of its 10 courses built${lit ? ' and the lamp lit' : ''}.`};
+  },
+
+  // HIPPO Index: a seesaw for each decision, with the highest-paid opinion at one end and the evidence at the other.
+  seesaws(r) {
+    const list = r.analyzed.slice(0, 6), n = list.length, rows = n > 3 ? 2 : 1, per = Math.ceil(n / rows), step = 2.5, wide = per * step, parts = [], labels = [], arm = .92;
+    parts.push(put('ground', 'box', 0, 0, 0, wide + .5, .06, rows * 1.7 + .5, {mark:5, tone:.75}));
+    list.forEach((d, i) => {
+      const k = Math.floor(i / per), inRow = k ? n - per : min(per, n), x = (i % per - (inRow - 1) / 2) * step, z = (rows - 1) * .85 - k * 1.7, key = 'h' + i, a = (d.score - 50) / 50 * .3, y = .56, heavy = d.score >= 50;
+      const spot = (along, up) => [x + cos(a) * along - sin(a) * up, y + .07 + sin(a) * along + cos(a) * up], set = (id, kind, along, up, dz, w, h, dd, more) => { const [px, py] = spot(along, up); parts.push(put(key + id, kind, px, py, z + dz, w, h, dd, {lean:a, ...more})); };
+      parts.push(put(key + 'stand', 'roof', x, .06, z, .5, y - .06, .5, {mark:1}), put(key + 'pin', 'can', x, y - .02, z - .2, .1, .4, .1, {tilt:flat, gold:1}));
+      parts.push(put(key, 'box', x, y, z, arm * 2 + .3, .07, .44, {lean:a, mark:3}));
+      // The hippo.
+      set('body', 'ball', -arm + .06, .1, 0, .62, .42, .42, {gold:heavy ? 1 : 0}); set('head', 'ball', -arm - .28, .22, 0, .3, .28, .3, {gold:heavy ? 1 : 0}); set('snout', 'ball', -arm - .42, .17, 0, .22, .2, .3, {gold:heavy ? 1 : 0});
+      for (const [q, dx, dz] of [[0, -.16, -.12], [1, -.16, .12], [2, .2, -.12], [3, .2, .12]]) set('leg' + q, 'can', -arm + .06 + dx, 0, dz, .11, .2, .11, {gold:heavy ? 1 : 0});
+      for (const dz of [-.09, .09]) set('ear' + dz, 'ball', -arm - .22, .46, dz, .07, .09, .05);
+      // The evidence, in ledgers.
+      const books = 1 + round((100 - d.score) / 100 * 6); for (let q = 0; q < books; q++) set('book' + q, 'box', arm - .06 + (q % 2 ? .03 : -.02), q * .088, 0, .4, .078, .34, {mark:3, tone:q % 2 ? .7 : 1, turn:(q % 3 - 1) * .12});
+      labels.push({at:k ? [x, 1.36, z] : [x, .06, z + .5], foot:!k, text:' ' + short(d.title, 20), value:d.score + '%', gold:heavy});
+    });
+    return {parts, labels, tip:.36, caption:`${n} decisions as seesaws. ${list.filter(d => d.score >= 50).length} tip towards seniority and the rest towards evidence.`};
+  },
+
+  // Feature Factory: ten parcels leave the works. The gold ones are the part of the score that is about outcomes.
+  factory(r) {
+    const parts = [], labels = [], good = max(0, min(10, round((100 - r.factoryIndex) / 10))), start = -1.5, end = 2.5, gates = r.axisScores, each = (end - start) / gates.length;
+    parts.push(put('works', 'box', -2.7, 0, -.1, 1.5, .98, 1.7, {mark:4}));
+    for (let i = 0; i < 3; i++) parts.push(put('saw' + i, 'roof', -3.2 + i * .5, .98, -.1, .5, .32, 1.7, {mark:1}));
+    for (const [i, z] of [-.55, .25].entries()) parts.push(put('stack' + i, 'can', -3.2, .98, z, .22, 1.05, .22, {mark:1}), put('puff' + i, 'ball', -3.1, 2.08, z, .3, .2, .3, {tone:.8}), put('puffb' + i, 'ball', -2.88, 2.24, z, .42, .28, .4, {tone:.7}));
+    parts.push(put('mouth', 'box', -1.94, .3, .2, .06, .5, .62, {tone:.25}), put('belt', 'box', (start + end) / 2 - .2, .34, .2, end - start + .5, .07, .52, {mark:2}));
+    for (let i = 0; i <= 10; i++) { const x = start - .3 + i * (end - start + .3) / 10; parts.push(put('roller' + i, 'can', x, .33, .44, .1, .5, .1, {tilt:-flat}), put('leg' + i, 'box', x, 0, i % 2 ? .4 : 0, .05, .34, .05)); }
+    gates.forEach((g, i) => {
+      const x = start + (i + .5) * each, key = 'gate' + i;
+      for (const z of [-.18, .58]) parts.push(put(key + z, 'can', x, 0, z, .07, 1.12, .07));
+      // The bar comes down as the score falls.
+      parts.push(put(key, 'box', x, 1.12, .2, .16, .12, .92, {mark:1}), put(key + 'bar', 'box', x, .5 + g.score / 5 * .5, .2, .05, .1, .74, {gold:g.isLow ? 1 : 0}), put(key + 'lamp', 'ball', x, 1.24, .2, .15, .15, .15, {gold:g.isLow ? 0 : 1}));
+      labels.push({at:[x, 1.4, .2], text:' ' + short(g.name, 18), value:g.score.toFixed(1), gold:g.isLow});
+    });
+    for (let i = 0; i < 6; i++) parts.push(put('parcel' + i, 'box', start - .1 + i * .68, .41, .2, .26, .22, .26, {mark:3, turn:(i % 3 - 1) * .1}));
+    // Delivered to a customer's door, or left in the yard.
+    parts.push(put('home', 'box', 3.3, 0, -.5, .8, .56, .7, {mark:4}), put('homeroof', 'roof', 3.3, .56, -.5, .94, .36, .82, {mark:1}), put('customer', 'person', 3.02, 0, .22, .19, .54, .16, {gold:good > 4 ? 1 : 0}));
+    for (let i = 0; i < good; i++) parts.push(put('sent' + i, 'box', 3.36 + (i % 3) * .24, Math.floor(i / 3) * .2, .14 + (i % 2) * .05, .21, .19, .21, {gold:1}));
+    for (let i = 0; i < 10 - good; i++) parts.push(put('lost' + i, 'box', 1 + (i % 5) * .32 + (i > 4 ? .15 : 0), i > 4 ? .2 : 0, 1.2 + (i % 2) * .16, .25, .2, .25, {mark:3, turn:i * 1.1, tone:.8, lean:i > 4 ? .2 : 0}));
+    parts.push(put('worker', 'person', -.6, 0, 1.02, .19, .54, .16), put('worker2', 'person', .5, 0, -.56, .19, .54, .16));
+    labels.push({at:[3.4, .98, -.5], text:' of 100 for outcomes', value:String(100 - r.factoryIndex)});
+    return {parts, labels, tip:.36, caption:`A works with four gates over the belt, one for each part of the score. ${good} of 10 parcels are gold, for a score of ${100 - r.factoryIndex} out of 100 on outcomes.`};
+  },
+
+  // Utility Risk: twenty customers, and which counter they stand at. The pipe carries the money that comes from plain payments.
+  pipe({inputs, score}) {
+    const share = key => max(0, min(100, Number(inputs[key]) || 0)), away = round(share('aggregator_share') / 5), daily = round(share('daily_logins') / 5), girth = .1 + share('commodity_share') / 100 * .42, parts = [], labels = [];
+    // The bank.
+    parts.push(put('step', 'box', -2.3, 0, -.5, 1.9, .14, 1.5, {mark:1}), put('hall', 'box', -2.3, .14, -.72, 1.5, 1, .8, {mark:4}), put('beam', 'box', -2.3, 1.14, -.5, 1.7, .12, 1.3, {mark:1}), put('roof', 'roof', -2.3, 1.26, -.5, 1.8, .42, 1.36, {mark:1}));
+    for (let i = 0; i < 5; i++) parts.push(put('column' + i, 'column', -2.98 + i * .34, .14, .02, .17, 1, .17, {mark:6}));
+    // The other company's shop, taller as more of the traffic goes through it.
+    const shop = .8 + away / 20 * 1.3; parts.push(put('shop', 'box', 2.2, 0, -.6, 1.3, shop, .9, {mark:4}), put('shopsign', 'box', 2.2, shop, -.6, 1.4, .16, 1, {gold:away > 7 ? 1 : 0}));
+    for (let i = 0; i < 6; i++) parts.push(put('shade' + i, 'box', 1.65 + i * .22, .66, -.02, .21, .035, .44, {tilt:.3, tone:i % 2 ? .6 : 1}));
+    // The pipe between them, on its supports.
+    parts.push(put('pipe', 'can', -1.55, .46, -.9, girth, 3.2, girth, {lean:-flat, mark:2, gold:score > 50 ? 1 : 0}));
+    for (let i = 0; i < 4; i++) { const x = -1.05 + i * .75; parts.push(put('prop' + i, 'box', x, 0, -.9, .12, .46, .2), put('flange' + i, 'can', x - .05, .46, -.9, girth + .12, .09, girth + .12, {lean:-flat, mark:2})); }
+    // The people, in a queue at each counter. Gold ones come every day.
+    let here = 0, there = 0;
+    for (let i = 0; i < 20; i++) {
+      const gone = i >= 20 - away, k = gone ? there++ : here++, x = (gone ? 1.72 : -2.86) + (k % 5) * .27 + (k > 9 ? .1 : 0), z = .42 + Math.floor(k / 5) * .32;
+      parts.push(put('person' + i, 'person', x, 0, z, .15, .44, .13, {gold:i < daily ? 1 : 0}));
+    }
+    labels.push({at:[-2.3, 1.74, -.5], value:100 - share('aggregator_share') + '%', text:' come to you'}, {at:[2.2, shop + .24, -.6], value:share('aggregator_share') + '%', text:' go through others', gold:away > 7}, {at:[0, .56 + girth, -.9], value:share('commodity_share') + '%', text:' plain payments', gold:score > 50}, {at:[-2.3, 0, 1.6], foot:true, value:share('daily_logins') + '%', text:' log in daily'});
+    return {parts, labels, tip:.3, caption:`A bank and another company's shop joined by a pipe. ${20 - away} of 20 customers stand at the bank and ${away} at the shop.`};
   }
 };
 
@@ -152,6 +219,6 @@ export async function draw(host, name, result) {
   if (!await pressReady()) { host.hidden = true; return; }
   host.hidden = false;
   let model = stages.get(host);
-  if (!model) stages.set(host, model = stage(host, {yaw:name === 'melons' ? -.22 : -.32, room:[.475, .95, .09]}));
+  if (!model) stages.set(host, model = stage(host, {yaw:({melons:-.22, factory:-.14, pipe:-.18, seesaws:-.2})[name] ?? -.32, room:[.475, .95, .09]}));
   model.show(builders[name](result));
 }

@@ -211,8 +211,8 @@
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/academy-layout.css?v=ux36-1">
     <link rel="stylesheet" href="assets/companion-edition.css?v=recall-1">
     <link rel="stylesheet" href="assets/editorial-home.css?v=brand-2">
-    <link rel="stylesheet" href="assets/editorial-workspaces.css?v=2">
-    <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/community-dialog.css?v=1">
+    <link rel="stylesheet" href="assets/editorial-workspaces.css?v=3">
+    <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/community-dialog.css?v=2">
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/tool-inputs.css?v=1">
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/mascot-chat.css?v=male-1">
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/amr-tasks.css?v=sense-1">
@@ -5079,6 +5079,8 @@
                 <p class="font-mono text-xs uppercase">Adjust Inputs to Audit</p>
             </div>
 
+            <div class="tool-model" x-show="dumbPipeCalc.result" x-effect="drawToolModel($el, 'pipe', dumbPipeCalc.result && { inputs: dumbPipeCalc.inputs, score: dumbPipeCalc.result.score })"></div>
+
             <!-- Result Card -->
             <div x-show="dumbPipeCalc.result" x-transition class="bg-white/5 backdrop-blur-lg border border-white/10 rounded-xl overflow-hidden shadow-glass relative group">
 
@@ -8332,6 +8334,7 @@ END-IF."></textarea>
                         <h3 class="text-2xl font-bold font-mono" :class="result?.verdictColor" x-text="result?.verdict"></h3>
                         <p class="text-sm text-slate-400 mt-1" x-text="result?.verdictDescription"></p>
                     </div>
+                    <div class="tool-model" x-effect="drawToolModel($el, 'seesaws', result)"></div>
                     <div class="grid grid-cols-4 gap-3">
                         <div class="bg-white/5 border border-white/10 p-3 rounded-xl text-center">
                             <p class="text-[9px] text-slate-500 uppercase">HIPPO Score</p>
@@ -23777,6 +23780,8 @@ END-IF."></textarea>
                             <div class="mt-2 text-xl font-bold" :class="result.zoneColor" x-text="result.zone"></div>
                             <p class="text-slate-300 text-xs mt-2" x-text="result.zoneDesc"></p>
                         </div>
+
+                        <div class="tool-model" x-effect="drawToolModel($el, 'factory', result)"></div>
 
                         <div class="bg-slate-800/50 border border-white/10 rounded-xl p-3">
                             <canvas id="featureFactoryChart" height="220"></canvas>

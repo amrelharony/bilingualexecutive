@@ -101,11 +101,11 @@ html[data-theme="light"] #app-content :is(.sim-workspace, .omar-sim) { --work-ma
     background-image: linear-gradient(transparent 55%, var(--work-inset));
 }
 /* Keep the original success, warning and risk distinctions legible on paper. */
-html[data-theme="light"] #app-content :is(.tool-overlay, .tool-flow-frame) :is(.text-green-200, .text-green-300, .text-emerald-200, .text-emerald-300, .text-lime-300, .text-teal-300) { color: #236a4e !important; }
-html[data-theme="light"] #app-content :is(.tool-overlay, .tool-flow-frame) :is(.text-red-200, .text-red-300, .text-rose-200, .text-rose-300, .text-pink-300) { color: #92343d !important; }
-html[data-theme="light"] #app-content :is(.tool-overlay, .tool-flow-frame) :is(.text-amber-200, .text-amber-300, .text-yellow-200, .text-yellow-300, .text-orange-200, .text-orange-300) { color: #805321 !important; }
-html[data-theme="light"] #app-content :is(.tool-overlay, .tool-flow-frame) :is(.text-blue-200, .text-sky-300, .text-cyan-200, .text-cyan-300) { color: #225d74 !important; }
-html[data-theme="light"] #app-content :is(.tool-overlay, .tool-flow-frame) :is(.text-indigo-200, .text-indigo-300, .text-violet-300, .text-purple-200, .text-purple-300, .text-fuchsia-300) { color: #67507b !important; }
+html[data-theme="light"] #app-content :is(.tool-overlay, .tool-flow-frame) :is(.text-green-200, .text-green-300, .text-emerald-100, .text-emerald-200, .text-emerald-300, .text-lime-300, .text-teal-300) { color: #236a4e !important; }
+html[data-theme="light"] #app-content :is(.tool-overlay, .tool-flow-frame) :is(.text-red-100, .text-red-200, .text-red-300, .text-rose-200, .text-rose-300, .text-pink-300) { color: #92343d !important; }
+html[data-theme="light"] #app-content :is(.tool-overlay, .tool-flow-frame) :is(.text-amber-200, .text-amber-300, .text-yellow-200, .text-yellow-300, .text-orange-100, .text-orange-200, .text-orange-300) { color: #805321 !important; }
+html[data-theme="light"] #app-content :is(.tool-overlay, .tool-flow-frame) :is(.text-blue-200, .text-sky-300, .text-cyan-100, .text-cyan-200, .text-cyan-300) { color: #225d74 !important; }
+html[data-theme="light"] #app-content :is(.tool-overlay, .tool-flow-frame) :is(.text-indigo-200, .text-indigo-300, .text-violet-300, .text-purple-100, .text-purple-200, .text-purple-300, .text-fuchsia-300) { color: #67507b !important; }
 #app-content .library-controls button.bg-cyan-600 { background: var(--shell-action) !important; color: var(--shell-action-ink) !important; }
 
 #app-content :is(.tool-overlay, .tool-flow-frame) :is(input:not([type]), input[type="text"], input[type="number"], input[type="search"], input[type="email"], input[type="date"], select, textarea) {
