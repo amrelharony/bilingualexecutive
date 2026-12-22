@@ -406,6 +406,89 @@ const builders = {
     labels.push({at:[0, y + .3, .6], text:' a month', value:'$' + round(r.currentMonthly / 1000) + 'K'});
     parts.push(put('keeper', 'person', wide / 2 + .22, .06, 1.02, .22, .66, .19));
     return {parts, labels, tip:.2, caption:n ? `A tank under a cloud with ${n} leaks. Each stream is as thick as the monthly saving the tool estimates.` : 'A tank under a cloud with no leaks.'};
+  },
+
+  // Shadow IT Deep: an iceberg for each tool. What the controls cover is above the water and the risk is underneath.
+  icebergs(r) {
+    const list = r.toolResults, n = list.length, rows = n > 4 ? 2 : 1, per = Math.ceil(n / rows), step = 1.62, wide = max(3.4, per * step), sea = 2.05, deep = rows * 1.15 + .3, parts = [], labels = [];
+    parts.push(put('bed', 'box', 0, 0, 0, wide + .5, .1, deep + .3, {mark:5, tone:.65}), put('sea', 'box', 0, sea, 0, wide + .4, .035, deep + .2, {mark:2, tone:.72}));
+    for (const s of [-1, 1]) for (const z of [-1, 1]) parts.push(put(`post${s}${z}`, 'can', s * (wide / 2 + .2), .1, z * (deep / 2 + .1), .07, sea + .04, .07));
+    for (let i = 0; i < 9; i++) parts.push(put('stone' + i, 'ball', (i / 8 - .5) * wide, .06, (i * 5 % 4 - 1.5) * deep / 5, .3 + (i % 3) * .1, .16, .26, {mark:1, tone:.75}));
+    list.forEach((t, i) => {
+      const k = Math.floor(i / per), inRow = k ? n - per : min(per, n), x = (i % per - (inRow - 1) / 2) * step, z = rows > 1 ? (k ? -.56 : .56) : 0, key = 'i' + i, up = .22 + t.controlScore / 100 * .75, down = .12 + t.riskScore / 100 * 1.6, hot = t.riskScore >= 55, girth = .5 + t.riskScore / 100 * .5;
+      parts.push(put(key, 'cone', x, sea + .03, z, .66, up, .62, {mark:1, turn:i}), put(key + 'peak', 'cone', x + .2, sea + .03, z + .06, .4, up * .62, .4, {mark:1, turn:i * 2.1}), put(key + 'ice', 'box', x - .12, sea + .03, z + .1, .4, .1, .36, {turn:i * .8}));
+      // Four blocks, each smaller than the one above it.
+      for (let b = 0; b < 4; b++) { const w = girth * (1.12 - b * .24); parts.push(put(`${key}b${b}`, 'box', x + sin(b * 2 + i) * .06, sea - down * (b + 1) / 4, z + cos(b * 1.7 + i) * .05, w, down / 4 * .98, w * .86, {turn:b * .55 + i, mark:1, gold:hot ? 1 : 0, tone:.9 - b * .08})); }
+      labels.push({at:[x, sea + .16 + up, z], text:' ' + short(t.name, 18), value:String(t.riskScore), gold:hot});
+    });
+    // The company's boat, sailing over all of it.
+    const bx = wide / 2 - .1, bz = deep / 2 - .06; parts.push(put('hull', 'box', bx, sea + .03, bz, .62, .13, .22, {mark:3}), put('mast', 'can', bx, sea + .14, bz, .03, .62, .03), put('sail', 'cone', bx + .07, sea + .22, bz, .34, .48, .04), put('captain', 'person', bx - .2, sea + .12, bz, .11, .32, .1));
+    return {parts, labels, tip:.12, caption:`${n} tools as icebergs. The number is the risk out of 100, and the further the ice goes down the bigger it is.`};
+  },
+
+  // Single-View Audit: seven departments sit in every row. The ones on their feet with a lamp hear the news within a day.
+  benches(r) {
+    const list = [...r.eventScores].sort((a, b) => b.pct24h - a.pct24h), n = list.length, silos = Object.keys(r.hours[list[0].event]), gap = .7, wide = silos.length * gap, parts = [], labels = [];
+    parts.push(put('stage', 'box', 0, 0, 1.15, wide + 1.2, .06, 1.7, {mark:5, tone:.7}), put('customer', 'person', 0, .06, 1.35, .27, .82, .23, {gold:1}), put('carpet', 'can', 0, .05, 1.35, .8, .03, .8, {mark:2}));
+    list.forEach((e, i) => {
+      const y = .12 + i * .3, z = .2 - i * .52, key = 'b' + i, name = e.event.replace(/_/g, ' ');
+      parts.push(put(key + 'tier', 'box', 0, 0, z, wide + .7, y, .52, {mark:4, tone:.84}), put(key + 'desk', 'box', 0, y, z + .2, wide + .3, .15, .07, {mark:3}));
+      silos.forEach((silo, j) => {
+        const x = (j - (silos.length - 1) / 2) * gap, told = r.hours[e.event][silo] <= 24;
+        parts.push(put(`${key}p${j}`, 'person', x, y, z - .04, .2, told ? .56 : .3, .17, {gold:told ? 1 : 0, tone:told ? 1 : .6}));
+        if (told) parts.push(put(`${key}l${j}`, 'ball', x + .15, y + .15, z + .2, .08, .1, .08, {gold:1}));
+      });
+      labels.push({at:[(i % 2 ? 1 : -1) * (wide / 2 + .95), y - .12, z], text:' ' + name[0].toUpperCase() + name.slice(1), value:e.pct24h + '%', gold:e.pct24h < 30});
+    });
+    for (const s of [-1, 1]) parts.push(put('pillar' + s, 'column', s * (wide / 2 + .5), 0, .2 - n * .52, .3, n * .3 + 1.1, .3, {mark:6}));
+    return {parts, labels, tip:.42, caption:`A hall with a row for each life event and a seat for each of ${silos.length} departments. Whoever hears within a day is standing, in gold.`};
+  },
+
+  // Immune Response: a length of wall for each competitor, as high as your capability, and the siege tower they bring to it.
+  siege(r) {
+    const list = r.mapped, n = list.length, step = 1.42, wide = n * step, unit = .19, parts = [], labels = [];
+    parts.push(put('ground', 'box', 0, 0, .3, wide + .8, .06, 3.6, {mark:1, tone:.7}), put('moat', 'box', 0, .06, .36, wide + .8, .02, .44, {mark:2, tone:.5}));
+    list.forEach((c, i) => {
+      const x = (i - (n - 1) / 2) * step, key = 'w' + i, wall = .06 + c.capability * unit, tower = c.threatLevel * unit, over = c.threatLevel > c.capability, z = over ? .86 : 1.3;
+      parts.push(put(key, 'box', x, .06, -.32, step, c.capability * unit, .52, {mark:4}), put(key + 'walk', 'box', x, wall, -.32, step, .05, .6));
+      for (let k = 0; k < 5; k++) parts.push(put(`${key}m${k}`, 'box', x + (k - 2) * step / 5, wall + .05, -.08, step / 5 * .56, .13, .1, {mark:4}));
+      parts.push(put(key + 'guard', 'person', x - .3, wall + .05, -.34, .17, .46, .15), put(key + 'guard2', 'person', x + .34, wall + .05, -.4, .16, .43, .14));
+      // The revenue behind the wall that this competitor is after.
+      const coins = max(1, round(c.revenueAtRisk / 5)); for (let q = 0; q < min(14, coins); q++) parts.push(put(`${key}c${q}`, 'can', x + (q % 2) * .26 - .12, .06 + Math.floor(q / 2) * .07, -.98, .24, .06, .24, {gold:1, mark:2}));
+      // The siege tower, on wheels, with its bridge down once it is the taller of the two.
+      const g = over ? 1 : 0; for (let f = 0; f < c.threatLevel; f++) parts.push(put(`${key}t${f}`, 'box', x, .16 + f * unit, z, .52 - f * .012, unit * .92, .5 - f * .012, {mark:3, gold:g}));
+      for (const [q, dx, dz] of [[0, -.28, .16], [1, .28, .16], [2, -.28, -.16], [3, .28, -.16]]) parts.push(put(`${key}r${q}`, 'can', x + dx, .15, z + dz, .2, .06, .2, {tilt:0, lean:flat, mark:2}));
+      parts.push(put(key + 'top', 'roof', x, .16 + tower, z, .58, .22, .54, {mark:1}), put(key + 'pole', 'can', x, .36 + tower, z, .025, .32, .025), put(key + 'flag', 'box', x + .11, .56 + tower, z, .2, .11, .02, {gold:g}), put(key + 'raider', 'person', x + .42, .06, z + .3, .16, .46, .14));
+      if (over) parts.push(put(key + 'bridge', 'box', x, max(wall + .1, .1 + tower * .9), .4, .36, .045, .62, {mark:3, tilt:.12}));
+      labels.push({at:i % 2 ? [x, .78 + tower, z] : [x, .03, z + .66], foot:!(i % 2), text:' ' + short(c.name, 18), value:`${c.threatLevel} against ${c.capability}`, gold:over});
+    });
+    for (const s of [-1, 1]) { const x = s * (wide / 2 + .22), h = 1.9; parts.push(put('keep' + s, 'can', x, .06, -.32, .72, h, .72, {mark:4}), put('keeptop' + s, 'cone', x, h + .06, -.32, .86, .5, .86, {mark:1}), put('keepflag' + s, 'box', x + .12, h + .6, -.32, .24, .13, .02), put('keeppole' + s, 'can', x, h + .5, -.32, .03, .28, .03)); }
+    return {parts, labels, tip:.5, caption:`A city wall with ${n} siege towers in front of it. The wall is as high as your capability and each tower as high as the threat.`};
+  },
+
+  // Meeting Tax: everyone round the table, and the cost of the meeting piling up in the middle of it while it runs.
+  meeting({people, cost, minutes}) {
+    const parts = [], labels = [], worth = [1, 5, 25, 100, 500, 2500].find(v => cost / v <= 120) ?? 1e4, coins = min(150, Math.floor(cost / worth)), rings = [12, 16, 22], outer = people > 28 ? 2 : people > 12 ? 1 : 0;
+    parts.push(put('rug', 'can', 0, 0, 0, 4 + outer, .04, 2.9 + outer * .95, {mark:2, tone:.62}), put('foot', 'can', 0, .04, 0, .9, .4, .6, {mark:1}), put('table', 'can', 0, .44, 0, 2.7, .1, 1.6, {mark:3}), put('edge', 'can', 0, .5, 0, 2.76, .025, 1.66));
+    let seated = 0;
+    rings.forEach((seats, k) => {
+      const here = min(seats, people - seated); if (here <= 0) return; const rx = 1.62 + k * .5, rz = 1.08 + k * .46;
+      for (let i = 0; i < here; i++) {
+        const a = flat + (i + .5 * (k % 2)) / here * PI * 2, x = cos(a) * rx, z = sin(a) * rz, turn = atan2(x, z), key = `m${k}-${i}`;
+        parts.push(put(key + 'chair', 'box', x, .04, z, .26, .22, .24, {turn, mark:3, tone:.7}), put(key + 'back', 'box', x + sin(turn) * .13, .24, z + cos(turn) * .13, .26, .32, .04, {turn, mark:3, tone:.7}), put(key, 'person', x, .24, z, .22, .58, .19));
+        if (!k) parts.push(put(key + 'paper', 'box', cos(a) * 1.08, .52, sin(a) * .62, .15, .012, .19, {turn, tone:.95}));
+      }
+      seated += here;
+    });
+    // Ten coins to a pile, from the middle outwards.
+    const spots = [[0, 0], [-.27, .05], [.27, -.04], [-.13, .25], [.14, .26], [-.14, -.25], [.14, -.26], [-.54, .03], [.54, 0], [-.4, .27], [.41, .25], [-.4, -.23], [.41, -.25], [-.8, 0], [.8, 0]];
+    for (let i = 0; i < coins; i++) { const [x, z] = spots[Math.floor(i / 10) % spots.length]; parts.push(put('coin' + i, 'can', x + sin(i * 2.7) * .012, .525 + (i % 10) * .062, z + cos(i * 1.9) * .012, .24, .055, .24, {gold:1, mark:2})); }
+    // The clock at the end of the room. Its hand goes round once an hour.
+    parts.push(put('case', 'box', 0, 0, -2.3, .56, 1.3, .3, {mark:3}), put('face', 'can', 0, 1.32, -2.2, .78, .12, .78, {tilt:flat, mark:2}), put('hood', 'roof', 0, 1.73, -2.3, .7, .22, .36, {mark:1}));
+    const a = -(minutes % 60) / 60 * PI * 2; for (let q = 0; q < 4; q++) parts.push(put('hand' + q, 'box', -sin(a) * (.05 + q * .07), 1.32 + cos(a) * (.05 + q * .07) - .035, -2.05, .045, .07, .03, {lean:a, gold:1}));
+    labels.push({at:[0, 1.16 + (coins ? .1 : 0), 0], text:cost ? ' so far' : ' on the table', value:'$' + cost.toLocaleString('en-US'), gold:cost > 0});
+    if (coins) labels.push({at:[0, .04, 1.66 + outer * .48], foot:true, text:`Each coin is $${worth.toLocaleString('en-US')}`});
+    return {parts, labels, tip:.5, caption:`${people} people round a table with ${coins} coins on it. Each coin is ${worth} dollars.`};
   }
 };
 
@@ -413,6 +496,6 @@ export async function draw(host, name, result) {
   if (!await pressReady()) { host.hidden = true; return; }
   host.hidden = false;
   let model = stages.get(host);
-  if (!model) stages.set(host, model = stage(host, {yaw:({melons:-.22, factory:-.14, pipe:-.18, seesaws:-.2, terraces:-.24, coast:-.18, trains:-.3, tug:-.16, strata:-.3, pyramid:-.3, chains:-.2, leaks:-.2})[name] ?? -.32, room:[.475, .95, .09]}));
+  if (!model) stages.set(host, model = stage(host, {yaw:({melons:-.22, factory:-.14, pipe:-.18, seesaws:-.2, terraces:-.24, coast:-.18, trains:-.3, tug:-.16, strata:-.3, pyramid:-.3, chains:-.2, leaks:-.2, icebergs:-.22, benches:-.16, siege:-.3, meeting:-.22})[name] ?? -.32, room:[.475, .95, .09]}));
   model.show(builders[name](result));
 }

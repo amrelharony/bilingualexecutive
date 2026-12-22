@@ -7614,6 +7614,9 @@ END-IF."></textarea>
         </div>
     </div>
 
+    <!-- The table, with a coin added as the cost goes up -->
+    <div class="tool-model" x-effect="currentTab === 'ticker' && drawToolModel($el, 'meeting', { people: Number($data.attendees), cost: Math.floor($data.currentCost), minutes: Math.floor($data.elapsedSeconds / 60) })"></div>
+
     <!-- Controls & Inputs -->
     <div class="grid md:grid-cols-2 gap-4 md:gap-6">
 
@@ -7790,6 +7793,7 @@ END-IF."></textarea>
                 </details>
                 <button type="button" class="immune-secondary" @click="editAssessment()">Edit inputs</button>
             </section>
+            <div class="tool-model" x-effect="drawToolModel($el, 'siege', result)"></div>
             <section class="immune-card">
                 <h3>Response priorities</h3>
                 <p class="immune-note" x-text="result?.priorityRanked[0]?.urgency > 0 ? 'Ranked by threat severity, revenue exposure, and your capability gap.' : 'All urgency scores are zero. Review the exposure and capability estimates before prioritizing.'"></p>
@@ -9562,6 +9566,7 @@ END-IF."></textarea>
                         <p class="text-[10px] text-slate-400 uppercase mb-1">Aggregate Risk Level</p>
                         <h3 class="text-2xl font-bold font-mono" :class="result?.aggregateColor" x-text="result?.aggregateLevel + ' (' + result?.avgRisk + '/100)'"></h3>
                     </div>
+                    <div class="tool-model" x-effect="drawToolModel($el, 'icebergs', result)"></div>
 
                     <!-- Cost Breakdown -->
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -22067,6 +22072,7 @@ END-IF."></textarea>
                         <p class="text-base font-bold font-mono mb-1" :class="result?.verdictColor" x-text="result?.verdict"></p>
                         <p class="text-[11px] text-slate-400 mt-1" x-text="'Worst: ' + result?.worstEvent?.event + ' (' + result?.worstEvent?.pct24h + '%)'"></p>
                     </div>
+                    <div class="tool-model" x-effect="drawToolModel($el, 'benches', result)"></div>
                     <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
                         <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-3">% Silos Updated within 24h per Event</h4>
                         <canvas id="singleViewRadar"></canvas>

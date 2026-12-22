@@ -2368,7 +2368,9 @@ window.addEventListener('theme-changed', () => {
         // Some tools show their result as a live model as well (js/tool-results.js).
         drawToolModel(host, name, result) {
             if (!result) return;
-            const plain = JSON.parse(JSON.stringify(result));
+            const text = JSON.stringify(result), plain = JSON.parse(text);
+            if (host.dataset.shown === text) return;
+            if (name === 'meeting') host.dataset.shown = text; // This one is asked again every second.
             import(new URL('js/tool-results.js?v=1', document.baseURI)).then(({ draw }) => draw(host, name, plain)).catch(() => { host.hidden = true; });
         },
         // The quiz result as a bridge with a span for each question. A span opens its answer below.

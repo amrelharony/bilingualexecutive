@@ -79,7 +79,7 @@ document.addEventListener('alpine:init', () => {
                 siloAvgLag[s] = this.lifeEvents.reduce((sum, e) => sum + this.propagationHours[e][s], 0) / this.lifeEvents.length;
             });
 
-            this.result = { eventScores, empathyScore, worstEvent, broken, siloAvgLag, verdict, verdictColor };
+            this.result = { eventScores, empathyScore, worstEvent, broken, siloAvgLag, verdict, verdictColor, hours: JSON.parse(JSON.stringify(this.propagationHours)) };
 
             this.$nextTick(() => {
                 if (window.ChartHelpers) {
