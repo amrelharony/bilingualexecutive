@@ -59,7 +59,9 @@ function repertoire(chapter, view) {
   const file = prop && 'tool-actions/' + prop
   const rest = tool ? clip(file, '0', [], 0)
     : view === 'academy' ? clip('life/study', '1', [], 1)
-    : clip('life/reading', '1', [], 1)
+    // Face the reader between actions. The lowered eyelids and open book
+    // belong to the page-turn action rather than a permanent closed gaze.
+    : clip('life/reading', '0', [], 0)
   const poses = { ...gestures, rest, pickup: gestures.wave }
   if (file) {
     poses.watch = clip(file, '0123', [190, 350, 750, 850], 3)
@@ -81,6 +83,42 @@ function cellAt(file, index) {
   const x = (index % cols) * 100 / (cols - 1)
   const y = Math.floor(index / cols) * 100
   return { file, index, cols, position: x + '% ' + y + '%' }
+}
+
+// Registered head and wrist positions are in 192 × 256 stage units. On
+// several tools a sign moves the face toward one side of the canvas.
+function pressPose(x, y, rig) {
+  const [cx, cy] = rig?.p[0] || [96, 45]
+  const dx = Math.abs(x * 192 - cx)
+  const dy = y * 256 - cy
+  const head = (dx / 38) ** 2 + (dy / 41) ** 2
+  if (rig && [5,6].some(i => {
+    if (i === rig.occluded) return false
+    const [wx, wy] = rig.p[i]
+    const wrist = ((x * 192 - wx) / 22) ** 2 + ((y * 256 - wy) / 27) ** 2
+    return wrist <= 1 && wrist < head
+  })) return 'high-five'
+  if (dx > 16 && dx < 41 && dy >= -7 && dy < 30) return 'ear'
+  return head <= 1 || y < .36 ? 'pat' : y > .84 ? 'shoe' : 'high-five'
+}
+
+// Only use the open-eyed poses reviewed against the original drawings.
+// Never add a second lid over a downward gaze or an active prop.
+const blinkFrames = new Set([
+  'life/reading', 'life/study', 'tool-actions/cognitive', 'tool-actions/assessment',
+  'tool-actions/risksim', 'tool-actions/charter', 'tool-actions/guardrails',
+  'tool-actions/twoinbox', 'tool-actions/factsaudit', 'tool-actions/aikillswitch', 'tool-actions/roi'
+])
+function blinkTransform(rig) {
+  if (!rig || rig.fixedEyes || !blinkFrames.has(rig.file)) return
+  const [left, right] = rig.detail.eyes
+  if (Math.min(left.confidence, right.confidence) < .8) return
+  const [x,y] = left.iris, [u,v] = right.iris
+  const width = Math.hypot(u-x,v-y)
+  if (width < 18 || width > 28) return
+  // The two painted lids sit at (87,52) and (111,52) on the blink sheet.
+  return 'translate(' + (((x+u)/2-99)*100/192) + '%,' + (((y+v)/2-52)*100/256) +
+    '%) rotate(' + Math.atan2(v-y,u-x) + 'rad) scaleX(' + (width/24) + ')'
 }
 
 // Called only while enabled, visible and outside reduced-motion mode. Permission
@@ -253,7 +291,7 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
   figure.append(sprite)
   button.append(figure)
   let destroyed = false, visible = false, motion = false, stopMotion
-  let current, timer, held, upgrade, press
+  let current, timer, held, upgrade, press, rig, lids
   let ignoreClickUntil = 0
   rigReady.then(ready => {
     if (ready && !destroyed && !document.hidden) upgrade?.()
@@ -288,7 +326,19 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
       // Keep the original cell if canvas is unavailable or either import fails.
       sprite.style.background = surface ? '' :
         'url("' + image.src + '") ' + cell.position + ' / ' + cell.cols * 100 + '% 200% no-repeat'
-      if (ready) AmrSkeleton.draw(sprite, AmrSkeleton.bind(cell, still), surface, pose, track, beat, false)
+      lids?.remove()
+      lids = undefined
+      rig = ready && AmrSkeleton.bind(cell, still)
+      const transform = pose === 'rest' && surface && blinkTransform(rig)
+      if (transform) {
+        lids = document.createElement('span')
+        lids.className = 'amr-lid-anchor'
+        const mask = document.createElement('span')
+        mask.style.transform = transform
+        lids.append(mask)
+        sprite.append(lids)
+      }
+      if (ready) AmrSkeleton.draw(sprite, rig, surface, pose, track, beat, false)
       upgrade = ready ? undefined : draw
     }
     draw()
@@ -347,8 +397,7 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
     if (!expressive() || button.inert || held || button.closest?.('#mentor-chat')) return
     const box = sprite.getBoundingClientRect()
     const x = (event.clientX-box.left)/box.width, y = (event.clientY-box.top)/box.height
-    const ear = Math.abs(x-.5) > .082 && Math.abs(x-.5) < .212 && y >= .15 && y < .29
-    const pose = ear ? 'ear' : y < .36 ? 'pat' : y > .84 ? 'shoe' : 'high-five'
+    const pose = pressPose(x,y,rig)
     // Warm the exact contact sheet inside the hold delay, never on scroll.
     load(poses[pose].file)
     const controller = new AbortController()

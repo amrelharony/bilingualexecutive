@@ -7,8 +7,41 @@ globalThis.window = new EventTarget()
 const moduleURL = new URL('../human-ai/amr-figure.js', import.meta.url)
 const source = readFileSync(moduleURL, 'utf8')
   .replace(/import\('([^']+)'\)/g, (_, path) => "import('" + new URL(path, moduleURL) + "')")
-const code = source + '\nawait rigReady; export {repertoire, sustained, cellAt, followDevice}'
-const { repertoire, sustained, cellAt, followDevice } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
+const code = source + '\nawait rigReady; export {repertoire, sustained, cellAt, followDevice, pressPose, blinkTransform}'
+const { repertoire, sustained, cellAt, followDevice, pressPose, blinkTransform } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
+
+function restingRig(view, chapter) {
+  const {rest} = repertoire(chapter, view)
+  return window.AmrSkeleton.bind(cellAt(rest.file, rest.still))
+}
+
+test('Resting lids match the measured eyes and leave the page-turn and downward glances alone', () => {
+  for (const view of ['read','academy','tools','radar']) {
+    const rig = restingRig(view, 0)
+    assert.match(blinkTransform(rig), /^translate\([\d.%-]+,[\d.%-]+\) rotate\([\d.-]+rad\) scaleX\([\d.]+\)$/)
+    assert.equal(blinkTransform({...rig, fixedEyes:true}), undefined)
+  }
+  assert.equal(blinkTransform(restingRig('tools', 8)), undefined)
+  assert.equal(blinkTransform(window.AmrSkeleton.bind(cellAt('life/reading',1))), undefined)
+  assert.equal(blinkTransform(window.AmrSkeleton.bind(cellAt('life/reading',0),true)), undefined)
+})
+
+test('Press targets follow illustrated heads and hands across the reader, Academy and all tools', () => {
+  for (const view of ['read','academy','tools','radar','forge']) {
+    for (let chapter=0; chapter<=13; chapter++) {
+      const rig = restingRig(view,chapter)
+      const [x,y] = rig.p[0]
+      assert.equal(pressPose(x/192,(y-12)/256,rig), 'pat', rig.file)
+      for (const side of [-1,1]) {
+        // On the timer drawing the raised hand covers the screen-left ear.
+        const covered = rig.file === 'tool-actions/ticker' && side === -1
+        assert.equal(pressPose((x+side*23)/192,(y+14)/256,rig), covered?'high-five':'ear', rig.file)
+      }
+      for (const [wx,wy] of rig.p.slice(5,7)) assert.equal(pressPose(wx/192,wy/256,rig),'high-five',rig.file)
+      for (const [sx,sy] of rig.p.slice(11,13)) assert.equal(pressPose(sx/192,(sy+10)/256,rig),'shoe',rig.file)
+    }
+  }
+})
 
 test('Each chapter uses its own tool for focus, work, approval and inspection', () => {
   const props = new Set()
