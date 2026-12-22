@@ -1,6 +1,7 @@
 // Ray-march the scenes in scenes.mjs into relief maps, then print the plates.
 //   node scripts/art/bake.mjs [name ...] [--quick] [--prints] [--out=dir]
 // --prints keeps the reliefs and only prints the plates and proofs again, after a change to the ink.
+// Scenes marked still, such as the storeys of the bank, are only printed.
 // A proof is the scene at 56 pixels wide, kept inside series-art.css so that it shows from the first paint.
 // Needs Playwright with Chromium. It is not a dependency of the site or its build.
 // A relief is six grey panels in one image: normal x, normal y, depth, light
@@ -27,6 +28,7 @@ ${library}
 ${worlds}
 // Turn a point to face the reader, with the subject at the origin.
 vec3 view(vec3 p){const float c=${Math.cos(s.cam.az).toFixed(5)},s=${Math.sin(s.cam.az).toFixed(5)}; p.xz-=vec2(${near3([s.cam.target[0], s.cam.target[2]])}); return vec3(c*p.x-s*p.z,p.y,s*p.x+c*p.z);}
+${s.helpers || ''}
 vec2 subject(vec3 p){${s.map}}
 float crowd(vec3 e){float d=1e3; ${figures(set.people || [])} return d;}
 vec2 place(vec3 e){${set.world ? 'return ' + set.world + ';' : 'return vec2(1e3,0);'}}
@@ -52,7 +54,7 @@ void main(){
   if(h.y<.5) dim*=MARKS&&(e.x<0.||p.y<.2||${set.marks !== 'stone'})?marks(e,n,HERO?p.y<.2&&n.y>.9:ground,around||(HERO&&${set.marks !== 'metal'})):1.; dim*=skin(p,e,n);
   // Near things keep most of the depth range, so their outlines stay crisp.
   float deep=WORLD?(t<far?mix(1.,.34,clamp((t-near)/(far-near),0.,1.)):.34*exp(-(t-far)/11.)):clamp((far-t)/(far-near),0.,1.);
-  A=vec4(dot(n,r),dot(n,u),deep,ao*(.46+.54*sh)*dim); B=vec4(h.y,seen*(WORLD?1.:1.-smoothstep(far*.85,far*1.15,t)),0,1);
+  A=vec4(dot(n,r),dot(n,u),deep,ao*(.46+.54*sh)*dim); B=vec4(h.y,seen*(WORLD||${!!s.cut}?1.:1.-smoothstep(far*.85,far*1.15,t)),0,1);
 }`;
 
 // Keep only the picture itself. The colour profile around it is larger than the proof.
@@ -70,11 +72,11 @@ async function worker() {
   await page.addScriptTag({content: readFileSync(root + 'js/series-art.js', 'utf8')});
   while (jobs.length) {
     const name = jobs.shift(), scene = scenes[name], started = Date.now();
-    const [w, h] = scene.hero ? [1920, 1050] : [1760, 800];
+    const [w, h] = scene.size || (scene.hero ? [1920, 1050] : [1760, 800]);
     const scale = quick ? .4 : 1;
     try {
-      const made = await page.evaluate(async ({src, cam, w, h, ss, hero, relief: old}) => {
-        const size = hero ? {fill: .5, width: 1080, height: 590} : {width: 840, height: 560};
+      const made = await page.evaluate(async ({src, cam, w, h, ss, hero, crop, print, relief: old}) => {
+        const size = print || (hero ? {fill: .5, width: 1080, height: 590} : {width: 840, height: 560});
         const load = async src => { const image = new Image(); image.src = src; await image.decode(); return image; };
         const proofOf = async image => {
           const full = await load(SeriesArt.print(image, {fill: size.fill, width: Math.round(560 * w / h), height: 560, zoom: 1}));
@@ -94,11 +96,13 @@ async function worker() {
         g.drawBuffers([g.COLOR_ATTACHMENT0, g.COLOR_ATTACHMENT1]); g.viewport(0, 0, T, T);
         const u = (n, ...v) => g['uniform' + v.length + 'f'](g.getUniformLocation(prog, n), ...v);
         const [x, y, z] = cam.target, ce = Math.cos(cam.el);
-        u('size', W, H); u('target', x, y, z); u('eye', x + cam.dist * Math.sin(cam.az) * -ce, y + cam.dist * Math.sin(cam.el), z - cam.dist * Math.cos(cam.az) * ce);
+        // A crop is measured in hundredths of the full picture's height, from the middle of its top edge.
+        const tall = crop ? H * 100 / (crop[3] - crop[1]) : H, wide = crop ? 0 : W, left = crop ? crop[0] / 100 * tall : 0, below = crop ? tall - crop[3] / 100 * tall : 0;
+        u('size', wide, tall); u('target', x, y, z); u('eye', x + cam.dist * Math.sin(cam.az) * -ce, y + cam.dist * Math.sin(cam.el), z - cam.dist * Math.cos(cam.az) * ce);
         u('fov', cam.fov * Math.PI / 180); u('near', cam.near); u('far', cam.far);
         const sum = new Float32Array(w * h * 6), a = new Float32Array(T * T * 4), b = new Float32Array(T * T * 4);
         for (let oy = 0; oy < H; oy += T) for (let ox = 0; ox < W; ox += T) {
-          u('origin', ox, oy); g.drawArrays(g.TRIANGLES, 0, 3);
+          u('origin', ox + left, oy + below); g.drawArrays(g.TRIANGLES, 0, 3);
           g.readBuffer(g.COLOR_ATTACHMENT0); g.readPixels(0, 0, T, T, g.RGBA, g.FLOAT, a); g.readBuffer(g.COLOR_ATTACHMENT1); g.readPixels(0, 0, T, T, g.RGBA, g.FLOAT, b);
           for (let j = 0; j < T && oy + j < H; j++) for (let i = 0; i < T && ox + i < W; i++) {
             const k = (j * T + i) * 4, d = ((h - 1 - Math.floor((oy + j) / ss)) * w + Math.floor((ox + i) / ss)) * 6;
@@ -114,12 +118,12 @@ async function worker() {
         // The busiest scenes give up a little quality to stay near half a megabyte.
         let quality = hero ? .6 : .68, relief; do { relief = atlas.toDataURL('image/webp', quality); quality -= .05; } while (relief.length * .75 > 540e3 && quality > .3);
         const plate = SeriesArt.print(atlas, size);
-        return {relief, plate, proof: await proofOf(atlas)};
-      }, {src: shader(scene, settings[name]), cam: scene.cam, w: Math.round(w * scale), h: Math.round(h * scale), ss: quick ? 1 : 2, hero: !!scene.hero,
-        relief: prints ? 'data:image/webp;base64,' + readFileSync(out + '/' + name + '-relief.webp', 'base64') : ''});
+        return {relief: crop ? '' : relief, plate, proof: crop ? '' : await proofOf(atlas)};
+      }, {src: shader(scene, settings[name]), cam: scene.cam, w: Math.round(w * scale), h: Math.round(h * scale), ss: quick ? 1 : 2, hero: !!scene.hero, crop: scene.crop, print: scene.print,
+        relief: prints && !scene.still ? 'data:image/webp;base64,' + readFileSync(out + '/' + name + '-relief.webp', 'base64') : ''});
       const save = (file, url) => { const data = Buffer.from(url.split(',')[1], 'base64'); writeFileSync(out + '/' + file, data); return Math.round(data.length / 1024) + ' KB'; };
-      proofs[name] = bare(made.proof);
-      console.log(name, 'relief', made.relief ? save(name + '-relief.webp', made.relief) : 'kept', 'print', scene.hero && (!quick || prints) ? 'not needed' : save(name + '.webp', made.plate), Math.round((Date.now() - started) / 1000) + 's');
+      if (made.proof) proofs[name] = bare(made.proof);
+      console.log(name, 'relief', made.relief ? save(name + '-relief.webp', made.relief) : scene.still ? 'not needed' : 'kept', 'print', scene.hero && !scene.print && (!quick || prints) ? 'not needed' : save(name + '.webp', made.plate), Math.round((Date.now() - started) / 1000) + 's');
     } catch (e) { failed++; console.error(name, e.message.slice(0, 700)); }
   }
   await browser.close();

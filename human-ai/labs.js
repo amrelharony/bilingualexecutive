@@ -57,18 +57,14 @@ const marks = [
   '<path d="M13 5H4v14h9m-3-7h11m-4-4 4 4-4 4"/>',
   '<path d="m3 17 6-6 4 4 8-9m-6 0h6v6"/>'
 ]
-function directory(root,view,apps) {
+function directory(root,view,apps,setScene) {
   const diagnostic = view === 'radar'
   const name = diagnostic ? 'Radar' : 'Forge'
   document.title = name+' · Leading Human–AI Teams'
-  const head = el('header','lab-hero')
-  head.innerHTML = '<div><p class="kicker">Book 02 · '+(diagnostic?'Diagnostics':'Builders')+'</p><h1>'+name+'</h1><p>'+
+  const head = el('header')
+  head.innerHTML = '<p class="kicker">Book 02 · '+(diagnostic?'Diagnostics':'Builders')+'</p><h1>'+name+'</h1><p>'+
     (diagnostic ? 'Test how your team would handle a change in demand, access or cost. Take the findings into Forge.' :
-      'Build an agreement, test plan or investment memo your team can review. Start with your own details or work through an example.')+
-    '</p></div><div class="lab-art" aria-hidden="true"></div>'
-  get(head,'.lab-art').innerHTML = diagnostic ?
-    '<svg viewBox="0 0 230 160"><g transform="translate(115 80)" stroke="currentColor" fill="none"><circle r="73"/><circle r="53"/><circle r="32"/><circle r="12"/><path d="M0 -80V80M-84 0H84M-56 -56 56 56M-56 56 56 -56" opacity=".56"/><path d="M0 0L39 -62A73 73 0 0 1 71 17Z" fill="#68cbbc" opacity=".45"/><g fill="#f2ba6b" stroke="none"><circle cx="43" cy="-21" r="5"/><circle cx="-37" cy="15" r="4"/><circle cx="17" cy="32" r="4"/></g></g></svg>':
-    '<svg viewBox="0 0 230 160"><g transform="translate(115 84)" stroke="currentColor" fill="none"><path d="m-80 25 80-40 80 40-80 40z" fill="#18675f"/><path d="m-80 0 80-40 80 40-80 40z" fill="#24867c"/><path d="m-80-25 80-40 80 40-80 40z" fill="#91d5c2"/><path d="m-48-26 44-22m-29 30 44-22m-29 30 27-13" stroke="#194845" stroke-width="3"/><path d="m15-12 32-16 9 5-31 16z" fill="#f8bf72"/></g></svg>'
+      'Build an agreement, test plan or investment memo your team can review. Start with your own details or work through an example.')+'</p>'
   const grid = el('div','lab-grid')
   apps.forEach((app,index)=>{
     const item = go('',labUrl(view,app),'lab-card')
@@ -82,6 +78,7 @@ function directory(root,view,apps) {
     grid.append(item)
   })
   root.append(head,grid)
+  setScene?.(head,'b2-'+view)
 }
 function fieldControl(field) {
   const item = el('div','lab-field')
@@ -598,9 +595,9 @@ function studio(root,view,app,index) {
   move(0,false)
   return model
 }
-export function mountLabs(root,view,slug,apps) {
+export function mountLabs(root,view,slug,apps,setScene) {
   const index = apps.findIndex(app=>app.id===slug)
   root.dataset.collection=view
-  if (index===-1) { directory(root,view,apps); return null }
+  if (index===-1) { directory(root,view,apps,setScene); return null }
   return studio(root,view,apps[index],index)
 }

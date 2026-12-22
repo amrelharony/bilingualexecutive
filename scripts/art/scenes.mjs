@@ -55,6 +55,7 @@ const S = (cam, map) => ({cam, map});
 const cam = (target, az, el, dist, fov, near, far) => ({target, az, el, dist, fov, near, far});
 
 import {worlds, settings} from './worlds.mjs';
+import {cutaway, storey} from './cutaway.mjs';
 export {worlds, settings};
 
 export const scenes = {
@@ -525,6 +526,93 @@ export const scenes = {
     vec3 g=p-vec3(0,.46,0); g.xz*=rot(.72); float gn=max(max(dot(g.xy-vec2(1.12,0),normalize(vec2(.95,1.05))),-g.x-.12),max(abs(g.z)-.035,-g.y)); gn=max(gn,-(length(g.xy-vec2(.28,.36))-.2)); gn=min(gn,length(g-vec3(-.1,1.3,0))-.09); 
     return U(S(d*.85),G(gn*.85));`),
 
+  // ---------- Book 2's own rooms ----------
+  'b2-radar': S(cam([0, 2.25, 0], .3, .13, 10.6, 34, 6.4, 13.8), `
+    // Seen early, far out: a lighthouse on its rock
+    float sea=.12*sin(p.x*2.3+p.z*.8)+.06*sin(p.x*5.1-p.z*2.6)+.03*sin(p.z*7.+p.x*3.); float d=(p.y-.2-sea)*.7; float l=length(p.xz),a=atan(p.z,p.x);
+    float rk=ell(p-vec3(0,-.1,0),vec3(2.35,1.05,1.7))+.13*sin(p.x*5.+p.y*3.)*sin(p.z*6.+1.)+.07*sin(p.x*13.+p.z*4.)*sin(p.y*12.)+.03*sin(p.x*29.)*sin(p.z*31.+p.y*20.); rk=min(rk,ell(p-vec3(-2.7,.05,.6),vec3(.7,.42,.5))+.08*sin(p.x*11.)*sin(p.z*9.)); rk=min(rk,ell(p-vec3(2.6,.0,-.5),vec3(.6,.36,.45))+.07*sin(p.x*12.)*sin(p.z*10.)); d=min(d,rk*.55);
+    // foam where the sea meets the rock
+    d=min(d,(length(vec2(l*(1.+.16*sin(a*3.))-2.3,p.y-.26))-.07+.05*sin(a*31.+p.y*9.))*.5);
+    vec3 q=p-vec3(0,.82,0); float y=clamp(q.y/2.6,0.,1.); float R=.72-.3*y+.09*(1.-y)*(1.-y); float t=max(l-R,abs(q.y-1.3)-1.3); 
+    t+=.012*smoothstep(.02,0.,abs(rep(q.y,.17))); float w=floor((q.y-.35)/.75+.5); vec2 wp=vec2(a+1.35+w*.5,q.y-.35-w*.75); t=max(t,-max(archway(vec2(wp.x*R,wp.y+.12),.075,.16),R-.12-l)); 
+    d=min(d,t*.85); d=min(d,rcyl(q-vec3(0,.03,0),.95,.08,.03)); d=min(d,tube(q-vec3(0,.9,0),.6,.05,.04)); d=min(d,tube(q-vec3(0,1.75,0),.51,.045,.035));
+    // gallery, lamp room and dome
+    vec3 g=q-vec3(0,2.62,0); d=min(d,cone(g-vec3(0,-.07,0),.44,.66,.09)); d=min(d,rcyl(g-vec3(0,.05,0),.7,.04,.015)); vec4 f=fan(g,24.); d=min(d,cyl(f.xyz-vec3(.65,.22,0),.013,.17)); d=min(d,tor(g-vec3(0,.38,0),.65,.02)); d=min(d,tor(g-vec3(0,.24,0),.65,.011)); 
+    f=fan(g,10.); d=min(d,box(f.xyz-vec3(.41,.42,0),vec3(.018,.36,.018))); d=min(d,tube(g-vec3(0,.12,0),.41,.03,.05)); d=min(d,tube(g-vec3(0,.78,0),.42,.045,.035)); vec3 h=g-vec3(0,.8,0); float dm=max(length(h*vec3(1,1.15,1))-.47,-h.y); dm+=.012*abs(sin(a*8.)); d=min(d,dm); d=min(d,length(h-vec3(0,.46,0))-.075); d=min(d,cap(h,vec3(0,.45,0),vec3(0,.95,0),.016)); d=min(d,cap(h,vec3(-.16,.74,0),vec3(.2,.74,0),.014));
+    vec2 r=S(d); vec3 o=g-vec3(0,.43,0); float lamp=length(o)-.2; r=U(r,G(min(lamp,tube(vec3(o.x,abs(o.y)-.1,o.z),.24,.02,.015)))); 
+    // two bundles of rays, turning
+    vec3 b=o; b.xz*=rot(-.5); b.xy*=rot(-.05); float sg=sign(b.x); b.x=abs(b.x); float an=atan(length(b.yz),b.x); float ph=atan(b.z,b.y); vec3 c=vec3(b.x,b.yz); float cone1=length(b.yz)/max(b.x,.01); 
+    float ry=1e3; for(int i=0;i<9;i++){ float k=float(i); vec3 e=normalize(vec3(1.,.021*(k-4.)*1.5,.16*sin(k*2.1)*.5)); ry=min(ry,cap(b,e*.62,e*(3.1+1.4*hash(k+3.*sg)),.006+.006*min(length(b),4.)*.6)); } r=U(r,G(ry));
+    // the keeper's house and steps
+    vec3 k=p-vec3(-1.12,.78,-.35); k.xz*=rot(.25); float hs=box(k-vec3(0,.25,0),vec3(.42,.3,.3)); hs=max(hs,-box(vec3(abs(k.x)-.2,k.y-.3,k.z+.3),vec3(.07,.09,.04))); hs=min(hs,max(dot(vec2(abs(k.z),k.y-.55),normalize(vec2(.75,1.)))-.27,max(.5-k.y,abs(k.x)-.48))); hs=min(hs,box(k-vec3(.25,.82,.05),vec3(.07,.18,.07))); r=U(r,S(hs));
+    for(int i=0;i<7;i++){ float n=float(i); r=U(r,S(box(p-vec3(.55+n*.17,.8-n*.09,-1.1-n*.06),vec3(.12,.05,.2)))); }
+    // a buoy, and a boat coming in
+    vec3 u=p-vec3(1.75,.28,-2.2); u.xy*=rot(.16); float by=cone(u-vec3(0,.02,0),.26,.3,.1); by=min(by,cone(u-vec3(0,.38,0),.2,.05,.27)); by=min(by,tor(u-vec3(0,.12,0),.29,.04)); r=U(r,S(by)); r=U(r,G(length(u-vec3(0,.74,0))-.075));
+    u=p-vec3(-2.45,.27,-1.5); u.xz*=rot(.35); u.xy*=rot(-.08); float bt=max(ell(u-vec3(0,.12,0),vec3(.75,.32,.26)),u.y-.12-.12*u.x*u.x); bt=max(bt,-ell(u-vec3(0,.2,0),vec3(.62,.24,.19))); bt=min(bt,cap(u,vec3(.05,0,0),vec3(.05,1.35,0),.022)); vec3 sl=vec3(u.x-.05,u.y-.75,u.z+.1*cos(u.y*2.)); bt=min(bt,max(max(sl.x-.52*(1.-(u.y-.3)/1.05),-sl.x+.03),max(abs(sl.z)-.014,abs(sl.y)-.5))); bt=min(bt,max(max(-sl.x-.38*(1.-(u.y-.3)/.85),sl.x+.03),max(abs(sl.z)-.014,abs(sl.y+.05)-.4))); r=U(r,S(bt*.8)); return r;`),
+
+  'b2-forge': {...S(cam([0, 1.6, -.55], .72, .25, 9.4, 34, 5.8, 12.6), `
+    // A hand press: type in the bed, paper on the line
+    float d=p.y; vec3 x=vec3(abs(p.x),p.yz); d=min(d,rbox(p-vec3(0,.12,0),vec3(1.25,.12,.85),.04)); 
+    // two carved cheeks, a head and a winter
+    vec3 c=x-vec3(.92,1.75,0); float ck=rbox(c,vec3(.15,1.6,.24),.03); ck=min(ck,rbox(c-vec3(0,-1.42,0),vec3(.2,.2,.34),.03)); ck=max(ck,-box(vec3(c.x-.15,rep(c.y,.8),c.z),vec3(.03,.32,.13))); ck=min(ck,rbox(c-vec3(0,1.5,0),vec3(.21,.12,.3),.03)); ck=min(ck,length(c-vec3(0,1.75,0))-.15); d=min(d,ck);
+    d=min(d,rbox(p-vec3(0,3.05,0),vec3(1.05,.22,.27),.05)); float cr=max(length(p.xy-vec2(0,3.0))-.75,max(3.2-p.y,abs(p.z)-.12)); cr=max(cr,-(length(p.xy-vec2(0,3.42))-.17)); d=min(d,cr); d=min(d,rbox(p-vec3(0,.98,0),vec3(.95,.12,.24),.03)); d=min(d,rbox(p-vec3(0,2.42,0),vec3(.9,.09,.2),.03));
+    // screw, bar and platen
+    vec3 s=p-vec3(0,2.35,0); float an=atan(s.z,s.x); float sc=max(length(s.xz)-.13-.022*sin(an*2.+s.y*46.),abs(s.y)-.62); d=min(d,sc*.7); d=min(d,rcyl(p-vec3(0,2.05,0),.2,.09,.02)); vec3 b=p-vec3(0,2.05,0); b.xz*=rot(.75); d=min(d,cap(b,vec3(0,0,0),vec3(-1.6,.03,0),.045)); d=min(d,cap(b,vec3(-1.35,.03,0),vec3(-1.75,.03,0),.075)); d=min(d,length(b-vec3(-1.78,.03,0))-.09);
+    d=min(d,rbox(p-vec3(0,1.68,0),vec3(.5,.1,.42),.03)); for(int i=0;i<2;i++) d=min(d,cyl(vec3(x.x-.36,p.y-1.95,p.z),.03,.28));
+    // rails run out to the reader, carrying the bed
+    d=min(d,box(vec3(x.x-.42,p.y-1.2,p.z+.55),vec3(.05,.06,2.0))); vec3 lg=vec3(x.x-.42,p.y-.6,p.z+2.3); d=min(d,rbox(lg,vec3(.07,.6,.09),.02)); d=min(d,box(lg+vec3(.42,.35,0),vec3(.42,.04,.05))); vec3 h=(p-vec3(.62,1.12,-1.15)); d=min(d,cyl(h.yxz,.045,.2)); vec4 f=fan(h.yxz-vec3(0,.2,0),4.); d=min(d,cap(f.xyz,vec3(0),vec3(.36,0,0),.026)); d=min(d,length(f.xyz-vec3(.36,.06,0))-.05); d=min(d,tor(h.yxz-vec3(0,.2,0),.2,.025));
+    vec3 q=p-vec3(0,1.33,-1.35); float bd=rbox(q,vec3(.56,.07,.72),.02); bd=max(bd,-box(q-vec3(0,.06,0),vec3(.49,.05,.65))); d=min(d,bd); vec2 r=S(d);
+    float ln=rep(q.z,.115),li=floor(q.z/.115+.5),wd=rep(q.x+hash(li)*.05,.062+.03*hash(li+3.)); float ty=box(vec3(wd,q.y-.05,ln),vec3(.022,.045,.036)); ty=max(ty,max(abs(q.x)-.45+.3*step(.72,hash(li+9.))*step(0.,q.x),abs(q.z)-.6)); r=U(r,G(ty*.7));
+    // the tympan stands open with a sheet pinned to it
+    vec3 t=p-vec3(0,1.42,-2.06); t.yz*=rot(.62); float ty2=rbox(t-vec3(0,.66,0),vec3(.54,.66,.03),.015); ty2=max(ty2,-box(t-vec3(0,.66,-.03),vec3(.46,.58,.02))); r=U(r,S(ty2)); 
+    // printed sheets drying overhead
+    vec3 w=p-vec3(0,3.0,.95); float cat=3.02-.05*(1.-p.x*p.x*.05); r=U(r,S(max(length(vec2(p.y-3.02,w.z))-.014,abs(p.x)-3.4))); float n=clamp(floor(p.x/.86+.5),-4.,4.); vec3 e=vec3(p.x-n*.86,p.y-2.55,w.z+.05*sin(p.y*4.+n*2.)); if(abs(n)>1.5){ float sh=box(e,vec3(.33,.46,.012)); float l2=rep(e.y,.09); sh+=.006*step(abs(l2),.022)*step(abs(e.x),.25)*step(e.y,.3); r=U(r,S(sh*.8)); r=U(r,S(rbox(e-vec3(0,.46,0),vec3(.03,.07,.03),.01))); }
+    // cases of type and a pile of paper
+    vec3 k=p-vec3(2.0,0,-1.9); k.xz*=rot(.5); float cs=rbox(k-vec3(0,.55,0),vec3(.62,.55,.42),.02); vec3 dr=vec3(k.x,rep(k.y-.1,.17),k.z+.42); cs=min(cs,rbox(dr,vec3(.55,.065,.03),.01)+step(1.02,k.y)); cs=min(cs,length(vec3(abs(k.x)-.25,dr.y,dr.z+.04))-.026+step(1.02,k.y)); vec3 to=k-vec3(0,1.28,.05); to.yz*=rot(-.45); float tr=rbox(to,vec3(.66,.05,.46),.01); tr=max(tr,-box(vec3(rep(to.x,.147),to.y-.05,rep(to.z,.15)),vec3(.062,.035,.063))); cs=min(cs,tr); r=U(r,S(cs));
+    vec3 m=p-vec3(-2.1,0,.55); m.xz*=rot(.9); float pl=rbox(m-vec3(0,.12,0),vec3(.62,.12,.48),.02); float pk=clamp(floor((m.y-.24)/.028),0.,26.); pl=min(pl,box(m-vec3(.03*(hash(pk)-.5),.24+(pk+.5)*.028,.03*(hash(pk+5.)-.5)),vec3(.5,.0115,.37))); r=U(r,S(pl*.8));
+    // two ink balls on the stack
+    vec3 i1=m-vec3(-.12,1.13,0.); i1.xz*=rot(.4); float ib=length(i1*vec3(1,1.3,1))-.17; ib=min(ib,cap(i1,vec3(0,.1,0),vec3(0,.38,0),.035)); ib=min(ib,length(i1-vec3(0,.42,0))-.055); r=U(r,S(ib*.8)); return r;`), skin: `return abs(p.z-.95)<.14&&p.y>2.02&&p.y<3.&&abs(n.z)>.8?2.1:1.;`},
+
+  'b2-tools': S(cam([0, 1.55, 0], .35, .24, 9.2, 34, 5.8, 12.2), `
+    // Instruments for thirteen decisions, laid out on one bench
+    float d=p.y; float bt=rbox(p-vec3(0,.36,0),vec3(3.1,.07,1.55),.02); bt+=.008*smoothstep(.02,0.,abs(rep(p.z,.42))); vec3 lg=vec3(abs(p.x)-2.75,p.y-.16,abs(p.z)-1.25); bt=min(bt,rbox(lg,vec3(.12,.17,.12),.02)); d=min(d,bt); vec3 q=p-vec3(0,.43,0); 
+    // a sheet, with the circle being drawn
+    d=min(d,box(q-vec3(-.2,.008,-.1),vec3(1.75,.008,1.25))); float l=length(q.xz-vec2(-.55,-.1)); d=min(d,max(abs(l-.95)-.014,abs(q.y-.02)-.012)); d=min(d,max(abs(l-.62)-.007,abs(q.y-.02)-.008)); d=min(d,max(min(abs(q.z+.1),abs(q.x+.55))-.006,max(l-1.12,abs(q.y-.02)-.008)));
+    // the compass, standing open
+    vec3 c=q-vec3(-.55,0,-.1); vec3 tp=vec3(.42,2.75,.12); vec3 a=vec3(0,0,0),b=vec3(.95,0,.0); float cp=cap(c,vec3(.0,.02,0),vec3(.02,.35,.01),.018); vec3 am=mix(a,tp,.12),bm=mix(b,tp,.12); cp=min(cp,cap(c,am,tp,.075-.02*clamp(1.-c.y/2.7,0.,1.))); cp=min(cp,cap(c,mix(b,tp,.02),bm,.025)); cp=min(cp,cap(c,bm,tp,.075-.02*clamp(1.-c.y/2.7,0.,1.))); cp=min(cp,length(c-am)-.09); cp=min(cp,length(c-mix(a,tp,.5))-.1); cp=min(cp,length(c-mix(b,tp,.5))-.1); cp=min(cp,length(c-bm)-.09); d=min(d,cp); vec3 ar=c-vec3(.52,0,0); vec2 wh=vec2(length(vec2(c.x-.33,c.y-.2))-1.0,c.z-.05); d=min(d,max(length(wh)-.026,max(.75-c.y,abs(c.x-.47)-.5))); 
+    vec2 r=S(d); vec3 hd=c-tp; r=U(r,G(min(rcyl(hd.xzy,.17,.1,.02),min(tor(hd.xzy,.17,.035),rcyl(hd-vec3(0,.33,0),.065,.18,.02))))); 
+    // a caliper holding a gear
+    vec3 k=q-vec3(1.55,.0,.35); vec3 g=k-vec3(0,.62,0); g.xz*=rot(-.25); d=gear(g.xzy,.5,.11,22.,5.); vec3 v=k-vec3(0,.62,0); v.xz*=rot(-.25); float bm2=rbox(v-vec3(.35,.72,0),vec3(1.15,.085,.045),.01); vec3 tk=vec3(rep(v.x,.07),v.y-.76,v.z+.045); bm2=min(bm2,box(tk,vec3(.008,.04,.012))+step(1.05,abs(v.x-.35))); bm2=min(bm2,rbox(v-vec3(-.63,.22,0),vec3(.09,.62,.045),.01)); bm2=min(bm2,rbox(v-vec3(.63,.22,0),vec3(.09,.62,.045),.01)); bm2=min(bm2,rbox(v-vec3(.78,.72,0),vec3(.28,.14,.075),.02)); bm2=min(bm2,rcyl((v-vec3(.88,.92,0)),.07,.09,.02)); d=min(d,bm2); d=min(d,rbox(k-vec3(0,.05,0),vec3(.42,.05,.2),.02)); r=U(r,S(d));
+    // set square leaning on a rack, level, plumb line, pencils
+    vec3 t=q-vec3(-2.05,.0,.55); t.xz*=rot(.45); t.yz*=rot(-.16); float ts=max(max(-t.x-.62,-t.y),max(dot(t.xy-vec2(.62,0),normalize(vec2(1.85,1.24))),abs(t.z)-.035)); ts=max(ts,-max(max(-t.x-.4,.22-t.y),dot(t.xy-vec2(.22,.22),normalize(vec2(1.85,1.24))))); r=U(r,S(ts));
+    vec3 e=q-vec3(-1.5,.09,-1.12); e.xz*=rot(.1); float lv=rbox(e,vec3(.72,.09,.08),.02); lv=max(lv,-box(e-vec3(0,.09,0),vec3(.17,.04,.05))); vec3 vi=(e-vec3(0,.075,0)).yxz; lv=min(lv,rcyl(vi,.035,.15,.02)); r=U(r,S(lv)); r=U(r,G(ell(e-vec3(.02,.1,0),vec3(.045,.025,.03))));
+    e=q-vec3(.75,.05,-1.15); e.xz*=rot(-.22); for(int i=0;i<3;i++){ vec3 u=e-vec3(0,0,float(i)*.13); u.xz*=rot(.05*float(i)); vec4 f=fan(u.yxz,6.); float pn=max(f.x-.042,abs(u.x)-.55); vec3 ti=vec3(u.x-.64,u.y,u.z); pn=min(pn,cone(ti.yxz,.042,.004,.09)); pn=min(pn,rcyl(vec3(u.y,u.x+.6,u.z),.046,.06,.01)); r=U(r,S(pn)); }
+    // the plumb line on its stand
+    vec3 s=q-vec3(2.6,0,-.45); float st=rcyl(s-vec3(0,.05,0),.32,.05,.02); st=min(st,cyl(s-vec3(.18,1.1,0),.035,1.1)); st=min(st,cap(s,vec3(.18,2.2,0),vec3(-.35,2.2,0),.03)); st=min(st,cap(s,vec3(.18,1.9,0),vec3(-.08,2.2,0),.02)); st=min(st,cap(s,vec3(-.35,2.2,0),vec3(-.35,.95,0),.009)); r=U(r,S(st)); vec3 o=s-vec3(-.35,.72,0); float pb=min(cone(o,.012,.13,.16),max(length(o-vec3(0,.16,0))-.13,.16-o.y)); pb=min(pb,rcyl(o-vec3(0,.3,0),.04,.05,.01)); r=U(r,G(pb));
+    // screws and a spanner near the edge
+    for(int i=0;i<5;i++){ float n=float(i); vec3 u=q-vec3(2.0+.23*n,.05,-1.05+.12*sin(n*2.)); u.xz*=rot(n*1.3); float an=atan(u.z,u.y); float sw=max(length(u.yz)-.036-.008*sin(an+u.x*90.),abs(u.x)-.13); sw=min(sw,rcyl(vec3(u.y,u.x+.15,u.z),.07,.025,.01)); r=U(r,S(sw*.7)); }
+    return r;`),
+
+  'b2-academy': S(cam([0, 1.05, -.1], .16, .4, 9.6, 34, 6., 13), `
+    // A lecture theatre: rising benches around one open book
+    float d=p.y; vec3 q=p-vec3(0,0,-.75); float l=length(q.xz),a=atan(q.z,q.x); float back=step(-.12,q.z);
+    // tiers climb away from the reader
+    float n=clamp(floor((l-1.15)/.46),0.,4.); float th=(n+1.)*.27; float ti=max(max(1.15-l,l-3.45),p.y-th); for(int i=0;i<2;i++){ } ti=max(ti,-(q.z+.12)); float ai=abs(rep(a-PI*.5,PI/3.))*l; float aisle=.17; 
+    float nx=clamp(n+1.,0.,4.); float ti2=max(max(1.15+nx*.46-l,l-3.45),p.y-(nx+1.)*.27); ti=min(ti,max(ti2,-(q.z+.12))); d=min(d,ti*.8);
+    // steps in the aisles
+    float sp=max(ai-aisle,max(max(1.02-l,l-3.4),max(p.y-(floor((l-1.02)/.23)+1.)*.135,-(q.z+.12)))); d=min(d,sp*.7);
+    // desks, with someone behind most of them
+    vec2 r; float R=1.15+n*.46; float cnt=floor(R*5.2); vec4 f=fan(q,cnt*2.); vec3 u=f.xyz-vec3(R+.1,th,0); float on=step(aisle+.16,ai)*step(.15,q.z); 
+    float ds=max(max(abs(l-R-.07)-.025,abs(p.y-th-.13)-.13),max(-(q.z+.02),aisle+.04-ai)); ds=min(ds,max(max(abs(l-R-.1)-.085,abs(p.y-th-.27)-.014),max(-(q.z+.02),aisle+.04-ai))); d=min(d,ds*.8);
+    float who=hash(f.w*1.7+n*7.3); if(on>.5&&who>.16){ vec3 o=u-vec3(.23,.0,0); float b=ell(o-vec3(0,.3,0),vec3(.075,.16,.105)); b=smin(b,cap(o,vec3(0,.42,0),vec3(0,.5,0),.025),.03); b=min(b,ell(o-vec3(-.01,.565,0),vec3(.052,.066,.05))); vec3 m=vec3(o.x,o.y,abs(o.z)); b=min(b,cap(m,vec3(0,.38,.1),vec3(-.1,.3,.07),.026)); if(who>.7) b=min(b,box(o-vec3(-.13,.31,0),vec3(.05,.012,.055))); if(who<.32) b=min(b,cap(o,vec3(0,.4,.1),vec3(-.02,.7,.13),.022)); d=min(d,max(b,-(1e-3))*.8); }
+    // the back wall of the theatre, with a colonnade
+    f=fan(q,28.); float cw=max(tube(q-vec3(0,.0,0),3.62,.1,1.62),-(q.z-.0)); d=min(d,cw); if(q.z>.1){ vec3 c=f.xyz-vec3(3.5,1.35,0); d=min(d,column(c,1.15,.075)); d=min(d,max(tube(q-vec3(0,2.58,0),3.52,.17,.07),-(q.z))); d=min(d,length(f.xyz-vec3(3.52,2.72,0))-.06); }
+    // the floor, a demonstration bench and the speaker
+    d=min(d,rcyl(q-vec3(0,.05,-.15),.98,.05,.015)); vec3 b=q-vec3(0,.1,-.2); d=min(d,rcyl(b-vec3(0,.05,0),.34,.05,.02)); d=min(d,cone(b-vec3(0,.36,0),.17,.09,.28)); d=min(d,rcyl(b-vec3(0,.65,0),.15,.03,.01)); r=S(d);
+    vec3 e=b-vec3(0,.72,0); e.yz*=rot(.42); float x1=abs(e.x); float pg=max(max(abs(e.y-.05-.075*sin(min(x1*4.6,PI)))-.028,x1-.52),abs(e.z)-.36); pg+=.004*sin(e.y*200.); r=U(r,G(pg*.6)); r=U(r,S(rbox(e-vec3(0,-.0,0),vec3(.56,.022,.4),.01)));
+    // a globe and a skeleton clock beside the bench
+    vec3 g=q-vec3(-.72,.1,-.62); float gl=length(g-vec3(0,.42,0))-.2+.01*sin(g.x*31.)*sin(g.y*27.)*sin(g.z*29.); gl=min(gl,tor((g-vec3(0,.42,0)).xzy,.25,.018)); gl=min(gl,cone(g-vec3(0,.09,0),.17,.04,.09)); r=U(r,S(gl)); g=q-vec3(.75,.1,-.6); gl=box(g-vec3(0,.05,0),vec3(.22,.05,.12)); gl=min(gl,box(vec3(g.x,g.y-.33,g.z),vec3(.02,.28,.02))); gl=min(gl,gear((g-vec3(0,.5,-.03)).xzy,.2,.025,18.,4.)); gl=min(gl,gear((g-vec3(.18,.3,-.03)).xzy,.12,.025,12.,4.)); r=U(r,S(gl)); return r;`),
+
   // ---------- Sections ----------
   academy: S(cam([0, 1.15, 0], .3, .38, 8.4, 34, 5.5, 11.5), `
     // An open book on a stack, with a reading lamp
@@ -570,3 +658,7 @@ export const scenes = {
     vec3 k=p-vec3(0,.42,-1.35); k.yz*=rot(-.5); float ds=rbox(k,vec3(2.3,.1,.5),.04); vec3 ks=vec3(repc(k.x+.95,.32,3.),k.y-.1,k.z); ds=max(ds,-box(ks,vec3(.02,.05,.34))); ds=min(ds,rbox(vec3(ks.x,ks.y-.07,ks.z-.24*sin(floor((k.x+.95)/.32+.5)*2.1)),vec3(.075,.06,.05),.02)+step(1.2,abs(k.x+.95))); 
     vec3 dl=vec3(repc(k.x-1.2,.62,1.),k.y-.13,k.z+.12); ds=min(ds,rcyl(dl,.23,.05,.02)); vec4 f=fan(dl,24.); ds=min(ds,box(f.xyz-vec3(.27,-.02,0),vec3(.025,.02,.008))); ds=min(ds,box(dl-vec3(0,.06,.1),vec3(.012,.02,.1))); ds=min(ds,cyl(vec3(rep(k.x-1.2,.155),k.y-.12,k.z-.33),.045,.05)+step(.85,abs(k.x-1.2))); r=U(r,S(ds)); r=U(r,S(rbox(p-vec3(0,.2,-1.4),vec3(2.35,.2,.42),.03))); return r;`),
 };
+
+// ---------- The bank itself ----------
+scenes.bank = cutaway(scenes);
+for (let n = 1; n < 6; n++) scenes['storey-' + n] = storey(scenes.bank, n);

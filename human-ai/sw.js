@@ -18,7 +18,7 @@ const bundle = new Set([
 ].map(path=>new URL(path,root).href))
 const artCache = 'human-ai-companion-v1'
 const shared = new Set([
-  '/assets/series-art.css?v=4', '/js/series-art.js?v=4',
+  '/assets/series-art.css?v=5', '/js/series-art.js?v=5',
   '/assets/amr-network.css?v=mobile-2', '/js/amr-network.js', '/js/series-theme.js',
   '/js/mascot/amr-proportions.js?v=11-1',
   '/assets/amr-tilt.css?v=1', '/js/mascot/amr-tilt.js?v=1',
@@ -29,7 +29,7 @@ const shared = new Set([
   '/js/vendor/qrcode-generator-2.0.4.mjs'
 ])
 const atlas = /^\/assets\/companion\/(?:[a-z0-9-]+\/)?[a-z0-9-]+\.webp$/
-const plate = /^\/assets\/plates\/b2-(?:0[1-9]|1[0-3])(?:\.webp|-relief\.webp\?v=4)$/
+const plate = /^\/assets\/plates\/(?:b2-(?:0[1-9]|1[0-3]|tools|academy|radar|forge)|storey-[1-5])(?:\.webp|-relief\.webp\?v=4)$/
 const figure = /^chapters\/(?:0[1-9]|1[0-3])-\d+\.png$/
 const asset = /^(?:[a-z0-9-]+\.(?:js|css)|extras\/index\.json|(?:chapters|extras)\/\d\d\.html|study\/\d\d\.json)$/
 

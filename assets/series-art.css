@@ -85,9 +85,24 @@ a:hover > .book-3d, a:focus-visible > .book-3d { transform:perspective(1300px) r
 #landing-page .volume-main { isolation:isolate; }
 #landing-page .volume-two .book-3d { --turn:-27deg; }
 
-.plate-shelf { margin:clamp(2.5rem,5vw,4.5rem) auto 0; max-width:44rem; }
-@media (min-width:980px) { .plate-shelf { max-width:none; } }
-#landing-page .plate-shelf h2 { font:500 clamp(1.6rem,3vw,2.3rem)/1.15 var(--display); letter-spacing:-.035em; color:var(--ink); margin-bottom:1rem; }
+/* The bank from the books, cut open. Every room is a link, placed in hundredths of the picture's height. */
+.bank-tour { margin-top:clamp(3rem,6vw,5.5rem); }
+#landing-page .bank-heading { padding-bottom:0; }
+#landing-page .bank-heading h2 { font:500 clamp(1.9rem,4vw,3.1rem)/1.08 var(--display); letter-spacing:-.04em; color:var(--ink); margin-bottom:.6rem; text-wrap:balance; }
+#landing-page .bank-heading p { max-width:62ch; margin-bottom:clamp(1.25rem,2.5vw,2rem); font-size:1.05rem; line-height:1.55; color:var(--secondary-ink); text-wrap:pretty; }
+.bank { --tall:clamp(22rem,min(62.5vw,92svh),66rem); height:var(--tall); background:linear-gradient(84.86deg,var(--bank) 50%,var(--data) 50%); }
+.bank::before { width:calc(var(--tall) * 1.6); height:100%; background-size:100% 100%; }
+.bank img { position:absolute; left:50%; height:100%; max-width:none; transform:translateX(-50%); }
+.bank::before, .bank img { -webkit-mask:linear-gradient(90deg,transparent,#000 9% 91%,transparent); mask:linear-gradient(90deg,transparent,#000 9% 91%,transparent); }
+.bank-rooms a {
+  position:absolute; left:calc(50% + var(--x) * var(--tall) / 100); top:calc(var(--y) * 1%); width:calc(var(--w) * var(--tall) / 100); height:calc(var(--h) * 1%);
+  color:#fffdf4; transition:box-shadow .2s;
+}
+.bank-rooms b { position:absolute; left:0; top:0; min-width:1.7em; padding:.12em .35em; background:#0d1836; color:#ffc509; font:600 clamp(.68rem,1.1vw,.95rem)/1.35 var(--sans,Inter,Arial,sans-serif); text-align:center; font-variant-numeric:tabular-nums; }
+.bank-rooms span { position:absolute; inset:100% 0 auto; z-index:1; padding:.45em .7em .55em; background:#0d1836; pointer-events:none; font:500 clamp(.8rem,1.25vw,1.12rem)/1.2 var(--display); letter-spacing:-.01em; text-wrap:balance; opacity:0; transition:opacity .2s; }
+@media (hover:hover) { .bank-rooms a:hover { z-index:1; box-shadow:inset 0 0 0 2px #ffc509; } .bank-rooms a:hover b { background:#ffc509; color:#0d1836; } .bank-rooms a:hover span { opacity:1; } }
+
+.plate-shelf { padding-top:1.4rem; }
 .plate-shelf ol {
   display:grid; grid-auto-flow:column; grid-auto-columns:clamp(12.5rem,23vw,17.5rem); gap:1.1rem; margin:0; padding:0 0 1rem; list-style:none;
   overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x proximity; scrollbar-width:thin; scrollbar-color:var(--teal) transparent;
@@ -126,6 +141,34 @@ body:has(#hero.art-field) { overflow-x:clip; }
   #catalog .chapter-link .plate { align-self:start; margin-top:.2rem; }
   #catalog .chapter-link .go { display:none; }
 }
+
+/* Book 1's Academy: a plate for each chapter in the contents, and its live scene over the lesson. */
+.academy-chapter-open:has(.plate) { grid-template-columns:clamp(5.6rem,24%,9rem) auto minmax(0,1fr); column-gap:clamp(.8rem,2vw,1.4rem); align-items:center; }
+.chapter-opener.scene-head { border-bottom:0; --academy-ink:#fffdf4; --academy-muted:#e3ece8; --academy-brass:#ffc509; }
+.chapter-opener.scene-head h1 { max-width:none; font-size:clamp(2.3rem,4.8vw,4rem); }
+.chapter-opener.scene-head .academy-edition { color:#ffc509; }
+.chapter-opener.scene-head .chapter-deck { color:#e3ece8; }
+.chapter-opener.scene-head .chapter-practice-jump { color:#c4fbec; }
+
+/* The floor of the bank that belongs to each part */
+.storey { display:block; width:100%; height:clamp(5.6rem,15.5vw,9.75rem); object-fit:cover; border-radius:4px; background:linear-gradient(90deg,#14244c 50%,#0a5a56 50%); }
+.book-part .storey { margin-bottom:.8rem; }
+#detail > .storey { margin-top:1.25rem; }
+
+/* Tools, Academy, Radar and Forge, and the page of each tool and study guide */
+.scene-head.art-field {
+  --ink:#fffdf4; --teal:#c4fbec; --muted:#e3ece8;
+  display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr); align-items:center; gap:1rem 2rem; min-height:clamp(15rem,27vw,21rem);
+  margin-block:clamp(1.1rem,2.4vw,1.8rem); padding:clamp(1.3rem,3.6vw,3rem); border-radius:8px; color:#fffdf4;
+  background:linear-gradient(84.86deg,var(--bank) 76%,var(--data) 76%);
+}
+.scene-head .kicker { color:#ffc509; }
+.scene-head .kicker a { color:inherit; text-underline-offset:.22em; }
+.scene-head h1 { margin:.12em 0 .2em; font-size:clamp(2.9rem,6vw,4.8rem); letter-spacing:-.05em; color:#fffdf4; text-wrap:balance; }
+.scene-head.chapter-title h1 { font-size:clamp(2.1rem,4.4vw,3.6rem); letter-spacing:-.04em; }
+.scene-head p:last-child, .scene-head #purpose:not(:empty) { max-width:46ch; margin-top:0; font-size:1.08rem; color:#e3ece8; text-wrap:pretty; }
+.scene-head .relief-at { grid-row:1; height:clamp(9rem,17vw,12.5rem); }
+.directory-top #guide:empty { display:none; }
 
 /* Author and Book 1 guide */
 html:has(main > .hero.art-field) { overflow-x:hidden; }
@@ -217,11 +260,13 @@ body:has(> main > .hero.art-field) { overflow-x:clip; }
   .hero.volume.art-field { --at:80%; --mid:30%; --size:108%; }
   .editorial-book .book-intro.art-field { --at:82%; --mid:28%; --size:108%; --fade:90deg; }
   .app-shell .edition-collection.art-field, .academy-heading.art-field { --at:82%; --mid:25%; --size:108%; }
+  .scene-head.art-field { grid-template-columns:minmax(0,1fr); padding:9.4rem 1.15rem 1.25rem; --at:50%; --mid:5.4rem; --size:13rem; --fade:180deg; }
+  .scene-head .relief-at { position:absolute; grid-area:auto; left:50%; top:1.6rem; width:6rem; height:7.4rem; margin-left:-3rem; }
 }
 @media (max-width:979px) { .access-art { --at:50%; --mid:9%; --size:36%; } }
 
 @media (prefers-reduced-motion:reduce) {
-  .book-3d, .plate-shelf img, .art-field > canvas { transition:none; }
+  .book-3d, .plate-shelf img, .art-field > canvas, .bank-rooms * { transition:none; }
 }
 @media (forced-colors:active) { .art-field > canvas[data-series-art] { display:none; } }
 @media print { .art-field > canvas[data-series-art], .chapter-plate { display:none; } .art-field { background:none; color:inherit; } }
@@ -254,7 +299,12 @@ body:has(> main > .hero.art-field) { overflow-x:clip; }
 .art-field:has([data-relief="b2-11"]) { --proof:url(data:image/webp;base64,UklGRpwBAABXRUJQVlA4IJABAACQCQCdASo4ABkAPrVKoEwnI6MiKBgNUOAWiWUAthryvjnXKWkblnlBwqziT27rGscQl1/CO9ekWMnqfEUNHkIQ5Zy2Xoq+uumcLmWvvoyiLpSfhdMcAP7xlROXYNZA7tl5hMs+9FzQ3Axp4S92vbSIGHGDDIf99KzyNn3A/9J7k1TVX99SYmeFwTP7wR3WPmwyzlh4RgDEiFVRpQ+y1Y8aV5sD5w20dqb9zssfjBVID8sDgZTI79ZuvIkGrljahJiLRYLocEjn52ds5RBrgEScrxPxcOVLchf+YfGBHAyIZdLTy2g3BTwuRCy/9wgY2A13HNK9Si0ixTKlqAEYwQ80qkxQYFNSqhdEVAV8te9wwaPupMxxcNde7dg5fGYWHx5wkA7vbt4ni0OVVp9c6rKQmHnI+n1KI0d0e34BFdQfelnvjoO8u6eW0eMIsZwszoJynSyTwDOAYEhrTEvZJkis29/kBCgNxzrecJQBVqqPd2zCwBR2gAoW8o/TwcozpQlZOWIG+z6KBwAuNDg88MAA); }
 .art-field:has([data-relief="b2-12"]) { --proof:url(data:image/webp;base64,UklGRqABAABXRUJQVlA4IJQBAAAwCQCdASo4ABkAPqlCm0mmI6KhM/mdUMAVCWMAvQGUGErSGZrAAdgIx9/bdiKVeVoHjiftGG0zO6rJMj46oKv9Rb8HuAnCzTRlxTqPDhGttadQAP7scquNiIQbnw37yDSunphd4kclNRiA0ZpinQp4ltebHpUUPJ+QRFbn7nn+xt9sDMoQNGRNgkQt45B8OINI+ORYSayavlu903kKqFO5uA3JZM0ymdSK/DP5iRQ9OIlCS4++fnENhsyaFC4u8hYsaH0GjlLzG/Rcx/Fh74NabNaVtpOJWhTL7bq3W6+mkwj6va8AEry06ykGqbTz2A/GImlvNLfH/M4/7AgwBkAYE55nbUCOIyWFtK5fwONvX4KFs7G7Vxch3juQEsGVTj8VAbHM7qve+xC54miERfovUAOzwc2s8QXlcVEX2JiC34miotIM84TrPEaKPdMIHZ3kuuK2Oh9PnG/nvqIPOTri5Tc+cTN7osZf6JfjPZ/823S8zcWQ41CHphgCLhOR1GLnz+rQJUF1mDvO5FFOk5/EruQAAA==); }
 .art-field:has([data-relief="b2-13"]) { --proof:url(data:image/webp;base64,UklGRogBAABXRUJQVlA4IHwBAABwCgCdASo4ABkAPrVSokwnJKMiKBgMAOAWiUAYA4YrtSwDGu3MfAT+UEr79xfKfHHTL37+jbSvyAYJk5x0la9P6zz0jpbECzH0qu/e0/Jx9OiJIyYau6CPyWadAAD+8tgLxoHBI3OoRLTjKXSY0ujIDZqVaaUVuqbxIjcspQnfscQgUKVZKsvtStQSb1bVeLaNFtkwKa3rB5rLxjLd9QVKdIvwWeuwj38dVKWAh3sBwlGaQSyz6X11APU8kWkzUE7op65Q+Xuufnt8Hanivz9s4rLZSXeEJtFIc5XMQwIgQLmEujerRgRrV8AK+sz/Dmf0SkgNzDTzlmQZj4ynFCmQQUGPj/6d9cNgCAOio2mNqwoY1x9c0KVI+inA02lfhhNKT3tCRz13TS9MsO09esTqyms640ZZlR/0g9/sLomqsJj+uAresuWsNYPUZdzoHh68ERAmQQ5DXxxwyRn/wLj73VcB3BY+aWJ/JZTvkt9/fGi9Ow9MRSMfVugAAA==); }
+.art-field:has([data-relief="b2-radar"]) { --proof:url(data:image/webp;base64,UklGRt4BAABXRUJQVlA4INIBAAAQCgCdASo4ABkAPrVMoU0nI6MiKBgKqOAWiWMAuzQnYxwpsyKtnzL1hvdczY8hopcYFQ5cXgVVUcw8YdhuuXPBt9pdeMCpO6gjTqdIA8zqsT8dIXJxXfK0gAD++f5sTOw4NJz5lXxCcrQRvaLz808w5oPrjbbUb1D93p0u8A7pKQF3dDw+lASt4exhh4a1rspBzUSvPAsT2wga/qukrF3lvkZOmZWjtyZAy2I/1L4GMNJ0FKUkB2OO25a9m40QUeQLAbFs2Fkg6k6uzbGF7WAYq2aTs88uYxr/m2FejONcLafEMeV9VgQplblxFrIsQo5XbLUdyp7NNmAaqZST/cp9n0aLIL85p6lVRC27udrpfataCCcm1BCRKTSuJCo8UeduXK1Ll28wL8Gjzq4ETzlACXW7C54OXiPOHeu2ezJpsH3n6Mn/9rLVIpxvYo6SxWmTC6vbATMFJYom9nncxg2vW3oa/3pJGvB+fQhUE+wjhB5xx26zPOWYdpHwv3yim3v2xbuapO8LQsQI52LtZnRnmQx+ZnyTXoiUk4LoenML2F4rJ+izJb8GqpCFDeRr2SeTGbq2YNzWBs/Y2OcODJk65bq7bFR70hqnfYgsCZO3kAAA); }
+.art-field:has([data-relief="b2-forge"]) { --proof:url(data:image/webp;base64,UklGRrwBAABXRUJQVlA4ILABAACQCQCdASo4ABkAPrVQoUsnJKMhqAwA4BaJQBdg7cfgfWHdhDg0F5vta+NhdvfDXBnr9ki6l2uAdp1BZ+T+lSQAQ/eQ69YVHMG6JNRbwFI3vDjMLgwAAP7zPQVhBPiMCcPu3VgujDcuXoKy3IdGrTjPnWePIR42lBPya7AMkLTXCCrY7Xim59dMRjveE2Di+h0mMVXQSNHJTrd36nlfIsXlI0j9tgHRx1CKYpE84n/6O2u+iB15NqcJi25iH6+i/wekm/PrQiYnHro2ArRfF+ql2iTFGm6PUd8FafRMCJkGPZ8R0x6a9g8AMpDTE5IRB0M4BaEGA/GFSvwhCXZy6o6JPbCMVVAKti3ElJG7QVaMCeZ3ApoNJcILYAkWF2ritRVExlqpJOI2p8z2JnI/fujnS2NtQ3JfK8KvETNMkn2FBwvZHDk3i75o1+OOJzhD3uH+321GLl9av4BIPCi0/llKgG9aI6tqnzL6WKXhIPJ6IqO92Ajbc0Rs+O07xNQIoTXPPZUpokCoqQ41RSThnuJYzVK1bAG9HuhrTqamg+3koNgu8g0nERO0yzD5bEiAAAA=); }
+.art-field:has([data-relief="b2-tools"]) { --proof:url(data:image/webp;base64,UklGRpYBAABXRUJQVlA4IIoBAABQCQCdASo4ABkAPrVInkmnJCKhMBgMAOAWiWUAwd35imp+W3TQYH8W9RVWMI4JDGlnSREDHZzll08DD7luQvFEc5eh3kKwNhj0SZVlRKly9tXk0AD+7PGfIJoVY1zqpHAF8lSkihoWAyLBaB6p5I9PPNvcQDg9vy0Bq+UMQ4wR/RaJJbvhR9W01GUIRJIZ73Aac4Niv/4YQdYNxb3IDyEE4gnPafaM6ZiAGqxS0MDO7nENp68TzocWSkf/L9dtGbzMY268S0SXuQ+tfIxe4EccAQ5g7J5eh1HQbbIhhf48sExVgMVvcZy10meQ+M9lAV8xtSJM3slNDgOVkbbcxsZ1M1+4U56jm00/E/im9dYmQ4xpK+F3lV9mEA7+ejkgOXkReydA7FGjD/v/CFRAXv9big16qEPMjz4t2jqbvXKLe15qbj2Xh/p0IID9+QjRqqzWcHcZewOpqToxLwFcmOYGsOl4XKFqCm5bZaZv8cNo227RQWf6ifRDdh8EGXUYVpDzI5VRGwkNNAAA); }
+.art-field:has([data-relief="b2-academy"]) { --proof:url(data:image/webp;base64,UklGRqABAABXRUJQVlA4IJQBAAAwCQCdASo4ABkAPrVIoUqnJCMhsBgKAOAWiUAXut4+sp613Mh6bvwsvh6w6aFdh4yxUu7poBHgEBZcXwff4cOf/1sHZ9m1aXo7N/bx0+LFl6N4AP70pTZBnkZIHmRJRTO4basqOuds2xR4LXdxmJCSt5WURT1tC/68D72TaaUjM3a8jf7HY9wS6X1jhd2/19c5Wk60GbHS5VmFYh64twUDa1g6KhXpkdXVdi2MIL0UH+JWoh10WcUmkUnVCEXoOx3CbpPxCQjXn1CUl6n0fycYcr/ZBNVF8Noq12pey/xT+zNASm6fMDZsqhSb9y2fqZQ0V+4xgicARu/EF+Ng4ctv39prIwqt5Nhwl+TdeE/ij890nWLoHxnY9n8Gy3sVGXC6iCQuVVbGLgpLvmisBN2qNAUIzADQlQNeV/D71oZZtCpTD4cJYfbwkF9My1QAobNAREfoN3qGDGE4o3Mh39kmb2qRkbK91z+a0ewSo4bx20zovIf0LGgxpEm1bq3DVRIZEFZiA6HlPqJgN2D/DiKhvIAAAA==); }
 .art-field:has([data-relief="academy"]) { --proof:url(data:image/webp;base64,UklGRnQBAABXRUJQVlA4IGgBAACwCACdASo4ABkAPrVQoUsnJSMhqBgNUOAWiWUAzIvphuzTgKiAWc3t32YwAya/Q0uZcbD7JtL7/AN4yj8avKNUSt6yvVU8h5ywsM8er4AA/vL/x0F+reiFUPkvH2LozXKhPTRtPRT1GTQPVSuism2e2miCl5m++cZx1TgzEbulqGHsFW9zvqN3E5UcyFZ+9uEMvBbOgmsd3INV3WoQNUINDDJBJzCs/RO8JxojaS+dfpI7n8CiAlTmY94KXEovqhBZMnEwCPy6jNA5mV8xkvgdOzPN1FDt9L+x2YZwE/kFRaf1+EvIit8HTIUYFILN9BsYHCUlr0p/NnPx59zzhHXS5ghVVfAC0tIqe6kLIMnNMUcvOz4l9soLLmLWcR4E/eFPLMtn37pvUBRg9XbCKi03Yjt2cRKA8prz+y5Ls8gAfFHLBakxpyROapWyEd05K1JbEAmJ1Z/zfNiIQlsXJwxp0PHfoUUAAAA=); }
 .art-field:has([data-relief="radar"]) { --proof:url(data:image/webp;base64,UklGRmoBAABXRUJQVlA4IF4BAACQCACdASo4ABkAPrVQoUwnJKMiJA2w4BaJYwDNTvK1xhCxUZWcF3qvunNRUbA0r+etQTwTuWK2P3+3sA1qRj2DmjXn1tPU0EbEHmiwwAD+8VU8Ygb0431l+raY5Y7J0bNucCa4Mgal3qwHr7xKooi1Y7BPMynHT9EoHRZ+wjS6tJo8mC2VvzZ13ALdxUvivswM1n1Am6RCh81/5kdxACwGdyCMhO6mmnkvIx5jmUBvyJRI9RD0wCnLBps51MEwn+8zgk7eLdseAwVKJ1+BltPWmc0/fd88m0y7nEtFyHaFQ16+ZIkHBzRP3iELnCZDxrZnwjr0NDK9RGpoa9xp8r/jzXKvguwBGTz6Z5wOTuY+z80dJE7ws+WhCYv9seg4sQbc6CrMk+5EAlIIewPkgCrI6WSQoCKKHWY+OUCduBtmm5BEPae02hzoBd3Yh1Fm6ZMgEPF0VEjPp/kX9AAAAA==); }
 .art-field:has([data-relief="forge"]) { --proof:url(data:image/webp;base64,UklGRowBAABXRUJQVlA4IIABAACQCQCdASo4ABkAPrVSnksnJSKhqA1Q4BaJZQDH6vO1XLX03lB6HqS4UWImeIqK7+T3SAAf1nyl8nmJ9MJ2ILbAF8tH+YgIxDM1yyXMmq/rf0w/+ZQAAP729vBTe2Wq9zSaybT/JI60gs7IxPkikR3qOlK3dcqvGYAmBTstiTKvV5lA6IHc8NtGOEzrywtnEZJckjYE9/j6B3tgPHOEkxsYmeBUbRzVKys9S4bsasAdCOznhmg52pjK3SYc/geRxVJSAdURLphRaZial7/5Tq6FQGefiO976YLjuHRr/wt/vXQz2SSKjGVFgQp1UpzSJyp5X8FCVXOM0ug/eo1X4afa8YBfF37FUdO478FNMxzBLvp8NzbxAvhgkfrTQcF9hkwOpyxndI5uQkJxkMDzP078a7d65mqttlTY3c69hqdFQ/bmt+3aV7nsUBcjCqPvoWsRKG8k2ZHsOb1OQOF1ej1WHKr1i4nIthYgzeFxkwoPhtXkKSBxXRj7U0xmKBUAAAA=); }
 .art-field:has([data-relief="sims"]) { --proof:url(data:image/webp;base64,UklGRsQBAABXRUJQVlA4ILgBAACwCQCdASo4ABkAPrVUoEynJKMiKBgMAOAWiWMAvf+g7NVmpd+YzO5D3nu8i2GfQ+juQsSgClhyQ/prD9+/MmXHBxVA1gwlrL/3WMA1r89HwJ7yNZFDwAD++JbLf2uCTMjOxMdev22rqMn1FT6YugliwCZZswM2gCaxCavkwl8g8b82SeI+gDLu2XNxEiir56umgZ/RFXJjerpI5N8Cm86DcGKKVT1nQi5pGcd257yqWmHexBF2uJ07PzsTBU4TMXaIXlEv07pFVzA9rPQCIeBdgq4/Rn8RcAGpZWBUKCg7Pmw6F08erU32GP18+ccYV5loc8qh+iCbOmVx1R6X2R+zZphRbX5HFu95sK7v8kmHOq0ehkdNNARBSUeLClP4hOGyeMnrZrn133tTVPqH58L+5m/3R9qg8T5zOjn6b6d5h1S7PTUW2suEP/Z0BeF5YdO8GovhJlmsjfSAxDxmRiJkXOQUbmdVNH6+WEEnP/25mGiavTotYApbkZOIAIS7Xbw43C3yyaUf55+9ZFsDdruhVj730fI2iPTA5OWo4JX3QYV/2pZenl//Cpl7hFrcc0I4bbYQ9DgAAA==); }
+.art-field:has([data-relief="bank"]) { --proof:url(data:image/webp;base64,UklGRtQCAABXRUJQVlA4IMgCAACQDACdASo4ACMAPrVQm0snJKIhrVmbaOAWiWUAv/N+Pe/XK9JbeZamlZZwNbzpzokl6xwSuTiiElwfxoOIizRUZCNovVrOxis5/geyIrmvJaUHHQOfWqNZUm4qLJ25p5ghv6IHcWE1Ca2rVGcAAP74gskMI2Rjki4tx6IFkLR4ZjQX9Xi6UQ1D5IN04kCcGnoD2SEEtzuj678uizr9wG9X0F/3NRO4tlQ7ZQJyvC3QwMhxjncdxmoe3Nscz6X5+Z5ID2vCT7dQ4LAHGQ09gPsDDPU4Tio4r8dZBZMRYyI6LT+GqqbC7c7YmBOtsmfQP1bJKaDKGveoGI/2GQV8qBaOS8HP7wdNhzm1ro+IGzqvF0/N4DgbBpOzZ0CZW2VwseFuHHd6KD7oPErBRDfmGwjDNLvyI2T8fg7qLkt+2EIYquu8ZhmD0DSOpa+thtTB+K0oQNhNVb2+qET0Ls00aywmoZ6niDwBmEiucljPrIIJDa2By78iBe0x+8ycqNvq63KcbWOrZrzwIAHKAAghtCWn9HM4fIhJk53mW7zAif35RwX4in7ZG3cv2mn5ZuhB+gbBuh3CQfhAx+pKDoDLctXbEbuxPNnCSZZMPAnw9ysPUgxKTRGU/TNFBhQ1Z/7odT7uCCUteBCJilgbMslqje0WMR3lwhqksPnKGR6aB+tyIw8C/O2tSj0r10hgp+LHfR40njdRpfAEm09LsKK2pok3xD+2I2NCsX6tphjftrfs1YaHc+Vnvmql2lrzHCQakG2KezqIF1uZVCmD/6T0byYA3E+v5JaUCktVEHRRgEHPFhbLH+GRVt1Co3BRTzI3aWQCrLZc6b8jWLUxOYyls5iNGWfyiBt3SmLwcardPr4pFg84Pav992Z0petAe2rb6KUj1dV+lWlQjytwNgLaQ0wUcPcC7pCxYaoNkrB4KGiV8AByUv0Qp4AA); }

@@ -129,7 +129,8 @@ function chapterPage(n, [name, intro]) {
   assert.ok(outline.length)
   const neighbor = (i, label) => {
     const entry = chapters[i-1]
-    return `<a href="${entry ? './?chapter='+i : './'}"><small>${label}</small>${escape(entry?.[0] || book)}</a>`
+    const plate = entry ? `<img class="plate" src="../assets/plates/b2-${pad(i)}.webp" alt="" width="480" height="320" loading="lazy">` : ''
+    return `<a href="${entry ? './?chapter='+i : './'}">${plate}<span><small>${label}</small>${escape(entry?.[0] || book)}</span></a>`
   }
   // The reading sequence includes part introductions once the app starts.
   // Keep the direct chapter links independent of that enhanced navigation.

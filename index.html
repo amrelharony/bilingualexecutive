@@ -240,7 +240,7 @@
     <link rel="stylesheet" href="/assets/amr-network.css?v=mobile-2">
     <script defer src="/js/amr-network.js"></script>
     <script defer src="/js/series-shelf.js"></script>
-    <script async src="/js/series-art.js?v=4"></script>
+    <script async src="/js/series-art.js?v=5"></script>
     <style>
         /* The cover can be read while the rest of the toolkit initializes. */
         html[data-opening] #landing-page[x-cloak] { display:block!important }
@@ -331,7 +331,7 @@
     <link rel="stylesheet" href="assets/audit-repairs.css?v=1">
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/reader-repairs.css?v=ux36-1">
     <link rel="stylesheet" href="assets/experience.css?v=ux36-3">
-    <link rel="stylesheet" href="assets/series-art.css?v=4">
+    <link rel="stylesheet" href="assets/series-art.css?v=5">
 </head>
 <body class="bg-dark text-textMain font-sans h-screen overflow-hidden flex flex-col md:flex-row selection:bg-primary selection:text-dark">
 
@@ -569,26 +569,52 @@
 
 </div>
                 </section>
-
-                <section class="plate-shelf" aria-labelledby="plate-shelf-title">
-                    <h2 id="plate-shelf-title">Start with any chapter of Book 2</h2>
-                    <ol tabindex="0" aria-labelledby="plate-shelf-title">
-                        <li><a href="human-ai/?chapter=1"><img src="assets/plates/b2-01.webp" alt="" width="480" height="320" loading="lazy"><span>Chapter 1</span><strong>From Assistants to Agents</strong></a></li>
-                        <li><a href="human-ai/?chapter=2"><img src="assets/plates/b2-02.webp" alt="" width="480" height="320" loading="lazy"><span>Chapter 2</span><strong>The Velocity Trap Returns</strong></a></li>
-                        <li><a href="human-ai/?chapter=3"><img src="assets/plates/b2-03.webp" alt="" width="480" height="320" loading="lazy"><span>Chapter 3</span><strong>Selecting Work for AI Agents</strong></a></li>
-                        <li><a href="human-ai/?chapter=4"><img src="assets/plates/b2-04.webp" alt="" width="480" height="320" loading="lazy"><span>Chapter 4</span><strong>Who Decides When Agents Act?</strong></a></li>
-                        <li><a href="human-ai/?chapter=5"><img src="assets/plates/b2-05.webp" alt="" width="480" height="320" loading="lazy"><span>Chapter 5</span><strong>Turning Business Intent into Delegated Work</strong></a></li>
-                        <li><a href="human-ai/?chapter=6"><img src="assets/plates/b2-06.webp" alt="" width="480" height="320" loading="lazy"><span>Chapter 6</span><strong>Enforcing the Boundaries of Autonomy</strong></a></li>
-                        <li><a href="human-ai/?chapter=7"><img src="assets/plates/b2-07.webp" alt="" width="480" height="320" loading="lazy"><span>Chapter 7</span><strong>Prioritising Work and Coordinating Handoffs</strong></a></li>
-                        <li><a href="human-ai/?chapter=8"><img src="assets/plates/b2-08.webp" alt="" width="480" height="320" loading="lazy"><span>Chapter 8</span><strong>Protecting Human Capacity, Judgment and Skills</strong></a></li>
-                        <li><a href="human-ai/?chapter=9"><img src="assets/plates/b2-09.webp" alt="" width="480" height="320" loading="lazy"><span>Chapter 9</span><strong>Evidence for Acceptance and Readiness</strong></a></li>
-                        <li><a href="human-ai/?chapter=10"><img src="assets/plates/b2-10.webp" alt="" width="480" height="320" loading="lazy"><span>Chapter 10</span><strong>Trust in Practice: Putting FACTS to Work</strong></a></li>
-                        <li><a href="human-ai/?chapter=11"><img src="assets/plates/b2-11.webp" alt="" width="480" height="320" loading="lazy"><span>Chapter 11</span><strong>When Agents Fail</strong></a></li>
-                        <li><a href="human-ai/?chapter=12"><img src="assets/plates/b2-12.webp" alt="" width="480" height="320" loading="lazy"><span>Chapter 12</span><strong>From Velocity to Value</strong></a></li>
-                        <li><a href="human-ai/?chapter=13"><img src="assets/plates/b2-13.webp" alt="" width="480" height="320" loading="lazy"><span>Chapter 13</span><strong>Your First 90 Days of Human–AI Leadership</strong></a></li>
+            </div>
+            <section class="bank-tour" aria-labelledby="bank-title">
+                <div class="welcome-inner bank-heading">
+                    <h2 id="bank-title">Step inside Meridian Trust</h2>
+                    <p>This is the fictional bank from the books with its front wall taken away. Each floor is a part of Book 2 and each room is a chapter. Pick any room to read it free.</p>
+                </div>
+                <div class="bank art-field">
+                    <canvas data-series-art="cutaway" data-relief="bank" aria-hidden="true"></canvas>
+                    <noscript><img src="assets/plates/bank.webp" alt=""></noscript>
+                    <!-- The list below has the same links for keyboards and screen readers. -->
+                    <div class="bank-rooms" aria-hidden="true">
+                        <a href="human-ai/?chapter=1" tabindex="-1" style="--x:-42.2;--y:83.3;--w:27.4;--h:12.4"><b>1</b><span>From Assistants to Agents</span></a>
+                        <a href="human-ai/?chapter=2" tabindex="-1" style="--x:-13.6;--y:83.3;--w:27.1;--h:12.4"><b>2</b><span>The Velocity Trap Returns</span></a>
+                        <a href="human-ai/?chapter=3" tabindex="-1" style="--x:14.9;--y:83.3;--w:26.9;--h:12.4"><b>3</b><span>Selecting Work for AI Agents</span></a>
+                        <a href="human-ai/?chapter=4" tabindex="-1" style="--x:-42.6;--y:69.7;--w:27.7;--h:12.7"><b>4</b><span>Who Decides When Agents Act?</span></a>
+                        <a href="human-ai/?chapter=5" tabindex="-1" style="--x:-13.8;--y:69.7;--w:27.4;--h:12.7"><b>5</b><span>Turning Business Intent into Delegated Work</span></a>
+                        <a href="human-ai/?chapter=6" tabindex="-1" style="--x:15.1;--y:69.7;--w:27.1;--h:12.7"><b>6</b><span>Enforcing the Boundaries of Autonomy</span></a>
+                        <a href="human-ai/?chapter=7" tabindex="-1" style="--x:-42.7;--y:55.9;--w:41.9;--h:12.9"><b>7</b><span>Prioritising Work and Coordinating Handoffs</span></a>
+                        <a href="human-ai/?chapter=8" tabindex="-1" style="--x:0.8;--y:55.9;--w:41.5;--h:12.9"><b>8</b><span>Protecting Human Capacity, Judgment and Skills</span></a>
+                        <a href="human-ai/?chapter=9" tabindex="-1" style="--x:-43.4;--y:41.7;--w:28.2;--h:13.2"><b>9</b><span>Evidence for Acceptance and Readiness</span></a>
+                        <a href="human-ai/?chapter=10" tabindex="-1" style="--x:-14;--y:41.7;--w:27.9;--h:13.2"><b>10</b><span>Trust in Practice: Putting FACTS to Work</span></a>
+                        <a href="human-ai/?chapter=11" tabindex="-1" style="--x:15.3;--y:41.7;--w:27.7;--h:13.2"><b>11</b><span>When Agents Fail</span></a>
+                        <a href="human-ai/?chapter=12" tabindex="-1" style="--x:-29;--y:27.4;--w:28.3;--h:13.4"><b>12</b><span>From Velocity to Value</span></a>
+                        <a href="human-ai/?chapter=13" tabindex="-1" style="--x:0.7;--y:27.4;--w:28.1;--h:13.4"><b>13</b><span>Your First 90 Days of Human–AI Leadership</span></a>
+                    </div>
+                </div>
+                <div class="welcome-inner plate-shelf">
+                    <ol tabindex="0" aria-labelledby="bank-title">
+                        <li><a href="human-ai/?chapter=1"><img src="assets/plates/b2-01.webp" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 1</span><strong>From Assistants to Agents</strong></a></li>
+                        <li><a href="human-ai/?chapter=2"><img src="assets/plates/b2-02.webp" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 2</span><strong>The Velocity Trap Returns</strong></a></li>
+                        <li><a href="human-ai/?chapter=3"><img src="assets/plates/b2-03.webp" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 3</span><strong>Selecting Work for AI Agents</strong></a></li>
+                        <li><a href="human-ai/?chapter=4"><img src="assets/plates/b2-04.webp" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 4</span><strong>Who Decides When Agents Act?</strong></a></li>
+                        <li><a href="human-ai/?chapter=5"><img src="assets/plates/b2-05.webp" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 5</span><strong>Turning Business Intent into Delegated Work</strong></a></li>
+                        <li><a href="human-ai/?chapter=6"><img src="assets/plates/b2-06.webp" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 6</span><strong>Enforcing the Boundaries of Autonomy</strong></a></li>
+                        <li><a href="human-ai/?chapter=7"><img src="assets/plates/b2-07.webp" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 7</span><strong>Prioritising Work and Coordinating Handoffs</strong></a></li>
+                        <li><a href="human-ai/?chapter=8"><img src="assets/plates/b2-08.webp" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 8</span><strong>Protecting Human Capacity, Judgment and Skills</strong></a></li>
+                        <li><a href="human-ai/?chapter=9"><img src="assets/plates/b2-09.webp" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 9</span><strong>Evidence for Acceptance and Readiness</strong></a></li>
+                        <li><a href="human-ai/?chapter=10"><img src="assets/plates/b2-10.webp" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 10</span><strong>Trust in Practice: Putting FACTS to Work</strong></a></li>
+                        <li><a href="human-ai/?chapter=11"><img src="assets/plates/b2-11.webp" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 11</span><strong>When Agents Fail</strong></a></li>
+                        <li><a href="human-ai/?chapter=12"><img src="assets/plates/b2-12.webp" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 12</span><strong>From Velocity to Value</strong></a></li>
+                        <li><a href="human-ai/?chapter=13"><img src="assets/plates/b2-13.webp" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 13</span><strong>Your First 90 Days of Human–AI Leadership</strong></a></li>
                     </ol>
-                </section>
+                </div>
+            </section>
 
+            <div class="welcome-inner">
                 <footer class="series-author">
                     <img src="assets/profile.jpg" width="80" height="80" alt="Amr Elharony" loading="lazy">
                     <div>
@@ -1964,6 +1990,7 @@
                                 <div class="academy-chapter" :data-status="chapter.vip && !isVipMode ? 'vip' : chapter.status">
                                     <button type="button" class="academy-chapter-open" :data-chapter-id="chapter.id"
                                             @click="followChapterStep(chapter)">
+                                        <img class="plate" :src="'assets/plates/b1-' + String(chapter.id).padStart(2, '0') + '.webp'" alt="" width="480" height="320" loading="lazy">
                                         <span class="academy-chapter-number" aria-hidden="true" x-text="String(chapter.id).padStart(2, '0')"></span>
                                         <span class="academy-chapter-copy">
                                             <span class="sr-only" x-text="'Chapter ' + chapter.id + '. '"></span>
@@ -2000,13 +2027,17 @@
                     <button type="button" class="chapter-chat" aria-controls="amr-chat" aria-haspopup="dialog" @click="window.openAmr($el)">Ask Amr</button>
                 </header>
                 <div class="chapter-page">
-                    <header class="chapter-opener">
+                    <header class="chapter-opener scene-head art-field">
+                        <canvas data-series-art="aside" :data-relief="'b1-' + String(activeChapter.id).padStart(2, '0')" x-init="window.SeriesArt?.mount($el)" aria-hidden="true"></canvas>
+                        <span class="relief-at"></span>
+                        <div data-quiet>
                         <p class="academy-edition" x-text="metroMap.find(part => part.chapters.some(ch => ch.id === activeChapter.id))?.title"></p>
                         <h1 id="chapter-heading" tabindex="-1" x-text="activeChapter.title"></h1>
                         <p class="chapter-deck" x-text="activeChapter.desc"></p>
                         <button type="button" class="chapter-practice-jump" @click="$refs.exerciseHeading.focus({ preventScroll: true }); $refs.exerciseHeading.scrollIntoView({ block: 'start' })">
                             Go to field exercises <i aria-hidden="true" class="fa-solid fa-arrow-down"></i>
                         </button>
+                        </div>
                     </header>
                     <div class="chapter-columns">
                         <section class="chapter-study" aria-labelledby="chapter-study-heading">

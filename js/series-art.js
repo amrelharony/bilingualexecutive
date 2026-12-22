@@ -6,7 +6,7 @@
   const vertex = '#version 300 es\nvoid main(){gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.,0,1);}';
   // Pass 1 lights the relief. Red: light, green: depth, blue: gold, alpha: outline.
   const lighting = `#version 300 es
-precision highp float; uniform sampler2D relief; uniform vec2 view,cell; uniform vec4 frame; uniform vec3 lamp; uniform vec2 drift; uniform float fill,clock; uniform vec4 quiet[8]; out vec4 o;
+precision highp float; uniform sampler2D relief; uniform vec2 view,cell; uniform vec4 frame; uniform vec3 lamp; uniform vec2 drift; uniform float fill,clock,lamps; uniform vec4 quiet[8],room; out vec4 o;
 // Past its left and right edges the scene carries on as its own reflection.
 float P(float k,vec2 u){u.x=abs(mod(u.x+1.,2.)-1.);u=clamp(u,cell*1.5,1.-cell*1.5);return texture(relief,vec2((u.x+mod(k,2.))*.5,(u.y+floor(k*.5+.01))/3.)).r;}
 float D(vec2 u){return P(2.,u)*P(5.,u);}
@@ -27,6 +27,8 @@ void main(){
   // Lamps and gold spill light on whatever is near them.
   float glow=0.; for(int i=0;i<14;i++){ float a=float(i)*2.39996,k=sqrt(float(i)+.6)/3.8; glow+=P(4.,u+vec2(cos(a),sin(a))*k*vec2(frame.w/frame.z,1.)*.075)*(1.1-k); } glow=min(1.,glow/5.); lit+=glow*.42*occ;
   lit+=fill*occ*max(dot(n,normalize(vec3(-l.x*1.6,l.y,l.z*.5))),0.);
+  // The room being pointed at has its lamps up, and the rest of the building waits.
+  vec2 rd=abs(p-room.xy)-room.zw; float within=lamps*(1.-smoothstep(-.004,.008,max(rd.x,rd.y)/frame.w)); lit=mix(lit*(1.-.42*lamps),lit*1.3+.12*occ,within);
   vec2 e=max(cell,.75/frame.zw)*1.05; float z=D(u),zz=abs(D(u+vec2(e.x,0))+D(u-vec2(e.x,0))-2.*z)+abs(D(u+vec2(0,e.y))+D(u-vec2(0,e.y))-2.*z);
   float nn=abs(P(0.,u+vec2(e.x,0))-P(0.,u-vec2(e.x,0)))+abs(P(1.,u+vec2(0,e.y))-P(1.,u-vec2(0,e.y)));
   float line=clamp(smoothstep(.014,.06,zz)+.55*smoothstep(.2,.7,nn),0.,1.)*inside;
@@ -35,7 +37,7 @@ void main(){
   // Shafts of light from the upper left, seen only in the distance.
   vec2 w=v-vec2(-.95+.25*(l.x+.62),-.85); float ang=atan(w.y,w.x); float shaft=smoothstep(.42,.72,soft(vec2(ang*11.,clock*.05+2.)))*smoothstep(1.9,.3,length(w)); lit+=shaft*.15*smoothstep(.5,.1,here)*cover; sky+=shaft*.12;
   float calm=0.; for(int i=0;i<8;i++){ vec4 q=quiet[i]; if(q.z<=0.)continue; vec2 d=abs(p-q.xy)-q.zw; float g=length(max(d,0.))+min(max(d.x,d.y),0.); calm=max(calm,1.-smoothstep(.0,.12,g/view.y)); }
-  o=vec4(mix(sky,lit,cover)*(1.-.8*calm),(z+D(u+e)+D(u-e))/3.*inside,max(P(4.,u)*cover,glow*.34)*(1.-.66*calm),line*(1.-.84*calm));
+  o=vec4(mix(sky,lit,cover)*(1.-.8*calm),(z+D(u+e)+D(u-e))/3.*inside,max(P(4.,u)*cover*(1.-smoothstep(0.,.03,past)),max(glow*.34,within*.17))*(1.-.66*calm),line*(1.-.84*calm));
 }`;
   // Pass 2 lays down the ink.
   const inking = `#version 300 es
@@ -123,7 +125,7 @@ void main(){
         g.texImage2D(g.TEXTURE_2D, 0, g.R8, g.RED, g.UNSIGNED_BYTE, image); filter();
       },
       aspect: () => rw / rh,
-      draw({frame, lamp, fill = 0, drift, quiet, seam, pitch, clock, night, fold}) {
+      draw({frame, lamp, fill = 0, drift, quiet, seam, pitch, clock, night, fold, room = [0, 0, 0, 0], lamps = 0}) {
         if (canvas.width !== w || canvas.height !== h) {
           w = canvas.width; h = canvas.height;
           g.bindTexture(g.TEXTURE_2D, lit);
@@ -133,7 +135,7 @@ void main(){
         g.viewport(0, 0, w, h);
         g.bindFramebuffer(g.FRAMEBUFFER, pass); g.useProgram(light.p); g.bindTexture(g.TEXTURE_2D, relief);
         g.uniform2f(light.u('view'), w, h); g.uniform2f(light.u('cell'), 1 / rw, 1 / rh); g.uniform4f(light.u('frame'), ...frame);
-        g.uniform3f(light.u('lamp'), ...lamp); g.uniform1f(light.u('fill'), fill); g.uniform1f(light.u('clock'), clock); g.uniform2f(light.u('drift'), ...drift);
+        g.uniform3f(light.u('lamp'), ...lamp); g.uniform1f(light.u('fill'), fill); g.uniform1f(light.u('clock'), clock); g.uniform2f(light.u('drift'), ...drift); g.uniform4f(light.u('room'), ...room); g.uniform1f(light.u('lamps'), lamps);
         const q = new Float32Array(32); quiet.slice(0, 8).forEach((r, i) => q.set(r, i * 4)); g.uniform4fv(light.u('quiet'), q);
         g.drawArrays(g.TRIANGLES, 0, 3);
         g.bindFramebuffer(g.FRAMEBUFFER, null); g.useProgram(ink.p); g.bindTexture(g.TEXTURE_2D, lit);
@@ -144,10 +146,10 @@ void main(){
     };
   }
   // A still print of a relief, used when the plates are made.
-  function print(image, {width, height, fill = .32, zoom = 1.09}) {
+  function print(image, {width, height, fill = .32, zoom = 1.09, lines = 118}) {
     const c = document.createElement('canvas'); c.width = width; c.height = height;
     const p = press(c, true); p.check(); p.load(image);
-    p.draw({frame:[width / 2, height / 2, height * p.aspect() * zoom, height * zoom], lamp:lightAt(-.62), fill, drift:[0, 0], quiet:[], seam:width / 2, pitch:height / 118, clock:1.2, night:0, fold:30});
+    p.draw({frame:[width / 2, height / 2, height * p.aspect() * zoom, height * zoom], lamp:lightAt(-.62), fill, drift:[0, 0], quiet:[], seam:width / 2, pitch:height / lines, clock:1.2, night:0, fold:30});
     const url = c.toDataURL('image/webp', .74); p.gl.getExtension('WEBGL_lose_context')?.loseContext();
     return url;
   }
@@ -158,7 +160,7 @@ void main(){
     const host = canvas.parentElement, mode = canvas.dataset.seriesArt;
     if (!host) return;
     let machine, w = 0, h = 0, ratio = 1, ready = false, seen = false, frame = 0, last = 0, wake = 0, slow = 0, count = 0, measured = false;
-    let x = 0, y = 0, tx = 0, ty = 0, clock = 1.2;
+    let x = 0, y = 0, tx = 0, ty = 0, clock = 1.2, room = null, lamps = 0;
 
     function layout() {
       const box = host.getBoundingClientRect();
@@ -177,7 +179,9 @@ void main(){
         const size = Math.max(a.h * 2.15, Math.min(h, host.querySelector('.relief-at') ? w * .72 : h) * 1.08), cx = a.x + a.w / 2;
         return {cx, cy:a.y + a.h / 2, fw:size * k, fh:size, seam:cx};
       }
-      const fh = Math.max(h * (1.09), mode === 'plate' ? 0 : w / k);
+      // The links over the rooms are placed by the same measure, so nothing here may be cropped.
+      if (mode === 'cutaway') return {cx:w / 2, cy:h / 2, fw:h * k, fh:h, seam:w / 2};
+      const fh = Math.max(h * 1.09, mode === 'plate' ? 0 : w / k);
       let seam = w / 2;
       if (mode === 'title') {
         // The seam falls between the two words of the title, as on the cover.
@@ -190,6 +194,7 @@ void main(){
     function draw() {
       if (!ready || machine.gl.isContextLost()) return;
       const {cx, cy, fw, fh, seam} = place(), from = host.getBoundingClientRect();
+      const spot = room?.getBoundingClientRect(), fineness = mode === 'cutaway' ? .82 : 1;
       const quiet = [...host.querySelectorAll('.series-intro, [data-quiet]')].flatMap(n => {
         const r = n.getBoundingClientRect(); if (r.width || !n.offsetParent && getComputedStyle(n).display !== 'contents') return [r];
         // On phones the author pages dissolve this box, so measure its lines instead.
@@ -197,8 +202,9 @@ void main(){
       }).filter(r => r.width)
         .map(r => [(r.left - from.left + r.width / 2) * ratio, (r.top - from.top + r.height / 2) * ratio, (r.width / 2 + 2) * ratio, (r.height / 2 + 2) * ratio]);
       machine.draw({
-        frame:[cx, cy, fw, fh].map(v => v * ratio), fill:hero.test(name) ? .5 : .32, lamp:lightAt(-.62 + x * 1.35 + y * .2), drift:[x * .062, y * .04], quiet,
-        seam:(seam + x * w * (mode === 'aside' ? .16 : .3)) * ratio, pitch:(ratio > 1.4 ? (w < 600 ? 2.5 : 2.9) : 3.4) * ratio, clock,
+        frame:[cx, cy, fw, fh].map(v => v * ratio), fill:hero.test(loaded) ? .5 : .32, lamp:lightAt(-.62 + x * 1.35 + y * .2), drift:[x * .062, y * .04], quiet,
+        seam:(seam + x * w * (mode === 'aside' ? .16 : .3)) * ratio, pitch:(ratio > 1.4 ? (w < 600 ? 2.5 : 2.9) : 3.4) * ratio * fineness, clock, lamps,
+        room:spot ? [spot.left - from.left + spot.width / 2, spot.top - from.top + spot.height / 2, spot.width / 2, spot.height / 2].map(v => v * ratio) : undefined,
         night:document.documentElement.dataset.theme === 'dark' ? 1 : 0, fold:fh / (w < 600 ? 12 : 14)
       });
       canvas.classList.add('is-drawn');
@@ -211,13 +217,14 @@ void main(){
         last = now;
         clock += step * Math.min(1, Math.max(0, wake - now) / 900);
         x += (tx - x) * Math.min(1, step * 4.5); y += (ty - y) * Math.min(1, step * 4.5);
+        lamps += (lit - lamps) * Math.min(1, step * 7);
         draw();
         // Without a capable GPU the frames crawl. Go straight to the finished print.
         if (++count > 4 && count < 15 && (slow += gap) / (count - 4) > 110 && count > 7) { fixed = true; x = y = tx = ty = wake = 0; draw(); return; }
       }
-      if (now < wake || Math.abs(tx - x) + Math.abs(ty - y) > .001) frame = requestAnimationFrame(tick);
+      if (now < wake || Math.abs(tx - x) + Math.abs(ty - y) + Math.abs(lit - lamps) > .001) frame = requestAnimationFrame(tick);
     }
-    let fixed = false, loaded = '';
+    let fixed = false, loaded = '', lit = 0;
     function play(ms) {
       if (still.matches || fixed) return;
       wake = Math.max(wake, performance.now() + ms);
@@ -253,7 +260,7 @@ void main(){
         if (loaded !== name) return;
         console.warn('Series artwork:', error.message); machine ??= null; if (machine) loaded = '';
         // Chapters fall back to the printed plate.
-        if (mode === 'plate' && !host.querySelector('img')) { const plate = new Image(); plate.alt = ''; plate.src = base + name + '.webp'; host.prepend(plate); }
+        if (/^(plate|cutaway)$/.test(mode) && !host.querySelector('img')) { const plate = new Image(); plate.alt = ''; plate.src = base + name + '.webp'; host.prepend(plate); }
         return;
       }
       show();
@@ -263,6 +270,17 @@ void main(){
     // The tool directories and chapters share one canvas and change its scene.
     new MutationObserver(() => { if (seen) load(); }).observe(canvas, {attributeFilter:['data-relief']});
     new IntersectionObserver(entries => { seen = entries.at(-1).isIntersecting; if (seen) { load(); show(); } }, {rootMargin:'120px'}).observe(host);
+    if (mode === 'cutaway') {
+      // Any link to a chapter lights that chapter's room, here or in the list below.
+      const tour = host.closest('section') || host;
+      const enter = event => {
+        const link = event.target.closest?.('a[href]'), next = link && [...host.querySelectorAll('a')].find(a => a.href === link.href);
+        lit = next ? 1 : 0; if (next) room = next;
+        if (still.matches || fixed) { lamps = still.matches ? lit : 0; redraw(); } else play(600);
+      };
+      for (const kind of ['pointerover', 'focusin']) tour.addEventListener(kind, enter);
+      for (const kind of ['pointerleave', 'focusout']) tour.addEventListener(kind, () => { lit = 0; if (still.matches) { lamps = 0; redraw(); } else play(600); });
+    }
     const redraw = () => { if (ready && seen && layout()) draw(); };
     const sizes = new ResizeObserver(redraw);
     for (const node of [host, ...host.querySelectorAll('.series-intro, [data-quiet], .book-3d, .relief-at')]) sizes.observe(node);
@@ -281,8 +299,11 @@ void main(){
       }, {passive:true, capture:true});
     }
   }
-  window.SeriesArt = {print};
+  const mounted = new WeakSet();
+  const add = canvas => { if (!mounted.has(canvas)) { mounted.add(canvas); mount(canvas); } };
+  // Pages that build their header later hand its canvas to mount().
+  window.SeriesArt = {print, mount:add};
   // Start as soon as the page is parsed, ahead of the other scripts.
-  const start = () => document.querySelectorAll('canvas[data-series-art]').forEach(mount);
+  const start = () => document.querySelectorAll('canvas[data-series-art]').forEach(add);
   document.readyState === 'loading' ? document.addEventListener('readystatechange', start, {once:true}) : start();
 })();
