@@ -54,6 +54,9 @@ float floorY(vec3 p){return p.y;}
 const S = (cam, map) => ({cam, map});
 const cam = (target, az, el, dist, fov, near, far) => ({target, az, el, dist, fov, near, far});
 
+import {worlds, settings} from './worlds.mjs';
+export {worlds, settings};
+
 export const scenes = {
   // ---------- page headers ----------
   city: {hero: true, ...S({...cam([0, 5.3, 14], 0, -.05, 17, 66, 3, 62), sun: [.14, .6, 1]}, `
@@ -120,6 +123,18 @@ export const scenes = {
     vec3 l=vec3(ax-4.1,p.y,rep(p.z-2.,5.)); float lm=cyl(l-vec3(0,1.5,0),.055,1.5); lm=min(lm,rcyl(l-vec3(0,.16,0),.16,.18,.04));
     lm=min(lm,cap(l,vec3(0,2.9,0),vec3(-.5,3.1,0),.04)); r=U(vec2(d,0),vec2(lm,0));
     r=U(r,G(length(l-vec3(-.55,2.95,0))-.16));
+    // awnings, banners and trees on the stone side, drones and screens on the other
+    if(side<0.){ vec3 w=vec3(p.x+7.05,p.y-2.35,rep(p.z-3.6,2.1)); float aw=max(abs(dot(w.xy,normalize(vec2(-.5,1.)))+.0)-.03,max(abs(w.x)-.42,abs(w.z)-.8)); aw=min(aw,max(abs(w.x-.42)-.02,max(abs(w.y+.0-.21+.12)-.12-.03*cos(w.z*24.),abs(w.z)-.8))); r=U(r,S(aw*.8));
+      vec3 b=vec3(p.x+6.85,p.y-5.6,rep(p.z-1.,7.2)); float bn=rbox(b,vec3(.38,1.05,.02),.01); bn=max(bn,-(length(b.xy-vec2(0,-1.2))-.32)); bn=min(bn,cap(b,vec3(-.6,1.1,0),vec3(.5,1.1,0),.03)); r=U(r,S(bn*.8)); r=U(r,G(max(length(b.xy-vec2(0,.35))-.2,abs(b.z)-.05)));
+      vec3 t=vec3(p.x+4.75,p.y,rep(p.z-4.5,5.)); float tr=cap(t,vec3(0),vec3(.05,1.6,0),.07); vec3 u=t-vec3(0,2.3,0); tr=min(tr,(length(u*vec3(1,.85,1))-.72+.09*sin(u.x*11.)*sin(u.y*10.)*sin(u.z*11.)+.04*sin(u.x*25.)*sin(u.y*27.))*.6); tr=min(tr,tube(t-vec3(0,.05,0),.4,.05,.07)); r=U(r,S(tr)); }
+    else { vec3 b=vec3(p.x-7.35,p.y-3.7,rep(p.z-1.,7.2)); float sc=rbox(b,vec3(.07,1.5,1.),.03); sc=max(sc,-box(b+vec3(.08,0,0),vec3(.03,1.4,.9))); sc=min(sc,box(vec3(b.x+.05,rep(b.y,.3),b.z+.3*sin(floor(b.y/.3+.5)*2.)),vec3(.03,.07,.45))+step(1.3,abs(b.y))); r=U(r,S(sc*.8));
+      float i=floor(p.z/6.5+.5); vec3 q=p-vec3(3.6+1.4*sin(i*2.3),6.4+1.5*cos(i*1.7),i*6.5); q.xz*=rot(i); float dr=rbox(q,vec3(.3,.09,.2),.05); vec3 k=vec3(abs(q.x)-.42,q.y-.08,abs(q.z)-.36); dr=min(dr,cap(vec3(abs(q.x),q.y,abs(q.z)),vec3(0),vec3(.42,.06,.36),.025)); dr=min(dr,tor(k,.2,.018)); dr=min(dr,rbox(q-vec3(0,-.24,0),vec3(.15,.12,.13),.02)); r=U(r,S(dr)); r=U(r,G(length(q-vec3(0,-.02,-.24))-.055)); 
+      vec3 t=vec3(p.x-4.75,p.y,rep(p.z-4.5,5.)); float tr=cyl(t-vec3(0,.7,0),.05,.7); vec3 u=t-vec3(0,1.95,0); vec3 c=floor(u/.36+.5),v=u-c*.36; float on=step(length(c*vec3(1,.85,1)),2.1)*step(.35,hash2(c.xz+c.y*5.)); tr=min(tr,on>.5?rbox(v,vec3(.15),.02):max(.14-min(min(abs(v.x),abs(v.y)),abs(v.z))*0.,box(u,vec3(.9))+.05)); r=U(r,S(tr*.8)); }
+    // wires and bunting over the street
+    vec3 wr=vec3(p.x,p.y-7.4+.016*(49.-p.x*p.x),p.z-repc(p.z-19.,9.,1.)*0.-19.-9.*clamp(floor((p.z-19.)/9.+.5),0.,2.)); if(ax<7.){ r=U(r,S(length(wr.yz)-.02)); vec3 fl=vec3(rep(p.x,.6),wr.y+.2,wr.z); r=U(r,S(max(abs(fl.z)-.012,max(abs(fl.x)*1.6+(-fl.y)*.8-.12,abs(fl.y)-.15))*.7)); }
+    r=U(r,S(max(length(vec2(ax-1.45,p.y-5.1))-.016,11.-p.z)));
+    // a clock tower breaks the stone roofline
+    vec3 ct=p-vec3(-9.6,0,24.); if(ct.z>-4.&&ct.z<4.){ float c=box(ct-vec3(0,8.,0),vec3(1.5,8.,1.5)); c=min(c,box(ct-vec3(0,12.4,0),vec3(1.75,.16,1.75))); c=min(c,box(ct-vec3(0,16.,0),vec3(1.8,.2,1.8))); c=min(c,cone(ct-vec3(0,18.4,0),1.6,.05,2.3)); c=max(c,-box(vec3(abs(ct.x)-.6,ct.y-10.5,ct.z),vec3(.25,1.,2.))); vec3 k=vec3(ct.x,ct.y-14.2,ct.z+1.5); c=min(c,tube(k.xzy,1.15,.1,.12)); r=U(r,S(c)); vec4 f=fan(k.xzy,12.); r=U(r,G(min(box(f.xyz-vec3(.88,0,0),vec3(.1,.08,.035)),min(cap(k,vec3(0,0,-.08),vec3(0,.72,-.08),.045),cap(k,vec3(0,0,-.08),vec3(.5,.2,-.08),.055))))); }
     // two trams
     vec3 v=p-vec3(1.45,.95,13.); v.z=repc(v.z,2.9,1.); float tr=rbox(v,vec3(.75,.72,1.36),.16);
     tr=max(tr,-box(vec3(abs(v.x)-.75,v.y-.18,rep(v.z,.62)),vec3(.06,.28,.24))); tr=min(tr,box(v-vec3(0,.78,0),vec3(.4,.08,.9)));
@@ -131,9 +146,9 @@ export const scenes = {
       vec3 e=m-vec3(0,6.,3.); k=min(k,cyl(e,2.3,1.)); vec4 f=fan(e,16.); k=min(k,column(f.xyz-vec3(2.2,.3,0),1.5,.15));
       k=min(k,rcyl(e-vec3(0,1.9,0),2.5,.14,.04)); k=min(k,max(length(e-vec3(0,1.9,0))-2.25+.03*abs(sin(atan(e.z,e.x)*10.)),1.9-e.y)); 
       r=U(r,S(k*1.1)); r=U(r,G(cap(e,vec3(0,4.1,0),vec3(0,5.6,0),.16)*1.1)); }
-    return r;`)},
+    return r;`), skin: `if(p.x<4.||abs(n.x)+abs(n.z)<.8||p.y<1.) return 1.; vec2 w=vec2(abs(n.x)>.6?p.z/.58:p.x/.58,p.y/.62); float h=hash2(floor(w+.5)); return mix(.5,1.25,h*h)*(h>.86?1.25:1.);`},
 
-  machine: {hero: true, ...S(cam([0, 0, 0], .16, .1, 9.4, 52, 5, 13.5), `
+  machine: {hero: true, ...S(cam([0, 0, 0], .16, .1, 9.4, 52, 5, 15.5), `
     // Clockwork seen face on, turning around whatever stands in the middle.
     vec3 q=p.xzy; q.y=-q.y; vec2 r=S(1e3); float d=1e3;
     float wall=box(q-vec3(0,-2.1,0),vec3(20.,.2,20.)); vec2 pw=vec2(rep(q.x,1.5),rep(q.z,1.5));
@@ -146,18 +161,26 @@ export const scenes = {
     a=q-vec3(-3.4,-1.35,-2.5); d=min(d,gear(a,1.3,.14,26.,5.));
     a=q-vec3(5.6,-1.45,-.9); d=min(d,gear(a,1.25,.12,26.,6.)); a=q-vec3(-5.9,-1.5,.2); d=min(d,gear(a,1.9,.12,38.,8.));
     a=q-vec3(5.9,-1.5,3.7); d=min(d,gear(a,1.5,.12,30.,6.)); a=q-vec3(0.,-1.6,4.7); d=min(d,gear(a,1.6,.1,32.,7.)); a=q-vec3(.3,-1.6,-4.8); d=min(d,gear(a,1.7,.1,34.,7.));
+    // bridges with jewelled bearings, a hairspring and polished screws
+    vec4 bd[4]; bd[0]=vec4(3.95,1.55,5.7,3.1); bd[1]=vec4(-3.55,2.5,-5.4,3.7); bd[2]=vec4(3.2,-3.1,5.3,-4.); bd[3]=vec4(-3.4,-2.5,-5.6,-3.7); float jw=1e3;
+    for(int i=0;i<4;i++){ vec2 A0=bd[i].xy,B0=bd[i].zw,pa=q.xz-A0,ba=B0-A0; float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.); float w=length(pa-ba*h)-mix(.3,.52,h); float br=max(w,abs(q.y+.62)-.06); br=smax(br,-(w+.09)-.0+9.*step(.0,-abs(q.y+.56)+.0),.01); d=min(d,rbox(vec3(w+.02,q.y+.62,0.),vec3(.04,.075,1.),.02)+step(.06,w)*.0); d=min(d,max(w+.02,abs(q.y+.64)-.05));
+      vec3 sc=q-vec3(B0.x,-.53,B0.y); float hd=rcyl(sc,.17,.07,.02); hd=max(hd,-box(sc-vec3(0,.07,0),vec3(.2,.035,.022))); d=min(d,hd); sc=q-vec3(mix(A0,B0,.62).x,-.53,mix(A0,B0,.62).y); hd=rcyl(sc,.11,.06,.02); hd=max(hd,-box((sc-vec3(0,.06,0)).zyx,vec3(.2,.03,.016))); d=min(d,hd); sc=q-vec3(A0.x,-.52,A0.y); d=min(d,tube(sc,.17,.035,.04)); jw=min(jw,ell(sc,vec3(.11,.07,.11))); }
+    vec3 hs=q-vec3(-3.55,-.82,2.5); float ha=atan(hs.z,hs.x),hl=length(hs.xz); d=min(d,max(abs(rep(hl-ha/TAU*.13,.13))-.016,max(abs(hs.y)-.05,max(hl-1.02,.2-hl))));
+    for(int i=0;i<6;i++){ float t=float(i); vec3 sc=q-vec3(7.4*sin(t*2.1+.4),-1.72,4.4*cos(t*1.7)); float hd=rcyl(sc,.2,.1,.03); hd=max(hd,-box(sc-vec3(0,.1,0),vec3(.25,.04,.026))); d=min(d,hd); }
+    a=q-vec3(-7.2,-1.35,3.6); d=min(d,gear(a,1.2,.12,24.,5.)); a=q-vec3(-7.4,-1.35,-3.3); d=min(d,gear(a,1.5,.12,30.,6.)); a=q-vec3(7.9,-1.4,1.); d=min(d,gear(a,1.3,.12,26.,7.)); a=q-vec3(7.3,-1.4,-3.6); d=min(d,gear(a,1.4,.12,28.,5.));
+    a=q-vec3(1.9,-.95,2.75); d=min(d,gear(a,.5,.12,14.,3.)); a=q-vec3(-2.05,-.95,-2.6); d=min(d,gear(a,.46,.12,13.,3.)); a=q-vec3(-2.75,-.95,.7); d=min(d,gear(a,.42,.1,12.,3.));
     // graduated ring
     float ring=tube(q-vec3(0,-.45,0),2.3,.17,.09); vec4 f=fan(q,120.); ring=max(ring,-box(f.xyz-vec3(2.36,-.36,0),vec3(.08,.03,.018)));
     f=fan(q,12.); ring=max(ring,-box(f.xyz-vec3(2.3,-.36,0),vec3(.15,.04,.035))); d=min(d,ring);
     f=fan(q,8.); d=min(d,cyl(f.xyz-vec3(2.3,-.75,0),.07,.35));
     // tilted orbits
     vec3 o=q; o.yz*=rot(.5); o.xy*=rot(.2); float orb=tube(o,2.95,.045,.11); f=fan(o,72.); orb=max(orb,-cyl(f.xyz-vec3(2.99,0,0),.03,.05)); d=min(d,orb);
-    r=S(d); r=U(r,G(length(o-vec3(2.95*cos(.55),0,2.95*sin(.55)))-.27)); r=U(r,S(length(o-vec3(2.95*cos(3.7),0,2.95*sin(3.7)))-.2));
+    r=U(S(d),G(jw)); r=U(r,G(length(o-vec3(2.95*cos(.55),0,2.95*sin(.55)))-.27)); r=U(r,S(length(o-vec3(2.95*cos(3.7),0,2.95*sin(3.7)))-.2));
     vec3 u=q; u.yz*=rot(-.62); u.xy*=rot(-.25); d=tube(u,3.55,.04,.09); f=fan(u,24.); d=min(d,length(f.xyz-vec3(3.55,0,0))-.075);
     r=U(r,S(d)); r=U(r,S(length(u-vec3(3.55*cos(2.4),0,3.55*sin(2.4)))-.3)); r=U(r,G(length(u-vec3(3.55*cos(5.3),0,3.55*sin(5.3)))-.17));
-    return r;`)},
+    return r;`), skin: `if(p.z>1.7) return mix(.5,1.,rosette(p.xy*.8)); return mix(.72,1.,line(sin(length(p.xy)*34.),.2));`},
 
-  vault: {hero: true, ...S(cam([0, 0, 0], -.12, .06, 9.2, 52, 5.5, 13), `
+  vault: {hero: true, ...S(cam([0, 0, 0], -.12, .06, 9.2, 52, 5.5, 16), `
     vec3 q=p.xzy; q.y=-q.y; float l=length(q.xz); float d; vec2 r;
     // riveted wall of deposit boxes
     vec2 c=vec2(rep(q.x,1.18),rep(q.z,.62)); d=box(q-vec3(0,-1.7,0),vec3(20.,.2,20.));
@@ -174,9 +197,13 @@ export const scenes = {
     d=min(d,gear(q-vec3(0,-.42,0),1.55,.08,60.,8.)); r=S(d);
     f=fan(q,5.); d=tor(q-vec3(0,.35,0),1.02,.085); d=min(d,cap(f.xyz,vec3(0,.35,0),vec3(1.32,.35,0),.06)); d=min(d,length(f.xyz-vec3(1.36,.35,0))-.12); d=min(d,cyl(q-vec3(0,0,0),.17,.4)); r=U(r,S(d));
     r=U(r,G(rcyl(q-vec3(0,.42,0),.3,.12,.05)));
+    // a combination dial, dovetails and the maker's plate
+    f=fan(q,60.); d=box(f.xyz-vec3(2.82,-.44,0),vec3(.05,.03,.012)); f=fan(q,120.); d=min(d,tor(q-vec3(0,-.62,0),2.92,.045)); f=fan(q,24.); d=min(d,length(f.xyz-vec3(2.34,-.5,0))-.045); d=min(d,tube(q-vec3(0,-.5,0),1.72,.03,.05));
+    f=fan(vec3(q.x*cos(.3927)-q.z*sin(.3927),q.y,q.x*sin(.3927)+q.z*cos(.3927)),8.); d=min(d,rcyl(f.xyz-vec3(1.25,-.3,0),.16,.05,.015)); d=min(d,gear(f.xyz-vec3(1.25,-.24,0),.22,.03,14.,3.));
+    vec3 mk=q-vec3(4.72,-1.25,2.48); d=min(d,rbox(mk,vec3(.5,.04,.2),.02)); r=U(r,S(d));
     // hinge
     vec3 h=q-vec3(-3.45,-.75,0); h.z=abs(h.z)-1.; r=U(r,S(min(rbox(h,vec3(.5,.24,.3),.06),max(length(h.xy-vec2(-.35,.12))-.24,abs(h.z)-.42))));
-    return r;`)},
+    return r;`), skin: `float l=length(p.xy),a=atan(p.y,p.x); if(l<2.45) return mix(.55,1.,line(sin(l*19.+1.1*sin(a*20.))*sin(l*19.-1.1*sin(a*20.)),.1)); if(l<3.7) return mix(.7,1.,line(sin(a*180.),.25)); return l<4.1?1.:mix(.78,.6,smoothstep(0.,4.,p.x));`},
 
   hall: {hero: true, ...S({...cam([0, 3.5, 0], 0, .02, 5.6, 80, 1.2, 14), sun: [-.2, .7, .8]}, `
     // A round library, three galleries high
@@ -199,6 +226,10 @@ export const scenes = {
     vec2 r=S(d);
     // hanging globes
     t=fan(p,6.); vec3 u=t.xyz-vec3(4.1,5.2,0); r=U(r,G(length(u)-.2)); r=U(r,S(min(tor(u,.3,.02),cap(u,vec3(0,.2,0),vec3(0,6.,0),.014))));
+    // busts between the bays, standards from the rail, and a great armillary overhead
+    t=fan(vec3(p.x*cos(.105)-p.z*sin(.105),p.y,p.x*sin(.105)+p.z*cos(.105)),15.); if(p.y>2.7){ u=t.xyz-vec3(R-.62,lv*2.75+.62,0); r=U(r,S(min(rcyl(u,.1,.05,.02),min(ell(u-vec3(0,.16,0),vec3(.09,.09,.12)),ell(u-vec3(0,.34,0),vec3(.065,.085,.07)))))); }
+    t=fan(vec3(p.x*cos(.2)-p.z*sin(.2),p.y,p.x*sin(.2)+p.z*cos(.2)),10.); u=t.xyz-vec3(R-.75,4.55,0); float sd=rbox(u,vec3(.015,.75,.3),.01); sd=max(sd,-(length(u.yz-vec2(-.85,0))-.24)); r=U(r,S(sd*.8)); r=U(r,G(max(length(u.yz-vec2(.25,0))-.13,abs(u.x)-.04)));
+    u=p-vec3(0,7.6,1.5); float am=tor(u,1.7,.05); vec3 uu=u; uu.xy*=rot(.7); am=min(am,tor(uu,1.55,.045)); uu.yz*=rot(1.2); am=min(am,tor(uu,1.4,.04)); uu.xy*=rot(1.1); am=min(am,tor(uu,1.25,.035)); am=min(am,cap(u,vec3(0,1.7,0),vec3(0,9.,0),.03)); r=U(r,S(am)); r=U(r,G(length(u)-.42));
     // desks
     t=fan(p,10.); u=t.xyz-vec3(4.2,0,0); r=U(r,S(min(rbox(u-vec3(0,.78,0),vec3(.42,.045,.8),.02),box(vec3(abs(u.x)-.33,u.y-.38,abs(u.z)-.68),vec3(.04,.38,.04)))));
     r=U(r,S(book(u-vec3(0,.86,.25),vec3(.17,.035,.12)))); r=U(r,S(min(cyl(u-vec3(.1,1.,-.4),.015,.2),cone(u-vec3(.1,1.22,-.4),.13,.06,.06))));
@@ -287,7 +318,7 @@ export const scenes = {
       else { v=rbox(q-vec3(0,.24,0),vec3(.31,.17,.2),.02); v=max(v,-box(q-vec3(0,.38,0),vec3(.27,.14,.16))); v=min(v,cyl(vec3(abs(q.x)-.18,abs(q.z)-.2,q.y-.03),.08,.02)); v=min(v,length(vec3(rep(q.x,.15),q.y-.32,rep(q.z,.14)))-.09+step(.24,abs(q.x))+step(.14,abs(q.z))); r=U(r,S(v)); } }
     return vec2(r.x*.8,r.y);`),
 
-  'b1-07': S(cam([0, .7, 0], .62, .42, 9, 34, 5.5, 11.5), `
+  'b1-07': {...S(cam([0, .7, 0], .62, .42, 9, 34, 5.5, 11.5), `
     // A board partway through a game
     float d=p.y; vec3 b=p; d=min(d,rbox(b-vec3(0,.14,0),vec3(2.35,.14,2.35),.04)); vec2 c=floor(p.xz/.53); float ck=mod(c.x+c.y,2.); float in1=step(max(abs(p.x),abs(p.z)),2.12);
     d=min(d,box(b-vec3(0,.28,0),vec3(2.12,.02,2.12))-.012*ck*in1); d+=.01*step(.5,fract((p.x+p.z)*9.))*(1.-ck)*in1*step(.25,p.y)*step(p.y,.31);
@@ -299,7 +330,7 @@ export const scenes = {
       if(ty==0.) k=min(k,length(q-vec3(0,H+.06,0))-.125); else if(ty==1.){ k=min(k,cyl(q-vec3(0,H+.06,0),.16,.12)); vec4 f=fan(q,6.); k=max(k,-box(f.xyz-vec3(.15,H+.2,0),vec3(.08,.08,.035))); k=max(k,-cyl(q-vec3(0,H+.2,0),.1,.1)); }
       else { k=min(k,cone(q-vec3(0,H+.07,0),.08,.16,.13)); k=min(k,length((q-vec3(0,H+.2,0))*vec3(1,1.6,1))-.13); k=min(k,box(q-vec3(0,H+.4,0),vec3(.03,.12,.03))); k=min(k,box(q-vec3(0,H+.42,0),vec3(.085,.028,.03))); }
       r=U(r,vec2(k*.85,i==0?1.:0.)); }
-    return r;`),
+    return r;`), skin: `if(n.y>.9&&p.y>.27&&p.y<.33&&max(abs(p.x),abs(p.z))<2.12){ vec2 c=floor(p.xz/.53); return mod(c.x+c.y,2.)>.5?1.:.34; } return 1.;`},
 
   'b1-08': S(cam([0, 1.55, 0], .2, .12, 8, 34, 6, 11), `
     // Two rings, one struck like a coin, one built from blocks, and what they share

@@ -51,7 +51,7 @@ a:hover > .book-3d, a:focus-visible > .book-3d { transform:perspective(1300px) r
 .chapter-plate[hidden] { display:none; }
 
 /* Shelf */
-#landing-page .series-hero { padding:clamp(3rem,6.5vw,6rem) 1.25rem clamp(11rem,19vw,17rem); }
+#landing-page .series-hero { padding:clamp(3rem,6.5vw,6rem) 1.25rem clamp(12rem,22vw,20rem); }
 #landing-page .series-hero .series-intro {
   --ink:#fffdf4; --secondary-ink:#e6efe9; --teal:#c4fbec; --brass:#ffc509; --rule:#ffffff66; --button-ink:#14244c;
   padding:0; width:fit-content; max-width:100%; margin-inline:auto; position:relative;

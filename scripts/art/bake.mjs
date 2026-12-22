@@ -7,7 +7,7 @@
 import {createRequire} from 'node:module';
 import {mkdirSync, writeFileSync, readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {scenes, library} from './scenes.mjs';
+import {scenes, library, worlds, settings} from './scenes.mjs';
 const require = createRequire(import.meta.url);
 const {chromium} = require('playwright');
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -17,36 +17,53 @@ const names = args.filter(a => !a.startsWith('--'));
 const list = names.length ? names : Object.keys(scenes);
 mkdirSync(out, {recursive: true});
 
-const shader = s => `#version 300 es
+const near3 = v => v.map(n => n.toFixed(3));
+const figures = list => list.map(([x, z, turn, tall, who, y = 0]) => `{vec3 o=e-vec3(${near3([x, y, z])}); const float H=${tall.toFixed(3)}; float b=length(o-vec3(0,H*.5,0))-H*.68; if(b<.25){o.xz*=rot(${turn.toFixed(3)}); b=person(o/H,${who.toFixed(3)})*H*.8;} d=min(d,b);}`).join('\n  ');
+const shader = (s, set = {}) => `#version 300 es
 precision highp float; precision highp int; uniform vec2 size,origin; uniform vec3 eye,target; uniform float fov,near,far; layout(location=0) out vec4 A; layout(location=1) out vec4 B;
-const vec3 SUN=vec3(${(s.cam.sun || [-.62, .72, .5]).map(n => n.toFixed(3))}); const bool HERO=${!!s.hero};
+const vec3 SUN=vec3(${near3(s.cam.sun || [-.62, .72, .5])}); const bool HERO=${!!s.hero}, WORLD=${!!set.world}, MARKS=${!!(set.world || set.marks)}; const float EDGE=${set.world ? '44.' : '0.'};
 ${library}
-vec2 map(vec3 p){${s.map}}
+${worlds}
+// Turn a point to face the reader, with the subject at the origin.
+vec3 view(vec3 p){const float c=${Math.cos(s.cam.az).toFixed(5)},s=${Math.sin(s.cam.az).toFixed(5)}; p.xz-=vec2(${near3([s.cam.target[0], s.cam.target[2]])}); return vec3(c*p.x-s*p.z,p.y,s*p.x+c*p.z);}
+vec2 subject(vec3 p){${s.map}}
+float crowd(vec3 e){float d=1e3; ${figures(set.people || [])} return d;}
+vec2 place(vec3 e){${set.world ? 'return ' + set.world + ';' : 'return vec2(1e3,0);'}}
+float skin(vec3 p,vec3 e,vec3 n){${s.skin || 'return 1.;'}}
+vec2 map(vec3 p){vec3 e=view(p); vec2 r=subject(p); r=U(r,S(crowd(e))); ${set.world ? 'r=U(r,place(e));' : ''} return r;}
 float M(vec3 p){return map(p).x;}
 vec3 nrm(vec3 p,float e){vec2 k=vec2(1,-1);return normalize(k.xyy*M(p+k.xyy*e)+k.yyx*M(p+k.yyx*e)+k.yxy*M(p+k.yxy*e)+k.xxx*M(p+k.xxx*e));}
 void main(){
   vec2 uv=(gl_FragCoord.xy+origin-size*.5)/size.y; vec3 f=normalize(target-eye),r=normalize(cross(vec3(0,1,0),f)),u=cross(f,r);
-  vec3 rd=normalize(f+(uv.x*r+uv.y*u)*2.*tan(fov*.5)); float t=near*.6; vec2 h; float px=2.*tan(fov*.5)/size.y; bool hit=false;
-  for(int i=0;i<220;i++){h=map(eye+rd*t); if(h.x<px*t*.6){hit=true;break;} t+=h.x*.8; if(t>far*1.25)break;}
+  vec3 rd=normalize(f+(uv.x*r+uv.y*u)*2.*tan(fov*.5)); float t=near*.6; vec2 h; float px=2.*tan(fov*.5)/size.y; bool hit=false; float limit=max(far*1.25,EDGE);
+  for(int i=0;i<300;i++){h=map(eye+rd*t); if(h.x<px*t*.6){hit=true;break;} t+=h.x*.8; if(t>limit)break;}
   if(!hit&&h.x<px*t*3.)hit=true;
-  if(!hit||t>far*1.25){A=vec4(0,0,0,1);B=vec4(0);return;}
-  vec3 p=eye+rd*t,n=nrm(p,max(px*t*.8,.0012)); vec3 l=normalize(r*SUN.x+u*SUN.y-f*SUN.z);
+  if(!hit||t>limit){A=vec4(0,0,0,1);B=vec4(0);return;}
+  vec3 p=eye+rd*t,n=nrm(p,max(px*t*.8,.0012)); vec3 l=normalize(r*SUN.x+u*SUN.y-f*SUN.z); vec3 e=view(p);
   float ao=0.,w=1.; for(int i=1;i<6;i++){float d=.035*float(i*i); ao+=w*(d-M(p+n*d)); w*=.62;} ao=clamp(1.-1.5*ao,0.,1.);
   float sh=1.,s=.03; for(int i=0;i<44;i++){float d=M(p+n*.012+l*s); sh=min(sh,.5+.5*d/(.05*s)); if(sh<0.)break; s+=clamp(d,.015,.35); if(s>(HERO?3.:9.))break;} sh=max(sh,0.); sh=sh*sh*(3.-2.*sh);
-  float near1=1.,dim=1.; if(!HERO&&p.y<.03&&n.y>.9){float q=length(p.xz-target.xz); near1=1.-smoothstep(2.3,4.9,q); dim=.62;} if(HERO&&n.y>.93)dim=.5;
-  A=vec4(dot(n,r),dot(n,u),clamp((far-t)/(far-near),0.,1.),ao*(.46+.54*sh)*dim); B=vec4(h.y,near1*(1.-smoothstep(far*.85,far*1.15,t)),0,1);
+  bool ground=p.y<.03&&n.y>.9; bool around=WORLD&&place(e).x<min(subject(p).x,crowd(e))+.002; float seen=1.,dim=1.; float q=length(e.xz);
+  // The subject stands in a pool of light. Everything behind it falls back into the air.
+  float air=WORLD?smoothstep(far*.8,34.,t):0.;
+  if(WORLD){ if(around) dim=mix(.74,.34,sqrt(air))*(e.x>0.?.7:1.); else if(ground) dim=.8*mix(1.,.42,smoothstep(1.8,6.5,q)); }
+  else if(!HERO&&ground){ seen=1.-smoothstep(2.3,4.9,q); dim=.62; }
+  if(HERO&&n.y>.93) dim=.5;
+  if(h.y<.5) dim*=MARKS&&(e.x<0.||p.y<.2||${set.marks !== 'stone'})?marks(e,n,HERO?p.y<.2&&n.y>.9:ground,around||(HERO&&${set.marks !== 'metal'})):1.; dim*=skin(p,e,n);
+  // Near things keep most of the depth range, so their outlines stay crisp.
+  float deep=WORLD?(t<far?mix(1.,.34,clamp((t-near)/(far-near),0.,1.)):.34*exp(-(t-far)/11.)):clamp((far-t)/(far-near),0.,1.);
+  A=vec4(dot(n,r),dot(n,u),deep,ao*(.46+.54*sh)*dim); B=vec4(h.y,seen*(WORLD?1.:1.-smoothstep(far*.85,far*1.15,t)),0,1);
 }`;
 
 const jobs = list.filter(name => !prints || !scenes[name].hero); let failed = 0;
-const browser = await chromium.launch();
+// One browser each: a browser draws everything on a single thread, so sharing one gains nothing.
 async function worker() {
-  const page = await browser.newPage();
+  const browser = await chromium.launch(), page = await browser.newPage();
   page.on('pageerror', e => console.error(e.message));
   await page.setContent('<canvas></canvas>');
   await page.addScriptTag({content: readFileSync(root + 'js/series-art.js', 'utf8')});
   while (jobs.length) {
     const name = jobs.shift(), scene = scenes[name], started = Date.now();
-    const [w, h] = scene.hero ? [1400, 766] : [1080, 720];
+    const [w, h] = scene.hero ? [1920, 1050] : [1760, 800];
     const scale = quick ? .4 : 1;
     try {
       const made = await page.evaluate(async ({src, cam, w, h, ss, hero, relief: old}) => {
@@ -81,17 +98,17 @@ async function worker() {
           const o = ((Math.floor(k / 2) * h + j) * w * 2 + (k % 2) * w + i) * 4; im.data[o] = im.data[o + 1] = im.data[o + 2] = Math.round(Math.min(1, Math.max(0, v)) * 255); im.data[o + 3] = 255;
         }
         q.putImageData(im, 0, 0); g.getExtension('WEBGL_lose_context').loseContext();
-        const relief = atlas.toDataURL('image/webp', hero ? .68 : .8);
+        // The busiest scenes give up a little quality to stay near half a megabyte.
+        let quality = hero ? .6 : .68, relief; do { relief = atlas.toDataURL('image/webp', quality); quality -= .05; } while (relief.length * .75 > 540e3 && quality > .3);
         const plate = SeriesArt.print(atlas, size);
         return {relief, plate};
-      }, {src: shader(scene), cam: scene.cam, w: Math.round(w * scale), h: Math.round(h * scale), ss: quick ? 1 : 2, hero: !!scene.hero,
+      }, {src: shader(scene, settings[name]), cam: scene.cam, w: Math.round(w * scale), h: Math.round(h * scale), ss: quick ? 1 : 2, hero: !!scene.hero,
         relief: prints ? 'data:image/webp;base64,' + readFileSync(out + '/' + name + '-relief.webp', 'base64') : ''});
       const save = (file, url) => { const data = Buffer.from(url.split(',')[1], 'base64'); writeFileSync(out + '/' + file, data); return Math.round(data.length / 1024) + ' KB'; };
       console.log(name, 'relief', made.relief ? save(name + '-relief.webp', made.relief) : 'kept', 'print', scene.hero && !quick ? 'not needed' : save(name + '.webp', made.plate), Math.round((Date.now() - started) / 1000) + 's');
     } catch (e) { failed++; console.error(name, e.message.slice(0, 700)); }
   }
-  await page.close();
+  await browser.close();
 }
-await Promise.all(Array.from({length: quick ? 3 : 2}, worker));
-await browser.close();
+await Promise.all(Array.from({length: 3}, worker));
 process.exitCode = failed ? 1 : 0;
