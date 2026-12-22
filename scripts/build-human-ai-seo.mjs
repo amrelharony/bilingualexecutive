@@ -47,6 +47,7 @@ assert.equal(topics.length, chapters.length)
 
 function catalog() {
   const items = chapters.map(([name, intro], i) => `<li><a class="chapter-link" href="?chapter=${i+1}">
+    <img class="plate" src="../assets/plates/b2-${pad(i+1)}.webp" srcset="../assets/plates/b2-${pad(i+1)}-small.webp 360w, ../assets/plates/b2-${pad(i+1)}.webp 840w" sizes="(max-width:600px) 120px, 200px" alt="" width="480" height="320" loading="lazy">
     <span class="index">${pad(i+1)}</span>
     <span><strong>${escape(name)}</strong><small>${escape(intro)}</small></span>
     <span class="go" aria-hidden="true">→</span></a></li>`)
@@ -128,7 +129,8 @@ function chapterPage(n, [name, intro]) {
   assert.ok(outline.length)
   const neighbor = (i, label) => {
     const entry = chapters[i-1]
-    return `<a href="${entry ? './?chapter='+i : './'}"><small>${label}</small>${escape(entry?.[0] || book)}</a>`
+    const plate = entry ? `<img class="plate" src="../assets/plates/b2-${pad(i)}-small.webp" alt="" width="480" height="320" loading="lazy">` : ''
+    return `<a href="${entry ? './?chapter='+i : './'}">${plate}<span><small>${label}</small>${escape(entry?.[0] || book)}</span></a>`
   }
   // The reading sequence includes part introductions once the app starts.
   // Keep the direct chapter links independent of that enhanced navigation.
@@ -147,6 +149,7 @@ function chapterPage(n, [name, intro]) {
         <a data-mode="tools" href="./?chapter=${n}&amp;view=tools">Tool</a>
         <a data-mode="academy" href="./?chapter=${n}&amp;view=academy">Academy</a>
       </nav>
+      <div class="chapter-plate art-field" id="chapter-plate"><canvas data-series-art="plate" data-relief="b2-${id}" aria-hidden="true"></canvas><noscript><img src="../assets/plates/b2-${id}.webp" alt="" width="840" height="560"></noscript></div>
       <header class="chapter-title" id="book-chapter-${id}">
         <p class="kicker" id="chapter-label">Book 02 / Chapter ${id}</p>
         <h1 id="chapter-heading">${escape(name)}</h1>
@@ -183,9 +186,10 @@ function chapterPage(n, [name, intro]) {
     .replace(/^\s*<(?:meta (?:name|property)="(?:description|og:[^"]+|twitter:[^"]+|book:[^"]+)"|link rel="canonical")[^>]*>/gm,'')
     .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g, '')
     .replace(/<title>.*?<\/title>/, () => meta(n, name, intro))
-    .replace("document.documentElement.classList.add('opening')", '')
-    .replace("['book','labs',", "['labs',")
-    .replace('<noscript><link rel="stylesheet" href="./book.css"></noscript>', () => `<style>${css}</style>`)
+    .replace(/^\s*\/\/ The front page is complete.*\n/m, '')
+    .replace(/document\.documentElement\.classList\.toggle\('opening'.*/, '')
+    .replace('<link rel="stylesheet" href="./book.css">', `<script>window.seriesScene = {name:'b2-${pad(n)}', file:fetch('/assets/plates/b2-${pad(n)}-relief' + (matchMedia('(max-width: 600px)').matches ? '-small' : '') + '.webp?v=4')}</script>`)
+    .replace('<noscript><style>.modes', () => `<style>${css}</style>\n  <noscript><style>.modes`)
     .replace('<body>', '<body data-view="read">')
     .replace(/<main id="content".*?<\/main>/s, () => main)
   assert.ok(html.includes(main) && html.includes(css) && html.includes(chapterURL(n)))

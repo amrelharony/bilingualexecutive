@@ -34,22 +34,25 @@
     [hidden],#boot,.opening #content,.opening .book-footer,
     body:not(.with-mentor) :is(.wb-ask-amr,[data-lab-ask]) {display:none!important}
     html.opening #boot {display:block!important;max-width:32rem;margin:12vh auto;padding:1.25rem;font:1rem/1.6 system-ui;color:#154946;background:#faf9f4;border-radius:12px}
+    html[data-theme=dark].opening #boot {color:#e3f1ec;background:none}
+    html[data-theme=dark] #boot a {color:#9ed8cd}
     #boot a {color:#07574f;display:inline-block;padding:.7rem 1rem .7rem 0}
     .book-context {max-width:43rem;margin:2.5rem auto 1rem;line-height:1.65}
     .book-context p {margin-top:.85rem}
     .book-info .kicker a {text-underline-offset:.22em;color:inherit}
     #hero[hidden] ~ #library-list :is(.book-context,.review-invite) {display:none}
   </style>
+  <link rel="stylesheet" href="./book.css">
   <script>
-    document.documentElement.classList.add('opening')
-    const route = new URLSearchParams(location.search).get('view')
+    // The front page is complete as it arrives. Other views wait for their content.
+    const address = new URLSearchParams(location.search), route = address.get('view')
+    document.documentElement.classList.toggle('opening', ['view','chapter','extra'].some(name => address.has(name)))
     const firstStyles = []
-    for (const sheet of ['book','labs','amr-figure','mentor', ...(['tools','academy'].includes(route)?[route]:[])]) {
+    for (const sheet of ['labs','amr-figure','mentor', ...(['tools','academy'].includes(route)?[route]:[])]) {
       const link = document.createElement('link')
       link.rel = 'stylesheet'
       link.href = './'+sheet+'.css'
       link.media = 'print'
-      link.fetchPriority = sheet === 'book' ? 'high' : 'auto'
       firstStyles.push(new Promise(done=>{
         link.onload = () => { link.media = 'all'; done() }
         link.onerror = done
@@ -57,9 +60,17 @@
       document.head.append(link)
     }
     window.bookStyles = Promise.all(firstStyles)
+    // Ask for the scene of this page before the scripts arrive. Chapter pages have asked already.
+    if (!window.seriesScene && !address.has('extra') && !address.has('app')) {
+      const chapter = Number(address.get('chapter'))
+      const scene = chapter > 0 && chapter < 14 ? 'b2-' + String(chapter).padStart(2,'0') :
+        ['tools','academy','radar','forge'].includes(route) ? 'b2-' + route : 'machine'
+      window.seriesScene = {name:scene, file:fetch('/assets/plates/' + scene + '-relief' + (matchMedia('(max-width: 600px)').matches ? '-small' : '') + '.webp?v=4')}
+    }
   </script>
-  <noscript><link rel="stylesheet" href="./book.css"></noscript>
-  <noscript><style>.modes { display:none!important }</style></noscript>
+  <link rel="stylesheet" href="../assets/series-art.css?v=7">
+  <script async src="../js/series-art.js?v=7"></script>
+  <noscript><style>.modes,#intro { display:none!important }</style></noscript>
   <script async data-book-two src="../js/mascot/amr-natural-voice.js?v=series-1"></script>
   <script type="application/ld+json">
       {
@@ -247,7 +258,7 @@
   <link rel="stylesheet" href="/assets/amr-tilt.css?v=1">
   <script defer src="/js/mascot/amr-gyro.js?v=2"></script>
   <script defer src="/js/mascot/amr-gyro-art.js?v=5"></script>
-  <script defer src="/js/mascot/amr-tilt.js?v=1"></script>
+  <script defer src="/js/mascot/amr-tilt.js?v=2"></script>
   <script type="module" src="book.js"></script>
     <script src="/js/series-theme.js"></script>
     <link rel="stylesheet" href="/assets/amr-network.css?v=mobile-2">
@@ -297,18 +308,19 @@
     <a href="leading-human-ai-teams.pdf">Open PDF</a>
   </div>
   <main id="content" tabindex="-1">
-    <section id="hero" aria-labelledby="title">
-      <div class="book-info">
+    <section id="hero" class="art-field" aria-labelledby="title">
+      <canvas data-series-art="aside" data-relief="machine" aria-hidden="true"></canvas>
+      <div class="book-info" data-quiet>
         <p class="kicker">Book 02 &nbsp; / &nbsp; <a href="../amr-elharony/" rel="author">Amr Elharony</a></p>
         <h1 id="title">Leading <em><span>Human–AI</span> Teams</em></h1>
         <p class="subtitle">A Practical Playbook for Banking and Transformation Leaders</p>
       </div>
-      <img class="jacket" fetchpriority="high" src="cover.jpg" alt="Leading Human–AI Teams by Amr Elharony" width="1600" height="2560">
-      <div class="actions">
+      <span class="jacket book-3d"><img fetchpriority="high" src="cover-640.webp" alt="Leading Human–AI Teams by Amr Elharony" width="640" height="1024"><i class="book-spine"></i><i class="book-pages"></i></span>
+      <div class="actions" data-quiet>
         <a class="primary" id="start" href="?chapter=1">Read online <span aria-hidden="true">→</span></a>
         <a class="secondary" aria-label="Download EPUB" href="leading-human-ai-teams.epub" download>Download EPUB <span aria-hidden="true">↓</span></a>
         <a class="secondary" aria-label="Download PDF" href="leading-human-ai-teams.pdf" download>Download PDF <span aria-hidden="true">↓</span></a>
-        <button id="intro" type="button" hidden aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path fill="currentColor" d="m10 8 6 4-6 4z"/></svg>Watch trailer</button>
+        <button id="intro" type="button" style="visibility:hidden" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path fill="currentColor" d="m10 8 6 4-6 4z"/></svg>Watch trailer</button>
         <a class="book-store" href="https://www.amazon.com/dp/B0HX13K5TC" target="_blank" rel="noopener noreferrer" aria-label="View on Amazon (opens in a new tab)">View on Amazon <span aria-hidden="true">↗</span></a>
       </div>
     </section>
@@ -352,6 +364,7 @@
         <a data-mode="tools">Tool</a>
         <a data-mode="academy">Academy</a>
       </nav>
+      <div class="chapter-plate art-field" id="chapter-plate" hidden><canvas data-series-art="plate" aria-hidden="true"></canvas></div>
       <header class="chapter-title">
         <p class="kicker" id="chapter-label"></p>
         <h2 id="chapter-heading"></h2>
@@ -374,6 +387,8 @@
       <nav class="neighbors" aria-label="Continue through the book"></nav>
     </div>
   </main>
+  <!-- The book prints its figures in grey. These two inks give them the colours of the page. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="figure-day" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues=".063 .068 .073 .077 .082 .087 .092 .097 .102 .091 .081 .070 .060 .049 .089 .142 .194 .247 .299 .346 .368 .391 .414 .436 .459 .481 .504 .527 .549 .572 .611 .654 .693 .731 .769 .961 1 .926 .920 .952 1"/><feFuncG type="table" tableValues=".184 .198 .211 .224 .237 .250 .264 .277 .290 .315 .340 .365 .390 .415 .458 .507 .555 .603 .652 .693 .706 .719 .732 .746 .759 .772 .785 .798 .812 .825 .842 .859 .876 .893 .910 .907 .906 .941 .962 .978 1"/><feFuncB type="table" tableValues=".208 .219 .230 .242 .253 .264 .275 .287 .298 .315 .331 .348 .364 .381 .420 .465 .510 .555 .599 .638 .651 .664 .678 .691 .704 .717 .730 .744 .757 .770 .788 .808 .829 .850 .871 .694 .659 .865 .945 .966 1"/></feComponentTransfer></filter><filter id="figure-night" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues=".953 .935 .918 .900 .882 .865 .847 .829 .812 .751 .691 .631 .570 .510 .452 .393 .335 .277 .219 .172 .169 .166 .163 .160 .157 .154 .151 .148 .145 .142 .140 .138 .145 .155 .165 .328 .361 .181 .126 .120 .098"/><feFuncG type="table" tableValues=".965 .955 .946 .937 .927 .918 .909 .900 .890 .880 .871 .861 .851 .841 .786 .719 .653 .586 .520 .465 .456 .447 .438 .429 .420 .411 .402 .392 .383 .374 .374 .376 .388 .402 .416 .311 .290 .275 .277 .255 .188"/><feFuncB type="table" tableValues=".925 .918 .910 .902 .894 .886 .878 .871 .863 .845 .828 .811 .793 .776 .723 .662 .600 .538 .477 .426 .418 .411 .403 .396 .388 .381 .373 .366 .358 .351 .351 .353 .363 .376 .388 .130 .078 .237 .297 .277 .216"/></feComponentTransfer></filter></svg>
   <footer class="book-footer">
     <a href="./">Leading Human–AI Teams</a>
     <a href="../?welcome=1">All books</a>

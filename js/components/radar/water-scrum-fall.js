@@ -64,7 +64,7 @@ document.addEventListener('alpine:init', () => {
             const recs = gates.filter(g => !g.embedded && g.days > 0).sort((a, b) => b.days - a.days).slice(0, 3)
                 .map(g => `Embed ${g.name} into the squad (current ${g.days} days → halved or eliminated).`);
 
-            this.result = { upstreamDays, downstreamDays, sprintDays, totalDays, flowEfficiency, speedLossPct, bottlenecks, waitCost, verdict, recs };
+            this.result = { upstreamDays, downstreamDays, sprintDays, totalDays, flowEfficiency, speedLossPct, bottlenecks, waitCost, verdict, recs, up: this.upstream.map(g => ({ ...g })), down: this.downstream.map(g => ({ ...g })) };
 
             try { window.StorageHelpers?.save('waterscrumfall', { speedLossPct, verdict: verdict.label, timestamp: Date.now() }, 10); } catch (_) {}
         },

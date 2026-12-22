@@ -1,3 +1,4 @@
+import {setScene,setModel} from './scene.js'
 let tools = [], mountTool, getToolAdvice, academy
 const after = ms => new Promise(resolve=>setTimeout(resolve,ms))
 
@@ -62,13 +63,29 @@ let extra
 const sequence = []
 const extraLink = id => '?extra=' + id
 const isPart = item => item.title.startsWith('Part ')
+// Chapters have a plate. Each part of the book has its own floor of the bank.
+function picture({n,extra}) {
+  const floor = extra ? extras.filter(isPart).findIndex(item => item.id === extra) + 1 : 0
+  if (!n && !floor) return null
+  const image = new Image(n ? 480 : 1800, n ? 320 : 304)
+  image.className = n ? 'plate' : 'storey'
+  image.loading = 'lazy'
+  image.alt = ''
+  const at = '../assets/plates/' + (n ? 'b2-' + padded(n) : 'storey-' + floor)
+  if (floor) {
+    image.sizes = '(max-width:600px) 340px, 900px'
+    image.srcset = at + '-small.webp 1080w, ' + at + '.webp 1800w'
+  }
+  image.src = at + (n ? '-small.webp' : '.webp')
+  return image
+}
 
 function film(intro) {
   const dialog = $('#film')
   const video = $('video')
   const toggle = $('#intro')
-  if (!intro) return
-  toggle.hidden = false
+  if (!intro) { toggle.hidden = true; return }
+  toggle.style.visibility = ''
   toggle.onclick = () => {
     $('#film [role=status]').textContent = ''
     dialog.showModal()
@@ -92,9 +109,9 @@ function directory() {
   if (view !== 'read') {
     $('#hero').hidden = true
     const header = document.createElement('header')
-    header.className = 'compact-title'
-    header.innerHTML = `<p class="kicker">Book 02</p><h1><a href="./">${bookName}</a></h1>`
-    shelf.before(header)
+    header.innerHTML = `<p class="kicker">Book 02 · <a href="./">${bookName}</a></p><h1>${view === 'tools' ? 'Tools' : 'Academy'}</h1><p>${config[1]}</p>`
+    $('#library-list .modes').after(header)
+    setScene(header, 'b2-' + view)
     document.title = (view === 'tools' ? 'Tools' : 'Academy') + ' · ' + bookName
   }
   function showBookmark() {
@@ -111,17 +128,21 @@ function directory() {
   window.addEventListener('pageshow',showBookmark)
   window.addEventListener('storage',showBookmark)
   $('#list-heading').textContent = chapters.length + ' free ' + config[0]
-  $('#guide').textContent = config[1]
+  $('#guide').textContent = view === 'read' ? config[1] : ''
   // Replace the static chapter catalog with the searchable list, without duplicates.
+  // The pictures already on the page stay, so none of them blinks.
+  const plates = [...document.querySelectorAll('#catalog .plate')]
   $('#catalog').replaceChildren()
   const items = chapters.map(([title,summary],i) => {
     const n = i+1
     const li = document.createElement('li')
     const tool = tools[i] || {name:title,description:summary}
     li.innerHTML = `<a class="chapter-link" href="${link(n)}">
+      <img class="plate" src="../assets/plates/b2-${padded(n)}.webp" srcset="../assets/plates/b2-${padded(n)}-small.webp 360w, ../assets/plates/b2-${padded(n)}.webp 840w" sizes="(max-width:600px) 120px, 200px" alt="" width="480" height="320" loading="lazy">
       <span class="index">${padded(n)}</span>
       <span><strong>${label(n)}</strong><small>${view === 'tools' ? tool.description : summary}</small></span>
       <span class="go" aria-hidden="true">→</span></a>`
+    if (plates[i]) li.querySelector('.plate').replaceWith(plates[i])
     $('#catalog').append(li)
     return {li,text:[title,summary,tool.name,tool.description,n].join(' ').toLowerCase()}
   })
@@ -132,6 +153,8 @@ function directory() {
       const a = document.createElement('a')
       a.href = extraLink(item.id)
       a.textContent = item.title
+      const scene = picture({extra:item.id})
+      if (scene) a.prepend(scene)
       li.append(a)
       $('#catalog').insertBefore(li, item.before > chapters.length ? null : items[item.before-1].li)
       items.push({li, text:item.title.toLowerCase()})
@@ -162,7 +185,7 @@ function setType(article,delta=0) {
 
 function readingProgress(article) {
   const meter = $('#progress')
-  const blocks = Array.from(article.children)
+  const blocks = [...article.children].filter(block => !block.matches('.chapter-closer'))
   // Anchor to the text itself so changes in screen width or type size are safe.
   function visibleBlock() {
     let start = 0, end = blocks.length
@@ -287,7 +310,24 @@ async function reader() {
     <p>${tools[chapter-1]?.description || chapters[chapter-1][1]}</p><a class="primary" href="${link(chapter,'tools')}">Open tool →</a>
     <a class="secondary" href="${link(chapter,'academy')}">Study in Academy</a>`
   article.after(next)
+  closerLook(article)
   readingProgress(article)
+}
+
+// Halfway through, a closer view of the scene that opens the chapter. It goes in front of
+// the section nearest the middle, and a reader who is already further down stays in place.
+function closerLook(article) {
+  const middle = article.scrollHeight / 2
+  const [heading] = [...article.querySelectorAll('h2[id]')].slice(1)
+    .sort((a,b) => Math.abs(a.offsetTop-article.offsetTop-middle) - Math.abs(b.offsetTop-article.offsetTop-middle))
+  if (!heading) return
+  const view = document.createElement('div')
+  view.className = 'chapter-plate chapter-closer art-field'
+  view.innerHTML = `<canvas data-series-art="plate" data-relief="b2-${padded(chapter)}-close" aria-hidden="true"></canvas>`
+  const above = heading.getBoundingClientRect().top
+  heading.before(view)
+  if (above < 1) scrollBy(0,heading.getBoundingClientRect().top - above)
+  window.SeriesArt?.mount(view.firstChild)
 }
 
 function openChapter() {
@@ -316,6 +356,14 @@ function openChapter() {
     const canonical = $('link[rel=canonical]')
     canonical.href = new URL(sequence[index].url, canonical.href).href
   }
+  const plate = $('#chapter-plate')
+  if (plate) {
+    plate.hidden = view !== 'read' || Boolean(extra)
+    const scene = plate.querySelector('canvas')
+    if (!plate.hidden && !scene.dataset.relief) scene.dataset.relief = 'b2-' + padded(chapter)
+  }
+  if (view !== 'read') setScene($('.chapter-title'), 'b2-' + padded(chapter))
+  else if (extra && isPart(extra)) $('.chapter-title').before(picture({extra:extra.id}))
   $('#chapter-label').textContent = extra ? 'Leading Human–AI Teams' : 'Book 02 / Chapter ' + padded(chapter)
   // The catalog has its own h1. Only promote this heading in a standalone view.
   let heading = $('#chapter-heading')
@@ -341,7 +389,9 @@ function openChapter() {
     const entry = sequence[to]
     const a = document.createElement('a')
     a.href = entry?.url || link(0)
-    a.innerHTML = `<small>${entry ? prefix : 'Contents'}</small>${entry?.title || bookName}`
+    a.innerHTML = `<span><small>${entry ? prefix : 'Contents'}</small>${entry?.title || bookName}</span>`
+    const scene = entry && picture(entry)
+    if (scene) a.prepend(scene)
     footer.append(a)
   }
   if (view === 'tools') return mountTool(content, chapter)
@@ -392,7 +442,7 @@ async function start() {
       const [{mountLabs}, models] = await Promise.all([
         import('./labs.js'), view === 'radar' ? import('./radar.js') : import('./forge.js')
       ])
-      const app = mountLabs(work, view, params.get('app'), models[view])
+      const app = mountLabs(work, view, params.get('app'), models[view], {setScene,setModel})
       loading.remove()
       return {app}
     } catch {
@@ -404,6 +454,7 @@ async function start() {
   if (view === 'read' && !chapter && !params.has('extra')) {
     document.documentElement.classList.remove('opening')
     import('./media.js').then(({intro})=>film(intro)).catch(()=>{
+      $('#intro').hidden = true
       if (params.has('trailer')) $('#guide').textContent = 'The trailer could not load. Reload this page to try again.'
     })
   }

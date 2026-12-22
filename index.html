@@ -211,8 +211,8 @@
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/academy-layout.css?v=ux36-1">
     <link rel="stylesheet" href="assets/companion-edition.css?v=recall-1">
     <link rel="stylesheet" href="assets/editorial-home.css?v=brand-2">
-    <link rel="stylesheet" href="assets/editorial-workspaces.css?v=2">
-    <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/community-dialog.css?v=1">
+    <link rel="stylesheet" href="assets/editorial-workspaces.css?v=3">
+    <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/community-dialog.css?v=2">
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/tool-inputs.css?v=1">
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/mascot-chat.css?v=male-1">
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/amr-tasks.css?v=sense-1">
@@ -240,6 +240,7 @@
     <link rel="stylesheet" href="/assets/amr-network.css?v=mobile-2">
     <script defer src="/js/amr-network.js"></script>
     <script defer src="/js/series-shelf.js"></script>
+    <script async src="/js/series-art.js?v=7"></script>
     <style>
         /* The cover can be read while the rest of the toolkit initializes. */
         html[data-opening] #landing-page[x-cloak] { display:block!important }
@@ -264,7 +265,8 @@
             position: fixed; inset: 0; z-index: 99999; display: grid; place-items: center;
             padding: 22px; background: var(--shell-bg, #11242a); color: var(--shell-ink, #f6f1e7);
         }
-        #app-preloader.done { opacity: 0; visibility: hidden; pointer-events: none; }
+        #app-preloader.done { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .3s, visibility 0s .3s; }
+        #app-preloader.done .opening-book { visibility: hidden; }
         .opening-book { text-align: center; }
         .opening-book .companion-mark { display: block; margin: 0 auto 16px; }
         .opening-book p { font: 500 clamp(1.55rem, 5vw, 2.5rem)/1.15 Georgia, serif; letter-spacing: -.04em; }
@@ -329,6 +331,7 @@
     <link rel="stylesheet" href="assets/audit-repairs.css?v=1">
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/reader-repairs.css?v=ux36-1">
     <link rel="stylesheet" href="assets/experience.css?v=ux36-3">
+    <link rel="stylesheet" href="assets/series-art.css?v=7">
 </head>
 <body class="bg-dark text-textMain font-sans h-screen overflow-hidden flex flex-col md:flex-row selection:bg-primary selection:text-dark">
 
@@ -343,6 +346,7 @@
         if(!window.isSeriesHome)return;
         const root=document.documentElement;
         root.dataset.opening='';
+        window.seriesScene={name:'city',file:fetch('/assets/plates/city-relief'+(matchMedia('(max-width:600px)').matches?'-small':'')+'.webp?v=4')};
         let pending;
         const onClick=event=>{
             const button=event.target.closest('#landing-page button');
@@ -422,7 +426,8 @@
                 </details>
               </div>
             </div>
-            <div class="welcome-inner">
+            <div class="series-hero art-field">
+                <canvas data-series-art="title" data-relief="city" aria-hidden="true"></canvas>
                 <div class="series-intro">
                     <p class="series-overline">The book series</p>
                     <h1 id="welcome-title">The Bilingual <em>Executive</em></h1>
@@ -433,11 +438,13 @@
                         <a href="human-ai/leading-human-ai-teams.epub" download aria-label="Download full book EPUB">EPUB <span aria-hidden="true">↓</span></a>
                     </nav>
                 </div>
+            </div>
+            <div class="welcome-inner">
                 <div class="series-shelf">
                     <article class="volume welcome-copy" aria-labelledby="agile-volume">
                         <div class="volume-main">
                             <a class="volume-cover" href="?section=ebook" aria-label="Open Book 1, The Bilingual Executive">
-                                <img src="assets/book-cover.png" alt="" width="1600" height="2560">
+                                <span class="book-3d"><img src="assets/book-cover-640.webp" alt="" width="640" height="1024" fetchpriority="high"><i class="book-spine"></i><i class="book-pages"></i></span>
                             </a>
                             <div>
                                 <p class="volume-label">Book 01 <span>10 chapters</span></p>
@@ -458,7 +465,7 @@
                     <article class="volume volume-two" aria-labelledby="ai-volume">
                         <div class="volume-main">
                             <a class="volume-cover" href="human-ai/" aria-label="Open Book 2, Leading Human–AI Teams">
-                                <img src="human-ai/cover.jpg" alt="" width="1600" height="2560">
+                                <span class="book-3d"><img src="human-ai/cover-640.webp" alt="" width="640" height="1024" fetchpriority="high"><i class="book-spine"></i><i class="book-pages"></i></span>
                             </a>
                             <div>
                                 <p class="volume-label">Book 02 <span>13 free chapters</span></p>
@@ -562,7 +569,52 @@
 
 </div>
                 </section>
+            </div>
+            <section class="bank-tour" aria-labelledby="bank-title">
+                <div class="welcome-inner bank-heading">
+                    <h2 id="bank-title">Step inside Meridian Trust</h2>
+                    <p>This is the fictional bank from the books with its front wall taken away. Each floor is a part of Book 2 and each room is a chapter. <span class="bank-point">Pick any room to read it free.</span><span class="bank-touch">Tap a room or swipe to walk through it.</span></p>
+                </div>
+                <div class="bank art-field">
+                    <canvas data-series-art="cutaway" data-relief="bank" aria-hidden="true"></canvas>
+                    <noscript><img src="assets/plates/bank.webp" alt=""></noscript>
+                    <!-- The list below has the same links for keyboards and screen readers. -->
+                    <div class="bank-rooms" aria-hidden="true">
+                        <a href="human-ai/?chapter=1" tabindex="-1" style="--x:-42.2;--y:83.3;--w:27.4;--h:12.4"><b>1</b><span>From Assistants to Agents</span></a>
+                        <a href="human-ai/?chapter=2" tabindex="-1" style="--x:-13.6;--y:83.3;--w:27.1;--h:12.4"><b>2</b><span>The Velocity Trap Returns</span></a>
+                        <a href="human-ai/?chapter=3" tabindex="-1" style="--x:14.9;--y:83.3;--w:26.9;--h:12.4"><b>3</b><span>Selecting Work for AI Agents</span></a>
+                        <a href="human-ai/?chapter=4" tabindex="-1" style="--x:-42.6;--y:69.7;--w:27.7;--h:12.7"><b>4</b><span>Who Decides When Agents Act?</span></a>
+                        <a href="human-ai/?chapter=5" tabindex="-1" style="--x:-13.8;--y:69.7;--w:27.4;--h:12.7"><b>5</b><span>Turning Business Intent into Delegated Work</span></a>
+                        <a href="human-ai/?chapter=6" tabindex="-1" style="--x:15.1;--y:69.7;--w:27.1;--h:12.7"><b>6</b><span>Enforcing the Boundaries of Autonomy</span></a>
+                        <a href="human-ai/?chapter=7" tabindex="-1" style="--x:-42.7;--y:55.9;--w:41.9;--h:12.9"><b>7</b><span>Prioritising Work and Coordinating Handoffs</span></a>
+                        <a href="human-ai/?chapter=8" tabindex="-1" style="--x:0.8;--y:55.9;--w:41.5;--h:12.9"><b>8</b><span>Protecting Human Capacity, Judgment and Skills</span></a>
+                        <a href="human-ai/?chapter=9" tabindex="-1" style="--x:-43.4;--y:41.7;--w:28.2;--h:13.2"><b>9</b><span>Evidence for Acceptance and Readiness</span></a>
+                        <a href="human-ai/?chapter=10" tabindex="-1" style="--x:-14;--y:41.7;--w:27.9;--h:13.2"><b>10</b><span>Trust in Practice: Putting FACTS to Work</span></a>
+                        <a href="human-ai/?chapter=11" tabindex="-1" style="--x:15.3;--y:41.7;--w:27.7;--h:13.2"><b>11</b><span>When Agents Fail</span></a>
+                        <a href="human-ai/?chapter=12" tabindex="-1" style="--x:-29;--y:27.4;--w:28.3;--h:13.4"><b>12</b><span>From Velocity to Value</span></a>
+                        <a href="human-ai/?chapter=13" tabindex="-1" style="--x:0.7;--y:27.4;--w:28.1;--h:13.4"><b>13</b><span>Your First 90 Days of Human–AI Leadership</span></a>
+                    </div>
+                </div>
+                <div class="welcome-inner plate-shelf">
+                    <ol tabindex="0" aria-labelledby="bank-title">
+                        <li><a href="human-ai/?chapter=1"><img src="assets/plates/b2-01.webp" srcset="assets/plates/b2-01-small.webp 360w, assets/plates/b2-01.webp 840w" sizes="(max-width:600px) 120px, 280px" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 1</span><strong>From Assistants to Agents</strong></a></li>
+                        <li><a href="human-ai/?chapter=2"><img src="assets/plates/b2-02.webp" srcset="assets/plates/b2-02-small.webp 360w, assets/plates/b2-02.webp 840w" sizes="(max-width:600px) 120px, 280px" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 2</span><strong>The Velocity Trap Returns</strong></a></li>
+                        <li><a href="human-ai/?chapter=3"><img src="assets/plates/b2-03.webp" srcset="assets/plates/b2-03-small.webp 360w, assets/plates/b2-03.webp 840w" sizes="(max-width:600px) 120px, 280px" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 3</span><strong>Selecting Work for AI Agents</strong></a></li>
+                        <li><a href="human-ai/?chapter=4"><img src="assets/plates/b2-04.webp" srcset="assets/plates/b2-04-small.webp 360w, assets/plates/b2-04.webp 840w" sizes="(max-width:600px) 120px, 280px" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 4</span><strong>Who Decides When Agents Act?</strong></a></li>
+                        <li><a href="human-ai/?chapter=5"><img src="assets/plates/b2-05.webp" srcset="assets/plates/b2-05-small.webp 360w, assets/plates/b2-05.webp 840w" sizes="(max-width:600px) 120px, 280px" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 5</span><strong>Turning Business Intent into Delegated Work</strong></a></li>
+                        <li><a href="human-ai/?chapter=6"><img src="assets/plates/b2-06.webp" srcset="assets/plates/b2-06-small.webp 360w, assets/plates/b2-06.webp 840w" sizes="(max-width:600px) 120px, 280px" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 6</span><strong>Enforcing the Boundaries of Autonomy</strong></a></li>
+                        <li><a href="human-ai/?chapter=7"><img src="assets/plates/b2-07.webp" srcset="assets/plates/b2-07-small.webp 360w, assets/plates/b2-07.webp 840w" sizes="(max-width:600px) 120px, 280px" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 7</span><strong>Prioritising Work and Coordinating Handoffs</strong></a></li>
+                        <li><a href="human-ai/?chapter=8"><img src="assets/plates/b2-08.webp" srcset="assets/plates/b2-08-small.webp 360w, assets/plates/b2-08.webp 840w" sizes="(max-width:600px) 120px, 280px" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 8</span><strong>Protecting Human Capacity, Judgment and Skills</strong></a></li>
+                        <li><a href="human-ai/?chapter=9"><img src="assets/plates/b2-09.webp" srcset="assets/plates/b2-09-small.webp 360w, assets/plates/b2-09.webp 840w" sizes="(max-width:600px) 120px, 280px" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 9</span><strong>Evidence for Acceptance and Readiness</strong></a></li>
+                        <li><a href="human-ai/?chapter=10"><img src="assets/plates/b2-10.webp" srcset="assets/plates/b2-10-small.webp 360w, assets/plates/b2-10.webp 840w" sizes="(max-width:600px) 120px, 280px" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 10</span><strong>Trust in Practice: Putting FACTS to Work</strong></a></li>
+                        <li><a href="human-ai/?chapter=11"><img src="assets/plates/b2-11.webp" srcset="assets/plates/b2-11-small.webp 360w, assets/plates/b2-11.webp 840w" sizes="(max-width:600px) 120px, 280px" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 11</span><strong>When Agents Fail</strong></a></li>
+                        <li><a href="human-ai/?chapter=12"><img src="assets/plates/b2-12.webp" srcset="assets/plates/b2-12-small.webp 360w, assets/plates/b2-12.webp 840w" sizes="(max-width:600px) 120px, 280px" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 12</span><strong>From Velocity to Value</strong></a></li>
+                        <li><a href="human-ai/?chapter=13"><img src="assets/plates/b2-13.webp" srcset="assets/plates/b2-13-small.webp 360w, assets/plates/b2-13.webp 840w" sizes="(max-width:600px) 120px, 280px" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 13</span><strong>Your First 90 Days of Human–AI Leadership</strong></a></li>
+                    </ol>
+                </div>
+            </section>
 
+            <div class="welcome-inner">
                 <footer class="series-author">
                     <img src="assets/profile.jpg" width="80" height="80" alt="Amr Elharony" loading="lazy">
                     <div>
@@ -1499,7 +1551,8 @@
                     <div class="community-achievements">
                         <template x-for="a in g.ACHIEVEMENTS" :key="a.id">
                             <div :class="{ 'is-unlocked': g.getAchievementStatus(a.id) }">
-                                <h4><i class="fa-solid" :class="a.icon" aria-hidden="true"></i> <span x-text="a.name"></span></h4>
+                                <img class="medal" :src="'assets/medals/' + a.id.replaceAll('_', '-') + '.webp'" alt="" width="240" height="240" loading="lazy">
+                                <h4 x-text="a.name"></h4>
                                 <p x-text="a.desc"></p>
                                 <div class="community-tier" x-text="(g.getAchievementStatus(a.id) ? 'Unlocked' : 'Locked') + ' · ' + a.xp + ' XP'"></div>
                             </div>
@@ -1588,11 +1641,14 @@
 
         <!-- VIP access -->
         <div data-nosnippet x-show="vipTerminal.active" x-cloak x-transition.opacity.duration.300ms
-             class="fixed inset-0 z-[100] vip-terminal flex flex-col items-center justify-center overflow-hidden"
-             role="dialog" aria-label="VIP access" aria-modal="true" :class="{ 'edition-access': vipTerminal.phase === 'prompt' }"
+             class="fixed inset-0 z-[100] vip-terminal flex flex-col items-center justify-center overflow-hidden edition-access"
+             role="dialog" aria-label="VIP access" aria-modal="true" :class="{ 'is-welcome': vipTerminal.phase === 'welcome' }"
              @keydown.escape.window="if (vipTerminal.active && vipTerminal.phase === 'prompt') dismissVipPrompt()"
              @keydown.tab="trapVipFocus($event)">
 
+            <div class="access-art" aria-hidden="true">
+                <div class="vault-door" x-show="vipTerminal.phase === 'prompt'" x-effect="drawVaultDoor($el)"></div>
+            </div>
             <div class="relative z-10 w-full max-w-2xl px-6">
 
                 <!-- PHASE: Terminal Prompt -->
@@ -1609,15 +1665,15 @@
                     </form>
                     <button class="access-free" type="button" @click="showFreeAlternatives()" :disabled="vipTerminal._submitting">Browse free tools <span aria-hidden="true">→</span></button>
                     <div x-show="vipTerminal.result === 'denied'" role="status" class="mt-4 text-red-500 text-sm font-bold term-shake">That code wasn’t recognized. Try again.</div>
-                    <div x-show="vipTerminal.result === 'granted'" role="status" class="mt-4 text-[#00ff41] text-lg font-bold glitch-text vip-glow">
-                        ACCESS GRANTED
+                    <div x-show="vipTerminal.result === 'granted'" role="status" class="access-granted">
+                        Access granted
                     </div>
                 </div>
 
                 <!-- Returning VIP -->
                 <div x-show="vipTerminal.phase === 'welcome'" x-cloak class="text-center" @click.stop>
-                    <p class="text-[#00ff41] text-2xl font-bold vip-glow tracking-widest">WELCOME BACK, ARCHITECT.</p>
-                    <p class="text-[#00ff41]/40 text-xs mt-2 tracking-widest">SESSION RESTORED</p>
+                    <p class="access-welcome">Welcome back, Architect.</p>
+                    <p class="access-restored">Session restored</p>
                 </div>
 
             </div>
@@ -1709,8 +1765,9 @@
     <!-- Academy curriculum -->
     <div x-show="!activeChapterId">
         <div class="academy-layout">
-            <header class="academy-heading">
-                <div>
+            <header class="academy-heading art-field">
+                <canvas data-series-art="aside" data-relief="academy" aria-hidden="true"></canvas>
+                <div data-quiet>
                     <p class="academy-edition" x-text="metroMap.length + ' parts  /  ' + $store.academy.totalChapters + ' chapters'"></p>
                     <template x-if="!showLanding && viewMode === 'academy' && !activeChapterId">
                         <h1 tabindex="-1">The Academy</h1>
@@ -1718,12 +1775,13 @@
                     <p class="academy-intro">Study the book chapter by chapter, then put each idea to work on a banking decision.</p>
                 </div>
                 <button class="academy-resources" type="button" @click="openLearningDirectory()">Learning tools <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
+                <div class="relief-at" aria-hidden="true"></div>
             </header>
 
             <section class="academy-progress" aria-label="Your learning progress">
                 <template x-for="chapter in $store.academy.recommended(isVipMode)" :key="chapter.id">
                     <div class="academy-next">
-                        <span class="academy-folio" aria-hidden="true" :data-folio="String(chapter.id).padStart(2, '0')"></span>
+                        <span class="academy-folio" aria-hidden="true" :data-folio="String(chapter.id).padStart(2, '0')" :style="{backgroundImage: 'url(assets/plates/b1-' + String(chapter.id).padStart(2, '0') + '.webp)'}"></span>
                         <div class="academy-next-copy">
                             <p class="academy-next-label">Up next <span aria-hidden="true">/</span> Chapter <span x-text="chapter.id"></span></p>
                             <h2 x-text="chapter.title"></h2>
@@ -1746,12 +1804,19 @@
                 <div class="academy-progress-detail">
                     <p role="alert" class="academy-save-warning" x-show="$store.academy.bookmarkWarning" x-text="$store.academy.bookmarkWarning"></p>
                     <p role="alert" class="academy-save-warning" x-show="$store.academy.progressWarning" x-text="$store.academy.progressWarning"></p>
+                    <div class="course-bank" x-effect="drawCourseBank($el)"></div>
                     <div class="academy-progress-caption">
                         <span>Course progress</span>
                         <strong x-text="$store.academy.completedCount + ' of ' + $store.academy.totalChapters + ' complete'"></strong>
                     </div>
                     <progress aria-label="Course completion" :value="$store.academy.completedCount" :max="$store.academy.totalChapters || 1"></progress>
                     <div x-show="$store.academy.isCertificateEligible" class="academy-certificate">
+                        <figure class="certificate-face" role="img" :aria-label="'Your certificate, made out to ' + ($store.academy.certificate.name.trim() || 'Executive Leader')">
+                            <img src="assets/certificate-small.webp?v=1" alt="" width="1100" height="778" loading="lazy">
+                            <div aria-hidden="true"><small>Certificate of completion</small><b>The Bilingual Executive Academy</b><span>This certifies that</span>
+                                <strong dir="auto" x-text="$store.academy.certificate.name.trim() || 'Executive Leader'"></strong>
+                                <span>has successfully completed all 10 chapters of</span><em>The Bilingual Executive: How to Build the Agile Bank</em></div>
+                        </figure>
                         <label for="academy-certificate-name">Name on your certificate</label>
                         <span role="status" x-text="$store.academy.certificate.status"></span>
                         <div>
@@ -1803,7 +1868,7 @@
             <!-- ANALYTICS DASHBOARD -->
             <div id="academy-analytics" x-show="$store.academy.analyticsOpen" x-collapse x-cloak class="academy-panel">
                 <div class="bg-white/5 backdrop-blur-lg border border-white/10 rounded-xl p-6 shadow-glass space-y-6">
-                    <h3 class="text-sm font-mono font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2"><i class="fa-solid fa-chart-pie text-primary"></i> Learning Analytics</h3>
+                    <h3 class="academy-panel-title">Learning analytics</h3>
                     <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
                         <div class="bg-black/30 rounded-lg p-3 text-center border border-white/[0.06]">
                             <div class="text-2xl font-bold text-primary font-mono" x-text="$store.academy.completedCount + '/' + $store.academy.totalChapters"></div>
@@ -1849,6 +1914,8 @@
                 <div class="study-map">
                     <h3>Knowledge map</h3>
                     <p>Follow the links between ideas. Each arrow points to a related chapter.</p>
+                    <figure class="idea-map-frame"><div class="idea-map" aria-label="Map of the ten chapters" x-effect="drawIdeaMap($el)"></div>
+                        <figcaption>Press a chapter to see what it leads to. Press it again to open it.</figcaption></figure>
                     <ol>
                         <template x-for="chapter in metroMap.flatMap(p => p.chapters)" :key="chapter.id">
                             <li>
@@ -1872,12 +1939,13 @@
             <div id="academy-activity" x-show="$store.academy.heatmapOpen" x-collapse x-cloak class="academy-panel">
                 <div class="bg-white/5 backdrop-blur-lg border border-white/10 rounded-xl p-6 shadow-glass">
                     <div class="flex items-center justify-between mb-4">
-                        <h3 class="text-sm font-mono font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2"><i class="fa-solid fa-fire text-orange-400"></i> Activity Heatmap</h3>
-                        <div class="flex items-center gap-4 text-[10px] font-mono text-slate-500">
-                            <span><span class="text-orange-400 font-bold" x-text="$store.academy.getActivityStreak()"></span> day streak</span>
-                            <span><span class="text-emerald-400 font-bold" x-text="$store.academy.getTotalActiveDays()"></span> <span x-text="$store.academy.getTotalActiveDays() === 1 ? 'active day' : 'active days'"></span></span>
+                        <h3 class="academy-panel-title">Activity</h3>
+                        <div class="activity-totals">
+                            <span><b x-text="$store.academy.getActivityStreak()"></b> day streak</span>
+                            <span><b x-text="$store.academy.getTotalActiveDays()"></b> <span x-text="$store.academy.getTotalActiveDays() === 1 ? 'active day' : 'active days'"></span></span>
                         </div>
                     </div>
+                    <div class="activity-city" aria-label="Your last weeks as a town" x-effect="drawActivityCity($el)"></div>
                     <div class="academy-day-picker">
                         <label for="academy-day">Activity on</label>
                         <input id="academy-day" type="date" :max="$store.academy.todayKey()" :value="$store.academy.activityDay"
@@ -1932,6 +2000,7 @@
                                 <div class="academy-chapter" :data-status="chapter.vip && !isVipMode ? 'vip' : chapter.status">
                                     <button type="button" class="academy-chapter-open" :data-chapter-id="chapter.id"
                                             @click="followChapterStep(chapter)">
+                                        <img class="plate" :src="'assets/plates/b1-' + String(chapter.id).padStart(2, '0') + '-small.webp'" alt="" width="480" height="320" loading="lazy">
                                         <span class="academy-chapter-number" aria-hidden="true" x-text="String(chapter.id).padStart(2, '0')"></span>
                                         <span class="academy-chapter-copy">
                                             <span class="sr-only" x-text="'Chapter ' + chapter.id + '. '"></span>
@@ -1968,13 +2037,17 @@
                     <button type="button" class="chapter-chat" aria-controls="amr-chat" aria-haspopup="dialog" @click="window.openAmr($el)">Ask Amr</button>
                 </header>
                 <div class="chapter-page">
-                    <header class="chapter-opener">
+                    <header class="chapter-opener scene-head art-field">
+                        <canvas data-series-art="aside" :data-relief="'b1-' + String(activeChapter.id).padStart(2, '0')" x-init="window.SeriesArt?.mount($el)" aria-hidden="true"></canvas>
+                        <span class="relief-at"></span>
+                        <div data-quiet>
                         <p class="academy-edition" x-text="metroMap.find(part => part.chapters.some(ch => ch.id === activeChapter.id))?.title"></p>
                         <h1 id="chapter-heading" tabindex="-1" x-text="activeChapter.title"></h1>
                         <p class="chapter-deck" x-text="activeChapter.desc"></p>
                         <button type="button" class="chapter-practice-jump" @click="$refs.exerciseHeading.focus({ preventScroll: true }); $refs.exerciseHeading.scrollIntoView({ block: 'start' })">
                             Go to field exercises <i aria-hidden="true" class="fa-solid fa-arrow-down"></i>
                         </button>
+                        </div>
                     </header>
                     <div class="chapter-columns">
                         <section class="chapter-study" aria-labelledby="chapter-study-heading">
@@ -2235,7 +2308,7 @@
                 <button type="button" @click="startCardSession()">Start full deck</button>
             </div>
             <button type="button" class="study-card" x-show="!flashcardLoading && flashcardDeck.length && !cardFinished"
-                    :disabled="cardTransitioning"
+                    :disabled="cardTransitioning" :class="{ 'is-answer': isFlipped }" :data-corner="currentCardIndex + 1"
                     @click="isFlipped = !isFlipped; $store.haptics?.fire('pageFlip'); $el.parentNode.scrollTop = 0">
                 <small x-text="isFlipped ? 'Answer' : 'Question'"></small>
                 <span aria-live="polite" x-text="isFlipped ? flashcardDeck[currentCardIndex]?.a : flashcardDeck[currentCardIndex]?.q"></span>
@@ -2299,6 +2372,7 @@
             <template x-if="$store.academy.quiz.score !== null">
                 <div>
                     <h3 class="study-question" tabindex="-1" x-text="$store.academy.quiz.score + ' of ' + $store.academy.quiz.answers.length + ' correct'"></h3>
+                    <div class="quiz-bridge" x-effect="drawQuizBridge($el)"></div>
                     <div role="alert" class="academy-save-warning" x-show="$store.academy.quiz.unsaved">
                         Score not saved. Free up browser storage and retry before closing.
                         <button type="button" class="study-primary" @click="$store.academy.finishQuiz()">Retry saving score</button>
@@ -2400,15 +2474,18 @@
             <span><small>Recently opened</small><strong x-text="resumeTool?.label"></strong></span>
             <span>Resume <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
         </button>
-        <header class="book-intro">
-            <div class="book-heading">
+        <header class="book-intro art-field">
+            <canvas data-series-art="aside" data-relief="vault" aria-hidden="true"></canvas>
+            <div class="book-heading" data-quiet>
                 <p class="editorial-byline"><a href="amr-elharony/" rel="author" x-text="bookConfig.author">Amr Elharony</a></p>
                 <h1 id="book-title" tabindex="-1">The Bilingual <em>Executive</em></h1>
                 <p class="book-subtitle" x-text="bookConfig.subtitle"></p>
             </div>
             <div class="book-cover-stage" x-data="bookCoverPreview">
+                <span class="book-3d">
                 <img class="book-jacket" :src="!showLanding && viewMode==='ebook' ? bookConfig.coverImage : null" alt="Front cover of The Bilingual Executive"
                      width="1600" height="2560">
+                <i class="book-spine"></i><i class="book-pages"></i></span>
                 <button type="button" class="book-preview-toggle" @click="openPreview()"
                         aria-haspopup="dialog" aria-label="3D view of the book">
                     <i class="fa-solid fa-cube" aria-hidden="true"></i> 3D view
@@ -2437,7 +2514,7 @@
                     <p x-show="previewState === 'ready'">Drag to rotate. Pinch or scroll to zoom.</p>
                 </dialog>
             </div>
-            <div class="book-intro-body">
+            <div class="book-intro-body" data-quiet>
                 <p class="book-description" x-text="bookConfig.description"></p>
                 <div class="book-actions">
                     <button type="button" x-ref="bookRead" class="book-read" @click="readBookPdf()">
@@ -2453,17 +2530,17 @@
 
         <nav class="editorial-paths book-paths" aria-label="Explore learning and tools">
             <button type="button" @click="navigateToSection('academy')">
-                <i class="fa-solid fa-graduation-cap path-icon" aria-hidden="true"></i>
+                <img class="plate path-plate" src="assets/plates/academy-small.webp" alt="" width="480" height="320" loading="lazy">
                 <span class="path-copy"><strong>Chapter Academy</strong><span>Lessons and quizzes by chapter</span></span>
                 <i class="fa-solid fa-arrow-right path-arrow" aria-hidden="true"></i>
             </button>
             <button type="button" @click="navigateToSection('radar')">
-                <i class="fa-solid fa-compass path-icon" aria-hidden="true"></i>
+                <img class="plate path-plate" src="assets/plates/radar-small.webp" alt="" width="480" height="320" loading="lazy">
                 <span class="path-copy"><strong>Radar</strong><span>Diagnostics and assessments</span></span>
                 <i class="fa-solid fa-arrow-right path-arrow" aria-hidden="true"></i>
             </button>
             <button type="button" @click="navigateToSection('forge')">
-                <i class="fa-solid fa-hammer path-icon" aria-hidden="true"></i>
+                <img class="plate path-plate" src="assets/plates/forge-small.webp" alt="" width="480" height="320" loading="lazy">
                 <span class="path-copy"><strong>Forge</strong><span>Calculators and planning tools</span></span>
                 <i class="fa-solid fa-arrow-right path-arrow" aria-hidden="true"></i>
             </button>
@@ -2488,6 +2565,7 @@
                             <ol class="outline-chapters" role="list" :aria-label="section.title">
                                 <template x-for="(chapter, position) in section.chapters" :key="chapter.title">
                                     <li>
+                                        <img class="plate" x-show="section.firstChapter" :src="section.firstChapter ? 'assets/plates/b1-' + String(section.firstChapter + position).padStart(2, '0') + '-small.webp' : null" alt="" width="480" height="320" loading="lazy">
                                         <span class="outline-folio" x-text="section.firstChapter ? String(section.firstChapter + position).padStart(2, '0') : (position === 0 ? 'Pro.' : 'Intro.')"></span>
                                         <div>
                                             <h4 x-text="chapter.title"></h4><p x-text="chapter.content"></p>
@@ -2544,8 +2622,9 @@
 <div data-nosnippet x-show="viewMode === 'tools'" x-cloak class="pb-8">
 
 <!-- Header Area — only on the tools dashboard, not bleeding through tool panels -->
-    <div x-show="currentTab === 'dashboard'" class="tool-directory-title edition-collection">
-        <div class="collection-lead">
+    <div x-show="currentTab === 'dashboard'" class="tool-directory-title edition-collection art-field">
+        <canvas data-series-art="aside" data-relief="radar" :data-relief="currentGroup" aria-hidden="true"></canvas>
+        <div class="collection-lead" data-quiet>
         <p class="collection-count"><span x-text="tools[currentGroup]?.length"></span> <span x-text="directoryEdition.noun"></span></p>
         <h1 id="directory-heading" tabindex="-1"
             @click="if(!isVipMode){ vipTapCount = (vipTapCount||0)+1; clearTimeout(vipTapTimer); vipTapTimer = setTimeout(()=>vipTapCount=0, 800); if(vipTapCount>=3){ vipTapCount=0; openVipTerminal(); }}">
@@ -2555,9 +2634,9 @@
         <p class="collection-intro" x-text="directoryEdition.intro"></p>
         </div>
         <button type="button" class="collection-feature" x-show="showFeature" @click="if (featuredTool) openDirectoryTool(featuredTool)">
-            <img src="assets/field-instruments.webp" width="840" height="560" alt="" loading="lazy">
             <span class="feature-copy"><small>Featured tool</small><strong x-text="featuredTool?.label"></strong><span class="sim-feature" x-show="currentGroup === 'sims'" x-text="simulationBrief(featuredTool?.id)"></span></span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
         </button>
+        <div class="relief-at" aria-hidden="true"></div>
     </div>
 
 
@@ -2619,8 +2698,14 @@
             <button type="button" :aria-pressed="toolFilter === 'recent'" @click="toolFilter = 'recent'">Recent</button>
         </div>
         </div>
+        <!-- A building for each tool. Drawn by js/tool-city.js from the same list as below. -->
+        <figure class="tool-city-frame" x-show="toolDistricts.length">
+            <div class="tool-city" aria-label="Map of tools" x-effect="drawToolCity($el)"></div>
+            <figcaption>Each building is a tool and each block is a chapter. Gold roofs are tools you have opened.</figcaption>
+        </figure>
         <div class="collection-list-head">
-            <h2 x-text="toolFilter === 'saved' ? 'Bookmarked tools' : (toolFilter === 'recent' ? 'Recently opened' : (toolQuery.trim() ? 'Search results' : 'Tool index'))"></h2>
+            <h2 x-text="(toolFilter === 'saved' ? 'Bookmarked tools' : (toolFilter === 'recent' ? 'Recently opened' : (toolQuery.trim() ? 'Search results' : (currentDistrict ? currentDistrict.name : 'Tool index')))) + (currentDistrict?.title ? ' · ' + currentDistrict.title : '')"></h2>
+            <button type="button" class="all-districts" x-show="currentDistrict" x-cloak @click="toolDistrict = ''">All chapters</button>
             <span role="status" x-text="matchingTools.length + (matchingTools.length === 1 ? ' tool' : ' tools')"></span>
         </div>
         <p class="tool-search-empty" role="status" x-show="!matchingTools.length">
@@ -3978,6 +4063,7 @@
         <!-- Right Column: The Signal Tower (Visualizer) -->
         <div class="lg:col-span-5">
             <div class="sticky top-6">
+                <div class="tool-model is-tower" x-effect="currentTab === 'lighthouse' && drawToolModel($el, 'lighthouse', { done: lighthouseCount() })"></div>
                 <!-- Status Card -->
                 <div class="bg-white/[0.03] backdrop-blur-md border-2 rounded-xl p-5 md:p-8 text-center shadow-glass relative overflow-hidden transition-all duration-500"
                      :class="getLighthouseStatus().border">
@@ -4992,6 +5078,8 @@
                 <i class="fa-solid fa-faucet-drip text-4xl mb-4 opacity-20"></i>
                 <p class="font-mono text-xs uppercase">Adjust Inputs to Audit</p>
             </div>
+
+            <div class="tool-model" x-show="dumbPipeCalc.result" x-effect="drawToolModel($el, 'pipe', dumbPipeCalc.result && { inputs: dumbPipeCalc.inputs, score: dumbPipeCalc.result.score })"></div>
 
             <!-- Result Card -->
             <div x-show="dumbPipeCalc.result" x-transition class="bg-white/5 backdrop-blur-lg border border-white/10 rounded-xl overflow-hidden shadow-glass relative group">
@@ -7526,6 +7614,9 @@ END-IF."></textarea>
         </div>
     </div>
 
+    <!-- The table, with a coin added as the cost goes up -->
+    <div class="tool-model" x-effect="currentTab === 'ticker' && drawToolModel($el, 'meeting', { people: Number($data.attendees), cost: Math.floor($data.currentCost), minutes: Math.floor($data.elapsedSeconds / 60) })"></div>
+
     <!-- Controls & Inputs -->
     <div class="grid md:grid-cols-2 gap-4 md:gap-6">
 
@@ -7702,6 +7793,7 @@ END-IF."></textarea>
                 </details>
                 <button type="button" class="immune-secondary" @click="editAssessment()">Edit inputs</button>
             </section>
+            <div class="tool-model" x-effect="drawToolModel($el, 'siege', result)"></div>
             <section class="immune-card">
                 <h3>Response priorities</h3>
                 <p class="immune-note" x-text="result?.priorityRanked[0]?.urgency > 0 ? 'Ranked by threat severity, revenue exposure, and your capability gap.' : 'All urgency scores are zero. Review the exposure and capability estimates before prioritizing.'"></p>
@@ -7794,6 +7886,7 @@ END-IF."></textarea>
                         <p class="text-[10px] text-slate-400 uppercase mb-1">Verdict</p>
                         <h3 class="text-2xl font-bold font-mono" :class="result?.verdictColor" x-text="result?.verdict"></h3>
                     </div>
+                    <div class="tool-model" x-effect="drawToolModel($el, 'towers', result)"></div>
                     <div class="grid grid-cols-4 gap-3">
                         <div class="bg-white/5 border border-white/10 p-3 rounded-xl text-center">
                             <p class="text-[9px] text-slate-500 uppercase">Gap Index</p>
@@ -7908,6 +8001,7 @@ END-IF."></textarea>
                         <p class="text-[10px] text-slate-400 uppercase mb-1">Verdict</p>
                         <h3 class="text-2xl font-bold font-mono" :class="result?.verdictColor" x-text="result?.verdict"></h3>
                     </div>
+                    <div class="tool-model" x-effect="drawToolModel($el, 'coast', result)"></div>
                     <div class="grid grid-cols-3 gap-3">
                         <div class="bg-white/5 border border-white/10 p-4 rounded-xl text-center">
                             <p class="text-[9px] text-slate-500 uppercase">Total Revenue</p>
@@ -8124,6 +8218,7 @@ END-IF."></textarea>
                         <h3 class="text-2xl font-bold font-mono" :class="result?.classColor" x-text="result?.classification"></h3>
                         <p class="text-sm text-slate-400 mt-1" x-text="result?.classDescription"></p>
                     </div>
+                    <div class="tool-model" x-effect="drawToolModel($el, 'swamp', result)"></div>
                     <div class="grid grid-cols-3 gap-3">
                         <div class="bg-white/5 border border-white/10 p-4 rounded-xl text-center">
                             <p class="text-[9px] text-slate-500 uppercase">Swamp Index</p>
@@ -8245,6 +8340,7 @@ END-IF."></textarea>
                         <h3 class="text-2xl font-bold font-mono" :class="result?.verdictColor" x-text="result?.verdict"></h3>
                         <p class="text-sm text-slate-400 mt-1" x-text="result?.verdictDescription"></p>
                     </div>
+                    <div class="tool-model" x-effect="drawToolModel($el, 'seesaws', result)"></div>
                     <div class="grid grid-cols-4 gap-3">
                         <div class="bg-white/5 border border-white/10 p-3 rounded-xl text-center">
                             <p class="text-[9px] text-slate-500 uppercase">HIPPO Score</p>
@@ -8373,6 +8469,7 @@ END-IF."></textarea>
                         <h3 class="text-2xl font-bold font-mono" :class="result?.verdictColor" x-text="result?.verdict"></h3>
                         <p class="text-sm text-slate-400 mt-1" x-text="result?.verdictDescription"></p>
                     </div>
+                    <div class="tool-model" x-effect="drawToolModel($el, 'melons', result)"></div>
                     <div class="grid grid-cols-3 gap-3">
                         <div class="bg-white/5 border border-white/10 p-4 rounded-xl text-center">
                             <p class="text-[9px] text-slate-500 uppercase">Watermelons</p>
@@ -8503,6 +8600,7 @@ END-IF."></textarea>
                         <h3 class="text-2xl font-bold font-mono" :class="result?.verdictColor" x-text="result?.verdict"></h3>
                         <p class="text-sm text-slate-400 mt-1" x-text="result?.verdictDescription"></p>
                     </div>
+                    <div class="tool-model" x-effect="drawToolModel($el, 'trains', result)"></div>
                     <div class="grid grid-cols-4 gap-3">
                         <div class="bg-white/5 border border-white/10 p-3 rounded-xl text-center">
                             <p class="text-[9px] text-slate-500 uppercase">Readiness</p>
@@ -8720,6 +8818,7 @@ END-IF."></textarea>
                         <p class="text-[10px] text-slate-400 uppercase mb-1">Severity</p>
                         <h3 class="text-2xl font-bold font-mono" :class="result?.severityColor" x-text="result?.severity"></h3>
                     </div>
+                    <div class="tool-model" x-effect="drawToolModel($el, 'silos', result)"></div>
                     <div class="grid grid-cols-4 gap-3">
                         <div class="bg-white/5 border border-white/10 p-3 rounded-xl text-center">
                             <p class="text-[9px] text-slate-500 uppercase">Silo Density</p>
@@ -9467,6 +9566,7 @@ END-IF."></textarea>
                         <p class="text-[10px] text-slate-400 uppercase mb-1">Aggregate Risk Level</p>
                         <h3 class="text-2xl font-bold font-mono" :class="result?.aggregateColor" x-text="result?.aggregateLevel + ' (' + result?.avgRisk + '/100)'"></h3>
                     </div>
+                    <div class="tool-model" x-effect="drawToolModel($el, 'icebergs', result)"></div>
 
                     <!-- Cost Breakdown -->
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -11937,6 +12037,7 @@ END-IF."></textarea>
 
                 <template x-if="result">
                     <div class="space-y-4">
+                        <div class="tool-model" x-effect="drawToolModel($el, 'graves', result)"></div>
                         <!-- Top Metrics -->
                         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                             <div class="bg-white/5 border border-white/10 p-3 rounded-xl text-center">
@@ -12109,6 +12210,7 @@ END-IF."></textarea>
 
                 <template x-if="result">
                     <div class="space-y-4">
+                        <div class="tool-model" x-effect="drawToolModel($el, 'tug', result)"></div>
                         <!-- Top Metrics -->
                         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                             <div class="bg-white/5 border border-white/10 p-3 rounded-xl text-center">
@@ -15607,6 +15709,7 @@ END-IF."></textarea>
                             </div>
                         </div>
                     </div>
+                    <div class="tool-model" x-effect="drawToolModel($el, 'pyramid', result)"></div>
 
                     <!-- Pyramid Visualization -->
                     <div class="bg-white/5 backdrop-blur-lg border border-white/10 rounded-xl p-5">
@@ -21171,6 +21274,7 @@ END-IF."></textarea>
                         <h3 class="text-2xl font-bold font-mono" :class="result?.verdictColor" x-text="result?.verdict"></h3>
                         <p class="text-sm text-slate-400 mt-1" x-text="'Total request latency: ' + result?.totalLatency + 'ms across ' + (result?.hops?.length || 0) + ' hops'"></p>
                     </div>
+                    <div class="tool-model" x-effect="drawToolModel($el, 'strata', result)"></div>
                     <div class="grid grid-cols-3 gap-3">
                         <div class="bg-white/5 border border-white/10 p-4 rounded-xl text-center">
                             <p class="text-[10px] text-slate-500 uppercase">Latency</p>
@@ -21968,6 +22072,7 @@ END-IF."></textarea>
                         <p class="text-base font-bold font-mono mb-1" :class="result?.verdictColor" x-text="result?.verdict"></p>
                         <p class="text-[11px] text-slate-400 mt-1" x-text="'Worst: ' + result?.worstEvent?.event + ' (' + result?.worstEvent?.pct24h + '%)'"></p>
                     </div>
+                    <div class="tool-model" x-effect="drawToolModel($el, 'benches', result)"></div>
                     <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
                         <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-3">% Silos Updated within 24h per Event</h4>
                         <canvas id="singleViewRadar"></canvas>
@@ -22950,6 +23055,7 @@ END-IF."></textarea>
                             <div class="text-xl font-bold" :class="result.verdict.color" x-text="result.verdict.label"></div>
                             <p class="text-slate-300 text-xs mt-2" x-text="result.verdict.desc"></p>
                         </div>
+                        <div class="tool-model" x-effect="drawToolModel($el, 'terraces', result)"></div>
 
                         <div class="grid grid-cols-2 gap-2">
                             <div class="bg-amber-500/10 border border-amber-500/20 rounded-xl p-3 text-center">
@@ -23067,6 +23173,7 @@ END-IF."></textarea>
                             <p class="text-slate-300 text-xs mt-1" x-text="result.desc"></p>
                             <p class="text-sm mt-2" x-show="result.scenario" x-text="result.assumptions.length + ' unconfirmed answers · ' + result.assumedSpend.length + ' unconfirmed spend inputs. Review the values before relying on this estimate.'"></p>
                         </div>
+                        <div class="tool-model" x-effect="drawToolModel($el, 'leaks', result)"></div>
 
                         <div class="grid grid-cols-3 gap-2">
                             <div class="bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-3 text-center">
@@ -23291,6 +23398,7 @@ END-IF."></textarea>
                                 </div>
                             </div>
                         </div>
+                        <div class="tool-model" x-effect="drawToolModel($el, 'chains', result)"></div>
 
                         <div class="bg-slate-800/50 border border-white/10 rounded-xl p-3">
                             <canvas id="esgChainChart" height="220"></canvas>
@@ -23597,6 +23705,8 @@ END-IF."></textarea>
                             </div>
                         </div>
 
+                        <div class="tool-model" x-effect="drawToolModel($el, 'cards', result)"></div>
+
                         <div class="bg-rose-500/10 border border-rose-500/20 rounded-xl p-3">
                             <div class="font-mono text-[10px] text-rose-300 uppercase mb-1">Worst-case loss exposure</div>
                             <div class="text-2xl font-bold text-rose-300" x-text="'$' + result.whaleLoss.toLocaleString()"></div>
@@ -23685,6 +23795,8 @@ END-IF."></textarea>
                             <div class="mt-2 text-xl font-bold" :class="result.zoneColor" x-text="result.zone"></div>
                             <p class="text-slate-300 text-xs mt-2" x-text="result.zoneDesc"></p>
                         </div>
+
+                        <div class="tool-model" x-effect="drawToolModel($el, 'factory', result)"></div>
 
                         <div class="bg-slate-800/50 border border-white/10 rounded-xl p-3">
                             <canvas id="featureFactoryChart" height="220"></canvas>
@@ -24121,7 +24233,7 @@ END-IF."></textarea>
        }
    </script>
    <link rel="stylesheet" href="assets/amr-tilt.css?v=1">
-   <script defer src="js/mascot/amr-tilt.js?v=1"></script>
+   <script defer src="js/mascot/amr-tilt.js?v=2"></script>
    <script fetchpriority="low" src="js/mascot/amr-motion.js?v=gyro-2" defer></script>
    <script fetchpriority="low" src="js/mascot/amr-placement.js?v=11-1" defer></script>
    <script fetchpriority="low" src="js/mascot/amr-awareness.js?v=expressions-1" defer></script>

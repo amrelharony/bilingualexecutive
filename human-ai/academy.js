@@ -1,4 +1,5 @@
 import { media } from './media.js'
+import '../js/card-turn.js?v=1'
 
 export let activeCard = null
 
@@ -136,6 +137,7 @@ function flashcards(panel, cards, chapter) {
     progress.max = order.length
     progress.value = position + 1
     actions.flip.classList.toggle('ac-answer', answer)
+    actions.flip.dataset.corner = position + 1
     panel.querySelector('.ac-position').textContent = `${answer ? 'Answer' : 'Question'} · ${position + 1} of ${order.length}`
     panel.querySelector('.ac-prompt').textContent = cards[id][answer ? 1 : 0]
     panel.querySelector('.ac-flip').textContent = answer ? 'Show question' : 'Show answer'

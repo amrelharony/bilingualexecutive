@@ -680,9 +680,18 @@ closeViewer() {
 _dismissPreloader() {
     const el = document.getElementById('app-preloader');
     if (!el) return;
-    el.classList.add('done');
-    window.finishBookOpening?.();
-    setTimeout(() => el.remove(), 500);
+    const open = () => {
+        el.classList.add('done');
+        window.finishBookOpening?.();
+        setTimeout(() => el.remove(), 500);
+    };
+    // Some styles load behind this screen. Wait for them, so no section appears half dressed.
+    const late = window.isSeriesHome ? [] : [...document.querySelectorAll('link[rel="stylesheet"][media="print"]')];
+    if (!late.length) return open();
+    Promise.race([
+        Promise.all(late.map(link => new Promise(done => { link.addEventListener('load', done); link.addEventListener('error', done); }))),
+        new Promise(done => setTimeout(done, 1500))
+    ]).then(open);
 },
 
 // ── Image Viewer Engine ───────────────────────────────────
@@ -1830,6 +1839,8 @@ _applyZoom() {
         },
 
         async launchFlashcards(chapter) {
+            // The cards turn over in 3D. Without this file the words still change.
+            import(new URL('js/card-turn.js?v=1', document.baseURI)).catch(() => {});
             if (!chapter || chapter.id !== this.activeChapterId) return;
             this._cardFetch?.abort();
             const controller = new AbortController();
@@ -1978,12 +1989,16 @@ _applyZoom() {
             // still 'ebook' or 'academy', that wrapper stays display:none and
             // the tool's content is invisible (only its top bar overlay shows).
             // Force viewMode='tools' whenever a non-dashboard tab is active.
+            this.$watch('currentGroup', () => { this.toolDistrict = ''; });
             this.$watch('currentTab', (val) => {
                 if (!val || val === 'dashboard') return;
                 // Mount a tool on its first visit, then keep its form and results for this session.
                 this.visitedTools.add(val);
                 if (this.viewMode !== 'tools') this.viewMode = 'tools';
+                this.$nextTick(() => this.drawToolFace());
             });
+            // A simulation that starts again returns to its briefing.
+            document.addEventListener('click', event => { if (event.target.closest?.('.tool-overlay, .tool-flow-frame')) this.$nextTick(() => this.drawToolFace(0)); });
 
         
 
@@ -2285,7 +2300,7 @@ window.addEventListener('theme-changed', () => {
         },
         get directoryEdition() { return this.directoryEditions[this.currentGroup] || this.directoryEditions.radar; },
         get featuredTool() { return this.tools[this.currentGroup]?.find(tool => tool.id === this.directoryEdition.feature); },
-        get showFeature() { return !!this.featuredTool && !this.toolQuery.trim() && this.toolFilter === 'all'; },
+        get showFeature() { return !!this.featuredTool && !this.toolQuery.trim() && this.toolFilter === 'all' && !this.toolDistrict; },
         get toolIndex() { return this.showFeature ? this.matchingTools.filter(tool => tool.id !== this.featuredTool.id) : this.matchingTools; },
         get resumeTool() {
             const id = this.recentToolIds[0];
@@ -2306,7 +2321,86 @@ window.addEventListener('theme-changed', () => {
         recentToolIds: [],
         toolQuery: '',
         toolFilter: 'all',
+        toolDistrict: '',
         toolDirectoryScroll: 0,
+        // Tools are listed in chapter order. This is where each chapter starts.
+        districtStarts: {
+            radar: { fintechimmune: 1, dataswamp: 2, 'cultural-debt': 3, psysafety: 4, govquadrant: 5, p2pready: 6, maturity: 7, 'bilingual-compass': 8, agenticready: 10, readiness: 'Toolkit' },
+            forge: { mysteryshop: 1, piicarry: 2, greenlight: 3, safetyplan: 4, guardrails: 5, vsfunding: 6, goldilocks: 7, skillmatrix: 8, policyencoder: 9, threelevelai: 10 },
+            sims: { omar2015: 'Prologue', fintechattack: 1, conway: 2, andoncord: 3, zombieroom: 4, auditgame: 5, hirefire: 6, bubblesim: 7, gemba: 8, meridianday1: 9, future: 10 }
+        },
+        get toolDistricts() {
+            const starts = this.districtStarts[this.currentGroup], districts = [];
+            if (!starts || (this.currentGroup === 'sims' && !this.isVipMode)) return districts;
+            const titles = new Map(this.metroMap.flatMap(part => part.chapters).map(ch => [String(ch.id), ch.title]));
+            for (const tool of this.tools[this.currentGroup]) {
+                if (starts[tool.id]) {
+                    const key = String(starts[tool.id]);
+                    districts.push({ key, name: Number(key) ? 'Chapter ' + key : key, title: titles.get(key) || '', tools: [] });
+                }
+                districts.at(-1)?.tools.push(tool);
+            }
+            return districts;
+        },
+        get currentDistrict() { return this.toolDistricts.find(district => district.key === this.toolDistrict); },
+        // The open tool starts with its chapter's scene and its own coin.
+        drawToolFace(tries = 12) {
+            const tool = this.currentTool;
+            if (this.viewMode !== 'tools' || this.showLanding || !tool) return;
+            const district = this.toolDistricts.find(item => item.tools.includes(tool));
+            if (!window.ToolFace.show(tool, district) && tries) requestAnimationFrame(() => this.drawToolFace(tries - 1));
+        },
+        // Course progress as Meridian Trust going up, one column for each finished chapter.
+        drawCourseBank(host) {
+            const academy = Alpine.store('academy');
+            const done = academy._allChapters().filter(chapter => chapter.status === 'completed').map(chapter => Number(chapter.id));
+            const next = Number(academy.recommended(this.isVipMode)[0]?.id ?? this.nextVipChapter?.id);
+            if (this.viewMode !== 'academy' || this.showLanding) return;
+            import(new URL('js/course-bank.js?v=1', document.baseURI)).then(({ draw }) => draw(host, { done, next })).catch(() => { host.hidden = true; });
+        },
+        // Activity as a town with a plot for each day, above the same days as a grid.
+        drawActivityCity(host) {
+            const academy = Alpine.store('academy');
+            if (!academy.heatmapOpen || this.viewMode !== 'academy') return;
+            const days = { weeks: academy.getHeatmapData(), chosen: academy.activityDay, today: academy.todayKey(), say: count => academy.actionLabel(count), choose: day => academy.selectActivityDay(day) };
+            import(new URL('js/activity-city.js?v=1', document.baseURI)).then(({ draw }) => draw(host, days)).catch(() => { host.hidden = true; });
+        },
+        // Some tools show their result as a live model as well (js/tool-results.js).
+        drawToolModel(host, name, result) {
+            if (!result) return;
+            const text = JSON.stringify(result), plain = JSON.parse(text);
+            if (host.dataset.shown === text) return;
+            if (name === 'meeting') host.dataset.shown = text; // This one is asked again every second.
+            import(new URL('js/tool-results.js?v=1', document.baseURI)).then(({ draw }) => draw(host, name, plain)).catch(() => { host.hidden = true; });
+        },
+        // The quiz result as a bridge with a span for each question. A span opens its answer below.
+        drawQuizBridge(host) {
+            const { score, passed, answers } = Alpine.store('academy').quiz;
+            if (score === null) return;
+            const review = index => {
+                const answer = host.closest('.study-body').querySelectorAll('.study-review')[index];
+                if (answer) { answer.open = true; answer.querySelector('summary').focus(); answer.scrollIntoView({ block: 'nearest' }); }
+            };
+            const result = { passed: !!passed, answers: answers.map(answer => !!answer.isCorrect), review };
+            import(new URL('js/quiz-bridge.js?v=1', document.baseURI)).then(({ draw }) => draw(host, result)).catch(() => { host.hidden = true; });
+        },
+        // The knowledge map as islands and bridges, above the same links as a list.
+        drawIdeaMap(host) {
+            const academy = Alpine.store('academy');
+            if (!academy.knowledgeGraphOpen || this.viewMode !== 'academy') return;
+            const chapters = this.metroMap.flatMap(part => part.chapters);
+            const map = { links: academy.graphEdges.map(link => ({ ...link })), open: id => this.followChapterStep(chapters.find(chapter => chapter.id === id)),
+                chapters: chapters.map(({ id, title, status }) => ({ id, title, name: title.split(' – ')[0], done: status === 'completed' })) };
+            import(new URL('js/idea-map.js?v=1', document.baseURI)).then(({ draw }) => draw(host, map)).catch(() => { host.hidden = true; });
+        },
+        // The list as a city: a block for each chapter and a building for each tool.
+        drawToolCity(host) {
+            if (this.viewMode !== 'tools' || this.currentTab !== 'dashboard' || this.showLanding) return;
+            const city = { group: this.currentGroup, districts: this.toolDistricts, district: this.toolDistrict, shown: this.matchingTools.map(tool => tool.id),
+                searching: !!this.toolQuery.trim() || this.toolFilter !== 'all', opened: [...this.recentToolIds],
+                choose: key => { this.toolDistrict = this.toolDistrict === key ? '' : key; }, open: id => this.openDirectoryTool(this.tools[this.currentGroup].find(tool => tool.id === id)) };
+            import(new URL('js/tool-city.js?v=1', document.baseURI)).then(({ draw }) => draw(host, city)).catch(() => { host.hidden = true; });
+        },
         toolRouteId: null,
 
         get matchingTools() {
@@ -2320,6 +2414,7 @@ window.addEventListener('theme-changed', () => {
             } else if (this.toolFilter === 'free') {
                 matches = tools.filter(tool => !tool.vip);
             }
+            if (this.currentDistrict) matches = matches.filter(tool => this.currentDistrict.tools.includes(tool));
             const group = this.currentGroup === 'academy' ? 'Learning tools' : this.currentGroup;
             return this.toolQuery.trim() ? window.ToolSearch.filter(matches, group, this.toolQuery) : matches;
         },
@@ -4283,22 +4378,27 @@ acShowControls() {
             });
         },
 
+        // The door behind the access form. Its wheel follows the code as it is typed.
+        drawVaultDoor(host) {
+            const { active, phase, code, result } = this.vipTerminal;
+            if (!active || phase !== 'prompt') return;
+            import(new URL('js/vault-door.js?v=1', document.baseURI)).then(({ draw }) => draw(host, { typed: code.length, granted: result === 'granted' })).catch(() => { host.hidden = true; });
+        },
+        vaultOpens() {
+            return !!document.querySelector('.vault-door.is-drawn') && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+        },
         submitVipCode() {
             if (this.vipTerminal._submitting) return;
             if (this.vipTerminal.code.trim() === 'vip_nfc_001') {
                 Alpine.store('haptics')?.fire('success');
                 this.vipTerminal._submitting = true;
                 this.vipTerminal.result = 'granted';
-                this.$nextTick(() => {
-                    const grantEl = document.querySelector('[x-show="vipTerminal.result === \'granted\'"]');
-                    if (grantEl) APP_ANIM.animateVipGrant(grantEl);
-                });
                 // Keep the confirmation brief and prevent a dismissed prompt
                 // from opening a tool later in the session.
                 clearTimeout(this.vipTimer);
                 this.vipTimer=setTimeout(() => {
                     if (this.vipTerminal.active && this.vipTerminal._submitting) this.activateVip();
-                },400);
+                },this.vaultOpens() ? 1250 : 400);
             } else {
                 Alpine.store('haptics')?.fire('error');
                 this.vipTerminal.result = 'denied';

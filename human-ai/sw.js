@@ -9,18 +9,19 @@ const root = new URL('./',self.location)
 // Keep one complete interface for slow return visits. The chapter and Academy
 // data cache survives interface updates, but a previous worker must not be
 // able to overwrite a new module with a response from its own installation.
-const interfaceCache = 'human-ai-interface-v21'
+const interfaceCache = 'human-ai-interface-v27'
 const bundle = new Set([
   './', 'book.js', 'book.css', 'academy.js', 'academy.css', 'media.js',
   'mentor.js', 'mentor.css', 'mentor-answers.js', 'mentor-voice.js',
   'amr-figure.js', 'amr-figure.css', 'amr-lessons.js', 'amr-tools.js',
-  'tools.js', 'tools.css', 'labs.js', 'labs.css', 'radar.js', 'forge.js'
+  'tools.js', 'tools.css', 'labs.js', 'scene.js', 'models.js', 'labs.css', 'radar.js', 'forge.js'
 ].map(path=>new URL(path,root).href))
 const artCache = 'human-ai-companion-v1'
 const shared = new Set([
+  '/assets/series-art.css?v=7', '/js/series-art.js?v=7', '/js/series-model.js?v=1', '/js/card-turn.js?v=1',
   '/assets/amr-network.css?v=mobile-2', '/js/amr-network.js', '/js/series-theme.js',
   '/js/mascot/amr-proportions.js?v=11-1',
-  '/assets/amr-tilt.css?v=1', '/js/mascot/amr-tilt.js?v=1',
+  '/assets/amr-tilt.css?v=1', '/js/mascot/amr-tilt.js?v=2',
   '/js/mascot/amr-gyro.js?v=2', '/js/mascot/amr-gyro-art.js?v=5',
   '/js/mascot/amr-skeleton.js?v=gyro-7',
   '/js/mascot/amr-natural-voice.js?v=series-1',
@@ -28,6 +29,7 @@ const shared = new Set([
   '/js/vendor/qrcode-generator-2.0.4.mjs'
 ])
 const atlas = /^\/assets\/companion\/(?:[a-z0-9-]+\/)?[a-z0-9-]+\.webp$/
+const plate = /^\/assets\/plates\/(?:b2-(?:(?:0[1-9]|1[0-3])(?:-close)?|tools|academy|radar|forge)|storey-[1-5])(?:(?:-small)?\.webp|-relief(?:-small)?\.webp\?v=4)$/
 const figure = /^chapters\/(?:0[1-9]|1[0-3])-\d+\.png$/
 const asset = /^(?:[a-z0-9-]+\.(?:js|css)|extras\/index\.json|(?:chapters|extras)\/\d\d\.html|study\/\d\d\.json)$/
 
@@ -35,7 +37,7 @@ function target(request) {
   if (request.method !== 'GET' || request.headers.has('range') || request.headers.has('authorization')) return
   const url = new URL(request.url)
   if (url.origin !== root.origin) return
-  if (shared.has(url.pathname+url.search) ||
+  if (shared.has(url.pathname+url.search) || plate.test(url.pathname+url.search) ||
       (url.search === '?v=figure-3' && atlas.test(url.pathname))) return url.href
   if (!url.pathname.startsWith(root.pathname)) return
   const file = url.pathname.slice(root.pathname.length)
@@ -83,7 +85,7 @@ self.addEventListener('install',event=>{
 })
 
 self.addEventListener('activate',event=>{
-  event.waitUntil(Promise.all(['human-ai-interface-v2','human-ai-interface-v3','human-ai-interface-v4','human-ai-interface-v5','human-ai-interface-v6','human-ai-interface-v7','human-ai-interface-v8','human-ai-interface-v9'].map(name=>caches.delete(name))).catch(()=>{}))
+  event.waitUntil(Promise.all(['human-ai-interface-v2','human-ai-interface-v3','human-ai-interface-v4','human-ai-interface-v5','human-ai-interface-v6','human-ai-interface-v7','human-ai-interface-v8','human-ai-interface-v9','human-ai-interface-v10','human-ai-interface-v11'].map(name=>caches.delete(name))).catch(()=>{}))
 })
 
 // Browser storage can disappear even between activation and the first

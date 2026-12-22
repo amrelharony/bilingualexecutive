@@ -788,6 +788,8 @@ export function mountTool(container, chapter) {
   const headline = node('h2', 'wb-headline')
   headline.setAttribute('aria-live', 'polite')
   const body = node('div')
+  const model = node('div', 'wb-model')
+  let showModel
   const actions = node('div', 'wb-actions')
   const feedback = node('p', 'wb-feedback')
   feedback.setAttribute('role', 'status')
@@ -860,6 +862,7 @@ export function mountTool(container, chapter) {
       detail.prepend(visual(tool, values))
     }
     body.replaceChildren(detail)
+    showModel?.()
   }
 
   function fill(values, label) {
@@ -940,7 +943,9 @@ export function mountTool(container, chapter) {
   ask.setAttribute('aria-haspopup', 'dialog')
   ask.hidden = true
   actions.append(button('Save draft', save, 'wb-primary'), button('Copy record', copy), button('Clear', clear, 'wb-link'))
-  live.append(node('p', 'wb-kicker', 'Live result'), headline, body, ask, actions, feedback, fallback, privacy,
+  const face = node('div', 'wb-face')
+  face.append(node('p', 'wb-kicker', 'Live result'), headline, model)
+  live.append(face, body, ask, actions, feedback, fallback, privacy,
     button('Edit inputs ↑', () => jump(form), 'wb-link wb-jump'))
   const grid = node('div', 'wb-layout')
   grid.append(form, live)
@@ -963,6 +968,10 @@ export function mountTool(container, chapter) {
     refresh()
     notify('edit')
   })
+
+  // A 3D model of the result rebuilds itself from the same values. The figures stay in the text below it.
+  import('./scene.js').then(({ setModel }) => setModel(model, models => models.toolModel(Number(chapter), values, assessment)))
+    .then(show => { showModel = show }).catch(() => model.remove())
 
   // The worksheet stays usable even when the optional mentor cannot load.
   return import('./amr-tools.js').then(({ createToolMentor }) => {

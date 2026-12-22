@@ -36,7 +36,7 @@
         const row = card;
         row.className = 'amr-tilt-consent';
         row.setAttribute('aria-label', 'Phone tilt');
-        row.innerHTML = '<div role="status"><strong>Let Amr lean with your phone?</strong>' +
+        row.innerHTML = '<div role="status"><strong>Let Amr and the artwork lean with your phone?</strong>' +
             '<span>Motion stays on this device. Tilt lasts for this tab.</span></div>' +
             '<button type="button">Allow tilt</button><button type="button">Not now</button>';
         const [accept,skip] = row.querySelectorAll('button');
