@@ -3,9 +3,6 @@
   inset: 0;
   pointer-events: none;
   user-select: none;
-  transform-origin: 50% 96%;
-  transform: rotate(var(--amr-lean, 0deg));
-  transition: transform .24s ease-out;
 }
 .amr-figure::before {
   content: "";
@@ -37,9 +34,6 @@
   height: 100%;
   pointer-events: none;
 }
-@media (prefers-reduced-motion: reduce) {
-  .amr-figure { transform: none; transition: none; }
-}
 
 @supports (mask-image: radial-gradient(black, transparent)) {
 @media (prefers-reduced-motion: no-preference) {
@@ -63,8 +57,7 @@
   }
 }
 }
-/* A pair of short strokes on the leading side makes a deliberate lean
-   readable at phone size. The hit area and stance stay fixed. */
+/* Retain a direction cue only if the illustrated rig could not load. */
 @media (prefers-reduced-motion: no-preference) {
   .mentor-dock .amr-figure[data-pose=spin] > .amr-sprite::after {
     content:"";
@@ -75,7 +68,7 @@
     border-radius:50%;
     animation:amr-turn 1.2s ease-in-out both;
   }
-  .mentor-dock .amr-figure[data-lean]::after {
+  .mentor-dock .amr-figure[data-lean]:not(:has([data-skeleton="active"]))::after {
     content:""; position:absolute; width:12px; height:16px; top:9%;
     background:#bc6a10;
     clip-path:polygon(0 10%,16% 0,74% 43%,100% 0,100% 47%,79% 70%,80% 89%,9% 100%,5% 79%,62% 70%);

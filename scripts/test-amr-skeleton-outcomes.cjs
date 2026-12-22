@@ -238,6 +238,31 @@ test('reading gaze, head turns and a single acknowledgment keep the illustrated 
     }
 });
 
+test('scarf turns articulate the upper body and loose ends without tipping either shoe',()=>{
+    const {rig,window:{internal:{mesh,deform}}}=scene();
+    for (const file of ['scenes/weather-cold','scenes/weather-wind']) for(let index=0;index<4;index++) {
+        const bind=rig.bind({file,index}),uv=new Float32Array(25*33*2);
+        const turn=sign=>rig.sample(bind,1,.6,sign,0,null,null,0,sign,0,null,null,
+            {shoulder:sign,weight:4*sign,knees:3,heel:.1,freeSide:sign===1?0:1});
+        const left=turn(-1),right=turn(1);
+        for (const k of [0,9,10,11,17,18,19]) assert.deepEqual(left[k],right[k],file+' fixed lower body');
+        for (const k of [11,19]) assert.deepEqual([...left[k]],[1,0,0,0]);
+        for (const k of [2,3,8,16]) assert.notDeepEqual(left[k],right[k],file+' torso, head and grip');
+        deform(mesh(bind),left,uv,true,bind.scarf,0);
+        const rest=uv.slice();
+        deform(mesh(bind),left,uv,true,bind.scarf,.09);
+        assert.ok(uv.some((n,i)=>Math.abs(n-rest[i])>.4),file+' '+index+' fringe moves');
+        for(let i=0;i<uv.length;i++) {
+            const y=Math.floor(i/50)*8;
+            if(y<72 || y>200) assert.equal(uv[i],rest[i]);
+        }
+    }
+    for (const css of ['assets/amr-page.css','assets/amr-life.css','human-ai/amr-figure.css']) {
+        assert.doesNotMatch(readFileSync(join(__dirname,'..',css),'utf8'),
+            /(?:transform|rotate|translate):[^;]*var\(--amr-(?:tilt-x|lean|shoulders-)/);
+    }
+});
+
 test('Grounded props, standing feet and dialogue anchors stay planted while other bones respond',()=>{
     const {rig}=scene();
     const sample=(file,index=0,beat)=>rig.sample(rig.bind({file,index}),1,.57,.9,.5,beat);
