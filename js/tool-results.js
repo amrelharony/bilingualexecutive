@@ -78,6 +78,73 @@ const builders = {
     labels.push({at:[wide / 2 + .16, .42 + 4 * unit, -.2], text:'Target 4'});
     parts.push(put('clerk', 'person', wide / 2 - .7, .35, .7, .2, .62, .17, {gold:1}), put('clerk2', 'person', -wide / 2 + .9, .35, .74, .19, .58, .16));
     return {parts, labels, tip:.34, caption:`Six posts standing in the water, one for each quality of the data. The rope marks the target of 4 out of 5.`};
+  },
+
+  // Excel Fragility: a house of cards for each workbook. The more fragile it is, the looser it stands.
+  cards(r) {
+    const list = r.ranked.slice(0, 5), n = list.length, step = 1.62, parts = [], labels = [], tall = .5, wide = .3;
+    parts.push(put('table', 'box', 0, 0, 0, n * step + .5, .16, 2.3, {mark:3}), put('cloth', 'box', 0, .16, 0, n * step + .2, .03, 1.9, {mark:5, tone:.8}));
+    for (const x of [-1, 1]) for (const z of [-1, 1]) parts.push(put(`leg${x}${z}`, 'can', x * (n * step / 2), -.5, z * .95, .12, .5, .12));
+    list.forEach((sheet, i) => {
+      const x = (i - (n - 1) / 2) * step, key = 'h' + i, loose = sheet.fragility / 100, poor = sheet.fragility >= 55, floors = sheet.fragility >= 75 ? 2 : 3; let y = .19;
+      const jolt = k => ((Math.imul(k + 3, 7919) ^ Math.imul(i + 5, 104729)) % 97 / 97) * loose;
+      for (let f = 0; f < floors; f++) {
+        for (let c = 0; c < 3 - f; c++) {
+          const cx = x + (c - (2 - f) / 2) * wide * 1.36 + jolt(f * 7 + c) * .05;
+          for (const s of [-1, 1]) parts.push(put(`${key}c${f}${c}${s}`, 'box', cx + s * wide * .3, y, jolt(f + c * 5 + s) * .16, .022, tall, .62, {lean:s * .42 + jolt(f * 3 + c + s) * .16, turn:jolt(c + f * 11) * .3, mark:3, gold:poor && f === floors - 1 ? 1 : 0}));
+        }
+        y += tall * .93;
+        if (f < floors - 1) for (let c = 0; c < 2 - f; c++) parts.push(put(`${key}d${f}${c}`, 'box', x + (c - (1 - f) / 2) * wide * 1.5, y, jolt(f * 13 + c) * .1, wide * 1.6, .022, .62, {turn:jolt(c * 17 + f) * .4, mark:3}));
+      }
+      // The cards that have already come down.
+      for (let c = 0; c < Math.round(max(0, loose - .3) * 9); c++) parts.push(put(`${key}f${c}`, 'box', x + sin(c * 2.4 + i) * .56, .19 + c * .012, .55 + cos(c * 1.7) * .26, .3, .02, .46, {turn:c * 1.3 + i, mark:3, tone:.85}));
+      labels.push({at:[x, y + .12, 0], text:' ' + short(sheet.name, 20), value:String(sheet.fragility), gold:poor});
+    });
+    return {parts, labels, tip:.24, caption:`The ${n} most fragile workbooks as houses of cards. The number on each is its fragility out of 100.`};
+  },
+
+  // Zombie Projects: a stone for each project to stop, an open grave for each to change, and a living one for each to keep.
+  graves(r) {
+    const list = r.ranked.slice(0, 8), n = list.length, rows = n > 4 ? 2 : 1, per = Math.ceil(n / rows), step = 1.4, wide = per * step, parts = [], labels = [], deep = rows * 1.7;
+    parts.push(put('lawn', 'box', 0, 0, 0, wide + 1, .1, deep + 1, {mark:1, tone:.72}));
+    for (let i = 0; i <= per * 5; i++) { const x = -wide / 2 - .4 + i * (wide + .8) / (per * 5); parts.push(put('rail' + i, 'can', x, .1, -deep / 2 - .38, .035, .62, .035), put('spike' + i, 'cone', x, .72, -deep / 2 - .38, .07, .12, .07)); }
+    for (const y of [.26, .58]) parts.push(put('bar' + y, 'box', 0, y, -deep / 2 - .38, wide + .84, .035, .035));
+    for (const s of [-1, 1]) { const x = s * (wide / 2 + .3); parts.push(put('trunk' + s, 'can', x, .1, -deep / 2 + .06, .1, 1.1, .1, {lean:s * .1})); for (let b = 0; b < 4; b++) parts.push(put(`bough${s}${b}`, 'cone', x + s * .1, .72 + b * .15, -deep / 2 + .06, .06, .5, .06, {lean:(b % 2 ? 1 : -1) * (.8 - b * .1), turn:b * 1.4})); }
+    list.forEach((p, i) => {
+      const k = Math.floor(i / per), inRow = k ? n - per : min(per, n), x = (i % per - (inRow - 1) / 2) * step, z = (rows > 1 ? .85 : .1) - k * 1.7, key = 'g' + i, kill = p.recommendation === 'KILL', turn = p.recommendation === 'PIVOT';
+      if (kill) parts.push(put(key + 'mound', 'ball', x, -.06, z + .34, .72, .34, 1, {mark:1}), put(key + 'foot', 'box', x, .1, z - .3, .74, .1, .3), put(key, 'box', x, .2, z - .3, .6, .56, .15, {mark:1}), put(key + 'round', 'can', x, .46, z - .3, .6, .15, .6, {tilt:flat}), put(key + 'hand', 'can', x + .12, .2, z + .3, .08, .34, .08, {gold:1, lean:.2}), put(key + 'fist', 'ball', x + .19, .5, z + .3, .15, .15, .13, {gold:1}));
+      else if (turn) {
+        for (const [q, dx, dz, w, d] of [[0, -.36, .1, .1, 1], [1, .36, .1, .1, 1], [2, 0, -.4, .82, .1], [3, 0, .6, .82, .1]]) parts.push(put(key + 'kerb' + q, 'box', x + dx, .1, z + dz, w, .12, d, {mark:1}));
+        parts.push(put(key + 'pit', 'box', x, .1, z + .1, .62, .02, .9, {tone:.2}), put(key, 'person', x, .02, z + .1, .27, .72, .23), put(key + 'spade', 'can', x + .5, .1, z + .2, .035, .7, .035, {lean:-.2}), put(key + 'heap', 'cone', x - .56, .1, z + .3, .4, .26, .4, {mark:1}));
+      } else parts.push(put(key + 'plinth', 'can', x, .1, z, .66, .14, .66, {mark:2}), put(key, 'person', x, .24, z, .32, .9, .27), put(key + 'pole', 'can', x + .27, .24, z, .03, 1.1, .03), put(key + 'flag', 'box', x + .42, 1.1, z, .3, .2, .02));
+      labels.push({at:k ? [x, 1.32, z - .3] : [x, .1, z + .8], foot:!k, text:' ' + short(p.name, 18), value:`${p.score} ${p.recommendation.toLowerCase()}`, gold:kill});
+    });
+    return {parts, labels, tip:.36, caption:`${n} projects in a churchyard. ${r.killList.length} have a gravestone, ${r.pivotList.length} stand in an open grave and the rest are on their feet.`};
+  },
+
+  // Lighthouse Kit: every signal that is ready lays one course of the tower, and the tenth lights the lamp.
+  lighthouse({done}) {
+    const parts = [], labels = [], rise = .3, base = .62, wide = i => 1.16 - i * .052, top = base + 10 * rise, lit = done >= 10;
+    parts.push(put('sea', 'can', 0, 0, 0, 5.2, .05, 3.7, {mark:2, tone:.6}));
+    for (const [i, x, z, w, h, d, t] of [[0, 0, 0, 2.7, .5, 2, 0], [1, .2, .1, 2.1, .62, 1.6, .2], [2, -1.2, .3, 1, .3, .9, .5], [3, 1.25, .5, .9, .26, .8, -.4], [4, .5, 1.05, .8, .2, .6, .3], [5, -.6, 1.1, .6, .16, .5, .9]]) parts.push(put('rock' + i, 'box', x, 0, z, w, h, d, {turn:t, mark:1, tone:.82}));
+    parts.push(put('cottage', 'box', 1.02, .5, -.1, .66, .4, .6, {mark:4}), put('cottageroof', 'roof', 1.02, .9, -.1, .78, .28, .7, {mark:1}), put('chimney', 'box', 1.2, 1.04, -.1, .1, .26, .1));
+    for (let i = 0; i < done; i++) parts.push(put('ring' + i, 'can', 0, base + i * rise, 0, wide(i), rise * .97, wide(i), {mark:1, tone:i % 2 ? .66 : 1}), put('lip' + i, 'can', 0, base + (i + 1) * rise - .035, 0, wide(i) + .04, .035, wide(i) + .04, {gold:i === done - 1 && !lit ? 1 : 0}));
+    if (done) parts.push(put('door', 'box', 0, base, wide(0) / 2 - .02, .26, .4, .08, {mark:3}));
+    if (!lit) {
+      // The scaffold shows how much is still to build.
+      for (const [k, x, z] of [[0, -.74, -.74], [1, .74, -.74], [2, -.74, .74], [3, .74, .74]]) parts.push(put('pole' + k, 'can', x, .45, z, .045, top - .3, .045, {tone:.9}));
+      for (let i = 2; i <= 10; i += 2) for (const [k, x, z, w, d] of [[0, 0, -.74, 1.5, .035], [1, 0, .74, 1.5, .035], [2, -.74, 0, .035, 1.5], [3, .74, 0, .035, 1.5]]) parts.push(put(`brace${i}${k}`, 'box', x, base + i * rise, z, w, .035, d, {tone:.8}));
+      parts.push(put('mason', 'person', 0, base + done * rise, 0, .2, .5, .17, {gold:1}));
+    } else {
+      parts.push(put('gallery', 'can', 0, top, 0, .94, .09, .94, {mark:2}), put('lamp', 'can', 0, top + .09, 0, .5, .46, .5, {gold:1, mark:2}), put('hood', 'cone', 0, top + .55, 0, .7, .34, .7, {mark:2}), put('finial', 'ball', 0, top + .84, 0, .12, .12, .12, {gold:1}));
+      for (let k = 0; k < 8; k++) { const a = k / 8 * PI * 2; parts.push(put('stay' + k, 'can', cos(a) * .42, top + .09, sin(a) * .42, .025, .24, .025)); }
+      for (const s of [-1, 1]) for (let k = 0; k < 6; k++) parts.push(put(`beam${s}${k}`, 'box', s * (.62 + k * .35), top + .3 - k * .028, 0, .24, .05 + k * .055, .05 + k * .055, {gold:1}));
+    }
+    // A boat that finds its way once the lamp is lit.
+    parts.push(put('hull', 'box', -1.78, .05, .8, .7, .16, .26, {turn:.35, mark:3}), put('boatmast', 'can', -1.78, .2, .8, .035, .8, .035), put('sail', 'cone', -1.7, .3, .82, .44, .62, .05, {turn:.35, gold:lit ? 1 : 0}));
+    labels.push({at:[0, (lit ? top + .96 : base + done * rise + .56), 0], value:`${done} of 10`, text:' signals ready', gold:done >= 8});
+    if (!lit) labels.push({at:[.74, base + 8 * rise, .74], text:'8 Alpha only'}, {at:[-.74, top + .1, -.74], text:'10 Production funding'});
+    return {parts, labels, tip:.2, caption:`A lighthouse with ${done} of its 10 courses built${lit ? ' and the lamp lit' : ''}.`};
   }
 };
 

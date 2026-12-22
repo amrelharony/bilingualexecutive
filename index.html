@@ -4063,6 +4063,7 @@
         <!-- Right Column: The Signal Tower (Visualizer) -->
         <div class="lg:col-span-5">
             <div class="sticky top-6">
+                <div class="tool-model is-tower" x-effect="currentTab === 'lighthouse' && drawToolModel($el, 'lighthouse', { done: lighthouseCount() })"></div>
                 <!-- Status Card -->
                 <div class="bg-white/[0.03] backdrop-blur-md border-2 rounded-xl p-5 md:p-8 text-center shadow-glass relative overflow-hidden transition-all duration-500"
                      :class="getLighthouseStatus().border">
@@ -12025,6 +12026,7 @@ END-IF."></textarea>
 
                 <template x-if="result">
                     <div class="space-y-4">
+                        <div class="tool-model" x-effect="drawToolModel($el, 'graves', result)"></div>
                         <!-- Top Metrics -->
                         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                             <div class="bg-white/5 border border-white/10 p-3 rounded-xl text-center">
@@ -23684,6 +23686,8 @@ END-IF."></textarea>
                                 </div>
                             </div>
                         </div>
+
+                        <div class="tool-model" x-effect="drawToolModel($el, 'cards', result)"></div>
 
                         <div class="bg-rose-500/10 border border-rose-500/20 rounded-xl p-3">
                             <div class="font-mono text-[10px] text-rose-300 uppercase mb-1">Worst-case loss exposure</div>

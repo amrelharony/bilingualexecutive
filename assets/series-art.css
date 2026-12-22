@@ -295,6 +295,7 @@ body:has(#hero.art-field) { overflow-x:clip; }
 .activity-totals { display:flex; flex-wrap:wrap; gap:.3rem 1rem; color:var(--academy-muted); font-size:.875rem; }
 .activity-totals b { color:var(--academy-ink,inherit); font-weight:650; }
 .tool-model.model { aspect-ratio:1.75; }
+.tool-model.is-tower.model { aspect-ratio:1; margin-bottom:1rem; }
 .tool-model[hidden], .tool-model.is-missing { display:none; }
 .quiz-bridge { margin:.9rem 0 1rem; }
 .quiz-bridge.model { aspect-ratio:2.1; }

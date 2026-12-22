@@ -211,6 +211,15 @@ export async function pressReady() {
   return !!window.SeriesArt?.ink;
 }
 
+// A browser keeps about sixteen drawing contexts and drops the oldest without asking. Here only
+// the last few models hold one. The rest let go and take it up again when they are next in view.
+const holding = [], limit = 5;
+function hold(model) {
+  const at = holding.indexOf(model); if (at >= 0) holding.splice(at, 1); holding.push(model);
+  for (const other of [...holding]) if (!other.host.isConnected) { holding.splice(holding.indexOf(other), 1); other.drop(); }
+  for (const other of [...holding]) if (holding.length > limit && !other.busy()) { holding.splice(holding.indexOf(other), 1); other.rest(); }
+}
+
 export function stage(host, {label = '', yaw = -.42, pitch = .36, pick, near = 1, around = hall, room = [.44, .93, .16]} = {}) {
   host.classList.add('model'); host.setAttribute('role', pick ? 'group' : 'img'); if (label) host.setAttribute('aria-label', label);
   const canvas = document.createElement('canvas'), notes = document.createElement('div'); canvas.setAttribute('aria-hidden', 'true'); notes.className = 'model-notes'; if (!pick) notes.setAttribute('aria-hidden', 'true'); host.append(canvas, notes);
@@ -305,7 +314,10 @@ export function stage(host, {label = '', yaw = -.42, pitch = .36, pick, near = 1
     if (machine !== undefined) return; try { machine = workshop(canvas); if (!machine) throw Error('WebGL2 is not available'); await machine.compiled(); } catch (error) { machine = null; console.warn('Series model:', error.message); host.classList.add('is-missing'); host.dispatchEvent(new CustomEvent('model-missing')); return; }
     if (gone || !layout()) return; ready = true; build(); if (calm.matches) settle(); go(); host.dispatchEvent(new CustomEvent('model-ready'));
   }
-  const watch = new IntersectionObserver(e => { seen = e.at(-1).isIntersecting; if (seen) { start(); if (ready && layout()) { draw(); go(); } } }, {rootMargin:'80px'}); watch.observe(host);
+  // The drawing context rests while other models are in use.
+  let resting = null; const drop = () => { gone = true; cancelAnimationFrame(frame); watch.disconnect(); sizes.disconnect(); removeEventListener('series:color', colour); machine?.gl.getExtension('WEBGL_lose_context')?.loseContext(); };
+  const model = {host, drop, busy:() => seen, rest() { const pause = machine?.gl.getExtension('WEBGL_lose_context'); if (pause) { resting = pause; pause.loseContext(); } }};
+  const watch = new IntersectionObserver(e => { seen = e.at(-1).isIntersecting; if (seen) { hold(model); if (resting) { const pause = resting; resting = null; pause.restoreContext(); return; } start(); if (ready && layout()) { draw(); go(); } } }, {rootMargin:'80px'}); watch.observe(host);
   const sizes = new ResizeObserver(() => { if (ready && layout()) { for (const l of labels) l.wide = l.high = 0; draw(); } }); sizes.observe(host);
   const colour = () => { if (ready && seen) draw(); }; addEventListener('series:color', colour); document.fonts?.ready.then(() => { for (const l of labels) l.wide = l.high = 0; colour(); });
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); ready = false; host.classList.remove('is-drawn'); }); canvas.addEventListener('webglcontextrestored', () => { machine = undefined; const list = [...parts.values()].filter(p => !p.leaving); start().then(() => { for (const p of list) parts.set(p.key, p); go(); }); });
@@ -325,13 +337,13 @@ export function stage(host, {label = '', yaw = -.42, pitch = .36, pick, near = 1
     if (e.pointerType !== 'mouse') return; const r = host.getBoundingClientRect(); tx = (e.clientX - r.left) / r.width - .5;
     if (pick) { const found = under(e); if (found !== hot) { hot = found; pick(found, 'over'); host.style.cursor = found ? 'pointer' : ''; } } go(120);
   });
-  const drop = e => { if (!drag) return; const tap = drag.far < 6; drag = null; host.classList.remove('is-turning'); spin = max(-4, min(4, spin)); if (tap && e.type === 'pointerup') { spin = 0; if (pick) { const found = under(e); hot = found; pick(found, e.pointerType === 'mouse' ? 'open' : 'tap'); } } go(200); };
-  host.addEventListener('pointerup', drop); host.addEventListener('pointercancel', drop);
+  const letGo = e => { if (!drag) return; const tap = drag.far < 6; drag = null; host.classList.remove('is-turning'); spin = max(-4, min(4, spin)); if (tap && e.type === 'pointerup') { spin = 0; if (pick) { const found = under(e); hot = found; pick(found, e.pointerType === 'mouse' ? 'open' : 'tap'); } } go(200); };
+  host.addEventListener('pointerup', letGo); host.addEventListener('pointercancel', letGo);
   host.addEventListener('pointerleave', () => { tx = 0; if (pick && hot && mouse.matches) { hot = null; pick(null, 'over'); } go(); });
   return {
     show(model) { next = model; if (ready) { build(); go(); } },
     light(key) { hot = key; go(60); },
     turn(to) { aim.yaw = to; go(60); },
-    destroy() { gone = true; cancelAnimationFrame(frame); watch.disconnect(); sizes.disconnect(); removeEventListener('series:color', colour); machine?.gl.getExtension('WEBGL_lose_context')?.loseContext(); }
+    destroy() { const at = holding.indexOf(model); if (at >= 0) holding.splice(at, 1); drop(); }
   };
 }
