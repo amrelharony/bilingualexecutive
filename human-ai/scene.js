@@ -21,7 +21,7 @@ const open = new Set()
 export async function setModel(host, build) {
   host.classList.add('model')
   for (const item of open) if (!item.host.isConnected) { item.stage.destroy(); open.delete(item) }
-  const [{stage,pressReady},models] = await Promise.all([import('../js/series-model.js?v=1'),import('./models.js')])
+  const [{stage,pressReady},models] = await Promise.all([import('../js/series-model.js?v=2'),import('./models.js')])
   if (!await pressReady()) return host.classList.add('is-missing')
   if (!host.isConnected) return
   const item = {host,stage:stage(host)}

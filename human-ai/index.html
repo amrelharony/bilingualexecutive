@@ -68,8 +68,9 @@
       window.seriesScene = {name:scene, file:fetch('/assets/plates/' + scene + '-relief' + (matchMedia('(max-width: 600px)').matches ? '-small' : '') + '.webp?v=4')}
     }
   </script>
-  <link rel="stylesheet" href="../assets/series-art.css?v=8">
-  <script async src="../js/series-art.js?v=7"></script>
+  <link rel="stylesheet" href="../assets/series-art.css?v=9">
+  <script async src="../js/series-art.js?v=8"></script>
+  <script async src="../js/series-tilt.js?v=1"></script>
   <noscript><style>.modes,#intro { display:none!important }</style></noscript>
   <script async data-book-two src="../js/mascot/amr-natural-voice.js?v=series-1"></script>
   <script type="application/ld+json">
@@ -309,7 +310,7 @@
   </div>
   <main id="content" tabindex="-1">
     <section id="hero" class="art-field" aria-labelledby="title">
-      <canvas data-series-art="aside" data-relief="machine" aria-hidden="true"></canvas>
+      <canvas data-series-art="aside" data-relief="machine" aria-hidden="true"></canvas><span class="relief-at" aria-hidden="true"></span>
       <div class="book-info" data-quiet>
         <p class="kicker">Book 02 &nbsp; / &nbsp; <a href="../amr-elharony/" rel="author">Amr Elharony</a></p>
         <h1 id="title">Leading <em><span>Human–AI</span> Teams</em></h1>

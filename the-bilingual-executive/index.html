@@ -170,8 +170,9 @@
     <link rel="stylesheet" href="/assets/amr-network.css?v=mobile-2">
     <script defer src="/js/amr-network.js"></script>
     <script>window.seriesScene = {name:'vault', file:fetch('/assets/plates/vault-relief' + (matchMedia('(max-width: 600px)').matches ? '-small' : '') + '.webp?v=4')}</script>
-    <link rel="stylesheet" href="/assets/series-art.css?v=8">
-    <script async src="/js/series-art.js?v=7"></script>
+    <link rel="stylesheet" href="/assets/series-art.css?v=9">
+    <script async src="/js/series-art.js?v=8"></script>
+    <script async src="/js/series-tilt.js?v=1"></script>
 </head>
 <body>
     <a class="skip" href="#content">Skip to content</a>
@@ -211,7 +212,7 @@
     </header>
     <main id="content">
         <section class="hero volume art-field" aria-labelledby="book">
-            <canvas data-series-art="aside" data-relief="vault" aria-hidden="true"></canvas>
+            <canvas data-series-art="aside" data-relief="vault" aria-hidden="true"></canvas><span class="relief-at" aria-hidden="true"></span>
             <div class="art jacket"><span class="book-3d"><img src="/assets/book-cover-640.webp" alt="The Bilingual Executive by Amr Elharony" width="640" height="1024" fetchpriority="high"><i class="book-spine"></i><i class="book-pages"></i></span></div>
             <div class="words" data-quiet>
                 <p class="eyebrow">Book 1 · Agile banking</p>
@@ -248,10 +249,10 @@
             <p class="eyebrow">Apply the ideas</p>
             <h2>Work through a decision</h2>
             <div class="rows has-plates">
-                <section><img class="plate" src="/assets/plates/academy.webp" srcset="/assets/plates/academy-small.webp 360w, /assets/plates/academy.webp 840w" sizes="(max-width:42rem) 100vw, 34rem" alt="" width="840" height="560" loading="lazy"><h3>Study a chapter</h3><p>Use the <a href="/?section=academy">Book 1 Academy</a> to review chapter material and check your understanding.</p></section>
-                <section><img class="plate" src="/assets/plates/radar.webp" srcset="/assets/plates/radar-small.webp 360w, /assets/plates/radar.webp 840w" sizes="(max-width:42rem) 100vw, 34rem" alt="" width="840" height="560" loading="lazy"><h3>Test an assumption</h3><p>Explore <a href="/?section=radar">Radar assessments</a> to identify delivery risks or open the <a href="/?section=forge">Forge tools</a> to prepare a practical plan.</p></section>
-                <section><img class="plate" src="/assets/plates/author-comics.webp" srcset="/assets/plates/author-comics-small.webp 360w, /assets/plates/author-comics.webp 840w" sizes="(max-width:42rem) 100vw, 34rem" alt="" width="840" height="560" loading="lazy"><h3>How do teams change their routine?</h3><p>The chapter on moving from project to product looks at responsibility after launch. See how a team handles the everyday conversations in <a href="https://agile.amrelharony.com/book">Amr Elharony’s Agile at Work comics ↗</a>.</p></section>
-                <section><img class="plate" src="/assets/plates/b2-01.webp" srcset="/assets/plates/b2-01-small.webp 360w, /assets/plates/b2-01.webp 840w" sizes="(max-width:42rem) 100vw, 34rem" alt="" width="840" height="560" loading="lazy"><h3>Continue the series</h3><p>Read <a href="/human-ai/">Leading Human–AI Teams</a> for free. At Meridian Trust, a faster investigation creates a new queue. Read <a href="/human-ai/?chapter=2">The Velocity Trap Returns</a> to see where the work went.</p></section>
+                <section><div class="art-field plate-live"><img class="plate" src="/assets/plates/academy.webp" srcset="/assets/plates/academy-small.webp 360w, /assets/plates/academy.webp 840w" sizes="(max-width:42rem) 100vw, 34rem" alt="" width="840" height="560" loading="lazy"><canvas data-series-art="plate" data-relief="academy" aria-hidden="true"></canvas></div><h3>Study a chapter</h3><p>Use the <a href="/?section=academy">Book 1 Academy</a> to review chapter material and check your understanding.</p></section>
+                <section><div class="art-field plate-live"><img class="plate" src="/assets/plates/radar.webp" srcset="/assets/plates/radar-small.webp 360w, /assets/plates/radar.webp 840w" sizes="(max-width:42rem) 100vw, 34rem" alt="" width="840" height="560" loading="lazy"><canvas data-series-art="plate" data-relief="radar" aria-hidden="true"></canvas></div><h3>Test an assumption</h3><p>Explore <a href="/?section=radar">Radar assessments</a> to identify delivery risks or open the <a href="/?section=forge">Forge tools</a> to prepare a practical plan.</p></section>
+                <section><div class="art-field plate-live"><img class="plate" src="/assets/plates/author-comics.webp" srcset="/assets/plates/author-comics-small.webp 360w, /assets/plates/author-comics.webp 840w" sizes="(max-width:42rem) 100vw, 34rem" alt="" width="840" height="560" loading="lazy"><canvas data-series-art="plate" data-relief="author-comics" aria-hidden="true"></canvas></div><h3>How do teams change their routine?</h3><p>The chapter on moving from project to product looks at responsibility after launch. See how a team handles the everyday conversations in <a href="https://agile.amrelharony.com/book">Amr Elharony’s Agile at Work comics ↗</a>.</p></section>
+                <section><div class="art-field plate-live"><img class="plate" src="/assets/plates/b2-01.webp" srcset="/assets/plates/b2-01-small.webp 360w, /assets/plates/b2-01.webp 840w" sizes="(max-width:42rem) 100vw, 34rem" alt="" width="840" height="560" loading="lazy"><canvas data-series-art="plate" data-relief="b2-01" aria-hidden="true"></canvas></div><h3>Continue the series</h3><p>Read <a href="/human-ai/">Leading Human–AI Teams</a> for free. At Meridian Trust, a faster investigation creates a new queue. Read <a href="/human-ai/?chapter=2">The Velocity Trap Returns</a> to see where the work went.</p></section>
             </div>
         </section>
     </main>

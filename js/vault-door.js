@@ -1,6 +1,6 @@
 // The way in to the Sims: a vault door whose wheel turns with each character of the
 // access code, and which swings open when the code is right.
-import {stage, pressReady} from './series-model.js?v=1';
+import {stage, pressReady} from './series-model.js?v=2';
 const {PI, sin, cos} = Math, doors = new WeakMap();
 const box = (key, x, y, z, w, h, d, more) => ({key, kind:'box', at:[x, y, z], size:[w, h, d], ...more});
 const part = (key, kind, x, y, z, w, h, d, more) => ({key, kind, at:[x, y, z], size:[w, h, d], ...more});

@@ -240,7 +240,8 @@
     <link rel="stylesheet" href="/assets/amr-network.css?v=mobile-2">
     <script defer src="/js/amr-network.js"></script>
     <script defer src="/js/series-shelf.js"></script>
-    <script async src="/js/series-art.js?v=7"></script>
+    <script async src="/js/series-art.js?v=8"></script>
+    <script async src="/js/series-tilt.js?v=1"></script>
     <style>
         /* The cover can be read while the rest of the toolkit initializes. */
         html[data-opening] #landing-page[x-cloak] { display:block!important }
@@ -331,7 +332,7 @@
     <link rel="stylesheet" href="assets/audit-repairs.css?v=1">
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/reader-repairs.css?v=ux36-1">
     <link rel="stylesheet" href="assets/experience.css?v=ux36-3">
-    <link rel="stylesheet" href="assets/series-art.css?v=8">
+    <link rel="stylesheet" href="assets/series-art.css?v=9">
 </head>
 <body class="bg-dark text-textMain font-sans h-screen overflow-hidden flex flex-col md:flex-row selection:bg-primary selection:text-dark">
 
@@ -2480,7 +2481,7 @@
             <span>Resume <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
         </button>
         <header class="book-intro art-field">
-            <canvas data-series-art="aside" data-relief="vault" aria-hidden="true"></canvas>
+            <canvas data-series-art="aside" data-relief="vault" aria-hidden="true"></canvas><span class="relief-at" aria-hidden="true"></span>
             <div class="book-heading" data-quiet>
                 <p class="editorial-byline"><a href="amr-elharony/" rel="author" x-text="bookConfig.author">Amr Elharony</a></p>
                 <h1 id="book-title" tabindex="-1">The Bilingual <em>Executive</em></h1>

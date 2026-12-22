@@ -658,8 +658,8 @@ export const scenes = {
     vec3 k=p-vec3(0,.42,-1.35); k.yz*=rot(-.5); float ds=rbox(k,vec3(2.3,.1,.5),.04); vec3 ks=vec3(repc(k.x+.95,.32,3.),k.y-.1,k.z); ds=max(ds,-box(ks,vec3(.02,.05,.34))); ds=min(ds,rbox(vec3(ks.x,ks.y-.07,ks.z-.24*sin(floor((k.x+.95)/.32+.5)*2.1)),vec3(.075,.06,.05),.02)+step(1.2,abs(k.x+.95))); 
     vec3 dl=vec3(repc(k.x-1.2,.62,1.),k.y-.13,k.z+.12); ds=min(ds,rcyl(dl,.23,.05,.02)); vec4 f=fan(dl,24.); ds=min(ds,box(f.xyz-vec3(.27,-.02,0),vec3(.025,.02,.008))); ds=min(ds,box(dl-vec3(0,.06,.1),vec3(.012,.02,.1))); ds=min(ds,cyl(vec3(rep(k.x-1.2,.155),k.y-.12,k.z-.33),.045,.05)+step(.85,abs(k.x-1.2))); r=U(r,S(ds)); r=U(r,S(rbox(p-vec3(0,.2,-1.4),vec3(2.35,.2,.42),.03))); return r;`),
 
-  // ---------- The author's other work, printed only ----------
-  'author-comics': {still: true, ...S(cam([0, .98, -.2], .26, .4, 7.5, 34, 5, 10.4), `
+  // ---------- The author's other work ----------
+  'author-comics': {...S(cam([0, .98, -.2], .26, .4, 7.5, 34, 5, 10.4), `
     // A comic that opens into the team's morning standup
     vec3 q=p-vec3(0,.1,-.1); float x1=abs(q.x),top=.13+.13*sin(min(x1*1.5,2.9)); float d=p.y; 
     float pg=max(max(abs(q.y-top*.5)-top*.5,x1-2.05),abs(q.z)-1.45); pg+=.005*sin(q.y*150.)*step(q.y,top-.03); d=min(d,pg*.7); d=min(d,rbox(q-vec3(0,-.03,0),vec3(2.16,.035,1.55),.02)); d=max(d,-(length(vec2(q.x,q.y-top-.02))-.035));
@@ -675,7 +675,7 @@ export const scenes = {
     for(int i=0;i<5;i++){ float k=float(i)-2.; vec3 o=q-vec3(k*.58,.17,.12-.13*k*k*.5+.3*step(abs(k),.5)*0.); o.xz*=rot(-k*.32+3.14159*step(.5,mod(float(i),2.))*.0); float H=.98+.05*sin(k*4.); r=U(r,S(person(o/H,.12+.21*float(i))*H*.9)); }
     for(int i=0;i<2;i++){ float k=float(i)*2.-1.; vec3 o=q-vec3(k*1.5,2.02+.18*k,.05); float w=ell(o,vec3(.52,.3,.07)); w=smin(w,cap(o,vec3(-k*.2,-.2,0),vec3(-k*.36,-.56,0),.035),.08); r=U(r,vec2(w*.8,float(i))); vec3 t=vec3(repc(o.x,.2,1.),o.y,o.z+.07); r=U(r,S(length(t)-.05)); } return r;`)},
 
-  'author-podcast': {still: true, ...S(cam([.1, 1.55, 0], .38, .16, 8, 34, 5.4, 10.8), `
+  'author-podcast': {...S(cam([.1, 1.55, 0], .38, .16, 8, 34, 5.4, 10.8), `
     // A microphone with a voice in it
     float d=p.y; vec3 m=p-vec3(-.1,2.25,0); m.yz*=rot(.1); float body=rbox(m,vec3(.66,.98,.46),.44); float slot=max(abs(rep(m.x,.165))-.045,abs(abs(m.y)-.5)-.33); float b=max(body,-max(slot,-(body+.1))); b=max(b,-(abs(body+.02)-.004)*0.-10.); 
     b=min(b,max(body-.03,abs(m.x)-.075)); b=min(b,max(body-.045,abs(abs(m.y)-.92)-.045)); d=min(d,b*.8); 
@@ -691,7 +691,7 @@ export const scenes = {
     // the voice leaves on both sides
     for(int i=0;i<3;i++){ float R=1.15+.34*float(i),A=.62-.05*float(i); vec2 v=vec2(abs(m.x),m.y); float a=clamp(atan(v.y,v.x),-A,A); r=U(r,G(length(vec3(v-R*vec2(cos(a),sin(a)),m.z))-.04)); } return r;`)},
 
-  'author-speaking': {still: true, ...S(cam([0, 1.5, .4], .2, .2, 9.4, 34, 6.2, 12.8), `
+  'author-speaking': {...S(cam([0, 1.5, .4], .2, .2, 9.4, 34, 6.2, 12.8), `
     // A talk, seen from the third row
     float d=p.y; d=min(d,rcyl(p-vec3(0,.16,1.5),2.9,.16,.04)); d=min(d,rcyl(p-vec3(0,.07,1.5),3.15,.07,.03)); 
     // the screen
@@ -705,7 +705,7 @@ export const scenes = {
       vec3 bk=a-vec3(0,.58,-.16); float c=max(rbox(bk,vec3(.25,.26,.03),.03),-box(bk,vec3(.17,.1,.1))*1.-.0); c=min(c,rbox(a-vec3(0,.4,.05),vec3(.25,.03,.22),.02)); c=min(c,cyl(vec3(abs(a.x)-.2,a.y-.2,abs(a.z-.03)-.17),.018,.2)); r=U(r,S(c));
       if(seed>.16){ float b=ell(a-vec3(0,.72,.02),vec3(.18,.32,.13)); b=smin(b,cap(a,vec3(0,.98,.02),vec3(0,1.1,.02),.05),.05); b=min(b,ell(a-vec3(.03*sin(seed*40.),1.22,.03),vec3(.1,.135,.115))); if(seed>.86) b=min(b,cap(a,vec3(.17,.9,.02),vec3(.24,1.42,.06),.04)); r=U(r,S(b)); } } return r;`)},
 
-  'author-mentoring': {still: true, ...S(cam([0, 1.1, 0], .5, .26, 7.8, 34, 5.2, 10.4), `
+  'author-mentoring': {...S(cam([0, 1.1, 0], .5, .26, 7.8, 34, 5.2, 10.4), `
     // Two chairs, one lamp and an open notebook
     float l=length(p.xz),d=p.y; d=min(d,rcyl(p-vec3(0,.015,0),2.55,.02,.01)+.006*step(.5,fract(l*3.))); 
     d=min(d,rcyl(p-vec3(0,.8,0),.62,.045,.02)); d=min(d,tor(p-vec3(0,.8,0),.62,.035)); d=min(d,cone(p-vec3(0,.42,0),.2,.09,.36)); vec4 f=fan(p,3.); d=min(d,cap(f.xyz,vec3(.05,.16,0),vec3(.46,.05,0),.045)); 

@@ -1,6 +1,6 @@
 // The Academy's knowledge map as a small landscape. Every chapter of Book 1 has a monument
 // and every link between two ideas is a bridge. The list below it holds the same links.
-import {stage, pressReady} from './series-model.js?v=1';
+import {stage, pressReady} from './series-model.js?v=2';
 const {PI, sin, cos, atan2, hypot, abs} = Math, maps = new WeakMap(), flat = PI / 2;
 const part = (key, kind, x, y, z, w, h, d, more) => ({key, kind, at:[x, y, z], size:[w, h, d], ...more});
 

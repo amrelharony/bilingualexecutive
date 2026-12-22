@@ -39,41 +39,80 @@
 
 /* A bound book with a spine, a page block and a shadow on the table. */
 .book-3d {
-  --turn:27deg; --thick:clamp(14px,2.2vw,26px);
-  display:block; position:relative; transform-style:preserve-3d; border-radius:0; box-shadow:none;
-  transform:perspective(1300px) rotateX(3deg) rotateY(var(--turn)); transition:transform .55s cubic-bezier(.2,.7,.2,1);
+  --turn:27deg; --thick:clamp(14px,2.2vw,26px); --lift:0;
+  /* Every side takes the whole pose and stands around the same centre. A shared 3D space
+     (preserve-3d) is shorter to write, but WebKit can put such a book in the corner of the screen. */
+  --pose:perspective(1300px) rotateX(calc(3deg - 2deg * var(--lift) - var(--lean-y,0) * 12deg)) rotateY(calc(var(--turn) * (1 - .7 * var(--lift)) + var(--lean-x,0) * 24deg)) translateY(calc(var(--lift) * -4px));
+  display:block; position:relative; isolation:isolate; border-radius:0; box-shadow:none; transition:--lift .55s cubic-bezier(.2,.7,.2,1);
 }
 .book-3d.book-3d > img {
-  display:block; width:100%; height:auto; max-width:none; max-height:none; margin:0; border-radius:1px 3px 3px 1px; box-shadow:1px 0 0 #07413e; background:#14244c;
-  transform:translateZ(calc(var(--thick) / 2)); backface-visibility:hidden;
+  position:relative; z-index:1; display:block; width:100%; height:auto; max-width:none; max-height:none; margin:0; border-radius:1px 3px 3px 1px; box-shadow:1px 0 0 #07413e; background:#14244c;
+  transform:var(--pose) translateZ(calc(var(--thick) / 2)); backface-visibility:hidden;
 }
-.book-spine,.book-pages { position:absolute; top:0; height:100%; width:var(--thick); backface-visibility:hidden; }
+/* The spine and the paper are strips down the middle of a full-size side that is folded back at the edge. */
+.book-spine,.book-pages { position:absolute; inset:0; backface-visibility:hidden; background-position:50% 50%; background-size:var(--thick) 100%; background-repeat:no-repeat; }
 .book-spine {
-  left:calc(var(--thick) / -2); transform:rotateY(-90deg);
-  background:linear-gradient(180deg,transparent 9%,#ffc509 9% 10%,transparent 10% 11%,#ffc509 11% 11.4%,transparent 11.4% 88%,#ffc509 88% 88.4%,transparent 88.4% 89.4%,#ffc509 89.4% 90.4%,transparent 90.4%),linear-gradient(90deg,#0b1531,#22376c 45%,#14244c);
+  transform:var(--pose) translateX(-50%) rotateY(-90deg);
+  background-image:linear-gradient(180deg,transparent 9%,#ffc509 9% 10%,transparent 10% 11%,#ffc509 11% 11.4%,transparent 11.4% 88%,#ffc509 88% 88.4%,transparent 88.4% 89.4%,#ffc509 89.4% 90.4%,transparent 90.4%),linear-gradient(90deg,#0b1531,#22376c 45%,#14244c);
 }
 .book-pages {
   /* Set back a little, so that the boards stand proud of the paper as they do on a bound book. */
-  right:calc(var(--thick) / -2 + 3px); top:1.2%; height:97.6%; transform:rotateY(90deg);
-  background:linear-gradient(90deg,#3a2f1455,transparent 22%,transparent 80%,#3a2f1430),repeating-linear-gradient(90deg,#f1ead6 0 1px,#dfd6be 1px 2px);
+  inset:1.2% 0; transform:var(--pose) translateX(calc(50% - 3px)) rotateY(90deg);
+  background-image:linear-gradient(90deg,#3a2f1455,transparent 22%,transparent 80%,#3a2f1430),repeating-linear-gradient(90deg,#f1ead6 0 1px,#dfd6be 1px 2px);
 }
 .book-3d::before {
-  content:""; position:absolute; inset:0; background:#0a4a47; transform:translateZ(calc(var(--thick) / -2));
+  content:""; position:absolute; inset:0; background:#0a4a47; transform:var(--pose) translateZ(calc(var(--thick) / -2));
 }
 /* A raking light across the cloth */
 .book-3d::after {
-  content:""; position:absolute; inset:0; pointer-events:none; border-radius:1px 3px 3px 1px;
-  transform:translateZ(calc(var(--thick) / 2 + .5px));
+  content:""; position:absolute; z-index:2; inset:0; pointer-events:none; border-radius:1px 3px 3px 1px;
+  transform:var(--pose) translateZ(calc(var(--thick) / 2 + .5px));
   background:linear-gradient(90deg,#0004,#fff2 2.5%,#0003 5%,transparent 9%),linear-gradient(112deg,#fff3,transparent 38%,transparent 70%,#0003);
 }
 /* The books turn as the page carries them past. */
 @property --turn { syntax:"<angle>"; inherits:true; initial-value:27deg; }
+@property --lift { syntax:"<number>"; inherits:true; initial-value:0; }
 @media (prefers-reduced-motion:no-preference) {
   @supports (animation-timeline:view()) { .book-3d { animation:var(--spin,turn-right) linear both; animation-timeline:view(); animation-range:cover; } }
 }
 @keyframes turn-right { from { --turn:48deg; } to { --turn:8deg; } }
 @keyframes turn-left { from { --turn:-48deg; } to { --turn:-8deg; } }
-a:hover > .book-3d, a:focus-visible > .book-3d { transform:perspective(1300px) rotateX(1deg) rotateY(calc(var(--turn) * .3)) translateY(-4px); }
+a:hover > .book-3d, a:focus-visible > .book-3d { --lift:1; }
+
+/* What a tilted phone turns in the hand. js/series-tilt.js keeps --lean-x and --lean-y, from -1 to 1. */
+:is(.portrait img,.medal,.certificate-face)[data-lean] { --far:13deg; --eye:38rem; transform:perspective(var(--eye)) rotateY(calc(var(--lean-x,0) * var(--far))) rotateX(calc(var(--lean-y,0) * var(--far) * -.7)); }
+.medal[data-lean] { --far:34deg; --eye:11rem; }
+.certificate-face[data-lean] { --far:9deg; }
+.certificate-face[data-lean]::after { content:""; position:absolute; inset:0; pointer-events:none; mix-blend-mode:soft-light; background:linear-gradient(105deg,transparent 40%,#fff 50%,transparent 60%) calc(50% - var(--lean-x,0) * 60%) 0 / 300% 100%; }
+/* A card keeps its own turning-over movement, so it leans by the separate rotate property. */
+:is(.ac-practice,.study-body):has([data-lean]) { perspective:70rem; }
+:is(.ac-card,.study-card)[data-lean] { rotate:calc(var(--lean-y,0) * -1) var(--lean-x,0) .0001 calc(hypot(var(--lean-x,0),var(--lean-y,0)) * 8deg); }
+:is(.ac-card,.study-card)[data-lean]::after { translate:calc(var(--lean-x,0) * -1.1rem) calc(var(--lean-y,0) * .8rem); }
+/* A printed picture is a small window on a phone. The scene slides behind its frame. */
+@media (hover:none) and (pointer:coarse) and (prefers-reduced-motion:no-preference) {
+  :is(.plate,.storey):not(.plate-live > *) {
+    --px:calc(var(--lean-x,0) * -4%); --py:calc(var(--lean-y,0) * 4%);
+    scale:1.1; translate:var(--px) var(--py); transform:perspective(38rem) rotateY(calc(var(--lean-x,0) * 9deg)) rotateX(calc(var(--lean-y,0) * -6deg));
+    clip-path:inset(calc(4.55% - var(--py) / 1.1) calc(4.55% + var(--px) / 1.1) calc(4.55% + var(--py) / 1.1) calc(4.55% - var(--px) / 1.1) round 4px);
+  }
+  .lab-plate { scale:1.08; translate:calc(var(--lean-x,0) * -3%) calc(var(--lean-y,0) * 2.5%); transition:none; }
+}
+.art-field > canvas.is-resting { scale:1.06; translate:calc(var(--lean-x,0) * -2.6%) calc(var(--lean-y,0) * 2.2%); }
+button.tilt-switch.tilt-switch {
+  position:absolute; z-index:3; left:.5rem; top:.4rem; display:flex; align-items:center; justify-content:flex-start; gap:0; width:auto; min-width:44px; height:44px; min-height:44px; margin:0; padding:0 .56rem;
+  border:1px solid #ffffff4d; border-radius:22px; background:#0d1836d1; color:#fffdf4; font:600 .86rem/1.15 var(--sans,Inter,Arial,sans-serif); letter-spacing:0; text-transform:none; text-align:left; box-shadow:none; cursor:pointer; -webkit-tap-highlight-color:transparent;
+}
+.tilt-switch svg { flex:none; display:block; }
+.tilt-switch span { max-width:0; overflow:hidden; opacity:0; white-space:nowrap; transition:max-width .4s cubic-bezier(.2,.7,.2,1),opacity .3s,margin .4s; }
+.tilt-switch.is-open span { max-width:min(20rem,74vw); margin:0 .4rem 0 .45rem; opacity:1; }
+.tilt-switch .tilt-bar { display:none; }
+.tilt-switch.is-off .tilt-bar { display:inline; }
+.tilt-switch.is-off .tilt-arcs { opacity:.35; }
+.tilt-switch.is-open:not(.is-off) svg { animation:tilt-hint 1.5s ease-in-out 3; }
+@keyframes tilt-hint { 25% { rotate:-16deg; } 75% { rotate:16deg; } }
+/* Beside a wide header's words there is room only on the right. */
+@media (min-width:620px) { button.tilt-switch.tilt-switch { left:auto; right:.6rem; } }
+.bank.is-inside .tilt-switch.tilt-switch { left:auto; right:.75rem; top:4.1rem; }
 
 /* Plates */
 .plate { display:block; width:100%; height:auto; aspect-ratio:3/2; border-radius:4px; object-fit:cover; background:#14244c; }
@@ -128,8 +167,6 @@ a:hover > .book-3d, a:focus-visible > .book-3d { transform:perspective(1300px) r
   position:absolute; right:.75rem; top:.75rem; z-index:2; min-height:44px; padding:0 1rem; border:1px solid #ffffff59; border-radius:7px; background:#0d1836e6; color:#fffdf4;
   font:600 .86rem/1 var(--sans,Inter,Arial,sans-serif); opacity:0; visibility:hidden; transition:opacity .25s,visibility .25s;
 }
-.bank-tilt { position:absolute; left:.75rem; top:.75rem; z-index:2; min-height:44px; padding:0 1.1rem; border:1px solid #ffffff59; border-radius:7px; background:#0d1836e6; color:#fffdf4; font:600 .86rem/1 var(--sans,Inter,Arial,sans-serif); white-space:nowrap; }
-.bank.is-inside .bank-tilt { display:none; }
 .bank.is-inside .bank-out { opacity:1; visibility:visible; }
 @media (hover:hover) and (pointer:fine) { .bank-out { display:none; } .bank-rooms .is-here span::after { content:none; } }
 .bank-touch { display:none; }
@@ -161,7 +198,7 @@ body:has(#hero.art-field) { overflow-x:clip; }
   background:linear-gradient(84.86deg,var(--bank) 76%,var(--data) 76%);
 }
 #hero.art-field .primary { background:#ffc509; border-color:#ffc509; }
-#hero .jacket { box-shadow:none; border-radius:0; transform:perspective(1300px) rotateX(3deg) rotateY(var(--turn)); --turn:-27deg; --spin:turn-left; --thick:clamp(12px,2.4vw,30px); }
+#hero .jacket { box-shadow:none; border-radius:0; transform:none; --turn:-27deg; --spin:turn-left; --thick:clamp(12px,2.4vw,30px); }
 #hero.art-field .secondary:hover { background:#14406a; }
 #hero .actions .secondary, #hero .actions #intro { background:#14305c; }
 #hero ~ #library-list, #hero ~ #resume:not([hidden]) { margin-top:1.75rem; }
@@ -346,7 +383,11 @@ body:has(> main > .hero.art-field) { overflow-x:clip; }
 .has-plates { grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr)); gap:2.4rem clamp(1.3rem,3vw,2.2rem); }
 .has-plates:has(> :nth-child(4)) { grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr)); }
 .has-plates section { grid-template-columns:minmax(0,1fr); gap:.7rem; align-content:start; border:0; padding:0; }
-.has-plates .plate { margin-bottom:.4rem; }
+.has-plates .plate-live { margin-bottom:.4rem; }
+/* The print stands under its live scene, which fades in over it. */
+.plate-live { border-radius:4px; }
+.plate-live > .plate { position:relative; z-index:-2; border-radius:0; }
+.plate-live::before { content:none; }
 .hero .jacket { transform:none; }
 .hero .jacket .book-3d { --turn:-27deg; --spin:turn-left; }
 .hero.art-field .portrait img { box-shadow:none; outline:.45rem solid #fffdf4; }
@@ -410,6 +451,8 @@ body:has(> main > .hero.art-field) { overflow-x:clip; }
 @media (min-width:980px) { .edition-access:has(.access-art) { align-items:flex-start; } .edition-access:has(.access-art) > .relative { margin-left:clamp(0rem,6vw,8rem); max-width:32rem; } }
 @media (max-width:979px) { .vault-door { height:min(44%,24rem); } .edition-access:has(.vault-door.is-drawn) { justify-content:flex-start; } .edition-access:has(.vault-door.is-drawn) > .relative { margin-top:min(34vh,19rem); } }
 @media (max-width:619px) {
+  /* Room for the tilt button above the words */
+  #landing-page .series-hero { padding-top:3.8rem; }
   .app-shell .edition-collection.art-field, .academy-heading.art-field { grid-template-columns:minmax(0,1fr); min-height:0; margin-inline:calc(50% - 50vw); padding:min(62vw,16rem) calc(50vw - 50%) 1.25rem; border-radius:0; }
   .app-shell .edition-collection.art-field .collection-feature { grid-column:1; justify-self:stretch; width:auto; }
 }
@@ -425,15 +468,28 @@ body:has(> main > .hero.art-field) { overflow-x:clip; }
 .academy-progress .academy-folio::before { content:none; }
 
 /* Where each proof stands */
+:is(#hero,.hero,.book-intro) > .relief-at { display:none; }
 #hero { --at:72%; --size:148%; --ratio:1.829; }
 .hero.bio.art-field { --at:77%; --size:116%; --ratio:1.829; }
 .hero.volume.art-field { --at:77%; --size:180%; --ratio:1.829; }
 .editorial-book .book-intro.art-field { --at:17%; --size:124%; --ratio:1.829; --fade:270deg; }
 @media (max-width:619px) {
-  #hero { --at:83%; --mid:38%; --size:125%; }
-  .hero.bio.art-field { --at:81%; --mid:20%; --size:108%; }
-  .hero.volume.art-field { --at:80%; --mid:30%; --size:108%; }
-  .editorial-book .book-intro.art-field { --at:82%; --mid:28%; --size:108%; --fade:90deg; }
+  /* The scene has the top of the screen to itself, with the book or the author standing in it, and the words follow. */
+  :is(#hero,.hero,.editorial-book .book-intro).art-field {
+    --stage:min(62vw,17.5rem); --at:37%; --mid:calc(var(--stage) * .5); --size:min(77.8vw,22rem); --fade:0deg;
+    display:grid; grid-template:none / minmax(0,1fr); grid-template-areas:none; gap:0; padding-top:calc(var(--stage) + .4rem);
+  }
+  :is(#hero,.hero,.editorial-book .book-intro).art-field > .relief-at { display:block; position:absolute; grid-area:auto; left:37%; top:calc(var(--stage) * .5); width:1px; height:0; margin:0; }
+  :is(#hero,.hero,.editorial-book .book-intro).art-field > :is(.book-info,.actions,.words,.book-heading,.book-intro-body) { display:block; grid-area:auto; }
+  #hero.art-field > .actions { display:grid; margin-top:.9rem; }
+  #hero.art-field > .jacket, .hero.art-field > .art { position:absolute; grid-area:auto; right:max(1.4rem,8vw); top:auto; bottom:auto; top:calc(var(--stage) - 48.5vw); width:min(29vw,8.4rem); max-width:none; margin:0; justify-self:auto; align-self:auto; }
+  .hero.art-field > .art.portrait { width:min(37vw,10.6rem); top:calc(var(--stage) - 39vw); right:max(1.2rem,6vw); }
+  .editorial-book .book-intro.art-field > .book-cover-stage { display:block; position:absolute; grid-area:auto; inset:0 0 auto; height:var(--stage); min-height:0; margin:0; padding:0; }
+  .editorial-book .book-intro.art-field .book-3d { position:absolute; right:7vw; top:calc(var(--stage) - 45vw); width:min(27vw,7.8rem); margin:0; }
+  .editorial-book .book-intro.art-field .book-preview-toggle { position:absolute; left:.9rem; bottom:.7rem; }
+  .hero.art-field .words h1 { margin:.1em 0 .2em; font-size:clamp(2.3rem,10.4vw,3.9rem); }
+  .hero.bio.art-field .words h1 em { display:inline; }
+  .hero.art-field .words .lead { margin-top:.4rem; }
   /* The scene fills the top of the screen from edge to edge, and the words stand in its reflection. */
   .scene-head.art-field { grid-template-columns:minmax(0,1fr); margin-inline:calc(50% - 50vw); padding:min(66vw,17rem) calc(50vw - 50%) 1.4rem; border-radius:0; }
   .scene-head.art-field, .app-shell .edition-collection.art-field, .academy-heading.art-field { --at:50%; --mid:min(33vw,8.5rem); --size:min(76vw,19.5rem); --fade:0deg; }

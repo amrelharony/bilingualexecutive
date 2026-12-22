@@ -1,6 +1,6 @@
 // The Academy's progress as a building. Each finished chapter of Book 1 raises a column
 // of Meridian Trust, and the tenth puts the roof and the dome on.
-import {stage, pressReady} from './series-model.js?v=1';
+import {stage, pressReady} from './series-model.js?v=2';
 const box = (key, x, y, z, w, h, d, more) => ({key, kind:'box', at:[x, y, z], size:[w, h, d], ...more});
 const part = (key, kind, x, y, z, w, h, d, more) => ({key, kind, at:[x, y, z], size:[w, h, d], ...more});
 const banks = new WeakMap(), gap = .5;

@@ -1,6 +1,6 @@
 // A quiz result as a bridge between the two banks. Each question is a span. A right answer
 // is built in stone, and a wrong one is still a gap with its number on the pier.
-import {stage, pressReady} from './series-model.js?v=1';
+import {stage, pressReady} from './series-model.js?v=2';
 const {PI, sin, cos} = Math, bridges = new WeakMap(), put = (key, kind, x, y, z, w, h, d, more) => ({key, kind, at:[x, y, z], size:[w, h, d], ...more});
 
 function bank(side, x) {
