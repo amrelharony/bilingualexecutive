@@ -54,7 +54,7 @@
     display: inline-flex; align-items: center; justify-content: center; gap: .75em; padding: .6rem 1em; margin-top: 1.12em;
     min-height: 46px; border-radius: 7px; font-size: .9rem; font-weight: 600; background: var(--teal); color: var(--button-ink);
 }
-#landing-page .volume-open svg { display: block; }
+#landing-page .volume-open svg { display: block; translate: 0 -1px; }
 #landing-page .volume-open:hover { filter: brightness(1.13); }
 /* Both cards carry the same eight places: read and watch first, the interactive sections under them. */
 .volume-links { display: grid; grid-template-columns: minmax(max-content,1.35fr) repeat(3,minmax(max-content,1fr)); padding: .38rem; border-top: 1px solid var(--rule); }
