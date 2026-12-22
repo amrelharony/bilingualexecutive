@@ -1,0 +1,93 @@
+// Joint-space animation and transparent vector sprites shared by both books.
+// The detector owns recognition only. No sensor readings are kept in artwork.
+(() => {
+    'use strict';
+    const tracks = {};
+    function track(id,sheet,frames,timing,still,mirror=false) {
+        tracks['gyro-'+id] = {file:'amr-motion-'+sheet,frames,timing,still,mirror,
+            duration:timing.reduce((a,b)=>a+b,0)};
+    }
+    // Use the same illustrated side for both directions. Mirror the whole
+    // stage, including the contact point, eyes and the handedness of the dial.
+    for (const side of ['left','right']) {
+        track('turn-'+side,'attention','0123210',[70,105,185,525,190,145,180],3,side==='right');
+        track('sweep-'+side,'poke','1234567',[135,185,385,250,180,225,125],3,side==='left');
+    }
+    track('pitch-forward','eyes-down','01326210',[80,100,205,265,270,205,110,150],2);
+    track('pitch-back','eyes-up','012357410',[75,100,155,195,220,280,170,120,125],3);
+    track('twist','startle','01234567',[85,150,175,265,245,225,145,155],3);
+    function motion(pose,beat,u) {
+        const t=tracks[pose];
+        if (!t) return;
+        const elapsed=t.timing.slice(0,beat).reduce((a,b)=>a+b,0)+u*t.timing[beat];
+        const progress=elapsed/t.duration;
+        const lift=Math.sin(Math.PI*progress)**2;
+        const sway=Math.sin(2*Math.PI*progress)*lift;
+        const wheel=pose.startsWith('gyro-turn'), gust=pose.startsWith('gyro-sweep');
+        const dive=pose==='gyro-pitch-forward', pitch=dive || pose==='gyro-pitch-back';
+        const turn=wheel ? -1 : gust ? 1 : pitch ? 0 : Math.cos(2*Math.PI*progress);
+        const glance=pitch ? (dive ? 1 : -1) : 0;
+        const effort=progress<.25?'attentive':progress>.72?'relieved':wheel?'curious':
+            pitch?'focused':gust?'delighted':'surprised';
+        return {mood:effort,gyro:true,progress,icon:wheel?'compass':gust?'wind':pitch?'plane':'pinwheel',
+            gazeX:turn*.76*lift,gazeY:glance*.81*lift,lift:.6*lift,
+            dip:(glance*2.7+.7)*lift,turn:.045*turn*lift+.028*sway,
+            weight:turn*2.1*lift+1.25*sway,knees:(pitch?1.2:2.35)*lift,
+            heel:.085*lift,freeSide:turn<0?0:1,
+            palms:(gust || !pitch && !wheel) ? .16*sway : .065*sway,
+            spread:(gust || !pitch && !wheel) ? lift : 0};
+    }
+    // Keep the head and torso clear. The sprites turn with the body,
+    // travelling through the transparent margin of the 192 x 256 artwork.
+    const paths=new Map();
+    function draw(g,scale,m,pose) {
+        const u=m.progress;
+        if (u<=0 || u>=1 || typeof Path2D!=='function') return;
+        const ease=Math.sin(Math.PI*u);
+        const size=.72+.28*ease;
+        const teal='#69ebd2', gold='#ffbf46', dark='#153b40', ivory='#fff5d1';
+        function path(d,fill,stroke=dark,w=2.75) {
+            if (!paths.has(d)) paths.set(d,new Path2D(d));
+            const p=paths.get(d);
+            if (fill) {g.fillStyle=fill;g.fill(p);}
+            if (stroke) {g.strokeStyle=stroke;g.lineWidth=w;g.stroke(p);}
+        }
+        function place(x,y,angle) {
+            g.setTransform(scale*size,0,0,scale*size,scale*x,scale*y);
+            g.rotate(angle);
+        }
+        g.save();
+        g.lineCap='round';g.lineJoin='round';g.globalAlpha=Math.min(1,ease*3);
+        if (m.icon==='compass') {
+            // The curious drawing tilts its forehead toward this edge.
+            // Keep the needle in the empty space beside the lapel.
+            place(23,111-9*ease,0);
+            g.scale(.90,.90);
+            path('M0 -19A19 19 0 1 1 0 19A19 19 0 1 1 0 -19',ivory);
+            path('M0 -17V-14M0 14V17M14 0H17M-17 0H-14',null,dark,2.5);
+            g.rotate(-1.2*ease+.12*Math.sin(4*Math.PI*u));
+            path('M0 -15L7 0L0 15L-7 0Z',teal,dark,2);
+            path('M0 -15L7 0H-7Z',gold,dark,2);
+        } else if (m.icon==='wind') {
+            place(153+12*u,52-25*ease,-.23*ease);
+            const stream='M-18 -4H6C23 -4 13 -23 4 -13M-10 6H11Q22 12 11 16';
+            path(stream,null,dark,8);
+            path(stream,null,teal,4.5);
+        } else if (m.icon==='plane') {
+            const dive=pose==='gyro-pitch-forward';
+            place(159+10*u,dive?83+89*u:94-72*u,dive?1.52:-.62);
+            path('M-19 -12L20 -5L-8 14L-7 4Z',ivory);
+            path('M-8 14L-7 4L20 -5Z',gold,dark,2);
+            path('M-7 4L-17 7L-10 0L20 -5Z',teal,dark,2);
+        } else {
+            place(156,42-12*ease,5.1*u);
+            for (let k=0;k<4;k++) {
+                path('M0 0Q-20 -6 -8 -19L4 -8Z',k%2?gold:teal);
+                g.rotate(Math.PI/2);
+            }
+            path('M-4 0A4 4 0 1 0 4 0A4 4 0 1 0 -4 0',ivory);
+        }
+        g.restore();
+    }
+    window.AmrGyroArt=Object.freeze({tracks,motion,draw});
+})();

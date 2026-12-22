@@ -46,6 +46,11 @@
             });
             clips.set(id, {cells, timing, beats, still, loop:-1});
         }
+        for (const [pose,track] of Object.entries(window.AmrGyroArt?.tracks || {})) {
+            const sheet=track.file.slice('amr-motion-'.length);
+            performanceClip(pose,[[sheet,track.frames,track.timing]],track.frames.indexOf(track.still));
+            clips.get(pose).mirror=track.mirror;
+        }
         function hold(id, ready, release, still, accents, optionalFrom) {
             const info = holds[id];
             performanceClip(info.ready, ready, id==='high-five' ? 2 : ready[0][1].length-1);

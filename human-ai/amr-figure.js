@@ -3,7 +3,7 @@
 // A slow joint map must never block chat, tapping or the first illustration.
 const rigReady = Promise.all([
   import('../js/mascot/amr-proportions.js?v=11-1'),
-  import('../js/mascot/amr-skeleton.js?v=human-2')
+  import('../js/mascot/amr-skeleton.js?v=gyro-1')
 ]).then(() => true, () => false)
 
 // In chapter order. Each tool sheet has rest, reach, use, show, approve and inspect.
@@ -78,7 +78,7 @@ function repertoire(chapter, view) {
     // Face the reader between actions. The lowered eyelids and open book
     // belong to the page-turn action rather than a permanent closed gaze.
     : clip('life/reading', '0', [], 0)
-  const poses = { ...gestures, rest, pickup: gestures.wave }
+  const poses = { ...gestures, ...window.AmrGyroArt?.tracks, rest, pickup: gestures.wave }
   if (file) {
     poses.watch = clip(file, '0123', [190, 350, 750, 850], 3)
     poses.approve = clip(file, '34', [370, 1450], 4, 'improved')
@@ -145,8 +145,10 @@ function blinkTransform(rig) {
 
 // Called only while enabled, visible and outside reduced-motion mode. Permission
 // is handled by the settings UI. No samples leave this closure.
-function followDevice(figure, gesture, playful = false, grant = true) {
+function followDevice(figure, gesture, playful = false, grant = true, canTurn = () => true) {
   const rad = Math.PI / 180
+  const gyro = playful && window.AmrGyroArt ? window.AmrGyro?.createGyro() : null
+  let lastFlat = -Infinity
   let baseline, upright, gravitySign, lastLean, orientation
   let flat = false, lastGesture = -Infinity, lastPickup = -Infinity
   let heading, invertedSince, faceDownSince
@@ -180,7 +182,7 @@ function followDevice(figure, gesture, playful = false, grant = true) {
     }
     // Match Book 1's screen-up steering gesture. Single compass jumps and
     // ordinary portrait/landscape turns must not trigger it.
-    if (!angles || z < .83) { heading = null; return }
+    if (!angles || z < .83 || gyro?.active(now)) { heading = null; return }
     const angle = angles.alpha / rad
     const step = heading && ((angle - heading.angle + 540) % 360) - 180
     if (!heading || now - heading.last > 140 || now - heading.start > 640 ||
@@ -238,7 +240,7 @@ function followDevice(figure, gesture, playful = false, grant = true) {
     lastLean = value
     if (playful) playTurn(angles, Math.min(y, up), z)
     if (up < -.75 || z < -.75) flat = false
-    else if (z > .94) flat = true
+    else if (z > .94) { flat = true; lastFlat = performance.now() }
     if (flat && up > .68) {
       flat = false
       cue('pickup')
@@ -272,6 +274,14 @@ function followDevice(figure, gesture, playful = false, grant = true) {
           orientation = undefined
           leanFromGravity(gx, gy, gz)
         }
+      }
+    }
+    if (gyro) {
+      if (!canTurn() || invertedSince != null || faceDownSince != null) gyro.reset()
+      else {
+        const turn = gyro.sample(event.rotationRate,now,Math.round(screenAngle()/rad))
+        if (turn && !(turn.startsWith('pitch') && (flat || now-lastFlat < 1050)) &&
+            !Array.from(peaks.values()).some(peak => now-peak.time < 360)) cue('gyro-'+turn)
       }
     }
     // Two quick reversals on one axis distinguish a shake from a single bump.
@@ -341,6 +351,7 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
     sprite.dataset.frame = track.file + ':' + slot
     sprite.dataset.pose = pose
     sprite.dataset.atlas = track.file
+    sprite.style.transform = track.mirror ? 'translateX(-50%) scaleX(-1)' : ''
     function draw() {
       const {AmrProportions, AmrSkeleton} = window
       const ready = AmrProportions && AmrSkeleton
@@ -360,7 +371,7 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
         lids.append(mask)
         sprite.append(lids)
       }
-      if (ready) AmrSkeleton.draw(sprite, rig, surface, pose, track, beat, false)
+      if (ready) AmrSkeleton.draw(sprite, rig, surface, pose, track, beat, !!track.mirror)
       upgrade = ready ? undefined : draw
     }
     draw()
@@ -379,8 +390,10 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
     clearTimeout(timer)
     const track = held ? sustained[held] : press?.pose === pose ? press.track : poses[pose]
     const request = current = { pose, held }
+    const requested = performance.now()
     const image = await load(track.file)
     if (destroyed || current !== request) return
+    if (pose.startsWith('gyro-') && (performance.now()-requested>1800 || !turnAllowed())) return play('rest')
     if (image) paint(image, pose, track, 0)
     else if (pose !== 'rest') react('rest')
     else {
@@ -458,11 +471,15 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
     !button.inert && !press && current?.pose === 'rest' &&
     !document.activeElement?.matches('textarea, input, select, [contenteditable]') &&
     !document.querySelector('dialog[open]')
+  let lastActivity = -Infinity
+  const turnAllowed = () => performance.now()-lastActivity > 600 && !held && !press && motion &&
+    expressive() && !document.hidden && visible && !button.inert && !document.querySelector('dialog[open]') &&
+    !document.activeElement?.matches('textarea,input,select,[contenteditable]')
   function syncMotion() {
     if (motion && !destroyed && visible && !document.hidden && !quiet()) {
       stopMotion ||= followDevice(figure, pose => {
         if (canNotice()) react(pose)
-      }, style !== 'professional', motion)
+      }, style !== 'professional', motion, () => current?.pose==='rest' && turnAllowed())
     } else {
       stopMotion?.()
       stopMotion = undefined
@@ -486,6 +503,8 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
   let idleTimer, selectionTimer, endTimer, completed = false, noticedOffline = false
   let lastHighlight = -Infinity
   function activity() {
+    lastActivity=performance.now()
+    if (current?.pose.startsWith('gyro-')) react('rest')
     withdraw()
     clearTimeout(idleTimer)
     clearTimeout(endTimer)
@@ -568,7 +587,8 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
     setMotion(enabled) {
       motion = enabled
       syncMotion()
-      if (!motion && ['pickup', 'pickup-book', 'shake', 'spin', 'peek', 'look-around'].includes(current?.pose)) react('rest')
+      if (!motion && (current?.pose.startsWith('gyro-') ||
+        ['pickup', 'pickup-book', 'shake', 'spin', 'peek', 'look-around'].includes(current?.pose))) react('rest')
     },
     destroy() {
       destroyed = true

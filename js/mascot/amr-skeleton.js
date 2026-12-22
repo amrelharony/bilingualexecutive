@@ -310,7 +310,7 @@
                 // a greeting continues past the wrist in a small wave.
                 const raise=wave && rig.file==='amr-motion-high-five';
                 const fore=bone(upper,elbow,swing*(raise ? -.024*pulse : wave ? .085*Math.sin(t*9) : .024*Math.sin(t*1.9+side)-.023*side*stride));
-                const offer=k===1 && !rig.faceGrip ? pose?.palm || 0 : 0;
+                const offer=pose?.gyro ? side*pose.palms : k===1 && !rig.faceGrip ? pose?.palm || 0 : 0;
                 const hand=bone(fore,wrist,swing*(raise ? .042*pulse : wave ? .14*Math.sin(t*9-.6) : .026*Math.sin(t*2.4+side))+offer);
                 parts.push(upper,fore,hand);
             }
@@ -322,9 +322,9 @@
             const toe=gait ? .047*side*stride*Math.cos(Math.PI*u) : 0;
             // During a small acknowledgment only the unloaded heel rises.
             // Use the ball of that shoe as pivot, not the ankle.
-            const heel=pose?.heel && k===1 && !air && !gait ? pose.heel : 0;
+            const heel=pose?.heel && k===(pose.freeSide ?? 1) && !air && !gait ? pose.heel : 0;
             const boot=lift ? bone(identity,ankle,-.045*lift+toe,.45*lift,-lift) :
-                heel ? bone(identity,[ankle[0]-14,ankle[1]+14],-heel) : identity;
+                heel ? bone(identity,[ankle[0]+side*14,ankle[1]+14],side*heel) : identity;
             parts.push(...reach(hip,knee,ankle,pelvis,boot,low&(4<<k)));
             const seam=midpoint(shoulder,hip,.55);
             parts.push(bone(spine,seam,side*.022*breathing(t-.26)+.039*stride));
@@ -430,7 +430,7 @@
             // Fingers close in sequence to cup the ear. At high-five
             // contact, the thumb leads and the fingertips spread instead.
             const open=k!==1 ? 0 : raised ? (i-1.8)*.52 : cupped ? .65*curl+.22 : 0;
-            const spread=k===1 && raised ? (s.performance?.spread || 0)*(i-1.75)*.48 : 0;
+            const spread=(k===1 && raised || s.performance?.gyro) ? (s.performance?.spread || 0)*(i-1.75)*.48 : 0;
             const flex=(wave+grip+open+spread)*(i===0?-.75:1);
             const rot=bone(hand,root,(k?-1:1)*amount*flex);
             const here=move(hand,tip),to=move(rot,tip);
@@ -700,6 +700,7 @@
         const late=Math.sin(Math.PI*clamp((u-.18)/.82,0,1))**2;
         const rise=arc*arc;
         const quiet=window.AmrLife?.mode==='professional';
+        if (!quiet && pose?.startsWith('gyro-')) return window.AmrGyroArt?.motion(pose,index,u);
         if (pose==='tool-result' || pose==='caution' || pose==='approve') {
             if (clip?.finish || phase==='invalid' || phase==='worse' || pose==='caution')
                 return {mood:'careful',turn:-.028*rise,dip:1.45*late,ink:last?'pause':null};
@@ -771,6 +772,10 @@
     };
     const inkPaths=new Map();
     function drawInk(s,parts,u) {
+        if (s.performance?.gyro && !window.AmrBehavior?.economy?.()) {
+            window.AmrGyroArt.draw(s.surface.g,s.width/W,s.performance,s.pose);
+            return;
+        }
         const mark=s.performance?.ink;
         if (!mark || u<=0 || u>=1 || s.clip?.beats?.[s.index]?.icon || s.clip?.effect ||
             window.AmrLife?.mode==='professional' || window.AmrBehavior?.economy?.() ||
@@ -847,6 +852,11 @@
         followProp(s,motion,elapsed);
         const paused=s.tracking?.closest?.('[data-scrolling],[data-yielding],[data-dragging]');
         s.performance=paused ? undefined : performanceBeat(rig,s.pose,clip,index,u);
+        if (s.performance?.gyro) {
+            const {gazeX,gazeY}=s.performance;
+            s.eyeX=gazeX;s.eyeY=gazeY;
+            s.x=.54*gazeX;s.y=.55*gazeY;s.shoulderX=.34*gazeX;
+        }
         const mood=expression(s,elapsed,clip?.phase);
         if (sprite.dataset && sprite.dataset.emotion!==mood.name) sprite.dataset.emotion=mood.name;
         const entry=settle(s.entry,now-s.start,s.duration);
