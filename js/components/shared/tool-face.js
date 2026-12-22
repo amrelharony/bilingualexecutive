@@ -71,6 +71,7 @@
         const number = Number(district?.key);
         const ground = number ? 'b1-' + String(number).padStart(2, '0') : district?.key === 'Prologue' ? 'sims' : 'radar';
         (window.seriesScenes ??= new Map()).set(relief, () => import(new URL('js/tool-coin.js?v=1', document.baseURI)).then(coin => coin.strike({ icon: tool.icon, name: tool.label, foot: district?.name || 'Toolkit', ground })));
+        canvas.dataset.ground = ground;
         canvas.dataset.relief = relief;
         window.SeriesArt?.mount(canvas);
         return true;

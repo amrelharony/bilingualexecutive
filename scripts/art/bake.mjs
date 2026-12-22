@@ -27,7 +27,7 @@ const vec3 SUN=vec3(${near3(s.cam.sun || [-.62, .72, .5])}); const bool HERO=${!
 ${library}
 ${worlds}
 // Turn a point to face the reader, with the subject at the origin.
-vec3 view(vec3 p){const float c=${Math.cos(s.cam.az).toFixed(5)},s=${Math.sin(s.cam.az).toFixed(5)}; p.xz-=vec2(${near3([s.cam.target[0], s.cam.target[2]])}); return vec3(c*p.x-s*p.z,p.y,s*p.x+c*p.z);}
+vec3 view(vec3 p){const float c=${Math.cos((s.front || s.cam).az).toFixed(5)},s=${Math.sin((s.front || s.cam).az).toFixed(5)}; p.xz-=vec2(${near3([(s.front || s.cam).target[0], (s.front || s.cam).target[2]])}); return vec3(c*p.x-s*p.z,p.y,s*p.x+c*p.z);}
 ${s.helpers || ''}
 vec2 subject(vec3 p){${s.map}}
 float crowd(vec3 e){float d=1e3; ${figures(set.people || [])} return d;}
@@ -75,7 +75,7 @@ async function worker() {
     const [w, h] = scene.size || (scene.hero ? [1920, 1050] : [1760, 800]);
     const scale = quick ? .4 : 1;
     try {
-      const made = await page.evaluate(async ({src, cam, w, h, ss, hero, crop, print, relief: old}) => {
+      const made = await page.evaluate(async ({src, cam, w, h, ss, hero, crop, still, print, relief: old}) => {
         const size = print || (hero ? {fill: .5, width: 1080, height: 590} : {width: 840, height: 560});
         // Lists show the plates at about a hundred pixels on a phone, so those get a print of their own with coarser lines.
         const small = image => crop ? SeriesArt.print(image, {...print, width: Math.round(print.width * .6), height: Math.round(print.height * .6), lines: Math.round(print.lines * .7)}) : print || hero ? '' : SeriesArt.print(image, {width: 360, height: 240, fill: .42, lines: 62});
@@ -127,8 +127,8 @@ async function worker() {
         // The busiest scenes give up a little quality to stay near half a megabyte.
         let quality = hero ? .6 : .68, relief; do { relief = atlas.toDataURL('image/webp', quality); quality -= .05; } while (relief.length * .75 > 540e3 && quality > .3);
         const plate = SeriesArt.print(atlas, size);
-        return {relief: crop ? '' : relief, plate, small: small(atlas), phone: phone(atlas), proof: crop ? '' : await proofOf(atlas)};
-      }, {src: shader(scene, settings[name]), cam: scene.cam, w: Math.round(w * scale), h: Math.round(h * scale), ss: quick ? 1 : 2, hero: !!scene.hero, crop: scene.crop, print: scene.print,
+        return {relief: crop || still ? '' : relief, plate, small: small(atlas), phone: still ? '' : phone(atlas), proof: crop || still ? '' : await proofOf(atlas)};
+      }, {src: shader(scene, settings[name]), cam: scene.cam, w: Math.round(w * scale), h: Math.round(h * scale), ss: quick ? 1 : 2, hero: !!scene.hero, crop: scene.crop, still: !!scene.still, print: scene.print,
         relief: prints && !scene.still ? 'data:image/webp;base64,' + readFileSync(out + '/' + name + '-relief.webp', 'base64') : ''});
       const save = (file, url) => { const data = Buffer.from(url.split(',')[1], 'base64'); writeFileSync(out + '/' + file, data); return Math.round(data.length / 1024) + ' KB'; };
       if (made.proof) proofs[name] = bare(made.proof);

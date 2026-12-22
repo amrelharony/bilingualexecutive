@@ -315,9 +315,19 @@ void main(){
       const took = await machine.settle();
       if (took > 150) rest(); else if (took > 34) eased = .6;
     }
+    // Without WebGL the finished print stands in for the live scene. A tool's coin needs
+    // WebGL, so its page shows the print of the chapter behind it.
+    function printed(name) {
+      const flat = /^(plate|cutaway)$/.test(mode), plate = new Image(), url = base + (made.has(name) ? canvas.dataset.ground : name) + '.webp'; loaded = name;
+      // Where words lie across the whole picture, the soft proof stays so that they can be read.
+      if (!flat && !host.querySelector('.relief-at') || flat && host.querySelector('img')) return;
+      plate.alt = ''; plate.src = url; if (flat) return host.prepend(plate);
+      plate.decode().then(() => { if (loaded === name) { host.style.setProperty('--proof', `url(${url})`); host.classList.add('is-printed'); } }, () => {});
+    }
     async function load() {
       const name = canvas.dataset.relief;
-      if (!name || name === loaded || machine === null) return;
+      if (!name || name === loaded) return;
+      if (machine === null) return printed(name);
       const changed = loaded && canvas.classList.contains('is-drawn');
       loaded = name; ready = false; canvas.classList.remove('is-drawn');
       try {
@@ -334,9 +344,7 @@ void main(){
       } catch (error) {
         if (loaded !== name) return;
         console.warn('Series artwork:', error.message); machine ??= null; if (machine) loaded = '';
-        // Chapters fall back to the printed plate.
-        if (/^(plate|cutaway)$/.test(mode) && !host.querySelector('img')) { const plate = new Image(); plate.alt = ''; plate.src = base + name + '.webp'; host.prepend(plate); }
-        return;
+        return printed(name);
       }
       show();
     }
@@ -436,6 +444,7 @@ void main(){
   const add = canvas => { if (!mounted.has(canvas)) { mounted.add(canvas); mount(canvas); } };
   // Pages that build their header later hand its canvas to mount().
   window.SeriesArt = {print, mount:add, ink:inking, vertex, edition};
+  dispatchEvent(new Event('series:ready'));
   // Start on each scene as soon as its part of the page is there, ahead of the other scripts.
   function start() {
     const parsing = document.readyState === 'loading';

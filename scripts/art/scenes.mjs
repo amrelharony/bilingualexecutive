@@ -657,7 +657,87 @@ export const scenes = {
     // the desk
     vec3 k=p-vec3(0,.42,-1.35); k.yz*=rot(-.5); float ds=rbox(k,vec3(2.3,.1,.5),.04); vec3 ks=vec3(repc(k.x+.95,.32,3.),k.y-.1,k.z); ds=max(ds,-box(ks,vec3(.02,.05,.34))); ds=min(ds,rbox(vec3(ks.x,ks.y-.07,ks.z-.24*sin(floor((k.x+.95)/.32+.5)*2.1)),vec3(.075,.06,.05),.02)+step(1.2,abs(k.x+.95))); 
     vec3 dl=vec3(repc(k.x-1.2,.62,1.),k.y-.13,k.z+.12); ds=min(ds,rcyl(dl,.23,.05,.02)); vec4 f=fan(dl,24.); ds=min(ds,box(f.xyz-vec3(.27,-.02,0),vec3(.025,.02,.008))); ds=min(ds,box(dl-vec3(0,.06,.1),vec3(.012,.02,.1))); ds=min(ds,cyl(vec3(rep(k.x-1.2,.155),k.y-.12,k.z-.33),.045,.05)+step(.85,abs(k.x-1.2))); r=U(r,S(ds)); r=U(r,S(rbox(p-vec3(0,.2,-1.4),vec3(2.35,.2,.42),.03))); return r;`),
+
+  // ---------- The author's other work, printed only ----------
+  'author-comics': {still: true, ...S(cam([0, .98, -.2], .26, .4, 7.5, 34, 5, 10.4), `
+    // A comic that opens into the team's morning standup
+    vec3 q=p-vec3(0,.1,-.1); float x1=abs(q.x),top=.13+.13*sin(min(x1*1.5,2.9)); float d=p.y; 
+    float pg=max(max(abs(q.y-top*.5)-top*.5,x1-2.05),abs(q.z)-1.45); pg+=.005*sin(q.y*150.)*step(q.y,top-.03); d=min(d,pg*.7); d=min(d,rbox(q-vec3(0,-.03,0),vec3(2.16,.035,1.55),.02)); d=max(d,-(length(vec2(q.x,q.y-top-.02))-.035));
+    // panels printed on the front half: a frame, a face and a speech balloon in each
+    vec3 u=vec3(rep(x1-.08,.94)-.0,q.y-top,q.z+.88); u.x=x1-.55-.94*clamp(floor((x1-.08)/.94),0.,1.); float in_=max(abs(u.x)-.4,abs(u.z)-.42); d=min(d,max(abs(in_)-.024,abs(u.y)-.05)); 
+    float cell=floor((x1-.08)/.94)+2.*step(0.,q.x); vec2 f2=u.xz-vec2(-.13,.1); float face=max(length(f2)-.13,abs(u.y)-.065); face=min(face,max(max(length((f2+vec2(0,.3))*vec2(1.,.8))-.2,-(in_+.4)),max(abs(u.y)-.05,in_))); face=min(face,max(length((u.xz-vec2(.17,.24))*vec2(.8,1.25))-.12,abs(u.y)-.07)); d=min(d,face*.8);
+    // the board stands up from the page, with its paper stays
+    vec3 b=q-vec3(0,1.32,.62); b.yz*=rot(-.06); d=min(d,rbox(b,vec3(1.42,.74,.035),.015)); d=min(d,max(max(abs(b.x)-1.46,abs(b.y)-.78),abs(b.z-.01)-.02)); d=min(d,box(vec3(abs(b.x)-.47,b.y+.03,b.z+.05),vec3(.012,.7,.016))); d=min(d,box(b-vec3(0,.5,-.05),vec3(1.38,.012,.016))); 
+    vec3 st=vec3(abs(q.x)-1.2,q.y-.45,q.z-.95); st.yz*=rot(.75); d=min(d,box(st,vec3(.09,.62,.015))); 
+    vec2 r=S(d); float col=clamp(floor(b.x/.94+.5),-1.,1.); vec3 n=vec3(b.x-col*.94,b.y-.24,b.z+.055); float row=clamp(floor(-n.y/.27+.5),0.,2.); n.y+=row*.27; n.x+=.17*(mod(row+col,2.)-.5)*2.; float has=step(row,2.-abs(col)*.5-step(.5,col)*.0); n.xy*=rot(.09*sin(row*5.+col*3.)); float note=box(n,vec3(.13,.1,.012))+(1.-has)*2.; r=U(r,vec2(note*.8,step(.5,col)));
+    r=U(r,S(max(abs(b.x-.94*col)-.2,max(abs(b.y-.61)-.035,abs(b.z+.05)-.012))));
+    // five people, and what two of them say
+    for(int i=0;i<5;i++){ float k=float(i)-2.; vec3 o=q-vec3(k*.58,.17,.12-.13*k*k*.5+.3*step(abs(k),.5)*0.); o.xz*=rot(-k*.32+3.14159*step(.5,mod(float(i),2.))*.0); float H=.98+.05*sin(k*4.); r=U(r,S(person(o/H,.12+.21*float(i))*H*.9)); }
+    for(int i=0;i<2;i++){ float k=float(i)*2.-1.; vec3 o=q-vec3(k*1.5,2.02+.18*k,.05); float w=ell(o,vec3(.52,.3,.07)); w=smin(w,cap(o,vec3(-k*.2,-.2,0),vec3(-k*.36,-.56,0),.035),.08); r=U(r,vec2(w*.8,float(i))); vec3 t=vec3(repc(o.x,.2,1.),o.y,o.z+.07); r=U(r,S(length(t)-.05)); } return r;`)},
+
+  'author-podcast': {still: true, ...S(cam([.1, 1.55, 0], .38, .16, 8, 34, 5.4, 10.8), `
+    // A microphone with a voice in it
+    float d=p.y; vec3 m=p-vec3(-.1,2.25,0); m.yz*=rot(.1); float body=rbox(m,vec3(.66,.98,.46),.44); float slot=max(abs(rep(m.x,.165))-.045,abs(abs(m.y)-.5)-.33); float b=max(body,-max(slot,-(body+.1))); b=max(b,-(abs(body+.02)-.004)*0.-10.); 
+    b=min(b,max(body-.03,abs(m.x)-.075)); b=min(b,max(body-.045,abs(abs(m.y)-.92)-.045)); d=min(d,b*.8); 
+    // yoke, swivel, stem and base
+    vec3 y=m-vec3(0,-1.12,0); d=min(d,rcyl(y,.2,.16,.03)); d=min(d,rcyl(y.yxz-vec3(-.14,0,0),.13,.3,.03)); vec4 f=fan((y-vec3(0,-.14,0)).yxz,8.); d=min(d,rcyl(vec3(p.x+.1,p.y-.75,p.z),.075,.42,.02)); d=min(d,rcyl(p-vec3(-.1,1.02,0),.12,.07,.02)); d=min(d,rcyl(p-vec3(-.1,.62,0),.11,.05,.02)); d=min(d,cone(p-vec3(-.1,.28,0),.5,.09,.12)); d=min(d,rcyl(p-vec3(-.1,.11,0),.86,.09,.04)); d=min(d,tor(p-vec3(-.1,.2,0),.72,.028)); f=fan(p-vec3(-.1,.2,0),6.); d=min(d,bolt(f.xyz-vec3(.6,0,0),.05));
+    // the cable
+    for(int i=0;i<9;i++){ float a=float(i)*.24,c=a+.24; d=min(d,cap(p,vec3(-.9-a*.95,.05,.32*sin(a*2.6)-.15),vec3(-.9-c*.95,.05,.32*sin(c*2.6)-.15),.045)); }
+    // headphones, resting
+    vec3 h=p-vec3(1.72,.52,-.55); h.xz*=rot(-.55); vec3 e=vec3(abs(h.x)-.52,h.y,h.z); d=min(d,rcyl(e.yxz,.42,.1,.05)); d=min(d,tor((e+vec3(.12,0,0)).yxz,.3,.11)); d=min(d,rcyl((e-vec3(.1,0,0)).yxz,.24,.05,.02)); d=min(d,cap(e,vec3(.1,.1,0),vec3(.12,.62,0),.035)); vec3 g=h-vec3(0,.62,0); float arc=max(abs(length(g.xy)-.62)-.03,abs(g.z)-.085); arc=max(arc,-g.y); d=min(d,rbox(vec3(length(g.xy)-.62,max(-g.y,0.),g.z),vec3(.035,.01,.1),.02));
+    // notes under a cup
+    vec3 n=p-vec3(-1.75,.04,-.95); n.xz*=rot(.3); d=min(d,rbox(n,vec3(.52,.04,.68),.01)); d=min(d,rbox(n-vec3(.03,.07,.02),vec3(.5,.03,.66),.01)); vec3 l=vec3(n.x,n.y-.105,rep(n.z,.13)); d=min(d,max(box(l,vec3(.38,.007,.018)),abs(n.z)-.52)); 
+    vec2 r=S(d); r=U(r,G(min(max(body-.06,abs(m.y)-.075),rcyl((m-vec3(0,0,-.5)).xzy,.12,.05,.02))*.85));
+    // the voice leaves on both sides
+    for(int i=0;i<3;i++){ float R=1.15+.34*float(i),A=.62-.05*float(i); vec2 v=vec2(abs(m.x),m.y); float a=clamp(atan(v.y,v.x),-A,A); r=U(r,G(length(vec3(v-R*vec2(cos(a),sin(a)),m.z))-.04)); } return r;`)},
+
+  'author-speaking': {still: true, ...S(cam([0, 1.5, .4], .2, .2, 9.4, 34, 6.2, 12.8), `
+    // A talk, seen from the third row
+    float d=p.y; d=min(d,rcyl(p-vec3(0,.16,1.5),2.9,.16,.04)); d=min(d,rcyl(p-vec3(0,.07,1.5),3.15,.07,.03)); 
+    // the screen
+    vec3 s=p-vec3(.15,2.55,2.6); d=min(d,max(rbox(s,vec3(2.25,1.22,.08),.03),-box(s+vec3(0,0,.1),vec3(2.1,1.07,.07)))); d=min(d,cyl(vec3(abs(s.x)-1.8,s.y+1.7,s.z),.05,.6)); d=min(d,box(vec3(s.x,rep(s.y,.42),s.z+.03),vec3(1.95,.008,.014))+step(1.,abs(s.y))*.5); d=min(d,box(s-vec3(0,-.86,-.06),vec3(1.95,.018,.03)));
+    vec2 r=S(d); float k=clamp(floor((s.x-.0)/.56+.5),-3.,3.); float H=.16+.036*(k+3.)*(k+3.)+.05*sin(k*3.+3.); H=min(H,.82); r=U(r,vec2(rbox(s-vec3(k*.56,-.84+H,-.08),vec3(.17,H,.07),.015),step(2.5,k)));
+    // the lectern and the speaker
+    vec3 l=p-vec3(-.75,.32,.95); float lc=max(max(abs(l.x)-.36-.08*l.y,abs(l.z)-.24-.08*l.y),max(-l.y,l.y-1.02-.32*l.z)); d=lc*.85; d=max(d,-box(l-vec3(0,.52,-.36),vec3(.26,.34,.05))); vec3 t=l-vec3(0,1.05,0); t.yz*=rot(-.3); d=min(d,rbox(t,vec3(.5,.035,.37),.015)); d=min(d,rbox(l-vec3(0,.04,0),vec3(.5,.05,.38),.02)); d=min(d,cap(l,vec3(.2,1.12,.05),vec3(.16,1.42,.12),.014)); d=min(d,ell(l-vec3(.16,1.46,.13),vec3(.04,.06,.04))); r=U(r,S(d)); r=U(r,G(rbox(l-vec3(0,.56,-.31),vec3(.15,.15,.03),.02)));
+    vec3 o=l-vec3(.02,0,.62); r=U(r,S(person(o/1.72,.45)*1.72*.9));
+    // the audience
+    for(int j=0;j<3;j++){ float z=-1.15-.95*float(j),off=.36*mod(float(j),2.); vec3 a=p-vec3(off,0,z); float w=clamp(floor(a.x/.72+.5),-4.,4.); a.x-=w*.72; float seed=hash(w+float(j)*9.);
+      vec3 bk=a-vec3(0,.58,-.16); float c=max(rbox(bk,vec3(.25,.26,.03),.03),-box(bk,vec3(.17,.1,.1))*1.-.0); c=min(c,rbox(a-vec3(0,.4,.05),vec3(.25,.03,.22),.02)); c=min(c,cyl(vec3(abs(a.x)-.2,a.y-.2,abs(a.z-.03)-.17),.018,.2)); r=U(r,S(c));
+      if(seed>.16){ float b=ell(a-vec3(0,.72,.02),vec3(.18,.32,.13)); b=smin(b,cap(a,vec3(0,.98,.02),vec3(0,1.1,.02),.05),.05); b=min(b,ell(a-vec3(.03*sin(seed*40.),1.22,.03),vec3(.1,.135,.115))); if(seed>.86) b=min(b,cap(a,vec3(.17,.9,.02),vec3(.24,1.42,.06),.04)); r=U(r,S(b)); } } return r;`)},
+
+  'author-mentoring': {still: true, ...S(cam([0, 1.1, 0], .5, .26, 7.8, 34, 5.2, 10.4), `
+    // Two chairs, one lamp and an open notebook
+    float l=length(p.xz),d=p.y; d=min(d,rcyl(p-vec3(0,.015,0),2.55,.02,.01)+.006*step(.5,fract(l*3.))); 
+    d=min(d,rcyl(p-vec3(0,.8,0),.62,.045,.02)); d=min(d,tor(p-vec3(0,.8,0),.62,.035)); d=min(d,cone(p-vec3(0,.42,0),.2,.09,.36)); vec4 f=fan(p,3.); d=min(d,cap(f.xyz,vec3(.05,.16,0),vec3(.46,.05,0),.045)); 
+    f=fan(p,2.); vec3 q=f.xyz; d=min(d,max(rcyl(q-vec3(.38,.9,.26),.075,.06,.01),-cyl(q-vec3(.38,.95,.26),.055,.06))); d=min(d,rcyl(q-vec3(.38,.853,.26),.12,.01,.005));
+    // armchairs
+    vec3 c=q-vec3(1.5,0,0); float ch=rbox(c-vec3(0,.42,0),vec3(.46,.13,.46),.07); ch=min(ch,rbox(c-vec3(-.02,.58,0),vec3(.42,.09,.36),.07)); vec3 bk=c-vec3(.44,.98,0); bk.xy*=rot(.14); float b=rbox(bk,vec3(.11,.56,.46),.1); vec3 bt=vec3(bk.x+.11,rep(bk.y-.05,.26),rep(bk.z,.26)); b=max(b,-(length(bt)-.03)); ch=min(ch,b); ch=min(ch,rbox(vec3(c.x-.02,c.y-.72,abs(c.z)-.46),vec3(.44,.13,.1),.09)); ch=min(ch,cyl(vec3(abs(c.x)-.36,c.y-.14,abs(c.z)-.36),.04,.15)); d=min(d,ch);
+    // the two of them. One leans in.
+    vec3 o=c-vec3(.1,.66,0); float lean=f.w==0.?.0:.16; o.xy*=rot(-lean); float m=ell(o-vec3(0,.34,0),vec3(.19,.42,.27)); m=smin(m,cap(o,vec3(-.02,.64,0),vec3(-.02,.82,0),.065),.06); m=min(m,ell(o-vec3(-.04,.96,0),vec3(.14,.175,.135))); vec3 a=vec3(o.x,o.y,abs(o.z)); m=smin(m,cap(a,vec3(0,.54,.25),vec3(-.24,.28,.31),.07),.05); m=smin(m,cap(a,vec3(-.24,.28,.31),vec3(-.58,.3,.13),.055),.05); vec3 g=vec3(c.x,c.y,abs(c.z)-.16); m=smin(m,cap(g,vec3(.05,.72,0),vec3(-.5,.72,0),.095),.06); m=smin(m,cap(g,vec3(-.5,.72,0),vec3(-.56,.12,0),.07),.05); m=min(m,ell(g-vec3(-.64,.06,0),vec3(.15,.06,.07))); d=min(d,m*.9);
+    // the lamp
+    vec3 u=p-vec3(-.25,0,1.75); d=min(d,rcyl(u-vec3(0,.05,0),.34,.05,.02)); d=min(d,cyl(u-vec3(0,1.35,0),.028,1.3)); float sh=cone(u-vec3(0,2.62,0),.5,.27,.28); sh=max(sh,-cone(u-vec3(0,2.58,0),.47,.24,.3)); d=min(d,sh); vec2 r=S(d); r=U(r,G(length(u-vec3(0,2.5,0))-.17));
+    // the notebook
+    vec3 n=p-vec3(0,.88,-.05); n.xz*=rot(.25); float x1=abs(n.x); r=U(r,G(max(max(abs(n.y-.02-.05*sin(min(x1*7.,3.)))-.018,x1-.36),abs(n.z)-.25)*.6)); return r;`)},
 };
+
+// ---------- A second look ----------
+// Halfway through a Book 2 chapter the reader meets its scene again, from close by.
+// Right, up and towards the back of what to look at, then how far to walk round, how high to stand and how near.
+const closer = {
+  '01': [1.3, 2.5, 0, -.35, .1, 4.6], '02': [0, .9, 0, .4, .3, 4.2], '03': [1.75, 2.2, 0, -.4, .12, 3.8], '04': [0, 1.1, 0, .9, .22, 5], '05': [1.5, 1.5, 0, -.5, .15, 4.4],
+  '06': [0, .4, 0, .5, .5, 4.2], '07': [0, 1.7, 0, -.4, .1, 4.2], '08': [.3, 1.9, 0, -.5, .1, 4.2], '09': [0, 1, 0, .6, .5, 3.8], '10': [0, 1.5, 0, -.14, .08, 4.6],
+  '11': [0, 1.7, 0, .45, .2, 4.4], '12': [1.3, 1.9, 0, -.5, .35, 4.6], '13': [0, .9, 0, .8, .25, 4.2]
+};
+for (const [n, [right, up, back, round, el, dist]] of Object.entries(closer)) {
+  const first = scenes['b2-' + n], {target: [x, , z], az, fov} = first.cam, c = Math.cos(az), s = Math.sin(az);
+  // The room stays where the first view put it, and only the camera moves.
+  scenes[`b2-${n}-close`] = {...first, front: first.cam, cam: cam([x + c * right + s * back, up, z - s * right + c * back], az + round, el, dist, fov, dist - 2.4, dist + 2.6)};
+  settings[`b2-${n}-close`] = settings['b2-' + n];
+}
+for (const [name, setting] of Object.entries({
+  comics: {world: 'studyWorld(e,31.)', people: []}, podcast: {world: 'studyWorld(e,32.)', people: []},
+  speaking: {world: 'hallWorld(e,33.)', people: []}, mentoring: {world: 'studyWorld(e,34.)', people: []}
+})) settings['author-' + name] = setting;
 
 // ---------- The bank itself ----------
 scenes.bank = cutaway(scenes);

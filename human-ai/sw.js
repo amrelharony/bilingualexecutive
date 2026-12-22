@@ -29,7 +29,7 @@ const shared = new Set([
   '/js/vendor/qrcode-generator-2.0.4.mjs'
 ])
 const atlas = /^\/assets\/companion\/(?:[a-z0-9-]+\/)?[a-z0-9-]+\.webp$/
-const plate = /^\/assets\/plates\/(?:b2-(?:0[1-9]|1[0-3]|tools|academy|radar|forge)|storey-[1-5])(?:(?:-small)?\.webp|-relief(?:-small)?\.webp\?v=4)$/
+const plate = /^\/assets\/plates\/(?:b2-(?:(?:0[1-9]|1[0-3])(?:-close)?|tools|academy|radar|forge)|storey-[1-5])(?:(?:-small)?\.webp|-relief(?:-small)?\.webp\?v=4)$/
 const figure = /^chapters\/(?:0[1-9]|1[0-3])-\d+\.png$/
 const asset = /^(?:[a-z0-9-]+\.(?:js|css)|extras\/index\.json|(?:chapters|extras)\/\d\d\.html|study\/\d\d\.json)$/
 

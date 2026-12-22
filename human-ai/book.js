@@ -185,7 +185,7 @@ function setType(article,delta=0) {
 
 function readingProgress(article) {
   const meter = $('#progress')
-  const blocks = Array.from(article.children)
+  const blocks = [...article.children].filter(block => !block.matches('.chapter-closer'))
   // Anchor to the text itself so changes in screen width or type size are safe.
   function visibleBlock() {
     let start = 0, end = blocks.length
@@ -310,7 +310,24 @@ async function reader() {
     <p>${tools[chapter-1]?.description || chapters[chapter-1][1]}</p><a class="primary" href="${link(chapter,'tools')}">Open tool →</a>
     <a class="secondary" href="${link(chapter,'academy')}">Study in Academy</a>`
   article.after(next)
+  closerLook(article)
   readingProgress(article)
+}
+
+// Halfway through, a closer view of the scene that opens the chapter. It goes in front of
+// the section nearest the middle, and a reader who is already further down stays in place.
+function closerLook(article) {
+  const middle = article.scrollHeight / 2
+  const [heading] = [...article.querySelectorAll('h2[id]')].slice(1)
+    .sort((a,b) => Math.abs(a.offsetTop-article.offsetTop-middle) - Math.abs(b.offsetTop-article.offsetTop-middle))
+  if (!heading) return
+  const view = document.createElement('div')
+  view.className = 'chapter-plate chapter-closer art-field'
+  view.innerHTML = `<canvas data-series-art="plate" data-relief="b2-${padded(chapter)}-close" aria-hidden="true"></canvas>`
+  const above = heading.getBoundingClientRect().top
+  heading.before(view)
+  if (above < 1) scrollBy(0,heading.getBoundingClientRect().top - above)
+  window.SeriesArt?.mount(view.firstChild)
 }
 
 function openChapter() {

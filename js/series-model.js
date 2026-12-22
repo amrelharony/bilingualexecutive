@@ -205,6 +205,12 @@ export function town(reach) {
   return list.map(p => ({turn:0, tilt:0, lean:0, gold:0, mark:0, tone:1, seed:0, ...p}));
 }
 
+// js/series-art.js holds the ink and loads by itself, so a page can ask for a model before it is there.
+export async function pressReady() {
+  if (!window.SeriesArt && document.readyState !== 'complete') await new Promise(done => { for (const type of ['series:ready', 'load']) addEventListener(type, done, {once:true}); });
+  return !!window.SeriesArt?.ink;
+}
+
 export function stage(host, {label = '', yaw = -.42, pitch = .36, pick, near = 1, around = hall, room = [.44, .93, .16]} = {}) {
   host.classList.add('model'); host.setAttribute('role', pick ? 'group' : 'img'); if (label) host.setAttribute('aria-label', label);
   const canvas = document.createElement('canvas'), notes = document.createElement('div'); canvas.setAttribute('aria-hidden', 'true'); notes.className = 'model-notes'; if (!pick) notes.setAttribute('aria-hidden', 'true'); host.append(canvas, notes);
@@ -242,8 +248,15 @@ export function stage(host, {label = '', yaw = -.42, pitch = .36, pick, near = 1
       const lw = l.wide ||= l.node.offsetWidth, lh = l.high ||= l.node.offsetHeight; set.push({l, x:min(w - lw / 2 - 6, max(lw / 2 + 6, px)), y:l.foot ? py + 5 : py - lh - 7, w:lw, h:lh, px, py, d});
     }
     set.sort((a, b) => a.l.foot ? 1 : b.l.foot ? -1 : b.y - a.y);
-    for (let i = 0; i < set.length; i++) { const a = set[i]; for (let again = 0; again < 6; again++) { const b = set.slice(0, i).find(b => abs(a.x - b.x) < (a.w + b.w) / 2 + 4 && a.y < b.y + b.h + 3 && b.y < a.y + a.h + 3); if (!b) break; a.y = a.l.foot ? b.y + b.h + 3.5 : b.y - a.h - 3.5; }
-      a.y = min(h - a.h - 6, max(6, a.y)); a.l.node.style.transform = `translate(${(a.x - a.w / 2).toFixed(1)}px,${a.y.toFixed(1)}px)`; a.l.node.style.setProperty('--stem', a.l.foot ? '0px' : max(0, a.py - a.y - a.h).toFixed(1) + 'px'); a.l.node.style.setProperty('--stem-x', (a.px - a.x + a.w / 2).toFixed(1) + 'px'); }
+    // A label that would cover another moves to the nearest free place, above it or beside it.
+    for (let i = 0; i < set.length; i++) {
+      const a = set[i], placed = set.slice(0, i), clear = (x, y) => !placed.some(b => abs(x - b.x) < (a.w + b.w) / 2 + 3.5 && y < b.y + b.h + 3 && b.y < y + a.h + 3); a.y = min(h - a.h - 6, max(6, a.y));
+      if (!clear(a.x, a.y)) {
+        const ys = [a.y, ...placed.flatMap(b => [b.y - a.h - 3.5, b.y + b.h + 3.5])].filter(y => y >= 6 && y <= h - a.h - 6), xs = [a.x, ...placed.flatMap(b => [b.x - (a.w + b.w) / 2 - 4, b.x + (a.w + b.w) / 2 + 4])].filter(x => x >= a.w / 2 + 3 && x <= w - a.w / 2 - 3);
+        let best = 1e9, to = null; for (const y of ys) for (const x of xs) { const cost = abs(x - a.x) * 1.5 + abs(y - a.y) * ((y > a.y) === !a.l.foot ? 1.8 : 1); if (cost < best && clear(x, y)) { best = cost; to = {x, y}; } }
+        if (to) Object.assign(a, to);
+      }
+      a.l.node.style.transform = `translate(${(a.x - a.w / 2).toFixed(1)}px,${a.y.toFixed(1)}px)`; a.l.node.style.setProperty('--stem', a.l.foot ? '0px' : max(0, a.py - a.y - a.h).toFixed(1) + 'px'); a.l.node.style.setProperty('--stem-x', (a.px - a.x + a.w / 2).toFixed(1) + 'px'); }
   }
   function step(dt) {
     let far = 0;
@@ -281,8 +294,9 @@ export function stage(host, {label = '', yaw = -.42, pitch = .36, pick, near = 1
       parts.set(key, {key, kind:part.kind, mark:part.mark, want, now, pace:Object.fromEntries(fields.map(f => [f, 0])), wait:(first ? .1 : 0) + min(.7, i * (list.length > 60 ? .006 : .02))});
     });
     for (const [key, p] of parts) if (!keep.has(key)) { p.leaving = true; p.want = {...p.want, size0:0, size1:0, size2:0}; }
-    notes.replaceChildren(...words.map(l => { const old = labels.find(o => o.press && l.press && o.text === l.text && !o.used); if (old) old.used = true;
-      const n = old?.node || document.createElement(l.press ? 'button' : 'span'); if (l.press) { n.type = 'button'; n.onclick = l.press; n.setAttribute('aria-pressed', !!l.pressed); if (l.title) n.title = l.title; n.textContent = ''; } n.className = 'model-note' + (l.gold ? ' is-gold' : '') + (l.foot ? ' is-foot' : ''); if (l.value) { const b = document.createElement('b'); b.textContent = l.value; n.append(b); } n.append(l.text || ''); l.node = n; l.wide = l.high = 0; return n; })); labels = words;
+    const held = notes.contains(document.activeElement) && document.activeElement;
+    notes.replaceChildren(...words.map(l => { const old = labels.find(o => o.press && l.press && o.text === l.text && o.value === l.value && !o.used); if (old) old.used = true;
+      const n = old?.node || document.createElement(l.press ? 'button' : 'span'); if (l.press) { n.type = 'button'; n.onclick = l.press; n.setAttribute('aria-pressed', !!l.pressed); if (l.title) n.title = l.title; n.textContent = ''; } n.className = 'model-note' + (l.gold ? ' is-gold' : '') + (l.foot ? ' is-foot' : ''); if (l.value) { const b = document.createElement('b'); b.textContent = l.value; n.append(b); } n.append(l.text || ''); l.node = n; l.wide = l.high = 0; return n; })); labels = words; if (held?.isConnected) held.focus({preventScroll:true});
     host.dataset.tone = tone; if (caption) host.setAttribute('aria-label', caption);
   }
   async function start() {
