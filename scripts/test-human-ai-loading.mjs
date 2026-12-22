@@ -89,9 +89,9 @@ test('Mobile navigation bypasses stale day-long CSS caches, including offline re
 test('Only supported public companion URLs enter the separate presentation cache',async()=>{
   const w=worker()
   assert.equal(w.request('../assets/companion/life/reading.webp?v=other'),undefined)
-  assert.equal(w.request('../js/mascot/amr-skeleton.js?v=gyro-3&session=example'),undefined)
+  assert.equal(w.request('../js/mascot/amr-skeleton.js?v=gyro-4&session=example'),undefined)
   assert.equal(w.request('../api/chat'),undefined)
-  const reply=w.request('../js/mascot/amr-skeleton.js?v=gyro-3',{mode:'cors'})
+  const reply=w.request('../js/mascot/amr-skeleton.js?v=gyro-4',{mode:'cors'})
   w.advance(500)
   w.advance(12000)
   await assert.rejects(reply)
@@ -166,11 +166,11 @@ test('Book 2 restores missing interface files together without using legacy scri
   const waitUntil = job=>pending.push(job)
   handlers.install({waitUntil})
   await assert.rejects(pending.pop(),/Missing book download/)
-  assert.equal(stores.get('human-ai-interface-v18').size,0)
+  assert.equal(stores.get('human-ai-interface-v19').size,0)
   landing += '<a href="leading-human-ai-teams.pdf" download>Download PDF</a>'
   handlers.install({waitUntil})
   await Promise.all(pending)
-  const snapshot = stores.get('human-ai-interface-v18')
+  const snapshot = stores.get('human-ai-interface-v19')
   assert.ok(snapshot.has(root) && snapshot.has(root+'labs.js') && snapshot.has(root+'mentor.js'))
   const size = snapshot.size
   const read = file=>{

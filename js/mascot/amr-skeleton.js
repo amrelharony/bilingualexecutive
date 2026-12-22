@@ -344,8 +344,10 @@
             const heel=pose?.heel && k===(pose.freeSide ?? 1) && !air && !gait ? pose.heel : 0;
             const boot=lift ? bone(identity,ankle,-.045*lift+toe,.45*lift,-lift) :
                 heel ? bone(identity,[ankle[0]+side*14,ankle[1]+14],side*heel) : identity;
-            const flex=live ? side*(2.9*live.opening+1.35*live.shift)-1.3*live.chest : 0;
-            parts.push(...reach(hip,knee,ankle,pelvis,boot,low&(4<<k),flex,live ? .72*live.shift : 0));
+            // Follow the hip toward the loaded foot. The original stance
+            // already supplies the distance between the two knees.
+            const flex=live ? .58*live.chest+.24*side*live.opening : 0;
+            parts.push(...reach(hip,knee,ankle,pelvis,boot,low&(4<<k),flex,live ? .36*live.shift : 0));
             const seam=midpoint(shoulder,hip,.55);
             parts.push(bone(spine,seam,side*.022*breathing(t-.26)+.039*stride));
         }
