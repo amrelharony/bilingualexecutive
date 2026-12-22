@@ -65,11 +65,11 @@
       const chapter = Number(address.get('chapter'))
       const scene = chapter > 0 && chapter < 14 ? 'b2-' + String(chapter).padStart(2,'0') :
         ['tools','academy','radar','forge'].includes(route) ? 'b2-' + route : 'machine'
-      window.seriesScene = {name:scene, file:fetch('/assets/plates/' + scene + '-relief.webp?v=4')}
+      window.seriesScene = {name:scene, file:fetch('/assets/plates/' + scene + '-relief' + (matchMedia('(max-width: 600px)').matches ? '-small' : '') + '.webp?v=4')}
     }
   </script>
-  <link rel="stylesheet" href="../assets/series-art.css?v=5">
-  <script async src="../js/series-art.js?v=5"></script>
+  <link rel="stylesheet" href="../assets/series-art.css?v=6">
+  <script async src="../js/series-art.js?v=6"></script>
   <noscript><style>.modes,#intro { display:none!important }</style></noscript>
   <script async data-book-two src="../js/mascot/amr-natural-voice.js?v=series-1"></script>
   <script type="application/ld+json">
@@ -258,7 +258,7 @@
   <link rel="stylesheet" href="/assets/amr-tilt.css?v=1">
   <script defer src="/js/mascot/amr-gyro.js?v=2"></script>
   <script defer src="/js/mascot/amr-gyro-art.js?v=5"></script>
-  <script defer src="/js/mascot/amr-tilt.js?v=1"></script>
+  <script defer src="/js/mascot/amr-tilt.js?v=2"></script>
   <script type="module" src="book.js"></script>
     <script src="/js/series-theme.js"></script>
     <link rel="stylesheet" href="/assets/amr-network.css?v=mobile-2">

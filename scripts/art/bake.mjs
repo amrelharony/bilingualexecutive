@@ -77,13 +77,22 @@ async function worker() {
     try {
       const made = await page.evaluate(async ({src, cam, w, h, ss, hero, crop, print, relief: old}) => {
         const size = print || (hero ? {fill: .5, width: 1080, height: 590} : {width: 840, height: 560});
+        // Lists show the plates at about a hundred pixels on a phone, so those get a print of their own with coarser lines.
+        const small = image => crop ? SeriesArt.print(image, {...print, width: Math.round(print.width * .6), height: Math.round(print.height * .6), lines: Math.round(print.lines * .7)}) : print || hero ? '' : SeriesArt.print(image, {width: 360, height: 240, fill: .42, lines: 62});
+        const phone = image => {
+          if (crop || print) return '';
+          const W = (image.naturalWidth || image.width) / 2, H = (image.naturalHeight || image.height) / 3, a = Math.round(W * .6), b = Math.round(H * .6), c = document.createElement('canvas'), p = c.getContext('2d');
+          c.width = a * 2; c.height = b * 3; p.imageSmoothingQuality = 'high';
+          for (let i = 0; i < 6; i++) p.drawImage(image, i % 2 * W, (i >> 1) * H, W, H, i % 2 * a, (i >> 1) * b, a, b);
+          return c.toDataURL('image/webp', .68);
+        };
         const load = async src => { const image = new Image(); image.src = src; await image.decode(); return image; };
         const proofOf = async image => {
           const full = await load(SeriesArt.print(image, {fill: size.fill, width: Math.round(560 * w / h), height: 560, zoom: 1}));
           const c = document.createElement('canvas'), p = c.getContext('2d'); c.width = 56; c.height = Math.round(56 * h / w);
           p.imageSmoothingQuality = 'high'; p.drawImage(full, 0, 0, c.width, c.height); return c.toDataURL('image/webp', .6);
         };
-        if (old) { const image = await load(old); return {plate: SeriesArt.print(image, size), proof: await proofOf(image)}; }
+        if (old) { const image = await load(old); return {plate: SeriesArt.print(image, size), small: small(image), phone: phone(image), proof: await proofOf(image)}; }
         const c = document.createElement('canvas'), g = c.getContext('webgl2'); if (!g.getExtension('EXT_color_buffer_float')) throw Error('no float targets');
         const W = w * ss, H = h * ss, prog = g.createProgram();
         for (const [type, text] of [[g.VERTEX_SHADER, '#version 300 es\nvoid main(){gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.,0,1);}'], [g.FRAGMENT_SHADER, src]]) {
@@ -118,12 +127,12 @@ async function worker() {
         // The busiest scenes give up a little quality to stay near half a megabyte.
         let quality = hero ? .6 : .68, relief; do { relief = atlas.toDataURL('image/webp', quality); quality -= .05; } while (relief.length * .75 > 540e3 && quality > .3);
         const plate = SeriesArt.print(atlas, size);
-        return {relief: crop ? '' : relief, plate, proof: crop ? '' : await proofOf(atlas)};
+        return {relief: crop ? '' : relief, plate, small: small(atlas), phone: phone(atlas), proof: crop ? '' : await proofOf(atlas)};
       }, {src: shader(scene, settings[name]), cam: scene.cam, w: Math.round(w * scale), h: Math.round(h * scale), ss: quick ? 1 : 2, hero: !!scene.hero, crop: scene.crop, print: scene.print,
         relief: prints && !scene.still ? 'data:image/webp;base64,' + readFileSync(out + '/' + name + '-relief.webp', 'base64') : ''});
       const save = (file, url) => { const data = Buffer.from(url.split(',')[1], 'base64'); writeFileSync(out + '/' + file, data); return Math.round(data.length / 1024) + ' KB'; };
       if (made.proof) proofs[name] = bare(made.proof);
-      console.log(name, 'relief', made.relief ? save(name + '-relief.webp', made.relief) : scene.still ? 'not needed' : 'kept', 'print', scene.hero && !scene.print && (!quick || prints) ? 'not needed' : save(name + '.webp', made.plate), Math.round((Date.now() - started) / 1000) + 's');
+      console.log(name, 'relief', made.relief ? save(name + '-relief.webp', made.relief) : scene.still ? 'not needed' : 'kept', 'print', scene.hero && !scene.print && (!quick || prints) ? 'not needed' : save(name + '.webp', made.plate), made.small ? 'small ' + save(name + '-small.webp', made.small) : '', made.phone ? 'phone ' + save(name + '-relief-small.webp', made.phone) : '', Math.round((Date.now() - started) / 1000) + 's');
     } catch (e) { failed++; console.error(name, e.message.slice(0, 700)); }
   }
   await browser.close();

@@ -1,22 +1,25 @@
 // Series artwork. Each scene is a 3D relief (see scripts/art). This prints it live:
 // engraved like a banknote left of the seam, sampled as data right of it.
-// The pointer carries the light and the seam. The motion settles after a few
-// seconds, and reduced motion gets a single still print.
+// The pointer, the scroll or a tilted phone carries the light and the seam. The
+// motion settles after a few seconds, and reduced motion gets a single still print.
 (() => {
   const vertex = '#version 300 es\nvoid main(){gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.,0,1);}';
   // Pass 1 lights the relief. Red: light, green: depth, blue: gold, alpha: outline.
   const lighting = `#version 300 es
-precision highp float; uniform sampler2D relief; uniform vec2 view,cell; uniform vec4 frame; uniform vec3 lamp; uniform vec2 drift; uniform float fill,clock,lamps; uniform vec4 quiet[8],room; out vec4 o;
+precision highp float; uniform sampler2D relief; uniform vec2 view,cell; uniform vec4 frame; uniform vec3 lamp; uniform vec2 drift; uniform float fill,clock,lamps,dolly,pool; uniform vec4 quiet[8],room; out vec4 o;
 // Past its left and right edges the scene carries on as its own reflection.
 float P(float k,vec2 u){u.x=abs(mod(u.x+1.,2.)-1.);u=clamp(u,cell*1.5,1.-cell*1.5);return texture(relief,vec2((u.x+mod(k,2.))*.5,(u.y+floor(k*.5+.01))/3.)).r;}
 float D(vec2 u){return P(2.,u)*P(5.,u);}
 float hash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*61.7);}
 float soft(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
 void main(){
-  vec2 p=vec2(gl_FragCoord.x,view.y-gl_FragCoord.y); vec2 u=(p-frame.xy)/frame.zw+.5;
-  for(int i=0;i<3;i++) u=(p-frame.xy)/frame.zw+.5+drift*(D(u)-.55);
-  vec2 off=abs(u-.5); float inside=smoothstep(.505,.47,off.y),past=max(0.,off.x-.5);
-  float cover=P(5.,u)*inside; vec3 n=vec3(P(0.,u),P(1.,u),0)*2.-1.; if(past>0.) n.x=-n.x; n.z=sqrt(max(.02,1.-dot(n.xy,n.xy)));
+  vec2 p=vec2(gl_FragCoord.x,view.y-gl_FragCoord.y); vec2 at=(p-frame.xy)/frame.zw,u=at+.5;
+  // Near things shift further and grow faster than far ones.
+  for(int i=0;i<3;i++){ float z=D(u); u=at/(1.+dolly*(.25+z))+.5+drift*(z-.55); }
+  // Below its front edge the scene stands in a shallow pool.
+  float wet=pool*max(0.,u.y-.985); if(wet>0.){ u.y=.985-wet; u.x+=sin(wet*70.+u.x*9.-clock*1.6)*.0022*(1.+wet*14.); }
+  vec2 off=abs(u-.5); float inside=wet>0.?1.:smoothstep(.505,.47,mix(off.y,.5-u.y,pool)),past=max(0.,off.x-.5);
+  float cover=P(5.,u)*inside; vec3 n=vec3(P(0.,u),P(1.,u),0)*2.-1.; if(past>0.) n.x=-n.x; if(wet>0.) n.y=-n.y; n.z=sqrt(max(.02,1.-dot(n.xy,n.xy)));
   float occ=P(3.,u); vec3 l=normalize(lamp);
   float lit=occ*(.16+.88*max(dot(n,l),0.))+.2*occ*pow(1.-n.z,2.5);
   lit+=.55*occ*pow(max(dot(n,normalize(l+vec3(0,0,1))),0.),28.);
@@ -36,12 +39,13 @@ void main(){
   vec2 v=(p-frame.xy)/frame.w; vec2 c=v*vec2(2.6,6.5)+vec2(clock*.03,0.); float cloud=soft(c)*.5+soft(c*2.1+7.)*.3+soft(c*4.3+3.)*.2; float sky=.07+.42*smoothstep(.46,.78,cloud)*smoothstep(.62,.1,abs(v.y+.18));
   // Shafts of light from the upper left, seen only in the distance.
   vec2 w=v-vec2(-.95+.25*(l.x+.62),-.85); float ang=atan(w.y,w.x); float shaft=smoothstep(.42,.72,soft(vec2(ang*11.,clock*.05+2.)))*smoothstep(1.9,.3,length(w)); lit+=shaft*.15*smoothstep(.5,.1,here)*cover; sky+=shaft*.12;
-  float calm=0.; for(int i=0;i<8;i++){ vec4 q=quiet[i]; if(q.z<=0.)continue; vec2 d=abs(p-q.xy)-q.zw; float g=length(max(d,0.))+min(max(d.x,d.y),0.); calm=max(calm,1.-smoothstep(.0,.12,g/view.y)); }
+  lit*=1.-.3*pool*smoothstep(.7,.985,u.y); if(wet>0.){ float still=.95*exp(-wet*3.)*(.8+.2*sin(wet*70.+u.x*9.-clock*1.6)); lit*=still; line*=still; glow*=still; }
+  float calm=0.; for(int i=0;i<8;i++){ vec4 q=quiet[i]; if(q.z<=0.)continue; vec2 d=abs(p-q.xy)-q.zw; float g=length(max(d,0.))+min(max(d.x,d.y),0.); calm=max(calm,1.-smoothstep(.0,.12,g/view.y)); } if(wet>0.) calm*=.72;
   o=vec4(mix(sky,lit,cover)*(1.-.8*calm),(z+D(u+e)+D(u-e))/3.*inside,max(P(4.,u)*cover*(1.-smoothstep(0.,.03,past)),max(glow*.34,within*.17))*(1.-.66*calm),line*(1.-.84*calm));
 }`;
   // Pass 2 lays down the ink.
   const inking = `#version 300 es
-precision highp float; uniform sampler2D lit; uniform vec2 view; uniform float seam,pitch,clock,night,fold; out vec4 o;
+precision highp float; uniform sampler2D lit; uniform vec2 view; uniform float seam,pitch,clock,night,fold,foil,flash; uniform vec4 quiet[8]; out vec4 o;
 float hash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*61.7);}
 vec4 T(vec2 p){return texture(lit,vec2(p.x,view.y-p.y)/view);}
 float ink(float ph,float duty){float f=abs(fract(ph)-.5)*2.,w=max(fwidth(ph),1e-4);w=min(w,1.);float c=smoothstep(1.-duty-w,1.-duty+w,f);return mix(c,duty,smoothstep(.4,.95,w));}
@@ -50,6 +54,9 @@ void main(){
   vec4 s=T(p); float L=clamp(s.r,0.,1.2);
   vec3 bank=mix(vec3(.078,.141,.298),vec3(.062,.11,.23),night),data=mix(vec3(.031,.40,.385),vec3(.026,.31,.30),night);
   vec3 cream=vec3(.965,.925,.82),mint=vec3(.80,1.,.94),gold=vec3(1.,.775,.04);
+  // Gold is printed in ink that turns green and flashes while the light moves over it, as on a banknote.
+  float turn=fract(s.g*1.3+(p.x*.5+p.y)/view.y*.8-foil),live=step(0.,foil);
+  gold=mix(gold,vec3(.52,1.,.66),flash*.8*smoothstep(.34,.46,turn)*smoothstep(.74,.56,turn)); gold=mix(gold,vec3(1.,.96,.78),flash*.85*smoothstep(.02,.14,turn)*smoothstep(.32,.18,turn));
   // Engraving: cuts follow tilted planes through the form, so they wrap around it.
   float bend=s.g*fold; vec2 q=p/pitch;
   float a=ink(q.y+q.x*.05+bend,clamp(pow(L,.85)*.86,.05,.93));
@@ -76,7 +83,10 @@ void main(){
   // The seam sheds a few cells into the engraving.
   float gx=pitch*1.3; vec2 ci=floor(p/gx),cm=(ci+.5)*gx; float past=(seam+(cm.y-view.y*.5)*.09-cm.x)/pitch; float loose=step(0.,past)*step(hash(ci+3.),.55*exp(-past*.16)); vec2 cf=abs(p-cm)/gx; float lc=T(cm).r;
   vec3 col=p.x<edge?left:right; if(p.x<edge) col=mix(col,mix(data*1.4,mint,clamp(lc,0.,1.)),loose*step(max(cf.x,cf.y),.2+.24*lc)*.9);
-  col=mix(col,vec3(1.,.86,.42),smoothstep(1.4,.2,abs(p.x-edge)/max(pitch*.2,1.))*.75);
+  // A security thread runs down the seam and surfaces in dashes. It goes faint behind words.
+  float dash=live*smoothstep(.27,.23,abs(fract(p.y/(pitch*11.)+foil*.7)-.5)),wide=max(pitch*mix(.2,.42,dash),1.),hush=0.;
+  if(live>0.&&abs(p.x-edge)<wide*2.) for(int i=0;i<8;i++){ vec2 d=abs(p-quiet[i].xy)-quiet[i].zw; hush=max(hush,step(1.,quiet[i].z)*smoothstep(pitch*6.,0.,max(d.x,d.y))); }
+  col=mix(col,mix(vec3(1.,.86,.42),gold,dash),smoothstep(1.4,.2,abs(p.x-edge)/wide)*mix(.75,.95,dash)*(1.-.72*hush));
   o=vec4(col,1);
 }`;
   const here = document.currentScript?.src || '';
@@ -100,7 +110,7 @@ void main(){
     const background = g.getExtension('KHR_parallel_shader_compile');
     const light = program(lighting), ink = program(inking), smooth = !!g.getExtension('EXT_color_buffer_float');
     const relief = g.createTexture(), lit = g.createTexture(), pass = g.createFramebuffer();
-    let w = 0, h = 0, rw = 1, rh = 1;
+    let w = 0, h = 0, lw = 0, lh = 0, rw = 1, rh = 1;
     const filter = () => { for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v); };
     return {
       gl: g,
@@ -125,22 +135,27 @@ void main(){
         g.texImage2D(g.TEXTURE_2D, 0, g.R8, g.RED, g.UNSIGNED_BYTE, image); filter();
       },
       aspect: () => rw / rh,
-      draw({frame, lamp, fill = 0, drift, quiet, seam, pitch, clock, night, fold, room = [0, 0, 0, 0], lamps = 0}) {
-        if (canvas.width !== w || canvas.height !== h) {
-          w = canvas.width; h = canvas.height;
+      draw({frame, lamp, fill = 0, drift, quiet, seam, pitch, clock, night, fold, room = [0, 0, 0, 0], lamps = 0, dolly = 0, pool = 0, foil = -1, flash = 0, detail = 1}) {
+        // A phone that struggles lights the scene at a lower resolution while it moves. The ink stays sharp.
+        const scaled = list => list.map(v => v * detail);
+        w = canvas.width; h = canvas.height;
+        if (lw !== Math.round(w * detail) || lh !== Math.round(h * detail)) {
+          lw = Math.round(w * detail); lh = Math.round(h * detail);
           g.bindTexture(g.TEXTURE_2D, lit);
-          g.texImage2D(g.TEXTURE_2D, 0, smooth ? g.RGBA16F : g.RGBA8, w, h, 0, g.RGBA, smooth ? g.HALF_FLOAT : g.UNSIGNED_BYTE, null); filter();
+          g.texImage2D(g.TEXTURE_2D, 0, smooth ? g.RGBA16F : g.RGBA8, lw, lh, 0, g.RGBA, smooth ? g.HALF_FLOAT : g.UNSIGNED_BYTE, null); filter();
           g.bindFramebuffer(g.FRAMEBUFFER, pass); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, lit, 0);
         }
-        g.viewport(0, 0, w, h);
+        g.viewport(0, 0, lw, lh);
         g.bindFramebuffer(g.FRAMEBUFFER, pass); g.useProgram(light.p); g.bindTexture(g.TEXTURE_2D, relief);
-        g.uniform2f(light.u('view'), w, h); g.uniform2f(light.u('cell'), 1 / rw, 1 / rh); g.uniform4f(light.u('frame'), ...frame);
-        g.uniform3f(light.u('lamp'), ...lamp); g.uniform1f(light.u('fill'), fill); g.uniform1f(light.u('clock'), clock); g.uniform2f(light.u('drift'), ...drift); g.uniform4f(light.u('room'), ...room); g.uniform1f(light.u('lamps'), lamps);
-        const q = new Float32Array(32); quiet.slice(0, 8).forEach((r, i) => q.set(r, i * 4)); g.uniform4fv(light.u('quiet'), q);
+        g.uniform2f(light.u('view'), lw, lh); g.uniform2f(light.u('cell'), 1 / rw, 1 / rh); g.uniform4f(light.u('frame'), ...scaled(frame));
+        g.uniform3f(light.u('lamp'), ...lamp); g.uniform1f(light.u('fill'), fill); g.uniform1f(light.u('clock'), clock); g.uniform2f(light.u('drift'), ...drift); g.uniform4f(light.u('room'), ...scaled(room)); g.uniform1f(light.u('dolly'), dolly); g.uniform1f(light.u('pool'), pool); g.uniform1f(light.u('lamps'), lamps);
+        const boxes = by => { const q = new Float32Array(32); quiet.slice(0, 8).forEach((r, i) => q.set(r.map(v => v * by), i * 4)); return q; };
+        g.uniform4fv(light.u('quiet'), boxes(detail));
         g.drawArrays(g.TRIANGLES, 0, 3);
-        g.bindFramebuffer(g.FRAMEBUFFER, null); g.useProgram(ink.p); g.bindTexture(g.TEXTURE_2D, lit);
+        g.viewport(0, 0, w, h); g.bindFramebuffer(g.FRAMEBUFFER, null); g.useProgram(ink.p); g.bindTexture(g.TEXTURE_2D, lit);
         g.uniform2f(ink.u('view'), w, h);
-        for (const [n, v] of Object.entries({seam, pitch, clock, night, fold})) g.uniform1f(ink.u(n), v);
+        g.uniform4fv(ink.u('quiet'), boxes(1));
+        for (const [n, v] of Object.entries({seam, pitch, clock, night, fold, foil, flash})) g.uniform1f(ink.u(n), v);
         g.drawArrays(g.TRIANGLES, 0, 3);
       }
     };
@@ -156,11 +171,31 @@ void main(){
 
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const fine = matchMedia('(hover: hover) and (pointer: fine)');
+  // Phones get each scene at three fifths of its size, which their screens cannot tell apart.
+  const small = matchMedia('(max-width: 600px)');
+  // Readers can let Amr lean with the phone. The artwork follows the same choice and keeps no readings.
+  const leaning = new Set(); let level = null, listening = false;
+  function lean({beta, gamma}) {
+    if (!Number.isFinite(beta) || !Number.isFinite(gamma)) return;
+    const turn = (window.AmrTilt?.screenAngle() || 0) * Math.PI / 180, x = gamma * Math.cos(turn) + beta * Math.sin(turn), y = beta * Math.cos(turn) - gamma * Math.sin(turn);
+    // However the phone is held becomes level after a few seconds.
+    level ??= [x, y]; level[0] += (x - level[0]) * .012; level[1] += (y - level[1]) * .012;
+    const reach = v => Math.max(-.5, Math.min(.5, v / 36));
+    for (const move of leaning) move(reach(x - level[0]), reach(y - level[1]));
+  }
+  function follow() {
+    const allowed = !still.matches && !!window.AmrTilt?.read()?.orientation;
+    if (allowed === listening) return;
+    listening = allowed; level = null;
+    window[allowed ? 'addEventListener' : 'removeEventListener']('deviceorientation', lean, {passive:true});
+  }
   function mount(canvas) {
     const host = canvas.parentElement, mode = canvas.dataset.seriesArt;
     if (!host) return;
     let machine, w = 0, h = 0, ratio = 1, ready = false, seen = false, frame = 0, last = 0, wake = 0, slow = 0, count = 0, measured = false;
-    let x = 0, y = 0, tx = 0, ty = 0, clock = 1.2, room = null, lamps = 0;
+    let x = 0, y = 0, tx = 0, ty = 0, clock = 1.2, room = null, lamps = 0, dolly = 0, detail = 1, visiting = false;
+    // Where the bank's camera is, in hundredths of the picture's height, and how far it has come in.
+    const eye = {x:0, y:50, z:1}, pace = {x:0, y:0, z:0};
 
     function layout() {
       const box = host.getBoundingClientRect();
@@ -177,10 +212,14 @@ void main(){
         // Centre the machine on the cover or portrait, wherever the layout puts it.
         const a = at(host.querySelector('.jacket, .art, .book-3d, .relief-at')) || {x:w * .7, y:h * .3, w:w * .1, h:h * .4};
         const size = Math.max(a.h * 2.15, Math.min(h, host.querySelector('.relief-at') ? w * .72 : h) * 1.08), cx = a.x + a.w / 2;
-        return {cx, cy:a.y + a.h / 2, fw:size * k, fh:size, seam:cx};
+        const cy = a.y + a.h / 2;
+        return {cx, cy, fw:size * k, fh:size, seam:cx, pool:cy + size / 2 < h - 4 ? 1 : 0};
       }
       // The links over the rooms are placed by the same measure, so nothing here may be cropped.
-      if (mode === 'cutaway') return {cx:w / 2, cy:h / 2, fw:h * k, fh:h, seam:w / 2};
+      if (mode === 'cutaway') {
+        const unit = h * eye.z / 100, cx = w / 2 - eye.x * unit;
+        return {cx, cy:h / 2 - (eye.y - 50) * unit, fw:h * k * eye.z, fh:h * eye.z, seam:cx};
+      }
       const fh = Math.max(h * 1.09, mode === 'plate' ? 0 : w / k);
       let seam = w / 2;
       if (mode === 'title') {
@@ -191,9 +230,35 @@ void main(){
       // The street matters more than the sky, so a wide header trims the top first.
       return {cx:w / 2, cy:h / 2 - (mode === 'title' ? Math.max(0, fh / 1.09 - h) * .4 : 0), fw:fh * k, fh, seam};
     }
+    // The bank as a whole, a little closer while it is still coming up the page, or one room of it.
+    function goal() {
+      const n = name => parseFloat(room.style.getPropertyValue(name));
+      if (visiting && room) {
+        const wide = n('--w'), high = n('--h'), z = Math.min(4, Math.max(1.5, Math.min(w * .84 / (wide * h / 100), 58 / high))), half = 50 / z;
+        const to = {x:n('--x') + wide / 2, y:Math.min(100 - half, Math.max(half, n('--y') + high / 2)), z};
+        // Pull back a little on the way from one room to the next.
+        to.z *= 1 - .34 * Math.min(1, Math.hypot(to.x - eye.x, to.y - eye.y) / 34);
+        return to;
+      }
+      const below = still.matches || fixed ? 0 : host.getBoundingClientRect().top / innerHeight;
+      return {x:0, y:50 + 4 * Math.max(0, Math.min(1, below - .1)), z:1 + .34 * Math.max(0, Math.min(1, below - .1))};
+    }
+    function travel(seconds) {
+      const to = goal(); let far = 0;
+      if (!seconds) { eye.x = to.x; eye.y = to.y; eye.z = goal().z; pace.x = pace.y = pace.z = 0; }
+      else for (const [k, size] of [['x', 30], ['y', 30], ['z', 1]]) {
+        for (let left = seconds; left > 0; left -= .016) { const t = Math.min(.016, left); pace[k] += ((to[k] - eye[k]) * 46 - pace[k] * 13.2) * t; eye[k] += pace[k] * t; }
+        far += Math.abs(to[k] - eye[k]) / size + Math.abs(pace[k]) / size / 6;
+      }
+      // The links over the rooms travel with the picture.
+      for (const [k, v] of [['--cx', eye.x], ['--cy', eye.y], ['--z', eye.z]]) host.style.setProperty(k, v.toFixed(3));
+      return far;
+    }
+    // Scrolling away from a scene moves the reader into it.
+    const enter = () => still.matches || fixed || mode === 'cutaway' ? 0 : Math.max(0, Math.min(1, -host.getBoundingClientRect().top / h)) * .34;
     function draw() {
       if (!ready || machine.gl.isContextLost()) return;
-      const {cx, cy, fw, fh, seam} = place(), from = host.getBoundingClientRect();
+      const {cx, cy, fw, fh, seam, pool} = place(), from = host.getBoundingClientRect();
       const spot = room?.getBoundingClientRect(), fineness = mode === 'cutaway' ? .82 : 1;
       const quiet = [...host.querySelectorAll('.series-intro, [data-quiet]')].flatMap(n => {
         const r = n.getBoundingClientRect(); if (r.width || !n.offsetParent && getComputedStyle(n).display !== 'contents') return [r];
@@ -202,8 +267,8 @@ void main(){
       }).filter(r => r.width)
         .map(r => [(r.left - from.left + r.width / 2) * ratio, (r.top - from.top + r.height / 2) * ratio, (r.width / 2 + 2) * ratio, (r.height / 2 + 2) * ratio]);
       machine.draw({
-        frame:[cx, cy, fw, fh].map(v => v * ratio), fill:hero.test(loaded) ? .5 : .32, lamp:lightAt(-.62 + x * 1.35 + y * .2), drift:[x * .062, y * .04], quiet,
-        seam:(seam + x * w * (mode === 'aside' ? .16 : .3)) * ratio, pitch:(ratio > 1.4 ? (w < 600 ? 2.5 : 2.9) : 3.4) * ratio * fineness, clock, lamps,
+        frame:[cx, cy, fw, fh].map(v => v * ratio), fill:hero.test(loaded) ? .5 : .32, lamp:lightAt(-.62 + x * 1.35 + y * .2), drift:[x * .062 / eye.z, y * .04 / eye.z], quiet,
+        seam:(seam + x * w * (mode === 'aside' ? .16 : .3)) * ratio, pitch:(ratio > 1.4 ? (w < 600 ? 2.5 : 2.9) : 3.4) * ratio * fineness, clock, lamps, dolly, pool, detail, foil:3 + x * 1.5 + y * .8 + dolly, flash:Math.min(1, (Math.abs(x) + Math.abs(y)) * 4 + dolly * 3),
         room:spot ? [spot.left - from.left + spot.width / 2, spot.top - from.top + spot.height / 2, spot.width / 2, spot.height / 2].map(v => v * ratio) : undefined,
         night:document.documentElement.dataset.theme === 'dark' ? 1 : 0, fold:fh / (w < 600 ? 12 : 14)
       });
@@ -218,13 +283,19 @@ void main(){
         clock += step * Math.min(1, Math.max(0, wake - now) / 900);
         x += (tx - x) * Math.min(1, step * 4.5); y += (ty - y) * Math.min(1, step * 4.5);
         lamps += (lit - lamps) * Math.min(1, step * 7);
+        const near = enter(); dolly += (near - dolly) * Math.min(1, step * 9);
+        going = Math.abs(near - dolly) * 4 + (mode === 'cutaway' ? travel(step) : 0);
+        const moving = now < wake || adrift(); detail = moving ? eased : 1;
         draw();
         // Without a capable GPU the frames crawl. Go straight to the finished print.
-        if (++count > 4 && count < 15 && (slow += gap) / (count - 4) > 110 && count > 7) { fixed = true; x = y = tx = ty = wake = 0; draw(); return; }
+        if (++count > 4 && count < 15 && (slow += gap) / (count - 4) > 110 && count > 7) { rest(); return; }
       }
-      if (now < wake || Math.abs(tx - x) + Math.abs(ty - y) + Math.abs(lit - lamps) > .001) frame = requestAnimationFrame(tick);
+      if (now < wake || adrift() || detail < 1) frame = requestAnimationFrame(tick);
     }
-    let fixed = false, loaded = '', lit = 0;
+    let fixed = false, loaded = '', lit = 0, going = 0, eased = 1;
+    const adrift = () => Math.abs(tx - x) + Math.abs(ty - y) + Math.abs(lit - lamps) + going > .004;
+    // A finished picture that no longer moves, for graphics cards that cannot keep up.
+    function rest() { fixed = true; x = y = tx = ty = wake = dolly = going = 0; detail = 1; if (mode === 'cutaway') travel(); draw(); }
     function play(ms) {
       if (still.matches || fixed) return;
       wake = Math.max(wake, performance.now() + ms);
@@ -233,12 +304,14 @@ void main(){
     // The finished engraving fades in over its soft proof and stays still until the reader moves.
     async function show() {
       if (!ready || !seen || !layout()) return;
+      if (!measured) { dolly = enter(); if (mode === 'cutaway') travel(); }
       draw();
       if (measured || still.matches) return;
       measured = true;
       // Time a second, identical frame. Without a capable graphics card the picture stays as it is.
       await machine.settle(); draw();
-      if (await machine.settle() > 150) fixed = true;
+      const took = await machine.settle();
+      if (took > 150) rest(); else if (took > 34) eased = .6;
     }
     async function load() {
       const name = canvas.dataset.relief;
@@ -251,7 +324,7 @@ void main(){
         // Decoding a scene takes about a tenth of a second, so it happens off the page's own thread.
         // Pages ask for their first scene in the head, before this script arrives.
         const early = window.seriesScene?.name === name && window.seriesScene.file; delete window.seriesScene;
-        const scene = (early || fetch(base + name + '-relief.webp?v=' + edition)).then(r => { if (!r.ok) throw Error(name + ' did not load'); return r.blob(); })
+        const scene = (early || fetch(base + name + '-relief' + (small.matches && mode !== 'cutaway' ? '-small' : '') + '.webp?v=' + edition)).then(r => { if (!r.ok) throw Error(name + ' did not load'); return r.blob(); })
           .then(file => createImageBitmap(file, {colorSpaceConversion:'none', premultiplyAlpha:'none'}));
         const [image] = await Promise.all([scene, machine.compiled().catch(error => { machine = null; throw error; }), changed && pause(450)]);
         if (loaded !== name) return image.close();
@@ -271,15 +344,71 @@ void main(){
     new MutationObserver(() => { if (seen) load(); }).observe(canvas, {attributeFilter:['data-relief']});
     new IntersectionObserver(entries => { seen = entries.at(-1).isIntersecting; if (seen) { load(); show(); } }, {rootMargin:'120px'}).observe(host);
     if (mode === 'cutaway') {
+      const tour = host.closest('section') || host, rooms = [...host.querySelectorAll('.bank-rooms a')], list = tour.querySelector('ol'), cards = list ? [...list.querySelectorAll('a')] : [];
+      const update = ms => { if (still.matches || fixed) { lamps = lit; if (mode === 'cutaway') travel(); redraw(); } else play(ms); };
       // Any link to a chapter lights that chapter's room, here or in the list below.
-      const tour = host.closest('section') || host;
-      const enter = event => {
-        const link = event.target.closest?.('a[href]'), next = link && [...host.querySelectorAll('a')].find(a => a.href === link.href);
-        lit = next ? 1 : 0; if (next) room = next;
-        if (still.matches || fixed) { lamps = still.matches ? lit : 0; redraw(); } else play(600);
+      const light = event => {
+        if (visiting) return;
+        const link = event.target.closest?.('a[href]'), next = link && rooms.find(a => a.href === link.href);
+        lit = next ? 1 : 0; if (next) room = next; update(600);
       };
-      for (const kind of ['pointerover', 'focusin']) tour.addEventListener(kind, enter);
-      for (const kind of ['pointerleave', 'focusout']) tour.addEventListener(kind, () => { lit = 0; if (still.matches) { lamps = 0; redraw(); } else play(600); });
+      const dim = () => { if (!visiting) { lit = 0; update(600); } };
+      for (const kind of ['pointerover', 'focusin']) tour.addEventListener(kind, event => { if (event.pointerType !== 'touch') light(event); });
+      for (const kind of ['pointerleave', 'focusout']) tour.addEventListener(kind, dim);
+      // On a touch screen the reader walks through the bank: a tap or a swipe goes to a room, and a second tap opens its chapter.
+      let ours = 0;
+      function visit(next, scroll = true) {
+        visiting = !!next; lit = next ? 1 : 0; if (next) room = next;
+        for (const a of rooms) a.classList.toggle('is-here', a === next);
+        for (const card of cards) card.classList.toggle('is-here', card.href === next?.href);
+        host.classList.toggle('is-inside', visiting);
+        if (next && scroll && list) { const card = cards.find(c => c.href === next.href)?.parentElement; ours = performance.now() + 900; if (card) list.scrollTo({left:card.offsetLeft - list.offsetLeft, behavior:still.matches ? 'auto' : 'smooth'}); }
+        update(900);
+      }
+      const out = document.createElement('button'); out.type = 'button'; out.className = 'bank-out'; out.tabIndex = -1; out.textContent = 'Whole building';
+      out.addEventListener('click', () => visit(null)); rooms[0]?.parentElement.append(out);
+      // Phones can carry the light by tilting, once the reader agrees. The choice is shared with Amr and lasts for this tab.
+      addEventListener('load', () => {
+        const api = window.DeviceOrientationEvent; let declined = '';
+        try { declined = localStorage.getItem('amr:tilt:v1') || sessionStorage.getItem('amr:tilt:v1') || ''; } catch {}
+        if (!window.AmrTilt?.available || !api || declined || still.matches || fine.matches) return;
+        const tilt = document.createElement('button'); tilt.type = 'button'; tilt.className = 'bank-tilt'; tilt.textContent = 'Tilt the light';
+        tilt.addEventListener('click', async () => {
+          tilt.disabled = true; let allowed = false;
+          try { allowed = !api.requestPermission || await api.requestPermission() === 'granted'; } catch {}
+          if (allowed) { window.AmrTilt.remember({orientation:true, motion:false}); follow(); }
+          tilt.textContent = allowed ? 'Tilt your phone' : 'Tilt is blocked';
+          setTimeout(() => tilt.remove(), 3200);
+        });
+        host.append(tilt);
+      });
+      let from = null, swiped = 0;
+      host.addEventListener('touchstart', e => { from = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, {passive:true});
+      host.addEventListener('touchend', e => {
+        if (!from) return;
+        const dx = e.changedTouches[0].clientX - from[0], dy = e.changedTouches[0].clientY - from[1]; from = null;
+        if (Math.abs(dx) < 36 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+        swiped = performance.now();
+        const step = dx < 0 ? 1 : -1, i = visiting ? rooms.indexOf(room) + step : step > 0 ? 0 : rooms.length - 1;
+        if (rooms[i]) visit(rooms[i]);
+      }, {passive:true});
+      host.addEventListener('click', event => {
+        const link = event.target.closest('.bank-rooms a'); if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const touch = event.pointerType ? event.pointerType !== 'mouse' : !fine.matches;
+        if (performance.now() - swiped < 500) return event.preventDefault();
+        if (touch) { if (!visiting || room !== link) { event.preventDefault(); visit(link); } return; }
+        if (still.matches || fixed || !ready) return;
+        // With a mouse, one click walks in and opens the chapter.
+        event.preventDefault(); visit(link, false); setTimeout(() => location.assign(link.href), 430);
+      });
+      addEventListener('pageshow', event => { if (event.persisted) { visit(null); eye.z = 1; } });
+      list?.addEventListener('scroll', () => {
+        if (fine.matches || performance.now() < ours) return;
+        // The reading point crosses the screen with the scroll, so that the last chapters get their turn too.
+        const along = list.scrollLeft / Math.max(1, list.scrollWidth - list.clientWidth), point = list.getBoundingClientRect().left + list.clientWidth * Math.min(1, Math.max(0, along));
+        const card = cards.find(c => c.getBoundingClientRect().right >= point) || cards.at(-1), next = rooms.find(a => a.href === card?.href);
+        if (next && (!visiting || next !== room)) visit(next, false);
+      }, {passive:true});
     }
     const redraw = () => { if (ready && seen && layout()) draw(); };
     const sizes = new ResizeObserver(redraw);
@@ -292,18 +421,25 @@ void main(){
       }, {passive:true});
       host.addEventListener('pointerleave', () => { tx = ty = 0; play(900); });
     } else {
-      // Without a pointer, scrolling carries the light.
-      addEventListener('scroll', () => {
-        if (!seen || !h) return;
-        const top = host.getBoundingClientRect().top; tx = Math.max(-.3, Math.min(.3, -top / h * .5)); play(500);
-      }, {passive:true, capture:true});
+      leaning.add((left, down) => { if (seen && Math.abs(left - tx) + Math.abs(down - ty) > .02) { tx = left; ty = down; play(500); } });
     }
+    addEventListener('scroll', event => {
+      if (!seen || !h || !event.target.contains?.(host)) return;
+      // Without a pointer or a tilt, scrolling carries the light.
+      if (!fine.matches && !listening) tx = Math.max(-.3, Math.min(.3, -host.getBoundingClientRect().top / h * .5));
+      play(fine.matches ? 120 : 500);
+    }, {passive:true, capture:true});
   }
   const mounted = new WeakSet();
   const add = canvas => { if (!mounted.has(canvas)) { mounted.add(canvas); mount(canvas); } };
   // Pages that build their header later hand its canvas to mount().
   window.SeriesArt = {print, mount:add};
-  // Start as soon as the page is parsed, ahead of the other scripts.
-  const start = () => document.querySelectorAll('canvas[data-series-art]').forEach(add);
-  document.readyState === 'loading' ? document.addEventListener('readystatechange', start, {once:true}) : start();
+  // Start on each scene as soon as its part of the page is there, ahead of the other scripts.
+  function start() {
+    const parsing = document.readyState === 'loading';
+    for (const canvas of document.querySelectorAll('canvas[data-series-art]')) if (!parsing || canvas.parentElement.nextSibling) add(canvas);
+    if (parsing) setTimeout(start, 30);
+  }
+  start();
+  for (const kind of ['pointerdown', 'click', 'load', 'pageshow']) addEventListener(kind, () => { follow(); if (kind === 'click') setTimeout(follow, 1500); }, {passive:true});
 })();

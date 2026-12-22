@@ -240,7 +240,7 @@
     <link rel="stylesheet" href="/assets/amr-network.css?v=mobile-2">
     <script defer src="/js/amr-network.js"></script>
     <script defer src="/js/series-shelf.js"></script>
-    <script async src="/js/series-art.js?v=5"></script>
+    <script async src="/js/series-art.js?v=6"></script>
     <style>
         /* The cover can be read while the rest of the toolkit initializes. */
         html[data-opening] #landing-page[x-cloak] { display:block!important }
@@ -331,7 +331,7 @@
     <link rel="stylesheet" href="assets/audit-repairs.css?v=1">
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/reader-repairs.css?v=ux36-1">
     <link rel="stylesheet" href="assets/experience.css?v=ux36-3">
-    <link rel="stylesheet" href="assets/series-art.css?v=5">
+    <link rel="stylesheet" href="assets/series-art.css?v=6">
 </head>
 <body class="bg-dark text-textMain font-sans h-screen overflow-hidden flex flex-col md:flex-row selection:bg-primary selection:text-dark">
 
@@ -346,7 +346,7 @@
         if(!window.isSeriesHome)return;
         const root=document.documentElement;
         root.dataset.opening='';
-        window.seriesScene={name:'city',file:fetch('/assets/plates/city-relief.webp?v=4')};
+        window.seriesScene={name:'city',file:fetch('/assets/plates/city-relief'+(matchMedia('(max-width:600px)').matches?'-small':'')+'.webp?v=4')};
         let pending;
         const onClick=event=>{
             const button=event.target.closest('#landing-page button');
@@ -573,7 +573,7 @@
             <section class="bank-tour" aria-labelledby="bank-title">
                 <div class="welcome-inner bank-heading">
                     <h2 id="bank-title">Step inside Meridian Trust</h2>
-                    <p>This is the fictional bank from the books with its front wall taken away. Each floor is a part of Book 2 and each room is a chapter. Pick any room to read it free.</p>
+                    <p>This is the fictional bank from the books with its front wall taken away. Each floor is a part of Book 2 and each room is a chapter. <span class="bank-point">Pick any room to read it free.</span><span class="bank-touch">Tap a room or swipe to walk through it.</span></p>
                 </div>
                 <div class="bank art-field">
                     <canvas data-series-art="cutaway" data-relief="bank" aria-hidden="true"></canvas>
@@ -597,19 +597,19 @@
                 </div>
                 <div class="welcome-inner plate-shelf">
                     <ol tabindex="0" aria-labelledby="bank-title">
-                        <li><a href="human-ai/?chapter=1"><img src="assets/plates/b2-01.webp" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 1</span><strong>From Assistants to Agents</strong></a></li>
-                        <li><a href="human-ai/?chapter=2"><img src="assets/plates/b2-02.webp" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 2</span><strong>The Velocity Trap Returns</strong></a></li>
-                        <li><a href="human-ai/?chapter=3"><img src="assets/plates/b2-03.webp" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 3</span><strong>Selecting Work for AI Agents</strong></a></li>
-                        <li><a href="human-ai/?chapter=4"><img src="assets/plates/b2-04.webp" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 4</span><strong>Who Decides When Agents Act?</strong></a></li>
-                        <li><a href="human-ai/?chapter=5"><img src="assets/plates/b2-05.webp" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 5</span><strong>Turning Business Intent into Delegated Work</strong></a></li>
-                        <li><a href="human-ai/?chapter=6"><img src="assets/plates/b2-06.webp" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 6</span><strong>Enforcing the Boundaries of Autonomy</strong></a></li>
-                        <li><a href="human-ai/?chapter=7"><img src="assets/plates/b2-07.webp" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 7</span><strong>Prioritising Work and Coordinating Handoffs</strong></a></li>
-                        <li><a href="human-ai/?chapter=8"><img src="assets/plates/b2-08.webp" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 8</span><strong>Protecting Human Capacity, Judgment and Skills</strong></a></li>
-                        <li><a href="human-ai/?chapter=9"><img src="assets/plates/b2-09.webp" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 9</span><strong>Evidence for Acceptance and Readiness</strong></a></li>
-                        <li><a href="human-ai/?chapter=10"><img src="assets/plates/b2-10.webp" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 10</span><strong>Trust in Practice: Putting FACTS to Work</strong></a></li>
-                        <li><a href="human-ai/?chapter=11"><img src="assets/plates/b2-11.webp" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 11</span><strong>When Agents Fail</strong></a></li>
-                        <li><a href="human-ai/?chapter=12"><img src="assets/plates/b2-12.webp" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 12</span><strong>From Velocity to Value</strong></a></li>
-                        <li><a href="human-ai/?chapter=13"><img src="assets/plates/b2-13.webp" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 13</span><strong>Your First 90 Days of Human–AI Leadership</strong></a></li>
+                        <li><a href="human-ai/?chapter=1"><img src="assets/plates/b2-01.webp" srcset="assets/plates/b2-01-small.webp 360w, assets/plates/b2-01.webp 840w" sizes="(max-width:600px) 120px, 280px" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 1</span><strong>From Assistants to Agents</strong></a></li>
+                        <li><a href="human-ai/?chapter=2"><img src="assets/plates/b2-02.webp" srcset="assets/plates/b2-02-small.webp 360w, assets/plates/b2-02.webp 840w" sizes="(max-width:600px) 120px, 280px" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 2</span><strong>The Velocity Trap Returns</strong></a></li>
+                        <li><a href="human-ai/?chapter=3"><img src="assets/plates/b2-03.webp" srcset="assets/plates/b2-03-small.webp 360w, assets/plates/b2-03.webp 840w" sizes="(max-width:600px) 120px, 280px" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 3</span><strong>Selecting Work for AI Agents</strong></a></li>
+                        <li><a href="human-ai/?chapter=4"><img src="assets/plates/b2-04.webp" srcset="assets/plates/b2-04-small.webp 360w, assets/plates/b2-04.webp 840w" sizes="(max-width:600px) 120px, 280px" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 4</span><strong>Who Decides When Agents Act?</strong></a></li>
+                        <li><a href="human-ai/?chapter=5"><img src="assets/plates/b2-05.webp" srcset="assets/plates/b2-05-small.webp 360w, assets/plates/b2-05.webp 840w" sizes="(max-width:600px) 120px, 280px" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 5</span><strong>Turning Business Intent into Delegated Work</strong></a></li>
+                        <li><a href="human-ai/?chapter=6"><img src="assets/plates/b2-06.webp" srcset="assets/plates/b2-06-small.webp 360w, assets/plates/b2-06.webp 840w" sizes="(max-width:600px) 120px, 280px" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 6</span><strong>Enforcing the Boundaries of Autonomy</strong></a></li>
+                        <li><a href="human-ai/?chapter=7"><img src="assets/plates/b2-07.webp" srcset="assets/plates/b2-07-small.webp 360w, assets/plates/b2-07.webp 840w" sizes="(max-width:600px) 120px, 280px" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 7</span><strong>Prioritising Work and Coordinating Handoffs</strong></a></li>
+                        <li><a href="human-ai/?chapter=8"><img src="assets/plates/b2-08.webp" srcset="assets/plates/b2-08-small.webp 360w, assets/plates/b2-08.webp 840w" sizes="(max-width:600px) 120px, 280px" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 8</span><strong>Protecting Human Capacity, Judgment and Skills</strong></a></li>
+                        <li><a href="human-ai/?chapter=9"><img src="assets/plates/b2-09.webp" srcset="assets/plates/b2-09-small.webp 360w, assets/plates/b2-09.webp 840w" sizes="(max-width:600px) 120px, 280px" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 9</span><strong>Evidence for Acceptance and Readiness</strong></a></li>
+                        <li><a href="human-ai/?chapter=10"><img src="assets/plates/b2-10.webp" srcset="assets/plates/b2-10-small.webp 360w, assets/plates/b2-10.webp 840w" sizes="(max-width:600px) 120px, 280px" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 10</span><strong>Trust in Practice: Putting FACTS to Work</strong></a></li>
+                        <li><a href="human-ai/?chapter=11"><img src="assets/plates/b2-11.webp" srcset="assets/plates/b2-11-small.webp 360w, assets/plates/b2-11.webp 840w" sizes="(max-width:600px) 120px, 280px" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 11</span><strong>When Agents Fail</strong></a></li>
+                        <li><a href="human-ai/?chapter=12"><img src="assets/plates/b2-12.webp" srcset="assets/plates/b2-12-small.webp 360w, assets/plates/b2-12.webp 840w" sizes="(max-width:600px) 120px, 280px" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 12</span><strong>From Velocity to Value</strong></a></li>
+                        <li><a href="human-ai/?chapter=13"><img src="assets/plates/b2-13.webp" srcset="assets/plates/b2-13-small.webp 360w, assets/plates/b2-13.webp 840w" sizes="(max-width:600px) 120px, 280px" alt="" width="480" height="320" loading="lazy" fetchpriority="low"><span>Chapter 13</span><strong>Your First 90 Days of Human–AI Leadership</strong></a></li>
                     </ol>
                 </div>
             </section>
@@ -1990,7 +1990,7 @@
                                 <div class="academy-chapter" :data-status="chapter.vip && !isVipMode ? 'vip' : chapter.status">
                                     <button type="button" class="academy-chapter-open" :data-chapter-id="chapter.id"
                                             @click="followChapterStep(chapter)">
-                                        <img class="plate" :src="'assets/plates/b1-' + String(chapter.id).padStart(2, '0') + '.webp'" alt="" width="480" height="320" loading="lazy">
+                                        <img class="plate" :src="'assets/plates/b1-' + String(chapter.id).padStart(2, '0') + '-small.webp'" alt="" width="480" height="320" loading="lazy">
                                         <span class="academy-chapter-number" aria-hidden="true" x-text="String(chapter.id).padStart(2, '0')"></span>
                                         <span class="academy-chapter-copy">
                                             <span class="sr-only" x-text="'Chapter ' + chapter.id + '. '"></span>
@@ -2519,17 +2519,17 @@
 
         <nav class="editorial-paths book-paths" aria-label="Explore learning and tools">
             <button type="button" @click="navigateToSection('academy')">
-                <img class="plate path-plate" src="assets/plates/academy.webp" alt="" width="480" height="320" loading="lazy">
+                <img class="plate path-plate" src="assets/plates/academy-small.webp" alt="" width="480" height="320" loading="lazy">
                 <span class="path-copy"><strong>Chapter Academy</strong><span>Lessons and quizzes by chapter</span></span>
                 <i class="fa-solid fa-arrow-right path-arrow" aria-hidden="true"></i>
             </button>
             <button type="button" @click="navigateToSection('radar')">
-                <img class="plate path-plate" src="assets/plates/radar.webp" alt="" width="480" height="320" loading="lazy">
+                <img class="plate path-plate" src="assets/plates/radar-small.webp" alt="" width="480" height="320" loading="lazy">
                 <span class="path-copy"><strong>Radar</strong><span>Diagnostics and assessments</span></span>
                 <i class="fa-solid fa-arrow-right path-arrow" aria-hidden="true"></i>
             </button>
             <button type="button" @click="navigateToSection('forge')">
-                <img class="plate path-plate" src="assets/plates/forge.webp" alt="" width="480" height="320" loading="lazy">
+                <img class="plate path-plate" src="assets/plates/forge-small.webp" alt="" width="480" height="320" loading="lazy">
                 <span class="path-copy"><strong>Forge</strong><span>Calculators and planning tools</span></span>
                 <i class="fa-solid fa-arrow-right path-arrow" aria-hidden="true"></i>
             </button>
@@ -2554,7 +2554,7 @@
                             <ol class="outline-chapters" role="list" :aria-label="section.title">
                                 <template x-for="(chapter, position) in section.chapters" :key="chapter.title">
                                     <li>
-                                        <img class="plate" x-show="section.firstChapter" :src="section.firstChapter ? 'assets/plates/b1-' + String(section.firstChapter + position).padStart(2, '0') + '.webp' : null" alt="" width="480" height="320" loading="lazy">
+                                        <img class="plate" x-show="section.firstChapter" :src="section.firstChapter ? 'assets/plates/b1-' + String(section.firstChapter + position).padStart(2, '0') + '-small.webp' : null" alt="" width="480" height="320" loading="lazy">
                                         <span class="outline-folio" x-text="section.firstChapter ? String(section.firstChapter + position).padStart(2, '0') : (position === 0 ? 'Pro.' : 'Intro.')"></span>
                                         <div>
                                             <h4 x-text="chapter.title"></h4><p x-text="chapter.content"></p>
@@ -24189,7 +24189,7 @@ END-IF."></textarea>
        }
    </script>
    <link rel="stylesheet" href="assets/amr-tilt.css?v=1">
-   <script defer src="js/mascot/amr-tilt.js?v=1"></script>
+   <script defer src="js/mascot/amr-tilt.js?v=2"></script>
    <script fetchpriority="low" src="js/mascot/amr-motion.js?v=gyro-2" defer></script>
    <script fetchpriority="low" src="js/mascot/amr-placement.js?v=11-1" defer></script>
    <script fetchpriority="low" src="js/mascot/amr-awareness.js?v=expressions-1" defer></script>

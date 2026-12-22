@@ -9,7 +9,7 @@ const root = new URL('./',self.location)
 // Keep one complete interface for slow return visits. The chapter and Academy
 // data cache survives interface updates, but a previous worker must not be
 // able to overwrite a new module with a response from its own installation.
-const interfaceCache = 'human-ai-interface-v25'
+const interfaceCache = 'human-ai-interface-v26'
 const bundle = new Set([
   './', 'book.js', 'book.css', 'academy.js', 'academy.css', 'media.js',
   'mentor.js', 'mentor.css', 'mentor-answers.js', 'mentor-voice.js',
@@ -18,10 +18,10 @@ const bundle = new Set([
 ].map(path=>new URL(path,root).href))
 const artCache = 'human-ai-companion-v1'
 const shared = new Set([
-  '/assets/series-art.css?v=5', '/js/series-art.js?v=5',
+  '/assets/series-art.css?v=6', '/js/series-art.js?v=6',
   '/assets/amr-network.css?v=mobile-2', '/js/amr-network.js', '/js/series-theme.js',
   '/js/mascot/amr-proportions.js?v=11-1',
-  '/assets/amr-tilt.css?v=1', '/js/mascot/amr-tilt.js?v=1',
+  '/assets/amr-tilt.css?v=1', '/js/mascot/amr-tilt.js?v=2',
   '/js/mascot/amr-gyro.js?v=2', '/js/mascot/amr-gyro-art.js?v=5',
   '/js/mascot/amr-skeleton.js?v=gyro-7',
   '/js/mascot/amr-natural-voice.js?v=series-1',
@@ -29,7 +29,7 @@ const shared = new Set([
   '/js/vendor/qrcode-generator-2.0.4.mjs'
 ])
 const atlas = /^\/assets\/companion\/(?:[a-z0-9-]+\/)?[a-z0-9-]+\.webp$/
-const plate = /^\/assets\/plates\/(?:b2-(?:0[1-9]|1[0-3]|tools|academy|radar|forge)|storey-[1-5])(?:\.webp|-relief\.webp\?v=4)$/
+const plate = /^\/assets\/plates\/(?:b2-(?:0[1-9]|1[0-3]|tools|academy|radar|forge)|storey-[1-5])(?:(?:-small)?\.webp|-relief(?:-small)?\.webp\?v=4)$/
 const figure = /^chapters\/(?:0[1-9]|1[0-3])-\d+\.png$/
 const asset = /^(?:[a-z0-9-]+\.(?:js|css)|extras\/index\.json|(?:chapters|extras)\/\d\d\.html|study\/\d\d\.json)$/
 

@@ -71,7 +71,12 @@ function picture({n,extra}) {
   image.className = n ? 'plate' : 'storey'
   image.loading = 'lazy'
   image.alt = ''
-  image.src = '../assets/plates/' + (n ? 'b2-' + padded(n) : 'storey-' + floor) + '.webp'
+  const at = '../assets/plates/' + (n ? 'b2-' + padded(n) : 'storey-' + floor)
+  if (floor) {
+    image.sizes = '(max-width:600px) 340px, 900px'
+    image.srcset = at + '-small.webp 1080w, ' + at + '.webp 1800w'
+  }
+  image.src = at + (n ? '-small.webp' : '.webp')
   return image
 }
 
@@ -133,7 +138,7 @@ function directory() {
     const li = document.createElement('li')
     const tool = tools[i] || {name:title,description:summary}
     li.innerHTML = `<a class="chapter-link" href="${link(n)}">
-      <img class="plate" src="../assets/plates/b2-${padded(n)}.webp" alt="" width="480" height="320" loading="lazy">
+      <img class="plate" src="../assets/plates/b2-${padded(n)}.webp" srcset="../assets/plates/b2-${padded(n)}-small.webp 360w, ../assets/plates/b2-${padded(n)}.webp 840w" sizes="(max-width:600px) 120px, 200px" alt="" width="480" height="320" loading="lazy">
       <span class="index">${padded(n)}</span>
       <span><strong>${label(n)}</strong><small>${view === 'tools' ? tool.description : summary}</small></span>
       <span class="go" aria-hidden="true">→</span></a>`

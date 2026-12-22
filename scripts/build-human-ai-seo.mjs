@@ -47,7 +47,7 @@ assert.equal(topics.length, chapters.length)
 
 function catalog() {
   const items = chapters.map(([name, intro], i) => `<li><a class="chapter-link" href="?chapter=${i+1}">
-    <img class="plate" src="../assets/plates/b2-${pad(i+1)}.webp" alt="" width="480" height="320" loading="lazy">
+    <img class="plate" src="../assets/plates/b2-${pad(i+1)}.webp" srcset="../assets/plates/b2-${pad(i+1)}-small.webp 360w, ../assets/plates/b2-${pad(i+1)}.webp 840w" sizes="(max-width:600px) 120px, 200px" alt="" width="480" height="320" loading="lazy">
     <span class="index">${pad(i+1)}</span>
     <span><strong>${escape(name)}</strong><small>${escape(intro)}</small></span>
     <span class="go" aria-hidden="true">→</span></a></li>`)
@@ -129,7 +129,7 @@ function chapterPage(n, [name, intro]) {
   assert.ok(outline.length)
   const neighbor = (i, label) => {
     const entry = chapters[i-1]
-    const plate = entry ? `<img class="plate" src="../assets/plates/b2-${pad(i)}.webp" alt="" width="480" height="320" loading="lazy">` : ''
+    const plate = entry ? `<img class="plate" src="../assets/plates/b2-${pad(i)}-small.webp" alt="" width="480" height="320" loading="lazy">` : ''
     return `<a href="${entry ? './?chapter='+i : './'}">${plate}<span><small>${label}</small>${escape(entry?.[0] || book)}</span></a>`
   }
   // The reading sequence includes part introductions once the app starts.
@@ -188,7 +188,7 @@ function chapterPage(n, [name, intro]) {
     .replace(/<title>.*?<\/title>/, () => meta(n, name, intro))
     .replace(/^\s*\/\/ The front page is complete.*\n/m, '')
     .replace(/document\.documentElement\.classList\.toggle\('opening'.*/, '')
-    .replace('<link rel="stylesheet" href="./book.css">', `<script>window.seriesScene = {name:'b2-${pad(n)}', file:fetch('/assets/plates/b2-${pad(n)}-relief.webp?v=4')}</script>`)
+    .replace('<link rel="stylesheet" href="./book.css">', `<script>window.seriesScene = {name:'b2-${pad(n)}', file:fetch('/assets/plates/b2-${pad(n)}-relief' + (matchMedia('(max-width: 600px)').matches ? '-small' : '') + '.webp?v=4')}</script>`)
     .replace('<noscript><style>.modes', () => `<style>${css}</style>\n  <noscript><style>.modes`)
     .replace('<body>', '<body data-view="read">')
     .replace(/<main id="content".*?<\/main>/s, () => main)

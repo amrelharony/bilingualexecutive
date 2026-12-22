@@ -2,7 +2,7 @@
    and chapter plates. Shared by the shelf, both books and the author page. */
 .art-field {
   --bank:#0d1836; --data:#064541; --signal:#ffc509;
-  position:relative; isolation:isolate; overflow:hidden; color:#f7f4eb;
+  position:relative; isolation:isolate; overflow:hidden; overflow:clip; color:#f7f4eb;
   background:linear-gradient(84.86deg,var(--bank) 50%,var(--data) 50%);
 }
 :root[data-theme="dark"] .art-field { --bank:#0b142d; --data:#053835; }
@@ -60,6 +60,13 @@
   transform:translateZ(calc(var(--thick) / 2 + .5px));
   background:linear-gradient(90deg,#0004,#fff2 2.5%,#0003 5%,transparent 9%),linear-gradient(112deg,#fff3,transparent 38%,transparent 70%,#0003);
 }
+/* The books turn as the page carries them past. */
+@property --turn { syntax:"<angle>"; inherits:true; initial-value:27deg; }
+@media (prefers-reduced-motion:no-preference) {
+  @supports (animation-timeline:view()) { .book-3d { animation:var(--spin,turn-right) linear both; animation-timeline:view(); animation-range:cover; } }
+}
+@keyframes turn-right { from { --turn:48deg; } to { --turn:8deg; } }
+@keyframes turn-left { from { --turn:-48deg; } to { --turn:-8deg; } }
 a:hover > .book-3d, a:focus-visible > .book-3d { transform:perspective(1300px) rotateX(1deg) rotateY(calc(var(--turn) * .3)) translateY(-4px); }
 
 /* Plates */
@@ -83,7 +90,7 @@ a:hover > .book-3d, a:focus-visible > .book-3d { transform:perspective(1300px) r
 #landing-page .volume-cover { transform:none; box-shadow:none; border-radius:2px; padding-inline:6%; }
 #landing-page .volume-cover::after { content:""; inset:auto 2% -1.1rem; height:1.5rem; border-radius:50%; background:radial-gradient(closest-side,#0a1a2e66,transparent); z-index:-1; }
 #landing-page .volume-main { isolation:isolate; }
-#landing-page .volume-two .book-3d { --turn:-27deg; }
+#landing-page .volume-two .book-3d { --turn:-27deg; --spin:turn-left; }
 
 /* The bank from the books, cut open. Every room is a link, placed in hundredths of the picture's height. */
 .bank-tour { margin-top:clamp(3rem,6vw,5.5rem); }
@@ -95,14 +102,34 @@ a:hover > .book-3d, a:focus-visible > .book-3d { transform:perspective(1300px) r
 .bank img { position:absolute; left:50%; height:100%; max-width:none; transform:translateX(-50%); }
 .bank::before, .bank img { -webkit-mask:linear-gradient(90deg,transparent,#000 9% 91%,transparent); mask:linear-gradient(90deg,transparent,#000 9% 91%,transparent); }
 .bank-rooms a {
-  position:absolute; left:calc(50% + var(--x) * var(--tall) / 100); top:calc(var(--y) * 1%); width:calc(var(--w) * var(--tall) / 100); height:calc(var(--h) * 1%);
+  --unit:calc(var(--z,1) * var(--tall) / 100);
+  position:absolute; left:calc(50% + (var(--x) - var(--cx,0)) * var(--unit)); top:calc(50% + (var(--y) - var(--cy,50)) * var(--unit)); width:calc(var(--w) * var(--unit)); height:calc(var(--h) * var(--unit));
   color:#fffdf4; transition:box-shadow .2s;
 }
 .bank-rooms b { position:absolute; left:0; top:0; min-width:1.7em; padding:.12em .35em; background:#0d1836; color:#ffc509; font:600 clamp(.68rem,1.1vw,.95rem)/1.35 var(--sans,Inter,Arial,sans-serif); text-align:center; font-variant-numeric:tabular-nums; }
 .bank-rooms span { position:absolute; inset:100% 0 auto; z-index:1; padding:.45em .7em .55em; background:#0d1836; pointer-events:none; font:500 clamp(.8rem,1.25vw,1.12rem)/1.2 var(--display); letter-spacing:-.01em; text-wrap:balance; opacity:0; transition:opacity .2s; }
 @media (hover:hover) { .bank-rooms a:hover { z-index:1; box-shadow:inset 0 0 0 2px #ffc509; } .bank-rooms a:hover b { background:#ffc509; color:#0d1836; } .bank-rooms a:hover span { opacity:1; } }
+/* On a touch screen a tap or a swipe walks into a room. A second tap opens its chapter. */
+.bank { touch-action:pan-y pinch-zoom; }
+.bank-rooms a { -webkit-tap-highlight-color:transparent; }
+.bank-rooms a.is-here { z-index:1; box-shadow:inset 0 0 0 2px #ffc509; }
+.bank-rooms .is-here b { background:#ffc509; color:#0d1836; font-size:.95rem; }
+.bank-rooms .is-here span { opacity:1; font-size:1.12rem; }
+.bank-rooms .is-here span::after { content:" \2192"; color:#ffc509; }
+.bank-out {
+  position:absolute; right:.75rem; top:.75rem; z-index:2; min-height:44px; padding:0 1rem; border:1px solid #ffffff59; border-radius:7px; background:#0d1836e6; color:#fffdf4;
+  font:600 .86rem/1 var(--sans,Inter,Arial,sans-serif); opacity:0; visibility:hidden; transition:opacity .25s,visibility .25s;
+}
+.bank-tilt { position:absolute; left:.75rem; top:.75rem; z-index:2; min-height:44px; padding:0 1.1rem; border:1px solid #ffffff59; border-radius:7px; background:#0d1836e6; color:#fffdf4; font:600 .86rem/1 var(--sans,Inter,Arial,sans-serif); white-space:nowrap; }
+.bank.is-inside .bank-tilt { display:none; }
+.bank.is-inside .bank-out { opacity:1; visibility:visible; }
+@media (hover:hover) and (pointer:fine) { .bank-out { display:none; } .bank-rooms .is-here span::after { content:none; } }
+.bank-touch { display:none; }
+@media (hover:none), (pointer:coarse) { .bank-touch { display:inline; } .bank-point { display:none; } }
 
 .plate-shelf { padding-top:1.4rem; }
+.plate-shelf a { border-radius:6px; }
+.plate-shelf a.is-here img { box-shadow:0 0 0 3px #ffc509; }
 .plate-shelf ol {
   display:grid; grid-auto-flow:column; grid-auto-columns:clamp(12.5rem,23vw,17.5rem); gap:1.1rem; margin:0; padding:0 0 1rem; list-style:none;
   overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x proximity; scrollbar-width:thin; scrollbar-color:var(--teal) transparent;
@@ -121,12 +148,12 @@ html:has(#hero.art-field) { overflow-x:hidden; }
 body:has(#hero.art-field) { overflow-x:clip; }
 #hero.art-field {
   --ink:#fffdf4; --teal:#c4fbec; --muted:#dfe9e6; --line:#ffffff66; --panel:#0e2f52; --on-teal:#14244c;
-  /* The page reserves a column for Amr on the right. Run the artwork beneath it. */
-  margin-inline:calc(50% - 50vw) calc(50% - 50vw - 8rem); padding-inline:calc(50vw - 50%) calc(50vw - 50% + 8rem);
+  /* Wide pages reserve a column for Amr on the right. Run the artwork beneath it, and no further. */
+  margin-inline:calc(50% - 50vw) calc(50% - 50vw - var(--mn-rail,0px) / 2); padding-inline:calc(50vw - 50%) calc(50vw - 50% + var(--mn-rail,0px) / 2);
   background:linear-gradient(84.86deg,var(--bank) 76%,var(--data) 76%);
 }
 #hero.art-field .primary { background:#ffc509; border-color:#ffc509; }
-#hero .jacket { box-shadow:none; border-radius:0; transform:perspective(1300px) rotateX(3deg) rotateY(-27deg); --turn:-27deg; --thick:clamp(12px,2.4vw,30px); }
+#hero .jacket { box-shadow:none; border-radius:0; transform:perspective(1300px) rotateX(3deg) rotateY(var(--turn)); --turn:-27deg; --spin:turn-left; --thick:clamp(12px,2.4vw,30px); }
 #hero.art-field .secondary:hover { background:#14406a; }
 #hero .actions .secondary, #hero .actions #intro { background:#14305c; }
 #hero ~ #library-list, #hero ~ #resume:not([hidden]) { margin-top:1.75rem; }
@@ -180,10 +207,10 @@ body:has(> main > .hero.art-field) { overflow-x:clip; }
 .hero.art-field .cta { background:#ffc509; color:#14244c; }
 .hero.art-field + .block { border-top:0; }
 .hero .jacket { transform:none; }
-.hero .jacket .book-3d { --turn:-27deg; }
+.hero .jacket .book-3d { --turn:-27deg; --spin:turn-left; }
 .hero.art-field .portrait img { box-shadow:none; outline:.45rem solid #fffdf4; }
 .cover .book-3d { --thick:14px; }
-.pair article + article .book-3d { --turn:-27deg; }
+.pair article + article .book-3d { --turn:-27deg; --spin:turn-left; }
 .contents li:has(.plate) { display:grid; grid-template-columns:minmax(6.4rem,38%) minmax(0,1fr); gap:0 1.3rem; padding:1.4rem 0 0; align-items:start; }
 .contents li:has(.plate)::before { position:static; grid-column:2; grid-row:1; }
 .contents li .plate { grid-row:1 / 3; }
@@ -233,9 +260,8 @@ body:has(> main > .hero.art-field) { overflow-x:clip; }
 @media (min-width:980px) { .edition-access:has(.access-art) { align-items:flex-start; } .edition-access:has(.access-art) > .relative { margin-left:clamp(0rem,6vw,8rem); max-width:32rem; } }
 @media (max-width:979px) { .access-art .relief-at { right:calc(50% - 6rem); top:0; height:18%; } }
 @media (max-width:619px) {
-  .app-shell .edition-collection.art-field, .academy-heading.art-field { grid-template-columns:minmax(0,1fr) 5.5rem; min-height:0; padding:1.1rem; }
-  .art-field .relief-at { height:6.5rem; grid-row:1; }
-  .app-shell .edition-collection.art-field .collection-feature { grid-column:1 / 3; justify-self:stretch; width:auto; }
+  .app-shell .edition-collection.art-field, .academy-heading.art-field { grid-template-columns:minmax(0,1fr); min-height:0; margin-inline:calc(50% - 50vw); padding:min(62vw,16rem) calc(50vw - 50%) 1.25rem; border-radius:0; }
+  .app-shell .edition-collection.art-field .collection-feature { grid-column:1; justify-self:stretch; width:auto; }
 }
 
 /* Academy: the next chapter's plate runs into its title panel. */
@@ -259,9 +285,11 @@ body:has(> main > .hero.art-field) { overflow-x:clip; }
   .hero.bio.art-field { --at:81%; --mid:20%; --size:108%; }
   .hero.volume.art-field { --at:80%; --mid:30%; --size:108%; }
   .editorial-book .book-intro.art-field { --at:82%; --mid:28%; --size:108%; --fade:90deg; }
-  .app-shell .edition-collection.art-field, .academy-heading.art-field { --at:82%; --mid:25%; --size:108%; }
-  .scene-head.art-field { grid-template-columns:minmax(0,1fr); padding:9.4rem 1.15rem 1.25rem; --at:50%; --mid:5.4rem; --size:13rem; --fade:180deg; }
-  .scene-head .relief-at { position:absolute; grid-area:auto; left:50%; top:1.6rem; width:6rem; height:7.4rem; margin-left:-3rem; }
+  /* The scene fills the top of the screen from edge to edge, and the words stand in its reflection. */
+  .scene-head.art-field { grid-template-columns:minmax(0,1fr); margin-inline:calc(50% - 50vw); padding:min(66vw,17rem) calc(50vw - 50%) 1.4rem; border-radius:0; }
+  .scene-head.art-field, .app-shell .edition-collection.art-field, .academy-heading.art-field { --at:50%; --mid:min(33vw,8.5rem); --size:min(76vw,19.5rem); --fade:0deg; }
+  :is(.scene-head,.edition-collection,.academy-heading) .relief-at { position:absolute; grid-area:auto; left:50%; top:min(33vw,8.5rem); width:1px; height:0; }
+  .chapter-plate { height:min(74vw,24rem); margin-inline:calc(50% - 50vw); border-radius:0; }
 }
 @media (max-width:979px) { .access-art { --at:50%; --mid:9%; --size:36%; } }
 
