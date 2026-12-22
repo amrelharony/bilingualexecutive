@@ -2372,6 +2372,7 @@
             <template x-if="$store.academy.quiz.score !== null">
                 <div>
                     <h3 class="study-question" tabindex="-1" x-text="$store.academy.quiz.score + ' of ' + $store.academy.quiz.answers.length + ' correct'"></h3>
+                    <div class="quiz-bridge" x-effect="drawQuizBridge($el)"></div>
                     <div role="alert" class="academy-save-warning" x-show="$store.academy.quiz.unsaved">
                         Score not saved. Free up browser storage and retry before closing.
                         <button type="button" class="study-primary" @click="$store.academy.finishQuiz()">Retry saving score</button>

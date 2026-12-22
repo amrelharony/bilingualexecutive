@@ -2365,6 +2365,17 @@ window.addEventListener('theme-changed', () => {
             const days = { weeks: academy.getHeatmapData(), chosen: academy.activityDay, today: academy.todayKey(), say: count => academy.actionLabel(count), choose: day => academy.selectActivityDay(day) };
             import(new URL('js/activity-city.js?v=1', document.baseURI)).then(({ draw }) => draw(host, days)).catch(() => { host.hidden = true; });
         },
+        // The quiz result as a bridge with a span for each question. A span opens its answer below.
+        drawQuizBridge(host) {
+            const { score, passed, answers } = Alpine.store('academy').quiz;
+            if (score === null) return;
+            const review = index => {
+                const answer = host.closest('.study-body').querySelectorAll('.study-review')[index];
+                if (answer) { answer.open = true; answer.querySelector('summary').focus(); answer.scrollIntoView({ block: 'nearest' }); }
+            };
+            const result = { passed: !!passed, answers: answers.map(answer => !!answer.isCorrect), review };
+            import(new URL('js/quiz-bridge.js?v=1', document.baseURI)).then(({ draw }) => draw(host, result)).catch(() => { host.hidden = true; });
+        },
         // The knowledge map as islands and bridges, above the same links as a list.
         drawIdeaMap(host) {
             const academy = Alpine.store('academy');

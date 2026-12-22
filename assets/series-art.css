@@ -294,6 +294,11 @@ body:has(#hero.art-field) { overflow-x:clip; }
 .academy-panel-title { font:1.6rem/1.2 var(--academy-serif); }
 .activity-totals { display:flex; flex-wrap:wrap; gap:.3rem 1rem; color:var(--academy-muted); font-size:.875rem; }
 .activity-totals b { color:var(--academy-ink,inherit); font-weight:650; }
+.quiz-bridge { margin:.9rem 0 1rem; }
+.quiz-bridge.model { aspect-ratio:2.1; }
+.study-frame .quiz-bridge button.model-note { min-width:0; min-height:0; padding:.34rem .6rem; border:0; border-radius:.2rem; font-size:.78rem; }
+.study-frame .quiz-bridge button.model-note:enabled:hover { background:#fff; }
+.quiz-bridge[hidden], .quiz-bridge.is-missing { display:none; }
 .activity-city { margin-bottom:1.1rem; }
 .activity-city.model { aspect-ratio:2.5; }
 .activity-city[hidden], .activity-city.is-missing { display:none; }
@@ -506,7 +511,7 @@ body:has(> main > .hero.art-field) { overflow-x:clip; }
 .model-note.is-foot { padding:.24rem .4rem; font-size:.7rem; }
 .model-note.is-foot:not(.is-gold) { background:rgb(10 19 48/.76); }
 @media (prefers-reduced-motion:reduce) { .model canvas, .model-notes { transition:none; } }
-@media (max-width:600px) { .model:not(.tool-city,.idea-map,.activity-city,.course-bank,.vault-door) { aspect-ratio:6/5; } .idea-map.model { aspect-ratio:.92; } .activity-city.model { aspect-ratio:1.25; } .model:not(.tool-city) .model-note { font-size:.7rem; padding:.28rem .4rem; } }
+@media (max-width:600px) { .model:not(.tool-city,.idea-map,.quiz-bridge,.activity-city,.course-bank,.vault-door) { aspect-ratio:6/5; } .idea-map.model { aspect-ratio:.92; } .activity-city.model { aspect-ratio:1.25; } .quiz-bridge.model { aspect-ratio:1.6; } .model:not(.tool-city) .model-note { font-size:.7rem; padding:.28rem .4rem; } }
 
 /* The tool lists of Book 1 as a city. */
 .tool-city-frame { margin:18px 0 0; }
