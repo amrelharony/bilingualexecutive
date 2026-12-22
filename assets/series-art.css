@@ -281,6 +281,15 @@ body:has(#hero.art-field) { overflow-x:clip; }
 /* Knowledge map */
 .idea-map-frame { margin:1rem 0 1.4rem; }
 .idea-map.model { aspect-ratio:2.35; }
+/* The certificate as it will print, with the reader's own name */
+.certificate-face { position:relative; max-width:44rem; margin:0 0 1rem; container-type:inline-size; border-radius:.3rem; overflow:hidden; box-shadow:0 .5rem 1.6rem rgb(5 18 30 / .35); }
+.certificate-face img { display:block; width:100%; height:auto; aspect-ratio:1100/778; }
+.certificate-face > div { position:absolute; left:44%; right:7%; top:14.5%; display:grid; justify-items:center; text-align:center; color:#485f5b; font-size:1.42cqw; line-height:1.25; }
+.certificate-face small { font-size:1.4cqw; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:#075650; }
+.certificate-face b { margin:2.6cqw 0 5cqw; font:400 3.4cqw/1.1 var(--academy-serif); color:#14244c; }
+.certificate-face strong { max-width:100%; margin:1.8cqw 0 4cqw; overflow-wrap:anywhere; font:700 3.7cqw/1.05 var(--academy-serif); color:#075650; }
+.certificate-face em { margin-top:1.3cqw; font:italic 400 2cqw/1.2 var(--academy-serif); color:#14244c; }
+
 /* Activity and analytics panels */
 .academy-panel-title { font:1.6rem/1.2 var(--academy-serif); }
 .activity-totals { display:flex; flex-wrap:wrap; gap:.3rem 1rem; color:var(--academy-muted); font-size:.875rem; }

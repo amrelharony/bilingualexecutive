@@ -37074,34 +37074,43 @@ TONE: Expert but accessible. Use analogies. Be specific to banking, not generic.
             const w = doc.internal.pageSize.getWidth();
             const h = doc.internal.pageSize.getHeight();
             const name = this.certificate.name?.trim() || 'Executive Leader';
+            // The words stand on the engraved sheet, right of the picture of the bank.
+            const middle = 202;
+            const ink = [20, 36, 76], green = [7, 86, 80], quiet = [72, 95, 91];
 
-            doc.setFillColor(15, 23, 42);
+            doc.setFillColor(252, 248, 236);
             doc.rect(0, 0, w, h, 'F');
+            try {
+                const sheet = await fetch(new URL('assets/certificate.jpg?v=1', document.baseURI));
+                if (!sheet.ok) throw new Error('No certificate sheet');
+                doc.addImage(new Uint8Array(await sheet.arrayBuffer()), 'JPEG', 0, 0, w, h);
+            } catch {
+                // Without the picture the certificate is still complete, with a plain frame.
+                doc.setDrawColor(...ink);
+                doc.setLineWidth(1.5);
+                doc.rect(112, 10, w - 122, h - 20);
+            }
 
-            doc.setDrawColor(74, 222, 128);
-            doc.setLineWidth(1.5);
-            doc.rect(10, 10, w - 20, h - 20);
-            doc.rect(14, 14, w - 28, h - 28);
-
-            doc.setTextColor(74, 222, 128);
-            doc.setFontSize(14);
+            doc.setTextColor(...green);
+            doc.setFontSize(12);
             doc.setFont('helvetica', 'bold');
-            doc.text('CERTIFICATE OF COMPLETION', w / 2, 35, { align: 'center' });
+            doc.text('CERTIFICATE OF COMPLETION', middle, 35, { align: 'center' });
 
-            doc.setTextColor(241, 245, 249);
-            doc.setFontSize(28);
-            doc.text('The Bilingual Executive Academy', w / 2, 55, { align: 'center' });
+            doc.setTextColor(...ink);
+            doc.setFont('times', 'normal');
+            doc.setFontSize(29);
+            doc.text('The Bilingual Executive Academy', middle, 53, { align: 'center' });
 
             doc.setFontSize(12);
             doc.setFont('helvetica', 'normal');
-            doc.setTextColor(148, 163, 184);
-            doc.text('This certifies that', w / 2, 75, { align: 'center' });
+            doc.setTextColor(...quiet);
+            doc.text('This certifies that', middle, 75, { align: 'center' });
 
-            doc.setFont('helvetica', 'bold');
-            doc.setTextColor(244, 114, 182);
+            doc.setFont('times', 'bold');
+            doc.setTextColor(...green);
             const complex = needsShaping(name);
-            const maxWidth = w - 48;
-            let size = 24;
+            const maxWidth = 142;
+            let size = 32;
             let shaped = shapedText(size, true);
             doc.setFontSize(size);
             while (size > 16 && (complex ? shaped.width(name) : doc.getTextWidth(name)) > maxWidth) {
@@ -37114,28 +37123,33 @@ TONE: Expert but accessible. Use analogies. Be specific to banking, not generic.
                 return;
             }
             lines.forEach((line, index) => {
-                const y = lines.length === 1 ? 92 : 88 + index * 8;
-                if (complex) shaped.draw(doc, line, w / 2, y, 'center', '#f472b6');
-                else doc.text(line, w / 2, y, { align: 'center' });
+                const y = lines.length === 1 ? 94 : 89 + index * 8;
+                if (complex) shaped.draw(doc, line, middle, y, 'center', '#075650');
+                else doc.text(line, middle, y, { align: 'center' });
             });
-            doc.setFont('helvetica', 'normal');
 
-            doc.setFontSize(11);
-            doc.setTextColor(148, 163, 184);
-            doc.text('has successfully completed all 10 chapters of', w / 2, 108, { align: 'center' });
-            doc.text('"The Bilingual Executive: How to Build the Agile Bank"', w / 2, 116, { align: 'center' });
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(12);
+            doc.setTextColor(...quiet);
+            doc.text('has successfully completed all 10 chapters of', middle, 112, { align: 'center' });
+            doc.setFont('times', 'italic');
+            doc.setFontSize(17);
+            doc.setTextColor(...ink);
+            doc.text('The Bilingual Executive: How to Build the Agile Bank', middle, 122, { align: 'center' });
 
             const quizScores = this.getQuizScores();
             const avgScore = Object.values(quizScores).reduce((sum, s) => sum + (s.best || 0), 0) / Math.max(Object.keys(quizScores).length, 1);
             const count = Object.keys(quizScores).length;
             const scoreLabel = count ? `Mean of best quiz scores ${Math.round(avgScore)}% (${count} of 10 quizzes attempted)` : 'No quizzes attempted';
-            doc.text(scoreLabel, w / 2, 132, { align: 'center' });
-            doc.text('10 of 10 chapters complete  |  ' + new Date().toLocaleDateString('en-GB'), w / 2, 140, { align: 'center' });
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(11);
+            doc.setTextColor(...quiet);
+            doc.text(scoreLabel, middle, 142, { align: 'center' });
+            doc.text('10 of 10 chapters complete  |  ' + new Date().toLocaleDateString('en-GB'), middle, 150, { align: 'center' });
 
             const certId = `BEA-${Date.now().toString(36).toUpperCase()}`;
             doc.setFontSize(8);
-            doc.setTextColor(100, 116, 139);
-            doc.text(`Certificate ID: ${certId}`, w / 2, h - 20, { align: 'center' });
+            doc.text(`Certificate ID: ${certId}`, 122, 188);
 
             doc.save(`Bilingual_Executive_Certificate_${name.replace(/\s+/g, '_')}.pdf`);
             this.logActivity('certificate_generated');

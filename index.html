@@ -1811,6 +1811,12 @@
                     </div>
                     <progress aria-label="Course completion" :value="$store.academy.completedCount" :max="$store.academy.totalChapters || 1"></progress>
                     <div x-show="$store.academy.isCertificateEligible" class="academy-certificate">
+                        <figure class="certificate-face" role="img" :aria-label="'Your certificate, made out to ' + ($store.academy.certificate.name.trim() || 'Executive Leader')">
+                            <img src="assets/certificate-small.webp?v=1" alt="" width="1100" height="778" loading="lazy">
+                            <div aria-hidden="true"><small>Certificate of completion</small><b>The Bilingual Executive Academy</b><span>This certifies that</span>
+                                <strong dir="auto" x-text="$store.academy.certificate.name.trim() || 'Executive Leader'"></strong>
+                                <span>has successfully completed all 10 chapters of</span><em>The Bilingual Executive: How to Build the Agile Bank</em></div>
+                        </figure>
                         <label for="academy-certificate-name">Name on your certificate</label>
                         <span role="status" x-text="$store.academy.certificate.status"></span>
                         <div>
