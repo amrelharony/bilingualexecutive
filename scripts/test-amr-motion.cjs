@@ -1551,8 +1551,14 @@ test('gyro gestures omit exaggerated faces and keep both eyes inside the rigid p
             art.connect(host,{read:()=>({x,y,z,vx:0,vy:0,vz:0})});
             let m;
             for(let t=0;t<900;t+=40)m=art.follow(host,t);
-            const [a,b,c,d]=rig.sample(bound,0,1,m.neckX,m.neckY,null,null,0,m.chest,0,
-                {angle:m.turn,dip:m.dip},null,m)[3];
+            const pose=rig.sample(bound,0,1,m.neckX,m.neckY,null,null,0,m.chest,0,
+                {angle:m.turn,dip:m.dip},null,m);
+            assert.ok(m.knees<=3.8 && m.heel<=.108);
+            const jointX=([a,b,c],[u,v])=>a*u-b*v+c;
+            const [k1,k2]=bound.p.slice(9,11);
+            const stance=jointX(pose[10],k1)-jointX(pose[18],k2);
+            assert.ok(Math.abs(stance-(k1[0]-k2[0]))<4,'preserve the drawn knee spacing');
+            const [a,b,c,d]=pose[3];
             const move=([u,v])=>[a*u-b*v+c,b*u+a*v+d];
             const [left,right]=bound.detail.eyes.map(eye=>eye.iris);
             assert.ok(Math.abs(distance(move(left),move(right))-distance(left,right))<1e-6);

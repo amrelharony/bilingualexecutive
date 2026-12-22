@@ -17,7 +17,9 @@
     }
     track('pitch-forward','eyes-down','0162610',[100,125,290,270,320,125,155],6);
     track('pitch-back','eyes-up','014656410',[75,100,155,195,270,230,170,120,125],5);
-    track('twist','startle','06234567',[85,150,175,265,345,125,145,155],3);
+    // Catch the turn with both hands, take one short step, then settle
+    // back on both feet while the hands are still raised.
+    track('twist','startle','06234267',[85,150,315,165,155,305,145,165],3);
     function motion(pose,beat,u) {
         const t=tracks[pose];
         if (!t) return;
@@ -132,8 +134,10 @@
         if (effort+opening<.015) return;
         const step=limit(weight-.49*shift);
         return {balance:true,gazeX,gazeY,neckX,neckY,roll,chest,arm,hand,shift,opening,
-            weight:5.65*weight,knees:3.65*Math.abs(weight)+4.55*Math.max(0,shift)+.75*opening,
-            heel:.155*Math.abs(step),freeSide:step<0?0:1,
+            // A diagonal is one weight transfer. Adding two crouches here
+            // shortens the painted shins when both axes are near the limit.
+            weight:4.2*weight,knees:Math.min(3.8,Math.hypot(2.35*weight,2.8*Math.max(0,shift))+.35*opening),
+            heel:.108*Math.abs(step),freeSide:step<0?0:1,
             palms:.19*opening,spread:1.06*opening,
             mood:neckY>.31?'focused':neckY<-.31?'delighted':Math.abs(roll)>.35?'surprised':'curious',
             lift:.58*effort-.54*neckY,turn:.116*roll-.045*neckX,
