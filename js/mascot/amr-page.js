@@ -525,6 +525,10 @@
         // A raised wrist can overlap the head. Choose the nearer visible joint.
         const wrist=Math.min(...(points?.slice(5,7)||[]).filter(Boolean).map(pt=>distance(pt,.115,.105)));
         if (wrist<=1 && wrist<head) return 'high-five';
+        // The ears sit either side of the face just below the eye line.
+        // Preserve the centre for head pats, and wrists for a high five.
+        const [cx,cy]=points?.[0] || [.5,.174];
+        if (window.AmrActions?.holds?.ear && Math.abs(px-cx)>.082 && Math.abs(px-cx)<.212 && py>=cy-.025 && py<cy+.119) return 'ear';
         if (head<=1) return 'pat';
         const ankles=points?.slice(11) || [[.4,.895],[.60,.895]];
         if (ankles.filter(Boolean).some(([x,y])=>near([x,y+.045],.125,.064))) return 'poked';
@@ -630,7 +634,7 @@
                     const pose = response.release;
                     gesturePose(pose,window.AmrArt?.preview?.(pose)?.duration || 2100);
                 } else gesturePose(hold,playful()?1040:900);
-                window.AmrInteractions?.record?.(hold==='high-five'?'highFive':'pat');
+                if (hold==='high-five' || hold==='pat') window.AmrInteractions?.record?.(hold==='high-five'?'highFive':'pat');
                 window.AmrAwareness?.played(hold);
             }
         } else if (animated() && !important()) {

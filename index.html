@@ -227,7 +227,7 @@
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/companion-sprites.css?v=scene-1">
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/amr-page.css?v=audit-168-1">
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/amr-life.css?v=stories-1">
-    <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/amr-motion-setup.css?v=1">
+    <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/amr-motion-setup.css?v=tilt-2">
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/amr-moments.css?v=express-1">
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/amr-study.css?v=life-1">
     <link rel="stylesheet" href="assets/reading-room.css?v=calm-1">
@@ -664,12 +664,12 @@
                     <span class="sidebar-icon"><i class="fa-regular fa-eye" aria-hidden="true"></i></span>
                 </button>
                 <button type="button" class="sidebar-item" data-amr-tilt hidden aria-pressed="false">
-                    <span class="sidebar-label" data-tilt-label>Enable tilt</span>
+                    <span class="sidebar-label" data-tilt-label>Allow tilt</span>
                     <span class="sidebar-icon"><i class="fa-solid fa-mobile-screen" aria-hidden="true"></i></span>
                 </button>
                 <h2 class="setting-section">Amr</h2>
                 <details class="amr-settings-group" id="amr-behavior-settings" x-effect="if (!open) $el.open = false">
-                    <summary class="sidebar-item"><span class="sidebar-label">Amr’s behavior</span><i class="fa-solid fa-sliders" aria-hidden="true"></i></summary>
+                    <summary class="sidebar-item"><span class="sidebar-label">Amr settings</span><i class="fa-solid fa-sliders" aria-hidden="true"></i></summary>
                     <div class="amr-modes">
                         <label for="amr-personality">Personality</label>
                         <select id="amr-personality" data-amr-personality-picker aria-describedby="amr-personality-info">
@@ -679,13 +679,7 @@
                             <option value="silent">Silent</option>
                         </select>
                         <p id="amr-personality-info" aria-live="polite"></p>
-                        <label for="amr-style">Interaction style</label>
-                        <select id="amr-style" aria-describedby="amr-style-info">
-                            <option value="professional">Professional</option>
-                            <option value="balanced" selected>Balanced</option>
-                            <option value="playful">Playful</option>
-                            <option value="quiet">Quiet</option>
-                        </select>
+                        <label class="sidebar-item" for="amr-style">Reduce Amr’s motion <input type="checkbox" id="amr-style" aria-describedby="amr-style-info"></label>
                         <p id="amr-style-info" aria-live="polite"></p>
                         <label class="sidebar-item" for="amr-economy">Lighter animation <input type="checkbox" id="amr-economy" aria-describedby="amr-economy-info"></label>
                         <p id="amr-economy-info">Use less processing power. Amr also adapts to Data Saver and slow frames.</p>
@@ -707,7 +701,7 @@
                             <button type="button" class="sidebar-item" id="amr-focus" aria-pressed="false">Focus for 30 minutes</button>
                             <p id="amr-pause-info" aria-live="polite"></p>
                         </div>
-                        <p data-amr-hold-tips>Tap Amr to chat. Tap his portrait to continue a scene. Hold his hand for a high-five, his head for a pat or his shoes for a surprise. Inside a tool, hold him for a demo. Drag or use arrow keys to move him.</p>
+                        <p data-amr-hold-tips>Tap Amr to chat. Tap his portrait to continue a scene. Hold his hand for a high-five, his hair for a pat, beside his ear for a listening gesture or his shoes for a surprise. Inside a tool, hold him for a demo. Drag or use arrow keys to move him.</p>
                         <button type="button" class="sidebar-item" data-amr-surprise @click="open = false">
                             <span class="sidebar-label">Surprise me</span><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
                         </button>
@@ -24051,7 +24045,7 @@ END-IF."></textarea>
    <script fetchpriority="low" src="js/mascot/amr-behavior.js?v=11-1" defer></script>
    <script fetchpriority="low" src="js/mascot/amr-progress.js?v=11-1" defer></script>
    <script fetchpriority="low" src="js/mascot/amr-tool-activity.js?v=audit-168-1" defer></script>
-   <script fetchpriority="low" src="js/mascot/amr-coach.js?v=ux36-3" defer></script>
+   <script fetchpriority="low" src="js/mascot/amr-coach.js?v=human-1" defer></script>
    <script fetchpriority="low" src="js/mascot/amr-scenarios.js?v=ux36-1" defer></script>
    <script fetchpriority="low" src="js/mascot/amr-sync-settings.js?v=ux36-1" defer></script>
    <dialog id="amr-qr-dialog" class="amr-pair-sheet" aria-labelledby="amr-qr-heading">
@@ -24091,25 +24085,25 @@ END-IF."></textarea>
        <span class="amr-page-note" aria-hidden="true" hidden></span>
    </aside>
    <script fetchpriority="low" src="js/mascot/amr-scenes.js?v=stories-1" defer></script>
-   <script fetchpriority="low" src="js/mascot/amr-actions.js?v=natural-1" defer></script>
+   <script fetchpriority="low" src="js/mascot/amr-actions.js?v=human-1" defer></script>
    <script fetchpriority="low" src="js/mascot/amr-effects.js?v=ten-1" defer></script>
    <script fetchpriority="low" src="js/mascot/amr-character.js?v=companion-2" defer></script>
    <script fetchpriority="low" src="js/mascot/amr-proportions.js?v=11-1" defer></script>
-   <script fetchpriority="low" src="js/mascot/amr-skeleton.js?v=11-1" defer></script>
-   <script fetchpriority="low" src="js/mascot/amr-studio.js?v=11-1" defer></script>
+   <script fetchpriority="low" src="js/mascot/amr-skeleton.js?v=human-1" defer></script>
+   <script fetchpriority="low" src="js/mascot/amr-studio.js?v=human-1" defer></script>
    <script fetchpriority="low" src="js/mascot/amr-moments.js?v=stories-1" defer></script>
    <script fetchpriority="low" src="js/mascot/amr-packs.js?v=stories-1" defer></script>
    <script fetchpriority="low" src="js/mascot/amr-context.js?v=stories-1" defer></script>
    <script fetchpriority="low" src="js/mascot/amr-stories.js?v=stories-1" defer></script>
    <script fetchpriority="low" src="js/mascot/amr-art.js?v=props-2" defer></script>
-   <script fetchpriority="low" src="js/mascot/amr-gallery.js?v=expressions-1" defer></script>
+   <script fetchpriority="low" src="js/mascot/amr-gallery.js?v=human-1" defer></script>
    <script fetchpriority="low" src="js/mascot/amr-interactions.js?v=expressions-1" defer></script>
    <script fetchpriority="low" src="js/mascot/amr-rest.js?v=stories-1" defer></script>
-   <script fetchpriority="low" src="js/mascot/amr-life.js?v=audit-168-1" defer></script>
+   <script fetchpriority="low" src="js/mascot/amr-life.js?v=human-1" defer></script>
    <script fetchpriority="low" src="js/mascot/amr-dialogue.js?v=amr-audit-2" defer></script>
    <script fetchpriority="low" src="js/mascot/amr-natural-voice.js?v=male-2" defer></script>
-   <script fetchpriority="low" src="js/mascot/mascot-loader.js?v=ux36-3" defer></script>
-   <script fetchpriority="low" src="js/mascot/amr-page.js?v=ux36-1" defer></script>
+   <script fetchpriority="low" src="js/mascot/mascot-loader.js?v=human-1" defer></script>
+   <script fetchpriority="low" src="js/mascot/amr-page.js?v=human-1" defer></script>
    <script>
        // The phone check is opt-in and uses the regular tilt and chat controls.
        if (new URLSearchParams(location.search).get('amr-check') === '1') {
@@ -24117,14 +24111,16 @@ END-IF."></textarea>
            section.id = 'amr-phone-check';
            section.setAttribute('aria-label','Amr phone check');
            section.hidden = true;
-           section.innerHTML = '<button type="button" data-amr-tilt hidden aria-pressed="false"><span data-tilt-label>Enable tilt</span></button>';
+           section.innerHTML = '<button type="button" data-amr-tilt hidden aria-pressed="false"><span data-tilt-label>Allow tilt</span></button>';
            document.currentScript.before(section);
            const check = document.createElement('script');
-           check.src = 'js/mascot/amr-phone-check.js?v=express-1';
+           check.src = 'js/mascot/amr-phone-check.js?v=human-1';
            document.head.appendChild(check);
        }
    </script>
-   <script fetchpriority="low" src="js/mascot/amr-motion.js?v=natural-3" defer></script>
+   <link rel="stylesheet" href="assets/amr-tilt.css?v=1">
+   <script defer src="js/mascot/amr-tilt.js?v=1"></script>
+   <script fetchpriority="low" src="js/mascot/amr-motion.js?v=human-1" defer></script>
    <script fetchpriority="low" src="js/mascot/amr-placement.js?v=11-1" defer></script>
    <script fetchpriority="low" src="js/mascot/amr-awareness.js?v=expressions-1" defer></script>
    <script fetchpriority="low" src="js/mascot/amr-milestones.js?v=stories-1" defer></script>

@@ -1688,7 +1688,7 @@
       const match = key.length > 1 && window.AmrGallery?.list()?.find(s => s.label.toLowerCase().includes(key) || s.id.startsWith(key));
       return match ? 'Scene unavailable. Try /play ' + match.id + ' for ' + match.label + '.' : 'Scene unavailable. Try /play or choose one from Scenes.';
     }
-    if (!responsivePortrait()) return 'Motion is off. Choose Balanced or Playful and check reduced motion.';
+    if (!responsivePortrait()) return 'Motion is off. Check reduced motion in your device and Amr settings.';
     window.AmrInteractions?.record?.('played');
     if (dance) {
       for (const beat of ['wave','cheer','spin']) window.AmrArt?.warm?.(beat,{complete:true});

@@ -9,7 +9,7 @@
         'high-five-together': 'Hold his jacket, then release.',
         'friendly-pat': 'Hold his head, then release.',
         'shoe-hop': 'Hold either shoe, then release.',
-        'pickup-wave': 'With Playful and tilt on, lift your phone after 12 seconds lying flat.',
+        'pickup-wave': 'With tilt on, lift your phone after 12 seconds lying flat.',
         'pickup-book': 'Set your phone down briefly and lift it again.'
     };
     const groups = {

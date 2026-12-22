@@ -3,7 +3,7 @@
 // A slow joint map must never block chat, tapping or the first illustration.
 const rigReady = Promise.all([
   import('../js/mascot/amr-proportions.js?v=11-1'),
-  import('../js/mascot/amr-skeleton.js?v=11-1')
+  import('../js/mascot/amr-skeleton.js?v=human-1')
 ]).then(() => true, () => false)
 
 // In chapter order. Each tool sheet has rest, reach, use, show, approve and inspect.
@@ -30,6 +30,8 @@ const gestures = {
   talk: clip('executive/dialogue', '012101354', [140, 165, 135, 180, 130, 155, 210, 525, 730], 5),
   quiz: clip('life/study', '1231', [260, 460, 920, 320], 3),
   watch: clip('amr-motion-idle', '12367', [200, 480, 380, 230, 320], 2),
+  ear: clip('amr-motion-curious', '01234567', [85,115,140,125,550,190,330,200], 4),
+  shoe: clip('amr-motion-land', '75432101234567', [70,110,130,100,90,125,155,125,85,140,120,155,310,200], 3),
   pat: clip('amr-motion-pat', '01234567', [85, 105, 140, 290, 455, 305, 255, 260], 4),
   'high-five': clip('amr-motion-high-five', '01234567', [70, 100, 130, 230, 310, 165, 135, 185], 3),
   'pickup-book': clip('life/coach', '45676', [250, 180, 250, 1120, 290], 7),
@@ -83,7 +85,7 @@ function cellAt(file, index) {
 
 // Called only while enabled, visible and outside reduced-motion mode. Permission
 // is handled by the settings UI. No samples leave this closure.
-function followDevice(figure, gesture, playful = false) {
+function followDevice(figure, gesture, playful = false, grant = true) {
   const rad = Math.PI / 180
   let baseline, upright, gravitySign, lastLean, orientation
   let flat = false, lastGesture = -Infinity, lastPickup = -Infinity
@@ -100,7 +102,7 @@ function followDevice(figure, gesture, playful = false) {
     gesture(pose)
   }
   function screenAngle() {
-    return (screen.orientation?.angle ?? window.orientation ?? 0) * rad
+    return (window.AmrTilt?.screenAngle() ?? screen.orientation?.angle ?? window.orientation ?? 0) * rad
   }
   function playTurn(angles, up, z) {
     const now = performance.now()
@@ -228,8 +230,8 @@ function followDevice(figure, gesture, playful = false) {
       }
     }
   }
-  window.addEventListener('deviceorientation', tilt, { passive: true })
-  window.addEventListener('devicemotion', move, { passive: true })
+  if (grant === true || grant.orientation) window.addEventListener('deviceorientation', tilt, { passive: true })
+  if (grant === true || grant.motion) window.addEventListener('devicemotion', move, { passive: true })
   return () => {
     window.removeEventListener('deviceorientation', tilt)
     window.removeEventListener('devicemotion', move)
@@ -344,7 +346,11 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
     ignoreClickUntil = 0
     if (!expressive() || button.inert || held || button.closest?.('#mentor-chat')) return
     const box = sprite.getBoundingClientRect()
-    const pose = event.clientY < box.top + box.height * .36 ? 'pat' : 'high-five'
+    const x = (event.clientX-box.left)/box.width, y = (event.clientY-box.top)/box.height
+    const ear = Math.abs(x-.5) > .082 && Math.abs(x-.5) < .212 && y >= .15 && y < .29
+    const pose = ear ? 'ear' : y < .36 ? 'pat' : y > .84 ? 'shoe' : 'high-five'
+    // Warm the exact contact sheet inside the hold delay, never on scroll.
+    load(poses[pose].file)
     const controller = new AbortController()
     const options = {signal:controller.signal, capture:true, passive:true}
     const delay = setTimeout(() => {
@@ -382,7 +388,7 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
     if (motion && !destroyed && visible && !document.hidden && !quiet()) {
       stopMotion ||= followDevice(figure, pose => {
         if (canNotice()) react(pose)
-      }, style === 'playful')
+      }, style !== 'professional', motion)
     } else {
       stopMotion?.()
       stopMotion = undefined
@@ -390,9 +396,23 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
   }
   // Ambient cues never queue behind a result, a voice session or a dialog.
   // One small page turn after a long pause, then wait for real activity.
+  // A deliberate pause over Amr invites him to listen. Fast pointer
+  // passes, scrolling, form edits and chat never queue a response.
+  let attention, lastAttention=-Infinity
+  function withdraw() { clearTimeout(attention) }
+  function notice(event) {
+    withdraw()
+    if (event.pointerType === 'touch' || !canNotice() || performance.now()-lastAttention<12000) return
+    attention=setTimeout(()=>{
+      if (!canNotice() || !button.matches(':hover,:focus-visible')) return
+      lastAttention=performance.now()
+      react('ear')
+    },950)
+  }
   let idleTimer, selectionTimer, endTimer, completed = false, noticedOffline = false
   let lastHighlight = -Infinity
   function activity() {
+    withdraw()
     clearTimeout(idleTimer)
     clearTimeout(endTimer)
     clearTimeout(selectionTimer)
@@ -446,6 +466,10 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
   const listeners = new AbortController()
   const options = {signal:listeners.signal, passive:true}
   button.addEventListener('pointerdown', contact, options)
+  button.addEventListener('pointerenter', notice, options)
+  button.addEventListener('pointerleave', withdraw, options)
+  button.addEventListener('focus', notice, options)
+  button.addEventListener('blur', withdraw, options)
   button.addEventListener('click', afterPress, {capture:true, signal:listeners.signal})
   button.addEventListener('contextmenu', menu, {signal:listeners.signal})
   for (const type of ['pointerdown', 'keydown', 'input']) document.addEventListener(type, activity, options)
@@ -468,12 +492,13 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
       reset()
     },
     setMotion(enabled) {
-      motion = !!enabled
+      motion = enabled
       syncMotion()
       if (!motion && ['pickup', 'pickup-book', 'shake', 'spin', 'peek', 'look-around'].includes(current?.pose)) react('rest')
     },
     destroy() {
       destroyed = true
+      withdraw()
       endPress(true)
       listeners.abort()
       clearTimeout(timer)

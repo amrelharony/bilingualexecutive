@@ -77,7 +77,7 @@ class Element extends EventTarget {
   style={setProperty(){},removeProperty(){}}
   setAttribute(){}
   append(child){this.child=child}
-  getBoundingClientRect(){return {top:0,height:100}}
+  getBoundingClientRect(){return {top:0,left:0,width:75,height:100}}
   remove(){}
 }
 const flush = () => new Promise(resolve=>setImmediate(resolve))
@@ -120,6 +120,17 @@ test('Taps chat, holds pause at contact, cancelled touches and quiet mode stay s
     await flush()
     await advance(320)
     assert.equal(sprite.dataset.frame,'amr-motion-'+pose+':4')
+    figure.react('rest')
+    await flush()
+  }
+  for (const [clientX,clientY,pose] of [[29,22,'ear'],[37,90,'shoe']]) {
+    const target={...point(clientY),clientX}
+    event(button,'pointerdown',target)
+    await advance(465)
+    for(let n=0;n<5;n++)await advance(330)
+    assert.equal(sprite.dataset.pose,pose)
+    event(document,'pointerup',target)
+    assert.equal(click(),true)
     figure.react('rest')
     await flush()
   }

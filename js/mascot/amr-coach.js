@@ -72,7 +72,7 @@
     function setStyle(mode) {
         const control = document.getElementById('amr-style');
         if (!control) return;
-        control.value = mode;
+        control.checked = mode === 'quiet';
         control.dispatchEvent(new Event('change'));
     }
     function progress(prefs) {
@@ -1060,13 +1060,6 @@
         const settings = card(title('How Amr responds'),
             dropdown('Explanation depth',prefs.depth,{brief:'Brief',standard:'Standard',detailed:'Detailed'},v => update({depth:v})),
             dropdown('Default perspective',prefs.perspective,{both:'Both perspectives',business:'Business',technology:'Technology'},v => update({perspective:v})));
-        if (document.getElementById('amr-style')) {
-            settings.append(dropdown('Interaction style',style(),
-                {professional:'Professional',balanced:'Balanced',playful:'Playful',quiet:'Quiet'},mode => {
-                    setStyle(mode);
-                    message(storage?.get('amr-style') === mode ? 'Interaction style saved.' : 'Style changed for this visit.');
-                }));
-        }
         const study = progress(prefs);
         const studyBlock = element('div',null,'coach-study');
         const use = element('input');

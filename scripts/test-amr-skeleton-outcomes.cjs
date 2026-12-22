@@ -148,7 +148,9 @@ test('crossed feet keep their own ankle, and a hidden limb cannot turn a prop in
 
 test('Local pupil, brow and finger movements are independent of the head and wrist transforms',()=>{
     const {window,rig}=scene();
-    const bind=rig.bind({file:'amr-character',index:0});
+    // Both hands in the original standing fixture are in pockets. Check
+    // independently moving fingers on the landing drawing with open palms.
+    const bind=rig.bind({file:'amr-motion-land',index:3});
     const still=Array.from({length:21},()=>[1,0,0,0]);
     const state={rig:bind,width:192,fine:new Float32Array(192*256*2),time:.78,index:0,x:1,y:-.5};
     const xy=([x,y])=>state.fine[2*(x+y*192)];
@@ -167,6 +169,23 @@ test('Local pupil, brow and finger movements are independent of the head and wri
     state.time=1.5;
     window.internal.fineMotion(state,still,.4);
     assert.notDeepEqual(digits.map(d=>xy(d.tip)),hands);
+});
+
+test('Ear contact follows the skull while the pocket hand follows the belt',()=>{
+    const {rig}=scene();
+    for(const slot of [3,4]) {
+        const cup=rig.bind({file:'amr-motion-curious',index:slot});
+        assert.ok(cup.detail.digits.filter(d=>d.k===0).every(d=>!d.confidence));
+        const parts=rig.sample(cup,1,.5,.9,.3);
+        assert.deepEqual(parts[8],parts[0]);
+        const offset=([a,b,c,d],[x,y])=>[a*x-b*y+c,b*x+a*y+d];
+        const ref=offset(parts[3],cup.p[6]), wrist=offset(parts[16],cup.p[6]);
+        assert.ok(Math.hypot(ref[0]-wrist[0],ref[1]-wrist[1])<.6);
+    }
+    assert.ok(rig.bind({file:'amr-motion-high-five',index:4}).fixedEyes);
+    assert.equal(rig.expression({pose:'ear'},80).name,'attentive');
+    assert.equal(rig.expression({pose:'approve'},80,'invalid').name,'uncertain');
+    assert.equal(rig.expression({pose:'approve'},80,'improved').name,'pleased');
 });
 
 test('reading gaze, head turns and a single acknowledgment keep the illustrated body independent',()=>{

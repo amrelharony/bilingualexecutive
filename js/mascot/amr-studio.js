@@ -105,7 +105,7 @@
     // Compress the same texture for a squint and for the eyelid closing.
     function eye(g,x,y,side,up,closed) {
         if (!closed && !side && !up) return;
-        const dx=5*side, dy=2*up*(1-closed);
+        const dx=5*side, dy=2.7*up*(1-closed);
         const top=y-9+12*closed+dy, height=18-17*closed;
         g.save();g.beginPath();g.ellipse(x,y,36,18,-.05,0,Math.PI*2);g.clip();
         g.drawImage(image,x-37,y-20,74,11,x-37,y-20,74,top-y+20);
@@ -135,11 +135,16 @@
         const contact=!s.still && pose==='living' && s.tracking?.hasAttribute('data-amr-contact');
         if (!contact) s.contactAt=null;
         else s.contactAt??=now;
+        // Only a deliberate welcome or a counting gesture shifts his weight.
+        // Passive eye contact stays still through the shoulders and feet.
+        const age=!s.still && (pose==='welcome-in' || counting) ? t : Infinity;
+        const beat=(start,duration)=>age>start && age<start+duration ? Math.sin(Math.PI*(age-start)/duration)**2 : 0;
+        const nod=beat(.09,.55), heel=beat(.2,.49);
         const arch=contact ? Math.sin(Math.PI*Math.min(1,(now-s.contactAt)/470)) : 0;
         const startled=pose==='poked'?Math.sin(Math.min(1,t*1.9)*Math.PI):0;
         const welcome=pose==='welcome-in'?Math.sin(Math.min(t*.48,1)*Math.PI):0;
         const breath=inhale(t), sway=Math.sin(.89*t+.27*Math.sin(.45*t));
-        const shift=4*sway+4*s.bodyX, lift=3*breath+startled*4-2*s.bodyY;
+        const shift=4*sway+4*s.bodyX+4*heel, lift=3*breath+startled*4-2*s.bodyY-5*nod;
         g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,canvas.width,canvas.height);
         const scale=canvas.height/1536;
         g.setTransform(scale,0,0,scale,64*scale,0);
@@ -166,11 +171,13 @@
             g.save();g.translate(512,ankle);g.scale(1.09,(ankle-belt)/601);g.translate(-512,-1400);
             pivot(centre,1410,shift/615,()=>{
                 cut([edge,1134,512,1134,512,1413,edge,1413]);
-                pivot(centre,1140,-.006*breath*sign,()=>cut(thigh));
+                pivot(centre,1140,-.006*breath*sign+(left ? .009*heel:0),()=>cut(thigh));
             });
             g.restore();
             g.save();g.translate(512,ankle);g.scale(1.09,1.06);g.translate(-512,-1400);
-            cut([512,1400,edge,1400,left?251:770,1536,512,1536]);
+            // A slight heel rise pivots around the planted toe. Never
+            // slide the other shoe or move the figure’s outer bounds.
+            pivot(302,1500,left ? -.029*heel : 0,()=>cut([512,1400,edge,1400,left?251:770,1536,512,1536]));
             g.restore();
         }
         g.save();g.translate(512,belt);g.scale(1.09,1.05);g.translate(-512+shift,-799-lift);
@@ -185,7 +192,7 @@
                 const hem=s.still?0:sign*(.013*inhale(t-.26-sign*.08)+.033*startled+.017*welcome)+s.bodyX*.012;
                 pivot(left?460:563,700,hem,()=>cut(left?
                     [349,696,459,696,453,901,310,901]:[571,696,677,696,716,901,572,901]));
-                const reach=counting&&left?-.08+.085*pulse:-.20+sign*s.bodyX*.042+.21*welcome+.026*breath+.12*startled;
+                const reach=counting&&left?-.08+.085*pulse:-.20+sign*s.bodyX*.042+.21*welcome+(left ? .057:.02)*nod+.026*breath+.12*startled;
                 pivot(shoulder,541,-sign*reach,()=>{
                     cut(left?[336,470,353,478,367,616,290,713,209,639]:[688,470,671,478,657,616,734,713,815,639]);
                     pivot(elbow,654,sign*(.095*welcome+.045*(s.still ? 0 : inhale(t-.13))+.028),()=>{
@@ -193,13 +200,14 @@
                         // Work in hand-local coordinates to mirror the digit pivots.
                         g.save();
                         if (!left) {g.translate(1024,0);g.scale(-1,1);}
-                        pivot(166,803,sign*.044*sway-.08*welcome,()=>{
+                        pivot(166,803,sign*.044*sway-.08*welcome+(left ? .057 : -.025)*beat(.05,.56),()=>{
                             const hand=points=>cut(left?points:points.map((n,i)=>i%2?n:1024-n));
                             if (!left) {g.translate(1024,0);g.scale(-1,1);}
                             hand([121,792,147,784,192,812,174,891,147,898,95,879,92,854,43,842,46,809]);
                             const digits=[[100,861,45,900,61,920,118,874],[115,871,62,931,87,947,135,881],
                                 [131,881,91,946,117,953,149,886],[145,884,125,944,152,949,164,887]];
                             digits.forEach(([x,y,...rest],i)=>pivot(left?x:1024-x,y,sign*(.019*Math.sin(t*2.45-i*.43+sign*.23)+.028*welcome+
+                                (left ? .062 : .025)*beat(.067+i*.047,.33)+
                                 (left&&i===count-1 ? .052*pulse : 0)),
                                 ()=>hand([x-3,y-4,...rest,x+18,y-4])));
                         });
@@ -207,14 +215,14 @@
                     });
                 });
             }
-            g.save();g.translate(6*s.headX,4*s.headY+6*(mood?.dip || 0));
+            g.save();g.translate(6*s.headX-4*nod,4*s.headY+10*nod+6*(mood?.dip || 0));
             // A single uniform scale at the neck keeps the eyes, smile and
             // hair together through turns. The collar stays on the jacket.
             g.translate(516,416);g.scale(head/1.09,head/1.05);g.translate(-516,-416);
-            pivot(516,416,.07*s.headX-.046*startled+(mood?.angle || 0),()=>{
+            pivot(516,416,.087*s.headX-.033*nod-.046*startled+(mood?.angle || 0),()=>{
                 cut([312,0,699,0,699,383,594,405,576,446,452,446,431,390,312,380]);
                 const blink=blinkAt(t);
-                const closed=blink+(1-blink)*Math.max(.6*narrow,mood?.squint || 0);
+                const closed=blink+(1-blink)*Math.max(.6*narrow,.18*nod,mood?.squint || 0);
                 for (const [x,y] of [[458,243],[577,236]]) {
                     eye(g,x,y,s.eyeX,s.eyeY,closed);
                     const rise=Math.max(0,-5*s.headY)+startled*10+welcome*4-narrow*(x<500?5:-4)

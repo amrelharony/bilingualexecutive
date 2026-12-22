@@ -5,7 +5,7 @@
     const modes = {
         professional:'A discreet review of results. Tap to chat or drag to reposition.',
         balanced:'Amr follows your gestures and reacts to your work. Hold his jacket, then release for a high five. Tap to chat.',
-        playful:'Wave beside Amr, or hold his head for a pat. Enable tilt to try a gentle twist or pick him up after a rest.',
+        playful:'Wave beside Amr, or hold his head for a pat. Allow tilt to try a gentle twist or pick him up after a rest.',
         quiet:'A still companion. Tap for chat or drag to reposition.'
     };
     const saved = window.safeStorage?.get('amr-style');
@@ -247,7 +247,8 @@
         resetWork();
         forgetTaps();
         document.documentElement.dataset.amrMode = mode;
-        if (selector) selector.value = mode;
+        if (selector?.type === 'checkbox') selector.checked = mode === 'quiet';
+        else if (selector) selector.value = mode;
         if (info) info.textContent = reduced.matches ? 'Your device’s reduced motion setting keeps Amr still.' : modes[mode];
         const tips = document.querySelector('[data-amr-hold-tips]');
         if (movementHelp) movementHelp.textContent = reduced.matches || mode==='quiet' || mode==='professional'
@@ -274,7 +275,7 @@
         idle();
     }
     window.AmrLife = Object.freeze({get mode(){return mode;},offer,surroundings,cautious});
-    selector?.addEventListener('change',()=>activate(selector.value));
+    selector?.addEventListener('change',()=>activate(selector.type === 'checkbox' ? (selector.checked ? 'quiet' : 'balanced') : selector.value));
     document.querySelector('[data-amr-page-toggle]')?.addEventListener('click',()=>queueMicrotask(preference));
     reduced.addEventListener('change',()=>{
         clearTimeout(greetingTimer);

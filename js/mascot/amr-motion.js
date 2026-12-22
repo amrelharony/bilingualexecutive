@@ -7,7 +7,7 @@
     const pageToggle = document.querySelector('[data-amr-page-toggle]');
     const pageOff = () => pageToggle?.getAttribute?.('aria-pressed') === 'false';
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    const touch = navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches;
+    const touch = navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches || matchMedia('(any-pointer: coarse)').matches;
     const orientation = window.DeviceOrientationEvent;
     const motion = window.DeviceMotionEvent;
     const supported = window.isSecureContext && !!(orientation || motion);
@@ -39,6 +39,9 @@
     const interrupted = () => !following || companion.dataset.yielding || companion.dataset.scrolling ||
         document.activeElement?.matches(formField) || window.AmrStage?.eligible() === false;
     const expressive = () => playful() && !activeTask() && !interrupted();
+    // Deliberate phone gestures come with tilt. Keep ambient activity and
+    // incidental jolts independent of the reader’s permission decision.
+    const gestureReady = () => (playful() || mode() === 'balanced') && !activeTask() && !interrupted();
     const physics = (pose,force) => window.AmrCharacter?.motion(pose,force) || pose;
     const cooldown = duration => mode() === 'playful' ? duration * .53 : duration;
     let hoverTarget, hoverId = '', hoverTimer;
@@ -56,7 +59,7 @@
             // A deliberate stroke may interrupt a shy hover, never a hold or a tool.
             if (!canGreet() || pose === 'bashful' && window.AmrStage?.busy?.()) return false;
             source = 'attention';
-        } else if (source !== 'gaze' && !expressive()) return false;
+        } else if (source === 'sensor' ? !gestureReady() : source !== 'gaze' && !expressive()) return false;
         const detail = { pose, duration, source, caption, after, played: false };
         actor?.dispatchEvent(new CustomEvent('amr-life', { detail }));
         return detail.played;
@@ -325,8 +328,7 @@
     // Keep that permission-bound button intact, even when it is reparented.
     function motionSetup() {
         const simple = document.querySelector('#app-options-panel [data-amr-tilt]');
-        const style = document.getElementById('amr-style');
-        if (!touch || !simple || !style) return;
+        if (!touch || !simple) return;
         const box = document.createElement('section');
         box.className = 'amr-motion-setup';
         box.setAttribute('aria-labelledby','amr-motion-title');
@@ -337,9 +339,7 @@
             <div class="amr-motion-track" hidden aria-hidden="true">
                 <span>Left</span><i></i><span>Right</span>
             </div>
-            <div class="amr-motion-buttons">
-                <button type="button" data-amr-playful-tilt aria-describedby="amr-motion-tip"></button>
-            </div>
+            <div class="amr-motion-buttons"></div>
             <details hidden>
                 <summary>Try phone gestures</summary>
                 <p>Close Settings and pause outside a tool. Keep a firm grip and leave a few seconds between gestures.</p>
@@ -354,33 +354,16 @@
         simple.before(box);
         box.querySelector('.amr-motion-buttons').append(simple);
         simple.setAttribute('aria-describedby','amr-motion-tip');
-        const play = box.querySelector('[data-amr-playful-tilt]');
         const badge = box.querySelector('[data-motion-status]');
         const tip = box.querySelector('#amr-motion-tip');
         const meter = box.querySelector('.amr-motion-track');
         const guide = box.querySelector('details');
         const menu = document.querySelector('[aria-controls="app-options-panel"]');
         let left = false, right = false, last = 0;
-        play.addEventListener('click', async event => {
-            const restore = document.activeElement === play;
-            await toggle(event,true);
-            if (restore && document.activeElement === document.body && menu?.getAttribute('aria-expanded') === 'true')
-                (play.hidden ? simple : play).focus({preventScroll:true});
-        });
-        function activate() {
-            if (playful() || mode() === 'quiet') return;
-            style.value = 'playful';
-            style.dispatchEvent(new Event('change',{bubbles:true}));
-        }
         function update(state) {
             const ready = state === 'ready' || state === 'gravity';
-            guide.hidden = !ready || !playful();
+            guide.hidden = !ready || mode() === 'professional';
             if (guide.hidden) guide.open = false;
-            const canPlay = supported && state !== 'paused' && !playful();
-            play.hidden = !canPlay;
-            play.disabled = requesting;
-            const action = enabled ? 'Use Playful' : 'Playful + tilt';
-            if (play.textContent !== action) play.textContent = action;
             box.dataset.state = state;
             const name = {ready:'Ready', gravity:'Ready', off:'Off', motion:'Motion only',
                 requesting:'Allow access', listening:'Connecting', paused:'Paused', armed:'On',
@@ -394,7 +377,7 @@
             meter.hidden = !ready;
             const help = {
                 paused: reduced.matches ? 'Your device’s reduced motion setting keeps Amr still.' :
-                    pageOff() ? 'Tap Show Amr on page to try motion.' : 'Choose a style other than Quiet in Amr’s behavior.',
+                    pageOff() ? 'Tap Show Amr on page to try motion.' : 'Turn off Reduce Amr’s motion to use tilt.',
                 requesting:'Allow motion in the browser prompt. Readings stay on your device.',
                 listening:'Hold the phone still for a moment to set the center.',
                 armed:'Close the chat or menu and hold your phone still to set the center.',
@@ -402,12 +385,10 @@
                 unavailable:feedback ? 'No signal yet. Check motion access and retry in Chrome or Safari.' :
                     window.isSecureContext ? 'Use a phone browser that supports motion.' : 'Open the secure site to use tilt.',
                 motion:'Movement detected. Check your browser’s motion access for tilt.',
-                off:playful() ? 'Playful is saved. Tilt is off. Tap Enable tilt after each reload to use twist, shake and pickup. Readings stay on this device.' :
-                    'Tilt makes Amr lean. Playful adds twist, shake and pickup. Your style is saved. Tilt lasts until reload.'
+                off:'Let Amr lean with your phone? Motion stays on this device. Tilt lasts for this tab.'
             };
             const text = ready ?
-                left && right ? (playful() ? 'Both sides work. Close Settings and try a gentle twist outside a tool.' :
-                    'Both sides work. Choose Playful for twist, shake and pickup.') :
+                left && right ? 'Both sides work. Close Settings to continue.' :
                 left ? 'Left detected. Now tilt right.' : right ? 'Right detected. Now tilt left.' :
                     'Tilt slightly left, then right. The dot follows your phone.' :
                 help[state];
@@ -425,15 +406,15 @@
                 update(simple.dataset.tiltState);
             }
         }
-        return { activate, update, sample, menu, visible:() => menu?.getAttribute('aria-expanded') === 'true' && !!box.getClientRects().length };
+        return { update, sample, menu, visible:() => menu?.getAttribute('aria-expanded') === 'true' && !!box.getClientRects().length };
     }
     const setup = motionSetup();
     function updateButtons() {
-        let label = enabled ? 'Disable tilt' : 'Enable tilt';
+        let label = enabled ? 'Disable tilt' : 'Allow tilt';
         if (!window.isSecureContext) label = 'Tilt needs HTTPS';
         else if (!supported) label = 'Tilt unavailable on this device';
         else if (reduced.matches) label = 'Tilt paused for reduced motion';
-        else if (mode() === 'quiet' && !enabled) label = 'Tilt paused in Quiet mode';
+        else if (mode() === 'quiet' && !enabled) label = 'Tilt paused for reduced motion';
         else if (pageOff() && !enabled) label = 'Show Amr to enable tilt';
         else if (requesting) label = 'Requesting tilt access…';
         else if (feedback) label = feedback;
@@ -594,7 +575,7 @@
         if (event.pointerType !== 'touch' && !event.relatedTarget) { leaveFigure(); clearLook(); }
     }
     function screenAngle() {
-        return screen.orientation?.angle ?? window.orientation ?? 0;
+        return window.AmrTilt?.screenAngle() ?? screen.orientation?.angle ?? window.orientation ?? 0;
     }
     function calibrate(keepSpin = false) {
         leaveFigure();
@@ -669,6 +650,7 @@
                 return;
             }
             enabled = false;
+            window.AmrTilt?.remember(false);
             feedback = 'No tilt signal · retry';
             availability();
             advise('No tilt signal. Allow motion in your browser, then try again.');
@@ -743,7 +725,7 @@
         return [horizontal, dy * scale];
     }
     function lean(degrees) {
-        const strength = mode() === 'professional' ? .4 : playful() || checkingTilt() ? 1 : .55;
+        const strength = mode() === 'professional' ? .4 : playful() || checkingTilt() ? 1 : .84;
         const value = Math.sign(degrees) * Math.min(1, Math.max(0, Math.abs(degrees) - 2.5) / 17) * strength;
         const next = value ? value.toFixed(2) : '';
         if (next === lastLean) return;
@@ -812,7 +794,7 @@
     const phonePlay = window.AmrInteractions?.sensors();
     let flatAt, restTimer, hangingTimer, bumpTimer, flightTimer, hanging = false, napping = false;
     let knockAt = -Infinity, lastBump = -Infinity, lastImpact = -Infinity;
-    const freePhone = () => listening && !preview && expressive() && !checkingTilt() && !touching && !look &&
+    const freePhone = () => listening && !preview && gestureReady() && !checkingTilt() && !touching && !look &&
         !window.AmrLife?.cautious?.();
     // Touching a sleeping phone wakes Amr before the phone actually moves.
     // Keep the lift independent of the nap and of subsequent scroll events.
@@ -1022,7 +1004,7 @@
         tiltSector = aim(horizontal, vertical, tiltSector, 4, 25);
         // Ordinary tilt only moves the head and gently leans the current pose.
         // Rich reactions are reserved for Playful outside tools and the check.
-        if (!freePhone()) return;
+        if (!playful() || !freePhone()) return;
         const bearing = direction(tiltSector);
         // A steep sideways lean is a single illustrated slip, never a change
         // to layout. A real shake or twist can immediately take precedence.
@@ -1228,18 +1210,15 @@
         try { return await api.requestPermission() === 'granted'; }
         catch { return false; }
     }
-    async function toggle(event, withPlay = false) {
-        if (!event.isTrusted || requesting || reduced.matches || !supported ||
-            (mode() === 'quiet' || pageOff()) && (!enabled || withPlay)) return;
-        if (enabled && withPlay) {
-            setup?.activate();
-            return;
-        }
+    const blocked = () => reduced.matches || mode() === 'quiet' || pageOff() || !supported;
+    async function toggle(event) {
+        if (!event.isTrusted || requesting || blocked() && !enabled) return;
         feedback = '';
         received = '';
         advise('');
         if (enabled) {
             enabled = false;
+            window.AmrTilt?.remember(false);
             clearLook();
             availability();
             return;
@@ -1255,8 +1234,8 @@
                 orientationAllowed = canTilt; motionAllowed = canMove;
                 enabled = canTilt || canMove;
                 if (!enabled) feedback = 'Tilt blocked · allow motion and retry';
-                else if (withPlay) setup?.activate();
                 else preparePhoneArt();
+                window.AmrTilt?.remember({orientation:canTilt,motion:canMove});
             }
         } finally {
             if (current === attempt) requesting = false;
@@ -1264,9 +1243,19 @@
         }
     }
     function preparePhoneArt() {
-        if (!enabled || !playful() || reduced.matches || navigator.connection?.saveData) return;
+        if (!enabled || mode() === 'professional' || reduced.matches || navigator.connection?.saveData) return;
         for (const pose of ['pickup-wave','pickup-book','spin','skid-left','skid-right','look-around']) window.AmrArt?.warm?.(pose);
     }
+    const previousGrant = window.AmrTilt?.read();
+    if (previousGrant && !blocked()) {
+        orientationAllowed = previousGrant.orientation;
+        motionAllowed = previousGrant.motion;
+        enabled = true;
+        preparePhoneArt();
+    }
+    window.addEventListener('amr-chat-loaded', () => {
+        if (!enabled && !requesting) window.AmrTilt?.offer(document.getElementById('amr-chat'), toggle, blocked);
+    });
     controls.forEach(button => button.addEventListener('click', toggle));
     const intersection = new IntersectionObserver(([entry]) => {
         inView = entry.isIntersecting;
@@ -1292,7 +1281,10 @@
         availability();
     });
     window.addEventListener('amr-mode-change', () => {
-        if (requesting && mode() === 'quiet') { ++attempt; requesting = false; }
+        if (mode() === 'quiet') {
+            if (enabled || requesting) window.AmrTilt?.remember(false);
+            ++attempt; requesting = enabled = false;
+        }
         calibrate();
         if (listening) waitForSignal();
         preparePhoneArt();

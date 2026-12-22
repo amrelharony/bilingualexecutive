@@ -11,6 +11,7 @@
     const holds = Object.freeze({
         pat: {ready:'pat-ready', release:'pat-smile', scene:'friendly-pat'},
         'high-five': {ready:'high-five-ready', release:'high-five-return', scene:'high-five-together'},
+        ear: {ready:'ear-ready', release:'ear-reply', scene:'listening-hand'},
         poked: {ready:'hop-ready', release:'hop-land', scene:'shoe-hop'}
     });
     function install(register, frames, clips) {
@@ -73,6 +74,10 @@
             ['high-five','34567',[90,230,110,135,145]],
             ['delight','1657',[125,510,130,190]]
         ], 1, {1:'spark',6:'star'}, 5);
+        // A hold beside the cheek raises the hand to the ear. Stay on the
+        // contact frame until release, then tilt in, acknowledge and relax.
+        hold('ear', [['curious','0123',[85,115,140,225]]],
+            [['curious','34567',[125,550,190,330,200]]], 1);
         // The hop slows at the apex and settles through bent knees.
         hold('poked', [['land','7543',[70,110,130,240]]],
             [['land','32101234567',[85,85,125,155,125,85,140,120,155,310,200]]], 3, {3:'spark'});

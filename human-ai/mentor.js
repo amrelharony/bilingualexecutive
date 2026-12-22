@@ -44,12 +44,9 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
     <button class="mn-close" aria-label="Close chat" autofocus>×</button>
   </header>
   <section id="mn-prefs" hidden>
-    <h3>How Amr joins in</h3>
-    <p>Amr stays silent until you choose Listen. Tilt is optional and stays in this tab across Book 2.</p>
-    <label>Interaction style <select data-style>
-      <option value="professional">Professional</option><option value="balanced">Balanced</option>
-      <option value="playful">Playful</option><option value="quiet">Quiet</option>
-    </select></label>
+    <h3>Amr settings</h3>
+    <p>Amr stays silent until you choose Listen. Tilt is optional and lasts for this tab across both books.</p>
+    <label><input type="checkbox" data-style> Reduce Amr’s motion</label>
     <p data-style-note></p>
     <div><button data-motion></button><button data-clear>Clear chat</button></div>
     <p data-motion-note role="status"></p>
@@ -86,8 +83,8 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
   let style
   try { style = localStorage.getItem('amr-style') } catch {}
   const mode = $('[data-style]')
-  if (![...mode.options].some(o=>o.value===style)) style='balanced'
-  mode.value=style
+  if (!['professional','quiet','balanced','playful'].includes(style)) style='balanced'
+  mode.checked = style === 'quiet'
   const figure = mountFigure(avatar,{chapter,view,style})
   const log = $('.mn-log')
   const choices = $('.mn-choices')
@@ -416,6 +413,7 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
     else if (note.textContent===offlineNote) note.textContent=''
     viewport()
     dialog.showModal()
+    offerTilt()
     document.documentElement.classList.add('mn-open')
     if (!history.state?.mentor) history.pushState({...history.state,mentor:true},'')
     if (action || !log.children.length || state() !== previous) respond(action || 'welcome')
@@ -623,22 +621,22 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
     send.disabled = true
     ask(question)
   }
-  const updateStyle = setupMotion(figure, dock, avatar, reduced,style==='quiet')
+  const {changeStyle, offerTilt} = setupMotion(figure, dock, avatar, reduced,style==='quiet')
   const describe = () => {
     $('[data-style-note]').textContent = ({
       professional:'Amr focuses on your work and results.',
-      balanced:'Tap to chat. Hold his jacket for a high five or his head for a pat.',
+      balanced:'Tap to chat. Hold his hand for a high five, his hair for a pat, beside his ear for a listening gesture or his shoes for a hop.',
       playful:'Try a high five or a pat. With motion enabled, Amr also notices turns and pickups.',
       quiet:'Amr stays still. Tap to chat as usual.'
-    })[mode.value]+' Your style applies to both books on this device.'
+    })[style]+' This setting applies to both books on this device.'
   }
   mode.onchange = () => {
-    style=mode.value
+    style=mode.checked ? 'quiet' : 'balanced'
     figure.setStyle(style)
-    updateStyle(style==='quiet')
+    changeStyle(style==='quiet')
     describe()
     try { localStorage.setItem('amr-style', style) }
-    catch { $('[data-style-note]').textContent='Style changed for this page only.' }
+    catch { $('[data-style-note]').textContent='Motion setting changed for this page only.' }
   }
   describe()
 }
@@ -647,44 +645,69 @@ function setupMotion(figure,dock,avatar,reduced,quiet) {
   const check = new URLSearchParams(location.search).get('check') === 'amr'
   const button = document.querySelector('[data-motion]')
   const message = document.querySelector('[data-motion-note]')
-  const sensors = [window.DeviceOrientationEvent,window.DeviceMotionEvent].filter(Boolean)
-  const supported = window.isSecureContext && sensors.length > 0
-  let enabled = false, sensorTimer
+  const tilt = window.AmrTilt
+  const supported = !!tilt?.available
+  const blocked = () => quiet || reduced.matches || !supported
+  let grant, sensorTimer, attempt = 0, pending = false
   const sprite = avatar.querySelector('.amr-figure')
-  const update = (value, status) => {
-    enabled = value && supported && !reduced.matches && !quiet
+  function checkSignal() {
     clearTimeout(sensorTimer)
-    figure.setMotion(enabled)
-    try {
-      if (enabled) sessionStorage.setItem('human-ai:motion','on')
-      else sessionStorage.removeItem('human-ai:motion')
-    } catch {}
-    if (enabled) sensorTimer = setTimeout(()=>{
-      if (enabled && !sprite.style.getPropertyValue('--amr-lean')) {
-        update(false,'No tilt signal received. Check motion access in your browser, then try again.')
+    if (!grant || document.hidden) return
+    sensorTimer = setTimeout(()=>{
+      if (grant && !document.hidden && !sprite.style.getPropertyValue('--amr-lean')) {
+        tilt.remember(false)
+        update(null,'No tilt signal received. Check motion access in your browser, then try again.')
       }
     },5500)
-    button.textContent = enabled ? 'Turn off tilt' : 'Enable tilt'
-    button.disabled = !supported || reduced.matches || quiet
-    message.textContent = quiet ? 'Quiet mode is on.' : reduced.matches ? 'Reduced motion is on.' : !supported ? 'This browser does not offer motion sensors.' : status || (enabled ? 'Hold the phone normally, then lean it to either side.' : '')
   }
-  button.onclick = async () => {
-    if (enabled) { update(false); return }
-    try {
-      const grants = await Promise.all(sensors.map(s=>s.requestPermission ? s.requestPermission() : 'granted'))
-      if (grants.some(value=>value!=='granted')) throw Error()
-      update(true)
-    } catch { update(false,'Motion access was denied. You can still use touch.') }
+  document.addEventListener('visibilitychange',checkSignal)
+  const update = (value, status) => {
+    grant = blocked() ? null : value
+    figure.setMotion(grant)
+    checkSignal()
+    button.hidden = !supported
+    button.textContent = grant ? 'Turn off tilt' : 'Allow tilt'
+    button.disabled = blocked() || pending
+    button.setAttribute('aria-pressed', String(!!grant))
+    message.textContent = !supported ? '' : quiet || reduced.matches ? 'Tilt is paused for reduced motion.' : status || (grant ? 'Hold the phone normally, then lean it to either side.' : 'Motion stays on this device.')
   }
-  let resume = false
-  try { resume = sessionStorage.getItem('human-ai:motion')==='on' } catch {}
-  update(resume, resume ? '' : 'Enable tilt for this tab, then close the chat to try it.')
-  const changeStyle = value => { quiet = value; update(enabled) }
-  reduced.addEventListener('change',()=>update(enabled))
-  if (!check || !document.querySelector('.chapter-title')) return changeStyle
+  async function permission(sensor) {
+    if (!sensor) return false
+    try { return !sensor.requestPermission || await sensor.requestPermission() === 'granted' }
+    catch { return false }
+  }
+  async function toggle(event) {
+    if (!event.isTrusted || pending || blocked()) return
+    if (grant) { tilt.remember(false); update(null); return }
+    const id = ++attempt
+    pending = button.disabled = true
+    // iOS needs both permission requests inside the same tap. Attach only
+    // listeners for APIs granted by the browser, even after navigation.
+    const [orientation,motion] = await Promise.all([permission(window.DeviceOrientationEvent),permission(window.DeviceMotionEvent)])
+    if (id !== attempt) return
+    pending = false
+    tilt.remember({orientation,motion})
+    update(tilt.read(), !orientation && !motion ? 'Motion access was denied. You can still use touch.' : '')
+  }
+  button.onclick = toggle
+  update(tilt?.read())
+  const changeStyle = value => {
+    quiet = value
+    if (blocked()) {
+      if (pending || grant) tilt?.remember(false)
+      ++attempt
+      pending = false
+    }
+    update(grant)
+  }
+  function offerTilt() {
+    if (!grant && !pending) tilt?.offer(document.getElementById('mentor-chat'), toggle, blocked)
+  }
+  reduced.addEventListener('change',()=>changeStyle(quiet))
+  if (!check || !document.querySelector('.chapter-title')) return {changeStyle,offerTilt}
   const test = node('aside',null,'mn-check')
   test.innerHTML = `<strong>Try Amr on this phone</strong>
-    <p>Scroll the chapter, tap Amr and choose Enable tilt in his settings. Close the chat and slowly lean left, then right. Watch Amr beside the chat button.</p>
+    <p>Scroll the chapter, tap Amr and choose Allow tilt. Close the chat and slowly lean left, then right. Watch Amr beside the chat button.</p>
     <div><span data-check="scroll">Scroll</span><span data-check="tap">Tap</span><span data-check="tilt">Tilt</span></div>
     <a href="?chapter=1">Finish check</a>`
   test.querySelector('a').href = '?chapter='+(Number(new URLSearchParams(location.search).get('chapter')) || 1)
@@ -729,7 +752,7 @@ function setupMotion(figure,dock,avatar,reduced,quiet) {
     requestAnimationFrame(sample)
   }
   new MutationObserver(observeLean).observe(sprite,{attributes:true,attributeFilter:['style']})
-  return changeStyle
+  return {changeStyle,offerTilt}
 }
 
 // Paired questions connect the chapter to two people in the same decision.

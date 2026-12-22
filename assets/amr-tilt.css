@@ -1,0 +1,37 @@
+/* Inline, never a second modal. Leave the conversation and composer usable. */
+:is(#amr-chat,#mentor-chat) .amr-tilt-consent {
+    display:flex;
+    align-items:center;
+    gap:.35rem .55rem;
+    flex:none;
+    flex-wrap:wrap;
+    padding:.55rem max(.8rem,env(safe-area-inset-right)) .55rem max(.8rem,env(safe-area-inset-left));
+    font:500 .84rem/1.38 system-ui,sans-serif;
+    background:var(--shell-fill,var(--mn-panel));
+    color:var(--shell-ink,var(--ink));
+    border-bottom:1px solid var(--shell-line,var(--line));
+}
+.amr-tilt-consent div { flex:1 0 100%; }
+.amr-tilt-consent :is(span,strong) { display:block; }
+.amr-tilt-consent span { font-size:.78rem; margin-top:.12rem; }
+:is(#amr-chat,#mentor-chat) .amr-tilt-consent button {
+    flex:1 1 0;
+    min-height:44px;
+    padding:.55rem .8rem;
+    font:650 .875rem/1.3 system-ui,sans-serif;
+    border-radius:.75rem;
+    background:transparent;
+    color:inherit;
+    border:1px solid var(--shell-line,var(--line));
+}
+:is(#amr-chat,#mentor-chat) .amr-tilt-consent button:first-of-type {
+    background:var(--shell-action,var(--mn-surface));
+    color:var(--shell-action-ink,white);
+    border-color:transparent;
+}
+#mentor-chat:is(.mn-short,:has(:is(#mn-prefs,#mn-browse):not([hidden]))) .amr-tilt-consent,
+#amr-chat:has(.amr-chat-more[aria-expanded="true"]) .amr-tilt-consent,
+:is(#mentor-chat,#amr-chat):has(textarea:focus) .amr-tilt-consent { display:none; }
+@media(max-height:480px) {
+    :is(#amr-chat,#mentor-chat) .amr-tilt-consent { display:none; }
+}

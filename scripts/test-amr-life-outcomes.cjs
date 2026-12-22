@@ -141,7 +141,7 @@ test('every new sheet is a transparent 4 × 2 WebP with eight reachable cells an
     const names=readdirSync(root);
     const frames=new Map(), clips=new Map();
     // Production registers the movement sheets before installing life actions.
-    const motion = ['wave','pat','high-five','delight','land'];
+    const motion = ['wave','pat','high-five','delight','land','curious'];
     for (const sheet of motion) for(let i=1;i<=8;i++) {
         const key='motion-'+sheet+'-'+i;
         frames.set(key,{key});

@@ -49,8 +49,7 @@
     color: var(--shell-ink);
     cursor: pointer;
 }
-#app-options-panel .amr-motion-buttons button[data-amr-playful-tilt],
-#app-options-panel .amr-motion-buttons button[hidden] + button[data-tilt-state="off"] {
+#app-options-panel .amr-motion-buttons button[data-tilt-state="off"] {
     background: var(--shell-action);
     color: var(--shell-action-ink);
     border-color: var(--shell-action);

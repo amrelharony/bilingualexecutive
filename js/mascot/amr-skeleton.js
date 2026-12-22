@@ -22,15 +22,31 @@
         curious:  [.84,.22,.044,-.21,.04],
         focused:  [-.25,-.25,0,.28,.12],
         uncertain:[.12,.59,-.036,.12,.06],
-        pleased:  [.42,.42,.013,-.18,.09]
+        pleased:  [.58,.56,.018,-.23,.12],
+        attentive:[.92,.43,-.022,.12,.045],
+        surprised:[1.1,1.08,.016,-.57,0],
+        relieved: [.25,.32,-.019,.38,.21]
     };
     function expression(s,elapsed,phase) {
         const e=s.expression ||= {left:0,right:0,angle:0,dip:0,squint:0};
-        const still=s.still || !s.tracking || s.rig?.dialogue || s.rig?.faceGrip ||
-            s.tracking.closest?.('[data-scrolling],[data-yielding],[data-dragging]');
-        let name=still?'neutral':window.AmrBehavior?.expression?.();
-        if (!still && (phase==='invalid' || phase==='worse')) name='uncertain';
-        if (name==='pleased' && ['same','preview','changed','calculating'].includes(phase)) name='focused';
+        // Resolve the expression from the current action in either book.
+        // Never override a caution with a smile, even on a rapid rerun.
+        const still=s.still || s.rig?.dialogue || s.rig?.faceGrip ||
+            s.tracking?.closest?.('[data-scrolling],[data-yielding],[data-dragging]');
+        let name='neutral';
+        if (!still) {
+            const pose=s.pose;
+            name=window.AmrBehavior?.expression?.() || 'neutral';
+            if (phase==='invalid' || phase==='worse' || pose==='caution' || pose==='offline') name='uncertain';
+            else if (phase==='improved' || /^(approve|high-five|pat|wave|pickup|delight)/.test(pose)) name='pleased';
+            else if (/^(ear|listening-hand|listen|curious)/.test(pose)) name='attentive';
+            else if (/^(shake|shoe|hop-ready|peek|startle|spin)/.test(pose)) name='surprised';
+            else if (/^(hop-land|chapter-done|online)$/.test(pose)) name='relieved';
+            else if (/^(write|read|think|quiz|watch|highlight)$/.test(pose)) name='focused';
+            else if (name==='neutral' && s.contact) name='curious';
+            if (name==='pleased' && ['same','preview','changed','calculating'].includes(phase)) name='focused';
+        }
+        e.name=name;
         const [left,right,angle,dip,squint]=Object.hasOwn(expressions,name)?expressions[name]:expressions.neutral;
         const face=1-Math.exp(-elapsed/82),neck=1-Math.exp(-elapsed/165);
         e.left+=(left-e.left)*face;
@@ -119,6 +135,31 @@
             }
         }
     }
+    // Slots where the lids are closed, the gaze is fixed on a book, or
+    // glasses cover the eyes. Preserve the painted eyelid and pupil detail.
+    const fixedEyes={
+        'amr-character':[1,8,10,12,13,15], 'executive/dialogue':[7],
+        'executive/expression':[0,6], 'amr-motion-bashful':[2,3],
+        'amr-motion-cheer':[2,4], 'amr-motion-coffee':[4,5],
+        'amr-motion-delight':[2], 'amr-motion-eyes-down':[1,2],
+        'amr-motion-high-five':[4,6], 'amr-motion-idle':[4,5],
+        'amr-motion-pat':[1,2,3], 'amr-motion-poke':[4,6],
+        'amr-motion-think':[0], 'amr-motion-wave':[5],
+        'amr-motion-write':[1,2,3,4,5,7], 'life/coach':[4,5],
+        'life/physical':[6], 'life/reading':[1,2,3,5,6]
+    };
+    // One entry per slot, bit 0 for the screen-right hand, bit 1 for
+    // screen-left. Wrists inside pockets follow the pelvis. In those frames
+    // a fingertip estimate is actually on the cloth underneath the cuff.
+    const pockets={
+        'amr-gaze':'333333333', 'amr-character':'3311000011000000',
+        'amr-motion-attention':'33333333', 'amr-motion-bashful':'33311113',
+        'amr-motion-cheer':'00000013', 'amr-motion-coffee':'11111111',
+        'amr-motion-curious':'33311113', 'amr-motion-delight':'30000003',
+        'amr-motion-eyes-down':'33333333', 'amr-motion-high-five':'31111113',
+        'amr-motion-pat':'33333103', 'amr-motion-poke':'32000003',
+        'amr-motion-think':'11111111', 'amr-motion-wave':'11111111'
+    };
     function bind(cell,still=false) {
         if (still || window.navigator?.connection?.saveData || !cell?.file) return;
         if (cached.has(cell)) return cached.get(cell);
@@ -132,9 +173,10 @@
         const occluded=placeLimbs(file,slot,p,detail);
         // Occlusions and long straight props can attract fingertip landmarks.
         // Never flex a graphic, a tool label or the other arm as a finger.
+        const pocketMask=Number(pockets[file]?.[slot] || 0);
         for(const digit of detail.digits) {
             const radius=file==='amr-motion-high-five' || file==='life/suit' ? 56 : 45;
-            if (occluded===5+digit.k || distance(digit.tip,p[5+digit.k])>radius) digit.confidence=0;
+            if ((pocketMask & (1<<digit.k)) || occluded===5+digit.k || distance(digit.tip,p[5+digit.k])>radius) digit.confidence=0;
         }
         const shoulders=midpoint(p[1],p[2]),hips=midpoint(p[7],p[8]);
         const neck=midpoint(shoulders,p[0],.37),grip=midpoint(p[5],p[6]);
@@ -149,7 +191,7 @@
             (file==='executive/vault' || file==='executive/controls') && slot<4 ||
             file==='executive/efficiency' || (file==='executive/atelier10' && slot===3);
         const rig={file,slot,p,shoulders,hips,neck,grip,gait,air,free,low:bytes.charCodeAt(26),
-            detail,occluded,
+            detail,occluded,pocketMask,fixedEyes:!!fixedEyes[file]?.includes(slot),
             fixed,seated:file==='executive/perch' && slot<4,
             faceGrip:!free && Math.min(distance(p[0],p[5]),distance(p[0],p[6]))<48,
             dialogue:file==='executive/dialogue' && slot<4};
@@ -219,8 +261,11 @@
         const shift=gait || air || rig.seated || rig.fixed ? 0 : Math.sin(.68*t)*.64;
         const period=rig.file==='executive/transfer10'?2:4;
         const stride=gait ? Math.sin((rig.slot+u)*Math.PI/period) : air ? Math.sin(5*t) : 0;
-        const roll=gait ? stride*.018 : sway*.009;
-        const pelvis=rig.seated ? identity : bone(identity,hips,roll+.006*shift,.62*sway+shift,.24*breath);
+        const cup=rig.file==='amr-motion-curious' && (rig.slot===3 || rig.slot===4);
+        const listen=cup ? (rig.slot===4 ? .86 : .45)+.08*Math.sin(2*t) : 0;
+        const settle=rig.file==='amr-motion-land' && rig.slot>=2 && rig.slot<6 ? pulse : 0;
+        const roll=gait ? stride*.018 : sway*.009-.011*listen;
+        const pelvis=rig.seated ? identity : bone(identity,hips,roll+.006*shift,.62*sway+shift-1.35*listen,.24*breath+1.65*settle);
         const spine=bone(pelvis,midpoint(hips,shoulders,.25),-.65*roll+.008*breath+.008*shoulderX,0,-1.18*breath);
         const chest=bone(spine,shoulders,.006*sway-.012*stride-.005*shift,
             entry?.x || 0,-.3*breathing(t-.09)-.9*emphasis+(entry?.y || 0));
@@ -229,7 +274,7 @@
             bone(chest,grip,angle,dx+(entry?.gripX || 0),dy-.85*emphasis+(entry?.gripY || 0));
         const nod=phase==='improved'?-.8*pulse:phase==='invalid'?pulse:.38*Math.sin(t*2.25);
         const head=rig.dialogue ? identity : rig.faceGrip ? prop :
-            bone(chest,neck,.089*x+.022*y-.009*sway+.011*nod+.021*acknowledgment+(face?.angle || 0),
+            bone(chest,neck,-.034*listen+.089*x+.022*y-.009*sway+.011*nod+.021*acknowledgment+(face?.angle || 0),
                 1.5*x+(entry?.headX || 0),2.6*y+nod+2.2*acknowledgment+(face?.dip || 0)+(entry?.headY || 0));
         const parts=[pelvis,spine,chest,head,prop];
         for (let k=0;k<2;k++) {
@@ -237,20 +282,34 @@
             const shoulder=p[1+k],elbow=p[3+k],wrist=p[5+k];
             const clavicle=bone(chest,shoulders,side*breathing(t-.12)*.018+.016*stride);
             parts.push(clavicle);
-            if (!free) {
+            if (cup && k===1) {
+                // The palm stays cupped against the illustrated ear even as
+                // the gaze changes. Let shoulder and elbow absorb the turn.
+                const palm=bone(head,wrist,.016*Math.sin(3*t),.4*listen,0);
+                parts.push(...reach(shoulder,elbow,wrist,clavicle,palm,low&(1<<k)));
+            } else if (free && (rig.pocketMask & (1<<k))) {
+                // Keep the cuff tucked into the pocket during head turns.
+                parts.push(...reach(shoulder,elbow,wrist,clavicle,pelvis,low&(1<<k)));
+            } else if (!free) {
                 parts.push(...reach(shoulder,elbow,wrist,clavicle,prop,low&(1<<k)));
             } else {
                 const wave=(rig.file==='amr-motion-wave' || rig.file==='amr-motion-high-five') && wrist[1]<shoulder[1]+12;
                 const swing=(low&(1<<k)) ? .25 : 1;
                 const upper=bone(clavicle,shoulder,swing*side*(.038*stride+.017*breathing(t-.2)));
-                const fore=bone(upper,elbow,swing*(wave ? .085*Math.sin(t*9) : .024*Math.sin(t*1.9+side)-.023*side*stride));
-                const hand=bone(fore,wrist,swing*(wave ? .14*Math.sin(t*9-.6) : .026*Math.sin(t*2.4+side)));
+                // At high-five contact the palm opens and waits, while
+                // a greeting continues past the wrist in a small wave.
+                const raise=wave && rig.file==='amr-motion-high-five';
+                const fore=bone(upper,elbow,swing*(raise ? -.024*pulse : wave ? .085*Math.sin(t*9) : .024*Math.sin(t*1.9+side)-.023*side*stride));
+                const hand=bone(fore,wrist,swing*(raise ? .042*pulse : wave ? .14*Math.sin(t*9-.6) : .026*Math.sin(t*2.4+side)));
                 parts.push(upper,fore,hand);
             }
             const hip=p[7+k],knee=p[9+k],ankle=p[11+k];
             // Let the striking heel settle before lifting the opposite toe.
             const lift=air ? side*stride*1.9 : gait ? Math.max(0,side*stride)*pulse*2.3 : 0;
-            const boot=lift ? bone(identity,ankle,-.045*lift,.45*lift,-lift) : identity;
+            // Roll the unloaded shoe from heel to toe. The planted boot
+            // remains in stage space, including when the knees flex to land.
+            const toe=gait ? .047*side*stride*Math.cos(Math.PI*u) : 0;
+            const boot=lift ? bone(identity,ankle,-.045*lift+toe,.45*lift,-lift) : identity;
             parts.push(...reach(hip,knee,ankle,pelvis,boot,low&(4<<k)));
             const seam=midpoint(shoulder,hip,.55);
             parts.push(bone(spine,seam,side*.022*breathing(t-.26)+.039*stride));
@@ -299,6 +358,8 @@
         const head=parts[3],beat=clip?.motions?.[index] || clip?.beats?.[index],phase=clip?.phase;
         const {eyes,digits}=rig.detail;
         const [left,right]=eyes.map(q=>move(head,q.iris));
+        const cupped=rig.file==='amr-motion-curious' && (rig.slot===3 || rig.slot===4);
+        const raised=rig.file==='amr-motion-high-five' && rig.slot===3;
         const tilt=Math.atan2(right[1]-left[1],right[0]-left[0]);
         // Both eyes settle on the same spot. Tiny refocusing movements
         // subside during eye contact and resume with the next glance.
@@ -308,12 +369,21 @@
         for(const [i,eye] of eyes.entries()) {
             const strength=clamp((eye.confidence-.59)*4,0,1);
             const side=i?1:-1;
-            const blink=rig.file==='executive/expression' && rig.slot===0 ||
-                rig.file==='amr-character' && rig.slot===1;
             const targetX=(s.eyeX ?? x)*.95+gaze;
             const targetY=(s.eyeY ?? y)*.56+(s.contact ? 0 : .08*Math.cos(t*1.6));
-            if (!blink && distance(left,right)>9) {
-                stamp(s,i?right:left,targetX*strength,targetY*strength,5.5,3.5,tilt);
+            if (!rig.fixedEyes && distance(left,right)>9) {
+                const iris=i?right:left;
+                stamp(s,iris,targetX*strength,targetY*strength,5.5,3.5,tilt);
+                // Follow the local eye axis. Both lids narrow slightly
+                // together during a smile without disturbing the pupils.
+                if (strength && s.expression?.squint>.025 && !rig.dialogue) {
+                    const narrow=clamp(s.expression.squint*3,0,.62)*strength;
+                    const ax=-Math.sin(tilt),ay=Math.cos(tilt);
+                    for (const sign of [-1,1]) {
+                        stamp(s,[iris[0]+sign*2.1*ax,iris[1]+sign*2.1*ay],
+                            -sign*narrow*ax,-sign*narrow*ay,5,1.9,tilt);
+                    }
+                }
             }
             // The speaking portrait already has its own brow and blink
             // layers. Keep them registered rather than duplicating them.
@@ -342,7 +412,10 @@
             // illustrated grip closed and let a free hand curl farther.
             const amount=rig.free ? .103 : rig.fixed ? .023 : .045;
             const wave=Math.sin(2.6*t-i*.48+k*.75);
-            const flex=(wave+grip)*(i===0?-.75:1);
+            // Fingers close in sequence to cup the ear. At high-five
+            // contact, the thumb leads and the fingertips spread instead.
+            const open=k!==1 ? 0 : raised ? (i-1.8)*.52 : cupped ? .65*curl+.22 : 0;
+            const flex=(wave+grip+open)*(i===0?-.75:1);
             const rot=bone(hand,root,(k?-1:1)*amount*flex);
             const here=move(hand,tip),to=move(rot,tip);
             const weight=clamp((confidence-.16)*1.7,0,1);
@@ -543,7 +616,7 @@
     }
     const events=['pointermove','pointerdown','focusin'];
     function clear(sprite,replacing=false) {
-        if (!replacing) delete sprite.dataset.skeleton;
+        if (!replacing) { delete sprite.dataset.skeleton; delete sprite.dataset.emotion; }
         const actor=actors.get(sprite);
         if (replacing && actor?.visible) previous.set(sprite,posture(actor));
         else previous.delete(sprite);
@@ -619,9 +692,11 @@
             const rect=pointer && sprite.getBoundingClientRect();
             const x=rect ? sign*clamp((target.x-rect.left-rect.width*.5)/Math.max(95,rect.width*1.7)) : 0;
             const y=rect ? clamp((target.y-rect.top-rect.height*.21)/Math.max(110,rect.height)) : 0;
-            const ease=1-Math.exp(-elapsed/104);
+            const ease=1-Math.exp(-elapsed/96), eyes=1-Math.exp(-elapsed/34);
             s.x+=(x-s.x)*ease;s.y+=(y-s.y)*ease;
-            s.eyeX=x;s.eyeY=y;s.shoulderX=s.x;
+            s.eyeX=(s.eyeX || 0)+(x-(s.eyeX || 0))*eyes;
+            s.eyeY=(s.eyeY || 0)+(y-(s.eyeY || 0))*eyes;
+            s.shoulderX=(s.shoulderX || 0)+(s.x-(s.shoulderX || 0))*(1-Math.exp(-elapsed/165));
         }
         // A quick brow lift, then a small dip and a slower recovery. Do not
         // break hand-to-face contact or move a prop when the reader returns.
@@ -642,6 +717,7 @@
         const motion=clip?.motions?.[index] || clip?.beats?.[index];
         followProp(s,motion,elapsed);
         const mood=expression(s,elapsed,clip?.phase);
+        if (sprite.dataset && sprite.dataset.emotion!==mood.name) sprite.dataset.emotion=mood.name;
         const entry=settle(s.entry,now-s.start,s.duration);
         const parts=sample(rig,s.time,u,s.x,s.y,motion,clip?.phase,s.emphasis,s.shoulderX,acknowledge,mood,entry);
         deform(s.mesh,parts,s.uv);
