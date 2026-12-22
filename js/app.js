@@ -1839,6 +1839,8 @@ _applyZoom() {
         },
 
         async launchFlashcards(chapter) {
+            // The cards turn over in 3D. Without this file the words still change.
+            import(new URL('js/card-turn.js?v=1', document.baseURI)).catch(() => {});
             if (!chapter || chapter.id !== this.activeChapterId) return;
             this._cardFetch?.abort();
             const controller = new AbortController();
@@ -2347,6 +2349,30 @@ window.addEventListener('theme-changed', () => {
             if (this.viewMode !== 'tools' || this.showLanding || !tool) return;
             const district = this.toolDistricts.find(item => item.tools.includes(tool));
             if (!window.ToolFace.show(tool, district) && tries) requestAnimationFrame(() => this.drawToolFace(tries - 1));
+        },
+        // Course progress as Meridian Trust going up, one column for each finished chapter.
+        drawCourseBank(host) {
+            const academy = Alpine.store('academy');
+            const done = academy._allChapters().filter(chapter => chapter.status === 'completed').map(chapter => Number(chapter.id));
+            const next = Number(academy.recommended(this.isVipMode)[0]?.id ?? this.nextVipChapter?.id);
+            if (this.viewMode !== 'academy' || this.showLanding) return;
+            import(new URL('js/course-bank.js?v=1', document.baseURI)).then(({ draw }) => draw(host, { done, next })).catch(() => { host.hidden = true; });
+        },
+        // Activity as a town with a plot for each day, above the same days as a grid.
+        drawActivityCity(host) {
+            const academy = Alpine.store('academy');
+            if (!academy.heatmapOpen || this.viewMode !== 'academy') return;
+            const days = { weeks: academy.getHeatmapData(), chosen: academy.activityDay, today: academy.todayKey(), say: count => academy.actionLabel(count), choose: day => academy.selectActivityDay(day) };
+            import(new URL('js/activity-city.js?v=1', document.baseURI)).then(({ draw }) => draw(host, days)).catch(() => { host.hidden = true; });
+        },
+        // The knowledge map as islands and bridges, above the same links as a list.
+        drawIdeaMap(host) {
+            const academy = Alpine.store('academy');
+            if (!academy.knowledgeGraphOpen || this.viewMode !== 'academy') return;
+            const chapters = this.metroMap.flatMap(part => part.chapters);
+            const map = { links: academy.graphEdges.map(link => ({ ...link })), open: id => this.followChapterStep(chapters.find(chapter => chapter.id === id)),
+                chapters: chapters.map(({ id, title, status }) => ({ id, title, name: title.split(' – ')[0], done: status === 'completed' })) };
+            import(new URL('js/idea-map.js?v=1', document.baseURI)).then(({ draw }) => draw(host, map)).catch(() => { host.hidden = true; });
         },
         // The list as a city: a block for each chapter and a building for each tool.
         drawToolCity(host) {
@@ -4333,22 +4359,27 @@ acShowControls() {
             });
         },
 
+        // The door behind the access form. Its wheel follows the code as it is typed.
+        drawVaultDoor(host) {
+            const { active, phase, code, result } = this.vipTerminal;
+            if (!active || phase !== 'prompt') return;
+            import(new URL('js/vault-door.js?v=1', document.baseURI)).then(({ draw }) => draw(host, { typed: code.length, granted: result === 'granted' })).catch(() => { host.hidden = true; });
+        },
+        vaultOpens() {
+            return !!document.querySelector('.vault-door.is-drawn') && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+        },
         submitVipCode() {
             if (this.vipTerminal._submitting) return;
             if (this.vipTerminal.code.trim() === 'vip_nfc_001') {
                 Alpine.store('haptics')?.fire('success');
                 this.vipTerminal._submitting = true;
                 this.vipTerminal.result = 'granted';
-                this.$nextTick(() => {
-                    const grantEl = document.querySelector('[x-show="vipTerminal.result === \'granted\'"]');
-                    if (grantEl) APP_ANIM.animateVipGrant(grantEl);
-                });
                 // Keep the confirmation brief and prevent a dismissed prompt
                 // from opening a tool later in the session.
                 clearTimeout(this.vipTimer);
                 this.vipTimer=setTimeout(() => {
                     if (this.vipTerminal.active && this.vipTerminal._submitting) this.activateVip();
-                },400);
+                },this.vaultOpens() ? 1250 : 400);
             } else {
                 Alpine.store('haptics')?.fire('error');
                 this.vipTerminal.result = 'denied';

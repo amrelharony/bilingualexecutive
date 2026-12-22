@@ -244,6 +244,60 @@ body:has(#hero.art-field) { overflow-x:clip; }
 #app-content#app-content .tool-face .grid > * { background:#0b1a38e0 !important; }
 #app-content#app-content .tool-face .grid :is([class*="text-slate"],[class*="text-gray"],.text-textMuted) { color:#e3ece8 !important; }
 
+/* Flashcards are struck like small notes: engraved edges, a number in the corner and the
+   rest of the pack underneath. The answer side carries the two halves of the covers. */
+.ac-practice, .study-body { position:relative; }
+.ac-academy .ac-card, .study-frame .study-card {
+  --edge:#16325c; --pack:#d9d3c0; position:relative; isolation:isolate; overflow:visible; border:0; border-radius:9px; background:#fbf8ee; color:#0b6e66;
+  box-shadow:inset 0 0 0 1px #16325c40, 0 1px 0 #fff, 0 4px 0 -1px var(--pack), 0 5px 0 -1px #a49b80, 0 9px 0 -3px var(--pack), 0 10px 0 -3px #a49b80, 0 14px 0 -5px var(--pack), 0 15px 0 -5px #a49b80, 0 24px 26px -12px #10243a59;
+  margin-bottom:1.4rem; backface-visibility:hidden; -webkit-backface-visibility:hidden; padding:2.6rem clamp(1.4rem,4vw,3rem);
+}
+.study-frame .study-card { min-height:calc(100% - 1.4rem); }
+.study-frame .study-card:enabled:hover { background:#fffdf5; }
+:is(.ac-card,.study-card)::before {
+  content:attr(data-corner); position:absolute; z-index:-1; inset:.55rem; padding:.45rem .65rem; border-radius:5px; text-align:left; font:600 1.02rem/1 var(--serif,var(--academy-serif,Georgia,serif)); font-variant-numeric:lining-nums; color:var(--edge);
+  border:1px solid color-mix(in srgb,var(--edge) 55%,transparent); outline:3px double color-mix(in srgb,var(--edge) 32%,transparent); outline-offset:-7px;
+}
+:is(.ac-card,.study-card)::after {
+  content:""; position:absolute; z-index:-2; inset:.9rem; opacity:.17; background:linear-gradient(105deg,#1d3a73 49%,#0b7a70 51%);
+  -webkit-mask:url(plates/rosette.svg) center / min(94%,25rem) no-repeat; mask:url(plates/rosette.svg) center / min(94%,25rem) no-repeat;
+}
+.study-card span, .ac-academy .ac-card .ac-prompt { color:#14283f; }
+.ac-academy .ac-card.ac-answer, .study-frame .study-card.is-answer, .study-frame .study-card.is-answer:enabled:hover {
+  --edge:#ffc509; background:linear-gradient(94.86deg,#14244c calc(50% - .6px),#ffc50970 calc(50% - .6px) calc(50% + .6px),#075650 calc(50% + .6px)); color:#c4fbec;
+}
+:is(.ac-card.ac-answer,.study-card.is-answer)::after { opacity:.3; background:#cfe9f2; }
+.study-card.is-answer span, .ac-academy .ac-card.ac-answer .ac-prompt { color:#fffdf4; }
+.study-card.is-answer small { color:#ffdf73; }
+.ac-card.ac-answer .ac-flip { background:#ffc509; color:#14244c; }
+.card-ghost { pointer-events:none; z-index:2; }
+
+/* Academy progress: the bank grows a column with each chapter. */
+.course-bank { aspect-ratio:2/1; margin-bottom:.9rem; }
+.course-bank[hidden] { display:none; }
+.academy-progress:not(:has(.academy-next)) .course-bank { aspect-ratio:3/1; max-height:22rem; width:100%; }
+@media (min-width:42rem) { .academy-progress:has(.course-bank:not([hidden])) { grid-template-columns:minmax(0,1fr) minmax(16rem,42%); align-items:stretch; } .academy-progress .academy-progress-detail { align-self:center; } }
+
+/* Knowledge map */
+.idea-map-frame { margin:1rem 0 1.4rem; }
+.idea-map.model { aspect-ratio:2.35; }
+/* Activity and analytics panels */
+.academy-panel-title { font:1.6rem/1.2 var(--academy-serif); }
+.activity-totals { display:flex; flex-wrap:wrap; gap:.3rem 1rem; color:var(--academy-muted); font-size:.875rem; }
+.activity-totals b { color:var(--academy-ink,inherit); font-weight:650; }
+.activity-city { margin-bottom:1.1rem; }
+.activity-city.model { aspect-ratio:2.5; }
+.activity-city[hidden], .activity-city.is-missing { display:none; }
+.idea-map-frame figcaption { margin-top:.55rem; color:var(--academy-muted); font-size:.85rem; }
+.idea-map[hidden], .idea-map[hidden] + figcaption, .idea-map.is-missing + figcaption { display:none; }
+.study-map .idea-map button { display:inline-block; width:auto; min-height:0; }
+
+/* Book 2 Radar and Forge: each card opens with the scene it is about. */
+.lab-card { overflow:hidden; }
+.lab-plate { display:block; width:calc(100% + 2 * clamp(1.05rem,2.1vw,1.55rem)); max-width:none; height:auto; aspect-ratio:16/9; object-fit:cover; margin:calc(-1 * clamp(1.05rem,2.1vw,1.55rem)) calc(-1 * clamp(1.05rem,2.1vw,1.55rem)) .3rem; background:#14244c; transition:scale .5s cubic-bezier(.2,.7,.2,1); transform-origin:50% 100%; }
+.lab-card:hover .lab-plate, .lab-card:focus-visible .lab-plate { scale:1.045; }
+@media (prefers-reduced-motion:reduce) { .lab-plate { transition:none; } }
+
 /* A panel that waits for a result is a blank note: the rosette is printed and the middle is still empty */
 #app-content :is(.tool-overlay,.tool-flow-frame) :is(.border-dashed:not(.sim-briefing):is(:has(> i),.text-center), template[x-if^="!result"] + .text-center) {
   --ring:linear-gradient(105deg,#1d3a73 49%,#0b7a70 51%); --rosette:url(plates/rosette.svg);
@@ -323,10 +377,19 @@ body:has(> main > .hero.art-field) { overflow-x:clip; }
 .edition-collection.art-field .feature-copy small { color:#ffc509; }
 
 /* The Sims entrance: the model city stands beside the access card. */
-.access-art { position:absolute; inset:0; z-index:0; }
-.access-art .relief-at { position:absolute; right:17%; top:30%; width:12rem; height:44%; }
+.access-art { position:absolute; inset:0; z-index:0; overflow:clip; background:linear-gradient(94.86deg,#14244c 60%,#ffc509 60% calc(60% + 1.2px),#075650 calc(60% + 1.2px)); }
+.vault-door { position:absolute; inset:0; aspect-ratio:auto; border-radius:0; background:none; }
+.vault-door[hidden] { display:none; }
+.edition-access .access-card { border:0; border-radius:10px; box-shadow:0 30px 70px #050d2280, inset 0 4px 0 #ffc509; }
+.access-granted { margin-top:1rem; color:var(--shell-accent); font:600 1.15rem/1.3 var(--edition-serif); }
+.access-welcome { color:#fffdf4; font:500 clamp(2rem,5vw,3.4rem)/1.08 var(--edition-serif); letter-spacing:-.04em; text-wrap:balance; }
+.access-restored { margin-top:.7rem; color:#ffc509; font-size:1rem; }
+.edition-access.is-welcome.is-welcome:has(.access-art) { align-items:center; justify-content:center; }
+.edition-access.is-welcome.is-welcome:has(.access-art) > .relative { margin:auto; max-width:42rem; }
+.is-welcome .access-art { background:linear-gradient(94.86deg,#14244c 50%,#ffc509 50% calc(50% + 1.2px),#075650 calc(50% + 1.2px)); }
+.is-welcome .access-art::after { content:""; position:absolute; inset:0; opacity:.42; background:linear-gradient(94.86deg,#9db4ec 50%,#8fe5d2 50%); -webkit-mask:url(plates/rosette.svg) center / min(92vmin,44rem) no-repeat; mask:url(plates/rosette.svg) center / min(92vmin,44rem) no-repeat; }
 @media (min-width:980px) { .edition-access:has(.access-art) { align-items:flex-start; } .edition-access:has(.access-art) > .relative { margin-left:clamp(0rem,6vw,8rem); max-width:32rem; } }
-@media (max-width:979px) { .access-art .relief-at { right:calc(50% - 6rem); top:0; height:18%; } }
+@media (max-width:979px) { .vault-door { height:min(44%,24rem); } .edition-access:has(.vault-door.is-drawn) { justify-content:flex-start; } .edition-access:has(.vault-door.is-drawn) > .relative { margin-top:min(34vh,19rem); } }
 @media (max-width:619px) {
   .app-shell .edition-collection.art-field, .academy-heading.art-field { grid-template-columns:minmax(0,1fr); min-height:0; margin-inline:calc(50% - 50vw); padding:min(62vw,16rem) calc(50vw - 50%) 1.25rem; border-radius:0; }
   .app-shell .edition-collection.art-field .collection-feature { grid-column:1; justify-self:stretch; width:auto; }
@@ -347,7 +410,6 @@ body:has(> main > .hero.art-field) { overflow-x:clip; }
 .hero.bio.art-field { --at:77%; --size:116%; --ratio:1.829; }
 .hero.volume.art-field { --at:77%; --size:180%; --ratio:1.829; }
 .editorial-book .book-intro.art-field { --at:17%; --size:124%; --ratio:1.829; --fade:270deg; }
-.access-art { --at:76%; --mid:52%; --size:108%; }
 @media (max-width:619px) {
   #hero { --at:83%; --mid:38%; --size:125%; }
   .hero.bio.art-field { --at:81%; --mid:20%; --size:108%; }
@@ -359,7 +421,6 @@ body:has(> main > .hero.art-field) { overflow-x:clip; }
   :is(.scene-head,.edition-collection,.academy-heading) .relief-at { position:absolute; grid-area:auto; left:50%; top:min(33vw,8.5rem); width:1px; height:0; }
   .chapter-plate { height:min(74vw,24rem); margin-inline:calc(50% - 50vw); border-radius:0; }
 }
-@media (max-width:979px) { .access-art { --at:50%; --mid:9%; --size:36%; } }
 
 @media (prefers-reduced-motion:reduce) {
   .book-3d, .plate-shelf img, .art-field > canvas, .bank-rooms * { transition:none; }
@@ -436,7 +497,7 @@ body:has(> main > .hero.art-field) { overflow-x:clip; }
 .model-note.is-foot { padding:.24rem .4rem; font-size:.7rem; }
 .model-note.is-foot:not(.is-gold) { background:rgb(10 19 48/.76); }
 @media (prefers-reduced-motion:reduce) { .model canvas, .model-notes { transition:none; } }
-@media (max-width:600px) { .model:not(.tool-city) { aspect-ratio:6/5; } .model:not(.tool-city) .model-note { font-size:.7rem; padding:.28rem .4rem; } }
+@media (max-width:600px) { .model:not(.tool-city,.idea-map,.activity-city,.course-bank,.vault-door) { aspect-ratio:6/5; } .idea-map.model { aspect-ratio:.92; } .activity-city.model { aspect-ratio:1.25; } .model:not(.tool-city) .model-note { font-size:.7rem; padding:.28rem .4rem; } }
 
 /* The tool lists of Book 1 as a city. */
 .tool-city-frame { margin:18px 0 0; }

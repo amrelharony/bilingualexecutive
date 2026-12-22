@@ -27,10 +27,12 @@ html[data-theme="light"] dialog.community-dialog { color-scheme: light; }
 .community-profile [x-data="gamificationProfile"] > div:first-child { padding-inline-end: 4rem; }
 .community-profile [x-data="gamificationProfile"] > div:first-child > div { gap: .65rem; }
 .community-name { display: grid; max-width: 18rem; margin-top: .65rem; gap: .25rem; color: var(--shell-muted); font-size: .825rem; }
-.community-achievements { display: grid; gap: .65rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
-.community-achievements > div { padding: .8rem; border: 1px solid var(--shell-line); border-radius: 8px; }
+.community-achievements { display: grid; gap: .65rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); }
+.community-achievements > div { display: grid; grid-template-columns: 5.75rem minmax(0, 1fr); align-content: center; column-gap: .9rem; padding: .8rem; border: 1px solid var(--shell-line); border-radius: 8px; }
+.community-achievements .medal { grid-row: span 3; width: 5.75rem; height: 5.75rem; align-self: center; border-radius: 50%; box-shadow: 0 .15rem .5rem rgb(9 20 40 / .3); }
+/* A medal that is still to be won is a pale blank. */
+.community-achievements > div:not(.is-unlocked) .medal { filter: grayscale(1) contrast(.6) brightness(1.15); opacity: .5; }
 .community-achievements h4 { font-weight: 650; font-size: .95rem; }
-.community-achievements i { color: var(--shell-accent); margin-inline-end: .3rem; }
 .community-achievements p { color: var(--shell-muted); font-size: .9rem; margin-top: .25rem; }
 .community-achievements .is-unlocked { border-color: var(--shell-accent); background: var(--shell-selected); }
 .community-tier { font-size: .8rem; text-transform: capitalize; color: var(--shell-accent); margin-top: .4rem; }

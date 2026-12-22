@@ -66,15 +66,24 @@ function directory(root,view,apps,setScene) {
     (diagnostic ? 'Test how your team would handle a change in demand, access or cost. Take the findings into Forge.' :
       'Build an agreement, test plan or investment memo your team can review. Start with your own details or work through an example.')+'</p>'
   const grid = el('div','lab-grid')
+  // Radar looks at each subject up close. Forge steps back to the whole scene.
+  const scenes = ['06','08','09','07','12'].map(id => 'b2-'+id+(diagnostic?'-close':''))
   apps.forEach((app,index)=>{
     const item = go('',labUrl(view,app),'lab-card')
+    const plate = new Image(840,560)
+    plate.className = 'lab-plate'
+    plate.alt = ''
+    plate.loading = 'lazy'
+    plate.sizes = '(max-width:42rem) 100vw, 24rem'
+    plate.srcset = '../assets/plates/'+scenes[index]+'-small.webp 360w, ../assets/plates/'+scenes[index]+'.webp 840w'
+    plate.src = '../assets/plates/'+scenes[index]+'.webp'
     const meta = el('div','lab-meta')
     const icon = el('span','lab-icon')
     icon.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">'+marks[index]+'</svg>'
     meta.append(icon,el('span',null,themes[index]),el('small',null,app.minutes+' min'))
     const more = el('footer')
     more.append(el('span',null,'Chapter '+app.chapter),el('b',null,load(key(view,app))?'Resume draft →':diagnostic?'Run test →':'Start building →'))
-    item.append(meta,el('h2',null,app.name),el('p',null,app.description),more)
+    item.append(plate,meta,el('h2',null,app.name),el('p',null,app.description),more)
     grid.append(item)
   })
   root.append(head,grid)

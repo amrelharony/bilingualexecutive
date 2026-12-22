@@ -1551,7 +1551,8 @@
                     <div class="community-achievements">
                         <template x-for="a in g.ACHIEVEMENTS" :key="a.id">
                             <div :class="{ 'is-unlocked': g.getAchievementStatus(a.id) }">
-                                <h4><i class="fa-solid" :class="a.icon" aria-hidden="true"></i> <span x-text="a.name"></span></h4>
+                                <img class="medal" :src="'assets/medals/' + a.id.replaceAll('_', '-') + '.webp'" alt="" width="240" height="240" loading="lazy">
+                                <h4 x-text="a.name"></h4>
                                 <p x-text="a.desc"></p>
                                 <div class="community-tier" x-text="(g.getAchievementStatus(a.id) ? 'Unlocked' : 'Locked') + ' · ' + a.xp + ' XP'"></div>
                             </div>
@@ -1640,14 +1641,13 @@
 
         <!-- VIP access -->
         <div data-nosnippet x-show="vipTerminal.active" x-cloak x-transition.opacity.duration.300ms
-             class="fixed inset-0 z-[100] vip-terminal flex flex-col items-center justify-center overflow-hidden"
-             role="dialog" aria-label="VIP access" aria-modal="true" :class="{ 'edition-access': vipTerminal.phase === 'prompt' }"
+             class="fixed inset-0 z-[100] vip-terminal flex flex-col items-center justify-center overflow-hidden edition-access"
+             role="dialog" aria-label="VIP access" aria-modal="true" :class="{ 'is-welcome': vipTerminal.phase === 'welcome' }"
              @keydown.escape.window="if (vipTerminal.active && vipTerminal.phase === 'prompt') dismissVipPrompt()"
              @keydown.tab="trapVipFocus($event)">
 
-            <div x-show="vipTerminal.phase === 'prompt'" class="access-art art-field" aria-hidden="true">
-                <canvas data-series-art="aside" data-relief="sims"></canvas>
-                <div class="relief-at"></div>
+            <div class="access-art" aria-hidden="true">
+                <div class="vault-door" x-show="vipTerminal.phase === 'prompt'" x-effect="drawVaultDoor($el)"></div>
             </div>
             <div class="relative z-10 w-full max-w-2xl px-6">
 
@@ -1665,15 +1665,15 @@
                     </form>
                     <button class="access-free" type="button" @click="showFreeAlternatives()" :disabled="vipTerminal._submitting">Browse free tools <span aria-hidden="true">→</span></button>
                     <div x-show="vipTerminal.result === 'denied'" role="status" class="mt-4 text-red-500 text-sm font-bold term-shake">That code wasn’t recognized. Try again.</div>
-                    <div x-show="vipTerminal.result === 'granted'" role="status" class="mt-4 text-[#00ff41] text-lg font-bold glitch-text vip-glow">
-                        ACCESS GRANTED
+                    <div x-show="vipTerminal.result === 'granted'" role="status" class="access-granted">
+                        Access granted
                     </div>
                 </div>
 
                 <!-- Returning VIP -->
                 <div x-show="vipTerminal.phase === 'welcome'" x-cloak class="text-center" @click.stop>
-                    <p class="text-[#00ff41] text-2xl font-bold vip-glow tracking-widest">WELCOME BACK, ARCHITECT.</p>
-                    <p class="text-[#00ff41]/40 text-xs mt-2 tracking-widest">SESSION RESTORED</p>
+                    <p class="access-welcome">Welcome back, Architect.</p>
+                    <p class="access-restored">Session restored</p>
                 </div>
 
             </div>
@@ -1804,6 +1804,7 @@
                 <div class="academy-progress-detail">
                     <p role="alert" class="academy-save-warning" x-show="$store.academy.bookmarkWarning" x-text="$store.academy.bookmarkWarning"></p>
                     <p role="alert" class="academy-save-warning" x-show="$store.academy.progressWarning" x-text="$store.academy.progressWarning"></p>
+                    <div class="course-bank" x-effect="drawCourseBank($el)"></div>
                     <div class="academy-progress-caption">
                         <span>Course progress</span>
                         <strong x-text="$store.academy.completedCount + ' of ' + $store.academy.totalChapters + ' complete'"></strong>
@@ -1861,7 +1862,7 @@
             <!-- ANALYTICS DASHBOARD -->
             <div id="academy-analytics" x-show="$store.academy.analyticsOpen" x-collapse x-cloak class="academy-panel">
                 <div class="bg-white/5 backdrop-blur-lg border border-white/10 rounded-xl p-6 shadow-glass space-y-6">
-                    <h3 class="text-sm font-mono font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2"><i class="fa-solid fa-chart-pie text-primary"></i> Learning Analytics</h3>
+                    <h3 class="academy-panel-title">Learning analytics</h3>
                     <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
                         <div class="bg-black/30 rounded-lg p-3 text-center border border-white/[0.06]">
                             <div class="text-2xl font-bold text-primary font-mono" x-text="$store.academy.completedCount + '/' + $store.academy.totalChapters"></div>
@@ -1907,6 +1908,8 @@
                 <div class="study-map">
                     <h3>Knowledge map</h3>
                     <p>Follow the links between ideas. Each arrow points to a related chapter.</p>
+                    <figure class="idea-map-frame"><div class="idea-map" aria-label="Map of the ten chapters" x-effect="drawIdeaMap($el)"></div>
+                        <figcaption>Press a chapter to see what it leads to. Press it again to open it.</figcaption></figure>
                     <ol>
                         <template x-for="chapter in metroMap.flatMap(p => p.chapters)" :key="chapter.id">
                             <li>
@@ -1930,12 +1933,13 @@
             <div id="academy-activity" x-show="$store.academy.heatmapOpen" x-collapse x-cloak class="academy-panel">
                 <div class="bg-white/5 backdrop-blur-lg border border-white/10 rounded-xl p-6 shadow-glass">
                     <div class="flex items-center justify-between mb-4">
-                        <h3 class="text-sm font-mono font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2"><i class="fa-solid fa-fire text-orange-400"></i> Activity Heatmap</h3>
-                        <div class="flex items-center gap-4 text-[10px] font-mono text-slate-500">
-                            <span><span class="text-orange-400 font-bold" x-text="$store.academy.getActivityStreak()"></span> day streak</span>
-                            <span><span class="text-emerald-400 font-bold" x-text="$store.academy.getTotalActiveDays()"></span> <span x-text="$store.academy.getTotalActiveDays() === 1 ? 'active day' : 'active days'"></span></span>
+                        <h3 class="academy-panel-title">Activity</h3>
+                        <div class="activity-totals">
+                            <span><b x-text="$store.academy.getActivityStreak()"></b> day streak</span>
+                            <span><b x-text="$store.academy.getTotalActiveDays()"></b> <span x-text="$store.academy.getTotalActiveDays() === 1 ? 'active day' : 'active days'"></span></span>
                         </div>
                     </div>
+                    <div class="activity-city" aria-label="Your last weeks as a town" x-effect="drawActivityCity($el)"></div>
                     <div class="academy-day-picker">
                         <label for="academy-day">Activity on</label>
                         <input id="academy-day" type="date" :max="$store.academy.todayKey()" :value="$store.academy.activityDay"
@@ -2298,7 +2302,7 @@
                 <button type="button" @click="startCardSession()">Start full deck</button>
             </div>
             <button type="button" class="study-card" x-show="!flashcardLoading && flashcardDeck.length && !cardFinished"
-                    :disabled="cardTransitioning"
+                    :disabled="cardTransitioning" :class="{ 'is-answer': isFlipped }" :data-corner="currentCardIndex + 1"
                     @click="isFlipped = !isFlipped; $store.haptics?.fire('pageFlip'); $el.parentNode.scrollTop = 0">
                 <small x-text="isFlipped ? 'Answer' : 'Question'"></small>
                 <span aria-live="polite" x-text="isFlipped ? flashcardDeck[currentCardIndex]?.a : flashcardDeck[currentCardIndex]?.q"></span>
