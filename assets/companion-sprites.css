@@ -7,34 +7,6 @@
     transform-origin: 50% 88%;
     pointer-events: none;
 }
-/* Pose changes remain legible as still illustrations when motion is reduced. */
-@media (prefers-reduced-motion: no-preference) {
-    .amr-sprite[data-pose="idle"], .amr-sprite[data-pose="night"], .amr-sprite[data-pose="reading"] {
-        animation: amr-breathe 5.5s ease-in-out infinite;
-    }
-    .amr-sprite[data-pose="wave"] { animation: amr-greet .68s ease-in-out 2; }
-    .amr-sprite[data-pose="thinking"] { animation: amr-listen 2.2s ease-in-out infinite; }
-    .amr-sprite[data-pose="cheer"], .amr-sprite[data-pose="celebrate"] {
-        animation: amr-cheer .65s ease-out 2;
-    }
-    .amr-sprite[data-pose="wind"] { animation: amr-listen 3.2s ease-in-out infinite; }
-    .amr-sprite.amr-paused { animation-play-state: paused; }
-}
-@keyframes amr-breathe {
-    0%, 65%, 100% { transform: none; }
-    30% { transform: scale(1.012, 1.022); }
-}
-@keyframes amr-greet {
-    0%, 100% { transform: none; }
-    35% { transform: rotate(-3deg) translateY(-1%); }
-    68% { transform: rotate(2deg); }
-}
-@keyframes amr-listen {
-    0%, 100% { transform: none; }
-    50% { transform: rotate(-2deg); }
-}
-@keyframes amr-cheer {
-    0%, 100% { transform: none; }
-    40% { transform: translateY(-3%) rotate(1.5deg); }
-    72% { transform: translateY(0) scale(1.015,.99); }
-}
+/* The skeleton and illustrated frame player own motion. Keep the fallback
+   and the chat avatar anchored at the same size between poses. */
+.amr-sprite.amr-paused { animation-play-state: paused; }

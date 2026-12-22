@@ -357,7 +357,8 @@
             const toe=gait ? .047*side*stride*Math.cos(Math.PI*u) : 0;
             // During a small acknowledgment only the unloaded heel rises.
             // Use the ball of that shoe as pivot, not the ankle.
-            const heel=pose?.heel && k===(pose.freeSide ?? 1) && !air && !gait && !rig.scarf ? pose.heel : 0;
+            const heel=pose?.heel && k===(pose.freeSide ?? 1) && !air && !gait && !rig.scarf &&
+                !rig.occluded && Math.abs(p[11][0]-p[12][0])>=32 ? pose.heel : 0;
             const boot=lift ? bone(identity,ankle,-.045*lift+toe,.45*lift,-lift) :
                 heel ? bone(identity,[ankle[0]+side*14,ankle[1]+14],side*heel) : identity;
             // Follow the hip toward the loaded foot. The original stance
@@ -393,6 +394,13 @@
     // hand's local space. Restrict every offset to the drawing's interior.
     function stamp(s,point,dx,dy,rx,ry,angle=0) {
         const {width,fine}=s,scale=width/W;
+        // A few kneeling drawings put a fingertip or tool down on the
+        // floor. Do not ripple that contact through a planted shoe.
+        if (s.mesh?.plant) {
+            const room=(s.mesh.plant-point[1])/Math.max(rx,ry);
+            if (room<=1) return;
+            if (room<2) {dx*=room-1;dy*=room-1;}
+        }
         const x=point[0]*scale,y=point[1]*scale;
         const cx=Math.cos(angle),cy=Math.sin(angle),r=Math.max(rx,ry)*scale;
         const left=Math.max(2,Math.floor(x-r)),right=Math.min(width-2,Math.ceil(x+r));
@@ -556,15 +564,23 @@
         }
         offset[nx*ny]=ids.length;
         const result={offset,ids:new Uint8Array(ids),weights:new Float32Array(values)};
-        // The winter drawings have both feet grounded. Fade the hip sway
-        // down the thigh, reaching zero on the last grid line before either
-        // knee so interpolation can't carry a breath into the lower legs.
-        if (rig.scarf) {
-            const knee=step*Math.floor(Math.min(rig.p[9][1],rig.p[10][1])/step);
+        // A boot with an identity transform still inherits a little motion
+        // from the shin, prop and coat through skin weights. Fade that sway
+        // before the first ankle (before the knees on the winter drawings).
+        // Lock to a grid line so bilinear interpolation cannot cross it.
+        if (!rig.gait && !rig.air) {
+            const [a,b]=rig.p.slice(11,13);
+            const contact=rig.scarf ? Math.min(rig.p[9][1],rig.p[10][1]) : Math.min(208,a[1]-step,b[1]-step);
+            const plant=result.plant=step*Math.floor(contact/step);
+            const span=rig.scarf ? plant-rig.hips[1] : 32;
             result.stance=Float32Array.from({length:ny},(_,row)=>{
-                const u=clamp((knee-row*step)/(knee-rig.hips[1]),0,1);
+                const u=clamp((plant-row*step)/span,0,1);
                 return u*u*(3-2*u);
             });
+            // Only the unloaded shoe may roll around its toe. Blend across
+            // the gap between the ankles, including mirrored drawings.
+            result.right=Float32Array.from({length:nx},(_,col)=>
+                clamp(.5+(col*step-(a[0]+b[0])/2)*Math.sign(a[0]-b[0])/16,0,1));
         }
         // Cap cached geometry for gallery sessions on memory-limited phones.
         if (meshes.size>=18) meshes.delete(meshes.keys().next().value);
@@ -575,8 +591,11 @@
     // meet. Edge vertices stay fixed to prevent cutting off a shoe or prop.
     function deform(mesh,parts,uv,balance=false,scarf,swing) {
         const {offset,ids,weights}=mesh;
+        const raised=parts[11]!==identity ? 11 : parts[19]!==identity ? 19 : 0;
         for (let row=0;row<ny;row++) for (let col=0;col<nx;col++) {
             const i=row*nx+col,x=col*step,y=row*step;
+            const stance=mesh.stance?.[row] ?? 1;
+            if (!stance && !raised) {uv[2*i]=uv[2*i+1]=0;continue;}
             let sx=0,sy=0;
             for(let j=offset[i];j<offset[i+1];j++) {
                 const m=parts[ids[j]],w=weights[j],a=x-m[2],b=y-m[3];
@@ -594,10 +613,19 @@
                 const shift=swing*u*u*(1-d)**2;
                 sx+=dy*shift;sy-=dx*shift;
             }
+            if (stance<1) {
+                sx*=stance;sy*=stance;
+                if (raised) {
+                    const m=parts[raised],a=x-m[2],b=y-m[3];
+                    const w=(1-stance)*(raised===11 ? mesh.right[col] : 1-mesh.right[col]);
+                    sx+=w*(m[0]*a+m[1]*b-x);
+                    sy+=w*(m[0]*b-m[1]*a-y);
+                }
+            }
             // Motion stays inside one 8px halo of occupied tiles, even for
             // the larger phone response. Keep the same falloff at all edges.
             const limit=Math.min(balance ? 7 : 4.25,x*.43,(W-x)*.43,y*.43,(H-y)*.43);
-            const scale=(mesh.stance?.[row] ?? 1)*Math.min(1,limit/Math.max(.001,Math.abs(sx),Math.abs(sy)));
+            const scale=Math.min(1,limit/Math.max(.001,Math.abs(sx),Math.abs(sy)));
             uv[2*i]=sx*scale;uv[2*i+1]=sy*scale;
         }
         return uv;

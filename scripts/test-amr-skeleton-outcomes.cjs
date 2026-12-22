@@ -3,10 +3,10 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
-const {runInNewContext}=require('node:vm');
+const {compileFunction,runInNewContext}=require('node:vm');
 const source=name=>readFileSync(join(__dirname,'..','js','mascot','amr-'+name+'.js'),'utf8');
 
-function scene() {
+function scene(fullCatalog=false) {
     let listener,raf,now=0;
     const handlers=new Map(),seen=new Set();
     const window={navigator:{connection:{saveData:false}}};
@@ -20,8 +20,13 @@ function scene() {
             unobserve(sprite){seen.delete(sprite);}
         },
         requestAnimationFrame:fn=>{raf=fn;return 1;},cancelAnimationFrame:()=>{raf=null;}};
-    for(const file of ['scenes','actions','tool-choreography','character','proportions','studio']) runInNewContext(source(file),env);
-    runInNewContext(source('skeleton').replace('window.AmrSkeleton=','window.internal={mesh,deform,fineMotion,followProp,raster};window.AmrSkeleton='),env);
+    const modules=['scenes','actions','tool-choreography','character','proportions','studio'];
+    if(fullCatalog) modules.push('moments','context','stories','packs','gyro-art');
+    for(const file of modules) runInNewContext(source(file),env);
+    // Bind browser doubles explicitly. Keep pixel loops in this realm to
+    // avoid a VM boundary on every typed-array access in the atlas audit.
+    const player=source('skeleton').replace('window.AmrSkeleton=','window.internal={mesh,deform,fineMotion,followProp,raster,render};window.AmrSkeleton=');
+    compileFunction(player,Object.keys(env))(...Object.values(env));
     runInNewContext(source('art').replace('window.AmrArt = {','window.art={frames,clips,propTrack};window.AmrArt = {'),env);
     return {window,document,seen,handlers,rig:window.AmrSkeleton,art:window.art,
         show:(sprite,visible)=>listener([{target:sprite,isIntersecting:visible}]),
@@ -257,9 +262,11 @@ test('scarf turns articulate the upper body and loose ends without tipping eithe
             if(y<72 || y>200) assert.equal(uv[i],rest[i]);
         }
     }
-    for (const css of ['assets/amr-page.css','assets/amr-life.css','human-ai/amr-figure.css']) {
-        assert.doesNotMatch(readFileSync(join(__dirname,'..',css),'utf8'),
-            /(?:transform|rotate|translate):[^;]*var\(--amr-(?:tilt-x|lean|shoulders-)/);
+    for (const css of ['assets/amr-page.css','assets/amr-life.css','assets/amr-character.css',
+        'assets/companion-sprites.css','assets/amr-studio.css','human-ai/amr-figure.css']) {
+        const sheet=readFileSync(join(__dirname,'..',css),'utf8');
+        assert.doesNotMatch(sheet,/(?:transform|rotate|translate):[^;]*var\(--amr-(?:tilt-x|lean|shoulders-)/);
+        assert.doesNotMatch(sheet,/animation:\s*amr-(?:peek|quiet-breath|breathe|cheer|greet|listen)\b/);
     }
 });
 
@@ -283,6 +290,73 @@ test('both scarf packs preserve every lower-leg pixel across opposite tilts and 
             assert.ok(state.dst.subarray(0,first).some((v,i)=>v!==src[i]),file+' '+index+' upper motion');
         }
     }
+});
+
+test('opposite held phone angles preserve planted feet on every registered drawing in both readers',t=>{
+    const {window,rig,art}=scene(true);
+    const {mesh,render}=window.internal;
+    window.AmrStage={};
+    for(const tool of window.AmrToolChoreography.tools) art.propTrack(tool,'tool-input');
+    const poses=new Map();
+    function add(cell) {
+        const bind=rig.bind(cell);
+        assert.ok(bind,cell.frame);
+        poses.set(bind.file+':'+bind.slot,bind);
+    }
+    for(const cell of art.frames.values()) add(cell);
+    let studio=0;
+    for(const clip of art.clips.values()) {
+        if(clip.cells[0]?.atlas==='studio-rig') {studio++;continue;}
+        for(const cell of clip.cells) add(cell);
+    }
+    assert.equal(studio,6);
+    assert.equal(poses.size,1813);
+    // Give every texel a distinct colour. Even a fraction of a pixel of
+    // drift changes the readback, including in otherwise transparent areas.
+    const src=Uint32Array.from({length:192*256},(_,i)=>0xff000000|((i*871733)&0xffffff));
+    const surface={g:{putImageData(){}}};
+    const dst=new Uint32Array(src.length),fine=new Float32Array(src.length*2);
+    const uv=new Float32Array(25*33*2);
+    const hosts=[-1,1].map(sign=>{
+        const host={dataset:{},style:{getPropertyValue:k=>({'--amr-tilt-x':String(sign),'--amr-lean':sign*10+'deg'})[k] || ''}};
+        window.AmrGyroArt.connect(host,{read:()=>({x:sign,y:.55*sign,z:.72*sign,vx:0,vy:0,vz:0})});
+        for(let t=0;t<1200;t+=50) window.AmrGyroArt.follow(host,t);
+        return host;
+    });
+    let fixed=0,walk=0,air=0,responsive=0;
+    for(const [id,b] of poses) {
+        const grid=mesh(b);
+        const legStart=Math.floor(Math.min(208,b.p[11][1]-8,b.p[12][1]-8)/8);
+        const stationary=!b.air && !b.gait;
+        if(b.air) air++; else if(b.gait) walk++; else fixed++;
+        // Render the complete deformation and fingertip field. Rasterize
+        // only the rows under test, using the production sampler.
+        const list=[];
+        for(let row=legStart;row<32;row++) for(let x=0;x<24;x++)list.push(row*25+x);
+        const first=legStart*8*192;
+        const reacts=stationary && !b.fixed && !b.dialogue && !b.faceGrip && !b.seated;
+        if(reacts) responsive++;
+        for(const book of [1,2]) {
+            const head=[];
+            for(const [i,host] of hosts.entries()) {
+                const sign=i?1:-1;
+                const state={rig:b,surface,src,dst,uv,fine,list,mesh:grid,width:192,pose:'rest',duration:700,
+                    time:i?3.2:.7,last:1100,start:0,x:0,y:0,emphasis:0,turn:0,shoulder:sign,fringe:sign,
+                    tracking:book===1?host:null,balanceHost:host};
+                dst.fill(0,first);
+                render({dataset:{}},state,1200);
+                assert.ok(uv.every(Number.isFinite),id);
+                if(stationary) assert.equal(Buffer.compare(Buffer.from(dst.buffer,first*4),
+                    Buffer.from(src.buffer,first*4)),0,id+' book '+book+' sign '+sign);
+                const [x,y]=b.p[0];
+                head.push(uv[2*(Math.round(y/8)*25+Math.round(x/8))]);
+                if(reacts) assert.equal(Math.sign(state.turn),sign,id);
+            }
+            if(reacts) assert.ok(Math.abs(head[0]-head[1])>.25,id+' head follows the turn');
+        }
+    }
+    assert.deepEqual({fixed,walk,air,responsive},{fixed:1761,walk:20,air:32,responsive:1690});
+    t.diagnostic(poses.size+' poses × 2 readers × 2 endpoints, '+fixed+' planted');
 });
 
 test('Grounded props, standing feet and dialogue anchors stay planted while other bones respond',()=>{

@@ -1515,15 +1515,14 @@ test('ordinary diagonals move both eyes, head and full body before any prop, the
         }
         for(const key of ['neckX','neckY','roll','chest','hand','weight'])
             assert.ok(motion[key]*sign>.35,key);
-        for(const key of ['smile','knees','palms','heel','spread']) assert.ok(motion[key]>0,key);
+        for(const key of ['smile','knees','palms','spread']) assert.ok(motion[key]>0,key);
+        assert.equal(motion.heel,0,'ordinary motion keeps both feet planted');
         for(const file of ['life/reading','amr-motion-eyes-up']) {
             const bound=rig.bind({file,index:0});
             const pose=rig.sample(bound,0,1,motion.neckX,motion.neckY,null,null,0,motion.chest,0,
                 {angle:motion.turn,dip:motion.dip},null,motion);
             assert.ok(pose.flat().every(Number.isFinite));
-            const boot=11+8*(1-motion.freeSide);
-            assert.deepEqual([...pose[boot]],[1,0,0,0]);
-            assert.notEqual(pose[11+8*motion.freeSide][1],0);
+            for(const boot of [11,19]) assert.deepEqual([...pose[boot]],[1,0,0,0]);
         }
         assert.equal(gyro.read(750).y,gyro.read(360).y);
         assert.ok(Math.abs(gyro.read(1300).y)<.15);
@@ -1553,7 +1552,7 @@ test('gyro gestures omit exaggerated faces and keep both eyes inside the rigid p
             for(let t=0;t<900;t+=40)m=art.follow(host,t);
             const pose=rig.sample(bound,0,1,m.neckX,m.neckY,null,null,0,m.chest,0,
                 {angle:m.turn,dip:m.dip},null,m);
-            assert.ok(m.knees<=3.8 && m.heel<=.108);
+            assert.ok(m.knees<=3.8 && m.heel===0);
             const jointX=([a,b,c],[u,v])=>a*u-b*v+c;
             const [k1,k2]=bound.p.slice(9,11);
             const stance=jointX(pose[10],k1)-jointX(pose[18],k2);
