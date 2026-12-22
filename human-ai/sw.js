@@ -9,7 +9,7 @@ const root = new URL('./',self.location)
 // Keep one complete interface for slow return visits. The chapter and Academy
 // data cache survives interface updates, but a previous worker must not be
 // able to overwrite a new module with a response from its own installation.
-const interfaceCache = 'human-ai-interface-v19'
+const interfaceCache = 'human-ai-interface-v20'
 const bundle = new Set([
   './', 'book.js', 'book.css', 'academy.js', 'academy.css', 'media.js',
   'mentor.js', 'mentor.css', 'mentor-answers.js', 'mentor-voice.js',
@@ -22,7 +22,7 @@ const shared = new Set([
   '/js/mascot/amr-proportions.js?v=11-1',
   '/assets/amr-tilt.css?v=1', '/js/mascot/amr-tilt.js?v=1',
   '/js/mascot/amr-gyro.js?v=2', '/js/mascot/amr-gyro-art.js?v=4',
-  '/js/mascot/amr-skeleton.js?v=gyro-5',
+  '/js/mascot/amr-skeleton.js?v=gyro-6',
   '/js/mascot/amr-natural-voice.js?v=series-1',
   '/js/mascot/amr-link-qr.js',
   '/js/vendor/qrcode-generator-2.0.4.mjs'

@@ -556,6 +556,16 @@
         }
         offset[nx*ny]=ids.length;
         const result={offset,ids:new Uint8Array(ids),weights:new Float32Array(values)};
+        // The winter drawings have both feet grounded. Fade the hip sway
+        // down the thigh, reaching zero on the last grid line before either
+        // knee so interpolation can't carry a breath into the lower legs.
+        if (rig.scarf) {
+            const knee=step*Math.floor(Math.min(rig.p[9][1],rig.p[10][1])/step);
+            result.stance=Float32Array.from({length:ny},(_,row)=>{
+                const u=clamp((knee-row*step)/(knee-rig.hips[1]),0,1);
+                return u*u*(3-2*u);
+            });
+        }
         // Cap cached geometry for gallery sessions on memory-limited phones.
         if (meshes.size>=18) meshes.delete(meshes.keys().next().value);
         meshes.set(rig,result);
@@ -587,7 +597,7 @@
             // Motion stays inside one 8px halo of occupied tiles, even for
             // the larger phone response. Keep the same falloff at all edges.
             const limit=Math.min(balance ? 7 : 4.25,x*.43,(W-x)*.43,y*.43,(H-y)*.43);
-            const scale=Math.min(1,limit/Math.max(.001,Math.abs(sx),Math.abs(sy)));
+            const scale=(mesh.stance?.[row] ?? 1)*Math.min(1,limit/Math.max(.001,Math.abs(sx),Math.abs(sy)));
             uv[2*i]=sx*scale;uv[2*i+1]=sy*scale;
         }
         return uv;

@@ -3,7 +3,7 @@
 // A slow joint map must never block chat, tapping or the first illustration.
 const rigReady = Promise.all([
   import('../js/mascot/amr-proportions.js?v=11-1'),
-  import('../js/mascot/amr-skeleton.js?v=gyro-5')
+  import('../js/mascot/amr-skeleton.js?v=gyro-6')
 ]).then(() => true, () => false)
 
 // In chapter order. Each tool sheet has rest, reach, use, show, approve and inspect.
