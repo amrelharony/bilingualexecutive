@@ -4,6 +4,24 @@
 // arc at a time. The short-lived vector also drives fine gaze and balance.
 function createGyro() {
   const vector = { x: 0, y: 0, z: 0 };
+  // Keep a short relative turn, never an absolute heading. Each axis can
+  // settle on its own, even when the browser stops delivering still frames.
+  const angle = { x:0, y:0, z:0 };
+  const moved = { x:-Infinity, y:-Infinity, z:-Infinity };
+  const decay = age => Math.exp(-Math.max(0,age-410)/265);
+  function integrate(key,speed,now,dt) {
+    if (Math.abs(speed)<3.25 || !dt) return;
+    const old=angle[key]*decay(now-moved[key])*Math.exp(-dt/2400);
+    angle[key]=Math.max(-38,Math.min(38,old + speed*dt/1000));
+    moved[key]=now;
+  }
+  function read(now) {
+    const latest=Math.max(moved.x,moved.y,moved.z);
+    if (now-latest>1850 || now<latest-50) return null;
+    const at=key=>Math.tanh(angle[key]/21)*decay(now-moved[key]);
+    const mix=Math.exp(-Math.max(0,now-previous-28)/85);
+    return {x:at('x'),y:at('y'),z:at('z'),vx:vector.x*mix,vy:vector.y*mix,vz:vector.z*mix};
+  }
   let previous = -Infinity, live = -Infinity, screenAngle = 0;
   let axis = '', arc = 0, peak = 0, started = 0, count = 0;
   let quietSince = 0, blockedUntil = 0, settling = false;
@@ -13,13 +31,15 @@ function createGyro() {
   }
   function reset() {
     vector.x = vector.y = vector.z = 0;
+    angle.x=angle.y=angle.z=0;
+    moved.x=moved.y=moved.z=-Infinity;
     previous = live = -Infinity;
     quietSince = blockedUntil = 0;
     settling = false;
     endArc();
   }
   function smooth(value, speed, mix) {
-    const target = Math.sign(speed) * Math.min(1, Math.max(0, Math.abs(speed) - 7) / 88);
+    const target = Math.sign(speed) * Math.min(1, Math.max(0, Math.abs(speed) - 3.25) / 80);
     return value + (target - value) * mix;
   }
   function sample(rate, now, angle = 0) {
@@ -30,7 +50,10 @@ function createGyro() {
     if (screenAngle !== angle || gap > 170) {
       endArc();
       vector.x = vector.y = vector.z = 0;
-      if (screenAngle !== angle && Number.isFinite(previous)) blockedUntil = now + 600;
+      if (screenAngle !== angle && Number.isFinite(previous)) {
+        reset();
+        blockedUntil = now + 600;
+      }
       screenAngle = angle;
     }
     previous = now;
@@ -43,6 +66,9 @@ function createGyro() {
     const z = Number.isFinite(rate.alpha) ? -rate.alpha : 0;
     const magnitude = Math.max(Math.abs(x), Math.abs(y), Math.abs(z));
     if (magnitude > 720) { endArc(); return null; }
+    integrate('x',x,now,dt);
+    integrate('y',y,now,dt);
+    integrate('z',z,now,dt);
     if (magnitude >= 7) live = now;
     const mix = 1 - Math.exp(-dt / 72);
     vector.x = smooth(vector.x, x, mix);
@@ -67,8 +93,10 @@ function createGyro() {
     arc += speed * dt / 1000;
     peak = Math.max(peak, magnitude);
     count++;
-    const quick = axis === 'z' && peak >= 145;
-    if (count < 4 || now - started < 50 || peak < 34 || Math.abs(arc) < (quick ? 24 : 17)) return null;
+    // Ordinary reading tilts belong to the live rig. Reserve full drawings
+    // for an intentional, broad gesture with a sustained angular speed.
+    const quick = axis === 'z' && peak >= 172;
+    if (count < 5 || now - started < 90 || peak < 78 || Math.abs(arc) < (quick ? 44 : 39)) return null;
     const right = arc > 0;
     const gesture = quick ? 'twist' : axis === 'z' ? (right ? 'turn-right' : 'turn-left') :
       axis === 'x' ? (right ? 'sweep-right' : 'sweep-left') :
@@ -78,7 +106,7 @@ function createGyro() {
     settling = true;
     return gesture;
   }
-  return { sample, vector, reset, active: now => now - live < 530 };
+  return { sample, vector, reset, read, active: now => now - live < 530 };
 }
   window.AmrGyro=Object.freeze({createGyro});
 })();

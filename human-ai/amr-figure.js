@@ -3,7 +3,7 @@
 // A slow joint map must never block chat, tapping or the first illustration.
 const rigReady = Promise.all([
   import('../js/mascot/amr-proportions.js?v=11-1'),
-  import('../js/mascot/amr-skeleton.js?v=gyro-1')
+  import('../js/mascot/amr-skeleton.js?v=gyro-2')
 ]).then(() => true, () => false)
 
 // In chapter order. Each tool sheet has rest, reach, use, show, approve and inspect.
@@ -148,6 +148,7 @@ function blinkTransform(rig) {
 function followDevice(figure, gesture, playful = false, grant = true, canTurn = () => true) {
   const rad = Math.PI / 180
   const gyro = playful && window.AmrGyroArt ? window.AmrGyro?.createGyro() : null
+  if (gyro) window.AmrGyroArt.connect(figure,gyro)
   let lastFlat = -Infinity
   let baseline, upright, gravitySign, lastLean, orientation
   let flat = false, lastGesture = -Infinity, lastPickup = -Infinity
@@ -303,6 +304,10 @@ function followDevice(figure, gesture, playful = false, grant = true, canTurn = 
   if (grant === true || grant.orientation) window.addEventListener('deviceorientation', tilt, { passive: true })
   if (grant === true || grant.motion) window.addEventListener('devicemotion', move, { passive: true })
   return () => {
+    if (gyro) {
+      gyro.reset()
+      window.AmrGyroArt.connect(figure,null)
+    }
     window.removeEventListener('deviceorientation', tilt)
     window.removeEventListener('devicemotion', move)
     figure.style.removeProperty('--amr-lean')

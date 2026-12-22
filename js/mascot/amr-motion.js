@@ -794,6 +794,7 @@
     // permissions or storage are used by the Playful phone gestures.
     const phonePlay = window.AmrInteractions?.sensors();
     const gyro = window.AmrGyro?.createGyro();
+    if (gyro) window.AmrGyroArt?.connect(pageFigure,gyro);
     let lastFlat = -Infinity, gyroUntil = 0;
     let flatAt, restTimer, hangingTimer, bumpTimer, flightTimer, hanging = false, napping = false;
     let knockAt = -Infinity, lastBump = -Infinity, lastImpact = -Infinity;

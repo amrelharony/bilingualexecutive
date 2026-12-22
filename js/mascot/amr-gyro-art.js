@@ -89,5 +89,53 @@
         }
         g.restore();
     }
-    window.AmrGyroArt=Object.freeze({tracks,motion,draw});
+    // Resolve a sensor only for the visible page figure, never another
+    // instance (chat, settings preview, gallery). No per-event DOM writes.
+    const sensors=new WeakMap();
+    function connect(figure,sensor) {
+        if (sensor) sensors.set(figure,sensor);
+        else sensors.delete(figure);
+    }
+    const limit=value=>Math.min(1,Math.max(-1,value));
+    function follow(figure,now,sign=1) {
+        const gyro=sensors.get(figure);
+        const signal=gyro?.read(now);
+        if (!signal) {
+            if (gyro) delete gyro.joints;
+            return;
+        }
+        const q=gyro.joints ||= {time:now-16};
+        const dt=Math.min(85,Math.max(0,now-q.time));
+        q.time=now;
+        function damp(key,target,tau) {
+            const before=q[key] || 0;
+            return q[key]=before+(target-before)*(1-Math.exp(-dt/tau));
+        }
+        // Look toward the turn first. Shoulders catch up, then the weight
+        // settles through the knees. The loose wrist trails the elbow.
+        const {x,y,z,vx,vy,vz}=signal;
+        const across=limit(x+.34*z), pace=limit(vx+.34*vz);
+        const gazeX=sign*damp('eyeX',limit(1.25*across+.52*pace),30);
+        const gazeY=damp('eyeY',limit(1.32*y+.54*vy),31);
+        const neckX=sign*damp('neckX',limit(across+.27*pace),82);
+        const neckY=damp('neckY',limit(y+.30*vy),95);
+        const roll=sign*damp('roll',limit(z+.26*vz),104);
+        const chest=sign*damp('chest',limit(.72*x+.68*z+.17*pace),124);
+        const weight=sign*damp('weight',limit(.7*x+.81*z),172);
+        const shift=damp('shift',y,145);
+        const arm=sign*damp('arm',limit(.64*x+.73*z+.35*pace),118);
+        const hand=sign*damp('hand',limit(.7*x+.72*z),183);
+        const opening=damp('open',Math.min(1,Math.hypot(x,y,z)+.14*Math.hypot(vx,vy,vz)),108);
+        const effort=Math.min(1,Math.hypot(gazeX,gazeY,roll));
+        if (effort+opening<.015) return;
+        const step=limit(weight-.49*shift);
+        return {balance:true,gazeX,gazeY,neckX,neckY,roll,chest,arm,hand,shift,opening,
+            weight:5.65*weight,knees:3.65*Math.abs(weight)+4.55*Math.max(0,shift)+.75*opening,
+            heel:.155*Math.abs(step),freeSide:step<0?0:1,
+            palms:.19*opening,spread:1.06*opening,
+            mood:neckY>.31?'focused':neckY<-.31?'delighted':Math.abs(roll)>.35?'surprised':'curious',
+            lift:.58*effort-.54*neckY,turn:.116*roll-.045*neckX,
+            dip:neckY>0?3.85*neckY:1.65*neckY,smile:opening*(.72-.32*neckY)};
+    }
+    window.AmrGyroArt=Object.freeze({tracks,motion,draw,connect,follow});
 })();

@@ -1471,7 +1471,7 @@ test('gyro arcs use distinct registrations, grounded feet and one quiet response
         ['gamma',90,'sweep-right'],['gamma',-90,'sweep-left'],['beta',90,'pitch-forward'],
         ['beta',-90,'pitch-back'],['alpha',180,'twist']]) {
         const s=stage(null,{gyro:true});
-        const send=v=>{for(let i=0;i<12;i++) {
+        const send=v=>{for(let i=0;i<22;i++) {
             s.window.emit('devicemotion',{rotationRate:{[axis]:v}});s.tick(24);
         }};
         const name='gyro-'+key;
@@ -1495,13 +1495,52 @@ test('gyro arcs use distinct registrations, grounded feet and one quiet response
     }
 });
 
+test('ordinary diagonals move both eyes, head and full body before any prop, then coast to rest',()=>{
+    const host={},window={};
+    for (const name of ['amr-gyro.js','amr-gyro-art.js','amr-skeleton.js'])
+        runInNewContext(readFileSync(join(root,'js/mascot',name),'utf8'),{window,atob});
+    const gyro=window.AmrGyro.createGyro(),art=window.AmrGyroArt,rig=window.AmrSkeleton;
+    art.connect(host,gyro);
+    for (const sign of [1,-1]) {
+        gyro.reset();
+        let motion;
+        for(let t=0;t<=360;t+=20) {
+            assert.equal(gyro.sample({alpha:-48*sign,beta:53*sign,gamma:59*sign},t),null);
+            motion=art.follow(host,t);
+            if(t===120) {
+                assert.ok(sign*motion.gazeX>sign*motion.neckX);
+                assert.ok(sign*motion.gazeY>sign*motion.neckY);
+                assert.ok(sign*motion.arm>sign*motion.hand);
+            }
+        }
+        for(const key of ['neckX','neckY','roll','chest','hand','weight'])
+            assert.ok(motion[key]*sign>.35,key);
+        for(const key of ['smile','knees','palms','heel','spread']) assert.ok(motion[key]>0,key);
+        for(const file of ['life/reading','amr-motion-eyes-up']) {
+            const bound=rig.bind({file,index:0});
+            const pose=rig.sample(bound,0,1,motion.neckX,motion.neckY,null,null,0,motion.chest,0,
+                {angle:motion.turn,dip:motion.dip},null,motion);
+            assert.ok(pose.flat().every(Number.isFinite));
+            const boot=11+8*(1-motion.freeSide);
+            assert.deepEqual([...pose[boot]],[1,0,0,0]);
+            assert.notEqual(pose[11+8*motion.freeSide][1],0);
+        }
+        assert.equal(gyro.read(750).y,gyro.read(360).y);
+        assert.ok(Math.abs(gyro.read(1300).y)<.15);
+        assert.equal(art.follow(host,2300),undefined);
+    }
+    art.connect(host,null);
+    assert.equal(art.follow(host,360),undefined);
+});
+
 test('rotation follows the screen axes and rejects a lone spike or a stale half-turn',()=>{
     const s=stage(null,{gyro:true}), gyro=s.window.AmrGyro.createGyro();
     const send=(t,v)=>gyro.sample({beta:v},t,90);
     assert.equal(send(0,99),null);assert.equal(send(30,990),null);
     for (const t of [60,90,120,450,480,510,540,570,600]) assert.equal(send(t,99),null);
-    assert.equal(send(630,99),'sweep-right');
-    assert.ok(gyro.active(700));assert.ok(!gyro.active(1200));
+    for(let t=630;t<870;t+=30) assert.equal(send(t,99),null);
+    assert.equal(send(870,99),'sweep-right');
+    assert.ok(gyro.active(900));assert.ok(!gyro.active(1500));
     gyro.reset();assert.equal(gyro.vector.x,0);
 });
 
