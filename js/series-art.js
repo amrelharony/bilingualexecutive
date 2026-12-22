@@ -208,8 +208,8 @@ void main(){
     canvas.addEventListener('webglcontextrestored', () => { machine = undefined; loaded = ''; load(); });
     // The tool directories and chapters share one canvas and change its scene.
     new MutationObserver(() => { played = false; intro = still.matches || fixed ? 1 : 0; if (seen) load(); }).observe(canvas, {attributeFilter:['data-relief']});
-    new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; if (seen) { load(); show(); } }, {rootMargin:'120px'}).observe(host);
-    const redraw = () => { if (ready && seen && layout()) draw(); };
+    new IntersectionObserver(entries => { seen = entries.at(-1).isIntersecting; if (seen) { load(); show(); } }, {rootMargin:'120px'}).observe(host);
+    const redraw = () => { if (!ready || !seen) return; if (!played) show(); else if (layout()) draw(); };
     const sizes = new ResizeObserver(redraw);
     for (const node of [host, ...host.querySelectorAll('.series-intro, [data-quiet], .book-3d, .relief-at')]) sizes.observe(node);
     document.fonts?.ready.then(redraw);
