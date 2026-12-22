@@ -7882,6 +7882,7 @@ END-IF."></textarea>
                         <p class="text-[10px] text-slate-400 uppercase mb-1">Verdict</p>
                         <h3 class="text-2xl font-bold font-mono" :class="result?.verdictColor" x-text="result?.verdict"></h3>
                     </div>
+                    <div class="tool-model" x-effect="drawToolModel($el, 'towers', result)"></div>
                     <div class="grid grid-cols-4 gap-3">
                         <div class="bg-white/5 border border-white/10 p-3 rounded-xl text-center">
                             <p class="text-[9px] text-slate-500 uppercase">Gap Index</p>
@@ -7996,6 +7997,7 @@ END-IF."></textarea>
                         <p class="text-[10px] text-slate-400 uppercase mb-1">Verdict</p>
                         <h3 class="text-2xl font-bold font-mono" :class="result?.verdictColor" x-text="result?.verdict"></h3>
                     </div>
+                    <div class="tool-model" x-effect="drawToolModel($el, 'coast', result)"></div>
                     <div class="grid grid-cols-3 gap-3">
                         <div class="bg-white/5 border border-white/10 p-4 rounded-xl text-center">
                             <p class="text-[9px] text-slate-500 uppercase">Total Revenue</p>
@@ -8594,6 +8596,7 @@ END-IF."></textarea>
                         <h3 class="text-2xl font-bold font-mono" :class="result?.verdictColor" x-text="result?.verdict"></h3>
                         <p class="text-sm text-slate-400 mt-1" x-text="result?.verdictDescription"></p>
                     </div>
+                    <div class="tool-model" x-effect="drawToolModel($el, 'trains', result)"></div>
                     <div class="grid grid-cols-4 gap-3">
                         <div class="bg-white/5 border border-white/10 p-3 rounded-xl text-center">
                             <p class="text-[9px] text-slate-500 uppercase">Readiness</p>
@@ -12202,6 +12205,7 @@ END-IF."></textarea>
 
                 <template x-if="result">
                     <div class="space-y-4">
+                        <div class="tool-model" x-effect="drawToolModel($el, 'tug', result)"></div>
                         <!-- Top Metrics -->
                         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                             <div class="bg-white/5 border border-white/10 p-3 rounded-xl text-center">
@@ -15700,6 +15704,7 @@ END-IF."></textarea>
                             </div>
                         </div>
                     </div>
+                    <div class="tool-model" x-effect="drawToolModel($el, 'pyramid', result)"></div>
 
                     <!-- Pyramid Visualization -->
                     <div class="bg-white/5 backdrop-blur-lg border border-white/10 rounded-xl p-5">
@@ -21264,6 +21269,7 @@ END-IF."></textarea>
                         <h3 class="text-2xl font-bold font-mono" :class="result?.verdictColor" x-text="result?.verdict"></h3>
                         <p class="text-sm text-slate-400 mt-1" x-text="'Total request latency: ' + result?.totalLatency + 'ms across ' + (result?.hops?.length || 0) + ' hops'"></p>
                     </div>
+                    <div class="tool-model" x-effect="drawToolModel($el, 'strata', result)"></div>
                     <div class="grid grid-cols-3 gap-3">
                         <div class="bg-white/5 border border-white/10 p-4 rounded-xl text-center">
                             <p class="text-[10px] text-slate-500 uppercase">Latency</p>
@@ -23043,6 +23049,7 @@ END-IF."></textarea>
                             <div class="text-xl font-bold" :class="result.verdict.color" x-text="result.verdict.label"></div>
                             <p class="text-slate-300 text-xs mt-2" x-text="result.verdict.desc"></p>
                         </div>
+                        <div class="tool-model" x-effect="drawToolModel($el, 'terraces', result)"></div>
 
                         <div class="grid grid-cols-2 gap-2">
                             <div class="bg-amber-500/10 border border-amber-500/20 rounded-xl p-3 text-center">
@@ -23160,6 +23167,7 @@ END-IF."></textarea>
                             <p class="text-slate-300 text-xs mt-1" x-text="result.desc"></p>
                             <p class="text-sm mt-2" x-show="result.scenario" x-text="result.assumptions.length + ' unconfirmed answers · ' + result.assumedSpend.length + ' unconfirmed spend inputs. Review the values before relying on this estimate.'"></p>
                         </div>
+                        <div class="tool-model" x-effect="drawToolModel($el, 'leaks', result)"></div>
 
                         <div class="grid grid-cols-3 gap-2">
                             <div class="bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-3 text-center">
@@ -23384,6 +23392,7 @@ END-IF."></textarea>
                                 </div>
                             </div>
                         </div>
+                        <div class="tool-model" x-effect="drawToolModel($el, 'chains', result)"></div>
 
                         <div class="bg-slate-800/50 border border-white/10 rounded-xl p-3">
                             <canvas id="esgChainChart" height="220"></canvas>
