@@ -169,6 +169,20 @@
         'amr-motion-pat':'33333103', 'amr-motion-poke':'32000003',
         'amr-motion-think':'11111111', 'amr-motion-wave':'11111111'
     };
+    // Loose ends in each illustrated scarf cell, from the last fixed
+    // contact (collar or fist) to the fringe. The two sides of the open
+    // scarf have different pivots. All coordinates are in stage pixels.
+    const scarves={
+        'scenes/weather-cold':[
+            [[73,133,73,180],[117,133,121,180]],
+            [[107,116,108,153]],[[103,133,102,154]],[[100,125,101,152]]
+        ],
+        'scenes/weather-wind':[
+            [[100,98,18,119],[108,110,108,151]],
+            [[96,94,15,113],[107,112,108,151]],
+            [[58,117,41,147]],[[132,110,140,149]]
+        ]
+    };
     function bind(cell,still=false) {
         if (still || window.navigator?.connection?.saveData || !cell?.file) return;
         if (cached.has(cell)) return cached.get(cell);
@@ -200,7 +214,7 @@
             (file==='executive/vault' || file==='executive/controls') && slot<4 ||
             file==='executive/efficiency' || (file==='executive/atelier10' && slot===3);
         const rig={file,slot,p,shoulders,hips,neck,grip,gait,air,free,low:bytes.charCodeAt(26),
-            detail,occluded,pocketMask,fixedEyes:!!fixedEyes[file]?.includes(slot),
+            detail,occluded,pocketMask,scarf:scarves[file]?.[slot],fixedEyes:!!fixedEyes[file]?.includes(slot),
             fixed,seated:file==='executive/perch' && slot<4,
             faceGrip:!free && Math.min(distance(p[0],p[5]),distance(p[0],p[6]))<48,
             dialogue:file==='executive/dialogue' && slot<4};
@@ -284,10 +298,12 @@
         const listen=cup ? (rig.slot===4 ? .86 : .45)+.08*Math.sin(2*t) : 0;
         const settle=rig.file==='amr-motion-land' && rig.slot>=2 && rig.slot<6 ? pulse : 0;
         const roll=gait ? stride*.018 : sway*.009-.011*listen;
-        const weight=pose?.weight || 0;
+        const shoulder=pose?.shoulder || 0;
+        const weight=rig.scarf ? 0 : pose?.weight || 0;
         const pelvis=rig.seated ? identity : bone(identity,hips,roll+.006*shift-.008*weight,
-            .62*sway+shift-1.35*listen+weight,.24*breath+1.65*settle+(pose?.knees || 0));
-        const spine=bone(pelvis,midpoint(hips,shoulders,.25),-.65*roll+.008*breath+.008*shoulderX,0,-1.18*breath);
+            .62*sway+shift-1.35*listen+weight,.24*breath+1.65*settle+(rig.scarf ? 0 : pose?.knees || 0));
+        const spine=bone(pelvis,midpoint(hips,shoulders,.25),-.65*roll+.008*breath+.008*shoulderX+.048*shoulder,
+            1.4*shoulder,-1.18*breath);
         const live=pose?.balance ? pose : null;
         const chest=bone(spine,shoulders,.006*sway-.012*stride-.005*shift+(live?.chest || 0)*.061,
             (entry?.x || 0)+2.7*(live?.chest || 0),-.3*breathing(t-.09)-.9*emphasis+(entry?.y || 0));
@@ -300,7 +316,7 @@
         const head=rig.dialogue ? identity : rig.faceGrip ? prop :
             bone(chest,neck,-.034*listen+.089*x+.022*y-.009*sway+.011*nod+.021*acknowledgment+(face?.angle || 0),
                 (live?4.5:1.5)*x+(entry?.headX || 0),2.6*y+nod+2.2*acknowledgment+(face?.dip || 0)+(entry?.headY || 0));
-        const parts=[pelvis,spine,chest,(live || pose?.gyro) ? portrait(head,p[0]) : head,prop];
+        const parts=[pelvis,spine,chest,(live || pose?.gyro || shoulder) ? portrait(head,p[0]) : head,prop];
         for (let k=0;k<2;k++) {
             const side=k?-1:1;
             const shoulder=p[1+k],elbow=p[3+k],wrist=p[5+k];
@@ -341,13 +357,14 @@
             const toe=gait ? .047*side*stride*Math.cos(Math.PI*u) : 0;
             // During a small acknowledgment only the unloaded heel rises.
             // Use the ball of that shoe as pivot, not the ankle.
-            const heel=pose?.heel && k===(pose.freeSide ?? 1) && !air && !gait ? pose.heel : 0;
+            const heel=pose?.heel && k===(pose.freeSide ?? 1) && !air && !gait && !rig.scarf ? pose.heel : 0;
             const boot=lift ? bone(identity,ankle,-.045*lift+toe,.45*lift,-lift) :
                 heel ? bone(identity,[ankle[0]+side*14,ankle[1]+14],side*heel) : identity;
             // Follow the hip toward the loaded foot. The original stance
             // already supplies the distance between the two knees.
-            const flex=live ? .58*live.chest+.24*side*live.opening : 0;
-            parts.push(...reach(hip,knee,ankle,pelvis,boot,low&(4<<k),flex,live ? .36*live.shift : 0));
+            const step=live && !rig.scarf;
+            const flex=step ? .58*live.chest+.24*side*live.opening : 0;
+            parts.push(...reach(hip,knee,ankle,pelvis,boot,low&(4<<k),flex,step ? .36*live.shift : 0));
             const seam=midpoint(shoulder,hip,.55);
             parts.push(bone(spine,seam,side*.022*breathing(t-.26)+.039*stride));
         }
@@ -395,7 +412,7 @@
         const head=parts[3],beat=clip?.motions?.[index] || clip?.beats?.[index],phase=clip?.phase;
         const {eyes,digits}=rig.detail;
         const live=s.performance?.balance ? s.performance : null;
-        const preserve=live || s.performance?.gyro;
+        const preserve=live || s.performance?.gyro || s.performance?.shoulder;
         const [left,right]=eyes.map(q=>move(head,q.iris));
         const cupped=rig.file==='amr-motion-curious' && (rig.slot===3 || rig.slot===4);
         const raised=rig.file==='amr-motion-high-five' && rig.slot===3;
@@ -414,8 +431,9 @@
         for(const [i,eye] of eyes.entries()) {
             const strength=preserve ? pair : clamp((eye.confidence-.59)*4,0,1);
             const side=i?1:-1;
-            const targetX=preserve ? .44*(live?.gazeX || 0) : (s.eyeX ?? x)*.95+gaze;
-            const targetY=preserve ? .25*(live?.gazeY || 0) : (s.eyeY ?? y)*.56+(s.contact ? 0 : .08*Math.cos(t*1.6));
+            const gazeScale=s.performance?.gyro ? 0 : 1;
+            const targetX=preserve ? .44*s.eyeX*gazeScale : (s.eyeX ?? x)*.95+gaze;
+            const targetY=preserve ? .25*s.eyeY*gazeScale : (s.eyeY ?? y)*.56+(s.contact ? 0 : .08*Math.cos(t*1.6));
             if (!rig.fixedEyes && spacing>9) {
                 const iris=i?right:left;
                 stamp(s,iris,targetX*strength,targetY*strength,5.5,3.5,tilt);
@@ -538,6 +556,16 @@
         }
         offset[nx*ny]=ids.length;
         const result={offset,ids:new Uint8Array(ids),weights:new Float32Array(values)};
+        // The winter drawings have both feet grounded. Fade the hip sway
+        // down the thigh, reaching zero on the last grid line before either
+        // knee so interpolation can't carry a breath into the lower legs.
+        if (rig.scarf) {
+            const knee=step*Math.floor(Math.min(rig.p[9][1],rig.p[10][1])/step);
+            result.stance=Float32Array.from({length:ny},(_,row)=>{
+                const u=clamp((knee-row*step)/(knee-rig.hips[1]),0,1);
+                return u*u*(3-2*u);
+            });
+        }
         // Cap cached geometry for gallery sessions on memory-limited phones.
         if (meshes.size>=18) meshes.delete(meshes.keys().next().value);
         meshes.set(rig,result);
@@ -545,7 +573,7 @@
     }
     // Inverse skinning on a shared grid ensures that adjacent bones always
     // meet. Edge vertices stay fixed to prevent cutting off a shoe or prop.
-    function deform(mesh,parts,uv,balance=false) {
+    function deform(mesh,parts,uv,balance=false,scarf,swing) {
         const {offset,ids,weights}=mesh;
         for (let row=0;row<ny;row++) for (let col=0;col<nx;col++) {
             const i=row*nx+col,x=col*step,y=row*step;
@@ -555,10 +583,21 @@
                 sx+=w*(m[0]*a+m[1]*b-x);
                 sy+=w*(m[0]*b-m[1]*a-y);
             }
+            // Displace only the free cloth, perpendicular to its length.
+            // Influence falls to zero at the hand and outside the fringe.
+            if (scarf && swing && y>=72 && y<=200) for(const [ax,ay,bx,by] of scarf) {
+                const dx=bx-ax,dy=by-ay;
+                const u=clamp(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy),0,1);
+                if (!u) continue;
+                const d=((x-ax-u*dx)**2+(y-ay-u*dy)**2)/484;
+                if(d>=1) continue;
+                const shift=swing*u*u*(1-d)**2;
+                sx+=dy*shift;sy-=dx*shift;
+            }
             // Motion stays inside one 8px halo of occupied tiles, even for
             // the larger phone response. Keep the same falloff at all edges.
             const limit=Math.min(balance ? 7 : 4.25,x*.43,(W-x)*.43,y*.43,(H-y)*.43);
-            const scale=Math.min(1,limit/Math.max(.001,Math.abs(sx),Math.abs(sy)));
+            const scale=(mesh.stance?.[row] ?? 1)*Math.min(1,limit/Math.max(.001,Math.abs(sx),Math.abs(sy)));
             uv[2*i]=sx*scale;uv[2*i+1]=sy*scale;
         }
         return uv;
@@ -890,6 +929,12 @@
             !rig.air && !rig.gait && !s.pose?.startsWith('gyro-') &&
             window.AmrGyroArt?.follow(s.balanceHost,now,sign);
         s.performance=paused ? undefined : follow || performanceBeat(rig,s.pose,clip,index,u);
+        if (follow && rig.scarf) {
+            // Fingers stay wrapped around the same fabric. Keep the large
+            // counter-swing for drawings where the arms are actually free.
+            follow.chest*=.28;follow.arm*=.4;follow.hand*=.3;
+            follow.opening*=.45;follow.shift*=.32;
+        }
         if (follow) {
             s.eyeX=follow.gazeX;s.eyeY=follow.gazeY;
             s.x=follow.neckX;s.y=follow.neckY;s.shoulderX=follow.chest;
@@ -898,11 +943,32 @@
             s.eyeX=gazeX;s.eyeY=gazeY;
             s.x=.54*gazeX;s.y=.55*gazeY;s.shoulderX=.34*gazeX;
         }
+        // The opt-in orientation signal can outlast an angular-rate burst.
+        // Keep the pose and weight-bearing feet. Lead with the eyes, turn
+        // through the collar, then let the scarf catch up to the shoulder.
+        const upright=!paused && !contact && !rig.fixed && !rig.air && !rig.gait &&
+            !rig.dialogue && !rig.faceGrip && !rig.seated && !s.performance?.gyro;
+        const style=s.balanceHost?.style;
+        const tilt=upright && style?.getPropertyValue ?
+            sign*clamp(parseFloat(style.getPropertyValue(s.tracking?'--amr-tilt-x':'--amr-lean'))/(s.tracking?1:10) || 0) : 0;
+        const ease=(old,target,ms)=>target+((old || 0)-target)*Math.exp(-elapsed/ms);
+        s.turn=ease(s.turn,tilt,83);
+        s.shoulder=ease(s.shoulder,s.turn,128);
+        const cloth=rig.scarf && upright ? clamp(1.22*s.shoulder+.28*(follow?.chest || 0)) : 0;
+        s.fringe=ease(s.fringe,cloth,185);
+        const swing=upright && Math.abs(cloth)+Math.abs(s.fringe)>.008 ? .065*s.fringe+.103*(cloth-s.fringe) : 0;
+        if (upright && (tilt || Math.abs(s.turn)+Math.abs(s.shoulder)>.012)) {
+            s.eyeX=clamp(.4*(s.eyeX || 0)+.8*tilt);
+            s.x=clamp(.34*s.x+.77*s.turn);
+            s.shoulderX=clamp(.25*s.shoulderX+.81*s.shoulder);
+            s.performance ||= {};
+            s.performance.shoulder=s.shoulder;
+        }
         const mood=expression(s,elapsed,clip?.phase);
         if (sprite.dataset && sprite.dataset.emotion!==mood.name) sprite.dataset.emotion=mood.name;
         const entry=settle(s.entry,now-s.start,s.duration);
         const parts=sample(rig,s.time,u,s.x,s.y,motion,clip?.phase,s.emphasis,s.shoulderX,acknowledge,mood,entry,s.performance);
-        deform(s.mesh,parts,s.uv,!!(follow || s.performance?.gyro));
+        deform(s.mesh,parts,s.uv,!!(follow || s.performance?.gyro || s.performance?.shoulder),rig.scarf,swing);
         fineMotion(s,parts,u);
         raster(s);
         s.surface.g.putImageData(s.output,0,0);
@@ -913,7 +979,7 @@
         }
         const moving=contact || pointer || u<1 || rig.gait || rig.air;
         s.interval=window.AmrBehavior?.economy?.() ? (moving ? 74 : 142) :
-            follow ? 32 : contact || pointer ? 36 : moving ? 46 : 81;
+            follow || Math.abs(tilt-s.shoulder)>.025 ? 32 : contact || pointer ? 36 : moving ? 46 : 81;
     }
     function tick(now) {
         clock=0;

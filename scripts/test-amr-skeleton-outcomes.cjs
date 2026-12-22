@@ -21,7 +21,7 @@ function scene() {
         },
         requestAnimationFrame:fn=>{raf=fn;return 1;},cancelAnimationFrame:()=>{raf=null;}};
     for(const file of ['scenes','actions','tool-choreography','character','proportions','studio']) runInNewContext(source(file),env);
-    runInNewContext(source('skeleton').replace('window.AmrSkeleton=','window.internal={mesh,deform,fineMotion,followProp};window.AmrSkeleton='),env);
+    runInNewContext(source('skeleton').replace('window.AmrSkeleton=','window.internal={mesh,deform,fineMotion,followProp,raster};window.AmrSkeleton='),env);
     runInNewContext(source('art').replace('window.AmrArt = {','window.art={frames,clips,propTrack};window.AmrArt = {'),env);
     return {window,document,seen,handlers,rig:window.AmrSkeleton,art:window.art,
         show:(sprite,visible)=>listener([{target:sprite,isIntersecting:visible}]),
@@ -235,6 +235,53 @@ test('reading gaze, head turns and a single acknowledgment keep the illustrated 
     for(const action of [head,nod]) {
         assert.notDeepEqual(action[3],still[3]);
         action.forEach((part,k)=>{if(k!==3)assert.deepEqual(part,still[k]);});
+    }
+});
+
+test('scarf turns articulate the upper body and loose ends without tipping either shoe',()=>{
+    const {rig,window:{internal:{mesh,deform}}}=scene();
+    for (const file of ['scenes/weather-cold','scenes/weather-wind']) for(let index=0;index<4;index++) {
+        const bind=rig.bind({file,index}),uv=new Float32Array(25*33*2);
+        const turn=sign=>rig.sample(bind,1,.6,sign,0,null,null,0,sign,0,null,null,
+            {shoulder:sign,weight:4*sign,knees:3,heel:.1,freeSide:sign===1?0:1});
+        const left=turn(-1),right=turn(1);
+        for (const k of [0,9,10,11,17,18,19]) assert.deepEqual(left[k],right[k],file+' fixed lower body');
+        for (const k of [11,19]) assert.deepEqual([...left[k]],[1,0,0,0]);
+        for (const k of [2,3,8,16]) assert.notDeepEqual(left[k],right[k],file+' torso, head and grip');
+        deform(mesh(bind),left,uv,true,bind.scarf,0);
+        const rest=uv.slice();
+        deform(mesh(bind),left,uv,true,bind.scarf,.09);
+        assert.ok(uv.some((n,i)=>Math.abs(n-rest[i])>.4),file+' '+index+' fringe moves');
+        for(let i=0;i<uv.length;i++) {
+            const y=Math.floor(i/50)*8;
+            if(y<72 || y>200) assert.equal(uv[i],rest[i]);
+        }
+    }
+    for (const css of ['assets/amr-page.css','assets/amr-life.css','human-ai/amr-figure.css']) {
+        assert.doesNotMatch(readFileSync(join(__dirname,'..',css),'utf8'),
+            /(?:transform|rotate|translate):[^;]*var\(--amr-(?:tilt-x|lean|shoulders-)/);
+    }
+});
+
+test('both scarf packs preserve every lower-leg pixel across opposite tilts and breaths',()=>{
+    const {rig,window:{internal:{mesh,deform,fineMotion,raster}}}=scene();
+    // An opaque, high-contrast texture makes subpixel drift visible in the output.
+    const src=Uint32Array.from({length:192*256},(_,i)=>0xff000000|((i*871733)&0xffffff));
+    for(const file of ['scenes/weather-cold','scenes/weather-wind']) for(let index=0;index<4;index++) {
+        const bind=rig.bind({file,index}),grid=mesh(bind);
+        const state={rig:bind,width:192,src,dst:new Uint32Array(src.length),list:Array.from({length:800},(_,i)=>i).filter(i=>i%25!==24),
+            uv:new Float32Array(25*33*2),fine:new Float32Array(src.length*2)};
+        const row=Math.min(bind.p[9][1],bind.p[10][1]);
+        for(const [sign,time] of [[-1,.7],[1,3.2],[0,5]]) {
+            Object.assign(state,{time,x:sign,y:0,eyeX:sign,eyeY:0,performance:{shoulder:sign}});
+            const parts=rig.sample(bind,time,.6,sign,0,null,null,0,sign,0,null,null,state.performance);
+            deform(grid,parts,state.uv,true,bind.scarf,.09*sign);
+            fineMotion(state,parts,.6);
+            raster(state);
+            const first=row*192;
+            assert.ok(state.dst.subarray(first).every((v,i)=>v===src[first+i]),file+' '+index+' lower legs');
+            assert.ok(state.dst.subarray(0,first).some((v,i)=>v!==src[i]),file+' '+index+' upper motion');
+        }
     }
 });
 

@@ -62,8 +62,6 @@ html[data-amr-glow] :is(.amr-page-figure,#amr-chat .amr-chat-avatar) {background
     .amr-page-sprite:is([data-pose^="gaze-"],[data-pose^="tool-"]) {
         background-origin: border-box; background-clip: content-box;
         padding-top: 39%; box-sizing: border-box;
-        rotate: calc(var(--amr-shoulders-x,0) * 1.3deg);
-        translate: 0 calc(var(--amr-shoulders-y,0) * .45%);
     }
     .amr-page-sprite:is([data-pose^="gaze-"],[data-pose^="tool-"])::before {
         content:""; position:absolute; inset:0; pointer-events:none;

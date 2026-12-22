@@ -117,16 +117,11 @@
     font-size: .76rem; line-height: 1.3; font-weight: 600;
 }
 @media (prefers-reduced-motion: no-preference) {
-    /* Lean around the shoes even on a tool result whose prop must stay in
-       hand. Do not move the touch target or its shadow. */
+    /* Only a direct drag moves this layer. Phone motion is resolved inside
+       the drawing, with the shoes and their shadow on the same baseline. */
     .amr-page-sprite {
         transform: rotate(var(--amr-pull, 0deg));
-        rotate: calc(var(--amr-tilt-x, 0) * 7deg);
-        transition: transform .12s ease-out, rotate .1s ease-out, opacity .18s ease-out;
-    }
-    /* Individual rotation precedes mirroring of left-facing artwork. */
-    #amr-page-companion .amr-page-sprite:is([data-pose^="gaze-"],[data-pose^="tool-"]) {
-        rotate: calc(var(--amr-shoulders-x, 0) * 1.3deg + var(--amr-tilt-x, 0) * 7deg);
+        transition: transform .12s ease-out, opacity .18s ease-out;
     }
     .amr-page-sprite[data-resting][data-pose="idle"] {
         animation: amr-quiet-breath 5.8s ease-in-out infinite;
