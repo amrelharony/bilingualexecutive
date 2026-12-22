@@ -224,13 +224,13 @@ export function stage(host, {label = '', yaw = -.42, pitch = .36, pick, near = 1
   host.classList.add('model'); host.setAttribute('role', pick ? 'group' : 'img'); if (label) host.setAttribute('aria-label', label);
   const canvas = document.createElement('canvas'), notes = document.createElement('div'); canvas.setAttribute('aria-hidden', 'true'); notes.className = 'model-notes'; if (!pick) notes.setAttribute('aria-hidden', 'true'); host.append(canvas, notes);
   const parts = new Map(); let machine, ready = false, seen = false, frame = 0, last = 0, clock = 1.2, w = 0, h = 0, ratio = 1, wake = 0, columns = [], built = 0, gone = false, slow = 0, still = false;
-  const view = {yaw, pitch, reach:2, high:.7, far:7, cx:0, cz:0}, aim = {...view}; let x = 0, tx = 0, spin = 0, drag = null, labels = [], next = null, hot = null;
+  const view = {yaw, pitch, reach:2, high:.7, far:7, cx:0, cz:0}, aim = {...view}; let x = 0, tx = 0, leanX = 0, leanY = 0, spin = 0, drag = null, labels = [], next = null, hot = null;
   const aimed = (v, turn, far) => {
     const p = v.pitch, to = [v.cx, v.high * .8, v.cz], eye = [to[0] + far * sin(turn) * cos(p), to[1] + far * sin(p), to[2] + far * cos(turn) * cos(p)];
     return {eye, to, far, m:times(lens(.56, w / h, far * .12, far + v.reach * 9), look(eye, to))};
   };
   const camera = () => {
-    return aimed(view, view.yaw + x * .34, view.far / near);
+    return aimed({...view, pitch:view.pitch + leanY * .13}, view.yaw + x * .34 - leanX * .3, view.far / near);
   };
   // How far back the camera stands so that every part, and the label over it, is in the picture.
   function fit(list) {
@@ -246,8 +246,8 @@ export function stage(host, {label = '', yaw = -.42, pitch = .36, pick, near = 1
     // Leave out the columns that stand between the reader and the model.
     const items = columns.filter(c => dot(c.at, side) < -.25 * view.reach), near = key => hot !== null && (key === hot || key.startsWith(hot + '~'));
     for (const p of parts.values()) if (max(p.now.size0, p.now.size1, p.now.size2) > .004) items.push({kind:p.kind, at:[p.now.at0, p.now.at1, p.now.at2], size:[p.now.size0, p.now.size1, p.now.size2].map(v => max(v, .001)), turn:p.now.turn, tilt:p.now.tilt, lean:p.now.lean, gold:min(1, p.now.gold + (near(p.key) ? 1 : 0)), mark:p.mark || 0, tone:p.now.tone * (near(p.key) ? 1.3 : 1), seed:chance(p.key)});
-    const angle = view.yaw + x * .34 - .75 + x * 1.1;
-    machine.render({items, camera:m, eye, centre:[0, to[1], 0], reach:view.reach, lamp:[sin(angle), .95, cos(angle)], span:[far - view.reach * 1.2, far + view.reach * 3.2], seam:(w * .5 + (x * .3) * w) * ratio, pitch:(ratio > 1.4 ? 2.45 : 2.9) * ratio, fold:h / 11, clock, night:document.documentElement.dataset.theme === 'dark' ? 1 : 0, foil:3 + x * 1.5 + view.yaw, flash:min(1, abs(x) * 3 + abs(view.yaw - aim.yaw) * 6)});
+    const angle = view.yaw + x * .34 - .75 + x * 1.1 - leanX * 1.1;
+    machine.render({items, camera:m, eye, centre:[0, to[1], 0], reach:view.reach, lamp:[sin(angle), .95, cos(angle)], span:[far - view.reach * 1.2, far + view.reach * 3.2], seam:(w * .5 + (x * .3 - leanX * .13) * w) * ratio, pitch:(ratio > 1.4 ? 2.45 : 2.9) * ratio, fold:h / 11, clock, night:document.documentElement.dataset.theme === 'dark' ? 1 : 0, foil:3 + x * 1.5 + leanX * .8 + leanY * .4 + view.yaw, flash:min(1, abs(x) * 3 + (abs(leanX) + abs(leanY)) * 1.6 + abs(view.yaw - aim.yaw) * 6)});
     place(m, to); host.classList.add('is-drawn');
   }
   // Labels are ordinary text laid over the picture. Ones that would touch move apart.
@@ -314,8 +314,11 @@ export function stage(host, {label = '', yaw = -.42, pitch = .36, pick, near = 1
     if (machine !== undefined) return; try { machine = workshop(canvas); if (!machine) throw Error('WebGL2 is not available'); await machine.compiled(); } catch (error) { machine = null; console.warn('Series model:', error.message); host.classList.add('is-missing'); host.dispatchEvent(new CustomEvent('model-missing')); return; }
     if (gone || !layout()) return; ready = true; build(); if (calm.matches) settle(); go(); host.dispatchEvent(new CustomEvent('model-ready'));
   }
+  // A tilted phone looks round the model. Readings arrive smoothed from js/series-tilt.js.
+  let unlean = () => {}; const lean = (left, down) => { if (abs(left - leanX) + abs(down - leanY) < .004) return; if (still || calm.matches) return; leanX = left; leanY = down; go(60); };
+  const carry = () => { if (!gone && !mouse.matches) unlean = window.SeriesTilt.watch(lean); }; if (window.SeriesTilt) carry(); else addEventListener('series:tilt', carry, {once:true});
   // The drawing context rests while other models are in use.
-  let resting = null; const drop = () => { gone = true; cancelAnimationFrame(frame); watch.disconnect(); sizes.disconnect(); removeEventListener('series:color', colour); machine?.gl.getExtension('WEBGL_lose_context')?.loseContext(); };
+  let resting = null; const drop = () => { gone = true; unlean(); cancelAnimationFrame(frame); watch.disconnect(); sizes.disconnect(); removeEventListener('series:color', colour); machine?.gl.getExtension('WEBGL_lose_context')?.loseContext(); };
   const model = {host, drop, busy:() => seen, rest() { const pause = machine?.gl.getExtension('WEBGL_lose_context'); if (pause) { resting = pause; pause.loseContext(); } }};
   const watch = new IntersectionObserver(e => { seen = e.at(-1).isIntersecting; if (seen) { hold(model); if (resting) { const pause = resting; resting = null; pause.restoreContext(); return; } start(); if (ready && layout()) { draw(); go(); } } }, {rootMargin:'80px'}); watch.observe(host);
   const sizes = new ResizeObserver(() => { if (ready && layout()) { for (const l of labels) l.wide = l.high = 0; draw(); } }); sizes.observe(host);

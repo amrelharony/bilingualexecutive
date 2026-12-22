@@ -1,6 +1,6 @@
 // The Academy's activity as a town of days. Each day is a plot, seven to a street, and what
 // was done that day is built on it. The grid of days below holds the same record.
-import {stage, pressReady} from './series-model.js?v=1';
+import {stage, pressReady} from './series-model.js?v=2';
 const towns = new WeakMap(), gap = .3, put = (key, kind, x, y, z, w, h, d, more) => ({key, kind, at:[x, y, z], size:[w, h, d], ...more});
 const date = key => new Date(key + 'T12:00:00'), said = (key, how) => date(key).toLocaleDateString('en', how);
 

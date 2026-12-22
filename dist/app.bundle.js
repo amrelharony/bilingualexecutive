@@ -45197,14 +45197,14 @@ window.addEventListener('theme-changed', () => {
             const done = academy._allChapters().filter(chapter => chapter.status === 'completed').map(chapter => Number(chapter.id));
             const next = Number(academy.recommended(this.isVipMode)[0]?.id ?? this.nextVipChapter?.id);
             if (this.viewMode !== 'academy' || this.showLanding) return;
-            import(new URL('js/course-bank.js?v=1', document.baseURI)).then(({ draw }) => draw(host, { done, next })).catch(() => { host.hidden = true; });
+            import(new URL('js/course-bank.js?v=2', document.baseURI)).then(({ draw }) => draw(host, { done, next })).catch(() => { host.hidden = true; });
         },
         // Activity as a town with a plot for each day, above the same days as a grid.
         drawActivityCity(host) {
             const academy = Alpine.store('academy');
             if (!academy.heatmapOpen || this.viewMode !== 'academy') return;
             const days = { weeks: academy.getHeatmapData(), chosen: academy.activityDay, today: academy.todayKey(), say: count => academy.actionLabel(count), choose: day => academy.selectActivityDay(day) };
-            import(new URL('js/activity-city.js?v=1', document.baseURI)).then(({ draw }) => draw(host, days)).catch(() => { host.hidden = true; });
+            import(new URL('js/activity-city.js?v=2', document.baseURI)).then(({ draw }) => draw(host, days)).catch(() => { host.hidden = true; });
         },
         // Some tools show their result as a live model as well (js/tool-results.js).
         drawToolModel(host, name, result) {
@@ -45212,7 +45212,7 @@ window.addEventListener('theme-changed', () => {
             const text = JSON.stringify(result), plain = JSON.parse(text);
             if (host.dataset.shown === text) return;
             if (name === 'meeting') host.dataset.shown = text; // This one is asked again every second.
-            import(new URL('js/tool-results.js?v=1', document.baseURI)).then(({ draw }) => draw(host, name, plain)).catch(() => { host.hidden = true; });
+            import(new URL('js/tool-results.js?v=2', document.baseURI)).then(({ draw }) => draw(host, name, plain)).catch(() => { host.hidden = true; });
         },
         // The quiz result as a bridge with a span for each question. A span opens its answer below.
         drawQuizBridge(host) {
@@ -45223,7 +45223,7 @@ window.addEventListener('theme-changed', () => {
                 if (answer) { answer.open = true; answer.querySelector('summary').focus(); answer.scrollIntoView({ block: 'nearest' }); }
             };
             const result = { passed: !!passed, answers: answers.map(answer => !!answer.isCorrect), review };
-            import(new URL('js/quiz-bridge.js?v=1', document.baseURI)).then(({ draw }) => draw(host, result)).catch(() => { host.hidden = true; });
+            import(new URL('js/quiz-bridge.js?v=2', document.baseURI)).then(({ draw }) => draw(host, result)).catch(() => { host.hidden = true; });
         },
         // The knowledge map as islands and bridges, above the same links as a list.
         drawIdeaMap(host) {
@@ -45232,7 +45232,7 @@ window.addEventListener('theme-changed', () => {
             const chapters = this.metroMap.flatMap(part => part.chapters);
             const map = { links: academy.graphEdges.map(link => ({ ...link })), open: id => this.followChapterStep(chapters.find(chapter => chapter.id === id)),
                 chapters: chapters.map(({ id, title, status }) => ({ id, title, name: title.split(' – ')[0], done: status === 'completed' })) };
-            import(new URL('js/idea-map.js?v=1', document.baseURI)).then(({ draw }) => draw(host, map)).catch(() => { host.hidden = true; });
+            import(new URL('js/idea-map.js?v=2', document.baseURI)).then(({ draw }) => draw(host, map)).catch(() => { host.hidden = true; });
         },
         // The list as a city: a block for each chapter and a building for each tool.
         drawToolCity(host) {
@@ -45240,7 +45240,7 @@ window.addEventListener('theme-changed', () => {
             const city = { group: this.currentGroup, districts: this.toolDistricts, district: this.toolDistrict, shown: this.matchingTools.map(tool => tool.id),
                 searching: !!this.toolQuery.trim() || this.toolFilter !== 'all', opened: [...this.recentToolIds],
                 choose: key => { this.toolDistrict = this.toolDistrict === key ? '' : key; }, open: id => this.openDirectoryTool(this.tools[this.currentGroup].find(tool => tool.id === id)) };
-            import(new URL('js/tool-city.js?v=1', document.baseURI)).then(({ draw }) => draw(host, city)).catch(() => { host.hidden = true; });
+            import(new URL('js/tool-city.js?v=2', document.baseURI)).then(({ draw }) => draw(host, city)).catch(() => { host.hidden = true; });
         },
         toolRouteId: null,
 
@@ -47223,7 +47223,7 @@ acShowControls() {
         drawVaultDoor(host) {
             const { active, phase, code, result } = this.vipTerminal;
             if (!active || phase !== 'prompt') return;
-            import(new URL('js/vault-door.js?v=1', document.baseURI)).then(({ draw }) => draw(host, { typed: code.length, granted: result === 'granted' })).catch(() => { host.hidden = true; });
+            import(new URL('js/vault-door.js?v=2', document.baseURI)).then(({ draw }) => draw(host, { typed: code.length, granted: result === 'granted' })).catch(() => { host.hidden = true; });
         },
         vaultOpens() {
             return !!document.querySelector('.vault-door.is-drawn') && !matchMedia('(prefers-reduced-motion: reduce)').matches;

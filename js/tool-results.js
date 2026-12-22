@@ -1,6 +1,6 @@
 // Live models of Book 1 tool results. Each one draws the numbers the tool has worked out,
 // and the tables and charts beside it stay the full record.
-import {stage, pressReady} from './series-model.js?v=1';
+import {stage, pressReady} from './series-model.js?v=2';
 const {PI, sin, cos, atan2, hypot, max, min, round} = Math, stages = new WeakMap(), flat = PI / 2;
 const put = (key, kind, x, y, z, w, h, d, more) => ({key, kind, at:[x, y, z], size:[w, h, d], ...more});
 const short = (text, n = 22) => text.length > n ? text.slice(0, n - 1).trimEnd() + '…' : text;

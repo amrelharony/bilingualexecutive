@@ -1,7 +1,7 @@
 // Book 1's Radar, Forge and Sims as a city: a block for each chapter and a building
 // for each tool. It follows the search box and filters. The list below it holds the
 // same tools as plain buttons, so the city is a second way in and never the only one.
-import {stage, pressReady, town, chance} from './series-model.js?v=1';
+import {stage, pressReady, town, chance} from './series-model.js?v=2';
 const {ceil, floor, sqrt, max, abs} = Math;
 const box = (key, x, y, z, w, h, d, more) => ({key, kind:'box', at:[x, y, z], size:[w, h, d], ...more});
 const part = (key, kind, x, y, z, w, h, d, more) => ({key, kind, at:[x, y, z], size:[w, h, d], ...more});

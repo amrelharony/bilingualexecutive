@@ -46,6 +46,7 @@
 #landing-page .volume h2 {
     margin: .28em 0 .3em; color: var(--ink); font: 500 clamp(1.55rem, 5.7vw, 2.6rem)/1.04 var(--display);
     letter-spacing: -.045em; text-wrap: balance;
+    max-width: 8.3em;
 }
 #ai-volume span { white-space: nowrap; }
 .volume-sub { color: var(--secondary-ink); font: 400 clamp(.96rem, 2.8vw, 1.18rem)/1.34 var(--display); text-wrap: pretty; }
@@ -53,9 +54,10 @@
     display: inline-flex; align-items: center; justify-content: center; gap: .75em; padding: .6rem 1em; margin-top: 1.12em;
     min-height: 46px; border-radius: 7px; font-size: .9rem; font-weight: 600; background: var(--teal); color: var(--button-ink);
 }
-#landing-page .volume-open span { font-size: 1.26em; }
+#landing-page .volume-open svg { display: block; translate: 0 -1px; }
 #landing-page .volume-open:hover { filter: brightness(1.13); }
-.volume-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-evenly; padding: .38rem; border-top: 1px solid var(--rule); }
+/* Both cards carry the same eight places: read and watch first, the interactive sections under them. */
+.volume-links { display: grid; grid-template-columns: minmax(max-content,1.35fr) repeat(3,minmax(max-content,1fr)); padding: .38rem; border-top: 1px solid var(--rule); }
 #landing-page .volume-links > * {
     display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 .45em;
     font-size: clamp(.8rem, 2vw, .91rem); font-weight: 600; border: none; color: var(--teal); background: transparent;
@@ -64,26 +66,40 @@
 .series-back { display: inline-flex; align-items: center; min-height: 44px; padding: 0 .5rem; font-weight: 600; color: var(--shell-accent); font-size: .875rem; }
 @media (min-width: 980px) {
     .series-shelf { grid-template-columns: repeat(2,minmax(0,1fr)); max-width: none; }
-    .volume-main { padding: clamp(2rem, 3.5vw, 3.4rem) clamp(1.45rem, 2.5vw, 2.3rem); }
-    #landing-page .volume h2 { font-size: clamp(2rem, 3vw, 2.85rem); }
+    .volume-main { padding: clamp(1.9rem, 2.9vw, 2.5rem) clamp(1.45rem, 2.5vw, 2.1rem); grid-template-columns: 33% 1fr; column-gap: 6%; }
+    .volume-links { grid-template-columns: repeat(4,minmax(max-content,1fr)); padding: .5rem .75rem; }
+    #landing-page .volume h2 { font-size: clamp(1.66rem, 2.6vw, 2.05rem); }
+    /* The two cards share their rows, so every label, title, button and rule sits level with its neighbour. */
+    @supports (grid-template-rows: subgrid) {
+        .series-shelf { row-gap: 0; grid-template-rows: 1fr repeat(4,auto) 1fr auto; }
+        .volume, .volume-main, .volume-main > div { display: grid; grid-template-rows: subgrid; row-gap: 0; }
+        .volume { grid-row: 1 / span 7; }
+        .volume-main { grid-row: 1 / span 6; }
+        .volume-main > * { grid-row: 1 / -1; }
+        .volume-main > div { align-self: stretch; }
+        .volume-label { grid-row: 2; }
+        .volume h2 { grid-row: 3; }
+        .volume-sub { grid-row: 4; }
+        #landing-page .volume-open { grid-row: 5; justify-self: start; }
+    }
 }
 @media (max-width: 479px) {
     #landing-page .series-intro h1 { max-width: 12ch; }
     .series-intro h1 + p { font-size: .95rem; line-height: 1.55; }
     #landing-page .volume-open { font-size: .9rem; padding: .55em .85em; margin-top: .85em; }
-    .volume-main { grid-template-columns: 33% 1fr; }
+    .volume-main { grid-template-columns: 31% 1fr; column-gap: 6%; }
+    #landing-page .volume h2 { font-size: clamp(1.2rem, 5.7vw, 1.55rem); }
     .volume-sub { font-size: .9rem; }
+    #landing-page .volume-links > * { padding-inline: .3em; }
     .volume-label { font-size: .71rem; }
     .volume-label span { font-size: .72rem; }
     .series-back { font-size: .8rem; padding-inline: .15rem; }
 }
-@media (max-width: 370px) {
-    .volume-links { display: grid; grid-template-columns: 1fr 1fr; }
-    .companion-brand .companion-mark { display: none; }
+@media (max-width: 355px) {
+    .volume-links { grid-template-columns: 1fr 1fr; }
 }
-@media (min-width:371px) {
-    /* Keep the book and store links together, with the four interactive sections below. */
-    .volume-two .volume-links { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
+@media (max-width: 370px) {
+    .companion-brand .companion-mark { display: none; }
 }
 .volume-two .volume-links a[target="_blank"] { gap:.22em; }
 
@@ -105,7 +121,6 @@
 
 #landing-page .volume-open { min-height:46px; border-radius:9px; line-height:1.3 }
 #landing-page .volume-open:hover { filter:none; box-shadow:0 3px 10px #002c241f }
-#landing-page .volume-links a, #landing-page .volume-links button { font-variant-numeric:tabular-nums; min-width:44px }
+#landing-page .volume-links a, #landing-page .volume-links button { min-width:44px }
 #landing-page .volume-links > :is(a,button):hover { background:color-mix(in srgb,var(--teal) 8%, transparent); border-radius:8px }
-@media (min-width:980px) { .volume-main { column-gap:6%; grid-template-columns:35% 1fr } }
 @media (max-width:410px) { #landing-page .volume-open { padding-inline:.62em; gap:.42em } }
