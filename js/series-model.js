@@ -245,6 +245,8 @@ export function stage(host, {label = '', yaw = -.42, pitch = .36, pick, near = 1
   function place(m) {
     const set = []; for (const l of labels) {
       const p = l.on && parts.get(l.on), at = p ? [p.now.at0 + (l.at?.[0] || 0), p.now.at1 + p.now.size1 * (l.foot ? 0 : 1) + (l.at?.[1] || 0), p.now.at2 + (l.at?.[2] || 0)] : l.at, [px, py, d] = project(m, at);
+      // When the camera is close, a label whose place is out of the picture waits.
+      const away = px < -8 || px > w + 8 || py < -8 || py > h + 30; l.node.style.visibility = away ? 'hidden' : ''; if (away) continue;
       const lw = l.wide ||= l.node.offsetWidth, lh = l.high ||= l.node.offsetHeight; set.push({l, x:min(w - lw / 2 - 6, max(lw / 2 + 6, px)), y:l.foot ? py + 5 : py - lh - 7, w:lw, h:lh, px, py, d});
     }
     set.sort((a, b) => a.l.foot ? 1 : b.l.foot ? -1 : b.y - a.y);
