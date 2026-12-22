@@ -713,7 +713,8 @@ function stage(panel = null, display = {}) {
         cancelAnimationFrame:id => tasks.delete(id), MutationObserver:class {observe() {} disconnect() {}},
         IntersectionObserver:class {constructor(fn) { this.fn = fn; } observe() { this.fn([{isIntersecting:true}]); }}
     };
-    for (const name of ['amr-interactions.js','amr-page.js','amr-motion.js']) {
+    const plugins = display.gyro ? ['amr-gyro.js','amr-gyro-art.js'] : [];
+    for (const name of [...plugins,'amr-interactions.js','amr-page.js','amr-motion.js']) {
         runInNewContext(readFileSync(join(root,'js/mascot',name),'utf8'), context, {filename:name});
     }
     tick(30);
@@ -1463,6 +1464,115 @@ test('a brief face-down pause is remembered even if the phone sends no samples u
     s.tick(1700);
     tilt(0);s.tick(12500);tilt(32);
     assert.equal(s.pose(),'curious-return');
+});
+
+test('gyro arcs use distinct registrations, grounded feet and one quiet response per turn',async()=>{
+    for (const [axis,rate,key] of [['alpha',90,'turn-left'],['alpha',-90,'turn-right'],
+        ['gamma',90,'sweep-right'],['gamma',-90,'sweep-left'],['beta',90,'pitch-forward'],
+        ['beta',-90,'pitch-back'],['alpha',180,'twist']]) {
+        const s=stage(null,{gyro:true});
+        const send=v=>{for(let i=0;i<22;i++) {
+            s.window.emit('devicemotion',{rotationRate:{[axis]:v}});s.tick(24);
+        }};
+        const name='gyro-'+key;
+        send(rate);assert.notEqual(s.pose(),name);
+        s.mode('balanced');s.button.emit('click',{isTrusted:true});await flush();
+        const box=s.box();
+        send(5);assert.notEqual(s.pose(),name);
+        send(rate);assert.equal(s.pose(),name);
+        const art=s.window.AmrGyroArt, track=art.tracks[name];
+        assert.equal(track.frames.length,track.timing.length);
+        assert.ok(track.frames.includes(track.still));
+        assert.ok(readFileSync(join(root,'assets/companion',track.file+'.webp')).length);
+        const m=art.motion(name,3,.51);
+        assert.ok(m.knees>0 && m.heel>0 && m.heel<.09 && Math.abs(m.palms)<.2);
+        assert.ok(Math.abs(m.gazeX)+Math.abs(m.gazeY)>0);
+        assert.equal(art.motion(name,0,0).heel,0);
+        send(-rate);assert.equal(s.pose(),name);
+        assert.deepEqual(s.box(),box);
+        s.document.emit('scroll');assert.notEqual(s.pose(),name);
+        s.reduce();send(rate);assert.notEqual(s.pose(),name);
+    }
+});
+
+test('ordinary diagonals move both eyes, head and full body before any prop, then coast to rest',()=>{
+    const host={},window={};
+    for (const name of ['amr-gyro.js','amr-gyro-art.js','amr-skeleton.js'])
+        runInNewContext(readFileSync(join(root,'js/mascot',name),'utf8'),{window,atob});
+    const gyro=window.AmrGyro.createGyro(),art=window.AmrGyroArt,rig=window.AmrSkeleton;
+    art.connect(host,gyro);
+    for (const sign of [1,-1]) {
+        gyro.reset();
+        let motion;
+        for(let t=0;t<=360;t+=20) {
+            assert.equal(gyro.sample({alpha:-48*sign,beta:53*sign,gamma:59*sign},t),null);
+            motion=art.follow(host,t);
+            if(t===120) {
+                assert.ok(sign*motion.gazeX>sign*motion.neckX);
+                assert.ok(sign*motion.gazeY>sign*motion.neckY);
+                assert.ok(sign*motion.arm>sign*motion.hand);
+            }
+        }
+        for(const key of ['neckX','neckY','roll','chest','hand','weight'])
+            assert.ok(motion[key]*sign>.35,key);
+        for(const key of ['smile','knees','palms','heel','spread']) assert.ok(motion[key]>0,key);
+        for(const file of ['life/reading','amr-motion-eyes-up']) {
+            const bound=rig.bind({file,index:0});
+            const pose=rig.sample(bound,0,1,motion.neckX,motion.neckY,null,null,0,motion.chest,0,
+                {angle:motion.turn,dip:motion.dip},null,motion);
+            assert.ok(pose.flat().every(Number.isFinite));
+            const boot=11+8*(1-motion.freeSide);
+            assert.deepEqual([...pose[boot]],[1,0,0,0]);
+            assert.notEqual(pose[11+8*motion.freeSide][1],0);
+        }
+        assert.equal(gyro.read(750).y,gyro.read(360).y);
+        assert.ok(Math.abs(gyro.read(1300).y)<.15);
+        assert.equal(art.follow(host,2300),undefined);
+    }
+    art.connect(host,null);
+    assert.equal(art.follow(host,360),undefined);
+});
+
+test('gyro gestures omit exaggerated faces and keep both eyes inside the rigid portrait at diagonal limits',()=>{
+    const window={};
+    for (const name of ['amr-gyro-art.js','amr-skeleton.js'])
+        runInNewContext(readFileSync(join(root,'js/mascot',name),'utf8'),{window,atob});
+    const art=window.AmrGyroArt,rig=window.AmrSkeleton;
+    const avoid={'amr-motion-attention':'13','amr-motion-eyes-down':'3',
+        'amr-motion-eyes-up':'23','amr-motion-startle':'1'};
+    for (const {file,frames} of Object.values(art.tracks)) {
+        for (const k of frames) assert.ok(!avoid[file]?.includes(k),file+' #'+k);
+    }
+    const distance=([x,y],[u,v])=>Math.hypot(x-u,y-v);
+    for (const [file,index] of [['scenes/time-night',3],['life/reading',0],['amr-motion-idle',0]]) {
+        const bound=rig.bind({file,index});
+        for(const x of [-1,1]) for(const y of [-1,1]) for(const z of [-1,1]) {
+            const host={};
+            art.connect(host,{read:()=>({x,y,z,vx:0,vy:0,vz:0})});
+            let m;
+            for(let t=0;t<900;t+=40)m=art.follow(host,t);
+            const [a,b,c,d]=rig.sample(bound,0,1,m.neckX,m.neckY,null,null,0,m.chest,0,
+                {angle:m.turn,dip:m.dip},null,m)[3];
+            const move=([u,v])=>[a*u-b*v+c,b*u+a*v+d];
+            const [left,right]=bound.detail.eyes.map(eye=>eye.iris);
+            assert.ok(Math.abs(distance(move(left),move(right))-distance(left,right))<1e-6);
+            for(const [u,v] of [left,right,...bound.detail.eyes.map(eye=>eye.brow)]) {
+                const [U,V]=move([u,v]);
+                assert.ok(Math.abs(U-u)<7 && Math.abs(V-v)<7,'avoid local mesh clipping');
+            }
+        }
+    }
+});
+
+test('rotation follows the screen axes and rejects a lone spike or a stale half-turn',()=>{
+    const s=stage(null,{gyro:true}), gyro=s.window.AmrGyro.createGyro();
+    const send=(t,v)=>gyro.sample({beta:v},t,90);
+    assert.equal(send(0,99),null);assert.equal(send(30,990),null);
+    for (const t of [60,90,120,450,480,510,540,570,600]) assert.equal(send(t,99),null);
+    for(let t=630;t<870;t+=30) assert.equal(send(t,99),null);
+    assert.equal(send(870,99),'sweep-right');
+    assert.ok(gyro.active(900));assert.ok(!gyro.active(1500));
+    gyro.reset();assert.equal(gyro.vector.x,0);
 });
 
 test('both modes need explicit permission before Amr responds to a sustained twist, even when no acceleration is available',async()=>{

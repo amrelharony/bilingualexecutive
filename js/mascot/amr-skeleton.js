@@ -74,7 +74,7 @@
     }
     // Two-link inverse kinematics. Keep the illustrated bend direction even
     // when the limb is near full extension or partly hidden behind an object.
-    function reach(root,mid,end,parent,goal,uncertain) {
+    function reach(root,mid,end,parent,goal,uncertain,bendX=0,bendY=0) {
         const a=move(parent,root),b=move(goal,end),d=distance(a,b);
         const l=distance(root,mid),r=distance(mid,end);
         const baseline=midpoint(move(parent,mid),move(goal,mid),l/Math.max(1,l+r));
@@ -87,6 +87,7 @@
             const target=[a[0]+dx*u-dy*h,a[1]+dy*u+dx*h];
             joint=midpoint(baseline,target,Math.min(1,Math.abs(bend)/(d*6),1.8/Math.max(.01,distance(baseline,target))));
         }
+        if (!uncertain && (bendX || bendY)) joint=[joint[0]+bendX,joint[1]+bendY];
         function link(p,q,u,v) {
             const angle=Math.atan2(v[1]-u[1],v[0]-u[0])-Math.atan2(q[1]-p[1],q[0]-p[0]);
             const [x,y]=midpoint(p,q),[tx,ty]=midpoint(u,v);
@@ -263,6 +264,16 @@
     }
     // Bone order matches the skin weights below. All transforms use the
     // original bind pose, so there is no cumulative drift on looping clips.
+    // Keep the portrait inside the mesh's travel limit as one rigid unit.
+    // Limiting individual vertices at diagonal extremes could compress an
+    // eye or stretch the smile when the shoulder and neck turned together.
+    function portrait(head,center) {
+        const [x,y]=move(head,center);
+        const turn=.085*Math.tanh(Math.atan2(head[1],head[0])/.085);
+        const room=6.6-Math.abs(turn)*42;
+        const bound=offset=>room*Math.tanh(offset/room);
+        return bone(identity,center,turn,bound(x-center[0]),bound(y-center[1]));
+    }
     function sample(rig,t,u=1,x=0,y=0,beat,phase,emphasis=0,shoulderX=x,acknowledgment=0,face,entry,pose) {
         const {p,hips,shoulders,neck,grip,gait,air,free,low}=rig;
         const breath=breathing(t),sway=Math.sin(.89*t+.27*Math.sin(.45*t)),pulse=Math.sin(Math.PI*u);
@@ -277,20 +288,25 @@
         const pelvis=rig.seated ? identity : bone(identity,hips,roll+.006*shift-.008*weight,
             .62*sway+shift-1.35*listen+weight,.24*breath+1.65*settle+(pose?.knees || 0));
         const spine=bone(pelvis,midpoint(hips,shoulders,.25),-.65*roll+.008*breath+.008*shoulderX,0,-1.18*breath);
-        const chest=bone(spine,shoulders,.006*sway-.012*stride-.005*shift,
-            entry?.x || 0,-.3*breathing(t-.09)-.9*emphasis+(entry?.y || 0));
+        const live=pose?.balance ? pose : null;
+        const chest=bone(spine,shoulders,.006*sway-.012*stride-.005*shift+(live?.chest || 0)*.061,
+            (entry?.x || 0)+2.7*(live?.chest || 0),-.3*breathing(t-.09)-.9*emphasis+(entry?.y || 0));
         const [dx,dy,angle]=contact(rig,beat,phase,u,breath);
         const prop=rig.fixed || rig.seated ? identity : free ? chest :
-            bone(chest,grip,angle,dx+(entry?.gripX || 0),dy-.85*emphasis+(entry?.gripY || 0));
+            bone(chest,grip,angle+(live?.hand || 0)*.093,
+                dx+(entry?.gripX || 0)-2.6*(live?.arm || 0),
+                dy-.85*emphasis+(entry?.gripY || 0)-(live ? 3.2*live.opening+3.5*live.shift : 0));
         const nod=phase==='improved'?-.8*pulse:phase==='invalid'?pulse:.38*Math.sin(t*2.25);
         const head=rig.dialogue ? identity : rig.faceGrip ? prop :
             bone(chest,neck,-.034*listen+.089*x+.022*y-.009*sway+.011*nod+.021*acknowledgment+(face?.angle || 0),
-                1.5*x+(entry?.headX || 0),2.6*y+nod+2.2*acknowledgment+(face?.dip || 0)+(entry?.headY || 0));
-        const parts=[pelvis,spine,chest,head,prop];
+                (live?4.5:1.5)*x+(entry?.headX || 0),2.6*y+nod+2.2*acknowledgment+(face?.dip || 0)+(entry?.headY || 0));
+        const parts=[pelvis,spine,chest,(live || pose?.gyro) ? portrait(head,p[0]) : head,prop];
         for (let k=0;k<2;k++) {
             const side=k?-1:1;
             const shoulder=p[1+k],elbow=p[3+k],wrist=p[5+k];
-            const clavicle=bone(chest,shoulders,side*breathing(t-.12)*.018+.016*stride);
+            const shrug=live ? 1.3*live.shift-1.65*side*live.arm : 0;
+            const clavicle=bone(chest,shoulders,side*breathing(t-.12)*.018+.016*stride,0,shrug);
+            const flare=live ? side*(2.5*live.opening-.9*live.shift) : 0;
             parts.push(clavicle);
             if (cup && k===1) {
                 // The palm stays cupped against the illustrated ear even as
@@ -299,18 +315,21 @@
                 parts.push(...reach(shoulder,elbow,wrist,clavicle,palm,low&(1<<k)));
             } else if (free && (rig.pocketMask & (1<<k))) {
                 // Keep the cuff tucked into the pocket during head turns.
-                parts.push(...reach(shoulder,elbow,wrist,clavicle,pelvis,low&(1<<k)));
+                parts.push(...reach(shoulder,elbow,wrist,clavicle,pelvis,low&(1<<k),flare,shrug));
             } else if (!free) {
-                parts.push(...reach(shoulder,elbow,wrist,clavicle,prop,low&(1<<k)));
+                parts.push(...reach(shoulder,elbow,wrist,clavicle,prop,low&(1<<k),flare,shrug));
             } else {
                 const wave=(rig.file==='amr-motion-wave' || rig.file==='amr-motion-high-five') && wrist[1]<shoulder[1]+12;
                 const swing=(low&(1<<k)) ? .25 : 1;
-                const upper=bone(clavicle,shoulder,swing*side*(.038*stride+.017*breathing(t-.2)));
+                const counter=live ? .102*live.arm-side*(.087*live.opening+.041*live.shift) : 0;
+                const upper=bone(clavicle,shoulder,swing*(side*(.038*stride+.017*breathing(t-.2))+counter));
                 // At high-five contact the palm opens and waits, while
                 // a greeting continues past the wrist in a small wave.
                 const raise=wave && rig.file==='amr-motion-high-five';
-                const fore=bone(upper,elbow,swing*(raise ? -.024*pulse : wave ? .085*Math.sin(t*9) : .024*Math.sin(t*1.9+side)-.023*side*stride));
-                const offer=k===1 && !rig.faceGrip ? pose?.palm || 0 : 0;
+                const bend=live ? .11*live.hand+.13*side*live.shift : 0;
+                const fore=bone(upper,elbow,swing*(bend+(raise ? -.024*pulse : wave ? .085*Math.sin(t*9) : .024*Math.sin(t*1.9+side)-.023*side*stride)));
+                const offer=live ? .14*live.hand+side*live.palms :
+                    pose?.gyro ? side*pose.palms : k===1 && !rig.faceGrip ? pose?.palm || 0 : 0;
                 const hand=bone(fore,wrist,swing*(raise ? .042*pulse : wave ? .14*Math.sin(t*9-.6) : .026*Math.sin(t*2.4+side))+offer);
                 parts.push(upper,fore,hand);
             }
@@ -322,10 +341,11 @@
             const toe=gait ? .047*side*stride*Math.cos(Math.PI*u) : 0;
             // During a small acknowledgment only the unloaded heel rises.
             // Use the ball of that shoe as pivot, not the ankle.
-            const heel=pose?.heel && k===1 && !air && !gait ? pose.heel : 0;
+            const heel=pose?.heel && k===(pose.freeSide ?? 1) && !air && !gait ? pose.heel : 0;
             const boot=lift ? bone(identity,ankle,-.045*lift+toe,.45*lift,-lift) :
-                heel ? bone(identity,[ankle[0]-14,ankle[1]+14],-heel) : identity;
-            parts.push(...reach(hip,knee,ankle,pelvis,boot,low&(4<<k)));
+                heel ? bone(identity,[ankle[0]+side*14,ankle[1]+14],side*heel) : identity;
+            const flex=live ? side*(2.9*live.opening+1.35*live.shift)-1.3*live.chest : 0;
+            parts.push(...reach(hip,knee,ankle,pelvis,boot,low&(4<<k),flex,live ? .72*live.shift : 0));
             const seam=midpoint(shoulder,hip,.55);
             parts.push(bone(spine,seam,side*.022*breathing(t-.26)+.039*stride));
         }
@@ -372,6 +392,8 @@
         const {rig,x,y,time:t,clip,index}=s;
         const head=parts[3],beat=clip?.motions?.[index] || clip?.beats?.[index],phase=clip?.phase;
         const {eyes,digits}=rig.detail;
+        const live=s.performance?.balance ? s.performance : null;
+        const preserve=live || s.performance?.gyro;
         const [left,right]=eyes.map(q=>move(head,q.iris));
         const cupped=rig.file==='amr-motion-curious' && (rig.slot===3 || rig.slot===4);
         const raised=rig.file==='amr-motion-high-five' && rig.slot===3;
@@ -381,17 +403,23 @@
         const gaze=s.contact ? 0 : Math.sin(1.45*t)*.12+Math.sin(.77*t)*.08;
         const lift=['invalid','worse'].includes(phase) ? -.36 : phase==='improved' ? .75 : 0;
         s.fine.fill(0);
+        // The broad gestures already contain a painted direction of gaze.
+        // In a continuous hold keep both pupils together and inside their
+        // original lids, even when only one landmark is high confidence.
+        const spacing=distance(left,right);
+        const pair=spacing>15 && spacing<31 && !rig.fixedEyes ?
+            clamp((Math.min(eyes[0].confidence,eyes[1].confidence)-.69)*5,0,1) : 0;
         for(const [i,eye] of eyes.entries()) {
-            const strength=clamp((eye.confidence-.59)*4,0,1);
+            const strength=preserve ? pair : clamp((eye.confidence-.59)*4,0,1);
             const side=i?1:-1;
-            const targetX=(s.eyeX ?? x)*.95+gaze;
-            const targetY=(s.eyeY ?? y)*.56+(s.contact ? 0 : .08*Math.cos(t*1.6));
-            if (!rig.fixedEyes && distance(left,right)>9) {
+            const targetX=preserve ? .44*(live?.gazeX || 0) : (s.eyeX ?? x)*.95+gaze;
+            const targetY=preserve ? .25*(live?.gazeY || 0) : (s.eyeY ?? y)*.56+(s.contact ? 0 : .08*Math.cos(t*1.6));
+            if (!rig.fixedEyes && spacing>9) {
                 const iris=i?right:left;
                 stamp(s,iris,targetX*strength,targetY*strength,5.5,3.5,tilt);
                 // Follow the local eye axis. Both lids narrow slightly
                 // together during a smile without disturbing the pupils.
-                if (strength && s.expression?.squint>.025 && !rig.dialogue) {
+                if (!preserve && strength && s.expression?.squint>.025 && !rig.dialogue) {
                     const narrow=clamp(s.expression.squint*3,0,.62)*strength;
                     const ax=-Math.sin(tilt),ay=Math.cos(tilt);
                     for (const sign of [-1,1]) {
@@ -405,8 +433,9 @@
             if (!rig.dialogue) {
                 const mood=i ? s.expression?.right : s.expression?.left;
                 const attention=.22*Math.sin(t*2.15+side*.7)+lift+(s.brow || 0)*(i ? .74 : 1)+(mood || 0);
-                const brow=attention+.54*side*x-.3*y;
-                stamp(s,move(head,eye.brow),side*.15*attention,-strength*brow,9,3.1,tilt);
+                const brow=preserve ? .35*clamp(.55*attention+.3*side*x-.25*y-.1*(live?.smile || 0)) :
+                    attention+.54*side*x-.3*y;
+                stamp(s,move(head,eye.brow),preserve ? 0 : side*.15*attention,-strength*brow,9,3.1,tilt);
             }
         }
         const impulse=Math.sin(Math.PI*u),tap=beat?.move ? ['press','mark','stamp'].includes(beat.move) :
@@ -430,12 +459,13 @@
             // Fingers close in sequence to cup the ear. At high-five
             // contact, the thumb leads and the fingertips spread instead.
             const open=k!==1 ? 0 : raised ? (i-1.8)*.52 : cupped ? .65*curl+.22 : 0;
-            const spread=k===1 && raised ? (s.performance?.spread || 0)*(i-1.75)*.48 : 0;
+            const spread=live ? live.spread*(rig.free ? .82 : .31)*(i-1.75)+live.hand*(k?-.44:.44) :
+                (k===1 && raised || s.performance?.gyro) ? (s.performance?.spread || 0)*(i-1.75)*.48 : 0;
             const flex=(wave+grip+open+spread)*(i===0?-.75:1);
             const rot=bone(hand,root,(k?-1:1)*amount*flex);
             const here=move(hand,tip),to=move(rot,tip);
             const weight=clamp((confidence-.16)*1.7,0,1);
-            const limit=rig.free ? .85 : .37;
+            const limit=rig.free ? (live ? 1.22 : .85) : .37;
             stamp(s,here,weight*clamp(to[0]-here[0],-limit,limit),
                 weight*clamp(to[1]-here[1]+press,-limit,limit),3.75,3.75);
         }
@@ -513,7 +543,7 @@
     }
     // Inverse skinning on a shared grid ensures that adjacent bones always
     // meet. Edge vertices stay fixed to prevent cutting off a shoe or prop.
-    function deform(mesh,parts,uv) {
+    function deform(mesh,parts,uv,balance=false) {
         const {offset,ids,weights}=mesh;
         for (let row=0;row<ny;row++) for (let col=0;col<nx;col++) {
             const i=row*nx+col,x=col*step,y=row*step;
@@ -523,7 +553,9 @@
                 sx+=w*(m[0]*a+m[1]*b-x);
                 sy+=w*(m[0]*b-m[1]*a-y);
             }
-            const limit=Math.min(4.25,x*.43,(W-x)*.43,y*.43,(H-y)*.43);
+            // Motion stays inside one 8px halo of occupied tiles, even for
+            // the larger phone response. Keep the same falloff at all edges.
+            const limit=Math.min(balance ? 7 : 4.25,x*.43,(W-x)*.43,y*.43,(H-y)*.43);
             const scale=Math.min(1,limit/Math.max(.001,Math.abs(sx),Math.abs(sy)));
             uv[2*i]=sx*scale;uv[2*i+1]=sy*scale;
         }
@@ -552,6 +584,7 @@
     function raster(s) {
         const {src,dst,uv,width,list,fine}=s;
         const scale=width/W,block=step*scale;
+        const fineLimit=s.performance?.balance ? 1.52*scale : scale;
         for(let tile=0;tile<list.length;tile++) {
             const cell=list[tile],i=cell*2,j=i+nx*2;
             const x=cell%nx*block,y=Math.floor(cell/nx)*block;
@@ -569,8 +602,8 @@
                         dst[out]=src[out];continue;
                     }
                     const fx=fine[out*2],fy=fine[out*2+1];
-                    const px=fx ? clamp(a+clamp(fx,-scale,scale),0,width-1.01) : a;
-                    const py=fy ? clamp(b+clamp(fy,-scale,scale),0,H*scale-1.01) : b;
+                    const px=fx ? clamp(a+clamp(fx,-fineLimit,fineLimit),0,width-1.01) : a;
+                    const py=fy ? clamp(b+clamp(fy,-fineLimit,fineLimit),0,H*scale-1.01) : b;
                     const ix=px|0,iy=py|0,k=iy*width+ix;
                     const c=src[k],d=src[k+1],e=src[k+width],h=src[k+width+1];
                     if (!(c|d|e|h)) {dst[out]=0;continue;}
@@ -700,6 +733,7 @@
         const late=Math.sin(Math.PI*clamp((u-.18)/.82,0,1))**2;
         const rise=arc*arc;
         const quiet=window.AmrLife?.mode==='professional';
+        if (!quiet && pose?.startsWith('gyro-')) return window.AmrGyroArt?.motion(pose,index,u);
         if (pose==='tool-result' || pose==='caution' || pose==='approve') {
             if (clip?.finish || phase==='invalid' || phase==='worse' || pose==='caution')
                 return {mood:'careful',turn:-.028*rise,dip:1.45*late,ink:last?'pause':null};
@@ -771,6 +805,10 @@
     };
     const inkPaths=new Map();
     function drawInk(s,parts,u) {
+        if (s.performance?.gyro && !window.AmrBehavior?.economy?.()) {
+            window.AmrGyroArt.draw(s.surface.g,s.width/W,s.performance,s.pose);
+            return;
+        }
         const mark=s.performance?.ink;
         if (!mark || u<=0 || u>=1 || s.clip?.beats?.[s.index]?.icon || s.clip?.effect ||
             window.AmrLife?.mode==='professional' || window.AmrBehavior?.economy?.() ||
@@ -846,12 +884,23 @@
         const motion=clip?.motions?.[index] || clip?.beats?.[index];
         followProp(s,motion,elapsed);
         const paused=s.tracking?.closest?.('[data-scrolling],[data-yielding],[data-dragging]');
-        s.performance=paused ? undefined : performanceBeat(rig,s.pose,clip,index,u);
+        const follow=!paused && !contact && !rig.fixed && !rig.seated && !rig.dialogue && !rig.faceGrip &&
+            !rig.air && !rig.gait && !s.pose?.startsWith('gyro-') &&
+            window.AmrGyroArt?.follow(s.balanceHost,now,sign);
+        s.performance=paused ? undefined : follow || performanceBeat(rig,s.pose,clip,index,u);
+        if (follow) {
+            s.eyeX=follow.gazeX;s.eyeY=follow.gazeY;
+            s.x=follow.neckX;s.y=follow.neckY;s.shoulderX=follow.chest;
+        } else if (s.performance?.gyro) {
+            const {gazeX,gazeY}=s.performance;
+            s.eyeX=gazeX;s.eyeY=gazeY;
+            s.x=.54*gazeX;s.y=.55*gazeY;s.shoulderX=.34*gazeX;
+        }
         const mood=expression(s,elapsed,clip?.phase);
         if (sprite.dataset && sprite.dataset.emotion!==mood.name) sprite.dataset.emotion=mood.name;
         const entry=settle(s.entry,now-s.start,s.duration);
         const parts=sample(rig,s.time,u,s.x,s.y,motion,clip?.phase,s.emphasis,s.shoulderX,acknowledge,mood,entry,s.performance);
-        deform(s.mesh,parts,s.uv);
+        deform(s.mesh,parts,s.uv,!!(follow || s.performance?.gyro));
         fineMotion(s,parts,u);
         raster(s);
         s.surface.g.putImageData(s.output,0,0);
@@ -862,7 +911,7 @@
         }
         const moving=contact || pointer || u<1 || rig.gait || rig.air;
         s.interval=window.AmrBehavior?.economy?.() ? (moving ? 74 : 142) :
-            contact || pointer ? 36 : moving ? 46 : 81;
+            follow ? 32 : contact || pointer ? 36 : moving ? 46 : 81;
     }
     function tick(now) {
         clock=0;
@@ -905,6 +954,7 @@
             });
             s={x:0,y:0,emphasis:0,last:performance.now(),time:0,visible:false,interval:0,
                 uv:new Float32Array(nx*ny*2),tracking:sprite.closest('.amr-page-figure')};
+            s.balanceHost=s.tracking || sprite.closest('.amr-figure');
             actors.set(sprite,s);observer.observe(sprite);
         }
         const startAt=performance.now(),prior=s.rig ? posture(s) : previous.get(sprite);

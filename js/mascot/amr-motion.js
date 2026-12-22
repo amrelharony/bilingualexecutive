@@ -556,6 +556,7 @@
         swiping = null;
     }
     function scrolling() {
+        gyro?.reset();
         // Scrolling is reading, not a request for a gesture or a new prop.
         if (!glanceTimer) pauseTracking();
         else leaveFigure();
@@ -792,6 +793,9 @@
     // Share the existing opt-in and lifecycle. No additional listeners,
     // permissions or storage are used by the Playful phone gestures.
     const phonePlay = window.AmrInteractions?.sensors();
+    const gyro = window.AmrGyro?.createGyro();
+    if (gyro) window.AmrGyroArt?.connect(pageFigure,gyro);
+    let lastFlat = -Infinity, gyroUntil = 0;
     let flatAt, restTimer, hangingTimer, bumpTimer, flightTimer, hanging = false, napping = false;
     let knockAt = -Infinity, lastBump = -Infinity, lastImpact = -Infinity;
     const freePhone = () => listening && !preview && gestureReady() && !checkingTilt() && !touching && !look &&
@@ -853,6 +857,9 @@
         window.dispatchEvent(new CustomEvent('amr-phone-rest',{detail:{resting}}));
     }
     function resetPhone() {
+        gyro?.reset();
+        lastFlat = -Infinity;
+        gyroUntil = 0;
         clearTimeout(pickupTimer);
         phonePlay?.reset();
         shakeSteps.clear();
@@ -942,15 +949,16 @@
         if (!pose || flying || !freePhone()) return false;
         // Tilting past the startle threshold is often the beginning of a
         // deliberate shake, pickup or flip. Retire only our own sensor clip.
-        const deliberate = ['dizzy','spin','curious-return','peek'].includes(pose);
+        const performanceTrack = window.AmrGyroArt?.tracks[pose];
+        const deliberate = !!performanceTrack || ['dizzy','spin','curious-return','peek'].includes(pose);
         if (deliberate && incidentalStartle) settlePhone();
         if (pose !== 'curious-return') clearTimeout(pickupTimer);
         if (now < sensorLockedUntil ||
             pose !== 'dizzy' && window.AmrStage?.busy?.() && !physicalPose && !sensorZone) return false;
-        const duration = pose === 'peek' ? 1620 : pose === 'dizzy' || pose === 'spin' ? 1500 : 980;
+        const duration = performanceTrack?.duration || (pose === 'peek' ? 1620 : pose === 'dizzy' || pose === 'spin' ? 1500 : 980);
         if (!cue(activeFigure(), pose, duration, 'sensor')) return false;
         if (pose === 'dizzy') window.AmrInteractions?.record?.('shaken');
-        if (pose === 'spin') {
+        if (pose === 'spin' || pose === 'gyro-twist') {
             spinUntil = now + duration;
             window.AmrInteractions?.record?.('played');
         }
@@ -966,7 +974,10 @@
         physicalPose = sensorZone = '';
         sensorLockedUntil = now + duration;
         lastSensorCue = now;
-        lean(0);
+        // Rotation animates within the existing lean. Keep following the
+        // actual angle even if the phone stops sending events at the apex.
+        gyroUntil = performanceTrack ? sensorLockedUntil : 0;
+        if (!performanceTrack) lean(0);
         track(0, 0);
         return true;
     }
@@ -978,14 +989,18 @@
         shareTilt(clamp(horizontal / 90), clamp(vertical / 120));
         if (preview || touching || look || document.activeElement?.matches(formField) || interrupted() && !checkingTilt()) return;
         if (phonePlay && freePhone()) {
-            const spin = phonePlay.wheel?.(angles ? angles.alpha*180/Math.PI : null,z,now);
+            if (z>.89) lastFlat=now;
+            const spin = !gyro?.active(now) && phonePlay.wheel?.(angles ? angles.alpha*180/Math.PI : null,z,now);
             if (spin) {
                 phoneRest(false);
                 if (phoneReaction(spin,now)) return;
             }
             if (posture(x,y,z,now)) return;
         }
-        if (now < sensorLockedUntil) return;
+        if (now < sensorLockedUntil) {
+            if (now < gyroUntil) lean(horizontal);
+            return;
+        }
         tiltX = horizontal;
         if (flying || heldSteady(horizontal, vertical)) return;
         lean(horizontal);
@@ -1096,14 +1111,27 @@
         const linear = valid(event.acceleration);
         const sample = linear ? event.acceleration : vector;
         const now = performance.now();
-        if (phonePlay && freePhone() && !hanging && !flying &&
+        if (gyro && window.AmrGyroArt) {
+            if (!freePhone() || hanging || flying || window.navigator?.connection?.saveData) gyro.reset();
+            else {
+                const turn=gyro.sample(event.rotationRate,now,screenAngle());
+                // Ignore the pitch arc of a pickup/set-down. A flat steering
+                // gesture can wake the companion without claiming a pickup.
+                if (turn && !(turn.startsWith('pitch') && (now-lastFlat<1050 || napping)) &&
+                    (now-lastSensorCue>=2600 || turn==='twist' && incidentalStartle) &&
+                    !Array.from(shakeSteps.values()).some(step=>now-step.time<360)) {
+                    phoneRest(false);
+                    if (phoneReaction('gyro-'+turn,now)) return;
+                }
+            }
+        } else if (phonePlay && freePhone() && !hanging && !flying &&
             phoneReaction(phonePlay.rotation(event.rotationRate?.alpha, now), now)) return;
         if (!valid(sample)) return;
         motionReady = true;
         if (!orientationAllowed && !received) signal('motion');
         const strength = Math.hypot(sample.x,sample.y,sample.z);
         impact(sample,linear ? strength : Math.abs(strength - 9.81),now);
-        if (now < sensorLockedUntil || !valid(vector)) return;
+        if (now < sensorLockedUntil && now >= gyroUntil || !valid(vector)) return;
         const magnitude = Math.hypot(vector.x, vector.y, vector.z);
         // Some phones supply only gravity samples. Ignore bumps, never work
         // around an explicit orientation refusal, and yield to orientation
