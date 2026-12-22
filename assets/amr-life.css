@@ -71,7 +71,6 @@ html[data-amr-glow] :is(.amr-page-figure,#amr-chat .amr-chat-avatar) {background
         transform: translate(calc(var(--amr-eyes-x,0) * .32%),calc(var(--amr-eyes-y,0) * .24%))
             rotate(calc(var(--amr-head-x,0) * 1.42deg + var(--amr-head-y,0) * .7deg));
     }
-    .amr-page-sprite[data-pose="peek"] { animation:amr-peek 1.85s ease-in-out both; }
     .amr-effect svg { animation: amr-appear var(--amr-duration) ease-out both; }
     .amr-effect[data-action="move"] svg, .amr-effect[data-action="shift"] svg { animation-name:amr-shift; }
     .amr-effect[data-action="pulse"] svg { animation-name:amr-pulse; animation-iteration-count:2; }
@@ -91,5 +90,4 @@ html[data-amr-glow] :is(.amr-page-figure,#amr-chat .amr-chat-avatar) {background
 @keyframes amr-balance { from { rotate:calc(var(--amr-angle) * -1); } 75% { rotate:5deg; } to { rotate:0deg; } }
 @keyframes amr-drift { from { opacity:0; translate:10% 0; } 40% { opacity:1; } to { opacity:0; translate:-20% 50%; } }
 @keyframes amr-orbit { 0%,100% { translate:0; } 50% { translate:-290% -12%; rotate:90deg; } }
-@keyframes amr-peek { 0%,100% { rotate:0deg; } 35%,70% { rotate:-5deg; translate:4% 0; } }
 @media (prefers-reduced-motion:reduce) { .amr-effect { display: none; } }

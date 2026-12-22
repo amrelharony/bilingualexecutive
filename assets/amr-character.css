@@ -48,9 +48,6 @@
     [data-prosody="emphasis"] .amr-brows {translate:0 -.18%}
     [data-prosody="emphasis"] .amr-brows-far {translate:0 -.3%}
     [data-prosody="pause"] .amr-brows {translate:0 .1%}
-    [data-articulated] {transform-origin:50% 96%; animation:amr-breathe 4.8s ease-in-out infinite;}
-    [data-mood="focused"] [data-articulated] {animation-duration:3.7s}
-    [data-mood="sleepy"] [data-articulated] {animation-duration:6.4s}
     [data-amr-mode="quiet"] :is(.amr-joint,[data-articulated]) { animation:none }
 }
 /* Close faster than the eyes reopen and let the brows move independently. */
@@ -59,7 +56,6 @@
     12.45%,12.7%,38.45%,38.7%,58.45%,58.7%,91.45%,91.7% {opacity:1}
 }
 @keyframes amr-raising {0%,36%,43%,100%{translate:0 0}39%{translate:0 -.38%}}
-@keyframes amr-breathe {0%,100%{translate:0 0}50%{translate:.25% -.65%}}
 .amr-furniture { position:absolute;pointer-events:none;display:block; }
 .amr-seat { left:23%;top:63%;width:50%;height:8%;border-radius:30%;border:1px solid #4a2614;
     box-shadow:0 2px 0 #a47b49;background:linear-gradient(#744027,#361c10);}

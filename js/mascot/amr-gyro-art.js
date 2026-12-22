@@ -132,12 +132,13 @@
         const opening=damp('open',Math.min(1,Math.hypot(x,y,z)+.14*Math.hypot(vx,vy,vz)),108);
         const effort=Math.min(1,Math.hypot(gazeX,gazeY,roll));
         if (effort+opening<.015) return;
-        const step=limit(weight-.49*shift);
         return {balance:true,gazeX,gazeY,neckX,neckY,roll,chest,arm,hand,shift,opening,
             // A diagonal is one weight transfer. Adding two crouches here
             // shortens the painted shins when both axes are near the limit.
             weight:4.2*weight,knees:Math.min(3.8,Math.hypot(2.35*weight,2.8*Math.max(0,shift))+.35*opening),
-            heel:.108*Math.abs(step),freeSide:step<0?0:1,
+            // A reading tilt transfers weight through the knees. Only an
+            // authored gesture in motion() above may roll the free heel.
+            heel:0,
             palms:.19*opening,spread:1.06*opening,
             mood:neckY>.31?'focused':neckY<-.31?'delighted':Math.abs(roll)>.35?'surprised':'curious',
             lift:.58*effort-.54*neckY,turn:.116*roll-.045*neckX,
