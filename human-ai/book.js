@@ -67,8 +67,8 @@ function film(intro) {
   const dialog = $('#film')
   const video = $('video')
   const toggle = $('#intro')
-  if (!intro) return
-  toggle.hidden = false
+  if (!intro) { toggle.hidden = true; return }
+  toggle.style.visibility = ''
   toggle.onclick = () => {
     $('#film [role=status]').textContent = ''
     dialog.showModal()
@@ -113,6 +113,8 @@ function directory() {
   $('#list-heading').textContent = chapters.length + ' free ' + config[0]
   $('#guide').textContent = config[1]
   // Replace the static chapter catalog with the searchable list, without duplicates.
+  // The pictures already on the page stay, so none of them blinks.
+  const plates = [...document.querySelectorAll('#catalog .plate')]
   $('#catalog').replaceChildren()
   const items = chapters.map(([title,summary],i) => {
     const n = i+1
@@ -123,6 +125,7 @@ function directory() {
       <span class="index">${padded(n)}</span>
       <span><strong>${label(n)}</strong><small>${view === 'tools' ? tool.description : summary}</small></span>
       <span class="go" aria-hidden="true">→</span></a>`
+    if (plates[i]) li.querySelector('.plate').replaceWith(plates[i])
     $('#catalog').append(li)
     return {li,text:[title,summary,tool.name,tool.description,n].join(' ').toLowerCase()}
   })
@@ -320,11 +323,8 @@ function openChapter() {
   const plate = $('#chapter-plate')
   if (plate) {
     plate.hidden = view !== 'read' || Boolean(extra)
-    const print = plate.querySelector('img')
-    if (!plate.hidden && !print.hasAttribute('src')) {
-      print.src = '../assets/plates/b2-' + padded(chapter) + '.webp'
-      plate.querySelector('canvas').dataset.relief = 'b2-' + padded(chapter)
-    }
+    const scene = plate.querySelector('canvas')
+    if (!plate.hidden && !scene.dataset.relief) scene.dataset.relief = 'b2-' + padded(chapter)
   }
   $('#chapter-label').textContent = extra ? 'Leading Human–AI Teams' : 'Book 02 / Chapter ' + padded(chapter)
   // The catalog has its own h1. Only promote this heading in a standalone view.
@@ -414,6 +414,7 @@ async function start() {
   if (view === 'read' && !chapter && !params.has('extra')) {
     document.documentElement.classList.remove('opening')
     import('./media.js').then(({intro})=>film(intro)).catch(()=>{
+      $('#intro').hidden = true
       if (params.has('trailer')) $('#guide').textContent = 'The trailer could not load. Reload this page to try again.'
     })
   }

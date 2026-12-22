@@ -34,22 +34,25 @@
     [hidden],#boot,.opening #content,.opening .book-footer,
     body:not(.with-mentor) :is(.wb-ask-amr,[data-lab-ask]) {display:none!important}
     html.opening #boot {display:block!important;max-width:32rem;margin:12vh auto;padding:1.25rem;font:1rem/1.6 system-ui;color:#154946;background:#faf9f4;border-radius:12px}
+    html[data-theme=dark].opening #boot {color:#e3f1ec;background:none}
+    html[data-theme=dark] #boot a {color:#9ed8cd}
     #boot a {color:#07574f;display:inline-block;padding:.7rem 1rem .7rem 0}
     .book-context {max-width:43rem;margin:2.5rem auto 1rem;line-height:1.65}
     .book-context p {margin-top:.85rem}
     .book-info .kicker a {text-underline-offset:.22em;color:inherit}
     #hero[hidden] ~ #library-list :is(.book-context,.review-invite) {display:none}
   </style>
+  <link rel="stylesheet" href="./book.css">
   <script>
-    document.documentElement.classList.add('opening')
-    const route = new URLSearchParams(location.search).get('view')
+    // The front page is complete as it arrives. Other views wait for their content.
+    const address = new URLSearchParams(location.search), route = address.get('view')
+    document.documentElement.classList.toggle('opening', ['view','chapter','extra'].some(name => address.has(name)))
     const firstStyles = []
-    for (const sheet of ['book','labs','amr-figure','mentor', ...(['tools','academy'].includes(route)?[route]:[])]) {
+    for (const sheet of ['labs','amr-figure','mentor', ...(['tools','academy'].includes(route)?[route]:[])]) {
       const link = document.createElement('link')
       link.rel = 'stylesheet'
       link.href = './'+sheet+'.css'
       link.media = 'print'
-      link.fetchPriority = sheet === 'book' ? 'high' : 'auto'
       firstStyles.push(new Promise(done=>{
         link.onload = () => { link.media = 'all'; done() }
         link.onerror = done
@@ -57,11 +60,11 @@
       document.head.append(link)
     }
     window.bookStyles = Promise.all(firstStyles)
+    if (!['view','chapter','extra'].some(name => address.has(name))) window.seriesScene = {name:'machine', file:fetch('/assets/plates/machine-relief.webp?v=4')}
   </script>
-  <link rel="stylesheet" href="../assets/series-art.css?v=3">
-  <script defer src="../js/series-art.js?v=3"></script>
-  <noscript><link rel="stylesheet" href="./book.css"></noscript>
-  <noscript><style>.modes { display:none!important }</style></noscript>
+  <link rel="stylesheet" href="../assets/series-art.css?v=4">
+  <script async src="../js/series-art.js?v=4"></script>
+  <noscript><style>.modes,#intro { display:none!important }</style></noscript>
   <script async data-book-two src="../js/mascot/amr-natural-voice.js?v=series-1"></script>
   <script type="application/ld+json">
       {
@@ -306,12 +309,12 @@
         <h1 id="title">Leading <em><span>Human–AI</span> Teams</em></h1>
         <p class="subtitle">A Practical Playbook for Banking and Transformation Leaders</p>
       </div>
-      <span class="jacket book-3d"><img fetchpriority="high" src="cover.jpg" alt="Leading Human–AI Teams by Amr Elharony" width="1600" height="2560"><i class="book-spine"></i><i class="book-pages"></i></span>
+      <span class="jacket book-3d"><img fetchpriority="high" src="cover-640.webp" alt="Leading Human–AI Teams by Amr Elharony" width="640" height="1024"><i class="book-spine"></i><i class="book-pages"></i></span>
       <div class="actions" data-quiet>
         <a class="primary" id="start" href="?chapter=1">Read online <span aria-hidden="true">→</span></a>
         <a class="secondary" aria-label="Download EPUB" href="leading-human-ai-teams.epub" download>Download EPUB <span aria-hidden="true">↓</span></a>
         <a class="secondary" aria-label="Download PDF" href="leading-human-ai-teams.pdf" download>Download PDF <span aria-hidden="true">↓</span></a>
-        <button id="intro" type="button" hidden aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path fill="currentColor" d="m10 8 6 4-6 4z"/></svg>Watch trailer</button>
+        <button id="intro" type="button" style="visibility:hidden" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path fill="currentColor" d="m10 8 6 4-6 4z"/></svg>Watch trailer</button>
         <a class="book-store" href="https://www.amazon.com/dp/B0HX13K5TC" target="_blank" rel="noopener noreferrer" aria-label="View on Amazon (opens in a new tab)">View on Amazon <span aria-hidden="true">↗</span></a>
       </div>
     </section>
@@ -355,7 +358,7 @@
         <a data-mode="tools">Tool</a>
         <a data-mode="academy">Academy</a>
       </nav>
-      <div class="chapter-plate art-field" id="chapter-plate" hidden><img alt="" width="840" height="560"><canvas data-series-art="plate" aria-hidden="true"></canvas></div>
+      <div class="chapter-plate art-field" id="chapter-plate" hidden><canvas data-series-art="plate" aria-hidden="true"></canvas></div>
       <header class="chapter-title">
         <p class="kicker" id="chapter-label"></p>
         <h2 id="chapter-heading"></h2>

@@ -43253,9 +43253,18 @@ closeViewer() {
 _dismissPreloader() {
     const el = document.getElementById('app-preloader');
     if (!el) return;
-    el.classList.add('done');
-    window.finishBookOpening?.();
-    setTimeout(() => el.remove(), 500);
+    const open = () => {
+        el.classList.add('done');
+        window.finishBookOpening?.();
+        setTimeout(() => el.remove(), 500);
+    };
+    // Some styles load behind this screen. Wait for them, so no section appears half dressed.
+    const late = window.isSeriesHome ? [] : [...document.querySelectorAll('link[rel="stylesheet"][media="print"]')];
+    if (!late.length) return open();
+    Promise.race([
+        Promise.all(late.map(link => new Promise(done => { link.addEventListener('load', done); link.addEventListener('error', done); }))),
+        new Promise(done => setTimeout(done, 1500))
+    ]).then(open);
 },
 
 // ── Image Viewer Engine ───────────────────────────────────

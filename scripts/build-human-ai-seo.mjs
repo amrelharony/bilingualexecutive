@@ -148,7 +148,7 @@ function chapterPage(n, [name, intro]) {
         <a data-mode="tools" href="./?chapter=${n}&amp;view=tools">Tool</a>
         <a data-mode="academy" href="./?chapter=${n}&amp;view=academy">Academy</a>
       </nav>
-      <div class="chapter-plate art-field" id="chapter-plate"><img src="../assets/plates/b2-${id}.webp" alt="" width="840" height="560"><canvas data-series-art="plate" data-relief="b2-${id}" aria-hidden="true"></canvas></div>
+      <div class="chapter-plate art-field" id="chapter-plate"><canvas data-series-art="plate" data-relief="b2-${id}" aria-hidden="true"></canvas><noscript><img src="../assets/plates/b2-${id}.webp" alt="" width="840" height="560"></noscript></div>
       <header class="chapter-title" id="book-chapter-${id}">
         <p class="kicker" id="chapter-label">Book 02 / Chapter ${id}</p>
         <h1 id="chapter-heading">${escape(name)}</h1>
@@ -185,9 +185,10 @@ function chapterPage(n, [name, intro]) {
     .replace(/^\s*<(?:meta (?:name|property)="(?:description|og:[^"]+|twitter:[^"]+|book:[^"]+)"|link rel="canonical")[^>]*>/gm,'')
     .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g, '')
     .replace(/<title>.*?<\/title>/, () => meta(n, name, intro))
-    .replace("document.documentElement.classList.add('opening')", '')
-    .replace("['book','labs',", "['labs',")
-    .replace('<noscript><link rel="stylesheet" href="./book.css"></noscript>', () => `<style>${css}</style>`)
+    .replace(/^\s*\/\/ The front page is complete.*\n/m, '')
+    .replace(/document\.documentElement\.classList\.toggle\('opening'.*/, '')
+    .replace('<link rel="stylesheet" href="./book.css">', `<script>window.seriesScene = {name:'b2-${pad(n)}', file:fetch('/assets/plates/b2-${pad(n)}-relief.webp?v=4')}</script>`)
+    .replace('<noscript><style>.modes', () => `<style>${css}</style>\n  <noscript><style>.modes`)
     .replace('<body>', '<body data-view="read">')
     .replace(/<main id="content".*?<\/main>/s, () => main)
   assert.ok(html.includes(main) && html.includes(css) && html.includes(chapterURL(n)))

@@ -1,6 +1,7 @@
 // Ray-march the scenes in scenes.mjs into relief maps, then print the plates.
 //   node scripts/art/bake.mjs [name ...] [--quick] [--prints] [--out=dir]
-// --prints keeps the reliefs and only prints the plates again, after a change to the ink.
+// --prints keeps the reliefs and only prints the plates and proofs again, after a change to the ink.
+// A proof is the scene at 56 pixels wide, kept inside series-art.css so that it shows from the first paint.
 // Needs Playwright with Chromium. It is not a dependency of the site or its build.
 // A relief is six grey panels in one image: normal x, normal y, depth, light
 // that reaches the surface, gold, and coverage. js/series-art.js inks it live.
@@ -54,7 +55,13 @@ void main(){
   A=vec4(dot(n,r),dot(n,u),deep,ao*(.46+.54*sh)*dim); B=vec4(h.y,seen*(WORLD?1.:1.-smoothstep(far*.85,far*1.15,t)),0,1);
 }`;
 
-const jobs = list.filter(name => !prints || !scenes[name].hero); let failed = 0;
+// Keep only the picture itself. The colour profile around it is larger than the proof.
+function bare(url) {
+  const file = Buffer.from(url.split(',')[1], 'base64'), at = file.indexOf('VP8 ', 12), size = file.readUInt32LE(at + 4), picture = file.subarray(at, at + 8 + size + size % 2);
+  const head = Buffer.from('RIFF0000WEBP'); head.writeUInt32LE(picture.length + 4, 4);
+  return 'data:image/webp;base64,' + Buffer.concat([head, picture]).toString('base64');
+}
+const jobs = [...list], proofs = {}; let failed = 0;
 // One browser each: a browser draws everything on a single thread, so sharing one gains nothing.
 async function worker() {
   const browser = await chromium.launch(), page = await browser.newPage();
@@ -68,7 +75,13 @@ async function worker() {
     try {
       const made = await page.evaluate(async ({src, cam, w, h, ss, hero, relief: old}) => {
         const size = hero ? {fill: .5, width: 1080, height: 590} : {width: 840, height: 560};
-        if (old) { const image = new Image(); image.src = old; await image.decode(); return {plate: SeriesArt.print(image, size)}; }
+        const load = async src => { const image = new Image(); image.src = src; await image.decode(); return image; };
+        const proofOf = async image => {
+          const full = await load(SeriesArt.print(image, {fill: size.fill, width: Math.round(560 * w / h), height: 560, zoom: 1}));
+          const c = document.createElement('canvas'), p = c.getContext('2d'); c.width = 56; c.height = Math.round(56 * h / w);
+          p.imageSmoothingQuality = 'high'; p.drawImage(full, 0, 0, c.width, c.height); return c.toDataURL('image/webp', .6);
+        };
+        if (old) { const image = await load(old); return {plate: SeriesArt.print(image, size), proof: await proofOf(image)}; }
         const c = document.createElement('canvas'), g = c.getContext('webgl2'); if (!g.getExtension('EXT_color_buffer_float')) throw Error('no float targets');
         const W = w * ss, H = h * ss, prog = g.createProgram();
         for (const [type, text] of [[g.VERTEX_SHADER, '#version 300 es\nvoid main(){gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.,0,1);}'], [g.FRAGMENT_SHADER, src]]) {
@@ -101,14 +114,21 @@ async function worker() {
         // The busiest scenes give up a little quality to stay near half a megabyte.
         let quality = hero ? .6 : .68, relief; do { relief = atlas.toDataURL('image/webp', quality); quality -= .05; } while (relief.length * .75 > 540e3 && quality > .3);
         const plate = SeriesArt.print(atlas, size);
-        return {relief, plate};
+        return {relief, plate, proof: await proofOf(atlas)};
       }, {src: shader(scene, settings[name]), cam: scene.cam, w: Math.round(w * scale), h: Math.round(h * scale), ss: quick ? 1 : 2, hero: !!scene.hero,
         relief: prints ? 'data:image/webp;base64,' + readFileSync(out + '/' + name + '-relief.webp', 'base64') : ''});
       const save = (file, url) => { const data = Buffer.from(url.split(',')[1], 'base64'); writeFileSync(out + '/' + file, data); return Math.round(data.length / 1024) + ' KB'; };
-      console.log(name, 'relief', made.relief ? save(name + '-relief.webp', made.relief) : 'kept', 'print', scene.hero && !quick ? 'not needed' : save(name + '.webp', made.plate), Math.round((Date.now() - started) / 1000) + 's');
+      proofs[name] = bare(made.proof);
+      console.log(name, 'relief', made.relief ? save(name + '-relief.webp', made.relief) : 'kept', 'print', scene.hero && (!quick || prints) ? 'not needed' : save(name + '.webp', made.plate), Math.round((Date.now() - started) / 1000) + 's');
     } catch (e) { failed++; console.error(name, e.message.slice(0, 700)); }
   }
   await browser.close();
 }
 await Promise.all(Array.from({length: 3}, worker));
+if (!quick && out === root + 'assets/plates') {
+  const file = root + 'assets/series-art.css', css = readFileSync(file, 'utf8'), rule = /^\.art-field:has\(\[data-relief="([\w-]+)"\]\) \{ --proof:url\((.*)\); \}\n/gm;
+  for (const [, name, url] of css.matchAll(rule)) proofs[name] ??= url;
+  const rules = Object.keys(scenes).filter(name => proofs[name]).map(name => `.art-field:has([data-relief="${name}"]) { --proof:url(${proofs[name]}); }\n`).join('');
+  writeFileSync(file, css.replace(rule, '').replace('/* Proofs, written by scripts/art/bake.mjs */\n', head => head + rules));
+}
 process.exitCode = failed ? 1 : 0;

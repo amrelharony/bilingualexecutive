@@ -79,8 +79,10 @@ void main(){
 }`;
   const here = document.currentScript?.src || '';
   const base = here ? new URL('../assets/plates/', here).href : '';
+  const edition = 4;
   const hero = /^(city|machine|vault|hall)$/;
   const lightAt = x => [x, .62, .62];
+  const pause = ms => new Promise(done => setTimeout(done, ms));
 
   function press(canvas, keep) {
     const g = canvas.getContext('webgl2', {alpha:false, antialias:false, preserveDrawingBuffer:!!keep, powerPreference:'low-power'});
@@ -88,19 +90,33 @@ void main(){
     const program = source => {
       const p = g.createProgram();
       for (const [type, text] of [[g.VERTEX_SHADER, vertex], [g.FRAGMENT_SHADER, source]]) {
-        const s = g.createShader(type); g.shaderSource(s, text); g.compileShader(s);
-        if (!g.getShaderParameter(s, g.COMPILE_STATUS) && !g.isContextLost()) throw Error(g.getShaderInfoLog(s));
-        g.attachShader(p, s);
+        const s = g.createShader(type); g.shaderSource(s, text); g.compileShader(s); g.attachShader(p, s);
       }
       g.linkProgram(p);
       const at = {}; return {p, u:n => at[n] ??= g.getUniformLocation(p, n)};
     };
+    const background = g.getExtension('KHR_parallel_shader_compile');
     const light = program(lighting), ink = program(inking), smooth = !!g.getExtension('EXT_color_buffer_float');
     const relief = g.createTexture(), lit = g.createTexture(), pass = g.createFramebuffer();
     let w = 0, h = 0, rw = 1, rh = 1;
     const filter = () => { for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v); };
     return {
       gl: g,
+      // Asking for the result too early would hold up the page while the shaders compile.
+      async compiled() {
+        while (background && !g.isContextLost() && ![light, ink].every(({p}) => g.getProgramParameter(p, background.COMPLETION_STATUS_KHR))) await pause(25);
+        this.check();
+      },
+      check() {
+        for (const {p} of [light, ink]) if (!g.getProgramParameter(p, g.LINK_STATUS) && !g.isContextLost())
+          throw Error(g.getAttachedShaders(p).map(s => g.getShaderInfoLog(s)).join(' ') || g.getProgramInfoLog(p));
+      },
+      // How long the graphics card takes to finish what it has been given.
+      async settle() {
+        const mark = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0), from = performance.now(); g.flush();
+        while (mark && !g.isContextLost() && g.getSyncParameter(mark, g.SYNC_STATUS) !== g.SIGNALED) await pause(12);
+        g.deleteSync(mark); return performance.now() - from;
+      },
       load(image) {
         rw = (image.naturalWidth || image.width) / 2; rh = (image.naturalHeight || image.height) / 3;
         g.bindTexture(g.TEXTURE_2D, relief); g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
@@ -128,10 +144,10 @@ void main(){
     };
   }
   // A still print of a relief, used when the plates are made.
-  function print(image, {width, height, fill = .32}) {
+  function print(image, {width, height, fill = .32, zoom = 1.09}) {
     const c = document.createElement('canvas'); c.width = width; c.height = height;
-    const p = press(c, true); p.load(image);
-    p.draw({frame:[width / 2, height / 2, height * p.aspect() * 1.09, height * 1.09], lamp:lightAt(-.62), fill, drift:[0, 0], quiet:[], seam:width / 2, pitch:height / 118, clock:1.2, night:0, fold:30});
+    const p = press(c, true); p.check(); p.load(image);
+    p.draw({frame:[width / 2, height / 2, height * p.aspect() * zoom, height * zoom], lamp:lightAt(-.62), fill, drift:[0, 0], quiet:[], seam:width / 2, pitch:height / 118, clock:1.2, night:0, fold:30});
     const url = c.toDataURL('image/webp', .74); p.gl.getExtension('WEBGL_lose_context')?.loseContext();
     return url;
   }
@@ -141,8 +157,8 @@ void main(){
   function mount(canvas) {
     const host = canvas.parentElement, mode = canvas.dataset.seriesArt;
     if (!host) return;
-    let machine, w = 0, h = 0, ratio = 1, ready = false, seen = false, frame = 0, last = 0, wake = 0, slow = 0, count = 0, played = false;
-    let intro = still.matches ? 1 : 0, x = 0, y = 0, tx = 0, ty = 0, clock = 1.2;
+    let machine, w = 0, h = 0, ratio = 1, ready = false, seen = false, frame = 0, last = 0, wake = 0, slow = 0, count = 0, measured = false;
+    let x = 0, y = 0, tx = 0, ty = 0, clock = 1.2;
 
     function layout() {
       const box = host.getBoundingClientRect();
@@ -180,10 +196,9 @@ void main(){
         return [...n.children].map(child => { const lines = document.createRange(); lines.selectNodeContents(child); return lines.getBoundingClientRect(); });
       }).filter(r => r.width)
         .map(r => [(r.left - from.left + r.width / 2) * ratio, (r.top - from.top + r.height / 2) * ratio, (r.width / 2 + 2) * ratio, (r.height / 2 + 2) * ratio]);
-      const ease = 1 - Math.pow(1 - intro, 3);
       machine.draw({
-        frame:[cx, cy, fw, fh].map(v => v * ratio), fill:hero.test(name) ? .5 : .32, lamp:lightAt(-.62 + (1 - ease) * 1.5 + x * 1.35 + y * .2), drift:[x * .062 + (1 - ease) * .03, y * .04], quiet,
-        seam:(seam + x * w * (mode === 'aside' ? .16 : .3) + (1 - ease) * w * .28) * ratio, pitch:(ratio > 1.4 ? (w < 600 ? 2.5 : 2.9) : 3.4) * ratio, clock,
+        frame:[cx, cy, fw, fh].map(v => v * ratio), fill:hero.test(name) ? .5 : .32, lamp:lightAt(-.62 + x * 1.35 + y * .2), drift:[x * .062, y * .04], quiet,
+        seam:(seam + x * w * (mode === 'aside' ? .16 : .3)) * ratio, pitch:(ratio > 1.4 ? (w < 600 ? 2.5 : 2.9) : 3.4) * ratio, clock,
         night:document.documentElement.dataset.theme === 'dark' ? 1 : 0, fold:fh / (w < 600 ? 12 : 14)
       });
       canvas.classList.add('is-drawn');
@@ -194,14 +209,13 @@ void main(){
       const gap = now - last, step = Math.min(90, gap || 16) / 1000;
       if (now - last >= 24) {
         last = now;
-        intro = Math.min(1, intro + step / 3.6);
         clock += step * Math.min(1, Math.max(0, wake - now) / 900);
         x += (tx - x) * Math.min(1, step * 4.5); y += (ty - y) * Math.min(1, step * 4.5);
         draw();
         // Without a capable GPU the frames crawl. Go straight to the finished print.
-        if (++count > 4 && count < 15 && (slow += gap) / (count - 4) > 110 && count > 7) { fixed = true; intro = 1; x = y = tx = ty = wake = 0; draw(); return; }
+        if (++count > 4 && count < 15 && (slow += gap) / (count - 4) > 110 && count > 7) { fixed = true; x = y = tx = ty = wake = 0; draw(); return; }
       }
-      if (now < wake || intro < 1 || Math.abs(tx - x) + Math.abs(ty - y) > .001) frame = requestAnimationFrame(tick);
+      if (now < wake || Math.abs(tx - x) + Math.abs(ty - y) > .001) frame = requestAnimationFrame(tick);
     }
     let fixed = false, loaded = '';
     function play(ms) {
@@ -209,25 +223,47 @@ void main(){
       wake = Math.max(wake, performance.now() + ms);
       if (!frame && ready && seen) { last = performance.now(); frame = requestAnimationFrame(tick); }
     }
-    const show = () => { if (!ready || !seen || !layout()) return; draw(); if (!played) { played = true; play(4600); } };
-    function load() {
+    // The finished engraving fades in over its soft proof and stays still until the reader moves.
+    async function show() {
+      if (!ready || !seen || !layout()) return;
+      draw();
+      if (measured || still.matches) return;
+      measured = true;
+      // Time a second, identical frame. Without a capable graphics card the picture stays as it is.
+      await machine.settle(); draw();
+      if (await machine.settle() > 150) fixed = true;
+    }
+    async function load() {
       const name = canvas.dataset.relief;
       if (!name || name === loaded || machine === null) return;
-      loaded = name;
-      const image = new Image();
-      image.onload = () => {
+      const changed = loaded && canvas.classList.contains('is-drawn');
+      loaded = name; ready = false; canvas.classList.remove('is-drawn');
+      try {
+        machine ??= press(canvas);
+        if (!machine) throw Error('WebGL2 is not available');
+        // Decoding a scene takes about a tenth of a second, so it happens off the page's own thread.
+        // Pages ask for their first scene in the head, before this script arrives.
+        const early = window.seriesScene?.name === name && window.seriesScene.file; delete window.seriesScene;
+        const scene = (early || fetch(base + name + '-relief.webp?v=' + edition)).then(r => { if (!r.ok) throw Error(name + ' did not load'); return r.blob(); })
+          .then(file => createImageBitmap(file, {colorSpaceConversion:'none', premultiplyAlpha:'none'}));
+        const [image] = await Promise.all([scene, machine.compiled().catch(error => { machine = null; throw error; }), changed && pause(450)]);
+        if (loaded !== name) return image.close();
+        machine.load(image); image.close(); ready = true;
+      } catch (error) {
         if (loaded !== name) return;
-        try { machine ??= press(canvas); machine?.load(image); ready = !!machine; } catch (error) { console.warn('Series artwork:', error.message); }
-        show();
-      };
-      image.src = base + name + '-relief.webp';
+        console.warn('Series artwork:', error.message); machine ??= null; if (machine) loaded = '';
+        // Chapters fall back to the printed plate.
+        if (mode === 'plate' && !host.querySelector('img')) { const plate = new Image(); plate.alt = ''; plate.src = base + name + '.webp'; host.prepend(plate); }
+        return;
+      }
+      show();
     }
     canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); ready = false; canvas.classList.remove('is-drawn'); });
     canvas.addEventListener('webglcontextrestored', () => { machine = undefined; loaded = ''; load(); });
     // The tool directories and chapters share one canvas and change its scene.
-    new MutationObserver(() => { played = false; intro = still.matches || fixed ? 1 : 0; if (seen) load(); }).observe(canvas, {attributeFilter:['data-relief']});
+    new MutationObserver(() => { if (seen) load(); }).observe(canvas, {attributeFilter:['data-relief']});
     new IntersectionObserver(entries => { seen = entries.at(-1).isIntersecting; if (seen) { load(); show(); } }, {rootMargin:'120px'}).observe(host);
-    const redraw = () => { if (!ready || !seen) return; if (!played) show(); else if (layout()) draw(); };
+    const redraw = () => { if (ready && seen && layout()) draw(); };
     const sizes = new ResizeObserver(redraw);
     for (const node of [host, ...host.querySelectorAll('.series-intro, [data-quiet], .book-3d, .relief-at')]) sizes.observe(node);
     document.fonts?.ready.then(redraw);
@@ -246,6 +282,7 @@ void main(){
     }
   }
   window.SeriesArt = {print};
+  // Start as soon as the page is parsed, ahead of the other scripts.
   const start = () => document.querySelectorAll('canvas[data-series-art]').forEach(mount);
-  document.readyState === 'loading' ? addEventListener('DOMContentLoaded', start) : start();
+  document.readyState === 'loading' ? document.addEventListener('readystatechange', start, {once:true}) : start();
 })();
