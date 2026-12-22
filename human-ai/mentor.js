@@ -122,11 +122,18 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
     const {kind, pose} = advice
     if (kind === 'ask') return open('result')
     if (kind === 'ready') return
-    react(pose, ['result','save','copy','clear','example'].includes(kind))
+    const filed = kind === 'save' || kind === 'copy'
+    react(filed ? 'save-card' : pose, ['result','save','copy','clear','example'].includes(kind))
   })
   window.addEventListener('human-ai:card',e=>{
+    const previousCard = activeCard
     const card = activeCard = e.detail
-    react(card.saved ? 'write' : card.revealed ? 'read' : 'quiz')
+    // A saved card stays saved as it turns. Acknowledge only the change,
+    // so revisiting it never looks like a second save.
+    const same = previousCard?.id === card.id
+    const filed = same && card.saved && !previousCard.saved
+    const flipped = same && card.revealed && !previousCard.revealed
+    react(filed ? 'save-card' : flipped ? 'reveal' : 'open-card', filed || flipped)
     track()
   })
   document.addEventListener('play',e=>{ if (e.target.matches('audio,video')) react(e.target.tagName === 'AUDIO' ? 'listen':'watch') },true)
@@ -249,6 +256,7 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
       source = 'Chapter '+chapter+' · '+chapters[chapter-1][0]
       pose = 'read'
     } else if (action === 'perspectives' && lesson) {
+      pose = 'compare'
       const [business,technical] = viewpoints[chapter-1]
       text = 'Business\n'+business+'\n\nTechnology\n'+technical
       if (advice?.hasResult && advice.next) text += '\n\n'+advice.next
@@ -258,6 +266,7 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
       source = 'Your worksheet'
       pose = advice.pose
     } else if (action === 'change') {
+      pose = advice?.change ? 'compare' : 'guide'
       text = advice?.change || (app
         ? 'Run your own scenario twice in this browser to compare results. Examples stay separate. Pin a result to choose a baseline for this visit.'
         : 'I don’t have a previous completed result to compare on this browser yet.')
@@ -271,7 +280,7 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
       const related = excerpt.find(p=>p.id===selectionHeading?.id && !p.text.includes(selection) && p.text!==selectedPassage)
       text = readingNote(lesson, selection, selectedPassage, related?.text)
       source = selectionHeading?.textContent || title
-      pose = 'read'
+      pose = 'explain'
     } else if (action === 'idea') {
       text = lesson?.hint || (extra && [extraGuides[extra.id],excerpt[0]?.text].filter(Boolean).join('\n\n')) || excerpt[0]?.text
       source = selectionHeading?.textContent || current?.textContent || title
@@ -284,8 +293,9 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
     } else if (action === 'solution' && lesson) {
       text = lesson.answer
       source = 'Practice answer'
-      pose = 'read'
+      pose = 'reveal'
     } else if (action === 'choose') {
+      pose = 'guide'
       text = 'What decision are you facing? Start with chapter 3 to choose work, 6 to limit permissions, 8 to protect reviewer time, or 12 to check the economics.'
     } else if (action === 'collections') text = 'Start in Radar to diagnose a risk or test a scenario. Use Forge to turn the findings into a working agreement, staffing rota, evidence plan, exit runbook or investment memo.'
     else if (entry && advice) {

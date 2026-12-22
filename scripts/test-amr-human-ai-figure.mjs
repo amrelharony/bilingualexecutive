@@ -7,8 +7,20 @@ globalThis.window = new EventTarget()
 const moduleURL = new URL('../human-ai/amr-figure.js', import.meta.url)
 const source = readFileSync(moduleURL, 'utf8')
   .replace(/import\('([^']+)'\)/g, (_, path) => "import('" + new URL(path, moduleURL) + "')")
-const code = source + '\nawait rigReady; export {repertoire, sustained, cellAt, followDevice, pressPose, blinkTransform}'
-const { repertoire, sustained, cellAt, followDevice, pressPose, blinkTransform } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
+const code = source + '\nawait rigReady; export {repertoire, sustained, repeatContact, cellAt, followDevice, pressPose, blinkTransform}'
+const { repertoire, sustained, repeatContact, cellAt, followDevice, pressPose, blinkTransform } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
+
+test('Second holds preserve contact and use different recovery drawings without a second hop', () => {
+  const first = repertoire(1,'read')
+  for (const [name,clip] of Object.entries(repeatContact)) {
+    assert.equal(clip.frames.slice(0,4),first[name].frames.slice(0,4))
+    assert.equal(clip.frames[3],'3')
+    assert.notEqual(clip.frames,first[name].frames)
+    assert.equal(clip.file,first[name].file)
+  }
+  assert.ok(!repeatContact.shoe.frames.includes('0'))
+  assert.ok(!repeatContact['high-five'].frames.includes('4'))
+})
 
 function restingRig(view, chapter) {
   const {rest} = repertoire(chapter, view)
@@ -61,7 +73,7 @@ test('Every animation and reduced-motion drawing has a real Book 1 sheet and mat
   const checked = new Set()
   for (const area of ['read', 'academy', 'tools', 'radar', 'forge']) {
     for (let chapter = 0; chapter <= 13; chapter++) {
-      const tracks = [...Object.entries(repertoire(chapter, area)), ...Object.entries(sustained)]
+      const tracks = [...Object.entries(repertoire(chapter, area)), ...Object.entries(sustained), ...Object.entries(repeatContact)]
       for (const [pose, track] of tracks) {
         const { file, timing, frames, still } = track
         if (!checked.has(file)) {
@@ -76,7 +88,8 @@ test('Every animation and reduced-motion drawing has a real Book 1 sheet and mat
           const cell = cellAt(file, Number(slot))
           const rig = window.AmrSkeleton.bind(cell)
           assert.ok(rig, file + ':' + slot)
-          const parts = window.AmrSkeleton.sample(rig, .4, .5, 1, -1, track.motions?.[i], track.phase)
+          const beat = window.AmrSkeleton.performanceBeat(rig,pose,track,i,.5)
+          const parts = window.AmrSkeleton.sample(rig,.4,.5,1,-1,track.motions?.[i],track.phase,0,1,0,null,null,beat)
           assert.ok(parts.flat().every(Number.isFinite), file + ':' + slot)
         }
       }

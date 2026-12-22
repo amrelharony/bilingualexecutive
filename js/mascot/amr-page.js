@@ -537,6 +537,7 @@
         if ((belt && near(belt,.105,.105)) || (py>=.28 && py<waist+.045 && px>.17 && px<.83)) return 'high-five';
         return '';
     }
+    let lastRelease;
     figure.addEventListener('pointerdown', e => {
         if (e.button !== 0 || !e.isPrimary || drag) return;
         clearTimeout(tapTimer);
@@ -570,8 +571,9 @@
                 } else if (!tool && !ambient.startsWith('tool-')) {
                     drag.held = true;
                     if (response) {
-                        drag.response = response;
-                        window.AmrArt?.warm?.(response.release,{complete:true});
+                        const repeat=lastRelease?.hold===hold && performance.now()-lastRelease.at<11000;
+                        drag.response = repeat ? {...response,release:response.release+'-again'} : response;
+                        window.AmrArt?.warm?.(drag.response.release,{complete:true});
                     }
                     gesturePose(response?.ready || (hold==='high-five'?'high-five-ready':hold));
                 }
@@ -632,6 +634,7 @@
                 if (response) {
                     // Keep the handoff on the same frame even after a long hold.
                     const pose = response.release;
+                    lastRelease = pose.endsWith('-again') ? undefined : {hold,at:performance.now()};
                     gesturePose(pose,window.AmrArt?.preview?.(pose)?.duration || 2100);
                 } else gesturePose(hold,playful()?1040:900);
                 if (hold==='high-five' || hold==='pat') window.AmrInteractions?.record?.(hold==='high-five'?'highFive':'pat');

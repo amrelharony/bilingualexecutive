@@ -89,9 +89,9 @@ test('Mobile navigation bypasses stale day-long CSS caches, including offline re
 test('Only supported public companion URLs enter the separate presentation cache',async()=>{
   const w=worker()
   assert.equal(w.request('../assets/companion/life/reading.webp?v=other'),undefined)
-  assert.equal(w.request('../js/mascot/amr-skeleton.js?v=human-1&session=example'),undefined)
+  assert.equal(w.request('../js/mascot/amr-skeleton.js?v=human-2&session=example'),undefined)
   assert.equal(w.request('../api/chat'),undefined)
-  const reply=w.request('../js/mascot/amr-skeleton.js?v=human-1',{mode:'cors'})
+  const reply=w.request('../js/mascot/amr-skeleton.js?v=human-2',{mode:'cors'})
   w.advance(500)
   w.advance(12000)
   await assert.rejects(reply)

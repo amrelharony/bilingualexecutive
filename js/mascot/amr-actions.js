@@ -81,6 +81,24 @@
         // The hop slows at the apex and settles through bent knees.
         hold('poked', [['land','7543',[70,110,130,240]]],
             [['land','32101234567',[85,85,125,155,125,85,140,120,155,310,200]]], 3, {3:'spark'});
+        // A second deliberate hold shares the contact cell. Answer with
+        // a different recovery, without repeating a leap or a celebration.
+        function again(id, sheet, order, delays) {
+            const {ready, release}=holds[id];
+            const start=clips.get(ready), name=release+'-again';
+            performanceClip(name,[[sheet,order,delays]],order.length-1);
+            const finish=clips.get(name);
+            const scene=name+'-full';
+            finish.continueFrom={ready,scene};
+            finish.repeat=true;
+            clips.set(scene,{cells:start.cells.slice(0,-1).concat(finish.cells),
+                timing:start.timing.slice(0,-1).concat(delays),repeat:true,
+                still:start.cells.length-1,loop:-1});
+        }
+        again('pat','pat','3234567',[100,165,195,495,345,210,200]);
+        again('ear','curious','3454567',[110,310,180,370,180,325,170]);
+        again('high-five','high-five','3567',[255,195,380,270]);
+        again('poked','land','34567',[130,195,235,510,310]);
         sequence('straighten','suit','01213',[110,135,180,100,380]);
         sequence('loosen-collar','suit','3212010',[310,220,290,440,170,230,780]);
         if(clips.has('time-sunset'))reprise('meeting-watch','time-sunset','012321',[200,210,560,450,300,340]);
@@ -109,15 +127,15 @@
         sequence('little-book','reading','0123123',[295,310,275,540,380,225,590]);
         sequence('highlight','reading','4567',[180,240,385,530],'shine');
         sequence('retrieve-bookmark','reading','01213',[225,475,340,240,520],'ribbon');
-        sequence('mark-quiz','desk','4747',[140,200,130,290]);
-        sequence('quiz-review','reading','1565',[260,280,420,500]);
+        sequence('mark-quiz','desk','456757',[170,255,270,145,200,305]);
+        sequence('quiz-review','reading','14565',[195,215,260,485,405]);
         sequence('quiz-passed','coach','4567',[190,210,270,540],'check');
         sequence('chapter-done','reading','3210',[320,215,220,780],'check');
         reprise('first-chapter','bookmark','0123',[275,285,375,705],'award');
         sequence('five-tools','surprise','0123',[265,320,540,940],'award');
         sequence('progress-chart','surprise','454567',[280,285,180,240,260,780],'shine');
         sequence('present','surprise','45675467',[300,290,310,505,310,320,330,600]);
-        sequence('note-saved','desk','4747',[140,160,130,410],'check');
+        sequence('note-saved','desk','46574',[155,230,165,370,340],'check');
         sequence('check-math','desk','0121213',[185,295,225,180,240,295,450]);
         sequence('erase','desk','456567',[155,210,160,125,140,290]);
         sequence('weigh','audit','0123',[165,280,360,560]);

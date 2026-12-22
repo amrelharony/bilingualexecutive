@@ -22,7 +22,7 @@ const shared = new Set([
   '/assets/amr-network.css?v=mobile-2', '/js/amr-network.js', '/js/series-theme.js',
   '/js/mascot/amr-proportions.js?v=11-1',
   '/assets/amr-tilt.css?v=1', '/js/mascot/amr-tilt.js?v=1',
-  '/js/mascot/amr-skeleton.js?v=human-1',
+  '/js/mascot/amr-skeleton.js?v=human-2',
   '/js/mascot/amr-natural-voice.js?v=series-1',
   '/js/mascot/amr-link-qr.js',
   '/js/vendor/qrcode-generator-2.0.4.mjs'
