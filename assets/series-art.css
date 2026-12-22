@@ -7,7 +7,7 @@
 }
 :root[data-theme="dark"] .art-field { --bank:#101c3b; --data:#075a57; }
 .art-field > canvas[data-series-art] {
-  position:absolute; inset:0; width:100%; height:100%; max-width:none; z-index:-1; pointer-events:none;
+  display:block; position:absolute; inset:0; width:100%; height:100%; max-width:none; z-index:-1; pointer-events:none;
   opacity:0; transition:opacity .5s;
 }
 .art-field > canvas.is-drawn { opacity:1; }
@@ -45,14 +45,13 @@ a:hover > .book-3d, a:focus-visible > .book-3d { transform:perspective(1300px) r
 
 /* Plates */
 .plate { display:block; width:100%; height:auto; aspect-ratio:3/2; border-radius:4px; object-fit:cover; background:#14244c; }
-.chapter-plate {
-  display:block; width:100%; height:clamp(10.5rem,28vw,15rem); object-fit:contain; border-radius:6px; margin-top:1.25rem;
-  background:linear-gradient(84.86deg,#14244c 50%,#08736d 50%);
-}
+.chapter-plate { height:clamp(12rem,34vw,22rem); border-radius:6px; margin-top:1.25rem; }
+.chapter-plate > img { display:block; width:100%; height:100%; object-fit:cover; }
+.chapter-plate:has(.is-drawn) > img { visibility:hidden; }
 .chapter-plate[hidden] { display:none; }
 
 /* Shelf */
-#landing-page .series-hero { padding:clamp(2.5rem,6.5vw,6rem) 1.25rem clamp(7rem,11vw,10rem); }
+#landing-page .series-hero { padding:clamp(3rem,6.5vw,6rem) 1.25rem clamp(11rem,19vw,17rem); }
 #landing-page .series-hero .series-intro {
   --ink:#fffdf4; --secondary-ink:#e6efe9; --teal:#c4fbec; --brass:#ffc509; --rule:#ffffff66; --button-ink:#14244c;
   padding:0; width:fit-content; max-width:100%; margin-inline:auto; position:relative;
@@ -146,6 +145,38 @@ body:has(> main > .hero.art-field) { overflow-x:clip; }
 .outline-chapters li .plate { grid-row:1 / 3; align-self:start; }
 .outline-chapters li:has(.plate:not([style*="none"])) > :not(.plate) { grid-column:2; }
 
+/* Book 1 tool directories and Academy: the live scene sits beside the heading. */
+.app-shell .edition-collection.art-field, .academy-heading.art-field {
+  --edition-brass:#ffc509; --shell-ink:#fffdf4; --shell-muted:#e3ece8;
+  display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr); gap:1.1rem 1.5rem; align-items:center;
+  min-height:clamp(17rem,30vw,24rem); padding:clamp(1.25rem,3vw,2.5rem); border:0; border-radius:8px;
+  background:linear-gradient(84.86deg,var(--bank) 76%,var(--data) 76%);
+}
+.art-field .relief-at { grid-column:2; grid-row:1 / 3; height:clamp(9rem,17vw,13rem); }
+.art-field .collection-lead, .academy-heading.art-field > [data-quiet] { grid-column:1; align-self:end; }
+.edition-collection.art-field h1, .edition-collection.art-field #directory-heading, .academy-heading.art-field h1 { color:#fffdf4; }
+.edition-collection.art-field .collection-intro, .academy-heading.art-field .academy-intro { color:#e3ece8; }
+.academy-heading.art-field .academy-edition { color:#ffc509; }
+.edition-collection.art-field .collection-feature, .academy-heading.art-field .academy-resources { grid-column:1; grid-row:2; align-self:start; justify-self:start; }
+.academy-heading.art-field { margin-bottom:1rem; }
+.academy-heading.art-field .academy-resources { background:#ffc509; border-radius:7px; padding:.25rem 1rem; color:#14244c; }
+.app-shell .edition-collection.art-field .collection-feature {
+  grid-template-columns:minmax(0,1fr) 18px; min-height:0; width:min(100%,21rem); padding:.75rem 1.1rem; border:1px solid #ffffff4d; border-radius:7px; background:#14305c;
+}
+.edition-collection.art-field .collection-feature::after { content:none; }
+.edition-collection.art-field .feature-copy small { color:#ffc509; }
+
+/* The Sims entrance: the model city stands beside the access card. */
+.access-art { position:absolute; inset:0; z-index:0; }
+.access-art .relief-at { position:absolute; right:17%; top:30%; width:12rem; height:44%; }
+@media (min-width:980px) { .edition-access:has(.access-art) { align-items:flex-start; } .edition-access:has(.access-art) > .relative { margin-left:clamp(0rem,6vw,8rem); max-width:32rem; } }
+@media (max-width:979px) { .access-art .relief-at { right:calc(50% - 6rem); top:0; height:18%; } }
+@media (max-width:619px) {
+  .app-shell .edition-collection.art-field, .academy-heading.art-field { grid-template-columns:minmax(0,1fr) 5.5rem; min-height:0; padding:1.1rem; }
+  .art-field .relief-at { height:6.5rem; grid-row:1; }
+  .app-shell .edition-collection.art-field .collection-feature { grid-column:1 / 3; justify-self:stretch; width:auto; }
+}
+
 /* Academy: the next chapter's plate runs into its title panel. */
 .academy-progress .academy-next { background:#14244c; }
 .academy-progress:has(.academy-next) { background:#08736d; border-color:#08736d; }
@@ -159,5 +190,5 @@ body:has(> main > .hero.art-field) { overflow-x:clip; }
 @media (prefers-reduced-motion:reduce) {
   .book-3d, .plate-shelf img, .art-field > canvas { transition:none; }
 }
-@media (forced-colors:active) { .art-field > canvas { display:none; } }
-@media print { .art-field > canvas, .chapter-plate { display:none; } .art-field { background:none; color:inherit; } }
+@media (forced-colors:active) { .art-field > canvas[data-series-art] { display:none; } }
+@media print { .art-field > canvas[data-series-art], .chapter-plate { display:none; } .art-field { background:none; color:inherit; } }

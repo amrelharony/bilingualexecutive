@@ -47,7 +47,7 @@ assert.equal(topics.length, chapters.length)
 
 function catalog() {
   const items = chapters.map(([name, intro], i) => `<li><a class="chapter-link" href="?chapter=${i+1}">
-    <img class="plate" src="../assets/plates/b2-${pad(i+1)}.svg" alt="" width="480" height="320" loading="lazy">
+    <img class="plate" src="../assets/plates/b2-${pad(i+1)}.webp" alt="" width="480" height="320" loading="lazy">
     <span class="index">${pad(i+1)}</span>
     <span><strong>${escape(name)}</strong><small>${escape(intro)}</small></span>
     <span class="go" aria-hidden="true">→</span></a></li>`)
@@ -148,7 +148,7 @@ function chapterPage(n, [name, intro]) {
         <a data-mode="tools" href="./?chapter=${n}&amp;view=tools">Tool</a>
         <a data-mode="academy" href="./?chapter=${n}&amp;view=academy">Academy</a>
       </nav>
-      <img class="chapter-plate" id="chapter-plate" src="../assets/plates/b2-${id}.svg" alt="" width="480" height="320">
+      <div class="chapter-plate art-field" id="chapter-plate"><img src="../assets/plates/b2-${id}.webp" alt="" width="840" height="560"><canvas data-series-art="plate" data-relief="b2-${id}" aria-hidden="true"></canvas></div>
       <header class="chapter-title" id="book-chapter-${id}">
         <p class="kicker" id="chapter-label">Book 02 / Chapter ${id}</p>
         <h1 id="chapter-heading">${escape(name)}</h1>

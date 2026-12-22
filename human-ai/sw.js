@@ -9,7 +9,7 @@ const root = new URL('./',self.location)
 // Keep one complete interface for slow return visits. The chapter and Academy
 // data cache survives interface updates, but a previous worker must not be
 // able to overwrite a new module with a response from its own installation.
-const interfaceCache = 'human-ai-interface-v14'
+const interfaceCache = 'human-ai-interface-v15'
 const bundle = new Set([
   './', 'book.js', 'book.css', 'academy.js', 'academy.css', 'media.js',
   'mentor.js', 'mentor.css', 'mentor-answers.js', 'mentor-voice.js',
@@ -18,7 +18,7 @@ const bundle = new Set([
 ].map(path=>new URL(path,root).href))
 const artCache = 'human-ai-companion-v1'
 const shared = new Set([
-  '/assets/series-art.css?v=1', '/js/series-art.js?v=1',
+  '/assets/series-art.css?v=2', '/js/series-art.js?v=2',
   '/assets/amr-network.css?v=mobile-2', '/js/amr-network.js', '/js/series-theme.js',
   '/js/mascot/amr-proportions.js?v=11-1',
   '/assets/amr-tilt.css?v=1', '/js/mascot/amr-tilt.js?v=1',
@@ -28,7 +28,7 @@ const shared = new Set([
   '/js/vendor/qrcode-generator-2.0.4.mjs'
 ])
 const atlas = /^\/assets\/companion\/(?:[a-z0-9-]+\/)?[a-z0-9-]+\.webp$/
-const plate = /^\/assets\/plates\/b2-(?:0[1-9]|1[0-3])\.svg$/
+const plate = /^\/assets\/plates\/b2-(?:0[1-9]|1[0-3])(?:-relief)?\.webp$/
 const figure = /^chapters\/(?:0[1-9]|1[0-3])-\d+\.png$/
 const asset = /^(?:[a-z0-9-]+\.(?:js|css)|extras\/index\.json|(?:chapters|extras)\/\d\d\.html|study\/\d\d\.json)$/
 
@@ -50,7 +50,6 @@ function eligible(response, key) {
   const type = response.headers.get('content-type') || ''
   const path = new URL(key).pathname
   if (path.endsWith('.webp')) return type.includes('image/webp')
-  if (path.endsWith('.svg')) return type.includes('image/svg+xml')
   if (path.endsWith('.png')) return type.includes('image/png')
   if (path.endsWith('.js') || path.endsWith('.mjs')) return type.includes('javascript')
   if (key.endsWith('.json')) return type.includes('json')

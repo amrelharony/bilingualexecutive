@@ -55,9 +55,10 @@ Edge functions need no build.
 
 The covers split into navy and teal, and the site's artwork follows them. The left half is engraved like a banknote. The right half shows the same lines as data.
 
-- `scripts/build-plates.mjs` draws the 23 chapter plates and three section emblems in `assets/plates/`. Edit a motif there, run the script and commit the SVGs. `--check` reports any that are out of date.
-- `js/series-art.js` draws the hero on any `<canvas data-series-art>`. Use the value `aside` to centre it on the cover or portrait. It rests after about four seconds, follows a mouse pointer and stays still for reduced motion.
-- `assets/series-art.css` holds the heroes, the CSS 3D books (`.book-3d`) and plate layouts. Bump its `?v=` in the HTML pages and `human-ai/sw.js` together.
+- `scripts/art/scenes.mjs` models each illustration in 3D: 23 chapters, the Academy, Radar, Forge and Sims, and the four headers (city, clockwork, vault and library).
+- `scripts/art/bake.mjs` renders those models into `assets/plates/`. Each scene gets a relief (`b2-08-relief.webp`), which holds its shape, light and depth, and a still print (`b2-08.webp`) for lists. The headers have a relief only. After changing a scene, run `node scripts/art/bake.mjs b2-08` and commit both files. Add `--quick --out=/tmp/plates` for a rough proof. It needs Playwright with Chromium.
+- `js/series-art.js` inks a relief live on a `<canvas data-series-art="aside" data-relief="vault">`. `title` puts the seam between the title words, `aside` centres the scene on the cover, portrait or `.relief-at` box, and `plate` fits a chapter scene. It settles after about four seconds, follows a mouse or the scroll, and stays still for reduced motion. A change to the ink alters the prints too, so run `node scripts/art/bake.mjs --prints`.
+- `assets/series-art.css` holds the headers, the CSS 3D books (`.book-3d`) and plate layouts. Bump its `?v=` in the HTML pages and `human-ai/sw.js` together.
 
 ## Amr and the book chat
 

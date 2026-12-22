@@ -240,7 +240,7 @@
     <link rel="stylesheet" href="/assets/amr-network.css?v=mobile-2">
     <script defer src="/js/amr-network.js"></script>
     <script defer src="/js/series-shelf.js"></script>
-    <script defer src="/js/series-art.js?v=1"></script>
+    <script defer src="/js/series-art.js?v=2"></script>
     <style>
         /* The cover can be read while the rest of the toolkit initializes. */
         html[data-opening] #landing-page[x-cloak] { display:block!important }
@@ -330,7 +330,7 @@
     <link rel="stylesheet" href="assets/audit-repairs.css?v=1">
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/reader-repairs.css?v=ux36-1">
     <link rel="stylesheet" href="assets/experience.css?v=ux36-3">
-    <link rel="stylesheet" href="assets/series-art.css?v=1">
+    <link rel="stylesheet" href="assets/series-art.css?v=2">
 </head>
 <body class="bg-dark text-textMain font-sans h-screen overflow-hidden flex flex-col md:flex-row selection:bg-primary selection:text-dark">
 
@@ -425,7 +425,7 @@
               </div>
             </div>
             <div class="series-hero art-field">
-                <canvas data-series-art aria-hidden="true"></canvas>
+                <canvas data-series-art="title" data-relief="city" aria-hidden="true"></canvas>
                 <div class="series-intro">
                     <p class="series-overline">The book series</p>
                     <h1 id="welcome-title">The Bilingual <em>Executive</em></h1>
@@ -571,19 +571,19 @@
                 <section class="plate-shelf" aria-labelledby="plate-shelf-title">
                     <h2 id="plate-shelf-title">Start with any chapter of Book 2</h2>
                     <ol tabindex="0" aria-labelledby="plate-shelf-title">
-                        <li><a href="human-ai/?chapter=1"><img src="assets/plates/b2-01.svg" alt="" width="480" height="320" loading="lazy"><span>Chapter 1</span><strong>From Assistants to Agents</strong></a></li>
-                        <li><a href="human-ai/?chapter=2"><img src="assets/plates/b2-02.svg" alt="" width="480" height="320" loading="lazy"><span>Chapter 2</span><strong>The Velocity Trap Returns</strong></a></li>
-                        <li><a href="human-ai/?chapter=3"><img src="assets/plates/b2-03.svg" alt="" width="480" height="320" loading="lazy"><span>Chapter 3</span><strong>Selecting Work for AI Agents</strong></a></li>
-                        <li><a href="human-ai/?chapter=4"><img src="assets/plates/b2-04.svg" alt="" width="480" height="320" loading="lazy"><span>Chapter 4</span><strong>Who Decides When Agents Act?</strong></a></li>
-                        <li><a href="human-ai/?chapter=5"><img src="assets/plates/b2-05.svg" alt="" width="480" height="320" loading="lazy"><span>Chapter 5</span><strong>Turning Business Intent into Delegated Work</strong></a></li>
-                        <li><a href="human-ai/?chapter=6"><img src="assets/plates/b2-06.svg" alt="" width="480" height="320" loading="lazy"><span>Chapter 6</span><strong>Enforcing the Boundaries of Autonomy</strong></a></li>
-                        <li><a href="human-ai/?chapter=7"><img src="assets/plates/b2-07.svg" alt="" width="480" height="320" loading="lazy"><span>Chapter 7</span><strong>Prioritising Work and Coordinating Handoffs</strong></a></li>
-                        <li><a href="human-ai/?chapter=8"><img src="assets/plates/b2-08.svg" alt="" width="480" height="320" loading="lazy"><span>Chapter 8</span><strong>Protecting Human Capacity, Judgment and Skills</strong></a></li>
-                        <li><a href="human-ai/?chapter=9"><img src="assets/plates/b2-09.svg" alt="" width="480" height="320" loading="lazy"><span>Chapter 9</span><strong>Evidence for Acceptance and Readiness</strong></a></li>
-                        <li><a href="human-ai/?chapter=10"><img src="assets/plates/b2-10.svg" alt="" width="480" height="320" loading="lazy"><span>Chapter 10</span><strong>Trust in Practice: Putting FACTS to Work</strong></a></li>
-                        <li><a href="human-ai/?chapter=11"><img src="assets/plates/b2-11.svg" alt="" width="480" height="320" loading="lazy"><span>Chapter 11</span><strong>When Agents Fail</strong></a></li>
-                        <li><a href="human-ai/?chapter=12"><img src="assets/plates/b2-12.svg" alt="" width="480" height="320" loading="lazy"><span>Chapter 12</span><strong>From Velocity to Value</strong></a></li>
-                        <li><a href="human-ai/?chapter=13"><img src="assets/plates/b2-13.svg" alt="" width="480" height="320" loading="lazy"><span>Chapter 13</span><strong>Your First 90 Days of Human–AI Leadership</strong></a></li>
+                        <li><a href="human-ai/?chapter=1"><img src="assets/plates/b2-01.webp" alt="" width="480" height="320" loading="lazy"><span>Chapter 1</span><strong>From Assistants to Agents</strong></a></li>
+                        <li><a href="human-ai/?chapter=2"><img src="assets/plates/b2-02.webp" alt="" width="480" height="320" loading="lazy"><span>Chapter 2</span><strong>The Velocity Trap Returns</strong></a></li>
+                        <li><a href="human-ai/?chapter=3"><img src="assets/plates/b2-03.webp" alt="" width="480" height="320" loading="lazy"><span>Chapter 3</span><strong>Selecting Work for AI Agents</strong></a></li>
+                        <li><a href="human-ai/?chapter=4"><img src="assets/plates/b2-04.webp" alt="" width="480" height="320" loading="lazy"><span>Chapter 4</span><strong>Who Decides When Agents Act?</strong></a></li>
+                        <li><a href="human-ai/?chapter=5"><img src="assets/plates/b2-05.webp" alt="" width="480" height="320" loading="lazy"><span>Chapter 5</span><strong>Turning Business Intent into Delegated Work</strong></a></li>
+                        <li><a href="human-ai/?chapter=6"><img src="assets/plates/b2-06.webp" alt="" width="480" height="320" loading="lazy"><span>Chapter 6</span><strong>Enforcing the Boundaries of Autonomy</strong></a></li>
+                        <li><a href="human-ai/?chapter=7"><img src="assets/plates/b2-07.webp" alt="" width="480" height="320" loading="lazy"><span>Chapter 7</span><strong>Prioritising Work and Coordinating Handoffs</strong></a></li>
+                        <li><a href="human-ai/?chapter=8"><img src="assets/plates/b2-08.webp" alt="" width="480" height="320" loading="lazy"><span>Chapter 8</span><strong>Protecting Human Capacity, Judgment and Skills</strong></a></li>
+                        <li><a href="human-ai/?chapter=9"><img src="assets/plates/b2-09.webp" alt="" width="480" height="320" loading="lazy"><span>Chapter 9</span><strong>Evidence for Acceptance and Readiness</strong></a></li>
+                        <li><a href="human-ai/?chapter=10"><img src="assets/plates/b2-10.webp" alt="" width="480" height="320" loading="lazy"><span>Chapter 10</span><strong>Trust in Practice: Putting FACTS to Work</strong></a></li>
+                        <li><a href="human-ai/?chapter=11"><img src="assets/plates/b2-11.webp" alt="" width="480" height="320" loading="lazy"><span>Chapter 11</span><strong>When Agents Fail</strong></a></li>
+                        <li><a href="human-ai/?chapter=12"><img src="assets/plates/b2-12.webp" alt="" width="480" height="320" loading="lazy"><span>Chapter 12</span><strong>From Velocity to Value</strong></a></li>
+                        <li><a href="human-ai/?chapter=13"><img src="assets/plates/b2-13.webp" alt="" width="480" height="320" loading="lazy"><span>Chapter 13</span><strong>Your First 90 Days of Human–AI Leadership</strong></a></li>
                     </ol>
                 </section>
 
@@ -1617,6 +1617,10 @@
              @keydown.escape.window="if (vipTerminal.active && vipTerminal.phase === 'prompt') dismissVipPrompt()"
              @keydown.tab="trapVipFocus($event)">
 
+            <div x-show="vipTerminal.phase === 'prompt'" class="access-art art-field" aria-hidden="true">
+                <canvas data-series-art="aside" data-relief="sims"></canvas>
+                <div class="relief-at"></div>
+            </div>
             <div class="relative z-10 w-full max-w-2xl px-6">
 
                 <!-- PHASE: Terminal Prompt -->
@@ -1733,8 +1737,9 @@
     <!-- Academy curriculum -->
     <div x-show="!activeChapterId">
         <div class="academy-layout">
-            <header class="academy-heading">
-                <div>
+            <header class="academy-heading art-field">
+                <canvas data-series-art="aside" data-relief="academy" aria-hidden="true"></canvas>
+                <div data-quiet>
                     <p class="academy-edition" x-text="metroMap.length + ' parts  /  ' + $store.academy.totalChapters + ' chapters'"></p>
                     <template x-if="!showLanding && viewMode === 'academy' && !activeChapterId">
                         <h1 tabindex="-1">The Academy</h1>
@@ -1742,12 +1747,13 @@
                     <p class="academy-intro">Study the book chapter by chapter, then put each idea to work on a banking decision.</p>
                 </div>
                 <button class="academy-resources" type="button" @click="openLearningDirectory()">Learning tools <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
+                <div class="relief-at" aria-hidden="true"></div>
             </header>
 
             <section class="academy-progress" aria-label="Your learning progress">
                 <template x-for="chapter in $store.academy.recommended(isVipMode)" :key="chapter.id">
                     <div class="academy-next">
-                        <span class="academy-folio" aria-hidden="true" :data-folio="String(chapter.id).padStart(2, '0')" :style="{backgroundImage: 'url(assets/plates/b1-' + String(chapter.id).padStart(2, '0') + '.svg)'}"></span>
+                        <span class="academy-folio" aria-hidden="true" :data-folio="String(chapter.id).padStart(2, '0')" :style="{backgroundImage: 'url(assets/plates/b1-' + String(chapter.id).padStart(2, '0') + '.webp)'}"></span>
                         <div class="academy-next-copy">
                             <p class="academy-next-label">Up next <span aria-hidden="true">/</span> Chapter <span x-text="chapter.id"></span></p>
                             <h2 x-text="chapter.title"></h2>
@@ -2425,7 +2431,7 @@
             <span>Resume <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
         </button>
         <header class="book-intro art-field">
-            <canvas data-series-art="aside" aria-hidden="true"></canvas>
+            <canvas data-series-art="aside" data-relief="vault" aria-hidden="true"></canvas>
             <div class="book-heading" data-quiet>
                 <p class="editorial-byline"><a href="amr-elharony/" rel="author" x-text="bookConfig.author">Amr Elharony</a></p>
                 <h1 id="book-title" tabindex="-1">The Bilingual <em>Executive</em></h1>
@@ -2480,17 +2486,17 @@
 
         <nav class="editorial-paths book-paths" aria-label="Explore learning and tools">
             <button type="button" @click="navigateToSection('academy')">
-                <img class="plate path-plate" src="assets/plates/academy.svg" alt="" width="480" height="320" loading="lazy">
+                <img class="plate path-plate" src="assets/plates/academy.webp" alt="" width="480" height="320" loading="lazy">
                 <span class="path-copy"><strong>Chapter Academy</strong><span>Lessons and quizzes by chapter</span></span>
                 <i class="fa-solid fa-arrow-right path-arrow" aria-hidden="true"></i>
             </button>
             <button type="button" @click="navigateToSection('radar')">
-                <img class="plate path-plate" src="assets/plates/radar.svg" alt="" width="480" height="320" loading="lazy">
+                <img class="plate path-plate" src="assets/plates/radar.webp" alt="" width="480" height="320" loading="lazy">
                 <span class="path-copy"><strong>Radar</strong><span>Diagnostics and assessments</span></span>
                 <i class="fa-solid fa-arrow-right path-arrow" aria-hidden="true"></i>
             </button>
             <button type="button" @click="navigateToSection('forge')">
-                <img class="plate path-plate" src="assets/plates/forge.svg" alt="" width="480" height="320" loading="lazy">
+                <img class="plate path-plate" src="assets/plates/forge.webp" alt="" width="480" height="320" loading="lazy">
                 <span class="path-copy"><strong>Forge</strong><span>Calculators and planning tools</span></span>
                 <i class="fa-solid fa-arrow-right path-arrow" aria-hidden="true"></i>
             </button>
@@ -2515,7 +2521,7 @@
                             <ol class="outline-chapters" role="list" :aria-label="section.title">
                                 <template x-for="(chapter, position) in section.chapters" :key="chapter.title">
                                     <li>
-                                        <img class="plate" x-show="section.firstChapter" :src="section.firstChapter ? 'assets/plates/b1-' + String(section.firstChapter + position).padStart(2, '0') + '.svg' : null" alt="" width="480" height="320" loading="lazy">
+                                        <img class="plate" x-show="section.firstChapter" :src="section.firstChapter ? 'assets/plates/b1-' + String(section.firstChapter + position).padStart(2, '0') + '.webp' : null" alt="" width="480" height="320" loading="lazy">
                                         <span class="outline-folio" x-text="section.firstChapter ? String(section.firstChapter + position).padStart(2, '0') : (position === 0 ? 'Pro.' : 'Intro.')"></span>
                                         <div>
                                             <h4 x-text="chapter.title"></h4><p x-text="chapter.content"></p>
@@ -2572,8 +2578,9 @@
 <div data-nosnippet x-show="viewMode === 'tools'" x-cloak class="pb-8">
 
 <!-- Header Area — only on the tools dashboard, not bleeding through tool panels -->
-    <div x-show="currentTab === 'dashboard'" class="tool-directory-title edition-collection">
-        <div class="collection-lead">
+    <div x-show="currentTab === 'dashboard'" class="tool-directory-title edition-collection art-field">
+        <canvas data-series-art="aside" data-relief="radar" :data-relief="currentGroup" aria-hidden="true"></canvas>
+        <div class="collection-lead" data-quiet>
         <p class="collection-count"><span x-text="tools[currentGroup]?.length"></span> <span x-text="directoryEdition.noun"></span></p>
         <h1 id="directory-heading" tabindex="-1"
             @click="if(!isVipMode){ vipTapCount = (vipTapCount||0)+1; clearTimeout(vipTapTimer); vipTapTimer = setTimeout(()=>vipTapCount=0, 800); if(vipTapCount>=3){ vipTapCount=0; openVipTerminal(); }}">
@@ -2583,9 +2590,9 @@
         <p class="collection-intro" x-text="directoryEdition.intro"></p>
         </div>
         <button type="button" class="collection-feature" x-show="showFeature" @click="if (featuredTool) openDirectoryTool(featuredTool)">
-            <img src="assets/field-instruments.webp" width="840" height="560" alt="" loading="lazy">
             <span class="feature-copy"><small>Featured tool</small><strong x-text="featuredTool?.label"></strong><span class="sim-feature" x-show="currentGroup === 'sims'" x-text="simulationBrief(featuredTool?.id)"></span></span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
         </button>
+        <div class="relief-at" aria-hidden="true"></div>
     </div>
 
 
