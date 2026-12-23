@@ -312,9 +312,21 @@
         sprite.appendChild(el);
         return el;
     }
-    function draw(sprite,cell,pose,clip,index,still) {
+    function draw(sprite,cell,pose,clip,index,still,repaint) {
         if (!sprite.classList || !sprite.appendChild) return;
         clearLids(sprite);
+        // The new portraits supply their own eyes, brows and mouth. Keep the
+        // speech clock alive if the canvas replaces a sheet in mid-sentence.
+        if (sprite.dataset.amr279) {
+            layers.get(sprite)?.nodes.forEach(node=>node.remove());
+            layers.delete(sprite);
+            delete sprite.dataset.articulated;
+            if (repaint) {
+                layers.set(sprite,{nodes:[],repaint});
+                syncFace(sprite,talk.get(sprite));
+            }
+            return;
+        }
         // Place a physical seat or door frame behind the contact pose.
         // In the workspace the real card edge is already the seat.
         const prop=pose==='corner-peek'?'jamb':pose==='edge-seat' && !sprite.classList.contains('amr-page-sprite')?'seat':'';
@@ -556,10 +568,16 @@
         talk.delete(sprite);
         delete sprite.dataset.prosody;
     }
+    const lips = {rest:'rest',press:'m',bite:'f',dental:'th',part:'l',wide:'ee',open:'ah',round:'oh',oval:'oh',pucker:'oo'};
     function syncFace(sprite,state,sample) {
         const face=layers.get(sprite);
         if (!face || !state) return;
         const {shape,mouth,cue}=sample || state.clock.sample(window.performance.now());
+        if (face.repaint) {
+            sprite.dataset.prosody=cue;
+            face.repaint('mouth-'+(lips[mouth] || 'rest'));
+            return;
+        }
         face.mouth.style.backgroundPosition=(shape*100/3)+'% 0%';
         face.mouth.dataset.viseme=mouth;
         face.brows.style.backgroundPosition=cue==='question' || cue==='emphasis'?'66.66667% 0%':neutral.position;

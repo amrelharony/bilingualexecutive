@@ -98,6 +98,24 @@ test('Only supported public companion URLs enter the separate presentation cache
   await w.finished()
 })
 
+test('Shared portraits work offline without caching reader queries or unrelated files',async()=>{
+  const base='../assets/amr-279/'
+  for (const path of ['renderer.js','parts.json','face.webp','limbs.webp','react-glad.webp',
+    'poses/amr-01-point.webp','poses/amr-79-sticky-note.webp']) {
+    const saved=new Response('saved')
+    const w=worker(saved,new URL(base+path,root).href)
+    assert.equal(w.request(base+path+'?session=private'),undefined)
+    const reply=w.request(base+path,{mode:'cors'})
+    w.advance(500)
+    assert.equal(await reply,saved)
+    w.advance(12000)
+    await w.finished()
+  }
+  for (const path of ['poses/amr-80-other.webp','poses/amr-00-other.webp','private.json']) {
+    assert.equal(worker().request(base+path),undefined)
+  }
+})
+
 test('A saved reader serves the same chapter offline without leaking into tools or retaining query strings',async()=>{
   const handlers = {}
   const saved = new Map([[root,new Response('catalog')]])
@@ -166,11 +184,11 @@ test('Book 2 restores missing interface files together without using legacy scri
   const waitUntil = job=>pending.push(job)
   handlers.install({waitUntil})
   await assert.rejects(pending.pop(),/Missing book download/)
-  assert.equal(stores.get('human-ai-interface-v29').size,0)
+  assert.equal(stores.get('human-ai-interface-v30').size,0)
   landing += '<a href="leading-human-ai-teams.pdf" download>Download PDF</a>'
   handlers.install({waitUntil})
   await Promise.all(pending)
-  const snapshot = stores.get('human-ai-interface-v29')
+  const snapshot = stores.get('human-ai-interface-v30')
   assert.ok(snapshot.has(root) && snapshot.has(root+'labs.js') && snapshot.has(root+'scene.js') && snapshot.has(root+'mentor.js'))
   const size = snapshot.size
   const read = file=>{

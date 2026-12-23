@@ -243,6 +243,47 @@
     window.AmrStories?.install(register,frames,clips);
     window.AmrPacks?.install(register,frames,clips);
     const stillMode = () => reduced.matches || window.AmrLife?.mode === 'quiet';
+    // The scene director owns motion and timing. Load the shared illustrations
+    // independently so a slow module never blocks the reader or its controls.
+    let portraits;
+    const portraitReady = typeof HTMLCanvasElement === 'function' &&
+        import(new URL('assets/amr-279/renderer.js', document.baseURI).href)
+            .then(api => portraits = api, () => null);
+    const gestures = {
+        'at-rest':'rest', 'wave-back':'hello', 'pickup-wave':'hello', 'friendly-pat':'pat',
+        'high-five-ready':'high-five', 'high-five-together':'high-five', 'high-five-return':'high-five',
+        'pat-ready':'pat', 'pat-smile':'pat', 'ear-ready':'listen', 'ear-reply':'listen',
+        'hop-ready':'shoes', 'hop-land':'shoes', 'welcome':'hello', 'turn-page':'200:read',
+        'time-morning':'coffee', 'time-night':'sit-read', 'weather-rain':'umbrella',
+        'weather-cold':'cold', 'weather-clear':'sunglasses', 'walk-across':'walk-right',
+        'coffee-break':'coffee', 'cheer':'celebrate', 'delight':'approve', 'curious':'look-far',
+        'tickle':'joke', 'poke':'tap', 'listening-hand':'listen', 'little-book':'read',
+        'note-saved':'saved', 'quiz-passed':'approve', 'chapter-done':'celebrate',
+        'sleepy':'yawn', 'lean-in':'lean', 'shoe-hop':'shoes', 'straighten':'jacket'
+    };
+    function portraitName(pose, cell) {
+        if (cell.atlas==='studio-rig' || pose.startsWith('tool-')) return;
+        if (cell.atlas==='gaze') return cell.frame;
+        if (/^look-(?:up|down|left|right)/.test(pose)) return 'gaze-' + pose.slice(5);
+        pose=pose.replace(/^(?:encore|light|steady|strong)-/, '').replace(/-again$/, '');
+        return gestures[pose] || pose;
+    }
+    // Only the standalone gallery enumerates the collections. It uses the
+    // reader's replay, visibility and quiet-mode controls for both sets.
+    async function collections() {
+        const api = await portraitReady;
+        const data = await api?.catalog?.();
+        if (!data) return;
+        const register = (id, still=0) => {
+            const timing = api.timing(id);
+            clips.set(id, {cells:timing.map(() => frames.get('idle')), timing, still, loop:-1, portrait:true});
+            return id;
+        };
+        return {
+            poses:data.poses.map((path,i) => [register('79:' + (i+1)), path.replace(/^poses\/amr-\d+-|\.webp$/g,'')]),
+            reactions:Object.entries(data.reactions).map(([key, entry]) => [register('200:' + key,entry.still), key])
+        };
+    }
     function load(url) {
         if (!images.has(url)) {
             const image = new Image();
@@ -275,11 +316,33 @@
         const source = images.get(cell.url)?.source;
         const skeleton=window.AmrSkeleton;
         const bind=skeleton?.bind(cell,stillMode());
-        const surface=window.AmrProportions?.draw(sprite,cell,source,state?.index || 0,!!bind);
+        const name=portraitName(pose,cell);
+        const beat=state?.index || 0;
+        const quiet=stillMode() || saver;
+        const active=portraits?.supports(name);
+        const surface=window.AmrProportions?.draw(sprite,cell,source,beat,!!bind || active);
+        const redraw=() => {
+            if (selections.get(sprite)===state && state.index===beat) draw(sprite,cell,pose,mirror);
+        };
+        if (!portraits && portraitReady && name) portraitReady.then(api => { if (api?.supports(name)) redraw(); });
+        const input={name, slot:cell.index, beat, timing:state.clip?.timing, file:cell.file, quiet};
+        // Wait for the reader to release the held hand before celebrating.
+        if (pose==='high-five-ready') input.beat=0;
+        const painted=active && surface && portraits.paint(surface.canvas,input,redraw);
+        if (painted) {
+            sprite.dataset.amr279=name;
+            sprite.style.scale='';
+        } else delete sprite.dataset.amr279;
+        const repaint=painted && pose==='speaking' && !quiet ? mouth => {
+            portraits.paint(surface.canvas,{...input,mouth});
+        } : null;
         window.AmrEffects?.draw(sprite, state?.clip, state?.index, pose, stillMode());
-        window.AmrCharacter?.draw(sprite, cell, pose, state?.clip, state?.index, stillMode());
+        window.AmrCharacter?.draw(sprite, cell, pose, state?.clip, state?.index, stillMode(),repaint);
         window.AmrStudio?.draw(sprite, cell, pose, stillMode(), source);
-        skeleton?.draw(sprite,bind,surface,pose,state?.clip,state?.index || 0,mirror);
+        // The gallery shows unwarped source illustrations. Speech updates
+        // the same canvas directly from the book's existing word clock.
+        const liveRig=painted && (state.clip?.portrait || repaint) ? null : bind;
+        skeleton?.draw(sprite,liveRig,surface,pose,state?.clip,beat,painted ? false : mirror);
         window.AmrMoments?.draw(sprite,state?.clip,state?.index,pose,stillMode());
         window.AmrContext?.draw(sprite,state?.clip,state?.index,pose,stillMode());
         window.AmrStories?.draw(sprite,state?.clip,state?.index,pose,stillMode());
@@ -290,6 +353,7 @@
         state.timer = 0;
     }
     function cancel(sprite, replacing=false) {
+        delete sprite.dataset.amr279;
         window.AmrSkeleton?.clear(sprite,replacing);
         window.AmrMoments?.clear(sprite);
         window.AmrContext?.clear(sprite);
@@ -406,7 +470,20 @@
             Promise.all([...ending].map(load)).then(ready=>{ state.endingReady = ready.every(Boolean); });
         }
         const urls = !track || stillMode() ? [first.url] : [...new Set(required.map(cell=>cell.url))];
-        const assets = urls.length === 1 ? load(first.url) : Promise.all(urls.map(load)).then(loaded=>loaded.every(Boolean));
+        const sheet = urls.length === 1 ? load(first.url) : Promise.all(urls.map(load)).then(loaded=>loaded.every(Boolean));
+        // A walk changes portraits every tenth of a second. Prepare just the
+        // selected action in parallel with its measured motion sheet.
+        const name=portraitName(pose,first);
+        if (!track?.portrait && portraitReady && name && !stillMode() && !saver) {
+            portraitReady.then(api=>{
+                if (!api?.supports(name) || selections.get(sprite)!==state) return;
+                const timing=track?.timing;
+                const beats=Array.isArray(timing) && timing.length ? timing : [0];
+                beats.forEach((_,beat)=>api.prepare({name,beat,timing}));
+            });
+        }
+        const assets = track?.portrait ?
+            Promise.all([sheet,portraits.prepare({name:pose,quiet:stillMode()})]).then(([ready])=>ready) : sheet;
         // A mobile download can outlast a whole input gesture. If the full
         // sheet is slow, articulate the same tool already in the reader's
         // hands once, and reserve the downloaded poses for the next action.
@@ -510,7 +587,7 @@
         const length = clip?.timing.reduce((sum, ms) => sum + ms, 0) || 2200;
         return {thumbnail, duration: Math.max(1600, Math.min(6500, length + 550))};
     }
-    window.AmrArt = { paint, preview, demonstration, joints,
+    window.AmrArt = { paint, preview, demonstration, joints, collections,
         playing: sprite => !!selections.get(sprite)?.timer, has: pose => clips.has(pose) || frames.has(pose), cancel, warm, warmTool,
         replay: sprite => restart(selections.get(sprite)) };
 })();

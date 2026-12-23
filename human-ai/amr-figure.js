@@ -5,6 +5,13 @@ const rigReady = Promise.all([
   import('../js/mascot/amr-proportions.js?v=11-1'),
   import('../js/mascot/amr-skeleton.js?v=gyro-7')
 ]).then(() => true, () => false)
+let portraits
+const portraitReady = typeof HTMLCanvasElement === 'function' &&
+  import('../assets/amr-279/renderer.js').then(api => portraits = api, () => null)
+const reactions = {
+  ear:'listen', shoe:'shoes', guide:'show', explain:'talk', quiz:'ask-you',
+  'open-card':'document', reveal:'idea', 'save-card':'saved', 'chapter-done':'celebrate'
+}
 
 // In chapter order. Each tool sheet has rest, reach, use, show, approve and inspect.
 const props = [
@@ -328,7 +335,7 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
   figure.append(sprite)
   button.append(figure)
   let destroyed = false, visible = false, motion = false, stopMotion
-  let current, timer, held, upgrade, press, rig, lids, lastRelease
+  let current, timer, held, upgrade, press, rig, lids, lastRelease, latest
   let ignoreClickUntil = 0
   rigReady.then(ready => {
     if (ready && !destroyed && !document.hidden) upgrade?.()
@@ -357,17 +364,30 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
     sprite.dataset.pose = pose
     sprite.dataset.atlas = track.file
     sprite.style.transform = track.mirror ? 'translateX(-50%) scaleX(-1)' : ''
+    // Each chapter tool keeps its own prop, measured contact points and phase.
+    const name = track.file.startsWith('tool-actions/') ? null : reactions[pose] || pose
+    const request = current
+    latest = draw
+    function redraw() {
+      if (!destroyed && request === current && latest === draw) draw()
+    }
+    if (name && !portraits && portraitReady) portraitReady.then(api => { if (api?.supports(name)) redraw() })
     function draw() {
       const {AmrProportions, AmrSkeleton} = window
       const ready = AmrProportions && AmrSkeleton
       const surface = ready && AmrProportions.draw(sprite, cell, image, beat, true)
+      const painted = surface && portraits?.paint(surface.canvas, {
+        name, slot, beat, file:track.file, timing:track.timing, quiet:still
+      }, redraw)
+      if (painted) sprite.dataset.amr279 = name
+      else delete sprite.dataset.amr279
       // Keep the original cell if canvas is unavailable or either import fails.
       sprite.style.background = surface ? '' :
         'url("' + image.src + '") ' + cell.position + ' / ' + cell.cols * 100 + '% 200% no-repeat'
       lids?.remove()
       lids = undefined
       rig = ready && AmrSkeleton.bind(cell, still)
-      const transform = pose === 'rest' && surface && blinkTransform(rig)
+      const transform = !painted && pose === 'rest' && surface && blinkTransform(rig)
       if (transform) {
         lids = document.createElement('span')
         lids.className = 'amr-lid-anchor'
@@ -377,7 +397,7 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
         sprite.append(lids)
       }
       if (ready) AmrSkeleton.draw(sprite, rig, surface, pose, track, beat, !!track.mirror)
-      upgrade = ready ? undefined : draw
+      upgrade = ready ? undefined : redraw
     }
     draw()
     const last = beat + 1 === track.frames.length
