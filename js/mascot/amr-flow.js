@@ -7,7 +7,7 @@
     const W=192, H=256, sole=246, probe=[48,64];
     const states=new WeakMap();
     // Steps already flow into each other, and blending would double his legs.
-    const gait=/^(?:walk|run|circle-spin)/, hanging=/^(?:lifted|drag-|swing-|dangle-|fall|touch-down|jump|hop)/;
+    const gait=/^(?:walk|set-off|run|circle-spin)/, hanging=/^(?:lifted|drag-|swing-|dangle-|fall|touch-down|jump|hop)/;
     let sample;
     const able=() => typeof Element==='function' && !!Element.prototype.animate &&
         typeof KeyframeEffect==='function' && 'composite' in KeyframeEffect.prototype;

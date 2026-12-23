@@ -68,7 +68,7 @@ test('Let go, Amr falls, finds his feet, walks back to his corner and straighten
   assert.equal(f.poses.at(-1), 'fall')
   assert.ok(f.send('click', 625, 420).prevented, 'a drop is not a tap')
   f.advance(9000)
-  assert.deepEqual(f.seen().slice(-6), ['dangle-left', 'fall', 'touch-down', 'walk-right', 'lapels', ''])
+  assert.deepEqual(f.seen().slice(-6), ['fall', 'touch-down', 'set-off-right', 'halt-right', 'lapels', ''])
   assert.equal(f.button.style.translate, '')
   assert.ok(!('carried' in f.button.dataset))
 })
@@ -99,7 +99,7 @@ test('He can be caught on his way home', t => {
   f.send('pointermove', 725, 720); f.send('pointercancel', 725, 720)
   f.advance(1500)
   const { x } = f.at()
-  assert.ok(x > -500 && x < -100 && f.poses.at(-1) === 'walk-right')
+  assert.ok(x > -500 && x < -100 && f.poses.at(-1) === 'set-off-right')
   f.send('pointerdown', 1225 + x, 720)
   assert.equal(f.poses.at(-1), 'lifted')
   f.advance(2000)
@@ -117,7 +117,7 @@ test('A busy page slows his walk and never makes him skip', t => {
 })
 
 test('He walks on once his steps have loaded, and stands in place otherwise', async t => {
-  for (const [options, expected] of [[{}, ['walk-left', '']], [{ loaded: false }, []], [{ liftable: false }, []]]) {
+  for (const [options, expected] of [[{}, ['walk-left', 'halt-left', '']], [{ loaded: false }, []], [{ liftable: false }, []]]) {
     const f = stage(t, options)
     let shown, done = 0
     await f.carry.enter(() => { shown = f.at().x }, () => done++)

@@ -96,16 +96,19 @@
         window.AmrBehavior?.working(action.id,target,phase,control,correcting);
         const continuous = prior?.editTarget === target && prior?.gesture?.control === control && !prior.completed;
         const elapsed = continuous ? now - prior.gestureAt : Infinity;
+        // His eyes keep up with the thumb of a slider.
+        const at = control === 'slider' ? director.position?.(target) : undefined;
+        const followed = continuous && elapsed > 140 && Math.abs(at - prior.gesture.at) >= .12;
         // A held slider or keyboard produces many native events. Let the
         // hands complete one motion before starting another, even on edits.
-        if (elapsed < 900 && phase !== 'invalid' && prior.gesture.phase !== 'invalid' &&
+        if (elapsed < 900 && !followed && phase !== 'invalid' && prior.gesture.phase !== 'invalid' &&
             phase !== 'calculating' && prior.gesture.phase !== 'calculating' &&
             !(phase === 'edit' && prior.gesture.phase !== 'edit')) {
             action.gesture = prior.gesture;
             action.gestureAt = prior.gestureAt;
         } else {
             action.gestureAt = now;
-            action.gesture = Object.freeze({tool:action.id, phase, control, tone:'neutral',
+            action.gesture = Object.freeze({tool:action.id, phase, control, at, tone:'neutral',
                 inputCue:director.inputCue(action.id, target),
                 caption:phase === 'invalid' || phase === 'calculating' ? '' : window.AmrPropCaptions?.[action.id] || ''});
         }

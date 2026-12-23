@@ -129,7 +129,7 @@
             document.removeEventListener('visibilitychange',start);target=null;
         }
     }
-    function draw(sprite,cell,pose,still,source) {
+    function draw(sprite,cell,pose,still,source,prop) {
         clear(sprite);
         if (cell.atlas!=='studio-rig' || !source?.naturalWidth || !window.AmrStand) return;
         still=still || !!navigator.connection?.saveData;
@@ -155,7 +155,7 @@
         sprite.appendChild(canvas);
         const tracking=sprite.closest('.amr-page-figure');
         const startTime=performance.now();
-        const state={canvas,pose,g,tracking,host:sprite.closest('.amr-figure'),still,eyeX:0,eyeY:0,headX:0,headY:0,bodyX:0,bodyY:0,
+        const state={canvas,pose:cell.beside ? 'living' : pose,g,tracking,beside:cell.beside,prop,host:sprite.closest('.amr-figure'),still,eyeX:0,eyeY:0,headX:0,headY:0,bodyX:0,bodyY:0,
             last:startTime-31,start:startTime,visible:false};
         const before=posture.get(sprite);
         if (!still && before) window.AmrStand.inherit(state,before);

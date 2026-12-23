@@ -7,9 +7,9 @@ const {join}=require('node:path');
 const {runInNewContext}=require('node:vm');
 const source=name=>readFileSync(join(__dirname,'../js/mascot/'+name),'utf8');
 
-function bench({mode='playful',pose='tool-roi',cautious=false,free=()=>true}={}) {
+function bench({mode='playful',pose='tool-roi',cautious=false,free=()=>true,controls=['slider']}={}) {
     let now=0,handle=0;
-    const jobs=new Map(),played=[];
+    const jobs=new Map(),played=[],warmed=[];
     const target=(fields={})=>{
         const listeners={};
         return Object.assign({addEventListener(name,fn){(listeners[name]??=[]).push(fn);},
@@ -24,14 +24,16 @@ function bench({mode='playful',pose='tool-roi',cautious=false,free=()=>true}={})
         return el;
     };
     const figure=target(), shell={dataset:{toolOpen:'true'}}, root=target();
-    const document=target({documentElement:root,querySelector:q=>q==='.app-shell'?shell:figure});
+    // What the open tool asks for: a slider, a field, both or neither.
+    const form={querySelector:q=>controls.includes(q.startsWith('input[type=range]')?'slider':'field') ? {} : null};
+    const document=target({documentElement:root,querySelector:q=>q==='.app-shell'?shell:q.includes('#app-content')?form:figure});
     const window=target({AmrLife:{mode,cautious:()=>cautious},AmrPose:{current:{pose}},
-        AmrArt:{bench:(id,kind)=>({pose:'bench-'+kind+'-'+id,duration:900}),preview:()=>({duration:3000})},
+        AmrArt:{bench:(id,kind)=>({pose:'bench-'+kind+'-'+id,duration:900}),preview:()=>({duration:3000}),warm:pose=>warmed.push(pose)},
         AmrStage:{work(id,duration,urgent){if (!free(urgent)) return false;played.push(id);return true;}}});
     runInNewContext(source('amr-bench.js'),{window,document,performance:{now:()=>now},
         Math:Object.assign(Object.create(Math),{random:()=>.5,floor:Math.floor,max:Math.max,min:Math.min}),
         setTimeout(fn,ms){jobs.set(++handle,{at:now+ms,fn});return handle;},clearTimeout(id){jobs.delete(id);}});
-    return {window,document,figure,shell,played,node,
+    return {window,document,figure,shell,played,warmed,node,
         tick(ms){const end=now+ms;for(;;){const next=[...jobs].sort((a,b)=>a[1].at-b[1].at)[0];if(!next || next[1].at>end)break;
             jobs.delete(next[0]);now=next[1].at;next[1].fn();}now=end;},
         over(el){document.send('pointerover',{target:el,pointerType:'mouse',buttons:0});},
@@ -45,7 +47,7 @@ test('he answers what the mouse rests on with the tool in his hands, and varies 
     s.over(slider);s.tick(120);s.over(field);s.tick(120);
     assert.deepEqual(s.played,[],'passing over is not interest');
     s.tick(200);
-    assert.deepEqual(s.played,['bench-study-roi']);
+    assert.deepEqual(s.played,['bench-type-roi']);
     s.over(button);s.tick(400);
     assert.equal(s.played.length,1,'one answer at a time');
     s.tick(1700);
@@ -85,7 +87,7 @@ test('he keeps moving while the visitor thinks, seriously after a poor result, a
     done.go('tool-roi');done.tick(2900);
     assert.equal(done.played.length,2,'then he goes back to his prop');
     const sorry=bench({cautious:true});sorry.tick(40000);
-    assert.ok(sorry.played.length>=4 && sorry.played.every(id=>/^bench-(study|test)-roi$/.test(id)),sorry.played.join());
+    assert.ok(sorry.played.length>=4 && sorry.played.every(id=>/^bench-(recheck|study|test)-roi$/.test(id)),sorry.played.join());
     for (const pose of ['tool-input','tool-result','thinking','living','forge']) {
         const p=bench({pose});p.click(p.node('control'));p.over(p.node('slider'));p.tick(40000);
         assert.deepEqual(p.played,[],pose);
@@ -96,8 +98,11 @@ test('a new tool is shown once, balanced only answers and quiet does nothing',()
     const s=bench({pose:'forge'});
     s.go('tool-kpi');s.tick(1400);
     assert.deepEqual(s.played,['bench-show-kpi']);
+    // Only the drawings this tool can call for at any moment are fetched early.
+    assert.deepEqual(s.warmed,['bench-press-kpi','bench-follow-kpi']);
     s.go('forge');s.go('tool-kpi');s.tick(1400);
     assert.equal(s.played.length,1);
+    assert.equal(s.warmed.length,2);
     const balanced=bench({mode:'balanced'});
     balanced.tick(60000);assert.deepEqual(balanced.played,[]);
     balanced.click(balanced.node('control'));balanced.tick(80);

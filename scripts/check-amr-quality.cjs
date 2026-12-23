@@ -23,7 +23,7 @@ function library(){
     const document={baseURI:'https://example.test/',addEventListener(){}};
     const env={window,document,navigator:window.navigator,URL,atob,Math,
         matchMedia:()=>({matches:false,addEventListener(){}}),IntersectionObserver:class{}};
-    for(const name of ['scenes','actions','character','tool-choreography','proportions','studio',
+    for(const name of ['scenes','actions','character','tool-choreography','props','proportions','studio',
             'moments','context','stories','packs']) runInNewContext(read(name),env,{filename:name});
     // Use actual installation hooks, including late registrations, without
     // exposing a scene registry or diagnostic flags to production visitors.
@@ -80,7 +80,7 @@ function inspectPixels({data,info},cell,rig,plan) {
     }
     const coverage=area/(w*h);
     const edges=[topEdge,bottomEdge,leftEdge,rightEdge].map(n=>n/k);
-    const uncovered=[0,5,6,11,12].filter(i=>i!==rig.occluded && !visible(rig.p[i],i===0?5:8));
+    const uncovered=[0,5,6,11,12].filter(i=>!visible(rig.p[i],i===0?5:8));
     return {coverage,edges,uncovered};
 }
 async function pixelSurvey(lib,sharp=require('sharp')){
@@ -93,6 +93,7 @@ async function pixelSurvey(lib,sharp=require('sharp')){
     for(const [path,cells] of sources){
         const raw=await sharp(join(root,path)).ensureAlpha().raw().toBuffer({resolveWithObject:true});
         for(const cell of cells.values()){
+            if(film(cell)||living(cell))continue;
             const rig=lib.skeleton.bind(cell),plan=lib.window.AmrProportions.layout(cell.file,cell.index);
             results.push({frame:cell.frame,...inspectPixels(raw,cell,rig,plan)});
         }
@@ -140,8 +141,10 @@ function atlasSizes(check){
     }
     return sizes;
 }
-// Films are complete movements. They are shown as drawn, without a joint map.
-const film=cell=>cell?.file?.startsWith('motion/');
+// Films and the drawings of each tool are complete movements. They are shown
+// as drawn, without a joint map. The living figure has parts of its own.
+const film=cell=>/^(motion|tools)\//.test(cell?.file);
+const living=cell=>cell?.atlas==='studio-rig';
 function registration(lib,cell,sizes,check) {
     const id=cell.frame,rig=lib.skeleton.bind(cell);
     const size=sizes.get(new URL(cell.url).pathname);
@@ -165,7 +168,7 @@ function registration(lib,cell,sizes,check) {
         check(origin+axis[0][0]*k>=0 && origin+axis.at(-1)[0]*k<=limit,id,'Registration reads outside atlas');
     }
     check(left>=0&&top>=0&&left+w<=width&&top+h<=height,id,'Invalid crop');
-    const {p,detail,occluded}=rig;
+    const {p,detail}=rig;
     check(p.length===13&&p.every(([x,y])=>x>=0&&x<192&&y>=0&&y<256),id,'Joint outside frame');
     const span=distance(...detail.eyes.map(e=>e.iris));
     check(span>spec.templeWidth*.23&&span<spec.templeWidth*.44,id,'Review head scale or eye registration');
@@ -176,11 +179,8 @@ function registration(lib,cell,sizes,check) {
         const leg=distance(p[7+k],p[9+k])+distance(p[9+k],p[11+k]);
         check(leg>=32&&leg<=140,id,'Review leg geometry');
     }
-    if(rig.file.startsWith('tool-actions/')){
-        check(Math.max(p[11][1],p[12][1])>=185,id,'Both shoes too high');
-    }
     check(detail.digits.length===10&&detail.digits.every(d=>!d.confidence||
-        (occluded!==5+d.k&&distance(d.tip,p[5+d.k])<=56)),id,'Finger detached from hand');
+        distance(d.tip,p[5+d.k])<=56),id,'Finger detached from hand');
     return rig;
 }
 function checkMotion(lib,id,rig,check,stats){
@@ -202,16 +202,20 @@ function checkMotion(lib,id,rig,check,stats){
 function checkClip(lib,id,clip,check,stats,tool){
     const {cells,timing,still,loop}=clip;
     check(cells[still]&&timing.length===cells.length&&Number.isInteger(loop)&&loop>=-1&&loop<cells.length,id,'Missing key or loop');
-    const studio=cells[0]?.atlas==='studio-rig';
+    const studio=living(cells[0]);
     check(timing.every(ms=>Number.isFinite(ms)&&ms>=(studio?1:40)),id,'Key shorter than display budget');
-    if(tool){
+    // While something is being worked out he waits for as long as it takes.
+    if(tool && loop!==-1){
+        check(tool.phase==='calculating'&&cells.every(film),id,'Only waiting may repeat');
+    } else if(tool){
         const total=timing.reduce((a,b)=>a+b,0);
         const budget=tool.input ? tool.mode==='playful'?1110:1000 : 3510;
-        check(total<=budget&&loop===-1,id,'Tool response overstays its display window');
-        check(tool.mode==='playful'||cells.length<=3,id,'Too many keys in calm mode');
+        check(total<=budget,id,'Tool response overstays its display window');
+        // One calm act is a hand that arrives, works and lets go again.
+        check(tool.mode==='playful'||cells.length<=5,id,'Too many keys in calm mode');
     }
     if(studio){stats.studio++;return;}
-    if(cells.every(film))return;
+    if(cells.every(cell=>film(cell)||living(cell)))return;
     let from=loop!==-1?lib.skeleton.bind(cells.at(-1)):null;
     for(let i=0;i<cells.length;i++){
         const to=lib.skeleton.bind(cells[i]);
@@ -249,7 +253,7 @@ function audit(lib=library()){
             const input=['start','work','edit','invalid','calculating'].includes(phase);
             const tone=phase==='improved'?'positive':phase==='worse'?'caution':'neutral';
             const clip=art.propTrack(tool,input?'tool-input':'tool-result',tone,{tool,phase,tone});
-            checkClip(lib,[tool,phase,mode].join('/'),clip,check,stats,{input,mode});
+            checkClip(lib,[tool,phase,mode].join('/'),clip,check,stats,{input,mode,phase});
             stats.plans++;
         }
     }

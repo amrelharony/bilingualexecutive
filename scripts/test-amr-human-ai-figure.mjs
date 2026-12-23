@@ -7,116 +7,121 @@ globalThis.window = new EventTarget()
 const moduleURL = new URL('../human-ai/amr-figure.js', import.meta.url)
 const source = readFileSync(moduleURL, 'utf8')
   .replace(/import\('([^']+)'\)/g, (_, path) => "import('" + new URL(path, moduleURL) + "')")
-const code = source + '\nawait rigReady; export {repertoire, sustained, repeatContact, cellAt, followDevice, pressPose, blinkTransform}'
-const { repertoire, sustained, repeatContact, cellAt, followDevice, pressPose, blinkTransform } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
+const code = source + '\nawait rigReady; export {repertoire, sustained, repeatContact, cellAt, followDevice, pressPose, besideProp, carried}'
+const { repertoire, sustained, repeatContact, cellAt, followDevice, pressPose, besideProp, carried } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
 
-test('Second holds preserve contact and use different recovery drawings without a second hop', () => {
+test('Second holds share the drawing of the contact and recover differently', () => {
   const first = repertoire(1,'read')
   for (const [name,clip] of Object.entries(repeatContact)) {
-    assert.equal(clip.frames.slice(0,4),first[name].frames.slice(0,4))
-    assert.equal(clip.frames[3],'3')
+    assert.equal(clip.contact,first[name].contact)
+    const approach = track => track.frames.slice(0,track.frames.indexOf(track.contact)+1)
+    assert.ok(approach(clip))
+    assert.equal(approach(clip),approach(first[name]),name)
     assert.notEqual(clip.frames,first[name].frames)
     assert.equal(clip.file,first[name].file)
+    assert.ok(clip.repeat)
   }
-  assert.ok(!repeatContact.shoe.frames.includes('0'))
-  assert.ok(!repeatContact['high-five'].frames.includes('4'))
 })
 
-function restingRig(view, chapter) {
-  const {rest} = repertoire(chapter, view)
-  return window.AmrSkeleton.bind(cellAt(rest.file, rest.still))
-}
-
-test('Resting lids match the measured eyes and leave the page-turn and downward glances alone', () => {
-  for (const view of ['tools','radar']) {
-    const rig = restingRig(view, 0)
-    assert.match(blinkTransform(rig), /^translate\([\d.%-]+,[\d.%-]+\) rotate\([\d.-]+rad\) scaleX\([\d.]+\)$/)
-    assert.equal(blinkTransform({...rig, fixedEyes:true}), undefined)
-  }
-  assert.equal(blinkTransform(restingRig('tools', 8)), undefined)
-  assert.equal(blinkTransform(window.AmrSkeleton.bind(cellAt('life/reading',1))), undefined)
-  assert.equal(blinkTransform(window.AmrSkeleton.bind(cellAt('life/reading',0),true)), undefined)
-})
-
-test('He stands and breathes beside a chapter and keeps his prop beside a tool', () => {
-  for (let chapter=0; chapter<=13; chapter++) for (const view of ['read','academy']) {
+test('He stands, breathes and looks at the reader, and beside a tool the prop stays in view', () => {
+  for (let chapter=0; chapter<=13; chapter++) for (const view of ['read','academy','tools','radar','forge']) {
     const {rest} = repertoire(chapter,view)
     assert.equal(rest.file,'motion/stand')
     // The standing sheet holds parts, so it must never be drawn as a cell.
-    assert.equal(restingRig(view,chapter),undefined)
-    // Head, ear, hand and shoe of the standing figure, without a joint map.
-    assert.equal(pressPose(93/192,40/256),'pat')
-    assert.equal(pressPose(66/192,56/256),'ear')
-    assert.equal(pressPose(62/192,165/256),'high-five')
-    assert.equal(pressPose(80/192,236/256),'shoe')
+    assert.equal(window.AmrSkeleton.bind(cellAt(rest.file,rest.still)),undefined)
+    assert.equal(!!rest.beside,!['read','academy'].includes(view))
+    // Head, ear, hand and shoe follow him to where he stands next to the prop.
+    const move = rest.beside ? window.AmrProps.shift(rest.beside)/2 : 0
+    for (const [x,y,pose] of [[96,40,'pat'],[69,56,'ear'],[65,165,'high-five'],[83,236,'shoe']])
+      assert.equal(pressPose((x+move)/192,y/256,undefined,rest.beside),pose,view+' '+chapter)
   }
-  for (const view of ['tools','radar','forge']) {
-    const poses = repertoire(4,view)
-    for (const name of ['press','show','study','test','weigh']) {
+})
+
+test('Every prop he can put down has a spot of its own, and he is never part of it', () => {
+  const {ids,apart,covers,shift} = window.AmrProps
+  let count = 0
+  for (const id of ids) {
+    const him = .5 + shift(id)/384
+    for (const y of [.05,.2,.5,.8,.95]) assert.equal(covers(id,him,y),false,id)
+    if (!apart(id)) { assert.equal(covers(id,.95,.7),false,id); continue }
+    count++
+    assert.ok([.1,.3,.5,.7,.9].some(y => covers(id,.99,y)),id)
+  }
+  assert.equal(count,154)
+  assert.equal(covers(undefined,.9,.9),false)
+})
+
+test('Between edits he works with the tool or waits next to it, and claims nothing', () => {
+  for (const view of ['tools','radar','forge']) for (let chapter=0; chapter<=13; chapter++) {
+    const poses = repertoire(chapter,view), prop = poses.rest.beside
+    for (const name of ['show','study','test','weigh']) {
       const track = poses['bench-'+name]
-      assert.equal(track.file,poses.rest.file)
-      assert.equal(track.motions.length,track.frames.length)
-      assert.ok(!track.frames.includes('4'),'approval belongs to a real result')
+      assert.equal(track.file,'tools/'+prop)
+      assert.ok(!track.frames.includes('6'),'approval belongs to a real result')
       assert.equal(track.phase,undefined)
     }
+    for (const name of ['press','wait','hands','fidget','shift','aside','type','follow-1','follow-5']) {
+      const track = poses['bench-'+name]
+      assert.match(track.file,/^motion\//)
+      assert.equal(track.beside,prop,name)
+      assert.equal(track.phase,undefined)
+    }
+    // Reading along lasts as long as the typing does.
+    assert.equal(poses['bench-type'].loop,0)
   }
   assert.equal(repertoire(4,'read')['bench-show'],undefined)
 })
 
-test('Press targets follow illustrated heads and hands across all tools', () => {
-  for (const view of ['tools','radar','forge']) {
-    for (let chapter=0; chapter<=13; chapter++) {
-      const rig = restingRig(view,chapter)
-      const [x,y] = rig.p[0]
-      assert.equal(pressPose(x/192,(y-12)/256,rig), 'pat', rig.file)
-      for (const side of [-1,1]) {
-        // On the timer drawing the raised hand covers the screen-left ear.
-        const covered = rig.file === 'tool-actions/ticker' && side === -1
-        assert.equal(pressPose((x+side*23)/192,(y+14)/256,rig), covered?'high-five':'ear', rig.file)
-      }
-      for (const [wx,wy] of rig.p.slice(5,7)) assert.equal(pressPose(wx/192,wy/256,rig),'high-five',rig.file)
-      for (const [sx,sy] of rig.p.slice(11,13)) assert.equal(pressPose(sx/192,(sy+10)/256,rig),'shoe',rig.file)
-    }
+test('A gesture plays next to the prop when it fits, and never while he walks or is carried', () => {
+  const {pat,wave,rest,'spot-right-up':mirrored} = repertoire(4,'tools')
+  for (const track of [pat,wave]) {
+    assert.equal(besideProp(track,'risksim').beside,'risksim')
+    assert.equal(besideProp(track),track)
   }
+  assert.equal(besideProp(rest,'risksim'),rest)
+  // He holds these cards himself. A wave would need a third hand.
+  assert.equal(besideProp(wave,'nbc'),wave)
+  for (const track of [mirrored,carried['walk-left'],carried['walk-right'],carried['set-off-right']])
+    assert.equal(besideProp(track,'risksim'),track)
 })
 
 test('Each chapter uses its own tool for focus, work, approval and inspection', () => {
   const props = new Set()
   for (let chapter = 1; chapter <= 13; chapter++) {
     const { rest, read, write, approve, caution } = repertoire(chapter, 'tools')
-    props.add(rest.file)
-    for (const track of [read, write, approve, caution]) assert.equal(track.file, rest.file)
-    assert.deepEqual([read.still, write.still, approve.still, caution.still], [1, 2, 4, 5])
-    assert.equal(repertoire(chapter, 'read').watch.file, rest.file)
-    for (const area of ['radar', 'forge']) assert.equal(repertoire(chapter, area).rest.file, rest.file)
+    const file = 'tools/' + rest.beside
+    props.add(file)
+    for (const track of [read, write, approve, caution]) assert.equal(track.file, file)
+    assert.deepEqual([read.still, write.still, approve.still, caution.still], [1, 3, 6, 7])
+    assert.equal(repertoire(chapter, 'read').watch.file, file)
+    for (const area of ['radar', 'forge']) assert.equal(repertoire(chapter, area).rest.beside, rest.beside)
   }
   assert.equal(props.size, 13)
 })
 
-test('Every animation and reduced-motion drawing has a real Book 1 sheet and matching joints', () => {
+test('Every animation and reduced-motion drawing has a real sheet, and joints only where it bends', () => {
   const checked = new Set()
   for (const area of ['read', 'academy', 'tools', 'radar', 'forge']) {
     for (let chapter = 0; chapter <= 13; chapter++) {
       const tracks = [...Object.entries(repertoire(chapter, area)), ...Object.entries(sustained), ...Object.entries(repeatContact)]
       for (const [pose, track] of tracks) {
-        const { file, timing, frames, still } = track
-        if (!checked.has(file)) {
-          const sheet = readFileSync(new URL('../assets/companion/' + file + '.webp', moduleURL))
-          assert.equal(sheet.toString('ascii', 8, 12), 'WEBP', file)
-          checked.add(file)
-        }
+        const { timing, frames, still, files } = track
         assert.equal(timing.length, pose === 'rest' ? 0 : frames.length, pose)
         assert.ok(timing.every(ms => ms > 0), pose)
         assert.ok(frames.includes(String(still)), pose)
         assert.ok(track.loop === undefined || track.loop < frames.length, pose)
-        // The twelve films bring their own movement and are never bent.
-        if (file.startsWith('motion/')) {
-          for (const slot of frames) assert.equal(window.AmrSkeleton.bind(cellAt(file, Number(slot))), undefined, pose)
-          continue
-        }
+        if (files) assert.equal(files.length,frames.length,pose)
         for (const [i, slot] of [...frames].entries()) {
-          const cell = cellAt(file, Number(slot))
-          const rig = window.AmrSkeleton.bind(cell)
+          const file = files?.[i] || track.file
+          if (!checked.has(file)) {
+            const sheet = readFileSync(new URL('../assets/companion/' + file + '.webp', moduleURL))
+            assert.equal(sheet.toString('ascii', 8, 12), 'WEBP', file)
+            checked.add(file)
+          }
+          assert.ok(+slot < 8, pose)
+          const rig = window.AmrSkeleton.bind(cellAt(file, Number(slot)))
+          // Films and tool drawings bring their own movement and are never bent.
+          if (/^(motion|tools)\//.test(file)) { assert.equal(rig, undefined, pose); continue }
           assert.ok(rig, file + ':' + slot)
           const beat = window.AmrSkeleton.performanceBeat(rig,pose,track,i,.5)
           const parts = window.AmrSkeleton.sample(rig,.4,.5,1,-1,track.motions?.[i],track.phase,0,1,0,null,null,beat)
@@ -125,6 +130,7 @@ test('Every animation and reduced-motion drawing has a real Book 1 sheet and mat
       }
     }
   }
+  assert.ok(checked.size > 40)
 })
 
 test('Tilt stays bounded, a pickup waves once, shake requires reversals and disabling detaches sensors', t => {

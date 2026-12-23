@@ -8,7 +8,7 @@ const load = (name,context) => vm.runInNewContext(source(name),context,{filename
 function createDirector() {
     const window={};
     const ctx={window,Intl};
-    for(const file of ['amr-scenes','amr-actions','amr-character','amr-tool-choreography']) load(file,ctx);
+    for(const file of ['amr-scenes','amr-actions','amr-character','amr-tool-choreography','amr-props']) load(file,ctx);
     const setup={...ctx, navigator:{},URL,document:{baseURI:'https://example.org/',addEventListener(){}},
         IntersectionObserver:class{},matchMedia:()=>({matches:false,addEventListener(){}})};
     const original=window.AmrCharacter;

@@ -47,7 +47,7 @@ test('both nine-frame turns retain the Book head, turn through two profiles and 
         assert.equal(cells[2].file,'amr-motion-attention');
         assert.equal(cells[2].index,cells[6].index);
         assert.ok(still<2 || still>6,'preview does not require a live portrait canvas');
-        assert.equal(cells.at(-1).index,w.clips.get('look-left').cells[0].index);
+        assert.equal(cells.at(-1).index,0);
     }
 });
 test('battery and theme reactions are short, non-looping cues with distinct names',()=>{

@@ -254,6 +254,12 @@
         embedthreat:['t.bankSignal','t.compSignal'], fintechimmune:['c.threatLevel','c.capability'],
         sprintcheck:['$data.inputs.plannedPts','$data.inputs.completedPts']
     };
+    // Where a slider stands between its ends, so his eyes can follow the thumb.
+    function position(target) {
+        const min = Number(target?.min || 0), max = Number(target?.max || 100);
+        const at = (target?.valueAsNumber - min) / (max - min);
+        return Number.isFinite(at) ? at : .5;
+    }
     function inputCue(tool, target) {
         const id = target?.id || '';
         const attr = key => target?.getAttribute?.(key);
@@ -278,8 +284,7 @@
             if (/squad|software/.test(id)) return cue('coin','move','left');
         }
         if (control === 'slider') {
-            const min = Number(target.min || 0), max = Number(target.max || 100);
-            const fraction = max > min ? (target.valueAsNumber - min) / (max - min) : .5;
+            const fraction = position(target);
             return cue(icon,'move',fraction < .34 ? 'left' : fraction > .66 ? 'right' : 'center');
         }
         if (control === 'search') return cue('search','move');
@@ -523,9 +528,7 @@
         const concern = phase === 'worse' || (activity.tone === 'caution' && phase!=='preview');
         const order = [], timing = [], beats = [];
         function put(frame, duration, beat = null) {
-            // Use attentive hands for inspection, even if a detailed scene
-            // includes a stern face. A warning should not look like a scolding.
-            order.push(frame === 5 ? 2 : frame);
+            order.push(frame);
             const pace=phase==='start' && !result && mode!=='quiet' ? .72 : 1;
             timing.push(Math.round(duration * tempo * pace));
             // A check mark is a verdict, even when a tool uses it as its ordinary icon.
@@ -647,6 +650,6 @@
         return track;
     }
     window.AmrToolChoreography = Object.freeze({
-        tools:Object.freeze(Object.keys(catalog)), compare, details, controlFor, inputCue, plan
+        tools:Object.freeze(Object.keys(catalog)), compare, details, controlFor, inputCue, position, plan
     });
 })();

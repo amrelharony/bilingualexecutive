@@ -493,30 +493,40 @@
         gesturePose(move('land',brisk?1:.5));
         poseTimer = setTimeout(() => settle(markCorner), brisk ? 780 : 940);
     }
-    // Two steps cover .82 of his width in eight frames. Moving him at that
-    // speed keeps each shoe on the spot where it was put down.
-    const stride = () => figure.offsetWidth * .82 / (8 * 78);
-    function walk(from, to, y, endY, origin, done) {
-        const span = to - from, distance = Math.abs(span);
-        const brisk = distance > figure.offsetWidth * 2.5;
-        const duration = Math.min(3400, distance / (stride() * (brisk ? 1.27 : 1)));
+    // Two steps cover .98 of his width in thirteen drawings. Moving him at that
+    // speed keeps each shoe on the spot where it was put down. He turns before
+    // he leaves, picks up speed, and slows down as his feet come together.
+    const stride = () => figure.offsetWidth * .98 / (13 * 62);
+    function walk(from, to, y, endY, origin, done, arriving = false) {
+        const span = to - from, distance = Math.abs(span), side = span < 0 ? 'left' : 'right';
+        const turn = arriving ? 0 : 250, start = arriving ? 0 : 200, stop = 240;
+        const speed = Math.min(stride(), distance / ((start + stop) / 2));
+        const cruise = Math.min(4200, distance / speed - (start + stop) / 2);
+        const duration = turn + start + cruise + stop, pace = distance / (cruise + (start + stop) / 2);
+        const way = ms => ms < 0 ? 0 : ms < start ? pace * ms * ms / start / 2 : ms < start + cruise ? pace * (ms - start / 2) :
+            distance - pace * (start + cruise + stop - ms) ** 2 / stop / 2;
         const bounds = frameBounds(true);
+        let halting = false;
         let last = performance.now(), spent = 0;
         companion.dataset.dragging = 'walk';
         glide = {x:from, y, origin};
         place(from, y, bounds);
-        gesturePose(move(span < 0 ? 'walk-left' : 'walk-right', brisk ? 1 : .5));
+        gesturePose((arriving ? 'walk-' : 'set-off-') + side);
         function step(now) {
             // If the page is busy he waits for it. He never skips across the screen.
             spent += clamp(now - last, 0, 50);
             last = now;
             const t = clamp(spent / duration, 0, 1);
-            glide.x = from + span * t;
+            glide.x = from + Math.sign(span) * way(spent - turn);
+            if (!halting && spent >= duration - stop) {
+                halting = true;
+                gesturePose('halt-' + side);
+            }
             // The free corner beside a phone's navigation is one step down.
             glide.y = y + (endY - y) * clamp((t - .75) * 4, 0, 1);
             place(glide.x, glide.y, bounds);
             if (t < 1) glide.frame = requestAnimationFrame(step);
-            else done();
+            else glide.timer = setTimeout(done, 640);
         }
         glide.frame = requestAnimationFrame(step);
     }
@@ -548,7 +558,7 @@
             gesturePose('');
             position();
             done();
-        });
+        }, true);
     }
     function release(x, y, vx, vy, origin, keyboard) {
         const b = frameBounds();
@@ -634,20 +644,22 @@
         } else if (px<.22 || px>.78 || py<.025 || py>.98) return '';
         const distance=([x,y],width,height)=>((px-x)/width)**2+((py-y)/height)**2;
         const near=(point,w,h)=>distance(point,w,h)<=1;
-        const head=distance(points?.[0] || [.5,.174],.196,.16);
+        // Beside an open tool he stands to the left of his prop.
+        const middle=.5+(window.AmrArt?.aside?.(sprite) || 0);
+        const head=distance(points?.[0] || [middle,.174],.196,.16);
         // A raised wrist can overlap the head. Choose the nearer visible joint.
         const wrist=Math.min(...(points?.slice(5,7)||[]).filter(Boolean).map(pt=>distance(pt,.115,.105)));
         if (wrist<=1 && wrist<head) return 'high-five';
         // The ears sit either side of the face just below the eye line.
         // Preserve the centre for head pats, and wrists for a high five.
-        const [cx,cy]=points?.[0] || [.5,.174];
+        const [cx,cy]=points?.[0] || [middle,.174];
         if (window.AmrActions?.holds?.ear && Math.abs(px-cx)>.082 && Math.abs(px-cx)<.212 && py>=cy-.025 && py<cy+.119) return 'ear';
         if (head<=1) return 'pat';
-        const ankles=points?.slice(11) || [[.4,.895],[.60,.895]];
+        const ankles=points?.slice(11) || [[middle-.1,.895],[middle+.1,.895]];
         if (ankles.filter(Boolean).some(([x,y])=>near([x,y+.045],.125,.064))) return 'poked';
         const waist=points ? Math.max(points[7][1],points[8][1]) : .65;
         const belt=points && [(points[7][0]+points[8][0])/2,waist];
-        if ((belt && near(belt,.105,.105)) || (py>=.28 && py<waist+.045 && px>.17 && px<.83)) return 'high-five';
+        if ((belt && near(belt,.105,.105)) || (py>=.28 && py<waist+.045 && Math.abs(px-middle)<.33)) return 'high-five';
         return '';
     }
     let lastRelease;
@@ -664,24 +676,29 @@
         const art=(sprite.querySelector('canvas:not(.amr-look)') || sprite).getBoundingClientRect();
         const px=(e.clientX-art.left)/art.width,py=(e.clientY-art.top)/art.height;
         const tool = ambient.startsWith('tool-') && !important() ? ambient : '';
-        const hold = animated() && !important() && px>=0 && px<=1 && py>=0 && py<=1 ?
-            tool || holdRegion(px,py) : '';
+        const inside = animated() && !important() && px>=0 && px<=1 && py>=0 && py<=1;
+        const region = inside ? holdRegion(px,py) : '';
+        // Beside an open tool a hold on him is for him, and a hold on the prop
+        // shows what it does. Where he carries the prop, both are the prop.
+        const own = !tool || region && window.AmrProps?.apart(tool.slice(5)) && !window.AmrProps.covers(tool.slice(5),px,py);
+        const hold = own ? region : inside ? tool : '';
         drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: box.left, top: box.top, bounds: frameBounds(inCorner()), hold,
             lastX: e.clientX, lastY: e.clientY, lastAt: e.timeStamp, vx: 0, vy: 0, moved: false, held: false };
         drag.contact = {head:py >= 0 && py < .34, side:px < .5 ? 'left' : 'right',
             pose:!tool && (window.AmrInteractions?.hasContinuation?.(sprite.dataset.pose) || localSource === 'invitation' || window.AmrArt?.playing?.(sprite)) ? sprite.dataset.pose : ''};
         if (hold) {
-            const response = !tool && window.AmrActions?.holds?.[hold];
-            if (!tool) window.AmrArt?.warm?.(response?.ready || hold);
+            const response = own && window.AmrActions?.holds?.[hold];
+            if (own) window.AmrArt?.warm?.(response?.ready || hold);
             holdTimer = setTimeout(() => {
                 if (!drag || drag.moved || !animated() || important()) return;
-                if (tool && tool === ambient) {
+                if (!own) {
+                    if (tool !== ambient) return;
                     const demo = window.AmrArt?.demonstration?.(tool.slice(5));
                     if (!demo) return;
                     drag.held = true;
                     gesturePose(demo, 1700);
                     window.AmrArt.replay(sprite);
-                } else if (!tool && !ambient.startsWith('tool-')) {
+                } else if (tool || !ambient.startsWith('tool-')) {
                     drag.held = true;
                     if (response) {
                         const repeat=lastRelease?.hold===hold && performance.now()-lastRelease.at<11000;
@@ -751,7 +768,7 @@
             release(left + e.clientX - x, top + e.clientY - y, active ? vx : 0, active ? vy : 0, {left,top});
         } else if (held) {
             ignoreClick = true;
-            if (animated() && !important() && !ambient.startsWith('tool-')) {
+            if (animated() && !important() && !hold.startsWith('tool-')) {
                 if (response) {
                     // Keep the handoff on the same frame even after a long hold.
                     const pose = response.release;
@@ -763,7 +780,7 @@
             }
         } else if (animated() && !important()) {
             // Carry the contact point into the chat portrait without delaying the tap.
-            figure.dataset.amrGreeting = hold?.startsWith('tool-') ? 'greet' :
+            figure.dataset.amrGreeting = ambient.startsWith('tool-') ? 'greet' :
                 (window.AmrInteractions?.hasContinuation?.(contact.pose) && !contact.head ? contact.pose :
                     window.AmrInteractions?.tap(contact) ?? (hold || 'greet'));
         }
@@ -1076,7 +1093,8 @@
                 else hello();
             };
             // Bring him on once his steps have arrived, so he never slides in still.
-            if (onWelcome && animated()) Promise.resolve(window.AmrArt?.warm?.('walk-left',{complete:true})).then(ready => appear(ready?.every(Boolean)));
+            if (onWelcome && animated()) Promise.all(['walk-left','halt-left'].map(pose => window.AmrArt?.warm?.(pose,{complete:true})))
+                .then(ready => appear(ready.every(sheets => sheets?.every(Boolean))));
             else appear();
         };
         const wait = () => window.requestIdleCallback ? requestIdleCallback(join, {timeout:2500}) : setTimeout(join, 1200);

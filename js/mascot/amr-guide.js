@@ -1743,7 +1743,7 @@
                             control:fields && prop?.controlFor(action.target),inputCue:fields && prop?.inputCue(info.id,action.target)});
                 };
                 if (playful()) {
-                    window.AmrArt.paint(figure,left?'walk-left':'walk-right');
+                    window.AmrArt.paint(figure,left?'look-left':'look-right');
                     timer=setTimeout(point,360);
                     propTimer=setTimeout(perform,960);
                 }

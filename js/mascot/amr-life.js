@@ -42,7 +42,7 @@
         playing = null;
         window.dispatchEvent(new Event('amr-life-cancel'));
     }
-    const idleGestures = ['straighten','clock-in','fix-hair'];
+    const idleGestures = ['straighten','hands-free','glance-left'];
     function offer(pose,{priority = 1, caption = '', duration = 2400} = {}, idleCue = false) {
         const now = Date.now();
         if (window.AmrRest?.active && priority < 5) return false;
@@ -210,6 +210,7 @@
         // clock, but wait for the expression to finish rather than skip a rest.
         const due = Math.max(lastAction + at[target],target < 2 ? lastCue + gap(now,temperament) :
             (playing?.until || 0) + 40);
+        nextScene = due;
         if (due > now) { idleTimer = setTimeout(idle,due-now); return; }
         if (!available() || window.AmrStage.listening || !restPose && window.AmrStage.busy()) {
             stand();
@@ -228,11 +229,26 @@
         step++;
         playfulIdle(now);
     }
+    // Nobody stands like a statue. Between the scenes he shifts his weight, puts
+    // his hands in his pockets, sets a cuff right or looks around. None of it is an invitation,
+    // so it never counts as one and never delays a scene.
+    const smallActs = ['shift-weight','glance-left','hands-free','shift-weight','glance-up','fidget','shift-weight','glance-right','straighten'];
+    let smallTimer, smallTurn = Math.floor(Math.random()*smallActs.length), nextScene = 0;
+    function small() {
+        clearTimeout(smallTimer);
+        if (mode !== 'playful' || step > 1) return;
+        smallTimer = setTimeout(() => {
+            const pose = smallActs[smallTurn%smallActs.length], length = window.AmrArt?.preview?.(pose)?.duration || 2400;
+            if (step < 2 && !restPose && !window.AmrStage.listening && nextScene-Date.now() > length+500 && posture(pose,length)) smallTurn++;
+            small();
+        },8000+6000*Math.random());
+    }
     function idle() {
         clearTimeout(idleTimer);
+        clearTimeout(smallTimer);
         const now = Date.now();
         if (document.hidden || reduced.matches) return;
-        if (mode === 'playful') return playfulIdle(now);
+        if (mode === 'playful') { playfulIdle(now); return small(); }
         if (mode !== 'balanced' || resting()) return;
         const delay = lastIdle ? 14000 : 3600;
         const remaining = Math.max(lastAction + delay,lastIdle + delay*1.7) - now;

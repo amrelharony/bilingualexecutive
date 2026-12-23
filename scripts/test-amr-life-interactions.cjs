@@ -9,7 +9,7 @@ const source = readFileSync(join(__dirname,'../js/mascot/amr-life.js'),'utf8');
 function page(mode='playful',hour=12,navigator={},prior=false,art) {
     const start = new Date(2026,4,5,hour).getTime();
     let now = start, handle = 0, resting = '', busy = false;
-    const jobs = new Map(), actions = [], postures = [], captions = [];
+    const jobs = new Map(), actions = [], postures = [], captions = [], small = [];
     function target(fields={}) {
         const listeners = {};
         return Object.assign({
@@ -47,7 +47,8 @@ function page(mode='playful',hour=12,navigator={},prior=false,art) {
         assert.equal(detail.source,detail.duration?'waking':'rest');
         resting = detail.duration ? '' : detail.pose;
         detail.played = true;
-        postures.push(detail.pose);
+        if (/^(?:glance-|shift-weight$|hands-free$|fidget$|straighten$)/.test(detail.pose)) small.push([now-start,detail.pose,detail.duration]);
+        else postures.push(detail.pose);
     });
     figure.addEventListener('amr-rest-stop',()=>{resting='';});
     function advance(ms) {
@@ -68,7 +69,7 @@ function page(mode='playful',hour=12,navigator={},prior=false,art) {
         setTimeout(fn,ms){jobs.set(++handle,{at:now+ms,fn});return handle;},
         clearTimeout(id){jobs.delete(id);}
     });
-    return {window,document,actions,postures,root,media,placement,advance,captions,rest:()=>resting,
+    return {window,document,actions,postures,small,root,media,placement,advance,captions,rest:()=>resting,
         mode(value){selector.value=value;selector.send('change');},
         options(value){expanded=busy=value;observeOptions();},
         cover(value){busy=value;},pose(pose){window.AmrPose.current={pose};window.send('amr-pose-change',{detail:{pose}});}};
@@ -94,6 +95,23 @@ test('Playful yawns, falls asleep, holds the nap and wakes on fresh input',()=>{
     assert.deepEqual(f.postures,['doze','wake']);
     f.advance(300000);
     assert.equal(f.actions.length,2);
+});
+
+test('Between the scenes he shifts, looks around and never delays or doubles a scene',()=>{
+    const f=page();
+    f.advance(45000);
+    assert.deepEqual(f.actions.length,2);
+    assert.ok(f.small.length>=2 && f.small.length<=5,JSON.stringify(f.small));
+    assert.equal(new Set(f.small.map(([,pose])=>pose)).size,f.small.length,'no act twice running');
+    // The first scene is due at 18 seconds and the yawn at 45.
+    for (const [at,,length] of f.small) for (const due of [18000,45000]) assert.ok(at>=due || at+length<due,at+' runs into '+due);
+    const before=f.small.length;
+    f.advance(300000);
+    assert.equal(f.small.length,before,'a sleepy man keeps still');
+    for (const mode of ['balanced','professional','quiet']) {
+        const calm=page(mode);calm.advance(120000);
+        assert.deepEqual(calm.small,[],mode);
+    }
 });
 
 test('At night he falls asleep sooner and a keyboard shortcut wakes him',()=>{
@@ -536,7 +554,7 @@ test('Quick settings can hide the page briefly. Only acknowledge a recent matchi
     }
 });
 
-test('Playful primes only the two sheets required by the offline expression and reconnect',async()=>{
+test('Playful primes only the one sheet required by the offline expression and reconnect',async()=>{
     const navigator={onLine:true,connection:{saveData:false}}, requests=[], steps=[];
     const document={baseURI:'https://example.test/',addEventListener(){}};
     const env={window:{navigator},document,navigator,URL,
@@ -563,7 +581,7 @@ test('Playful primes only the two sheets required by the offline expression and 
     navigator.connection.saveData=false;f.media.matches=true;f.media.send('change');
     assert.deepEqual(requests,[]);
     f.media.matches=false;f.media.send('change');
-    assert.deepEqual(requests,[['/assets/companion/executive/dialogue.webp',true],['/assets/companion/executive/expression.webp',true]]);
+    assert.deepEqual(requests,[['/assets/companion/motion/pleased-concerned.webp',true]]);
     const sprite={dataset:{},style:{}};
     f.window.addEventListener('amr-life-play',e=>art.paint(sprite,e.detail.pose));
     async function frames(){
@@ -573,11 +591,11 @@ test('Playful primes only the two sheets required by the offline expression and 
         return sequence;
     }
     navigator.onLine=false; f.window.send('offline');
-    assert.deepEqual(await frames(),['dialogue@0','expression@1','expression@2']);
+    assert.deepEqual(await frames(),['film-pleased-concerned-6','film-pleased-concerned-7','film-pleased-concerned-8']);
     f.advance(2400);
     navigator.onLine=true;f.window.send('online');
-    assert.deepEqual(await frames(),['dialogue@3','dialogue@7','dialogue@0','dialogue@3']);
-    assert.equal(requests.length,2);
+    assert.deepEqual(await frames(),['film-pleased-concerned-2','film-pleased-concerned-3','film-pleased-concerned-4']);
+    assert.equal(requests.length,1);
 });
 
 test('A nap yields to network changes, then resumes on its original clock',()=>{

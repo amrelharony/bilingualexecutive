@@ -33,12 +33,26 @@ export function mountCarry(button, figure, {onLift} = {}) {
     figure.carry('')
   }
   // The drawn figure is three quarters as wide as it is tall, whatever the
-  // button's shape. Two steps cover .82 of that in eight 78 ms frames.
-  function walk(done) {
-    const from = at.x, pace = button.offsetHeight * .75 * .82 / (8 * 78)
+  // button's shape. Two steps cover .98 of that in thirteen 62 ms drawings. He
+  // turns before he leaves, picks up speed, and slows as his feet come together.
+  function walk(done, arriving) {
+    const from = at.x, distance = Math.abs(from), side = from > 0 ? 'left' : 'right'
+    const turn = arriving ? 0 : 250, start = arriving ? 0 : 200, stop = 240
+    const speed = Math.min(button.offsetHeight * .75 * .98 / (13 * 62), distance / ((start + stop) / 2))
+    const cruise = Math.min(6000, distance / speed - (start + stop) / 2)
+    const pace = distance / (cruise + (start + stop) / 2), duration = turn + start + cruise + stop
+    const way = ms => ms < 0 ? 0 : ms < start ? pace * ms * ms / start / 2 : ms < start + cruise ? pace * (ms - start / 2) :
+      distance - pace * (start + cruise + stop - ms) ** 2 / stop / 2
+    let halting = false
     button.dataset.carried = 'floor'
-    figure.carry(from > 0 ? 'walk-left' : 'walk-right')
-    animate(Math.min(6000, Math.abs(from) / pace), t => place(from * (1 - t), 0), done)
+    figure.carry((arriving ? 'walk-' : 'set-off-') + side)
+    animate(duration, t => {
+      place(from - Math.sign(from) * way(t * duration - turn), 0)
+      if (!halting && t * duration >= duration - stop) {
+        halting = true
+        figure.carry('halt-' + side)
+      }
+    }, () => { timer = setTimeout(done, 640) })
   }
   function settle() {
     place(0, 0)
@@ -84,7 +98,8 @@ export function mountCarry(button, figure, {onLift} = {}) {
     button.dataset.carried = 'air'
     onLift?.()
     figure.carry('lifted')
-    figure.ready('walk-left')
+    figure.ready('set-off-left')
+    figure.ready('halt-left')
   }
   button.addEventListener('pointermove', event => {
     if (!lift || event.pointerId !== lift.id) return
@@ -116,10 +131,10 @@ export function mountCarry(button, figure, {onLift} = {}) {
   return {
     // Bring him on from the edge of the page, once his steps have loaded.
     async enter(show, done) {
-      const able = await figure.ready('walk-left') && figure.liftable()
+      const able = (await Promise.all([figure.ready('walk-left'), figure.ready('halt-left')])).every(Boolean) && figure.liftable()
       if (able) place(innerWidth - button.getBoundingClientRect().left, 0)
       show()
-      if (able) walk(() => { home(); done() })
+      if (able) walk(() => { home(); done() }, true)
       else done()
     },
     stop() { halt(); lift = undefined; home() }

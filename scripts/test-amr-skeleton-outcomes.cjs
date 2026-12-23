@@ -20,7 +20,7 @@ function scene(fullCatalog=false) {
             unobserve(sprite){seen.delete(sprite);}
         },
         requestAnimationFrame:fn=>{raf=fn;return 1;},cancelAnimationFrame:()=>{raf=null;}};
-    const modules=['scenes','actions','tool-choreography','character','proportions','studio'];
+    const modules=['scenes','actions','tool-choreography','character','props','proportions','studio'];
     if(fullCatalog) modules.push('moments','context','stories','packs','gyro-art');
     for(const file of modules) runInNewContext(source(file),env);
     // Bind browser doubles explicitly. Keep pixel loops in this realm to
@@ -37,6 +37,11 @@ test('Repeated holds join exactly on the contact cell and settle with one quiete
     const {window,rig,art}=scene();
     for (const {ready,release} of Object.values(window.AmrActions.holds)) {
         const start=art.clips.get(ready), first=art.clips.get(release);
+        // The release timer includes 550 ms for settling. Even a lift at the
+        // very start of the hold must fit the complete gesture.
+        const length=clip=>clip.timing.reduce((sum,ms)=>sum+ms,0);
+        assert.equal(start.cells.at(-1),first.cells[0]);
+        assert.ok(length(art.clips.get(first.continueFrom.scene))<=length(first)+550,release);
         const again=art.clips.get(release+'-again');
         assert.equal(again.cells[0],start.cells.at(-1));
         assert.equal(again.continueFrom.ready,ready);
@@ -45,7 +50,9 @@ test('Repeated holds join exactly on the contact cell and settle with one quiete
         assert.equal(full.timing.length,full.cells.length);
         assert.equal(full.loop,-1);
         assert.notDeepEqual(again.cells,first.cells);
-        for (const [idx,cell] of full.cells.entries()) {
+        // A hold drawn as a film brings its own movement and has no joints.
+        assert.equal(full.cells.every(cell=>rig.bind(cell)),!full.film,release);
+        for (const [idx,cell] of full.film ? [] : full.cells.entries()) {
             const bind=rig.bind(cell);
             const beat=rig.performanceBeat(bind,release,full,idx,.5);
             const parts=rig.sample(bind,.1,.5,0,0,null,null,0,0,0,null,null,beat);
@@ -62,7 +69,7 @@ test('Repeated holds join exactly on the contact cell and settle with one quiete
 
 test('Result accents keep neutral and caution separate from a positive verdict',()=>{
     const {rig}=scene();
-    const bind=rig.bind({file:'tool-actions/assessment',index:4});
+    const bind=rig.bind({file:'executive/controls',index:4});
     const response=(phase,finish)=>rig.performanceBeat(bind,'tool-result',{phase,finish,timing:[500]},0,.5);
     assert.equal(response('first').ink,'glint');
     assert.equal(response('improved','expression@1').ink,'pause');
@@ -73,10 +80,15 @@ test('Result accents keep neutral and caution separate from a positive verdict',
 
 test('Tool strokes keep both wrists registered, plant the feet and focus on the edited side',()=>{
     const {window,rig,art}=scene();
+    // The tools have drawings of their own now. Scenes with a prop in both
+    // hands still bend, and their grip must hold.
+    const held=new Set([...art.clips.values()].flatMap(c=>c.cells).filter(c=>/^(executive|life)\//.test(c.file)));
+    let checked=0;
     const {followProp}=window.internal;
-    for (const tool of window.AmrToolChoreography.tools) {
-        const track=art.propTrack(tool,'tool-input','neutral',{tool,control:'text',phase:'work'});
-        const bind=rig.bind(track.cells[1]);
+    for (const cell of held) {
+        const bind=rig.bind(cell),tool=cell.frame;
+        if (bind.free || bind.fixed || bind.seated || bind.gait || bind.dialogue) continue;
+        checked++;
         const rest=rig.sample(bind,.1,.36,0,0);
         for(const move of ['press','release','write','scan','adjust','compare','balance','sort','inspect','place','present']) {
             const motion={move,side:'right',level:.8};
@@ -102,20 +114,21 @@ test('Tool strokes keep both wrists registered, plant the feet and focus on the 
         assert.equal(state.eyeX,before);
         assert.equal(state.propFocus,null);
     }
+    assert.ok(checked>=80,String(checked));
 });
 
 test('Each registered atlas cell including replacements and running has a measured, articulated bind pose',t=>{
     const {window,rig,art}=scene();
     for(const tool of window.AmrToolChoreography.tools) {
         const track=art.propTrack(tool,'tool-input');
-        assert.ok(track.cells.every(c=>rig.bind(c)),tool);
+        assert.ok(track.cells.length && track.cells.every(c=>!rig.bind(c)),tool);
     }
     const all=new Set([...art.frames.values(),...art.clips.get('run-right').cells]);
     const sheets=new Set(),poses=new Set();
     for(const cell of all) {
         const bind=rig.bind(cell);
-        // The twelve films bring their own movement and are never bent.
-        if(cell.file.startsWith('motion/')) {assert.equal(bind,undefined,cell.frame);continue;}
+        // Films and tool drawings bring their own movement and are never bent.
+        if(/^(motion|tools)\//.test(cell.file)) {assert.equal(bind,undefined,cell.frame);continue;}
         assert.ok(bind,cell.frame);
         assert.equal(bind.p.length,13);
         assert.equal(bind.detail.eyes.length,2);
@@ -126,8 +139,8 @@ test('Each registered atlas cell including replacements and running has a measur
         for (const {tip,root,confidence} of bind.detail.digits) {
             assert.ok([...tip,...root,confidence].every(Number.isFinite),cell.frame);
         }
-        assert.equal(bind.file,cell.bindFile || cell.file);
-        assert.equal(bind.slot,cell.bindIndex ?? cell.index);
+        assert.equal(bind.file,cell.file);
+        assert.equal(bind.slot,cell.index);
         poses.add(bind.file+':'+bind.slot);sheets.add(bind.file);
         const parts=rig.sample(bind,1.2,.47,.75,-.5,{action:'tap'},'work');
         assert.equal(parts.length,21);
@@ -140,52 +153,15 @@ test('Each registered atlas cell including replacements and running has a measur
             assert.deepEqual(parts[16],parts[4]);
         }
     }
-    assert.equal(poses.size,1813);assert.equal(sheets.size,282);
-    assert.equal([...art.clips.values()].filter(c=>c.cells[0]?.atlas==='studio-rig').length,6);
-    t.diagnostic(poses.size+' registered cells across '+sheets.size+' sheets + 6 studio rig performances');
+    assert.deepEqual([poses.size,sheets.size],[685,106]);
+    // Six performances of the living figure, and him beside 154 props.
+    assert.equal([...art.clips.values()].filter(c=>c.cells[0]?.atlas==='studio-rig').length,160);
+    t.diagnostic(poses.size+' registered cells across '+sheets.size+' sheets + 160 studio rig performances');
 });
 
-test('the twenty flagged presentation drawings stay aligned with their eyes, ground and legs',()=>{
-    const {window,rig,art}=scene();
-    const flagged=new Set(['psysafety','shadow','maturity','boardtriage','geology','safetyplan',
-        'bioniceconomics','vsm','twoinbox','vendor','scaleroadmap','adr','jargonbuilder','fintechattack',
-        'escaperoom','bubblesim','gemba','resistneg','bilingual90day','selfdrive']);
-    let count=0;
-    for(const tool of window.AmrToolChoreography.tools){
-        art.propTrack(tool,'tool-input');
-        const cell=art.frames.get('prop-'+tool+'-present');
-        const {p,detail}=rig.bind(cell);
-        if (!flagged.has(tool)) continue;
-        count++;
-        assert.ok(p[0][1]>=49 && p[0][1]<=57,tool+' head centre');
-        assert.ok(detail.eyes.every(({iris})=>Math.abs(iris[1]-p[0][1])<10),tool+' eyes');
-        for(let i=0;i<2;i++){
-            const hip=p[7+i][1],knee=p[9+i][1],ankle=p[11+i][1];
-            assert.ok(hip<knee && knee<ankle,tool+' knee ordering');
-            assert.ok(ankle>=222 && ankle<=232,tool+' shoe contact');
-            const length=window.AmrProportions.master.sole-hip;
-            assert.ok(length>=74 && length<=90,tool+' standing span '+length);
-        }
-    }
-    assert.equal(count,20);
-    // A true walking pose keeps its bent knee and crossing ankles.
-    const p=rig.bind(art.frames.get('prop-gemba-approve')).p;
-    assert.ok(p[11][0]<p[12][0]);
-    assert.notEqual(p[9][1],p[10][1]);
-});
-
-test('crossed feet keep their own ankle, and a hidden limb cannot turn a prop into a shoe or wrist',()=>{
-    const {window,rig,art}=scene();
-    for (const id of ['vsfunding','repairkit','unbundle']) art.propTrack(id,'tool-input');
+test('crossed feet keep their own ankle',()=>{
+    const {window}=scene();
     const points=frame=>window.AmrArt.joints({dataset:{frame}});
-    for(const [frame,slot] of [['tool-vsfunding',5],['tool-fintechattack',5],['prop-vsfunding-rest',5],
-        ['prop-repairkit-reach',11],['prop-unbundle-use',11]]){
-        const bind=rig.bind(art.frames.get(frame));
-        assert.ok(bind.p[slot].every(Number.isFinite),frame);
-        assert.equal(points(frame)[slot],null,frame);
-        assert.ok(points(frame)[slot+1].every(Number.isFinite),frame);
-        if(slot===5) assert.ok(bind.detail.digits.filter(d=>d.k===0).every(d=>d.confidence===0));
-    }
     const walk=points('motion-walk-4'),lean=points('efficiency@7');
     assert.ok(walk[12][0]<.4 && walk[11][0]>.5);
     assert.ok(lean[11][0]<.17 && lean[12][0]>.23);
@@ -301,7 +277,7 @@ test('opposite held phone angles preserve planted feet on every registered drawi
     for(const tool of window.AmrToolChoreography.tools) art.propTrack(tool,'tool-input');
     const poses=new Map();
     function add(cell) {
-        if(cell.file.startsWith('motion/')) return;
+        if(/^(motion|tools)\//.test(cell.file)) return;
         const bind=rig.bind(cell);
         assert.ok(bind,cell.frame);
         poses.set(bind.file+':'+bind.slot,bind);
@@ -312,8 +288,8 @@ test('opposite held phone angles preserve planted feet on every registered drawi
         if(clip.cells[0]?.atlas==='studio-rig') {studio++;continue;}
         for(const cell of clip.cells) add(cell);
     }
-    assert.equal(studio,6);
-    assert.equal(poses.size,1813);
+    assert.equal(studio,160);
+    assert.equal(poses.size,685);
     // Give every texel a distinct colour. Even a fraction of a pixel of
     // drift changes the readback, including in otherwise transparent areas.
     const src=Uint32Array.from({length:192*256},(_,i)=>0xff000000|((i*871733)&0xffffff));
@@ -358,7 +334,7 @@ test('opposite held phone angles preserve planted feet on every registered drawi
             if(reacts) assert.ok(Math.abs(head[0]-head[1])>.25,id+' head follows the turn');
         }
     }
-    assert.deepEqual({fixed,walk,air,responsive},{fixed:1761,walk:20,air:32,responsive:1690});
+    assert.deepEqual({fixed,walk,air,responsive},{fixed:633,walk:20,air:32,responsive:586});
     t.diagnostic(poses.size+' poses × 2 readers × 2 endpoints, '+fixed+' planted');
 });
 
@@ -383,8 +359,8 @@ test('Grounded props, standing feet and dialogue anchors stay planted while othe
     assert.notDeepEqual(wave[12],wave[20]);
     const run=sample('run',1);
     assert.notDeepEqual(run[11],run[19]);
-    const tap=sample('tool-actions/mysteryshop',1,{action:'tap',side:'right'});
-    const pencil=sample('tool-actions/mysteryshop',1,{icon:'pencil'});
+    const tap=sample('life/errands',1,{action:'tap',side:'right'});
+    const pencil=sample('life/errands',1,{icon:'pencil'});
     assert.notDeepEqual(tap[4],pencil[4]);assert.deepEqual(tap[0],pencil[0]);
     const input=rig.bind({file:'amr-gaze',index:4});
     assert.notDeepEqual(rig.sample(input,1,1,-1,0)[3],rig.sample(input,1,1,1,0)[3]);
@@ -394,9 +370,9 @@ test('Skin mesh keeps the entire stage boundary stationary and never folds acros
     const {window,rig}=scene();
     const {mesh,deform}=window.internal;
     const uv=new Float32Array(25*33*2);
-    for(const file of ['tool-actions/mysteryshop','tool-actions/repair','run','life/desk','amr-motion-wave',
+    for(const file of ['life/errands','life/coach','run','life/desk','amr-motion-wave',
         'executive/dialogue','executive/perch','executive/summit10','executive/atelier10','executive/transfer10']) {
-        for(let index=0;index<(file.startsWith('tool-')?6:8);index++) {
+        for(let index=0;index<8;index++) {
             const bind=rig.bind({file,index});
             for(const x of [-1,1]) {
                 const pose=rig.sample(bind,1.7,.4,x,x,{action:'stamp',side:'right'});

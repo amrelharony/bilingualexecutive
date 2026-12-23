@@ -11,10 +11,11 @@
     const control='button,a[href],summary,label,[role=button],[role=tab],[role=radio],[role=option],input[type=checkbox],input[type=radio]';
     const picture='canvas,svg,table,[role=img],[data-tool-result],[aria-live]';
     // Two answers for each kind of thing, so the same one never plays twice running.
-    const answers={slider:['test','reach'], field:['study','reach'], control:['reach','show'], picture:['show','study'],
-        idle:['study','show','test','weigh'],
+    // While nothing happens he also just stands there like anyone at work.
+    const answers={slider:['follow','test'], field:['type','study'], control:['reach','show'], picture:['show','study'],
+        idle:['study','hands','show','shift','fidget','test','aside','weigh','shift','wait','away'],
         // After a poor result he looks into it. Nothing he does then is cheerful.
-        serious:['study','test']};
+        serious:['recheck','study','test']};
     const turns=new Map();
     const mode=() => window.AmrLife?.mode;
     const lively=() => mode()==='playful', willing=() => lively() || mode()==='balanced';
@@ -107,6 +108,15 @@
             wait();
         },soon===true ? 1400+1400*Math.random() : 3800+5600*Math.random());
     }
+    // The drawings he needs to answer at once: a press, a slider, typing.
+    const ready=new Set();
+    function prepare(id) {
+        const place=document.querySelector('.tool-overlay,#app-content') || document;
+        for (const kind of ['press',place.querySelector(slider) && 'follow',place.querySelector(field) && 'type']) {
+            const clip=kind && !ready.has(kind) && window.AmrArt.bench(id,kind);
+            if (clip) { ready.add(kind); window.AmrArt.warm?.(clip.pose,{complete:true}); }
+        }
+    }
     const introduced=new Set();
     let introduction, shown=false;
     window.addEventListener('amr-pose-change',()=>{
@@ -116,7 +126,11 @@
         shown=window.AmrPose?.current?.pose==='tool-result';
         if (!id || introduced.has(id) || !willing()) return;
         // On the first visit he shows what the tool is about.
-        introduction=setTimeout(()=>{ if (resting()===id && play('show')) introduced.add(id); },1300);
+        introduction=setTimeout(()=>{
+            if (resting()!==id) return;
+            if (play('show')) introduced.add(id);
+            prepare(id);
+        },1300);
     });
     window.addEventListener('amr-mode-change',wait);
     document.addEventListener('visibilitychange',()=>{ leave(); wait(); });

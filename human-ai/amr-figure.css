@@ -50,28 +50,6 @@
     @keyframes amr-breath {0%,100%{scale:1 1} 42%{scale:1.003 1.009}}
     @keyframes amr-lean {0%,100%{rotate:0deg} 23%{rotate:.55deg} 61%{rotate:-.5deg} 80%{rotate:-.1deg}}
 }
-@supports (mask-image: radial-gradient(black, transparent)) {
-@media (prefers-reduced-motion: no-preference) {
-  /* Book 1's two eyelid cutouts follow the existing head joint. The
-     underlying registered body, prop and feet never switch frames. */
-  .amr-figure .amr-lid-anchor {
-    position:absolute; inset:0; pointer-events:none;
-    transform-origin:0 0; opacity:0;
-    animation:mn-rest-blink 18s ease-in-out infinite;
-  }
-  .amr-figure .amr-lid-anchor span {
-    position:absolute; inset:0;
-    background:url('../assets/companion/amr-character.webp?v=figure-4') 33.333333% 0 / 400% 400% no-repeat;
-    transform-origin:51.5625% 20.3125%;
-    mask-image:radial-gradient(ellipse 4.85% 1.9% at 45.3125% 20.3125%,#000 70%,transparent),
-      radial-gradient(ellipse 4.85% 1.9% at 57.8125% 20.3125%,#000 70%,transparent);
-  }
-  @keyframes mn-rest-blink {
-    0%,14%,15.3%,36%,37.3%,67%,68.3%,85%,86.3%,100% {opacity:0}
-    14.4%,14.65%,36.4%,36.65%,67.4%,67.65%,85.4%,85.65% {opacity:1}
-  }
-}
-}
 /* Retain a direction cue only if the illustrated rig could not load. */
 @media (prefers-reduced-motion: no-preference) {
   .mentor-dock .amr-figure[data-pose=spin] > .amr-sprite::after {

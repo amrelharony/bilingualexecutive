@@ -205,35 +205,11 @@ test('Speech shapes respond to consonants, interior vowels and punctuation',()=>
     assert.equal(codes('Repeat').at(-1),0);
 });
 
-test('Only verified resting portraits blink, and the overlay leaves before tool use',()=>{
-    const win={};
-    const document={createElement:()=>({style:{},setAttribute(){},append(){},remove(){actor.child=null;}})};
-    const actor={dataset:{},classList:{contains:()=>true},appendChild(node){this.child=node;}};
-    const ctx={window:win,document,navigator:{}};
-    vm.runInNewContext(read('amr-character'),ctx);
-    const source=read('amr-art').replace('window.AmrArt = {','window.cells=frames;window.AmrArt = {');
-    for(const name of ['amr-scenes','amr-actions','amr-tool-choreography']) vm.runInNewContext(read(name),ctx);
-    vm.runInNewContext(source,{...ctx,document:{baseURI,addEventListener(){}},URL,IntersectionObserver:class{},
-        matchMedia:()=>({matches:false,addEventListener(){}})});
-    let available=0;
-    for(const tool of win.AmrToolChoreography.tools){
-        const pose='tool-'+tool,cell=win.cells.get(pose);
-        win.AmrCharacter.draw(actor,cell,pose,null,0,false);
-        if(actor.child) available++;
-        if(['squad','repairkit','skillmatrix'].includes(tool)) assert.ok(!actor.child);
-        win.AmrCharacter.draw(actor,cell,'tool-input',{},0,false);
-        assert.ok(!actor.child);
-        win.AmrCharacter.draw(actor,cell,pose,null,0,true);
-        assert.ok(!actor.child);
-    }
-    assert.ok(available>=36);
-});
-
 test('V5 production targets count reusable performances separately from tool choreography',t=>{
     const win={AmrStudio:studio};
     const context={window:win,document:{baseURI,addEventListener(){}},navigator:{},URL,
         matchMedia:()=>({matches:false,addEventListener(){}}),IntersectionObserver:class{}};
-    for(const file of ['amr-scenes','amr-actions','amr-character','amr-tool-choreography','amr-proportions'])
+    for(const file of ['amr-scenes','amr-actions','amr-character','amr-tool-choreography','amr-props','amr-proportions'])
         vm.runInNewContext(read(file),context);
     vm.runInNewContext(read('amr-art').replace('window.AmrArt = {',
         'window.catalog=clips;window.propTrack=propTrack;window.AmrArt = {'),context);
@@ -259,9 +235,9 @@ test('V5 production targets count reusable performances separately from tool cho
     check('Expressions',groups.Expressions,40);
     check('Eye movements',groups.Attention,36);
     check('Gestures',groups['Hand gestures'],60);
-    // Carrying, falling, landing and walking are single films. Force changes
-    // their pace, not their drawings, so each one counts once.
-    check('Physics',groups.Motion,24);
+    // Carrying, falling, landing, walking and the startle are single films. Force
+    // changes their pace, not their drawings, so each one counts once.
+    check('Physics',groups.Motion,22);
     check('Coaching and learning',groups.Coaching,55);
     check('Collectibles',secrets,50);
     check('Body movement',ids.filter(id=>groups['At the controls'].includes(id) ||

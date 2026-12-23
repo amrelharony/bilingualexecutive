@@ -6,26 +6,7 @@
     const groups = {};
     const talk = new WeakMap(), layers = new WeakMap();
     const furniture = new WeakMap();
-    let neutral, closedEyes,closedPortrait;
-    const lids=new WeakMap();
-    // Measured outer-to-inner eye centres on the open, unobstructed rest
-    // drawings, in 192 × 256 coordinates. Never cover glasses, props or
-    // eyes already closed by the artist. Moving hands keep their own faces.
-    const eyesAtRest={
-        excel:[65,54,87,50],andoncord:[79,54,102,50],esgchain:[79,54,101,50],
-        watermelonscan:[73,54,96,51],blameidx:[75,59,98,55],shadowrisk:[50,56,74,55],
-        cloudbillshock:[51,53,75,52],datagov:[57,56,80,53],assessment:[45,56,68,52],
-        readiness:[94,54,117,52],sprintcheck:[54,55,76,55],cognitive:[89,55,110,53],
-        stats:[40,50,63,49],dumbpipecost:[116,53,139,50],piicarry:[61,49,85,47],
-        legacy:[47,56,70,56],greenlight:[99,58,122,54],bioniceconomics:[90,53,113,55],
-        guardrails:[43,50,66,51],franchise:[57,52,79,49],nbc:[61,54,84,50],
-        adaptflywheel:[46,54,70,54],threephaseroadmap:[72,58,93,54],
-        zombieroom:[34,52,56,49],regsim:[45,53,68,53],risksim:[72,52,92,49],
-        hirefire:[55,54,78,54],bubblesim:[74,58,97,56],meridianday1:[87,53,109,51],
-        instantloanmvp:[96,54,118,51],bionicbank:[48,54,71,54],superbuilder:[48,52,70,52],
-        translator:[86,54,109,52],roi:[76,58,98,54],board:[56,57,79,54],
-        roleplay:[83,55,106,53]
-    };
+    let neutral, closedEyes;
     const calm = () => window.AmrLife?.mode === 'quiet' || matchMedia('(prefers-reduced-motion: reduce)').matches;
     // The last drawing is both the held expression and the reduced-motion
     // portrait. Name it explicitly, even if the preceding gesture is brief.
@@ -145,7 +126,6 @@
         }
     };
     function install(register,frames,clips) {
-        closedPortrait=frames.get('blink');
         for (const name of sheets)
             register('exec-'+name, Array.from({length:8},(_,i)=>name+'@'+i),4,'executive/'+name);
         const cell = (sheet,i) => frames.get(sheet+'@'+i);
@@ -275,27 +255,7 @@
             }
         }
     }
-    function clearLids(sprite) {
-        lids.get(sprite)?.remove();
-        lids.delete(sprite);
-    }
-    function blinkAtRest(sprite,pose) {
-        const anchors=eyesAtRest[pose.slice(5)];
-        if (!Array.isArray(anchors) || !closedPortrait || navigator.connection?.saveData) return;
-        const [x,y,u,v]=anchors;
-        const anchor=document.createElement('span'),mask=document.createElement('span');
-        anchor.className='amr-lid-anchor';
-        anchor.setAttribute('aria-hidden','true');
-        mask.style.backgroundImage='url("'+closedPortrait.url+'")';
-        mask.style.backgroundPosition=closedPortrait.position;
-        mask.style.transform='translate('+(((x+u)/2-99)*100/192)+'%,'+(((y+v)/2-52)*100/256)+'%) '+
-            'rotate('+Math.atan2(v-y,u-x)+'rad) scaleX('+(Math.hypot(v-y,u-x)/24)+')';
-        anchor.append(mask);
-        sprite.appendChild(anchor);
-        lids.set(sprite,anchor);
-    }
     function clear(sprite) {
-        clearLids(sprite);
         furniture.get(sprite)?.remove();
         furniture.delete(sprite);
         const state = layers.get(sprite);
@@ -315,7 +275,6 @@
     }
     function draw(sprite,cell,pose,clip,index,still,repaint) {
         if (!sprite.classList || !sprite.appendChild) return;
-        clearLids(sprite);
         // The new portraits supply their own eyes, brows and mouth. Keep the
         // speech clock alive if the canvas replaces a sheet in mid-sentence.
         if (sprite.dataset.amr279) {
@@ -340,8 +299,6 @@
         const animated = !still && cell.atlas==='exec-dialogue' && Number(cell.frame.split('@')[1])<=3;
         if (!animated) {
             if (layers.has(sprite)) clear(sprite);
-            if (!clip && !still && pose.startsWith('tool-') && sprite.classList.contains('amr-page-sprite'))
-                blinkAtRest(sprite,pose);
             return;
         }
         if (!layers.has(sprite)) {

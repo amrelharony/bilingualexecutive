@@ -109,17 +109,18 @@ test('Taps chat, holds pause at contact, cancelled touches and quiet mode stay s
   event(button,'pointerdown',point())
   event(document,'pointerup',point())
   assert.equal(click(),false)
-  for (const [y,pose] of [[55,'high-five'],[12,'pat']]) {
+  // Number 1 in the artist's notes is slot 0.
+  for (const [y,pose,slot] of [[55,'high-five',3],[12,'pat',2]]) {
     event(button,'pointerdown',point(y))
     await advance(465)
     for(let n=0;n<5;n++)await advance(330)
-    assert.equal(sprite.dataset.frame,'amr-motion-'+pose+':3')
+    assert.equal(sprite.dataset.frame,'motion/'+pose+':'+slot,'the hand stays where it is')
     event(document,'pointerup',point(y))
     assert.equal(click(),true)
     assert.equal(click(0),false)
     await flush()
     await advance(320)
-    assert.equal(sprite.dataset.frame,'amr-motion-'+pose+':4')
+    assert.equal(sprite.dataset.frame,'motion/'+pose+':'+(slot+1))
     figure.react('rest')
     await flush()
   }

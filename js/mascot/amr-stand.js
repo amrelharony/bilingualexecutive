@@ -142,8 +142,8 @@
         return 'head-front';
     }
 
-    /* s carries the canvas, the pose and the smoothed direction of his eyes,
-       head and shoulders. Nothing here reads the page. */
+    /* s carries the canvas, the pose, the smoothed direction of his eyes, head
+       and shoulders, and the prop of an open tool. Nothing here reads the page. */
     function render(s,now,image) {
         const {g,canvas,pose}=s, still=s.still;
         const t=still ? 0 : (now-s.start)/1000;
@@ -180,17 +180,20 @@
         g.setTransform(1,0,0,1,0,0);
         g.clearRect(0,0,canvas.width,canvas.height);
         const zoom=canvas.height/512;
+        // Beside an open tool he stands to the left of his prop.
+        const aside=s.beside ? window.AmrProps.shift(s.beside)*zoom : 0;
+        if (s.beside) window.AmrProps.draw(g,s.prop,s.beside);
         // The shoes never slide. The hips travel over them.
         const bounce=act('bounce',0,.52)+.6*act('bounce',.46,.5);
         const across=8.5*sway, down=1.5*Math.abs(sway)+3.4*poke+3.6*bounce-.5*breath;
         const leg=ankle-hip[1], squash=(leg-down)/leg;
         const [lx,ly,lw,lh,left,top]=parts.legs, middle=Math.round(hip[0]-left), hem=Math.round(ankle-top);
-        g.setTransform(zoom,0,0,zoom,0,0);
+        g.setTransform(zoom,0,0,zoom,aside,0);
         g.drawImage(image,lx,ly+hem,lw,lh-hem,left,top+hem,lw,lh-hem);
         // One row of trouser cloth, slanted from its upper to its lower edge.
         const cloth=(from,width,a,b,above,below)=>{
             const slant=(below-above)/(b-a);
-            g.setTransform(zoom,0,slant*zoom,squash*zoom,(above-slant*a)*zoom,(ankle-squash*ankle)*zoom);
+            g.setTransform(zoom,0,slant*zoom,squash*zoom,aside+(above-slant*a)*zoom,(ankle-squash*ankle)*zoom);
             const y=Math.round(a-top),h=Math.round(b-top)-y;
             g.drawImage(image,lx+from,ly+y,width,h+1,left+from,top+y,width,h+1);
         };
@@ -204,7 +207,7 @@
         }
         cloth(0,lw,top,crotch,along(top),along(crotch));
 
-        g.setTransform(zoom,0,0,zoom,0,0);
+        g.setTransform(zoom,0,0,zoom,aside,0);
         g.translate(hip[0]+across,hip[1]+down);
         const tilt=-.036*sway+.026*s.bodyX+.004*drift-.014*welcome;
         g.rotate(tilt);
@@ -282,7 +285,7 @@
         } else face(head,1);
 
         if (count) {
-            g.setTransform(zoom,0,0,zoom,0,0);
+            g.setTransform(zoom,0,0,zoom,aside,0);
             g.lineWidth=2;g.strokeStyle='#fff5cd';g.textAlign='center';g.textBaseline='middle';g.font='bold 23px system-ui';
             for (let n=1;n<=(still ? 3 : count);n++) {
                 const cx=47, cy=97+(n-1)*43-(n===count ? 3.4*tally : 0);
