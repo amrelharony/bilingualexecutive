@@ -106,7 +106,9 @@
       'holiday-earthDayWater':'On Earth Day, choose “Water the seedling” to tend the plant together.',
       'holiday-mothersDayCard':'On Mother’s Day, choose “Open the card” to see the handmade flower.'
     };
+    const portraits = new Map();
     function title(id) {
+      if (portraits.has(id)) return portraits.get(id);
       const label = AmrStories.catalog[id]?.title || AmrContext.catalog[id]?.title || AmrMoments.catalog[id]?.title || AmrPacks.get(id)?.title;
       if (label) return label;
       if (id.startsWith('tool-')) return TAB_LABELS[id.slice(5)] || 'Risk Negotiator';
@@ -164,7 +166,7 @@
       scene.replaceChildren(...ids.map(id=>new Option(title(id),id)));
       if (ids.includes(initial)) scene.value = initial;
     }
-    const [initial,stage] = location.hash.slice(1).split('/');
+    const [initial,stage] = location.hash.slice(1).replace(/%3a/i,':').split('/');
     for (const [label,ids] of groups) if (ids.includes(initial)) collection.value=label;
     if (Array.from(phase.options).some(o=>o.value===stage)) phase.value=stage;
     else phase.value='first';
@@ -184,7 +186,28 @@
       event.currentTarget.setAttribute('aria-pressed', String(dark));
       event.currentTarget.textContent = dark ? 'Light' : 'Dark';
     });
-    play();
+    // Keep the existing gallery usable while the sprite catalogue loads.
+    // A direct link must never override a new choice made in the meantime.
+    const linkedPortrait = /^(?:79|200):/.test(initial);
+    if (!linkedPortrait) play();
+    const firstHash = location.hash;
+    AmrArt.collections().then(data => {
+      if (data) {
+        for (const [label,entries] of [['Full-body poses',data.poses], ['Animated reactions',data.reactions]]) {
+          const ids = entries.map(([id,name]) => {
+            const caption = name.replaceAll('-', ' ').replace(/^./, c => c.toUpperCase());
+            portraits.set(id,id.startsWith('79:') ? id.slice(3) + '. ' + caption : caption);
+            return id;
+          });
+          group(label,ids);
+          if (location.hash===firstHash && ids.includes(initial)) {
+            collection.value=label;
+            selectGroup(initial);
+          }
+        }
+      }
+      if (linkedPortrait && location.hash===firstHash) play();
+    });
   </script>
 </body>
 </html>

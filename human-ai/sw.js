@@ -18,6 +18,9 @@ const bundle = new Set([
 ].map(path=>new URL(path,root).href))
 const artCache = 'human-ai-companion-v2'
 const shared = new Set([
+  '/assets/amr-279/renderer.js', '/assets/amr-279/parts.json',
+  '/assets/amr-279/face.webp', '/assets/amr-279/limbs.webp',
+  '/assets/amr-279/react-day.webp', '/assets/amr-279/react-glad.webp', '/assets/amr-279/react-trouble.webp',
   '/assets/series-art.css?v=9', '/js/series-art.js?v=8', '/js/series-tilt.js?v=1', '/js/series-model.js?v=2', '/js/card-turn.js?v=1',
   '/assets/amr-network.css?v=mobile-2', '/js/amr-network.js', '/js/series-theme.js',
   '/js/mascot/amr-proportions.js?v=11-1',
@@ -29,6 +32,7 @@ const shared = new Set([
   '/js/vendor/qrcode-generator-2.0.4.mjs'
 ])
 const atlas = /^\/assets\/companion\/(?:[a-z0-9-]+\/)?[a-z0-9-]+\.webp$/
+const portrait = /^\/assets\/amr-279\/poses\/amr-(?:0[1-9]|[1-7]\d)-[a-z0-9-]+\.webp$/
 const plate = /^\/assets\/plates\/(?:b2-(?:(?:0[1-9]|1[0-3])(?:-close)?|tools|academy|radar|forge)|storey-[1-5])(?:(?:-small)?\.webp|-relief(?:-small)?\.webp\?v=4)$/
 const figure = /^chapters\/(?:0[1-9]|1[0-3])-\d+\.png$/
 const asset = /^(?:[a-z0-9-]+\.(?:js|css)|extras\/index\.json|(?:chapters|extras)\/\d\d\.html|study\/\d\d\.json)$/
@@ -38,6 +42,7 @@ function target(request) {
   const url = new URL(request.url)
   if (url.origin !== root.origin) return
   if (shared.has(url.pathname+url.search) || plate.test(url.pathname+url.search) ||
+      (!url.search && portrait.test(url.pathname)) ||
       (url.search === '?v=figure-4' && atlas.test(url.pathname))) return url.href
   if (!url.pathname.startsWith(root.pathname)) return
   const file = url.pathname.slice(root.pathname.length)
