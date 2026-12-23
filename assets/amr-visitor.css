@@ -1,0 +1,32 @@
+/* Amr on pages without the book app or its chat. */
+.amr-visitor {
+  position: fixed; z-index: 20; width: 90px; height: 120px;
+  right: max(10px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom));
+  font: 600 .88rem/1.4 Inter, system-ui, sans-serif; animation: amr-visit .5s ease-out both;
+}
+.amr-visitor [hidden] { display: none; }
+.amr-visitor-figure {
+  position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 12px;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+}
+.amr-visitor :focus-visible { outline: 2px solid #ffc509; outline-offset: 2px; }
+.amr-visitor-say, .amr-visitor-menu {
+  position: absolute; right: 0; bottom: calc(100% + 6px); margin: 0; box-sizing: border-box; width: max-content; max-width: min(15rem, calc(100vw - 32px));
+  color: #16343a; background: #fffdf6; border: 1px solid #cfd8d0; border-radius: 14px 14px 4px 14px; box-shadow: 0 6px 22px #0d242a33;
+}
+.amr-visitor-say { padding: 7px 11px; pointer-events: none; }
+.amr-visitor-menu { display: grid; padding: 12px 14px 6px; }
+.amr-visitor-menu :is(a, button) {
+  display: flex; align-items: center; min-height: 44px; padding: 0; border: 0; border-top: 1px solid #cfd8d088;
+  color: #04665d; background: none; font: inherit; text-align: left; text-decoration: none; cursor: pointer;
+}
+.amr-visitor-menu strong { padding-bottom: 8px; }
+.amr-visitor-menu button { color: #51666a; font-weight: 500; }
+.amr-visitor-menu a:hover { text-decoration: underline; }
+[data-theme="dark"] :is(.amr-visitor-say, .amr-visitor-menu) { color: #eef4ec; background: #17333a; border-color: #35565c; }
+[data-theme="dark"] .amr-visitor-menu a { color: #8fdccb; }
+[data-theme="dark"] .amr-visitor-menu button { color: #b7c8c6; }
+@keyframes amr-visit { from { opacity: 0; transform: translateY(14px); } }
+@media (max-width: 600px) { .amr-visitor { width: 69px; height: 92px; } }
+@media (prefers-reduced-motion: reduce) { .amr-visitor { animation: none; } }
+@media print { .amr-visitor { display: none; } }

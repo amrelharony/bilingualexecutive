@@ -145,6 +145,8 @@
     let reserved = false;
     let enabled = storage?.get('amr-page-visible') !== 'false';
     let inWorkspace = false;
+    // The welcome page paints its own artwork first. Amr joins once it is idle.
+    let onWelcome = false, settledIn = false;
     let route = '';
     let ambient = 'idle';
     let gaze = '';
@@ -179,7 +181,8 @@
         return true;
     }
     window.AmrStage = Object.freeze({ eligible, busy, indicate, place:placeCorner, corner,
-        get inWorkspace() { return inWorkspace; }
+        get inWorkspace() { return inWorkspace; },
+        get welcome() { return onWelcome && !companion.hidden; }
     });
     // A delayed pointer or slider cue must not replace an active tool prop.
     function indicate(pose,duration) {
@@ -347,7 +350,9 @@
         if (status.dataset.notice==='pin') statusLayout();
         if (scrollTimer) return;
         const box = figure.getBoundingClientRect();
-        reserved = b.besideNav && innerWidth < 700 || !!figure.querySelector('.amr-tool-prompt')?.offsetWidth;
+        // The welcome page scrolls long, wide cards behind him. He floats above
+        // them like any chat button instead of giving way to each link.
+        reserved = onWelcome || b.besideNav && innerWidth < 700 || !!figure.querySelector('.amr-tool-prompt')?.offsetWidth;
         shareTarget(box);
         delete companion.dataset.scrolling;
         if (!note.hidden && hidesContent()) note.hidden = true;
@@ -770,6 +775,7 @@
     function hidesContent() {
         if (!activePanel) return false;
         if (companion.dataset.yielding || companion.dataset.scrolling) return true;
+        if (onWelcome) return false;
         const nav = document.querySelector('.section-nav')?.getBoundingClientRect();
         if (nav?.height && overlap(nav, note.getBoundingClientRect())) return true;
         const rect = note.getBoundingClientRect();
@@ -911,11 +917,13 @@
     if (window.AmrPose?.current) updatePose(window.AmrPose.current);
     function bindApp() {
         const app = window.Alpine.$data(shell);
-        window.Alpine.effect(() => {
+        function workspace() {
             // An exercise keeps its originating chapter for Back, but the chapter chat is hidden there.
             const readingChapter = app.viewMode === 'academy' && app.activeChapterId;
-            inWorkspace = !readingChapter && !app.showLanding && !app.viewer?.active && !app.imageViewer?.active && !app.vipTerminal?.active;
-            const next = [app.viewMode, app.currentTab, app.currentGroup, app.activeChapterId].join('/');
+            onWelcome = !!app.showLanding;
+            companion.toggleAttribute?.('data-welcome', onWelcome);
+            inWorkspace = !readingChapter && (!onWelcome || settledIn) && !app.viewer?.active && !app.imageViewer?.active && !app.vipTerminal?.active;
+            const next = [onWelcome, app.viewMode, app.currentTab, app.currentGroup, app.activeChapterId].join('/');
             if (next !== route) {
                 if (!status.hidden) closeStatus();
                 clearTimeout(tapTimer);
@@ -927,7 +935,7 @@
                 window.Alpine.nextTick(() => {
                     if (next !== route) return;
                     syncSubject();
-                    activePanel = app.viewMode === 'tools' && app.currentTab !== 'dashboard'
+                    activePanel = onWelcome ? document.getElementById('landing-page') : app.viewMode === 'tools' && app.currentTab !== 'dashboard'
                         ? shell.querySelector('[x-show="currentTab === \'' + CSS.escape(app.currentTab) + '\'"]')
                         : shell.querySelector('#app-content > [x-show="viewMode === \'' + CSS.escape(app.viewMode) + '\'"]');
                     if (activePanel) layoutObserver.observe(activePanel, {subtree:true, childList:true, attributes:true, attributeFilter:['hidden','style','open','class']});
@@ -935,7 +943,17 @@
                 });
             }
             refresh();
-        });
+        }
+        window.Alpine.effect(workspace);
+        const join = () => {
+            settledIn = true;
+            if (!onWelcome) return;
+            workspace();
+            if (!companion.hidden) window.dispatchEvent(new Event('amr-welcome'));
+        };
+        const wait = () => window.requestIdleCallback ? requestIdleCallback(join, {timeout:2500}) : setTimeout(join, 1200);
+        if (document.readyState === 'complete') wait();
+        else window.addEventListener('load', wait, {once:true});
     }
     if (shell._x_dataStack) bindApp(); else document.addEventListener('alpine:initialized', bindApp, { once:true });
     new MutationObserver(records => {

@@ -27,10 +27,10 @@ test('ten uses describe practice by name for attempts, outcomes and unsuccessful
         assert.equal(model.tools.mysteryshop.mastered,undefined);
     }
 });
-function fixture(saved) {
+function fixture(saved,type) {
     const store = new Map([['amr-style',saved]]);
     const window = new EventTarget();
-    const select = new EventTarget();
+    const select = Object.assign(new EventTarget(),{type});
     const document = Object.assign(new EventTarget(),{
         hidden:false, documentElement:{dataset:{}}, querySelector:()=>null, activeElement:null,
         getElementById:id=>id==='amr-style' ? select : null, baseURI:'https://example.org/'
@@ -55,11 +55,19 @@ function fixture(saved) {
     }
     return {window,media,document,select,store,drawn,timers,advance:ms=>{now+=ms;},setBusy:value=>{busy=value;}};
 }
-test('mode is local, balanced by default, and quiet and reduced motion stop spontaneous reactions',()=>{
+test('the settings switch turns every reaction on or off, and older choices are kept',()=>{
+    for (const [saved,mode] of [[null,'playful'],['balanced','playful'],['quiet','quiet'],['professional','professional']])
+        assert.equal(fixture(saved,'checkbox').window.AmrLife.mode,mode,String(saved));
+    const {window,select,store}=fixture('quiet','checkbox');
+    assert.equal(select.checked,true);
+    select.checked=false;select.dispatchEvent(new Event('change'));
+    assert.equal(window.AmrLife.mode,'playful');
+    assert.equal(store.get('amr-style'),'playful');
+});
+test('mode is local, playful by default, and quiet and reduced motion stop spontaneous reactions',()=>{
     const {window,media,select,store,drawn,timers}=fixture('not-a-style');
     const api=window.AmrLife;
-    assert.equal(api.mode,'balanced');
-    assert.equal(api.offer('selfie'),false);
+    assert.equal(api.mode,'playful');
     assert.ok(api.offer('selfie',{priority:5}));
     function choose(value){select.value=value;select.dispatchEvent(new Event('change'));}
     choose('quiet');

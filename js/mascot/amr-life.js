@@ -5,13 +5,16 @@
     const modes = {
         professional:'A discreet review of results. Tap to chat or drag to reposition.',
         balanced:'Amr follows your gestures and reacts to your work. Hold his jacket, then release for a high five. Tap to chat.',
-        playful:'Wave beside Amr, or hold his head for a pat. Allow tilt to try a gentle twist or pick him up after a rest.',
+        playful:'Amr reacts as you point, scroll, copy and tap. Wave beside him, or hold his head for a pat.',
         quiet:'A still companion. Tap for chat or drag to reposition.'
     };
     const saved = window.safeStorage?.get('amr-style');
-    let mode = Object.hasOwn(modes,saved) ? saved : 'balanced';
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const selector = document.getElementById('amr-style');
+    // The settings offer one switch, still or moving. A 'balanced' left by that
+    // switch means moving, so it gets every reaction like a first visit does.
+    const lively = saved === 'balanced' && selector?.type === 'checkbox';
+    let mode = Object.hasOwn(modes,saved) && !lively ? saved : 'playful';
     const info = document.getElementById('amr-style-info');
     const surprise = document.querySelector('[data-amr-surprise]');
     const stage = document.querySelector('.amr-page-figure');
@@ -100,7 +103,9 @@
     // real outcomes are deliberately outside this budget.
     let lastCue = -Infinity, lastCueName = '';
     const cues = new Map();
-    const urgent = new Set(['offline','online','low','charging','return','help']);
+    // A theme switch or a copy is the visitor's own action, so it is always answered.
+    const requested = new Set(['lights','copy']);
+    const urgent = new Set(['offline','online','low','charging','return','help',...requested]);
     let readingSince, lastScroll = -Infinity, lastKey = -Infinity;
     function gap(now, temperament=window.AmrInteractions?.temperament?.()) {
         // A slow, sustained scroll means the reader is following the text.
@@ -120,7 +125,7 @@
         if (urgent.has(key)) {
             if (playing?.until > now) return false;
         } else if (now-lastCue < (key === lastCueName ? 60000 : gap(now))) return false;
-        if (!offer(pose,{duration,caption})) return false;
+        if (!offer(pose,{duration,caption,priority:requested.has(key) ? 5 : 1})) return false;
         lastCue = now;
         lastCueName = key;
         cues.set(key,now);
@@ -275,7 +280,7 @@
         idle();
     }
     window.AmrLife = Object.freeze({get mode(){return mode;},offer,surroundings,cautious});
-    selector?.addEventListener('change',()=>activate(selector.type === 'checkbox' ? (selector.checked ? 'quiet' : 'balanced') : selector.value));
+    selector?.addEventListener('change',()=>activate(selector.type === 'checkbox' ? (selector.checked ? 'quiet' : 'playful') : selector.value));
     document.querySelector('[data-amr-page-toggle]')?.addEventListener('click',()=>queueMicrotask(preference));
     reduced.addEventListener('change',()=>{
         clearTimeout(greetingTimer);
@@ -811,7 +816,7 @@
         clearTimeout(themeTimer);
         themeTimer = setTimeout(()=>{
             const pose = theme === 'dark' ? 'device-dark' : 'device-light';
-            cue('lights',window.AmrMoments?.catalog?.[pose] ? pose : theme === 'dark' ? 'time-night' : 'weather-clear',2100);
+            cue('lights',window.AmrMoments?.catalog?.[pose] ? pose : theme === 'dark' ? 'time-night' : 'weather-clear',2100,5000);
         },600);
     }
     window.addEventListener('theme-changed', event => {

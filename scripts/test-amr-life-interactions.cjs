@@ -395,15 +395,27 @@ test('Unhurried reading and recent keys lengthen the pause after an ambient cue'
                 f.document.send('scroll',{target:pane});
             }
         }
-        const copy={isTrusted:true,target:{closest:q=>q==='#app-content'}};
-        f.document.send('copy',copy);
-        assert.equal(f.actions.includes('highlight'),['skim','pause'].includes(activity),activity);
+        const leave=()=>{f.root.send('pointerleave',{pointerType:'mouse'});f.advance(350);};
+        leave();
+        assert.equal(f.actions.includes('corner-peek'),['skim','pause'].includes(activity),activity);
         if (f.actions.length===1) {
             f.advance(8300);
-            f.document.send('copy',copy);
-            assert.equal(f.actions.at(-1),'highlight',activity);
+            leave();
+            assert.equal(f.actions.at(-1),'corner-peek',activity);
         }
     }
+});
+
+test('A copy and a theme switch are answered at once, even in the middle of unhurried reading',()=>{
+    const f=page();
+    f.window.send('offline');
+    f.advance(3000);
+    f.document.send('copy',{isTrusted:true,target:{closest:q=>q==='#app-content'}});
+    assert.equal(f.actions.at(-1),'highlight');
+    f.advance(2500);
+    f.window.send('theme-changed',{detail:'dark'});
+    f.advance(600);
+    assert.equal(f.actions.at(-1),'time-night');
 });
 
 test('Sustained writing is acknowledged only after leaving a safe field on the same page',()=>{

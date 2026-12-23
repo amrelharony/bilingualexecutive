@@ -115,6 +115,7 @@
         sequence('brace','physical','4565',[85,110,235,260],'speed');
         sequence('jacket-left','physical','45657',[70,110,165,120,240],'breeze');
         sequence('jacket-right','physical','45657',[70,110,165,120,240],'breeze',true);
+        sequence('windswept','physical','4565657',[90,130,210,150,210,240,620],'breeze');
         sequence('dizzy','suit','4456567',[120,175,135,130,135,145,310],'dizzy');
         reprise('lean-in','curious','01234',[100,110,125,135,330]);
         reprise('curious-return','curious','34567',[110,85,115,135,230]);

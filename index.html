@@ -225,7 +225,7 @@
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/amr-bank.css?v=presence-1">
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/amr-bridge.css?v=sense-1">
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/companion-sprites.css?v=gyro-7">
-    <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/amr-page.css?v=gyro-7">
+    <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/amr-page.css?v=senses-1">
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/amr-life.css?v=gyro-7">
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/amr-motion-setup.css?v=tilt-2">
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/amr-moments.css?v=express-1">
@@ -434,7 +434,7 @@
                     <p class="series-overline">The book series</p>
                     <h1 id="welcome-title">The Bilingual <em>Executive</em></h1>
                     <p>Read <strong>Leading Human–AI Teams</strong> by <a href="amr-elharony/" rel="author">Amr Elharony</a> for free.</p>
-                    <nav class="series-access" aria-label="Read Leading Human–AI Teams for free">
+                    <nav class="series-access" data-amr-say="Book 2 is free. Read it here or take the file." aria-label="Read Leading Human–AI Teams for free">
                         <a href="human-ai/">All 13 chapters <span aria-hidden="true">→</span></a>
                         <a href="human-ai/leading-human-ai-teams.pdf" download aria-label="Download full book PDF">PDF <span aria-hidden="true">↓</span></a>
                         <a href="human-ai/leading-human-ai-teams.epub" download aria-label="Download full book EPUB">EPUB <span aria-hidden="true">↓</span></a>
@@ -452,13 +452,13 @@
                                 <p class="volume-label">Book 01 <span>10 chapters</span></p>
                                 <h2 id="agile-volume"><a href="the-bilingual-executive/">The Bilingual Executive</a></h2>
                                 <p class="volume-sub">How to Build the Agile Bank and Survive the Fintech Tsunami</p>
-                                <button class="welcome-enter volume-open" type="button" @click="enterApp()">Explore Book 1 <span aria-hidden="true"><svg viewBox="0 0 18 12" width="18" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 6h15M11.5 1.5 16.5 6l-5 4.5"/></svg></span></button>
+                                <button class="welcome-enter volume-open" type="button" data-amr-say="Book 1 comes with tools and simulations." @click="enterApp()">Explore Book 1 <span aria-hidden="true"><svg viewBox="0 0 18 12" width="18" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 6h15M11.5 1.5 16.5 6l-5 4.5"/></svg></span></button>
                             </div>
                         </div>
                         <div class="volume-links">
-                            <button type="button" class="welcome-read" @click="enterApp(); $nextTick(() => { $refs.bookRead.focus({preventScroll:true}); readBookPdf() })">21-page summary</button>
+                            <button type="button" class="welcome-read" data-amr-say="Short on time? Start with this." @click="enterApp(); $nextTick(() => { $refs.bookRead.focus({preventScroll:true}); readBookPdf() })">21-page summary</button>
                             <button type="button" class="welcome-start" @click="enterApp(); navigateToSection('academy'); openChapter(1)">Chapter 1</button>
-                            <button type="button" class="welcome-watch" aria-controls="welcome-trailer" :aria-expanded="trailerOpen" @click="toggleIntroduction()"
+                            <button type="button" class="welcome-watch" data-amr-watch data-amr-say="Meet the book on video." aria-controls="welcome-trailer" :aria-expanded="trailerOpen" @click="toggleIntroduction()"
                                     x-text="trailerOpen ? 'Hide trailer' : 'Trailer'">Trailer</button>
                             <button type="button" @click="enterApp(); navigateToSection('sims')">Sims</button>
                             <button type="button" aria-haspopup="dialog" class="welcome-search" @click="enterApp(); $nextTick(() => { document.querySelector('.finder-open')?.focus({preventScroll:true}); $dispatch('open-tool-finder',{free:true}) })">Free tools</button>
@@ -477,7 +477,7 @@
                                 <p class="volume-label">Book 02 <span>13 free chapters</span></p>
                                 <h2 id="ai-volume"><a href="human-ai/">Leading <span>Human–AI</span> Teams</a></h2>
                                 <p class="volume-sub">A Practical Playbook for Banking and Transformation Leaders</p>
-                                <a class="volume-open" href="human-ai/" id="book-two-open">Read for free <span aria-hidden="true"><svg viewBox="0 0 18 12" width="18" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 6h15M11.5 1.5 16.5 6l-5 4.5"/></svg></span></a>
+                                <a class="volume-open" href="human-ai/" id="book-two-open" data-amr-say="All 13 chapters, free to read.">Read for free <span aria-hidden="true"><svg viewBox="0 0 18 12" width="18" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 6h15M11.5 1.5 16.5 6l-5 4.5"/></svg></span></a>
                             </div>
                         </div>
                         <div class="volume-links">
@@ -578,7 +578,7 @@
             </div>
             <section class="bank-tour" aria-labelledby="bank-title">
                 <div class="welcome-inner bank-heading">
-                    <h2 id="bank-title">Step inside Meridian Trust</h2>
+                    <h2 id="bank-title" data-amr-say="Every room is a chapter. Pick one.">Step inside Meridian Trust</h2>
                     <p>This is the fictional bank from the books with its front wall taken away. Each floor is a part of Book 2 and each room is a chapter. <span class="bank-point">Pick any room to read it free.</span><span class="bank-touch">Tap a room or swipe to walk through it.</span></p>
                 </div>
                 <div class="bank art-field">
@@ -24205,7 +24205,7 @@ END-IF."></textarea>
    <script fetchpriority="low" src="js/mascot/amr-scenes.js?v=stories-1" defer></script>
    <script fetchpriority="low" src="js/mascot/amr-gyro.js?v=2" defer></script>
    <script fetchpriority="low" src="js/mascot/amr-gyro-art.js?v=5" defer></script>
-   <script fetchpriority="low" src="js/mascot/amr-actions.js?v=gyro-1" defer></script>
+   <script fetchpriority="low" src="js/mascot/amr-actions.js?v=senses-1" defer></script>
    <script fetchpriority="low" src="js/mascot/amr-effects.js?v=ten-1" defer></script>
    <script fetchpriority="low" src="js/mascot/amr-character.js?v=companion-2" defer></script>
    <script fetchpriority="low" src="js/mascot/amr-proportions.js?v=11-1" defer></script>
@@ -24219,11 +24219,12 @@ END-IF."></textarea>
    <script fetchpriority="low" src="js/mascot/amr-gallery.js?v=human-1" defer></script>
    <script fetchpriority="low" src="js/mascot/amr-interactions.js?v=expressions-1" defer></script>
    <script fetchpriority="low" src="js/mascot/amr-rest.js?v=stories-1" defer></script>
-   <script fetchpriority="low" src="js/mascot/amr-life.js?v=human-1" defer></script>
+   <script fetchpriority="low" src="js/mascot/amr-life.js?v=senses-1" defer></script>
    <script fetchpriority="low" src="js/mascot/amr-dialogue.js?v=amr-audit-2" defer></script>
    <script fetchpriority="low" src="js/mascot/amr-natural-voice.js?v=male-2" defer></script>
    <script fetchpriority="low" src="js/mascot/mascot-loader.js?v=human-1" defer></script>
-   <script fetchpriority="low" src="js/mascot/amr-page.js?v=gyro-1" defer></script>
+   <script fetchpriority="low" src="js/mascot/amr-page.js?v=senses-1" defer></script>
+   <script fetchpriority="low" src="js/mascot/amr-senses.js?v=1" defer></script>
    <script>
        // The phone check is opt-in and uses the regular tilt and chat controls.
        if (new URLSearchParams(location.search).get('amr-check') === '1') {

@@ -47,6 +47,11 @@ const gestures = {
   'look-around': clip('amr-motion-attention', '01214564', [75, 105, 200, 100, 85, 100, 210, 150], 2),
   peek: clip('amr-motion-curious', '01234567', [90, 105, 120, 150, 420, 155, 110, 170], 4),
   offline: clip('executive/expression', '123', [230, 660, 760], 3, 'invalid'),
+  // The same open hand and pen as Book 1, mirrored for the right-hand side.
+  ...Object.fromEntries(['left','right'].flatMap(side => Object.entries({up:7, middle:6, down:5}).map(([level, slot]) =>
+    ['point-'+side+'-'+level, {...clip('executive/controls', '46'+slot, [135, 180, 1500], slot), mirror:side === 'right'}]))),
+  windswept: clip('life/physical', '4565657', [90, 130, 210, 150, 210, 240, 620], 6),
+  thanks: clip('amr-motion-delight', '01234567', [100, 120, 150, 190, 260, 420, 520, 240], 5),
   online: clip('executive/dialogue', '3703', [200, 250, 145, 560], 3),
   highlight: clip('life/reading', '4567', [180, 240, 385, 530], 6),
   'chapter-done': clip('life/reading', '3210', [320, 215, 220, 780], 0)
@@ -581,6 +586,8 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
 
   return {
     react,
+    // A page cue may only replace rest, never a result, a voice or a held pose.
+    free: canNotice,
     setStyle(value) {
       if (destroyed || !['quiet','professional','balanced','playful'].includes(value) || style === value) return
       style = value

@@ -82,6 +82,10 @@ Amr floats over the Book screen and the toolkit. Each catalog tool has a dedicat
 
 Tap or click Amr once to open chat. He turns his head and eyes toward the pointer, cups his ear when you linger, and marks his place when scrolling stops in the book. Hold for a high-five or drag him horizontally and vertically to a spot that suits your screen. Visibility, sound and optional phone tilt are in Settings. [Gesture guide](docs/amr-motion.md) · [Scene gallery](https://bilingualexecutive.amrelharony.com/docs/amr-scenes.html)
 
+He also answers what a visitor does on the page. `js/mascot/amr-senses.js` notices a mouse resting on a link, a fast scroll, a copy, a download, a trailer, a theme change, and someone leaving or coming back. It never reads what was typed, copied or selected. Book 1, the welcome page, Book 2 (`human-ai/mentor.js`) and the plain pages (`js/mascot/amr-visitor.js`) each map those cues to their own drawings. To have Amr introduce a control, give it `data-amr-say="One short sentence."`. He says it once a visit, on hover or, on a phone, when the page settles on it. Add `data-amr-watch` to a control that opens a video.
+
+Every reaction is on unless the reader turns on **Reduce Amr’s motion** or the device asks for reduced motion.
+
 On the Book screen, open **Settings → Amr scenes** for actions that follow Cairo’s clock, weather and calendar. Choose an action to take tea, observe the sky or join the day’s celebration. On a tool page Amr keeps that tool’s prop while you work.
 
 Repeat a task and tap Amr for **What changed?** or **What should I try next?** These answers use the completed tool output directly and work without the chat provider. The first run establishes a baseline. When you return, Amr can recall the matching task, its completion time and the change since its previous run.
@@ -92,6 +96,7 @@ You can also pair manually using **Show private code** on a linked device and **
 
 **Unlink this device** returns to its separate browser-only history. **Clear linked history** clears shared results for the linked devices. The Supabase migrations `20261212090000_sync_amr_results.sql` and `20261212093000_pair_amr_by_qr.sql` supply the sync and QR pairing functions.
 
+- `js/mascot/amr-senses.js` turns page activity into cues. Test it with `node --test scripts/test-amr-senses-outcomes.cjs`.
 - `js/mascot/mascot-loader.js` loads the chat after app entry or when a reader opens it.
 - `js/mascot/amr-art.js` maps tool IDs to full-body frames in `assets/companion/`. The browser loads each WebP sheet on demand.
 - `js/mascot/companion-sprites.js` chooses poses for the current tool, section, Cairo weather, calendar and reader interactions.
