@@ -61,6 +61,20 @@ const gestures = {
   thanks: clip('amr-motion-delight', '01234567', [100, 120, 150, 190, 260, 420, 520, 240], 5),
   headphones: clip('motion/headphones', '012', [420, 380, 520], 2),
   'headphones-off': clip('motion/headphones', '7', [1200], 7),
+  // Answers to what a visitor does on the page.
+  'scroll-rush': clip('motion/scroll-rush', '01234567', [160, 150, 300, 440, 280, 320, 420, 560], 3),
+  'catch-book': clip('motion/download-catch', '01234567', [240, 280, 240, 600, 620, 170, 900, 500], 6),
+  'keep-quote': clip('motion/copy-quote', '01234567', [200, 170, 210, 520, 420, 290, 380, 650], 7),
+  'lights-off': clip('motion/light-switch', '0123', [240, 240, 520, 1100], 3),
+  'lights-on': clip('motion/light-switch', '4567', [240, 240, 520, 1100], 7),
+  popcorn: clip('motion/trailer-popcorn', '01234567', [420, 320, 620, 560, 620, 560, 850, 650], 7),
+  goodbye: clip('motion/goodbye-return', '0123', [240, 280, 760, 1000], 2),
+  'glad-return': clip('motion/goodbye-return', '4567', [240, 280, 380, 900], 7),
+  'knock-glass': clip('motion/tap-glass', '0121234567', [200, 190, 130, 100, 160, 480, 420, 480, 560, 560], 6),
+  // He leans towards what the mouse rests on, then presents it. The sheet
+  // leans left, so the other side is its mirror.
+  ...Object.fromEntries(['left','right'].flatMap(side => Object.entries({up:2, middle:3, down:4}).map(([level, look]) =>
+    ['spot-'+side+'-'+level, {...clip('motion/lean-look', '01'+look+'567', [110, 160, 560, 760, 480, 360], look), mirror:side === 'right'}]))),
   sleepy: clip('motion/sleep', '101', [500, 1650, 900], 0),
   wake: clip('motion/sleep', '567', [450, 900, 950], 7),
   online: clip('executive/dialogue', '3703', [200, 250, 145, 560], 3),
@@ -78,7 +92,7 @@ const repeatContact = {
 }
 for (const track of Object.values(repeatContact)) track.repeat = true
 
-// The four films drawn as one continuous movement. Frame 0 is number 1 in the
+// The longer films drawn as one continuous movement. Frame 0 is number 1 in the
 // artist's notes. Without a loop, the last frame holds until the next pose.
 function film(sheet, frames, timing, loop, mirror) {
   return {...clip('motion/' + sheet, frames, timing, Number(frames.at(-1))), loop, mirror}
@@ -371,7 +385,7 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
   let destroyed = false, visible = false, motion = false, stopMotion
   let listening = false
   let current, timer, held, upgrade, press, rig, lids, lastRelease, latest
-  let ignoreClickUntil = 0
+  let ignoreClickUntil = 0, taps = 0, lastTap = -Infinity
   rigReady.then(ready => {
     if (ready && !destroyed && !document.hidden) upgrade?.()
     upgrade = undefined
@@ -531,8 +545,8 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
     }
   }
   function menu(event) { if (press) event.preventDefault() }
-  const canNotice = () => expressive() && visible && !destroyed && !document.hidden &&
-    !button.inert && !press && current?.pose === 'rest' &&
+  const canNotice = over => expressive() && visible && !destroyed && !document.hidden &&
+    !button.inert && !press && (current?.pose === 'rest' || !!over && current?.pose === over) &&
     !document.activeElement?.matches('textarea, input, select, [contenteditable]') &&
     !document.querySelector('dialog[open]')
   // A long pause ends in a yawn and a nap. Any sign of the reader wakes him.
@@ -665,8 +679,19 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
 
   return {
     react,
-    // A page cue may only replace rest, never a result, a voice or a held pose.
+    // A page cue may only replace rest or the cue named here, never a result,
+    // a voice or a held pose.
     free: canNotice,
+    // Counts taps on Amr himself. On the third quick one he knocks back.
+    tapped() {
+      const now = performance.now()
+      taps = now - lastTap < 1000 ? taps + 1 : 1
+      lastTap = now
+      if (taps < 3 || !expressive() || held || press || current?.pose === 'think') return false
+      taps = 0
+      react('knock-glass')
+      return true
+    },
     // The hand that picks him up outranks everything except a voice or a dialog.
     liftable: () => style === 'playful' && expressive() && visible && !destroyed && !button.inert &&
       (!held || held === 'doze') && !document.querySelector('dialog[open]'),

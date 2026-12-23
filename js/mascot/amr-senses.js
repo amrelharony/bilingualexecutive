@@ -18,7 +18,7 @@
         const dx = to.left + to.width / 2 - from.left - from.width / 2;
         const dy = to.top + to.height / 2 - from.top - from.height * .35;
         const angle = Math.atan2(-dy, Math.abs(dx)) * 180 / Math.PI;
-        return 'point-' + (dx < 0 ? 'left' : 'right') + '-' + (angle > 22 ? 'up' : angle < -18 ? 'down' : 'middle');
+        return 'spot-' + (dx < 0 ? 'left' : 'right') + '-' + (angle > 22 ? 'up' : angle < -18 ? 'down' : 'middle');
     }
     const visible = box => box.width && box.height && box.bottom > 0 && box.right > 0 && box.top < innerHeight && box.left < innerWidth;
     const download = link => link.hasAttribute('download') || /\.(?:pdf|epub)$/i.test(link.pathname || '');
@@ -67,14 +67,24 @@
             target = el;
             dwell = setTimeout(() => { if (target === el && el.isConnected) show('point', el); }, 320);
         });
-        on(document, 'pointerdown', release);
+        // Remember a pressed control. He has no need to point at it again.
+        on(document, 'pointerdown', () => clearTimeout(dwell));
 
         on(document, 'click', event => {
             const el = event.target.closest?.('a[href],button');
             if (!el || el.closest(own)) return;
             // The first word of thanks waits until pointerdown has cleared the stage.
             if (el.matches('a[href]') && download(el)) setTimeout(() => cue('take', {caption:'Enjoy the book.'}), 60);
-            else if (el.matches('[data-amr-watch]')) setTimeout(() => cue('watch'), 60);
+            // The same button can close the trailer again.
+            else if (el.matches('[data-amr-watch]')) {
+                // Opening it can scroll the page. Ask again once that is over.
+                const tries = [60, 700, 1500];
+                (function next() {
+                    if (!tries.length) return;
+                    const wait = tries.shift();
+                    setTimeout(() => { if (el.getAttribute('aria-expanded') !== 'false' && !cue('watch')) next(); }, wait);
+                })();
+            }
         });
         on(document, 'copy', event => {
             if (event.isTrusted && !event.target?.closest?.(field)) setTimeout(() => cue('copy'), 60);
@@ -110,10 +120,14 @@
             if (!pane || pane.clientHeight < innerHeight * .6 || pane.closest?.('dialog')) return;
             const now = performance.now(), top = pane.scrollTop;
             let run = panes.get(pane);
-            if (!run || now - run.at > 450) run = {from:run?.top ?? top, since:now, fast:false};
+            if (!run || now - run.at > 450) run = {from:run?.top ?? 0, since:now, steps:0, fast:false};
             run.at = now;
+            run.steps++;
             if (now - run.since > 1100) { run.from = top; run.since = now; }
-            if (Math.abs(top - run.from) > innerHeight * 1.6) run.fast = true;
+            // On a short page, most of its length at once is already a rush.
+            const far = Math.max(innerHeight * 1.1, Math.min(innerHeight * 1.6, (pane.scrollHeight - pane.clientHeight) * .6));
+            // A link that jumps down the page scrolls it in one step.
+            if (run.steps > 2 && Math.abs(top - run.from) > far) run.fast = true;
             const down = top >= (run.top ?? top);
             run.top = top;
             panes.set(pane, run);
@@ -139,6 +153,7 @@
             clearTimeout(away);
             away = setTimeout(() => cue('leave'), 250);
         });
+        on(document.documentElement, 'pointerleave', event => { if (event.target === document.documentElement) release(); });
         on(document.documentElement, 'pointerenter', () => clearTimeout(away));
         let hiddenAt;
         on(document, 'visibilitychange', () => {
@@ -148,11 +163,14 @@
         return {cue, stop() { stop.abort(); release(); clearTimeout(settle); clearTimeout(away); }};
     }
     // Book 2 and the plain pages draw Amr with human-ai/amr-figure.js.
-    const clips = {take:'thanks', watch:'watch', copy:'highlight', rush:'windswept', end:'approve', leave:'peek', back:'wave'};
+    const clips = {take:'catch-book', watch:'popcorn', copy:'keep-quote', rush:'scroll-rush', end:'approve', leave:'goodbye', back:'glad-return'};
     function figurePlayer(figure, speak, style) {
+        let last = '';
         return (kind, {pose, caption, dark}) => {
-            if (['quiet','professional'].includes(style()) || !figure.free()) return false;
-            figure.react(pose || (kind === 'theme' ? dark ? 'look-around' : 'thanks' : clips[kind]));
+            // The mouse rests on a link before it is clicked. The click may cut that short.
+            if (['quiet','professional'].includes(style()) || !figure.free(urgent.has(kind) ? last : '')) return false;
+            last = pose || (kind === 'theme' ? dark ? 'lights-off' : 'lights-on' : clips[kind]);
+            figure.react(last);
             speak(caption);
             return true;
         };
@@ -162,7 +180,7 @@
     // Book 1 and the welcome page. AmrStage still owns the figure, so a drag,
     // a hold, a running tool or a dialog always comes before one of these.
     if (!window.AmrLife || !window.AmrStage) return;
-    const poses = {take:'delight', watch:'present', copy:'highlight', rush:'windswept', end:'save-place', hello:'wave'};
+    const poses = {take:'catch-book', watch:'popcorn', copy:'keep-quote', rush:'scroll-rush', end:'save-place', hello:'wave'};
     const welcome = () => window.AmrStage.welcome;
     function answer(kind, {pose, caption}) {
         const life = window.AmrLife;

@@ -109,7 +109,7 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
   }
   // Pointing, fast scrolling, copying, downloads and coming back. Chat works without it.
   mountCarry(avatar,figure,{onLift:()=>speak('')})
-  import('../js/mascot/amr-senses.js?v=2').then(()=>{
+  import('../js/mascot/amr-senses.js?v=3').then(()=>{
     const answer = window.AmrSenses.figurePlayer(figure,speak,()=>style)
     window.AmrSenses.start({figure:()=>avatar,listen:figure.listen,play:(...cue)=>{
       const played = answer(...cue)
@@ -159,7 +159,7 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
     react(filed ? 'save-card' : flipped ? 'reveal' : 'open-card', filed || flipped)
     track()
   })
-  document.addEventListener('play',e=>{ if (e.target.matches('video')) react('watch') },true)
+  document.addEventListener('play',e=>{ if (e.target.matches('video')) react('popcorn') },true)
   const offlineNote = 'Offline. Use the guidance and practice already loaded on this page.'
   window.addEventListener('offline',()=>{ if (dialog.open) note.textContent = offlineNote })
   window.addEventListener('online',()=>{ if (note.textContent===offlineNote) note.textContent='' })
@@ -505,7 +505,9 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
   })
   summon.onclick = () => open()
   avatar.onclick = () => {
+    const knocked = figure.tapped()
     if (!dialog.open) return open()
+    if (knocked) return
     resetPanels()
     input.focus()
   }

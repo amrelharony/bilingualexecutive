@@ -231,7 +231,7 @@ const sequences = [
     ['thinking', 'think', all], ['cheer', 'cheer', all]
 ];
 
-// The four films, by the numbers in the artist's notes.
+// The twelve films, by the numbers in the artist's notes.
 const films = [
     ['walk-right', 'walk', all], ['walk-left', 'walk', all, true],
     ['lifted', 'carry', '133234'], ['drag-right', 'carry', '32'], ['drag-left', 'carry', '34'],
@@ -240,7 +240,13 @@ const films = [
     ['fly-right', 'carry', '25'], ['fly-left', 'carry', '45'], ['fall', 'carry', '5'],
     ['land', 'carry', '678'], ['touch-down', 'carry', '67'],
     ['doze', 'sleep', '1234343434345'], ['wake', 'sleep', '678'],
-    ['headphones', 'headphones', '1234565456547'], ['headphones-on', 'headphones', '4565456547'], ['headphones-off', 'headphones', '8']
+    ['headphones', 'headphones', '1234565456547'], ['headphones-on', 'headphones', '4565456547'], ['headphones-off', 'headphones', '8'],
+    ['scroll-rush', 'scroll-rush', all], ['catch-book', 'download-catch', all], ['keep-quote', 'copy-quote', all],
+    ['lights-off', 'light-switch', '1234'], ['lights-on', 'light-switch', '5678'], ['popcorn', 'trailer-popcorn', all],
+    ['goodbye', 'goodbye-return', '1234'], ['glad-return', 'goodbye-return', '5678'], ['hello-again', 'goodbye-return', '58'],
+    ['knock-glass', 'tap-glass', '1232345678'],
+    ...['left','right'].flatMap(side => [['up',3],['middle',4],['down',5]].map(([level, look]) =>
+        ['spot-' + side + '-' + level, 'lean-look', '12' + look + '678', side === 'right']))
 ];
 // Their first versions. The shoe tap still uses the landing sheet.
 const originals = ['carry','swing','fall','fly','land','walk','rest'];

@@ -184,11 +184,11 @@ test('Book 2 restores missing interface files together without using legacy scri
   const waitUntil = job=>pending.push(job)
   handlers.install({waitUntil})
   await assert.rejects(pending.pop(),/Missing book download/)
-  assert.equal(stores.get('human-ai-interface-v31').size,0)
+  assert.equal(stores.get('human-ai-interface-v32').size,0)
   landing += '<a href="leading-human-ai-teams.pdf" download>Download PDF</a>'
   handlers.install({waitUntil})
   await Promise.all(pending)
-  const snapshot = stores.get('human-ai-interface-v31')
+  const snapshot = stores.get('human-ai-interface-v32')
   assert.ok(snapshot.has(root) && snapshot.has(root+'labs.js') && snapshot.has(root+'scene.js') && snapshot.has(root+'mentor.js'))
   const size = snapshot.size
   const read = file=>{

@@ -151,7 +151,7 @@ test('Temperament sets quiet intervals and nap time, and a mouse wake still perm
     assert.equal(f.actions.length,count);
 });
 
-test('A return after two minutes waves only on the same calm page and leaves longer returns to the Office',()=>{
+test('A return after two minutes is greeted only on the same calm page and leaves longer returns to the Office',()=>{
     for(const status of ['same','account','navigation','too-long','cautious','tool','covered']){
         const f=page();
         f.document.hidden=true;f.document.send('visibilitychange');
@@ -163,7 +163,7 @@ test('A return after two minutes waves only on the same calm page and leaves lon
         if(status==='covered')f.cover(true);
         if(status==='cautious')f.window.AmrToolActivity={lastOutcome:()=>({tone:'caution'})};
         f.advance(500);
-        assert.deepEqual(f.actions,status==='same'?['wave']:[],status);
+        assert.deepEqual(f.actions,status==='same'?['glad-return']:[],status);
     }
 });
 
@@ -192,7 +192,7 @@ test('A mouse briefly crossing the edge does nothing, leaving and returning get 
     f.root.send('pointerleave',mouse);
     f.advance(365);
     f.root.send('pointerenter',mouse);
-    assert.deepEqual(f.actions,['corner-peek','curious-return']);
+    assert.deepEqual(f.actions,['goodbye','hello-again']);
     f.root.send('pointerleave',mouse);
     f.advance(500);
     assert.equal(f.actions.length,2);
@@ -211,7 +211,7 @@ test('End of a long page points inward once after scroll settle, cancelling on r
         scroll(300);scroll(798);f.window.send('hashchange');f.advance(600);
         assert.deepEqual(f.actions,[]);
         scroll(795);f.advance(510);
-        assert.deepEqual(f.actions,[side==='left'?'point-right-up':'point-left-up']);
+        assert.deepEqual(f.actions,[side==='left'?'spot-right-up':'spot-left-up']);
         scroll(350);scroll(796);f.advance(550);
         assert.equal(f.actions.length,1);
     }
@@ -231,7 +231,7 @@ test('Copy and theme cues respect cooldown, active work, privacy and motion pref
             f.window.send('theme-changed',{detail:'dark'});
             f.advance(650);
         }
-        assert.deepEqual(f.actions,state==='playful'?['highlight']:[],state);
+        assert.deepEqual(f.actions,state==='playful'?['keep-quote']:[],state);
     }
     const f=page();
     f.window.send('theme-changed',{detail:'light'});
@@ -239,7 +239,7 @@ test('Copy and theme cues respect cooldown, active work, privacy and motion pref
     assert.deepEqual(f.actions,[]);
     f.window.send('theme-changed',{detail:'dark'});
     f.advance(620);
-    assert.deepEqual(f.actions,['time-night']);
+    assert.deepEqual(f.actions,['lights-off']);
 });
 
 test('A recent settings theme change waits for dismissal and never follows into a task',()=>{
@@ -254,7 +254,7 @@ test('A recent settings theme change waits for dismissal and never follows into 
         if(state==='tool') f.pose('tool-roi');
         if(state==='route') f.window.send('hashchange');
         f.advance(650);
-        assert.deepEqual(f.actions,state==='recent'?['time-night']:[],state);
+        assert.deepEqual(f.actions,state==='recent'?['lights-off']:[],state);
     }
 });
 
@@ -397,12 +397,22 @@ test('Unhurried reading and recent keys lengthen the pause after an ambient cue'
         }
         const leave=()=>{f.root.send('pointerleave',{pointerType:'mouse'});f.advance(350);};
         leave();
-        assert.equal(f.actions.includes('corner-peek'),['skim','pause'].includes(activity),activity);
+        assert.equal(f.actions.includes('goodbye'),['skim','pause'].includes(activity),activity);
         if (f.actions.length===1) {
             f.advance(8300);
             leave();
-            assert.equal(f.actions.at(-1),'corner-peek',activity);
+            assert.equal(f.actions.at(-1),'goodbye',activity);
         }
+    }
+});
+
+test('A theme switch may cut short his pointing at the button, and nothing else',()=>{
+    for (const [pose,cut] of [['spot-left-up',true],['catch-book',false]]) {
+        const f=page();
+        assert.ok(f.window.AmrLife.offer(pose,{priority:5,duration:2300}));
+        f.window.send('theme-changed',{detail:'dark'});
+        f.advance(700);
+        assert.deepEqual(f.actions,cut?[pose,'lights-off']:[pose]);
     }
 });
 
@@ -411,11 +421,11 @@ test('A copy and a theme switch are answered at once, even in the middle of unhu
     f.window.send('offline');
     f.advance(3000);
     f.document.send('copy',{isTrusted:true,target:{closest:q=>q==='#app-content'}});
-    assert.equal(f.actions.at(-1),'highlight');
+    assert.equal(f.actions.at(-1),'keep-quote');
     f.advance(2500);
     f.window.send('theme-changed',{detail:'dark'});
     f.advance(600);
-    assert.equal(f.actions.at(-1),'time-night');
+    assert.equal(f.actions.at(-1),'lights-off');
 });
 
 test('Sustained writing is acknowledged only after leaving a safe field on the same page',()=>{
@@ -521,7 +531,8 @@ test('Quick settings can hide the page briefly. Only acknowledge a recent matchi
         f.document.hidden=false;f.document.send('visibilitychange');
         if(state==='typing')f.document.send('keydown');
         f.advance(1000);
-        assert.deepEqual(f.actions,['lost','delayed'].includes(state)?['feel-concerned-1']:[],state);
+        // Twelve seconds away is long enough for a welcome instead.
+        assert.deepEqual(f.actions,['lost','delayed'].includes(state)?['feel-concerned-1']:state==='expired'?['glad-return']:[],state);
     }
 });
 

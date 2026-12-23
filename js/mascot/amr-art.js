@@ -219,10 +219,11 @@
     // map is checked against every original. A sheet loads only when it is used.
     for (const sheet of ['carry','swing','fall','fly','land','walk','rest'])
         register('motion-' + sheet, eight.map(i => 'motion-' + sheet + '-' + (i + 1)));
-    // Four films drawn as one continuous movement each. Orders use the numbers
+    // Twelve films drawn as one continuous movement each. Orders use the numbers
     // printed in the artist's notes, 1 to 8. They bring their own eyes, hands
     // and ground line, so the joint map and the portraits leave them alone.
-    for (const sheet of ['walk','carry','sleep','headphones'])
+    for (const sheet of ['walk','carry','sleep','headphones','scroll-rush','download-catch','copy-quote',
+        'light-switch','trailer-popcorn','goodbye-return','lean-look','tap-glass'])
         register('film-' + sheet, eight.map(i => 'film-' + sheet + '-' + (i + 1)), 4, 'motion/' + sheet);
     function film(pose, sheet, order, timing, { loop = -1, still = 0, mirror = false } = {}) {
         clips.set(pose, { cells:[...order].map(n => frames.get('film-' + sheet + '-' + n)), timing, loop, still, mirror, film:true });
@@ -248,6 +249,23 @@
     film('headphones', 'headphones', '1234565456547', [420,380,520,...beat], { loop:3, still:2 });
     film('headphones-on', 'headphones', '4565456547', beat, { loop:0, still:1 });
     film('headphones-off', 'headphones', '8', [1200]);
+    // Answers to what a visitor does on the page.
+    film('scroll-rush', 'scroll-rush', '12345678', [160,150,300,440,280,320,420,560], { still:3 });
+    film('catch-book', 'download-catch', '12345678', [240,280,240,600,620,170,900,500], { still:6 });
+    film('keep-quote', 'copy-quote', '12345678', [200,170,210,520,420,290,380,650], { still:7 });
+    film('lights-off', 'light-switch', '1234', [240,240,520,1100], { still:3 });
+    film('lights-on', 'light-switch', '5678', [240,240,520,1100], { still:3 });
+    film('popcorn', 'trailer-popcorn', '12345678', [420,320,620,560,620,560,850,650], { still:7 });
+    film('goodbye', 'goodbye-return', '1234', [240,280,760,1000], { still:2 });
+    film('glad-return', 'goodbye-return', '5678', [240,280,380,900], { still:3 });
+    film('hello-again', 'goodbye-return', '58', [240,760], { still:1 });
+    film('knock-glass', 'tap-glass', '1232345678', [200,190,130,100,160,480,420,480,560,560], { still:5 });
+    // He leans towards what the mouse rests on, then presents it. The sheet
+    // leans left, so the other side is its mirror.
+    for (const side of ['left','right'])
+        for (const [level, look] of [['up',3],['middle',4],['down',5]])
+            film('spot-' + side + '-' + level, 'lean-look', '12' + look + '678', [110,160,560,760,480,360],
+                { still:2, mirror:side === 'right' });
     clip('coffee', 'coffee', [380,230,300,420,560,300,360,380], { still:3 });
     clip('lunch', 'lunch', [420,245,300,440,520,340,420,380], { still:3 });
     clip('tool-input', 'write', [260,380], { order:[2,3], still:1 });

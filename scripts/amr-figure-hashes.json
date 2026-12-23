@@ -283,5 +283,13 @@
   "tool-actions/workingsoftware": "51f481a65307ad20a63804b8828db89f77530d5c5d0b46cc1804eef067b8043b",
   "tool-actions/zombieproj": "56e69151153da2a9a39ff1ad9b88a342fe685b1d34cbeb00c0c1d7da064c8971",
   "tool-actions/zombieroom": "b5e1a77570104bf4431af8cd803b3d69c71df1a378053a6c2177186a3736f7bc",
-  "tool-actions/zombiescrum": "f5f727729398fd8f85bf0f0560c4efd7e2bf0ddf43fef76488cb856f2076ee7f"
+  "tool-actions/zombiescrum": "f5f727729398fd8f85bf0f0560c4efd7e2bf0ddf43fef76488cb856f2076ee7f",
+  "motion/scroll-rush": "7d288f34fd4021e1db8700ce334da8808e029ca7ba1a1c821d5b67c6f470ae98",
+  "motion/download-catch": "961720ed667fae32b8790ef5f0f4155fa8a170c12a48ad999f44e1d08e0f3c37",
+  "motion/copy-quote": "32a7c37e078118e80f7a830717062e3135ec196ea51cca8ae845246af439db4c",
+  "motion/light-switch": "54760ddba457360dc7d5cdf5aa635d41cceadc41bc3e5c340e2ffa3ead9c02fc",
+  "motion/trailer-popcorn": "744c094a2ff0168a60e44f0de4e29470da28256857dbe0c207d4c39e2b37ba26",
+  "motion/goodbye-return": "a63f2edd598b43633fc316f2e8b492e7feee0e2d5934a5358f91daf59e48cbae",
+  "motion/lean-look": "7ee560df0260b6ed5d460a2fba75454aef328e692264dcc2168027163ac0f1dc",
+  "motion/tap-glass": "6fb7a3166282b6e2d173ba19e738120c57560e0d049c522275e9b9bc14376463"
 }

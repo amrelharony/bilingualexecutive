@@ -48,7 +48,7 @@ test('book gallery uses complete native clips and checks seasonal eligibility ag
     const {w}=stage();
     const gallery=w.AmrGallery;
     const all=gallery.list();
-    assert.equal(all.length,163);
+    assert.equal(all.length,175);
     for(const id of ['wave-back','high-five-together','friendly-pat','shoe-hop','pickup-wave','pickup-book']) {
         assert.ok(all.find(scene=>scene.id===id)?.tip,id+' has gesture instructions');
     }
@@ -98,12 +98,12 @@ test('return greetings measure actual hidden time and are dropped after input or
         assert.deepEqual(f.seen,[]);
     }
     const f=stage('playful');f.step(68000);f.hide(true);f.step(1400);f.hide(false);f.step(400);
-    assert(!f.seen.includes('welcome-back'));
+    assert(!f.seen.includes('glad-return'));
     for(const event of ['pointerdown','navigate','return']){
         f.hide(true);f.step(65000);f.hide(false);
         if(event==='navigate')f.w.AmrPose.current={pose:'academy'};
         if(event==='pointerdown')f.send({type:'pointerdown',target:{closest:()=>null}});
-        f.step(500);assert.equal(f.seen.includes('welcome-back'),event==='return');
+        f.step(500);assert.equal(f.seen.includes('glad-return'),event==='return');
     }
 });
 test('all tools keep their own correction props, never stamp checks on warnings and settle before timeout',()=>{

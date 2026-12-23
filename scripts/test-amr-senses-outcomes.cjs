@@ -13,10 +13,11 @@ function target(extra={}) {
         send(type,event={}) { for (const run of listeners.get(type)||[]) run({type,...event}); }
     },extra);
 }
-function element({box=rect(100,100),say,href,own=false,download=false,watch=false,button=false}={}) {
+function element({box=rect(100,100),say,href,own=false,download=false,watch=false,button=false,expanded=null}={}) {
     const el = {
         dataset:say?{amrSay:say}:{}, isConnected:true, pathname:href||'',
         getBoundingClientRect:()=>box, hasAttribute:name=>name==='download'&&download,
+        getAttribute:name=>name==='aria-expanded'?expanded:null,
         matches:q=>q==='a[href]'?!!href:q==='[data-amr-watch]'?watch:false,
         closest:q=>q.startsWith('#amr-page-companion')?(own?el:null):
             q==='[data-amr-say]'?(say?el:null):q.startsWith('a[href]')?(href||button||say?el:null):null
@@ -57,12 +58,12 @@ test('Amr points at what the mouse rests on, and speaks its caption once',()=>{
     f.hover(link,319);
     assert.equal(f.cues.length,0);
     f.advance(1);
-    assert.deepEqual(f.cues,[['point','point-left-up','Start here.']]);
+    assert.deepEqual(f.cues,[['point','spot-left-up','Start here.']]);
     f.advance(8000);
     f.hover(plain);
     f.advance(8000);
     f.hover(link);
-    assert.deepEqual(f.cues.slice(1),[['point','point-right-up',''],['point','point-left-up','']]);
+    assert.deepEqual(f.cues.slice(1),[['point','spot-right-up',''],['point','spot-left-up','']]);
 });
 test('Passing over links, touch contact, Amr himself and a busy Amr start nothing',()=>{
     const f=page();
@@ -78,7 +79,7 @@ test('Passing over links, touch contact, Amr himself and a busy Amr start nothin
 test('A caption that could not play is kept for the next time',()=>{
     const f=page({free:false}),link=element({say:'Start here.'});
     f.hover(link); f.hover(element()); f.free=true; f.hover(link);
-    assert.deepEqual(f.cues,[['point','point-left-up','Start here.']]);
+    assert.deepEqual(f.cues,[['point','spot-left-up','Start here.']]);
 });
 test('Downloads and trailers get an answer straight after another cue',()=>{
     const f=page();
@@ -104,11 +105,54 @@ test('Only a fast scroll is a rush, and a slow read to the end is an end',()=>{
     for (let top=0;top<=900;top+=150) h.scroll(r,top);
     assert.deepEqual(h.cues.map(c=>c[0]),['end']);
 });
+test('Most of a short page at once is a rush, a link that jumps down the page is not',()=>{
+    const f=page(),short={...pane(),scrollHeight:2600};
+    f.scroll(short,400,800,1200);
+    assert.deepEqual(f.cues.map(c=>c[0]),['rush']);
+    const g=page();
+    g.scroll(pane(),6000);
+    assert.deepEqual(g.cues,[]);
+});
+test('A control that was just pressed is not pointed at again',()=>{
+    const f=page(),button=element({button:true});
+    f.hover(button,100);
+    f.document.send('pointerdown',{target:button});
+    f.hover(button,2000);
+    assert.deepEqual(f.cues,[]);
+    f.hover(element({href:'/other'}));
+    assert.deepEqual(f.cues.map(c=>c[0]),['point']);
+});
+test('Popcorn waits for the page to settle, and closing the trailer brings none',()=>{
+    const f=page();
+    f.free=false;
+    f.document.send('click',{target:element({button:true,watch:true,expanded:'true'})});
+    f.advance(100); f.free=true; f.advance(700);
+    assert.deepEqual(f.cues.map(c=>c[0]),['watch']);
+    f.advance(9000);
+    f.document.send('click',{target:element({button:true,watch:true,expanded:'false'})});
+    f.advance(4000);
+    assert.equal(f.cues.length,1);
+});
+test('In Book 2 a click may cut short his pointing, and nothing else',()=>{
+    const f=page(),seen=[];
+    let busy='';
+    const play=f.window.AmrSenses.figurePlayer({free:over=>!busy||busy===over,react:pose=>seen.push(pose)},()=>{},()=>'playful');
+    assert.ok(play('point',{pose:'spot-left-up'}));
+    busy='spot-left-up';
+    assert.equal(play('rush',{}),false);
+    assert.ok(play('take',{}));
+    busy='talk';
+    assert.equal(play('copy',{}),false);
+    busy='';
+    for (const dark of [true,false]) play('theme',{dark});
+    for (const kind of ['leave','back','watch','copy','rush']) play(kind,{});
+    assert.deepEqual(seen,['spot-left-up','catch-book','lights-off','lights-on','goodbye','glad-return','popcorn','keep-quote','scroll-rush']);
+});
 test('On a phone a described control is introduced when the page settles on it',()=>{
     const spot=element({say:'All 13 chapters.',box:rect(40,300)}),below=element({say:'Later.',box:rect(40,790)});
     const f=page({spots:[below,spot]});
     f.scroll(pane(),100,160);
-    assert.deepEqual(f.cues,[['arrive','point-left-middle','All 13 chapters.']]);
+    assert.deepEqual(f.cues,[['arrive','spot-left-middle','All 13 chapters.']]);
     f.advance(20000);
     f.scroll(pane(),100,160);
     assert.equal(f.cues.length,1);

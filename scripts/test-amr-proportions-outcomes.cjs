@@ -21,7 +21,7 @@ const {layout, replacement, master, draw, clear} = window.AmrProportions;
 test('Every pose has an ordered projection or keeps its original geometry', () => {
     let count = 0, mapped = 0;
     for (const file of Object.keys(sheets)) {
-        // The four films are shown exactly as drawn.
+        // The twelve films are shown exactly as drawn.
         if (file.startsWith('motion/')) { assert.equal(layout(file,0),undefined); continue; }
         const cells = spec.atlases[file] ? Buffer.from(spec.atlases[file],'base64').length / 7 : 8;
         for (let i = 0; i < cells; i++) {

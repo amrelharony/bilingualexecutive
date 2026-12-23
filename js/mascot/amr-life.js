@@ -105,6 +105,8 @@
     const cues = new Map();
     // A theme switch or a copy is the visitor's own action, so it is always answered.
     const requested = new Set(['lights','copy']);
+    // So are leaving and coming back, even on a page that is drawing slowly.
+    const visits = new Set(['peek','return']);
     const urgent = new Set(['offline','online','low','charging','return','help',...requested]);
     let readingSince, lastScroll = -Infinity, lastKey = -Infinity;
     function gap(now, temperament=window.AmrInteractions?.temperament?.()) {
@@ -123,9 +125,9 @@
         // A connection or battery recovery can follow its own alert before
         // the shared interval elapses. Never displace an active gesture.
         if (urgent.has(key)) {
-            if (playing?.until > now) return false;
+            if (playing?.until > now && !(requested.has(key) && playing.pose.startsWith('spot-'))) return false;
         } else if (now-lastCue < (key === lastCueName ? 60000 : gap(now))) return false;
-        if (!offer(pose,{duration,caption,priority:requested.has(key) ? 5 : 1})) return false;
+        if (!offer(pose,{duration,caption,priority:requested.has(key) ? 5 : visits.has(key) ? 4 : 1})) return false;
         lastCue = now;
         lastCueName = key;
         cues.set(key,now);
@@ -519,7 +521,7 @@
     document.addEventListener('copy', event => {
         if (!event.isTrusted || !event.target?.closest?.('#app-content') ||
             event.target.closest('input,textarea,[contenteditable],dialog')) return;
-        cue('copy','highlight',1300,30000);
+        cue('copy','keep-quote',2840,30000);
     });
     let peekTimer, endTimer, themeTimer, peeking = false;
     const ended = new Set();
@@ -776,13 +778,13 @@
     root.addEventListener?.('pointerleave', event => {
         if (event.pointerType !== 'mouse' || event.relatedTarget || !available()) return;
         clearTimeout(peekTimer);
-        peekTimer = setTimeout(()=>{peeking = cue('peek','corner-peek',1500,45000);},350);
+        peekTimer = setTimeout(()=>{peeking = cue('peek','goodbye',2280,45000);},350);
     });
     root.addEventListener?.('pointerenter', event => {
         if (event.pointerType !== 'mouse') return;
         clearTimeout(peekTimer);
-        if (peeking && playing?.pose === 'corner-peek' && available())
-            offer('curious-return',{duration:800});
+        if (peeking && playing?.pose === 'goodbye' && available())
+            offer('hello-again',{duration:1000,priority:5});
         peeking = false;
     });
 
@@ -810,8 +812,7 @@
     function showTheme() {
         clearTimeout(themeTimer);
         themeTimer = setTimeout(()=>{
-            const pose = theme === 'dark' ? 'device-dark' : 'device-light';
-            cue('lights',window.AmrMoments?.catalog?.[pose] ? pose : theme === 'dark' ? 'time-night' : 'weather-clear',2100,5000);
+            cue('lights',theme === 'dark' ? 'lights-off' : 'lights-on',2100,5000);
         },600);
     }
     window.addEventListener('theme-changed', event => {
@@ -852,7 +853,7 @@
             const position = stage?.closest?.('#amr-page-companion')?.dataset;
             if (!position || position.edge === 'top' || !atEnd()) return;
             const side = position.side === 'left' ? 'right' : 'left';
-            if (cue('end','point-'+side+'-up',1200,120000)) ended.add(route);
+            if (cue('end','spot-'+side+'-up',2430,120000)) ended.add(route);
         },500);
     },{capture:true,passive:true});
     function resetSenses() {
@@ -904,11 +905,11 @@
             hiddenAt=undefined;
             lastAction = Date.now();
             const current=window.AmrPose?.current;
-            if (mode==='playful' && elapsed >= 60000 && elapsed < 1800000 && current && !current.pose.startsWith('tool-')) {
+            if (mode==='playful' && elapsed >= 12000 && elapsed < 1800000 && !current?.pose.startsWith('tool-')) {
                 unanswered=0;
                 greetingTimer=setTimeout(()=>{
                     if (window.AmrPose?.current===current)
-                        cue('return',elapsed > 120000 ? 'wave' : 'welcome-back',1650);
+                        cue('return','glad-return',1800);
                 },350);
             }
         }

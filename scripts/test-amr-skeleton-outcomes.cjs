@@ -114,7 +114,7 @@ test('Each registered atlas cell including replacements and running has a measur
     const sheets=new Set(),poses=new Set();
     for(const cell of all) {
         const bind=rig.bind(cell);
-        // The four films bring their own movement and are never bent.
+        // The twelve films bring their own movement and are never bent.
         if(cell.file.startsWith('motion/')) {assert.equal(bind,undefined,cell.frame);continue;}
         assert.ok(bind,cell.frame);
         assert.equal(bind.p.length,13);
