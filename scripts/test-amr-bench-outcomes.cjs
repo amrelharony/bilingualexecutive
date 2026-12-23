@@ -74,13 +74,18 @@ test('a press is answered at once, and hammering the same button makes him knock
     assert.equal(s.played.length,count,'the knock is not cut short');
 });
 
-test('he keeps moving while the visitor thinks, but not after a poor result or outside a tool',()=>{
+test('he keeps moving while the visitor thinks, seriously after a poor result, and only beside a tool',()=>{
     const s=bench();
     s.tick(40000);
     assert.ok(s.played.length>=4 && s.played.length<=9,s.played.length+' in 40 seconds');
     assert.ok(new Set(s.played).size>=3);
+    const done=bench();
+    done.go('tool-roi');done.tick(1400);done.go('tool-result');done.tick(6000);
+    assert.equal(done.played.length,1,'the result has the stage');
+    done.go('tool-roi');done.tick(2900);
+    assert.equal(done.played.length,2,'then he goes back to his prop');
     const sorry=bench({cautious:true});sorry.tick(40000);
-    assert.deepEqual(sorry.played,[]);
+    assert.ok(sorry.played.length>=4 && sorry.played.every(id=>/^bench-(study|test)-roi$/.test(id)),sorry.played.join());
     for (const pose of ['tool-input','tool-result','thinking','living','forge']) {
         const p=bench({pose});p.click(p.node('control'));p.over(p.node('slider'));p.tick(40000);
         assert.deepEqual(p.played,[],pose);

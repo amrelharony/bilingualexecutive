@@ -12,7 +12,9 @@
     const picture='canvas,svg,table,[role=img],[data-tool-result],[aria-live]';
     // Two answers for each kind of thing, so the same one never plays twice running.
     const answers={slider:['test','reach'], field:['study','reach'], control:['reach','show'], picture:['show','study'],
-        idle:['study','show','test','weigh']};
+        idle:['study','show','test','weigh'],
+        // After a poor result he looks into it. Nothing he does then is cheerful.
+        serious:['study','test']};
     const turns=new Map();
     const mode=() => window.AmrLife?.mode;
     const lively=() => mode()==='playful', willing=() => lively() || mode()==='balanced';
@@ -96,21 +98,22 @@
     },{passive:true,capture:true});
 
     // Nobody works for a minute without moving. The gaps are never the same.
-    function wait() {
+    // Once a result has been shown he goes back to his prop sooner.
+    function wait(soon) {
         clearTimeout(idleTimer);
         if (!lively() || !resting() || document.hidden) return;
-        const calm=window.AmrBehavior?.economy?.() ? 1.8 : 1;
         idleTimer=setTimeout(()=>{
-            if (performance.now()-last>4500 && !window.AmrLife.cautious()) answer('idle');
+            if (performance.now()-last>4500) answer(window.AmrLife.cautious() ? 'serious' : 'idle');
             wait();
-        },(3800+5600*Math.random())*calm);
+        },soon===true ? 1400+1400*Math.random() : 3800+5600*Math.random());
     }
     const introduced=new Set();
-    let introduction;
+    let introduction, shown=false;
     window.addEventListener('amr-pose-change',()=>{
         const id=resting();
         clearTimeout(introduction);
-        wait();
+        wait(shown);
+        shown=window.AmrPose?.current?.pose==='tool-result';
         if (!id || introduced.has(id) || !willing()) return;
         // On the first visit he shows what the tool is about.
         introduction=setTimeout(()=>{ if (resting()===id && play('show')) introduced.add(id); },1300);
