@@ -1007,7 +1007,7 @@
         }
         const moving=contact || pointer || u<1 || rig.gait || rig.air;
         s.interval=window.AmrBehavior?.economy?.() ? (moving ? 74 : 142) :
-            follow || Math.abs(tilt-s.shoulder)>.025 ? 32 : contact || pointer ? 36 : moving ? 46 : 81;
+            follow || Math.abs(tilt-s.shoulder)>.025 || contact || pointer || moving ? 32 : 48;
     }
     function tick(now) {
         clock=0;

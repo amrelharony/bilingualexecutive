@@ -161,6 +161,27 @@
         }
         return pose;
     }
+    // Small moments beside an open tool, drawn from the same six cells: rest,
+    // reach, use, present, approve and inspect. None of them claims a result.
+    const moments = {
+        reach:['1', [1050], ['reach']],
+        test:['121', [230,640,300], ['reach','adjust','settle']],
+        press:['121', [90,340,210], ['reach','press','settle']],
+        show:['13', [200,1350], ['reach','present']],
+        study:['5', [1700], ['inspect']],
+        weigh:['1513', [240,1250,220,900], ['reach','inspect','reach','present']]
+    };
+    function bench(id, kind) {
+        const pose = 'bench-' + kind + '-' + id;
+        if (!clips.has(pose)) {
+            const tracks = moments[kind] && toolCells(id);
+            if (!tracks) return;
+            const [order, timing, moves] = moments[kind];
+            clips.set(pose, {cells:[...order].map(i => frames.get(tracks.names[i])), timing, still:0, loop:-1,
+                motions:moves.map(move => ({move, side:'right', level:.62}))});
+        }
+        return {pose, duration:clips.get(pose).timing.reduce((sum, ms) => sum + ms, 0)};
+    }
     function propTrack(id, kind, tone, activity) {
         if (kind !== 'tool-input' && kind !== 'tool-result') return;
         const tracks = toolCells(id);
@@ -339,6 +360,7 @@
         const state = selections.get(sprite);
         const extra = state?.clip?.inserts?.[state.index];
         if (extra && state.available?.has(extra.url) && !stillMode()) cell = extra;
+        const flow = stillMode() || saver ? null : window.AmrFlow?.before(sprite);
         if (sprite.dataset.atlas !== cell.atlas) {
             sprite.style.backgroundImage = 'url("' + cell.url + '")';
             sprite.style.backgroundSize = cell.size;
@@ -358,7 +380,7 @@
         const beat=state?.index || 0;
         const quiet=stillMode() || saver;
         const active=portraits?.supports(name);
-        const surface=window.AmrProportions?.draw(sprite,cell,source,beat,!!bind || active || cell.file?.startsWith('motion/'));
+        const surface=window.AmrProportions?.draw(sprite,cell,source,beat,!!bind || active || cell.file?.startsWith('motion/'),!bind || active);
         const redraw=() => {
             if (selections.get(sprite)===state && state.index===beat) draw(sprite,cell,pose,mirror);
         };
@@ -379,12 +401,15 @@
         window.AmrStudio?.draw(sprite, cell, pose, stillMode(), source);
         // The gallery shows unwarped source illustrations. Speech updates
         // the same canvas directly from the book's existing word clock.
-        const liveRig=painted && (state.clip?.portrait || repaint) ? null : bind;
+        // A repainted portrait stands differently from the sheet it replaces,
+        // so the joints measured on that sheet would only distort it.
+        const liveRig=painted ? null : bind;
         skeleton?.draw(sprite,liveRig,surface,pose,state?.clip,beat,painted ? false : mirror);
         window.AmrMoments?.draw(sprite,state?.clip,state?.index,pose,stillMode());
         window.AmrContext?.draw(sprite,state?.clip,state?.index,pose,stillMode());
         window.AmrStories?.draw(sprite,state?.clip,state?.index,pose,stillMode());
         window.AmrPacks?.draw(sprite,state?.clip,state?.index,pose,stillMode());
+        window.AmrFlow?.after(sprite,flow,state?.clip?.timing[beat]);
     }
     function pause(state) {
         clearTimeout(state.timer);
@@ -400,6 +425,7 @@
         const state = selections.get(sprite);
         if (!state) {
             if (!replacing) {
+                window.AmrFlow?.clear(sprite);
                 window.AmrStudio?.clear(sprite);
                 window.AmrProportions?.clear(sprite);
             }
@@ -412,7 +438,10 @@
         window.AmrEffects?.clear(sprite);
         window.AmrCharacter?.clear(sprite);
         window.AmrStudio?.clear(sprite,replacing);
-        if (!replacing) window.AmrProportions?.clear(sprite);
+        if (!replacing) {
+            window.AmrFlow?.clear(sprite);
+            window.AmrProportions?.clear(sprite);
+        }
     }
     function advance(state) {
         const { clip, sprite, pose } = state;
@@ -430,7 +459,7 @@
             state.index = next;
             draw(sprite, clip.cells[next], pose, clip.mirror);
             advance(state);
-        }, clip.timing[state.index]);
+        }, window.AmrFlow?.vary(clip.timing[state.index]) ?? clip.timing[state.index]);
     }
     const observer = new IntersectionObserver(entries => {
         for (const entry of entries) {
@@ -622,7 +651,7 @@
         const length = clip?.timing.reduce((sum, ms) => sum + ms, 0) || 2200;
         return {thumbnail, duration: Math.max(1600, Math.min(6500, length + 550))};
     }
-    window.AmrArt = { paint, preview, demonstration, joints, collections,
+    window.AmrArt = { paint, preview, demonstration, bench, joints, collections,
         playing: sprite => !!selections.get(sprite)?.timer, has: pose => clips.has(pose) || frames.has(pose), cancel, warm, warmTool,
         replay: sprite => restart(selections.get(sprite)) };
 })();

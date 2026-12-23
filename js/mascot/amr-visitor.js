@@ -11,7 +11,7 @@ const saved = key => { try { return localStorage.getItem(key) } catch { return n
 async function join() {
   if (saved('amr-page-visible') === 'false') return
   const [{mountFigure}, {mountCarry}] = await Promise.all([
-    import('../../human-ai/amr-figure.js'), import('./amr-carry.js?v=1'), import('./amr-senses.js?v=3')])
+    import('../../human-ai/amr-figure.js'), import('./amr-carry.js?v=1'), import('./amr-senses.js?v=4')])
   const style = ['professional', 'quiet'].includes(saved('amr-style')) ? saved('amr-style') : 'playful'
   const host = note('aside', 'amr-visitor')
   host.setAttribute('aria-label', 'Amr, your guide to the books')

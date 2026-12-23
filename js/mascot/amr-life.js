@@ -119,15 +119,26 @@
             !/^(tool-|thinking$|reading$|cheer$)/.test(window.AmrPose?.current?.pose || '') &&
             !document.querySelector('#app-options-panel:not([style*="display: none"]):focus-within');
     }
+    // With a tool open he still answers what the visitor does to the page. The
+    // pastimes, the weather and the naps wait until the tool is put away.
+    const atWork = new Set(['lights','copy','peek','return','offline','online']);
+    const besideTool = () => mode === 'playful' && !document.hidden && !reduced.matches && !!window.AmrStage.work &&
+        /^tool-(?!(?:input|result)$)/.test(window.AmrPose?.current?.pose || '');
     function cue(key, pose, duration, cooldown = 60000, caption = '') {
         const now = Date.now();
-        if (!available() || now - (cues.get(key) ?? -Infinity) < cooldown) return false;
+        const working = atWork.has(key) && besideTool();
+        if (!working && !available() || now - (cues.get(key) ?? -Infinity) < cooldown) return false;
         // A connection or battery recovery can follow its own alert before
         // the shared interval elapses. Never displace an active gesture.
         if (urgent.has(key)) {
             if (playing?.until > now && !(requested.has(key) && playing.pose.startsWith('spot-'))) return false;
         } else if (now-lastCue < (key === lastCueName ? 60000 : gap(now))) return false;
-        if (!offer(pose,{duration,caption,priority:requested.has(key) ? 5 : visits.has(key) ? 4 : 1})) return false;
+        const priority = requested.has(key) ? 5 : visits.has(key) ? 4 : 1;
+        if (working) {
+            const length = Math.max(duration,window.AmrArt?.preview?.(pose)?.duration || 0);
+            if (!window.AmrStage.work(pose,length,true)) return false;
+            playing = {pose,priority,until:now+length};
+        } else if (!offer(pose,{duration,caption,priority})) return false;
         lastCue = now;
         lastCueName = key;
         cues.set(key,now);
@@ -776,15 +787,17 @@
     }
     const root = document.documentElement;
     root.addEventListener?.('pointerleave', event => {
-        if (event.pointerType !== 'mouse' || event.relatedTarget || !available()) return;
+        if (event.pointerType !== 'mouse' || event.relatedTarget || !available() && !besideTool()) return;
         clearTimeout(peekTimer);
         peekTimer = setTimeout(()=>{peeking = cue('peek','goodbye',2280,45000);},350);
     });
     root.addEventListener?.('pointerenter', event => {
         if (event.pointerType !== 'mouse') return;
         clearTimeout(peekTimer);
-        if (peeking && playing?.pose === 'goodbye' && available())
-            offer('hello-again',{duration:1000,priority:5});
+        if (peeking && playing?.pose === 'goodbye') {
+            if (besideTool()) window.AmrStage.work('hello-again',1000,true);
+            else if (available()) offer('hello-again',{duration:1000,priority:5});
+        }
         peeking = false;
     });
 
@@ -905,7 +918,7 @@
             hiddenAt=undefined;
             lastAction = Date.now();
             const current=window.AmrPose?.current;
-            if (mode==='playful' && elapsed >= 12000 && elapsed < 1800000 && !current?.pose.startsWith('tool-')) {
+            if (mode==='playful' && elapsed >= 12000 && elapsed < 1800000 && !/^tool-(?:input|result)$/.test(current?.pose)) {
                 unanswered=0;
                 greetingTimer=setTimeout(()=>{
                     if (window.AmrPose?.current===current)

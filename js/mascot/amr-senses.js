@@ -184,6 +184,9 @@
     const welcome = () => window.AmrStage.welcome;
     function answer(kind, {pose, caption}) {
         const life = window.AmrLife;
+        // With a tool open, only a fast scroll is for him. amr-bench.js has the rest.
+        if (kind === 'rush' && life.mode === 'playful' && /^tool-(?!(?:input|result)$)/.test(window.AmrPose?.current?.pose || ''))
+            return !!window.AmrStage.work?.(poses.rush, window.AmrArt?.preview?.(poses.rush)?.duration || 2600, true);
         if (!['playful','balanced'].includes(life.mode) || life.cautious() || window.AmrRest?.active ||
             /^(?:tool-|thinking$|reading$|cheer$)/.test(window.AmrPose?.current?.pose || '')) return false;
         // The workspace already answers copying and the end of a page.

@@ -270,7 +270,7 @@
         g.restore();
     }
     const original={x:[[0,0],[192,192]],y:[[0,0],[256,256]]};
-    function draw(sprite,cell,image,beat=0,skinned=false) {
+    function draw(sprite,cell,image,beat=0,skinned=false,finished=false) {
         const plan=cell.file && (layout(cell.file,cell.index) || (skinned && original));
         if (!plan || !image?.naturalWidth) return clear(sprite);
         let pair=layers.get(sprite);
@@ -284,7 +284,10 @@
         const [u,v]=cell.position.split(' ').map(parseFloat);
         const sx=Math.round(u*(image.naturalWidth-192*scale)/100);
         const sy=Math.round(v*(image.naturalHeight-256*scale)/100);
-        const resolution=skinned && (scale<=1 || sprite.clientHeight<=155 || window.AmrBehavior?.economy?.()) ? 1 : 2;
+        // The joint mesh is redrawn many times a second, so it stays small. A
+        // finished drawing is painted once and can use every pixel of the screen.
+        const small=finished ? sprite.clientHeight*(window.devicePixelRatio || 1)<=230 : scale<=1 || sprite.clientHeight<=155;
+        const resolution=skinned && (small || window.AmrBehavior?.economy?.()) ? 1 : 2;
         if (pair.canvas.width!==192*resolution) {
             pair.canvas.width=192*resolution;pair.canvas.height=256*resolution;
         }

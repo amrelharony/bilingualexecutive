@@ -11,6 +11,17 @@
 .amr-page-sprite[data-skeleton] {padding-top:0!important}
 [data-skeleton][data-articulated] {animation:none}
 .amr-page-sprite[data-skeleton] .amr-lid-anchor {transform-origin:0 0}
+/* A finished drawing held for a moment still breathes and sways over its shoes.
+   Drawings with joints of their own move through amr-skeleton.js instead. */
+@media (prefers-reduced-motion:no-preference) {
+    [data-breathes] > canvas:not(.amr-ghost) {
+        transform-origin:50% 96%;
+        animation:amr-breath 3.9s ease-in-out infinite,amr-lean 9.7s ease-in-out infinite;
+    }
+    [data-amr-mode=quiet] [data-breathes] > canvas {animation:none}
+    @keyframes amr-breath {0%,100%{scale:1 1} 42%{scale:1.003 1.009}}
+    @keyframes amr-lean {0%,100%{rotate:0deg} 23%{rotate:.55deg} 61%{rotate:-.5deg} 80%{rotate:-.1deg}}
+}
 .amr-lid-anchor {display:none}
 @media (prefers-reduced-motion:no-preference) {
     .amr-page-sprite .amr-lid-anchor {

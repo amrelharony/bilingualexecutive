@@ -12,6 +12,7 @@ const extras={
     'amr-repairs':'418078e04a0b7748640d91b22ed3ae260c41700ca508cbf2389f9924e4ce1a08',
     'amr-repairs-b':'8c9e8e4f2c59ee40f105f8616c30a5ca829d6ee385645be39f2503a5dcf57cc4',
     'amr-run':'afc355ab3bad5431d6df9d37b9e8c6cdc54e856df014967ffc7d10eb8369e688',
+    // Pages opened before the standing figure arrived still ask for this one.
     rig10:'d797bc243975ba42560b37c270b8c170cd5b857207f0310bc96ad66751d806c5'
 };
 const read=name=>readFileSync(join(root,'js/mascot/amr-'+name+'.js'),'utf8');

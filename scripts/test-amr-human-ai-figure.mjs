@@ -28,7 +28,7 @@ function restingRig(view, chapter) {
 }
 
 test('Resting lids match the measured eyes and leave the page-turn and downward glances alone', () => {
-  for (const view of ['read','academy','tools','radar']) {
+  for (const view of ['tools','radar']) {
     const rig = restingRig(view, 0)
     assert.match(blinkTransform(rig), /^translate\([\d.%-]+,[\d.%-]+\) rotate\([\d.-]+rad\) scaleX\([\d.]+\)$/)
     assert.equal(blinkTransform({...rig, fixedEyes:true}), undefined)
@@ -38,8 +38,33 @@ test('Resting lids match the measured eyes and leave the page-turn and downward 
   assert.equal(blinkTransform(window.AmrSkeleton.bind(cellAt('life/reading',0),true)), undefined)
 })
 
-test('Press targets follow illustrated heads and hands across the reader, Academy and all tools', () => {
-  for (const view of ['read','academy','tools','radar','forge']) {
+test('He stands and breathes beside a chapter and keeps his prop beside a tool', () => {
+  for (let chapter=0; chapter<=13; chapter++) for (const view of ['read','academy']) {
+    const {rest} = repertoire(chapter,view)
+    assert.equal(rest.file,'motion/stand')
+    // The standing sheet holds parts, so it must never be drawn as a cell.
+    assert.equal(restingRig(view,chapter),undefined)
+    // Head, ear, hand and shoe of the standing figure, without a joint map.
+    assert.equal(pressPose(93/192,40/256),'pat')
+    assert.equal(pressPose(66/192,56/256),'ear')
+    assert.equal(pressPose(62/192,165/256),'high-five')
+    assert.equal(pressPose(80/192,236/256),'shoe')
+  }
+  for (const view of ['tools','radar','forge']) {
+    const poses = repertoire(4,view)
+    for (const name of ['press','show','study','test','weigh']) {
+      const track = poses['bench-'+name]
+      assert.equal(track.file,poses.rest.file)
+      assert.equal(track.motions.length,track.frames.length)
+      assert.ok(!track.frames.includes('4'),'approval belongs to a real result')
+      assert.equal(track.phase,undefined)
+    }
+  }
+  assert.equal(repertoire(4,'read')['bench-show'],undefined)
+})
+
+test('Press targets follow illustrated heads and hands across all tools', () => {
+  for (const view of ['tools','radar','forge']) {
     for (let chapter=0; chapter<=13; chapter++) {
       const rig = restingRig(view,chapter)
       const [x,y] = rig.p[0]
@@ -63,7 +88,6 @@ test('Each chapter uses its own tool for focus, work, approval and inspection', 
     for (const track of [read, write, approve, caution]) assert.equal(track.file, rest.file)
     assert.deepEqual([read.still, write.still, approve.still, caution.still], [1, 2, 4, 5])
     assert.equal(repertoire(chapter, 'read').watch.file, rest.file)
-    assert.equal(repertoire(chapter, 'academy').rest.file, 'life/study')
     for (const area of ['radar', 'forge']) assert.equal(repertoire(chapter, area).rest.file, rest.file)
   }
   assert.equal(props.size, 13)

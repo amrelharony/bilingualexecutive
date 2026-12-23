@@ -40,6 +40,16 @@
   pointer-events: none;
 }
 
+/* A finished drawing held for a moment still breathes and sways over its shoes.
+   Drawings with joints of their own move through amr-skeleton.js instead. */
+@media (prefers-reduced-motion:no-preference) {
+    [data-breathes] > canvas:not(.amr-ghost) {
+        transform-origin:50% 96%;
+        animation:amr-breath 3.9s ease-in-out infinite,amr-lean 9.7s ease-in-out infinite;
+    }
+    @keyframes amr-breath {0%,100%{scale:1 1} 42%{scale:1.003 1.009}}
+    @keyframes amr-lean {0%,100%{rotate:0deg} 23%{rotate:.55deg} 61%{rotate:-.5deg} 80%{rotate:-.1deg}}
+}
 @supports (mask-image: radial-gradient(black, transparent)) {
 @media (prefers-reduced-motion: no-preference) {
   /* Book 1's two eyelid cutouts follow the existing head joint. The

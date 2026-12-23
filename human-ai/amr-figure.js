@@ -2,9 +2,16 @@
 // Book 2 has its own page lifecycle, so it doesn't start Book 1's app controllers.
 // A slow joint map must never block chat, tapping or the first illustration.
 const rigReady = Promise.all([
-  import('../js/mascot/amr-proportions.js?v=11-1'),
-  import('../js/mascot/amr-skeleton.js?v=gyro-7')
+  import('../js/mascot/amr-proportions.js?v=stand-1'),
+  import('../js/mascot/amr-skeleton.js?v=stand-1'),
+  // The figure at rest and the joins between drawings.
+  import('../js/mascot/amr-stand.js?v=stand-1'),
+  import('../js/mascot/amr-studio.js?v=stand-1'),
+  import('../js/mascot/amr-flow.js?v=1')
 ]).then(() => true, () => false)
+// Wait a moment for the living figure rather than swap drawings on screen.
+const standReady = Promise.race([rigReady, new Promise(resolve => setTimeout(resolve, 1500, false))])
+const standing = 'motion/stand'
 let portraits
 const portraitReady = typeof HTMLCanvasElement === 'function' &&
   import('../assets/amr-279/renderer.js').then(api => portraits = api, () => null)
@@ -129,10 +136,8 @@ function repertoire(chapter, view) {
   const [prop, move] = props[chapter - 1] || (tool ? directories[view] : [])
   const file = prop && 'tool-actions/' + prop
   const rest = tool ? clip(file, '0', [], 0)
-    : view === 'academy' ? clip('life/study', '1', [], 1)
-    // Face the reader between actions. The lowered eyelids and open book
-    // belong to the page-turn action rather than a permanent closed gaze.
-    : clip('life/reading', '0', [], 0)
+    // Between actions he stands, breathes and looks at the reader.
+    : clip(standing, '0', [], 0)
   const poses = { ...gestures, ...window.AmrGyroArt?.tracks, rest, pickup: gestures.wave }
   if (file) {
     poses.watch = clip(file, '0123', [190, 350, 750, 850], 3)
@@ -147,6 +152,14 @@ function repertoire(chapter, view) {
       // Neither operation is evidence that the result improved.
       poses['save-card'] = clip(file,'1230',[180,350,470,320],2)
       poses.compare = clip(file,'01210',[160,310,475,355,260],2)
+      // What he does between edits and results. None of it claims an outcome.
+      for (const [name, frames, timing, moves] of [
+        ['press', '121', [90, 340, 210], ['reach', 'press', 'settle']],
+        ['show', '13', [200, 1350], ['reach', 'present']],
+        ['study', '5', [1700], ['inspect']],
+        ['test', '121', [230, 640, 300], ['reach', move, 'settle']],
+        ['weigh', '1513', [240, 1250, 220, 900], ['reach', 'inspect', 'reach', 'present']]
+      ]) poses['bench-' + name] = {...clip(file, frames, timing, Number(frames[0])), motions:moves.map(move => ({move, side:'right', level:.62}))}
       poses['save-card'].motions = ['reach',move,'present','settle'].map(move => ({move,side:'right',level:.68}))
       poses.compare.motions = ['reach','inspect','compare','inspect','settle'].map(move => ({move,side:'right',level:.74}))
     }
@@ -422,9 +435,22 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
     }
     if (name && !portraits && portraitReady) portraitReady.then(api => { if (api?.supports(name)) redraw() })
     function draw() {
-      const {AmrProportions, AmrSkeleton} = window
+      const {AmrProportions, AmrSkeleton, AmrStudio, AmrFlow} = window
+      const flow = still ? null : AmrFlow?.before(sprite)
+      if (track.file === standing) {
+        lids?.remove()
+        lids = rig = upgrade = undefined
+        AmrSkeleton.clear(sprite)
+        AmrProportions.clear(sprite)
+        delete sprite.dataset.amr279
+        sprite.style.background = ''
+        AmrStudio.draw(sprite, {atlas:'studio-rig'}, 'living', still, image)
+        AmrFlow.after(sprite, flow)
+        return
+      }
+      AmrStudio?.clear(sprite)
       const ready = AmrProportions && AmrSkeleton
-      const surface = ready && AmrProportions.draw(sprite, cell, image, beat, true)
+      const surface = ready && AmrProportions.draw(sprite, cell, image, beat, true, !!portraits?.supports(name) || track.file.startsWith('motion/'))
       const painted = surface && portraits?.paint(surface.canvas, {
         name, slot, beat, file:track.file, timing:track.timing, quiet:still
       }, redraw)
@@ -435,7 +461,8 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
         'url("' + image.src + '") ' + cell.position + ' / ' + cell.cols * 100 + '% 200% no-repeat'
       lids?.remove()
       lids = undefined
-      rig = ready && AmrSkeleton.bind(cell, still)
+      const joints = ready && AmrSkeleton.bind(cell, still)
+      rig = joints
       const transform = !painted && pose === 'rest' && surface && blinkTransform(rig)
       if (transform) {
         lids = document.createElement('span')
@@ -445,7 +472,9 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
         lids.append(mask)
         sprite.append(lids)
       }
-      if (ready) AmrSkeleton.draw(sprite, rig, surface, pose, track, beat, !!track.mirror)
+      // A repainted portrait stands differently from the measured sheet.
+      if (ready) AmrSkeleton.draw(sprite, painted ? null : joints, surface, pose, track, beat, !!track.mirror)
+      AmrFlow?.after(sprite, flow, track.timing[beat])
       upgrade = ready ? undefined : redraw
     }
     draw()
@@ -460,7 +489,7 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
       if (held === 'talk' && last) paint(image, pose, track, 0)
       else if (!still && !last) paint(image, pose, track, beat + 1)
       else play('rest')
-    }, still ? 1800 : track.timing[beat])
+    }, still ? 1800 : window.AmrFlow?.vary(track.timing[beat]) ?? track.timing[beat])
   }
 
   async function play(pose) {
@@ -469,8 +498,14 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
     const track = held ? sustained[held] : pose === 'rest' && listening && expressive() ? music : press?.pose === pose ? press.track : poses[pose]
     const request = current = { pose, held }
     const requested = performance.now()
-    const image = await load(track.file)
+    const [image, steady] = await Promise.all([load(track.file), track.file === standing ? standReady : true])
     if (destroyed || current !== request) return
+    if (!steady) {
+      // Without the shared drawing code he keeps the plain illustration.
+      const plain = await load('life/reading')
+      if (plain && !destroyed && current === request) paint(plain, pose, clip('life/reading', '0', [], 0), 0)
+      return
+    }
     if (pose.startsWith('gyro-') && (performance.now()-requested>1800 || !turnAllowed())) return play('rest')
     if (image) paint(image, pose, track, 0)
     else if (pose !== 'rest') react('rest')
@@ -545,9 +580,19 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
     }
   }
   function menu(event) { if (press) event.preventDefault() }
+  // Beside a tool a field keeps its focus long after the typing has stopped.
+  // There he waits for a pause in the typing, not for the focus to leave.
+  let lastEdit = -Infinity
+  const touchKeyboard = matchMedia('(pointer: coarse)')
+  function writing() {
+    const field = document.activeElement
+    if (!field?.matches('textarea, input, select, [contenteditable]')) return false
+    if (!poses['bench-show']) return true
+    const text = field.matches('textarea, [contenteditable], input:not([type=range], [type=checkbox], [type=radio])')
+    return text && touchKeyboard.matches || performance.now() - lastEdit < (text ? 2600 : 900)
+  }
   const canNotice = over => expressive() && visible && !destroyed && !document.hidden &&
-    !button.inert && !press && (current?.pose === 'rest' || !!over && current?.pose === over) &&
-    !document.activeElement?.matches('textarea, input, select, [contenteditable]') &&
+    !button.inert && !press && (current?.pose === 'rest' || !!over && current?.pose === over) && !writing() &&
     !document.querySelector('dialog[open]')
   // A long pause ends in a yawn and a nap. Any sign of the reader wakes him.
   let sleepTimer
@@ -601,8 +646,28 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
   }
   let idleTimer, selectionTimer, endTimer, completed = false, noticedOffline = false
   let lastHighlight = -Infinity
+  let benchTimer, benchTurn = 0
+  const beside = ['show', 'study', 'test', 'weigh']
+  function handle() {
+    clearTimeout(benchTimer)
+    if (!poses['bench-show'] || style !== 'playful' || !expressive() || document.hidden) return
+    benchTimer = setTimeout(() => {
+      if (canNotice() && !listening && performance.now() - lastActivity > 3500) react('bench-' + beside[benchTurn++ % beside.length])
+      handle()
+    }, 3800 + 5600 * Math.random())
+  }
+  // A press is answered at once, unless the tool itself reports something.
+  function pressed(event) {
+    if (!poses['bench-press'] || !event.target.closest?.('button, summary, label, select, [role=button], [role=radio], [role=tab]') ||
+      event.target.closest('.mentor-dock, #mentor-chat, dialog, nav, header')) return
+    setTimeout(() => {
+      if (canNotice(/^(?:spot|bench)-/.test(current?.pose) ? current.pose : '')) react('bench-press')
+    }, 70)
+  }
   function activity(event) {
     lastActivity=performance.now()
+    if (event?.type === 'input' || event?.type === 'keydown') lastEdit = lastActivity
+    handle()
     rouse(event)
     tire()
     if (current?.pose.startsWith('gyro-')) react('rest')
@@ -651,6 +716,7 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
     clearTimeout(timer)
     current = undefined
     window.AmrSkeleton?.clear(sprite)
+    window.AmrStudio?.clear(sprite)
     if (!document.hidden) play(held || 'rest')
   }
   const observer = new IntersectionObserver(entries => {
@@ -669,6 +735,7 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
   button.addEventListener('contextmenu', menu, {signal:listeners.signal})
   for (const type of ['pointerdown', 'keydown', 'input']) document.addEventListener(type, activity, options)
   document.addEventListener('pointermove', stir, options)
+  document.addEventListener('click', pressed, options)
   document.addEventListener('selectionchange', selection, options)
   window.addEventListener('scroll', scroll, options)
   window.addEventListener('offline', connection, options)
@@ -728,12 +795,15 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
       listeners.abort()
       clearTimeout(timer)
       clearTimeout(idleTimer)
+      clearTimeout(benchTimer)
       clearTimeout(sleepTimer)
       clearTimeout(selectionTimer)
       clearTimeout(endTimer)
       syncMotion()
       observer.disconnect()
+      window.AmrFlow?.clear(sprite)
       window.AmrSkeleton?.clear(sprite)
+      window.AmrStudio?.clear(sprite)
       window.AmrProportions?.clear(sprite)
       sheets.clear()
       figure.remove()

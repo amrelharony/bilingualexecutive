@@ -166,7 +166,7 @@
     // or a hold timer fires. Sensor tracking must not move him under a finger.
     const eligible = () => !drag && !glide && visible() && !companion.dataset.yielding && !companion.dataset.scrolling &&
         !document.activeElement?.matches(editor) && performance.now() >= readUntil;
-    const busy = () => !!(drag || glide || important() || local && localSource !== 'life');
+    const busy = () => !!(drag || glide || important() || local && !['life','bench'].includes(localSource));
     function corner() {
         if (!userPosition) return 'auto';
         const {x,y}=userPosition;
@@ -180,7 +180,26 @@
         else return false;
         return true;
     }
-    window.AmrStage = Object.freeze({ eligible, busy, indicate, place:placeCorner, corner,
+    // Beside an open tool he answers with the prop he is holding. A field can
+    // keep its focus long after the visitor stopped typing, so wait for a pause
+    // in the typing and not for the focus to leave. Typing, results, scrolling
+    // and a hand on him all come first.
+    let lastEdit = -Infinity;
+    for (const type of ['input','keydown']) document.addEventListener(type, event => {
+        if (event.target?.closest?.(editor)) lastEdit = performance.now();
+    }, {capture:true, passive:true});
+    const touchKeyboard = matchMedia('(pointer: coarse)');
+    function work(pose, duration, urgent) {
+        const field = document.activeElement, now = performance.now();
+        const writing = field?.matches?.('textarea,[contenteditable=true],[role=textbox],input:not([type=range],[type=checkbox],[type=radio],[type=button],[type=submit])');
+        if (!ambient.startsWith('tool-') || important() || !visible() || !animated() || drag || glide ||
+            companion.dataset.scrolling || now < readUntil || now - lastEdit < (writing ? 2600 : 900) ||
+            writing && touchKeyboard.matches || local && !(urgent && localSource === 'bench') ||
+            !window.AmrArt?.has(pose)) return false;
+        gesturePose(pose, duration, 'bench');
+        return true;
+    }
+    window.AmrStage = Object.freeze({ eligible, busy, indicate, work, place:placeCorner, corner,
         get inWorkspace() { return inWorkspace; },
         get welcome() { return onWelcome && !companion.hidden; },
         listen,
@@ -203,8 +222,9 @@
         if (companion.hidden) return;
         // Keep the prop in hand. Tracking during a tool never swaps in a bare-handed body.
         // The skeleton already follows the eyes. Keep the body and its props
-        // when a pointer crosses an ambient or section illustration.
-        const tracking = window.AmrStudio && animated() && ambient==='idle';
+        // when a pointer crosses an ambient or section illustration. With
+        // motion reduced the same figure stands still.
+        const tracking = window.AmrStudio && ambient==='idle';
         const glance = !window.AmrStudio && gaze && (playful() || ambient === 'idle') &&
             !ambient.startsWith('tool-') && !important();
         const music = listening && !important() && !ambient.startsWith('tool-') && animated() && 'headphones-on';

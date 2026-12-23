@@ -109,7 +109,7 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
   }
   // Pointing, fast scrolling, copying, downloads and coming back. Chat works without it.
   mountCarry(avatar,figure,{onLift:()=>speak('')})
-  import('../js/mascot/amr-senses.js?v=3').then(()=>{
+  import('../js/mascot/amr-senses.js?v=4').then(()=>{
     const answer = window.AmrSenses.figurePlayer(figure,speak,()=>style)
     window.AmrSenses.start({figure:()=>avatar,listen:figure.listen,play:(...cue)=>{
       const played = answer(...cue)
