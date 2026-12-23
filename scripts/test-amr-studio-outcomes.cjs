@@ -208,7 +208,7 @@ test('Speech shapes respond to consonants, interior vowels and punctuation',()=>
 test('Only verified resting portraits blink, and the overlay leaves before tool use',()=>{
     const win={};
     const document={createElement:()=>({style:{},setAttribute(){},append(){},remove(){actor.child=null;}})};
-    const actor={classList:{contains:()=>true},appendChild(node){this.child=node;}};
+    const actor={dataset:{},classList:{contains:()=>true},appendChild(node){this.child=node;}};
     const ctx={window:win,document,navigator:{}};
     vm.runInNewContext(read('amr-character'),ctx);
     const source=read('amr-art').replace('window.AmrArt = {','window.cells=frames;window.AmrArt = {');
@@ -259,7 +259,9 @@ test('V5 production targets count reusable performances separately from tool cho
     check('Expressions',groups.Expressions,40);
     check('Eye movements',groups.Attention,36);
     check('Gestures',groups['Hand gestures'],60);
-    check('Physics',groups.Motion,45);
+    // Carrying, falling, landing and walking are single films. Force changes
+    // their pace, not their drawings, so each one counts once.
+    check('Physics',groups.Motion,24);
     check('Coaching and learning',groups.Coaching,55);
     check('Collectibles',secrets,50);
     check('Body movement',ids.filter(id=>groups['At the controls'].includes(id) ||

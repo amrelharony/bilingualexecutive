@@ -165,7 +165,7 @@
         sequence('tea','day','4567',[225,420,530,810],'steam');
         sequence('dry-umbrella','weather','0121213',[160,245,140,160,145,220,460],'rain');
         sequence('warm-hands','weather','456767',[230,300,255,270,240,560],'snow');
-        reprise('sleepy','doze','01234567',[260,210,260,320,360,420,500,660],'sleep');
+        reprise('sleepy','doze','101',[500,1650,900],'sleep');
         reprise('lunch-break','lunch','0123434567',[280,220,255,230,440,240,360,285,240,320]);
         sequence('hint','coach','0123',[240,295,460,710],'hint');
         sequence('reassure','coach','456',[295,240,710]);

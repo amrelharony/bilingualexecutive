@@ -10,8 +10,9 @@ test('Full sprite quality gate checks the signed artwork and every installed per
     assert.equal(stats.tools,163);
     assert.equal(stats.plans,stats.tools*4*11);
     assert.ok(stats.sheets>=285&&stats.bindings>=1813&&stats.entries>=2375);
+    // Carrying, walking and sleeping are films now, with no joints to bend between keys.
     assert.equal(stats.poses,2*stats.bindings);
-    assert.ok(stats.clips>=1030&&stats.transitions>=14471&&stats.studio>=6);
+    assert.ok(stats.clips>=1030&&stats.transitions>=14250&&stats.studio>=6);
 });
 
 test('The gate detects a reversed cell and a drifting edge',()=>{

@@ -158,13 +158,9 @@
     }
     function stand(respond=false) {
         if (!restPose) return;
-        const prior = restPose;
         restPose = '';
         stage.dispatchEvent(new Event('amr-rest-stop'));
-        if (respond) {
-            if (prior === 'doze') posture('wake',850);
-            else posture('straighten',1150);
-        }
+        if (respond) posture('wake',2300);
     }
     // Reuse the Office greeting's prior visit. On a first morning visit the
     // stretch replaces the normal pastime instead of adding a second greeting.
@@ -188,11 +184,11 @@
         return pose;
     }
     function playfulIdle(now) {
-        if (step >= 4 || step < 2 && resting()) return;
+        if (step >= 3 || step < 2 && resting()) return;
         const h = new Date(now).getHours();
         const temperament = window.AmrInteractions?.temperament?.();
         const pace = (h >= 23 || h < 5 ? .6 : 1) * (phoneAtRest ? .4 : 1) * (temperament?.pace || 1);
-        const at = [sceneDelay,45000*pace,120000*pace,240000*pace];
+        const at = [sceneDelay,45000*pace,90000*pace];
         // Skip a pastime if the next action is already a yawn.
         // Planning to skip a late pastime must not mark a gesture as played.
         // Otherwise a tool returning to rest can erase the validation timer.
@@ -202,7 +198,7 @@
         const due = Math.max(lastAction + at[target],target < 2 ? lastCue + gap(now,temperament) :
             (playing?.until || 0) + 40);
         if (due > now) { idleTimer = setTimeout(idle,due-now); return; }
-        if (!available() || !restPose && window.AmrStage.busy()) {
+        if (!available() || window.AmrStage.listening || !restPose && window.AmrStage.busy()) {
             stand();
             step = 0;
             lastAction = now;
@@ -214,8 +210,7 @@
             if (step === 0 ? cue('pastime',pastime(),3050,120000) : cue('yawn','sleepy',3050)) unanswered++;
         } else {
             stand();
-            const pose = step === 2 ? 'edge-seat' : 'doze';
-            if (posture(pose)) restPose = pose;
+            if (posture('doze')) restPose = 'doze';
         }
         step++;
         playfulIdle(now);
@@ -650,7 +645,7 @@
         if (prior) {
             if (now - lastAction > 300000) return;
             stand();
-            step = prior === 'edge-seat' ? 2 : 3;
+            step = 2;
         }
         const shown = cue(key,offline ? 'feel-concerned-1' : 'agree',offline ? 1550 : 1300,cooldown);
         if (shown) noticed = offline;

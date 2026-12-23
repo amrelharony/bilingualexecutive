@@ -127,3 +127,17 @@ test('Typing, a hidden tab, a script copy and an unchanged theme are left alone'
     f.document.hidden=false; f.document.send('visibilitychange'); f.advance(500);
     assert.deepEqual(f.cues.map(c=>c[0]),['theme','copy','back']);
 });
+test('Amr listens while any recording plays and stops when the last one ends',()=>{
+    const f=page(),heard=[];
+    f.window.AmrSenses.start({figure:()=>null,play:()=>false,listen:on=>heard.push(on)});
+    const audio=()=>Object.assign(new EventTarget(),{tagName:'AUDIO'}),first=audio(),second=audio();
+    f.document.send('play',{target:{tagName:'VIDEO'}});
+    assert.deepEqual(heard,[]);
+    f.document.send('play',{target:first}); f.document.send('play',{target:first}); f.document.send('play',{target:second});
+    first.dispatchEvent(new Event('pause'));
+    assert.ok(!heard.includes(false));
+    second.dispatchEvent(new Event('ended'));
+    assert.equal(heard.at(-1),false);
+    f.document.send('play',{target:first});
+    assert.equal(heard.at(-1),true);
+});

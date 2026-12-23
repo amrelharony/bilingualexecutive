@@ -105,7 +105,7 @@ function player(plugins={}) {
         art: window.AmrArt, requests, timers, observed, settle,
         load(sheet, success) {
             const url = [...requests.keys()].find(url =>
-                new URL(url).pathname === '/book/assets/companion/amr-' + sheet + '.webp');
+                new URL(url).pathname === '/book/assets/companion/' + (sheet.startsWith('film-') ? 'motion/' + sheet.slice(5) : 'amr-' + sheet) + '.webp');
             assert.ok(url, 'expected a pending request for ' + sheet);
             return settle(url, success);
         },
@@ -225,15 +225,25 @@ const sequences = [
     ['look-down', 'eyes-down', '1234'], ['look-down-left', 'eyes-down', '1256'], ['look-down-right', 'eyes-down', '1278'],
     ['curious', 'curious', all], ['startle', 'startle', all], ['greet', 'wave', all], ['wave', 'wave', all],
     ['pat', 'pat', all], ['poke', 'poke', all], ['bashful', 'bashful', all],
-    ['high-five-ready', 'high-five', '1234'], ['high-five', 'high-five', '45678'], ['delight', 'delight', all], ['lifted', 'carry', all],
-    ['drag-left', 'swing', '1232'], ['drag-right', 'swing', '5676'],
-    ['swing-left', 'swing', '12343'], ['swing-right', 'swing', '56787'],
-    ['fall', 'fall', all], ['fly-right', 'fly', all], ['fly-left', 'fly', all, true],
-    ['land', 'land', all], ['walk-right', 'walk', all], ['walk-left', 'walk', all, true],
-    ['doze', 'rest', all], ['wake', 'rest', '87654321'], ['coffee', 'coffee', all],
+    ['high-five-ready', 'high-five', '1234'], ['high-five', 'high-five', '45678'], ['delight', 'delight', all],
+    ['coffee', 'coffee', all],
     ['lunch', 'lunch', all], ['tool-input', 'write', '34'], ['tool-result', 'report', '34'],
     ['thinking', 'think', all], ['cheer', 'cheer', all]
 ];
+
+// The four films, by the numbers in the artist's notes.
+const films = [
+    ['walk-right', 'walk', all], ['walk-left', 'walk', all, true],
+    ['lifted', 'carry', '133234'], ['drag-right', 'carry', '32'], ['drag-left', 'carry', '34'],
+    ['swing-right', 'carry', '2'], ['swing-left', 'carry', '4'],
+    ['dangle-right', 'carry', '234323432343'], ['dangle-left', 'carry', '432343234323'],
+    ['fly-right', 'carry', '25'], ['fly-left', 'carry', '45'], ['fall', 'carry', '5'],
+    ['land', 'carry', '678'], ['touch-down', 'carry', '67'],
+    ['doze', 'sleep', '1234343434345'], ['wake', 'sleep', '678'],
+    ['headphones', 'headphones', '1234565456547'], ['headphones-on', 'headphones', '4565456547'], ['headphones-off', 'headphones', '8']
+];
+// Their first versions. The shoe tap still uses the landing sheet.
+const originals = ['carry','swing','fall','fly','land','walk','rest'];
 
 function webpSize(bytes) {
     assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
@@ -288,10 +298,10 @@ test('returning from a glance resumes the tea break and an explicit replay start
 test('semantic actions play their registered frames, crops and directions', async () => {
     const p = player();
     const used = new Map();
-    for (const [pose, sheet, order, mirror] of sequences) {
+    for (const [pose, sheet, order, mirror] of [...sequences, ...films]) {
         assert.ok(p.art.has(pose), pose);
         const el = sprite();
-        const atlas = 'motion-' + sheet;
+        const atlas = (films.some(([id]) => id === pose) ? 'film-' : 'motion-') + sheet;
         p.art.paint(el, pose);
         if (!used.has(sheet)) {
             await p.load(atlas);
@@ -321,10 +331,10 @@ test('semantic actions play their registered frames, crops and directions', asyn
 test('all registered motion sheets ship as distinct WebPs with eight full-body cells', async () => {
     const p = player();
     const hashes = new Set();
-    const sheets = new Map(sequences.map(([pose, sheet]) => [sheet, pose]));
+    const sheets = new Map([...sequences.map(([pose, sheet]) => ['motion-' + sheet, pose]), ...films.map(([pose, sheet]) => ['film-' + sheet, pose])]);
     for (const [sheet, pose] of sheets) {
         p.art.warm(pose);
-        const url = await p.load('motion-' + sheet);
+        const url = await p.load(sheet);
         const path = new URL(url).pathname.slice(new URL(baseURI).pathname.length);
         const bytes = readFileSync(join(root, path));
         const [width, height] = webpSize(bytes);
@@ -334,7 +344,8 @@ test('all registered motion sheets ship as distinct WebPs with eight full-body c
     }
     assert.equal(hashes.size, sheets.size, 'each motion sheet has its own artwork');
     const shipped = readdirSync(join(root, 'assets/companion')).filter(name => /^amr-motion-.*\.webp$/.test(name));
-    assert.deepEqual(shipped.sort(), [...sheets.keys()].map(sheet => 'amr-motion-' + sheet + '.webp').sort(),
+    assert.deepEqual(shipped.sort(), [...[...sheets.keys()].filter(sheet => sheet.startsWith('motion-')), ...originals.map(sheet => 'motion-' + sheet)]
+        .map(sheet => 'amr-' + sheet + '.webp').sort(),
         'every shipped motion sheet is exercised by a semantic action');
     p.drained();
 });
@@ -599,7 +610,7 @@ test('a missing walk animation preserves the requested direction on its standing
         const p = player();
         const el = sprite();
         p.art.paint(el, 'walk-' + direction);
-        await p.load('motion-walk', false);
+        await p.load('film-walk', false);
         await p.load('character');
         assert.equal(el.dataset.frame, 'walk-' + direction);
         assert.equal(el.style.scale, direction === 'left' ? '-1 1' : '');

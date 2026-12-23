@@ -217,7 +217,8 @@
                 ['014','01234','0123234']:['013','0123','012123'];
             // Quick, hard gestures have a longer recoil. All timings are in ms.
             orders.forEach((order,n)=>{
-                const keys=Array.from(order,Number);
+                // A film is one continuous movement. Change its pace, never its steps.
+                const keys=base.film?base.cells.map((_,i)=>i):Array.from(order,Number);
                 const timing=keys.map(i=>Math.round(base.timing[i]*[1.18,1,.79][n]));
                 const loop=base.loop<0?-1:Math.max(0,keys.indexOf(base.loop));
                 put(forces[n]+'-'+source,keys.map(i=>base.cells[i]),timing,base.effect,base.mirror,

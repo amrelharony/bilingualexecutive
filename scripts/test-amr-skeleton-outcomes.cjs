@@ -114,6 +114,8 @@ test('Each registered atlas cell including replacements and running has a measur
     const sheets=new Set(),poses=new Set();
     for(const cell of all) {
         const bind=rig.bind(cell);
+        // The four films bring their own movement and are never bent.
+        if(cell.file.startsWith('motion/')) {assert.equal(bind,undefined,cell.frame);continue;}
         assert.ok(bind,cell.frame);
         assert.equal(bind.p.length,13);
         assert.equal(bind.detail.eyes.length,2);
@@ -299,6 +301,7 @@ test('opposite held phone angles preserve planted feet on every registered drawi
     for(const tool of window.AmrToolChoreography.tools) art.propTrack(tool,'tool-input');
     const poses=new Map();
     function add(cell) {
+        if(cell.file.startsWith('motion/')) return;
         const bind=rig.bind(cell);
         assert.ok(bind,cell.frame);
         poses.set(bind.file+':'+bind.slot,bind);

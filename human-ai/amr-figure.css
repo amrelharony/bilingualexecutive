@@ -11,6 +11,11 @@
   height: 6%;
   background: radial-gradient(ellipse, #28201148, transparent 70%);
 }
+/* His shadow stays on the floor, so it fades while he is in the air. */
+.amr-figure::before { transition:opacity .15s; }
+[data-carried] { z-index:1; }
+[data-carried=air] { cursor:grabbing; }
+[data-carried=air] .amr-figure::before { opacity:0; }
 /* The registered 3:4 canvas includes transparent gutters around the figure.
    Keep one scale across props, gestures, reading and speech. */
 .mentor-dock .mn-avatar {

@@ -215,19 +215,39 @@
     clip('high-five-ready', 'high-five', [60,85,105,150], { order:[0,1,2,3], still:3 });
     clip('high-five', 'high-five', [85,155,105,115,220], { order:[3,4,5,6,7], still:1 });
     clip('delight', 'delight', [80,95,100,115,140,125,210,150], { still:6 });
-    clip('lifted', 'carry', [65,90,100,110,135,120,120,170], { still:4 });
-    clip('drag-left', 'swing', [100,150,190,180], { order:[0,1,2,1], loop:1, still:0 });
-    clip('drag-right', 'swing', [100,150,190,180], { order:[4,5,6,5], loop:1, still:0 });
-    clip('swing-left', 'swing', [65,80,110,150,100], { order:[0,1,2,3,2], loop:2, still:3 });
-    clip('swing-right', 'swing', [65,80,110,150,100], { order:[4,5,6,7,6], loop:2, still:3 });
-    clip('fall', 'fall', [50,65,75,75,75,80,95,120], { still:3 });
-    clip('fly-right', 'fly', [50,65,80,85,85,85,95,110], { still:2 });
-    clip('fly-left', 'fly', [50,65,80,85,85,85,95,110], { still:2, mirror:true });
-    clip('land', 'land', [60,65,85,110,95,85,95,140], { still:3 });
-    clip('walk-right', 'walk', [110,95,105,110,110,95,105,110], { loop:0 });
-    clip('walk-left', 'walk', [110,95,105,110,110,95,105,110], { loop:0, mirror:true });
-    clip('doze', 'rest', [220,200,280,300,290,325,480,1500], { still:7 });
-    clip('wake', 'rest', [65,80,95,100,105,105,115,150], { order:[7,6,5,4,3,2,1,0], still:7 });
+    // The shoe tap still crouches with the original landing sheet, and the joint
+    // map is checked against every original. A sheet loads only when it is used.
+    for (const sheet of ['carry','swing','fall','fly','land','walk','rest'])
+        register('motion-' + sheet, eight.map(i => 'motion-' + sheet + '-' + (i + 1)));
+    // Four films drawn as one continuous movement each. Orders use the numbers
+    // printed in the artist's notes, 1 to 8. They bring their own eyes, hands
+    // and ground line, so the joint map and the portraits leave them alone.
+    for (const sheet of ['walk','carry','sleep','headphones'])
+        register('film-' + sheet, eight.map(i => 'film-' + sheet + '-' + (i + 1)), 4, 'motion/' + sheet);
+    function film(pose, sheet, order, timing, { loop = -1, still = 0, mirror = false } = {}) {
+        clips.set(pose, { cells:[...order].map(n => frames.get('film-' + sheet + '-' + n)), timing, loop, still, mirror, film:true });
+    }
+    // Held by the collar. His legs trail the hand, then swing until they settle.
+    film('lifted', 'carry', '133234', [260,190,420,300,420,300], { loop:2, still:1 });
+    for (const [side, trail, swing] of [['right','2','4'], ['left','4','2']]) {
+        film('drag-' + side, 'carry', '3' + trail, [150,260], { loop:0, still:1 });
+        film('swing-' + side, 'carry', trail, [400]);
+        film('dangle-' + side, 'carry', trail + '3' + swing + '3' + trail + '3' + swing + '3' + trail + '3' + swing + '3',
+            [80,95,250,110,230,125,210,150,560,380,560,900], { loop:8 });
+        film('fly-' + side, 'carry', trail + '5', [150,400], { still:1 });
+    }
+    film('fall', 'carry', '5', [400]);
+    film('land', 'carry', '678', [150,140,650], { still:2 });
+    film('touch-down', 'carry', '67', [170,400], { still:1 });
+    film('walk-right', 'walk', '12345678', Array(8).fill(78), { loop:0 });
+    film('walk-left', 'walk', '12345678', Array(8).fill(78), { loop:0, mirror:true });
+    film('doze', 'sleep', '1234343434345', [700,900,...Array(10).fill(1500),2300], { loop:2, still:2 });
+    film('wake', 'sleep', '678', [450,900,950], { still:2 });
+    // Put the headphones on once. Afterwards every return joins the music.
+    const beat = Array(10).fill(470);
+    film('headphones', 'headphones', '1234565456547', [420,380,520,...beat], { loop:3, still:2 });
+    film('headphones-on', 'headphones', '4565456547', beat, { loop:0, still:1 });
+    film('headphones-off', 'headphones', '8', [1200]);
     clip('coffee', 'coffee', [380,230,300,420,560,300,360,380], { still:3 });
     clip('lunch', 'lunch', [420,245,300,440,520,340,420,380], { still:3 });
     clip('tool-input', 'write', [260,380], { order:[2,3], still:1 });
@@ -262,7 +282,7 @@
         'sleepy':'yawn', 'lean-in':'lean', 'shoe-hop':'shoes', 'straighten':'jacket'
     };
     function portraitName(pose, cell) {
-        if (cell.atlas==='studio-rig' || pose.startsWith('tool-')) return;
+        if (cell.atlas==='studio-rig' || cell.file?.startsWith('motion/') || pose.startsWith('tool-')) return;
         if (cell.atlas==='gaze') return cell.frame;
         if (/^look-(?:up|down|left|right)/.test(pose)) return 'gaze-' + pose.slice(5);
         pose=pose.replace(/^(?:encore|light|steady|strong)-/, '').replace(/-again$/, '');
@@ -320,7 +340,7 @@
         const beat=state?.index || 0;
         const quiet=stillMode() || saver;
         const active=portraits?.supports(name);
-        const surface=window.AmrProportions?.draw(sprite,cell,source,beat,!!bind || active);
+        const surface=window.AmrProportions?.draw(sprite,cell,source,beat,!!bind || active || cell.file?.startsWith('motion/'));
         const redraw=() => {
             if (selections.get(sprite)===state && state.index===beat) draw(sprite,cell,pose,mirror);
         };
@@ -553,12 +573,9 @@
     function warm(pose,{complete=false}={}) {
         if (typeof Image !== 'function' || navigator.connection?.saveData) return;
         const cells = clips.get(pose)?.cells;
-        if (complete && cells) {
-            for (const url of new Set(cells.map(cell=>cell.url))) load(url);
-        } else {
-            const cell = cells?.[0] || frames.get(pose);
-            if (cell) load(cell.url);
-        }
+        if (complete && cells) return Promise.all([...new Set(cells.map(cell=>cell.url))].map(load));
+        const cell = cells?.[0] || frames.get(pose);
+        if (cell) load(cell.url);
     }
     function warmTool(id) {
         if (!navigator.connection?.saveData) {

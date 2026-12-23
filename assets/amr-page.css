@@ -52,9 +52,11 @@
 @media (max-width: 699px) {
     #amr-page-companion[data-welcome] { width: 66px; }
 }
+/* The open chapter is a layer of its own at 100. */
+#amr-page-companion[data-alongside] { z-index: 101; }
 /* Keep the last links of the page clear of him. */
 body:has(#amr-page-companion[data-welcome]:not([hidden])) #landing-page { padding-bottom: 116px; }
-@keyframes amr-join { from { opacity: 0; transform: translateY(14px); } }
+@keyframes amr-join { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
     #amr-page-companion[data-welcome] { animation: none; }
 }
@@ -114,7 +116,10 @@ body:has(#amr-page-companion[data-welcome]:not([hidden])) #landing-page { paddin
     font: italic bold 24px Georgia, serif; background: var(--shell-fill); color: var(--shell-accent);
 }
 .amr-page-sprite[data-frame] + .amr-page-fallback { display: none; }
-#amr-page-companion[data-dragging] .amr-page-figure { cursor: grabbing; }
+#amr-page-companion[data-dragging="true"] .amr-page-figure { cursor: grabbing; }
+/* His shadow stays on the floor, so it fades while he is in the air. */
+.amr-page-figure::before { transition: opacity .15s; }
+#amr-page-companion:is([data-dragging="true"],[data-dragging="glide"]) .amr-page-figure::before { opacity: 0; }
 #amr-page-companion :focus-visible { outline: 2px solid var(--shell-accent); outline-offset: 2px; }
 .amr-page-note {
     position: absolute; bottom: 4px; right: calc(100% + 3px);

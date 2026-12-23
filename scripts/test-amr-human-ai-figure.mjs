@@ -84,6 +84,12 @@ test('Every animation and reduced-motion drawing has a real Book 1 sheet and mat
         assert.equal(timing.length, pose === 'rest' ? 0 : frames.length, pose)
         assert.ok(timing.every(ms => ms > 0), pose)
         assert.ok(frames.includes(String(still)), pose)
+        assert.ok(track.loop === undefined || track.loop < frames.length, pose)
+        // The four films bring their own movement and are never bent.
+        if (file.startsWith('motion/')) {
+          for (const slot of frames) assert.equal(window.AmrSkeleton.bind(cellAt(file, Number(slot))), undefined, pose)
+          continue
+        }
         for (const [i, slot] of [...frames].entries()) {
           const cell = cellAt(file, Number(slot))
           const rig = window.AmrSkeleton.bind(cell)

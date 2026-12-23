@@ -139,9 +139,15 @@ function atlasSizes(check){
     }
     return sizes;
 }
+// Films are complete movements. They are shown as drawn, without a joint map.
+const film=cell=>cell?.file?.startsWith('motion/');
 function registration(lib,cell,sizes,check) {
     const id=cell.frame,rig=lib.skeleton.bind(cell);
     const size=sizes.get(new URL(cell.url).pathname);
+    if(film(cell)){
+        check(size?.[0]===1536&&size[1]===1024&&!rig,id,'A film needs eight 384 by 512 cells and no joints');
+        return;
+    }
     check(size && rig,id,'No matching atlas or skeleton');
     if(!size || !rig)return;
     const [width,height]=size;
@@ -204,6 +210,7 @@ function checkClip(lib,id,clip,check,stats,tool){
         check(tool.mode==='playful'||cells.length<=3,id,'Too many keys in calm mode');
     }
     if(studio){stats.studio++;return;}
+    if(cells.every(film))return;
     let from=loop!==-1?lib.skeleton.bind(cells.at(-1)):null;
     for(let i=0;i<cells.length;i++){
         const to=lib.skeleton.bind(cells[i]);

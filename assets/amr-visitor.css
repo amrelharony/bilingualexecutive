@@ -2,12 +2,12 @@
 .amr-visitor {
   position: fixed; z-index: 20; width: 90px; height: 120px;
   right: max(10px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom));
-  font: 600 .88rem/1.4 Inter, system-ui, sans-serif; animation: amr-visit .5s ease-out both;
+  font: 600 .88rem/1.4 Inter, system-ui, sans-serif; animation: amr-visit .4s ease-out both;
 }
 .amr-visitor [hidden] { display: none; }
 .amr-visitor-figure {
   position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 12px;
-  touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
 }
 .amr-visitor :focus-visible { outline: 2px solid #ffc509; outline-offset: 2px; }
 .amr-visitor-say, .amr-visitor-menu {
@@ -26,7 +26,7 @@
 [data-theme="dark"] :is(.amr-visitor-say, .amr-visitor-menu) { color: #eef4ec; background: #17333a; border-color: #35565c; }
 [data-theme="dark"] .amr-visitor-menu a { color: #8fdccb; }
 [data-theme="dark"] .amr-visitor-menu button { color: #b7c8c6; }
-@keyframes amr-visit { from { opacity: 0; transform: translateY(14px); } }
+@keyframes amr-visit { from { opacity: 0; } }
 @media (max-width: 600px) { .amr-visitor { width: 69px; height: 92px; } }
 @media (prefers-reduced-motion: reduce) { .amr-visitor { animation: none; } }
 @media print { .amr-visitor { display: none; } }

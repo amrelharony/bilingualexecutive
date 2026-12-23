@@ -1,4 +1,5 @@
 import {mountFigure} from './amr-figure.js'
+import {mountCarry} from '../js/mascot/amr-carry.js?v=1'
 import {lessonFor, lessons} from './amr-lessons.js'
 import {mountVoice} from './mentor-voice.js'
 import {bestPassage, passages, askBook, localIntent, cardNote, readingNote} from './mentor-answers.js'
@@ -107,9 +108,10 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
     if (text) sayTimer = setTimeout(()=>{ say.hidden = true },3600)
   }
   // Pointing, fast scrolling, copying, downloads and coming back. Chat works without it.
-  import('../js/mascot/amr-senses.js?v=1').then(()=>{
+  mountCarry(avatar,figure,{onLift:()=>speak('')})
+  import('../js/mascot/amr-senses.js?v=2').then(()=>{
     const answer = window.AmrSenses.figurePlayer(figure,speak,()=>style)
-    window.AmrSenses.start({figure:()=>avatar,play:(...cue)=>{
+    window.AmrSenses.start({figure:()=>avatar,listen:figure.listen,play:(...cue)=>{
       const played = answer(...cue)
       if (played) lastReaction = performance.now()
       return played
@@ -157,7 +159,7 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
     react(filed ? 'save-card' : flipped ? 'reveal' : 'open-card', filed || flipped)
     track()
   })
-  document.addEventListener('play',e=>{ if (e.target.matches('audio,video')) react(e.target.tagName === 'AUDIO' ? 'listen':'watch') },true)
+  document.addEventListener('play',e=>{ if (e.target.matches('video')) react('watch') },true)
   const offlineNote = 'Offline. Use the guidance and practice already loaded on this page.'
   window.addEventListener('offline',()=>{ if (dialog.open) note.textContent = offlineNote })
   window.addEventListener('online',()=>{ if (note.textContent===offlineNote) note.textContent='' })

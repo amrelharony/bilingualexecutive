@@ -84,6 +84,8 @@ Tap or click Amr once to open chat. He turns his head and eyes toward the pointe
 
 He also answers what a visitor does on the page. `js/mascot/amr-senses.js` notices a mouse resting on a link, a fast scroll, a copy, a download, a trailer, a theme change, and someone leaving or coming back. It never reads what was typed, copied or selected. Book 1, the welcome page, Book 2 (`human-ai/mentor.js`) and the plain pages (`js/mascot/amr-visitor.js`) each map those cues to their own drawings. To have Amr introduce a control, give it `data-amr-say="One short sentence."`. He says it once a visit, on hover or, on a phone, when the page settles on it. Add `data-amr-watch` to a control that opens a video.
 
+He can be picked up on every page. `js/mascot/amr-page.js` handles that in Book 1 and on the welcome page, and `js/mascot/amr-carry.js` in Book 2 and on the plain pages. The walk, carry, nap and headphones drawings are four 4 × 2 sheets in `assets/companion/motion/`. `film()` in `js/mascot/amr-art.js` and the gestures in `human-ai/amr-figure.js` set their order and timing. He puts the headphones on while an `<audio>` element plays, and naps after about 90 quiet seconds.
+
 Every reaction is on unless the reader turns on **Reduce Amr’s motion** or the device asks for reduced motion.
 
 On the Book screen, open **Settings → Amr scenes** for actions that follow Cairo’s clock, weather and calendar. Choose an action to take tea, observe the sky or join the day’s celebration. On a tool page Amr keeps that tool’s prop while you work.

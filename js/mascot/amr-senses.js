@@ -24,7 +24,8 @@
     const download = link => link.hasAttribute('download') || /\.(?:pdf|epub)$/i.test(link.pathname || '');
 
     // play(cue, {pose, caption}) returns true when Amr takes the cue.
-    function start({figure, play, kinds = Object.keys(rests)}) {
+    // listen(on) follows sound recordings that the page itself is playing.
+    function start({figure, play, listen, kinds = Object.keys(rests)}) {
         const wanted = new Set(kinds);
         const last = new Map();
         const said = new WeakSet();
@@ -77,6 +78,20 @@
         });
         on(document, 'copy', event => {
             if (event.isTrusted && !event.target?.closest?.(field)) setTimeout(() => cue('copy'), 60);
+        });
+        const recordings = new Set();
+        if (listen) on(document, 'play', ({target}) => {
+            if (target.tagName !== 'AUDIO' || recordings.has(target)) return;
+            const own = new AbortController();
+            const finish = () => {
+                own.abort();
+                recordings.delete(target);
+                if (!recordings.size) listen(false);
+            };
+            // A player that leaves the page still tells its own listeners.
+            for (const type of ['pause','ended','emptied','error']) target.addEventListener(type, finish, {signal:own.signal});
+            recordings.add(target);
+            listen(true);
         });
         let theme = document.documentElement.dataset.theme;
         on(window, 'series:color', event => {
@@ -159,7 +174,7 @@
         return life.offer(id, {priority:5, caption, duration:Math.max(caption ? 3000 : 0, window.AmrArt?.preview?.(id)?.duration || 1700)});
     }
     const page = start({
-        figure:() => document.querySelector('.amr-page-figure'), play:answer,
+        figure:() => document.querySelector('.amr-page-figure'), play:answer, listen:window.AmrStage.listen,
         kinds:['point','arrive','take','watch','copy','rush','end']
     });
     window.addEventListener('amr-welcome', () => setTimeout(() => {

@@ -74,7 +74,7 @@ function page(mode='playful',hour=12,navigator={},prior=false,art) {
         cover(value){busy=value;},pose(pose){window.AmrPose.current={pose};window.send('amr-pose-change',{detail:{pose}});}};
 }
 
-test('Playful rests in stages, holds the nap and wakes on fresh input',()=>{
+test('Playful yawns, falls asleep, holds the nap and wakes on fresh input',()=>{
     const f=page();
     f.advance(17999);
     assert.deepEqual(f.actions,[]);
@@ -82,28 +82,28 @@ test('Playful rests in stages, holds the nap and wakes on fresh input',()=>{
     assert.equal(f.actions.length,1);
     f.advance(27000);
     assert.equal(f.actions[1],'sleepy');
-    f.advance(75000);
-    assert.equal(f.rest(),'edge-seat');
-    f.advance(120000);
+    f.advance(44999);
+    assert.equal(f.rest(),'');
+    f.advance(1);
     assert.equal(f.rest(),'doze');
     f.advance(600000);
     assert.equal(f.rest(),'doze');
     assert.equal(f.actions.length,2);
     f.document.send('pointermove');
     assert.equal(f.rest(),'');
-    assert.deepEqual(f.postures,['edge-seat','doze','wake']);
+    assert.deepEqual(f.postures,['doze','wake']);
     f.advance(300000);
     assert.equal(f.actions.length,2);
 });
 
-test('At night seating comes sooner and a keyboard shortcut wakes the seated figure',()=>{
+test('At night he falls asleep sooner and a keyboard shortcut wakes him',()=>{
     const f=page('playful',23);
-    f.advance(71999);
+    f.advance(53999);
     assert.equal(f.rest(),'');
     f.advance(1);
-    assert.equal(f.rest(),'edge-seat');
+    assert.equal(f.rest(),'doze');
     f.document.send('keydown');
-    assert.deepEqual(f.postures,['edge-seat','straighten']);
+    assert.deepEqual(f.postures,['doze','wake']);
 });
 
 test('The first morning visit substitutes a stretch for the pastime without extra greetings',()=>{
@@ -120,19 +120,19 @@ test('A resting phone shortens the idle ladder and silently hands pickup back to
         const f=page(mode);
         f.advance(12000);
         f.window.send('amr-phone-rest',{detail:{resting:true}});
-        f.advance(36000);
-        assert.equal(f.rest(),mode==='playful'?'edge-seat':'');
-        f.advance(48000);
+        f.advance(23900);
+        assert.equal(f.rest(),'');
+        f.advance(60100);
         assert.equal(f.rest(),mode==='playful'?'doze':'');
         f.window.send('amr-phone-rest',{detail:{resting:false}});
         assert.equal(f.rest(),'');
-        assert.deepEqual(f.postures,mode==='playful'?['edge-seat','doze']:[]);
+        assert.deepEqual(f.postures,mode==='playful'?['doze']:[]);
         f.advance(48000);
         assert.equal(f.rest(),'');
     }
 });
 
-test('Temperament sets quiet intervals and seating time, and a mouse wake still permits silent rest',()=>{
+test('Temperament sets quiet intervals and nap time, and a mouse wake still permits silent rest',()=>{
     const f=page();
     f.window.AmrInteractions={temperament:()=>({pace:1.3,cooldown:1.5})};
     f.window.send('offline');
@@ -140,14 +140,14 @@ test('Temperament sets quiet intervals and seating time, and a mouse wake still 
     assert.deepEqual(f.actions,['feel-concerned-1']);
     f.advance(500);
     assert.equal(f.actions.length,2);
-    f.advance(125999);
+    f.advance(86999);
     assert.equal(f.rest(),'');
     f.advance(1);
-    assert.equal(f.rest(),'edge-seat');
+    assert.equal(f.rest(),'doze');
     f.document.send('pointermove');
     const count=f.actions.length;
     f.advance(160000);
-    assert.equal(f.rest(),'edge-seat');
+    assert.equal(f.rest(),'doze');
     assert.equal(f.actions.length,count);
 });
 
@@ -171,14 +171,14 @@ test('Rest yields silently to active tools, reduced motion, page changes and hid
     for(const cause of ['tool','reduced','route','hidden']) {
         const f=page();
         f.advance(130000);
-        assert.equal(f.rest(),'edge-seat');
+        assert.equal(f.rest(),'doze');
         if(cause==='tool')f.pose('tool-roi');
         if(cause==='reduced'){f.media.matches=true;f.media.send('change');}
         if(cause==='route')f.window.send('hashchange');
         if(cause==='hidden'){f.document.hidden=true;f.document.send('visibilitychange');}
         assert.equal(f.rest(),'',cause);
         f.advance(120000);
-        assert.deepEqual(f.postures,['edge-seat'],cause);
+        assert.deepEqual(f.postures,['doze'],cause);
     }
 });
 
@@ -569,8 +569,8 @@ test('Playful primes only the two sheets required by the offline expression and 
     assert.equal(requests.length,2);
 });
 
-test('A recent seat or nap yields to network changes, then resumes on its original clock',()=>{
-    for(const [elapsed,rest] of [[121000,'edge-seat'],[244000,'doze']]){
+test('A nap yields to network changes, then resumes on its original clock',()=>{
+    for(const [elapsed,rest] of [[91000,'doze'],[244000,'doze']]){
         const f=page();
         f.advance(elapsed);
         assert.equal(f.rest(),rest);
@@ -585,10 +585,6 @@ test('A recent seat or nap yields to network changes, then resumes on its origin
         f.advance(1400);
         assert.equal(f.rest(),rest);
         assert.ok(!f.postures.includes('wake'));
-        if(rest==='edge-seat'){
-            f.advance(240000-elapsed-3010);
-            assert.equal(f.rest(),'doze');
-        }
     }
 });
 
@@ -602,11 +598,11 @@ test('A disconnected resting phone stays quiet after a long absence or during an
     active.document.send('pointerdown');active.advance(2400);
     assert.equal(active.rest(),'');
     const boundary=page();
-    boundary.advance(119700);boundary.window.send('offline');
+    boundary.advance(89700);boundary.window.send('offline');
     boundary.advance(380);
     assert.equal(boundary.rest(),'');
     boundary.advance(1350);
-    assert.equal(boundary.rest(),'edge-seat');
+    assert.equal(boundary.rest(),'doze');
 });
 
 test('A second accepted loss has its own recovery even if online events are under 10 s apart',()=>{
@@ -623,7 +619,7 @@ test('A second accepted loss has its own recovery even if online events are unde
         assert.deepEqual(f.actions,['feel-concerned-1','agree','feel-concerned-1','agree']);
         assert.equal(f.postures.length,seats,'no seat flashes between the network cues');
         f.advance(1550);
-        assert.equal(f.rest(),wait?'edge-seat':'');
+        assert.equal(f.rest(),wait?'doze':'');
         f.window.send('offline');f.window.send('online');
         f.advance(2000);
         assert.equal(f.actions.length,4,'a suppressed outage has no second acknowledgement');

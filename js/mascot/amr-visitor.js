@@ -10,7 +10,8 @@ const saved = key => { try { return localStorage.getItem(key) } catch { return n
 
 async function join() {
   if (saved('amr-page-visible') === 'false') return
-  const [{mountFigure}] = await Promise.all([import('../../human-ai/amr-figure.js'), import('./amr-senses.js?v=1')])
+  const [{mountFigure}, {mountCarry}] = await Promise.all([
+    import('../../human-ai/amr-figure.js'), import('./amr-carry.js?v=1'), import('./amr-senses.js?v=2')])
   const style = ['professional', 'quiet'].includes(saved('amr-style')) ? saved('amr-style') : 'playful'
   const host = note('aside', 'amr-visitor')
   host.setAttribute('aria-label', 'Amr, your guide to the books')
@@ -35,6 +36,7 @@ async function join() {
   hide.type = 'button'
   menu.append(hide)
   host.append(menu, say, button)
+  host.style.visibility = 'hidden'
   document.body.append(host)
   const figure = mountFigure(button, {style})
 
@@ -57,14 +59,18 @@ async function join() {
     toggle(false)
     button.focus()
   })
-  const senses = window.AmrSenses?.start({figure:() => button, play:window.AmrSenses.figurePlayer(figure, speak, () => style)})
+  const carry = mountCarry(button, figure, {onLift:() => { toggle(false); speak('') }})
+  const senses = window.AmrSenses?.start({figure:() => button, listen:figure.listen, play:window.AmrSenses.figurePlayer(figure, speak, () => style)})
   hide.addEventListener('click', () => {
     try { localStorage.setItem('amr-page-visible', 'false') } catch {}
     senses?.stop()
+    carry.stop()
     figure.destroy()
     host.remove()
   })
-  setTimeout(() => { if (figure.free() && menu.hidden) { figure.react('wave'); speak('Hi, I’m Amr. Tap me to pick a book.') } }, 900)
+  const hello = () => { if (figure.free() && menu.hidden) { figure.react('wave'); speak('Hi, I’m Amr. Tap me to pick a book.') } }
+  // The figure needs a moment to learn that it is on screen.
+  setTimeout(() => carry.enter(() => { host.style.visibility = '' }, () => setTimeout(hello, 350)), 200)
 }
 const ready = () => (window.requestIdleCallback || (run => setTimeout(run, 900)))(() => join().catch(error => console.warn('[Amr]', error)), {timeout:2500})
 if (document.readyState === 'complete') ready()

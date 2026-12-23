@@ -59,6 +59,10 @@ const gestures = {
     ['point-'+side+'-'+level, {...clip('executive/controls', '46'+slot, [135, 180, 1500], slot), mirror:side === 'right'}]))),
   windswept: clip('life/physical', '4565657', [90, 130, 210, 150, 210, 240, 620], 6),
   thanks: clip('amr-motion-delight', '01234567', [100, 120, 150, 190, 260, 420, 520, 240], 5),
+  headphones: clip('motion/headphones', '012', [420, 380, 520], 2),
+  'headphones-off': clip('motion/headphones', '7', [1200], 7),
+  sleepy: clip('motion/sleep', '101', [500, 1650, 900], 0),
+  wake: clip('motion/sleep', '567', [450, 900, 950], 7),
   online: clip('executive/dialogue', '3703', [200, 250, 145, 560], 3),
   highlight: clip('life/reading', '4567', [180, 240, 385, 530], 6),
   'chapter-done': clip('life/reading', '3210', [320, 215, 220, 780], 0)
@@ -74,11 +78,36 @@ const repeatContact = {
 }
 for (const track of Object.values(repeatContact)) track.repeat = true
 
+// The four films drawn as one continuous movement. Frame 0 is number 1 in the
+// artist's notes. Without a loop, the last frame holds until the next pose.
+function film(sheet, frames, timing, loop, mirror) {
+  return {...clip('motion/' + sheet, frames, timing, Number(frames.at(-1))), loop, mirror}
+}
+const music = film('headphones', '3454345436', Array(10).fill(470), 0)
+const stroll = mirror => film('walk', '01234567', Array(8).fill(78), 0, mirror)
+const carried = {
+  lifted: film('carry', '022123', [260, 190, 420, 300, 420, 300], 2),
+  fall: film('carry', '4', [400]),
+  'touch-down': film('carry', '56', [170, 400]),
+  lapels: film('carry', '7', [900]),
+  'walk-right': stroll(false),
+  'walk-left': stroll(true),
+  // His legs trail the hand, then swing until they settle.
+  ...Object.fromEntries([['right','1','3'], ['left','3','1']].flatMap(([side, trail, swing]) => [
+    ['drag-' + side, film('carry', '2' + trail, [150, 260], 0)],
+    ['swing-' + side, film('carry', trail, [400])],
+    ['dangle-' + side, film('carry', trail + '2' + swing + '2' + trail + '2' + swing + '2' + trail + '2' + swing + '2',
+      [80, 95, 250, 110, 230, 125, 210, 150, 560, 380, 560, 900], 8)]
+  ]))
+}
+
 // The voice controller explicitly releases a sustained pose on pause or stop.
 // Keep the same face and stance between syllables. Hold the listening hand still.
 const sustained = {
   talk: clip('executive/dialogue', '012101310103', [125, 155, 110, 160, 140, 175, 285, 160, 120, 175, 130, 330], 3),
-  listen: clip('amr-motion-curious', '01234', [100, 115, 175, 295, 745], 4)
+  listen: clip('amr-motion-curious', '01234', [100, 115, 175, 295, 745], 4),
+  doze: film('sleep', '0123232323234', [700, 900, ...Array(10).fill(1500), 2300], 2),
+  ...carried
 }
 
 function repertoire(chapter, view) {
@@ -340,6 +369,7 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
   figure.append(sprite)
   button.append(figure)
   let destroyed = false, visible = false, motion = false, stopMotion
+  let listening = false
   let current, timer, held, upgrade, press, rig, lids, lastRelease, latest
   let ignoreClickUntil = 0
   rigReady.then(ready => {
@@ -370,7 +400,7 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
     sprite.dataset.atlas = track.file
     sprite.style.transform = track.mirror ? 'translateX(-50%) scaleX(-1)' : ''
     // Each chapter tool keeps its own prop, measured contact points and phase.
-    const name = track.file.startsWith('tool-actions/') ? null : reactions[pose] || pose
+    const name = /^(?:tool-actions|motion)\//.test(track.file) ? null : reactions[pose] || pose
     const request = current
     latest = draw
     function redraw() {
@@ -406,7 +436,11 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
     }
     draw()
     const last = beat + 1 === track.frames.length
-    if (pose === 'rest' || (held && still) || (held === 'listen' && last) ||
+    if (last && !still && track.loop !== undefined) {
+      timer = setTimeout(() => paint(image, pose, track, track.loop), track.timing[beat])
+      return
+    }
+    if (pose === 'rest' && (last || still) || held in carried && last || held === 'doze' && still || (held && still) || (held === 'listen' && last) ||
         (press?.active && press.pose === pose && slot === 3)) return
     timer = setTimeout(() => {
       if (held === 'talk' && last) paint(image, pose, track, 0)
@@ -416,9 +450,9 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
   }
 
   async function play(pose) {
-    if (destroyed || !Object.hasOwn(poses, pose)) return
+    if (destroyed || !Object.hasOwn(poses, pose) && !Object.hasOwn(sustained, pose)) return
     clearTimeout(timer)
-    const track = held ? sustained[held] : press?.pose === pose ? press.track : poses[pose]
+    const track = held ? sustained[held] : pose === 'rest' && listening && expressive() ? music : press?.pose === pose ? press.track : poses[pose]
     const request = current = { pose, held }
     const requested = performance.now()
     const image = await load(track.file)
@@ -432,7 +466,7 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
     }
   }
   function react(pose, {hold = false} = {}) {
-    if (destroyed || !Object.hasOwn(poses, pose)) return
+    if (destroyed || !Object.hasOwn(poses, pose) && !(hold && Object.hasOwn(sustained, pose))) return
     if (pose === 'rest') held = undefined
     else if (hold && Object.hasOwn(sustained, pose)) held = pose
     else if (held) return
@@ -501,6 +535,27 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
     !button.inert && !press && current?.pose === 'rest' &&
     !document.activeElement?.matches('textarea, input, select, [contenteditable]') &&
     !document.querySelector('dialog[open]')
+  // A long pause ends in a yawn and a nap. Any sign of the reader wakes him.
+  let sleepTimer
+  function tire() {
+    clearTimeout(sleepTimer)
+    if (style !== 'playful' || !expressive() || document.hidden) return
+    sleepTimer = setTimeout(() => {
+      if (listening || !canNotice()) return tire()
+      react('sleepy')
+      sleepTimer = setTimeout(() => {
+        if (listening || !canNotice()) return tire()
+        react('doze', {hold:true})
+      }, 45000)
+    }, 45000)
+  }
+  function rouse(event) {
+    if (held !== 'doze') return
+    held = undefined
+    // Scrolling back to the text gets no performance.
+    react(event?.type === 'scroll' ? 'rest' : 'wake')
+  }
+  function stir(event) { if (held === 'doze') { rouse(event); tire() } }
   let lastActivity = -Infinity
   const turnAllowed = () => performance.now()-lastActivity > 600 && !held && !press && motion &&
     expressive() && !document.hidden && visible && !button.inert && !document.querySelector('dialog[open]') &&
@@ -532,8 +587,10 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
   }
   let idleTimer, selectionTimer, endTimer, completed = false, noticedOffline = false
   let lastHighlight = -Infinity
-  function activity() {
+  function activity(event) {
     lastActivity=performance.now()
+    rouse(event)
+    tire()
     if (current?.pose.startsWith('gyro-')) react('rest')
     withdraw()
     clearTimeout(idleTimer)
@@ -544,8 +601,8 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
       if (canNotice() && !window.getSelection()?.toString()) react('read')
     }, style === 'playful' ? 75000 : 180000)
   }
-  function scroll() {
-    activity()
+  function scroll(event) {
+    activity(event)
     if (view !== 'read' || !chapter || completed || !expressive()) return
     endTimer = setTimeout(() => {
       if (!canNotice() || !document.querySelector('.reading h2') || scrollY < innerHeight ||
@@ -573,6 +630,7 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
   }
   function reset() {
     endPress(true)
+    if (held === 'doze' || held in carried) held = undefined
     activity()
     if (style === 'playful' && expressive() && !document.hidden) load(poses.offline.file)
     syncMotion()
@@ -596,6 +654,7 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
   button.addEventListener('click', afterPress, {capture:true, signal:listeners.signal})
   button.addEventListener('contextmenu', menu, {signal:listeners.signal})
   for (const type of ['pointerdown', 'keydown', 'input']) document.addEventListener(type, activity, options)
+  document.addEventListener('pointermove', stir, options)
   document.addEventListener('selectionchange', selection, options)
   window.addEventListener('scroll', scroll, options)
   window.addEventListener('offline', connection, options)
@@ -608,6 +667,21 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
     react,
     // A page cue may only replace rest, never a result, a voice or a held pose.
     free: canNotice,
+    // The hand that picks him up outranks everything except a voice or a dialog.
+    liftable: () => style === 'playful' && expressive() && visible && !destroyed && !button.inert &&
+      (!held || held === 'doze') && !document.querySelector('dialog[open]'),
+    carry(pose) {
+      if (pose) react(pose, {hold:true})
+      else if (held in carried) react('rest')
+    },
+    ready: pose => load((sustained[pose] || poses[pose]).file),
+    // Headphones stay on between other gestures while a recording plays.
+    listen(on) {
+      if (listening === on) return
+      listening = on
+      if (!expressive() || held || press) return
+      react(on ? 'headphones' : 'headphones-off')
+    },
     setStyle(value) {
       if (destroyed || !['quiet','professional','balanced','playful'].includes(value) || style === value) return
       style = value
@@ -629,6 +703,7 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
       listeners.abort()
       clearTimeout(timer)
       clearTimeout(idleTimer)
+      clearTimeout(sleepTimer)
       clearTimeout(selectionTimer)
       clearTimeout(endTimer)
       syncMotion()
