@@ -2,9 +2,17 @@
 // Book 2 has its own page lifecycle, so it doesn't start Book 1's app controllers.
 // A slow joint map must never block chat, tapping or the first illustration.
 const rigReady = Promise.all([
-  import('../js/mascot/amr-proportions.js?v=11-1'),
-  import('../js/mascot/amr-skeleton.js?v=gyro-7')
+  import('../js/mascot/amr-props.js?v=1'),
+  import('../js/mascot/amr-proportions.js?v=films-2'),
+  import('../js/mascot/amr-skeleton.js?v=films-2'),
+  // The figure at rest and the joins between drawings.
+  import('../js/mascot/amr-stand.js?v=films-2'),
+  import('../js/mascot/amr-studio.js?v=films-2'),
+  import('../js/mascot/amr-flow.js?v=2')
 ]).then(() => true, () => false)
+// Wait a moment for the living figure rather than swap drawings on screen.
+const standReady = Promise.race([rigReady, new Promise(resolve => setTimeout(resolve, 1500, false))])
+const standing = 'motion/stand'
 let portraits
 const portraitReady = typeof HTMLCanvasElement === 'function' &&
   import('../assets/amr-279/renderer.js').then(api => portraits = api, () => null)
@@ -13,7 +21,8 @@ const reactions = {
   'open-card':'document', reveal:'idea', 'save-card':'saved', 'chapter-done':'celebrate'
 }
 
-// In chapter order. Each tool sheet has rest, reach, use, show, approve and inspect.
+// In chapter order. Each tool sheet has rest, reach, touch, use, done, show,
+// approve and wonder.
 const props = [
   ['threelevelai', 'build'], ['ticker', 'dial'], ['stratcompass', 'trace'],
   ['risksim', 'compare'], ['charter', 'write'], ['guardrails', 'guard'],
@@ -26,89 +35,176 @@ const directories = { tools: ['cognitive', 'build'], radar: ['assessment', 'scan
 function clip(file, frames, timing, still, phase) {
   return { file, frames, timing, still, phase }
 }
+function touch(sheet, frames, timing, contact) {
+  return { ...clip('motion/' + sheet, frames, timing, contact), contact }
+}
 const gestures = {
-  read: clip('life/reading', '1231', [260, 300, 520, 420], 1),
-  think: clip('amr-motion-think', '01234567', [185, 175, 205, 290, 300, 210, 280, 390], 3),
-  write: clip('amr-motion-write', '12345467', [210, 205, 295, 245, 220, 230, 270, 360], 3),
-  approve: clip('amr-motion-delight', '0167', [220, 240, 1200, 280], 6, 'improved'),
-  caution: clip('executive/expression', '123', [230, 680, 1000], 3, 'invalid'),
-  wave: clip('amr-motion-wave', '0123434567', [85, 95, 145, 210, 175, 170, 180, 245, 115, 195], 4),
-  listen: clip('amr-motion-curious', '01234567', [100, 115, 175, 295, 745, 200, 180, 175], 4),
-  talk: clip('executive/dialogue', '012101354', [140, 165, 135, 180, 130, 155, 210, 525, 730], 5),
+  read: clip('motion/read-write', '010213', [420, 520, 460, 420, 640, 800], 0),
+  think: clip('motion/listen-think', '4565', [420, 1100, 760, 520], 5),
+  write: clip('motion/read-write', '4567567', [260, 300, 260, 320, 280, 300, 620], 5),
+  approve: clip('motion/good-result', '34567', [240, 520, 380, 900, 260], 6, 'improved'),
+  caution: clip('motion/pleased-concerned', '567', [520, 1150, 280], 6, 'invalid'),
+  wave: clip('motion/wave', '123453467', [80, 100, 150, 140, 150, 150, 140, 130, 220], 3),
+  listen: clip('motion/listen-think', '12137', [220, 430, 360, 620, 240], 1),
+  talk: clip('motion/talk', '1217357', [230, 420, 260, 170, 460, 520, 260], 2),
   quiz: clip('life/study', '1231', [260, 460, 920, 320], 3),
   'open-card': clip('life/study','0121',[145,230,410,290],1),
   reveal: clip('life/study','123',[195,330,870],3),
   'save-card': clip('life/study','3210',[165,260,280,550],0),
   guide: clip('life/coach','0123',[155,350,345,710],3),
-  explain: clip('life/reading','14567',[140,195,240,380,690],7),
+  explain: clip('motion/talk', '1231427', [240,420,460,260,620,420,260],2),
   compare: clip('life/audit','01230',[225,380,340,475,330],0),
-  watch: clip('amr-motion-idle', '12367', [200, 480, 380, 230, 320], 2),
-  ear: clip('amr-motion-curious', '01234567', [85,115,140,125,550,190,330,200], 4),
-  shoe: clip('amr-motion-land', '75432101234567', [70,110,130,100,90,125,155,125,85,140,120,155,310,200], 3),
-  pat: clip('amr-motion-pat', '01234567', [85, 105, 140, 290, 455, 305, 255, 260], 4),
-  'high-five': clip('amr-motion-high-five', '01234567', [70, 100, 130, 230, 310, 165, 135, 185], 3),
+  watch: clip('motion/look-up-down', '1235', [130, 620, 320, 240], 2),
+  // While a finger stays on him he waits in the drawing of the contact.
+  ear: touch('listen-think', '012137', [90, 260, 430, 360, 620, 240], 1),
+  shoe: touch('step-aside', '0123456430', [70, 300, 240, 140, 210, 170, 640, 150, 160, 240], 1),
+  pat: touch('pat', '12324567', [110, 190, 330, 170, 430, 260, 520, 240], 2),
+  'high-five': touch('high-five', '1234567', [90, 110, 280, 130, 150, 130, 240], 3),
   'pickup-book': clip('life/coach', '45676', [250, 180, 250, 1120, 290], 7),
   shake: clip('life/physical', '012103', [125, 170, 300, 200, 140, 430], 1),
   // Keep the feet planted through the turn, even in the compact dock.
   spin: clip('amr-motion-attention', '45676501210', [95, 100, 130, 175, 105, 95, 105, 130, 175, 115, 190], 6),
-  'look-around': clip('amr-motion-attention', '01214564', [75, 105, 200, 100, 85, 100, 210, 150], 2),
-  peek: clip('amr-motion-curious', '01234567', [90, 105, 120, 150, 420, 155, 110, 170], 4),
-  offline: clip('executive/expression', '123', [230, 660, 760], 3, 'invalid'),
-  online: clip('executive/dialogue', '3703', [200, 250, 145, 560], 3),
-  highlight: clip('life/reading', '4567', [180, 240, 385, 530], 6),
-  'chapter-done': clip('life/reading', '3210', [320, 215, 220, 780], 0)
+  'look-around': clip('motion/look-left', '123456', [80, 100, 420, 420, 120, 120], 3),
+  peek: clip('motion/look-right', '123456', [80, 100, 420, 420, 120, 120], 3),
+  offline: clip('motion/pleased-concerned', '567', [420, 900, 260], 6, 'invalid'),
+  // He looks there, points, checks that the reader follows and opens his hand.
+  ...Object.fromEntries(['left','right'].flatMap(side => ['up','middle','down'].map(level =>
+    ['point-'+side+'-'+level, clip('motion/point-'+side, '1234567', [100, 120, 520, 520, 620, 130, 200], 3)]))),
+  windswept: clip('life/physical', '4565657', [90, 130, 210, 150, 210, 240, 620], 6),
+  thanks: clip('amr-motion-delight', '01234567', [100, 120, 150, 190, 260, 420, 520, 240], 5),
+  headphones: clip('motion/headphones', '012', [420, 380, 520], 2),
+  'headphones-off': clip('motion/headphones', '7', [1200], 7),
+  // Answers to what a visitor does on the page.
+  'scroll-rush': clip('motion/scroll-rush', '01234567', [160, 150, 300, 440, 280, 320, 420, 560], 3),
+  'catch-book': clip('motion/download-catch', '01234567', [240, 280, 240, 600, 620, 170, 900, 500], 6),
+  'keep-quote': clip('motion/copy-quote', '01234567', [200, 170, 210, 520, 420, 290, 380, 650], 7),
+  'lights-off': clip('motion/light-switch', '0123', [240, 240, 520, 1100], 3),
+  'lights-on': clip('motion/light-switch', '4567', [240, 240, 520, 1100], 7),
+  popcorn: clip('motion/trailer-popcorn', '01234567', [420, 320, 620, 560, 620, 560, 850, 650], 7),
+  goodbye: clip('motion/goodbye-return', '0123', [240, 280, 760, 1000], 2),
+  'glad-return': clip('motion/goodbye-return', '4567', [240, 280, 380, 900], 7),
+  'knock-glass': clip('motion/tap-glass', '0121234567', [200, 190, 130, 100, 160, 480, 420, 480, 560, 560], 6),
+  // He leans towards what the mouse rests on, then presents it. The sheet
+  // leans left, so the other side is its mirror.
+  ...Object.fromEntries(['left','right'].flatMap(side => Object.entries({up:2, middle:3, down:4}).map(([level, look]) =>
+    ['spot-'+side+'-'+level, {...clip('motion/lean-look', '01'+look+'567', [110, 160, 560, 760, 480, 360], look), mirror:side === 'right'}]))),
+  sleepy: clip('motion/sleep', '101', [500, 1650, 900], 0),
+  wake: clip('motion/sleep', '567', [450, 900, 950], 7),
+  online: clip('motion/pleased-concerned', '123', [230, 430, 640], 2),
+  highlight: clip('motion/read-write', '4565673', [260, 300, 260, 320, 280, 260, 640], 5),
+  'chapter-done': clip('motion/jump-for-joy', '01234567', [60, 170, 110, 280, 120, 180, 560, 260], 3),
+  // What anyone does who stands around for a while.
+  shift: clip('motion/breathe', '4567', [1900, 260, 1700, 260], 4),
+  hands: clip('motion/hands-free', '1234456', [150, 170, 420, 1300, 700, 540, 180], 4),
+  fidget: clip('motion/fidget', '1234567', [820, 280, 380, 170, 760, 240, 200], 5),
+  coffee: clip('motion/coffee', '01234567', [360, 320, 560, 820, 640, 420, 560, 420], 3)
 }
 
-// Start and hold on the same frame. The second release is a small
+// The second time starts and holds in the same drawing. The release is a small
 // acknowledgment, never a chain of increasingly large reactions.
 const repeatContact = {
-  pat: clip('amr-motion-pat','0123234567',[85,105,140,100,165,195,495,345,210,200],4),
-  ear: clip('amr-motion-curious','0123454567',[85,115,140,110,310,180,370,180,325,170],4),
-  'high-five': clip('amr-motion-high-five','0123567',[70,100,130,255,195,380,270],3),
-  shoe: clip('amr-motion-land','75434567',[70,110,130,130,195,235,510,310],3)
+  pat: touch('pat', '12423567', [110, 190, 300, 180, 320, 240, 460, 220], 2),
+  ear: touch('listen-think', '01237', [90, 260, 480, 700, 240], 1),
+  'high-five': touch('high-five', '12323467', [90, 110, 150, 110, 230, 150, 130, 240], 3),
+  shoe: touch('step-aside', '012310', [70, 300, 420, 200, 240, 220], 1)
 }
 for (const track of Object.values(repeatContact)) track.repeat = true
+
+// The longer films drawn as one continuous movement. Frame 0 is number 1 in the
+// artist's notes. Without a loop, the last frame holds until the next pose.
+function film(sheet, frames, timing, loop, mirror) {
+  return {...clip('motion/' + sheet, frames, timing, Number(frames.at(-1))), loop, mirror}
+}
+const music = film('headphones', '3454345436', Array(10).fill(470), 0)
+// Two steps in thirteen drawings. He turns before the first and closes his feet
+// after the last. amr-carry.js moves him at the speed of his shoes.
+const steps = [['walk-a', '34567'], ['walk-b', '123456'], ['walk-a', '12']], pace = Array(13).fill(62)
+function reel(parts, timing, loop, mirror) {
+  const files = parts.flatMap(([sheet, frames]) => Array(frames.length).fill('motion/' + sheet))
+  return {...clip(files[0], parts.map(part => part[1]).join(''), timing, Number(parts[0][1][0])), files, loop, mirror}
+}
+const strides = ['right', 'left'].flatMap(side => {
+  const mirror = side === 'left'
+  return [
+    ['walk-' + side, reel(steps, pace, 0, mirror)],
+    ['set-off-' + side, reel([['turn-to-walk', '1234567'], ...steps], [60, 70, 80, 80, 75, 70, 65, ...pace], 7, mirror)],
+    ['halt-' + side, film('stop-walking', '01234567', [80, 80, 80, 95, 105, 120, 150, 200], 7, mirror)]
+  ]
+})
+const carried = {
+  lifted: film('carry', '022123', [260, 190, 420, 300, 420, 300], 2),
+  fall: film('carry', '4', [400]),
+  'touch-down': film('carry', '56', [170, 400]),
+  lapels: film('carry', '7', [900]),
+  ...Object.fromEntries(strides),
+  // His legs trail the hand, then swing until they settle.
+  ...Object.fromEntries([['right','1','3'], ['left','3','1']].flatMap(([side, trail, swing]) => [
+    ['drag-' + side, film('carry', '2' + trail, [150, 260], 0)],
+    ['swing-' + side, film('carry', trail, [400])],
+    ['dangle-' + side, film('carry', trail + '2' + swing + '2' + trail + '2' + swing + '2' + trail + '2' + swing + '2',
+      [80, 95, 250, 110, 230, 125, 210, 150, 560, 380, 560, 900], 8)]
+  ]))
+}
 
 // The voice controller explicitly releases a sustained pose on pause or stop.
 // Keep the same face and stance between syllables. Hold the listening hand still.
 const sustained = {
-  talk: clip('executive/dialogue', '012101310103', [125, 155, 110, 160, 140, 175, 285, 160, 120, 175, 130, 330], 3),
-  listen: clip('amr-motion-curious', '01234', [100, 115, 175, 295, 745], 4)
+  talk: clip('motion/talk', '127317432751', [260, 420, 150, 480, 300, 160, 560, 380, 440, 170, 520, 320], 2),
+  listen: clip('motion/listen-think', '0121', [100, 420, 360, 745], 1),
+  doze: film('sleep', '0123232323234', [700, 900, ...Array(10).fill(1500), 2300], 2),
+  ...carried
 }
 
 function repertoire(chapter, view) {
   const tool = Object.hasOwn(directories, view)
   const [prop, move] = props[chapter - 1] || (tool ? directories[view] : [])
-  const file = prop && 'tool-actions/' + prop
-  const rest = tool ? clip(file, '0', [], 0)
-    : view === 'academy' ? clip('life/study', '1', [], 1)
-    // Face the reader between actions. The lowered eyelids and open book
-    // belong to the page-turn action rather than a permanent closed gaze.
-    : clip('life/reading', '0', [], 0)
+  const file = prop && 'tools/' + prop
+  // Between actions he stands, breathes and looks at the reader. Beside a tool
+  // the prop stays where it is while he does.
+  const rest = {...clip(standing, '0', [], 0), beside:tool ? prop : undefined}
   const poses = { ...gestures, ...window.AmrGyroArt?.tracks, rest, pickup: gestures.wave }
   if (file) {
-    poses.watch = clip(file, '0123', [190, 350, 750, 850], 3)
-    poses.approve = clip(file, '34', [370, 1450], 4, 'improved')
-    poses.caution = clip(file, '015', [180, 350, 1650], 5, 'invalid')
+    poses.watch = clip(file, '12345', [200, 220, 420, 560, 900], 5)
+    poses.approve = clip(file, '456', [360, 520, 1450], 6, 'improved')
+    poses.caution = clip(file, '127', [180, 260, 1750], 7, 'invalid')
     if (tool) {
-      // Read a control, then operate it. Keep the same prop in both hands.
-      poses.read = clip(file, '010', [140, 850, 200], 1)
-      poses.write = clip(file, '121', [240, 840, 370], 2)
-      poses.write.motions = ['reach', move, 'settle'].map(move => ({ move, side: 'right', level: .75 }))
-      // Keep the working prop in view when saving or comparing a draft.
-      // Neither operation is evidence that the result improved.
-      poses['save-card'] = clip(file,'1230',[180,350,470,320],2)
-      poses.compare = clip(file,'01210',[160,310,475,355,260],2)
-      poses['save-card'].motions = ['reach',move,'present','settle'].map(move => ({move,side:'right',level:.68}))
-      poses.compare.motions = ['reach','inspect','compare','inspect','settle'].map(move => ({move,side:'right',level:.74}))
+      // Read a control, then operate it. The prop is never out of sight.
+      poses.read = clip(file, '121', [420, 640, 260], 1)
+      poses.write = clip(file, '2343', [200, 380, 620, 260], 3)
+      // Neither saving nor comparing a draft is evidence that it improved.
+      poses['save-card'] = clip(file, '2345', [180, 260, 420, 620], 4)
+      poses.compare = clip(file, '17152', [220, 620, 240, 560, 220], 7)
+      // What he does between edits and results. None of it claims an outcome.
+      for (const [name, frames, timing] of [
+        ['show', '15', [190, 1450]],
+        ['study', '7', [1700]],
+        ['test', '12342', [170, 220, 420, 780, 260]],
+        ['weigh', '1715', [230, 1250, 200, 950]]
+      ]) poses['bench-' + name] = clip(file, frames, timing, Number(frames[0]))
+      // The movement films play next to the prop.
+      for (const [name, sheet, frames, timing, loop] of [
+        ['press', 'press-button', '123456', [70, 90, 110, 230, 130, 240]],
+        ['wait', 'wait-result', '1232456', [150, 620, 480, 360, 420, 640, 320]],
+        ['shift', 'breathe', '4567', [1900, 260, 1700, 260]],
+        ['hands', 'hands-free', '1234456', [150, 170, 420, 1300, 700, 540, 180]],
+        ['fidget', 'fidget', '1234567', [820, 280, 380, 170, 760, 240, 200]],
+        ['aside', 'look-right', '12345', [80, 100, 560, 620, 120]],
+        ['type', 'watch-typing', '12324', [260, 420, 460, 380, 520], 0],
+        ...[1, 2, 3, 4, 5].map(n => ['follow-' + n, 'follow-slider', String(n), [1000], 0])
+      ]) poses['bench-' + name] = {...clip('motion/' + sheet, frames, timing, Number(frames[0])), loop, beside:prop}
     }
   }
   return poses
 }
 
+// A gesture keeps the open tool in view when it fits next to the prop.
+function besideProp(track, prop) {
+  const free = prop && !track.beside && !track.mirror && !track.files && window.AmrProps?.fits(prop, track.file)
+  return free ? {...track, beside:prop} : track
+}
+
 function cellAt(file, index) {
-  const prop = file.startsWith('tool-actions/')
-  const cols = prop ? 3 : 4
+  const cols = 4
   const x = (index % cols) * 100 / (cols - 1)
   const y = Math.floor(index / cols) * 100
   return { file, index, cols, position: x + '% ' + y + '%' }
@@ -116,38 +212,18 @@ function cellAt(file, index) {
 
 // Registered head and wrist positions are in 192 × 256 stage units. On
 // several tools a sign moves the face toward one side of the canvas.
-function pressPose(x, y, rig) {
-  const [cx, cy] = rig?.p[0] || [96, 45]
+function pressPose(x, y, rig, beside) {
+  const [cx, cy] = rig?.p[0] || [96 + (window.AmrProps?.shift(beside) || 0) / 2, 45]
   const dx = Math.abs(x * 192 - cx)
   const dy = y * 256 - cy
   const head = (dx / 38) ** 2 + (dy / 41) ** 2
   if (rig && [5,6].some(i => {
-    if (i === rig.occluded) return false
     const [wx, wy] = rig.p[i]
     const wrist = ((x * 192 - wx) / 22) ** 2 + ((y * 256 - wy) / 27) ** 2
     return wrist <= 1 && wrist < head
   })) return 'high-five'
   if (dx > 16 && dx < 41 && dy >= -7 && dy < 30) return 'ear'
   return head <= 1 || y < .36 ? 'pat' : y > .84 ? 'shoe' : 'high-five'
-}
-
-// Only use the open-eyed poses reviewed against the original drawings.
-// Never add a second lid over a downward gaze or an active prop.
-const blinkFrames = new Set([
-  'life/reading', 'life/study', 'tool-actions/cognitive', 'tool-actions/assessment',
-  'tool-actions/risksim', 'tool-actions/charter', 'tool-actions/guardrails',
-  'tool-actions/twoinbox', 'tool-actions/factsaudit', 'tool-actions/aikillswitch', 'tool-actions/roi'
-])
-function blinkTransform(rig) {
-  if (!rig || rig.fixedEyes || !blinkFrames.has(rig.file)) return
-  const [left, right] = rig.detail.eyes
-  if (Math.min(left.confidence, right.confidence) < .8) return
-  const [x,y] = left.iris, [u,v] = right.iris
-  const width = Math.hypot(u-x,v-y)
-  if (width < 18 || width > 28) return
-  // The two painted lids sit at (87,52) and (111,52) on the blink sheet.
-  return 'translate(' + (((x+u)/2-99)*100/192) + '%,' + (((y+v)/2-52)*100/256) +
-    '%) rotate(' + Math.atan2(v-y,u-x) + 'rad) scaleX(' + (width/24) + ')'
 }
 
 // Called only while enabled, visible and outside reduced-motion mode. Permission
@@ -335,10 +411,16 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
   figure.append(sprite)
   button.append(figure)
   let destroyed = false, visible = false, motion = false, stopMotion
-  let current, timer, held, upgrade, press, rig, lids, lastRelease, latest
-  let ignoreClickUntil = 0
+  let listening = false
+  let current, timer, held, upgrade, press, rig, lastRelease, latest
+  let ignoreClickUntil = 0, taps = 0, lastTap = -Infinity
   rigReady.then(ready => {
-    if (ready && !destroyed && !document.hidden) upgrade?.()
+    if (ready && !destroyed && !document.hidden) {
+      // The code came after the one-piece drawing. The living figure takes over.
+      const stiff = current?.pose === 'rest' && !held && !listening && upgrade
+      if (stiff) play('rest')
+      else upgrade?.()
+    }
     upgrade = undefined
   })
   const sheets = new Map()
@@ -355,17 +437,23 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
     return sheets.get(file)
   }
 
-  function paint(image, pose, track, beat) {
+  let shown = 0
+  function paint(images, pose, track, beat) {
     const still = quiet() || navigator.connection?.saveData
     const slot = still ? track.still : Number(track.frames[beat])
-    const cell = cellAt(track.file, slot)
+    const file = track.files?.[still ? 0 : beat] || track.file
+    const image = images.get(file), prop = track.beside && images.get('tools/' + track.beside)
+    const cell = {...cellAt(file, slot), beside:prop ? track.beside : undefined}
+    shown = beat
     figure.dataset.pose = pose
-    sprite.dataset.frame = track.file + ':' + slot
+    sprite.dataset.frame = file + ':' + slot
     sprite.dataset.pose = pose
-    sprite.dataset.atlas = track.file
+    sprite.dataset.atlas = file
     sprite.style.transform = track.mirror ? 'translateX(-50%) scaleX(-1)' : ''
-    // Each chapter tool keeps its own prop, measured contact points and phase.
-    const name = track.file.startsWith('tool-actions/') ? null : reactions[pose] || pose
+    // The films and the tool sheets are finished drawings. They keep their own
+    // face, hands and props.
+    const finished = /^(?:tools|motion)\//.test(file)
+    const name = finished ? null : reactions[pose] || pose
     const request = current
     latest = draw
     function redraw() {
@@ -373,61 +461,81 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
     }
     if (name && !portraits && portraitReady) portraitReady.then(api => { if (api?.supports(name)) redraw() })
     function draw() {
-      const {AmrProportions, AmrSkeleton} = window
+      const {AmrProportions, AmrSkeleton, AmrStudio, AmrFlow} = window
+      const flow = still ? null : AmrFlow?.before(sprite)
+      if (file === standing) {
+        rig = upgrade = undefined
+        AmrSkeleton.clear(sprite)
+        AmrProportions.clear(sprite)
+        delete sprite.dataset.amr279
+        sprite.style.background = ''
+        AmrStudio.draw(sprite, {atlas:'studio-rig', beside:cell.beside}, 'living', still, image, prop)
+        AmrFlow.after(sprite, flow)
+        return
+      }
+      AmrStudio?.clear(sprite)
       const ready = AmrProportions && AmrSkeleton
-      const surface = ready && AmrProportions.draw(sprite, cell, image, beat, true)
+      const surface = ready && AmrProportions.draw(sprite, cell, image, beat, true, finished || !!portraits?.supports(name), prop)
       const painted = surface && portraits?.paint(surface.canvas, {
-        name, slot, beat, file:track.file, timing:track.timing, quiet:still
+        name, slot, beat, file, timing:track.timing, quiet:still
       }, redraw)
       if (painted) sprite.dataset.amr279 = name
       else delete sprite.dataset.amr279
       // Keep the original cell if canvas is unavailable or either import fails.
       sprite.style.background = surface ? '' :
         'url("' + image.src + '") ' + cell.position + ' / ' + cell.cols * 100 + '% 200% no-repeat'
-      lids?.remove()
-      lids = undefined
       rig = ready && AmrSkeleton.bind(cell, still)
-      const transform = !painted && pose === 'rest' && surface && blinkTransform(rig)
-      if (transform) {
-        lids = document.createElement('span')
-        lids.className = 'amr-lid-anchor'
-        const mask = document.createElement('span')
-        mask.style.transform = transform
-        lids.append(mask)
-        sprite.append(lids)
-      }
-      if (ready) AmrSkeleton.draw(sprite, rig, surface, pose, track, beat, !!track.mirror)
+      // A repainted portrait stands differently from the measured sheet.
+      if (ready) AmrSkeleton.draw(sprite, painted ? null : rig, surface, pose, track, beat, !!track.mirror)
+      AmrFlow?.after(sprite, flow, track.timing[beat])
       upgrade = ready ? undefined : redraw
     }
     draw()
     const last = beat + 1 === track.frames.length
-    if (pose === 'rest' || (held && still) || (held === 'listen' && last) ||
-        (press?.active && press.pose === pose && slot === 3)) return
+    if (last && !still && track.loop !== undefined) {
+      timer = setTimeout(() => paint(images, pose, track, track.loop), track.timing[beat])
+      return
+    }
+    if (pose === 'rest' && (last || still) || held in carried && last || held === 'doze' && still || (held && still) || (held === 'listen' && last) ||
+        (press?.active && press.pose === pose && beat === contactBeat(track))) return
     timer = setTimeout(() => {
-      if (held === 'talk' && last) paint(image, pose, track, 0)
-      else if (!still && !last) paint(image, pose, track, beat + 1)
+      if (held === 'talk' && last) paint(images, pose, track, 0)
+      else if (!still && !last) paint(images, pose, track, beat + 1)
       else play('rest')
-    }, still ? 1800 : track.timing[beat])
+    }, still ? 1800 : window.AmrFlow?.vary(track.timing[beat]) ?? track.timing[beat])
+  }
+  // The beat on which the finger and Amr touch. He waits there for the release.
+  const contactBeat = track => track.frames.indexOf(String(track.contact))
+  const filesOf = track => [...new Set([...track.files || [track.file], ...track.beside ? ['tools/' + track.beside] : []])]
+  async function gather(track) {
+    const files = filesOf(track), images = await Promise.all(files.map(load))
+    return images.every(Boolean) && new Map(files.map((file, i) => [file, images[i]]))
   }
 
   async function play(pose) {
-    if (destroyed || !Object.hasOwn(poses, pose)) return
+    if (destroyed || !Object.hasOwn(poses, pose) && !Object.hasOwn(sustained, pose)) return
     clearTimeout(timer)
-    const track = held ? sustained[held] : press?.pose === pose ? press.track : poses[pose]
+    const chosen = held ? sustained[held] : pose === 'rest' && listening && expressive() ? music : press?.pose === pose ? press.track : poses[pose]
+    const track = held in carried ? chosen : besideProp(chosen, poses.rest.beside)
     const request = current = { pose, held }
     const requested = performance.now()
-    const image = await load(track.file)
+    const [images, steady] = await Promise.all([gather(track), track.file === standing || track.beside ? standReady : true])
     if (destroyed || current !== request) return
-    if (pose.startsWith('gyro-') && (performance.now()-requested>1800 || !turnAllowed())) return play('rest')
-    if (image) paint(image, pose, track, 0)
-    else if (pose !== 'rest') react('rest')
-    else {
-      const fallback = await load('amr-motion-idle')
-      if (fallback && !destroyed && current === request) paint(fallback, pose, clip('amr-motion-idle', '0', [], 0), 0)
+    const plain = async file => {
+      const image = await load(file)
+      if (image && !destroyed && current === request) paint(new Map([[file, image]]), pose, clip(file, '0', [], 0), 0)
     }
+    // Without the shared drawing code he stands the same way, drawn in one piece.
+    if (!steady) return plain(poses.rest.beside ? 'tools/' + poses.rest.beside : 'motion/breathe')
+    if (pose.startsWith('gyro-') && (performance.now()-requested>1800 || !turnAllowed())) return play('rest')
+    if (images) paint(images, pose, track, 0)
+    else if (pose !== 'rest') react('rest')
+    else plain('motion/breathe')
   }
   function react(pose, {hold = false} = {}) {
-    if (destroyed || !Object.hasOwn(poses, pose)) return
+    if (destroyed || !Object.hasOwn(poses, pose) && !(hold && Object.hasOwn(sustained, pose))) return
+    // He is already reading along. The tool's own note of the edit adds nothing.
+    if (pose === 'write' && watching()) return
     if (pose === 'rest') held = undefined
     else if (hold && Object.hasOwn(sustained, pose)) held = pose
     else if (held) return
@@ -444,11 +552,12 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
     if (cancel) react('rest')
     else {
       lastRelease = track.repeat ? undefined : {pose,at:performance.now()}
-      if (sprite.dataset.frame !== track.file + ':3') return
+      const beat = contactBeat(track)
+      if (shown !== beat) return
       // Resume from the contact frame instead of raising his hand twice.
       const request = current
-      load(track.file).then(image => {
-        if (image && !destroyed && current === request) paint(image, pose, track, 3)
+      gather(besideProp(track, poses.rest.beside)).then(images => {
+        if (images && !destroyed && current === request) paint(images, pose, besideProp(track, poses.rest.beside), beat)
       })
     }
   }
@@ -459,7 +568,9 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
     if (!expressive() || button.inert || held || button.closest?.('#mentor-chat')) return
     const box = sprite.getBoundingClientRect()
     const x = (event.clientX-box.left)/box.width, y = (event.clientY-box.top)/box.height
-    const pose = pressPose(x,y,rig)
+    const beside = poses.rest.beside
+    // A hold on the prop shows what the tool does. Anywhere else is for him.
+    const pose = window.AmrProps?.covers(beside,x,y) ? 'bench-test' : pressPose(x,y,rig,beside)
     // Warm the exact contact sheet inside the hold delay, never on scroll.
     load(poses[pose].file)
     const controller = new AbortController()
@@ -470,7 +581,7 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
       play(pose)
     }, 460)
     const repeat = lastRelease?.pose === pose && performance.now()-lastRelease.at < 11000
-    press = {pose, controller, delay, track:repeat ? repeatContact[pose] : poses[pose]}
+    press = {pose, controller, delay, track:repeat && repeatContact[pose] || poses[pose]}
     const moved = e => Math.hypot(e.clientX-event.clientX, e.clientY-event.clientY) > 12
     document.addEventListener('pointermove', e => {
       if (e.pointerId === event.pointerId && moved(e)) endPress(true)
@@ -492,10 +603,43 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
     }
   }
   function menu(event) { if (press) event.preventDefault() }
-  const canNotice = () => expressive() && visible && !destroyed && !document.hidden &&
-    !button.inert && !press && current?.pose === 'rest' &&
-    !document.activeElement?.matches('textarea, input, select, [contenteditable]') &&
+  // Beside a tool a field keeps its focus long after the typing has stopped.
+  // There he waits for a pause in the typing, not for the focus to leave.
+  let lastEdit = -Infinity
+  const touchKeyboard = matchMedia('(pointer: coarse)')
+  function writing() {
+    const field = document.activeElement
+    if (!field?.matches('textarea, input, select, [contenteditable]')) return false
+    if (!poses['bench-show']) return true
+    const text = field.matches('textarea, [contenteditable], input:not([type=range], [type=checkbox], [type=radio])')
+    return text && touchKeyboard.matches || performance.now() - lastEdit < (text ? 2600 : 900)
+  }
+  const canNotice = over => expressive() && visible && !destroyed && !document.hidden &&
+    !button.inert && !press && (current?.pose === 'rest' || !!over && current?.pose === over) && !writing() &&
     !document.querySelector('dialog[open]')
+  // A long pause ends in a yawn and a nap. Any sign of the reader wakes him.
+  let sleepTimer, tired = false
+  function tire() {
+    clearTimeout(sleepTimer)
+    tired = false
+    if (style !== 'playful' || !expressive() || document.hidden) return
+    sleepTimer = setTimeout(() => {
+      if (listening || !canNotice()) return tire()
+      react('sleepy')
+      tired = true
+      sleepTimer = setTimeout(() => {
+        if (listening || !canNotice()) return tire()
+        react('doze', {hold:true})
+      }, 45000)
+    }, 45000)
+  }
+  function rouse(event) {
+    if (held !== 'doze') return
+    held = undefined
+    // Scrolling back to the text gets no performance.
+    react(event?.type === 'scroll' ? 'rest' : 'wake')
+  }
+  function stir(event) { if (held === 'doze') { rouse(event); tire() } }
   let lastActivity = -Infinity
   const turnAllowed = () => performance.now()-lastActivity > 600 && !held && !press && motion &&
     expressive() && !document.hidden && visible && !button.inert && !document.querySelector('dialog[open]') &&
@@ -527,8 +671,46 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
   }
   let idleTimer, selectionTimer, endTimer, completed = false, noticedOffline = false
   let lastHighlight = -Infinity
-  function activity() {
+  let benchTimer, benchTurn = 0
+  const atWork = ['study', 'hands', 'show', 'fidget', 'test', 'aside', 'weigh', 'shift'].map(name => 'bench-' + name)
+  // Nobody stands like a statue. Without a tool he shifts his weight, sets a
+  // cuff right or sips his coffee while the page rests, until he gets sleepy.
+  const atEase = ['shift', 'hands', 'shift', 'fidget', 'shift', 'coffee']
+  function handle() {
+    clearTimeout(benchTimer)
+    if (style !== 'playful' || !expressive() || document.hidden) return
+    const tool = !!poses['bench-show'], acts = tool ? atWork : atEase
+    benchTimer = setTimeout(() => {
+      if (canNotice() && !listening && (tool || !tired) && performance.now() - lastActivity > 3500) react(acts[benchTurn++ % acts.length])
+      handle()
+    }, tool ? 3800 + 5600 * Math.random() : 8000 + 6000 * Math.random())
+  }
+  // He follows the thumb of a slider and reads along with typing. A result, a
+  // voice and a finger on him come first.
+  let watchTimer
+  const watching = () => /^bench-(?:follow|type)/.test(current?.pose)
+  function readAlong({target}) {
+    if (!poses['bench-type'] || held || press || !expressive() || !visible || !/^(?:rest|read|write|(?:bench|spot)-.+)$/.test(current?.pose) ||
+      !target.matches?.('textarea, input:not([type=checkbox], [type=radio])') || target.closest('dialog, #mentor-chat')) return
+    const range = target.type === 'range', low = +target.min || 0, high = +target.max || 100
+    react(range ? 'bench-follow-' + (1 + Math.round(4 * Math.min(1, Math.max(0, (target.value - low) / (high - low || 1))))) : 'bench-type')
+    clearTimeout(watchTimer)
+    watchTimer = setTimeout(() => { if (watching()) react('rest') }, range ? 1300 : 2200)
+  }
+  // A press is answered at once, unless the tool itself reports something.
+  function pressed(event) {
+    if (!poses['bench-press'] || !event.target.closest?.('button, summary, label, select, [role=button], [role=radio], [role=tab]') ||
+      event.target.closest('.mentor-dock, #mentor-chat, dialog, nav, header')) return
+    setTimeout(() => {
+      if (canNotice(/^(?:spot|bench)-/.test(current?.pose) ? current.pose : '')) react('bench-press')
+    }, 70)
+  }
+  function activity(event) {
     lastActivity=performance.now()
+    if (event?.type === 'input' || event?.type === 'keydown') lastEdit = lastActivity
+    handle()
+    rouse(event)
+    tire()
     if (current?.pose.startsWith('gyro-')) react('rest')
     withdraw()
     clearTimeout(idleTimer)
@@ -539,8 +721,8 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
       if (canNotice() && !window.getSelection()?.toString()) react('read')
     }, style === 'playful' ? 75000 : 180000)
   }
-  function scroll() {
-    activity()
+  function scroll(event) {
+    activity(event)
     if (view !== 'read' || !chapter || completed || !expressive()) return
     endTimer = setTimeout(() => {
       if (!canNotice() || !document.querySelector('.reading h2') || scrollY < innerHeight ||
@@ -568,12 +750,14 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
   }
   function reset() {
     endPress(true)
+    if (held === 'doze' || held in carried) held = undefined
     activity()
     if (style === 'playful' && expressive() && !document.hidden) load(poses.offline.file)
     syncMotion()
     clearTimeout(timer)
     current = undefined
     window.AmrSkeleton?.clear(sprite)
+    window.AmrStudio?.clear(sprite)
     if (!document.hidden) play(held || 'rest')
   }
   const observer = new IntersectionObserver(entries => {
@@ -591,6 +775,9 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
   button.addEventListener('click', afterPress, {capture:true, signal:listeners.signal})
   button.addEventListener('contextmenu', menu, {signal:listeners.signal})
   for (const type of ['pointerdown', 'keydown', 'input']) document.addEventListener(type, activity, options)
+  document.addEventListener('pointermove', stir, options)
+  document.addEventListener('click', pressed, options)
+  document.addEventListener('input', readAlong, options)
   document.addEventListener('selectionchange', selection, options)
   window.addEventListener('scroll', scroll, options)
   window.addEventListener('offline', connection, options)
@@ -601,6 +788,34 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
 
   return {
     react,
+    // A page cue may only replace rest or the cue named here, never a result,
+    // a voice or a held pose.
+    free: canNotice,
+    // Counts taps on Amr himself. On the third quick one he knocks back.
+    tapped() {
+      const now = performance.now()
+      taps = now - lastTap < 1000 ? taps + 1 : 1
+      lastTap = now
+      if (taps < 3 || !expressive() || held || press || current?.pose === 'think') return false
+      taps = 0
+      react('knock-glass')
+      return true
+    },
+    // The hand that picks him up outranks everything except a voice or a dialog.
+    liftable: () => style === 'playful' && expressive() && visible && !destroyed && !button.inert &&
+      (!held || held === 'doze') && !document.querySelector('dialog[open]'),
+    carry(pose) {
+      if (pose) react(pose, {hold:true})
+      else if (held in carried) react('rest')
+    },
+    ready: pose => gather(sustained[pose] || poses[pose]),
+    // Headphones stay on between other gestures while a recording plays.
+    listen(on) {
+      if (listening === on) return
+      listening = on
+      if (!expressive() || held || press) return
+      react(on ? 'headphones' : 'headphones-off')
+    },
     setStyle(value) {
       if (destroyed || !['quiet','professional','balanced','playful'].includes(value) || style === value) return
       style = value
@@ -622,11 +837,16 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
       listeners.abort()
       clearTimeout(timer)
       clearTimeout(idleTimer)
+      clearTimeout(benchTimer)
+      clearTimeout(watchTimer)
+      clearTimeout(sleepTimer)
       clearTimeout(selectionTimer)
       clearTimeout(endTimer)
       syncMotion()
       observer.disconnect()
+      window.AmrFlow?.clear(sprite)
       window.AmrSkeleton?.clear(sprite)
+      window.AmrStudio?.clear(sprite)
       window.AmrProportions?.clear(sprite)
       sheets.clear()
       figure.remove()

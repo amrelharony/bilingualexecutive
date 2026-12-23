@@ -18,17 +18,10 @@
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     function register(atlas, names, cols = 4, file = 'amr-' + atlas) {
         names.forEach((frame, slot) => {
-            const corrected = window.AmrProportions?.replacement(file,slot);
-            const source = corrected?.file || file;
-            const index = corrected?.index ?? slot;
-            const columns = corrected?.cols || cols;
-            const rows = corrected?.rows || names.length/cols;
-            const path = source.startsWith('repairs') ? 'assets/amr-'+source+'.webp?v=body-12' : 'assets/companion/'+source+'.webp?v=figure-4';
-            const x = corrected?.x ?? index%columns*100/(columns - 1);
-            frames.set(frame,{frame,atlas:corrected?'fixed-'+source:atlas,url:new URL(path,document.baseURI).href,
-                file:source,index,cols:columns,bindFile:file,bindIndex:slot,
-                size:columns*100+'% '+rows*100+'%',
-                position:x+'% '+Math.floor(index/columns)*100/(rows-1)+'%'});
+            const rows = names.length/cols;
+            frames.set(frame,{frame,atlas,url:new URL('assets/companion/'+file+'.webp?v=figure-4',document.baseURI).href,
+                file,index:slot,cols,size:cols*100+'% '+rows*100+'%',
+                position:slot%cols*100/(cols-1)+'% '+Math.floor(slot/cols)*100/(rows-1)+'%'});
         });
     }
     Object.entries(atlases).forEach(([atlas, names]) => register(atlas, names));
@@ -40,141 +33,139 @@
         clips.set(pose, { cells: sequence.map(key => frames.get(key)), timing: [230,330,510,900], still:2, loop:-1 });
     }
 
-    // Each original illustration below belongs to exactly one catalog tool.
-    const existingToolFrames = {
-        'compdef': 'security',
-        'dataswamp': 'data',
-        'translator': 'translator',
-        'board': 'board',
-        'mysteryshop': 'mysteryshop',
-        'excel': 'spreadsheet',
-        'squad': 'team',
-        'ticker': 'meeting',
-        'roadmap12': 'planning',
-        'lighthouse': 'lighthouse',
-        'roi': 'roi',
-        'omar2015': 'branch',
-        'national-rails': 'payments',
-        'andoncord': 'incident',
-        'roleplay': 'negotiation'
-    };
-    Object.entries(existingToolFrames).forEach(([id, original]) => frames.set('tool-' + id, frames.get(original)));
-    const toolSheets = [
-        [
-            'fintechimmune', 'expgap', 'marginrisk', 'dumbpipe',
-            'batchgauge', 'singleview', 'silodensity', 'excelfragility',
-            'esgchain', 'cultural-debt', 'hippo', 'watermelonscan'
-        ],
-        [
-            'blameidx', 'labaudit', 'culture', 'psysafety',
-            'empiricism', 'dodaudit', 'zombiescrum', 'waterscrumfall',
-            'featurefactory', 'govgap', 'govquadrant', 'shadowrisk'
-        ],
-        [
-            'cloudbillshock', 'shadow', 'datagov', 'p2pready',
-            'maturity', 'zombieproj', 'assessment', 'dt_tracker',
-            'adaptation', 'bilingual-compass', 'talent-radar', 'tshape'
-        ],
-        [
-            'talent', 'boardroom', 'resisttype', 'stratcompass',
-            'agenticready', 'factsaudit', 'factspentest', 'ailockin',
-            'invismap', 'superapp', 'embedthreat', 'detector'
-        ],
-        [
-            'readiness', 'boardtriage', 'repairkit', 'sprintcheck',
-            'cognitive', 'stats', 'feed', 'glossary',
-            'library', 'unbundle', 'fintechplan', 'hiddenspread'
-        ],
-        [
-            'dumbpipecost', 'piicarry', 'excelfactory', 'legacy',
-            'geology', 'greenlight', 'safetyplan', 'agilecompliance',
-            'bioniceconomics', 'aivelocity', 'velvalue', 'guardrails'
-        ],
-        [
-            'canvas', 'dpcanvas', 'datacontract', 'datamesh',
-            'lineage', 'dataslo', 'capex', 'vsfunding',
-            'vsm', 'ias38', 'twoinbox', 'vendor'
-        ],
-        [
-            'vendorpyramid', 'vested', 'goldilocks', 'bubblekit',
-            'shields', 'charter', 'flow', 'franchise',
-            'scaleroadmap', 'turnaround', 'adr', 'kpi'
-        ],
-        [
-            'repair', 'skillmatrix', 'reskill', 'jargonbuilder',
-            'claylayer', 'nbc', 'eagles', 'mmr',
-            'storyboard', 'reversementor', 'memo', 'policyencoder'
-        ],
-        [
-            'threelevelai', 'aikillswitch', 'adaptflywheel', 'flywheel',
-            'threephaseroadmap', 'three-r', 'phygital', 'onyx',
-            'fintechattack', 'conway', 'escaperoom', 'silobreaker'
-        ],
-        [
-            'strangler', 'swampescape', 'workingsoftware', 'clapforred',
-            'redscreen', 'bingo', 'zombieroom', 'auditgame',
-            'regsim', 'risksim', 'govtightrope', 'hirefire'
-        ],
-        [
-            'bubblesim', 'lighthousescale', 'lighthouseconsole', 'gemba',
-            'hipposim', 'resistneg', 'bilingual90day', 'whatif',
-            'meridianday1', 'instantloanmvp', 'simulator', 'future'
-        ],
-        [
-            'aria', 'selfdrive', 'bionicbank', 'superbuilder',
-            'tool-input', 'tool-result'
-        ]
-    ];
-    toolSheets.forEach((ids, index) => {
-        const names = ids.map(id => id === 'tool-input' || id === 'tool-result' ? id : 'tool-' + id);
-        register('kit-' + String(index + 1).padStart(2, '0'), names, ids.length === 6 ? 3 : 4);
-    });
+    // Every tool has eight drawings of its own, in the order he works with it.
+    // The first is how he stands beside it before anything happens.
+    const states = ['rest','reach','touch','use','done','present','approve','inspect'];
+    const tools = window.AmrProps?.ids || [];
+    for (const id of tools) {
+        register('prop-' + id, states.map(state => 'prop-' + id + '-' + state), 4, window.AmrProps.sheet(id));
+        frames.set('tool-' + id, frames.get('prop-' + id + '-rest'));
+    }
+    const drawing = (id, n) => frames.get('prop-' + id + '-' + states[n]);
     frames.set('thinking', frames.get('reading'));
     frames.set('cheer', frames.get('celebrate'));
 
-    const toolTracks = new Map();
+    // A film plays beside the prop when he can put the prop down. The cell then
+    // carries the tool, and the prop is drawn from the tool's rest drawing.
+    const companions = new Map();
+    function beside(id, sheet, n) {
+        const name = id + '+' + sheet + '-' + n;
+        if (!companions.has(name)) companions.set(name, {...frames.get('film-' + sheet + '-' + n),
+            frame:name, beside:id, propUrl:drawing(id, 0).url});
+        return companions.get(name);
+    }
+    const working = () => ['playful','balanced'].includes(window.AmrLife?.mode);
     const choreography = new WeakMap();
-    function toolCells(id) {
-        if (!frames.has('tool-' + id) || id === 'input' || id === 'result') return;
-        if (!toolTracks.has(id)) {
-            const atlas = 'prop-' + id;
-            const names = ['rest','reach','use','present','approve','inspect'].map(state => atlas + '-' + state);
-            register(atlas, names, 3, 'tool-actions/' + id);
-            // If the director has not loaded, keep holding this tool. A raw tone
-            // alone cannot distinguish a preview or a mixed result from a win.
-            const fallback = {cells:[frames.get(names[2])], timing:[350], still:0, loop:-1};
-            toolTracks.set(id, { names, fallback });
+    // The director thinks in six states: rest, reach, use, show, approve and
+    // wonder. Here a hand arrives, works and lets go in between.
+    function unfold(id, plan) {
+        const cells = [], timing = [], beats = [];
+        let touching = false;
+        plan.order.forEach((state, n) => {
+            const verdict = n === plan.order.length - 1 && plan.finish;
+            let steps = verdict ? [7] : [[0], [touching ? 2 : 1], touching ? [3,4] : [2,3,4], [5], [6], [7]][state];
+            touching = state === 2 || touching && state === 1;
+            const ms = plan.timing[n], room = plan.order.length > 1 ? Math.max(1, Math.floor(ms / 95)) : 1;
+            steps = steps.slice(-room);
+            steps.forEach((step, i) => {
+                const last = i === steps.length - 1, part = Math.round(ms * .28);
+                cells.push(drawing(id, step));
+                timing.push(last ? ms - part * i : part);
+                beats.push(last ? plan.beats?.[n] : null);
+            });
+        });
+        return {...plan, cells, timing, beats, still:cells.length - 1};
+    }
+    // While the visitor works on the form he watches the form, not his prop:
+    // the thumb of a slider, the words as they appear, the wait for an answer.
+    const watched = {slider:'follow', text:'type', search:'type', number:'type'};
+    const watching = new Map();
+    function watch(id, kind, at = .5) {
+        const n = kind === 'follow' ? 2 + Math.round(4 * Math.min(1, Math.max(0, at))) : 0;
+        const name = [id, kind, n].join();
+        if (!watching.has(name)) {
+            const [sheet, order, timing, loop] = {
+                follow:['follow-slider', String(n), [1000], -1],
+                type:['watch-typing', '23435', [260,420,460,380,520], 0],
+                wait:['wait-result', '234356', [160,640,460,380,420,640], 1]
+            }[kind];
+            watching.set(name, {cells:[...order].map(i => beside(id, sheet, i)), timing, loop, still:0, film:true});
         }
-        return toolTracks.get(id);
+        return watching.get(name);
     }
     // A deliberate hold demonstrates the tool. Only real input and receipts
     // use the choreography director, so this cannot publish or save a result.
     function demonstration(id) {
         const pose = 'demonstrate-' + id;
         if (!clips.has(pose)) {
-            const tracks = toolCells(id);
-            if (!tracks) return;
-            clips.set(pose, {
-                cells: [0,1,2,1,0].map(i => frames.get(tracks.names[i])),
-                timing: [160,260,610,260,250], still:2, loop:-1
-            });
+            if (!tools.includes(id)) return;
+            clips.set(pose, {cells:[1,2,3,4,5].map(n => drawing(id, n)), timing:[190,220,420,520,900], still:3, loop:-1});
         }
         return pose;
     }
-    function propTrack(id, kind, tone, activity) {
-        if (kind !== 'tool-input' && kind !== 'tool-result') return;
-        const tracks = toolCells(id);
-        if (!tracks) return;
-        const plan = activity && window.AmrToolChoreography?.plan(activity,kind);
-        if (plan) {
-            if (!choreography.has(plan)) choreography.set(plan, {
-                ...plan, cells:plan.order.map((i,n) => n===plan.still && plan.finish && frames.has(plan.finish)
-                    ? frames.get(plan.finish) : frames.get(tracks.names[i])),
-                inserts:window.AmrActions?.inserts(id,plan,frames)
-            });
-            return choreography.get(plan);
+    // Small moments beside an open tool. The first group uses the prop. The
+    // second is what anyone does who stands next to their work, and it plays
+    // beside the prop. None of them claims a result.
+    const moments = {
+        reach:['12', [260,900]],
+        test:['12342', [170,220,420,780,260]],
+        touch:['23', [120,420]],
+        show:['15', [190,1450]],
+        study:['7', [1700]],
+        weigh:['1715', [230,1250,200,950]]
+    };
+    const company = {
+        follow:['follow-slider', '234567', [260,280,300,280,420,260], 'test'],
+        type:['watch-typing', '234357', [240,520,480,420,640,200], 'study'],
+        press:['press-button', '234567', [70,90,110,230,130,240], 'touch'],
+        wait:['wait-result', '2343567', [150,620,480,360,420,640,320], 'study'],
+        shift:['breathe', '5678', [1900,260,1700,260], 'study'],
+        hands:['hands-free', '2345567', [150,170,420,1300,700,540,180], 'show'],
+        fidget:['fidget', '2345678', [820,280,380,170,760,240,200], 'reach'],
+        aside:['look-right', '23456', [80,100,560,620,120], 'reach'],
+        away:['look-left', '23456', [80,100,560,620,120], 'reach'],
+        recheck:['check-again', '23458', [260,620,1150,880,200], 'study']
+    };
+    // Any other gesture he makes while a tool is open keeps the prop in view too,
+    // as long as his hands are free and the movement fits next to it.
+    const placed = new WeakMap(), locals = new Map();
+    const carried = /^(?:walk|set-off|halt|lifted|drag|swing|dangle|fly|fall|land|touch-down)/;
+    function settle(sprite, pose, activity) {
+        const id = activity?.tool || /^tool-(?!(?:input|result)$)(.+)/.exec(pose)?.[1];
+        if (id) placed.set(sprite, id);
+        else if (document.querySelector?.('.app-shell')?.dataset.toolOpen !== 'true') placed.delete(sprite);
+    }
+    function local(sprite, pose) {
+        const track = clips.get(pose), id = placed.get(sprite);
+        if (!track || !id || track.mirror || carried.test(pose) || pose === 'tool-' + id ||
+            !track.cells.every(cell => cell.atlas === 'studio-rig' || !cell.beside && window.AmrProps?.fits(id, cell.file))) return track;
+        const name = id + '+' + pose;
+        if (!locals.has(name)) locals.set(name, {...track, cells:track.cells.map(cell => ({...cell, beside:id, propUrl:drawing(id, 0).url}))});
+        return locals.get(name);
+    }
+    function bench(id, kind) {
+        const pose = 'bench-' + kind + '-' + id;
+        if (!clips.has(pose)) {
+            if (!tools.includes(id)) return;
+            const [sheet, order, timing, instead] = company[kind] || [];
+            if (sheet && !window.AmrProps.apart(id)) return bench(id, instead);
+            if (sheet) clips.set(pose, {cells:[...order].map(n => beside(id, sheet, n)), timing, still:0, loop:-1, film:true});
+            else if (moments[kind]) clips.set(pose, {cells:[...moments[kind][0]].map(n => drawing(id, n)), timing:moments[kind][1], still:0, loop:-1});
+            else return;
         }
-        return tracks.fallback;
+        return {pose, duration:clips.get(pose).timing.reduce((sum, ms) => sum + ms, 0)};
+    }
+    function propTrack(id, kind, tone, activity) {
+        if (kind !== 'tool-input' && kind !== 'tool-result' || !tools.includes(id)) return;
+        const plan = activity && window.AmrToolChoreography?.plan(activity,kind);
+        // If the director has not loaded, keep a hand on this tool. A raw tone
+        // alone cannot distinguish a preview or a mixed result from a win.
+        if (!plan) return watching.get(id) || watching.set(id, {cells:[drawing(id, 2)], timing:[350], still:0, loop:-1}).get(id);
+        const film = kind === 'tool-input' && working() && window.AmrProps.apart(id) &&
+            (plan.phase === 'calculating' ? 'wait' : ['start','work','edit'].includes(plan.phase) && watched[activity.control]);
+        if (film) return watch(id, film, activity.at);
+        if (!choreography.has(plan)) choreography.set(plan, unfold(id, plan));
+        return choreography.get(plan);
     }
 
     const eight = [0,1,2,3,4,5,6,7];
@@ -195,7 +186,6 @@
         clip('look-' + direction + '-right', sheet, [70,90,140,240], { order:[0,1,6,7], still:3 });
     }
     clip('curious', 'curious', [90,100,120,100,210,140,130,160]);
-    clip('startle', 'startle', [55,65,80,150,120,120,110,165], { still:2 });
     clip('greet', 'wave', [85,95,100,130,125,130,115,135]);
     clip('wave', 'wave', [85,95,100,130,125,130,115,135]);
     clip('pat', 'pat', [70,95,140,135,155,140,115,115]);
@@ -215,23 +205,75 @@
     clip('high-five-ready', 'high-five', [60,85,105,150], { order:[0,1,2,3], still:3 });
     clip('high-five', 'high-five', [85,155,105,115,220], { order:[3,4,5,6,7], still:1 });
     clip('delight', 'delight', [80,95,100,115,140,125,210,150], { still:6 });
-    clip('lifted', 'carry', [65,90,100,110,135,120,120,170], { still:4 });
-    clip('drag-left', 'swing', [100,150,190,180], { order:[0,1,2,1], loop:1, still:0 });
-    clip('drag-right', 'swing', [100,150,190,180], { order:[4,5,6,5], loop:1, still:0 });
-    clip('swing-left', 'swing', [65,80,110,150,100], { order:[0,1,2,3,2], loop:2, still:3 });
-    clip('swing-right', 'swing', [65,80,110,150,100], { order:[4,5,6,7,6], loop:2, still:3 });
-    clip('fall', 'fall', [50,65,75,75,75,80,95,120], { still:3 });
-    clip('fly-right', 'fly', [50,65,80,85,85,85,95,110], { still:2 });
-    clip('fly-left', 'fly', [50,65,80,85,85,85,95,110], { still:2, mirror:true });
-    clip('land', 'land', [60,65,85,110,95,85,95,140], { still:3 });
-    clip('walk-right', 'walk', [110,95,105,110,110,95,105,110], { loop:0 });
-    clip('walk-left', 'walk', [110,95,105,110,110,95,105,110], { loop:0, mirror:true });
-    clip('doze', 'rest', [220,200,280,300,290,325,480,1500], { still:7 });
-    clip('wake', 'rest', [65,80,95,100,105,105,115,150], { order:[7,6,5,4,3,2,1,0], still:7 });
+    // The shoe tap still crouches with the original landing sheet, and the joint
+    // map is checked against every original. A sheet loads only when it is used.
+    for (const sheet of ['carry','swing','fall','fly','land','walk','rest','write','report','startle'])
+        register('motion-' + sheet, eight.map(i => 'motion-' + sheet + '-' + (i + 1)));
+    // Films drawn as one continuous movement each. Orders use the numbers
+    // printed in the artist's notes, 1 to 8. They bring their own eyes, hands
+    // and ground line, so the joint map and the portraits leave them alone.
+    // Most begin and end in the pose of the standing figure.
+    for (const sheet of ['carry','sleep','headphones','scroll-rush','download-catch','copy-quote',
+        'light-switch','trailer-popcorn','goodbye-return','lean-look','tap-glass',
+        'breathe','fidget','hands-free','look-left','look-right','look-up-down','turn-to-walk','walk-a','walk-b','stop-walking',
+        'wave','point-left','point-right','talk','listen-think','pleased-concerned','follow-slider','watch-typing',
+        'press-button','wait-result','good-result','check-again','pick-up-put-down','step-aside','pat','high-five',
+        'tickle','startle','coffee','read-write','jump-for-joy','sit-and-read'])
+        register('film-' + sheet, eight.map(i => 'film-' + sheet + '-' + (i + 1)), 4, 'motion/' + sheet);
+    function film(pose, sheet, order, timing, { loop = -1, still = 0, mirror = false, ...rest } = {}) {
+        // An order can run over several sheets, as in 'walk-a:45678 walk-b:234567'.
+        const parts = sheet ? [[sheet,order]] : order.split(' ').map(part => part.split(':'));
+        const cells = parts.flatMap(([name,numbers]) => [...numbers].map(n => frames.get('film-' + name + '-' + n)));
+        clips.set(pose, { cells, timing, loop, still, mirror, film:true, ...rest });
+    }
+    // Held by the collar. His legs trail the hand, then swing until they settle.
+    film('lifted', 'carry', '133234', [260,190,420,300,420,300], { loop:2, still:1 });
+    for (const [side, trail, swing] of [['right','2','4'], ['left','4','2']]) {
+        film('drag-' + side, 'carry', '3' + trail, [150,260], { loop:0, still:1 });
+        film('swing-' + side, 'carry', trail, [400]);
+        film('dangle-' + side, 'carry', trail + '3' + swing + '3' + trail + '3' + swing + '3' + trail + '3' + swing + '3',
+            [80,95,250,110,230,125,210,150,560,380,560,900], { loop:8 });
+        film('fly-' + side, 'carry', trail + '5', [150,400], { still:1 });
+    }
+    film('fall', 'carry', '5', [400]);
+    film('land', 'carry', '678', [150,140,650], { still:2 });
+    film('touch-down', 'carry', '67', [170,400], { still:1 });
+    // Two steps in thirteen drawings. He turns before the first and closes his
+    // feet after the last. amr-page.js moves him at the speed of his shoes.
+    const steps = 'walk-a:45678 walk-b:234567 walk-a:23', pace = Array(13).fill(62);
+    for (const side of ['right','left']) {
+        const mirror = side === 'left';
+        film('walk-' + side, '', steps, pace, { loop:0, mirror });
+        film('set-off-' + side, '', 'turn-to-walk:2345678 ' + steps, [60,70,80,80,75,70,65,...pace], { loop:7, still:0, mirror });
+        film('halt-' + side, 'stop-walking', '12345678', [80,80,80,95,105,120,150,200], { still:7, mirror });
+    }
+    film('startle', 'startle', '2345678', [80,120,240,420,520,560,240], { still:2 });
+    film('doze', 'sleep', '1234343434345', [700,900,...Array(10).fill(1500),2300], { loop:2, still:2 });
+    film('wake', 'sleep', '678', [450,900,950], { still:2 });
+    // Put the headphones on once. Afterwards every return joins the music.
+    const beat = Array(10).fill(470);
+    film('headphones', 'headphones', '1234565456547', [420,380,520,...beat], { loop:3, still:2 });
+    film('headphones-on', 'headphones', '4565456547', beat, { loop:0, still:1 });
+    film('headphones-off', 'headphones', '8', [1200]);
+    // Answers to what a visitor does on the page.
+    film('scroll-rush', 'scroll-rush', '12345678', [160,150,300,440,280,320,420,560], { still:3 });
+    film('catch-book', 'download-catch', '12345678', [240,280,240,600,620,170,900,500], { still:6 });
+    film('keep-quote', 'copy-quote', '12345678', [200,170,210,520,420,290,380,650], { still:7 });
+    film('lights-off', 'light-switch', '1234', [240,240,520,1100], { still:3 });
+    film('lights-on', 'light-switch', '5678', [240,240,520,1100], { still:3 });
+    film('popcorn', 'trailer-popcorn', '12345678', [420,320,620,560,620,560,850,650], { still:7 });
+    film('goodbye', 'goodbye-return', '1234', [240,280,760,1000], { still:2 });
+    film('glad-return', 'goodbye-return', '5678', [240,280,380,900], { still:3 });
+    film('hello-again', 'goodbye-return', '58', [240,760], { still:1 });
+    film('knock-glass', 'tap-glass', '1232345678', [200,190,130,100,160,480,420,480,560,560], { still:5 });
+    // He leans towards what the mouse rests on, then presents it. The sheet
+    // leans left, so the other side is its mirror.
+    for (const side of ['left','right'])
+        for (const [level, look] of [['up',3],['middle',4],['down',5]])
+            film('spot-' + side + '-' + level, 'lean-look', '12' + look + '678', [110,160,560,760,480,360],
+                { still:2, mirror:side === 'right' });
     clip('coffee', 'coffee', [380,230,300,420,560,300,360,380], { still:3 });
     clip('lunch', 'lunch', [420,245,300,440,520,340,420,380], { still:3 });
-    clip('tool-input', 'write', [260,380], { order:[2,3], still:1 });
-    clip('tool-result', 'report', [290,420], { order:[2,3], still:1 });
     clip('thinking', 'think', [185,175,205,290,260,210,280,320], { loop:2 });
     clip('cheer', 'cheer', [85,95,115,100,120,150,210,180], { still:5 });
 
@@ -242,6 +284,75 @@
     window.AmrContext?.install(register,frames,clips);
     window.AmrStories?.install(register,frames,clips);
     window.AmrPacks?.install(register,frames,clips);
+    // The gestures people see most. These come after the scene packs, because
+    // they replace the drawings the packs were first timed for.
+    const hello = [80,100,150,140,150,150,140,130,220];
+    for (const pose of ['wave','greet']) film(pose, 'wave', '234564578', hello, { still:2 });
+    for (const pose of ['wave-back','pickup-wave','welcome','welcome-back'])
+        film(pose, 'wave', '234564565478', [100,120,170,150,170,150,170,150,180,160,140,240], { still:2 });
+    // The reader keeps a finger on him: he stays in the pose of the contact and
+    // finishes when the finger lifts. A second time he answers differently.
+    function contact(kind, sheet, ready, release, again, beats) {
+        const {ready:start, release:finish, scene} = window.AmrActions?.holds?.[kind] || {};
+        if (!start) return;
+        film(start, sheet, ...ready, { still:ready[0].length - 1 });
+        for (const [name, full, [order, timing], repeat] of [[finish, scene, release], [finish + '-again', finish + '-again-full', again, true]]) {
+            film(name, sheet, order, timing, { still:repeat ? order.length - 1 : 0, beats, repeat, continueFrom:{ready:start, scene:full} });
+            film(full, sheet, ready[0].slice(0,-1) + order, [...ready[1].slice(0,-1), ...timing],
+                { still:ready[0].length - 1, repeat, beats:beats && [...Array(ready[0].length - 1), ...beats] });
+        }
+    }
+    const mark = icon => [{icon, side:'right', action:'pulse', count:1, level:.8}];
+    contact('pat', 'pat', ['23',[110,240]], ['3435678',[190,330,170,430,260,520,240]], ['3534678',[170,300,180,320,240,460,220]], mark('heart'));
+    contact('high-five', 'high-five', ['234',[90,110,230]], ['45678',[240,130,150,130,240]], ['4345678',[150,110,230,120,150,130,230]], mark('spark'));
+    contact('ear', 'listen-think', ['12',[90,240]], ['23248',[220,430,360,620,240]], ['2348',[260,480,700,240]]);
+    contact('poked', 'step-aside', ['12',[70,260]], ['234567541',[300,240,140,210,170,640,150,160,240]], ['23421',[300,420,200,240,220]]);
+    for (const pose of ['tickle','poke','wiggle']) film(pose, 'tickle', '234345678', [130,170,180,170,190,430,430,420,240], { still:2 });
+    film('pat', 'pat', '2345678', [110,190,330,430,260,520,240], { still:1 });
+    film('high-five', 'high-five', '2345678', [90,110,320,130,150,130,240], { still:2 });
+    for (const pose of ['shy','bashful']) film(pose, 'pat', '678', [280,980,240], { still:1 });
+    for (const side of ['left','right']) {
+        film('pat-' + side, 'pat', '2345678', [110,190,330,430,260,520,240], { still:1 });
+        film('look-' + side, 'look-' + side, '234', [80,100,360], { still:2 });
+        film('glance-' + side, 'look-' + side, '234567', [80,100,620,560,120,120], { still:2 });
+        for (const level of ['up','middle','down'])
+            film('point-' + side + '-' + level, 'point-' + side, '23456', [100,120,620,620,700], { still:2 });
+    }
+    film('look-up', 'look-up-down', '23', [110,360], { still:1 });
+    film('look-down', 'look-up-down', '67', [110,360], { still:1 });
+    film('glance-up', 'look-up-down', '2345', [130,900,160,160], { still:1 });
+    film('curious', 'listen-think', '2348', [420,360,700,240], { still:0 });
+    film('lean-in', 'listen-think', '12', [80,560], { still:1 });
+    film('curious-return', 'listen-think', '348', [300,520,240], { still:1 });
+    film('thinking', 'listen-think', '5676', [760,1500,900,1200], { loop:0, still:1 });
+    film('agree', 'pleased-concerned', '234', [230,430,640], { still:0 });
+    film('feel-concerned-1', 'pleased-concerned', '678', [620,900,260], { still:0 });
+    film('delight', 'good-result', '34567', [260,240,520,420,700], { still:2 });
+    film('quiz-passed', 'good-result', '4567', [240,560,440,760], { still:1 });
+    film('cheer', 'jump-for-joy', '12345678', [60,170,110,280,120,180,560,260], { still:3 });
+    film('hint', 'talk', '2538', [160,900,860,240], { still:1 });
+    film('reassure', 'talk', '268', [180,980,240], { still:1 });
+    for (const pose of ['coffee','coffee-break']) film(pose, 'coffee', '12345678', [360,320,560,820,640,420,560,420], { still:3 });
+    film('reading', 'read-write', '12132124', [1500,900,1300,420,1100,1200,1000,900], { loop:0 });
+    for (const pose of ['little-book','turn-page']) film(pose, 'read-write', '121324', [420,520,480,420,620,760], { still:0 });
+    for (const pose of ['note-saved','highlight']) film(pose, 'read-write', '15676784', [240,300,320,260,320,260,300,620], { still:3 });
+    film('straighten', 'fidget', '5678', [170,560,240,240], { still:1 });
+    film('fidget', 'fidget', '2345678', [900,280,420,170,760,240,240], { still:4 });
+    film('shift-weight', 'breathe', '5678', [1900,260,1700,260], { still:0 });
+    film('hands-free', 'hands-free', '2345567', [150,180,620,1600,900,700,200], { still:3 });
+    film('pack-up', 'pick-up-put-down', '12345', [160,190,260,200,1500], { still:4 });
+    film('clock-in', 'pick-up-put-down', '5678', [760,240,280,900], { still:0 });
+    film('briefcase', 'pick-up-put-down', '12345678', [160,190,260,200,1500,240,280,300], { still:4 });
+    film('sit-read', 'sit-and-read', '123456768674321', [160,240,320,480,620,1500,460,1300,900,1400,460,620,360,260,220], { still:5 });
+    film('tool-input', 'watch-typing', '2343', [260,420,460,380], { loop:0 });
+    film('tool-result', 'good-result', '23', [420,900], { still:1 });
+    // Beside an open tool the living figure stands next to the prop. The nine
+    // props he holds or stands on keep their own first drawing.
+    for (const id of tools) {
+        const standing = clips.get('living')?.cells[0];
+        if (standing && window.AmrProps.apart(id)) clips.set('tool-' + id, {timing:[1], still:0, loop:-1,
+            cells:[{...standing, frame:'tool-' + id, beside:id, propUrl:drawing(id, 0).url}]});
+    }
     const stillMode = () => reduced.matches || window.AmrLife?.mode === 'quiet';
     // The scene director owns motion and timing. Load the shared illustrations
     // independently so a slow module never blocks the reader or its controls.
@@ -261,8 +372,10 @@
         'note-saved':'saved', 'quiz-passed':'approve', 'chapter-done':'celebrate',
         'sleepy':'yawn', 'lean-in':'lean', 'shoe-hop':'shoes', 'straighten':'jacket'
     };
+    // Shown exactly as drawn, without joints or a portrait painted over it.
+    const finished = cell => /^(?:motion|tools)\//.test(cell.file || '');
     function portraitName(pose, cell) {
-        if (cell.atlas==='studio-rig' || pose.startsWith('tool-')) return;
+        if (cell.atlas==='studio-rig' || finished(cell)) return;
         if (cell.atlas==='gaze') return cell.frame;
         if (/^look-(?:up|down|left|right)/.test(pose)) return 'gaze-' + pose.slice(5);
         pose=pose.replace(/^(?:encore|light|steady|strong)-/, '').replace(/-again$/, '');
@@ -299,8 +412,7 @@
     }
     function draw(sprite, cell, pose, mirror) {
         const state = selections.get(sprite);
-        const extra = state?.clip?.inserts?.[state.index];
-        if (extra && state.available?.has(extra.url) && !stillMode()) cell = extra;
+        const flow = stillMode() || saver ? null : window.AmrFlow?.before(sprite);
         if (sprite.dataset.atlas !== cell.atlas) {
             sprite.style.backgroundImage = 'url("' + cell.url + '")';
             sprite.style.backgroundSize = cell.size;
@@ -320,7 +432,8 @@
         const beat=state?.index || 0;
         const quiet=stillMode() || saver;
         const active=portraits?.supports(name);
-        const surface=window.AmrProportions?.draw(sprite,cell,source,beat,!!bind || active);
+        const prop=cell.beside && images.get(cell.propUrl)?.source;
+        const surface=window.AmrProportions?.draw(sprite,cell,source,beat,!!bind || active || finished(cell),!bind || active,prop);
         const redraw=() => {
             if (selections.get(sprite)===state && state.index===beat) draw(sprite,cell,pose,mirror);
         };
@@ -338,15 +451,18 @@
         } : null;
         window.AmrEffects?.draw(sprite, state?.clip, state?.index, pose, stillMode());
         window.AmrCharacter?.draw(sprite, cell, pose, state?.clip, state?.index, stillMode(),repaint);
-        window.AmrStudio?.draw(sprite, cell, pose, stillMode(), source);
+        window.AmrStudio?.draw(sprite, cell, pose, stillMode(), source, prop);
         // The gallery shows unwarped source illustrations. Speech updates
         // the same canvas directly from the book's existing word clock.
-        const liveRig=painted && (state.clip?.portrait || repaint) ? null : bind;
+        // A repainted portrait stands differently from the sheet it replaces,
+        // so the joints measured on that sheet would only distort it.
+        const liveRig=painted ? null : bind;
         skeleton?.draw(sprite,liveRig,surface,pose,state?.clip,beat,painted ? false : mirror);
         window.AmrMoments?.draw(sprite,state?.clip,state?.index,pose,stillMode());
         window.AmrContext?.draw(sprite,state?.clip,state?.index,pose,stillMode());
         window.AmrStories?.draw(sprite,state?.clip,state?.index,pose,stillMode());
         window.AmrPacks?.draw(sprite,state?.clip,state?.index,pose,stillMode());
+        window.AmrFlow?.after(sprite,flow,state?.clip?.timing[beat]);
     }
     function pause(state) {
         clearTimeout(state.timer);
@@ -362,6 +478,7 @@
         const state = selections.get(sprite);
         if (!state) {
             if (!replacing) {
+                window.AmrFlow?.clear(sprite);
                 window.AmrStudio?.clear(sprite);
                 window.AmrProportions?.clear(sprite);
             }
@@ -374,25 +491,22 @@
         window.AmrEffects?.clear(sprite);
         window.AmrCharacter?.clear(sprite);
         window.AmrStudio?.clear(sprite,replacing);
-        if (!replacing) window.AmrProportions?.clear(sprite);
+        if (!replacing) {
+            window.AmrFlow?.clear(sprite);
+            window.AmrProportions?.clear(sprite);
+        }
     }
     function advance(state) {
         const { clip, sprite, pose } = state;
         if (state.timer || !state.ready || document.hidden || !state.visible || stillMode()) return;
         const next = state.index + 1 < clip.cells.length ? state.index + 1 : clip.loop;
-        if (next < 0 || state.endingSkipped) return;
+        if (next < 0) return;
         state.timer = setTimeout(() => {
             state.timer = 0;
-            // The high five ends on a complete standing pose. Only continue
-            // to the thumbs-up if its sheet arrived before this beat.
-            if (next === clip.optionalFrom && !state.endingReady) {
-                state.endingSkipped = true;
-                return;
-            }
             state.index = next;
             draw(sprite, clip.cells[next], pose, clip.mirror);
             advance(state);
-        }, clip.timing[state.index]);
+        }, window.AmrFlow?.vary(clip.timing[state.index]) ?? clip.timing[state.index]);
     }
     const observer = new IntersectionObserver(entries => {
         for (const entry of entries) {
@@ -406,7 +520,6 @@
     function restart(state) {
         if (!state?.clip || !state.ready) return;
         pause(state);
-        state.endingSkipped = false;
         state.index = stillMode() ? state.clip.still : 0;
         draw(state.sprite, state.clip.cells[state.index], state.pose, state.clip.mirror);
         advance(state);
@@ -430,7 +543,8 @@
 
     function paint(sprite, pose, onReady, activity, ambient = false) {
         const prop = activity && propTrack(activity.tool, pose, activity.tone, activity);
-        const requested = prop || clips.get(pose);
+        settle(sprite, pose, activity);
+        const requested = prop || local(sprite, pose);
         const occurrence = prop && pose === 'tool-result' ? activity : undefined;
         const prior = selections.get(sprite);
         if (prior && prior.pose === pose && prior.requested === requested && prior.occurrence === occurrence) {
@@ -443,7 +557,7 @@
         const from = requested?.continueFrom;
         const continuing = from && prior?.pose === from.ready && !stillMode() &&
             (!prior.ready || prior.index < prior.clip.cells.length-1);
-        const track = continuing ? clips.get(from.scene) : requested;
+        const track = continuing ? local(sprite, from.scene) : requested;
         const entry = continuing && prior.ready ? prior.index : 0;
         const first = track ? track.cells[stillMode() ? track.still : entry] : frames.get(pose);
         if (!first) return;
@@ -454,22 +568,7 @@
         const previous = remember && lastScene.get(sprite);
         const state = { sprite, pose, requested, clip:track, occurrence, remember, readyCallback:onReady, index:entry, timer:0, visible:false, ready:false };
         selections.set(sprite, state);
-        let prepared;
-        if (track?.inserts?.length && !stillMode() && !navigator.connection?.saveData) {
-            state.available = new Set();
-            const urls = [...new Set(track.inserts.filter(Boolean).map(cell => cell.url))];
-            prepared = Promise.all(urls.map(async url => {
-                if (await load(url) && !state.ready) state.available.add(url);
-            }));
-        }
-        // A slow optional ending must never hold up the contact animation.
-        let required = track?.cells;
-        if (track?.optionalFrom && !stillMode()) {
-            required = track.cells.slice(0, track.optionalFrom);
-            const ending = new Set(track.cells.slice(track.optionalFrom).map(cell=>cell.url));
-            Promise.all([...ending].map(load)).then(ready=>{ state.endingReady = ready.every(Boolean); });
-        }
-        const urls = !track || stillMode() ? [first.url] : [...new Set(required.map(cell=>cell.url))];
+        const urls = [...new Set((!track || stillMode() ? [first] : track.cells).flatMap(cell=>cell.beside ? [cell.url,cell.propUrl] : cell.url))];
         const sheet = urls.length === 1 ? load(first.url) : Promise.all(urls.map(load)).then(loaded=>loaded.every(Boolean));
         // A walk changes portraits every tenth of a second. Prepare just the
         // selected action in parallel with its measured motion sheet.
@@ -484,44 +583,13 @@
         }
         const assets = track?.portrait ?
             Promise.all([sheet,portraits.prepare({name:pose,quiet:stillMode()})]).then(([ready])=>ready) : sheet;
-        // A mobile download can outlast a whole input gesture. If the full
-        // sheet is slow, articulate the same tool already in the reader's
-        // hands once, and reserve the downloaded poses for the next action.
-        if (prop && pose === 'tool-input' && prior?.ready && prior.pose === 'tool-' + activity.tool &&
-            !stillMode() && !navigator.connection?.saveData) {
-            const poster = frames.get(prior.pose);
-            const contact = prop.motions?.[prop.order.indexOf(2)];
-            if (poster && contact) state.timer = setTimeout(() => {
-                state.timer = 0;
-                if (selections.get(sprite) !== state || document.hidden || stillMode()) return;
-                state.clip = {cells:[poster], timing:[570], motions:[contact], phase:prop.phase, still:0, loop:-1};
-                state.index = 0;
-                draw(sprite,poster,pose,false);
-                state.ready = true;
-                playing.add(state);
-                observer.observe(sprite);
-                state.readyCallback?.();
-                state.readyCallback = null;
-            },165);
-        }
         assets.then(async ready => {
             if (selections.get(sprite) !== state || state.ready) return;
             pause(state);
-            // Bound the wait on a cold network. Never swap illustrations in
-            // the middle of an action when an optional file arrives late.
-            if (ready && prepared) {
-                let deadline;
-                await Promise.race([prepared, new Promise(resolve => {
-                    deadline = setTimeout(resolve, sprite.id === 'drawing' ? 950 : 145);
-                })]);
-                clearTimeout(deadline);
-                if (selections.get(sprite) !== state) return;
-            }
             if (!ready) {
-                // Use a loaded verdict frame when just the prop sheet failed.
-                // Never let an optional opening insert or effect replace the still.
-                const alternatives = prop?.finish ? [frames.get(prop.finish),frames.get('dialogue@0')] :
-                    [prop ? frames.get('tool-' + activity.tool) : frames.get(pose)];
+                // His own drawing of the tool needs only one file. After a poor
+                // result, fall back to an attentive face.
+                const alternatives = [frames.get(prop ? 'tool-' + activity.tool : pose), prop?.finish && frames.get(prop.finish)];
                 alternatives.push(frames.get('idle'));
                 const attempted = new Set(urls.filter(url=>!images.has(url)));
                 for (const fallback of alternatives) {
@@ -553,20 +621,15 @@
     function warm(pose,{complete=false}={}) {
         if (typeof Image !== 'function' || navigator.connection?.saveData) return;
         const cells = clips.get(pose)?.cells;
-        if (complete && cells) {
-            for (const url of new Set(cells.map(cell=>cell.url))) load(url);
-        } else {
-            const cell = cells?.[0] || frames.get(pose);
-            if (cell) load(cell.url);
-        }
+        if (complete && cells) return Promise.all([...new Set(cells.flatMap(cell=>cell.beside ? [cell.url,cell.propUrl] : cell.url))].map(load));
+        const cell = cells?.[0] || frames.get(pose);
+        if (cell) load(cell.url);
     }
     function warmTool(id) {
         if (!navigator.connection?.saveData) {
             if (stillMode()) return;
             const track = propTrack(id, 'tool-input');
             if (track) load(track.cells[0].url);
-            const action = {mysteryshop:'compare-phones',roi:'weigh',expgap:'span-gap',capex:'stamp'}[id];
-            if (action && window.AmrLife?.mode === 'playful') warm(action);
         }
     }
     // Return only the measurements of the illustration actually on screen.
@@ -576,18 +639,26 @@
         const cell=frames.get(sprite.dataset.frame) || state?.clip?.cells[state.index];
         const rig=window.AmrSkeleton?.bind(cell);
         if (!rig) return;
-        return rig.p.map(([x,y],i)=>i===rig.occluded?null:[state?.clip?.mirror?1-x/192:x/192,y/256]);
+        return rig.p.map(([x,y])=>[state?.clip?.mirror?1-x/192:x/192,y/256]);
+    }
+    // How far from the middle of the picture he stands, as a share of its width.
+    function aside(sprite) {
+        const state=selections.get(sprite);
+        const cell=state?.clip?.cells[state.index] || frames.get(sprite.dataset.frame);
+        const id=cell?.beside || /^tools\/(.+)/.exec(cell?.file || '')?.[1];
+        return id ? window.AmrProps.shift(id,cell.file)/384 : 0;
     }
     function preview(pose) {
         const clip = clips.get(pose);
-        const cell = clip?.cells[clip.still] || frames.get(pose);
+        const live = clip?.cells[clip.still];
+        const cell = live?.beside && frames.get(pose) || live || frames.get(pose);
         if (!cell) return;
         const thumbnail = cell.atlas === 'studio-rig' ? '' :
             'url("' + cell.url + '") ' + cell.position + ' / ' + cell.size + ' no-repeat';
         const length = clip?.timing.reduce((sum, ms) => sum + ms, 0) || 2200;
         return {thumbnail, duration: Math.max(1600, Math.min(6500, length + 550))};
     }
-    window.AmrArt = { paint, preview, demonstration, joints, collections,
+    window.AmrArt = { paint, preview, demonstration, bench, joints, aside, collections,
         playing: sprite => !!selections.get(sprite)?.timer, has: pose => clips.has(pose) || frames.has(pose), cancel, warm, warmTool,
         replay: sprite => restart(selections.get(sprite)) };
 })();

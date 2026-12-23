@@ -361,17 +361,19 @@ test('without the director, each tool holds its own prop without a loop or impli
     const w={};
     const env={window:w,URL,document:{baseURI:'https://example.test/',addEventListener(){}},
         matchMedia:()=>({matches:false,addEventListener(){}}),IntersectionObserver:class{}};
+    runInNewContext(readFileSync(join(__dirname,'../js/mascot/amr-props.js'),'utf8'),env);
     const source=readFileSync(join(__dirname,'../js/mascot/amr-art.js'),'utf8');
     runInNewContext(source.replace('window.AmrArt = {','window.track=propTrack;window.clips=clips;window.AmrArt = {'),env);
     for(const kind of ['tool-input','tool-result']) {
         const fallback=w.clips.get(kind);
-        assert.equal(fallback.loop,-1);
-        assert.ok(fallback.cells.length<=2);
+        // Without a tool to show he reads along, or looks at what came out.
+        assert.equal(fallback.loop,kind==='tool-input'?0:-1);
+        assert.match(fallback.cells[0].file,/^motion\/(watch-typing|good-result)$/);
         for(const tool of api.tools)for(const tone of ['positive','neutral','caution']) {
             const track=w.track(tool,kind,tone,{tool,tone});
             assert.equal(track.loop,-1);
             assert.equal(track.cells.length,1);
-            assert.equal(track.cells[track.still].frame,'prop-'+tool+'-use');
+            assert.equal(track.cells[track.still].frame,'prop-'+tool+'-touch');
         }
     }
 });

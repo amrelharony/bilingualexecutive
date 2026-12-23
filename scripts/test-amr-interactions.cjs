@@ -18,7 +18,9 @@ test('a contact follows through into the portrait without a queue on intermediat
     const s=fixture();
     assert.equal(s.tap({head:true,side:'left'}),'pat-left');
     const actual=Array.from({length:6},()=>{s.tick(90);return s.tap({})});
-    assert.deepEqual(actual,['','tickle','','','','dizzy']);
+    assert.deepEqual(actual,['','knock-glass','','','','dizzy']);
+    // The next time he is tapped like this he giggles instead.
+    s.tick(1000);s.tap({});s.tick(90);s.tap({});s.tick(90);assert.equal(s.tap({}),'tickle');s.tick(1000);
     s.tick(80);assert.equal(s.tap({head:true,side:'right'}),'pat-right');
     s.tick(1000);assert.equal(s.tap({}),'poke');
 });

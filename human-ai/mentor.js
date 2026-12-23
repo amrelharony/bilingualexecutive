@@ -1,4 +1,5 @@
 import {mountFigure} from './amr-figure.js'
+import {mountCarry} from '../js/mascot/amr-carry.js?v=2'
 import {lessonFor, lessons} from './amr-lessons.js'
 import {mountVoice} from './mentor-voice.js'
 import {bestPassage, passages, askBook, localIntent, cardNote, readingNote} from './mentor-answers.js'
@@ -83,7 +84,8 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
   let style
   try { style = localStorage.getItem('amr-style') } catch {}
   const mode = $('[data-style]')
-  if (!['professional','quiet','balanced','playful'].includes(style)) style='balanced'
+  // The settings offer one switch, still or moving. Moving means every reaction.
+  if (!['professional','quiet'].includes(style)) style='playful'
   mode.checked = style === 'quiet'
   const figure = mountFigure(avatar,{chapter,view,style})
   const log = $('.mn-log')
@@ -94,6 +96,27 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
   const settings = $('#mn-prefs')
   const options = $('.mn-options')
   const voice = mountVoice(dialog,figure.react)
+  const say = node('p',null,'mn-say')
+  let sayTimer
+  say.hidden = true
+  say.setAttribute('aria-hidden','true')
+  dock.append(say)
+  function speak(text) {
+    clearTimeout(sayTimer)
+    say.hidden = !text
+    say.textContent = text || ''
+    if (text) sayTimer = setTimeout(()=>{ say.hidden = true },3600)
+  }
+  // Pointing, fast scrolling, copying, downloads and coming back. Chat works without it.
+  mountCarry(avatar,figure,{onLift:()=>speak('')})
+  import('../js/mascot/amr-senses.js?v=4').then(()=>{
+    const answer = window.AmrSenses.figurePlayer(figure,speak,()=>style)
+    window.AmrSenses.start({figure:()=>avatar,listen:figure.listen,play:(...cue)=>{
+      const played = answer(...cue)
+      if (played) lastReaction = performance.now()
+      return played
+    },kinds:['point','arrive','take','watch','copy','theme','rush','leave','back']})
+  }).catch(()=>{})
   const state = () => JSON.stringify([
     current?.id, ['field','edit'].includes(advice?.kind), advice?.explanation, advice?.focus,
     advice?.scenario, advice?.change, advice?.next, advice?.hasResult, activeCard?.id, activeCard?.revealed, activeCard?.saved, selection
@@ -136,7 +159,7 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
     react(filed ? 'save-card' : flipped ? 'reveal' : 'open-card', filed || flipped)
     track()
   })
-  document.addEventListener('play',e=>{ if (e.target.matches('audio,video')) react(e.target.tagName === 'AUDIO' ? 'listen':'watch') },true)
+  document.addEventListener('play',e=>{ if (e.target.matches('video')) react('popcorn') },true)
   const offlineNote = 'Offline. Use the guidance and practice already loaded on this page.'
   window.addEventListener('offline',()=>{ if (dialog.open) note.textContent = offlineNote })
   window.addEventListener('online',()=>{ if (note.textContent===offlineNote) note.textContent='' })
@@ -482,7 +505,9 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
   })
   summon.onclick = () => open()
   avatar.onclick = () => {
+    const knocked = figure.tapped()
     if (!dialog.open) return open()
+    if (knocked) return
     resetPanels()
     input.focus()
   }
@@ -641,7 +666,7 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
     })[style]+' This setting applies to both books on this device.'
   }
   mode.onchange = () => {
-    style=mode.checked ? 'quiet' : 'balanced'
+    style=mode.checked ? 'quiet' : 'playful'
     figure.setStyle(style)
     changeStyle(style==='quiet')
     describe()

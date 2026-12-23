@@ -1,5 +1,5 @@
 /* Timed full-body cells. The player preloads required sheets before
-   showing the first frame. A separate ending may be optional. */
+   showing the first frame. */
 (() => {
     'use strict';
     const sheets = ['suit','extras','study','physical','reading','errands','habits','surprise','desk','play','audit','measures','coach','day','weather'];
@@ -7,7 +7,8 @@
     // sampling windows together to keep its tip and the open palm intact.
     const offsets = {'weather~1':-16,'weather~2':-16,'coach~3':-5};
     // The two stages meet at the contact frame. The complete scene also
-    // supplies any approach frames a short hold hasn't reached yet.
+    // supplies any approach frames a short hold hasn't reached yet. The
+    // player adds the films for them.
     const holds = Object.freeze({
         pat: {ready:'pat-ready', release:'pat-smile', scene:'friendly-pat'},
         'high-five': {ready:'high-five-ready', release:'high-five-return', scene:'high-five-together'},
@@ -51,59 +52,11 @@
             performanceClip(pose,[[sheet,track.frames,track.timing]],track.frames.indexOf(track.still));
             clips.get(pose).mirror=track.mirror;
         }
-        function hold(id, ready, release, still, accents, optionalFrom) {
-            const info = holds[id];
-            performanceClip(info.ready, ready, id==='high-five' ? 2 : ready[0][1].length-1);
-            performanceClip(info.release, release, still, accents);
-            const start = clips.get(info.ready), finish = clips.get(info.release);
-            finish.continueFrom = {ready:info.ready, scene:info.scene};
-            // Scene previews and keyboard users get the whole gesture at once.
-            const offset = start.cells.length-1;
-            if (optionalFrom) finish.optionalFrom = optionalFrom;
-            clips.set(info.scene, {
-                cells:start.cells.slice(0,-1).concat(finish.cells),
-                timing:start.timing.slice(0,-1).concat(finish.timing),
-                beats:start.beats.slice(0,-1).concat(finish.beats),
-                optionalFrom:optionalFrom && offset+optionalFrom,
-                still:id==='high-five' ? offset : offset+still, loop:-1
-            });
-        }
         // Ease into the first wave, make the return brisker, then let the
         // wink and open palm read before the arm comes back to rest.
         performanceClip('wave-back', [
             ['wave','012343454267',[80,105,145,225,175,160,150,300,220,150,95,190]]
         ], 4, {4:'spark',7:'spark'});
-        hold('pat', [['pat','0123',[85,105,140,290]]],
-            [['pat','34567',[135,455,305,365,260]]], 1, {1:'heart'});
-        hold('high-five', [['high-five','0123',[70,100,130,230]]], [
-            ['high-five','34567',[90,230,110,135,145]],
-            ['delight','1657',[125,510,130,190]]
-        ], 1, {1:'spark',6:'star'}, 5);
-        // A hold beside the cheek raises the hand to the ear. Stay on the
-        // contact frame until release, then tilt in, acknowledge and relax.
-        hold('ear', [['curious','0123',[85,115,140,225]]],
-            [['curious','34567',[125,550,190,330,200]]], 1);
-        // The hop slows at the apex and settles through bent knees.
-        hold('poked', [['land','7543',[70,110,130,240]]],
-            [['land','32101234567',[85,85,125,155,125,85,140,120,155,310,200]]], 3, {3:'spark'});
-        // A second deliberate hold shares the contact cell. Answer with
-        // a different recovery, without repeating a leap or a celebration.
-        function again(id, sheet, order, delays) {
-            const {ready, release}=holds[id];
-            const start=clips.get(ready), name=release+'-again';
-            performanceClip(name,[[sheet,order,delays]],order.length-1);
-            const finish=clips.get(name);
-            const scene=name+'-full';
-            finish.continueFrom={ready,scene};
-            finish.repeat=true;
-            clips.set(scene,{cells:start.cells.slice(0,-1).concat(finish.cells),
-                timing:start.timing.slice(0,-1).concat(delays),repeat:true,
-                still:start.cells.length-1,loop:-1});
-        }
-        again('pat','pat','3234567',[100,165,195,495,345,210,200]);
-        again('ear','curious','3454567',[110,310,180,370,180,325,170]);
-        again('high-five','high-five','3567',[255,195,380,270]);
-        again('poked','land','34567',[130,195,235,510,310]);
         sequence('straighten','suit','01213',[110,135,180,100,380]);
         sequence('loosen-collar','suit','3212010',[310,220,290,440,170,230,780]);
         if(clips.has('time-sunset'))reprise('meeting-watch','time-sunset','012321',[200,210,560,450,300,340]);
@@ -115,6 +68,7 @@
         sequence('brace','physical','4565',[85,110,235,260],'speed');
         sequence('jacket-left','physical','45657',[70,110,165,120,240],'breeze');
         sequence('jacket-right','physical','45657',[70,110,165,120,240],'breeze',true);
+        sequence('windswept','physical','4565657',[90,130,210,150,210,240,620],'breeze');
         sequence('dizzy','suit','4456567',[120,175,135,130,135,145,310],'dizzy');
         reprise('lean-in','curious','01234',[100,110,125,135,330]);
         reprise('curious-return','curious','34567',[110,85,115,135,230]);
@@ -164,7 +118,7 @@
         sequence('tea','day','4567',[225,420,530,810],'steam');
         sequence('dry-umbrella','weather','0121213',[160,245,140,160,145,220,460],'rain');
         sequence('warm-hands','weather','456767',[230,300,255,270,240,560],'snow');
-        reprise('sleepy','doze','01234567',[260,210,260,320,360,420,500,660],'sleep');
+        reprise('sleepy','doze','101',[500,1650,900],'sleep');
         reprise('lunch-break','lunch','0123434567',[280,220,255,230,440,240,360,285,240,320]);
         sequence('hint','coach','0123',[240,295,460,710],'hint');
         sequence('reassure','coach','456',[295,240,710]);
@@ -181,56 +135,5 @@
             }
         }
     }
-    // Keep original tool poses for the verdict and as a network fallback.
-    // Only a matching measure can trigger a real prop insert.
-    function inserts(tool, plan, frames) {
-        const {phase,beats} = plan;
-        if (window.AmrLife?.mode !== 'playful') return [];
-        const clips = [];
-        const put = (i, name, cell) => { clips[i] = frames.get(name + '~' + cell); };
-        if (phase === 'calculating') {
-            if (['roi','capex','ticker','cloudbillshock','flow','batchgauge','marginrisk','dumbpipecost'].includes(tool))
-                [0,1,2].forEach((c,i)=>put(i,'desk',c));
-        } else if (phase === 'edit' || phase === 'invalid') {
-            // The field cue overlays the same tool on a cold or warm connection.
-            return clips;
-        } else if (phase === 'same') {
-            put(0,'coach',4); put(1,'coach',5);
-        } else if (['start','work'].includes(phase)) {
-            if (tool === 'mysteryshop') {
-                beats.forEach((beat,i) => {
-                    if (beat?.icon === 'phone') put(i,'measures',beat.side === 'left' ? 1 : 3);
-                });
-            }
-        } else {
-            let measuring = false;
-            beats.forEach((beat,i) => {
-                if (!beat) return;
-                const {icon,action,side,level} = beat;
-                if (icon === 'folder' && phase === 'improved') {
-                    put(i,'surprise',side === 'left' ? 4 : 5);
-                } else if (icon === 'folder' && ['changed','worse'].includes(phase)) {
-                    put(i,'study',side === 'left' ? 1 : 2);
-                } else if (tool === 'mysteryshop' && icon === 'phone') {
-                    const focus = side === 'left' ? 0 : 2;
-                    put(i,'measures',focus + (action === 'tap' || action === 'pulse' ? 1 : 0));
-                } else if (tool === 'roi') {
-                    if (icon === 'coin') put(i,'audit',side === 'left' ? (action === 'appear' ? 0 : 1) : (action === 'appear' ? 1 : 2));
-                    if (icon === 'scale') put(i,'audit',2);
-                    if (icon === 'clock') put(i,'audit',3);
-                } else if (tool === 'capex') {
-                    if (icon === 'ticket') put(i,'audit',side === 'center' ? 4 : 5);
-                } else if (tool === 'expgap') {
-                    if (icon === 'tape') {
-                        if (!measuring && i && !clips[i-1]) put(i-1,'measures',4);
-                        put(i,'measures',level === 0 ? 4 : level <= .33 ? 5 : 6);
-                        measuring = true;
-                    }
-                    if (icon === 'bridge') put(i,'measures',action === 'grow' ? 7 : 5);
-                }
-            });
-        }
-        return clips;
-    }
-    window.AmrActions = Object.freeze({install,inserts,holds,offsets:Object.freeze(offsets)});
+    window.AmrActions = Object.freeze({install,holds,offsets:Object.freeze(offsets)});
 })();

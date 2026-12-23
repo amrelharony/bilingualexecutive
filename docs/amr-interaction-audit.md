@@ -23,7 +23,7 @@ Compared the [Agile Toolkit](https://agile.amrelharony.com/) with [the book app]
 
 ## What stays different
 
-- The book keeps Amr anchored during scrolling and preserves his size through rotation. Agile can shift position as the browser chrome and page change. Balanced remains the default. Playful is opt-in.
+- The book keeps Amr anchored during scrolling and preserves his size through rotation. Agile can shift position as the browser chrome and page change. Balanced was the default at the time of this audit. Since 23 December 2026 Playful is the default, because the settings now offer a single motion switch.
 - The first tap opens the existing chat immediately. The portrait handles further taps while the chat is open. In a tool, the relevant result or demonstration always comes first.
 - The book has its own scene library, progress system and task-specific props. Agile’s wardrobe, aura colors, XP, ambient audio and automatic roaming were left out. Quiet and reduced motion stay still. Sound remains off by default.
 - The tests used isolated tabs. Local settings and test data were kept separate from the reader’s saved app state. No test question was submitted to a live assistant.

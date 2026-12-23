@@ -4,34 +4,25 @@
 [data-registration] canvas.amr-registration {display:block;width:100%;height:100%;pointer-events:none}
 [data-registration] canvas.amr-look {display:none}
 /* The mesh includes the head, shoulders and prop in one continuous surface. */
-.amr-page-sprite[data-skeleton] canvas.amr-registration {
+.amr-page-sprite:is([data-skeleton],[data-registration][data-pose^="tool-"]) canvas.amr-registration {
     position:absolute;inset:0;clip-path:none!important;
 }
-.amr-page-sprite[data-skeleton]::before {content:none!important}
-.amr-page-sprite[data-skeleton] {padding-top:0!important}
+.amr-page-sprite:is([data-skeleton],[data-registration][data-pose^="tool-"])::before {content:none!important}
+.amr-page-sprite:is([data-skeleton],[data-registration][data-pose^="tool-"]) {padding-top:0!important}
 [data-skeleton][data-articulated] {animation:none}
-.amr-page-sprite[data-skeleton] .amr-lid-anchor {transform-origin:0 0}
-.amr-lid-anchor {display:none}
+/* A finished drawing held for a moment still breathes and sways over its shoes.
+   Drawings with joints of their own move through amr-skeleton.js instead. */
 @media (prefers-reduced-motion:no-preference) {
-    .amr-page-sprite .amr-lid-anchor {
-        display:block;position:absolute;inset:0;pointer-events:none;opacity:0;
-        transform-origin:50% 29%;
-        transform:translate(calc(var(--amr-eyes-x,0) * .32%),calc(var(--amr-eyes-y,0) * .24%))
-            rotate(calc(var(--amr-head-x,0) * 1.42deg + var(--amr-head-y,0) * .7deg));
-        animation:amr-rest-blink 18s ease-in-out infinite;
+    [data-breathes] > canvas:not(.amr-ghost) {
+        transform-origin:50% 96%;
+        animation:amr-breath 3.9s ease-in-out infinite,amr-lean 9.7s ease-in-out infinite;
     }
-    .amr-lid-anchor span {
-        position:absolute;inset:0;background-size:400% 400%;background-repeat:no-repeat;
-        transform-origin:51.5625% 20.3125%;
-        mask-image:radial-gradient(ellipse 4.85% 1.9% at 45.3125% 20.3125%,#000 70%,transparent),
-            radial-gradient(ellipse 4.85% 1.9% at 57.8125% 20.3125%,#000 70%,transparent);
-    }
-    [data-amr-mode=quiet] .amr-lid-anchor {display:none}
-    @keyframes amr-rest-blink {
-        0%,14%,15.3%,36%,37.3%,67%,68.3%,85%,86.3%,100% {opacity:0}
-        14.4%,14.65%,36.4%,36.65%,67.4%,67.65%,85.4%,85.65% {opacity:1}
-    }
-    .amr-page-sprite[data-registration]:is([data-pose^="tool-"],[data-pose^="lever-"]) canvas.amr-registration {
+    [data-amr-mode=quiet] [data-breathes] > canvas {animation:none}
+    @keyframes amr-breath {0%,100%{scale:1 1} 42%{scale:1.003 1.009}}
+    @keyframes amr-lean {0%,100%{rotate:0deg} 23%{rotate:.55deg} 61%{rotate:-.5deg} 80%{rotate:-.1deg}}
+}
+@media (prefers-reduced-motion:no-preference) {
+    .amr-page-sprite[data-registration]:has(> canvas.amr-look):is([data-pose^="tool-"],[data-pose^="lever-"]) canvas.amr-registration {
         position:absolute;inset:0;clip-path:inset(29.25% 0 0);
     }
     .amr-page-sprite[data-registration][data-pose^="lever-right"] {--amr-facing:-1;}

@@ -9,7 +9,7 @@ const source = readFileSync(join(__dirname,'../js/mascot/amr-life.js'),'utf8');
 function page(mode='playful',hour=12,navigator={},prior=false,art) {
     const start = new Date(2026,4,5,hour).getTime();
     let now = start, handle = 0, resting = '', busy = false;
-    const jobs = new Map(), actions = [], postures = [], captions = [];
+    const jobs = new Map(), actions = [], postures = [], captions = [], small = [];
     function target(fields={}) {
         const listeners = {};
         return Object.assign({
@@ -47,7 +47,8 @@ function page(mode='playful',hour=12,navigator={},prior=false,art) {
         assert.equal(detail.source,detail.duration?'waking':'rest');
         resting = detail.duration ? '' : detail.pose;
         detail.played = true;
-        postures.push(detail.pose);
+        if (/^(?:glance-|shift-weight$|hands-free$|fidget$|straighten$)/.test(detail.pose)) small.push([now-start,detail.pose,detail.duration]);
+        else postures.push(detail.pose);
     });
     figure.addEventListener('amr-rest-stop',()=>{resting='';});
     function advance(ms) {
@@ -68,13 +69,13 @@ function page(mode='playful',hour=12,navigator={},prior=false,art) {
         setTimeout(fn,ms){jobs.set(++handle,{at:now+ms,fn});return handle;},
         clearTimeout(id){jobs.delete(id);}
     });
-    return {window,document,actions,postures,root,media,placement,advance,captions,rest:()=>resting,
+    return {window,document,actions,postures,small,root,media,placement,advance,captions,rest:()=>resting,
         mode(value){selector.value=value;selector.send('change');},
         options(value){expanded=busy=value;observeOptions();},
         cover(value){busy=value;},pose(pose){window.AmrPose.current={pose};window.send('amr-pose-change',{detail:{pose}});}};
 }
 
-test('Playful rests in stages, holds the nap and wakes on fresh input',()=>{
+test('Playful yawns, falls asleep, holds the nap and wakes on fresh input',()=>{
     const f=page();
     f.advance(17999);
     assert.deepEqual(f.actions,[]);
@@ -82,28 +83,45 @@ test('Playful rests in stages, holds the nap and wakes on fresh input',()=>{
     assert.equal(f.actions.length,1);
     f.advance(27000);
     assert.equal(f.actions[1],'sleepy');
-    f.advance(75000);
-    assert.equal(f.rest(),'edge-seat');
-    f.advance(120000);
+    f.advance(44999);
+    assert.equal(f.rest(),'');
+    f.advance(1);
     assert.equal(f.rest(),'doze');
     f.advance(600000);
     assert.equal(f.rest(),'doze');
     assert.equal(f.actions.length,2);
     f.document.send('pointermove');
     assert.equal(f.rest(),'');
-    assert.deepEqual(f.postures,['edge-seat','doze','wake']);
+    assert.deepEqual(f.postures,['doze','wake']);
     f.advance(300000);
     assert.equal(f.actions.length,2);
 });
 
-test('At night seating comes sooner and a keyboard shortcut wakes the seated figure',()=>{
+test('Between the scenes he shifts, looks around and never delays or doubles a scene',()=>{
+    const f=page();
+    f.advance(45000);
+    assert.deepEqual(f.actions.length,2);
+    assert.ok(f.small.length>=2 && f.small.length<=5,JSON.stringify(f.small));
+    assert.equal(new Set(f.small.map(([,pose])=>pose)).size,f.small.length,'no act twice running');
+    // The first scene is due at 18 seconds and the yawn at 45.
+    for (const [at,,length] of f.small) for (const due of [18000,45000]) assert.ok(at>=due || at+length<due,at+' runs into '+due);
+    const before=f.small.length;
+    f.advance(300000);
+    assert.equal(f.small.length,before,'a sleepy man keeps still');
+    for (const mode of ['balanced','professional','quiet']) {
+        const calm=page(mode);calm.advance(120000);
+        assert.deepEqual(calm.small,[],mode);
+    }
+});
+
+test('At night he falls asleep sooner and a keyboard shortcut wakes him',()=>{
     const f=page('playful',23);
-    f.advance(71999);
+    f.advance(53999);
     assert.equal(f.rest(),'');
     f.advance(1);
-    assert.equal(f.rest(),'edge-seat');
+    assert.equal(f.rest(),'doze');
     f.document.send('keydown');
-    assert.deepEqual(f.postures,['edge-seat','straighten']);
+    assert.deepEqual(f.postures,['doze','wake']);
 });
 
 test('The first morning visit substitutes a stretch for the pastime without extra greetings',()=>{
@@ -120,19 +138,19 @@ test('A resting phone shortens the idle ladder and silently hands pickup back to
         const f=page(mode);
         f.advance(12000);
         f.window.send('amr-phone-rest',{detail:{resting:true}});
-        f.advance(36000);
-        assert.equal(f.rest(),mode==='playful'?'edge-seat':'');
-        f.advance(48000);
+        f.advance(23900);
+        assert.equal(f.rest(),'');
+        f.advance(60100);
         assert.equal(f.rest(),mode==='playful'?'doze':'');
         f.window.send('amr-phone-rest',{detail:{resting:false}});
         assert.equal(f.rest(),'');
-        assert.deepEqual(f.postures,mode==='playful'?['edge-seat','doze']:[]);
+        assert.deepEqual(f.postures,mode==='playful'?['doze']:[]);
         f.advance(48000);
         assert.equal(f.rest(),'');
     }
 });
 
-test('Temperament sets quiet intervals and seating time, and a mouse wake still permits silent rest',()=>{
+test('Temperament sets quiet intervals and nap time, and a mouse wake still permits silent rest',()=>{
     const f=page();
     f.window.AmrInteractions={temperament:()=>({pace:1.3,cooldown:1.5})};
     f.window.send('offline');
@@ -140,18 +158,18 @@ test('Temperament sets quiet intervals and seating time, and a mouse wake still 
     assert.deepEqual(f.actions,['feel-concerned-1']);
     f.advance(500);
     assert.equal(f.actions.length,2);
-    f.advance(125999);
+    f.advance(86999);
     assert.equal(f.rest(),'');
     f.advance(1);
-    assert.equal(f.rest(),'edge-seat');
+    assert.equal(f.rest(),'doze');
     f.document.send('pointermove');
     const count=f.actions.length;
     f.advance(160000);
-    assert.equal(f.rest(),'edge-seat');
+    assert.equal(f.rest(),'doze');
     assert.equal(f.actions.length,count);
 });
 
-test('A return after two minutes waves only on the same calm page and leaves longer returns to the Office',()=>{
+test('A return after two minutes is greeted only on the same calm page and leaves longer returns to the Office',()=>{
     for(const status of ['same','account','navigation','too-long','cautious','tool','covered']){
         const f=page();
         f.document.hidden=true;f.document.send('visibilitychange');
@@ -163,7 +181,7 @@ test('A return after two minutes waves only on the same calm page and leaves lon
         if(status==='covered')f.cover(true);
         if(status==='cautious')f.window.AmrToolActivity={lastOutcome:()=>({tone:'caution'})};
         f.advance(500);
-        assert.deepEqual(f.actions,status==='same'?['wave']:[],status);
+        assert.deepEqual(f.actions,status==='same'?['glad-return']:[],status);
     }
 });
 
@@ -171,14 +189,14 @@ test('Rest yields silently to active tools, reduced motion, page changes and hid
     for(const cause of ['tool','reduced','route','hidden']) {
         const f=page();
         f.advance(130000);
-        assert.equal(f.rest(),'edge-seat');
+        assert.equal(f.rest(),'doze');
         if(cause==='tool')f.pose('tool-roi');
         if(cause==='reduced'){f.media.matches=true;f.media.send('change');}
         if(cause==='route')f.window.send('hashchange');
         if(cause==='hidden'){f.document.hidden=true;f.document.send('visibilitychange');}
         assert.equal(f.rest(),'',cause);
         f.advance(120000);
-        assert.deepEqual(f.postures,['edge-seat'],cause);
+        assert.deepEqual(f.postures,['doze'],cause);
     }
 });
 
@@ -192,7 +210,7 @@ test('A mouse briefly crossing the edge does nothing, leaving and returning get 
     f.root.send('pointerleave',mouse);
     f.advance(365);
     f.root.send('pointerenter',mouse);
-    assert.deepEqual(f.actions,['corner-peek','curious-return']);
+    assert.deepEqual(f.actions,['goodbye','hello-again']);
     f.root.send('pointerleave',mouse);
     f.advance(500);
     assert.equal(f.actions.length,2);
@@ -211,7 +229,7 @@ test('End of a long page points inward once after scroll settle, cancelling on r
         scroll(300);scroll(798);f.window.send('hashchange');f.advance(600);
         assert.deepEqual(f.actions,[]);
         scroll(795);f.advance(510);
-        assert.deepEqual(f.actions,[side==='left'?'point-right-up':'point-left-up']);
+        assert.deepEqual(f.actions,[side==='left'?'spot-right-up':'spot-left-up']);
         scroll(350);scroll(796);f.advance(550);
         assert.equal(f.actions.length,1);
     }
@@ -231,7 +249,7 @@ test('Copy and theme cues respect cooldown, active work, privacy and motion pref
             f.window.send('theme-changed',{detail:'dark'});
             f.advance(650);
         }
-        assert.deepEqual(f.actions,state==='playful'?['highlight']:[],state);
+        assert.deepEqual(f.actions,state==='playful'?['keep-quote']:[],state);
     }
     const f=page();
     f.window.send('theme-changed',{detail:'light'});
@@ -239,7 +257,7 @@ test('Copy and theme cues respect cooldown, active work, privacy and motion pref
     assert.deepEqual(f.actions,[]);
     f.window.send('theme-changed',{detail:'dark'});
     f.advance(620);
-    assert.deepEqual(f.actions,['time-night']);
+    assert.deepEqual(f.actions,['lights-off']);
 });
 
 test('A recent settings theme change waits for dismissal and never follows into a task',()=>{
@@ -254,7 +272,7 @@ test('A recent settings theme change waits for dismissal and never follows into 
         if(state==='tool') f.pose('tool-roi');
         if(state==='route') f.window.send('hashchange');
         f.advance(650);
-        assert.deepEqual(f.actions,state==='recent'?['time-night']:[],state);
+        assert.deepEqual(f.actions,state==='recent'?['lights-off']:[],state);
     }
 });
 
@@ -395,15 +413,37 @@ test('Unhurried reading and recent keys lengthen the pause after an ambient cue'
                 f.document.send('scroll',{target:pane});
             }
         }
-        const copy={isTrusted:true,target:{closest:q=>q==='#app-content'}};
-        f.document.send('copy',copy);
-        assert.equal(f.actions.includes('highlight'),['skim','pause'].includes(activity),activity);
+        const leave=()=>{f.root.send('pointerleave',{pointerType:'mouse'});f.advance(350);};
+        leave();
+        assert.equal(f.actions.includes('goodbye'),['skim','pause'].includes(activity),activity);
         if (f.actions.length===1) {
             f.advance(8300);
-            f.document.send('copy',copy);
-            assert.equal(f.actions.at(-1),'highlight',activity);
+            leave();
+            assert.equal(f.actions.at(-1),'goodbye',activity);
         }
     }
+});
+
+test('A theme switch may cut short his pointing at the button, and nothing else',()=>{
+    for (const [pose,cut] of [['spot-left-up',true],['catch-book',false]]) {
+        const f=page();
+        assert.ok(f.window.AmrLife.offer(pose,{priority:5,duration:2300}));
+        f.window.send('theme-changed',{detail:'dark'});
+        f.advance(700);
+        assert.deepEqual(f.actions,cut?[pose,'lights-off']:[pose]);
+    }
+});
+
+test('A copy and a theme switch are answered at once, even in the middle of unhurried reading',()=>{
+    const f=page();
+    f.window.send('offline');
+    f.advance(3000);
+    f.document.send('copy',{isTrusted:true,target:{closest:q=>q==='#app-content'}});
+    assert.equal(f.actions.at(-1),'keep-quote');
+    f.advance(2500);
+    f.window.send('theme-changed',{detail:'dark'});
+    f.advance(600);
+    assert.equal(f.actions.at(-1),'lights-off');
 });
 
 test('Sustained writing is acknowledged only after leaving a safe field on the same page',()=>{
@@ -509,11 +549,12 @@ test('Quick settings can hide the page briefly. Only acknowledge a recent matchi
         f.document.hidden=false;f.document.send('visibilitychange');
         if(state==='typing')f.document.send('keydown');
         f.advance(1000);
-        assert.deepEqual(f.actions,['lost','delayed'].includes(state)?['feel-concerned-1']:[],state);
+        // Twelve seconds away is long enough for a welcome instead.
+        assert.deepEqual(f.actions,['lost','delayed'].includes(state)?['feel-concerned-1']:state==='expired'?['glad-return']:[],state);
     }
 });
 
-test('Playful primes only the two sheets required by the offline expression and reconnect',async()=>{
+test('Playful primes only the one sheet required by the offline expression and reconnect',async()=>{
     const navigator={onLine:true,connection:{saveData:false}}, requests=[], steps=[];
     const document={baseURI:'https://example.test/',addEventListener(){}};
     const env={window:{navigator},document,navigator,URL,
@@ -540,7 +581,7 @@ test('Playful primes only the two sheets required by the offline expression and 
     navigator.connection.saveData=false;f.media.matches=true;f.media.send('change');
     assert.deepEqual(requests,[]);
     f.media.matches=false;f.media.send('change');
-    assert.deepEqual(requests,[['/assets/companion/executive/dialogue.webp',true],['/assets/companion/executive/expression.webp',true]]);
+    assert.deepEqual(requests,[['/assets/companion/motion/pleased-concerned.webp',true]]);
     const sprite={dataset:{},style:{}};
     f.window.addEventListener('amr-life-play',e=>art.paint(sprite,e.detail.pose));
     async function frames(){
@@ -550,15 +591,15 @@ test('Playful primes only the two sheets required by the offline expression and 
         return sequence;
     }
     navigator.onLine=false; f.window.send('offline');
-    assert.deepEqual(await frames(),['dialogue@0','expression@1','expression@2']);
+    assert.deepEqual(await frames(),['film-pleased-concerned-6','film-pleased-concerned-7','film-pleased-concerned-8']);
     f.advance(2400);
     navigator.onLine=true;f.window.send('online');
-    assert.deepEqual(await frames(),['dialogue@3','dialogue@7','dialogue@0','dialogue@3']);
-    assert.equal(requests.length,2);
+    assert.deepEqual(await frames(),['film-pleased-concerned-2','film-pleased-concerned-3','film-pleased-concerned-4']);
+    assert.equal(requests.length,1);
 });
 
-test('A recent seat or nap yields to network changes, then resumes on its original clock',()=>{
-    for(const [elapsed,rest] of [[121000,'edge-seat'],[244000,'doze']]){
+test('A nap yields to network changes, then resumes on its original clock',()=>{
+    for(const [elapsed,rest] of [[91000,'doze'],[244000,'doze']]){
         const f=page();
         f.advance(elapsed);
         assert.equal(f.rest(),rest);
@@ -573,10 +614,6 @@ test('A recent seat or nap yields to network changes, then resumes on its origin
         f.advance(1400);
         assert.equal(f.rest(),rest);
         assert.ok(!f.postures.includes('wake'));
-        if(rest==='edge-seat'){
-            f.advance(240000-elapsed-3010);
-            assert.equal(f.rest(),'doze');
-        }
     }
 });
 
@@ -590,11 +627,11 @@ test('A disconnected resting phone stays quiet after a long absence or during an
     active.document.send('pointerdown');active.advance(2400);
     assert.equal(active.rest(),'');
     const boundary=page();
-    boundary.advance(119700);boundary.window.send('offline');
+    boundary.advance(89700);boundary.window.send('offline');
     boundary.advance(380);
     assert.equal(boundary.rest(),'');
     boundary.advance(1350);
-    assert.equal(boundary.rest(),'edge-seat');
+    assert.equal(boundary.rest(),'doze');
 });
 
 test('A second accepted loss has its own recovery even if online events are under 10 s apart',()=>{
@@ -611,7 +648,7 @@ test('A second accepted loss has its own recovery even if online events are unde
         assert.deepEqual(f.actions,['feel-concerned-1','agree','feel-concerned-1','agree']);
         assert.equal(f.postures.length,seats,'no seat flashes between the network cues');
         f.advance(1550);
-        assert.equal(f.rest(),wait?'edge-seat':'');
+        assert.equal(f.rest(),wait?'doze':'');
         f.window.send('offline');f.window.send('online');
         f.advance(2000);
         assert.equal(f.actions.length,4,'a suppressed outage has no second acknowledgement');

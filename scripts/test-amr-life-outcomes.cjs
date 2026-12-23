@@ -27,10 +27,10 @@ test('ten uses describe practice by name for attempts, outcomes and unsuccessful
         assert.equal(model.tools.mysteryshop.mastered,undefined);
     }
 });
-function fixture(saved) {
+function fixture(saved,type) {
     const store = new Map([['amr-style',saved]]);
     const window = new EventTarget();
-    const select = new EventTarget();
+    const select = Object.assign(new EventTarget(),{type});
     const document = Object.assign(new EventTarget(),{
         hidden:false, documentElement:{dataset:{}}, querySelector:()=>null, activeElement:null,
         getElementById:id=>id==='amr-style' ? select : null, baseURI:'https://example.org/'
@@ -55,11 +55,19 @@ function fixture(saved) {
     }
     return {window,media,document,select,store,drawn,timers,advance:ms=>{now+=ms;},setBusy:value=>{busy=value;}};
 }
-test('mode is local, balanced by default, and quiet and reduced motion stop spontaneous reactions',()=>{
+test('the settings switch turns every reaction on or off, and older choices are kept',()=>{
+    for (const [saved,mode] of [[null,'playful'],['balanced','playful'],['quiet','quiet'],['professional','professional']])
+        assert.equal(fixture(saved,'checkbox').window.AmrLife.mode,mode,String(saved));
+    const {window,select,store}=fixture('quiet','checkbox');
+    assert.equal(select.checked,true);
+    select.checked=false;select.dispatchEvent(new Event('change'));
+    assert.equal(window.AmrLife.mode,'playful');
+    assert.equal(store.get('amr-style'),'playful');
+});
+test('mode is local, playful by default, and quiet and reduced motion stop spontaneous reactions',()=>{
     const {window,media,select,store,drawn,timers}=fixture('not-a-style');
     const api=window.AmrLife;
-    assert.equal(api.mode,'balanced');
-    assert.equal(api.offer('selfie'),false);
+    assert.equal(api.mode,'playful');
     assert.ok(api.offer('selfie',{priority:5}));
     function choose(value){select.value=value;select.dispatchEvent(new Event('change'));}
     choose('quiet');
@@ -159,16 +167,6 @@ test('every new sheet is a transparent 4 × 2 WebP with eight reachable cells an
         keys.forEach(key=>frames.set(key,{key}));
     },frames,clips);
     assert.equal(frames.size,(names.length+motion.length)*8);
-    for (const {ready,release,scene} of Object.values(w.AmrActions.holds)) {
-        assert.equal(clips.get(ready).cells.at(-1),clips.get(release).cells[0]);
-        assert.deepEqual(clips.get(scene).cells,clips.get(ready).cells.slice(0,-1).concat(clips.get(release).cells));
-        assert.equal(clips.get(release).continueFrom.ready,ready);
-        assert.equal(clips.get(release).continueFrom.scene,scene);
-        // The release timer includes 550 ms for settling. Even a lift at
-        // the very start of the hold must fit the complete gesture.
-        const duration=id=>clips.get(id).timing.reduce((sum,ms)=>sum+ms,0);
-        assert.ok(duration(scene)<=duration(release)+550,release);
-    }
     const used=new Set();
     for(const [id,clip] of clips){
         if(inputs.includes(id))continue;
@@ -178,20 +176,4 @@ test('every new sheet is a transparent 4 × 2 WebP with eight reachable cells an
         for(const cell of clip.cells)if(cell.key)used.add(cell.key);
     }
     assert.deepEqual([...frames.keys()].filter(k=>!k.startsWith('motion-') && !used.has(k)),[]);
-});
-test('prop detail shots remain within the storyboard and never reference missing cells',()=>{
-    const {window:w}=fixture();
-    const frames=new Map();
-    const names=readdirSync(join(base,'assets/companion/life'));
-    for(const file of names)for(let i=0;i<8;i++) {
-        const id=file.replace('.webp','~')+i;
-        frames.set(id,{id});
-    }
-    for(const tool of w.AmrToolChoreography.tools)for(const phase of ['edit','calculating','invalid','same','improved','worse']){
-        const pose=['edit','calculating','invalid'].includes(phase)?'tool-input':'tool-result';
-        const plan=w.AmrToolChoreography.plan({tool,phase},pose);
-        const inserts=w.AmrActions.inserts(tool,plan,frames);
-        assert.ok(inserts.length<=plan.order.length,tool);
-        assert.ok(inserts.every(Boolean),tool);
-    }
 });

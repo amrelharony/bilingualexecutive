@@ -15,7 +15,12 @@ body.with-mentor { padding-bottom:var(--mn-foot); }
 .mn-summon small { display:block; font:500 .84rem/1.45 var(--sans); color:var(--teal); }
 .mn-summon i { font-style:normal; font-size:1.15rem; }
 .mn-avatar { position:relative; width:64px; height:94px; flex:none; overflow:visible; padding:0; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
-.mentor-dock .mn-avatar { align-self:end; margin-bottom:2px; }
+.mentor-dock .mn-avatar { align-self:end; margin-bottom:2px; touch-action:none; }
+.mn-say {
+  position:absolute; right:.6rem; bottom:calc(100% + 6px); margin:0; padding:.42rem .7rem; width:max-content; max-width:min(15rem,80vw); pointer-events:none;
+  font:600 .86rem/1.4 var(--sans); color:var(--ink); background:var(--paper); border:1px solid var(--line); border-radius:14px 14px 4px 14px; box-shadow:0 6px 20px #17363522;
+}
+.mn-say[hidden] { display:none; }
 html.mn-open { overflow:hidden; }
 html.mn-open .mentor-dock { visibility:hidden; }
 #mentor-chat {

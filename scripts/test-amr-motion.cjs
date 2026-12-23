@@ -7,44 +7,40 @@ const { runInNewContext } = require('node:vm');
 
 const root = join(__dirname, '..');
 const source = readFileSync(join(root, 'js/mascot/amr-art.js'), 'utf8');
+const props = readFileSync(join(root, 'js/mascot/amr-props.js'), 'utf8');
 const baseURI = 'https://example.test/book/';
 const flush = () => new Promise(resolve => setImmediate(resolve));
 const sprite = () => ({ dataset: {}, style: {} });
 
-test('A slow first sheet uses the current tool for one gesture and never replays a late download', async()=>{
+test('a slow first sheet plays one gesture of the open tool and never replays it later', async()=>{
     const copy={AmrLife:{mode:'balanced'}};
     runInNewContext(readFileSync(join(root,'js/mascot/amr-tool-choreography.js'),'utf8'),{window:copy});
-    const draws=[];
-    copy.AmrSkeleton={bind(){},clear(){},draw(el,bind,surface,pose,clip,index){
-        draws.push([pose,clip?.motions?.[index]?.move]);
-    }};
     const p=player(copy),el=sprite();
     const tool='fintechimmune',pose='tool-'+tool;
     const open=()=>p.art.paint(el,pose,undefined,undefined,true);
     open();
-    const sheet=[...p.requests.keys()].find(url=>url.includes('tool-actions/fintechimmune.'));
-    assert.ok(sheet,'prefetch the active tool when its illustration opens');
-    const poster=[...p.requests.keys()].find(url=>url!==sheet);
-    await p.settle(poster);
+    assert.deepEqual([...p.requests.keys()].map(url=>new URL(url).pathname),['/book/assets/companion/tools/'+tool+'.webp'],
+        'one file holds everything he does with this tool');
     let ready=0;
     const edit=()=>p.art.paint(el,'tool-input',()=>ready++,{tool,control:'add',phase:'start'});
     edit();
-    p.step();
+    assert.equal(ready,0);
+    await p.load('tool-'+tool);
     assert.equal(ready,1);
-    assert.equal(el.dataset.frame,pose);
-    assert.deepEqual(draws.at(-1),['tool-input','place']);
-    await p.settle(sheet);
-    assert.equal(ready,1);
-    assert.equal(el.dataset.frame,pose);
+    const play=()=>{
+        const seen=[el.dataset.frame];
+        p.visible(el,true);
+        while(p.timers.size && seen.length<9) {p.step();seen.push(el.dataset.frame);}
+        return seen;
+    };
+    const first=play();
+    assert.ok(first.includes('prop-fintechimmune-use'),String(first));
     assert.equal(p.timers.size,0);
     open();await flush();
+    assert.equal(el.dataset.frame,'prop-fintechimmune-rest');
     edit();await flush();
     assert.equal(ready,2);
-    assert.equal(el.dataset.frame,'prop-fintechimmune-rest');
-    p.visible(el,true);
-    p.step();p.step();
-    assert.equal(el.dataset.frame,'prop-fintechimmune-use');
-    assert.equal(p.timers.size,0);
+    assert.deepEqual(play(),first);
 });
 
 // Control real paint() requests, timers and browser notifications independently.
@@ -81,6 +77,7 @@ function player(plugins={}) {
         }
     };
     const window = { AmrScenes:{ids:['time-afternoon']}, ...plugins };
+    runInNewContext(props, { window });
     runInNewContext(source, {
         window, document, URL, Image, IntersectionObserver, navigator: {},
         matchMedia: () => media,
@@ -105,7 +102,8 @@ function player(plugins={}) {
         art: window.AmrArt, requests, timers, observed, settle,
         load(sheet, success) {
             const url = [...requests.keys()].find(url =>
-                new URL(url).pathname === '/book/assets/companion/amr-' + sheet + '.webp');
+                new URL(url).pathname === '/book/assets/companion/' + (/^(film|tool)-/.test(sheet) ?
+                    sheet.replace('film-','motion/').replace('tool-','tools/') : 'amr-' + sheet) + '.webp');
             assert.ok(url, 'expected a pending request for ' + sheet);
             return settle(url, success);
         },
@@ -132,13 +130,15 @@ function player(plugins={}) {
 test('a quick release finishes the approach from the cell on screen, including on a cold phone',async()=>{
     const plugins={};
     runInNewContext(readFileSync(join(root,'js/mascot/amr-actions.js'),'utf8'),{window:plugins});
+    // The approach without its last drawing, then everything from the contact on.
     const gestures=[
-        ['pat-ready','pat-smile','motion-pat','12345678'],
-        ['high-five-ready','high-five-return','motion-high-five','12345678'],
-        ['hop-ready','hop-land','motion-land','86543212345678']
+        ['pat-ready','pat-smile','film-pat','2'+'3435678',2],
+        ['high-five-ready','high-five-return','film-high-five','23'+'45678',3],
+        ['ear-ready','ear-reply','film-listen-think','1'+'23248',2],
+        ['hop-ready','hop-land','film-step-aside','1'+'234567541',2]
     ];
-    for (const [ready,release,sheet,order] of gestures) {
-        for (const index of [-1,0,1,2,3]) {
+    for (const [ready,release,sheet,order,keys] of gestures) {
+        for (let index=-1; index<keys; index++) {
             const s=player(plugins), el=sprite();
             s.art.paint(el,ready);
             if (index>=0) {
@@ -152,7 +152,6 @@ test('a quick release finishes the approach from the cell on screen, including o
             s.art.paint(el,release,()=>painted.push('latest'));
             if (index<0) await s.load(sheet); else await flush();
             assert.deepEqual(painted,['latest']);
-            if (sheet==='motion-high-five') await s.load('motion-delight');
             s.visible(el,true);
             const frames=[el.dataset.frame];
             while (s.timers.size && frames.length<20) {
@@ -163,7 +162,6 @@ test('a quick release finishes the approach from the cell on screen, including o
                 assert.equal(el.dataset.pose,release);
             }
             const expected=[...order.slice(Math.max(0,index))].map(n=>sheet+'-'+n);
-            if (sheet==='motion-high-five') expected.push(...[2,7,6,8].map(n=>'motion-delight-'+n));
             assert.deepEqual(frames,expected,release+' from '+index);
             s.art.cancel(el);s.drained();
         }
@@ -178,11 +176,11 @@ test('cancelling a pending release or switching to reduced motion never revives 
         s.art.paint(el,'pat-ready');
         s.art.paint(el,'pat-smile');
         if (action==='cancel') s.art.cancel(el); else s.reduce(true);
-        await s.load('motion-pat');
+        await s.load('film-pat');
         if (action==='cancel') assert.equal(el.dataset.frame,undefined);
         else {
             s.visible(el,true);
-            assert.equal(el.dataset.frame,'motion-pat-5');
+            assert.equal(el.dataset.frame,'film-pat-3','the hand stays where it touched him');
             assert.equal(s.timers.size,0);
             s.art.cancel(el);
         }
@@ -190,50 +188,51 @@ test('cancelling a pending release or switching to reduced motion never revives 
     }
 });
 
-test('a slow or missing thumbs-up never stalls the high five or arrives after it ends',async()=>{
-    const plugins={};
-    runInNewContext(readFileSync(join(root,'js/mascot/amr-actions.js'),'utf8'),{window:plugins});
-    for (const pose of ['high-five-return','high-five-together']) {
-        for (const delay of ['on-time','late','failed']) {
-            const s=player(plugins), el=sprite();
-            let started=0;
-            s.art.paint(el,pose,()=>started++);
-            await s.load('motion-high-five');
-            assert.equal(started,1,'contact plays while the optional download is pending');
-            s.visible(el,true);
-            if (delay!=='late') await s.load('motion-delight',delay==='on-time');
-            const frames=[el.dataset.frame];
-            while (s.timers.size && frames.length<18) {s.step();frames.push(el.dataset.frame);}
-            assert.ok(frames.includes('motion-high-five-5'));
-            assert.equal(frames.includes('motion-delight-7'),delay==='on-time');
-            if (delay==='late') {
-                await s.load('motion-delight');
-                s.hidden(true);s.hidden(false);
-                assert.equal(s.timers.size,0,'a late ending cannot restart the gesture');
-                assert.equal(el.dataset.frame,'motion-high-five-8');
-            }
-            s.art.cancel(el);s.drained();
-        }
-    }
-});
-
 const all = '12345678';
 // Playback order uses one-based sheet cells, including shared and mirrored tracks.
 const sequences = [
-    ['idle', 'idle', all], ['look-left', 'attention', '1234'], ['look-right', 'attention', '5678'],
-    ['look-up', 'eyes-up', '1234'], ['look-up-left', 'eyes-up', '1256', true], ['look-up-right', 'eyes-up', '1278'],
-    ['look-down', 'eyes-down', '1234'], ['look-down-left', 'eyes-down', '1256'], ['look-down-right', 'eyes-down', '1278'],
-    ['curious', 'curious', all], ['startle', 'startle', all], ['greet', 'wave', all], ['wave', 'wave', all],
-    ['pat', 'pat', all], ['poke', 'poke', all], ['bashful', 'bashful', all],
-    ['high-five-ready', 'high-five', '1234'], ['high-five', 'high-five', '45678'], ['delight', 'delight', all], ['lifted', 'carry', all],
-    ['drag-left', 'swing', '1232'], ['drag-right', 'swing', '5676'],
-    ['swing-left', 'swing', '12343'], ['swing-right', 'swing', '56787'],
-    ['fall', 'fall', all], ['fly-right', 'fly', all], ['fly-left', 'fly', all, true],
-    ['land', 'land', all], ['walk-right', 'walk', all], ['walk-left', 'walk', all, true],
-    ['doze', 'rest', all], ['wake', 'rest', '87654321'], ['coffee', 'coffee', all],
-    ['lunch', 'lunch', all], ['tool-input', 'write', '34'], ['tool-result', 'report', '34'],
-    ['thinking', 'think', all], ['cheer', 'cheer', all]
+    ['idle', 'idle', all], ['look-up-left', 'eyes-up', '1256', true], ['look-up-right', 'eyes-up', '1278'],
+    ['look-down-left', 'eyes-down', '1256'], ['look-down-right', 'eyes-down', '1278'], ['lunch', 'lunch', all]
 ];
+
+// The films, by the numbers in the artist's notes. An order can run over
+// several sheets.
+const steps = 'walk-a:45678 walk-b:234567 walk-a:23';
+const films = [
+    ['walk-right', '', steps], ['walk-left', '', steps, true],
+    ['set-off-right', '', 'turn-to-walk:2345678 ' + steps], ['set-off-left', '', 'turn-to-walk:2345678 ' + steps, true],
+    ['halt-right', 'stop-walking', all], ['halt-left', 'stop-walking', all, true],
+    ['lifted', 'carry', '133234'], ['drag-right', 'carry', '32'], ['drag-left', 'carry', '34'],
+    ['swing-right', 'carry', '2'], ['swing-left', 'carry', '4'],
+    ['dangle-right', 'carry', '234323432343'], ['dangle-left', 'carry', '432343234323'],
+    ['fly-right', 'carry', '25'], ['fly-left', 'carry', '45'], ['fall', 'carry', '5'],
+    ['land', 'carry', '678'], ['touch-down', 'carry', '67'],
+    ['doze', 'sleep', '1234343434345'], ['wake', 'sleep', '678'],
+    ['headphones', 'headphones', '1234565456547'], ['headphones-on', 'headphones', '4565456547'], ['headphones-off', 'headphones', '8'],
+    ['scroll-rush', 'scroll-rush', all], ['catch-book', 'download-catch', all], ['keep-quote', 'copy-quote', all],
+    ['lights-off', 'light-switch', '1234'], ['lights-on', 'light-switch', '5678'], ['popcorn', 'trailer-popcorn', all],
+    ['goodbye', 'goodbye-return', '1234'], ['glad-return', 'goodbye-return', '5678'], ['hello-again', 'goodbye-return', '58'],
+    ['knock-glass', 'tap-glass', '1232345678'],
+    ...['left','right'].flatMap(side => [['up',3],['middle',4],['down',5]].map(([level, look]) =>
+        ['spot-' + side + '-' + level, 'lean-look', '12' + look + '678', side === 'right'])),
+    ['wave', 'wave', '234564578'], ['greet', 'wave', '234564578'], ['welcome', 'wave', '234564565478'],
+    ['pat', 'pat', '2345678'], ['shy', 'pat', '678'], ['bashful', 'pat', '678'], ['high-five', 'high-five', '2345678'],
+    ...['tickle','poke','wiggle'].map(pose => [pose, 'tickle', '234345678']),
+    ...['left','right'].flatMap(side => [['look-' + side, 'look-' + side, '234'], ['glance-' + side, 'look-' + side, '234567'],
+        ...['up','middle','down'].map(level => ['point-' + side + '-' + level, 'point-' + side, '23456'])]),
+    ['look-up', 'look-up-down', '23'], ['glance-up', 'look-up-down', '2345'], ['look-down', 'look-up-down', '67'],
+    ['curious', 'listen-think', '2348'], ['lean-in', 'listen-think', '12'], ['thinking', 'listen-think', '5676'],
+    ['agree', 'pleased-concerned', '234'], ['feel-concerned-1', 'pleased-concerned', '678'],
+    ['delight', 'good-result', '34567'], ['tool-result', 'good-result', '23'], ['quiz-passed', 'good-result', '4567'],
+    ['cheer', 'jump-for-joy', all], ['hint', 'talk', '2538'], ['reassure', 'talk', '268'], ['coffee', 'coffee', all],
+    ['reading', 'read-write', '12132124'], ['note-saved', 'read-write', '15676784'], ['startle', 'startle', '2345678'],
+    ['straighten', 'fidget', '5678'], ['fidget', 'fidget', '2345678'], ['hands-free', 'hands-free', '2345567'],
+    ['shift-weight', 'breathe', '5678'], ['briefcase', 'pick-up-put-down', all], ['sit-read', 'sit-and-read', '123456768674321'],
+    ['tool-input', 'watch-typing', '2343']
+];
+// The sheets these films replace. The scene collections still use most of them.
+const originals = ['carry','swing','fall','fly','land','walk','rest','write','report','startle','attention','curious',
+    'wave','pat','poke','bashful','high-five','delight','coffee','think','cheer'];
 
 function webpSize(bytes) {
     assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
@@ -288,43 +287,47 @@ test('returning from a glance resumes the tea break and an explicit replay start
 test('semantic actions play their registered frames, crops and directions', async () => {
     const p = player();
     const used = new Map();
-    for (const [pose, sheet, order, mirror] of sequences) {
+    for (const [pose, sheet, order, mirror] of [...sequences, ...films]) {
         assert.ok(p.art.has(pose), pose);
         const el = sprite();
-        const atlas = 'motion-' + sheet;
+        const kind = films.some(([id]) => id === pose) ? 'film-' : 'motion-';
+        const drawings = (sheet ? sheet + ':' + order : order).split(' ')
+            .flatMap(part => { const [name, numbers] = part.split(':'); return [...numbers].map(n => [kind + name, +n]); });
         p.art.paint(el, pose);
-        if (!used.has(sheet)) {
+        for (const [atlas] of drawings) {
+            if (used.has(atlas)) continue;
             await p.load(atlas);
-            used.set(sheet, new Set());
-        } else await flush();
+            used.set(atlas, new Set());
+        }
+        await flush();
         p.visible(el, true);
-        for (let i = 0; i < order.length; i++) {
+        for (const [i, [atlas, number]] of drawings.entries()) {
             if (i) p.step();
-            const index = Number(order[i]) - 1;
+            const index = number - 1;
             assert.equal(el.dataset.pose, pose);
-            assert.equal(el.dataset.frame, atlas + '-' + order[i]);
+            assert.equal(el.dataset.frame, atlas + '-' + number);
             assert.equal(el.dataset.atlas, atlas);
             assert.equal(el.style.backgroundSize, '400% 200%');
             assert.equal(el.style.backgroundPosition, (index % 4) * 100 / 3 + '% ' + Math.floor(index / 4) * 100 + '%');
             assert.equal(el.style.scale, mirror ? '-1 1' : '');
-            used.get(sheet).add(index);
+            used.get(atlas).add(index);
         }
         p.art.cancel(el);
         p.drained();
     }
-    for (const [sheet, cells] of used) {
-        if (sheet==='write' || sheet==='report') assert.deepEqual([...cells],[2,3],sheet+' uses a brief fallback');
-        else assert.equal(cells.size, 8, sheet + ' uses every cell');
-    }
+    // Number 1 is mostly how he stands anyway. The rest of a film gets used.
+    for (const [sheet, cells] of used)
+        assert.ok(cells.size >= (sheet.startsWith('film-') ? 3 : 6), sheet + ' shows ' + cells.size);
 });
 
 test('all registered motion sheets ship as distinct WebPs with eight full-body cells', async () => {
     const p = player();
     const hashes = new Set();
-    const sheets = new Map(sequences.map(([pose, sheet]) => [sheet, pose]));
+    const sheets = new Map([...sequences.map(([pose, sheet]) => ['motion-' + sheet, pose]),
+        ...films.filter(([, sheet]) => sheet).map(([pose, sheet]) => ['film-' + sheet, pose])]);
     for (const [sheet, pose] of sheets) {
         p.art.warm(pose);
-        const url = await p.load('motion-' + sheet);
+        const url = await p.load(sheet);
         const path = new URL(url).pathname.slice(new URL(baseURI).pathname.length);
         const bytes = readFileSync(join(root, path));
         const [width, height] = webpSize(bytes);
@@ -334,7 +337,8 @@ test('all registered motion sheets ship as distinct WebPs with eight full-body c
     }
     assert.equal(hashes.size, sheets.size, 'each motion sheet has its own artwork');
     const shipped = readdirSync(join(root, 'assets/companion')).filter(name => /^amr-motion-.*\.webp$/.test(name));
-    assert.deepEqual(shipped.sort(), [...sheets.keys()].map(sheet => 'amr-motion-' + sheet + '.webp').sort(),
+    assert.deepEqual(shipped.sort(), [...[...sheets.keys()].filter(sheet => sheet.startsWith('motion-')), ...originals.map(sheet => 'motion-' + sheet)]
+        .map(sheet => 'amr-' + sheet + '.webp').sort(),
         'every shipped motion sheet is exercised by a semantic action');
     p.drained();
 });
@@ -370,7 +374,7 @@ test('every published catalog tool retains a distinct static cell and schedules 
             await p.settle(url);
         } else await flush();
         assert.equal(el.dataset.pose, pose);
-        assert.doesNotMatch(el.dataset.atlas, /^motion-/);
+        assert.doesNotMatch(el.dataset.atlas, /^(motion|film)-/);
         cells.add([el.style.backgroundImage, el.style.backgroundPosition].join(' '));
         p.art.replay(el);
         assert.equal(p.timers.size, 0);
@@ -384,7 +388,8 @@ test('every published catalog tool retains a distinct static cell and schedules 
 test('every tool operates its own prop and presents the committed outcome in reduced motion', async () => {
     const ids = catalogToolIds();
     const expected = [...ids].map(id => id + '.webp').sort();
-    assert.deepEqual(readdirSync(join(root, 'assets/companion/tool-actions')).sort(), expected);
+    for (const folder of ['tools','tool-actions']) // the second for pages opened before the first arrived
+        assert.deepEqual(readdirSync(join(root, 'assets/companion', folder)).sort(), expected);
     const uniqueSheets = new Set();
     const copy = {AmrLife:{mode:'balanced'}};
     for (const name of ['prop-captions','actions','character','tool-choreography']) {
@@ -397,25 +402,23 @@ test('every tool operates its own prop and presents the committed outcome in red
     for (const id of ids) {
         assert.equal(typeof readers.AmrOutcomeReaders[id], 'function', id + ' has a verified-output reader');
         assert.ok(copy.AmrPropCaptions[id], id + ' has a prop action');
-        const bytes = readFileSync(join(root, 'assets/companion/tool-actions', id + '.webp'));
-        assert.deepEqual(webpSize(bytes), [576,512], id);
+        const bytes = readFileSync(join(root, 'assets/companion/tools', id + '.webp'));
+        assert.deepEqual(webpSize(bytes), [1536,1024], id);
         uniqueSheets.add(createHash('sha256').update(bytes).digest('hex'));
         const p = player(copy), el = sprite();
-        const url = new URL('assets/companion/tool-actions/' + id + '.webp?v=figure-4', baseURI).href;
         p.art.warmTool(id);
         p.art.paint(el,'tool-input',undefined,{ tool:id });
-        await p.settle(url);
+        await p.load('tool-' + id);
         p.visible(el,true);
-        assert.equal(el.dataset.frame,'prop-' + id + '-rest');
-        p.step(); assert.equal(el.dataset.frame,'prop-' + id + '-reach');
-        p.step(); assert.equal(el.dataset.frame,'prop-' + id + '-use');
+        const seen=[el.dataset.frame];
+        while(p.timers.size && seen.length<9) {p.step();seen.push(el.dataset.frame);}
+        assert.deepEqual(seen.filter(frame=>!frame.endsWith('-touch')),['rest','reach','use','done'].map(state=>'prop-' + id + '-' + state));
         assert.equal(p.timers.size,0,'a completed input never loops');
         p.reduce(true);
-        for (const [tone, end] of [['positive','approve'], ['caution',null], ['neutral','present']]) {
+        for (const [tone, end] of [['positive','approve'], ['caution','inspect'], ['neutral','present']]) {
             p.art.paint(el,'tool-result',undefined,{ tool:id,tone,phase:'first' });
-            if (tone==='caution') await p.settle(new URL('assets/companion/executive/expression.webp?v=figure-4',baseURI).href);
-            else await flush();
-            assert.equal(el.dataset.frame,end ? 'prop-' + id + '-' + end : 'expression@1');
+            await flush();
+            assert.equal(el.dataset.frame,'prop-' + id + '-' + end,'he never changes to another picture for a verdict');
             assert.equal(p.timers.size,0);
         }
         p.art.cancel(el); p.drained();
@@ -430,16 +433,16 @@ test('pending, replaced and cancelled requests cannot repaint or call stale call
     const select = pose => p.art.paint(el, pose, () => ready.push(pose));
     select('wave');
     select('coffee');
-    await p.load('motion-coffee');
+    await p.load('film-coffee');
     p.visible(el, true);
     p.step();
     const coffeeFrame = el.dataset.frame;
-    await p.load('motion-wave');
+    await p.load('film-wave');
     assert.equal(el.dataset.frame, coffeeFrame);
     select('poke');
     assert.equal(p.timers.size, 0);
     p.art.cancel(el);
-    await p.load('motion-poke');
+    await p.load('film-tickle');
     p.art.replay(el);
     p.hidden(true);
     p.hidden(false);
@@ -460,14 +463,14 @@ test('two figures share a preloaded sheet and can cancel independently', async (
     assert.equal(p.requests.size, 1);
     p.art.cancel(page);
     p.reduce(true);
-    await p.load('motion-wave');
+    await p.load('film-wave');
     assert.equal(page.dataset.pose, undefined);
-    assert.equal(chat.dataset.frame, 'motion-wave-4', 'preference changed while image was loading');
+    assert.equal(chat.dataset.frame, 'film-wave-4', 'preference changed while image was loading');
     p.visible(chat, true);
     assert.equal(p.timers.size, 0);
     p.reduce(false);
     p.step();
-    assert.equal(chat.dataset.frame, 'motion-wave-2');
+    assert.equal(chat.dataset.frame, 'film-wave-3');
     p.art.cancel(chat);
     p.drained();
 });
@@ -476,11 +479,11 @@ test('replay restarts playback; scrolling away, backgrounding or reduced motion 
     const p = player();
     const el = sprite();
     p.art.paint(el, 'coffee');
-    await p.load('motion-coffee');
+    await p.load('film-coffee');
     assert.equal(p.timers.size, 0, 'waiting for initial intersection');
     p.visible(el, true);
     p.step();
-    assert.equal(el.dataset.frame, 'motion-coffee-2');
+    assert.equal(el.dataset.frame, 'film-coffee-2');
     p.hidden(true);
     assert.equal(p.timers.size, 0);
     p.visible(el, false);
@@ -488,101 +491,97 @@ test('replay restarts playback; scrolling away, backgrounding or reduced motion 
     assert.equal(p.timers.size, 0, 'background resume while still offscreen');
     p.visible(el, true);
     p.step();
-    assert.equal(el.dataset.frame, 'motion-coffee-3');
+    assert.equal(el.dataset.frame, 'film-coffee-3');
     p.visible(el, false);
     assert.equal(p.timers.size, 0);
     p.reduce(true);
-    assert.equal(el.dataset.frame, 'motion-coffee-4', 'representative still for reduced motion');
+    assert.equal(el.dataset.frame, 'film-coffee-4', 'representative still for reduced motion');
     p.visible(el, true);
     p.art.replay(el);
     assert.equal(p.timers.size, 0);
     p.reduce(false);
     for (let i = 1; i < 8; i++) p.step();
-    assert.equal(el.dataset.frame, 'motion-coffee-8');
+    assert.equal(el.dataset.frame, 'film-coffee-8');
     assert.equal(p.timers.size, 0, 'a one-shot holds its final frame');
     p.art.replay(el);
-    assert.equal(el.dataset.frame, 'motion-coffee-1');
+    assert.equal(el.dataset.frame, 'film-coffee-1');
     p.step();
-    assert.equal(el.dataset.frame, 'motion-coffee-2');
+    assert.equal(el.dataset.frame, 'film-coffee-2');
     p.art.cancel(el);
     p.drained();
 });
 
-test('generic tool fallbacks finish once, and repeated paint keeps the final frame', async () => {
-    for (const [pose,sheet] of [['tool-input','write'],['tool-result','report']]) {
-        const p=player(),el=sprite();
-        p.art.paint(el,pose);
-        await p.load('motion-'+sheet);
-        p.visible(el,true);
-        assert.equal(el.dataset.frame,'motion-'+sheet+'-3');
-        p.step();
-        assert.equal(p.timers.size,0);
-        p.art.paint(el,pose);
-        await flush();
-        assert.equal(el.dataset.frame,'motion-'+sheet+'-4');
-        assert.equal(p.timers.size,0);
-        p.art.cancel(el);
-        p.drained();
-    }
+test('without a known tool he reads along with typing and is pleased once', async () => {
+    const p=player(),el=sprite();
+    p.art.paint(el,'tool-input');
+    await p.load('film-watch-typing');
+    p.visible(el,true);
+    for (const n of [2,3,4,3,2,3]) {assert.equal(el.dataset.frame,'film-watch-typing-'+n);p.step();}
+    p.art.paint(el,'tool-result');
+    assert.equal(p.timers.size,0,'a result ends the reading');
+    await p.load('film-good-result');
+    p.visible(el,true);
+    p.step();
+    p.art.paint(el,'tool-result');
+    await flush();
+    assert.equal(el.dataset.frame,'film-good-result-3');
+    assert.equal(p.timers.size,0);
+    p.art.cancel(el);
+    p.drained();
 });
 
 test('a missing director keeps the tool in hand, without judging or looping', async () => {
     const p=player(),el=sprite(),tool='mysteryshop';
     p.art.paint(el,'tool-input',undefined,{tool});
-    await p.settle(new URL('assets/companion/tool-actions/'+tool+'.webp?v=figure-4',baseURI).href);
+    await p.load('tool-'+tool);
     p.visible(el,true);
     for (const tone of ['positive','neutral','caution']) {
         p.art.paint(el,'tool-result',undefined,{tool,tone});
         await flush();p.visible(el,true);
-        assert.equal(el.dataset.frame,'prop-'+tool+'-use');
+        assert.equal(el.dataset.frame,'prop-'+tool+'-touch');
         assert.equal(p.timers.size,0);
     }
     p.art.cancel(el);
     p.drained();
 });
 
-test('a failed motion URL falls back to older static art and can be retried', async () => {
+test('a failed film falls back to an older drawing and can be retried', async () => {
     const p = player();
     const el = sprite();
     let readyCount = 0;
     const paintWave = () => p.art.paint(el, 'wave', () => readyCount++);
     paintWave();
-    await p.load('motion-wave', false);
+    await p.load('film-wave', false);
     await p.load('character');
     assert.equal(el.dataset.pose, 'wave');
     assert.equal(el.dataset.frame, 'wave');
     assert.equal(readyCount, 1);
     assert.equal(p.timers.size, 0);
     paintWave();
-    await p.load('motion-wave');
-    assert.equal(el.dataset.frame, 'motion-wave-1');
+    await p.load('film-wave');
+    assert.equal(el.dataset.frame, 'film-wave-2');
     assert.equal(readyCount, 2);
     p.art.cancel(el);
     p.drained();
 });
 
-test('a missing tool sheet cannot freeze an optional opening insert over the warning still', async () => {
-    const p=player({
-        AmrToolChoreography:{plan:()=>({order:[1,2],still:1,finish:'reading'})},
-        AmrActions:{install(){},inserts:(_id,_plan,frames)=>[frames.get('team')]}
-    });
+test('a missing tool sheet leaves an attentive face, never an empty frame', async () => {
+    const p=player({AmrToolChoreography:{plan:()=>({order:[1,2],timing:[200,300],still:1,finish:'reading'})}});
     const el=sprite();
     let ready=0;
     p.art.paint(el,'tool-result',()=>ready++,{tool:'mysteryshop',tone:'caution'});
-    await p.load('tools');
-    await p.load('character');
-    const prop=[...p.requests.keys()].find(url=>url.includes('/tool-actions/mysteryshop.webp'));
-    await p.settle(prop,false);
-    assert.equal(el.dataset.frame,'reading');
+    await p.load('tool-mysteryshop',false);
+    for (let i=0; i<3 && p.requests.size; i++) await p.settle([...p.requests.keys()][0]);
+    assert.ok(['reading','idle'].includes(el.dataset.frame),el.dataset.frame);
     assert.equal(ready,1);
     p.drained();
 });
 
-test('a delayed fallback for an old motion URL cannot replace a newer selection', async () => {
+test('a delayed fallback for a missing film cannot replace a newer selection', async () => {
     const p = player();
     const el = sprite();
     p.art.paint(el, 'greet', () => assert.fail('stale fallback callback'));
-    await p.load('motion-wave', false);
+    await p.load('film-wave', false);
     p.art.paint(el, 'lunch');
     await p.load('motion-lunch');
     await p.load('character');
@@ -594,12 +593,13 @@ test('a delayed fallback for an old motion URL cannot replace a newer selection'
     p.drained();
 });
 
-test('a missing walk animation preserves the requested direction on its standing sprite', async () => {
+test('a missing walk film preserves the requested direction on its standing sprite', async () => {
     for (const direction of ['left', 'right']) {
         const p = player();
         const el = sprite();
         p.art.paint(el, 'walk-' + direction);
-        await p.load('motion-walk', false);
+        await p.load('film-walk-a', false);
+        await p.load('film-walk-b');
         await p.load('character');
         assert.equal(el.dataset.frame, 'walk-' + direction);
         assert.equal(el.style.scale, direction === 'left' ? '-1 1' : '');

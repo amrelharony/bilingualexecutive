@@ -63,7 +63,7 @@
         ['teachersDay','highlight'], ['labourDay','straighten'],
         ['copticEaster','holiday-eveningStar'], ['mawlid','holiday-giftBow']
     ].map(([key,next])=>['holiday-'+key,next]));
-    let previous = [], taps = 0, last = -Infinity, pokes = [], patience = 0;
+    let previous = [], knocked = false, taps = 0, last = -Infinity, pokes = [], patience = 0;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const playable = id => window.AmrArt?.has(id) && window.AmrScenes?.allowed?.(id) !== false;
     // Session-only. Each signal fades towards its resting level on the next
@@ -190,7 +190,7 @@
         }
         if (window.AmrLife?.cautious?.()) return 'listen';
         if (taps === 0) { record('shaken'); return 'dizzy'; }
-        if (taps === 3) { record('tickle'); return 'tickle'; }
+        if (taps === 3) { record('tickle'); knocked = !knocked; return knocked ? 'knock-glass' : 'tickle'; }
         const next = continuation(pose);
         if (next) { record('played'); return next; }
         pokes = pokes.filter(t => now - t < 60000);

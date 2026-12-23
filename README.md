@@ -78,9 +78,23 @@ The covers split into navy and teal, and the site's artwork follows them. The le
 
 ## Amr and the book chat
 
-Amr floats over the Book screen and the toolkit. Each catalog tool has a dedicated full-body illustration and a matching prop animation. As you enter information, he works with that prop. When a result is available, his caption reports the tool’s output. His expression follows its verdict. For searches and documents he presents the result without grading it.
+Amr floats over the Book screen and the toolkit. Each catalog tool has a sheet of its own with eight drawings of him working with its prop. As you enter information, he watches the form and works with that prop. When a result is available, his caption reports the tool’s output. His expression follows its verdict. For searches and documents he presents the result without grading it.
 
 Tap or click Amr once to open chat. He turns his head and eyes toward the pointer, cups his ear when you linger, and marks his place when scrolling stops in the book. Hold for a high-five or drag him horizontally and vertically to a spot that suits your screen. Visibility, sound and optional phone tilt are in Settings. [Gesture guide](docs/amr-motion.md) · [Scene gallery](https://bilingualexecutive.amrelharony.com/docs/amr-scenes.html)
+
+He also answers what a visitor does on the page. `js/mascot/amr-senses.js` notices a mouse resting on a link, a fast scroll, a copy, a download, a trailer, a theme change, and someone leaving or coming back. It never reads what was typed, copied or selected. Book 1, the welcome page, Book 2 (`human-ai/mentor.js`) and the plain pages (`js/mascot/amr-visitor.js`) each map those cues to their own drawings. To have Amr introduce a control, give it `data-amr-say="One short sentence."`. He says it once a visit, on hover or, on a phone, when the page settles on it. Add `data-amr-watch` to a control that opens a video.
+
+When nothing else is going on he stands and breathes. `js/mascot/amr-stand.js` draws that from `assets/companion/motion/stand.webp`, a sheet of parts cut from the approved full-body drawing. His weight shifts, the free arm swings, the eyes move before the head, and blinks and small idle acts come at uneven times. `js/mascot/amr-flow.js` joins any two drawings: the new head starts where the old one was, and the old drawing melts away under the new. To cut the sheet again, run `scripts/art/amr-stand.py` with the reference drawing.
+
+Inside a tool he keeps that tool’s prop and answers the visitor. `js/mascot/amr-bench.js` turns the mouse, the keyboard and presses into beats such as press, study and show, and he does something small every few seconds while the visitor thinks. He follows the thumb of a slider with his eyes and reads along with typing. He never uses the approval drawing without a real result, and only studies and tries his prop after a poor one. A hold on him is a pat, an ear or a high five, and a hold on the prop shows what the tool does. Book 2 does the same in `human-ai/amr-figure.js`.
+
+`js/mascot/amr-props.js` keeps the prop in view while he does anything else. It knows where he stands in each tool’s first drawing and which part of that drawing is the prop, so the living figure and the movement films play next to it. In nine tools he holds the prop or stands on it, and there he keeps to that tool’s own drawings.
+
+He can be picked up on every page. `js/mascot/amr-page.js` handles that in Book 1 and on the welcome page, and `js/mascot/amr-carry.js` in Book 2 and on the plain pages. His movements are 4 × 2 sheets in `assets/companion/motion/`, one continuous movement each, and the tools are in `assets/companion/tools/`. Both are shown exactly as drawn. `film()` in `js/mascot/amr-art.js` and the gestures in `human-ai/amr-figure.js` set their order and timing. A walk is a turn, thirteen drawings for every two steps and a stop, and he moves at the speed of his shoes. He puts the headphones on while an `<audio>` element plays, and naps after about 90 quiet seconds.
+
+To add or replace a sheet, put the drawing on its magenta background in a folder and run `python scripts/art/amr-sheets.py <folder> [name …]` (needs Pillow, NumPy and SciPy). It removes the background, lines him up, matches his colours to the standing figure and updates the table in `amr-props.js`. Then add its checksum to `scripts/amr-figure-hashes.json`. The older `tool-actions/` and `amr-kit-*` sheets are only there for pages that were already open when the new ones arrived.
+
+Every reaction is on unless the reader turns on **Reduce Amr’s motion** or the device asks for reduced motion.
 
 On the Book screen, open **Settings → Amr scenes** for actions that follow Cairo’s clock, weather and calendar. Choose an action to take tea, observe the sky or join the day’s celebration. On a tool page Amr keeps that tool’s prop while you work.
 
@@ -92,6 +106,8 @@ You can also pair manually using **Show private code** on a linked device and **
 
 **Unlink this device** returns to its separate browser-only history. **Clear linked history** clears shared results for the linked devices. The Supabase migrations `20261212090000_sync_amr_results.sql` and `20261212093000_pair_amr_by_qr.sql` supply the sync and QR pairing functions.
 
+- `js/mascot/amr-senses.js` turns page activity into cues. Test it with `node --test scripts/test-amr-senses-outcomes.cjs`.
+- `js/mascot/amr-stand.js`, `amr-flow.js`, `amr-props.js` and `amr-bench.js` are his standing figure, the joins between drawings, the props and his work beside a tool. Test them with `node --test scripts/test-amr-stand-outcomes.cjs scripts/test-amr-bench-outcomes.cjs`.
 - `js/mascot/mascot-loader.js` loads the chat after app entry or when a reader opens it.
 - `js/mascot/amr-art.js` maps tool IDs to full-body frames in `assets/companion/`. The browser loads each WebP sheet on demand.
 - `js/mascot/companion-sprites.js` chooses poses for the current tool, section, Cairo weather, calendar and reader interactions.
