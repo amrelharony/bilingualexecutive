@@ -39,13 +39,13 @@
             clips.set(id,{cells,timing,still,loop,mirror:false});
         }
         for (const id of performances) {
-            const cell={frame:id,atlas:'studio-rig',url:new URL('assets/rig10.webp?v=ten-1',document.baseURI).href,
+            const cell={frame:id,atlas:'studio-rig',url:new URL('assets/rig10.webp?v=ten-2',document.baseURI).href,
                 size:'88.8889% 100%',position:'50% 50%'};
             clips.set(id,{cells:[cell],timing:[1],still:0,loop:-1});
         }
         const cells=Array.from({length:8},(_,index)=>({
             frame:'run-'+index,atlas:'studio-run',file:'run',index,cols:4,
-            url:new URL('assets/amr-run.webp?v=next-1',document.baseURI).href,
+            url:new URL('assets/amr-run.webp?v=next-2',document.baseURI).href,
             size:'400% 200%',position:(index%4*100/3)+'% '+(index<4?'0':'100')+'%'
         }));
         for(const id of runs) clips.set(id,{cells,timing:[83,69,70,81,83,69,70,81],still:2,loop:0,mirror:id==='run-left'});

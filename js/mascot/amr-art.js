@@ -23,7 +23,7 @@
             const index = corrected?.index ?? slot;
             const columns = corrected?.cols || cols;
             const rows = corrected?.rows || names.length/cols;
-            const path = source.startsWith('repairs') ? 'assets/amr-'+source+'.webp?v=body-11' : 'assets/companion/'+source+'.webp?v=figure-3';
+            const path = source.startsWith('repairs') ? 'assets/amr-'+source+'.webp?v=body-12' : 'assets/companion/'+source+'.webp?v=figure-4';
             const x = corrected?.x ?? index%columns*100/(columns - 1);
             frames.set(frame,{frame,atlas:corrected?'fixed-'+source:atlas,url:new URL(path,document.baseURI).href,
                 file:source,index,cols:columns,bindFile:file,bindIndex:slot,

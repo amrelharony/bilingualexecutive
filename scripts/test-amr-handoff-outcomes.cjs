@@ -168,7 +168,7 @@ test('both graduation entries unlock together and older graduates can recover th
 
 test('new run and furniture sheets retain the inspected transparent artwork',()=>{
     for(const [name,hash] of [
-        ['run','b37d61c204ae93e2dd0d64ad7f70978df7edaf66ec055b86fb0134c1d121cafa'],
+        ['run','afc355ab3bad5431d6df9d37b9e8c6cdc54e856df014967ffc7d10eb8369e688'],
         ['furnishings','a00c5be87ff783b945d5aae95311c03f3207f0174df8fc6a330a6d91c7564669']
     ])assert.equal(crypto.createHash('sha256').update(fs.readFileSync(require.resolve('../assets/amr-'+name+'.webp'))).digest('hex'),hash);
 });

@@ -401,7 +401,7 @@ test('every tool operates its own prop and presents the committed outcome in red
         assert.deepEqual(webpSize(bytes), [576,512], id);
         uniqueSheets.add(createHash('sha256').update(bytes).digest('hex'));
         const p = player(copy), el = sprite();
-        const url = new URL('assets/companion/tool-actions/' + id + '.webp?v=figure-3', baseURI).href;
+        const url = new URL('assets/companion/tool-actions/' + id + '.webp?v=figure-4', baseURI).href;
         p.art.warmTool(id);
         p.art.paint(el,'tool-input',undefined,{ tool:id });
         await p.settle(url);
@@ -413,7 +413,7 @@ test('every tool operates its own prop and presents the committed outcome in red
         p.reduce(true);
         for (const [tone, end] of [['positive','approve'], ['caution',null], ['neutral','present']]) {
             p.art.paint(el,'tool-result',undefined,{ tool:id,tone,phase:'first' });
-            if (tone==='caution') await p.settle(new URL('assets/companion/executive/expression.webp?v=figure-3',baseURI).href);
+            if (tone==='caution') await p.settle(new URL('assets/companion/executive/expression.webp?v=figure-4',baseURI).href);
             else await flush();
             assert.equal(el.dataset.frame,end ? 'prop-' + id + '-' + end : 'expression@1');
             assert.equal(p.timers.size,0);
@@ -529,7 +529,7 @@ test('generic tool fallbacks finish once, and repeated paint keeps the final fra
 test('a missing director keeps the tool in hand, without judging or looping', async () => {
     const p=player(),el=sprite(),tool='mysteryshop';
     p.art.paint(el,'tool-input',undefined,{tool});
-    await p.settle(new URL('assets/companion/tool-actions/'+tool+'.webp?v=figure-3',baseURI).href);
+    await p.settle(new URL('assets/companion/tool-actions/'+tool+'.webp?v=figure-4',baseURI).href);
     p.visible(el,true);
     for (const tone of ['positive','neutral','caution']) {
         p.art.paint(el,'tool-result',undefined,{tool,tone});

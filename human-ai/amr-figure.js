@@ -342,7 +342,7 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
         image.onload = () => resolve(image)
         image.onerror = () => { sheets.delete(file); resolve(null) }
       })
-      image.src = new URL('../assets/companion/' + file + '.webp?v=figure-3', import.meta.url)
+      image.src = new URL('../assets/companion/' + file + '.webp?v=figure-4', import.meta.url)
       sheets.set(file, ready)
     }
     return sheets.get(file)

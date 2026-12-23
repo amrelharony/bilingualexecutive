@@ -9,10 +9,10 @@ const root=join(__dirname,'..');
 const spec=require('./amr-head-registration.json');
 const hashes=require('./amr-figure-hashes.json');
 const extras={
-    'amr-repairs':'1cf7e46f9615ed029490c1af95d4d03aa3d06cb7c6c7ee02db56b1137b516707',
-    'amr-repairs-b':'e34e5daa443e7fb903349798be737808159117a0ee7a37bc77f7311a0fa31eee',
-    'amr-run':'b37d61c204ae93e2dd0d64ad7f70978df7edaf66ec055b86fb0134c1d121cafa',
-    rig10:'72919776c5fcdd701816355c6680fa8b212a033e5b231f6f3c1a232ef7cf57e2'
+    'amr-repairs':'418078e04a0b7748640d91b22ed3ae260c41700ca508cbf2389f9924e4ce1a08',
+    'amr-repairs-b':'8c9e8e4f2c59ee40f105f8616c30a5ca829d6ee385645be39f2503a5dcf57cc4',
+    'amr-run':'afc355ab3bad5431d6df9d37b9e8c6cdc54e856df014967ffc7d10eb8369e688',
+    rig10:'d797bc243975ba42560b37c270b8c170cd5b857207f0310bc96ad66751d806c5'
 };
 const read=name=>readFileSync(join(root,'js/mascot/amr-'+name+'.js'),'utf8');
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);

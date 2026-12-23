@@ -49,8 +49,8 @@ test('Every pose has an ordered projection or keeps its original geometry', () =
 
 test('Replacement art is stable, including duplicated tool rest frames', () => {
     for (const [name,digest] of [
-        ['amr-repairs','1cf7e46f9615ed029490c1af95d4d03aa3d06cb7c6c7ee02db56b1137b516707'],
-        ['amr-repairs-b','e34e5daa443e7fb903349798be737808159117a0ee7a37bc77f7311a0fa31eee']
+        ['amr-repairs','418078e04a0b7748640d91b22ed3ae260c41700ca508cbf2389f9924e4ce1a08'],
+        ['amr-repairs-b','8c9e8e4f2c59ee40f105f8616c30a5ca829d6ee385645be39f2503a5dcf57cc4']
     ]) {
         assert.equal(createHash('sha256').update(read('assets/'+name+'.webp')).digest('hex'),digest);
     }
