@@ -904,8 +904,18 @@
                         <template x-if="$store.presence.onlineSorted.length === 0">
                             <div class="text-center py-12 text-slate-500">
                                 <i class="fa-solid fa-satellite-dish text-3xl mb-3 opacity-40"></i>
-                                <p class="text-sm">No other users online</p>
-                                <p class="text-xs text-slate-600 mt-1">You're the first one here!</p>
+                                <template x-if="$store.presence.loadFailed">
+                                    <div role="alert">
+                                        <p class="text-sm">Could not load who is online.</p>
+                                        <button type="button" class="px-4 py-3 underline" @click="$store.presence._fetchOnlineUsers()">Retry</button>
+                                    </div>
+                                </template>
+                                <template x-if="!$store.presence.loadFailed">
+                                    <div>
+                                        <p class="text-sm">No other users online</p>
+                                        <p class="text-xs text-slate-600 mt-1">You're the first one here!</p>
+                                    </div>
+                                </template>
                             </div>
                         </template>
 
@@ -1239,7 +1249,7 @@
                                         </div>
                                         <div class="flex items-center gap-2 text-[9px] text-slate-600 font-mono">
                                             <span x-text="$store.guestbook.timeAgo(entry.created_at)"></span>
-                                            <i class="fa-solid" :class="entry.device_type === 'mobile' ? 'fa-mobile-screen' : 'fa-desktop'"></i>
+                                            <i class="fa-solid" :class="entry.device_type === 'mobile' ? 'fa-mobile-screen' : entry.device_type === 'tablet' ? 'fa-tablet-screen-button' : 'fa-desktop'"></i>
                                         </div>
                                     </div>
                                     <button aria-label="Delete entry" x-show="$store.guestbook.isMyEntry(entry)"
@@ -3335,6 +3345,7 @@
                                 </h3>
                             </div>
                             <div class="flex gap-1.5 md:gap-2 shrink-0 ml-2">
+                                <button aria-label="Refresh team results" @click="teamManager.fetchResults().then(ok => ok || _toast('Could not refresh the team. Check your connection and try again.', 'error'))" class="text-[10px] md:text-xs bg-white/5 hover:bg-white/10 text-white px-2 md:px-3 py-1.5 md:py-2 rounded transition-colors"><i class="fa-solid fa-arrows-rotate md:mr-2"></i><span class="hidden md:inline">Refresh</span></button>
                                 <button @click="teamManager.copyInvite()" class="text-[10px] md:text-xs bg-white/5 hover:bg-white/10 text-white px-2 md:px-3 py-1.5 md:py-2 rounded transition-colors"><i class="fa-solid fa-share-nodes md:mr-2"></i><span class="hidden md:inline">Invite</span></button>
                                 <button aria-label="Leave team" @click="teamManager.logout()" class="text-[10px] md:text-xs bg-white/5 hover:bg-red-900/50 text-slate-400 hover:text-red-400 px-2 md:px-3 py-1.5 md:py-2 rounded transition-colors"><i class="fa-solid fa-power-off"></i></button>
                             </div>
@@ -19874,6 +19885,10 @@ END-IF."></textarea>
                     <i class="fa-solid fa-spinner fa-spin text-3xl mb-4"></i>
                     <p class="text-sm">Loading analytics data...</p>
                 </div>
+                <div x-show="$store.visitorStats.loadFailed && !$store.visitorStats.dashboardLoading" x-cloak class="text-center py-6 text-slate-400" role="alert">
+                    <p class="text-sm">Could not load all visitor statistics. Check your connection and retry.</p>
+                    <button type="button" class="px-4 py-3 underline" @click="$store.visitorStats.refreshDashboard()">Retry</button>
+                </div>
 
                 <div x-show="$store.visitorStats.dashboardLoaded" class="space-y-6">
                     <p class="radar-result-note"><strong>Reading your result</strong> Compare traffic across the same time window before interpreting popularity or activity. A quiet hour can still belong to a busy day.</p>
@@ -19972,7 +19987,7 @@ END-IF."></textarea>
 
                         <!-- Peak Hours Heatmap -->
                         <div class="p-3.5 md:p-5 rounded-xl bg-white/[0.04] backdrop-blur-md border border-white/[0.08] shadow-glass">
-                            <div class="text-[9px] md:text-[10px] text-slate-500 uppercase tracking-wider font-mono mb-3 md:mb-4">Peak Hours (Last 30d)</div>
+                            <div class="text-[9px] md:text-[10px] text-slate-500 uppercase tracking-wider font-mono mb-3 md:mb-4">Peak Hours, Your Time (Last 30d)</div>
                         <div class="radar-stat-detail" x-data="{ hour: 0 }">
                             <label>Hour
                                 <select aria-label="Hour" x-model.number="hour"><template x-for="h in 24" :key="h"><option :value="h - 1" x-text="$store.visitorStats.formatHour(h - 1)"></option></template></select>

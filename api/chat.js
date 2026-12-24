@@ -11,7 +11,9 @@
 //                CHAT_BASE_URL (default "https://chat.amrelharony.com/v1";
 //                               for Z.AI GLM use "https://api.z.ai/api/paas/v4")
 //                CHAT_DAILY_PER_IP (default 25), CHAT_DAILY_GLOBAL (default 500),
-//                SUPABASE_URL, SUPABASE_ANON_KEY (default to the app's public values).
+//                SUPABASE_URL, SUPABASE_ANON_KEY (default to the app's public values),
+//                SUPABASE_SERVICE_ROLE_KEY (secret, Vercel only; counts the questions once
+//                20261224110000_lock_chat_counter.sql has closed the counter to the public key).
 //
 // When CHAT_API_KEY is absent the endpoint returns 503 and the client silently
 // falls back to its local knowledge base (KB-only mode, zero cost).
@@ -23,6 +25,7 @@ const SUPABASE_URL =
 const SUPABASE_ANON_KEY =
   process.env.SUPABASE_ANON_KEY ||
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFiZ2ZkdWhzZ3JkZm9ueHBxeXd1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjczNjQ0MzcsImV4cCI6MjA4Mjk0MDQzN30.0FGzq_Vg2oYwl8JZXBrAqNmqTBWUnzJTEAdgPap7up4';
+const COUNTER_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || SUPABASE_ANON_KEY;
 
 const BOOK_SYNOPSIS = `"The Bilingual Executive: How to Build the Agile Bank and Survive the Fintech Tsunami" by Amr Elharony is a field manual for bank and fintech leaders. Its thesis: the future belongs to "bilingual" leaders who read a balance sheet and a data schema with equal fluency, translating between Bankers (who value security) and Technologists (who value speed). Core promise: you don't have to choose between Speed and Control. Three convictions: (1) Data is the product, not a byproduct; (2) Agile is a strategy of empiricism, not morning stand-ups; (3) Risk is managed by automated guardrails, not by slowing down. Structure — Part 1 The Burning Platform (Ch.1 The Fintech Tsunami, Ch.2 Data: Millstone or Engine?/Data Swamp, Ch.3 The Cultural Debt/psychological safety), Part 2 The Framework (Ch.4 Beyond Sprints, Ch.5 Governing the Goldmine/Data Contracts, Ch.6 Project to Product/Flow Framework/value streams, Ch.7 The Digital Transformation Playbook/Lighthouse Strategy), Part 3 Execution (Ch.8 The New Leader/Digital Eagle/Gemba Walk, Ch.9 Case Study: the Resurrection of Meridian Trust, Ch.10 The Future Bank/Continuous Adaptation Machine). Key tools: the Green Light test (10-point Goldilocks filter — Value, Feasibility, Ecosystem), the three existential board risks (Dumb Pipe, Data Swamp, Missing Bench), and a maturity Toolkit weighted Data Velocity & Governance 30% / Agile Delivery & Flow 30% / Leadership & Culture 40%.`;
 
@@ -40,8 +43,8 @@ async function rateCheck(ip) {
     const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/chat_rate_check`, {
       method: 'POST',
       headers: {
-        apikey: SUPABASE_ANON_KEY,
-        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        apikey: COUNTER_KEY,
+        Authorization: `Bearer ${COUNTER_KEY}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ p_ip: ip, p_per_ip: perIp, p_global: global }),

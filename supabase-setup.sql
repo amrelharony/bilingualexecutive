@@ -12,18 +12,16 @@
 -- ends up in `user_id` columns and is *necessarily readable* (the client
 -- needs it back to mark "my posts"), so a naive `user_id is not null` RLS
 -- policy lets any visitor who scrapes the guestbook delete or edit any other
--- visitor's posts. The hardening below closes that gap with strategies that
--- work with the existing app code (no client changes required):
+-- visitor's posts. The hardening below closes that gap:
 --
 --   1. UPDATE on guestbook_entries is forbidden outright — the app never
 --      updates entries. Removing the policy removes the attack surface.
 --
---   2. DELETE on guestbook_entries / guestbook_reactions requires a
---      server-generated `delete_token` (a uuid set by the database on insert
---      and returned to the original poster only). Without the token, the
---      DELETE matches zero rows. Returning the token to the inserter is
---      automatic via PostgREST `Prefer: return=representation`, which
---      supabase-js does by default; no app change needed.
+--   2. DELETE on guestbook_entries / guestbook_reactions is forbidden. The
+--      browser makes a random `delete_token`, keeps it, and sends it with
+--      each insert. Nobody can read it back. guestbook_delete() removes a
+--      row only when the caller gives the row's own token.
+--      team_result_save() protects a team score in the same way.
 --
 --   3. Rate limiting + spam dedup + lifetime cap are enforced by triggers
 --      keyed off user_id. A scraped device id can't be used to fire infinite
@@ -112,8 +110,7 @@ create table if not exists public.guestbook_entries (
     parent_id     uuid references public.guestbook_entries(id) on delete cascade,
     device_type   text check (device_type in ('desktop', 'tablet', 'mobile')),
     is_pinned     boolean not null default false,
-    -- Server-generated, opaque token. Returned to the inserter via
-    -- PostgREST `return=representation`. Required to DELETE the row.
+    -- Secret of the browser that wrote the row. guestbook_delete() needs it.
     delete_token  uuid not null default gen_random_uuid(),
     created_at    timestamptz not null default now()
 );
@@ -411,25 +408,12 @@ create policy guestbook_entries_insert_anon
         and length(trim(message)) > 0
         and length(user_id) between 1 and 80
         and length(display_name) between 1 and 40
-        -- Caller may NOT pre-set delete_token, is_pinned, or created_at.
-        -- (NULL passes; the column DEFAULT then fires.)
-        and delete_token is null
         and is_pinned = false
     );
 
 -- NO update policy — entries are immutable from the anon key.
-
+-- NO delete policy — guestbook_delete() is the only way to remove a row.
 drop policy if exists guestbook_entries_delete_with_token on public.guestbook_entries;
-create policy guestbook_entries_delete_with_token
-    on public.guestbook_entries
-    for delete to anon, authenticated
-    using (
-        -- The client must filter by both id AND delete_token for the row to
-        -- match. delete_token is only ever returned from PostgREST on the
-        -- successful insert response (return=representation), so only the
-        -- original poster's browser ever has it.
-        delete_token is not null
-    );
 
 
 -- ── guestbook_reactions policies ────────────────────────────────────────────
@@ -446,14 +430,43 @@ create policy guestbook_reactions_insert_anon
     with check (
         length(user_id) between 1 and 80
         and length(emoji) between 1 and 8
-        and delete_token is null
     );
 
 drop policy if exists guestbook_reactions_delete_with_token on public.guestbook_reactions;
-create policy guestbook_reactions_delete_with_token
-    on public.guestbook_reactions
-    for delete to anon, authenticated
-    using (delete_token is not null);
+-- Left over from the first version of the site. They let anyone delete any reaction.
+drop policy if exists "Anyone can delete own reactions" on public.guestbook_reactions;
+drop policy if exists "Anyone can insert reactions"     on public.guestbook_reactions;
+
+
+-- Removes one message (with its replies) or one reaction. False when the token is not its own.
+create or replace function public.guestbook_delete(p_id uuid, p_token uuid)
+returns boolean
+language sql
+security definer
+set search_path = ''
+as $$
+    with entry as (
+        delete from public.guestbook_entries where id = p_id and delete_token = p_token returning 1
+    ), reaction as (
+        delete from public.guestbook_reactions where id = p_id and delete_token = p_token returning 1
+    )
+    select exists (select 1 from entry) or exists (select 1 from reaction);
+$$;
+
+revoke all on function public.guestbook_delete(uuid, uuid) from public;
+grant execute on function public.guestbook_delete(uuid, uuid) to anon, authenticated;
+
+-- The page listens for new messages, but the table was never published.
+do $$
+begin
+    if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+       and not exists (
+           select 1 from pg_publication_tables
+           where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'guestbook_entries'
+       ) then
+        alter publication supabase_realtime add table public.guestbook_entries;
+    end if;
+end $$;
 
 
 -- ── gamification_profiles policies ──────────────────────────────────────────
@@ -517,6 +530,7 @@ end $$;
 
 -- ── teams / team_results / benchmarks / game_leaderboard ────────────────────
 -- Same pattern: read open, insert open, no update/delete from anon.
+-- The older "Public ... access" policies allowed every command, so they go.
 do $$
 declare
     t text;
@@ -526,6 +540,8 @@ begin
         if exists (select 1 from pg_tables where schemaname='public' and tablename=t) then
             execute format('drop policy if exists %I on public.%I', t || '_select_all',  t);
             execute format('drop policy if exists %I on public.%I', t || '_insert_anon', t);
+            execute format('drop policy if exists "Public teams access" on public.%I', t);
+            execute format('drop policy if exists "Public results access" on public.%I', t);
             execute format(
                 'create policy %I on public.%I for select to anon, authenticated using (true)',
                 t || '_select_all', t
@@ -537,6 +553,37 @@ begin
         end if;
     end loop;
 end $$;
+
+
+-- Saves one person's score. Sending again with the same key replaces it.
+-- The row ID is public, but it is a hash of the key, so nobody else can work the key out.
+create or replace function public.team_result_save(
+    p_key text,
+    p_team_id uuid,
+    p_role text,
+    p_scores jsonb,
+    p_total integer
+) returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    if p_key is null or p_key !~ '^[0-9a-f]{32}$' then
+        raise exception 'Invalid answer key' using errcode = '22023';
+    end if;
+    insert into public.team_results (id, team_id, role, scores, total_score)
+    values (
+        substr(encode(sha256(convert_to(p_key || p_team_id::text, 'UTF8')), 'hex'), 1, 32)::uuid,
+        p_team_id, p_role, p_scores, p_total
+    )
+    on conflict (id) do update
+        set role = excluded.role, scores = excluded.scores, total_score = excluded.total_score;
+end;
+$$;
+
+revoke all on function public.team_result_save(text, uuid, text, jsonb, integer) from public;
+grant execute on function public.team_result_save(text, uuid, text, jsonb, integer) to anon, authenticated;
 
 
 -- ── presence_sessions: read open, write open, auto-prune old rows ───────────
@@ -645,20 +692,17 @@ end $$;
 --    privilege layer caps it.
 -- =============================================================================
 
--- guestbook_entries: SELECT is COLUMN-LEVEL — delete_token must NEVER be
--- readable from the anon key. The token is returned to the inserter exactly
--- once via PostgREST `return=representation` on the INSERT response. If
--- SELECT included delete_token, any visitor could scrape tokens and delete
--- every other visitor's posts — collapsing the entire threat model.
+-- Visitors read every column except delete_token, and choose neither the date nor the pin.
+-- Realtime follows the same column rights, so it does not send the token either.
+revoke all on public.guestbook_entries, public.guestbook_reactions from anon, authenticated;
 grant select (id, user_id, display_name, avatar_color, rank_title, message,
-              sentiment, parent_id, device_type, is_pinned, created_at)
+              sentiment, parent_id, device_type, is_pinned, created_at),
+      insert (user_id, display_name, avatar_color, rank_title, message,
+              sentiment, parent_id, device_type, delete_token)
     on public.guestbook_entries to anon, authenticated;
-grant insert, delete on public.guestbook_entries to anon, authenticated;
-
--- Same column-level rule for reactions
-grant select (id, entry_id, user_id, emoji, created_at)
+grant select (id, entry_id, user_id, emoji, created_at),
+      insert (entry_id, user_id, emoji, delete_token)
     on public.guestbook_reactions to anon, authenticated;
-grant insert, delete on public.guestbook_reactions to anon, authenticated;
 
 grant select, insert, update on public.gamification_profiles to anon, authenticated;
 
@@ -690,6 +734,9 @@ begin
                                   'presence_sessions','presence_activity_feed'])
     loop
         if exists (select 1 from pg_tables where schemaname='public' and tablename=t) then
+            if t in ('teams', 'team_results') then
+                execute format('revoke all on public.%I from anon, authenticated', t);
+            end if;
             execute format('grant select, insert on public.%I to anon, authenticated', t);
         end if;
     end loop;
@@ -722,5 +769,7 @@ select object, status from (
                      case when exists (select 1 from information_schema.columns where table_schema='public' and table_name='guestbook_entries' and column_name='delete_token') then 'ok' else 'MISSING' end, 7
     union all select 'monotonic XP trigger',
                      case when exists (select 1 from pg_trigger where tgname='gamification_profiles_monotonic' and not tgisinternal) then 'ok' else 'MISSING' end, 8
+    union all select 'guestbook_delete (function)',
+                     case when to_regprocedure('public.guestbook_delete(uuid, uuid)') is not null then 'ok' else 'MISSING' end, 9
 ) s
 order by ord;

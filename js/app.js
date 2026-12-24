@@ -218,9 +218,10 @@ window._isDbPausedError = function(error) {
     if (!error) return false;
     const msg = (error.message || error.msg || '').toLowerCase();
     const code = String(error.code || '');
-    return msg.includes('project is paused') || msg.includes('unavailable') ||
+    // PGRST000 to PGRST003 mean that the API is up but cannot reach the database.
+    return msg.includes('project is paused') || msg.includes('project paused') || msg.includes('unavailable') ||
            msg.includes('failed to fetch') || msg.includes('networkerror') ||
-           code === '503' || code === 'PGRST503';
+           /^PGRST00[0-3]$/.test(code) || code === '503' || code === 'PGRST503';
 };
 
 window._handleDbError = function(error) {
@@ -2046,14 +2047,12 @@ if (window.supabase) {
     appStore.dbChecking = true;
     (async () => {
         try {
-            const { error } = await this.supabase.from('guestbook_entries').select('id', { count: 'exact', head: true });
-            if (error && (error.message?.toLowerCase().includes('project is paused') ||
-                          error.message?.toLowerCase().includes('unavailable') ||
-                          error.code === '503' || error.code === 'PGRST503')) {
+            const { error, status } = await this.supabase.from('guestbook_entries').select('id', { count: 'exact', head: true });
+            // A HEAD reply has no body, so only its status can say that the database is down.
+            // The client stays in place, so every Retry works again once the database is back.
+            if (error && (status >= 502 || window._isDbPausedError(error))) {
                 appStore.dbPaused = true;
-                appStore.supabase = null;
-                this.supabase = null;
-                console.warn('[Supabase] Database is paused (free-tier inactivity). Online features disabled.');
+                console.warn('[Supabase] Database is paused or unreachable.');
             } else {
                 appStore.dbPaused = false;
             }
@@ -2158,7 +2157,8 @@ if (Alpine.store('academy')) {
                 }
                 
                 const savedTeam = localStorage.getItem('bilingual_active_team');
-                if (savedTeam && !teamCode) {
+                // An invite replaces the saved team only once joining works.
+                if (savedTeam) {
                     this.teamManager.activeTeam = JSON.parse(savedTeam);
                     this.teamManager.view = 'dashboard';
                     // We use $nextTick to ensure Supabase client is ready
@@ -2235,7 +2235,9 @@ this.$watch('currentTab', (value) => {
         Alpine.store('gamification')?.trackToolUse('library', 'academy');
     }
     Alpine.store('presence').trackToolSwitch(value, Alpine.store('app').currentGroup);
-    Alpine.store('visitorStats').trackToolUse(value);
+    if (value !== 'dashboard') Alpine.store('visitorStats').trackToolUse(value);
+    // Colleagues may have submitted since the last look.
+    if (value === 'assessment') this.teamManager.fetchResults();
 });
 
 // Also watch for skill changes
@@ -3361,15 +3363,12 @@ teamManager: {
     // 4. Submit My Score to the Team
     async submitScore(scores, role, total) {
         if (!this.activeTeam) return;
-        // Keep one UUID for every retry, including a lost response to a successful write.
-        const bytes = crypto.getRandomValues(new Uint8Array(16));
-        bytes[6] = (bytes[6] & 15) | 64;
-        bytes[8] = (bytes[8] & 63) | 128;
-        const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
-        const id = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+        // One key covers these answers until Reset, across retries, corrections and reloads.
+        // The row ID is a hash of it, so only this browser can replace the row.
         this.submission = {
             status: 'ready',
-            row: { id, team_id: this.activeTeam.id, role: role || 'Anonymous', scores, total_score: total }
+            key: window.browserSecret.get('bilingual_team_answer'),
+            row: { team_id: this.activeTeam.id, role: role || 'Anonymous', scores, total_score: total }
         };
         await this.saveSubmission();
     },
@@ -3378,17 +3377,24 @@ teamManager: {
         const submission = this.submission;
         if (!submission || !['ready', 'error'].includes(submission.status) || this.activeTeam?.id !== submission.row.team_id) return;
         submission.status = 'saving';
+        const { key, row } = submission;
         try {
-            const { error } = await this.supabase.from('team_results').upsert(
-                submission.row, { onConflict: 'id', ignoreDuplicates: true }
-            );
+            let { error } = await this.supabase.rpc('team_result_save', {
+                p_key: key, p_team_id: row.team_id, p_role: row.role, p_scores: row.scores, p_total: row.total_score
+            });
+            if (error?.code === 'PGRST202') {
+                // The database update that adds the function has not been run yet. Write the same row directly.
+                const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key + row.team_id));
+                const id = Array.from(new Uint8Array(digest, 0, 16), byte => byte.toString(16).padStart(2, '0')).join('');
+                ({ error } = await this.supabase.from('team_results').upsert({ id, ...row }, { onConflict: 'id' }));
+            }
             if (error) throw error;
         } catch (_) {
             submission.status = 'error';
             return;
         }
         submission.status = 'saved';
-        if (this.submission?.row.id === submission.row.id) await this.refreshSubmission();
+        if (this.submission === submission) await this.refreshSubmission();
     },
 
     async refreshSubmission() {
@@ -5054,6 +5060,7 @@ TONE: Professional, objective, high-agency.`;
             this.assessmentSubmitted = false; 
             this.percentileResult = null;
             this.teamManager.submission = null;
+            window.browserSecret.forget('bilingual_team_answer'); // The next answers count as a new respondent.
             try { localStorage.removeItem('bilingual_scores'); } catch(e){} 
             this.assessmentData.forEach(s => s.questions.forEach(q => q.score = 3)); 
         },
