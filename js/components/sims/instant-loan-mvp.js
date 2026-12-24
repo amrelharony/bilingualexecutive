@@ -3,7 +3,7 @@ document.addEventListener('alpine:init', () => {
         // Phase 1.1 — Instant Loan MVP Simulator (Ch.9 Meridian case study)
         // 12-turn (1 turn = 1 week of a 90-day Lighthouse) build of an instant
         // SME loan product. Each week the player picks ONE action. Hidden state
-        // accumulates and one of 4 endings fires at week 12.
+        // accumulates and one of 5 endings fires by week 12.
         active: false,
         gameOver: false,
         week: 0,
@@ -31,7 +31,7 @@ document.addEventListener('alpine:init', () => {
                 id: 'ship', label: 'Ship a feature',
                 desc: 'Push code to staging. Increases build progress and customer satisfaction. Costs UAT pass-rate if you skip tests.',
                 icon: 'fa-rocket', color: 'text-green-400',
-                fx: s => ({ buildProgress: 8, customerSat: 4, uatPassRate: -6, regulatorScrutiny: 2 })
+                fx: s => ({ buildProgress: 8, customerSat: 5, uatPassRate: -4, regulatorScrutiny: 2 })
             },
             {
                 id: 'tighten', label: 'Tighten policy',
@@ -43,7 +43,7 @@ document.addEventListener('alpine:init', () => {
                 id: 'loosen', label: 'Loosen policy',
                 desc: 'Lower thresholds to grow approvals. Higher default rate; more customer love.',
                 icon: 'fa-door-open', color: 'text-amber-400',
-                fx: s => ({ policyTightness: -10, modelDefaultRate: 1.0, customerSat: 5, regulatorScrutiny: 4 })
+                fx: s => ({ policyTightness: -10, modelDefaultRate: 1.0, customerSat: 5, regulatorScrutiny: 8 })
             },
             {
                 id: 'uat', label: 'Run UAT cycle',
@@ -197,7 +197,7 @@ document.addEventListener('alpine:init', () => {
                     desc: 'Defaults piled up. The losses are above the risk-appetite. The CRO has revoked the policy and the press has the story.',
                     archetype: 'Bankruptcy'
                 };
-            } else if (overall >= 70 && s.modelDefaultRate <= 5 && s.regulatorScrutiny < 60 && s.customerSat >= 60) {
+            } else if (overall >= 55 && s.modelDefaultRate <= 5 && s.regulatorScrutiny < 60 && s.customerSat >= 60) {
                 endingKey = 'tikkie';
                 ending = {
                     label: 'TIKKIE-CLASS WIN',

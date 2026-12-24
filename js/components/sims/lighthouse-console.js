@@ -175,7 +175,10 @@ document.addEventListener('alpine:init', () => {
                 if (this.demoTimer <= 0) {
                     clearInterval(this.demoTimerHandle);
                     this.demoTimerHandle = null;
-                    this.endGame();
+                    // Whatever is in the box when time runs out is the answer
+                    const typed = this.$refs?.demoAnswer?.value;
+                    if (typed?.trim()) this.submitDemoAnswer(typed);
+                    if (!this.gameOver) this.endGame();
                 }
             }, 1000);
         },
@@ -195,7 +198,7 @@ document.addEventListener('alpine:init', () => {
             if (!q) return;
             const lower = (text || '').toLowerCase();
             const hits = q.good.filter(g => lower.includes(g)).length;
-            const score = Math.min(100, Math.round((hits / q.good.length) * 100 + 30));
+            const score = lower.trim() ? Math.min(100, Math.round((hits / q.good.length) * 100 + 30)) : 0;
             this.demoAnswers.push({ q: q.q, asker: q.label, answer: text, score, hits });
             this.demoQuestionIdx++;
             if (this.demoQuestionIdx >= this.demoQuestions.length) {
@@ -206,6 +209,7 @@ document.addEventListener('alpine:init', () => {
 
         endGame() {
             if (this.demoTimerHandle) { clearInterval(this.demoTimerHandle); this.demoTimerHandle = null; }
+            if (this.$refs?.demoAnswer) this.$refs.demoAnswer.value = '';
             this.inDemo = false;
             this.gameOver = true;
 
@@ -213,7 +217,10 @@ document.addEventListener('alpine:init', () => {
             const flags = this.stateFlags;
             const flagBonus = Object.values(flags).filter(Boolean).length * 5;
             const demoBonus = this.demoAnswers.reduce((s, a) => s + a.score, 0) / Math.max(1, this.demoAnswers.length || 1);
-            const timeBonus = this.demoTimer > 0 ? Math.round(this.demoTimer / 220 * 20) : 0;
+            // A blank is not an answer: it earns no time bonus and no top verdict
+            const answeredAll = this.demoAnswers.filter(a => a.answer?.trim()).length === this.demoQuestions.length;
+            const conceptHits = this.demoAnswers.reduce((s, a) => s + a.hits, 0);
+            const timeBonus = answeredAll && this.demoTimer > 0 ? Math.round(this.demoTimer / 220 * 20) : 0;
 
             const finalScore = Math.round(
                 (m.scope * 0.15) +
@@ -227,14 +234,16 @@ document.addEventListener('alpine:init', () => {
             );
 
             let verdict, verdictColor, verdictDetail;
-            if (finalScore >= 75 && flags.demoReady && this.demoAnswers.length === this.demoQuestions.length) {
+            if (finalScore >= 75 && flags.demoReady && answeredAll && conceptHits > 0) {
                 verdict = 'TIKKIE MOMENT';
                 verdictColor = 'text-green-400';
                 verdictDetail = 'You shipped a Lighthouse that became a beacon. Chairman asks "How fast can we do this for Mortgages?" — exactly the Ch.9 outcome.';
             } else if (finalScore >= 55) {
                 verdict = 'WORKING DEMO, MIXED OUTCOME';
                 verdictColor = 'text-yellow-400';
-                verdictDetail = 'Software shipped, board interested, but you spent too many shields or accumulated tech debt. Reset and try again with tighter anti-scope.';
+                verdictDetail = answeredAll && conceptHits > 0
+                    ? 'Software shipped, board interested, but you spent too many shields or accumulated tech debt. Reset and try again with tighter anti-scope.'
+                    : 'Software shipped, but the board did not get a real answer to every question. Try again and answer all three.';
             } else if (finalScore >= 35) {
                 verdict = 'STRUGGLED HOME';
                 verdictColor = 'text-orange-400';
@@ -260,6 +269,7 @@ document.addEventListener('alpine:init', () => {
             if (window.StorageHelpers) {
                 window.StorageHelpers.save('lighthouseconsole', { finalScore, verdict }, 10);
             }
+            Alpine.store('gamification')?.trackGameComplete?.(verdict === 'TIKKIE MOMENT');
         },
 
         reset() {

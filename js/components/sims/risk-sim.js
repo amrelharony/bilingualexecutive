@@ -113,6 +113,11 @@ document.addEventListener('alpine:init', () => {
                 response = "Exactly. A sandbox is the only way I'd approve AI.";
             }
 
+            // Both meters run from 0 to 100
+            for (const key of ['trust', 'velocity']) {
+                this.metrics[key] = Math.max(0, Math.min(100, this.metrics[key]));
+            }
+
             // 3. Log History
             this.history.push({
                 round: this.round + 1,
@@ -125,8 +130,7 @@ document.addEventListener('alpine:init', () => {
 
             // 4. Check Fail State
             if (this.metrics.trust <= 0) {
-                this.active = false;
-                this.outcome = { status: "FIRED", msg: "Marcus shut down the project. You lost all credibility." };
+                this.outcome = { status: "FIRED", msg: "Marcus shut down the project. You lost all credibility.", archetype: "The Gambler" };
                 Alpine.store('gamification')?.trackGameComplete(false);
                 return;
             }

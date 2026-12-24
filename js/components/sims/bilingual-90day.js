@@ -99,7 +99,8 @@ document.addEventListener('alpine:init', () => {
                 verdict = 'CREDIBLE — STILL BUILDING';
                 verdictColor = 'text-yellow-400';
                 verdictDetail = 'Solid first 90 days, but you skipped a ritual. Read Ch.8 again on which step you under-invested in.';
-            } else if (totalScore >= 35) {
+            } else if (r.gembaWalkCount || r.reverseMentorFound || r.greenLightAuditDone || r.clayLayerMapped ||
+                r.demoDayHeld || r.zombieKilled || r.bubbleNegotiated) {
                 verdict = 'STUCK IN AUDIT MODE';
                 verdictColor = 'text-orange-400';
                 verdictDetail = 'You over-listened and under-shipped. The "State of the Nation" memo is not enough — the org needs working software by Day 90.';
@@ -111,6 +112,7 @@ document.addEventListener('alpine:init', () => {
 
             this.outcome = { metrics: { ...m }, rituals: { ...r }, totalScore, ritualsHit, verdict, verdictColor, verdictDetail };
             if (window.StorageHelpers) window.StorageHelpers.save('bilingual90day', { totalScore, verdict }, 10);
+            Alpine.store('gamification')?.trackGameComplete?.(verdictColor === 'text-green-400');
         },
 
         reset() { this.active = false; this.gameOver = false; this.outcome = null; this.phase = 0; },

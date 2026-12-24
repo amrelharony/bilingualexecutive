@@ -63,7 +63,7 @@ document.addEventListener('alpine:init', () => {
                 desc: 'The application reached the Credit Risk Analyst desk. The analyst is on annual leave for one more week.',
                 choices: [
                     { id: 'wait-back',   label: 'Wait for the analyst to return',                  fx: { stress: 12, day: 7, riskAnalystAvailable: true, applicationStage: 'RiskQueued' }, msg: 'You wait 7 more days for the analyst to return.' },
-                    { id: 'reroute',     label: 'Demand reroute to another analyst',                fx: { stress: 20, day: 3, applicationStage: 'RiskQueued' }, msg: 'After protests, a junior analyst picks it up. Faster, but the junior is less senior — a query is more likely.' },
+                    { id: 'reroute',     label: 'Demand reroute to another analyst',                fx: { stress: 20, day: 1, applicationStage: 'RiskQueued' }, msg: 'After protests, a junior analyst picks it up. Faster, but the junior is less senior — a query is more likely.' },
                     { id: 'manager-call',label: 'Ask the branch manager to call the regional credit head', fx: { stress: 18, day: 4, applicationStage: 'RiskQueued' }, msg: 'The branch manager places one phone call. The application moves to a back-up analyst.' }
                 ]
             },
@@ -72,7 +72,7 @@ document.addEventListener('alpine:init', () => {
                 desc: 'The analyst flags a transaction from March that doesn\'t match the tax return. They want clarification — by post.',
                 choices: [
                     { id: 'reply-post',  label: 'Reply by post (only option)',                      fx: { stress: 18, day: 7, applicationStage: 'Queried' }, msg: '7 days lost in the post and re-queue.' },
-                    { id: 'visit-again', label: 'Drive to the branch and clarify in person',         fx: { stress: 14, day: 3, applicationStage: 'Queried' }, msg: 'You explain the March transaction face-to-face. The branch manager faxes the explanation. 3 days lost.' }
+                    { id: 'visit-again', label: 'Drive to the branch and clarify in person',         fx: { stress: 14, day: 1, applicationStage: 'Queried' }, msg: 'You explain the March transaction face-to-face. The branch manager faxes the explanation. 1 day lost.' }
                 ]
             },
             {
@@ -80,7 +80,7 @@ document.addEventListener('alpine:init', () => {
                 desc: 'The loan is approved. Now it must move from approval to funded.',
                 choices: [
                     { id: 'wait-fund',   label: 'Wait for funding (2–3 business days)',             fx: { stress: 10, day: 2, applicationStage: 'Funded' }, msg: 'The funds reach your account two days later.' },
-                    { id: 'cash-cheque', label: 'Ask for a cashier\'s cheque so you can take it directly to the supplier', fx: { stress: 15, day: 1, applicationStage: 'Funded' }, msg: 'Branch manager prepares a cheque you can hand over today.' }
+                    { id: 'cash-cheque', label: 'Ask for a cashier\'s cheque so you can take it directly to the supplier', fx: { stress: 15, day: 0, applicationStage: 'Funded' }, msg: 'Branch manager prepares a cheque you can hand over today.' }
                 ]
             }
         ],

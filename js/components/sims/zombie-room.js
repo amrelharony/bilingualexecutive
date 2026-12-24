@@ -134,7 +134,7 @@ document.addEventListener('alpine:init', () => {
         startTimer() {
             if (this.timerInterval) clearInterval(this.timerInterval);
             this.timerInterval = setInterval(() => {
-                this.timer--;
+                this.timer = Math.max(0, this.timer - 1);
                 if (this.timer <= 0) { this.stopTimer(); this.endGame(); }
             }, 1000);
         },
@@ -195,14 +195,11 @@ document.addEventListener('alpine:init', () => {
                     this.metrics.perfectRooms++;
                 }
 
-                // Combo bonus: fixing a dependent room right after its dependency = +3 pts
+                // Combo bonus: fixing a dependent room after its dependency = +3 pts
                 const dep = this.dependencies[this.currentRoom.key];
                 if (dep && this.fixedRooms.includes(dep)) {
-                    const depIdx = this.fixedRooms.indexOf(dep);
-                    if (depIdx === this.fixedRooms.length - 2) { // Fixed right before this one
-                        this.metrics.totalScore += 3;
-                        this.metrics.comboBonuses++;
-                    }
+                    this.metrics.totalScore += 3;
+                    this.metrics.comboBonuses++;
                 }
             }
 

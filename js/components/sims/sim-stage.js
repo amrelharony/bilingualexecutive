@@ -1,4 +1,13 @@
 document.addEventListener('alpine:init', () => {
+    const decision = '[data-sim-choice],[data-sim-option],[data-sim-record],[data-sim-advance]';
+    // A double click is one decision. Games advance at once, so its second
+    // click would answer the next question before the visitor has read it.
+    document.addEventListener('click', event => {
+        if (event.detail < 2 || !event.target.closest?.(decision)?.closest('[x-sim-stage]')) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+    }, true);
+
     // Each game supplies only the state that advances its decision, never a ticking timer.
     Alpine.directive('sim-stage', (panel, { expression }, { evaluateLater, effect, cleanup }) => {
         const readStage = evaluateLater(expression);
@@ -50,7 +59,7 @@ document.addEventListener('alpine:init', () => {
         const visible = node => node.getClientRects().length && getComputedStyle(node).visibility !== 'hidden';
         const firstVisible = (root, selector) => [...root.querySelectorAll(selector)].find(visible);
         const remember = event => {
-            if (event.type === 'submit' || event.target.closest('[data-sim-choice],[data-sim-option],[data-sim-record],[data-sim-advance]')) {
+            if (event.type === 'submit' || event.target.closest(decision)) {
                 completed = window.captureBookToolResult(panel);
             }
         };

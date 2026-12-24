@@ -147,7 +147,7 @@ document.addEventListener('alpine:init', () => {
                 state: { ...s }
             };
 
-            try { Alpine.store('gamification')?.trackGameComplete?.('national-rails', s.defaultChannelClaim); } catch (_) {}
+            try { Alpine.store('gamification')?.trackGameComplete?.(verdictKey === 'DEFAULT_CHANNEL'); } catch (_) {}
             try {
                 window.StorageHelpers?.save('national-rails', { verdict: verdictKey, state: { ...s }, timestamp: Date.now() }, 5);
             } catch (_) {}

@@ -120,7 +120,7 @@ document.addEventListener('alpine:init', () => {
         ],
 
         getCompoundVelocityBoost() {
-            // Each automation investment from turn N gives +5 velocity for all remaining turns
+            // Each automation investment from turn N gives +5 velocity on later turns that ship or document
             let boost = 0;
             for (const investTurn of this.automationInvestments) {
                 boost += 5; // Each past investment compounds
@@ -149,11 +149,21 @@ document.addEventListener('alpine:init', () => {
             if (this.round >= this.scenarios.length) { this.endGame(); return; }
             this.currentScenario = this.scenarios[this.round];
             this.lastAction = null;
+            // The scope change raises the bar for the rest of the game
+            if (this.currentScenario.isSurprise && !this.surpriseTriggered) {
+                this.surpriseTriggered = true;
+                this.auditorPersonality = { ...this.auditorPersonality, threshold: this.auditorPersonality.threshold + 20 };
+            }
+        },
+
+        canAfford(action) {
+            return this.metrics.budget + action.effects.budget >= 0;
         },
 
         makeChoice(actionId) {
             const scenario = this.currentScenario;
             const action = scenario.actions.find(a => a.id === actionId);
+            if (!this.canAfford(action)) return;
 
             // Compound velocity boost from past automation investments
             const compoundBoost = (actionId !== 'automate') ? this.getCompoundVelocityBoost() : 0;
@@ -194,7 +204,7 @@ document.addEventListener('alpine:init', () => {
 
             let won = false;
             const autoCount = this.automationInvestments.length;
-            const totalCompound = this.automationInvestments.reduce((sum, turn) => sum + (8 - turn) * 5, 0);
+            const totalCompound = this.history.reduce((sum, h) => sum + h.compoundBoost, 0);
 
             if (passedAudit && composite >= 50) {
                 this.outcome = {
@@ -254,7 +264,7 @@ document.addEventListener('alpine:init', () => {
                 return line;
             }).join('\n');
 
-            const totalCompound = this.automationInvestments.reduce((sum, turn) => sum + (8 - turn) * 5, 0);
+            const totalCompound = this.history.reduce((sum, h) => sum + h.compoundBoost, 0);
 
             return `ACT AS: A Technology Governance and Audit Preparation Consultant.
 
@@ -269,7 +279,7 @@ document.addEventListener('alpine:init', () => {
 ${historyText}
 
 ## COMPOUNDING ANALYSIS
-Each automation investment at turn N gave +5 velocity to ALL subsequent turns. Total compound benefit: +${totalCompound}.
+Each automation investment gave +5 velocity to every later turn that was not another automation. Total compound benefit: +${totalCompound}.
 
 ## YOUR MISSION
 1. **Auditor Strategy:** I faced a ${this.auditorPersonality.label}. How should strategy differ for strict vs lenient auditors?

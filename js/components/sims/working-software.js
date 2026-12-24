@@ -171,7 +171,7 @@ document.addEventListener('alpine:init', () => {
                 hertzBenchmark: { spent: 32, outcome: 'sued vendor', codeUsable: 'no' }
             };
 
-            try { Alpine.store('gamification')?.trackGameComplete?.('working-software', this.state.actualPct); } catch (_) {}
+            try { Alpine.store('gamification')?.trackGameComplete?.(verdictKey === 'WORKING_PRODUCT'); } catch (_) {}
             try {
                 window.StorageHelpers?.save('working-software', {
                     actualPct: this.state.actualPct, demoCount, surfacedCount, verdict: verdictKey,

@@ -319,7 +319,10 @@ document.addEventListener('alpine:init', () => {
             const outputRatioProduct = prod.totalCost > 0 ? prod.cumulativeOutput / prod.totalCost : 0;
 
             let verdict, verdictColor;
-            if (outputRatioProduct > outputRatioProject * 1.5) {
+            if (outputRatioProject >= outputRatioProduct) {
+                verdict = 'Your project team delivered more per dollar than the product team. Compare the Knowledge row to see what each side can carry into next year.';
+                verdictColor = 'green';
+            } else if (outputRatioProduct > outputRatioProject * 1.5) {
                 verdict = 'Product model crushes project model. The compounding knowledge advantage is overwhelming.';
                 verdictColor = 'red';
             } else if (outputRatioProduct > outputRatioProject * 1.2) {
@@ -345,7 +348,7 @@ document.addEventListener('alpine:init', () => {
             };
 
             this.gameOver = true;
-            Alpine.store('gamification').trackGameComplete(productEfficiency > projectEfficiency);
+            Alpine.store('gamification').trackGameComplete(verdictColor === 'green');
 
             window.StorageHelpers?.save('hirefire', {
                 projectChoices: proj.quarterData.map(q => q.actionId),

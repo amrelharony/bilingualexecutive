@@ -198,10 +198,12 @@
         auditor:id(a.auditorPersonalities,a.auditorPersonality.id),
         choices:a.history.map((h,i)=>by(a.scenarios[i].actions,h.action)),pending:!!a.lastAction
     })),(a,d)=>{
-        const s=model(a,'scenarios loadRound makeChoice nextTurn getCompoundVelocityBoost',{
+        const s=model(a,'scenarios loadRound canAfford makeChoice nextTurn getCompoundVelocityBoost',{
             round:0,metrics:{auditScore:0,velocity:0,budget:100},automationInvestments:[],surpriseTriggered:false,
             auditorPersonality:at(a.auditorPersonalities,d.auditor)
         });
+        // Drafts from before the budget check may hold more than it allows.
+        Object.defineProperty(s,'canAfford',{value:()=>true});
         s.loadRound();
         for(const [i,index] of d.choices.entries()){
             s.makeChoice(at(s.currentScenario.actions,index).id);
@@ -235,7 +237,7 @@
             if(s.state.lawyerOnCall)details.push('Outside counsel engaged');
             return result(s,'Quarter '+s.quarter+(d.pending?' · review':''),details);
         },pendingValid);
-    tools('hipposim',{choices:list(3,tuple(int(3),int(9),int(5))),pending:bit},active(a=>({
+    tools('hipposim',{choices:list(4,tuple(int(3),int(9),int(5))),pending:bit},active(a=>({
         choices:a.history.map(h=>[by(a.strategies,h.strategy,'name'),...h.dice]),pending:!!a.lastResult
     })),(a,d)=>{
         const s=model(a,'scenarios strategies loadRound makeChoice nextRound',{
@@ -276,6 +278,8 @@
         s.loadRound();
         for(const [round,attempts] of d.choices.entries()){
             for(const i of attempts){
+                // The best strategy now converts at once. Older drafts may hold a second try.
+                if(s.selectedStrategy?.won)break;
                 guard(!s.strategyRevealed||s.canSecondAttempt());
                 s.chooseStrategy(at(Object.keys(s.currentArchetype.strategies),i));
             }

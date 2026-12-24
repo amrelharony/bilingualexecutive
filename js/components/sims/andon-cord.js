@@ -165,14 +165,23 @@ document.addEventListener('alpine:init', () => {
             if (window.StorageHelpers) {
                 window.StorageHelpers.save('andoncord', { archetype: archetype.name, careerTrajectory: m.careerTrajectory }, 10);
             }
+            Alpine.store('gamification')?.trackGameComplete?.(archetype.color === 'text-green-400');
         },
 
         classifyArchetype(m) {
             const career = m.careerTrajectory;
             const risk = m.bankRisk;
-            const debt = m.culturalDebt;
+            const silences = this.log.filter(l => l.choice.startsWith('STAY SILENT')).length;
 
-            if (career >= 65 && risk <= 30) {
+            // Silence raises the career score, so mostly silent games are judged first.
+            if (silences >= 4 && risk > 50) {
+                return {
+                    name: 'WATERMELON CARRIER',
+                    color: 'text-red-400',
+                    narrative: 'You stayed silent. The bank\'s risk is now critical and bottled up. The first time it explodes in public, the post-mortem will reveal everyone knew. Your career is intact for now — but the green-light lie is now your story.',
+                    insights: ['"Everyone knew" is the most damning post-mortem finding', 'Cultural Debt compounds quarterly until something explodes', 'You will be asked under oath what you knew and when. Practice the answer.']
+                };
+            } else if (career >= 65 && risk <= 30) {
                 return {
                     name: 'MARK FIELDS — Clapped At',
                     color: 'text-green-400',
@@ -186,26 +195,19 @@ document.addEventListener('alpine:init', () => {
                     narrative: 'You picked your battles wisely. Some shields used, some risks accepted. You\'re still in the game and trusted, but the org\'s Cultural Debt is unchanged.',
                     insights: ['Selective courage is sustainable but not transformative', 'Cultural Debt only falls when patterns change', 'You were neither Maria nor Mark — you were "competent and quiet"']
                 };
-            } else if (career >= 30 && risk >= 50) {
+            } else if (risk >= 50) {
                 return {
                     name: 'COMPROMISED',
                     color: 'text-yellow-400',
                     narrative: 'You stayed silent on the big risks and they accumulated. Your career trajectory is fine — for now. But you carry hidden risk like a debt that compounds.',
                     insights: ['The bank\'s risk is your risk — even if you didn\'t cause it', 'Silence doesn\'t feel like a choice but it is the loudest choice', 'Volkswagen Dieselgate started with engineers who said nothing']
                 };
-            } else if (career < 50 && risk <= 40) {
+            } else {
                 return {
                     name: 'MARIA — Sidelined',
                     color: 'text-orange-400',
                     narrative: 'You raised real issues. The org wasn\'t ready to hear them. You may have saved the bank from real risk, but you paid the price personally. Like Maria in the book opening — labelled "negative".',
                     insights: ['Psychological Safety isn\'t binary — some orgs are unsafe at any speed', 'Document everything; you may need it for the post-mortem', 'Your next move: find an org with Mulally-style leadership, not stay and break against the wall']
-                };
-            } else {
-                return {
-                    name: 'WATERMELON CARRIER',
-                    color: 'text-red-400',
-                    narrative: 'You stayed silent. The bank\'s risk is now critical and bottled up. The first time it explodes in public, the post-mortem will reveal everyone knew. Your career is intact for now — but the green-light lie is now your story.',
-                    insights: ['"Everyone knew" is the most damning post-mortem finding', 'Cultural Debt compounds quarterly until something explodes', 'You will be asked under oath what you knew and when. Practice the answer.']
                 };
             }
         },
