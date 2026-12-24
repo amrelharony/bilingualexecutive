@@ -144,7 +144,7 @@ function directory() {
       <span class="go" aria-hidden="true">→</span></a>`
     if (plates[i]) li.querySelector('.plate').replaceWith(plates[i])
     $('#catalog').append(li)
-    return {li,text:[title,summary,tool.name,tool.description,n].join(' ').toLowerCase()}
+    return {li,text:[title,summary,tool.name,tool.description,'chapter '+n].join(' ').toLowerCase()}
   })
   if (view === 'read') {
     for (const item of extras) {
@@ -164,9 +164,11 @@ function directory() {
   search.hidden = false
   search.oninput = () => {
     const q = search.value.toLowerCase().replace(/[-–—]/g,' ').trim()
+    const words = q.split(/\s+/)
     let found = 0
     for (const {li,text} of items) {
-      li.hidden = !text.replace(/[-–—]/g,' ').toLowerCase().includes(q)
+      const plain = text.replace(/[-–—]/g,' ')
+      li.hidden = !words.every(word => plain.includes(word))
       if (!li.hidden) found++
     }
     $('#count').textContent = !q ? '' : found ? found + (found === 1 ? ' match' : ' matches') : 'No matches. Try a different topic or clear the search.'
@@ -345,6 +347,8 @@ function openChapter() {
   jump.selectedIndex = index
   jump.title = sequence[index].title
   jump.onchange = () => location.assign(jump.value)
+  // Back can restore this page with the chapter that was chosen on the way out.
+  addEventListener('pageshow', () => { jump.selectedIndex = index })
   if (extra) {
     jump.setAttribute('aria-label','Switch section')
     $('#detail .modes').hidden = true

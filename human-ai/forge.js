@@ -9,6 +9,7 @@ const group = (title, hint, ...fields) => ({ title, hint, fields })
 const section = (title, ...lines) => ({ title, lines })
 const metric = (label, value) => ({ label, value: String(value) })
 const fmt = value => value.toLocaleString('en-US', { maximumFractionDigits: 2 })
+const count = (n, word) => fmt(n) + ' ' + word + (n === 1 ? '' : 's')
 const usd = amount => 'USD ' + amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const pick = (s, ...ids) => Object.fromEntries(ids.filter(id => Object.hasOwn(s, id)).map(id => [id, s[id]]))
 
@@ -375,7 +376,7 @@ const exit = {
       explanation: margin < 0 ? 'The planned migration extends beyond supplier support. Verify the dates in the runbook with the commercial owner.' :
         'The planned transition fits the stated support window. Check the handover conditions and dates in the runbook with the commercial owner.',
       next,
-      metrics: [metric('Schedule margin', fmt(margin) + ' days'), metric('Demonstrated', (exitChecks.length - failed.length - untested.length) + ' of 4'), metric('Open items', fmt(s.running + s.accepted))],
+      metrics: [metric('Schedule margin', count(margin, 'day')), metric('Demonstrated', (exitChecks.length - failed.length - untested.length) + ' of 4'), metric('Open items', fmt(s.running + s.accepted))],
       chart: { title: 'Departure window', unit: 'days', points: [{ label: 'Available', value: s.notice }, { label: 'Required', value: s.transition }] },
       sections: [
         section('Before notice · ' + s.service, 'Commercial owner · ' + s.owner,
@@ -473,7 +474,7 @@ const memo = {
     return {
       tone: block ? 'hold' : gaps.length ? 'watch' : 'good', title,
       comparison: { 'Lead over the best alternative (USD)': lead, 'Pilot balance (USD)': base, 'Harder pilot case (USD)': stress, 'New cash outlay (USD)': cash },
-      explanation: comparison + ' The new cash requirement is ' + usd(cash) + ' over ' + fmt(s.windows) + ' windows.',
+      explanation: comparison + ' The new cash requirement is ' + usd(cash) + ' over ' + count(s.windows, 'window') + '.',
       next,
       metrics: [metric('Pilot balance', usd(base)), metric('Harder pilot case', usd(stress)), metric('New cash outlay', usd(cash))],
       ...(s.comparable ? { chart: { title: 'Net planning advantage over the baseline', unit: 'USD', points: [
@@ -482,7 +483,7 @@ const memo = {
       sections: [
         section('Recommendation to ' + s.owner, s.scope, s.proposal, comparison, ...(gaps.length ? gaps : [next])),
         section('Investment comparison', s.basis,
-          fmt(s.cases) + ' cases across each of ' + fmt(s.windows) + ' windows at ' + fmt(s.minutes) + ' net minutes released per case.',
+          count(s.cases, 'case') + (s.windows === 1 ? ' in 1 window at ' : ' across each of ' + fmt(s.windows) + ' windows at ') + fmt(s.minutes) + ' net minutes released per case.',
           'Time released · ' + fmt(totalMinutes) + ' min at ' + usd(s.rate) + ' per hour. Planning value · ' + usd((baseCents + cashCents) / 100) + '. No payroll reduction is assumed.',
           'New outlay · ' + usd(s.setup) + ' once plus ' + usd(s.recurring) + ' per window. Pilot net planning balance · ' + usd(base) + '.',
           s.alternative + ' · ' + usd(s.other) + ' net across the same horizon.',
