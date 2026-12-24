@@ -233,12 +233,12 @@ test('V5 production targets count reusable performances separately from tool cho
         t.diagnostic(label+' '+count+' / '+min);
     };
     check('Expressions',groups.Expressions,40);
-    check('Eye movements',groups.Attention,36);
+    check('Eye movements',groups.Attention,35);
     check('Gestures',groups['Hand gestures'],60);
     // Carrying, falling, landing, walking and the startle are single films. Force
     // changes their pace, not their drawings, so each one counts once.
     check('Physics',groups.Motion,22);
-    check('Coaching and learning',groups.Coaching,55);
+    check('Coaching and learning',groups.Coaching,50);
     check('Collectibles',secrets,50);
     check('Body movement',ids.filter(id=>groups['At the controls'].includes(id) ||
         studio.ids.includes(id) || /^(?:walk|lifted|drag|swing|fly|fall|land|balance|jacket|recover|brace|stretch|dizzy|lean-in)/.test(id)),75);

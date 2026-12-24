@@ -70,12 +70,16 @@
         const options = fresh.length ? fresh : list.filter(p => p !== recent[0]);
         return options[Math.floor(Math.random()*options.length)];
     }
+    // A pastime is his own idea, so it only uses the drawings with a real neck.
+    // The weather and the occasion of the day still show their own scene.
+    const drawn = pose => window.AmrArt?.complete?.(pose) !== false;
     function surroundings(scenes) {
         const given = kind => scenes.find(s => s.kind === kind)?.pose;
         const time = scenes.find(s=>s.kind==='time')?.period || given('time')?.slice(5);
         const sky = given('weather')?.slice(8);
         const special = given('invitation') || given('occasion');
         const options = [];
+        const idea = (...poses) => options.push(...poses.filter(drawn));
         const variation = pose => window.AmrScenes?.extraIds?.includes(pose) ? pose : 'encore-' + pose;
         if (special) options.push(variation(special));
         if (sky === 'storm') options.push('weather-storm');
@@ -87,16 +91,16 @@
             if (special === 'holiday-eidFitrEnvelope') options.unshift('gift-envelope');
         }
         const fasting = window.AmrScenes?.fasting?.(scenes) ?? (given('occasion') === 'holiday-ramadan' && !given('invitation'));
-        if (sky === 'wind') options.push(time === 'morning' && !fasting ? 'catch-coffee' : 'catch-papers');
-        if ((sky === 'hot' || sky === 'scorch') && !fasting) options.push('hydrate');
-        if ((sky === 'hot' || sky === 'scorch') && window.AmrCharacter) options.push(fasting?'summer-jacket':'cool-lemonade');
+        if (sky === 'wind') idea(time === 'morning' && !fasting ? 'catch-coffee' : 'catch-papers');
+        if ((sky === 'hot' || sky === 'scorch') && !fasting) idea('hydrate');
+        if ((sky === 'hot' || sky === 'scorch') && window.AmrCharacter) idea(fasting?'summer-jacket':'cool-lemonade');
         if (sky === 'rain' || sky === 'drizzle' || sky === 'downpour') {
-            if(window.AmrOffice?.hasProp?.('umbrella')) options.push('make-umbrella');
-            options.push('dry-umbrella');
+            if(window.AmrOffice?.hasProp?.('umbrella')) idea('make-umbrella');
+            idea('dry-umbrella');
         }
-        if (sky === 'snow' || sky === 'cold') options.push('warm-hands');
+        if (sky === 'snow' || sky === 'cold') idea('warm-hands');
         if (sky && !options.includes(given('weather'))) options.push(variation('weather-' + sky));
-        if (time) options.push(given('time')==='stretch'?'stretch':'encore-time-' + time,...(periods[time] || []));
+        if (time) idea(given('time')==='stretch'?'stretch':'encore-time-' + time,...(periods[time] || []));
         return options.filter(p=>window.AmrScenes?.allowed?.(p,scenes)!==false);
     }
     // Page senses share one cooldown. Direct gestures, task progress and
@@ -190,7 +194,7 @@
         const options = surroundings(window.AmrPose?.scenes || []);
         const explore = !options.length || Math.random() < .24;
         const pose = window.AmrAwareness ? window.AmrAwareness.next(options,explore,recent) :
-            (explore ? choose(easterEggs) : options.find(p => !recent.includes(p)));
+            (explore ? choose(easterEggs.filter(drawn)) : options.find(p => !recent.includes(p)));
         // Reserve sleep for the next step and avoid changing clothes on a pause.
         if (!pose || recent.includes(pose) || ['sleepy','spreadsheet-nap','summer-jacket'].includes(pose))
             return choose(['straighten','fix-hair','turn-page','peek'],recent);
@@ -317,7 +321,7 @@
         const until = Date.now()+5100;
         function play() {
             if (paused()) return;
-            if (!offer(window.AmrAwareness?.surprise(recent) || choose(easterEggs), {priority:5,duration:3200}) && Date.now()<until)
+            if (!offer(window.AmrAwareness?.surprise(recent) || choose(easterEggs.filter(drawn)), {priority:5,duration:3200}) && Date.now()<until)
                 previewTimer = setTimeout(play,260);
         }
         previewTimer = setTimeout(play,200);

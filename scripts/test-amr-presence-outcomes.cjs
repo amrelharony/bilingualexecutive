@@ -53,8 +53,8 @@ test('book gallery uses complete native clips and checks seasonal eligibility ag
         assert.ok(all.find(scene=>scene.id===id)?.tip,id+' has gesture instructions');
     }
     for(const key of ['id','label'])assert.equal(new Set(all.map(item=>item[key])).size,all.length);
-    // Greetings, touches and the heights of pointing share a film, so a few show the same drawing.
-    assert(new Set(all.map(item=>item.thumbnail)).size>=all.length-8);
+    // Greetings, touches, moods and the times of day share films, so a few show the same drawing.
+    assert(new Set(all.map(item=>item.thumbnail)).size>=all.length-18,String(all.length-new Set(all.map(item=>item.thumbnail)).size));
     for(const {id,thumbnail} of all){
         assert(w.AmrArt.has(id),id);
         assert(gallery.duration(id)>=1600 && gallery.duration(id)<=6500,id);

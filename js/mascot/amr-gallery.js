@@ -169,11 +169,11 @@
             'trophy-selfie': 'Take a confetti selfie'
         },
         'Time of day': {
-            'time-dawn': 'Dawn alarm clock',
+            'time-dawn': 'Wake up at dawn',
             'time-morning': 'Morning coffee',
-            'time-midday': 'Midday lunch box',
+            'time-midday': 'Nearly lunchtime',
             'time-afternoon': 'Afternoon tea',
-            'time-sunset': 'Sunset pocket watch',
+            'time-sunset': 'Pack up at sunset',
             'time-evening': 'Close the evening planner',
             'time-night': 'Read by lamplight'
         },
@@ -182,13 +182,13 @@
             'weather-cloud': 'Read a cloud chart',
             'weather-fog': 'Shine a light through fog',
             'weather-rain': 'Open an umbrella in the rain',
-            'weather-snow': 'Catch a snowflake',
+            'weather-snow': 'Keep warm in the snow',
             'weather-wind': 'Hold a scarf in the wind',
-            'weather-hot': 'Unfold a fan in the heat',
+            'weather-hot': 'Shade his eyes in the heat',
             'weather-cold': 'Wrap up in a warm scarf',
             'weather-dust': 'Cover up against dust',
-            'weather-drizzle': 'Check for drizzle',
-            'weather-clearNight': 'Stargaze through a telescope'
+            'weather-drizzle': 'Open an umbrella in the drizzle',
+            'weather-clearNight': 'Look up at the stars'
         },
         'Holidays': {
             'holiday-newYear': 'New Year bell',

@@ -3,7 +3,8 @@
     python3 scripts/art/amr-stand.py <reference.png> [--spec spec.json]
 
 The reference is the approved full-body drawing on a flat blue ground (1536 px
-high). His face comes from assets/amr-279, so every head shares one likeness.
+high). His heads and necks come from the movement sheets in the same folder, so
+a turn of the head and a gesture show one and the same man.
 Writes assets/companion/motion/stand.webp. --spec saves where each part sits in
 the sheet and on the 384 x 512 stage: copy those numbers into amr-stand.js when
 the drawing changes. Needs numpy, scipy and Pillow.
@@ -23,13 +24,22 @@ GROUND = np.array([10, 147, 255], np.float32)
 MARK = 1.024          # the cut lines below were measured on a 1500 px copy
 SOLE, TALL = 491, 466  # where the soles land on the stage, and his height there
 HEAD_AT, HEAD_SCALE = (340.2, 128.23), 1.5  # the modular head over the drawn one
-STAGE_UNIT = 207 / 64.79                    # face.webp pixels in one stage unit
 
-HEADS = 'front left right up down laugh'.split()
-EYES = ('lid-1 lid-2 lid-3 closed left right up down up-left up-right down-left down-right '
-        'smile bright wide focus doubt worry wink-left sleepy').split()
-MOUTHS = ('smile rest half-left half-right proud think eh m ah ee oo s whistle surprise sad '
-          'grimace bite cheeky laugh l grin').split()
+MOTION = ROOT / 'assets/companion/motion'
+# Every head comes with its own neck, from the movement sheets: sheet, drawing.
+HEADS = {
+    'front': ('look-up-down', 0),
+    'left-1': ('look-left', 1), 'left-2': ('look-left', 5), 'left-3': ('look-left', 4), 'left-4': ('look-left', 3),
+    'right-1': ('look-right', 1), 'right-2': ('look-right', 5), 'right-3': ('look-right', 4), 'right-4': ('look-right', 3),
+    'up-1': ('look-up-down', 1), 'up-2': ('look-up-down', 2), 'down-1': ('look-up-down', 5), 'down-2': ('look-up-down', 6),
+    'down-left-1': ('follow-slider', 2), 'down-left-2': ('follow-slider', 1),
+    'down-right-1': ('follow-slider', 4), 'down-right-2': ('follow-slider', 5),
+    'pleased': ('pleased-concerned', 2), 'grin': ('wave', 3), 'laugh': ('startle', 6), 'worry': ('pleased-concerned', 5),
+    'surprise': ('wait-result', 6), 'curious': ('listen-think', 1), 'brows': ('press-button', 6),
+    'weigh': ('wait-result', 3), 'proud': ('listen-think', 3), 'content': ('pat', 2),
+}
+FACE_WIDTH = 113      # from ear to ear in a front drawing, the same for every sheet
+SQUARE = (229.9, 212) # the middle of the pocket square on the reference's jacket
 ARM = [(250, 640), (352, 640), (368, 700), (371, 745), (366, 790), (357, 840), (358, 868), (371, 908),
        (384, 955), (382, 982), (368, 1010), (330, 1020), (250, 1000)]
 
@@ -140,61 +150,133 @@ def split_body(colour, alpha, head):
             'arm': (colour, arm_alpha, (280, 640, 400, 1050))}
 
 
+def drawing(sheet, n):
+    image = Image.open(MOTION / (sheet + '.webp')).convert('RGBA')
+    x, y = n % 4 * 384, n // 4 * 512
+    return np.asarray(image.crop((x, y, x + 384, y + 512))).astype(np.float32)
+
+
+def find_head(a):
+    """Head and neck: everything that is not shirt, jacket or pocket square."""
+    r, g, b, alpha = (a[..., k] for k in range(4))
+    solid, least = alpha > 120, a[..., :3].min(2)
+    below = np.arange(512)[:, None] >= 150
+    cloth = solid & below & ((least > 165) & (r - b < 52) | (b < .53 * g) & (g > .8 * r) & (g > 38) | (g > r + 25) & (b > r + 15))
+    skin = (r - g > 10) & (g < .87 * r) & (r > 45) & ~cloth & ~((least > 150) & (r - b < 62))
+    mask = (alpha > 40) & ~nd.binary_closing(cloth, iterations=1)
+    mask[172:] &= skin[172:]
+    mask[225:] = False
+    mask = nd.binary_opening(mask, np.ones((3, 3)))
+
+    def face(m):
+        label = nd.label(m)[0]
+        middle = label[80:120, 170:210]
+        return label == np.bincount(middle[middle > 0]).argmax()
+
+    mask = nd.binary_fill_holes(face(mask))
+    mask[150:] = (nd.gaussian_filter(mask.astype(np.float32), 1.5) > .5)[150:]
+    return face(mask)
+
+
+def face_scale(sheet, known={}):
+    if sheet not in known:
+        wide = [np.ptp(np.nonzero(find_head(drawing(sheet, n)).any(0))[0]) + 1 for n in (0, 7)]
+        known[sheet] = FACE_WIDTH / np.mean(wide)
+    return known[sheet]
+
+
+def collar(a, mask):
+    """The lowest point of the neck and the middle of the pocket square."""
+    low = np.nonzero(mask.any(1))[0][-1]
+    r, g, b, alpha = (a[..., k] for k in range(4))
+    teal = (alpha > 120) & (g > r + 25) & (b > r + 15)
+    teal[:190] = teal[245:] = False
+    ys, xs = np.nonzero(teal)
+    return np.nonzero(mask[low - 5:low + 1].any(0))[0].mean(), low, xs.mean(), ys.mean()
+
+
+def place(a, scale, dx, dy):
+    """The drawing on the stage of the figure, premultiplied while it moves."""
+    bands = [np.asarray(Image.fromarray(band).transform((384, 512), Image.AFFINE, (1 / scale, 0, -dx / scale, 0, 1 / scale, -dy / scale), Image.BICUBIC))
+             for band in (*(a[..., k] * a[..., 3] / 255 for k in range(3)), a[..., 3])]
+    alpha = np.clip(bands[3], 0, 255)
+    return np.dstack([np.clip(np.stack(bands[:3], 2) / np.maximum(alpha[..., None] / 255, 1e-3), 0, 255), alpha])
+
+
+def add_neck(torso):
+    """His own neck in an open collar, from the drawing in which he looks up."""
+    a = drawing(*HEADS['up-2'])
+    mask, scale = find_head(a), face_scale(HEADS['up-2'][0])
+    x, low, sx, sy = collar(a, mask)
+    dx, dy = SQUARE[0] - sx * scale, SQUARE[1] - sy * scale
+    drawn = place(a, scale, dx, dy)
+    neck = place(np.dstack([a[..., :3], mask * 255.]), scale, dx, dy)[..., 3] > 76
+    yy, xx = np.mgrid[:512, :384]
+    near = np.abs(xx - 190) < np.interp(yy, [160, 176, 196, 206], [30, 34, 26, 20])
+    share = nd.gaussian_filter((near & (yy > 164) & (yy < 204)).astype(np.float32), 2.2)
+    share = np.where((yy < 176) & neck, near * np.clip((yy - 163) / 7, 0, 1), share)
+    rest = torso.copy()
+    rest[(yy < 177) & (np.abs(xx - 190) < 30), 3] = 0
+    one, two = drawn[..., 3] * share, rest[..., 3] * (1 - share)
+    alpha = one + two
+    colour = (drawn[..., :3] * one[..., None] + rest[..., :3] * two[..., None]) / np.maximum(alpha[..., None], .1)
+    # Where the head pieces keep the lowest point of their neck.
+    front = drawing(*HEADS['front'])
+    fx, flow, _, _ = collar(front, find_head(front))
+    return np.dstack([colour, np.clip(alpha, 0, 255)]), (fx * scale + dx, flow * scale + dy)
+
+
+def skin_tone(a, mask):
+    r, g, b = (a[..., k] for k in range(3))
+    return a[mask & (r > 120) & (r > g + 15) & (g > b)][:, :3].mean(0)
+
+
 def bake(reference):
     parts = json.loads((FACE / 'parts.json').read_text())['sprites']
-    face = Image.open(FACE / 'face.webp').convert('RGBA')
-
-    def part(name):
-        x, y, w, h = parts[name]['at']
-        return face.crop((x, y, x + w, y + h))
-
+    x, y, w, h = parts['head-front']['at']
+    head = Image.open(FACE / 'face.webp').convert('RGBA').crop((x, y, x + w, y + h))
     colour, alpha = cut_out(reference)
     top, bottom = np.where(alpha > .5)[0].min(), 1404
     scale = TALL / (bottom - top)
     ox, oy = 192 - (329 + 670) / 2 * MARK * scale, SOLE - bottom * scale
-    front_x, front_y = parts['head-front']['stage'][:2]
-
-    def on_stage(x, y):
-        return ((HEAD_AT[0] + (x - front_x) * STAGE_UNIT * HEAD_SCALE) * scale + ox,
-                (HEAD_AT[1] + (y - front_y) * STAGE_UNIT * HEAD_SCALE) * scale + oy)
-
-    def tone(image):
-        q = np.asarray(image).astype(np.float32)
-        r, g, b, a = (q[..., i] for i in range(4))
-        return q[(a > 250) & (r > 120) & (r > g + 15) & (g > b)][:, :3].mean(0)
-
-    base = tone(part('head-front'))
-
-    def feature(name):
-        q = np.asarray(part(name)).astype(np.float32)
-        if name.startswith('head-') and name != 'head-front':  # one skin tone for every angle
-            q[..., :3] = np.trunc(np.clip(q[..., :3] * (1 + (base / tone(part(name)) - 1) * .85), 0, 255))
-        size = [round(n * HEAD_SCALE * scale) for n in (q.shape[1], q.shape[0])]
-        return resize(np.dstack([q[..., :3] * q[..., 3:] / 255, q[..., 3]]), *size)
-
-    atlas, spec = Image.new('RGBA', (1024, 704)), {}
+    atlas, spec = Image.new('RGBA', (1024, 1012)), {}
 
     def put(image, x, y, name, at):
         atlas.paste(image, (x, y))
-        spec[name] = [x, y, *image.size, *(round(v, 2) for v in at)]
+        spec[name] = [x, y, *image.size, *(round(float(v), 2) for v in at)]
 
-    head = part('head-front').resize((round(207 * HEAD_SCALE), round(282 * HEAD_SCALE)), Image.LANCZOS)
-    body = split_body(colour, alpha, head)
+    body = split_body(colour, alpha, head.resize((round(207 * HEAD_SCALE), round(282 * HEAD_SCALE)), Image.LANCZOS))
     for x, name in ((2, 'torso'), (190, 'legs'), (350, 'arm')):
         rgb, cover, (x0, y0, x1, y1) = body[name]
         crop = np.dstack([rgb * cover[..., None], cover * 255])[y0:y1, x0:x1]
-        put(resize(crop, round((x1 - x0) * scale), round((y1 - y0) * scale)), x, 2, name, (x0 * scale + ox, y0 * scale + oy))
-    x = 2
-    for name in HEADS:
-        image = feature('head-' + name)
-        put(image, x, 348, 'head-' + name, on_stage(*parts['head-' + name]['stage'][:2]))
+        image, at = resize(crop, round((x1 - x0) * scale), round((y1 - y0) * scale)), (x0 * scale + ox, y0 * scale + oy)
+        if name == 'torso':
+            left, up = map(round, at)
+            stage = Image.new('RGBA', (384, 512))
+            stage.paste(image, (left, up))
+            stage, low = add_neck(np.asarray(stage).astype(np.float32))
+            image = Image.fromarray(stage.astype(np.uint8)).crop((left, up, left + image.width, up + image.height))
+        put(image, x, 2, name, at)
+
+    tone, x, y = None, 2, 232
+    for name, (sheet, n) in HEADS.items():
+        a = drawing(sheet, n)
+        mask, size = find_head(a), face_scale(sheet)
+        px, py, sx, sy = collar(a, mask)
+        dx = ((low[0] - px * size) + (SQUARE[0] - sx * size)) / 2
+        dy = ((low[1] - py * size) + (SQUARE[1] - sy * size)) / 2
+        mine = skin_tone(a, mask)
+        tone = mine if tone is None else tone   # one skin tone for every angle
+        a[..., :3] = np.clip(a[..., :3] * (1 + (tone / mine - 1) * .85), 0, 255)
+        a[..., 3] *= nd.gaussian_filter(mask.astype(np.float32), .6)
+        image = Image.fromarray(place(a, size, dx, dy).astype(np.uint8))
+        box = image.getchannel('A').point(lambda v: 255 * (v > 3)).getbbox()
+        image = image.crop(box)
+        if x + image.width > 1022:
+            x, y = 2, y + 194
+        assert image.height <= 192, name
+        put(image, x, y, name, box[:2])
         x += image.width + 4
-    for prefix, names, y, w, h, columns in (('eyes-', EYES, 508, 89, 20, 10), ('mouth-', MOUTHS, 590, 80, 54, 12)):
-        for k, name in enumerate(names):
-            image = feature(prefix + name)
-            assert image.width <= w and image.height <= h, (name, image.size)
-            put(image, 2 + k % columns * (w + 4), y + k // columns * (h + 4), prefix + name,
-                on_stage(*parts[prefix + name]['stage'][:2]))
     return atlas, spec
 
 

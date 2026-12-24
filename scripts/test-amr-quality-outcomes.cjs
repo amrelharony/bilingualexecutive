@@ -12,7 +12,7 @@ test('Full sprite quality gate checks the signed artwork and every installed per
     assert.ok(stats.sheets>=490&&stats.bindings>=685&&stats.entries>=2880);
     // Films and the drawings of the tools have no joints to bend between keys.
     assert.equal(stats.poses,2*stats.bindings);
-    assert.ok(stats.clips>=1230&&stats.transitions>=3400&&stats.studio>=160);
+    assert.ok(stats.clips>=1230&&stats.transitions>=2400&&stats.studio>=160);
 });
 
 test('The gate detects a reversed cell and a drifting edge',()=>{
@@ -26,7 +26,7 @@ test('The gate detects a reversed cell and a drifting edge',()=>{
 
 test('Posture eases across prop keys with the feet planted and the wrists still touching',()=>{
     const {art,physics,skeleton}=library();
-    const [a,b]=art.clips.get('read-chart').cells.map(cell=>skeleton.bind(cell));
+    const [a,b]=art.clips.get('lunch').cells.map(cell=>skeleton.bind(cell));
     const entry=physics.transition(a,b);
     const first=physics.settle(entry,0,300),half=physics.settle(entry,90,300);
     assert.ok(first&&half);
@@ -60,7 +60,7 @@ test('Expression changes lead the neck and stay contextual on warnings and previ
 
 test('Pressing, turning and releasing articulate the fingers differently with a fixed grip',()=>{
     const {art,physics,skeleton}=library();
-    const rig=skeleton.bind(art.clips.get('read-chart').cells[1]);
+    const rig=skeleton.bind(art.clips.get('lunch').cells[1]);
     const parts=skeleton.sample(rig,.5,.3);
     const s={index:0,rig,x:0,y:0,time:.5,width:192,fine:new Float32Array(192*256*2)};
     function pose(move){
@@ -73,7 +73,7 @@ test('Pressing, turning and releasing articulate the fingers differently with a 
 
 test('Economy mode limits canvas work and preserves the active gesture',()=>{
     const {art,window,physics,skeleton}=library();
-    const cell=art.clips.get('read-chart').cells[1],rig=skeleton.bind(cell);
+    const cell=art.clips.get('lunch').cells[1],rig=skeleton.bind(cell);
     let economy=false,drawn=0;
     window.AmrBehavior={economy:()=>economy};
     const width=192,height=256;

@@ -128,16 +128,23 @@
     };
     // Any other gesture he makes while a tool is open keeps the prop in view too,
     // as long as his hands are free and the movement fits next to it.
+    const hosts = {radar:'talent-radar', forge:'repair', academy:'library', sims:'simulator'};
+    const host = pose => Object.hasOwn(hosts, pose) ? hosts[pose] : /^tool-(?!(?:input|result)$)(.+)/.exec(pose)?.[1] || '';
     const placed = new WeakMap(), locals = new Map();
     const carried = /^(?:walk|set-off|halt|lifted|drag|swing|dangle|fly|fall|land|touch-down)/;
     function settle(sprite, pose, activity) {
-        const id = activity?.tool || /^tool-(?!(?:input|result)$)(.+)/.exec(pose)?.[1];
+        const id = activity?.tool || host(pose);
         if (id) placed.set(sprite, id);
-        else if (document.querySelector?.('.app-shell')?.dataset.toolOpen !== 'true') placed.delete(sprite);
+        else if (document.querySelector?.('.app-shell')?.dataset.toolOpen !== 'true' && !host(window.AmrPose?.section || '')) placed.delete(sprite);
     }
     function local(sprite, pose) {
-        const track = clips.get(pose), id = placed.get(sprite);
-        if (!track || !id || track.mirror || carried.test(pose) || pose === 'tool-' + id ||
+        const id = placed.get(sprite);
+        // An arm or a lean that reaches away from the prop would need a long step
+        // across it. Beside a prop he turns his head that way instead.
+        const reach = id && /^(?:spot-(left|right)|point-(left))-/.exec(pose);
+        if (reach) pose = 'glance-' + (reach[1] || reach[2]);
+        const track = clips.get(pose);
+        if (!track || !id || track.mirror || carried.test(pose) || host(pose) === id ||
             !track.cells.every(cell => cell.atlas === 'studio-rig' || !cell.beside && window.AmrProps?.fits(id, cell.file))) return track;
         const name = id + '+' + pose;
         if (!locals.has(name)) locals.set(name, {...track, cells:track.cells.map(cell => ({...cell, beside:id, propUrl:drawing(id, 0).url}))});
@@ -346,12 +353,88 @@
     film('sit-read', 'sit-and-read', '123456768674321', [160,240,320,480,620,1500,460,1300,900,1400,460,620,360,260,220], { still:5 });
     film('tool-input', 'watch-typing', '2343', [260,420,460,380], { loop:0 });
     film('tool-result', 'good-result', '23', [420,900], { still:1 });
+    film('book', 'read-write', '12132124', [1500,900,1300,420,1100,1200,1000,900], { loop:0 });
+    // The thumb of a slider. He looks at the visitor's hand, wherever it is.
+    for (const [side, order] of [['left','2334'], ['right','6554']])
+        [...order].forEach((n, i) => film('lever-' + side + '-' + i, 'follow-slider', n, [360]));
+    film('change-tools', 'pick-up-put-down', '5678', [420,300,280,700], { still:0 });
+    film('meeting-watch', 'wait-result', '2343567', [180,620,480,360,420,640,320], { still:1 });
+    for (const [n, order] of ['12','21','128','812'].entries())
+        film('feel-sleepy-' + (n + 1), 'sleep', order, [...order].map(k => k === '2' ? 900 : 620), { still:order.length - 1, mood:'sleepy' });
+    redraw();
+
     // Beside an open tool the living figure stands next to the prop. The nine
-    // props he holds or stands on keep their own first drawing.
-    for (const id of tools) {
-        const standing = clips.get('living')?.cells[0];
-        if (standing && window.AmrProps.apart(id)) clips.set('tool-' + id, {timing:[1], still:0, loop:-1,
-            cells:[{...standing, frame:'tool-' + id, beside:id, propUrl:drawing(id, 0).url}]});
+    // props he holds or stands on keep their own first drawing. The section
+    // pages have no drawings of their own, so there he works beside a prop
+    // from one of their tools.
+    const standing = clips.get('living')?.cells[0];
+    const place = (pose, id) => standing && window.AmrProps?.apart(id) && clips.set(pose, {timing:[1], still:0, loop:-1,
+        cells:[{...standing, frame:pose, beside:id, propUrl:drawing(id, 0).url}]});
+    for (const id of tools) place('tool-' + id, id);
+    for (const [section, id] of Object.entries(hosts)) place(section, id);
+
+    // The older drawings set his head straight on his collar. Where a finished
+    // drawing shows the same thing it takes over, cell by cell: the sheet and
+    // the number printed on it, a dash for a blink that is left out, a dot for
+    // a prop nobody has redrawn yet. A clip changes as a whole or not at all,
+    // so his face stays the same from the first drawing to the last.
+    function redraw() {
+        const again = {
+            'executive/dialogue':'talk:12 startle:2 talk:753 listen-think:2 startle:7',
+            'executive/expression':'- check-again:3 pleased-concerned:6 good-result:2 look-left:3 look-right:3 look-up-down:6 pleased-concerned:3',
+            'executive/controls':'.... point-left:6 check-again:6 point-left:4 check-again:5',
+            'executive/perch':'...... read-write:2 download-catch:4',
+            'scenes/time-dawn':'sleep:1778',
+            'scenes/time-morning':'coffee:1345',
+            'scenes/time-afternoon':'coffee:2465',
+            'scenes/time-midday':'wait-result:2346',
+            'scenes/time-sunset':'pick-up-put-down:2345',
+            'scenes/time-evening':'read-write:26 download-catch:46',
+            'scenes/time-night':'sit-and-read:5678',
+            'scenes/bookmark':'read-write:146 download-catch:4',
+            'scenes/listen':'listen-think:1234',
+            'life/reading':'download-catch:5 read-write:12456784',
+            'life/suit':'fidget:5675 scroll-rush:67 pat:7 scroll-rush:8',
+            'life/coach':'talk:1 check-again:5 point-left:4 point-left:6 listen-think:5 look-up-down:6 talk:7 good-result:7',
+            'life/play':'talk:1 lean-look:3 lean-look:3 step-aside:3 ....',
+            'life/habits':'coffee:2345 ....',
+            'life/physical':'talk:1 scroll-rush:52 talk:8 scroll-rush:2358',
+            'amr-motion-eyes-up':'look-up-down:12343432',
+            'amr-motion-eyes-down':'look-up-down:16767676',
+            'amr-motion-attention':'look-left:1234 look-right:1234',
+            'amr-motion-poke':'tickle:1 fidget:5 tickle:3543 step-aside:3 tickle:8',
+            'amr-motion-startle':'startle:12345678',
+            'amr-motion-curious':'listen-think:12223448',
+            'amr-motion-wave':'wave:12345678',
+            'amr-motion-high-five':'high-five:12345678',
+            'amr-motion-pat':'pat:12345678',
+            'amr-motion-think':'listen-think:155667 talk:5 listen-think:7',
+            'amr-motion-cheer':'jump-for-joy:12345678',
+            'amr-motion-coffee':'coffee:12345678',
+            'amr-motion-write':'read-write:15676784',
+            'amr-motion-delight':'good-result:34566567'
+        };
+        for (const [sheet, plan] of Object.entries(again)) again[sheet] = plan.split(' ').flatMap(part => {
+            const [name, numbers] = part.split(':');
+            return numbers ? [...numbers].map(n => frames.get('film-' + name + '-' + n)) : [...name].map(mark => mark === '-' && null);
+        });
+        for (const [pose, track] of clips) {
+            // Scenes with something painted into his hands keep their drawing,
+            // and so do the poses that have a finished portrait already.
+            if (track.film || track.portrait || track.pack || track.story || track.context || track.moment ||
+                /^(?:look-(?:up|down)-(?:left|right)|shrug|dizzy)$/.test(pose)) continue;
+            const next = track.cells.map(cell => again[cell?.file]?.[cell.index]);
+            if (!next.some(Boolean) || next.includes(undefined) || next.includes(false)) continue;
+            const cells = [], timing = [], now = [];
+            let spare = 0;
+            next.forEach((cell, i) => {
+                if (cell) { cells.push(cell); timing.push(track.timing[i] + spare); spare = 0; }
+                else if (cells.length) timing[cells.length - 1] += track.timing[i];
+                else spare += track.timing[i];
+                now.push(Math.max(0, cells.length - 1));
+            });
+            clips.set(pose, {...track, cells, timing, still:now[track.still], loop:track.loop < 0 ? -1 : now[track.loop], film:true});
+        }
     }
     const stillMode = () => reduced.matches || window.AmrLife?.mode === 'quiet';
     // The scene director owns motion and timing. Load the shared illustrations
@@ -370,7 +453,9 @@
         'coffee-break':'coffee', 'cheer':'celebrate', 'delight':'approve', 'curious':'look-far',
         'tickle':'joke', 'poke':'tap', 'listening-hand':'listen', 'little-book':'read',
         'note-saved':'saved', 'quiz-passed':'approve', 'chapter-done':'celebrate',
-        'sleepy':'yawn', 'lean-in':'lean', 'shoe-hop':'shoes', 'straighten':'jacket'
+        'sleepy':'yawn', 'lean-in':'lean', 'shoe-hop':'shoes', 'straighten':'jacket',
+        'weather-hot':'hot', 'weather-snow':'cold', 'weather-storm':'umbrella', 'weather-drizzle':'umbrella',
+        'weather-clearNight':'look-far'
     };
     // Shown exactly as drawn, without joints or a portrait painted over it.
     const finished = cell => /^(?:motion|tools)\//.test(cell.file || '');
@@ -378,7 +463,7 @@
         if (cell.atlas==='studio-rig' || finished(cell)) return;
         if (cell.atlas==='gaze') return cell.frame;
         if (/^look-(?:up|down|left|right)/.test(pose)) return 'gaze-' + pose.slice(5);
-        pose=pose.replace(/^(?:encore|light|steady|strong)-/, '').replace(/-again$/, '');
+        pose=pose.replace(/^(?:encore|return|inspect|settle|light|steady|strong)-/, '').replace(/-again$/, '');
         return gestures[pose] || pose;
     }
     // Only the standalone gallery enumerates the collections. It uses the
@@ -425,6 +510,7 @@
         sprite.dataset.frame = cell.frame;
         if (state?.clip?.phase) sprite.dataset.phase = state.clip.phase;
         else delete sprite.dataset.phase;
+        sprite.toggleAttribute?.('data-prop', !!cell.beside || /^tools\//.test(cell.file || ''));
         const source = images.get(cell.url)?.source;
         const skeleton=window.AmrSkeleton;
         const bind=skeleton?.bind(cell,stillMode());
@@ -648,6 +734,12 @@
         const id=cell?.beside || /^tools\/(.+)/.exec(cell?.file || '')?.[1];
         return id ? window.AmrProps.shift(id,cell.file)/384 : 0;
     }
+    // Is every drawing of this pose one with his own neck?
+    function complete(pose) {
+        const cells = clips.get(pose)?.cells || [frames.get(pose)];
+        return cells.every(cell => cell && (cell.atlas === 'studio-rig' || finished(cell))) ||
+            !!cells[0] && !!portraits?.supports(portraitName(pose, cells[0]));
+    }
     function preview(pose) {
         const clip = clips.get(pose);
         const live = clip?.cells[clip.still];
@@ -658,7 +750,7 @@
         const length = clip?.timing.reduce((sum, ms) => sum + ms, 0) || 2200;
         return {thumbnail, duration: Math.max(1600, Math.min(6500, length + 550))};
     }
-    window.AmrArt = { paint, preview, demonstration, bench, joints, aside, collections,
+    window.AmrArt = { paint, preview, demonstration, bench, host, complete, joints, aside, collections,
         playing: sprite => !!selections.get(sprite)?.timer, has: pose => clips.has(pose) || frames.has(pose), cancel, warm, warmTool,
         replay: sprite => restart(selections.get(sprite)) };
 })();

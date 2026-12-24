@@ -271,16 +271,16 @@ test('returning from a glance resumes the tea break and an explicit replay start
     await p.settle([...p.requests.keys()][0]);
     p.visible(el,true);
     p.step(); p.step();
-    assert.equal(el.dataset.frame, pose+'-3');
+    assert.equal(el.dataset.frame, 'film-coffee-6');
     p.art.paint(el,'gaze-left');
     await p.load('gaze');
     resume();
     await flush();
-    assert.equal(el.dataset.frame, pose+'-3');
+    assert.equal(el.dataset.frame, 'film-coffee-6');
     p.visible(el,true); p.step();
-    assert.equal(el.dataset.frame,pose+'-4');
+    assert.equal(el.dataset.frame,'film-coffee-5');
     p.art.replay(el);
-    assert.equal(el.dataset.frame,pose+'-1');
+    assert.equal(el.dataset.frame,'film-coffee-2');
     p.art.cancel(el);
 });
 

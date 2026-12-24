@@ -22,8 +22,9 @@
     let last=-Infinity, busyUntil=0, lastSeen, idleTimer, dwell, target;
 
     const resting=() => {
-        const [,id]=/^tool-(?!(?:input|result)$)(.+)/.exec(window.AmrPose?.current?.pose || '') || [];
-        return shell.dataset.toolOpen==='true' && id || '';
+        const pose=window.AmrPose?.current?.pose || '';
+        // A section page has a prop of its own, without an open tool.
+        return shell.dataset.toolOpen==='true' || !pose.startsWith('tool-') ? window.AmrArt.host(pose) : '';
     };
     function play(kind,urgent=false) {
         const id=resting(), clip=id && window.AmrArt.bench(id,kind);

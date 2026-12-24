@@ -6,9 +6,9 @@ const rigReady = Promise.all([
   import('../js/mascot/amr-proportions.js?v=films-2'),
   import('../js/mascot/amr-skeleton.js?v=films-2'),
   // The figure at rest and the joins between drawings.
-  import('../js/mascot/amr-stand.js?v=films-2'),
+  import('../js/mascot/amr-stand.js?v=neck-1'),
   import('../js/mascot/amr-studio.js?v=films-2'),
-  import('../js/mascot/amr-flow.js?v=2')
+  import('../js/mascot/amr-flow.js?v=neck-1')
 ]).then(() => true, () => false)
 // Wait a moment for the living figure rather than swap drawings on screen.
 const standReady = Promise.race([rigReady, new Promise(resolve => setTimeout(resolve, 1500, false))])

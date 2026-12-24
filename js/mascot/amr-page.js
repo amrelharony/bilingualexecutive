@@ -192,7 +192,7 @@
     function work(pose, duration, urgent) {
         const field = document.activeElement, now = performance.now();
         const writing = field?.matches?.('textarea,[contenteditable=true],[role=textbox],input:not([type=range],[type=checkbox],[type=radio],[type=button],[type=submit])');
-        if (!ambient.startsWith('tool-') || important() || !visible() || !animated() || drag || glide ||
+        if (!window.AmrArt?.host(ambient) || important() || !visible() || !animated() || drag || glide ||
             companion.dataset.scrolling || now < readUntil || now - lastEdit < (writing ? 2600 : 900) ||
             writing && touchKeyboard.matches || local && !(urgent && localSource === 'bench') ||
             !window.AmrArt?.has(pose)) return false;
@@ -676,12 +676,13 @@
         const art=(sprite.querySelector('canvas:not(.amr-look)') || sprite).getBoundingClientRect();
         const px=(e.clientX-art.left)/art.width,py=(e.clientY-art.top)/art.height;
         const tool = ambient.startsWith('tool-') && !important() ? ambient : '';
+        const prop = !important() && window.AmrArt?.host?.(ambient) || '';
         const inside = animated() && !important() && px>=0 && px<=1 && py>=0 && py<=1;
         const region = inside ? holdRegion(px,py) : '';
         // Beside an open tool a hold on him is for him, and a hold on the prop
         // shows what it does. Where he carries the prop, both are the prop.
-        const own = !tool || region && window.AmrProps?.apart(tool.slice(5)) && !window.AmrProps.covers(tool.slice(5),px,py);
-        const hold = own ? region : inside ? tool : '';
+        const own = !prop || region && window.AmrProps?.apart(prop) && !window.AmrProps.covers(prop,px,py);
+        const hold = own ? region : inside ? 'tool-' + prop : '';
         drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: box.left, top: box.top, bounds: frameBounds(inCorner()), hold,
             lastX: e.clientX, lastY: e.clientY, lastAt: e.timeStamp, vx: 0, vy: 0, moved: false, held: false };
         drag.contact = {head:py >= 0 && py < .34, side:px < .5 ? 'left' : 'right',
@@ -692,8 +693,8 @@
             holdTimer = setTimeout(() => {
                 if (!drag || drag.moved || !animated() || important()) return;
                 if (!own) {
-                    if (tool !== ambient) return;
-                    const demo = window.AmrArt?.demonstration?.(tool.slice(5));
+                    if (window.AmrArt.host(ambient) !== prop) return;
+                    const demo = window.AmrArt.demonstration?.(prop);
                     if (!demo) return;
                     drag.held = true;
                     gesturePose(demo, 1700);

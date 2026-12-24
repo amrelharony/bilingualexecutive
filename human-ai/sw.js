@@ -9,7 +9,7 @@ const root = new URL('./',self.location)
 // Keep one complete interface for slow return visits. The chapter and Academy
 // data cache survives interface updates, but a previous worker must not be
 // able to overwrite a new module with a response from its own installation.
-const interfaceCache = 'human-ai-interface-v34'
+const interfaceCache = 'human-ai-interface-v35'
 const bundle = new Set([
   './', 'book.js', 'book.css', 'academy.js', 'academy.css', 'media.js',
   'mentor.js', 'mentor.css', 'mentor-answers.js', 'mentor-voice.js',
@@ -26,8 +26,8 @@ const shared = new Set([
   '/js/mascot/amr-props.js?v=1', '/js/mascot/amr-proportions.js?v=films-2',
   '/assets/amr-tilt.css?v=1', '/js/mascot/amr-tilt.js?v=2',
   '/js/mascot/amr-gyro.js?v=2', '/js/mascot/amr-gyro-art.js?v=5',
-  '/js/mascot/amr-skeleton.js?v=films-2', '/js/mascot/amr-stand.js?v=films-2',
-  '/js/mascot/amr-studio.js?v=films-2', '/js/mascot/amr-flow.js?v=2',
+  '/js/mascot/amr-skeleton.js?v=films-2', '/js/mascot/amr-stand.js?v=neck-1',
+  '/js/mascot/amr-studio.js?v=films-2', '/js/mascot/amr-flow.js?v=neck-1',
   '/js/mascot/amr-natural-voice.js?v=series-1',
   '/js/mascot/amr-link-qr.js', '/js/mascot/amr-senses.js?v=4', '/js/mascot/amr-carry.js?v=2',
   '/js/vendor/qrcode-generator-2.0.4.mjs'
