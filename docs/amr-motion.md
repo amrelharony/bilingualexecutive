@@ -16,7 +16,7 @@ We observed the Agile Toolkit mascot in a desktop browser and a phone-size touch
 | Download, copy or watch | We did not see this in the Agile mascot. | Download a book and he catches it. Copy a passage and he pockets a strip of paper. Open a trailer and he brings popcorn. |
 | Change the theme | We did not see this in the Agile mascot. | Switch between light and dark. He pulls the cord of a small lamp, off or on. |
 | Scroll fast, leave or return | We did not see this in the Agile mascot. | Race down a long page and the wind takes his blazer. Move the mouse out of the page and he waves goodbye. Come back to the tab after 12 seconds or more and he jumps for joy. |
-| Tap him three times quickly | Repeated taps produced other reactions. | Tap his portrait in the chat, or Amr himself on the author pages. He knocks on the other side of the glass. |
+| Tap him three times quickly | Repeated taps produced other reactions. | Tap him next to the open chat, or Amr himself on the author pages. He knocks on the other side of the glass. |
 | Use phone motion | After permission, controlled orientation and acceleration readings produced gaze changes, surprise, flight and a landing. | Open chat on a supported phone and select **Allow tilt**. **Not now** dismisses the offer. Both books remember the grant in this tab, and Settings can turn it off or enable it later. Hold it comfortably to set the starting angle, then tip it gently to guide his gaze. A sudden change can startle him. |
 
 ## While using a tool

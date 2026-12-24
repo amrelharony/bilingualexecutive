@@ -34,7 +34,8 @@ function chat() {
         }
     };
     const env = {document, panel, routeLabel, compactOptions, modeButton,
-        window:{visualViewport:{height:613,offsetTop:0},innerHeight:613},
+        window:{visualViewport:{height:613,offsetTop:0},innerHeight:613,innerWidth:390},
+        roomy:{matches:false}, standBeside(){},
         log:{}, input:{}, form:{hidden:false}, modeList:{}, back:{}, close:button(()=>true),
         syncFinder(){}, updateSend(){}};
     runInNewContext(section('  function updateViewport()', '  function updateShortcuts()') +

@@ -6,12 +6,15 @@ const rigReady = Promise.all([
   import('../js/mascot/amr-proportions.js?v=films-2'),
   import('../js/mascot/amr-skeleton.js?v=films-2'),
   // The figure at rest and the joins between drawings.
-  import('../js/mascot/amr-stand.js?v=look-1'),
-  import('../js/mascot/amr-studio.js?v=pose-1'),
+  import('../js/mascot/amr-stand.js?v=chat-1'),
+  import('../js/mascot/amr-studio.js?v=chat-1'),
   import('../js/mascot/amr-flow.js?v=look-1')
 ]).then(() => true, () => false)
 // Wait a moment for the living figure rather than swap drawings on screen.
 const standReady = Promise.race([rigReady, new Promise(resolve => setTimeout(resolve, 1500, false))])
+// Code that came later than that still brings him to life.
+let rigged = false
+rigReady.then(ready => { rigged = ready })
 const standing = 'motion/stand'
 
 // In chapter order. Each tool sheet has rest, reach, touch, use, done, show,
@@ -159,6 +162,18 @@ const sustained = {
   doze: film('sleep', '0123232323234', [700, 900, ...Array(10).fill(1500), 2300], 2),
   ...carried
 }
+
+// Beside the open chat. He speaks to the reader and opens his hand towards the
+// conversation, which is on his left. Nothing here holds the prop of a tool.
+const speech = [['talk', '13'], ['point-right', '5'], ['talk', '7435'], ['point-right', '5'], ['talk', '751']]
+const beside = {
+  ...gestures,
+  rest: clip(standing, '0', [], 0),
+  talk: {...reel([['talk', '13'], ['point-right', '65'], ['talk', '57']], [230, 560, 130, 980, 560, 260]), still:0},
+  guide: {...reel([['point-right', '123565'], ['talk', '7']], [100, 120, 620, 560, 130, 760, 240]), still:2},
+  explain: {...reel([['talk', '134'], ['point-right', '65'], ['talk', '7']], [240, 620, 620, 130, 860, 260]), still:1}
+}
+const discuss = {...reel(speech, [260, 480, 620, 170, 460, 560, 420, 560, 170, 480, 320], 0), still:0}
 
 function repertoire(chapter, view) {
   const tool = Object.hasOwn(directories, view)
@@ -419,6 +434,8 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
   let listening = false
   let current, timer, held, upgrade, press, rig, lastRelease, latest
   let ignoreClickUntil = 0, taps = 0, lastTap = -Infinity
+  // The side on which the open chat is, while he stands next to it.
+  let chat
   rigReady.then(ready => {
     if (ready && !destroyed && !document.hidden) {
       // The code came after the one-piece drawing. The living figure takes over.
@@ -509,8 +526,9 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
   async function play(pose) {
     if (destroyed || !Object.hasOwn(poses, pose) && !Object.hasOwn(sustained, pose)) return
     clearTimeout(timer)
-    const chosen = held ? sustained[held] : pose === 'rest' && listening && expressive() ? music : press?.pose === pose ? press.track : poses[pose]
-    const track = held in carried ? chosen : besideProp(chosen, poses.rest.beside)
+    const chosen = held ? chat && held === 'talk' ? discuss : sustained[held] :
+      pose === 'rest' && listening && expressive() ? music : press?.pose === pose ? press.track : chat && beside[pose] || poses[pose]
+    const track = held in carried || chat ? chosen : besideProp(chosen, poses.rest.beside)
     const request = current = { pose, held }
     const requested = performance.now()
     const [images, steady] = await Promise.all([gather(track), track.file === standing || track.beside ? standReady : true])
@@ -520,7 +538,7 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
       if (image && !destroyed && current === request) paint(new Map([[file, image]]), pose, clip(file, '0', [], 0), 0)
     }
     // Without the shared drawing code he stands the same way, drawn in one piece.
-    if (!steady) return plain(poses.rest.beside ? 'tools/' + poses.rest.beside : 'motion/breathe')
+    if (!steady && !rigged) return plain(poses.rest.beside && !chat ? 'tools/' + poses.rest.beside : 'motion/breathe')
     if (pose.startsWith('gyro-') && (performance.now()-requested>1800 || !turnAllowed())) return play('rest')
     if (images) paint(images, pose, track, 0)
     else if (pose !== 'rest') react('rest')
@@ -549,9 +567,9 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
       const beat = contactBeat(track)
       if (shown !== beat) return
       // Resume from the contact frame instead of raising his hand twice.
-      const request = current
-      gather(besideProp(track, poses.rest.beside)).then(images => {
-        if (images && !destroyed && current === request) paint(images, pose, besideProp(track, poses.rest.beside), beat)
+      const request = current, resumed = chat ? track : besideProp(track, poses.rest.beside)
+      gather(resumed).then(images => {
+        if (images && !destroyed && current === request) paint(images, pose, resumed, beat)
       })
     }
   }
@@ -559,12 +577,12 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
     if (event.button !== 0 || !event.isPrimary) return
     endPress(true)
     ignoreClickUntil = 0
-    if (!expressive() || button.inert || held || button.closest?.('#mentor-chat')) return
+    if (!expressive() || button.inert || held) return
     const box = sprite.getBoundingClientRect()
     const x = (event.clientX-box.left)/box.width, y = (event.clientY-box.top)/box.height
-    const beside = poses.rest.beside
+    const prop = chat ? undefined : poses.rest.beside
     // A hold on the prop shows what the tool does. Anywhere else is for him.
-    const pose = window.AmrProps?.covers(beside,x,y) ? 'bench-test' : pressPose(x,y,rig,beside)
+    const pose = window.AmrProps?.covers(prop,x,y) ? 'bench-test' : pressPose(x,y,rig,prop)
     // Warm the exact contact sheet inside the hold delay, never on scroll.
     load(poses[pose].file)
     const controller = new AbortController()
@@ -801,6 +819,17 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
     carry(pose) {
       if (pose) react(pose, {hold:true})
       else if (held in carried) react('rest')
+    },
+    // He has stepped to the side of the open chat ('right', 'left' or 'below'),
+    // or back to his place on the page.
+    converse(side) {
+      if (destroyed || chat === side) return
+      endPress(true)
+      chat = side
+      if (side) button.dataset.amrBeside = side
+      else delete button.dataset.amrBeside
+      if (held === 'doze' || held in carried) held = undefined
+      if (!document.hidden && (!current || current.pose === 'rest')) play(held || 'rest')
     },
     ready: pose => gather(sustained[pose] || poses[pose]),
     // Headphones stay on between other gestures while a recording plays.

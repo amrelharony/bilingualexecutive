@@ -69,6 +69,10 @@
     const frozen=new WeakMap();
     const posture=new WeakMap();
     const clamp=n=>Math.min(1,Math.max(-1,n));
+    // Beside an open chat he is turned to it. He follows the pointer there and
+    // now and then looks back at the reader, never away from the chat or up.
+    const homes={right:[.5,.08],left:[-.5,.08],below:[0,.62]};
+    const toward=(value,home)=>home ? Math.sign(home)*Math.max(0,value*Math.sign(home)) : value;
     let target, clock=0, image;
     function point(e) {
         if (e.type==='focusin') {
@@ -101,6 +105,12 @@
         const r=follow && !count && s.canvas.getBoundingClientRect();
         const x=count ? -.65+count*.15 : r ? clamp((target.x-r.left-r.width/2)/Math.max(90,r.width*1.8)) : lean;
         const y=count ? .82 : r ? clamp((target.y-r.top-r.height*.21)/Math.max(95,r.height)) : 0;
+        if (s.home && !count) {
+            const [homeX,homeY]=s.home;
+            // The pointer moves his eyes a little around the chat.
+            turn(s,now,r && homeX ? homeX+.3*toward(x-homeX,homeX) : homeX+(homeX ? 0 : .5*x),homeY+(r ? .3*Math.max(0,y) : 0));
+            return;
+        }
         turn(s,now,x,y);
     }
     // The eyes go first, then the head, then the shoulders.
@@ -176,7 +186,8 @@
         sprite.appendChild(canvas);
         const tracking=sprite.closest('.amr-page-figure');
         const startTime=performance.now();
-        const state={canvas,pose:cell.beside || waiting.includes(pose) ? 'living' : pose,look:!cell.beside && looks[pose],g,tracking,beside:cell.beside,prop,host:sprite.closest('.amr-figure'),still,eyeX:0,eyeY:0,headX:0,headY:0,bodyX:0,bodyY:0,
+        const home=homes[sprite.closest('[data-amr-beside]')?.dataset.amrBeside];
+        const state={canvas,home,pose:cell.beside || waiting.includes(pose) ? 'living' : pose,look:!cell.beside && looks[pose],g,tracking,beside:cell.beside,prop,host:sprite.closest('.amr-figure'),still,eyeX:home?.[0] || 0,eyeY:home?.[1] || 0,headX:home?.[0] || 0,headY:home?.[1] || 0,bodyX:home?.[0] || 0,bodyY:0,
             last:startTime-31,start:startTime,visible:false};
         const before=posture.get(sprite);
         if (!still && before) window.AmrStand.inherit(state,before);
