@@ -236,12 +236,12 @@
     <!-- Tailwind theme (colors/shadows/fonts/animations) now lives in tailwind.config.js
          and is compiled into dist/tailwind.css. -->
 
-    <script src="/js/series-theme.js"></script>
-    <link rel="stylesheet" href="/assets/amr-network.css?v=mobile-2">
-    <script defer src="/js/amr-network.js"></script>
-    <script defer src="/js/series-shelf.js"></script>
-    <script async src="/js/series-art.js?v=8"></script>
-    <script async src="/js/series-tilt.js?v=1"></script>
+    <script src="js/series-theme.js"></script>
+    <link rel="stylesheet" href="assets/amr-network.css?v=mobile-3">
+    <script defer src="js/amr-network.js"></script>
+    <script defer src="js/series-shelf.js"></script>
+    <script async src="js/series-art.js?v=8"></script>
+    <script async src="js/series-tilt.js?v=1"></script>
     <style>
         /* The cover can be read while the rest of the toolkit initializes. */
         html[data-opening] #landing-page[x-cloak] { display:block!important }
@@ -347,7 +347,7 @@
         if(!window.isSeriesHome)return;
         const root=document.documentElement;
         root.dataset.opening='';
-        window.seriesScene={name:'city',file:fetch('/assets/plates/city-relief'+(matchMedia('(max-width:600px)').matches?'-small':'')+'.webp?v=4')};
+        window.seriesScene={name:'city',file:fetch('assets/plates/city-relief'+(matchMedia('(max-width:600px)').matches?'-small':'')+'.webp?v=4')};
         let pending;
         const onClick=event=>{
             const button=event.target.closest('#landing-page button');

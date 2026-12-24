@@ -45,6 +45,8 @@ browser makes a single request instead of ~177.
 **Both `dist/*` files are committed** so the site stays styled and functional on
 pure-static hosts that don't run a build (e.g. the GitHub Pages mirror). Rebuild and
 commit them after changing markup/classes, the Tailwind config, or any `js/**` file.
+The mirror keeps the site in a folder, so pages reach their files and each other with
+relative addresses (`../assets/…`, not `/assets/…`).
 On Vercel, `npm run build` runs automatically (`buildCommand` in `vercel.json`), so
 production always gets fresh artifacts.
 

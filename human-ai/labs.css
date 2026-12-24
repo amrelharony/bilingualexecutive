@@ -117,7 +117,7 @@
   #library-list > .modes a,#labs > .modes a { font-size:.78rem; }
 }
 @media print {
-  .lab-local,.mast,.book-footer,.modes,.lab-top,.lab-actions,.lab-status,.lab-guide,.lab-next :is(a,button,small,textarea),.lab-check input { display:none; }
+  .lab-model,.lab-local,.mast,.book-footer,.modes,.lab-top,.lab-actions,.lab-status,.lab-guide,.lab-next :is(a,button,small,textarea),.lab-check input { display:none; }
   .lab-paper,.lab-next { padding:0; border:none; }
   .lab-output { display:block; }
   .lab-lines,.lab-point,.lab-metrics { break-inside:avoid; }
@@ -127,8 +127,10 @@
 .route-loading { padding:1.2rem 0; color:var(--muted); }
 .route-loading a { display:inline-block; padding:.75rem; }
 
-.night-reading #labs { --accent:var(--teal); --soft:var(--tint) }
-.night-reading #labs[data-collection="forge"] { --accent:#ffc183; --soft:var(--warm) }
-.night-reading .lab-track span { background:var(--teal) }
-.night-reading .lab-track span.negative { background:var(--alert) }
+@media screen {
+  .night-reading #labs { --accent:var(--teal); --soft:var(--tint) }
+  .night-reading #labs[data-collection="forge"] { --accent:#ffc183; --soft:var(--warm) }
+  .night-reading .lab-track span { background:var(--teal) }
+  .night-reading .lab-track span.negative { background:var(--alert) }
+}
 .lab-model { margin-top:1.35rem; }

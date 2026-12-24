@@ -65,7 +65,7 @@
       const chapter = Number(address.get('chapter'))
       const scene = chapter > 0 && chapter < 14 ? 'b2-' + String(chapter).padStart(2,'0') :
         ['tools','academy','radar','forge'].includes(route) ? 'b2-' + route : 'machine'
-      window.seriesScene = {name:scene, file:fetch('/assets/plates/' + scene + '-relief' + (matchMedia('(max-width: 600px)').matches ? '-small' : '') + '.webp?v=4')}
+      window.seriesScene = {name:scene, file:fetch('../assets/plates/' + scene + '-relief' + (matchMedia('(max-width: 600px)').matches ? '-small' : '') + '.webp?v=4')}
     }
   </script>
   <link rel="stylesheet" href="../assets/series-art.css?v=9">
@@ -256,14 +256,14 @@
         "@id": "https://bilingualexecutive.amrelharony.com/human-ai/#breadcrumbs"
       }
     </script>
-  <link rel="stylesheet" href="/assets/amr-tilt.css?v=1">
-  <script defer src="/js/mascot/amr-gyro.js?v=2"></script>
-  <script defer src="/js/mascot/amr-gyro-art.js?v=5"></script>
-  <script defer src="/js/mascot/amr-tilt.js?v=2"></script>
+  <link rel="stylesheet" href="../assets/amr-tilt.css?v=1">
+  <script defer src="../js/mascot/amr-gyro.js?v=2"></script>
+  <script defer src="../js/mascot/amr-gyro-art.js?v=5"></script>
+  <script defer src="../js/mascot/amr-tilt.js?v=2"></script>
   <script type="module" src="book.js"></script>
-    <script src="/js/series-theme.js"></script>
-    <link rel="stylesheet" href="/assets/amr-network.css?v=mobile-2">
-    <script defer src="/js/amr-network.js"></script>
+    <script src="../js/series-theme.js"></script>
+    <link rel="stylesheet" href="../assets/amr-network.css?v=mobile-3">
+    <script defer src="../js/amr-network.js"></script>
 </head>
 <body>
   <a class="skip" href="#content">Skip to content</a>
@@ -294,11 +294,11 @@
     </div>
   </div>
     <header class="mast">
-        <a href="/?welcome=1" class="imprint library">All books</a>
+        <a href="../?welcome=1" class="imprint library">All books</a>
         <nav aria-label="Books and author">
-            <a href="/the-bilingual-executive/">Book 1</a>
-            <a href="/human-ai/" aria-current="page">Book 2</a>
-            <a href="/amr-elharony/">Author</a>
+            <a href="../the-bilingual-executive/">Book 1</a>
+            <a href="./" aria-current="page">Book 2</a>
+            <a href="../amr-elharony/">Author</a>
         </nav>
     </header>
   <div id="boot" data-nosnippet>

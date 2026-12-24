@@ -27,7 +27,7 @@ async function join() {
   menu.id = 'amr-visitor-menu'
   menu.hidden = true
   menu.append(note('strong', '', 'What would you like to read?'))
-  for (const [text, href] of [['Book 2, free to read', '/human-ai/'], ['Book 1 and its tools', '/?section=ebook']]) {
+  for (const [text, href] of [['Book 2, free to read', '../human-ai/'], ['Book 1 and its tools', '../?section=ebook']]) {
     const link = note('a', '', text)
     link.href = href
     menu.append(link)

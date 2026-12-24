@@ -71,10 +71,10 @@ test('The public Book 2 cache skips private or unrelated resources',()=>{
 })
 
 test('Mobile navigation bypasses stale day-long CSS caches, including offline readers',async()=>{
-  const url = '../assets/amr-network.css?v=mobile-2'
+  const url = '../assets/amr-network.css?v=mobile-3'
   for(const path of ['index.html','human-ai/index.html','amr-elharony/index.html','the-bilingual-executive/index.html']){
     const file = readFileSync(new URL('../'+path,import.meta.url),'utf8')
-    assert.ok(file.includes('href="'+url.slice(2)+'"'),path)
+    assert.ok(file.includes('href="'+(path==='index.html' ? url.slice(3) : url)+'"'),path)
   }
   const cached = new Response('saved stylesheet')
   const w = worker(cached, new URL(url,root).href)
@@ -184,11 +184,11 @@ test('Book 2 restores missing interface files together without using legacy scri
   const waitUntil = job=>pending.push(job)
   handlers.install({waitUntil})
   await assert.rejects(pending.pop(),/Missing book download/)
-  assert.equal(stores.get('human-ai-interface-v34').size,0)
+  assert.equal(stores.get('human-ai-interface-v35').size,0)
   landing += '<a href="leading-human-ai-teams.pdf" download>Download PDF</a>'
   handlers.install({waitUntil})
   await Promise.all(pending)
-  const snapshot = stores.get('human-ai-interface-v34')
+  const snapshot = stores.get('human-ai-interface-v35')
   assert.ok(snapshot.has(root) && snapshot.has(root+'labs.js') && snapshot.has(root+'scene.js') && snapshot.has(root+'mentor.js'))
   const size = snapshot.size
   const read = file=>{

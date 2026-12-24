@@ -9,7 +9,7 @@ const root = new URL('./',self.location)
 // Keep one complete interface for slow return visits. The chapter and Academy
 // data cache survives interface updates, but a previous worker must not be
 // able to overwrite a new module with a response from its own installation.
-const interfaceCache = 'human-ai-interface-v34'
+const interfaceCache = 'human-ai-interface-v35'
 const bundle = new Set([
   './', 'book.js', 'book.css', 'academy.js', 'academy.css', 'media.js',
   'mentor.js', 'mentor.css', 'mentor-answers.js', 'mentor-voice.js',
@@ -22,7 +22,7 @@ const shared = new Set([
   '/assets/amr-279/face.webp', '/assets/amr-279/limbs.webp',
   '/assets/amr-279/react-day.webp', '/assets/amr-279/react-glad.webp', '/assets/amr-279/react-trouble.webp',
   '/assets/series-art.css?v=9', '/js/series-art.js?v=8', '/js/series-tilt.js?v=1', '/js/series-model.js?v=2', '/js/card-turn.js?v=1',
-  '/assets/amr-network.css?v=mobile-2', '/js/amr-network.js', '/js/series-theme.js',
+  '/assets/amr-network.css?v=mobile-3', '/js/amr-network.js', '/js/series-theme.js',
   '/js/mascot/amr-props.js?v=1', '/js/mascot/amr-proportions.js?v=films-2',
   '/assets/amr-tilt.css?v=1', '/js/mascot/amr-tilt.js?v=2',
   '/js/mascot/amr-gyro.js?v=2', '/js/mascot/amr-gyro-art.js?v=5',
@@ -34,9 +34,9 @@ const shared = new Set([
 ])
 const atlas = /^\/assets\/companion\/(?:[a-z0-9-]+\/)?[a-z0-9-]+\.webp$/
 const portrait = /^\/assets\/amr-279\/poses\/amr-(?:0[1-9]|[1-7]\d)-[a-z0-9-]+\.webp$/
-const plate = /^\/assets\/plates\/(?:b2-(?:(?:0[1-9]|1[0-3])(?:-close)?|tools|academy|radar|forge)|storey-[1-5])(?:(?:-small)?\.webp|-relief(?:-small)?\.webp\?v=4)$/
+const plate = /^\/assets\/plates\/(?:b2-(?:(?:0[1-9]|1[0-3])(?:-close)?|tools|academy|radar|forge)|machine|storey-[1-5])(?:(?:-small)?\.webp|-relief(?:-small)?\.webp\?v=4)$/
 const figure = /^chapters\/(?:0[1-9]|1[0-3])-\d+\.png$/
-const asset = /^(?:[a-z0-9-]+\.(?:js|css)|extras\/index\.json|(?:chapters|extras)\/\d\d\.html|study\/\d\d\.json)$/
+const asset = /^(?:[a-z0-9-]+\.(?:js|css)|cover-640\.webp|extras\/index\.json|(?:chapters|extras)\/\d\d\.html|study\/\d\d\.json)$/
 
 function target(request) {
   if (request.method !== 'GET' || request.headers.has('range') || request.headers.has('authorization')) return
@@ -59,8 +59,8 @@ function eligible(response, key) {
   if (path.endsWith('.webp')) return type.includes('image/webp')
   if (path.endsWith('.png')) return type.includes('image/png')
   if (path.endsWith('.js') || path.endsWith('.mjs')) return type.includes('javascript')
-  if (key.endsWith('.json')) return type.includes('json')
-  if (key.endsWith('.css')) return type.includes('text/css')
+  if (path.endsWith('.json')) return type.includes('json')
+  if (path.endsWith('.css')) return type.includes('text/css')
   return type.includes('text/html')
 }
 
@@ -91,7 +91,11 @@ self.addEventListener('install',event=>{
 })
 
 self.addEventListener('activate',event=>{
-  event.waitUntil(Promise.all(['human-ai-interface-v2','human-ai-interface-v3','human-ai-interface-v4','human-ai-interface-v5','human-ai-interface-v6','human-ai-interface-v7','human-ai-interface-v8','human-ai-interface-v9','human-ai-interface-v10','human-ai-interface-v11'].map(name=>caches.delete(name))).catch(()=>{}))
+  // Every earlier release left a whole interface behind. Remove only the caches of Book 2.
+  const current = [cacheName, interfaceCache, artCache]
+  event.waitUntil(caches.keys().then(names=>Promise.all(names
+    .filter(name=>name.startsWith('human-ai-') && !current.includes(name))
+    .map(name=>caches.delete(name)))).catch(()=>{}))
 })
 
 // Browser storage can disappear even between activation and the first
