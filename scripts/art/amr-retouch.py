@@ -5,6 +5,7 @@
 - motion/carry: his jacket collar stood up while he hung in the air. The flat
   collar of the last drawing on that sheet takes its place, fitted to each pose.
   The falling drawing loses the part of the collar that rides up.
+  Only pages opened before the six newer sheets still ask for this one.
 - motion/look-up-down: a shorter neck in the drawing that looks straight up.
 
 Every run starts from the sheets as they were in SOURCE, so it can be repeated.

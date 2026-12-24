@@ -64,10 +64,18 @@ export function mountCarry(button, figure, {onLift} = {}) {
     const drift = lift ? clamp(x + speed * duration, lift.min, lift.max) - x : 0
     button.dataset.carried = 'air'
     figure.carry('fall')
-    animate(duration, t => place(x + drift * t, y + height * t * t), () => {
+    let reaching = false
+    animate(duration, t => {
+      place(x + drift * t, y + height * t * t)
+      // From higher up there is time to reach for the floor.
+      if (!reaching && duration > 300 && duration * (1 - t) < 130) {
+        reaching = true
+        figure.carry('fall-end')
+      }
+    }, () => {
       button.dataset.carried = 'floor'
       figure.carry('touch-down')
-      timer = setTimeout(() => Math.abs(at.x) < 6 ? settle() : walk(settle), 330)
+      timer = setTimeout(() => Math.abs(at.x) < 6 ? settle() : walk(settle), 420)
     })
     lift = undefined
   }
@@ -95,9 +103,11 @@ export function mountCarry(button, figure, {onLift} = {}) {
   })
   function begin() {
     lift.moved = true
+    lift.swung = false
     button.dataset.carried = 'air'
     onLift?.()
     figure.carry('lifted')
+    for (const pose of ['drag-left', 'drag-right', 'fall', 'touch-down']) figure.ready(pose)
     figure.ready('set-off-left')
     figure.ready('halt-left')
   }
@@ -116,7 +126,8 @@ export function mountCarry(button, figure, {onLift} = {}) {
     lift.lastY = event.clientY
     lift.at = event.timeStamp
     clearTimeout(lift.still)
-    if (Math.abs(stepX) <= Math.abs(stepY) * .55) { figure.carry('lifted'); return }
+    if (Math.abs(stepX) <= Math.abs(stepY) * .55) { figure.carry(lift.swung ? 'held' : 'lifted'); return }
+    lift.swung = true
     const side = stepX < 0 ? 'left' : 'right'
     figure.carry((Math.abs(lift.speed) > 1.1 ? 'swing-' : 'drag-') + side)
     lift.still = setTimeout(() => figure.carry('dangle-' + side), 120)

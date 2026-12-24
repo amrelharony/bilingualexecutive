@@ -19,7 +19,7 @@
     function register(atlas, names, cols = 4, file = 'amr-' + atlas) {
         names.forEach((frame, slot) => {
             const rows = names.length/cols;
-            frames.set(frame,{frame,atlas,url:new URL('assets/companion/'+file+'.webp?v=figure-5',document.baseURI).href,
+            frames.set(frame,{frame,atlas,url:new URL('assets/companion/'+file+'.webp?v=figure-6',document.baseURI).href,
                 file,index:slot,cols,size:cols*100+'% '+rows*100+'%',
                 position:slot%cols*100/(cols-1)+'% '+Math.floor(slot/cols)*100/(rows-1)+'%'});
         });
@@ -150,7 +150,7 @@
     const host = pose => Object.hasOwn(hosts, pose) ? hosts[pose] : /^tool-(?!(?:input|result)$)(.+)/.exec(pose)?.[1] || '';
     const placed = new WeakMap(), locals = new Map();
     const turns = /^(?:spin|look-around)$/;
-    const carried = /^(?:walk|set-off|halt|lifted|drag|swing|dangle|fly|fall|land|touch-down)/;
+    const carried = /^(?:light-|steady-|strong-)?(?:walk|set-off|halt|lifted|held|drag|swing|dangle|fly|fall|land|touch-down)/;
     function settle(sprite, pose, activity) {
         const id = activity?.tool || host(pose);
         if (id) placed.set(sprite, id);
@@ -279,9 +279,9 @@
     // printed in the artist's notes, 1 to 8. They bring their own eyes, hands
     // and ground line, so the joint map and the portraits leave them alone.
     // Most begin and end in the pose of the standing figure.
-    for (const sheet of ['carry','sleep','headphones','scroll-rush','download-catch','copy-quote',
+    for (const sheet of ['picked-up','swing-left','swing-right','fall','thrown','land','sleep','headphones','scroll-rush','download-catch','copy-quote',
         'light-switch','trailer-popcorn','goodbye-return','lean-look','tap-glass',
-        'breathe','fidget','hands-free','look-left','look-right','look-up-down','turn-to-walk','walk-a','walk-b','stop-walking',
+        'breathe','fidget','hands-free','look-left','look-right','look-up-down','look-straight-up','look-up-left','look-up-right','follow-overhead','turn-to-walk','walk-a','walk-b','stop-walking',
         'wave','point-left','point-right','talk','listen-think','pleased-concerned','follow-slider','watch-typing',
         'press-button','wait-result','good-result','check-again','pick-up-put-down','step-aside','pat','high-five',
         'tickle','startle','coffee','read-write','jump-for-joy','sit-and-read',
@@ -292,18 +292,25 @@
         const cells = shots(sheet, order).map(([name, n]) => frames.get('film-' + name + '-' + n));
         clips.set(pose, { cells, timing, loop, still, mirror, film:true, ...rest });
     }
-    // Held by the collar. His legs trail the hand, then swing until they settle.
-    film('lifted', 'carry', '133234', [260,190,420,300,420,300], { loop:2, still:1 });
-    for (const [side, trail, swing] of [['right','2','4'], ['left','4','2']]) {
-        film('drag-' + side, 'carry', '3' + trail, [150,260], { loop:0, still:1 });
-        film('swing-' + side, 'carry', trail, [400]);
-        film('dangle-' + side, 'carry', trail + '3' + swing + '3' + trail + '3' + swing + '3' + trail + '3' + swing + '3',
-            [80,95,250,110,230,125,210,150,560,380,560,900], { loop:8 });
-        film('fly-' + side, 'carry', trail + '5', [150,400], { still:1 });
+    // Picked up he looks at the hand, finds no floor under his feet and starts
+    // to enjoy it. When he only moves up or down after that, he just hangs.
+    film('lifted', 'picked-up', '2345678', [170,150,420,520,380,900,1100], { loop:5, still:5 });
+    film('held', 'picked-up', '78', [900,1100], { loop:0 });
+    // His legs trail the hand. When it stops they swing past the middle, a
+    // little less each time, until he hangs straight down.
+    for (const [side, trail, swing] of [['right','swing-left','swing-right'], ['left','swing-right','swing-left']]) {
+        film('drag-' + side, trail, '2343', [90,170,280,210], { loop:1, still:1 });
+        film('swing-' + side, trail, '3456', [60,75,220,220], { loop:2, still:2 });
+        film('dangle-' + side, '', trail + ':5432 ' + swing + ':123432 ' + trail + ':12332 ' + swing + ':1221 picked-up:78',
+            [90,70,60,55, 50,60,85,140,90,70, 55,75,110,120,90, 75,150,170,520, 900,1100], { loop:19, still:18 });
+        // The sheet flies to the left.
+        film('fly-' + side, 'thrown', '2345678', [55,65,170,140,80,90,200], { still:2, mirror:side === 'right' });
     }
-    film('fall', 'carry', '5', [400]);
-    film('land', 'carry', '678', [150,140,650], { still:2 });
-    film('touch-down', 'carry', '67', [170,400], { still:1 });
+    // Arms up, legs running, then both hands and feet reach for the floor.
+    film('fall', 'fall', '23456', [70,75,95,130,130], { loop:3, still:2 });
+    film('fall-end', 'fall', '78', [60,200], { still:1 });
+    film('touch-down', 'land', '12345', [45,55,130,90,200], { still:1 });
+    film('land', 'land', '12345678', [50,60,130,90,120,330,110,200], { still:5 });
     // Two steps in thirteen drawings. He turns before the first and closes his
     // feet after the last. amr-page.js moves him at the speed of his shoes.
     const steps = 'walk-a:45678 walk-b:234567 walk-a:23', pace = Array(13).fill(62);
@@ -338,6 +345,8 @@
         for (const [level, look] of [['up',3],['middle',4],['down',5]])
             film('spot-' + side + '-' + level, 'lean-look', '12' + look + '678', [110,160,560,760,480,360],
                 { still:2, mirror:side === 'right' });
+    // Without the standing figure these two show him looking up to a side.
+    for (const side of ['left','right']) film('look-up-' + side, 'look-up-' + side, '1456', [70,100,140,360], { still:3 });
     clip('coffee', 'coffee', [380,230,300,420,560,300,360,380], { still:3 });
     clip('lunch', 'lunch', [420,245,300,440,520,340,420,380], { still:3 });
     clip('thinking', 'think', [185,175,205,290,260,210,280,320], { loop:2 });
@@ -384,9 +393,11 @@
         for (const level of ['up','middle','down'])
             film('point-' + side + '-' + level, 'point-' + side, '23456', [100,120,620,620,700], { still:2 });
     }
-    film('look-up', 'look-up-down', '23', [110,360], { still:1 });
+    film('look-up', 'look-straight-up', '235', [90,110,360], { still:2 });
+    // Something passes over him. He follows it from one side to the other.
+    film('watch-overhead', '', 'look-left:23 follow-overhead:12345678 look-right:432', [90,110,520,240,240,220,220,240,240,560,240,110,100], { still:5 });
     film('look-down', 'look-up-down', '67', [110,360], { still:1 });
-    film('glance-up', 'look-up-down', '2345', [130,900,160,160], { still:1 });
+    film('glance-up', 'look-straight-up', '2345678', [90,100,150,820,560,120,110], { still:3 });
     film('curious', 'listen-think', '2348', [420,360,700,240], { still:0 });
     film('lean-in', 'listen-think', '12', [80,560], { still:1 });
     film('curious-return', 'listen-think', '348', [300,520,240], { still:1 });
@@ -517,7 +528,7 @@
             'life/play':'talk:1 lean-look:3 lean-look:3 step-aside:3 ....',
             'life/habits':'coffee:2345 ....',
             'life/physical':'talk:1 scroll-rush:52 talk:8 scroll-rush:2358',
-            'amr-motion-eyes-up':'look-up-down:12343432',
+            'amr-motion-eyes-up':'look-straight-up:12356788',
             'amr-motion-eyes-down':'look-up-down:16767676',
             'amr-motion-attention':'look-left:1234 look-right:1234',
             'amr-motion-poke':'tickle:1 fidget:5 tickle:3543 step-aside:3 tickle:8',

@@ -236,7 +236,7 @@
     // Nobody stands like a statue. Between the scenes he shifts his weight, puts
     // his hands in his pockets, sets a cuff right or looks around. None of it is an invitation,
     // so it never counts as one and never delays a scene.
-    const smallActs = ['shift-weight','glance-left','hands-free','shift-weight','glance-up','fidget','shift-weight','glance-right','straighten'];
+    const smallActs = ['shift-weight','glance-left','hands-free','shift-weight','glance-up','fidget','shift-weight','glance-right','watch-overhead','straighten'];
     let smallTimer, smallTurn = Math.floor(Math.random()*smallActs.length), nextScene = 0;
     function small() {
         clearTimeout(smallTimer);

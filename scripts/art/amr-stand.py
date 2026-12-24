@@ -31,14 +31,22 @@ HEADS = {
     'front': ('look-up-down', 0),
     'left-1': ('look-left', 1), 'left-2': ('look-left', 5), 'left-3': ('look-left', 4), 'left-4': ('look-left', 3),
     'right-1': ('look-right', 1), 'right-2': ('look-right', 5), 'right-3': ('look-right', 4), 'right-4': ('look-right', 3),
-    'up-1': ('look-up-down', 1), 'up-2': ('look-up-down', 2), 'down-1': ('look-up-down', 5), 'down-2': ('look-up-down', 6),
+    'up-1': ('look-straight-up', 2), 'up-2': ('look-straight-up', 4), 'down-1': ('look-up-down', 5), 'down-2': ('look-up-down', 6),
     'down-left-1': ('follow-slider', 2), 'down-left-2': ('follow-slider', 1),
     'down-right-1': ('follow-slider', 4), 'down-right-2': ('follow-slider', 5),
     'pleased': ('pleased-concerned', 2), 'grin': ('wave', 3), 'laugh': ('startle', 6), 'worry': ('pleased-concerned', 5),
     'surprise': ('wait-result', 6), 'curious': ('listen-think', 1), 'brows': ('press-button', 6),
     'weigh': ('wait-result', 3), 'proud': ('listen-think', 3), 'content': ('pat', 2),
-    'up-left-1': ('flag-wave', 2), 'up-left-2': ('kite', 3), 'up-right-1': ('reach-high', 1), 'up-right-2': ('reach-high', 2),
+    'up-left-1': ('follow-overhead', 3), 'up-left-2': ('follow-overhead', 2),
+    'up-left-3': ('look-up-left', 3), 'up-left-4': ('look-up-left', 4), 'up-left-5': ('look-up-left', 5),
+    'up-right-1': ('follow-overhead', 4), 'up-right-2': ('follow-overhead', 5),
+    'up-right-3': ('look-up-right', 3), 'up-right-4': ('look-up-right', 4), 'up-right-5': ('look-up-right', 5),
 }
+NECK = ('look-up-down', 2)  # the drawing that shows most of his neck
+# In these the jacket is drawn a little browner, closer to his skin.
+BROWN = {'look-up-left', 'look-up-right', 'look-straight-up', 'follow-overhead'}
+# The drawings that show his face from the front, where it isn't the first and the last.
+FRONTS = {'follow-overhead': (3, 4)}
 FACE_WIDTH = 113      # from ear to ear in a front drawing, the same for every sheet
 SQUARE = (229.9, 212) # the middle of the pocket square on the reference's jacket
 ARM = [(250, 640), (352, 640), (368, 700), (371, 745), (366, 790), (357, 840), (358, 868), (371, 908),
@@ -157,12 +165,12 @@ def drawing(sheet, n):
     return np.asarray(image.crop((x, y, x + 384, y + 512))).astype(np.float32)
 
 
-def find_head(a):
+def find_head(a, brown=False):
     """Head and neck: everything that is not shirt, jacket or pocket square."""
     r, g, b, alpha = (a[..., k] for k in range(4))
     solid, least = alpha > 120, a[..., :3].min(2)
     below = np.arange(512)[:, None] >= 150
-    cloth = solid & below & ((least > 165) & (r - b < 52) | (b < .53 * g) & (g > .8 * r) & (g > 38) | (g > r + 25) & (b > r + 15))
+    cloth = solid & below & ((least > 165) & (r - b < 52) | (b < .53 * g) & (g > (.68 if brown else .8) * r) & (g > 38) | (g > r + 25) & (b > r + 15))
     skin = (r - g > 10) & (g < .87 * r) & (r > 45) & ~cloth & ~((least > 150) & (r - b < 62))
     mask = (alpha > 40) & ~nd.binary_closing(cloth, iterations=1)
     mask[172:] &= skin[172:]
@@ -181,7 +189,7 @@ def find_head(a):
 
 def face_scale(sheet, known={}):
     if sheet not in known:
-        wide = [np.ptp(np.nonzero(find_head(drawing(sheet, n)).any(0))[0]) + 1 for n in (0, 7)]
+        wide = [np.ptp(np.nonzero(find_head(drawing(sheet, n), sheet in BROWN).any(0))[0]) + 1 for n in FRONTS.get(sheet, (0, 7))]
         known[sheet] = FACE_WIDTH / np.mean(wide)
     return known[sheet]
 
@@ -206,8 +214,8 @@ def place(a, scale, dx, dy):
 
 def add_neck(torso):
     """His own neck in an open collar, from the drawing in which he looks up."""
-    a = drawing(*HEADS['up-2'])
-    mask, scale = find_head(a), face_scale(HEADS['up-2'][0])
+    a = drawing(*NECK)
+    mask, scale = find_head(a), face_scale(NECK[0])
     x, low, sx, sy = collar(a, mask)
     dx, dy = SQUARE[0] - sx * scale, SQUARE[1] - sy * scale
     drawn = place(a, scale, dx, dy)
@@ -240,7 +248,7 @@ def bake(reference):
     top, bottom = np.where(alpha > .5)[0].min(), 1404
     scale = TALL / (bottom - top)
     ox, oy = 192 - (329 + 670) / 2 * MARK * scale, SOLE - bottom * scale
-    atlas, spec = Image.new('RGBA', (1024, 1012)), {}
+    atlas, spec = Image.new('RGBA', (1024, 1206)), {}
 
     def put(image, x, y, name, at):
         atlas.paste(image, (x, y))
@@ -273,7 +281,7 @@ def bake(reference):
 
     for name, (sheet, n) in HEADS.items():
         a = drawing(sheet, n)
-        mask, size = find_head(a), face_scale(sheet)
+        mask, size = find_head(a, sheet in BROWN), face_scale(sheet)
         px, py, sx, sy = collar(a, mask)
         dx = ((low[0] - px * size) + (SQUARE[0] - sx * size)) / 2
         dy = ((low[1] - py * size) + (SQUARE[1] - sy * size)) / 2
