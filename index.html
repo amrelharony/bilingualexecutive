@@ -10823,7 +10823,7 @@ END-IF."></textarea>
                                 <label :for="$id('forge-storyboard-f-dashboardstatus')" class="text-[9px] font-mono text-slate-500 uppercase block mb-1">Dashboard Status</label>
                                 <select :id="$id('forge-storyboard-f-dashboardstatus')" x-model="f.dashboardStatus" class="w-full bg-white/5 border border-white/10 text-white p-1.5 rounded">
                                     <template x-for="s in statusScale" :key="s.value">
-                                        <option :value="s.value" x-text="s.label"></option>
+                                        <option :value="s.value" :selected="f.dashboardStatus === s.value" x-text="s.label"></option>
                                     </template>
                                 </select>
                             </div>
@@ -10903,7 +10903,7 @@ END-IF."></textarea>
                                 <label :for="$id('forge-three-r-r-archetype')" class="text-[9px] font-mono text-slate-500 uppercase">Archetype</label>
                                 <select :id="$id('forge-three-r-r-archetype')" x-model="r.archetype" @change="applyArchetype(r)" class="w-full bg-white/5 border border-white/10 text-white p-1.5 rounded">
                                     <template x-for="a in roleArchetypes" :key="a.name">
-                                        <option :value="a.name" x-text="a.name"></option>
+                                        <option :value="a.name" :selected="r.archetype === a.name" x-text="a.name"></option>
                                     </template>
                                 </select>
                             </div>
@@ -10961,7 +10961,7 @@ END-IF."></textarea>
                         <div class="bg-white/5 border border-white/10 rounded-xl p-4">
                             <div class="font-mono text-[10px] text-slate-500 uppercase mb-3 font-bold border-b border-white/10 pb-2">Per-Role Breakdown</div>
                             <div class="space-y-2 text-xs">
-                                <template x-for="b in result.breakdown" :key="b.label">
+                                <template x-for="(b, i) in result.breakdown" :key="i">
                                     <div class="flex items-center justify-between rounded p-2" :class="b.bg">
                                         <span class="text-slate-200" x-text="b.label"></span>
                                         <span class="font-mono font-bold" :class="b.color" x-text="b.decision + ' · ' + b.headcount + ' FTE'"></span>
@@ -13306,7 +13306,7 @@ END-IF."></textarea>
             </div>
             <div class="grid grid-cols-2 gap-2">
               <label class="forge-inline-field"><span class="forge-phone-only">Refresh frequency</span><select aria-label="Refresh frequency" x-model="inputs.newNode.refreshFreq" class="bg-white/5 border border-white/10 text-white w-full p-1.5 rounded text-xs">
-                <template x-for="rf in refreshOptions"><option :value="rf" x-text="rf"></option></template>
+                <template x-for="rf in refreshOptions"><option :value="rf" :selected="inputs.newNode.refreshFreq === rf" x-text="rf"></option></template>
               </select></label>
               <div>
                 <label for="forge-lineage-newnode-qualityscore" class="block text-[10px] text-slate-500 mb-0.5">Quality (1-5)</label>
@@ -13419,7 +13419,7 @@ END-IF."></textarea>
               <div class="bg-red-500/5 border border-red-500/20 rounded-xl p-4">
                 <h3 class="font-mono text-[10px] text-red-400 uppercase mb-3 font-bold border-b border-red-500/20 pb-2">Single Points of Failure</h3>
                 <div class="space-y-2">
-                  <template x-for="spof in result.spofNodes" :key="spof.name">
+                  <template x-for="(spof, i) in result.spofNodes" :key="i">
                     <div class="flex items-center justify-between bg-red-500/5 rounded p-2 text-xs">
                       <div>
                         <span class="text-white font-semibold" x-text="spof.name"></span>
@@ -14822,7 +14822,7 @@ END-IF."></textarea>
             <div class="bg-white/5 rounded-lg border border-white/10 p-4">
               <div class="font-mono text-[10px] text-slate-500 uppercase mb-3 font-bold border-b border-white/10 pb-2">Per-Dataset SLO Breakdown</div>
               <div class="space-y-3">
-                <template x-for="ds in result.datasetResults" :key="ds.name">
+                <template x-for="(ds, i) in result.datasetResults" :key="i">
                   <div class="bg-white/5 rounded p-3 border border-white/10">
                     <div class="flex items-center justify-between mb-2">
                       <span class="text-xs text-white font-semibold" x-text="ds.name"></span>
@@ -14905,7 +14905,7 @@ END-IF."></textarea>
                                         <label :for="$id('forge-guardrails-gate-frequency')" class="text-[9px] text-slate-400 uppercase font-bold block mb-1">Frequency</label>
                                         <select :id="$id('forge-guardrails-gate-frequency')" x-model="gate.frequency" class="bg-white/5 border border-white/10 text-white w-full p-1.5 rounded text-xs">
                                             <template x-for="opt in frequencyOptions" :key="opt">
-                                                <option :value="opt" x-text="opt"></option>
+                                                <option :value="opt" :selected="gate.frequency === opt" x-text="opt"></option>
                                             </template>
                                         </select>
                                     </div>
@@ -14997,7 +14997,7 @@ END-IF."></textarea>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <template x-for="g in (result?.gateResults || [])" :key="g.name">
+                                    <template x-for="(g, i) in (result?.gateResults || [])" :key="i">
                                         <tr class="border-b border-white/5 hover:bg-white/5">
                                             <td data-forge-label="Gate" class="p-2 text-white font-bold" x-text="g.name"></td>
                                             <td data-forge-label="Wait" class="p-2 text-center text-red-400" x-text="g.currentWaitDays + 'd x' + g.freqPerYear + '/yr'"></td>
@@ -15017,7 +15017,7 @@ END-IF."></textarea>
                     <div class="bg-white/5 backdrop-blur-lg border border-white/10 rounded-xl p-5">
                         <h4 class="font-mono text-xs text-slate-500 uppercase font-bold mb-3"><i class="fa-solid fa-route mr-1"></i> Automation Roadmap (by ROI)</h4>
                         <div class="space-y-2">
-                            <template x-for="item in (result?.roadmap || [])" :key="item.name">
+                            <template x-for="(item, i) in (result?.roadmap || [])" :key="i">
                                 <div class="flex items-center gap-3 p-2 rounded bg-white/5 border border-white/10">
                                     <span class="text-[10px] font-mono font-bold px-2 py-1 rounded bg-blue-500/20 text-blue-300 whitespace-nowrap" x-text="'Wk ' + item.weeks"></span>
                                     <span class="text-white text-xs font-bold flex-1" x-text="item.name"></span>
@@ -15176,7 +15176,7 @@ END-IF."></textarea>
                     <div class="bg-white/5 backdrop-blur-lg border border-white/10 rounded-xl p-5">
                         <h4 class="font-mono text-xs text-slate-500 uppercase font-bold mb-3"><i class="fa-solid fa-table mr-1"></i> Domain Scorecards</h4>
                         <div class="space-y-2">
-                            <template x-for="d in (result?.domainMetrics || [])" :key="d.name">
+                            <template x-for="(d, i) in (result?.domainMetrics || [])" :key="i">
                                 <div class="bg-white/5 border border-white/10 p-3 rounded-lg">
                                     <div class="flex items-center justify-between mb-2">
                                         <span class="text-white font-bold text-sm" x-text="d.name"></span>
@@ -15209,7 +15209,7 @@ END-IF."></textarea>
                     <template x-if="result?.understaffedDomains?.length > 0">
                         <div class="bg-yellow-900/20 border border-yellow-500/30 rounded-xl p-4">
                             <h4 class="font-mono text-xs text-yellow-400 uppercase font-bold mb-2"><i class="fa-solid fa-users mr-1"></i> Understaffed Domains</h4>
-                            <template x-for="d in result.understaffedDomains" :key="d.name">
+                            <template x-for="(d, i) in result.understaffedDomains" :key="i">
                                 <p class="text-xs text-yellow-300"><span class="font-bold" x-text="d.name"></span>: has <span x-text="d.teamSize"></span>, needs <span x-text="d.recommendedSize"></span></p>
                             </template>
                         </div>
@@ -15471,7 +15471,7 @@ END-IF."></textarea>
                                         <label :for="$id('forge-ias38-item-type')" class="text-[9px] text-slate-400 uppercase font-bold block mb-1">Type</label>
                                         <select :id="$id('forge-ias38-item-type')" x-model="item.type" class="bg-white/5 border border-white/10 text-white w-full p-1.5 rounded text-xs">
                                             <template x-for="opt in typeOptions" :key="opt">
-                                                <option :value="opt" x-text="opt"></option>
+                                                <option :value="opt" :selected="item.type === opt" x-text="opt"></option>
                                             </template>
                                         </select>
                                     </div>
@@ -15548,7 +15548,7 @@ END-IF."></textarea>
                     <div class="bg-white/5 backdrop-blur-lg border border-white/10 rounded-xl p-5">
                         <h4 class="font-mono text-xs text-slate-500 uppercase font-bold mb-3"><i class="fa-solid fa-gavel mr-1"></i> Item-by-Item Classification</h4>
                         <div class="space-y-2">
-                            <template x-for="item in (result?.classifiedItems || [])" :key="item.name">
+                            <template x-for="(item, i) in (result?.classifiedItems || [])" :key="i">
                                 <div class="bg-white/5 border border-white/10 p-3 rounded-lg">
                                     <div class="flex items-center justify-between mb-1">
                                         <span class="text-white font-bold text-sm" x-text="item.name"></span>
@@ -15655,7 +15655,7 @@ END-IF."></textarea>
                                         <label :for="$id('forge-vendorpyramid-vendor-contracttype')" class="text-[9px] text-slate-400 uppercase font-bold block mb-1">Contract Type</label>
                                         <select :id="$id('forge-vendorpyramid-vendor-contracttype')" x-model="vendor.contractType" class="bg-white/5 border border-white/10 text-white w-full p-1.5 rounded text-xs">
                                             <template x-for="opt in contractOptions" :key="opt">
-                                                <option :value="opt" x-text="opt"></option>
+                                                <option :value="opt" :selected="vendor.contractType === opt" x-text="opt"></option>
                                             </template>
                                         </select>
                                     </div>
@@ -15746,7 +15746,7 @@ END-IF."></textarea>
                     <div class="bg-white/5 backdrop-blur-lg border border-white/10 rounded-xl p-5">
                         <h4 class="font-mono text-xs text-slate-500 uppercase font-bold mb-3"><i class="fa-solid fa-id-card mr-1"></i> Vendor Scorecards</h4>
                         <div class="space-y-2">
-                            <template x-for="v in (result?.vendorResults || [])" :key="v.name">
+                            <template x-for="(v, i) in (result?.vendorResults || [])" :key="i">
                                 <div class="bg-white/5 border border-white/10 p-3 rounded-lg">
                                     <div class="flex items-center justify-between mb-2">
                                         <span class="text-white font-bold text-sm" x-text="v.name"></span>
@@ -15784,7 +15784,7 @@ END-IF."></textarea>
                     <template x-if="result?.mismatches?.length > 0">
                         <div class="bg-yellow-900/20 border border-yellow-500/30 rounded-xl p-4">
                             <h4 class="font-mono text-xs text-yellow-400 uppercase font-bold mb-2"><i class="fa-solid fa-triangle-exclamation mr-1"></i> Contract Mismatches (<span x-text="result.mismatches.length"></span>)</h4>
-                            <template x-for="m in result.mismatches" :key="m.name">
+                            <template x-for="(m, i) in result.mismatches" :key="i">
                                 <p class="text-xs text-yellow-300"><span class="font-bold" x-text="m.name"></span>: <span x-text="m.level"></span> vendor on <span x-text="m.contractType"></span> contract</p>
                             </template>
                         </div>
@@ -16030,7 +16030,7 @@ END-IF."></textarea>
                         <label for="forge-roadmap12-complexitylevel" class="text-[11px] text-slate-400 block mb-1">Complexity Level</label>
                         <select id="forge-roadmap12-complexitylevel" x-model="inputs.complexityLevel" class="bg-white/5 border border-white/10 text-white w-full p-1.5 rounded text-xs">
                             <template x-for="opt in complexityOptions" :key="opt.value">
-                                <option :value="opt.value" x-text="opt.label"></option>
+                                <option :value="opt.value" :selected="inputs.complexityLevel === opt.value" x-text="opt.label"></option>
                             </template>
                         </select>
                     </div>
@@ -17030,7 +17030,7 @@ END-IF."></textarea>
                         <div class="bg-white/5 rounded-lg border border-white/10 p-4">
                             <p class="font-mono text-[10px] text-slate-500 uppercase mb-3 font-bold border-b border-white/10 pb-2">Breakthrough Probability per Layer</p>
                             <div class="space-y-2">
-                                <template x-for="bl in result.breakthroughByLayer" :key="bl.name">
+                                <template x-for="(bl, i) in result.breakthroughByLayer" :key="i">
                                     <div>
                                         <div class="flex justify-between text-[11px] mb-1">
                                             <span class="text-white" x-text="bl.name"></span>
@@ -17203,7 +17203,7 @@ END-IF."></textarea>
                         <div class="bg-white/5 rounded-lg border border-white/10 p-4" x-show="result.energyLeakage.length > 0">
                             <p class="font-mono text-[10px] text-slate-500 uppercase mb-3 font-bold border-b border-white/10 pb-2">Energy Leakage (below 3/5)</p>
                             <div class="space-y-1">
-                                <template x-for="leak in result.energyLeakage" :key="leak.fromName + leak.toName">
+                                <template x-for="(leak, i) in result.energyLeakage" :key="i">
                                     <div class="text-[11px] text-yellow-300 flex items-center gap-2">
                                         <i class="fa-solid fa-bolt text-yellow-500 text-[10px]"></i>
                                         <span x-text="leak.fromName + ' -> ' + leak.toName + ' (' + leak.strength + '/5)'"></span>
@@ -20493,7 +20493,7 @@ END-IF."></textarea>
                         <label class="sim-rule-field">
                             <span class="sim-rule-label">When</span>
                             <select x-model="r.when" class="col-span-2 bg-black/30 border border-white/10 text-white p-1 rounded text-[11px]">
-                                <template x-for="t in availableTriggers" :key="t"><option :value="t" x-text="t.replaceAll('_', ' ')"></option></template>
+                                <template x-for="t in availableTriggers" :key="t"><option :value="t" :selected="r.when === t" x-text="t.replaceAll('_', ' ')"></option></template>
                             </select>
                         </label>
                         <label class="sim-rule-field" x-show="r.when === 'surplus_above' || r.when === 'savings_below'">
@@ -20503,7 +20503,7 @@ END-IF."></textarea>
                         <label class="sim-rule-field">
                             <span class="sim-rule-label">Action</span>
                             <select x-model="r.action" class="col-span-2 bg-black/30 border border-white/10 text-white p-1 rounded text-[11px]">
-                                <template x-for="a in availableActions" :key="a"><option :value="a" x-text="a.replaceAll('_', ' ')"></option></template>
+                                <template x-for="a in availableActions" :key="a"><option :value="a" :selected="r.action === a" x-text="a.replaceAll('_', ' ')"></option></template>
                             </select>
                         </label>
                         <label class="sim-rule-field" x-show="r.action !== 'alert_only'">
@@ -20514,7 +20514,7 @@ END-IF."></textarea>
                         <label class="sim-rule-field" x-show="r.action !== 'alert_only'">
                             <span class="sim-rule-label">Destination</span>
                             <select x-model="r.target" class="col-span-2 bg-black/30 border border-white/10 text-white p-1 rounded text-[11px]">
-                                <template x-for="t in availableTargets" :key="t"><option :value="t" x-text="t.replaceAll('_', ' ')"></option></template>
+                                <template x-for="t in availableTargets" :key="t"><option :value="t" :selected="r.target === t" x-text="t.replaceAll('_', ' ')"></option></template>
                             </select>
                         </label>
                         <label class="sim-rule-field">
@@ -20959,7 +20959,7 @@ END-IF."></textarea>
                             <div class="grid grid-cols-2 gap-2 mb-2">
                                 <div>
                                     <label class="forge-inline-field"><span class="forge-phone-only">Field type</span><select aria-label="Field type" x-model="f.type" class="bg-black/30 border border-white/10 text-white w-full p-1 rounded text-xs">
-                                        <template x-for="t in types" :key="t"><option :value="t" x-text="t"></option></template>
+                                        <template x-for="t in types" :key="t"><option :value="t" :selected="f.type === t" x-text="t"></option></template>
                                     </select></label>
                                 </div>
                                 <label class="forge-inline-field"><span class="forge-phone-only">Owner</span><input aria-label="Field owner" type="text" x-model="f.owner" placeholder="owner" class="bg-black/30 border border-white/10 text-white w-full p-1 rounded text-[11px]"></label>
@@ -20983,7 +20983,7 @@ END-IF."></textarea>
                 <div x-show="!readiness.ready" class="bg-red-900/10 border border-red-500/30 p-3 rounded-xl">
                     <h4 class="text-[11px] text-red-400 font-bold mb-1">Ship-Readiness Gate Failures</h4>
                     <ul class="text-[10px] text-slate-300 space-y-0.5">
-                        <template x-for="issue in readiness.issues" :key="issue"><li>• <span x-text="issue"></span></li></template>
+                        <template x-for="(issue, i) in readiness.issues" :key="i"><li>• <span x-text="issue"></span></li></template>
                     </ul>
                 </div>
                 <button data-forge-run @click="compile()" :disabled="!readiness.ready" class="w-full bg-teal-600 hover:bg-teal-500 disabled:bg-slate-700 disabled:cursor-not-allowed text-white font-bold py-3 rounded-lg transition-all flex items-center justify-center gap-2">
@@ -21257,7 +21257,7 @@ END-IF."></textarea>
                                 <div>
                                     <label :for="$id('forge-geology-l-voltage')" class="text-[10px] text-slate-400 block mb-0.5">Voltage</label>
                                     <select :id="$id('forge-geology-l-voltage')" x-model="l.voltage" class="bg-black/30 border border-white/10 text-white w-full p-1 rounded text-xs">
-                                        <template x-for="v in voltageOptions" :key="v"><option :value="v" x-text="v"></option></template>
+                                        <template x-for="v in voltageOptions" :key="v"><option :value="v" :selected="l.voltage === v" x-text="v"></option></template>
                                     </select>
                                 </div>
                                 <div>
