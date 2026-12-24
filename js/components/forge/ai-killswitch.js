@@ -72,8 +72,8 @@ document.addEventListener('alpine:init', () => {
 
             // Auto-trigger thresholds
             const triggers = [
-                { id: 'drift',     label: 'Distribution Drift',  cond: `${c.driftMetric} > ${c.driftThreshold}`, action: 'Auto-rollback to fallback within ' + c.slaMinutes + ' min', severity: 'CRITICAL' },
-                { id: 'latency',   label: 'Latency Breach',      cond: `p95 latency > ${c.latencyThresholdMs} ms for 5 min`, action: 'Page on-call; degrade to fallback', severity: 'HIGH' },
+                { id: 'drift',     label: 'Distribution Drift',  cond: `${c.driftMetric} > ${c.driftThreshold}`, action: (hardStop ? 'Stop the model automatically within ' : 'Auto-rollback to fallback within ') + c.slaMinutes + ' min', severity: 'CRITICAL' },
+                { id: 'latency',   label: 'Latency Breach',      cond: `p95 latency > ${c.latencyThresholdMs} ms for 5 min`, action: hardStop ? 'Page on-call; refuse new decisions' : 'Page on-call; degrade to fallback', severity: 'HIGH' },
                 { id: 'fpr',       label: 'False-positive ceiling', cond: `FPR > ${c.falsePositiveCeilingPct}%`, action: 'Auto-rollback + open incident', severity: 'CRITICAL' },
                 { id: 'fairness',  label: 'Fairness Delta',      cond: `Demographic-parity delta > ${c.fairnessDeltaCeiling}`, action: 'Hard-stop; notify Compliance + ' + c.modelCommittee, severity: 'CRITICAL' },
                 { id: 'volume',    label: 'Anomalous Volume',    cond: 'Inference volume ±3σ from baseline for 10 min', action: 'Page on-call; investigate before rollback', severity: 'MEDIUM' }
@@ -96,7 +96,7 @@ document.addEventListener('alpine:init', () => {
                 { n: 4, t: 'Notify',            d: `Page ${roles}; convene ${c.modelCommittee} within 1 h.` + (c.regulatorNotify ? ' File preliminary regulator notice within 24 h (' + c.jurisdiction + ').' : '') },
                 { n: 5, t: 'Investigate',       d: 'Compare drift / fairness / FPR diagnostics vs. baseline. Identify scope: model, data, infrastructure.' },
                 { n: 6, t: 'Customer comms',    d: 'If decisions impacted customers in last 30 days, draft remediation list and proactive outreach.' },
-                { n: 7, t: 'Decision gate',     d: 'Either (a) hot-fix + retest + redeploy with monitoring tighter, or (b) replace with new model, or (c) leave on fallback indefinitely.' },
+                { n: 7, t: 'Decision gate',     d: 'Either (a) hot-fix + retest + redeploy with monitoring tighter, or (b) replace with new model, or (c) ' + (hardStop ? 'keep refusing decisions until a replacement is approved.' : 'leave on fallback indefinitely.') },
                 { n: 8, t: 'Post-mortem',       d: 'Blameless post-mortem within 14 days. Update this runbook with new triggers learned.' }
             ];
 
@@ -105,7 +105,8 @@ document.addEventListener('alpine:init', () => {
 
             // Control plane diagram description
             const controlPlane = [
-                'TRAFFIC SPLITTER (feature flag) → routes 0-100% to model OR fallback',
+                hardStop ? 'TRAFFIC SWITCH (feature flag) → sends decisions to the model or refuses them'
+                    : 'TRAFFIC SPLITTER (feature flag) → routes 0-100% to model OR fallback',
                 'METRICS COLLECTOR → publishes drift, FPR, latency, fairness metrics every 60s',
                 'ALERTING RULES → auto-trigger thresholds wired to PagerDuty + Slack #model-' + c.modelName,
                 'KILL ENDPOINT (auth-gated) → callable only by ' + roles + ' via signed kill order',

@@ -104,6 +104,7 @@ document.addEventListener('alpine:init', () => {
             }
 
             const broken = this.frames.filter(f => this.isBrokenFrame(f));
+            const unseen = this.frames.filter(f => f.dashboardStatus === 'na' && f.customerEmotion <= 2);
             const avgEmotion = this.frames.reduce((s, f) => s + (parseInt(f.customerEmotion) || 0), 0) / total;
             const reportedGreen = this.frames.filter(f => f.dashboardStatus === 'green').length;
             const reportedRedAmber = this.frames.filter(f => f.dashboardStatus === 'red' || f.dashboardStatus === 'amber').length;
@@ -115,12 +116,19 @@ document.addEventListener('alpine:init', () => {
             // Storyboard Authenticity Score: 100 = perfectly aligned dashboard ↔ reality, 0 = fully lying.
             const authenticity = Math.max(0, 100 - (lieGap * 3));
 
-            // Worst-frame identification: a broken frame if there is one, otherwise the least happy step.
-            const worstFrame = (broken.length ? broken : this.frames).reduce((a, b) => (a.customerEmotion <= b.customerEmotion ? a : b));
+            // Worst-frame identification: a broken frame if there is one, then an unmeasured one, otherwise the least happy step.
+            const worstFrame = (broken.length ? broken : unseen.length ? unseen : this.frames).reduce((a, b) => (a.customerEmotion <= b.customerEmotion ? a : b));
 
             // Verdict
             let verdict, verdictColor, verdictBg, verdictTitle, verdictDesc, action;
-            if (broken.length === 0 && avgEmotion >= 3.5) {
+            if (broken.length === 0 && unseen.length) {
+                verdict = 'BLIND DASHBOARD';
+                verdictTitle = 'Blind dashboard: customers suffer where nothing is measured.';
+                verdictDesc = `${unseen.length} of ${total} frame(s) have no data although the customer is frustrated or worse. The authenticity score counts only false Greens.`;
+                action = `Measure "${worstFrame.name}" first. Then run the audit again.`;
+                verdictColor = 'text-amber-400';
+                verdictBg = 'bg-amber-500/15 border-amber-500/40';
+            } else if (broken.length === 0 && avgEmotion >= 3.5) {
                 verdict = 'AUTHENTIC';
                 verdictTitle = 'Authentic storyboard — dashboard matches reality.';
                 verdictDesc = 'Your reported metrics align with the customer\'s lived experience. Continue running this audit quarterly.';
@@ -151,7 +159,7 @@ document.addEventListener('alpine:init', () => {
             }
 
             this.result = {
-                total, broken, avgEmotion: Math.round(avgEmotion * 10) / 10,
+                total, broken, unseen: unseen.length, avgEmotion: Math.round(avgEmotion * 10) / 10,
                 reportedGreen, reportedRedAmber, lowEmotion, lieGap, authenticity,
                 worstFrame,
                 verdict, verdictTitle, verdictDesc, action, verdictColor, verdictBg
@@ -205,7 +213,7 @@ ${brokenList}
 
 ## YOUR MISSION
 1. **The Pixar reframe** (3 sentences): Translate the worst frame into a 3-sentence emotional vignette as if it were a children's book. Force leadership to FEEL the broken moment.
-2. **The Dashboard Fix**: ${r.broken.length ? 'Propose ONE specific change to the operations dashboard so this broken frame stops showing Green. The change should be measurable in 30 days.' : 'No frame is broken. Propose ONE specific check that keeps the dashboard this honest.'}
+2. **The Dashboard Fix**: ${r.broken.length ? 'Propose ONE specific change to the operations dashboard so this broken frame stops showing Green. The change should be measurable in 30 days.' : r.unseen ? 'The dashboard has no data for ' + r.unseen + ' frame(s) where the customer suffers. Propose ONE metric that would show the worst one within 30 days.' : 'No frame is broken. Propose ONE specific check that keeps the dashboard this honest.'}
 3. **The Sprint Action**: ${r.action}
 4. **Anti-pattern watch**: Name the failure mode where leadership sees this storyboard, agrees, then ignores it because the dashboard "still looks good."
 5. **The Airbnb Parallel**: Briefly explain the Snow White pattern (Brian Chesky hired a Pixar animator) and how the SAME pattern applies to the broken frame above.

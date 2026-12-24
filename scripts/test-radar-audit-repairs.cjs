@@ -268,6 +268,11 @@ test('Super App lock-in rises with switching costs and the network effect reache
     assert.equal(run({'API Openness': 5, 'Ecosystem Partners': 5}).networkEffectScore, 5);
     assert.equal(run({'API Openness': 1, 'Ecosystem Partners': 1}).networkEffectScore, .2);
     assert.match(c.generatePrompt(), /Partners\) \/ 5 = 0\.2/);
+    // A score above the target is defended, not raised to the target.
+    assert.match(c.generatePrompt(), /increase this to 3\.5\+/);
+    run({'API Openness': 5, 'Ecosystem Partners': 5});
+    assert.match(c.generatePrompt(), /score is 5\/5\. It already meets the 3\.5 target/);
+    assert.doesNotMatch(c.generatePrompt(), /increase this to 3\.5\+|only 80%/);
 });
 
 test('people who block, hoard or undermine count as resistors, whatever their average', () => {

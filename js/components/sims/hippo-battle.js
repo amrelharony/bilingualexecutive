@@ -164,6 +164,8 @@ document.addEventListener('alpine:init', () => {
                 this.outcome = { archetype: 'Political Navigator', summary: 'Everyone likes you, but the data did not fully win.', detail: `Data Influence: ${di}, Political Capital: ${pc}. You played it safe. The HiPPOs still run the show. Sometimes you have to risk comfort for truth.`, color: 'yellow' };
             } else if (di > 70 && pc <= 30) {
                 this.outcome = { archetype: 'Pyrrhic Victor', summary: 'The data won, but at what cost? Your influence is spent.', detail: `Data Influence: ${di}, Political Capital: ${pc}. You won these battles but may not survive the next one. Sustainable advocacy requires building coalitions.`, color: 'yellow' };
+            } else if (di >= 40) {
+                this.outcome = { archetype: 'Pyrrhic Victor', summary: 'The data gained ground, but it used up your political capital.', detail: `Data Influence: ${di}, Political Capital: ${pc}. Some minds moved, but few allies are left for the next round. Sustainable advocacy requires building coalitions.`, color: 'yellow' };
             } else {
                 this.outcome = { archetype: 'The Wallflower', summary: 'Neither data nor politics moved. You were present but not impactful.', detail: `Data Influence: ${di}, Political Capital: ${pc}. The HiPPOs barely noticed you. Impact requires both courage and strategy.`, color: 'red' };
             }

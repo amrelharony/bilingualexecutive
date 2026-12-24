@@ -53,6 +53,12 @@ test('A select built from a list shows the stored choice', () => {
     }
 });
 
+test('An unanswered list shows a dash instead of its first answer', () => {
+    const empty = [...html.matchAll(/x-model="([^"]+)"[^>]*>\s*<option :value="null"([^>]*)>/g)];
+    assert(empty.length >= 3);
+    for (const [, model, rest] of empty) assert(rest.includes(`:selected="${model} === null"`), model);
+});
+
 test('Result lists stay complete when two rows have the same name', () => {
     const lists = ['datasetResults', 'gateResults', 'roadmap', 'domainMetrics', 'understaffedDomains', 'classifiedItems',
         'vendorResults', 'mismatches', 'breakdown', 'breakthroughByLayer', 'spofNodes', 'energyLeakage', 'readiness.issues'];
@@ -72,10 +78,19 @@ test('A percentage SLO spends its budget on every failure and an exhausted budge
     const m = tool('data-slo');
     m.runMath();
     const [transactions, catalog] = m.result.datasetResults;
-    assert.equal(catalog.breachRisk, 'HIGH');
+    assert.equal(catalog.breachRisk, 'MEDIUM');
     assert.deepEqual(['completeness', 'accuracy', 'availability'].map(k => catalog.slos[k].budgetRemainingPct), [30, 20, 20]);
     assert.equal(transactions.breachRisk, 'BREACHED');
     assert.equal(transactions.slos.freshness.budgetRemainingPct, 0);
+
+    // The actual is a rate, so a met target has no date on which its budget runs out.
+    for (const day of [1, 15, 30]) {
+        m.daysElapsed = day;
+        m.runMath();
+        const { accuracy } = m.result.datasetResults[1].slos;
+        assert.deepEqual([accuracy.timeToBreachDays, accuracy.projection], [null, 'Within budget at this rate']);
+        assert.equal(m.result.datasetResults[1].breachRisk, 'MEDIUM');
+    }
 
     // 5% of the 0.1 point budget is left halfway through the window
     m.datasets = [{ ...m.datasets[1], targetAvailability: 99.9, actualAvailability: 99.905 }];
@@ -83,7 +98,7 @@ test('A percentage SLO spends its budget on every failure and an exhausted budge
     m.runMath();
     const { availability } = m.result.datasetResults[0].slos;
     assert.equal(availability.budgetRemainingPct, 5);
-    assert.equal(availability.timeToBreachDays, 0.8);
+    assert.equal(m.result.datasetResults[0].breachRisk, 'HIGH');
 
     // Perfect data burns nothing
     Object.assign(m.datasets[0], { actualCompleteness: 100, actualAccuracy: 100, actualAvailability: 100 });
@@ -144,6 +159,16 @@ test('Mesh links ignore empty names and follow a renamed domain', () => {
     m.domains[4].name = 'Archive';
     m.renameDomain('Clients', 'Archive');
     assert(m.dependencies.some(d => d.from === 'Clients'));
+
+    // A name that another domain has would merge their links, so a correction finds them unchanged.
+    const twin = tool('data-mesh-builder');
+    twin.autoDetectDependencies();
+    const links = plain(twin.dependencies), [, first, second] = twin.domains, name = first.name;
+    first.name = second.name;
+    twin.renameDomain(name, second.name);
+    first.name = name;
+    twin.renameDomain(second.name, name);
+    assert.deepEqual(plain(twin.dependencies), links);
 });
 
 test('A money field keeps what the visitor is typing and still follows the unit', () => {
@@ -314,6 +339,9 @@ test('Ticket terms match whole words, their endings and common compounds', () =>
     assert.deepEqual(types('Renew SSL certificates\nSend monthly newsletter\nCheck the news feed\nDispatch cards'), Array(4).fill('Review'));
     assert.deepEqual(types('Building new modules\ncreateUser endpoint\nRebuild the ledger\nImplementation of payments'), Array(4).fill('CapEx'));
     assert.deepEqual(types('Bugfix for new login\nDebugging the feed\nHotfix\nPatched servers\nBUG_12'), Array(5).fill('OpEx'));
+    assert.deepEqual(types('Debugged the payment feed\nQuickfix login page\nbuggy screen\nHotpatch gateway\nUnsupported browser message\nRetraining branch staff'), Array(6).fill('OpEx'));
+    assert.deepEqual(types('Upscale database\nAutoscale the cluster\nPrelaunch checklist'), Array(3).fill('CapEx'));
+    assert.deepEqual(types('Prefix the fields\nRetraining tellers on the new core platform'), Array(2).fill('Review'));
 });
 
 test('The bionic multiplier applies in full at its 80 percent adoption target', () => {
@@ -335,6 +363,12 @@ test('Break-even uses the savings that remain after residual spreadsheet cost', 
     m.runMath();
     assert.equal(m.result.breakEvenMonths, 14);
     assert(m.result.projection[0].savings < 0);
+    // Later years save more than the first, so the month follows the three-year table.
+    for (const [cost, month] of [[2000000, 21], [3000000, 30], [3400000, 33]]) {
+        m.inputs.automationCost = cost;
+        m.runMath();
+        assert.equal(m.result.breakEvenMonths, month);
+    }
 });
 
 test('Franchise weeks accept decimals and the cost line ends at the total investment', () => {
@@ -382,8 +416,8 @@ test('A finished runbook keeps its kill roles and a hard stop serves no decision
     assert.deepEqual(plain(m.result.config.manualKillRoles), ['CRO', 'Head of Model Risk']);
     m.config.fallbackType = 'hard-stop';
     m.runBuild();
-    const text = JSON.stringify([m.result.steps, m.result.controlPlane, m.result.regulatorTemplate]);
-    assert.doesNotMatch(text, /served by hard-stop|serving 100%|fallback \(hard-stop\)/i);
+    const text = JSON.stringify([m.result.triggers, m.result.steps, m.result.controlPlane, m.result.regulatorTemplate]);
+    assert.doesNotMatch(text, /served by hard-stop|serving 100%|fallback/i);
     assert.match(text, /New decisions are refused/);
     assert(m.result.steps[3].d.includes('CEO'));
 });

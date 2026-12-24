@@ -9541,7 +9541,7 @@ END-IF."></textarea>
                             <div>
                                 <label class="text-[10px] text-slate-500 block mb-1">Backup?</label>
                                 <select aria-label="Backup?" x-model="tool.hasBackup" class="bg-white/5 border border-white/10 text-white w-full p-1 rounded text-[10px]">
-                                    <option :value="null" disabled>--</option>
+                                    <option :value="null" disabled :selected="tool.hasBackup === null">--</option>
                                     <option value="yes">Yes</option>
                                     <option value="no">No</option>
                                 </select>
@@ -9549,7 +9549,7 @@ END-IF."></textarea>
                             <div>
                                 <label class="text-[10px] text-slate-500 block mb-1">Audit Trail?</label>
                                 <select aria-label="Audit Trail?" x-model="tool.hasAuditTrail" class="bg-white/5 border border-white/10 text-white w-full p-1 rounded text-[10px]">
-                                    <option :value="null" disabled>--</option>
+                                    <option :value="null" disabled :selected="tool.hasAuditTrail === null">--</option>
                                     <option value="yes">Yes</option>
                                     <option value="no">No</option>
                                 </select>
@@ -9557,7 +9557,7 @@ END-IF."></textarea>
                             <div>
                                 <label class="text-[10px] text-slate-500 block mb-1">Approved?</label>
                                 <select aria-label="Approved?" x-model="tool.approvedVendor" class="bg-white/5 border border-white/10 text-white w-full p-1 rounded text-[10px]">
-                                    <option :value="null" disabled>--</option>
+                                    <option :value="null" disabled :selected="tool.approvedVendor === null">--</option>
                                     <option value="yes">Yes</option>
                                     <option value="no">No</option>
                                 </select>

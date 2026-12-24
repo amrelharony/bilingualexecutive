@@ -79,6 +79,12 @@ test('An honest dashboard over an unhappy journey is not called a lie', () => {
     assert.match(m.generatePrompt(), /No frame is broken/);
     assert.notEqual(run('green', 1).verdict, 'HONEST DASHBOARD');
 
+    // Unhappy customers where nothing is measured are a blind spot, not sound reporting.
+    const blind = run('na', 1);
+    assert.equal(blind.verdict, 'BLIND DASHBOARD');
+    assert.match(m.generatePrompt(), /no data for \d+ frame\(s\)/);
+    assert.equal(run('na', 5).verdict, 'AUTHENTIC');
+
     // The frame to fix is the broken one, not an equally sad step that is already reported red.
     m.frames.forEach((f, i) => { f.dashboardStatus = i ? 'red' : 'amber'; f.customerEmotion = 1; });
     Object.assign(m.frames[2], { dashboardStatus: 'green', customerEmotion: 2 });
@@ -107,7 +113,13 @@ test('The policy encoder keeps the meaning of limits, negations and time windows
         ['Mortgage amount is between $50,000 and $500,000', 'loanAmount between [50000, 500000]'],
         ['Self-employed between 2 and 5 years', 'selfEmployedMonths between [24, 60]'],
         ['No bankruptcy within the last 1 year', 'bankruptcyHistory not within 1 year'],
-        ['The applicant is at least 18 years old', 'age >= 18']
+        ['The applicant is at least 18 years old', 'age >= 18'],
+        ['Applicant must not have more than 3 active loan applications', 'activeApplications <= 3'],
+        ['Applicant does not have more than 3 active loan applications', 'activeApplications <= 3'],
+        ['Debt-to-income ratio must not be higher than 40%', 'dti <= 40'],
+        ['Credit score is not lower than 650', 'creditScore >= 650'],
+        ['No missed payments in the last 12 months', 'missed_payments not within 12 months'],
+        ['Account opened within the last 5 years', 'account_opened within 5 years']
     ]) assert.deepEqual(plain(policy('Approve if:\n- ' + line).rules), ['APPROVE ' + rule], line);
 });
 
@@ -126,6 +138,9 @@ test('Policy tests cover every section first and agree with the compiled rules',
     const strict = policy('Approve if:\n- Credit score is at least 750\n- Debt-to-income ratio is at most 40%\n- Loan amount is between $50,000 and $90,000').tests;
     assert.deepEqual([strict[0].label, strict[0].expected, strict[0].input.creditScore, strict[0].input.loanAmount], ['Baseline approve', 'APPROVE', 750, 50000]);
     assert.equal(strict.find(t => t.label === 'DTI exactly at cap').expected, 'APPROVE');
+    // The test applicants say nothing about missed payments, so that rule does not reject them.
+    const window = policy('Approve if:\n- No missed payments in the last 12 months\n- Credit score is at least 650').tests;
+    assert.deepEqual(plain(window.slice(0, 3).map(t => t.expected)), ['APPROVE', 'APPROVE', 'REJECT']);
     // No reject or review rule, so no test pretends that there is one.
     assert(strict.every(t => !/branch|review/i.test(t.label)));
 });

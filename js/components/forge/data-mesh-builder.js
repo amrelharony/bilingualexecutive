@@ -31,9 +31,9 @@ document.addEventListener('alpine:init', () => {
         },
         removeDependency(idx) { this.dependencies.splice(idx, 1); },
 
-        // Links hold domain names, so they follow a rename.
+        // Links hold domain names, so they follow a rename. A name in use twice would merge two domains' links.
         renameDomain(old, now) {
-            if (old === now || this.domains.some(d => d.name === old)) return;
+            if (old === now || this.domains.some(d => d.name === old) || this.domains.filter(d => d.name === now).length > 1) return;
             this.dependencies.forEach(dep => {
                 if (dep.from === old) dep.from = now;
                 if (dep.to === old) dep.to = now;

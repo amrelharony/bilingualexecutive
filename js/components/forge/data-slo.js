@@ -79,9 +79,10 @@ document.addEventListener('alpine:init', () => {
                     burnRate = dailyBurn == null ? null : Math.round(dailyBurn * 10000) / 10000;
                     const budgetRemaining = errorBudget - consumed;
                     const exhausted = consumed > 0 && budgetRemaining <= 0;
-                    timeToBreachDays = exhausted ? 0 : dailyBurn > 0 ? Math.round((budgetRemaining / dailyBurn) * 10) / 10 : null;
+                    // The actual is a rate. Inside the budget, a steady rate never uses it up.
+                    timeToBreachDays = exhausted ? 0 : null;
                     const projection = exhausted ? 'Budget exhausted' : elapsed === 0 ? 'No burn rate yet' :
-                        timeToBreachDays == null ? 'No current burn' : 'Budget exhausted in ' + timeToBreachDays + ' days';
+                        consumed > 0 ? 'Within budget at this rate' : 'No current burn';
 
                     return {
                         target: t, actual: a, compliant,

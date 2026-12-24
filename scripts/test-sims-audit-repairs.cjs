@@ -174,19 +174,25 @@ test('A double click is one decision, while single, keyboard and other clicks pa
     const [[name, guard, capture]] = listeners;
     assert.equal(name, 'click');
     assert.equal(capture, true, 'runs before the decision history records the click');
-    const click = (detail, { choice = true, stage = true } = {}) => {
+    let now = 1000;
+    const click = (after, { detail = 1, choice = true, stage = true } = {}) => {
         let stopped = 0, prevented = 0;
-        const button = { closest: s => s === '[x-sim-stage]' && stage ? {} : null };
-        guard({ detail, target: { closest: () => choice ? button : null },
+        now += after;
+        const button = {
+            closest: s => stage && s.includes('[x-sim-stage]') && s.includes('.omar-sim') ? {} : null,
+            matches: s => choice && s.includes('[data-sim-advance]')
+        };
+        guard({ detail, timeStamp: now, target: { closest: s => s === 'button' ? button : null },
             stopImmediatePropagation() { stopped++; }, preventDefault() { prevented++; } });
         return stopped + prevented;
     };
-    assert.equal(click(1), 0);
-    assert.equal(click(0), 0, 'Enter, Space and button.click()');
-    assert.equal(click(2), 2);
-    assert.equal(click(3), 2);
-    assert.equal(click(2, { choice: false }), 0);
-    assert.equal(click(2, { stage: false }), 0);
+    assert.equal(click(0), 0);
+    assert.equal(click(120, { detail: 2 }), 2, 'the second half of a double click');
+    // Quick single presses on one spot also reach the page with a detail above 1.
+    for (const detail of [3, 1, 2, 3]) assert.equal(click(350, { detail }), 0);
+    assert.equal(click(20, { detail: 0 }), 0, 'Enter, Space and button.click()');
+    assert.equal(click(20, { choice: false }), 0);
+    assert.equal(click(20, { stage: false }), 0);
 });
 
 test('Hire/Fire: the verdict, the table and the stored result agree on every path', () => {
@@ -422,6 +428,15 @@ test('HiPPO Battle shows the last reaction before the result and can reach the P
     assert.equal(game.gameOver, true);
     assert.equal(game.outcome.archetype, 'Political Navigator');
     assert.deepEqual(games, [false]);
+
+    // "Neither data nor politics moved" is only for games in which the data did not move.
+    for (const [dataInfluence, politicalCapital, archetype] of [
+        [80, 50, 'Data Champion'], [80, 20, 'Pyrrhic Victor'], [56, 22, 'Pyrrhic Victor'], [40, 0, 'Pyrrhic Victor'], [30, 20, 'The Wallflower'], [30, 60, 'The Wallflower']
+    ]) {
+        Object.assign(game.metrics, { dataInfluence, politicalCapital });
+        game.endGame();
+        assert.equal(game.outcome.archetype, archetype, dataInfluence + '/' + politicalCapital);
+    }
 });
 
 test('Red Screen: the hotfix restores service fastest and pays in resilience', () => {

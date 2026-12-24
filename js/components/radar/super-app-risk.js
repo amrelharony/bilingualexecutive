@@ -151,8 +151,8 @@ ${weakDims || 'None identified'}
 
 ## MISSION
 1. ${r.biggestThreat.name} outscores you by ${r.biggestThreat.avgDelta} points on average. Analyze specifically which dimensions ${r.biggestThreat.name} dominates and what your bank must do to close each gap.
-2. Your network effect score is ${r.networkEffectScore}/5. Propose 3 non-financial services to embed that would increase this to 3.5+.
-3. Platform lock-in is only ${r.platformLockIn}%. Design 3 value-added features that increase switching costs WITHOUT harming customer experience.
+2. Your network effect score is ${r.networkEffectScore}/5. ${r.networkEffectScore < 3.5 ? 'Propose 3 non-financial services to embed that would increase this to 3.5+.' : 'It already meets the 3.5 target. Propose 3 non-financial services to embed that would defend it.'}
+3. Platform lock-in is ${r.platformLockIn}%. Design 3 value-added features that increase switching costs WITHOUT harming customer experience.
 4. Should this bank pursue a "become the super-app" strategy or a "best-in-class niche" strategy? Argue both sides with financial projections.
 
 TONE: Platform economics expert, strategic, forward-looking.`;

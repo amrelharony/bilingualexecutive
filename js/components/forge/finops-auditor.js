@@ -31,9 +31,9 @@ document.addEventListener('alpine:init', () => {
             const processed = lines.map(ticket => {
                 // Compounds such as createUser, bugfix and rebuild read as two words
                 const lower = ticket.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
-                    .replace(/\b(bug|hot|re|de)(?=fix|bug|build|create|launch|implement)/g, '$1 ');
+                    .replace(/\b(bug|hot|quick|pre(?!fix)|re|de|up|auto|micro|un)(?=fix|bug|patch|build|creat|launch|implement|train|scal|support|feature)/g, '$1 ');
                 // Whole words with their endings, so "renew" and "newsletter" are not "new"
-                const has = word => new RegExp('(^|[^a-z])' + word + (word === 'new' ? '' : '(s|es|d|ed|e?rs?|ing|ging|ations?)?') + '(?![a-z])').test(lower);
+                const has = word => new RegExp('(^|[^a-z])' + word + (word === 'new' ? '' : '(s|es|d|ed|e?rs?|ing|ged|gers?|gy|ging|ations?)?') + '(?![a-z])').test(lower);
                 const assets = this.rules.capex.filter(has);
                 const expenses = this.rules.opex.filter(has);
                 const balance = assets.length - expenses.length;

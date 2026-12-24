@@ -3966,7 +3966,7 @@ tools: {
 
         // === Ch.9 — Meridian Trust (case study) ===
         { id: 'meridianday1', label: 'Meridian Day 1', desc: 'Play Sarah\'s first day as CDO.', icon: 'fa-solid fa-building-columns', color: 'text-purple-400' },
-        { id: 'instantloanmvp', label: 'Instant Loan MVP', desc: 'Build the Meridian instant-loan Lighthouse over 12 weeks. 5 endings: Tikkie / Mixed / Stalled / Halted / Losses.', icon: 'fa-solid fa-tower-broadcast', color: 'text-emerald-400' },
+        { id: 'instantloanmvp', label: 'Instant Loan MVP', desc: 'Build the Meridian instant-loan Lighthouse over 12 weeks. 5 endings: Tikkie / Mixed / Stalled / Halted / Bankruptcy.', icon: 'fa-solid fa-tower-broadcast', color: 'text-emerald-400' },
         { id: 'simulator', label: 'Case Study', desc: '90-Day Turnaround Simulation.', icon: 'fa-solid fa-chess-knight', color: 'text-white' },
 
         // === Ch.10 — Future Bank ===
