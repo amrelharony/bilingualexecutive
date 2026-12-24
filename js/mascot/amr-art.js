@@ -48,6 +48,9 @@
     // A film plays beside the prop when he can put the prop down. The cell then
     // carries the tool, and the prop is drawn from the tool's rest drawing.
     const companions = new Map();
+    // An order can run over several sheets, as in 'walk-a:45678 walk-b:234567'.
+    const shots = (sheet, order) => (sheet ? sheet + ':' + order : order).split(' ')
+        .flatMap(part => [...part.split(':')[1]].map(n => [part.split(':')[0], n]));
     function beside(id, sheet, n) {
         const name = id + '+' + sheet + '-' + n;
         if (!companions.has(name)) companions.set(name, {...frames.get('film-' + sheet + '-' + n),
@@ -110,27 +113,43 @@
         reach:['12', [260,900]],
         test:['12342', [170,220,420,780,260]],
         touch:['23', [120,420]],
-        show:['15', [190,1450]],
+        lift:['15', [190,1450]],
         study:['7', [1700]],
         weigh:['1715', [230,1250,200,950]]
     };
+    // His hand goes to the prop, does something there and comes back to him. The
+    // letter is where it arrives: props differ in height, and he never works in
+    // the empty air above one. Then he uses the prop's own drawings.
+    const atWork = (order, timing, instead, spot) => ['', 'to-work:2468 ' + order + ' to-work:7531',
+        [100,90,90,90,...timing,110,100,100,120], instead, spot];
     const company = {
         follow:['follow-slider', '234567', [260,280,300,280,420,260], 'test'],
         type:['watch-typing', '234357', [240,520,480,420,640,200], 'study'],
-        press:['press-button', '234567', [70,90,110,230,130,240], 'touch'],
+        press:['', 'to-work:57 press-mid:234567 to-work:642', [60,60,60,70,110,230,130,190,110,110,130], 'touch', 'p'],
+        tap:['press-button', '234567', [70,90,110,230,130,240], 'touch'],
         wait:['wait-result', '2343567', [150,620,480,360,420,640,320], 'study'],
         shift:['breathe', '5678', [1900,260,1700,260], 'study'],
         hands:['hands-free', '2345567', [150,170,420,1300,700,540,180], 'show'],
         fidget:['fidget', '2345678', [820,280,380,170,760,240,200], 'reach'],
         aside:['look-right', '23456', [80,100,560,620,120], 'reach'],
         away:['look-left', '23456', [80,100,560,620,120], 'reach'],
-        recheck:['check-again', '23458', [260,620,1150,880,200], 'study']
+        recheck:['check-again', '23458', [260,620,1150,880,200], 'study'],
+        rest:atWork('work-breathe:12345678', [500,420,520,480,820,110,900,420], 'study', 'w'),
+        show:atWork('show-it:234567', [160,200,560,900,460,220], 'lift'),
+        point:atWork('point-mid:234567', [160,420,640,560,420,200], 'show', 'p'),
+        high:atWork('reach-high:234567', [320,170,260,620,680,220], 'test', 'h'),
+        low:atWork('reach-low:234567', [260,200,260,620,560,240], 'test', 'l'),
+        set:atWork('two-hands:234567', [220,360,420,420,640,220], 'test', 'w'),
+        close:atWork('lean-close:234567', [160,220,900,700,620,220], 'study', 'w'),
+        // One step away, a look at the whole thing, and the same step back.
+        back:['step-back', '3456783', [200,360,900,1000,420,900,220], 'study']
     };
     // Any other gesture he makes while a tool is open keeps the prop in view too,
     // as long as his hands are free and the movement fits next to it.
     const hosts = {radar:'talent-radar', forge:'repair', academy:'library', sims:'simulator'};
     const host = pose => Object.hasOwn(hosts, pose) ? hosts[pose] : /^tool-(?!(?:input|result)$)(.+)/.exec(pose)?.[1] || '';
     const placed = new WeakMap(), locals = new Map();
+    const turns = /^(?:spin|look-around)$/;
     const carried = /^(?:walk|set-off|halt|lifted|drag|swing|dangle|fly|fall|land|touch-down)/;
     function settle(sprite, pose, activity) {
         const id = activity?.tool || host(pose);
@@ -144,7 +163,9 @@
         const reach = id && /^(?:spot-(left|right)|point-(left))-/.exec(pose);
         if (reach) pose = 'glance-' + (reach[1] || reach[2]);
         const track = clips.get(pose);
-        if (!track || !id || track.mirror || carried.test(pose) || host(pose) === id ||
+        // A tree, a moon or snow is painted around him where the prop would be.
+        const painted = track && !turns.test(pose) && (track.moment || window.AmrContext?.catalog[track.context]?.art);
+        if (!track || !id || track.mirror || painted || carried.test(pose) || host(pose) === id ||
             !track.cells.every(cell => cell.atlas === 'studio-rig' || !cell.beside && window.AmrProps?.fits(id, cell.file))) return track;
         const name = id + '+' + pose;
         if (!locals.has(name)) locals.set(name, {...track, cells:track.cells.map(cell => ({...cell, beside:id, propUrl:drawing(id, 0).url}))});
@@ -154,9 +175,9 @@
         const pose = 'bench-' + kind + '-' + id;
         if (!clips.has(pose)) {
             if (!tools.includes(id)) return;
-            const [sheet, order, timing, instead] = company[kind] || [];
-            if (sheet && !window.AmrProps.apart(id)) return bench(id, instead);
-            if (sheet) clips.set(pose, {cells:[...order].map(n => beside(id, sheet, n)), timing, still:0, loop:-1, film:true});
+            const [sheet, order, timing, instead, spot] = company[kind] || [];
+            if (instead && (!window.AmrProps.apart(id) || spot && !window.AmrProps.meets(id, spot))) return bench(id, instead);
+            if (order) clips.set(pose, {cells:shots(sheet, order).map(([name, n]) => beside(id, name, n)), timing, still:0, loop:-1, film:true});
             else if (moments[kind]) clips.set(pose, {cells:[...moments[kind][0]].map(n => drawing(id, n)), timing:moments[kind][1], still:0, loop:-1});
             else return;
         }
@@ -175,6 +196,44 @@
         return choreography.get(plan);
     }
 
+    // Scenes with something in his hands. For each sheet: how long he holds each
+    // of its eight drawings, the drawing that says it all, and three other ways
+    // to play it. The first repeats the best part, the second takes its time,
+    // the third is short.
+    const acts = {
+        'christmas-star':[[220,200,420,240,820,1300,260,900], 6, '1234565678', '12345438', '12378'],
+        'new-year-bell':[[220,240,170,170,190,190,360,900], 6, '1234343478', '1256565678', '12343478'],
+        'new-year-countdown':[[220,260,520,620,480,900,620,900], 6, '1234345678', '12343678', '123678'],
+        'christmas-gift':[[420,420,420,420,260,900,460,900], 6, '1232345678', '1232348', '145678'],
+        'cairo-sketchbook':[[300,220,260,520,900,560,1100,700], 6, '123454567328', '1234545328', '123467328'],
+        'ramadan-lantern':[[260,420,240,240,420,900,1200,700], 7, '1234567678', '123456548', '1234578'],
+        'ramadan-dates':[[420,520,320,420,520,1100,520,800], 6, '1234565678', '1232348', '145678'],
+        'suhoor-drum':[[260,180,150,190,420,220,240,700], 5, '123234345678', '12345678', '1232378'],
+        'eid-kahk':[[360,480,900,520,320,900,480,800], 6, '1232345678', '1234348', '145678'],
+        'eidiya':[[220,300,620,260,900,460,900,700], 5, '1234565678', '1234578', '124568'],
+        'flag-wave':[[260,220,210,240,460,220,1000,700], 5, '1236365678', '12565678', '123678'],
+        'flowers':[[260,300,560,900,520,900,1000,900], 7, '1234345678', '1234348', '125678'],
+        'spring-eggs':[[360,520,360,900,900,420,1000,800], 5, '1234545678', '1234568', '1278'],
+        'kite':[[360,260,260,520,460,460,460,800], 4, '123456565678', '1234565678', '123478'],
+        'candle':[[420,420,900,360,1000,700,520,900], 5, '1234345678', '1234328', '125678'],
+        'seedling':[[360,520,260,420,700,300,900,1000], 8, '1234545678', '1234568', '12678'],
+        'sweets':[[360,520,420,420,320,1000,480,900], 6, '1232345678', '1232348', '145678'],
+        'build-bank':[[420,520,360,420,520,420,900,1200], 8, '1234567678', '12345678', '678'],
+        'winter-scarf':[[220,420,420,360,420,900,900,900], 8, '1234567678', '1234568', '45678', '1234578'],
+        'windy-day':[[260,260,420,900,900,420,520,900], 4, '1234545678', '12343678', '1678', '12345678'],
+        'sand-dust':[[420,620,320,420,900,700,420,900], 5, '1234565678', '123454578', '45678', '12345678'],
+        'balance-scale':[[420,420,320,420,420,420,520,1000], 8],
+        'stamp-it':[[420,620,300,420,420,620,520,1000], 8],
+        'phone-call':[[240,320,620,900,900,1100,620,700], 6],
+        'catch-papers':[[360,220,360,520,520,420,620,1000], 4],
+        'drop-pen':[[420,180,170,420,360,460,360,900], 8],
+        'open-vault':[[320,420,900,420,520,900,420,1000], 6],
+        'chess-move':[[900,420,320,900,320,260,620,1000], 4],
+        'two-charts':[[360,520,520,420,620,420,420,900], 7],
+        'calculator':[[360,220,190,620,260,520,520,900], 8],
+        'certificate':[[360,360,420,900,420,520,900,1200], 8],
+        'late-briefcase':[[260,520,420,240,150,150,420,900], 4]
+    };
     const eight = [0,1,2,3,4,5,6,7];
     function clip(pose, sheet, timing, { order = eight, loop = -1, still = 3, mirror = false } = {}) {
         const atlas = 'motion-' + sheet;
@@ -225,12 +284,12 @@
         'breathe','fidget','hands-free','look-left','look-right','look-up-down','turn-to-walk','walk-a','walk-b','stop-walking',
         'wave','point-left','point-right','talk','listen-think','pleased-concerned','follow-slider','watch-typing',
         'press-button','wait-result','good-result','check-again','pick-up-put-down','step-aside','pat','high-five',
-        'tickle','startle','coffee','read-write','jump-for-joy','sit-and-read'])
+        'tickle','startle','coffee','read-write','jump-for-joy','sit-and-read',
+        'to-work','work-breathe','press-mid','reach-high','reach-low','point-mid','lean-close','two-hands','show-it','step-back',
+        ...Object.keys(acts)])
         register('film-' + sheet, eight.map(i => 'film-' + sheet + '-' + (i + 1)), 4, 'motion/' + sheet);
     function film(pose, sheet, order, timing, { loop = -1, still = 0, mirror = false, ...rest } = {}) {
-        // An order can run over several sheets, as in 'walk-a:45678 walk-b:234567'.
-        const parts = sheet ? [[sheet,order]] : order.split(' ').map(part => part.split(':'));
-        const cells = parts.flatMap(([name,numbers]) => [...numbers].map(n => frames.get('film-' + name + '-' + n)));
+        const cells = shots(sheet, order).map(([name, n]) => frames.get('film-' + name + '-' + n));
         clips.set(pose, { cells, timing, loop, still, mirror, film:true, ...rest });
     }
     // Held by the collar. His legs trail the hand, then swing until they settle.
@@ -368,6 +427,58 @@
     film('spin', '', 'look-right:2654 look-left:45621', whirl, { still:1, moment:'spin' });
     film('circle-spin', '', 'look-right:2654 look-left:45621', [105,140,145,110,90,110,155,170,220], { still:1, mirror:true, moment:'circle-spin' });
     film('look-around', '', 'look-left:12621 look-right:26 look-left:1', [60,95,137,82,65,91,185,130], { still:2, moment:'look-around' });
+    function act(pose, sheet, order = '12345678', { pace = 1, best = acts[sheet][1], ...rest } = {}) {
+        const [holds] = acts[sheet], at = order.lastIndexOf(best);
+        film(pose, sheet, order, [...order].map(n => Math.round(holds[n - 1] * pace)), {still:at < 0 ? order.length - 1 : at, ...rest});
+    }
+    // The days of the calendar and the sky. Each has its other takes as well.
+    // Two scenes that share a sheet differ in the drawing that stands for them.
+    for (const [scene, sheet, order, best] of [
+        ['holiday-copticChristmas','christmas-star'], ['holiday-copticChristmasGift','christmas-gift'],
+        ['holiday-newYear','new-year-bell','123434565678'], ['holiday-januaryRevolution','cairo-sketchbook','1234567328'],
+        ['holiday-ramadan','ramadan-lantern'], ['holiday-ramadanDates','ramadan-dates'], ['holiday-hijriNewYear','ramadan-lantern',undefined,5],
+        ['holiday-eidFitr','eid-kahk'], ['holiday-eidFitrEnvelope','eidiya'], ['holiday-eidAdha','christmas-gift',undefined,4], ['holiday-mawlid','sweets'],
+        ['holiday-egyptNational','flag-wave','1236345678'], ['holiday-juneRevolution','flag-wave','12363578',7],
+        ['holiday-sinaiLiberation','flag-wave','1236345678',3], ['holiday-labourDay','build-bank',undefined,5],
+        ['holiday-mothersDay','flowers'], ['holiday-mothersDayCard','flowers','123434568',4],
+        ['holiday-shamElNessim','spring-eggs'], ['holiday-shamElNessimKite','kite','1234565678'],
+        ['holiday-copticEaster','candle'], ['holiday-halloween','candle',undefined,3],
+        ['holiday-earthDay','seedling'], ['holiday-earthDayWater','seedling','1234345678',4],
+        ['weather-cold','winter-scarf'], ['weather-snow','winter-scarf','123457678',7], ['weather-wind','windy-day'], ['weather-dust','sand-dust']]) {
+        const [, , again, slowly, briefly, settle] = acts[sheet];
+        act(scene, sheet, order, {best});
+        const effect = scene.startsWith('weather-') ? scene.slice(8) : undefined;
+        act('encore-' + scene, sheet, again, {best, effect});
+        act('inspect-' + scene, sheet, slowly, {pace:1.25, best, effect});
+        act('return-' + scene, sheet, briefly, {best, effect});
+        if (settle) act('settle-' + scene, sheet, settle, {pace:1.15, best, effect});
+    }
+    // What he does with a phone, a calculator, a stamp and the rest of his desk.
+    for (const [pose, sheet, order, best] of [
+        ['iftar-clock','new-year-countdown','12343678'], ['offer-dates','ramadan-dates','145678'], ['gift-envelope','eidiya','2345678'],
+        ['warm-hands','winter-scarf','345767678',6], ['windswept','windy-day','2345678'], ['five-tools','christmas-star','12345678',8],
+        ['weigh','balance-scale'], ['stamp','stamp-it'], ['incoming-call','phone-call'], ['drop-pen','drop-pen'],
+        ['catch-papers','catch-papers'], ['paper-storm','catch-papers','1234345678',3], ['lost-papers','catch-papers','2345678'], ['pick-up-papers','catch-papers','45678',6],
+        ['chess-match','chess-move'], ['miniature-bank','build-bank'], ['open-vault','open-vault'],
+        ['check-math','calculator','1232345678'], ['technology-view','calculator','1232358'],
+        ['progress-chart','two-charts'], ['present','two-charts','1232345678',5], ['report-ready','two-charts','14567678'],
+        ['compare-phones','two-charts','1232458'], ['business-view','two-charts','1234567'],
+        ['review-yesterday','two-charts','12324548'], ['review-day','two-charts','145678'],
+        ['graduate','certificate'], ['graduate-ten','certificate','1234567678'],
+        ['late','late-briefcase','1234565678'], ['arrive-work','late-briefcase','5656781'], ['head-home','late-briefcase','145678']])
+        act(pose, sheet, order, {best});
+    // The same objects, one movement at a time, for the gestures in the office.
+    for (const [name, sheet, reach, hold, finish] of [['build','build-bank','12','3456','78'], ['deal','phone-call','123','4565','678'],
+        ['move-knight','chess-move','12','343','5678'], ['unlock','open-vault','12','232','45678'], ['show-result','two-charts','12','2345','678']]) {
+        act(name + '-reach', sheet, reach);
+        act(name + '-hold', sheet, hold);
+        act(name + '-finish', sheet, finish);
+    }
+    // A pen and an open book: he signs it, marks it or corrects a line in it.
+    for (const [pose, order, timing, still] of [['signed-copy','156767684',[240,300,320,260,320,260,320,420,700],6], ['mark-quiz','15676784',[240,280,300,240,300,240,300,620],6],
+        ['sign-reach','15',[240,680],1], ['sign-hold','6767',[320,260,320,680],3], ['sign-finish','784',[260,320,680],2]])
+        film(pose, 'read-write', order, timing, { still });
+    film('pack-report', 'pick-up-put-down', '12345', [220,240,300,240,1300], { still:3 });
     redraw();
 
     // Beside an open tool the living figure stands next to the prop. The nine
@@ -454,26 +565,25 @@
     const gestures = {
         'walk-across':'walk-right', 'night':'sleep', 'celebrate':'jump', 'dizzy':'unsteady',
         'weather-rain':'umbrella', 'weather-storm':'umbrella', 'weather-drizzle':'umbrella',
-        'weather-cold':'cold', 'weather-snow':'cold', 'weather-hot':'sunny', 'weather-clear':'sunglasses',
+        'weather-hot':'sunny', 'weather-clear':'sunglasses',
         'weather-clearNight':'look-far', 'weather-cloud':'point-up', 'weather-fog':'flashlight',
-        'weather-wind':'fix-jacket', 'weather-dust':'sneeze',
         // The visitor's day. The sky, the fruit or the page is
         // painted beside him or onto his open hand, in the module of the scene.
         'weather-scorch':'sunny', 'weather-fanBreeze':'sunny', 'weather-downpour':'umbrella', 'weather-splash':'umbrella',
         'weather-stormPeek':'umbrella', 'weather-coolShade':'sunglasses', 'weather-sunPeek':'sunglasses',
-        'weather-shootingStar':'look-far', 'weather-cloudShape':'look-far', 'weather-dustGuard':'sneeze',
-        'weather-warmCup':'coffee', 'season-winter':'cold', 'season-summer':'sunglasses', 'season-beachShade':'sunglasses',
+        'weather-shootingStar':'look-far', 'weather-cloudShape':'look-far', 'weather-snowStar':'present',
+        'weather-warmCup':'coffee', 'season-summer':'sunglasses', 'season-beachShade':'sunglasses',
         'season-weekend':'read', 'season-weekendRest':'read', 'season-school':'write', 'season-schoolNotes':'write',
         'season-schoolIdea':'read', 'season-watermelon':'present', 'season-iceCream':'present',
         'season-winterSnack':'present', 'time-breakfastOffer':'present',
-        'holiday-newYearEve':'watch', 'holiday-arafah':'fingertips', 'holiday-ashura':'read', 'holiday-teachersDay':'write',
-        'holiday-nayrouz':'present', 'holiday-aprilFools':'head-right', 'holiday-christmas':'point-up',
-        'holiday-valentine':'love', 'holiday-heart':'love', 'holiday-environment':'present', 'holiday-bloom':'present',
+        'holiday-arafah':'fingertips', 'holiday-ashura':'read', 'holiday-teachersDay':'write',
+        'holiday-nayrouz':'present', 'holiday-aprilFools':'head-right',
+        'holiday-heart':'love', 'holiday-bloom':'present',
         'holiday-ghost':'wow', 'tickle-zigzag':'laugh', 'skid-left':'slip', 'skid-right':'unsteady',
         'device-light':'present', 'device-dark':'present',
         'play-music':'headphones', 'play-spinBall':'present',
         'story-quiet':'shh', 'story-reviewer':'read', 'story-comic':'read', 'story-ahwa':'coffee', 'story-rabbit':'watch',
-        'story-dino':'catch', 'story-octopus':'catch', 'story-escape':'run-left', 'story-retry':'catch', 'play-phone':'phone', 'device-low':'phone'
+        'story-dino':'catch', 'story-octopus':'catch', 'story-escape':'run-left', 'story-retry':'catch'
     };
     // Shown exactly as drawn, without joints or a portrait painted over it.
     const finished = cell => /^(?:motion|tools)\//.test(cell.file || '');

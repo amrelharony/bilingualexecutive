@@ -69,7 +69,9 @@ test('a press is answered at once, and hammering the same button makes him knock
     const s=bench(),button=s.node('control');
     s.click(button);s.tick(80);
     assert.deepEqual(s.played,['bench-press-roi']);
-    for (let i=0;i<3;i++) {s.tick(200);s.click(button);}
+    s.tick(200);s.click(button);s.tick(80);
+    assert.deepEqual(s.played,['bench-press-roi','bench-tap-roi'],'no two presses in a row look the same');
+    for (let i=0;i<2;i++) {s.tick(200);s.click(button);}
     s.tick(80);
     assert.equal(s.played.at(-1),'knock-glass');
     const count=s.played.length;
@@ -88,7 +90,7 @@ test('he keeps moving while the visitor thinks, seriously after a poor result, a
     done.go('tool-roi');done.tick(2900);
     assert.equal(done.played.length,2,'then he goes back to his prop');
     const sorry=bench({cautious:true});sorry.tick(40000);
-    assert.ok(sorry.played.length>=4 && sorry.played.every(id=>/^bench-(recheck|study|test)-roi$/.test(id)),sorry.played.join());
+    assert.ok(sorry.played.length>=4 && sorry.played.every(id=>/^bench-(recheck|close|low|study|test)-roi$/.test(id)),sorry.played.join());
     // The Radar page has no open tool, but he stands beside a prop there too.
     const section=bench({pose:'radar'});
     section.shell.dataset.toolOpen='false';section.tick(40000);

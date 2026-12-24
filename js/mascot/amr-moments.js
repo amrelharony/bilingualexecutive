@@ -6,8 +6,10 @@
     const layers = new WeakMap();
     function install(register,frames,clips) {
         function add(id,group,title,base,order,timing,still,mirror=false) {
+            // A finished film is named by its sheet and the numbers printed on it.
+            const [, film] = base.split('film:');
             const cells = [...order].map((key,i)=>{
-                const source = clips.get(base).cells[Number(key)];
+                const source = film ? frames.get('film-'+film+'-'+key) : clips.get(base).cells[Number(key)];
                 const cell = {...source,frame:id+'@'+i};
                 frames.set(cell.frame,cell);
                 return cell;
@@ -28,14 +30,14 @@
         add('look-around',play,'Look around after a turn','look-left','01210120',[60,95,137,82,65,91,185,130],2);
         add('weather-scorch','Weather','Fan away a heatwave','weather-hot','0121213',[215,220,355,220,360,290,610],2);
         add('weather-downpour','Weather','Shelter from a downpour','weather-rain','0123232',[160,190,310,340,340,345,610],2);
-        add('holiday-ramadanSuhoor','Occasions','Beat the suhoor drum','holiday-ramadan','0110010',[340,255,160,270,345,285,545],1);
-        add('holiday-ramadanSweets','Occasions','Share a plate of qatayef','holiday-mawlid','012323',[310,325,490,380,415,580],2);
+        add('holiday-ramadanSuhoor','Occasions','Beat the suhoor drum','film:suhoor-drum','1234567',[340,255,160,250,420,285,545],4);
+        add('holiday-ramadanSweets','Occasions','Share a tray of sweets','film:sweets','124568',[310,325,300,380,650,580],4);
         add('season-weekend','Seasons','Unwind with a weekend read','turn-page','0121323',[260,290,310,290,320,300,555],2);
-        add('season-winter','Seasons','Catch a frosty breath','weather-cold','012123',[260,315,400,270,465,545],2);
+        add('season-winter','Seasons','Catch a frosty breath','film:winter-scarf','234568',[260,315,300,300,820,600],4);
         add('season-summer','Seasons','Try on shades at the beach','weather-clear','012323',[220,285,405,460,380,510],3);
         add('season-school','Seasons','Mark the first school lesson','highlight','012123',[310,330,355,380,400,540],2);
-        add('device-low','Device','Check the battery','selfie','00110',[245,210,245,325,305],1);
-        add('device-charging','Device','Connect the charger','selfie','00001',[225,225,270,295,350],3);
+        add('device-low','Device','Check the battery','film:phone-call','12338',[200,240,300,360,300],3);
+        add('device-charging','Device','Connect the charger','film:phone-call','12333',[200,240,290,330,360],3);
         for(const theme of ['light','dark']){
             add('device-'+theme,'Device',theme==='light'?'Catch the sunlight':'Catch the moonlight',
                 'catch-pointer','01214',[165,240,325,260,430],4);
@@ -146,13 +148,6 @@
                     for(let n=0;n<3;n++)at(0,0,n*Math.PI/3,()=>mark('M-12 0H12M-9 -4L-5 0 -9 4 M9 -4L5 0 9 4','#5ca3bf',2.5));
                 });
             }
-            if(i>0&&i<5){
-                at(126+i*4,74-i*3,-.22,()=>{
-                    g.globalAlpha=1-i*.09;
-                    shape('M0 0Q3 -7 8 -6 C9 -15 22 -13 22 -7 Q33 -9 31 2 Q25 9 18 6 Q13 11 8 5Z','#b5edff','#36718b',2.1);
-                    mark('M8 -1Q17 2 23 -2','#fff',2);
-                },.56+i*.13);
-            }
         }
     }
     function occasion(t,id,i){
@@ -185,69 +180,33 @@
             },.9);
             if(i>0)spark(165,102-i*3,.9);
         } else {
-            const drum=id==='holiday-ramadanSuhoor';
+            // The crescent over a Ramadan night. The drum and the tray are in his hands.
             at(24,35,-.32,()=>{
                 shape('M4 -16A17 17 0 1 0 16 8Q-6 12 4 -16Z',gold,'#9c5317');
                 spark(11,-7,.52);
             });
-            if(drum){
-                const up=i===1||i===2||i===5;
-                at(up?76:94,up?117:144,0,()=>{
-                    shape('M-26 -14L-23 18Q0 29 23 18L26 -14Z',gradient(-24,24,'#014d4b','#1ba093','#034f4d'));
-                    mark('M-23 14L-15 -9 -4 20 6 -8 16 17 23 -10',honey,3.2);
-                    oval(0,-14,26,8,'#ffdd98',ink,2.5);
-                    mark('M-25 -9Q1 5 25 -9',gold,3);
-                    mark('M-23 17Q0 26 23 17',gold,3);
-                    at(up?-3:-6,up?-28:-24,up?.19:.66,()=>{
-                        mark('M0 0L19 -2','#482516',5);
-                        mark('M0 0L18 -2','#efb04f',2.5);
-                        oval(20,-2,5,5,'#ffebc0');
-                    });
-                    // A narrow grip crosses the lower rim, continuing the
-                    // supporting hand already painted into the source pose.
-                    at(up?17:20,up?20:19,-.32,()=>{
-                        shape('M-6 0 Q-11 -3 -7 -5 L1 -5 Q6 -5 6 0 Q0 3 -6 0Z',
-                            gradient(-9,6,'#d99063','#f9be8e','#dc9765'),'#834d33',1.2);
-                    });
-                });
-                if(!up&&i)spark(138,126,.96);
-            }else{
-                const both=i===2||i===4;
-                const [x,y]=both?[92,130]:[139,120];
-                at(x,y,0,()=>{
-                    oval(0,2,both?24:26,9,teal);
-                    oval(0,0,both?23:25,7,cream,null);
-                    for(const [u,v] of [[-10,-4],[10,-4],[0,-12]])at(u,v,0,()=>{
-                        shape('M-12 5 Q-10 -13 6 -7 Q12 -4 13 5 Z','#f5b441','#804620');
-                        mark('M-9 1 Q1 -12 9 1','#fff0ae',2.2);
-                        oval(2,-1,2.5,2,'#6e802b',null);
-                    });
-                });
-                if(i%2)spark(156,80,.92);
-            }
         }
     }
     function device({at,shape,mark,oval,spark},id,i){
         if(id==='device-low'||id==='device-charging'){
-            const charging=id==='device-charging', raised=charging?i===4:(i===2||i===3);
-            // The symbol rises along with the handset. Never imply a full
+            const charging=id==='device-charging';
+            // The symbol rises beside the handset. Never imply a full
             // battery just because a charger has been connected.
-            at(raised?153:157,raised?29:86,0,()=>{
+            at(30,[122,114,106,106,106][i],0,()=>{
                 shape('M-18 -13H16Q19 -13 19 -9V-5H24V5H19V9Q19 13 16 13H-18Q-21 13 -21 9V-9Q-21 -13 -18 -13Z',cream,ink,3.6);
                 shape('M-17 -9H-9V9H-17Z',charging?teal:'#c25236',null);
                 if(charging)at(3,0,0,()=>{
                     shape('M-8 2L3 -17H9L4 -4H12L-1 16H-6L-1 2Z',gold,'#5e371c',2);
                 },[.52,.78,1,.9,.9][i]);
                 else mark('M-10 17L-16 23','#774334',3.5);
-            },charging?1.08:[.94,1.1,1.1,1.06,1.02][i]);
+            },[.94,1,1.04,1.02,1.02][i]);
             if(charging){
-                const lift=[16,9,0,0][i];
-                at(raised?148:116,raised?94:135+lift,0,()=>{
-                    const lead=raised?'M0 3 C2 25 29 14 25 42 S3 60 17 80':'M0 3 Q1 24 25 20 T52 38';
+                // The plug reaches the lower edge of the phone in his hand.
+                at(88,[176,158,134,131,131][i],0,()=>{
+                    const lead='M0 3Q0 30 -26 30T-58 8';
                     mark(lead,ink,5);
                     mark(lead,'#e8d9bd',2.5);
                     shape('M-3 -4H3V1H6V9H-6V1H-3Z',teal,ink,1.5);
-                    if(i===2)spark(26,4,.76);
                 });
             }
             return;
@@ -284,8 +243,11 @@
         }
         const g=canvas.getContext('2d');
         if(!g)return;
+        // Beside a prop he stands to the left, and what turns around him with him.
+        const cell=clip.cells?.[i], aside=cell?.beside ? window.AmrProps.shift(cell.beside,cell.file) : 0;
         g.setTransform(2,0,0,2,0,0);
         g.clearRect(0,0,192,256);
+        g.setTransform(2,0,0,2,aside,0);
         g.lineCap=g.lineJoin='round';
         const body=sprite.querySelector?.('.amr-registration');
         const kit=tools(g);

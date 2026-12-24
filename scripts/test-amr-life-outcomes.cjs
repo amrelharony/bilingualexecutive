@@ -135,7 +135,9 @@ test('calendar, weather and clock produce ready illustrations including combined
     assert.equal(list('weather-wind','time-morning')[0],'catch-coffee');
     // These wait for a drawing with a real neck. Until then the weather itself
     // is on, and once every drawing is finished they come back by themselves.
-    const waiting=[['catch-papers','weather-wind','time-sunset'],['hydrate','weather-hot'],['warm-hands','weather-cold'],['dry-umbrella','weather-rain']];
+    assert.equal(list('weather-wind','time-sunset')[0],'catch-papers');
+    assert.equal(list('weather-cold')[0],'warm-hands');
+    const waiting=[['hydrate','weather-hot'],['dry-umbrella','weather-rain']];
     for (const [pose,...scenes] of waiting) assert.equal(list(...scenes)[0],'encore-'+scenes[0],pose);
     const art=w.AmrArt;
     w.AmrArt={...art,complete:()=>true};

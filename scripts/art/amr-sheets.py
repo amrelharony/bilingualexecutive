@@ -28,11 +28,27 @@ HEIGHT = 458            # crown to sole in the drawings
 SOLES = 486.5
 SMALL = {'02-fidget': 450, '31-jump-for-joy': 419}
 # In these the drawing itself is purple. Everywhere else it is light from the backdrop.
-PURPLE = {'tool-hippo', 'tool-invismap'}
+PURPLE = {'tool-hippo', 'tool-invismap', '271-sweets'}
+# Nothing in these is purple, so purple on their teal is always the backdrop.
+TEAL = {'262-winter-scarf', '270-seedling'}
+# White breath: the drawing, then the box around it as left, top, right, bottom.
+MIST = {'262-winter-scarf': (6, 238, 80, 318, 170)}
 # The tops of the jump would leave the frame at full height.
 LOWER = {'31-jump-for-joy': {2: 8, 3: 28, 4: 16}}
 # He is drawn left of the middle and steps to the right. Begin where he stands.
 ACROSS = {'24-step-aside': 31}
+# Sheets 230 to 271 differ a little in size, and he drifts across some of them.
+# Each is measured by itself: the height of the first drawing, the soles of both
+# rows and the middle of his shoes in every drawing. Where a foot is in the air
+# or he takes a step, the place to stand is given here, counted from 1.
+MEASURED = range(230, 272)
+STANDS = {
+    '241-work-breathe': {5: (199.5, 192), 6: (199.5, 192), 7: (199.5, 192)},
+    '249-step-back': {3: (199, 192), 4: (160, 153), 5: (193, 153), 6: (193, 153), 7: (193, 153), 8: (175, 153)},
+    '254-drop-pen': {5: (226, 192), 6: (212, 192)},
+    '261-late-briefcase': {4: (194, 192), 5: (197, 192), 6: (204, 192), 7: (196, 192)},
+    '263-windy-day': {4: (196, 192), 5: (196, 192)},
+}
 
 def glow(c, m, apart, light):
     """Where yellow light or motion blur lies over the backdrop."""
@@ -42,15 +58,17 @@ def glow(c, m, apart, light):
         return warm & (c[..., 0] > 185) & (m > -25) & (np.arange(c.shape[1]) % 384 > 212)
     return warm & (c[..., 0] > 247) & (c[..., 1] < 222)
 
-def cut(c, purple, glass, light):
+def cut(c, purple, glass, light, teal):
     """Colours without the backdrop, and how solid each pixel is."""
     r, g, b = c[..., 0], c[..., 1], c[..., 2]
     m = np.minimum(r, b) - g
     bg = m > 232
     apart = nd.distance_transform_edt(~bg)
-    violet = (b - r > 15) & (m < 90) & (apart > 3.5)
+    violet = (b - r > 15) & (m < 90) & (apart > 3.5) & (not teal)
     if purple:
-        violet |= (m < 135) & (apart > 3) & (g > 12)
+        # Never between his shoes, where the backdrop shows in a narrow gap.
+        above = np.arange(c.shape[0])[:, None] % 512 < 440
+        violet |= (m < 135) & (apart > 3) & (g > 12) & above
     # Red and skin turn pink long before they turn purple.
     pink = (r - g > 60) & (m > -8)
     sure = (apart > 2.2) & (m < 12) & ~pink | violet
@@ -72,8 +90,8 @@ def cut(c, purple, glass, light):
     hole = nd.binary_dilation(m > 150, iterations=3)
     return m, bg, sure, near, solid, shade, hole, apart
 
-def key(c, purple=False, glass=False, light=0):
-    m, bg, sure, near, solid, shade, hole, apart = cut(c, purple, glass, light)
+def key(c, purple=False, glass=False, light=0, teal=False):
+    m, bg, sure, near, solid, shade, hole, apart = cut(c, purple, glass, light, teal)
     a = np.where(sure, 1, solid)
     if not glass:
         a = np.where(~hole & ~shade & (apart > 3), 1, a)
@@ -129,16 +147,27 @@ def match(rgb, a):
 
 def bake(path):
     name = os.path.basename(path)[:-4]
-    pre = key(np.asarray(Image.open(path).convert('RGB')).astype(np.float32), name in PURPLE, name in GLASS, LIGHT.get(name, 0))
+    page = np.asarray(Image.open(path).convert('RGB')).astype(np.float32)
+    pre = key(page, name in PURPLE, name in GLASS, LIGHT.get(name, 0), name in TEAL)
     s = 466 / SMALL.get(name, HEIGHT)
     left_by = ACROSS.get(name, 0)
+    number = re.match(r'\d+', name)
+    own = measure(pre, name) if number and int(number[0]) in MEASURED else None
+    if name in MIST:
+        mist(page, pre, MIST[name])
     sheet = np.zeros((1024, 1536, 4), np.float32)
     for i in range(8):
         top, left = i // 4 * 512, i % 4 * 384
         cell = pre[top:top + 512, left:left + 384]
         drop = LOWER.get(name, {}).get(i, 0)
         warp = (1 / s, 0, 192 - (192 + left_by) / s, 0, 1 / s, SOLES - (491.5 + drop) / s)
+        if own:
+            s, floor, middles = own
+            at, to = middles[i]
+            warp = (1 / s, 0, at - to / s, 0, 1 / s, floor[i] - 491.5 / s)
         size = np.dstack([np.asarray(Image.fromarray(cell[..., k]).transform((384, 512), Image.AFFINE, warp, Image.BICUBIC)) for k in range(4)])
+        if own:
+            size = dust(size)
         size[:2] = size[-2:] = 0
         size[:, :2] = size[:, -2:] = 0
         sheet[top:top + 512, left:left + 384] = size
@@ -146,6 +175,11 @@ def bake(path):
     rgb = np.where(a > 1, sheet[..., :3] * 255 / np.maximum(a, 1), 0).clip(0, 255)
     a[a < 5] = 0
     rgb = match(rgb, a[..., 0])
+    if name in TEAL:
+        r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+        light = rgb @ np.array([.3, .59, .11], np.float32)
+        tinted = (b > g + 6) & (r > g * .55) & (light < 150)
+        rgb[tinted] = (light[..., None] * np.array([.17, 1.3, 1.36], np.float32))[tinted]
     image = Image.fromarray(np.dstack([rgb, a]).round().astype(np.uint8), 'RGBA')
     kind, title = name.split('-', 1)
     file = 'assets/companion/' + ('tools/' if kind == 'tool' else 'motion/') + title + '.webp'
@@ -188,10 +222,67 @@ def place(a):
         out += [y, int(max(low + 3, round((low + high) / 2) if high < 999 else 200))]
     return out
 
+def mist(c, pre, spot):
+    """Breath is white over the backdrop, so its green says how thick it is."""
+    n, x0, y0, x1, y1 = spot
+    top, left = (n - 1) // 4 * 512, (n - 1) % 4 * 384
+    box = np.s_[top + y0:top + y1, left + x0:left + x1]
+    r, g, b = np.moveaxis(c[box], -1, 0)
+    # His face is never as blue as the backdrop behind the breath.
+    away = nd.binary_opening((b > 205) & (r > 205), iterations=1)
+    thick = np.clip((g - 14) / 225, 0, 1) * away
+    pre[box] = np.where(away[..., None], np.repeat(thick[..., None] * 255, 4, -1), pre[box])
+
+def dust(cell):
+    """Specks and lines the backdrop left behind. His things are solid."""
+    parts, n = nd.label(cell[..., 3] > 3, np.ones((3, 3)))
+    if n:
+        index = range(1, n + 1)
+        keep = (nd.maximum(cell[..., 3], parts, index) > 150) & (nd.sum(parts > 0, parts, index) > 40)
+        cell[~np.concatenate([[False], keep])[parts]] = 0
+    return cell
+
+def measure(pre, name):
+    """Scale, soles and the middle of his shoes for each drawing of a new sheet."""
+    soles, middles = [], []
+    for i in range(8):
+        cell = pre[i // 4 * 512:i // 4 * 512 + 512, i % 4 * 384:i % 4 * 384 + 384]
+        solid = cell[..., 3] > 128
+        rows = np.nonzero(solid.sum(1) > 4)[0]
+        if not i:
+            top = rows[0]
+        soles.append(rows[-1] + 1)
+        r, g, b = cell[..., 0], cell[..., 1], cell[..., 2]
+        shoe = solid & (r - g > 18) & (r - b > 25) & (r < 175) & (r > 45)
+        cols = np.nonzero(shoe[rows[-1] - 34:rows[-1] + 1].sum(0) > 5)[0]
+        middles.append(((cols[0] + cols[-1] + 1) / 2, 192))
+    for n, spot in STANDS.get(name, {}).items():
+        middles[n - 1] = spot
+    # One line of soles for each row: a lifted foot does not move the floor.
+    floor = [float(np.median(soles[:4]))] * 4 + [float(np.median(soles[4:]))] * 4
+    return 466 / (soles[0] - top), floor, middles
+
 def left(path):
     a = np.array(Image.open(path).convert('RGBA'))[..., 3] > 60
     drawings = a.reshape(2, 512, 4, 384).sum((0, 1, 2))
     return int(np.nonzero(drawings > 3)[0][0])
+
+# Where his hand arrives in the films beside a tool: how far right, from which
+# row to which, and the film. The props differ in height, so not every hand
+# meets every prop. The letter is what amr-props.js calls the spot.
+HANDS = {'p':(334, 205, 233, 'press-mid'), 'w':(322, 245, 285, 'work-breathe'),
+    'h':(305, 158, 202, 'reach-high'), 'l':(306, 338, 382, 'reach-low')}
+def contacts(tool, place, reach):
+    a = np.array(Image.open(os.path.join(ROOT, 'assets/companion/tools', tool + '.webp')).convert('RGBA'))[:512, :384, 3] > 120
+    top, spots = 0, ''
+    for bottom, start in zip(place[1::2], place[2::2]):
+        a[top:bottom, :start] = False
+        top = bottom
+    for spot, (tip, first, last, film) in HANDS.items():
+        x = tip + max(place[0] - 192, 4 - reach['motion/' + film])
+        if a[first:last, max(0, x - 18):x + 18].sum() > 40:
+            spots += spot
+    return spots
 
 def store(source, name, table):
     lines = ',\n        '.join(json.dumps(k) + ':' + json.dumps(v, separators=(',', ':')) for k, v in sorted(table.items()))
@@ -211,7 +302,9 @@ if __name__ == '__main__':
             if tool:
                 places[tool] = spot
     source = store(source, 'places', places)
-    source = store(source, 'reach', {'motion/' + os.path.basename(p)[:-5]: left(p)
-        for p in glob.glob(os.path.join(MOTION, '*.webp')) if not p.endswith('/stand.webp')})
+    reach = {'motion/' + os.path.basename(p)[:-5]: left(p)
+        for p in glob.glob(os.path.join(MOTION, '*.webp')) if os.path.basename(p) not in ('stand.webp', 'lips.webp')}
+    source = store(source, 'reach', reach)
+    source = store(source, 'hands', {tool: contacts(tool, place, reach) for tool, place in places.items() if len(place) > 1})
     with open(PROPS, 'w') as f:
         f.write(source)
