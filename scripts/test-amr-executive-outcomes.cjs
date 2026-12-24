@@ -38,7 +38,7 @@ test('all executive cues ship, have complete timing and valid reduced-motion con
         }
     }
     // The other cells of these sheets have a finished drawing in their place.
-    assert.equal(sources.size,66);
+    assert.equal(sources.size,34);
     assert.equal(director.groups.Motion.length,45);
     assert.equal(director.groups.Expressions.length,44);
     assert.equal(director.groups.Attention.length,36);

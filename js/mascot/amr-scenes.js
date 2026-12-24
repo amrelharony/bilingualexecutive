@@ -3,17 +3,17 @@
     'use strict';
     const holidays = {
         newYear: {action:'Ring the bell', caption:'Happy New Year! Amr rings in the new year.'},
-        egyptNational: {action:'Unfurl the flag', caption:'Egyptian National Day · Amr unfurls the Egyptian flag.'},
-        juneRevolution: {action:'Pin the rosette', caption:'June 30 Revolution Day · A tricolor rosette for the occasion.'},
+        egyptNational: {action:'Wave the flag', caption:'Egyptian National Day · Amr waves the Egyptian flag.'},
+        juneRevolution: {action:'Wave the flag', caption:'June 30 Revolution Day · Amr waves the flag for the occasion.'},
         januaryRevolution: {action:'Open the Cairo sketchbook', caption:'January 25 Revolution Day · Amr opens his Cairo sketchbook.'},
         copticChristmas: {action:'Lift the Christmas star', caption:'Merry Coptic Christmas! A star for the tree.'},
-        sinaiLiberation: {action:'Unfold the Sinai map', caption:'Sinai Liberation Day · Amr opens his map of Sinai.'},
-        labourDay: {action:'Try the hard hat', caption:'Labour Day · A salute to the people who do the work.'},
+        sinaiLiberation: {action:'Raise the flag', caption:'Sinai Liberation Day · Amr raises the Egyptian flag.'},
+        labourDay: {action:'Build a small bank', caption:'Labour Day · Piece by piece, for the people who do the work.'},
         eidFitr: {action:'Share the kahk', caption:'Eid al-Fitr Mubarak! Have a piece of kahk.'},
         eidAdha: {action:'Offer a gift', caption:'Eid al-Adha Mubarak! Amr has a gift to share.'},
         mothersDay: {action:'Bring the roses', caption:'Happy Mother’s Day! Amr brings roses.'},
-        halloween: {action:'Light the pumpkin', caption:'Happy Halloween! Amr shows his jack-o’-lantern.'},
-        hijriNewYear: {action:'Turn the calendar page', caption:'Happy Hijri New Year! Amr turns a new page.'},
+        halloween: {action:'Light a candle', caption:'Happy Halloween! Amr keeps his candle out of the draught.'},
+        hijriNewYear: {action:'Lift the lantern', caption:'Happy Hijri New Year! Amr lifts a lantern.'},
         copticEaster: {action:'Share the candlelight', caption:'Happy Coptic Easter! Amr shares the candlelight.'},
         mawlid: {action:'Share the sweets', caption:'Mawlid al-Nabi · Amr offers traditional sweets.'},
         shamElNessim: {action:'Choose a spring egg', caption:'Happy Sham El-Nessim! Take a look at the spring eggs.'},
@@ -51,14 +51,14 @@
         shamElNessim: ['shamElNessimKite', 'Fly the kite', 'Sham El-Nessim · Amr takes his spring kite outside.'],
         copticChristmas: ['copticChristmasGift', 'Exchange gifts', 'Coptic Christmas · Amr offers a ribboned gift.'],
         earthDay: ['earthDayWater', 'Water the seedling', 'Earth Day · Amr waters the seedling.'],
-        mothersDay: ['mothersDayCard', 'Open the card', 'Mother’s Day · Amr opens a handmade flower card.']
+        mothersDay: ['mothersDayCard', 'Smell the roses', 'Mother’s Day · Amr smells the roses before he gives them away.']
     };
     const timeActions = { dawn:'Wake up with Amr', morning:'Take a coffee break', midday:'Check the time',
         afternoon:'Take a tea break', sunset:'Pack up with Amr', evening:'Close the planner', night:'Read by lamplight' };
     const skyActions = {
         clear:'Try the sunglasses', cloud:'Spot a passing cloud', fog:'Look through the fog',
         rain:'Open the umbrella', snow:'Keep warm in the snow', storm:'Open the umbrella',
-        wind:'Hold the jacket', hot:'Shade your eyes', cold:'Warm your hands', dust:'Cover up for dust',
+        wind:'Hold the jacket', hot:'Shade your eyes', cold:'Put on a scarf', dust:'Cover up for dust',
         drizzle:'Open the umbrella', clearNight:'Look up at the stars',
         scorch:'Beat the heat', downpour:'Shelter from the downpour'
     };
@@ -191,8 +191,8 @@
             list.push({kind:'invitation', pose:'holiday-ramadanSuhoor', action:'See the suhoor drum',
                 caption:'Before dawn · Amr taps a silent suhoor rhythm.'});
         } else if (ramadan && sunset !== null && now - sunset >= 3600000) {
-            list.push({kind:'invitation', pose:'holiday-ramadanSweets', action:'Share the qatayef',
-                caption:'After iftar · Amr offers a plate of qatayef.'});
+            list.push({kind:'invitation', pose:'holiday-ramadanSweets', action:'Share the sweets',
+                caption:'After iftar · Amr offers a tray of sweets.'});
         }
         if (Object.hasOwn(invitations, holiday) && (holiday !== 'ramadan' || afterSunset)) {
             const [pose, action, caption] = invitations[holiday];
