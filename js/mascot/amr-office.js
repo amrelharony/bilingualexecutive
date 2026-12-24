@@ -307,7 +307,7 @@
             await plate.decode();
             return plate;
         };
-        const [study,sheet]=await Promise.all([image(photo),image('assets/companion/executive/keepsakes.webp?v=figure-4')]);
+        const [study,sheet]=await Promise.all([image(photo),image('assets/companion/executive/keepsakes.webp?v=figure-5')]);
         const canvas=document.createElement('canvas');
         canvas.width=1200;canvas.height=820;
         const c=canvas.getContext('2d');
