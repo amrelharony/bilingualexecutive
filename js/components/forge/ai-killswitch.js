@@ -74,7 +74,7 @@ document.addEventListener('alpine:init', () => {
             const triggers = [
                 { id: 'drift',     label: 'Distribution Drift',  cond: `${c.driftMetric} > ${c.driftThreshold}`, action: (hardStop ? 'Stop the model automatically within ' : 'Auto-rollback to fallback within ') + c.slaMinutes + ' min', severity: 'CRITICAL' },
                 { id: 'latency',   label: 'Latency Breach',      cond: `p95 latency > ${c.latencyThresholdMs} ms for 5 min`, action: hardStop ? 'Page on-call; refuse new decisions' : 'Page on-call; degrade to fallback', severity: 'HIGH' },
-                { id: 'fpr',       label: 'False-positive ceiling', cond: `FPR > ${c.falsePositiveCeilingPct}%`, action: 'Auto-rollback + open incident', severity: 'CRITICAL' },
+                { id: 'fpr',       label: 'False-positive ceiling', cond: `FPR > ${c.falsePositiveCeilingPct}%`, action: (hardStop ? 'Stop the model automatically' : 'Auto-rollback') + ' + open incident', severity: 'CRITICAL' },
                 { id: 'fairness',  label: 'Fairness Delta',      cond: `Demographic-parity delta > ${c.fairnessDeltaCeiling}`, action: 'Hard-stop; notify Compliance + ' + c.modelCommittee, severity: 'CRITICAL' },
                 { id: 'volume',    label: 'Anomalous Volume',    cond: 'Inference volume ±3σ from baseline for 10 min', action: 'Page on-call; investigate before rollback', severity: 'MEDIUM' }
             ];

@@ -194,7 +194,7 @@ document.addEventListener('alpine:init', () => {
             const r = this.result;
             const brokenList = r.broken.length
                 ? r.broken.map(f => `- "${f.name}": dashboard ${f.dashboardStatus.toUpperCase()}, customer ${this.emotionMeta(f.customerEmotion).label} — ${f.customerReality || '(no notes)'}`).join('\n')
-                : '(no broken frames — well done)';
+                : r.unseen ? `(none show a false Green, but ${r.unseen} have no data while the customer suffers)` : '(no broken frames)';
 
             return `ACT AS: A Customer Experience Lead applying the Snow White / Storyboard-Audit pattern (book Ch.8) to a banking journey.
 

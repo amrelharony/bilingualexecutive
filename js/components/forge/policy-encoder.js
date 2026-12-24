@@ -82,33 +82,36 @@ Manual review required if:
             }
 
             // Less than / below / under / at most. "Not less than" is the opposite: at least.
-            const lt = /(?:^|\s)((?:no|not|never|cannot)\s+(?:(?:be|have)\s+)?)?(less\s+than|fewer\s+than|below|under|at\s+most|up\s+to|maximum\s+of|<\s*=?\s*|smaller\s+than|lower\s+than)\s+([\$\d,.]+%?)(?:\s+(year))?/.exec(text);
+            const lt = /(?:^|\s)((?:no|not|never|cannot)\s+(?:(?:be|have|to)\s+)?)?(less\s+than|fewer\s+than|below|under|at\s+most|up\s+to|maximum\s+of|<\s*=?\s*|smaller\s+than|lower\s+than)\s+([\$\d,.]+%?)(?:\s+(year))?/.exec(text);
             if (lt) {
                 const op = /most|up|maximum|=/.test(lt[2]) ? '<=' : '<';
                 return this._comparison(text, lt[1] ? { '<': '>=', '<=': '>' }[op] : op, lt[3], lt[4]);
             }
 
             // Greater than / above / at least / minimum. "No more than" is the opposite: at most.
-            const gt = /(?:^|\s)((?:no|not|never|cannot)\s+(?:(?:be|have)\s+)?)?(greater\s+than|above|over|at\s+least|minimum\s+of|>\s*=?\s*|exceeds?|larger\s+than|higher\s+than|more\s+than)\s+([\$\d,.]+%?)(?:\s+(year))?/.exec(text);
+            const gt = /(?:^|\s)((?:no|not|never|cannot)\s+(?:(?:be|have|to)\s+)?)?(greater\s+than|above|over|at\s+least|minimum\s+of|>\s*=?\s*|exceeds?|larger\s+than|higher\s+than|more\s+than)\s+([\$\d,.]+%?)(?:\s+(year))?/.exec(text);
             if (gt) {
                 const op = /least|minimum|=/.test(gt[2]) ? '>=' : '>';
                 return this._comparison(text, gt[1] ? { '>': '<=', '>=': '<' }[op] : op, gt[3], gt[4]);
             }
 
             // The limit comes first: "650 or higher", "40% or less"
-            const orMore = /([\$\d,.]+%?)\s+(?:(year)s?\s+|months?\s+)?or\s+(?:(more|higher|above|over|older|greater)|less|fewer|lower|below|under)\b/.exec(text);
+            const orMore = /((?:not|never|cannot)\s+(?:(?:be|have)\s+)?)?([\$\d,.]+%?)\s+(?:(year)s?\s+|months?\s+)?or\s+(?:(more|higher|above|over|older|greater)|less|fewer|lower|below|under)\b/.exec(text);
             if (orMore) {
-                return this._comparison(text, orMore[3] ? '>=' : '<=', orMore[1], orMore[2]);
+                // "Not 40% or higher" is the opposite: below 40%.
+                const op = orMore[4] ? '>=' : '<=';
+                return this._comparison(text, orMore[1] ? { '>=': '<', '<=': '>' }[op] : op, orMore[2], orMore[3]);
             }
 
             // Time window: "in the last X years/months"
             const window = /\b(?:with)?in\s+the\s+last\s+(\d+)\s+(year|month|day)s?/.exec(text);
             if (window) {
                 const op = /\b(?:no|not|never|without)\b/.test(text) ? 'not within' : 'within';
-                // An event without a known field keeps its own name: "no missed payments" is missed_payments.
+                // An event keeps its own name: "no missed payments" is missed_payments. Bankruptcy is
+                // the only known field that is an event. "Customer missed a payment" is not about identity.
                 const known = this._guessField(text);
-                const event = known === 'condition' && (/\b(?:no|not|never|without)\s+([\w\s-]+?)\s+(?:with)?in\s+the\s+last/.exec(text)
-                    || /^([\w\s-]+?)\s+(?:with)?in\s+the\s+last/.exec(text));
+                const event = known !== 'bankruptcyHistory' && (/\b(?:no|not|never|without)\s+([\w\s-]+?)\s+(?:with)?in\s+the\s+last/.exec(text)
+                    || /^(.+?)\s+(?:with)?in\s+the\s+last/.exec(text));
                 return { op, field: event ? this._normaliseField(event[1].trim()) : known, window: { value: parseInt(window[1]), unit: window[2] } };
             }
 

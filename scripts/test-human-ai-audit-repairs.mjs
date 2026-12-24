@@ -103,6 +103,16 @@ test('Everything the Book 2 front page is drawn with is still there without a co
   assert.equal(await worker.get(root + 'cover.jpg'), undefined)
 })
 
+test('A chapter saved before an update still gets its header sheet offline', async () => {
+  const worker = serviceWorker()
+  await worker.install()
+  const sheet = 'https://book.test/assets/amr-network.css?v=mobile-'
+  await worker.get(sheet + 3)
+  await worker.get(sheet + 2)
+  worker.goOffline()
+  assert.equal(await worker.get(sheet + 2), 'content of ' + sheet + 3, 'the new sheet, and the old one was not saved over it')
+})
+
 test('One online visit is enough for the header and the cover', async () => {
   const worker = serviceWorker()
   await worker.install()
@@ -191,7 +201,7 @@ test('The contents search finds a chapter by its number and by topic words in an
     search.oninput()
     return page.find('#count').textContent
   }
-  for (const words of ['chapter 8', 'Chapter-12', '  chapter  8 ', 'protecting capacity', 'capacity protecting', '8', 'chapter 08', 'chapter 1', 'chapter 2', 'chapter thirteen']) assert.equal(count(words), '1 match', words)
+  for (const words of ['chapter 8', 'Chapter-12', '  chapter  8 ', 'protecting capacity', 'capacity protecting', '8', 'chapter 08', 'chapter 1', 'chapter 2', 'chapter thirteen', 'chapter one', 'chapter six', 'Chapter Ten']) assert.equal(count(words), '1 match', words)
   assert.match(count('chapter 14'), /^No matches/)
   assert.match(count('capacity zebra'), /^No matches/)
   assert.equal(count('chapter'), '13 matches')

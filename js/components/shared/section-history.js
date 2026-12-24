@@ -88,7 +88,7 @@
         });
     }
     function opened(name,extra={}) {
-        if(location.hash||layer()===name||history.state?.bookOverlay)return;
+        if((location.hash&&!panels.includes(name))||layer()===name||history.state?.bookOverlay)return;
         if (!layer()) {
             const a=window.Alpine?.$data(document.querySelector('.app-shell'));
             if(a && !a.activeChapterId) history.replaceState({...history.state,
@@ -121,6 +121,11 @@
         a.$watch('$store.gamification.showProfile',v=>v?opened('profile'):close('profile'));
         for(const panel of panels) a.$watch('$store.'+panel+'.showPanel',v=>v?opened(panel):close(panel));
         window.addEventListener('popstate',e=>{
+            // These panels open over any page, a tool included, so they come first.
+            for(const panel of panels){
+                const store=Alpine.store(panel),open=e.state?.bookLayer===panel;
+                if(store&&store.showPanel!==open)store.showPanel=open;
+            }
             // A cross-collection jump may change the query and hash together.
             // Browsers need not dispatch hashchange for that traversal.
             if ((a.toolRouteId || a.showLanding) && location.hash.startsWith('#tool/') &&
@@ -145,10 +150,6 @@
             const profile=Alpine.store('gamification');
             if(profile.showProfile&&key!=='profile')profile.showProfile=false;
             if(key==='profile')profile.showProfile=true;
-            for(const panel of panels){
-                const store=Alpine.store(panel);
-                if(store&&store.showPanel!==(key===panel))store.showPanel=key===panel;
-            }
             if(key==='finder'&&!dialog.open)window.dispatchEvent(new CustomEvent('open-tool-finder'));
             if(key==='vip'&&!a.vipTerminal.active&&!a.isVipMode)a.openVipTerminal('',e.state.layerTarget?.id,e.state.layerTarget?.chapter,e.state.layerTarget?.preview);
             // Leaving a tool changes the hash, and hashchange brings its chapter back.
@@ -160,7 +161,7 @@
                 return;
             }
             if(fromHome&&e.state?.bookChapter&&!a.activeChapterId)a.openChapter(e.state.bookChapter,{restoring:true});
-            if(key||e.state?.bookChapter||a.toolRouteId||a.activeChapterId)return;
+            if((key&&!panels.includes(key))||e.state?.bookChapter||a.toolRouteId||a.activeChapterId)return;
             const section=e.state?.bookSection||target();
             if(valid(section)&&(fromHome||section!==current(a))){
                 if(section==='learning')a.openLearningDirectory({restoring:true});

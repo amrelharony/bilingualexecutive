@@ -182,6 +182,17 @@ test('Controls above a Forge form also mark its report as out of date', () => {
     assert.match(page, /<div data-forge-inputs[^>]*>\s*<label for="forge-shields-product"/);
 });
 
+test('The activity calendar gets darker with every step in the light theme', () => {
+    const css = read('styles.css');
+    const shade = name => {
+        const rules = [...css.matchAll(/\[data-theme="light"\] ([^{,]+)[^{]*\{ background-color: rgba\(5,150,105,([\d.]+)\)/g)]
+            .filter(([, selector]) => selector.trim().includes(name));
+        return Number(rules.at(-1)?.[2]);
+    };
+    assert.deepEqual(['bg-emerald-900', 'bg-emerald-700', '.bg-emerald-500\\/80'].map(shade), [0.2, 0.4, 0.6]);
+    assert.ok(css.indexOf('.bg-emerald-500\\/80') > css.indexOf('[class*=" bg-emerald-500/"]'), 'the later rule wins');
+});
+
 test('A page behind an open panel keeps its screen size on paper', () => {
     const print = read('assets/experience.css').match(/@media print \{([\s\S]*)\}/)[1].replace(/\/\*[\s\S]*?\*\//g, '');
     const rules = [...print.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter(rule => /height|display:none/.test(rule[2]));

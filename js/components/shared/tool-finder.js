@@ -79,6 +79,7 @@ document.addEventListener('alpine:init', () => {
             if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return;
             if (this.showLanding || this.viewer.active || this.vipTerminal.active || !this.$store.app.onMainScreen) return;
             event.preventDefault();
+            if (document.querySelector('.community-dialog[open]')) return; // one window at a time
             if (this.active) this.$refs.finder.close();
             else this.showFinder();
         },

@@ -107,9 +107,11 @@ document.addEventListener('alpine:init', () => {
                 color = 'text-red-400';
                 desc = movedShare > 0
                     ? 'Value-stream funding does not pay back the cost of the move at current confidence/yield assumptions. Either tighten the assumptions or invest in flow first.'
-                    : 'No budget moves to persistent squads in this plan, so nothing changes. Add a squad and its yearly cost to compare the two.';
+                    : budget > 0
+                        ? 'No budget moves to persistent squads in this plan, so nothing changes. Add a squad and its yearly cost to compare the two.'
+                        : 'There is no annual budget to compare. Enter one above zero.';
             }
-            if (overBudget > 0) desc += ` The squads cost $${Math.round(overBudget).toLocaleString()} a year more than the annual budget. Only the budgeted part is counted.`;
+            if (budget > 0 && overBudget > 0) desc += ` The squads cost $${Math.round(overBudget).toLocaleString()} a year more than the annual budget. Only the budgeted part is counted.`;
 
             this.result = {
                 annualWaste: Math.round(annualWaste),

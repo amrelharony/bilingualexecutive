@@ -747,7 +747,7 @@ document.addEventListener('alpine:init', () => {
         });
     }
     function opened(name,extra={}) {
-        if(location.hash||layer()===name||history.state?.bookOverlay)return;
+        if((location.hash&&!panels.includes(name))||layer()===name||history.state?.bookOverlay)return;
         if (!layer()) {
             const a=window.Alpine?.$data(document.querySelector('.app-shell'));
             if(a && !a.activeChapterId) history.replaceState({...history.state,
@@ -780,6 +780,11 @@ document.addEventListener('alpine:init', () => {
         a.$watch('$store.gamification.showProfile',v=>v?opened('profile'):close('profile'));
         for(const panel of panels) a.$watch('$store.'+panel+'.showPanel',v=>v?opened(panel):close(panel));
         window.addEventListener('popstate',e=>{
+            // These panels open over any page, a tool included, so they come first.
+            for(const panel of panels){
+                const store=Alpine.store(panel),open=e.state?.bookLayer===panel;
+                if(store&&store.showPanel!==open)store.showPanel=open;
+            }
             // A cross-collection jump may change the query and hash together.
             // Browsers need not dispatch hashchange for that traversal.
             if ((a.toolRouteId || a.showLanding) && location.hash.startsWith('#tool/') &&
@@ -804,10 +809,6 @@ document.addEventListener('alpine:init', () => {
             const profile=Alpine.store('gamification');
             if(profile.showProfile&&key!=='profile')profile.showProfile=false;
             if(key==='profile')profile.showProfile=true;
-            for(const panel of panels){
-                const store=Alpine.store(panel);
-                if(store&&store.showPanel!==(key===panel))store.showPanel=key===panel;
-            }
             if(key==='finder'&&!dialog.open)window.dispatchEvent(new CustomEvent('open-tool-finder'));
             if(key==='vip'&&!a.vipTerminal.active&&!a.isVipMode)a.openVipTerminal('',e.state.layerTarget?.id,e.state.layerTarget?.chapter,e.state.layerTarget?.preview);
             // Leaving a tool changes the hash, and hashchange brings its chapter back.
@@ -819,7 +820,7 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
             if(fromHome&&e.state?.bookChapter&&!a.activeChapterId)a.openChapter(e.state.bookChapter,{restoring:true});
-            if(key||e.state?.bookChapter||a.toolRouteId||a.activeChapterId)return;
+            if((key&&!panels.includes(key))||e.state?.bookChapter||a.toolRouteId||a.activeChapterId)return;
             const section=e.state?.bookSection||target();
             if(valid(section)&&(fromHome||section!==current(a))){
                 if(section==='learning')a.openLearningDirectory({restoring:true});
@@ -915,6 +916,7 @@ document.addEventListener('alpine:init', () => {
             if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return;
             if (this.showLanding || this.viewer.active || this.vipTerminal.active || !this.$store.app.onMainScreen) return;
             event.preventDefault();
+            if (document.querySelector('.community-dialog[open]')) return; // one window at a time
             if (this.active) this.$refs.finder.close();
             else this.showFinder();
         },
@@ -4595,16 +4597,20 @@ document.addEventListener('alpine:init', () => {
     // click would answer the next question before the visitor has read it.
     // The time between clicks decides. Browsers count quick single presses on one spot
     // as double clicks too, and pressing the same button every week is normal play.
-    let last = -Infinity;
+    let last = { time: -Infinity };
     document.addEventListener('click', event => {
         const button = event.target.closest?.('button');
         if (!event.detail || !button?.closest('[x-sim-stage],.omar-sim')) return; // Enter and Space have detail 0
-        if (button.matches(decision) && event.timeStamp - last < 300) {
+        const decides = button.matches(decision);
+        // Only a second press on the same spot is a double click. Right after a decision
+        // it may press nothing there, "Play Again" on the result included.
+        if ((decides || last.decides) && event.timeStamp - last.time < 300 &&
+            Math.hypot(event.clientX - last.x, event.clientY - last.y) < 40) {
             event.preventDefault();
             event.stopImmediatePropagation();
             return;
         }
-        last = event.timeStamp;
+        last = { time: event.timeStamp, x: event.clientX, y: event.clientY, decides };
     }, true);
 
     // Each game supplies only the state that advances its decision, never a ticking timer.
@@ -11107,7 +11113,7 @@ window.AmrScenarioModels.register("storyboard", ({window,document,Alpine,setTime
             const r = this.result;
             const brokenList = r.broken.length
                 ? r.broken.map(f => `- "${f.name}": dashboard ${f.dashboardStatus.toUpperCase()}, customer ${this.emotionMeta(f.customerEmotion).label} — ${f.customerReality || '(no notes)'}`).join('\n')
-                : '(no broken frames — well done)';
+                : r.unseen ? `(none show a false Green, but ${r.unseen} have no data while the customer suffers)` : '(no broken frames)';
 
             return `ACT AS: A Customer Experience Lead applying the Snow White / Storyboard-Audit pattern (book Ch.8) to a banking journey.
 
@@ -15752,9 +15758,11 @@ window.AmrScenarioModels.register("vsfunding", ({window,document,Alpine,setTimeo
                 color = 'text-red-400';
                 desc = $am("desc",">",(movedShare),(0))
                     ? 'Value-stream funding does not pay back the cost of the move at current confidence/yield assumptions. Either tighten the assumptions or invest in flow first.'
-                    : 'No budget moves to persistent squads in this plan, so nothing changes. Add a squad and its yearly cost to compare the two.';
+                    : $am("desc",">",(budget),(0))
+                        ? 'No budget moves to persistent squads in this plan, so nothing changes. Add a squad and its yearly cost to compare the two.'
+                        : 'There is no annual budget to compare. Enter one above zero.';
             }
-            if ($am("overBudget",">",(overBudget),(0))) (desc=$am("desc","+",(desc),(` The squads cost $${$am("desc","round",(overBudget)).toLocaleString()} a year more than the annual budget. Only the budgeted part is counted.`)));
+            if ($am("budget",">",(budget),(0)) && $am("overBudget",">",(overBudget),(0))) (desc=$am("desc","+",(desc),(` The squads cost $${$am("desc","round",(overBudget)).toLocaleString()} a year more than the annual budget. Only the budgeted part is counted.`)));
 
             this.result = {
                 annualWaste: $am("annualWaste","round",(annualWaste)),
@@ -23895,7 +23903,7 @@ document.addEventListener('alpine:init', () => {
             const triggers = [
                 { id: 'drift',     label: 'Distribution Drift',  cond: `${c.driftMetric} > ${c.driftThreshold}`, action: (hardStop ? 'Stop the model automatically within ' : 'Auto-rollback to fallback within ') + c.slaMinutes + ' min', severity: 'CRITICAL' },
                 { id: 'latency',   label: 'Latency Breach',      cond: `p95 latency > ${c.latencyThresholdMs} ms for 5 min`, action: hardStop ? 'Page on-call; refuse new decisions' : 'Page on-call; degrade to fallback', severity: 'HIGH' },
-                { id: 'fpr',       label: 'False-positive ceiling', cond: `FPR > ${c.falsePositiveCeilingPct}%`, action: 'Auto-rollback + open incident', severity: 'CRITICAL' },
+                { id: 'fpr',       label: 'False-positive ceiling', cond: `FPR > ${c.falsePositiveCeilingPct}%`, action: (hardStop ? 'Stop the model automatically' : 'Auto-rollback') + ' + open incident', severity: 'CRITICAL' },
                 { id: 'fairness',  label: 'Fairness Delta',      cond: `Demographic-parity delta > ${c.fairnessDeltaCeiling}`, action: 'Hard-stop; notify Compliance + ' + c.modelCommittee, severity: 'CRITICAL' },
                 { id: 'volume',    label: 'Anomalous Volume',    cond: 'Inference volume ±3σ from baseline for 10 min', action: 'Page on-call; investigate before rollback', severity: 'MEDIUM' }
             ];
@@ -24140,33 +24148,36 @@ Manual review required if:
             }
 
             // Less than / below / under / at most. "Not less than" is the opposite: at least.
-            const lt = /(?:^|\s)((?:no|not|never|cannot)\s+(?:(?:be|have)\s+)?)?(less\s+than|fewer\s+than|below|under|at\s+most|up\s+to|maximum\s+of|<\s*=?\s*|smaller\s+than|lower\s+than)\s+([\$\d,.]+%?)(?:\s+(year))?/.exec(text);
+            const lt = /(?:^|\s)((?:no|not|never|cannot)\s+(?:(?:be|have|to)\s+)?)?(less\s+than|fewer\s+than|below|under|at\s+most|up\s+to|maximum\s+of|<\s*=?\s*|smaller\s+than|lower\s+than)\s+([\$\d,.]+%?)(?:\s+(year))?/.exec(text);
             if (lt) {
                 const op = /most|up|maximum|=/.test(lt[2]) ? '<=' : '<';
                 return this._comparison(text, lt[1] ? { '<': '>=', '<=': '>' }[op] : op, lt[3], lt[4]);
             }
 
             // Greater than / above / at least / minimum. "No more than" is the opposite: at most.
-            const gt = /(?:^|\s)((?:no|not|never|cannot)\s+(?:(?:be|have)\s+)?)?(greater\s+than|above|over|at\s+least|minimum\s+of|>\s*=?\s*|exceeds?|larger\s+than|higher\s+than|more\s+than)\s+([\$\d,.]+%?)(?:\s+(year))?/.exec(text);
+            const gt = /(?:^|\s)((?:no|not|never|cannot)\s+(?:(?:be|have|to)\s+)?)?(greater\s+than|above|over|at\s+least|minimum\s+of|>\s*=?\s*|exceeds?|larger\s+than|higher\s+than|more\s+than)\s+([\$\d,.]+%?)(?:\s+(year))?/.exec(text);
             if (gt) {
                 const op = /least|minimum|=/.test(gt[2]) ? '>=' : '>';
                 return this._comparison(text, gt[1] ? { '>': '<=', '>=': '<' }[op] : op, gt[3], gt[4]);
             }
 
             // The limit comes first: "650 or higher", "40% or less"
-            const orMore = /([\$\d,.]+%?)\s+(?:(year)s?\s+|months?\s+)?or\s+(?:(more|higher|above|over|older|greater)|less|fewer|lower|below|under)\b/.exec(text);
+            const orMore = /((?:not|never|cannot)\s+(?:(?:be|have)\s+)?)?([\$\d,.]+%?)\s+(?:(year)s?\s+|months?\s+)?or\s+(?:(more|higher|above|over|older|greater)|less|fewer|lower|below|under)\b/.exec(text);
             if (orMore) {
-                return this._comparison(text, orMore[3] ? '>=' : '<=', orMore[1], orMore[2]);
+                // "Not 40% or higher" is the opposite: below 40%.
+                const op = orMore[4] ? '>=' : '<=';
+                return this._comparison(text, orMore[1] ? { '>=': '<', '<=': '>' }[op] : op, orMore[2], orMore[3]);
             }
 
             // Time window: "in the last X years/months"
             const window = /\b(?:with)?in\s+the\s+last\s+(\d+)\s+(year|month|day)s?/.exec(text);
             if (window) {
                 const op = /\b(?:no|not|never|without)\b/.test(text) ? 'not within' : 'within';
-                // An event without a known field keeps its own name: "no missed payments" is missed_payments.
+                // An event keeps its own name: "no missed payments" is missed_payments. Bankruptcy is
+                // the only known field that is an event. "Customer missed a payment" is not about identity.
                 const known = this._guessField(text);
-                const event = known === 'condition' && (/\b(?:no|not|never|without)\s+([\w\s-]+?)\s+(?:with)?in\s+the\s+last/.exec(text)
-                    || /^([\w\s-]+?)\s+(?:with)?in\s+the\s+last/.exec(text));
+                const event = known !== 'bankruptcyHistory' && (/\b(?:no|not|never|without)\s+([\w\s-]+?)\s+(?:with)?in\s+the\s+last/.exec(text)
+                    || /^(.+?)\s+(?:with)?in\s+the\s+last/.exec(text));
                 return { op, field: event ? this._normaliseField(event[1].trim()) : known, window: { value: parseInt(window[1]), unit: window[2] } };
             }
 
@@ -26945,9 +26956,10 @@ window.AmrScenarioModels.register("phygital", ({window,document,Alpine,setTimeou
                 const oldTellers = c.tellers;
                 // The new zones replace two teller stations. Without a redesign, nothing changes.
                 const tellersAfter = chosen.length ? $am("tellersAfter","max",(0),($am("tellersAfter","-",(oldTellers),(2)))) : oldTellers;
-                const retrain = $am("retrain","ceil",($am("retrain","*",(oldTellers),(0.5))));
-                const redeploy = $am("redeploy","min",($am("redeploy","-",(oldTellers),(retrain))),($am("redeploy","ceil",($am("redeploy","*",(oldTellers),(0.3))))));
-                const release = $am("release","-",($am("release","-",(oldTellers),(retrain))),(redeploy));
+                const pivot = chosen.length ? oldTellers : 0;
+                const retrain = $am("retrain","ceil",($am("retrain","*",(pivot),(0.5))));
+                const redeploy = $am("redeploy","min",($am("redeploy","-",(pivot),(retrain))),($am("redeploy","ceil",($am("redeploy","*",(pivot),(0.3))))));
+                const release = $am("release","-",($am("release","-",(pivot),(retrain))),(redeploy));
 
                 // Branch financials projected
                 const oldAdvisoryVisitsPerDay = $am("oldAdvisoryVisitsPerDay","*",(c.footfallDaily),($am("oldAdvisoryVisitsPerDay","/",(c.advisoryVisits),(100))));

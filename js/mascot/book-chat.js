@@ -484,9 +484,9 @@
     } else {
       html = "I don't have a specific answer for that yet. Try asking about the book's <strong>chapters</strong>, <strong>frameworks</strong>, the <strong>Green Light test</strong>, or <strong>who it's for</strong>.";
     }
-    // An English question may quote one Arabic word
-    var arabic = (question.match(/[\u0600-\u06ff]/g) || []).length;
-    if (arabic > (question.match(/[a-z]/gi) || []).length && !result.matches.length) {
+    // An English question may quote one Arabic word, and an Arabic one may name a long English term. Count words.
+    var arabic = (question.match(/[\u0600-\u06ff]+/g) || []).length;
+    if (arabic && arabic >= (question.match(/[a-z]+/gi) || []).length && !result.matches.length) {
       html = window.AmrDialogue?.arabicHelp(question) ||
         'الدليل المحلي متاح الآن. جرّب «لخص الكتاب» أو «ارشدني» أو «اعرض آخر نتيجة» داخل الأداة. أعد الاتصال للأسئلة الأخرى.';
     }

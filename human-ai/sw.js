@@ -42,6 +42,8 @@ function target(request) {
   if (request.method !== 'GET' || request.headers.has('range') || request.headers.has('authorization')) return
   const url = new URL(request.url)
   if (url.origin !== root.origin) return
+  // A chapter saved before the last update asks for the earlier header sheet.
+  if (url.pathname+url.search === '/assets/amr-network.css?v=mobile-2') return url.href.replace('mobile-2','mobile-3')
   if (shared.has(url.pathname+url.search) || plate.test(url.pathname+url.search) ||
       (!url.search && portrait.test(url.pathname)) ||
       (url.search === '?v=figure-4' && atlas.test(url.pathname))) return url.href
@@ -148,7 +150,8 @@ self.addEventListener('fetch',event=>{
   // A slow link may fail halfway through a navigation. Never partially
   // replace the installed snapshot. Live responses still win when available.
   event.waitUntil(network.then(async response=>{
-    if ((packaged && !reader) || !eligible(response,key)) return
+    // The browser may still hold the earlier header sheet. Never save it as the new one.
+    if ((packaged && !reader) || (art && event.request.url !== key) || !eligible(response,key)) return
     const copy = response.clone()
     const store = await cache
     if (!store) return

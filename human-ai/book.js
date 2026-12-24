@@ -170,7 +170,9 @@ function directory() {
     for (const {li,text} of items) {
       const plain = text.replace(/[-–—]/g,' ')
       // A number must match a whole number, so "chapter 1" does not list chapters 10 to 13.
-      li.hidden = !words.every(word => /^\d+$/.test(word) ? plain.split(/\D+/).some(n => n && +n === +word) : plain.includes(word))
+      // "Chapter one" is a number too: "one" is also inside other words.
+      li.hidden = !words.every((word,i) => /^\d+$/.test(word) ? plain.split(/\D+/).some(n => n && +n === +word) :
+        words[i-1] === 'chapter' && numbers.includes(word) ? plain.includes('chapter ' + (numbers.indexOf(word)+1) + ' ' + word) : plain.includes(word))
       if (!li.hidden) found++
     }
     $('#count').textContent = !q ? '' : found ? found + (found === 1 ? ' match' : ' matches') : 'No matches. Try a different topic or clear the search.'

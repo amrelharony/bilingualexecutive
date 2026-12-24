@@ -68,9 +68,10 @@ document.addEventListener('alpine:init', () => {
                 const oldTellers = c.tellers;
                 // The new zones replace two teller stations. Without a redesign, nothing changes.
                 const tellersAfter = chosen.length ? Math.max(0, oldTellers - 2) : oldTellers;
-                const retrain = Math.ceil(oldTellers * 0.5);
-                const redeploy = Math.min(oldTellers - retrain, Math.ceil(oldTellers * 0.3));
-                const release = oldTellers - retrain - redeploy;
+                const pivot = chosen.length ? oldTellers : 0;
+                const retrain = Math.ceil(pivot * 0.5);
+                const redeploy = Math.min(pivot - retrain, Math.ceil(pivot * 0.3));
+                const release = pivot - retrain - redeploy;
 
                 // Branch financials projected
                 const oldAdvisoryVisitsPerDay = c.footfallDaily * (c.advisoryVisits / 100);

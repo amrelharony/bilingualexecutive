@@ -3446,7 +3446,7 @@
                             class="mt-2 px-3 py-2 rounded border border-white/20 font-bold">Refresh dashboard</button>
                     <div x-show="teamManager.submission?.status === 'saved'">
                         <p class="mt-1 text-xs text-slate-400">Is a colleague answering next on this screen? Start again for them, or their score replaces yours.</p>
-                        <button type="button" @click="selectedTitle=''; resetAssessment(); $nextTick(() => $refs.auditInputs.querySelector('select').focus())"
+                        <button type="button" @click="selectedTitle=''; resetAssessment(); $nextTick(() => { $refs.auditInputs.dispatchEvent(new CustomEvent('amr-tool-input', {bubbles:true})); $refs.auditInputs.querySelector('select').focus(); })"
                                 class="mt-2 px-3 py-2 rounded border border-white/20 font-bold">Start for the next person</button>
                     </div>
                 </div>

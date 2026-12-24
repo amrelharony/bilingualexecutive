@@ -31,6 +31,14 @@ test('offline, a question outside the book gets the written fallback', async () 
     }
 });
 
+test('offline, the written fallback is in the language of the question', async () => {
+    const chat = bookChat();
+    for (const question of ['ما هو Kubernetes؟', 'ما معنى blockchain؟', 'كيف أستخدم Microsoft Excel؟'])
+        assert.match(await ask(chat, question), /^الدليل المحلي/, question);
+    for (const question of ['What does شكرا mean?', 'Explain the word شكرا please'])
+        assert.match(await ask(chat, question), /^I don't have/, question);
+});
+
 test('a question about the book still finds its own entry first', () => {
     const chat = bookChat();
     const first = question => chat.matchQuery(question).matches[0]?.entry.answer.replace(/<[^>]+>/g, '') || '';

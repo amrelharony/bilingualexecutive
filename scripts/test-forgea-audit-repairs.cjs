@@ -417,7 +417,7 @@ test('A finished runbook keeps its kill roles and a hard stop serves no decision
     m.config.fallbackType = 'hard-stop';
     m.runBuild();
     const text = JSON.stringify([m.result.triggers, m.result.steps, m.result.controlPlane, m.result.regulatorTemplate]);
-    assert.doesNotMatch(text, /served by hard-stop|serving 100%|fallback/i);
+    assert.doesNotMatch(text, /served by hard-stop|serving 100%|fallback|auto-rollback/i);
     assert.match(text, /New decisions are refused/);
     assert(m.result.steps[3].d.includes('CEO'));
 });

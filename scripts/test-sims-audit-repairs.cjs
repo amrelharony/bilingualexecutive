@@ -175,14 +175,14 @@ test('A double click is one decision, while single, keyboard and other clicks pa
     assert.equal(name, 'click');
     assert.equal(capture, true, 'runs before the decision history records the click');
     let now = 1000;
-    const click = (after, { detail = 1, choice = true, stage = true } = {}) => {
+    const click = (after, { detail = 1, choice = true, stage = true, x = 100, y = 100 } = {}) => {
         let stopped = 0, prevented = 0;
         now += after;
         const button = {
             closest: s => stage && s.includes('[x-sim-stage]') && s.includes('.omar-sim') ? {} : null,
             matches: s => choice && s.includes('[data-sim-advance]')
         };
-        guard({ detail, timeStamp: now, target: { closest: s => s === 'button' ? button : null },
+        guard({ detail, timeStamp: now, clientX: x, clientY: y, target: { closest: s => s === 'button' ? button : null },
             stopImmediatePropagation() { stopped++; }, preventDefault() { prevented++; } });
         return stopped + prevented;
     };
@@ -191,8 +191,15 @@ test('A double click is one decision, while single, keyboard and other clicks pa
     // Quick single presses on one spot also reach the page with a detail above 1.
     for (const detail of [3, 1, 2, 3]) assert.equal(click(350, { detail }), 0);
     assert.equal(click(20, { detail: 0 }), 0, 'Enter, Space and button.click()');
-    assert.equal(click(20, { choice: false }), 0);
     assert.equal(click(20, { stage: false }), 0);
+    // The last decision puts "Play Again" under the finger. The result must stay on the screen.
+    assert.equal(click(400), 0);
+    assert.equal(click(150, { choice: false }), 2);
+    assert.equal(click(350, { choice: false }), 0);
+    assert.equal(click(150, { choice: false }), 0, 'two presses that decide nothing');
+    // A second thumb on another button is a decision of its own.
+    assert.equal(click(400), 0);
+    assert.equal(click(150, { x: 300 }), 0);
 });
 
 test('Hire/Fire: the verdict, the table and the stored result agree on every path', () => {

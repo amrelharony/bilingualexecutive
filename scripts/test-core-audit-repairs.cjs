@@ -284,6 +284,27 @@ test('Back closes the guestbook and leaves the page behind it alone', () => {
     assert.equal(tab.back(), 'home');
 });
 
+test('Back closes the guestbook over a tool, and a two-page jump keeps its own page behind it', () => {
+    const tab = new Tab('', ENTERED);
+    const panel = {showPanel: false};
+    tab.window.Alpine.store('guestbook', panel);
+    const open = () => { panel.showPanel = true; tab.window.BookRoutes.opened('guestbook'); };
+    tab.press('Radar');
+    open();
+    tab.go(-2);
+    assert.equal(tab.wait(0), 'home');
+    assert.equal(panel.showPanel, false);
+    tab.go(2);
+    assert.equal(tab.wait(0), 'radar');
+    assert.equal(panel.showPanel, true);
+    assert.equal(tab.back(), 'radar');
+    assert.equal(tab.open('radar', 'dumbpipe'), 'tool dumbpipe');
+    open();
+    assert.equal(tab.back(), 'tool dumbpipe');
+    assert.equal(panel.showPanel, false);
+    assert.equal(tab.back(), 'radar');
+});
+
 test('closing a chat on the home page keeps the home page', () => {
     const tab = new Tab('', ENTERED);
     tab.window.BookRoutes.opened('chat');

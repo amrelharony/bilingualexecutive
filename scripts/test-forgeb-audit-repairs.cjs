@@ -83,6 +83,7 @@ test('An honest dashboard over an unhappy journey is not called a lie', () => {
     const blind = run('na', 1);
     assert.equal(blind.verdict, 'BLIND DASHBOARD');
     assert.match(m.generatePrompt(), /no data for \d+ frame\(s\)/);
+    assert.doesNotMatch(m.generatePrompt(), /no broken frames|well done/);
     assert.equal(run('na', 5).verdict, 'AUTHENTIC');
 
     // The frame to fix is the broken one, not an equally sad step that is already reported red.
@@ -119,7 +120,12 @@ test('The policy encoder keeps the meaning of limits, negations and time windows
         ['Debt-to-income ratio must not be higher than 40%', 'dti <= 40'],
         ['Credit score is not lower than 650', 'creditScore >= 650'],
         ['No missed payments in the last 12 months', 'missed_payments not within 12 months'],
-        ['Account opened within the last 5 years', 'account_opened within 5 years']
+        ['Account opened within the last 5 years', 'account_opened within 5 years'],
+        ['Customer missed a payment in the last 12 months', 'customer_missed_a_payment within 12 months'],
+        ['No change of employment in the last 12 months', 'change_of_employment not within 12 months'],
+        ['DTI must not be 40% or higher', 'dti < 40'],
+        ['Credit score must not be 650 or lower', 'creditScore > 650'],
+        ['DTI is not to exceed 40%', 'dti <= 40']
     ]) assert.deepEqual(plain(policy('Approve if:\n- ' + line).rules), ['APPROVE ' + rule], line);
 });
 
@@ -189,6 +195,11 @@ test('No confidence in the uplift gives no uplift', () => {
     assert.equal(uplift(0), 0);
     assert(uplift(0) < uplift(5) && uplift(5) < uplift(100));
     assert.equal(uplift(''), uplift(100));
+    // Without a budget the missing number is the budget, not another squad.
+    m.inputs.annualBudget = 0;
+    m.runAnalysis();
+    assert.match(m.result.desc, /Enter one above zero\.$/);
+    assert.doesNotMatch(m.result.desc, /Add a squad/);
 });
 
 test('A phygital branch only counts advisory income that it does not earn already', () => {
@@ -203,6 +214,9 @@ test('A phygital branch only counts advisory income that it does not earn alread
     const same = run();
     assert.equal(same.totalAnnualBenefit, 0);
     assert.equal(same.paybackMonths, null);
+    m.current.tellers = 4;
+    const { retrain, redeploy, release } = run();
+    assert.deepEqual([retrain, redeploy, release], [0, 0, 0], 'no redesign moves nobody');
     assert.match(m.generatePrompt(), /Payback:\*\* none/);
 });
 
