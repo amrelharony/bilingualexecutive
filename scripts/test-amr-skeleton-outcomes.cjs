@@ -154,9 +154,9 @@ test('Each registered atlas cell including replacements and running has a measur
         }
     }
     assert.deepEqual([poses.size,sheets.size],[685,106]);
-    // Six performances of the living figure, and him beside 154 props.
-    assert.equal([...art.clips.values()].filter(c=>c.cells[0]?.atlas==='studio-rig').length,164);
-    t.diagnostic(poses.size+' registered cells across '+sheets.size+' sheets + 164 studio rig performances');
+    // The living figure: six performances, three ways to wait and 31 looks. And him beside 158 props.
+    assert.equal([...art.clips.values()].filter(c=>c.cells[0]?.atlas==='studio-rig').length,198);
+    t.diagnostic(poses.size+' registered cells across '+sheets.size+' sheets + 198 studio rig performances');
 });
 
 test('crossed feet keep their own ankle',()=>{
@@ -288,7 +288,7 @@ test('opposite held phone angles preserve planted feet on every registered drawi
         if(clip.cells[0]?.atlas==='studio-rig') {studio++;continue;}
         for(const cell of clip.cells) add(cell);
     }
-    assert.equal(studio,164);
+    assert.equal(studio,198);
     assert.equal(poses.size,685);
     // Give every texel a distinct colour. Even a fraction of a pixel of
     // drift changes the readback, including in otherwise transparent areas.

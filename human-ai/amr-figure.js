@@ -6,20 +6,13 @@ const rigReady = Promise.all([
   import('../js/mascot/amr-proportions.js?v=films-2'),
   import('../js/mascot/amr-skeleton.js?v=films-2'),
   // The figure at rest and the joins between drawings.
-  import('../js/mascot/amr-stand.js?v=neck-1'),
-  import('../js/mascot/amr-studio.js?v=films-2'),
+  import('../js/mascot/amr-stand.js?v=pose-1'),
+  import('../js/mascot/amr-studio.js?v=pose-1'),
   import('../js/mascot/amr-flow.js?v=neck-1')
 ]).then(() => true, () => false)
 // Wait a moment for the living figure rather than swap drawings on screen.
 const standReady = Promise.race([rigReady, new Promise(resolve => setTimeout(resolve, 1500, false))])
 const standing = 'motion/stand'
-let portraits
-const portraitReady = typeof HTMLCanvasElement === 'function' &&
-  import('../assets/amr-279/renderer.js').then(api => portraits = api, () => null)
-const reactions = {
-  ear:'listen', shoe:'shoes', guide:'show', explain:'talk', quiz:'ask-you',
-  'open-card':'document', reveal:'idea', 'save-card':'saved', 'chapter-done':'celebrate'
-}
 
 // In chapter order. Each tool sheet has rest, reach, touch, use, done, show,
 // approve and wonder.
@@ -47,31 +40,32 @@ const gestures = {
   wave: clip('motion/wave', '123453467', [80, 100, 150, 140, 150, 150, 140, 130, 220], 3),
   listen: clip('motion/listen-think', '12137', [220, 430, 360, 620, 240], 1),
   talk: clip('motion/talk', '1217357', [230, 420, 260, 170, 460, 520, 260], 2),
-  quiz: clip('life/study', '1231', [260, 460, 920, 320], 3),
-  'open-card': clip('life/study','0121',[145,230,410,290],1),
-  reveal: clip('life/study','123',[195,330,870],3),
-  'save-card': clip('life/study','3210',[165,260,280,550],0),
-  guide: clip('life/coach','0123',[155,350,345,710],3),
+  quiz: clip('motion/talk', '0417', [160, 980, 620, 240], 4),
+  // The note card: he takes it, is surprised by it, and keeps it in his jacket.
+  'open-card': clip('motion/copy-quote', '0124', [160, 210, 280, 760], 4),
+  reveal: clip('motion/copy-quote', '434', [200, 880, 420], 3),
+  'save-card': clip('motion/copy-quote', '567', [300, 420, 760], 7),
+  guide: clip('motion/talk', '0127', [155, 480, 860, 240], 2),
   explain: clip('motion/talk', '1231427', [240,420,460,260,620,420,260],2),
-  compare: clip('life/audit','01230',[225,380,340,475,330],0),
+  compare: clip('motion/check-again', '01237', [160, 340, 460, 720, 260], 3),
   watch: clip('motion/look-up-down', '1235', [130, 620, 320, 240], 2),
   // While a finger stays on him he waits in the drawing of the contact.
   ear: touch('listen-think', '012137', [90, 260, 430, 360, 620, 240], 1),
   shoe: touch('step-aside', '0123456430', [70, 300, 240, 140, 210, 170, 640, 150, 160, 240], 1),
   pat: touch('pat', '12324567', [110, 190, 330, 170, 430, 260, 520, 240], 2),
   'high-five': touch('high-five', '1234567', [90, 110, 280, 130, 150, 130, 240], 3),
-  'pickup-book': clip('life/coach', '45676', [250, 180, 250, 1120, 290], 7),
-  shake: clip('life/physical', '012103', [125, 170, 300, 200, 140, 430], 1),
-  // Keep the feet planted through the turn, even in the compact dock.
-  spin: clip('amr-motion-attention', '45676501210', [95, 100, 130, 175, 105, 95, 105, 130, 175, 115, 190], 6),
+  'pickup-book': clip('motion/read-write', '0121', [250, 480, 860, 420], 1),
+  shake: clip('motion/startle', '1234567', [90, 150, 230, 210, 260, 360, 240], 2),
+  // Over one shoulder and back from the other. His feet stay where they are.
+  spin: {...reel([['look-right', '1543'], ['look-left', '34510']], [95, 100, 130, 130, 105, 95, 130, 175, 190]), still:3},
   'look-around': clip('motion/look-left', '123456', [80, 100, 420, 420, 120, 120], 3),
   peek: clip('motion/look-right', '123456', [80, 100, 420, 420, 120, 120], 3),
   offline: clip('motion/pleased-concerned', '567', [420, 900, 260], 6, 'invalid'),
   // He looks there, points, checks that the reader follows and opens his hand.
   ...Object.fromEntries(['left','right'].flatMap(side => ['up','middle','down'].map(level =>
     ['point-'+side+'-'+level, clip('motion/point-'+side, '1234567', [100, 120, 520, 520, 620, 130, 200], 3)]))),
-  windswept: clip('life/physical', '4565657', [90, 130, 210, 150, 210, 240, 620], 6),
-  thanks: clip('amr-motion-delight', '01234567', [100, 120, 150, 190, 260, 420, 520, 240], 5),
+  windswept: clip('motion/scroll-rush', '124567', [110, 260, 420, 300, 380, 560], 4),
+  thanks: {...reel([['talk', '05'], ['copy-quote', '7'], ['talk', '7']], [110, 620, 980, 240]), still:7},
   headphones: clip('motion/headphones', '012', [420, 380, 520], 2),
   'headphones-off': clip('motion/headphones', '7', [1200], 7),
   // Answers to what a visitor does on the page.
@@ -98,6 +92,17 @@ const gestures = {
   hands: clip('motion/hands-free', '1234456', [150, 170, 420, 1300, 700, 540, 180], 4),
   fidget: clip('motion/fidget', '1234567', [820, 280, 380, 170, 760, 240, 200], 5),
   coffee: clip('motion/coffee', '01234567', [360, 320, 560, 820, 640, 420, 560, 420], 3)
+}
+
+// What he answers when the phone turns. Only with the turn sensor in use.
+const turns = {
+  'gyro-turn-left': clip('motion/look-left', '01310', [95, 205, 705, 205, 190], 3),
+  'gyro-turn-right': clip('motion/look-right', '01310', [95, 205, 705, 205, 190], 3),
+  'gyro-sweep-left': {...clip('motion/tickle', '124327', [135, 185, 465, 115, 400, 185], 4), mirror:true},
+  'gyro-sweep-right': clip('motion/tickle', '124327', [135, 185, 465, 115, 400, 185], 4),
+  'gyro-pitch-forward': clip('motion/look-up-down', '0566650', [100, 125, 290, 270, 320, 125, 155], 6),
+  'gyro-pitch-back': clip('motion/look-up-down', '012232210', [75, 100, 155, 195, 270, 230, 170, 120, 125], 2),
+  'gyro-twist': clip('motion/startle', '06234267', [85, 150, 315, 165, 155, 305, 145, 165], 3)
 }
 
 // The second time starts and holds in the same drawing. The release is a small
@@ -162,7 +167,7 @@ function repertoire(chapter, view) {
   // Between actions he stands, breathes and looks at the reader. Beside a tool
   // the prop stays where it is while he does.
   const rest = {...clip(standing, '0', [], 0), beside:tool ? prop : undefined}
-  const poses = { ...gestures, ...window.AmrGyroArt?.tracks, rest, pickup: gestures.wave }
+  const poses = { ...gestures, ...window.AmrGyroArt && turns, rest, pickup: gestures.wave }
   if (file) {
     poses.watch = clip(file, '12345', [200, 220, 420, 560, 900], 5)
     poses.approve = clip(file, '456', [360, 520, 1450], 6, 'improved')
@@ -450,16 +455,11 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
     sprite.dataset.pose = pose
     sprite.dataset.atlas = file
     sprite.style.transform = track.mirror ? 'translateX(-50%) scaleX(-1)' : ''
-    // The films and the tool sheets are finished drawings. They keep their own
-    // face, hands and props.
-    const finished = /^(?:tools|motion)\//.test(file)
-    const name = finished ? null : reactions[pose] || pose
     const request = current
     latest = draw
     function redraw() {
       if (!destroyed && request === current && latest === draw) draw()
     }
-    if (name && !portraits && portraitReady) portraitReady.then(api => { if (api?.supports(name)) redraw() })
     function draw() {
       const {AmrProportions, AmrSkeleton, AmrStudio, AmrFlow} = window
       const flow = still ? null : AmrFlow?.before(sprite)
@@ -467,7 +467,6 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
         rig = upgrade = undefined
         AmrSkeleton.clear(sprite)
         AmrProportions.clear(sprite)
-        delete sprite.dataset.amr279
         sprite.style.background = ''
         AmrStudio.draw(sprite, {atlas:'studio-rig', beside:cell.beside}, 'living', still, image, prop)
         AmrFlow.after(sprite, flow)
@@ -475,18 +474,13 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
       }
       AmrStudio?.clear(sprite)
       const ready = AmrProportions && AmrSkeleton
-      const surface = ready && AmrProportions.draw(sprite, cell, image, beat, true, finished || !!portraits?.supports(name), prop)
-      const painted = surface && portraits?.paint(surface.canvas, {
-        name, slot, beat, file, timing:track.timing, quiet:still
-      }, redraw)
-      if (painted) sprite.dataset.amr279 = name
-      else delete sprite.dataset.amr279
+      // Every sheet is a finished drawing. It keeps its own face, hands and props.
+      const surface = ready && AmrProportions.draw(sprite, cell, image, beat, true, true, prop)
       // Keep the original cell if canvas is unavailable or either import fails.
       sprite.style.background = surface ? '' :
         'url("' + image.src + '") ' + cell.position + ' / ' + cell.cols * 100 + '% 200% no-repeat'
       rig = ready && AmrSkeleton.bind(cell, still)
-      // A repainted portrait stands differently from the measured sheet.
-      if (ready) AmrSkeleton.draw(sprite, painted ? null : rig, surface, pose, track, beat, !!track.mirror)
+      if (ready) AmrSkeleton.draw(sprite, rig, surface, pose, track, beat, !!track.mirror)
       AmrFlow?.after(sprite, flow, track.timing[beat])
       upgrade = ready ? undefined : redraw
     }

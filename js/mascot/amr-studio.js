@@ -27,6 +27,18 @@
     };
     const performances=['living','welcome-in','poked','follow-field','count-steps','squint'];
     const runs=['run-right','run-left'];
+    // Waiting is standing. These names draw the same figure as 'living'.
+    const waiting=['at-rest','idle','blink'];
+    // Where he looks for a while: across, up or down, each from -1 to 1. A long
+    // look comes back once. The names are shared with the older drawings, and
+    // the last column is the finished drawing that stands for it in a list.
+    const looks={};
+    for (const [way,x,y,like] of [['up-left',-.62,-.62,'look-left-4'],['up',0,-.86,'look-up-down-3'],['up-right',.42,-.86,'look-up-down-2'],
+        ['left',-.74,0,'look-left-5'],['center',0,0,'breathe-1'],['right',.74,0,'look-right-5'],
+        ['down-left',-.56,.7,'follow-slider-2'],['down',0,.84,'look-up-down-7'],['down-right',.56,.7,'follow-slider-6']]) {
+        for (const name of ['gaze-','notice-','scan-']) looks[name+way]={x,y,like,twice:name==='scan-'};
+        if (x && y) looks['look-'+way]={x,y,like};
+    }
     function install(register,frames,clips) {
         for (const sheet of new Set(Object.values(takes).map(t=>t[0]))) {
             register('studio-'+sheet,Array.from({length:8},(_,i)=>sheet+'_'+i),4,'executive/'+sheet);
@@ -38,10 +50,10 @@
             const cells=[...order].map(n=>frames.get(sheet+'_'+n));
             clips.set(id,{cells,timing,still,loop,mirror:false});
         }
-        for (const id of performances) {
+        for (const id of [...performances,...waiting,...Object.keys(looks)]) {
             const cell={frame:id,atlas:'studio-rig',url:new URL(window.AmrStand?.sheet || 'assets/companion/motion/stand.webp',document.baseURI).href,
-                size:'266.6667% 137.5%',position:'0% 0%'};
-            clips.set(id,{cells:[cell],timing:[1],still:0,loop:-1});
+                size:'266.6667% 137.5%',position:'0% 0%',like:looks[id]?.like || waiting.includes(id) && 'breathe-1'};
+            clips.set(id,{cells:[cell],timing:[looks[id]?.twice ? 1700 : 1],still:0,loop:-1});
         }
         const cells=Array.from({length:8},(_,index)=>({
             frame:'run-'+index,atlas:'studio-run',file:'run',index,cols:4,
@@ -65,6 +77,11 @@
         } else target={x:e.clientX,y:e.clientY,until:performance.now()+1700};
     }
     function aim(s,now,t,count) {
+        if (s.look) {
+            const {x,y,twice}=s.look, there=s.still || !twice || t<.6 || t>.9 && t<1.4;
+            turn(s,now,there ? x : 0,there ? y : 0);
+            return;
+        }
         if (s.still) return;
         const follow=target && target.until>now;
         const focused=s.pose==='follow-field' && follow;
@@ -84,7 +101,11 @@
         const r=follow && !count && s.canvas.getBoundingClientRect();
         const x=count ? -.65+count*.15 : r ? clamp((target.x-r.left-r.width/2)/Math.max(90,r.width*1.8)) : lean;
         const y=count ? .82 : r ? clamp((target.y-r.top-r.height*.21)/Math.max(95,r.height)) : 0;
-        const dt=Math.min(125,now-s.last);
+        turn(s,now,x,y);
+    }
+    // The eyes go first, then the head, then the shoulders.
+    function turn(s,now,x,y) {
+        const dt=s.still ? Infinity : Math.min(125,now-s.last);
         const eyes=1-Math.exp(-dt/32),head=1-Math.exp(-dt/80),body=1-Math.exp(-dt/140);
         s.eyeX+=(x-s.eyeX)*eyes; s.eyeY+=(y-s.eyeY)*eyes;
         s.headX+=(s.eyeX-s.headX)*head; s.headY+=(s.eyeY-s.headY)*head;
@@ -155,7 +176,7 @@
         sprite.appendChild(canvas);
         const tracking=sprite.closest('.amr-page-figure');
         const startTime=performance.now();
-        const state={canvas,pose:cell.beside ? 'living' : pose,g,tracking,beside:cell.beside,prop,host:sprite.closest('.amr-figure'),still,eyeX:0,eyeY:0,headX:0,headY:0,bodyX:0,bodyY:0,
+        const state={canvas,pose:cell.beside || waiting.includes(pose) ? 'living' : pose,look:!cell.beside && looks[pose],g,tracking,beside:cell.beside,prop,host:sprite.closest('.amr-figure'),still,eyeX:0,eyeY:0,headX:0,headY:0,bodyX:0,bodyY:0,
             last:startTime-31,start:startTime,visible:false};
         const before=posture.get(sprite);
         if (!still && before) window.AmrStand.inherit(state,before);

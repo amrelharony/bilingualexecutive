@@ -41,6 +41,11 @@ function resolve(name) {
   return i<0 ? null : i+1;
 }
 export const supports = name => resolve(name)!==null;
+// One of the 79 drawings made in one piece, and not a body put together from parts.
+export const whole = name => {
+  const key=resolve(name);
+  return typeof key==='number' || Array.isArray(key);
+};
 export function timing(name) {
   const key=resolve(name);
   if (key===null) return null;

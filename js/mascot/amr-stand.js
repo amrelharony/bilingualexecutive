@@ -219,7 +219,7 @@
         const feeling=mood?.name==='delighted' && s.contactAt!=null ? 'laugh' : poke>.35 ? 'surprise' :
             welcome>.2 ? 'grin' : pose==='poked' && t>.5 || arch>.1 || act('grin',0,1.9)>.25 ? 'pleased' :
             act('raise',0,.85)>.3 ? 'brows' : act('half',0,1.9)>.3 ? 'content' : act('sigh',0,3.1)>.45 ? 'proud' : faces[mood?.name] || '';
-        const head=still ? 'front' : headFor(s,x,y,headX,headY) || (nod>.5 ? 'down-1' : feeling || 'front');
+        const head=still ? s.look && headFor(s,x,y,s.headX,s.headY) || 'front' : headFor(s,x,y,headX,headY) || (nod>.5 ? 'down-1' : feeling || 'front');
         if (head!==(s.head || 'front')) {
             const stem=name=>name.replace(/-\d$/,'');
             const next=stem(head)===stem(s.head || 'front') || /-1$/.test(head) || head==='front';

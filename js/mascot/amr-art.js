@@ -361,6 +361,13 @@
     film('meeting-watch', 'wait-result', '2343567', [180,620,480,360,420,640,320], { still:1 });
     for (const [n, order] of ['12','21','128','812'].entries())
         film('feel-sleepy-' + (n + 1), 'sleep', order, [...order].map(k => k === '2' ? 900 : 620), { still:order.length - 1, mood:'sleepy' });
+    // He speaks with his hands. The words move his mouth, see amr-character.js.
+    film('speaking', 'talk', '2328485268', [1100,1300,520,900,1500,700,1300,640,1250,1000], { loop:0, still:3 });
+    // A turn on the spot: over one shoulder, and back from the other.
+    const whirl = [120,125,125,115,105,115,165,185,180];
+    film('spin', '', 'look-right:2654 look-left:45621', whirl, { still:1, moment:'spin' });
+    film('circle-spin', '', 'look-right:2654 look-left:45621', [105,140,145,110,90,110,155,170,220], { still:1, mirror:true, moment:'circle-spin' });
+    film('look-around', '', 'look-left:12621 look-right:26 look-left:1', [60,95,137,82,65,91,185,130], { still:2, moment:'look-around' });
     redraw();
 
     // Beside an open tool the living figure stands next to the prop. The nine
@@ -422,7 +429,7 @@
             // Scenes with something painted into his hands keep their drawing,
             // and so do the poses that have a finished portrait already.
             if (track.film || track.portrait || track.pack || track.story || track.context || track.moment ||
-                /^(?:look-(?:up|down)-(?:left|right)|shrug|dizzy)$/.test(pose)) continue;
+                /^(?:shrug|dizzy)$/.test(pose)) continue;
             const next = track.cells.map(cell => again[cell?.file]?.[cell.index]);
             if (!next.some(Boolean) || next.includes(undefined) || next.includes(false)) continue;
             const cells = [], timing = [], now = [];
@@ -441,31 +448,25 @@
     // independently so a slow module never blocks the reader or its controls.
     let portraits;
     const portraitReady = typeof HTMLCanvasElement === 'function' &&
-        import(new URL('assets/amr-279/renderer.js', document.baseURI).href)
+        import(new URL('assets/amr-279/renderer.js?v=2', document.baseURI).href)
             .then(api => portraits = api, () => null);
+    // Which of the 79 whole drawings shows a scene that has no film of its own.
     const gestures = {
-        'at-rest':'rest', 'wave-back':'hello', 'pickup-wave':'hello', 'friendly-pat':'pat',
-        'high-five-ready':'high-five', 'high-five-together':'high-five', 'high-five-return':'high-five',
-        'pat-ready':'pat', 'pat-smile':'pat', 'ear-ready':'listen', 'ear-reply':'listen',
-        'hop-ready':'shoes', 'hop-land':'shoes', 'welcome':'hello', 'turn-page':'200:read',
-        'time-morning':'coffee', 'time-night':'sit-read', 'weather-rain':'umbrella',
-        'weather-cold':'cold', 'weather-clear':'sunglasses', 'walk-across':'walk-right',
-        'coffee-break':'coffee', 'cheer':'celebrate', 'delight':'approve', 'curious':'look-far',
-        'tickle':'joke', 'poke':'tap', 'listening-hand':'listen', 'little-book':'read',
-        'note-saved':'saved', 'quiz-passed':'approve', 'chapter-done':'celebrate',
-        'sleepy':'yawn', 'lean-in':'lean', 'shoe-hop':'shoes', 'straighten':'jacket',
-        'weather-hot':'hot', 'weather-snow':'cold', 'weather-storm':'umbrella', 'weather-drizzle':'umbrella',
+        'walk-across':'walk-right', 'night':'sleep', 'celebrate':'jump', 'dizzy':'unsteady',
+        'weather-rain':'umbrella', 'weather-storm':'umbrella', 'weather-drizzle':'umbrella',
+        'weather-cold':'cold', 'weather-snow':'cold', 'weather-hot':'sunny', 'weather-clear':'sunglasses',
         'weather-clearNight':'look-far'
     };
     // Shown exactly as drawn, without joints or a portrait painted over it.
     const finished = cell => /^(?:motion|tools)\//.test(cell.file || '');
     function portraitName(pose, cell) {
         if (cell.atlas==='studio-rig' || finished(cell)) return;
-        if (cell.atlas==='gaze') return cell.frame;
-        if (/^look-(?:up|down|left|right)/.test(pose)) return 'gaze-' + pose.slice(5);
         pose=pose.replace(/^(?:encore|return|inspect|settle|light|steady|strong)-/, '').replace(/-again$/, '');
         return gestures[pose] || pose;
     }
+    // The body put together from a head, arms and legs stands stiff, with both
+    // arms hanging. It stays in the gallery. On the site he is always one drawing.
+    const drawn = (name, track) => !!(track?.portrait ? portraits?.supports(name) : portraits?.whole(name));
     // Only the standalone gallery enumerates the collections. It uses the
     // reader's replay, visibility and quiet-mode controls for both sets.
     async function collections() {
@@ -517,13 +518,13 @@
         const name=portraitName(pose,cell);
         const beat=state?.index || 0;
         const quiet=stillMode() || saver;
-        const active=portraits?.supports(name);
+        const active=drawn(name,state?.clip);
         const prop=cell.beside && images.get(cell.propUrl)?.source;
         const surface=window.AmrProportions?.draw(sprite,cell,source,beat,!!bind || active || finished(cell),!bind || active,prop);
         const redraw=() => {
             if (selections.get(sprite)===state && state.index===beat) draw(sprite,cell,pose,mirror);
         };
-        if (!portraits && portraitReady && name) portraitReady.then(api => { if (api?.supports(name)) redraw(); });
+        if (!portraits && portraitReady && name) portraitReady.then(() => { if (drawn(name,state?.clip)) redraw(); });
         const input={name, slot:cell.index, beat, timing:state.clip?.timing, file:cell.file, quiet};
         // Wait for the reader to release the held hand before celebrating.
         if (pose==='high-five-ready') input.beat=0;
@@ -532,11 +533,8 @@
             sprite.dataset.amr279=name;
             sprite.style.scale='';
         } else delete sprite.dataset.amr279;
-        const repaint=painted && pose==='speaking' && !quiet ? mouth => {
-            portraits.paint(surface.canvas,{...input,mouth});
-        } : null;
         window.AmrEffects?.draw(sprite, state?.clip, state?.index, pose, stillMode());
-        window.AmrCharacter?.draw(sprite, cell, pose, state?.clip, state?.index, stillMode(),repaint);
+        window.AmrCharacter?.draw(sprite, cell, pose, state?.clip, state?.index, quiet, surface);
         window.AmrStudio?.draw(sprite, cell, pose, stillMode(), source, prop);
         // The gallery shows unwarped source illustrations. Speech updates
         // the same canvas directly from the book's existing word clock.
@@ -661,7 +659,7 @@
         const name=portraitName(pose,first);
         if (!track?.portrait && portraitReady && name && !stillMode() && !saver) {
             portraitReady.then(api=>{
-                if (!api?.supports(name) || selections.get(sprite)!==state) return;
+                if (!drawn(name,track) || selections.get(sprite)!==state) return;
                 const timing=track?.timing;
                 const beats=Array.isArray(timing) && timing.length ? timing : [0];
                 beats.forEach((_,beat)=>api.prepare({name,beat,timing}));
@@ -738,12 +736,12 @@
     function complete(pose) {
         const cells = clips.get(pose)?.cells || [frames.get(pose)];
         return cells.every(cell => cell && (cell.atlas === 'studio-rig' || finished(cell))) ||
-            !!cells[0] && !!portraits?.supports(portraitName(pose, cells[0]));
+            !!cells[0] && drawn(portraitName(pose, cells[0]));
     }
     function preview(pose) {
         const clip = clips.get(pose);
         const live = clip?.cells[clip.still];
-        const cell = live?.beside && frames.get(pose) || live || frames.get(pose);
+        const cell = live?.beside && frames.get(pose) || live?.like && frames.get('film-' + live.like) || live || frames.get(pose);
         if (!cell) return;
         const thumbnail = cell.atlas === 'studio-rig' ? '' :
             'url("' + cell.url + '") ' + cell.position + ' / ' + cell.size + ' no-repeat';

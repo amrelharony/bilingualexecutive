@@ -222,6 +222,9 @@ test('V5 production targets count reusable performances separately from tool cho
     // real cells after repairs, so aliases cannot inflate a category count.
     function signature(clip,includeTiming=false) {
         const cells=clip.cells.map(c=>[c.url,c.position,c.size].join('|'));
+        // The standing figure looks each way without a drawing for every step.
+        const {like,frame}=clip.cells[0];
+        if (like && !/^(?:at-rest|idle|blink)$/.test(frame)) return frame;
         if (new Set(cells).size<2) return null;
         const timing=includeTiming?[clip.timing,clip.loop??-1,clip.effect||'']:[];
         return JSON.stringify([cells,!!clip.mirror,...timing]);

@@ -16,20 +16,16 @@
             clips.set(id,{cells,timing,still,mirror,loop:-1,moment:id});
         }
         const play='Motion & touch';
-        // The shoulder leads the hips, then the free foot plants and pivots.
-        // Frames 3 and 7 keep the registered portrait over the side view.
+        // amr-art.js gives the turns and the look around their finished drawings.
         for(const id of ['spin','circle-spin']){
             const reverse=id==='circle-spin';
             add(id,play,reverse?'Follow a circle':'Twist and turn','look-right','012222210',
                 reverse?[105,140,145,110,90,110,155,170,220]:[120,125,125,115,105,115,165,185,180],1,reverse);
-            const take=clips.get(id);
-            for(const i of [7,8]) Object.assign(take.cells[i],clips.get('look-left').cells[8-i],{frame:id+'@'+i});
         }
         add('tickle-zigzag',play,'Tickle with a zigzag','poke','023464367',[80,105,110,145,145,130,130,115,150],3);
         for(const side of ['left','right']) add('skid-'+side,play,'Catch balance on the '+side,
             'balance-left','0121210',[75,105,210,150,195,185,170],2,side==='right');
         add('look-around',play,'Look around after a turn','look-left','01210120',[60,95,137,82,65,91,185,130],2);
-        for(const i of [5,6]) Object.assign(clips.get('look-around').cells[i],clips.get('look-right').cells[i-4],{frame:'look-around@'+i});
         add('weather-scorch','Weather','Fan away a heatwave','weather-hot','0121213',[215,220,355,220,360,290,610],2);
         add('weather-downpour','Weather','Shelter from a downpour','weather-rain','0123232',[160,190,310,340,340,345,610],2);
         add('holiday-ramadanSuhoor','Occasions','Beat the suhoor drum','holiday-ramadan','0110010',[340,255,160,270,345,285,545],1);
@@ -70,114 +66,9 @@
         const spark=(x,y,size,color=gold)=>at(x,y,0,()=>shape('M0 -10 Q2 -2 8 0 Q2 2 0 10 Q-2 2 -8 0 Q-2 -2 0 -10Z',color,'#995107',1.2),size);
         return {g,mark,shape,at,oval,gradient,spark};
     }
-    // A planted-foot turn, in stage coordinates. The rear views change ear,
-    // shoulder and hip positions separately. The profile keeps the registered
-    // Book portrait instead of approximating the reader's face with vectors.
-    function turn(t,i,body) {
-        const {g,shape,mark,oval,gradient,at}=t;
-        const profile=i===2||i===6, angle=i!==4;
-        const fabric=(x1,x2)=>gradient(x1,x2,'#41371f','#6b603b','#84754a','#70623d','#433919');
-        const skin=gradient(76,118,'#9b5034','#f4b380','#e9a372','#99492b');
-        g.save();
-        if(i>4){g.translate(192,0);g.scale(-1,1);}
-        // The leading knee bends over the heel. Use the same inseam and
-        // shoe size across all three views but turn the toes with the hips.
-        function leg(x,raised,turnRight,lean) {
-            at(x,0,0,()=>{
-                if(turnRight) g.scale(-1,1);
-                const d=raised?-6:0;
-                const shoe=gradient(-23,11,'#35211b','#684431','#4b2f25','#251711');
-                const pants=gradient(-14,14,'#966742','#e6b682','#ffdaa6','#edbe8d','#a57752');
-                at(lean,230+d,raised?-.2:0,()=>{
-                    shape('M-11 -5 L9 -4 Q13 5 11 15 L9 18 L-19 19 Q-27 18 -23 12 Q-19 9 -11 -5Z',shoe,ink,1.6);
-                    mark('M-23 14 Q-14 17 11 14','#1a110d',2.4);
-                    mark('M-20 10 Q-13 4 -5 7 M-12 3 Q-7 0 2 3','#96694c',1.35);
-                    mark('M-17 8 Q-12 4 -5 6','#c59677',1);
-                    shape('M-10 -1L8 -2 9 5 Q0 5 -12 2Z','#48271b',ink,1);
-                });
-                g.save();
-                g.transform(1,0,lean/80,1+d/80,-lean*1.875,-d*1.875);
-                shape('M-15 150 Q-17 162 -11 182 L-12 194 L-10 200 Q-13 216 -11 224 L-12 232 Q-3 235 10 232 L9 228 Q13 221 9 200 L11 196 L9 189 Q11 164 16 151Z',pants,'#654329',1.5);
-                shape('M-14 156L14 155 9 181Q6 168 -14 165Z','#965e323f',null);
-                shape('M-11 192L7 196 -10 197 3 199 -10 200Z M-10 223L6 229 -9 227Z M9 212 L2 225 10 219Z','#9b694748',null);
-                mark('M-13 168Q-8 187 -9 193L0 195 M-9 197L7 196 M-9 225L5 229 M9 231Q1 233 -9 230','#ae7b50',1.15);
-                mark('M-7 171L-4 188 M-6 203Q-9 212 -6 222 M-9 229L2 231','#fff4d381',1.9);
-                g.restore();
-            });
-        }
-        if(profile){
-            leg(106,false,true,-6); leg(88,true,true,11);
-        }else if(angle){
-            leg(84,true,false,-6); leg(105,false,true,1);
-        }else{
-            leg(80,false,false,3);leg(112,false,true,3);
-        }
-        shape('M83 59 H107 L109 96 H82Z',skin,'#64321b',1.2);
-        shape('M83 80 Q97 93 107 85 L113 103 L82 95Z','#fff8ed',ink,1.4);
-        if(profile){
-            // Narrow silhouette, far shoulder recessed, hands still in pockets.
-            shape('M109 91 Q119 89 124 103 L129 137 L122 160 L111 156Z',fabric(110,130));
-            shape('M94 88 L116 100 Q122 118 119 154 L92 155Z','#fffbf1');
-            shape('M93 153L119 150 119 156 90 160Z','#51342a');
-            shape('M98 88 L110 101 113 129 111 150 119 162Q91 172 63 164 Q68 139 66 115 Q66 92 98 88Z',fabric(64,119));
-            mark('M94 90L99 104 96 109 107 135 M98 142L111 142 M68 158Q81 163 100 160','#493d26',1.3);
-            shape('M102 155Q107 151 112 156L116 161Q114 164 108 168L104 166Z',skin,'#874521',1.2);
-            shape('M93 155Q101 147 109 150 L110 158 100 164Z','#fff7eb');
-            shape('M85 93 Q71 94 70 129 Q68 141 94 163 Q97 154 108 152 L91 129Q97 102 85 93Z',fabric(68,101),'#352819',1.5);
-            mark('M85 95 Q72 102 74 128 L80 135 M74 134 Q82 139 90 135','#b7a780',1.3);
-            mark('M91 129L79 132 91 134 M98 146L92 151 M72 128L78 127','#46391f',1.5);
-            oval(94,152,1.7,1.7,'#b09860');
-        }else{
-            // Centre vent, collar seam and shoulder folds remain visible as
-            // the nearest shoulder comes forward and the other recedes.
-            const split=angle?80:96;
-            if(angle)g.translate(-3,0);
-            shape('M72 88 Q57 89 50 117 L47 135 Q47 145 61 158 L71 148 L67 128Z',fabric(47,70),ink,1.5);
-            mark('M53 131Q56 119 67 117 M50 133L62 131','#483b24',1);
-            shape('M73 84 Q53 89 60 118 Q66 138 60 164 Q95 169 129 164 L126 135 Q129 120 133 104 Q131 85 109 83 Q92 88 73 84Z',fabric(56,132),ink,1.5);
-            shape('M65 97 Q72 118 68 142 L63 157 L65 119Z M117 110 Q118 122 120 132 L102 147 L121 139 120 165 L130 163 L126 112Z','#46341873',null);
-            shape('M73 85 Q90 79 112 82 L116 92Q99 87 73 93Z',fabric(76,114),ink,1);
-            mark('M65 161 Q90 166 127 161 M68 91Q81 87 111 91 M72 143L80 148','#443a22',1);
-            mark('M'+split+' 91q-3 29 0 56l-3 18 M'+split+' 147l3 18','#493a21',1.4);
-            mark('M72 101Q85 95 98 97 M66 132L71 140 M111 128L98 141 M101 151L117 146','#aa9b7159',2.7);
-            const x=angle?114:127;
-            at(x,93,angle?-.14:0,()=>{
-                const sleeve=fabric(-10,18);
-                shape('M-2 -5 Q11 -4 14 15 L19 39 Q18 51 0 65 Q-4 59 -12 55 L-3 37 Q-7 23 -9 10 Q-9 -1 -2 -5Z',sleeve,ink,1.4);
-                mark('M-3 36Q7 36 13 40 M-2 39L6 41 M-9 52L0 56 M-2 55L5 59','#40331a',1.2);
-                mark('M-4 1 Q6 -3 10 16 M-2 34L10 37','#b7a278',1.7);
-                for(let j=0;j<2;j++)oval(2+j*3,53-j*4,1.4,1.4,'#ac9053',ink,.9);
-            });
-            at(angle?94:96,0,0,()=>{
-                const hair=gradient(-33,33,'#161416','#343332','#2a2625','#191819');
-                shape('M-30 43Q-31 8 0 9Q31 8 32 41 L28 62 Q23 79 0 81 Q-26 77 -30 43Z',skin,ink,1.4);
-                if(!angle)oval(-30,53,4,9,'#df956a','#82472d',1.5);
-                shape(angle?'M-31 53 Q-38 7 -1 8 Q31 7 32 39 L27 44 29 55 Q22 57 24 68 L18 74 Q0 78 -23 70Z':'M-30 53 Q-39 8 0 8 Q36 8 31 52 L24 69 Q0 80 -24 69Z',hair,'#151314',1.6);
-                // Irregular short curls follow the crown, fading at the nape.
-                for(let row=0;row<13;row++)for(let col=-6;col<=6;col++){
-                    const x=col*4+1.5*Math.sin(row*4+col*3),y=12+row*4+x*x*.012+Math.cos(row-col);
-                    if(Math.abs(x)>21&&(row===0||row>10))continue;
-                    const h=1+Math.sin(row+col*7)*2;
-                    mark('M'+x+' '+y+'q-3 '+h+' -3 4',(row+col)%3?'#625e584b':'#0c0b0a9c',1.2);
-                }
-                mark('M-22 65Q-2 73 22 66','#14121284',2);
-                const ear=angle?24:31;
-                oval(ear,53,angle?6:4,9,'#eb9e72','#834329',1.4);
-                mark('M'+(ear-1)+' 56 q-2 -9 3 -7','#af6040',1.65);
-            });
-        }
-        if(profile){
-            // Use the exact source head and collar, including hair contours.
-            g.save();
-            g.beginPath();g.rect(41,0,110,85);g.clip();
-            g.drawImage(body,0,0,192,256);g.restore();
-        }
-        g.restore();
-    }
     function movement(t,id,i){
         const {g,shape,mark,at,oval,spark}=t;
         if(id==='spin'||id==='circle-spin'){
-            if(t.turning)turn(t,i,t.body);
             if(i>0&&i<8){
                 const high=id==='circle-spin',x=high?105:182;
                 // The free end orbits his planted foot, with a shorter trailing stroke.
@@ -379,7 +270,6 @@
     function clear(sprite) {
         layers.get(sprite)?.remove();
         layers.delete(sprite);
-        if(sprite.dataset) delete sprite.dataset.turnBack;
     }
     function draw(sprite,clip,i,id) {
         if(!clip?.moment || !catalog[id])return;
@@ -398,10 +288,7 @@
         g.clearRect(0,0,192,256);
         g.lineCap=g.lineJoin='round';
         const body=sprite.querySelector?.('.amr-registration');
-        const turning=(id==='spin'||id==='circle-spin')&&i>=2&&i<=6&&(body||i>2&&i<6);
-        if(turning)sprite.dataset.turnBack='true';
-        else delete sprite.dataset.turnBack;
-        const kit={...tools(g),body,turning};
+        const kit=tools(g);
         if(/^(season-(winter|summer)|weather-)/.test(id))sky(kit,id,i);
         else if(/^(holiday-|season-)/.test(id))occasion(kit,id,i);
         else if(id.startsWith('device-'))device(kit,id,i);

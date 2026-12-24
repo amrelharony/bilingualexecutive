@@ -191,8 +191,7 @@ test('cancelling a pending release or switching to reduced motion never revives 
 const all = '12345678';
 // Playback order uses one-based sheet cells, including shared and mirrored tracks.
 const sequences = [
-    ['idle', 'idle', all], ['look-up-left', 'eyes-up', '1256', true], ['look-up-right', 'eyes-up', '1278'],
-    ['look-down-left', 'eyes-down', '1256'], ['look-down-right', 'eyes-down', '1278'], ['lunch', 'lunch', all]
+    ['idle', 'idle', all], ['lunch', 'lunch', all]
 ];
 
 // The films, by the numbers in the artist's notes. An order can run over
@@ -221,6 +220,10 @@ const films = [
     ...['left','right'].flatMap(side => [['look-' + side, 'look-' + side, '234'], ['glance-' + side, 'look-' + side, '234567'],
         ...['up','middle','down'].map(level => ['point-' + side + '-' + level, 'point-' + side, '23456'])]),
     ['look-up', 'look-up-down', '23'], ['glance-up', 'look-up-down', '2345'], ['look-down', 'look-up-down', '67'],
+    ['look-up-left', 'look-up-down', '1234', true], ['look-up-right', 'look-up-down', '1232'],
+    ['look-down-left', 'look-up-down', '1676'], ['look-down-right', 'look-up-down', '1676'],
+    ['spin', '', 'look-right:2654 look-left:45621'], ['circle-spin', '', 'look-right:2654 look-left:45621', true],
+    ['look-around', '', 'look-left:12621 look-right:26 look-left:1'], ['speaking', 'talk', '2328485268'],
     ['curious', 'listen-think', '2348'], ['lean-in', 'listen-think', '12'], ['thinking', 'listen-think', '5676'],
     ['agree', 'pleased-concerned', '234'], ['feel-concerned-1', 'pleased-concerned', '678'],
     ['delight', 'good-result', '34567'], ['tool-result', 'good-result', '23'], ['quiz-passed', 'good-result', '4567'],
@@ -232,7 +235,7 @@ const films = [
 ];
 // The sheets these films replace. The scene collections still use most of them.
 const originals = ['carry','swing','fall','fly','land','walk','rest','write','report','startle','attention','curious',
-    'wave','pat','poke','bashful','high-five','delight','coffee','think','cheer'];
+    'wave','pat','poke','bashful','high-five','delight','coffee','think','cheer','eyes-up','eyes-down'];
 
 function webpSize(bytes) {
     assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
