@@ -59,7 +59,7 @@ test('battery and theme reactions are short, non-looping cues with distinct name
         assert.equal(clip.cells.length,5);
         assert.equal(clip.loop,-1);
         assert.ok(clip.timing.reduce((a,b)=>a+b,0)<=1450);
-        assert.equal(clip.cells[0].file,id.endsWith('charging')||id.endsWith('low')?'life/extras':'life/play');
+        assert.equal(clip.cells[0].file,id.endsWith('charging')||id.endsWith('low')?'motion/phone-call':'life/play');
     }
 });
 test('scene gallery includes all illustrated commands, filters fasting and honors the seasonal switch',()=>{

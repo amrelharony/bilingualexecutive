@@ -12,10 +12,10 @@
     const picture='canvas,svg,table,[role=img],[data-tool-result],[aria-live]';
     // Two answers for each kind of thing, so the same one never plays twice running.
     // While nothing happens he also just stands there like anyone at work.
-    const answers={slider:['follow','test'], field:['type','study'], control:['reach','show'], picture:['show','study'],
-        idle:['study','hands','show','shift','fidget','test','aside','weigh','shift','wait','away'],
+    const answers={slider:['follow','test'], field:['type','close'], control:['reach','show','set'], picture:['show','point','close'],
+        idle:['study','high','hands','show','shift','set','fidget','low','rest','aside','back','test','close','shift','weigh','wait','point','away'],
         // After a poor result he looks into it. Nothing he does then is cheerful.
-        serious:['recheck','study','test']};
+        serious:['recheck','close','low','study','test']};
     const turns=new Map();
     const mode=() => window.AmrLife?.mode;
     const lively=() => mode()==='playful', willing=() => lively() || mode()==='balanced';
@@ -70,7 +70,7 @@
 
     // A press is answered at once. If the tool then reports an edit or a
     // result, that report takes over from this short gesture.
-    let presses=[], pressed;
+    let presses=[], pressed, taps=0;
     document.addEventListener('click',event=>{
         if (!willing() || !resting()) return;
         const el=find(event.target);
@@ -88,7 +88,7 @@
             if (again && lively()) {
                 const length=window.AmrArt.preview('knock-glass')?.duration || 3200;
                 if (window.AmrStage.work('knock-glass',length,true)) last=busyUntil=performance.now()+length;
-            } else play('press',true);
+            } else if (play(taps%2 ? 'tap' : 'press',true)) taps++;
         },70);
     },{passive:true});
     document.addEventListener('focusin',event=>{

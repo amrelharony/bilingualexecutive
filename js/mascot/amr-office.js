@@ -15,19 +15,19 @@
         ['desk','Journal','pen-nib',26,79]
     ];
     const finds={
-        'incoming-call':'The unexpected call','paper-storm':'Buried in paperwork','chess-match':'Playing both sides',
+        'incoming-call':'The unexpected call','paper-storm':'A slippery stack','chess-match':'Playing both sides',
         'miniature-bank':'A bank in miniature','technical-debt':'The weight of technical debt','shred-process':'One step is enough',
         'signed-copy':'A signed first edition','birthday':'Amr’s birthday party','trophy-selfie':'A moment to remember',
         'open-vault':'The secret vault','spreadsheet-nap':'Asleep on a spreadsheet','mirror-talk':'The rehearsal',
         'selfie':'Camera ready','polish':'A fine polish','drop-pen':'The runaway pen','mirror':'Last look',
         'little-book':'Pocket library','present':'The presentation','fix-hair':'Perfect parting','late':'Running late',
-        'side-rest':'A moment to lean','report-ready':'The big reveal','catch-papers':'Caught in the wind','check-math':'Double-check',
+        'side-rest':'A moment to lean','report-ready':'The big reveal','catch-papers':'Caught just in time','check-math':'Double-check',
         'wave':'A wave back','dizzy':'Round and round','high-five':'High five','pat':'A pat on the head',
         'catch-pointer':'Catch the cursor','edge-seat':'Take a seat','corner-peek':'A peek around the corner',
         'lost-papers':'Gather the papers','coffee-break':'Freshly brewed','stretch':'First light','clock-in':'Off to work',
         'tea':'Tea for two','sleepy':'One last yawn','pack-up':'Home time','save-place':'A golden bookmark',
         'dry-umbrella':'After the rain','warm-hands':'Winter warmth','cool-lemonade':'Cairo lemonade',
-        'iftar-clock':'The lantern lights','offer-dates':'After sunset','gift-envelope':'Eidiya',
+        'iftar-clock':'Nearly sunset','offer-dates':'After sunset','gift-envelope':'Eidiya',
         'pull-lever':'A helping hand','graduate':'The graduate','five-tools':'Five different tools',
         'device-transfer':'Across devices','first-chapter':'First chapter'
     };
@@ -40,7 +40,7 @@
         'signed-copy':'See the journal','incoming-call':'Try the laptop','mirror-talk':'Look in the journal'
     };
     Object.assign(finds,{'make-chair':'Built from a sketch','make-umbrella':'Ready for rain','inside-laptop':'A smaller colleague',
-        'climb-progress':'Up a rung','poked':'Ticklish toes','filing-day':'Moving day','graduate-ten':'Cap and gown',
+        'climb-progress':'Up a rung','poked':'Ticklish toes','filing-day':'Moving day','graduate-ten':'The certificate',
         'inspect-roi':'Under the lens','debt-pack':'One more cable','lighten-load':'A weight off my shoulders',
         'repair-chart':'The missing data point','review-day':'Closing the day'});
     Object.assign(hints,{'graduate-ten':'Finish the Academy','make-chair':'Draw a chair in the lab',

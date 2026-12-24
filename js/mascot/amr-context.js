@@ -10,15 +10,17 @@
     function add(id,title,base,order,art,{still=5,food=false,timing=motion}={}) {
         catalog[id] = {title,group:groups[id.split('-')[0]],base,order,art,still,food,timing};
     }
-    function holiday(key,action,caption,base,order,art) {
+    function holiday(key,action,caption,base,order,art,options) {
         occasions[key]={action,caption};
-        add('holiday-'+key,caption.split(' · ')[0]+' · '+action,base,order,art);
+        add('holiday-'+key,caption.split(' · ')[0]+' · '+action,base,order,art,options);
     }
     function install(register,frames,clips) {
         for (const [id,entry] of Object.entries(catalog)) {
+            // A finished film is named by its sheet and the numbers printed on it.
+            const [, film] = entry.base.split('film:');
             const track = clips.get(entry.base);
-            if (!track) continue;
-            const sources = Array.from(entry.order,n=>track.cells[Number(n)]);
+            if (!film && !track) continue;
+            const sources = Array.from(entry.order,n=>film ? frames.get('film-'+film+'-'+n) : track.cells[Number(n)]);
             if (sources.some(cell=>!cell)) continue;
             const cells = sources.map((source,i)=>{
                 const cell = {...source,frame:id+'@'+i};
@@ -120,7 +122,7 @@
             });
         });
     holiday('octoberSix','Raise the Egyptian flag','October 6 · Amr raises the flag.',
-        'holiday-egyptNational','0012123',({sparkle,t})=>sparkle(18,109-38*t,.7+.36*t));
+        'film:flag-wave','1236578',null,{still:4});
     holiday('nayrouz','Welcome a new year','Nayrouz · Amr welcomes the Coptic New Year with a palm frond.',
         'feel-encouraging-1','0122222',({place,shape,pen,i,t})=>{
             if(i<2)return;
@@ -132,23 +134,22 @@
                 });
             },.11*t,.66+.35*t);
         });
-    holiday('newYearEve','Check the countdown','New Year’s Eve · Amr checks his watch.',
-        'time-sunset','0101233',({star,sparkle,t})=>{star(160,57-21*t);sparkle(29,36,.5+.48*t);});
-    holiday('christmas','Lift a Christmas star','Christmas · Amr shows the star beside the tree.',
-        'holiday-copticChristmas','0123233',({shape,place,star,t,sparkle})=>{
-            star(17,38-16*t);
+    holiday('newYearEve','Check the countdown','New Year’s Eve · Amr counts the last seconds on his watch.',
+        'film:new-year-countdown','2345678',({star,sparkle,t})=>{star(163,57-21*t);sparkle(25,36,.5+.48*t);},{still:4});
+    holiday('christmas','Lift a Christmas star','Christmas · Amr lifts a star for the tree.',
+        'film:christmas-star','2345678',({shape,place,t,sparkle})=>{
             place(32,176,()=>{
                 shape('M-5 27V38H5V27',ink);
                 shape('M0 -30L-15 0H-9L-20 15H-13L-23 30H23L13 15H20L9 0H15Z',teal);
-                sparkle(0,-28,1.1*t);sparkle(4,7,.6);
+                sparkle(-6,18,.6*t);sparkle(4,7,.6);
             });
-        });
-    holiday('valentine','Open a heart card','Valentine’s Day · A handmade card from Amr.',
-        'holiday-mothersDayCard','0112323',({heart,t})=>heart(35,87-39*t));
+        },{still:4});
+    holiday('valentine','Bring red roses','Valentine’s Day · Red roses from Amr.',
+        'film:flowers','1235678',({heart,t})=>heart(158,87-39*t));
     holiday('womensDay','Offer a bouquet','International Women’s Day · Amr offers a bouquet.',
-        'holiday-mothersDay','0121133',({sprout,t})=>sprout(32,90-32*t,plum));
+        'film:flowers','1234568');
     holiday('piDay','Trace a circle','Pi Day · Amr checks a circle on his calculator.',
-        'check-math','0121216',({place,oval,pen,t})=>{
+        'film:calculator','1232358',({place,oval,pen,t})=>{
             place(31,54,()=>{
                 oval(0,0,23,23,white,teal,3);
                 pen('M-12 -8H12 M-6 -7V2Q-6 11 -11 11 M6 -7V6Q6 11 11 9',ink,4);
@@ -163,13 +164,7 @@
             },.35*Math.sin(2*Math.PI*t));
         });
     holiday('environment','Grow a greener world','World Environment Day · Amr shows a new seedling.',
-        'holiday-earthDay','0112123',({place,oval,shape,t})=>{
-            place(31,83-22*t,()=>{
-                oval(0,0,20,20,blue);
-                shape('M-17 -7L-3 -16 0 -6 -5 0 1 5 -6 17 -10 2Z',green);
-                shape('M6 -14L16 -7 14 6 5 1Z',green);
-            },t*.66);
-        });
+        'film:seedling','1234578');
     holiday('peaceDay','Watch a dove rise','International Day of Peace · Amr watches a dove take flight.',
         'look-up-right','0122332',({place,shape,oval,pen,t,rise})=>{
             place(153+8*t,83-50*t,()=>{
@@ -190,13 +185,8 @@
         },{still:3});
     add('holiday-eveningStar','Make a wish under a bright star','look-up-right','0112321',
         ({star,sparkle,t})=>{star(159,52-25*t);sparkle(178,62,.6);});
-    add('holiday-flagWave','Wave the Egyptian flag','holiday-egyptNational','1121213',
-        ({pen,t,place})=>place(157,28-13*t,()=>pen('M0 0Q-14 4 -30 0 M2 10Q-12 14 -23 10',teal,3)));
-    add('holiday-giftBow','Add a golden ribbon','holiday-eidAdha','0123233',
-        ({place,shape,t})=>place(34,68-35*t,()=>{
-            shape('M0 0Q-24 -23 -19 -2Q-11 6 0 0Q24 -23 19 -2Q14 7 0 0Z',gold);
-            shape('M-2 0L-12 18 -2 14 1 2 12 18 12 8 4 0Z',gold);
-        },.34*t));
+    add('holiday-flagWave','Wave the Egyptian flag','film:flag-wave','2364578',null,{still:4});
+    add('holiday-giftBow','Straighten the golden ribbon','film:christmas-gift','1232348');
     add('holiday-heart','Send a heart','holiday-mothersDayCard','1223323',({heart,t})=>heart(158,85-38*t,plum));
     add('holiday-bloom','Watch the petals open','holiday-earthDay','0112233',
         ({sprout,t})=>sprout(31,86-34*t,gold));
@@ -205,7 +195,7 @@
             shape('M-17 18V-1A17 17 0 0 1 17 -1V18L8 10 1 18 -8 10Z',white);
             oval(-6,-3,2,3,ink);oval(6,-3,2,3,ink);
         },.33*rise));
-    add('holiday-ramadanMoon','Hold the lantern under a crescent','holiday-ramadan','0123233',
+    add('holiday-ramadanMoon','Hold the lantern under a crescent','film:ramadan-lantern','2345678',
         ({moon,t})=>moon(158,25+24*t));
     add('time-breakfast','Open a breakfast box','time-midday','0012123',
         ({sun,t})=>sun(31,75-40*t),{food:true});
@@ -238,20 +228,19 @@
         }));
     add('weather-warmCup','Warm up with a drink','coffee-break','0012122',
         ({snow,t})=>{snow(36,26+48*t,.91);snow(163,28+72*t,.72);},{food:true});
-    // Three held positions of the glove. The snow sits above the mitten.
-    const mitten=(n)=>n===1?[147,87]:n===2?[131,76]:[141,94];
-    add('weather-snowball','Pack a tiny snowball','weather-snow','1122223',
+    // The snow grows between his hands, then a crystal lands on an open palm.
+    add('weather-snowball','Pack a tiny snowball','film:winter-scarf','5677777',
         ({i,t,oval})=>{
-            const [x,y]=mitten(i===6?3:i<2?1:2);
-            oval(x,y,6+9*t,6+9*t,white,blue);
-            oval(x-4,y-3,3,3,sky,null);
+            if(i<2)return;
+            oval(102,101,4+8*t,4+8*t,white,blue);
+            oval(98,98,3,3,sky,null);
         },{still:6});
-    add('weather-snowStar','Reveal a snow crystal','weather-snow','1123233',
-        ({i,snow})=>snow(...mitten(Number('1123233'[i])),1.1));
-    add('weather-dustGuard','Shield against the dust','weather-dust','0011223',
+    add('weather-snowStar','Catch a snow crystal','feel-encouraging-1','0122222',
+        ({t,snow})=>snow(24,30+48*t,1.1),{still:6});
+    add('weather-dustGuard','Shield against the dust','film:sand-dust','2345678',
         ({place,pen,t,rise})=>place(163,88-23*rise,()=>{
             pen('M-14 -8L9 -11M-8 1L14 -3M-11 10H6','#ae6518',3);
-        },-.32*t));
+        },-.32*t),{still:3});
     add('weather-cloudShape','Spot a heart in the clouds','weather-cloud','0120233',
         ({cloud,heart,t})=>{cloud(157,57-24*t,1.1);if(t>.16)heart(157,55-24*t);});
     add('weather-cloudDream','Watch a cloud drift past the sun','look-up-right','0123232',
@@ -283,8 +272,8 @@
                 pen('M-15 -2Q1 5 14 -5',honey,4);
             });
         },{food:true});
-    add('season-winterMittens','Catch a flake on a mitten','weather-snow','0112123',
-        ({snow,t})=>snow(156,26+48*t,1.06));
+    add('season-winterMittens','Wrap up as the snow falls','film:winter-scarf','2345678',
+        ({snow,t})=>{snow(161,24+88*t,1.06);snow(26,60+96*t,.8);});
     for(const fruit of [true,false]){
         add(fruit?'season-watermelon':'season-iceCream',fruit?'Offer watermelon':'Share an ice cream',
             'feel-encouraging-1','0122222',({i,t,place,shape,pen,oval,glow})=>{
@@ -331,28 +320,14 @@
         note(kit,154,98-48*kit.t,.14*kit.rise,teal);
         note(kit,34,48-18*kit.t,-.12,gold);
     });
-    add('play-drum','Tap out a rhythm','holiday-ramadan','0110010',
-        kit=>{
-            const {i,place,shape,pen,oval}=kit;
-            note(kit,154,83-41*kit.t,.21,teal);
-            const up=i===1||i===2||i===5;
-            place(up?76:94,up?117:144,()=>{
-                shape('M-26 -14H26L23 17Q0 28 -23 17Z',teal);
-                pen('M-22 11L-11 -10 0 13 11 -10 22 11',gold,3);
-                oval(0,-14,26,8,white);
-                pen('M-23 14Q0 23 23 14',honey,2);
-                oval(17,18,6,3,'#f6bc8c','#844522',1.4);
-            });
-        },{timing:[170,190,130,185,200,180,370]});
-    add('play-phone','Check a phone notification','selfie','0011100',
-        ({i,t,sparkle,glow})=>{
-            if(i>=2&&i<=4)glow(154,57,teal);
-            else sparkle(151,84+10*t,.9);
-        });
-    add('play-scroll','Scroll through phone messages','selfie','0001100',
-        ({i,place,shape,pen,t})=>{
-            place(i===3||i===4?149:151,i===3||i===4?22:93-48*t,()=>{
-                shape('M-16 -10H16V10H-2L-9 16V10H-16Z',teal);
+    add('play-drum','Tap out a rhythm','film:suhoor-drum','1234347',kit=>note(kit,158,83-41*kit.t,.21,teal),
+        {timing:[170,190,130,185,130,235,370],still:3});
+    add('play-phone','Check a phone notification','film:phone-call','1233338',
+        ({i,place,glow})=>{if(i>=2&&i<=5)place(64,112,()=>glow(0,0,teal),-1.15);});
+    add('play-scroll','Scroll through phone messages','film:phone-call','3383383',
+        ({place,shape,pen,t})=>{
+            place(30,122-58*t,()=>{
+                shape('M-16 -10H16V16L9 10H-16Z',teal);
                 pen('M-9 -3H9M-9 4H3',white,3);
             });
         });
@@ -361,7 +336,7 @@
         layers.delete(sprite);
     }
     function draw(sprite,clip,index,id) {
-        if (!clip?.context || !catalog[id]) return;
+        if (!clip?.context || !catalog[id]?.art) return;
         let canvas = layers.get(sprite);
         if (!canvas) {
             canvas=document.createElement('canvas');
