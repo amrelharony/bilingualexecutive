@@ -43,10 +43,10 @@ document.addEventListener('alpine:init', () => {
 
         init() {
             try {
-                const saved = window.StorageHelpers?.load('storyboard');
-                if (Array.isArray(saved) && saved.length && saved[0].frames) {
-                    this.journeyName = saved[0].journeyName || this.journeyName;
-                    this.frames = saved[0].frames.map((f, i) => ({ ...f, id: i + 1 }));
+                const saved = window.StorageHelpers?.loadLatest('storyboard');
+                if (saved?.frames?.length) {
+                    this.journeyName = saved.journeyName || this.journeyName;
+                    this.frames = saved.frames.map((f, i) => ({ ...f, id: i + 1 }));
                     this.nextId = this.frames.length + 1;
                     return;
                 }
@@ -115,8 +115,8 @@ document.addEventListener('alpine:init', () => {
             // Storyboard Authenticity Score: 100 = perfectly aligned dashboard ↔ reality, 0 = fully lying.
             const authenticity = Math.max(0, 100 - (lieGap * 3));
 
-            // Worst-frame identification.
-            const worstFrame = this.frames.reduce((a, b) => (a.customerEmotion <= b.customerEmotion ? a : b));
+            // Worst-frame identification: a broken frame if there is one, otherwise the least happy step.
+            const worstFrame = (broken.length ? broken : this.frames).reduce((a, b) => (a.customerEmotion <= b.customerEmotion ? a : b));
 
             // Verdict
             let verdict, verdictColor, verdictBg, verdictTitle, verdictDesc, action;
@@ -127,6 +127,13 @@ document.addEventListener('alpine:init', () => {
                 action = 'Make this storyboard a recurring artifact in QBRs. Add a "Pixar review" cadence — refresh frames every 90 days.';
                 verdictColor = 'text-green-400';
                 verdictBg = 'bg-green-500/15 border-green-500/40';
+            } else if (broken.length === 0) {
+                verdict = 'HONEST DASHBOARD';
+                verdictTitle = 'Honest dashboard, but the journey needs work.';
+                verdictDesc = `No frame reports Green while the customer suffers. The average emotion is only ${avgEmotion.toFixed(1)} out of 5.`;
+                action = `The reporting is sound, so fix the journey. Start with "${worstFrame.name}".`;
+                verdictColor = 'text-amber-400';
+                verdictBg = 'bg-amber-500/15 border-amber-500/40';
             } else if (broken.length <= 2) {
                 verdict = 'PARTIAL LIE';
                 verdictTitle = 'Partial Green-Light Lie — small but real divergence.';
@@ -198,7 +205,7 @@ ${brokenList}
 
 ## YOUR MISSION
 1. **The Pixar reframe** (3 sentences): Translate the worst frame into a 3-sentence emotional vignette as if it were a children's book. Force leadership to FEEL the broken moment.
-2. **The Dashboard Fix**: Propose ONE specific change to the operations dashboard so this broken frame stops showing Green. The change should be measurable in 30 days.
+2. **The Dashboard Fix**: ${r.broken.length ? 'Propose ONE specific change to the operations dashboard so this broken frame stops showing Green. The change should be measurable in 30 days.' : 'No frame is broken. Propose ONE specific check that keeps the dashboard this honest.'}
 3. **The Sprint Action**: ${r.action}
 4. **Anti-pattern watch**: Name the failure mode where leadership sees this storyboard, agrees, then ignores it because the dashboard "still looks good."
 5. **The Airbnb Parallel**: Briefly explain the Snow White pattern (Brian Chesky hired a Pixar animator) and how the SAME pattern applies to the broken frame above.

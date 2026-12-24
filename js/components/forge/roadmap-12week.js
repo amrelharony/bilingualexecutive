@@ -111,14 +111,14 @@ document.addEventListener('alpine:init', () => {
         runMath() {
             const i = this.inputs;
             const teamSize = parseInt(i.teamSize, 10) || 5;
-            const hoursPerWeek = parseInt(i.hoursPerWeek, 10) || 40;
+            const hoursPerWeek = parseFloat(i.hoursPerWeek) || 40;
             const complexityOpt = this.complexityOptions.find(c => c.value === i.complexityLevel) || this.complexityOptions[1];
 
             // --- Phase Capacity ---
             const capacityPerPhase = {
-                foundation: teamSize * hoursPerWeek * 4,
-                build: teamSize * hoursPerWeek * 4,
-                scale: teamSize * hoursPerWeek * 4
+                foundation: Math.round(teamSize * hoursPerWeek * 4),
+                build: Math.round(teamSize * hoursPerWeek * 4),
+                scale: Math.round(teamSize * hoursPerWeek * 4)
             };
             const totalCapacity = capacityPerPhase.foundation + capacityPerPhase.build + capacityPerPhase.scale;
 
@@ -137,6 +137,9 @@ document.addEventListener('alpine:init', () => {
 
             // --- Auto-generated deliverables per phase based on goal keywords ---
             const goalLower = (i.goal || '').toLowerCase();
+            // Short keywords must be whole words: "retail" is not AI, "approval" is not an app,
+            // and an operating model is not an AI model.
+            const aiWords = goalLower.replace(/\b(operating|business|funding) models?\b/g, '');
             const goalDeliverables = {
                 foundation: [],
                 build: [],
@@ -147,17 +150,17 @@ document.addEventListener('alpine:init', () => {
                 goalDeliverables.build.push('Data migration scripts with rollback capability');
                 goalDeliverables.scale.push('Parallel run validation for 2 weeks');
             }
-            if (goalLower.includes('api') || goalLower.includes('platform')) {
+            if (/\b(apis?|platforms?)\b/.test(goalLower)) {
                 goalDeliverables.foundation.push('API contract design & versioning strategy');
                 goalDeliverables.build.push('API gateway configuration & rate limiting');
                 goalDeliverables.scale.push('Developer portal & API documentation published');
             }
-            if (goalLower.includes('mobile') || goalLower.includes('app')) {
+            if (/\b(mobile|apps?)\b/.test(goalLower)) {
                 goalDeliverables.foundation.push('UX wireframes & user journey mapping');
                 goalDeliverables.build.push('App store submission preparation');
                 goalDeliverables.scale.push('App store launch & user feedback loop');
             }
-            if (goalLower.includes('ai') || goalLower.includes('ml') || goalLower.includes('model')) {
+            if (/\b(ai|genai|ml|models?)\b/.test(aiWords)) {
                 goalDeliverables.foundation.push('Model requirements & training data audit');
                 goalDeliverables.build.push('Model training, validation & bias testing');
                 goalDeliverables.scale.push('Model monitoring & drift detection pipeline');

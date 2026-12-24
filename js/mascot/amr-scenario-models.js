@@ -101,7 +101,7 @@
 
         // Forge. Each model owns its nonlinear calculations and rounding.
         goldilocks: plan('score','Gate score','/10',[choice('checks.*','Met')]),
-        mmr: plan('total','Reinvention','/25',[score('snapshot.*')]),
+        mmr: plan('total','Reinvention','/25',[n('snapshot.timeApproving','Time Approving · Score',1,5,1,-1),score('snapshot.rulesAuthored','Rules Authored · Score'),score('snapshot.blockersRemoved','Blockers Removed · Score'),score('snapshot.translation','Translation · Score'),score('snapshot.redKilled','Red Killed · Score')]),
         storyboard: plan('authenticity','Authenticity','/100',[score('frames.*.customerEmotion','Customer emotion')]),
         'three-r': plan('totalCost','Total cost','$K',[n('roles.*.headcount','Headcount'),n('roles.*.automatability','Automatability',0,1,.05),score('roles.*.technical','Technical skills')],metric('buckets.RETRAIN','Retrain assignments')),
         shields: plan('volumeCap.capitalImpactPct','Capital impact','%',[n('volume.customerCap','Customer cap',0,null,1,0),pct('volume.assumedDefault','Assumed default'),n('volume.valuePerTxn','Transaction value ($K)',0,null,.1,0)],metric('volumeCap.stressLossM','Stress loss','$M')),

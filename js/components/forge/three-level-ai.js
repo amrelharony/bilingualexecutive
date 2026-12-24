@@ -99,9 +99,16 @@ document.addEventListener('alpine:init', () => {
 
             // Phasing
             const phasing = [];
-            if (startLevel <= 1) phasing.push({ phase: 'Q1-Q2', level: 1, action: 'Ship Oracle (Predictive). Establish bias monitoring + model cards.' });
-            if (startLevel <= 2) phasing.push({ phase: 'Q3-Q4', level: 2, action: 'Add Creator (Generative). Deploy AI Gateway + RAG over Gold-tier data.' });
-            if (startLevel <= 3) phasing.push({ phase: 'Year 2', level: 3, action: 'Promote to Actor (Agentic). Full FACTS + kill-switch + on-call humans.' });
+            // With no level ready, the Level 1 gaps come first and every level moves back one step
+            const when = startLevel === 0 ? ['Q3-Q4', 'Year 2', 'Year 3'] : ['Q1-Q2', 'Q3-Q4', 'Year 2'];
+            if (startLevel === 0) {
+                const gaps = [['data', levels[0].dataGap], ['governance', levels[0].govGap], ['engineering', levels[0].engGap]]
+                    .filter(([, gap]) => gap > 0).map(([name, gap]) => `${name} +${gap}`).join(', ');
+                phasing.push({ phase: 'Q1-Q2', level: 0, action: `Close the Level 1 gaps: ${gaps}. Do not ship AI yet.` });
+            }
+            if (startLevel <= 1) phasing.push({ phase: when[0], level: 1, action: 'Ship Oracle (Predictive). Establish bias monitoring + model cards.' });
+            if (startLevel <= 2) phasing.push({ phase: when[1], level: 2, action: 'Add Creator (Generative). Deploy AI Gateway + RAG over Gold-tier data.' });
+            if (startLevel <= 3) phasing.push({ phase: when[2], level: 3, action: 'Promote to Actor (Agentic). Full FACTS + kill-switch + on-call humans.' });
 
             // Verdict
             let verdict, verdictColor;
@@ -138,7 +145,7 @@ document.addEventListener('alpine:init', () => {
             const r = this.result;
             const levLines = r.levels.map(l => `### Level ${l.n}: ${l.name}\n- Status: ${l.goNoGo}\n- Application for ${r.uc.label}: ${l.example}\n- Data needs: ${l.dataNeeds}\n- Governance: ${l.governanceBumps}\n- ROI horizon: ${l.roiMonths} months\n- FACTS checks: ${l.factsChecks.join(', ')}\n- Gaps to close: data ${l.dataGap}, gov ${l.govGap}, eng ${l.engGap}`).join('\n\n');
 
-            const phaseLines = r.phasing.map(p => `- ${p.phase}: Level ${p.level} — ${p.action}`).join('\n');
+            const phaseLines = r.phasing.map(p => `- ${p.phase}: ${p.level ? 'Level ' + p.level : 'Prepare'} — ${p.action}`).join('\n');
 
             return `ACT AS: A Bilingual Executive AI Strategy Consultant designing a Ch.10 Three-Level AI roadmap.
 
@@ -146,7 +153,7 @@ document.addEventListener('alpine:init', () => {
 **${r.uc.label}** | Data Richness: ${r.uc.dataRichness}/10 | Risk Tolerance: ${r.uc.riskTolerance}/10
 
 ## VERDICT
-${r.verdict} — Recommend starting at Level ${r.startLevel}
+${r.verdict} — ${r.startLevel ? 'Recommend starting at Level ' + r.startLevel : 'No level is ready yet. Close the Level 1 gaps first'}
 Competitor data advantage: ${r.competitorAdvantage}
 
 ## LEVEL-BY-LEVEL ANALYSIS
@@ -156,7 +163,7 @@ ${levLines}
 ${phaseLines}
 
 ## YOUR MISSION
-1. For Level ${r.startLevel} (the GO level), draft a 90-day Lighthouse charter aligned with Ch.7's pattern.
+1. ${r.startLevel ? `For Level ${r.startLevel} (the GO level), draft a 90-day Lighthouse charter aligned with Ch.7's pattern.` : 'No level has a GO. Draft a 90-day plan that closes the Level 1 gaps.'}
 2. Identify the **single biggest risk** of jumping to Level 3 prematurely. Anchor to the Zillow Offers collapse (Ch.10) or Apple Card explainability failure.
 3. Recommend the **FACTS Trust Shield** controls to install before promoting to the next level.
 4. Quantify the **Velocity Trap** risk (Ch.4): if we ship Level 2 GenAI without automated governance, what compliance-review backlog do we create?

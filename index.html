@@ -11247,7 +11247,7 @@ END-IF."></textarea>
                         <div><label for="forge-reskill-program-atriskpct" class="text-[9px] font-mono text-slate-500 uppercase">% at risk</label><input id="forge-reskill-program-atriskpct" type="number" inputmode="decimal" step="any" min="0" max="100" x-model.number="program.atRiskPct" class="w-full bg-white/5 border border-white/10 text-white p-1.5 rounded" /></div>
                         <div><label for="forge-reskill-program-programdurationmo" class="text-[9px] font-mono text-slate-500 uppercase">Duration (months)</label><input id="forge-reskill-program-programdurationmo" type="number" inputmode="numeric" required min="1" x-model.number="program.programDurationMo" class="w-full bg-white/5 border border-white/10 text-white p-1.5 rounded" /></div>
                         <div><label for="forge-reskill-program-costperseatk" class="text-[9px] font-mono text-slate-500 uppercase">Cost / seat ($K)</label><input id="forge-reskill-program-costperseatk" type="number" inputmode="decimal" min="0" step="0.1" x-model.number="program.costPerSeatK" class="w-full bg-white/5 border border-white/10 text-white p-1.5 rounded" /></div>
-                        <div class="col-span-2"><label for="forge-reskill-program-redeploymenttarget" class="text-[9px] font-mono text-slate-500 uppercase">Redeployment target % of all staff (OCBC = 4.5%)</label><input id="forge-reskill-program-redeploymenttarget" type="number" inputmode="numeric" min="0" max="100" x-model.number="program.redeploymentTarget" class="w-full bg-white/5 border border-white/10 text-white p-1.5 rounded" /></div>
+                        <div class="col-span-2"><label for="forge-reskill-program-redeploymenttarget" class="text-[9px] font-mono text-slate-500 uppercase">Redeployment target % of all staff (OCBC = 4.5%)</label><input id="forge-reskill-program-redeploymenttarget" type="number" inputmode="decimal" step="any" min="0" max="100" x-model.number="program.redeploymentTarget" class="w-full bg-white/5 border border-white/10 text-white p-1.5 rounded" /></div>
                     </div>
                 </div>
                 <div class="bg-white/5 border border-white/10 rounded-xl p-4">
@@ -14433,7 +14433,7 @@ END-IF."></textarea>
               <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div class="bg-white/5 rounded p-2 text-center">
                   <div class="text-[10px] text-slate-500 uppercase">Pearson r</div>
-                  <div class="text-xl font-bold" :class="result.absCorrelation > 0.6 ? 'text-green-400' : result.absCorrelation >= 0.2 ? 'text-yellow-400' : 'text-red-500'" x-text="result.correlation"></div>
+                  <div class="text-xl font-bold" :class="result.classColor" x-text="result.correlation"></div>
                 </div>
                 <div class="bg-white/5 rounded p-2 text-center">
                   <div class="text-[10px] text-slate-500 uppercase">R-Squared</div>
@@ -21998,7 +21998,7 @@ END-IF."></textarea>
                     <div class="p-5 rounded-xl border-2" :class="result?.verdictColor?.includes('green') ? 'border-green-500/50 bg-green-900/10' : 'border-yellow-500/50 bg-yellow-900/10'">
                         <p class="text-[10px] text-slate-400 uppercase mb-1">Verdict</p>
                         <h3 class="text-2xl font-bold font-mono" :class="result?.verdictColor" x-text="result?.verdict"></h3>
-                        <p class="text-sm text-slate-400 mt-1" x-text="'CapEx $' + result?.totalCapex + 'K • Payback ' + result?.paybackMonths + ' months • NPS Lift +' + result?.npsLift + ' pts'"></p>
+                        <p class="text-sm text-slate-400 mt-1" x-text="'CapEx $' + result?.totalCapex + 'K • ' + (result?.paybackMonths === null ? 'No payback' : 'Payback ' + result?.paybackMonths + ' months') + ' • NPS Lift +' + result?.npsLift + ' pts'"></p>
                     </div>
                     <div class="grid grid-cols-3 gap-3">
                         <div class="bg-white/5 border border-white/10 p-3 rounded-lg text-center"><p class="text-[10px] text-slate-500 uppercase">Annual Benefit</p><p class="text-xl font-mono font-bold text-green-400" x-text="'$' + Math.round((result?.totalAnnualBenefit || 0) / 1000) + 'K'"></p></div>
@@ -22169,7 +22169,7 @@ END-IF."></textarea>
                     <div class="p-5 rounded-xl border-2" :class="result?.verdictColor?.includes('green') ? 'border-green-500/50 bg-green-900/10' : result?.verdictColor?.includes('red') ? 'border-red-500/50 bg-red-900/10' : 'border-yellow-500/50 bg-yellow-900/10'">
                         <p class="text-[10px] text-slate-400 uppercase mb-1">Verdict</p>
                         <h3 class="text-2xl font-bold font-mono" :class="result?.verdictColor" x-text="result?.verdict"></h3>
-                        <p class="text-sm text-slate-400 mt-1" x-text="'Start at Level ' + (result?.startLevel || 0) + ' • ' + (result?.competitorAdvantage || '')"></p>
+                        <p class="text-sm text-slate-400 mt-1" x-text="(result?.startLevel ? 'Start at Level ' + result.startLevel : 'Close the Level 1 gaps first') + ' • ' + (result?.competitorAdvantage || '')"></p>
                     </div>
                     <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
                         <h4 class="font-mono text-[10px] text-slate-500 uppercase mb-3">Readiness Spider</h4>
@@ -22194,7 +22194,7 @@ END-IF."></textarea>
                             <div class="flex items-center justify-between py-2 border-b border-white/5 last:border-0">
                                 <div>
                                     <span class="text-purple-400 font-mono text-xs font-bold" x-text="p.phase"></span>
-                                    <span class="text-white text-sm ml-2" x-text="'Level ' + p.level"></span>
+                                    <span class="text-white text-sm ml-2" x-text="p.level ? 'Level ' + p.level : 'Prepare'"></span>
                                 </div>
                                 <span class="text-[11px] text-slate-400 max-w-md text-right" x-text="p.action"></span>
                             </div>

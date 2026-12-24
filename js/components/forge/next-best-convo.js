@@ -70,8 +70,9 @@ document.addEventListener('alpine:init', () => {
 
             // Sum revLiftPctChurn across selected triggers, with diminishing returns
             // (each additional trigger covers less unique churn; max 50% reduction realistic).
+            // The strongest trigger counts in full, so adding one never lowers the total.
             let cumulativeReduction = 0;
-            this.selectedTriggers.forEach((t, i) => {
+            [...this.selectedTriggers].sort((a, b) => b.revLiftPctChurn - a.revLiftPctChurn).forEach((t, i) => {
                 cumulativeReduction += t.revLiftPctChurn * Math.pow(0.7, i); // each subsequent trigger discounted
             });
             const annualAlerts = this.selectedTriggers.length * customers * 0.04;

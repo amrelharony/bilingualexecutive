@@ -76,11 +76,12 @@ document.addEventListener('alpine:init', () => {
                 const newFootfall = c.footfallDaily * (1 + footfallLiftPct / 100);
                 const newAdvisoryVisits = newFootfall * Math.min(0.6, (c.advisoryVisits + advisoryLiftPct) / 100);
                 const advisoryRevenuePerVisit = 60; // calibrated heuristic
-                const advisoryAnnualRevenue = Math.round(newAdvisoryVisits * advisoryRevenuePerVisit * 250);
+                // Only the extra visits are a gain. The branch already earns the old ones.
+                const advisoryAnnualRevenue = Math.round((newAdvisoryVisits - oldAdvisoryVisitsPerDay) * advisoryRevenuePerVisit * 250);
 
                 const tellerSavingsAnnual = (oldTellers - tellersAfter) * 55000; // avg teller cost
                 const totalAnnualBenefit = advisoryAnnualRevenue + tellerSavingsAnnual;
-                const paybackMonths = totalCapex * 1000 / Math.max(1, totalAnnualBenefit / 12);
+                const paybackMonths = totalAnnualBenefit > 0 ? totalCapex * 1000 / (totalAnnualBenefit / 12) : Infinity;
 
                 let verdict, verdictColor;
                 if (totalRedesignSqFt > c.sqFt) {
@@ -95,7 +96,7 @@ document.addEventListener('alpine:init', () => {
                     utilizationPct, npsLift, advisoryLiftPct, footfallLiftPct, txnReducePct,
                     oldTellers, tellersAfter, retrain, redeploy, release,
                     advisoryAnnualRevenue, tellerSavingsAnnual, totalAnnualBenefit,
-                    paybackMonths: Math.round(paybackMonths),
+                    paybackMonths: Number.isFinite(paybackMonths) ? Math.round(paybackMonths) : null, // null: it never pays back
                     verdict, verdictColor
                 };
 
@@ -131,7 +132,7 @@ document.addEventListener('alpine:init', () => {
 - **Verdict:** ${r.verdict}
 - **Total CapEx:** $${r.totalCapex}K
 - **Annual Benefit:** $${(r.totalAnnualBenefit / 1000).toFixed(0)}K (advisory uplift $${(r.advisoryAnnualRevenue / 1000).toFixed(0)}K + teller savings $${(r.tellerSavingsAnnual / 1000).toFixed(0)}K)
-- **Payback:** ${r.paybackMonths} months
+- **Payback:** ${r.paybackMonths === null ? 'none, the redesign adds no benefit' : r.paybackMonths + ' months'}
 - **NPS Lift:** ${r.npsLift} pts
 - **Footfall Lift:** ${r.footfallLiftPct}% • **Advisory Lift:** ${r.advisoryLiftPct}%
 

@@ -92,20 +92,24 @@ I am asking the committee to approve the $1.4M budget, name the accountable exec
             const lines = text.split(/\r?\n/);
             const bullets = lines.filter(l => /^\s*([\-\*\•]|\d+\.|·)\s/.test(l)).length;
 
-            // Narrative paragraph count: blocks of text separated by blank lines, with at least one full sentence
-            const paragraphs = text.split(/\n\s*\n/).map(p => p.trim()).filter(p => p.length > 0);
+            // Narrative paragraph count: blocks of text with at least one full sentence.
+            // Word and Google Docs paste one line per paragraph; other text has blank lines between them.
+            const onePerLine = !/\n\s*\n/.test(text) || lines.some(l => l.length > 200);
+            const blocks = onePerLine ? lines : text.replace(/^(#+\s.*)$/gm, '$1\n').split(/\n\s*\n/);
+            const paragraphs = blocks.map(p => p.trim()).filter(p => p.length > 0);
             const narrativeParagraphs = paragraphs.filter(p => {
                 // Not just a header, not just a list
                 if (/^#+\s/.test(p)) return false;
                 if (/^\s*([\-\*\•]|\d+\.|·)\s/.test(p)) return false;
                 // Must have at least one period (full sentence)
-                return p.split(/[.!?]+\s/).filter(s => s.trim().length > 20).length >= 1;
+                return /[.!?]/.test(p) && p.split(/[.!?]+\s/).filter(s => s.trim().length > 20).length >= 1;
             });
 
-            // Acronym detection: 2-5 char all-caps tokens that aren't known
+            // Acronym detection: 2-5 char all-caps tokens that aren't known, clock times (6:00 AM) or written out in the memo
             const acronymRegex = /\b[A-Z]{2,5}\b/g;
-            const allAcronyms = (text.match(acronymRegex) || []);
-            const unknownAcronyms = [...new Set(allAcronyms.filter(a => !this.knownAcronyms.includes(a) && !this.knownAcronyms.includes(a.replace(/&/g, ''))))];
+            const allAcronyms = (text.replace(/\d\s*[AP]M\b/g, '').match(acronymRegex) || []);
+            const writtenOut = a => text.includes(`(${a})`) || text.includes(`${a} (${a[0]}`);
+            const unknownAcronyms = [...new Set(allAcronyms.filter(a => !this.knownAcronyms.includes(a) && !this.knownAcronyms.includes(a.replace(/&/g, '')) && !writtenOut(a)))];
             const acronymDensity = wordCount > 0 ? (allAcronyms.length / wordCount * 100).toFixed(1) : 0;
 
             // Decision-anchor check
@@ -129,13 +133,23 @@ I am asking the committee to approve the $1.4M budget, name the accountable exec
             // Final clarity grade
             const clarity = Math.round((lengthScore + narrativeScore + bulletPenalty + acronymPenalty + decisionScore) / 5);
 
+            // What a memo with a high total can still get wrong: one part may have scored nothing
+            const gaps = [
+                lengthScore < 100 && `about ${pageEstimate} pages is ${pageEstimate < 4 ? 'shorter' : 'longer'} than the 6-page band`,
+                narrativeScore < 50 && 'it has few full paragraphs',
+                bullets > 5 && `it has ${bullets} bullets`,
+                acronymPenalty < 50 && `${unknownAcronyms.length} acronyms are not written out`,
+                decisionAnchorsFound === 0 && 'it does not clearly ask for a decision'
+            ].filter(Boolean);
+
             // Verdict
             let verdict, verdictColor, verdictBg, verdictTitle, verdictDesc, action;
             if (clarity >= 80) {
                 verdict = 'AMAZON-GRADE';
                 verdictTitle = 'Amazon-Grade Memo — clear thinking on the page.';
-                verdictDesc  = 'Length within the 6-page band, dense in narrative paragraphs, light on bullets, decision anchored. This would pass the JPMC / Capital One bar.';
-                action       = 'Read it aloud to a peer. If they can summarise the decision in one sentence after one read, ship it.';
+                verdictDesc  = gaps.length ? `A strong memo, but ${gaps.join(' and ')}.`
+                    : 'Length within the 6-page band, dense in narrative paragraphs, light on bullets, decision anchored. This would pass the JPMC / Capital One bar.';
+                action       = (gaps.length ? 'Fix that first. Then read' : 'Read') + ' it aloud to a peer. If they can summarise the decision in one sentence after one read, ship it.';
                 verdictColor = 'text-green-400';
                 verdictBg    = 'bg-green-500/15 border-green-500/40';
             } else if (clarity >= 55) {

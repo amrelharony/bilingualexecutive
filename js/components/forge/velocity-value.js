@@ -79,18 +79,20 @@ document.addEventListener('alpine:init', () => {
 
             // Classification
             let classification, classColor, classDescription;
-            if (absR > 0.6) {
+            if (r > 0.6) {
                 classification = 'Value-Driven';
                 classColor = 'text-green-400';
                 classDescription = 'Strong alignment between velocity and business value. Your team delivers speed AND outcomes.';
-            } else if (absR >= 0.2) {
+            } else if (r >= 0.2) {
                 classification = 'Mixed';
                 classColor = 'text-yellow-400';
                 classDescription = 'Partial relationship between velocity and value. Some sprints deliver value, others deliver volume.';
             } else {
                 classification = 'Velocity Theater';
                 classColor = 'text-red-500';
-                classDescription = 'Velocity is decoupled from business value. Points are inflated or work is not outcome-oriented.';
+                classDescription = r <= -0.2
+                    ? 'Sprints with more points brought less business value. Extra speed is not turning into outcomes.'
+                    : 'Velocity is decoupled from business value. Points are inflated or work is not outcome-oriented.';
             }
 
             // Trend analysis: first 3 vs last 3
@@ -101,8 +103,10 @@ document.addEventListener('alpine:init', () => {
             const first3Val = compositeScores.slice(0, firstHalf).reduce((a, b) => a + b, 0) / firstHalf;
             const last3Val = compositeScores.slice(n - lastHalf).reduce((a, b) => a + b, 0) / lastHalf;
 
-            const velChange = first3Vel > 0 ? Math.round(((last3Vel - first3Vel) / first3Vel) * 100) : 0;
-            const valChange = first3Val > 0 ? Math.round(((last3Val - first3Val) / first3Val) * 100) : 0;
+            // The weakest sprint has a value of exactly 0, so any rise from 0 counts as +100%.
+            const change = (first, last) => first > 0 ? Math.round(((last - first) / first) * 100) : last > 0 ? 100 : 0;
+            const velChange = change(first3Vel, last3Vel);
+            const valChange = change(first3Val, last3Val);
 
             const velTrend = velChange > 5 ? 'Increasing' : velChange < -5 ? 'Decreasing' : 'Stable';
             const valTrend = valChange > 5 ? 'Increasing' : valChange < -5 ? 'Decreasing' : 'Stable';
@@ -172,10 +176,10 @@ document.addEventListener('alpine:init', () => {
                 labels,
                 [
                     { label: 'Velocity (pts)', data: velData, color: '#3b82f6' },
-                    { label: 'Value Composite', data: valData, color: '#10b981', dashed: false }
+                    { label: 'Value Composite', data: valData, color: '#10b981', dashed: false, yAxisID: 'y1' }
                 ],
                 Alpine.raw(this.chartInstance),
-                { fill: true }
+                { fill: true, y1: { title: { text: 'Value Composite' } } }
             );
         },
 

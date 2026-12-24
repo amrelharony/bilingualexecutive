@@ -40,7 +40,8 @@ document.addEventListener('alpine:init', () => {
 
         runAnalysis() {
             const i = this.inputs;
-            const conf = Math.max(0, Math.min(150, parseFloat(i.confidenceFactor) || 100)) / 100;
+            const confidence = parseFloat(i.confidenceFactor); // 0% is a valid answer
+            const conf = Math.max(0, Math.min(150, Number.isFinite(confidence) ? confidence : 100)) / 100;
             const years = Math.max(1, Math.min(7, parseInt(i.years) || 3));
 
             // PROJECT MODE waste

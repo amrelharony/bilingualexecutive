@@ -393,7 +393,7 @@
         'excelfragility':'Compute a fragility score for each spreadsheet and average across the evaluated sheets.',
         'featurefactory':'Convert each axis’s yes share to points. Subtract the weighted percentage of possible points from 100.',
         'goldilocks':'Count the checks met. Each contributes one point out of ten.',
-        'mmr':'Add the five ratings covering approvals, rules, blockers, translation and closing failing work.',
+        'mmr':'Add the five ratings covering approvals, rules, blockers, translation and closing failing work. Approvals count in reverse: 6 minus the rating.',
         'storyboard':'Start at 100 and deduct three points per unit of the gap between the promised and actual experience. Stop at zero.',
         'three-r':'Multiply headcount by cost per person for each assigned action. Add the retrain, redeploy and release costs.',
         'shields':'Divide the modeled stress loss by bank capital and multiply by 100. Both values must use the same monetary scale.',
@@ -440,7 +440,7 @@
         'vsfunding':'Add the annual net differences between the two funding options across the chosen forecast period.',
         'bubblekit':'Convert each group’s yes count to a percentage of its questions. Average the group scores.',
         'scaleroadmap':'Compare the planned timeline with the available horizon. Use the shorter duration.',
-        'threephaseroadmap':'Combine 40% of investment balance, 50% of confidence and the score for orderly progression.',
+        'threephaseroadmap':'Combine 40% of investment balance, 50% of confidence and the score for orderly progression. Balance is highest when the split matches 70/20/10.',
     });
     function demonstration(model) {
         const {fields,trial,before}=model;

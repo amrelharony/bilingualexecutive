@@ -79,7 +79,7 @@ document.addEventListener('alpine:init', () => {
             return {
                 velocity: Math.max(0, Math.round(velocity)),
                 quality: Math.max(0, Math.min(100, quality)),
-                alignment: alignment,
+                alignment: Math.max(0, alignment),
                 overhead: Math.round(overhead),
                 status,
                 statusColor

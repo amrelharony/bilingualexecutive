@@ -113,7 +113,6 @@ document.addEventListener('alpine:init', () => {
             const targetWait = leadTime * (1 - target / 100) - 0; // work stays the same
             const targetLeadTime = totalWorkTime / (target / 100);
             const hoursSaved = Math.max(0, leadTime - targetLeadTime);
-            const dollarSavedPerCycle = Math.round(hoursSaved * handoffCost);
 
             const leadTimeDays = Math.round((leadTime / 24) * 10) / 10;
             const workTimeDays = Math.round((totalWorkTime / 24) * 10) / 10;
@@ -129,11 +128,18 @@ document.addEventListener('alpine:init', () => {
                 bottleneck, leanClass, leanColor, leanDesc,
                 improvements: improvements.slice(0, 7),
                 targetEfficiency: target, hoursSaved: Math.round(hoursSaved),
-                dollarSavedPerCycle, totalSteps: stepResults.length
+                totalSteps: stepResults.length
             };
+            this.result.dollarSavedPerCycle = this.savedPerCycle(this.result);
 
             this.renderChart();
             this.saveState();
+        },
+
+        // The only price here is per handoff, so the saving is the share of the
+        // handoff bill that goes away with the waiting. It cannot exceed that bill.
+        savedPerCycle(r) {
+            return r.totalWaitTime > 0 ? Math.round(r.totalHandoffCost * r.hoursSaved / r.totalWaitTime) : 0;
         },
 
         renderChart() {
@@ -167,7 +173,11 @@ document.addEventListener('alpine:init', () => {
                 this.avgHandoffCost = saved.avgHandoffCost ?? 150;
                 this.targetEfficiency = saved.targetEfficiency || 40;
                 this.result = saved.result;
-                if (this.result) this.renderChart();
+                if (this.result) {
+                    // Older saves hold hours times the price of a handoff
+                    this.result.dollarSavedPerCycle = this.savedPerCycle(this.result);
+                    this.renderChart();
+                }
                 _toast('Previous value stream map restored.', 'success');
             }
         },
