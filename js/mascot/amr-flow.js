@@ -7,7 +7,7 @@
     const W=192, H=256, sole=246, probe=[48,64];
     const states=new WeakMap();
     // Steps already flow into each other, and blending would double his legs.
-    const gait=/^(?:walk|set-off|run|circle-spin)/, hanging=/^(?:lifted|drag-|swing-|dangle-|fall|touch-down|jump|hop)/;
+    const gait=/^(?:walk|set-off|run|circle-spin)/, hanging=/^(?:light-|steady-|strong-)?(?:lifted|drag-|swing-|dangle-|fly-|fall|touch-down|jump|hop)/;
     let sample;
     const able=() => typeof Element==='function' && !!Element.prototype.animate &&
         typeof KeyframeEffect==='function' && 'composite' in KeyframeEffect.prototype;
@@ -130,7 +130,8 @@
         sprite.prepend(state.ghost);
         // Two faces must not show at once. The new one is there within three
         // screen refreshes, and only the outline of the old one melts away.
-        const quick=beat<170, melt=quick || !joined ? 85 : 170;
+        // In the air his legs swing far, and two pairs of them would show.
+        const quick=beat<170 || hanging.test(pose), melt=quick || !joined ? 85 : 170;
         for (const node of nodes) state.runs.push(node.animate([{opacity:0},{opacity:1}],{duration:quick ? 35 : 50,easing:'ease-out'}));
         const fade=state.ghost.animate([{opacity:1},{opacity:1,offset:.4},{opacity:0}],{duration:melt,fill:'forwards'});
         state.runs.push(fade);
