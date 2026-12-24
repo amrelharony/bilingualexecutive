@@ -31,23 +31,23 @@ test('all motion and context sprites have unique exposures, valid source art and
         const limit=({'look-around':900,'tickle-zigzag':1240,spin:1500,'circle-spin':1500,'skid-left':1200,'skid-right':1200})[id]||3050;
         assert.ok(duration<=limit,id);
         for(const cell of clip.cells){
-            assert.ok(!seen.has(cell.frame),cell.frame);
-            seen.add(cell.frame);
+            // The finished movement sheets are shared by many clips.
+            assert.ok(clip.film || !seen.has(cell.frame),cell.frame);
+            if(!clip.film)seen.add(cell.frame);
             assert.ok(existsSync(join(root,new URL(cell.url).pathname)),cell.url);
         }
     }
-    assert.equal(seen.size,121);
+    assert.equal(seen.size,95);
 });
-test('both nine-frame turns retain the Book head, turn through two profiles and land facing the reader',()=>{
+test('both turns look over one shoulder, come back from the other and land facing the reader',()=>{
     const w=app();
     for(const id of ['spin','circle-spin']){
-        const {cells,mirror,still}=w.clips.get(id);
+        const {cells,mirror,still,film}=w.clips.get(id);
         assert.equal(mirror,id==='circle-spin');
         assert.equal(cells.length,9);
-        assert.equal(cells[2].file,'amr-motion-attention');
-        assert.equal(cells[2].index,cells[6].index);
-        assert.ok(still<2 || still>6,'preview does not require a live portrait canvas');
-        assert.equal(cells.at(-1).index,0);
+        assert.equal(cells.map(c=>c.file.slice(12)[0]+(c.index+1)).join(' '),'r2 r6 r5 r4 l4 l5 l6 l2 l1');
+        assert.equal(still,1);
+        assert.ok(film);
     }
 });
 test('battery and theme reactions are short, non-looping cues with distinct names',()=>{

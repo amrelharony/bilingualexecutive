@@ -5,6 +5,9 @@ const {join}=require('node:path');
 const {runInNewContext}=require('node:vm');
 const read=name=>readFileSync(join(__dirname,'../js/mascot/'+name),'utf8');
 
+// Where each head sits in the sheet: 'front':[2,232,115,173,…]
+const names=new Map([...read('amr-stand.js').matchAll(/'([\w-]+)':\[(\d+),(\d+),/g)].map(([,name,x,y])=>[x+','+y,name]));
+
 // Play the standing figure on a fake canvas and keep what was drawn, and where.
 function stage({pose='living',still=false,saveData=false,page=true,mode='playful',seed=11}={}) {
     const joints={},events={};
@@ -42,10 +45,10 @@ function stage({pose='living',still=false,saveData=false,page=true,mode='playful
     const start=next=>window.AmrStudio.draw(sprite,{atlas:'studio-rig'},next,still,{naturalWidth:1024});
     start(pose);
     const look=()=>{
-        // Recognise a picture by its row in the sheet: heads, eyes, mouths.
-        const heads=drawn.filter(d=>d.sy===348),eyes=drawn.filter(d=>d.sh===20 && d.sw===89),mouths=drawn.filter(d=>d.sh===54 && d.sw===80);
+        // Recognise a head by its place in the sheet, and a closing eye by its strip of lid.
+        const heads=drawn.flatMap(d=>names.has(d.sx+','+d.sy) ? [{...d,name:names.get(d.sx+','+d.sy)}] : []),lids=drawn.filter(d=>d.sh===3);
         const shoes=drawn.find(d=>d.sx===190 && d.sy>150 && d.sh>30),torso=drawn.find(d=>d.sx===2 && d.sy===2);
-        return {heads,eyes,mouths,shoes,torso,head:heads.at(-1),all:drawn.length};
+        return {heads,lids,shoes,torso,head:heads.at(-1),all:drawn.length};
     };
     return {
         joints,events,sprite,start,look,
@@ -68,11 +71,22 @@ test('he is never still, his shoes never slide and no two visits look the same',
     });
     assert.notEqual(paths[0],paths[1]);
 });
+test('he looks up and down to either side with a head drawn for it, and it comes with its neck',()=>{
+    for(const [eyeX,eyeY,name] of [[-.9,-.8,'up-left-2'],[.9,-.8,'up-right-2'],[-.9,.8,'down-left-2'],[.9,.8,'down-right-2']]){
+        const s=stage();
+        s.joints['--amr-eyes-x']=s.joints['--amr-head-x']=eyeX;
+        s.joints['--amr-eyes-y']=s.joints['--amr-head-y']=eyeY;
+        const {head,torso}=s.run(2500);
+        assert.equal(head.name,name);
+        assert.ok(head.to[1]>torso.from[1]+20*(head.to[1]-head.from[1])/165,'the neck reaches into the collar');
+    }
+});
 test('he blinks at uneven intervals and both eyes close together',()=>{
     const s=stage({seed:5}),closed=[];
     let shut=false;
     s.run(60000,false,(p,t)=>{
-        const lid=p.eyes.some(e=>e.sy===508 && e.sx===2+3*93);
+        const lid=p.lids.length>0;
+        if (lid) assert.equal(p.lids.length%2,0,'both eyes');
         if (lid && !shut) closed.push(t);
         shut=lid;
     });
@@ -80,30 +94,33 @@ test('he blinks at uneven intervals and both eyes close together',()=>{
     const gaps=closed.slice(1).map((t,i)=>t-closed[i]);
     assert.ok(Math.max(...gaps)-Math.min(...gaps)>900);
 });
-test('the eyes arrive before the head, and a full turn swaps to the drawn side view',()=>{
+test('the eyes arrive before the head, and a full turn passes every drawing on the way',()=>{
     const s=stage({seed:9});
     s.run(600);
     const home=x(s.look().head);
     s.joints['--amr-eyes-x']=-.7;
     const first=s.run(700);
-    assert.ok(first.eyes.length && first.eyes.at(-1).sx===2+4*93,'the eyes look left at once');
-    assert.ok(Math.abs(x(first.head)-home)<1.6,'the head has not moved yet');
-    s.joints['--amr-head-x']=-.8;
-    s.run(1300);
-    assert.equal(s.look().head.sx,119);
+    assert.equal(first.head.name,'left-1','the eyes look left at once');
+    assert.ok(Math.abs(x(first.head)-home)<6,'the head has not moved yet');
+    const seen=new Set();
+    let last=0;
+    s.run(1700,false,(p,t)=>{s.joints['--amr-head-x']=-Math.min(.95,(t-700)/800);p.heads.forEach(h=>seen.add(h.name));
+        const step=+p.head.name.slice(-1);assert.ok(step>=last && step-last<=1,'one drawing at a time');last=step;});
+    assert.deepEqual([...seen],['left-1','left-2','left-3','left-4']);
     // While one head melts into the other, both are on screen.
     s.joints['--amr-head-x']=s.joints['--amr-eyes-x']=0;
     let both=0;
     s.run(2100,false,p=>{if (p.heads.length>1) both++;});
     assert.ok(both>=2);
-    assert.equal(s.look().head.sx,2);
+    assert.equal(s.look().head.name,'front');
 });
-test('his usual smile is closed, and he grins when a visitor comes close',()=>{
+test('his usual smile is closed, and it widens when a visitor comes close',()=>{
     const s=stage({seed:4});
     s.run(900);
-    assert.equal(s.look().mouths.at(-1).sx,2,'closed smile');
-    const near=s.run(1250,true);
-    assert.equal(near.mouths.length,0,'the portrait itself has the open smile');
+    assert.equal(s.look().head.name,'front','closed smile');
+    const near=new Set();
+    s.run(1250,true,p=>near.add(p.head.name));
+    assert.ok(near.has('pleased') || near.has('grin'),[...near].join());
 });
 test('a new performance continues from the way he stands',()=>{
     const s=stage({seed:8});
@@ -115,7 +132,7 @@ test('a new performance continues from the way he stands',()=>{
 test('field focus looks at the field, and still or data-saving figures schedule no animation',()=>{
     const field=stage({pose:'follow-field',page:false});
     field.run(500);
-    assert.ok([119,481].includes(field.look().head.sx));
+    assert.match(field.look().head.name,/left/);
     for (const options of [{still:true},{saveData:true}]) {
         const a=stage(options);
         assert.equal(a.sprite.dataset.rig,'still');

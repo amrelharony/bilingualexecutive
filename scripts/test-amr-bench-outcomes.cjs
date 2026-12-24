@@ -28,7 +28,8 @@ function bench({mode='playful',pose='tool-roi',cautious=false,free=()=>true,cont
     const form={querySelector:q=>controls.includes(q.startsWith('input[type=range]')?'slider':'field') ? {} : null};
     const document=target({documentElement:root,querySelector:q=>q==='.app-shell'?shell:q.includes('#app-content')?form:figure});
     const window=target({AmrLife:{mode,cautious:()=>cautious},AmrPose:{current:{pose}},
-        AmrArt:{bench:(id,kind)=>({pose:'bench-'+kind+'-'+id,duration:900}),preview:()=>({duration:3000}),warm:pose=>warmed.push(pose)},
+        AmrArt:{host:pose=>({radar:'talent-radar'})[pose] || /^tool-(?!(?:input|result)$)(.+)/.exec(pose)?.[1] || '',
+            bench:(id,kind)=>({pose:'bench-'+kind+'-'+id,duration:900}),preview:()=>({duration:3000}),warm:pose=>warmed.push(pose)},
         AmrStage:{work(id,duration,urgent){if (!free(urgent)) return false;played.push(id);return true;}}});
     runInNewContext(source('amr-bench.js'),{window,document,performance:{now:()=>now},
         Math:Object.assign(Object.create(Math),{random:()=>.5,floor:Math.floor,max:Math.max,min:Math.min}),
@@ -88,14 +89,18 @@ test('he keeps moving while the visitor thinks, seriously after a poor result, a
     assert.equal(done.played.length,2,'then he goes back to his prop');
     const sorry=bench({cautious:true});sorry.tick(40000);
     assert.ok(sorry.played.length>=4 && sorry.played.every(id=>/^bench-(recheck|study|test)-roi$/.test(id)),sorry.played.join());
-    for (const pose of ['tool-input','tool-result','thinking','living','forge']) {
+    // The Radar page has no open tool, but he stands beside a prop there too.
+    const section=bench({pose:'radar'});
+    section.shell.dataset.toolOpen='false';section.tick(40000);
+    assert.ok(section.played.length>=4 && section.played.every(id=>id.endsWith('-talent-radar')),section.played.join());
+    for (const pose of ['tool-input','tool-result','thinking','living','weather-rain']) {
         const p=bench({pose});p.click(p.node('control'));p.over(p.node('slider'));p.tick(40000);
         assert.deepEqual(p.played,[],pose);
     }
 });
 
 test('a new tool is shown once, balanced only answers and quiet does nothing',()=>{
-    const s=bench({pose:'forge'});
+    const s=bench({pose:'living'});
     s.go('tool-kpi');s.tick(1400);
     assert.deepEqual(s.played,['bench-show-kpi']);
     // Only the drawings this tool can call for at any moment are fetched early.

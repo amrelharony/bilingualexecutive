@@ -133,10 +133,14 @@ test('calendar, weather and clock produce ready illustrations including combined
     const {window:w}=fixture();
     const list=(...ids)=>w.AmrLife.surroundings(ids.map(pose=>({kind:pose.startsWith('holiday')?'occasion':pose.split('-')[0],pose})));
     assert.equal(list('weather-wind','time-morning')[0],'catch-coffee');
-    assert.equal(list('weather-wind','time-sunset')[0],'catch-papers');
-    assert.equal(list('weather-hot')[0],'hydrate');
-    assert.equal(list('weather-cold')[0],'warm-hands');
-    assert.equal(list('weather-rain')[0],'dry-umbrella');
+    // These wait for a drawing with a real neck. Until then the weather itself
+    // is on, and once every drawing is finished they come back by themselves.
+    const waiting=[['catch-papers','weather-wind','time-sunset'],['hydrate','weather-hot'],['warm-hands','weather-cold'],['dry-umbrella','weather-rain']];
+    for (const [pose,...scenes] of waiting) assert.equal(list(...scenes)[0],'encore-'+scenes[0],pose);
+    const art=w.AmrArt;
+    w.AmrArt={...art,complete:()=>true};
+    for (const [pose,...scenes] of waiting) assert.equal(list(...scenes)[0],pose);
+    w.AmrArt=art;
     assert.equal(list('holiday-ramadan','weather-wind','time-morning').some(p=>p.includes('coffee')),false);
     for (const id of w.AmrScenes.ids) {
         assert.ok(w.AmrArt.has('encore-'+id));

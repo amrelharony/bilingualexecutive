@@ -102,7 +102,8 @@
             const height=(sole-old.head.y)*old.stretch, x=at(old.head,old.mirror)-old.slant*height;
             const dx=x-at(head,flip), k=height/(sole-head.y);
             // A larger change is a new place, such as a seat. Don't stretch him to it.
-            if (Math.abs(dx)<36 && k>.86 && k<1.16) {stretch=k;slant=-dx/height;joined=true;}
+            // A prop beside him would lean along, so there the limit is lower.
+            if (Math.abs(dx)<(sprite.hasAttribute?.('data-prop') ? 14 : 36) && k>.86 && k<1.16) {stretch=k;slant=-dx/height;joined=true;}
         }
         const box=getComputedStyle(sprite).transformOrigin.split(' ')[1];
         const pivot=(sole/H-parseFloat(box)/sprite.offsetHeight)*100 || 0;
@@ -127,9 +128,10 @@
         state.ghost.style.transform='matrix(1,0,'+(side*(old.slant-slant)*old.stretch).toFixed(4)+','+(old.stretch/stretch).toFixed(4)+',0,0)';
         sprite.style.isolation='isolate';
         sprite.prepend(state.ghost);
-        // Two faces in different places must not show for long.
+        // Two faces must not show at once. The new one is there within three
+        // screen refreshes, and only the outline of the old one melts away.
         const quick=beat<170, melt=quick || !joined ? 85 : 170;
-        for (const node of nodes) state.runs.push(node.animate([{opacity:0},{opacity:1}],{duration:quick ? 50 : 85,easing:'ease-out'}));
+        for (const node of nodes) state.runs.push(node.animate([{opacity:0},{opacity:1}],{duration:quick ? 35 : 50,easing:'ease-out'}));
         const fade=state.ghost.animate([{opacity:1},{opacity:1,offset:.4},{opacity:0}],{duration:melt,fill:'forwards'});
         state.runs.push(fade);
         fade.onfinish=()=>state.ghost.remove();

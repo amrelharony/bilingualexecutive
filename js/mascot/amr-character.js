@@ -273,16 +273,42 @@
         sprite.appendChild(el);
         return el;
     }
-    function draw(sprite,cell,pose,clip,index,still,repaint) {
+    // He speaks in the drawings of the talk sheet. The mouths come from his
+    // other drawings and always start from the clean face, so none adds up.
+    // Where they go is measured by scripts/art/amr-lips.py.
+    const mouths={order:['rest','press','part','open','wide','round'],width:76,height:52,
+        at:[[154,118],[154.75,117.75],[154.25,117.5],[154.25,117.75],[154.25,117.5],[154.25,117.75],[154,118.25],[153.75,118.25]]};
+    let mouthSheet;
+    function articulate(canvas,cell) {
+        const g=canvas.getContext('2d'), k=canvas.width/384, [left,top]=mouths.at[cell.index];
+        const aside=cell.beside ? window.AmrProps.shift(cell.beside,cell.file) : 0;
+        const box=[Math.floor((left+aside)*k),Math.floor(top*k),Math.ceil(mouths.width*k)+1,Math.ceil(mouths.height*k)+1];
+        const face=document.createElement('canvas');
+        [face.width,face.height]=box.slice(2);
+        face.getContext('2d').drawImage(canvas,...box,0,0,box[2],box[3]);
+        if (!mouthSheet) {
+            mouthSheet=new Image();
+            mouthSheet.src=cell.url.replace('/talk.webp','/lips.webp');
+        }
+        return name=>{
+            if (!mouthSheet.naturalWidth) return;
+            g.clearRect(...box);
+            g.drawImage(face,box[0],box[1]);
+            g.drawImage(mouthSheet,mouths.order.indexOf(name)*mouths.width,0,mouths.width,mouths.height,
+                (left+aside)*k,top*k,mouths.width*k,mouths.height*k);
+        };
+    }
+    function draw(sprite,cell,pose,clip,index,still,surface) {
         if (!sprite.classList || !sprite.appendChild) return;
-        // The new portraits supply their own eyes, brows and mouth. Keep the
-        // speech clock alive if the canvas replaces a sheet in mid-sentence.
-        if (sprite.dataset.amr279) {
+        // Finished drawings supply their own eyes and brows. The speech clock
+        // runs on while his hands move from one drawing to the next.
+        const lips=pose==='speaking' && !still && surface && cell.file==='motion/talk';
+        if (lips || sprite.dataset.amr279) {
             layers.get(sprite)?.nodes.forEach(node=>node.remove());
             layers.delete(sprite);
             delete sprite.dataset.articulated;
-            if (repaint) {
-                layers.set(sprite,{nodes:[],repaint});
+            if (lips) {
+                layers.set(sprite,{nodes:[],repaint:articulate(surface.canvas,cell)});
                 syncFace(sprite,talk.get(sprite));
             }
             return;
@@ -526,14 +552,14 @@
         talk.delete(sprite);
         delete sprite.dataset.prosody;
     }
-    const lips = {rest:'rest',press:'m',bite:'f',dental:'th',part:'l',wide:'ee',open:'ah',round:'oh',oval:'oh',pucker:'oo'};
+    const lips = {rest:'rest',press:'press',bite:'press',dental:'part',part:'part',wide:'wide',open:'open',round:'round',oval:'round',pucker:'round'};
     function syncFace(sprite,state,sample) {
         const face=layers.get(sprite);
         if (!face || !state) return;
         const {shape,mouth,cue}=sample || state.clock.sample(window.performance.now());
         if (face.repaint) {
             sprite.dataset.prosody=cue;
-            face.repaint('mouth-'+(lips[mouth] || 'rest'));
+            face.repaint(lips[mouth] || 'rest');
             return;
         }
         face.mouth.style.backgroundPosition=(shape*100/3)+'% 0%';

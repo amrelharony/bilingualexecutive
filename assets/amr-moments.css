@@ -8,6 +8,3 @@
     pointer-events: none;
     z-index: 3;
 }
-[data-turn-back] { background-image: none !important; }
-[data-turn-back] > :not(.amr-moment) { visibility: hidden !important; }
-[data-turn-back]::before, [data-turn-back]::after { content: none !important; }

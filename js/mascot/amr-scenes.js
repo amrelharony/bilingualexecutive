@@ -21,11 +21,11 @@
         ramadan: {action:'Lift the lantern', caption:'Ramadan Kareem! Amr lifts his fanous.'}
     };
     const periods = {
-        dawn: 'Early in Cairo · Amr rubs his eyes as his alarm rings.',
+        dawn: 'Early in Cairo · Amr rubs his eyes and wakes up.',
         morning: 'Morning in Cairo · Time for a cup of coffee.',
-        midday: 'Midday in Cairo · Amr takes a lunch break.',
+        midday: 'Midday in Cairo · Nearly time for lunch.',
         afternoon: 'Afternoon in Cairo · Amr pauses for tea.',
-        sunset: 'Sunset in Cairo · Amr checks his pocket watch.',
+        sunset: 'Sunset in Cairo · Amr packs up for the day.',
         evening: 'Evening in Cairo · Amr closes his planner.',
         night: 'Night in Cairo · One more page by book light.'
     };
@@ -53,13 +53,13 @@
         earthDay: ['earthDayWater', 'Water the seedling', 'Earth Day · Amr waters the seedling.'],
         mothersDay: ['mothersDayCard', 'Open the card', 'Mother’s Day · Amr opens a handmade flower card.']
     };
-    const timeActions = { dawn:'Wake up with Amr', morning:'Take a coffee break', midday:'Pause for lunch',
-        afternoon:'Take a tea break', sunset:'Check the sunset', evening:'Close the planner', night:'Read by lamplight' };
+    const timeActions = { dawn:'Wake up with Amr', morning:'Take a coffee break', midday:'Check the time',
+        afternoon:'Take a tea break', sunset:'Pack up with Amr', evening:'Close the planner', night:'Read by lamplight' };
     const skyActions = {
-        clear:'Try the sunglasses', cloud:'Read the cloud chart', fog:'Look through the fog',
-        rain:'Open the umbrella', snow:'Catch a snowflake', storm:'Zip the raincoat',
-        wind:'Hold the scarf', hot:'Unfold the fan', cold:'Warm your hands', dust:'Cover up for dust',
-        drizzle:'Check for drizzle', clearNight:'Look through the telescope',
+        clear:'Try the sunglasses', cloud:'Spot a passing cloud', fog:'Look through the fog',
+        rain:'Open the umbrella', snow:'Keep warm in the snow', storm:'Open the umbrella',
+        wind:'Hold the jacket', hot:'Shade your eyes', cold:'Warm your hands', dust:'Cover up for dust',
+        drizzle:'Open the umbrella', clearNight:'Look up at the stars',
         scorch:'Beat the heat', downpour:'Shelter from the downpour'
     };
     const timeZone = window.navigator && Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Cairo';

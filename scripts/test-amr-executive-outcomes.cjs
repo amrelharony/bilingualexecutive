@@ -37,7 +37,8 @@ test('all executive cues ship, have complete timing and valid reduced-motion con
             assert.ok(fs.existsSync(disk),disk);
         }
     }
-    assert.equal(sources.size,88);
+    // The other cells of these sheets have a finished drawing in their place.
+    assert.equal(sources.size,66);
     assert.equal(director.groups.Motion.length,45);
     assert.equal(director.groups.Expressions.length,44);
     assert.equal(director.groups.Attention.length,36);
@@ -62,7 +63,7 @@ test('advice uses the receipt, preview and repetition take precedence over tone'
 test('coaching selects an appropriate final and still across all ordinary directions and tones',()=>{
     const {library,director}=createDirector();
     const endings=clip=>[clip.cells.at(-1).frame,clip.cells[clip.still].frame];
-    const concerned=['expression@1','expression@2'];
+    const concerned=['film-check-again-3','film-pleased-concerned-6'];
     const matrix={
         neutral: ['first','same','changed','improved','worse'],
         positive:['positive','same','positive','improved','worse'],
@@ -77,10 +78,10 @@ test('coaching selects an appropriate final and still across all ordinary direct
                 const clip=library.get(id);
                 if(tone==='caution'||phase==='worse'){
                     assert.ok(endings(clip).every(x=>concerned.includes(x)),id);
-                    assert.ok(clip.cells.every(c=>!/^dialogue@[1-7]$|^controls@/.test(c.frame)),id);
+                    assert.ok(clip.cells.every(c=>!/^film-(?:talk-[2-7]|startle|listen-think|point-left)/.test(c.frame)),id);
                     assert.ok(!clip.effect,id);
                 } else if(['improved','positive'].includes(expected[i])){
-                    assert.ok(clip.cells.every(c=>!/^expression@[23]$/.test(c.frame)),id);
+                    assert.ok(clip.cells.every(c=>!/^film-(?:pleased-concerned-6|good-result-2)$/.test(c.frame)),id);
                 }
             });
         }
@@ -92,11 +93,11 @@ test('coaching selects an appropriate final and still across all ordinary direct
     const moods=director.groups.Expressions.map(id=>library.get(id));
     for(const clip of moods.filter(c=>c.mood==='concerned')){
         assert.ok(endings(clip).every(x=>concerned.includes(x)));
-        assert.ok(clip.cells.every(c=>!/^dialogue@[1-7]$/.test(c.frame)));
+        assert.ok(clip.cells.every(c=>!/^film-(?:talk-[2-7]|startle|listen-think)/.test(c.frame)));
     }
     assert.ok(new Set(moods.map(c=>endings(c)[0])).size>=10);
     const all=moods.concat(director.groups.Coaching.map(id=>library.get(id)));
-    assert.equal(new Set(all.map(c=>c.cells.map(x=>x.frame).join('/'))).size,99);
+    assert.equal(new Set(all.map(c=>c.cells.map(x=>x.frame).join('/'))).size,94);
 });
 test('raising a hand holds the palm up and leaves the jump and landing for the finish',()=>{
     const {library}=createDirector();
