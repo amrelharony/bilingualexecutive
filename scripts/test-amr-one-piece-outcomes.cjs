@@ -35,6 +35,22 @@ test('no pose on the site uses the body assembled from parts',async()=>{
     for(const pose of ['night','celebrate','sunny','rain','cold']) check(pose,frames.get(pose));
 });
 
+test('the scenes of the day, the weather and the stories show one of his finished drawings',async()=>{
+    const {whole,poster}=await import('data:text/javascript,'+encodeURIComponent(readFileSync(join(root,'assets/amr-279/renderer.js'),'utf8').replaceAll('import.meta.url','"https://example.org/assets/amr-279/renderer.js"')));
+    const {clips,portraitName}=app().art;
+    // What a winter, a weekend, a change of weather or a chat about a story brings up.
+    const scenes=['season-winter','season-weekend','season-summer','season-school','weather-cloud','weather-fog','weather-wind','weather-dust',
+        'weather-scorch','weather-downpour','holiday-christmas','holiday-newYearEve','holiday-valentine','story-dino','story-ahwa','device-dark','skid-left'];
+    for(const pose of scenes) for(const name of [pose,'encore-'+pose].filter(name=>clips.has(name))) for(const cell of clips.get(name).cells){
+        const drawing=portraitName(name,cell);
+        assert.ok(whole(drawing),name+' would show '+drawing);
+        // The list in the chat shows the same drawing.
+        const file=/amr-279\/(poses\/[\w-]+\.webp)"\) 50% 50%/.exec(poster(drawing))[1];
+        assert.ok(readFileSync(join(root,'assets/amr-279',file)).length>1000);
+    }
+    assert.equal(poster('rest'),'');
+});
+
 test('waiting and looking around are the standing figure, whatever name asks for it',()=>{
     const {clips,frames}=app().art;
     const ways=['up-left','up','up-right','left','center','right','down-left','down','down-right'];

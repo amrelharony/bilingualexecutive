@@ -5,7 +5,7 @@
     'use strict';
     // Everything is measured on a 384 × 512 stage with the soles at 491.
     // [x, y, width, height] in the sheet, then the top left corner on stage.
-    const sheet='assets/companion/motion/stand.webp?v=neck-1';
+    const sheet='assets/companion/motion/stand.webp?v=face-1';
     const parts={
         torso:[2,2,170,189,107.39,150.36],
         legs:[190,2,146,224,114.7,270.24],
@@ -20,7 +20,9 @@
         'down-right-2':[2,620,118,175,144,20], 'pleased':[124,620,114,173,131,23], 'grin':[242,620,114,179,132,17],
         'laugh':[360,620,112,173,121,23], 'worry':[476,620,116,171,120,25], 'surprise':[596,620,114,171,129,26],
         'curious':[714,620,120,179,115,19], 'brows':[838,620,113,180,125,17], 'weigh':[2,814,115,173,130,25],
-        'proud':[121,814,113,173,126,23], 'content':[238,814,116,170,130,26]
+        'proud':[121,814,113,173,126,23], 'content':[238,814,116,170,130,26],
+        'up-left-1':[358,814,110,165,131,32], 'up-left-2':[472,814,111,165,129,32],
+        'up-right-1':[587,814,111,165,144,32], 'up-right-2':[702,814,112,165,145,32]
     };
     const neck=[191.5,187], hip=[192.2,299.7], crotch=336, knee=380, ankle=447, shoulder=[131,216], wrist=[125,303];
     // Pupils on each head that can blink, from its own corner.
@@ -29,7 +31,8 @@
         'left-4':[[16,72],[50,75]], 'right-1':[[40,80],[86,79]], 'right-2':[[54,80],[97,79]], 'right-3':[[74,79],[112,75]],
         'right-4':[[76,79],[113,74]], 'up-1':[[39,67],[83,66]], 'up-2':[[40,56],[84,54]], pleased:[[39,75],[84,74]],
         grin:[[36,80],[81,79]], worry:[[43,80],[86,71]], surprise:[[40,75],[82,74]], curious:[[41,91],[86,82]],
-        brows:[[39,81],[83,78]], weigh:[[39,69],[81,68]], proud:[[37,68],[81,67]]
+        brows:[[39,81],[83,78]], weigh:[[39,69],[81,68]], proud:[[37,68],[81,67]],
+        'up-left-1':[[22,58],[59,60]], 'up-left-2':[[21,57],[55,57]], 'up-right-1':[[56,58],[91,54]], 'up-right-2':[[58,58],[93,55]]
     };
     const clamp=(n,low=-1,high=1)=>Math.min(high,Math.max(low,n));
     // One hump that starts and ends at rest.
@@ -114,13 +117,13 @@
     // His eyes reach a thing first. Then the head turns through every drawing on
     // the way, and stays with one until he has clearly moved on to the next.
     function headFor(s,x,y,headX,headY) {
-        const [way='',down='']=/^(left|right|up|down)(-(?:left|right))?-\d$/.exec(s.head || '')?.slice(1) || [];
+        const [way='',aside='']=/^(left|right|up|down)(-(?:left|right))?-\d$/.exec(s.head || '')?.slice(1) || [];
         const now=+(s.head || '').slice(-1) || 0;
         const step=(value,own,...edges)=>edges.filter((edge,i)=>value>edge-(own && now>i+1 ? .07 : 0)).length+1;
         const side=headX<0 ? 'left' : 'right', turn=Math.abs(headX), bow=Math.abs(headY), high=headY<0 ? 'up' : 'down';
-        if (headY>.34 && turn>.3) return 'down-'+side+'-'+step(Math.max(turn,headY),down==='-'+side,.66);
-        if (turn>.3 && turn>=bow*.8) return side+'-'+step(turn,way===side && !down,.3,.56,.8);
-        if (bow>.3) return high+'-'+step(bow,way===high && !down,.7);
+        if (bow>.34 && turn>.3) return high+'-'+side+'-'+step(Math.max(turn,bow),way===high && aside==='-'+side,.66);
+        if (turn>.3 && turn>=bow*.8) return side+'-'+step(turn,way===side && !aside,.3,.56,.8);
+        if (bow>.3) return high+'-'+step(bow,way===high && !aside,.7);
         if (Math.abs(x)>.24) return (x<0 ? 'left' : 'right')+'-1';
         if (Math.abs(y)>.34) return (y<0 ? 'up' : 'down')+'-1';
         return '';

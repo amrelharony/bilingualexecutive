@@ -38,6 +38,11 @@ HEADS = {
     'surprise': ('wait-result', 6), 'curious': ('listen-think', 1), 'brows': ('press-button', 6),
     'weigh': ('wait-result', 3), 'proud': ('listen-think', 3), 'content': ('pat', 2),
 }
+# Up and to the side, from Amr's sheets 105 and 106 (drawings 7 and 8). The neck
+# in those is a narrow tube, so these heads go on the neck of 'up-2': where the
+# head goes on the stage, and how far it is moved.
+ASIDE = Path(__file__).resolve().with_name('amr-up-aside.webp')
+RAISED = {'up-left-1': (0, 2, -6), 'up-left-2': (1, 2, -6), 'up-right-1': (2, 6, -6), 'up-right-2': (3, 6, -6)}
 FACE_WIDTH = 113      # from ear to ear in a front drawing, the same for every sheet
 SQUARE = (229.9, 212) # the middle of the pocket square on the reference's jacket
 ARM = [(250, 640), (352, 640), (368, 700), (371, 745), (366, 790), (357, 840), (358, 868), (371, 908),
@@ -226,6 +231,29 @@ def add_neck(torso):
     return np.dstack([colour, np.clip(alpha, 0, 255)]), (fx * scale + dx, flow * scale + dy)
 
 
+def raise_neck(up):
+    """The neck of the raised head, straight up to where the next head covers it."""
+    neck, top = up.copy(), 164
+    row = nd.gaussian_filter1d(up[top:top + 4].mean(0), 1, axis=0)
+    for y in range(128, top):
+        neck[y] = row
+        neck[y, :, :3] *= 1 - .18 * min(1, (top - y) / 22)
+    neck[:128] = 0
+    return neck
+
+
+def raised(n, dx, dy, neck, tone):
+    """One of the heads that look up and to the side, on that neck."""
+    a = np.asarray(Image.open(ASIDE).convert('RGBA').crop((n * 384, 0, n * 384 + 384, 512))).astype(np.float32)
+    mask, (yy, xx) = find_head(a), np.mgrid[-21:22, -21:22]
+    # A disc wider than the narrow neck fits only into the head.
+    mask &= nd.binary_dilation(nd.binary_opening(mask, xx ** 2 + yy ** 2 <= 21 ** 2), iterations=3)
+    a[..., :3] = np.clip(a[..., :3] * (1 + (tone / skin_tone(a, mask) - 1) * .85), 0, 255)
+    a[..., 3] *= nd.gaussian_filter(mask.astype(np.float32), .8)
+    head = Image.fromarray(place(a, FACE_WIDTH / 115, dx, dy).astype(np.uint8))
+    return Image.alpha_composite(Image.fromarray(neck.astype(np.uint8)), head)
+
+
 def skin_tone(a, mask):
     r, g, b = (a[..., k] for k in range(3))
     return a[mask & (r > 120) & (r > g + 15) & (g > b)][:, :3].mean(0)
@@ -259,6 +287,17 @@ def bake(reference):
         put(image, x, 2, name, at)
 
     tone, x, y = None, 2, 232
+
+    def add(name, image):
+        nonlocal x, y
+        box = image.getchannel('A').point(lambda v: 255 * (v > 3)).getbbox()
+        image = image.crop(box)
+        if x + image.width > 1022:
+            x, y = 2, y + 194
+        assert image.height <= 192, name
+        put(image, x, y, name, box[:2])
+        x += image.width + 4
+
     for name, (sheet, n) in HEADS.items():
         a = drawing(sheet, n)
         mask, size = find_head(a), face_scale(sheet)
@@ -270,13 +309,11 @@ def bake(reference):
         a[..., :3] = np.clip(a[..., :3] * (1 + (tone / mine - 1) * .85), 0, 255)
         a[..., 3] *= nd.gaussian_filter(mask.astype(np.float32), .6)
         image = Image.fromarray(place(a, size, dx, dy).astype(np.uint8))
-        box = image.getchannel('A').point(lambda v: 255 * (v > 3)).getbbox()
-        image = image.crop(box)
-        if x + image.width > 1022:
-            x, y = 2, y + 194
-        assert image.height <= 192, name
-        put(image, x, y, name, box[:2])
-        x += image.width + 4
+        if name == 'up-2':
+            neck = raise_neck(np.asarray(image).astype(np.float32))
+        add(name, image)
+    for name, (n, dx, dy) in RAISED.items():
+        add(name, raised(n, dx, dy, neck, tone))
     return atlas, spec
 
 

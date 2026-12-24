@@ -56,9 +56,9 @@
     const timeActions = { dawn:'Wake up with Amr', morning:'Take a coffee break', midday:'Check the time',
         afternoon:'Take a tea break', sunset:'Pack up with Amr', evening:'Close the planner', night:'Read by lamplight' };
     const skyActions = {
-        clear:'Try the sunglasses', cloud:'Read the cloud chart', fog:'Look through the fog',
+        clear:'Try the sunglasses', cloud:'Spot a passing cloud', fog:'Look through the fog',
         rain:'Open the umbrella', snow:'Keep warm in the snow', storm:'Open the umbrella',
-        wind:'Hold the scarf', hot:'Shade your eyes', cold:'Warm your hands', dust:'Cover up for dust',
+        wind:'Hold the jacket', hot:'Shade your eyes', cold:'Warm your hands', dust:'Cover up for dust',
         drizzle:'Open the umbrella', clearNight:'Look up at the stars',
         scorch:'Beat the heat', downpour:'Shelter from the downpour'
     };

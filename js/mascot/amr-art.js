@@ -448,14 +448,32 @@
     // independently so a slow module never blocks the reader or its controls.
     let portraits;
     const portraitReady = typeof HTMLCanvasElement === 'function' &&
-        import(new URL('assets/amr-279/renderer.js?v=2', document.baseURI).href)
+        import(new URL('assets/amr-279/renderer.js?v=3', document.baseURI).href)
             .then(api => portraits = api, () => null);
     // Which of the 79 whole drawings shows a scene that has no film of its own.
     const gestures = {
         'walk-across':'walk-right', 'night':'sleep', 'celebrate':'jump', 'dizzy':'unsteady',
         'weather-rain':'umbrella', 'weather-storm':'umbrella', 'weather-drizzle':'umbrella',
         'weather-cold':'cold', 'weather-snow':'cold', 'weather-hot':'sunny', 'weather-clear':'sunglasses',
-        'weather-clearNight':'look-far'
+        'weather-clearNight':'look-far', 'weather-cloud':'point-up', 'weather-fog':'flashlight',
+        'weather-wind':'fix-jacket', 'weather-dust':'sneeze',
+        // The visitor's day. The sky, the fruit or the page is
+        // painted beside him or onto his open hand, in the module of the scene.
+        'weather-scorch':'sunny', 'weather-fanBreeze':'sunny', 'weather-downpour':'umbrella', 'weather-splash':'umbrella',
+        'weather-stormPeek':'umbrella', 'weather-coolShade':'sunglasses', 'weather-sunPeek':'sunglasses',
+        'weather-shootingStar':'look-far', 'weather-cloudShape':'look-far', 'weather-dustGuard':'sneeze',
+        'weather-warmCup':'coffee', 'season-winter':'cold', 'season-summer':'sunglasses', 'season-beachShade':'sunglasses',
+        'season-weekend':'read', 'season-weekendRest':'read', 'season-school':'write', 'season-schoolNotes':'write',
+        'season-schoolIdea':'read', 'season-watermelon':'present', 'season-iceCream':'present',
+        'season-winterSnack':'present', 'time-breakfastOffer':'present',
+        'holiday-newYearEve':'watch', 'holiday-arafah':'fingertips', 'holiday-ashura':'read', 'holiday-teachersDay':'write',
+        'holiday-nayrouz':'present', 'holiday-aprilFools':'head-right', 'holiday-christmas':'point-up',
+        'holiday-valentine':'love', 'holiday-heart':'love', 'holiday-environment':'present', 'holiday-bloom':'present',
+        'holiday-ghost':'wow', 'tickle-zigzag':'laugh', 'skid-left':'slip', 'skid-right':'unsteady',
+        'device-light':'present', 'device-dark':'present',
+        'play-music':'headphones', 'play-spinBall':'present',
+        'story-quiet':'shh', 'story-reviewer':'read', 'story-comic':'read', 'story-ahwa':'coffee', 'story-rabbit':'watch',
+        'story-dino':'catch', 'story-octopus':'catch', 'story-escape':'run-left', 'story-retry':'catch', 'play-phone':'phone', 'device-low':'phone'
     };
     // Shown exactly as drawn, without joints or a portrait painted over it.
     const finished = cell => /^(?:motion|tools)\//.test(cell.file || '');
@@ -743,7 +761,9 @@
         const live = clip?.cells[clip.still];
         const cell = live?.beside && frames.get(pose) || live?.like && frames.get('film-' + live.like) || live || frames.get(pose);
         if (!cell) return;
-        const thumbnail = cell.atlas === 'studio-rig' ? '' :
+        // The picture in the list shows the drawing that will be played.
+        const name = portraitName(pose, cell);
+        const thumbnail = cell.atlas === 'studio-rig' ? '' : name && portraits?.whole(name) ? portraits.poster(name) :
             'url("' + cell.url + '") ' + cell.position + ' / ' + cell.size + ' no-repeat';
         const length = clip?.timing.reduce((sum, ms) => sum + ms, 0) || 2200;
         return {thumbnail, duration: Math.max(1600, Math.min(6500, length + 550))};

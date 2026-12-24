@@ -6,7 +6,7 @@ const rigReady = Promise.all([
   import('../js/mascot/amr-proportions.js?v=films-2'),
   import('../js/mascot/amr-skeleton.js?v=films-2'),
   // The figure at rest and the joins between drawings.
-  import('../js/mascot/amr-stand.js?v=pose-1'),
+  import('../js/mascot/amr-stand.js?v=face-1'),
   import('../js/mascot/amr-studio.js?v=pose-1'),
   import('../js/mascot/amr-flow.js?v=neck-1')
 ]).then(() => true, () => false)

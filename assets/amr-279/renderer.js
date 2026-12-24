@@ -46,6 +46,12 @@ export const whole = name => {
   const key=resolve(name);
   return typeof key==='number' || Array.isArray(key);
 };
+// The whole drawing as a CSS background, for a picture of the scene in a list.
+export const poster = name => {
+  const key=resolve(name), n=Array.isArray(key) ? key[0] : key;
+  return typeof n==='number' ? 'url("' + new URL('poses/amr-'+String(n).padStart(2,'0')+'-'+poses[n-1]+'.webp',import.meta.url).href +
+    '") 50% 50% / 98.61% 110.94% no-repeat' : '';
+};
 export function timing(name) {
   const key=resolve(name);
   if (key===null) return null;

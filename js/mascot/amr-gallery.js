@@ -179,11 +179,11 @@
         },
         'Weather': {
             'weather-clear': 'Sunglasses in the sunshine',
-            'weather-cloud': 'Read a cloud chart',
+            'weather-cloud': 'Spot a passing cloud',
             'weather-fog': 'Shine a light through fog',
             'weather-rain': 'Open an umbrella in the rain',
             'weather-snow': 'Keep warm in the snow',
-            'weather-wind': 'Hold a scarf in the wind',
+            'weather-wind': 'Hold the jacket in the wind',
             'weather-hot': 'Shade his eyes in the heat',
             'weather-cold': 'Wrap up in a warm scarf',
             'weather-dust': 'Cover up against dust',
