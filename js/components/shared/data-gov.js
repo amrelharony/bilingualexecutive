@@ -3,7 +3,9 @@ document.addEventListener('alpine:init', () => {
         isLive: false,
         interval: null,
         selectedProduct: null,
-        activeIncident: null, // Stores current failure data
+        // Each product keeps its own failure data. The panel and the report show the selected product.
+        get activeIncident() { return this.selectedProduct?.incident || null; },
+        set activeIncident(incident) { if (this.selectedProduct) this.selectedProduct.incident = incident; },
         
         // The Data Asset Portfolio
         products: [
@@ -53,11 +55,11 @@ document.addEventListener('alpine:init', () => {
                     // Tiny variations to look alive
                     p.slo.freshness = Math.min(100, Math.max(98, p.slo.freshness + (Math.random() - 0.5)));
                     p.slo.accuracy = Math.min(100, Math.max(99, p.slo.accuracy + (Math.random() - 0.5)));
-                } else if (p.status === 'critical' && this.activeIncident) {
-                    if (this.activeIncident.type === 'schema') p.slo.accuracy = Math.max(0, p.slo.accuracy - 5);
-                    if (this.activeIncident.type === 'latency') p.slo.freshness = Math.max(0, p.slo.freshness - 8);
+                } else if (p.status === 'critical' && p.incident) {
+                    if (p.incident.type === 'schema') p.slo.accuracy = Math.max(0, p.slo.accuracy - 5);
+                    if (p.incident.type === 'latency') p.slo.freshness = Math.max(0, p.slo.freshness - 8);
                     
-                    this.activeIncident.totalCost += p.costPerMinute / 60; // Add cost per second
+                    p.incident.totalCost += p.costPerMinute / 60; // Add cost per second
                 }
             });
         },
@@ -65,12 +67,14 @@ document.addEventListener('alpine:init', () => {
         injectFailure(type) {
             if (!this.isLive) this.toggleSim();
             
-            // Target a random product
-            const target = this.products[Math.floor(Math.random() * this.products.length)];
+            // Target a random product that still works
+            const healthy = this.products.filter(p => p.status === 'healthy');
+            if (!healthy.length) return _toast('Every product is already down. Deploy a hotfix first.', 'info');
+            const target = healthy[Math.floor(Math.random() * healthy.length)];
             target.status = 'critical';
             this.selectedProduct = target;
 
-            this.activeIncident = {
+            target.incident = {
                 product: target.name,
                 owner: target.owner,
                 type: type, // 'schema' or 'latency'

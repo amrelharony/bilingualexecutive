@@ -42,7 +42,13 @@ Don't worry about the paperwork yet; you can submit a refund claim within 90 day
 
             // 1. NUMERICAL INTEGRITY CHECK (The most common banking hallucination)
             // Extract numbers (money, percentages, days)
-            const extractNums = (text) => (text || '').match(/\d+(\.\d+)?/g) || [];
+            // Compare amounts, not spellings: 50,000 and 50000 and ٥٠٬٠٠٠ are the same number.
+            const extractNums = (text) => ((text || '')
+                .replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x660)
+                .replace(/٬/g, ',').replace(/٫/g, '.')
+                .replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
+                .match(/\d+(\.\d+)?/g) || [])
+                .map(n => n.replace(/^0+(?=\d)/, '').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, ''));
             const sourceNums = extractNums(source);
             const targetNums = extractNums(target);
 
@@ -67,13 +73,13 @@ Don't worry about the paperwork yet; you can submit a refund claim within 90 day
 
             // 3. JACCARD SIMILARITY INDEX (Semantic Drift)
             // Measures overlap of unique words. If intersection is low, AI is rambling.
-            const tokenize = (text) => new Set(text.split(/\W+/).filter(w => w.length > 3)); // Filter small words
+            const tokenize = (text) => new Set(text.split(/[^\p{L}\p{M}\p{N}_]+/u).filter(w => w.length > 3)); // Filter small words
             const setA = tokenize(source);
             const setB = tokenize(target);
             
             const intersection = new Set([...setA].filter(x => setB.has(x)));
             const union = new Set([...setA, ...setB]);
-            const jaccardIndex = union.size === 0 ? 0 : intersection.size / union.size; // 0 to 1
+            const jaccardIndex = union.size === 0 ? 1 : intersection.size / union.size; // 0 to 1
 
             if (jaccardIndex < 0.2) {
                 trustScore -= 15;
