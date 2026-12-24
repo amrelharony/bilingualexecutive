@@ -111,10 +111,12 @@
         const peer = listener;
         if (peer?.session !== session) return;
         peer.queued = !peer.ready;
-        if (!peer.ready) return;
+        if (!peer.channel) return;
+        const payload = {proof:peer.proof};
         try {
-            Promise.resolve(peer.channel.send({type:'broadcast', event:'changed',
-                payload:{proof:peer.proof}})).catch(() => {});
+            // Some networks block the live channel. The notice then goes out as a plain request.
+            Promise.resolve(peer.ready ? peer.channel.send({type:'broadcast', event:'changed', payload})
+                : peer.channel.httpSend?.('changed', payload)).catch(() => {});
         } catch { /* Background refresh will pick up the change. */ }
     }
     function scope(next) {

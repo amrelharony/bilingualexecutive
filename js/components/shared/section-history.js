@@ -6,6 +6,7 @@
     const valid=s=>Object.hasOwn(names,s);
     const target=()=>new URL(location.href).searchParams.get('section');
     const layer=()=>history.state?.bookLayer;
+    const panels=['guestbook','presence'];
     function saveFilters(a) {
         if (a.viewMode!=='tools'||a.currentTab!=='dashboard'||location.hash||a.vipTerminal.active) return;
         const state={...history.state,bookDirectory:{group:a.currentGroup,query:String(a.toolQuery).slice(0,120),filter:a.toolFilter}};
@@ -118,10 +119,11 @@
             if(!v) close('vip');
         });
         a.$watch('$store.gamification.showProfile',v=>v?opened('profile'):close('profile'));
+        for(const panel of panels) a.$watch('$store.'+panel+'.showPanel',v=>v?opened(panel):close(panel));
         window.addEventListener('popstate',e=>{
             // A cross-collection jump may change the query and hash together.
             // Browsers need not dispatch hashchange for that traversal.
-            if (a.toolRouteId && location.hash.startsWith('#tool/') &&
+            if ((a.toolRouteId || a.showLanding) && location.hash.startsWith('#tool/') &&
                 location.hash!=='#tool/'+a.toolRouteId && !e.state?.bookOverlay) {
                 a.syncToolLocation();
                 return;
@@ -143,6 +145,10 @@
             const profile=Alpine.store('gamification');
             if(profile.showProfile&&key!=='profile')profile.showProfile=false;
             if(key==='profile')profile.showProfile=true;
+            for(const panel of panels){
+                const store=Alpine.store(panel);
+                if(store&&store.showPanel!==(key===panel))store.showPanel=key===panel;
+            }
             if(key==='finder'&&!dialog.open)window.dispatchEvent(new CustomEvent('open-tool-finder'));
             if(key==='vip'&&!a.vipTerminal.active&&!a.isVipMode)a.openVipTerminal('',e.state.layerTarget?.id,e.state.layerTarget?.chapter,e.state.layerTarget?.preview);
             // Leaving a tool changes the hash, and hashchange brings its chapter back.

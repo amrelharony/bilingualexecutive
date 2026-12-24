@@ -185,6 +185,22 @@ for (const updated of [false, true]) {
     });
 }
 
+test('a double click on Delete or on a reaction shows no false error', async () => {
+    let heart;
+    const {book, post, db, toasts} = await guestbook({updated: true, deny: (table, action) =>
+        table === 'guestbook_reactions' && action === 'insert' && (heart ? {code: '23505', message: 'duplicate key'} : void (heart = true))});
+    await post('Hello');
+    const id = book.entries[0].id;
+    await Promise.all([book.toggleReaction(id, 'heart'), book.toggleReaction(id, 'heart')]);
+    assert.equal(book.getReactionCount(id, 'heart'), 1);
+    await Promise.all([book.toggleReaction(id, 'heart'), book.toggleReaction(id, 'heart')]);
+    assert.equal(book.getReactionCount(id, 'heart'), 0);
+    await Promise.all([book.deleteEntry(id), book.deleteEntry(id)]);
+    assert.equal(book.entries.length, 0);
+    assert.equal(db.rows.guestbook_entries.length, 0);
+    assert.deepEqual(toasts, []);
+});
+
 test('a guestbook read never asks for the delete tokens', async () => {
     const {db, post} = await guestbook({updated: true});
     await post('Hello');
@@ -200,6 +216,7 @@ test('a refused guestbook message stays in the box and the visitor learns why', 
     const reasons = [
         [{code: '42501', message: 'new row violates row-level security policy'}, /not taking messages/],
         [{code: '54000', message: 'Slow down — wait a few seconds between posts.'}, /wait a few seconds/i],
+        [{code: '54000', message: 'Slow down. The guestbook is busy.'}, /busy right now/],
         [{code: '54000', message: 'Daily post limit reached (30).'}, /30 messages a day/],
         [{code: '23505', message: 'duplicate key'}, /already posted/],
         [{code: '23503', message: 'violates foreign key constraint'}, /was deleted/],
@@ -309,16 +326,30 @@ for (const updated of [false, true]) {
 
         // The same person after a reload.
         const later = toolkit({updated, page: {saved}, tables: db.rows});
-        await later.team.submitScore([4], 'CFO', 60);
-        assert.deepEqual(plain(later.db.rows.team_results.map(row => row.total_score)), [60]);
+        // The role box is empty then, so the role of the first answers stays.
+        await later.team.submitScore([4], '', 60);
+        assert.deepEqual(plain(later.db.rows.team_results.map(row => [row.role, row.total_score])), [['CFO', 60]]);
 
         // Reset hands the screen to the next respondent.
         app.assessmentData ||= [];
         app.resetAssessment();
-        await team.submitScore([1], 'CTO', 15);
+        await team.submitScore([1], '', 15);
         assert.deepEqual(scores(), [15, 75]);
+        assert.deepEqual(plain(db.rows.team_results.map(row => row.role)).sort(), ['Anonymous', 'CFO']);
     });
 }
+
+test('the audit says that a second person on the same screen must start again', () => {
+    const saved = read('index.html').match(/<div x-show="teamManager\.submission\?\.status === 'saved'">([\s\S]*?)<\/div>/)[1];
+    assert.match(saved, /colleague/);
+    assert.match(saved, /@click="selectedTitle=''; resetAssessment\(\);/);
+});
+
+test('the file that closes the chat counter stays out of the migrations folder', () => {
+    const files = fs.readdirSync(path.join(root, 'supabase/migrations'));
+    assert.ok(!files.some(file => /revoke execute on function public\.chat_rate_check/.test(read('supabase/migrations/' + file))));
+    assert.match(read('supabase/lock_chat_counter.sql'), /revoke execute on function public\.chat_rate_check/);
+});
 
 test('a score sent before the database update is still found and replaced after it', async () => {
     const saved = {}, before = toolkit({updated: false, page: {saved}});
@@ -343,7 +374,7 @@ test('a refused score can be retried and never exposes its key in the row', asyn
 
 test('a paused or unreachable database is recognised by its codes', () => {
     const {env} = toolkit({});
-    for (const error of [{message: 'Project paused'}, {code: 'PGRST001', message: 'Could not connect with the database'}, {message: 'TypeError: Failed to fetch'}, {code: '503'}])
+    for (const error of [{message: 'Project paused'}, {code: 'PGRST001', message: 'Could not connect with the database'}, {message: 'TypeError: Failed to fetch'}, {message: 'TypeError: Load failed'}, {code: '503'}])
         assert.equal(env._isDbPausedError(error), true, JSON.stringify(error));
     for (const error of [null, {code: '42501', message: 'permission denied'}, {code: 'PGRST116', message: 'no rows'}])
         assert.equal(env._isDbPausedError(error), false, JSON.stringify(error));

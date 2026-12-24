@@ -220,7 +220,7 @@ window._isDbPausedError = function(error) {
     const code = String(error.code || '');
     // PGRST000 to PGRST003 mean that the API is up but cannot reach the database.
     return msg.includes('project is paused') || msg.includes('project paused') || msg.includes('unavailable') ||
-           msg.includes('failed to fetch') || msg.includes('networkerror') ||
+           msg.includes('failed to fetch') || msg.includes('load failed') || msg.includes('networkerror') ||
            /^PGRST00[0-3]$/.test(code) || code === '503' || code === 'PGRST503';
 };
 
@@ -2133,6 +2133,7 @@ if (Alpine.store('academy')) {
     // can hide themselves during the landing/launch screen.
     this.$watch('showLanding', (val) => {
         if (Alpine.store('app')) Alpine.store('app').showLanding = val;
+        if (!val) this.closeTrailer(); // Forward and tool links also leave the home page.
     });
     if (Alpine.store('app')) Alpine.store('app').showLanding = this.showLanding;
     // Apply once on init
@@ -2632,6 +2633,11 @@ window.addEventListener('theme-changed', () => {
                 Alpine.store('haptics')?.fire('press');
                 this.openVipTerminal('', null, null, true);
                 return;
+            }
+            // Amr's office can lead here from the home page.
+            if (this.showLanding && !options.restoring) {
+                this.enterApp();
+                options = { ...options, replace: true };
             }
             Alpine.store('haptics')?.fire('nav');
             this.outlineReturn = null;
@@ -3386,6 +3392,9 @@ teamManager: {
     // 4. Submit My Score to the Team
     async submitScore(scores, role, total) {
         if (!this.activeTeam) return;
+        // The role box is empty after a reload. Keep the role that these answers were given in.
+        if (role) window.safeStorage.set('bilingual_team_role', role);
+        else role = window.safeStorage.get('bilingual_team_role');
         // One key covers these answers until Reset, across retries, corrections and reloads.
         // The row ID is a hash of it, so only this browser can replace the row.
         this.submission = {
@@ -4262,6 +4271,19 @@ acShowControls() {
     }, 3000);
 },
 
+  closeTrailer() {
+    this.player?.destroy?.();
+    this.player = null;
+    this.trailerOpen = false;
+    this._landingPlayerReady = false;
+    this.videoMuted = false;
+    this.videoPlaying = false;
+    this.videoCurrentTime = 0;
+    this.videoDuration = 0;
+    clearInterval(this.updateTimeInterval);
+    this.updateTimeInterval = null;
+  },
+
   enterApp() {
     window.safeStorage.set('app_entered', 'true');
     const entryUrl = new URL(location.href);
@@ -4274,22 +4296,7 @@ acShowControls() {
         window.isSeriesHome = false;
     }
 
-    if (this.player && this.player.destroy) {
-        this.player.destroy();
-        this.player = null;
-    }
-    this.trailerOpen = false;
-    this._landingPlayerReady = false;
-    this.videoMuted = false;
-    this.videoPlaying = false;
-    this.videoCurrentTime = 0;
-    this.videoDuration = 0;
-
-    if (this.updateTimeInterval) {
-        clearInterval(this.updateTimeInterval);
-        this.updateTimeInterval = null;
-    }
-
+    this.closeTrailer();
     this.showLanding = false;
     this.$nextTick(() => document.getElementById('app-content')?.focus({ preventScroll: true }));
     Alpine.store('haptics')?.fire('heavy');
@@ -5119,6 +5126,7 @@ TONE: Professional, objective, high-agency.`;
             this.percentileResult = null;
             this.teamManager.submission = null;
             window.browserSecret.forget('bilingual_team_answer'); // The next answers count as a new respondent.
+            window.safeStorage.remove('bilingual_team_role');
             try { localStorage.removeItem('bilingual_scores'); } catch(e){} 
             this.assessmentData.forEach(s => s.questions.forEach(q => q.score = 3)); 
         },

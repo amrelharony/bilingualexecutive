@@ -58,7 +58,12 @@ document.addEventListener('alpine:init', () => {
             // The database update that adds the function has not been run yet.
             const direct = await sb.from(table).delete().eq('id', id).eq('user_id', getDeviceId());
             if (direct.error) throw direct.error;
-        } else if (error || !data) throw error || new Error('Not removed');
+        } else if (error) throw error;
+        else if (!data) {
+            // False also comes back when the row is already gone, for example after a double click.
+            const left = await sb.from(table).select('id').eq('id', id);
+            if (left.error || left.data.length) throw left.error || new Error('Not removed');
+        }
     }
 
     function postProblem(error) {
@@ -67,6 +72,7 @@ document.addEventListener('alpine:init', () => {
             case '54000':
                 if (/daily/i.test(reason)) return 'You have reached the limit of 30 messages a day. Please come back tomorrow.';
                 if (/lifetime/i.test(reason)) return 'You have reached the limit of messages for one person.';
+                if (/busy/i.test(reason)) return 'The guestbook is busy right now. Please try again in a minute.';
                 return 'Please wait a few seconds before you post again.';
             case '23505': return 'You already posted this message. Please write something new.';
             case '23503': return 'That message was deleted, so it cannot take a reply.';
@@ -340,6 +346,7 @@ document.addEventListener('alpine:init', () => {
                         .insert({ entry_id: entryId, user_id: userId, emoji, delete_token: getDeleteToken() })
                         .select(REACTION_COLUMNS)
                         .single();
+                    if (error?.code === '23505') return; // A double click: the first one already saved it.
                     if (error) throw error;
                     if (!this.reactions[entryId]) this.reactions[entryId] = [];
                     // Realtime can deliver the same reaction before this reply does.

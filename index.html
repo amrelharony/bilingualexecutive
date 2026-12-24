@@ -183,7 +183,7 @@
    <!-- Libraries -->
     <!-- Tailwind: precompiled at build time (`npm run build` → dist/tailwind.css).
          Replaces the Play CDN so visitors no longer download + run the compiler at runtime. -->
-    <link rel="stylesheet" href="dist/tailwind.css?v=ux36-1">
+    <link rel="stylesheet" href="dist/tailwind.css?v=audit-1">
     <script defer src="dist/vendor/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script defer src="dist/vendor/marked@15.0.12/marked.min.js"></script>
@@ -194,7 +194,7 @@
     <script defer src="dist/vendor/gsap@3.15.1/dist/ScrollTrigger.min.js"></script>
     <script defer src="dist/vendor/gsap@3.15.1/dist/Flip.min.js"></script>
     <!-- Register app components after their dependencies and before Alpine boots. -->
-    <script defer src="dist/app.bundle.js?v=series-title-3"></script>
+    <script defer src="dist/app.bundle.js?v=audit-1"></script>
     <script defer src="dist/vendor/@alpinejs/collapse@3.17.5/dist/cdn.min.js"></script>
     <script defer src="dist/vendor/alpinejs@3.13.3/dist/cdn.min.js"></script>
 
@@ -3444,6 +3444,11 @@
                             class="mt-2 px-3 py-2 rounded border border-white/20 font-bold">Retry save</button>
                     <button type="button" x-show="teamManager.submission?.status === 'refresh-error'" @click="teamManager.refreshSubmission()"
                             class="mt-2 px-3 py-2 rounded border border-white/20 font-bold">Refresh dashboard</button>
+                    <div x-show="teamManager.submission?.status === 'saved'">
+                        <p class="mt-1 text-xs text-slate-400">Is a colleague answering next on this screen? Start again for them, or their score replaces yours.</p>
+                        <button type="button" @click="selectedTitle=''; resetAssessment(); $nextTick(() => $refs.auditInputs.querySelector('select').focus())"
+                                class="mt-2 px-3 py-2 rounded border border-white/20 font-bold">Start for the next person</button>
+                    </div>
                 </div>
                <div x-show="calculateScore.isSafetyVeto" class="mb-4 p-4 border border-risk bg-risk/10 rounded flex items-start gap-3 text-left max-w-lg mx-auto"><i class="fa-solid fa-ban text-risk mt-1"></i><div><h4 class="font-mono font-bold text-risk text-sm">SAFETY VETO APPLIED</h4><p class="text-xs text-slate-300 mt-1">Low Safety score. Agility is impossible in fear. Score capped at 40.</p></div></div>
                         <div x-show="calculateScore.isManualDrag" class="mb-6 p-4 border border-warn bg-warn/10 rounded flex items-start gap-3 text-left max-w-lg mx-auto"><i class="fa-solid fa-hand text-warn mt-1"></i><div><h4 class="font-mono font-bold text-warn text-sm">MANUAL DRAG PENALTY</h4><p class="text-xs text-slate-300 mt-1">Manual compliance reduces velocity. -20% final score reduction applied.</p></div></div>

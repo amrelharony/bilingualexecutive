@@ -81,6 +81,15 @@ begin
         raise exception 'A visitor deleted teams';
     exception when insufficient_privilege then null;
     end;
+
+    -- A new name for every message does not get around the limit of the whole guestbook.
+    begin
+        for i in 1..21 loop
+            insert into public.guestbook_entries(user_id,display_name,message) values ('flood_' || i,'Sam','Buy now ' || i);
+        end loop;
+        raise exception 'A visitor flooded the guestbook';
+    exception when program_limit_exceeded then null;
+    end;
 end;
 $$;
 rollback;

@@ -13,7 +13,7 @@
 //                CHAT_DAILY_PER_IP (default 25), CHAT_DAILY_GLOBAL (default 500),
 //                SUPABASE_URL, SUPABASE_ANON_KEY (default to the app's public values),
 //                SUPABASE_SERVICE_ROLE_KEY (secret, Vercel only; counts the questions once
-//                20261224110000_lock_chat_counter.sql has closed the counter to the public key).
+//                supabase/lock_chat_counter.sql has closed the counter to the public key).
 //
 // When CHAT_API_KEY is absent the endpoint returns 503 and the client silently
 // falls back to its local knowledge base (KB-only mode, zero cost).

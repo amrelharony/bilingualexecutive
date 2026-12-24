@@ -46,7 +46,8 @@ class Tab {
             tab.at += by;
             const send = (name, event) => (listeners[name] || []).forEach(fn => fn(event));
             send('popstate', {state: tab.entry.state});
-            if (tab.url.hash !== from) send('hashchange', {});
+            // Chromium sends no hashchange when a jump changes the query and the hash together.
+            if (tab.url.hash !== from && Math.abs(by) === 1) send('hashchange', {});
         };
         this.go = go;
         const after = (fn, ms = 0) => { const task = {fn, at: tab.now + (ms || 0)}; tab.tasks.push(task); return task; };
@@ -250,6 +251,39 @@ test('Back returns to the home page from every Book 1 button, and Forward return
     assert.equal(new Tab('', VIP).press('Sims'), 'sims');
 });
 
+test('jumping two pages from the home page to a tool opens the tool', () => {
+    const tab = new Tab('', ENTERED);
+    assert.equal(tab.press('Forge'), 'forge');
+    assert.equal(tab.open('forge', 'charter'), 'tool charter');
+    tab.go(-2);
+    assert.equal(tab.wait(0), 'home');
+    tab.go(2);
+    assert.equal(tab.wait(0), 'tool charter');
+});
+
+test('a section opened from the chat on the home page leaves the home page, and Back returns', () => {
+    const tab = new Tab('', ENTERED);
+    assert.equal(tab.do(app => app.navigateToSection('academy')), 'academy');
+    assert.equal(tab.back(), 'home');
+    assert.equal(tab.forward(), 'academy');
+});
+
+test('Back closes the guestbook and leaves the page behind it alone', () => {
+    const tab = new Tab('', ENTERED);
+    tab.press('Radar');
+    for (const name of ['guestbook', 'presence']) {
+        const panel = {showPanel: true};
+        tab.window.Alpine.store(name, panel);
+        tab.window.BookRoutes.opened(name);
+        assert.equal(tab.back(), 'radar');
+        assert.equal(panel.showPanel, false);
+        assert.equal(tab.forward(), 'radar');
+        assert.equal(panel.showPanel, true);
+        assert.equal(tab.back(), 'radar');
+    }
+    assert.equal(tab.back(), 'home');
+});
+
 test('closing a chat on the home page keeps the home page', () => {
     const tab = new Tab('', ENTERED);
     tab.window.BookRoutes.opened('chat');
@@ -309,7 +343,7 @@ test('the trailer can be opened again after a visit to Book 1, and its volume sl
     tab.window.YT = {Player: class {
         constructor() { made++; this.muted = false; }
         mute() { this.muted = true; } unMute() { this.muted = false; }
-        setVolume(value) { this.volume = value; } destroy() {}
+        setVolume(value) { this.volume = value; } destroy() { made--; }
     }};
     tab.app.trailerOpen = true;
     await tab.app._initLandingPlayer();
@@ -321,10 +355,16 @@ test('the trailer can be opened again after a visit to Book 1, and its volume sl
     assert.equal(tab.app.videoMuted, true);
     tab.press('Explore Book 1');
     assert.equal(tab.app.trailerOpen, false);
-    tab.back();
-    tab.app.trailerOpen = true;
-    await tab.app._initLandingPlayer();
-    assert.equal(made, 2);
+    assert.equal(made, 0);
+    // Leaving with Forward ends it too, because its controls leave the screen.
+    for (const leave of [() => tab.forward(), () => tab.do(app => app.navigateToSection('radar'))]) {
+        tab.back();
+        tab.app.trailerOpen = true;
+        await tab.app._initLandingPlayer();
+        assert.equal(made, 1);
+        leave();
+        assert.deepEqual([made, tab.app.trailerOpen, tab.app.player], [0, false, null]);
+    }
 });
 
 test('two quick swipes move a zoomed picture, and a double tap still zooms', () => {

@@ -5,6 +5,7 @@
 -- 2. The delete policy never compared a token, and anyone could read all tokens.
 --    A message or reaction now goes only when its own token is given.
 -- 3. Two old policies let any visitor change or delete every team and score.
+--    With posting open again, the whole guestbook takes at most 20 messages a minute.
 -- 4. The statistics counted each return to the tool list as a tool.
 --
 -- The browser makes one random secret for its guestbook posts and one for its
@@ -71,6 +72,26 @@ $$;
 
 revoke all on function public.guestbook_delete(uuid, uuid) from public;
 grant execute on function public.guestbook_delete(uuid, uuid) to anon, authenticated;
+
+-- The other limits count by user_id, which the sender chooses. This one covers the whole guestbook.
+create or replace function public.guestbook_flood_limit()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    if (select count(*) from public.guestbook_entries where created_at > now() - interval '1 minute') >= 20 then
+        raise exception 'Slow down. The guestbook is busy.' using errcode = '54000';
+    end if;
+    return new;
+end;
+$$;
+
+drop trigger if exists guestbook_entries_flood_limit on public.guestbook_entries;
+create trigger guestbook_entries_flood_limit
+    before insert on public.guestbook_entries
+    for each row execute function public.guestbook_flood_limit();
 
 -- The page listens for new messages, but the table was never published.
 do $$

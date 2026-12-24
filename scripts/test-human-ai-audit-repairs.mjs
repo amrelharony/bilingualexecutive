@@ -36,31 +36,40 @@ function serviceWorker(names = []) {
   let online = true
   const types = { css: 'text/css', js: 'text/javascript', mjs: 'text/javascript', json: 'application/json', webp: 'image/webp', png: 'image/png' }
   runInNewContext(read('human-ai/sw.js'), {
-    self: { location: root + 'sw.js', addEventListener: (name, fn) => { handlers[name] = fn } },
-    URL, Response, AbortController, setTimeout: () => 0, clearTimeout() {},
+    self: { location: root + 'sw.js', addEventListener: (name, fn) => { handlers[name] = fn }, skipWaiting() {} },
+    URL, Response, AbortController, AbortSignal, setTimeout: () => 0, clearTimeout() {},
     caches: {
       keys: async () => [...stores.keys()],
       delete: async name => stores.delete(name),
       async open(name) {
         if (!stores.has(name)) stores.set(name, new Map())
         const files = stores.get(name)
-        return { match: async url => files.get(url)?.clone(), put: async (url, response) => { files.set(url, response) } }
+        const at = key => key.url || key
+        const put = async (key, response) => { files.set(at(key), response) }
+        return {
+          put, match: async key => files.get(at(key))?.clone(), keys: async () => [...files.keys()].map(url => ({ url })),
+          addAll: urls => Promise.all(urls.map(async url => put(url, await load(url))))
+        }
       }
     },
-    async fetch(request) {
-      if (!online || !request.url) throw Error('Offline')
-      const type = types[new URL(request.url).pathname.split('.').pop()] || 'text/html'
-      return new Response('content of ' + request.url, { headers: { 'content-type': type } })
-    }
+    fetch: load
   })
+  async function load(request) {
+    const url = request.url || request
+    if (!online) throw Error('Offline')
+    const type = types[new URL(url).pathname.split('.').pop()] || 'text/html'
+    return new Response(url === root ? read('human-ai/index.html') : 'content of ' + url, { headers: { 'content-type': type } })
+  }
+  async function run(name) {
+    const jobs = []
+    handlers[name]({ waitUntil: job => jobs.push(job) })
+    await Promise.all(jobs)
+  }
   return {
     stores,
     goOffline() { online = false },
-    async activate() {
-      const jobs = []
-      handlers.activate({ waitUntil: job => jobs.push(job) })
-      await Promise.all(jobs)
-    },
+    install: () => run('install'),
+    activate: () => run('activate'),
     async get(url) {
       const jobs = []
       let reply
@@ -94,11 +103,33 @@ test('Everything the Book 2 front page is drawn with is still there without a co
   assert.equal(await worker.get(root + 'cover.jpg'), undefined)
 })
 
+test('One online visit is enough for the header and the cover', async () => {
+  const worker = serviceWorker()
+  await worker.install()
+  worker.goOffline()
+  const page = read('human-ai/index.html')
+  const sheets = [...page.matchAll(/<link rel="stylesheet"[^>]*? href="([^"]+)"/g)].map(([, file]) => file)
+  assert.ok(sheets.some(file => file.includes('.css?v=')))
+  for (const file of [...sheets, 'cover-640.webp']) {
+    const url = new URL(file, root).href
+    assert.ok([...worker.stores.values()].some(store => store.has(url)), file)
+  }
+})
+
 test('An update removes every earlier copy of Book 2 and nothing else', async () => {
   const earlier = Array.from({ length: 33 }, (_, i) => 'human-ai-interface-v' + (i + 2))
   const worker = serviceWorker([...earlier, 'human-ai-companion-v1', 'human-ai-companion-v2', 'human-ai-public-v1', 'another-app'])
+  // Chapters that were read are saved beside the interface. They stay, in their newest copy.
+  const chapter = root + 'chapter-3.html'
+  worker.stores.get('human-ai-interface-v33').set(chapter, new Response('older')).set(root + 'chapter-5.html', new Response('five'))
+  worker.stores.get('human-ai-interface-v34').set(chapter, new Response('newer')).set(root + 'book.js', new Response('old script'))
   await worker.activate()
-  assert.deepEqual([...worker.stores.keys()], ['human-ai-companion-v2', 'human-ai-public-v1', 'another-app'])
+  const kept = [...worker.stores.keys()]
+  assert.deepEqual(kept.slice(0, 3), ['human-ai-companion-v2', 'human-ai-public-v1', 'another-app'])
+  assert.equal(kept.length, 4)
+  const saved = worker.stores.get(kept[3])
+  assert.deepEqual([...saved.keys()].sort(), [chapter, root + 'chapter-5.html'])
+  assert.equal(await saved.get(chapter).text(), 'newer')
 })
 
 /* The printed page */
@@ -160,7 +191,7 @@ test('The contents search finds a chapter by its number and by topic words in an
     search.oninput()
     return page.find('#count').textContent
   }
-  for (const words of ['chapter 8', 'Chapter-12', '  chapter  8 ', 'protecting capacity', 'capacity protecting', '8']) assert.equal(count(words), '1 match', words)
+  for (const words of ['chapter 8', 'Chapter-12', '  chapter  8 ', 'protecting capacity', 'capacity protecting', '8', 'chapter 08', 'chapter 1', 'chapter 2', 'chapter thirteen']) assert.equal(count(words), '1 match', words)
   assert.match(count('chapter 14'), /^No matches/)
   assert.match(count('capacity zebra'), /^No matches/)
   assert.equal(count('chapter'), '13 matches')

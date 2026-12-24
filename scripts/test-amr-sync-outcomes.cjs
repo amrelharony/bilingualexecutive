@@ -449,10 +449,24 @@ function signalBus() {
         },
         removeChannel(ch) { channels.delete(ch); }
     };
-    function client(service) {
+    // On some networks the live channel never connects, but a plain request still goes out.
+    const blocked = {
+        channel: topic => ({
+            on() { return this; },
+            subscribe(report) { report('CHANNEL_ERROR'); },
+            send() { throw Error('Not connected'); },
+            async httpSend(event, payload) {
+                const message = {type:'broadcast', event, payload};
+                messages.push({topic, message});
+                for (const peer of channels) if (peer.topic === topic) peer.handle(message);
+            }
+        }),
+        removeChannel() {}
+    };
+    function client(service, live = true) {
         const timers = new Set();
         const api = browser(service, new Map(), 0, new Map(), {
-            db,
+            db: live ? db : blocked,
             setTimeout(fn,ms) { const item={fn,ms}; timers.add(item); return item; },
             clearTimeout(item) { timers.delete(item); }
         });
@@ -533,4 +547,19 @@ test('a change during a stale list fetch schedules a follow-up, even if the firs
     assert.equal(phone.timer().ms,100);
     await phone.timer().fn();
     assert.equal(phone.result().snapshot.caption,'65 points');
+});
+
+test('a device whose network blocks the live channel still tells the other one at once',async () => {
+    const bus=signalBus(), rpc=server();
+    const desk=bus.client(rpc,false), phone=bus.client(rpc);
+    await phone.api.join((await desk.api.create()).code);
+    await bus.ready(1);
+    await phone.api.refresh();
+    assert.equal(phone.timer().ms,300000);
+    desk.run('alpha',76,Date.now());
+    await desk.api.refresh();
+    assert.equal(phone.timer().ms,100);
+    await phone.timer().fn();
+    assert.equal(phone.result().snapshot.caption,'76 points');
+    assert.deepEqual(Object.keys(bus.messages.at(-1).message.payload),['proof']);
 });

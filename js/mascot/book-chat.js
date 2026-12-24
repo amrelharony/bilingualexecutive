@@ -22,7 +22,7 @@
     { keys: ['speed', 'control', 'speed and control', 'speed vs control', 'both'], cat: 'concept', answer: H('The central promise: <strong>you do not have to choose between Speed and Control.</strong> Traditional banks think safety means going slow; the book shows how automated guardrails give you both velocity and safety at once.') },
 
     // ── AUDIENCE / WHY ──
-    { keys: ['who', 'audience', 'who for', 'who should read', 'reader', 'for whom', 'target'], cat: 'audience', answer: H('It\'s written for <strong>bank and fintech leaders</strong> caught in the middle: executives, transformation leads, delivery/project managers, risk officers, and data & analytics leaders who need to translate between business and technology.') },
+    { keys: ['who', 'audience', 'who for', 'who should read', 'reader', 'reads', 'bankers', 'for whom', 'target'], cat: 'audience', answer: H('It\'s written for <strong>bank and fintech leaders</strong> caught in the middle: executives, transformation leads, delivery/project managers, risk officers, and data & analytics leaders who need to translate between business and technology.') },
     { keys: ['why read', 'why', 'learn', 'takeaway', 'benefit', 'value', 'worth'], cat: 'audience', answer: H('You\'ll learn how to implement the <span class="highlight">Agile Data Governance Matrix</span>, fund <strong>value streams instead of projects</strong>, treat <strong>data as a product</strong>, and lead a bank in the era of Autonomous Finance. It\'s a field manual — read it with a highlighter and a specific problem in mind.') },
     { keys: ['author', 'amr', 'elharony', 'who wrote', 'writer'], cat: 'author', answer: H('<strong>Amr Elharony</strong> — a Delivery Lead & Scrum Master in banking data & analytics, based in Cairo, Egypt. He merges a <span class="highlight">Doctorate in Business Administration</span> with a <span class="highlight">Certified Data Management Professional (CDMP)</span> background, and has spent ~9+ years standing in the middle of the business/technology divide.') },
 
@@ -55,7 +55,7 @@
 
     // ── TOOLKIT / ASSESSMENT ──
     { keys: ['toolkit', 'tools', 'assessment', 'maturity', 'self assessment', 'score', 'diagnostic'], cat: 'toolkit', answer: H('The book\'s <strong>Toolkit</strong> includes a maturity self-assessment scored across three weighted parts: <span class="highlight">Data Velocity & Governance</span> (30%), <span class="highlight">Agile Delivery & Flow</span> (30%), and <span class="highlight">Leadership & Culture</span> (40%) — with a tailored action plan for your score.') },
-    { keys: ['app', 'this app', 'companion', 'interactive', 'website', 'tools app'], cat: 'app', answer: H('This companion app turns the book\'s frameworks into interactive tools — diagnostics (the Radar), builders (the Forge), and simulations — so you can assess your bank\'s maturity and apply the playbook right now.') },
+    { keys: ['app', 'this app', 'companion', 'interactive', 'website', 'site', 'tools app'], cat: 'app', answer: H('This companion app turns the book\'s frameworks into interactive tools — diagnostics (the Radar), builders (the Forge), and simulations — so you can assess your bank\'s maturity and apply the playbook right now.') },
 
     // ── PRACTICAL ──
     { keys: ['where start', 'start', 'begin', 'first step', 'how to start', 'get started'], cat: 'practical', answer: H('Start by diagnosing your <span class="highlight">cultural debt</span> (Ch.3) and your <span class="highlight">data</span> (Ch.2) before buying more AI tools. Then run the maturity assessment in the Toolkit to find your weakest of the three pillars and focus there.') },
@@ -136,15 +136,16 @@
 
   function matchQuery(query) {
     if (!query || !query.trim()) return { matches: [], confidence: 'welcome', topScore: 0 };
-    var q = query.toLowerCase().replace(/[?!.,;:'’"]/g, '').trim();
+    var q = query.toLowerCase().replace(/[?!.,;:'’"؟،؛]/g, '').replace(/ـ/g, ' ').trim();
     if (/^(who are you|what(?:s| is) your name|introduce yourself)$/.test(q)) {
       return { matches: [{ entry: { cat: 'overview', answer: 'I’m <strong>Amr</strong>, your illustrated companion to <em>The Bilingual Executive</em>. Ask me about a chapter, a framework, or how to use one of the book’s tools.' }, score: 20 }], confidence: 'high', topScore: 20 };
     }
-    // "Who" or "why" can only support a subject the book covers. One loose word
-    // is enough when it is the whole subject, not inside a longer question.
+    // "Who" or "why" can only support a subject the book covers. One loose word is
+    // enough when it is the whole subject, or specific, such as "sprints" or "parallel".
     var topic = q.split(/\s+/).filter(function (w) { return !ASKING.test(w); });
     var subject = topic.length ? rank(topic.join(' '))[0] : null;
-    if (topic.length && (!subject || (topic.length > 1 && subject.score <= 2))) return { matches: [], confidence: 'low', topScore: 0 };
+    var specific = topic.some(function (w) { return w.length > 5 && KB.some(function (e) { return e.keys.some(function (k) { return relates(k, w); }); }); });
+    if (topic.length && (!subject || (topic.length > 1 && subject.score <= 2 && !specific))) return { matches: [], confidence: 'low', topScore: 0 };
 
     var scored = rank(q);
     if (!scored.length || scored[0].score < 8) {

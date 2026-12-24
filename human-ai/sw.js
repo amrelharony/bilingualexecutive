@@ -87,15 +87,33 @@ async function saveInterface(cache) {
 
 self.addEventListener('install',event=>{
   // A failed update leaves the previous worker in control.
-  event.waitUntil(caches.open(interfaceCache).then(saveInterface).then(()=>self.skipWaiting()))
+  event.waitUntil(caches.open(interfaceCache).then(saveInterface).then(saveLook).then(()=>self.skipWaiting()))
 })
 
+// The shared sheets and the cover would otherwise be saved only on the next visit.
+// Without them the first offline page has no header styling and no cover.
+const look = [[artCache,'../assets/series-art.css?v=9','../assets/amr-network.css?v=mobile-3','../assets/amr-tilt.css?v=1'],[cacheName,'cover-640.webp']]
+function saveLook() {
+  return Promise.all(look.map(async ([name,...paths])=>(await caches.open(name)).addAll(paths.map(path=>new URL(path,root).href)))).catch(()=>{})
+}
+
 self.addEventListener('activate',event=>{
-  // Every earlier release left a whole interface behind. Remove only the caches of Book 2.
+  // Every earlier release left a whole interface behind. Remove only the caches of
+  // Book 2, and keep the chapters the reader has saved, newest copy first.
   const current = [cacheName, interfaceCache, artCache]
-  event.waitUntil(caches.keys().then(names=>Promise.all(names
-    .filter(name=>name.startsWith('human-ai-') && !current.includes(name))
-    .map(name=>caches.delete(name)))).catch(()=>{}))
+  event.waitUntil((async()=>{
+    const names = (await caches.keys()).filter(name=>name.startsWith('human-ai-') && !current.includes(name)).reverse()
+    const next = await caches.open(interfaceCache)
+    for (const name of names) {
+      const store = await caches.open(name)
+      for (const request of await store.keys()) {
+        if (/\/chapter-\d+\.html$/.test(new URL(request.url).pathname) && !await next.match(request)) {
+          await next.put(request, await store.match(request))
+        }
+      }
+      await caches.delete(name)
+    }
+  })().catch(()=>{}))
 })
 
 // Browser storage can disappear even between activation and the first

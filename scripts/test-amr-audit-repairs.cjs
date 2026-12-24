@@ -43,8 +43,14 @@ test('a question about the book still finds its own entry first', () => {
         ['Who is this book for?', /^It's written for/], ["who it's for", /^It's written for/],
         ['Who should read it?', /^It's written for/], ['Why should I read it?', /^You'll learn/],
         ['Where do I start?', /^Start by diagnosing/], ['swamp', /Data Swamp/], ['What is Gemba walk?', /Gemba Walk/],
-        ['اشرح لي Data Contracts من فضلك', /^Data Contracts/]
+        ['اشرح لي Data Contracts من فضلك', /^Data Contracts/], ['What does parallel running mean?', /^The Lighthouse Strategy/],
+        ['How do agents talk to banks?', /Agentic AI/], ['Who reads it?', /^It's written for/], ['Is this for bankers?', /^It's written for/],
+        ['What is this site?', /^This companion app/]
     ]) assert.match(first(question), answer, question);
+    // The Arabic question mark and the lengthened letter do not hide an English term.
+    assert.ok(chat.matchQuery('ما هو الـvalue stream؟').matches.some(match => /value stream/i.test(match.entry.answer)));
+    for (const question of ['How do I get regulatory approval?', 'Why do sprints fail?', 'Why do databases matter?'])
+        assert.ok(first(question), question);
 });
 
 test('long numbers and table rows survive streaming, and a stuck phrase is still cut', async () => {

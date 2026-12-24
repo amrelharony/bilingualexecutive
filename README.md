@@ -144,8 +144,9 @@ works even with no key configured (KB-only mode, zero cost).
 rate-limiting fails open (chat still works, but the per-IP/global caps aren't enforced).
 
 Anyone can call that function with the public key and use up the day's questions for every reader.
-To close it, set `SUPABASE_SERVICE_ROLE_KEY` in Vercel, redeploy, and only then apply
-`supabase/migrations/20261224110000_lock_chat_counter.sql`. In the other order the limits stop working.
+To close it, set `SUPABASE_SERVICE_ROLE_KEY` in Vercel, redeploy, and only then run
+`supabase/lock_chat_counter.sql` by hand in the SQL editor. In the other order the limits stop working,
+so the file stays outside the migrations folder, where `supabase db push` would run it too early.
 
 ### Guestbook and team access
 

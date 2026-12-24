@@ -133,6 +133,7 @@ function directory() {
   // The pictures already on the page stay, so none of them blinks.
   const plates = [...document.querySelectorAll('#catalog .plate')]
   $('#catalog').replaceChildren()
+  const numbers = 'one two three four five six seven eight nine ten eleven twelve thirteen'.split(' ')
   const items = chapters.map(([title,summary],i) => {
     const n = i+1
     const li = document.createElement('li')
@@ -144,7 +145,7 @@ function directory() {
       <span class="go" aria-hidden="true">→</span></a>`
     if (plates[i]) li.querySelector('.plate').replaceWith(plates[i])
     $('#catalog').append(li)
-    return {li,text:[title,summary,tool.name,tool.description,'chapter '+n].join(' ').toLowerCase()}
+    return {li,text:[title,summary,tool.name,tool.description,'chapter '+n+' '+numbers[i]].join(' ').toLowerCase()}
   })
   if (view === 'read') {
     for (const item of extras) {
@@ -168,7 +169,8 @@ function directory() {
     let found = 0
     for (const {li,text} of items) {
       const plain = text.replace(/[-–—]/g,' ')
-      li.hidden = !words.every(word => plain.includes(word))
+      // A number must match a whole number, so "chapter 1" does not list chapters 10 to 13.
+      li.hidden = !words.every(word => /^\d+$/.test(word) ? plain.split(/\D+/).some(n => n && +n === +word) : plain.includes(word))
       if (!li.hidden) found++
     }
     $('#count').textContent = !q ? '' : found ? found + (found === 1 ? ' match' : ' matches') : 'No matches. Try a different topic or clear the search.'

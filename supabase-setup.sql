@@ -221,6 +221,26 @@ create trigger guestbook_entries_rate_limit
     before insert on public.guestbook_entries
     for each row execute function public.guestbook_rate_limit();
 
+-- The other limits count by user_id, which the sender chooses. This one covers the whole guestbook.
+create or replace function public.guestbook_flood_limit()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    if (select count(*) from public.guestbook_entries where created_at > now() - interval '1 minute') >= 20 then
+        raise exception 'Slow down. The guestbook is busy.' using errcode = '54000';
+    end if;
+    return new;
+end;
+$$;
+
+drop trigger if exists guestbook_entries_flood_limit on public.guestbook_entries;
+create trigger guestbook_entries_flood_limit
+    before insert on public.guestbook_entries
+    for each row execute function public.guestbook_flood_limit();
+
 
 -- =============================================================================
 -- 4. guestbook_reactions
