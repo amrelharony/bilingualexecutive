@@ -211,7 +211,7 @@ document.addEventListener('alpine:init', () => {
                 labels: this.result.pairs.map(p => `${p.senior}`),
                 datasets: [{
                     label: 'Topic Focus',
-                    data: this.result.pairs.map(() => this.result.totalSessions / this.result.pairs.length),
+                    data: this.result.pairs.map(() => this.result.totalSessions),
                     backgroundColor: this.result.pairs.map((_, i) => {
                         const colors = ['rgba(59,130,246,0.7)', 'rgba(16,185,129,0.7)', 'rgba(245,158,11,0.7)', 'rgba(239,68,68,0.7)', 'rgba(139,92,246,0.7)'];
                         return colors[i % colors.length];
