@@ -149,8 +149,8 @@ document.addEventListener('alpine:init', () => {
             //   Low matter / High build = INTERNAL TOOL (works but doesn't generate political capital)
             //   High matter / Low build = TOO DANGEROUS (Core Banking — complexity crushes the new team)
             //   High matter / High build = GOLDILOCKS (the sweet spot)
-            const valuePct       = (this.partCount(1) / this.partTotal(1)) * 100;
-            const buildPct       = ((this.partCount(2) + this.partCount(3)) / (this.partTotal(2) + this.partTotal(3))) * 100;
+            const valuePct       = Math.round((this.partCount(1) / this.partTotal(1)) * 100);
+            const buildPct       = Math.round(((this.partCount(2) + this.partCount(3)) / (this.partTotal(2) + this.partTotal(3))) * 100);
             let zoneLabel, zoneColor, zoneIcon, zoneDesc;
             if (valuePct >= 67 && buildPct >= 67) {
                 zoneLabel = 'GOLDILOCKS';     zoneColor = 'text-green-400';  zoneIcon = 'fa-bullseye';

@@ -42,6 +42,11 @@ document.addEventListener('alpine:init', () => {
             this.fields.splice(i, 1);
         },
 
+        // JSON quoting is valid in YAML, also for quotes and backslashes.
+        yamlName(name) {
+            return /^(?!(?:true|false|null|yes|no|on|off|y|n)$)[a-z_][\w.-]*$/i.test(name) ? name : JSON.stringify(name);
+        },
+
         // Ship-readiness gate
         get readiness() {
             const issues = [];
@@ -51,6 +56,8 @@ document.addEventListener('alpine:init', () => {
             if (!this.fields.some(f => f.isPK)) issues.push('At least one Primary Key required');
             this.fields.forEach((f, i) => {
                 if (!f.name.trim()) issues.push(`Field #${i + 1}: name missing`);
+                else if (this.fields.findIndex(o => o.name.trim() === f.name.trim()) < i) issues.push(`Field #${i + 1}: name "${f.name}" is already used`);
+                if ([f.min, f.max].some(v => !Number.isFinite(Number(v)))) issues.push(`Field "${f.name}": minimum and maximum must be plain numbers`);
                 if (!f.owner.trim()) issues.push(`Field "${f.name}": owner missing`);
                 if (f.isPII && f.nullable) issues.push(`PII field "${f.name}" cannot be nullable`);
             });
@@ -91,7 +98,7 @@ document.addEventListener('alpine:init', () => {
             const props = {};
             const required = [];
             this.fields.forEach(f => {
-                const t = (f.type === 'float' || f.type === 'integer') ? 'number'
+                const t = f.type === 'float' ? 'number'
                        : (f.type === 'date' || f.type === 'datetime' || f.type === 'uuid') ? 'string'
                        : f.type;
                 const prop = { type: f.nullable ? [t, 'null'] : t };
@@ -132,25 +139,28 @@ document.addEventListener('alpine:init', () => {
             lines.push('version: 2');
             lines.push('');
             lines.push('models:');
-            lines.push(`  - name: ${this.contract.productName}`);
-            lines.push(`    description: "${this.contract.description}"`);
+            lines.push(`  - name: ${this.yamlName(this.contract.productName)}`);
+            lines.push(`    description: ${JSON.stringify(this.contract.description)}`);
             lines.push(`    meta:`);
-            lines.push(`      owner: "${this.contract.domainOwner}"`);
+            lines.push(`      owner: ${JSON.stringify(this.contract.domainOwner)}`);
             lines.push(`      slo_freshness_minutes: ${this.contract.sloFreshness}`);
             lines.push(`      slo_completeness_pct: ${this.contract.sloCompleteness}`);
             lines.push(`      slo_accuracy_pct: ${this.contract.sloAccuracy}`);
             lines.push('    columns:');
             this.fields.forEach(f => {
-                lines.push(`      - name: ${f.name}`);
-                if (f.notes) lines.push(`        description: "${f.notes.replace(/"/g, '\\"')}"`);
+                const tests = [];
+                lines.push(`      - name: ${this.yamlName(f.name)}`);
+                if (f.notes) lines.push(`        description: ${JSON.stringify(f.notes)}`);
                 if (f.isPII) lines.push('        meta:\n          contains_pii: true');
-                lines.push('        tests:');
-                if (!f.nullable) lines.push('          - not_null');
-                if (f.isPK)      lines.push('          - unique');
-                if (f.regex)     lines.push(`          - dbt_utils.expression_is_true:\n              expression: "${f.name} ~ '${f.regex}'"`);
-                if (f.min !== '' && f.max !== '') {
-                    lines.push(`          - dbt_utils.accepted_range:\n              min_value: ${f.min}\n              max_value: ${f.max}`);
+                if (!f.nullable) tests.push('          - not_null');
+                if (f.isPK)      tests.push('          - unique');
+                // dbt_utils puts the column name in front of the expression.
+                if (f.regex)     tests.push(`          - dbt_utils.expression_is_true:\n              expression: ${JSON.stringify(`~ '${f.regex.replace(/'/g, "''")}'`)}`);
+                if (f.min !== '' || f.max !== '') {
+                    tests.push('          - dbt_utils.accepted_range:' +
+                        (f.min !== '' ? `\n              min_value: ${f.min}` : '') + (f.max !== '' ? `\n              max_value: ${f.max}` : ''));
                 }
+                if (tests.length) lines.push('        tests:', ...tests);
             });
             return lines.join('\n');
         },
@@ -162,8 +172,9 @@ document.addEventListener('alpine:init', () => {
                 if (!f.nullable) expectations.push({ expectation_type: 'expect_column_values_to_not_be_null', kwargs: { column: f.name, mostly: completeness } });
                 if (f.isPK)      expectations.push({ expectation_type: 'expect_column_values_to_be_unique', kwargs: { column: f.name } });
                 if (f.regex)     expectations.push({ expectation_type: 'expect_column_values_to_match_regex', kwargs: { column: f.name, regex: f.regex } });
-                if (f.min !== '' && f.max !== '') {
-                    expectations.push({ expectation_type: 'expect_column_values_to_be_between', kwargs: { column: f.name, min_value: parseFloat(f.min), max_value: parseFloat(f.max) } });
+                if (f.min !== '' || f.max !== '') {
+                    expectations.push({ expectation_type: 'expect_column_values_to_be_between', kwargs: { column: f.name,
+                        ...(f.min !== '' && { min_value: parseFloat(f.min) }), ...(f.max !== '' && { max_value: parseFloat(f.max) }) } });
                 }
             });
             return JSON.stringify({
@@ -181,6 +192,9 @@ document.addEventListener('alpine:init', () => {
         },
 
         buildAlertConfig() {
+            const timeField = (this.fields.find(f => f.type === 'datetime') || this.fields.find(f => f.type === 'date'))?.name || '<timestamp_column>';
+            const required = this.fields.filter(f => !f.nullable || f.isPK).map(f => `${f.name} IS NULL`).join(' OR ');
+            const share = pct => Number((pct / 100).toFixed(6));
             return JSON.stringify({
                 alert_name: `${this.contract.productName}_contract_violation`,
                 description: `Triggers when ${this.contract.productName} data contract is violated`,
@@ -189,19 +203,19 @@ document.addEventListener('alpine:init', () => {
                 rules: [
                     {
                         name: 'freshness',
-                        query: `MAX(submitted_at) < NOW() - INTERVAL ${this.contract.sloFreshness} MINUTE`,
+                        query: `MAX(${timeField}) < NOW() - INTERVAL ${this.contract.sloFreshness} MINUTE`,
                         severity: 'P2',
                         runbook: `Pipeline stalled — investigate upstream producer (${this.contract.domainOwner})`
                     },
                     {
                         name: 'completeness',
-                        query: `(COUNT(*) - COUNT_IF(critical_field IS NULL)) / COUNT(*) < ${(this.contract.sloCompleteness / 100).toFixed(4)}`,
+                        query: `(COUNT(*) - COUNT_IF(${required})) / COUNT(*) < ${share(this.contract.sloCompleteness)}`,
                         severity: 'P1',
                         runbook: `Bad data shipping — block downstream consumers, page producer`
                     },
                     {
                         name: 'accuracy',
-                        query: `regex_pass_rate < ${(this.contract.sloAccuracy / 100).toFixed(4)}`,
+                        query: `regex_pass_rate < ${share(this.contract.sloAccuracy)}`,
                         severity: 'P1',
                         runbook: `Schema drift detected — check producer release notes`
                     }

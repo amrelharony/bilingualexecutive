@@ -65,8 +65,6 @@ document.addEventListener('alpine:init', () => {
             const p = this.program;
             if (!(p.totalBranchStaff > 0)) { this.result = null; return; }
             const targetVolunteers = Math.round(p.totalBranchStaff * (p.volunteerTargetPct / 100));
-            const customerHours    = targetVolunteers * p.customerTeachingHrsPerYr;
-            const customersTaught  = Math.round(customerHours / 0.75); // ~45 min per customer interaction
 
             // Reframe quality determines whether you HIT your volunteer target or not.
             // Voluntary, story-celebrated, non-sales-aligned, anti-job-killer = real volunteers.
@@ -80,6 +78,8 @@ document.addEventListener('alpine:init', () => {
 
             const realVolunteerRate = Math.round(p.volunteerTargetPct * (reframeScore / 100));
             const realVolunteers    = Math.round(p.totalBranchStaff * (realVolunteerRate / 100));
+            const customerHours     = realVolunteers * p.customerTeachingHrsPerYr;
+            const customersTaught   = Math.round(customerHours / 0.75); // ~45 min per customer interaction
 
             // Employee engagement lift = sum of selected-skill engagement lifts × reframe quality
             const skillLift  = this.selectedSkills.reduce((s, k) => s + k.engagementLift, 0);

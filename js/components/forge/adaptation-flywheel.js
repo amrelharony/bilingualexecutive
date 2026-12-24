@@ -41,9 +41,11 @@
             this.result = null;
             const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
             defer(() => {
-                const senseScore = Math.round(Object.values(this.gears.sense).reduce((s, v) => s + v, 0) / Object.keys(this.gears.sense).length);
-                const decideScore = Math.round(Object.values(this.gears.decide).reduce((s, v) => s + v, 0) / Object.keys(this.gears.decide).length);
-                const executeScore = Math.round(Object.values(this.gears.execute).reduce((s, v) => s + v, 0) / Object.keys(this.gears.execute).length);
+                // Two decimals: rounding to whole points can name the wrong bottleneck
+                const average = gear => Math.round(Object.values(gear).reduce((s, v) => s + v, 0) / Object.keys(gear).length * 100) / 100;
+                const senseScore = average(this.gears.sense);
+                const decideScore = average(this.gears.decide);
+                const executeScore = average(this.gears.execute);
 
                 // Rotation speed = harmonic mean (constrained by weakest gear)
                 const harmonic = 3 / ((1 / senseScore) + (1 / decideScore) + (1 / executeScore));

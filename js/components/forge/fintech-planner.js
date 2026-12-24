@@ -56,15 +56,15 @@ document.addEventListener('alpine:init', () => {
 
             // --- COMPETITIVE ADVANTAGE WINDOW ---
             // Months before threat captures >30% market at current growth trajectory
-            // Uses logistic growth: penetration(t) = ceiling / (1 + exp(-rate*(t - midpoint)))
+            // Uses logistic growth: penetration(t) = 1 / (1 + odds * exp(-rate*t)), capped at 60 months
             const current_pen = mst;
             const growth_rate = 0.05 + (u / 100);
-            let advantage_window = 0;
-            for (let m = 1; m <= 60; m++) {
-                const pen_at_m = current_pen + (0.30 - current_pen) * (1 - Math.exp(-growth_rate * m));
+            const odds = (1 - current_pen) / current_pen;
+            let advantage_window = 60;
+            for (let m = 0; m <= 60; m++) {
+                const pen_at_m = 1 / (1 + odds * Math.exp(-growth_rate * m));
                 if (pen_at_m >= 0.30) { advantage_window = m; break; }
             }
-            if (advantage_window === 0) advantage_window = 60;
 
             // --- DECISION MATRIX (enhanced) ---
             let recommendation, rationale, timeline, costs;
@@ -161,7 +161,7 @@ ASSESSMENT SCORES (1-10):
 - Internal Capability: ${r.scores.internalCapability}
 
 COMPUTED METRICS:
-- Response Urgency Score: ${r.response_urgency}/10 (formula: threat * (1 - capability/10) * strategic_importance/10)
+- Response Urgency Score: ${r.response_urgency}/10 (formula: 2 * urgency * (1 - capability/10) * strategic_importance/10, capped at 10)
 - Competitive Advantage Window: ${r.advantage_window} months before >30% market capture
 - Revenue at Risk: $${r.revenue_at_risk}M
 - Time-to-Market: Build=${r.time_to_market.build}mo, Buy=${r.time_to_market.buy}mo, Partner=${r.time_to_market.partner}mo
@@ -173,7 +173,7 @@ RECOMMENDATION: ${r.recommendation}
 Please generate a detailed business case:
 1. Executive summary of the competitive threat and urgency drivers
 2. Detailed rationale for ${r.recommendation} with cost/timeline justification
-3. Implementation roadmap with milestones within the ${r.advantage_window}-month window
+3. Implementation roadmap with milestones ${r.advantage_window ? 'within the ' + r.advantage_window + '-month window' : 'that start now, because the window has closed'}
 4. Resource requirements and budget estimate ($${r.costs.low}M-$${r.costs.high}M range)
 5. Risk factors and mitigation strategies
 6. Success metrics and KPIs

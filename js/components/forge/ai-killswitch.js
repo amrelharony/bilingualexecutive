@@ -67,6 +67,7 @@ document.addEventListener('alpine:init', () => {
 
         runBuild() {
             const c = this.config;
+            const hardStop = c.fallbackType === 'hard-stop'; // nothing serves decisions
 
             // Auto-trigger thresholds
             const triggers = [
@@ -88,7 +89,7 @@ document.addEventListener('alpine:init', () => {
 
             // Rollback runbook steps
             const steps = [
-                { n: 1, t: 'Cut traffic',       d: `Route 100% to fallback (${c.fallbackType}). Confirm via dashboard within 60 seconds.` },
+                { n: 1, t: 'Cut traffic',       d: (hardStop ? 'Stop the model and refuse all new decisions.' : `Route 100% to fallback (${c.fallbackType}).`) + ' Confirm via dashboard within 60 seconds.' },
                 { n: 2, t: 'Freeze model',      d: 'Mark model as DISABLED in registry. Block re-deployment by anyone but the kill-roles.' },
                 { n: 3, t: 'Snapshot evidence', d: 'Capture last 24 h of inputs/outputs/explanations to immutable storage. Hash + sign.' },
                 { n: 4, t: 'Notify',            d: `Page ${c.manualKillRoles.join(', ')}; convene ${c.modelCommittee} within 1 h.` + (c.regulatorNotify ? ' File preliminary regulator notice within 24 h (' + c.jurisdiction + ').' : '') },
@@ -108,11 +109,12 @@ document.addEventListener('alpine:init', () => {
                 'ALERTING RULES → auto-trigger thresholds wired to PagerDuty + Slack #model-' + c.modelName,
                 'KILL ENDPOINT (auth-gated) → callable only by ' + c.manualKillRoles.join(', ') + ' via signed kill order',
                 'EVIDENCE STORE → immutable ledger of all kill events, snapshots, regulator notices',
-                'FALLBACK SERVICE (' + c.fallbackType + ') → must be live and load-tested at 110% peak'
+                hardStop ? 'HARD STOP → the refusal message must be live and load-tested at 110% peak'
+                    : 'FALLBACK SERVICE (' + c.fallbackType + ') → must be live and load-tested at 110% peak'
             ];
 
             this.result = {
-                config: { ...c },
+                config: { ...c, manualKillRoles: [...c.manualKillRoles] },
                 triggers, manualTriggers, steps, regulatorTemplate, controlPlane
             };
 
@@ -133,7 +135,7 @@ Date: [DD-MMM-YYYY HH:MM]
 Model: ${c.modelName} (${c.decisionClass})
 
 1. WHAT HAPPENED
-On [DATE] at [TIME], an automated kill-switch fired on ${c.modelName} based on the following trigger(s): [TRIGGER NAME, THRESHOLD CROSSED]. The model has been taken offline; traffic is being served by ${c.fallbackType}.
+On [DATE] at [TIME], an automated kill-switch fired on ${c.modelName} based on the following trigger(s): [TRIGGER NAME, THRESHOLD CROSSED]. The model has been taken offline; ${c.fallbackType === 'hard-stop' ? 'new decisions are refused' : 'traffic is being served by ' + c.fallbackType}.
 
 2. CUSTOMER IMPACT
 Estimated number of affected customers in the last 30 days: [N].
@@ -144,7 +146,7 @@ We are conducting a customer-by-customer review and will commence outreach withi
 [Drift / Data quality / Adversarial input / Other] — full RCA within 14 days.
 
 4. INTERIM CONTROLS
-${c.fallbackType} is now serving 100% of decisions. ${c.modelCommittee} is convened. No re-deployment without their unanimous approval.
+${c.fallbackType === 'hard-stop' ? 'New decisions are refused until the investigation ends.' : c.fallbackType + ' is now serving 100% of decisions.'} ${c.modelCommittee} is convened. No re-deployment without their unanimous approval.
 
 5. NEXT TOUCH-POINT
 We will provide a written update within [N] working days, and a complete incident report within 30 days.

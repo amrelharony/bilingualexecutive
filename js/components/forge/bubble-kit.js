@@ -87,7 +87,7 @@ document.addEventListener('alpine:init', () => {
 
             // Verdict
             let bubble, color, desc;
-            if (overall >= 80) {
+            if (overall >= 80 && !groupScores.some(g => g.weak)) {
                 bubble = 'BUBBLE INTACT';
                 color = 'text-green-400';
                 desc = 'Strong protection on every axis. Pilot is genuinely shielded from corporate antibodies.';

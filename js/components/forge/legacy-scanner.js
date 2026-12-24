@@ -14,22 +14,22 @@ document.addEventListener('alpine:init', () => {
             cobol: {
                 keywords: ['PERFORM', 'MOVE', 'PIC', 'IDENTIFICATION DIVISION', 'COMP-3'],
                 risks: [
-                    { pattern: /GO\s*TO/i, score: 20, label: "Spaghetti Code (GOTO)" },
-                    { pattern: /HARD-CODED/i, score: 15, label: "Hardcoded Values" },
-                    { pattern: /DATE/i, score: 5, label: "Date Arithmetic Risk" }
+                    { pattern: /\bGO\s*TO\b/g, score: 20, label: "Spaghetti Code (GOTO)" },
+                    { pattern: /HARD-CODED/g, score: 15, label: "Hardcoded Values" },
+                    { pattern: /\bDATE\b/g, score: 5, label: "Date Arithmetic Risk" }
                 ]
             },
             sql: {
                 keywords: ['SELECT', 'FROM', 'WHERE', 'JOIN', 'UNION'],
                 risks: [
-                    { pattern: /CURSOR/i, score: 25, label: "Performance Killer (Cursor)" },
-                    { pattern: /DROP\s+TABLE/i, score: 50, label: "Destructive Command" },
-                    { pattern: /SELECT\s+\*/i, score: 10, label: "Inefficient Query (Select *)" }
+                    { pattern: /\bCURSOR\b/g, score: 25, label: "Performance Killer (Cursor)" },
+                    { pattern: /DROP\s+TABLE/g, score: 50, label: "Destructive Command" },
+                    { pattern: /SELECT\s+\*/g, score: 10, label: "Inefficient Query (Select *)" }
                 ]
             },
             business: {
-                // Words that imply money or rules
-                keywords: ['AMT', 'BAL', 'INT', 'RATE', 'TAX', 'LIMIT', 'CREDIT', 'DEBIT', 'FEE']
+                // Words that imply money or rules. INT counts only inside a name such as INT-RATE: alone it is a data type.
+                keywords: ['AMT', 'AMOUNT', 'BAL', 'BALANCE', 'INTEREST', 'INT(?=[-_])', '[A-Z0-9]+[-_]INT(?![-_])', 'RATE', 'TAX', 'LIMIT', 'CREDIT', 'DEBIT', 'FEE']
             }
         },
 
@@ -62,16 +62,19 @@ document.addEventListener('alpine:init', () => {
             const activeRules = detectedLang.includes("COBOL") ? this.patterns.cobol.risks : this.patterns.sql.risks;
             
             activeRules.forEach(rule => {
-                if (rule.pattern.test(code)) {
-                    riskScore += rule.score;
+                // A repeated flaw counts up to three times
+                const hits = (code.match(rule.pattern) || []).length;
+                if (hits) {
+                    riskScore += rule.score * Math.min(3, hits);
                     flaws.push(rule.label);
                 }
             });
 
             // 3. Business Value Scanning (Density of financial terms)
+            const names = this.input.replace(/([a-z])([A-Z])/g, '$1 $2').toUpperCase(); // creditLimit reads as two words
             this.patterns.business.keywords.forEach(word => {
-                // Count occurrences
-                const count = (code.match(new RegExp(word, "g")) || []).length;
+                // Count whole words, so PRINT is not INT and GENERATE is not RATE
+                const count = (names.match(new RegExp('(^|[^A-Z])' + word + '(E?S)?(?![A-Z])', 'g')) || []).length;
                 businessValue += (count * 10);
             });
 

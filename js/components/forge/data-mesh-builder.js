@@ -31,12 +31,21 @@ document.addEventListener('alpine:init', () => {
         },
         removeDependency(idx) { this.dependencies.splice(idx, 1); },
 
+        // Links hold domain names, so they follow a rename.
+        renameDomain(old, now) {
+            if (old === now || this.domains.some(d => d.name === old)) return;
+            this.dependencies.forEach(dep => {
+                if (dep.from === old) dep.from = now;
+                if (dep.to === old) dep.to = now;
+            });
+        },
+
         autoDetectDependencies() {
             this.dependencies = [];
             this.domains.forEach(domain => {
-                const consumers = (domain.consumers || '').split(',').map(c => c.trim().toLowerCase());
+                const consumers = (domain.consumers || '').split(',').map(c => c.trim().toLowerCase()).filter(Boolean);
                 this.domains.forEach(other => {
-                    if (domain.id === other.id) return;
+                    if (domain.id === other.id || !other.name.trim()) return;
                     if (consumers.some(c => other.name.toLowerCase().includes(c) || c.includes(other.name.toLowerCase()))) {
                         this.addDependency(other.name, domain.name);
                     }
@@ -133,17 +142,13 @@ document.addEventListener('alpine:init', () => {
             if (highCoupling.length > n / 2 || circularDeps.length > 2) { meshHealth = 'MONOLITH IN DISGUISE'; meshColor = 'text-red-500'; }
             else if (highCoupling.length > 0 || understaffed.length > 0 || circularDeps.length > 0) { meshHealth = 'NEEDS ATTENTION'; meshColor = 'text-yellow-400'; }
 
-            // Radar chart: coupling per domain
+            // Radar chart: coupling and autonomy per domain
             this.$nextTick(() => {
                 if (window.ChartHelpers) {
-                    const labels = domainMetrics.map(d => d.name);
-                    const datasets = [
-                        { label: 'Coupling %', data: domainMetrics.map(d => d.couplingScore) },
-                        { label: 'Autonomy %', data: domainMetrics.map(d => d.autonomy) }
-                    ];
                     this.chartInstance = window.ChartHelpers.renderRadarChart(
-                        'dataMeshChart', labels, datasets, this.chartInstance,
-                        { title: 'Domain Coupling vs Autonomy' }
+                        'dataMeshChart', domainMetrics.map(d => d.name),
+                        domainMetrics.map(d => d.couplingScore), domainMetrics.map(d => d.autonomy),
+                        this.chartInstance, { max: 100, label: 'Coupling %', benchmarkLabel: 'Autonomy %' }
                     );
                 }
             });

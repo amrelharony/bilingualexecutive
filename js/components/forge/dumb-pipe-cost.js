@@ -12,6 +12,11 @@ document.addEventListener('alpine:init', () => {
         displayAmount(dollars) {
             return dollars === '' ? '' : Number((dollars / this.moneyScale).toFixed(12));
         },
+        // Writes only a different amount, so "12." and the caret survive typing.
+        showAmount(field, dollars) {
+            const amount = this.displayAmount(dollars);
+            if ((field.value === '') !== (amount === '') || Number(field.value) !== Number(amount)) field.value = amount;
+        },
         readAmount(entry) {
             return entry === '' ? '' : Number((Number(entry) * this.moneyScale).toFixed(6));
         },

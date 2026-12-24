@@ -56,7 +56,7 @@ document.addEventListener('alpine:init', () => {
             const totalExcelTax = annualMaintenance + annualErrorCost + annualAuditCost + opportunityCost;
 
             // --- Break-even months = automation_cost / monthly_savings ---
-            const monthlySavings = totalExcelTax / 12;
+            const monthlySavings = totalExcelTax * 0.8 / 12; // year 1 keeps 20% of the tax, as in the projection below
             const breakEvenMonths = monthlySavings > 0 ? Math.ceil(automationCost / monthlySavings) : null;
 
             // --- NPV 3-year: Excel vs Automated at discount rate ---
