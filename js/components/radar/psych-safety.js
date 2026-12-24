@@ -126,7 +126,7 @@ document.addEventListener('alpine:init', () => {
                         this.result.values,
                         this.result.benchmarkStage4,
                         this._chartInst,
-                        { title: 'Psychological Safety vs Stage 4 Benchmark' }
+                        { title: 'Psychological Safety vs Stage 4 Benchmark', benchmarkLabel: 'Stage 4 benchmark' }
                     );
                 }
             });

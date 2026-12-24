@@ -72,7 +72,8 @@ document.addEventListener('alpine:init', () => {
                 let monthlyRev = totalCurrentRevenue / 12;
                 const monthlyInfra = infraCosts / 12;
                 const monthlyPipeRev = pipe_revenue / 12;
-                const monthlyErosion = erosionRate / 12;
+                // Twelve of these make exactly one year of erosion, as in the yearly table below
+                const monthlyErosion = 1 - Math.pow(1 - erosionRate, 1 / 12);
                 for (let m = 1; m <= 120; m++) {
                     // Revenue erodes exponentially toward pipe floor
                     monthlyRev = monthlyPipeRev + (monthlyRev - monthlyPipeRev) * (1 - monthlyErosion);
@@ -90,7 +91,7 @@ document.addEventListener('alpine:init', () => {
                 if (y > 0) {
                     runningRev = annualPipeRev + (runningRev - annualPipeRev) * (1 - erosionRate);
                 }
-                const yearCosts = infraCosts * Math.pow(0.97, y); // slight infra reduction
+                const yearCosts = infraCosts; // flat, as in the months countdown above
                 const yearMargin = runningRev - yearCosts;
                 projection.push({
                     year: y,

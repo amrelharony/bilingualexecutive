@@ -154,7 +154,7 @@
 
         if (benchmarks && benchmarks.length) {
             datasets.push({
-                label: (opts && opts.benchmarkLabel) || 'Industry Avg',
+                label: (opts && opts.benchmarkLabel) || 'Target',
                 data: benchmarks,
                 backgroundColor: 'rgba(179, 133, 72, 0.08)',
                 borderColor: CHART_COLORS.accent2,
@@ -266,7 +266,8 @@
                     y: {
                         stacked: !!stacked,
                         max: (opts && opts.yMax) || undefined,
-                        ticks: { color: chartLabelColor, font: { size: 10 } },
+                        // Each bar of a horizontal chart keeps its name, however many there are
+                        ticks: { color: chartLabelColor, font: { size: 10 }, ...(horizontal ? { autoSkip: false } : {}) },
                         grid: { color: chartGridColor },
                     },
                     ...(opts && opts.y1 ? { y1: _rightAxis(opts.y1) } : {}),
@@ -358,8 +359,9 @@
         const ds = ((data && data.datasets) || []).map(function (d) {
             return { label: d.label, data: d.data, color: d.backgroundColor || d.borderColor || d.color, yAxisID: d.yAxisID };
         });
-        const y1 = data && data.options && data.options.scales && data.options.scales.y1;
-        const opts = y1 ? { y1: y1 } : {};
+        const scales = (data && data.options && data.options.scales) || {};
+        const opts = scales.y1 ? { y1: scales.y1 } : {};
+        if ((scales.x && scales.x.stacked) || (scales.y && scales.y.stacked)) opts.stacked = true;
         if (title) opts.title = title;
         return renderBarChart(id, labels, ds, null, opts);
     }

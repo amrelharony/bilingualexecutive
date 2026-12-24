@@ -268,7 +268,7 @@ test('Bilingual 90 Days: doing nothing is Olympus, listening is audit mode, and 
     };
     assert.match(play([]), /^PROJECT OLYMPUS/);
     assert.equal(games.at(-1), false);
-    assert.match(play(['gembaWalkCount']), /^STUCK IN AUDIT/);
+    assert.match(play(['gembaService', 'gembaDeveloper', 'gembaExcel']), /^STUCK IN AUDIT/);
     assert.doesNotMatch(play(['bubbleNegotiated']), /^PROJECT OLYMPUS/, 'that text says there was no bubble');
     assert.match(play('all'), /^BILINGUAL EXECUTIVE/);
     assert.equal(games.at(-1), true);

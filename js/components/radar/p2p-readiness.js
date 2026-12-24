@@ -81,7 +81,7 @@ document.addEventListener('alpine:init', () => {
                 if (window.ChartHelpers) {
                     this.chartInstance = window.ChartHelpers.renderRadarChart(
                         'p2pRadarChart', radarLabels, radarValues, radarBenchmarks, this.chartInstance,
-                        { title: 'P2P Readiness vs Product-Led Benchmark' }
+                        { title: 'P2P Readiness vs Product-Led Benchmark', benchmarkLabel: 'Product-led benchmark' }
                     );
                 }
             });

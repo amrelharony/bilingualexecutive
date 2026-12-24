@@ -6468,7 +6468,7 @@ END-IF."></textarea>
                         <h3 class="text-3xl font-bold font-mono mt-1" :class="$data.result?.color" x-text="$data.result?.zone"></h3>
                     </div>
                     <div class="w-16 h-16 rounded-full border-4 flex items-center justify-center"
-                         :class="$data.result?.score > 80 ? 'border-red-500 bg-red-900/20' : 'border-green-500 bg-green-900/20'">
+                         :class="$data.result?.score > 80 ? 'border-red-500 bg-red-900/20' : ($data.result?.score > 50 ? 'border-yellow-500 bg-yellow-900/20' : 'border-green-500 bg-green-900/20')">
                         <i class="fa-solid fa-brain text-2xl text-white"></i>
                     </div>
                 </div>
@@ -10802,7 +10802,7 @@ END-IF."></textarea>
             <p class="text-slate-400 text-sm max-w-3xl">Storyboard the customer journey frame-by-frame. Surface the "broken frames" where the dashboard says <strong class="text-green-300">Green</strong> but the customer feels <strong class="text-red-300">Red</strong>. Brian Chesky hired a Pixar animator (not a data analyst) — same pattern.</p>
         </div>
 
-        <div class="bg-white/5 border border-white/10 rounded-lg p-3 mb-4 flex items-center gap-3">
+        <div data-forge-inputs class="bg-white/5 border border-white/10 rounded-lg p-3 mb-4 flex items-center gap-3">
             <label for="forge-storyboard-journeyname" class="text-[10px] font-mono text-slate-500 uppercase shrink-0">Journey:</label>
             <input id="forge-storyboard-journeyname" type="text" x-model="journeyName" class="flex-1 bg-white/5 border border-white/10 text-white text-sm p-2 rounded" />
             <button @click="loadStarter()" class="text-xs text-pink-400 hover:text-pink-300"><i class="fa-solid fa-rotate-right mr-1"></i>Reset to sample</button>
@@ -11158,7 +11158,7 @@ END-IF."></textarea>
             </h2>
             <p class="text-slate-400 text-sm max-w-3xl">Three named shields a Lighthouse pilot uses to negotiate regulator waiver: <strong class="text-cyan-300">Volume Cap</strong> (fiduciary shield), <strong class="text-cyan-300">Manual Fallback</strong> (compliance shield), <strong class="text-cyan-300">Parallel Run</strong> (core-system shield).</p>
         </div>
-        <div class="bg-white/5 border border-white/10 rounded-lg p-3 mb-4 flex items-center gap-3">
+        <div data-forge-inputs class="bg-white/5 border border-white/10 rounded-lg p-3 mb-4 flex items-center gap-3">
             <label for="forge-shields-product" class="text-[10px] font-mono text-slate-500 uppercase shrink-0">Product:</label>
             <input id="forge-shields-product" type="text" x-model="product" class="flex-1 bg-white/5 border border-white/10 text-white text-sm p-2 rounded" />
         </div>
@@ -20604,8 +20604,7 @@ END-IF."></textarea>
                     <template x-for="action in currentPhaseDef?.actions || []" :key="action.label">
                         <button :data-sim-choice="action.label" @click="takeAction(action)" :disabled="!canTakeAction(action)" class="w-full text-left bg-white/5 hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed border border-white/10 hover:border-blue-400 rounded-lg p-3 flex items-center justify-between">
                             <span class="text-white text-sm" x-text="action.label"></span>
-                            <span class="text-[10px] text-blue-400" x-show="action.increment" x-text="rituals[action.key] + '/3'"></span>
-                            <span class="text-[10px]" x-show="!action.increment && rituals[action.key]"><i class="fa-solid fa-check text-green-400"></i></span>
+                            <span class="text-[10px]" x-show="rituals[action.key]"><i class="fa-solid fa-check text-green-400"></i></span>
                         </button>
                     </template>
                 </div>
@@ -21921,7 +21920,7 @@ END-IF."></textarea>
                         </div>
                         <div class="bg-white/5 border border-white/10 p-4 rounded-xl text-center">
                             <p class="text-[10px] text-slate-500 uppercase">Net Onyx Benefit/yr</p>
-                            <h3 class="text-2xl font-bold font-mono text-green-400" x-text="'$' + result?.totalNetBenefit + 'M'"></h3>
+                            <h3 class="text-2xl font-bold font-mono text-green-400" x-text="(result?.totalNetBenefit < 0 ? '−' : '') + '$' + Math.abs(result?.totalNetBenefit) + 'M'"></h3>
                         </div>
                     </div>
                     <div class="bg-white/5 border border-white/10 p-5 rounded-xl">
@@ -23524,7 +23523,7 @@ END-IF."></textarea>
                         <div class="grid grid-cols-2 gap-2">
                             <div class="bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-3 text-center">
                                 <div class="text-[10px] text-emerald-300 uppercase" x-text="inputs.years + '-yr delta'"></div>
-                                <div class="text-2xl font-bold text-emerald-400" x-text="'$' + (result.totalDelta/1000000).toFixed(1) + 'M'"></div>
+                                <div class="text-2xl font-bold text-emerald-400" x-text="(result.totalDelta < 0 ? '−' : '') + '$' + (Math.abs(result.totalDelta)/1000000).toFixed(1) + 'M'"></div>
                             </div>
                             <div class="bg-amber-500/10 border border-amber-500/20 rounded-xl p-3 text-center">
                                 <div class="text-[10px] text-amber-300 uppercase">Payback</div>
@@ -23544,6 +23543,7 @@ END-IF."></textarea>
 
                         <div class="bg-slate-800/50 border border-white/10 rounded-xl p-3">
                             <div class="font-mono text-[10px] text-slate-500 uppercase mb-2">Year-by-year</div>
+                            <p class="text-[11px] text-slate-400 mb-2" x-text="'Both plans spend the same annual budget. ' + result.movedPct + '% of it moves to squads, and the rest stays project-funded.'"></p>
                             <table class="forge-table w-full text-[11px] text-slate-300">
                                 <thead class="text-slate-500"><tr><th class="text-left">Y</th><th class="text-right">Project value</th><th class="text-right">VS value</th><th class="text-right">Net delta</th></tr></thead>
                                 <tbody>

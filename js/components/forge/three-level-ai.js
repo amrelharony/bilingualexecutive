@@ -99,16 +99,17 @@ document.addEventListener('alpine:init', () => {
 
             // Phasing
             const phasing = [];
-            // With no level ready, the Level 1 gaps come first and every level moves back one step
-            const when = startLevel === 0 ? ['Q3-Q4', 'Year 2', 'Year 3'] : ['Q1-Q2', 'Q3-Q4', 'Year 2'];
+            // The first step always starts now. With no level ready, that step closes the Level 1 gaps.
+            const slots = ['Q1-Q2', 'Q3-Q4', 'Year 2', 'Year 3'];
+            const next = () => slots[phasing.length];
             if (startLevel === 0) {
                 const gaps = [['data', levels[0].dataGap], ['governance', levels[0].govGap], ['engineering', levels[0].engGap]]
                     .filter(([, gap]) => gap > 0).map(([name, gap]) => `${name} +${gap}`).join(', ');
-                phasing.push({ phase: 'Q1-Q2', level: 0, action: `Close the Level 1 gaps: ${gaps}. Do not ship AI yet.` });
+                phasing.push({ phase: next(), level: 0, action: `Close the Level 1 gaps: ${gaps}. Do not ship AI yet.` });
             }
-            if (startLevel <= 1) phasing.push({ phase: when[0], level: 1, action: 'Ship Oracle (Predictive). Establish bias monitoring + model cards.' });
-            if (startLevel <= 2) phasing.push({ phase: when[1], level: 2, action: 'Add Creator (Generative). Deploy AI Gateway + RAG over Gold-tier data.' });
-            if (startLevel <= 3) phasing.push({ phase: when[2], level: 3, action: 'Promote to Actor (Agentic). Full FACTS + kill-switch + on-call humans.' });
+            if (startLevel <= 1) phasing.push({ phase: next(), level: 1, action: 'Ship Oracle (Predictive). Establish bias monitoring + model cards.' });
+            if (startLevel <= 2) phasing.push({ phase: next(), level: 2, action: 'Add Creator (Generative). Deploy AI Gateway + RAG over Gold-tier data.' });
+            if (startLevel <= 3) phasing.push({ phase: next(), level: 3, action: 'Promote to Actor (Agentic). Full FACTS + kill-switch + on-call humans.' });
 
             // Verdict
             let verdict, verdictColor;

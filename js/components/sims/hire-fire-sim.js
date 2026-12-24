@@ -382,7 +382,7 @@ I ran a dual simulation comparing project-based staffing vs stable product teams
 ## PROJECT MODE (my choices):
 ${projChoices}
 Cost Breakdown -- Hiring: $${proj.hireCost}K, Salaries: $${proj.salaryCost}K, Ramp Waste: $${proj.rampWaste}K, Knowledge Loss Cost: $${proj.knowledgeLossCost}K
-Total Effective Cost: $${o?.comparison?.costDifference > 0 ? proj.totalCost + proj.knowledgeLossCost : proj.totalCost}K
+Total Effective Cost: $${proj.totalCost + proj.knowledgeLossCost}K
 Output/Cost Ratio: ${o?.comparison?.outputRatioProject}
 
 ## PRODUCT MODE (stable team with +15% compound knowledge):

@@ -75,10 +75,10 @@ Manual review required if:
             const text = s.toLowerCase();
 
             // Range: "between X and Y" — units optional
-            const range = /(?:^|\s)(?:is\s+)?between\s+([\$\d,.]+)\s+and\s+([\$\d,.]+)(?:\s+(year))?/.exec(text);
+            const range = /(?:^|\s)(?:is\s+)?between\s+([\$\d,.]+%?)\s+and\s+([\$\d,.]+%?)(?:\s+(year))?/.exec(text);
             if (range) {
                 const field = this._guessField(text);
-                return { op: 'between', field, lo: this._amount(field, range[1], range[3]), hi: this._amount(field, range[2], range[3]) };
+                return { op: 'between', field, lo: this._amount(field, range[1], range[3]), hi: this._amount(field, range[2], range[3]), ...(range[2].includes('%') ? { unit: '%' } : {}) };
             }
 
             // Less than / below / under / at most. "Not less than" is the opposite: at least.
@@ -251,7 +251,7 @@ Manual review required if:
                     section: r.section.toUpperCase(),
                     field: r.field,
                     op: r.op,
-                    value: r.op === 'between' ? `[${r.lo}, ${r.hi}]` : r.window ? `${r.window.value} ${r.window.unit}${r.window.value === 1 ? '' : 's'}` : (r.value !== undefined ? r.value : ''),
+                    value: r.op === 'between' ? `[${r.lo}${r.unit || ''}, ${r.hi}${r.unit || ''}]` : r.window ? `${r.window.value} ${r.window.unit}${r.window.value === 1 ? '' : 's'}` : (r.value !== undefined ? r.value : ''),
                     raw: r.raw
                 })),
                 meta: {
@@ -276,7 +276,7 @@ Manual review required if:
             for (const r of parsed) (grouped[r.section] || []).push(r);
             const fmt = r => {
                 const f = r.field;
-                if (r.op === 'between') return `${f} in [${r.lo}, ${r.hi}]`;
+                if (r.op === 'between') return `${f} in [${r.lo}${r.unit || ''}, ${r.hi}${r.unit || ''}]`;
                 if (r.op === 'within') return `${f} occurred within last ${r.window.value} ${r.window.unit}(s)`;
                 if (r.op === 'not within') return `no ${f} within last ${r.window.value} ${r.window.unit}(s)`;
                 if (r.op === 'not') return `no ${f}`;

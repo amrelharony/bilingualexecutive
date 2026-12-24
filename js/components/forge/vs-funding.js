@@ -53,28 +53,29 @@ document.addEventListener('alpine:init', () => {
             // VS MODE cost
             const vsAnnualCost = (parseInt(i.persistentSquads) || 0) * (parseFloat(i.squadCostPerYear) || 0);
             // Yield uplift = % of remaining (post-waste) productive budget reinvested into outcomes
-            const productiveProject = Math.max(0, (parseFloat(i.annualBudget) || 0) - annualWaste);
+            const budget = parseFloat(i.annualBudget) || 0;
+            const productiveProject = Math.max(0, budget - annualWaste);
             const upliftPerYear = productiveProject * (parseFloat(i.yieldUpliftPct) || 0) / 100 * conf;
+
+            // Both plans spend the same annual budget. Only the part that moves to squads
+            // stops paying for project overhead and earns the uplift.
+            const movedShare = budget > 0 ? Math.min(1, vsAnnualCost / budget) : 0;
+            const overBudget = Math.max(0, vsAnnualCost - budget);
 
             // Multi-year projection
             const projection = [];
-            let cumulativeProject = 0, cumulativeVS = 0;
             for (let y = 1; y <= years; y++) {
-                const projectCost = parseFloat(i.annualBudget) || 0;
-                const vsCost = vsAnnualCost;
                 // VS yields compounding outcomes: year-on-year improvement (15% compounding)
                 const compoundedUplift = upliftPerYear * Math.pow(1.15, y - 1);
-                const vsValue = (productiveProject) + compoundedUplift;
-                cumulativeProject += projectCost;
-                cumulativeVS += vsCost;
+                const gain = movedShare * (budget - productiveProject + compoundedUplift);
                 projection.push({
                     year: y,
-                    projectCost,
+                    projectCost: budget,
                     projectValue: productiveProject,
                     projectWaste: annualWaste,
-                    vsCost,
-                    vsValue: Math.round(vsValue),
-                    netDelta: Math.round(vsValue - vsCost - (productiveProject - projectCost))
+                    vsCost: vsAnnualCost,
+                    vsValue: Math.round(productiveProject + gain),
+                    netDelta: Math.round(gain)
                 });
             }
 
@@ -88,29 +89,33 @@ document.addEventListener('alpine:init', () => {
             let paybackYears = null;
             for (let y = 1; y <= years; y++) {
                 cumulative += projection[y - 1].netDelta;
-                if (cumulative >= migrationCost && paybackYears === null) paybackYears = y;
+                if (movedShare > 0 && cumulative >= migrationCost && paybackYears === null) paybackYears = y;
             }
 
             // Verdict
             let verdict, color, desc;
-            if (totalDelta >= (parseFloat(i.annualBudget) || 0) * 0.5) {
+            if (paybackYears !== null && totalDelta >= budget * 0.5) {
                 verdict = 'CONVERT NOW';
                 color = 'text-green-400';
                 desc = `Persistent value-stream funding generates ~$${totalDelta.toLocaleString()} more value over ${years} years. The waste in the current project model is real and recurring.`;
-            } else if (totalDelta >= 0) {
+            } else if (paybackYears !== null) {
                 verdict = 'CONVERT GRADUALLY';
                 color = 'text-yellow-400';
                 desc = 'Net positive but modest. Convert top-3 value streams first; keep marginal ones on project funding until proven.';
             } else {
                 verdict = 'STAY PROJECT-FUNDED';
                 color = 'text-red-400';
-                desc = 'Value-stream funding does not pay back at current confidence/yield assumptions. Either tighten the assumptions or invest in flow first.';
+                desc = movedShare > 0
+                    ? 'Value-stream funding does not pay back the cost of the move at current confidence/yield assumptions. Either tighten the assumptions or invest in flow first.'
+                    : 'No budget moves to persistent squads in this plan, so nothing changes. Add a squad and its yearly cost to compare the two.';
             }
+            if (overBudget > 0) desc += ` The squads cost $${Math.round(overBudget).toLocaleString()} a year more than the annual budget. Only the budgeted part is counted.`;
 
             this.result = {
                 annualWaste: Math.round(annualWaste),
                 upliftPerYear: Math.round(upliftPerYear),
                 vsAnnualCost,
+                movedPct: Math.round(movedShare * 100),
                 projection,
                 totalDelta,
                 paybackYears,
@@ -150,7 +155,8 @@ document.addEventListener('alpine:init', () => {
 Annual tech budget: $${(parseFloat(i.annualBudget) || 0).toLocaleString()}
 Project-mode waste/yr: $${r.annualWaste.toLocaleString()} (start-up + shutdown + rework)
 Persistent squads (target): ${i.persistentSquads} × $${(parseFloat(i.squadCostPerYear) || 0).toLocaleString()}/yr = $${r.vsAnnualCost.toLocaleString()}
-Yield uplift (confidence-adjusted): $${r.upliftPerYear.toLocaleString()}/yr
+Share of the annual budget that moves to squads: ${r.movedPct}% (the rest stays project-funded, so both plans spend the same)
+Yield uplift if the whole budget moved (confidence-adjusted): $${r.upliftPerYear.toLocaleString()}/yr
 
 ### Multi-year projection
 ${proj}

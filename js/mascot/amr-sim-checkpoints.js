@@ -299,6 +299,8 @@
             guard(phase>=s.phase && phase<=d.phase);
             while(s.phase<phase)s.advancePhase();
             const action=at(s.phaseDefs[phase].actions,i);
+            // Older drafts may hold the same walk more than once.
+            if(action.increment&&!s.canTakeAction(action))continue;
             guard(s.canTakeAction(action));
             s.takeAction(action);
         }

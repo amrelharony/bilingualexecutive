@@ -66,7 +66,8 @@ document.addEventListener('alpine:init', () => {
 
                 // Workforce pivot — 3 R's (Retrain, Redeploy, Release)
                 const oldTellers = c.tellers;
-                const tellersAfter = Math.max(0, oldTellers - 2); // 2 fewer teller stations needed
+                // The new zones replace two teller stations. Without a redesign, nothing changes.
+                const tellersAfter = chosen.length ? Math.max(0, oldTellers - 2) : oldTellers;
                 const retrain = Math.ceil(oldTellers * 0.5);
                 const redeploy = Math.min(oldTellers - retrain, Math.ceil(oldTellers * 0.3));
                 const release = oldTellers - retrain - redeploy;
@@ -87,6 +88,9 @@ document.addEventListener('alpine:init', () => {
                 if (totalRedesignSqFt > c.sqFt) {
                     verdict = 'INSUFFICIENT SPACE — remove zones or add ' + (totalRedesignSqFt - c.sqFt) + ' sq ft before investing.';
                     verdictColor = 'text-red-400';
+                } else if (!chosen.length) {
+                    verdict = 'NO REDESIGN YET — choose at least one zone';
+                    verdictColor = 'text-orange-400';
                 } else if (paybackMonths <= 12 && npsLift >= 25) { verdict = 'STRONG PHYGITAL CASE — Virgin-class'; verdictColor = 'text-green-400'; }
                 else if (paybackMonths <= 24 && npsLift >= 15) { verdict = 'BUILDABLE — Apple-Store-Lite'; verdictColor = 'text-yellow-400'; }
                 else { verdict = 'EXPERIMENTAL — Pilot one branch first'; verdictColor = 'text-orange-400'; }

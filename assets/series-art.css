@@ -501,7 +501,9 @@ body:has(> main > .hero.art-field) { overflow-x:clip; }
   .book-3d, .plate-shelf img, .art-field > canvas, .bank-rooms * { transition:none; }
 }
 @media (forced-colors:active) { .art-field > canvas[data-series-art] { display:none; } }
-@media print { .art-field > canvas[data-series-art], .chapter-plate { display:none; } .art-field { background:none; color:inherit; } }
+@media print { .art-field > canvas[data-series-art], .chapter-plate { display:none; } .art-field { background:none; color:inherit; }
+  .art-field :is(h1,#directory-heading,.collection-intro,.academy-intro,.academy-edition,.academy-resources,.feature-copy,.feature-copy *) { color:#14244c !important; }
+  .tool-city-frame { display:none; } }
 
 /* Proofs, written by scripts/art/bake.mjs */
 .art-field:has([data-relief="city"]) { --proof:url(data:image/webp;base64,UklGRhgCAABXRUJQVlA4IAwCAAAQCgCdASo4AB8APqlEmkmmJCKhN/gIAMAVCWMAw+7w/jv+rGbmgy5tMw0sZbgMRVGFzpk9oWpDoFNJzofT2yAxEQ4dHzpFXfVjnZ8jR2mFzOGqxmzZiOySAAD+8SFHz4bFfov+AoK9vmaYnFePz/CD6YVVa41uO7NCq309oWqYxOtryNv/MR2mFcRgiaQ/OU24qZ8FjhJW2tfczPgn0DWEK7cFrAzTqPIO1x1+HBTaVI1qugd6lNEdM+khTZJZNtcEj2symgrBTjK2/N3hNuAuy+vRI+dhaNNOThTZ/fublOpcKd86d+z58iwwerehokhXsxmnfa4demZudAIMruIMkFnFVxzxPoF6oOsd1BeU6nQeD/3j8s1nITloLMNVJSsFpzU5GcFFjf7PX9aumF8cCfVspBDh+YWZ7obh3TF24GI49DBmY5i6pYplDWkiriUqSSEQxc/beO+q2BlX8wb65Gzkr/H/t9GwLAgGQnMxhpFlCXEETylfs4V+0RtwqyM1sPDE+65aV3Ic0vSZhM+Kj4C5pFcuqPoA9AHJZ/Wsd46Pf9mGprPDxsj3HE5q63J0F0w4HQNcguoYIgMlsy9dK19fbKdgjQtISNyopqUVyovet5sab2Jzwp9V9WAaM6983aG7rZvF3mP4+17nfexFg3CBbtNVH8Q1IbSvH7T8oavBkBMJjD0MgiTAAA==); }

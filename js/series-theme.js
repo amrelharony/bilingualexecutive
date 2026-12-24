@@ -10,8 +10,9 @@
     if (saved === 'light' || saved === 'dark') mode = saved;
     else if (!saved && reader && localStorage.getItem('human-ai:night') === 'true') mode = 'dark';
   } catch {}
+  let printing = false;
   function apply() {
-    const theme = mode === 'auto' ? (system.matches ? 'dark' : 'light') : mode;
+    const theme = printing ? 'light' : mode === 'auto' ? (system.matches ? 'dark' : 'light') : mode;
     root.dataset.theme = root.dataset.amrTheme = theme;
     if (reader) root.classList.toggle('night-reading',theme === 'dark');
     document.getElementById('night')?.setAttribute('aria-pressed', String(theme === 'dark'));
@@ -28,6 +29,8 @@
   window.SeriesTheme = {get mode(){return mode;},choose};
   window.addEventListener('amr:theme', event=>choose(event.detail.theme, !event.detail.shared));
   system.addEventListener?.('change',()=>{ if(mode==='auto') apply(); });
+  // Paper is white, and browsers leave the dark backgrounds out. Print in the light colors.
+  for (const [event, on] of [['beforeprint',true],['afterprint',false]]) addEventListener(event,()=>{ printing = on; apply(); });
   apply();
   window.__initialTheme = root.dataset.theme;
 })();

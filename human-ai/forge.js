@@ -185,15 +185,15 @@ const rota = {
       comparison: { 'Cases waiting after shift 10': waiting, 'First reviews assigned': assigned, 'Peak waiting at close': peak, 'Staffing concerns': issues.length },
       title: hold ? 'Replan the staffing commitment' : waiting ? fmt(waiting) + ' still waiting after shift 10' :
         firstGap ? 'The queue clears after a delay' : 'First reviews fit the stated shifts',
-      explanation: 'Each first review reserves ' + fmt(perCase) + ' minutes including expected returns. The rota assigns whole cases. Radar models return visits on later days.',
+      explanation: 'Each first review reserves ' + count(perCase, 'minute') + ' including expected returns. The rota assigns whole cases. Radar models return visits on later days.',
       next: issues[0] || 'Check actual returns and interruptions at the next shift change before admitting more work.',
       metrics: [metric('First reviews assigned', fmt(assigned)), metric('Peak waiting at close', fmt(peak)), metric('Waiting after shift 10', fmt(waiting))],
       chart: { title: 'Waiting for first review at shift close', unit: 'cases', points },
       sections: [
         section('Staffing commitment · ' + s.scope, 'Admission owner · ' + s.owner,
-          s.lead + ' · ' + fmt(lead) + ' available minutes on a staffed shift after practice and other duties.',
-          s.backup + ' · ' + fmt(cover) + ' additional confirmed minutes per shift.',
-          fmt(s.opening) + ' opening cases and ' + fmt(s.arrivals) + ' arrivals per shift. Plan ' + fmt(s.review) + ' minutes plus a ' + fmt(s.returns) + '% chance of one ' + fmt(s.revisit) + '-minute revisit.'),
+          s.lead + ' · ' + count(lead, 'available minute') + ' on a staffed shift after practice and other duties.',
+          s.backup + ' · ' + count(cover, 'additional confirmed minute') + ' per shift.',
+          count(s.opening, 'opening case') + ' and ' + count(s.arrivals, 'arrival') + ' per shift. Plan ' + count(s.review, 'minute') + ' plus a ' + fmt(s.returns) + '% chance of one ' + fmt(s.revisit) + '-minute revisit.'),
         section('First reviews by shift', ...lines),
         section('Handover and exceptions', ...issues, s.escalate,
           'Track actual return visits against the original case ID. A review slot makes no promise of acceptance or operational resolution.')

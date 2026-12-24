@@ -68,6 +68,7 @@ document.addEventListener('alpine:init', () => {
         runBuild() {
             const c = this.config;
             const hardStop = c.fallbackType === 'hard-stop'; // nothing serves decisions
+            const roles = this._roles(c);
 
             // Auto-trigger thresholds
             const triggers = [
@@ -92,7 +93,7 @@ document.addEventListener('alpine:init', () => {
                 { n: 1, t: 'Cut traffic',       d: (hardStop ? 'Stop the model and refuse all new decisions.' : `Route 100% to fallback (${c.fallbackType}).`) + ' Confirm via dashboard within 60 seconds.' },
                 { n: 2, t: 'Freeze model',      d: 'Mark model as DISABLED in registry. Block re-deployment by anyone but the kill-roles.' },
                 { n: 3, t: 'Snapshot evidence', d: 'Capture last 24 h of inputs/outputs/explanations to immutable storage. Hash + sign.' },
-                { n: 4, t: 'Notify',            d: `Page ${c.manualKillRoles.join(', ')}; convene ${c.modelCommittee} within 1 h.` + (c.regulatorNotify ? ' File preliminary regulator notice within 24 h (' + c.jurisdiction + ').' : '') },
+                { n: 4, t: 'Notify',            d: `Page ${roles}; convene ${c.modelCommittee} within 1 h.` + (c.regulatorNotify ? ' File preliminary regulator notice within 24 h (' + c.jurisdiction + ').' : '') },
                 { n: 5, t: 'Investigate',       d: 'Compare drift / fairness / FPR diagnostics vs. baseline. Identify scope: model, data, infrastructure.' },
                 { n: 6, t: 'Customer comms',    d: 'If decisions impacted customers in last 30 days, draft remediation list and proactive outreach.' },
                 { n: 7, t: 'Decision gate',     d: 'Either (a) hot-fix + retest + redeploy with monitoring tighter, or (b) replace with new model, or (c) leave on fallback indefinitely.' },
@@ -107,7 +108,7 @@ document.addEventListener('alpine:init', () => {
                 'TRAFFIC SPLITTER (feature flag) → routes 0-100% to model OR fallback',
                 'METRICS COLLECTOR → publishes drift, FPR, latency, fairness metrics every 60s',
                 'ALERTING RULES → auto-trigger thresholds wired to PagerDuty + Slack #model-' + c.modelName,
-                'KILL ENDPOINT (auth-gated) → callable only by ' + c.manualKillRoles.join(', ') + ' via signed kill order',
+                'KILL ENDPOINT (auth-gated) → callable only by ' + roles + ' via signed kill order',
                 'EVIDENCE STORE → immutable ledger of all kill events, snapshots, regulator notices',
                 hardStop ? 'HARD STOP → the refusal message must be live and load-tested at 110% peak'
                     : 'FALLBACK SERVICE (' + c.fallbackType + ') → must be live and load-tested at 110% peak'
@@ -124,6 +125,10 @@ document.addEventListener('alpine:init', () => {
                     fallbackType: c.fallbackType, timestamp: Date.now()
                 }, 10);
             } catch (_) {}
+        },
+
+        _roles(c) {
+            return c.manualKillRoles.join(', ') || '[no kill role chosen yet]';
         },
 
         _buildRegulatorTemplate(c) {
@@ -166,7 +171,7 @@ We will provide a written update within [N] working days, and a complete inciden
 Model: ${r.config.modelName}
 Decision class: ${r.config.decisionClass} (criticality: ${r.config.criticality})
 Fallback: ${r.config.fallbackType}
-Auth roles for manual kill: ${r.config.manualKillRoles.join(', ')}
+Auth roles for manual kill: ${this._roles(r.config)}
 Regulator notification required: ${r.config.regulatorNotify ? 'YES (' + r.config.jurisdiction + ')' : 'NO'}
 
 ### Auto-Triggers
@@ -197,7 +202,7 @@ TONE: Senior risk officer. Specific. Cite real incidents where useful. End with:
 
 Decision Class: ${r.config.decisionClass} | Criticality: ${r.config.criticality}
 Fallback: ${r.config.fallbackType}
-Authorized Kill Roles: ${r.config.manualKillRoles.join(', ')}
+Authorized Kill Roles: ${this._roles(r.config)}
 Quorum SLA: ${r.config.slaMinutes} min
 
 ## Auto-Triggers

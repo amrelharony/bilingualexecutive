@@ -162,6 +162,8 @@ document.addEventListener('alpine:init', () => {
         const guides = panels.map((panel, i) => sectionGuide(panel, copy[i], i === 1));
         const validator = inputValidator(inputs, slug);
         const run = inputs.querySelector('[data-forge-run]');
+        // Some tools keep a name field or list buttons above the two panels
+        const above = tool.querySelector('[data-forge-inputs]');
         const stale = document.createElement('div');
         stale.className = 'forge-review-changes';
         stale.hidden = true;
@@ -268,6 +270,9 @@ document.addEventListener('alpine:init', () => {
         inputs.addEventListener('input', markChanged);
         inputs.addEventListener('change', markChanged);
         inputs.addEventListener('amr-tool-input', markChanged);
+        above?.addEventListener('click', requestReport, true);
+        above?.addEventListener('input', markChanged);
+        above?.addEventListener('change', markChanged);
         const updateGuide = () => Alpine.nextTick(() => guides[current].update());
         phone.addEventListener('change', updateGuide);
         select(0, false);
@@ -306,6 +311,9 @@ document.addEventListener('alpine:init', () => {
             inputs.removeEventListener('input', markChanged);
             inputs.removeEventListener('change', markChanged);
             inputs.removeEventListener('amr-tool-input', markChanged);
+            above?.removeEventListener('click', requestReport, true);
+            above?.removeEventListener('input', markChanged);
+            above?.removeEventListener('change', markChanged);
             phone.removeEventListener('change', updateGuide);
             validator.destroy();
             guides.forEach(guide => guide.card.remove());
