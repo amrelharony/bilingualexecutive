@@ -1,37 +1,40 @@
 /* Amr standing at rest, drawn from his reference portrait. The trousers,
-   jacket, free arm, head and face are separate pictures, so he can breathe,
-   shift his weight, look around and blink without changing drawing. */
+   jacket, free arm and head are separate pictures, so he can breathe, shift
+   his weight, look around and blink. Every head brings its own neck. */
 (() => {
     'use strict';
     // Everything is measured on a 384 × 512 stage with the soles at 491.
     // [x, y, width, height] in the sheet, then the top left corner on stage.
-    const sheet='assets/companion/motion/stand.webp?v=figure-4';
+    const sheet='assets/companion/motion/stand.webp?v=face-1';
     const parts={
         torso:[2,2,170,189,107.39,150.36],
         legs:[190,2,146,224,114.7,270.24],
         arm:[350,2,44,150,107.39,211.77],
-        'head-front':[2,348,113,155,129.4,24.72],
-        'head-left':[119,348,113,151,130.13,28.73],
-        'head-right':[236,348,115,151,129.03,28.36],
-        'head-up':[355,348,122,145,126.49,34.21],
-        'head-down':[481,348,111,156,131.95,23.62],
-        'head-laugh':[596,348,113,156,130.87,23.62]
+        // Each head has its own neck, so a turn never leaves a gap at the collar.
+        'front':[2,232,115,173,129,24], 'left-1':[121,232,114,173,133,24], 'left-2':[239,232,112,173,134,24],
+        'left-3':[355,232,125,173,127,24], 'left-4':[484,232,128,173,127,24], 'right-1':[616,232,115,176,131,20],
+        'right-2':[735,232,113,176,130,20], 'right-3':[852,232,126,175,123,21], 'right-4':[2,426,126,175,126,21],
+        'up-1':[132,426,115,174,130,23], 'up-2':[251,426,117,175,129,22], 'down-1':[372,426,113,173,130,24],
+        'down-2':[489,426,113,171,131,26], 'down-left-1':[606,426,115,174,121,22],
+        'down-left-2':[725,426,117,177,120,21], 'down-right-1':[846,426,111,174,131,22],
+        'down-right-2':[2,620,118,175,144,20], 'pleased':[124,620,114,173,131,23], 'grin':[242,620,114,179,132,17],
+        'laugh':[360,620,112,173,121,23], 'worry':[476,620,116,171,120,25], 'surprise':[596,620,114,171,129,26],
+        'curious':[714,620,120,179,115,19], 'brows':[838,620,113,180,125,17], 'weigh':[2,814,115,173,130,25],
+        'proud':[121,814,113,173,126,23], 'content':[238,814,116,170,130,26],
+        'up-left-1':[358,814,110,165,131,32], 'up-left-2':[472,814,111,165,129,32],
+        'up-right-1':[587,814,111,165,144,32], 'up-right-2':[702,814,112,165,145,32]
     };
-    const row=(names,y,w,h,cols,at)=>names.split(' ').forEach((name,i)=>{
-        parts[name]=[2+i%cols*(w+4),y+Math.floor(i/cols)*(h+4),w,h,...at];
-    });
-    row('lid-1 lid-2 lid-3 closed left right up down up-left up-right down-left down-right smile bright wide focus doubt worry wink sleepy',
-        508,89,20,10,[145.83,92.96]);
-    row('m-smile m-rest m-left m-right m-proud m-think m-eh m-m m-ah m-ee m-oo m-s m-whistle m-surprise m-sad m-grimace m-bite m-cheeky m-laugh m-l m-grin',
-        590,80,54,12,[150.57,124.7]);
-    const neck=[186.7,169.3], hip=[192.2,299.7], crotch=336, knee=380, ankle=447, shoulder=[131,216], wrist=[125,303];
-    // Pupils on each head, from its own corner. The front pair comes first.
+    const neck=[191.5,187], hip=[192.2,299.7], crotch=336, knee=380, ankle=447, shoulder=[131,216], wrist=[125,303];
+    // Pupils on each head that can blink, from its own corner.
     const pupils={
-        'head-front':[[37.5,77.7],[82.5,77.2]], 'head-left':[[23,76.5],[63.5,79.5]],
-        'head-right':[[60,78.5],[100,74]], 'head-up':[[46,61.7],[92,59.5]]
+        front:[[40,76],[83,75]], 'left-1':[[33,78],[80,77]], 'left-2':[[16,77],[61,77]], 'left-3':[[16,72],[51,77]],
+        'left-4':[[16,72],[50,75]], 'right-1':[[40,80],[86,79]], 'right-2':[[54,80],[97,79]], 'right-3':[[74,79],[112,75]],
+        'right-4':[[76,79],[113,74]], 'up-1':[[39,67],[83,66]], 'up-2':[[40,56],[84,54]], pleased:[[39,75],[84,74]],
+        grin:[[36,80],[81,79]], worry:[[43,80],[86,71]], surprise:[[40,75],[82,74]], curious:[[41,91],[86,82]],
+        brows:[[39,81],[83,78]], weigh:[[39,69],[81,68]], proud:[[37,68],[81,67]],
+        'up-left-1':[[22,58],[59,60]], 'up-left-2':[[21,57],[55,57]], 'up-right-1':[[56,58],[91,54]], 'up-right-2':[[58,58],[93,55]]
     };
     const clamp=(n,low=-1,high=1)=>Math.min(high,Math.max(low,n));
-    const smooth=n=>{const u=clamp(n,0,1);return u*u*(3-2*u);};
     // One hump that starts and ends at rest.
     const swell=(age,start,length)=>age>start && age<start+length ? Math.sin(Math.PI*(age-start)/length)**2 : 0;
 
@@ -90,8 +93,8 @@
         return m;
     }
 
-    const mouths={curious:'m-right', uncertain:'m-left', focused:'m-rest', weighing:'m-think', surprised:'m-eh',
-        pleased:'m-grin', delighted:'m-grin', inviting:'m-grin'};
+    const faces={curious:'curious', uncertain:'worry', weighing:'weigh', surprised:'surprise', pleased:'pleased',
+        delighted:'grin', inviting:'pleased'};
     function draw(g,image,name,alpha=1) {
         const [x,y,w,h,left,top]=parts[name];
         if (alpha<=0) return;
@@ -99,7 +102,7 @@
         g.drawImage(image,x,y,w,h,left,top,w,h);
         g.globalAlpha=1;
     }
-    // Close an eye that has no drawn lids: stretch the skin above it.
+    // Close his eyes: stretch the skin above them.
     function lower(g,image,head,closed) {
         const [sx,sy,,,left,top]=parts[head];
         for (const [x,y] of pupils[head]) {
@@ -111,36 +114,21 @@
             g.restore();
         }
     }
-    // Lift or lower a brow with the skin around it.
-    function brow(g,image,x,y,rise) {
-        const d=clamp(rise*3,-1.6,3.6);
-        if (Math.abs(d)<.12) return;
-        const [sx,sy,,,left,top]=parts['head-front'];
-        const u=sx+x-19,v=sy+y,X=left+x-19,Y=top+y;
-        g.save();
-        g.beginPath();g.ellipse(left+x,Y,18,9.5,0,0,Math.PI*2);g.clip();
-        g.drawImage(image,u,v-10,38,6,X,Y-10,38,6-d);
-        g.drawImage(image,u,v-4,38,8,X,Y-4-d,38,8);
-        g.drawImage(image,u,v+4,38,5,X,Y+4-d,38,5+d);
-        g.restore();
+    // His eyes reach a thing first. Then the head turns through every drawing on
+    // the way, and stays with one until he has clearly moved on to the next.
+    function headFor(s,x,y,headX,headY) {
+        const [way='',aside='']=/^(left|right|up|down)(-(?:left|right))?-\d$/.exec(s.head || '')?.slice(1) || [];
+        const now=+(s.head || '').slice(-1) || 0;
+        const step=(value,own,...edges)=>edges.filter((edge,i)=>value>edge-(own && now>i+1 ? .07 : 0)).length+1;
+        const side=headX<0 ? 'left' : 'right', turn=Math.abs(headX), bow=Math.abs(headY), high=headY<0 ? 'up' : 'down';
+        if (bow>.34 && turn>.3) return high+'-'+side+'-'+step(Math.max(turn,bow),way===high && aside==='-'+side,.66);
+        if (turn>.3 && turn>=bow*.8) return side+'-'+step(turn,way===side && !aside,.3,.56,.8);
+        if (bow>.3) return high+'-'+step(bow,way===high && !aside,.7);
+        if (Math.abs(x)>.24) return (x<0 ? 'left' : 'right')+'-1';
+        if (Math.abs(y)>.34) return (y<0 ? 'up' : 'down')+'-1';
+        return '';
     }
-    // The eyes jump from one thing to the next, as eyes do. The neck follows.
-    function eyesFor(s,x,y) {
-        const held=s.eyes || '';
-        const edge=held ? .24 : .36;
-        const h=x<-edge ? 'left' : x>edge ? 'right' : '';
-        const v=y<-edge-.08 ? 'up' : y>edge+.08 ? 'down' : '';
-        return v && h ? v+'-'+h : v || h;
-    }
-    function headFor(s,x,y,laugh) {
-        const now=s.head || 'head-front';
-        if (laugh) return 'head-laugh';
-        const side=now==='head-left' || now==='head-right' ? .4 : .6;
-        if (Math.abs(x)>side && Math.abs(x)>=Math.abs(y)*.8) return x<0 ? 'head-left' : 'head-right';
-        if (y<(now==='head-up' ? -.5 : -.74)) return 'head-up';
-        if (y>(now==='head-down' ? .58 : .8)) return 'head-down';
-        return 'head-front';
-    }
+    const angle={2:.43,3:.68,4:.92};
 
     /* s carries the canvas, the pose, the smoothed direction of his eyes, head
        and shoulders, and the prop of an open tool. Nothing here reads the page. */
@@ -227,53 +215,37 @@
         g.drawImage(image,ax,ay,aw,cuff+1,al,at,aw,cuff+1);
         g.restore();
 
-        // Head and face. The head holds level while the shoulders move.
-        const laugh=mood?.name==='delighted' && s.contactAt!=null;
-        const head=still ? 'head-front' : headFor(s,headX,headY,laugh);
-        if (head!==(s.head || 'head-front')) {
-            s.turn={from:s.head || 'head-front',at:life};
-            // The raised and lowered heads are drawn towards his left.
-            if (head==='head-up' || head==='head-down') s.flip=x<-.12;
-            // People blink as they turn, and it hides the change of drawing.
-            if (s.mind && life-s.mind.blinked>.3) s.mind.blinked=life-.05;
-        }
-        s.head=head;
-        const turned=s.turn ? (life-s.turn.at)/.12 : 1;
-        if (turned>=1) s.turn=null;
+        // Head and neck. The head holds level while the shoulders move.
         const since=life-m.blinked;
         const blink=since<0 || since>.29 ? 0 : since<.07 ? since/.07 : since<.12 ? 1 : 1-(since-.12)/.17;
-        const closed=Math.max(clamp(blink,0,1),narrow,(mood?.squint || 0)*1.1,.3*nod,head==='head-down' ? 0 : .5*poke*(t<.12));
-        const rises=[mood?.left || 0,mood?.right || 0].map((lift,i)=>.62*lift+1.05*act('raise',0,.85)*(i ? .7 : 1)+
-            .8*arch+1.1*poke+.55*welcome-.35*narrow*(i ? -.6 : 1)+Math.max(0,-.5*y)-.3*blink+.3*tally);
+        const closed=Math.max(clamp(blink,0,1),narrow,(mood?.squint || 0)*1.1,.3*nod);
+        const feeling=mood?.name==='delighted' && s.contactAt!=null ? 'laugh' : poke>.35 ? 'surprise' :
+            welcome>.2 ? 'grin' : pose==='poked' && t>.5 || arch>.1 || act('grin',0,1.9)>.25 ? 'pleased' :
+            act('raise',0,.85)>.3 ? 'brows' : act('half',0,1.9)>.3 ? 'content' : act('sigh',0,3.1)>.45 ? 'proud' : faces[mood?.name] || '';
+        const head=still ? s.look && headFor(s,x,y,s.headX,s.headY) || 'front' : headFor(s,x,y,headX,headY) || (nod>.5 ? 'down-1' : feeling || 'front');
+        if (head!==(s.head || 'front')) {
+            const stem=name=>name.replace(/-\d$/,'');
+            const next=stem(head)===stem(s.head || 'front') || /-1$/.test(head) || head==='front';
+            s.turn={from:s.head || 'front',at:life,length:next ? .085 : .14};
+            // People blink as they look far away or change their expression.
+            if (!next && s.mind && life-s.mind.blinked>.6) s.mind.blinked=life-.05;
+        }
+        s.head=head;
+        const turned=s.turn ? (life-s.turn.at)/s.turn.length : 1;
+        if (turned>=1) s.turn=null;
 
-        g.translate(neck[0]+2*headX,neck[1]+.8*headY+2.6*nod+2*(mood?.dip || 0)-1.4*poke);
-        g.rotate(-.5*tilt+.05*headX+.013*drift+(mood?.angle || 0)*.9-.012*nod-.03*poke+.05*(m.act==='half' ? swell(life-m.actStart,0,1.9) : 0));
-        g.scale(1+.012*narrow,1+.012*narrow-.008*nod);
+        g.translate(neck[0]+.5*headX,neck[1]+.5*headY+1.3*nod+1.2*(mood?.dip || 0)-poke);
+        g.rotate(-.5*tilt+.018*headX+.01*drift+(mood?.angle || 0)*.5-.01*nod-.02*poke+.03*(m.act==='half' ? swell(life-m.actStart,0,1.9) : 0));
+        g.scale(1+.012*narrow,1+.012*narrow-.006*nod);
         g.translate(-neck[0],-neck[1]);
         const face=(name,alpha)=>{
-            // Carry each drawing towards the other, so the turn has no step.
-            const way=name==='head-left' ? 1 : name==='head-right' ? -1 : 0;
-            const lead=(headX+way*.62)*5.2;
+            // Carry each drawing towards the next, so the turn has no step.
+            const way=/^left/.test(name) ? -1 : /^right/.test(name) ? 1 : 0;
+            const lead=way && angle[name.slice(-1)] ? (headX-way*angle[name.slice(-1)])*4.5 : 0;
             g.save();
-            g.translate(lead,headY*(name==='head-front' ? 2.2 : 0));
-            if (s.flip && (name==='head-up' || name==='head-down')) {g.translate(2*neck[0],0);g.scale(-1,1);}
-            if (alpha<1) {draw(g,image,name,alpha);g.restore();return;}
-            draw(g,image,name);
-            if (name==='head-front') {
-                const [,,,,hx,hy]=parts[name];
-                brow(g,image,165-hx,94-hy,rises[0]);
-                brow(g,image,213-hx,92-hy,rises[1]);
-                const mouth=poke>.35 ? 'm-surprise' : pose==='poked' && t>.5 || arch || welcome || act('grin',0,1.9)>.02 || tally ? 'm-grin' :
-                    act('half',0,1.9)>.02 ? 'm-right' : narrow>.2 ? 'm-rest' : mouths[mood?.name] || 'm-smile';
-                if (mouth!==s.mouth) {s.lips={from:s.mouth,at:life};s.mouth=mouth;}
-                const spoken=s.lips?.from && !still ? smooth((life-s.lips.at)/.16) : 1;
-                if (spoken<1) draw(g,image,s.lips.from);
-                if (mouth!=='m-grin' || spoken<1) draw(g,image,mouth,spoken);
-                const eyes=still ? '' : eyesFor(s,x,y);
-                s.eyes=eyes;
-                const lid=closed>.86 ? 'closed' : closed>.62 ? 'lid-3' : closed>.38 ? 'lid-2' : closed>.17 && !eyes ? 'lid-1' : eyes || (poke>.4 ? 'wide' : '');
-                if (lid) draw(g,image,lid);
-            } else if (pupils[name] && closed>.3) lower(g,image,name,closed);
+            g.translate(lead,0);
+            draw(g,image,name,alpha);
+            if (alpha===1 && pupils[name] && closed>.2) lower(g,image,name,closed);
             g.restore();
         };
         if (s.turn) {
@@ -295,7 +267,7 @@
         }
     }
     // A new performance continues from the way he is standing now.
-    const kept=['born','drawn','mind','head','turn','flip','eyes','mouth','lips','expression',
+    const kept=['born','drawn','mind','head','turn','expression',
         ...['neckX','neckY','weight','arm','hand'].flatMap(name=>[name,name+'V'])];
     function inherit(s,prior) {
         for (const name of kept) if (prior[name]!==undefined) s[name]=prior[name];

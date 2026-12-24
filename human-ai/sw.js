@@ -9,7 +9,7 @@ const root = new URL('./',self.location)
 // Keep one complete interface for slow return visits. The chapter and Academy
 // data cache survives interface updates, but a previous worker must not be
 // able to overwrite a new module with a response from its own installation.
-const interfaceCache = 'human-ai-interface-v34'
+const interfaceCache = 'human-ai-interface-v37'
 const bundle = new Set([
   './', 'book.js', 'book.css', 'academy.js', 'academy.css', 'media.js',
   'mentor.js', 'mentor.css', 'mentor-answers.js', 'mentor-voice.js',
@@ -18,22 +18,18 @@ const bundle = new Set([
 ].map(path=>new URL(path,root).href))
 const artCache = 'human-ai-companion-v2'
 const shared = new Set([
-  '/assets/amr-279/renderer.js', '/assets/amr-279/parts.json',
-  '/assets/amr-279/face.webp', '/assets/amr-279/limbs.webp',
-  '/assets/amr-279/react-day.webp', '/assets/amr-279/react-glad.webp', '/assets/amr-279/react-trouble.webp',
   '/assets/series-art.css?v=9', '/js/series-art.js?v=8', '/js/series-tilt.js?v=1', '/js/series-model.js?v=2', '/js/card-turn.js?v=1',
   '/assets/amr-network.css?v=mobile-2', '/js/amr-network.js', '/js/series-theme.js',
   '/js/mascot/amr-props.js?v=1', '/js/mascot/amr-proportions.js?v=films-2',
   '/assets/amr-tilt.css?v=1', '/js/mascot/amr-tilt.js?v=2',
   '/js/mascot/amr-gyro.js?v=2', '/js/mascot/amr-gyro-art.js?v=5',
-  '/js/mascot/amr-skeleton.js?v=films-2', '/js/mascot/amr-stand.js?v=films-2',
-  '/js/mascot/amr-studio.js?v=films-2', '/js/mascot/amr-flow.js?v=2',
+  '/js/mascot/amr-skeleton.js?v=films-2', '/js/mascot/amr-stand.js?v=face-1',
+  '/js/mascot/amr-studio.js?v=pose-1', '/js/mascot/amr-flow.js?v=neck-1',
   '/js/mascot/amr-natural-voice.js?v=series-1',
   '/js/mascot/amr-link-qr.js', '/js/mascot/amr-senses.js?v=4', '/js/mascot/amr-carry.js?v=2',
   '/js/vendor/qrcode-generator-2.0.4.mjs'
 ])
 const atlas = /^\/assets\/companion\/(?:[a-z0-9-]+\/)?[a-z0-9-]+\.webp$/
-const portrait = /^\/assets\/amr-279\/poses\/amr-(?:0[1-9]|[1-7]\d)-[a-z0-9-]+\.webp$/
 const plate = /^\/assets\/plates\/(?:b2-(?:(?:0[1-9]|1[0-3])(?:-close)?|tools|academy|radar|forge)|storey-[1-5])(?:(?:-small)?\.webp|-relief(?:-small)?\.webp\?v=4)$/
 const figure = /^chapters\/(?:0[1-9]|1[0-3])-\d+\.png$/
 const asset = /^(?:[a-z0-9-]+\.(?:js|css)|extras\/index\.json|(?:chapters|extras)\/\d\d\.html|study\/\d\d\.json)$/
@@ -43,7 +39,6 @@ function target(request) {
   const url = new URL(request.url)
   if (url.origin !== root.origin) return
   if (shared.has(url.pathname+url.search) || plate.test(url.pathname+url.search) ||
-      (!url.search && portrait.test(url.pathname)) ||
       (url.search === '?v=figure-4' && atlas.test(url.pathname))) return url.href
   if (!url.pathname.startsWith(root.pathname)) return
   const file = url.pathname.slice(root.pathname.length)

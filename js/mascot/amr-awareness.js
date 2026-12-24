@@ -24,7 +24,10 @@
     };
     const extras=['play-ball','play-music','play-phone','incoming-call','paper-storm','chess-match','miniature-bank','technical-debt','shred-process',
         'signed-copy','trophy-selfie','spreadsheet-nap','mirror-talk','polish','drop-pen','mirror','selfie',
-        'little-book','present','fix-hair','late','side-rest','report-ready','catch-papers','check-math','repair-chart','count-steps','squint'];
+        'little-book','present','fix-hair','late','side-rest','report-ready','catch-papers','check-math','repair-chart','count-steps','squint',
+        'sit-read','briefcase','shrug'];
+    // The ones still waiting for drawings with a real neck play only on request.
+    const drawn=pose=>window.AmrArt?.complete?.(pose)!==false;
     const read=()=>storage?.getJSON(key)||{};
     const initial=read();
     // Distinct active days, capped at the final set of callbacks. No visit log
@@ -84,7 +87,7 @@
         const rewards=['inside-laptop','remote-present','filing-day','make-chair','run-right','run-left',
             'edge-seat','corner-peek','lost-papers','straighten'];
         const repertoire=life.mode==='playful' ? extras.concat(rewards.slice(0,2*familiarity())) : extras;
-        const pool=requested ? repertoire : repertoire.filter(id=>!['trophy-selfie','selfie','signed-copy','spreadsheet-nap','late','paper-storm','shred-process','lost-papers','incoming-call','repair-chart'].includes(id));
+        const pool=(requested ? repertoire : repertoire.filter(id=>!['trophy-selfie','selfie','signed-copy','spreadsheet-nap','late','paper-storm','shred-process','lost-papers','incoming-call','repair-chart'].includes(id))).filter(drawn);
         return choose(pool,recent);
     }
     // Entries unlock from left to right. Replaying a scene alternates the
@@ -173,7 +176,7 @@
         const special=options.filter(id=>!recent.includes(id) && /^(season-|weather-(scorch|downpour|storm)|time-breakfast|holiday-|encore-holiday|iftar-|offer-dates|gift-envelope|summer-jacket|cool-lemonade|make-umbrella|dry-umbrella|catch-|warm-hands)/.test(id));
         if (special.length) return special[0];
         const list=routines[now] || [];
-        while(list[routine] && (recent.includes(list[routine]) || (list[routine].startsWith('review-') && !review(list[routine])) ||
+        while(list[routine] && (recent.includes(list[routine]) || !drawn(list[routine]) || (list[routine].startsWith('review-') && !review(list[routine])) ||
             window.AmrScenes?.allowed?.(list[routine])===false)) routine++;
         if (routine<list.length && !options.includes('iftar-clock')) return list[routine];
         return options.find(p=>!recent.includes(p)) || choose(options,recent);

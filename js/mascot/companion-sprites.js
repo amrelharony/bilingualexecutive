@@ -263,6 +263,8 @@
         document.addEventListener('alpine:initialized', observeApp);
         window.AmrPose = Object.freeze({
             get current() { return current; },
+            // Where the visitor is, also while a gesture or a result is showing.
+            get section() { return section?.[0] || ''; },
             get scenes() { return scenes.slice(); },
             ambientScene() {
                 const available = scenes.filter(scene => scene.kind !== 'invitation');

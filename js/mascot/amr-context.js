@@ -124,7 +124,7 @@
     holiday('nayrouz','Welcome a new year','Nayrouz · Amr welcomes the Coptic New Year with a palm frond.',
         'feel-encouraging-1','0122222',({place,shape,pen,i,t})=>{
             if(i<2)return;
-            place(56,112,()=>{
+            place(30,100,()=>{
                 pen('M0 0Q-18 -32 -26 -54','#905c28',4);
                 for(let n=0;n<4;n++)place(-8-n*5,-15-n*10,()=>{
                     shape('M0 0Q-8 4 -18 -9Q-1 -9 0 0Z',green);
@@ -132,10 +132,11 @@
                 });
             },.11*t,.66+.35*t);
         });
-    holiday('newYearEve','Check the countdown','New Year’s Eve · Amr checks his pocket watch.',
+    holiday('newYearEve','Check the countdown','New Year’s Eve · Amr checks his watch.',
         'time-sunset','0101233',({star,sparkle,t})=>{star(160,57-21*t);sparkle(29,36,.5+.48*t);});
     holiday('christmas','Lift a Christmas star','Christmas · Amr shows the star beside the tree.',
-        'holiday-copticChristmas','0123233',({shape,place,t,sparkle})=>{
+        'holiday-copticChristmas','0123233',({shape,place,star,t,sparkle})=>{
+            star(17,38-16*t);
             place(32,176,()=>{
                 shape('M-5 27V38H5V27',ink);
                 shape('M0 -30L-15 0H-9L-20 15H-13L-23 30H23L13 15H20L9 0H15Z',teal);
@@ -209,9 +210,9 @@
     add('time-breakfast','Open a breakfast box','time-midday','0012123',
         ({sun,t})=>sun(31,75-40*t),{food:true});
     add('time-breakfastOffer','Share breakfast','holiday-mawlid','0112022',
-        ({place,shape,oval,i,sun,t})=>{
+        ({place,shape,oval,sun,t})=>{
             sun(31,43-7*t);
-            place(...(i===3||i>4?[92,130]:[139,120]),()=>{
+            place(24,94,()=>{
                 shape('M-23 -3Q-18 -13 -5 -7Q9 -14 18 -6Q31 4 12 6H-18Q-26 6 -23 -3Z',white);
                 oval(0,-4,8,6,gold);
             });
@@ -275,9 +276,9 @@
             });
         });
     add('season-winterSnack','Warm up with a baked sweet potato','holiday-mawlid','0102232',
-        ({place,i,oval,pen,snow,t})=>{
-            snow(33,24+41*t);
-            place(...([3,4,6].includes(i)?[92,130]:[139,120]),()=>{
+        ({place,oval,pen,snow,t})=>{
+            snow(163,24+41*t);
+            place(24,93,()=>{
                 oval(0,-1,21,8,'#bc5822');
                 pen('M-15 -2Q1 5 14 -5',honey,4);
             });
@@ -288,7 +289,7 @@
         add(fruit?'season-watermelon':'season-iceCream',fruit?'Offer watermelon':'Share an ice cream',
             'feel-encouraging-1','0122222',({i,t,place,shape,pen,oval,glow})=>{
                 if(i<2){glow(38,105);return;}
-                place(49,fruit?99:107,()=>{
+                place(24,fruit?88:97,()=>{
                     if(fruit){
                         shape('M-22 -7H22Q0 28 -22 -7Z',coral);
                         pen('M-23 -5Q0 31 23 -5',teal,5);
@@ -319,7 +320,7 @@
         ({ball,i,t})=>ball([153,153,153,153,166,170,173][i],[231,231,231,231,210,188,170][i],5*t),
         {timing:play,still:4});
     add('play-spinBall','Spin a basketball on the palm','feel-encouraging-1','2222222',
-        ({ball,t})=>ball(51,96,7*t),{timing:play});
+        ({ball,t})=>ball(24,82,7*t),{timing:play});
     function note({place,pen,oval},x,y,a,color) {
         place(x,y,()=>{
             pen('M-9 5V-12L8 -16V2',color,4);

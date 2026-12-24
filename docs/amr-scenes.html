@@ -69,24 +69,24 @@
     <div class="controls"><button id="prev" type="button">Previous</button><button id="replay" type="button">Replay</button><button id="next" type="button">Next</button></div>
     <p id="status" role="status"></p>
   </main>
-  <script src="js/mascot/amr-scenes.js?v=stories-1"></script>
+  <script src="js/mascot/amr-scenes.js?v=face-1"></script>
   <script src="js/components/shared/tab-registry.js"></script>
   <script src="js/mascot/amr-actions.js?v=films-2"></script>
   <script src="js/mascot/amr-tool-choreography.js?v=films-2"></script>
   <script src="js/mascot/amr-effects.js?v=exec-5"></script>
-  <script src="js/mascot/amr-character.js?v=films-2"></script>
+  <script src="js/mascot/amr-character.js?v=pose-1"></script>
   <script src="js/mascot/amr-props.js?v=1"></script>
   <script src="js/mascot/amr-proportions.js?v=films-2"></script>
   <script src="js/mascot/amr-skeleton.js?v=films-2"></script>
-  <script src="js/mascot/amr-flow.js?v=2"></script>
-  <script src="js/mascot/amr-stand.js?v=films-2"></script>
-  <script src="js/mascot/amr-studio.js?v=films-2"></script>
-  <script src="js/mascot/amr-moments.js?v=stories-1"></script>
-  <script src="js/mascot/amr-context.js?v=stories-1"></script>
+  <script src="js/mascot/amr-flow.js?v=neck-1"></script>
+  <script src="js/mascot/amr-stand.js?v=face-1"></script>
+  <script src="js/mascot/amr-studio.js?v=pose-1"></script>
+  <script src="js/mascot/amr-moments.js?v=pose-1"></script>
+  <script src="js/mascot/amr-context.js?v=face-1"></script>
   <script src="js/mascot/amr-stories.js?v=stories-1"></script>
   <script src="js/mascot/amr-packs.js?v=stories-1"></script>
-  <script src="js/mascot/amr-art.js?v=films-2"></script>
-  <script src="js/mascot/amr-gallery.js?v=films-2"></script>
+  <script src="js/mascot/amr-art.js?v=face-1"></script>
+  <script src="js/mascot/amr-gallery.js?v=face-1"></script>
   <script>
     const scene = document.getElementById('scene');
     const drawing = document.getElementById('drawing');
@@ -96,12 +96,12 @@
     const names = {egyptNational:'Egyptian National Day', eidFitr:'Eid al-Fitr', eidAdha:'Eid al-Adha', mawlid:'Mawlid al-Nabi', shamElNessim:'Sham El-Nessim', mothersDay:'Mother’s Day',
       ramadanDates:'Ramadan · Offer dates', eidFitrEnvelope:'Eid al-Fitr · Eidiya envelope', shamElNessimKite:'Sham El-Nessim · Fly a kite',
       copticChristmasGift:'Coptic Christmas · Exchange gifts', earthDayWater:'Earth Day · Water the seedling', mothersDayCard:'Mother’s Day · Open the card',
-      clearNight:'Clear night · Telescope', sunset:'Sunset · Pocket watch', afternoon:'Afternoon · Tea'};
+      clearNight:'Clear night · Stars', sunset:'Sunset · Pack up', afternoon:'Afternoon · Tea'};
     const when = {
       'time-afternoon':'In Cairo, the afternoon tea break starts at 2 p.m.',
-      'time-sunset':'The pocket watch appears within 25 minutes of the forecast sunset in Cairo.',
-      'weather-drizzle':'When Cairo reports drizzle, Amr tests for drops with his palm.',
-      'weather-clearNight':'A clear night in Cairo lets you join Amr at the telescope.',
+      'time-sunset':'Amr packs up within 25 minutes of the forecast sunset in Cairo.',
+      'weather-drizzle':'When Cairo reports drizzle, Amr opens his umbrella.',
+      'weather-clearNight':'A clear night in Cairo lets you look up at the stars with Amr.',
       'holiday-ramadanDates':'During Ramadan, choose “Share the dates” after sunset in Cairo.',
       'holiday-eidFitrEnvelope':'On Eid al-Fitr, receive the eidiya envelope from Amr.',
       'holiday-shamElNessimKite':'On Sham El-Nessim, choose “Fly the kite” to help Amr send it up.',
