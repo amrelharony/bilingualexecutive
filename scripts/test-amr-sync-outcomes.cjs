@@ -49,7 +49,7 @@ function browser(rpc, items = new Map(), skew = 0, session = new Map(), realtime
         Alpine:{store:()=>({supabaseUrl:'https://local.example',supabaseKey:'anon',supabase:realtime.db})},
         AmrComparisons:{compare:(a,b)=>({cue:b.caption,summary:a.caption+' → '+b.caption})}});
     const env = {window:win,localStorage:store,document,navigator,crypto:webcrypto,queueMicrotask,Event,
-        setTimeout:realtime.setTimeout||(()=>1), clearTimeout:realtime.clearTimeout||(()=>{}),AbortController,TextEncoder,performance,btoa,atob,location:{origin:'https://app.example'},
+        setTimeout:realtime.setTimeout||(()=>1), clearTimeout:realtime.clearTimeout||(()=>{}),AbortController,TextEncoder,performance,btoa,atob,location:{origin:'https://app.example',pathname:'/'},
         Date:class extends Date { static now(){return Date.now() + skew;} }, fetch:rpc};
     for (const file of ['js/components/shared/storage-helpers.js','js/mascot/amr-result-memory.js','js/mascot/amr-memory-sync.js',
         'js/mascot/amr-coach.js','js/mascot/amr-guide.js'])
@@ -492,7 +492,8 @@ test('linked peers wake on committed writes and clears without sharing results i
     assert.equal(phone.result().snapshot.caption,'76 points');
     assert.equal(bus.messages.length,1);
     for (const channel of bus.channels) channel.handle({payload:{proof:'unrelated'}});
-    assert.equal(phone.timer().ms,30000);
+    // The channel was live throughout this check, so the next one can wait.
+    assert.equal(phone.timer().ms,300000);
     await desk.api.clear();
     assert.equal(phone.timer().ms,100);
     await phone.timer().fn();
