@@ -2160,6 +2160,7 @@ if (Alpine.store('academy')) {
             }
 
             // Restore Data
+            this.shadowAudit.init();
             try {
                 const savedKey = localStorage.getItem('bilingual_api_key');
                 if(savedKey) this.userApiKey = savedKey;
@@ -4755,22 +4756,26 @@ acShowControls() {
             const dataScore = this.assessmentData[0].questions.reduce((a,b)=>a+b.score,0);
             const deliveryScore = this.assessmentData[1].questions.reduce((a,b)=>a+b.score,0);
             const cultureScore = this.assessmentData[2].questions.reduce((a,b)=>a+b.score,0);
-            const total = this.calculateScore.total;
+            const { total, isSafetyVeto, isManualDrag } = this.calculateScore;
             
             // 2. DIAGNOSE THE "BURNING PLATFORM" (Weakest Link)
+            // Five answers of 1 to 5 give a section 5 to 25. Below 15 its average is under 3.
+            // When no section is that low, a veto or penalty still points to its own section.
+            const weakest = Math.min(cultureScore, dataScore, deliveryScore);
+            const weak = weakest < 15;
             let focusArea = "General Optimization";
             let chapterRef = "Chapter 7: The Playbook";
             let specificTask = "Launch a Lighthouse Pilot";
             
-            if (cultureScore <= 8) {
+            if (weak ? cultureScore === weakest : isSafetyVeto) {
                 focusArea = "Toxic Culture";
                 chapterRef = "Chapter 3: Cultural Debt & Chapter 8: Leadership";
                 specificTask = "Run a 'Bad News' Audit (kill the Green Light lies).";
-            } else if (dataScore <= 8) {
+            } else if (weak && dataScore === weakest) {
                 focusArea = "Data Swamp";
                 chapterRef = "Chapter 2: Data Millstone & Chapter 5: Governance";
                 specificTask = "Map the 'Horror Path' of a single report.";
-            } else if (deliveryScore <= 8) {
+            } else if (weak || isManualDrag) {
                 focusArea = "Waterfall Process";
                 chapterRef = "Chapter 4: Agile Mindset & Chapter 6: Project to Product";
                 specificTask = "Automate one compliance check in the CI/CD pipeline.";
@@ -4784,14 +4789,30 @@ acShowControls() {
             
             doc.setTextColor(255, 255, 255);
             doc.setFont("helvetica", "bold");
-            doc.setFontSize(22);
         
             // Dynamic Title Logic
             const title = this.teamManager && this.teamManager.activeTeam 
                 ? `TEAM PLAYBOOK: ${this.teamManager.activeTeam.name.toUpperCase()}` 
                 : "TRANSFORMATION PLAYBOOK";
             
-            doc.text(title, 105, 20, null, "center");
+            // A team name can be long, or in a script the built-in PDF fonts do not have.
+            // Shrink it to fit, then wrap. Such letters are drawn the way the browser shows them.
+            const { needsShaping, shapedText } = window.PdfText;
+            const complex = needsShaping(title);
+            let size = 22;
+            let shaped = shapedText(size, true);
+            doc.setFontSize(size);
+            while (size > 12 && (complex ? shaped.width(title) : doc.getTextWidth(title)) > 180) {
+                doc.setFontSize(--size);
+                shaped = shapedText(size, true);
+            }
+            const titleLines = complex ? shaped.wrap(title, 180) : doc.splitTextToSize(title, 180);
+            if (titleLines.length > 2) titleLines.splice(1, titleLines.length, titleLines[1] + '...');
+            titleLines.forEach((line, i) => {
+                const y = titleLines.length > 1 ? 14 + i * 7 : 20;
+                if (complex) shaped.draw(doc, line, 105, y, 'center', '#ffffff');
+                else doc.text(line, 105, y, null, "center");
+            });
             
             doc.setFontSize(10);
             doc.setFont("helvetica", "normal");
@@ -5116,77 +5137,60 @@ async submitAndBenchmark() {
             this.benchmarkLoading = true;
             const myScore = this.calculateScore.total;
             let total = 0;
-            let lower = 0;
-            let source = "Live Satellite"; // Default source
+            let higher = 0;
 
             try {
-                // 2. Try Supabase (Online Mode)
-                if (this.supabase) {
-                    // A. Upload your score
-                    await this.supabase.from('benchmarks').insert({ 
-                        score: myScore, 
-                        industry: this.selectedIndustry 
-                    });
+                if (!this.supabase) throw new Error("Supabase not initialized");
+                // 2. Upload your score
+                await this.supabase.from('benchmarks').insert({ 
+                    score: myScore, 
+                    industry: this.selectedIndustry 
+                });
 
-                    // B. Get counts from DB
-                    const { count: dbTotal } = await this.supabase
-                        .from('benchmarks')
-                        .select('*', { count: 'exact', head: true });
-                    
-                    const { count: dbLower } = await this.supabase
-                        .from('benchmarks')
-                        .select('*', { count: 'exact', head: true })
-                        .lt('score', myScore);
+                // 3. Get counts from DB
+                const { count: dbTotal } = await this.supabase
+                    .from('benchmarks')
+                    .select('*', { count: 'exact', head: true });
+                
+                const { count: dbHigher } = await this.supabase
+                    .from('benchmarks')
+                    .select('*', { count: 'exact', head: true })
+                    .gt('score', myScore);
 
-                    if (dbTotal !== null && dbLower !== null) {
-                        total = dbTotal;
-                        lower = dbLower;
-                    } else {
-                        throw new Error("Database returned null");
-                    }
-                } else {
-                    throw new Error("Supabase not initialized");
-                }
-
+                if (dbTotal == null || dbHigher == null) throw new Error("Database returned null");
+                total = dbTotal;
+                higher = dbHigher;
             } catch (err) {
-                // 3. Fallback to Offline Mode (If DB fails or is blocked)
-                console.warn("Switching to Offline Benchmarks:", err);
-                source = "Offline Database";
-
-                // Use the variable we created at the bottom of the file
-                if (typeof offlineBenchmarks !== 'undefined') {
-                    total = offlineBenchmarks.length;
-                    // Count how many people in the list have a lower score than you
-                    lower = offlineBenchmarks.filter(b => b.score < myScore).length;
-                } else {
-                    _toast("Could not connect to benchmark database.", 'error');
-                    this.benchmarkLoading = false;
-                    return;
-                }
+                // Without the real audits there is nothing to rank against.
+                console.warn("Benchmark unavailable:", err);
+                _toast("Could not connect to benchmark database.", 'error');
+                this.benchmarkLoading = false;
+                return;
             }
 
-            // 4. Calculate Percentile (Same math for both Online & Offline)
+            // 4. A handful of audits says nothing about the market
             this.totalBenchmarks = total;
-            let percentile = 0;
-            if (total > 0) {
-                const betterThanPercentage = (lower / total) * 100;
-                percentile = Math.max(1, Math.round(100 - betterThanPercentage));
+            const minimum = 10;
+            if (total < minimum) {
+                this.percentileResult = {
+                    rank: 'Not ranked yet',
+                    msg: `A ranking needs at least ${minimum} audits. Audits so far: ${total}.`
+                };
+                this.benchmarkLoading = false;
+                return;
             }
 
-            // 5. Generate Message based on Percentile
+            // 5. Your place counts from the top. Only a higher score ranks ahead of you, a tie does not.
+            const percentile = Math.min(100, Math.max(1, Math.round((higher + 1) / total * 100)));
+
+            // 6. Generate Message based on Percentile
             let msg = "";
             if (percentile <= 20) msg = "You are leading the market. Your architecture is an asset.";
             else if (percentile >= 50) msg = "You are lagging behind the Fintech Tsunami. Immediate intervention required.";
             else msg = "You are in the pack. Transformation is critical to survive.";
 
-            // 6. Display Result
-            this.percentileResult = { rank: `Top ${percentile}%`, msg: msg };
-            
-            // Optional: Small toast to show if we used offline data
-            if (source === "Offline Database") {
-                console.log("Benchmark calculated using offline dataset.");
-            }
-            
+            // 7. Display Result
+            this.percentileResult = { ranked: true, rank: `Top ${percentile}%`, msg: msg };
             this.benchmarkLoading = false;
         },
         
@@ -6555,13 +6559,15 @@ TONE: Accountable, transparent, systems-thinking (blame the process, not the per
             },
             summary: { totalCost: 0, hiddenTax: 0, highRiskCount: 0 },
 
+            // Alpine does not start nested objects, so the app calls this when it restores saved data.
             init() {
-                // Load from local storage if available
-                const saved = localStorage.getItem('bilingual_shadow_inventory');
-                if (saved) {
-                    this.inventory = JSON.parse(saved);
+                try {
+                    const saved = JSON.parse(localStorage.getItem('bilingual_shadow_inventory'));
+                    if (!Array.isArray(saved)) return;
+                    // Earlier versions could store a risk of 12.
+                    this.inventory = saved.map(t => ({ ...t, risk: Math.min(10, t.risk) }));
                     this.calculateTotals();
-                }
+                } catch (_) {}
             },
 
             addTool() {
@@ -6584,8 +6590,8 @@ TONE: Accountable, transparent, systems-thinking (blame the process, not the per
                 if (f.dataLevel === 'confidential') risk = 7;
                 if (f.dataLevel === 'restricted') risk = 10; // PII/Financials
                 
-                // Penalty for silos handling restricted data
-                if (risk >= 7 && f.integration === 'silo') risk += 2; // Data leakage risk is higher
+                // Penalty for silos handling confidential or restricted data
+                if (risk >= 7 && f.integration === 'silo') risk = Math.min(10, risk + 2); // Data leakage risk is higher
 
                 // 4. Verdict
                 let verdict = "ALLOW";
@@ -6633,9 +6639,10 @@ TONE: Accountable, transparent, systems-thinking (blame the process, not the per
                 const highRiskTools = this.inventory.filter(t => t.risk >= 8);
                 const siloTools = this.inventory.filter(t => t.integration === 'silo');
                 const totalWaste = this.summary.hiddenTax;
+                const levels = [...new Set(highRiskTools.map(t => t.dataLevel))].join(' and ');
 
                 let focus = "";
-                if (highRiskTools.length > 0) focus = `SECURITY ALERT. We have ${highRiskTools.length} tools handling Restricted Data without IT oversight.`;
+                if (highRiskTools.length > 0) focus = `SECURITY ALERT. We have ${highRiskTools.length} tools handling ${levels} data without IT oversight.`;
                 else if (siloTools.length > 3) focus = `DATA FRAGMENTATION. We have ${siloTools.length} data silos creating manual work.`;
                 else focus = "COST OPTIMIZATION. We are paying a 'Shadow Tax' on unmanaged licenses.";
 
@@ -9014,11 +9021,3 @@ meetingTicker: {
     })); // <--- Closes Alpine.data
 }); // <--- Closes Event Listener
 
-// ------------------------------------------------------------------
-// OFFLINE BENCHMARK DATA (Fallback if Database fails)
-// ------------------------------------------------------------------
-const offlineBenchmarks = [
-    {"score":18,"industry":"Traditional Bank"}, 
-    {"score":25,"industry":"Traditional Bank"}, 
-    {"score":75,"industry":"Neobank"}
-];

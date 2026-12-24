@@ -74,6 +74,8 @@ document.addEventListener('alpine:init', () => {
         }
         return { width, wrap, draw };
     }
+    // The 90-day playbook in app.js prints team names the same way.
+    window.PdfText = Object.freeze({ needsShaping, shapedText });
 
     // ──────────────────────────────────────────────────────
     //  ALPINE STORE: academy

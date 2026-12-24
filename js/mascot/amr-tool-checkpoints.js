@@ -248,7 +248,7 @@
         const base={public:1,internal:3,confidential:7,restricted:10}[row.dataLevel];
         requireValue(typeof base==='number','dataLevel');
         const silo=row.integration==='silo',hiddenTax=Number(row.licenseCost)*(silo?.5:.1);
-        const risk=base+(base>=7&&silo?2:0);
+        const risk=Math.min(10,base+(base>=7&&silo?2:0));
         const verdict=risk>=8?'SHUTDOWN':risk>=5?'REGULATE':row.licenseCost>50000?'CONSOLIDATE':'ALLOW';
         return {...row,hiddenTax,trueCost:Number(row.licenseCost)+hiddenTax,risk,verdict};
     }
