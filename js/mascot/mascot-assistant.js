@@ -480,12 +480,26 @@
     if (!window.AmrBehavior?.silent() && animatedChat() && audio?.isEnabled()) window._sono?.chime(frequency, 0.12, 0.045, audio.panFromElement(portrait));
   }
 
+  // He stands beside the open chat, or on its upper edge on a phone held
+  // upright, turned to it. amr-agile-panel.css decides which one fits.
+  const mark = panel.querySelector('.amr-chat-mark');
+  const roomy = window.matchMedia('(min-width:700px) and (min-height:600px)');
+  function standBeside() {
+    const side = getComputedStyle(mark).getPropertyValue('--amr-beside').trim() || 'right';
+    if (mark.dataset.amrBeside === side) return;
+    mark.dataset.amrBeside = side;
+    if (sprite.dataset.pose === 'at-rest') restPortrait();
+  }
   function updateViewport() {
     const viewport = window.visualViewport;
     if (!viewport || !panel.open) return;
     panel.style.setProperty('--amr-viewport-height', viewport.height + 'px');
     panel.style.setProperty('--amr-viewport-bottom', Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) + 'px');
     panel.classList.toggle('amr-compact', viewport.height < 410);
+    // The keyboard of a phone takes the room he stands in. He waits until it closes.
+    panel.classList.toggle('amr-alone', !roomy.matches &&
+      (viewport.height < window.innerHeight - 80 || viewport.height < (window.innerWidth < 560 ? 480 : 290)));
+    standBeside();
     const wasCompact = panel.classList.contains('amr-low-height');
     const low = viewport.height < 290;
     const active = document.activeElement;
@@ -629,6 +643,7 @@
     panel.dataset.side = anchor?.width && anchor.left + anchor.width / 2 < innerWidth / 2 ? 'left' : 'right';
     panel.dataset.edge = anchor?.height && anchor.top + anchor.height / 2 < innerHeight / 2 ? 'top' : 'bottom';
     panel.showModal();
+    updateViewport();
     if (history.state?.amrChat === location.hash) chatEntry = location.hash;
     else if (location.hash.startsWith('#tool/')) {
       const key = location.hash;

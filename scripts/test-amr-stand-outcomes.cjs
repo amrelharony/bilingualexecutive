@@ -9,7 +9,7 @@ const read=name=>readFileSync(join(__dirname,'../js/mascot/'+name),'utf8');
 const names=new Map([...read('amr-stand.js').matchAll(/'([\w-]+)':\[(\d+),(\d+),/g)].map(([,name,x,y])=>[x+','+y,name]));
 
 // Play the standing figure on a fake canvas and keep what was drawn, and where.
-function stage({pose='living',still=false,saveData=false,page=true,mode='playful',seed=11}={}) {
+function stage({pose='living',still=false,saveData=false,page=true,mode='playful',seed=11,chat}={}) {
     const joints={},events={};
     let frame,contact=false,matrix=[1,0,0,1,0,0],stack=[],drawn=[];
     const times=(m,n)=>[m[0]*n[0]+m[2]*n[1],m[1]*n[0]+m[3]*n[1],m[0]*n[2]+m[2]*n[3],m[1]*n[2]+m[3]*n[3],
@@ -28,7 +28,7 @@ function stage({pose='living',still=false,saveData=false,page=true,mode='playful
     const document={createElement:()=>canvas,addEventListener:(name,fn)=>{events[name]=fn;},removeEventListener(){},
         activeElement:{getBoundingClientRect:()=>({left:10,top:40,width:40,height:20})}};
     const figure={style:{getPropertyValue:key=>String(joints[key]??'')},hasAttribute:key=>key==='data-amr-contact' && contact};
-    const sprite={dataset:{},isConnected:true,appendChild(){},closest:s=>page && s.includes('page')?figure:null};
+    const sprite={dataset:{},isConnected:true,appendChild(){},closest:s=>s.includes('beside')?chat && {dataset:{amrBeside:chat}}:page && s.includes('page')?figure:null};
     const random=()=>(seed=seed*16807%2147483647)/2147483647;
     const window={AmrStage:{},AmrLife:{mode}};
     class IntersectionObserver {
@@ -139,5 +139,31 @@ test('field focus looks at the field, and still or data-saving figures schedule 
         assert.equal(a.scheduled(),false);
         assert.equal(a.events.pointermove,undefined);
         assert.ok(a.look().all>8,'the whole figure is drawn once');
+    }
+});
+test('beside an open chat he is turned to it, glances at the reader and never looks away from it or up',()=>{
+    for (const [chat,toward,away] of [['right',/^right-/,/^left|-left-|^up/],['left',/^left-/,/^right|-right-|^up/]]) {
+        const s=stage({page:false,chat}),seen=new Map();
+        s.run(90000,false,({head})=>seen.set(head.name,(seen.get(head.name) || 0)+1));
+        const all=[...seen.values()].reduce((a,b)=>a+b),share=test=>[...seen].reduce((n,[name,count])=>n+(test(name)?count:0),0)/all;
+        assert.equal(share(name=>away.test(name)),0,chat+' '+[...seen.keys()]);
+        assert.ok(share(name=>toward.test(name))>.6,chat);
+        assert.ok(share(name=>!toward.test(name))>.02,'now and then he looks at the reader');
+        // The mouse on the far side of him doesn't turn him away from the chat.
+        s.events.pointermove({type:'pointermove',clientX:chat==='right'?-900:1900,clientY:-300});
+        s.tick(90033);
+        for (let t=90066;t<91600;t+=33) assert.doesNotMatch(s.tick(t).head.name,away);
+    }
+});
+test('on the edge of a phone chat he looks down into it',()=>{
+    const s=stage({page:false,chat:'below'}),seen=[];
+    s.run(40000,false,({head})=>seen.push(head.name));
+    assert.ok(seen.filter(name=>name.startsWith('down')).length>seen.length*.6);
+    assert.ok(!seen.some(name=>name.startsWith('up')));
+});
+test('without motion he is drawn turned to the chat at once',()=>{
+    for (const [chat,name] of [['right','right-2'],['left','left-2'],['below','down-1'],[undefined,'front']]) {
+        const s=stage({page:false,still:true,chat});
+        assert.deepEqual(s.look().heads.map(head=>head.name),[name]);
     }
 });

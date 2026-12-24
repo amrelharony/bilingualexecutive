@@ -129,6 +129,10 @@
         return '';
     }
     const angle={2:.43,3:.68,4:.92};
+    // From the chat beside him he glances at the reader or a little further into
+    // the chat. He never turns his back on it.
+    const glance=([homeX,homeY],lookX,lookY)=>homeX ?
+        [lookX*homeX<0 ? -homeX : .25*Math.sign(lookX),Math.max(0,lookY)] : [.6*lookX,lookX ? -homeY : 0];
 
     /* s carries the canvas, the pose, the smoothed direction of his eyes, head
        and shoulders, and the prop of an open tool. Nothing here reads the page. */
@@ -142,7 +146,9 @@
         const shared=window.AmrSkeleton;
         const mood=shared?.expression?.(s,dt*1000);
         const calm=window.AmrLife?.mode==='professional';
-        const watching=Math.abs(s.eyeX)+Math.abs(s.eyeY)>.16 || pose!=='living' || s.contactAt!=null;
+        // Beside a chat, looking at it is where he rests.
+        const [homeX,homeY]=s.home || [0,0];
+        const watching=Math.abs(s.eyeX-homeX)+Math.abs(s.eyeY-homeY)>.16 || pose!=='living' || s.contactAt!=null;
         const m=still ? {act:'',actStart:-9,blinked:-9,lookX:0,lookY:0,hip:.35,depth:1} : idle(s,life,watching,calm);
         const act=(name,start,length)=>m.act===name ? swell(life-m.actStart,start,length) : 0;
 
@@ -155,10 +161,11 @@
         const poke=pose==='poked' && !still ? Math.sin(Math.min(1,t*1.9)*Math.PI) : 0;
         const arch=s.contactAt!=null ? Math.sin(Math.PI*Math.min(1,(now-s.contactAt)/470)) : 0;
 
-        const x=clamp(s.eyeX+m.lookX), y=clamp(s.eyeY+m.lookY);
+        const [glanceX,glanceY]=s.home ? glance(s.home,m.lookX,m.lookY) : [m.lookX,m.lookY];
+        const x=clamp(s.eyeX+glanceX), y=clamp(s.eyeY+glanceY);
         // The neck starts after the eyes and overshoots a little.
-        const headX=still ? 0 : spring(s,'neckX',clamp(s.headX+m.lookX*.86),dt,s.headX ? 26 : 11,.82);
-        const headY=still ? 0 : spring(s,'neckY',clamp(s.headY+m.lookY*.8),dt,s.headY ? 26 : 11,.86);
+        const headX=still ? s.headX : spring(s,'neckX',clamp(s.headX+glanceX*.86),dt,s.headX ? 26 : 11,.82);
+        const headY=still ? s.headY : spring(s,'neckY',clamp(s.headY+glanceY*.8),dt,s.headY ? 26 : 11,.86);
         const sway=still ? m.hip : spring(s,'weight',clamp(m.hip+.55*s.bodyX),dt,2.9,.9);
         const inhale=shared?.breathing || (time=>Math.sin(1.55*time));
         const breath=still ? 0 : inhale(life)*m.depth+2.1*act('sigh',0,3.1);
@@ -222,11 +229,12 @@
         const feeling=mood?.name==='delighted' && s.contactAt!=null ? 'laugh' : poke>.35 ? 'surprise' :
             welcome>.2 ? 'grin' : pose==='poked' && t>.5 || arch>.1 || act('grin',0,1.9)>.25 ? 'pleased' :
             act('raise',0,.85)>.3 ? 'brows' : act('half',0,1.9)>.3 ? 'content' : act('sigh',0,3.1)>.45 ? 'proud' : faces[mood?.name] || '';
-        const head=still ? s.look && headFor(s,x,y,s.headX,s.headY) || 'front' : headFor(s,x,y,headX,headY) || (nod>.5 ? 'down-1' : feeling || 'front');
+        const head=still ? (s.look || s.home) && headFor(s,x,y,s.headX,s.headY) || 'front' : headFor(s,x,y,headX,headY) || (nod>.5 ? 'down-1' : feeling || 'front');
         if (head!==(s.head || 'front')) {
             const stem=name=>name.replace(/-\d$/,'');
             const next=stem(head)===stem(s.head || 'front') || /-1$/.test(head) || head==='front';
-            s.turn={from:s.head || 'front',at:life,length:next ? .085 : .14};
+            // A picture that stays still shows where he looks at once.
+            if (!still) s.turn={from:s.head || 'front',at:life,length:next ? .085 : .14};
             // People blink as they look far away or change their expression.
             if (!next && s.mind && life-s.mind.blinked>.6) s.mind.blinked=life-.05;
         }

@@ -37,8 +37,8 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
   const dialog = node('dialog')
   dialog.id = 'mentor-chat'
   dialog.setAttribute('aria-labelledby','mn-heading')
-  dialog.innerHTML = `<header>
-    <div class="mn-slot"></div>
+  dialog.innerHTML = `<div class="mn-stage"></div>
+  <header>
     <div><h2 id="mn-heading">Ask Amr</h2><p class="mn-context"></p></div>
     <button class="mn-size" aria-label="Enlarge chat" aria-pressed="false" title="Enlarge chat">⤢</button>
     <button class="mn-options" aria-label="Amr settings" aria-controls="mn-prefs" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h4m4 0h8M4 16h9m4 0h3"/><circle cx="10" cy="8" r="2"/><circle cx="15" cy="16" r="2"/></svg></button>
@@ -418,13 +418,23 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
       }
     }
   }
+  // Amr stands next to the open chat, never in it: beside the window, or on its
+  // upper edge on a phone held upright. mentor.css decides which one fits.
+  const roomy = matchMedia('(min-width:670px) and (min-height:550px)')
+  function settle() {
+    if (dialog.open) figure.converse(getComputedStyle($('.mn-stage')).getPropertyValue('--mn-side').trim() || 'right')
+  }
   function viewport() {
     const v = window.visualViewport
     dialog.classList.toggle('mn-short',(v?.height || innerHeight) < 480)
     dialog.classList.toggle('mn-keyboard',(v?.height || innerHeight) < 340 &&
       (v?.height < innerHeight - 80 || document.activeElement === input))
+    // On a phone the keyboard takes the room he stands in. He waits until it closes.
+    const room = v?.height || innerHeight
+    dialog.classList.toggle('mn-alone',!roomy.matches && (room < innerHeight - 80 || room < (innerWidth < 640 ? 480 : 270)))
     dialog.style.setProperty('--mn-height',(v?.height || innerHeight)+'px')
     dialog.style.setProperty('--mn-y',(v?.offsetTop || 0)+'px')
+    settle()
     if (dialog.open && log.lastElementChild) revealMessage(log.lastElementChild)
   }
   function open(action) {
@@ -437,7 +447,7 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
     $('.mn-context').textContent = label
     settings.hidden = true
     options.setAttribute('aria-expanded','false')
-    $('.mn-slot').append(avatar)
+    $('.mn-stage').append(avatar)
     avatar.setAttribute('aria-label','Go to question')
     avatar.removeAttribute('aria-haspopup')
     avatar.removeAttribute('aria-controls')
@@ -446,6 +456,7 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
     else if (note.textContent===offlineNote) note.textContent=''
     viewport()
     dialog.showModal()
+    settle()
     offerTilt()
     document.documentElement.classList.add('mn-open')
     if (!history.state?.mentor) history.pushState({...history.state,mentor:true},'')
@@ -457,6 +468,7 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
     window.AmrNaturalVoice?.forget()
     cancel()
     dock.append(avatar)
+    figure.converse()
     avatar.setAttribute('aria-label','Ask Amr')
     avatar.setAttribute('aria-haspopup','dialog')
     avatar.setAttribute('aria-controls','mentor-chat')
@@ -499,7 +511,7 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
       location.replace(link.href)
       return
     }
-    if (e.target !== dialog) return
+    if (e.target !== dialog && !e.target.matches('.mn-stage')) return
     const box = dialog.getBoundingClientRect()
     if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) close()
   })
