@@ -10,7 +10,7 @@
     const human = name => name.replace(/[^\w]+|_/g,' ').replace(/([a-z])([A-Z])/g,'$1 $2')
         .trim().replace(/^./, c => c.toUpperCase());
     const amount = ({value,unit='',category}) => category || (!finite(value) ? 'Unavailable' :
-        unit === '$' ? '$'+show(value) : unit === '$M' ? '$'+show(value)+'M' :
+        unit === '$' || unit === '$M' ? (value<0?'−$':'$')+show(Math.abs(value))+unit.slice(1) :
         show(value)+(!unit || /^[%×/ ]/.test(unit)?unit:' '+unit));
     const choice = (f,n) => f.names?.[f.values?.indexOf(n)] ?? f.scale?.[n] ?? (finite(n) ? show(n) : String(n));
     const equal = (a,b) => Math.abs(a-b)<=Number.EPSILON*8*Math.max(1,Math.abs(a),Math.abs(b));
@@ -34,7 +34,7 @@
             const category=a.category && b.category && a.category!==b.category;
             if (!category && (!compare(a,b) || equal(a.value,b.value))) continue;
             return {index,value,field,metric:k,from:a,to:b,transfer:result.transfer || '',
-                text:field.label+' · '+choice(field,field.start)+' → '+choice(field,value)+'. '+
+                text:field.label+' · '+choice(field,field.start)+' → '+choice(field,value).replace(/\.$/,'')+'. '+
                     a.label+' · '+amount(a)+' → '+amount(b)+(category?'':' ('+delta(a,b)+')')+'.'};
         }
     }

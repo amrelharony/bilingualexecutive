@@ -1106,8 +1106,8 @@
     }
     function measure(m) {
         if (!m || !Number.isFinite(m.value)) return '';
-        const value = m.value.toLocaleString('en',{maximumFractionDigits:3});
-        return m.label + ' ' + (m.unit?.startsWith('$') ? '$' + value + m.unit.slice(1) : value + (m.unit || ''));
+        const text = n => n.toLocaleString('en',{maximumFractionDigits:3});
+        return m.label + ' ' + (m.unit?.startsWith('$') ? (m.value < 0 ? '−$' : '$') + text(Math.abs(m.value)) + m.unit.slice(1) : text(m.value) + (m.unit || ''));
     }
     function readings(r) {
         const el = element('ol',null,'coach-history');

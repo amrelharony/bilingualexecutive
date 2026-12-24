@@ -418,7 +418,8 @@
                 const row=make('div',list,'mb-contribution');
                 make('strong',row,'',item.label);
                 const {metric}=item, {rule}=M.signal(item);
-                if(metric) p(row,metric.label+' · '+fmt(metric.value)+' '+metric.unit);
+                if(metric) p(row,metric.label+' · '+(metric.unit.startsWith('$') ?
+                    (metric.value<0?'−$':'$')+fmt(Math.abs(metric.value))+metric.unit.slice(1) : fmt(metric.value)+' '+metric.unit));
                 small(row,rule);
                 p(row,'Base effect · '+chips(M.evidenceEffect(item)));
                 const more=effects(M.effects(item));

@@ -125,7 +125,7 @@
         if (id==='capex' && path==='unitCost') return ['What if each ticket cost '+format(next,'$')+'? I’ll use the same tickets.','Try it'];
         if (id==='expgap' && path.endsWith('.score')) return ['What if '+field.label.split(' · ')[0]+' scored '+next+' out of 10? I’ll keep the benchmark fixed.','Try it'];
         const question=window.AmrCoach?.exercise?.(id)?.question;
-        return [(question?question+' ':'')+'Try '+field.label+' at '+describe(field,next)+'.','Try it'];
+        return [(question?question+' ':'')+'Try '+field.label+' at '+describe(field,next).replace(/\.$/,'')+'.','Try it'];
     }
     function conclusion(id,after,before) {
         const x=after.extra,metric=after.metrics[0],prior=before.metrics[0];

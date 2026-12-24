@@ -389,6 +389,7 @@
     }
     function amount(m) {
         if (m.label==='Friction' && m.unit==='×') return new Intl.NumberFormat('en',{maximumFractionDigits:2}).format(m.value)+'×';
+        if ((m.unit === '$' || m.unit === '$M') && m.value<0) return '−'+amount({...m,value:-m.value});
         const number = m.value && Math.abs(m.value)<.001 ?
             m.value.toLocaleString('en-US',{maximumSignificantDigits:3}) : numbers.format(m.value);
         if (m.unit === '$' || m.unit === '$M') return '$'+number+(m.unit === '$M' ? 'M' : '');
@@ -396,6 +397,8 @@
         if (['months','days','weeks','points'].includes(duration)) return number+' '+(Math.abs(m.value) === 1 ? duration.slice(0,-1) : duration);
         return number+m.unit;
     }
+    // Some captions are sentences with their own full stop.
+    const sentence = text => text.replace(/\.$/,'')+'.';
     function pairedChanges(previous,current) {
         const rails=current.tool==='national-rails';
         if ((!rails && current.tool!=='twoinbox') || current.kind==='decision' || previous.kind==='decision') return null;
@@ -474,11 +477,11 @@
                 else summary += ' Your journey now has less weighted friction than the comparison journey.';
             } else if (current.tone !== previous.tone || current.caption !== previous.caption &&
                 (current.kind === 'simulation' || current.caption.includes(' · ') &&
-                current.caption.split(' · ')[0] !== previous.caption.split(' · ')[0])) summary += ' Current result: '+current.caption+'.';
+                current.caption.split(' · ')[0] !== previous.caption.split(' · ')[0])) summary += ' Current result: '+sentence(current.caption);
             return {changed:true,cue,summary};
         }
         if (previous.caption !== current.caption) {
-            return {changed:true,cue:current.caption,summary:'Previously: '+previous.caption+'. This run: '+current.caption+'.'};
+            return {changed:true,cue:current.caption,summary:'Previously: '+sentence(previous.caption)+' This run: '+sentence(current.caption)};
         }
         if (current.tool === 'library' && previous.nextStep !== current.nextStep) {
             return {changed:true,cue:'Shelf progress changed',summary:'Your completion status changed. '+current.caption};
