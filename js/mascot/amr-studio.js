@@ -33,7 +33,7 @@
     // look comes back once. The names are shared with the older drawings, and
     // the last column is the finished drawing that stands for it in a list.
     const looks={};
-    for (const [way,x,y,like] of [['up-left',-.62,-.62,'look-left-4'],['up',0,-.86,'look-up-down-3'],['up-right',.42,-.86,'look-up-down-2'],
+    for (const [way,x,y,like] of [['up-left',-.62,-.62,'look-up-left-6'],['up',0,-.86,'look-straight-up-5'],['up-right',.62,-.62,'look-up-right-6'],
         ['left',-.74,0,'look-left-5'],['center',0,0,'breathe-1'],['right',.74,0,'look-right-5'],
         ['down-left',-.56,.7,'follow-slider-2'],['down',0,.84,'look-up-down-7'],['down-right',.56,.7,'follow-slider-6']]) {
         for (const name of ['gaze-','notice-','scan-']) looks[name+way]={x,y,like,twice:name==='scan-'};

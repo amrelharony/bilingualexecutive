@@ -2,13 +2,13 @@
 // Book 2 has its own page lifecycle, so it doesn't start Book 1's app controllers.
 // A slow joint map must never block chat, tapping or the first illustration.
 const rigReady = Promise.all([
-  import('../js/mascot/amr-props.js?v=1'),
+  import('../js/mascot/amr-props.js?v=3'),
   import('../js/mascot/amr-proportions.js?v=films-2'),
   import('../js/mascot/amr-skeleton.js?v=films-2'),
   // The figure at rest and the joins between drawings.
-  import('../js/mascot/amr-stand.js?v=chat-1'),
-  import('../js/mascot/amr-studio.js?v=chat-1'),
-  import('../js/mascot/amr-flow.js?v=look-1')
+  import('../js/mascot/amr-stand.js?v=air-1'),
+  import('../js/mascot/amr-studio.js?v=air-1'),
+  import('../js/mascot/amr-flow.js?v=air-1')
 ]).then(() => true, () => false)
 // Wait a moment for the living figure rather than swap drawings on screen.
 const standReady = Promise.race([rigReady, new Promise(resolve => setTimeout(resolve, 1500, false))])
@@ -51,7 +51,7 @@ const gestures = {
   guide: clip('motion/talk', '0127', [155, 480, 860, 240], 2),
   explain: clip('motion/talk', '1231427', [240,420,460,260,620,420,260],2),
   compare: clip('motion/check-again', '01237', [160, 340, 460, 720, 260], 3),
-  watch: clip('motion/look-up-down', '1235', [130, 620, 320, 240], 2),
+  watch: clip('motion/look-straight-up', '1246', [130, 200, 760, 320], 4),
   // While a finger stays on him he waits in the drawing of the contact.
   ear: touch('listen-think', '012137', [90, 260, 430, 360, 620, 240], 1),
   shoe: touch('step-aside', '0123456430', [70, 300, 240, 140, 210, 170, 640, 150, 160, 240], 1),
@@ -94,6 +94,9 @@ const gestures = {
   shift: clip('motion/breathe', '4567', [1900, 260, 1700, 260], 4),
   hands: clip('motion/hands-free', '1234456', [150, 170, 420, 1300, 700, 540, 180], 4),
   fidget: clip('motion/fidget', '1234567', [820, 280, 380, 170, 760, 240, 200], 5),
+  // Something passes over him. He follows it from one side to the other.
+  overhead: {...reel([['look-left', '12'], ['follow-overhead', '01234567'], ['look-right', '321']],
+    [90, 110, 520, 240, 240, 220, 220, 240, 240, 560, 240, 110, 100]), still:1},
   coffee: clip('motion/coffee', '01234567', [360, 320, 560, 820, 640, 420, 560, 420], 3)
 }
 
@@ -104,7 +107,7 @@ const turns = {
   'gyro-sweep-left': {...clip('motion/tickle', '124327', [135, 185, 465, 115, 400, 185], 4), mirror:true},
   'gyro-sweep-right': clip('motion/tickle', '124327', [135, 185, 465, 115, 400, 185], 4),
   'gyro-pitch-forward': clip('motion/look-up-down', '0566650', [100, 125, 290, 270, 320, 125, 155], 6),
-  'gyro-pitch-back': clip('motion/look-up-down', '012232210', [75, 100, 155, 195, 270, 230, 170, 120, 125], 2),
+  'gyro-pitch-back': clip('motion/look-straight-up', '012343210', [75, 100, 155, 195, 270, 230, 170, 120, 125], 4),
   'gyro-twist': clip('motion/startle', '06234267', [85, 150, 315, 165, 155, 305, 145, 165], 3)
 }
 
@@ -140,17 +143,23 @@ const strides = ['right', 'left'].flatMap(side => {
   ]
 })
 const carried = {
-  lifted: film('carry', '022123', [260, 190, 420, 300, 420, 300], 2),
-  fall: film('carry', '4', [400]),
-  'touch-down': film('carry', '56', [170, 400]),
-  lapels: film('carry', '7', [900]),
+  // Picked up he looks at the hand, finds no floor under his feet and starts to
+  // enjoy it. When he only moves up or down after that, he just hangs.
+  lifted: film('picked-up', '1234567', [170, 150, 420, 520, 380, 900, 1100], 5),
+  held: film('picked-up', '67', [900, 1100], 0),
+  // Arms up, legs running, then both hands and feet reach for the floor.
+  fall: film('fall', '12345', [70, 75, 95, 130, 130], 3),
+  'fall-end': film('fall', '67', [60, 200]),
+  'touch-down': film('land', '01234', [45, 55, 130, 90, 200]),
+  lapels: film('land', '4567', [120, 420, 130, 200]),
   ...Object.fromEntries(strides),
-  // His legs trail the hand, then swing until they settle.
-  ...Object.fromEntries([['right','1','3'], ['left','3','1']].flatMap(([side, trail, swing]) => [
-    ['drag-' + side, film('carry', '2' + trail, [150, 260], 0)],
-    ['swing-' + side, film('carry', trail, [400])],
-    ['dangle-' + side, film('carry', trail + '2' + swing + '2' + trail + '2' + swing + '2' + trail + '2' + swing + '2',
-      [80, 95, 250, 110, 230, 125, 210, 150, 560, 380, 560, 900], 8)]
+  // His legs trail the hand. When it stops they swing past the middle, a little
+  // less each time, until he hangs straight down.
+  ...Object.fromEntries([['right', 'swing-left', 'swing-right'], ['left', 'swing-right', 'swing-left']].flatMap(([side, trail, swing]) => [
+    ['drag-' + side, film(trail, '1232', [90, 170, 280, 210], 1)],
+    ['swing-' + side, film(trail, '2345', [60, 75, 220, 220], 2)],
+    ['dangle-' + side, reel([[trail, '4321'], [swing, '012321'], [trail, '01221'], [swing, '0110'], ['picked-up', '67']],
+      [90, 70, 60, 55, 50, 60, 85, 140, 90, 70, 55, 75, 110, 120, 90, 75, 150, 170, 520, 900, 1100], 19)]
   ]))
 }
 
@@ -453,7 +462,7 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
         image.onload = () => resolve(image)
         image.onerror = () => { sheets.delete(file); resolve(null) }
       })
-      image.src = new URL('../assets/companion/' + file + '.webp?v=figure-5', import.meta.url)
+      image.src = new URL('../assets/companion/' + file + '.webp?v=figure-6', import.meta.url)
       sheets.set(file, ready)
     }
     return sheets.get(file)
@@ -687,7 +696,7 @@ export function mountFigure(button, {chapter = 0, view = 'read', style = 'balanc
   const atWork = ['study', 'hands', 'show', 'fidget', 'test', 'aside', 'weigh', 'shift'].map(name => 'bench-' + name)
   // Nobody stands like a statue. Without a tool he shifts his weight, sets a
   // cuff right or sips his coffee while the page rests, until he gets sleepy.
-  const atEase = ['shift', 'hands', 'shift', 'fidget', 'shift', 'coffee']
+  const atEase = ['shift', 'hands', 'shift', 'fidget', 'overhead', 'shift', 'coffee']
   function handle() {
     clearTimeout(benchTimer)
     if (style !== 'playful' || !expressive() || document.hidden) return

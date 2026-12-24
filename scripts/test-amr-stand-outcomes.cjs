@@ -72,7 +72,7 @@ test('he is never still, his shoes never slide and no two visits look the same',
     assert.notEqual(paths[0],paths[1]);
 });
 test('he looks up and down to either side with a head drawn for it, and it comes with its neck',()=>{
-    for(const [eyeX,eyeY,name] of [[-.9,-.8,'up-left-2'],[.9,-.8,'up-right-2'],[-.9,.8,'down-left-2'],[.9,.8,'down-right-2']]){
+    for(const [eyeX,eyeY,name] of [[-.9,-.8,'up-left-5'],[-.2,-.8,'up-left-1'],[0,-.8,'up-2'],[.2,-.8,'up-right-1'],[.9,-.8,'up-right-5'],[-.9,.8,'down-left-2'],[.9,.8,'down-right-2']]){
         const s=stage();
         s.joints['--amr-eyes-x']=s.joints['--amr-head-x']=eyeX;
         s.joints['--amr-eyes-y']=s.joints['--amr-head-y']=eyeY;

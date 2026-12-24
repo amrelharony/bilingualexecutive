@@ -1,5 +1,5 @@
 import {mountFigure} from './amr-figure.js'
-import {mountCarry} from '../js/mascot/amr-carry.js?v=2'
+import {mountCarry} from '../js/mascot/amr-carry.js?v=air-1'
 import {lessonFor, lessons} from './amr-lessons.js'
 import {mountVoice} from './mentor-voice.js'
 import {bestPassage, passages, askBook, localIntent, cardNote, readingNote} from './mentor-answers.js'

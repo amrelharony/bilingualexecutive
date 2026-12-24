@@ -13,7 +13,7 @@ function app(){
     const env={window,URL,navigator:window.navigator,document:{baseURI:'https://example.org/',addEventListener(){},getElementById(){},querySelector(){}},
         matchMedia:()=>({matches:false,addEventListener(){}}),IntersectionObserver:class{}};
     for(const file of ['scenes','actions','tool-choreography','character','props','stand','studio','proportions','moments','context','stories','packs','gyro-art','art'])
-        runInNewContext(source(file).replace('window.AmrArt = {','window.art={clips,frames,portraitName,finished};window.AmrArt = {'),env,{filename:file});
+        runInNewContext(source(file).replace('window.AmrArt = {','window.art={clips,frames,portraitName,finished,settle,local};window.AmrArt = {'),env,{filename:file});
     return window;
 }
 
@@ -124,6 +124,14 @@ test('at a tool his hand goes to the prop, does its work there and comes back to
     assert.ok(beside>900,String(beside));
     // A tall prop can be used at any height, a low one only from above his knees.
     assert.ok(['p','w','h','l'].every(spot=>meets('zombieroom',spot)) && ['p','w','h'].every(spot=>!meets('roi',spot)) && meets('roi','l'));
+});
+
+test('picked up at a tool he leaves the prop behind, however hard he is pulled',()=>{
+    const {settle,local}=app().art, sprite={};
+    settle(sprite,'tool-roi');
+    assert.ok(local(sprite,'glance-up').cells.every(cell=>cell.beside==='roi'));
+    for(const pose of ['lifted','light-lifted','held','drag-left','steady-swing-left','dangle-right','light-fall','fall-end','touch-down','strong-fly-right','strong-land'])
+        assert.ok(local(sprite,pose).cells.every(cell=>!cell.beside),pose);
 });
 
 test('waiting and looking around are the standing figure, whatever name asks for it',()=>{

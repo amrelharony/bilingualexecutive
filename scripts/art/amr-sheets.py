@@ -41,7 +41,7 @@ ACROSS = {'24-step-aside': 31}
 # Each is measured by itself: the height of the first drawing, the soles of both
 # rows and the middle of his shoes in every drawing. Where a foot is in the air
 # or he takes a step, the place to stand is given here, counted from 1.
-MEASURED = range(230, 272)
+MEASURED = [*range(230, 272), *range(278, 282)]
 STANDS = {
     '241-work-breathe': {5: (199.5, 192), 6: (199.5, 192), 7: (199.5, 192)},
     '249-step-back': {3: (199, 192), 4: (160, 153), 5: (193, 153), 6: (193, 153), 7: (193, 153), 8: (175, 153)},
@@ -49,6 +49,16 @@ STANDS = {
     '261-late-briefcase': {4: (194, 192), 5: (197, 192), 6: (204, 192), 7: (196, 192)},
     '263-windy-day': {4: (196, 192), 5: (196, 192)},
 }
+# In the air no sole gives his height, so the width of his face does. Every row
+# is measured by itself. TOP is where his hair begins when he hangs from a hand,
+# and in the first drawing of a sheet he hangs or is about to.
+AIR = {'272-swing-left', '273-swing-right', '274-picked-up', '275-fall', '276-land', '277-thrown'}
+EARS, EARS_UP, TOP = 111.5, 108.5, 15
+HANGING = 470           # crown to toes when he hangs straight down
+# The backdrop left yellow light on his fingertips and along his trousers in these.
+YELLOW = {'274-picked-up', '275-fall', '276-land', '277-thrown'}
+# And a violet sheen in his hair in these.
+SHEEN = {'272-swing-left', '273-swing-right', '277-thrown', '279-look-up-right', '280-look-straight-up', '281-follow-overhead'}
 
 def glow(c, m, apart, light):
     """Where yellow light or motion blur lies over the backdrop."""
@@ -145,14 +155,60 @@ def match(rgb, a):
         c[..., k] *= 1 + (gain - 1) * np.clip((255 - c[..., k]) / 18, 0, 1)
     return c.clip(0, 255)
 
+JACKET = (140, 118, 43)
+def olive(rgb, a):
+    """These sheets have a browner jacket. Give it the green of all the others."""
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    high, span = rgb.max(-1), np.maximum(rgb.max(-1) - rgb.min(-1), 1)
+    hue = np.where((r >= g) & (g > b), 60 * (g - b) / span, 0)
+    # Deeper in colour than skin and trousers, yellower than leather.
+    share = np.clip((span / np.maximum(high, 1) - .55) / .08, 0, 1) * np.clip((hue - 28) / 5, 0, 1) * np.clip((205 - high) / 15, 0, 1)
+    gain = np.array([JACKET[k] / np.median(rgb[..., k][(share > .9) & (a > 250)]) for k in range(3)], np.float32)
+    share = nd.gaussian_filter(share, .7)[..., None]
+    return rgb * (1 + (np.clip(gain, .78, 1.16) - 1) * share)
+
+def ripen(rgb, a):
+    """Yellow rims take the hue of his skin or his trousers and keep their own light."""
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    solid, weights = a > 60, np.array([.3, .59, .11], np.float32)
+    span = np.maximum(r - b, 1)
+    hue = 60 * (g - b) / span
+    bright = solid & (r >= g) & (g > b) & (r > 150)
+    yellow = bright & (hue > 30) & (span / np.maximum(r, 1) > .3)
+    skin = bright & (hue > 4) & (hue < 24) & (span > 40) & (r > 185)
+    # His trousers are one large yellow area, a fingertip is a small one beside skin.
+    parts, n = nd.label(yellow)
+    index = range(1, n + 1)
+    small = nd.sum(yellow, parts, index) < 260
+    beside = nd.maximum(nd.binary_dilation(skin, iterations=2), parts, index) > 0
+    large, m = nd.label(bright & (hue > 22) & (hue < 48))
+    cloth = np.concatenate([[False], nd.sum(large > 0, large, range(1, m + 1)) > 3000])[large]
+    tip = np.concatenate([[False], small & beside])[parts] & (r > 205) & ~nd.binary_dilation(cloth, iterations=6)
+    tip |= nd.binary_dilation(tip, iterations=2) & yellow & ~cloth
+    rim = yellow & ~tip & (nd.distance_transform_edt(solid) < 4) & (hue > 38)
+    cloth = bright & (hue > 28) & (hue < 37) & (nd.distance_transform_edt(solid) > 4)
+    for where, source in (tip, skin & ~nd.binary_dilation(tip, iterations=2)), (rim, cloth):
+        far, idx = nd.distance_transform_edt(~source, return_indices=True)
+        where = where & (far < 40)
+        near = rgb[idx[0], idx[1]][where]
+        light = (rgb[where] @ weights) / np.maximum(near @ weights, 1)
+        rgb[where] = near * np.clip(light, .7, 1.12)[:, None]
+    return rgb.clip(0, 255)
+
 def bake(path):
     name = os.path.basename(path)[:-4]
     page = np.asarray(Image.open(path).convert('RGB')).astype(np.float32)
+    # A backdrop that isn't quite magenta would stay behind as a faint haze.
+    haze = float(np.median(page[:12, :, 1]))
+    if haze > 6:
+        share = np.clip((np.minimum(page[..., 0], page[..., 2]) - page[..., 1]) / (252 - haze), 0, 1)
+        page[..., 1] = np.clip(page[..., 1] - haze * share, 0, 255)
     pre = key(page, name in PURPLE, name in GLASS, LIGHT.get(name, 0), name in TEAL)
     s = 466 / SMALL.get(name, HEIGHT)
     left_by = ACROSS.get(name, 0)
     number = re.match(r'\d+', name)
     own = measure(pre, name) if number and int(number[0]) in MEASURED else None
+    places = [(own[0], own[1][i] - 491.5 / own[0], own[2][i]) for i in range(8)] if own else hang(pre, name) if name in AIR else None
     if name in MIST:
         mist(page, pre, MIST[name])
     sheet = np.zeros((1024, 1536, 4), np.float32)
@@ -161,12 +217,11 @@ def bake(path):
         cell = pre[top:top + 512, left:left + 384]
         drop = LOWER.get(name, {}).get(i, 0)
         warp = (1 / s, 0, 192 - (192 + left_by) / s, 0, 1 / s, SOLES - (491.5 + drop) / s)
-        if own:
-            s, floor, middles = own
-            at, to = middles[i]
-            warp = (1 / s, 0, at - to / s, 0, 1 / s, floor[i] - 491.5 / s)
+        if places:
+            s, over, (at, to) = places[i]
+            warp = (1 / s, 0, at - to / s, 0, 1 / s, over)
         size = np.dstack([np.asarray(Image.fromarray(cell[..., k]).transform((384, 512), Image.AFFINE, warp, Image.BICUBIC)) for k in range(4)])
-        if own:
+        if places:
             size = dust(size)
         size[:2] = size[-2:] = 0
         size[:, :2] = size[:, -2:] = 0
@@ -174,7 +229,16 @@ def bake(path):
     a = sheet[..., 3:].clip(0, 255)
     rgb = np.where(a > 1, sheet[..., :3] * 255 / np.maximum(a, 1), 0).clip(0, 255)
     a[a < 5] = 0
+    if name in YELLOW:
+        rgb = ripen(rgb, a[..., 0])
+    if name in SHEEN:
+        green = rgb[..., 1]
+        hair = (green < 72) & (np.arange(1024)[:, None] % 512 < 175) & (rgb[..., 0] < 1.55 * green + 14)
+        for k, most in (0, 1.2), (2, .96):
+            rgb[..., k] = np.where(hair, np.minimum(rgb[..., k], green * most), rgb[..., k])
     rgb = match(rgb, a[..., 0])
+    if number and int(number[0]) > 271:
+        rgb = olive(rgb, a[..., 0]).clip(0, 255)
     if name in TEAL:
         r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
         light = rgb @ np.array([.3, .59, .11], np.float32)
@@ -261,6 +325,35 @@ def measure(pre, name):
     # One line of soles for each row: a lifted foot does not move the floor.
     floor = [float(np.median(soles[:4]))] * 4 + [float(np.median(soles[4:]))] * 4
     return 466 / (soles[0] - top), floor, middles
+
+def hang(pre, name):
+    """Scale, first row and middle for each drawing of a sheet that leaves the ground."""
+    tops, soles, faces = [], [], []
+    for i in range(8):
+        solid = pre[i // 4 * 512:i // 4 * 512 + 512, i % 4 * 384:i % 4 * 384 + 384, 3] > 128
+        rows = np.nonzero(solid.sum(1) > 4)[0]
+        tops.append(rows[0])
+        soles.append(rows[-1] + 1)
+        wide = []
+        for row in solid[rows[0] + 40:rows[0] + 80]:
+            cols = np.nonzero(row)[0]
+            wide.append(max(map(len, np.split(cols, np.nonzero(np.diff(cols) > 1)[0] + 1))))
+        faces.append(max(wide))
+    places = []
+    for i in range(8):
+        row = slice(i // 4 * 4, i // 4 * 4 + 4)
+        if name == '276-land':
+            # Both feet are on the floor.
+            s = EARS / np.median(faces[row])
+            places.append((s, np.median(soles[row]) - 491.5 / s, (192, 192)))
+        else:
+            # The artist gave him a larger head in some sheets and longer legs in
+            # others. Meet in the middle, so neither jumps when the sheet changes.
+            # He keeps the height he has in the drawing, above or below the first.
+            straight = 7 if name in ('274-picked-up', '277-thrown') else 0
+            s = (EARS_UP / np.median(faces) * HANGING / (soles[straight] - tops[straight])) ** .5
+            places.append((s, tops[straight if name == '274-picked-up' else 0] - TOP / s, (192, 192)))
+    return places
 
 def left(path):
     a = np.array(Image.open(path).convert('RGBA'))[..., 3] > 60
