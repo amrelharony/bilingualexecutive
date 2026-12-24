@@ -7,8 +7,8 @@ globalThis.window = new EventTarget()
 const moduleURL = new URL('../human-ai/amr-figure.js', import.meta.url)
 const source = readFileSync(moduleURL, 'utf8')
   .replace(/import\('([^']+)'\)/g, (_, path) => "import('" + new URL(path, moduleURL) + "')")
-const code = source + '\nawait rigReady; export {repertoire, sustained, repeatContact, cellAt, followDevice, pressPose, besideProp, carried}'
-const { repertoire, sustained, repeatContact, cellAt, followDevice, pressPose, besideProp, carried } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
+const code = source + '\nawait rigReady; export {repertoire, sustained, repeatContact, cellAt, followDevice, pressPose, besideProp, carried, beside, discuss}'
+const { repertoire, sustained, repeatContact, cellAt, followDevice, pressPose, besideProp, carried, beside, discuss } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
 
 test('Second holds share the drawing of the contact and recover differently', () => {
   const first = repertoire(1,'read')
@@ -35,6 +35,20 @@ test('He stands, breathes and looks at the reader, and beside a tool the prop st
     for (const [x,y,pose] of [[96,40,'pat'],[69,56,'ear'],[65,165,'high-five'],[83,236,'shoe']])
       assert.equal(pressPose((x+move)/192,y/256,undefined,rest.beside),pose,view+' '+chapter)
   }
+})
+
+test('Beside the open chat he puts the tool down and opens his hand towards the conversation', () => {
+  for (const [name, track] of [...Object.entries(beside), ['discuss', discuss]]) {
+    assert.doesNotMatch([track.file, ...track.files || []].join(), /tools\//, name)
+    assert.equal(track.beside, undefined, name)
+    assert.equal(track.timing.length, name === 'rest' ? 0 : track.frames.length, name)
+  }
+  for (const track of [beside.talk, beside.guide, beside.explain, discuss]) {
+    assert.ok(track.files.some((file, i) => file === 'motion/point-right' && track.frames[i] === '5'))
+    // The open arm in this drawing points at the page, away from the chat.
+    assert.ok(!track.files.some((file, i) => file === 'motion/talk' && track.frames[i] === '2'))
+  }
+  assert.equal(discuss.loop, 0)
 })
 
 test('Every prop he can put down has a spot of its own, and he is never part of it', () => {
